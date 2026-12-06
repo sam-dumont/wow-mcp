@@ -24,7 +24,8 @@ from . import tools as T
 CHAR = T.CHAR
 CONTEXT = {"type": "string", "enum": ["levelling", "max-level-pve", "pvp"],
            "description": "What the session is for. Default: levelling until the route's last level, then "
-                          "max-level PvE. Only levelling is planned so far."}
+                          "max-level PvE. Levelling is planned along the route; pvp plans a battleground "
+                          "session (battleground, rank goal, rules in force, PvP gear) at any level."}
 CITE = ("Game rules and facts here come from the knowledge base with their source and the day it was checked "
         "(kb_search, kb_rule, kb_topics): say 'rule as of <last_verified>, <source>', call a classic_fallback a "
         "fallback, and say 'unknown' where there is none.")
@@ -80,6 +81,8 @@ def t_plan_session(ctx: T.Ctx, args: dict) -> dict:
     from wowstats.plan import price
 
     char = T.resolve_char(ctx, args).replace(" ", "-")
+    if str(args.get("context") or "").strip().lower() == "pvp":
+        return pvp_session(ctx, char)
 
     def priced(inp: dict, e: dict) -> dict:
         # The same inputs and hours as the plan; no dungeon runner-up for a
@@ -106,6 +109,75 @@ def t_plan_session(ctx: T.Ctx, args: dict) -> dict:
             "note": PLAN_NOTE + CITE
                     + " coming_up: Forever events within 4 weeks that concern the character (news tool), with "
                       "their announced day; mention one when it changes what the session should do."}
+
+
+PVP_NOTE = ("A battleground session, from the knowledge base's sourced PvP rules and the gear tool's PvP mode. "
+            "Pick the battleground among `battlegrounds.open_now` for this player and say why from the facts given "
+            "(entry levels, where rank points and Honor come from, the rules in force). Rank goals: "
+            "`rank.next` with the cumulative rank points it needs, as the source states them (quote its confidence). "
+            "Apply `rules_in_force`: a PvP number from before a change's date is outdated by it. Gear: "
+            "`gear_targets` are the gear tool's PvP picks; `gear` with mode pvp has the rest. Below 60: "
+            "`before_60` is what to get ready. ")
+
+
+def pvp_session(ctx: T.Ctx, char: str) -> dict:
+    """plan_session with context pvp: a battleground session for the
+    character's level (wowstats.pvpguide), its rank goal (the KB's rank
+    rules), the balance changes in force in PvP (wowstats.balance) and the
+    gear tool's PvP targets (mode pvp at 60, PvP rewards counted below)."""
+    from wowstats import balance, pvpguide
+    from wowstats.analysis.kb import static_rule
+
+    from .classtools import _who
+
+    who = _who(ctx, char)
+    level = who.get("level")
+    if level is None:
+        return _no_data(char, "no level recorded for the character yet")
+    level = int(level)
+    tal = who.get("talents") if isinstance(who.get("talents"), dict) else {}
+    guide = pvpguide.guidance(char, level) or {}
+    out = {"char": char, "context": "pvp", "supported": True, "level": level, "class": who.get("class"),
+           "battlegrounds": guide.get("battlegrounds"), "progression": guide.get("progression"),
+           "world_pvp": guide.get("world_pvp"), "ruleset": guide.get("ruleset")}
+    # The rank: the character's own (the gear sheet's standings), the next one, its rank points and reward.
+    try:
+        rank = (T._views(ctx).gear_inputs(char).get("sheet") or {}).get("pvp_rank")
+    except Exception:  # noqa: BLE001 - an unknown rank is said so; the plan stands without it
+        rank = None
+    rp, rewards = static_rule("rank.cumulative_rp_thresholds"), static_rule("rank.rewards")
+    nxt = (int(rank) if isinstance(rank, int | float) else 0) + 1
+    out["rank"] = {"now": rank if isinstance(rank, int | float) else "unknown",
+                   **({"next": {"rank": nxt, "rank_points": (rp.get("value") or {}).get(str(nxt)),
+                                "unlocks": ((rewards or {}).get("value") or {}).get(str(nxt)),
+                                "source": rp.get("source_url"), "confidence": rp.get("confidence")}}
+                      if rp and nxt <= 14 else {})}
+    cap = static_rule("honor.cap")
+    if cap:
+        out["honor"] = {"cap": cap.get("value"), "source": cap.get("source_url"), "date": cap.get("date")}
+    block = balance.block(who.get("class"), tal.get("spec"), level, ("pvp",))
+    if block:
+        out["rules_in_force"] = block
+    # Gear: the gear tool's own PvP mode (forced to levelling weights below 60, PvP rewards counted).
+    try:
+        g = T.BY_NAME["gear"].fn(ctx, {"char": char, "mode": "pvp", "pvp": True})
+        picks = [{"slot": x["slot"], "item": x["best_now"].get("item"), "line": x["best_now"].get("line"),
+                  "item_id": x["best_now"].get("item_id"), "where": x["best_now"].get("where")}
+                 for x in g.get("slots") or [] if isinstance(x.get("best_now"), dict)]
+        out["gear_targets"] = {"mode": (g.get("mode") or {}).get("label") if isinstance(g.get("mode"), dict)
+                               else g.get("mode"), "slots": picks}
+    except T.ToolError as e:
+        out["gear_targets"] = {"why": str(e)}
+    if level < 60:
+        later = (guide.get("battlegrounds") or {}).get("next")
+        out["before_60"] = [
+            "Queue the battlegrounds open now: rank points and Honor count from the first match.",
+            *([f"Next battleground: {later}."] if later else []),
+            "Count PvP rewards in gear (`gear` with pvp true) while levelling; at 60, `gear` with mode pvp "
+            "scores for PvP.",
+        ]
+    out["note"] = PVP_NOTE + CITE
+    return out
 
 
 def _near_events(ctx: T.Ctx, char: str) -> list[dict]:

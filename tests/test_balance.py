@@ -173,3 +173,21 @@ def test_character_summary_shows_pvp_whatever_the_ruleset():
         assert out["pvp"]["ruleset"] == "unknown" and out["pvp"]["battlegrounds"]["open_now"]
     finally:
         fake.close()
+
+
+def test_a_pvp_session_is_planned_not_refused(records):
+    records(rec("pvp-change", modes=("pvp",)), rec("pve-change", modes=("pve",)))
+    fake = fakes.FakeStores(logs=fakes.PREP + fakes.LOGS)
+    try:
+        ctx = tools.Ctx(store=Store(vl_url=fake.url, vm_url=fake.url))
+        out = tools.call(ctx, "plan_session", {"char": fakes.CHAR, "context": "pvp"})  # a level 14 priest
+        assert out["supported"] is True and "message" not in out
+        assert out["battlegrounds"]["open_now"] == pvpguide.guidance(fakes.CHAR, out["level"])["battlegrounds"][
+            "open_now"]
+        said = effects(out["rules_in_force"])
+        assert "Effect of pvp-change." in said and "Effect of pve-change." not in said
+        assert out["gear_targets"]["slots"] and out["before_60"]
+        assert out["rank"]["next"]["rank_points"] == kb.static_rule("rank.cumulative_rp_thresholds")["value"][
+            str(out["rank"]["next"]["rank"])]
+    finally:
+        fake.close()
