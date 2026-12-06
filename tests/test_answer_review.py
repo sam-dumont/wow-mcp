@@ -106,6 +106,8 @@ def test_the_kit_refuses_an_output_folder_inside_the_repo(tmp_path):
     assert r.returncode != 0 and "inside the repo" in r.stderr
     r = _kit("exam.py", "run", str(inside), "--events", "x.ndjson", "--char", "x")
     assert r.returncode != 0 and "inside the repo" in r.stderr
+    r = _kit("demo_exam.py", "run", str(inside), "--only", "Sleetpin")
+    assert r.returncode != 0 and "inside the repo" in r.stderr
     assert not inside.exists()
 
 
@@ -209,3 +211,70 @@ def test_quotes_read_the_verifiers_file_and_an_unchecked_quote_is_never_found(tm
                                                             str(judge)).stdout)}
     assert none[2] == none[3] == none[4] == "not checked" and none[1] == "quote found"
     assert quotes.verified(None) == {}
+
+
+def test_the_demo_validation_fits_the_roster_and_calls_what_the_server_serves():
+    # demo_exam.yaml: one entry per roster character (tools/fixtures/roster.py), its level, class and spec; every
+    # call a served tool with arguments its input schema takes once the runner adds `char`. No stack: the
+    # registry is what the server serves.
+    import demo_exam
+
+    from wowstats.mcp import server
+
+    sys.path.insert(0, str(ROOT / "tools" / "fixtures"))
+    import roster
+
+    data = demo_exam.load()
+    want = {c.name: (c.level, c.cls, c.spec, c.faction, c.race) for c in roster.CHARACTERS}
+    got = {c["name"]: (c["level"], c["class"], c["spec"], c["faction"], c["race"]) for c in data["characters"]}
+    assert got == want
+    schemas = {}
+    for t in server.listing()[0]:
+        d = t.model_dump(mode="json", by_alias=True, exclude_none=True)
+        schemas[d["name"]] = set((d.get("parameters") or {}).get("properties", {}))
+    ids = [q["id"] for _c, q in demo_exam.questions(data)]
+    assert len(ids) == len(set(ids))
+    for c, q in demo_exam.questions(data):
+        assert q["id"].startswith(c["short"].lower() + ".") and q["q"] and q["expect"] and q["calls"], q["id"]
+        assert q["topic"] != "raid" or c["level"] == 60, q["id"]
+        for step in q["calls"]:
+            assert step["tool"] in schemas, (q["id"], step["tool"])
+            assert set(step["args"]) <= schemas[step["tool"]], (q["id"], step["tool"], step["args"])
+            assert ("char" in step["args"]) == ("char" in schemas[step["tool"]]), (q["id"], step["tool"])
+
+
+def test_the_demo_sheet_puts_both_sides_together_and_the_score_sums_the_grades(tmp_path):
+    import demo_exam
+
+    data = demo_exam.load()
+    c = data["characters"][0]
+    q = c["questions"][0]
+    stack = tmp_path / "stack"
+    for d in ("transcripts", "results"):
+        (stack / d).mkdir(parents=True)
+    (stack / "stack.json").write_text(json.dumps({"now": data["clock"]}))
+    call.log(stack, "a", {"kind": "question", "qid": q["id"], "text": q["q"]})
+    call.log(stack, "a", {"kind": "call", "tool": "next_step", "args": {"char": c["name"]}, "is_error": False,
+                          **call.kept(stack, '{"step": 1}')})
+    call.log(stack, "a", {"kind": "answer", "qid": q["id"], "text": "With the tools: go to the Barrens."})
+    (tmp_path / "nomcp" / c["short"]).mkdir(parents=True)
+    (tmp_path / "nomcp" / c["short"] / f"{q['id']}.md").write_text("From the events: stay in Durotar.")
+    demo_exam.sheet(tmp_path, data)
+    text = (tmp_path / "sheets" / f"{c['short']}.md").read_text()
+    part = text.split(f"## {q['id']} ", 1)[1].split("\n## ", 1)[0]
+    assert "go to the Barrens" in part and "stay in Durotar" in part and "| next_step |" in part
+    gp = tmp_path / "grades" / f"{c['short']}.json"
+    grades = json.loads(gp.read_text())
+    assert set(grades) == {x["id"] for x in c["questions"]}
+    grades[q["id"]]["mcp"] = dict.fromkeys(demo_exam.POINTS, 2)
+    grades[q["id"]]["nomcp"] = dict.fromkeys(demo_exam.POINTS, 1)
+    grades[q["id"]]["better"] = "mcp"
+    gp.write_text(json.dumps(grades))
+    demo_exam.sheet(tmp_path, data)  # never overwrites a grader's file
+    row = demo_exam.score(tmp_path, data)[c["short"]]
+    assert (row["mcp"], row["nomcp"], row["of"], row["better"]) == (10, 5, 10, {"mcp": 1})
+    assert len(row["ungraded"]) == len(c["questions"]) - 1
+    grades[q["id"]]["mcp"]["S"] = 3
+    gp.write_text(json.dumps(grades))
+    with pytest.raises(SystemExit, match="0, 1 or 2"):
+        demo_exam.score(tmp_path, data)

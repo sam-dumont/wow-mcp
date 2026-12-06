@@ -178,18 +178,6 @@ def test_formulas_are_arithmetic_only():
     assert formula.close("8.9", 8.87) and not formula.close("8.9", 8.8)
 
 
-def test_check_plan_accepts_a_derived_number_only_from_the_plans_numbers():
-    facts = {"a": "53g a cooldown", "b": "2 cooldowns"}
-    ok, wrong, stray = write.derived_check([{"value": "106", "formula": "53 * 2"},
-                                            {"value": "110", "formula": "53 * 2"},
-                                            {"value": "159", "formula": "53 * 3"}], facts)
-    assert ok["ok"] and not wrong["ok"] and "gives 106" in wrong["why"]
-    assert not stray["ok"] and "3" in stray["why"]
-    # A derived number recomputed is a number the next formula may use.
-    assert write.derived_check([{"value": "106", "formula": "53 * 2"}, {"value": "212", "formula": "106 * 2"}],
-                               facts)[1]["ok"]
-
-
 def test_a_kb_range_says_its_own_label(monkeypatch):
     """#578: a KB range a client table backs isn't called official."""
     from wowstats.analysis import kb

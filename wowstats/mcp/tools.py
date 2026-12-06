@@ -2047,6 +2047,10 @@ from .proftools import PROF_TOOLS  # noqa: E402
 
 TOOLS = TOOLS + PLAN_TOOLS + ANALYSIS_TOOLS + CLASS_TOOLS + PROF_TOOLS
 
+from . import derived as _derived  # noqa: E402 - check_plan's `derived`, recomputed (coaching design, decision 3)
+
+TOOLS = _derived.attach(TOOLS)
+
 from .skilltools import t_skills  # noqa: E402
 
 # The skills over a tool call, for a client that has no skills (skilltools):

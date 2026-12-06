@@ -72,6 +72,9 @@ class PresentFields(dict):
 # A numeric texture-type -> FileDataID map. An item row can introduce a
 # new texture type without opening the recipe to arbitrary labels or text.
 TEXTURE_FILES = object()
+# A KB source: a URL, or a source object ({url, quote, ...}, wowstats.analysis.kbfacts) cut to its URL,
+# so a public page links the source as before and carries no quote.
+SOURCE_URL = object()
 
 
 def _keys(*names: str) -> dict:
@@ -165,7 +168,7 @@ CLASS_GUIDE = {
 # 2026-11-20), from the class, spec and level too.
 META_PARAGRAPH = {**_keys("class", "spec", "text", "checked", "stale", "soon"),
                   "evidence": [PresentFields({**_keys("source_url", "scope", "confidence", "last_verified"),
-                                              "sources": [None]})]}
+                                              "sources": [SOURCE_URL]})]}
 
 # Only the versions the data has (wowstats.dataversions leaves out what it can't read): a key the data
 # lacks stays out rather than reading null, so the published config is the server's own
@@ -599,6 +602,9 @@ def shape(value, spec):
         return value if isinstance(value, SCALAR) else None
     if isinstance(spec, list):
         return [shape(v, spec[0]) for v in value] if isinstance(value, list) else []
+    if spec is SOURCE_URL:
+        url = value.get("url") if isinstance(value, dict) else value
+        return url if isinstance(url, str) else None
     if not isinstance(value, dict):
         return None
     if spec is TEXTURE_FILES:

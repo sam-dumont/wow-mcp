@@ -362,19 +362,11 @@ def t_check_plan(ctx: T.Ctx, args: dict) -> dict:
     if unknown:
         raise T.ToolError(f"other: no tool named {', '.join(unknown)}; name the tool whose answer holds the number")
     year = datetime.fromtimestamp(p["made_t"], UTC).year
-    asked = args.get("derived") if isinstance(args.get("derived"), list) else []
-    mine = write.derived_check(asked, known)
-    # A derived number that recomputes from the plan's own numbers may be quoted like them.
-    known = {**known, **{f"derived.{i}": d["value"] for i, d in enumerate(mine) if d["ok"]}}
+    # The model's own `derived` numbers are recomputed by the wrapper (wowstats.mcp.derived); here, the
+    # plan's stored ones (the coach's formulas).
     out = write.check(str(args.get("text") or ""), known, cons, p.get("hours"), other, year)
     stored = [formula.recompute(n) for n in p.get("derived") or []]
     wrong = [d for d in stored if not d["ok"]]
-    if mine:
-        out["derived"] = mine
-        bad = [d for d in mine if not d["ok"]]
-        if bad:
-            out["ok"] = False
-            out["problems"] = out["problems"] + [f"derived {d['value']} = {d['formula']}: {d['why']}" for d in bad]
     if stored:
         out["plan_derived"] = {"recomputed": len(stored), "wrong": wrong[:10]}
         if wrong:
@@ -771,8 +763,7 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
               "context": CONTEXT}), t_plan_session, writes="replaces", footnotes=True),
     T.Tool("check_plan", "Check a plan write-up",
            "Checks a write-up of the latest plan: lists every number in the text that none of the plan's facts, "
-           "priced options or coach holds (a number you derived goes in `derived` with its formula), "
-           "and every sentence that breaks the player's own constraints from "
+           "priced options or coach holds, and every sentence that breaks the player's own constraints from "
            "plan_session (an activity ruled out, more time than given). A number another tool gave goes in "
            "`other`; dates and links aren't checked. Call it before showing a plan you wrote.",
            S({"char": CHAR, "text": {"type": "string", "maxLength": 12000,
@@ -781,14 +772,7 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
                         "Numbers in the text that another tool's answer gave, as written: accepted, and listed back.",
                         "items": {"type": "object", "required": ["value", "tool"], "properties": {
                             "value": {"type": "string", "maxLength": 40},
-                            "tool": {"type": "string", "maxLength": 40, "description": "The tool that gave it."}}}},
-              "derived": {"type": "array", "maxItems": 40, "description":
-                          "Numbers you derived, each with its formula over the plan's numbers (53g a cooldown x 2 "
-                          "= 106g: value 106, formula '53 * 2'): recomputed, then accepted in the text.",
-                          "items": {"type": "object", "required": ["value", "formula"], "properties": {
-                              "value": {"type": "string", "maxLength": 40},
-                              "formula": {"type": "string", "maxLength": 300,
-                                          "description": "+ - * / ( ), min, max, ceil, floor, round."}}}}},
+                            "tool": {"type": "string", "maxLength": 40, "description": "The tool that gave it."}}}}},
              ("text",)), t_check_plan),
     T.Tool("how_did_my_plan_go", "Plan vs actual",
            "The latest plan against what happened: each checkpoint's planned and actual online time, the end "

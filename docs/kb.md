@@ -73,6 +73,14 @@ and `label`: "client data", "official", "3 guides agree", "single guide",
 quote says so ("official, unquoted"). A lower source never overturns a
 higher one: it is listed under `outranked` with its quote.
 
+A source checked and found wanting carries why instead of a quote, never
+a made-up or paraphrased one: `unquoted: "page no longer says this"` (the
+page was read and doesn't back the fact; it is not counted, so the label
+drops to what the other sources give, "no source agrees" when none do) or
+`unquoted: "page unreachable"` (it couldn't be read: counted, labelled
+unquoted). The gate accepts either. Statements that say something is *not*
+announced can't be quoted and carry the first.
+
 `wowstats/analysis/kbschema.py` checks all of it. The loader leaves out a
 record that fails and lists it in `meta["rules_refused"]`;
 `tests/test_kb_schema.py` fails the build on any. A statement nobody could
