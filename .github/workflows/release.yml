@@ -5,7 +5,9 @@
 # everything that can fail has passed:
 #
 # 1. plan: tools/release/release.py picks the version from pyproject.toml,
-#    CHANGELOG.md's "Unreleased" and the v* tags, and writes the notes.
+#    the commits since the one that set it and the v* tags, and writes the
+#    notes: the "Release note" and "Upgrading" sections of the pull requests
+#    merged since the previous tag (.github/pull_request_template.md).
 # 2. ci: ci.yml in full, on the commit the run started from.
 #    browser: the full browser suite (Chromium and WebKit) on the release
 #    commit's tree. Only here: ci.yml and pull requests never run it.
@@ -15,7 +17,7 @@
 #    read by this job's one step and never printed). Every installed shipper
 #    checks this signature before it updates itself (docs/shipper.md).
 #    prepare: the release commit (the version everywhere the tree carries
-#    it, "Unreleased" moved under its heading, the signature) goes through a pull request
+#    it, the signature) goes through a pull request
 #    like any change: main's ruleset takes nothing else. The PR is opened
 #    with the CI GitHub App's token, so its checks run (a GITHUB_TOKEN PR
 #    starts none), and auto-merge squashes it once they pass. A tree that
@@ -27,7 +29,7 @@
 #    names live; a fork pushes to its own namespace), checked, attested and
 #    signed. No `latest` tag: deployments pin a version and its digest.
 # 5. publish: the v<version> tag on that commit, then the GitHub release with
-#    the CHANGELOG section and each image's tag@digest; a candidate is a
+#    the pull requests' notes and each image's tag@digest; a candidate is a
 #    prerelease and never "Latest". GITHUB_TOKEN writes both; a tag it
 #    pushes starts no workflow, so nothing builds twice.
 #
@@ -35,8 +37,8 @@
 # patch, kb on) when a knowledge base refresh merges on main and no candidate
 # series is open. Then plan adds the refresh's line to the notes
 # (tools/release/kb.py note: "Knowledge base refresh (#PR mode): what moved",
-# built from the repository, never from a PR's or a page's text), and every
-# job's `release apply` writes it under "### Knowledge base". The rest is
+# built from the repository, never from a PR's or a page's text), and the
+# notes carry it under "### Knowledge base". The rest is
 # this run as it is: tests, signature, release PR, images, tag.
 #
 # dry_run does 1, 2 (browser included) and 4 against a registry on the runner: the plan, the
@@ -174,8 +176,8 @@ jobs:
           mode=$(sed -n 's/^mode=//p' <<<"$plan")
           version=$(sed -n 's/^version=//p' <<<"$plan")
           # The release commit, applied here only to show it (prepare makes it).
-          [ "$mode" = tag ] || release apply "$version" --kb-note "$note" >/dev/null
-          release notes "$version" > "$RUNNER_TEMP/notes.md"
+          [ "$mode" = tag ] || release apply "$version" >/dev/null
+          release notes "$version" --repo "$GITHUB_REPOSITORY" --kb-note "$note" > "$RUNNER_TEMP/notes.md"
           {
             if [ "$PUSH" = true ]; then echo "### Releasing v$version"; else echo "### Dry run: would release v$version"; fi
             echo
@@ -234,7 +236,6 @@ jobs:
         shard: ["1/3", "2/3", "3/3", demo]
     env:
       VERSION: ${{ needs.plan.outputs.version }}
-      KB_NOTE: ${{ needs.plan.outputs.kb-note }}
       # A browser that can't start fails the test instead of skipping it
       # (tests/conftest.py): a gate that skips proves nothing.
       WOW_BROWSER_GATE: "1"
@@ -248,7 +249,7 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: The release commit's tree
         if: needs.plan.outputs.mode == 'prepare'
-        run: uv run --no-project python tools/release/release.py apply "$VERSION" --kb-note "$KB_NOTE" >/dev/null
+        run: uv run --no-project python tools/release/release.py apply "$VERSION" >/dev/null
       - run: uv sync --frozen --extra publish --extra mcp --extra analysis --extra analysis-openai --group browser
       - name: Playwright version
         id: pw
@@ -308,7 +309,6 @@ jobs:
       signature: ${{ steps.sign.outputs.signature }}
     env:
       VERSION: ${{ needs.plan.outputs.version }}
-      KB_NOTE: ${{ needs.plan.outputs.kb-note }}
     steps:
       - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
         with:
@@ -318,7 +318,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: The release commit's tree
-        run: uv run --no-project python tools/release/release.py apply "$VERSION" --kb-note "$KB_NOTE" >/dev/null
+        run: uv run --no-project python tools/release/release.py apply "$VERSION" >/dev/null
       - name: Sign the shipper files
         id: sign
         env:
@@ -349,7 +349,6 @@ jobs:
       sha: ${{ steps.pr.outputs.sha }}
     env:
       VERSION: ${{ needs.plan.outputs.version }}
-      KB_NOTE: ${{ needs.plan.outputs.kb-note }}
     steps:
       - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
         with:
@@ -378,7 +377,7 @@ jobs:
           [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA" ] \
             || { echo "::error::main moved since this run started: run it again."; exit 1; }
           release() { uv run --no-project python tools/release/release.py "$@"; }
-          release apply "$VERSION" --kb-note "$KB_NOTE"
+          release apply "$VERSION"
           base64 -d <<<"$SIGNATURE" > shipper/update-signature.json
           uv run --no-project python tools/release/shipper_sign.py verify
           branch="release/v$VERSION"
@@ -403,12 +402,9 @@ jobs:
             echo "Replacing $branch at ${old:0:12}, left by an earlier run."
           fi
           git push -q --force-with-lease="refs/heads/$branch:$old" origin "HEAD:refs/heads/$branch"
-          # The body links the notes (CHANGELOG.md at the release commit, kept
-          # by the PR's ref after the squash) instead of carrying them: GitHub
-          # refuses a PR body over 65,536 characters, and 0.7.0's notes are 108 kB.
-          release pr-body "$VERSION" \
-            --changelog-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$(git rev-parse HEAD)/CHANGELOG.md" \
-            > "$RUNNER_TEMP/body.md"
+          # A short body, never the notes: GitHub refuses a PR body over
+          # 65,536 characters, and 0.7.0's notes were 108 kB.
+          release pr-body "$VERSION" > "$RUNNER_TEMP/body.md"
           pr=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')
           if [ -z "$pr" ]; then
             pr=$(gh pr create --base main --head "$branch" --title "Release $VERSION" --body-file "$RUNNER_TEMP/body.md" | grep -oE '[0-9]+$')
@@ -762,9 +758,12 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
+      # The notes: the pull requests merged since the previous tag.
+      pull-requests: read
     env:
       VERSION: ${{ needs.plan.outputs.version }}
       TAG: ${{ needs.plan.outputs.tag }}
+      KB_NOTE: ${{ needs.plan.outputs.kb-note }}
       PRERELEASE: ${{ needs.plan.outputs.prerelease }}
       SHA: ${{ needs.prepare.outputs.sha || needs.plan.outputs.sha }}
       MAIN: ${{ needs.plan.outputs.image }}:${{ needs.plan.outputs.version }}@${{ needs.merge.outputs.main }}
@@ -777,6 +776,9 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ env.SHA }}
+          # The v* tags and the commits since the previous one: the notes' range.
+          fetch-depth: 0
+          fetch-tags: true
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Mint the App's token for the tag
         id: token
@@ -795,9 +797,10 @@ jobs:
           set -euo pipefail
           {
             # Cut to fit GitHub's 125,000-character release body, with a
-            # link to the whole section, should a series ever outgrow it.
+            # link to the merged commits, should a series ever outgrow it.
             uv run --no-project python tools/release/release.py notes "$VERSION" \
-              --changelog-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/CHANGELOG.md"
+              --repo "$GITHUB_REPOSITORY" --kb-note "$KB_NOTE" \
+              --more-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commits/$SHA"
             echo
             echo "### Images"
             echo

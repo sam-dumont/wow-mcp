@@ -1,51 +1,62 @@
 """The release flow's decisions: which version, what changes in the tree, the notes.
 
 .github/workflows/release.yml calls this; docs/development.md, "Releasing",
-says which button to press. Three commands, all local and offline:
+says which button to press. Four commands:
 
   plan  --channel stable|rc --bump auto|patch|minor|major [--kb-note TEXT]
-        Reads pyproject.toml, CHANGELOG.md's "Unreleased" section and the
-        repository's v* tags, and prints `key=value` lines (GITHUB_OUTPUT
-        format): mode, version, tag, prerelease. Refuses with a message on
-        stderr and exit 1 when there is nothing to release or the inputs
-        don't fit the tree.
-  apply VERSION [--date YYYY-MM-DD] [--kb-note TEXT]
-        Writes VERSION everywhere the tree carries it and moves "Unreleased"
-        under "## VERSION (date)".
-  notes VERSION [--changelog-url URL]
-        Prints the GitHub release notes for VERSION from CHANGELOG.md, cut
-        to fit GitHub's release body with a link to URL when they don't.
-  pr-body VERSION --changelog-url URL
-        Prints the release pull request's body: the version, the section's
-        opening paragraph and a link to URL (CHANGELOG.md at the release
-        commit). Never the notes themselves: 0.7.0's, every candidate since
-        0.6.1, broke GitHub's 65,536-character PR body limit.
+        Reads pyproject.toml, the commits since the one that set its version
+        and the repository's v* tags (git only, offline), and prints
+        `key=value` lines (GITHUB_OUTPUT format): mode, version, tag,
+        prerelease. Refuses with a message on stderr and exit 1 when there is
+        nothing to release or the inputs don't fit the tree.
+  apply VERSION
+        Writes VERSION everywhere the tree carries it.
+  notes VERSION --repo OWNER/NAME [--kb-note TEXT] [--more-url URL]
+        Prints the GitHub release notes for VERSION: the "Release note" and
+        "Upgrading" sections of the pull requests merged since the previous
+        v* tag (GitHub's API through `gh`), in merge order, cut to fit
+        GitHub's release body with a link to URL when they don't.
+  pr-body VERSION
+        Prints the release pull request's body: short, never the notes.
+
+Release notes live in GitHub Releases, written from each pull request's
+description (.github/pull_request_template.md): "## Release note" (one to
+three lines for a player or an operator, or "none") and "## Upgrading" (only
+when a variable, port, volume or route changes). A pull request with "none"
+or no section adds nothing but its number, under "Other changes", so nothing
+disappears without a trace. CHANGELOG.md was removed on 2026-12-06: every
+pull request edited its "Unreleased" section, and the ones in flight kept
+conflicting on it.
 
 Modes:
-  prepare  "Unreleased" has entries: the release commit (apply) comes first,
-           through a pull request like any other change, then the tag.
-  tag      The tree already carries an untagged version and "Unreleased" is
-           empty: a release commit that was merged but never tagged (an
-           interrupted run, or one prepared by hand). Tag it as it is.
+  prepare  Commits landed since the version was set: the release commit
+           (apply) comes first, through a pull request like any other change,
+           then the tag.
+  tag      The tree already carries an untagged version and nothing landed
+           after the commit that set it: a release commit that was merged but
+           never tagged (an interrupted run, or one prepared by hand). Tag it
+           as it is.
 
 Versions are X.Y.Z or X.Y.Z-rc.N (a release candidate, a GitHub prerelease).
 `bump` picks the next X.Y.Z from the current version (auto means patch);
 while a candidate series is open, channel rc cuts the next candidate and
-channel stable promotes it, and bump must stay auto.
+channel stable promotes it, and bump must stay auto. A final's notes carry
+its candidates' notes too, newest first.
 
 --kb-note: the knowledge base refresh's line (tools/release/kb.py note, for
 a run kb-release.yml started), added under "### Knowledge base" in the
-release's section. It counts as an entry, so a refresh alone makes a
-release; it never turns a `tag` run into a new version.
+release's notes. It counts as an entry, so a refresh alone makes a release;
+it never turns a `tag` run into a new version.
 """
 
 from __future__ import annotations
 
 import argparse
-import datetime as dt
+import json
 import re
 import subprocess
 import sys
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -55,7 +66,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 import docs_values  # noqa: E402  (tools/docs_values.py: the values the public pages quote)
 
 VERSION_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-rc\.(\d+))?$")
-HEADING_RE = re.compile(r"^## (\S+)(?: \(\d{4}-\d{2}-\d{2}\))?[ \t]*$", re.M)
+# The release PR's squash commit ("Release 0.15.7 (#560)"): never a change of its own.
+RELEASE_COMMIT_RE = re.compile(r"^Release \d+\.\d+\.\d+(?:-rc\.\d+)?(?: \(#\d+\))?$")
 
 
 class Refused(Exception):
@@ -118,6 +130,10 @@ class Plan:
 # ------------------------------------------------------------------ reading
 
 
+def git(root: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=root, check=True, capture_output=True, text=True).stdout
+
+
 def current_version(root: Path) -> Version:
     m = re.search(r'^version = "([^"]+)"', (root / "pyproject.toml").read_text(), re.M)
     if not m:
@@ -125,32 +141,22 @@ def current_version(root: Path) -> Version:
     return Version.parse(m.group(1))
 
 
-def sections(changelog: str) -> list[tuple[str, int, int]]:
-    """(name, start of the body, end of the body) for every `## ` heading."""
-    heads = list(HEADING_RE.finditer(changelog))
-    return [(h.group(1), h.end(), heads[i + 1].start() if i + 1 < len(heads) else len(changelog))
-            for i, h in enumerate(heads)]
-
-
-def body(changelog: str, name: str) -> str | None:
-    for n, start, end in sections(changelog):
-        if n == name:
-            return changelog[start:end].strip()
-    return None
-
-
-def unreleased(root: Path) -> str:
-    text = (root / "CHANGELOG.md").read_text()
-    got = body(text, "Unreleased")
-    if got is None:
-        raise Refused('CHANGELOG.md has no "## Unreleased" section')
-    return got
-
-
 def git_tags(root: Path) -> set[str]:
-    out = subprocess.run(["git", "tag", "--list", "v*"], cwd=root, check=True,
-                         capture_output=True, text=True).stdout
-    return set(out.split())
+    return set(git(root, "tag", "--list", "v*").split())
+
+
+def commits(root: Path, since: str | None, head: str = "HEAD") -> list[tuple[str, str]]:
+    """(sha, subject) of each change in since..head, oldest first, without release commits."""
+    rng = f"{since}..{head}" if since else head
+    out = git(root, "log", "--reverse", "--format=%H%x09%s", rng)
+    pairs = [tuple(line.split("\t", 1)) for line in out.splitlines() if line.strip()]
+    return [(sha, subject) for sha, subject in pairs if not RELEASE_COMMIT_RE.match(subject)]
+
+
+def pending(root: Path, current: Version) -> str:
+    """The changes landed since the commit that set the tree's version (its release commit)."""
+    base = git(root, "log", "-1", "--format=%H", "-S", f'version = "{current}"', "--", "pyproject.toml").strip()
+    return "\n".join(f"{sha[:12]} {subject}" for sha, subject in commits(root, base or None))
 
 
 # ----------------------------------------------------------------- deciding
@@ -181,17 +187,18 @@ def decide(*, current: Version, pending: str, tags: set[str], channel: str, bump
         if channel == "stable":
             return Plan("prepare", current.core)
         if not has_entries:
-            raise Refused(f'nothing under "Unreleased" since {current}')
+            raise Refused(f"nothing merged since {current}")
         return Plan("prepare", current.candidate(current.rc + 1))
 
     if not has_entries:
-        raise Refused(f'nothing under "Unreleased" since {current}')
+        raise Refused(f"nothing merged since {current}")
     core = current.bumped("patch" if bump == "auto" else bump)
     return Plan("prepare", core.candidate(1) if channel == "rc" else core)
 
 
 def plan(root: Path, channel: str, bump: str, kb_note: str = "") -> Plan:
-    return decide(current=current_version(root), pending=unreleased(root), tags=git_tags(root),
+    current = current_version(root)
+    return decide(current=current, pending=pending(root, current), tags=git_tags(root),
                   channel=channel, bump=bump, kb_note=kb_note)
 
 
@@ -209,7 +216,7 @@ TARGETS = (
 )
 
 
-def apply(root: Path, version: Version, date: dt.date, kb_note: str = "") -> list[str]:
+def apply(root: Path, version: Version) -> list[str]:
     changed = []
     for rel, pattern, form in TARGETS:
         path = root / rel
@@ -220,33 +227,129 @@ def apply(root: Path, version: Version, date: dt.date, kb_note: str = "") -> lis
         if new != text:
             path.write_text(new)
             changed.append(rel)
-
-    path = root / "CHANGELOG.md"
-    text = path.read_text()
-    if body(text, str(version)) is not None:
-        raise Refused(f"CHANGELOG.md already has a {version} section")
-    for name, start, end in sections(text):
-        if name == "Unreleased":
-            entries = text[start:end].strip()
-            # The notes keep the values this release ships with: "Polestar {{polestar_version}}"
-            # in Unreleased (filled live by the docs site) is frozen here, after the version
-            # moved above, so the section never changes when the tag moves later.
-            if docs_values.PLACEHOLDER.search(entries):
-                entries = docs_values.fill(entries, docs_values.values(root))
-            if kb_note.strip():  # one line, whatever it was given
-                entries = f"{entries}\n\n### Knowledge base\n\n- {' '.join(kb_note.split())}".strip()
-            if not entries and version.rc is None:
-                # A final that promotes its last candidate as it is (decide() allows it).
-                entries = "No changes since the last release candidate."
-            if not entries:
-                raise Refused('nothing under "Unreleased"')
-            text = f"{text[:start]}\n\n## {version} ({date.isoformat()})\n\n{entries}\n\n{text[end:].lstrip()}"
-            break
-    path.write_text(text)
-    return [*changed, "CHANGELOG.md"]
+    return changed
 
 
-# -------------------------------------------------------------------- notes
+# ------------------------------------------------- the pull requests' notes
+
+
+@dataclass(frozen=True)
+class PR:
+    number: int
+    body: str
+
+
+HEADING_RE = re.compile(r"^#{1,6}[ \t]+(.+?)[ \t#]*$", re.M)
+COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
+NONE_RE = re.compile(r"^\W*(none|n/?a|nothing)\W*$", re.I)
+
+
+def section(body: str, name: str) -> str:
+    """The text under a "## <name>" heading of a PR description, comments out, "none" as empty."""
+    text = COMMENT_RE.sub("", (body or "").replace("\r\n", "\n"))
+    heads = list(HEADING_RE.finditer(text))
+    for i, h in enumerate(heads):
+        if h.group(1).strip().lower().rstrip(":") == name.lower():
+            end = heads[i + 1].start() if i + 1 < len(heads) else len(text)
+            got = text[h.end():end].strip()
+            return "" if NONE_RE.match(got) else got
+    return ""
+
+
+def bullets(text: str) -> list[str]:
+    """One bullet per line or list item; an indented line continues the item above."""
+    items: list[str] = []
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        if line[:1] in (" ", "\t") and items and not re.match(r"\s*[-*+] ", line):
+            items[-1] += " " + line.strip()
+            continue
+        items.append(re.sub(r"^\s*(?:[-*+]|\d+[.)])\s+", "", line).strip())
+    return [f"- {item}" for item in items if item]
+
+
+def freeze(text: str, values: dict[str, str]) -> str:
+    """`{{name}}` -> the value this release ships with; an unknown name stays as it is."""
+    return docs_values.PLACEHOLDER.sub(lambda m: values.get(m[1], m[0]), text)
+
+
+def compose(changes: Iterable[tuple[str, PR | None]], kb_note: str = "") -> str:
+    """The notes of one range: (sha, its PR or None) in merge order."""
+    lines: list[str] = []
+    upgrading: list[str] = []
+    other: list[str] = []
+    seen: set[int] = set()
+    for sha, pr in changes:
+        if pr is None:
+            other.append(sha[:7])
+            continue
+        if pr.number in seen:
+            continue
+        seen.add(pr.number)
+        note = bullets(section(pr.body, "Release note"))
+        up = section(pr.body, "Upgrading")
+        lines += note
+        if up:
+            upgrading.append(up)
+        if not note and not up:
+            other.append(f"#{pr.number}")
+    parts = ["\n".join(lines)] if lines else []
+    if upgrading:
+        parts.append("### Upgrading\n\n" + "\n\n".join(upgrading))
+    if kb_note.strip():  # one line, whatever it was given
+        parts.append(f"### Knowledge base\n\n- {' '.join(kb_note.split())}")
+    if other:
+        parts.append(f"<details><summary>Other changes ({len(other)})</summary>\n\n{', '.join(other)}\n\n</details>")
+    return "\n\n".join(parts)
+
+
+def ranges(tags: Iterable[str], version: Version) -> list[tuple[str, str | None]]:
+    """(name, tag the range starts after) of VERSION's own changes, then each candidate's (newest first).
+
+    Each range ends at the next one's start; VERSION's own ends at HEAD.
+    """
+    earlier = sorted((Version.parse(t[1:]) for t in tags if VERSION_RE.match(t[1:])), key=Version.order)
+    earlier = [v for v in earlier if v.order() < version.order()]
+    if version.rc is not None or not earlier:
+        return [(str(version), f"v{earlier[-1]}" if earlier else None)]
+    finals = [v for v in earlier if v.rc is None]
+    after = finals[-1].order() if finals else ()
+    series = [v for v in earlier if v.rc is not None and v.core == version and v.order() > after]
+    start = f"v{finals[-1]}" if finals else None
+    if not series:
+        return [(str(version), f"v{earlier[-1]}")]
+    out = [(str(version), f"v{series[-1]}")]
+    for i in range(len(series) - 1, -1, -1):
+        out.append((str(series[i]), f"v{series[i - 1]}" if i else start))
+    return out
+
+
+def merged_tags(root: Path, head: str) -> list[str]:
+    return git(root, "tag", "--merged", head, "--list", "v*").split()
+
+
+def fetch_prs(repo: str, shas: list[str]) -> dict[str, PR | None]:
+    """Each commit's pull request (the one it was merged as), from GitHub's GraphQL API through `gh`."""
+    owner, name = repo.split("/", 1)
+    got: dict[str, PR | None] = {}
+    for i in range(0, len(shas), 40):
+        chunk = shas[i:i + 40]
+        fields = " ".join(
+            f'c{j}: object(oid: "{sha}") {{ ... on Commit {{ associatedPullRequests(first: 5) '
+            f"{{ nodes {{ number body merged mergeCommit {{ oid }} }} }} }} }}"
+            for j, sha in enumerate(chunk))
+        query = f'query {{ repository(owner: "{owner}", name: "{name}") {{ {fields} }} }}'
+        out = subprocess.run(["gh", "api", "graphql", "-f", f"query={query}"], capture_output=True, text=True,
+                             check=True).stdout
+        repo_data = json.loads(out)["data"]["repository"]
+        for j, sha in enumerate(chunk):
+            nodes = ((repo_data.get(f"c{j}") or {}).get("associatedPullRequests") or {}).get("nodes") or []
+            nodes = [n for n in nodes if n.get("merged")]
+            own = [n for n in nodes if (n.get("mergeCommit") or {}).get("oid") == sha] or nodes
+            got[sha] = PR(own[0]["number"], own[0].get("body") or "") if own else None
+    return got
+
 
 # GitHub's limits are in characters; size() counts UTF-8 bytes, never fewer.
 PR_BODY_LIMIT = 65_536
@@ -260,73 +363,51 @@ def size(text: str) -> int:
     return len(text.encode())
 
 
-def candidates(text: str, version: Version) -> list[tuple[str, str]]:
-    """(name, entries) of each candidate of a final, as CHANGELOG.md orders them (newest first)."""
-    if version.rc is not None:
-        return []
-    return [(n, text[s:e].strip()) for n, s, e in sections(text)
-            if VERSION_RE.match(n) and Version.parse(n).core == version and Version.parse(n).rc]
-
-
-def anchor(text: str, version: Version) -> str:
-    """GitHub's anchor for VERSION's heading: "## 0.7.0 (2026-11-22)" is #070-2026-11-22."""
-    for h in HEADING_RE.finditer(text):
-        if h.group(1) == str(version):
-            title = h.group(0)[3:].strip().lower()
-            return "#" + re.sub(r"[^\w\- ]", "", title).replace(" ", "-")
-    raise Refused(f"CHANGELOG.md has no {version} section")
-
-
-def notes(root: Path, version: Version, changelog_url: str = "", limit: int = NOTES_LIMIT) -> str:
-    """The section of VERSION; a final also carries its candidates' sections.
+def notes(root: Path, version: Version, *, kb_note: str = "", more_url: str = "", head: str = "HEAD",
+          prs: Callable[[list[str]], dict[str, PR | None]] | None = None, limit: int = NOTES_LIMIT,
+          repo: str = "") -> str:
+    """VERSION's notes from the PRs merged since the previous tag; a final also carries its candidates'.
 
     Past `limit`, the notes stop at the last paragraph that fits and link
-    the whole section instead (the CHANGELOG has no limit).
+    `more_url` (the compare view of the range) instead.
     """
-    text = (root / "CHANGELOG.md").read_text()
-    own = body(text, str(version))
-    if own is None:
-        raise Refused(f"CHANGELOG.md has no {version} section")
-    parts = [own, *(f"### From {name}\n\n{entries}" for name, entries in candidates(text, version))]
-    full = "\n\n".join(parts).strip() + "\n"
+    if prs is None:
+        if not repo:
+            raise Refused("notes need --repo OWNER/NAME to read the pull requests")
+        prs = lambda shas: fetch_prs(repo, shas)  # noqa: E731
+    parts_of = ranges(merged_tags(root, head), version)
+    bounds = [head] + [f"v{name}" for name, _ in parts_of[1:]]
+    spans = [(name, since, commits(root, since, end)) for (name, since), end in zip(parts_of, bounds, strict=True)]
+    found = prs([sha for *_, cs in spans for sha, _ in cs])
+    texts = []
+    for i, (name, _, cs) in enumerate(spans):
+        text = compose(((sha, found.get(sha)) for sha, _ in cs), kb_note if i == 0 else "")
+        if i == 0:
+            if not text and len(spans) > 1:
+                text = "No changes since the last release candidate."
+            texts.append(text or "No changes.")
+        elif text:
+            texts.append(f"### From {name}\n\n{text}")
+    full = "\n\n".join(texts).strip() + "\n"
+    if docs_values.PLACEHOLDER.search(full):
+        # "Polestar {{polestar_version}}" in a PR's note keeps the value this release ships with.
+        full = freeze(full, docs_values.values(root))
     if size(full) <= limit:
         return full
-    where = f"[CHANGELOG.md]({changelog_url}{anchor(text, version)})" if changelog_url else "CHANGELOG.md"
+    where = f"[the merged pull requests]({more_url})" if more_url else "the merged pull requests"
     tail = f"\n\n**The notes stop here: GitHub caps a release's text.** All of them: {where}.\n"
-    budget = limit - size(tail)
-    cut = full.encode()[:budget].decode(errors="ignore")
-    # A paragraph boundary, so no list item, table or code fence is cut in half.
-    cut = cut[:cut.rfind("\n\n")] if "\n\n" in cut else ""
+    cut = full.encode()[:limit - size(tail)].decode(errors="ignore")
+    # A paragraph boundary, so no list, table or code fence is cut in half; else a line.
+    cut = cut[:cut.rfind("\n\n")] if "\n\n" in cut else cut[:cut.rfind("\n")]
     return cut.rstrip() + tail
 
 
-def pr_body(root: Path, version: Version, changelog_url: str) -> str:
+def pr_body(version: Version) -> str:
     """The release PR's body, whatever the release's size: nothing in it grows with the notes."""
-    text = (root / "CHANGELOG.md").read_text()
-    own = body(text, str(version))
-    if own is None:
-        raise Refused(f"CHANGELOG.md has no {version} section")
-    lede = own.split("\n\n", 1)[0].strip()
-    if size(lede) > 1_000 or lede.startswith(("-", "#", "|", "`")):
-        lede = ""  # a section that opens on its entries has no summary to quote
-    series = candidates(text, version)
-    entries = sum(1 for _, e in [("", own), *series] for line in e.splitlines() if line.startswith("- "))
-    gathers = ""
-    if series:
-        names = [n for n, _ in series]
-        gathers = f", gathering {names[-1]} to {names[0]}" if len(names) > 1 else f", gathering {names[0]}"
-    lines = [
-        f"The release commit for v{version}: the version in every file that carries it, and "
-        "CHANGELOG.md's \"Unreleased\" under its heading. The release run merges it once the checks "
-        "pass, then builds, tags and publishes.",
-        "",
-        f"**{version}**: {entries} entries{gathers}.",
-    ]
-    if lede:
-        lines += ["", "> " + " ".join(lede.split())]
-    lines += ["", f"The notes: [CHANGELOG.md at this commit]({changelog_url}{anchor(text, version)}). "
-              "The GitHub release carries them once published."]
-    return "\n".join(lines) + "\n"
+    return (f"The release commit for v{version}: the version in every file that carries it. The release run "
+            "merges it once the checks pass, then builds, tags and publishes.\n\n"
+            "The notes are the \"Release note\" and \"Upgrading\" sections of the pull requests merged since "
+            "the previous release: the run's summary shows them, the GitHub release carries them once published.\n")
 
 
 # ---------------------------------------------------------------------- cli
@@ -341,25 +422,26 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--kb-note", default="")
     a = sub.add_parser("apply")
     a.add_argument("version")
-    a.add_argument("--date", type=dt.date.fromisoformat, default=dt.datetime.now(dt.UTC).date())
-    a.add_argument("--kb-note", default="")
     n = sub.add_parser("notes")
     n.add_argument("version")
-    n.add_argument("--changelog-url", default="")
+    n.add_argument("--repo", required=True)
+    n.add_argument("--kb-note", default="")
+    n.add_argument("--more-url", default="")
+    n.add_argument("--head", default="HEAD")
     b = sub.add_parser("pr-body")
     b.add_argument("version")
-    b.add_argument("--changelog-url", required=True)
     ap.add_argument("--root", type=Path, default=ROOT)
     args = ap.parse_args(argv)
     try:
         if args.cmd == "plan":
             print("\n".join(plan(args.root, args.channel, args.bump, args.kb_note).lines()))
         elif args.cmd == "apply":
-            print("\n".join(apply(args.root, Version.parse(args.version), args.date, args.kb_note)))
+            print("\n".join(apply(args.root, Version.parse(args.version))))
         elif args.cmd == "notes":
-            sys.stdout.write(notes(args.root, Version.parse(args.version), args.changelog_url))
+            sys.stdout.write(notes(args.root, Version.parse(args.version), kb_note=args.kb_note,
+                                   more_url=args.more_url, head=args.head, repo=args.repo))
         else:
-            sys.stdout.write(pr_body(args.root, Version.parse(args.version), args.changelog_url))
+            sys.stdout.write(pr_body(Version.parse(args.version)))
     except Refused as e:
         print(f"release: {e}", file=sys.stderr)
         return 1

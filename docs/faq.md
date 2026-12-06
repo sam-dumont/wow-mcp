@@ -201,9 +201,9 @@ minutes, the same one as [the live demo](../site/pages/demo.md), which needs not
 
 Back up, put the new release's `tag@digest` in `WOW_STATS_IMAGE`, then `docker compose pull`
 and `docker compose up -d`. Your data lives in Docker
-volumes, which an upgrade doesn't touch; the changelog's "Upgrading" notes say when there's
+volumes, which an upgrade doesn't touch; the release notes' "Upgrading" parts say when there's
 more to do.
-[Upgrade](self-host/upgrade.md) and the [changelog](../CHANGELOG.md).
+[Upgrade](self-host/upgrade.md) and the [release notes](https://github.com/sam-dumont/wow-mcp/releases).
 
 ### I found a security problem
 

@@ -10,7 +10,6 @@ const links = [
   ["Join a friend's server", "play/getting-started/"],
   ["Try it at home", "self-host/try-at-home/"],
   ["What's shared", "play/privacy/"],
-  ["Changelog", "project/changelog/"],
   ["Security policy", "project/security/"],
   ["For AI assistants (llms.txt)", "llms.txt"],
 ];
@@ -20,6 +19,7 @@ const links = [
 <nav class="site-footer" aria-label="Site">
   <ul>
     {links.map(([label, to]) => <li><a href={`${BASE}${to}`}>{label}</a></li>)}
+    <li><a href={`${REPO_URL}/releases`}>Release notes</a></li>
     <li><a href={REPO_URL}>GitHub</a></li>
   </ul>
   <p>wow-stats {__WOW_VERSION__} · GPL-3.0 · not affiliated with Blizzard Entertainment</p>

@@ -3,9 +3,9 @@
     uv run --no-project python tools/docs_values.py         # JSON, for site/scripts/prepare.mjs
 
 A page writes `{{name}}` (`{{polestar_version}}`, `{{route_hours_min}}`...) and the docs
-site's build fills it in (site/scripts/prepare.mjs); `tools/release/release.py apply`
-fills the CHANGELOG's "Unreleased" the same way when it freezes a release, so a
-release's notes keep the values it shipped with. tests/test_docs_values.py fails on a
+site's build fills it in (site/scripts/prepare.mjs); `tools/release/release.py notes`
+fills a pull request's release note the same way when it writes a release's notes, so
+they keep the values the release shipped with (an unknown name stays as written). tests/test_docs_values.py fails on a
 public page that types one of these values instead (a stale copy is how the docs said
 Polestar 0.4.2.1 while the data was 0.4.2.2).
 

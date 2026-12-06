@@ -4,13 +4,13 @@ The docs said Polestar 0.4.2.1 for a day while the tag and the data were 0.4.2.2
 route times from the release before. A page that quotes a value the build can fill
 goes stale the day the source moves; this test makes that a red check instead, on
 the pull request that moves the source (a knowledge base bump, a release) or adds the
-page. The pages: the README, THIRD_PARTY.md, docs/, the site's own pages, and the
-CHANGELOG's "Unreleased" (older sections are history, frozen by release.py apply).
+page. The pages: the README, THIRD_PARTY.md, docs/, the site's own pages.
 
-The Polestar check leaves the CHANGELOG out: an entry is about the version it names
-("Polestar 0.4.4.1: ..."), and the knowledge base's watch moves the tag without
-touching the CHANGELOG, so holding "Unreleased" to the tag failed every upstream
-release on the previous one's entry and blocked the watch's update (#486).
+Release notes are not a page here: they come from each pull request's "Release
+note" section at release time (tools/release/release.py notes), which fills
+`{{name}}` with the value the release ships with, so a note may write the
+placeholder and keep its value once published (tests/test_release.py). CHANGELOG.md,
+whose "Unreleased" this test used to read, was removed on 2026-12-06.
 
 THIRD_PARTY.md and the clone lines name the tag outright (GitHub shows them raw): the
 bump moves them with the tag (tools/kb/bump.py move_tag), so they must equal it.
@@ -33,18 +33,10 @@ import docs_values  # noqa: E402
 VALUES = docs_values.values()
 
 
-def _unreleased() -> str:
-    text = (ROOT / "CHANGELOG.md").read_text()
-    start = text.index("## Unreleased")
-    nxt = re.search(r"^## ", text[start + 3:], re.M)
-    return text[start:start + 3 + nxt.start()] if nxt else text[start:]
-
-
 def public_pages() -> dict[str, str]:
     files = subprocess.run(["git", "-C", str(ROOT), "ls-files", "README.md", "THIRD_PARTY.md", "docs/*.md",
                             "docs/**/*.md", "site/pages/*.md"], capture_output=True, text=True, check=True).stdout
     pages = {f: (ROOT / f).read_text() for f in sorted(set(files.split()))}
-    pages["CHANGELOG.md (Unreleased)"] = _unreleased()
     return pages
 
 
@@ -57,13 +49,13 @@ ROUTE_HOURS = re.compile(r"\b(?:[6-9]\d|1[0-4]\d)(?:\.\d)?\s?(?:h|hours)\b")
 IMAGE = re.compile(r"\bwow-mcp(?:-render)?:\d")
 
 
-@pytest.mark.parametrize("name", [n for n in PAGES if not n.startswith("CHANGELOG")])
+@pytest.mark.parametrize("name", list(PAGES))
 def test_polestar_version_is_the_tag(name):
     stale = [m[0] for m in POLESTAR.finditer(PAGES[name]) if (m[1] or m[2]) != VALUES["polestar_version"]]
     assert not stale, f"{name} names another Polestar than {VALUES['polestar_tag']}: {stale}; write {{{{polestar_version}}}}"
 
 
-@pytest.mark.parametrize("name", [n for n in PAGES if not n.startswith("CHANGELOG")])
+@pytest.mark.parametrize("name", list(PAGES))
 def test_route_hours_come_from_the_data(name):
     typed = ROUTE_HOURS.findall(PAGES[name])
     assert not typed, f"{name} types route hours {typed}: write {{{{route_hours_min}}}} and its kin (tools/docs_values.py)"
@@ -101,7 +93,7 @@ ON_THE_SPOT = re.compile(r"(?:deletes?|deleted|goes|removes?)\s+(?:their|the)\s+
                          r"right away|immediately)", re.I)
 
 
-@pytest.mark.parametrize("name", [n for n in PAGES if not n.startswith("CHANGELOG")])
+@pytest.mark.parametrize("name", list(PAGES))
 def test_the_purge_delay_is_the_codes(name):
     from wowstats import tenancy
 
