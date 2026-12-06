@@ -59,7 +59,7 @@ By point: S 22, P 20, J 16, C 18, K 22 of 26. Q10 and Q11 stop at 6 on the requi
 
 ## 3. Options with full cost (reach cost)
 
-**Now:** money picks skip any recipe above the current skill or without a known learning path (`wowstats/crafting.py:1136-1140`), so Mooncloth at 230 never shows at 226. A craft's cooldown counts only as time (`crafting.py:846-851`), never as a cap on crafts a day (`:1161-1162`), so a 95 h cooldown cannot be ranked against a shirt. The pattern's vendor is absent and the item answer says "The available sources haven't identified where to obtain" it (`crafting.py:1555`); Qia is in Polestar Codex `Recipes1.lua`, a required source, but not imported. Planning stops at 8 hours (`wowstats/mcp/plantools.py:207`, `:487`, `:515`).
+**Now:** money picks skip any recipe above the current skill or without a known learning path (`wowstats/crafting.py:1136-1140`), so Mooncloth at 230 never shows at 226. A craft's cooldown counts only as time (`crafting.py:846-851`), never as a cap on crafts a day (`:1161-1162`), so a 95-hour cooldown cannot be ranked against a shirt. The pattern's vendor is absent and the item answer says "The available sources haven't identified where to obtain" it (`crafting.py:1555`); Qia is in Polestar Codex `Recipes1.lua`, a required source, but not imported. Planning stops at 8 hours (`wowstats/mcp/plantools.py:207`, `:487`, `:515`).
 
 **Change:** `wowstats/options/` enumerates options and prices each in full. Kinds, one enumerator each, all reading the state block:
 - **Recipe within reach:** skill gap priced by the existing route, the pattern's source and the trip to it, income per day under its cooldown and measured demand.
@@ -79,7 +79,7 @@ Each carries `time_h`, `gold` (cost, gain), `risk` (the player's deaths by pull 
 
 ## 4. Skills that ask for prescriptions
 
-**Now:** four skills say "Every number comes from a tool result, quoted as given; never compute a new one" (`wow-dungeons/SKILL.md:33`, `wow-gear/SKILL.md:32`, `wow-professions/SKILL.md:58`; `wow-gold/SKILL.md:31-32` forbids even converting). That forbids "53g per 95 h pays 50g dual spec in one cooldown". Answers are capped by our own counts: "at most three gear pickups" (`wow-plan-session/SKILL.md:30-31`), "up to three high-priority trips" (`wow-dungeons/SKILL.md:22`), "at most five slots" (`wow-gear/SKILL.md:16`). The plan answer is "a numbered plan with rough times" (`wow-plan-session/SKILL.md:30`).
+**Now:** four skills say "Every number comes from a tool result, quoted as given; never compute a new one" (`wow-dungeons/SKILL.md:33`, `wow-gear/SKILL.md:32`, `wow-professions/SKILL.md:58`; `wow-gold/SKILL.md:31-32` forbids even converting). That forbids "53g per 95-hour pays 50g dual spec in one cooldown". Answers are capped by our own counts: "at most three gear pickups" (`wow-plan-session/SKILL.md:30-31`), "up to three high-priority trips" (`wow-dungeons/SKILL.md:22`), "at most five slots" (`wow-gear/SKILL.md:16`). The plan answer is "a numbered plan with rough times" (`wow-plan-session/SKILL.md:30`).
 
 **Rules for all 7 skills and the server instructions (`wowstats/mcp/server.py:73-94`):**
 1. **A prescription:** ordered actions, each with amount, place, day, reason and cost; a multi-day ask gets a day-by-day plan.
@@ -96,7 +96,7 @@ The six facts dropped by a tool (report table (b)):
 
 | Fact | Tool, now | Fix |
 |---|---|---|
-| F23 Mooncloth 95 h cooldown | professions: cooldown as craft time only (`crafting.py:846-851`), not in money picks (`:1161`) | Cooldown caps crafts per day; money picks include recipes within reach (section 3); the quote carries `cooldown_h` |
+| F23 Mooncloth 95-hour cooldown | professions: cooldown as craft time only (`crafting.py:846-851`), not in money picks (`:1161`) | Cooldown caps crafts per day; money picks include recipes within reach (section 3); the quote carries `cooldown_h` |
 | F31 Holy raid build 16/35 | class_meta: levelling build before 60 (`classtools.py:148`) | Return the asked spec's endgame build beside the levelling build when the player asks for a role or a second spec |
 | F41 Holy pre-raid gear | gear: levelling weights below 60 (`wow-gear/SKILL.md:8`) | `mode=pve` below 60 scores against the endgame role ("what to bank for the healing set"), labelled as such |
 | F42 Felcloth from demons | professions mats: AH price only | Mats carry the KB's farm source (`econ.cloth_by_level`) beside the price |
