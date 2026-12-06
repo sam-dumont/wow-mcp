@@ -123,6 +123,13 @@ def test_the_coaching_exam_calls_only_tools_the_server_serves(stack):
     for q in data["questions"]:
         assert set(q["then_6dec"]) == set(exam.POINTS) and q["q"] and q["calls"], q["id"]
         assert {c["tool"] for c in q["calls"]} <= served, (q["id"], {c["tool"] for c in q["calls"]} - served)
+        # Every call runs without --alt (the 6 Dec rerun skipped q11-q13's): an alt is described, and parses.
+        for c in q["calls"]:
+            assert exam.fill(c.get("args") or {}, {"char": "A", "alt": None}) is not None, (q["id"], c)
+            if "alt" in (c.get("args") or {}):
+                from wowstats import alt as A
+
+                A.parse(c["args"]["alt"])
     assert exam.fill({"char": "{alt}"}, {"char": "A", "alt": None}) is None
     assert exam.fill({"q": ["{char}"]}, {"char": "A", "alt": None}) == {"q": ["A"]}
 

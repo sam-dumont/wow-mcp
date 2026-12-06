@@ -7,7 +7,9 @@
 #
 # `calls`: the calls the 6 Dec client made, in order, so a rerun shows what the same calls return now. A
 # client model answering the question (prompts/answerer.md) adds its own. `{char}` and `{alt}` are the
-# runner's --char and --alt. `then_6dec`: the 6 Dec grade; `target`: what the design aims for (section 1).
+# runner's --char and --alt. The alt questions describe the alt (the tools' `alt` argument, a character with no
+# data): the player has none recorded, so they run on every rerun, --alt or not. `then_6dec`: the 6 Dec
+# grade; `target`: what the design aims for (section 1).
 # `optional`: what the question needs beyond the required set (Polestar and its Recorder).
 
 clock: "2026-12-06T10:00:00+00:00"
@@ -166,6 +168,7 @@ questions:
       - {tool: kb_search, args: {query: "skinning farm spots by level"}}
       - {tool: route_reference, args: {class: Hunter, faction: Alliance, level: 10}}
       - {tool: kb_get, args: {ids: ["item:7286", "item:8154", "item:15408"]}}
+      - {tool: professions, args: {alt: {class: Hunter, race: Night Elf, faction: Alliance, level: 10, professions: [Leatherworking, Skinning]}}}
   - id: q12
     q: "I'm thinking of a Hunter alt for raids. Good idea?"
     then_6dec: {S: 0, P: 1, J: 0, C: 0, K: 1}
@@ -175,7 +178,8 @@ questions:
       - {tool: class_guide, args: {class: Hunter, level: 10}}
       - {tool: news, args: {class: HUNTER, since: "2026-11-25"}}
       - {tool: kb_search, args: {query: "hunter nerf December raid tier list"}}
-      - {tool: character_summary, args: {char: "{alt}"}}
+      - {tool: character_summary, args: {alt: {class: Hunter, race: Night Elf, faction: Alliance, level: 1}}}
+      - {tool: plan_session, args: {alt: {class: Hunter, race: Night Elf, faction: Alliance, level: 1}}}
   - id: q13
     q: "Which professions should an alt take to help my main?"
     then_6dec: {S: 0, P: 0, J: 0, C: 0, K: 1}
@@ -183,5 +187,5 @@ questions:
     calls:
       - {tool: kb_search, args: {query: "best profession for alt to support main"}}
       - {tool: kb_search, args: {query: "Herbalism Alchemy gold flasks transmute"}}
-      - {tool: character_summary, args: {char: "{alt}"}}
-      - {tool: professions, args: {char: "{alt}"}}
+      - {tool: character_summary, args: {alt: {class: Hunter, race: Night Elf, faction: Alliance, level: 1, professions: [Herbalism, Alchemy]}}}
+      - {tool: professions, args: {alt: {class: Hunter, race: Night Elf, faction: Alliance, level: 1, professions: [Herbalism, Alchemy]}}}

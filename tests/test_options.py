@@ -190,3 +190,57 @@ def test_a_kb_range_says_its_own_label(monkeypatch):
     assert vsguide.levels({**area, "name": "New Keep"})["recommended"]["from"] == "official"
     monkeypatch.setattr(kb, "static_rule", lambda name: {"label": "3 guides agree"})
     assert vsguide.levels({**area, "name": "Old Ruins"})["recommended"]["from"] == "guide"
+
+
+def _opt(oid, what, node, cost=None, serves=(), profession=None, kind="recipe", h=0.0):
+    return {"id": oid, "what": what, "kind": kind, "profession": profession, "prereqs": [], "gain": {},
+            "time": {"craft_h": formula.num(h, src="fixture")} if h else {},
+            "cost": {k: formula.num(v, src="fixture") for k, v in (cost or {}).items()},
+            "travel": {"node": node, "known": True}, "serves": [{"goal": g} for g in serves]}
+
+
+def test_one_professions_skill_routes_count_once_and_a_pattern_no_goal_wants_rides_no_trip(world):
+    # Exam q2: j1 summed two Tailoring routes from the same rank (41 g each) and a 207 g one into "308 g"; nine
+    # grey Stormsewn patterns no goal wanted made a trip of their own.
+    opts = [_opt("o1", "Learn A", SNOW, {"skill_copper": 400, "pattern_copper": 20}, ["skill:T"], "T"),
+            _opt("o2", "Learn B", SNOW, {"skill_copper": 900}, ["skill:T"], "T"),
+            _opt("o3", "Learn C", SNOW, {"skill_copper": 50}, ["skill:K"], "K"),
+            _opt("o4", "Learn grey", SNOW, {"pattern_copper": 7}),
+            _opt("o5", "Learn grey 2", GLADE, {"pattern_copper": 7})]
+    (j,) = options.joins(opts, {})
+    assert j["members"] == ["o1", "o2", "o3"]
+    assert formula.val(j["gold_cost_copper"]) == 900 + 20 + 50
+    assert formula.recompute(j["gold_cost_copper"])["ok"]
+
+
+def test_a_trip_short_of_gold_places_the_options_the_purse_covers(world):
+    cheap = _opt("o1", "Learn the cheap pattern", SNOW, {"skill_copper": 100, "pattern_copper": 200}, ["dual_spec"],
+                 "T", h=1.0)
+    dear = _opt("o2", "Learn the dear one", SNOW, {"skill_copper": 10**7}, ["skill:T"], "T", h=1.0)
+    built = {"options": [cheap, dear], "goals": [], "joins": options.joins([cheap, dear], {})}
+    block = {**world["inp"].block, "gold": {"purse_copper": 1000, "net_per_hour_copper": 0}}
+    h = horizon.spread(built, block, TODAY, TODAY + timedelta(days=2), 3.0, "said")
+    done = [x["ref"] for d in h["days"] if "date" in d for x in d["do"]]
+    assert "o1" in done and "o2" not in done
+    why = {u["ref"]: u["why"] for u in h["unplaced"]}
+    assert why[built["joins"][0]["id"]].startswith("split") and "short of gold" in why["o2"]
+
+
+def test_a_vendor_pattern_the_house_takes_none_of_is_no_option(world, monkeypatch):
+    # The Stormsewn patterns of exam q2: a profit per craft, but the house took 0 a day.
+    line = world["recipe"]["p"]
+    ref = crafting.reference()
+    item, spell = next((int(p), t[0]) for p, t in sorted(ref["patterns"].items())
+                       if (ref["recipes"].get(str(t[0])) or {}).get("p") == line and not crafting.cooldown(t[0])
+                       and isinstance(t[1], int))
+    travel._ref["recipe_vendors"][str(item)] = {"name": "Grey", "line": line, "skill": 1,
+                                                "vendors": [{"npc": 900, "copper": 5, "recorded": True}]}
+
+    def profit(takes):
+        return lambda sp, who: {"profit_copper": formula.num(10, src="fixture"),
+                                "house_takes_per_day": formula.num(takes, src="fixture")}
+
+    monkeypatch.setattr(options, "_line_profit", profit(0))
+    assert spell not in {o.get("spell_id") for o in options.recipes(world["inp"], {})}
+    monkeypatch.setattr(options, "_line_profit", profit(2))
+    assert spell in {o.get("spell_id") for o in options.recipes(world["inp"], {})}

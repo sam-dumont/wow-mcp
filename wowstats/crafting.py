@@ -168,6 +168,9 @@ class Who:
     # What the character sold on the auction house, item id -> {sales, qty, copper}: ForeverDB's mail ledger
     # (its optional profit and loss setting); empty: none recorded or not read.
     sales: dict = field(default_factory=dict)
+    # Fishing's rank from the sheet (skill 356), 0 when the sheet lists professions without it, None when no
+    # sheet was read: the other way to get a raw fish the auction house doesn't list enough of.
+    fishing: int | None = None
 
     def knows(self, line: int, spell) -> bool | None:
         got = self.known.get(line)
@@ -219,7 +222,11 @@ def who_from(sheet: dict, held: dict | None, market: dict | None) -> Who:
         ids = {int(i) for k in ("bags", "bank") for i in held_obj.get(k) or []}
         bank_days = _days_ago(held_at.get("bank"))
     mk = market or {}
-    return Who(ranks=ranks, caps=caps, known=known, side=sheet.get("faction"), held=held, held_at=held_at,
+    fishing = next((int(p["rank"]) for p in sheet.get("professions") or []
+                    if (p.get("skill_id") == FISHING or str(p.get("name") or "").lower() == "fishing")
+                    and isinstance(p.get("rank"), (int, float))), 0 if sheet.get("professions") else None)
+    return Who(ranks=ranks, caps=caps, known=known, fishing=fishing, side=sheet.get("faction"), held=held,
+               held_at=held_at,
                bank_days=bank_days, ids=ids, ids_by_place=ids_by_place, prices=mk.get("latest"),
                listings=mk.get("items") or {},
                money=mk.get("money_copper"),
@@ -391,20 +398,61 @@ class Ledger:
                "cost_copper": cost if buy is not None else None, "budget_copper": cost}
         if price and price["from"] == "ah":
             row.update(seen_day=price.get("seen_day"), days_ago=price.get("days_ago"), seen_t=price.get("seen_t"))
+            # The house's depth: the units its newest scan listed. Beyond them the price is unknown (5c for the
+            # one cheap stack is not the price of a hundred): priced up to what is listed, the rest said short.
+            listed = listed_of(i, self.who)
+            if listed is not None and shortage > listed:
+                row.update(ah_listed=listed, beyond_listed=shortage - listed,
+                           cost_copper=price["copper"] * listed if buy is not None else None,
+                           budget_copper=price["copper"] * listed)
+                way = other_way(i, self.who)
+                if way:
+                    row["other_way"] = way
         return row
 
     def rows(self) -> list[dict]:
         return [self.row(i, self.need[i]) for i in self.order]
 
 
+def listed_of(item_id, who: Who) -> int | None:
+    """The units of an item the newest auction house scan listed (ahsource: the current listings, else the
+    price row's newest scan day); None when no scan says."""
+    listed = (who.listings.get(int(item_id)) or {}).get("listed")
+    if listed is None:
+        listed = ((who.prices or {}).get(item_id) or (who.prices or {}).get(str(item_id)) or {}).get("listed")
+    return int(listed) if isinstance(listed, int | float) else None
+
+
+FISHING = 356
+COOKING = 185
+
+
+def other_way(item_id, who: Who) -> dict | None:
+    """Another way to a Cooking reagent nobody sells (a raw fish or meat): Fishing for a fish, with the
+    character's rank (0: not learned; None: the sheet wasn't read), and the creatures that drop it
+    (wowstats.farm) for the rest. None for any other item."""
+    if str(item_id) in (reference().get("vendor") or {}) or not any(
+            r.get("p") == COOKING and any(i == int(item_id) for i, _n in r.get("r") or ())
+            for r in (reference().get("recipes") or {}).values()):
+        return None
+    rank = who.fishing
+    fish = ("not read" if rank is None else "not learned: train it at a fishing trainer" if not rank
+            else f"your skill {rank}")
+    return {"fishing_skill": rank,
+            "say": f"A fish beyond what the house lists is caught with Fishing ({fish}); meat drops from creatures."}
+
+
 def mats_summary(rows: list[dict], who: Who) -> dict:
     cost = sum(r["budget_copper"] or 0 for r in rows)
     unpriced = [r for r in rows if r["buy_up_to"] and r["budget_copper"] is None]
+    short = [r for r in rows if r.get("beyond_listed")]
     covered = sum(r["buy"] == 0 for r in rows)
     ages = [r["days_ago"] for r in rows if r.get("price_from") == "ah" and r.get("days_ago") is not None]
     return {"cost_copper": cost, "items": len(rows), "covered": covered,
             "counts_known": all(r["buy"] is not None for r in rows),
-            "unpriced": [r["name"] for r in unpriced], "oldest_price_days": max(ages) if ages else None}
+            "unpriced": [r["name"] for r in unpriced]
+            + [f"{r['beyond_listed']} {r['name']} beyond the {r['ah_listed']} listed" for r in short],
+            "oldest_price_days": max(ages) if ages else None}
 
 
 def _material_quotes(reagents, who: Who) -> tuple[list[dict], int | None]:
@@ -814,10 +862,7 @@ def deposit(item_id, n: int = 1, house: str = "faction", hours: int = LIST_HOURS
 def ah_room(item_id, who: Who) -> int:
     """How many of an item to list: AH_SHARE of the units seen listed on the newest scan day, MAX_BATCH at
     most; 0 when nothing says how many are listed."""
-    p = (who.prices or {}).get(item_id) or (who.prices or {}).get(str(item_id)) or {}
-    listed = (who.listings.get(int(item_id)) or {}).get("listed")
-    if listed is None:
-        listed = p.get("listed")
+    listed = listed_of(item_id, who)
     return min(MAX_BATCH, int(AH_SHARE * listed)) if listed else 0
 
 
@@ -1032,10 +1077,14 @@ def time_copper(spell, who: Who) -> float:
 
 def _reagent_unit(item: int, who: Who, makers: dict) -> tuple[int | None, int | None, int | None]:
     """(cost of one, the spell that makes it when making is cheaper, the gold it takes): making counts its cast
-    time in the cost, not in the gold."""
+    time in the cost, not in the gold. A maker with its own cooldown (Mooncloth: one per 95 h) makes one per
+    cooldown, never a route's worth: used only for an item nobody sells, and the craft that needs it is then a
+    last resort (_candidates)."""
     buy = (unit_price(item, who) or {}).get("copper")
     best, via, cash = buy, None, buy
     for sp in makers.get(item, ()):
+        if buy is not None and cooldown(sp):
+            continue
         r = recipe(sp) or {}
         costs = [(unit_price(i, who) or {}).get("copper") for i, _n in r.get("r") or []]
         if not costs or None in costs:
@@ -1084,9 +1133,11 @@ def _candidates(line: int, rank: int, who: Who) -> list[_Cand]:
                              room=(sale or {}).get("ah_room", 0), vendor=vendor_sell(r["i"]) if r.get("i") else 0,
                              tc=time_copper(spell, who), cash=cash,
                              tool_costs={k: w["copper"] or 0 for k, w in tools.items()},
-                             # A tool with no price, or a craft with its own cooldown (one Mooncloth per 95 h: a
-                             # skill-up at that pace takes months), only where no other recipe gives the point.
-                             last_resort=any(w["copper"] is None for w in tools.values()) or bool(cooldown(spell))))
+                             # A tool with no price, or a cooldown on the craft or on a reagent it makes on the
+                             # way (one Mooncloth per 95 h: a skill-up at that pace takes months), only where no
+                             # other recipe gives the point.
+                             last_resort=any(w["copper"] is None for w in tools.values()) or bool(cooldown(spell))
+                             or any(cooldown(sp) for sp in makes.values())))
     return out
 
 
