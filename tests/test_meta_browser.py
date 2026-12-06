@@ -96,8 +96,14 @@ def open_page(pw, engine, url, width):
     # WebKit reports a benign ResizeObserver loop as a page error on any page.
     pg.on("pageerror", lambda e: "ResizeObserver loop" in str(e) or errors.append(str(e)))
     pg.goto(url)
+    # Click only once the first draw is in: while the character's header
+    # still fills, the category row moves down under the pointer, and
+    # WebKit's click on "Talents & class" landed beside it (#574: the page
+    # stayed on Equipment and never asked for the meta).
+    settled(pg, 60)
     pg.get_by_role("tab", name="Character", exact=True).click()
     pg.get_by_role("tab", name="Talents & class", exact=True).click()
+    pg.locator("#cat-talents[aria-selected=true]").wait_for(state="attached")
     wait_count(pg, "#meta .metatext")
     settled(pg, 60)  # every answer in, every fold open
     return b, pg, errors
