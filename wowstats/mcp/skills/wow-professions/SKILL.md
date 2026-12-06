@@ -27,7 +27,8 @@ guide and don't write SQL for it.
      information only. `why_incomplete` says where it stops.
    - `money_picks`: crafts to sell, apart from the route: `profit_per_craft_copper`, `crafts_per_day` (what
      leaves the house a day, sold or expired, so at most, under `ah_can_take` and the purse) and
-     `gold_per_day_copper`; `dropped_sparse` items had too few scans to tell.
+     `gold_per_day_copper`; say each pick's `demand_from` (how many scan days its demand rests on);
+     `dropped_sparse` items had no two scans a day apart.
    - `route.learn`: every recipe to buy or train on the way, with where (`buy_at` vendor or ah) and its price.
    - `mats`: per material what is held (bags, bank), what to buy, and where the price comes from.
    - `trainer_ranks`: the next rank to train, its cost and the trainers (with their `wowhead` links).

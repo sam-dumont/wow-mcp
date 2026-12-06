@@ -1121,12 +1121,6 @@ def _build(assign: list[_Cand], line: int, rank: int, target: int, who: Who, led
 
 # --- money picks: crafts to sell -----------------------------------------------------
 
-# A pick's demand is a median of units gone between scans a day apart
-# (ahsource.gone_per_day); with fewer than MIN_GONE_PAIRS 3 pairs one odd day
-# would set it, so the item is no pick.
-MIN_GONE_PAIRS = 3
-
-
 def money_picks(line: int, rank: int, who: Who, limit: int = 5) -> dict:
     """The crafts that make gold on the auction house now: recipes known, or learnable at this skill with gold
     (the pattern's price counted). A craft sells at its median less the cut and the deposit (sale_value), at
@@ -1161,7 +1155,7 @@ def money_picks(line: int, rank: int, who: Who, limit: int = 5) -> dict:
         if profit <= 0:
             continue
         p = (who.prices or {}).get(item) or (who.prices or {}).get(str(item)) or {}
-        if (p.get("gone_pairs") or 0) < MIN_GONE_PAIRS or p.get("gone_per_day") is None:
+        if not p.get("gone_pairs") or p.get("gone_per_day") is None:  # no two scans a day apart: no evidence
             sparse += 1
             continue
         sells = min(p["gone_per_day"], sale["ah_room"])
@@ -1178,7 +1172,9 @@ def money_picks(line: int, rank: int, who: Who, limit: int = 5) -> dict:
                       "profit_per_craft_copper": profit, "materials_copper": cash,
                       "median_copper": sale["median_copper"], "median_days": sale.get("median_days"),
                       "proceeds_copper": per * sale["proceeds_copper"], "gone_per_day": p["gone_per_day"],
-                      "gone_pairs": p["gone_pairs"], "ah_can_take": sale["ah_room"], "crafts_per_day": crafts,
+                      "gone_pairs": p["gone_pairs"], "gone_days": p.get("gone_days"),
+                      "demand_from": f"from {p.get('gone_days')} days of scans",
+                      "ah_can_take": sale["ah_room"], "crafts_per_day": crafts,
                       "gold_per_day_copper": day,
                       "gold_per_craft_hour_copper": round(profit * 3600 / secs) if secs else None})
     picks.sort(key=lambda x: -x["gold_per_day_copper"])

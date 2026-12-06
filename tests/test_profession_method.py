@@ -165,8 +165,8 @@ def test_units_gone_a_day_are_the_median_drop_between_scans_a_day_apart():
     days = [("2026-12-01", 100, 30), ("2026-12-02", 100, 20), ("2026-12-03", 100, 26), ("2026-12-05", 100, 5),
             ("2026-12-06", 100, 1)]
     # Pairs a day apart: 30->20 (10 gone), 20->26 (a rise: none), 5->1 (4); 26->5 is two days apart.
-    assert ahsource.gone_per_day(days) == {"gone_per_day": 4, "gone_pairs": 3}
-    assert ahsource.gone_per_day(days[:1]) == {"gone_per_day": None, "gone_pairs": 0}
+    assert ahsource.gone_per_day(days) == {"gone_per_day": 4, "gone_pairs": 3, "gone_days": 5}
+    assert ahsource.gone_per_day(days[:1]) == {"gone_per_day": None, "gone_pairs": 0, "gone_days": 0}
 
 
 def test_a_route_that_needs_more_cash_than_the_purse_gives_way_to_one_that_fits():
@@ -196,7 +196,8 @@ def test_money_picks_sell_what_leaves_the_house_and_the_purse_can_buy():
     sale = lambda w: crafting.sale_value(belt["i"], w)["proceeds_copper"]  # noqa: E731
 
     def picks(gone, pairs, money):
-        w = who(prices={**reagents, belt["i"]: {**out, "gone_per_day": gone, "gone_pairs": pairs}},
+        w = who(prices={**reagents, belt["i"]: {**out, "gone_per_day": gone, "gone_pairs": pairs,
+                                                 "gone_days": pairs + 1}},
                 known={TAILORING: {BELT}}, money=money)
         got = crafting.money_picks(TAILORING, 226, w)
         return got, next((p for p in got["picks"] if p["spell"] == BELT), None), w
@@ -208,5 +209,7 @@ def test_money_picks_sell_what_leaves_the_house_and_the_purse_can_buy():
     assert p["gold_per_craft_hour_copper"] == round((sale(w) - cost) * 3600 / crafting.craft_s(BELT))
     assert picks(40, 5, 10**7)[1]["crafts_per_day"] == crafting.MAX_BATCH  # the auction cap
     assert picks(4, 5, 2 * cost + 1)[1]["crafts_per_day"] == 2  # the purse buys two
-    sparse, none, _w = picks(4, crafting.MIN_GONE_PAIRS - 1, 10**7)
+    assert p["demand_from"] == "from 6 days of scans"
+    assert picks(4, 1, 10**7)[1]["demand_from"] == "from 2 days of scans"  # one pair is enough, and said
+    sparse, none, _w = picks(None, 0, 10**7)
     assert none is None and sparse["dropped_sparse"] >= 1

@@ -348,7 +348,8 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
                     "ah_note is information. A craft count covers bad luck: the expected count plus half a "
                     "standard deviation (count_expected is the mean). Present money_picks apart, as crafts to "
                     "sell: profit per craft, crafts_per_day (what leaves the house a day, sold or expired, so at "
-                    "most) and gold_per_day_copper; dropped_sparse items had too few scans to tell.")}
+                    "most, with demand_from: the scan days it rests on) and gold_per_day_copper; "
+                    "dropped_sparse items had no two scans a day apart.")}
 
 
 def _sale_comparison(line: int, target: int, who: crafting.Who, offset: int, limit: int) -> dict:
