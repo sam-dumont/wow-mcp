@@ -739,6 +739,19 @@
   probes:
     - {tool: kb_rule, args: {name: cap.level}, path: rule.value}
 
+- id: stamina_health_now
+  group: kb
+  persona: curious
+  difficulty: easy
+  question: >-
+    After the balance changes in force on WoW Forever, how much health does each point of Stamina
+    above 20 give?
+  answer: probe
+  match: number
+  tools: [rules_in_force|kb_search|character_summary]
+  probes:
+    - {tool: rules_in_force, args: {mechanic: health}, path: "rules[ruleset=health_per_stamina].value", untrusted: true}
+
 - id: item_name
   group: kb
   persona: curious

@@ -2289,14 +2289,14 @@ def _store_key(ctx: Ctx) -> tuple:
     return tuple(getattr(ctx.store, k, None) for k in ("vl_url", "vl_archive_url", "account_id", "logs_filter"))
 
 
-def _cached(ctx: Ctx, key: tuple, fn):
-    """`fn()` kept 60 s under `key` (the missing list, the Recorder's gaps),
-    and not past an upload to ctx.store (wowstats.eventstore's write
-    generation): a character ingested for the first time was "unknown
-    character" here for a minute (testing #239)."""
+def _cached(ctx: Ctx, key: tuple, fn, ttl: float = 60):
+    """`fn()` kept `ttl` seconds (60) under `key` (the missing list, the
+    Recorder's gaps), and not past an upload to ctx.store
+    (wowstats.eventstore's write generation): a character ingested for the
+    first time was "unknown character" here for a minute (testing #239)."""
     gen = generation_of(ctx.store)
     hit = _MISSING.get(key)
-    if hit is None or time.time() - hit[0] > 60 or hit[2] != gen:
+    if hit is None or time.time() - hit[0] > ttl or hit[2] != gen:
         hit = (time.time(), fn(), gen)
         _MISSING[key] = hit
         if len(_MISSING) > 64:
@@ -2459,9 +2459,14 @@ def rules_who(ctx: Ctx, char: str, out: dict | None = None) -> dict:
            "level": out.get("level") if isinstance(out.get("level"), int | float) else None}
     if got["class"] and got["level"] is not None:
         return got
+    from wowstats import eventcache
+
     from .classtools import _who
 
-    w = _cached(ctx, (*_store_key(ctx), "rules-who", char), lambda: _who(ctx, char))
+    # Kept as long as the event cache keeps its rows: the page's build reads it first, and a cache
+    # older than its 60 s made the next answer read the character again (tests/test_page_budget.py).
+    w = _cached(ctx, (*_store_key(ctx), "rules-who", char), lambda: _who(ctx, char),
+                ttl=max(60.0, eventcache.FRESH_S))
     tal = w.get("talents") if isinstance(w.get("talents"), dict) else {}
     return {"class": got["class"] or w.get("class"), "spec": got["spec"] or tal.get("spec"),
             "level": got["level"] if got["level"] is not None else w.get("level")}
@@ -2474,14 +2479,20 @@ def rules_for(ctx: Ctx, char: str, out: dict, modes: tuple[str, ...]) -> dict | 
     from wowstats import balance
     from wowstats.stores import SourceError as ViewsSourceError
 
+    unread = None
     try:
         w = rules_who(ctx, char, out)
-    except (SourceError, ViewsSourceError):
-        w = {}
+    except (SourceError, ViewsSourceError) as e:
+        # Said in the block: without the class only the changes for every class go out.
+        from wowstats.stores import public_error
+
+        w, unread = {}, f"the character's class wasn't read ({public_error(e, 'rules_in_force')}): only the " \
+                        "changes for every class"
     except Exception:  # noqa: BLE001 - the log keeps the bug; the change list still goes out, unfiltered by class
         logging.getLogger(__name__).exception("rules_in_force: no class read for %s", char)
         w = {}
-    return balance.block(w.get("class"), w.get("spec"), w.get("level"), modes)
+    block = balance.block(w.get("class"), w.get("spec"), w.get("level"), modes)
+    return {**block, "unread": unread} if block and unread else block
 
 
 def coverage_for(ctx: Ctx, char: str) -> dict | None:

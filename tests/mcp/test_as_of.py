@@ -46,7 +46,8 @@ READERS = [
 # metric catalogue, the account's auction scans (not a character's history).
 NOT_READERS = [("data_status", {}), ("skills", {"name": "wow-gold"}), ("list_metrics", {}), ("kb_search", {"query": "riding"}), ("kb_get", {"ids": ["note:xp-sources"]}),
                ("kb_lookup", {"ids": ["quest:56"]}), ("kb_rule", {"name": "riding.apprentice"}), ("kb_topics", {}),
-               ("prices", {}), ("market", {})]
+               ("prices", {}), ("market", {}),
+               ("rules_in_force", {"class": "Priest"})]
 
 
 @pytest.fixture()
