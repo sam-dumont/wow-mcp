@@ -839,6 +839,12 @@ def publish(env: dict | None = None, force: bool = False, *, zz_key: bytes | Non
     while (out / f"b{n}").exists() or (out / f".build-{n}").exists():
         n += 1
     build = out / f".build-{n}"
+    # One read of the auction scans and one gear_inputs per character for the
+    # whole build, both views' (Views.build_scope, as the server's rebuild):
+    # outside it the scans were read again every FRESH_S of a build that
+    # takes minutes, and gear_inputs worked out again for each answer (#540).
+    scope = contextlib.ExitStack()
+    scope.enter_context(full_app.views.build_scope())
     try:
         chars = safe_chars(full_app.views.chars())
         # The public page off: no public/ in the build (the static server answers
@@ -888,6 +894,8 @@ def publish(env: dict | None = None, force: bool = False, *, zz_key: bytes | Non
         # the last good one), and it gives its disk back now.
         shutil.rmtree(build, ignore_errors=True)
         raise
+    finally:
+        scope.close()
     tmp = out / ".current.tmp"
     if tmp.is_symlink() or tmp.exists():
         tmp.unlink()
@@ -1207,6 +1215,26 @@ def unpush_others(env: dict, keep: set[str]) -> None:
             log(f"sites on {base}: {e}")
 
 
+def after_pass() -> None:
+    """What a pass gathered and nobody reads before the next one, let go
+    (#540), as the server's builder does after each of its passes
+    (ui.main's chore, prebuilt's budget.trim): the planner's inputs, kept
+    two minutes for a conversation's commands, held here until the next
+    build because plan.inputs drops old entries only when it keeps a new
+    one; then the heap's free pages back to the system. Then one
+    `"event":"memory"` line, as the server logs after each rebuild
+    (wowstats.memreport): what the publisher still holds between passes. No
+    App outlives a publish(), so no answer set is listed."""
+    import math
+
+    from wowstats import memreport, plan
+    from wowstats.analysis import budget
+
+    plan.prune(math.inf)  # every entry: the next pass is PUBLISH_INTERVAL away
+    budget.trim()
+    memreport.after_build(lambda: [])
+
+
 def main(argv: list[str]) -> int:
     loop = "--loop" in argv
     force = "--force" in argv
@@ -1218,12 +1246,14 @@ def main(argv: list[str]) -> int:
                 for r in publish_all(force=force):
                     if not r["built"]:
                         log(f"{r['slug']}: {r['why']}")
+                after_pass()
                 if not loop:
                     return 0
                 force = False
                 wait(dict(os.environ), interval)
                 continue
             r = publish(force=force)
+            after_pass()
             if not r["built"]:
                 log(r["why"])
         except Exception as e:  # noqa: BLE001 - one bad run waits for the next
