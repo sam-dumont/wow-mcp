@@ -26,6 +26,12 @@ tools/polestar-tag:
   names in data/forever-reference.json): The Saltseer Captain is handed in
   at Booty Bay with no zone, its target Captain Dreadrise is The Drowned
   City's. Against every quest the other sources place, it agreed on all 31.
+- `drop`: a dungeon quest (forever-db type 81) with no zone whose every
+  item objective drops only from bosses of that one dungeon (the item's
+  forever-db sources, every one a creature named among the instance's
+  DungeonEncounter names): Blood of Morphaz, Sweet Serenity. Before the
+  rule, with no zone and no type 81 limit, it agreed with the other
+  sources on all 40 quests they placed.
 
 forever-db's own dungeon flag (quest type 81) is kept beside a quest that
 one of the three places (`flag`); alone it doesn't say which dungeon.
@@ -180,10 +186,31 @@ def build(ps: Path, db: Path, templates: list[dict]) -> dict:
             for b in a.get("bosses") or []:
                 boss_map.setdefault(b, set()).add(int(a["map"]))
     npc = {n["id"]: n.get("name") for n in jsonl(fdb / "npc.jsonl")}
-    for o in jsonl(fdb / "quest_objective.jsonl"):
+    objectives = jsonl(fdb / "quest_objective.jsonl")
+    for o in objectives:
         if o.get("kind") == "kill":
             for m in boss_map.get(npc.get(o.get("target")), ()):
                 add(o["quest"], m, "boss")
+    # `drop`: a dungeon quest (type 81) with no zone whose items drop only
+    # from bosses of one dungeon (Blood of Morphaz, #562).
+    dropped_by: dict[int, list[dict]] = {}
+    for s in jsonl(fdb / "item_source.jsonl"):
+        dropped_by.setdefault(s["item"], []).append(s)
+    drop_maps: dict[int, set[int] | None] = {}
+    for o in objectives:
+        q = quests.get(o["quest"]) or {}
+        if o.get("kind") != "item" or q.get("type") != DUNGEON_FLAG or q.get("zone_area"):
+            continue
+        ms = set()
+        for s in dropped_by.get(o.get("target")) or [{}]:
+            ms |= (boss_map.get(npc.get(s.get("id"))) if s.get("kind") == "npc" else None) or {-1}
+        if not ms or -1 in ms or drop_maps.get(o["quest"], ms) is None:
+            drop_maps[o["quest"]] = None  # an item from outside, or from no boss: no place from drops
+        else:
+            drop_maps[o["quest"]] = (drop_maps.get(o["quest"]) or set()) | ms
+    for qid, ms in drop_maps.items():
+        if ms and len(ms) == 1:
+            add(qid, next(iter(ms)), "drop")
     journal = json.loads((codex / "journal-quests.json").read_text(encoding="utf-8"))["quests"]
     for r in journal:
         m = key_map.get(r["instance"])
@@ -231,7 +258,7 @@ def build(ps: Path, db: Path, templates: list[dict]) -> dict:
                 raise SystemExit(f"{dungeons[m]} ({m}): no quest in any source and no reason: add one to NONE")
             d["none"] = why
         out_d[str(m)] = d
-    order = ("zone", "boss", "journal", "route", "flag")
+    order = ("zone", "boss", "drop", "journal", "route", "flag")
     pkg = json.loads((db / "datapackage.json").read_text(encoding="utf-8"))
     # Gear already carries these restrictions for its own quests.
     covered = ref.get("gear_quests", {}).keys() | ref.get("quest_gates", {}).keys()
@@ -258,7 +285,8 @@ def build(ps: Path, db: Path, templates: list[dict]) -> dict:
     return {
         "about": "Which dungeon (instance map) each quest belongs to, so its hand-in counts toward the run it came "
                  "from (wowstats.dungeonquests). quests: {quest id: [[map, [sources]]]}; sources: zone (forever-db "
-                 "zones it in the dungeon), boss (it kills one of the dungeon's bosses), journal (Polestar's cited "
+                 "zones it in the dungeon), boss (it kills one of the dungeon's bosses), drop (a dungeon quest with no "
+                 "zone whose items drop only from one dungeon's bosses), journal (Polestar's cited "
                  "journal-quests.json), route (Polestar's dungeon runs), flag (forever-db's dungeon type, beside "
                  "one of the others). dungeons: {map: {name, area, quests, none?}}: `none` says why a dungeon has "
                  "no quest. contact_sides: NPC faction bits (1 Alliance, 2 Horde). sole: quest-specific contacts "

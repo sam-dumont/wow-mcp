@@ -304,7 +304,7 @@
       "note": "The hotfix gives no separate limit across different dungeons."
     },
     "dungeon.forever_new": {
-      "statement": "Forever's nine new dungeons, their zones and level ranges. The client's own table and Polestar agree on these ranges. Blizzard's announcement gave narrower ones: Ruins of Lordaeron 15-20, Excavation Site 24-29, City of Dalaran 28-33.",
+      "statement": "Forever's nine new dungeons, their zones and level ranges. Six are Blizzard's announced ranges. Ruins of Lordaeron, Excavation Site: Wetlands and City of Dalaran carry the client's Group Finder ranges; the announcement gave narrower ones: 15-20, 24-29 and 28-33.",
       "value": {
         "The Hall of Thanes": {
           "levels": [
@@ -372,16 +372,50 @@
       },
       "source_url": "https://worldofwarcraft.blizzard.com/en-us/news/24301455",
       "sources": [
-        "https://worldofwarcraft.blizzard.com/en-us/news/24301455",
-        "https://us.forums.blizzard.com/en/wow/t/krol%E2%80%99dok-stronghold/2349672/1",
-        "https://wago.tools/db2/GroupFinderActivity"
+        {
+          "url": "https://worldofwarcraft.blizzard.com/en-us/news/24301455",
+          "date": "2026-10-20",
+          "quote": "Alcaz Prison 48–53 Alcaz Island, Dustwallow Marsh Blackmaw Hold 55–60 Azshara",
+          "covers": [
+            "The Hall of Thanes",
+            "The Drowned City",
+            "Krol'dok Stronghold",
+            "Alcaz Prison",
+            "Blackmaw Hold",
+            "Shaper's Terrace"
+          ]
+        },
+        {
+          "url": "https://us.forums.blizzard.com/en/wow/t/krol%E2%80%99dok-stronghold/2349672/1",
+          "date": "2026-09-15",
+          "quote": "In WoW: Forever, Krol’dok Stronghold will be for levels 40-45.",
+          "covers": [
+            "The Hall of Thanes",
+            "The Drowned City",
+            "Krol'dok Stronghold",
+            "Alcaz Prison",
+            "Blackmaw Hold",
+            "Shaper's Terrace"
+          ]
+        },
+        {
+          "url": "https://wago.tools/db2/GroupFinderActivity?build=1.60.1.71309",
+          "date": "2026-12-06",
+          "query": "GroupFinderActivity, DifficultyID 1, MapID 2999, 2998 and 2959: MinLevel and MaxLevelSuggestion",
+          "result": "Ruins of Lordaeron 15-22, Excavation Site: Wetlands 26-33, City of Dalaran 28-35",
+          "covers": [
+            "Ruins of Lordaeron",
+            "Excavation Site: Wetlands",
+            "City of Dalaran"
+          ]
+        }
       ],
       "source_type": "official",
       "date": "2026-10-20",
       "confidence": "high",
       "scope": "forever",
-      "last_verified": "2026-11-18",
-      "note": "Research lanes dungeons (dungeon.*), game-rules (dungeons.new_official_ranges), levelling (dungeon.new_official_ranges)."
+      "last_verified": "2026-12-06",
+      "note": "Research lanes dungeons (dungeon.*), game-rules (dungeons.new_official_ranges), levelling (dungeon.new_official_ranges). Client ranges read at build 1.60.1.71309 (#567); the client suggests 13-20, 35-42, 40-47 and 48-55 for four of the six, the announcement's narrower ranges are kept for those."
     },
     "dungeon.forever_new_entrances": {
       "statement": "Where the new dungeons the client's tables don't list open: the entrance on the zone map and each side's nearest flight path, with what to bring. Coordinates come from guides and the wiki; Krol'dok Stronghold's conflict between sources, so none is given.",
