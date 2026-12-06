@@ -1,0 +1,168 @@
+"""The world and character state block (wowstats.state, docs/design/coaching.md
+step 2): computed from the character's data and the knowledge base, every
+item with its source and date, on every advice answer and in the analysis
+brief, never cut. KB facts here are fixtures or read from the data, never
+pinned (#547)."""
+
+from __future__ import annotations
+
+import json
+from datetime import date, timedelta
+
+import pytest
+
+from tests import degraded as D
+from tests.mcp import fakes
+from wowstats import news, state
+from wowstats.analysis import kb, prep, semantic
+from wowstats.mcp import route, tools
+from wowstats.mcp.store import Store
+from wowstats.plan import facts
+
+
+@pytest.fixture(scope="module")
+def demo():
+    """The demo's short history at the demo clock: (block, sem, today)."""
+    with D.clock():
+        db = prep.build(D.rows_for("full", short=True), D.CHAR, route.reference())
+        sem = semantic.local(db)
+        today = date.today()
+        yield state.build(sem, facts.header(db), today), sem, today
+
+
+def sourced(item: dict) -> bool:
+    return bool(item.get("src")) and "on" in item
+
+
+def test_every_part_is_there_and_says_where_it_comes_from(demo):
+    block, _sem, today = demo
+    assert block["as_of"] == today.isoformat() and block["for"]["char"] == D.CHAR
+    for part in ("calendar", "pace", "reputations", "unlocks", "professions", "gold"):
+        assert part in block, part
+    assert sourced(block["pace"]) and sourced(block["reputations"]) and sourced(block["gold"])
+    assert sourced(block["unlocks"]["flight_paths"])
+    for p in block["professions"]["professions"]:
+        assert sourced(p)
+        for c in p["cooldowns"]:
+            assert c["src"] and c["cooldown_h"] >= 1 and c["last_craft"]
+    for day in block["calendar"]:
+        assert day["date"] >= today.isoformat() and day["in_days"] == (date.fromisoformat(day["date"]) - today).days
+        assert all(e["src"] for e in day["events"])
+    json.dumps(block)  # served as it is
+
+
+def test_the_calendar_holds_every_dated_event_and_every_dated_kb_fact(monkeypatch):
+    """Relevance is "does it change a decision": a dated event far above the
+    level band is in; an announcement with no day is not; a KB fact whose
+    value changes on a known day is listed on that day."""
+    today = date(2026, 12, 6)
+    ahead = (today + timedelta(days=3)).isoformat()
+    monkeypatch.setattr(news, "events", lambda day=None: [
+        {"name": "Raids open", "starts": ahead, "levels": [60, 60], "source_url": "https://example.org/a",
+         "date": "2026-11-04", "source_type": "official"},
+        {"name": "Some update", "starts": None, "when": "announced, no date", "source_url": "https://x.org/b"}])
+    rule = {"name": "raids_open", "source_url": "https://example.org/a", "date": "2026-11-04",
+            "dated": [{"until": ahead, "value": False}, {"from": ahead, "value": True, "event": "raids open"}]}
+    monkeypatch.setattr(kb, "static_rules", lambda: {"raids_open": rule})
+    got = state.calendar(today, reset_day=2)  # Tuesday
+    days = {d["date"]: d for d in got}
+    assert [e["what"] for e in days[ahead]["events"]][0] == "Raids open"
+    assert any(e.get("rule") == "raids_open" and "raids open" in e["what"] for e in days[ahead]["events"])
+    assert days[ahead]["in_days"] == 3
+    assert not any(e["what"] == "Some update" for d in got for e in d["events"])
+    assert "2026-12-08" in days and days["2026-12-08"]["events"][0]["what"] == "weekly raid reset"
+    assert [d["date"] for d in got] == sorted(d["date"] for d in got)
+
+
+def test_a_standing_gate_is_met_or_says_how_far():
+    widths = {"neutral": 3000, "friendly": 6000, "honored": 12000, "revered": 21000}
+    assert state._points_to(-1200, 3, 4, widths) == 1200  # Unfriendly to Neutral
+    assert state._points_to(500, 4, 5, widths) == 2500  # Neutral to Friendly
+    assert state._points_to(9500, 6, 6, widths) == 0
+    assert state._points_to(500, 4, 6, {"neutral": 3000}) is None  # a width unknown: no guess
+
+
+def test_every_kb_rule_naming_a_standing_is_a_gate(demo):
+    block, _sem, _today = demo
+    want = {g["rule"] for g in state._gates()}
+    got = {g["rule"]: g for g in block["reputations"]["gates"]}
+    assert set(got) == want
+    for g in got.values():
+        assert g["state"] and g["src"] and g["on"]
+
+
+def test_hours_a_day_are_the_last_seven_days_of_play(demo):
+    block, sem, _today = demo
+    with D.clock():
+        import time
+
+        since = prep._local(time.time() - 7 * 86400).replace(tzinfo=None).isoformat(timespec="seconds")
+        online = facts.ask(sem, metrics=["online_s"], since=since)[0]["online_s"] or 0
+    assert block["pace"]["hours_per_day"] == round(online / 3600 / 7, 1)
+
+
+def test_the_gold_rate_follows_the_five_hour_rule(demo):
+    block, sem, _today = demo
+    with D.clock():
+        import time
+
+        gr = facts.gold_rate(None, time.time(), sem)
+    if gr.get("copper_per_hour") is None:
+        assert block["gold"]["net_per_hour"].startswith("unknown: ")
+    else:
+        assert block["gold"]["net_per_hour_copper"] == gr["copper_per_hour"]
+
+
+def test_a_part_that_fails_says_so_and_the_rest_goes_out(demo, monkeypatch):
+    _block, sem, today = demo
+
+    def boom(*a):
+        raise RuntimeError("x")
+
+    monkeypatch.setattr(state, "professions", boom)
+    got = state.build(sem, {"char": D.CHAR}, today)
+    assert got["professions"]["unknown"].startswith("could not be read") and "unknown" not in got["unlocks"]
+
+
+def test_advice_answers_carry_the_block_and_a_cut_answer_makes_room_for_it(monkeypatch):
+    """Every advice answer carries `state`; an answer under the KB cut is cut
+    in its own lists to make room, the block whole (decision 2)."""
+    big = {"as_of": "2026-12-06", "how": "x" * 6000}
+    monkeypatch.setattr(tools, "state_for", lambda ctx, char: dict(big))
+    fake = fakes.FakeStores(logs=fakes.PREP + fakes.LOGS)
+    try:
+        ctx = tools.Ctx(store=Store(vl_url=fake.url, vm_url=fake.url))
+        summary = tools.call(ctx, "character_summary", {"char": fakes.CHAR})
+        assert summary["state"] == big
+        meta = tools.call(ctx, "class_meta", {"char": fakes.CHAR})
+        assert meta["state"] == big
+        body = {k: v for k, v in meta.items() if k not in ("state", "rules_in_force", "coverage", "missing",
+                                                          tools.KB_TEXT_FIELD)}
+        assert tools._size(body) + tools._size({"state": big}) <= tools.KB_CHARS
+        # Not an advice answer: no block.
+        assert "state" not in tools.call(ctx, "kb_topics", {})
+    finally:
+        fake.close()
+
+
+def test_the_shared_copy_computes_it_once(monkeypatch):
+    calls = []
+
+    class Copy:
+        sem = None
+        _kept: dict = {}
+
+        def kept(self, key, make):
+            if key not in self._kept:
+                self._kept[key] = make()
+            return self._kept[key]
+
+        def execute(self, sql):
+            class R:
+                def fetchall(self):
+                    return [("char", D.CHAR)]
+            return R()
+
+    monkeypatch.setattr(state, "build", lambda sem, head, day: calls.append(head) or {"for": head})
+    cp = Copy()
+    assert state.of_copy(cp) == state.of_copy(cp) and len(calls) == 1

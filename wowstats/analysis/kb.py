@@ -830,15 +830,22 @@ _RULES: dict = {}
 _SHARED_LOCK = threading.Lock()
 
 
+def static_rules() -> dict:
+    """Every sourced rule by name (rules.json and the research rules), loaded
+    once per process: the raw records, before their dated periods and
+    corroboration (static_rule serves one of them)."""
+    with _SHARED_LOCK:
+        if "rules" not in _RULES:
+            _RULES["rules"] = load_rules(rules_paths())[0]
+        return _RULES["rules"]
+
+
 def static_rule(name: str) -> dict | None:
     """One sourced rule without building the index (the Overview, the
     Dungeons panel and the gear advice read a few rules on every request):
     rules.json and the research rules, loaded once per process, with any
     other lane's version under `conflicts`. None: unknown."""
-    with _SHARED_LOCK:
-        if "rules" not in _RULES:
-            _RULES["rules"] = load_rules(rules_paths())[0]
-    rules = _RULES["rules"]
+    rules = static_rules()
     r = rules.get(name)
     if r is None:
         return None

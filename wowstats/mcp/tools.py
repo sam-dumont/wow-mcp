@@ -2228,12 +2228,17 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     at = eventcache.as_of(seen, out.get("char") if isinstance(out, dict) else None)
     if at and isinstance(out, dict) and "as_of" not in out:
         out = {"as_of": at, **out}
+    # The character's world and state today (wowstats.state): computed once
+    # per data change, never cut (docs/design/coaching.md, decision 2). An
+    # answer under the cut makes room for it: its own lists are cut first.
+    world = state_for(ctx, out["char"]) if name in RULES_TOOLS and isinstance(out, dict) \
+        and "state" not in out and isinstance(out.get("char"), str) else None
     if name in KB_TOOLS and isinstance(out, dict):
         # The reserve is the footnotes' own: the fixed note added below to a
         # knowledge-base text answer is set aside too, or it took ~330 of the
         # 1,500 and a longer coverage line cut the answer.
         note = _size({KB_TEXT_FIELD: KB_TEXT_NOTE}) if name in KB_TEXT_TOOLS else 0
-        out = fit(out, KB_CHARS - FOOTNOTE_CHARS - note)
+        out = fit(out, KB_CHARS - FOOTNOTE_CHARS - note - (_size({"state": world}) if world else 0))
     if isinstance(out, dict) and tool.says_sources and "missing" not in out:
         gap = missing_for(ctx, tool, args, out)
         if gap is not None:
@@ -2250,6 +2255,8 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
         block = rules_for(ctx, out["char"], out, RULES_TOOLS[name](args, out))
         if block is not None:
             out = {**out, "rules_in_force": block}
+    if world is not None:
+        out = {**out, "state": world}
     if name in KB_TEXT_TOOLS and isinstance(out, dict):
         out = {KB_TEXT_FIELD: KB_TEXT_NOTE, **out}
     if name in OUTSIDER_TEXT_TOOLS and isinstance(out, dict):
@@ -2498,6 +2505,23 @@ def rules_for(ctx: Ctx, char: str, out: dict, modes: tuple[str, ...]) -> dict | 
         w = {}
     block = balance.block(w.get("class"), w.get("spec"), w.get("level"), modes)
     return {**block, "unread": unread} if block and unread else block
+
+
+def state_for(ctx: Ctx, char: str) -> dict | None:
+    """The `state` block of an advice answer (wowstats.state), from the
+    character's shared copy: None when it has no events or can't be read
+    (the answer matters more than its footnote; the log keeps the bug)."""
+    from wowstats import state
+    from wowstats.stores import SourceError as ViewsSourceError
+
+    try:
+        cp = copy_of(ctx, char)
+        return None if cp is None else state.of_copy(cp)
+    except (SourceError, ViewsSourceError):
+        return None
+    except Exception:  # noqa: BLE001 - the answer matters more than its footnote; the log keeps the bug
+        logging.getLogger(__name__).exception("state: none for %s", char)
+        return None
 
 
 def coverage_for(ctx: Ctx, char: str) -> dict | None:
