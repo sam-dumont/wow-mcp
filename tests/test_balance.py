@@ -74,6 +74,10 @@ def test_a_record_reaches_the_matching_character_only(records):
         assert not {"Effect of warrior.", "Effect of priest-at-50.", "Effect of tomorrow."} & set(said)
         assert [r["effect"] for r in summary["rules_in_force"]["coming"]] == ["Effect of tomorrow."]
         assert summary["rules_in_force"]["for"]["class"] == "PRIEST"
+        # News is where "what is coming" is asked: it carries the same block, coming included.
+        said_news = tools.call(ctx, "news", {"char": fakes.CHAR})["rules_in_force"]
+        assert "Effect of priest." in effects(said_news) and "Effect of warrior." not in effects(said_news)
+        assert [r["effect"] for r in said_news["coming"]] == ["Effect of tomorrow."]
         # A levelling gear answer is about PvE: the PvP-only change stays out.
         gear = effects(tools.call(ctx, "gear", {"char": fakes.CHAR})["rules_in_force"])
         assert "Effect of priest." in gear and "Effect of pvp-only." not in gear

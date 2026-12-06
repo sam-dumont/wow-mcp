@@ -189,3 +189,20 @@ def test_the_usual_requests_still_parse():
     out = estimate.parse_constraints("I want to level   tailoring with friends")
     assert out["profession"] == "Tailoring" and out["group"] is True
     assert estimate.parse_constraints("no professions")["no_professions"] is True
+
+
+@pytest.mark.parametrize("text, per_day, ranged", [
+    ("6-7 h/day", (6, 7), True), ("6 hours a day", (6,), False), ("2h per day", (2,), False),
+    ("5 to 6 hrs each night", (5, 6), True), ("90 min daily", (1.5,), False),
+])
+def test_hours_a_day_are_not_one_session(text, per_day, ranged):
+    out = estimate.parse_constraints(text)
+    assert out["hours_per_day"] == min(per_day) and "hours" not in out and "not_understood" not in out
+    assert ("low end" in out.get("hours_per_day_rule", "")) is ranged
+
+
+def test_a_horizon_in_words():
+    assert estimate.parse_constraints("the next 5 days")["days"] == 5
+    assert estimate.parse_constraints("2 weeks")["days"] == 14
+    out = estimate.parse_constraints("only 2h tonight, 6 hours a day until 2026-12-20")
+    assert out["hours"] == 2 and out["hours_per_day"] == 6 and out["until"] == "2026-12-20"

@@ -64,7 +64,7 @@ GAME_ITEMS = ROOT / "data" / "game-items.json"
 CRAFTING = {129: "First Aid", 164: "Blacksmithing", 165: "Leatherworking", 171: "Alchemy", 185: "Cooking",
             186: "Mining", 197: "Tailoring", 202: "Engineering", 333: "Enchanting"}
 TABLES = ("SkillLineAbility", "SpellReagents", "SpellEffect", "ItemEffect", "ItemXItemEffect", "ItemSparse",
-          "SpellName", "SpellMisc", "SpellCastTimes", "SpellCooldowns")
+          "SpellName", "SpellMisc", "SpellCastTimes", "SpellCooldowns", "SpellTotems", "TotemCategory")
 CREATE_ITEM = "24"  # SpellEffect.Effect: create an item
 LEARN_TRIGGER = "6"  # ItemEffect.TriggerType: on learn (a recipe item)
 BIND_ON_PICKUP = 1
@@ -233,6 +233,37 @@ def codex_tables(compiled: list[dict], codex: dict[int, list[str]], stack: dict[
     return pats, goods
 
 
+def tool_tables(totems: list[dict], categories: list[dict], sparse: dict, recipes: dict) -> dict:
+    """The tools a recipe needs on it, not used up (SpellTotems): `tc`, the tool categories (an Enchanting rod,
+    a Blacksmith Hammer: TotemCategory) and `ti`, a named item (Flint and Tinder), on each recipe; and `tools`,
+    each category with the items that count as it (ItemSparse TotemCategoryID of the same category type whose
+    mask covers the category's: a Runed Truesilver Rod is a Runed Copper Rod too), the lowest first."""
+    cats = {r["ID"]: r for r in categories}
+    used: set[str] = set()
+    for r in totems:
+        e = recipes.get(r["SpellID"])
+        if not e:
+            continue
+        tc = sorted({i(r[f"RequiredTotemCategoryID_{k}"]) for k in range(2)} - {0})
+        ti = sorted({i(r[f"Totem_{k}"]) for k in range(2)} - {0})
+        if tc:
+            e["tc"] = tc
+            used |= {str(c) for c in tc}
+        if ti:
+            e["ti"] = ti
+    tools = {}
+    for c in sorted(used, key=int):
+        cat = cats.get(c) or {}
+        mask, kind = i(cat.get("TotemCategoryMask")), cat.get("TotemCategoryType")
+        items = []
+        for item, s in sparse.items():
+            ic = cats.get(s.get("TotemCategoryID") or "0")
+            if ic and ic.get("TotemCategoryType") == kind and i(ic["TotemCategoryMask"]) & mask == mask:
+                items.append((i(ic["TotemCategoryMask"]) & 0xFFFFFFFF, i(item)))
+        tools[c] = {"name": cat.get("Name_lang"), "items": [x for _m, x in sorted(items)]}
+    return tools
+
+
 def client(build: str) -> dict:
     t = {name: wago(name, build) for name in TABLES}
     reagents = {}
@@ -276,6 +307,7 @@ def client(build: str) -> dict:
         if e and e["TriggerType"] == LEARN_TRIGGER and e["SpellID"] in recipes:
             s = sparse.get(x["ItemID"]) or {}
             teaches[x["ItemID"]] = [i(e["SpellID"]), i(s.get("RequiredSkillRank"))]
+    tools = tool_tables(t["SpellTotems"], t["TotemCategory"], sparse, recipes)
     made = {str(e["i"]) for e in recipes.values() if e.get("i")}
     bop = sorted(int(k) for k in made | teaches.keys() if i((sparse.get(k) or {}).get("Bonding")) == BIND_ON_PICKUP)
     # SellPrice: what a vendor pays for one made item (copper): the value of a craft past what the auction
@@ -286,7 +318,7 @@ def client(build: str) -> dict:
     stack = {i(k): i(r.get("VendorStackCount")) for k, r in sparse.items() if i(r.get("VendorStackCount")) > 1}
     return {"recipes": dict(sorted(recipes.items(), key=lambda kv: int(kv[0]))),
             "patterns": dict(sorted(teaches.items(), key=lambda kv: int(kv[0]))), "bop": bop, "sell": sell,
-            "_stack": stack}
+            "tools": tools, "_stack": stack}
 
 
 def check(path: Path) -> list[str]:

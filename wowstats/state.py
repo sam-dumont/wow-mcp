@@ -313,13 +313,12 @@ def unlocks(ask, data_on: str | None, today: date) -> dict:
 # ---------------------------------------------------------------- professions
 
 
-def professions(ask, data_on: str | None, now: float) -> dict:
-    from wowstats import crafting, profcaps
-
-    ref = crafting.reference()
+def _learn_tables(ref: dict) -> tuple[dict[int, list[tuple[int, str]]], dict[int, int]]:
+    """(line -> [(skill, recipe)] a trainer or pattern opens, recipe spell -> the lowest skill a known way
+    teaches it at)."""
     recipes = ref.get("recipes") or {}
-    learn: dict[int, list[tuple[int, str]]] = {}  # line -> (skill, recipe) a trainer or pattern opens
-    skill_of: dict[int, int] = {}  # recipe spell -> the lowest skill a known way teaches it at
+    learn: dict[int, list[tuple[int, str]]] = {}
+    skill_of: dict[int, int] = {}
     for spell, row in (ref.get("trainer") or {}).items():
         r = recipes.get(spell) or {}
         if isinstance(row.get("from"), int) and r.get("p"):
@@ -333,6 +332,23 @@ def professions(ask, data_on: str | None, now: float) -> dict:
             if isinstance(skill, int) and r.get("p"):
                 learn.setdefault(r["p"], []).append((skill, r.get("name") or str(spell)))
                 skill_of[int(spell)] = min(skill, skill_of.get(int(spell), skill))
+    return learn, skill_of
+
+
+def cooldowns(ask, line: int, now: float) -> list[dict]:
+    """The line's cooldown crafts and when each is ready again (the professions answer reads it)."""
+    from wowstats import crafting
+
+    ref = crafting.reference()
+    return _cooldowns(ask, line, ref.get("recipes") or {}, _learn_tables(ref)[1], now)
+
+
+def professions(ask, data_on: str | None, now: float) -> dict:
+    from wowstats import crafting, profcaps
+
+    ref = crafting.reference()
+    recipes = ref.get("recipes") or {}
+    learn, skill_of = _learn_tables(ref)
     tiers = profcaps.tiers()
     out = []
     for p in ask(metrics=["profession_rank", "profession_max_rank"], group_by=["profession"]):

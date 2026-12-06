@@ -12,6 +12,8 @@ All of it from wowstats.crafting and the gear advice's own inputs.
 
 from __future__ import annotations
 
+import time
+
 from wowstats import ahsource, crafting, forever, spending, state, travel
 from wowstats import gear as gearmod
 from wowstats.views import gear_args
@@ -76,15 +78,20 @@ def _mats_out(rows: list[dict]) -> list[dict]:
     return out
 
 
+VENDOR_KEYS = ("vendor", "npc_id", "zone", "x", "y", "seen", "needs", "other_vendors")
+
+
 def _route_out(rt: dict) -> dict:
     return {"guide": rt.get("guide"), "from": rt["from"], "to": rt["to"], "complete": rt["complete"],
-            **({"why_incomplete": rt["why"]} if rt.get("why") else {}),
+            **({"why_incomplete": rt["why"], "stops_at": rt.get("reached")} if rt.get("why") else {}),
+            **({"cooldown_days": rt["cooldown_days"]} if rt.get("cooldown_days") else {}),
             "chosen_by": rt.get("chosen_by", "guide"),
             "crafts": [{"polestar_step": s["step"], "craft": s["name"], "spell_id": s["spell"], "count": s["crafts"],
                         **({"count_expected": s["crafts_expected"]} if s.get("crafts_expected") is not None else {}),
                         "skill_from": s["from"], "skill_to": s["to"], "yellow": s["yellow"], "grey": s["grey"],
                         "known": s["known"],
-                        **{k: s[k] for k in ("materials_copper", "vendor_copper") if k in s},
+                        **{k: s[k] for k in ("materials_copper", "vendor_copper", "cooldown_h", "days_at_least")
+                           if k in s},
                         **({"ah_could_copper": s["ah_could_copper"], "ah_could_take": s["ah_could_take"],
                             "ah_note": f"could sell for ~{ahsource.price_text(s['ah_could_copper'])} with the auction "
                                        f"house taking {s['ah_could_take']}; not in the total, see money_picks"}
@@ -95,11 +102,21 @@ def _route_out(rt: dict) -> dict:
                        "from": ("pattern " + e["pattern"]) if e.get("pattern") else "a trainer",
                        **({"buy_at": e["kind"]} if e.get("kind") in ("vendor", "ah") else {}),
                        "pattern_held": e.get("held"), "needs_skill": e.get("skill"), "copper": e.get("copper"),
+                       **{k: e[k] for k in VENDOR_KEYS if e.get(k) is not None},
+                       **({"for_tool": e["for_tool"]} if e.get("for_tool") else {}),
                        **({"copper_source": e["copper_source"]} if e.get("copper_source") else {})}
                       for e in rt["learn"]],
             "train": [{"rank": t["rank"], "cap": t["max"], "from_skill": t["from"], "polestar_step": t["step"],
-                       "copper": t["copper"], **({"price_note": t["price_note"]} if t.get("price_note") else {})}
-                      for t in rt["train"]]}
+                       "copper": t["copper"], **({"price_note": t["price_note"]} if t.get("price_note") else {}),
+                       **({"quest": t["quest"]} if t.get("quest") else {})}
+                      for t in rt["train"]],
+            "tools": [{"tool": t["tool"], "for": t["for"], "from_skill": t["from_skill"], "get": t.get("name"),
+                       "item_id": t.get("item_id"), "via": t["via"], "copper": t["copper"],
+                       **{k: t[k] for k in ("spell", "materials_copper", "learn_copper", "why")
+                          if t.get(k) is not None},
+                       **({"first_make": [{"craft": crafting.name(a["item"]), "count": a["count"]}
+                                          for a in t["also"]]} if t.get("also") else {})}
+                      for t in rt.get("tools") or []]}
 
 
 def _trainers(line: int, side: str | None) -> list[dict]:
@@ -119,6 +136,11 @@ def _trainers(line: int, side: str | None) -> list[dict]:
             # No Artisan row in the guides' trainer table (Enchanting's Annora): the KB's rule, with its source.
             out.append({"rank": n, "name": "Artisan", "cap": 300, "copper": trainers.rank_price(line, n, None),
                         "trainers": kbr["trainers"], "from_kb": {k: v for k, v in kbr.items() if k != "trainers"}})
+        elif n == 4 and (q := crafting.quest_rank(line, side)):
+            # Artisan Cooking and First Aid are quests, not a trainer's rank (the KB's rule, with its source).
+            out.append({"rank": n, "name": q["name"], "cap": q["max"], "copper": 0,
+                        "quest": {k: q[k] for k in ("quest", "npc", "from", "needs_level", "rule", "label",
+                                                    "source_url")}})
     return out
 
 
@@ -226,6 +248,40 @@ def _gold_rate(ctx: T.Ctx, char: str) -> dict | None:
     return None
 
 
+def _cooldowns(ctx: T.Ctx, char: str, line: int) -> list[dict]:
+    """Each cooldown craft of the line and when it is ready again: the last craft recorded plus the client's
+    cooldown (wowstats.state.cooldowns). [] when the layer can't be read or the line has none."""
+    m = T.metrics(ctx, char)
+    if m is None:
+        return []
+    try:
+        return state.cooldowns(m.ask, line, time.time())
+    except Exception:  # noqa: BLE001 - the answer stands without it; the log keeps the bug
+        import logging  # noqa: PLC0415
+
+        logging.getLogger(__name__).exception("professions: no cooldowns for %s", char)
+        return []
+
+
+def _sales(ctx: T.Ctx, char: str, who: crafting.Who) -> None:
+    """What the character sold on the auction house, by item (ForeverDB's mail ledger, optional): the evidence
+    that a cooldown craft sells (crafting.sale_evidence). Left empty when the layer can't be read."""
+    m = T.metrics(ctx, char)
+    if m is None:
+        return
+    try:
+        rows = m.ask(metrics=["auction_mails", "auction_qty", "auction_price_copper"], group_by=["item_id"],
+                     where=[{"dimension": "auction_outcome", "op": "=", "value": "sale"}])
+    except Exception:  # noqa: BLE001 - the answer stands without it; the log keeps the bug
+        import logging  # noqa: PLC0415
+
+        logging.getLogger(__name__).exception("professions: no auction sales for %s", char)
+        return
+    who.sales = {int(r["item_id"]): {"sales": r.get("auction_mails") or 0, "qty": r.get("auction_qty") or 0,
+                                     "copper": r.get("auction_price_copper") or 0}
+                 for r in rows or [] if r.get("item_id") is not None and r.get("auction_mails")}
+
+
 def _flights(ctx: T.Ctx, char: str, who: crafting.Who) -> None:
     """The flight paths the character knows and its measured flight times, for a pattern vendor's route.
     Left unknown (None) when the character's layer can't be read: the route then says so."""
@@ -282,6 +338,7 @@ def who_for(ctx: T.Ctx, char: str) -> tuple[dict, crafting.Who | None, dict | No
     rate = _gold_rate(ctx, char)
     who.gold_per_hour = rate["copper_per_hour"] if rate else None
     _flights(ctx, char, who)
+    _sales(ctx, char, who)
     return g, who, rate
 
 
@@ -373,9 +430,15 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
              "trainer_ranks": _trainers(line, who.side)}
         if who.prices:
             p["money_picks"] = crafting.money_picks(line, rank, who)
+        cds = _cooldowns(ctx, char, line)
+        if cds:
+            p["cooldowns"] = cds
         st = rt["steps"][0] if rt["steps"] else None
         if rt["train"] and (not st or st["from"] >= rt["train"][0]["from"]):
-            p["next_step"] = f"Train {crafting.NAMES[line]} rank {rt['train'][0]['rank']} at a trainer."
+            q = rt["train"][0].get("quest")
+            p["next_step"] = (f"Do the quest {q['quest']} ({q['npc']}, level {q['needs_level']}) for "
+                              f"{crafting.NAMES[line]} {rt['train'][0]['rank']}." if q else
+                              f"Train {crafting.NAMES[line]} rank {rt['train'][0]['rank']} at a trainer.")
         elif st:
             first = st["also"][0] if st["also"] else None
             p["next_step"] = (f"Make {first['count']} {first['name']} first, then " if first else "") + \
@@ -418,8 +481,12 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
                     "standard deviation (count_expected is the mean). Present money_picks apart, as crafts to "
                     "sell: profit per craft, crafts_per_day (what leaves the house a day, sold or expired, so at "
                     "most, with demand_from: the scan days it rests on) and gold_per_day_copper; "
-                    "dropped_sparse items had no two scans a day apart. cooldown_h: the craft's own cooldown "
-                    "(client data), one craft per cooldown. A mat's `farm`: where it drops, from the knowledge "
+                    "dropped_sparse items had no two scans a day apart; show every pick with its "
+                    "cash_up_front_copper. cooldown_h: the craft's own cooldown (client data), one craft per "
+                    "cooldown; a cooldown pick's demand_from says the sales seen. `cooldowns`: when each cooldown "
+                    "craft is ready again. route.train with a `quest`: a rank a quest teaches; route.tools: the "
+                    "tools the crafts need, in the gold; route.learn names the vendor of a vendor recipe. "
+                    "A mat's `farm`: where it drops, from the knowledge "
                     "base with its label. A trainer rank with `from_kb`: the trainer comes from the knowledge base "
                     "(its label), not the trainer table.")}
 

@@ -144,3 +144,62 @@ def test_the_mcp_answers_by_level(served, sc):
     assert step["estimated"] and step["blocks"] and step["unlock"] == out["unlock"]
     mount = T.call(ctx, "mount_goal", {"char": D.CHAR})
     assert mount["tiers"]
+
+
+def _plan_call(served, args: dict) -> tuple[dict, int, float]:
+    """plan_session on the full scenario: the answer, its JSON bytes and its seconds."""
+    import json
+    import time
+
+    env = served["full"]["env"]
+    ctx = T.Ctx(store=MStore(vl_url=env["VL_URL"], vm_url=env["VM_URL"]), default_char=D.CHAR, env=env)
+    t = time.perf_counter()
+    out = T.call(ctx, "plan_session", {"char": D.CHAR, **args})
+    return out, len(json.dumps(out, default=str)), time.perf_counter() - t
+
+
+def test_hours_a_day_plan_day_by_day_and_one_session_stays_one(served):
+    """Exam q2: '6-7 h/day' is hours a day, not one 7 h session. The words alone give a day-by-day plan
+    (coach.horizon) at the range's low end, said back; a single session keeps its one-session answer."""
+    from datetime import date
+
+    from wowstats.options.formula import val
+
+    one, one_b, one_s = _plan_call(served, {"hours": 2})
+    assert "horizon" not in (one.get("coach") or {})
+    assert not {"hours_per_day", "days", "until"} & set(one["constraints"])
+    assert one["options"][0]["total"]["s"]["v"] == 2 * 3600
+    said = "6-7 h/day"
+    many, many_b, many_s = _plan_call(served, {"constraints": said})
+    cons = many["constraints"]
+    assert "hours" not in cons and "not_understood" not in cons
+    hpd = cons["hours_per_day"]
+    assert hpd == min(float(x) for x in said.split()[0].split("-")) and "low end" in cons["hours_per_day_rule"]
+    # Day 1 is one day's hours, not the range's top as one session.
+    assert many["options"][0]["total"]["s"]["v"] == hpd * 3600
+    h = many["coach"]["horizon"]
+    assert val(h["summary"]["hours_per_day"]) == hpd and h["summary"]["hours_per_day"]["src"] == cons[
+        "hours_per_day_rule"]
+    assert h["ends"]  # no date said: it says where the days end (the raid, else the cap)
+    covered = sum(d.get("n", 1) for d in h["days"])
+    assert covered == h["summary"]["days"] == (date.fromisoformat(h["to"]) - date.fromisoformat(h["from"])).days + 1
+    assert all(d["levelling_h"] <= hpd for d in h["days"])
+    five, *_ = _plan_call(served, {"constraints": f"{said} for the next 5 days"})
+    assert five["coach"]["horizon"]["summary"]["days"] == 5 and "ends" not in five["coach"]["horizon"]
+    print(f"\nplan_session one session: {one_b} B {one_s:.2f} s; day by day ({h['summary']['days']} days): "
+          f"{many_b} B {many_s:.2f} s")
+
+
+def test_hours_a_day_with_no_raid_end_where_the_cap_lands():
+    import math
+    from datetime import date, timedelta
+
+    from wowstats.mcp.plantools import goal_end
+    from wowstats.options.formula import recompute
+
+    today, pace, hpd = date(2026, 12, 6), {"hours_to_cap": 20.5}, 6.0
+    end, why = goal_end({"goals": [{"id": "cap"}]}, pace, today, hpd)
+    assert end == today + timedelta(days=math.ceil(pace["hours_to_cap"] / hpd) - 1) and recompute(why["days"])["ok"]
+    raid = {"id": "raid", "what": "raids open", "on": (today + timedelta(days=3)).isoformat()}
+    assert goal_end({"goals": [raid]}, pace, today, hpd)[0] == today + timedelta(days=3)
+    assert goal_end({"goals": []}, {}, today, hpd) == (None, None)

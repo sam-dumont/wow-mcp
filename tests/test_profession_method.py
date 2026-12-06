@@ -165,8 +165,9 @@ def test_units_gone_a_day_are_the_median_drop_between_scans_a_day_apart():
     days = [("2026-12-01", 100, 30), ("2026-12-02", 100, 20), ("2026-12-03", 100, 26), ("2026-12-05", 100, 5),
             ("2026-12-06", 100, 1)]
     # Pairs a day apart: 30->20 (10 gone), 20->26 (a rise: none), 5->1 (4); 26->5 is two days apart.
-    assert ahsource.gone_per_day(days) == {"gone_per_day": 4, "gone_pairs": 3, "gone_days": 5}
-    assert ahsource.gone_per_day(days[:1]) == {"gone_per_day": None, "gone_pairs": 0, "gone_days": 0}
+    assert ahsource.gone_per_day(days) == {"gone_per_day": 4, "gone_pairs": 3, "gone_days": 5, "gone_any": 2}
+    assert ahsource.gone_per_day(days[:1]) == {"gone_per_day": None, "gone_pairs": 0, "gone_days": 0,
+                                               "gone_any": 0}
 
 
 def test_a_route_that_needs_more_cash_than_the_purse_gives_way_to_one_that_fits():

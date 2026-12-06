@@ -367,7 +367,17 @@ def _recipe_option(inp: Inputs, p: dict, line: int, rank: int, reach: dict, spel
         gain["profit_per_craft_copper"] = prof["profit_copper"]
         per_day = 24 / cd["cooldown_h"] if cd else None
         takes = val(prof.get("house_takes_per_day"))
-        if per_day is not None:
+        cdc = crafting.cooldown_crafts(spell, r.get("i"), who, takes) if per_day is not None and r.get("i") else None
+        if cdc:
+            # Seen to sell (the mail ledger's sales, or listings that left the house): one per cooldown, at most
+            # what the house takes when that is above 0; the median of what leaves can be 0 when listings rose on
+            # most days, which is no evidence that nothing sells.
+            capped = cdc["basis"] != "one craft per cooldown"
+            gain["crafts_per_day"] = num(cdc["crafts_per_day"], "house_takes" if capped else "24 / cooldown_h",
+                                         cooldown_h=cd["cooldown_h"], **({"house_takes": takes} if capped else {}))
+            gain["sells"] = cdc["evidence"]["say"]
+            sources.append("ForeverDB mail ledger" if cdc["evidence"].get("ledger_sales") else SRC_SALE)
+        elif per_day is not None:
             crafts = min(per_day, takes) if takes is not None else per_day
             gain["crafts_per_day"] = num(round(crafts, 3), "min(24 / cooldown_h, house_takes)" if takes is not None
                                          else "24 / cooldown_h", cooldown_h=cd["cooldown_h"],
