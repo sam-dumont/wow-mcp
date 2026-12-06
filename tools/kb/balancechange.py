@@ -7,18 +7,22 @@ a one-line effect. Code keeps it only when (attach):
 
 - the statement is official and high confidence (the source is Blizzard's own notes);
 - the mechanic is one of wowstats.balance.MECHANICS and the modes are pve and/or pvp;
-- the day is a real day, no later than the day the source was read;
+- the day is a real day, no later than the day the source was read, or a later day the source
+  names (an announced change: "live on Monday, December 7"; wowstats.balance shows a record only
+  from its day on, so it turns on by itself);
 - every number in `old` and `new` is in the source text the model read (no number of its own);
 - the effect is short and doesn't copy the source (wowstats.analysis.verbatim).
 
 lifecycle.py folds it into data/kb/balance.json (promote): one record per change, its classes and
 spec the statement's, its source the statement's. The KB gates (gates.py) check the file like the
-lanes: schema, licence, instruction-shaped text.
+lanes: schema, licence, instruction-shaped text. The same change read twice (a hotfix post and
+the announcement it confirms, or a record written by hand before the pass read its page) is one
+record when the day, who and mechanic match and its old and new values carry the same numbers.
 """
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import date, datetime
 
 from wowstats import balance
 from wowstats.analysis import verbatim
@@ -44,6 +48,27 @@ PROPERTIES = {"balance": {
     "additionalProperties": False}}
 
 
+MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+          "november", "december")
+
+
+def date_in_text(day: str, text: str) -> bool:
+    """Whether the text itself names that day: 2026-12-09, "9 Dec", "Dec. 9th",
+    "December 9", "9 décembre" is not read (English sources). A numeric
+    12/9 is ambiguous and never counts."""
+    try:
+        d = datetime.fromisoformat(day).date()
+    except ValueError:
+        return False
+    t = " ".join(str(text or "").lower().split())
+    if d.isoformat() in t:
+        return True
+    mon = MONTHS[d.month - 1]
+    m = rf"(?:{mon}|{mon[:3]}\.?)"
+    n = rf"0?{d.day}(?:st|nd|rd|th)?"
+    return bool(re.search(rf"\b{n}\s+(?:of\s+)?{m}\b|\b{m}\s+{n}\b", t))
+
+
 def _numbers(text: str) -> set[float]:
     return {float(n) for n in NUMBER.findall(text or "")}
 
@@ -63,8 +88,9 @@ def attach(rec: dict, proposal: dict, evidence: str) -> str:
         return "balance: no mode"
     try:
         effective = date.fromisoformat(str(b.get("effective") or ""))
-        if effective > date.fromisoformat(rec["last_verified"]):
-            return "balance: takes effect after the source was read"
+        read = date.fromisoformat(rec["last_verified"])
+        if effective > read and not date_in_text(effective.isoformat(), evidence):
+            return "balance: takes effect after the source was read, on a day the source doesn't name"
     except (ValueError, TypeError, KeyError):
         return "balance: no day it took effect"
     old, new = " ".join(str(b.get("old") or "").split())[:120], " ".join(str(b.get("new") or "").split())[:120]
@@ -98,16 +124,26 @@ def record(s: dict) -> dict | None:
             **{k: s[k] for k in ("source_url", "source_type", "confidence", "scope", "last_verified") if k in s}}
 
 
+def same_change(a: dict, b: dict) -> bool:
+    """Whether two records are one change: same source, mechanic, who, day
+    and new value, or (whatever the source and wording) same day, who and
+    mechanic with the same numbers in old and new."""
+    if all(a.get(k) == b.get(k) for k in ("source_url", "mechanic", "classes", "specs", "new", "date")):
+        return True
+    if any(a.get(k) != b.get(k) for k in ("date", "mechanic", "classes", "specs")):
+        return False
+    stated = _numbers(f"{a.get('old') or ''} {a.get('new') or ''}")
+    return bool(stated) and stated == _numbers(f"{b.get('old') or ''} {b.get('new') or ''}")
+
+
 def promote(doc: dict, s: dict) -> bool:
     """Fold a statement's balance change into data/kb/balance.json's
-    records, newest first; the same change twice (same source, mechanic,
-    classes, specs and new value) is one record."""
+    records, newest first; the same change twice (same_change) is one record."""
     r = record(s)
     if r is None:
         return False
     rows = doc.setdefault("records", [])
-    same = ("source_url", "mechanic", "classes", "specs", "new", "date")
-    if any(all(x.get(k) == r.get(k) for k in same) for x in rows):
+    if any(same_change(x, r) for x in rows):
         return False
     rows.append(r)
     rows.sort(key=lambda x: (str(x.get("date")), str(x.get("id"))), reverse=True)

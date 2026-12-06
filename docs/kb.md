@@ -707,9 +707,12 @@ news that says so as `source_url`, `date` and `statement`.
 the model fills `balance`: the mechanic, the modes (pve, pvp), the levels, the old and new
 value as the notes state them, the day it took effect and a one-line effect. Code
 (`tools/kb/balancechange.py`) keeps it only for an official, high-confidence statement, a day
-no later than the read, numbers that are all in the source text, and an effect that doesn't
-copy the source. The lifecycle folds it into the file, one record per change; the gates check
-the file like the lanes. A change the model missed is one edit: a record with its source.
+no later than the read or a later day the source names (an announced change waits for its day:
+answers show a record from its date on), numbers that are all in the source text, and an effect
+that doesn't copy the source. The lifecycle folds it into the file, one record per change: the
+same change read from two pages (a hotfix post and the announcement it confirms, or a record
+written by hand) is one record when its day, class, spec, mechanic and numbers match. The gates
+check the file like the lanes. A change the model missed is one edit: a record with its source.
 
 ### What players are saying (Community)
 
