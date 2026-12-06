@@ -26,12 +26,14 @@ def calls(ctx):
     for lane in tools.call(ctx, "kb_topics", {})["lanes"]:
         yield "kb_topics", {"lane": lane, "limit": 50}
     yield "kb_rule", {"name": "nope"}
+    yield "rules_in_force", {}
     for q in ("dungeon", "the", "mage talents level 30", "gold", "raid"):
         yield "kb_search", {"query": q, "limit": 25}
     yield "news", {}
     yield "news", {"since": "2020-01-01"}
     for c in classguide.CLASSES:
         yield "news", {"class": c}
+        yield "rules_in_force", {"class": c}
         for lv in (1, 10, 30, 45, 60):
             yield "class_guide", {"class": c, "level": lv}
         for spec in classmeta.trees(classguide.token(c)) + [None]:

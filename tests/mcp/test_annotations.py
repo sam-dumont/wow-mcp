@@ -44,7 +44,7 @@ OPEN_WORLD: set[str] = set()
 READ_ONLY = {"data_status", "skills", "list_metrics", "character_summary", "levels", "sessions", "zones", "guide_steps", "deaths", "dungeons", "players",
              "prices", "inventory", "gear", "next_moves", "sanity_check", "route_reference", "market", "play_analysis",
              "check_plan", "how_did_my_plan_go", "next_step", "mount_goal", "price_options",
-             "whats_new", "kb_rule", "kb_topics", "analyse", "analysis_progress", "dashboard_refresh", "class_guide", "class_meta", "news", "talent_changes", "professions"}
+             "whats_new", "kb_rule", "rules_in_force", "kb_topics", "analyse", "analysis_progress", "dashboard_refresh", "class_guide", "class_meta", "news", "talent_changes", "professions"}
 ALL = (*tools.TOOLS, tools.MARKET)
 
 
@@ -141,6 +141,7 @@ CALLS = [
     ("dungeons", {"options": True}),
     ("mount_goal", {}),
     ("kb_rule", {"name": "riding.apprentice"}),
+    ("rules_in_force", {}),
     ("kb_topics", {}),
     ("kb_search", {"query": "riding"}),
     ("class_guide", {}),

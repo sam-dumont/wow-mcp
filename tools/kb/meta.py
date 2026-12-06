@@ -232,6 +232,9 @@ SYSTEM += refresh.mechanics.PROMPT
 _numeric = SCHEMA["properties"]["statements"]["items"]
 _numeric["properties"].update(refresh.mechanics.PROPERTIES)
 _numeric["required"].extend(refresh.mechanics.PROPERTIES)
+SYSTEM += refresh.balancechange.PROMPT
+_numeric["properties"].update(refresh.balancechange.PROPERTIES)
+_numeric["required"].extend(refresh.balancechange.PROPERTIES)
 SCHEMA["properties"]["endgame"] = {
     "type": "array",
     "items": {
@@ -560,6 +563,7 @@ def to_records(props: list[dict], batch: list[dict], allow: dict, day: str, know
             refused.append({**rec, "why": "; ".join(errs)})
             continue
         refresh.mechanics.attach(rec, p, it["text"])
+        refresh.balancechange.attach(rec, p, it["text"])
         kept.append(rec)
         cid = str(p.get("contradicts") or "").strip()
         if not cid:
@@ -574,25 +578,9 @@ def to_records(props: list[dict], batch: list[dict], allow: dict, day: str, know
     return kept, against, refused
 
 
-MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
-          "november", "december")
-
-
-def date_in_text(day: str, text: str) -> bool:
-    """Whether the text itself names that day: 2026-12-09, "9 Dec", "Dec. 9th",
-    "December 9", "9 décembre" is not read (English sources). A numeric
-    12/9 is ambiguous and never counts."""
-    try:
-        d = datetime.fromisoformat(day).date()
-    except ValueError:
-        return False
-    t = " ".join(str(text or "").lower().split())
-    if d.isoformat() in t:
-        return True
-    mon = MONTHS[d.month - 1]
-    m = rf"(?:{mon}|{mon[:3]}\.?)"
-    n = rf"0?{d.day}(?:st|nd|rd|th)?"
-    return bool(re.search(rf"\b{n}\s+(?:of\s+)?{m}\b|\b{m}\s+{n}\b", t))
+# Whether a text names a day (the digest's and the balance changes' rule): in balancechange.py,
+# which the refresh pass imports too.
+date_in_text = refresh.balancechange.date_in_text
 
 
 def slug(name: str) -> str:
