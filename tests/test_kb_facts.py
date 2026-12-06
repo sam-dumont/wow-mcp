@@ -3,6 +3,7 @@ no value of the shipped KB pinned (#547)."""
 
 from __future__ import annotations
 
+import json
 import sys
 from datetime import date
 from pathlib import Path
@@ -109,6 +110,32 @@ def test_the_source_type_is_never_written_by_hand():
     r = rec("https://guide-a.example/x", [{"url": "https://guide-a.example/x", "type": "official"}])
     assert any("unknown keys ['type']" in e for e in kbschema.check(r, ALLOW))
     assert kbfacts.entries(rec("https://guide-a.example/x"), ALLOW)[0]["type"] == "guide"
+
+
+def test_a_source_that_says_why_it_has_no_quote():
+    gone = {"url": "https://official.example/a", "unquoted": kbfacts.NO_LONGER}
+    alone = rec("https://official.example/a", [gone])
+    assert kbfacts.corroborate(alone, ALLOW)["label"] == "no source agrees"
+    beside = rec("https://official.example/a", [gone, {"url": "https://guide-a.example/x", "quote": "So."}])
+    assert kbfacts.corroborate(beside, ALLOW)["label"] == "single guide"
+    down = rec("https://official.example/a", [{"url": "https://official.example/a",
+                                               "unquoted": kbfacts.UNREACHABLE}])
+    f = kbfacts.corroborate(down, ALLOW)
+    assert f["label"] == "official, unquoted" and f["sources"][0]["unquoted"] == kbfacts.UNREACHABLE
+    assert kbfacts.label_problems(alone, ALLOW) == kbfacts.label_problems(down, ALLOW) == []
+    both = rec("https://official.example/a", [{**gone, "quote": "It is so."}])
+    assert any("both" in e for e in kbfacts.label_problems(both, ALLOW))
+    odd = rec("https://official.example/a", [{**gone, "unquoted": "didn't look"}])
+    assert any("unquoted" in e for e in kbschema.source_objects(odd))
+
+
+def test_no_shipped_statement_is_unquoted_without_saying_why():
+    allow = kbschema.load_allow()
+    for p in sorted(Path(__file__).resolve().parents[1].joinpath("data", "kb", "research").glob("*.json")):
+        for r in json.loads(p.read_text(encoding="utf-8")).get("statements") or []:
+            for e in kbfacts.entries(r, allow):
+                if e["type"] in kbfacts.TOP:
+                    assert e.get("quote") or e.get("result") or e.get("unquoted"), (p.name, r.get("id"), e["url"])
 
 
 def test_the_gates_refuse_a_label_its_sources_dont_back():
