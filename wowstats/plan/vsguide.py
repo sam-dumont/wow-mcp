@@ -3,13 +3,23 @@ differ (owner, 2026-11-19: "we need a REASON why it deviates from the
 guide": the advice said Scarlet Monastery: Library at level 32 while
 Polestar had Razorfen Kraul).
 
-Polestar is the default. Its Dungeons hub lists a dungeon "For your level"
-from its floor to its top: the floor is the range's bottom or the level
-players who killed a boss there entered at (their 25th percentile),
-whichever is higher (data/forever-reference.json `floor`, exported from
-Polestar's Codex by tools/forever_reference/export.py). Scarlet Monastery
-opens at 30 in the Group Finder, but players start it at 35.1, so Polestar
-lists it from 36; Razorfen Kraul from 32.
+Polestar is the default. Each dungeon carries three levels, apart
+(data/forever-reference.json, tools/forever_reference/export.py), because
+a dungeon opening is not the level to go (owner, 2026-12-06: "DM opening
+early but ideal around 20"):
+
+- `can_enter`: the Group Finder's minimum, the client's own table;
+- `levels`: the recommended range, the knowledge base's official one for
+  Forever's new dungeons, else the Group Finder's minimum to its suggested
+  maximum;
+- `ideal`: when players actually go, the 25th percentile of the entry
+  levels Polestar recorded (with the 90th and the number of people), or a
+  Codex exception. Unknown when too few were recorded.
+
+Polestar's Dungeons hub lists a dungeon "For your level" from its ideal
+(its floor) to its top. The Deadmines opens at 17, players go from 20.3;
+Alcaz Prison opens at 48, players go from 50.9. With the ideal unknown, the
+recommended range's bottom stands in, and the line says it is unknown.
 
 A dungeon we suggest outside that list carries one line: Polestar's
 dungeons for the level, ours, and the reason, from numbers measured on the
@@ -37,19 +47,58 @@ from __future__ import annotations
 import math
 
 SHOWN = 3  # dungeons named in the line (the page's rule: the best plus two)
+SLOWER = 0.9  # a whole trip under this share of his questing pace loses to questing (dungeonview.judge, trip_order)
+
+
+def ideal(area: dict) -> dict | None:
+    """When players go ({from, p25, p90, people, codex}), None: unknown."""
+    i = area.get("ideal")
+    return i if isinstance(i, dict) and isinstance(i.get("from"), (int, float)) else None
 
 
 def floor(area: dict) -> float:
-    """Polestar's floor: the export's, else the range's bottom (a dungeon
-    Polestar's Codex has no recording for, one from the knowledge base)."""
-    f = area.get("floor")
+    """The level "go now" starts at: the ideal's, else the recommended
+    range's bottom (no recordings, a dungeon from the knowledge base)."""
+    i = ideal(area)
     lo = (area.get("levels") or [0, 0])[0]
-    return float(f) if isinstance(f, (int, float)) and f >= lo else float(lo)
+    return float(i["from"]) if i and i["from"] >= lo else float(lo)
 
 
 def from_level(area: dict) -> int:
     """The first whole level Polestar lists it at (its floor, rounded up)."""
     return math.ceil(floor(area) - 1e-9)
+
+
+def can_enter(area: dict) -> int:
+    """The Group Finder's minimum, else the recommended range's bottom."""
+    c = area.get("can_enter")
+    return int(c) if isinstance(c, int | float) else int((area.get("levels") or [0, 0])[0])
+
+
+def levels(area: dict) -> dict:
+    """The three levels, each with its source, and the one line answers
+    show: "opens at 48, recommended 48-53, players usually go from 51 (30
+    recorded)"."""
+    lv = area.get("levels") or [0, 0]
+    i = ideal(area)
+    enter = can_enter(area)
+    rec = {"levels": list(lv), "from": {"kb": "official", "client": "group_finder"}.get(area.get("levels_from") or "",
+                                                                                     "guide")}
+    line = f"opens at {enter}, recommended {lv[0]}-{lv[1]}"
+    if i and i.get("codex"):
+        go = {"from_level": from_level(area), "source": "polestar_codex",
+              **{k: i[k] for k in ("p25", "p90", "people") if k in i}}
+        line += f", players usually go from {go['from_level']} (Polestar's in-game check)"
+    elif i:
+        go = {"from_level": from_level(area), "source": "polestar_recordings", "p25": i.get("p25"),
+              "p90": i.get("p90"), "people": i.get("people")}
+        line += (f", players usually go from {go['from_level']} (25th percentile entry level of "
+                 f"{i.get('people')} recorded players)")
+    else:
+        go = None
+        line += ", when players usually go: unknown (too few recorded)"
+    return {"can_enter": enter, "can_enter_from": "group_finder" if "can_enter" in area else "recommended",
+            "recommended": rec, "ideal": go, "text": line}
 
 
 def fits(area: dict, level: int) -> bool:
@@ -96,6 +145,9 @@ def measured(quests: list[dict], gain: dict | None) -> tuple[str | None, dict]:
     runs = g.get("own_runs") or 0
     xph, qxph = g.get("xp_per_hour"), g.get("pace_xp_per_hour")
     ratio = round(xph / qxph, 1) if runs and xph and qxph and not g.get("kills_unknown") else None
+    # Quests in his log are no reason to go before players do when the whole
+    # trip that earns them is known to lose to his questing.
+    slow = bool(xph and qxph and not g.get("kills_unknown") and xph < SLOWER * qxph)
     nums = {"quests_ready": len(ready), "quests_in_log": len(log), "quest_xp_in_log": round(xp_log),
             "own_runs": runs, "run_xp_per_hour": round(xph) if ratio else None,
             "pace_xp_per_hour": round(qxph) if qxph else None, "vs_pace": ratio}
@@ -104,7 +156,7 @@ def measured(quests: list[dict], gain: dict | None) -> tuple[str | None, dict]:
         bits.append(f"{len(ready)} of your quests there {'is' if len(ready) == 1 else 'are'} ready to hand in"
                     + (f" ({k_xp(sum(q.get('xp_now') or 0 for q in ready))} XP)" if any(
                         q.get("xp_now") for q in ready) else ""))
-    elif log:
+    elif log and not slow:
         bits.append(f"{len(log)} of your quests {'is' if len(log) == 1 else 'are'} there"
                     + (f" ({k_xp(xp_log)} XP)" if xp_log else ""))
     if ratio and xph >= qxph:
@@ -121,7 +173,8 @@ def compare(level: int, name: str, area: dict, guide: list[str], *, recommended:
     panel's reason for it (used for a dungeon he outlevels)."""
     lv = area.get("levels") or [0, 0]
     reason, nums = measured(quests, gain)
-    nums = {"level": level, "floor": floor(area), "from_level": from_level(area), "max": lv[1], **nums}
+    nums = {"level": level, "can_enter": can_enter(area), "floor": floor(area), "from_level": from_level(area),
+            "ideal_known": ideal(area) is not None, "max": lv[1], **nums}
     agrees = fits(area, level)
     under = level < floor(area)
     if agrees:

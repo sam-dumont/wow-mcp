@@ -1920,7 +1920,8 @@ TOOLS: tuple[Tool, ...] = (
          "Dungeon runs, newest first: level, time, XP and XP/h inside, `trip` (quest XP, quests turned in "
          "outside, trip XP/h) and `party` (who was in it, when known; level, class, race, role and `guildmate` from "
          "ForeverDB_Helper, `source`; null when only the combat log named them). With `options`: dungeons in range now "
-         "or soon, ranked: one more run now (time, XP, share of the level, XP/h against the recent XP rate, quests to "
+         "or soon, ranked, each with when it opens apart from when players usually go (`levels`): one more run "
+         "now (time, XP, share of the level, XP/h against the recent XP rate, quests to "
          "pick up, kill XP), gear per clear; for ones it "
          "did, looping it (gold/h, runs for the mount).",
          schema({"char": CHAR, "since": SINCE, "until": UNTIL, "limit": lim(20),

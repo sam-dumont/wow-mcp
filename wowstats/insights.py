@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import bisect
 import json
-import math
 import re
 from collections import defaultdict
 from collections.abc import Callable
@@ -1111,6 +1110,8 @@ def dungeon_claims(level: int | None, reach: list[tuple[dict, dict]], panel: dic
     a later level, up to REACH_LEVELS later, comes after, saying from which
     level. Gear alone never puts a dungeon ahead of Polestar's (owner,
     2026-11-19: Scarlet Monastery's Library at 32, Polestar's from 36)."""
+    from .plan import vsguide
+
     by: dict[str, list] = defaultdict(list)
     lv_of: dict[str, list] = {}
     start_of: dict[str, int] = {}
@@ -1121,7 +1122,7 @@ def dungeon_claims(level: int | None, reach: list[tuple[dict, dict]], panel: dic
                 continue
             if not gearmod.action_source([s], level):
                 continue
-            start = max(lv[0], math.ceil((s.get("floor") or lv[0]) - 1e-9))
+            start = vsguide.from_level(s)
             if level is not None and not start - REACH_LEVELS <= level <= lv[1]:
                 continue
             by[s["zone"]].append((u, s.get("chance_pct")))
@@ -1157,7 +1158,9 @@ def dungeon_claims(level: int | None, reach: list[tuple[dict, dict]], panel: dic
         n = len(us)
         block = None
         if later(z):
-            block = f"it starts at level {lo}" if lo > level else f"Polestar lists it from level {start_of[z]}"
+            go = start_of[z] > lo
+            block = (f"it opens at level {lo}" + (f", players usually go from {start_of[z]}" if go else "")
+                     if lo > level else f"players usually go from level {start_of[z]}")
         out.append(claim(f"{OPT_IN_DUNGEON} {z} (levels {lo}-{hi}) drops {n} upgrade{'s' if n > 1 else ''} for you ("
                          + ", ".join(f"{u['name']} ({gearmod.gain_words(u)})" for u in us[:3]) + ")"
                          + (f"; {block}" if block else "") + ".",

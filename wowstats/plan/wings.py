@@ -11,7 +11,7 @@ which wing each creature, object and quest belongs to; the kill model
 
 - Level range: the knowledge base's rule for the wing (data/kb/research,
   dungeon.sm_library...), else the dungeon's (Maraudon: no source splits it).
-  Polestar's floor is the dungeon's, held inside the wing's range.
+  When players go (`ideal`) is the dungeon's, held inside the wing's range.
 - Quests: those whose objectives are in the wing; one that needs several
   wings counts in each (`how`: "all"), one that can be done in any of them
   too (`how`: "any"); one done outside every wing ("outside") is on no line.
@@ -88,11 +88,16 @@ def split(aid: str, area: dict) -> list[tuple[str, dict]]:
     for w, v in d["wings"].items():
         rng = ((static_rule(v["rule"]) or {}).get("range") if v.get("rule") else None) or [lo, hi]
         wlo, whi = int(rng[0]), int(rng[1])
-        floor = area.get("floor")
+        ideal = area.get("ideal")
         wing = {**area, "name": v["name"], "levels": [wlo, whi], "wing": w, "dungeon": area["name"],
                 "dungeon_area": aid, **({"party": v["party"]} if v.get("party") else {})}
-        if isinstance(floor, int | float):
-            wing["floor"] = max(float(wlo), min(float(floor), float(whi)))
+        # The Group Finder's minimum is the dungeon's, not the wing's: the
+        # wing's range stands in (wowstats.plan.vsguide.can_enter).
+        wing.pop("can_enter", None)
+        if v.get("rule") and (static_rule(v["rule"]) or {}).get("range"):
+            wing["levels_from"] = "guide"
+        if isinstance(ideal, dict) and isinstance(ideal.get("from"), int | float):
+            wing["ideal"] = {**ideal, "from": max(float(wlo), min(float(ideal["from"]), float(whi)))}
         out.append((f"{aid}:{w}", wing))
     return out
 
