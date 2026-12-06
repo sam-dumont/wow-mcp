@@ -1000,8 +1000,9 @@ def judge(inp, state, lo, drops, quests, gain, pace_xph, mount, trip, kb_fit=0):
     loop_gold = None
     if trip.get("measured") and trip.get("inside_s"):
         loop_gold = max(trip.get("vendor_copper") or 0, trip.get("ah_copper") or 0) / trip["inside_s"] * 3600
-    rate = ((mount.get("gold_rate") or {}).get("copper_per_hour")) or 0
-    gold = bool(mount.get("behind") and loop_gold and loop_gold > max(rate, 0) * 2)
+    # No measured gold rate: nothing to beat, so no "loop it for gold" (never a rate of 0).
+    rate = (mount.get("gold_rate") or {}).get("copper_per_hour")
+    gold = bool(mount.get("behind") and loop_gold and rate is not None and loop_gold > max(rate, 0) * 2)
     # A rare drop stays in the catalogue. Sending the player there for gear
     # requires an easy or moderate source they can use on this run.
     paid = {r["item_id"] for q in left for r in q["rewards"]}

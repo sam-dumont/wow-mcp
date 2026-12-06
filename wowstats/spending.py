@@ -348,6 +348,20 @@ def window_prices(ask) -> dict[int, int]:
 # newest sessions that together hold RECENT_HOURS of online time. No
 # forecast: two rates and what they rest on.
 RECENT_HOURS = 5
+# A rate needs that much play behind it, every window alike (semantic.yaml's
+# min_evidence on gold_per_online_hour and gold_income_per_online_hour): two
+# readings 279 s online apart read 144g an hour from money that came in
+# offline or by mail (the owner's data, 2026-12-05).
+MIN_RATE_HOURS = RECENT_HOURS
+
+
+def rate_why(online_s: float | None) -> str:
+    """Why a window has no gold rate, from its online seconds."""
+    if not online_s:
+        return "no online time across the purse moves: the Recorder was off (/psrec on, then /reload)"
+    seen = f"{online_s / 3600:.1f} h" if online_s >= 3600 else f"{max(1, round(online_s / 60))} min"
+    return (f"not enough play recorded to know your income: {seen} online across the purse moves, a rate "
+            f"needs {MIN_RATE_HOURS} h")
 FLOW = ("gold_moved_copper", "gold_spent_copper", "gold_income_copper", "gold_quest_copper",
         "unexplained_gold_delta", "gold_move_online_s", "gold_per_online_hour", "gold_income_per_online_hour")
 
@@ -368,6 +382,8 @@ def _window(ask, where: list[dict], sessions: int | None) -> dict | None:
             "online_s": n(g.get("gold_move_online_s") or 0),
             "net_copper_per_hour": n(g.get("gold_per_online_hour")),
             "income_copper_per_hour": n(g.get("gold_income_per_online_hour")),
+            **({} if g.get("gold_per_online_hour") is not None
+               else {"rate_why": rate_why(g.get("gold_move_online_s"))}),
             "moves": n(e["gold_moves"]), "changes": n(e.get("gold_changes") or 0), "sessions": sessions,
             "unpriced_spends": n(e.get("gold_unpriced_spends") or 0),
             "from_t": e.get("gold_first_t"), "to_t": e.get("gold_last_t")}

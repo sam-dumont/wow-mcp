@@ -198,7 +198,9 @@ def fallback(est: dict) -> str:
             line = (f"- Riding at {f[f'mount{i}.level']}: {f[f'mount{i}.need']} needed, {f[f'mount{i}.left']} to go"
                     + (f" at {f['gold.rate']} net" + (f" over {f['gold.rate.window']}" if "gold.rate.window" in f
                                                       else "")
-                       if f.get("gold.rate") != "n/a" else ", no gold rate measured yet"))
+                       if f.get("gold.rate") != "n/a"
+                       else ", time unknown until more play is recorded "
+                       f"({f.get('gold.rate.why', 'no gold rate measured')})"))
         if f"mount{i}.eta" in f and not cur.get("quest"):
             line += f": about {f[f'mount{i}.eta']} of play" + (f" (level {f[f'mount{i}.eta_level']})"
                                                                if f"mount{i}.eta_level" in f else

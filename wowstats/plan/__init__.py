@@ -173,7 +173,8 @@ def status(env: dict, char: str | None = None, store=None, battlenet=None, gear_
               if t.get("eta_all_time_played_s") is not None else None, "purse_fell": t.get("purse_fell", False),
               "eta_income": est_mod.fdur(t["eta_income_played_s"])
               if t.get("eta_income_played_s") is not None else None,
-              "eta_level": t.get("eta_level"), "source": (t.get("source") or {}).get("source_type")}
+              "eta_level": t.get("eta_level"), "source": (t.get("source") or {}).get("source_type"),
+              **({"eta_why": t["eta_why"]} if t.get("eta_why") else {})}
              for t in m["tiers"]]
     gr = (inp.get("gold_rate") or {})
     last = revs[-1] if revs else None
@@ -181,6 +182,7 @@ def status(env: dict, char: str | None = None, store=None, battlenet=None, gear_
             "gold": est_mod.fgold(m["gold_copper"]),
             "gold_rate": (est_mod.fgold(gr["copper_per_hour"]) + "/h") if gr.get("copper_per_hour") is not None
             else None, "gold_rate_n": gr.get("n"), "gold_rate_window": gr.get("window_text"),
+            **({"gold_rate_why": gr.get("why")} if gr.get("copper_per_hour") is None and gr.get("why") else {}),
             "gold_rate_all_time": rate_all(gr), "gold_income_rate": rate_of(gr.get("recent") or gr.get("all_time"),
                                                                 "income_copper_per_hour"),
             "purse_fell_why": (m.get("purse_fell") or {}).get("why"),

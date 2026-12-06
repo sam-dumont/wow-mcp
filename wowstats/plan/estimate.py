@@ -651,6 +651,7 @@ def mounts(inp: dict, p: dict) -> dict:
     rate_all = every.get("net_copper_per_hour", rate_c)
     use = (gr.get("recent") if gr.get("window") == "recent" else every) or {}
     rate_inc = use.get("income_copper_per_hour")
+    no_rate = gr.get("why") or "no gold rate measured"
 
     def eta(left, rate):
         return 0 if left == 0 else left / rate * 3600 if left is not None and rate and rate > 0 else None
@@ -704,6 +705,9 @@ def mounts(inp: dict, p: dict) -> dict:
                       "eta_all_time_played_s": round(eta_all) if eta_all is not None else None,
                       "eta_income_played_s": round(eta_inc) if eta_inc is not None else None,
                       "purse_fell": bool(left and rate_c is not None and rate_c <= 0),
+                      # No rate: the time is unknown, never one at a default rate.
+                      **({"eta_why": f"unknown until more play is recorded ({no_rate})"}
+                         if rate_c is None and left else {}),
                       "eta_level": level_at(inp, route, lf, eta_s) if eta_s is not None else None,
                       "eta_all_time_level": level_at(inp, route, lf, eta_all) if eta_all is not None else None,
                       "eta_income_level": level_at(inp, route, lf, eta_inc) if eta_inc is not None else None,
@@ -715,6 +719,8 @@ def mounts(inp: dict, p: dict) -> dict:
         if not bought:
             committed = target
     current = next((t for t in tiers if not t["bought"]), None)
+    if current and current.get("eta_why"):
+        missing.append(f"the time to {current['name']}: {current['eta_why']}")
     if current and current["may_be_trained"]:
         missing.append(f"whether {current['name']} is trained: no read saw it (Altoholic's spellbook, read at each "
                        "login, would; Polestar Recorder misses a training it didn't see), so it counts as not "
@@ -987,7 +993,8 @@ def estimate(inp: dict, hours: float | None = None, constraints: str = "", conte
     used, lv, x, rested = ses.t, ses.lv, ses.x, ses.rested
     buffer = budget - used
     gold = inp.get("gold_copper")
-    gold_end = round(gold + (gold_rate or 0) * used / 3600) if gold is not None else None
+    # No gold rate: no projection, never the purse at a rate of 0 (gr["why"] says why).
+    gold_end = round(gold + gold_rate * used / 3600) if gold is not None and gold_rate is not None else None
     # Next to it, the same at the all-time rate when another window projects (facts.gold_rate).
     gr = inp.get("gold_rate") or {}
     rate_all = (gr.get("all_time") or {}).get("net_copper_per_hour") if gr.get("window") == "recent" else None
@@ -1001,6 +1008,8 @@ def estimate(inp: dict, hours: float | None = None, constraints: str = "", conte
            "xp_gained": None if route_mode else round(sum(b["xp"] + b["rested_bonus"] for b in blocks)),
            "rested_used": 0 if route_mode else round(sum(b["rested_bonus"] for b in blocks)),
         "rested_left": round(rested), "gold_copper": gold_end, "gold_all_time_copper": gold_end_all,
+           **({"gold_why": gr.get("why") or "no gold rate measured"}
+              if gold is not None and gold_rate is None else {}),
            "played_s": round(used),
            # Play time no block fills: a town or travel step too long for what was left, or the end of the route.
            "unplanned_s": max(0, round(play) - round(used))}
@@ -1600,6 +1609,8 @@ def facts(e: dict) -> dict[str, str]:
     gr = (e["mount"].get("gold_rate") or {})
     f["gold.rate"] = (fgold(gr["copper_per_hour"]) + "/h") if gr.get("copper_per_hour") is not None else "n/a"
     f["gold.rate.n"] = str(gr.get("n") or 0)
+    if gr.get("copper_per_hour") is None:
+        f["gold.rate.why"] = gr.get("why") or "no gold rate measured"
     if gr.get("window_text"):
         f["gold.rate.window"] = gr["window_text"]
     for key, w in (("recent", gr.get("recent")), ("all_time", gr.get("all_time"))):

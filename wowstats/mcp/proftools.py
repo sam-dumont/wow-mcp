@@ -12,7 +12,7 @@ All of it from wowstats.crafting and the gear advice's own inputs.
 
 from __future__ import annotations
 
-from wowstats import ahsource, crafting, forever
+from wowstats import ahsource, crafting, forever, spending
 from wowstats import gear as gearmod
 from wowstats.views import gear_args
 
@@ -179,8 +179,8 @@ def _inventory(who: crafting.Who) -> dict:
 def _gold_rate(ctx: T.Ctx, char: str) -> dict | None:
     """The player's income per online hour, the rate character_summary shows as play.gold income_per_hour
     (wowstats.spending.flow: the semantic layer's gold_income_per_online_hour): the recent window when there
-    is one, else all time. None without a measured rate (no purse move with online time)."""
-    from wowstats import spending
+    is one, else all time. None without a measured rate: no purse move with online time, or under
+    spending.MIN_RATE_HOURS of it (the layer's min_evidence), never a default rate."""
 
     m = T.metrics(ctx, char)
     if m is None:
@@ -205,7 +205,9 @@ def _time_words(rt: dict, rate: dict | None) -> tuple[dict, str]:
                  f"your {ahsource.price_text(out['gold_per_hour_copper'])} an hour "
                  f"({'recent' if rate['window'] == 'recent' else 'all-time'} income per online hour)")
     else:
-        out["time_ignored"] = "no measured gold per hour: the route weighs gold only"
+        out["time_ignored"] = ("no measured gold per hour (not enough play recorded to know your income: a rate "
+                               f"needs {spending.MIN_RATE_HOURS} h online across the purse moves): the route weighs "
+                               "gold only")
         words = f"; the crafts take ~{hours} h of casting (no measured gold per hour: route by gold only)"
     if rt.get("cash_peak_copper") is not None:
         out.update({k: rt[k] for k in ("cash_first_step_copper", "cash_peak_copper", "cash_short_copper",

@@ -225,7 +225,7 @@ def _gold(m, gold, dur) -> dict:
     def window(w: dict | None) -> dict | None:
         if not w:
             return None
-        rate = {} if w["net_copper_per_hour"] is None else {
+        rate = {"no_rate": w.get("rate_why")} if w["net_copper_per_hour"] is None else {
             "net_per_hour": gold(w["net_copper_per_hour"]), "income_per_hour": gold(w["income_copper_per_hour"])}
         return {"net": gold(w["net_copper"]), "spent": gold(w["spent_copper"]), "income": gold(w["income_copper"]),
                 "quest_money": gold(w["quest_copper"]), "unexplained": gold(w["unexplained_copper"]), **rate,
@@ -249,7 +249,7 @@ def _gold(m, gold, dur) -> dict:
              "window_prices": shown,
              "window_prices_of": "spells whose price the trainer's own window showed this character (ForeverDB, "
                                  "or the Recorder's trainer record), its reputation discount included"}
-    timed = every["net_copper_per_hour"] is not None
+    timed = bool(every["online_s"])  # the Recorder saw time; a rate may still need more of it (rate_why)
     return {"all_time": window(every), "recent": window(f["recent"]), "earlier": window(f["earlier"]),
             "recent_is": f["recent_rule"] if f["recent"] else
             "no recent window: the history is not longer than it, or no session is known (no Recorder)",

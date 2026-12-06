@@ -4910,7 +4910,7 @@ function goldCard(s, data) {
     kids.push(h('div', { class: 'goal' },
       h('p', { class: 'goalline' }, h('b', { text: `Riding at ${t.level}` }), `: ${t.need} needed, `, h('b', { text: t.left }), ' to go'),
       t.pct != null ? meter(t.pct / 100, 'c1', `${t.pct}% saved`) : null,
-      h('p', { class: 'cnote', text: t.pct != null ? `${t.pct}% saved` + (t.eta ? `, about ${t.eta} of play at ${s.gold_rate}` : t.purse_fell ? `; the purse fell over ${s.gold_rate_window}` : '') : '' })));
+      h('p', { class: 'cnote', text: t.pct != null ? `${t.pct}% saved` + (t.eta ? `, about ${t.eta} of play at ${s.gold_rate}` : t.purse_fell ? `; the purse fell over ${s.gold_rate_window}` : t.eta_why ? `; time ${t.eta_why}` : '') : '' })));
   } else if (s && !s.available) {
     kids.push(h('p', { class: 'cnote', text: s.why ? `No mount goal yet: ${s.why}.` : 'No mount goal yet.' }));
   }
@@ -5373,7 +5373,7 @@ async function loadPlan(name) {
         t.purse_fell ? ` (the purse fell over ${s.gold_rate_window}` + (s.purse_fell_why ? `: ${s.purse_fell_why}` : '') +
           (t.eta_all_time && s.gold_rate_all_time ? `; about ${t.eta_all_time} of play at the all-time ${s.gold_rate_all_time}` : '') +
           (t.eta_income && s.gold_income_rate ? `; about ${t.eta_income} at the ${s.gold_income_rate} that came in, if nothing more is spent` : '') + ')' :
-        s.gold_rate ? '' : ' (no gold rate measured yet)') + (t.behind ? '. Behind your level pace.' : '.') }),
+        s.gold_rate ? '' : ` (time ${t.eta_why || 'unknown: no gold rate measured yet'})`) + (t.behind ? '. Behind your level pace.' : '.') }),
     t.pct != null ? h('div', { class: 'bar', role: 'img', 'aria-label': `${t.pct}% saved` },
       h('i', { 'width%': Math.max(0, Math.min(100, t.pct)) })) : null));
   const r = s.review;
@@ -5384,7 +5384,8 @@ async function loadPlan(name) {
     s.review && s.review.ratio ? `: your last plan took ${s.review.ratio}× its planned time.` : '.');
   fill(out, head, more(h('p', { text: `Gold ${s.gold}` + (s.gold_rate ? `, ${s.gold_rate} net over ${s.gold_rate_window || `${s.gold_rate_n} logouts`}` +
     (s.gold_rate_all_time ? ` (${s.gold_rate_all_time} all-time)` : '') +
-    (s.gold_income_rate ? `, ${s.gold_income_rate} before the training the records price.` : '.') : '.') }),
+    (s.gold_income_rate ? `, ${s.gold_income_rate} before the training the records price.` : '.') :
+    (s.gold_rate_why ? `; no gold rate: ${s.gold_rate_why}.` : '.')) }),
     ...tiers, rev, ...dungeonForecastLines(s.dungeon_forecasts)));
 }
 
