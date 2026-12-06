@@ -1446,8 +1446,11 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
     try:
         # The page's call on the page's inputs (Views.gear): the player's
         # WEIGHTS, the level, zone, quests done, bags, market, log and step.
+        # PvE asked before 60: scored with the spec's level-60 PvE weights, what to keep for that set
+        # (gear.bank_scoring); the gear page's saved mode stays levelling below 60.
         a = gearmod.advise(gearmod.reference(), g["sheet"], spec=(args.get("spec") or None),
-                           limit=(lim := limit_arg(args, 10, 40)), mode=mode, **{**gear_args(g), "pvp": pvp})
+                           limit=(lim := limit_arg(args, 10, 40)), mode=mode, **{**gear_args(g), "pvp": pvp},
+                           bank=mode_from == "asked" and gearmod.mode_key(mode) == "pve" and not args.get("export"))
     except gearmod.GearError as e:
         raise ToolError(str(e)) from None
     mode_from = _gear_mode_from(mode, a["mode"]["key"], mode_from)
@@ -1525,6 +1528,7 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
         # What every standing measures against: say it with any standing.
         "standing_against": a["badges"]["title"],
         "mode": a["mode"]["label"], "mode_from": mode_from,
+        **({"mode_bank": a["mode"]["bank"]} if a["mode"].get("bank") else {}),
         # Whether PvP rewards were sources, and why: always in the PvP mode.
         "pvp_rewards": {"counted": a["pvp_rewards"]["on"],
                         "from": "the PvP mode" if a["pvp_rewards"]["forced"] else pvp_from},
@@ -1959,7 +1963,8 @@ TOOLS: tuple[Tool, ...] = (
          schema({"char": CHAR, "item": {"type": "string", "description": "Part of an item name, or an item id."},
                  "limit": lim(50), "offset": OFFSET}), t_inventory),
     Tool("gear", "Gear upgrades",
-         "Gear advice: our levelling weights below 60, PvE or PvP weights at 60 (see `score_source`). "
+         "Gear advice: our levelling weights below 60, PvE or PvP weights at 60 (see `score_source`); `mode` pve "
+         "asked below 60 scores with the spec's level-60 PvE weights: what to keep for that set (mode_bank). "
          "Per slot the worn item and its standing "
          "(BiS or % of BiS, against `standing_against`), the best item now and within 3 levels, gain and source; "
          "then the upgrades, "
@@ -1968,6 +1973,7 @@ TOOLS: tuple[Tool, ...] = (
          schema({"char": CHAR, "spec": {"type": "string", "description": "A spec of the class, e.g. shadow, holy."},
                  "mode": {"type": "string", "enum": ["lvl", "pvp", "pve"],
                           "description": "Leveling through level 59. At 60: pve (default) or pvp. "
+                                         "pve below 60: the level-60 PvE weights (a healer's set to keep). "
                                          "Without a choice, use the saved endgame mode."},
                  "pvp": {"type": "boolean",
                          "description": "Count PvP rewards (honor rank and battleground reputation gear) as "

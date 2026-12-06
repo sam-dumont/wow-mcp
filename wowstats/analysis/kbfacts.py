@@ -274,6 +274,83 @@ def serve(rec: dict, allow: dict, day: date | None = None, facts: dict | None = 
     return {**in_force(rec, day), **(facts if facts is not None else corroborate(rec, allow))}
 
 
+def _day_text(rec: dict) -> str:
+    d = _day(str(rec.get("date") or "")[:10])
+    return d.isoformat() if d else ""
+
+
+def _said(rec: dict) -> object:
+    """What a version of a fact says: its statement, else its value, its text or its note."""
+    return next((rec[k] for k in ("statement", "value", "text", "note", "notes")
+                 if rec.get(k) not in (None, "", [], {})), None)
+
+
+def _first_quote(rec: dict, facts: dict) -> dict:
+    """The version's best source with its quote (or a client table's query and result)."""
+    es = sorted(facts.get("sources") or [],
+                key=lambda e: (rank(e.get("type")), not (e.get("quote") or e.get("result"))))
+    e = es[0] if es else {"url": rec.get("source_url"), "type": rec.get("source_type")}
+    return {k: e[k] for k in ("type", "url", "quote", "query", "result") if e.get(k)}
+
+
+def resolve(versions: list[dict], allow: dict, day: date | None = None) -> dict | None:
+    """One answer from versions of a fact that may disagree (a rule and its
+    other lanes' versions, a tool's own data beside the KB's): the winner by
+    authority (AUTHORITY: client tables, official, datamined, guide, press,
+    community, commercial), then by how many origins agree, then by date.
+    Each version is a record (corroborate() works out its label), or one
+    already served. The winner comes back served, with:
+
+    - `outranked`: every version below the winner's authority that says
+      otherwise, as a disagreeing source: its type, URL, quote and `says`
+      (what it says), plus `lane` / `name`;
+    - `conflicts`: versions at the winner's authority that say otherwise
+      (a real dispute, the label says so); absent when there is none;
+    - `also`: the other versions that say the same (their labels).
+
+    None when there is no version."""
+    vs = [v for v in versions if isinstance(v, dict)]
+    if not vs:
+        return None
+    judged = []
+    for v in vs:
+        f = {k: v[k] for k in ("sources", "agree", "label", "confidence", "disagree", "outranked") if k in v} \
+            if "label" in v and "agree" in v else corroborate(v, allow)
+        top = min((e.get("type") for e in f.get("sources") or [] if e.get("counted", True)), key=rank, default=None)
+        top = top or v.get("source_type")
+        judged.append((v, f, top))
+
+    def strength(t):  # a version that says something, undisputed, then authority, then origins agreeing
+        return _said(t[0]) is None, bool(t[1].get("disagree")), rank(t[2]), -(t[1].get("agree") or 0)
+
+    best = min(strength(t) for t in judged)
+    # Among equals, the newest day (a day is ISO text; an undated version comes last).
+    rec, facts, top = max((t for t in judged if strength(t) == best), key=lambda t: _day_text(t[0]))
+    out = serve(rec, allow, day, facts)
+    said = _said(in_force(rec, day))
+    lower, same_rank, also = [], [], []
+    for v, f, t in judged:
+        if v is rec:
+            continue
+        theirs = _said(in_force(v, day))
+        who = {k: v[k] for k in ("lane", "name") if v.get(k)}
+        if theirs is None:  # says nothing: neither for nor against
+            continue
+        if theirs == said:
+            also.append({**who, "label": f.get("label")})
+        elif rank(t) > rank(top):
+            lower.append({**_first_quote(v, f), "stance": "disagree", "says": theirs, "label": f.get("label"), **who})
+        else:
+            same_rank.append({**in_force(v, day), **f})
+    out["outranked"] = list(out.get("outranked") or []) + lower
+    if same_rank:
+        out["conflicts"] = same_rank
+        out["label"] = f"disputed: {out.get('label')} vs " + ", ".join(str(c.get("label")) for c in same_rank)
+    if also:
+        out["also"] = also
+    return out
+
+
 def label_problems(rec: dict, allow: dict) -> list[str]:
     """What the refresh's gates refuse in a new or changed record: a source
     object without its quote (or a client source without query and result),

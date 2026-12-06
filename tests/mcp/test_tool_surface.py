@@ -163,3 +163,12 @@ def test_lookups_are_annotated_as_reads():
     for name in ("kb_get", "kb_lookup", "kb_search", "play_sql", "query_metric"):
         a = server.annotations(tools.BY_NAME[name])
         assert a.read_only_hint is True, name
+
+
+def test_pve_asked_before_60_says_it_scores_the_set_to_keep(lab):  # noqa: F811
+    """gear with mode pve below 60: the level-60 PvE weights, labelled as the set to keep (coaching step 5)."""
+    ctx, _ = lab
+    lvl = tools.call(ctx, "gear", {"char": CHAR, "spec": "holy"})
+    pve = tools.call(ctx, "gear", {"char": CHAR, "spec": "holy", "mode": "pve"})
+    assert "mode_bank" not in lvl and pve["mode_bank"] and pve["mode_from"] == "asked"
+    assert pve["mode"] != lvl["mode"] and pve["weights_from"]["note"] != lvl["weights_from"]["note"]

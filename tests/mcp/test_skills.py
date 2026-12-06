@@ -44,7 +44,7 @@ FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", 
           # pagination
           "next_offset",
           # gear, class_guide, analysis_progress
-          "buy_now", "train", "cost_from", "cost_basis", "resumes"}
+          "buy_now", "train", "cost_from", "cost_basis", "resumes", "mode_bank"}
 
 
 def frontmatter(path) -> dict:

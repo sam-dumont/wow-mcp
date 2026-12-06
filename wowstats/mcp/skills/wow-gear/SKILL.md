@@ -11,6 +11,8 @@ anything else; don't search the web for BiS lists and don't write SQL for gear.
 1. `gear`: per slot the worn item, its standing (BiS or % of BiS, against what you can get: say which rule left a better item out when it says so) and the best item now and within
    3 levels. Say each `line` as it is ("70% → 91% on your chest"). Credit its `source`.
    Another spec: `spec`. Raids, dungeons at 60 or PvP: `mode` (`pve`, `pvp`). PvP rewards as sources: `pvp`.
+   A second spec for raids before 60 (a healer set to keep): `spec` with `mode` `pve`, scored with that spec's
+   level-60 weights; say it is the set to keep, not a levelling score (`mode_bank`).
 2. "How do I get it?": `gear` with `options` set to true. Per slot every way to an upgrade with its cost:
    a quest (on the route or not), a dungeon drop (trip time at the drop chance), a craft, a world drop
    (luck). `in_current_zone` marks the ones in the zone the character is in. Lead with the slot furthest
