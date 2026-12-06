@@ -287,11 +287,11 @@
     "state": "unavailable"
    },
    "foreverdb": {
-    "fix": "Install it, log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings (Recording and combat log): records passed on that way can leave before they are saved. For what sold at the auction house, tick Keep a profit and loss ledger from my mail (Market).",
+    "fix": "Install it, log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings (Recording and combat log): records passed on that way can leave before they are saved. For what sold at the auction house, tick Keep a profit and loss ledger from my mail (in its Settings, search mail). It is off by default and records only from then on, each time you open the mailbox: sale mails still unopened count, mail already collected does not.",
     "state": "unavailable"
    },
    "foreverdb_armory": {
-    "fix": "Install it, log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings (Recording and combat log): records passed on that way can leave before they are saved. For what sold at the auction house, tick Keep a profit and loss ledger from my mail (Market).",
+    "fix": "Install it, log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings (Recording and combat log): records passed on that way can leave before they are saved. For what sold at the auction house, tick Keep a profit and loss ledger from my mail (in its Settings, search mail). It is off by default and records only from then on, each time you open the mailbox: sale mails still unopened count, mail already collected does not.",
     "state": "unavailable"
    },
    "gear": {
