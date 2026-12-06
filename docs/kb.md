@@ -25,6 +25,7 @@ The pages show values and actions only. Sources, confidence and
 | `data/kb/watch.json` | What the KB was last checked against (client build, official pages, addon releases), and in `meta` the news feeds and guide pages the meta pass reads, with the last item read |
 | `data/kb/sweep.json` | The last monthly sweep: each cited URL's status and text hash |
 | `data/kb/endgame.json` | The meta's endgame section: per raid, level-60 dungeon, the Dungeon Set 2 chain, world bosses and world events, its `status` (open, announced with its `opens` day, not-open), its source and its `match`. The gear advice counts endgame only when this opens it (`wowstats/endgame.py`) |
+| `data/kb/balance.json` | Rules in force: one record per balance change Blizzard published (patch notes, hotfixes): its day, who it affects (classes, specs, levels, PvE or PvP), the mechanic, old and new value, a one-line effect and its source. Every advice answer of the MCP and the analysis brief carry the records for their character (`wowstats/balance.py`); `ruleset` links a record to the gear weights' ruleset, and `tools/level_weights/export.py --check` fails when they disagree |
 | `data/kb/news.json` | The weekly news digests (`digests`), newest first: 8 weeks in full, older weeks only for an event still to come |
 | `data/kb/digest-history.json` | One line per week older than that, 52 at most |
 
@@ -699,6 +700,19 @@ The gates and `vet.py` check the section like any other file.
 A day in `opens` reopens the content by itself on that day. Without the model, adding an
 opening is one edit: set the entry's `status` to `announced` and `opens` to the day, with the
 news that says so as `source_url`, `date` and `statement`.
+
+### Rules in force
+
+`data/kb/balance.json`, fed by both passes. On a statement about an official balance change
+the model fills `balance`: the mechanic, the modes (pve, pvp), the levels, the old and new
+value as the notes state them, the day it took effect and a one-line effect. Code
+(`tools/kb/balancechange.py`) keeps it only for an official, high-confidence statement, a day
+no later than the read or a later day the source names (an announced change waits for its day:
+answers show a record from its date on), numbers that are all in the source text, and an effect
+that doesn't copy the source. The lifecycle folds it into the file, one record per change: the
+same change read from two pages (a hotfix post and the announcement it confirms, or a record
+written by hand) is one record when its day, class, spec, mechanic and numbers match. The gates
+check the file like the lanes. A change the model missed is one edit: a record with its source.
 
 ### What players are saying (Community)
 
