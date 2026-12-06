@@ -314,3 +314,51 @@ It fails when that count drops below `baseline`, less facts whose rows left the 
 rows: the set gets the new ids). A change that finds more raises `baseline` and flips the fact's `at_baseline`.
 The 12 facts the KB does not hold are expected failures, each with why; one passes once the KB has it and the set
 names its row.
+
+## The demo validation
+
+The coaching exam runs on one player's archive. The demo validation asks the same kind of questions of the eight
+demo characters (levels 10 to 60, one of each class but priest) and answers each question twice: **with the MCP**
+(a client on the local stack, every call logged) and **without it** (an agent with only that character's raw events
+and the web). A grader puts both answers side by side on the coaching exam's rubric and says which one the player is
+better off with. It needs models, so it never runs in CI.
+
+| File | What it is |
+|---|---|
+| `tools/answer_review/demo_exam.yaml` | per character (name, level, class, spec, professions, zone): 7 or 8 questions that fit its level and class (leveling or endgame, talents, gear, professions, gold, dungeons, PvP, raid prep at 60, alts), each with `expect` (what a good answer covers, a yardstick and not a fact) and the calls the MCP side runs |
+| `tools/answer_review/demo_exam.py` | the runner (no model): `export`, `run`, `sheet`, `score` |
+| `tools/answer_review/prompts/demo_nomcp.md` | the brief of the agent without the MCP |
+| `tools/answer_review/prompts/demo_grader.md` | the grader's brief; the MCP answerer's is `prompts/answerer.md` |
+
+The roster is `tools/fixtures/generate.py`'s `demo_roster`, the events `site/scripts/build-demo.sh` loads, shifted so
+the last evening is the YAML's `end_day`; the stack's clock is its `clock`. The pinned archive the demo build
+downloads is the 3D art, which no question needs. `tests/test_answer_review.py` checks in about a second that the
+YAML matches `tools/fixtures/roster.py` and that every call names a served tool with arguments its schema takes.
+
+A run:
+
+1. Check no other stack is running (`ps aux | grep stack.py`). One stack serves the whole roster.
+2. `tools/answer_review/py tools/answer_review/demo_exam.py run $OUT [--only Brakka,Hesta] [--keep]`, with `$OUT`
+   outside the repo. It writes `$OUT/roster.ndjson`, `$OUT/raw/<Name>/` (the character's events, the account's
+   setup report and auction scans, and `index.json` with the feeds and their fields), `$OUT/briefs/` (three filled
+   briefs per character), runs every question's calls under the agent `mcp-<qid>` with `char` set, writes the
+   sheets and `$OUT/run.json` (seconds and the stack's peak memory), and stops the stack unless `--keep`.
+3. With `--keep`, the MCP answerers: one agent per character from `$OUT/briefs/mcp-<Name>.md`, mid-size model.
+   `numcheck.py $OUT/stack ans-<Name> QID ANSWER.md` traces each answer's numbers as in the answer review. Then
+   `touch $OUT/stack/stop`.
+4. The no-MCP answerers: one agent per character from `$OUT/briefs/nomcp-<Name>.md`, same model, web access, no
+   WoW tool. They read `$OUT/raw/<Name>/` only and write `$OUT/nomcp/<Name>/<qid>.md`, with a quote and URL per
+   game fact.
+5. `demo_exam.py sheet $OUT` puts both answers in `$OUT/sheets/<Name>.md`. One grader per character from
+   `$OUT/briefs/grader-<Name>.md`, stronger model, web access: it fills `$OUT/grades/<Name>.json` (points per side,
+   claims with quotes, `better`). Sources rank client data, then official Blizzard posts, then datamined sites, then
+   guides, then community; every web verdict quotes the page it fetched.
+6. `demo_exam.py score $OUT`: per character, the points of each side, the questions each side won, what is
+   ungraded.
+
+The answer review's run rules hold: one agent per character and side, questions one at a time, the live coach off
+limits, no character name in a web request, nothing from a run committed. The no-MCP agent never opens
+`$OUT/stack`, `$OUT/sheets` or `$OUT/grades`.
+
+Smoke run, 6 Dec 2026, Brakka (8 questions, 26 calls, all answered): 67 s from start to stop, the stack up in
+4 s, its peak memory 1.3 GB. The full roster is 57 questions and 171 calls on the same stack.
