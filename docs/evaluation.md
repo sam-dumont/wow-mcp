@@ -271,3 +271,46 @@ The smoke run taught most of these:
   or player name in any request.
 - **Nothing from a run is committed**: transcripts, answers, captures, reports. The stack and the report refuse a
   folder inside the repo. No paid model run is part of it (`make eval-mcp` is a separate check).
+
+## The coaching exam
+
+The answer review checks answers on the demo. The coaching exam checks whether the server coaches: 13 questions a
+player at the end of levelling asks (next two hours, a week to 60, dual spec, professions and money, reputations,
+battlegrounds, balance changes, deaths, gold, alts), each scored 0-2 on five points: specific, prescription, joins
+goals, full cost, correct. It is the acceptance test of the coaching design (`docs/design/coaching.md`): first run
+on 6 Dec 2026 at 29/130, rerun after each step on the same archive and clock. It needs a player's archive and a
+model, so it never runs in CI.
+
+| File | What it is |
+|---|---|
+| `tools/answer_review/coach_exam.yaml` | the questions, the 6 Dec grade and the target of each, the rubric, the calls the 6 Dec client made |
+| `tools/answer_review/exam.py` | the runner (no model): a stack on the archive, every question's calls through the bridge, the grade sheet |
+| `tools/answer_review/kb_recall.yaml` | the 55-fact recall set (below) |
+
+A run:
+
+1. Check no other stack is running (`ps aux | grep stack.py`); the archive's stack peaks around 3.3 GB.
+2. `tools/answer_review/py tools/answer_review/exam.py run $OUT --events ARCHIVE.ndjson --char NAME [--alt NAME]
+   --keep`, with `$OUT` outside the repo (the runner refuses a folder inside it). The stack's clock is the exam's
+   (`clock` in the YAML, `--now` overrides it). Each question's 6 Dec calls run under the agent `exam-<qid>`;
+   a call answered "Building the page" is retried, as a client would. Calls that need an alt are skipped
+   without `--alt`.
+3. Optional, for the answer the player reads: answerer agents from `prompts/answerer.md` on `$OUT/stack`, one
+   question at a time, each logging its question and answer with `call.py ... note`.
+4. `touch $OUT/stack/stop`, then `exam.py sheet $OUT`: `$OUT/sheet.md` (per question: the answer, every call
+   with its result file, the 6 Dec grade, the target, the rubric) and `$OUT/grades.json` for the grader to
+   fill. Without `--keep`, `run` stops the stack and writes the sheet itself.
+5. One grader subagent with web access gets the sheet, the result files and the rubric, and fills `grades.json`
+   with a reason per point and a source per game claim (`rubric.md`, "Forever is not Classic"). Where the
+   yardstick was wrong, the sources win.
+
+### The KB recall set
+
+`tools/answer_review/kb_recall.yaml` holds the 55 facts of the 6 Dec KB audit: for each, the question a player
+asks (the audit's natural `kb_search` query) and the KB row ids that state the fact. `tests/test_kb_recall.py`
+runs every query through the KB's real search path (`kb.build`, `KB.search_page`, bm25) with no model and no
+private data, in under a second, and counts the facts with a row in the first page (8, `kb_search`'s default).
+It fails when that count drops below `baseline`, less facts whose rows left the index (a KB refresh that renames
+rows: the set gets the new ids). A change that finds more raises `baseline` and flips the fact's `at_baseline`.
+The 12 facts the KB does not hold are expected failures, each with why; one passes once the KB has it and the set
+names its row.

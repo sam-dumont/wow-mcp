@@ -104,6 +104,25 @@ def test_the_kit_refuses_an_output_folder_inside_the_repo(tmp_path):
     (tmp_path / "meta.json").write_text("{}")
     r = _kit("report.py", str(inside), str(tmp_path / "meta.json"))
     assert r.returncode != 0 and "inside the repo" in r.stderr
+    r = _kit("exam.py", "run", str(inside), "--events", "x.ndjson", "--char", "x")
+    assert r.returncode != 0 and "inside the repo" in r.stderr
+    assert not inside.exists()
+
+
+def test_the_coaching_exam_calls_only_tools_the_server_serves(stack):
+    # coach_exam.yaml replays the 6 Dec client's calls: a renamed tool would turn a question's calls into errors
+    # the grader reads as the server's answer.
+    import exam
+
+    assert _call(str(stack), "t", "catalogue") == 0
+    served = set(re.findall(r"^### (\w+)$", (stack / "catalogue.md").read_text(), re.M))
+    data = exam.load()
+    assert len(data["questions"]) == 13 and set(data["rubric"]["points"]) == set(exam.POINTS)
+    for q in data["questions"]:
+        assert set(q["then_6dec"]) == set(exam.POINTS) and q["q"] and q["calls"], q["id"]
+        assert {c["tool"] for c in q["calls"]} <= served, (q["id"], {c["tool"] for c in q["calls"]} - served)
+    assert exam.fill({"char": "{alt}"}, {"char": "A", "alt": None}) is None
+    assert exam.fill({"q": ["{char}"]}, {"char": "A", "alt": None}) == {"q": ["A"]}
 
 
 def test_every_question_names_a_scenario_the_stack_can_build():
