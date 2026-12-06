@@ -458,7 +458,7 @@ def watch_run(state, gh, why):
 def test_a_kind_held_by_the_prs_stop_keeps_no_issue_of_its_own(state):
     gh = Releases({})
     out = watch_run(state, gh, {"polestar": "licence or notice files changed: `LICENSE-NODES.txt`"})
-    assert out["did"]["polestar"] == "opened" and out["red"] == ["polestar"]
+    assert out["did"]["polestar"] == "opened" and out["red"] == []
     out = watch_run(state, gh, {"polestar": f"{land.PR_STOP} PR #9"})
     # The kind's issue (the licence, an earlier cause) closes and points at the one stop issue.
     assert out["did"]["polestar"] == "closed" and out["red"] == ["polestar"]

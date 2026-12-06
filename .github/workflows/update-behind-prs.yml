@@ -1,0 +1,79 @@
+# Bring auto-merge PRs up to date with main after every merge.
+#
+# main's ruleset wants a branch up to date before it merges (strict required
+# status checks), so each merge leaves every other auto-merge PR BEHIND, and
+# auto-merge then waits for someone to run `gh pr update-branch`. This job
+# does it: every open, non-draft PR of this repository (never a fork's) with
+# auto-merge on and BEHIND main gets main merged in. A PR with conflicts
+# (DIRTY) is left for its author.
+#
+# The update goes through the CI GitHub App's token (as in mirror.yml), not
+# GITHUB_TOKEN: a push made with GITHUB_TOKEN starts no workflow, so the PR's
+# checks would never run again and auto-merge would wait for ever.
+name: update-behind-prs
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# GITHUB_TOKEN does nothing here; the App's token does the writes.
+permissions: {}
+
+concurrency:
+  group: update-behind-prs
+  cancel-in-progress: true
+
+jobs:
+  update:
+    if: github.repository_id == '1464458020'
+    runs-on: ubuntu-24.04
+    environment: main-only
+    timeout-minutes: 10
+    steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+        with:
+          egress-policy: audit
+      - name: Mint the App's token
+        id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.CI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: wow-mcp
+          # contents + pull-requests: update-branch. workflows: the merge
+          # commit carries main's workflow changes, which GitHub refuses
+          # from an App without it.
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+      - name: Update the PRs that are behind
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          query='.[] | select(.isDraft | not) | select(.autoMergeRequest != null) | select(.isCrossRepository | not) | "\(.number) \(.mergeStateStatus)"'
+          # GitHub computes mergeStateStatus lazily after a push to main:
+          # look again while some PR still reads UNKNOWN.
+          for attempt in 1 2 3 4 5 6; do
+            prs=$(gh pr list --state open --limit 100 \
+                    --json number,isDraft,autoMergeRequest,isCrossRepository,mergeStateStatus \
+                    --jq "$query")
+            grep -q ' UNKNOWN$' <<<"$prs" || break
+            [ "$attempt" = 6 ] || sleep 10
+          done
+          while read -r number state; do
+            [ -n "${number:-}" ] || continue
+            case "$state" in
+              BEHIND)
+                if gh pr update-branch "$number"; then
+                  echo "#$number: updated" >> "$GITHUB_STEP_SUMMARY"
+                else
+                  echo "::warning::#$number: update-branch failed"
+                fi ;;
+              DIRTY) echo "#$number: conflicts with main, left to its author" >> "$GITHUB_STEP_SUMMARY" ;;
+              *) echo "#$number: $state, nothing to do" >> "$GITHUB_STEP_SUMMARY" ;;
+            esac
+          done <<<"$prs"
