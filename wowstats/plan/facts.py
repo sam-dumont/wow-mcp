@@ -660,9 +660,10 @@ def gold_rate(db, now: float | None = None, sem: tuple | None = None, levels: li
                                 (snap["snapshot_last_level"], snap["snapshot_last_xp"])) or 0
         estimated = online > 0
         enough = online >= spending.MIN_RATE_HOURS * 3600
+        mail = every.get("mail_in_copper") or 0  # mail and auction money: no play time earned it
         every = {**every, "online_s": round(online),
-                 "net_copper_per_hour": round(every["net_copper"] / online * 3600) if enough else None,
-                 "income_copper_per_hour": round(every["income_copper"] / online * 3600) if enough else None,
+                 "net_copper_per_hour": round((every["net_copper"] - mail) / online * 3600) if enough else None,
+                 "income_copper_per_hour": round((every["income_copper"] - mail) / online * 3600) if enough else None,
                  **({} if enough else {"rate_why": spending.rate_why(online)})}
     recent = f.get("recent")
     use, window = (recent, "recent") if recent and recent["net_copper_per_hour"] is not None else (every, "all time")

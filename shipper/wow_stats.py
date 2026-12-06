@@ -3061,7 +3061,8 @@ def extract_foreverdb_own(acct: Path, chars: dict[str, dict], state: dict, out: 
 # saves who you grouped with. Sent as wow-player, PLAYER_KEYS only: the name,
 # level, class, race, role, the zone and, inside a dungeon or raid, that
 # instance, and `guildmate`. Never the entry's realm, guild, map id or group
-# size, and nothing else of the journal (notes, gold ledger, sessions).
+# size, and nothing else of the journal (notes, sessions); its gold ledger is
+# extract_foreverdb_gold's.
 FDBH_ROLES = {"TANK": "tank", "HEALER": "healer", "DAMAGER": "damage"}
 # The journal's layouts this reader knows, by ForeverDBHelperDB.schema: where
 # each fact of a groupmate is (Journal.lua captureGroup) and where the
@@ -3201,6 +3202,119 @@ def extract_foreverdb_groups(acct: Path, chars: dict[str, dict], state: dict, ou
             if why:
                 log(f"ForeverDB_Helper journal: {books} journals read, {mates} groupmates, {bare} without class: "
                     f"layout not recognised ({why}); update the shipper")
+
+
+# Where the gold went (owner, 2026-12-06: "sold vs bought plus a ledger of
+# where the gold went"). Two addons already save it; nothing else the kit
+# reads does (Auctionator's AUCTIONATOR_POSTING_HISTORY holds only what it
+# posted, DataStore_Mails and DataStore_Auctions only what is still in the
+# mailbox or up for sale, Syndicator the same).
+#
+# - ForeverDB_Helper 1.7+ (Journal.lua, PLAYER_MONEY): journal[<book>].ledger
+#   = {{id, t, delta, before, after, where, sourceKnown, lv, k = "gold"}},
+#   one row per change of money, the newest MAX_LEDGER (4000) kept. `where`
+#   is the window open at that moment (MERCHANT_SHOW vendor, TRAINER_SHOW
+#   trainer, AUCTION_HOUSE_SHOW ah, MAIL_SHOW mail, TAXIMAP_OPENED flight,
+#   LOOT_OPENED loot, QUEST_COMPLETE or QUEST_TURNED_IN quest, a bank other),
+#   "other" with sourceKnown false when none was. An auction sale arrives as
+#   mail, so it is a `mail` row; a repair is a `vendor` row.
+# - ForeverDB 0.76+ (Market.lua), only with its "Keep a profit and loss
+#   ledger from my mail" setting (mkLedger) on: ForeverDB_DB.myLedger =
+#   {{t, type = sale|buy|expired|cancelled|outbid, item, name, q, price,
+#   deposit, cut, house}}, read from the auction house's mail
+#   (GetInboxInvoiceInfo: price, deposit and the house's cut). Account-wide,
+#   by house ("<realm>|<A|H|N>"); never the buyer or seller.
+#
+# Sent as wow-gold: kind `move` (GOLD_KEYS["move"]) and kind `auction`
+# (GOLD_KEYS["auction"]). Never the house's realm, the journal's notes,
+# sessions or anything else. An older server stores the feed as it came
+# (wowstats/otherplayers.py screens unknown feeds through unchanged).
+GOLD_KEYS = {
+    "move": frozenset({"source", "delta_copper", "before_copper", "after_copper", "where", "source_known", "level"}),
+    "auction": frozenset({"source", "outcome", "item_id", "item_name", "qty", "price_copper", "deposit_copper",
+                          "cut_copper"}),
+}
+GOLD_WHERE = frozenset({"vendor", "trainer", "ah", "mail", "flight", "loot", "quest", "other"})
+AUCTION_OUTCOMES = frozenset({"sale", "buy", "expired", "cancelled", "outbid"})
+AUCTION_SENT_KEEP = 4000  # ids remembered: ForeverDB keeps 2000 rows, 90 days
+
+
+def _copper(v) -> int | None:
+    return v if isinstance(v, int) and not isinstance(v, bool) else None
+
+
+def extract_foreverdb_gold(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> None:
+    """One wow-gold `move` per change of money ForeverDB_Helper's ledger
+    holds, for the roster's characters, newer than the last one sent (a
+    journal matched by first name like extract_foreverdb_groups; two
+    characters with that first name: skipped). Then one wow-gold `auction`
+    per row of ForeverDB's mail ledger, for the roster's highest-level
+    character of that house's realm and faction (the ledger is the
+    account's; it doesn't say which character's mail it read)."""
+    marks = state.setdefault("fdbh_gold", {})
+    by_first: dict[str, list[str]] = {}
+    for c in chars:
+        by_first.setdefault(c.split("-")[0], []).append(c)
+    for db in read_sv_versions(acct / "SavedVariables" / "ForeverDB_Helper.lua")[:1]:
+        db = db.get("ForeverDBHelperDB")
+        lay, _ = foreverdb_layout(db) if isinstance(db, dict) else (None, None)
+        if not lay:
+            continue
+        for key, book in db[lay["journal"]].items():
+            mine = by_first.get(char_of(str(key).split("-")[0]), [])
+            if len(mine) != 1 or not isinstance(book, dict):
+                continue
+            char = mine[0]
+            last = tuple(marks.get(char) or (0, 0))
+            rows = [r for r in _lua_list(book.get("ledger")) if isinstance(r, dict) and r.get("k", "gold") == "gold"
+                    and isinstance(r.get("t"), (int, float)) and not isinstance(r.get("t"), bool)
+                    and _copper(r.get("delta")) is not None]
+            for r in sorted(rows, key=lambda r: (r["t"], _copper(r.get("id")) or 0)):
+                at = (int(r["t"]), _copper(r.get("id")) or 0)
+                if at <= last:
+                    continue
+                where = r.get("where") if r.get("where") in GOLD_WHERE else "other"
+                known = r.get("sourceKnown") is True
+                out.emit({"_time": iso(r["t"]), "feed": "wow-gold", "kind": "move", "char": char,
+                          "source_id": f"gold:foreverdb-helper:{char}:{at[0]}:{at[1]}",
+                          "_msg": f"{r['delta']:+d} copper at {where if known else 'no window'}",
+                          "source": "foreverdb-helper", "delta_copper": r["delta"],
+                          "before_copper": _copper(r.get("before")), "after_copper": _copper(r.get("after")),
+                          "where": where, "source_known": known, "level": _copper(r.get("lv"))})
+                last = max(last, at)
+            if last != (0, 0):
+                marks[char] = list(last)
+    sent = state.setdefault("fdb_auctions", [])
+    done = set(sent)
+    for db in read_sv_versions(acct / "SavedVariables" / "ForeverDB.lua")[:1]:
+        led = _lua_list((db.get("ForeverDB_DB") or {}).get("myLedger")) if isinstance(db, dict) else []
+        for r in led:
+            if not isinstance(r, dict) or r.get("type") not in AUCTION_OUTCOMES:
+                continue
+            t = r.get("t")
+            if not isinstance(t, (int, float)) or isinstance(t, bool):
+                continue
+            # The client's realm folder isn't the realm's name, so the house's side alone picks the character.
+            faction = {"A": "alliance", "H": "horde"}.get(str(r.get("house") or "").rpartition("|")[2])
+            here = [c for c, v in chars.items()
+                    if faction is None or str(v.get("faction") or "").lower() in ("", faction)]
+            if not here:
+                continue
+            char = max(here, key=lambda c: (_copper(chars[c].get("level")) or 0, c))
+            item, q = _copper(r.get("item")) or 0, max(1, _copper(r.get("q")) or 1)
+            price = _copper(r.get("price")) or 0
+            sid = f"auction:foreverdb:{int(t)}:{r['type']}:{item or r.get('name')}:{q}:{price}"
+            if sid in done:
+                continue
+            done.add(sid)
+            sent.append(sid)
+            name = r.get("name") if isinstance(r.get("name"), str) else None
+            out.emit({"_time": iso(t), "feed": "wow-gold", "kind": "auction", "char": char, "source_id": sid,
+                      "_msg": f"auction {r['type']}: {q} x {name or item} for {price} copper",
+                      "source": "foreverdb", "outcome": r["type"], "item_id": item or None,
+                      "item_name": name[:80] if name else None, "qty": q, "price_copper": price,
+                      "deposit_copper": _copper(r.get("deposit")), "cut_copper": _copper(r.get("cut"))})
+    del sent[:-AUCTION_SENT_KEEP]
 
 
 ALTO_MSG = {
@@ -5490,6 +5604,7 @@ def extract_tree(wtf: Path, state: dict, out: Out, live: bool = True, only: froz
         run("foreverdb-quest-kill-pace", extract_quest_kill_pace, acct, chars, state, out)
         run("foreverdb-trainer-prices", extract_trainer_prices, acct, chars, state, out)
         run("foreverdb-groups", extract_foreverdb_groups, acct, chars, state, out)
+        run("foreverdb-gold", extract_foreverdb_gold, acct, chars, state, out)
         run("foreverdb-armory", extract_foreverdb_armory, acct, chars, state, out)
         run("talents", extract_talents, acct, chars, state, out)
         run("auctionator", extract_auctionator, acct,
@@ -6776,7 +6891,7 @@ ADDONS = [
              "the recipes and spells you know, and the reputations, stats, lockouts, money and XP of every character"},
     {"id": "foreverdb", "name": "ForeverDB", "dir": "ForeverDB", "required": False,
      "url": "https://foreverdb.net",
-     "what": "your own kill and drop counts, where quest objectives are, your pace between quest kills, what your class trainer asks per spell, your talents and worn gear, and your PvP rank"},
+     "what": "your own kill and drop counts, where quest objectives are, your pace between quest kills, what your class trainer asks per spell, your talents and worn gear, your PvP rank, where your gold came from and went (ForeverDB Helper), and what sold at the auction house"},
 ]
 SETUP_FEED = "wow-setup"
 HARD = 2  # the preflight's exit code when the install can't work as it is
