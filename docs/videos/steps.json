@@ -283,7 +283,7 @@
       "required": false,
       "url": "https://foreverdb.net",
       "what": "your own kill and drop counts, where quest objectives are, your pace between quest kills, what your class trainer asks per spell, your talents and worn gear, your PvP rank, where your gold came from and went (ForeverDB Helper), and what sold at the auction house",
-      "step": "Install it, log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings (Recording and combat log): records passed on that way can leave before they are saved. For what sold at the auction house, tick Keep a profit and loss ledger from my mail (Market).",
+      "step": "Install it, log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings (Recording and combat log): records passed on that way can leave before they are saved. For what sold at the auction house, tick Keep a profit and loss ledger from my mail (in its Settings, search mail). It is off by default and records only from then on, each time you open the mailbox: sale mails still unopened count, mail already collected does not.",
       "then": "Log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings.",
       "source": "curseforge",
       "note": null,

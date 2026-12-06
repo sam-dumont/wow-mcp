@@ -129,6 +129,19 @@ def test_without_the_helper_or_the_mail_ledger_the_answer_says_so():
     assert g["all_time"]["net"] == T.gold(spending.flow(ask(bare))["all_time"]["net_copper"])
 
 
+def test_helper_without_the_mail_ledger_says_how_to_turn_it_on():
+    """ForeverDB Helper's money ledger is there, its mail ledger is empty: the answer names the setting and where."""
+    from wowstats.mcp import playstyle
+    from wowstats.mcp import tools as T
+
+    helper = Asked(play() + [m for m in moves() if m["kind"] == "move"])
+    g = playstyle.profile(T.Metrics(helper.layer, helper.ro), True, T.dur, T.gold)["gold"]
+    assert g["all_time"]["by_source"]
+    assert g["auction_mail"] is None and g["auction_mail_is"] == playstyle.NO_MAIL
+    assert "Keep a profit and loss ledger from my mail" in g["auction_mail_is"]
+    assert "search 'mail'" in g["auction_mail_is"]
+
+
 def test_moves_before_the_ledger_are_named(a):
     from wowstats.mcp import playstyle
     from wowstats.mcp import tools as T
