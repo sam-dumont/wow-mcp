@@ -797,7 +797,9 @@
   match: text
   tools: [class_guide]
   probes:
-    - {tool: class_guide, path: "now.talent_picks[level=44].talent"}
+    # Asked at its level: the state block takes its room from class_guide's own lists
+    # (docs/design/coaching.md, decision 2), and the character's own (46) cut 44's pick.
+    - {tool: class_guide, args: {level: 44}, path: "now.talent_picks[level=44].talent"}
 
 - id: news_count
   group: kb
