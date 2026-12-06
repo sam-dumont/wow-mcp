@@ -18,10 +18,10 @@ from wowstats.plan import dungeonview as D
 from wowstats.plan import estimate as E
 from wowstats.plan import vsguide as V
 
-RFK = {"name": "Razorfen Kraul", "instance": "dungeon", "levels": [29, 38], "floor": 31.1}
-SM = {"name": "Scarlet Monastery", "instance": "dungeon", "levels": [30, 38], "floor": 35.1}
-SFK = {"name": "Shadowfang Keep", "instance": "dungeon", "levels": [20, 30], "floor": 22.9}
-GNOMER = {"name": "Gnomeregan", "instance": "dungeon", "levels": [29, 38], "floor": 31.4}
+RFK = {"name": "Razorfen Kraul", "instance": "dungeon", "levels": [29, 38], "ideal": {"from": 31.1}}
+SM = {"name": "Scarlet Monastery", "instance": "dungeon", "levels": [30, 38], "ideal": {"from": 35.1}}
+SFK = {"name": "Shadowfang Keep", "instance": "dungeon", "levels": [20, 30], "ideal": {"from": 22.9}}
+GNOMER = {"name": "Gnomeregan", "instance": "dungeon", "levels": [29, 38], "ideal": {"from": 31.4}}
 AREAS = {"491": RFK, "796": SM, "209": SFK, "721": GNOMER}
 
 
@@ -126,7 +126,8 @@ def test_the_priest_at_32_follows_polestar(priest):
     # Scarlet Monastery's Graveyard waits for Polestar's floor (the dungeon's,
     # inside the wing's range); its gear alone is no reason.
     assert sm["verdict"] == "from level 36" and sm["value"] == "some"
-    assert sm["why"] == "Polestar lists it from level 36; you're 32"
+    assert sm["why"].startswith("opens at 30, recommended 30-") and "players usually go from 36" in sm["why"]
+    assert sm["why"].endswith("; you're 32") and sm["levels"]["ideal"]["from_level"] == 36
     assert sm["next"]["do"] == "level" and sm["next"]["level"] == 36
     assert sm["vs_guide"]["under_floor"] and sm["vs_guide"]["text"] is None
     # Razorfen Kraul is on Polestar's list, and so is every dungeon we value now.
@@ -150,7 +151,7 @@ def test_the_priest_with_sm_quests_ready_goes_with_the_reason(priest, monkeypatc
     inp["open_quests"].append({"quest_id": 1050, "name": "Mythology of the Titans", "level": 38, "min_level": 28,
                                "complete": True, "xp_full": 8900})
     early = next(b for b in D.build(inp)["dungeons"] if b["name"] == "Scarlet Monastery: Library")
-    assert early["verdict"] == "opens at 33" and early["next"]["do"] == "handin"
+    assert early["verdict"] == "opens at 33, players usually go from 36" and early["next"]["do"] == "handin"
     inp["level"] = 33
     panel = D.build(inp)
     sm = next(b for b in panel["dungeons"] if b["name"] == "Scarlet Monastery: Library")
@@ -182,7 +183,7 @@ def test_the_priest_with_sm_quests_ready_goes_with_the_reason(priest, monkeypatc
     f = est["facts"]
     k = next(k for k, val in f.items() if k.endswith(".name") and val == "Scarlet Monastery: Library")[:-5]
     assert f[f"{k}.vs_guide"].startswith("Polestar's dungeons for level 33")
-    assert f[f"{k}.polestar"] == "Polestar lists it from level 36"
+    assert f[f"{k}.polestar"] == "players usually go from level 36"
 
 
 def test_the_overview_move_puts_polestars_list_first():
@@ -190,7 +191,7 @@ def test_the_overview_move_puts_polestars_list_first():
                                    "slot_name": slot}
 
     def src(zone, lv, floor, pct):
-        return {"kind": "drop", "dungeon": True, "zone": zone, "levels": lv, "floor": floor, "chance_pct": pct,
+        return {"kind": "drop", "dungeon": True, "zone": zone, "levels": lv, "ideal": {"from": floor}, "chance_pct": pct,
                 "boss": "B"}
 
     lib = [(up(f"Lib {i}", 30, f"s{i}"), src("Scarlet Monastery: Library", [30, 38], 35.1, 20)) for i in range(5)]
@@ -201,7 +202,7 @@ def test_the_overview_move_puts_polestars_list_first():
     # At 33 it is in reach but after Polestar's, saying from which level.
     out = insights.dungeon_claims(33, [({**u, "sources": [s]}, s) for u, s in [*lib, *rfk]])
     assert [c["title"] for c in out] == ["Razorfen Kraul", "Scarlet Monastery: Library"]
-    assert out[1]["blocker"] == "Polestar lists it from level 36" and out[1]["weight"] == insights.DUNGEON_WEIGHT
+    assert out[1]["blocker"] == "players usually go from level 36" and out[1]["weight"] == insights.DUNGEON_WEIGHT
     # Three 1% drops do not justify a run. One reachable alternative does.
     sure = [(up("Sure", 20, "a"), src("Gnomeregan", [29, 38], 31.4, 100))]
     rare = [(up(f"Rare {i}", 30, f"r{i}"), src("Razorfen Kraul", [29, 38], 31.1, 1)) for i in range(3)]
