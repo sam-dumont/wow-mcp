@@ -110,3 +110,4 @@ Look it up:
 - [Release notes](https://github.com/sam-dumont/wow-mcp/releases) and the [security policy](../SECURITY.md).
 - [How to contribute](../CONTRIBUTING.md) and [Development and releases](development.md).
 - [Evaluating the analysis](evaluation.md): a real AI on synthetic histories with known effects, graded.
+- [From data to coaching](design/coaching.md): the approved design that turns measured play into dated plans, and the exam that tracks it.

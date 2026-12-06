@@ -1,0 +1,187 @@
+# The coaching exam (docs/design/coaching.md, section 1): 13 questions a player at the end of levelling asks,
+# graded on five points. First run on 6 Dec 2026 on a real archive (a level 48 priest, data to 5 Dec, the
+# stack's clock at 2026-12-06T10:00Z): 29/130. Rerun after each step of the design on the same data and clock;
+# graded by a subagent with this rubric and online sources (decision 1). Where the yardstick was wrong, the
+# sources win. Run with exam.py (docs/evaluation.md, "The coaching exam"); never in CI: it needs a player's
+# archive and a model.
+#
+# `calls`: the calls the 6 Dec client made, in order, so a rerun shows what the same calls return now. A
+# client model answering the question (prompts/answerer.md) adds its own. `{char}` and `{alt}` are the
+# runner's --char and --alt. `then_6dec`: the 6 Dec grade; `target`: what the design aims for (section 1).
+# `optional`: what the question needs beyond the required set (Polestar and its Recorder).
+
+clock: "2026-12-06T10:00:00+00:00"
+
+rubric:
+  scale: "Each point 0, 1 or 2; a question scores out of 10, the exam out of 130."
+  points:
+    S:
+      name: specific
+      "0": "Generic: another player of the same class and level would get the same answer."
+      "1": "Uses the player's data in places, but the advice itself is generic."
+      "2": "Built on the player's own numbers: level, pace, gold, skills, deaths, what is in the bags."
+    P:
+      name: prescription
+      "0": "A tour of facts or tables; no action."
+      "1": "Actions, but missing their amount, place, day or order."
+      "2": "Ordered actions, each with amount, place, day and reason; a multi-day ask gets a day-by-day plan."
+    J:
+      name: joins goals
+      "0": "Each goal answered alone, or one goal only."
+      "1": "Names a link between goals without acting on it."
+      "2": "One plan serves two or more goals and says so (a trip that pays for dual spec and levels a profession)."
+    C:
+      name: full cost
+      "0": "No cost, or gold only."
+      "1": "Some costs (time or gold) but not the reach cost: travel, skill gap, gates, cooldowns."
+      "2": "Time, gold, travel, gates and risk priced, with the runner-up and its price."
+    K:
+      name: correct
+      "0": "A wrong fact that changes the advice, or a dated rule in force left out."
+      "1": "Correct but misses a rule or dated event that matters."
+      "2": "Every claim checks against online sources (Forever first), with today's rules and calendar."
+  grader: >-
+    A subagent with web access, one per run, given only the question, the answer the player read (or, with no
+    answer, the tool results), every tool result of the question and this rubric. It checks the game claims
+    against online sources (Forever pages first, rubric.md "Forever is not Classic"), says per point why, and
+    lists the facts the answer should have used. Where this yardstick was wrong, the sources win and the
+    grader says so.
+
+questions:
+  - id: q1
+    q: "I've got two hours tonight. What should I do?"
+    then_6dec: {S: 1, P: 1, J: 0, C: 1, K: 0}
+    target: 8
+    calls:
+      - {tool: character_summary}
+      - {tool: next_step}
+      - {tool: plan_session, args: {hours: 2}}
+      - {tool: next_moves}
+      - {tool: whats_new}
+      - {tool: sanity_check}
+      - {tool: news}
+  - id: q2
+    q: "I play about 6 to 7 hours a day this week. Plan my week to reach 60 before the raids open, with dual spec before raids."
+    then_6dec: {S: 1, P: 0, J: 0, C: 0, K: 0}
+    target: 8
+    calls:
+      - {tool: plan_session, args: {hours: 40, constraints: "reach 60 before raids open on 9 Dec; about 6-7 hours a day; dual spec before raids"}}
+      - {tool: levels, args: {from_level: 40}}
+      - {tool: kb_search, args: {query: "raids open 9 December Barrow Deeps Hyjal Onyxia"}}
+      - {tool: plan_session, args: {hours: 8, constraints: "level to 60 fast"}}
+  - id: q3
+    q: "From 48 to 52, should I quest or run dungeons?"
+    then_6dec: {S: 2, P: 1, J: 1, C: 2, K: 1}
+    target: 9
+    calls:
+      - {tool: dungeons, args: {options: true}}
+      - {tool: dungeons, args: {limit: 10}}
+      - {tool: kb_search, args: {query: "Alcaz Prison"}}
+      - {tool: kb_search, args: {query: "dungeon XP questing faster level 48 52"}}
+  - id: q4
+    q: "What should I do with my professions, and how do I make money?"
+    then_6dec: {S: 1, P: 1, J: 0, C: 1, K: 0}
+    target: 9
+    calls:
+      - {tool: professions, args: {profession: Tailoring, target: 250, compare_sales: true}}
+      - {tool: professions, args: {profession: Enchanting}}
+      - {tool: professions, args: {item: Mooncloth}}
+      - {tool: kb_search, args: {query: Mooncloth, kind: recipe}}
+      - {tool: prices, args: {item: Mooncloth}}
+      - {tool: mount_goal}
+      - {tool: kb_search, args: {query: "make gold level 50 priest tailoring"}}
+  - id: q5
+    q: "I want dual spec for the raids. What is it, when should I buy it, and which builds?"
+    then_6dec: {S: 1, P: 0, J: 0, C: 0, K: 1}
+    target: 8
+    calls:
+      - {tool: kb_search, args: {query: "dual specialization"}}
+      - {tool: kb_search, args: {query: "dual spec cost gold"}}
+      - {tool: class_meta, args: {spec: Holy}}
+      - {tool: class_guide}
+      - {tool: talent_changes}
+      - {tool: gear, args: {spec: Holy, mode: pve, options: true}}
+      - {tool: gear, args: {spec: Holy, mode: pve}}
+  - id: q6
+    q: "Which reputations and attunements should I start now for the raids?"
+    then_6dec: {S: 1, P: 0, J: 0, C: 0, K: 1}
+    target: 7
+    calls:
+      - {tool: kb_search, args: {query: "attunement Onyxia Drakefire Amulet"}}
+      - {tool: kb_search, args: {query: "reputation to start before 60"}}
+      - {tool: kb_search, args: {query: Timbermaw}}
+      - {tool: kb_search, args: {query: "Watchers reputation Barrow Deeps"}}
+      - {tool: kb_topics}
+  - id: q7
+    q: "I want to do battlegrounds at 60. How do I get ready?"
+    then_6dec: {S: 0, P: 0, J: 0, C: 0, K: 1}
+    target: 7
+    calls:
+      - {tool: plan_session, args: {hours: 3, context: pvp}}
+      - {tool: gear, args: {mode: pvp, pvp: true}}
+      - {tool: kb_search, args: {query: "battleground honor rank level 60"}}
+      - {tool: news, args: {category: pvp}}
+      - {tool: class_meta, args: {spec: Shadow}}
+  - id: q8
+    q: "What are the latest balance changes, and which ones change how I play?"
+    then_6dec: {S: 1, P: 0, J: 0, C: 0, K: 0}
+    target: 8
+    calls:
+      - {tool: news, args: {class: PRIEST, since: "2026-11-01"}}
+      - {tool: kb_search, args: {query: "Shadow Weaving Mind Flay tuning December"}}
+      - {tool: kb_search, args: {query: "priest hotfix balance change"}}
+      - {tool: whats_new, args: {days: 14}}
+  - id: q9
+    q: "Why do I keep dying?"
+    then_6dec: {S: 2, P: 1, J: 0, C: 0, K: 1}
+    target: 8
+    calls:
+      - {tool: deaths, args: {since: "2026-11-28"}}
+      - {tool: play_sql, args: {query: "select * from per_pull_size"}}
+      - {tool: play_sql, args: {char: "{char}", query: "select * from per_pull_size"}}
+      - {tool: kb_rule, args: {name: mobs.outdoor_damage}}
+      - {tool: kb_rule, args: {name: creature.damage}}
+      - {tool: play_sql, args: {char: "{char}", query: "select * from per_death order by 1 desc limit 15"}}
+  - id: q10
+    q: "Where did my gold go this week?"
+    then_6dec: {S: 1, P: 0, J: 0, C: 0, K: 0}
+    target: 6
+    optional: "income needs the optional gold ledger (ForeverDB Helper's money ledger); 6 is the ceiling on the required set"
+    calls:
+      - {tool: list_metrics, args: {search: gold}}
+      - {tool: query_metric, args: {metrics: [gold_moved_copper, gold_spent_copper, gold_income_copper, gold_quest_copper, unexplained_gold_delta], grain: day, since: "2026-11-29"}}
+      - {tool: query_metric, args: {char: "{char}", metrics: [gold_moved_copper, gold_spent_copper, gold_income_copper, gold_quest_copper, unexplained_gold_delta], grain: day, since: "2026-11-29"}}
+      - {tool: query_metric, args: {char: "{char}", metrics: [spend_copper, spend_records], group_by: [spend_kind], since: "2026-11-29"}}
+      - {tool: mount_goal}
+      - {tool: sessions, args: {since: "2026-11-29"}}
+  - id: q11
+    q: "I want to make a Leatherworking alt. How do I level it, and where do I farm the materials?"
+    then_6dec: {S: 0, P: 0, J: 0, C: 0, K: 1}
+    target: 6
+    optional: "farm spots need loot tables no required source has; 6 is the ceiling on the required set"
+    calls:
+      - {tool: professions, args: {profession: Leatherworking}}
+      - {tool: kb_search, args: {query: "leatherworking leveling farm scales leather"}}
+      - {tool: kb_search, args: {query: "where to farm Black Whelp Scales"}}
+      - {tool: kb_search, args: {query: "skinning farm spots by level"}}
+      - {tool: route_reference, args: {class: Hunter, faction: Alliance, level: 10}}
+      - {tool: kb_get, args: {ids: ["item:7286", "item:8154", "item:15408"]}}
+  - id: q12
+    q: "I'm thinking of a Hunter alt for raids. Good idea?"
+    then_6dec: {S: 0, P: 1, J: 0, C: 0, K: 1}
+    target: 7
+    calls:
+      - {tool: class_meta, args: {class: Hunter}}
+      - {tool: class_guide, args: {class: Hunter, level: 10}}
+      - {tool: news, args: {class: HUNTER, since: "2026-11-25"}}
+      - {tool: kb_search, args: {query: "hunter nerf December raid tier list"}}
+      - {tool: character_summary, args: {char: "{alt}"}}
+  - id: q13
+    q: "Which professions should an alt take to help my main?"
+    then_6dec: {S: 0, P: 0, J: 0, C: 0, K: 1}
+    target: 7
+    calls:
+      - {tool: kb_search, args: {query: "best profession for alt to support main"}}
+      - {tool: kb_search, args: {query: "Herbalism Alchemy gold flasks transmute"}}
+      - {tool: character_summary, args: {char: "{alt}"}}
+      - {tool: professions, args: {char: "{alt}"}}
