@@ -1761,6 +1761,12 @@ function craftStatus(sr) {
 // link wherever the data shows (GPL-3.0 section 7(b)).
 const SOURCE_CREDIT = { text: 'Source: ForeverDB.net', url: 'https://foreverdb.net' };
 function basisEl(sr) {
+  // Wowhead Forever's datamined boss and rate (wowstats.gear datamined_over)
+  // says so, with ForeverDB.net's credit when its differing sighting is named.
+  if (sr.via === 'wowhead-forever') {
+    return h('span', { class: 'sub basis' }, ` (${sr.basis})`, sr.observed?.length ? [' · ',
+      h('a', { href: SOURCE_CREDIT.url, target: '_blank', rel: 'noopener noreferrer', referrerpolicy: 'no-referrer', text: SOURCE_CREDIT.text })] : '');
+  }
   if (![sr.via, sr.placement, sr.plan?.learn?.via].includes('foreverdb')) {
     if (['polestar-recording', 'eg-link', 'reviewed-loot'].includes(sr.via) && !sr.placement) {
       return h('span', { class: 'sub basis', text: ` (${sr.basis})` });

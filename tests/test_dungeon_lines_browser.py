@@ -153,7 +153,12 @@ def test_phone_shows_the_handins_wing_progress_and_both_mask_bosses(site, pw, de
 
         nekrum = next(x for x in gear.sources_data()["items"]["9470"]["sources"] if x.get("boss") == "Nekrum Gutchewer")
         assert "Nekrum Gutchewer" in line and f"{nekrum['pct']}% over {nekrum['kills']} kills" in line
-        assert "Shadowpriest Sezz'ziz" in line and "drop rate unknown" in line
+        # The mask boss ForeverDB saw without a rate takes Wowhead Forever's
+        # datamined one (wowstats.gear.datamined_over), said as such.
+        sezz = gear.datamined_drops()["9470"]
+        assert sezz["boss"] == "Shadowpriest Sezz'ziz"
+        assert f"Shadowpriest Sezz'ziz in Zul'Farrak, {sezz['pct']}%" in line
+        assert "Wowhead Forever (datamined)" in line
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
         assert not errors
     finally:
