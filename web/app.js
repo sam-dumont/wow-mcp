@@ -1519,7 +1519,9 @@ function metaPart(p) {
       h('p', { text: `If you choose to switch builds, the trainer charges ${p.comparison.respec_cost}.` })) : null);
 }
 function metaEvidence(row, label = 'Sources') {
-  const links = [...new Set([row.source_url, ...(row.sources || [])])].flatMap((raw) => {
+  // A KB source is a URL or a source object with its quote ({url, quote}: wowstats.analysis.kbfacts).
+  const urls = (row.sources || []).map((s) => (s && typeof s === 'object' ? s.url : s));
+  const links = [...new Set([row.source_url, ...urls])].flatMap((raw) => {
     try {
       const url = new URL(raw);
       return url.protocol === 'https:' ? [h('a', { href: url.href, text: url.hostname,
