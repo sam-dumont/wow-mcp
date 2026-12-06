@@ -31,7 +31,11 @@ from a hand-set field:
   same rank or above, the fact is disputed;
 - the label says it: "client data", "official", "3 guides agree",
   "single guide", "disputed: official vs 2 guides". An official or client
-  source with no quote is said to be ("official, unquoted").
+  source with no quote is said to be ("official, unquoted");
+- a source checked and found wanting says why instead of a quote:
+  `unquoted: "page no longer says this"` (it no longer backs the fact, so
+  it is not counted) or `unquoted: "page unreachable"` (counted, labelled
+  unquoted). Never a made-up or paraphrased quote.
 
 `serve(rec, allow, day)` is both: what kb_rule, kb_search, kb_get and
 static_rule hand out.
@@ -52,7 +56,10 @@ SINGULAR = {"client": "client table", "official": "official page", "datamined": 
 TOP = ("client", "official")  # a label that names the authority alone
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 PERIOD_KEYS = ("value", "statement", "text")
-SOURCE_KEYS = ("url", "date", "quote", "query", "result", "covers", "stance", "says")
+SOURCE_KEYS = ("url", "date", "quote", "query", "result", "covers", "stance", "says", "unquoted")
+NO_LONGER = "page no longer says this"  # checked: the page doesn't back the fact, not counted
+UNREACHABLE = "page unreachable"  # couldn't be read: counted, labelled unquoted
+UNQUOTED = (NO_LONGER, UNREACHABLE)
 
 
 def today() -> date:
@@ -155,7 +162,7 @@ def entries(rec: dict, allow: dict) -> list[dict]:
         e = {"type": kbschema.source_type(u, allow) or "unknown", "url": u,
              "date": g.get("date") or (rec.get("date") if u == rec.get("source_url") else None),
              "quote": g.get("quote")}
-        for k in ("query", "result", "covers", "stance", "says"):
+        for k in ("query", "result", "covers", "stance", "says", "unquoted"):
             if g.get(k):
                 e[k] = g[k]
         if kbschema.corroboration_only(kbschema.domain(u), allow):
@@ -212,7 +219,7 @@ def _words(side: dict[str, str], alone: bool) -> str:
 
 
 def _judge(group: list[dict], relays: dict) -> dict:
-    agree = [e for e in group if e.get("stance") != "disagree"]
+    agree = [e for e in group if e.get("stance") != "disagree" and e.get("unquoted") != NO_LONGER]
     dis = [e for e in group if e.get("stance") == "disagree"]
     if not agree:
         return {"label": "no source agrees", "agree": 0, "disputed": bool(dis), "top": None, "confidence": "low"}
@@ -272,7 +279,8 @@ def label_problems(rec: dict, allow: dict) -> list[str]:
     object without its quote (or a client source without query and result),
     a record resting on an official or client page that quotes none of them,
     a stored `label` (labels are derived), a stored `agree` that isn't the
-    sources' count."""
+    sources' count. A source that says why it has no quote (`unquoted`, one
+    of UNQUOTED) passes: its label says so, nothing is claimed unbacked."""
     errs = []
     if "label" in rec:
         errs.append("label is derived from the sources, never stored")
@@ -281,10 +289,12 @@ def label_problems(rec: dict, allow: dict) -> list[str]:
         if e["type"] == "client":
             if not (e.get("query") and e.get("result")):
                 errs.append(f"{e['url']}: a client-table source needs query and result")
-        elif not e.get("quote"):
+        elif e.get("unquoted") and e.get("quote"):
+            errs.append(f"{e['url']}: both a quote and why it has none")
+        elif not e.get("quote") and e.get("unquoted") not in UNQUOTED:
             errs.append(f"{e['url']}: no quote from the page")
     t = kbschema.source_type(rec.get("source_url") or "", allow)
-    if t in TOP and not any(e["type"] == t and (e.get("quote") or e.get("result")) for e in es):
+    if t in TOP and not any(e["type"] == t and (e.get("quote") or e.get("result") or e.get("unquoted")) for e in es):
         errs.append(f"rests on a {t} source but quotes none: the {t} label would be unbacked")
     if "agree" in rec and rec["agree"] != corroborate(rec, allow)["agree"]:
         errs.append(f"agree {rec['agree']!r} is not its sources' count ({corroborate(rec, allow)['agree']})")

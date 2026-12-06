@@ -227,8 +227,8 @@ QUOTE_WORDS = 15  # the licence rule's longest quote (wowstats.analysis.verbatim
 
 def source_objects(rec: dict) -> list[str]:
     """Why a record's source objects are malformed: each is {url, date?,
-    quote?, query?, result?, covers?, stance?, says?} (wowstats.analysis.kbfacts)."""
-    from .kbfacts import SOURCE_KEYS
+    quote?, query?, result?, covers?, stance?, says?, unquoted?} (wowstats.analysis.kbfacts)."""
+    from .kbfacts import SOURCE_KEYS, UNQUOTED
 
     errs = []
     for i, s in enumerate(rec.get("sources") or []):
@@ -247,6 +247,8 @@ def source_objects(rec: dict) -> list[str]:
         if "covers" in s and not (isinstance(s["covers"], list) and s["covers"]
                                   and all(isinstance(k, str) for k in s["covers"])):
             errs.append(f"sources[{i}].covers is not a list of value keys")
+        if "unquoted" in s and s["unquoted"] not in UNQUOTED:
+            errs.append(f"sources[{i}].unquoted {s['unquoted']!r} is not one of {list(UNQUOTED)}")
         if s.get("stance", "agree") not in ("agree", "disagree"):
             errs.append(f"sources[{i}].stance {s['stance']!r} is not agree or disagree")
         if s.get("stance") == "disagree" and not (s.get("says") and s.get("quote")):
