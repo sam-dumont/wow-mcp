@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import json
+import math
 
 import pytest
 
@@ -102,11 +103,17 @@ def test_the_default_is_the_estimators_route(demo, hours):
 
 
 def test_the_runner_up_is_the_planners_trip(demo):
+    """The session is long enough for the shortest worthwhile trip that fits
+    now (which one is worthwhile moves with the fixture's pace)."""
     inp = demo["inp"]
-    out = P.price(inp, 2)
     p = E.pace(inp)
     dl = E.dungeons(inp, p, E.mounts(inp, p))
-    best = E.session_trips(dl, 2 * 3600 * (1 - p["stops"]["share"]), None, False)[0]
+    play = 3600 * (1 - p["stops"]["share"])
+    shortest = min(d["trip"]["time_s"] for d in dl if d["fits_now"] and d.get("trip") and d["priority"] == "high")
+    hours = max(2, math.ceil(shortest / play * 2) / 2)
+    assert hours <= 8, "no worthwhile trip fits a session"
+    out = P.price(inp, hours)
+    best = E.session_trips(dl, hours * play, None, False)[0]
     o1 = out["options"][1]
     assert o1["by"] == "server" and o1["parts"] == [{"do": "dungeon", "name": best["name"]}, {"do": "route"}]
     assert abs(o1["priced"][0]["s"]["v"] - best["trip"]["time_s"]) <= len(P.LEGS)  # legs rounded apart

@@ -65,6 +65,7 @@ import upstream  # noqa: E402
 
 WAGO = "https://wago.tools/db2/{table}/csv?build={build}"
 OUT = Path(__file__).resolve().parents[2] / "data" / "forever-reference.json"
+RULES = Path(__file__).resolve().parents[2] / "data" / "kb" / "rules.json"
 INSTANCE = {"1": "dungeon", "2": "raid"}
 # Map.InstanceType, for the maps table.
 MAP_TYPE = {"0": "world", "1": "dungeon", "2": "raid", "3": "battleground", "4": "arena", "5": "scenario"}
@@ -119,6 +120,23 @@ def floor_of(levels: list[int], recorded: dict | None, override: dict | None) ->
         p = int(r["p25"] * 10 + 0.5) / 10
         return max(p, lo)
     return lo
+
+
+def curated_ranges(rules: dict) -> dict[str, list[int]]:
+    """Forever's new dungeons' ranges as the knowledge base curates them
+    (data/kb/rules.json dungeon.forever_new, official): dungeon name ->
+    [min, max]. They win over the Group Finder's MaxLevelSuggestion, which
+    runs two over Blizzard's announcement for some (Alcaz Prison: 48-55 in
+    the client, "Levels: 48-53" announced), and the range opens at its
+    bottom, not at players' recorded entry level (Polestar's floor put
+    Alcaz Prison at 51)."""
+    rule = (rules.get("rules") or {}).get("dungeon.forever_new") or {}
+    return {name: [int(d["levels"][0]), int(d["levels"][1])] for name, d in (rule.get("value") or {}).items()
+            if len(d.get("levels") or []) == 2}
+
+
+def curated_for(curated: dict[str, list[int]], map_name: str | None) -> list[int] | None:
+    return next((lv for name, lv in curated.items() if same_name(name, map_name)), None)
 
 
 def chain_parts(db: Path, titles: dict[str, str]) -> dict[str, list[int]]:
@@ -552,6 +570,7 @@ def main(argv: list[str]) -> int:
     overrides = {r["key"]: r for r in json.loads((a.polestar / "data" / "codex" / "levels.json").read_text())["levels"]}
     observations = json.loads((a.polestar / "data" / "codex" / "recorded.json").read_text())
     recorded = observations.get("dungeons") or {}
+    curated = curated_ranges(json.loads(RULES.read_text()))
 
     def levels(map_id: str, kind: str) -> list[int] | None:
         rows = [r for r in gfa if r["MapID"] == map_id and i(r["MinLevel"])]
@@ -616,11 +635,16 @@ def main(argv: list[str]) -> int:
             o = overrides.get(slug(m.get("MapName_lang") or name)) or {}
             if o.get("max"):
                 lv = [lv[0], min(lv[1], int(o["max"]))]
+            kb_lv = curated_for(curated, m.get("MapName_lang") or name) if kind == "dungeon" else None
+            if kb_lv:
+                lv = kb_lv
             if bosses.get(str(map_id)):
                 a_out["bosses"] = sorted(bosses[str(map_id)])
             a_out["levels"] = lv
             if kind == "dungeon":
-                a_out["floor"] = floor_of(lv, recorded.get(str(map_id)), o)
+                # A curated range opens at its bottom; a named Codex
+                # exception (Krol'dok Stronghold's in-game floor) still holds.
+                a_out["floor"] = floor_of(lv, None if kb_lv else recorded.get(str(map_id)), o)
         out_areas[str(aid)] = a_out
     unnamed = sorted({str(v[3]) for v in quests.values() if v[3]} - set(out_areas), key=int)
     if unnamed:
@@ -682,6 +706,8 @@ def main(argv: list[str]) -> int:
                               "note": "Game data (c) Blizzard Entertainment, used as facts"},
             "guide_quests": "Polestar guides/forever/miscellaneous/library-books.guide (milestone reward choices)",
             "levels_exceptions": "Polestar data/codex/levels.json (max, floor)",
+            "curated_levels": "data/kb/rules.json dungeon.forever_new (Forever's new dungeons: range, opens at "
+                              "its bottom)",
             "dungeon_drops": "Polestar trusted loot recordings and forever-db item_source (table rates), "
                              "matched to kill-xp.json or observed NPC IDs and client dungeon encounters",
             "encounter_placement": "ForeverDB.net observed NPC IDs and maps, checked against DungeonEncounter",

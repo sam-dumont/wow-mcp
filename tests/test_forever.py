@@ -233,10 +233,11 @@ def test_forevers_new_zones_and_dungeons_have_names():
     every Group Finder instance, named by a quest yet or not."""
     assert forever.area(16591) == {"name": "Riverglades"}
     drowned = forever.area(16550)
-    assert {k: drowned[k] for k in ("name", "instance", "map", "levels")} == {
-        "name": "The Drowned City", "instance": "dungeon", "map": 2970, "levels": [35, 42]}
+    assert {k: drowned[k] for k in ("name", "instance", "map")} == {
+        "name": "The Drowned City", "instance": "dungeon", "map": 2970}
+    assert len(drowned["levels"]) == 2  # the KB's curated range (tests/plan/test_dungeonview.py)
     assert forever.area_of_map(2970) == 16550 and forever.area_id("The Drowned City") == 16550
-    assert forever.area(16842)["name"] == "Krol'dok Stronghold" and forever.area(16620)["levels"] == [48, 55]
+    assert forever.area(16842)["name"] == "Krol'dok Stronghold" and len(forever.area(16620)["levels"]) == 2
     # An event's instanced copy of a zone never takes the zone's name.
     assert forever.area_id("Deadwind Pass") == 41 and forever.area_id("Stranglethorn Vale") == 33
     assert forever.area_of_map(109) == 1417, "Sunken Temple keeps the area its quests name"
@@ -384,7 +385,8 @@ def test_a_boss_placed_nowhere_takes_the_dungeon_its_encounter_list_names():
         raw = next(s for s in ref.data["sources"][str(item)] if s.get("npc") == 258972)
         assert raw["zone_name"] == "Krol'dok Stronghold" and raw["npc_name"] == "Twilight Commander Zarmok"
         out = gear._source(ref, raw, who, ref.item(item))
-        assert out["instance"] == "dungeon" and out["levels"] == [40, 47] and not out.get("unplaced")
+        assert out["instance"] == "dungeon" and not out.get("unplaced")
+        assert out["levels"] == forever.area(forever.area_id("Krol'dok Stronghold"))["levels"]
         assert gear.source_effort(out) != gear.LONG_SHOT
         assert "Twilight Commander Zarmok in Krol'dok Stronghold" in gear.source_text(out)
 

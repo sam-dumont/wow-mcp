@@ -1072,6 +1072,28 @@ def rested_after(then: float, xp_max: int | None, away_s: float, resting: bool |
     return min(then + gain, (xp_max or 0) * rule["cap_levels"])
 
 
+def dungeons_near(level: int) -> list[dict]:
+    """The dungeons in range of this level or opening within five: the
+    client's, each once by its map's own area (every room of an instance is
+    an area with the instance's range too: Sunken Temple's map also holds
+    The Temple of Atal'Hakkar, City of Dalaran's Fel Grove), then Forever's
+    new ones the client's tables don't list (the KB's)."""
+    from wowstats import forever
+
+    from .dungeonview import kb_areas
+
+    out = []
+    for aid, a in forever.instance_areas("dungeon").items():
+        lv = a.get("levels") or []
+        if len(lv) == 2 and lv[1] >= level - 2 and lv[0] <= level + 5:
+            out.append({"area_id": int(aid), "name": a["name"], "min": lv[0], "max": lv[1]})
+    for a in kb_areas().values():
+        lv = a["levels"]
+        if lv[1] >= level - 2 and lv[0] <= level + 5:
+            out.append({"area_id": None, "name": a["name"], "min": lv[0], "max": lv[1], "rule": a["rule"]})
+    return out
+
+
 def extract(db, knowledge, ref, *, advice: dict | None = None, scans: dict | None = None, state: dict | None = None,
             reviews: dict | None = None, now: float | None = None, cards=None, loot: dict | None = None,
             bags: dict | None = None, done: dict[int, str] | None = None, sem=None) -> dict:
@@ -1079,8 +1101,6 @@ def extract(db, knowledge, ref, *, advice: dict | None = None, scans: dict | Non
     of the character's events; without it, the prep's quests_done table
     (the same answer, from the events `db` was built from). `sem`: the
     semantic layer over `db` (semantic_of), when the caller has one."""
-    from wowstats import forever
-
     now = now or time.time()
     scans = scans or {}
     cards = cards if cards is not None else card_lookup()
@@ -1199,17 +1219,7 @@ def extract(db, knowledge, ref, *, advice: dict | None = None, scans: dict | Non
     st = state or {}
     coaching_route = routeadvice.context(sem, ref, pos, st)
     findings = rank((st.get("findings") or {}).values())  # judged under today's definitions first, as the page
-    dungeons = []
-    for aid, a in ((forever.data() or {}).get("areas") or {}).items():
-        lv = a.get("levels") or []
-        if a.get("instance") == "dungeon" and len(lv) == 2 and lv[1] >= level - 2 and lv[0] <= level + 5:
-            dungeons.append({"area_id": int(aid), "name": a["name"], "min": lv[0], "max": lv[1]})
-    from .dungeonview import kb_areas
-
-    for a in kb_areas().values():  # Forever's new dungeons the client's tables don't list (the KB's)
-        lv = a["levels"]
-        if lv[1] >= level - 2 and lv[0] <= level + 5:
-            dungeons.append({"area_id": None, "name": a["name"], "min": lv[0], "max": lv[1], "rule": a["rule"]})
+    dungeons = dungeons_near(level)
     runs = dungeon_runs_kb(knowledge, side)
     worn_ids = sorted({_i(i.get("item_id")) for i in ((advice or {}).get("slots") or [])
                        for i in [i.get("current") or {}] if i.get("item_id")})
