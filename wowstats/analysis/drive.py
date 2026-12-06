@@ -933,15 +933,26 @@ def lane_brief(run: dict | None, lid: str | None, data: dict | None = None, rule
 
 def lane_rules(rules: dict | None) -> dict | None:
     """The rules in force, and those coming, as each lane reads them: every
-    change, by its day (in words for a coming one) and effect (the effect
-    states the numbers); the old -> new values and the sources stay in the
-    synthesis' full block. Every lane is a conversation of
-    its own, so each carries them, and the list grows with every hotfix."""
+    change's effect (it states the numbers), grouped by its day (a coming
+    day only in words, `when`), a change for one mode only under `pve_only`
+    / `pvp_only`; the old -> new values and the sources stay in the
+    synthesis' full block. Every lane is a conversation of its own, so
+    each carries them, and the list grows with every hotfix. What to do with
+    them is said once, in the intro every lane reads (passes.INTRO), so the
+    block's `how` stays out."""
     if not rules:
         return None
-    keep = ("date", "when", "effect", "mode")
-    return {**{k: v for k, v in rules.items() if k not in ("rules", "coming")},
-            **{part: [{k: r[k] for k in keep if k in r} for r in rules.get(part) or []]
+
+    def by_day(rows: list[dict]) -> list[dict]:
+        days: dict[str, dict] = {}
+        for r in rows:
+            # A coming day is said in words (its year when not this one): the ISO date would say it twice.
+            d = days.setdefault(r["date"], {"when": r["when"]} if r.get("when") else {"date": r["date"]})
+            d.setdefault(f"{r['mode']}_only" if r.get("mode") else "effects", []).append(r["effect"])
+        return list(days.values())
+
+    return {**{k: v for k, v in rules.items() if k not in ("rules", "coming", "how")},
+            **{part: by_day(rules.get(part) or [])
                for part in ("rules", "coming") if part == "rules" or rules.get(part)}}
 
 
