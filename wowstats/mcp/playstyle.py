@@ -214,8 +214,10 @@ NO_LEDGER = ("net change between purse snapshots only (Polestar and the Recorder
              "Helper (optional) records each change of money with where it happened; install it for sales, "
              "purchases, repairs, training, flights and mail by source from then on")
 NO_MAIL = ("no item list of auction sales: ForeverDB's 'Keep a profit and loss ledger from my mail' setting is off "
-           "or ForeverDB is not installed. Turning it on gives each sale, win and expired auction by item, with "
-           "price and the house's cut, from then on (auction sales still count, as mail in, in by_source)")
+           "or ForeverDB is not installed. To turn it on: in game, ForeverDB Helper's Settings, search 'mail', tick "
+           "it (off by default). It gives each sale, win and expired auction by item, with price and the house's "
+           "cut, from then on, read when the mailbox opens: unopened sale mails count, mail already collected does "
+           "not (auction sales still count, as mail in, in by_source)")
 
 
 def _gold(m, gold, dur) -> dict:
