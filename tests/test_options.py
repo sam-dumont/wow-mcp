@@ -12,7 +12,7 @@ import pytest
 
 from wowstats import crafting, options, travel
 from wowstats.options import formula, horizon
-from wowstats.plan import vsguide, write
+from wowstats.plan import vsguide
 
 TODAY = date(2026, 12, 6)
 HOME, PORT, GLADE, SNOW = 1, 2, 9, 52
