@@ -126,6 +126,34 @@ def test_the_refresh_keeps_a_balance_change_only_when_the_source_states_it():
     assert balancechange.attach(s, proposal(mechanic=""), NOTES) == "" and "balance" not in s
 
 
+def test_an_announced_change_is_kept_for_the_day_the_source_names(records):
+    # Class tuning announced on 4 December for "today and Monday, December 7", read on the 5th: the
+    # record waits for its day instead of being refused (it was, and the page was marked read).
+    notes = "These go live today and on Monday, December 7. " + NOTES
+    s = statement(last_verified="2026-12-05")
+    assert balancechange.attach(s, proposal(effective="2026-12-07"), notes) == ""
+    records(balancechange.record(dict(s, id="tuning-1")))
+    assert balance.block("Mage", None, 30, today=date(2026, 12, 5)) is None
+    assert balance.block("Mage", None, 30, today=date(2026, 12, 7))["rules"][0]["date"] == "2026-12-07"
+    assert "doesn't name" in balancechange.attach(statement(last_verified="2026-12-05"),
+                                                  proposal(effective="2026-12-08"), notes)
+
+
+def test_the_same_change_from_two_pages_is_one_record():
+    # A record written by hand from the hotfix post, then the pass reading the announcement in its own words.
+    hand = rec("hand", ["HUNTER"], mechanic="damage", old="143 ranged attack power at max rank",
+               new="90 ranged attack power at max rank", day="2026-12-04")
+    doc = {"records": [hand]}
+    s = statement(id="meta-2026-12-07:tracker-3", **{"class": "HUNTER"},
+                  source_url="https://us.forums.blizzard.com/en/wow/t/2438971/1")
+    s["balance"] = {"mechanic": "damage", "modes": ["pve", "pvp"], "levels": None, "old": "143 RAP",
+                    "new": "90 RAP at rank max", "effective": "2026-12-04", "effect": "Hunter's Mark is weaker."}
+    assert not balancechange.promote(doc, s) and len(doc["records"]) == 1
+    # Another change of the same day and class is its own record.
+    s["balance"] = dict(s["balance"], old="20%", new="15%")
+    assert balancechange.promote(doc, s) and len(doc["records"]) == 2
+
+
 def test_the_lifecycle_folds_a_balance_change_into_the_rules_in_force():
     s = statement(**{"class": "PRIEST"})
     balancechange.attach(s, proposal(), NOTES)
