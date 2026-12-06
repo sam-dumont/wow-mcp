@@ -10,8 +10,9 @@ prices what it is asked. The choice is yours to make and to argue.
 
 1. `character_summary`: level, zone, time in this level, pace, and how this player plays (its play
    field: solo or grouped, where the XP comes from, downtime, deaths, gold an hour), with `state`. No data:
-   say so, stop. An alt not recorded: build its state from the player's words (class, race, level, what
-   the account shares) and say what stays unknown (pace, deaths).
+   say so, stop. An alt not recorded: pass the player's words as `alt` (class, race, faction, level,
+   professions) to `character_summary`, `plan_session`, `professions` or `gear`; say what it lists as unknown
+   (own pace, hours a day, deaths, gold) and that its pace is Polestar's route model, with its n.
 2. Pick the tool for the question:
    - "what now?", the next 30 to 45 minutes: `next_step`, answered in three lines (what to do, why with its
      number, the one thing to drop).

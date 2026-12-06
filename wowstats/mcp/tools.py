@@ -20,6 +20,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 
 from .. import ahsource, forever, gearfit, storemodels
+from .. import alt as alt_mod
 from .. import gear as gearmod
 from ..eventstore import generation_of
 from ..stores import (
@@ -1626,6 +1627,8 @@ def _ah_summary(ah: dict | None) -> dict | None:
 # ---------------------------------------------------------------- registry
 
 CHAR = {"type": "string", "description": "Character as Name-Realm. Default: DEFAULT_CHAR, else the one seen last."}
+
+ALT = alt_mod.SCHEMA
 SINCE = {"type": "string", "description": "Start of the range: 7d, 36h, 2w, or an ISO date (UTC)."}
 UNTIL = {"type": "string", "description": "End of the range, same forms as since. Default: now."}
 
@@ -1890,7 +1893,7 @@ TOOLS: tuple[Tool, ...] = (
          "ETA to the next, deaths, kills, quests, other characters, `talents` now (or `talents_why`), "
          "`analysis_status`. `play`: how the player plays (group share, XP by source, travel, downtime, deaths, "
          "gold an hour, professions, pull size, damage, kill speed), each with n and basis, or unknown.",
-         schema({"char": CHAR, "kill_speed": {"type": "string", "enum": ["full"], "description":
+         schema({"char": CHAR, "alt": ALT, "kill_speed": {"type": "string", "enum": ["full"], "description":
                  "full: play.kill_speed for every level and dated change, each with its mix and like-for-like index"}}),
          t_character_summary),
     Tool("data_status", "Version and data sources",
@@ -1970,7 +1973,8 @@ TOOLS: tuple[Tool, ...] = (
          "then the upgrades, "
          "held or in this zone first. Say each `line` as is. `spec`: another spec; `mode`: lvl, pvp or pve. "
          "`options`: all ways to upgrade. `export`: the weights as text for the Forever Leveling BiS addon.",
-         schema({"char": CHAR, "spec": {"type": "string", "description": "A spec of the class, e.g. shadow, holy."},
+         schema({"char": CHAR, "alt": ALT,
+                 "spec": {"type": "string", "description": "A spec of the class, e.g. shadow, holy."},
                  "mode": {"type": "string", "enum": ["lvl", "pvp", "pve"],
                           "description": "Leveling through level 59. At 60: pve (default) or pvp. "
                                          "pve below 60: the level-60 PvE weights (a healer's set to keep). "
@@ -2209,6 +2213,12 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     extra = sorted(set(args) - allowed)
     if extra:
         raise ToolError(f"unknown argument(s): {', '.join(extra)}; {name} takes: {', '.join(sorted(allowed))}")
+    if args.get("alt") is not None:
+        from . import alttools
+
+        if name not in alttools.TOOLS:
+            raise ToolError(f"alt works with {', '.join(sorted(alttools.TOOLS))}")
+        return strip_invisible(name, alttools.answer(ctx, name, args))
     if ctx.prepared and name in STORED and args.keys() <= {"char"}:
         saved = ctx.prepared(ctx, name, args)
         if saved is not None:

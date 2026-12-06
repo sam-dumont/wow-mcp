@@ -12,7 +12,11 @@ guide and don't write SQL for it.
 
 1. `professions` with `profession` (e.g. Tailoring) and `target` (the skill to reach; default the next
    cap). When prices are available, a requested target includes a preview of resale alternatives.
-   Without `profession`: every crafting profession on the character sheet.
+   Without `profession`: every crafting profession on the character sheet. An alt with no data: `alt`
+   (class, race, level, professions), and say its gold is unpriced.
+   "Where do I farm X's materials at level N": `farm: true` (and `zone` for one zone). Only drops seen on
+   Forever are listed; name a zone's `creatures_only_in_classic_data` as unconfirmed, and say skinning,
+   mining and herbs aren't in the data (`not_covered`).
 2. Say the answer from its fields:
    - `gold`: quote its `line` as is (the total, against the purse); name what `unpriced` lists as having no
      price in our data. `craft_hours` is the casting time of the route (a transmute's cooldown counts), worth

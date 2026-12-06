@@ -749,7 +749,7 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
            "plain words ('no dungeons'). `coach`: goals, the options within reach priced in full (recipes one trip "
            "away, reputations, dungeons, flight paths, dual spec, raid prep) and the joins sharing a trip; with "
            "days or until, a day-by-day plan to the date. Kept for how_did_my_plan_go.",
-           S({"char": CHAR, "hours": {"type": "number", "minimum": 0.5, "maximum": 8,
+           S({"char": CHAR, "alt": T.ALT, "hours": {"type": "number", "minimum": 0.5, "maximum": 8,
                                  "description": "How long the first session is, in hours (the route's detail)."},
               "days": {"type": "integer", "minimum": 1,
                        "description": "Plan this many days, day by day (coach.horizon)."},
