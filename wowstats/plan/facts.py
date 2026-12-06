@@ -649,23 +649,29 @@ def gold_rate(db, now: float | None = None, sem: tuple | None = None, levels: li
     f = spending.flow(lambda **q: ask(sem, **q)) if n >= 2 else {}
     every = f.get("all_time")
     if not every:
-        return {"n": n, "copper_per_hour": None}
+        return {"n": n, "copper_per_hour": None, "why": "fewer than two purse readings (log out or /reload once more)"}
     estimated = False
     if every["online_s"] <= 0:
         # No Recorder timeline: the played time between the two snapshots
-        # from Polestar's level splits (seconds per XP of each level crossed).
+        # from Polestar's level splits (seconds per XP of each level crossed),
+        # held to the same minimum as the measured rate (spending.MIN_RATE_HOURS).
         online = played_between(levels if levels is not None else level_rows(db, *sem),
                                 (snap["snapshot_first_level"], snap["snapshot_first_xp"]),
                                 (snap["snapshot_last_level"], snap["snapshot_last_xp"])) or 0
         estimated = online > 0
+        enough = online >= spending.MIN_RATE_HOURS * 3600
+        mail = every.get("mail_in_copper") or 0  # mail and auction money: no play time earned it
         every = {**every, "online_s": round(online),
-                 "net_copper_per_hour": round(every["net_copper"] / online * 3600) if online > 0 else None,
-                 "income_copper_per_hour": round(every["income_copper"] / online * 3600) if online > 0 else None}
+                 "net_copper_per_hour": round((every["net_copper"] - mail) / online * 3600) if enough else None,
+                 "income_copper_per_hour": round((every["income_copper"] - mail) / online * 3600) if enough else None,
+                 **({} if enough else {"rate_why": spending.rate_why(online)})}
     recent = f.get("recent")
     use, window = (recent, "recent") if recent and recent["net_copper_per_hour"] is not None else (every, "all time")
     hours = f"{use['online_s'] / 3600:.1f} h online"
     return {"n": use["moves"] + 1, "changes": use["changes"], "net_copper": use["net_copper"],
             "online_s": use["online_s"], "copper_per_hour": use["net_copper_per_hour"],
+            **({"why": use.get("rate_why") or spending.rate_why(use["online_s"])}
+               if use["net_copper_per_hour"] is None else {}),
             "from_t": use["from_t"], "to_t": use["to_t"], "window": window,
             "window_text": (f"the last {use['sessions']} sessions, {hours}" if window == "recent"
                             else f"every purse reading, {hours}"),

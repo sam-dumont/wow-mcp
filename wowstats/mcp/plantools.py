@@ -429,7 +429,9 @@ def t_mount_goal(ctx: T.Ctx, args: dict) -> dict:
                     "eta_income_played at the window's income rate: the time if nothing more is spent. `rates` "
                     "names each time's rate, window and n. purse_fell: the purse fell over the window, so no time "
                     "at that net rate; `why` says what the window holds. Then give the other two times with their "
-                    "window, never \"never\". No forecast: say which rate a time rests on. The savings roll "
+                    "window, never \"never\". No rate under 5 h online across the purse moves: gold_rate.why and each "
+                    "tier's eta_why say so; quote them, never a time at a rate of your own. No forecast: say which "
+                    "rate a time rests on. The savings roll "
                     "over to the next tier once one is bought. may_be_trained: the tier counts as not bought, but "
                     "nothing that reads the game saw it either way (no Altoholic spellbook with riding in it): say "
                     "\"if not trained yet\", never that it isn't. Gold options are priced, never required. " + CITE}
