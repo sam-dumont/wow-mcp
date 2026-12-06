@@ -542,12 +542,13 @@ def pack(db, layer=None, ro=None, level: int | None = None) -> dict:
 
 def rules_in_force(db, level: int | None) -> dict | None:
     from wowstats import balance
+    from wowstats.plan import facts
 
     try:
-        row = db.execute("SELECT value FROM meta WHERE key = 'class'").fetchone()
+        cls = facts.header(db).get("class")  # the build's own header, as the layer's class column reads it
     except Exception:  # noqa: BLE001 - a workspace without its meta table: no class, the changes for everyone
-        row = None
-    return balance.block(row[0] if row else None, None, level)
+        cls = None
+    return balance.block(cls, None, level)
 
 
 def digest(p: dict) -> str:
