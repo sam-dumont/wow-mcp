@@ -530,7 +530,8 @@ def t_rules_in_force(ctx: T.Ctx, args: dict) -> dict:
     out = balance.listing(cls, spec, level, (mode,) if mode else balance.MODES, mechanic)
     return {**({"char": char} if char else {}), **out,
             "how": "Apply these to any advice: a guide's number from before a change's date is outdated by it. "
-                   "Cite the change's date and source when a recommendation depends on it."}
+                   "Cite the change's date and source when a recommendation depends on it. `coming`: the changes "
+                   "announced for a later day, soonest first; each is in force from its date (`when`)."}
 
 
 def t_kb_topics(ctx: T.Ctx, args: dict) -> dict:
@@ -667,6 +668,7 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
     T.Tool("rules_in_force", "Balance changes in force",
            "Every balance change Blizzard published for Forever (patch notes, hotfixes): date, who it affects "
            "(classes, specs, levels, PvE or PvP), the mechanic, old and new value, the effect and its source. "
+           "Changes announced for a later day come apart as `coming`, with their day in words. "
            "For the character by default; `class`, `spec`, `level`, `mode`, `mechanic` narrow it. Advice "
            "answers carry the short form as `rules_in_force`.",
            S({"char": CHAR, "class": {"type": "string", "maxLength": 20, "description": "Another class's changes."},

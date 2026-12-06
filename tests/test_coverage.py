@@ -489,3 +489,23 @@ def test_every_answer_says_what_foreverdb_stood_on(tmp_path, monkeypatch):
     assert own["state"] == "partial" and own["gaps"] == [{"batches_lost": 4, "batches": 9}]
     assert {k: v for k, v in got["rank"][0].items() if k != "foreverdb"} == \
         {k: v for k, v in got["own"][0].items() if k != "foreverdb"}
+
+
+def test_a_kept_read_survives_a_clock_set_back(monkeypatch):
+    """The footnotes' reads (tools._cached) keep 64 entries and drop the one
+    stored longest ago. A clock set back (a test's travel to the demo's day
+    after entries stamped on the wall clock) made the entry just stored the
+    oldest by its stamp: each call dropped it and read the store again
+    (tests/test_page_budget.py, red on a worker that ran other files first)."""
+    import time_machine
+
+    monkeypatch.setattr(T, "_MISSING", {})
+    monkeypatch.setattr(T, "generation_of", lambda store: 0)
+    ctx = T.Ctx(store=object())
+    for i in range(64):
+        T._cached(ctx, ("filler", i), lambda: {})
+    reads = []
+    with time_machine.travel("2020-01-01T00:00Z", tick=False):
+        for _ in range(3):
+            T._cached(ctx, ("mine",), lambda: reads.append(1) or {"n": len(reads)})
+    assert len(reads) == 1 and ("filler", 0) not in T._MISSING
