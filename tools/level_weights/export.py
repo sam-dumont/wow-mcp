@@ -430,8 +430,9 @@ KB_RULES = ROOT / "data" / "kb" / "rules.json"
 
 def ruleset_check(stored: dict | None, ruleset: dict, kb_path: Path = KB_RULES) -> list[str]:
     """The ruleset the tables were built with against the one in the judgments file, and each fact
-    against the knowledge base's rule for it once the KB carries one: a refresh that brings a new
-    patch fails here until the ruleset is updated and the tables built again."""
+    against the knowledge base's rule for it once the KB carries one, and against the rules in force
+    that name it (data/kb/balance.json `ruleset`): a refresh that brings a new patch fails here until
+    the ruleset is updated and the tables built again."""
     bad = []
     if stored != ruleset:
         bad.append("The ruleset in data/level-weights-judgments.json changed since the tables were built: "
@@ -451,6 +452,14 @@ def ruleset_check(stored: dict | None, ruleset: dict, kb_path: Path = KB_RULES) 
             bad.append(f"The knowledge base's {link['rule']} says {link['key']} is {theirs}; the weights' ruleset "
                        f"({name}) has {ours}: update the ruleset from {rule.get('source_url') or 'its source'} "
                        f"and build the tables again.")
+    # The rules in force (data/kb/balance.json, wowstats.balance): a balance change that names a ruleset
+    # value (D-369: the values live in one block with source and date, and a check fails on a disagreement).
+    balance_path = kb_path.parent / "balance.json"
+    if balance_path.exists():
+        from wowstats import balance
+
+        rows = json.loads(balance_path.read_text(encoding="utf-8")).get("records") or []
+        bad += balance.ruleset_disagreements(ruleset, rows)
     return bad
 
 

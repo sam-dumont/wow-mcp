@@ -940,8 +940,10 @@ def lane_data(run: dict, lid: str) -> dict:
                         **({"share": ln["share"], "window_s": ln["window_s"], "window": ln["window"]}
                            if ln.get("share") is not None else {})}} if ln.get("stake_s")
              else {"stake": {"unknown": ln.get("stake_unknown")}})
+    rules = (run.get("pack") or {}).get("rules_in_force")
     return {"lane": lid, "title": ln["title"], "position": f"{order.index(lid) + 1} of {len(order)}",
-            "question": ln["question"], **stake, "facts": [lanes.compact(f) for f in ln.get("facts") or []]}
+            "question": ln["question"], **stake, **({"rules_in_force": rules} if rules else {}),
+            "facts": [lanes.compact(f) for f in ln.get("facts") or []]}
 
 
 def aggregate(run: dict, data: dict | None = None) -> dict:
@@ -972,7 +974,8 @@ def aggregate_data(run: dict) -> dict:
                     "findings": [{k: v for k, v in run["verified"][key].items() if k in DISTILLED and v is not None}
                                  for key in keys if key in run["verified"]]})
     note = next((m for m in map(names_mark, run["verified"].values()) if m), {})
-    return {**note, "lanes": out}
+    rules = (run.get("pack") or {}).get("rules_in_force")
+    return {**note, **({"rules_in_force": rules} if rules else {}), "lanes": out}
 
 
 DISTILLED = ("key", "title", "text", "fact", "action", "observation")

@@ -1,0 +1,175 @@
+"""Rules in force (wowstats.balance, data/kb/balance.json): a balance change is a
+record, every advice answer carries the ones for its character, the weekly
+passes add them only when the source states the numbers, and the weights'
+ruleset can't disagree with them (D-369). PvP for every ruleset
+(wowstats.pvpguide). Records here are fixtures: no KB value is pinned (#547)."""
+
+from __future__ import annotations
+
+import json
+import sys
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from tests.mcp import fakes
+from wowstats import balance, pvpguide
+from wowstats.analysis import kb, kbschema
+from wowstats.mcp import tools
+from wowstats.mcp.store import Store
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools" / "kb"))
+
+import balancechange  # noqa: E402
+import lifecycle  # noqa: E402
+
+ALLOW = kbschema.load_allow()
+SOURCE = "https://us.forums.blizzard.com/en/wow/t/2403040/1"
+
+
+def rec(key, classes=(), specs=(), modes=("pve", "pvp"), levels=None, day="2026-12-01", **kw):
+    return {"id": f"balance:{day}:{key}", "date": day, "patch": "Hotfixes", "classes": list(classes),
+            "specs": list(specs), "levels": levels, "modes": list(modes), "mechanic": "health", "old": None,
+            "new": None, "effect": f"Effect of {key}.", "source_url": SOURCE, "source_type": "official",
+            "confidence": "high", "scope": "forever", "last_verified": "2026-12-02", **kw}
+
+
+@pytest.fixture
+def records(tmp_path, monkeypatch):
+    """Point wowstats.balance at a fixture file; returns a writer."""
+    p = tmp_path / "balance.json"
+    monkeypatch.setattr(balance, "path", lambda: p)
+
+    def write(*rows):
+        p.write_text(json.dumps({"records": list(rows)}), encoding="utf-8")
+        balance._cache.clear()
+
+    return write
+
+
+def effects(block):
+    return [r["effect"] for r in (block or {}).get("rules") or []]
+
+
+def test_the_shipped_records_pass_the_schema_and_agree_with_the_weights():
+    doc = json.loads((ROOT / "data" / "kb" / "balance.json").read_text(encoding="utf-8"))
+    assert kbschema.check_file(doc, ALLOW) == []
+    assert len(balance.records()) == len(doc["records"])  # none refused at load
+    judgments = json.loads((ROOT / "data" / "level-weights-judgments.json").read_text(encoding="utf-8"))
+    assert balance.ruleset_disagreements(judgments["ruleset"], doc["records"]) == []
+
+
+def test_a_record_reaches_the_matching_character_only(records):
+    records(rec("priest", ["PRIEST"]), rec("warrior", ["WARRIOR"]), rec("everyone"),
+            rec("priest-at-50", ["PRIEST"], levels=[50, 60]), rec("pvp-only", modes=("pvp",)),
+            rec("tomorrow", day="2999-01-01"))
+    fake = fakes.FakeStores(logs=fakes.PREP + fakes.LOGS)
+    try:
+        ctx = tools.Ctx(store=Store(vl_url=fake.url, vm_url=fake.url))
+        summary = tools.call(ctx, "character_summary", {"char": fakes.CHAR})  # a level 14 priest
+        said = effects(summary["rules_in_force"])
+        assert "Effect of priest." in said and "Effect of everyone." in said and "Effect of pvp-only." in said
+        assert not {"Effect of warrior.", "Effect of priest-at-50.", "Effect of tomorrow."} & set(said)
+        assert summary["rules_in_force"]["for"]["class"] == "PRIEST"
+        # A levelling gear answer is about PvE: the PvP-only change stays out.
+        gear = effects(tools.call(ctx, "gear", {"char": fakes.CHAR})["rules_in_force"])
+        assert "Effect of priest." in gear and "Effect of pvp-only." not in gear
+        # The full list, for another class.
+        listed = tools.call(ctx, "rules_in_force", {"class": "Warrior"})
+        assert {r["effect"] for r in listed["rules"]} == {"Effect of warrior.", "Effect of everyone.",
+                                                          "Effect of pvp-only."}
+    finally:
+        fake.close()
+
+
+def test_the_block_is_newest_first_and_skips_a_refused_record(records):
+    records(rec("old", day="2026-11-10"), rec("new", day="2026-12-03"), {**rec("bad"), "modes": ["raid"]})
+    assert effects(balance.block("Mage", None, 30)) == ["Effect of new.", "Effect of old."]
+    assert balance.block("Mage", None, 30, ("pve",), today=date(2026, 11, 1)) is None
+
+
+def test_a_ruleset_value_the_weights_dont_have_is_a_disagreement():
+    ruleset = {"health_per_stamina": {"value": 15}, "enemy_damage": {"open_world": 1.2}}
+    ok = [rec("a", ruleset="health_per_stamina", value=15), rec("b", ruleset="enemy_damage.open_world", value=1.2)]
+    assert balance.ruleset_disagreements(ruleset, ok) == []
+    bad = balance.ruleset_disagreements(ruleset, [rec("c", ruleset="health_per_stamina", value=20)])
+    assert len(bad) == 1 and "health_per_stamina" in bad[0] and "20" in bad[0]
+
+
+NOTES = "Stamina now provides 15 health per point (was 10 health per point) of Stamina above 20 points of Stamina."
+
+
+def proposal(**b):
+    return {"balance": {"mechanic": "health", "modes": ["pve", "pvp"], "level_min": 0, "level_max": 0,
+                        "old": "10 health per point", "new": "15 health per point", "effective": "2026-12-01",
+                        "effect": "Stamina gives more health each point.", **b}}
+
+
+def statement(**kw):
+    return {"id": "refresh-2026-12-02:hotfixes-1", "topic": "classes", "text": "Stamina gives 15 health a point.",
+            "source_url": SOURCE, "source_type": "official", "date": "2026-12-01", "confidence": "high",
+            "scope": "forever", "last_verified": "2026-12-02", **kw}
+
+
+def test_the_refresh_keeps_a_balance_change_only_when_the_source_states_it():
+    s = statement()
+    assert balancechange.attach(s, proposal(), NOTES) == "" and s["balance"]["new"] == "15 health per point"
+    for why, p, rec_kw in (("number", proposal(new="25 health per point"), {}),
+                           ("official", proposal(), {"source_type": "press"}),
+                           ("after", proposal(effective="2026-12-09"), {}),
+                           ("copies", proposal(effect=NOTES), {})):
+        s = statement(**rec_kw)
+        assert why in balancechange.attach(s, p, NOTES) and "balance" not in s
+    s = statement()
+    assert balancechange.attach(s, proposal(mechanic=""), NOTES) == "" and "balance" not in s
+
+
+def test_the_lifecycle_folds_a_balance_change_into_the_rules_in_force():
+    s = statement(**{"class": "PRIEST"})
+    balancechange.attach(s, proposal(), NOTES)
+    tree = {"lanes": {}, "dated": {"refresh-2026-12-02": {"statements": [s, dict(s, id="again")]}},
+            "news": {"digests": []}, "history": {"weeks": []}, "community": None, "endgame": None, "balance": None}
+    report = lifecycle.new_report()
+    lifecycle.fold(tree, "2026-12-02", report)
+    rows = tree["balance"]["records"]
+    assert len(rows) == 1 and report["balance"] == [s["id"]]  # the same change twice is one record
+    assert rows[0]["classes"] == ["PRIEST"] and balance.problems(rows[0], ALLOW) == []
+    assert all("balance" not in x for lane in tree["lanes"].values() for x in lane["statements"])
+
+
+# ------------------------------------------------------------------ PvP on every ruleset
+
+
+def test_the_ruleset_comes_from_the_realm_name():
+    assert pvpguide.ruleset("Name-CAMWOW EU5 Realm 3 PvE") == "Normal"
+    assert pvpguide.ruleset("Name-CAMWOW EU5 Realm 1 PvP") == "PvP"
+    assert pvpguide.ruleset("Name-Fixture") is None
+
+
+def test_a_normal_ruleset_character_gets_battleground_guidance():
+    gates = kb.static_rule("bg.entry_levels")["value"]
+    world = kb.static_rule("world_pvp.by_ruleset")["value"]
+    g = pvpguide.guidance("Name-CAMWOW EU5 Realm 3 PvE", 60)
+    assert g["ruleset"] == "Normal"
+    assert set(g["battlegrounds"]["open_now"]) == {k for k, v in gates.items() if isinstance(v, int)}
+    assert g["battlegrounds"]["source"] == kb.static_rule("bg.queue_pool")["source_url"]
+    assert g["progression"]["honor_from"] and g["progression"]["rank_points_from"]
+    assert "pvp" in g["gear"]
+    assert world["Normal"] in g["world_pvp"]["here"]
+    pvp = pvpguide.guidance("Name-CAMWOW EU5 Realm 1 PvP", 60)
+    assert pvp["battlegrounds"]["open_now"] == g["battlegrounds"]["open_now"]  # the same battlegrounds
+    assert pvp["world_pvp"]["here"] != g["world_pvp"]["here"]  # only world PvP differs
+    low = min(v for v in gates.values() if isinstance(v, int))
+    assert pvpguide.guidance("Name-CAMWOW EU5 Realm 3 PvE", low - 1)["battlegrounds"]["open_now"] == []
+
+
+def test_character_summary_shows_pvp_whatever_the_ruleset():
+    fake = fakes.FakeStores(logs=fakes.PREP + fakes.LOGS)
+    try:
+        ctx = tools.Ctx(store=Store(vl_url=fake.url, vm_url=fake.url))
+        out = tools.call(ctx, "character_summary", {"char": fakes.CHAR})  # realm "Fixture": no ruleset named
+        assert out["pvp"]["ruleset"] == "unknown" and out["pvp"]["battlegrounds"]["open_now"]
+    finally:
+        fake.close()

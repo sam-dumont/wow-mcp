@@ -41,6 +41,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+import balancechange  # noqa: E402
 import mechanics  # noqa: E402
 
 import web  # noqa: E402
@@ -107,6 +108,9 @@ SYSTEM += mechanics.PROMPT
 _numeric = SCHEMA["properties"]["statements"]["items"]
 _numeric["properties"].update(mechanics.PROPERTIES)
 _numeric["required"].extend(mechanics.PROPERTIES)
+SYSTEM += balancechange.PROMPT
+_numeric["properties"].update(balancechange.PROPERTIES)
+_numeric["required"].extend(balancechange.PROPERTIES)
 
 
 REWORD_SYSTEM = """You rewrite knowledge-base statements about World of Warcraft: Forever that repeat their \
@@ -321,6 +325,7 @@ def to_records(props: list[dict], page_url: str, page_key: str, allow: dict, day
             refused.append({**rec, "why": "; ".join(errs)})
         else:
             mechanics.attach(rec, p, evidence)
+            balancechange.attach(rec, p, evidence)
             kept.append(rec)
     return kept, refused
 

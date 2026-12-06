@@ -232,6 +232,9 @@ SYSTEM += refresh.mechanics.PROMPT
 _numeric = SCHEMA["properties"]["statements"]["items"]
 _numeric["properties"].update(refresh.mechanics.PROPERTIES)
 _numeric["required"].extend(refresh.mechanics.PROPERTIES)
+SYSTEM += refresh.balancechange.PROMPT
+_numeric["properties"].update(refresh.balancechange.PROPERTIES)
+_numeric["required"].extend(refresh.balancechange.PROPERTIES)
 SCHEMA["properties"]["endgame"] = {
     "type": "array",
     "items": {
@@ -560,6 +563,7 @@ def to_records(props: list[dict], batch: list[dict], allow: dict, day: str, know
             refused.append({**rec, "why": "; ".join(errs)})
             continue
         refresh.mechanics.attach(rec, p, it["text"])
+        refresh.balancechange.attach(rec, p, it["text"])
         kept.append(rec)
         cid = str(p.get("contradicts") or "").strip()
         if not cid:

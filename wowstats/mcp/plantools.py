@@ -428,6 +428,32 @@ def t_kb_rule(ctx: T.Ctx, args: dict) -> dict:
     return {"name": name, "rule": r}
 
 
+def t_rules_in_force(ctx: T.Ctx, args: dict) -> dict:
+    """Every balance change in force (wowstats.balance), or those for a
+    character, a class, spec, level, mode or mechanic: the full records,
+    with old and new values and sources. Advice answers carry the short
+    form (`rules_in_force`)."""
+    from wowstats import balance
+
+    mode = str(args.get("mode") or "").strip().lower()
+    if mode and mode not in balance.MODES:
+        raise T.ToolError("mode is pve or pvp (without it: both)")
+    mechanic = str(args.get("mechanic") or "").strip() or None
+    if mechanic and mechanic not in balance.MECHANICS:
+        raise T.ToolError(f"mechanic is one of {', '.join(balance.MECHANICS)}")
+    cls, spec, level, char = args.get("class"), args.get("spec"), args.get("level"), None
+    if cls and not balance.who(cls)["class"]:
+        raise T.ToolError(f"unknown class {cls!r}")
+    if not cls and (args.get("char") or ctx.default_char):
+        char = T.resolve_char(ctx, args)
+        w = T.rules_who(ctx, char)
+        cls, spec, level = w.get("class"), spec or w.get("spec"), level if level is not None else w.get("level")
+    out = balance.listing(cls, spec, level, (mode,) if mode else balance.MODES, mechanic)
+    return {**({"char": char} if char else {}), **out,
+            "how": "Apply these to any advice: a guide's number from before a change's date is outdated by it. "
+                   "Cite the change's date and source when a recommendation depends on it."}
+
+
 def t_kb_topics(ctx: T.Ctx, args: dict) -> dict:
     """The research catalogue by lane: what each covers, as of when, and its
     open questions; with `lane`, that lane's documents, contradictions and
@@ -556,6 +582,18 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
            S({"name": {"type": "string", "maxLength": 80,
                        "description": "The rule's name, e.g. riding.apprentice. Unknown: the answer lists the "
                                       "names."}}), t_kb_rule),
+    T.Tool("rules_in_force", "Balance changes in force",
+           "Every balance change Blizzard published for Forever (patch notes, hotfixes): date, who it affects "
+           "(classes, specs, levels, PvE or PvP), the mechanic, old and new value, the effect and its source. "
+           "For the character by default; `class`, `spec`, `level`, `mode`, `mechanic` narrow it. Advice "
+           "answers carry the short form as `rules_in_force`.",
+           S({"char": CHAR, "class": {"type": "string", "maxLength": 20, "description": "Another class's changes."},
+              "spec": {"type": "string", "maxLength": 30, "description": "A talent tree, e.g. Retribution."},
+              "level": {"type": "integer", "minimum": 1, "maximum": 60},
+              "mode": {"type": "string", "enum": ["pve", "pvp"], "description": "Only this mode's (default both)."},
+              "mechanic": {"type": "string", "maxLength": 20,
+                           "description": "One mechanic: health, healing, mana, damage, honor..."}}),
+           t_rules_in_force, footnotes=False),
     T.Tool("kb_topics", "What the knowledge base covers",
            "The research catalogue by lane (game rules, dungeons, levelling, economy and professions, PvP, raids): "
            "statements, rules, contradictions and open questions, each lane as of the day it was checked. With a "
