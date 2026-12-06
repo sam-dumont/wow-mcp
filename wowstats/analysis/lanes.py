@@ -5,9 +5,12 @@ Owner, 2026-12-01: "what i did in the past was to have one smaller prompt
 for each lane and then aggregate them". A lane is one question (kill speed,
 pulls, deaths, gear...), its facts (measured, with their sample, basis and
 what they can't see) and nothing else; the model reads one lane at a time,
-judges what it means and cites the facts by id, so it never types a number
-and never computes one. The last step (the synthesis) reads every lane's
-kept findings, distilled, and connects them.
+judges what it means and cites the facts by id, so it never types a
+measured number. A number it derives shows its formula (decision 3,
+docs/design/coaching.md): a finding's query computes it, and the synthesis'
+plan (wowstats.analysis.synthesis) takes a prescription's `derived` formulas
+over its computed items and computes them in code. The last step (the
+synthesis) reads every lane's kept findings, distilled, and connects them.
 
 A fact is {id, about, columns, rows, units, n, source, basis, cannot_see,
 query} or {id, about, unknown: why}. Its rows are what a finding's
