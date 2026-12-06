@@ -78,7 +78,8 @@ PROMPTS = [{
 # The short commands (claude.ai and Claude Code offer them as picks): one
 # optional argument at most, the default character, a phone-sized answer.
 PHONE = ("Format for a phone: a few short headed sections, bullets, no table wider than three columns, under 250 "
-         "words. Quote numbers exactly as the tools give them; never compute a new one. A game rule or fact comes "
+         "words. Quote numbers exactly as the tools give them; a number derived from them shows its formula (53g x 2 "
+         "= 106g) and check_plan recomputes it. A game rule or fact comes "
          "from the knowledge base with its source (kb_search or kb_rule; cite the source type and last_verified), "
          "or is "
          "'unknown'. Never guilt-trip: a detour has a price, not a ban; interruptions are 'unplanned stops'.")
@@ -87,7 +88,8 @@ COMMANDS = {
              {"name": "hours", "description": "How many hours (default 3)"},
              "Plan my next {arg} hours. Call plan_session with hours={arg}: choose between its options for this "
              "player and say why, with the numbers as its facts and options give them; call check_plan with your "
-             "text (a number another tool gave goes in `other`) and fix what it lists until it answers ok."),
+             "text (a number another tool gave goes in `other`, one you computed in `derived` with its formula) "
+             "and fix what it lists until it answers ok."),
     "now": ("What now?", "The next 30 to 45 minutes, in three lines.", None,
             "What should I do right now? Call next_step. Answer in three lines: what to do, why (with its number), "
             "and the one thing to drop or skip."),
@@ -96,9 +98,9 @@ COMMANDS = {
               "actual, the end level, what the calibration changes. If there's no plan yet, say how to make one."),
     "gear": ("Gear", "Upgrades now, at the next level and from professions, with where to get them.", None,
              "What gear should I go for? Call gear with options=true. Per slot (the slot furthest from BiS first, "
-             "at most five), the best option now and at the next levels, said as its `line` (\"70% → 91% "
-             "on your chest\"), with its source and its cost (time, gold or luck); crafts "
-             "the character can "
+             "then every slot worth its effort), the best option now and at the next levels, "
+             "said as its `line` (\"70% → 91% on your chest\"), with its source and its cost (time, gold or luck); "
+             "crafts the character can "
              "make first. A world drop is a lucky bonus, never a plan step."),
     "dungeon": ("Dungeons", "Dungeons that fit, whole-trip cost from your runs, and their gear.", None,
                 "Which dungeons are worth it for me now? Call dungeons with options=true. The top three that fit "
