@@ -19,6 +19,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+from wowstats.options import formula
+
 from . import tools as T
 
 CHAR = T.CHAR
@@ -90,14 +92,49 @@ def t_plan_session(ctx: T.Ctx, args: dict) -> dict:
         runners = 0 if (e.get("constraints") or {}).get("no_dungeons") else price.RUNNERS
         return price.price(inp, e["hours"], None, None, T.coverage_for(ctx, inp["who"]["char"]), runners)
 
+    days, until = args.get("days"), args.get("until")
+    stated = T.opt_num(args.get("hours_per_day"))
+    if days is not None and (not isinstance(days, int) or isinstance(days, bool) or days < 1):
+        raise T.ToolError("days is a whole number from 1")
+    if stated is not None and not 0 < stated <= 24:
+        raise T.ToolError("hours_per_day is a number above 0, at most 24")
+    if until:
+        from wowstats.analysis import kbfacts
+        from wowstats.options import horizon
+
+        try:
+            horizon.end_date(kbfacts.today(), None, str(until))
+        except ValueError as e:
+            raise T.ToolError(f"until: {e} (a date YYYY-MM-DD from today on)") from None
+    hours = T.opt_num(args.get("hours"))
+    if hours is None and (days or until) and stated:
+        hours = min(8.0, stated)  # day 1 keeps the route's detail, for the hours of one day
+    kept: dict = {}
+
+    def priced_and_coached(inp: dict, e: dict) -> dict:
+        got = priced(inp, e)
+        try:
+            kept["coach"] = coach(ctx, char, inp, days, until, stated)
+        except Exception:  # noqa: BLE001 - the plan stands without its coach; the log keeps the bug
+            import logging
+
+            logging.getLogger(__name__).exception("coach: none for %s", char)
+            kept["coach"] = None
+        # The coach's numbers are numbers a write-up may quote, and its derived ones are recomputed by check_plan.
+        if kept["coach"] and isinstance(got, dict):
+            got = {**got, "coach_facts": coach_facts(kept["coach"])}
+            e["derived"] = formula.derived(kept["coach"])
+        return got
+
     try:
-        out = plan.plan(_env(ctx), char, T.opt_num(args.get("hours")), str(args.get("constraints") or "")[:300],
-                        args.get("context") or None, store=ctx.store, options=priced)
+        out = plan.plan(_env(ctx), char, hours, str(args.get("constraints") or "")[:300],
+                        args.get("context") or None, store=ctx.store, options=priced_and_coached)
     except LookupError as e:
         return _no_data(char, str(e))
     e = out["estimate"]
     opts = out.get("options") or {}
     return {"char": char, "context": e.get("context"), "supported": e.get("supported"),
+            **({"coach": kept["coach"]} if kept.get("coach") else {}),
             "estimated": bool(e.get("estimated")), "unlock": e.get("unlock"),
             # Not supported (max-level PvE, PvP): the estimator's one line.
             **({} if e.get("supported") else {"message": out["markdown"]}),
@@ -106,9 +143,115 @@ def t_plan_session(ctx: T.Ctx, args: dict) -> dict:
             "blocks": [{"id": b["id"], "keys": sorted(k for k in e["facts"] if k.startswith(b["id"] + "."))}
                        for b in e.get("blocks") or []],
             "constraints": e.get("constraints"), "coming_up": _near_events(ctx, char),
-            "note": PLAN_NOTE + CITE
+            "note": PLAN_NOTE + (COACH_NOTE if kept.get("coach") else "") + CITE
                     + " coming_up: Forever events within 4 weeks that concern the character (news tool), with "
                       "their announced day; mention one when it changes what the session should do."}
+
+
+COACH_NOTE = (
+    "coach: what is within reach, priced in full (wowstats.options). goals come from the state block; each option "
+    "has its cost, time, gain, prereqs (met or not, and the option that meets it), travel (the flight path, the "
+    "fare from home, the measured flight time where flown) and the goals it serves. joins are options sharing a "
+    "trip or a prerequisite, the travel counted once (travel.saved_copper) and `pays`: the crafts of a cooldown "
+    "that pay a goal's gold. horizon (with days or until): day by day to the date, at hours_per_day (the player's "
+    "last 7 days unless they said otherwise), levelling in the hours left. Numbers: `v` with `src`, or `f` over "
+    "`in`: quote v and show f. A number of your own goes in check_plan's `derived` with its formula. Pick for "
+    "the player, name the join and the runner-up with its price. ")
+
+
+def coach(ctx: T.Ctx, char: str, inp: dict, days: int | None, until: str | None,
+          stated: float | None) -> dict | None:
+    """The options and joins (computed once per data change, the market scan and the day: kept with the
+    character's shared copy) and, with a date or days, the plan over the days. None without a state block."""
+    import logging
+    from datetime import date
+
+    from wowstats import options
+    from wowstats.options import horizon
+    from wowstats.plan import estimate as E
+
+    from .proftools import who_for
+
+    block = T.state_for(ctx, char)
+    if not block:
+        return None
+    today = date.fromisoformat(block["as_of"])
+    try:
+        g, who, _rate = who_for(ctx, char)
+    except Exception:  # noqa: BLE001 - the options stand without professions and the purse; the log keeps the bug
+        logging.getLogger(__name__).exception("coach: no professions for %s", char)
+        g, who = {}, None
+    scan = ((g.get("market") or {}).get("scan") or {}).get("day")
+    held = tuple(sorted((who.held_at if who else {}).items()))
+
+    def make() -> dict:
+        p = E.pace(inp)
+        dl = E.dungeons(inp, p, E.mounts(inp, p))
+        m = T.metrics(ctx, char)
+        return options.build(options.Inputs(block, today, who, dl, _rep(m.ask) if m else {},
+                                            home=(inp.get("bind"), inp.get("zone")), level=inp.get("level")))
+
+    cp = T.copy_of(ctx, char)
+    built = cp.kept(("options", today.isoformat(), scan, held, inp.get("level")), make) if cp else make()
+    if days is None and not until:
+        return built
+    pace = block.get("pace") or {}
+    hpd = stated if stated is not None else pace.get("hours_per_day")
+    if not hpd:
+        built["horizon"] = {"why": "no hours a day: no play recorded in the last 7 days; say how many hours a day "
+                                   "(hours_per_day)"}
+        return built
+    src = "what the player said" if stated is not None else pace.get("hours_per_day_basis")
+    built["horizon"] = horizon.spread(built, block, today, horizon.end_date(today, days, until), hpd, src)
+    return built
+
+
+def _rep(ask) -> dict:
+    """Faction name (lower) -> {per_hour, spot}: the character's own pace for each faction it gained, and the
+    zone it gained the most in."""
+    from wowstats import forever
+
+    out = {}
+    try:
+        for r in ask(metrics=["rep_per_online_hour"], group_by=["faction_id"]):
+            name = (forever.faction(r.get("faction_id")) or {}).get("name")
+            if name and r.get("rep_per_online_hour"):
+                out[name.lower()] = {"per_hour": float(r["rep_per_online_hour"])}
+    except Exception:  # noqa: BLE001 - no pace: the option says unknown; the log keeps the bug
+        import logging
+
+        logging.getLogger(__name__).exception("coach: no reputation pace")
+    return out
+
+
+def coach_facts(c: dict) -> dict:
+    """Every number of the coach, as a write-up may quote it: its value, and a copper amount as gold."""
+    from wowstats import ahsource
+
+    out = {}
+
+    def walk(v, path):
+        if isinstance(v, dict):
+            if "v" in v and isinstance(v["v"], (int, float)) and not isinstance(v["v"], bool):
+                out[path] = str(v["v"])
+                if path.endswith("copper"):
+                    out[path + ".gold"] = ahsource.price_text(abs(int(v["v"])))
+                for k, x in (v.get("in") or {}).items():
+                    if isinstance(x, (int, float)):
+                        out[f"{path}.in.{k}"] = str(x)
+            for k, x in v.items():
+                if k != "in":
+                    walk(x, f"{path}.{k}")
+        elif isinstance(v, list):
+            for i, x in enumerate(v):
+                walk(x, f"{path}.{i}")
+        elif isinstance(v, (int, float)) and not isinstance(v, bool):
+            out[path] = str(v)
+            if path.endswith("copper"):
+                out[path + ".gold"] = ahsource.price_text(abs(int(v)))
+
+    walk(c, "coach")
+    return out
 
 
 PVP_NOTE = ("A battleground session, from the knowledge base's sourced PvP rules and the gear tool's PvP mode. "
@@ -219,8 +362,18 @@ def t_check_plan(ctx: T.Ctx, args: dict) -> dict:
     if unknown:
         raise T.ToolError(f"other: no tool named {', '.join(unknown)}; name the tool whose answer holds the number")
     year = datetime.fromtimestamp(p["made_t"], UTC).year
+    # The model's own `derived` numbers are recomputed by the wrapper (wowstats.mcp.derived); here, the
+    # plan's stored ones (the coach's formulas).
+    out = write.check(str(args.get("text") or ""), known, cons, p.get("hours"), other, year)
+    stored = [formula.recompute(n) for n in p.get("derived") or []]
+    wrong = [d for d in stored if not d["ok"]]
+    if stored:
+        out["plan_derived"] = {"recomputed": len(stored), "wrong": wrong[:10]}
+        if wrong:
+            out["ok"] = False
+            out["problems"] = out["problems"] + [f"the plan's {len(wrong)} derived numbers don't recompute"]
     return {**({"as_of": p["as_of"]} if p.get("as_of") else {}), "char": char, "plan_made": _iso(p["made_t"]),
-            **write.check(str(args.get("text") or ""), known, cons, p.get("hours"), other, year)}
+            **out}
 
 
 @answers
@@ -380,7 +533,8 @@ def t_dungeon_options(ctx: T.Ctx, args: dict) -> dict:
                     "'value' carry the same numbers for the planner. Expected gear "
                     "per clear is the chance-weighted best upgrade per slot. 'redo' is one more run of a dungeon "
                     "the character did, and looping it from the door. 'levels' keeps apart can_enter (the Group "
-                    "Finder's minimum), recommended (the official range, else the Group Finder's) and ideal (when "
+                    "Finder's minimum), recommended (the KB's range, `label` from its own sources, else the Group "
+                    "Finder's) and ideal (when "
                     "players usually go: Polestar's recorded entry levels, null when unknown); say its 'text' "
                     "('opens at 48, ..., players usually go from 51') with the dungeon. 'fits_now' follows the "
                     "ideal, not the opening. 'vs_guide' sets each against Polestar's "
@@ -592,15 +746,24 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
            "A plan for the next N hours (default 3) to choose from: the route's blocks, checkpoints, end level, XP "
            "and gold, town stop, skips and mount (facts), and `options`: the route and up to 2 runners-up priced "
            "like price_options (value, basis, cant_price). By level without Recorder events. Constraints in "
-           "plain words ('no dungeons'). Kept for how_did_my_plan_go.",
+           "plain words ('no dungeons'). `coach`: goals, the options within reach priced in full (recipes one trip "
+           "away, reputations, dungeons, flight paths, dual spec, raid prep) and the joins sharing a trip; with "
+           "days or until, a day-by-day plan to the date. Kept for how_did_my_plan_go.",
            S({"char": CHAR, "hours": {"type": "number", "minimum": 0.5, "maximum": 8,
-                                 "description": "How long to plan for, in hours."},
+                                 "description": "How long the first session is, in hours (the route's detail)."},
+              "days": {"type": "integer", "minimum": 1,
+                       "description": "Plan this many days, day by day (coach.horizon)."},
+              "until": {"type": "string", "format": "date", "maxLength": 10,
+                        "description": "Plan day by day to this date, YYYY-MM-DD (coach.horizon)."},
+              "hours_per_day": {"type": "number", "exclusiveMinimum": 0, "maximum": 24,
+                                "description": "The hours a day the player says they play (default: their last "
+                                               "7 days)."},
               "constraints": {"type": "string", "maxLength": 300,
                               "description": "Limits in plain words: 'no dungeons', 'only 2h', 'level tailoring'."},
               "context": CONTEXT}), t_plan_session, writes="replaces", footnotes=True),
     T.Tool("check_plan", "Check a plan write-up",
-           "Checks a write-up of the latest plan: lists every number in the text that none of the plan's facts "
-           "or priced options holds, and every sentence that breaks the player's own constraints from "
+           "Checks a write-up of the latest plan: lists every number in the text that none of the plan's facts, "
+           "priced options or coach holds, and every sentence that breaks the player's own constraints from "
            "plan_session (an activity ruled out, more time than given). A number another tool gave goes in "
            "`other`; dates and links aren't checked. Call it before showing a plan you wrote.",
            S({"char": CHAR, "text": {"type": "string", "maxLength": 12000,
