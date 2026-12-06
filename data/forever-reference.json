@@ -29,6 +29,7 @@
   },
   "guide_quests": "Polestar guides/forever/miscellaneous/library-books.guide (milestone reward choices)",
   "levels_exceptions": "Polestar data/codex/levels.json (max, floor)",
+  "curated_levels": "data/kb/rules.json dungeon.forever_new (Forever's new dungeons: range, opens at its bottom)",
   "dungeon_drops": "Polestar trusted loot recordings and forever-db item_source (table rates), matched to kill-xp.json or observed NPC IDs and client dungeon encounters",
   "encounter_placement": "ForeverDB.net observed NPC IDs and maps, checked against DungeonEncounter",
   "recorded_loot": "Polestar trusted NPC and object loot windows, named by the released forever-db",
@@ -137122,7 +137123,7 @@
     28,
     35
    ],
-   "floor": 31.7
+   "floor": 28.0
   },
   "16550": {
    "name": "The Drowned City",
@@ -137138,9 +137139,9 @@
    ],
    "levels": [
     35,
-    42
+    40
    ],
-   "floor": 37.7
+   "floor": 35.0
   },
   "16554": {
    "name": "Blackmaw Hold",
@@ -137180,7 +137181,7 @@
     28,
     35
    ],
-   "floor": 31.7
+   "floor": 28.0
   },
   "16559": {
    "name": "Fel Grove",
@@ -137201,7 +137202,7 @@
     28,
     35
    ],
-   "floor": 31.7
+   "floor": 28.0
   },
   "16560": {
    "name": "City of Dalaran",
@@ -137222,7 +137223,7 @@
     28,
     35
    ],
-   "floor": 31.7
+   "floor": 28.0
   },
   "16562": {
    "name": "Hillsbrad Foothills",
@@ -137243,7 +137244,7 @@
     28,
     35
    ],
-   "floor": 31.7
+   "floor": 28.0
   },
   "16577": {
    "name": "Thalassian Vanguard Camp"
@@ -137298,7 +137299,7 @@
     15,
     22
    ],
-   "floor": 18.2
+   "floor": 15.0
   },
   "16612": {
    "name": "King's Alley",
@@ -137317,7 +137318,7 @@
     15,
     22
    ],
-   "floor": 18.2
+   "floor": 15.0
   },
   "16614": {
    "name": "Lordaeron Graveyard",
@@ -137336,7 +137337,7 @@
     15,
     22
    ],
-   "floor": 18.2
+   "floor": 15.0
   },
   "16615": {
    "name": "Lordamere Overlook",
@@ -137355,7 +137356,7 @@
     15,
     22
    ],
-   "floor": 18.2
+   "floor": 15.0
   },
   "16616": {
    "name": "Whispering Forest"
@@ -137377,7 +137378,7 @@
     15,
     22
    ],
-   "floor": 18.2
+   "floor": 15.0
   },
   "16619": {
    "name": "Excavation Site - Bael Modan",
@@ -137415,9 +137416,9 @@
    ],
    "levels": [
     48,
-    55
+    53
    ],
-   "floor": 50.9
+   "floor": 48.0
   },
   "16622": {
    "name": "Thendal Grove"
@@ -137591,7 +137592,7 @@
     26,
     33
    ],
-   "floor": 28.1
+   "floor": 26.0
   },
   "16734": {
    "name": "Elbrim's Farm"
@@ -137675,7 +137676,7 @@
    ],
    "levels": [
     40,
-    47
+    45
    ],
    "floor": 43.0
   },
@@ -137714,7 +137715,7 @@
     26,
     33
    ],
-   "floor": 28.1
+   "floor": 26.0
   },
   "16878": {
    "name": "Stalker's Thicket",
@@ -137730,7 +137731,7 @@
     26,
     33
    ],
-   "floor": 28.1
+   "floor": 26.0
   },
   "16879": {
    "name": "Site of the Guardian",
@@ -137746,7 +137747,7 @@
     26,
     33
    ],
-   "floor": 28.1
+   "floor": 26.0
   },
   "16880": {
    "name": "Lost Dig Site",
@@ -137762,7 +137763,7 @@
     26,
     33
    ],
-   "floor": 28.1
+   "floor": 26.0
   },
   "16881": {
    "name": "Shadowvale"
@@ -137784,7 +137785,7 @@
     13,
     18
    ],
-   "floor": 14.7
+   "floor": 13.0
   },
   "16928": {
    "name": "Shaper's Plateau",
@@ -138042,9 +138043,9 @@
    ],
    "levels": [
     35,
-    42
+    40
    ],
-   "floor": 37.7
+   "floor": 35.0
   },
   "17038": {
    "name": "Flooded Shrine",
@@ -138060,9 +138061,9 @@
    ],
    "levels": [
     35,
-    42
+    40
    ],
-   "floor": 37.7
+   "floor": 35.0
   },
   "17039": {
    "name": "Deep Archives",
@@ -138078,9 +138079,9 @@
    ],
    "levels": [
     35,
-    42
+    40
    ],
-   "floor": 37.7
+   "floor": 35.0
   },
   "17040": {
    "name": "Altar of the Serpent",
@@ -138096,9 +138097,9 @@
    ],
    "levels": [
     35,
-    42
+    40
    ],
-   "floor": 37.7
+   "floor": 35.0
   },
   "17041": {
    "name": "Eternal Amphitheater",
@@ -138114,9 +138115,9 @@
    ],
    "levels": [
     35,
-    42
+    40
    ],
-   "floor": 37.7
+   "floor": 35.0
   },
   "17042": {
    "name": "Abyssal Dais",
@@ -138132,9 +138133,9 @@
    ],
    "levels": [
     35,
-    42
+    40
    ],
-   "floor": 37.7
+   "floor": 35.0
   },
   "17043": {
    "name": "The Unsinkable",
@@ -138150,9 +138151,9 @@
    ],
    "levels": [
     35,
-    42
+    40
    ],
-   "floor": 37.7
+   "floor": 35.0
   },
   "17044": {
    "name": "Gloomrise"
@@ -138174,9 +138175,9 @@
    ],
    "levels": [
     35,
-    42
+    40
    ],
-   "floor": 37.7
+   "floor": 35.0
   },
   "17050": {
    "name": "Felblood Scar"
