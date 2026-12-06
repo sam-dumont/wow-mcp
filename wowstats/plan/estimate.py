@@ -308,13 +308,19 @@ def pace_words(basis: str | None) -> str:
 
 
 def xp_need(inp: dict, level: int) -> tuple[int, bool]:
-    """XP level `level` needs: recorded, else extrapolated from the last two
-    recorded levels (Forever's table isn't in the data); bool: extrapolated."""
+    """XP level `level` needs: recorded, else the client's LevelExperience
+    table (data/forever-reference.json `xp_levels`), else (an older file)
+    extrapolated from the last two recorded levels; bool: extrapolated."""
     if level >= classguide.MAX_LEVEL:
         return 0, False
     t = {int(k): v for k, v in (inp.get("xp_table") or {}).items()}
     if level in t:
         return t[level], False
+    from wowstats import forever
+
+    client = forever.xp_to_next(level)
+    if client:
+        return client, False
     ks = sorted(k for k in t if k < level)
     if len(ks) >= 2:
         a, b = t[ks[-2]], t[ks[-1]]
@@ -402,7 +408,12 @@ def _dungeon_item(out: dict, inst: str, levels, u: dict, s: dict) -> None:
     if s["kind"] == "drop":
         d["drops"].append({**row, "boss": s.get("boss") or "trash", "chance": s.get("chance_pct")})
     elif s["kind"] == "quest":
-        d["quests"].append({**row, "quest": s.get("name"), "quest_id": s.get("quest_id")})
+        # The item's wear level is `req_level`; the quest's own level and
+        # the level it can be taken from sit apart, so a reward's level
+        # isn't read as the hand-in's (Mythology of the Titans: neck 35,
+        # quest 38 from 28).
+        d["quests"].append({**row, "quest": s.get("name"), "quest_id": s.get("quest_id"),
+                            "quest_level": s.get("level"), "quest_min_level": s.get("req_level")})
 
 
 def seen_mean(trips: list[dict], k: str) -> float | None:
@@ -483,8 +494,11 @@ def dungeons(inp: dict, p: dict, mount: dict) -> list[dict]:
         now_items = [g for g in gear if g["now"]]
         later = [g for g in gear if not g["now"]]
         # Keep the planner's item/quest field names for its callers.
+        # `req_level` is the reward's wear level; the quest's own take-from
+        # level is `quest_min_level` (not the same: Mythology of the Titans).
         qrew = [{**r, "item": r["name"], "slot": r["slot_name"], "req_level": r["level"],
-                 "quest_id": r["quest"]["quest_id"], "quest": r["quest"]["name"]}
+                 "quest_id": r["quest"]["quest_id"], "quest": r["quest"]["name"],
+                 "quest_min_level": r["quest"].get("min_level")}
                 for r in rewards]
         odds = b["gain"] if b else drop_value(now_items)
         run = kb_runs.get(k) or {}
@@ -1715,8 +1729,11 @@ def facts(e: dict) -> dict[str, str]:
             if v.get("text"):
                 f[f"{k}.vs_guide"] = v["text"]
         for m, it in enumerate(d["top_items"][:3], 1):
+            # The wear level when it isn't reached yet: a mail piece at 40
+            # read as a fallback at 36 otherwise.
+            wear = f", wear at {it['req_level']}" if not it.get("now") and it.get("req_level") else ""
             f[f"{k}.item{m}"] = (f"{it['item']} ({it['line']}, {it['boss']}"
-                                 + (f", {it['chance']:g}%" if it.get("chance") is not None else "") + ")")
+                                 + (f", {it['chance']:g}%" if it.get("chance") is not None else "") + wear + ")")
         r = d.get("redo")
         if r:
             f[f"{k}.redo"] = f"{r['verdict']}: {r['why']}"

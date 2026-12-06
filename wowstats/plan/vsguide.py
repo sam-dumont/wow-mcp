@@ -8,7 +8,10 @@ Polestar is the default. Each dungeon carries three levels, apart
 a dungeon opening is not the level to go (owner, 2026-12-06: "DM opening
 early but ideal around 20"):
 
-- `can_enter`: the Group Finder's minimum, the client's own table;
+- `can_enter`: the Group Finder's minimum, the client's own table. It is
+  not the door: answers say "Group Finder from X", never "opens at X" or
+  "not open" under it, and a run of the character's under it says the
+  door is open (Uldaman: Group Finder 41, a run at 39);
 - `levels`: the recommended range, the knowledge base's one for Forever's
   new dungeons (labelled from its own sources: official or client data),
   else the Group Finder's minimum to its suggested maximum;
@@ -17,8 +20,8 @@ early but ideal around 20"):
   Codex exception. Unknown when too few were recorded.
 
 Polestar's Dungeons hub lists a dungeon "For your level" from its ideal
-(its floor) to its top. The Deadmines opens at 17, players go from 20.3;
-Alcaz Prison opens at 48, players go from 50.9. With the ideal unknown, the
+(its floor) to its top. The Deadmines: Group Finder from 17, players go
+from 20.3; Alcaz Prison: Group Finder from 48, players go from 50.9. With the ideal unknown, the
 recommended range's bottom stands in, and the line says it is unknown.
 
 A dungeon we suggest outside that list carries one line: Polestar's
@@ -93,10 +96,29 @@ def kb_range_label(name: str | None) -> dict:
     return {"from": kind, "label": label}
 
 
-def levels(area: dict) -> dict:
+def entry_words(area: dict) -> str:
+    """The entry level as what it is: the Group Finder's minimum ("Group
+    Finder from 41"), not the door. The door can open earlier: Uldaman's
+    Group Finder minimum is 41 and a character ran it at 39 (demo
+    validation, 2026-12-07). Without a Group Finder level, the recommended
+    range's bottom."""
+    enter = can_enter(area)
+    return f"Group Finder from {enter}" if "can_enter" in area else f"recommended from {enter}"
+
+
+def ran_below(area: dict, run_levels: list[int] | None) -> int | None:
+    """The lowest level the character ran it at, when under the Group
+    Finder's minimum: proof the door is open from there."""
+    low = min((int(x) for x in run_levels or [] if isinstance(x, int | float)), default=None)
+    return low if low is not None and low < can_enter(area) else None
+
+
+def levels(area: dict, run_levels: list[int] | None = None) -> dict:
     """The three levels, each with its source, and the one line answers
-    show: "opens at 48, recommended 48-53, players usually go from 51 (30
-    recorded)"."""
+    show: "Group Finder from 48, recommended 48-53, players usually go from
+    51 (30 recorded)". `run_levels`: the levels the character's own runs
+    there started at; one under the Group Finder's minimum is said, as the
+    door being open from it."""
     lv = area.get("levels") or [0, 0]
     i = ideal(area)
     enter = can_enter(area)
@@ -104,7 +126,10 @@ def levels(area: dict) -> dict:
                                                                                      "guide")}
     if area.get("levels_from") == "kb":
         rec.update(kb_range_label(area.get("name")))
-    line = f"opens at {enter}, recommended {lv[0]}-{lv[1]}"
+    line = (f"Group Finder from {enter}, " if "can_enter" in area else "") + f"recommended {lv[0]}-{lv[1]}"
+    below = ran_below(area, run_levels)
+    if below is not None:
+        line += f" (you ran it at {below}: the door is open below the Group Finder's level)"
     if i and i.get("codex"):
         go = {"from_level": from_level(area), "source": "polestar_codex",
               **{k: i[k] for k in ("p25", "p90", "people") if k in i}}
@@ -118,6 +143,7 @@ def levels(area: dict) -> dict:
         go = None
         line += ", when players usually go: unknown (too few recorded)"
     return {"can_enter": enter, "can_enter_from": "group_finder" if "can_enter" in area else "recommended",
+            **({"ran_below_at": below} if below is not None else {}),
             "recommended": rec, "ideal": go, "text": line}
 
 

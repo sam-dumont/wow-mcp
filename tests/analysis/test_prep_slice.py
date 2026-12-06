@@ -218,12 +218,14 @@ def test_achievements_seen():
 def test_attunement_steps_follow_the_side_and_the_chain_order():
     r = Rec(faction="Horde")
     r.session()
-    r("turnin", quest_id=4903)
+    r("turnin", quest_id=98325)
     db = build(r.out)
     got = rows_of(db, "SELECT attunement, faction, step, quest_id, done, done_source FROM attunement_steps "
                       "ORDER BY step")
     assert {g[1] for g in got} == {"Horde"} and got[-1][3] == 6602
-    assert got[0] == ("Onyxia's Lair", "Horde", 1, 4903, 1, "turnin")
+    # Blood and Thunder opens the chain before Warlord's Command (Forever's own
+    # prerequisite, tools/forever_reference/export.py FOREVER_PRE).
+    assert got[0] == ("Onyxia's Lair", "Horde", 1, 98325, 1, "turnin") and got[1][3] == 4903
     assert all(g[4] == 0 for g in got[1:])
     order = {q: s for _, _, s, q, _, _ in got}
     for q, needs in rows_of(db, "SELECT quest_id, needs FROM attunement_steps"):

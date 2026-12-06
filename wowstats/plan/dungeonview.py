@@ -54,7 +54,7 @@ from . import kbloot, tripcost
 from . import vsguide as V
 from . import wings as W
 
-OPENS_WITHIN = 5   # levels: a dungeon that opens this close is shown, "opens at N"
+OPENS_WITHIN = 5   # levels: a dungeon this close to its level is shown, "Group Finder from N"
 NEXT_UP = 3        # below every dungeon: the first ones that open for his side
 SHOWN = 3          # drops a block shows before "N more" (the page's rule)
 HIGH_GAIN_SHARE = 2.0  # percent of everything worn: a clear expected to bring this much is worth a loop
@@ -261,10 +261,34 @@ def next_step(level: int, state: str, lo: int, verdict_value: str, quests: list[
     return {"do": "go", "where": ent["zone"] if ent else None}
 
 
+def enemy_city(places: dict, area: dict, side: str | None) -> str | None:
+    """The other side's capital the dungeon's way in stands in, for his
+    side (The Hall of Thanes under Ironforge for a Horde character): the
+    entrance's zone (route-reference `places.entrances`) against the
+    capitals' sides (wowstats.classguide.CAPITALS). None when the way in is
+    elsewhere, or his side or the entrance isn't known."""
+    from wowstats.classguide import CAPITALS
+
+    letter = {"Alliance": "A", "Horde": "H"}.get(side or "")
+    e = (places.get("entrances") or {}).get(str(area.get("map"))) if area.get("map") else None
+    if not letter or not e:
+        return None
+    way = e[letter] if e.get(letter) else e
+    owner = CAPITALS.get(way.get("zone"))
+    if not owner or owner == letter:
+        return None
+    return (places.get("zones") or {}).get(str(way["zone"])) or "an enemy capital"
+
+
 def other_sides(inp: dict, known: dict, aid: str) -> bool:
-    """Only the other side's quests: their city's dungeon (Ragefire Chasm
-    for an Alliance character), never listed for him. The panel's rule, and
-    the MCP's dungeon options' (estimate.dungeons): one list on both."""
+    """The other side's dungeon, never listed for him: only the other
+    side's quests (Ragefire Chasm for an Alliance character), or a way in
+    that stands in the other side's capital (enemy_city: The Hall of Thanes
+    under Ironforge for a Horde character, whatever its quests). The
+    panel's rule, and the MCP's dungeon options' (estimate.dungeons): one
+    list on both."""
+    if enemy_city(_places(), known[aid], (inp.get("who") or {}).get("faction")):
+        return True
     d = (inp.get("dungeon_quests") or {}).get(known[aid].get("dungeon_area") or aid) or {}
     return bool(d.get("other_side")) and not d.get("quests")
 
@@ -750,10 +774,12 @@ def drop_items(drops: list[dict]) -> list[dict]:
         if d["state"] != "missing" or not d["drops"]:
             continue
         # A rate counted over a handful of kills came in as None
-        # (wowstats.rates.drop_rate). The rate counted over more kills; a
-        # source with no kill count loses to one with a count, then the higher rate.
+        # (wowstats.rates.drop_rate). A datamined rate first (it outranks
+        # a sighting), then the rate counted over more kills; a source with
+        # no kill count loses to one with a count, then the higher rate.
         known = [s for s in d["drops"] if s.get("chance_pct") is not None]
-        best = max(known, key=lambda s: (s.get("kills") or 0, s["chance_pct"]), default=d["drops"][0])
+        best = max(known, key=lambda s: (bool(s.get("datamined")), s.get("kills") or 0, s["chance_pct"]),
+                   default=d["drops"][0])
         if not known:
             best = {**best, "chance_pct": None}
         chance = best.get("chance_pct")
@@ -913,13 +939,13 @@ def block(inp: dict, aid: str, area: dict, mine: list[dict], every: dict, pace_x
     gs = inp.get("gear_score") or 0
     share = exp_gain / gs * 100 if gs > 0 else None
     verdict, why, value, goals = judge(inp, state, lo, drops, quests, gain, pace_xph, mount,
-                                trip, kb_fit)
+                                trip, kb_fit, opens=opens_words(area, lo))
     # Open but under when players usually go (its ideal), with no reason of
     # his own (his quests there on a trip that keeps up with his questing,
     # his runs there beating it): it waits for the ideal, as Polestar's list
     # has it (wowstats.plan.vsguide). Gear alone isn't one. Not open yet:
     # the level to reach is the ideal too, when players go later.
-    levels = V.levels(area)
+    levels = V.levels(area, [t.get("level_start") for t in mine])
     wait = None
     ideal_at = V.from_level(area)
     if state != "soon" and level < V.floor(area) and value != "none" and V.measured(quests, gain)[0] is None:
@@ -928,7 +954,7 @@ def block(inp: dict, aid: str, area: dict, mine: list[dict], every: dict, pace_x
         verdict, why, value = (f"from level {wait}", f"{levels['text']}; you're {level}", "some")
     elif state == "soon" and ideal_at > lo:
         wait = ideal_at
-        verdict = f"opens at {lo}, players usually go from {ideal_at}"
+        verdict = f"{opens_words(area, lo)}, players usually go from {ideal_at}"
     history = [{"t": E_iso(t.get("start_t")), "level": t.get("level_start"), "inside_s": round(t.get("inside_s") or 0),
                 "total_s": round(t.get("online_s") or 0), "xp_kills": t.get("xp_inside"),
                 "xp_quests": t.get("xp_quests"), "quests_handed_in": t.get("quests_handed_in"),
@@ -974,7 +1000,14 @@ def _n(n: int, word: str) -> str:
     return f"{n} {word}{'s' if n != 1 else ''}"
 
 
-def judge(inp, state, lo, drops, quests, gain, pace_xph, mount, trip, kb_fit=0):
+def opens_words(area: dict, lo: int) -> str:
+    """The level a dungeon waits for, by what it is: the Group Finder's
+    minimum ("Group Finder from 41") or the recommended range's bottom. Not
+    "opens at": the door can open earlier (wowstats.plan.vsguide.entry_words)."""
+    return f"Group Finder from {lo}" if area.get("can_enter") == lo else f"recommended from {lo}"
+
+
+def judge(inp, state, lo, drops, quests, gain, pace_xph, mount, trip, kb_fit=0, opens=None):
     """One line and its reason, and the block's value (high, some, none):
     gear, quests, XP and gold together. The gear counts when a clear's
     expected gain is HIGH_GAIN_SHARE percent of what he wears or more; the
@@ -1007,7 +1040,7 @@ def judge(inp, state, lo, drops, quests, gain, pace_xph, mount, trip, kb_fit=0):
                    _n(kb_fit, "drop") + " made for you" if kb_fit else None,
                    _n(len(quests), "quest") if quests else None]
         waiting = [w for w in waiting if w]
-        return (f"opens at {lo}", ("waiting there: " + " and ".join(waiting)) if waiting
+        return (opens or f"recommended from {lo}", ("waiting there: " + " and ".join(waiting)) if waiting
                 else "nothing in it for you yet", "some" if waiting else "none", [])
     xph = gain["xp_per_hour"] if not gain["kills_unknown"] else None
     good_xp = bool(xph and pace_xph and xph >= SLOWER * pace_xph)

@@ -1159,7 +1159,7 @@ def dungeon_claims(level: int | None, reach: list[tuple[dict, dict]], panel: dic
         block = None
         if later(z):
             go = start_of[z] > lo
-            block = (f"it opens at level {lo}" + (f", players usually go from {start_of[z]}" if go else "")
+            block = (f"recommended from level {lo}" + (f", players usually go from {start_of[z]}" if go else "")
                      if lo > level else f"players usually go from level {start_of[z]}")
         out.append(claim(f"{OPT_IN_DUNGEON} {z} (levels {lo}-{hi}) drops {n} upgrade{'s' if n > 1 else ''} for you ("
                          + ", ".join(f"{u['name']} ({gearmod.gain_words(u)})" for u in us[:3]) + ")"

@@ -316,11 +316,26 @@ def test_rules_need_a_full_source(tmp_path):
     assert any(h["url"] and h["source_type"] for h in hit)
 
 
-def test_a_falling_xp_table_still_ends_a_gain():
+def test_a_level_not_played_yet_needs_the_clients_xp():
+    """XP to the cap counts each level not played yet from the client's
+    LevelExperience table, never a line through the last two (Hesta: 6,400
+    XP short, demo validation 2026-12-07)."""
+    from wowstats import forever
+
+    inp = {"xp_table": {"13": 11400, "14": 5200}}
+    assert E.xp_need(inp, 14) == (5200, False)  # read off the character's bar
+    assert E.xp_need(inp, 40) == (forever.xp_to_next(40), False)
+    assert E.xp_need(inp, 41)[0] > E.xp_need(inp, 40)[0]
+
+
+def test_a_falling_xp_table_still_ends_a_gain(monkeypatch):
     """A level in play without its bar read gives its XP so far (5200 after
     11400): the line through them fell below 0 at the next level and
     add_xp never finished (the MCP fakes, 2026-11-22). The extrapolation
-    stays at the last level's need at least."""
+    (only without the client's table) stays at the last level's need at least."""
+    from wowstats import forever
+
+    monkeypatch.setattr(forever, "xp_to_next", lambda level: None)
     inp = {"xp_table": {"13": 11400, "14": 5200}}
     assert E.xp_need(inp, 15) == (5200, True)
     level, xp, guessed = E.add_xp(inp, 14, 0.0, 50000)
@@ -451,3 +466,32 @@ def test_abandon_keeps_the_quests_the_dungeon_trip_counts(priest):
     # The Knife Revealed -> Psychometric Reading, The Borrower -> The Super Snapper FX.
     inp["quests_done"] = [4130, 2944]
     assert {a["quest_id"] for a in E.abandons(inp, E.pace(inp), trips)} == {4129, 2941, 999999}
+
+
+def test_a_quest_reward_row_keeps_the_quests_levels_apart_from_the_items():
+    """Mythology of the Titans read as "handable at 35", the neck's wear
+    level (demo validation, 2026-12-07): a quest-reward row carries the
+    quest's own level and take-from level next to the item's `req_level`."""
+    up = {"name": "A Neck", "item_id": 1, "gain": 3.0, "level": 35, "sources": [
+        {"kind": "quest", "quest_id": 92489, "name": "Power Overwhelming", "zone": "Stormwind City",
+         "dungeon": True, "level": 38, "req_level": 28}]}
+    (d,) = E.dungeon_items({"upgrades": [up]}).values()
+    q = d["quests"][0]
+    assert (q["req_level"], q["quest_level"], q["quest_min_level"]) == (35, 38, 28)
+
+
+def test_a_dungeon_item_line_says_the_wear_level_it_waits_for(priest):
+    """A mail piece at 40 was offered as a fallback at 36 from the flat
+    line (demo validation, 2026-12-07): an item not wearable now says its
+    wear level on its dN.itemM line; one wearable now doesn't."""
+    e = E.estimate(priest, 3)
+    f = E.facts(e)
+    seen = 0
+    for n, d in enumerate(e["dungeons"], 1):
+        for m, it in enumerate(d["top_items"][:3], 1):
+            line = f.get(f"d{n}.item{m}")
+            if line is None:
+                continue
+            seen += 1
+            assert (f"wear at {it['req_level']}" in line) == (not it["now"] and bool(it["req_level"])), line
+    assert seen

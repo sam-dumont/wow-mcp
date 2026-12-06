@@ -137,6 +137,27 @@ def area(area_id) -> dict | None:
         return None
 
 
+def xp_to_next(level) -> int | None:
+    """The XP `level` needs to the next, from the client's LevelExperience
+    (the file's `xp_levels`), or None (no such level, an older file)."""
+    try:
+        v = (data().get("xp_levels") or {}).get(str(int(level)))
+    except (TypeError, ValueError):
+        return None
+    return int(v) if isinstance(v, int | float) else None
+
+
+def battlegrounds() -> dict[str, list[int]]:
+    """{battleground: [min level, max level]} from the client's
+    BattlemasterList; empty with an older file."""
+    return dict(data().get("battlegrounds") or {})
+
+
+def client_build() -> str | None:
+    """The client build the file's client tables were read at."""
+    return ((data().get("source") or {}).get("client_tables") or {}).get("build")
+
+
 def ui_map(map_id) -> str | None:
     """A world map's name by its UiMap id (where ForeverDB.net places a quest
     giver: Riverglades is 2548), or None when the client table doesn't have it."""

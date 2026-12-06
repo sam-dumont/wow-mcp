@@ -129,14 +129,19 @@ def _route_out(rt: dict) -> dict:
 
 
 def _trainers(line: int, side: str | None) -> list[dict]:
-    from wowstats import trainers
+    from wowstats import profcaps, trainers
 
+    # What a rank asks before a trainer teaches it (the KB's profession.tiers:
+    # Journeyman at skill 50 and level 10), so a rank isn't read as "at the
+    # previous cap".
+    needs = {t.get("rank"): {k: t[k] for k in ("need_skill", "need_level") if t.get(k) is not None}
+             for t in profcaps.tiers()}
     out = []
     for n in range(1, 5):
         r = trainers.rank(line, n)
         if r:
             note = trainers.unchecked(r)
-            out.append({"rank": n, "name": r.get("name"), "cap": r.get("max"),
+            out.append({"rank": n, "name": r.get("name"), "cap": r.get("max"), **needs.get(n, {}),
                         "copper": trainers.rank_price(line, n, r),
                         **({"price_note": note} if note else {}),
                         "trainers": [{"name": t["name"], "npc_id": t["npc"], "wowhead": t["url"]}
@@ -270,6 +275,19 @@ def _cooldowns(ctx: T.Ctx, char: str, line: int) -> list[dict]:
 
         logging.getLogger(__name__).exception("professions: no cooldowns for %s", char)
         return []
+
+
+def _specialisation(m, line: int, who: crafting.Who) -> dict | None:
+    """The line's specialisation from the recipes known or crafted that only it learns (state.specialisation);
+    None when none tells (unknown, said by its absence)."""
+    known = who.known.get(line) or set()
+    try:
+        return state.specialisation(m.ask, line, known) if m is not None else crafting.specialisation(line, known)
+    except Exception:  # noqa: BLE001 - the answer stands without it; the log keeps the bug
+        import logging  # noqa: PLC0415
+
+        logging.getLogger(__name__).exception("professions: no specialisation for line %s", line)
+        return None
 
 
 def _sales(ctx: T.Ctx, char: str, who: crafting.Who) -> None:
@@ -470,7 +488,11 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
             p["sale_comparison"] = sales
         p["crafted_gear"] = _crafted_gear(ctx, char, g, line, rank, target)
         out.append(p)
+    m = T.metrics(ctx, char)
     for p in out:
+        line = crafting.line_of(p.get("profession"))
+        if line and p.get("skill") is not None and (spec := _specialisation(m, line, who)):
+            p["specialisation"] = spec
         if p.get("profession") == gathering.NAMES[gathering.MINING]:
             # Mining gathers before it smelts: its veins answered as Herbalism's nodes are.
             p["gathering"] = {k: v for k, v in gathering.answer(gathering.MINING, p.get("skill"), p.get("cap"),

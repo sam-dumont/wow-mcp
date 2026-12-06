@@ -139,8 +139,10 @@ def pace(ask, sem, today: date, now: float, data_on: str | None) -> dict:
         need = [estimate.xp_need({"xp_table": table}, lv) for lv in range(level, cap)]
         out["xp_to_cap"] = max(0, sum(n for n, _ in need) - (xp_now or 0))
         if any(guess for _, guess in need):
-            out["xp_to_cap_basis"] = "levels not yet played extrapolated from the last two recorded (Forever's " \
-                                     "XP table isn't in the data)"
+            out["xp_to_cap_basis"] = "levels not yet played extrapolated from the last two recorded (the " \
+                                     "client's XP table isn't installed)"
+        else:
+            out["xp_to_cap_basis"] = "the XP bar's levels read, the rest the client's LevelExperience table"
     rate = pages.whole(pages.pace_xp_per_hour(lambda **q: ask(**q)))
     done = [lv for lv in levels if not lv["partial"] and lv["xp"] and lv["played_s"]][-3:]
     spread = sorted(round(lv["xp"] / lv["played_s"] * 3600) for lv in done)
@@ -368,8 +370,35 @@ def professions(ask, data_on: str | None, now: float) -> dict:
                                        "src": "polestar guides and codex (craft-reference)"}
         if line:
             row["cooldowns"] = _cooldowns(ask, line, recipes, skill_of, now)
+            spec = specialisation(ask, line)
+            if spec:
+                row["specialisation"] = spec
         out.append(row)
     return {"professions": out} if out else {"professions": [], "unknown": "no profession on the sheet"}
+
+
+def crafted_spells(ask, line: int) -> set[int]:
+    """The line's recipes the Recorder saw crafted (its `craft` records, by the item made)."""
+    from wowstats import crafting
+
+    by_item = {int(r["i"]): int(sp) for sp, r in (crafting.reference().get("recipes") or {}).items()
+               if r.get("p") == line and r.get("i")}
+    if not by_item:
+        return set()
+    # Every item crafted (the layer's `in` takes 50 values, a line has hundreds of recipes): a few rows.
+    rows = ask(metrics=["last_record_t"], group_by=["item_id"],
+               where=[{"dimension": "kind", "op": "=", "value": "craft"}])
+    return {by_item[int(r["item_id"])] for r in rows or [] if r.get("item_id") is not None
+            and int(r["item_id"]) in by_item}
+
+
+def specialisation(ask, line: int, known=()) -> dict | None:
+    """The line's specialisation from the recipes known (`known`) or crafted
+    that only it learns (wowstats.crafting.specialisation); None: no such
+    recipe seen, so unknown."""
+    from wowstats import crafting
+
+    return crafting.specialisation(line, set(known or ()) | crafted_spells(ask, line))
 
 
 def _cooldowns(ask, line: int, recipes: dict, skill_of: dict[int, int], now: float) -> list[dict]:

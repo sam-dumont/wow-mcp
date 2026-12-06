@@ -126,7 +126,7 @@ def test_the_priest_at_32_follows_polestar(priest):
     # Scarlet Monastery's Graveyard waits for Polestar's floor (the dungeon's,
     # inside the wing's range); its gear alone is no reason.
     assert sm["verdict"] == "from level 36" and sm["value"] == "some"
-    assert sm["why"].startswith("opens at 30, recommended 30-") and "players usually go from 36" in sm["why"]
+    assert sm["why"].startswith("recommended 30-") and "players usually go from 36" in sm["why"]
     assert sm["why"].endswith("; you're 32") and sm["levels"]["ideal"]["from_level"] == 36
     assert sm["next"]["do"] == "level" and sm["next"]["level"] == 36
     assert sm["vs_guide"]["under_floor"] and sm["vs_guide"]["text"] is None
@@ -151,7 +151,7 @@ def test_the_priest_with_sm_quests_ready_goes_with_the_reason(priest, monkeypatc
     inp["open_quests"].append({"quest_id": 1050, "name": "Mythology of the Titans", "level": 38, "min_level": 28,
                                "complete": True, "xp_full": 8900})
     early = next(b for b in D.build(inp)["dungeons"] if b["name"] == "Scarlet Monastery: Library")
-    assert early["verdict"] == "opens at 33, players usually go from 36" and early["next"]["do"] == "handin"
+    assert early["verdict"] == "recommended from 33, players usually go from 36" and early["next"]["do"] == "handin"
     inp["level"] = 33
     panel = D.build(inp)
     sm = next(b for b in panel["dungeons"] if b["name"] == "Scarlet Monastery: Library")

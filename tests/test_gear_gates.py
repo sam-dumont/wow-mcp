@@ -112,3 +112,61 @@ def test_flying_tiger_goggles_require_engineering_on_every_route():
             a = gear.advise(ref, {**sheet, "professions": prof}, level=46, spec="shadow",
                             held=held, market=market, every=True)
             assert any(u["item_id"] == iid for u in a["upgrades_all"]) == bool(prof and prof[0]["rank"] == 100)
+
+
+def test_a_client_reputation_gate_makes_a_bare_vendor_its_quartermaster():
+    """ForeverDB lists battleground and Darkspear gear as a bare vendor; the
+    client's ItemSparse gate (game-items `rep`) adds the reputation, so an
+    unknown standing is a gate, never an immediate buy (2026-12-07)."""
+    ref = gear.reference()
+    gated = [iid for iid, e in ref.data["items"].items() if e.get("rep") and e["rep"][0]
+             and any(s.get("kind") == "vendor" for s in ref.data["sources"].get(iid, ()))]
+    assert gated
+    for iid in gated[:50]:
+        fid, std = ref.data["items"][iid]["rep"]
+        rep = [s for s in ref.data["sources"][iid] if s["kind"] == "reputation" and s["faction"] == fid]
+        assert rep and rep[0]["standing"] == gear.STANDING_NAMES[std + 1], iid
+    iid = gated[0]
+    row = {"now": True, "level": 1, "sources": [
+        {"kind": "vendor", "price_copper": 1}, {"kind": "reputation", "met": None}]}
+    assert gear.acquisition(row, 60, money=10**9) == {"kind": "plan", "immediate": False}, iid
+
+
+def test_warsong_gate_follows_the_side_and_pvp_vendor_without_rank_is_gated():
+    info = {"rep": [0, 5], "side": 2}
+    out = gear.client_gates(info, [{"kind": "vendor", "npc": 1, "side": "Horde"}])
+    assert [s["faction"] for s in out if s["kind"] == "reputation"] == [gear.WSG_REPUTATION[2]]
+    assert out[0]["reputation"] == gear.WSG_REPUTATION[2]
+    both = gear.client_gates({"rep": [0, 5]}, [{"kind": "vendor", "npc": 1}])
+    assert {s["side"] for s in both if s["kind"] == "reputation"} == {"Alliance", "Horde"}
+    vendor = next(iter(gear._rule_value(gear.PVP_RULE)["vendors"]))
+    ranked = gear.client_gates({}, [{"kind": "vendor", "npc": int(vendor)}])
+    pvp = [s for s in ranked if s["kind"] == "pvp"]
+    assert pvp == [{"via": "client", "kind": "pvp", "rank": None}]
+    assert "isn't in the data" in gear.source_text({**pvp[0], "met": None})
+    assert gear.client_gates({"pvp_rank": 3}, [{"kind": "vendor", "npc": 1}])[-1]["rank"] == 3
+    assert gear.client_gates({"rep": [0, 5]}, [{"kind": "quest", "quest": 1}]) == [{"kind": "quest", "quest": 1}]
+
+
+def test_a_classic_reputation_sides_a_vendor_that_has_no_side():
+    """Don Julio's Band: Stormpike (Classic data, k) at an Alliance
+    quartermaster ForeverDB gives no side: the reputation's side holds."""
+    alliance = next(k for k, f in forever.data()["factions"].items() if f.get("side") == "Alliance")
+    data = {"items": {"1": {"sources": [{"kind": "vendor", "npc": 5, "label": "s"},
+                                        {"kind": "reputation", "faction": int(alliance), "standing": "Exalted",
+                                         "label": "k"}]}}, "npcs": {}}
+    out, _ = gear.foreverdb_sources({"1": {}}, {}, {}, data)
+    assert {s["side"] for s in out["1"]} == {"Alliance"}
+    data["items"]["1"]["sources"][0]["side"] = "Horde"  # a vendor side of its own stays (Rune of Duty)
+    out, _ = gear.foreverdb_sources({"1": {}}, {}, {}, data)
+    assert out["1"][0]["side"] == "Horde"
+
+
+def test_a_craft_that_cannot_be_made_is_not_within_reach():
+    gated = {"recipe": {"selected": {"kind": "reputation_vendor", "reputation": {"faction_id": 59}}}}
+    bis = {"item_id": 1, "name": "x", "effort": "some", "acquisition": {"kind": "plan", "immediate": False},
+           "sources": [{"kind": "craft", "can_make": False, "plan": gated}]}
+    pick = {"item_id": 1, "name": "x"}
+    assert gear.pair_why(bis, pick, 60)["within_reach"] is False
+    bis["sources"][0]["plan"] = {"recipe": {"selected": {"kind": "trainer"}}}
+    assert gear.pair_why(bis, pick, 60)["within_reach"] is True

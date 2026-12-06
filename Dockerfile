@@ -51,6 +51,7 @@ COPY data/game-items.json ./data/game-items.json
 COPY data/item-effects.json ./data/item-effects.json
 COPY data/level-weights.json ./data/level-weights.json
 COPY data/foreverdb ./data/foreverdb
+COPY data/wowhead-drops.json ./data/wowhead-drops.json
 COPY data/kb-reference.json.gz ./data/kb-reference.json.gz
 COPY data/kb ./data/kb
 COPY data/forever-reference.json ./data/forever-reference.json
@@ -97,6 +98,7 @@ COPY data/game-items.json ./data/game-items.json
 COPY data/item-effects.json ./data/item-effects.json
 COPY data/level-weights.json ./data/level-weights.json
 COPY data/foreverdb ./data/foreverdb
+COPY data/wowhead-drops.json ./data/wowhead-drops.json
 COPY data/kb-reference.json.gz ./data/kb-reference.json.gz
 COPY data/kb ./data/kb
 COPY data/forever-reference.json ./data/forever-reference.json

@@ -340,6 +340,8 @@ def with_game_items(polestar: dict, game: dict, fdb: dict) -> dict:
         for iid, routes in group.items():
             if iid in items and not sources.get(iid):
                 sources[iid] = routes
+    for iid, ss in list(sources.items()):
+        sources[iid] = client_gates(items[iid], ss)
     for iid, qid in quest_supplies.items():
         if iid in sources:
             permanent = [s for s in sources[iid] if s.get("quest") != qid]
@@ -358,6 +360,56 @@ def with_game_items(polestar: dict, game: dict, fdb: dict) -> dict:
     return {**polestar, "items": items, "names": names, "sources": sources, "quests": quests,
             "era_only": era_only, "item_stats": {k: v for k, v in (game.get("source") or {}).items() if k != "tables"},
             "foreverdb": fdb_meta}
+
+
+# Warsong Gulch's reputation by side. The client gates its gear with
+# MinFactionID 0 (each side reads its own): all 127 such items in ItemSparse
+# 1.60.1.71309 are sold by Kelm Hargunth or Illiyana Moonblaze, the two Warsong
+# quartermasters (ForeverDB's vendors).
+WSG_REPUTATION = {1: 890, 2: 889}
+
+
+def client_gates(info: dict, srcs: list[dict]) -> list[dict]:
+    """An item's sources with the gates the client puts on it
+    (data/game-items.json `rep`, `pvp_rank`): ForeverDB lists most battleground
+    and Darkspear gear as a bare vendor (Raider Gauntlets, Legionnaire's
+    Band), which then read as a buy. Its quartermaster becomes that gate's.
+    A vendor of the PvP rule's (Captain Dirgehammer's Premier gear) whose rank
+    no source has gets a rank nobody knows: a gate, never a plain buy."""
+    vendors = [s for s in srcs if s.get("kind") == "vendor"]
+    if not vendors:
+        return srcs
+    out = list(srcs)
+    rep = info.get("rep")
+    if rep:
+        fid, std = rep
+        standing = STANDING_NAMES.get(std + 1)
+        if fid:
+            fids = [fid]
+        else:
+            fids = [WSG_REPUTATION[info["side"]]] if info.get("side") in WSG_REPUTATION else \
+                list(WSG_REPUTATION.values())
+        have = {str(s.get("faction")) for s in srcs if s.get("kind") == "reputation"}
+        for f in fids:
+            fac = forever.faction(f) or {}
+            if str(f) in have:
+                out = [{**s, "standing": standing} if s.get("kind") == "reputation" and str(s.get("faction")) == str(f)
+                       else s for s in out]
+                continue
+            out.append({"via": "client", "kind": "reputation", "faction": f, "faction_name": fac.get("name"),
+                        "standing": standing, "side": fac.get("side")})
+        # The quartermaster sells for that reputation (is_pvp, reputation_id):
+        # Warsong's own side's when the item is both sides'.
+        out = [{**s, "reputation": fids[0] if len(fids) == 1 else WSG_REPUTATION.get(_SIDE.get(s.get("side")), fids[0])}
+               if s.get("kind") == "vendor" and not s.get("reputation") else s for s in out]
+    if not any(s.get("kind") == "pvp" for s in out):
+        rank = info.get("pvp_rank")
+        if rank is None and not rep and not any(s.get("reputation") for s in vendors) and any(
+                str(s.get("npc")) in (_rule_value(PVP_RULE).get("vendors") or {}) for s in vendors):
+            rank = 0  # a rank no data names
+        if rank is not None:
+            out.append({"via": "client", "kind": "pvp", "rank": rank or None})
+    return out
 
 
 def _forever_quest(qid: str, side, races, classes, rewards, choices) -> dict:
@@ -391,6 +443,11 @@ def foreverdb_sources(items: dict, quests: dict, gear_quests: dict, data: dict |
         raw = []
         gate = next((x.get("faction") for x in e.get("sources") or [] if x.get("kind") == "reputation"), None)
         sided, gate_side = side_of_gate(e.get("sources") or [])
+        if not sided and not any(x.get("side") for x in e.get("sources") or [] if x.get("kind") == "vendor"):
+            # No vendor side to keep: Classic's reputation is the only word on
+            # the side (Don Julio's Band, Stormpike's Thanthaldis Snowgleam,
+            # was offered to the Horde, 2026-12-07).
+            sided, gate_side = side_of_gate(e.get("sources") or [], ("f", "s", "k"))
         for x in sorted(e.get("sources") or [], key=lambda x: LABEL_ORDER.get(x.get("label"), 9)):
             k, base = x.get("kind"), {"via": "foreverdb", "label": x.get("label")}
             if k == "quest":
@@ -469,12 +526,12 @@ def foreverdb_sources(items: dict, quests: dict, gear_quests: dict, data: dict |
                 raw.append({**base, "kind": "container", "name": x.get("name"), "item": x.get("item"),
                             "object": k == "object", "pct": x.get("pct")})
         if raw:
-            out[iid] = raw
+            out[iid] = datamined_over(iid, raw)
     src = data.get("source") or {}
     return out, {k: src.get(k) for k in ("name", "url", "build", "data_version")}
 
 
-def side_of_gate(srcs: list[dict]) -> tuple[bool, str | None]:
+def side_of_gate(srcs: list[dict], labels: tuple = ("f", "s")) -> tuple[bool, str | None]:
     """(known, the side of the reputation an item's ForeverDB sources ask
     for: Alliance, Horde or None for a neutral one) from the client's
     Faction table (forever.faction). Not known when there is no reputation, one
@@ -488,8 +545,9 @@ def side_of_gate(srcs: list[dict]) -> tuple[bool, str | None]:
     Bay's are too, neutral towns. Only a reputation Forever's own data
     names (f, s) decides: Classic's names one side's faction for gear both
     quartermasters sell (Rune of Duty: Warsong Outriders, seen sold by
-    Silverwing's Illiyana Moonblaze)."""
-    reps = [x.get("faction") for x in srcs if x.get("kind") == "reputation" and x.get("label") in ("f", "s")]
+    Silverwing's Illiyana Moonblaze). `labels` widens that when no vendor
+    has a side of its own."""
+    reps = [x.get("faction") for x in srcs if x.get("kind") == "reputation" and x.get("label") in labels]
     known = [forever.faction(f) for f in reps]
     if not reps or any(f is None for f in known) or len({f.get("side") for f in known}) != 1:
         return False, None
@@ -504,6 +562,78 @@ def _vendor_side(srcs: list[dict]) -> str | None:
 
 
 _SOURCES: list = []
+_DATAMINED: list = []
+DATAMINED_FILES = (_HERE.parent / "data" / "wowhead-drops.json", _HERE.parents[1] / "data" / "wowhead-drops.json")
+
+
+def datamined_drops() -> dict:
+    """data/wowhead-drops.json (tools/wowhead_drops/): {item: {boss, pct}},
+    Wowhead Forever's datamined "Dropped by", read once; {} without it."""
+    with _WLOCK:
+        if not _DATAMINED:
+            got: dict = {}
+            for p in DATAMINED_FILES:
+                try:
+                    d = json.loads(p.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                if isinstance(d, dict) and d.get("schema") == 1:
+                    got = d.get("items") or {}
+                    break
+            _DATAMINED.append(got)
+        return _DATAMINED[0]
+
+
+def datamined_over(iid: str, raw: list[dict]) -> list[dict]:
+    """An item's ForeverDB sources with its observed boss drops (label s)
+    under Wowhead Forever's datamined "Dropped by": datamined outranks
+    observed in the KB's authority order (docs/kb.md), and ForeverDB's
+    counts of 12 to 40 kills credit loot to the wrong boss (Fang of
+    Magmatus to Infurnus in the Hall of Thanes, Mograine's Might to
+    Whitemane, whose kill ends their shared encounter, Deadmines trash
+    loot to whichever boss died next). A sighting of Wowhead's creature
+    takes Wowhead's rate; when none names it, Wowhead's creature replaces
+    the sightings of that instance. Either way ForeverDB's sighting stays
+    as `observed` (boss, rate, kills: the sample size) when it says
+    otherwise. Items Wowhead names no one creature for are left as they are."""
+    wh = datamined_drops().get(str(iid))
+    seen = [s for s in raw if s.get("kind") == "drop" and s.get("label") == "s" and s.get("npc_name")
+            and s.get("instance_map") is not None]
+    if not wh or not seen:
+        return raw
+
+    def observed(s: dict) -> dict:
+        return {"boss": s["npc_name"], "pct": s.get("pct"), "kills": s.get("kills")}
+
+    hit = next((s for s in seen if s["npc_name"] == wh["boss"]), None)
+    ids = {id(x) for x in seen}
+    # Wowhead's creature already a creature source (Stonemason Cloak: Defias
+    # Miner, which ForeverDB credits to Rhahk'Zor too): that source takes
+    # the rate, per kill like Wowhead's, and the instance's sightings fold in.
+    mob = None if hit else next((s for s in raw if s.get("kind") == "drop" and id(s) not in ids
+                                 and s.get("npc_name") == wh["boss"] and not s.get("world")), None)
+    out = []
+    for s in raw:
+        if s is mob:
+            mine = [x for x in seen if x.get("instance_map") == seen[0]["instance_map"]]
+            out.append({**s, "pct": wh.get("pct"), "datamined": True, "observed": [observed(x) for x in mine]})
+        elif mob is not None and id(s) in ids and s.get("instance_map") == seen[0]["instance_map"]:
+            continue
+        elif s is hit:
+            same = s.get("pct") == wh.get("pct")
+            out.append({**s, "pct": wh.get("pct"), "kills": None, "datamined": True,
+                        **({} if same else {"observed": [observed(s)]})})
+        elif hit is None and s is seen[0]:
+            # The instance's first sighting carries Wowhead's creature, the
+            # others of that instance fold into its `observed`.
+            mine = [x for x in seen if x.get("instance_map") == s["instance_map"]]
+            out.append({**s, "npc": None, "npc_name": wh["boss"], "pct": wh.get("pct"), "kills": None,
+                        "datamined": True, "observed": [observed(x) for x in mine]})
+        elif hit is None and id(s) in ids and s.get("instance_map") == seen[0]["instance_map"]:
+            continue
+        else:
+            out.append(s)
+    return out
 
 
 def sources_data() -> dict | None:
@@ -1627,12 +1757,23 @@ def _basis(s: dict) -> dict:
         return {"via": "forever-db", "basis": "forever-db loot table", **placement}
     if s.get("via") == "client-recipe":
         return {"via": "client-recipe", "basis": "Forever client recipe"}
+    if s.get("via") == "client":
+        return {"via": "client", "basis": "Forever client item data"}
     if s.get("via") == "polestar-guide":
         return {"via": s["via"], "basis": "Polestar's Library Books guide"}
     if s.get("via") == "polestar-recording":
         return {"via": s["via"], "basis": "seen in Polestar recordings", "voters": s["voters"], **placement}
     if s.get("via") != "foreverdb":
         return {}
+    if s.get("datamined"):
+        # Wowhead Forever's datamined boss and rate (datamined_over), with
+        # ForeverDB's sighting when it differs, its kills the sample size.
+        o = s.get("observed") or []
+        seen = "; ".join(f"{x['boss']}" + (f" {x['pct']}%" if x.get("pct") is not None else "")
+                         + (f" over {x['kills']} kills" if x.get("kills") else "") for x in o)
+        return {"via": "wowhead-forever",
+                "basis": "Wowhead Forever (datamined)" + (f"; ForeverDB.net saw {seen}" if seen else ""),
+                **({"observed": o} if o else {})}
     out = {"via": "foreverdb", "label": s.get("label"), "basis": BASIS.get(s.get("label") or "")}
     if s.get("reviewed"):
         out["basis"] = "earlier ForeverDB.net sighting, independently corroborated"
@@ -2930,7 +3071,17 @@ def pair_why(bis: dict | None, pick: dict | None, level: int) -> dict | None:
     is worn (the BiS row then says what it would take)."""
     if not bis or bis.get("worn") or pick is None:
         return None
-    blocked = bool((bis.get("cost") or {}).get("short_copper")) or bis.get("effort") in ("hard", "long shot")
+    # A craft whose pattern sits behind a reputation (crafting.pattern_gate) is
+    # no reach until that standing is had (Plans: Blackfury, 2026-12-07).
+    def gated_pattern(s: dict) -> bool:
+        rs = (s.get("plan") or {}).get("recipe")
+        return isinstance(rs, dict) and bool((rs.get("selected") or {}).get("reputation"))
+
+    srcs = bis.get("sources") or ()
+    craft_plan = bool(srcs) and all(s.get("kind") == "craft" and not s.get("can_make") and gated_pattern(s)
+                                    for s in srcs)
+    blocked = bool((bis.get("cost") or {}).get("short_copper")) or bis.get("effort") in ("hard", "long shot") \
+        or craft_plan
     if needs_partner(pick):
         mate = pick["with"].get("name") or f"item {pick['with'].get('item_id')}"
         return {"item_id": pick["item_id"], "name": pick.get("name"), "same": _same_item(bis, pick),
@@ -3414,6 +3565,8 @@ def source_text(s: dict, short: bool = False) -> str:
     if s["kind"] == "reputation":
         return f"reputation: {s.get('name') or 'a faction'} {s.get('standing') or ''}".rstrip() + rep_words(s) + tail
     if s["kind"] == "pvp":
+        if s.get("rank") is None:
+            return f"PvP: a rank reward, the rank isn't in the data (Wowhead Forever's tooltip has it){tail}"
         return f"PvP: rank {s.get('rank')} reward{pvp_words(s)}{tail}"
     if s["kind"] == "container":
         what = "object" if s.get("object") else "container"
@@ -3953,7 +4106,10 @@ def instance_loot(ref: Reference, sheet: dict, *, level: int, spec: str | None =
                 if a.get("instance") != "dungeon":
                     continue
                 d = by_area.setdefault(str(s["zone"]), {"drops": [], "quests": []})
-                drop = {"boss": s.get("npc_name") if s.get("npc") else None, "npc_id": s.get("npc") or None,
+                # A boss ForeverDB names without its creature id (Infurnus,
+                # Durgen Dirgehammer in the Hall of Thanes) is still that boss.
+                drop = {"boss": s.get("npc_name"), "npc_id": s.get("npc") or None,
+                        **({"datamined": True} if s.get("datamined") else {}),
                         "chance_pct": s.get("pct"), **({"kills": s["kills"]} if s.get("kills") else {}),
                         "wing": (_wing_area(a, s.get("npc")) or {}).get("name") or s.get("zone_name") or a.get("name")}
                 if summon:

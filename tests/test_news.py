@@ -40,8 +40,9 @@ def ev_item(n, name, starts=None, window=None, levels=(60, 60), prep=(), date_="
 
 ONYXIA_PREP = [{"kind": "attunement", "what": "the attunement", "faction": "Alliance", "quest_id": 4182,
                 "statements": ["dungeons:KB-04:3"]},
-               {"kind": "attunement", "what": "the attunement", "faction": "Horde", "quest_id": 4903,
-                "statements": ["dungeons:KB-04:4"]}]
+               {"kind": "attunement", "what": "the attunement", "faction": "Horde", "quest_id": 98325,
+                "where": "Warlord Goretooth in Kargath (Badlands)", "statements": ["dungeons:KB-04:4"]}]
+GORETOOTH = ONYXIA_PREP[1]["where"]
 WEEK = {"digest": {"week": "2026-11-19", "from": "2026-11-12", "items": [
     {**SRC, "id": "d:1", "category": "class", "title": "Shield Slam hits harder", "text": "Shield Slam +10%.",
      "date": "2026-11-17", "classes": ["WARRIOR"], "roles": ["tank"], "levels": [40, 60]},
@@ -364,7 +365,10 @@ def test_an_event_three_weeks_away_preps_a_level_60_and_not_a_level_20(weeks):
     assert g["where"] == "Dragonkin Menace in Burning Steppes" and g["action"].startswith("Pick up Dragonkin Menace")
     assert "Drakefire Amulet" in g["detail"] and g["blocker"] is None
     horde = news.prep_gaps({**TANK60, "faction": "Horde"}, today=TODAY)
-    assert [x["quest"]["name"] for x in horde] == ["Warlord's Command"]
+    assert [x["quest"]["name"] for x in horde] == ["Blood and Thunder"]
+    # The giver's place the KB names, not the zone the game files the quest under.
+    assert horde[0]["where"] == f"Blood and Thunder from {GORETOOTH}"
+    assert horde[0]["action"] == f"Pick up Blood and Thunder from {GORETOOTH}."
     assert news.prep_gaps(LOW20, today=TODAY) == []
     # A level-52 can start: the raid's level is what blocks it.
     mid = news.prep_gaps({**TANK60, "level": 52}, today=TODAY)

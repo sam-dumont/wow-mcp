@@ -32,6 +32,7 @@ Three kinds of number, each with its source:
 3. **Not counted**: everything else with an effect, by reason.
 
     uv run python tools/item_effects/export.py --sim DIR --dbcache PATH   # hours
+    uv run python tools/item_effects/export.py --charges                  # charges only, no sim
     uv run python tools/item_effects/export.py --check                    # offline, seconds
 
 **When it runs.** Never with a release: the file is committed and the
@@ -200,8 +201,16 @@ class Tables:
                 kind = "equip_proc"
             else:
                 continue
-            out.append({"kind": kind, "spell": i(sid), "cooldown_s": max(i(e["CoolDownMSec"]), 0) / 1000})
+            out.append({"kind": kind, "spell": i(sid), "cooldown_s": max(i(e["CoolDownMSec"]), 0) / 1000,
+                        **charges(e)})
         return out
+
+
+def charges(e: dict) -> dict:
+    """An effect's uses for the item's whole life, from ItemEffect.Charges: 3 on the Manual Crowd
+    Pummeler (the item stays, spent), -1 an item used up on its last use; 0 is unlimited."""
+    n = abs(i(e.get("Charges")))
+    return {"charges": n} if n else {}
 
 
 def buff_stats(auras: list[tuple[int, int, float, int]]) -> dict[str, float]:
@@ -557,7 +566,8 @@ def build_doc(items: dict, tb: Tables, wsdb: dict, probe: dict, main: dict, spre
                        "simulated": bool(p.get("registered"))}
         if measured.get(iid):
             entry["measured"] = dict(sorted(measured[iid].items()))
-        formula = [x for k in kinds if (x := facts(tb, k, wsdb))]
+        formula = [x | ({"charges": k["charges"]} if k.get("charges") else {})
+                   for k in kinds if (x := facts(tb, k, wsdb))]
         if formula:
             entry["facts"] = formula
         if not entry.get("measured") and not formula:
@@ -585,7 +595,8 @@ def build_doc(items: dict, tb: Tables, wsdb: dict, probe: dict, main: dict, spre
                  "(wowstats.itemeffects). tools/item_effects/export.py; credits in THIRD_PARTY.md.",
         "source": {
             "simulator": {"repo": "wowsims/forever", "commit": pin(), "licence": "MIT"},
-            "client": {"build": build, "tables": list(CLIENT_TABLES), "hotfix_cache": True},
+            "client": {"build": build, "tables": list(CLIENT_TABLES), "hotfix_cache": True,
+                       "charges": sum(1 for e in out_items.values() for k in e["effects"] if k.get("charges"))},
             "settings": {"iterations": ITERATIONS, "seed": SEED, "labeled_rands": True, "level": 60,
                          "encounter": "each spec suite's: single target, 180 s, level 63 boss unless the "
                                       "preset sets its own",
@@ -599,6 +610,39 @@ def build_doc(items: dict, tb: Tables, wsdb: dict, probe: dict, main: dict, spre
         "specs": specs,
         "items": out_items,
     }
+
+
+USE_FACTS = ("stat_on_use", "mana_on_use", "health_on_use")
+
+
+def refresh_charges(doc: dict, item_effect: list[dict], x_effect: list[dict]) -> int:
+    """Each stored effect's charges (charges()) from ItemEffect and ItemXItemEffect rows at the
+    file's build, the simulated values untouched: what `--charges` writes without a rerun.
+    An on-use fact takes its item's on-use charges. -> effects with charges."""
+    ie = {r["ID"]: r for r in item_effect}
+    by_item: dict[str, list[dict]] = collections.defaultdict(list)
+    for r in x_effect:
+        if e := ie.get(r["ItemEffectID"]):
+            by_item[r["ItemID"]].append(e)
+    trig = {"use": ON_USE, "hit": ON_HIT, "equip_proc": ON_EQUIP}
+    n = 0
+    for iid, entry in doc["items"].items():
+        use = set()
+        for k in entry.get("effects") or []:
+            k.pop("charges", None)
+            row = next((e for e in by_item.get(iid, []) if i(e["SpellID"]) == k["spell"]
+                        and e["TriggerType"] == trig[k["kind"]]), None)
+            if row and (c := charges(row)):
+                k.update(c)
+                n += 1
+            if k["kind"] == "use":
+                use.add(k.get("charges", 0))
+        for x in entry.get("facts") or []:
+            x.pop("charges", None)
+            if x["type"] in USE_FACTS and len(use) == 1 and (c := next(iter(use))):
+                x["charges"] = c
+    doc["source"]["client"]["charges"] = n
+    return n
 
 
 def dump(doc: dict) -> str:
@@ -648,6 +692,9 @@ def check(path: Path = OUT) -> list[str]:
                     bad.append(f"{iid} {spec} {hand}: {m['value']}, its raw gap gives {rounded(v, step)}")
         if not e.get("measured") and not e.get("facts") and not e.get("not_counted"):
             bad.append(f"{iid}: neither measured, nor facts, nor a reason it is not counted")
+        for x in [*(e.get("effects") or []), *(e.get("facts") or [])]:
+            if "charges" in x and not (isinstance(x["charges"], int) and x["charges"] > 0):
+                bad.append(f"{iid}: charges {x['charges']!r}, a count of uses is a positive whole number")
         for x in e.get("facts") or []:
             if x["type"] not in ("stat_on_use", "mana_on_use", "health_on_use", "when_struck"):
                 bad.append(f"{iid}: unknown fact type {x['type']}")
@@ -662,7 +709,21 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--reuse", action="store_true", help="read the raw sim outputs in --work instead of simming")
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--check", action="store_true", help="check the committed file, offline, and say what moved")
+    ap.add_argument("--charges", action="store_true",
+                    help="refresh only the effects' charges (ItemEffect.Charges) at the file's build, no sim")
     a = ap.parse_args(argv)
+    if a.charges:
+        doc = json.loads(a.out.read_text(encoding="utf-8"))
+        build = doc["source"]["client"]["build"]
+        t = {name: gi.wago(name, build) for name in ("ItemEffect", "ItemXItemEffect")}
+        if a.dbcache and str(gi.hotfix_rows(a.dbcache)[0]) == build.rsplit(".", 1)[-1]:
+            for name, rows in gi.hotfix_effects(a.dbcache).items():
+                if name in t:
+                    t[name] = gi.with_hotfixes(t[name], rows)
+        n = refresh_charges(doc, t["ItemEffect"], t["ItemXItemEffect"])
+        a.out.write_text(dump(doc), encoding="utf-8")
+        print(f"{a.out}: {n} effects with charges, build {build}")
+        return 0
     if a.check:
         bad = check(a.out)
         for b in bad:

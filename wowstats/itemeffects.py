@@ -93,9 +93,13 @@ def for_items() -> dict[str, dict]:
     for iid, e in d["items"].items():
         m = {spec: {"stat": stat[spec], **{h: x["value"] for h, x in hands.items()}}
              for spec, hands in (e.get("measured") or {}).items() if spec in stat}
-        use = any(k.get("kind") == "use" for k in e.get("effects") or [])
+        kinds = e.get("effects") or []
+        use = any(k.get("kind") == "use" for k in kinds)
+        # every effect a charged on-use one: the simulator's value is that use every cooldown
+        charged = min(k["charges"] for k in kinds) if kinds and all(
+            k.get("kind") == "use" and k.get("charges") for k in kinds) else 0
         out[iid] = {k: v for k, v in (("m", m), ("facts", e.get("facts")), ("not_counted", e.get("not_counted")),
-                                      ("use", use)) if v}
+                                      ("use", use), ("charges", charged)) if v}
     return out
 
 
@@ -153,6 +157,12 @@ def proc_rate(chance: float, hits_per_s: float, icd_s: float) -> float:
     return 1 / (1 / (chance * hits_per_s) + icd_s)
 
 
+def spent(charges: int) -> str:
+    """Why a charged on-use effect is no part of a lasting score."""
+    return (f"{charges} charge{'s' if charges != 1 else ''}: {charges} use{'s' if charges != 1 else ''} "
+            "in the item's life, not a cooldown")
+
+
 def _hand(spec_m: dict | None, as_offhand: bool) -> float | None:
     if not spec_m:
         return None
@@ -169,6 +179,11 @@ def value(eff: dict | None, spec: str | None, as_offhand: bool, fights: dict | N
     missing: list[str] = []
     m = (eff.get("m") or {}).get(spec)
     measured = _hand(m, as_offhand)
+    if eff.get("charges"):
+        # The Manual Crowd Pummeler's haste is 3 uses in the item's life (ItemEffect.Charges), not a
+        # use every 3 minutes: the simulator's 180 s fight can't tell the two apart.
+        missing.append(spent(eff["charges"]))
+        measured = None
     simulated = measured is not None  # the simulator values this spec's offensive stats, whatever the sign
     if measured is not None and measured < 0:
         # A loss in the simulator is never subtracted (the Forever Leveling BiS addon's table holds no
@@ -189,7 +204,9 @@ def value(eff: dict | None, spec: str | None, as_offhand: bool, fights: dict | N
 
     for x in eff.get("facts") or []:
         t = x["type"]
-        if x.get("not_counted"):
+        if x.get("charges"):
+            missing.append(spent(x["charges"]))
+        elif x.get("not_counted"):
             missing.append(x["not_counted"])
         elif t == "stat_on_use":
             add(x["stats"], uptime(x["duration_s"], x["cooldown_s"]))

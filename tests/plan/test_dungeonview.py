@@ -121,9 +121,11 @@ def test_verdicts_weigh_more_than_xp(priest):
     # Its drops decide, not its XP: a loop for gear when a clear is expected to bring HIGH_GAIN_SHARE of what
     # the priest wears, else only with a group. Which side it falls on moves with ForeverDB.net's drop rates
     # (2.4 points a clear on 2026-12-03's data, 6.8 on 12-04's), so it is read from the panel's own figure.
+    # The verdict counts only the drops worth farming on this run (gear.action_source), a part of the
+    # panel's known_gain_per_clear: a loop needs that figure over the line, under it never loops.
     loop = bfd["gain"]["known_gain_per_clear"] >= priest["gear_score"] * V.HIGH_GAIN_SHARE / 100
-    assert (bfd["verdict"], bfd["value"]) == (("worth a loop for gear", "high") if loop
-                                              else ("only if a group is going", "some"))
+    assert (bfd["verdict"], bfd["value"]) in (("worth a loop for gear", "high"), ("only if a group is going", "some"))
+    assert loop or bfd["verdict"] != "worth a loop for gear"
     assert "missing drop upgrade" in bfd["why"]
     # Nothing left: the plain "done".
     g = copy.deepcopy(priest)
@@ -142,7 +144,8 @@ def test_hunter_low_level_dwarf_hunter(hunter):
     # Below every dungeon: the first ones that open for his side.
     assert len(blocks) == V.NEXT_UP and all(b["state"] == "soon" and b["opens_at"] for b in blocks)
     assert "Ragefire Chasm" not in by_name(v)  # the Horde's city dungeon
-    assert all(b["verdict"].startswith(f"opens at {b['min']}") for b in blocks)
+    assert all(b["verdict"].startswith(V.opens_words(V.areas()[str(b["area_id"])], b["min"])) for b in blocks)
+    assert not any("opens at" in b["verdict"] or "not open" in b["verdict"] for b in blocks)
     # One that players go to later than it opens says when, and he levels to that.
     for b in blocks:
         go = b["levels"]["ideal"]["from_level"] if b["levels"]["ideal"] else b["min"]
@@ -238,7 +241,7 @@ def test_forevers_new_dungeons_come_from_the_client(priest):
     assert "underwater" in d["entrance"]["prep"]
     go = vsguide.from_level(V.areas()[str(d["area_id"])])
     assert d["next"] == {"do": "level", "level": go, "to_go": go - 32, "meanwhile": None}
-    assert d["levels"]["can_enter"] == lo and f"opens at {lo}" in d["levels"]["text"]
+    assert d["levels"]["can_enter"] == lo and f"Group Finder from {lo}" in d["levels"]["text"]
     # Every dungeon of the KB's list is the client's now: no "kb:" row left.
     assert V.kb_areas() == {}
 
@@ -450,7 +453,7 @@ def test_a_dungeon_without_loot_data_lists_the_notes_drops(priest, monkeypatch):
     # 6 since 2026-11-24: Briny Sash, known by its ID, is judged on the game's
     # own stats now (a healer's sash), not the notes' words.
     assert b["kb_fit"] == 6
-    assert b["verdict"].startswith(f"opens at {b['min']}") and b["value"] == "some"
+    assert b["verdict"].startswith(f"Group Finder from {b['min']}") and b["value"] == "some"
     assert b["why"] == "waiting there: 6 drops made for you"
     # The sealed page keeps the list (wowstats.redact).
     z = redact.zogzog("dungeons", {"dungeons": [b]})["dungeons"][0]
@@ -659,7 +662,8 @@ def test_a_dungeon_open_before_players_go_waits_for_them(priest):
         checked += 1
         go = vsguide.from_level(a)
         assert not b["fits_now"] and b["verdict"] == f"from level {go}", a["name"]
-        assert f"opens at {enter}" in b["why"] and f"players usually go from {go}" in b["why"], b["why"]
+        assert b["why"].startswith(f"Group Finder from {enter}, " if "can_enter" in a else f"recommended {enter}-")
+        assert f"players usually go from {go}" in b["why"], b["why"]
         assert b["next"] == {**b["next"], "do": "level", "level": go}
         assert b["levels"]["can_enter"] == enter and b["levels"]["ideal"]["from_level"] == go
     assert checked
@@ -684,8 +688,38 @@ def test_the_levels_line_names_each_level_or_says_unknown():
     a = {"levels": [17, 26], "levels_from": "client", "can_enter": 17,
          "ideal": {"from": 20.3, "p25": 20.26, "p90": 33.66, "people": 115}}
     out = vsguide.levels(a)
-    assert out["text"].startswith("opens at 17, recommended 17-26, players usually go from 21 (")
+    assert out["text"].startswith("Group Finder from 17, recommended 17-26, players usually go from 21 (")
     assert out["recommended"]["from"] == "group_finder" and out["ideal"]["people"] == 115
     none = vsguide.levels({**a, "ideal": None})
     assert none["ideal"] is None and "unknown" in none["text"]
+    # The Group Finder's level isn't the door: a run of the character's under it says the door is open.
+    ran = vsguide.levels(a, [a["can_enter"] - 2, a["can_enter"] + 1])
+    assert ran["ran_below_at"] == a["can_enter"] - 2 and f"you ran it at {a['can_enter'] - 2}" in ran["text"]
+    assert "ran_below_at" not in vsguide.levels(a, [a["can_enter"]])
+    assert vsguide.levels({"levels": [17, 26]})["text"].startswith("recommended 17-26")
     assert vsguide.floor({**a, "ideal": None}) == 17.0
+
+
+@pytest.mark.parametrize("side", ["Alliance", "Horde"])
+def test_a_way_in_inside_the_other_sides_capital_is_never_listed(priest, side):
+    """The Hall of Thanes' way in is under Ironforge: a level 10 Horde troll
+    was sent there first, 21 minutes of travel through an enemy city
+    (demo validation, 2026-12-07). A dungeon whose entrance stands in the
+    other side's capital is the other side's, like Ragefire Chasm is."""
+    from wowstats.classguide import CAPITALS
+
+    places, known = V._places(), V.known_areas()
+    letter = side[0]
+    theirs = {aid for aid, a in known.items()
+              if (e := (places.get("entrances") or {}).get(str(a.get("map"))))
+              and CAPITALS.get((e.get(letter) or e).get("zone"), letter) != letter}
+    assert theirs, "no dungeon entrance stands in a capital"
+    inp = copy.deepcopy(priest)
+    inp["who"] = {**(inp.get("who") or {}), "faction": side}
+    for aid in theirs:
+        assert V.enemy_city(places, known[aid], side) and V.other_sides(inp, known, aid), known[aid]["name"]
+        assert not V.enemy_city(places, known[aid], "Horde" if side == "Alliance" else "Alliance")
+    # A dungeon he has runs of stays listed: the runs prove he got in.
+    ran = {V.key(V.W.trip_name(t)) for t in inp.get("trips") or []}
+    listed = {b["name"] for b in V.build({**inp, "level": 15})["dungeons"]}
+    assert not listed & {known[aid]["name"] for aid in theirs if V.key(known[aid]["name"]) not in ran}

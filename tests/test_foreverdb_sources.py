@@ -137,9 +137,13 @@ def words(ref, item: int) -> list[str]:
 
 
 def test_every_source_says_where_and_how_sure(ref):
-    # Death Speaker Scepter: a boss drop players saw, with the kills it stands on.
-    assert any("Death Speaker Jargba" in w and "Razorfen Kraul" in w and "kills" in w and "seen in Forever" in w
-               for w in words(ref, 2816))
+    from wowstats import gear as G
+
+    # Death Speaker Scepter: a boss drop players saw, with the kills it stands on, under Wowhead
+    # Forever's datamined rate when it has one.
+    datamined = bool(G.datamined_drops().get("2816"))
+    assert any("Death Speaker Jargba" in w and "Razorfen Kraul" in w and "kills" in w
+               and ("Wowhead Forever" if datamined else "seen in Forever") in w for w in words(ref, 2816))
     # Kodo Brander: a quest reward.
     assert any(w.startswith("quest") and "Gizelton Caravan" in w for w in words(ref, 15692))
     # Earthen Rod: Classic's data, said so.
@@ -211,3 +215,66 @@ def test_the_gate_refuses_churn_and_instructions(tmp_path, monkeypatch):
     assert "fewer sources" in text
     assert "picks with a source went from" in text
     assert "instructions:" in text
+
+
+# --- Wowhead Forever's datamined drops over ForeverDB's small sightings
+
+
+def test_a_datamined_boss_outranks_an_observed_one(monkeypatch):
+    """Fang of Magmatus credited to Infurnus over 17 kills (demo validation,
+    2026-12-07): Wowhead Forever's datamined "Dropped by" names the boss and
+    the rate, and ForeverDB's sighting stays beside it with its kills."""
+    from wowstats import gear as G
+
+    monkeypatch.setattr(G, "_DATAMINED", [{"1": {"boss": "Magmatus", "pct": 35.39},
+                                           "2": {"boss": "Kam Deepfury", "pct": 33.32}}])
+
+    def drop(boss, pct, kills, npc=None):
+        return {"via": "foreverdb", "label": "s", "kind": "drop", "npc": npc, "npc_name": boss, "pct": pct,
+                "kills": kills, "instance_map": 9}
+
+    quest = {"via": "foreverdb", "label": "s", "kind": "quest", "quest": 5}
+    (got, q) = G.datamined_over("1", [drop("Infurnus", 47.06, 17), quest])
+    assert (got["npc_name"], got["pct"], got["npc"], got["kills"]) == ("Magmatus", 35.39, None, None)
+    assert got["observed"] == [{"boss": "Infurnus", "pct": 47.06, "kills": 17}] and q is quest
+    # A sighting of Wowhead's creature takes its rate and keeps its id; the other sighting stays.
+    two = G.datamined_over("2", [drop("Kam Deepfury", 30.0, 33, npc=1666), drop("Targorr the Dread", 3.03, 33)])
+    assert [(s["npc_name"], s.get("datamined")) for s in two] == [("Kam Deepfury", True), ("Targorr the Dread", None)]
+    assert two[0]["npc"] == 1666 and two[0]["observed"] == [{"boss": "Kam Deepfury", "pct": 30.0, "kills": 33}]
+    raw = [drop("Infurnus", 47.06, 17)]
+    assert G.datamined_over("3", raw) is raw  # nothing datamined: ForeverDB's as it is
+    b = G._basis(got)
+    assert b["via"] == "wowhead-forever" and "Infurnus 47.06% over 17 kills" in b["basis"]
+
+
+def test_the_gear_names_the_datamined_boss(ref):
+    """On the committed files: every ForeverDB sighting Wowhead Forever names
+    another boss for reads Wowhead's boss, ForeverDB's in `observed`."""
+    from wowstats import gear as G
+
+    wh = G.datamined_drops()
+    if not wh:
+        pytest.skip("no data/wowhead-drops.json")
+    fdb_items = json.loads(fdb.OUT.read_text(encoding="utf-8"))["items"]
+    differ = [iid for iid, row in wh.items() if iid in ref.data["sources"]
+              and any(s.get("kind") == "drop" and s.get("label") == "s" and s.get("boss")
+                      and s["boss"] != row["boss"] for s in fdb_items.get(iid, {}).get("sources") or [])]
+    assert differ
+    for iid in differ:
+        drops = [s for s in ref.data["sources"][iid] if s.get("datamined")]
+        assert len(drops) == 1 and drops[0]["npc_name"] == wh[iid]["boss"], iid
+        assert drops[0]["pct"] == wh[iid].get("pct") and drops[0].get("kills") is None, iid
+
+
+def test_a_boss_without_a_creature_id_keeps_its_name(ref):
+    """Infurnus and Durgen Dirgehammer have no creature id in ForeverDB's
+    loot: the dungeon list called their loot "trash" (demo validation,
+    2026-12-07). Every named boss drop keeps its name in instance_loot."""
+    from wowstats import gear as G
+
+    named = {int(iid) for iid, ss in ref.data["sources"].items()
+             for s in ss if s.get("kind") == "drop" and s.get("npc_name") and not s.get("npc")}
+    sheet = {"items": [], "class": "WARRIOR", "race": "Orc", "faction": "Horde", "spec": "Arms", "professions": []}
+    rows = [r for items in G.instance_loot(ref, sheet, level=60).values() for r in items if r["item_id"] in named]
+    assert rows
+    assert all(d.get("boss") for r in rows for d in r["drops"]), [r["item_id"] for r in rows]

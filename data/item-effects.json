@@ -17,7 +17,8 @@
     "SpellDuration",
     "SpellAuraOptions"
    ],
-   "hotfix_cache": true
+   "hotfix_cache": true,
+   "charges": 110
   },
   "settings": {
    "iterations": 12500,
@@ -3445,7 +3446,8 @@
     {
      "kind": "use",
      "spell": 1291896,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 30
     }
    ],
    "simulated": false,
@@ -4161,7 +4163,8 @@
     {
      "kind": "use",
      "spell": 682,
-     "cooldown_s": 60.0
+     "cooldown_s": 60.0,
+     "charges": 10
     }
    ],
    "simulated": false,
@@ -4401,7 +4404,8 @@
     {
      "kind": "use",
      "spell": 834,
-     "cooldown_s": 30.0
+     "cooldown_s": 30.0,
+     "charges": 10
     }
    ],
    "simulated": false,
@@ -4410,7 +4414,8 @@
      "type": "health_on_use",
      "health": 100.0,
      "how": "absorb",
-     "cooldown_s": 30.0
+     "cooldown_s": 30.0,
+     "charges": 10
     }
    ]
   },
@@ -4685,7 +4690,8 @@
     {
      "kind": "use",
      "spell": 835,
-     "cooldown_s": 30.0
+     "cooldown_s": 30.0,
+     "charges": 10
     }
    ],
    "simulated": false,
@@ -4745,7 +4751,8 @@
     {
      "kind": "use",
      "spell": 955,
-     "cooldown_s": 1800.0
+     "cooldown_s": 1800.0,
+     "charges": 3
     }
    ],
    "simulated": false,
@@ -5046,7 +5053,8 @@
     {
      "kind": "use",
      "spell": 1459,
-     "cooldown_s": 1800.0
+     "cooldown_s": 1800.0,
+     "charges": 10
     }
    ],
    "simulated": false,
@@ -5057,7 +5065,8 @@
       "int": 2.0
      },
      "duration_s": 3600.0,
-     "cooldown_s": 1800.0
+     "cooldown_s": 1800.0,
+     "charges": 10
     }
    ]
   },
@@ -7739,7 +7748,8 @@
     {
      "kind": "use",
      "spell": 18805,
-     "cooldown_s": 300.0
+     "cooldown_s": 300.0,
+     "charges": 10
     }
    ],
    "simulated": false,
@@ -7748,7 +7758,8 @@
      "type": "health_on_use",
      "health": 270.0,
      "how": "heal",
-     "cooldown_s": 300.0
+     "cooldown_s": 300.0,
+     "charges": 10
     }
    ]
   },
@@ -7782,7 +7793,8 @@
     {
      "kind": "use",
      "spell": 14253,
-     "cooldown_s": 300.0
+     "cooldown_s": 300.0,
+     "charges": 5
     }
    ],
    "simulated": false,
@@ -8204,7 +8216,8 @@
     {
      "kind": "use",
      "spell": 4975,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -8216,7 +8229,8 @@
     {
      "kind": "use",
      "spell": 4977,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -8228,7 +8242,8 @@
     {
      "kind": "use",
      "spell": 4978,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -8240,7 +8255,8 @@
     {
      "kind": "use",
      "spell": 4975,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -8264,7 +8280,8 @@
     {
      "kind": "hit",
      "spell": 2607,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -8656,7 +8673,8 @@
     {
      "kind": "use",
      "spell": 5720,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -8668,7 +8686,8 @@
     {
      "kind": "use",
      "spell": 5723,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -8711,7 +8730,8 @@
     {
      "kind": "use",
      "spell": 6298,
-     "cooldown_s": 1.0
+     "cooldown_s": 1.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -8723,7 +8743,8 @@
     {
      "kind": "use",
      "spell": 6262,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -8735,7 +8756,8 @@
     {
      "kind": "use",
      "spell": 6263,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -8771,7 +8793,8 @@
     {
      "kind": "use",
      "spell": 14134,
-     "cooldown_s": 300.0
+     "cooldown_s": 300.0,
+     "charges": 3
     }
    ],
    "simulated": false,
@@ -12564,7 +12587,8 @@
     {
      "kind": "use",
      "spell": 13494,
-     "cooldown_s": 180.0
+     "cooldown_s": 180.0,
+     "charges": 3
     }
    ],
    "simulated": true,
@@ -14751,7 +14775,8 @@
     {
      "kind": "use",
      "spell": 13237,
-     "cooldown_s": 600.0
+     "cooldown_s": 600.0,
+     "charges": 6
     }
    ],
    "simulated": false,
@@ -17656,7 +17681,8 @@
     {
      "kind": "use",
      "spell": 11654,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "hit",
@@ -18568,7 +18594,8 @@
     {
      "kind": "use",
      "spell": 1300763,
-     "cooldown_s": 30.0
+     "cooldown_s": 30.0,
+     "charges": 30
     }
    ],
    "simulated": false,
@@ -21191,7 +21218,8 @@
     {
      "kind": "use",
      "spell": 16197,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -37059,7 +37087,8 @@
     {
      "kind": "use",
      "spell": 23064,
-     "cooldown_s": 300.0
+     "cooldown_s": 300.0,
+     "charges": 10
     }
    ],
    "simulated": true,
@@ -37290,7 +37319,8 @@
      "type": "health_on_use",
      "health": 666.0,
      "how": "heal",
-     "cooldown_s": 300.0
+     "cooldown_s": 300.0,
+     "charges": 10
     }
    ]
   },
@@ -49110,7 +49140,8 @@
     {
      "kind": "use",
      "spell": 408824,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -49127,7 +49158,8 @@
     {
      "kind": "use",
      "spell": 409920,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -49144,7 +49176,8 @@
     {
      "kind": "use",
      "spell": 408824,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -49161,7 +49194,8 @@
     {
      "kind": "use",
      "spell": 408824,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -49178,7 +49212,8 @@
     {
      "kind": "use",
      "spell": 408824,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -49195,7 +49230,8 @@
     {
      "kind": "use",
      "spell": 408824,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -49212,7 +49248,8 @@
     {
      "kind": "use",
      "spell": 408824,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -49229,7 +49266,8 @@
     {
      "kind": "use",
      "spell": 408824,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -49246,7 +49284,8 @@
     {
      "kind": "use",
      "spell": 408824,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -49263,7 +49302,8 @@
     {
      "kind": "use",
      "spell": 408824,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -49280,7 +49320,8 @@
     {
      "kind": "use",
      "spell": 408824,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -49297,7 +49338,8 @@
     {
      "kind": "use",
      "spell": 408824,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -49314,7 +49356,8 @@
     {
      "kind": "use",
      "spell": 408824,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -49331,7 +49374,8 @@
     {
      "kind": "use",
      "spell": 408824,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -49348,7 +49392,8 @@
     {
      "kind": "use",
      "spell": 414825,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -49377,7 +49422,8 @@
     {
      "kind": "use",
      "spell": 408824,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -49406,7 +49452,8 @@
     {
      "kind": "use",
      "spell": 408824,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -49423,7 +49470,8 @@
     {
      "kind": "use",
      "spell": 421508,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -49440,7 +49488,8 @@
     {
      "kind": "use",
      "spell": 421508,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -49745,7 +49794,8 @@
     {
      "kind": "use",
      "spell": 423187,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -49772,7 +49822,8 @@
     {
      "kind": "use",
      "spell": 408824,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -49837,7 +49888,8 @@
     {
      "kind": "use",
      "spell": 421508,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -50058,7 +50110,8 @@
     {
      "kind": "use",
      "spell": 421508,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -50075,7 +50128,8 @@
     {
      "kind": "use",
      "spell": 408824,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -50788,7 +50842,8 @@
     {
      "kind": "use",
      "spell": 408824,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -51255,7 +51310,8 @@
     {
      "kind": "use",
      "spell": 408824,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -51308,7 +51364,8 @@
     {
      "kind": "use",
      "spell": 408824,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -53566,7 +53623,8 @@
     {
      "kind": "use",
      "spell": 1216340,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -53578,7 +53636,8 @@
     {
      "kind": "use",
      "spell": 1216356,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -53590,7 +53649,8 @@
     {
      "kind": "use",
      "spell": 1216327,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -53602,7 +53662,8 @@
     {
      "kind": "use",
      "spell": 1216349,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -53614,7 +53675,8 @@
     {
      "kind": "use",
      "spell": 1216350,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -53626,7 +53688,8 @@
     {
      "kind": "use",
      "spell": 1216357,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -53638,7 +53701,8 @@
     {
      "kind": "use",
      "spell": 1216354,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -53650,7 +53714,8 @@
     {
      "kind": "use",
      "spell": 1216355,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -53662,7 +53727,8 @@
     {
      "kind": "use",
      "spell": 1216360,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -53715,7 +53781,8 @@
     {
      "kind": "use",
      "spell": 1216390,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -53727,7 +53794,8 @@
     {
      "kind": "use",
      "spell": 1216389,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "hit",
@@ -53756,7 +53824,8 @@
     {
      "kind": "use",
      "spell": 1216387,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -53792,7 +53861,8 @@
     {
      "kind": "use",
      "spell": 1216386,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -53816,7 +53886,8 @@
     {
      "kind": "use",
      "spell": 1214884,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -53828,7 +53899,8 @@
     {
      "kind": "use",
      "spell": 1216385,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -53852,7 +53924,8 @@
     {
      "kind": "use",
      "spell": 1216384,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -53876,7 +53949,8 @@
     {
      "kind": "use",
      "spell": 1216383,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -53888,7 +53962,8 @@
     {
      "kind": "use",
      "spell": 1216382,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "hit",
@@ -53905,7 +53980,8 @@
     {
      "kind": "use",
      "spell": 1216381,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -53941,7 +54017,8 @@
     {
      "kind": "use",
      "spell": 1216380,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -53953,7 +54030,8 @@
     {
      "kind": "use",
      "spell": 1216319,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -53977,7 +54055,8 @@
     {
      "kind": "use",
      "spell": 1216379,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "hit",
@@ -53994,7 +54073,8 @@
     {
      "kind": "use",
      "spell": 1216378,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -54006,7 +54086,8 @@
     {
      "kind": "use",
      "spell": 1216377,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "hit",
@@ -54231,7 +54312,8 @@
     {
      "kind": "use",
      "spell": 1216376,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -54243,7 +54325,8 @@
     {
      "kind": "use",
      "spell": 1216375,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "equip_proc",
@@ -54296,7 +54379,8 @@
     {
      "kind": "use",
      "spell": 1216374,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -54308,7 +54392,8 @@
     {
      "kind": "use",
      "spell": 1216373,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -54320,7 +54405,8 @@
     {
      "kind": "use",
      "spell": 1216372,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -54332,7 +54418,8 @@
     {
      "kind": "use",
      "spell": 1216371,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -54344,7 +54431,8 @@
     {
      "kind": "use",
      "spell": 1216370,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -54356,7 +54444,8 @@
     {
      "kind": "use",
      "spell": 1216369,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -54368,7 +54457,8 @@
     {
      "kind": "use",
      "spell": 1216388,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -54380,7 +54470,8 @@
     {
      "kind": "use",
      "spell": 1216368,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -54392,7 +54483,8 @@
     {
      "kind": "use",
      "spell": 1216367,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -54609,7 +54701,8 @@
     {
      "kind": "use",
      "spell": 1216362,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -54621,7 +54714,8 @@
     {
      "kind": "use",
      "spell": 1216361,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -54633,7 +54727,8 @@
     {
      "kind": "use",
      "spell": 1216363,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -54645,7 +54740,8 @@
     {
      "kind": "use",
      "spell": 1216364,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -54657,7 +54753,8 @@
     {
      "kind": "use",
      "spell": 1216365,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -54669,7 +54766,8 @@
     {
      "kind": "use",
      "spell": 1216366,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -55597,7 +55695,8 @@
     {
      "kind": "use",
      "spell": 1232356,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -55609,7 +55708,8 @@
     {
      "kind": "use",
      "spell": 1232355,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -55621,7 +55721,8 @@
     {
      "kind": "use",
      "spell": 1232353,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -55633,7 +55734,8 @@
     {
      "kind": "use",
      "spell": 1232352,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -55645,7 +55747,8 @@
     {
      "kind": "use",
      "spell": 1232351,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -55657,7 +55760,8 @@
     {
      "kind": "use",
      "spell": 1232349,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,
@@ -56715,7 +56819,8 @@
     {
      "kind": "use",
      "spell": 1269268,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 8
     }
    ],
    "simulated": false,
@@ -56727,7 +56832,8 @@
     {
      "kind": "use",
      "spell": 4079,
-     "cooldown_s": 3600.0
+     "cooldown_s": 3600.0,
+     "charges": 3
     }
    ],
    "simulated": false,
@@ -56739,7 +56845,8 @@
     {
      "kind": "use",
      "spell": 12438,
-     "cooldown_s": 1800.0
+     "cooldown_s": 1800.0,
+     "charges": 3
     }
    ],
    "simulated": false,
@@ -56751,7 +56858,8 @@
     {
      "kind": "use",
      "spell": 23453,
-     "cooldown_s": 14400.0
+     "cooldown_s": 14400.0,
+     "charges": 3
     }
    ],
    "simulated": false,
@@ -56763,7 +56871,8 @@
     {
      "kind": "use",
      "spell": 23442,
-     "cooldown_s": 14400.0
+     "cooldown_s": 14400.0,
+     "charges": 3
     }
    ],
    "simulated": false,
@@ -56775,7 +56884,8 @@
     {
      "kind": "use",
      "spell": 1269339,
-     "cooldown_s": 14400.0
+     "cooldown_s": 14400.0,
+     "charges": 3
     }
    ],
    "simulated": false,
@@ -56799,7 +56909,8 @@
     {
      "kind": "use",
      "spell": 1225982,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 3
     }
    ],
    "simulated": false,
@@ -56811,7 +56922,8 @@
     {
      "kind": "use",
      "spell": 1226001,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 3
     }
    ],
    "simulated": false,
@@ -58551,7 +58663,8 @@
     {
      "kind": "use",
      "spell": 1292560,
-     "cooldown_s": 120.0
+     "cooldown_s": 120.0,
+     "charges": 20
     }
    ],
    "simulated": false,
@@ -59583,7 +59696,8 @@
     {
      "kind": "use",
      "spell": 1294234,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     },
     {
      "kind": "hit",
@@ -61606,7 +61720,8 @@
     {
      "kind": "use",
      "spell": 1302229,
-     "cooldown_s": 0.0
+     "cooldown_s": 0.0,
+     "charges": 1
     }
    ],
    "simulated": false,

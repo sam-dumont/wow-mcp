@@ -150,6 +150,10 @@ def test_the_profile_tells_net_spent_income_and_the_unexplained_part(a):
     assert g["trainer_price"]["paid_share_of_table"] == 0.8 and g["trainer_price"]["n"] == 1
     assert g["trainer_price"]["window_prices"] == 0
     assert "repairs" in g["cannot_see"] and "Classic's" in g["basis"]
+    # quest_money is the hand-ins between two purse readings, said so (a
+    # 10s total read as 32 quests' gold, demo validation 2026-12-07).
+    assert every["between"][0] is not None and every["between"][0] <= every["between"][1]
+    assert "not every quest" in g["basis"]
 
 
 def test_recent_is_the_newest_sessions_that_hold_five_hours():
