@@ -1,0 +1,54 @@
+"""What one publish pass reads and keeps (issue #540: wow-publish near its
+memory limit). A build of the bundles reads the auction scans once and works
+out each character's gear inputs once, like the server's rebuild
+(Views.build_scope, #544), however long it takes; and once the pass is done,
+the planner's inputs it gathered are let go, as the server's builder does
+(plan.prune). Made-up data only (tests.test_public_view's store)."""
+
+from __future__ import annotations
+
+import itertools
+import time
+
+from tests.test_publish import _publish, own_planner_inputs  # noqa: F401 - the fixture, used by name
+from wowstats import ahshared, plan, publish
+from wowstats.eventcache import FRESH_S
+from wowstats.views import Views
+
+
+def counting(monkeypatch):
+    """Each scan read and each gear-inputs computation, on a clock that moves
+    past the scans' freshness (eventcache.FRESH_S) at every look: a real
+    build takes minutes (240 s for the owner's on 2026-12-06), the fixture's
+    a second."""
+    reads, worked = [], []
+    price_rows, gear_inputs = ahshared.price_rows, Views._gear_inputs
+
+    def read(store, *a, **k):
+        reads.append(id(store))
+        return price_rows(store, *a, **k)
+
+    monkeypatch.setattr(ahshared, "price_rows", read)
+    monkeypatch.setattr(Views, "_gear_inputs", lambda self, c: worked.append((id(self), c)) or gear_inputs(self, c))
+    clock = itertools.count(time.monotonic(), FRESH_S + 1)
+    monkeypatch.setattr("wowstats.views.time.monotonic", lambda: next(clock))
+    return reads, worked
+
+
+def test_a_publish_reads_the_scans_once_and_each_characters_gear_inputs_once(tmp_path, monkeypatch):
+    reads, worked = counting(monkeypatch)
+    env, res, _, _ = _publish(tmp_path, monkeypatch, WOW_ITEMS="off")
+    assert res["built"]
+    # Once per view of the build (the public bundle's and the sealed one's
+    # each read through their own Views), never again within it.
+    assert reads and len(reads) == len(set(reads)), f"{len(reads)} reads of the scans by {len(set(reads))} views"
+    assert worked and len(worked) == len(set(worked)), worked
+    assert len({c for _, c in worked}) == res["chars"]
+
+
+def test_a_pass_lets_go_of_the_planner_inputs_it_gathered(tmp_path, monkeypatch):
+    env, res, _, _ = _publish(tmp_path, monkeypatch, WOW_ITEMS="off")
+    assert res["built"]
+    assert plan._CACHE, "the build gathered the planner's inputs (the Dungeons panel)"
+    publish.after_pass()
+    assert plan._CACHE == {}
