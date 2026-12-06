@@ -932,15 +932,17 @@ def lane_brief(run: dict | None, lid: str | None, data: dict | None = None, rule
 
 
 def lane_rules(rules: dict | None) -> dict | None:
-    """The rules in force as each lane reads them: every change, by its day
-    and effect (the effect states the numbers); the old -> new values and the
-    sources stay in the synthesis' full block. Every lane is a conversation of
+    """The rules in force, and those coming, as each lane reads them: every
+    change, by its day (in words for a coming one) and effect (the effect
+    states the numbers); the old -> new values and the sources stay in the
+    synthesis' full block. Every lane is a conversation of
     its own, so each carries them, and the list grows with every hotfix."""
     if not rules:
         return None
-    keep = ("date", "effect", "mode")
-    return {**{k: v for k, v in rules.items() if k != "rules"},
-            "rules": [{k: r[k] for k in keep if k in r} for r in rules.get("rules") or []]}
+    keep = ("date", "when", "effect", "mode")
+    return {**{k: v for k, v in rules.items() if k not in ("rules", "coming")},
+            **{part: [{k: r[k] for k in keep if k in r} for r in rules.get(part) or []]
+               for part in ("rules", "coming") if part == "rules" or rules.get(part)}}
 
 
 def lane_data(run: dict, lid: str, rules: bool = True) -> dict:

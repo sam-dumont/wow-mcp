@@ -38,7 +38,9 @@ MECHANICS = ("health", "healing", "mana", "damage", "enemy_damage", "enemy_healt
              "procs", "talents", "pets", "crowd_control", "honor", "reputation", "lockouts", "other")
 HOW = ("Balance changes in force for this character, newest first. Apply them to the advice: a number from a "
        "guide written before a change's date is outdated by it. When a recommendation depends on one, say which "
-       "and give its date. The full list: the rules_in_force tool.")
+       "and give its date. `coming`: changes announced for a later day, soonest first; each takes effect on its "
+       "date (`when`), so tell the player what changes and when, and keep advice for today on today's rules. "
+       "The full list: the rules_in_force tool.")
 
 # The effects are written from patch notes, by a model in the weekly pass:
 # the same note the KB's text answers carry (wowstats.mcp.tools.KB_TEXT_NOTE).
@@ -137,9 +139,21 @@ def _today(today: date | None) -> str:
     return (today or datetime.now(UTC).date()).isoformat()
 
 
-def row(r: dict) -> dict:
-    """A record as an answer shows it: short."""
+def when(day: str, today: date | None = None) -> str:
+    """A coming change's day in words, from the same clock: "from 7 Dec,
+    tomorrow", "from 12 Dec, in 6 days" (the year when it isn't this one)."""
+    t, d = date.fromisoformat(_today(today)), date.fromisoformat(day)
+    n = (d - t).days
+    said = f"from {d.day} {d:%b}" + (f" {d.year}" if d.year != t.year else "")
+    return said + (", tomorrow" if n == 1 else f", in {n} days" if n > 1 else "")
+
+
+def row(r: dict, today: date | None = None) -> dict:
+    """A record as an answer shows it: short. A coming one says its day in
+    words (`when`)."""
     out = {"date": r["date"], "effect": r["effect"]}
+    if r["date"] > _today(today):
+        out["when"] = when(r["date"], today)
     if r.get("old") and r.get("new"):
         out["change"] = f"{r['old']} -> {r['new']}"
     elif r.get("new"):
@@ -156,27 +170,42 @@ def in_force(w: dict, modes=MODES, today: date | None = None, rows: list[dict] |
     return [r for r in (records() if rows is None else rows) if r["date"] <= day and applies(r, w, modes)]
 
 
+def coming(w: dict, modes=MODES, today: date | None = None, rows: list[dict] | None = None) -> list[dict]:
+    """The announced records dated after today that apply to a character,
+    soonest first: every one, however far ahead. On its date a record is in
+    force instead (in_force), with no edit to the data."""
+    day = _today(today)
+    got = [r for r in (records() if rows is None else rows) if r["date"] > day and applies(r, w, modes)]
+    return sorted(got, key=lambda r: (r["date"], r["id"]))
+
+
 def block(cls=None, spec=None, level=None, modes=MODES, today: date | None = None) -> dict | None:
     """The compact block an advice answer carries: the changes in force for
-    this character in these modes, and what to do with them. None when the
-    data has none (no file, or nothing applies)."""
+    this character in these modes, the ones announced for a later day
+    (`coming`), and what to do with them. None when the data has none (no
+    file, or nothing applies)."""
     w = who(cls, spec, level)
-    got = in_force(w, modes, today)
-    if not got:
+    got, ahead = in_force(w, modes, today), coming(w, modes, today)
+    if not got and not ahead:
         return None
     return {"for": {k: v for k, v in {**w, "modes": list(modes)}.items() if v is not None}, "how": HOW,
-            "untrusted_reference_data": UNTRUSTED, "rules": [row(r) for r in got]}
+            "untrusted_reference_data": UNTRUSTED, "rules": [row(r, today) for r in got],
+            **({"coming": [row(r, today) for r in ahead]} if ahead else {})}
 
 
 def listing(cls=None, spec=None, level=None, modes=MODES, mechanic: str | None = None,
             today: date | None = None) -> dict:
-    """Every record, or those for a class/spec/level/mode/mechanic, in full."""
+    """Every record, or those for a class/spec/level/mode/mechanic, in full;
+    the announced ones dated after today apart (`coming`, soonest first,
+    each with its day in words)."""
     w = who(cls, spec, level)
     day = _today(today)
     got = [r for r in records() if r["date"] <= day and applies(r, w, modes)
            and (not mechanic or r.get("mechanic") == mechanic)]
+    ahead = [{**r, "when": when(r["date"], today)} for r in coming(w, modes, today)
+             if not mechanic or r.get("mechanic") == mechanic]
     return {"filters": {k: v for k, v in {**w, "modes": list(modes), "mechanic": mechanic}.items() if v},
-            "total": len(got), "rules": got, "mechanics": list(MECHANICS)}
+            "total": len(got), "rules": got, **({"coming": ahead} if ahead else {}), "mechanics": list(MECHANICS)}
 
 
 def ruleset_disagreements(ruleset: dict, rows: list[dict] | None = None) -> list[str]:
