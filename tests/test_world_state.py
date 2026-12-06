@@ -188,3 +188,19 @@ def test_a_pattern_taught_cooldown_recipe_has_its_learn_skill(monkeypatch):
     got = state.professions(lambda **q: [{"profession": crafting.NAMES[line], "profession_rank": 1,
                                           "profession_max_rank": 75}] if "group_by" in q else [], None, 0.0)
     assert got["professions"][0]["cooldowns"] == [skill]
+
+
+def test_flight_paths_known_carry_their_client_names_and_measured_times(demo):
+    """Each known node by its client name (data/travel-reference.json); each measured flight with its count."""
+    from wowstats import travel
+
+    block, sem, _today = demo
+    fp = block["unlocks"]["flight_paths"]
+    ids = state.known_nodes(lambda **q: facts.ask(sem, **q))
+    assert fp["known"] == len(ids) and sorted(n["id"] for n in fp["nodes"]) == ids
+    assert all(n["name"] == travel.node(n["id"])["name"] for n in fp["nodes"])
+    times = fp["flight_times"]
+    if isinstance(times, list):
+        assert all(t["n"] >= 1 and t["median_s"] > 0 for t in times)
+    else:
+        assert times.startswith("none measured")

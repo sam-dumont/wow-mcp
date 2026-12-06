@@ -353,6 +353,7 @@ uv run python tools/kb/rebuild.py run --polestar /tmp/polestar --check   # what 
 | spell-cooldowns | `data/spell-cooldowns.json` | client-build | yes |
 | trainers | `data/trainers-reference.json` | polestar | yes |
 | craft-reference | `data/craft-reference.json` | polestar | yes |
+| travel-reference | `data/travel-reference.json` | polestar, client-build | yes |
 | dungeon-wings | `data/dungeons/wings.json` | polestar, forever-db | yes |
 | wowsims-talents | `data/wowsims-talents.json` | addons | yes |
 | foreverdb-sources | `data/foreverdb/item-sources.json` | foreverdb | with its kind (tools/kb/bump.py foreverdb) |
