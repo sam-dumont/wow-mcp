@@ -165,6 +165,9 @@ class Who:
     # times (wowstats.travel.measured): a pattern vendor's route.
     flight_nodes: set | None = None
     flight_times: dict = field(default_factory=dict)
+    # What the character sold on the auction house, item id -> {sales, qty, copper}: ForeverDB's mail ledger
+    # (its optional profit and loss setting); empty: none recorded or not read.
+    sales: dict = field(default_factory=dict)
 
     def knows(self, line: int, spell) -> bool | None:
         got = self.known.get(line)
@@ -720,9 +723,58 @@ def route(line: int, rank: int, target: int, who: Who, led: Ledger | None = None
             entry.update(trainer=True, copper=tr.get("copper"), skill=tr.get("skill"),
                          **({"copper_source": tr["copper_source"]} if tr.get("copper_source") else {}))
         out["learn"].append(entry)
+    quest_ranks(out, line, cap, rank, target, who)
+    add_tools(out, line, who, led)
     if s < target:
         out.update(complete=False, reached=s, why=f"Polestar's guide stops at {s}")
+    capped(out, cap, target)
     return out
+
+
+ARTISAN_QUESTS = "prof.secondary.artisan_quests"
+
+
+def quest_rank(line: int, side: str | None = None) -> dict | None:
+    """A rank a quest teaches instead of a trainer (Artisan Cooking: Clamlette Surprise, from Dirge Quikcleave in
+    Gadgetzan at skill 225 and level 35), from the knowledge base's rule, the character's side's giver:
+    {rank, max, from, quest, npc, needs_level, rule, label, source_url}; None for a profession it doesn't name."""
+    from wowstats.analysis import kb
+
+    r = kb.static_rule(ARTISAN_QUESTS) or {}
+    row = next((x for x in r.get("value") or [] if isinstance(x, dict) and x.get("profession") == NAMES.get(line)),
+               None)
+    if not row:
+        return None
+    npc = row.get("npc")
+    if isinstance(npc, dict):
+        npc = npc.get(side) or " or ".join(f"{v} ({k})" for k, v in npc.items())
+    return {"rank": 4, "name": "Artisan", "max": 300, "from": row.get("min_skill"), "quest": row.get("quest"),
+            "npc": npc, "needs_level": row.get("char_level"), "copper": 0, "rule": ARTISAN_QUESTS,
+            "label": r.get("label"), "source_url": r.get("source_url")}
+
+
+def quest_ranks(out: dict, line: int, cap: int | None, rank: int, target: int, who: Who) -> None:
+    """The quest rank a route past its cap needs when the guide trains no rank there (Polestar's Cooking and
+    First Aid guides stop training at Expert: Artisan is a quest)."""
+    q = quest_rank(line, who.side)
+    if not q or not isinstance(q["from"], int) or target <= q["from"] or any(t["max"] >= q["max"]
+                                                                             for t in out["train"]):
+        return
+    if (cap is not None and cap < q["max"]) or (cap is None and rank <= q["from"]):
+        out["train"].append({"rank": q["name"], "max": q["max"], "from": q["from"], "step": None, "copper": 0,
+                             "known_cap": cap, "quest": {k: q[k] for k in ("quest", "npc", "needs_level", "rule",
+                                                                          "label", "source_url")}})
+
+
+def capped(out: dict, cap: int | None, target: int) -> None:
+    """A route past the cap with no rank in our data to lift it stops at the cap: said, with where and why."""
+    if cap is None or target <= cap:
+        return
+    lift = max((t["max"] for t in out["train"]), default=cap)
+    if lift < target:
+        out.update(complete=False, reached=min(out.get("reached") or lift, lift),
+                   why=f"the skill cap is {lift} and no trainer rank or quest in our data lifts it past {lift}: "
+                       f"the crafts past {lift} give no point until a rank is trained")
 
 
 # --- selling what a craft makes ---------------------------------------------------
@@ -829,6 +881,7 @@ class _Cand:
     last_resort: bool = False  # a reagent or the learn price unpriced: only where no other recipe gives a point
     tc: float = 0  # one craft's cast time at the player's gold per hour
     cash: int | None = None  # the gold of one craft's reagents (unit less the time of in-between crafts)
+    tool_costs: dict = field(default_factory=dict)  # tool key -> what getting it costs (tool_way), once a route
 
     def back(self, n: float, already: float) -> float:
         """What n more made items surely bring back: a vendor's price. The route credits no auction sale (the
@@ -866,6 +919,89 @@ def cooldown(spell) -> dict:
     h = int(h) if h == int(h) else h
     return {"cooldown_h": h, "cooldown": {"hours": h, "label": "client data", "table": "SpellCooldowns",
                                           "say": f"each craft starts a {h}-hour cooldown: one craft per {h} hours"}}
+
+
+def tools_of(spell) -> list[tuple[str, list[int], str]]:
+    """The tools a craft needs on it and doesn't use up (the client's SpellTotems, craft-reference `tc`/`ti`):
+    [(key, the items that count as it, lowest first, its name)]. An Enchanting rod is a category: a Runed
+    Truesilver Rod counts as a Runed Copper Rod too."""
+    r = recipe(spell) or {}
+    tools = reference().get("tools") or {}
+    out = [(f"c{c}", list((tools.get(str(c)) or {}).get("items") or []), (tools.get(str(c)) or {}).get("name")
+            or f"tool {c}") for c in r.get("tc") or ()]
+    return out + [(f"i{i}", [i], name(i)) for i in r.get("ti") or ()]
+
+
+def tool_way(key: str, items: list[int], tool: str, line: int, who: Who, skill: int | None = None) -> dict:
+    """How the character gets one tool at `skill`: one it holds (any item that counts as it), else the cheapest
+    of making one (a recipe of this profession learnt by then: its materials and the recipe's price) or buying
+    one (a vendor, else the house's latest price). `copper` None: no way priced in our data."""
+    out = {"key": key, "tool": tool}
+    held = next((i for i in items if who.has(i)), None)
+    if held:
+        return {**out, "item_id": held, "name": name(held), "via": "held", "copper": 0}
+    makers = _makers(line, who)
+    best = None
+    for item in items:
+        for sp, r in (reference().get("recipes") or {}).items():
+            if r.get("p") != line or r.get("i") != item:
+                continue
+            mats = 0
+            for reagent, n in r.get("r") or []:
+                g = _reagent_unit(reagent, who, makers)[2]
+                if g is None:
+                    mats = None
+                    break
+                mats += g * n
+            fee = 0
+            if not who.knows(line, int(sp)):
+                path = recipe_state(line, int(sp), who, codex=False)["selected"]
+                fee, at = path.get("copper"), path.get("skill")
+                if not isinstance(at, int) or (skill is not None and at > skill):
+                    continue  # not learnt by the time the tool is needed
+            else:
+                at = None
+            if mats is not None and fee is not None and (best is None or mats + fee < best["copper"]):
+                best = {"item_id": item, "name": name(item), "via": "craft", "spell": int(sp), "copper": mats + fee,
+                        "materials_copper": mats, "learn_copper": fee, **({"learn_skill": at} if at else {})}
+        buy = unit_price(item, who)
+        if buy and (best is None or buy["copper"] < best["copper"]):
+            best = {"item_id": item, "name": name(item), "via": buy["from"], "copper": buy["copper"]}
+    return {**out, **(best or {"item_id": items[0] if items else None, "via": None, "copper": None,
+                               "why": "no recipe, vendor or auction price for it in our data"})}
+
+
+def add_tools(out: dict, line: int, who: Who, led: Ledger) -> None:
+    """The tools the route's crafts need (`out["tools"]`, by the step that first needs one), each booked once:
+    a tool made on the way books its materials in the ledger and its recipe in `learn`; a bought one books
+    the item. A tool the route already crafts as a step (Polestar crafts its rods) is not booked twice."""
+    crafted: dict[int, int] = {}  # spell -> the skill the route first crafts it at
+    for s in out["steps"]:
+        crafted.setdefault(s["spell"], s["from"])
+    seen: set[str] = set()
+    out["tools"] = []
+    for s in out["steps"]:
+        cd = cooldown(s["spell"])
+        if cd and s.get("crafts"):  # one craft per cooldown: the step takes that long whatever the materials
+            s["cooldown_h"] = cd["cooldown_h"]
+            s["days_at_least"] = round((s["crafts"] - 1) * cd["cooldown_h"] / 24, 1)
+            out["cooldown_days"] = max(out.get("cooldown_days") or 0, s["days_at_least"])
+        for key, items, tool in tools_of(s["spell"]):
+            if key in seen:
+                continue
+            seen.add(key)
+            w = {**tool_way(key, items, tool, line, who, s["from"]), "for": s["name"], "from_skill": s["from"]}
+            if crafted.get(w.get("spell"), 999) <= s["from"]:
+                w.update(via="route", copper=0, materials_copper=0, learn_copper=0)
+            elif w["via"] == "craft":
+                w["also"] = _book_recipe(w["spell"], 1, led)
+                if w["learn_copper"]:
+                    out["learn"].append({"spell": w["spell"], "name": (recipe(w["spell"]) or {}).get("name"),
+                                         "step": s.get("step"), "known": False, "skill": w.get("learn_skill"),
+                                         "copper": w["learn_copper"], "for_tool": tool})
+            elif w["via"] in ("vendor", "ah"):
+                led.add(w["item_id"], 1)
+            out["tools"].append(w)
 
 
 FARM_RULE = "econ.cloth_by_mob_level"
@@ -914,6 +1050,7 @@ def _reagent_unit(item: int, who: Who, makers: dict) -> tuple[int | None, int | 
 def _candidates(line: int, rank: int, who: Who) -> list[_Cand]:
     out = []
     makers = _makers(line, who)
+    tool_ways: dict[tuple[str, int], dict] = {}
     for sp, r in (reference().get("recipes") or {}).items():
         if r.get("p") != line or r["g"] <= rank or not r.get("r"):
             continue
@@ -937,9 +1074,19 @@ def _candidates(line: int, rank: int, who: Who) -> list[_Cand]:
                 makes[item] = via
         if unit is not None:
             sale = sale_value(r["i"], who) if r.get("i") else None
+            tools = {}
+            at = max(rank, frm)
+            for k, items, t in tools_of(spell):
+                if (k, at) not in tool_ways:
+                    tool_ways[k, at] = tool_way(k, items, t, line, who, at)
+                tools[k] = tool_ways[k, at]
             out.append(_Cand(spell, r, frm, fee, unit, makes, learn, ah=(sale or {}).get("proceeds_copper", 0),
                              room=(sale or {}).get("ah_room", 0), vendor=vendor_sell(r["i"]) if r.get("i") else 0,
-                             tc=time_copper(spell, who), cash=cash))
+                             tc=time_copper(spell, who), cash=cash,
+                             tool_costs={k: w["copper"] or 0 for k, w in tools.items()},
+                             # A tool with no price, or a craft with its own cooldown (one Mooncloth per 95 h: a
+                             # skill-up at that pace takes months), only where no other recipe gives the point.
+                             last_resort=any(w["copper"] is None for w in tools.values()) or bool(cooldown(spell))))
     return out
 
 
@@ -968,7 +1115,8 @@ def _evaluate(assign: list[_Cand], rank: int, who: Who) -> float:
             return math.inf
         total += pc[0]
         made[c.spell] = made.get(c.spell, 0) + pc[1]
-    return total + sum(c.fee for c in {c.spell: c for c in assign}.values())
+    tools = {k: v for c in assign for k, v in c.tool_costs.items()}
+    return total + sum(c.fee for c in {c.spell: c for c in assign}.values()) + sum(tools.values())
 
 
 def _greedy(cands: list[_Cand], rank: int, target: int, who: Who, banned: set) -> list[_Cand] | None:
@@ -1057,7 +1205,7 @@ def cheapest_route(line: int, rank: int, target: int, who: Who, led: Ledger | No
     for _ in range(FEE_PASSES):
         total = _evaluate(assign, rank, who)
         best = None
-        for sp in {c.spell for c in assign if c.fee}:
+        for sp in {c.spell for c in assign if c.fee or c.tool_costs}:
             trial = _greedy(cands, rank, target, who, banned | {sp})
             if trial is not None and (t := _evaluate(trial, rank, who)) < total and (best is None or t < best[1]):
                 best = (sp, t, trial)
@@ -1147,11 +1295,14 @@ def _build(assign: list[_Cand], line: int, rank: int, target: int, who: Who, led
         if c.learn.get("pattern_item_id"):
             e.update(pattern_item_id=c.learn["pattern_item_id"], pattern=c.learn.get("pattern"),
                      held=c.learn.get("kind") == "held", **({"seen_day": c.learn["seen_day"]}
-                                                            if c.learn.get("seen_day") else {}))
+                                                            if c.learn.get("seen_day") else {}),
+                     **_vendor_of(c.learn, who))
         else:
             e.update(trainer=True, **({"copper_source": c.learn["copper_source"]}
                                       if c.learn.get("copper_source") else {}))
         out["learn"].append(e)
+    add_tools(out, line, who, led)
+    capped(out, who.caps.get(line), target)
     out["vendor_copper"] = sum(s["vendor_copper"] for s in out["steps"])
     out.update(cash_needed(out))
     return out
@@ -1159,13 +1310,53 @@ def _build(assign: list[_Cand], line: int, rank: int, target: int, who: Who, led
 
 # --- money picks: crafts to sell -----------------------------------------------------
 
-def money_picks(line: int, rank: int, who: Who, limit: int = 5) -> dict:
+def sale_evidence(item, who: Who) -> dict | None:
+    """That the item does sell, from what was recorded, never a guessed demand: the character's own sales in
+    ForeverDB's mail ledger, or scan-day pairs where some of its listings left the house (sold or expired).
+    None without either."""
+    out: dict = {}
+    s = (who.sales or {}).get(int(item)) or {}
+    if s.get("sales"):
+        out.update(ledger_sales=s["sales"], **({"ledger_copper": s["copper"]} if s.get("copper") else {}))
+    p = (who.prices or {}).get(item) or (who.prices or {}).get(str(item)) or {}
+    if p.get("gone_any"):
+        out.update(listings_gone_pairs=p["gone_any"], scan_pairs=p.get("gone_pairs"))
+    if not out:
+        return None
+    words = []
+    if out.get("ledger_sales"):
+        words.append(f"you sold {out['ledger_sales']} (ForeverDB's mail ledger)")
+    if out.get("listings_gone_pairs"):
+        words.append(f"listings left the house on {out['listings_gone_pairs']} of {out['scan_pairs']} scan-day "
+                     "pairs")
+    out["say"] = "; ".join(words)
+    return out
+
+
+def cooldown_crafts(spell, item, who: Who, takes: float | None) -> dict | None:
+    """A cooldown craft's crafts a day: one per cooldown when the item is seen to sell (sale_evidence), whatever
+    the median of what leaves the house says (0 when listings rose on most days: Mooncloth); at most what the
+    house takes when that is more than 0 and less. None: not a cooldown craft, or no evidence of a sale."""
+    cd = cooldown(spell)
+    ev = sale_evidence(item, who) if cd else None
+    if not cd or not ev:
+        return None
+    per_cd = 24 / cd["cooldown_h"]
+    capped = bool(takes) and takes < per_cd
+    return {"crafts_per_day": round(takes if capped else per_cd, 3), "cooldown_h": cd["cooldown_h"],
+            "evidence": ev, "basis": "what the house takes a day" if capped else "one craft per cooldown"}
+
+
+def money_picks(line: int, rank: int, who: Who) -> dict:
     """The crafts that make gold on the auction house now: recipes known, or learnable at this skill with gold
     (the pattern's price counted). A craft sells at its median less the cut and the deposit (sale_value), at
     most what leaves the house a day (ahsource.gone_per_day: sold or expired, so an upper bound) and the
-    auction cap (ah_room), and as many as the purse buys materials for. Ranked by gold a day."""
+    auction cap (ah_room), and as many as the purse buys materials for; a cooldown craft seen to sell, one per
+    cooldown (cooldown_crafts). Ranked by gold a day, every one (no cut here: the answer cuts its own lists
+    last). `cash_up_front_copper`: what is out before the first sale (the recipe, a day's materials, the
+    deposits)."""
     makers = _makers(line, who)
-    picks, sparse, unpriced = [], 0, 0
+    picks, sparse, unpriced, no_demand = [], 0, 0, 0
     for sp, r in (reference().get("recipes") or {}).items():
         item = r.get("i")
         if r.get("p") != line or not item or not r.get("r") or int(item) in reference()["_bop"]:
@@ -1193,37 +1384,61 @@ def money_picks(line: int, rank: int, who: Who, limit: int = 5) -> dict:
         if profit <= 0:
             continue
         p = (who.prices or {}).get(item) or (who.prices or {}).get(str(item)) or {}
-        if not p.get("gone_pairs") or p.get("gone_per_day") is None:  # no two scans a day apart: no evidence
+        cd = cooldown(spell)
+        cdc = cooldown_crafts(spell, item, who, min(p["gone_per_day"], sale["ah_room"]) / per
+                              if p.get("gone_per_day") is not None else None)
+        if cdc:
+            crafts = cdc["crafts_per_day"]
+        elif not p.get("gone_pairs") or p.get("gone_per_day") is None:  # no two scans a day apart: no evidence
             sparse += 1
             continue
-        sells = min(p["gone_per_day"], sale["ah_room"])
-        crafts = math.floor(sells / per)
-        if who.money is not None:
-            crafts = min(crafts, max(0, (who.money - fee) // cash) if cash else crafts)
+        else:
+            crafts = math.floor(min(p["gone_per_day"], sale["ah_room"]) / per)
+            if cd:  # one craft per cooldown (Mooncloth: 95 h), whatever the house would take
+                crafts = min(crafts, round(24 / cd["cooldown_h"], 2))
+        if who.money is not None and cash and crafts > (who.money - fee) / cash:
+            crafts = max(0, (who.money - fee) // cash)
         if crafts <= 0:
+            no_demand += 1
             continue
-        cd = cooldown(spell)
-        if cd:  # one craft per cooldown (Mooncloth: 95 h), whatever the house would take
-            crafts = min(crafts, round(24 / cd["cooldown_h"], 2))
         secs = craft_s(spell)
         day = round(crafts * profit)
         if day <= 0:
             continue
+        batch = max(1, math.ceil(crafts))  # a day's crafts, at least the one that starts it
         picks.append({"spell": spell, "name": r.get("name") or name(item), "item_id": item, "known": learn is None,
-                      **({"learn": {"copper": fee, "kind": learn.get("kind"), "pattern": learn.get("pattern")},
+                      **({"learn": {"copper": fee, "kind": learn.get("kind"), "pattern": learn.get("pattern"),
+                                    **_vendor_of(learn, who)},
                           "pays_back_days": round(fee / day, 1)} if learn else {}),
                       "profit_per_craft_copper": profit, "materials_copper": cash,
                       "median_copper": sale["median_copper"], "median_days": sale.get("median_days"),
-                      "proceeds_copper": per * sale["proceeds_copper"], "gone_per_day": p["gone_per_day"],
-                      "gone_pairs": p["gone_pairs"], "gone_days": p.get("gone_days"),
-                      "demand_from": f"from {p.get('gone_days')} days of scans",
+                      "proceeds_copper": per * sale["proceeds_copper"], "gone_per_day": p.get("gone_per_day"),
+                      "gone_pairs": p.get("gone_pairs"), "gone_days": p.get("gone_days"),
+                      "demand_from": (f"one per cooldown: {cdc['evidence']['say']}" if cdc
+                                      else f"from {p.get('gone_days')} days of scans"),
                       "ah_can_take": sale["ah_room"], "crafts_per_day": crafts,
                       **({"cooldown_h": cd["cooldown_h"]} if cd else {}),
                       "gold_per_day_copper": day,
+                      "cash_up_front_copper": fee + batch * (cash + per * sale.get("deposit_copper", 0)),
                       "gold_per_craft_hour_copper": round(profit * 3600 / secs) if secs else None})
     picks.sort(key=lambda x: -x["gold_per_day_copper"])
-    return {"picks": picks[:limit], "more": max(0, len(picks) - limit), "dropped_sparse": sparse,
-            "dropped_unpriced": unpriced}
+    return {"picks": picks, "dropped_sparse": sparse, "dropped_unpriced": unpriced, "dropped_no_demand": no_demand}
+
+
+def _vendor_of(learn: dict, who: Who) -> dict:
+    """The vendor who sells a pattern a pick or route learns from a vendor: {vendor, npc_id, zone, x, y,
+    seen}, Polestar's recordings on Forever first (travel.pattern_vendors); {} for another way."""
+    item = learn.get("pattern_item_id")
+    if learn.get("kind") != "vendor" or not item:
+        return {}
+    sellers = sorted(travel.pattern_vendors(item, who.side, who.flight_nodes, who.flight_times),
+                     key=lambda v: v.get("seen") != travel.RECORDED)
+    if not sellers:
+        return {"vendor": "no vendor for it in the travel data"}
+    v = sellers[0]
+    return {"vendor": v["npc"], "npc_id": v["npc_id"], "zone": v.get("zone"), "x": v.get("x"), "y": v.get("y"),
+            "seen": v.get("seen"), **({"needs": v["needs"]} if v.get("needs") else {}),
+            **({"other_vendors": len(sellers) - 1} if len(sellers) > 1 else {})}
 
 
 def route_seconds(rt: dict) -> float:
@@ -1261,7 +1476,7 @@ def _pattern_entry(item: int, who: Who) -> dict:
         out.update(copper=listing["price_copper"], kind="ah", seen_day=listing.get("seen_day"))
     if out["held"]:
         out["kind"] = "held"
-    return out
+    return {**out, **_vendor_of(out, who)}
 
 
 def gold_words(copper: int, who: Who) -> str:

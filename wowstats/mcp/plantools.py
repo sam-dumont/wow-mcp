@@ -92,8 +92,19 @@ def t_plan_session(ctx: T.Ctx, args: dict) -> dict:
         runners = 0 if (e.get("constraints") or {}).get("no_dungeons") else price.RUNNERS
         return price.price(inp, e["hours"], None, None, T.coverage_for(ctx, inp["who"]["char"]), runners)
 
-    days, until = args.get("days"), args.get("until")
+    from wowstats.plan import estimate as E
+
+    # The words may hold a horizon: hours a day, N days, a date (estimate.parse_constraints). The arguments win.
+    said = E.parse_constraints(str(args.get("constraints") or "")[:300])
+    days = args.get("days") if args.get("days") is not None else said.get("days")
+    until = args.get("until") or said.get("until")
     stated = T.opt_num(args.get("hours_per_day"))
+    stated_src = None
+    if stated is None and said.get("hours_per_day"):
+        stated = said["hours_per_day"]
+        stated_src = said.get("hours_per_day_rule") or f"what the player said: {said['hours_per_day_said']}"
+    # Hours a day with no date: day by day to the goal (coach: the raid, else the day the cap lands).
+    to_goal = stated is not None and days is None and not until
     if days is not None and (not isinstance(days, int) or isinstance(days, bool) or days < 1):
         raise T.ToolError("days is a whole number from 1")
     if stated is not None and not 0 < stated <= 24:
@@ -107,14 +118,14 @@ def t_plan_session(ctx: T.Ctx, args: dict) -> dict:
         except ValueError as e:
             raise T.ToolError(f"until: {e} (a date YYYY-MM-DD from today on)") from None
     hours = T.opt_num(args.get("hours"))
-    if hours is None and (days or until) and stated:
-        hours = min(8.0, stated)  # day 1 keeps the route's detail, for the hours of one day
+    if hours is None and (days or until or to_goal) and stated:
+        hours = max(0.5, min(8.0, stated))  # day 1 keeps the route's detail, for the hours of one day
     kept: dict = {}
 
     def priced_and_coached(inp: dict, e: dict) -> dict:
         got = priced(inp, e)
         try:
-            kept["coach"] = coach(ctx, char, inp, days, until, stated)
+            kept["coach"] = coach(ctx, char, inp, days, until, stated, stated_src, to_goal)
         except Exception:  # noqa: BLE001 - the plan stands without its coach; the log keeps the bug
             import logging
 
@@ -153,16 +164,18 @@ COACH_NOTE = (
     "has its cost, time, gain, prereqs (met or not, and the option that meets it), travel (the flight path, the "
     "fare from home, the measured flight time where flown) and the goals it serves. joins are options sharing a "
     "trip or a prerequisite, the travel counted once (travel.saved_copper) and `pays`: the crafts of a cooldown "
-    "that pay a goal's gold. horizon (with days or until): day by day to the date, at hours_per_day (the player's "
-    "last 7 days unless they said otherwise), levelling in the hours left. Numbers: `v` with `src`, or `f` over "
+    "that pay a goal's gold. horizon (with days or until, or hours a day alone: to `ends`): day by day to the date, "
+    "at hours_per_day (the player's last 7 days unless they said otherwise; its src says a range's rule), "
+    "levelling in the hours left. Numbers: `v` with `src`, or `f` over "
     "`in`: quote v and show f. A number of your own goes in check_plan's `derived` with its formula. Pick for "
     "the player, name the join and the runner-up with its price. ")
 
 
 def coach(ctx: T.Ctx, char: str, inp: dict, days: int | None, until: str | None,
-          stated: float | None) -> dict | None:
+          stated: float | None, stated_src: str | None = None, to_goal: bool = False) -> dict | None:
     """The options and joins (computed once per data change, the market scan and the day: kept with the
-    character's shared copy) and, with a date or days, the plan over the days. None without a state block."""
+    character's shared copy) and, with a date, days or hours a day (to_goal), the plan over the days. None
+    without a state block."""
     import logging
     from datetime import date
 
@@ -193,7 +206,7 @@ def coach(ctx: T.Ctx, char: str, inp: dict, days: int | None, until: str | None,
 
     cp = T.copy_of(ctx, char)
     built = cp.kept(("options", today.isoformat(), scan, held, inp.get("level")), make) if cp else make()
-    if days is None and not until:
+    if days is None and not until and not to_goal:
         return built
     pace = block.get("pace") or {}
     hpd = stated if stated is not None else pace.get("hours_per_day")
@@ -201,9 +214,40 @@ def coach(ctx: T.Ctx, char: str, inp: dict, days: int | None, until: str | None,
         built["horizon"] = {"why": "no hours a day: no play recorded in the last 7 days; say how many hours a day "
                                    "(hours_per_day)"}
         return built
-    src = "what the player said" if stated is not None else pace.get("hours_per_day_basis")
-    built["horizon"] = horizon.spread(built, block, today, horizon.end_date(today, days, until), hpd, src)
+    src = stated_src or ("what the player said" if stated is not None else pace.get("hours_per_day_basis"))
+    ends = None
+    if to_goal:
+        end, ends = goal_end(built, pace, today, hpd)
+        if end is None:
+            built["horizon"] = {"why": "hours a day but no date: no raid on the calendar and no measured pace to "
+                                       "the cap; say the days (days) or the date (until)"}
+            return built
+    else:
+        end = horizon.end_date(today, days, until)
+    built["horizon"] = horizon.spread(built, block, today, end, hpd, src)
+    if ends:
+        built["horizon"]["ends"] = ends
     return built
+
+
+def goal_end(built: dict, pace: dict, today, hpd: float):
+    """Where a plan at hours a day with no date ends: the raid on the calendar (a goal's date), else the day
+    the cap lands at those hours (state.pace's hours to the cap). (date, why) or (None, None)."""
+    import math
+    from datetime import date, timedelta
+
+    from wowstats.options.formula import num
+
+    raid = next((g for g in built.get("goals") or [] if g["id"] == "raid" and g.get("on")), None)
+    if raid:
+        return date.fromisoformat(raid["on"]), f"the goal's date: {raid['what']} on {raid['on']}"
+    h = pace.get("hours_to_cap")
+    if isinstance(h, (int, float)) and h > 0:
+        n = math.ceil(h / hpd)
+        return today + timedelta(days=n - 1), {"why": "the day the cap lands at these hours a day",
+                                               "days": num(n, "ceil(hours_to_cap / hours_per_day)",
+                                                           hours_to_cap=h, hours_per_day=hpd)}
+    return None, None
 
 
 def _rep(ask) -> dict:
@@ -748,7 +792,9 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
            "like price_options (value, basis, cant_price). By level without Recorder events. Constraints in "
            "plain words ('no dungeons'). `coach`: goals, the options within reach priced in full (recipes one trip "
            "away, reputations, dungeons, flight paths, dual spec, raid prep) and the joins sharing a trip; with "
-           "days or until, a day-by-day plan to the date. Kept for how_did_my_plan_go.",
+           "days or until, a day-by-day plan to the date; with hours a day alone, to the raid or the day the cap "
+           "lands. The words count too: '6-7 h/day' is hours a day (a range at its low end), '5 days' or a date "
+           "a horizon. Kept for how_did_my_plan_go.",
            S({"char": CHAR, "alt": T.ALT, "hours": {"type": "number", "minimum": 0.5, "maximum": 8,
                                  "description": "How long the first session is, in hours (the route's detail)."},
               "days": {"type": "integer", "minimum": 1,
@@ -759,7 +805,8 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
                                 "description": "The hours a day the player says they play (default: their last "
                                                "7 days)."},
               "constraints": {"type": "string", "maxLength": 300,
-                              "description": "Limits in plain words: 'no dungeons', 'only 2h', 'level tailoring'."},
+                              "description": "Limits in plain words: 'no dungeons', 'only 2h', 'level tailoring', "
+                                             "'6-7 h/day', 'the next 5 days'."},
               "context": CONTEXT}), t_plan_session, writes="replaces", footnotes=True),
     T.Tool("check_plan", "Check a plan write-up",
            "Checks a write-up of the latest plan: lists every number in the text that none of the plan's facts, "

@@ -42,6 +42,7 @@ FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", 
           "gold_per_hour_window", "time_ignored", "cash_first_step_copper", "cash_peak_copper", "cash_fit",
           "cash_short_copper", "vendor_copper", "ah_note", "ah_could_copper", "money_picks",
           "profit_per_craft_copper", "crafts_per_day", "gold_per_day_copper", "dropped_sparse", "demand_from",
+          "cash_up_front_copper", "ready", "vendor", "zone", "quest", "tools", "days_at_least",
           # pagination
           "next_offset",
           # gear, class_guide, analysis_progress

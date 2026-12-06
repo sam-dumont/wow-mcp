@@ -236,11 +236,13 @@ def gone_per_day(days: list[tuple[str, int, int | None]]) -> dict:
             drops.append(max(0, a0 - a1))
             used |= {d0, d1}
     if not drops:
-        return {"gone_per_day": None, "gone_pairs": 0, "gone_days": 0}
+        return {"gone_per_day": None, "gone_pairs": 0, "gone_days": 0, "gone_any": 0}
     drops.sort()
     mid = len(drops) // 2
+    # gone_any: the pairs where some listings did leave (a sale's evidence when the median is 0: listings rose on
+    # most days, a few sold on others).
     return {"gone_per_day": drops[mid] if len(drops) % 2 else (drops[mid - 1] + drops[mid]) / 2,
-            "gone_pairs": len(drops), "gone_days": len(used)}
+            "gone_pairs": len(drops), "gone_days": len(used), "gone_any": sum(d > 0 for d in drops)}
 
 
 def gold_per_level(snaps: list[dict], now: float | None = None) -> int | None:

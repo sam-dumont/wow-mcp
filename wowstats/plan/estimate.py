@@ -88,6 +88,30 @@ def parse_constraints(text: str) -> dict:
     t = " ".join((text or "")[: MAX_CONSTRAINTS * 4].split())[:MAX_CONSTRAINTS]
     low = t.lower()
     out: dict = {"text": t}
+    # Hours a day ('6-7 h/day', '6 hours a day', '2h per day', '90 min daily') are not one session's hours:
+    # read and taken out first, so the session's pattern below never sees them. A range is planned at its
+    # low end (the hours the player is sure to have), said back in hours_per_day_rule.
+    m = re.search(r"(\d{1,2}(?:[.,]\d{1,2})?)(?: ?(?:-|–|to|or) ?(\d{1,2}(?:[.,]\d{1,2})?))? ?"
+                  r"(h|hours?|hrs?|min|minutes?)(?: ?(?:/|a|per|each|every) ?(?:day|night|evening)| ?daily)\b", low)
+    if m:
+        scale = 1 / 60 if m.group(3).startswith("m") else 1.0
+        lo = float(m.group(1).replace(",", ".")) * scale
+        hi = float(m.group(2).replace(",", ".")) * scale if m.group(2) else lo
+        lo, hi = min(lo, hi), max(lo, hi)
+        if 0 < lo <= 24:
+            out["hours_per_day"] = round(lo, 2)
+            out["hours_per_day_said"] = m.group(0)
+            if hi != lo:
+                out["hours_per_day_rule"] = f"{m.group(0)}: planned at {lo:g} h a day, the low end of the range"
+        low = low[:m.start()] + " " + low[m.end():]
+    m = re.search(r"\b(\d{1,3}) ?(days?|weeks?)\b", low)  # a horizon: 'the next 5 days', '2 weeks'
+    if m and int(m.group(1)) > 0:
+        out["days"] = int(m.group(1)) * (7 if m.group(2).startswith("w") else 1)
+        low = low[:m.start()] + " " + low[m.end():]
+    m = re.search(r"\b(\d{4}-\d{2}-\d{2})\b", low)  # a horizon to a date: 'until 2026-12-20'
+    if m:
+        out["until"] = m.group(1)
+        low = low[:m.start()] + " " + low[m.end():]
     m = re.search(r"(?:only|just|max(?:imum)?|about|for)? ?(\d+(?:[.,]\d+)?) ?(h|hours?|hrs?|min|minutes?)\b", low)
     if m:
         v = float(m.group(1).replace(",", "."))
@@ -111,7 +135,7 @@ def parse_constraints(text: str) -> dict:
                    r"no (dungeons?|instances?|groups?|professions?|crafting)|solo|without (a )?(group|dungeon)|"
                    r"group|friends?|party|i want to|level|skill|train|work on|push|tailoring|enchanting|cooking|"
                    r"first aid|fishing|alchemy|blacksmithing|leatherworking|engineering|herbalism|mining|"
-                   r"skinning|with|my|and|,|\.|up", " ", low)
+                   r"skinning|with|my|and|,|\.|up|\b(?:the|next|over|for|until|till|before)\b", " ", low)
     rest = " ".join(w for w in known.split() if len(w) > 2)
     if rest:
         out["not_understood"] = rest

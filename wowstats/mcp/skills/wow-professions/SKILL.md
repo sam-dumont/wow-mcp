@@ -31,9 +31,14 @@ guide and don't write SQL for it.
      information only. `why_incomplete` says where it stops.
    - `money_picks`: crafts to sell, apart from the route: `profit_per_craft_copper`, `crafts_per_day` (what
      leaves the house a day, sold or expired, so at most, under `ah_can_take` and the purse) and
-     `gold_per_day_copper`; say each pick's `demand_from` (how many scan days its demand rests on);
-     `dropped_sparse` items had no two scans a day apart.
-   - `route.learn`: every recipe to buy or train on the way, with where (`buy_at` vendor or ah) and its price.
+     `gold_per_day_copper`; say each pick's `demand_from` (how many scan days its demand rests on, or for a
+     cooldown craft the sales seen: one craft per cooldown) and `cash_up_front_copper` (the gold out before the
+     first sale). Show every pick; `dropped_sparse` items had no two scans a day apart.
+   - `cooldowns`: each cooldown craft and when it is `ready` again (the last craft plus the cooldown).
+   - `route.learn`: every recipe to buy or train on the way, with where (`buy_at` vendor or ah, the `vendor`
+     and its `zone`) and its price. `route.train` with a `quest` is a rank a quest teaches (Artisan Cooking):
+     name the quest, its giver and level. `route.tools`: the tools the crafts need (an Enchanting rod), made
+     or bought once, already in the gold. A step's `days_at_least`: a cooldown craft, one per cooldown.
    - `mats`: per material what is held (bags, bank), what to buy, and where the price comes from.
    - `trainer_ranks`: the next rank to train, its cost and the trainers (with their `wowhead` links).
    - `crafted_gear`: the gear the skill opens, best gain first, craft or buy.
