@@ -106,3 +106,55 @@ def test_ingest_drops_what_the_kind_does_not_carry():
           "source_id": "x", "outcome": "sale", "price_copper": 1, "buyer": "Strangerfoo", "house": "Madeup Realm|A"}
     kept = otherplayers.allowed(ev)
     assert "buyer" not in kept and "house" not in kept and kept["price_copper"] == 1
+
+
+# The Helper keys a book "<first name>-<realm>" and kept the older "<first name>-" one: its rows
+# are the character's too (2026-12-06: 989 rows of 24-26 Nov never sent).
+OLD_BOOK = """["Testpriest-MadeupRealm"] = {
+["ledger"] = {
+{ ["id"] = 1, ["t"] = 1795500000, ["delta"] = -90, ["before"] = 1090, ["after"] = 1000, ["k"] = "gold",
+  ["lv"] = 33, ["where"] = "trainer", ["sourceKnown"] = true },
+{ ["id"] = 2, ["t"] = 1795500100, ["delta"] = -110, ["before"] = 1000, ["after"] = 890, ["k"] = "gold",
+  ["lv"] = 33, ["where"] = "flight", ["sourceKnown"] = true },
+},
+},
+"""
+
+# Two of the same item sold in the same second at the same price (the real
+# ledger, 2026-12-06): two sales.
+TWIN_SALE = ('{ ["t"] = 1795600800, ["type"] = "sale", ["item"] = 13856, ["name"] = "Runecloth Belt", ["q"] = 1,'
+             ' ["price"] = 9089, ["deposit"] = 3067, ["cut"] = 454, ["house"] = "Madeup Realm|A" },\n')
+
+
+def history(tmp_path):
+    acct = account(tmp_path, FOREVERDB.replace('["myLedger"] = {\n', '["myLedger"] = {\n' + TWIN_SALE * 2))
+    path = acct / "SavedVariables" / "ForeverDB_Helper.lua"
+    # The older book after the newer one, as the real file has them.
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text[:text.rindex("},\n}\n")] + OLD_BOOK + "},\n}\n", encoding="utf-8")
+    return acct
+
+
+def test_every_book_of_a_character_and_alike_auction_rows(shipper, tmp_path):
+    sent = run(shipper, history(tmp_path), {})
+    moves = [e for e in sent if e["kind"] == "move"]
+    assert [e["delta_copper"] for e in moves] == [-90, -110, 2500, -300, 41, 7]
+    belts = [e for e in sent if e["kind"] == "auction" and e["item_id"] == 13856]
+    assert len(belts) == 2 and len({e["source_id"] for e in belts}) == 2
+    assert "Madeup Realm" not in json.dumps(sent)
+
+
+def test_an_older_state_backfills_the_history_once(shipper, tmp_path):
+    acct = history(tmp_path)
+    # What a shipper before GOLD_READER left: the newer book's mark, the auction ids it sent.
+    state = {"fdbh_gold": {"Testpriest-Fixture": [1795600030, 7]},
+             "fdb_auctions": ["auction:foreverdb:1795600500:sale:10051:1:40000",
+                              "auction:foreverdb:1795600800:sale:13856:1:9089"]}
+    first = run(shipper, acct, state)
+    # Its whole history once more, the rows already sent under the same ids (the server keeps one).
+    assert [e["delta_copper"] for e in first if e["kind"] == "move"] == [-90, -110, 2500, -300, 41, 7]
+    ids = [e["source_id"] for e in first]
+    assert len(ids) == len(set(ids)) and "auction:foreverdb:1795600800:sale:13856:1:9089:2" in ids
+    assert "gold:foreverdb-helper:Testpriest-Fixture:1795600030:7" in ids
+    assert state["gold_reader"] == shipper.GOLD_READER
+    assert run(shipper, acct, state) == []
