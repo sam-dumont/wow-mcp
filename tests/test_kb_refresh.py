@@ -267,9 +267,9 @@ def test_a_recorded_patch_makes_a_schema_valid_lane(state):
     sup = sorted(i for i in known if not i.startswith("rule:"))[0]
     answer = {"statements": [
         {"topic": "pets", "text": "Hunter pets lose happiness at the normal rate again.", "confidence": "high",
-         "supersedes": ""},
-        {"topic": "x", "text": "Replaces an older line.", "confidence": "medium", "supersedes": sup},
-        {"topic": "x", "text": "Points at nothing.", "confidence": "high", "supersedes": "nope:1"}]}
+         "supersedes": "", "quote": "Fixed an issue where Hunter pets lost happiness too fast."},
+        {"topic": "x", "text": "Replaces an older line.", "confidence": "medium", "supersedes": sup, "quote": "Fixed an issue where Hunter pets lost happiness too fast."},
+        {"topic": "x", "text": "Points at nothing.", "confidence": "high", "supersedes": "nope:1", "quote": "Fixed an issue where Hunter pets lost happiness too fast."}]}
     client = Client(answer)
     out = refresh.run(["hotfixes"], client, Fetch({state["official"][0]["url"]: PAGE.encode()}), cap=3.0,
                       day="2026-11-20")
@@ -282,6 +282,9 @@ def test_a_recorded_patch_makes_a_schema_valid_lane(state):
         state["official"][0]["page"] if "page" in state["official"][0] else state["official"][0]["url"],
         "official", "2026-11-20", "forever")
     assert doc["statements"][1]["supersedes"] == sup and out["refused"] == 1 and doc["open_questions"]
+    # Each carries the page's own words it rests on, checked against the page (wowstats.analysis.kbfacts).
+    assert s["sources"] == [{"url": s["source_url"], "date": "2026-11-20", "quote": answer["statements"][0]["quote"]}]
+    assert s["agree"] == 1
     assert out["spent_usd"] == pytest.approx((20_000 * 4 + 1_000 * 20) / 1e6)
     # The page and the known statements go in as data; the schema shapes the answer.
     req = client.requests[0]
@@ -392,7 +395,7 @@ def test_watched_forum_cites_only_the_staff_reply(state):
     topic = json.loads(forum(["player report", "staff correction"]))
     topic["post_stream"]["posts"][0]["staff"] = False
     client = Client({"statements": [{"post_number": 2, "topic": "dungeons", "text": "An updated rule.",
-                                     "confidence": "high", "supersedes": ""}]})
+                                     "confidence": "high", "supersedes": "", "quote": "staff correction"}]})
     result = refresh.run([p["key"]], client, Fetch({p["url"]: json.dumps(topic).encode()}), cap=3, state=state)
     stmt, = result["doc"]["statements"]
     assert stmt["source_url"] == p["page"] + "/2" and stmt["source_type"] == "official"
@@ -928,8 +931,9 @@ def test_a_written_record_takes_its_type_from_its_url():
     Wowhead guide page is a guide, its item pages are datamined."""
     allow = kbschema.load_allow(ROOT / "data" / "kb" / "sources.json")
     guide = "https://www.wowhead.com/forever/guide/classes/warrior/fury/overview-pve-dps"
-    kept, _ = refresh.to_records([{"text": "Fury warriors open with Bloodthirst.", "confidence": "high"}], guide,
-                                 "wh-fury", allow, "2026-11-23", set())
+    kept, _ = refresh.to_records([{"text": "Fury warriors open with Bloodthirst.", "confidence": "high",
+                                   "quote": "open with Bloodthirst"}], guide, "wh-fury", allow, "2026-11-23", set(),
+                                 source="Fury warriors open with Bloodthirst on every pull.")
     assert kept[0]["source_type"] == "guide" and kbschema.check(kept[0], allow) == []
     lane = load("import_lane").Lane("classes", "", "2026-11-23", allow)
     item = "https://www.wowhead.com/forever/item=249427"

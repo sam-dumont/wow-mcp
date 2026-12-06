@@ -38,7 +38,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from wowstats.analysis import kbschema  # noqa: E402
+from wowstats.analysis import kbfacts, kbschema  # noqa: E402
 
 URL = re.compile(r"https://[^\s)>\]|\"'`,;]+")
 MDLINK = re.compile(r"\[([^\]]*)\]\((https://[^)\s]+)\)")
@@ -376,7 +376,13 @@ def merge(lanes: dict[str, dict], allow: dict) -> None:
     """A rule id two lanes define: one copy when they agree, else the
     stronger keeps the id, the other `<id>@<lane>`, and a contradiction."""
     seen: dict[str, str] = {}
-    rank = lambda r: (kbschema.CONFIDENCE.index(r["confidence"]), r["scope"] == "forever")  # noqa: E731
+    def rank(r: dict) -> tuple:
+        # The better-backed rule keeps the id: the best authority among its
+        # sources, then how many origins agree, then its confidence.
+        f = kbfacts.corroborate(r, allow)
+        top = min((kbfacts.rank(e["type"]) for e in f["sources"]), default=len(kbfacts.AUTHORITY))
+        return (-top, f["agree"], kbschema.CONFIDENCE.index(r["confidence"]), r["scope"] == "forever")
+
     for lane in sorted(lanes):
         rules = lanes[lane]["rules"]
         for rid in list(rules):
@@ -386,7 +392,7 @@ def merge(lanes: dict[str, dict], allow: dict) -> None:
             other = lanes[seen[rid]]["rules"][rid]
             mine = rules[rid]
             if json.dumps(other.get("value"), sort_keys=True) == json.dumps(mine.get("value"), sort_keys=True):
-                other["sources"] = list(dict.fromkeys(other["sources"] + mine["sources"]))
+                other["sources"] = kbfacts.merged_sources(other, mine)
                 del rules[rid]
                 continue
             keep, move = (other, mine) if rank(other) >= rank(mine) else (mine, other)
@@ -402,7 +408,7 @@ def merge(lanes: dict[str, dict], allow: dict) -> None:
                 "text": (f"Rule {rid}: lane {keep['lane']} has {plain(keep.get('value'))[:200]} "
                          f"({keep['source_url']}); lane {move_lane} has {plain(move.get('value'))[:200]} "
                          f"({move['source_url']}), kept as {rid}@{move_lane}."),
-                "source_url": keep["source_url"], "sources": list(dict.fromkeys(keep["sources"] + move["sources"])),
+                "source_url": keep["source_url"], "sources": kbfacts.merged_sources(keep, move),
                 "source_type": keep["source_type"], "date": f"compiled {keep['last_verified']}",
                 "confidence": "medium" if kbschema.best_cap(keep, allow) != "low" else "low",
                 "scope": keep["scope"], "last_verified": keep["last_verified"]})

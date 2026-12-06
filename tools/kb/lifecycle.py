@@ -74,7 +74,7 @@ import mechanics  # noqa: E402
 
 import web  # noqa: E402
 from wowstats import news  # noqa: E402
-from wowstats.analysis import kbschema  # noqa: E402
+from wowstats.analysis import kbfacts, kbschema  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 KB = ROOT / "data" / "kb"
@@ -111,7 +111,7 @@ SAME_PAIRS = 0.6
 STOP = frozenset(("a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "in", "is", "it", "its", "no",
                   "now", "of", "on", "or", "the", "they", "to", "was", "with"))
 NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
-AUTHORITY = ("official", "datamined", "guide", "press", "community", "commercial")
+AUTHORITY = kbfacts.AUTHORITY  # client tables first (owner, 2026-12-06)
 REF_KEYS = ("contradicts", "supersedes", "superseded_by")
 MAX_PAGE = 60_000
 
@@ -433,8 +433,7 @@ def merge(tree: dict, report: dict) -> None:
                 continue
             keep, drop = sorted((a, b), key=lambda i: _rank(*where[i]))
             k, d = where[keep][1], where[drop][1]
-            urls = list(dict.fromkeys(kbschema.urls(k) + kbschema.urls(d)))
-            k["sources"] = urls
+            k["sources"] = kbfacts.merged_sources(k, d)
             conf = kbschema.CONFIDENCE
             k["confidence"] = max(k["confidence"], d["confidence"], key=conf.index)
             k["last_verified"] = max(k["last_verified"], d["last_verified"])
