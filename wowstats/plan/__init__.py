@@ -8,8 +8,9 @@ the full view; over MCP the client's model gets the facts and the priced
 options, chooses, and check_plan checks its numbers. No model runs on the
 server.
 
-Only levelling is planned so far; max-level PvE and PvP answer "not
-supported yet" and point to the knowledge base.
+Only levelling is planned here; max-level PvE answers "not supported yet"
+and points to the knowledge base. A PvP session is planned by the MCP's
+plan_session itself (wowstats.mcp.plantools.pvp_session).
 """
 
 from __future__ import annotations

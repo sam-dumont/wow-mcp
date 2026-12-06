@@ -91,7 +91,7 @@ KB = ROOT / "data" / "kb"
 CHURN_MAX = int(os.environ.get("KB_CHURN_MAX") or 30)
 CHURN_SHARE = 0.10
 CHURN_FLOOR = 5  # a small lane may always lose this many
-TEXT_KEYS = ("statements", "contradictions", "builds")
+TEXT_KEYS = ("statements", "contradictions", "builds", "records")
 FDB = "data/foreverdb/item-sources.json"
 FDB_PICKS = ROOT / "tests" / "data" / "foreverdb-picks.json"
 FDB_LOST_SHARE = 0.05
@@ -112,7 +112,8 @@ def base_files(base: str) -> dict[str, dict]:
     for rel in r.stdout.split():
         if rel.endswith(".json") and (rel.startswith("data/kb/research/") or rel in ("data/kb/rules.json",
                                                                                    "data/kb/news.json",
-                                                                                   "data/kb/endgame.json")):
+                                                                                   "data/kb/endgame.json",
+                                                                                   "data/kb/balance.json")):
             text = git_show(base, rel)
             if text is not None:
                 out[rel[len("data/kb/"):]] = json.loads(text)
@@ -122,7 +123,7 @@ def base_files(base: str) -> dict[str, dict]:
 def head_files(kb_dir: Path = KB) -> dict[str, dict]:
     out = {f"research/{p.name}": json.loads(p.read_text(encoding="utf-8"))
            for p in sorted((kb_dir / "research").glob("*.json"))}
-    for name in ("rules.json", "news.json", "endgame.json"):
+    for name in ("rules.json", "news.json", "endgame.json", "balance.json"):
         if (kb_dir / name).exists():
             out[name] = json.loads((kb_dir / name).read_text(encoding="utf-8"))
     return out
@@ -156,7 +157,7 @@ def records(files: dict[str, dict]):
 
 
 def text_of(r: dict) -> str:
-    return " ".join(str(r.get(k) or "") for k in ("title", "text", "note", "statement")).strip()
+    return " ".join(str(r.get(k) or "") for k in ("title", "text", "note", "statement", "effect")).strip()
 
 
 def schema_gate(files: dict[str, dict], allow: dict) -> list[str]:
@@ -285,6 +286,8 @@ def schema_of(doc: dict, key: str, r: dict, allow: dict, strict_type: bool = Tru
         mini = {"lane": doc.get("lane"), key: [r]}
     elif key == "builds":
         mini = {"builds": [r]}
+    elif key == "records":  # data/kb/balance.json, the rules in force
+        mini = {"records": [r]}
     elif key == "digest":
         mini = {"digest": {"items": [r]}}
     elif key == "endgame":
