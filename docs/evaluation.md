@@ -293,8 +293,9 @@ A run:
 2. `tools/answer_review/py tools/answer_review/exam.py run $OUT --events ARCHIVE.ndjson --char NAME [--alt NAME]
    --keep`, with `$OUT` outside the repo (the runner refuses a folder inside it). The stack's clock is the exam's
    (`clock` in the YAML, `--now` overrides it). Each question's 6 Dec calls run under the agent `exam-<qid>`;
-   a call answered "Building the page" is retried, as a client would. Calls that need an alt are skipped
-   without `--alt`.
+   a call answered "Building the page" is retried, as a client would. The alt questions (q11-q13) describe
+   their alt with the tools' `alt` argument, so they run without `--alt`; a call naming `{alt}` is skipped
+   without it.
 3. Optional, for the answer the player reads: answerer agents from `prompts/answerer.md` on `$OUT/stack`, one
    question at a time, each logging its question and answer with `call.py ... note`.
 4. `touch $OUT/stack/stop`, then `exam.py sheet $OUT`: `$OUT/sheet.md` (per question: the answer, every call

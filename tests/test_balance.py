@@ -78,6 +78,17 @@ def test_a_record_reaches_the_matching_character_only(records):
         said_news = tools.call(ctx, "news", {"char": fakes.CHAR})["rules_in_force"]
         assert "Effect of priest." in effects(said_news) and "Effect of warrior." not in effects(said_news)
         assert [r["effect"] for r in said_news["coming"]] == ["Effect of tomorrow."]
+        # Filtered by class, news names no character: the rules are the class asked's (exam q8).
+        # Under the KB cap it is the short form (each effect by day), the coming ones included.
+        by_class = tools.call(ctx, "news", {"class": "WARRIOR"})
+        assert by_class["char"] is None and by_class["rules_in_force"]["for"]["class"] == "WARRIOR"
+        said = [e for d in by_class["rules_in_force"]["rules"] for k in ("effects", "pvp_only") for e in d.get(k, [])]
+        assert "Effect of warrior." in said and "Effect of pvp-only." in said and "Effect of priest." not in said
+        assert by_class["rules_in_force"]["coming"][0]["effects"] == ["Effect of tomorrow."]
+        # Filtered by level only: the default character's.
+        dctx = tools.Ctx(store=Store(vl_url=fake.url, vm_url=fake.url), default_char=fakes.CHAR)
+        by_level = tools.call(dctx, "news", {"level": 30})
+        assert by_level["rules_in_force"]["for"]["class"] == "PRIEST"
         # A levelling gear answer is about PvE: the PvP-only change stays out.
         gear = effects(tools.call(ctx, "gear", {"char": fakes.CHAR})["rules_in_force"])
         assert "Effect of priest." in gear and "Effect of pvp-only." not in gear

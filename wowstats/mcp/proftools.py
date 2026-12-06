@@ -71,6 +71,7 @@ def _mats_out(rows: list[dict]) -> list[dict]:
              "cost_copper": r["cost_copper"], "price_from": r["price_from"]}
         if r.get("price_from") == "ah":
             x["price_seen"] = crafting.days_words(r.get("days_ago"))
+        x.update({k: r[k] for k in ("ah_listed", "beyond_listed", "other_way") if k in r})
         farm = crafting.farm_source(r["name"])
         if farm:
             x["farm"] = farm

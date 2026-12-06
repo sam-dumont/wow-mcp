@@ -39,24 +39,34 @@ def pick(built: dict) -> list[dict]:
             return -(day if isinstance(day, (int, float)) else 0)
 
         o = sorted(cands, key=score)[0]
-        h, unknown = 0.0, []
-        for k, v in (o.get("time") or {}).items():
-            if k == "to_afford_h":
-                continue
-            if isinstance(val(v), (int, float)):
-                h += val(v)
-            else:
-                unknown.append(f"{o['id']}.{k}")
-        cost = sum(val(v) for k, v in (o.get("cost") or {}).items()
-                   if isinstance(val(v), (int, float)) and o["kind"] != "purchase")
-        out.append({"ref": o["id"], "what": o["what"], "h": round(h, 1), "members": [o["id"]], "unknown": unknown,
-                    "cost": cost})
+        out.append(_task(o))
         taken.add(o["id"])
     for t in out:
-        t["cooldowns"] = [o for o in (opts[m] for m in t["members"]) if val(o.get("cooldown_h"))
-                          and isinstance((o.get("gain") or {}).get("profit_per_craft_copper"), dict)]
-        t["buys"] = [opts[m] for m in t["members"] if opts[m]["kind"] == "purchase"]
+        _attach(t, opts)
     return out
+
+
+def _task(o: dict) -> dict:
+    """One option as a task: its own hours (what isn't timed apart) and its cost."""
+    h, unknown = 0.0, []
+    for k, v in (o.get("time") or {}).items():
+        if k == "to_afford_h":
+            continue
+        if isinstance(val(v), (int, float)):
+            h += val(v)
+        else:
+            unknown.append(f"{o['id']}.{k}")
+    cost = sum(val(v) for k, v in (o.get("cost") or {}).items()
+               if isinstance(val(v), (int, float)) and o["kind"] != "purchase")
+    return {"ref": o["id"], "what": o["what"], "h": round(h, 1), "members": [o["id"]], "unknown": unknown,
+            "cost": cost}
+
+
+def _attach(t: dict, opts: dict) -> dict:
+    t["cooldowns"] = [o for o in (opts[m] for m in t["members"]) if val(o.get("cooldown_h"))
+                      and isinstance((o.get("gain") or {}).get("profit_per_craft_copper"), dict)]
+    t["buys"] = [opts[m] for m in t["members"] if opts[m]["kind"] == "purchase"]
+    return t
 
 
 def spread(built: dict, block: dict, start: date, end: date, hours_per_day: float, hours_from: str) -> dict:
@@ -69,6 +79,7 @@ def spread(built: dict, block: dict, start: date, end: date, hours_per_day: floa
     net = (block.get("gold") or {}).get("net_per_hour_copper")
     cal = {d["date"]: [e["what"] for e in d["events"]] for d in block.get("calendar") or []}
     tasks = pick(built)
+    opts = {o["id"]: o for o in built["options"]}
     purchases = [o for o in built["options"] if o["kind"] == "purchase"]
     if purchases and not any(t["buys"] for t in tasks):
         tasks.append({"ref": purchases[0]["id"], "what": purchases[0]["what"], "h": 0.0,
@@ -89,6 +100,13 @@ def spread(built: dict, block: dict, start: date, end: date, hours_per_day: floa
             continue  # placed with the gold, below
         need = t["h"] or 0.0
         d = next((i for i in range(days) if free[i] > 0 and afford(i, t["cost"])), None)
+        if d is None and len(t["members"]) > 1 and not afford(days - 1, t["cost"]):
+            # A trip short of gold as a whole: each of its options on its own, the ones the purse covers placed
+            # (the 2 g Mooncloth pattern is not held back by a 200 g skill route sharing its flight path).
+            t["placed"] = f"split: together short of gold before the date ({int(t['cost'])} copper)"
+            tasks += [_attach(_task(opts[m]), opts) for m in t["members"]
+                      if opts[m]["kind"] != "purchase" and not any(m in x["members"] for x in tasks if x is not t)]
+            continue
         if d is None:
             t["placed"] = ("no room before the date" if afford(days - 1, t["cost"]) else
                            f"short of gold before the date: it costs {int(t['cost'])} copper")

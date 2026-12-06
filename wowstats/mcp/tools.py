@@ -2253,12 +2253,24 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     # answer under the cut makes room for it: its own lists are cut first.
     world = state_for(ctx, out["char"]) if name in RULES_TOOLS and isinstance(out, dict) \
         and "state" not in out and isinstance(out.get("char"), str) else None
+    # A class-filtered or char-less answer (news with class=PRIEST, whats_new) is still advice: the rules for
+    # the class asked, else the character's the call resolves to (exam q8). Read before the cut, which makes
+    # room for them.
+    unnamed = rules_unnamed(ctx, args, RULES_TOOLS[name](args, out)) if name in RULES_TOOLS \
+        and isinstance(out, dict) and "rules_in_force" not in out and not isinstance(out.get("char"), str) else None
+    if unnamed and name in KB_TOOLS:
+        # Under the knowledge base's cap, every class's list (7 KB for a Druid) would cut the answer's own
+        # contradictions: each change's effect by day, the values and sources in the rules_in_force tool.
+        from wowstats.analysis.drive import lane_rules
+
+        unnamed = {**lane_rules(unnamed), "how": RULES_SHORT_HOW}
     if name in KB_TOOLS and isinstance(out, dict):
         # The reserve is the footnotes' own: the fixed note added below to a
         # knowledge-base text answer is set aside too, or it took ~330 of the
         # 1,500 and a longer coverage line cut the answer.
         note = _size({KB_TEXT_FIELD: KB_TEXT_NOTE}) if name in KB_TEXT_TOOLS else 0
-        out = fit(out, KB_CHARS - FOOTNOTE_CHARS - note - (_size({"state": world}) if world else 0))
+        out = fit(out, KB_CHARS - FOOTNOTE_CHARS - note - (_size({"state": world}) if world else 0)
+                  - (_size({"rules_in_force": unnamed}) if unnamed else 0))
     if isinstance(out, dict) and tool.says_sources and "missing" not in out:
         gap = missing_for(ctx, tool, args, out)
         if gap is not None:
@@ -2275,6 +2287,8 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
         block = rules_for(ctx, out["char"], out, RULES_TOOLS[name](args, out))
         if block is not None:
             out = {**out, "rules_in_force": block}
+    elif unnamed is not None and isinstance(out, dict):
+        out = {**out, "rules_in_force": unnamed}
     if world is not None:  # first: an answer too long for a client is truncated at its end, never the block
         out = {"state": world, **out}
     if name in KB_TEXT_TOOLS and isinstance(out, dict):
@@ -2529,6 +2543,34 @@ def rules_for(ctx: Ctx, char: str, out: dict, modes: tuple[str, ...]) -> dict | 
         w = {}
     block = balance.block(w.get("class"), w.get("spec"), w.get("level"), modes)
     return {**block, "unread": unread} if block and unread else block
+
+
+RULES_SHORT_HOW = ("Balance changes in force for the class asked, each change's effect by its day; `coming`: "
+                   "announced for a later day, said with when. Apply them to the advice and say a change a "
+                   "recommendation depends on, with its day. Old and new values and sources: the rules_in_force "
+                   "tool.")
+
+
+def rules_unnamed(ctx: Ctx, args: dict, modes: tuple[str, ...]) -> dict | None:
+    """`rules_in_force` for an advice answer that names no character: the
+    class the call asked for (with its level), else the character the call
+    resolves to (its `char`, or the default one). None when neither is known."""
+    from wowstats import balance, classguide
+
+    cls = str(args.get("class") or "").strip()
+    if cls and classguide.token(cls):
+        level = opt_num(args.get("level"))
+        return balance.block(cls, None, int(level) if level else None, modes)
+    from wowstats.stores import SourceError as ViewsSourceError
+
+    try:
+        char = resolve_char(ctx, args)
+    except (ToolError, SourceError, ViewsSourceError):
+        return None
+    except Exception:  # noqa: BLE001 - the answer matters more than its footnote; the log keeps the bug
+        logging.getLogger(__name__).exception("rules_in_force: no character to read")
+        return None
+    return rules_for(ctx, char, {}, modes) if char else None
 
 
 def state_for(ctx: Ctx, char: str) -> dict | None:

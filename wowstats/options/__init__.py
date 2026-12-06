@@ -301,8 +301,8 @@ def recipes(inp: Inputs, cache: dict) -> list[dict]:
                 continue
             seen.add(t[0])
             prof = _line_profit(t[0], who)
-            if not prof or val(prof["profit_copper"]) <= 0 or "house_takes_per_day" not in prof:
-                continue  # the income of a non-cooldown craft needs the house's demand: no guess
+            if not prof or val(prof["profit_copper"]) <= 0 or not val(prof.get("house_takes_per_day")):
+                continue  # the income of a non-cooldown craft needs the house's demand, above 0: no guess
             o = _recipe_option(inp, p, line, rank, reach, t[0], cache, prof)
             if o:
                 out.append(o)
@@ -598,6 +598,13 @@ def joins(opts: list[dict], gs: dict[str, dict]) -> list[dict]:
     direct flight joins in the client's table) or a prerequisite (one opens
     the other) become one: the travel to the cluster counted once."""
     edges = _edges()
+    # Only what serves a goal joins a trip, with the flight paths and standings it needs: a pattern no goal
+    # wants (a grey Stormsewn pattern the house takes none of) never rides along (exam q2).
+    useful = {o["id"] for o in opts if o.get("serves")}
+    needs = {pr["rep"]["faction"] + " to " + pr["rep"]["standing"] for o in opts if o["id"] in useful
+             for pr in o.get("prereqs") or [] if pr.get("rep")}
+    useful |= {o["id"] for o in opts if set(o.get("for") or ()) & useful or o["what"] in needs}
+    opts = [o for o in opts if o["id"] in useful]
     parent = {o["id"]: o["id"] for o in opts}
 
     def find(x):
@@ -690,8 +697,18 @@ def _join(members: list[dict], edges: dict, gs: dict) -> dict:
         j["time_unknown"] = unknown
     cost = 0
     parts = {}
+    # One profession's skill routes start at the same rank: the longest covers the others, counted once.
+    longest: dict[str, str] = {}
+    for o in members:
+        sk = val((o.get("cost") or {}).get("skill_copper"))
+        if isinstance(sk, (int, float)) and o.get("profession"):
+            was = longest.get(o["profession"])
+            if was is None or sk > val(next(m for m in members if m["id"] == was)["cost"]["skill_copper"]):
+                longest[o["profession"]] = o["id"]
     for o in members:
         for k, v in (o.get("cost") or {}).items():
+            if k == "skill_copper" and o.get("profession") and longest.get(o["profession"]) != o["id"]:
+                continue
             if isinstance(val(v), (int, float)) and k != "short_copper":
                 parts[f"{o['id']}_{k.removesuffix('_copper')}"] = val(v)
                 cost += val(v)

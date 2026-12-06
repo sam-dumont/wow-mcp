@@ -96,6 +96,27 @@ def test_a_skill_up_route_leans_on_a_cooldown_craft_only_where_nothing_else_give
     assert out["steps"][0]["days_at_least"] == round(4 * h / 24, 1) == out["cooldown_days"]
 
 
+def test_a_craft_whose_reagent_comes_from_a_cooldown_craft_is_a_last_resort_unless_the_reagent_is_bought():
+    # The 292->300 Tailoring step made 55 Mooncloth for 11 Mooncloth Shoulders: ~5,228 h of cooldowns.
+    recipes = sorted(crafting.reference()["recipes"].items())
+    pair = next(((int(sp), r, int(us), u) for sp, r in recipes if crafting.cooldown(sp) and r.get("i") and r.get("r")
+                 for us, u in recipes if u.get("p") == r["p"] and u.get("r") and not crafting.cooldown(us)
+                 and any(i == r["i"] for i, _n in u["r"])), None)
+    if pair is None:
+        pytest.skip("no recipe takes a cooldown craft's item")
+    spell, r, uspell, u = pair
+    line = r["p"]
+    mats = {i: {"price_copper": 1} for i, _n in r["r"]} | {i: {"price_copper": 1} for i, _n in u["r"] if i != r["i"]}
+    who = crafting.Who(ranks={line: u["y"]}, caps={line: 300}, known={line: {spell, uspell}}, prices=mats)
+    c = next(c for c in crafting._candidates(line, u["y"], who) if c.spell == uspell)
+    assert c.makes.get(r["i"]) == spell and c.last_resort  # nobody sells it: made, one per cooldown
+    # On the auction house, even dearer than its materials: bought, never made 55 times.
+    who = crafting.Who(ranks={line: u["y"]}, caps={line: 300}, known={line: {spell, uspell}},
+                       prices=mats | {r["i"]: {"price_copper": 10_000}})
+    c = next(c for c in crafting._candidates(line, u["y"], who) if c.spell == uspell)
+    assert r["i"] not in c.makes and not c.last_resort
+
+
 def test_each_cooldown_craft_says_when_it_is_ready_again():
     spell, r = cooldown_spell()
     last = 1_800_000_000.0
@@ -211,3 +232,27 @@ def test_every_vendor_recipe_on_a_route_names_its_vendor():
             assert e["seen"] == travel.RECORDED  # Polestar's recordings first
         return
     pytest.skip("no vendor pattern in both the craft and travel data")
+
+
+def test_a_reagent_beyond_what_the_house_lists_is_short_with_fishing_as_the_other_way():
+    # Cooking 130->300 for 2g84s leaned on 102 Raw Rockscale Cod at 5c: one cheap stack is not a hundred.
+    vendor = crafting.reference().get("vendor") or {}
+    raw = next(i for r in sorted(crafting.reference()["recipes"].values(), key=lambda r: r.get("g") or 0)
+               if r.get("p") == crafting.COOKING for i, _n in r.get("r") or () if str(i) not in vendor)
+    other = next(i for r in crafting.reference()["recipes"].values() if r.get("p") == ENCHANTING
+                 for i, _n in r.get("r") or () if str(i) not in vendor)
+    prices = {raw: {"price_copper": 5, "listed": 20}, other: {"price_copper": 5, "listed": 20}}
+    who = crafting.Who(prices=prices, held={"bags": {}, "bank": {}}, fishing=0)
+    row = crafting.Ledger(who).row(raw, 100)
+    assert (row["ah_listed"], row["beyond_listed"], row["cost_copper"]) == (20, 80, 5 * 20)
+    assert row["other_way"]["fishing_skill"] == 0 and "not learned" in row["other_way"]["say"]
+    summary = crafting.mats_summary([row], who)
+    assert summary["cost_copper"] == 100 and any("beyond the 20 listed" in u for u in summary["unpriced"])
+    # Within what is listed: priced in full, nothing short; not a Cooking reagent: no other way said.
+    assert "beyond_listed" not in crafting.Ledger(who).row(raw, 20)
+    assert "other_way" not in crafting.Ledger(who).row(other, 100)
+    # The sheet's Fishing rank, 0 when the sheet lists professions without it, None with no sheet.
+    assert crafting.who_from({"professions": [{"name": "Fishing", "skill_id": 356, "rank": 150}]}, None,
+                             None).fishing == 150
+    assert crafting.who_from({"professions": [{"name": "Cooking", "rank": 1}]}, None, None).fishing == 0
+    assert crafting.who_from({}, None, None).fishing is None
