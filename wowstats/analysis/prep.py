@@ -209,7 +209,8 @@ from wowstats.stores import (
 # 43: gold_ledger (ForeverDB_Helper's money ledger, by source, each change in
 # its purse move) and auction_ledger (ForeverDB's auction mail); gold_moves
 # carries what the ledger saw in each move.
-PREP_VERSION = 43
+# 44: gold_moves.mail_in_copper, the mail and auction money the gold rates leave out.
+PREP_VERSION = 44
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
@@ -618,7 +619,9 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "source_after": "who read the second",
         "ledger_copper": "what ForeverDB_Helper's money ledger saw change in the move, copper; NULL without it",
         "ledger_covered": "1 when the ledger was running at the first snapshot: delta_copper - ledger_copper is "
-                          "then what it missed"}),
+                          "then what it missed",
+        "mail_in_copper": "money the ledger saw come in by mail or from the auction house in the move (auction "
+                          "sales, money sent, refunds), copper: no play time earned it; NULL without the ledger"}),
     "gold_ledger": ("Every change of money ForeverDB_Helper's ledger saw (optional addon; PLAYER_MONEY with the "
                     "window open then), by source, in the purse move it falls in.", {
         "t": "when, unix s", "time_local": "t, local", "level": "level then",
@@ -1896,7 +1899,7 @@ def _schema(db: sqlite3.Connection) -> None:
         money_before INTEGER, money_after INTEGER, delta_copper INTEGER, quest_copper INTEGER,
         other_copper INTEGER, dings INTEGER, online_s REAL, session_id INTEGER, spent_copper INTEGER,
         income_copper INTEGER, unpriced_spends INTEGER, source_before TEXT, source_after TEXT,
-        ledger_copper INTEGER, ledger_covered INTEGER);
+        ledger_copper INTEGER, ledger_covered INTEGER, mail_in_copper INTEGER);
     CREATE TABLE gold_ledger (t REAL, time_local TEXT, level INTEGER, session_id INTEGER, move_t0 REAL,
         covered INTEGER, gold_source TEXT, place TEXT, known INTEGER, delta_copper INTEGER, before_copper INTEGER,
         after_copper INTEGER);
@@ -2620,8 +2623,8 @@ def _gold_moves(db) -> None:
                              (t1,)).fetchone()
         out.append((t0, t1, _iso(t0, TZ), lv0, lv1, m0, m1, m1 - m0, quest, m1 - m0 - quest + spent, dings,
                     _online(db, t0, t1), session[0] if session else None, spent, m1 - m0 + spent, unpriced, s0, s1,
-                    None, 0))
-    db.executemany("INSERT INTO gold_moves VALUES (" + ",".join("?" * 20) + ")", out)
+                    None, 0, None))
+    db.executemany("INSERT INTO gold_moves VALUES (" + ",".join("?" * 21) + ")", out)
 
 
 # Each change of money the ledger names (ForeverDB_Helper: the window open
@@ -2635,6 +2638,9 @@ GOLD_SOURCES = {("vendor", 1): "vendor sales", ("vendor", -1): "vendor purchases
                 ("loot", 1): "looted coin", ("loot", -1): "looted coin", ("other", 1): "bank and other windows",
                 ("other", -1): "bank and other windows"}
 NO_WINDOW = "no window open"
+# Money in through a window no play time earns: the mail (an auction sale,
+# money sent) and the auction house (a refund). The gold rates leave it out.
+MAIL_IN = ("mail", "ah")
 
 
 def gold_source(place: str | None, known: bool, delta: int) -> str:
@@ -2662,7 +2668,7 @@ def _gold_ledger(db, rows) -> None:
             ledger.append(r)
     spans = db.execute("SELECT t0, t1, session_id FROM gold_moves ORDER BY t0").fetchall()
     first = ledger[0]["_t"] if ledger else None
-    out, per = [], {}
+    out, per, mail = [], {}, {}
     for r in ledger:
         t, d = r["_t"], _int(r["delta_copper"])
         span = next(((t0, s) for t0, t1, s in spans if t0 < t <= t1), None)
@@ -2674,10 +2680,12 @@ def _gold_ledger(db, rows) -> None:
                     _int(r.get("before_copper")), _int(r.get("after_copper"))))
         if span:
             per[span[0]] = per.get(span[0], 0) + d
+            if d > 0 and r.get("where") in MAIL_IN:
+                mail[span[0]] = mail.get(span[0], 0) + d
     db.executemany("INSERT INTO gold_ledger VALUES (" + ",".join("?" * 12) + ")", out)
     if first is not None:
-        db.executemany("UPDATE gold_moves SET ledger_copper = ?, ledger_covered = ? WHERE t0 = ?",
-                       [(per.get(t0, 0), int(first <= t0), t0) for t0, _t1, _s in spans])
+        db.executemany("UPDATE gold_moves SET ledger_copper = ?, ledger_covered = ?, mail_in_copper = ? WHERE t0 = ?",
+                       [(per.get(t0, 0), int(first <= t0), mail.get(t0, 0), t0) for t0, _t1, _s in spans])
     auctions, seen = [], set()
     for r in sorted((r for r in rows if r.get("feed") == "wow-gold" and r.get("kind") == "auction"),
                     key=lambda r: r["_t"]):

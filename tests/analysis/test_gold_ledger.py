@@ -136,3 +136,26 @@ def test_moves_before_the_ledger_are_named(a):
     g = playstyle.profile(T.Metrics(a.layer, a.ro), True, T.dur, T.gold)["gold"]["all_time"]
     f = spending.flow(ask(a))["all_time"]
     assert g["by_source_adds_up"]["before_ledger"] == T.gold(f["net_copper"] - f["ledger"]["moved_copper"])
+
+
+def test_the_gold_rates_leave_mail_and_auction_money_out():
+    """Six hours of play and 11.2g more in the purse, 10g of it an auction sale by mail: the rates are the play's
+    1.2g over the hours, not 11.2g. Without the helper the mail is unseen and stays in."""
+    from tests.analysis.test_gold_flow import H, _two_readings
+
+    mail = 100000
+    rows = _two_readings(6 * H)
+    ledger = [{"_time": iso(2 * H), "char": CHAR, "feed": "wow-gold", "kind": "move", "source": "foreverdb-helper",
+               "source_id": f"gold:foreverdb-helper:{CHAR}:mail", "delta_copper": mail, "before_copper": 4900,
+               "after_copper": 4900 + mail, "where": "mail", "source_known": True, "level": 40},
+              {"_time": iso(5), "char": CHAR, "feed": "wow-gold", "kind": "move", "source": "foreverdb-helper",
+               "source_id": f"gold:foreverdb-helper:{CHAR}:start", "delta_copper": 0, "before_copper": 4900,
+               "after_copper": 4900, "where": "vendor", "source_known": True, "level": 40}]
+    names = ("gold_per_online_hour", "gold_income_per_online_hour", "gold_mail_in_copper", "gold_moved_copper",
+             "gold_move_online_s")
+    seen, unseen = Asked(rows + ledger).one(*names), Asked(rows).one(*names)
+    hours = seen["gold_move_online_s"] / 3600
+    assert seen["gold_mail_in_copper"] == mail and unseen["gold_mail_in_copper"] == 0
+    assert seen["gold_per_online_hour"] == pytest.approx((seen["gold_moved_copper"] - mail) / hours, rel=1e-3)
+    assert seen["gold_income_per_online_hour"] == pytest.approx((seen["gold_moved_copper"] - mail) / hours, rel=1e-3)
+    assert unseen["gold_per_online_hour"] == pytest.approx(unseen["gold_moved_copper"] / hours, rel=1e-3)

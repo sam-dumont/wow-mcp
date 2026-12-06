@@ -1101,21 +1101,30 @@ gold_moves:
       description: "Money the purse gained over the moves that ended richer, copper: the positive moves summed."
       metadata: {kind: simple, aggregation: sum, time_meaning: snapshot_observation, evidence_basis: reconstructed, unit: copper,
                  caveats: "Since the first snapshot, never a lifetime total. Each move is net: money earned and spent between the same two snapshots cancels, so the true income is at least this."}
+    gold_mail_in_copper:
+      expr: _.mail_in_copper.sum().fill_null(0)
+      description: "Money ForeverDB_Helper's ledger saw come in by mail or from the auction house over the moves (auction sales, money sent, refunds), copper."
+      metadata: {kind: simple, aggregation: sum, time_meaning: snapshot_observation, evidence_basis: observed, unit: copper,
+                 caveats: "0 without the helper or when none came in: without it, mail and auction money stay inside gold_moved_copper unseen. The gold rates leave this out: no play time earned it, and money sold while offline arrives by mail."}
   calculated_measures:
     gold_income_per_online_hour:
-      expr: _.gold_income_copper / (_.gold_move_online_s / 3600)
-      description: "Income per online hour, copper: gold_income_copper over gold_move_online_s."
+      expr: (_.gold_income_copper - _.gold_mail_in_copper) / (_.gold_move_online_s / 3600)
+      description: "Income per online hour, copper: gold_income_copper less gold_mail_in_copper, over gold_move_online_s."
       metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: snapshot_observation, evidence_basis: inferred, unit: copper/hour,
-                 caveats: "What the play brings in before the spending the records price (training): the rate to read a trend on, next to gold_per_online_hour. NULL when no move has online time (no Recorder).",
+                 caveats: "What the play brings in before the spending the records price (training): the rate to read a trend on, next to gold_per_online_hour. NULL when no move has online time (no Recorder), and NULL under 5 online hours across the moves: not enough play recorded to know the income (two readings 279 s online apart read 144g an hour from money that came in offline or by mail).",
                  eligibility: {where: "_.online_s > 0",
-                   means: "A move the Recorder saw time for: one without it is in neither side."}}
+                   means: "A move the Recorder saw time for: one without it is in neither side."},
+                 min_evidence: {count: "_.online_s.sum(where=_.online_s > 0) / 3600", at_least: 5,
+                   means: "5 online hours across the moves with online time, the window the gold rate is read on (wowstats.spending.RECENT_HOURS)"}}
     gold_per_online_hour:
-      expr: _.gold_moved_copper / (_.gold_move_online_s / 3600)
-      description: "Net gold per online hour: gold_moved_copper over gold_move_online_s, copper an hour."
+      expr: (_.gold_moved_copper - _.gold_mail_in_copper) / (_.gold_move_online_s / 3600)
+      description: "Net gold per online hour: gold_moved_copper less gold_mail_in_copper (mail and auction money, which no play time earned), over gold_move_online_s, copper an hour."
       metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: snapshot_observation, evidence_basis: reconstructed, unit: copper/hour,
-                 caveats: "Everything earned less everything spent. NULL when no move has online time (no Recorder): the plan then estimates the time from the level splits.",
+                 caveats: "Everything earned less everything spent. NULL when no move has online time (no Recorder): the plan then estimates the time from the level splits. NULL under 5 online hours across the moves: not enough play recorded to know the income (two readings 279 s online apart read 144g an hour from money that came in offline or by mail).",
                  eligibility: {where: "_.online_s > 0",
-                   means: "Moves with online time the Recorder saw: the money and the hours come from the same moves. A move it missed would add money with no time."}}
+                   means: "Moves with online time the Recorder saw: the money and the hours come from the same moves. A move it missed would add money with no time."},
+                 min_evidence: {count: "_.online_s.sum(where=_.online_s > 0) / 3600", at_least: 5,
+                   means: "5 online hours across the moves with online time, the window the gold rate is read on (wowstats.spending.RECENT_HOURS)"}}
 
 gold_ledger:
   table: sem_gold_ledger
