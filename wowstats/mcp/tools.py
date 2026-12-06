@@ -2480,7 +2480,9 @@ RULES_TOOLS: dict[str, Callable[[dict, dict], tuple[str, ...]]] = {
     "next_moves": _both, "gear": _gear_modes, "plan_session": _plan_modes, "next_step": _pve,
     "check_plan": _pve, "how_did_my_plan_go": _pve, "mount_goal": _pve, "dungeons": _pve, "professions": _pve,
     # News is where "what is coming" is asked: the announced balance changes ride on it too (exam q8).
-    "news": _both, "price_options": _pve, "whats_new": _both,
+    "news": _both, "whats_new": _both,
+    # price_options stays out: it prices the options plan_session already gave, with the rules in force on
+    # that answer, under a 6,000-byte budget (tests/plan/test_price.py) the state block alone would triple.
 }
 
 
