@@ -230,7 +230,21 @@ def _gold(m, gold, dur) -> dict:
         return {"net": gold(w["net_copper"]), "spent": gold(w["spent_copper"]), "income": gold(w["income_copper"]),
                 "quest_money": gold(w["quest_copper"]), "unexplained": gold(w["unexplained_copper"]), **rate,
                 "online": dur(w["online_s"]) if w["online_s"] else None, "purse_moves": w["moves"],
-                "sessions": w["sessions"], "unpriced_spends": w["unpriced_spends"]}
+                "sessions": w["sessions"], "unpriced_spends": w["unpriced_spends"], **ledger(w.get("ledger"))}
+
+    def ledger(led: dict | None) -> dict:
+        """Where the gold came from and went (ForeverDB_Helper's ledger), by
+        source, and how it adds up to the purse moves it covers."""
+        if not led:
+            return {}
+        return {"by_source": [{"source": r["source"], "in": gold(r["in_copper"]), "out": gold(r["out_copper"]),
+                               "net": gold(r["net_copper"]),
+                               **({"net_per_hour": gold(r["net_copper_per_hour"])}
+                                  if r["net_copper_per_hour"] is not None else {}), "changes": r["changes"]}
+                              for r in led["by_source"]],
+                "by_source_adds_up": {"purse_moved": gold(led["moved_copper"]), "ledger_saw": gold(led["seen_copper"]),
+                                      "ledger_missed": gold(led["unseen_copper"]),
+                                      "online": dur(led["online_s"]) if led["online_s"] else None}}
 
     kinds = [{"kind": r["spend_kind"], "basis": r["spend_basis"],
               "spent": gold(r["spend_copper"]) if r["spend_copper"] is not None else None,
@@ -250,7 +264,16 @@ def _gold(m, gold, dur) -> dict:
              "window_prices_of": "spells whose price the trainer's own window showed this character (ForeverDB, "
                                  "or the Recorder's trainer record), its reputation discount included"}
     timed = every["net_copper_per_hour"] is not None
+    # The auction house's mail by item (ForeverDB's mail ledger, when its setting is on).
+    auctions = [{"item": r["item_name"], "outcome": r["auction_outcome"], "mails": _n(r["auction_mails"]),
+                 "qty": _n(r["auction_qty"]), "price": gold(r["auction_price_copper"] or 0),
+                 "cut": gold(r["auction_cut_copper"] or 0), "net": gold(r["auction_net_copper"] or 0)}
+                for r in sorted(m.ask(metrics=["auction_mails", "auction_qty", "auction_price_copper",
+                                               "auction_cut_copper", "auction_net_copper"],
+                                      group_by=["auction_outcome", "item_name"]),
+                                key=lambda r: -abs(r.get("auction_net_copper") or 0)) if r.get("auction_outcome")]
     return {"all_time": window(every), "recent": window(f["recent"]), "earlier": window(f["earlier"]),
+            **({"auction_mail": auctions} if auctions else {}),
             "recent_is": f["recent_rule"] if f["recent"] else
             "no recent window: the history is not longer than it, or no session is known (no Recorder)",
             "spent_by_kind": kinds, "trainer_price": price,
@@ -266,8 +289,12 @@ def _gold(m, gold, dur) -> dict:
                      "the hand-ins "
                      "recorded. unexplained: income less quest_money, loot coin and sales less the spending no "
                      "record prices. spent_by_kind counts every record, the ones before the first purse reading too",
-            "cannot_see": "repairs, vendor and auction purchases and sales, coin looted, mail and flight fares: no "
-                          "addon the kit reads saves them, so they sit in unexplained; a reputation discount; "
+            "cannot_see": ("which item a sale or a purchase was for (by_source has the amounts; ForeverDB's auction "
+                           "mail ledger names the auction house's items when its setting is on); a repair apart "
+                           "from a vendor purchase; " if every.get("ledger") else
+                           "repairs, vendor and auction purchases and sales, coin looted, mail and flight fares: "
+                           "they sit in unexplained without ForeverDB_Helper, whose money ledger splits them by "
+                           "source; ") + "a reputation discount; "
                           + ("the time of a move with the Recorder off" if timed else
                              f"the online time between two sheets, so no rate: that is the Recorder's {OFF}"),
             "metrics": names}

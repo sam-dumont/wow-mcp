@@ -1055,7 +1055,7 @@ gold_moves:
       expr: _.other_copper.sum()
       description: "The purse's change no record explains, copper: gold_income_copper minus gold_quest_copper."
       metadata: {kind: simple, aggregation: sum, time_meaning: snapshot_observation, evidence_basis: inferred, unit: copper,
-                 caveats: "Loot coin, vendor and auction sales and mail in, less repairs, vendor and auction purchases, unpriced training, flights and mail out, all together: no addon the kit reads saves any of them (Auctionator saves prices, not sales), so this is never repairs. Above 0, more came in unrecorded than went out. A move counts in the level and day of its first snapshot."}
+                 caveats: "Loot coin, vendor and auction sales and mail in, less repairs, vendor and auction purchases, unpriced training, flights and mail out, all together. With ForeverDB_Helper installed, gold_ledger splits these by source (gold_ledger_copper, gold_ledger_gap_copper). Above 0, more came in unrecorded than went out. A move counts in the level and day of its first snapshot."}
     gold_move_online_s:
       expr: _.online_s.sum()
       description: "Online seconds (timeline) between the two snapshots of each move, summed."
@@ -1076,6 +1076,26 @@ gold_moves:
       description: "When the group's last move ended: its last snapshot, Unix seconds."
       metadata: {kind: simple, aggregation: max, time_meaning: snapshot_observation, evidence_basis: observed, unit: unix seconds,
                  caveats: "An edge of the window, not a measure of it."}
+    gold_ledger_copper:
+      expr: _.ledger_copper.sum(where=_.ledger_covered == 1)
+      description: "What ForeverDB_Helper's money ledger saw change inside the moves it covers, copper: gold_ledger by gold_source splits it."
+      metadata: {kind: simple, aggregation: sum, time_meaning: snapshot_observation, evidence_basis: observed, unit: copper,
+                 caveats: "Only moves the ledger was already running at the start of (ForeverDB_Helper installed and on). NULL without the helper."}
+    gold_ledger_gap_copper:
+      expr: (_.delta_copper - _.ledger_copper).sum(where=_.ledger_covered == 1)
+      description: "What the purse moved that the ledger did not see, over the moves it covers, copper: gold_covered_moved_copper minus gold_ledger_copper."
+      metadata: {kind: simple, aggregation: sum, time_meaning: snapshot_observation, evidence_basis: reconstructed, unit: copper,
+                 caveats: "0 when the ledger saw every change. Not 0: money moved while the helper was off or its ledger dropped rows (it keeps the newest 4000)."}
+    gold_covered_moved_copper:
+      expr: _.delta_copper.sum(where=_.ledger_covered == 1)
+      description: "How much the purse moved over the moves the ledger covers, copper."
+      metadata: {kind: simple, aggregation: sum, time_meaning: snapshot_observation, evidence_basis: reconstructed, unit: copper,
+                 caveats: "gold_moved_copper minus the moves from before the ledger started."}
+    gold_ledger_online_s:
+      expr: _.online_s.sum(where=_.ledger_covered == 1)
+      description: "Online seconds of the moves the ledger covers: what its gold per hour divides by."
+      metadata: {kind: simple, aggregation: sum, time_meaning: snapshot_observation, evidence_basis: reconstructed, unit: seconds,
+                 caveats: "0 for a move the Recorder didn't see."}
     gold_earned_copper:
       expr: _.delta_copper.sum(where=_.delta_copper > 0).fill_null(0)
       description: "Money the purse gained over the moves that ended richer, copper: the positive moves summed."
@@ -1096,6 +1116,82 @@ gold_moves:
                  caveats: "Everything earned less everything spent. NULL when no move has online time (no Recorder): the plan then estimates the time from the level splits.",
                  eligibility: {where: "_.online_s > 0",
                    means: "Moves with online time the Recorder saw: the money and the hours come from the same moves. A move it missed would add money with no time."}}
+
+gold_ledger:
+  table: sem_gold_ledger
+  description: "Every change of money ForeverDB_Helper's ledger saw, by where it came from or went: the window open when it happened (vendor, trainer, auction house, mail, flight master, loot, quest), by sign. An auction sale arrives as mail; a repair is paid at a vendor. Without the helper the table is empty and the purse moves (gold_moves) are all there is."
+  dimensions:
+    gold_source: {expr: _.gold_source, description: "Where the money came from or went: vendor sales, vendor purchases and repairs, auction purchases and deposits, auction house refunds, mail in (auction sales, money sent), mail out, training, flights, quest rewards, quest costs, looted coin, bank and other windows, or no window open (a change with no window open: coin looted without the loot window, or anything else the helper could not place)."}
+    gold_place: {expr: _.place, description: "The helper's own word for the window: vendor, trainer, ah, mail, flight, loot, quest, other."}
+    ledger_covered: {expr: _.covered, description: "1 when the change falls in a purse move the ledger covers from its start (gold_moves.gold_ledger_copper), 0 otherwise."}
+    level: {expr: _.level, is_entity: true, description: "Level when the money changed."}
+    session_id: {expr: _.session_id, is_entity: true, description: "Login span (sessions): the purse move's when it falls in one."}
+    character: {expr: _.character, description: "The character (one per query: the char argument)."}
+    class: {expr: _.char_class, description: "The character's class, from its latest session record."}
+    week: {expr: _.at_local.truncate('W').date(), description: "The week of the change, local time, named by its Monday (YYYY-MM-DD)."}
+    time: {expr: _.at_local, is_time_dimension: true, smallest_time_grain: TIME_GRAIN_DAY,
+           description: "When the money changed, local time."}
+  measures:
+    ledger_copper:
+      expr: _.delta_copper.sum()
+      description: "Money in less money out, copper: by gold_source."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: copper,
+                 caveats: "What the helper saw: a change while it was off is in gold_ledger_gap_copper. NULL without the helper."}
+    ledger_in_copper:
+      expr: _.delta_copper.sum(where=_.delta_copper > 0)
+      description: "Money in, copper."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: copper,
+                 caveats: "NULL when nothing came in."}
+    ledger_out_copper:
+      expr: (-_.delta_copper).sum(where=_.delta_copper < 0)
+      description: "Money out, copper, as a positive amount."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: copper,
+                 caveats: "NULL when nothing went out."}
+    ledger_changes:
+      expr: _.t.count()
+      description: "Changes of money the ledger saw."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: changes,
+                 caveats: "One per PLAYER_MONEY: selling a stack is one, buying ten items one at a time is ten."}
+
+auction_ledger:
+  table: sem_auction_ledger
+  description: "The auction house's mail as ForeverDB read it (its 'Keep a profit and loss ledger from my mail' setting): each sale with its price and the house's cut, each win, each expired or cancelled auction, by item. Never who bought or sold. Empty while that setting is off."
+  dimensions:
+    auction_outcome: {expr: _.outcome, description: "sale, buy, expired, cancelled or outbid."}
+    item_id: {expr: _.item_id, description: "The item, when ForeverDB could name its id."}
+    item_name: {expr: _.item_name, description: "The item's name as the mail gave it."}
+    level: {expr: _.level, is_entity: true, description: "Level when the mail was sent."}
+    character: {expr: _.character, description: "The character (one per query: the char argument)."}
+    class: {expr: _.char_class, description: "The character's class, from its latest session record."}
+    week: {expr: _.at_local.truncate('W').date(), description: "The week the mail was sent, local time, named by its Monday (YYYY-MM-DD)."}
+    time: {expr: _.at_local, is_time_dimension: true, smallest_time_grain: TIME_GRAIN_DAY,
+           description: "When the mail was sent, local time (to the hour: the game gives days left)."}
+  measures:
+    auction_mails:
+      expr: _.t.count()
+      description: "Auction house mails: by auction_outcome."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: mails,
+                 caveats: "Read when the mailbox is opened: a mail never opened with ForeverDB on is missing."}
+    auction_qty:
+      expr: _.qty.sum()
+      description: "Items in those mails."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: items,
+                 caveats: "The stack's count."}
+    auction_price_copper:
+      expr: _.price_copper.sum()
+      description: "What the auctions went for, copper (a sale's or a win's price)."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: copper,
+                 caveats: "0 for an expired or cancelled one."}
+    auction_cut_copper:
+      expr: _.cut_copper.sum()
+      description: "The house's cut on sales, copper."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: copper,
+                 caveats: "From the invoice."}
+    auction_net_copper:
+      expr: _.net_copper.sum()
+      description: "What the auction house brought in, copper: sales less the cut, less wins."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: copper,
+                 caveats: "Deposits lost on expired auctions are not in it (the mail doesn't say them); they are in gold_ledger's auction purchases and deposits."}
 
 gold_spend:
   table: sem_gold_spend
