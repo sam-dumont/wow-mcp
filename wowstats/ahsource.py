@@ -45,6 +45,7 @@ from __future__ import annotations
 
 import re
 import time
+from datetime import date
 
 from wowstats import missing, riding, timebounds
 from wowstats.stores import num, parse_t
@@ -214,7 +215,30 @@ def market_value(days: list[tuple[str, int, int | None]]) -> dict | None:
     mid = len(keep) // 2
     median = keep[mid] if len(keep) % 2 else (keep[mid - 1] + keep[mid]) // 2
     return {"median_copper": median, "median_days": len(keep), "days_dropped": len(days) - len(keep),
-            "listed": days[-1][2], "listed_day": days[-1][0]}
+            "listed": days[-1][2], "listed_day": days[-1][0], **gone_per_day(days)}
+
+
+def gone_per_day(days: list[tuple[str, int, int | None]]) -> dict:
+    """How many units leave the house a day, from the most listed on each scan day [(day, copper, units)]:
+    over each pair of scans a calendar day apart, the units listed the first day less the next (a rise counts
+    as none gone). Auctionator keeps one count a day and an auction lasts 24 h at most, so a unit gone may have
+    sold or expired: the median is at most what sells a day. `gone_pairs`: the pairs it rests on."""
+    drops = []
+    for (d0, _p0, a0), (d1, _p1, a1) in zip(days, days[1:], strict=False):
+        if a0 is None or a1 is None:
+            continue
+        try:
+            step = (date.fromisoformat(d1) - date.fromisoformat(d0)).days
+        except ValueError:
+            continue
+        if step == 1:
+            drops.append(max(0, a0 - a1))
+    if not drops:
+        return {"gone_per_day": None, "gone_pairs": 0}
+    drops.sort()
+    mid = len(drops) // 2
+    return {"gone_per_day": drops[mid] if len(drops) % 2 else (drops[mid - 1] + drops[mid]) / 2,
+            "gone_pairs": len(drops)}
 
 
 def gold_per_level(snaps: list[dict], now: float | None = None) -> int | None:

@@ -38,7 +38,9 @@ FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", 
           "margin_after_cut_copper", "cash_for_materials_copper", "unverified_access", "matches",
           "ah_can_take", "buy_at", "count_expected", "deposit_copper", "median_unit_copper", "resale_copper",
           "sell_ah", "sell_vendor", "vendor_unit_copper", "craft_hours", "time_copper", "gold_per_hour_copper",
-          "gold_per_hour_window", "time_ignored", "cash_before_first_sale_copper", "cash_peak_copper",
+          "gold_per_hour_window", "time_ignored", "cash_first_step_copper", "cash_peak_copper", "cash_fit",
+          "cash_short_copper", "vendor_copper", "ah_note", "ah_could_copper", "money_picks",
+          "profit_per_craft_copper", "crafts_per_day", "gold_per_day_copper", "dropped_sparse",
           # pagination
           "next_offset",
           # gear, class_guide, analysis_progress

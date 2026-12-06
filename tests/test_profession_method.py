@@ -87,20 +87,24 @@ def test_polestars_patterns_are_recipes_to_learn_with_their_price():
     assert shoulders["name"] == "Runecloth Shoulders" and shoulders["crafts"] > shoulders["crafts_expected"]
 
 
-def test_the_route_takes_a_recipe_that_pays_for_itself():
-    """At 226 the belt (known, 3 bolts and a Rune Thread, sold to a vendor for 51s) against the Ghostweave
-    Cord (its pattern 1g 13s on the auction house, orange to 230, sold on the auction house): the cord wins
-    while the auction house takes it."""
+def test_the_route_counts_no_auction_sale():
+    """At 226 the belt (known) against the Ghostweave Cord (its pattern 1g 13s on the auction house, sold
+    there for 4g 95s): the route credits only a vendor's price, so the cord's sale doesn't buy it the points;
+    what the auction house could pay is said next to a step, not counted."""
     prices = {14047: {"price_copper": 500, "median_copper": 500}, 9210: {"price_copper": 6467},
-              14227: {"price_copper": 9696}, 254073: {"price_copper": 49500, "median_copper": 49500, "listed": 40}}
+              14227: {"price_copper": 9696}, 254073: {"price_copper": 49500, "median_copper": 49500, "listed": 40},
+              13856: {"price_copper": 30000, "median_copper": 30000, "listed": 40}}
     listings = {254074: {"price_copper": 11300, "seen_day": "2026-12-05"}}
     rt = crafting.cheapest_route(TAILORING, 226, 230, who(prices=prices, listings=listings))
     assert rt["chosen_by"] == "cost"
-    assert [(s["name"], s["from"], s["to"]) for s in rt["steps"]] == [("Ghostweave Cord", 226, 230)]
-    (learn,) = rt["learn"]
-    assert (learn["pattern_item_id"], learn["copper"], learn["kind"]) == (254074, 11300, "ah")
-    step = rt["steps"][0]
-    assert step["sell_ah"] == 4 and step["resale_copper"] == 4 * (49500 - 2475 - crafting.deposit(254073))
+    assert [s["name"] for s in rt["steps"]] == ["Runecloth Belt"] and rt["learn"] == []
+    (step,) = rt["steps"]
+    made = step["crafts"]
+    assert step["vendor_copper"] == made * crafting.vendor_sell(13856) == rt["vendor_copper"]
+    take = min(made, crafting.ah_room(13856, crafting.Who(prices=prices)))
+    proceeds = crafting.sale_value(13856, who(prices=prices))["proceeds_copper"]
+    assert step["ah_could_take"] == take
+    assert step["ah_could_copper"] == take * proceeds + (made - take) * crafting.vendor_sell(13856)
 
 
 def test_a_pattern_that_costs_more_than_it_saves_is_dropped():
@@ -144,14 +148,65 @@ def test_a_craft_costs_its_cast_time_at_the_players_gold_per_hour():
 
 
 def test_the_route_says_its_hours_and_the_cash_it_needs():
-    rt = {"steps": [{"spell": BELT, "crafts": 4, "materials_copper": 1000, "resale_copper": 0, "to": 230,
+    rt = {"steps": [{"spell": BELT, "crafts": 4, "materials_copper": 1000, "vendor_copper": 0, "to": 230,
                      "also": [{"spell": 18401, "count": 3}]},
-                    {"spell": CORD, "crafts": 2, "materials_copper": 500, "resale_copper": 1200, "to": 240},
-                    {"spell": BELT, "crafts": 1, "materials_copper": 2000, "resale_copper": 0, "to": 250}],
+                    {"spell": CORD, "crafts": 2, "materials_copper": 500, "vendor_copper": 1200, "to": 240},
+                    {"spell": BELT, "crafts": 1, "materials_copper": 2000, "vendor_copper": 0, "to": 250}],
           "learn": [{"spell": CORD, "copper": 300}], "train": [{"from": 235, "copper": 50}]}
     bolt = crafting.craft_s(18401)
     belt = crafting.craft_s(BELT)
     assert crafting.route_seconds(rt) == 5 * belt + 3 * bolt + 2 * crafting.craft_s(CORD)
-    # Before the first sale: 1000, then the cord's pattern, the rank due at 235 and its 500. Worst point: the
-    # last step's 2000 on top of the 1850 out, less the 1200 the cords brought back.
-    assert crafting.cash_needed(rt) == {"cash_before_first_sale_copper": 1850, "cash_peak_copper": 2650}
+    # The first step: 1000. Then the cord's pattern, the rank due at 235 and its 500 (1850 out); the worst
+    # point is the last step's 2000 on top, less the 1200 a vendor paid for the cords.
+    assert crafting.cash_needed(rt) == {"cash_first_step_copper": 1000, "cash_peak_copper": 2650}
+
+
+def test_units_gone_a_day_are_the_median_drop_between_scans_a_day_apart():
+    days = [("2026-12-01", 100, 30), ("2026-12-02", 100, 20), ("2026-12-03", 100, 26), ("2026-12-05", 100, 5),
+            ("2026-12-06", 100, 1)]
+    # Pairs a day apart: 30->20 (10 gone), 20->26 (a rise: none), 5->1 (4); 26->5 is two days apart.
+    assert ahsource.gone_per_day(days) == {"gone_per_day": 4, "gone_pairs": 3}
+    assert ahsource.gone_per_day(days[:1]) == {"gone_per_day": None, "gone_pairs": 0}
+
+
+def test_a_route_that_needs_more_cash_than_the_purse_gives_way_to_one_that_fits():
+    """Two recipes for the same four points: A nets less a point (a vendor pays back most of it) but needs more
+    gold at once than B. A purse between their needs takes B and says A was skipped; a purse short of both
+    keeps A and says how much is missing."""
+    belt, bolt = crafting.recipe(BELT), crafting.recipe(18401)
+    va, vb = crafting.vendor_sell(belt["i"]), crafting.vendor_sell(bolt["i"])
+    assert va - vb > 150  # the data's vendor prices make A the bigger outlay
+    a = crafting._Cand(BELT, {**belt, "y": 300, "g": 320}, 0, 0, va + 50, {}, None, vendor=va)
+    b = crafting._Cand(18401, {**bolt, "y": 300, "g": 320, "n": 1}, 0, 0, vb + 200, {}, None, vendor=vb)
+    base = {"steps": [], "train": [], "guide": None}
+    w = who(money=4 * (vb + 200))
+    assert crafting._greedy([a, b], 226, 230, w, set()) == [a] * 4
+    assignment, said = crafting._fit_cash([a, b], [a] * 4, TAILORING, 226, 230, w, set(), base)
+    assert assignment == [b] * 4 and said["dropped"][0]["spell"] == BELT
+    assert said["cash_peak_copper"] == 4 * (vb + 200) <= w.money
+    assert crafting._fit_cash([a, b], [a] * 4, TAILORING, 226, 230, who(money=0), set(), base) is None
+
+
+def test_money_picks_sell_what_leaves_the_house_and_the_purse_can_buy():
+    belt = crafting.recipe(BELT)
+    reagents = {i: {"price_copper": 100, "median_copper": 100} for i, _n in belt["r"]}
+    priced = who(prices=reagents)
+    cost = sum(crafting.unit_price(i, priced)["copper"] * n for i, n in belt["r"])  # a vendor's when it sells one
+    out = {"price_copper": 50_000, "median_copper": 50_000, "listed": 100}
+    sale = lambda w: crafting.sale_value(belt["i"], w)["proceeds_copper"]  # noqa: E731
+
+    def picks(gone, pairs, money):
+        w = who(prices={**reagents, belt["i"]: {**out, "gone_per_day": gone, "gone_pairs": pairs}},
+                known={TAILORING: {BELT}}, money=money)
+        got = crafting.money_picks(TAILORING, 226, w)
+        return got, next((p for p in got["picks"] if p["spell"] == BELT), None), w
+
+    got, p, w = picks(4, 5, 10**7)
+    assert p["profit_per_craft_copper"] == sale(w) - cost
+    assert p["crafts_per_day"] == 4  # what leaves the house a day, under the cap of 10
+    assert p["gold_per_day_copper"] == 4 * (sale(w) - cost)
+    assert p["gold_per_craft_hour_copper"] == round((sale(w) - cost) * 3600 / crafting.craft_s(BELT))
+    assert picks(40, 5, 10**7)[1]["crafts_per_day"] == crafting.MAX_BATCH  # the auction cap
+    assert picks(4, 5, 2 * cost + 1)[1]["crafts_per_day"] == 2  # the purse buys two
+    sparse, none, _w = picks(4, crafting.MIN_GONE_PAIRS - 1, 10**7)
+    assert none is None and sparse["dropped_sparse"] >= 1
