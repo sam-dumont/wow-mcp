@@ -827,9 +827,9 @@ class _Cand:
     cash: int | None = None  # the gold of one craft's reagents (unit less the time of in-between crafts)
 
     def back(self, n: float, already: float) -> float:
-        """What n more made items bring back after `already` (resale's rule, with this recipe's numbers)."""
-        ah = max(0.0, min(n, self.room - already)) if self.ah > self.vendor else 0.0
-        return ah * self.ah + (n - ah) * self.vendor
+        """What n more made items surely bring back: a vendor's price. The route credits no auction sale (the
+        owner, 2026-12-06: a sale is not guaranteed; money_picks weighs it apart)."""
+        return n * self.vendor
 
 
 def _makers(line: int, who: Who) -> dict[int, list[int]]:
@@ -981,11 +981,13 @@ def _smooth(assign: list[_Cand], rank: int, who: Who) -> list[_Cand]:
 
 
 def cheapest_route(line: int, rank: int, target: int, who: Who, led: Ledger | None = None) -> dict:
-    """The route that costs the least gold, net of selling what it makes: at each point the recipe with the
-    lowest expected cost per point (its reagents over the chance of a point, with GREEN_RISK, less the resale
-    of what it makes), among the recipes the character knows or can learn with gold (trainer, a pattern from
-    a vendor or the auction house). Polestar's guide gives the trainer ranks and the fallback: without
-    prices, a recipe list or a priced recipe for every point, the answer is Polestar's route."""
+    """The route that costs the least, counting only what is sure: at each point the recipe with the lowest
+    expected cost per point (its reagents over the chance of a point, with GREEN_RISK, and its crafting time,
+    less a vendor's price for what it makes), among the recipes the character knows or can learn with gold
+    (trainer, a pattern from a vendor or the auction house). When its worst cash point is more than the purse,
+    the cheapest route that fits (`cash_fit`), else this one with `cash_short_copper`. Polestar's guide gives
+    the trainer ranks and the fallback: without prices, a recipe list or a priced recipe for every point, the
+    answer is Polestar's route."""
     led = led or Ledger(who)
     base = route(line, rank, target, who, Ledger(who))
     if target <= rank or not who.prices or who.known.get(line) is None:
@@ -1026,6 +1028,50 @@ def cheapest_route(line: int, rank: int, target: int, who: Who, led: Ledger | No
         banned.add(best[0])
         assign = best[2]
     assign = _smooth(assign, rank, who)
+    out = _build(assign, line, rank, target, who, Ledger(who), base)
+    if who.money is not None and out["cash_peak_copper"] > who.money:
+        fit = _fit_cash(cands, assign, line, rank, target, who, banned, base)
+        if fit:
+            assign, dropped = fit
+            out = _build(assign, line, rank, target, who, Ledger(who), base)
+            out["cash_fit"] = dropped
+        else:
+            out["cash_short_copper"] = out["cash_peak_copper"] - who.money
+    return {**_build(assign, line, rank, target, who, led, base),
+            **{k: out[k] for k in ("cash_fit", "cash_short_copper") if k in out}}
+
+
+def _fit_cash(cands, assign, line, rank, target, who: Who, banned: set, base: dict):
+    """A route whose worst cash point fits the purse: drop the recipe whose loss lowers that point most, again
+    while it doesn't fit; the cheapest that fits, with what was dropped. None when no route fits."""
+    cur, out_banned, dropped = assign, set(banned), []
+    peak = _build(cur, line, rank, target, who, Ledger(who), base)["cash_peak_copper"]
+    while True:
+        best = None
+        for sp in {c.spell for c in cur} - out_banned:
+            trial = _greedy(cands, rank, target, who, out_banned | {sp})
+            if trial is None:
+                continue
+            trial = _smooth(trial, rank, who)
+            built = _build(trial, line, rank, target, who, Ledger(who), base)
+            key = (built["cash_peak_copper"] > who.money, built["cash_peak_copper"] if built["cash_peak_copper"]
+                   > who.money else _evaluate(trial, rank, who))
+            if best is None or key < best[0]:
+                best = (key, sp, trial, built["cash_peak_copper"])
+        if best is None or best[3] >= peak:
+            return None
+        out_banned.add(best[1])
+        dropped.append({"spell": best[1], "name": (recipe(best[1]) or {}).get("name"),
+                        "cash_peak_copper": peak})
+        cur, peak = best[2], best[3]
+        if peak <= who.money:
+            return cur, {"dropped": dropped, "cash_peak_copper": peak, "money_copper": who.money,
+                         "extra_cost_copper": round(_evaluate(cur, rank, who) - _evaluate(assign, rank, who))}
+
+
+def _build(assign: list[_Cand], line: int, rank: int, target: int, who: Who, led: Ledger, base: dict) -> dict:
+    """The route's answer from one recipe per point: steps with counts, vendor value and what the auction
+    house could pay (information only), the recipes to learn, the trainer ranks, the cash it needs."""
     guide_steps = {s["spell"]: s["step"] for s in base["steps"]}
     out = {"profession": NAMES.get(line), "from": rank, "to": target, "guide": base.get("guide"),
            "steps": [], "learn": [], "train": base["train"], "complete": True, "chosen_by": "cost"}
@@ -1041,7 +1087,7 @@ def cheapest_route(line: int, rank: int, target: int, who: Who, led: Ledger | No
         n = crafts_to_buy(a, b, y, g)
         extra = _book_recipe(c.spell, n, led, c.makes)
         item, per = c.r.get("i"), c.r.get("n") or 1
-        back = resale(item, who, n * per, made_items.get(item, 0))
+        could = resale(item, who, n * per, made_items.get(item, 0))
         if item:
             made_items[item] = made_items.get(item, 0) + n * per
         out["steps"].append({"step": guide_steps.get(c.spell), "title": None, "spell": c.spell, "item_id": item,
@@ -1050,8 +1096,11 @@ def cheapest_route(line: int, rank: int, target: int, who: Who, led: Ledger | No
                              "known": who.knows(line, c.spell),
                              "also": [{**x, "name": name(x["item"])} for x in extra], "note": None,
                              "materials_copper": (c.unit if c.cash is None else c.cash) * n,
-                             "resale_copper": round(back["copper"]),
-                             "sell_ah": math.floor(back["ah"]), "sell_vendor": math.ceil(back["vendor"])})
+                             "vendor_copper": vendor_sell(item) * n * per if item else 0,
+                             # Information, not in the total: what the auction house could pay for the ones it
+                             # takes (sale_value's rule), the vendor for the rest.
+                             "ah_could_copper": round(could["copper"]) if could["ah"] else None,
+                             "ah_could_take": math.floor(could["ah"])})
         k = j
     for c in {c.spell: c for c in assign if c.learn}.values():
         e = {"spell": c.spell, "name": c.r.get("name"), "step": guide_steps.get(c.spell), "known": False,
@@ -1065,9 +1114,72 @@ def cheapest_route(line: int, rank: int, target: int, who: Who, led: Ledger | No
             e.update(trainer=True, **({"copper_source": c.learn["copper_source"]}
                                       if c.learn.get("copper_source") else {}))
         out["learn"].append(e)
-    out["resale_copper"] = sum(s["resale_copper"] for s in out["steps"])
+    out["vendor_copper"] = sum(s["vendor_copper"] for s in out["steps"])
     out.update(cash_needed(out))
     return out
+
+
+# --- money picks: crafts to sell -----------------------------------------------------
+
+def money_picks(line: int, rank: int, who: Who, limit: int = 5) -> dict:
+    """The crafts that make gold on the auction house now: recipes known, or learnable at this skill with gold
+    (the pattern's price counted). A craft sells at its median less the cut and the deposit (sale_value), at
+    most what leaves the house a day (ahsource.gone_per_day: sold or expired, so an upper bound) and the
+    auction cap (ah_room), and as many as the purse buys materials for. Ranked by gold a day."""
+    makers = _makers(line, who)
+    picks, sparse, unpriced = [], 0, 0
+    for sp, r in (reference().get("recipes") or {}).items():
+        item = r.get("i")
+        if r.get("p") != line or not item or not r.get("r") or int(item) in reference()["_bop"]:
+            continue
+        spell, fee, learn = int(sp), 0, None
+        if not who.knows(line, spell):
+            path = recipe_state(line, spell, who)["selected"]
+            if (path.get("kind") not in _ACCESS or not isinstance(path.get("skill"), int) or path["skill"] > rank
+                    or path.get("copper") is None):
+                continue
+            fee, learn = int(path["copper"]), path
+        sale = sale_value(item, who)
+        cash = 0
+        for reagent, n in r["r"]:
+            _c, _via, g = _reagent_unit(reagent, who, makers)
+            if g is None:
+                cash = None
+                break
+            cash += g * n
+        if sale is None or cash is None:
+            unpriced += 1
+            continue
+        per = r.get("n") or 1
+        profit = per * sale["proceeds_copper"] - cash
+        if profit <= 0:
+            continue
+        p = (who.prices or {}).get(item) or (who.prices or {}).get(str(item)) or {}
+        if not p.get("gone_pairs") or p.get("gone_per_day") is None:  # no two scans a day apart: no evidence
+            sparse += 1
+            continue
+        sells = min(p["gone_per_day"], sale["ah_room"])
+        crafts = math.floor(sells / per)
+        if who.money is not None:
+            crafts = min(crafts, max(0, (who.money - fee) // cash) if cash else crafts)
+        if crafts <= 0:
+            continue
+        secs = craft_s(spell)
+        day = crafts * profit
+        picks.append({"spell": spell, "name": r.get("name") or name(item), "item_id": item, "known": learn is None,
+                      **({"learn": {"copper": fee, "kind": learn.get("kind"), "pattern": learn.get("pattern")},
+                          "pays_back_days": round(fee / day, 1)} if learn else {}),
+                      "profit_per_craft_copper": profit, "materials_copper": cash,
+                      "median_copper": sale["median_copper"], "median_days": sale.get("median_days"),
+                      "proceeds_copper": per * sale["proceeds_copper"], "gone_per_day": p["gone_per_day"],
+                      "gone_pairs": p["gone_pairs"], "gone_days": p.get("gone_days"),
+                      "demand_from": f"from {p.get('gone_days')} days of scans",
+                      "ah_can_take": sale["ah_room"], "crafts_per_day": crafts,
+                      "gold_per_day_copper": day,
+                      "gold_per_craft_hour_copper": round(profit * 3600 / secs) if secs else None})
+    picks.sort(key=lambda x: -x["gold_per_day_copper"])
+    return {"picks": picks[:limit], "more": max(0, len(picks) - limit), "dropped_sparse": sparse,
+            "dropped_unpriced": unpriced}
 
 
 def route_seconds(rt: dict) -> float:
@@ -1077,7 +1189,7 @@ def route_seconds(rt: dict) -> float:
 
 
 def cash_needed(rt: dict) -> dict:
-    """Gold out before the first resale and at the worst point, if each step's makes are sold before the next
+    """Gold for the first step and the most out at once, if each step's makes go to a vendor before the next
     step: materials priced as bought (what is held lowers it), a recipe when its first step starts, a trainer
     rank when a step reaches its skill."""
     fees = {e["spell"]: e.get("copper") or 0 for e in rt["learn"] if not e.get("held")}
@@ -1089,10 +1201,9 @@ def cash_needed(rt: dict) -> dict:
             spent += ranks.pop(0).get("copper") or 0
         spent += fees.pop(s["spell"], 0) + s.get("materials_copper", 0)
         peak = max(peak, spent - back)
-        if first is None and s.get("resale_copper"):
-            first = spent
-        back += s.get("resale_copper", 0)
-    return {"cash_before_first_sale_copper": spent if first is None else first, "cash_peak_copper": peak}
+        first = spent if first is None else first
+        back += s.get("vendor_copper", 0)
+    return {"cash_first_step_copper": first or 0, "cash_peak_copper": peak}
 
 
 def _pattern_entry(item: int, who: Who) -> dict:
