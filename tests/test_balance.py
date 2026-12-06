@@ -117,8 +117,9 @@ def test_an_announced_change_is_coming_until_its_day_then_in_force(records):
     assert full["coming"][0]["old"] == "2%" and full["coming"][0]["when"] == "from 7 Dec, tomorrow"
     from wowstats.analysis import drive
     lane = drive.lane_rules(eve)
-    assert lane["coming"] == [{"date": "2026-12-07", "when": "from 7 Dec, tomorrow", "effect": "Effect of shadow."},
-                              {"date": "2027-03-01", "when": "from 1 Mar 2027, in 85 days", "effect": "Effect of far."}]
+    assert lane["coming"] == [{"when": "from 7 Dec, tomorrow", "effects": ["Effect of shadow."]},
+                              {"when": "from 1 Mar 2027, in 85 days", "effects": ["Effect of far."]}]
+    assert lane["rules"] == [{"date": "2026-12-01", "effects": ["Effect of now."]}] and "how" not in lane
     assert "coming" not in drive.lane_rules(day | {"coming": []})
 
 
