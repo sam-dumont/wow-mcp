@@ -119,6 +119,10 @@ def test_the_paragraph_reaches_zogzog_but_not_the_public_page(lane):
     assert all(row == {k: SRC[k] for k in ("source_url", "scope", "confidence", "last_verified")}
                for row in z["evidence"])
     assert "meta" not in redact.public("char", d)
+    # A source object (its quote, kbfacts) reaches zogzog as its URL, as a URL source does.
+    row = {**p["evidence"][0], "sources": ["https://a.example/x", {"url": "https://b.example/y", "quote": "q"}]}
+    z = redact.zogzog("char", {**d, "meta": {**p, "evidence": [row]}})["meta"]
+    assert z["evidence"][0]["sources"] == ["https://a.example/x", "https://b.example/y"]
 
 
 # ---------------------------------------------------------------- the description
