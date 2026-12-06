@@ -287,11 +287,11 @@
     "state": "unavailable"
    },
    "foreverdb": {
-    "fix": "Install it, log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings (Recording and combat log): records passed on that way can leave before they are saved.",
+    "fix": "Install it, log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings (Recording and combat log): records passed on that way can leave before they are saved. For what sold at the auction house, tick Keep a profit and loss ledger from my mail (Market).",
     "state": "unavailable"
    },
    "foreverdb_armory": {
-    "fix": "Install it, log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings (Recording and combat log): records passed on that way can leave before they are saved.",
+    "fix": "Install it, log in once with each character, and untick Pass anonymous game facts to other ForeverDB players in its settings (Recording and combat log): records passed on that way can leave before they are saved. For what sold at the auction house, tick Keep a profit and loss ledger from my mail (Market).",
     "state": "unavailable"
    },
    "gear": {

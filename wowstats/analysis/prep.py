@@ -206,7 +206,10 @@ from wowstats.stores import (
 # 40: every spec uses the same level-aware scoring profiles in stored gear and upgrade facts.
 # 41: rebuild the combined scoring and combat evidence when upgrading from either wave.
 # 42: AH shopping gains use only partners the character already holds.
-PREP_VERSION = 42
+# 43: gold_ledger (ForeverDB_Helper's money ledger, by source, each change in
+# its purse move) and auction_ledger (ForeverDB's auction mail); gold_moves
+# carries what the ledger saw in each move.
+PREP_VERSION = 43
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
@@ -612,7 +615,28 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "income_copper": "delta_copper + spent_copper: at least this was earned",
         "unpriced_spends": "gold_spend's rows with no price between the two (flights, recipes with no price)",
         "source_before": "who read the first snapshot (polestar, altoholic)",
-        "source_after": "who read the second"}),
+        "source_after": "who read the second",
+        "ledger_copper": "what ForeverDB_Helper's money ledger saw change in the move, copper; NULL without it",
+        "ledger_covered": "1 when the ledger was running at the first snapshot: delta_copper - ledger_copper is "
+                          "then what it missed"}),
+    "gold_ledger": ("Every change of money ForeverDB_Helper's ledger saw (optional addon; PLAYER_MONEY with the "
+                    "window open then), by source, in the purse move it falls in.", {
+        "t": "when, unix s", "time_local": "t, local", "level": "level then",
+        "session_id": "the purse move's login span, else the one around t", "move_t0": "the purse move's first "
+        "snapshot (gold_moves.t0), NULL outside every move", "covered": "1 when that move is covered (gold_moves)",
+        "gold_source": "where it came from or went (wowstats.analysis.prep.GOLD_SOURCES by window and sign; "
+                       "'no window open' when none was)",
+        "place": "the helper's window: vendor, trainer, ah, mail, flight, loot, quest, other",
+        "known": "1 when a window was open", "delta_copper": "the change, copper",
+        "before_copper": "money before", "after_copper": "money after"}),
+    "auction_ledger": ("The auction house's mail as ForeverDB read it (optional addon, its mail ledger "
+                       "setting, mkLedger): sales with price and cut, wins, expired and cancelled "
+                       "auctions. Never who bought or sold.", {
+        "t": "when the mail was sent, unix s", "time_local": "t, local", "level": "level then",
+        "outcome": "sale, buy, expired, cancelled or outbid", "item_id": "the item, NULL when unnamed",
+        "item_name": "the item's name from the mail", "qty": "stack count", "price_copper": "the price, copper",
+        "deposit_copper": "the deposit, copper", "cut_copper": "the house's cut, copper",
+        "net_copper": "a sale's price less the cut, minus a win's price, 0 otherwise"}),
     "trainer_prices": ("What a trainer's window asked this character for a spell, copper: the game's own price, "
                        "its reputation discount included. From ForeverDB's saved class trainer prices (optional "
                        "addon; one table per account and class, kept only when the Recorder saw this character at "
@@ -1761,6 +1785,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     _trainer_prices(db, rows, _who(rows, rec).get("class"))
     _gold_spend(db, _who(rows, rec).get("class"))
     _gold_moves(db)
+    _gold_ledger(db, rows)
     _loot_wanted(db)
     _reps(db)
     _offers(db)
@@ -1870,7 +1895,14 @@ def _schema(db: sqlite3.Connection) -> None:
     CREATE TABLE gold_moves (t0 REAL, t1 REAL, time_local TEXT, level INTEGER, level_end INTEGER,
         money_before INTEGER, money_after INTEGER, delta_copper INTEGER, quest_copper INTEGER,
         other_copper INTEGER, dings INTEGER, online_s REAL, session_id INTEGER, spent_copper INTEGER,
-        income_copper INTEGER, unpriced_spends INTEGER, source_before TEXT, source_after TEXT);
+        income_copper INTEGER, unpriced_spends INTEGER, source_before TEXT, source_after TEXT,
+        ledger_copper INTEGER, ledger_covered INTEGER);
+    CREATE TABLE gold_ledger (t REAL, time_local TEXT, level INTEGER, session_id INTEGER, move_t0 REAL,
+        covered INTEGER, gold_source TEXT, place TEXT, known INTEGER, delta_copper INTEGER, before_copper INTEGER,
+        after_copper INTEGER);
+    CREATE TABLE auction_ledger (t REAL, time_local TEXT, level INTEGER, outcome TEXT, item_id INTEGER,
+        item_name TEXT, qty INTEGER, price_copper INTEGER, deposit_copper INTEGER, cut_copper INTEGER,
+        net_copper INTEGER);
     CREATE TABLE trainer_prices (t REAL, time_local TEXT, spell_id INTEGER, copper INTEGER, source TEXT,
         newest INTEGER);
     CREATE TABLE gold_spend (rec_id INTEGER, t REAL, time_local TEXT, level INTEGER, session_id INTEGER,
@@ -2587,8 +2619,77 @@ def _gold_moves(db) -> None:
         session = db.execute("SELECT session_id FROM sessions WHERE start_t <= ? ORDER BY start_t DESC LIMIT 1",
                              (t1,)).fetchone()
         out.append((t0, t1, _iso(t0, TZ), lv0, lv1, m0, m1, m1 - m0, quest, m1 - m0 - quest + spent, dings,
-                    _online(db, t0, t1), session[0] if session else None, spent, m1 - m0 + spent, unpriced, s0, s1))
-    db.executemany("INSERT INTO gold_moves VALUES (" + ",".join("?" * 18) + ")", out)
+                    _online(db, t0, t1), session[0] if session else None, spent, m1 - m0 + spent, unpriced, s0, s1,
+                    None, 0))
+    db.executemany("INSERT INTO gold_moves VALUES (" + ",".join("?" * 20) + ")", out)
+
+
+# Each change of money the ledger names (ForeverDB_Helper: the window open
+# when it happened), by sign, as the source the ledger can tell. An auction
+# sale comes by mail; a repair is paid at a vendor.
+GOLD_SOURCES = {("vendor", 1): "vendor sales", ("vendor", -1): "vendor purchases and repairs",
+                ("ah", 1): "auction house refunds", ("ah", -1): "auction purchases and deposits",
+                ("mail", 1): "mail in (auction sales, money sent)", ("mail", -1): "mail out",
+                ("trainer", 1): "training", ("trainer", -1): "training", ("flight", 1): "flights",
+                ("flight", -1): "flights", ("quest", 1): "quest rewards", ("quest", -1): "quest costs",
+                ("loot", 1): "looted coin", ("loot", -1): "looted coin", ("other", 1): "bank and other windows",
+                ("other", -1): "bank and other windows"}
+NO_WINDOW = "no window open"
+
+
+def gold_source(place: str | None, known: bool, delta: int) -> str:
+    if not known:
+        return NO_WINDOW
+    return GOLD_SOURCES.get((place or "other", 1 if delta >= 0 else -1), "bank and other windows")
+
+
+def _gold_ledger(db, rows) -> None:
+    """gold_ledger: every change of money ForeverDB_Helper's ledger saw
+    (wow-gold `move`), with the purse move between two snapshots it falls in
+    (move_t0) and that move's session. A move is `covered` when the ledger
+    was already running at its first snapshot (a ledger row at or before
+    it): its ledger rows then sum to its change but for what the ledger
+    missed (gold_moves.ledger_copper beside delta_copper). auction_ledger:
+    ForeverDB's auction house mail (wow-gold `auction`): what sold, at what
+    price, less the house's cut, what was bought, what expired."""
+    moves = [r for r in rows if r.get("feed") == "wow-gold" and r.get("kind") == "move"
+             and _int(r.get("delta_copper")) is not None]
+    seen, ledger = set(), []
+    for r in sorted(moves, key=lambda r: r["_t"]):
+        key = r.get("source_id") or (r["_t"], r.get("delta_copper"), r.get("after_copper"))
+        if key not in seen:
+            seen.add(key)
+            ledger.append(r)
+    spans = db.execute("SELECT t0, t1, session_id FROM gold_moves ORDER BY t0").fetchall()
+    first = ledger[0]["_t"] if ledger else None
+    out, per = [], {}
+    for r in ledger:
+        t, d = r["_t"], _int(r["delta_copper"])
+        span = next(((t0, s) for t0, t1, s in spans if t0 < t <= t1), None)
+        covered = int(span is not None and first is not None and first <= span[0])
+        known = r.get("source_known") in (True, "true", 1)
+        session = span[1] if span else _session_at(db, t)
+        out.append((t, _iso(t, TZ), _int(r.get("level")), session, span[0] if span else None, covered,
+                    gold_source(r.get("where"), known, d), r.get("where"), int(known), d,
+                    _int(r.get("before_copper")), _int(r.get("after_copper"))))
+        if span:
+            per[span[0]] = per.get(span[0], 0) + d
+    db.executemany("INSERT INTO gold_ledger VALUES (" + ",".join("?" * 12) + ")", out)
+    if first is not None:
+        db.executemany("UPDATE gold_moves SET ledger_copper = ?, ledger_covered = ? WHERE t0 = ?",
+                       [(per.get(t0, 0), int(first <= t0), t0) for t0, _t1, _s in spans])
+    auctions, seen = [], set()
+    for r in sorted((r for r in rows if r.get("feed") == "wow-gold" and r.get("kind") == "auction"),
+                    key=lambda r: r["_t"]):
+        if r.get("source_id") in seen:
+            continue
+        seen.add(r.get("source_id"))
+        price, cut, dep = (_int(r.get(k)) or 0 for k in ("price_copper", "cut_copper", "deposit_copper"))
+        outcome = r.get("outcome")
+        net = price - cut if outcome == "sale" else -price if outcome == "buy" else 0
+        auctions.append((r["_t"], _iso(r["_t"], TZ), _level_then(db, r["_t"]), outcome, _int(r.get("item_id")),
+                         r.get("item_name"), _int(r.get("qty")), price, dep, cut, net))
+    db.executemany("INSERT INTO auction_ledger VALUES (" + ",".join("?" * 11) + ")", auctions)
 
 
 # ---------------------------------------------------------------- the fields

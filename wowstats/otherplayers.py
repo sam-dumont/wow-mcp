@@ -19,6 +19,8 @@ shipper builds its events that way since 0.7.0; this screens the events a
   `altoholic`: their kind's fields (ALTO_KEYS) only. Altoholic's friends
   list, calendar, guild and mail tables are never read by the shipper; a
   shipper that sent any of it anyway has it dropped here.
+- `wow-gold` (shippers after 0.15.6): its kind's fields (GOLD_KEYS) only: amounts, where
+  the money moved, and for an auction mail the item, never who bought.
 
 Every other feed passes unchanged. The constants and functions below are
 copies of the shipper's (shipper/wow_stats.py, a standalone stdlib script):
@@ -316,6 +318,15 @@ ALTO_KEYS = {
                         "subzone", "bind", "logged_out"}),
 }
 
+# Where the gold went: shipper/wow_stats.py GOLD_KEYS (ForeverDB_Helper's
+# money ledger, ForeverDB's auction mail ledger). Never the house's realm,
+# the buyer or the seller.
+GOLD_KEYS = {
+    "move": frozenset({"source", "delta_copper", "before_copper", "after_copper", "where", "source_known", "level"}),
+    "auction": frozenset({"source", "outcome", "item_id", "item_name", "qty", "price_copper", "deposit_copper",
+                          "cut_copper"}),
+}
+
 
 def _folder(name: str) -> str:
     return unicodedata.normalize("NFC", name.strip()).replace(" ", "-")
@@ -374,6 +385,9 @@ def allowed(ev):
         keys = ALTO_KEYS.get(kind, frozenset()) if isinstance(kind, str) and kind != "sheet" else frozenset()
     elif feed == "wow-character" and ev.get("source") == "altoholic" and "kind" not in ev:
         keys = ALTO_KEYS["sheet"]
+    elif feed == "wow-gold":
+        kind = ev.get("kind")
+        keys = GOLD_KEYS.get(kind, frozenset()) if isinstance(kind, str) else frozenset()
     else:
         return ev
     return {k: v for k, v in ev.items() if k in EVENT_BASE or k in keys}
