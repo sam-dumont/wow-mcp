@@ -1,0 +1,150 @@
+"""Balance changes from the weekly passes, into data/kb/balance.json (wowstats.balance).
+
+The meta pass (meta.py) and the refresh pass (refresh.py) read new patch notes and staff posts; on
+a statement about an official balance change the model fills `balance`: the mechanic, the modes
+(pve, pvp), the levels, the old and new value as the notes state them, the day it took effect and
+a one-line effect. Code keeps it only when (attach):
+
+- the statement is official and high confidence (the source is Blizzard's own notes);
+- the mechanic is one of wowstats.balance.MECHANICS and the modes are pve and/or pvp;
+- the day is a real day, no later than the day the source was read, or a later day the source
+  names (an announced change: "live on Monday, December 7"; wowstats.balance shows a record only
+  from its day on, so it turns on by itself);
+- every number in `old` and `new` is in the source text the model read (no number of its own);
+- the effect is short and doesn't copy the source (wowstats.analysis.verbatim).
+
+lifecycle.py folds it into data/kb/balance.json (promote): one record per change, its classes and
+spec the statement's, its source the statement's. The KB gates (gates.py) check the file like the
+lanes: schema, licence, instruction-shaped text. The same change read twice (a hotfix post and
+the announcement it confirms, or a record written by hand before the pass read its page) is one
+record when the day, who and mechanic match and its old and new values carry the same numbers.
+"""
+from __future__ import annotations
+
+import re
+from datetime import date, datetime
+
+from wowstats import balance
+from wowstats.analysis import verbatim
+
+MAX_EFFECT = 240
+NUMBER = re.compile(r"(?<![\w.])\d+(?:\.\d+)?")
+PROMPT = (" For a statement about an official balance change (a number or behaviour of a class, spell, talent, "
+          "pet, item stat, consumable, enemy, Honor, reputation or lockout that changes how strong or how fast "
+          "players are), fill `balance`: `mechanic` (one of " + ", ".join(balance.MECHANICS) + "), `modes` "
+          "(pve, pvp or both: pvp alone when the notes put it under Player versus Player or it only matters "
+          "there), `level_min`/`level_max` (0 and 0 for every level), `old` and `new` as the notes state them "
+          "(\"\" when they don't), `effective` (YYYY-MM-DD, the day it took effect) and `effect` (one short line "
+          "in your own words). For a bug fix with no balance effect, a quest, loot or text fix, and anything "
+          "unofficial: `mechanic` \"\" and the rest empty.")
+PROPERTIES = {"balance": {
+    "type": "object",
+    "properties": {"mechanic": {"type": "string", "enum": ["", *balance.MECHANICS]},
+                   "modes": {"type": "array", "items": {"type": "string", "enum": list(balance.MODES)}},
+                   "level_min": {"type": "integer"}, "level_max": {"type": "integer"},
+                   "old": {"type": "string"}, "new": {"type": "string"}, "effective": {"type": "string"},
+                   "effect": {"type": "string"}},
+    "required": ["mechanic", "modes", "level_min", "level_max", "old", "new", "effective", "effect"],
+    "additionalProperties": False}}
+
+
+MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+          "november", "december")
+
+
+def date_in_text(day: str, text: str) -> bool:
+    """Whether the text itself names that day: 2026-12-09, "9 Dec", "Dec. 9th",
+    "December 9", "9 décembre" is not read (English sources). A numeric
+    12/9 is ambiguous and never counts."""
+    try:
+        d = datetime.fromisoformat(day).date()
+    except ValueError:
+        return False
+    t = " ".join(str(text or "").lower().split())
+    if d.isoformat() in t:
+        return True
+    mon = MONTHS[d.month - 1]
+    m = rf"(?:{mon}|{mon[:3]}\.?)"
+    n = rf"0?{d.day}(?:st|nd|rd|th)?"
+    return bool(re.search(rf"\b{n}\s+(?:of\s+)?{m}\b|\b{m}\s+{n}\b", t))
+
+
+def _numbers(text: str) -> set[float]:
+    return {float(n) for n in NUMBER.findall(text or "")}
+
+
+def attach(rec: dict, proposal: dict, evidence: str) -> str:
+    """Set rec["balance"] from the model's proposal when every gate passes;
+    the reason it didn't ("" when it did, or when nothing was proposed)."""
+    b = proposal.get("balance") if isinstance(proposal.get("balance"), dict) else {}
+    if not b.get("mechanic"):
+        return ""
+    if b["mechanic"] not in balance.MECHANICS:
+        return f"balance: mechanic {b['mechanic']!r} is not one of the list"
+    if rec.get("source_type") != "official" or rec.get("confidence") != "high":
+        return "balance: only an official, high-confidence change becomes a rule in force"
+    modes = [m for m in b.get("modes") or [] if m in balance.MODES]
+    if not modes:
+        return "balance: no mode"
+    try:
+        effective = date.fromisoformat(str(b.get("effective") or ""))
+        read = date.fromisoformat(rec["last_verified"])
+        if effective > read and not date_in_text(effective.isoformat(), evidence):
+            return "balance: takes effect after the source was read, on a day the source doesn't name"
+    except (ValueError, TypeError, KeyError):
+        return "balance: no day it took effect"
+    old, new = " ".join(str(b.get("old") or "").split())[:120], " ".join(str(b.get("new") or "").split())[:120]
+    stated = _numbers(evidence)
+    if not (_numbers(old) | _numbers(new)) <= stated:
+        return "balance: a number in old or new is not in the source"
+    effect = " ".join(str(b.get("effect") or "").split())
+    if not effect or len(effect) > MAX_EFFECT:
+        return "balance: no effect line, or one too long"
+    if verbatim.copied(effect, evidence):
+        return "balance: the effect copies its source"
+    lo, hi = b.get("level_min") or 0, b.get("level_max") or 0
+    levels = [lo, hi] if isinstance(lo, int) and isinstance(hi, int) and 0 < lo <= hi <= 60 else None
+    rec["balance"] = {"mechanic": b["mechanic"], "modes": modes, "levels": levels, "old": old or None,
+                      "new": new or None, "effective": effective.isoformat(), "effect": effect}
+    return ""
+
+
+def record(s: dict) -> dict | None:
+    """A statement carrying `balance` as a data/kb/balance.json record."""
+    b = s.get("balance")
+    if not isinstance(b, dict):
+        return None
+    cls = balance.who(s.get("class"))["class"]
+    spec = balance.who(cls, s.get("spec"))["spec"] if cls else None
+    key = re.sub(r"[^a-z0-9]+", "-", str(s.get("id") or "").lower()).strip("-")
+    return {"id": f"balance:{b['effective']}:{key}", "date": b["effective"],
+            "classes": [cls] if cls else [], "specs": [spec] if spec else [], "levels": b.get("levels"),
+            "modes": b["modes"], "mechanic": b["mechanic"], "old": b.get("old"), "new": b.get("new"),
+            "effect": b["effect"], "statement": s.get("id"),
+            **{k: s[k] for k in ("source_url", "source_type", "confidence", "scope", "last_verified") if k in s}}
+
+
+def same_change(a: dict, b: dict) -> bool:
+    """Whether two records are one change: same source, mechanic, who, day
+    and new value, or (whatever the source and wording) same day, who and
+    mechanic with the same numbers in old and new."""
+    if all(a.get(k) == b.get(k) for k in ("source_url", "mechanic", "classes", "specs", "new", "date")):
+        return True
+    if any(a.get(k) != b.get(k) for k in ("date", "mechanic", "classes", "specs")):
+        return False
+    stated = _numbers(f"{a.get('old') or ''} {a.get('new') or ''}")
+    return bool(stated) and stated == _numbers(f"{b.get('old') or ''} {b.get('new') or ''}")
+
+
+def promote(doc: dict, s: dict) -> bool:
+    """Fold a statement's balance change into data/kb/balance.json's
+    records, newest first; the same change twice (same_change) is one record."""
+    r = record(s)
+    if r is None:
+        return False
+    rows = doc.setdefault("records", [])
+    if any(same_change(x, r) for x in rows):
+        return False
+    rows.append(r)
+    rows.sort(key=lambda x: (str(x.get("date")), str(x.get("id"))), reverse=True)
+    return True

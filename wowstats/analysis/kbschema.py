@@ -272,6 +272,15 @@ def check_file(doc: dict, allow: dict, strict_type: bool = True) -> list[str]:
             if not (r.get("statement") or "").strip():
                 errs.append("no statement")
         out += [f"endgame {key}: {e}" for e in errs]
+    # data/kb/balance.json, the rules in force (wowstats.balance): sourced
+    # like a statement, with its own fields.
+    if isinstance(doc, dict) and isinstance(doc.get("records"), list):
+        from wowstats import balance
+
+        for i, r in enumerate(doc["records"]):
+            where = f"balance {r.get('id') or i}" if isinstance(r, dict) else f"balance {i}"
+            out += [f"{where}: {e}" for e in (balance.problems(r, allow) if isinstance(r, dict)
+                                              else ["not an object"])]
     shape = class_guide_shape if isinstance(doc, dict) and doc.get("lane") == "classes" else None
     for key in ("statements", "contradictions"):
         for i, r in enumerate(doc.get(key) or []):

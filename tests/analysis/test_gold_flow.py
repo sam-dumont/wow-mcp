@@ -211,3 +211,72 @@ def test_the_mount_tells_its_time_at_both_rates():
     assert fell["eta_all_time_played_s"] == 50 * 3600
     rose = tier({"copper_per_hour": 20000, "window": "recent", "all_time": {"net_copper_per_hour": 10000}})
     assert rose["eta_played_s"] == 25 * 3600 and rose["eta_all_time_played_s"] == 50 * 3600 and not rose["purse_fell"]
+
+
+# ------------------------------------------------------------ minimum evidence
+# The owner's data, 2026-12-05: two purse readings, +11.2g between them and
+# 279 s of play the Recorder saw. 11.2g over 279 s read 144g an hour, and
+# the plan projected the purse, the mount and the crafting time from it.
+H = 3600
+
+
+def _two_readings(online_s: float) -> list[dict]:
+    """A session, a reading, records every 5 min while online, then a reading with 11.2g more."""
+    return ([rec(0, "session", level=40, **{"class": "PRIEST"}), sheet(10, 4900)]
+            + [rec(s, "zone", zone="Mistvale") for s in range(300, int(online_s), 300)]
+            + [rec(online_s - 5, "zone", zone="Mistvale"), sheet(online_s, 4900 + 112051)])
+
+
+@pytest.fixture(scope="module")
+def few() -> Asked:
+    return Asked(_two_readings(289))
+
+
+def _rate(asked: Asked) -> dict:
+    from wowstats.plan import facts
+
+    return facts.gold_rate(asked.db, sem=(asked.layer, asked.ro), levels=[])
+
+
+def test_the_layer_holds_the_gold_rate_to_the_recent_window(few):
+    """The minimum is the window the gold rate is already read on, not a number of its own."""
+    from wowstats.analysis import semantic
+
+    by = {m["name"]: m for m in semantic.catalogue()["metrics"]}
+    for name in ("gold_per_online_hour", "gold_income_per_online_hour"):
+        assert by[name]["min_evidence"]["at_least"] == spending.MIN_RATE_HOURS == spending.RECENT_HOURS
+    row = few.one("gold_per_online_hour", "gold_income_per_online_hour", "gold_moved_copper")
+    assert row["gold_moved_copper"] == 112051  # the money is known
+    assert row["gold_per_online_hour"] is None and row["gold_income_per_online_hour"] is None
+    assert 0 < row["gold_per_online_hour_evidence"] < spending.MIN_RATE_HOURS
+
+
+def test_too_little_play_gives_no_rate_and_every_reader_says_why(few):
+    gr = _rate(few)
+    assert gr["copper_per_hour"] is None and gr["all_time"]["income_copper_per_hour"] is None
+    assert gr["why"].startswith("not enough play recorded to know your income")
+    g = playstyle.profile(T.Metrics(few.layer, few.ro), True, T.dur, T.gold)["gold"]
+    assert "net_per_hour" not in g["all_time"] and g["all_time"]["no_rate"] == gr["why"]
+    # The mount: no time at all, never one at a default rate, and the reason in what is unknown.
+    m = _mount(gr)
+    t = m["tiers"][0]
+    assert (t["eta_played_s"], t["eta_all_time_played_s"], t["eta_income_played_s"]) == (None, None, None)
+    assert t["eta_why"].startswith("unknown until more play is recorded") and gr["why"] in t["eta_why"]
+    assert m["rates"] == [] and any(gr["why"] in u for u in m["unknown"])
+    # Professions: the crafting time is not priced, the route weighs gold only and says so.
+    from wowstats.mcp import proftools
+
+    out, words = proftools._time_words({"steps": []}, None)
+    assert "time_copper" not in out and "not enough play recorded" in out["time_ignored"]
+    assert "route by gold only" in words
+
+
+def test_enough_play_gives_the_rate(few):
+    long = Asked(_two_readings(6 * H))
+    row = long.one("gold_per_online_hour", "gold_move_online_s")
+    assert row["gold_per_online_hour_evidence"] >= spending.MIN_RATE_HOURS
+    assert row["gold_per_online_hour"] == pytest.approx(112051 / (row["gold_move_online_s"] / H), rel=1e-3)
+    gr = _rate(long)
+    assert gr["copper_per_hour"] == round(row["gold_per_online_hour"]) and "why" not in gr
+    t = _mount(gr)["tiers"][0]
+    assert t["eta_played_s"] and "eta_why" not in t

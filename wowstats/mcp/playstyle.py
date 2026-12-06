@@ -214,8 +214,10 @@ NO_LEDGER = ("net change between purse snapshots only (Polestar and the Recorder
              "Helper (optional) records each change of money with where it happened; install it for sales, "
              "purchases, repairs, training, flights and mail by source from then on")
 NO_MAIL = ("no item list of auction sales: ForeverDB's 'Keep a profit and loss ledger from my mail' setting is off "
-           "or ForeverDB is not installed. Turning it on gives each sale, win and expired auction by item, with "
-           "price and the house's cut, from then on (auction sales still count, as mail in, in by_source)")
+           "or ForeverDB is not installed. To turn it on: in game, ForeverDB Helper's Settings, search 'mail', tick "
+           "it (off by default). It gives each sale, win and expired auction by item, with price and the house's "
+           "cut, from then on, read when the mailbox opens: unopened sale mails count, mail already collected does "
+           "not (auction sales still count, as mail in, in by_source)")
 
 
 def _gold(m, gold, dur) -> dict:
@@ -236,7 +238,7 @@ def _gold(m, gold, dur) -> dict:
     def window(w: dict | None) -> dict | None:
         if not w:
             return None
-        rate = {} if w["net_copper_per_hour"] is None else {
+        rate = {"no_rate": w.get("rate_why")} if w["net_copper_per_hour"] is None else {
             "net_per_hour": gold(w["net_copper_per_hour"]), "income_per_hour": gold(w["income_copper_per_hour"])}
         return {"net": gold(w["net_copper"]), "spent": gold(w["spent_copper"]), "income": gold(w["income_copper"]),
                 "quest_money": gold(w["quest_copper"]), "unexplained": gold(w["unexplained_copper"]), **rate,
@@ -278,7 +280,7 @@ def _gold(m, gold, dur) -> dict:
              "window_prices": shown,
              "window_prices_of": "spells whose price the trainer's own window showed this character (ForeverDB, "
                                  "or the Recorder's trainer record), its reputation discount included"}
-    timed = every["net_copper_per_hour"] is not None
+    timed = bool(every["online_s"])  # the Recorder saw time; a rate may still need more of it (rate_why)
     # The auction house's mail by item (ForeverDB's mail ledger, when its setting is on).
     auctions = [{"item": r["item_name"], "outcome": r["auction_outcome"], "mails": _n(r["auction_mails"]),
                  "qty": _n(r["auction_qty"]), "price": gold(r["auction_price_copper"] or 0),

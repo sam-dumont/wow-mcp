@@ -69,6 +69,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+import balancechange  # noqa: E402
 import mechanics  # noqa: E402
 
 import web  # noqa: E402
@@ -150,12 +151,15 @@ def load(kb_dir: Path = KB) -> dict:
             "news": _read(kb_dir / "news.json") or {"about": NEWS_ABOUT, "digests": []},
             "history": _read(kb_dir / "digest-history.json") or {"about": HISTORY_ABOUT, "weeks": []},
             "community": _read(kb_dir / "community.json"),
-            "endgame": _read(kb_dir / "endgame.json")}
+            "endgame": _read(kb_dir / "endgame.json"),
+            "balance": _read(kb_dir / "balance.json")}
 
 
 NEWS_ABOUT = ("The weekly pass's news digests (tools/kb/meta.py, read by wowstats.news), newest first: the "
               "newest 8 weeks in full; an older week keeps only its items announcing an event still to come. "
               "tools/kb/lifecycle.py compacts the rest into digest-history.json.")
+BALANCE_ABOUT = ("Rules in force: one record per balance change Blizzard published for Forever, read by "
+                 "wowstats.balance; the weekly passes add them (tools/kb/balancechange.py).")
 HISTORY_ABOUT = ("One line per week that left data/kb/news.json, newest first, 52 at most: the titles of its "
                  "lasting items (tools/kb/lifecycle.py). Git keeps the full digests.")
 
@@ -219,6 +223,8 @@ def write(tree: dict, kb_dir: Path = KB) -> list[str]:
         put(kb_dir / "community.json", tree["community"])
     if tree.get("endgame") is not None:
         put(kb_dir / "endgame.json", tree["endgame"])
+    if tree.get("balance") is not None:
+        put(kb_dir / "balance.json", tree["balance"])
     return out
 
 
@@ -282,6 +288,13 @@ def fold(tree: dict, day: str, report: dict) -> None:
             if s.get("mechanic"):
                 mechanics.promote(_lane_doc(tree, CATCH_ALL, day)["rules"], s)
                 s.pop("mechanic")
+            if s.get("balance"):
+                # A balance change becomes a rule in force (data/kb/balance.json, wowstats.balance).
+                if tree.get("balance") is None:
+                    tree["balance"] = {"about": BALANCE_ABOUT, "schema": 1, "records": []}
+                if balancechange.promote(tree["balance"], s):
+                    report["balance"].append(s["id"])
+                s.pop("balance")
             old = s.get("supersedes")
             if old in where:
                 lane, _ = where[old]
@@ -621,7 +634,8 @@ def sizes(kb_dir: Path = KB) -> dict[str, int]:
 
 
 def new_report() -> dict:
-    return {k: [] for k in ("folded", "endgame", "superseded", "expired", "merged", "resolved_contradictions",
+    return {k: [] for k in ("folded", "endgame", "balance",
+                            "superseded", "expired", "merged", "resolved_contradictions",
                             "compacted", "retired", "reverified", "unchanged", "unverified", "refused")}
 
 
@@ -652,7 +666,9 @@ def summary(report: dict, before: dict[str, int], after: dict[str, int]) -> str:
         parts.append("| File | Before | After |\n|---|---:|---:|\n" + "\n".join(rows))
     for key, what in (("folded", "Folded into their lanes"),
                       ("endgame", "Endgame section changes (data/kb/endgame.json: the gear advice counts what it "
-                                  "opens)"), ("superseded", "Superseded"),
+                                  "opens)"),
+                      ("balance", "Balance changes now in force (data/kb/balance.json: every advice answer "
+                                  "carries the ones for its character)"), ("superseded", "Superseded"),
                       ("expired", "Expired"), ("merged", "Merged (same claim, citations joined)"),
                       ("resolved_contradictions", "Contradictions with nothing left to contradict"),
                       ("compacted", "Weeks compacted into digest-history.json"),

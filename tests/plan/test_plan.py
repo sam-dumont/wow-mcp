@@ -349,11 +349,26 @@ def test_quest_comparison_needs_a_positive_pace(priest, pace_xph, minutes):
 @pytest.mark.parametrize("gold", [0, None])
 def test_mount_and_session_keep_the_recorded_balance(priest, gold):
     plan = E.estimate({**priest, "gold_copper": gold, "gold_rate": None}, 1)
-    assert plan["mount"]["gold_copper"] == plan["start"]["gold_copper"] == plan["end"]["gold_copper"] == gold
+    assert plan["mount"]["gold_copper"] == plan["start"]["gold_copper"] == gold
+    # No gold rate: no projection of the purse at the end (never the start at a rate of 0), and it says why.
+    assert plan["end"]["gold_copper"] is None and ("gold_why" in plan["end"]) == (gold is not None)
     target = plan["mount"]["current"]
     assert target["need_copper"] == 1_000_000
     assert target["left_copper"] == (1_000_000 if gold == 0 else None)
     assert target["eta_played_s"] is None
+
+
+def test_too_little_play_leaves_the_session_gold_unprojected(priest):
+    """A gold rate held back for too little play (spending.rate_why): the plan has no end purse, no mount time,
+    and its facts and write-up say why."""
+    why = "not enough play recorded to know your income: 5 min online across the purse moves, a rate needs 5 h"
+    plan = E.estimate({**priest, "gold_copper": 4900, "gold_rate": {"n": 2, "copper_per_hour": None, "why": why,
+                                                                    "all_time": {"net_copper_per_hour": None}}}, 8)
+    assert plan["end"]["gold_copper"] is None and plan["end"]["gold_why"] == why
+    assert plan["facts"]["gold.rate"] == "n/a" and plan["facts"]["gold.rate.why"] == why
+    assert plan["mount"]["current"]["eta_played_s"] is None
+    assert why in plan["mount"]["current"]["eta_why"]
+    assert f"time unknown until more play is recorded ({why})" in write.fallback(plan)
 
 
 def test_riding_eta_includes_unpaid_earlier_training(priest):
