@@ -8,7 +8,7 @@
 # fewer are found, less those whose rows left the index (a KB refresh that renames rows updates the set). Raise it
 # when a change finds more; never lower it to make a change pass.
 k: 8
-baseline: 39
+baseline: 40
 facts:
 - {id: F01, class: served, at_baseline: miss, q: "when do raids open", fact: "Raids open 9 Dec: Barrow Deeps 10, Hyjal Summit 20, Onyxia 40", rows: ["dungeons:KB-04:1", "game-rules:KB-03:03.8", "static-rule:raid.barrow_deeps", "static-rule:raid.hyjal_summit", "static-rule:raid.onyxias_lair"]}
 - {id: F02, class: served, at_baseline: hit, q: "Onyxia attunement", fact: "Onyxia needs Drakefire Amulet; Helendis Riverhorn chain", rows: ["static-rule:raid.onyxia.attunement", "dungeons:KB-04:2", "dungeons:KB-04:3", "raids-endgame:KB-05:3", "raids-endgame:KB-05:5"]}
@@ -40,7 +40,7 @@ facts:
 - {id: F28, class: served, at_baseline: hit, q: "Alcaz Prison level", fact: "Alcaz Prison 48-53, Dustwallow", rows: ["dungeons:KB-16:1", "static-rule:dungeon.alcaz_prison", "static-rule:dungeon.new.levels", "static-rule:dungeons.new_official_ranges", "static-rule:dungeon.new_official_ranges"]}
 - {id: F29, class: not_served, at_baseline: miss, q: "Merchant's Favor gear", fact: "Merchant's Favor / ACA healing gear", rows: ["economy-professions:PRF-12:10", "static-rule:econ.merchants_favor", "guide:forever/reputation/merchants-favor"]}
 - {id: F30, class: served, at_baseline: miss, q: "priest tier list", fact: "Holy S tier, Shadow B tier", rows: ["class-meta:priest:holy:standing", "class-meta:priest:shadow:standing"]}
-- {id: F31, class: not_served, at_baseline: miss, q: "Holy priest raid talent build", fact: "Method Holy builds 16/35 and 21/30", rows: ["class-meta:priest:holy:build-60"], indexed: false, note: "The build is a class-meta record (class_meta reads it) that the search index does not hold."}
+- {id: F31, class: not_served, at_baseline: hit, q: "Holy priest raid talent build", fact: "Method Holy builds 16/35 and 21/30", rows: ["class-meta:priest:holy:build-60"], indexed: false, note: "The build is a class-meta record (class_meta reads it) that the search index does not hold."}
 - {id: F32, class: served, at_baseline: hit, q: "Prayer of Mending", fact: "Penance / Prayer of Mending in Forever trees", rows: ["class-meta:priest:holy:summary"]}
 - {id: F33, class: absent, q: "ring enchant", fact: "Ring enchants self-only", rows: [], why: "The KB holds a wrong row (no ring enchants exist); enchanters enchant their own rings."}
 - {id: F34, class: not_served, at_baseline: hit, q: "Craftsman's Writ", fact: "Craftsman's Writs, no Enchanting writs", rows: ["economy-professions:ECO-09:5", "dungeons:KB-01:8", "economy-professions:ECO-01:11", "guide:forever/reputation/merchants-favor"]}

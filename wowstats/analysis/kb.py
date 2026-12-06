@@ -68,8 +68,8 @@ RIDING = "762"  # SkillLine
 # Search ranks by kind before bm25 (docs/design/coaching.md, section 6): a sourced statement, rule or guide
 # answers a topic; an item, NPC or quest row whose name holds the same words only names a thing. Open questions
 # sit between: they say what the KB doesn't know yet. A row whose title is the query still comes first.
-STATEMENT_KINDS = ("static-rule", "kb-statement", "kb-contradiction", "polestar-guide", "polestar-dungeon", "note",
-                   "research", "research-statement", "rule")
+STATEMENT_KINDS = ("static-rule", "kb-statement", "kb-contradiction", "kb-build", "polestar-guide", "polestar-dungeon",
+                   "note", "research", "research-statement", "rule")
 _KIND_TIER = ("(CASE WHEN d.kind IN (" + ",".join(f"'{k}'" for k in STATEMENT_KINDS) + ") THEN 0 "
               "WHEN d.kind = 'kb-open-question' THEN 1 ELSE 2 END)")
 
@@ -619,14 +619,55 @@ def research_records(allow: dict | None = None) -> tuple[list[dict], list[str]]:
                              "url": r["source_url"], "source_type": r["source_type"],
                              "confidence": fact["confidence"], "scope": r["scope"],
                              "last_verified": r["last_verified"], "lane": lane, "fact": fact})
-        for q in f.get("open_questions") or []:
-            docs.append({"id": q.get("id") or f"{lane}:open", "kind": "kb-open-question",
+        # Talent builds (class-meta `builds`, a list) and levelling paths (classes `paths`, by class): sourced
+        # records like statements, so searchable like them.
+        for key in ("builds", "paths"):
+            recs = f.get(key) or []
+            for cls, r in (recs.items() if isinstance(recs, dict) else ((None, r) for r in recs)):
+                if not isinstance(r, dict) or r.get("id") in gone:
+                    continue
+                errs = kbschema.check(r, allow)
+                if errs:
+                    bad.append(f"{p.name}: {key}: {r.get('id') or cls}: {'; '.join(errs)}")
+                    continue
+                docs.append(build_doc(lane, key, cls, r, fact_of(r, allow)))
+        for i, q in enumerate(f.get("open_questions") or [], 1):
+            # One without an id gets its place in the list: a shared fallback id kept only the first of them.
+            docs.append({"id": open_question_id(lane, i, q), "kind": "kb-open-question",
                          "title": f"{lane}: open question", "body": q.get("text", "") + (
                              f" ({q['why']})" if q.get("why") else ""),
                          "source": f"research lane {lane}: an open question, no source answers it", "date": "",
                          "label": "no source answers this: unknown", "url": "", "source_type": "open question",
                          "confidence": "", "scope": "", "lane": lane})
     return docs, bad
+
+
+# The research files' record collections and the kind each is indexed as; `rules` go through load_rules.
+# tests/test_kb_index_whole.py fails on a collection named in no list here.
+RESEARCH_COLLECTIONS = {"statements": "kb-statement", "contradictions": "kb-contradiction", "builds": "kb-build",
+                        "paths": "kb-build", "open_questions": "kb-open-question", "rules": "static-rule"}
+
+
+def open_question_id(lane: str, i: int, q: dict) -> str:
+    return q.get("id") or f"{lane}:open:{i}"
+
+
+def build_doc(lane: str, key: str, cls: str | None, r: dict, fact: dict) -> dict:
+    """A talent build (`builds`) or levelling path (`paths`, keyed by class) as a KB document."""
+    who = (r.get("class") or cls or "").title()
+    level = f"level {r['level']} " if r.get("level") else ""
+    what = "levelling talent path" if key == "paths" else f"{level}talent build"
+    title = " ".join(x for x in (lane, r.get("spec"), who, r.get("role"), what) if x)
+    talents = ", ".join(f"{t['talent']} {t['rank']}" for t in r.get("key_talents") or [] if t.get("talent"))
+    parts = [f"{r.get('spec') or ''} {who} {what}, split {r.get('split') or 'unknown'}.".strip(),
+             r.get("note") or r.get("based_on") or "",
+             f"Key talents: {talents}." if talents else "",
+             " ".join(f"{a}." for a in r.get("alternatives") or [])]
+    return {"id": r.get("id") or f"{lane}:{key}:{(cls or '').lower()}", "kind": "kb-build", "title": title,
+            "body": " ".join(x for x in parts if x), "source": r["source_url"], "date": r["date"],
+            "label": fact["label"], "url": r["source_url"], "source_type": r["source_type"],
+            "confidence": fact["confidence"], "scope": r["scope"], "last_verified": r["last_verified"],
+            "lane": lane, "fact": fact}
 
 
 def rule_docs_of(rules: dict, allow: dict | None = None) -> list[dict]:
