@@ -155,7 +155,13 @@ def test_each_mode_reads_the_same_on_the_gear_page_and_in_the_mcp(served, mode):
         pytest.skip(f"{served.name}: no gear advice")
     mcp = served.mcp("gear", mode=mode)
     expected = "lvl" if page["level"] < 60 else ("pvp" if mode == "pvp" else "pve")
-    assert page["mode"]["key"] == expected and mcp["mode"] == page["mode"]["label"], served.name
+    assert page["mode"]["key"] == expected, served.name
+    if mode == "pve" and page["level"] < 60:
+        # Asked of the MCP below 60, PvE scores the level-60 set to keep (coaching step 5, F41); the
+        # page keeps levelling below 60, so the two differ by design and the MCP says why.
+        assert mcp["mode_bank"] and mcp["mode"] != page["mode"]["label"], served.name
+        return
+    assert mcp["mode"] == page["mode"]["label"], served.name
     assert page["source"]["url"] == mcp["source"]["url"] == "https://github.com/sam-dumont/wow-mcp/blob/main/docs/level-weights.md"
     mine = {s["slot_name"]: ((s.get("best") or {}).get("item_id"), (s.get("standing") or {}).get("label"))
             for s in page.get("slots") or []}

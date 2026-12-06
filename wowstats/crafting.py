@@ -855,6 +855,40 @@ def craft_s(spell) -> float:
     return max(r.get("c") or 0, r.get("cd") or 0) / 1000
 
 
+def cooldown(spell) -> dict:
+    """A craft's own cooldown from the client's SpellCooldowns (craft-reference `cd`): {cooldown_h, cooldown}
+    for a craft that has one (Mooncloth, a transmute), {} otherwise. It caps how many can be made: one per
+    cooldown."""
+    cd = (recipe(spell) or {}).get("cd") or 0
+    if cd < 3_600_000:  # under an hour: a global or short spell cooldown, not a craft limit
+        return {}
+    h = round(cd / 3_600_000, 1)
+    h = int(h) if h == int(h) else h
+    return {"cooldown_h": h, "cooldown": {"hours": h, "label": "client data", "table": "SpellCooldowns",
+                                          "say": f"each craft starts a {h}-hour cooldown: one craft per {h} hours"}}
+
+
+FARM_RULE = "econ.cloth_by_mob_level"
+
+
+def farm_source(item_name: str | None) -> dict | None:
+    """Where a material drops, from the knowledge base's rule (cloth by the level and kind of the creatures
+    that drop it): {from, rule, label, source_url}; None for a material the rule doesn't name. The price
+    says what it costs; this says where to farm it instead."""
+    from wowstats.analysis import kb
+
+    if not item_name:
+        return None
+    r = kb.static_rule(FARM_RULE) or {}
+    row = next((x for x in r.get("value") or [] if isinstance(x, dict) and x.get("cloth") == item_name), None)
+    if not row:
+        return None
+    lo, hi = (row.get("mob_level") or [None, None])[:2]
+    kind = {"demon": "demons"}.get(row.get("mob_type"), "humanoids")
+    return {"from": f"{kind} of level {lo} to {hi}", "rule": FARM_RULE, "label": r.get("label"),
+            "scope": r.get("scope"), "source_url": r.get("source_url")}
+
+
 def time_copper(spell, who: Who) -> float:
     """What one craft's cast time is worth at the player's income per online hour (0: no measured rate)."""
     return craft_s(spell) * (who.gold_per_hour or 0) / 3600
@@ -1168,8 +1202,13 @@ def money_picks(line: int, rank: int, who: Who, limit: int = 5) -> dict:
             crafts = min(crafts, max(0, (who.money - fee) // cash) if cash else crafts)
         if crafts <= 0:
             continue
+        cd = cooldown(spell)
+        if cd:  # one craft per cooldown (Mooncloth: 95 h), whatever the house would take
+            crafts = min(crafts, round(24 / cd["cooldown_h"], 2))
         secs = craft_s(spell)
-        day = crafts * profit
+        day = round(crafts * profit)
+        if day <= 0:
+            continue
         picks.append({"spell": spell, "name": r.get("name") or name(item), "item_id": item, "known": learn is None,
                       **({"learn": {"copper": fee, "kind": learn.get("kind"), "pattern": learn.get("pattern")},
                           "pays_back_days": round(fee / day, 1)} if learn else {}),
@@ -1179,6 +1218,7 @@ def money_picks(line: int, rank: int, who: Who, limit: int = 5) -> dict:
                       "gone_pairs": p["gone_pairs"], "gone_days": p.get("gone_days"),
                       "demand_from": f"from {p.get('gone_days')} days of scans",
                       "ah_can_take": sale["ah_room"], "crafts_per_day": crafts,
+                      **({"cooldown_h": cd["cooldown_h"]} if cd else {}),
                       "gold_per_day_copper": day,
                       "gold_per_craft_hour_copper": round(profit * 3600 / secs) if secs else None})
     picks.sort(key=lambda x: -x["gold_per_day_copper"])
@@ -1399,7 +1439,7 @@ def plan(source: dict, item_id: int | None, who: Who) -> dict | None:
            "item_mats": item_rows, "item_mats_summary": item_mats,
            "learn_copper": learn_cost, "train_copper": train_cost, "pattern_copper": pattern_cost,
            "craft_copper": craft_total, "bind_on_pickup": bop, "buy": buy, "estimate": quote, "can_make": can_make,
-           "money_copper": who.money, "goal": who.goal}
+           "money_copper": who.money, "goal": who.goal, **cooldown(spell)}
     unpriced = [*learn_unknown, *route_mats["unpriced"], *item_mats["unpriced"]]
     unpriced += [f"rank {t['rank']}" for t in (rt or {}).get("train", []) if t.get("copper") is None]
     if pattern_cost is None and rs["state"] not in ("known", "in_bags") and selected.get("kind") != "currency_vendor":
@@ -1472,7 +1512,8 @@ def _recipe_words(rs: dict) -> str:
         elif k == "currency_vendor":
             out.append(f"{w['npc']} has sold the plans for {w['price']}. Check your currency and standing.")
     if st == "missing" and rs.get("pattern") and not rs.get("where"):
-        out.append("The pattern binds on pickup. Its source is unverified." if rs.get("pattern_bop") else
+        out.append(f"The client's item table says {rs['pattern']} binds on pickup, so it is never on the auction "
+                   "house; no vendor, trainer or drop for it is in our data yet." if rs.get("pattern_bop") else
                    "The pattern source is unknown. Check the auction house with Auctionator.")
     if rs.get("sibling"):
         s = rs["sibling"]
@@ -1520,6 +1561,8 @@ def line_text(p: dict, who: Who) -> str:
                      + (": scan the auction house with Auctionator." if _unpriced(p) else "."))
     if not (rm["counts_known"] and im["counts_known"]) and (rm["items"] or im["items"]):
         parts.append("Bag counts unknown: update the shipper.")
+    if p.get("cooldown"):
+        parts.append(p["cooldown"]["say"].capitalize() + ".")
     if p["bind_on_pickup"]:
         parts.append("It binds when picked up: nobody sells it.")
     elif p["buy"]:
@@ -1569,7 +1612,8 @@ def action_text(p: dict, who: Who) -> str:
         if kind in ("ah", "vendor"):
             return f"Buy {rs['pattern']} from " + ("the auction house." if kind == "ah" else "its vendor.")
         if rs.get("pattern_bop"):
-            return f"The available sources haven't identified where to obtain {rs['pattern']}."
+            return (f"Find {rs['pattern']}'s vendor or drop in game: it binds on pickup (client data), so no "
+                    "auction house sells it.")
         if rs.get("pattern"):
             return f"Check the auction house for {rs['pattern']}."
     return "Check the recipe in your profession window."

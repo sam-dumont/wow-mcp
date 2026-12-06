@@ -69,6 +69,9 @@ def _mats_out(rows: list[dict]) -> list[dict]:
              "cost_copper": r["cost_copper"], "price_from": r["price_from"]}
         if r.get("price_from") == "ah":
             x["price_seen"] = crafting.days_words(r.get("days_ago"))
+        farm = crafting.farm_source(r["name"])
+        if farm:
+            x["farm"] = farm
         out.append(x)
     return out
 
@@ -112,7 +115,36 @@ def _trainers(line: int, side: str | None) -> list[dict]:
                         **({"price_note": note} if note else {}),
                         "trainers": [{"name": t["name"], "npc_id": t["npc"], "wowhead": t["url"]}
                                      for t in trainers.for_side(r.get("trainers") or [], side)][:4]})
+        elif n == 4 and line in crafting.NAMES and (kbr := _artisan_from_kb(line, side)):
+            # No Artisan row in the guides' trainer table (Enchanting's Annora): the KB's rule, with its source.
+            out.append({"rank": n, "name": "Artisan", "cap": 300, "copper": trainers.rank_price(line, n, None),
+                        "trainers": kbr["trainers"], "from_kb": {k: v for k, v in kbr.items() if k != "trainers"}})
     return out
+
+
+ARTISAN_RULE = "prof.artisan_trainers.crafting"
+
+
+def _artisan_from_kb(line: int, side: str | None) -> dict | None:
+    """The Artisan trainers the KB's rule names for a crafting profession, the character's side first:
+    {trainers: [{name, where}], rule, label, source_url}; None when the rule doesn't name one."""
+    from wowstats.analysis import kb
+
+    r = kb.static_rule(ARTISAN_RULE) or {}
+    per = (r.get("value") or {}).get(crafting.NAMES[line])
+    if not isinstance(per, dict):
+        return None
+    mine = {"a": "Alliance", "h": "Horde"}.get(str(side or "").strip().lower()[:1])
+    sides = [mine, "both", "Neutral"] if mine else list(per)
+    names: list[str] = []
+    for k in sides:
+        v = per.get(k)
+        names += v if isinstance(v, list) else [v] if v else []
+    if not names:
+        return None
+    rows = [{"name": n.split(",")[0].strip(), "where": n.split(",", 1)[1].strip() if "," in n else None}
+            for n in names]
+    return {"trainers": rows[:4], "rule": ARTISAN_RULE, "label": r.get("label"), "source_url": r.get("source_url")}
 
 
 def _target(line: int, rank: int, cap: int | None, asked) -> int:
@@ -368,7 +400,10 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
                     "standard deviation (count_expected is the mean). Present money_picks apart, as crafts to "
                     "sell: profit per craft, crafts_per_day (what leaves the house a day, sold or expired, so at "
                     "most, with demand_from: the scan days it rests on) and gold_per_day_copper; "
-                    "dropped_sparse items had no two scans a day apart.")}
+                    "dropped_sparse items had no two scans a day apart. cooldown_h: the craft's own cooldown "
+                    "(client data), one craft per cooldown. A mat's `farm`: where it drops, from the knowledge "
+                    "base with its label. A trainer rank with `from_kb`: the trainer comes from the knowledge base "
+                    "(its label), not the trainer table.")}
 
 
 def _sale_comparison(line: int, target: int, who: crafting.Who, offset: int, limit: int) -> dict:
@@ -465,7 +500,8 @@ def _item_plan(line: int, item: str, who: crafting.Who, target: int, offset: int
             "needs_skill": p["skill"]["need"] or None, "line": p["line"], "next_step": p["action"],
             "effort": gearmod.EFFORT[p["effort"]], "recipe": p["recipe"], "craft_copper": p["craft_copper"],
             "buy": p["buy"], "last_price": p["estimate"], "complete_cost": p["complete_cost"],
-            "unpriced": p["unpriced"], "bind_on_pickup": p["bind_on_pickup"], "item_mats": _mats_out(p["item_mats"]),
+            "unpriced": p["unpriced"], "bind_on_pickup": p["bind_on_pickup"],
+            **({"cooldown_h": p["cooldown_h"]} if p.get("cooldown_h") else {}), "item_mats": _mats_out(p["item_mats"]),
             "quote": quote,
             "recipe_source": crafting.reference()["source"]["client_tables"],
             **(matches if len(choices) > 1 else {})}

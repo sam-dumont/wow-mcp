@@ -328,11 +328,18 @@ def describe(cls_raw, spec_raw=None, level: int | None = None, cite: bool = Fals
     recent = shifts(cls, told)
     used = [s for s in every if s.get("spec") in (told, "", None)] + recent
     r = role(cls, spec or told)
-    rb = role_build(cls, spec or told) if r and (lv or 0) >= classguide.MAX_LEVEL else None
+    # A tank or healer spec: its endgame build at 60, and before 60 beside the
+    # levelling build when that spec is asked or is the character's (a second
+    # spec for raids: the build to plan for, not the one scored now).
+    at_cap = (lv or 0) >= classguide.MAX_LEVEL
+    rb = role_build(cls, spec or told) if r and (at_cap or spec) else None
     target = ({"spec": rb["spec"], "role": r, "level": classguide.MAX_LEVEL, "split": rb.get("split"),
-               "note": rb.get("note"), **({k: rb[k] for k in CITE if rb.get(k)} if cite else {})} if rb else
+               "note": rb.get("note"),
+               **({} if at_cap else {"beside_levelling": f"the {rb['spec']} {r} build for level 60; your talents "
+                                                         "score against the levelling build until then"}),
+               **({k: rb[k] for k in CITE if rb.get(k)} if cite else {})} if rb else
               {"spec": spec or told, "role": r, "level": classguide.MAX_LEVEL, "none": True}
-              if r and (lv or 0) >= classguide.MAX_LEVEL else None)
+              if r and at_cap else None)
     from . import news
 
     summary = paragraph(cls, told, lv, today, cite=cite) or {}
