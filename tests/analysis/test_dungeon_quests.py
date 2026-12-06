@@ -44,6 +44,18 @@ def test_forever_dungeons_are_covered():
     assert dq.dungeons_of(95775) == [2970]  # The Drowned City (Horde): Polestar's cited journal
 
 
+def test_a_dungeon_quest_whose_item_drops_from_its_bosses_is_that_dungeons():
+    """Blood of Morphaz (8257) asks for an item Morphaz drops: no zone, no
+    kill, still Sunken Temple's (#562). Every quest the drop rule places is
+    a dungeon quest (flag) in one dungeon."""
+    by_name = {x["name"]: int(m) for m, x in dq.data()["dungeons"].items()}
+    assert dq.dungeons_of(8257) == [by_name["Sunken Temple"]]
+    dropped = [q for q, v in dq.data()["quests"].items() if any("drop" in ss for _, ss in v)]
+    assert "8257" in dropped
+    for q in dropped:
+        assert len(dq.dungeons_of(q)) == 1 and "flag" in dq.sources_of(q), q
+
+
 def test_agamaggans_blood_stays_outdoors_after_a_razorfen_downs_run():
     from wowstats.plan.facts import dungeon_quests
 
