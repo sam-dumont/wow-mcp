@@ -55,6 +55,8 @@ from pathlib import Path
 
 from wowstats import talent_hotfixes, upstream
 
+from . import kbfacts, kbschema
+
 _HERE = Path(__file__).resolve()
 DATA_DIRS = (_HERE.parents[1] / "data", _HERE.parents[2] / "data")
 DAY = 86400
@@ -303,9 +305,12 @@ class KB:
             self.db = db
             return
         self.db = sqlite3.connect(":memory:", check_same_thread=False)
+        # `fact`: a sourced record's corroboration and dated periods
+        # (wowstats.analysis.kbfacts), as JSON; served with each hit, the
+        # periods evaluated on the day of the request.
         self.db.execute("CREATE TABLE docs (id TEXT PRIMARY KEY, kind TEXT, title TEXT, body TEXT, source TEXT, "
                         "date TEXT, label TEXT, url TEXT, source_type TEXT, confidence TEXT, scope TEXT, "
-                        "last_verified TEXT)")
+                        "last_verified TEXT, fact TEXT)")
         self.db.execute("CREATE VIRTUAL TABLE fts USING fts5(title, body, kind UNINDEXED, content='docs', "
                         "content_rowid='rowid', tokenize='unicode61 remove_diacritics 2')")
         seen = set()
@@ -317,8 +322,9 @@ class KB:
             prov = provenance(d)
             rows.append((d["id"], d["kind"], d["title"], d["body"], d.get("source", ""), d.get("date", ""),
                          d.get("label", ""), prov["url"], prov["source_type"], prov["confidence"], prov["scope"],
-                         prov.get("last_verified") or ""))
-        self.db.executemany("INSERT INTO docs VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+                         prov.get("last_verified") or "",
+                         json.dumps(d["fact"], ensure_ascii=False) if d.get("fact") else ""))
+        self.db.executemany("INSERT INTO docs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
         self.db.execute("INSERT INTO fts(rowid, title, body, kind) SELECT rowid, title, body, kind FROM docs")
         self.db.execute("CREATE TABLE meta (value TEXT)")
         self.db.execute("INSERT INTO meta VALUES (?)", (json.dumps(self.meta, default=list),))
@@ -377,12 +383,13 @@ class KB:
                 matched_terms = "any"
                 total = self.db.execute(count, args).fetchone()[0]
             sql = ("SELECT d.id, d.kind, d.title, snippet(fts, 1, '[', ']', ' ... ', 24), d.source, d.label, d.url, "
-                   "d.source_type, d.date, d.confidence, d.scope, d.last_verified" + source
+                   "d.source_type, d.date, d.confidence, d.scope, d.last_verified, d.fact" + source
                    + " ORDER BY (d.title = ? COLLATE NOCASE) DESC, bm25(fts, 4.0, 1.0), d.id LIMIT ? OFFSET ?")
             rows = self.db.execute(sql, [*args, query.strip(), limit, offset]).fetchall()
-        return {"results": [{"id": r[0], "kind": r[1], "title": r[2], "snippet": r[3], "source": r[4],
-                             "label": r[5], "url": r[6], "source_type": r[7], "date": r[8], "confidence": r[9],
-                             "scope": r[10], "last_verified": r[11]} for r in rows],
+        return {"results": [served_fact({"id": r[0], "kind": r[1], "title": r[2], "snippet": r[3], "source": r[4],
+                                         "label": r[5], "url": r[6], "source_type": r[7], "date": r[8],
+                                         "confidence": r[9], "scope": r[10], "last_verified": r[11]}, r[12])
+                            for r in rows],
                 "total": total, "matched_terms": matched_terms}
 
     def get(self, ids: list[str], cap: int = 4000) -> list[dict]:
@@ -390,11 +397,13 @@ class KB:
         with self.lock:
             for i in ids[:10]:
                 r = self.db.execute("SELECT id, kind, title, body, source, date, label, url, source_type, "
-                                    "confidence, scope, last_verified FROM docs WHERE id = ?", (str(i),)).fetchone()
+                                    "confidence, scope, last_verified, fact FROM docs WHERE id = ?",
+                                    (str(i),)).fetchone()
                 if r:
-                    out.append({"id": r[0], "kind": r[1], "title": r[2], "body": r[3][:cap], "source": r[4],
-                                "date": r[5], "label": r[6], "url": r[7], "source_type": r[8], "confidence": r[9],
-                                "scope": r[10], "last_verified": r[11]})
+                    out.append(served_fact({"id": r[0], "kind": r[1], "title": r[2], "body": r[3][:cap],
+                                            "source": r[4], "date": r[5], "label": r[6], "url": r[7],
+                                            "source_type": r[8], "confidence": r[9], "scope": r[10],
+                                            "last_verified": r[11]}, r[12]))
                 else:
                     out.append({"id": str(i), "missing": True})
         return out
@@ -408,7 +417,9 @@ class KB:
         r = rules.get(name)
         if r is None:
             return None
-        others = [v for k, v in sorted(rules.items()) if k.startswith(name + "@")]
+        allow = _allow()
+        others = [kbfacts.serve(v, allow) for k, v in sorted(rules.items()) if k.startswith(name + "@")]
+        r = kbfacts.serve(r, allow)
         return {**r, "conflicts": others} if others else r
 
     def rules(self) -> dict:
@@ -551,13 +562,15 @@ def research_records(allow: dict | None = None) -> tuple[list[dict], list[str]]:
                     bad.append(f"{p.name}: {r.get('id')}: {'; '.join(errs)}")
                     continue
                 title = (r.get("title") or "") + (" (contradiction)" if kind == "kb-contradiction" else "")
+                fact = fact_of(r, allow)
+                us = kbschema.urls(r)
                 docs.append({"id": r["id"], "kind": kind, "title": f"{lane} {r.get('doc') or ''} {title}".strip(),
-                             "body": r["text"] + (" Sources: " + " ".join(r.get("sources") or []) if
-                                                  len(r.get("sources") or []) > 1 else ""),
-                             "source": r["source_url"], "date": r["date"], "label": f"research lane {lane}",
+                             "body": dated_body(r, r["text"], "text") + (" Sources: " + " ".join(us) if len(us) > 1
+                                                                         else ""),
+                             "source": r["source_url"], "date": r["date"], "label": fact["label"],
                              "url": r["source_url"], "source_type": r["source_type"],
-                             "confidence": r["confidence"], "scope": r["scope"],
-                             "last_verified": r["last_verified"], "lane": lane})
+                             "confidence": fact["confidence"], "scope": r["scope"],
+                             "last_verified": r["last_verified"], "lane": lane, "fact": fact})
         for q in f.get("open_questions") or []:
             docs.append({"id": q.get("id") or f"{lane}:open", "kind": "kb-open-question",
                          "title": f"{lane}: open question", "body": q.get("text", "") + (
@@ -568,13 +581,64 @@ def research_records(allow: dict | None = None) -> tuple[list[dict], list[str]]:
     return docs, bad
 
 
-def rule_docs_of(rules: dict) -> list[dict]:
-    return [{"id": f"static-rule:{n}", "kind": "static-rule", "title": f"Rule {n}",
-             "body": f"{r.get('statement') or ''} Value: {json.dumps(r.get('value'), ensure_ascii=False)}.",
-             "source": r["source_url"], "date": r["date"], "label": r["confidence"], "url": r["source_url"],
-             "source_type": r["source_type"], "confidence": r["confidence"], "scope": r["scope"],
-             "last_verified": r.get("last_verified", "")}
-            for n, r in sorted(rules.items())]
+def rule_docs_of(rules: dict, allow: dict | None = None) -> list[dict]:
+    allow = _allow() if allow is None else allow
+    out = []
+    for n, r in sorted(rules.items()):
+        fact = fact_of(r, allow)
+        body = (f"{r.get('statement') or ''} Value: {json.dumps(r.get('value'), ensure_ascii=False)}."
+                if not r.get("dated") else dated_body(r, "", "value"))
+        out.append({"id": f"static-rule:{n}", "kind": "static-rule", "title": f"Rule {n}", "body": body.strip(),
+                    "source": r["source_url"], "date": r["date"], "label": fact["label"], "url": r["source_url"],
+                    "source_type": r["source_type"], "confidence": fact["confidence"], "scope": r["scope"],
+                    "last_verified": r.get("last_verified", ""), "fact": fact})
+    return out
+
+
+def fact_of(r: dict, allow: dict) -> dict:
+    """What a search hit carries of a sourced record: its corroboration
+    (kbfacts.corroborate) and, when dated, its periods."""
+    f = kbfacts.corroborate(r, allow)
+    return {**f, "dated": r["dated"]} if r.get("dated") else f
+
+
+def dated_body(r: dict, text: str, key: str) -> str:
+    """A dated record's indexed text: every period's wording, so a search
+    finds it whatever the day; the hit says which one holds (served_fact)."""
+    if not r.get("dated"):
+        return text
+    parts = []
+    for p in r["dated"]:
+        when = " ".join(x for x in (f"from {p['from']}" if p.get("from") else "",
+                                    f"until {p['until']}" if p.get("until") else "") if x)
+        said = p.get("text") or p.get("statement") or ""
+        parts.append(f"{when.capitalize()}: {said}" + ("" if key != "value" or "value" not in p else
+                                                       f" Value: {json.dumps(p['value'], ensure_ascii=False)}."))
+    return " ".join(parts)
+
+
+def served_fact(row: dict, fact: str | None) -> dict:
+    """A search or get hit with its record's corroboration and, when
+    dated, what holds today (kbfacts.in_force)."""
+    if not fact:
+        return row
+    f = json.loads(fact)
+    periods = f.pop("dated", None)
+    row = {**row, **{k: v for k, v in f.items() if k != "confidence"}}
+    if periods:
+        now = kbfacts.in_force({"dated": periods})
+        row["now"] = {k: now[k] for k in ("value", "statement", "text", "as_of", "next_change", "since") if k in now}
+    return row
+
+
+_ALLOW_LOCK = threading.Lock()  # its own: build() runs under _SHARED_LOCK and reads it too
+
+
+def _allow() -> dict:
+    with _ALLOW_LOCK:
+        if "allow" not in _RULES:
+            _RULES["allow"] = kbschema.load_allow()
+        return _RULES["allow"]
 
 
 STATEMENT_URL = re.compile(r"https?://[^\s)>\]]+")
@@ -693,11 +757,20 @@ def static_rule(name: str) -> dict | None:
     # per process, and a page build asks a few of them 400,000 times (the
     # gear advice, per item); sorting every rule per ask was a fifth of the
     # nine-character build (#474).
+    # Its corroboration likewise, once per name; the dated periods are
+    # evaluated on every ask (the day moves, the server keeps running).
     lanes = _RULES.setdefault("lanes", {})
     if name not in lanes:
-        lanes[name] = [v for k, v in sorted(rules.items()) if k.startswith(name + "@")]
-    others = lanes[name]
-    return {**r, "conflicts": others} if others else r
+        allow = _allow()
+        others = [{**v, **kbfacts.corroborate(v, allow)} for k, v in sorted(rules.items()) if k.startswith(name + "@")]
+        whole = {**r, **kbfacts.corroborate(r, allow)}
+        lanes[name] = ({**whole, "conflicts": others} if others else whole,
+                       bool(r.get("dated")) or any(v.get("dated") for v in others))
+    whole, dated = lanes[name]
+    if not dated:
+        return whole
+    return {**kbfacts.in_force(whole), **({"conflicts": [kbfacts.in_force(v) for v in whole["conflicts"]]}
+                                         if "conflicts" in whole else {})}
 
 
 _SHARED: dict = {}
@@ -721,7 +794,7 @@ def build(env: dict | None = None, game: GameTables | None = None) -> KB:
     research, refused = research_records()
     meta["rules"], meta["rules_refused"] = rules, bad + refused
     meta["research"] = research_summary()
-    docs = with_craft_docs(docs) + notes() + rule_docs_of(rules) + research_docs() + research
+    docs = with_craft_docs(docs) + notes() + rule_docs_of(rules, _allow()) + research_docs() + research
     if game is None:
         from wowstats.upstream import PRODUCT, WAGO_URL, allow
 

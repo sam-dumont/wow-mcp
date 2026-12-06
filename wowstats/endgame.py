@@ -73,11 +73,23 @@ def is_open(entry: dict, today: str) -> bool:
     return bool(opens) and entry.get("status") == "announced" and today >= opens
 
 
-def describe(entry: dict) -> str:
-    """"Molten Core (raid, not open)", "Onyxia's Lair (raid, opens 2026-12-09)"."""
+def describe(entry: dict, today: str = "") -> str:
+    """"Molten Core (raid, not open)", "Onyxia's Lair (raid, opens 9 Dec 2026, in 3 days)": the day in
+    words, counted from `today` (the server's day when not given; wowstats.analysis.kbfacts)."""
+    from datetime import date
+
+    from wowstats.analysis import kbfacts
+
     st = entry.get("status")
-    when = (f"opens {entry['opens']}" if entry.get("opens") else "announced, no date") if st == "announced" \
-        else "open" if st == "open" else "not open"
+    when = "open" if st == "open" else "not open"
+    if st == "announced":
+        when = "announced, no date"
+        if entry.get("opens"):
+            day = date.fromisoformat(today) if today else kbfacts.today()
+            when = kbfacts.in_force({"dated": [{"until": entry["opens"], "value": False},
+                                               {"from": entry["opens"], "value": True, "event": "opens",
+                                                "event_past": "opened"}]}, day)
+            when = (when.get("next_change") or when.get("since") or {}).get("say") or f"opens {entry['opens']}"
     return f"{entry.get('name')} ({entry.get('kind')}, {when})"
 
 
@@ -236,7 +248,7 @@ def closed(s: dict, today: str, quest_zone=None) -> str | None:
         or [e for e in entries if (e.get("match") or {}).get("rule") and matches(e, s, quest_zone)]
     shut = [e for e in hit if not is_open(e, today)]
     if shut:
-        return describe(shut[0])
+        return describe(shut[0], today)
     if hit:
         return None
     r = raid(s, quest_zone)

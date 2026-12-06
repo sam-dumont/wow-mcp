@@ -33,8 +33,9 @@ PAGE_TEXT = ("Shaman. Stormstrike now deals 100% weapon damage and its cooldown 
 DAY = "2026-11-22"
 
 
-def proposal(i: int, text: str, **kw) -> dict:
+def proposal(i: int, text: str, quote: str, **kw) -> dict:
     return {"id": f"refresh-{DAY}:hotfixes-{i}", "topic": "game rules", "text": text, "source_url": PAGE,
+            "sources": [{"url": PAGE, "date": DAY, "quote": quote}],
             "source_type": "official", "date": DAY, "confidence": "high", "scope": "forever", "last_verified": DAY,
             "origin": "model proposal from the official page", **kw}
 
@@ -46,8 +47,9 @@ def test_a_record_the_gates_refuse_is_dropped_and_the_rest_folds(tmp_path):
     shaman = next(s for s in json.loads((kb / "research" / "classes.json").read_text())["statements"]
                   if s["id"] == "classes:shaman:3")
     flat = proposal(1, "Since 10 Nov Stormstrike hits for all of the weapon's damage every eight seconds.",
-                    topic="shaman", supersedes="classes:shaman:3")
-    good = proposal(2, "A dead hunter's pet keeps its happiness since the 10 Nov hotfix.")
+                    "Stormstrike now deals 100% weapon damage", topic="shaman", supersedes="classes:shaman:3")
+    good = proposal(2, "A dead hunter's pet keeps its happiness since the 10 Nov hotfix.",
+                    "Hunter pets no longer lose happiness while the hunter is dead.")
     doc = {"schema": 2, "lane": f"refresh-{DAY}", "rules": {}, "statements": [flat, good], "contradictions": [],
            "open_questions": []}
     (kb / "research" / f"refresh-{DAY}.json").write_text(json.dumps(doc))

@@ -37,7 +37,7 @@ archive of what was retired.
 A rule, statement or contradiction carries:
 
 - `source_url` (https, an allow-listed domain), and `sources` for more;
-- `source_type`: official, datamined, guide, press, community or commercial,
+- `source_type`: client, official, datamined, guide, press, community or commercial,
   the one `data/kb/sources.json` gives its `source_url` (a domain's type, or a
   `paths` rule for part of it: Wowhead's news is press, its item, spell, NPC and
   quest pages datamined, its guides guide). The KB jobs write it from the URL,
@@ -47,6 +47,31 @@ A rule, statement or contradiction carries:
   `max_confidence` (a booster site alone is low);
 - `scope`: `forever`, or `classic_fallback` where Forever has no source yet;
 - `last_verified`: the day someone (or the sweep) last checked it, YYYY-MM-DD.
+
+### Dated facts and corroboration
+
+A fact whose truth changes on a known day is a dated value, never a flag
+someone has to flip: `dated` lists its periods (`{"until": "2026-12-09",
+"value": false}`, `{"from": "2026-12-09", "value": true, "event": "raids
+open"}`, each with its own `statement` or `text` when the wording changes).
+Every reader (`kb_rule`, `kb_search`, `kb_get`, `static_rule`, the endgame
+section) evaluates it on the server's day, the same clock the rest of the
+server reads (a stack started with `--now` sees its own day), and says the
+day: "raids open 9 Dec 2026, in 3 days".
+
+A fact's label and served confidence come from its sources together
+(`wowstats/analysis/kbfacts.py`), never from a field written by hand. A
+source is a URL or `{url, date, quote}`: `quote` is the page's own words (15
+at most); a client-table source carries `query` and `result` instead;
+`covers` names the part of the value it backs, `stance: "disagree"` with
+`says` a source that says otherwise. Authority runs client (Forever's own
+DB2 tables, wago.tools at a 1.60 build), official, datamined, guide, press,
+community, commercial; one site counted once (`agree` counts sites, not
+URLs). Each fact is served with `sources`, `agree`, `disagree`, `outranked`
+and `label`: "client data", "official", "3 guides agree", "single guide",
+"disputed: official vs 2 guides". An official or client source with no
+quote says so ("official, unquoted"). A lower source never overturns a
+higher one: it is listed under `outranked` with its quote.
 
 `wowstats/analysis/kbschema.py` checks all of it. The loader leaves out a
 record that fails and lists it in `meta["rules_refused"]`;
@@ -515,6 +540,7 @@ committed branch, in a step that holds no token:
 | schema | any record `wowstats/analysis/kbschema.py` refuses, in every research file, `rules.json` and `news.json`; in the class guide's lane (`classes.json`), also a record without one of the guide's classes, or a statement without its topic and level range (`kbschema.class_guide_shape`) |
 | licence | a new text (no record on main has it) that repeats 12 words in a row, or a fifth of its 8-word phrases, of the text the pass read for its source (`KB_SOURCES`, kept by `tools/kb/web.remember`); a new text with no source read in the run (it can't be checked); a quote over 15 words. A missing citation is a schema refusal. |
 | multi-source | a new or changed list item (a class-meta enchant, consumable or stat order) or build with one source, unless it says `single_source` at low confidence or cites an official Blizzard page (`kbschema.multi_source`; the meta pass marks its one-item list statements so) |
+| labels | a new or changed statement whose label its sources don't back: a source without the page's own words (`quote`, found on the page read in this run), a client-table source without `query` and `result`, a record resting on an official or client page that quotes none of them, a stored `label`, or a stored `agree` that isn't its sources' count (`gates.label_gate`, `kbfacts.label_problems`). The refresh and the meta pass ask the model for that quote and drop a proposal whose quote is not on the page. |
 | instructions | any text in the KB files (and `community.json`) shaped like an instruction to a model: "ignore the previous instructions", "you are now an assistant", "system prompt", a chat role at the start of a line, tool-call markup or JSON (`INSTRUCTION_PATTERNS`, tests in `tests/test_kb_gates.py`). The KB auto-merges and the MCP hands its text to friends' AI clients: a page that carries a prompt injection stops here, not in someone's chat. |
 | sweep | `data/kb/sweep.json` holding anything but a date and, per https URL, a status and a sha256 or null (`sweep.problems`) |
 | foreverdb | only when `data/foreverdb/item-sources.json` changed: its notice, schema and licence files (`export.problems`), more than 5% of its items losing every source, a source kind or label dropping out, 10% fewer sources, ForeverDB's picks with a source (`tests/data/foreverdb-picks.json`) 2 points down, and an instruction-shaped name |
