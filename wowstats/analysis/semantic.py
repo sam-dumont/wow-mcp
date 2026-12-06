@@ -314,6 +314,11 @@ VIEWS = {
                        "{who} FROM loot_items li JOIN records r ON r.rec_id = li.rec_id "
                        "LEFT JOIN item_values v ON v.item_id = li.item_id"),
     "sem_flight_nodes": "SELECT f.*, {ts:f.first_known_t} AS at_local, {who} FROM flight_nodes f",
+    # A flight, taxi to land, kept by the prep as a `taxi` span: its detail is
+    # "from node>to node" (a flight with a node missing has no number there).
+    "sem_flights": ("SELECT s.*, TRY_CAST(split_part(s.detail, '>', 1) AS INTEGER) AS from_node, "
+                    "TRY_CAST(split_part(s.detail, '>', 2) AS INTEGER) AS to_node, {ts:s.t0} AS at_local, {who} "
+                    "FROM spans s WHERE s.kind = 'taxi' AND s.dur_s > 0"),
     "sem_attunement_steps": "SELECT a.*, {who} FROM attunement_steps a",
     "sem_achievements_seen": "SELECT a.*, {ts:a.t} AS at_local, {who} FROM achievements_seen a",
     # The state history (wowstats.analysis.state). held_until_t: the year 2100

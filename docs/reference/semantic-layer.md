@@ -1015,6 +1015,17 @@ Every item the Recorder saw looted at a vendor's price: the game client's sell p
 
 Group or filter by: `character`, `class`, `item_id`, `level`, `session_id`, `time`, `trip_id`, `week`, `zone`.
 
+### flights
+
+The character's flights, taxi to land: one row per flight, from its take-off node to its landing node.
+
+| Metric | Kind | Unit | Definition | Caveats | Read as |
+|---|---|---|---|---|---|
+| `flights_landed` | simple | flights | Flights flown to their landing. Group by from_node and to_node for a route's count. | Only flights whose land record came: a flight cut by a logout or a crash isn't counted (records' flights counts every take-off). | sum; time: event; observed. |
+| `flight_s_median` | simple | seconds | Median seconds in the air per flight, take-off to landing. Group by from_node and to_node: a route's own time. | The character's own flights only: a route never flown has none, and nothing is estimated from a speed. | median; time: event; observed. |
+
+Group or filter by: `character`, `class`, `from_node`, `session_id`, `time`, `to_node`.
+
 ### flight_nodes
 
 The flight paths the character knows: each taxi node the flight map listed (flightmaster records), with the flights from and to it.
@@ -1534,10 +1545,10 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `change_text` | change_kills, change_fights | The old value -> the new one, in words. |
 | `change_what` | change_kills, change_fights | What changed: the spell's or the talent's name, the gear slot. |
 | `change_window_s` | change_kills, change_fights | Seconds between the last read without the change and the read with it: 0 for a change dated to the second. |
-| `character` | levels, timeline, records, xp_sources, sessions, zone_time, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, gold_ledger, auction_ledger, gold_spend, trainer_prices, rested, loot, xp, progress, upgrades, worn, auction, ah_upgrades, inventory, sheets, professions, done_quests, position, dings, revives, zone_levels, offers, quest_rewards, quest_loot, loot_value, flight_nodes, reputation, attunements, achievements, class_spells, riding, char_stats, quest_kill_pace, fights, fight_measures, kill_speed, change_kills, change_fights, fight_kills, pulls, damage_sources, fight_spells, fight_players, spec_now, lockouts, state, state_changes | The character (one per query: the char argument). |
+| `character` | levels, timeline, records, xp_sources, sessions, zone_time, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, gold_ledger, auction_ledger, gold_spend, trainer_prices, rested, loot, xp, progress, upgrades, worn, auction, ah_upgrades, inventory, sheets, professions, done_quests, position, dings, revives, zone_levels, offers, quest_rewards, quest_loot, loot_value, flights, flight_nodes, reputation, attunements, achievements, class_spells, riding, char_stats, quest_kill_pace, fights, fight_measures, kill_speed, change_kills, change_fights, fight_kills, pulls, damage_sources, fight_spells, fight_players, spec_now, lockouts, state, state_changes | The character (one per query: the char argument). |
 | `chosen` | quest_rewards | For a choice: 1 picked at the hand-in, 0 another one picked, NULL not handed in or the pick unknown; NULL for a reward. |
 | `cl_t` | death_fights | Combat-log death time, unix seconds. |
-| `class` | levels, timeline, records, xp_sources, sessions, zone_time, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, gold_ledger, auction_ledger, gold_spend, trainer_prices, rested, loot, xp, progress, upgrades, worn, auction, ah_upgrades, inventory, sheets, professions, done_quests, position, dings, revives, zone_levels, offers, quest_rewards, quest_loot, loot_value, flight_nodes, reputation, attunements, achievements, class_spells, riding, char_stats, quest_kill_pace, fights, fight_measures, kill_speed, change_kills, change_fights, fight_kills, pulls, damage_sources, fight_spells, fight_players, spec_now, lockouts, state, state_changes | The character's class, from its latest session record. |
+| `class` | levels, timeline, records, xp_sources, sessions, zone_time, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, gold_ledger, auction_ledger, gold_spend, trainer_prices, rested, loot, xp, progress, upgrades, worn, auction, ah_upgrades, inventory, sheets, professions, done_quests, position, dings, revives, zone_levels, offers, quest_rewards, quest_loot, loot_value, flights, flight_nodes, reputation, attunements, achievements, class_spells, riding, char_stats, quest_kill_pace, fights, fight_measures, kill_speed, change_kills, change_fights, fight_kills, pulls, damage_sources, fight_spells, fight_players, spec_now, lockouts, state, state_changes | The character's class, from its latest session record. |
 | `comparable` | change_kills, change_fights | 1 when both sides of the change can be read (nothing inside its window, enough on each side), else 0: its before and after are then NULL. |
 | `creature_id` | fight_kills | The creature's NPC id (its Wowhead page: npc=<id>). |
 | `creature_level` | change_fights, fight_kills | The creature's level. |
@@ -1574,6 +1585,7 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `fight_t` | death_fights, fights, fight_kills, damage_sources, fight_spells, fight_players | Fight start, if any. |
 | `fills_empty` | upgrades | 1 when the slot is empty now. |
 | `fit` | upgrades, worn, ah_upgrades | How the item fits the scored spec: yes (built for it), any, spec (built for another spec of the class), class (made for another class), unknown. |
+| `from_node` | flights | The game's taxi node id the flight left from (flight_nodes' node_id). NULL: the take-off node wasn't recorded. |
 | `gold_place` | gold_ledger | The helper's own word for the window: vendor, trainer, ah, mail, flight, loot, quest, other. |
 | `gold_source` | gold_ledger | Where the money came from or went: vendor sales, vendor purchases and repairs, auction purchases and deposits, auction house refunds, mail in (auction sales, money sent), mail out, training, flights, quest rewards, quest costs, looted coin, bank and other windows, or no window open (a change with no window open: coin looted without the loot window, or anything else the helper could not place). |
 | `group_size` | timeline | The group then, from the session's last group record: 0 solo, 1-4 the other party members, or a raid's size with the character. NULL before the session's first group record: unknown, never solo. |
@@ -1662,7 +1674,7 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `scan_day` | auction, ah_upgrades | The scan day, YYYY-MM-DD: group by it for the price day by day. |
 | `scored_for` | worn | The spec the gear advice scores for: the player's WEIGHTS setting, else the talents. |
 | `seen_t` | state_changes | The first stored read showing the new state, unix seconds: the end of the window. |
-| `session_id` | timeline, records, xp_sources, sessions, zone_time, gold_moves, gold_ledger, gold_spend, rested, loot, xp, dings, revives, zone_levels, quest_loot, loot_value, reputation, fights, kill_speed, fight_kills, pulls, damage_sources, fight_spells, fight_players, state, state_changes | Login span (sessions). |
+| `session_id` | timeline, records, xp_sources, sessions, zone_time, gold_moves, gold_ledger, gold_spend, rested, loot, xp, dings, revives, zone_levels, quest_loot, loot_value, flights, reputation, fights, kill_speed, fight_kills, pulls, damage_sources, fight_spells, fight_players, state, state_changes | Login span (sessions). |
 | `sheet` | sheets | One sheet, named by when it was saved (unix seconds): group by it to list the sheets one by one. |
 | `skill_id` | records, xp_sources, professions | The skill line of a skill record (762: Riding; the professions' own ids), else NULL. |
 | `slot` | upgrades, worn, ah_upgrades, sheets | The slot the item would go in (Head, Chest, Finger...; both rings are Finger). |
@@ -1707,7 +1719,8 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `target_level_vs_char` | fights | target_level less the character's level then: -3 is mobs three levels below. |
 | `tier` | riding | The KB rule of the tier: riding.apprentice (level 40) or riding.journeyman (level 60). |
 | `tier_level` | riding | The level the tier is trained from. |
-| `time` | levels, timeline, records, xp_sources, sessions, zone_time, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, gold_ledger, auction_ledger, gold_spend, trainer_prices, rested, loot, xp, progress, sheets, done_quests, dings, death_fights, revives, zone_levels, offers, quest_loot, loot_value, flight_nodes, reputation, achievements, char_stats, quest_kill_pace, fights, kill_speed, change_kills, change_fights, fight_kills, pulls, damage_sources, fight_spells, fight_players, spec_now, lockouts, state, state_changes | When the level ended (the ding), local time. NULL while the level is in play. Grains: day, week, month. |
+| `time` | levels, timeline, records, xp_sources, sessions, zone_time, dungeon_runs, dungeon_trips, snapshots, quests, gold_moves, gold_ledger, auction_ledger, gold_spend, trainer_prices, rested, loot, xp, progress, sheets, done_quests, dings, death_fights, revives, zone_levels, offers, quest_loot, loot_value, flights, flight_nodes, reputation, achievements, char_stats, quest_kill_pace, fights, kill_speed, change_kills, change_fights, fight_kills, pulls, damage_sources, fight_spells, fight_players, spec_now, lockouts, state, state_changes | When the level ended (the ding), local time. NULL while the level is in play. Grains: day, week, month. |
+| `to_node` | flights | The game's taxi node id the flight landed at. NULL: the destination wasn't recorded. |
 | `trainer_price_source` | trainer_prices | Who saw the price: foreverdb (the addon's saved table, one per account and class, kept when it follows this character's own visit) or recorder (its trainer record). |
 | `trainer_spell_id` | trainer_prices | The spell the trainer sells. |
 | `training_cost_from` | class_spells | What a rank's price rests on, the chain gold_spend uses (spend_basis): game price (what this character's own trainer window asked), forever price (Forever's list price, at the share its windows asked of the list when one was seen), estimated (Classic's table price times what its measured visits paid of Classic's) or classic table (upper bound) (no price counted). NULL without a price. |

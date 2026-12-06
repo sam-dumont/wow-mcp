@@ -12,7 +12,7 @@ All of it from wowstats.crafting and the gear advice's own inputs.
 
 from __future__ import annotations
 
-from wowstats import ahsource, crafting, forever, spending
+from wowstats import ahsource, crafting, forever, spending, state, travel
 from wowstats import gear as gearmod
 from wowstats.views import gear_args
 
@@ -226,6 +226,22 @@ def _gold_rate(ctx: T.Ctx, char: str) -> dict | None:
     return None
 
 
+def _flights(ctx: T.Ctx, char: str, who: crafting.Who) -> None:
+    """The flight paths the character knows and its measured flight times, for a pattern vendor's route.
+    Left unknown (None) when the character's layer can't be read: the route then says so."""
+    m = T.metrics(ctx, char)
+    if m is None:
+        return
+    try:
+        who.flight_nodes = set(state.known_nodes(m.ask))
+        who.flight_times = travel.measured(m.ask)
+    except Exception:  # noqa: BLE001 - the answer stands without the route; the log keeps the bug
+        import logging  # noqa: PLC0415
+
+        logging.getLogger(__name__).exception("professions: no flight paths for %s", char)
+        who.flight_nodes, who.flight_times = None, {}
+
+
 def _time_words(rt: dict, rate: dict | None) -> tuple[dict, str]:
     secs = crafting.route_seconds(rt)
     hours = round(secs / 3600, 1)
@@ -268,6 +284,7 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
     who = crafting.who_from(g["sheet"], g["held"], g["market"])
     rate = _gold_rate(ctx, char)
     who.gold_per_hour = rate["copper_per_hour"] if rate else None
+    _flights(ctx, char, who)
     lines = [want] if want else [ln for ln in who.ranks if ln in crafting.NAMES and crafting.guide(ln)]
     if not lines:
         return {"char": char, "professions": [], "why": "no crafting profession on the character sheet",
@@ -401,7 +418,7 @@ def _sale_comparison(line: int, target: int, who: crafting.Who, offset: int, lim
     for sp, r in ref["recipes"].items():
         if r["p"] != line or not r.get("i") or r["i"] in ref["_bop"] or r["g"] <= rank:
             continue
-        state = crafting.recipe_state(line, int(sp), who)
+        state = crafting.recipe_state(line, int(sp), who, codex=False)
         path = state["selected"]
         if not state["known"] and not path.get("skill"):
             unverified.append({"item": r["name"], "item_id": r["i"], "spell_id": int(sp),

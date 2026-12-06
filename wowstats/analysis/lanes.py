@@ -541,7 +541,20 @@ def pack(db, layer=None, ro=None, level: int | None = None) -> dict:
     # The balance changes in force for this character (wowstats.balance): every lane and the synthesis read
     # them, and the pack's hash covers them, so a new hotfix judges the facts again once.
     rules = rules_in_force(db, level)
-    return {**out, "rules_in_force": rules} if rules else out
+    out = {**out, "rules_in_force": rules} if rules else out
+    # The character's world and state today (wowstats.state): the brief's start and the synthesis carry it.
+    return {**out, "state": world_state(db, layer, ro)}
+
+
+def world_state(db, layer, ro) -> dict:
+    from wowstats import state
+    from wowstats.plan import facts
+
+    try:
+        head = facts.header(db)
+    except Exception:  # noqa: BLE001 - a workspace without its meta table: the block without who it is for
+        head = {}
+    return state.build((layer, ro), head)
 
 
 def rules_in_force(db, level: int | None) -> dict | None:

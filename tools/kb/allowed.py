@@ -56,6 +56,7 @@ DATA = (
     "data/spell-cooldowns.json",
     "data/trainers-reference.json",
     "data/craft-reference.json",
+    "data/travel-reference.json",
     "data/dungeons/wings.json",
     "data/wowsims-talents.json",
     "data/foreverdb/item-sources.json",

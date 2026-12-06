@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 URL = "https://github.com/fitzforge/polestar/releases/download/{tag}/{name}"
 GROUPS = ("item", "recipe")  # Codex.lua ITEM_GROUPS that hold vendor goods and patterns
 REGISTER = re.compile(r'C\.Register\("(\w+)", "((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)"')
+NAMES = re.compile(r'C\.Register\("(\w+)", "((?:[^"\\]|\\.)*)"')  # a group's names blob (its records may be nil)
 FILES = re.compile(r"Polestar_Codex/(?:Items\d+|Recipes\d+)\.lua")
 MAX_MEMBER = 32 << 20  # the largest Codex file is 1.7 MB (v0.4.4.1)
 
@@ -62,11 +63,11 @@ def fetch(work: Path, release: str | None = None) -> Path:
     return out
 
 
-def parse(text: str) -> dict[int, list[str]]:
-    """item id -> its record's fields, for the item and recipe groups of one Codex file."""
+def parse(text: str, groups: tuple[str, ...] = GROUPS) -> dict[int, list[str]]:
+    """id -> its record's fields, for `groups` (default: the item and recipe groups) of one Codex file."""
     out: dict[int, list[str]] = {}
     for m in REGISTER.finditer(text):
-        if m.group(1) not in GROUPS:
+        if m.group(1) not in groups:
             continue
         for line in m.group(3).replace("\\n", "\n").replace("\\t", "\t").split("\n"):
             ident, _, rec = line.partition("\t")
@@ -96,6 +97,41 @@ def records(zip_path: Path) -> dict[int, list[str]]:
     if not out:
         raise SystemExit(f"{zip_path}: no Codex item records")
     return out
+
+
+def names(text: str, groups: tuple[str, ...]) -> dict[int, str]:
+    """id -> its English name, for `groups` of one Codex file (the names blob: id, flags, name)."""
+    out: dict[int, str] = {}
+    for m in NAMES.finditer(text):
+        if m.group(1) not in groups:
+            continue
+        for line in m.group(2).replace("\\n", "\n").replace("\\t", "\t").split("\n"):
+            f = line.split("\t")
+            if len(f) == 3 and f[0].isdigit():
+                out[int(f[0])] = f[2].replace('\\"', '"').replace("\\\\", "\\")
+    return out
+
+
+def member(zip_path: Path, pattern: str, groups: tuple[str, ...]) -> tuple[dict[int, list[str]], dict[int, str]]:
+    """(records, names) of `groups` across the zip's Codex files matching `pattern` (a fullmatch on the
+    member name). A file too big or not UTF-8, or no record at all, stops the export, named."""
+    recs: dict[int, list[str]] = {}
+    nm: dict[int, str] = {}
+    with zipfile.ZipFile(zip_path) as z:
+        for info in sorted(z.infolist(), key=lambda i: i.filename):
+            if not re.fullmatch(pattern, info.filename):
+                continue
+            if info.file_size > MAX_MEMBER:
+                raise SystemExit(f"{zip_path}: {info.filename} is {info.file_size} bytes, over {MAX_MEMBER}")
+            try:
+                text = z.read(info.filename).decode("utf-8")
+            except UnicodeDecodeError as e:
+                raise SystemExit(f"{zip_path}: {info.filename} isn't UTF-8 ({e})") from e
+            recs.update(parse(text, groups))
+            nm.update(names(text, groups))
+    if not nm:
+        raise SystemExit(f"{zip_path}: no Codex {'/'.join(groups)} entries in {pattern}")
+    return recs, nm
 
 
 def vendor(rec: list[str]) -> tuple[list[int], list[int]]:
