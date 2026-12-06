@@ -8,7 +8,7 @@
 # fewer are found, less those whose rows left the index (a KB refresh that renames rows updates the set). Raise it
 # when a change finds more; never lower it to make a change pass.
 k: 8
-baseline: 34
+baseline: 40
 facts:
 - {id: F01, class: served, at_baseline: miss, q: "when do raids open", fact: "Raids open 9 Dec: Barrow Deeps 10, Hyjal Summit 20, Onyxia 40", rows: ["dungeons:KB-04:1", "game-rules:KB-03:03.8", "static-rule:raid.barrow_deeps", "static-rule:raid.hyjal_summit", "static-rule:raid.onyxias_lair"]}
 - {id: F02, class: served, at_baseline: hit, q: "Onyxia attunement", fact: "Onyxia needs Drakefire Amulet; Helendis Riverhorn chain", rows: ["static-rule:raid.onyxia.attunement", "dungeons:KB-04:2", "dungeons:KB-04:3", "raids-endgame:KB-05:3", "raids-endgame:KB-05:5"]}
@@ -26,7 +26,7 @@ facts:
 - {id: F14, class: served, at_baseline: hit, q: "outdoor mob damage increase", fact: "1 Dec outdoor mob damage +20%", rows: ["static-rule:creature.damage", "refresh-2026-12-04:hotfixes-5"]}
 - {id: F15, class: not_served, at_baseline: hit, q: "Shadow Word: Death backlash", fact: "SW:Death backlash 30%", rows: ["class-meta:priest:shadow:shift:2", "classes:priest:11", "classes:priest:27", "classes:priest:contradiction:3"]}
 - {id: F16, class: served, at_baseline: hit, q: "Vampiric Embrace healing", fact: "VE 20->10% (16 Nov)", rows: ["class-meta:priest:shadow:shift:1"]}
-- {id: F17, class: not_served, at_baseline: miss, q: "dungeon XP increase", fact: "9 Nov dungeon kill XP +50%", rows: ["dungeons:KB-00:6", "levelling:KB-G02:6", "static-rule:xp.dungeon_kill.buff_live", "static-rule:dungeon.kill_xp_change_history", "pvp:KB-PVP-13:4"]}
+- {id: F17, class: not_served, at_baseline: hit, q: "dungeon XP increase", fact: "9 Nov dungeon kill XP +50%", rows: ["dungeons:KB-00:6", "levelling:KB-G02:6", "static-rule:xp.dungeon_kill.buff_live", "static-rule:dungeon.kill_xp_change_history", "pvp:KB-PVP-13:4"]}
 - {id: F18, class: not_served, at_baseline: hit, q: "trivial mobs no XP", fact: "Trivial mob gap >12 levels (14 Nov)", rows: ["levelling:KB-X:contradiction:5", "dungeons:register:contradiction:4", "static-rule:dungeon.kill_xp_change_history"]}
 - {id: F19, class: served, at_baseline: hit, q: "quests award gold", fact: "Quests from 48 pay gold (10 Nov)", rows: ["static-rule:quest.gold_48plus", "static-rule:econ.quest_gold", "dungeons:KB-00:10", "economy-professions:ECO-01:1", "game-rules:KB-07:07.1", "levelling:KB-G01:14"]}
 - {id: F20, class: not_served, at_baseline: hit, q: "bag recipes changed", fact: "Bag recipes changed 11 Nov", rows: ["economy-professions:ECO-05:13", "economy-professions:PRF-12:8", "static-rule:bags.tailoring_recipes"]}
@@ -40,18 +40,18 @@ facts:
 - {id: F28, class: served, at_baseline: hit, q: "Alcaz Prison level", fact: "Alcaz Prison 48-53, Dustwallow", rows: ["dungeons:KB-16:1", "static-rule:dungeon.alcaz_prison", "static-rule:dungeon.new.levels", "static-rule:dungeons.new_official_ranges", "static-rule:dungeon.new_official_ranges"]}
 - {id: F29, class: not_served, at_baseline: miss, q: "Merchant's Favor gear", fact: "Merchant's Favor / ACA healing gear", rows: ["economy-professions:PRF-12:10", "static-rule:econ.merchants_favor", "guide:forever/reputation/merchants-favor"]}
 - {id: F30, class: served, at_baseline: miss, q: "priest tier list", fact: "Holy S tier, Shadow B tier", rows: ["class-meta:priest:holy:standing", "class-meta:priest:shadow:standing"]}
-- {id: F31, class: not_served, at_baseline: miss, q: "Holy priest raid talent build", fact: "Method Holy builds 16/35 and 21/30", rows: ["class-meta:priest:holy:build-60"], indexed: false, note: "The build is a class-meta record (class_meta reads it) that the search index does not hold."}
+- {id: F31, class: not_served, at_baseline: hit, q: "Holy priest raid talent build", fact: "Method Holy builds 16/35 and 21/30", rows: ["class-meta:priest:holy:build-60"], indexed: false, note: "The build is a class-meta record (class_meta reads it) that the search index does not hold."}
 - {id: F32, class: served, at_baseline: hit, q: "Prayer of Mending", fact: "Penance / Prayer of Mending in Forever trees", rows: ["class-meta:priest:holy:summary"]}
 - {id: F33, class: absent, q: "ring enchant", fact: "Ring enchants self-only", rows: [], why: "The KB holds a wrong row (no ring enchants exist); enchanters enchant their own rings."}
-- {id: F34, class: not_served, at_baseline: miss, q: "Craftsman's Writ", fact: "Craftsman's Writs, no Enchanting writs", rows: ["economy-professions:ECO-09:5", "dungeons:KB-01:8", "economy-professions:ECO-01:11", "guide:forever/reputation/merchants-favor"]}
+- {id: F34, class: not_served, at_baseline: hit, q: "Craftsman's Writ", fact: "Craftsman's Writs, no Enchanting writs", rows: ["economy-professions:ECO-09:5", "dungeons:KB-01:8", "economy-professions:ECO-01:11", "guide:forever/reputation/merchants-favor"]}
 - {id: F35, class: not_served, at_baseline: hit, q: "battlegrounds rulesets", fact: "BGs shared across rulesets (Normal/PvP/RP)", rows: ["pvp:KB-PVP-01:4", "game-rules:KB-02:02.5", "game-rules:KB-11:11.7"]}
-- {id: F36, class: not_served, at_baseline: miss, q: "Darkspear Islands", fact: "Darkspear Islands BG 30-60, brackets, Theramore Expeditionary Force", rows: ["pvp:KB-PVP-06:1", "pvp:KB-PVP-02:2", "guide:forever/reputation/darkspear-islands"]}
+- {id: F36, class: not_served, at_baseline: hit, q: "Darkspear Islands", fact: "Darkspear Islands BG 30-60, brackets, Theramore Expeditionary Force", rows: ["pvp:KB-PVP-06:1", "pvp:KB-PVP-02:2", "guide:forever/reputation/darkspear-islands"]}
 - {id: F37, class: not_served, at_baseline: hit, q: "Alterac Valley level", fact: "AV 51-60, quests need 58 (17 Nov)", rows: ["pvp:KB-PVP-05:1"]}
 - {id: F38, class: served, at_baseline: hit, q: "PvP rank rewards", fact: "Honor/Rank Points, Emboldened Seal, rank rewards", rows: ["pvp:KB-PVP-10:1", "pvp:KB-PVP-09:1", "pvp:KB-PVP-08:1", "static-rule:gear.epic_upgrade_rule"]}
 - {id: F39, class: not_served, at_baseline: hit, q: "blue PvP set level 55", fact: "Blue PvP set usable at 55", rows: ["pvp:KB-PVP-10:7"]}
 - {id: F40, class: served, at_baseline: hit, q: "world buffs raid", fact: "World buffs do not work in raids", rows: ["refresh-2026-11-26:hotfixes-forum-8", "meta-2026-11-23:wowhead-news-31"]}
 - {id: F41, class: not_served, at_baseline: hit, q: "Truefaith Vestments", fact: "Pre-raid Holy BiS (Truefaith Vestments etc)", rows: ["item:14154", "recipe:18456", "dungeons:KB-57:6"]}
-- {id: F42, class: not_served, at_baseline: miss, q: "Felcloth farm", fact: "Felcloth from 50-60 demons", rows: ["static-rule:econ.cloth_by_mob_level", "economy-professions:ECO-05:6"]}
+- {id: F42, class: not_served, at_baseline: hit, q: "Felcloth farm", fact: "Felcloth from 50-60 demons", rows: ["static-rule:econ.cloth_by_mob_level", "economy-professions:ECO-05:6"]}
 - {id: F43, class: absent, q: "weekly reset day", fact: "EU weekly reset Wednesday", rows: [], why: "The weekly reset day was announced on 3 Dec; the KB still lists it as open."}
 - {id: F44, class: not_served, at_baseline: hit, q: "Molten Core", fact: "Molten Core not in first tier", rows: ["static-rule:raid.not_announced", "dungeons:KB-04:6", "dungeons:open:10"]}
 - {id: F45, class: not_served, at_baseline: hit, q: "Enchanting artisan trainer", fact: "Enchanting artisan trainer Annora Uldaman", rows: ["static-rule:prof.artisan_trainers.crafting", "economy-professions:PRF-10:9", "guide:forever/professions/enchanting"]}
@@ -64,4 +64,4 @@ facts:
 - {id: F52, class: served, at_baseline: hit, q: "Zul'Farrak quests", fact: "Zul'Farrak quests (Divino-matic Rod, Scarab Shells)", rows: ["dungeons:KB-36:5"]}
 - {id: F53, class: not_served, at_baseline: hit, q: "Blood of Morphaz", fact: "Sunken Temple priest quest Blood of Morphaz", rows: ["guide:forever/class/priest/blood-of-morphaz", "dungeons:KB-38:9"]}
 - {id: F54, class: served, at_baseline: hit, q: "Dire Maul tribute death", fact: "Dire Maul tribute buffs end on death (3 Dec)", rows: ["meta-2026-12-04:blizzard-tracker-33", "refresh-2026-12-04:hotfixes-23"]}
-- {id: F55, class: not_served, at_baseline: miss, q: "Magician's Cord priest", fact: "Magician's Cord / Don Rodrigo's Band (1 Dec)", rows: ["refresh-2026-12-04:hotfixes-34"]}
+- {id: F55, class: not_served, at_baseline: hit, q: "Magician's Cord priest", fact: "Magician's Cord / Don Rodrigo's Band (1 Dec)", rows: ["refresh-2026-12-04:hotfixes-34"]}

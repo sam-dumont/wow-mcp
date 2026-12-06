@@ -41,6 +41,13 @@ def test_kb_rule_names_its_conflicts(ctx):
     assert tools.call(ctx, "kb_rule", {"name": "riding.apprentice"})["rule"]["value"]["training_copper"] == 1000000
 
 
+def test_kb_rule_answers_an_unknown_name_with_the_nearest_known_ones(ctx):
+    out = tools.call(ctx, "kb_rule", {"name": "riding.apprentise"})
+    assert out["rule"] is None and out["nearest"][0] == "riding.apprentice"
+    assert set(out["nearest"]) <= set(out["known"])
+    assert "nearest" not in tools.call(ctx, "kb_rule", {"name": "qqqqqq"})
+
+
 def test_kb_search_finds_statements_with_their_dates(ctx):
     out = tools.call(ctx, "kb_search", {"query": "dungeon kill XP twelve levels party", "kind": "kb-statement"})
     hits = out["results"] or tools.call(ctx, "kb_search", {"query": "12 levels above", "kind": "kb-statement"})[

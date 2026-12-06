@@ -65,6 +65,13 @@ GAME_TABLES = ("SpellName", "Spell", "AreaTable", "Talent", "ChrClasses", "Group
 SKILL_STEP = "44"  # SpellEffect.Effect: learning a profession's next tier (MiscValue_0 skill, base points the tier)
 MOUNT = ("15", "5")  # Item ClassID, SubclassID: Miscellaneous, Mount
 RIDING = "762"  # SkillLine
+# Search ranks by kind before bm25 (docs/design/coaching.md, section 6): a sourced statement, rule or guide
+# answers a topic; an item, NPC or quest row whose name holds the same words only names a thing. Open questions
+# sit between: they say what the KB doesn't know yet. A row whose title is the query still comes first.
+STATEMENT_KINDS = ("static-rule", "kb-statement", "kb-contradiction", "kb-build", "polestar-guide", "polestar-dungeon",
+                   "note", "research", "research-statement", "rule")
+_KIND_TIER = ("(CASE WHEN d.kind IN (" + ",".join(f"'{k}'" for k in STATEMENT_KINDS) + ") THEN 0 "
+              "WHEN d.kind = 'kb-open-question' THEN 1 ELSE 2 END)")
 
 
 def data_file(name: str) -> Path | None:
@@ -352,23 +359,33 @@ class KB:
             return dict(self.db.execute("SELECT kind, COUNT(*) FROM docs GROUP BY kind ORDER BY kind").fetchall())
 
     @staticmethod
-    def _match(q: str) -> str:
-        """Free text to an FTS5 query: words ANDed, each a quoted prefix-free term."""
+    def _terms(q: str) -> list[str]:
+        """Free text to FTS5 terms: each word once, quoted, prefix-free."""
         words = re.findall(r"[\w']+", q.lower())
-        return " ".join('"' + w.replace('"', "") + '"' for w in words[:12])
+        return list(dict.fromkeys('"' + w.replace('"', "") + '"' for w in words[:12]))
+
+    @classmethod
+    def _match(cls, q: str) -> str:
+        """Free text to an FTS5 query: words ANDed."""
+        return " ".join(cls._terms(q))
 
     def search(self, query: str, kind: str | None = None, limit: int = 8, scope: str | None = None) -> list[dict]:
         return self.search_page(query, kind, limit, scope)["results"]
 
     def search_page(self, query: str, kind: str | None = None, limit: int = 8, scope: str | None = None,
                     offset: int = 0) -> dict:
-        m = self._match(query)
-        if not m:
+        """Rows with every word first. When fewer than a page have every word, the rows with some of them follow,
+        those with more of the words first (`matched_terms`: all, all_then_some, or any when none has them all).
+        The set is decided by the query and page size, never by the offset, so paging never switches sets.
+        Within that, statements, rules and guides rank above item, NPC and quest rows (STATEMENT_KINDS), then
+        bm25 with the title weighted 4 to 1."""
+        terms = self._terms(query)
+        if not terms:
             return {"results": [], "total": 0, "matched_terms": "all"}
         limit = max(1, min(int(limit or 8), 25))
         with self.lock:
             source = " FROM fts JOIN docs d ON d.rowid = fts.rowid WHERE fts MATCH ?"
-            args: list = [m]
+            args: list = [" ".join(terms)]
             if kind:
                 source += " AND d.kind = ?"
                 args.append(kind)
@@ -378,14 +395,20 @@ class KB:
             count = "SELECT COUNT(*)" + source
             total = self.db.execute(count, args).fetchone()[0]
             matched_terms = "all"
-            if not total and " " in m:
-                args[0] = " OR ".join(m.split(" "))
-                matched_terms = "any"
+            covered, cover_args = "", []
+            if total < limit and len(terms) > 1:
+                matched_terms = "all_then_some" if total else "any"
+                args[0] = " OR ".join(terms)
                 total = self.db.execute(count, args).fetchone()[0]
+                # How many of the query's words a row has: each term's matches are computed once by SQLite.
+                covered = "(" + " + ".join(["(d.rowid IN (SELECT rowid FROM fts WHERE fts MATCH ?))"] * len(terms))
+                covered += ") DESC, "
+                cover_args = terms
             sql = ("SELECT d.id, d.kind, d.title, snippet(fts, 1, '[', ']', ' ... ', 24), d.source, d.label, d.url, "
                    "d.source_type, d.date, d.confidence, d.scope, d.last_verified, d.fact" + source
-                   + " ORDER BY (d.title = ? COLLATE NOCASE) DESC, bm25(fts, 4.0, 1.0), d.id LIMIT ? OFFSET ?")
-            rows = self.db.execute(sql, [*args, query.strip(), limit, offset]).fetchall()
+                   + f" ORDER BY (d.title = ? COLLATE NOCASE) DESC, {covered}{_KIND_TIER}, bm25(fts, 4.0, 1.0), d.id"
+                   " LIMIT ? OFFSET ?")
+            rows = self.db.execute(sql, [*args, query.strip(), *cover_args, limit, offset]).fetchall()
         return {"results": [served_fact({"id": r[0], "kind": r[1], "title": r[2], "snippet": r[3], "source": r[4],
                                          "label": r[5], "url": r[6], "source_type": r[7], "date": r[8],
                                          "confidence": r[9], "scope": r[10], "last_verified": r[11]}, r[12])
@@ -425,6 +448,31 @@ class KB:
 
     def rules(self) -> dict:
         return dict(self.meta.get("rules") or {})
+
+    def nearest_rules(self, name: str, n: int = 8) -> list[str]:
+        """Rule names close to one the KB doesn't have, closest first: words in common (split on dots,
+        underscores, spaces and dashes, a word matching another's start counting), then the longest shared
+        start, then spelling. `mobs.outdoor_damage` finds `creature.damage`."""
+        import difflib
+
+        def words(s: str) -> list[str]:
+            return [w for w in re.split(r"[._\s-]+", s.lower()) if w]
+
+        want = words(name)
+        if not want:
+            return []
+        low = name.lower().strip()
+        scored = []
+        for k in (self.meta.get("rules") or {}):
+            if "@" in k:
+                continue
+            have = words(k)
+            shared = sum(any(h.startswith(w) or w.startswith(h) for h in have) for w in want if len(w) > 2)
+            prefix = len(os.path.commonprefix([low, k.lower()]))
+            close = difflib.SequenceMatcher(None, low, k.lower()).ratio()
+            if shared or prefix >= 3 or close >= 0.6:
+                scored.append((-shared, -prefix, -close, k))
+        return [k for *_, k in sorted(scored)[:n]]
 
     def names(self, kind: str) -> set[str]:
         return {r[0] for r in self.db.execute("SELECT title FROM docs WHERE kind = ?", (kind,)) if r[0]}
@@ -572,14 +620,55 @@ def research_records(allow: dict | None = None) -> tuple[list[dict], list[str]]:
                              "url": r["source_url"], "source_type": r["source_type"],
                              "confidence": fact["confidence"], "scope": r["scope"],
                              "last_verified": r["last_verified"], "lane": lane, "fact": fact})
-        for q in f.get("open_questions") or []:
-            docs.append({"id": q.get("id") or f"{lane}:open", "kind": "kb-open-question",
+        # Talent builds (class-meta `builds`, a list) and levelling paths (classes `paths`, by class): sourced
+        # records like statements, so searchable like them.
+        for key in ("builds", "paths"):
+            recs = f.get(key) or []
+            for cls, r in (recs.items() if isinstance(recs, dict) else ((None, r) for r in recs)):
+                if not isinstance(r, dict) or r.get("id") in gone:
+                    continue
+                errs = kbschema.check(r, allow)
+                if errs:
+                    bad.append(f"{p.name}: {key}: {r.get('id') or cls}: {'; '.join(errs)}")
+                    continue
+                docs.append(build_doc(lane, key, cls, r, fact_of(r, allow)))
+        for i, q in enumerate(f.get("open_questions") or [], 1):
+            # One without an id gets its place in the list: a shared fallback id kept only the first of them.
+            docs.append({"id": open_question_id(lane, i, q), "kind": "kb-open-question",
                          "title": f"{lane}: open question", "body": q.get("text", "") + (
                              f" ({q['why']})" if q.get("why") else ""),
                          "source": f"research lane {lane}: an open question, no source answers it", "date": "",
                          "label": "no source answers this: unknown", "url": "", "source_type": "open question",
                          "confidence": "", "scope": "", "lane": lane})
     return docs, bad
+
+
+# The research files' record collections and the kind each is indexed as; `rules` go through load_rules.
+# tests/test_kb_index_whole.py fails on a collection named in no list here.
+RESEARCH_COLLECTIONS = {"statements": "kb-statement", "contradictions": "kb-contradiction", "builds": "kb-build",
+                        "paths": "kb-build", "open_questions": "kb-open-question", "rules": "static-rule"}
+
+
+def open_question_id(lane: str, i: int, q: dict) -> str:
+    return q.get("id") or f"{lane}:open:{i}"
+
+
+def build_doc(lane: str, key: str, cls: str | None, r: dict, fact: dict) -> dict:
+    """A talent build (`builds`) or levelling path (`paths`, keyed by class) as a KB document."""
+    who = (r.get("class") or cls or "").title()
+    level = f"level {r['level']} " if r.get("level") else ""
+    what = "levelling talent path" if key == "paths" else f"{level}talent build"
+    title = " ".join(x for x in (lane, r.get("spec"), who, r.get("role"), what) if x)
+    talents = ", ".join(f"{t['talent']} {t['rank']}" for t in r.get("key_talents") or [] if t.get("talent"))
+    parts = [f"{r.get('spec') or ''} {who} {what}, split {r.get('split') or 'unknown'}.".strip(),
+             r.get("note") or r.get("based_on") or "",
+             f"Key talents: {talents}." if talents else "",
+             " ".join(f"{a}." for a in r.get("alternatives") or [])]
+    return {"id": r.get("id") or f"{lane}:{key}:{(cls or '').lower()}", "kind": "kb-build", "title": title,
+            "body": " ".join(x for x in parts if x), "source": r["source_url"], "date": r["date"],
+            "label": fact["label"], "url": r["source_url"], "source_type": r["source_type"],
+            "confidence": fact["confidence"], "scope": r["scope"], "last_verified": r["last_verified"],
+            "lane": lane, "fact": fact}
 
 
 def rule_docs_of(rules: dict, allow: dict | None = None) -> list[dict]:
