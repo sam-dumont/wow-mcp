@@ -131,7 +131,8 @@ def test_a_finding_cites_a_fact_and_the_server_fills_its_numbers_and_its_caveat(
     assert text.startswith(f"At level {row['level']}: ") and text.count(row["caveat"]) == 1
     assert f["rows"][1]["caveat"] == row["caveat"] or f["rows"][1]["caveat"] not in text
     assert "mix: " not in text and ("like for like" in text or "no like-for-like comparison" in text)
-    assert row["mix"].startswith(f"{row['fights']} fights")  # the whole mix stays in the fact, for the model
+    # The whole mix stays in the fact, for the model, without the fights its row says already.
+    assert row["mix"] and not row["mix"].startswith(f"{row['fights']} fights")
     kept = analysis.load_state(env, D.CHAR)["findings"]["speed-now"]
     assert kept["engine"] == "fact" and kept["sql"] == "fact:kill_speed.by_level"
     assert kept["expect"] == {"level": row["level"], "s_per_kill": row["s_per_kill"]}
@@ -297,6 +298,43 @@ def test_the_required_addons_alone_give_every_lane(demo):
     done = call("analysis_submit", {"pass": "synthesis", "answer": {"keep": [], "drop": [], "nudges": [],
                                                                     "patterns": [], "clashes": []}})
     assert done["accepted"]
+
+
+def test_a_fact_says_a_column_with_one_value_once():
+    f = {"id": "x.y", "columns": ["level", "fights", "index", "caveat"],
+         "units": {"fights": "fights", "index": "index", "level": "levels"},
+         "rows": [{"level": 2, "fights": 5, "index": None, "caveat": "too few"},
+                  {"level": 1, "fights": 7, "index": None, "caveat": "too few"}]}
+    got = lanes.compact(f)
+    assert got["columns"] == ["level", "fights"] and got["rows"] == [[2, 5], [1, 7]]
+    assert got["every_row"] == {"index": None, "caveat": "too few"} and got["units"] == {"level": "levels"}
+    one = lanes.compact({**f, "rows": f["rows"][:1]})  # one row: nothing to say once
+    assert "every_row" not in one and one["columns"] == f["columns"]
+
+
+def test_a_lane_of_its_own_fits_the_budget_with_the_rules_for_every_class(demo):
+    """A lane in a conversation of its own (the server's runner, a client's
+    subagent) carries the rules in force and those coming, in their short
+    form: with the shipped balance changes at the demo's clock, every lane's
+    brief stays under LANE_MAX for every class (kill_speed was 9,425 bytes
+    for a priest, 10,541 for a druid on 6 Dec 2026)."""
+    from wowstats import balance, classguide
+
+    with D.clock():
+        env, call = demo()
+        call("analysis_brief", {})
+        run = drive._load_run(env, prep.norm(D.CHAR))
+        level = run["pack"]["level"]
+        sizes = {}
+        for cls in classguide.CLASSES:
+            rules = balance.block(cls, None, level)
+            assert rules and (rules["rules"] or rules.get("coming"))
+            one = {**run, "pack": {**run["pack"], "rules_in_force": rules}}
+            for x in run["lanes"]:
+                lane = drive.lane_brief(one, x["id"])
+                assert lane["rules_in_force"]
+                sizes[(cls, x["id"])] = size(lane)
+    assert max(sizes.values()) <= LANE_MAX, sorted(sizes.items(), key=lambda kv: -kv[1])[:5]
 
 
 @pytest.mark.parametrize("scenario", sorted(D.SHORT_SCENARIOS))
