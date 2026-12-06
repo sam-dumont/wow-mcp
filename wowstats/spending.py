@@ -370,7 +370,32 @@ def _window(ask, where: list[dict], sessions: int | None) -> dict | None:
             "income_copper_per_hour": n(g.get("gold_income_per_online_hour")),
             "moves": n(e["gold_moves"]), "changes": n(e.get("gold_changes") or 0), "sessions": sessions,
             "unpriced_spends": n(e.get("gold_unpriced_spends") or 0),
-            "from_t": e.get("gold_first_t"), "to_t": e.get("gold_last_t")}
+            "from_t": e.get("gold_first_t"), "to_t": e.get("gold_last_t"), "ledger": _ledger(ask, where)}
+
+
+def _ledger(ask, where: list[dict]) -> dict | None:
+    """Where the money came from and went, by source, over the purse moves
+    ForeverDB_Helper's ledger covers in the window (gold_ledger): in, out,
+    net and net per online hour each, and how the ledger reconciles with the
+    purse: `moved_copper` (the covered moves' change) = the sources' net +
+    `unseen_copper` (what the ledger missed). None without the helper."""
+    g = (ask(metrics=["gold_ledger_copper", "gold_ledger_gap_copper", "gold_covered_moved_copper",
+                      "gold_ledger_online_s"], where=where) or [{}])[0]
+    if g.get("gold_covered_moved_copper") is None:
+        return None
+    hours = (g.get("gold_ledger_online_s") or 0) / 3600
+    rows = ask(metrics=["ledger_copper", "ledger_in_copper", "ledger_out_copper", "ledger_changes"],
+               group_by=["gold_source"], where=[*where, {"dimension": "ledger_covered", "op": "=", "value": 1}])
+    by = sorted(({"source": r["gold_source"], "in_copper": round(r.get("ledger_in_copper") or 0),
+                  "out_copper": round(r.get("ledger_out_copper") or 0),
+                  "net_copper": round(r.get("ledger_copper") or 0),
+                  "net_copper_per_hour": round((r.get("ledger_copper") or 0) / hours) if hours else None,
+                  "changes": round(r.get("ledger_changes") or 0)} for r in rows if r.get("gold_source")),
+                key=lambda r: -abs(r["net_copper"]))
+    return {"by_source": by, "moved_copper": round(g["gold_covered_moved_copper"]),
+            "seen_copper": round(g.get("gold_ledger_copper") or 0),
+            "unseen_copper": round(g.get("gold_ledger_gap_copper") or 0),
+            "online_s": round(g.get("gold_ledger_online_s") or 0)}
 
 
 def flow(ask) -> dict:

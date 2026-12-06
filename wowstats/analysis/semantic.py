@@ -183,6 +183,8 @@ VIEWS = {
                    "AS complete_t FROM quests q)"),
     "sem_gold_moves": "SELECT *, {ts:t0} AS at_local, {who} FROM gold_moves",
     "sem_gold_spend": "SELECT *, {ts:t} AS at_local, {who} FROM gold_spend",
+    "sem_gold_ledger": "SELECT *, {ts:t} AS at_local, {who} FROM gold_ledger",
+    "sem_auction_ledger": "SELECT *, {ts:t} AS at_local, {who} FROM auction_ledger",
     "sem_trainer_prices": ("SELECT *, ROW_NUMBER() OVER (ORDER BY t, source, spell_id) AS ord, {ts:t} AS at_local, "
                            "{who} FROM trainer_prices"),
     # Each interval between two XP records where the rested pool went down,
