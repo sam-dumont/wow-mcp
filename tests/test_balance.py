@@ -72,6 +72,7 @@ def test_a_record_reaches_the_matching_character_only(records):
         said = effects(summary["rules_in_force"])
         assert "Effect of priest." in said and "Effect of everyone." in said and "Effect of pvp-only." in said
         assert not {"Effect of warrior.", "Effect of priest-at-50.", "Effect of tomorrow."} & set(said)
+        assert [r["effect"] for r in summary["rules_in_force"]["coming"]] == ["Effect of tomorrow."]
         assert summary["rules_in_force"]["for"]["class"] == "PRIEST"
         # A levelling gear answer is about PvE: the PvP-only change stays out.
         gear = effects(tools.call(ctx, "gear", {"char": fakes.CHAR})["rules_in_force"])
@@ -87,7 +88,48 @@ def test_a_record_reaches_the_matching_character_only(records):
 def test_the_block_is_newest_first_and_skips_a_refused_record(records):
     records(rec("old", day="2026-11-10"), rec("new", day="2026-12-03"), {**rec("bad"), "modes": ["raid"]})
     assert effects(balance.block("Mage", None, 30)) == ["Effect of new.", "Effect of old."]
-    assert balance.block("Mage", None, 30, ("pve",), today=date(2026, 11, 1)) is None
+    before = balance.block("Mage", None, 30, ("pve",), today=date(2026, 11, 1))
+    assert before["rules"] == [] and [r["effect"] for r in before["coming"]] == ["Effect of old.", "Effect of new."]
+    records()
+    assert balance.block("Mage", None, 30) is None
+
+
+def test_an_announced_change_is_coming_until_its_day_then_in_force(records):
+    records(rec("now", ["PRIEST"], day="2026-12-01"), rec("shadow", ["PRIEST"], ["Shadow"], day="2026-12-07",
+                                                          old="2%", new="3%"),
+            rec("far", ["PRIEST"], day="2027-03-01"), rec("warrior", ["WARRIOR"], day="2026-12-07"),
+            rec("holy", ["PRIEST"], ["Holy"], day="2026-12-07"))
+    eve = balance.block("Priest", "Shadow", 49, today=date(2026, 12, 6))
+    assert effects(eve) == ["Effect of now."]
+    ahead = eve["coming"]
+    # The same filter as in force (class, spec), every announced one however far, soonest first.
+    assert [r["effect"] for r in ahead] == ["Effect of shadow.", "Effect of far."]
+    assert ahead[0]["when"] == "from 7 Dec, tomorrow" and ahead[0]["change"] == "2% -> 3%"
+    assert ahead[0]["source"] == SOURCE and ahead[1]["when"] == "from 1 Mar 2027, in 85 days"
+    assert "when" not in eve["rules"][0]
+    # The day comes: in force, no edit to the data.
+    day = balance.block("Priest", "Shadow", 49, today=date(2026, 12, 7))
+    assert effects(day) == ["Effect of shadow.", "Effect of now."] and [r["effect"] for r in day["coming"]] == [
+        "Effect of far."]
+    # The tool's full list and each analysis lane's short form carry them too.
+    full = balance.listing("Priest", "Shadow", 49, today=date(2026, 12, 6))
+    assert [r["id"] for r in full["coming"]] == ["balance:2026-12-07:shadow", "balance:2027-03-01:far"]
+    assert full["coming"][0]["old"] == "2%" and full["coming"][0]["when"] == "from 7 Dec, tomorrow"
+    from wowstats.analysis import drive
+    lane = drive.lane_rules(eve)
+    assert lane["coming"] == [{"date": "2026-12-07", "when": "from 7 Dec, tomorrow", "effect": "Effect of shadow."},
+                              {"date": "2027-03-01", "when": "from 1 Mar 2027, in 85 days", "effect": "Effect of far."}]
+    assert "coming" not in drive.lane_rules(day | {"coming": []})
+
+
+def test_the_rules_follow_the_server_clock(records):
+    import time_machine
+
+    records(rec("monday", day="2026-12-07"))
+    with time_machine.travel("2026-12-06T09:00Z", tick=False):
+        assert balance.block("Mage")["coming"][0]["when"] == "from 7 Dec, tomorrow"
+    with time_machine.travel("2026-12-07T00:01Z", tick=False):
+        assert effects(balance.block("Mage")) == ["Effect of monday."] and "coming" not in balance.block("Mage")
 
 
 def test_a_ruleset_value_the_weights_dont_have_is_a_disagreement():
@@ -133,7 +175,7 @@ def test_an_announced_change_is_kept_for_the_day_the_source_names(records):
     s = statement(last_verified="2026-12-05")
     assert balancechange.attach(s, proposal(effective="2026-12-07"), notes) == ""
     records(balancechange.record(dict(s, id="tuning-1")))
-    assert balance.block("Mage", None, 30, today=date(2026, 12, 5)) is None
+    assert balance.block("Mage", None, 30, today=date(2026, 12, 5))["rules"] == []
     assert balance.block("Mage", None, 30, today=date(2026, 12, 7))["rules"][0]["date"] == "2026-12-07"
     assert "doesn't name" in balancechange.attach(statement(last_verified="2026-12-05"),
                                                   proposal(effective="2026-12-08"), notes)

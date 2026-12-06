@@ -2299,9 +2299,13 @@ def _cached(ctx: Ctx, key: tuple, fn, ttl: float = 60):
     hit = _MISSING.get(key)
     if hit is None or time.time() - hit[0] > ttl or hit[2] != gen:
         hit = (time.time(), fn(), gen)
-        _MISSING[key] = hit
+        _MISSING.pop(key, None)
+        _MISSING[key] = hit  # stored last: the dict's order is the order of storing
         if len(_MISSING) > 64:
-            _MISSING.pop(min(_MISSING, key=lambda k: _MISSING[k][0]), None)
+            # The entry stored longest ago goes, by the dict's order, not by its stamp: a clock set back
+            # (a test's travel, an NTP step) made the entry just stored the "oldest", and every call
+            # evicted and read again what it had just kept.
+            _MISSING.pop(next(iter(_MISSING)), None)
     return hit[1]
 
 

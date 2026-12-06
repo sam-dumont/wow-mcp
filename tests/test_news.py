@@ -200,6 +200,8 @@ def test_a_level_60_tank_and_a_level_20_character_see_different_news_first(weeks
     assert [i["for_you"] for i in tank["items"]] == sorted((i["for_you"] for i in tank["items"]), reverse=True)
     # The mage's change concerns neither.
     assert not next(i for i in tank["items"] if i["title"] == "Frost Nova")["for_you"]
+    # A change for everyone (no class, level or role) concerns both: it ranks after theirs, still for them.
+    assert all(next(i for i in x["items"] if i["title"] == "AH deposits")["for_you"] for x in (tank, low))
 
 
 def test_a_filter_keeps_what_concerns_it_and_what_concerns_everyone(weeks):

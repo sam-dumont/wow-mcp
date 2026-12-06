@@ -212,7 +212,10 @@ def digest(chars: list[dict] | None = None, since: str | None = None, week: str 
     rows = []
     for it in ranked:
         r = max([relevance(it, x) for x in whos] or [0])
-        rows.append({**_public(it, cite), "for_you": r > 1 if whos else None})
+        # It concerns the character when nothing in it rules the character out: an item for every class
+        # (the 1 Dec outdoor damage hotfix) concerns a priest as much as a priest's change does; the
+        # score still puts the ones aimed at the character first.
+        rows.append({**_public(it, cite), "for_you": r > 0 if whos else None})
     said = community(since=since, week=shown.get("week") if week else None, chars=chars, cls=cls, today=today) \
         if category in (None, "community") else []
     if category == "community":
