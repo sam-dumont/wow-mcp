@@ -1221,14 +1221,18 @@ def after_pass() -> None:
     (ui.main's chore, prebuilt's budget.trim): the planner's inputs, kept
     two minutes for a conversation's commands, held here until the next
     build because plan.inputs drops old entries only when it keeps a new
-    one; then the heap's free pages back to the system."""
+    one; then the heap's free pages back to the system. Then one
+    `"event":"memory"` line, as the server logs after each rebuild
+    (wowstats.memreport): what the publisher still holds between passes. No
+    App outlives a publish(), so no answer set is listed."""
     import math
 
-    from wowstats import plan
+    from wowstats import memreport, plan
     from wowstats.analysis import budget
 
     plan.prune(math.inf)  # every entry: the next pass is PUBLISH_INTERVAL away
     budget.trim()
+    memreport.after_build(lambda: [])
 
 
 def main(argv: list[str]) -> int:
