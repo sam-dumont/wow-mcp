@@ -348,7 +348,7 @@ def t_dungeon_options(ctx: T.Ctx, args: dict) -> dict:
     # The rate every entry's vs_pace divides by, with its basis: one
     # definition (E.recent_pace).
     qxph, pace_from = E.recent_pace(inp, p)
-    keep = ("rank", "name", "min", "max", "fits_now", "opens_at", "verdict", "why", "priority", "goals",
+    keep = ("rank", "name", "min", "max", "levels", "fits_now", "opens_at", "verdict", "why", "priority", "goals",
             "expected_gain_per_clear", "known_gain_per_clear", "top_items", "quest_rewards", "deferred_quest_rewards",
             "quests_open", "gain", "trip", "value", "redo", "vs_guide")
     return {"char": inp["who"]["char"], "level": inp["level"],
@@ -379,8 +379,12 @@ def t_dungeon_options(ctx: T.Ctx, args: dict) -> dict:
                     "quests and gear, not for running the same one over and over: lead with those. 'trip' and "
                     "'value' carry the same numbers for the planner. Expected gear "
                     "per clear is the chance-weighted best upgrade per slot. 'redo' is one more run of a dungeon "
-                    "the character did, and looping it from the door. 'vs_guide' sets each against Polestar's "
-                    "dungeons for the level (from a dungeon's floor, where players start it, to its top): agrees, "
+                    "the character did, and looping it from the door. 'levels' keeps apart can_enter (the Group "
+                    "Finder's minimum), recommended (the official range, else the Group Finder's) and ideal (when "
+                    "players usually go: Polestar's recorded entry levels, null when unknown); say its 'text' "
+                    "('opens at 48, ..., players usually go from 51') with the dungeon. 'fits_now' follows the "
+                    "ideal, not the opening. 'vs_guide' sets each against Polestar's "
+                    "dungeons for the level (from a dungeon's ideal, where players start it, to its top): agrees, "
                     "guide_says, we_say, the measured reason when they differ, and its numbers. Polestar is the "
                     "default: without a reason, follow it; quote the reason when offering a dungeon off its "
                     "list. A dungeon run in wings (Scarlet Monastery, Dire Maul, Blackrock Spire, Stratholme, "

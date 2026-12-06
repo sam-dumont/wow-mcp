@@ -314,9 +314,15 @@ QUEST_REWARD = {**_keys("item_id", "name", "quality", "slot_name", "gain", "gain
 # Our dungeon against Polestar's dungeons for the level (wowstats.plan.vsguide):
 # dungeon names, levels and the character's own counts and paces.
 VS_GUIDE = {**_keys("agrees", "we_say", "reason", "under_floor", "text"), "guide_says": [None],
-            "numbers": _keys("level", "floor", "from_level", "max", "quests_ready", "quests_in_log",
+            "numbers": _keys("level", "can_enter", "floor", "from_level", "ideal_known", "max", "quests_ready",
+                             "quests_in_log",
                              "quest_xp_in_log", "own_runs", "run_xp_per_hour", "pace_xp_per_hour",
                              "vs_pace")}
+# A dungeon's three levels apart (wowstats.plan.vsguide.levels): game data
+# and players' recorded entry levels, nothing about the character.
+IDEAL = _keys("from_level", "source", "p25", "p90", "people")
+LEVELS = {**_keys("can_enter", "can_enter_from", "text"), "recommended": {"levels": [None], "from": None},
+          "ideal": IDEAL}
 MOVE = {**_keys("text", "link", "cite", "kind", "title", "detail", "action", "blocker", "item_id", "skill_id",
                 "weight"),
         # The one number a move leads with (insights.move_figure), from the move's own fields above.
@@ -344,7 +350,7 @@ HEADER_Z = _keys("char", "name", "full_name", "race", "class", "faction", "guild
 # yesterday, and what it costs against his gold.
 SOURCE = _keys("kind", "quest_id", "name", "zone", "level", "req_level", "dungeon", "choices", "boss", "npc_id",
                "chance_pct", "instance", "profession", "skill", "spell_id", "your_rank",
-               "can_make", "skill_ok", "known", "pattern_item_id", "floor", "price_copper", "seen_day",
+               "can_make", "skill_ok", "known", "pattern_item_id", "price_copper", "seen_day",
                "seen_days_ago", "listed", "gain_per_gold", "gold_share_pct", "affordable", "mount_share_pct",
                "cheap",
                # ForeverDB's sources (wowstats.gear foreverdb_sources): game data and
@@ -357,6 +363,7 @@ SOURCE = _keys("kind", "quest_id", "name", "zone", "level", "req_level", "dungeo
                # hand-in, the chain, the foe; and a creature's levels and rank.
                "work_says", "unplaced") | {"foe": {**_keys("rank", "elite"), "levels": [None]},
                                "levels": [None], "part": [None], "levels_drop": [None],
+                               "ideal": _keys("from", "p25", "p90", "people", "codex"),
     # What a craft takes, priced (wowstats.crafting.brief): its line, the next
     # step, the gold to craft it and the auction house price the other way.
     "plan": {**_keys("line", "action", "effort", "craft_effort", "recipe", "craft_copper", "buy_copper", "buy_days_ago",
@@ -450,6 +457,7 @@ DUNGEON = {
     "keys": [{**_keys("name", "kind", "need", "note", "item_id", "url", "have"), "quests": [QREF]}],
     "next": _keys("do", "quest_id", "name", "level", "to_go", "meanwhile", "where"),
     "vs_guide": VS_GUIDE,
+    "levels": LEVELS,
 }
 
 ZOGZOG: dict[str, dict] = {

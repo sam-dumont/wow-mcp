@@ -58,7 +58,7 @@ OPENS_WITHIN = 5   # levels: a dungeon that opens this close is shown, "opens at
 NEXT_UP = 3        # below every dungeon: the first ones that open for his side
 SHOWN = 3          # drops a block shows before "N more" (the page's rule)
 HIGH_GAIN_SHARE = 2.0  # percent of everything worn: a clear expected to bring this much is worth a loop
-SLOWER = 0.9  # a whole trip under this share of his questing pace loses to questing (judge, trip_order)
+SLOWER = V.SLOWER  # a whole trip under this share of his questing pace loses to questing (judge, trip_order)
 
 
 def key(name: str) -> str:
@@ -122,7 +122,8 @@ def kb_rows() -> dict[str, dict]:
         return {}
     ways = (kb.static_rule("dungeon.forever_new_entrances") or {}).get("value") or {}
     cite = {k: rule.get(k) for k in ("name", "source_url", "source_type", "date", "confidence", "last_verified")}
-    return {key(name): {"name": name, "instance": "dungeon", "levels": list(d["levels"]), "map": None,
+    return {key(name): {"name": name, "instance": "dungeon", "levels": list(d["levels"]), "levels_from": "kb",
+                        "map": None,
                         "zone": d.get("zone"), "entrance": ways.get(name), "rule": cite}
             for name, d in (rule.get("value") or {}).items() if len(d.get("levels") or []) == 2}
 
@@ -913,14 +914,21 @@ def block(inp: dict, aid: str, area: dict, mine: list[dict], every: dict, pace_x
     share = exp_gain / gs * 100 if gs > 0 else None
     verdict, why, value, goals = judge(inp, state, lo, drops, quests, gain, pace_xph, mount,
                                 trip, kb_fit)
-    # Under Polestar's floor with no reason of his own (his quests there,
-    # his runs there beating his questing): it waits for the floor, as
-    # Polestar's list has it (wowstats.plan.vsguide). Gear alone isn't one.
+    # Open but under when players usually go (its ideal), with no reason of
+    # his own (his quests there on a trip that keeps up with his questing,
+    # his runs there beating it): it waits for the ideal, as Polestar's list
+    # has it (wowstats.plan.vsguide). Gear alone isn't one. Not open yet:
+    # the level to reach is the ideal too, when players go later.
+    levels = V.levels(area)
     wait = None
+    ideal_at = V.from_level(area)
     if state != "soon" and level < V.floor(area) and value != "none" and V.measured(quests, gain)[0] is None:
         goals = []
-        wait = V.from_level(area)
-        verdict, why, value = (f"from level {wait}", f"Polestar lists it from level {wait}; you're {level}", "some")
+        wait = ideal_at
+        verdict, why, value = (f"from level {wait}", f"{levels['text']}; you're {level}", "some")
+    elif state == "soon" and ideal_at > lo:
+        wait = ideal_at
+        verdict = f"opens at {lo}, players usually go from {ideal_at}"
     history = [{"t": E_iso(t.get("start_t")), "level": t.get("level_start"), "inside_s": round(t.get("inside_s") or 0),
                 "total_s": round(t.get("online_s") or 0), "xp_kills": t.get("xp_inside"),
                 "xp_quests": t.get("xp_quests"), "quests_handed_in": t.get("quests_handed_in"),
@@ -936,7 +944,7 @@ def block(inp: dict, aid: str, area: dict, mine: list[dict], every: dict, pace_x
     guides = dungeon_guides(area["name"])
     return {"area_id": None if kb_only else int(dungeon_aid), "name": area["name"], "min": lo, "max": hi,
             "state": state, **({"dungeon": area["dungeon"], "wing": area["wing"]} if area.get("wing") else {}),
-            "opens_at": lo if lo > level else None,
+            "opens_at": lo if lo > level else None, "levels": levels,
             "url": dungeon_url(area["name"]) or zone_url, "zone_url": zone_url, "guides": guides,
             "value": value, "verdict": verdict, "why": why, "goals": goals,
             "drops": drops, "kb_drops": kb_drops, "kb_fit": kb_fit, "drops_shown": SHOWN,

@@ -151,27 +151,37 @@ def test_city_of_dalaran_is_a_dungeon_with_its_group_finder_range():
     dal = forever.area(16544)
     assert {k: dal[k] for k in ("name", "instance", "map", "levels")} == {
         "name": "City of Dalaran", "instance": "dungeon", "map": 2959, "levels": [28, 35]}
-    # The floor is Polestar's, from players' recordings: it moves with every
-    # data build (31.6 at v0.4.1.1, 31.7 at v0.4.2.1), the range doesn't.
-    assert 28 <= dal["floor"] <= 35
+    # When players go is Polestar's, from players' recordings: it moves with
+    # every data build (31.6 at v0.4.1.1, 31.7 at v0.4.2.1), the range doesn't.
+    assert 28 <= dal["ideal"]["from"] <= 35 and dal["can_enter"] == 28
     assert forever.area(209)["instance"] == "dungeon"
     assert "instance" not in forever.area(11), "Wetlands is no instance"
 
 
-def test_polestar_floors_by_its_codex_rule():
-    """Polestar's floor (tools/forever_reference/export.py floor_of, its
-    Codex rule): the range's bottom or players' 25th percentile entry level,
-    whichever is higher. Scarlet Monastery opens at 30 but players start it
-    later (35.1 at v0.4.1.1, 35.3 at v0.4.2.1: the percentile moves with
-    every data build, so the test holds the rule, not the number)."""
-    assert forever.area(796)["levels"] == [30, 38] and 33 <= forever.area(796)["floor"] <= 38
-    assert forever.area(491)["floor"] >= forever.area(491)["levels"][0]
-    for a in (forever.data().get("areas") or {}).values():
-        if a.get("instance") == "dungeon" and a.get("levels"):
-            assert a["levels"][0] <= a["floor"] <= a["levels"][1] + 10, a
+def test_each_dungeon_keeps_entry_range_and_ideal_apart():
+    """Three levels per dungeon, apart (owner, 2026-12-06: "Dungeons opening
+    does not mean it's ideal to go"): the Group Finder's minimum, the
+    recommended range and when players go (Polestar's recorded 25th
+    percentile entry level, never under the range's bottom), the last
+    absent when too few were recorded. The rule, not the numbers: they
+    move with every data build."""
+    rows = [a for a in (forever.data().get("areas") or {}).values()
+            if a.get("instance") == "dungeon" and a.get("levels")]
+    assert rows
+    for a in rows:
+        lo, hi = a["levels"]
+        assert a["levels_from"] in ("kb", "client") and isinstance(a["can_enter"], int), a
+        assert a["can_enter"] <= lo, a
+        if "ideal" in a:
+            i = a["ideal"]
+            assert lo <= i["from"] <= hi + 10, a
+            assert i.get("codex") or i["people"] >= 5, a
+    # Some dungeon opens before players go, and some has no ideal yet.
+    assert any(a.get("ideal", {}).get("from", 0) > a["can_enter"] + 1 for a in rows)
+    assert any("ideal" not in a for a in rows)
 
 
-def test_floor_of_follows_polestars_rule():
+def test_ideal_of_follows_polestars_rule():
     import importlib.util
     from pathlib import Path
 
@@ -179,12 +189,16 @@ def test_floor_of_follows_polestars_rule():
     spec = importlib.util.spec_from_file_location("forever_reference_export", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    floor_of = mod.floor_of
-    assert floor_of([30, 38], {"people": 76, "p25": 35.14}, None) == 35.1
-    assert floor_of([29, 38], {"people": 102, "p25": 31.05}, None) == 31.1  # half away from zero, as Rust
-    assert floor_of([30, 38], {"people": 4, "p25": 35.14}, None) == 30.0  # too few recorded
-    assert floor_of([30, 38], {"people": 76, "p25": 22.0}, None) == 30.0  # never under the bottom
-    assert floor_of([40, 47], {"people": 9, "p25": 43.5}, {"floor": 43}) == 43.0  # the named exception
+
+    def frm(*a):
+        return (mod.ideal_of(*a) or {}).get("from")
+
+    assert frm([30, 38], {"people": 76, "p25": 35.14}, None) == 35.1
+    assert frm([29, 38], {"people": 102, "p25": 31.05}, None) == 31.1  # half away from zero, as Rust
+    assert mod.ideal_of([30, 38], {"people": 4, "p25": 35.14}, None) is None  # too few recorded: unknown
+    assert frm([30, 38], {"people": 76, "p25": 22.0}, None) == 30.0  # never under the bottom
+    named = mod.ideal_of([40, 47], {"people": 9, "p25": 43.5}, {"floor": 43})
+    assert named["from"] == 43.0 and named["codex"] and named["people"] == 9  # the named exception
 
 
 def test_drop_sources_say_dungeon_and_levels():

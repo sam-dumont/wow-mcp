@@ -23,12 +23,20 @@ the file's `source` (tools/forever_reference/upstream.py, pins below):
   rest neutral) and GroupFinderActivity (a dungeon's level range, as the
   game's Group Finder shows it, the rule Polestar's Codex uses), with the
   Codex's named exceptions (data/codex/levels.json, `max`).
-- Polestar's floor for each dungeon (its Codex rule, journal.rs levels_of):
-  the range's bottom or players' recorded 25th percentile entry level
-  (data/codex/recorded.json, 5 people with a boss kill or more), whichever
-  is higher, or the named exception's `floor`. Polestar's Dungeons hub lists
-  a dungeon "For your level" from its floor to its top; wowstats.plan.vsguide
-  sets the advice against that list.
+- Three levels per dungeon, each with its source, because a dungeon opening
+  is not the level to go (owner, 2026-12-06: "DM opening early but ideal
+  around 20"): `can_enter`, the Group Finder's MinLevel (the client's table
+  has no maximum, only a MaxLevelSuggestion); `levels`, the recommended
+  range, the knowledge base's official one for Forever's new dungeons
+  (`levels_from` "kb"), else the Group Finder's MinLevel to its
+  MaxLevelSuggestion (`levels_from` "client"); and `ideal`, when players
+  actually go: Polestar's Codex rule (journal.rs levels_of), players'
+  recorded 25th percentile entry level (data/codex/recorded.json, 5 people
+  with a boss kill or more) never under the range's bottom, with the 90th
+  percentile and the number of people, or the Codex's named exception
+  (`codex`). Too few recordings: no `ideal` (unknown, never guessed).
+  Polestar's Dungeons hub lists a dungeon "For your level" from its ideal
+  to its top; wowstats.plan.vsguide sets the advice against that list.
 
 Both at their pins, recorded in the file's `source`: forever-db at
 tools/forever-db-tag, the client build at data/kb/watch.json
@@ -103,23 +111,24 @@ def slug(s: str) -> str:
 
 
 # Polestar's FLOOR_PEOPLE (rust/crates/forge-data/src/codex/journal.rs): fewer
-# recorded people and the floor is the range's bottom.
+# recorded people and nobody knows when players go.
 FLOOR_PEOPLE = 5
 
 
-def floor_of(levels: list[int], recorded: dict | None, override: dict | None) -> float:
-    """Polestar's floor for a dungeon (journal.rs levels_of): the named
-    exception's, else players' 25th percentile entry level to one decimal
-    (half away from zero, as Rust rounds) when enough of them were
-    recorded, never under the range's bottom."""
-    if override and isinstance(override.get("floor"), (int, float)):
-        return float(override["floor"])
-    lo = float(levels[0])
+def ideal_of(levels: list[int], recorded: dict | None, override: dict | None) -> dict | None:
+    """When players actually go (Polestar's floor, journal.rs levels_of):
+    {from, p25, p90, people} from players' recorded entry levels, `from`
+    their 25th percentile to one decimal (half away from zero, as Rust
+    rounds) never under the range's bottom; the named exception's `from`
+    (`codex`: an in-game check) over it. None when too few were recorded."""
     r = recorded or {}
+    rec = None
     if (r.get("people") or 0) >= FLOOR_PEOPLE and isinstance(r.get("p25"), (int, float)):
         p = int(r["p25"] * 10 + 0.5) / 10
-        return max(p, lo)
-    return lo
+        rec = {"from": max(p, float(levels[0])), "p25": r["p25"], "p90": r.get("p90"), "people": r["people"]}
+    if override and isinstance(override.get("floor"), (int, float)):
+        return {**(rec or {}), "from": float(override["floor"]), "codex": True}
+    return rec
 
 
 def curated_ranges(rules: dict) -> dict[str, list[int]]:
@@ -127,9 +136,8 @@ def curated_ranges(rules: dict) -> dict[str, list[int]]:
     (data/kb/rules.json dungeon.forever_new, official): dungeon name ->
     [min, max]. They win over the Group Finder's MaxLevelSuggestion, which
     runs two over Blizzard's announcement for some (Alcaz Prison: 48-55 in
-    the client, "Levels: 48-53" announced), and the range opens at its
-    bottom, not at players' recorded entry level (Polestar's floor put
-    Alcaz Prison at 51)."""
+    the client, "Levels: 48-53" announced). The recommended range only:
+    when players go stays `ideal` (ideal_of)."""
     rule = (rules.get("rules") or {}).get("dungeon.forever_new") or {}
     return {name: [int(d["levels"][0]), int(d["levels"][1])] for name, d in (rule.get("value") or {}).items()
             if len(d.get("levels") or []) == 2}
@@ -633,6 +641,7 @@ def main(argv: list[str]) -> int:
             # (route-reference.json `places.entrances`).
             a_out["map"] = i(map_id)
             o = overrides.get(slug(m.get("MapName_lang") or name)) or {}
+            enter = lv[0]
             if o.get("max"):
                 lv = [lv[0], min(lv[1], int(o["max"]))]
             kb_lv = curated_for(curated, m.get("MapName_lang") or name) if kind == "dungeon" else None
@@ -642,9 +651,11 @@ def main(argv: list[str]) -> int:
                 a_out["bosses"] = sorted(bosses[str(map_id)])
             a_out["levels"] = lv
             if kind == "dungeon":
-                # A curated range opens at its bottom; a named Codex
-                # exception (Krol'dok Stronghold's in-game floor) still holds.
-                a_out["floor"] = floor_of(lv, None if kb_lv else recorded.get(str(map_id)), o)
+                a_out["levels_from"] = "kb" if kb_lv else "client"
+                a_out["can_enter"] = enter
+                ideal = ideal_of(lv, recorded.get(str(map_id)), o)
+                if ideal:
+                    a_out["ideal"] = ideal
         out_areas[str(aid)] = a_out
     unnamed = sorted({str(v[3]) for v in quests.values() if v[3]} - set(out_areas), key=int)
     if unnamed:
@@ -706,14 +717,16 @@ def main(argv: list[str]) -> int:
                               "note": "Game data (c) Blizzard Entertainment, used as facts"},
             "guide_quests": "Polestar guides/forever/miscellaneous/library-books.guide (milestone reward choices)",
             "levels_exceptions": "Polestar data/codex/levels.json (max, floor)",
-            "curated_levels": "data/kb/rules.json dungeon.forever_new (Forever's new dungeons: range, opens at "
-                              "its bottom)",
+            "can_enter": "GroupFinderActivity MinLevel",
+            "curated_levels": "data/kb/rules.json dungeon.forever_new (Forever's new dungeons' recommended range, "
+                              "levels_from kb; else the Group Finder's MinLevel to MaxLevelSuggestion, client)",
             "dungeon_drops": "Polestar trusted loot recordings and forever-db item_source (table rates), "
                              "matched to kill-xp.json or observed NPC IDs and client dungeon encounters",
             "encounter_placement": "ForeverDB.net observed NPC IDs and maps, checked against DungeonEncounter",
             "recorded_loot": "Polestar trusted NPC and object loot windows, named by the released forever-db",
             "reviewed_loot": review["source"],
-            "floors": "Polestar data/codex/recorded.json (players' 25th percentile entry level)",
+            "ideal": "Polestar data/codex/recorded.json (players' 25th and 90th percentile entry level, people "
+                     "with a boss kill) or data/codex/levels.json floor (codex)",
         },
         # quest id -> [title, level, minimum level, zone area id (0: none)]
         "quests": dict(sorted(quests.items(), key=lambda kv: int(kv[0]))),
@@ -745,7 +758,8 @@ def main(argv: list[str]) -> int:
         # zone of a drop source or null]
         "npcs": npcs,
         # area id -> {name, instance: dungeon|raid, map: instance Map id, bosses: [encounter names],
-        # levels: [min, max], floor (dungeons): where Polestar's "For your level" starts}: every area
+        # levels: [min, max] recommended; dungeons also levels_from (kb|client), can_enter (the Group Finder's
+        # minimum), ideal {from, p25, p90, people, codex} (when players go; absent: unknown)}: every area
         "areas": dict(sorted(out_areas.items(), key=lambda kv: int(kv[0]))),
         # map id -> {name, type: world|dungeon|raid|battleground|arena|scenario, area: an instance's own area}
         "maps": dict(sorted(out_maps.items(), key=lambda kv: int(kv[0]))),

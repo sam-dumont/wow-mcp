@@ -479,7 +479,7 @@ def dungeons(inp: dict, p: dict, mount: dict) -> list[dict]:
         # waits for it otherwise, whatever its gear.
         fits = b["fits_now"] if b else lo <= level <= hi
         entry = {"name": d["name"], "min": lo, "max": hi, "fits_now": fits, "vs_guide": v,
-                 "opens_at": lo if lo > level else None, "needs_group": True,
+                 "opens_at": lo if lo > level else None, "levels": b["levels"] if b else None, "needs_group": True,
                  "verdict": b["verdict"] if b else None, "why": b["why"] if b else None,
                  "priority": b["value"] if b else None, "goals": b["goals"] if b else [],
                  "top_items": sorted(now_items + later, key=lambda g: -(g["gain"] * (g["chance"] or 0)))[:4],
@@ -1434,7 +1434,7 @@ def branch(dl: list[dict]) -> dict | None:
             "expected_gain": d["expected_gain_per_clear"],
             "known_gain": d.get("known_gain_per_clear"), "verdict": d["verdict"], "goals": d["goals"],
             "top_items": d["top_items"][:2], "from": d["trip"]["from"], "phases_s": d["trip"]["phases_s"],
-            "vs_guide": d.get("vs_guide")}
+            "vs_guide": d.get("vs_guide"), "levels": d.get("levels")}
 
 
 def gold_options(inp: dict, mount: dict, dl: list[dict], blocks: list[dict] | None = None) -> list[dict]:
@@ -1682,8 +1682,10 @@ def facts(e: dict) -> dict[str, str]:
             # Polestar's list against it (wowstats.plan.vsguide): on it, from
             # which level, or the measured reason to go anyway.
             f[f"{k}.polestar"] = (f"on Polestar's list for level {v['numbers']['level']}" if v["agrees"] else
-                                  f"Polestar lists it from level {v['numbers']['from_level']}" if v["under_floor"]
+                                  f"players usually go from level {v['numbers']['from_level']}" if v["under_floor"]
                                   else f"Polestar's list for level {v['numbers']['level']} is past it")
+        if (d.get("levels") or {}).get("text"):
+            f[f"{k}.levels"] = d["levels"]["text"]
             if v.get("text"):
                 f[f"{k}.vs_guide"] = v["text"]
         for m, it in enumerate(d["top_items"][:3], 1):
