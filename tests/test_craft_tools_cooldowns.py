@@ -138,12 +138,16 @@ def test_a_route_past_a_cap_nothing_lifts_says_where_and_why_it_stops():
 
 def test_a_tool_category_counts_its_better_items():
     """tools/craft_reference/export.py: a category's items are those of the same type whose mask covers it."""
+    import importlib.util
     import sys
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1]
-    sys.path[:0] = [str(root / "tools" / "craft_reference"), str(root / "tools")]
-    import export
+    sys.path[:0] = [str(root / "tools")]
+    # Load by path under its own name: another test may already hold a different `export` module.
+    spec = importlib.util.spec_from_file_location("craft_reference_export", root / "tools" / "craft_reference" / "export.py")
+    export = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(export)
 
     cats = [{"ID": "1", "Name_lang": "Low Rod", "TotemCategoryType": "3", "TotemCategoryMask": "1"},
             {"ID": "2", "Name_lang": "High Rod", "TotemCategoryType": "3", "TotemCategoryMask": "3"},
