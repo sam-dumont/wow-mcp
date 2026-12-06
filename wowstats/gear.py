@@ -1325,14 +1325,14 @@ def _source(ref: Reference, s: dict, who: Who, info: dict, item_id: int | None =
             out["instance"] = a["instance"]
             if a.get("levels"):
                 out["levels"] = a["levels"]
-            if a.get("floor") is not None:  # Polestar's "For your level" starts there (wowstats.plan.vsguide)
-                out["floor"] = a["floor"]
+            if a.get("ideal"):  # when players go: Polestar's "For your level" starts there (wowstats.plan.vsguide)
+                out["ideal"] = a["ideal"]
             # A dungeon run in wings: the wing the boss stands in, with its
             # own range (wowstats.plan.wings), so the Overview's move names
             # the Dungeons panel's line.
             w = _wing_area(a, s.get("npc"))
             if w:
-                out.update(zone=w["name"], levels=w["levels"], **({"floor": w["floor"]} if "floor" in w else {}))
+                out.update(zone=w["name"], levels=w["levels"], **({"ideal": w["ideal"]} if "ideal" in w else {}))
         return out
     if s["kind"] == "craft":
         prof = s.get("profession")

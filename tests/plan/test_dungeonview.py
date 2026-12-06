@@ -14,7 +14,7 @@ import pytest
 from wowstats import gear
 from wowstats.analysis import kb
 from wowstats.plan import dungeonview as V
-from wowstats.plan import facts
+from wowstats.plan import facts, vsguide
 
 
 def load(name):
@@ -142,7 +142,12 @@ def test_hunter_low_level_dwarf_hunter(hunter):
     # Below every dungeon: the first ones that open for his side.
     assert len(blocks) == V.NEXT_UP and all(b["state"] == "soon" and b["opens_at"] for b in blocks)
     assert "Ragefire Chasm" not in by_name(v)  # the Horde's city dungeon
-    assert all(b["verdict"] == f"opens at {b['min']}" for b in blocks)
+    assert all(b["verdict"].startswith(f"opens at {b['min']}") for b in blocks)
+    # One that players go to later than it opens says when, and he levels to that.
+    for b in blocks:
+        go = b["levels"]["ideal"]["from_level"] if b["levels"]["ideal"] else b["min"]
+        assert (f"players usually go from {go}" in b["verdict"]) == (go > b["min"]), b["verdict"]
+        assert b["next"]["level"] == go
     drops = [d for b in blocks for d in b["drops"]]
     assert drops and all(d["state"] == "missing" for d in drops)
     assert any(d["slot_name"] == "Ranged" for d in drops)  # a hunter's
@@ -186,7 +191,9 @@ def test_every_block_says_where_and_what_next(priest, hunter):
             assert e and e["zone"] and (e["x"] is not None and e["source"] or b["area_id"] is None)
             assert b["next"]["do"] in ("handin", "pickup", "level", "go", "join", "none")
             if b["state"] == "soon":
-                assert b["next"] == {"do": "level", "level": b["min"], "to_go": b["min"] - inp["level"],
+                # The level to reach is when players go, not the opening.
+                go = b["levels"]["ideal"]["from_level"] if b["levels"]["ideal"] else b["min"]
+                assert b["next"] == {"do": "level", "level": go, "to_go": go - inp["level"],
                                      "meanwhile": b["next"]["meanwhile"]}
             for q in b["quests"]:
                 assert q["blocked"] == bool(q["needs"] or q.get("prerequisite_unavailable")
@@ -221,7 +228,7 @@ def test_forevers_new_dungeons_come_from_the_client(priest):
     newest build lists it, so its way in is Polestar's recording, with the
     KB's "what to bring" on top, and its range the KB's curated one
     (tools/forever_reference/export.py curated_ranges). A level 32 sees it
-    opening at its bottom."""
+    opening at its bottom, and levels to when players go."""
     names = by_name(V.build(priest))
     d = names["The Drowned City"]
     lo, hi = kb.static_rule("dungeon.forever_new")["value"]["The Drowned City"]["levels"]
@@ -229,7 +236,9 @@ def test_forevers_new_dungeons_come_from_the_client(priest):
     assert d["entrance"]["zone"] == "Stranglethorn Vale" and (d["entrance"]["x"], d["entrance"]["y"]) == (21.6, 27.7)
     assert d["entrance"]["flight"]["name"] == "Booty Bay"  # Testpriest is Alliance
     assert "underwater" in d["entrance"]["prep"]
-    assert d["next"] == {"do": "level", "level": lo, "to_go": lo - 32, "meanwhile": None}
+    go = vsguide.from_level(V.areas()[str(d["area_id"])])
+    assert d["next"] == {"do": "level", "level": go, "to_go": go - 32, "meanwhile": None}
+    assert d["levels"]["can_enter"] == lo and f"opens at {lo}" in d["levels"]["text"]
     # Every dungeon of the KB's list is the client's now: no "kb:" row left.
     assert V.kb_areas() == {}
 
@@ -441,7 +450,8 @@ def test_a_dungeon_without_loot_data_lists_the_notes_drops(priest, monkeypatch):
     # 6 since 2026-11-24: Briny Sash, known by its ID, is judged on the game's
     # own stats now (a healer's sash), not the notes' words.
     assert b["kb_fit"] == 6
-    assert (b["verdict"], b["why"], b["value"]) == ("opens at 35", "waiting there: 6 drops made for you", "some")
+    assert b["verdict"].startswith(f"opens at {b['min']}") and b["value"] == "some"
+    assert b["why"] == "waiting there: 6 drops made for you"
     # The sealed page keeps the list (wowstats.redact).
     z = redact.zogzog("dungeons", {"dungeons": [b]})["dungeons"][0]
     assert z["kb_fit"] == 6 and z["kb_drops"][0].keys() >= {"name", "boss", "item_id", "fit", "confidence"}
@@ -547,9 +557,8 @@ def test_unknown_contacts_do_not_supply_pickup_or_handin_directions():
 
 def test_a_curated_range_is_the_dungeons_range():
     """Forever's new dungeons the client lists take the KB's curated range,
-    not the Group Finder's MaxLevelSuggestion, and open at its bottom, not
-    at players' recorded entry level (Alcaz Prison read "from level 51" for
-    a 48). A Codex exception (an in-game floor) still holds."""
+    not the Group Finder's MaxLevelSuggestion. When players go stays apart,
+    inside that range (a Codex exception, an in-game floor, still holds)."""
     from wowstats.plan import vsguide
 
     curated = kb.static_rule("dungeon.forever_new")["value"]
@@ -628,3 +637,55 @@ def test_a_trip_slower_than_questing_ranks_after_the_ones_that_are_not():
     # At the level cap there is no pace: the value and the gear decide.
     capped = [block("Gear", "high", None), block("Tag-along", "some", None)]
     assert [b["name"] for b in sorted(capped, key=V.trip_order)] == ["Gear", "Tag-along"]
+
+
+def test_a_dungeon_open_before_players_go_waits_for_them(priest):
+    """Opening is not the level to go (owner, 2026-12-06: "DM opening early
+    but ideal around 20"): at the Group Finder's minimum, under when
+    players usually go, with nothing of his own beating questing there, a
+    dungeon is not recommended now, and the answer names both levels."""
+    known = V.known_areas()
+    early = {aid: a for aid, a in known.items()
+             if vsguide.ideal(a) and vsguide.from_level(a) > vsguide.can_enter(a) == a["levels"][0]
+             and not V.other_sides(priest, known, aid)}
+    assert early, "no dungeon opens before players go"
+    checked = 0
+    for a in early.values():
+        inp = copy.deepcopy(priest)
+        inp["level"] = enter = vsguide.can_enter(a)
+        b = next(x for x in V.build(inp)["dungeons"] if x["name"] == a["name"])
+        if b["value"] == "none" or b["vs_guide"]["reason"]:
+            continue
+        checked += 1
+        go = vsguide.from_level(a)
+        assert not b["fits_now"] and b["verdict"] == f"from level {go}", a["name"]
+        assert f"opens at {enter}" in b["why"] and f"players usually go from {go}" in b["why"], b["why"]
+        assert b["next"] == {**b["next"], "do": "level", "level": go}
+        assert b["levels"]["can_enter"] == enter and b["levels"]["ideal"]["from_level"] == go
+    assert checked
+
+
+def test_his_quests_there_do_not_send_him_early_when_questing_beats_the_trip():
+    """Quests of his in the log are a reason to go before players do only
+    when the whole trip that earns them keeps up with his questing."""
+    quests = [{"quest_id": 1, "state": "open", "complete": False, "xp_now": 9000}]
+    pace = 18000
+    slow = {"xp_per_hour": pace * vsguide.SLOWER * 0.5, "pace_xp_per_hour": pace, "own_runs": 0}
+    fast = {**slow, "xp_per_hour": pace * 1.5}
+    assert vsguide.measured(quests, slow)[0] is None
+    assert "of your quests" in vsguide.measured(quests, fast)[0]
+    assert "of your quests" in vsguide.measured(quests, {**slow, "kills_unknown": True})[0]
+    # A quest ready to hand in stays a reason: the trip has nothing left to earn it.
+    ready = [{**quests[0], "complete": True}]
+    assert "ready to hand in" in vsguide.measured(ready, slow)[0]
+
+
+def test_the_levels_line_names_each_level_or_says_unknown():
+    a = {"levels": [17, 26], "levels_from": "client", "can_enter": 17,
+         "ideal": {"from": 20.3, "p25": 20.26, "p90": 33.66, "people": 115}}
+    out = vsguide.levels(a)
+    assert out["text"].startswith("opens at 17, recommended 17-26, players usually go from 21 (")
+    assert out["recommended"]["from"] == "group_finder" and out["ideal"]["people"] == 115
+    none = vsguide.levels({**a, "ideal": None})
+    assert none["ideal"] is None and "unknown" in none["text"]
+    assert vsguide.floor({**a, "ideal": None}) == 17.0

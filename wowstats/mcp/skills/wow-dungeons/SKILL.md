@@ -23,7 +23,9 @@ Offer up to three high-priority trips that fit now. Match the verdict and goals 
 trip is worth joining when a group is already going. Give the trip time and XP per hour against the
 recent XP rate: XP per played hour over the last 3 finished levels, or the planner's questing rate before
 the first one (the answer says which; say it too). Say how many runs the number comes from, the quests to pick up before going in, and the two or three items worth it (boss,
-chance). Say that a dungeon needs a group. Instance lockouts and openings are unknown unless a tool gives
+chance). Say that a dungeon needs a group. Give each dungeon's `levels.text` in one line: when it opens and when
+players usually go are two facts ("opens at 48, ..., players usually go from 51"); "fits now" follows the
+second, and an unknown one stays unknown. Instance lockouts and openings are unknown unless a tool gives
 a source; on Forever, endgame content counts as open only when the knowledge base says so.
 
 For a why, a change or an open question, the wow-analyst skill holds the method: load it too.

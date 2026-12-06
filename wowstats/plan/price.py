@@ -427,8 +427,9 @@ def _price_dungeon(c: Ctx, st: State, part: dict) -> dict:
         out["risk"] = [{"under_guide_floor": {"level": num(round(lv_now, 2), "level", "level.now"),
                                               "floor": num(floor, "level", "guide.floor")}}]
         B.add("level.now", "measured", what="your level and XP now", n=1, as_of=c.inp.get("as_of"), source="polestar")
-        B.add("guide.floor", "rule", what="the level Polestar lists the dungeon from: the range's bottom or the "
-              "level a quarter of players start it at", source="Polestar's Codex (forever-reference)")
+        B.add("guide.floor", "rule", what="the level players usually go from (a quarter of the players Polestar "
+              "recorded start it there), else the recommended range's bottom; it can open earlier",
+              source="Polestar's Codex (forever-reference ideal)")
     if (st.lv, st.x) != st.start or not st.level_known:  # an earlier part gained XP
         # priced at the level the option starts at (level.now), not the one the parts before reach
         out.setdefault("risk", []).append({"priced_at_level": num(int(st.start[0]), "level", B.add(

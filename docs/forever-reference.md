@@ -107,10 +107,21 @@ An instance's own area (`maps` `area`, `forever.area_of_map`) is the one
 carrying the map's name: `Map.AreaTableID` (Blackrock Spire's sits on its
 continent's map), else a top area of the map (Sunken Temple 1417, the zone
 forever-db's quests use). The dungeon list (`wowstats.plan.dungeonview`)
-takes one dungeon per instance map, its own area. The level range is the
-Group Finder's normal-difficulty row for the dungeon's map; an instanced map
-the Group Finder doesn't list (an event's copy of Deadwind Pass) is in
-`maps` with its type, its areas plain names.
+takes one dungeon per instance map, its own area. An instanced map the
+Group Finder doesn't list (an event's copy of Deadwind Pass) is in `maps`
+with its type, its areas plain names.
+
+A dungeon carries three levels apart, since opening is not the level to go:
+
+| Field | What | Source |
+|---|---|---|
+| `can_enter` | the lowest level the Group Finder lists it for | GroupFinderActivity `MinLevel`, normal difficulty (the table has no maximum, only a suggestion) |
+| `levels`, `levels_from` | the recommended range | `kb`: the knowledge base's official range (`dungeon.forever_new`, Forever's new dungeons); `client`: `MinLevel` to `MaxLevelSuggestion`, capped by Polestar's `data/codex/levels.json` `max` |
+| `ideal` | when players actually go: `from` (the 25th percentile entry level, never under the range's bottom), `p25`, `p90`, `people` | Polestar's `data/codex/recorded.json`, players with a boss kill, 5 or more; `codex`: a named exception's `floor` in `levels.json`. Absent: unknown |
+
+The Deadmines opens at 17 and players go from 20.3; Alcaz Prison opens at
+48 and players go from 50.9 (both at the pins of 2026-12-06). The advice
+says "go now" from the ideal (`wowstats.plan.vsguide`).
 
 ## Remaking it
 

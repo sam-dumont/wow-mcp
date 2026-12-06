@@ -29,7 +29,8 @@
   },
   "guide_quests": "Polestar guides/forever/miscellaneous/library-books.guide (milestone reward choices)",
   "levels_exceptions": "Polestar data/codex/levels.json (max, floor)",
-  "curated_levels": "data/kb/rules.json dungeon.forever_new (Forever's new dungeons: range, opens at its bottom)",
+  "can_enter": "GroupFinderActivity MinLevel",
+  "curated_levels": "data/kb/rules.json dungeon.forever_new (Forever's new dungeons' recommended range, levels_from kb; else the Group Finder's MinLevel to MaxLevelSuggestion, client)",
   "dungeon_drops": "Polestar trusted loot recordings and forever-db item_source (table rates), matched to kill-xp.json or observed NPC IDs and client dungeon encounters",
   "encounter_placement": "ForeverDB.net observed NPC IDs and maps, checked against DungeonEncounter",
   "recorded_loot": "Polestar trusted NPC and object loot windows, named by the released forever-db",
@@ -38,7 +39,7 @@
    "eg_link_commit": "f25e0efde0c8490e4e6f356a68f7a81a703fa21c",
    "credit": "Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Reduced to NPC and item IDs. See docs/gear-source-review.md for the evidence for each item."
   },
-  "floors": "Polestar data/codex/recorded.json (players' 25th percentile entry level)"
+  "ideal": "Polestar data/codex/recorded.json (players' 25th and 90th percentile entry level, people with a boss kill) or data/codex/levels.json floor (codex)"
  },
  "quests": {
   "2": [
@@ -132101,7 +132102,14 @@
     17,
     26
    ],
-   "floor": 20.3
+   "levels_from": "client",
+   "can_enter": 17,
+   "ideal": {
+    "from": 20.3,
+    "p25": 20.26,
+    "p90": 33.66,
+    "people": 115
+   }
   },
   "207": {
    "name": "The Great Sea",
@@ -132121,7 +132129,14 @@
     17,
     26
    ],
-   "floor": 20.3
+   "levels_from": "client",
+   "can_enter": 17,
+   "ideal": {
+    "from": 20.3,
+    "p25": 20.26,
+    "p90": 33.66,
+    "people": 115
+   }
   },
   "208": {
    "name": "Unused Ironcladcove",
@@ -132141,7 +132156,14 @@
     17,
     26
    ],
-   "floor": 20.3
+   "levels_from": "client",
+   "can_enter": 17,
+   "ideal": {
+    "from": 20.3,
+    "p25": 20.26,
+    "p90": 33.66,
+    "people": 115
+   }
   },
   "209": {
    "name": "Shadowfang Keep",
@@ -132161,7 +132183,14 @@
     20,
     30
    ],
-   "floor": 23.0
+   "levels_from": "client",
+   "can_enter": 20,
+   "ideal": {
+    "from": 23.0,
+    "p25": 23,
+    "p90": 32.03,
+    "people": 116
+   }
   },
   "210": {
    "name": "***On Map Dungeon***",
@@ -132181,7 +132210,14 @@
     17,
     26
    ],
-   "floor": 20.3
+   "levels_from": "client",
+   "can_enter": 17,
+   "ideal": {
+    "from": 20.3,
+    "p25": 20.26,
+    "p90": 33.66,
+    "people": 115
+   }
   },
   "211": {
    "name": "Iceflow Lake"
@@ -132982,7 +133018,14 @@
     29,
     38
    ],
-   "floor": 31.1
+   "levels_from": "client",
+   "can_enter": 29,
+   "ideal": {
+    "from": 31.1,
+    "p25": 31.1,
+    "p90": 37.36,
+    "people": 104
+   }
   },
   "492": {
    "name": "Raven Hill Cemetery"
@@ -133197,7 +133240,14 @@
     24,
     32
    ],
-   "floor": 26.1
+   "levels_from": "client",
+   "can_enter": 24,
+   "ideal": {
+    "from": 26.1,
+    "p25": 26.05,
+    "p90": 30.8,
+    "people": 84
+   }
   },
   "718": {
    "name": "Wailing Caverns",
@@ -133217,7 +133267,14 @@
     15,
     24
    ],
-   "floor": 20.5
+   "levels_from": "client",
+   "can_enter": 15,
+   "ideal": {
+    "from": 20.5,
+    "p25": 20.52,
+    "p90": 34,
+    "people": 120
+   }
   },
   "719": {
    "name": "Blackfathom Deeps",
@@ -133238,7 +133295,14 @@
     24,
     32
    ],
-   "floor": 25.2
+   "levels_from": "client",
+   "can_enter": 24,
+   "ideal": {
+    "from": 25.2,
+    "p25": 25.19,
+    "p90": 31.96,
+    "people": 125
+   }
   },
   "720": {
    "name": "Fray Island"
@@ -133259,7 +133323,14 @@
     29,
     38
    ],
-   "floor": 31.4
+   "levels_from": "client",
+   "can_enter": 29,
+   "ideal": {
+    "from": 31.4,
+    "p25": 31.37,
+    "p90": 36.9,
+    "people": 84
+   }
   },
   "722": {
    "name": "Razorfen Downs",
@@ -133277,7 +133348,14 @@
     37,
     46
    ],
-   "floor": 39.8
+   "levels_from": "client",
+   "can_enter": 37,
+   "ideal": {
+    "from": 39.8,
+    "p25": 39.77,
+    "p90": 44.79,
+    "people": 54
+   }
   },
   "736": {
    "name": "Ban'ethil Hollow"
@@ -133299,7 +133377,14 @@
     30,
     38
    ],
-   "floor": 35.3
+   "levels_from": "client",
+   "can_enter": 30,
+   "ideal": {
+    "from": 35.3,
+    "p25": 35.31,
+    "p90": 41.95,
+    "people": 103
+   }
   },
   "797": {
    "name": "Jerod's Landing"
@@ -133685,7 +133770,14 @@
     44,
     54
    ],
-   "floor": 46.1
+   "levels_from": "client",
+   "can_enter": 44,
+   "ideal": {
+    "from": 46.1,
+    "p25": 46.1,
+    "p90": 49.84,
+    "people": 44
+   }
   },
   "1196": {
    "name": "UNUSEDAlcaz Island"
@@ -133795,7 +133887,14 @@
     41,
     51
    ],
-   "floor": 43.2
+   "levels_from": "client",
+   "can_enter": 41,
+   "ideal": {
+    "from": 43.2,
+    "p25": 43.21,
+    "p90": 47.75,
+    "people": 42
+   }
   },
   "1338": {
    "name": "Lordamere Lake"
@@ -133835,7 +133934,14 @@
     50,
     60
    ],
-   "floor": 52.2
+   "levels_from": "client",
+   "can_enter": 50,
+   "ideal": {
+    "from": 52.2,
+    "p25": 52.21,
+    "p90": 54.57,
+    "people": 27
+   }
   },
   "1437": {
    "name": "Dreadmaul Hold"
@@ -133893,7 +133999,14 @@
     50,
     60
    ],
-   "floor": 52.2
+   "levels_from": "client",
+   "can_enter": 50,
+   "ideal": {
+    "from": 52.2,
+    "p25": 52.21,
+    "p90": 54.57,
+    "people": 27
+   }
   },
   "1497": {
    "name": "Undercity"
@@ -133943,7 +134056,14 @@
     17,
     26
    ],
-   "floor": 20.3
+   "levels_from": "client",
+   "can_enter": 17,
+   "ideal": {
+    "from": 20.3,
+    "p25": 20.26,
+    "p90": 33.66,
+    "people": 115
+   }
   },
   "1582": {
    "name": "Ironclad Cove",
@@ -133963,7 +134083,14 @@
     17,
     26
    ],
-   "floor": 20.3
+   "levels_from": "client",
+   "can_enter": 17,
+   "ideal": {
+    "from": 20.3,
+    "p25": 20.26,
+    "p90": 33.66,
+    "people": 115
+   }
   },
   "1583": {
    "name": "Blackrock Spire",
@@ -133989,7 +134116,14 @@
     55,
     60
    ],
-   "floor": 55.7
+   "levels_from": "client",
+   "can_enter": 55,
+   "ideal": {
+    "from": 55.7,
+    "p25": 55.67,
+    "p90": 60,
+    "people": 6
+   }
   },
   "1584": {
    "name": "Blackrock Depths",
@@ -134022,7 +134156,14 @@
     52,
     60
    ],
-   "floor": 54.7
+   "levels_from": "client",
+   "can_enter": 52,
+   "ideal": {
+    "from": 54.7,
+    "p25": 54.65,
+    "p90": 56.87,
+    "people": 10
+   }
   },
   "1597": {
    "name": "Raptor Grounds UNUSED"
@@ -134359,7 +134500,8 @@
     58,
     60
    ],
-   "floor": 58.0
+   "levels_from": "client",
+   "can_enter": 58
   },
   "2037": {
    "name": "UNUSEDShadowfang Keep 003"
@@ -134388,7 +134530,8 @@
     58,
     60
    ],
-   "floor": 58.0
+   "levels_from": "client",
+   "can_enter": 58
   },
   "2077": {
    "name": "Twilight Vale"
@@ -134426,7 +134569,14 @@
     46,
     55
    ],
-   "floor": 48.1
+   "levels_from": "client",
+   "can_enter": 46,
+   "ideal": {
+    "from": 48.1,
+    "p25": 48.11,
+    "p90": 52.23,
+    "people": 33
+   }
   },
   "2101": {
    "name": "Stoutlager Inn"
@@ -134817,7 +134967,14 @@
     13,
     18
    ],
-   "floor": 14.1
+   "levels_from": "client",
+   "can_enter": 13,
+   "ideal": {
+    "from": 14.1,
+    "p25": 14.13,
+    "p90": 21.28,
+    "people": 88
+   }
   },
   "2457": {
    "name": "Nightsong Woods"
@@ -134902,7 +135059,8 @@
     54,
     60
    ],
-   "floor": 54.0
+   "levels_from": "client",
+   "can_enter": 54
   },
   "2558": {
    "name": "Deadwind Ravine"
@@ -135199,7 +135357,8 @@
     54,
     60
    ],
-   "floor": 54.0
+   "levels_from": "client",
+   "can_enter": 54
   },
   "3257": {
    "name": "Bones of Grakkarond"
@@ -135731,7 +135890,8 @@
     60,
     60
    ],
-   "floor": 60.0
+   "levels_from": "client",
+   "can_enter": 60
   },
   "15531": {
    "name": "The Tainted Scar",
@@ -135774,7 +135934,8 @@
     60,
     60
    ],
-   "floor": 60.0
+   "levels_from": "client",
+   "can_enter": 60
   },
   "15793": {
    "name": "Elsewhen"
@@ -136433,7 +136594,8 @@
     60,
     60
    ],
-   "floor": 60.0
+   "levels_from": "client",
+   "can_enter": 60
   },
   "16076": {
    "name": "Temple of Ahn'Qiraj",
@@ -137123,7 +137285,14 @@
     28,
     35
    ],
-   "floor": 28.0
+   "levels_from": "kb",
+   "can_enter": 28,
+   "ideal": {
+    "from": 31.7,
+    "p25": 31.67,
+    "p90": 36.07,
+    "people": 123
+   }
   },
   "16550": {
    "name": "The Drowned City",
@@ -137141,7 +137310,14 @@
     35,
     40
    ],
-   "floor": 35.0
+   "levels_from": "kb",
+   "can_enter": 35,
+   "ideal": {
+    "from": 37.7,
+    "p25": 37.71,
+    "p90": 44.36,
+    "people": 80
+   }
   },
   "16554": {
    "name": "Blackmaw Hold",
@@ -137160,7 +137336,8 @@
     55,
     60
    ],
-   "floor": 55.0
+   "levels_from": "kb",
+   "can_enter": 55
   },
   "16558": {
    "name": "Dalaran",
@@ -137181,7 +137358,14 @@
     28,
     35
    ],
-   "floor": 28.0
+   "levels_from": "kb",
+   "can_enter": 28,
+   "ideal": {
+    "from": 31.7,
+    "p25": 31.67,
+    "p90": 36.07,
+    "people": 123
+   }
   },
   "16559": {
    "name": "Fel Grove",
@@ -137202,7 +137386,14 @@
     28,
     35
    ],
-   "floor": 28.0
+   "levels_from": "kb",
+   "can_enter": 28,
+   "ideal": {
+    "from": 31.7,
+    "p25": 31.67,
+    "p90": 36.07,
+    "people": 123
+   }
   },
   "16560": {
    "name": "City of Dalaran",
@@ -137223,7 +137414,14 @@
     28,
     35
    ],
-   "floor": 28.0
+   "levels_from": "kb",
+   "can_enter": 28,
+   "ideal": {
+    "from": 31.7,
+    "p25": 31.67,
+    "p90": 36.07,
+    "people": 123
+   }
   },
   "16562": {
    "name": "Hillsbrad Foothills",
@@ -137244,7 +137442,14 @@
     28,
     35
    ],
-   "floor": 28.0
+   "levels_from": "kb",
+   "can_enter": 28,
+   "ideal": {
+    "from": 31.7,
+    "p25": 31.67,
+    "p90": 36.07,
+    "people": 123
+   }
   },
   "16577": {
    "name": "Thalassian Vanguard Camp"
@@ -137299,7 +137504,14 @@
     15,
     22
    ],
-   "floor": 15.0
+   "levels_from": "kb",
+   "can_enter": 15,
+   "ideal": {
+    "from": 18.2,
+    "p25": 18.19,
+    "p90": 31.48,
+    "people": 100
+   }
   },
   "16612": {
    "name": "King's Alley",
@@ -137318,7 +137530,14 @@
     15,
     22
    ],
-   "floor": 15.0
+   "levels_from": "kb",
+   "can_enter": 15,
+   "ideal": {
+    "from": 18.2,
+    "p25": 18.19,
+    "p90": 31.48,
+    "people": 100
+   }
   },
   "16614": {
    "name": "Lordaeron Graveyard",
@@ -137337,7 +137556,14 @@
     15,
     22
    ],
-   "floor": 15.0
+   "levels_from": "kb",
+   "can_enter": 15,
+   "ideal": {
+    "from": 18.2,
+    "p25": 18.19,
+    "p90": 31.48,
+    "people": 100
+   }
   },
   "16615": {
    "name": "Lordamere Overlook",
@@ -137356,7 +137582,14 @@
     15,
     22
    ],
-   "floor": 15.0
+   "levels_from": "kb",
+   "can_enter": 15,
+   "ideal": {
+    "from": 18.2,
+    "p25": 18.19,
+    "p90": 31.48,
+    "people": 100
+   }
   },
   "16616": {
    "name": "Whispering Forest"
@@ -137378,7 +137611,14 @@
     15,
     22
    ],
-   "floor": 15.0
+   "levels_from": "kb",
+   "can_enter": 15,
+   "ideal": {
+    "from": 18.2,
+    "p25": 18.19,
+    "p90": 31.48,
+    "people": 100
+   }
   },
   "16619": {
    "name": "Excavation Site - Bael Modan",
@@ -137401,7 +137641,8 @@
     58,
     60
    ],
-   "floor": 58.0
+   "levels_from": "kb",
+   "can_enter": 58
   },
   "16620": {
    "name": "Alcaz Prison",
@@ -137418,7 +137659,14 @@
     48,
     53
    ],
-   "floor": 48.0
+   "levels_from": "kb",
+   "can_enter": 48,
+   "ideal": {
+    "from": 50.9,
+    "p25": 50.87,
+    "p90": 53.59,
+    "people": 30
+   }
   },
   "16622": {
    "name": "Thendal Grove"
@@ -137522,7 +137770,8 @@
     58,
     60
    ],
-   "floor": 58.0
+   "levels_from": "kb",
+   "can_enter": 58
   },
   "16672": {
    "name": "Shriekling Den"
@@ -137592,7 +137841,14 @@
     26,
     33
    ],
-   "floor": 26.0
+   "levels_from": "kb",
+   "can_enter": 26,
+   "ideal": {
+    "from": 28.1,
+    "p25": 28.09,
+    "p90": 33.75,
+    "people": 136
+   }
   },
   "16734": {
    "name": "Elbrim's Farm"
@@ -137678,7 +137934,15 @@
     40,
     45
    ],
-   "floor": 43.0
+   "levels_from": "kb",
+   "can_enter": 40,
+   "ideal": {
+    "from": 43.0,
+    "p25": 43.73,
+    "p90": 47.08,
+    "people": 59,
+    "codex": true
+   }
   },
   "16848": {
    "name": "Elderwild"
@@ -137715,7 +137979,14 @@
     26,
     33
    ],
-   "floor": 26.0
+   "levels_from": "kb",
+   "can_enter": 26,
+   "ideal": {
+    "from": 28.1,
+    "p25": 28.09,
+    "p90": 33.75,
+    "people": 136
+   }
   },
   "16878": {
    "name": "Stalker's Thicket",
@@ -137731,7 +138002,14 @@
     26,
     33
    ],
-   "floor": 26.0
+   "levels_from": "kb",
+   "can_enter": 26,
+   "ideal": {
+    "from": 28.1,
+    "p25": 28.09,
+    "p90": 33.75,
+    "people": 136
+   }
   },
   "16879": {
    "name": "Site of the Guardian",
@@ -137747,7 +138025,14 @@
     26,
     33
    ],
-   "floor": 26.0
+   "levels_from": "kb",
+   "can_enter": 26,
+   "ideal": {
+    "from": 28.1,
+    "p25": 28.09,
+    "p90": 33.75,
+    "people": 136
+   }
   },
   "16880": {
    "name": "Lost Dig Site",
@@ -137763,7 +138048,14 @@
     26,
     33
    ],
-   "floor": 26.0
+   "levels_from": "kb",
+   "can_enter": 26,
+   "ideal": {
+    "from": 28.1,
+    "p25": 28.09,
+    "p90": 33.75,
+    "people": 136
+   }
   },
   "16881": {
    "name": "Shadowvale"
@@ -137785,7 +138077,14 @@
     13,
     18
    ],
-   "floor": 13.0
+   "levels_from": "kb",
+   "can_enter": 13,
+   "ideal": {
+    "from": 14.7,
+    "p25": 14.67,
+    "p90": 19.45,
+    "people": 77
+   }
   },
   "16928": {
    "name": "Shaper's Plateau",
@@ -137808,7 +138107,8 @@
     58,
     60
    ],
-   "floor": 58.0
+   "levels_from": "kb",
+   "can_enter": 58
   },
   "16929": {
    "name": "Pillar of Assimilation",
@@ -137831,7 +138131,8 @@
     58,
     60
    ],
-   "floor": 58.0
+   "levels_from": "kb",
+   "can_enter": 58
   },
   "16930": {
    "name": "The Verdant Plains",
@@ -137854,7 +138155,8 @@
     58,
     60
    ],
-   "floor": 58.0
+   "levels_from": "kb",
+   "can_enter": 58
   },
   "16931": {
    "name": "Lost Tar Pits",
@@ -137877,7 +138179,8 @@
     58,
     60
    ],
-   "floor": 58.0
+   "levels_from": "kb",
+   "can_enter": 58
   },
   "16932": {
    "name": "Ruby Spring",
@@ -137900,7 +138203,8 @@
     58,
     60
    ],
-   "floor": 58.0
+   "levels_from": "kb",
+   "can_enter": 58
   },
   "16933": {
    "name": "Walk of Communion",
@@ -137923,7 +138227,8 @@
     58,
     60
    ],
-   "floor": 58.0
+   "levels_from": "kb",
+   "can_enter": 58
   },
   "16934": {
    "name": "The Highlands Causeway",
@@ -137946,7 +138251,8 @@
     58,
     60
    ],
-   "floor": 58.0
+   "levels_from": "kb",
+   "can_enter": 58
   },
   "16935": {
    "name": "Watcher's Overlook",
@@ -137969,7 +138275,8 @@
     58,
     60
    ],
-   "floor": 58.0
+   "levels_from": "kb",
+   "can_enter": 58
   },
   "16937": {
    "name": "Botanical Grounds",
@@ -137992,7 +138299,8 @@
     58,
     60
    ],
-   "floor": 58.0
+   "levels_from": "kb",
+   "can_enter": 58
   },
   "16941": {
    "name": "Crafting"
@@ -138027,7 +138335,8 @@
     58,
     60
    ],
-   "floor": 58.0
+   "levels_from": "kb",
+   "can_enter": 58
   },
   "17037": {
    "name": "Sunken Hollow",
@@ -138045,7 +138354,14 @@
     35,
     40
    ],
-   "floor": 35.0
+   "levels_from": "kb",
+   "can_enter": 35,
+   "ideal": {
+    "from": 37.7,
+    "p25": 37.71,
+    "p90": 44.36,
+    "people": 80
+   }
   },
   "17038": {
    "name": "Flooded Shrine",
@@ -138063,7 +138379,14 @@
     35,
     40
    ],
-   "floor": 35.0
+   "levels_from": "kb",
+   "can_enter": 35,
+   "ideal": {
+    "from": 37.7,
+    "p25": 37.71,
+    "p90": 44.36,
+    "people": 80
+   }
   },
   "17039": {
    "name": "Deep Archives",
@@ -138081,7 +138404,14 @@
     35,
     40
    ],
-   "floor": 35.0
+   "levels_from": "kb",
+   "can_enter": 35,
+   "ideal": {
+    "from": 37.7,
+    "p25": 37.71,
+    "p90": 44.36,
+    "people": 80
+   }
   },
   "17040": {
    "name": "Altar of the Serpent",
@@ -138099,7 +138429,14 @@
     35,
     40
    ],
-   "floor": 35.0
+   "levels_from": "kb",
+   "can_enter": 35,
+   "ideal": {
+    "from": 37.7,
+    "p25": 37.71,
+    "p90": 44.36,
+    "people": 80
+   }
   },
   "17041": {
    "name": "Eternal Amphitheater",
@@ -138117,7 +138454,14 @@
     35,
     40
    ],
-   "floor": 35.0
+   "levels_from": "kb",
+   "can_enter": 35,
+   "ideal": {
+    "from": 37.7,
+    "p25": 37.71,
+    "p90": 44.36,
+    "people": 80
+   }
   },
   "17042": {
    "name": "Abyssal Dais",
@@ -138135,7 +138479,14 @@
     35,
     40
    ],
-   "floor": 35.0
+   "levels_from": "kb",
+   "can_enter": 35,
+   "ideal": {
+    "from": 37.7,
+    "p25": 37.71,
+    "p90": 44.36,
+    "people": 80
+   }
   },
   "17043": {
    "name": "The Unsinkable",
@@ -138153,7 +138504,14 @@
     35,
     40
    ],
-   "floor": 35.0
+   "levels_from": "kb",
+   "can_enter": 35,
+   "ideal": {
+    "from": 37.7,
+    "p25": 37.71,
+    "p90": 44.36,
+    "people": 80
+   }
   },
   "17044": {
    "name": "Gloomrise"
@@ -138177,7 +138535,14 @@
     35,
     40
    ],
-   "floor": 35.0
+   "levels_from": "kb",
+   "can_enter": 35,
+   "ideal": {
+    "from": 37.7,
+    "p25": 37.71,
+    "p90": 44.36,
+    "people": 80
+   }
   },
   "17050": {
    "name": "Felblood Scar"
@@ -138226,7 +138591,8 @@
     55,
     60
    ],
-   "floor": 55.0
+   "levels_from": "kb",
+   "can_enter": 55
   },
   "17310": {
    "name": "Festering Grotto",
@@ -138245,7 +138611,8 @@
     55,
     60
    ],
-   "floor": 55.0
+   "levels_from": "kb",
+   "can_enter": 55
   },
   "17311": {
    "name": "Blackmaw Grove",
@@ -138264,7 +138631,8 @@
     55,
     60
    ],
-   "floor": 55.0
+   "levels_from": "kb",
+   "can_enter": 55
   },
   "17312": {
    "name": "Blackmaw Stillwater",
@@ -138283,7 +138651,8 @@
     55,
     60
    ],
-   "floor": 55.0
+   "levels_from": "kb",
+   "can_enter": 55
   },
   "17313": {
    "name": "Bonesnout's Thicket",
@@ -138302,7 +138671,8 @@
     55,
     60
    ],
-   "floor": 55.0
+   "levels_from": "kb",
+   "can_enter": 55
   },
   "17674": {
    "name": "West Pylon Watchtower"
@@ -138368,7 +138738,14 @@
     52,
     60
    ],
-   "floor": 54.7
+   "levels_from": "client",
+   "can_enter": 52,
+   "ideal": {
+    "from": 54.7,
+    "p25": 54.65,
+    "p90": 56.87,
+    "people": 10
+   }
   },
   "17804": {
    "name": "Blackrock Spire",
@@ -138394,7 +138771,14 @@
     55,
     60
    ],
-   "floor": 55.7
+   "levels_from": "client",
+   "can_enter": 55,
+   "ideal": {
+    "from": 55.7,
+    "p25": 55.67,
+    "p90": 60,
+    "people": 6
+   }
   },
   "17808": {
    "name": "Ashwood's Fall"
