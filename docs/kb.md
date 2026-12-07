@@ -660,6 +660,7 @@ with what was last read:
 
 | Source | URL | New means |
 |---|---|---|
+| Blizzard staff posts | `meta.feeds` kind `blue-posts`: the US forum's JSON, found from the first page of each Forever category (`/c/<slug>/<id>.json`, topics with a staff post, `first_tracked_post`) and from ForeverDB's news feed (`https://foreverdb.net/feed.xml`, items `/news/post/forums-us-<post id>`, read on the forum as `/posts/<id>.json`) | a staff post (the forum's `staff: true`) newer than `known`, the Unix time of the newest post read |
 | Guide pages | `meta.guides`: the Forever dungeon, levelling and class guides the KB cites | the page's text hash differs from `known`, as `watch` does for official pages. A guide with no `known` is only recorded the first time. |
 
 No feed comes from Wowhead: its terms (the ZAM EULA, 14 May 2025) forbid
@@ -669,10 +670,30 @@ page there (`tools/kb/web.py` `REFUSED_HOSTS`: the one fetcher returns status
 blue-tracker feeds were removed on 2026-12-07. The `rss` and `blue-tracker`
 kinds stay in `meta.py` for a feed with terms that allow it. Blizzard's news
 site has no feed or JSON endpoint (its `/feed/` pages are HTML listings), and
-the forums' own list of staff posts (`/en/wow/groups/blizzard-tracker/`) is
-disallowed by their robots.txt (`Disallow: /en/wow/g`): until another allowed
-list of staff posts is found, the official side comes from the hotfix and
-patch-note pages `watch` reads. A KB record may still cite a Wowhead page.
+the forums' own list of staff posts (`/en/wow/groups/blizzard-tracker/`) and
+their search are disallowed by their robots.txt (`Disallow: /en/wow/g`,
+`Disallow: /en/wow/search`). Since 2026-12-07 the staff posts come from the
+`blue-posts` feed (`tools/kb/meta.py` `blue_post_items`), every text from the
+forum's own JSON, which robots.txt allows:
+
+- official first: the first page of each Forever category (general
+  discussion, community connections, bug reports, where the hotfix threads
+  are). It sees the pinned announcements and the threads busy that week; a
+  staff reply in a quiet thread can sit past the first page. Walking every
+  page is out: about 1,000 Forever topics a day.
+- the second net: ForeverDB's news feed, which lists each Blizzard post about
+  Forever by its forum post id. Its robots.txt: "These rules are for web
+  crawlers and search engines. They don't restrict apps, addons or tools"
+  (and `Allow: /`, `Disallow: /feed$`, not `/feed.xml`); its terms: "Don't
+  attack, overload or misuse the site. Copying data in bulk goes through the
+  ForeverDB API". One feed request a run, the post ids and topic titles only;
+  the post is read on the forum and counts only when the forum says staff
+  wrote it.
+
+A post on both lists is read once. A category, topic or post that failed to
+load holds `known` there; ForeverDB's feed failing is only noted, since the
+official list still reads. The hotfix and patch-note pages `watch` reads stay
+the official pages. A KB record may still cite a Wowhead page.
 
 A class guide is registered like any other guide, with its class:
 

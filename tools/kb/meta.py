@@ -19,6 +19,13 @@ listing:
   forums' robots.txt allows both, not the /groups/ pages), with other posts
   quoted in them cut out. The item names its author by role, "Blizzard
   staff", never by name. `known` is the Unix time of the last item read.
+  No feed of this kind is listed since Wowhead's were removed (web.py
+  REFUSED_HOSTS).
+- `blue-posts`: Blizzard staff posts on the US forum, found two ways: the
+  first page of each Forever category (official), and ForeverDB's news feed,
+  whose /news/post/forums-us-<id> items name forum posts (the second net).
+  Every text comes from the forum's JSON, as for `blue-tracker`
+  (blue_post_items). `known` is the Unix time of the newest post read.
 - `guides`: Forever guide pages the KB cites (dungeons, levelling, and the
   class guides), by normalised text hash as tools/kb/watch.py does for the
   official pages. A guide with `class` is about that class.
@@ -85,8 +92,10 @@ MAX_GUIDE = refresh.MAX_PAGE  # characters of one guide page
 MAX_BATCH = 40_000  # characters of items in one call
 KNOWN_PER_CALL = 120  # KB statements handed with each call, the ones sharing the most words
 BLUE_POSTS = 3  # staff posts read in one topic at most, the newest
+STAFF_KINDS = ("blue-tracker", "blue-posts")  # the feeds of Blizzard staff posts (--staff-only)
 BLUE_AUTHOR = "Blizzard staff"  # who wrote a blue post, by role: never a name
 BLUE_TOPIC = re.compile(r"/blue-tracker/topic/us/(\d+)")
+FOREVERDB_POST = re.compile(r"^https://foreverdb\.net/news/post/forums-us-(\d+)$")  # a US forum post, by id
 VERBATIM = verbatim.RUN  # a statement sharing this many consecutive words with its item copies it
 FOREVER_TITLE = re.compile(r"\bWoW:?\s+Forever\b", re.I)
 CONTENT = "{http://purl.org/rss/1.0/modules/content/}encoded"
@@ -305,9 +314,9 @@ def rss_items(feed: dict, fetch) -> tuple[list[dict], dict]:
     return out, note
 
 
-def tracked_posts(feed: dict, fetch, topic: int, after: datetime) -> tuple[list[tuple[int, str, str]], str]:
-    """The new, verified staff replies by post number. A deleted topic or post (404/410) has nothing to read;
-    any other failure means the topic wasn't read."""
+def tracked_posts(feed: dict, fetch, topic: int, after: datetime) -> tuple[list[tuple[int, datetime, str]], str]:
+    """The new, verified staff replies by post number, with when each was posted. A deleted topic or post
+    (404/410) has nothing to read; any other failure means the topic wasn't read."""
     status, body = fetch.get(f"{feed['forum']}/t/{topic}.json")
     if status in web.GONE:
         return [], ""
@@ -336,7 +345,7 @@ def tracked_posts(feed: dict, fetch, topic: int, after: datetime) -> tuple[list[
             continue
         text = web.staff_text(post)
         if text:
-            posts.append((n, created.astimezone(UTC).date().isoformat(), text))
+            posts.append((n, created, text))
     return posts, ""
 
 
@@ -374,11 +383,11 @@ def blue_items(feed: dict, fetch, today: str) -> tuple[list[dict], dict]:
         if why:
             failed.append((stamp, why))
             continue
-        for n, posted, text in posts:
+        for n, created, text in posts:
             if len(text) >= 80:
                 out.append({"source": feed["key"], "id": stamp, "url": f"{feed['forum']}/t/{topic}/{n}",
                             "title": " ".join((it.findtext("title") or "").split()), "author": BLUE_AUTHOR,
-                            "date": posted, "text": text[:MAX_ITEM]})
+                            "date": day(created), "text": text[:MAX_ITEM]})
     note = {}
     if failed:
         stop, why = min(failed)
@@ -389,6 +398,132 @@ def blue_items(feed: dict, fetch, today: str) -> tuple[list[dict], dict]:
         note["gap"] = (f"{feed['key']}: the feed starts after the last item read; staff posts in between may "
                        "have left it unread")
     return out, note
+
+
+def stamp_of(value: str) -> int:
+    """Unix time of a Discourse ISO time ("2026-12-05T02:13:31.925Z")."""
+    return int(datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp())
+
+
+def day(when: datetime) -> str:
+    return when.astimezone(UTC).date().isoformat()
+
+
+def staff_post(feed: dict, fetch, post_id: int, after: datetime) -> tuple[tuple[int, int, str, str] | None, str]:
+    """One forum post by id (/posts/<id>.json): (topic, post number, day, text) when it is a staff post
+    newer than `after`, None otherwise; a deleted post is None, any other failure says why."""
+    status, body = fetch.get(f"{feed['forum']}/posts/{post_id}.json")
+    if status in web.GONE:
+        return None, ""
+    try:
+        post = json.loads(body) if status == 200 else None
+    except ValueError:
+        post = None
+    if not isinstance(post, dict):
+        return None, f"post {post_id}: " + (f"HTTP {status}" if status != 200 else "not JSON")
+    if post.get("staff") is not True or not post.get("created_at") or not post.get("topic_id"):
+        return None, ""
+    created = datetime.fromisoformat(post["created_at"].replace("Z", "+00:00"))
+    if created <= after:
+        return None, ""
+    return (int(post["topic_id"]), int(post.get("post_number") or 1), day(created), web.staff_text(post)), ""
+
+
+def blue_post_items(feed: dict, fetch, today: str) -> tuple[list[dict], dict]:
+    """Blizzard staff posts about Forever newer than `known` (the Unix time of
+    the newest post read; the first run reads back a week), every text from
+    the US forum's own JSON, the item naming its author by role only.
+
+    Two lists of where they are, both allowed (the forums' own list of staff
+    posts, /groups/blizzard-tracker, and their search are not: robots.txt):
+    - official: the first page of each Forever forum category (`categories`,
+      /c/<slug>/<id>.json); a topic marked with a staff post
+      (`first_tracked_post`) and posted in since `known` has its new staff
+      posts read from the topic (/t/<id>.json). It sees what is pinned or
+      busy this week, not a reply in a quiet thread;
+    - the second net: ForeverDB's news feed (`foreverdb`, RSS), which lists
+      every Blizzard post about Forever as /news/post/forums-us-<post id>; the
+      post itself comes from the forum (/posts/<id>.json) and counts only when
+      the forum says staff wrote it. Only the item's post id and title (the
+      forum topic's) are taken from ForeverDB, never its text.
+    A post on both lists is read once. A category or topic that failed to load
+    holds the feed at `known` (nothing moves); a post that failed holds it at
+    that post; ForeverDB's feed failing only says so."""
+    known = feed.get("known") or int((datetime.fromisoformat(today) - timedelta(days=7)).replace(
+        tzinfo=UTC).timestamp())
+    after = datetime.fromtimestamp(known, UTC)
+    out: dict[str, dict] = {}
+    failed: list[tuple[int, str]] = []
+    unread: list[str] = []
+
+    def keep(topic: int, n: int, posted: str, text: str, stamp: int, title: str) -> None:
+        url = f"{feed['forum']}/t/{topic}/{n}"
+        if len(text) >= 80 and url not in out:
+            out[url] = {"source": feed["key"], "id": stamp, "url": url, "title": " ".join(title.split()),
+                        "author": BLUE_AUTHOR, "date": posted, "text": text[:MAX_ITEM]}
+
+    for cat in feed.get("categories") or []:
+        status, body = fetch.get(f"{feed['forum']}/c/{cat}.json")
+        try:
+            topics = json.loads(body)["topic_list"]["topics"] if status == 200 else None
+        except (ValueError, KeyError, TypeError):
+            topics = None
+        if topics is None:
+            failed.append((known + 1, f"category {cat}: " + (f"HTTP {status}" if status != 200 else "not JSON")))
+            continue
+        for t in topics:
+            if not t.get("first_tracked_post") or not t.get("last_posted_at"):
+                continue
+            if stamp_of(t["last_posted_at"]) <= known:
+                continue
+            posts, why = tracked_posts(feed, fetch, int(t["id"]), after)
+            if why:
+                failed.append((known + 1, why))
+                continue
+            for n, created, text in posts:
+                keep(int(t["id"]), n, day(created), text, int(created.timestamp()), t.get("title") or "")
+
+    times = []
+    if feed.get("foreverdb"):
+        status, body = fetch.get(feed["foreverdb"])
+        try:
+            channel = ET.fromstring(body).find("channel") if status == 200 else None
+        except ET.ParseError:
+            channel = None
+        if channel is None:
+            unread.append(f"{feed['key']}: ForeverDB's feed " + (f"HTTP {status}" if status != 200 else "not RSS"))
+        for it in channel.findall("item") if channel is not None else []:
+            m = FOREVERDB_POST.search((it.findtext("link") or "").strip())
+            try:
+                when = parsedate_to_datetime(it.findtext("pubDate") or "")
+            except (TypeError, ValueError):
+                continue
+            if not m:  # ForeverDB's own article, or an EU post
+                continue
+            stamp = int(when.timestamp())
+            times.append(stamp)
+            if stamp <= known:
+                continue
+            got, why = staff_post(feed, fetch, int(m.group(1)), after)
+            if why:
+                failed.append((stamp, why))
+            elif got:
+                topic, n, posted, text = got
+                keep(topic, n, posted, text, stamp, it.findtext("title") or "")
+
+    items = sorted(out.values(), key=lambda i: i["id"])
+    note = {}
+    if failed:
+        stop, why = min(failed)
+        items = [i for i in items if i["id"] < stop]
+        note["unread"] = (f"{feed['key']}: {why}; that post and every later one are left for the next run "
+                          f"({len(failed)} failed)")
+    if unread:
+        note["foreverdb"] = "; ".join(unread)
+    if feed.get("known") and times and min(times) > known:
+        note["gap"] = (f"{feed['key']}: ForeverDB's feed starts after the last post read; staff posts in between "
+                       "may have left it unread")
+    return items, note
 
 
 def guide_items(guides: list[dict], fetch) -> tuple[list[dict], list[str], dict]:
@@ -416,9 +551,11 @@ def collect(state: dict, fetch, today: str | None = None, *, staff_only: bool = 
     items, notes = [], []
     allow = kbschema.load_allow(KB / "sources.json")
     for feed in meta["feeds"]:
-        if staff_only and feed["kind"] != "blue-tracker":
+        if staff_only and feed["kind"] not in STAFF_KINDS:
             continue
-        got, note = (rss_items(feed, fetch) if feed["kind"] == "rss" else blue_items(feed, fetch, today))
+        got, note = (rss_items(feed, fetch) if feed["kind"] == "rss" else
+                     blue_post_items(feed, fetch, today) if feed["kind"] == "blue-posts" else
+                     blue_items(feed, fetch, today))
         for it in got:
             if it.get("author") == BLUE_AUTHOR:
                 kbschema.add_staff_posts(allow, [it["url"]])

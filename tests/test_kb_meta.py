@@ -315,8 +315,9 @@ def test_every_meta_source_is_allow_listed():
     s = json.loads((ROOT / "data" / "kb" / "watch.json").read_text())["meta"]
     types = set(json.loads((ROOT / "data" / "kb" / "sources.json").read_text())["types"])
     for f in s["feeds"]:
-        assert kbschema.domain(f["url"]) in ALLOW and f["source_type"] in types
-        assert kbschema.domain(f.get("forum", f["url"])) in ALLOW
+        for u in (f.get("url"), f.get("forum"), f.get("foreverdb")):
+            assert u is None or kbschema.domain(u) in ALLOW
+        assert f["source_type"] in types
         assert f["max_confidence"] in kbschema.CONFIDENCE
     for g in s["guides"]:
         assert kbschema.domain(g["url"]) in ALLOW and g["url"].startswith("https://")
@@ -434,5 +435,81 @@ def test_no_kb_job_fetches_wowhead(monkeypatch):
         assert web.Fetcher(pause=0).get(u) == (0, b"")
     assert not web.refused("https://foreverdb.net/item/1") and not web.refused("https://wago.tools/db2/Item")
     s = json.loads((ROOT / "data" / "kb" / "watch.json").read_text())["meta"]
-    assert not [f for f in s["feeds"] if web.refused(f["url"])]
+    assert not [f for f in s["feeds"] if any(web.refused(f.get(k) or "") for k in ("url", "forum", "foreverdb"))]
     assert not [g for g in s["guides"] if web.refused(g["url"])]
+
+
+# Blizzard staff posts after Wowhead (2026-12-07): the Forever categories'
+# first pages (official), then ForeverDB's news feed as the second net, every
+# text from the forum's own JSON.
+
+FDB = "https://foreverdb.net/feed.xml"
+
+
+def fdb_feed(*items: tuple[str, str]) -> bytes:
+    """ForeverDB's news feed: (link, pubDate)."""
+    body = "".join(f"<item><title>T {link[-4:]}</title><link>{link}</link><pubDate>{d}</pubDate>"
+                   f"<author>{STAFF}</author><description>ForeverDB's excerpt</description></item>"
+                   for link, d in items)
+    return f'<?xml version="1.0"?><rss version="2.0"><channel><title>ForeverDB</title>{body}</channel></rss>'.encode()
+
+
+def by_id(pages: dict, post_id: int, topic: int, n: int, when: str, staff: bool = True) -> None:
+    pages[f"{FORUM}/posts/{post_id}.json"] = json.dumps(
+        {"id": post_id, "topic_id": topic, "post_number": n, "created_at": when, "staff": staff,
+         "username": STAFF, "cooked": f"<p>{BODY * 2}</p>"}).encode()
+
+
+@pytest.fixture
+def blue_posts(state):
+    state["meta"]["feeds"] = [{"key": "blizzard-forums", "kind": "blue-posts", "forum": FORUM,
+                               "categories": ["wow-forever/general/347"], "foreverdb": FDB,
+                               "source_type": "official", "max_confidence": "high", "known": KNOWN_BLUE}]
+    pages = {f"{FORUM}/c/wow-forever/general/347.json": json.dumps({"topic_list": {"topics": [
+        # 5003: a staff hotfix thread posted in today. 4999: a staff thread
+        # quiet since last week. 6000: a player's thread, no staff post.
+        {"id": 5003, "title": "Hotfixes", "last_posted_at": "2026-11-20T01:00:00.000Z",
+         "first_tracked_post": {"group": "community-manager", "post_number": 1}},
+        {"id": 4999, "title": "Old", "last_posted_at": "2026-11-18T09:00:00.000Z",
+         "first_tracked_post": {"group": "community-manager", "post_number": 1}},
+        {"id": 6000, "title": "Nerf hunters", "last_posted_at": "2026-11-20T02:00:00.000Z"}]}}).encode(),
+        FDB: fdb_feed(("https://foreverdb.net/news/post/forums-us-9003", "Thu, 19 Nov 2026 23:59:00 +0000"),
+                      ("https://foreverdb.net/news/post/forums-us-9001", "Thu, 19 Nov 2026 18:00:00 +0000"),
+                      ("https://foreverdb.net/news/post/forums-us-9002", "Thu, 19 Nov 2026 17:00:00 +0000"),
+                      ("https://foreverdb.net/article/hyjal-what-we-know", "Thu, 19 Nov 2026 16:00:00 +0000"),
+                      ("https://foreverdb.net/news/post/forums-us-8999", "Wed, 18 Nov 2026 09:00:00 +0000"))}
+    forum(pages, 5003, (1, "2026-11-19T23:59:00.000Z", True))
+    by_id(pages, 9003, 5003, 1, "2026-11-19T23:59:00.000Z")  # the same post, on both lists
+    by_id(pages, 9001, 5001, 254, "2026-11-19T18:00:00.000Z")  # a reply in a quiet thread: ForeverDB alone
+    by_id(pages, 9002, 5002, 7, "2026-11-19T17:00:00.000Z", staff=False)  # the forum says no staff wrote it
+    return state, Fetch(pages)
+
+
+def test_blue_posts_come_from_the_forum_found_by_both_lists(blue_posts):
+    state, fetch = blue_posts
+    got = meta.collect(state, fetch, today="2026-11-23", staff_only=True)
+    assert [i["url"] for i in got["items"]] == [f"{FORUM}/t/5001/254", f"{FORUM}/t/5003/1"]
+    assert got["notes"] == []
+    for i in got["items"]:
+        assert (i["author"], i["source_type"], i["date"]) == ("Blizzard staff", "official", "2026-11-19")
+        assert i["text"] == " ".join((BODY * 2).split())  # the forum's text, never ForeverDB's excerpt
+    assert STAFF not in json.dumps(got) and "excerpt" not in json.dumps(got)
+    # Only the allowed JSON: no /groups/, no /search, no ForeverDB page but its feed.
+    assert all(u == FDB or u.startswith((f"{FORUM}/c/", f"{FORUM}/t/", f"{FORUM}/posts/")) for u in fetch.calls)
+    assert not any("/4999" in u or "/6000" in u or "8999" in u for u in fetch.calls)
+    after = meta.advance(copy.deepcopy(state), got["items"], got["baseline"])
+    assert after["meta"]["feeds"][0]["known"] == 1795132740  # 2026-11-19T23:59:00Z, the newest post read
+
+
+def test_a_blue_post_list_that_failed_holds_or_says_so(blue_posts):
+    state, fetch = blue_posts
+    ok = fetch.pages[f"{FORUM}/posts/9001.json"]
+    fetch.pages[f"{FORUM}/posts/9001.json"] = (503, b"")
+    got = meta.collect(state, fetch, today="2026-11-23", staff_only=True)
+    # 9001 failed: it and the newer 5003/1 wait, `known` is a high-water mark.
+    assert got["items"] == [] and any("post 9001: HTTP 503" in n for n in got["notes"])
+    # ForeverDB down: the official list still reads, the note says what is missing.
+    fetch.pages[f"{FORUM}/posts/9001.json"], fetch.pages[FDB] = ok, (503, b"")
+    got = meta.collect(state, fetch, today="2026-11-23", staff_only=True)
+    assert [i["url"] for i in got["items"]] == [f"{FORUM}/t/5003/1"]
+    assert got["notes"] == ["blizzard-forums: ForeverDB's feed HTTP 503"]
