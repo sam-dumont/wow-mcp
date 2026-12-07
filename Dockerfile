@@ -33,7 +33,7 @@ FROM dhi.io/python:3.15-debian13@sha256:e8b42dfa624fca10140536ae2244c711c772f8fd
 # The renderer stays on Debian slim: Playwright's Chromium wants Debian's
 # libraries, pinned below by a snapshot date. The Python minor moves on
 # purpose, not with the weekly digest bumps (.github/dependabot.yml).
-FROM docker.io/library/python:3.15-slim-trixie@sha256:65a65fc7b30b06cb6df4930fd4650697cb23f4c2698ab81fc87e4b031bc36928 AS render-base
+FROM docker.io/library/python:3.15-slim-trixie@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS render-base
 
 FROM build-base AS builder
 USER root
