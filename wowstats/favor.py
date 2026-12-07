@@ -253,8 +253,9 @@ def offer_value(item: int, side: str | None, who, gpf: dict | None = None) -> di
     if favor is None or not r:
         return None
     gpf = gpf if gpf is not None else gold_per_favor(who)
+    g = gate(int(item), side) or {}
     out: dict = {"item": int(item), "recipe": r.get("name"), "profession": r.get("p"), "favor": favor,
-                 "unpriced": []}
+                 "standing": g.get("standing") or " or ".join(g.get("either") or []) or UNKNOWN, "unpriced": []}
     sale = crafting.ah_price(r["i"], who) if r.get("i") else None
     if sale:
         out["sale_copper"] = int(sale["price_copper"]) * int(r.get("n") or 1)
@@ -297,7 +298,6 @@ def buy_first(who, limit: int = 5) -> dict | None:
                 continue
             g = gate(int(item), who.side) or {}
             chk = check(who.reps, g["faction_id"], g["standing"]) if g.get("standing") else {"met": None}
-            val["standing"] = g.get("standing") or " or ".join(g.get("either") or []) or UNKNOWN
             val["met"] = chk.get("met")
             (rows if val.get("profit_per_craft_copper") is not None else unpriced).append(val)
     rows.sort(key=lambda x: (x["met"] is not True, -x["profit_per_craft_copper"]))
@@ -381,3 +381,40 @@ def path(who, faction_id: int, chk: dict) -> dict:
         steps.append(f"crates and writs drop in dungeons too since {dd['since']}")
     out["text"] = "; ".join(steps)
     return out
+
+
+def offer_line(v: dict) -> str:
+    """One offer in words: what it sells for, its materials, its Favor in gold, the net and the crafts to repay.
+    A missing price is named."""
+    g = ahsource.price_text
+    parts = [f"{v['recipe']} ({v['favor']} Favor"
+             + (f" = ~{g(v['favor_copper'])}" if v.get("favor_copper") is not None else ", no gold price for Favor")
+             + f", {v['standing']})"]
+    if v.get("sale_copper") is not None:
+        parts.append(f"sells {g(v['sale_copper'])}")
+    if v.get("materials_copper") is not None:
+        parts.append(f"materials {g(v['materials_copper'])}")
+    if v.get("profit_per_craft_copper") is not None:
+        parts.append(f"net {g(v['profit_per_craft_copper'])} a craft")
+    if v.get("crafts_to_repay"):
+        parts.append(f"repays in {v['crafts_to_repay']} craft{'s' if v['crafts_to_repay'] > 1 else ''}")
+    if v.get("unpriced"):
+        parts.append("no price for " + ", ".join(v["unpriced"]))
+    return ": ".join(parts[:1]) + (": " + ", ".join(parts[1:]) if parts[1:] else "")
+
+
+def buy_lines(who, limit: int = 3, need_crate: bool = False) -> dict | None:
+    """The offers to buy first in words, with Favor's gold price; None when nothing serves the character's
+    professions, or (need_crate) when no crate can be filled from what it holds."""
+    b = buy_first(who, limit)
+    if not b or not b["offers"]:
+        return None
+    if need_crate and not any((c["fill"] or {}).get("buy_copper") == 0 for c in crates(who)):
+        return None
+    gpf = b["gold_per_favor"]
+    return {"lines": [offer_line(v) for v in b["offers"]],
+            "gold_per_favor": (f"~{ahsource.price_text(gpf['copper'])} per Favor ({gpf['crate_name']}, "
+                               f"{gpf['crate_favor']} Favor, materials at your house's prices)") if gpf
+            else b.get("why"),
+            **({"unpriced_offers": b["unpriced"]} if b["unpriced"] else {}),
+            "source": "rules: data/kb/professions/favor-rules.json; prices: your house's latest scan"}

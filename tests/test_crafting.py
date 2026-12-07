@@ -488,3 +488,20 @@ def test_a_classic_gate_held_is_no_block():
     exalted = crafting.Who(ranks={line: 300}, known={line: set()}, side="Horde", reps={faction: (8, 42000)})
     w = next(x for x in crafting.recipe_state(line, spell, exalted)["where"] if x.get("reputation"))
     assert w["standing"]["met"] and "you are Exalted" in w["standing_words"]
+
+
+def test_the_offer_to_buy_first_says_its_sale_materials_favor_in_gold_and_net():
+    """A camp pattern worth buying: what its craft sells for, its materials, its Favor in gold at the cheapest
+    crate's price, the net a craft and the crafts to repay; a missing price is named, never guessed."""
+    r = crafting.recipe(BAG)
+    prices = {r["i"]: {"price_copper": 50000, "days_ago": 1}, 2318: {"price_copper": 12, "days_ago": 1},
+              **{m: {"price_copper": 1000, "days_ago": 1} for m, _n in r["r"]}}
+    w = who(ranks={TAILORING: 200}, caps={TAILORING: 225}, reps={ACA: (5, 3500)},
+            held={"bags": {2318: 20}, "bank": {}}, ids={2318}, prices=prices)
+    item = next(int(i) for i, (sp, _r) in crafting.reference()["patterns"].items()
+                if sp == BAG and favor.price_of(int(i), "Alliance"))
+    line = favor.offer_line(favor.offer_value(item, "Alliance", w))
+    assert line.startswith("Mageweave Reagent Bag (60 Favor = ~") and line.split(":")[0].endswith(", Friendly)")
+    assert "sells 5g" in line and "net " in line and "repays in 1 craft" in line
+    del prices[r["r"][0][0]]
+    assert "no price for " in favor.offer_line(favor.offer_value(item, "Alliance", w))

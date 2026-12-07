@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import time
 
-from wowstats import ahsource, crafting, forever, gathering, holdings, spending, state, travel
+from wowstats import ahsource, crafting, favor, forever, gathering, holdings, spending, state, travel
 from wowstats import gear as gearmod
 from wowstats.plan.facts import card_lookup
 from wowstats.views import gear_args
@@ -517,13 +517,15 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
     return {"char": char, "money_copper": who.money, "riding_goal": who.goal,
             "auction_house": ah,
             "inventory": _inventory(who), "professions": out,
+            **({"favor_buy": fb} if (fb := favor.buy_lines(who)) else {}),
             "say": ("For resale questions use sale_comparison and money_picks. The route is the cheapest by "
                     "gold less a vendor's price for what it makes (route.chosen_by cost; guide: Polestar's). "
                     "Compare the listed margins, skill chances and "
                     "learning costs. Sales are at the median daily price less the cut and the deposit, at most "
                     "ah_can_take on the auction house. Margins exclude learning costs."
                     if compare or preview_sales
-                    else "Quote each `gold.line` and `next_step` as is; list `route.crafts` in order with their "
+                    else "favor_buy: the Merchant's Favor offers to buy first, quote each line as is. "
+                    "Quote each `gold.line` and `next_step` as is; list `route.crafts` in order with their "
                     "counts and `mats` with what is held and what to buy, and `route.learn` with where to buy "
                     "each recipe. route.chosen_by cost: the cheapest recipes by gold less a vendor's price for "
                     "what they make, and the crafting time at gold.gold_per_hour_copper (time_ignored: no measured "
