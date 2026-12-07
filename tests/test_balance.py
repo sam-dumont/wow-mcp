@@ -243,6 +243,9 @@ def test_a_pass_repeating_hand_records_in_its_own_words_adds_nothing():
     assert doc["records"][-1]["classes"] == ["HUNTER"]
     assert passed(None, "enemy_damage", "", "+20%", "2026-12-07", topic="dungeons")
     assert next(r for r in doc["records"] if r["new"] == "+20%")["classes"] == []
+    # One dungeon's change is for the levels of that dungeon.
+    assert passed(None, "enemy_damage", "", "-5%", "2026-12-01", topic="dungeon:excavation-site-wetlands")
+    assert doc["records"][-1]["levels"] == [26, 33] and doc["records"][-1]["classes"] == []
 
 
 def test_the_lifecycle_folds_a_balance_change_into_the_rules_in_force():

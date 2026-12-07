@@ -16,10 +16,11 @@ a one-line effect. Code keeps it only when (attach):
 lifecycle.py folds it into data/kb/balance.json (promote): one record per change, its classes and
 spec the statement's (or, for a statement with no class, the class its topic names: "Hunter: Volley";
 a record with no class applies to every class, so a hunter change without one sat in every class's
-brief), its source the statement's. The KB gates (gates.py) check the file like the
-lanes: schema, licence, instruction-shaped text. The same change read twice (a hotfix post and
-the announcement it confirms, or a record written by hand before the pass read its page) is one
-record (same_change): same day, the same classes and spec (or one of them for the whole
+brief), its levels the model's or, for a statement about one dungeon, that dungeon's (a level-46
+character's brief doesn't need Blackmaw Hold's boss), its source the statement's. The KB gates
+(gates.py) check the file like the lanes: schema, licence, instruction-shaped text. The same change
+read twice (a hotfix post and the announcement it confirms, or a record written by hand before the
+pass read its page) is one record (same_change): same day, the same classes and spec (or one of them for the whole
 class), and either every number of its old and new among the other's (a hand record often holds
 three notes in one line: "x1.75 Maul, x3.33 Lacerate, x3 Primal Bite"), or, with no number, a spell
 name both effects carry. The mechanic and the wording are the model's choice and don't count
@@ -127,6 +128,32 @@ def _topic_class(topic) -> str | None:
     return classguide.token(head) if head else None
 
 
+def _letters(name: str) -> str:
+    return re.sub(r"[^a-z]", "", str(name or "").lower())
+
+
+def _dungeon_levels(s: dict) -> list[int] | None:
+    """The level range of the one dungeon a statement is about, from the panel's list of dungeons: the
+    one its topic names ("dungeon:blackmaw-hold", "Dungeon: Excavation Site: Wetlands", "Blackmaw Hold:
+    Elder Bloodmane"), else the one its text names (the longest name: a wing over its dungeon); None
+    when it names none. A change to one dungeon's enemies is for the characters of its levels, not in
+    every brief."""
+    from wowstats.plan import dungeonview
+
+    areas = [a for a in dungeonview.known_areas().values() if len(a.get("levels") or []) == 2 and a.get("name")]
+    topic = str(s.get("topic") or "")
+    parts = [p for p in topic.split(":") if p.strip().lower() not in ("dungeon", "dungeons")]
+    pieces = {_letters(":".join(parts[i:j])) for i in range(len(parts)) for j in range(i + 1, len(parts) + 1)}
+    hits = [a for a in areas if _letters(a["name"]) in pieces]
+    if not hits:
+        text = f"{topic} {s.get('text') or ''}".lower()
+        hits = [a for a in areas if re.search(rf"\b{re.escape(a['name'].lower())}\b", text)]
+    if not hits:
+        return None
+    lv = max(hits, key=lambda a: len(a["name"]))["levels"]
+    return [int(lv[0]), int(lv[1])]
+
+
 def record(s: dict) -> dict | None:
     """A statement carrying `balance` as a data/kb/balance.json record."""
     b = s.get("balance")
@@ -136,7 +163,8 @@ def record(s: dict) -> dict | None:
     spec = balance.who(cls, s.get("spec"))["spec"] if cls else None
     key = re.sub(r"[^a-z0-9]+", "-", str(s.get("id") or "").lower()).strip("-")
     return {"id": f"balance:{b['effective']}:{key}", "date": b["effective"],
-            "classes": [cls] if cls else [], "specs": [spec] if spec else [], "levels": b.get("levels"),
+            "classes": [cls] if cls else [], "specs": [spec] if spec else [],
+            "levels": b.get("levels") or (None if cls else _dungeon_levels(s)),
             "modes": b["modes"], "mechanic": b["mechanic"], "old": b.get("old"), "new": b.get("new"),
             "effect": b["effect"], "statement": s.get("id"),
             **{k: s[k] for k in ("source_url", "source_type", "confidence", "scope", "last_verified") if k in s}}
