@@ -276,7 +276,18 @@ def test_a_costly_tool_answer_reads_no_events_again(demo, built, name, monkeypat
     long (views.py). In a full parallel run the warm call came after the
     window and read the store 8 times, not 1 (#490); with the window shrunk
     to 0.2 s it does so every time. That refresh is
-    tests/test_bounded_reads.py's to check."""
+    tests/test_bounded_reads.py's to check.
+
+    The module-wide answer caches start empty: an entry an earlier test in
+    the same worker left (the plan's inputs, 120 s; the shared Views' and the
+    missing lists', 60 s) served the first call and ran out before the warm
+    one, which then read the store again (9 reads, not 4, on main after #621
+    reshuffled the shards)."""
+    from wowstats import plan
+
+    monkeypatch.setattr(plan, "_CACHE", {})
+    monkeypatch.setattr(T, "_VIEWS", {})
+    monkeypatch.setattr(T, "_MISSING", {})
     monkeypatch.setattr(eventcache, "FRESH_S", math.inf)
     monkeypatch.setattr(eventcache, "EventCache", functools.partial(eventcache.EventCache, fresh_s=math.inf))
     for cache in list(eventcache._SHARED.values()):  # the caches the module's set already made
