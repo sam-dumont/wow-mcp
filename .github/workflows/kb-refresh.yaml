@@ -590,6 +590,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: uv run --frozen python tools/kb/sweep.py --github
 
+      # kb_search's vectors follow the KB text every mode here writes (the passes, the lifecycle, the sweep):
+      # the same tools/kb/embed.py as the daily export (tools/kb/rebuild.py kb-embeddings), on the pinned
+      # model (wowstats/analysis/embed.py: revision and SHA-256), so both give the same bytes and route-
+      # reference.yml's check holds. A text already embedded keeps its vector: an unchanged KB, an unchanged
+      # file. Not after a failed step: a half-built tree is never committed.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/kb-model
+          key: kb-model-${{ hashFiles('wowstats/analysis/embed.py') }}
+      - name: The KB's search vectors
+        run: >-
+          uv run --frozen --group kb --extra publish --extra mcp --extra analysis --extra analysis-openai
+          --extra embeddings python tools/kb/embed.py --model .cache/kb-model
+
       # --- One PR, gated.
       - name: Commit and describe
         id: pr

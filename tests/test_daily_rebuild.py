@@ -87,6 +87,20 @@ def test_the_lane_runs_the_list_not_its_own():
     assert "steps.watch.outputs.kinds != ''" not in step.split("run:")[0]
 
 
+def test_the_model_modes_rebuild_the_search_vectors_with_the_daily_exports_command():
+    # The run job (official, review, refresh, sweep) writes KB text that the daily export's inputs don't
+    # list: it rebuilds data/kb-embeddings.bin itself, before its commit, as rebuild.py does (2026-12-08:
+    # review PR #636 failed route-reference.yml's check without it).
+    yaml = pytest.importorskip("yaml")
+    steps = yaml.safe_load((ROOT / ".github" / "workflows" / "kb-refresh.yaml").read_text())["jobs"]["run"]["steps"]
+    names = [s.get("name") for s in steps]
+    vectors = steps[names.index("The KB's search vectors")]
+    assert names.index("The KB's search vectors") < names.index("Commit and describe")
+    export = next(e for e in rebuild.EXPORTS if e.name == "kb-embeddings")
+    assert "tools/kb/embed.py" in vectors["run"] and "--extra embeddings" in vectors["run"]
+    assert export.cmd[export.cmd.index("python") + 1] == "tools/kb/embed.py"
+
+
 def test_the_docs_table_is_the_list():
     assert rebuild.table() in (ROOT / "docs" / "kb.md").read_text(encoding="utf-8")
 
