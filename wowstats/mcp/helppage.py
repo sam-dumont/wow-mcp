@@ -199,6 +199,8 @@ GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
      ("character_summary", "levels", "route_reference")),
     ("Sessions and zones", "each session, and time, XP and deaths per zone", ("sessions", "zones")),
     ("Guide steps", "time per step, skipped steps", ("guide_steps",)),
+    ("Quests", "where a quest starts, ends and is done, with map coordinates: near you, in your log, by zone",
+     ("quests",)),
     ("Deaths", "where, at what level, what killed you", ("deaths",)),
     ("Dungeons", "your runs, and which ones are worth it now", ("dungeons",)),
     ("Gear", "what you wear, what your bags and bank hold, and every way to an upgrade", ("gear", "inventory")),

@@ -355,6 +355,7 @@ uv run python tools/kb/rebuild.py run --polestar /tmp/polestar --check   # what 
 | forever-reference | `data/forever-reference.json` | polestar, forever-db, client-build, foreverdb | yes |
 | dungeon-quests | `data/dungeons/quests.json` | polestar, forever-db, client-build | yes |
 | route-reference | `data/route-reference.json` | polestar, client-build | yes |
+| quest-places | `data/quest-places.json.gz` | polestar, forever-db, client-build | yes |
 | gear-reference | `data/gear-reference.json` | polestar | yes |
 | kb-reference | `data/kb-reference.json.gz` | polestar, forever-db | yes |
 | class-reference | `data/class-reference.json` | polestar, client-build | yes |
@@ -370,6 +371,22 @@ uv run python tools/kb/rebuild.py run --polestar /tmp/polestar --check   # what 
 | battlenet-look | `data/battlenet-look.json` | - | no: pinned at a retail and a Forever build named in the file; Battle.net's look ids only move with the retail game |
 | dungeon-xp | `data/dungeons/kill-xp.json`, `data/dungeons/forever-spawns/forever-spawns.json` | - | no: reads research rosters that aren't in the repository |
 | model3d-dbd | `data/dbd/` | - | no: table layouts for the 3D view, from a WoWDBDefs checkout; they only move with a new client layout, which the 3D tests catch |
+
+**Quest places** (`data/quest-places.json.gz`, `tools/quest_places/export.py`,
+read by `wowstats/questplaces.py` for the MCP's `quests` tool): where each of
+forever-db's 5,967 quests is picked up, handed in and worked, as zone map
+coordinates. Givers and enders take the point `data/route-reference.json`
+`places` already holds (Polestar's guides first, the one point the Dungeons
+panel shows); the others, and every objective's target, take forever-db's
+spawn points (`spawn`, world yards) on its named zone frames (`ui_map`),
+deduped on a 2% grid: 3 for a giver, 8 for a kill or object target, 6 for
+each of a collected item's 3 best sources (`item_source`, with the drop
+chance; sources in the quest's own zone first). Names, levels, zones and
+prerequisites stay in `data/forever-reference.json`. forever-db is
+GPL-3.0 with CC BY 4.0 and MIT parts (its notice is in `THIRD_PARTY.md`);
+the file carries the release it came from. About 1.4 MB of JSON, 211 KB
+gzipped. Nothing comes from Wowhead: the `wowhead` links on the answer are
+the MCP's usual ones (`wowstats/mcp/wowhead.py`), built from the ids.
 
 A new exporter is one entry in `EXPORTS` (its command, outputs, the kinds
 it reads) and its output in the Dockerfile and the wheel

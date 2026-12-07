@@ -54,6 +54,7 @@ COPY data/foreverdb ./data/foreverdb
 COPY data/kb-reference.json.gz ./data/kb-reference.json.gz
 COPY data/kb ./data/kb
 COPY data/forever-reference.json ./data/forever-reference.json
+COPY data/quest-places.json.gz ./data/quest-places.json.gz
 COPY data/trainers-reference.json ./data/trainers-reference.json
 COPY data/craft-reference.json ./data/craft-reference.json
 COPY data/travel-reference.json ./data/travel-reference.json
@@ -100,6 +101,7 @@ COPY data/foreverdb ./data/foreverdb
 COPY data/kb-reference.json.gz ./data/kb-reference.json.gz
 COPY data/kb ./data/kb
 COPY data/forever-reference.json ./data/forever-reference.json
+COPY data/quest-places.json.gz ./data/quest-places.json.gz
 COPY data/trainers-reference.json ./data/trainers-reference.json
 COPY data/craft-reference.json ./data/craft-reference.json
 COPY data/travel-reference.json ./data/travel-reference.json

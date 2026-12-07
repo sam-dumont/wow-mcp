@@ -118,6 +118,9 @@ packages = ["wowstats"]
 # Forever's quest names and instances (forever-db GPL-3.0, client tables as facts: docs/forever-reference.md),
 # read by wowstats/forever.py.
 "data/forever-reference.json" = "wowstats/data/forever-reference.json"
+# Where each quest is picked up, handed in and worked (forever-db GPL-3.0 and Polestar's guides:
+# tools/quest_places/export.py), read by wowstats/questplaces.py.
+"data/quest-places.json.gz" = "wowstats/data/quest-places.json.gz"
 # Who trains each profession rank and riding, where, and the price the guides give (Polestar GPL-3.0:
 # tools/trainers/export.py), read by wowstats/trainers.py.
 "data/trainers-reference.json" = "wowstats/data/trainers-reference.json"

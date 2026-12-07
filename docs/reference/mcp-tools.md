@@ -35,6 +35,14 @@ Time per step, skipped steps.
 |---|---|---|---|
 | `guide_steps` | Polestar guide progress: per guide steps done, time and skips; the slowest steps; skipped or jumped steps; the median step time. With a route reference, each guide's expected time. What was done: the step to do next is next_step's. | `guide`: Part of a guide name to filter on.; `since`: Start of the range: 7d, 36h, 2w, or an ISO date (UTC).; `until`: End of the range, same forms as since. Default: now.; `limit`: Max rows (default 12). | reads |
 
+## Quests
+
+Where a quest starts, ends and is done, with map coordinates: near you, in your log, by zone.
+
+| Tool | What it answers | Arguments | Kind |
+|---|---|---|---|
+| `quests` | Where a quest is picked up, handed in and done, with map coordinates: giver and turn-in (npc, object or item), each objective's target with its spawn points or an item's top drop sources and chance, level, min level, side, XP and the prerequisite quests. Search by `quest` (name part or id), `zone`, `near` (nearest to the character's last position, in yards: what it can take now, or the work of a quest in its log), `open` (the character's quest log, also what no filter gives), and a level range. Up to 20 quests a page. | `quest`: Part of a quest name, or a quest id.; `zone`: Part of a zone name, e.g. Westfall.; `near`: Sort by distance from the character's last recorded position; leaves out quests done and quests above its level.; `open`: Only the quests in the character's quest log.; `from_level`: Lowest quest level.; `to_level`: Highest quest level.; `limit`: Max rows (default 20).; `offset`: Continue the same search from next_offset. | reads |
+
 ## Deaths
 
 Where, at what level, what killed you.

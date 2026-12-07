@@ -429,6 +429,17 @@
   probes:
     - {tool: route_reference, args: {level: 33}, path: level.expected_s, then: ["div:60", floor]}
 
+- id: quest_giver_zone
+  group: route
+  persona: leveller
+  difficulty: easy
+  question: In which zone does the quest Goretusk Liver Pie start? Give the zone's name.
+  answer: probe
+  match: text
+  tools: [quests|kb_lookup|kb_search]
+  probes:
+    - {tool: quests, args: {quest: Goretusk Liver Pie}, path: "quests[0].giver[0].at[0].zone"}
+
 - id: quest_to_drop
   group: route
   persona: leveller
