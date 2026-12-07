@@ -1374,34 +1374,53 @@ def inventory_answer(held: dict | None, want: str = "", limit: int = 50, now: da
     return out
 
 
-# held_valued's answers, one per Views and character: worked out once per upload (the store's write
-# generation) and day (the prices' ages), then served from here. The market read under it costs seconds on a
-# real account (ahsource.latest over every scan row: 5.6 s of a warm inventory on 2026-12-07's dry run, 250k
-# price rows); `inventory` with a filter and every mount_goal after the build read this instead.
+# held_valued's answers per account, character and upload (the store's write generation) and day (the
+# prices' ages). The page build after each upload works out the stored inventory and mount_goal answers
+# (STORED, ui.App.page_answers), which fills this; a read with a filter then finds it (1.3 s warm otherwise
+# on a real account, the held items' price rows on a 250k-row store).
 _HELD: dict[tuple, tuple] = {}
 
 
-def held_valued(ctx: Ctx, char: str, upgrades=()) -> dict | None:
-    """The bags and bank valued at the character's prices (wowstats.holdings.held_value); None without a
-    character sheet or a bags read. Kept per upload and day (_HELD)."""
-    from wowstats import crafting, eventstore, holdings
-    from wowstats.plan.facts import card_lookup
+def held_valued(ctx: Ctx, char: str, upgrades=(), held: dict | None = None) -> dict | None:
+    """held_value once per upload (_HELD), else _held_valued."""
+    from wowstats import eventstore
 
-    v = _views(ctx)
     gen = eventstore.generation_of(ctx.store)
-    key, stamp = (id(v), char, tuple(sorted(upgrades))), (gen, datetime.now(UTC).date())
+    key = (ctx.store.vl_url, ctx.store.account_id, char, tuple(sorted(upgrades)))
+    stamp = (gen, datetime.now(UTC).date())
     hit = _HELD.get(key)
     if gen and hit and hit[0] == stamp:
         return hit[1]
-    g = _gear_inputs(ctx, char)
-    if g["early"] or not g.get("held"):
-        out = None
-    else:
-        who = crafting.who_from(g["sheet"], g["held"], g["market"])
-        out = holdings.held_value(g["held"], who, card_lookup(), upgrades)
+    out = _held_valued(ctx, char, upgrades, held)
     if gen:
         _HELD[key] = (stamp, out)
     return out
+
+
+def _held_valued(ctx: Ctx, char: str, upgrades=(), held: dict | None = None) -> dict | None:
+    """The bags and bank valued at the character's prices (wowstats.holdings.held_value); None without a
+    bags read. Reads only what it needs: the bags, the newest gear sheet (its professions: what counts as a
+    material) and the price rows of the held items alone at the character's house. Not gear_inputs (talents,
+    fights, the whole market): on a real account that was 59 s of a cold inventory and 5.6 s of a warm one,
+    the market's latest prices over 250k scan rows for 74 items (2026-12-07)."""
+    from wowstats import ahshared, ahsource, crafting, holdings
+    from wowstats.plan.facts import card_lookup
+
+    read = one_row(ctx.store)
+    held = held if held is not None else gearmod.newest_bags(gearmod.held_rows(read, cf(char)))
+    if not held:
+        return None
+    row = gearmod.pick_sheet(gearmod.sheet_rows(read, cf(char))) or {}
+    sheet = gearmod.sheet(row) if row else {}
+    ids = sorted(set(held.get("bags") or ()) | set(held.get("bank") or ()))
+    days = max(ahsource.HISTORY_DAYS, ahsource.WINDOW_DAYS)
+    rows = ahshared.price_rows(ctx.store.events, ahshared.location(ctx.environ()),
+                               start=datetime.now(UTC) - timedelta(days=days), items=ids) if ids else []
+    house, rows = ahshared.for_character(ctx.store.events, char, rows) if rows else ({}, [])
+    market = {"latest": ahsource.latest(rows, house.get("faction")) if rows else None,
+              "scan": {"faction": house.get("faction") or None}}
+    who = crafting.who_from(sheet, held, market)
+    return holdings.held_value(held, who, card_lookup(), upgrades)
 
 
 def t_inventory(ctx: Ctx, args: dict) -> dict:
@@ -1410,7 +1429,7 @@ def t_inventory(ctx: Ctx, args: dict) -> dict:
     char = resolve_char(ctx, args)
     held = gearmod.newest_bags(gearmod.held_rows(one_row(ctx.store), cf(char)))
     try:
-        valued = held_valued(ctx, char) if held else None
+        valued = held_valued(ctx, char, held=held) if held else None
     except SourceError:
         valued = None  # no prices is no reason to lose the list
     return {"char": char, **inventory_answer(held, args.get("item") or "", limit_arg(args, 50, 200),
