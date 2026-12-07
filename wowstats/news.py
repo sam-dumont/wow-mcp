@@ -40,7 +40,7 @@ from __future__ import annotations
 import re
 from datetime import UTC, date, datetime, timedelta
 
-from . import classguide
+from . import classguide, kbrows
 from .links import wowhead_url
 
 CATEGORIES = ("opening", "phase", "event", "patch", "hotfix", "class", "meta", "known-issue", "pvp", "economy",
@@ -505,7 +505,7 @@ def statement(sid: str) -> dict | None:
     if not _index:
         d = classmeta._data_dir()
         for p in sorted((d / "kb" / "research").glob("*.json")) if d else []:
-            for s in classmeta._read(p).get("statements") or []:
+            for s in kbrows.with_statements(classmeta._read(p)).get("statements") or []:
                 if s.get("id"):
                     _index[s["id"]] = s
     return _index.get(sid)

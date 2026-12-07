@@ -32,7 +32,7 @@ import threading
 from datetime import UTC, date, datetime
 from pathlib import Path
 
-from . import classguide
+from . import classguide, kbrows
 from .links import wowhead_url
 
 _HERE = Path(__file__).resolve().parent
@@ -90,7 +90,8 @@ def lanes() -> dict:
             root = d / "kb" / "research" if d else None
             digests = d / "kb" / "news.json" if d else None
             _cache["lanes"] = {
-                "meta": _read(root / "class-meta.json") if root and (root / "class-meta.json").exists() else {},
+                "meta": kbrows.with_statements(_read(root / "class-meta.json"))
+                if root and (root / "class-meta.json").exists() else {},
                 "weekly": ([_read(digests)] if digests and digests.exists() else [])
                 + ([_read(p) for p in sorted(root.glob("meta-*.json"))] if root else []),
             }

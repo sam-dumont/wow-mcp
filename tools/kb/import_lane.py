@@ -8,9 +8,11 @@ Each report (the /research skill's lane output: a catalogue of statement
 tables, a contradictions register, one JSON block of static rules, open
 questions, a sources registry) becomes data/kb/research/<lane>.json:
 
-- `statements`: one per catalogue table row, in the report's own wording
-  (already a summary; never the source page's text), with its sources
-  resolved to URLs from the registry or the inline links;
+- `groups` and `notes`: one per catalogue table row, in the report's own
+  wording (already a summary; never the source page's text), with its
+  sources resolved to URLs from the registry or the inline links, folded as
+  the weekly job folds a pass's statement (researchfacts.promote,
+  wowstats.kbrows);
 - `rules`: the JSON block's rules, provenance normalised (source_url,
   sources, source_type, date, confidence, scope, last_verified), every other
   field kept as the lane wrote it;
@@ -436,6 +438,16 @@ def main(argv: list[str] | None = None) -> int:
                      "last_verified": a.as_of, "rules": rules, "statements": stmts, "contradictions": contra,
                      "open_questions": lane.open_questions() + lane.open}
     merge(out, allow)
+    # The lanes' format since 2026-12-07 (wowstats.kbrows): each statement a group and a note, as the weekly
+    # job folds a pass's (researchfacts.promote); fact rows come from the weekly passes' `facts`.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import researchfacts
+
+    for name, doc in out.items():
+        stmts = doc.pop("statements")
+        doc.update(schema=3, groups={}, facts=[], notes=[])
+        for s in stmts:
+            researchfacts.promote(doc, s, name, allow, [])
     Path(a.out).mkdir(parents=True, exist_ok=True)
     bad = 0
     for name, doc in out.items():
@@ -445,7 +457,7 @@ def main(argv: list[str] | None = None) -> int:
         bad += len(errs)
         (Path(a.out) / f"{name}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n",
                                                   encoding="utf-8")
-        print(f"{name}: {len(doc['statements'])} statements, {len(doc['rules'])} rules, "
+        print(f"{name}: {len(doc['notes'])} notes, {len(doc['rules'])} rules, "
               f"{len(doc['contradictions'])} contradictions, {len(doc['open_questions'])} open questions")
     return 1 if bad else 0
 

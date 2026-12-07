@@ -412,8 +412,9 @@ def ah_upgrade(t: Tools) -> int:
 
 def biggest_lane(t: Tools) -> str:
     lanes = t("kb_topics")["lanes"]
-    top = max(v.get("statements") or 0 for v in lanes.values())
-    return _one([k for k, v in lanes.items() if (v.get("statements") or 0) == top], "biggest lane")
+    rows = {k: (v.get("facts") or 0) + (v.get("notes") or 0) for k, v in lanes.items()}
+    top = max(rows.values())
+    return _one([k for k, n in rows.items() if n == top], "biggest lane")
 
 
 def missing_fix_addon(t: Tools) -> str:

@@ -50,7 +50,7 @@ def _ids(doc: dict) -> set[str]:
 
 
 def _drop(doc: dict, ids: set[str]) -> None:
-    for key in ("statements", "contradictions", "builds", "endgame"):
+    for key in ("statements", "contradictions", "builds", "endgame", "facts", "notes"):
         if isinstance(doc.get(key), list):
             doc[key] = [r for r in doc[key] if not (isinstance(r, dict) and str(r.get("id")) in ids)]
     for w in [doc.get("digest")] + list(doc.get("digests") or []):
@@ -86,6 +86,8 @@ def vet(kb_dir: Path, sources: dict[str, str], today: date) -> list[dict]:
         ours = set().union(*(_ids(d) for d in dated.values()))
         bad: dict[str, tuple[str, str]] = {}
         for name, rid, why in gates.record_problems(before, _folded(kb_dir, dated, today), sources, allow):
+            # A fact row or note the fold made of a pass's statement: "<lane>:<statement id>:<n>".
+            rid = rid if rid in ours else rid.partition(":")[2].rpartition(":")[0] or rid
             if rid in ours:
                 bad.setdefault(rid, (name, why))
             else:

@@ -264,6 +264,8 @@ def t_query_metric(ctx: T.Ctx, args: dict) -> dict:
         return {"error": out["error"]}
     if "error" in out:  # an unknown metric, a bad filter: the call failed, so it says so (isError)
         raise T.ToolError(out["error"])
+    if not args.get("show_sql"):  # the SQL on request: 2 KB a call nobody reads in a lane (propose_finding re-runs it)
+        out = {k: v for k, v in out.items() if k not in ("sql", "params")}
     return {**out, "coverage": T.coverage_for(ctx, out["char"])}
 
 
@@ -362,8 +364,12 @@ def _note_kb(ctx: T.Ctx, args: dict) -> None:
 
 
 def t_kb_get(ctx: T.Ctx, args: dict) -> dict:
+    from wowstats import kbrows
     from wowstats.analysis import kb
 
+    if args.get("subject"):  # a subject's research rows, whole, with their quotes (the brief's kb_facts index)
+        _note_kb(ctx, args)
+        return kbrows.subject_page(str(args["subject"]), int(args.get("page") or 1))
     ids = _ids(args, 10)
     _note_kb(ctx, args)
     return {"documents": kb.shared(_env(ctx)).get(ids)}
@@ -443,13 +449,14 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
            "The play analysis' brief: start (the rules, the ten lanes in order, and the lane to do now: its "
            "question, the time at stake and the facts the server measured, each with an id to cite), lane (that "
            "lane again), synthesis (every lane distilled, after the last), schema (the tables play_sql reads, "
-           "paged). Oversized briefs return read_section or next_page with the next call. "
+           "paged), kb_facts (the knowledge base's facts on the character's own subjects, paged). "
+           "Oversized briefs return read_section or next_page with the next call. "
            "The first call opens a run; `restart` starts a new one.",
-           S({"char": CHAR, "section": {"type": "string", "enum": ["start", "lane", "synthesis", "schema"],
+           S({"char": CHAR, "section": {"type": "string", "enum": ["start", "lane", "synthesis", "schema", "kb_facts"],
                                     "description": "Which part of the brief: start, then whatever `next` says."},
               "lane": BRIEF_LANE, "run": RUN,
               "page": {"type": "integer", "minimum": 1,
-                       "description": "The page of the schema, lane facts or synthesis."}, "goals": GOALS,
+                       "description": "The page of the schema, kb_facts, lane facts or synthesis."}, "goals": GOALS,
               "restart": {"type": "boolean", "description": "Drop the open run and start a new one."},
               "lanes": LANES}),
            _guard(t_analysis_brief), writes="replaces", task=True),
@@ -481,8 +488,9 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
     T.Tool("query_metric", "Query a metric",
            "Named metrics (list_metrics) grouped by dimensions, filtered, cut by a time grain: the server "
            "compiles the question from the declared model and runs it read-only on the character's data. "
-           "Returns the rows, the SQL with its bound parameters (values never go into the SQL) and each "
-           "metric's definition and caveats. propose_finding takes the same call as evidence (metric_query).",
+           "Returns the rows and each metric's definition and caveats; with show_sql, the SQL and its "
+           "bound parameters too (values never go into the SQL). propose_finding takes the same call as "
+           "evidence (metric_query).",
            S({"char": CHAR,
               "metrics": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 8,
                           "description": "Metric names from list_metrics, e.g. [\"played_s\", \"online_s\"]."},
@@ -498,7 +506,9 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
               "order_by": {"type": "array", "items": {"type": "string"}, "maxItems": 4,
                            "description": "Output names; prefix with - for descending, e.g. [\"-deaths\"]."},
               "limit": {"type": "integer", "minimum": 1, "maximum": 500,
-                        "description": "Rows at most (default 50)."}, "lane": LANE, "run": RUN}, ("char", "metrics")),
+                        "description": "Rows at most (default 50)."},
+              "show_sql": {"type": "boolean", "description": "Also return the compiled SQL and its parameters."},
+              "lane": LANE, "run": RUN}, ("char", "metrics")),
            _guard(t_query_metric), writes="counts", task=True),
     T.Tool("propose_finding", "Propose a finding",
            "Hand one finding to the judge: its evidence is a lane's fact (`fact`: its id; the server fills the "
@@ -543,9 +553,12 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
            S({"char": CHAR, "goals": GOALS}), _guard(t_dashboard_refresh)),
     T.Tool("kb_get", "Knowledge base documents",
            "Full knowledge base documents by id (kind:id, e.g. npc:1234, quest:56, note:xp-sources), up to 10, each "
-           "with its source.",
+           "with its source. Or `subject` (a typed id from the analysis brief's kb_facts index, e.g. dungeon:1583, "
+           "game:riding): that subject's open research facts and notes, each with its quote and source, paged.",
            S({"char": CHAR, "ids": {"type": "array", "items": {"type": "string"}, "maxItems": 10,
-                               "description": "Up to 10 kind:id strings, e.g. npc:1234, quest:56."}}, ("ids",)),
+                               "description": "Up to 10 kind:id strings, e.g. npc:1234, quest:56."},
+              "subject": {"type": "string", "description": "A research subject id, e.g. dungeon:1583, class:MAGE."},
+              "page": {"type": "integer", "minimum": 1, "description": "The subject's page (default 1)."}}, ()),
            _guard(t_kb_get), writes="counts"),
     T.Tool("kb_lookup", "Names for ids",
            "Names for up to 100 ids at once (kind:id: spell, item, quest, npc, zone...); null when the knowledge "

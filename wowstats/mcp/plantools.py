@@ -695,6 +695,11 @@ def t_whats_new(ctx: T.Ctx, args: dict) -> dict:
 
     ended = [{"effect": r["effect"], "from": r["date"], "until": r["valid_until"], "source": r["source_url"]}
              for r in balance.history() if str(r.get("valid_until") or "") >= since[:10]]
+    # And the research facts a newer one closed (wowstats.kbrows.history), the only reader of that file.
+    from wowstats import kbrows
+
+    ended += [{"effect": r["effect"], "from": r["valid_from"], "until": r["valid_until"], "source": r["source_url"]}
+              for r in kbrows.history() if str(r.get("valid_until") or "") >= since[:10]]
     # as_of: the newest event the last run's build read; absent on a state
     # kept before it was recorded (never guessed).
     return {**({"as_of": s["as_of"]} if s.get("as_of") else {}), "since": since, "new": new,
@@ -793,10 +798,11 @@ def t_kb_topics(ctx: T.Ctx, args: dict) -> dict:
     lanes = k.meta.get("research") or {}
     lane = str(args.get("lane") or "").strip()
     if not lane:
-        return {"lanes": {n: {x: v[x] for x in ("title", "last_verified", "statements", "rules", "contradictions",
-                                                 "open_questions")} for n, v in lanes.items()},
+        return {"lanes": {n: {x: v[x] for x in ("title", "last_verified", "facts", "notes", "rules",
+                                                 "contradictions", "open_questions")} for n, v in lanes.items()},
                 "note": "kb_topics with a lane lists its documents, contradictions and open questions; kb_search "
-                        "(kind kb-statement) finds statements, kb_rule a static rule. Every statement carries its "
+                        "(kind kb-fact or kb-note) finds a lane's dated facts (subject, attribute, value, the "
+                        "source's own words) and notes, kb_rule a static rule. Every row carries its "
                         "source, scope (forever or classic_fallback), confidence and last_verified: say 'rule as of "
                         "<last_verified>, <source_type> <source_url>' and call a classic_fallback one a fallback."}
     if lane not in lanes:

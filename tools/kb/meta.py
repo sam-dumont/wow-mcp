@@ -77,7 +77,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import refresh  # noqa: E402, I001 (both tools/kb, beside this file)
 import web  # noqa: E402
-from wowstats import classmeta, endgame  # noqa: E402
+from wowstats import classmeta, endgame, kbrows  # noqa: E402
 from wowstats.analysis import kbfacts, kbschema, verbatim  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -247,6 +247,9 @@ _numeric["required"].extend(refresh.mechanics.PROPERTIES)
 SYSTEM += refresh.balancechange.PROMPT
 _numeric["properties"].update(refresh.balancechange.PROPERTIES)
 _numeric["required"].extend(refresh.balancechange.PROPERTIES)
+SYSTEM += refresh.researchfacts.PROMPT
+_numeric["properties"].update(refresh.researchfacts.PROPERTIES)
+_numeric["required"].extend(refresh.researchfacts.PROPERTIES)
 SCHEMA["properties"]["endgame"] = {
     "type": "array",
     "items": {
@@ -590,7 +593,7 @@ def known_statements() -> list[dict]:
     """Every research statement and code rule, compact: what the model compares the items with."""
     out = []
     for path in sorted((KB / "research").glob("*.json")):
-        for s in json.loads(path.read_text(encoding="utf-8")).get("statements") or []:
+        for s in kbrows.statements(json.loads(path.read_text(encoding="utf-8"))):  # the groups
             out.append({"id": s["id"], "text": s["text"][:300], "source_url": s["source_url"]})
     for name, r in json.loads((KB / "rules.json").read_text(encoding="utf-8"))["rules"].items():
         out.append({"id": f"rule:{name}", "text": str(r.get("statement") or "")[:300], "source_url": r["source_url"]})
@@ -711,6 +714,7 @@ def to_records(props: list[dict], batch: list[dict], allow: dict, day: str, know
             continue
         refresh.mechanics.attach(rec, p, it["text"])
         refresh.balancechange.attach(rec, p, it["text"])
+        refresh.researchfacts.attach(rec, p, it["text"])
         kept.append(rec)
         cid = str(p.get("contradicts") or "").strip()
         if not cid:

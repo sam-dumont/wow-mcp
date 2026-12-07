@@ -44,8 +44,9 @@ def test_a_record_the_gates_refuse_is_dropped_and_the_rest_folds(tmp_path):
     kb = tmp_path / "kb"
     shutil.copytree(ROOT / "data" / "kb", kb)
     sources = {PAGE: PAGE_TEXT}
-    shaman = next(s for s in json.loads((kb / "research" / "classes.json").read_text())["statements"]
-                  if s["id"] == "classes:shaman:3")
+    shipped = json.loads((kb / "research" / "classes.json").read_text())
+    shaman = [r for k in ("facts", "notes") for r in shipped[k] if r["statement"] == "classes:shaman:3"]
+    assert shaman
     flat = proposal(1, "Since 10 Nov Stormstrike hits for all of the weapon's damage every eight seconds.",
                     "Stormstrike now deals 100% weapon damage", topic="shaman", supersedes="classes:shaman:3")
     good = proposal(2, "A dead hunter's pet keeps its happiness since the 10 Nov hotfix.",
@@ -68,8 +69,9 @@ def test_a_record_the_gates_refuse_is_dropped_and_the_rest_folds(tmp_path):
     lifecycle.write(tree, kb)
     after = gates.head_files(kb)
     assert gates.record_problems(before, after, sources, gates.kbschema.load_allow(kb / "sources.json")) == []
-    assert shaman in after["research/classes.json"]["statements"]
-    assert any(s["id"] == good["id"] for d in after.values() for s in d.get("statements") or [])
+    lane = after["research/classes.json"]
+    assert "classes:shaman:3" in lane["groups"] and all(r in lane["facts"] + lane["notes"] for r in shaman)
+    assert any(good["id"] in (d.get("groups") or {}) for d in after.values())
 
 
 def test_the_dropped_section_names_each_record_and_why(tmp_path):

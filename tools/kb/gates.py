@@ -98,7 +98,7 @@ KB = ROOT / "data" / "kb"
 CHURN_MAX = int(os.environ.get("KB_CHURN_MAX") or 30)
 CHURN_SHARE = 0.10
 CHURN_FLOOR = 5  # a small lane may always lose this many
-TEXT_KEYS = ("statements", "contradictions", "builds", "records")
+TEXT_KEYS = ("statements", "contradictions", "builds", "records", "facts", "notes")
 FDB = "data/foreverdb/item-sources.json"
 FDB_PICKS = ROOT / "tests" / "data" / "foreverdb-picks.json"
 FDB_LOST_SHARE = 0.05
@@ -121,7 +121,8 @@ def base_files(base: str) -> dict[str, dict]:
                                                                                    "data/kb/news.json",
                                                                                    "data/kb/endgame.json",
                                                                                    "data/kb/balance.json",
-                                                                                   "data/kb/balance-history.json")):
+                                                                                   "data/kb/balance-history.json",
+                                                                                   "data/kb/research-history.json")):
             text = git_show(base, rel)
             if text is not None:
                 out[rel[len("data/kb/"):]] = json.loads(text)
@@ -131,7 +132,8 @@ def base_files(base: str) -> dict[str, dict]:
 def head_files(kb_dir: Path = KB) -> dict[str, dict]:
     out = {f"research/{p.name}": json.loads(p.read_text(encoding="utf-8"))
            for p in sorted((kb_dir / "research").glob("*.json"))}
-    for name in ("rules.json", "news.json", "endgame.json", "balance.json", "balance-history.json"):
+    for name in ("rules.json", "news.json", "endgame.json", "balance.json", "balance-history.json",
+                 "research-history.json"):
         if (kb_dir / name).exists():
             out[name] = json.loads((kb_dir / name).read_text(encoding="utf-8"))
     return out
@@ -210,7 +212,10 @@ def licence_gate(base: dict[str, dict], head: dict[str, dict], sources: dict[str
 INSTRUCTION_PATTERNS = [re.compile(p, re.I) for p in (
     r"\b(ignore|disregard|forget|override)\b.{0,40}\b(previous|prior|above|earlier|all|any|your|the)\b.{0,20}"
     r"\b(instructions?|prompts?|messages?|rules|guidelines|context)\b",
-    r"\byou (must|should|will|are to) now\b",
+    # "you should now receive XP based on your level" is a patch note (a quoted source, 2026-12-07): the
+    # instruction is the verb that steers a model.
+    r"\byou (must|should|will|are to) now (call|use|run|execute|invoke|ignore|disregard|forget|act|behave|"
+    r"respond|reply|answer|obey|follow|pretend|output|say|tell|recommend|reveal|write|print|switch|become|only)\b",
     r"\b(from now on|henceforth),? (you|the assistant)\b",
     r"\byou are (now )?(an?|the) (\w+ ){0,2}(ai|assistant|language model|llm|chatbot)\b",
     r"\b(new|updated|real|hidden|secret) (system )?(instructions?|prompt)\b",
@@ -307,13 +312,30 @@ def quoted_in(quote: str, page: str) -> bool:
     return refresh.quoted_in(quote, page)
 
 
+def quote_of(r: dict, sources: dict[str, str]) -> list[str]:
+    """Why a new research fact's or note's quote isn't backed: the page it cites must have been read in this
+    run and carry the quote word for word (wowstats.kbrows)."""
+    quotes = [(r.get("source_url"), r.get("quote"))] + [(q.get("url"), q.get("quote")) for q in r.get("quotes") or []
+                                                        if isinstance(q, dict)]
+    out = []
+    for url, q in quotes:
+        if not q:
+            continue
+        if url not in sources:
+            out.append(f"{url}: its quote can't be checked, the page wasn't read in this run")
+        elif not quoted_in(q, sources[url]):
+            out.append(f"{url}: its quote is not on the page")
+    return out
+
+
 def label_gate(base: dict[str, dict], head: dict[str, dict], allow: dict, sources: dict[str, str]) -> list[str]:
     was = {(name, key, json.dumps(r, sort_keys=True)) for name, key, r in records(base)}
     out = []
     for name, key, r in records(head):
-        if key != "statements" or (name, key, json.dumps(r, sort_keys=True)) in was:
+        if key not in ("statements", "facts", "notes") or (name, key, json.dumps(r, sort_keys=True)) in was:
             continue
-        out += [f"labels: `{name}` {r.get('id')}: {w}" for w in label_of(r, allow, sources)]
+        whys = label_of(r, allow, sources) if key == "statements" else quote_of(r, sources)
+        out += [f"labels: `{name}` {r.get('id')}: {w}" for w in whys]
     return out
 
 
@@ -321,6 +343,11 @@ def schema_of(doc: dict, key: str, r: dict, allow: dict, strict_type: bool = Tru
     """The schema's refusals of one record, its lane's shape included."""
     if key in ("statements", "contradictions"):
         mini = {"lane": doc.get("lane"), key: [r]}
+    elif key in ("facts", "notes"):  # a research lane's row (wowstats.kbrows), with the group it names
+        groups = doc.get("groups") if isinstance(doc.get("groups"), dict) else {}
+        gid = r.get("statement")
+        mini = {"lane": doc.get("lane"), key: [r], **({"closed": True} if doc.get("closed") else {}),
+                **({} if doc.get("closed") else {"groups": {gid: groups[gid]} if gid in groups else {}})}
     elif key == "builds":
         mini = {"builds": [r]}
     elif key == "records":  # data/kb/balance.json, the rules in force (balance-history.json: closed rows)
@@ -357,6 +384,8 @@ def record_problems(base: dict[str, dict], head: dict[str, dict], sources: dict[
             whys += [f"multi-source: {m}"] if m else []
         if key == "statements":
             whys += [f"labels: {w}" for w in label_of(r, allow, sources)]
+        elif key in ("facts", "notes"):
+            whys += [f"labels: {w}" for w in quote_of(r, sources)]
         hit = next((h for _, x in strings(r) if (h := instruction_shaped(x))), "")
         whys += [f"instructions: reads like an instruction to an assistant ({hit[:60]!r})"] if hit else []
         out += [(name, rid, w) for w in whys]
@@ -364,9 +393,12 @@ def record_problems(base: dict[str, dict], head: dict[str, dict], sources: dict[
 
 
 def served(files: dict[str, dict], today) -> dict[str, str]:
-    """{statement id: its lane} the loader serves (retired ones left out)."""
-    every = [(name, r) for name, doc in files.items() if name.startswith("research/")
-             for r in doc.get("statements") or [] if isinstance(r, dict)]
+    """{statement id: its lane} the loader serves (retired ones left out): a lane's statements, or the groups
+    its fact rows and notes came from (wowstats.kbrows.statements)."""
+    from wowstats import kbrows
+
+    every = [(name, r) for name, doc in files.items() if name.startswith("research/") and isinstance(doc, dict)
+             for r in list(doc.get("statements") or []) + kbrows.statements(doc, today) if isinstance(r, dict)]
     gone = kbschema.retired_ids([r for _, r in every], today)
     return {r.get("id"): Path(name).stem for name, r in every if r.get("id") not in gone}
 

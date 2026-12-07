@@ -176,7 +176,7 @@ def test_a_kept_constant_fades_on_the_recheck(env):
 def test_money_in_copper_gets_a_gold_column(env):
     """2026-11-24: an analysis divided 167210 copper by 1000 and wrote
     "167.2g" for 16g 72s. Every metric counted in copper carries its gold text."""
-    got = call("query_metric", {"metrics": ["quest_money_copper"]})
+    got = call("query_metric", {"metrics": ["quest_money_copper"], "show_sql": True})
     head, first = got["result"].split("\n")[:2]
     cols, cells = head.split("\t"), first.split("\t")
     assert cols[-1] == "quest_money_copper_gold"

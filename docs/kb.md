@@ -17,7 +17,9 @@ The pages show values and actions only. Sources, confidence and
 | File | What |
 |---|---|
 | `data/kb/rules.json` | The rules the code reads by name (`riding.apprentice`, `profession.tiers`, `talents.points`, `instance.entries_per_hour`, `dungeon.forever_new`, `xp.kill_formula`...) |
-| `data/kb/research/<lane>.json` | One research lane: `rules`, `statements`, `contradictions`, `open_questions` |
+| `data/kb/research/<lane>.json` | One research lane: `rules`, `facts` (dated fact rows), `notes`, `groups`, `contradictions`, `open_questions` (see [Research lanes as facts](#research-lanes-as-facts)) |
+| `data/kb/research-history.json` | The research fact rows a newer one closed by naming it in `supersedes`, and the statements the conversion of 7 Dec 2026 retired (`retired`, each with why). Read only by `whats_new` |
+| `data/kb/research-subjects.json` | Names of the subjects only the client's own tables list (SpellName, ItemSet at build 1.60.1.70959): typed id to name |
 | `data/kb/research/classes.json` | The class guides: statements per class with `class`, `topic` and `levels`, and `paths`, one talent pick per level from 10 to 60 per class (each path sourced like a rule, checked against Forever's current trees by `tests/test_classguide.py`). Read by `wowstats/classguide.py` |
 | `data/kb/research/class-meta.json` | The state of the meta per class and spec: statements with `class`, `spec` (a talent tree, "" for the whole class) and `aspect` (summary, standing, stats, gear, enchants with `slot` and `spell_id`, consumables, professions, shift), and `builds`: the tank and healer specs' level-60 talent builds (`ranks` per talent, sourced like a statement, checked against Forever's trees by `tests/test_news.py`). Read by `wowstats/classmeta.py` (the card's paragraph, the full view's adherence, the MCP's `class_meta`) together with the weekly lanes' class statements |
 | `data/kb/sources.json` | The domain allow-list: each domain's type and the highest confidence it can carry |
@@ -86,6 +88,56 @@ announced can't be quoted and carry the first.
 record that fails and lists it in `meta["rules_refused"]`;
 `tests/test_kb_schema.py` fails the build on any. A statement nobody could
 source is an open question: its answer is "unknown".
+
+### Research lanes as facts
+
+Since 7 Dec 2026 a research lane holds dated fact rows, not prose
+statements (`wowstats/kbrows.py`, the format `balance.json` took in #610):
+
+- `facts`: one open row per subject, attribute and applies_to. The subject
+  is a typed id resolved against the client tables (`spell:`, `talent:`,
+  `item:`, `npc:`, `quest:`, `class:<CLASS>[/<spec>]`, `dungeon:`, `raid:`,
+  `raid:announced:<slug>`, `zone:`, `battleground:`,
+  `profession:<id>[/rank:<Rank>]`, `faction:`, `itemset:`, `game:<slug>`);
+  the attribute is from `balance.ATTRIBUTES`; then `old`/`new`, `unit`,
+  `applies_to` (classes, specs, levels, modes, side), `valid_from`,
+  `valid_until`, the source and `quote`, the page's own words (15 at most).
+- `notes`: what has no single value (how to play a spec, a route, a tip):
+  subject, `aspect`, text, source. A fact that couldn't stay one (its quote
+  not found word for word, a second value on an open row's key) is a note
+  with its quote and `from_fact` saying why. Nothing is dropped.
+- `groups`: the statement each row came from, with what the guides select
+  it by (class, spec, topic, aspect, levels, title, slot...).
+  `kbrows.statements()` gives `class_guide`, `class_meta`, the news and
+  dungeon loot one entry per group: its notes' text (a group with no note:
+  its facts' effects); the values stay in its rows, which `kb_get` on the
+  group id lists.
+
+A row closes only when a newer one names it in `supersedes` (or a statement
+names its group): it gets `valid_until` and moves to
+`research-history.json`. Never by a guess from dates.
+
+The analysis brief's start announces `kb_facts`, which `analysis_brief(section="kb_facts")` serves,
+on the character's own subjects (class and spec, the spells and talents it has, the dungeons and
+raids within 5 levels, its professions, the game rules), filtered by applies_to (`kbrows.block`):
+
+- the classes and game-rules lanes' rows whole, by statement (`[statement id, subject, since,
+  [[n, attribute, value, unit]]]`; a row's id is `<statement id>:<n>`);
+- the other lanes' subjects as an index by kind (`{kind: [[id, name, attributes, rows]]}`).
+  `kb_get(subject="dungeon:1583")` reads one subject's open facts and notes with their quotes,
+  in pages of 25,000 characters.
+
+A boss or an item reached only through its dungeon, and the other lanes' rows on a game system,
+stay out of the brief; the dungeons tool and kb_search serve them. On the demo characters, a whole
+run is 138,799-149,267 bytes (the block alone: 25-35 KB). A run warns past 175,000 bytes and
+fails past 200,000 (tests/analysis/test_lanes.py).
+
+The conversion (7 Dec 2026) ran the KB passes' model once per statement and
+kept a fact only when code found its quote word for word on a fetched source
+page or in a stored source quote; 6,900 facts and 2,651 notes. A sample of 60
+graded against its quotes: 58 correct. 36 statements retired, Wowhead or
+JudgeHype their only source (#596). The bot writes the same format since
+(`tools/kb/researchfacts.py`, folded by the lifecycle).
 
 ### Contradictions stay explicit
 
@@ -799,6 +851,15 @@ open one that names none is refused and listed in the PR body. The gates check b
 lanes: the subject resolves, the attribute is in the vocabulary, the quote is there (15 words at
 most). A change the model missed is one edit: a row with its source and quote.
 
+Research statements go the same way (`tools/kb/researchfacts.py`). A pass may propose a `facts` part on a
+statement; code keeps a fact only when its subject resolves against the tables here, its attribute and unit
+are in the vocabulary and its quote (15 words at most) is on the page word for word. The fold makes one group
+and one note per statement, plus a row per kept fact; a fact that can't stay one is a note with `from_fact`;
+a new value on an open row's key with no `supersedes` is refused, listed in the PR body and kept as a note. A
+statement's `supersedes` closes every fact of the group it names into `research-history.json`. The old step
+that merged near-duplicate statements is gone: one open row per key does that job. At re-verification a fact
+whose quote is still on its page holds with no model call.
+
 ### What players are saying (Community)
 
 The same run writes `data/kb/community.json` (`tools/kb/community.py`): the
@@ -927,9 +988,11 @@ sentence-transformers' run of the same revision on 200 texts
 document the KB loads is embedded except the rows that only name a thing
 (items, NPCs, quests, recipes, vendors, client-table rows:
 `kb.UNEMBEDDED_KINDS`), so a new kind of statement is covered as it lands.
+A research lane's facts and notes are indexed one document each (`kb-fact`,
+`kb-note`), ranked with the statements.
 The vectors are computed once per KB rebuild (`tools/kb/embed.py`, the
 `kb-embeddings` export, daily) into `data/kb-embeddings.bin`, about 3 MB,
-keyed by the text embedded: a text already there keeps its vector and only
+keyed by the text embedded (about 9 MB since the lanes became facts): a text already there keeps its vector and only
 new ones are embedded, so the file is the same bytes on any machine. A
 search embeds the query alone (about 2 ms) and fuses BM25's first 50 with the
 50 closest documents by reciprocal rank (k=60); the exact-title row first and
@@ -941,6 +1004,8 @@ On the gold set of 2026-12-07 (the 43 in-KB facts of
 `tools/answer_review/kb_recall.yaml` and 45 demo-validation questions,
 `tests/data/kb_hybrid_gold.json`), recall@8 went from 69 to 76 of 88, with no
 fact lost; `tests/test_kb_hybrid.py` keeps hybrid at or above BM25.
+After the lanes became fact rows (same day, the gold rows mapped to the rows
+of their statements): BM25 64, hybrid 72 of 88; the exam set (`kb_recall.yaml`) 41 of 43 by BM25.
 
 ### What the MCP sends
 

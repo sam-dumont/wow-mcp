@@ -68,8 +68,8 @@ RIDING = "762"  # SkillLine
 # Search ranks by kind before bm25 (docs/design/coaching.md, section 6): a sourced statement, rule or guide
 # answers a topic; an item, NPC or quest row whose name holds the same words only names a thing. Open questions
 # sit between: they say what the KB doesn't know yet. A row whose title is the query still comes first.
-STATEMENT_KINDS = ("static-rule", "kb-statement", "kb-contradiction", "kb-build", "polestar-guide", "polestar-dungeon",
-                   "note", "research", "research-statement", "rule")
+STATEMENT_KINDS = ("static-rule", "kb-statement", "kb-fact", "kb-note", "kb-contradiction", "kb-build",
+                   "polestar-guide", "polestar-dungeon", "note", "research", "research-statement", "rule")
 _KIND_TIER = ("(CASE WHEN d.kind IN (" + ",".join(f"'{k}'" for k in STATEMENT_KINDS) + ") THEN 0 "
               "WHEN d.kind = 'kb-open-question' THEN 1 ELSE 2 END)")
 # The rows that only name a thing (bulk reference and game tables): bm25 finds them by name, they are not
@@ -515,6 +515,13 @@ class KB:
                                             "source": r[4], "date": r[5], "label": r[6], "url": r[7],
                                             "source_type": r[8], "confidence": r[9], "scope": r[10],
                                             "last_verified": r[11]}, r[12]))
+                elif (g := (self.meta.get("groups") or {}).get(str(i))):
+                    # A research group (the statement the guides cite): its text and its rows' ids.
+                    out.append({"id": g["id"], "kind": "kb-group", "title": f"{g['lane']} {g.get('title') or ''}"
+                                .strip(), "body": g["text"][:cap], "rows": g["rows"], "source": g["source_url"],
+                                "date": g["date"], "url": g["source_url"], "source_type": g["source_type"],
+                                "confidence": g["confidence"], "scope": g["scope"],
+                                "last_verified": g["last_verified"]})
                 else:
                     out.append({"id": str(i), "missing": True})
         return out
@@ -662,7 +669,7 @@ def load_rules(paths: list[Path], allow: dict | None = None) -> tuple[dict, list
 
 
 def research_records(allow: dict | None = None) -> tuple[list[dict], list[str]]:
-    """The research lanes' statements, contradictions and open questions
+    """The research lanes' fact rows and notes (row_docs), contradictions and open questions
     (data/kb/research/*.json, tools/kb/import_lane.py) as KB documents, each
     with its sources and last_verified; a record that fails the schema is
     left out, and said so."""
@@ -690,6 +697,7 @@ def research_records(allow: dict | None = None) -> tuple[list[dict], list[str]]:
     gone = kbschema.retired_ids([r for _, f in files for r in f.get("statements") or []], today)
     for p, f in files:
         lane = f.get("lane") or p.stem
+        docs += row_docs(lane, f, allow, today, bad, p.name)
         for key, kind in (("statements", "kb-statement"), ("contradictions", "kb-contradiction")):
             for r in f.get(key) or []:
                 if r.get("id") in gone:
@@ -731,10 +739,76 @@ def research_records(allow: dict | None = None) -> tuple[list[dict], list[str]]:
     return docs, bad
 
 
-# The research files' record collections and the kind each is indexed as; `rules` go through load_rules.
+# The research files' record collections and the kind each is indexed as; `rules` go through load_rules,
+# `groups` are what kb_get answers for a group's id (research_groups), never a search hit of their own.
 # tests/test_kb_index_whole.py fails on a collection named in no list here.
-RESEARCH_COLLECTIONS = {"statements": "kb-statement", "contradictions": "kb-contradiction", "builds": "kb-build",
-                        "paths": "kb-build", "open_questions": "kb-open-question", "rules": "static-rule"}
+RESEARCH_COLLECTIONS = {"statements": "kb-statement", "facts": "kb-fact", "notes": "kb-note",
+                        "contradictions": "kb-contradiction", "builds": "kb-build", "paths": "kb-build",
+                        "open_questions": "kb-open-question", "rules": "static-rule", "groups": "kb-group"}
+
+
+def _who(a: dict) -> str:
+    """Who a row is for, in words: "" for everyone at every level."""
+    parts = [", ".join(a.get("specs") or []), ", ".join(c.title() for c in a.get("classes") or [])]
+    lv = a.get("levels")
+    parts.append(f"levels {lv[0]}-{lv[1]}" if lv else "")
+    modes = a.get("modes") or []
+    parts.append(f"{modes[0]} only" if len(modes) == 1 else "")
+    parts.append(a.get("side") or "")
+    return " ".join(x for x in parts if x)
+
+
+def row_docs(lane: str, f: dict, allow: dict, today, bad: list, fname: str) -> list[dict]:
+    """A research lane's fact rows and notes (wowstats.kbrows) as KB documents: a fact's subject, attribute,
+    value, who it is for, since when and the source's own words; a note's subject and text. A row of a group
+    past its `expires`, or one a newer row names in `supersedes`, is left out until the weekly job removes it."""
+    from wowstats import kbrows
+
+    from . import kbschema
+
+    groups = f.get("groups") if isinstance(f.get("groups"), dict) else {}
+    rows = [r for r in f.get("facts") or [] if isinstance(r, dict)]
+    gone = {r["supersedes"] for r in rows if r.get("supersedes")}
+    out = []
+    for kind, key in (("kb-fact", "facts"), ("kb-note", "notes")):
+        for r in f.get(key) or []:
+            if not isinstance(r, dict) or r.get("id") in gone or r.get("valid_until") \
+                    or kbschema.expired(groups.get(r.get("statement")) or {}, today):
+                continue
+            errs = kbrows.fact_problems(r, allow) if kind == "kb-fact" else kbrows.note_problems(r, allow)
+            if errs:
+                bad.append(f"{fname}: {r.get('id')}: {'; '.join(errs)}")
+                continue
+            name = kbrows.subject_name(r["subject"])
+            g = groups.get(r.get("statement")) or {}
+            who = _who(r.get("applies_to") or {})
+            if kind == "kb-fact":
+                value = r["effect"] if r["attribute"] == "effect" else \
+                    f"{r['old']} -> {r['new']}" if r.get("old") not in (None, "") else r.get("new")
+                unit = f" {r['unit']}" if r.get("unit") else ""
+                body = (f"{name}: {r['effect']}. {r['attribute'].replace('_', ' ')}: {value}{unit}"
+                        f"{f' ({who})' if who else ''}. In force since {r['valid_from']}. "
+                        f"The source says: \"{r['quote']}\"")
+                title = f"{lane} {name} {r['attribute'].replace('_', ' ')}"
+                src = {**r, "sources": [{"url": r["source_url"], "quote": r["quote"]}]}
+            else:
+                body = f"{name}: {r['text']}" + (f" ({who})" if who else "")
+                title = f"{lane} {g.get('title') or name}"
+                src = r
+            fact = fact_of(src, allow)
+            out.append({"id": r["id"], "kind": kind, "title": title, "body": body, "source": r["source_url"],
+                        "date": r.get("valid_from") or r["date"], "label": fact["label"], "url": r["source_url"],
+                        "source_type": r["source_type"], "confidence": fact["confidence"], "scope": r["scope"],
+                        "last_verified": r["last_verified"], "lane": lane, "fact": fact})
+    return out
+
+
+def research_groups() -> dict[str, dict]:
+    """{group id: the group as the guides read it (wowstats.kbrows.statements), with its lane}: kb_get's answer
+    for a statement id the guides and gear fit cite."""
+    from wowstats import kbrows
+
+    return {g["id"]: {**g, "lane": lane} for lane, doc in kbrows.lanes().items() for g in kbrows.statements(doc)}
 
 
 def open_question_id(lane: str, i: int, q: dict) -> str:
@@ -874,12 +948,14 @@ def research_summary() -> dict:
             # another lane or written by a model pass carry no document: they
             # count as statements, never as a nameless "" document.
             docs: dict[str, str] = {}
-            for s in f.get("statements") or []:
+            groups = f.get("groups") if isinstance(f.get("groups"), dict) else {}
+            for s in list(f.get("statements") or []) + list(groups.values()):
                 if s.get("doc"):
                     docs.setdefault(s["doc"], s.get("title") or "")
             out[f.get("lane") or p.stem] = {
                 "title": f.get("title"), "last_verified": f.get("last_verified"),
-                "statements": len(f.get("statements") or []), "rules": len(f.get("rules") or {}),
+                "facts": len(f.get("facts") or []), "notes": len(f.get("notes") or []),
+                "rules": len(f.get("rules") or {}),
                 "contradictions": len(f.get("contradictions") or []),
                 "open_questions": len(f.get("open_questions") or []), "documents": docs}
     return out
@@ -917,13 +993,16 @@ def provenance(d: dict) -> dict:
 
 _RULES: dict = {}
 _SHARED_LOCK = threading.Lock()
+# Its own: build() runs under _SHARED_LOCK and its research rows' dungeon subjects read a static rule
+# (dungeonview.kb_rows); one lock for both waited on itself.
+_STATIC_LOCK = threading.Lock()
 
 
 def static_rules() -> dict:
     """Every sourced rule by name (rules.json and the research rules), loaded
     once per process: the raw records, before their dated periods and
     corroboration (static_rule serves one of them)."""
-    with _SHARED_LOCK:
+    with _STATIC_LOCK:
         if "rules" not in _RULES:
             _RULES["rules"] = load_rules(rules_paths())[0]
         return _RULES["rules"]
@@ -983,6 +1062,7 @@ def build(env: dict | None = None, game: GameTables | None = None) -> KB:
     research, refused = research_records()
     meta["rules"], meta["rules_refused"] = rules, bad + refused
     meta["research"] = research_summary()
+    meta["groups"] = research_groups()
     docs = with_craft_docs(docs) + notes() + rule_docs_of(rules, _allow()) + research_docs() + research
     if game is None:
         from wowstats.upstream import PRODUCT, WAGO_URL, allow

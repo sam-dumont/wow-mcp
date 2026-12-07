@@ -143,8 +143,8 @@ def build(data: Path) -> dict:
     }
     if known := {key: value for key, value in observations.items() if value}:
         out["observations"] = known
-    reviews = [date for path in _research_files(data) for row in _read(path).get("statements") or []
-               if isinstance(date := _get(row, "last_verified"), str) and date]
+    reviews = [date for path in _research_files(data) for key in ("statements", "facts", "notes")
+               for row in _read(path).get(key) or [] if isinstance(date := _get(row, "last_verified"), str) and date]
     if reviews:
         out["kb_statement_reviews"] = {"oldest": min(reviews), "newest": max(reviews)}
     return out

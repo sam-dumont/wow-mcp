@@ -43,8 +43,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import balancechange  # noqa: E402
 import mechanics  # noqa: E402
+import researchfacts  # noqa: E402
 
 import web  # noqa: E402
+from wowstats import kbrows  # noqa: E402
 from wowstats.analysis import kbfacts, kbschema, verbatim  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -114,6 +116,9 @@ _numeric["required"].extend(mechanics.PROPERTIES)
 SYSTEM += balancechange.PROMPT
 _numeric["properties"].update(balancechange.PROPERTIES)
 _numeric["required"].extend(balancechange.PROPERTIES)
+SYSTEM += researchfacts.PROMPT
+_numeric["properties"].update(researchfacts.PROPERTIES)
+_numeric["required"].extend(researchfacts.PROPERTIES)
 
 
 REWORD_SYSTEM = """You rewrite knowledge-base statements about World of Warcraft: Forever that repeat their \
@@ -206,7 +211,7 @@ def official_statements() -> list[dict]:
     out = []
     for path in sorted((KB / "research").glob("*.json")):
         doc = json.loads(path.read_text(encoding="utf-8"))
-        for s in doc.get("statements") or []:
+        for s in kbrows.statements(doc):  # the groups, as the guides read them
             if any(kbschema.source_type(u, allow) == "official" for u in kbschema.urls(s)):
                 out.append({"id": s["id"], "text": s["text"][:400], "source_url": s["source_url"]})
     rules = json.loads((KB / "rules.json").read_text(encoding="utf-8"))["rules"]
@@ -346,6 +351,7 @@ def to_records(props: list[dict], page_url: str, page_key: str, allow: dict, day
         else:
             mechanics.attach(rec, p, evidence)
             balancechange.attach(rec, p, evidence)
+            researchfacts.attach(rec, p, evidence)
             kept.append(rec)
     return kept, refused
 
