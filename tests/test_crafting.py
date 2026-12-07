@@ -6,7 +6,7 @@ Shadoweave Pants (10002, recipe 12052), Stylish Red Shirt (3866)."""
 
 import pytest
 
-from wowstats import ahsource, crafting
+from wowstats import ahsource, crafting, favor
 from wowstats import gear as gearmod
 
 TAILORING = 197
@@ -385,3 +385,41 @@ def test_a_recipe_only_a_specialisation_learns_names_it():
     ask = lambda **q: [{"item_id": made, "last_record_t": 1.0}]  # noqa: E731
     assert state.specialisation(ask, line)["spell"] == spec
     assert state.specialisation(lambda **q: [], line) is None
+
+
+# Merchant's Favor (issue 618): Pattern: Mageweave Reagent Bag (254036, recipe 1257443, 60 Favor; neither the
+# client nor ForeverDB gives its standing), Waylaid Crate: Apprentice Textiles (248684: 40 Linen Cloth 2589 or
+# 20 Light Leather 2318).
+ACA = 2586
+BAG = 1257443
+
+
+def test_a_favor_pattern_says_its_standing_isnt_known_beside_yours_and_the_crates_you_can_fill():
+    w = who(ranks={TAILORING: 200}, caps={TAILORING: 225}, reps={ACA: (5, 4200)},
+            held={"bags": {2318: 20}, "bank": {}}, ids={2318})
+    p = crafting.plan({"profession": "Tailoring", "spell_id": BAG}, None, w)
+    sel = p["recipe"]["selected"]
+    assert sel["kind"] == "currency_vendor" and sel["price"] == "60 Merchant's Favor"
+    assert sel["standing_words"] == "Azeroth Commerce Authority: standing not known; you are Friendly 1,200/6,000"
+    assert "Mivin Shadowweave" in p["action"] and "Waylaid Crate: Apprentice Textiles (20 Light Leather)" in p["action"]
+    assert "since 2026-11-09" in p["action"] and "standing not known" in crafting.brief(p)["blocker"]
+    assert crafting.recipe_state(TAILORING, BAG, who(reps=None))["selected"]["standing_words"].endswith("not known")
+
+
+def test_a_camp_standing_foreverdb_gives_is_checked_against_yours():
+    """ForeverDB's `rank`: the Advertising License Application (270888) needs Honored."""
+    g = favor.gate(270888, "Alliance")
+    chk = favor.check({ACA: (5, 4200)}, g["faction_id"], g["standing"])
+    assert favor.words(g, chk) == "needs Honored with Azeroth Commerce Authority; you are Friendly 1,200/6,000"
+    assert chk["met"] is False and chk["rep_to_go"] == 4800
+
+
+def test_a_classic_gate_held_is_no_block():
+    gates, teaches = crafting.reference()["pattern_gates"], crafting.reference()["patterns"]
+    item = next(k for k in gates if len(crafting.reference()["_teaches"][teaches[k][0]]) == 1)
+    faction, standing = gates[item]
+    spell = teaches[item][0]
+    line = crafting.recipe(spell)["p"]
+    exalted = crafting.Who(ranks={line: 300}, known={line: set()}, side="Horde", reps={faction: (8, 42000)})
+    w = next(x for x in crafting.recipe_state(line, spell, exalted)["where"] if x.get("reputation"))
+    assert w["standing"]["met"] and "you are Exalted" in w["standing_words"]

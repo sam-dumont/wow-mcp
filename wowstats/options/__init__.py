@@ -33,7 +33,7 @@ import math
 from dataclasses import dataclass, field
 from datetime import date
 
-from wowstats import crafting, travel
+from wowstats import crafting, favor, travel
 from wowstats.state import STANDINGS, _points_to
 
 from .formula import num, val
@@ -351,8 +351,11 @@ def _recipe_option(inp: Inputs, p: dict, line: int, rank: int, reach: dict, spel
             if v.get("copper") is not None:
                 cost["pattern_copper"] = num(v["copper"], src=travel.SRC_VENDOR)
             if v.get("needs"):
-                prereqs.append({"what": f"{v['needs']['faction']} {v['needs']['standing']}", "met": None,
-                                "rep": v["needs"]})
+                chk = favor.check(who.reps, v["needs"]["faction_id"], v["needs"]["standing"]) \
+                    if v["needs"].get("faction_id") else {"met": None}
+                prereqs.append({"what": f"{v['needs']['faction']} {v['needs']['standing']}", "met": chk["met"],
+                                "rep": v["needs"], **({"you": chk["you_text"]} if chk.get("you_text") else {}),
+                                **({"rep_to_go": chk["rep_to_go"]} if chk.get("rep_to_go") else {})})
             npc = (travel.reference().get("npcs") or {}).get(str(v.get("npc_id"))) or {}
             if npc.get("map") is not None:
                 o["travel"] = leg(inp, npc["map"], npc.get("x"), npc.get("y"))
@@ -362,6 +365,15 @@ def _recipe_option(inp: Inputs, p: dict, line: int, rank: int, reach: dict, spel
             o["learn_from"] = sel.get("kind")
             if sel.get("copper") is not None:
                 cost["learn_copper"] = num(int(sel["copper"]), src=sel.get("source") or "craft-reference")
+        elif sel.get("kind") == "currency_vendor":
+            # A Merchant's Favor camp: the price is Favor, the standing the camp's (wowstats.favor).
+            o["learn_from"] = f"currency_vendor: {sel.get('npc')} for {sel.get('price')}"
+            if sel.get("standing_words"):
+                chk = sel.get("standing") or {}
+                prereqs.append({"what": sel["standing_words"], "met": chk.get("met"),
+                                **({"rep_to_go": chk["rep_to_go"]} if chk.get("rep_to_go") else {}),
+                                **({"path": sp["text"]} if (sp := crafting.standing_path(st, who)) and sp.get("text")
+                                   else {})})
         else:
             o["learn_from"] = f"{sel.get('kind') or 'unknown'}: no vendor in the data"
     if cd:

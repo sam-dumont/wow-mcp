@@ -49,6 +49,9 @@ guide and don't write SQL for it.
 3. For resale, profitable skill-ups or recovering material costs, call `professions` with
    `compare_sales: true`, the profession and the requested target. Compare known recipes and recipes
    to learn. Quote the one-time acquisition cost separately, including any Merchant's Favor.
+   A pattern behind a standing carries standing_words ("needs Honored with Azeroth Commerce Authority;
+   you are Friendly 1,200/6,000", or "standing not known"): say it as given, and the plan's action for the way
+   there (crates the character can fill, dungeon drops). A standing not held means the pattern isn't to hand.
    A sale is at `median_unit_copper` (the median daily price, one-day dips and spikes left out), less the
    house's cut and `deposit_copper`; the auction house takes `ah_can_take`, a vendor the rest at
    `vendor_unit_copper`. `margin_after_cut_copper` values every direct reagent. `cash_for_materials_copper` is the shopping bill after using held stacks.

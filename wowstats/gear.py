@@ -3134,11 +3134,13 @@ def pair_why(bis: dict | None, pick: dict | None, level: int) -> dict | None:
     is worn (the BiS row then says what it would take)."""
     if not bis or bis.get("worn") or pick is None:
         return None
-    # A craft whose pattern sits behind a reputation (crafting.pattern_gate) is
-    # no reach until that standing is had (Plans: Blackfury, 2026-12-07).
+    # A craft whose pattern sits behind a reputation (crafting.pattern_gate, a
+    # Favor camp's) is no reach until that standing is had (Plans: Blackfury,
+    # 2026-12-07); a standing held (wowstats.favor.check) is no block.
     def gated_pattern(s: dict) -> bool:
         rs = (s.get("plan") or {}).get("recipe")
-        return isinstance(rs, dict) and bool((rs.get("selected") or {}).get("reputation"))
+        sel = (rs.get("selected") or {}) if isinstance(rs, dict) else {}
+        return bool(sel.get("reputation")) and (sel.get("standing") or {}).get("met") is not True
 
     srcs = bis.get("sources") or ()
     craft_plan = bool(srcs) and all(s.get("kind") == "craft" and not s.get("can_make") and gated_pattern(s)

@@ -1,12 +1,12 @@
 {
   "_notice": [
-    "-- Data: ForeverDB.net (https://foreverdb.net), build 1.60.1.71139. Reuse requires this credit: see NOTICE.txt (GPL-3.0 section 7(b)).",
+    "-- Data: ForeverDB.net (https://foreverdb.net), build 1.60.1.71309. Reuse requires this credit: see NOTICE.txt (GPL-3.0 section 7(b)).",
     "Data from ForeverDB.net (https://foreverdb.net)"
   ],
-  "version": "2026-12-04.e3082bd1",
-  "build": "1.60.1.71139",
-  "sha256": "87406d3fa9db0c27891488b365f322713d627d7fd7ce3cc45e0d509b6316f376",
-  "source": "https://foreverdb.net/downloads/addon-data/Favor.lua?v=87406d3fa9",
+  "version": "2026-12-06.694c8b75",
+  "build": "1.60.1.71309",
+  "sha256": "e725cc9003976cc3c688927e79c09999bdfcc9d88fb6096bc5d10d56db76b4d5",
+  "source": "https://foreverdb.net/downloads/addon-data/Favor.lua?v=e725cc9003",
   "vendors": [
     {
       "npc": "Apothecary Durelle",
@@ -772,5 +772,608 @@
         "254118": 90
       }
     }
-  ]
+  ],
+  "factions": {
+    "Alliance": {
+      "id": 2586,
+      "name": "Azeroth Commerce Authority"
+    },
+    "Horde": {
+      "id": 2587,
+      "name": "Durotar Supply and Logistics"
+    }
+  },
+  "standings": {
+    "source": "ForeverDB addon Favor.lua rank",
+    "kind": "foreverdb",
+    "note": "The standing ForeverDB gives per offered item; a pattern missing here: not known (the client gates none). Further reading, no values copied: https://www.wow-professions.com/forever/merchants-favor-durotar-supply-azeroth-commerce",
+    "further_reading": "https://www.wow-professions.com/forever/merchants-favor-durotar-supply-azeroth-commerce",
+    "items": {
+      "262765": "Exalted",
+      "270888": "Honored"
+    }
+  },
+  "crates": {
+    "source": "ForeverDB's addon data (the Forever client's items)",
+    "note": "Fill a crate with any one of its bundles [item, count]. The Favor and reputation per crate aren't in ForeverDB's data.",
+    "items": [
+      {
+        "item": 248682,
+        "level": 10,
+        "bundles": [
+          [
+            2447,
+            20
+          ],
+          [
+            765,
+            20
+          ],
+          [
+            2449,
+            10
+          ],
+          [
+            785,
+            10
+          ],
+          [
+            2450,
+            10
+          ]
+        ]
+      },
+      {
+        "item": 248683,
+        "level": 10,
+        "bundles": [
+          [
+            2770,
+            20
+          ],
+          [
+            2771,
+            20
+          ]
+        ]
+      },
+      {
+        "item": 248684,
+        "level": 10,
+        "bundles": [
+          [
+            2589,
+            40
+          ],
+          [
+            2318,
+            20
+          ]
+        ]
+      },
+      {
+        "item": 248685,
+        "level": 10,
+        "bundles": [
+          [
+            10940,
+            20
+          ],
+          [
+            10939,
+            4
+          ],
+          [
+            10978,
+            6
+          ],
+          [
+            11084,
+            2
+          ]
+        ]
+      },
+      {
+        "item": 248686,
+        "level": 10,
+        "bundles": [
+          [
+            3820,
+            10
+          ],
+          [
+            2453,
+            10
+          ],
+          [
+            3355,
+            10
+          ],
+          [
+            3369,
+            10
+          ],
+          [
+            3356,
+            10
+          ]
+        ]
+      },
+      {
+        "item": 248687,
+        "level": 10,
+        "bundles": [
+          [
+            2775,
+            10
+          ],
+          [
+            2772,
+            20
+          ]
+        ]
+      },
+      {
+        "item": 248688,
+        "level": 10,
+        "bundles": [
+          [
+            2592,
+            20
+          ],
+          [
+            4306,
+            40
+          ],
+          [
+            2319,
+            20
+          ]
+        ]
+      },
+      {
+        "item": 248689,
+        "level": 10,
+        "bundles": [
+          [
+            11083,
+            20
+          ],
+          [
+            11082,
+            4
+          ],
+          [
+            11138,
+            6
+          ],
+          [
+            11139,
+            2
+          ]
+        ]
+      },
+      {
+        "item": 248702,
+        "level": 10,
+        "bundles": [
+          [
+            4231,
+            2
+          ],
+          [
+            2996,
+            20
+          ]
+        ]
+      },
+      {
+        "item": 248703,
+        "level": 10,
+        "bundles": [
+          [
+            2840,
+            20
+          ],
+          [
+            3576,
+            20
+          ],
+          [
+            2841,
+            10
+          ]
+        ]
+      },
+      {
+        "item": 248704,
+        "level": 10,
+        "bundles": [
+          [
+            4359,
+            16
+          ],
+          [
+            4361,
+            16
+          ],
+          [
+            4363,
+            4
+          ]
+        ]
+      },
+      {
+        "item": 248705,
+        "level": 10,
+        "bundles": [
+          [
+            2997,
+            6
+          ],
+          [
+            4305,
+            10
+          ],
+          [
+            4233,
+            2
+          ]
+        ]
+      },
+      {
+        "item": 248706,
+        "level": 10,
+        "bundles": [
+          [
+            2842,
+            10
+          ],
+          [
+            3575,
+            20
+          ]
+        ]
+      },
+      {
+        "item": 248707,
+        "level": 10,
+        "bundles": [
+          [
+            4371,
+            8
+          ],
+          [
+            4375,
+            7
+          ],
+          [
+            4382,
+            4
+          ],
+          [
+            10558,
+            45
+          ]
+        ]
+      },
+      {
+        "item": 248690,
+        "level": 20,
+        "bundles": [
+          [
+            3357,
+            20
+          ],
+          [
+            3818,
+            10
+          ],
+          [
+            3821,
+            10
+          ],
+          [
+            3358,
+            10
+          ]
+        ]
+      },
+      {
+        "item": 248691,
+        "level": 20,
+        "bundles": [
+          [
+            3819,
+            10
+          ],
+          [
+            4625,
+            10
+          ],
+          [
+            8831,
+            20
+          ],
+          [
+            8836,
+            10
+          ]
+        ]
+      },
+      {
+        "item": 248692,
+        "level": 20,
+        "bundles": [
+          [
+            2776,
+            10
+          ],
+          [
+            3858,
+            20
+          ]
+        ]
+      },
+      {
+        "item": 248693,
+        "level": 20,
+        "bundles": [
+          [
+            4338,
+            40
+          ],
+          [
+            4234,
+            20
+          ]
+        ]
+      },
+      {
+        "item": 248694,
+        "level": 20,
+        "bundles": [
+          [
+            11137,
+            20
+          ],
+          [
+            11135,
+            4
+          ],
+          [
+            11177,
+            6
+          ],
+          [
+            11178,
+            2
+          ]
+        ]
+      },
+      {
+        "item": 248708,
+        "level": 20,
+        "bundles": [
+          [
+            4339,
+            8
+          ],
+          [
+            4236,
+            2
+          ]
+        ]
+      },
+      {
+        "item": 248709,
+        "level": 20,
+        "bundles": [
+          [
+            3860,
+            20
+          ],
+          [
+            3859,
+            15
+          ],
+          [
+            3577,
+            10
+          ]
+        ]
+      },
+      {
+        "item": 248710,
+        "level": 20,
+        "bundles": [
+          [
+            4387,
+            8
+          ],
+          [
+            10559,
+            5
+          ],
+          [
+            10560,
+            12
+          ],
+          [
+            10561,
+            5
+          ]
+        ]
+      },
+      {
+        "item": 248695,
+        "level": 35,
+        "bundles": [
+          [
+            13464,
+            10
+          ],
+          [
+            8838,
+            20
+          ],
+          [
+            8839,
+            10
+          ],
+          [
+            8845,
+            10
+          ],
+          [
+            8846,
+            10
+          ]
+        ]
+      },
+      {
+        "item": 248696,
+        "level": 35,
+        "bundles": [
+          [
+            13463,
+            20
+          ],
+          [
+            13465,
+            20
+          ],
+          [
+            13466,
+            20
+          ],
+          [
+            13467,
+            20
+          ]
+        ]
+      },
+      {
+        "item": 248697,
+        "level": 35,
+        "bundles": [
+          [
+            7911,
+            10
+          ],
+          [
+            10620,
+            20
+          ],
+          [
+            11370,
+            20
+          ]
+        ]
+      },
+      {
+        "item": 248698,
+        "level": 35,
+        "bundles": [
+          [
+            14047,
+            40
+          ],
+          [
+            4304,
+            20
+          ],
+          [
+            8170,
+            20
+          ]
+        ]
+      },
+      {
+        "item": 248699,
+        "level": 35,
+        "bundles": [
+          [
+            11176,
+            20
+          ],
+          [
+            11175,
+            4
+          ],
+          [
+            14343,
+            6
+          ],
+          [
+            14344,
+            2
+          ]
+        ]
+      },
+      {
+        "item": 248711,
+        "level": 35,
+        "bundles": [
+          [
+            14048,
+            8
+          ],
+          [
+            8172,
+            2
+          ]
+        ]
+      },
+      {
+        "item": 248712,
+        "level": 35,
+        "bundles": [
+          [
+            11371,
+            2
+          ],
+          [
+            6037,
+            10
+          ],
+          [
+            12359,
+            20
+          ]
+        ]
+      },
+      {
+        "item": 248713,
+        "level": 35,
+        "bundles": [
+          [
+            15994,
+            5
+          ],
+          [
+            18631,
+            5
+          ],
+          [
+            16000,
+            2
+          ]
+        ]
+      }
+    ]
+  },
+  "turn_ins": {
+    "crate": {
+      "source": "ForeverDB addon Favor.lua",
+      "kind": "foreverdb",
+      "quote": "Hand the sealed crate to your faction's trade representative: For Merchant's Favor and reputation with %s."
+    },
+    "dungeon_drops": {
+      "since": "2026-11-09",
+      "source": "https://worldofwarcraft.blizzard.com/en-gb/news/24315281",
+      "kind": "official",
+      "quote": "Fixed a bug that prevented Waylaid Crates and Craftsman's Writs from dropping inside dungeons."
+    }
+  }
 }
