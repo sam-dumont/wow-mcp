@@ -264,6 +264,8 @@ def t_query_metric(ctx: T.Ctx, args: dict) -> dict:
         return {"error": out["error"]}
     if "error" in out:  # an unknown metric, a bad filter: the call failed, so it says so (isError)
         raise T.ToolError(out["error"])
+    if not args.get("show_sql"):  # the SQL on request: 2 KB a call nobody reads in a lane (propose_finding re-runs it)
+        out = {k: v for k, v in out.items() if k not in ("sql", "params")}
     return {**out, "coverage": T.coverage_for(ctx, out["char"])}
 
 
@@ -482,8 +484,9 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
     T.Tool("query_metric", "Query a metric",
            "Named metrics (list_metrics) grouped by dimensions, filtered, cut by a time grain: the server "
            "compiles the question from the declared model and runs it read-only on the character's data. "
-           "Returns the rows, the SQL with its bound parameters (values never go into the SQL) and each "
-           "metric's definition and caveats. propose_finding takes the same call as evidence (metric_query).",
+           "Returns the rows and each metric's definition and caveats; with show_sql, the SQL and its "
+           "bound parameters too (values never go into the SQL). propose_finding takes the same call as "
+           "evidence (metric_query).",
            S({"char": CHAR,
               "metrics": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 8,
                           "description": "Metric names from list_metrics, e.g. [\"played_s\", \"online_s\"]."},
@@ -499,7 +502,9 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
               "order_by": {"type": "array", "items": {"type": "string"}, "maxItems": 4,
                            "description": "Output names; prefix with - for descending, e.g. [\"-deaths\"]."},
               "limit": {"type": "integer", "minimum": 1, "maximum": 500,
-                        "description": "Rows at most (default 50)."}, "lane": LANE, "run": RUN}, ("char", "metrics")),
+                        "description": "Rows at most (default 50)."},
+              "show_sql": {"type": "boolean", "description": "Also return the compiled SQL and its parameters."},
+              "lane": LANE, "run": RUN}, ("char", "metrics")),
            _guard(t_query_metric), writes="counts", task=True),
     T.Tool("propose_finding", "Propose a finding",
            "Hand one finding to the judge: its evidence is a lane's fact (`fact`: its id; the server fills the "

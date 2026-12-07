@@ -5,31 +5,31 @@
    "id": "D01",
    "q": "raid size and boss count",
    "rows": [
-    "dungeons:dungeons:KB-04:1:1",
-    "dungeons:dungeons:KB-04:1:10",
-    "dungeons:dungeons:KB-04:1:11",
-    "dungeons:dungeons:KB-04:1:2",
-    "dungeons:dungeons:KB-04:1:3",
-    "dungeons:dungeons:KB-04:1:4",
-    "dungeons:dungeons:KB-04:1:5",
-    "dungeons:dungeons:KB-04:1:6",
-    "dungeons:dungeons:KB-04:1:7",
-    "dungeons:dungeons:KB-04:1:8",
-    "dungeons:dungeons:KB-04:1:9",
-    "dungeons:dungeons:KB-04:2:1",
-    "dungeons:dungeons:KB-04:2:2",
-    "dungeons:dungeons:KB-04:2:n1",
-    "dungeons:dungeons:KB-04:2:n2"
+    "dungeons:KB-04:1:1",
+    "dungeons:KB-04:1:10",
+    "dungeons:KB-04:1:11",
+    "dungeons:KB-04:1:2",
+    "dungeons:KB-04:1:3",
+    "dungeons:KB-04:1:4",
+    "dungeons:KB-04:1:5",
+    "dungeons:KB-04:1:6",
+    "dungeons:KB-04:1:7",
+    "dungeons:KB-04:1:8",
+    "dungeons:KB-04:1:9",
+    "dungeons:KB-04:2:1",
+    "dungeons:KB-04:2:2",
+    "dungeons:KB-04:2:n1",
+    "dungeons:KB-04:2:n2"
    ]
   },
   {
    "id": "D02",
    "q": "which raid needs an attunement",
    "rows": [
-    "dungeons:dungeons:KB-04:2:1",
-    "dungeons:dungeons:KB-04:2:2",
-    "dungeons:dungeons:KB-04:2:n1",
-    "dungeons:dungeons:KB-04:2:n2",
+    "dungeons:KB-04:2:1",
+    "dungeons:KB-04:2:2",
+    "dungeons:KB-04:2:n1",
+    "dungeons:KB-04:2:n2",
     "static-rule:raid.onyxia.attunement"
    ]
   },
@@ -38,17 +38,17 @@
    "q": "where do natural flasks work",
    "rows": [
     "static-rule:consumables.natural_flasks_zone_lock",
-    "raids-endgame:raids-endgame:KB-04:10:1",
-    "raids-endgame:raids-endgame:KB-04:10:2",
-    "raids-endgame:raids-endgame:KB-04:10:3",
-    "raids-endgame:raids-endgame:KB-04:10:4",
-    "raids-endgame:raids-endgame:KB-04:10:n1",
-    "raids-endgame:raids-endgame:KB-14:9:1",
-    "raids-endgame:raids-endgame:KB-14:9:2",
-    "raids-endgame:raids-endgame:KB-14:9:3",
-    "raids-endgame:raids-endgame:KB-14:9:4",
-    "raids-endgame:raids-endgame:KB-14:9:n1",
-    "raids-endgame:raids-endgame:KB-14:9:n2"
+    "raids-endgame:KB-04:10:1",
+    "raids-endgame:KB-04:10:2",
+    "raids-endgame:KB-04:10:3",
+    "raids-endgame:KB-04:10:4",
+    "raids-endgame:KB-04:10:n1",
+    "raids-endgame:KB-14:9:1",
+    "raids-endgame:KB-14:9:2",
+    "raids-endgame:KB-14:9:3",
+    "raids-endgame:KB-14:9:4",
+    "raids-endgame:KB-14:9:n1",
+    "raids-endgame:KB-14:9:n2"
    ]
   },
   {
@@ -56,12 +56,12 @@
    "q": "dual spec cost and level",
    "rows": [
     "static-rule:econ.dual_spec",
-    "economy-professions:economy-professions:ECO-02:9:1",
-    "economy-professions:economy-professions:ECO-02:9:2",
-    "economy-professions:economy-professions:ECO-02:9:n1",
-    "classes:classes:paladin:24:2",
-    "classes:classes:shaman:2:1",
-    "classes:classes:paladin:24:n1"
+    "economy-professions:ECO-02:9:1",
+    "economy-professions:ECO-02:9:2",
+    "economy-professions:ECO-02:9:n1",
+    "classes:paladin:24:2",
+    "classes:shaman:2:1",
+    "classes:paladin:24:n1"
    ]
   },
   {
@@ -69,8 +69,8 @@
    "q": "mining skill for heavy thorium",
    "rows": [
     "static-rule:gather.mining.node_skill",
-    "economy-professions:economy-professions:PRF-01:1:13",
-    "economy-professions:economy-professions:PRF-01:1:n1"
+    "economy-professions:PRF-01:1:13",
+    "economy-professions:PRF-01:1:n1"
    ]
   },
   {
@@ -84,28 +84,28 @@
    "id": "D07",
    "q": "does battle shout affect raid",
    "rows": [
-    "classes:classes:warrior:18:1",
-    "classes:classes:warrior:18:2",
-    "classes:classes:warrior:18:n1",
-    "raids-endgame:raids-endgame:KB-02:15:1",
-    "raids-endgame:raids-endgame:KB-02:15:2",
-    "raids-endgame:raids-endgame:KB-02:15:3",
-    "raids-endgame:raids-endgame:KB-02:15:4",
-    "raids-endgame:raids-endgame:KB-02:15:5",
-    "raids-endgame:raids-endgame:KB-02:15:6",
-    "raids-endgame:raids-endgame:KB-02:15:7",
-    "raids-endgame:raids-endgame:KB-02:15:8"
+    "classes:warrior:18:1",
+    "classes:warrior:18:2",
+    "classes:warrior:18:n1",
+    "raids-endgame:KB-02:15:1",
+    "raids-endgame:KB-02:15:2",
+    "raids-endgame:KB-02:15:3",
+    "raids-endgame:KB-02:15:4",
+    "raids-endgame:KB-02:15:5",
+    "raids-endgame:KB-02:15:6",
+    "raids-endgame:KB-02:15:7",
+    "raids-endgame:KB-02:15:8"
    ]
   },
   {
    "id": "D08",
    "q": "epic mount price",
    "rows": [
-    "economy-professions:economy-professions:ECO-02:4:1",
-    "economy-professions:economy-professions:ECO-02:4:2",
-    "economy-professions:economy-professions:ECO-02:4:3",
-    "economy-professions:economy-professions:ECO-02:4:4",
-    "economy-professions:economy-professions:ECO-02:4:n1",
+    "economy-professions:ECO-02:4:1",
+    "economy-professions:ECO-02:4:2",
+    "economy-professions:ECO-02:4:3",
+    "economy-professions:ECO-02:4:4",
+    "economy-professions:ECO-02:4:n1",
     "static-rule:econ.riding.journeyman"
    ]
   },
@@ -113,15 +113,15 @@
    "id": "D09",
    "q": "shadowfang keep horde quests",
    "rows": [
-    "dungeons:dungeons:KB-23:4:1",
-    "dungeons:dungeons:KB-23:4:2",
-    "dungeons:dungeons:KB-23:4:3",
-    "dungeons:dungeons:KB-23:4:4",
-    "dungeons:dungeons:KB-23:4:5",
-    "dungeons:dungeons:KB-23:4:6",
-    "dungeons:dungeons:KB-23:4:7",
-    "dungeons:dungeons:KB-23:4:8",
-    "dungeons:dungeons:KB-23:4:n1"
+    "dungeons:KB-23:4:1",
+    "dungeons:KB-23:4:2",
+    "dungeons:KB-23:4:3",
+    "dungeons:KB-23:4:4",
+    "dungeons:KB-23:4:5",
+    "dungeons:KB-23:4:6",
+    "dungeons:KB-23:4:7",
+    "dungeons:KB-23:4:8",
+    "dungeons:KB-23:4:n1"
    ]
   },
   {
@@ -139,8 +139,8 @@
     "static-rule:dungeons.min_entry_level",
     "static-rule:dungeon.forever_new",
     "static-rule:dungeon.city_of_dalaran",
-    "dungeons:dungeons:KB-17:1:1",
-    "dungeons:dungeons:KB-18:1:1",
+    "dungeons:KB-17:1:1",
+    "dungeons:KB-18:1:1",
     "dungeons:meta-2026-11-23:guides-44:d1",
     "dungeons:meta-2026-11-23:guides-44:d2",
     "dungeons:meta-2026-11-23:guides-44:d3",
@@ -156,60 +156,60 @@
    "q": "what disenchants into soul dust",
    "rows": [
     "static-rule:econ.disenchant.green",
-    "economy-professions:economy-professions:ECO-06:3:1",
-    "economy-professions:economy-professions:ECO-06:3:10",
-    "economy-professions:economy-professions:ECO-06:3:11",
-    "economy-professions:economy-professions:ECO-06:3:12",
-    "economy-professions:economy-professions:ECO-06:3:13",
-    "economy-professions:economy-professions:ECO-06:3:14",
-    "economy-professions:economy-professions:ECO-06:3:15",
-    "economy-professions:economy-professions:ECO-06:3:16",
-    "economy-professions:economy-professions:ECO-06:3:17",
-    "economy-professions:economy-professions:ECO-06:3:18",
-    "economy-professions:economy-professions:ECO-06:3:19",
-    "economy-professions:economy-professions:ECO-06:3:2",
-    "economy-professions:economy-professions:ECO-06:3:20",
-    "economy-professions:economy-professions:ECO-06:3:21",
-    "economy-professions:economy-professions:ECO-06:3:22",
-    "economy-professions:economy-professions:ECO-06:3:23",
-    "economy-professions:economy-professions:ECO-06:3:3",
-    "economy-professions:economy-professions:ECO-06:3:4",
-    "economy-professions:economy-professions:ECO-06:3:5",
-    "economy-professions:economy-professions:ECO-06:3:6",
-    "economy-professions:economy-professions:ECO-06:3:7",
-    "economy-professions:economy-professions:ECO-06:3:8",
-    "economy-professions:economy-professions:ECO-06:3:9"
+    "economy-professions:ECO-06:3:1",
+    "economy-professions:ECO-06:3:10",
+    "economy-professions:ECO-06:3:11",
+    "economy-professions:ECO-06:3:12",
+    "economy-professions:ECO-06:3:13",
+    "economy-professions:ECO-06:3:14",
+    "economy-professions:ECO-06:3:15",
+    "economy-professions:ECO-06:3:16",
+    "economy-professions:ECO-06:3:17",
+    "economy-professions:ECO-06:3:18",
+    "economy-professions:ECO-06:3:19",
+    "economy-professions:ECO-06:3:2",
+    "economy-professions:ECO-06:3:20",
+    "economy-professions:ECO-06:3:21",
+    "economy-professions:ECO-06:3:22",
+    "economy-professions:ECO-06:3:23",
+    "economy-professions:ECO-06:3:3",
+    "economy-professions:ECO-06:3:4",
+    "economy-professions:ECO-06:3:5",
+    "economy-professions:ECO-06:3:6",
+    "economy-professions:ECO-06:3:7",
+    "economy-professions:ECO-06:3:8",
+    "economy-professions:ECO-06:3:9"
    ]
   },
   {
    "id": "D13",
    "q": "when does shaman get stormstrike",
    "rows": [
-    "classes:classes:shaman:10:20",
-    "classes:classes:shaman:1:1",
-    "classes:classes:shaman:1:2",
-    "classes:classes:shaman:1:n1",
-    "classes:classes:shaman:1:n2",
-    "classes:classes:shaman:4:1",
-    "classes:classes:shaman:4:2",
-    "classes:classes:shaman:4:3",
-    "classes:classes:shaman:4:4",
-    "classes:classes:shaman:4:5",
-    "classes:classes:shaman:4:6",
-    "classes:classes:shaman:4:7",
-    "classes:classes:shaman:4:n1"
+    "classes:shaman:10:20",
+    "classes:shaman:1:1",
+    "classes:shaman:1:2",
+    "classes:shaman:1:n1",
+    "classes:shaman:1:n2",
+    "classes:shaman:4:1",
+    "classes:shaman:4:2",
+    "classes:shaman:4:3",
+    "classes:shaman:4:4",
+    "classes:shaman:4:5",
+    "classes:shaman:4:6",
+    "classes:shaman:4:7",
+    "classes:shaman:4:n1"
    ]
   },
   {
    "id": "D14",
    "q": "enhancement shaman quest weapon",
    "rows": [
-    "classes:classes:shaman:20:1",
-    "classes:classes:shaman:20:2",
-    "classes:classes:shaman:20:3",
-    "classes:classes:shaman:20:4",
-    "classes:classes:shaman:20:n1",
-    "classes:classes:shaman:20:n2"
+    "classes:shaman:20:1",
+    "classes:shaman:20:2",
+    "classes:shaman:20:3",
+    "classes:shaman:20:4",
+    "classes:shaman:20:n1",
+    "classes:shaman:20:n2"
    ]
   },
   {
@@ -226,10 +226,10 @@
    "rows": [
     "static-rule:profession.training_cost",
     "static-rule:professions.tiers",
-    "economy-professions:economy-professions:PRF-00:5:1",
-    "economy-professions:economy-professions:PRF-00:5:2",
-    "economy-professions:economy-professions:PRF-00:5:3",
-    "economy-professions:economy-professions:PRF-00:5:n1"
+    "economy-professions:PRF-00:5:1",
+    "economy-professions:PRF-00:5:2",
+    "economy-professions:PRF-00:5:3",
+    "economy-professions:PRF-00:5:n1"
    ]
   },
   {
@@ -237,34 +237,34 @@
    "q": "herbalism skill for kingsblood",
    "rows": [
     "static-rule:gather.herbalism.node_skill",
-    "economy-professions:economy-professions:PRF-02:1:1",
-    "economy-professions:economy-professions:PRF-02:1:10",
-    "economy-professions:economy-professions:PRF-02:1:11",
-    "economy-professions:economy-professions:PRF-02:1:12",
-    "economy-professions:economy-professions:PRF-02:1:13",
-    "economy-professions:economy-professions:PRF-02:1:14",
-    "economy-professions:economy-professions:PRF-02:1:15",
-    "economy-professions:economy-professions:PRF-02:1:16",
-    "economy-professions:economy-professions:PRF-02:1:17",
-    "economy-professions:economy-professions:PRF-02:1:18",
-    "economy-professions:economy-professions:PRF-02:1:19",
-    "economy-professions:economy-professions:PRF-02:1:2",
-    "economy-professions:economy-professions:PRF-02:1:20",
-    "economy-professions:economy-professions:PRF-02:1:21",
-    "economy-professions:economy-professions:PRF-02:1:22",
-    "economy-professions:economy-professions:PRF-02:1:23",
-    "economy-professions:economy-professions:PRF-02:1:24",
-    "economy-professions:economy-professions:PRF-02:1:25",
-    "economy-professions:economy-professions:PRF-02:1:26",
-    "economy-professions:economy-professions:PRF-02:1:27",
-    "economy-professions:economy-professions:PRF-02:1:28",
-    "economy-professions:economy-professions:PRF-02:1:3",
-    "economy-professions:economy-professions:PRF-02:1:4",
-    "economy-professions:economy-professions:PRF-02:1:5",
-    "economy-professions:economy-professions:PRF-02:1:6",
-    "economy-professions:economy-professions:PRF-02:1:7",
-    "economy-professions:economy-professions:PRF-02:1:8",
-    "economy-professions:economy-professions:PRF-02:1:9"
+    "economy-professions:PRF-02:1:1",
+    "economy-professions:PRF-02:1:10",
+    "economy-professions:PRF-02:1:11",
+    "economy-professions:PRF-02:1:12",
+    "economy-professions:PRF-02:1:13",
+    "economy-professions:PRF-02:1:14",
+    "economy-professions:PRF-02:1:15",
+    "economy-professions:PRF-02:1:16",
+    "economy-professions:PRF-02:1:17",
+    "economy-professions:PRF-02:1:18",
+    "economy-professions:PRF-02:1:19",
+    "economy-professions:PRF-02:1:2",
+    "economy-professions:PRF-02:1:20",
+    "economy-professions:PRF-02:1:21",
+    "economy-professions:PRF-02:1:22",
+    "economy-professions:PRF-02:1:23",
+    "economy-professions:PRF-02:1:24",
+    "economy-professions:PRF-02:1:25",
+    "economy-professions:PRF-02:1:26",
+    "economy-professions:PRF-02:1:27",
+    "economy-professions:PRF-02:1:28",
+    "economy-professions:PRF-02:1:3",
+    "economy-professions:PRF-02:1:4",
+    "economy-professions:PRF-02:1:5",
+    "economy-professions:PRF-02:1:6",
+    "economy-professions:PRF-02:1:7",
+    "economy-professions:PRF-02:1:8",
+    "economy-professions:PRF-02:1:9"
    ]
   },
   {
@@ -273,16 +273,16 @@
    "rows": [
     "static-rule:riding.apprentice",
     "static-rule:econ.riding.apprentice",
-    "economy-professions:economy-professions:ECO-02:2:1",
-    "economy-professions:economy-professions:ECO-02:2:2",
-    "economy-professions:economy-professions:ECO-02:2:3",
-    "economy-professions:economy-professions:ECO-02:2:4",
-    "economy-professions:economy-professions:ECO-02:2:5",
-    "game-rules:game-rules:KB-12:12.2:1",
-    "game-rules:game-rules:KB-12:12.2:2",
-    "game-rules:game-rules:KB-12:12.2:3",
-    "game-rules:game-rules:KB-12:12.2:4",
-    "game-rules:game-rules:KB-12:12.2:d1"
+    "economy-professions:ECO-02:2:1",
+    "economy-professions:ECO-02:2:2",
+    "economy-professions:ECO-02:2:3",
+    "economy-professions:ECO-02:2:4",
+    "economy-professions:ECO-02:2:5",
+    "game-rules:KB-12:12.2:1",
+    "game-rules:KB-12:12.2:2",
+    "game-rules:KB-12:12.2:3",
+    "game-rules:KB-12:12.2:4",
+    "game-rules:KB-12:12.2:d1"
    ]
   },
   {
@@ -291,10 +291,10 @@
    "rows": [
     "static-rule:riding.city_discount",
     "static-rule:econ.riding.apprentice",
-    "economy-professions:economy-professions:ECO-02:18:3",
-    "economy-professions:economy-professions:ECO-02:5:3",
-    "economy-professions:economy-professions:ECO-02:5:d1",
-    "economy-professions:economy-professions:ECO-02:5:n1"
+    "economy-professions:ECO-02:18:3",
+    "economy-professions:ECO-02:5:3",
+    "economy-professions:ECO-02:5:d1",
+    "economy-professions:ECO-02:5:n1"
    ]
   },
   {
@@ -302,19 +302,19 @@
    "q": "how do I earn honor",
    "rows": [
     "static-rule:honor.sources",
-    "pvp:pvp:KB-PVP-08:2:1",
-    "pvp:pvp:KB-PVP-08:2:2"
+    "pvp:KB-PVP-08:2:1",
+    "pvp:KB-PVP-08:2:2"
    ]
   },
   {
    "id": "D21",
    "q": "beast mastery talent order",
    "rows": [
-    "classes:classes:hunter:5:1",
-    "classes:classes:hunter:5:2",
-    "classes:classes:hunter:5:3",
-    "classes:classes:hunter:5:4",
-    "classes:classes:hunter:5:n1",
+    "classes:hunter:5:1",
+    "classes:hunter:5:2",
+    "classes:hunter:5:3",
+    "classes:hunter:5:4",
+    "classes:hunter:5:n1",
     "class-meta:meta-2026-11-30:guides-74:1",
     "class-meta:meta-2026-11-30:guides-74:2",
     "class-meta:meta-2026-11-30:guides-74:3",
@@ -330,9 +330,9 @@
    "id": "D22",
    "q": "dwarf gun bonus still exists",
    "rows": [
-    "levelling:levelling:KB-C-HUN:12:1",
-    "levelling:levelling:KB-C-HUN:12:2",
-    "levelling:levelling:KB-C-HUN:12:n1"
+    "levelling:KB-C-HUN:12:1",
+    "levelling:KB-C-HUN:12:2",
+    "levelling:KB-C-HUN:12:n1"
    ]
   },
   {
@@ -346,68 +346,68 @@
    "id": "D24",
    "q": "onyxia attunement alliance quests",
    "rows": [
-    "dungeons:dungeons:KB-04:2:1",
-    "dungeons:dungeons:KB-04:3:2",
-    "dungeons:dungeons:KB-04:3:3",
-    "dungeons:dungeons:KB-04:3:4",
-    "dungeons:dungeons:KB-04:3:5",
-    "dungeons:dungeons:KB-04:3:6",
-    "dungeons:dungeons:KB-04:3:7",
-    "dungeons:dungeons:KB-04:3:8",
-    "dungeons:dungeons:KB-04:3:9",
-    "dungeons:dungeons:KB-04:3:n1",
-    "dungeons:dungeons:KB-04:3:n2"
+    "dungeons:KB-04:2:1",
+    "dungeons:KB-04:3:2",
+    "dungeons:KB-04:3:3",
+    "dungeons:KB-04:3:4",
+    "dungeons:KB-04:3:5",
+    "dungeons:KB-04:3:6",
+    "dungeons:KB-04:3:7",
+    "dungeons:KB-04:3:8",
+    "dungeons:KB-04:3:9",
+    "dungeons:KB-04:3:n1",
+    "dungeons:KB-04:3:n2"
    ]
   },
   {
    "id": "D25",
    "q": "paladin two hand spec bonus",
    "rows": [
-    "classes:classes:paladin:7:1",
-    "classes:classes:paladin:7:10",
-    "classes:classes:paladin:7:2",
-    "classes:classes:paladin:7:3",
-    "classes:classes:paladin:7:5",
-    "classes:classes:paladin:7:8",
-    "classes:classes:paladin:7:9",
-    "classes:classes:paladin:8:2",
-    "classes:classes:paladin:7:n1"
+    "classes:paladin:7:1",
+    "classes:paladin:7:10",
+    "classes:paladin:7:2",
+    "classes:paladin:7:3",
+    "classes:paladin:7:5",
+    "classes:paladin:7:8",
+    "classes:paladin:7:9",
+    "classes:paladin:8:2",
+    "classes:paladin:7:n1"
    ]
   },
   {
    "id": "D26",
    "q": "ret paladin intellect to spell power",
    "rows": [
-    "classes:classes:paladin:7:1",
-    "classes:classes:paladin:7:10",
-    "classes:classes:paladin:7:2",
-    "classes:classes:paladin:7:3",
-    "classes:classes:paladin:7:5",
-    "classes:classes:paladin:7:8",
-    "classes:classes:paladin:7:9",
-    "classes:classes:paladin:8:2",
-    "classes:classes:paladin:7:n1",
-    "levelling:levelling:KB-C-PAL:5:1",
-    "levelling:levelling:KB-C-PAL:5:2",
-    "levelling:levelling:KB-C-PAL:5:3",
-    "levelling:levelling:KB-C-PAL:5:4",
-    "levelling:levelling:KB-C-PAL:5:5",
-    "levelling:levelling:KB-C-PAL:5:6"
+    "classes:paladin:7:1",
+    "classes:paladin:7:10",
+    "classes:paladin:7:2",
+    "classes:paladin:7:3",
+    "classes:paladin:7:5",
+    "classes:paladin:7:8",
+    "classes:paladin:7:9",
+    "classes:paladin:8:2",
+    "classes:paladin:7:n1",
+    "levelling:KB-C-PAL:5:1",
+    "levelling:KB-C-PAL:5:2",
+    "levelling:KB-C-PAL:5:3",
+    "levelling:KB-C-PAL:5:4",
+    "levelling:KB-C-PAL:5:5",
+    "levelling:KB-C-PAL:5:6"
    ]
   },
   {
    "id": "D27",
    "q": "where to learn weaponsmithing",
    "rows": [
-    "economy-professions:economy-professions:PRF-08:9:1",
-    "economy-professions:economy-professions:PRF-08:9:2",
-    "economy-professions:economy-professions:PRF-08:9:3",
-    "economy-professions:economy-professions:PRF-08:9:4",
-    "economy-professions:economy-professions:PRF-08:9:5",
-    "economy-professions:economy-professions:PRF-08:9:6",
-    "economy-professions:economy-professions:PRF-08:9:7",
-    "economy-professions:economy-professions:PRF-08:9:8",
-    "economy-professions:economy-professions:PRF-08:9:9"
+    "economy-professions:PRF-08:9:1",
+    "economy-professions:PRF-08:9:2",
+    "economy-professions:PRF-08:9:3",
+    "economy-professions:PRF-08:9:4",
+    "economy-professions:PRF-08:9:5",
+    "economy-professions:PRF-08:9:6",
+    "economy-professions:PRF-08:9:7",
+    "economy-professions:PRF-08:9:8",
+    "economy-professions:PRF-08:9:9"
    ]
   },
   {
@@ -423,38 +423,38 @@
    "id": "D29",
    "q": "when do druids get dire bear",
    "rows": [
-    "classes:classes:druid:11:1",
-    "classes:classes:druid:11:10",
-    "classes:classes:druid:11:11",
-    "classes:classes:druid:11:12",
-    "classes:classes:druid:11:13",
-    "classes:classes:druid:11:14",
-    "classes:classes:druid:11:16",
-    "classes:classes:druid:11:17",
-    "classes:classes:druid:11:18",
-    "classes:classes:druid:11:19",
-    "classes:classes:druid:11:2",
-    "classes:classes:druid:11:20",
-    "classes:classes:druid:11:21",
-    "classes:classes:druid:11:22",
-    "classes:classes:druid:11:23",
-    "classes:classes:druid:11:24",
-    "classes:classes:druid:11:3",
-    "classes:classes:druid:11:4",
-    "classes:classes:druid:11:5",
-    "classes:classes:druid:11:7",
-    "classes:classes:druid:11:8",
-    "classes:classes:druid:1:1",
-    "classes:classes:druid:1:2",
-    "classes:classes:druid:9:6",
-    "classes:classes:druid:11:n1",
-    "classes:classes:druid:11:n2",
-    "classes:classes:druid:11:n3",
-    "classes:classes:druid:11:n4",
-    "classes:classes:druid:11:n5",
-    "classes:classes:druid:11:n6",
-    "classes:classes:druid:11:n7",
-    "classes:classes:druid:11:n8",
+    "classes:druid:11:1",
+    "classes:druid:11:10",
+    "classes:druid:11:11",
+    "classes:druid:11:12",
+    "classes:druid:11:13",
+    "classes:druid:11:14",
+    "classes:druid:11:16",
+    "classes:druid:11:17",
+    "classes:druid:11:18",
+    "classes:druid:11:19",
+    "classes:druid:11:2",
+    "classes:druid:11:20",
+    "classes:druid:11:21",
+    "classes:druid:11:22",
+    "classes:druid:11:23",
+    "classes:druid:11:24",
+    "classes:druid:11:3",
+    "classes:druid:11:4",
+    "classes:druid:11:5",
+    "classes:druid:11:7",
+    "classes:druid:11:8",
+    "classes:druid:1:1",
+    "classes:druid:1:2",
+    "classes:druid:9:6",
+    "classes:druid:11:n1",
+    "classes:druid:11:n2",
+    "classes:druid:11:n3",
+    "classes:druid:11:n4",
+    "classes:druid:11:n5",
+    "classes:druid:11:n6",
+    "classes:druid:11:n7",
+    "classes:druid:11:n8",
     "static-rule:class.key_ability_levels"
    ]
   },
@@ -464,115 +464,115 @@
    "rows": [
     "static-rule:riding.journeyman",
     "static-rule:econ.riding.journeyman",
-    "economy-professions:economy-professions:ECO-02:4:1",
-    "economy-professions:economy-professions:ECO-02:4:2",
-    "economy-professions:economy-professions:ECO-02:4:3",
-    "economy-professions:economy-professions:ECO-02:4:4",
-    "economy-professions:economy-professions:ECO-02:4:n1"
+    "economy-professions:ECO-02:4:1",
+    "economy-professions:ECO-02:4:2",
+    "economy-professions:ECO-02:4:3",
+    "economy-professions:ECO-02:4:4",
+    "economy-professions:ECO-02:4:n1"
    ]
   },
   {
    "id": "D31",
    "q": "feral talent prerequisites",
    "rows": [
-    "classes:classes:druid:7:1",
-    "classes:classes:druid:7:10",
-    "classes:classes:druid:7:2",
-    "classes:classes:druid:7:3",
-    "classes:classes:druid:7:4",
-    "classes:classes:druid:7:5",
-    "classes:classes:druid:7:6",
-    "classes:classes:druid:7:7",
-    "classes:classes:druid:7:8",
-    "classes:classes:druid:7:9"
+    "classes:druid:7:1",
+    "classes:druid:7:10",
+    "classes:druid:7:2",
+    "classes:druid:7:3",
+    "classes:druid:7:4",
+    "classes:druid:7:5",
+    "classes:druid:7:6",
+    "classes:druid:7:7",
+    "classes:druid:7:8",
+    "classes:druid:7:9"
    ]
   },
   {
    "id": "D32",
    "q": "gnomeregan quest leather pants",
    "rows": [
-    "dungeons:dungeons:KB-26:8:1",
-    "dungeons:dungeons:KB-26:8:2",
-    "dungeons:dungeons:KB-26:8:3",
-    "dungeons:dungeons:KB-26:8:4",
-    "dungeons:dungeons:KB-26:8:5",
-    "dungeons:dungeons:KB-26:8:6",
-    "dungeons:dungeons:KB-26:8:7",
-    "dungeons:dungeons:KB-26:8:8"
+    "dungeons:KB-26:8:1",
+    "dungeons:KB-26:8:2",
+    "dungeons:KB-26:8:3",
+    "dungeons:KB-26:8:4",
+    "dungeons:KB-26:8:5",
+    "dungeons:KB-26:8:6",
+    "dungeons:KB-26:8:7",
+    "dungeons:KB-26:8:8"
    ]
   },
   {
    "id": "D33",
    "q": "marks for battleground win",
    "rows": [
-    "pvp:pvp:KB-PVP-07:6:2",
-    "pvp:pvp:KB-PVP-07:6:d1",
-    "pvp:pvp:KB-PVP-07:6:n1"
+    "pvp:KB-PVP-07:6:2",
+    "pvp:KB-PVP-07:6:d1",
+    "pvp:KB-PVP-07:6:n1"
    ]
   },
   {
    "id": "D34",
    "q": "warsong gulch level brackets",
    "rows": [
-    "pvp:pvp:KB-PVP-03:5:1",
-    "pvp:pvp:KB-PVP-03:5:3",
-    "pvp:pvp:KB-PVP-28:1:3",
-    "pvp:pvp:KB-PVP-02:14:1",
-    "pvp:pvp:KB-PVP-02:14:2",
-    "pvp:pvp:KB-PVP-05:6:1",
-    "pvp:pvp:KB-PVP-02:14:n1"
+    "pvp:KB-PVP-03:5:1",
+    "pvp:KB-PVP-03:5:3",
+    "pvp:KB-PVP-28:1:3",
+    "pvp:KB-PVP-02:14:1",
+    "pvp:KB-PVP-02:14:2",
+    "pvp:KB-PVP-05:6:1",
+    "pvp:KB-PVP-02:14:n1"
    ]
   },
   {
    "id": "D35",
    "q": "frost mage leveling talents",
    "rows": [
-    "levelling:levelling:KB-C-MAG:9:1",
-    "levelling:levelling:KB-C-MAG:9:2",
-    "levelling:levelling:KB-C-MAG:9:3",
-    "levelling:levelling:KB-C-MAG:9:4",
-    "levelling:levelling:KB-C-MAG:9:5",
-    "levelling:levelling:KB-C-MAG:9:n1"
+    "levelling:KB-C-MAG:9:1",
+    "levelling:KB-C-MAG:9:2",
+    "levelling:KB-C-MAG:9:3",
+    "levelling:KB-C-MAG:9:4",
+    "levelling:KB-C-MAG:9:5",
+    "levelling:KB-C-MAG:9:n1"
    ]
   },
   {
    "id": "D36",
    "q": "mage spells at level 20",
    "rows": [
-    "classes:classes:mage:10:1",
-    "classes:classes:mage:8:1",
-    "classes:classes:mage:8:10",
-    "classes:classes:mage:8:11",
-    "classes:classes:mage:8:12",
-    "classes:classes:mage:8:13",
-    "classes:classes:mage:8:14",
-    "classes:classes:mage:8:15",
-    "classes:classes:mage:8:2",
-    "classes:classes:mage:8:3",
-    "classes:classes:mage:8:4",
-    "classes:classes:mage:8:5",
-    "classes:classes:mage:8:6",
-    "classes:classes:mage:8:7",
-    "classes:classes:mage:8:8",
-    "classes:classes:mage:8:9",
-    "classes:classes:mage:8:n1",
-    "classes:classes:mage:8:n2",
-    "classes:classes:mage:8:n3"
+    "classes:mage:10:1",
+    "classes:mage:8:1",
+    "classes:mage:8:10",
+    "classes:mage:8:11",
+    "classes:mage:8:12",
+    "classes:mage:8:13",
+    "classes:mage:8:14",
+    "classes:mage:8:15",
+    "classes:mage:8:2",
+    "classes:mage:8:3",
+    "classes:mage:8:4",
+    "classes:mage:8:5",
+    "classes:mage:8:6",
+    "classes:mage:8:7",
+    "classes:mage:8:8",
+    "classes:mage:8:9",
+    "classes:mage:8:n1",
+    "classes:mage:8:n2",
+    "classes:mage:8:n3"
    ]
   },
   {
    "id": "D37",
    "q": "early mage wand",
    "rows": [
-    "levelling:levelling:KB-C-MAG:15:1",
-    "levelling:levelling:KB-C-MAG:15:2",
-    "levelling:levelling:KB-C-MAG:15:3",
-    "levelling:levelling:KB-C-MAG:15:4",
-    "levelling:levelling:KB-C-MAG:15:5",
-    "levelling:levelling:KB-C-MAG:15:6",
-    "levelling:levelling:KB-C-MAG:15:7",
-    "levelling:levelling:KB-C-MAG:15:n1",
-    "levelling:levelling:KB-C-MAG:15:n2"
+    "levelling:KB-C-MAG:15:1",
+    "levelling:KB-C-MAG:15:2",
+    "levelling:KB-C-MAG:15:3",
+    "levelling:KB-C-MAG:15:4",
+    "levelling:KB-C-MAG:15:5",
+    "levelling:KB-C-MAG:15:6",
+    "levelling:KB-C-MAG:15:7",
+    "levelling:KB-C-MAG:15:n1",
+    "levelling:KB-C-MAG:15:n2"
    ]
   },
   {
@@ -591,8 +591,8 @@
     "static-rule:instance.entries_per_hour",
     "static-rule:instance.cap_per_hour",
     "static-rule:instance.limit_per_hour",
-    "game-rules:game-rules:KB-18:18.1:1",
-    "game-rules:game-rules:KB-18:18.1:n1"
+    "game-rules:KB-18:18.1:1",
+    "game-rules:KB-18:18.1:n1"
    ]
   },
   {
@@ -602,12 +602,12 @@
     "static-rule:dungeons.min_entry_level",
     "static-rule:dungeon.ragefire_chasm",
     "static-rule:dungeon.hall_of_thanes",
-    "dungeons:dungeons:KB-10:2:2",
-    "dungeons:dungeons:KB-10:2:d1",
-    "dungeons:dungeons:KB-10:2:n1",
+    "dungeons:KB-10:2:2",
+    "dungeons:KB-10:2:d1",
+    "dungeons:KB-10:2:n1",
     "static-rule:dungeon.forever_new",
-    "dungeons:dungeons:KB-17:1:1",
-    "dungeons:dungeons:KB-18:1:1",
+    "dungeons:KB-17:1:1",
+    "dungeons:KB-18:1:1",
     "dungeons:meta-2026-11-23:guides-44:d1",
     "dungeons:meta-2026-11-23:guides-44:d2",
     "dungeons:meta-2026-11-23:guides-44:d3",
@@ -622,28 +622,28 @@
    "id": "D41",
    "q": "skyborne speed racial",
    "rows": [
-    "game-rules:game-rules:KB-15:15.12:1",
-    "game-rules:game-rules:KB-15:15.12:2",
-    "game-rules:game-rules:KB-15:15.12:3",
-    "game-rules:game-rules:KB-15:15.12:4",
-    "game-rules:game-rules:KB-15:15.12:n1",
-    "game-rules:game-rules:KB-15:15.12.1:1",
-    "game-rules:game-rules:KB-15:15.12.1:2",
-    "game-rules:game-rules:KB-15:15.12.1:4",
-    "game-rules:game-rules:KB-15:15.12.1:5",
-    "game-rules:game-rules:KB-15:15.12.1:n1",
-    "game-rules:game-rules:KB-15:15.12.1:n2",
-    "game-rules:game-rules:KB-15:15.12.1:n3",
-    "game-rules:game-rules:KB-15:15.12.1:n4",
-    "game-rules:game-rules:KB-15:15.12.1:n5"
+    "game-rules:KB-15:15.12:1",
+    "game-rules:KB-15:15.12:2",
+    "game-rules:KB-15:15.12:3",
+    "game-rules:KB-15:15.12:4",
+    "game-rules:KB-15:15.12:n1",
+    "game-rules:KB-15:15.12.1:1",
+    "game-rules:KB-15:15.12.1:2",
+    "game-rules:KB-15:15.12.1:4",
+    "game-rules:KB-15:15.12.1:5",
+    "game-rules:KB-15:15.12.1:n1",
+    "game-rules:KB-15:15.12.1:n2",
+    "game-rules:KB-15:15.12.1:n3",
+    "game-rules:KB-15:15.12.1:n4",
+    "game-rules:KB-15:15.12.1:n5"
    ]
   },
   {
    "id": "D42",
    "q": "skyborne buffs in raids",
    "rows": [
-    "raids-endgame:raids-endgame:KB-02:11:1",
-    "raids-endgame:raids-endgame:KB-02:11:2"
+    "raids-endgame:KB-02:11:1",
+    "raids-endgame:KB-02:11:2"
    ]
   },
   {
@@ -659,27 +659,27 @@
    "id": "D44",
    "q": "hall of thanes quests",
    "rows": [
-    "dungeons:dungeons:KB-10:8:1",
-    "dungeons:dungeons:KB-10:8:10",
-    "dungeons:dungeons:KB-10:8:11",
-    "dungeons:dungeons:KB-10:8:12",
-    "dungeons:dungeons:KB-10:8:13",
-    "dungeons:dungeons:KB-10:8:2",
-    "dungeons:dungeons:KB-10:8:3",
-    "dungeons:dungeons:KB-10:8:4",
-    "dungeons:dungeons:KB-10:8:5",
-    "dungeons:dungeons:KB-10:8:6",
-    "dungeons:dungeons:KB-10:8:7",
-    "dungeons:dungeons:KB-10:8:8",
-    "dungeons:dungeons:KB-10:8:9"
+    "dungeons:KB-10:8:1",
+    "dungeons:KB-10:8:10",
+    "dungeons:KB-10:8:11",
+    "dungeons:KB-10:8:12",
+    "dungeons:KB-10:8:13",
+    "dungeons:KB-10:8:2",
+    "dungeons:KB-10:8:3",
+    "dungeons:KB-10:8:4",
+    "dungeons:KB-10:8:5",
+    "dungeons:KB-10:8:6",
+    "dungeons:KB-10:8:7",
+    "dungeons:KB-10:8:8",
+    "dungeons:KB-10:8:9"
    ]
   },
   {
    "id": "D45",
    "q": "best professions for rogue",
    "rows": [
-    "class-meta:class-meta:rogue:all:professions:1",
-    "class-meta:class-meta:rogue:all:professions:n1",
+    "class-meta:rogue:all:professions:1",
+    "class-meta:rogue:all:professions:n1",
     "static-rule:advice.profession_pairs"
    ]
   }

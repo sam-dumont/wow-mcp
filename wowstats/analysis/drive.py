@@ -1086,9 +1086,10 @@ def aggregate_data(run: dict) -> dict:
                     "findings": [{k: v for k, v in run["verified"][key].items() if k in DISTILLED and v is not None}
                                  for key in keys if key in run["verified"]]})
     note = next((m for m in map(names_mark, run["verified"].values()) if m), {})
-    rules = (run.get("pack") or {}).get("rules_in_force")
-    world = (run.get("pack") or {}).get("state")
-    return {**note, **({"rules_in_force": rules} if rules else {}), **({"state": world} if world else {}),
+    # The rules in force and the character's state are the brief's start's, once for the chat: named, not re-sent.
+    pack = run.get("pack") or {}
+    said = [k for k in ("rules_in_force", "state") if pack.get(k)]
+    return {**note, **({"see_brief": {"fields": said, "read": 'analysis_brief(section="start")'}} if said else {}),
             "lanes": out}
 
 

@@ -51,6 +51,11 @@ PROPERTIES = {"facts": {"type": "array", "items": {
 PROVENANCE = ("source_url", "source_type", "confidence", "scope", "last_verified")
 
 
+def _qualified(lane: str, sid: str) -> str:
+    """A statement id with its lane in front, once: a row's id is it plus the row's number."""
+    return sid if sid.startswith(lane + ":") else f"{lane}:{sid}"
+
+
 def attach(rec: dict, proposal: dict, evidence: str) -> int:
     """Keep on rec["facts"] the proposed facts whose quote is the page's own words, 15 words at most;
     how many were left out."""
@@ -94,7 +99,8 @@ def note_of(s: dict, lane: str, n: int = 1) -> dict:
     game = kbrows.LANE_GAME.get(lane, "realm_rules")
     subject = f"class:{cls}/{spec}" if spec else f"class:{cls}" if cls else f"game:{game}"
     q = _quote(s)
-    return {"id": f"{lane}:{s['id']}:n{n}", "subject": subject, "aspect": kbrows.LANE_ASPECT.get(lane, "meta"),
+    return {"id": f"{_qualified(lane, s['id'])}:n{n}", "subject": subject,
+            "aspect": kbrows.LANE_ASPECT.get(lane, "meta"),
             "text": s["text"], "applies_to": {"classes": [cls] if cls else [], "specs": [spec] if spec else [],
                                               "levels": _levels(s.get("levels")), "modes": list(kbrows.MODES)},
             **{k: s[k] for k in PROVENANCE if k in s},
@@ -111,7 +117,7 @@ def fact_of(s: dict, f: dict, lane: str, n: int) -> dict:
     lo, hi = f.get("level_min") or 0, f.get("level_max") or 0
     modes = [m for m in f.get("modes") or [] if m in kbrows.MODES] or list(kbrows.MODES)
     unit = str(f.get("unit") or "") or None
-    return {"id": f"{lane}:{s['id']}:{n}", "subject": subject, "attribute": f.get("attribute"),
+    return {"id": f"{_qualified(lane, s['id'])}:{n}", "subject": subject, "attribute": f.get("attribute"),
             "applies_to": {"classes": classes, "specs": [spec] if spec else [],
                            "levels": _levels([lo, hi]), "modes": modes},
             "valid_from": s.get("date"), "valid_until": None, "old": str(f.get("old") or "") or None,
@@ -127,7 +133,8 @@ def demoted(row: dict, s: dict, lane: str, n: int, reasons: list[str]) -> dict:
     text = row["effect"] if not val or val.lower() in row["effect"].lower() else \
         f"{row['effect']} ({row['attribute']}: {val})"
     subject = row["subject"] if kbrows.subject_info(row["subject"]) else note_of(s, lane)["subject"]
-    return {"id": f"{lane}:{s['id']}:d{n}", "subject": subject, "aspect": kbrows.LANE_ASPECT.get(lane, "meta"),
+    return {"id": f"{_qualified(lane, s['id'])}:d{n}", "subject": subject,
+            "aspect": kbrows.LANE_ASPECT.get(lane, "meta"),
             "text": text or s["text"], "applies_to": row["applies_to"], **{k: s[k] for k in PROVENANCE if k in s},
             **({"quote": row["quote"]} if row.get("quote") else {}),
             "from_fact": {"subject": row["subject"], "attribute": row.get("attribute"), "reasons": reasons},

@@ -296,7 +296,7 @@ def call(store, name, args):
 
 
 def test_dungeon_time_per_zone_per_week_over_mcp(lab):
-    out = call(lab[0], "query_metric", {"char": CHAR, "metrics": ["dungeon_s"], "group_by": ["zone"],
+    out = call(lab[0], "query_metric", {"char": CHAR, "show_sql": True, "metrics": ["dungeon_s"], "group_by": ["zone"],
                                         "grain": "week", "where": [{"dimension": "dungeon", "op": "is not null"}],
                                         "order_by": ["-dungeon_s"]})
     lines = out["result"].splitlines()
@@ -309,7 +309,7 @@ def test_dungeon_time_per_zone_per_week_over_mcp(lab):
 
 
 def test_xp_per_hour_by_level_over_mcp(lab, played_splits):
-    out = call(lab[0], "query_metric", {"char": CHAR, "metrics": ["xp_per_hour", "level_xp", "played_s"],
+    out = call(lab[0], "query_metric", {"char": CHAR, "show_sql": True, "metrics": ["xp_per_hour", "level_xp", "played_s"],
                                         "group_by": ["level"], "where": [{"dimension": "level", "op": "=",
                                                                           "value": 23}]})
     head, row = out["result"].splitlines()[:2]
