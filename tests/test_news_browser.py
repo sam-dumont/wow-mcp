@@ -144,7 +144,13 @@ def test_new_data_waits_for_the_reader(live, pw, engine):
     # Minutes pass with nothing new: no pill, nothing redrawn.
     api.clear()
     pg.clock.run_for(CHECK_MS * 2 + 1000)
-    pg.wait_for_timeout(300)
+    # run_for fires the first check but does not wait for its fetch; the
+    # second is scheduled when that answer lands, after run_for has returned
+    # (delay 0, the fake clock being past due). So wait for it, not a fixed
+    # 300 ms: on a loaded CI WebKit the first answer once came back later.
+    # (Playwright's own wait, not time.sleep: request events and the route
+    # handler only run while the sync API is inside a Playwright call.)
+    until(lambda: pg.wait_for_timeout(50) or len([u for u in api if "/api/char" in u]) >= 2)
     assert pg.locator(".newspill:not([hidden])").count() == 0
     assert [u for u in api if "/api/char" not in u] == [], api  # only the cheap check
     assert len([u for u in api if "/api/char" in u]) == 2, api

@@ -560,6 +560,35 @@ def _book_recipe(spell: int, crafts: int, led: Ledger, made_here: dict[int, int]
 # --- the route: Polestar's profession guide -------------------------------------
 
 
+def specialisation(line: int, spells) -> dict | None:
+    """The line's specialisation the character has, from recipes it knows or
+    crafted that only a specialisation learns (the client's ItemSparse
+    RequiredAbility on the recipe item, data/forever-reference.json
+    `spec_plans`): a craft of Enchanted Battlehammer means Master Hammersmith.
+    {spell, name, from: [recipes], src}; None when none of them tells."""
+    from wowstats import forever
+
+    sp = forever.data().get("spec_plans") or {}
+    plans, names = sp.get("plans") or {}, sp.get("names") or {}
+    if not plans:
+        return None
+    patterns = reference().get("patterns") or {}
+    spec_of = {int(v[0]): int(plans[item]) for item, v in patterns.items() if item in plans and v}
+    seen: dict[int, list[str]] = {}
+    for spell in spells or ():
+        r = recipe(spell) or {}
+        spec = spec_of.get(int(spell))
+        if spec and r.get("p") == line:
+            seen.setdefault(spec, []).append(r.get("name") or f"Spell {spell}")
+    if not seen:
+        return None
+    # The choices of one rank exclude each other; a master (Hammersmith, 17040) is a Weaponsmith (9787) too,
+    # and the client's ids put the masters after: the highest names it.
+    spec = max(seen)
+    return {"spell": spec, "name": names.get(str(spec)), "from": sorted(set(seen[spec])),
+            "src": "a recipe only it learns (client ItemSparse RequiredAbility), known or crafted"}
+
+
 def guide(line: int) -> dict | None:
     return (reference().get("guides") or {}).get(str(line))
 
@@ -1588,6 +1617,10 @@ def recipe_state(line: int, spell: int, who: Who, codex: bool = True) -> dict:
         skill = ref["patterns"][str(p)][1]
         bop = p in ref["_bop"]
         pattern = {"pattern_item_id": p, "pattern": name(p), "skill": skill, "bind_on_pickup": bop}
+        gate = pattern_gate(p)
+        if gate:
+            pattern["reputation"] = gate
+        n_paths = len(paths)
         if who.has(p):
             paths.append({**pattern, "kind": "held", "location": next(
                 (k for k in ("bags", "bank") if who.minimum(k, p)), None), "copper": 0})
@@ -1614,6 +1647,9 @@ def recipe_state(line: int, spell: int, who: Who, codex: bool = True) -> dict:
             paths.append({**pattern, "kind": "drop", **drop})
         if merchant:
             paths.append({**pattern, "kind": "currency_vendor", **merchant})
+        if gate and len(paths) == n_paths:
+            # Nothing else names a seller: the client's gate says a quartermaster sells it, at that standing.
+            paths.append({**pattern, "kind": "reputation_vendor", "copper": None})
     if trainer:
         paths.append(trainer)
     if not pats and (recipe(spell) or {}).get("auto"):
@@ -1623,7 +1659,8 @@ def recipe_state(line: int, spell: int, who: Who, codex: bool = True) -> dict:
     # pattern costs nothing; a reported drop is a lead rather than stock.
     def priority(w):
         costs_too_much = who.money is not None and w.get("copper") is not None and w["copper"] > who.money
-        return (w.get("skill") is None, w["kind"] in ("drop", "currency_vendor"), costs_too_much,
+        return (w.get("skill") is None, bool(w.get("reputation")) and w["kind"] != "held",
+                w["kind"] in ("drop", "currency_vendor"), costs_too_much,
                 max(0, (w.get("skill") or 0) - rank), w["kind"] != "held",
                 w.get("copper") is None, w.get("copper") or 0)
     paths.sort(key=priority)
@@ -1641,6 +1678,19 @@ def recipe_state(line: int, spell: int, who: Who, codex: bool = True) -> dict:
     if sib:
         out["sibling"] = sib
     return out
+
+
+# A client standing (ItemSparse MinReputation counts from 0 Hated) by name.
+STANDINGS = ("Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted")
+
+
+def pattern_gate(item: int) -> dict | None:
+    """The reputation a pattern's seller asks (data/craft-reference.json `pattern_gates`, the client's
+    ItemSparse): {faction_id, name, standing}, None when it asks none."""
+    g = (reference().get("pattern_gates") or {}).get(str(item))
+    if not g:
+        return None
+    return {"faction_id": g[0], "name": (forever.faction(g[0]) or {}).get("name"), "standing": STANDINGS[g[1]]}
 
 
 def sibling_pattern(spell: int, who: Who) -> dict | None:
@@ -1740,7 +1790,9 @@ def effort(p: dict, who: Who) -> int:
     st = p["recipe"]["state"]
     if st in ("known", "in_bags") and affordable and p["complete_cost"] and not (p.get("route") or {}).get("train"):
         return EASY
+    # A pattern behind a reputation isn't to hand: the standing isn't checked here.
     available = any(w["skill"] is not None and w["kind"] in ("trainer", "vendor", "ah", "skill")
+                    and not (w.get("reputation") and w["kind"] == "vendor")
                     for w in p["recipe"].get("where") or [])
     if st in ("known", "in_bags") or available:
         return SOME
@@ -1765,8 +1817,13 @@ def _recipe_words(rs: dict) -> str:
     for w in rs.get("where") or []:
         k = w["kind"]
         price = f" for {ahsource.price_text(w['copper'])}" if w.get("copper") else ""
+        gate = w.get("reputation")
+        need = f" from {gate['name'] or 'a faction'} {gate['standing']}" if gate else ""
         if k == "vendor":
-            out.append(f"A vendor sells {name(w['pattern_item_id'])}{price}.")
+            out.append(f"A vendor sells {name(w['pattern_item_id'])}{price}{need}.")
+        elif k == "reputation_vendor":
+            out.append(f"{gate['name'] or 'A faction'}'s quartermaster sells {name(w['pattern_item_id'])}{need} "
+                       "(Forever client).")
         elif k == "ah":
             out.append(f"{name(w['pattern_item_id'])} was listed{price} on {w['seen_day']}.")
         elif k == "trainer":

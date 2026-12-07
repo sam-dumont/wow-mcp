@@ -83,7 +83,10 @@ def test_demo_gear_at_46():
     assert len(pct) == 16
     avg = sum(pct.values()) / len(pct)
     assert 60 <= avg <= 70, (avg, pct)
-    assert [k for k, v in pct.items() if v == 100] == [2, 8], (avg, pct)  # Talvash's necklace, Black Slippers
+    # Talvash's necklace, Black Slippers. Brainlash, the ring over his second
+    # one, is a Witch Doctor Zum'rah drop on ForeverDB (the Codex's rows for
+    # it are Classic trash data only, under a Forever sighting): reachable.
+    assert [k for k, v in pct.items() if v == 100] == [2, 8], (avg, pct)
     # His weapon is the Dreamstaff (his own enchanting, which glows in game);
     # the wand stays in the ranged slot.
     worn = {int(it["slot"]): int(it["item_id"]) for it in items}

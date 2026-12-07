@@ -249,7 +249,7 @@ def test_a_pvp_vendor_is_a_pvp_reward(ref):
     axe = ref.data["sources"]["272593"]  # Premier High Warlord's Battle Axe
     assert all(gear.is_pvp(s) for s in axe)
     who = gear.Who(cls="WARRIOR", level=60, side=2, race_id=2, professions={}, done=set(), zone=None)
-    assert [gear._source(ref, s, who, ref.item(272593), 272593) for s in axe] == [None]
+    assert [gear._source(ref, s, who, ref.item(272593), 272593) for s in axe] == [None] * len(axe)
     who.pvp = True
     src = gear._source(ref, axe[0], who, ref.item(272593), 272593)
     assert src["pvp"] and gear.source_effort(src) == gear.LONG_SHOT  # honor and rank unknown

@@ -371,12 +371,15 @@ def test_an_affordable_orb_is_a_shopping_upgrade_only_with_an_owned_compatible_w
         return [u for u in a["upgrades_all"] if u["item_id"] == 287016]
 
     missing, = replay([])
-    assert missing["gain"] > 0 and missing["acquisition"]["requires_item_id"] == 7714
+    # Hypnotic Blade (Arcanist Doan, ForeverDB's rate, the Codex agreeing);
+    # Farraki Kris keeps ForeverDB's 16.67% under a disputed boss.
+    mate = missing["acquisition"]["requires_item_id"]
+    assert missing["gain"] > 0 and mate == 7714
     assert gear.affordable_listing(missing)["gain_per_gold"] is None and gear.needs_partner(missing)
     # Even if the other half was seen for sale, a one-item purchase cannot realize both items' gain.
     both_listed = {**missing, "with": {**missing["with"], "sources": missing["sources"]}}
     assert gear.acquisition(both_listed, 47, 100000)["kind"] == "pair"
-    held = next(u for u in replay([7714]) if (u.get("with") or {}).get("item_id") == 7714)
+    held = next(u for u in replay([mate]) if (u.get("with") or {}).get("item_id") == mate)
     assert not gear.needs_partner(held)
     assert held["acquisition"] == {"kind": "ah", "immediate": True, "cost_copper": 17999}
     assert held["gain"] == missing["gain"]

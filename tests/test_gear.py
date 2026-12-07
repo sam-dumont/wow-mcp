@@ -890,7 +890,9 @@ def test_a_level_25_arms_warrior_end_to_end(ref):
     # Our levelling table for arms at 21-30 (wowstats.levelweights): stamina and strength ahead of agility as
     # the guides' majority has it, stamina at 15 health a point, so stamina-and-strength pieces win chest,
     # waist, feet, hands, and the trinkets count their stats.
-    assert bis == {1: 250498, 2: 20442, 3: 13131, 5: 2870, 6: 14755, 7: 250523, 8: 273842, 9: 4438, 10: 273810,
+    # Neck: Scout's Medallion (20442) is Warsong Outriders Honored in the client (ItemSparse MinReputation), a
+    # PvP reward, so it stays out while PvP rewards don't count.
+    assert bis == {1: 250498, 2: 277204, 3: 13131, 5: 2870, 6: 14755, 7: 250523, 8: 273842, 9: 4438, 10: 273810,
                    11: 6414, 12: 13097, 13: 274152, 14: 273298, 15: 6314, 16: 1976, 17: None, 18: 274092}
     # Each slot's best now is the reachable piece worth most once its effort counts: a drop rate ForeverDB.net
     # moves changes which one that is (2026-12-03: Windsong Cinch, a sure Horde quest reward, passed Witherfang's

@@ -207,3 +207,18 @@ def test_a_gathering_profession_is_answered_not_refused(ctx, monkeypatch, asked)
         assert gathering.skin_skill(top) <= 100 < gathering.skin_skill(top + 1)
     else:
         assert p["skill"] is None and p["why_no_rule"]
+
+
+def test_each_trainer_rank_says_what_it_asks_first(ctx):
+    """"train Journeyman at 75" read a rank row with only its cap (demo
+    validation, 2026-12-07): each rank carries the skill and level the KB's
+    profession.tiers says a trainer asks before teaching it."""
+    from wowstats import profcaps
+
+    tiers = {t["rank"]: t for t in profcaps.tiers()}
+    out = tools.call(ctx, "professions", {"char": fakes.CHAR, "profession": "tailoring", "target": 100})
+    ranks = out["professions"][0]["trainer_ranks"]
+    assert ranks
+    for r in ranks:
+        t = tiers[r["rank"]]
+        assert r.get("need_skill") == t.get("need_skill") and r.get("need_level") == t.get("need_level"), r

@@ -234,8 +234,23 @@ def test_the_ruleset_comes_from_the_realm_name():
     assert pvpguide.ruleset("Name-Fixture") is None
 
 
+def test_battleground_levels_come_from_the_client_table():
+    """Alterac Valley from 51: the client's BattlemasterList, not the KB's
+    disputed range (demo validation, 2026-12-07)."""
+    from wowstats import forever
+
+    client = forever.battlegrounds()
+    g = pvpguide.guidance("Name-CAMWOW EU5 Realm 3 PvE", 40)["battlegrounds"]
+    assert client and g["entry_levels"] == {k: f"from {v[0]}" for k, v in client.items()}
+    assert "level range disputed" not in g["entry_levels"].values()
+    assert g["entry_levels_source"]["label"] == "client data"
+    assert set(g["open_now"]) == {k for k, v in client.items() if v[0] <= 40}
+
+
 def test_a_normal_ruleset_character_gets_battleground_guidance():
-    gates = kb.static_rule("bg.entry_levels")["value"]
+    from wowstats import forever
+
+    gates = {**kb.static_rule("bg.entry_levels")["value"], **{k: v[0] for k, v in forever.battlegrounds().items()}}
     world = kb.static_rule("world_pvp.by_ruleset")["value"]
     g = pvpguide.guidance("Name-CAMWOW EU5 Realm 3 PvE", 60)
     assert g["ruleset"] == "Normal"

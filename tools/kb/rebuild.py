@@ -124,6 +124,12 @@ EXPORTS: tuple[Export, ...] = (
     # docs/design/coaching.md decision 4.
     Export("travel-reference", (*PY, "tools/travel_reference/export.py", "--codex", "{codex}"),
            ("data/travel-reference.json",), ("polestar", "client-build"), "docs/kb.md", needs=("codex",)),
+    # Polestar's Codex drop rows for ForeverDB's boss drops (data/foreverdb/item-sources.json, which
+    # moves with the `foreverdb` kind), the gear advice's cross-check (wowstats.gear.codex_over);
+    # instance keys become maps through the route reference.
+    Export("codex-drops", (*PY, "tools/codex_drops/export.py", "--codex", "{codex}"),
+           ("data/codex-drops.json",), ("polestar", "foreverdb"), "docs/architecture.md", needs=("codex",),
+           reads=("data/route-reference.json",)),
     Export("dungeon-wings",
            (*PY, "tools/dungeon_wings/export.py", "--cmangos", "{cmangos}", "--polestar", "{latest}"),
            ("data/dungeons/wings.json",), ("polestar", "forever-db"), "docs/dungeon-xp.md", needs=("cmangos",),

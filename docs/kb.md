@@ -363,6 +363,7 @@ uv run python tools/kb/rebuild.py run --polestar /tmp/polestar --check   # what 
 | trainers | `data/trainers-reference.json` | polestar | yes |
 | craft-reference | `data/craft-reference.json` | polestar | yes |
 | travel-reference | `data/travel-reference.json` | polestar, client-build | yes |
+| codex-drops | `data/codex-drops.json` | polestar, foreverdb | yes |
 | dungeon-wings | `data/dungeons/wings.json` | polestar, forever-db | yes |
 | wowsims-talents | `data/wowsims-talents.json` | addons | yes |
 | foreverdb-sources | `data/foreverdb/item-sources.json` | foreverdb | with its kind (tools/kb/bump.py foreverdb) |
@@ -659,17 +660,19 @@ with what was last read:
 
 | Source | URL | New means |
 |---|---|---|
-| Wowhead's Forever news | `https://www.wowhead.com/news/rss/forever` (RSS) | a news id above `known`, with `<category>Forever</category>` (or "WoW: Forever" in the title: the links are `/news=<id>/...`, no `/forever/` path). The text is the feed's own `content:encoded`; no article page is fetched. |
-| Blizzard's blue posts | `https://www.wowhead.com/forever/blue-tracker?rss` (Wowhead's Forever blue tracker, RSS: the forum topics where Blizzard staff posted) | an item published after `known` (a Unix time) linking a US topic (`/blue-tracker/topic/us/<id>`; the EU copies and Blizzard news links are skipped). The text is that topic's staff posts written since `known` (at most the newest 3), from the forum's own JSON: `/t/<id>.json` (its `tracked_posts`), then `/posts/by_number/<id>/<n>.json`, with any player post they quote cut out. The item names its author as "Blizzard staff", never by name, and so does its digest line (`author`). The first run reads back 7 days. |
 | Guide pages | `meta.guides`: the Forever dungeon, levelling and class guides the KB cites | the page's text hash differs from `known`, as `watch` does for official pages. A guide with no `known` is only recorded the first time. |
 
-Blizzard's news site has no feed or JSON endpoint (its `/feed/` pages are
-HTML listings), so the official side comes from the blue posts; the hotfix
-and patch-note pages stay with `watch`. The forums' own list of staff posts
-(`/en/wow/groups/blizzard-tracker/`) is disallowed by their robots.txt
-(`Disallow: /en/wow/g`), so the list comes from Wowhead's tracker, whose
-robots.txt allows `/forever/blue-tracker`; the topic and post JSON the
-posts' text comes from are allowed paths on the forums.
+No feed comes from Wowhead: its terms (the ZAM EULA, 14 May 2025) forbid
+crawlers and data mining and claim the site's data, so no KB job fetches a
+page there (`tools/kb/web.py` `REFUSED_HOSTS`: the one fetcher returns status
+0 without asking, a refused page that counts for nothing). Its news and
+blue-tracker feeds were removed on 2026-12-07. The `rss` and `blue-tracker`
+kinds stay in `meta.py` for a feed with terms that allow it. Blizzard's news
+site has no feed or JSON endpoint (its `/feed/` pages are HTML listings), and
+the forums' own list of staff posts (`/en/wow/groups/blizzard-tracker/`) is
+disallowed by their robots.txt (`Disallow: /en/wow/g`): until another allowed
+list of staff posts is found, the official side comes from the hotfix and
+patch-note pages `watch` reads. A KB record may still cite a Wowhead page.
 
 A class guide is registered like any other guide, with its class:
 

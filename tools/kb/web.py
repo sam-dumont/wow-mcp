@@ -31,14 +31,30 @@ UA = "wow-stats-kb-watch (+https://github.com/sam-dumont/wow-mcp)"
 TIMEOUT = 30
 
 
+# Wowhead's terms (the ZAM EULA, corp.fanbyte.com/legal/terms, 14 May 2025)
+# forbid crawlers and data mining and claim the site's compilation and data
+# (owner, 2026-12-07: no Wowhead data). No KB job fetches a page there: a
+# record may still cite one, and it counts for nothing, like a refused page.
+REFUSED_HOSTS = ("wowhead.com",)
+
+
+def refused(url: str) -> bool:
+    """Whether `url` is on a host no script may fetch (REFUSED_HOSTS)."""
+    host = (urllib.parse.urlsplit(url).hostname or "").lower()
+    return any(host == h or host.endswith("." + h) for h in REFUSED_HOSTS)
+
+
 class Fetcher:
     """GET with a short timeout and one polite pause per call. `get` returns
-    (status, body); a network error is status 0."""
+    (status, body); a network error, or a refused host (REFUSED_HOSTS,
+    never asked), is status 0."""
 
     def __init__(self, pause: float = 0.5):
         self.pause = pause
 
     def get(self, url: str) -> tuple[int, bytes]:
+        if refused(url):
+            return 0, b""
         req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
         time.sleep(self.pause)
         try:

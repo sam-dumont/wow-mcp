@@ -698,3 +698,19 @@ def test_cached_kb_search_uses_the_current_balance_names_and_ranks(tmp_path):
     assert rows["talent:790"]["title"] == "Dreamstate" and "20/40/60/80/100%" in rows["talent:790"]["body"]
     assert "2 ranks" in rows["talent:784"]["body"] and "8/15%" in rows["talent:784"]["body"]
     assert rows["spell:408248"]["url"] == talent_hotfixes.SOURCE
+
+
+def test_a_datamined_trainer_cost_wins_over_the_guides_page():
+    """Wowhead Forever's datamined trainer cost, where it differs from
+    Method's page, is the price; the guide's stays beside it (Dire Bear Form,
+    demo validation 2026-12-07)."""
+    from wowstats import classguide
+
+    mined = classguide._load("prices", "class-prices-forever.json").get("datamined") or {}
+    assert mined
+    for cls, rows in mined.items():
+        spells = {str(s["id"]): s for v in classguide.reference()["classes"][cls]["spells"].values() for s in v}
+        for sid, d in rows.items():
+            s = spells[sid]
+            assert s["cost_copper"] == d["copper"] and s["cost_from"] == "forever"
+            assert s.get("guide_copper") != d["copper"] and d["quote"] and d["url"]

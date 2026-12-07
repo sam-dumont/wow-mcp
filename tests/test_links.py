@@ -63,6 +63,8 @@ CHECKED_FIXED = {
     # Gear-score methodology and item-source attribution.
     "https://github.com/sam-dumont/wow-mcp/blob/main/docs/level-weights.md",
     "https://foreverdb.net",
+    # The drop cross-check's credit, Polestar's Codex (GPL-3.0), checked on 2026-12-07.
+    "https://github.com/fitzforge/polestar",
     # The EG Link data credit and its license, checked on 2026-11-26.
     "https://efficient.games", "https://creativecommons.org/licenses/by/4.0/",
     # wowstats/account.py's pinned uv, UV_URL: fetched and checked against UV_SHA256.

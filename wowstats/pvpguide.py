@@ -8,7 +8,9 @@ code gated PvP on the ruleset; nothing in an answer said PvP was there at all
 so the assistant read the Normal ruleset as "no PvP". This is the one block
 that says what is open, from the knowledge base's sourced rules:
 bg.queue_pool (battlegrounds queue across every ruleset but Hardcore),
-bg.entry_levels, honor.sources and rank_points.sources, and
+each battleground's level from the client's BattlemasterList
+(data/forever-reference.json `battlegrounds`; bg.entry_levels for one the
+client doesn't list), honor.sources and rank_points.sources, and
 world_pvp.by_ruleset for the part that does depend on the ruleset.
 """
 
@@ -16,6 +18,7 @@ from __future__ import annotations
 
 import re
 
+from . import forever
 from .ahsource import ruleset_key
 
 # The client's realm names its ruleset ("... Realm 3 PvE"): the knowledge
@@ -53,9 +56,13 @@ def guidance(char: str | None, level: int | float | None) -> dict | None:
     bgs = {"open_on": "every ruleset: battlegrounds queue across rulesets, Hardcore apart", **_cite(pool)}
     if rs == "Hardcore":
         bgs["open_on"] = "Hardcore queues on its own"
-    if gates:
-        levels = {k: v for k, v in (gates.get("value") or {}).items()}
-        known = {k: v for k, v in levels.items() if isinstance(v, int)}
+    # The client's BattlemasterList first (Alterac Valley 51-60 at
+    # 1.60.1.71309, which the knowledge base had as disputed); the KB's rule
+    # for a battleground the client file doesn't list.
+    client = forever.battlegrounds()
+    if gates or client:
+        levels = {k: v for k, v in ((gates or {}).get("value") or {}).items() if k not in client}
+        known = {**{k: v for k, v in levels.items() if isinstance(v, int)}, **{k: v[0] for k, v in client.items()}}
         bgs["entry_levels"] = {**{k: f"from {v}" for k, v in known.items()},
                                **{k: "level range disputed" for k, v in levels.items() if not isinstance(v, int)}}
         if lv is not None:
@@ -63,7 +70,9 @@ def guidance(char: str | None, level: int | float | None) -> dict | None:
             later = sorted((v, k) for k, v in known.items() if v > lv)
             if later:
                 bgs["next"] = f"{later[0][1]} at {later[0][0]}"
-        bgs["entry_levels_source"] = _cite(gates)
+        bgs["entry_levels_source"] = (
+            {"source": "the client's BattlemasterList", "build": forever.client_build(), "label": "client data"}
+            if client else _cite(gates))
     out["battlegrounds"] = bgs
     honor, rank = static_rule("honor.sources"), static_rule("rank_points.sources")
     prog = {}

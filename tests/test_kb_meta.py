@@ -111,8 +111,13 @@ class NoClient:
 @pytest.fixture
 def state():
     s = json.loads((ROOT / "data" / "kb" / "watch.json").read_text())
-    s["meta"]["feeds"][0]["known"] = 100
-    s["meta"]["feeds"][1]["known"] = KNOWN_BLUE
+    # The feed kinds the pass reads (rss, blue-tracker), on a fake fetcher: the
+    # committed state has no feed (Wowhead's were removed, tools/kb/web.py REFUSED_HOSTS).
+    s["meta"]["feeds"] = [
+        {"key": "wowhead-news", "kind": "rss", "url": "https://www.wowhead.com/news/rss/forever",
+         "category": "Forever", "source_type": "press", "max_confidence": "medium", "known": 100},
+        {"key": "blizzard-tracker", "kind": "blue-tracker", "url": "https://www.wowhead.com/forever/blue-tracker?rss",
+         "forum": FORUM, "source_type": "official", "max_confidence": "high", "known": KNOWN_BLUE}]
     s["meta"]["guides"] = [
         {"key": "g-same", "url": "https://www.warcrafttavern.com/forever/guides/dungeons/",
          "known": web.digest(web.text_of(b"<article>" + b"same guide text " * 30 + b"</article>"))},
@@ -416,3 +421,18 @@ def test_the_meta_keeps_the_endgame_section():
     p = meta.prompt(news[:1], [], [], section)
     assert '<endgame_section>' in p and '"key": "molten-core"' in p
     assert "endgame" in meta.SCHEMA["required"]
+
+
+def test_no_kb_job_fetches_wowhead(monkeypatch):
+    """Wowhead's terms forbid automated access (owner, 2026-12-07): the KB's
+    one fetcher never asks a wowhead.com host, and no meta feed is one."""
+    def boom(*a, **k):
+        raise AssertionError("a request went out")
+
+    monkeypatch.setattr(web.urllib.request, "urlopen", boom)
+    for u in ("https://www.wowhead.com/forever/item=1", "https://nether.wowhead.com/forever/tooltip/item/1"):
+        assert web.Fetcher(pause=0).get(u) == (0, b"")
+    assert not web.refused("https://foreverdb.net/item/1") and not web.refused("https://wago.tools/db2/Item")
+    s = json.loads((ROOT / "data" / "kb" / "watch.json").read_text())["meta"]
+    assert not [f for f in s["feeds"] if web.refused(f["url"])]
+    assert not [g for g in s["guides"] if web.refused(g["url"])]

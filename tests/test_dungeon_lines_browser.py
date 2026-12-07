@@ -153,7 +153,11 @@ def test_phone_shows_the_handins_wing_progress_and_both_mask_bosses(site, pw, de
 
         nekrum = next(x for x in gear.sources_data()["items"]["9470"]["sources"] if x.get("boss") == "Nekrum Gutchewer")
         assert "Nekrum Gutchewer" in line and f"{nekrum['pct']}% over {nekrum['kills']} kills" in line
-        assert "Shadowpriest Sezz'ziz" in line and "drop rate unknown" in line
+        # The mask boss ForeverDB saw without a rate takes Polestar's Codex
+        # rate for that boss (wowstats.gear.codex_over), said as such.
+        sezz = next(r for r in gear.codex_drops()["items"]["9470"] if r[1] == "Shadowpriest Sezz'ziz")
+        assert f"Shadowpriest Sezz'ziz in Zul'Farrak, {sezz[2]}%" in line
+        assert "rate from Polestar's Codex" in line
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
         assert not errors
     finally:

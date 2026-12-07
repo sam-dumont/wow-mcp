@@ -981,7 +981,16 @@
    },
    "note": "equip spell lines no stat key names (left out, never guessed)"
   },
-  "note": "Game data (c) Blizzard Entertainment, used as facts"
+  "note": "Game data (c) Blizzard Entertainment, used as facts",
+  "gates": {
+   "columns": [
+    "MinFactionID",
+    "MinReputation",
+    "RequiredPVPRank"
+   ],
+   "build": "1.60.1.71309",
+   "items": 848
+  }
  },
  "items": {
   "25": {
@@ -33971,6 +33980,10 @@
    "quality": 0,
    "class": 2,
    "subclass": 4,
+   "rep": [
+    529,
+    5
+   ],
    "stats": {}
   },
   "4998": {
@@ -74430,6 +74443,7 @@
     138,
     207
    ],
+   "pvp_rank": 14,
    "stats": {
     "ap": 28,
     "critRating": 14,
@@ -98147,6 +98161,7 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "pvp_rank": 4,
    "stats": {
     "spi": 4,
     "sta": 9
@@ -107622,6 +107637,7 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "pvp_rank": 5,
    "stats": {
     "agi": 4,
     "armor": 24,
@@ -107640,6 +107656,7 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "pvp_rank": 4,
    "stats": {
     "spi": 7,
     "sta": 17
@@ -107654,6 +107671,7 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "pvp_rank": 5,
    "stats": {
     "agi": 6,
     "armor": 32,
@@ -107672,6 +107690,7 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "pvp_rank": 5,
    "stats": {
     "agi": 8,
     "armor": 43,
@@ -107690,6 +107709,7 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "pvp_rank": 3,
    "stats": {
     "armor": 96,
     "sta": 14
@@ -107704,6 +107724,7 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "pvp_rank": 3,
    "stats": {
     "armor": 115,
     "sta": 17
@@ -107722,6 +107743,7 @@
     138,
     207
    ],
+   "pvp_rank": 14,
    "stats": {
     "ap": 28,
     "critRating": 14,
@@ -107739,6 +107761,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 48,
     "int": 17,
@@ -107756,6 +107779,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 61,
     "heal": 12,
@@ -107775,6 +107799,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 37,
     "int": 7,
@@ -107792,6 +107817,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 56,
     "heal": 21,
@@ -107809,6 +107835,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 11,
     "armor": 121,
@@ -107826,6 +107853,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 5,
     "armor": 121,
@@ -107848,6 +107876,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 15,
     "armor": 74,
@@ -107864,6 +107893,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 74,
     "int": 10,
@@ -107880,6 +107910,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 10,
     "ap": 32,
@@ -107897,6 +107928,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 12,
     "armor": 110,
@@ -107914,6 +107946,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 15,
     "armor": 95,
@@ -107931,6 +107964,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 95,
     "int": 15,
@@ -107949,6 +107983,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 14,
     "armor": 199,
@@ -107966,6 +108001,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 10,
     "armor": 255,
@@ -107984,6 +108020,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 17,
     "armor": 155,
@@ -108000,6 +108037,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 11,
     "armor": 231,
@@ -108016,6 +108054,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 274,
     "sta": 14,
@@ -108032,6 +108071,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 5,
     "armor": 452,
@@ -108050,6 +108090,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 410,
     "sta": 15,
@@ -108066,6 +108107,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 6,
     "armor": 353,
@@ -108084,6 +108126,7 @@
    "subclass": 4,
    "allow": 2,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 6,
     "armor": 452,
@@ -108103,6 +108146,7 @@
    "subclass": 4,
    "allow": 2,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 410,
     "sta": 16,
@@ -108119,6 +108163,7 @@
    "subclass": 4,
    "allow": 2,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 353,
     "int": 10,
@@ -108137,6 +108182,7 @@
    "subclass": 4,
    "allow": 2,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 274,
     "int": 7,
@@ -108154,6 +108200,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 89,
     "critRating": 14,
@@ -108172,6 +108219,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 78,
     "heal": 19,
@@ -108192,6 +108240,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 67,
     "heal": 12,
@@ -108211,6 +108260,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 73,
     "critRating": 14,
@@ -108229,6 +108279,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 13,
     "armor": 176,
@@ -108246,6 +108297,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "ap": 12,
     "armor": 143,
@@ -108264,6 +108316,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 154,
     "critRating": 28,
@@ -108282,6 +108335,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "agi": 7,
     "ap": 12,
@@ -108300,6 +108354,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 9,
     "armor": 176,
@@ -108321,6 +108376,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 12,
     "ap": 18,
@@ -108343,6 +108399,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "agi": 10,
     "armor": 132,
@@ -108365,6 +108422,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "agi": 11,
     "ap": 16,
@@ -108387,6 +108445,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 16,
     "ap": 26,
@@ -108405,6 +108464,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 18,
     "armor": 324,
@@ -108424,6 +108484,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "agi": 10,
     "ap": 12,
@@ -108442,6 +108503,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "agi": 15,
     "ap": 12,
@@ -108460,6 +108522,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "agi": 8,
     "armor": 534,
@@ -108477,6 +108540,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 6,
     "armor": 657,
@@ -108495,6 +108559,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 575,
     "critRating": 28,
@@ -108513,6 +108578,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "agi": 6,
     "armor": 493,
@@ -108531,6 +108597,7 @@
    "subclass": 4,
    "allow": 2,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 8,
     "armor": 657,
@@ -108549,6 +108616,7 @@
    "subclass": 4,
    "allow": 2,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "agi": 8,
     "armor": 534,
@@ -108566,6 +108634,7 @@
    "subclass": 4,
    "allow": 2,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 575,
     "critRating": 28,
@@ -108584,6 +108653,7 @@
    "subclass": 4,
    "allow": 2,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "agi": 12,
     "armor": 493,
@@ -108604,6 +108674,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 115,
     "heal": 21,
@@ -108625,6 +108696,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 44,
     "int": 19,
@@ -108642,6 +108714,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 56,
     "int": 23,
@@ -108659,6 +108732,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 108,
     "heal": 27,
@@ -108678,6 +108752,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 162,
     "critRating": 14,
@@ -108698,6 +108773,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 155,
     "critRating": 14,
@@ -108719,6 +108795,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 183,
     "critRating": 14,
@@ -108740,6 +108817,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 135,
     "heal": 25,
@@ -108761,6 +108839,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 86,
     "int": 19,
@@ -108778,6 +108857,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 22,
     "armor": 186,
@@ -108795,6 +108875,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 111,
     "int": 25,
@@ -108812,6 +108893,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 19,
     "armor": 173,
@@ -108831,6 +108913,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "agi": 14,
     "armor": 215,
@@ -108853,6 +108936,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 18,
     "armor": 216,
@@ -108874,6 +108958,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "agi": 19,
     "armor": 209,
@@ -108896,6 +108981,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "agi": 14,
     "armor": 260,
@@ -108917,6 +109003,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "agi": 26,
     "armor": 260,
@@ -108935,6 +109022,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 20,
     "armor": 193,
@@ -108952,6 +109040,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "agi": 27,
     "armor": 229,
@@ -108970,6 +109059,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 27,
     "armor": 236,
@@ -108989,6 +109079,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "agi": 21,
     "armor": 215,
@@ -109007,6 +109098,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 15,
     "armor": 111,
@@ -109024,6 +109116,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 11,
     "armor": 176,
@@ -109046,6 +109139,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 19,
     "armor": 86,
@@ -109063,6 +109157,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 20,
     "armor": 182,
@@ -109080,6 +109175,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 26,
     "armor": 361,
@@ -109099,6 +109195,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 21,
     "armor": 323,
@@ -109117,6 +109214,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 18,
     "armor": 234,
@@ -109135,6 +109233,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "agi": 34,
     "armor": 432,
@@ -109153,6 +109252,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "agi": 34,
     "armor": 520,
@@ -109171,6 +109271,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 34,
     "armor": 446,
@@ -109190,6 +109291,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "agi": 26,
     "armor": 403,
@@ -109209,6 +109311,7 @@
    "subclass": 4,
    "allow": 2,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 323,
     "int": 4,
@@ -109226,6 +109329,7 @@
    "subclass": 4,
    "allow": 2,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 8,
     "armor": 415,
@@ -109245,6 +109349,7 @@
    "subclass": 4,
    "allow": 2,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 502,
     "critRating": 14,
@@ -109263,6 +109368,7 @@
    "subclass": 4,
    "allow": 2,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 552,
     "heal": 18,
@@ -109284,6 +109390,7 @@
    "subclass": 4,
    "allow": 2,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 835,
     "critRating": 14,
@@ -109305,6 +109412,7 @@
    "subclass": 4,
    "allow": 2,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 679,
     "critRating": 14,
@@ -109326,6 +109434,7 @@
    "subclass": 4,
    "allow": 2,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 703,
     "critRating": 14,
@@ -109347,6 +109456,7 @@
    "subclass": 4,
    "allow": 2,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 626,
     "heal": 19,
@@ -109368,6 +109478,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "agi": 14,
     "armor": 875,
@@ -109386,6 +109497,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 719,
     "critRating": 14,
@@ -109403,6 +109515,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 743,
     "critRating": 28,
@@ -109422,6 +109535,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "agi": 16,
     "armor": 626,
@@ -109441,6 +109555,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 7,
     "armor": 323,
@@ -109458,6 +109573,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 12,
     "armor": 415,
@@ -109475,6 +109591,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 12,
     "armor": 592,
@@ -109494,6 +109611,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 532,
     "critRating": 14,
@@ -109511,6 +109629,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 61,
     "heal": 12,
@@ -109530,6 +109649,7 @@
    "subclass": 1,
    "allow": 400,
    "unique": true,
+   "pvp_rank": 5,
    "stats": {
     "armor": 39,
     "int": 7,
@@ -109546,6 +109666,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 56,
     "heal": 21,
@@ -109563,6 +109684,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 48,
     "int": 17,
@@ -109580,6 +109702,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 73,
     "critRating": 14,
@@ -109598,6 +109721,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 78,
     "heal": 19,
@@ -109618,6 +109742,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 89,
     "critRating": 14,
@@ -109636,6 +109761,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 67,
     "heal": 12,
@@ -109655,6 +109781,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 74,
     "int": 10,
@@ -109671,6 +109798,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 5,
     "armor": 121,
@@ -109693,6 +109821,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 95,
     "int": 15,
@@ -109711,6 +109840,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 12,
     "armor": 110,
@@ -109728,6 +109858,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 5,
    "stats": {
     "agi": 7,
     "armor": 77,
@@ -109744,6 +109875,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 11,
     "armor": 121,
@@ -109761,6 +109893,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 10,
     "ap": 32,
@@ -109778,6 +109911,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 15,
     "armor": 95,
@@ -109795,6 +109929,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "agi": 10,
     "armor": 132,
@@ -109817,6 +109952,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 12,
     "ap": 18,
@@ -109839,6 +109975,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "agi": 11,
     "ap": 16,
@@ -109861,6 +109998,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 9,
     "armor": 176,
@@ -109882,6 +110020,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 13,
     "armor": 176,
@@ -109899,6 +110038,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "ap": 12,
     "armor": 143,
@@ -109917,6 +110057,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "agi": 7,
     "ap": 12,
@@ -109935,6 +110076,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 154,
     "critRating": 28,
@@ -109953,6 +110095,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 5,
     "armor": 452,
@@ -109971,6 +110114,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 410,
     "sta": 15,
@@ -109987,6 +110131,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 6,
     "armor": 353,
@@ -110005,6 +110150,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 274,
     "sta": 14,
@@ -110021,6 +110167,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 6,
     "armor": 657,
@@ -110039,6 +110186,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "agi": 8,
     "armor": 534,
@@ -110056,6 +110204,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 575,
     "critRating": 28,
@@ -110074,6 +110223,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "agi": 6,
     "armor": 493,
@@ -110092,6 +110242,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 17,
     "armor": 155,
@@ -110108,6 +110259,7 @@
    "subclass": 3,
    "allow": 64,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 255,
     "heal": 14,
@@ -110127,6 +110279,7 @@
    "subclass": 3,
    "allow": 64,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 231,
     "heal": 19,
@@ -110146,6 +110299,7 @@
    "subclass": 3,
    "allow": 64,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 199,
     "int": 17,
@@ -110164,6 +110318,7 @@
    "subclass": 3,
    "allow": 64,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 301,
     "critRating": 14,
@@ -110182,6 +110337,7 @@
    "subclass": 3,
    "allow": 64,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 370,
     "critRating": 14,
@@ -110199,6 +110355,7 @@
    "subclass": 3,
    "allow": 64,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 5,
     "armor": 324,
@@ -110219,6 +110376,7 @@
    "subclass": 3,
    "allow": 64,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "agi": 5,
     "armor": 278,
@@ -110240,6 +110398,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 16,
     "ap": 26,
@@ -110277,6 +110436,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 18,
     "armor": 324,
@@ -110296,6 +110456,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "agi": 10,
     "ap": 12,
@@ -110314,6 +110475,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 14,
     "armor": 199,
@@ -110331,6 +110493,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 11,
     "armor": 231,
@@ -110347,6 +110510,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 10,
     "armor": 255,
@@ -110365,6 +110529,7 @@
    "subclass": 3,
    "allow": 68,
    "unique": true,
+   "pvp_rank": 5,
    "stats": {
     "armor": 162,
     "int": 7,
@@ -110381,6 +110546,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 162,
     "critRating": 14,
@@ -110401,6 +110567,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 155,
     "critRating": 14,
@@ -110422,6 +110589,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 183,
     "critRating": 14,
@@ -110443,6 +110611,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 135,
     "heal": 25,
@@ -110464,6 +110633,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 56,
     "int": 23,
@@ -110481,6 +110651,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 44,
     "int": 19,
@@ -110498,6 +110669,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 115,
     "heal": 21,
@@ -110519,6 +110691,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 108,
     "heal": 27,
@@ -110538,6 +110711,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "agi": 14,
     "armor": 875,
@@ -110556,6 +110730,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 719,
     "critRating": 14,
@@ -110573,6 +110748,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 743,
     "critRating": 28,
@@ -110592,6 +110768,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "agi": 16,
     "armor": 626,
@@ -110611,6 +110788,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 12,
     "armor": 592,
@@ -110630,6 +110808,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 7,
     "armor": 323,
@@ -110647,6 +110826,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 12,
     "armor": 415,
@@ -110664,6 +110844,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 532,
     "critRating": 14,
@@ -110681,6 +110862,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "agi": 14,
     "armor": 260,
@@ -110702,6 +110884,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "agi": 19,
     "armor": 209,
@@ -110724,6 +110907,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "agi": 14,
     "armor": 215,
@@ -110746,6 +110930,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 18,
     "armor": 216,
@@ -110767,6 +110952,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 86,
     "int": 19,
@@ -110784,6 +110970,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 11,
     "armor": 176,
@@ -110806,6 +110993,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 19,
     "armor": 173,
@@ -110825,6 +111013,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 111,
     "int": 25,
@@ -110842,6 +111031,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 15,
     "armor": 111,
@@ -110859,6 +111049,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 22,
     "armor": 186,
@@ -110876,6 +111067,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 19,
     "armor": 86,
@@ -110893,6 +111085,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 20,
     "armor": 193,
@@ -110910,6 +111103,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "agi": 27,
     "armor": 229,
@@ -110928,6 +111122,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "agi": 21,
     "armor": 215,
@@ -110946,6 +111141,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "agi": 26,
     "armor": 260,
@@ -110964,6 +111160,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 27,
     "armor": 236,
@@ -110983,6 +111180,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "agi": 34,
     "armor": 520,
@@ -111001,6 +111199,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "agi": 34,
     "armor": 432,
@@ -111019,6 +111218,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 34,
     "armor": 446,
@@ -111038,6 +111238,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "agi": 26,
     "armor": 403,
@@ -111057,6 +111258,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 26,
     "armor": 361,
@@ -111076,6 +111278,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 20,
     "armor": 182,
@@ -111093,6 +111296,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 21,
     "armor": 323,
@@ -111111,6 +111315,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "agi": 18,
     "armor": 234,
@@ -111129,6 +111334,7 @@
    "subclass": 3,
    "allow": 64,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 311,
     "heal": 20,
@@ -111149,6 +111355,7 @@
    "subclass": 3,
    "allow": 64,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 353,
     "critRating": 14,
@@ -111167,6 +111374,7 @@
    "subclass": 3,
    "allow": 64,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 234,
     "int": 25,
@@ -111185,6 +111393,7 @@
    "subclass": 3,
    "allow": 64,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 182,
     "int": 10,
@@ -111202,6 +111411,7 @@
    "subclass": 3,
    "allow": 64,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 470,
     "critRating": 14,
@@ -111222,6 +111432,7 @@
    "subclass": 3,
    "allow": 64,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 382,
     "critRating": 14,
@@ -111242,6 +111453,7 @@
    "subclass": 3,
    "allow": 64,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 396,
     "critRating": 14,
@@ -111262,6 +111474,7 @@
    "subclass": 3,
    "allow": 64,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "agi": 9,
     "armor": 353,
@@ -117435,6 +117648,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 61,
     "heal": 19,
@@ -117454,6 +117668,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 37,
     "int": 7,
@@ -117471,6 +117686,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 56,
     "int": 11,
@@ -117487,6 +117703,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 48,
     "int": 17,
@@ -117504,6 +117721,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 73,
     "heal": 16,
@@ -117522,6 +117740,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 78,
     "heal": 16,
@@ -117541,6 +117760,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 89,
     "heal": 16,
@@ -117560,6 +117780,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 67,
     "heal": 12,
@@ -117579,6 +117800,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 73,
     "heal": 16,
@@ -117597,6 +117819,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 78,
     "heal": 28,
@@ -117616,6 +117839,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 89,
     "heal": 16,
@@ -117635,6 +117859,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 67,
     "heal": 12,
@@ -117654,6 +117879,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 48,
     "int": 17,
@@ -117671,6 +117897,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 37,
     "int": 7,
@@ -117688,6 +117915,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 61,
     "heal": 12,
@@ -117707,6 +117935,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 56,
     "heal": 21,
@@ -117724,6 +117953,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 132,
     "heal": 32,
@@ -117742,6 +117972,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 135,
     "heal": 37,
@@ -117761,6 +117992,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 115,
     "heal": 25,
@@ -117780,6 +118012,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 153,
     "heal": 32,
@@ -117799,6 +118032,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 44,
     "int": 19,
@@ -117816,6 +118050,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 135,
     "heal": 26,
@@ -117835,6 +118070,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 68,
     "heal": 30,
@@ -117853,6 +118089,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 56,
     "int": 23,
@@ -117870,6 +118107,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 135,
     "heal": 26,
@@ -117889,6 +118127,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 44,
     "int": 19,
@@ -117906,6 +118145,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 68,
     "heal": 30,
@@ -117924,6 +118164,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 56,
     "int": 23,
@@ -117941,6 +118182,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 115,
     "heal": 25,
@@ -117960,6 +118202,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 132,
     "heal": 32,
@@ -117978,6 +118221,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 153,
     "heal": 32,
@@ -117997,6 +118241,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 135,
     "heal": 37,
@@ -118016,6 +118261,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 61,
     "heal": 12,
@@ -118035,6 +118281,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 37,
     "int": 7,
@@ -118052,6 +118299,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 56,
     "heal": 21,
@@ -118069,6 +118317,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 48,
     "int": 17,
@@ -118086,6 +118335,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 73,
     "heal": 16,
@@ -118104,6 +118354,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 78,
     "heal": 19,
@@ -118124,6 +118375,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 89,
     "heal": 16,
@@ -118143,6 +118395,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 67,
     "heal": 12,
@@ -118162,6 +118415,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 162,
     "heal": 33,
@@ -118181,6 +118435,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 165,
     "heal": 32,
@@ -118201,6 +118456,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 145,
     "heal": 25,
@@ -118220,6 +118476,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 183,
     "heal": 33,
@@ -118240,6 +118497,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 44,
     "int": 19,
@@ -118257,6 +118515,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 125,
     "heal": 23,
@@ -118276,6 +118535,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 118,
     "heal": 23,
@@ -118294,6 +118554,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 56,
     "int": 23,
@@ -118311,6 +118572,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 73,
     "heal": 16,
@@ -118329,6 +118591,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 78,
     "heal": 19,
@@ -118349,6 +118612,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 89,
     "heal": 16,
@@ -118368,6 +118632,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 67,
     "heal": 12,
@@ -118387,6 +118652,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 48,
     "int": 17,
@@ -118404,6 +118670,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 37,
     "int": 7,
@@ -118421,6 +118688,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 61,
     "heal": 12,
@@ -118440,6 +118708,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 56,
     "heal": 21,
@@ -118457,6 +118726,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 125,
     "heal": 23,
@@ -118476,6 +118746,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 44,
     "int": 19,
@@ -118493,6 +118764,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 118,
     "heal": 23,
@@ -118511,6 +118783,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 56,
     "int": 23,
@@ -118528,6 +118801,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 145,
     "heal": 25,
@@ -118547,6 +118821,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 162,
     "heal": 33,
@@ -118566,6 +118841,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 13,
    "stats": {
     "armor": 183,
     "heal": 33,
@@ -118586,6 +118862,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 12,
    "stats": {
     "armor": 165,
     "heal": 32,
@@ -122030,6 +122307,7 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "pvp_rank": 3,
    "stats": {
     "armor": 66,
     "sta": 9
@@ -122044,6 +122322,7 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "pvp_rank": 4,
    "stats": {
     "spi": 6,
     "sta": 14
@@ -122059,6 +122338,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 5,
    "stats": {
     "armor": 287,
     "sta": 17,
@@ -122075,6 +122355,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 5,
    "stats": {
     "armor": 231,
     "sta": 14,
@@ -122091,6 +122372,7 @@
    "subclass": 3,
    "allow": 68,
    "unique": true,
+   "pvp_rank": 5,
    "stats": {
     "armor": 131,
     "int": 6,
@@ -122107,6 +122389,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 5,
    "stats": {
     "armor": 77,
     "int": 7,
@@ -122123,6 +122406,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 5,
    "stats": {
     "agi": 6,
     "armor": 64,
@@ -122139,6 +122423,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 5,
    "stats": {
     "armor": 64,
     "int": 6,
@@ -122155,6 +122440,7 @@
    "subclass": 1,
    "allow": 400,
    "unique": true,
+   "pvp_rank": 5,
    "stats": {
     "armor": 31,
     "int": 6,
@@ -122182,6 +122468,7 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "pvp_rank": 3,
    "stats": {
     "armor": 66,
     "sta": 9
@@ -122196,6 +122483,7 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "pvp_rank": 3,
    "stats": {
     "armor": 96,
     "sta": 14
@@ -122210,6 +122498,7 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "pvp_rank": 4,
    "stats": {
     "spi": 4,
     "sta": 9
@@ -122224,6 +122513,7 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "pvp_rank": 4,
    "stats": {
     "spi": 7,
     "sta": 17
@@ -122238,6 +122528,7 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "pvp_rank": 4,
    "stats": {
     "spi": 6,
     "sta": 14
@@ -122253,6 +122544,7 @@
    "subclass": 4,
    "allow": 3,
    "unique": true,
+   "pvp_rank": 5,
    "stats": {
     "armor": 287,
     "sta": 17,
@@ -122269,6 +122561,7 @@
    "subclass": 4,
    "allow": 3,
    "unique": true,
+   "pvp_rank": 5,
    "stats": {
     "armor": 231,
     "sta": 14,
@@ -122285,6 +122578,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 5,
    "stats": {
     "armor": 162,
     "int": 7,
@@ -122301,6 +122595,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 5,
    "stats": {
     "armor": 131,
     "int": 6,
@@ -122347,6 +122642,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 5,
    "stats": {
     "agi": 7,
     "armor": 77,
@@ -122363,6 +122659,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 5,
    "stats": {
     "agi": 6,
     "armor": 64,
@@ -122379,6 +122676,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 5,
    "stats": {
     "armor": 77,
     "int": 7,
@@ -122395,6 +122693,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 5,
    "stats": {
     "armor": 64,
     "int": 6,
@@ -122411,6 +122710,7 @@
    "subclass": 1,
    "allow": 400,
    "unique": true,
+   "pvp_rank": 5,
    "stats": {
     "armor": 39,
     "int": 7,
@@ -122427,6 +122727,7 @@
    "subclass": 1,
    "allow": 400,
    "unique": true,
+   "pvp_rank": 5,
    "stats": {
     "armor": 31,
     "int": 6,
@@ -122493,6 +122794,7 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "pvp_rank": 3,
    "stats": {
     "armor": 115,
     "sta": 17
@@ -125645,6 +125947,7 @@
    "quality": 4,
    "class": 4,
    "subclass": 6,
+   "pvp_rank": 14,
    "stats": {
     "armor": 2929,
     "sta": 23,
@@ -125660,6 +125963,7 @@
    "quality": 4,
    "class": 4,
    "subclass": 6,
+   "pvp_rank": 14,
    "stats": {
     "armor": 2929,
     "sta": 23,
@@ -125680,6 +125984,7 @@
     138,
     207
    ],
+   "pvp_rank": 14,
    "stats": {
     "ap": 28,
     "critRating": 14,
@@ -125700,6 +126005,7 @@
     138,
     207
    ],
+   "pvp_rank": 14,
    "stats": {
     "ap": 28,
     "critRating": 14,
@@ -125737,6 +126043,7 @@
     235,
     353
    ],
+   "pvp_rank": 14,
    "stats": {
     "critRating": 14,
     "dps": 77.36842105263159,
@@ -125757,6 +126064,7 @@
     235,
     353
    ],
+   "pvp_rank": 14,
    "stats": {
     "critRating": 14,
     "dps": 77.36842105263159,
@@ -125799,6 +126107,7 @@
     66,
     100
    ],
+   "pvp_rank": 14,
    "stats": {
     "dps": 46.11111111111111,
     "rap": 36,
@@ -125815,6 +126124,7 @@
    "subclass": 0,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 2,
    "stats": {}
   },
   "18835": {
@@ -125830,6 +126140,7 @@
     66,
     100
    ],
+   "pvp_rank": 14,
    "stats": {
     "dps": 46.11111111111111,
     "rap": 36,
@@ -125849,6 +126160,7 @@
     107,
     162
    ],
+   "pvp_rank": 14,
    "stats": {
     "dps": 46.37931034482759,
     "rap": 36,
@@ -125868,6 +126180,7 @@
     107,
     162
    ],
+   "pvp_rank": 14,
    "stats": {
     "dps": 46.37931034482759,
     "rap": 36,
@@ -125887,6 +126200,7 @@
     95,
     143
    ],
+   "pvp_rank": 14,
    "stats": {
     "ap": 28,
     "critRating": 14,
@@ -125907,6 +126221,7 @@
     95,
     143
    ],
+   "pvp_rank": 14,
    "stats": {
     "ap": 28,
     "critRating": 14,
@@ -125950,6 +126265,7 @@
     138,
     207
    ],
+   "pvp_rank": 14,
    "stats": {
     "ap": 28,
     "critRating": 14,
@@ -125970,6 +126286,7 @@
     138,
     207
    ],
+   "pvp_rank": 14,
    "stats": {
     "ap": 28,
     "critRating": 14,
@@ -125987,6 +126304,7 @@
    "subclass": 0,
    "allow": 64,
    "unique": true,
+   "pvp_rank": 2,
    "stats": {}
   },
   "18846": {
@@ -125999,6 +126317,7 @@
    "subclass": 0,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 2,
    "stats": {}
   },
   "18847": {
@@ -126014,6 +126333,7 @@
     138,
     207
    ],
+   "pvp_rank": 14,
    "stats": {
     "ap": 28,
     "critRating": 14,
@@ -126034,6 +126354,7 @@
     138,
     207
    ],
+   "pvp_rank": 14,
    "stats": {
     "ap": 28,
     "critRating": 14,
@@ -126051,6 +126372,7 @@
    "subclass": 0,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 2,
    "stats": {}
   },
   "18850": {
@@ -126063,6 +126385,7 @@
    "subclass": 0,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 2,
    "stats": {}
   },
   "18851": {
@@ -126075,6 +126398,7 @@
    "subclass": 0,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 2,
    "stats": {}
   },
   "18852": {
@@ -126087,6 +126411,7 @@
    "subclass": 0,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 2,
    "stats": {}
   },
   "18853": {
@@ -126099,6 +126424,7 @@
    "subclass": 0,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 2,
    "stats": {}
   },
   "18854": {
@@ -126111,6 +126437,7 @@
    "subclass": 0,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 2,
    "stats": {}
   },
   "18855": {
@@ -126126,6 +126453,7 @@
     107,
     162
    ],
+   "pvp_rank": 14,
    "stats": {
     "dps": 46.37931034482759,
     "rap": 36,
@@ -126142,6 +126470,7 @@
    "subclass": 0,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 2,
    "stats": {}
   },
   "18857": {
@@ -126154,6 +126483,7 @@
    "subclass": 0,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 2,
    "stats": {}
   },
   "18858": {
@@ -126166,6 +126496,7 @@
    "subclass": 0,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 2,
    "stats": {}
   },
   "18859": {
@@ -126178,6 +126509,7 @@
    "subclass": 0,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 2,
    "stats": {}
   },
   "18860": {
@@ -126193,6 +126525,7 @@
     107,
     162
    ],
+   "pvp_rank": 14,
    "stats": {
     "dps": 46.37931034482759,
     "rap": 36,
@@ -126225,6 +126558,7 @@
    "subclass": 0,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 2,
    "stats": {}
   },
   "18863": {
@@ -126237,6 +126571,7 @@
    "subclass": 0,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 2,
    "stats": {}
   },
   "18864": {
@@ -126249,6 +126584,7 @@
    "subclass": 0,
    "allow": 2,
    "unique": true,
+   "pvp_rank": 2,
    "stats": {}
   },
   "18865": {
@@ -126264,6 +126600,7 @@
     138,
     207
    ],
+   "pvp_rank": 14,
    "stats": {
     "ap": 28,
     "critRating": 14,
@@ -126284,6 +126621,7 @@
     138,
     207
    ],
+   "pvp_rank": 14,
    "stats": {
     "ap": 28,
     "critRating": 14,
@@ -126304,6 +126642,7 @@
     235,
     353
    ],
+   "pvp_rank": 14,
    "stats": {
     "critRating": 14,
     "dps": 77.36842105263159,
@@ -126324,6 +126663,7 @@
     235,
     353
    ],
+   "pvp_rank": 14,
    "stats": {
     "critRating": 14,
     "dps": 77.36842105263159,
@@ -126344,6 +126684,7 @@
     235,
     353
    ],
+   "pvp_rank": 14,
    "stats": {
     "critRating": 14,
     "dps": 77.36842105263159,
@@ -126381,6 +126722,7 @@
     235,
     353
    ],
+   "pvp_rank": 14,
    "stats": {
     "critRating": 14,
     "dps": 77.36842105263159,
@@ -126417,6 +126759,7 @@
     185,
     279
    ],
+   "pvp_rank": 14,
    "stats": {
     "dps": 77.33333333333333,
     "heal": 71,
@@ -126439,6 +126782,7 @@
     138,
     207
    ],
+   "pvp_rank": 14,
    "stats": {
     "dps": 57.5,
     "heal": 106,
@@ -126483,6 +126827,7 @@
     235,
     353
    ],
+   "pvp_rank": 14,
    "stats": {
     "critRating": 14,
     "dps": 77.36842105263159,
@@ -126503,6 +126848,7 @@
     235,
     353
    ],
+   "pvp_rank": 14,
    "stats": {
     "critRating": 14,
     "dps": 77.36842105263159,
@@ -130756,6 +131102,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "agi": 11,
     "sta": 8,
@@ -130771,6 +131121,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "agi": 9,
     "sta": 6,
@@ -130786,6 +131140,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "agi": 8,
     "sta": 5,
@@ -130801,6 +131159,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "agi": 6,
     "sta": 4,
@@ -130816,6 +131178,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "agi": 11,
     "sta": 8,
@@ -130831,6 +131197,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "agi": 8,
     "sta": 5,
@@ -130846,6 +131216,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "agi": 9,
     "sta": 6,
@@ -130861,6 +131235,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "agi": 6,
     "sta": 4,
@@ -130876,6 +131254,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "heal": 14,
     "mp5": 4,
@@ -130892,6 +131274,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "heal": 12,
     "mp5": 4,
@@ -130908,6 +131294,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "heal": 9,
     "mp5": 3,
@@ -130924,6 +131314,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "heal": 7,
     "mp5": 2,
@@ -130940,6 +131334,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "heal": 14,
     "mp5": 4,
@@ -130956,6 +131354,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "heal": 12,
     "mp5": 4,
@@ -130972,6 +131374,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "heal": 9,
     "mp5": 3,
@@ -130988,6 +131394,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "heal": 7,
     "mp5": 2,
@@ -131004,6 +131414,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "armor": 45,
     "heal": 26,
@@ -131021,6 +131435,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "armor": 38,
     "heal": 22,
@@ -131038,6 +131456,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "armor": 31,
     "heal": 18,
@@ -131055,6 +131477,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "armor": 25,
     "heal": 13,
@@ -131072,6 +131498,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "armor": 45,
     "heal": 26,
@@ -131089,6 +131519,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "armor": 38,
     "heal": 22,
@@ -131106,6 +131540,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "armor": 31,
     "heal": 18,
@@ -131123,6 +131561,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "armor": 25,
     "heal": 13,
@@ -131140,6 +131582,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "agi": 15,
     "sta": 10
@@ -131154,6 +131600,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "agi": 12,
     "sta": 8
@@ -131168,6 +131618,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "agi": 11,
     "sta": 7
@@ -131182,6 +131636,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "agi": 8,
     "sta": 5
@@ -131196,6 +131654,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "agi": 15,
     "sta": 10
@@ -131210,6 +131672,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "agi": 12,
     "sta": 8
@@ -131224,6 +131690,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "agi": 11,
     "sta": 7
@@ -131238,6 +131708,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "agi": 8,
     "sta": 5
@@ -131257,6 +131731,10 @@
     92
    ],
    "unique": true,
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "agi": 13,
     "dps": 41.470588235294116,
@@ -131277,6 +131755,10 @@
     78
    ],
    "unique": true,
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "agi": 11,
     "dps": 35.0,
@@ -131297,6 +131779,10 @@
     65
    ],
    "unique": true,
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "agi": 8,
     "dps": 29.11764705882353,
@@ -131317,6 +131803,10 @@
     47
    ],
    "unique": true,
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "agi": 7,
     "dps": 21.176470588235293,
@@ -131337,6 +131827,10 @@
     92
    ],
    "unique": true,
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "agi": 13,
     "dps": 41.470588235294116,
@@ -131357,6 +131851,10 @@
     78
    ],
    "unique": true,
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "agi": 11,
     "dps": 35.0,
@@ -131377,6 +131875,10 @@
     65
    ],
    "unique": true,
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "agi": 8,
     "dps": 29.11764705882353,
@@ -131397,6 +131899,10 @@
     47
    ],
    "unique": true,
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "agi": 7,
     "dps": 21.176470588235293,
@@ -131417,6 +131923,10 @@
     146
    ],
    "unique": true,
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "dps": 41.48148148148148,
     "sta": 5,
@@ -131437,6 +131947,10 @@
     124
    ],
    "unique": true,
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "dps": 35.18518518518518,
     "sta": 5,
@@ -131457,6 +131971,10 @@
     103
    ],
    "unique": true,
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "dps": 29.259259259259256,
     "sta": 3,
@@ -131477,6 +131995,10 @@
     75
    ],
    "unique": true,
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "dps": 21.296296296296294,
     "sta": 3,
@@ -131497,6 +132019,10 @@
     146
    ],
    "unique": true,
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "dps": 41.48148148148148,
     "sta": 5,
@@ -131517,6 +132043,10 @@
     124
    ],
    "unique": true,
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "dps": 35.18518518518518,
     "sta": 5,
@@ -131537,6 +132067,10 @@
     103
    ],
    "unique": true,
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "dps": 29.259259259259256,
     "sta": 3,
@@ -131557,6 +132091,10 @@
     75
    ],
    "unique": true,
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "dps": 21.296296296296294,
     "sta": 3,
@@ -131575,6 +132113,10 @@
    "dmg": [
     54,
     101
+   ],
+   "rep": [
+    0,
+    6
    ],
    "stats": {
     "agi": 4,
@@ -131595,6 +132137,10 @@
     46,
     86
    ],
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "agi": 3,
     "dps": 27.5,
@@ -131613,6 +132159,10 @@
    "dmg": [
     38,
     71
+   ],
+   "rep": [
+    0,
+    6
    ],
    "stats": {
     "agi": 3,
@@ -131633,6 +132183,10 @@
     28,
     52
    ],
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "agi": 2,
     "dps": 16.666666666666668,
@@ -131651,6 +132205,10 @@
    "dmg": [
     54,
     101
+   ],
+   "rep": [
+    0,
+    6
    ],
    "stats": {
     "agi": 4,
@@ -131671,6 +132229,10 @@
     46,
     86
    ],
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "agi": 3,
     "dps": 27.5,
@@ -131689,6 +132251,10 @@
    "dmg": [
     38,
     71
+   ],
+   "rep": [
+    0,
+    6
    ],
    "stats": {
     "agi": 3,
@@ -131709,6 +132275,10 @@
     28,
     52
    ],
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "agi": 2,
     "dps": 16.666666666666668,
@@ -131727,6 +132297,10 @@
    "dmg": [
     125,
     188
+   ],
+   "rep": [
+    0,
+    6
    ],
    "stats": {
     "dps": 53.96551724137931,
@@ -131748,6 +132322,10 @@
     106,
     160
    ],
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "dps": 45.862068965517246,
     "int": 11,
@@ -131767,6 +132345,10 @@
    "dmg": [
     88,
     133
+   ],
+   "rep": [
+    0,
+    6
    ],
    "stats": {
     "dps": 38.10344827586207,
@@ -131788,6 +132370,10 @@
     64,
     97
    ],
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "dps": 27.758620689655174,
     "int": 7,
@@ -131807,6 +132393,10 @@
    "dmg": [
     125,
     188
+   ],
+   "rep": [
+    0,
+    6
    ],
    "stats": {
     "dps": 53.96551724137931,
@@ -131828,6 +132418,10 @@
     106,
     160
    ],
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "dps": 45.862068965517246,
     "int": 11,
@@ -131848,6 +132442,10 @@
     88,
     133
    ],
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "dps": 38.10344827586207,
     "int": 9,
@@ -131867,6 +132465,10 @@
    "dmg": [
     64,
     97
+   ],
+   "rep": [
+    0,
+    6
    ],
    "stats": {
     "dps": 27.758620689655174,
@@ -131952,6 +132554,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    0,
+    7
+   ],
    "stats": {
     "agi": 8,
     "armor": 323,
@@ -131984,6 +132590,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    0,
+    7
+   ],
    "stats": {
     "agi": 7,
     "armor": 275,
@@ -132000,6 +132610,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    0,
+    7
+   ],
    "stats": {
     "agi": 6,
     "armor": 229,
@@ -132015,6 +132629,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 3,
+   "rep": [
+    0,
+    7
+   ],
    "stats": {
     "ap": 38,
     "armor": 182,
@@ -132031,6 +132649,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 3,
+   "rep": [
+    0,
+    7
+   ],
    "stats": {
     "ap": 34,
     "armor": 156,
@@ -132047,6 +132669,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 3,
+   "rep": [
+    0,
+    7
+   ],
    "stats": {
     "ap": 28,
     "armor": 130,
@@ -132097,6 +132723,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 2,
+   "rep": [
+    0,
+    7
+   ],
    "stats": {
     "agi": 19,
     "armor": 86,
@@ -132129,6 +132759,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 2,
+   "rep": [
+    0,
+    7
+   ],
    "stats": {
     "agi": 17,
     "armor": 75,
@@ -132144,6 +132778,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 2,
+   "rep": [
+    0,
+    7
+   ],
    "stats": {
     "agi": 14,
     "armor": 64,
@@ -132226,6 +132864,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 1,
+   "rep": [
+    0,
+    7
+   ],
    "stats": {
     "armor": 44,
     "heal": 22,
@@ -132243,6 +132885,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 1,
+   "rep": [
+    0,
+    7
+   ],
    "stats": {
     "armor": 37,
     "heal": 20,
@@ -132260,6 +132906,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 1,
+   "rep": [
+    0,
+    7
+   ],
    "stats": {
     "armor": 31,
     "heal": 16,
@@ -135678,6 +136328,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "armor": 369,
     "critRating": 14,
@@ -135694,6 +136348,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "armor": 369,
     "critRating": 14,
@@ -135711,6 +136369,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "ap": 34,
     "armor": 208,
@@ -135727,6 +136389,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "armor": 208,
     "critRating": 14,
@@ -135743,6 +136409,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "ap": 34,
     "armor": 159,
@@ -135759,6 +136429,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "armor": 159,
     "critRating": 14,
@@ -135775,6 +136449,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "armor": 150,
     "critRating": 14,
@@ -135793,6 +136471,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "agi": 12,
     "armor": 452,
@@ -135809,6 +136491,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "agi": 12,
     "armor": 452,
@@ -135826,6 +136512,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "agi": 15,
     "armor": 255,
@@ -135842,6 +136532,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "agi": 15,
     "armor": 255,
@@ -135858,6 +136552,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "agi": 12,
     "ap": 16,
@@ -135874,6 +136572,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "agi": 8,
     "ap": 16,
@@ -135891,6 +136593,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "armor": 161,
     "heal": 12,
@@ -135908,6 +136614,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    509,
+    7
+   ],
    "stats": {
     "agi": 20,
     "armor": 312,
@@ -135924,6 +136634,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    509,
+    7
+   ],
    "stats": {
     "agi": 10,
     "armor": 312,
@@ -135942,6 +136656,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    509,
+    7
+   ],
    "stats": {
     "agi": 17,
     "armor": 553,
@@ -135958,6 +136676,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    509,
+    7
+   ],
    "stats": {
     "agi": 17,
     "armor": 553,
@@ -135975,6 +136697,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    509,
+    7
+   ],
    "stats": {
     "agi": 18,
     "ap": 30,
@@ -135991,6 +136717,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    509,
+    7
+   ],
    "stats": {
     "agi": 12,
     "ap": 30,
@@ -136008,6 +136738,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    509,
+    7
+   ],
    "stats": {
     "armor": 185,
     "heal": 12,
@@ -136025,6 +136759,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 1,
+   "rep": [
+    510,
+    7
+   ],
    "stats": {
     "agi": 5,
     "ap": 34,
@@ -136045,6 +136783,10 @@
    "dmg": [
     114,
     172
+   ],
+   "rep": [
+    509,
+    7
    ],
    "stats": {
     "armor": 120,
@@ -136074,6 +136816,10 @@
     34,
     64
    ],
+   "rep": [
+    509,
+    7
+   ],
    "stats": {
     "armor": 30,
     "critRating": 14,
@@ -136096,6 +136842,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    509,
+    4
+   ],
    "stats": {
     "sta": 12
    },
@@ -136109,6 +136859,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    510,
+    4
+   ],
    "stats": {
     "sta": 12
    },
@@ -136122,6 +136876,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 1,
+   "rep": [
+    509,
+    7
+   ],
    "stats": {
     "agi": 5,
     "ap": 34,
@@ -136198,6 +136956,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "ap": 20,
     "armor": 178,
@@ -136214,6 +136976,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "ap": 8,
     "armor": 149,
@@ -136230,6 +136996,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "ap": 24,
     "armor": 61,
@@ -136245,6 +137015,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "agi": 12,
     "armor": 218,
@@ -136261,6 +137035,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "agi": 10,
     "armor": 183,
@@ -136277,6 +137055,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "agi": 8,
     "armor": 74,
@@ -136292,6 +137074,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "armor": 132,
     "heal": 9,
@@ -136309,6 +137095,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "armor": 103,
     "heal": 8,
@@ -136326,6 +137116,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "armor": 84,
     "heal": 7,
@@ -136342,6 +137136,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "armor": 113,
     "critRating": 14,
@@ -136360,6 +137158,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "armor": 105,
     "heal": 14,
@@ -136377,6 +137179,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "armor": 88,
     "heal": 11,
@@ -136394,6 +137200,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "agi": 8,
     "ap": 12,
@@ -136411,6 +137221,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "agi": 6,
     "ap": 6,
@@ -136428,6 +137242,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "agi": 5,
     "armor": 104,
@@ -136444,6 +137262,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "armor": 136,
     "critRating": 14,
@@ -136460,6 +137282,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "armor": 113,
     "int": 15,
@@ -136475,6 +137301,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "armor": 91,
     "int": 12,
@@ -136490,6 +137320,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "armor": 313,
     "critRating": 14,
@@ -136507,6 +137341,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "armor": 236,
     "int": 6,
@@ -136523,6 +137361,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "armor": 128,
     "int": 5,
@@ -136539,6 +137381,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "agi": 10,
     "armor": 383,
@@ -136556,6 +137402,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "agi": 8,
     "armor": 289,
@@ -136573,6 +137423,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "agi": 6,
     "armor": 157,
@@ -136590,6 +137444,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "agi": 11,
     "ap": 12,
@@ -136606,6 +137464,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "agi": 8,
     "ap": 6,
@@ -136622,6 +137484,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "agi": 7,
     "armor": 104,
@@ -136637,6 +137503,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "ap": 20,
     "armor": 136,
@@ -136653,6 +137523,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "ap": 30,
     "armor": 113,
@@ -136668,6 +137542,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "ap": 24,
     "armor": 91,
@@ -136683,6 +137561,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "armor": 178,
     "critRating": 14,
@@ -136699,6 +137581,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "armor": 149,
     "int": 15,
@@ -136714,6 +137600,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "armor": 61,
     "int": 12,
@@ -136729,6 +137619,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "agi": 12,
     "armor": 218,
@@ -136745,6 +137639,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "agi": 10,
     "armor": 183,
@@ -136761,6 +137659,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "agi": 8,
     "armor": 74,
@@ -136776,6 +137678,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "armor": 313,
     "critRating": 14,
@@ -136792,6 +137698,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "armor": 236,
     "sta": 6,
@@ -136807,6 +137717,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    509,
+    5
+   ],
    "stats": {
     "armor": 128,
     "sta": 5,
@@ -136822,6 +137736,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "agi": 10,
     "armor": 383,
@@ -136838,6 +137756,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "agi": 8,
     "armor": 289,
@@ -136854,6 +137776,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    509,
+    6
+   ],
    "stats": {
     "agi": 6,
     "armor": 157,
@@ -137138,6 +138064,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "ap": 34,
     "armor": 208,
@@ -137154,6 +138084,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "ap": 20,
     "armor": 178,
@@ -137170,6 +138104,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "ap": 24,
     "armor": 61,
@@ -137185,6 +138123,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "ap": 8,
     "armor": 149,
@@ -137201,6 +138143,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "agi": 15,
     "armor": 255,
@@ -137217,6 +138163,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "agi": 12,
     "armor": 218,
@@ -137233,6 +138183,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "agi": 10,
     "armor": 183,
@@ -137249,6 +138203,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "agi": 8,
     "armor": 74,
@@ -137264,6 +138222,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    510,
+    7
+   ],
    "stats": {
     "agi": 20,
     "armor": 312,
@@ -137280,6 +138242,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "armor": 161,
     "heal": 12,
@@ -137297,6 +138263,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "armor": 132,
     "heal": 9,
@@ -137314,6 +138284,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "armor": 103,
     "heal": 8,
@@ -137331,6 +138305,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "armor": 84,
     "heal": 7,
@@ -137347,6 +138325,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "armor": 150,
     "critRating": 14,
@@ -137365,6 +138347,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "armor": 88,
     "heal": 11,
@@ -137382,6 +138368,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "armor": 113,
     "critRating": 14,
@@ -137400,6 +138390,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "armor": 105,
     "heal": 14,
@@ -137417,6 +138411,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "agi": 8,
     "ap": 16,
@@ -137434,6 +138432,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "agi": 6,
     "ap": 6,
@@ -137451,6 +138453,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "agi": 5,
     "armor": 104,
@@ -137467,6 +138473,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "agi": 8,
     "ap": 12,
@@ -137484,6 +138494,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "armor": 159,
     "critRating": 14,
@@ -137500,6 +138514,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "armor": 91,
     "int": 12,
@@ -137515,6 +138533,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "armor": 113,
     "int": 15,
@@ -137530,6 +138552,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "armor": 136,
     "critRating": 14,
@@ -137546,6 +138572,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    510,
+    7
+   ],
    "stats": {
     "agi": 12,
     "ap": 30,
@@ -137563,6 +138593,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    510,
+    7
+   ],
    "stats": {
     "armor": 185,
     "heal": 12,
@@ -137581,6 +138615,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "armor": 369,
     "critRating": 14,
@@ -137598,6 +138636,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "armor": 128,
     "int": 5,
@@ -137614,6 +138656,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "armor": 313,
     "critRating": 14,
@@ -137631,6 +138677,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "armor": 236,
     "int": 6,
@@ -137647,6 +138697,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "agi": 12,
     "armor": 452,
@@ -137664,6 +138718,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "agi": 6,
     "armor": 157,
@@ -137681,6 +138739,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "agi": 8,
     "armor": 289,
@@ -137698,6 +138760,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    510,
+    7
+   ],
    "stats": {
     "agi": 17,
     "armor": 553,
@@ -137715,6 +138781,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "agi": 10,
     "armor": 383,
@@ -137732,6 +138802,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "agi": 12,
     "ap": 16,
@@ -137748,6 +138822,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "agi": 8,
     "ap": 6,
@@ -137764,6 +138842,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "agi": 7,
     "armor": 104,
@@ -137779,6 +138861,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "agi": 11,
     "ap": 12,
@@ -137795,6 +138881,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "ap": 34,
     "armor": 159,
@@ -137811,6 +138901,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "ap": 24,
     "armor": 91,
@@ -137826,6 +138920,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "ap": 30,
     "armor": 113,
@@ -137841,6 +138939,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "ap": 20,
     "armor": 136,
@@ -137857,6 +138959,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    510,
+    7
+   ],
    "stats": {
     "agi": 18,
     "ap": 30,
@@ -137873,6 +138979,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "armor": 208,
     "critRating": 14,
@@ -137889,6 +138999,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "armor": 178,
     "critRating": 14,
@@ -137905,6 +139019,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "armor": 61,
     "int": 12,
@@ -137920,6 +139038,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "armor": 149,
     "int": 15,
@@ -137935,6 +139057,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "agi": 15,
     "armor": 255,
@@ -137951,6 +139077,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "agi": 10,
     "armor": 183,
@@ -137967,6 +139097,10 @@
    "class": 4,
    "subclass": 2,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "agi": 8,
     "armor": 74,
@@ -137982,6 +139116,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "agi": 12,
     "armor": 218,
@@ -137998,6 +139136,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    510,
+    7
+   ],
    "stats": {
     "agi": 10,
     "armor": 312,
@@ -138016,6 +139158,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "armor": 369,
     "critRating": 14,
@@ -138032,6 +139178,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "armor": 313,
     "critRating": 14,
@@ -138048,6 +139198,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "armor": 236,
     "sta": 6,
@@ -138063,6 +139217,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    510,
+    5
+   ],
    "stats": {
     "armor": 128,
     "sta": 5,
@@ -138078,6 +139236,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "agi": 12,
     "armor": 452,
@@ -138094,6 +139256,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "agi": 8,
     "armor": 289,
@@ -138110,6 +139276,10 @@
    "class": 4,
    "subclass": 3,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "agi": 6,
     "armor": 157,
@@ -138126,6 +139296,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    510,
+    6
+   ],
    "stats": {
     "agi": 10,
     "armor": 383,
@@ -138142,6 +139316,10 @@
    "class": 4,
    "subclass": 4,
    "unique": true,
+   "rep": [
+    510,
+    7
+   ],
    "stats": {
     "agi": 17,
     "armor": 553,
@@ -138176,6 +139354,10 @@
    "dmg": [
     34,
     64
+   ],
+   "rep": [
+    510,
+    7
    ],
    "stats": {
     "armor": 30,
@@ -138280,6 +139462,10 @@
    "dmg": [
     114,
     172
+   ],
+   "rep": [
+    510,
+    7
    ],
    "stats": {
     "armor": 120,
@@ -140331,6 +141517,10 @@
     45,
     69
    ],
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "dps": 19.655172413793103,
     "int": 4,
@@ -140347,6 +141537,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "heal": 5,
     "mp5": 2,
@@ -140363,6 +141557,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "armor": 20,
     "heal": 9,
@@ -140380,6 +141578,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "armor": 20,
     "heal": 9,
@@ -140397,6 +141599,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "agi": 4,
     "sta": 2,
@@ -140417,6 +141623,10 @@
     53
    ],
    "unique": true,
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "dps": 14.999999999999998,
     "sta": 2,
@@ -140432,6 +141642,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "heal": 5,
     "mp5": 2,
@@ -140451,6 +141665,10 @@
    "dmg": [
     45,
     69
+   ],
+   "rep": [
+    0,
+    6
    ],
    "stats": {
     "dps": 19.655172413793103,
@@ -140472,6 +141690,10 @@
     19,
     37
    ],
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "agi": 2,
     "dps": 11.666666666666668,
@@ -140491,6 +141713,10 @@
     19,
     37
    ],
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "agi": 2,
     "dps": 11.666666666666668,
@@ -140506,6 +141732,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "agi": 4,
     "sta": 2,
@@ -140526,6 +141756,10 @@
     53
    ],
    "unique": true,
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "dps": 14.999999999999998,
     "sta": 2,
@@ -140546,6 +141780,10 @@
     34
    ],
    "unique": true,
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "agi": 4,
     "dps": 15.294117647058824,
@@ -140561,6 +141799,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "agi": 6,
     "sta": 2
@@ -140580,6 +141822,10 @@
     34
    ],
    "unique": true,
+   "rep": [
+    0,
+    6
+   ],
    "stats": {
     "agi": 4,
     "dps": 15.294117647058824,
@@ -140595,6 +141841,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "agi": 6,
     "sta": 2
@@ -143273,6 +144523,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    510,
+    4
+   ],
    "stats": {
     "sta": 10
    },
@@ -143286,6 +144540,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    510,
+    4
+   ],
    "stats": {
     "sta": 8
    },
@@ -143299,6 +144557,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    509,
+    4
+   ],
    "stats": {
     "sta": 10
    },
@@ -143312,6 +144574,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    509,
+    4
+   ],
    "stats": {
     "sta": 8
    },
@@ -143325,6 +144591,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    509,
+    4
+   ],
    "stats": {
     "sta": 6
    },
@@ -143338,6 +144608,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    510,
+    4
+   ],
    "stats": {
     "sta": 6
    },
@@ -143782,6 +145056,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    910,
+    3
+   ],
    "stats": {
     "defense": 5,
     "sta": 18,
@@ -143798,6 +145076,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    910,
+    4
+   ],
    "stats": {
     "defense": 5,
     "sta": 19,
@@ -143814,6 +145096,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    910,
+    5
+   ],
    "stats": {
     "defense": 6,
     "sta": 21,
@@ -143830,6 +145116,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    910,
+    6
+   ],
    "stats": {
     "defense": 6,
     "sta": 22,
@@ -143846,6 +145136,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    910,
+    7
+   ],
    "stats": {
     "defense": 7,
     "sta": 24,
@@ -143862,6 +145156,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    910,
+    3
+   ],
    "stats": {
     "agi": 18,
     "hitRating": 10,
@@ -143878,6 +145176,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    910,
+    4
+   ],
    "stats": {
     "agi": 19,
     "hitRating": 10,
@@ -143894,6 +145196,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    910,
+    5
+   ],
    "stats": {
     "agi": 21,
     "hitRating": 10,
@@ -143910,6 +145216,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    910,
+    6
+   ],
    "stats": {
     "agi": 22,
     "hitRating": 10,
@@ -143926,6 +145236,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    910,
+    7
+   ],
    "stats": {
     "agi": 24,
     "hitRating": 10,
@@ -143942,6 +145256,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    910,
+    3
+   ],
    "stats": {
     "heal": 21,
     "int": 7,
@@ -143960,6 +145278,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    910,
+    4
+   ],
    "stats": {
     "heal": 22,
     "int": 8,
@@ -143978,6 +145300,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    910,
+    5
+   ],
    "stats": {
     "heal": 25,
     "int": 8,
@@ -143996,6 +145322,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    910,
+    6
+   ],
    "stats": {
     "heal": 26,
     "int": 8,
@@ -144014,6 +145344,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    910,
+    7
+   ],
    "stats": {
     "heal": 28,
     "int": 9,
@@ -144350,6 +145684,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    576,
+    7
+   ],
    "stats": {}
   },
   "21329": {
@@ -147496,6 +148834,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    0,
+    4
+   ],
    "stats": {
     "spellPen": 3,
     "sta": 8
@@ -147513,6 +148855,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    0,
+    4
+   ],
    "stats": {
     "spellPen": 2,
     "sta": 4
@@ -147530,6 +148876,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    0,
+    4
+   ],
    "stats": {
     "sta": 8
    },
@@ -147543,6 +148893,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    0,
+    4
+   ],
    "stats": {
     "sta": 4
    },
@@ -154239,6 +155593,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 4,
+   "rep": [
+    0,
+    7
+   ],
    "stats": {
     "armor": 646,
     "critRating": 14,
@@ -154534,6 +155892,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 4,
+   "rep": [
+    0,
+    7
+   ],
    "stats": {
     "armor": 646,
     "critRating": 14,
@@ -154550,6 +155912,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 3,
+   "rep": [
+    0,
+    7
+   ],
    "stats": {
     "agi": 35,
     "armor": 364,
@@ -154566,6 +155932,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 3,
+   "rep": [
+    0,
+    7
+   ],
    "stats": {
     "armor": 364,
     "critRating": 14,
@@ -155082,6 +156452,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 2,
+   "rep": [
+    0,
+    7
+   ],
    "stats": {
     "agi": 28,
     "armor": 233,
@@ -155098,6 +156472,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 2,
+   "rep": [
+    0,
+    7
+   ],
    "stats": {
     "agi": 10,
     "armor": 263,
@@ -155159,6 +156537,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    0,
+    7
+   ],
    "stats": {
     "armor": 188,
     "heal": 28,
@@ -155177,6 +156559,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 3,
+   "rep": [
+    0,
+    7
+   ],
    "stats": {
     "agi": 35,
     "armor": 364,
@@ -155193,6 +156579,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 2,
+   "rep": [
+    0,
+    7
+   ],
    "stats": {
     "agi": 28,
     "armor": 233,
@@ -155209,6 +156599,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 2,
+   "rep": [
+    0,
+    7
+   ],
    "stats": {
     "agi": 10,
     "armor": 263,
@@ -155230,6 +156624,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    0,
+    7
+   ],
    "stats": {
     "armor": 188,
     "heal": 28,
@@ -155248,6 +156646,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 4,
+   "rep": [
+    0,
+    7
+   ],
    "stats": {
     "armor": 646,
     "critRating": 14,
@@ -155903,6 +157305,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 20,
     "armor": 266,
@@ -155920,6 +157323,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 6,
     "armor": 126,
@@ -155942,6 +157346,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 64,
     "heal": 18,
@@ -155961,6 +157366,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "ap": 28,
     "armor": 166,
@@ -155978,6 +157384,7 @@
    "subclass": 3,
    "allow": 64,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 266,
     "int": 12,
@@ -155996,6 +157403,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 9,
     "armor": 472,
@@ -156014,6 +157422,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 64,
     "heal": 14,
@@ -156033,6 +157442,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 104,
     "heal": 15,
@@ -156053,6 +157463,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 18,
     "armor": 242,
@@ -156069,6 +157480,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 10,
     "armor": 115,
@@ -156087,6 +157499,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "ap": 20,
     "armor": 155,
@@ -156104,6 +157517,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 58,
     "heal": 21,
@@ -156122,6 +157536,7 @@
    "subclass": 3,
    "allow": 64,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 242,
     "critRating": 14,
@@ -156141,6 +157556,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 429,
     "sta": 17,
@@ -156157,6 +157573,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 98,
     "heal": 21,
@@ -156175,6 +157592,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 98,
     "heal": 18,
@@ -156193,6 +157611,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 706,
     "critRating": 14,
@@ -156210,6 +157629,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 618,
     "critRating": 28,
@@ -156228,6 +157648,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 16,
     "armor": 398,
@@ -156246,6 +157667,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 16,
     "armor": 348,
@@ -156265,6 +157687,7 @@
    "subclass": 3,
    "allow": 64,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 398,
     "critRating": 14,
@@ -156283,6 +157706,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 12,
     "armor": 218,
@@ -156304,6 +157728,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 12,
     "armor": 215,
@@ -156327,6 +157752,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "ap": 34,
     "armor": 248,
@@ -156345,6 +157771,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "ap": 34,
     "armor": 225,
@@ -156364,6 +157791,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 84,
     "heal": 28,
@@ -156383,6 +157811,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 144,
     "heal": 21,
@@ -156403,6 +157832,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 144,
     "critRating": 14,
@@ -156424,6 +157854,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 96,
     "heal": 25,
@@ -156443,6 +157874,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 156,
     "heal": 21,
@@ -156463,6 +157895,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 156,
     "critRating": 14,
@@ -156484,6 +157917,7 @@
    "subclass": 3,
    "allow": 64,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 348,
     "critRating": 14,
@@ -158455,6 +159889,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 552,
     "critRating": 14,
@@ -158473,6 +159908,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 598,
     "critRating": 14,
@@ -158491,6 +159927,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "agi": 18,
     "armor": 337,
@@ -158509,6 +159946,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "agi": 18,
     "armor": 311,
@@ -158527,6 +159965,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "agi": 12,
     "armor": 198,
@@ -158548,6 +159987,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "agi": 6,
     "armor": 206,
@@ -158570,6 +160010,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 81,
     "critRating": 14,
@@ -158589,6 +160030,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 75,
     "critRating": 14,
@@ -158609,6 +160051,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "ap": 36,
     "armor": 238,
@@ -158627,6 +160070,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "ap": 22,
     "armor": 196,
@@ -158646,6 +160090,7 @@
    "subclass": 3,
    "allow": 64,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 337,
     "critRating": 14,
@@ -158664,6 +160109,7 @@
    "subclass": 3,
    "allow": 64,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 311,
     "critRating": 14,
@@ -158685,6 +160131,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 131,
     "heal": 21,
@@ -158704,6 +160151,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 115,
     "heal": 16,
@@ -158724,6 +160172,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 141,
     "critRating": 14,
@@ -158744,6 +160193,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 135,
     "critRating": 14,
@@ -158765,6 +160215,7 @@
    "subclass": 4,
    "allow": 2,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 706,
     "heal": 25,
@@ -158784,6 +160235,7 @@
    "subclass": 4,
    "allow": 2,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 618,
     "heal": 25,
@@ -158804,6 +160256,7 @@
    "subclass": 4,
    "allow": 2,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 429,
     "critRating": 14,
@@ -158821,6 +160274,7 @@
    "subclass": 4,
    "allow": 2,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 472,
     "heal": 15,
@@ -158841,6 +160295,7 @@
    "subclass": 4,
    "allow": 2,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 598,
     "heal": 26,
@@ -158860,6 +160315,7 @@
    "subclass": 4,
    "allow": 2,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 552,
     "heal": 20,
@@ -158880,6 +160336,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 20,
     "armor": 266,
@@ -158897,6 +160354,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 18,
     "armor": 242,
@@ -158913,6 +160371,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 10,
     "armor": 115,
@@ -158931,6 +160390,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 6,
     "armor": 126,
@@ -158953,6 +160413,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 58,
     "heal": 21,
@@ -158971,6 +160432,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 64,
     "heal": 18,
@@ -158990,6 +160452,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "ap": 20,
     "armor": 155,
@@ -159007,6 +160470,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "ap": 28,
     "armor": 166,
@@ -159024,6 +160488,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 429,
     "sta": 17,
@@ -159040,6 +160505,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "agi": 9,
     "armor": 472,
@@ -159058,6 +160524,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 98,
     "heal": 21,
@@ -159076,6 +160543,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 64,
     "heal": 14,
@@ -159095,6 +160563,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 98,
     "heal": 18,
@@ -159113,6 +160582,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 7,
    "stats": {
     "armor": 104,
     "heal": 15,
@@ -159133,6 +160603,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 16,
     "armor": 398,
@@ -159151,6 +160622,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 16,
     "armor": 348,
@@ -159170,6 +160642,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 12,
     "armor": 218,
@@ -159191,6 +160664,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "agi": 12,
     "armor": 215,
@@ -159214,6 +160688,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 84,
     "heal": 28,
@@ -159233,6 +160708,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 96,
     "heal": 25,
@@ -159252,6 +160728,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "ap": 34,
     "armor": 248,
@@ -159270,6 +160747,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "ap": 34,
     "armor": 225,
@@ -159289,6 +160767,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 706,
     "critRating": 14,
@@ -159306,6 +160785,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 618,
     "critRating": 28,
@@ -159324,6 +160804,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 144,
     "heal": 21,
@@ -159344,6 +160825,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 156,
     "heal": 21,
@@ -159364,6 +160846,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 144,
     "critRating": 14,
@@ -159385,6 +160868,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 8,
    "stats": {
     "armor": 156,
     "critRating": 14,
@@ -159406,6 +160890,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "agi": 18,
     "armor": 337,
@@ -159424,6 +160909,7 @@
    "subclass": 3,
    "allow": 4,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "agi": 18,
     "armor": 311,
@@ -159442,6 +160928,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "agi": 12,
     "armor": 198,
@@ -159463,6 +160950,7 @@
    "subclass": 2,
    "allow": 1024,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "agi": 6,
     "armor": 206,
@@ -159485,6 +160973,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 81,
     "critRating": 14,
@@ -159504,6 +160993,7 @@
    "subclass": 1,
    "allow": 256,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 75,
     "critRating": 14,
@@ -159524,6 +161014,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "ap": 36,
     "armor": 238,
@@ -159542,6 +161033,7 @@
    "subclass": 2,
    "allow": 8,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "ap": 22,
     "armor": 196,
@@ -159561,6 +161053,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 598,
     "critRating": 14,
@@ -159579,6 +161072,7 @@
    "subclass": 4,
    "allow": 1,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 552,
     "critRating": 14,
@@ -159597,6 +161091,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 131,
     "heal": 21,
@@ -159616,6 +161111,7 @@
    "subclass": 1,
    "allow": 16,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 115,
     "heal": 16,
@@ -159636,6 +161132,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 141,
     "critRating": 14,
@@ -159656,6 +161153,7 @@
    "subclass": 1,
    "allow": 128,
    "unique": true,
+   "pvp_rank": 10,
    "stats": {
     "armor": 135,
     "critRating": 14,
@@ -159751,6 +161249,7 @@
     55,
     103
    ],
+   "pvp_rank": 14,
    "stats": {
     "critRating": 14,
     "dps": 39.5,
@@ -159773,6 +161272,7 @@
    "quality": 4,
    "class": 4,
    "subclass": 0,
+   "pvp_rank": 14,
    "stats": {
     "heal": 20,
     "int": 16,
@@ -159789,6 +161289,7 @@
    "quality": 4,
    "class": 4,
    "subclass": 0,
+   "pvp_rank": 14,
    "stats": {
     "heal": 31,
     "int": 14,
@@ -159810,6 +161311,7 @@
     92,
     138
    ],
+   "pvp_rank": 14,
    "stats": {
     "dps": 39.6551724137931,
     "heal": 199,
@@ -159837,6 +161339,7 @@
     235,
     353
    ],
+   "pvp_rank": 14,
    "stats": {
     "dps": 77.36842105263159,
     "heal": 27,
@@ -159859,6 +161362,7 @@
     85,
     129
    ],
+   "pvp_rank": 14,
    "stats": {
     "ap": 28,
     "critRating": 14,
@@ -159879,6 +161383,7 @@
     92,
     138
    ],
+   "pvp_rank": 14,
    "stats": {
     "dps": 39.6551724137931,
     "heal": 199,
@@ -159906,6 +161411,7 @@
     235,
     353
    ],
+   "pvp_rank": 14,
    "stats": {
     "dps": 77.36842105263159,
     "heal": 27,
@@ -159928,6 +161434,7 @@
     55,
     103
    ],
+   "pvp_rank": 14,
    "stats": {
     "critRating": 14,
     "dps": 39.5,
@@ -159955,6 +161462,7 @@
     85,
     129
    ],
+   "pvp_rank": 14,
    "stats": {
     "ap": 28,
     "critRating": 14,
@@ -159970,6 +161478,7 @@
    "quality": 4,
    "class": 4,
    "subclass": 0,
+   "pvp_rank": 14,
    "stats": {
     "heal": 20,
     "int": 16,
@@ -159986,6 +161495,7 @@
    "quality": 4,
    "class": 4,
    "subclass": 0,
+   "pvp_rank": 14,
    "stats": {
     "heal": 31,
     "int": 14,
@@ -253674,6 +255184,10 @@
    "class": 4,
    "subclass": 1,
    "unique": true,
+   "rep": [
+    0,
+    5
+   ],
    "stats": {
     "agi": 4,
     "armor": 24,
@@ -254546,6 +256060,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2799,
+    4
+   ],
    "stats": {
     "mp5": 5,
     "sta": 10
@@ -254563,6 +256081,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2799,
+    4
+   ],
    "stats": {
     "sta": 7
    },
@@ -254576,6 +256098,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2799,
+    4
+   ],
    "stats": {
     "mp5": 3,
     "sta": 7
@@ -254593,6 +256119,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2799,
+    4
+   ],
    "stats": {
     "sta": 10
    },
@@ -254606,6 +256136,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 1,
+   "rep": [
+    2799,
+    5
+   ],
    "stats": {
     "armor": 45,
     "int": 16,
@@ -254623,6 +256157,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    2799,
+    5
+   ],
    "stats": {
     "ap": 17,
     "sta": 16
@@ -254637,6 +256175,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    2799,
+    5
+   ],
    "stats": {
     "ap": 15,
     "sta": 14
@@ -254651,6 +256193,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    2799,
+    5
+   ],
    "stats": {
     "ap": 12,
     "sta": 11
@@ -254665,6 +256211,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    2799,
+    5
+   ],
    "stats": {
     "ap": 9,
     "sta": 8
@@ -254679,6 +256229,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    2799,
+    5
+   ],
    "stats": {
     "mp5": 4,
     "sta": 16
@@ -254694,6 +256248,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    2799,
+    5
+   ],
    "stats": {
     "mp5": 3,
     "sta": 14
@@ -254708,6 +256266,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    2799,
+    5
+   ],
    "stats": {
     "mp5": 3,
     "sta": 11
@@ -254723,6 +256285,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    2799,
+    5
+   ],
    "stats": {
     "mp5": 2,
     "sta": 8
@@ -254736,6 +256302,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2799,
+    5
+   ],
    "stats": {
     "int": 10,
     "sta": 15
@@ -254749,6 +256319,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2799,
+    5
+   ],
    "stats": {
     "int": 9,
     "sta": 13
@@ -254762,6 +256336,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2799,
+    5
+   ],
    "stats": {
     "int": 7,
     "sta": 11
@@ -254775,6 +256353,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2799,
+    5
+   ],
    "stats": {
     "int": 5,
     "sta": 8
@@ -254788,6 +256370,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 1,
+   "rep": [
+    2799,
+    5
+   ],
    "stats": {
     "armor": 38,
     "int": 14,
@@ -254804,6 +256390,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 1,
+   "rep": [
+    2799,
+    5
+   ],
    "stats": {
     "armor": 31,
     "int": 11,
@@ -254825,6 +256415,10 @@
     133,
     201
    ],
+   "rep": [
+    2799,
+    6
+   ],
    "stats": {
     "dps": 53.87096774193548,
     "sta": 8,
@@ -254844,6 +256438,10 @@
    "dmg": [
     113,
     171
+   ],
+   "rep": [
+    2799,
+    6
    ],
    "stats": {
     "dps": 45.806451612903224,
@@ -254865,6 +256463,10 @@
     94,
     142
    ],
+   "rep": [
+    2799,
+    6
+   ],
    "stats": {
     "dps": 38.064516129032256,
     "sta": 5,
@@ -254884,6 +256486,10 @@
    "dmg": [
     27,
     50
+   ],
+   "rep": [
+    2799,
+    6
    ],
    "stats": {
     "dps": 27.5,
@@ -254913,6 +256519,10 @@
     23,
     43
    ],
+   "rep": [
+    2799,
+    6
+   ],
    "stats": {
     "dps": 23.571428571428573,
     "heal": 60,
@@ -254941,6 +256551,10 @@
     19,
     36
    ],
+   "rep": [
+    2799,
+    6
+   ],
    "stats": {
     "dps": 19.642857142857142,
     "heal": 48,
@@ -254964,6 +256578,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2799,
+    6
+   ],
    "stats": {
     "heal": 8,
     "int": 7,
@@ -254980,6 +256598,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2799,
+    6
+   ],
    "stats": {
     "heal": 5,
     "int": 6,
@@ -254996,6 +256618,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2799,
+    6
+   ],
    "stats": {
     "heal": 4,
     "int": 5,
@@ -255017,6 +256643,10 @@
     81,
     151
    ],
+   "rep": [
+    2799,
+    6
+   ],
    "stats": {
     "ap": 10,
     "dps": 41.42857142857143,
@@ -255036,6 +256666,10 @@
    "dmg": [
     69,
     128
+   ],
+   "rep": [
+    2799,
+    6
    ],
    "stats": {
     "ap": 9,
@@ -255057,6 +256691,10 @@
     57,
     107
    ],
+   "rep": [
+    2799,
+    6
+   ],
    "stats": {
     "ap": 7,
     "dps": 29.28571428571429,
@@ -255072,6 +256710,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 4,
+   "rep": [
+    2799,
+    7
+   ],
    "stats": {
     "agi": 11,
     "armor": 461,
@@ -255087,6 +256729,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 4,
+   "rep": [
+    2799,
+    7
+   ],
    "stats": {
     "agi": 10,
     "armor": 393,
@@ -255102,6 +256748,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 1,
+   "rep": [
+    2799,
+    7
+   ],
    "stats": {
     "armor": 63,
     "heal": 24,
@@ -255118,6 +256768,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 1,
+   "rep": [
+    2799,
+    7
+   ],
    "stats": {
     "armor": 54,
     "heal": 22,
@@ -255134,6 +256788,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 2,
+   "rep": [
+    2799,
+    7
+   ],
    "stats": {
     "agi": 27,
     "armor": 123,
@@ -255150,6 +256808,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 2,
+   "rep": [
+    2799,
+    7
+   ],
    "stats": {
     "agi": 23,
     "armor": 108,
@@ -255166,6 +256828,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 3,
+   "rep": [
+    2799,
+    7
+   ],
    "stats": {
     "armor": 360,
     "heal": 16,
@@ -255183,6 +256849,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 3,
+   "rep": [
+    2799,
+    7
+   ],
    "stats": {
     "armor": 303,
     "heal": 13,
@@ -255200,6 +256870,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 1,
+   "rep": [
+    2799,
+    7
+   ],
    "stats": {
     "armor": 75,
     "heal": 12,
@@ -255217,6 +256891,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 2,
+   "rep": [
+    2799,
+    7
+   ],
    "stats": {
     "armor": 148,
     "heal": 12,
@@ -255234,6 +256912,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 2,
+   "rep": [
+    2799,
+    7
+   ],
    "stats": {
     "agi": 27,
     "armor": 148,
@@ -255249,6 +256931,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 3,
+   "rep": [
+    2799,
+    7
+   ],
    "stats": {
     "agi": 27,
     "armor": 312,
@@ -255265,6 +256951,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 4,
+   "rep": [
+    2799,
+    7
+   ],
    "stats": {
     "armor": 553,
     "critRating": 14,
@@ -255282,6 +256972,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 4,
+   "rep": [
+    2799,
+    7
+   ],
    "stats": {
     "armor": 553,
     "critRating": 14,
@@ -255332,6 +257026,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2798,
+    4
+   ],
    "stats": {
     "mp5": 3,
     "sta": 7
@@ -255349,6 +257047,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2798,
+    4
+   ],
    "stats": {
     "sta": 10
    },
@@ -255362,6 +257064,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2798,
+    4
+   ],
    "stats": {
     "mp5": 5,
     "sta": 10
@@ -255379,6 +257085,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2798,
+    4
+   ],
    "stats": {
     "sta": 7
    },
@@ -255392,6 +257102,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 1,
+   "rep": [
+    2798,
+    5
+   ],
    "stats": {
     "armor": 45,
     "int": 16,
@@ -255409,6 +257123,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    2798,
+    5
+   ],
    "stats": {
     "ap": 17,
     "sta": 16
@@ -255423,6 +257141,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    2798,
+    5
+   ],
    "stats": {
     "ap": 15,
     "sta": 14
@@ -255437,6 +257159,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    2798,
+    5
+   ],
    "stats": {
     "ap": 12,
     "sta": 11
@@ -255451,6 +257177,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    2798,
+    5
+   ],
    "stats": {
     "ap": 9,
     "sta": 8
@@ -255465,6 +257195,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    2798,
+    5
+   ],
    "stats": {
     "mp5": 4,
     "sta": 16
@@ -255480,6 +257214,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    2798,
+    5
+   ],
    "stats": {
     "mp5": 3,
     "sta": 14
@@ -255495,6 +257233,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    2798,
+    5
+   ],
    "stats": {
     "mp5": 3,
     "sta": 11
@@ -255510,6 +257252,10 @@
    "class": 4,
    "subclass": 0,
    "unique": true,
+   "rep": [
+    2798,
+    5
+   ],
    "stats": {
     "mp5": 2,
     "sta": 8
@@ -255524,6 +257270,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2798,
+    5
+   ],
    "stats": {
     "int": 10,
     "sta": 15
@@ -255537,6 +257287,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2798,
+    5
+   ],
    "stats": {
     "int": 9,
     "sta": 13
@@ -255550,6 +257304,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2798,
+    5
+   ],
    "stats": {
     "int": 7,
     "sta": 11
@@ -255563,6 +257321,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2798,
+    5
+   ],
    "stats": {
     "int": 5,
     "sta": 8
@@ -255576,6 +257338,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 1,
+   "rep": [
+    2798,
+    5
+   ],
    "stats": {
     "armor": 38,
     "int": 14,
@@ -255592,6 +257358,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 1,
+   "rep": [
+    2798,
+    5
+   ],
    "stats": {
     "armor": 31,
     "int": 11,
@@ -255613,6 +257383,10 @@
     133,
     201
    ],
+   "rep": [
+    2798,
+    6
+   ],
    "stats": {
     "dps": 53.87096774193548,
     "sta": 8,
@@ -255632,6 +257406,10 @@
    "dmg": [
     113,
     171
+   ],
+   "rep": [
+    2798,
+    6
    ],
    "stats": {
     "dps": 45.806451612903224,
@@ -255653,6 +257431,10 @@
     94,
     142
    ],
+   "rep": [
+    2798,
+    6
+   ],
    "stats": {
     "dps": 38.064516129032256,
     "sta": 5,
@@ -255672,6 +257454,10 @@
    "dmg": [
     27,
     50
+   ],
+   "rep": [
+    2798,
+    6
    ],
    "stats": {
     "dps": 27.5,
@@ -255701,6 +257487,10 @@
     23,
     43
    ],
+   "rep": [
+    2798,
+    6
+   ],
    "stats": {
     "dps": 23.571428571428573,
     "heal": 60,
@@ -255729,6 +257519,10 @@
     19,
     36
    ],
+   "rep": [
+    2798,
+    6
+   ],
    "stats": {
     "dps": 19.642857142857142,
     "heal": 48,
@@ -255752,6 +257546,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2798,
+    6
+   ],
    "stats": {
     "heal": 8,
     "int": 7,
@@ -255768,6 +257566,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2798,
+    6
+   ],
    "stats": {
     "heal": 5,
     "int": 6,
@@ -255784,6 +257586,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2798,
+    6
+   ],
    "stats": {
     "heal": 4,
     "int": 5,
@@ -255805,6 +257611,10 @@
     81,
     151
    ],
+   "rep": [
+    2798,
+    6
+   ],
    "stats": {
     "ap": 11,
     "dps": 41.42857142857143,
@@ -255824,6 +257634,10 @@
    "dmg": [
     69,
     128
+   ],
+   "rep": [
+    2798,
+    6
    ],
    "stats": {
     "ap": 9,
@@ -255845,6 +257659,10 @@
     57,
     107
    ],
+   "rep": [
+    2798,
+    6
+   ],
    "stats": {
     "ap": 7,
     "dps": 29.28571428571429,
@@ -255860,6 +257678,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 4,
+   "rep": [
+    2798,
+    7
+   ],
    "stats": {
     "agi": 11,
     "armor": 461,
@@ -255875,6 +257697,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 4,
+   "rep": [
+    2798,
+    7
+   ],
    "stats": {
     "agi": 10,
     "armor": 393,
@@ -255890,6 +257716,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 1,
+   "rep": [
+    2798,
+    7
+   ],
    "stats": {
     "armor": 63,
     "heal": 24,
@@ -255906,6 +257736,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 1,
+   "rep": [
+    2798,
+    7
+   ],
    "stats": {
     "armor": 54,
     "heal": 22,
@@ -255922,6 +257756,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 2,
+   "rep": [
+    2798,
+    7
+   ],
    "stats": {
     "agi": 27,
     "armor": 123,
@@ -255938,6 +257776,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 2,
+   "rep": [
+    2798,
+    7
+   ],
    "stats": {
     "agi": 23,
     "armor": 108,
@@ -255954,6 +257796,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 3,
+   "rep": [
+    2798,
+    7
+   ],
    "stats": {
     "armor": 360,
     "heal": 16,
@@ -255971,6 +257817,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 3,
+   "rep": [
+    2798,
+    7
+   ],
    "stats": {
     "armor": 303,
     "heal": 13,
@@ -255988,6 +257838,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 1,
+   "rep": [
+    2798,
+    7
+   ],
    "stats": {
     "armor": 75,
     "heal": 12,
@@ -256005,6 +257859,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 2,
+   "rep": [
+    2798,
+    7
+   ],
    "stats": {
     "armor": 148,
     "heal": 12,
@@ -256022,6 +257880,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 2,
+   "rep": [
+    2798,
+    7
+   ],
    "stats": {
     "agi": 27,
     "armor": 148,
@@ -256037,6 +257899,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 3,
+   "rep": [
+    2798,
+    7
+   ],
    "stats": {
     "agi": 27,
     "armor": 312,
@@ -256053,6 +257919,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 4,
+   "rep": [
+    2798,
+    7
+   ],
    "stats": {
     "armor": 553,
     "critRating": 14,
@@ -256070,6 +257940,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 4,
+   "rep": [
+    2798,
+    7
+   ],
    "stats": {
     "armor": 553,
     "critRating": 14,
@@ -262823,6 +264697,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 3,
+   "rep": [
+    2799,
+    7
+   ],
    "stats": {
     "armor": 312,
     "heal": 16,
@@ -262840,6 +264718,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 3,
+   "rep": [
+    2798,
+    7
+   ],
    "stats": {
     "armor": 312,
     "heal": 16,
@@ -267692,6 +269574,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 5,
+   "rep": [
+    470,
+    6
+   ],
    "stats": {}
   },
   "274022": {
@@ -267702,6 +269588,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 5,
+   "rep": [
+    21,
+    6
+   ],
    "stats": {}
   },
   "274023": {
@@ -267712,6 +269602,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 5,
+   "rep": [
+    369,
+    6
+   ],
    "stats": {}
   },
   "274024": {
@@ -267722,6 +269616,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 5,
+   "rep": [
+    577,
+    6
+   ],
    "stats": {}
   },
   "274027": {
@@ -270767,6 +272665,10 @@
    "quality": 2,
    "class": 4,
    "subclass": 1,
+   "rep": [
+    470,
+    4
+   ],
    "stats": {
     "agi": 3,
     "armor": 19,
@@ -270781,6 +272683,10 @@
    "quality": 2,
    "class": 4,
    "subclass": 1,
+   "rep": [
+    470,
+    4
+   ],
    "stats": {
     "armor": 34,
     "heal": 5,
@@ -270796,6 +272702,10 @@
    "quality": 2,
    "class": 4,
    "subclass": 2,
+   "rep": [
+    470,
+    4
+   ],
    "stats": {
     "agi": 3,
     "armor": 37,
@@ -270810,6 +272720,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    470,
+    5
+   ],
    "stats": {
     "int": 5,
     "spi": 5
@@ -270828,6 +272742,10 @@
     23,
     44
    ],
+   "rep": [
+    470,
+    5
+   ],
    "stats": {
     "dps": 15.952380952380953,
     "sta": 5,
@@ -270842,6 +272760,10 @@
    "quality": 2,
    "class": 4,
    "subclass": 3,
+   "rep": [
+    21,
+    4
+   ],
    "stats": {
     "agi": 9,
     "armor": 133,
@@ -270856,6 +272778,10 @@
    "quality": 2,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    21,
+    4
+   ],
    "stats": {
     "heal": 18,
     "sp": 6
@@ -270869,6 +272795,10 @@
    "quality": 2,
    "class": 4,
    "subclass": 1,
+   "rep": [
+    21,
+    4
+   ],
    "stats": {
     "armor": 32,
     "int": 4,
@@ -270888,6 +272818,10 @@
     35,
     66
    ],
+   "rep": [
+    21,
+    5
+   ],
    "stats": {
     "ap": 9,
     "dps": 18.03571428571429,
@@ -270902,6 +272836,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    21,
+    5
+   ],
    "stats": {
     "hp5": 5,
     "sta": 10
@@ -270916,6 +272854,10 @@
    "quality": 2,
    "class": 4,
    "subclass": 4,
+   "rep": [
+    369,
+    4
+   ],
    "stats": {
     "armor": 191,
     "heal": 9,
@@ -270931,6 +272873,10 @@
    "quality": 2,
    "class": 4,
    "subclass": 2,
+   "rep": [
+    369,
+    4
+   ],
    "stats": {
     "agi": 11,
     "ap": 12,
@@ -270945,6 +272891,10 @@
    "quality": 2,
    "class": 4,
    "subclass": 1,
+   "rep": [
+    369,
+    4
+   ],
    "stats": {
     "armor": 30,
     "heal": 4,
@@ -270965,6 +272915,10 @@
     40,
     75
    ],
+   "rep": [
+    369,
+    5
+   ],
    "stats": {
     "agi": 9,
     "dps": 30.263157894736842,
@@ -270980,6 +272934,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    369,
+    5
+   ],
    "stats": {
     "sta": 11,
     "str": 7
@@ -270993,6 +272951,10 @@
    "quality": 2,
    "class": 4,
    "subclass": 1,
+   "rep": [
+    577,
+    4
+   ],
    "stats": {
     "armor": 45,
     "int": 9,
@@ -271007,6 +272969,10 @@
    "quality": 2,
    "class": 4,
    "subclass": 2,
+   "rep": [
+    577,
+    4
+   ],
    "stats": {
     "agi": 13,
     "armor": 117,
@@ -271021,6 +272987,10 @@
    "quality": 2,
    "class": 4,
    "subclass": 3,
+   "rep": [
+    577,
+    4
+   ],
    "stats": {
     "agi": 15,
     "ap": 13,
@@ -271035,6 +273005,10 @@
    "quality": 2,
    "class": 4,
    "subclass": 4,
+   "rep": [
+    577,
+    4
+   ],
    "stats": {
     "armor": 524,
     "sta": 11,
@@ -271049,6 +273023,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    577,
+    5
+   ],
    "stats": {},
    "unique_group": 709
   },
@@ -271060,6 +273038,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    577,
+    5
+   ],
    "stats": {},
    "unique_group": 709
   },
@@ -271071,6 +273053,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    577,
+    5
+   ],
    "stats": {},
    "unique_group": 709
   },
@@ -273180,6 +275166,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2819,
+    4
+   ],
    "stats": {
     "ap": 20,
     "hitRating": 10,
@@ -273196,6 +275186,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2819,
+    4
+   ],
    "stats": {
     "critRating": 14,
     "heal": 8,
@@ -273213,6 +275207,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2819,
+    4
+   ],
    "stats": {
     "heal": 22,
     "sp": 7,
@@ -273230,6 +275228,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2819,
+    4
+   ],
    "stats": {
     "defense": 6,
     "expertise": 10,
@@ -273246,6 +275248,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2819,
+    5
+   ],
    "stats": {
     "ap": 24,
     "hitRating": 10,
@@ -273262,6 +275268,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2819,
+    5
+   ],
    "stats": {
     "critRating": 14,
     "heal": 10,
@@ -273279,6 +275289,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2819,
+    5
+   ],
    "stats": {
     "heal": 26,
     "sp": 9,
@@ -273296,6 +275310,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2819,
+    5
+   ],
    "stats": {
     "defense": 7,
     "expertise": 10,
@@ -273312,6 +275330,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2819,
+    6
+   ],
    "stats": {
     "ap": 30,
     "hitRating": 10,
@@ -273328,6 +275350,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2819,
+    6
+   ],
    "stats": {
     "critRating": 14,
     "heal": 15,
@@ -273345,6 +275371,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2819,
+    6
+   ],
    "stats": {
     "heal": 33,
     "sp": 11,
@@ -273362,6 +275392,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2819,
+    6
+   ],
    "stats": {
     "defense": 8,
     "expertise": 10,
@@ -273378,6 +275412,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2819,
+    7
+   ],
    "stats": {
     "ap": 34,
     "hitRating": 10,
@@ -273394,6 +275432,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2819,
+    7
+   ],
    "stats": {
     "critRating": 14,
     "heal": 17,
@@ -273411,6 +275453,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2819,
+    7
+   ],
    "stats": {
     "heal": 37,
     "sp": 12,
@@ -273428,6 +275474,10 @@
    "quality": 4,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2819,
+    7
+   ],
    "stats": {
     "defense": 8,
     "expertise": 10,
@@ -273575,6 +275625,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 5,
+   "rep": [
+    2827,
+    6
+   ],
    "stats": {}
   },
   "276200": {
@@ -273585,6 +275639,10 @@
    "quality": 2,
    "class": 4,
    "subclass": 4,
+   "rep": [
+    2827,
+    4
+   ],
    "stats": {
     "ap": 12,
     "armor": 273,
@@ -273599,6 +275657,10 @@
    "quality": 2,
    "class": 4,
    "subclass": 3,
+   "rep": [
+    2827,
+    4
+   ],
    "stats": {
     "armor": 217,
     "int": 13,
@@ -273613,6 +275675,10 @@
    "quality": 2,
    "class": 4,
    "subclass": 0,
+   "rep": [
+    2827,
+    4
+   ],
    "stats": {
     "agi": 8,
     "spi": 5
@@ -273631,6 +275697,10 @@
     104,
     157
    ],
+   "rep": [
+    2827,
+    5
+   ],
    "stats": {
     "agi": 10,
     "dps": 39.54545454545455,
@@ -273646,6 +275716,10 @@
    "quality": 3,
    "class": 4,
    "subclass": 6,
+   "rep": [
+    2827,
+    5
+   ],
    "stats": {
     "armor": 1580,
     "heal": 5,
@@ -281027,6 +283101,10 @@
    "quality": 2,
    "class": 4,
    "subclass": 5,
+   "rep": [
+    2758,
+    7
+   ],
    "stats": {},
    "from": "hotfix"
   },

@@ -472,9 +472,12 @@ def prep_gaps(char: dict, spec=None, today: date | None = None, n: int = 3) -> l
                                 "zone": q.get("zone")}
                 if q.get("min_level") and w["level"] < q["min_level"]:
                     blockers.append(f"level {q['min_level']} for its first quest")
-                gap["where"] = f"{q['name']}" + (f" in {q['zone']}" if q.get("zone") else "")
-                gap["action"] = p.get("next") or f"Pick up {q['name']}" + (f" in {q['zone']}." if q.get("zone")
-                                                                             else ".")
+                # The giver's place when the KB names it: a quest's zone is
+                # where the game files it (Blood and Thunder: Blackrock
+                # Spire), not where it is picked up (Kargath, Badlands).
+                at = p.get("where") or q.get("zone")
+                gap["where"] = f"{q['name']}" + (f" from {at}" if p.get("where") else f" in {at}" if at else "")
+                gap["action"] = p.get("next") or f"Pick up {gap['where']}."
             else:
                 gap["where"] = p.get("where")
                 gap["action"] = p.get("next")

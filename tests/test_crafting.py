@@ -338,3 +338,50 @@ def test_every_crafting_route_covers_its_guide_without_a_gap_or_an_unlearnable_s
         assert need is None or s["from"] >= need, (s["name"], s["from"], need)
         at = s["to"]
     assert at == end and rt["complete"], rt.get("why")
+
+
+def test_a_pattern_behind_a_reputation_is_its_quartermasters_and_not_to_hand():
+    """The client's ItemSparse gate on a pattern (craft-reference `pattern_gates`):
+    a recipe with no other seller is a reputation's quartermaster's, at that
+    standing, and the craft is no easy make (Plans: Blackfury, 2026-12-07)."""
+    gates = crafting.reference()["pattern_gates"]
+    teaches = crafting.reference()["patterns"]
+    item = next(k for k in gates if not crafting.reference().get("pattern_vendor", {}).get(k)
+                and len(crafting.reference()["_teaches"][teaches[k][0]]) == 1)
+    spell = teaches[item][0]
+    line = crafting.recipe(spell)["p"]
+    w = crafting.Who(ranks={line: 300}, known={line: set()}, side="Horde")
+    p = crafting.plan({"profession": crafting.NAMES[line], "spell_id": spell}, None, w)
+    gate = crafting.pattern_gate(int(item))
+    assert gate["standing"] == crafting.STANDINGS[gates[item][1]]
+    assert all(x.get("reputation") == gate for x in p["recipe"]["where"] if x.get("pattern_item_id") == int(item))
+    assert p["craft_effort"] == gearmod.HARD
+    assert gate["standing"] in p["line"]
+
+
+def test_a_recipe_only_a_specialisation_learns_names_it():
+    """Hesta crafted Enchanted Battlehammer: its plans need Master Hammersmith
+    (client ItemSparse RequiredAbility), so the specialisation is known, not
+    "the data can't tell" (demo validation 2026-12-07)."""
+    from wowstats import forever, state
+
+    plans = forever.data()["spec_plans"]["plans"]
+    patterns = crafting.reference()["patterns"]
+    by_spec: dict[int, list[int]] = {}
+    for item, spec in plans.items():
+        if item in patterns and (crafting.recipe(patterns[item][0]) or {}).get("p"):
+            by_spec.setdefault(spec, []).append(patterns[item][0])
+    assert len(by_spec) > 1
+    for spec, spells in by_spec.items():
+        line = crafting.recipe(spells[0])["p"]
+        got = crafting.specialisation(line, spells[:1])
+        assert got["spell"] == spec and got["name"] and got["from"]
+    plain = next(int(sp) for sp, r in crafting.reference()["recipes"].items()
+                 if r.get("p") == line and not any(int(sp) in v for v in by_spec.values()))
+    assert crafting.specialisation(line, [plain]) is None
+    # Crafted, not known: the Recorder's craft records by the item made.
+    spell = by_spec[spec][0]
+    made = crafting.recipe(spell)["i"]
+    ask = lambda **q: [{"item_id": made, "last_record_t": 1.0}]  # noqa: E731
+    assert state.specialisation(ask, line)["spell"] == spec
+    assert state.specialisation(lambda **q: [], line) is None

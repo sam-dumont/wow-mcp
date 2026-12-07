@@ -322,10 +322,11 @@ VS_GUIDE = {**_keys("agrees", "we_say", "reason", "under_floor", "text"), "guide
                              "quest_xp_in_log", "own_runs", "run_xp_per_hour", "pace_xp_per_hour",
                              "vs_pace")}
 # A dungeon's three levels apart (wowstats.plan.vsguide.levels): game data
-# and players' recorded entry levels, nothing about the character.
+# and players' recorded entry levels, and the level of a run of the
+# character's under the Group Finder's minimum (the door is open there).
 IDEAL = _keys("from_level", "source", "p25", "p90", "people")
-LEVELS = {**_keys("can_enter", "can_enter_from", "text"), "recommended": {"levels": [None], "from": None},
-          "ideal": IDEAL}
+LEVELS = {**_keys("can_enter", "can_enter_from", "ran_below_at", "text"),
+          "recommended": {"levels": [None], "from": None}, "ideal": IDEAL}
 MOVE = {**_keys("text", "link", "cite", "kind", "title", "detail", "action", "blocker", "item_id", "skill_id",
                 "weight"),
         # The one number a move leads with (insights.move_figure), from the move's own fields above.

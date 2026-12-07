@@ -22,7 +22,12 @@ the file's `source` (tools/forever_reference/upstream.py, pins below):
   Forces is the Alliance's, under Horde or Horde Forces the Horde's, the
   rest neutral) and GroupFinderActivity (a dungeon's level range, as the
   game's Group Finder shows it, the rule Polestar's Codex uses), with the
-  Codex's named exceptions (data/codex/levels.json, `max`).
+  Codex's named exceptions (data/codex/levels.json, `max`),
+  BattlemasterList (each battleground's level range, `battlegrounds`) and
+  LevelExperience (the XP each level needs, `xp_levels`: answers count the
+  XP to the cap from it, never extrapolated), ItemSparse, Item and
+  SpellName (the recipes only a profession specialisation learns,
+  `spec_plans`).
 - Three levels per dungeon, each with its source, because a dungeon opening
   is not the level to go (owner, 2026-12-06: "DM opening early but ideal
   around 20"): `can_enter`, the Group Finder's MinLevel (the client's table
@@ -80,6 +85,15 @@ MAP_TYPE = {"0": "world", "1": "dungeon", "2": "raid", "3": "battleground", "4":
 # The client's Faction roots of each side: Alliance and Alliance Forces (the
 # battleground reputations), Horde and Horde Forces.
 SIDE_ROOTS = {"469": "Alliance", "891": "Alliance", "67": "Horde", "892": "Horde"}
+
+
+# Prerequisites Forever added that neither forever-db nor the client has
+# (the client ships no quest prerequisite table: QuestLineXQuest at
+# 1.60.1.71309 holds three quest lines, none of these). Each with its source.
+# Blood and Thunder (98325) opens the Horde Onyxia chain before Warlord's
+# Command (4903): "you'll begin your journey with the quest 'Blood and
+# Thunder' from Warlord Goretooth" (worldofwarcraft.blizzard.com/news/24303009).
+FOREVER_PRE: dict[str, list[int]] = {"4903": [98325]}
 
 
 def table(name: str, build: str) -> list[dict]:
@@ -357,6 +371,38 @@ def quest_work(db: Path, wanted: set[str], sourced_npcs: set[int],
     return out, npcs
 
 
+def battlegrounds(rows: list[dict]) -> dict[str, list[int]]:
+    """BattlemasterList: {battleground name: [min level, max level]}, the
+    battlegrounds (InstanceType 3) that open at a level, the random queues
+    left out (Battle for Gilneas, 0-0 at 1.60.1.71309: not open)."""
+    return {r["Name_lang"]: [i(r["MinLevel"]), i(r["MaxLevel"])] for r in sorted(rows, key=lambda r: i(r["ID"]))
+            if r.get("InstanceType") == "3" and i(r.get("MinLevel")) > 0
+            and not r["Name_lang"].startswith("Random ")}
+
+
+def xp_levels(rows: list[dict], cap: int = 60) -> dict[str, int]:
+    """LevelExperience: {level: XP it needs to the next}, below the cap."""
+    out = {i(r["Level"]): i(r["Experience"]) for r in rows if i(r.get("ContentSetID")) == 0}
+    if any(lv not in out for lv in range(1, cap)):
+        raise SystemExit("LevelExperience misses a level under the cap")
+    return {str(lv): out[lv] for lv in range(1, cap)}
+
+
+def spec_plans(sparse: list[dict], items: list[dict], names: list[dict]) -> dict:
+    """The recipes only a profession specialisation can learn: {plans: {recipe
+    item id: specialisation spell}, names: {spell: its name}}, from ItemSparse
+    RequiredAbility on a recipe item (Item ClassID 9): Plans: Enchanted
+    Battlehammer needs Master Hammersmith (17040). A character who knows or
+    crafts one has that specialisation (wowstats.crafting.specialisation)."""
+    recipe_items = {r["ID"] for r in items if r.get("ClassID") == "9"}
+    plans = {r["ID"]: i(r["RequiredAbility"]) for r in sparse
+             if r["ID"] in recipe_items and i(r.get("RequiredAbility")) > 0}
+    spell_names = {r["ID"]: r["Name_lang"] for r in names}
+    specs = sorted(set(plans.values()))
+    return {"plans": {k: plans[k] for k in sorted(plans, key=int)},
+            "names": {str(sp): spell_names.get(str(sp)) for sp in specs if spell_names.get(str(sp))}}
+
+
 def faction_sides(rows: list[dict]) -> dict[str, dict]:
     """{faction id: {name, side}} for every faction with a reputation bar
     (ReputationIndex not -1), its side from its parents (SIDE_ROOTS), no
@@ -536,6 +582,9 @@ def main(argv: list[str]) -> int:
             continue
         both = pre.setdefault(str(r["quest"]), [[], []])
         both[1 if r.get("mode") == "any" else 0].append(int(r["pre"]))
+    for q, needs in FOREVER_PRE.items():
+        if q in quests and all(str(n) in quests for n in needs):
+            pre.setdefault(q, [[], []])[0].extend(needs)
     pre = {k: [sorted(set(v[0])), sorted(set(v[1]))] for k, v in sorted(pre.items(), key=lambda kv: int(kv[0]))}
 
     items = {}
@@ -575,6 +624,9 @@ def main(argv: list[str]) -> int:
         if r.get("Name_lang"):
             bosses.setdefault(r["MapID"], set()).add(r["Name_lang"])
     factions = faction_sides(table("Faction", build))
+    bgs = battlegrounds(table("BattlemasterList", build))
+    xp_table = xp_levels(table("LevelExperience", build))
+    specs = spec_plans(table("ItemSparse", build), table("Item", build), table("SpellName", build))
     overrides = {r["key"]: r for r in json.loads((a.polestar / "data" / "codex" / "levels.json").read_text())["levels"]}
     observations = json.loads((a.polestar / "data" / "codex" / "recorded.json").read_text())
     recorded = observations.get("dungeons") or {}
@@ -713,7 +765,8 @@ def main(argv: list[str]) -> int:
                            "producer_commit": index.get("producerCommit"), "licence": "GPL-3.0"},
             "client_tables": {"via": "wago.tools", "product": "wowf", "build": build,
                               "tables": ["AreaTable", "Map", "UiMap", "GroupFinderActivity", "DungeonEncounter",
-                                         "Faction"],
+                                         "Faction", "BattlemasterList", "LevelExperience", "ItemSparse",
+                                         "Item", "SpellName"],
                               "note": "Game data (c) Blizzard Entertainment, used as facts"},
             "guide_quests": "Polestar guides/forever/miscellaneous/library-books.guide (milestone reward choices)",
             "levels_exceptions": "Polestar data/codex/levels.json (max, floor)",
@@ -767,6 +820,12 @@ def main(argv: list[str]) -> int:
         "factions": factions,
         # uiMap id -> its name (ForeverDB.net's quest givers' maps)
         "ui_maps": dict(sorted(ui_maps.items(), key=lambda kv: int(kv[0]))),
+        # battleground name -> [min level, max level] (BattlemasterList)
+        "battlegrounds": bgs,
+        # level -> XP it needs to the next, under the cap (LevelExperience)
+        "xp_levels": xp_table,
+        # {plans: {recipe item: specialisation spell}, names: {spell: name}} (spec_plans)
+        "spec_plans": specs,
     }
     # indent 1 (one key per line, like data/dungeons/wings.json): git merges disjoint changes, where the
     # one-line file conflicted on every PR that touched it (2026-11-25).

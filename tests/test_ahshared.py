@@ -14,7 +14,9 @@ import pytest
 from wowstats import ahshared, ahsource, eventstore
 from wowstats.stores import Store
 
-DAY = (datetime.now(UTC) - timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+# A day before collection, not yesterday's midnight: a run that collects before
+# midnight UTC and tests after it would see a two-day-old scan, past FRESH_DAYS.
+DAY = (datetime.now(UTC) - timedelta(days=1)).replace(microsecond=0)
 T = DAY.isoformat().replace("+00:00", "Z")
 SCAN_DAY = DAY.strftime("%Y-%m-%d")
 # Who scans: Ada (Alliance, Normal), Bram (Horde, Normal), Cleo (Alliance, Hardcore).

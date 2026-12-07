@@ -81,13 +81,19 @@ def reference() -> dict:
     on 3 Nov 2026. Where data/class-prices-forever.json has the spell,
     `cost_copper` is that price, before a reputation discount (`cost_from`
     "forever"), and `classic_copper` keeps the old one; else `cost_from` is
-    "classic": an upper bound in practice, said as such where it is shown."""
+    "classic": an upper bound in practice, said as such where it is shown.
+    Where Wowhead Forever's datamined trainer cost differs from the guide's
+    (the file's `datamined`), it is the price and `guide_copper` keeps the
+    guide's: Dire Bear Form 1g 40s, not 1g."""
     ref = _load("ref", "class-reference.json")
-    prices = _load("prices", "class-prices-forever.json").get("classes") or {}
+    pfile = _load("prices", "class-prices-forever.json")
+    prices = pfile.get("classes") or {}
+    datamined = pfile.get("datamined") or {}
     with _lock:
         if not ref.get("_priced"):
             for cls, c in (ref.get("classes") or {}).items():
                 mine = prices.get(cls) or {}
+                mined = datamined.get(cls) or {}
                 for rows in (c.get("spells") or {}).values():
                     for s in rows:
                         if s.get("cost_copper") is not None:
@@ -95,6 +101,12 @@ def reference() -> dict:
                             s["cost_from"] = "classic"
                         if str(s.get("id")) in mine:
                             s["cost_copper"], s["cost_from"] = mine[str(s["id"])], "forever"
+                        d = mined.get(str(s.get("id")))
+                        if d and d.get("copper") and d["copper"] != s.get("cost_copper"):
+                            if s.get("cost_from") == "forever":
+                                s["guide_copper"] = s["cost_copper"]
+                            s["cost_copper"], s["cost_from"] = int(d["copper"]), "forever"
+                            s["cost_source"] = d.get("url")
             ref["_priced"] = True
     return ref
 
@@ -230,7 +242,9 @@ def taught(cls: str, level: int, race=None, faction=None, have: set[str] | None 
             continue
         out.append({"id": r["id"], "name": r["name"], "rank": r.get("rank") or None, "level": level,
                     "cost_copper": r.get("cost_copper"), "url": wowhead_url("spell", r["id"]),
-                    "needs_talent": need})
+                    "needs_talent": need,
+                    # The guide's price beside the datamined one when they differ (reference()).
+                    **({"guide_copper": r["guide_copper"]} if r.get("guide_copper") else {})})
     return out
 
 

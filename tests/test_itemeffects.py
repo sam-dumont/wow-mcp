@@ -260,3 +260,50 @@ def test_a_simulated_loss_is_never_subtracted(fury):
     thrash = ref.item(17705)
     assert gear.score_with(thrash, fury) == pytest.approx(
         gear.score_with({**thrash, "effect": None}, fury) + 72.5 * fury["ap"])
+
+
+def test_a_charged_on_use_is_its_charges_not_a_cooldown():
+    """The Manual Crowd Pummeler's haste: 3 uses in the item's life (ItemEffect.Charges), not one
+    every 3 minutes. Nothing of it counts in the lasting score, and the card says why."""
+    eff = {"m": {"SHAMAN/enhancement": {"stat": "ap", "main": 190}}, "use": True, "charges": 3}
+    got = itemeffects.value(eff, "SHAMAN/enhancement", False, None)
+    assert got["stats"] == {} and "3 uses in the item's life" in itemeffects.note(got)
+    # a charged on-use fact counts nothing either; an uncharged one next to it still counts
+    facts = {"facts": [{"type": "stat_on_use", "stats": {"ap": 100}, "duration_s": 20, "cooldown_s": 120,
+                        "charges": 5},
+                       {"type": "stat_on_use", "stats": {"ap": 60}, "duration_s": 20, "cooldown_s": 120}]}
+    got = itemeffects.value(facts, None, False, None)
+    assert got["stats"] == {"ap": pytest.approx(10)} and any("5 charges" in m for m in got["missing"])
+
+
+def test_charges_come_from_the_client_rows(doc):
+    """--charges sets each effect's charges from ItemEffect rows without touching a value; an
+    unlimited effect (Charges 0) carries none, a used-up one (-1) counts its one use."""
+    item = json.loads(json.dumps(doc))
+    iid, e = next((k, v) for k, v in item["items"].items()
+                  if v.get("measured") and [k["kind"] for k in v["effects"]] == ["use"])
+    spell = e["effects"][0]["spell"]
+    rows = [{"ID": "1", "SpellID": str(spell), "TriggerType": ex.ON_USE, "Charges": "3"}]
+    xs = [{"ItemEffectID": "1", "ItemID": iid}]
+    before = json.dumps(e["measured"])
+    assert ex.refresh_charges(item, rows, xs) == 1
+    assert e["effects"][0]["charges"] == 3 and json.dumps(e["measured"]) == before
+    rows[0]["Charges"] = "0"
+    ex.refresh_charges(item, rows, xs)
+    assert "charges" not in e["effects"][0]
+    rows[0]["Charges"] = "-1"
+    ex.refresh_charges(item, rows, xs)
+    assert e["effects"][0]["charges"] == 1
+
+
+def test_the_pummeler_carries_its_charges(doc):
+    """The committed file has the client's charges on the item the demo misjudged."""
+    assert itemeffects.for_items()["9449"]["charges"] == doc["items"]["9449"]["effects"][0]["charges"] > 0
+
+
+def test_check_refuses_a_charge_that_is_not_a_count(doc, tmp_path):
+    bad = json.loads(json.dumps(doc))
+    bad["items"]["9449"]["effects"][0]["charges"] = -3
+    p = tmp_path / "item-effects.json"
+    p.write_text(json.dumps(bad), encoding="utf-8")
+    assert any("9449" in line and "charges" in line for line in ex.check(p))

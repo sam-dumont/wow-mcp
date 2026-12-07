@@ -25,6 +25,7 @@ from wowstats.plan import facts  # noqa: E402
 
 WOWHEAD = re.compile("^" + re.escape(links.WOWHEAD_BASE) + r"/(item|quest|npc|spell|zone|object)=\d+$")
 FOREVERDB = "https://foreverdb.net/"  # its credit link, as the browser resolves it
+CODEX = "https://github.com/fitzforge/polestar"  # Polestar's Codex, linked where a drop's basis names it
 
 
 def answer(name: str) -> dict:
@@ -132,7 +133,12 @@ def test_slot_click_opens_the_comparison(site, pw, engine, width):
         cmp = pg.locator(".cmp")
         text = cmp.inner_text()
         assert "You wear" in text and "Best replacement" in text and "Where to get it" in text
-        assert not re.search(r"Polestar|new − [\d.]+ worn", text), "the score's arithmetic is not shown"
+        # No arithmetic or scoring provenance: neither "new − x worn" nor
+        # Polestar's score, weights or route (none of its scoring is read,
+        # wowstats/gear.py). Polestar's Codex as a drop's source is credit
+        # (its link, test_character_tab_links_item_pages_and_sources), not that.
+        assert not re.search(r"Polestar\W*s? (?:score|weights?|route)|new − [\d.]+ worn", text), \
+            "the score's arithmetic is not shown"
         # The slot's BiS share from what's worn to the item, or the points without a BiS.
         assert re.match(r"^(empty|\d+%) → \d+% on your [a-z ]+$|^[A-Za-z ]+, [+−][\d.]+ points$",
                         cmp.locator(".cmphead .gainbig").inner_text().strip())
@@ -204,8 +210,12 @@ def test_character_tab_links_item_pages_and_sources(site, pw, engine):
         assert method in {href for href, *_ in links}
         credits = [h for h, *_ in links if h == FOREVERDB]
         assert credits, "ForeverDB.net's data shows without its credit link"
+        named = pg.locator(".cmp .basis, #advice .basis, #gear .basis").evaluate_all(
+            "els => els.filter(e => e.textContent.includes(\"Polestar's Codex\")).length")
+        codex = pg.locator(f'.basis a[href="{CODEX}"]').count()
+        assert codex >= named, "Polestar's Codex named without its link"
         for href, target, rel, ref in links:
-            assert WOWHEAD.match(href) or href in (FOREVERDB, method), href
+            assert WOWHEAD.match(href) or href in (FOREVERDB, CODEX, method), href
             assert target == "_blank" and set(rel.split()) == {"noopener", "noreferrer"} and ref == "no-referrer"
         kinds = {WOWHEAD.match(h).group(1) for h, *_ in links if WOWHEAD.match(h)}
         assert {"item", "quest", "npc"} <= kinds, kinds

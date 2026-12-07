@@ -5,7 +5,7 @@ You have no coaching tool. Your only data about the player is this folder: {OUT}
 - index.json: the event counts per feed and the fields each feed carries.
 Read them with the Bash tool (python or jq are fine). Write any helper script or scratch file only under {OUT}/nomcp/{SHORT}/work/.
 
-For game facts, use the web: public game sites only, in this order of trust: the game client's own data (wago.tools tables), official Blizzard posts about Forever, datamined sites (Wowhead's /forever/ pages, nether.wowhead.com/forever/tooltip/<type>/<id>, foreverdb.net), guides, community posts. A Classic page is weak evidence for Forever; say so when it is all you have. Use a generic user agent ("Mozilla/5.0 (compatible; review-check/0.1)") with curl. Put no character or player name into any web request or search; use game ids and game terms only.
+For game facts, use the web: public game sites only, in this order of trust: the game client's own data (wago.tools tables), official Blizzard posts about Forever, foreverdb.net, guides, community posts. Never fetch Wowhead (www.wowhead.com, nether.wowhead.com): its terms forbid crawlers, data mining and automated access, so a Wowhead page is no source here. A Classic page is weak evidence for Forever; say so when it is all you have. Use a generic user agent ("Mozilla/5.0 (compatible; review-check/0.1)") with curl. Put no character or player name into any web request or search; use game ids and game terms only.
 
 Rules:
 - Never open {OUT}/stack, {OUT}/sheets, {OUT}/grades or {OUT}/answers: they hold the other side's work. Never call a tool whose name starts with mcp__claude_ai_WoW__ (a live server that must not be touched), and no other World of Warcraft tool.

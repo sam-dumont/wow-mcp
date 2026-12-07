@@ -104,27 +104,8 @@
     }
   ],
   "meta": {
-    "about": "The weekly meta pass (tools/kb/meta.py, kb-refresh mode meta): what people write about Forever, feeds and APIs only. `known` is the last item read (a news or post id) or a guide's text hash; the pass reads only what is newer, and its PR moves `known` past what it read. A guide with `class` is about that class; a class guide is registered here like the others.",
-    "feeds": [
-      {
-        "key": "wowhead-news",
-        "kind": "rss",
-        "url": "https://www.wowhead.com/news/rss/forever",
-        "category": "Forever",
-        "source_type": "press",
-        "max_confidence": "medium",
-        "known": 384000
-      },
-      {
-        "key": "blizzard-tracker",
-        "kind": "blue-tracker",
-        "url": "https://www.wowhead.com/forever/blue-tracker?rss",
-        "forum": "https://us.forums.blizzard.com/en/wow",
-        "source_type": "official",
-        "max_confidence": "high",
-        "known": 1796342823
-      }
-    ],
+    "about": "The weekly meta pass (tools/kb/meta.py, kb-refresh mode meta): what people write about Forever, feeds and APIs only. `known` is the last item read (a news or post id) or a guide's text hash; the pass reads only what is newer, and its PR moves `known` past what it read. A guide with `class` is about that class; a class guide is registered here like the others. No feed on Wowhead: its terms forbid automated access (tools/kb/web.py REFUSED_HOSTS), so its news and blue-tracker feeds were removed on 2026-12-07.",
+    "feeds": [],
     "guides": [
       {
         "key": "wt-dungeons",

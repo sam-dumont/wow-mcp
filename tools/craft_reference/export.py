@@ -307,6 +307,10 @@ def client(build: str) -> dict:
         if e and e["TriggerType"] == LEARN_TRIGGER and e["SpellID"] in recipes:
             s = sparse.get(x["ItemID"]) or {}
             teaches[x["ItemID"]] = [i(e["SpellID"]), i(s.get("RequiredSkillRank"))]
+    # The reputation a pattern asks before its quartermaster sells it (ItemSparse MinFactionID, MinReputation
+    # 0 Hated .. 7 Exalted): Plans: Blackfury is Thorium Brotherhood Revered, [59, 6].
+    gates = {k: [i(sparse[k].get("MinFactionID")), i(sparse[k]["MinReputation"])] for k in teaches
+             if k in sparse and i(sparse[k].get("MinReputation")) > 0 and i(sparse[k].get("MinFactionID")) > 0}
     tools = tool_tables(t["SpellTotems"], t["TotemCategory"], sparse, recipes)
     made = {str(e["i"]) for e in recipes.values() if e.get("i")}
     bop = sorted(int(k) for k in made | teaches.keys() if i((sparse.get(k) or {}).get("Bonding")) == BIND_ON_PICKUP)
@@ -317,7 +321,8 @@ def client(build: str) -> dict:
     # VendorStackCount: how many one vendor price buys (Codex prices are per stack); popped by main.
     stack = {i(k): i(r.get("VendorStackCount")) for k, r in sparse.items() if i(r.get("VendorStackCount")) > 1}
     return {"recipes": dict(sorted(recipes.items(), key=lambda kv: int(kv[0]))),
-            "patterns": dict(sorted(teaches.items(), key=lambda kv: int(kv[0]))), "bop": bop, "sell": sell,
+            "patterns": dict(sorted(teaches.items(), key=lambda kv: int(kv[0]))),
+            "pattern_gates": dict(sorted(gates.items(), key=lambda kv: int(kv[0]))), "bop": bop, "sell": sell,
             "tools": tools, "_stack": stack}
 
 
@@ -369,7 +374,20 @@ def main(argv: list[str]) -> int:
                                                "pattern and vendor prices the guides' notes no longer carry")
     ap.add_argument("--notes", type=Path, help="tools/polestar_notes.py's pinned guides: the note tables' "
                                                "fallback, where the release's guides carry none")
+    ap.add_argument("--client-only", action="store_true",
+                    help="refresh only the client tables of the committed file, at its own build (no Polestar)")
     a = ap.parse_args(argv)
+    if a.client_only:
+        doc = json.loads(a.out.read_text(encoding="utf-8"))
+        tables = client(doc["source"]["client_tables"]["build"])
+        tables.pop("_stack")
+        # The full build writes the client tables last, in client()'s order: a new table appended by
+        # doc.update() landed after "tools" and failed the daily rebuild's --check (#588).
+        doc = {k: v for k, v in doc.items() if k not in tables} | tables
+        a.out.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        print(f"{a.out}: client tables at {doc['source']['client_tables']['build']}, "
+              f"{len(doc['pattern_gates'])} patterns behind a reputation")
+        return 0
     if a.check:
         bad = check(a.out)
         for b in bad:

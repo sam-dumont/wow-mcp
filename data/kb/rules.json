@@ -157,19 +157,23 @@
       "last_verified": "2026-11-18"
     },
     "riding.city_discount": {
-      "statement": "Honored with your race's home city takes 10% off riding training and mounts. Polestar marks this ASSUMED, from beta player guides and Classic.",
+      "statement": "Honored with your race's home city takes 10% off riding training and racial mounts (Wowhead Forever's riding guide).",
       "value": {
         "pct": 10,
         "reputation": "Honored"
       },
-      "source_url": "https://github.com/fitzforge/polestar/blob/c85dd863d1628c8d6b5e7d233428710334cd72d6/guides/forever/collectibles/mounts/alliance/mechanostrider.guide",
-      "source_type": "Polestar guide notes (marked ASSUMED there)",
-      "date": "2026-11-18 (retrieved, Polestar v0.4.1)",
-      "confidence": "low",
-      "scope": "classic_fallback",
-      "last_verified": "2026-11-18",
+      "source_url": "https://www.wowhead.com/forever/guide/unlocking-riding-skill-mounts",
+      "source_type": "guide",
+      "date": "2026-11-21",
+      "confidence": "medium",
+      "scope": "forever",
+      "last_verified": "2026-12-07",
       "sources": [
-        "https://github.com/fitzforge/polestar/blob/c85dd863d1628c8d6b5e7d233428710334cd72d6/guides/forever/collectibles/mounts/alliance/mechanostrider.guide",
+        {
+          "url": "https://www.wowhead.com/forever/guide/unlocking-riding-skill-mounts",
+          "date": "2026-11-21",
+          "quote": "at Honored, you will receive a 10% discount."
+        },
         "https://www.warcrafttavern.com/forever/guides/riding/"
       ]
     },

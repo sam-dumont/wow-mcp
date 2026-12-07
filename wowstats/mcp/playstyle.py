@@ -244,6 +244,7 @@ def _gold(m, gold, dur) -> dict:
                 "quest_money": gold(w["quest_copper"]), "unexplained": gold(w["unexplained_copper"]), **rate,
                 "online": dur(w["online_s"]) if w["online_s"] else None, "purse_moves": w["moves"],
                 "sessions": w["sessions"], "unpriced_spends": w["unpriced_spends"],
+                "between": [w.get("from_t"), w.get("to_t")],
                 **ledger(w.get("ledger"), w["net_copper"])}
 
     def ledger(led: dict | None, net: int | None) -> dict:
@@ -303,9 +304,10 @@ def _gold(m, gold, dur) -> dict:
                      "that price times what those visits paid of Classic's (estimated); never a Classic price "
                      "itself. income: net plus "
                      "spent, so at least this was earned (at least the net when nothing is counted). quest_money: "
-                     "the hand-ins "
-                     "recorded. unexplained: income less quest_money, loot coin and sales less the spending no "
-                     "record prices. spent_by_kind counts every record, the ones before the first purse reading too",
+                     "the quest gold handed in between the window's first and last purse reading (`between`), not "
+                     "every quest the character did: all_time starts at the first purse reading. unexplained: "
+                     "income less quest_money, loot coin and sales less the spending no record prices. "
+                     "spent_by_kind counts every record, the ones before the first purse reading too",
             "cannot_see": ("which item a sale or a purchase was for (by_source has the amounts; ForeverDB's auction "
                            "mail ledger names the auction house's items when its setting is on); a repair apart "
                            "from a vendor purchase; " if every.get("ledger") else

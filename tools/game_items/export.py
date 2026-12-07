@@ -714,6 +714,50 @@ def era_item(r: dict, effects: dict, equip: list[str], ranged: set[str], cond: d
     return st
 
 
+def gates(r: dict) -> dict:
+    """Who may buy or wear an item (ItemSparse): `rep` [MinFactionID, MinReputation], a reputation (0 for
+    Warsong Gulch's, each side's own: wowstats.gear.client_gates) at a standing (0 Hated .. 7 Exalted);
+    `pvp_rank`, RequiredPVPRank 5 .. 18 as rank 1 .. 14."""
+    out: dict = {}
+    if i(r.get("MinReputation")) > 0:
+        out["rep"] = [i(r.get("MinFactionID")), i(r["MinReputation"])]
+    if i(r.get("RequiredPVPRank")) > 4:
+        out["pvp_rank"] = i(r["RequiredPVPRank"]) - 4
+    return out
+
+
+def refresh_gates(path: Path, dbcache: Path | None, build: str | None = None) -> int:
+    """The gates (gates()) of the committed file's items, from ItemSparse at `build` (the file's own by
+    default) with the hotfix cache's rows when the cache is that build; the stats stay as they are (no
+    rebuild). Run at 1.60.1.71309 on 2026-12-07: a full rebuild there gave every item of the 71139 file the
+    same stats, and Forever's new items (Raider Gauntlets) are hotfix rows only, so the gates are that
+    build's (source.gates.build)."""
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    build = build or doc["source"]["build"]
+    sparse = {r["ID"]: r for r in wago("ItemSparse", build)}
+    if dbcache:
+        hot_build, hot_sparse, _item, _cat = hotfix_rows(dbcache)
+        if str(hot_build) == build.rsplit(".", 1)[-1]:
+            sparse.update(hot_sparse)
+        else:
+            print(f"{dbcache} is build {hot_build}, not {build}: the file's rows only", file=sys.stderr)
+    n = 0
+    for k, e in doc["items"].items():
+        for key in ("rep", "pvp_rank"):
+            e.pop(key, None)
+        got = gates(sparse[k]) if e.get("from") != "era" and k in sparse else {}
+        if got:
+            doc["items"][k] = {**{x: v for x, v in e.items() if x != "stats" and x not in got and
+                                  list(e).index(x) < list(e).index("stats")}, **got,
+                               **{x: v for x, v in e.items() if list(e).index(x) >= list(e).index("stats")}}
+            n += 1
+    doc["source"]["gates"] = {"columns": ["MinFactionID", "MinReputation", "RequiredPVPRank"], "build": build,
+                              "items": n}
+    path.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"{path}: {n} items with a reputation or PvP rank gate, build {build}")
+    return 0
+
+
 def entry(r: dict, it: dict, stats: dict[str, float], armor: float, dmg, origin: str) -> dict:
     subclass = i(it["SubclassID"])
     e: dict = {"name": r["Display_lang"].strip(), "inv": i(r["InventoryType"]), "ilvl": i(r["ItemLevel"]),
@@ -734,6 +778,7 @@ def entry(r: dict, it: dict, stats: dict[str, float], armor: float, dmg, origin:
         e["required_skill_rank"] = i(r.get("RequiredSkillRank"))
     if i(r.get("MaxCount")) == 1:
         e["unique"] = True
+    e.update(gates(r))
     e["stats"] = dict(sorted(st.items()))
     if origin != "file":
         e["from"] = origin
@@ -913,7 +958,10 @@ def main(argv: list[str]) -> int:
                     help="Classic Era build for the items Forever has nowhere ('' for none)")
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--check", action="store_true", help="check the committed file, offline")
+    ap.add_argument("--gates", action="store_true", help="refresh only the items' gates, at the file's build")
     a = ap.parse_args(argv)
+    if a.gates:
+        return refresh_gates(a.out, a.dbcache, a.build)
     if a.check:
         bad = check(a.out)
         for b in bad:
