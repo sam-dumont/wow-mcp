@@ -393,7 +393,7 @@ TALENT_KEYS = {
 # "Your class at level N" (owner, 2026-11-19): what to train and where (the
 # capitals of the character's side), the next talent points, habits. From the
 # class, race, side, level and talents: nothing about where it is or plays.
-CG_SPELL = ("id", "name", "rank", "level", "cost_copper", "url", "needs_talent")
+CG_SPELL = ("id", "name", "rank", "level", "cost_copper", "url", "needs_talent", "unverified")
 CLASS_GUIDE_KEYS = {
     "class_guide", *keys("class_guide.", ("class", "level", "spec", "train", "trainers", "talents", "habits",
                                           "respec")),

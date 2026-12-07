@@ -81,13 +81,18 @@ def reference() -> dict:
     on 3 Nov 2026. Where data/class-prices-forever.json has the spell,
     `cost_copper` is that price, before a reputation discount (`cost_from`
     "forever"), and `classic_copper` keeps the old one; else `cost_from` is
-    "classic": an upper bound in practice, said as such where it is shown."""
+    "classic": an upper bound in practice, said as such where it is shown.
+    A rank in the file's `unverified` keeps Method's price with `unverified`
+    saying why: players measured another price and no client or ForeverDB
+    data has one (Dire Bear Form)."""
     ref = _load("ref", "class-reference.json")
-    prices = _load("prices", "class-prices-forever.json").get("classes") or {}
+    pfile = _load("prices", "class-prices-forever.json")
+    prices = pfile.get("classes") or {}
+    doubts = pfile.get("unverified") or {}
     with _lock:
         if not ref.get("_priced"):
             for cls, c in (ref.get("classes") or {}).items():
-                mine = prices.get(cls) or {}
+                mine, doubt = prices.get(cls) or {}, doubts.get(cls) or {}
                 for rows in (c.get("spells") or {}).values():
                     for s in rows:
                         if s.get("cost_copper") is not None:
@@ -95,6 +100,8 @@ def reference() -> dict:
                             s["cost_from"] = "classic"
                         if str(s.get("id")) in mine:
                             s["cost_copper"], s["cost_from"] = mine[str(s["id"])], "forever"
+                            if str(s["id"]) in doubt:
+                                s["unverified"] = doubt[str(s["id"])]
             ref["_priced"] = True
     return ref
 
@@ -230,7 +237,9 @@ def taught(cls: str, level: int, race=None, faction=None, have: set[str] | None 
             continue
         out.append({"id": r["id"], "name": r["name"], "rank": r.get("rank") or None, "level": level,
                     "cost_copper": r.get("cost_copper"), "url": wowhead_url("spell", r["id"]),
-                    "needs_talent": need})
+                    "needs_talent": need,
+                    # Method's price only, players measured another (reference()).
+                    **({"unverified": r["unverified"]} if r.get("unverified") else {})})
     return out
 
 
