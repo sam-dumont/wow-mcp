@@ -1320,15 +1320,5 @@
    "871": 11000,
    "8820": 19000
   }
- },
- "datamined": {
-  "DRUID": {
-   "9634": {
-    "copper": 14000,
-    "quote": "\"id\":9634,\"level\":40,\"name\":\"Dire Bear Form\",...,\"trainingcost\":14000",
-    "read": "2026-12-07",
-    "url": "https://www.wowhead.com/forever/search?q=dire+bear+form"
-   }
-  }
  }
 }
