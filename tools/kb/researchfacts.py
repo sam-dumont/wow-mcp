@@ -26,7 +26,7 @@ KB-as-facts pilot's inferred closing made 7 of its 10 errors).
 """
 from __future__ import annotations
 
-from wowstats import classguide, classmeta, kbrows
+from wowstats import classmeta, kbrows
 
 PROMPT = (" When the statement states values (a level, a cost, a cooldown, a drop chance, a reward, where "
           "something is, a number a change sets), fill `facts`: one per value, `subject_type` (one of "
@@ -81,7 +81,11 @@ def group_of(s: dict) -> dict:
 
 
 def _who(s: dict) -> tuple[str | None, str | None]:
-    cls = classguide.token(s.get("class")) if s.get("class") else None
+    """The statement's class and spec: balancechange.statement_class (its class, else the class its topic names:
+    "classes:hunter"), so a hotfix line on one class is that class's, not everyone's (#638)."""
+    from balancechange import statement_class
+
+    cls = statement_class(s, spells=False)
     spec = classmeta.spec_name(cls, s.get("spec")) if cls and s.get("spec") else None
     return cls, spec
 
