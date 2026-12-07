@@ -6,7 +6,7 @@ Shadoweave Pants (10002, recipe 12052), Stylish Red Shirt (3866)."""
 
 import pytest
 
-from wowstats import ahsource, crafting
+from wowstats import ahsource, crafting, favor
 from wowstats import gear as gearmod
 
 TAILORING = 197
@@ -385,3 +385,48 @@ def test_a_recipe_only_a_specialisation_learns_names_it():
     ask = lambda **q: [{"item_id": made, "last_record_t": 1.0}]  # noqa: E731
     assert state.specialisation(ask, line)["spell"] == spec
     assert state.specialisation(lambda **q: [], line) is None
+
+
+# Merchant's Favor (issue 618): Pattern: Mageweave Reagent Bag (254036, recipe 1257443, 60 Favor, Friendly
+# in favor.json's guide standings), Plans: Cracked Blacksmith Hammer (285289: no source lists its standing),
+# Waylaid Crate: Apprentice Textiles (248684: 40 Linen Cloth 2589 or 20 Light Leather 2318, 5 Favor).
+ACA = 2586
+BAG = 1257443
+
+
+def test_a_favor_pattern_compares_the_camps_standing_with_yours_and_gives_the_way_there():
+    neutral = who(ranks={TAILORING: 200}, caps={TAILORING: 225}, reps={ACA: (4, 1200)})
+    p = crafting.plan({"profession": "Tailoring", "spell_id": BAG}, None, neutral)
+    sel = p["recipe"]["selected"]
+    assert sel["kind"] == "currency_vendor" and sel["price"] == "60 Merchant's Favor"
+    assert sel["standing_words"] == "needs Friendly with Azeroth Commerce Authority; you are Neutral 1,200/3,000"
+    assert sel["standing"]["rep_to_go"] == 1800
+    assert "~15 Expert writs" in p["action"] and "since 2026-11-09" in p["action"]
+    assert "Needs Friendly" in crafting.brief(p)["blocker"]
+    friendly = who(ranks={TAILORING: 200}, caps={TAILORING: 225}, reps={ACA: (5, 4200)})
+    sel = crafting.recipe_state(TAILORING, BAG, friendly)["selected"]
+    assert sel["standing"]["met"] and sel["standing_words"].endswith("you are Friendly 1,200/6,000")
+    assert crafting.recipe_state(TAILORING, BAG, who(reps=None))["selected"]["standing"]["met"] is None
+
+
+def test_a_favor_offer_no_source_prices_in_standing_says_unknown():
+    w = favor.gate(285289, "Horde")
+    assert w["unknown"] and favor.words(w, {}) == f"Durotar Supply and Logistics: {favor.UNKNOWN}"
+
+
+def test_the_crate_to_fill_first_is_the_one_your_bags_already_fill():
+    w = who(held={"bags": {2318: 20}, "bank": {}}, ids={2318})
+    first = favor.crates(w)[0]
+    assert first["item"] == 248684 and first["fill"] == {"item": 2318, "name": "Light Leather", "count": 20,
+                                                        "held": 20, "buy_copper": 0}
+
+
+def test_a_classic_gate_held_is_no_block():
+    gates, teaches = crafting.reference()["pattern_gates"], crafting.reference()["patterns"]
+    item = next(k for k in gates if len(crafting.reference()["_teaches"][teaches[k][0]]) == 1)
+    faction, standing = gates[item]
+    spell = teaches[item][0]
+    line = crafting.recipe(spell)["p"]
+    exalted = crafting.Who(ranks={line: 300}, known={line: set()}, side="Horde", reps={faction: (8, 42000)})
+    w = next(x for x in crafting.recipe_state(line, spell, exalted)["where"] if x.get("reputation"))
+    assert w["standing"]["met"] and "you are Exalted" in w["standing_words"]

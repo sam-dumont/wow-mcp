@@ -162,3 +162,20 @@ def test_client_only_writes_the_client_tables_in_the_full_builds_order(tmp_path,
     doc = json.loads(out.read_text(encoding="utf-8"))
     assert list(doc) == ["schema", "source", "guides", "recipes", "patterns", "pattern_gates", "bop", "sell",
                          "tools"]
+
+
+def test_the_favor_guide_join_stops_on_a_price_that_isnt_foreverdbs():
+    """The guide's standing is joined by spell id; its Cost must equal ForeverDB's recorded price."""
+    from tools.craft_reference import favor
+
+    page = ("<h2>Recipes by Profession</h2><table><tr><th>Recipe</th><th>Cost</th><th>Reputation</th></tr>"
+            '<tr><td><a href="/spell=11">Bag</a></td><td>60</td><td>Friendly</td></tr></table>'
+            "<h2>Waylaid Crates and Rewards</h2><table><tr><th>Crate</th><th>Reward</th></tr>"
+            '<tr><td><a href="/item=5">Crate</a></td><td>5 Merchant\'s Favor</td></tr></table>')
+    assert favor.guide_facts(page, {11: [7]}, {7: {60}}) == ({7: "Friendly"}, {5: 5})
+    try:
+        favor.guide_facts(page, {11: [7]}, {7: {90}})
+    except ValueError as e:
+        assert "isn't ForeverDB's" in str(e)
+    else:
+        raise AssertionError("a price mismatch must stop the export")

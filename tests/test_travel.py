@@ -111,7 +111,7 @@ def test_the_route_says_what_isnt_known(ref):
     assert learn["flight_path"]["known"] is False and "Snowtown" in learn["learn"]
     assert travel.pattern_vendors(502, "Horde", {2})[0]["route"]["flight_path"] is None  # no node in that zone
     assert travel.pattern_vendors(503, "Horde", None)[0]["needs"] == {"faction": "Fixture Kin",
-                                                                       "standing": "Friendly"}
+                                                                       "faction_id": 77, "standing": "Friendly"}
 
 
 def test_measured_times_come_from_the_characters_flights():

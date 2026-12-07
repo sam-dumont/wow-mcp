@@ -36,7 +36,7 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from wowstats import ahsource, forever, profcaps, travel
+from wowstats import ahsource, favor, forever, profcaps, travel
 
 _HERE = Path(__file__).resolve().parent
 BUNDLED = (_HERE / "data" / "craft-reference.json", _HERE.parent / "data" / "craft-reference.json")
@@ -64,7 +64,7 @@ def reference() -> dict:
             obs = p.parent / "kb" / "professions" / "learning.json" if p else None
             _ref["_observations"] = json.loads(obs.read_text()) if obs and obs.exists() else {}
             favor = obs.with_name("favor.json") if obs else None
-            merchants = {}
+            merchants, offers = {}, {}
             if favor and favor.exists():
                 offers = json.loads(favor.read_text())
                 for vendor in offers["vendors"]:
@@ -73,6 +73,7 @@ def reference() -> dict:
                             **{k: vendor[k] for k in ("npc_id", "npc", "area", "x", "y")},
                             "price": f"{cost} Merchant's Favor", "source": offers["source"], "via": "foreverdb"}
             _ref["_favor"] = merchants
+            _ref["_favor_doc"] = offers
             _ref["_teaches"] = pats
             _ref["_bop"] = set(_ref.get("bop") or [])
         return _ref
@@ -171,6 +172,9 @@ class Who:
     # Fishing's rank from the sheet (skill 356), 0 when the sheet lists professions without it, None when no
     # sheet was read: the other way to get a raw fish the auction house doesn't list enough of.
     fishing: int | None = None
+    # {faction id: (reaction 1-8, points from the start of Neutral)} (wowstats.gear standings_of); None: no
+    # reputation recorded (a gate's `met` is then unknown, never "not met").
+    reps: dict | None = None
 
     def knows(self, line: int, spell) -> bool | None:
         got = self.known.get(line)
@@ -230,7 +234,7 @@ def who_from(sheet: dict, held: dict | None, market: dict | None) -> Who:
                bank_days=bank_days, ids=ids, ids_by_place=ids_by_place, prices=mk.get("latest"),
                listings=mk.get("items") or {},
                money=mk.get("money_copper"),
-               goal=mk.get("mount"), auction_faction=(mk.get("scan") or {}).get("faction"))
+               goal=mk.get("mount"), auction_faction=(mk.get("scan") or {}).get("faction"), reps=sheet.get("reps"))
 
 
 # The slot an Enchanting recipe enchants, as its own name says it ("Enchant
@@ -1646,10 +1650,19 @@ def recipe_state(line: int, spell: int, who: Who, codex: bool = True) -> dict:
         if drop:
             paths.append({**pattern, "kind": "drop", **drop})
         if merchant:
-            paths.append({**pattern, "kind": "currency_vendor", **merchant})
+            # The camp's standing for a Merchant's Favor offer (wowstats.favor): a guide's table, or unknown.
+            fg = favor.gate(p, who.side) if merchant.get("via") == "foreverdb" else None
+            paths.append({**pattern, "kind": "currency_vendor", **merchant,
+                          **({"reputation": fg} if fg and (fg.get("standing") or fg.get("unknown")) else {})})
         if gate and len(paths) == n_paths:
             # Nothing else names a seller: the client's gate says a quartermaster sells it, at that standing.
             paths.append({**pattern, "kind": "reputation_vendor", "copper": None})
+    for w in paths:
+        g = w.get("reputation")
+        if g and not g.get("unknown"):
+            w["standing"] = favor.check(who.reps, g["faction_id"], g["standing"])
+        if g:
+            w["standing_words"] = favor.words(g, w.get("standing") or {})
     if trainer:
         paths.append(trainer)
     if not pats and (recipe(spell) or {}).get("auto"):
@@ -1659,7 +1672,7 @@ def recipe_state(line: int, spell: int, who: Who, codex: bool = True) -> dict:
     # pattern costs nothing; a reported drop is a lead rather than stock.
     def priority(w):
         costs_too_much = who.money is not None and w.get("copper") is not None and w["copper"] > who.money
-        return (w.get("skill") is None, bool(w.get("reputation")) and w["kind"] != "held",
+        return (w.get("skill") is None, w["kind"] != "held" and _gated(w),
                 w["kind"] in ("drop", "currency_vendor"), costs_too_much,
                 max(0, (w.get("skill") or 0) - rank), w["kind"] != "held",
                 w.get("copper") is None, w.get("copper") or 0)
@@ -1678,6 +1691,24 @@ def recipe_state(line: int, spell: int, who: Who, codex: bool = True) -> dict:
     if sib:
         out["sibling"] = sib
     return out
+
+
+def _gated(w: dict) -> bool:
+    """A path behind a standing the character isn't known to hold (unknown counts as gated)."""
+    return bool(w.get("reputation")) and (w.get("standing") or {}).get("met") is not True
+
+
+def standing_path(rs: dict, who: Who) -> dict | None:
+    """The way to the standing (and the Favor) a missing recipe's chosen path asks: wowstats.favor.path,
+    for a camp's offer; for a classic faction only what is to go."""
+    w = rs.get("selected") or {}
+    g, chk = w.get("reputation"), w.get("standing") or {}
+    if rs.get("state") != "missing" or not g or chk.get("met") is True:
+        return None
+    if w.get("kind") == "currency_vendor":
+        price = int(str(w.get("price") or "0").split()[0] or 0)
+        return favor.path(who, g["faction_id"], chk, price or None)
+    return {"rep_to_go": chk.get("rep_to_go")} if chk.get("rep_to_go") else None
 
 
 # A client standing (ItemSparse MinReputation counts from 0 Hated) by name.
@@ -1790,9 +1821,9 @@ def effort(p: dict, who: Who) -> int:
     st = p["recipe"]["state"]
     if st in ("known", "in_bags") and affordable and p["complete_cost"] and not (p.get("route") or {}).get("train"):
         return EASY
-    # A pattern behind a reputation isn't to hand: the standing isn't checked here.
+    # A pattern behind a standing the character doesn't hold (or isn't known to) isn't to hand.
     available = any(w["skill"] is not None and w["kind"] in ("trainer", "vendor", "ah", "skill")
-                    and not (w.get("reputation") and w["kind"] == "vendor")
+                    and not (w["kind"] == "vendor" and _gated(w))
                     for w in p["recipe"].get("where") or [])
     if st in ("known", "in_bags") or available:
         return SOME
@@ -1818,12 +1849,12 @@ def _recipe_words(rs: dict) -> str:
         k = w["kind"]
         price = f" for {ahsource.price_text(w['copper'])}" if w.get("copper") else ""
         gate = w.get("reputation")
-        need = f" from {gate['name'] or 'a faction'} {gate['standing']}" if gate else ""
+        need = f" ({w['standing_words']})" if w.get("standing_words") else ""
         if k == "vendor":
             out.append(f"A vendor sells {name(w['pattern_item_id'])}{price}{need}.")
         elif k == "reputation_vendor":
-            out.append(f"{gate['name'] or 'A faction'}'s quartermaster sells {name(w['pattern_item_id'])}{need} "
-                       "(Forever client).")
+            out.append(f"{gate['name'] or 'A faction'}'s quartermaster sells {name(w['pattern_item_id'])} "
+                       f"at {gate['standing']}{need} (Forever client).")
         elif k == "ah":
             out.append(f"{name(w['pattern_item_id'])} was listed{price} on {w['seen_day']}.")
         elif k == "trainer":
@@ -1833,7 +1864,7 @@ def _recipe_words(rs: dict) -> str:
         elif k == "drop":
             out.append(f"Recorded drop {_drop_place(w)}. Availability on this build is unverified.")
         elif k == "currency_vendor":
-            out.append(f"{w['npc']} has sold the plans for {w['price']}. Check your currency and standing.")
+            out.append(f"{w['npc']} has sold the plans for {w['price']}{need}.")
     if st == "missing" and rs.get("pattern") and not rs.get("where"):
         out.append(f"The client's item table says {rs['pattern']} binds on pickup, so it is never on the auction "
                    "house; no vendor, trainer or drop for it is in our data yet." if rs.get("pattern_bop") else
@@ -1912,7 +1943,12 @@ def action_text(p: dict, who: Who) -> str:
     if rs["state"] == "missing" and selected.get("kind") == "drop":
         return f"Check the recorded drop {_drop_place(selected)}. Availability on this build is unverified."
     if rs["state"] == "missing" and selected.get("kind") == "currency_vendor":
-        return f"Check the plans at {selected['npc']}. The recorded price is {selected['price']}."
+        sp = standing_path(rs, who)
+        if sp and sp.get("text") and (selected.get("standing") or {}).get("met") is False:
+            return (f"Earn the standing for {selected['npc']}'s {selected['price']} plans first "
+                    f"({selected['standing_words']}): {sp['text']}.")
+        return f"Buy the plans at {selected['npc']} for {selected['price']}" + (
+            f" ({selected['standing_words']})." if selected.get("standing_words") else ".")
     first = rt.get("steps") or []
     tr = rt.get("train") or []
     if tr and (not first or first[0]["from"] >= tr[0]["from"]):
@@ -1968,6 +2004,9 @@ def brief(p: dict | None) -> dict | None:
     if rs["state"] not in ("known", "in_bags"):
         blockers.append("Recipe knowledge unknown" if rs["state"] == "unknown" else
                         f"Missing {rs.get('pattern') or 'recipe'}")
+    sel = rs.get("selected") or {}
+    if rs["state"] == "missing" and sel.get("standing_words") and (sel.get("standing") or {}).get("met") is not True:
+        blockers.append(sel["standing_words"][0].upper() + sel["standing_words"][1:])
     if rs.get("selected", {}).get("kind") == "drop":
         blockers.append(f"Reported drop {_drop_place(rs['selected'])}, unverified for this build")
     rm, im = p["route_mats_summary"], p["item_mats_summary"]

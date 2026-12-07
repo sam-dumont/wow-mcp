@@ -160,7 +160,7 @@ def pattern_vendors(item, side: str | None, known: set[int] | None = None, times
             row["title"] = npc["title"]
         if r.get("rep"):
             st = r["rep"]["standing"]
-            row["needs"] = {"faction": r["rep"].get("name"),
+            row["needs"] = {"faction": r["rep"].get("name"), "faction_id": r["rep"].get("faction"),
                             "standing": STANDINGS[st] if 0 < st < len(STANDINGS) else st}
         if npc.get("map") is not None:
             row["route"] = route(npc["map"], npc.get("x"), npc.get("y"), side, known, times)
