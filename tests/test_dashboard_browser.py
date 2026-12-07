@@ -14,7 +14,7 @@ import pytest
 from tests import degraded as D
 from tests.conftest import Running
 from tests.test_browser import JPEG, Catalog, settled, show, sync_api
-from wowstats import gear, gearmode, itemcard, publish, static, talents, ui
+from wowstats import gear, gearmode, itemcard, publish, static, ui
 
 ESTIMATE = "Apprentice-Gearholt"
 UNKNOWN = "Newcomer-Gearholt"
@@ -52,7 +52,7 @@ def dashboards(tmp_path_factory, demo_clock):
         mp.setenv("WOW_ITEMS", "off")
         catalog = Catalog()
         mp.setattr(itemcard, "shared", lambda: catalog)
-        mp.setattr(talents, "icon_bytes", lambda *a: JPEG)
+        mp.setattr(ui.App, "icon", lambda self, name, size: JPEG)
         # Give the fixture trinket enough spell power to be shown under both characters'
         # profiles. The comparison below exercises eligibility for its four acquisition paths.
         item = gear.reference().item(TRINKET)

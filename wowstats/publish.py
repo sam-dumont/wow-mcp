@@ -86,7 +86,6 @@ from wowstats import (
 from wowstats import assets as m3d_assets
 from wowstats import model3d as m3d
 from wowstats.sitesettings import PageSettings, fetch_users
-from wowstats.upstream import Upstream, cached_icon
 
 MAX_AGE_S = 86400
 KEEP = 2  # builds kept besides current, for a request in flight during the swap
@@ -336,27 +335,28 @@ def fetch_analysis(env: dict) -> dict | None:
 
 
 def client_icons(full_app: ui.App):
-    """`icon(name, size) -> bytes | None` over the icons the 3D store holds
-    from the game client, or None when it holds none (a person's own site,
-    which fetches Wowhead's). With a store's icons, nothing else is asked."""
-    store = full_app.model3d.store if full_app.model3d is not None else None
-    root = getattr(store, "icon_root", lambda: None)()
-    if root is None:
-        return None
-    return lambda name, size: cached_icon(None, root, size, name)
+    """`(icon(name, size) -> bytes | None, strict)`: the game client's icons,
+    never another site's. The hosted demo's store carries every one it can
+    show (strict: a missing one fails the publish); a person's own come from
+    their shipper (ui.App.icon), and one it hasn't sent yet is left out: the
+    page draws its own mark for it until the next publish."""
+    store = full_app.assets.store if getattr(full_app, "assets", None) is not None else None
+    strict = getattr(store, "icon_root", lambda: None)() is not None
+    return full_app.icon, strict
 
 
 def put_items(b: Bundle, tier: str, cards_of=None, icons=None) -> int:
     """The tooltips of every item the bundle's answers name, and their icons
     (both sizes) under data/icon/, sealed in /zogzog/ like every data file:
-    which icons a bundle holds would list its loot. Icons come from the
-    catalog's disk cache, fetched once by name. Returns the icons written.
+    which icons a bundle holds would list its loot. Icons come from the game
+    client (client_icons), never from another site. Returns the icons written.
 
     Every item gets an icon: its own, or the game's question mark for an
-    item the client tables have no icon for (or don't have at all). An icon
-    that can't be fetched fails the publish with the list: the page would
-    show an empty frame (0.2.3: Forever's new items, whose icon is only on
-    their appearance, came out blank and nothing said so). `cards_of(ids)`:
+    item the client tables have no icon for (or don't have at all). A
+    missing icon fails a strict (demo) publish with the list (0.2.3:
+    Forever's new items, whose icon is only on their appearance, came out
+    blank and nothing said so); a person's own is logged and the page draws
+    its mark until the shipper sends the file. `cards_of(ids)`:
     the person's cards (ui.App.item_cards: the catalog's, and their item
     facts for what it lacks), else the catalog's. `icons` (client_icons):
     the icons come from there and only there."""
@@ -376,14 +376,15 @@ def put_items(b: Bundle, tier: str, cards_of=None, icons=None) -> int:
         raise PublishError(f"{tier}: the item catalog couldn't be read (wago.tools, no cached copy); the last "
                            f"bundle stays up")
     icon_of = {i: (cards.get(str(i)) or {}).get("i") or itemcard.QUESTION for i in ids}
+    get, strict = icons if icons else (lambda name, size: None, False)
     n, failed = 0, set()
     for name in sorted(set(icon_of.values()) | {itemcard.QUESTION}):
         for size in itemcard.SIZES:
-            body = icons(name, size) if icons else cat.icon(name, size)
+            body = get(name, size)
             if body is None:
                 failed.add(name)
                 continue
-            b.put(f"data/icon/{size}/{name}.jpg", body)
+            b.put(f"data/icon/{size}/{name}.png", body)
             n += 1
     no_card = [i for i in ids if str(i) not in cards]
     if no_card:
@@ -391,8 +392,11 @@ def put_items(b: Bundle, tier: str, cards_of=None, icons=None) -> int:
             + ", ".join(map(str, no_card)))
     if failed:
         bad = [f"{i} ({icon_of[i]})" for i in ids if icon_of[i] in failed]
-        raise PublishError(f"{tier}: no icon for {len(bad)} item(s), the page would show empty frames: "
-                           + ", ".join(bad or sorted(failed)))
+        if strict:
+            raise PublishError(f"{tier}: no icon for {len(bad)} item(s), the page would show empty frames: "
+                               + ", ".join(bad or sorted(failed)))
+        log(f"{tier}: {len(failed)} icon(s) the shipper hasn't sent yet, drawn as the page's own mark: "
+            + ", ".join(sorted(failed)[:20]))
     return n
 
 
@@ -583,29 +587,22 @@ def with_still(d: dict, still: dict | None) -> dict:
 
 
 def copy_icons(b: Bundle, names: set[str], size: str = "medium", icons=None) -> int:
-    """The talent frame's icons, fetched once here (Wowhead's icon host)
-    so a visitor's browser never calls an outside site. With `icons`
-    (client_icons) they come from the game client's and a missing one fails
-    the publish with its name."""
-    n = 0
-    if icons:
-        lost = sorted(name for name in names if icons(name, size) is None)
-        if lost:
-            raise PublishError(f"no client icon for talent(s): {', '.join(lost)}")
-    for name in sorted(names):
-        if icons:
-            b.put(talents.icon_path(name, size), icons(name, size))
-            n += 1
-            continue
-        try:
-            body = talents.icon_bytes(name, size)
-        except Upstream as e:
-            log(f"icon {name}: {e}")
-            continue
-        if body:
+    """The talent frame's icons, from the game client (client_icons), so a
+    visitor's browser never calls an outside site. A missing one fails a
+    strict (demo) publish with its name; else the frame draws its own mark."""
+    if not icons:
+        return 0
+    get, strict = icons
+    got = {name: get(name, size) for name in sorted(names)}
+    lost = sorted(name for name, body in got.items() if body is None)
+    if lost and strict:
+        raise PublishError(f"no client icon for talent(s): {', '.join(lost)}")
+    if lost:
+        log(f"talent icons the shipper hasn't sent yet: {', '.join(lost[:20])}")
+    for name, body in got.items():
+        if body is not None:
             b.put(talents.icon_path(name, size), body)
-            n += 1
-    return n
+    return len(got) - len(lost)
 
 
 def model_answer(full_app: ui.App, name: str, level: int | None) -> dict:

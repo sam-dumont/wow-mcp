@@ -53,7 +53,7 @@ HOLDERS = (("wowstats.analysis.pages", "_memo"), ("wowstats.plan", "_CACHE"), ("
            # The client tables' catalogs and icons the publisher's bundles read
            # (publish.put_items, copy_icons), kept for the process.
            ("wowstats.items", "_shared"), ("wowstats.itemcard", "_shared"), ("wowstats.talents", "_shared"),
-           ("wowstats.talents", "_icons"))
+           ("wowstats.clienticons", "_files"))
 LAST: dict = {}
 _LOCK = threading.Lock()  # one report at a time
 

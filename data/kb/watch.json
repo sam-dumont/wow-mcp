@@ -104,8 +104,23 @@
     }
   ],
   "meta": {
-    "about": "The weekly meta pass (tools/kb/meta.py, kb-refresh mode meta): what people write about Forever, feeds and APIs only. `known` is the last item read (a news or post id) or a guide's text hash; the pass reads only what is newer, and its PR moves `known` past what it read. A guide with `class` is about that class; a class guide is registered here like the others. No feed on Wowhead: its terms forbid automated access (tools/kb/web.py REFUSED_HOSTS), so its news and blue-tracker feeds were removed on 2026-12-07.",
-    "feeds": [],
+    "about": "The weekly meta pass (tools/kb/meta.py, kb-refresh mode meta): what people write about Forever, feeds and APIs only. `known` is the last item read (a news or post id) or a guide's text hash; the pass reads only what is newer, and its PR moves `known` past what it read. A guide with `class` is about that class; a class guide is registered here like the others. No feed on Wowhead: its terms forbid automated access (tools/kb/web.py REFUSED_HOSTS), so its news and blue-tracker feeds were removed on 2026-12-07. Blizzard staff posts (kind blue-posts) come from the US forum's JSON, found from the Forever categories' first pages (official) and ForeverDB's news feed (the second net: its post ids only, its robots.txt says its rules \"don't restrict apps, addons or tools\").",
+    "feeds": [
+      {
+        "key": "blizzard-forums",
+        "kind": "blue-posts",
+        "forum": "https://us.forums.blizzard.com/en/wow",
+        "categories": [
+          "wow-forever/world-of-warcraft-forever-general-discussion/347",
+          "wow-forever/wow-forever-community-connections/348",
+          "wow-forever/wow-forever-bug-report/352"
+        ],
+        "foreverdb": "https://foreverdb.net/feed.xml",
+        "source_type": "official",
+        "max_confidence": "high",
+        "known": 1796342823
+      }
+    ],
     "guides": [
       {
         "key": "wt-dungeons",

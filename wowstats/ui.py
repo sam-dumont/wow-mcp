@@ -111,10 +111,9 @@ STATIC = {
     "/theme.js": ("theme.js", "text/javascript; charset=utf-8"),
     "/items.js": ("items.js", "text/javascript; charset=utf-8"),
 }
-# The game's item icons (wowstats.itemcard), full view only: the pod that
-# fetches them is the one with a route to Wowhead's icon host. The name is
-# checked again (upstream.icon_url) before it goes into a URL.
-ICON_PATH = re.compile(r"/icons/(large|medium)/([a-z0-9][a-z0-9_-]{0,79})\.jpg")
+# The game's item and talent icons (App.icon), full view only: from the
+# person's own game client, sent by their shipper (wowstats.clienticons).
+ICON_PATH = re.compile(r"/icons/(large|medium)/([a-z0-9][a-z0-9_-]{0,79})\.png")
 # The character's picture (wowstats.armory): our own still of its 3D model,
 # read from the static site, which the publisher fills.
 RENDER_PATH = re.compile(r"^/render/([^/]{1,80})\.webp$")
@@ -497,6 +496,14 @@ class App:
         if self.model3d is not None:
             self.model3d.assets = self.assets
             self.assets.wanted = self.model3d_wanted
+        # The item and talent icons, from the same shipper and the same
+        # store (wowstats.clienticons): the person's own game client.
+        from wowstats import clienticons
+
+        store = self.assets.store if self.assets is not None else None
+        self.icons = clienticons.Icons(store, clienticons.folder(store)) if store is not None else None
+        if self.icons is not None:
+            self.assets.icons_wanted = self.icons.wanted
         # The facts of the items the reference lacks, from the person's own
         # game client (wowstats.itemfacts): read for their answers only.
         self.item_facts = itemfacts.for_env(env)
@@ -595,6 +602,18 @@ class App:
                 return fn()
 
         return run
+
+    def icon(self, name: str, size: str) -> bytes | None:
+        """An item or talent icon: the hosted demo's store's (client JPEGs,
+        tools/fixtures/demo_icons.py), else the PNG made from the person's
+        own client file (wowstats.clienticons). None until it's here."""
+        from wowstats.upstream import cached_icon
+
+        store = self.assets.store if self.assets is not None else None
+        root = getattr(store, "icon_root", lambda: None)()
+        if root is not None:
+            return cached_icon(root, size, name)
+        return self.icons.get(name, size) if self.icons is not None else None
 
     def item_cards(self, ids) -> dict[str, dict]:
         """The tooltip cards of `ids` (wowstats.itemcard), and for an item the
@@ -1752,19 +1771,17 @@ def make_handler(root: App, tenancy=None):
                 if path == "/api/config":
                     return self.json(200, app.features())
                 if path == "/api/items":
-                    from wowstats import itemcard
-
                     ids = [int(x) for x in qs.get("ids", [""])[0].split(",")[:400] if x.isdigit() and len(x) < 9]
                     return self.json(200, {"items": [{"id": int(k), **v}
                                                      for k, v in app.item_cards(ids).items()]})
                 m = ICON_PATH.fullmatch(path) if full else None
                 if m:
-                    from wowstats import itemcard
+                    from wowstats.clienticons import image_type
 
-                    body = itemcard.shared().icon(m.group(2), m.group(1))
-                    if body is None:
+                    body = app.icon(m.group(2), m.group(1))
+                    if body is None:  # not sent yet: the page draws its own mark
                         return self.not_found()
-                    return self.send(200, body, "image/jpeg", "public, max-age=604800")
+                    return self.send(200, body, image_type(body), "private, max-age=604800")
                 m = RENDER_PATH.match(path)
                 if m:
                     name = urllib.parse.unquote(m.group(1))

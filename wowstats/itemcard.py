@@ -2,7 +2,7 @@
 
 Every item the page shows gets the game's own icon and a tooltip as close to
 the game's as the data allows. Sources, all inside the egress the app already
-has (wago.tools and wow.zamimg.com):
+has (wago.tools):
 
 - Forever's DB2 tables on wago.tools (product `wowf`, the latest build):
   ItemSparse (name, quality, item level, required level, slot, binding,
@@ -28,12 +28,12 @@ has (wago.tools and wow.zamimg.com):
   client ships unchanged, so Era's name is the game's own. Fetched with the
   Forever tables; Era unreachable: those items stay unnamed and the page
   calls one by its slot, with its Wowhead link.
-- Icons: wow.zamimg.com/images/wow/icons/{large,medium}/<name>.jpg, Wowhead's
-  renders of the game's BLP icons (56 and 36 px), cached on disk by name.
-  An item with no icon in either table gets the game's own stand-in,
-  INV_Misc_QuestionMark, as the client draws it.
+- Icons: a card names its icon (ManifestInterfaceData's file name, lower
+  case); the image is the game's own BLP from the person's client
+  (wowstats.clienticons). An item with no icon in either table gets the
+  game's own stand-in, INV_Misc_QuestionMark, as the client draws it.
 
-Kept on disk (MODEL3D_CACHE_DIR/item-cards.json, icons under icons/) and
+Kept on disk (MODEL3D_CACHE_DIR/item-cards.json) and
 checked for a newer build once a day at most, like wowstats.items. Off with
 WOW_ITEMS=off (tests): no card, no icon, the page draws its slot glyphs.
 """
@@ -52,7 +52,6 @@ from pathlib import Path
 from wowstats import upstream
 
 DAY = 86400
-ICON_URL = "https://wow.zamimg.com/images/wow/icons/"
 SIZES = ("large", "medium")
 ICON_NAME = upstream.ICON_NAME
 # The client's icon for an item without one (and an item it doesn't know).
@@ -265,13 +264,11 @@ def _rows(body: bytes):
 
 
 class Catalog:
-    def __init__(self, wago_url: str, product: str, cache: Path | None, on: bool = True,
-                 icon_url: str = ICON_URL):
+    def __init__(self, wago_url: str, product: str, cache: Path | None, on: bool = True):
         self.wago = wago_url.rstrip("/")
         self.product = product
         self.cache = cache
         self.file = cache / "item-cards.json" if cache else None
-        self.icon_url = icon_url.rstrip("/") + "/"
         self.on = on
         self.cards: dict[int, dict] = {}
         self.enchants: dict[int, str] = {}
@@ -405,20 +402,6 @@ class Catalog:
         return {str(_i(r.get("ID"))): r["Display_lang"] for r in _rows(body)
                 if r.get("Display_lang") and str(_i(r.get("ID"))) in ids}
 
-    # ------------------------------------------------------------ icons
-
-    def icon(self, name: str, size: str) -> bytes | None:
-        """The icon's JPEG in the requested size; None when unavailable."""
-        from wowstats.upstream import Upstream, cached_icon
-
-        if not self.on or size not in SIZES:
-            return None
-        try:
-            return cached_icon(self.icon_url, self.cache, size, name)
-        except Upstream:
-            return None
-
-
 
 _shared: Catalog | None = None
 _guard = threading.Lock()
@@ -441,8 +424,7 @@ def shared() -> Catalog:
                 cache = None
             # The configured upstreams (tests point them at a local server).
             _shared = Catalog(allow(env.get("MODEL3D_WAGO_URL", WAGO_URL)), env.get("MODEL3D_PRODUCT", PRODUCT), cache,
-                              on=env.get("WOW_ITEMS", "on").strip().lower() not in ("off", "0", "false", "no"),
-                              icon_url=allow(env.get("ICON_URL", ICON_URL)))
+                              on=env.get("WOW_ITEMS", "on").strip().lower() not in ("off", "0", "false", "no"))
         return _shared
 
 
