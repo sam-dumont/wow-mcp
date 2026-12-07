@@ -108446,6 +108446,11 @@
    8589934770,
    0
   ],
+  "97404": [
+   2,
+   8589934770,
+   0
+  ],
   "97405": [
    1,
    4294967373,
@@ -119808,6 +119813,15 @@
    [],
    4
   ],
+  "97404": [
+   0,
+   null,
+   [
+    278097,
+    278098
+   ],
+   2
+  ],
   "97405": [
    0,
    678,
@@ -121451,13 +121465,6 @@
    0,
    "Wetlands"
   ],
-  "1021": [
-   "Mottled Screecher",
-   24,
-   25,
-   0,
-   "Wetlands"
-  ],
   "1022": [
    "Mottled Scytheclaw",
    25,
@@ -122073,6 +122080,13 @@
    7,
    4,
    "Tirisfal Glades"
+  ],
+  "1532": [
+   "Wandering Spirit",
+   10,
+   11,
+   0,
+   null
   ],
   "1533": [
    "Tormented Spirit",
@@ -123495,6 +123509,13 @@
    0,
    "The Hinterlands"
   ],
+  "2931": [
+   "Zaricotl",
+   55,
+   56,
+   2,
+   null
+  ],
   "2945": [
    "Murdaloc",
    42,
@@ -123782,13 +123803,6 @@
    4,
    null
   ],
-  "3255": [
-   "Sunscale Screecher",
-   13,
-   15,
-   0,
-   "The Barrens"
-  ],
   "3256": [
    "Sunscale Scytheclaw",
    16,
@@ -123856,6 +123870,13 @@
    "Southsea Brigand",
    12,
    13,
+   0,
+   "The Barrens"
+  ],
+  "3382": [
+   "Southsea Cannoneer",
+   13,
+   14,
    0,
    "The Barrens"
   ],
@@ -123992,6 +124013,13 @@
    1,
    "Silverpine Forest"
   ],
+  "3566": [
+   "Flatland Prowler",
+   9,
+   9,
+   0,
+   null
+  ],
   "3586": [
    "Miner Johnson",
    19,
@@ -124125,6 +124153,13 @@
    0,
    null
   ],
+  "3752": [
+   "Xavian Rogue",
+   29,
+   30,
+   0,
+   "Ashenvale"
+  ],
   "3755": [
    "Xavian Felsworn",
    28,
@@ -124218,6 +124253,13 @@
   ],
   "3859": [
    "Shadowfang Ragetooth",
+   24,
+   24,
+   1,
+   null
+  ],
+  "3863": [
+   "Lupine Horror",
    24,
    24,
    1,
@@ -125980,6 +126022,13 @@
    2,
    null
   ],
+  "5843": [
+   "Slave Worker",
+   44,
+   47,
+   0,
+   null
+  ],
   "5844": [
    "Dark Iron Slaver",
    44,
@@ -126337,6 +126386,13 @@
    1,
    null
   ],
+  "6510": [
+   "Bloodpetal Flayer",
+   51,
+   52,
+   0,
+   null
+  ],
   "6513": [
    "Un'Goro Stomper",
    51,
@@ -126390,6 +126446,13 @@
    "Gorishi Wasp",
    51,
    52,
+   0,
+   null
+  ],
+  "6559": [
+   "Glutinous Ooze",
+   52,
+   54,
    0,
    null
   ],
@@ -126546,6 +126609,13 @@
    52,
    0,
    null
+  ],
+  "7039": [
+   "War Reaver",
+   53,
+   55,
+   0,
+   "Burning Steppes"
   ],
   "7047": [
    "Black Broodling",
@@ -127037,6 +127107,13 @@
    0,
    "Winterspring"
   ],
+  "7449": [
+   "Chillwind Ravager",
+   57,
+   59,
+   0,
+   "Winterspring"
+  ],
   "7450": [
    "Ragged Owlbeast",
    53,
@@ -127184,13 +127261,6 @@
    1,
    null
   ],
-  "7874": [
-   "Razorfen Thornweaver",
-   33,
-   34,
-   1,
-   null
-  ],
   "7883": [
    "Andre Firebeard",
    45,
@@ -127267,13 +127337,6 @@
    46,
    4,
    "Tanaris"
-  ],
-  "8214": [
-   "Jalinde Summerdrake",
-   49,
-   49,
-   4,
-   "The Hinterlands"
   ],
   "8217": [
    "Mith'rethis the Enchanter",
@@ -127435,6 +127498,20 @@
    5,
    0,
    null
+  ],
+  "8561": [
+   "Mossflayer Shadowhunter",
+   58,
+   59,
+   0,
+   "Eastern Plaguelands"
+  ],
+  "8562": [
+   "Mossflayer Cannibal",
+   57,
+   59,
+   0,
+   "Eastern Plaguelands"
   ],
   "8566": [
    "Dark Iron Lookout",
@@ -127648,13 +127725,6 @@
   ],
   "8926": [
    "Deep Stinger",
-   50,
-   52,
-   0,
-   null
-  ],
-  "8927": [
-   "Dark Screecher",
    50,
    52,
    0,
@@ -128175,13 +128245,6 @@
    "Bloodaxe Worg",
    56,
    57,
-   0,
-   null
-  ],
-  "9701": [
-   "Spire Scorpid",
-   58,
-   58,
    0,
    null
   ],
@@ -128787,13 +128850,6 @@
    1,
    null
   ],
-  "10814": [
-   "Chromatic Elite Guard",
-   59,
-   60,
-   1,
-   null
-  ],
   "10822": [
    "Warlord Thresh'jin",
    58,
@@ -129008,13 +129064,6 @@
    "Gordok Reaver",
    58,
    59,
-   1,
-   null
-  ],
-  "11453": [
-   "Wildspawn Trickster",
-   56,
-   57,
    1,
    null
   ],
@@ -129368,6 +129417,13 @@
    0,
    null
   ],
+  "11784": [
+   "Theradrim Guardian",
+   47,
+   48,
+   1,
+   null
+  ],
   "11788": [
    "Rock Worm",
    41,
@@ -129524,6 +129580,13 @@
   ],
   "12220": [
    "Constrictor Vine",
+   45,
+   46,
+   1,
+   null
+  ],
+  "12222": [
+   "Creeping Sludge",
    45,
    46,
    1,
@@ -130474,6 +130537,13 @@
    1,
    null
   ],
+  "247248": [
+   "Legashi Summoner",
+   0,
+   0,
+   0,
+   null
+  ],
   "247470": [
    "Makrinni Burrower",
    50,
@@ -131027,13 +131097,6 @@
    0,
    null
   ],
-  "257915": [
-   "Eastsea Raider",
-   44,
-   45,
-   0,
-   "Riverglades"
-  ],
   "257916": [
    "Eastsea Bombardier",
    43,
@@ -131377,6 +131440,13 @@
    0,
    null
   ],
+  "261786": [
+   "Ironhide Ravasaur",
+   0,
+   0,
+   0,
+   null
+  ],
   "261809": [
    "Nanaya",
    0,
@@ -131678,13 +131748,6 @@
    1,
    null
   ],
-  "271784": [
-   "Alcaz Jailer",
-   0,
-   0,
-   0,
-   null
-  ],
   "272096": [
    "Befouled Webwood",
    10,
@@ -131743,6 +131806,13 @@
   ],
   "276105": [
    "Stormherald Ukta",
+   12,
+   12,
+   4,
+   null
+  ],
+  "276108": [
+   "Thornstarter Igleg",
    12,
    12,
    4,
