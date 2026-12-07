@@ -268,8 +268,12 @@ def test_the_suggested_dungeon_follows_the_spec(ref):
         return reach, insights.dungeon_claims(36, reach)
 
     def per_clear(reach, zone):
+        # The sources the suggestion counts (insights.dungeon_claims): a dungeon's drops easy enough to farm
+        # (gear.action_source), not a 7% Raincaller Cap or a 4% Sage's Sash (2026-12-07, #594: those put Razorfen
+        # Kraul over the Library in this sum only, never in the suggestion's).
         return insights._per_clear([(u, src.get("chance_pct")) for u, _ in reach for src in u.get("sources") or []
-                                    if src.get("kind") == "drop" and src.get("zone") == zone])
+                                    if src.get("kind") == "drop" and src.get("zone") == zone and src.get("dungeon")
+                                    and gear.action_source([src], 36)])
 
     values = {}
     for spec in ("shadow", "holy"):
