@@ -331,3 +331,97 @@ def test_news_for_pvp_or_for_the_characters_own_class_carries_its_rules(records)
         assert next(r for r in full if r["effect"] == "Effect of everyone.")["do"] == balance.DO_ALL["enemy_damage"]
     finally:
         fake.close()
+
+
+WINDOW = {"live_from": "2026-12-04", "live_quote": "These will separately go live today and on Monday, December 7.",
+          "live_check": "The 4 Dec hotfix list names none of them."}
+
+
+def test_a_change_announced_for_a_window_says_it_and_counts_from_its_date(records):
+    # Blizzard's 4 Dec post gave "today and on Monday, December 7" for a set of changes; the 4 Dec hotfix list
+    # confirmed none of them. The record keeps both days and the post's words; it counts from `date`.
+    records(rec("window", ["ROGUE"], day="2026-12-07", **WINDOW))
+    eve = balance.block("Rogue", None, 40, today=date(2026, 12, 6))
+    ahead = eve["coming"][0]
+    assert ahead["when"] == "from 7 Dec, tomorrow" and ahead["live"] == "announced for 4 Dec or 7 Dec, counted from 7 Dec"
+    assert effects(balance.block("Rogue", None, 40, today=date(2026, 12, 7))) == ["Effect of window."]
+    full = balance.listing("Rogue", None, 40, today=date(2026, 12, 6))["coming"][0]
+    assert full["live_quote"] == WINDOW["live_quote"] and full["live_check"] == WINDOW["live_check"]
+    assert balance.opponents("PRIEST", date(2026, 12, 6))["ROGUE"][0]["live"] == ahead["live"]
+    # The window needs its first day before `date`, the post's words and what the hotfix list said.
+    for bad in ({"live_from": "2026-12-07"}, {"live_from": "2026-12-04", "live_quote": ""},
+                {"live_from": "4 Dec", "live_quote": "x", "live_check": "y"}, {**WINDOW, "live_check": None}):
+        assert any("live_from" in e for e in balance.problems({**rec("w", day="2026-12-07"), **WINDOW, **bad}, ALLOW))
+    assert balance.problems(rec("w", day="2026-12-07", **WINDOW), ALLOW) == []
+
+
+@pytest.fixture
+def trainer(monkeypatch):
+    """The class trainer's spells by level, a fixture (classguide.taught's shape)."""
+    from wowstats import classguide
+
+    book = {4: [{"name": "Lightning Bolt"}], 10: [{"name": "Summon Spirit Wolf"}], 30: [{"name": "Chain Heal"}],
+            20: [{"name": "Lava Lash", "needs_talent": "Lava Lash"}]}
+
+    def taught(cls, level, race=None, faction=None, have=None):
+        return [r for r in book.get(level, []) if not r.get("needs_talent") or r["needs_talent"] in (have or ())]
+
+    monkeypatch.setattr(classguide, "taught", taught)
+
+
+def test_the_changes_to_the_characters_own_talents_and_spells_come_first(records, trainer):
+    # flintstep.talents: the Stormstrike change was in four results and not in the answer. The full list now
+    # marks the changes naming a talent the build has points in, or a spell its class has by its level, `yours`.
+    records(rec("other", ["SHAMAN"], mechanic="damage", day="2026-12-03", effect="Earth Shock hits harder."),
+            rec("talent", ["SHAMAN"], mechanic="damage", day="2026-11-12", effect="Stormstrike hits softer."),
+            rec("unlearned", ["SHAMAN"], mechanic="procs", day="2026-12-02", effect="Maelstrom procs more."),
+            rec("spell", ["SHAMAN"], mechanic="mana", day="2026-11-20", effect="Lightning Bolt costs less."),
+            rec("high", ["SHAMAN"], mechanic="healing", day="2026-11-21", effect="Chain Heal heals more."),
+            rec("pet", ["SHAMAN"], mechanic="pets", day="2026-11-22", effect="Spirit Wolf has more health."),
+            rec("everyone", mechanic="enemy_damage", effect="Enemies hit harder."),
+            rec("soon", ["SHAMAN"], mechanic="damage", day="2026-12-09", effect="Lightning Bolt hits harder."))
+    build = balance.build_of(build_answer(Stormstrike=1, Maelstrom=0))
+    got = balance.listing("SHAMAN", "Enhancement", 20, today=date(2026, 12, 6), build=build)
+    mine = [r["effect"] for r in got["rules"] if r.get("yours")]
+    # Newest first within each part; level 20 has no Chain Heal yet; a talent with no points isn't the build's.
+    assert mine == ["Spirit Wolf has more health.", "Lightning Bolt costs less.", "Stormstrike hits softer."]
+    assert [r["effect"] for r in got["rules"]][:3] == mine and got["yours"] == 4
+    by = {r["effect"]: r for r in got["rules"]}
+    assert by["Stormstrike hits softer."]["do"].startswith("Stormstrike is in your build (1/2)")
+    assert balance.DO["mana"] in by["Lightning Bolt costs less."]["do"]
+    assert "yours" not in by["Maelstrom procs more."] and "yours" not in by["Enemies hit harder."]
+    assert got["coming"][0]["yours"] is True
+    # Without a build: no `yours`, the list as before.
+    plain = balance.listing("SHAMAN", "Enhancement", 20, today=date(2026, 12, 6))
+    assert "yours" not in plain and not any("yours" in r for r in plain["rules"])
+    # A talent-gated rank only with the talent.
+    assert "Lava Lash" not in balance.spells_of("SHAMAN", 20, build)
+    assert "Lava Lash" in balance.spells_of("SHAMAN", 20, {"Lava Lash": (1, 1)})
+    # The answers' footnote marks the build's talents too.
+    rows = {r["effect"]: r for r in balance.block("SHAMAN", "Enhancement", 20, build=build,
+                                                    today=date(2026, 12, 6))["rules"]}
+    assert rows["Stormstrike hits softer."]["yours"] is True and "yours" not in rows["Maelstrom procs more."]
+
+
+def test_the_rules_tool_lists_the_characters_own_first(records, trainer, monkeypatch):
+    records(rec("mine", ["PRIEST"], mechanic="damage", effect="Mind Blast hits harder."),
+            rec("theirs", ["PRIEST"], mechanic="damage", day="2026-12-02", effect="Holy Fire hits harder."),
+            rec("warrior", ["WARRIOR"], mechanic="damage", effect="Mind Blast is a warrior word here."))
+    from wowstats import classguide
+
+    monkeypatch.setattr(classguide, "taught",
+                        lambda cls, level, race=None, faction=None, have=None: [{"name": "Mind Blast"}] if level == 10
+                        else [])
+    fake = fakes.FakeStores(logs=fakes.PREP + fakes.LOGS)
+    try:
+        dctx = tools.Ctx(store=Store(vl_url=fake.url, vm_url=fake.url), default_char=fakes.CHAR)
+        own = tools.call(dctx, "rules_in_force", {})  # the level 14 priest
+        assert own["char"] == fakes.CHAR and own["rules"][0]["effect"] == "Mind Blast hits harder."
+        assert own["rules"][0]["yours"] is True and "yours" not in own["rules"][1]
+        # Its own class asked by name: the same build.
+        assert tools.call(dctx, "rules_in_force", {"class": "Priest"})["rules"][0].get("yours") is True
+        # Another class: that class's list, no character, no `yours`.
+        other = tools.call(dctx, "rules_in_force", {"class": "Warrior"})
+        assert "char" not in other and not any(r.get("yours") for r in other["rules"])
+    finally:
+        fake.close()

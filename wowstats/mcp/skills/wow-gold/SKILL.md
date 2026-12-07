@@ -49,7 +49,9 @@ question with two goals, load the wow-analyst skill too: it holds the method.
   a day by day plan. A fact with nothing to do about it is an observation: say it apart.
 - `state` first: the dated event, gate, cooldown or `cap_lands` that changes the advice, with its date and
   days to go (`in_days`). Apply `rules_in_force`, newest first, and its `coming`: a guide's number from
-  before a change is outdated by it; say which change and its date.
+  before a change is outdated by it; say which change and its date. State every change marked `yours` (it
+  names a talent or spell the character has) and every `coming` one within 3 days, with its date; a
+  `live` window is said as Blizzard gave it.
 - Label each fact by its source's authority: client data, official, datamined, guide or community (the KB's
   `label`; a loser in `conflicts` is said as such). A guide's number is never the client's.
 - Battlegrounds, Honor, PvP ranks and PvP gear are open on every ruleset; only world PvP depends on it
