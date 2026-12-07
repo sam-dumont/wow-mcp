@@ -15,8 +15,8 @@ wago.tools (product wowf), as wowstats.items and wowstats.character3d read their
   Spell (descriptions), SpellEffect (the numbers in them, and the tick and
   radius), SpellMisc (SpellIconFileDataID, DurationIndex), SpellDuration,
   SpellAuraOptions (stacks, proc chance, charges), SpellRadius, and
-  ManifestInterfaceData (the icon's file name, as wow.zamimg.com names its
-  renders). A description's numbers may be another spell's ($15271s1:
+  ManifestInterfaceData (the icon's file name, lower case: the page draws it
+  from the person's own client, wowstats.clienticons). A description's numbers may be another spell's ($15271s1:
   Spirit Tap's Spirit is its buff's): those spells' rows are read too.
 
 Legacy points (Forever's "Legacy" system) are an account-wide currency
@@ -1028,27 +1028,6 @@ def history(cat: dict | None, cls, readings: list[dict]) -> list[dict]:
     return out[::-1]
 
 
-ICON_URL = "https://wow.zamimg.com/images/wow/icons/"
-ICON_SIZES = ("small", "medium", "large")
-_icons: dict[tuple[str, str], bytes | None] = {}
-
-
 def icon_path(name: str, size: str = "medium") -> str:
     """Where a bundle keeps an icon (the page's window.wowIcon reads it)."""
-    return f"data/icon/{size}/{name}.jpg"
-
-
-def icon_bytes(name: str, size: str = "medium") -> bytes | None:
-    """A talent icon from wow.zamimg.com (the renders Wowhead serves, named
-    as Forever's ManifestInterfaceData names the file), kept on disk next to
-    the catalog. None for a bad name or a 404; Upstream when it's down."""
-    from wowstats.upstream import ICON_NAME, cached_icon
-
-    if size not in ICON_SIZES or not isinstance(name, str) or not ICON_NAME.fullmatch(name):
-        return None
-    if (size, name) in _icons:
-        return _icons[(size, name)]
-    cat = shared()
-    body = cached_icon(ICON_URL, cat.file.parent if cat.file else None, size, name)
-    _icons[(size, name)] = body
-    return body
+    return f"data/icon/{size}/{name}.png"

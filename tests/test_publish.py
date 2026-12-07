@@ -81,7 +81,7 @@ def site(tmp_path, monkeypatch):
 
 
 def _once(tmp_path_factory, **more):
-    from wowstats import itemcard, items, plan, talents
+    from wowstats import clienticons, itemcard, items, plan, talents
 
     with pytest.MonkeyPatch.context() as mp:
         # What the per-test fixtures set, which run after a module's: no item
@@ -90,7 +90,7 @@ def _once(tmp_path_factory, **more):
         mp.setenv("WOW_ITEMS", "off")
         for mod in (itemcard, items, talents):
             mp.setattr(mod, "_shared", None)
-        mp.setattr(talents, "_icons", {})
+        mp.setattr(clienticons, "_files", {})
         mp.setattr(plan, "_CACHE", {})
         return _publish(tmp_path_factory.mktemp("site"), mp, **more)
 
@@ -473,9 +473,10 @@ ALLOWED = {
 # Besides data/: the page itself, its script, style, fonts and the 3D viewer.
 PAGE_FILES = re.compile(r"^(index\.html|app\.(js|css)|base\.css|theme\.js|favicon\.svg|items\.js|stats\.js|fonts/[\w-]+\.woff2|model3d/[^/]+|"
                         r"model3d/file/\d{1,10}|help/(index\.html|help\.(js|css)|content\.enc|media/[^/]+\.enc))$")
-# Icons the publisher fetched for the page: items' (wowstats.itemcard) and
-# talents' (wowstats.talents.icon_path), JPEGs named by the game's icon file.
-ICON_FILES = re.compile(r"^data/icon/(small|medium|large)/[a-z0-9_-]+\.jpg$")
+# Icons the publisher copied for the page: items' and talents'
+# (wowstats.talents.icon_path), from the game client (wowstats.clienticons):
+# PNGs named by the game's icon file (the hosted demo's are JPEGs).
+ICON_FILES = re.compile(r"^data/icon/(small|medium|large)/[a-z0-9_-]+\.png$")
 # The armory's render of a character (wowstats.armory): Battle.net's image.
 RENDER_FILE = re.compile(r"^data/render/[^/]+\.(png|jpg)$")
 # A past level's picture (wowstats.pictures): drawn by the renderer, WebP.
@@ -485,7 +486,7 @@ PICTURE_FILE = re.compile(r"^data/picture/[^/]+/\d{1,2}\.webp$")
 def image_file(path: str, body: bytes) -> bool:
     """An icon or a render: checked as an image, not as an answer."""
     if ICON_FILES.match(path):
-        assert body[:2] == b"\xff\xd8", f"{path}: not a JPEG"
+        assert body[:8] == b"\x89PNG\r\n\x1a\n" or body[:2] == b"\xff\xd8", f"{path}: not a PNG or JPEG"
         return True
     if RENDER_FILE.match(path):
         assert body[:3] == b"\xff\xd8\xff" or body[:8] == b"\x89PNG\r\n\x1a\n", f"{path}: not an image"
@@ -1043,16 +1044,24 @@ class FakeCatalog:
     """Every item has a card and an icon; one extra card that no answer
     names must never reach a bundle."""
 
-    JPEG = b"\xff\xd8\xff\xe0fake-icon"
+    PNG = b"\x89PNG\r\n\x1a\nfake-icon"
 
     def many(self, ids):
         return {str(i): {"n": f"Item {i}", "q": 2, "i": f"inv_test_{i}", "w": ["+1 Stamina"]} for i in ids}
 
     def icon(self, name, size):
-        return self.JPEG + name.encode() + size.encode()
+        return self.PNG + name.encode() + size.encode()
 
     def enchant(self, eid):
         return {66: "Stamina +3"}.get(eid)
+
+
+def client_icons_from_catalog(monkeypatch):
+    """The person's icons (ui.App.icon: what their shipper sent) as the fake
+    catalog says them."""
+    from wowstats import itemcard
+
+    monkeypatch.setattr(ui.App, "icon", lambda self, name, size: itemcard.shared().icon(name, size))
 
 
 @pytest.fixture
@@ -1061,6 +1070,7 @@ def site_items(tmp_path, monkeypatch):
     from wowstats.plan import facts
 
     monkeypatch.setattr(itemcard, "shared", lambda: FakeCatalog())
+    client_icons_from_catalog(monkeypatch)
     # The Dungeons panel reads through its own Store (facts.store_for), which
     # would query vl.invalid: alone, with no earlier test's answer cached,
     # the fixture failed (an xdist worker can run it first).
@@ -1099,16 +1109,16 @@ def test_bundles_carry_cards_and_icons_of_their_own_items_only(site_items):
     assert cards and {c["id"] for c in cards} == named_ids(pub)
     for c in cards:
         for size in ("large", "medium"):
-            assert pub[f"data/icon/{size}/{c['i']}.jpg"].startswith(FakeCatalog.JPEG)
+            assert pub[f"data/icon/{size}/{c['i']}.png"].startswith(FakeCatalog.PNG)
     # /zogzog/: the cards and the icons sealed, like every data file. Which
     # icons it holds would list the loot.
     zz = files(cur / "zogzog")
-    assert not any(p.endswith(".jpg") for p in zz), "an icon in clear in /zogzog/"
+    assert not any(p.endswith(".png") for p in zz), "an icon in clear in /zogzog/"
     icons = [p for p in zz if p.startswith("data/icon/")]
-    assert icons and all(p.endswith(".jpg.enc") for p in icons)
+    assert icons and all(p.endswith(".png.enc") for p in icons)
     k = publish.unb64u(key)
     p = icons[0].removesuffix(".enc")
-    assert publish.unseal(k, p, zz[icons[0]]).startswith(FakeCatalog.JPEG)
+    assert publish.unseal(k, p, zz[icons[0]]).startswith(FakeCatalog.PNG)
     plain = opened(key, zz)
     zcards = json.loads(plain["data/items.json"])["items"]
     assert {c["id"] for c in zcards} == named_ids(plain)
@@ -1347,18 +1357,18 @@ def test_zogzog_gets_the_screened_analysis_actions(site):
 
 class GappyCatalog(FakeCatalog):
     """One item the client tables give no icon (the question mark), one
-    whose icon can't be fetched."""
+    whose icon the shipper hasn't sent yet."""
 
     def many(self, ids):
         out = super().many(ids)
         if "5820" in out:
             del out["5820"]["i"]
         if "12998" in out:
-            out["12998"]["i"] = "inv_not_on_zamimg"
+            out["12998"]["i"] = "inv_not_sent_yet"
         return out
 
     def icon(self, name, size):
-        return None if name == "inv_not_on_zamimg" else super().icon(name, size)
+        return None if name == "inv_not_sent_yet" else super().icon(name, size)
 
 
 def publish_items(tmp_path, monkeypatch, catalog, store_cls=None, MODEL3D="off", MODEL3D_ASSETS_DIR="", **options):
@@ -1372,6 +1382,8 @@ def publish_items(tmp_path, monkeypatch, catalog, store_cls=None, MODEL3D="off",
         return s
 
     monkeypatch.setattr(ui, "Store", store)
+    if MODEL3D == "off":
+        client_icons_from_catalog(monkeypatch)
     env = {"VL_URL": "http://vl.invalid", "VM_URL": "http://vm.invalid", "MODEL3D": MODEL3D,
            "PUBLISH_DIR": str(tmp_path / "site-gap"), "ZOGZOG_KEY_FILE": str(tmp_path / "zz-gap.key")}
     if MODEL3D_ASSETS_DIR:
@@ -1380,11 +1392,22 @@ def publish_items(tmp_path, monkeypatch, catalog, store_cls=None, MODEL3D="off",
         return publish.publish(env, **options)
 
 
-def test_an_icon_that_cant_be_had_fails_the_publish_with_the_list(tmp_path, monkeypatch):
-    """0.2.3 published empty frames for Forever's new items and said nothing."""
-    with pytest.raises(publish.PublishError, match=r"12998 \(inv_not_on_zamimg\)"):
-        publish_items(tmp_path, monkeypatch, GappyCatalog())
-    assert not (tmp_path / "site-gap" / "current").exists(), "nothing published"
+def test_an_icon_not_sent_yet_is_left_out_and_said(tmp_path, monkeypatch, capsys):
+    """A person's icon their shipper hasn't sent yet: the publish goes on,
+    says which, and the page draws its own mark (web/items.js) until the
+    next publish has it. 0.2.3 published empty frames and said nothing."""
+    from wowstats import itemcard
+
+    monkeypatch.setattr(itemcard, "shared", lambda: GappyCatalog())
+    client_icons_from_catalog(monkeypatch)
+    b = publish.Bundle.__new__(publish.Bundle)
+    put = {}
+    b.put = lambda path, body: put.__setitem__(path, body)
+    b.json = lambda path, obj: None
+    b.item_ids = {12998, 4504}
+    publish.put_items(b, "public", icons=(lambda n, s: GappyCatalog().icon(n, s), False))
+    assert "data/icon/large/inv_test_4504.png" in put and not any("inv_not_sent_yet" in p for p in put)
+    assert "inv_not_sent_yet" in capsys.readouterr().out
 
 
 def test_no_item_catalog_publishes_nothing(tmp_path, monkeypatch):
@@ -1409,8 +1432,8 @@ def test_an_item_without_an_icon_gets_the_question_mark(tmp_path, monkeypatch):
 
     publish_items(tmp_path, monkeypatch, NoIcon())
     pub = files(tmp_path / "site-gap" / "current" / "public")
-    assert pub["data/icon/medium/inv_misc_questionmark.jpg"].startswith(FakeCatalog.JPEG)
-    assert pub["data/icon/large/inv_misc_questionmark.jpg"].startswith(FakeCatalog.JPEG)
+    assert pub["data/icon/medium/inv_misc_questionmark.png"].startswith(FakeCatalog.PNG)
+    assert pub["data/icon/large/inv_misc_questionmark.png"].startswith(FakeCatalog.PNG)
 
 
 class UnnamedQuestStore(PoisonStore):
@@ -1557,7 +1580,7 @@ class ClientArtCatalog(FakeCatalog):
         return {k: {**v, "i": "inv_client_a"} for k, v in super().many(ids).items()}
 
     def icon(self, name, size):
-        pytest.fail(f"the demo asked the catalog (Wowhead) for an icon: {name} {size}")
+        pytest.fail(f"the demo asked the catalog for an icon: {name} {size}")
 
 
 def client_store(root, names=("inv_client_a", "inv_misc_questionmark")):
@@ -1572,25 +1595,24 @@ def client_store(root, names=("inv_client_a", "inv_misc_questionmark")):
 
 
 def test_hosted_demo_takes_every_icon_from_the_client_store_and_never_fetches(tmp_path, monkeypatch):
-    """The demo build shows icons extracted from the game client. Nothing asks
-    wow.zamimg.com: not the catalog's icon fetch, not the talent frame's."""
-    from wowstats import talents, upstream
+    """The demo build shows icons extracted from the game client and asks no
+    outside site for one."""
+    from wowstats import upstream
 
     def no_network(*args, **kwargs):
         pytest.fail(f"the demo build contacted an outside site: {args}")
 
     monkeypatch.setattr(upstream, "fetch", no_network)
     monkeypatch.setattr(upstream, "urlopen", no_network)
-    monkeypatch.setattr(talents, "icon_bytes", no_network)
     art = client_store(tmp_path / "art")
     assert publish_items(tmp_path, monkeypatch, ClientArtCatalog(), MODEL3D="on", MODEL3D_ASSETS_DIR=str(art))["built"]
     pub = files(tmp_path / "site-gap" / "current" / "public")
     icons = {p: body for p, body in pub.items() if p.startswith("data/icon/")}
     assert icons, "no icon in the bundle"
     for path, body in icons.items():
-        size, name = path.split("/")[2], path.split("/")[3].removesuffix(".jpg")
+        size, name = path.split("/")[2], path.split("/")[3].removesuffix(".png")
         assert body == (art / "icons" / size / f"{name}.jpg").read_bytes(), f"{path} isn't the client's"
-    assert {p.split("/")[3] for p in icons} <= {"inv_client_a.jpg", "inv_misc_questionmark.jpg"}
+    assert {p.split("/")[3] for p in icons} <= {"inv_client_a.png", "inv_misc_questionmark.png"}
 
 
 def test_hosted_demo_fails_loudly_for_an_icon_the_client_store_lacks(tmp_path, monkeypatch):

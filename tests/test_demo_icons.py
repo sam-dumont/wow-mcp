@@ -78,13 +78,13 @@ def test_written_icons_sit_where_cached_icon_reads_them(tmp_path):
     files, total = demo_icons.write(tmp_path, "1.60.1.71139", {"inv_sword_39": 10}, {10: blp})
     assert files == 2 and total > 0
     for size in ("large", "medium"):
-        assert upstream.cached_icon(None, tmp_path, size, "inv_sword_39").startswith(b"\xff\xd8")
+        assert upstream.cached_icon(tmp_path, size, "inv_sword_39").startswith(b"\xff\xd8")
     assert json.loads((tmp_path / "icons.json").read_text()) == {"build": "1.60.1.71139", "names": ["inv_sword_39"]}
 
 
-def test_cached_icon_without_a_base_never_fetches(tmp_path, monkeypatch):
+def test_cached_icon_never_fetches(tmp_path, monkeypatch):
     monkeypatch.setattr(upstream, "fetch", lambda *a, **k: pytest.fail("fetched"))
-    assert upstream.cached_icon(None, tmp_path, "medium", "inv_sword_39") is None
+    assert upstream.cached_icon(tmp_path, "medium", "inv_sword_39") is None
 
 
 def test_the_store_check_names_a_missing_icon_file_and_a_build_mismatch(tmp_path):
@@ -102,4 +102,9 @@ def test_a_talent_icon_the_store_lacks_fails_the_publish_with_its_name():
     b.put = lambda *a: None
     with pytest.raises(publish.PublishError, match="spell_not_in_client"):
         publish.copy_icons(b, {"spell_holy_a", "spell_not_in_client"},
-                           icons=lambda name, size: None if name == "spell_not_in_client" else b"x")
+                           icons=(lambda name, size: None if name == "spell_not_in_client" else b"x", True))
+    got = []
+    b.put = lambda path, body: got.append(path)
+    assert publish.copy_icons(b, {"spell_holy_a", "spell_not_in_client"},
+                              icons=(lambda name, size: None if name == "spell_not_in_client" else b"x", False)) == 1
+    assert got == ["data/icon/medium/spell_holy_a.png"], "a person's own: left out, the frame draws its mark"

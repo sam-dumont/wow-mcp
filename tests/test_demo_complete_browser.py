@@ -561,7 +561,7 @@ def test_all_equipped_items_and_talent_nodes_show_their_own_jpeg(browser, base, 
                     if (!icon || icon === 'inv_misc_questionmark') return label + ': no catalog icon';
                     const src = await window.wowIcon(icon, size);
                     if (!(sealed ? src?.startsWith('data:image/jpeg;base64,/9j/')
-                                 : src === 'data/icon/' + size + '/' + icon + '.jpg')) return label + ': ' + src?.slice(0, 45);
+                                 : src === 'data/icon/' + size + '/' + icon + '.png')) return label + ': ' + src?.slice(0, 45);
                     const img = frame?.querySelector('img');
                     if (img?.getAttribute('src') !== src) return label + ': wrong image';
                     img.loading = 'eager';

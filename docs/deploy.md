@@ -271,11 +271,11 @@ to that port without the proxy's login.
 | `/model3d/*`, `/api/model3d` | 404 | the 3D view, while `MODEL3D` is on: its page (`/model3d/view`, own CSP), scripts, and the person's own game files by id (`/model3d/file/<id>`, `private` caching) |
 | `FULL_DOOR_PATH` (`/full/`, `/full`) | 404 | 302 to `/` (the login door: the proxy in front sends people through its login there; empty turns it off, for a full view on its own host) |
 | `/render/<char>.webp` | with `RENDER_FROM` | same | the paperdoll's picture: the publisher's still of the 3D model, read from the static site; 404 until it's drawn (the page keeps the silhouette and the 3D toggle) |
-| `/api/items`, `/icons/<size>/<name>.jpg` | items only | the tooltips' item cards; the icons in the full view (fetched from `wow.zamimg.com` once, cached by name) |
+| `/api/items`, `/icons/<size>/<name>.png` | items only | the tooltips' item cards; the item and talent icons in the full view, from the person's own game client (their shipper sends the files with the 3D view's; 404 until it has, and the page draws its own mark) |
 | `POST /ingest` | when `INGEST_PASSWORD` is set | same |
 
 The full view makes outbound requests from the server only:
-`wow.zamimg.com` (the item icons, cached on disk), `wago.tools` (Forever's
+`wago.tools` (Forever's
 item tables: display ids, the tooltips' cards, enchant names; checked once
 a day), the static site (`RENDER_FROM`) for the picture, and, with the
 server's own analysis on, the AI provider's API. The browser
@@ -410,8 +410,8 @@ host through the login, and redirect the old paths (`/full/`, `/sesame/`,
 `/mcp`, `/oauth2/`) on the public host to the new one, permanently. One host
 with `/full/` still works for a standalone install (docs/install.md).
 
-`publish` is the only part that talks to VictoriaLogs, the exporter's VictoriaMetrics, Wowhead's icon
-host (`wow.zamimg.com`), wago.tools and the renderer (`RENDER_URL`).
+`publish` is the only part that talks to VictoriaLogs, the exporter's VictoriaMetrics,
+wago.tools and the renderer (`RENDER_URL`).
 Every 10 minutes (`PUBLISH_INTERVAL`)
 it rebuilds when the newest event's time moved (after each play session: the
 shipper sends at logout and `/reload`), when the exporter's Battle.net data changed

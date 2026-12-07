@@ -408,9 +408,9 @@ ENDPOINTS = [
            "/api/prices", "/api/logsql", "/api/*"], "login",
           "the page's JSON answers (`/api/plan` also takes a POST)"),
          (["/model3d/*", "/model3d/file/<id>", "/api/model3d", "/render/<char>.webp",
-           "/icons/<size>/<name>.jpg"], "login",
+           "/icons/<size>/<name>.png"], "login",
           "the 3D view (its frame, and the game files your shipper sent, by id), "
-          "the character's picture (our still of the 3D model), the item icons"),
+          "the character's picture (our still of the 3D model), the item and talent icons (from your own game client)"),
          (["/full/"], "login", "`FULL_DOOR_PATH`: a redirect to `/`, through your login. Empty: off"),
          (["/livez"], "public", "lightweight liveness and readiness probe. GET and HEAD return `200` "
           "as soon as the UI can serve requests, including during a cold build"),

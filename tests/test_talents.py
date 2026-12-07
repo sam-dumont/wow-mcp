@@ -182,7 +182,10 @@ def loaded(cat, monkeypatch):
     c = talents.Catalog("http://wago.invalid", "wowf", None)
     c.data, c.checked = cat, time.time()
     monkeypatch.setattr(talents, "_shared", c)
-    monkeypatch.setattr(talents, "icon_bytes", lambda name, size="medium": b"\xff\xd8jpeg " + name.encode())
+    from wowstats import ui
+
+    # The person's icons, as their shipper sent them (wowstats.clienticons).
+    monkeypatch.setattr(ui.App, "icon", lambda self, name, size: b"\x89PNG\r\n\x1a\n " + name.encode())
     return c
 
 
@@ -239,13 +242,13 @@ def test_public_bundle_has_talents_and_their_icons(loaded, tmp_path, monkeypatch
     assert next(s for s in shown["sources"] if s["source"] == "battlenet")["status"] == "current"
     assert not {"builds", "addon", "days", "since"} & set(shown)
     icons = {n["icon"] for s in d["talents"]["sections"] for n in s["nodes"] if n["icon"]}
-    assert icons and all(pub[f"data/icon/medium/{i}.jpg"].endswith(i.encode()) for i in icons)
+    assert icons and all(pub[f"data/icon/medium/{i}.png"].endswith(i.encode()) for i in icons)
     for body in pub.values():
         for s in SECRETS:
             assert s.encode() not in body
     # The sealed bundle holds them too, as ciphertext.
     zz = files(tmp_path / "site" / "current" / "zogzog")
-    assert any(re.match(r"data/icon/medium/[\w-]+\.jpg\.enc$", p) for p in zz)
+    assert any(re.match(r"data/icon/medium/[\w-]+\.png\.enc$", p) for p in zz)
     site = (env, None, (tmp_path / "zogzog.key").read_text().strip(), tmp_path / "site" / "current")
     test_zogzog_bundle_holds_only_its_allowlist(site)
     # The friends' page: the same card, and the talent changes with their source, Battle.net's

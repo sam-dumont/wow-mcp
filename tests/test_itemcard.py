@@ -89,8 +89,6 @@ class Wago:
             return json.dumps({"version": "1.60.1.70959"}).encode()
         if url.endswith("/api/builds/wow_classic_era/latest"):
             return json.dumps({"version": "1.15.9.70576"}).encode() if self.era else None
-        if "/images/wow/icons/" in url:
-            return None if "missing" in url else b"\xff\xd8\xff\xe0" + url.encode() + b"\xff\xd9"
         table = url.split("/db2/")[1].split("/")[0]
         if url.endswith("build=1.15.9.70576"):
             assert table == "ItemSparse", "only Era's names are read"
@@ -112,12 +110,12 @@ class Wago:
         return ("\n".join(lines) + "\n").encode()
 
 
-def test_catalog_reads_wago_once_and_caches_icons(tmp_path, monkeypatch):
+def test_catalog_reads_wago_once(tmp_path, monkeypatch):
     from wowstats import upstream
 
     wago = Wago()
     monkeypatch.setattr(upstream, "fetch", wago)
-    cat = itemcard.Catalog("https://wago.test", "wowf", tmp_path, icon_url="https://zam.test/images/wow/icons/")
+    cat = itemcard.Catalog("https://wago.test", "wowf", tmp_path)
     assert cat.card(19019)["i"] == "inv_sword_39"
     assert cat.enchant(66) == "Stamina +3" and cat.enchant(744) == "Armor +20" and cat.enchant(0) is None
     assert set(cat.many([19019, 4504, 1])) == {"19019", "4504"}
@@ -125,77 +123,6 @@ def test_catalog_reads_wago_once_and_caches_icons(tmp_path, monkeypatch):
     # A second catalog on the same cache reads the file, not wago.tools.
     again = itemcard.Catalog("https://wago.test", "wowf", tmp_path)
     assert again.card(4504)["n"] == "Dwarven Guard Cloak" and len(wago.asked) == n
-    body = cat.icon("inv_sword_39", "large")
-    assert body.startswith(b"\xff\xd8\xff") and (tmp_path / "icons" / "large" / "inv_sword_39.jpg").is_file()
-    assert cat.icon("inv_sword_39", "large") == body and len(wago.asked) == n + 1, "cached by name"
-    assert cat.icon("missing_one", "medium") is None
-    for bad in ("../x", "INV_UPPER", ""):
-        assert cat.icon(bad, "large") is None
-    assert cat.icon("inv_sword_39", "huge") is None
-
-
-def test_cache_accepts_only_an_icon_name_and_size(tmp_path, monkeypatch):
-    from wowstats import upstream
-
-    def unexpected_fetch(*args, **kwargs):
-        pytest.fail("invalid icon reached the upstream")
-
-    monkeypatch.setattr(upstream, "fetch", unexpected_fetch)
-    for size, name in (("poster", "inv_sword_39"), ("large", "Sword picture.jpg")):
-        assert upstream.cached_icon(itemcard.ICON_URL, tmp_path, size, name) is None
-    assert list(tmp_path.iterdir()) == []
-
-
-def test_icon_cache_recovers_from_throttling_and_a_truncated_jpeg(tmp_path, monkeypatch):
-    import io
-    import urllib.error
-
-    from wowstats import upstream
-
-    name = "inv_jewelry_talisman_13"
-    cat = itemcard.Catalog("https://wago.test", "wowf", tmp_path)
-    medium = tmp_path / "icons" / "medium" / f"{name}.jpg"
-    medium.parent.mkdir(parents=True)
-    medium.write_bytes(b"old HTML error page")
-    calls, waits = [], []
-
-    def read(req, timeout):
-        calls.append(req.full_url)
-        if len(calls) == 1:
-            raise urllib.error.HTTPError(req.full_url, 429, "throttled", {"Retry-After": "4"}, None)
-        body = b"\xff\xd8\xff" + req.full_url.encode()
-        return io.BytesIO(body if len(calls) == 2 else body + b"\xff\xd9")
-
-    monkeypatch.setattr(upstream, "urlopen", read)
-    monkeypatch.setattr(upstream.time, "sleep", waits.append)
-    assert cat.icon(name, "medium") == medium.read_bytes() == b"\xff\xd8\xff" + calls[0].encode() + b"\xff\xd9"
-    assert len(set(calls)) == 1 and waits == [4, 2]
-    assert cat.icon(name, "medium") == medium.read_bytes() and len(calls) == 3
-    large = cat.icon(name, "large")
-    assert large != medium.read_bytes() and large == (tmp_path / "icons" / "large" / medium.name).read_bytes()
-    assert calls[-1].endswith(f"/large/{name}.jpg")
-
-
-@pytest.mark.parametrize(("code", "retry_after", "calls"), [(404, None, 1), (403, None, 1), (503, None, 3),
-                                                           (429, "120", 1)])
-def test_an_unavailable_icon_stops_and_writes_nothing(tmp_path, monkeypatch, code, retry_after, calls):
-    import urllib.error
-
-    from wowstats import upstream
-
-    requests, waits = [], []
-
-    def down(req, timeout):
-        requests.append(req.full_url)
-        headers = {"Retry-After": retry_after} if retry_after else {}
-        raise urllib.error.HTTPError(req.full_url, code, "unavailable", headers, None)
-
-    monkeypatch.setattr(upstream, "urlopen", down)
-    monkeypatch.setattr(upstream.time, "sleep", waits.append)
-    cat = itemcard.Catalog("https://wago.test", "wowf", tmp_path)
-    assert cat.icon("inv_jewelry_ring_118", "large") is None
-    assert len(requests) == calls and len(waits) == calls - 1
-    assert not list(tmp_path.rglob("*.jpg"))
 
 
 def test_base_items_take_the_era_clients_name(tmp_path, monkeypatch):
@@ -220,29 +147,41 @@ def test_base_items_take_the_era_clients_name(tmp_path, monkeypatch):
 
 
 def test_items_and_icons_routes(tmp_path, monkeypatch, run_app):
-    from wowstats import ui
+    """/api/items in both views; /icons/ in the full view only, a PNG made
+    from the BLP the person's shipper sent, 404 until it has."""
+    from tests.test_clienticons import blp_raw
+    from wowstats import clienticons, ui
 
     class Cat:
+        cards: dict = {}
+        icon_files = {135349: "inv_x"}
+        build = "1.60.1.71139"
+
         def many(self, ids):
             return {str(i): {"n": "X", "q": 2, "i": "inv_x"} for i in ids if i == 19019}
-
-        def icon(self, name, size):
-            return b"\xff\xd8\xffjpeg" if name == "inv_x" else None
 
     monkeypatch.setattr(itemcard, "shared", lambda: Cat())
     from tests.test_public_view import PoisonStore
 
     for view, icons in (("full", True), ("public", False)):
-        app = ui.App({"VIEW": view, "AUTH": "open", "BIND": "127.0.0.1", "MODEL3D": "off"}, store=PoisonStore())
+        env = {"VIEW": view, "AUTH": "open", "BIND": "127.0.0.1", "MODEL3D_ASSETS_DIR": str(tmp_path / view),
+               "MODEL3D_CACHE_DIR": str(tmp_path / f"{view}-cache")}
+        app = ui.App(env, store=PoisonStore())
         r = run_app(app)
         code, _, body = r.get("/api/items?ids=19019,7,abc,../1")
         assert code == 200 and json.loads(body) == {"items": [{"id": 19019, "n": "X", "q": 2, "i": "inv_x"}]}
-        code, headers, body = r.get("/icons/large/inv_x.jpg")
+        if icons:
+            assert r.get("/icons/large/inv_x.png")[0] == 404, "not sent yet"
+            assert 135349 in app.assets.need("1.60.1.71139")["files"], "the shipper is asked for it"
+            app.assets.store.put_file(135349, blp_raw(8, 8, (200, 10, 10, 255)))
+        code, headers, body = r.get("/icons/large/inv_x.png")
         assert (code == 200) is icons, view
         if icons:
-            assert headers["Content-Type"] == "image/jpeg" and body.startswith(b"\xff\xd8\xff")
-            assert r.get("/icons/large/nope.jpg")[0] == 404
-            assert r.get("/icons/large/..%2Fx.jpg")[0] == 404
+            assert headers["Content-Type"] == "image/png" and body.startswith(clienticons.PNG)
+            assert "private" in headers["Cache-Control"]
+            assert r.get("/icons/large/nope.png")[0] == 404
+            assert r.get("/icons/large/..%2Fx.png")[0] == 404
+            assert r.get("/icons/large/inv_x.jpg")[0] == 404
         code, headers, body = r.get("/items.js")
         assert code == 200 and "javascript" in headers["Content-Type"]
 

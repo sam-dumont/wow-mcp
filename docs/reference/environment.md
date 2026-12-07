@@ -285,7 +285,6 @@ Point an upstream at a local server. Leave them alone in production.
 |---|---|---|---|---|---|
 | `BNET_API_URL` | exporter | URL | `https://<region>.api.blizzard.com` | `http://127.0.0.1:9002` | Blizzard's API. Tests point it at a local server. |
 | `BNET_OAUTH_URL` | exporter | URL | `https://oauth.battle.net/token` | `http://127.0.0.1:9002/token` | Blizzard's token endpoint. Tests point it at a local server. |
-| `ICON_URL` | ui, publish | URL | `https://wow.zamimg.com/images/wow/icons/` | `http://127.0.0.1:9000/icons/` | Where item icons are fetched. Tests point it at a local server. |
 | `MODEL3D_PRODUCT` | ui, publish | text | `wowf` | `wowf` | The game build family read on wago.tools. |
 | `MODEL3D_WAGO_URL` | ui, publish | URL | `https://wago.tools` | `http://127.0.0.1:9001` | Forever's game tables. Tests point it at a local server. |
 | `NO_REAL_WOW` | shipper | flag | unset | `1` | Tests and agents: the shipper only takes a WoW folder under a temp directory, never the real install (the test suite sets it). |
