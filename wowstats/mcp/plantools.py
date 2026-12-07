@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+from wowstats import holdings
 from wowstats.options import formula
 
 from . import tools as T
@@ -241,12 +242,15 @@ def goal_end(built: dict, pace: dict, today, hpd: float):
     raid = next((g for g in built.get("goals") or [] if g["id"] == "raid" and g.get("on")), None)
     if raid:
         return date.fromisoformat(raid["on"]), f"the goal's date: {raid['what']} on {raid['on']}"
-    h = pace.get("hours_to_cap")
+    # The calendar's hours: the leveling hours with the recent share of
+    # professions and town beside them (state.pace play_hours_to_cap).
+    key = "play_hours_to_cap" if isinstance(pace.get("play_hours_to_cap"), (int, float)) else "hours_to_cap"
+    h = pace.get(key)
     if isinstance(h, (int, float)) and h > 0:
         n = math.ceil(h / hpd)
         return today + timedelta(days=n - 1), {"why": "the day the cap lands at these hours a day",
-                                               "days": num(n, "ceil(hours_to_cap / hours_per_day)",
-                                                           hours_to_cap=h, hours_per_day=hpd)}
+                                               "days": num(n, f"ceil({key} / hours_per_day)",
+                                                           **{key: h}, hours_per_day=hpd)}
     return None, None
 
 
@@ -606,6 +610,10 @@ def t_mount_goal(ctx: T.Ctx, args: dict) -> dict:
     p = E.pace(inp)
     m = E.mounts(inp, p)
     dl = E.dungeons(inp, p, m)
+    options = E.gold_options(inp, m, dl)
+    held = _holdings(ctx, inp)
+    if held and (o := holdings.sell_option(held)):
+        options.insert(0, o)
     return {"char": inp["who"]["char"], "level": inp["level"], "gold": T.gold(m["gold_copper"]),
             "gold_rate": inp.get("gold_rate"),
             "rates": [{**r, "per_hour": T.gold(r["copper_per_hour"])} for r in m.get("rates") or []],
@@ -617,7 +625,9 @@ def t_mount_goal(ctx: T.Ctx, args: dict) -> dict:
                        "gold_at_level": T.gold(t["gold_at_level_copper"])}
                       for t in m["tiers"]],
             "current": (m.get("current") or {}).get("name"), "behind": m["behind"], "discount": m.get("discount"),
-            "unknown": m.get("unknown"), "gold_options": E.gold_options(inp, m, dl),
+            "unknown": m.get("unknown"), "gold_options": options,
+            "holdings": holdings.sell_block(held, T.gold) if held else {
+                "note": "no bags read yet (wow-bags from Altoholic or Syndicator): what you hold is unknown"},
             "note": "need is the selected route's remaining cost. A class quest has no training fee; unfinished "
                     "epic quest costs can be unknown. trainer_alternative_copper is the paid alternative. A tier's "
                     "left and eta_played include earlier unpurchased tiers. When comes_with_mount is true the "
@@ -637,7 +647,24 @@ def t_mount_goal(ctx: T.Ctx, args: dict) -> dict:
                     "rate a time rests on. The savings roll "
                     "over to the next tier once one is bought. may_be_trained: the tier counts as not bought, but "
                     "nothing that reads the game saw it either way (no Altoholic spellbook with riding in it): say "
-                    "\"if not trained yet\", never that it isn't. Gold options are priced, never required. " + CITE}
+                    "\"if not trained yet\", never that it isn't. Gold options are priced, never required. "
+                    "holdings: what selling the bags and bank raises now (sell_now: what no profession of "
+                    "yours uses; materials apart), top lines with price_from ah (median, after the house's "
+                    "cut and deposit) or vendor; say its note when the bank is old or unseen. The option with "
+                    "copper_now is gold at once, not per hour. " + CITE}
+
+
+def _holdings(ctx: T.Ctx, inp: dict) -> dict | None:
+    """The bags and bank valued (wowstats.holdings), the advice's held upgrades kept apart; None when nothing
+    is read or the read fails (the goal still answers)."""
+    if ctx.store is None:
+        return None
+    ups = [u["item_id"] for u in inp.get("upgrades") or []
+           if any(s.get("kind") in ("bags", "bank") for s in u.get("sources") or [])]
+    try:
+        return T.held_valued(ctx, inp["who"]["char"], ups)
+    except (T.SourceError, T.ToolError):
+        return None
 
 
 def t_whats_new(ctx: T.Ctx, args: dict) -> dict:
@@ -663,10 +690,16 @@ def t_whats_new(ctx: T.Ctx, args: dict) -> dict:
     still = [one(f) for f in fs if (f.get("first_seen") or "") < since <=
              (f.get("last_confirmed") or "")]
     dropped = [d for r in s.get("runs") or [] if (r.get("at") or "") >= since for d in r.get("dropped") or []]
+    # Balance changes a newer one replaced in the window (wowstats.balance.history): what stopped being a rule.
+    from wowstats import balance
+
+    ended = [{"effect": r["effect"], "from": r["date"], "until": r["valid_until"], "source": r["source_url"]}
+             for r in balance.history() if str(r.get("valid_until") or "") >= since[:10]]
     # as_of: the newest event the last run's build read; absent on a state
     # kept before it was recorded (never guessed).
     return {**({"as_of": s["as_of"]} if s.get("as_of") else {}), "since": since, "new": new,
             "confirmed_again": still[:10], "dropped": dropped[:10],
+            **({"rules_ended": ended} if ended else {}),
             # Held lines (on findings to revalidate) apart: analysis.standing.
             "nudges": (lines := analysis.standing(s, route))["nudges"], "on_hold": lines["on_hold"],
             **({"current_route": routeadvice.current(route)} if route else {}),
@@ -862,7 +895,9 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
            "Each riding tier from the knowledge base: gold needed, gold now, net gold per hour over recent "
            "sessions and all-time (`rates`, each with spent, income and the unexplained part), three ETAs in "
            "played hours (recent, all-time, income alone) and in levels, `purse_fell`, whether the "
-           "character is behind, and priced gold options.", S({"char": CHAR}), t_mount_goal),
+           "character is behind, priced gold options, and `holdings`: what the bags and bank would sell for now "
+           "(auction house or vendor prices, top items). For 'what can I sell for my mount'.",
+           S({"char": CHAR}), t_mount_goal),
     T.Tool("whats_new", "New this week",
            "The play analysis' findings new in the last days, those that held again on newer play, those "
            "dropped, and the nudges. `age`: how old the analysis is, as in play_analysis.",

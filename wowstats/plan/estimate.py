@@ -189,14 +189,21 @@ def pace(inp: dict) -> dict:
     out["level_factor"] = {"factor": round(sum(x["played_s"] for x in lv) / sum(x["planned_s"] for x in lv), 2)
                            if lv else None, "n": len(lv), "levels": [x["level"] for x in lv],
                            "from": basis if lv else None}
-    # The recent rate: the last 3 finished levels' XP over their played
-    # time (facts.measured_xp_per_hour, the "Next level in" tile's, idle,
-    # travel and dungeon time in it), the one rate the route's steps and the
-    # dungeon comparison read. The levels are named for the basis.
+    # The recent rate: the last 3 finished levels' XP per hour of leveling,
+    # flights in (facts.measured_pace, the "Next level in" tile's), the one
+    # rate the route's steps and the dungeon comparison read; professions,
+    # town and AFK on those levels are their own hours (split). Without the
+    # Recorder's minutes, XP over played time. The levels are named for the basis.
     lvx = [x for x in inp.get("levels") or [] if x.get("played_s") and x.get("xp") and not x.get("partial")
            and x["level"] < inp["level"]][-RECENT_LEVELS:]
+    leveling = inp.get("pace_basis") == "leveling"
     out["xp_per_hour"] = {"value": inp.get("xp_per_hour"), "n": len(lvx), "levels": [x["level"] for x in lvx],
-                          "from": RECENT_FROM.format(n=len(lvx) or RECENT_LEVELS) if inp.get("xp_per_hour") else None}
+                          "from": (RECENT_FROM if leveling else RECENT_FROM_PLAYED).format(
+                              n=len(lvx) or RECENT_LEVELS) if inp.get("xp_per_hour") else None,
+                          "leveling": leveling}
+    if leveling and inp.get("pace_split"):
+        out["xp_per_hour"]["split_h"] = inp["pace_split"]
+        out["xp_per_hour"]["per_played_hour"] = inp.get("per_played_hour")
     ss = [s for s in inp.get("sessions") or [] if (s.get("online_s") or 0) > 600]
     on = sum(s["online_s"] for s in ss)
     out["stops"] = {"share": round(sum(s.get("afk_s") or 0 for s in ss) / on, 3) if on else 0.0, "n": len(ss)}
@@ -256,13 +263,16 @@ def step_s(p: dict, kind: str, planned: float) -> float:
 # The recent rate's window (wowstats.analysis.pages.pace_xp_per_hour) and
 # how a basis names it.
 RECENT_LEVELS = 3
-RECENT_FROM = ("your recent XP rate: your last {n} finished levels' XP over their played time, all "
-               "your play in it (the Next level in tile's)")
+RECENT_FROM = ("your recent XP rate: XP per hour of leveling (fights, quests, moving, flights) over your last "
+               "{n} finished levels, the time off leveling (town, trade skills, AFK) apart (the Next level in tile's)")
+RECENT_FROM_PLAYED = ("your recent XP rate: your last {n} finished levels' XP over their played time, all "
+                      "your play in it (the Next level in tile's)")
 
 
 def rate(p: dict, kind: str) -> float:
     """XP per hour of a step of any kind: the recent rate (pace's
-    xp_per_hour), the same for every kind since it counts all his play;
+    xp_per_hour: per hour of leveling, else per played hour), the same for
+    every kind (a town step of the route hands quests in too);
     with no finished level, his XP an hour on that kind of step, else the
     route's (questing only; travel and town pay none unless measured).
     Over the calibration (this estimator's earlier plans' time needed over
@@ -285,9 +295,9 @@ PACE_WORDS = {PACE_LEVELS: "your recent XP rate", PACE_PLANNER: "the planner's q
 
 def recent_pace(inp: dict, p: dict) -> tuple[float, str | None]:
     """The XP an hour a dungeon trip is weighed against, and its basis.
-    PACE_LEVELS: the character's XP per played hour over its last three
-    finished levels (inp["xp_per_hour"]: Polestar's splits, the level's XP
-    over its played time, so idle, AFK, travel and dungeon time all count),
+    PACE_LEVELS: the character's XP per hour of leveling over its last three
+    finished levels (inp["xp_per_hour"]: fights, quests, moving, dungeons and
+    flights count; professions, town and AFK don't), else per played hour,
     the pace the "Next level in" tile shows, and the rate every route step
     pays (pace's xp_per_hour reads the same inp["xp_per_hour"]: one rate for
     the route and the dungeon comparison). PACE_PLANNER: with no finished
@@ -297,6 +307,14 @@ def recent_pace(inp: dict, p: dict) -> tuple[float, str | None]:
     if inp.get("xp_per_hour"):
         return inp["xp_per_hour"], PACE_LEVELS
     return rate(p, "questing"), PACE_PLANNER
+
+
+def split_words(split: dict | None) -> str:
+    """The time on those levels that wasn't leveling, said apart: "; beside
+    it 2.1 h trade skills, 1.4 h town, 0.5 h AFK". Empty without any."""
+    parts = [f"{split[k]} h {w}" for k, w in (("profession", "trade skills"), ("town", "town"), ("afk", "AFK"))
+             if (split or {}).get(k)]
+    return "; beside it " + ", ".join(parts) if parts else ""
 
 
 def pace_words(basis: str | None) -> str:
@@ -1236,7 +1254,8 @@ def route_blocks(p: dict, groups: list[list[dict]], ses: Blocks) -> int:
             why.append({"text": f"XP at {fint(rate(p, 'questing'))} an hour",
                         "from": p["xp_per_hour"]["from"] + (
                             f" ({fint(p['xp_per_hour']['value'])} an hour), over your reviewed plans' "
-                            f"calibration ({cal['factor']}x over {cal['n']} plans)" if cal["factor"] != 1 else "")})
+                            f"calibration ({cal['factor']}x over {cal['n']} plans)" if cal["factor"] != 1 else "")
+                        + split_words(p["xp_per_hour"].get("split_h"))})
         if partial:
             why.append({"text": f"Stops partway through step {last['step']} ({last['title']}): about "
                                 f"{round(partial['share'] * 100)}% of it",
@@ -1282,8 +1301,10 @@ def level_blocks(inp: dict, p: dict, play: float, add_block, now, route_mode: bo
         why = []
         if first:
             # The text says where each number is from: no separate source.
-            why.append({"text": f"your last {p['xp_per_hour']['n']} levels: about {fint(xph)} XP an hour, "
-                                "breaks included", "from": ""} if not route_mode else
+            why.append({"text": f"your last {p['xp_per_hour']['n']} levels: about {fint(xph)} XP an hour "
+                                + ("of leveling, flights in" + split_words(p["xp_per_hour"].get("split_h"))
+                                   if p["xp_per_hour"].get("leveling") else "played, breaks included"),
+                        "from": ""} if not route_mode else
                        {"text": f"Polestar's time for level {lv}: {fdur(r)}", "from": ""})
             if lf.get("factor") and lf.get("from") == "your level times against Polestar's":
                 why.append({"text": f"your levels take {lf['factor']}x Polestar's time", "from": ""})

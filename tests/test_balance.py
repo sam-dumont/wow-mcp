@@ -1,5 +1,5 @@
 """Rules in force (wowstats.balance, data/kb/balance.json): a balance change is a
-record, every advice answer carries the ones for its character, the weekly
+dated fact row, every advice answer carries the ones that are its character's own, the weekly
 passes add them only when the source states the numbers, and the weights'
 ruleset can't disagree with them (D-369). PvP for every ruleset
 (wowstats.pvpguide). Records here are fixtures: no KB value is pinned (#547)."""
@@ -29,11 +29,19 @@ ALLOW = kbschema.load_allow()
 SOURCE = "https://us.forums.blizzard.com/en/wow/t/2403040/1"
 
 
-def rec(key, classes=(), specs=(), modes=("pve", "pvp"), levels=None, day="2026-12-01", **kw):
-    return {"id": f"balance:{day}:{key}", "date": day, "patch": "Hotfixes", "classes": list(classes),
-            "specs": list(specs), "levels": levels, "modes": list(modes), "mechanic": "health", "old": None,
-            "new": None, "effect": f"Effect of {key}.", "source_url": SOURCE, "source_type": "official",
-            "confidence": "high", "scope": "forever", "last_verified": "2026-12-02", **kw}
+def rec(key, classes=(), specs=(), modes=("pve", "pvp"), levels=None, day="2026-12-01", subject=None, **kw):
+    """A fact row counted in force from `day` (a window's first day: live_from). Its subject is its class
+    (every spell of it) or a system unless the test names one."""
+    live_from = kw.pop("live_from", None)
+    base = {"mechanic": "health", "old": None, "new": None, "effect": f"Effect of {key}.", **kw}
+    return {"id": f"balance:{day}:{key}",
+            "subject": subject or (f"class:{classes[0]}" if classes else "game:realm_rules"),
+            "attribute": balance.attribute_of(base["mechanic"], base["old"], base["new"]),
+            "applies_to": {"classes": list(classes), "specs": list(specs), "levels": levels, "modes": list(modes)},
+            "valid_from": live_from or day, **({"counted_from": day} if live_from else {}), "valid_until": None,
+            "patch": "Hotfixes", **base, "quote": "Stamina now provides 15 health per point",
+            "source_url": SOURCE, "source_type": "official", "confidence": "high", "scope": "forever",
+            "last_verified": "2026-12-02"}
 
 
 @pytest.fixture
@@ -101,7 +109,7 @@ def test_a_record_reaches_the_matching_character_only(records):
 
 
 def test_the_block_is_newest_first_and_skips_a_refused_record(records):
-    records(rec("old", day="2026-11-10"), rec("new", day="2026-12-03"), {**rec("bad"), "modes": ["raid"]})
+    records(rec("old", day="2026-11-10"), rec("new", day="2026-12-03"), rec("bad", modes=("raid",)))
     assert effects(balance.block("Mage", None, 30)) == ["Effect of new.", "Effect of old."]
     before = balance.block("Mage", None, 30, ("pve",), today=date(2026, 11, 1))
     assert before["rules"] == [] and [r["effect"] for r in before["coming"]] == ["Effect of old.", "Effect of new."]
@@ -168,7 +176,9 @@ def proposal(**b):
 def statement(**kw):
     return {"id": "refresh-2026-12-02:hotfixes-1", "topic": "classes", "text": "Stamina gives 15 health a point.",
             "source_url": SOURCE, "source_type": "official", "date": "2026-12-01", "confidence": "high",
-            "scope": "forever", "last_verified": "2026-12-02", **kw}
+            "scope": "forever", "last_verified": "2026-12-02",
+            "sources": [{"url": SOURCE, "date": "2026-12-01", "quote": "Stamina now provides 15 health per point"}],
+            **kw}
 
 
 def test_the_refresh_keeps_a_balance_change_only_when_the_source_states_it():
@@ -240,12 +250,12 @@ def test_a_pass_repeating_hand_records_in_its_own_words_adds_nothing():
     assert passed("DRUID", "other", "3x threat", "2x threat", "2026-12-07")
     assert passed("SHAMAN", "health", "50%", "100%", "2026-12-07")
     assert passed(None, "pets", "", "about 25% less damage", "2026-12-04", topic="Hunter: Summon Hawk")
-    assert doc["records"][-1]["classes"] == ["HUNTER"]
+    assert doc["records"][-1]["applies_to"]["classes"] == ["HUNTER"]
     assert passed(None, "enemy_damage", "", "+20%", "2026-12-07", topic="dungeons")
-    assert next(r for r in doc["records"] if r["new"] == "+20%")["classes"] == []
+    assert next(r for r in doc["records"] if r["new"] == "+20%")["applies_to"]["classes"] == []
     # One dungeon's change is for the levels of that dungeon.
     assert passed(None, "enemy_damage", "", "-5%", "2026-12-01", topic="dungeon:excavation-site-wetlands")
-    assert doc["records"][-1]["levels"] == [26, 33] and doc["records"][-1]["classes"] == []
+    assert doc["records"][-1]["applies_to"]["levels"] == [26, 33] and doc["records"][-1]["applies_to"]["classes"] == []
 
 
 def test_the_lifecycle_folds_a_balance_change_into_the_rules_in_force():
@@ -257,7 +267,8 @@ def test_the_lifecycle_folds_a_balance_change_into_the_rules_in_force():
     lifecycle.fold(tree, "2026-12-02", report)
     rows = tree["balance"]["records"]
     assert len(rows) == 1 and report["balance"] == [s["id"]]  # the same change twice is one record
-    assert rows[0]["classes"] == ["PRIEST"] and balance.problems(rows[0], ALLOW) == []
+    assert rows[0]["applies_to"]["classes"] == ["PRIEST"] and balance.problems(rows[0], ALLOW) == []
+    assert rows[0]["subject"] == "class:PRIEST" and rows[0]["quote"] == s["sources"][0]["quote"]
     assert all("balance" not in x for lane in tree["lanes"].values() for x in lane["statements"])
 
 
@@ -402,7 +413,8 @@ def test_a_change_announced_for_a_window_says_it_and_counts_from_its_date(record
     # The window needs its first day before `date`, the post's words and what the hotfix list said.
     for bad in ({"live_from": "2026-12-07"}, {"live_from": "2026-12-04", "live_quote": ""},
                 {"live_from": "4 Dec", "live_quote": "x", "live_check": "y"}, {**WINDOW, "live_check": None}):
-        assert any("live_from" in e for e in balance.problems({**rec("w", day="2026-12-07"), **WINDOW, **bad}, ALLOW))
+        errs = balance.problems(rec("w", day="2026-12-07", **{**WINDOW, **bad}), ALLOW)
+        assert any("counted_from" in e or "valid_from" in e for e in errs), bad
     assert balance.problems(rec("w", day="2026-12-07", **WINDOW), ALLOW) == []
 
 
@@ -476,3 +488,113 @@ def test_the_rules_tool_lists_the_characters_own_first(records, trainer, monkeyp
         assert "char" not in other and not any(r.get("yours") for r in other["rules"])
     finally:
         fake.close()
+
+
+# ------------------------------------------------------------------ KB as facts (PR 1, owner 2026-12-07)
+
+
+def test_a_change_gets_its_subject_from_its_own_fields():
+    """Code, never a model: the talent or spell an effect names (a possessive too), else the spec or class; for
+    every class a dungeon (a wing as the notes say it) or the system its mechanic says."""
+    assert balance.resolve(["PRIEST"], [], "Shadow Weaving gives 3% a stack.", "damage") == ("talent:15257", [])
+    assert balance.resolve(["PALADIN"], [], "Holy Shock's base heal is bigger.", "healing")[0].startswith("talent:")
+    assert balance.resolve(["PRIEST"], [], "Mind Blast hits harder.", "damage")[0] == "spell:8092"
+    assert balance.resolve(["PRIEST"], ["Shadow"], "Something new.", "other") == ("class:PRIEST/Shadow", [])
+    assert balance.resolve([], [], "Upper Blackrock Spire enemies hit as intended.", "enemy_health")[0] == \
+        "dungeon:1583:Upper"
+    assert balance.resolve([], [], "Drinks restore 25% more mana.", "mana") == ("game:consumables", [])
+    assert balance.attribute_of("cooldowns", "3 min", "2 min") == "cooldown"
+    assert balance.attribute_of("cooldowns") == "effect"  # no value published: a behaviour line
+
+
+def test_the_block_carries_only_the_characters_own_changes(records):
+    """A talent with no points, or a spell the trainer hasn't taught by the level, stays out of the answers'
+    block and the brief; the class's, the spec's and everyone's stay in. The rules_in_force tool lists all."""
+    records(rec("weaving", ["PRIEST"], subject="talent:15257", effect="Shadow Weaving gives more."),
+            rec("blast", ["PRIEST"], subject="spell:8092", effect="Mind Blast hits harder."),
+            rec("fire", ["PRIEST"], subject="spell:14914", effect="Holy Fire hits harder."),
+            rec("poisons", ["ROGUE"], subject="spell:2835", also=["spell:8687"], effect="Poisons hit harder."),
+            rec("class", ["PRIEST"], effect="Priests are tougher."), rec("everyone", effect="Enemies hit harder."))
+    def said(*a, **kw):
+        return set(effects(balance.block(*a, **kw)))
+    no_weaving = balance.build_of(build_answer(Shadow_Weaving=0))
+    assert said("PRIEST", "Shadow", 12, build=no_weaving) == {"Mind Blast hits harder.", "Priests are tougher.",
+                                                               "Enemies hit harder."}
+    with_weaving = balance.build_of(build_answer(Shadow_Weaving=2))
+    assert "Shadow Weaving gives more." in said("PRIEST", "Shadow", 12, build=with_weaving)
+    assert "Holy Fire hits harder." in said("PRIEST", "Shadow", 20, build=no_weaving)
+    # No build read: a talent of the spec's tree is kept, another tree's isn't; no level: every spell.
+    assert "Shadow Weaving gives more." in said("PRIEST", "Shadow", 12)
+    assert "Shadow Weaving gives more." not in said("PRIEST", "Holy", 12)
+    assert "Holy Fire hits harder." in said("PRIEST", None, None)
+    # A spell change counts on any spell it names, a rank's numeral aside: Instant Poison II (28) before Deadly
+    # Poison (30).
+    assert balance.resolve(["ROGUE"], [], "Deadly Poison +35%, Instant Poison +20%.", "damage") == (
+        "spell:2835", ["spell:8687"])
+    assert "Poisons hit harder." in said("ROGUE", None, 28) and "Poisons hit harder." not in said("ROGUE", None, 26)
+    assert len(balance.listing("PRIEST", "Shadow", 12)["rules"]) == 5  # the full list: every priest's and everyone's
+
+
+def test_a_row_closes_only_by_a_newer_rows_supersedes_and_moves_to_the_history():
+    first = statement(id="refresh-2026-12-02:stamina", **{"class": "PRIEST"})
+    first["balance"] = {"mechanic": "health", "modes": ["pve", "pvp"], "levels": None, "old": "10 health",
+                        "new": "15 health", "effective": "2026-12-01", "effect": "Stamina gives more health."}
+    doc, hist, closed, refused = {"records": []}, {"closed": True, "records": []}, [], []
+    assert balancechange.promote(doc, first, hist, closed, refused)
+    # The same subject and attribute with a new value, naming nothing: refused and listed, the open row stays.
+    again = dict(first, id="refresh-2026-12-09:stamina", balance={**first["balance"], "old": "15 health",
+                                                                  "new": "12 health", "effective": "2026-12-09"})
+    assert not balancechange.promote(doc, again, hist, closed, refused)
+    assert len(doc["records"]) == 1 and "supersedes" in refused[0] and not hist["records"]
+    # Naming the statement the open row came from: that row closes on the new row's day and leaves the open file.
+    assert balancechange.promote(doc, dict(again, supersedes=first["id"]), hist, closed, refused)
+    assert [r["new"] for r in doc["records"]] == ["12 health"] and closed == [f"balance:2026-12-01:{'refresh-2026-12-02-stamina'}"]
+    assert doc["records"][0]["supersedes"] == closed[0]
+    assert hist["records"][0]["valid_until"] == "2026-12-09" and hist["records"][0]["id"] == closed[0]
+    assert kbschema.check_file(doc, ALLOW) == [] and kbschema.check_file(hist, ALLOW) == []
+
+
+def test_the_history_never_reaches_an_answer(records, tmp_path, monkeypatch):
+    old = {**rec("old", ["PRIEST"], effect="The old rule."), "valid_until": "2026-12-05"}
+    hp = tmp_path / "balance-history.json"
+    hp.write_text(json.dumps({"closed": True, "records": [old]}), encoding="utf-8")
+    monkeypatch.setattr(balance, "history_path", lambda: hp)
+    records(rec("new", ["PRIEST"], day="2026-12-05", effect="The new rule.", supersedes=old["id"]))
+    assert effects(balance.block("PRIEST", None, 30)) == ["The new rule."]
+    assert [r["effect"] for r in balance.listing("PRIEST")["rules"]] == ["The new rule."]
+    assert [r["effect"] for r in balance.history()] == ["The old rule."]
+
+
+def test_the_validator_refuses_what_a_fact_row_cannot_be():
+    def errs(**kw):
+        return " | ".join(balance.problems({**rec("x", ["PRIEST"]), **kw}, ALLOW))
+
+    assert errs() == ""
+    assert "doesn't resolve" in errs(subject="spell:999999999")
+    assert "doesn't resolve" in errs(subject="game:weather")
+    assert "not of the row's classes" in errs(subject="spell:2835")  # a rogue spell on a priest row
+    assert "vocabulary" in errs(attribute="threat")
+    assert "no quote" in errs(quote="")
+    assert "words" in errs(quote=" ".join(["word"] * 16))
+    # The file: one open row per (subject, attribute, applies_to), no closed row among the open ones.
+    a, b = rec("a", ["PRIEST"], mechanic="damage", new="+10%"), rec("b", ["PRIEST"], mechanic="damage", new="+20%")
+    assert any("second open row" in e for e in kbschema.check_file({"records": [a, b]}, ALLOW))
+    assert any("history" in e for e in kbschema.check_file({"records": [{**a, "valid_until": "2026-12-09"}]}, ALLOW))
+    assert any("without valid_until" in e for e in kbschema.check_file({"closed": True, "records": [a]}, ALLOW))
+    # Two behaviour lines on one subject are both in force (an `effect` row keys on its line).
+    c, d = rec("c", ["PRIEST"], effect="One fix."), rec("d", ["PRIEST"], effect="Another fix.")
+    assert kbschema.check_file({"records": [c, d]}, ALLOW) == []
+
+
+def test_the_brief_reads_the_spec_and_talents_the_data_has():
+    """Through the semantic layer's state (no SQL of its own): the demo priest's WoWSims build."""
+    from tests import degraded as D
+    from wowstats.analysis import lanes, prep, semantic
+    from wowstats.mcp import route
+
+    db = prep.build(D.rows_for("full", short=True), D.CHAR, route.reference())
+    layer, ro = semantic.local(db)
+    spec, build = lanes.talent_build(layer, ro, "PRIEST")
+    assert spec == "Shadow" and build["Shadow Weaving"] == (3, 3) and build["Silence"] == (1, 1)
+    assert any(rank == 0 for rank, _ in build.values())  # every talent of the class, 0 where it has none
+    assert lanes.talent_build(layer, ro, None) == (None, None)

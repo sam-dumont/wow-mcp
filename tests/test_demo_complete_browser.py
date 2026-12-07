@@ -147,7 +147,7 @@ def gaps(page) -> list[str]:
 
 # Every image loaded now (they're lazy: a phone shows them as you scroll)
 # and every collapsed list open, then what still isn't an icon.
-ICONS_JS = """async () => {
+ICONS_JS = """async (waitIcons) => {
   const vis = (e) => e.offsetParent !== null;
   for (const d of document.querySelectorAll('details:not([open])')) d.open = true;
   // The game's question mark in either size, as the page would load it (a
@@ -167,7 +167,7 @@ ICONS_JS = """async () => {
   for (let n = 0; n < 20; n++) {
     await settle();
     await new Promise((r) => setTimeout(r, 250));
-    const busy = [...document.querySelectorAll('button.itm[aria-label]:not([aria-label=""]) .ifr:not(.has-icon)')].filter(vis).length
+    const busy = (waitIcons ? [...document.querySelectorAll('button.itm[aria-label]:not([aria-label=""]) .ifr:not(.has-icon)')].filter(vis).length : 0)
       + [...document.images].filter(i => !i.complete || (vis(i) && !i.naturalWidth)).length;
     if (!busy) break;
   }
@@ -188,8 +188,10 @@ ICONS_JS = """async () => {
 }"""
 
 
-def icon_gaps(page) -> list[str]:
-    return page.evaluate(ICONS_JS)
+def icon_gaps(page, wait: bool = True) -> list[str]:
+    """`wait`: give item frames still without their icon time to get it
+    (up to 20 rounds); False where no icon will come (the local kit)."""
+    return page.evaluate(ICONS_JS, wait)
 
 
 def wait_stills(page) -> None:
@@ -524,7 +526,7 @@ def test_an_icon_whose_first_load_fails_still_shows(browser, base):
 
 
 @pytest.mark.parametrize("which", ["public", "friends"])
-def test_all_equipped_items_and_talent_nodes_show_their_own_jpeg(browser, base, which):
+def test_all_equipped_items_and_talent_nodes_show_their_own_icon(browser, base, which):
     with browser.new_context(viewport={"width": 390, "height": 844}) as ctx:
         page = ctx.new_page()
         page.goto(base + ("friends/" if which == "friends" else ""))
@@ -560,7 +562,8 @@ def test_all_equipped_items_and_talent_nodes_show_their_own_jpeg(browser, base, 
                 return (await Promise.all(picks.map(async ([label, frame, icon, size]) => {
                     if (!icon || icon === 'inv_misc_questionmark') return label + ': no catalog icon';
                     const src = await window.wowIcon(icon, size);
-                    if (!(sealed ? src?.startsWith('data:image/jpeg;base64,/9j/')
+                    // demo-3d-11 on: the server's PNGs (wowstats/clienticons.py).
+                    if (!(sealed ? src?.startsWith('data:image/png;base64,iVBORw0KGgo')
                                  : src === 'data/icon/' + size + '/' + icon + '.png')) return label + ': ' + src?.slice(0, 45);
                     const img = frame?.querySelector('img');
                     if (img?.getAttribute('src') !== src) return label + ': wrong image';

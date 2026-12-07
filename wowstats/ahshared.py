@@ -246,21 +246,22 @@ def house_filter(pairs: set[tuple[str, str]]) -> str:
 
 
 def scans(own, loc: str, agg: str, ops: dict, start: datetime | None = None, end: datetime | None = None,
-          limit: int = 200000) -> list[dict]:
+          limit: int = 200000, where: str = "") -> list[dict]:
     """The scans' stats rows, one per item, house (ruleset, faction) and
     scan day: `agg` is the stats functions after `stats by (item_key,
     scan_day, ruleset, faction)`, `ops` how split answers merge. The person's
-    private scans plus any explicitly labelled shared scans in their scope."""
+    private scans plus any explicitly labelled shared scans in their scope.
+    `where`: a LogsQL filter narrowing the rows (a few items' keys)."""
     end = end or datetime.now(UTC)
     keys = ("item_key", "scan_day", "realm", "faction")
-    rows = own.vl_direct(f'{own.stream} feed:="{FEED}" | stats by ({", ".join(keys)}) {agg}',
+    rows = own.vl_direct(f'{own.stream} feed:="{FEED}" {where} | stats by ({", ".join(keys)}) {agg}',
                          keys, ops, limit=limit, start=start, end=end)
     for r in rows:
         r["ruleset"] = ahsource.ruleset_key(r.pop("realm", None))
     pairs = homes(own) if loc else set()
     if pairs:
         confirmed = f'(house_from:="auctionator_key" or faction:="{NEUTRAL}")'
-        rows += store(loc).vl_direct(f'feed:="{FEED}" {confirmed} ({house_filter(pairs)}) | '
+        rows += store(loc).vl_direct(f'feed:="{FEED}" {where} {confirmed} ({house_filter(pairs)}) | '
                                      f'stats by ({", ".join(BY)}) {agg}', BY, ops, limit=limit, start=start, end=end)
     return compact(merge_rows(rows, BY, ops))
 
@@ -326,10 +327,12 @@ PRICE_AGG = ("min(price_copper) as lo, max(price_high_copper) as hi, max(availab
 PRICE_OPS = {"lo": "min", "hi": "max", "av": "max", "name": "max", "item_id": "max", "t": "maxtime"}
 
 
-def price_rows(own, loc: str, start: datetime | None = None) -> list[dict]:
+def price_rows(own, loc: str, start: datetime | None = None, items=()) -> list[dict]:
     """The scans as the price list reads them (scans() with PRICE_AGG):
-    item_key, scan_day, ruleset, faction, lo, hi, av, name, item_id, t."""
-    return scans(own, loc, PRICE_AGG, PRICE_OPS, start=start)
+    item_key, scan_day, ruleset, faction, lo, hi, av, name, item_id, t.
+    `items`: only these item ids' rows (what the bags hold), not the house."""
+    where = "item_key:in(" + ", ".join(f'"{int(i)}"' for i in items) + ")" if items else ""
+    return scans(own, loc, PRICE_AGG, PRICE_OPS, start=start, where=where)
 
 
 def backfill(loc: str, people: list[tuple[str, object]], out=sys.stdout) -> dict:

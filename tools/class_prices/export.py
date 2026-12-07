@@ -28,12 +28,13 @@ the same bytes:
 Kept: a card with a spell id and a cost. Left out: what a quest, a tome or a
 talent gives (no cost on the page).
 
-Where Wowhead Forever's datamined trainer cost (its spell data's
-`trainingcost`) differs from Method's, the datamined one is the price
-(`datamined`, higher in the authority order than a guide's page) and
-Method's is kept beside it. Listed by hand with the quote, as found:
-Dire Bear Form, Method 1g, Wowhead Forever 1g 40s (demo validation,
-2026-12-07; the Classic table says 1g, so Method's matches the old price).
+Method's page is the only source of these prices: the client's tables hold no
+class training cost, and ForeverDB's data (addon files, spell and trainer
+pages, checked 2026-12-07) prices profession recipes only. Where players
+measured another price at the trainer, the rank is listed by hand in
+`unverified` with why: the price stays Method's, said as unverified, not firm.
+Dire Bear Form (Method 1g): the demo validation of 2026-12-07 measured a
+different price at the trainer.
 """
 
 from __future__ import annotations
@@ -53,10 +54,10 @@ SPELL = re.compile(r'wowhead\.com/forever/spell=(\d+)"')
 COST = re.compile(r'class="class-skills-cost"[^>]*>(.*?)</div>', re.S)
 COIN = re.compile(r'<span>\s*(\d+)\s*<img[^>]*alt="(gold|silver|copper)"')
 COPPER = {"gold": 10000, "silver": 100, "copper": 1}
-# {class: {spell id: {copper, url, quote}}}: Wowhead Forever's datamined trainer cost where it differs from Method's.
-DATAMINED = {"DRUID": {"9634": {"copper": 14000, "url": "https://www.wowhead.com/forever/search?q=dire+bear+form",
-                                "read": "2026-12-07",
-                                "quote": '"id":9634,"level":40,"name":"Dire Bear Form",...,"trainingcost":14000'}}}
+# {class: {spell id: why}}: Method's price disagrees with what players measured, and no client or ForeverDB price.
+UNVERIFIED = {"DRUID": {"9634": "Method's page is the only source, and the demo validation of 2026-12-07 measured "
+                                "another price at a Forever trainer; neither the client's tables nor ForeverDB's "
+                                "data price class training"}}
 
 
 def parse(html: str) -> dict[int, int]:
@@ -86,7 +87,7 @@ def main() -> None:
     doc = {"_source": {"site": "Method", "url": URL, "read": args.read, "scope": "forever",
                        "what": "class trainer price per spell id, copper, before a reputation discount",
                        "built_by": "tools/class_prices/export.py"},
-           "classes": classes, "datamined": DATAMINED}
+           "classes": classes, "unverified": UNVERIFIED}
     OUT.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print(f"wrote {OUT.relative_to(ROOT)}: " + ", ".join(f"{c} {len(v)}" for c, v in classes.items()))
 

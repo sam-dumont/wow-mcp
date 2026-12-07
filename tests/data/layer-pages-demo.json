@@ -1143,7 +1143,7 @@
      "quests": 164
     }
    },
-   "eta_s": 6307,
+   "eta_s": 5844,
    "faction": "Alliance",
    "first_level": 22,
    "first_partial": true,
@@ -1161,6 +1161,15 @@
    "money_at": "2026-11-18T20:50:14.900Z",
    "money_copper": 228011,
    "name": "Nibbet",
+   "pace_level": {
+    "afk": 0.0,
+    "leveling_s": 8360,
+    "levels": 3,
+    "played_s": 9023,
+    "profession": 0.1,
+    "town": 0.1,
+    "unrecorded": 0.1
+   },
    "played_s": 226461,
    "polestar": true,
    "race": "Gnome",
@@ -1176,7 +1185,7 @@
    "title": "Priest · Shadow 0/0/37",
    "xp": 45000,
    "xp_max": 123200,
-   "xp_per_hour": 44631,
+   "xp_per_hour": 48172,
    "zone": "Stormwind City"
   },
   "legacy": {
@@ -7292,7 +7301,7 @@
      "quests": 164
     }
    },
-   "eta_s": 6307,
+   "eta_s": 5844,
    "faction": "Alliance",
    "first_level": 22,
    "first_partial": true,
@@ -7310,6 +7319,15 @@
    "money_at": "2026-11-18T20:50:14.900Z",
    "money_copper": 228011,
    "name": "Nibbet",
+   "pace_level": {
+    "afk": 0.0,
+    "leveling_s": 8360,
+    "levels": 3,
+    "played_s": 9023,
+    "profession": 0.1,
+    "town": 0.1,
+    "unrecorded": 0.1
+   },
    "played_s": 226461,
    "polestar": true,
    "race": "Gnome",
@@ -7325,7 +7343,7 @@
    "title": "Priest · Shadow 0/0/37",
    "xp": 45000,
    "xp_max": 123200,
-   "xp_per_hour": 44631,
+   "xp_per_hour": 48172,
    "zone": "Stormwind City"
   },
   "last_session": {
@@ -7371,10 +7389,10 @@
      "title": "Level 45 went slower than your own pace"
     },
     {
-     "cite": "XP left / XP an hour, last 3 levels",
+     "cite": "XP left / XP an hour of leveling, last 3 levels",
      "kind": "eta",
      "link": "#levels",
-     "text": "Level 47 in about 1h 45m of play at your recent XP rate (44,631 XP an hour)."
+     "text": "Level 47 in about 1h 37m of leveling at your leveling pace (48,172 XP an hour, flights in)."
     },
     {
      "cite": "Polestar_Recorder logged-in time since the ding",
@@ -7382,7 +7400,7 @@
      "text": "2h 28m played at level 46 so far, 37% of the way; the route plans 2h 27m for the whole level."
     }
    ],
-   "eta_s": 6307,
+   "eta_s": 5844,
    "last_level": 45,
    "last_s": 12385,
    "level_played_s": 8903,

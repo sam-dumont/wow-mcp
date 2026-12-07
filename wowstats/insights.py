@@ -603,9 +603,14 @@ def on_track(ask: Ask, header: dict) -> dict:
     if header.get("eta_s"):
         out["eta_s"] = header["eta_s"]
         out["claims"].append(claim(
-            f"Level {(header.get('level') or 0) + 1} in about {dur(header['eta_s'])} of play at your recent "
-            f"XP rate ({_n(header.get('xp_per_hour'))} XP an hour).", "#levels", "XP left / XP an hour, last 3 levels",
-            kind="eta"))
+            # The Next level tile's pace: per hour of leveling when the
+            # Recorder saw those levels (header.pace_level), else played.
+            f"Level {(header.get('level') or 0) + 1} in about {dur(header['eta_s'])} of "
+            + (f"leveling at your leveling pace ({_n(header.get('xp_per_hour'))} XP an hour, flights in)."
+               if header.get("pace_level") else
+               f"play at your recent XP rate ({_n(header.get('xp_per_hour'))} XP an hour)."),
+            "#levels", "XP left / XP an hour of leveling, last 3 levels" if header.get("pace_level")
+            else "XP left / XP an hour, last 3 levels", kind="eta"))
     t_in = header.get("time_in_level_s")
     # No level anywhere (no snapshot, no ding, no split): nothing to say
     # about the level in play.

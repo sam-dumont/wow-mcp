@@ -1002,13 +1002,25 @@ class App:
         return h if self.view == "full" else redact.public("talents", h)
 
     def warm(self) -> None:
-        """This process' copy of the page's character's events (wowstats.
-        analysis.copies, the event cache), made by asking its talent history
-        once: what the per-request answers read after a restart that built
-        nothing."""
-        name = self.settings.default_char or next(iter(c["char"] for c in self.chars()["chars"]), "")
-        if name and self.valid_char(name) and self.known(name):
-            self.talent_history(name)
+        """This process' copies of the characters' events (wowstats.analysis.
+        copies, the event cache), made after each build and once after a
+        restart that built nothing: what a read the set doesn't serve reads
+        (an MCP call with arguments, inventory's `item`; the talent history,
+        the analysis). Before, such a read built the copy itself (#609): the
+        build's own copies were gone past the cap (the demo's 8 characters,
+        4 kept) and a restart warmed the default character's alone; 1.6 to
+        3.7 s per character on the demo, 17 s on a real account's.
+        The default character and the newest, as many as stay open
+        (copies.cap), the default made last: the last one evicted."""
+        from wowstats.analysis import copies
+
+        names = [c.get("char") for c in self.chars()["chars"]]
+        names = [n for n in names if isinstance(n, str) and self.valid_char(n) and self.known(n)]
+        first = self.settings.default_char
+        names.sort(key=lambda n: n != first)  # the default first, then newest first, as page_answers
+        for name in reversed(names[:copies.cap()]):
+            with copies.holding():
+                self.views.layer_copy(name)
 
     def news(self, name: str | None, week: str | None = None) -> dict:
         """This week on Forever (wowstats.news): the weekly digest, what

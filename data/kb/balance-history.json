@@ -1,0 +1,6 @@
+{
+ "about":"Balance changes no longer in force: each row a newer one closed by naming it in `supersedes` (tools/kb/balancechange.py), with valid_until its last day. Read only by the \"what changed\" answers (wowstats.balance.history), never by a brief or an answer's rules_in_force.",
+ "schema":2,
+ "closed":true,
+ "records":[]
+}

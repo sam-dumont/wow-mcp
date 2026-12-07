@@ -82,18 +82,17 @@ def reference() -> dict:
     `cost_copper` is that price, before a reputation discount (`cost_from`
     "forever"), and `classic_copper` keeps the old one; else `cost_from` is
     "classic": an upper bound in practice, said as such where it is shown.
-    Where Wowhead Forever's datamined trainer cost differs from the guide's
-    (the file's `datamined`), it is the price and `guide_copper` keeps the
-    guide's: Dire Bear Form 1g 40s, not 1g."""
+    A rank in the file's `unverified` keeps Method's price with `unverified`
+    saying why: players measured another price and no client or ForeverDB
+    data has one (Dire Bear Form)."""
     ref = _load("ref", "class-reference.json")
     pfile = _load("prices", "class-prices-forever.json")
     prices = pfile.get("classes") or {}
-    datamined = pfile.get("datamined") or {}
+    doubts = pfile.get("unverified") or {}
     with _lock:
         if not ref.get("_priced"):
             for cls, c in (ref.get("classes") or {}).items():
-                mine = prices.get(cls) or {}
-                mined = datamined.get(cls) or {}
+                mine, doubt = prices.get(cls) or {}, doubts.get(cls) or {}
                 for rows in (c.get("spells") or {}).values():
                     for s in rows:
                         if s.get("cost_copper") is not None:
@@ -101,12 +100,8 @@ def reference() -> dict:
                             s["cost_from"] = "classic"
                         if str(s.get("id")) in mine:
                             s["cost_copper"], s["cost_from"] = mine[str(s["id"])], "forever"
-                        d = mined.get(str(s.get("id")))
-                        if d and d.get("copper") and d["copper"] != s.get("cost_copper"):
-                            if s.get("cost_from") == "forever":
-                                s["guide_copper"] = s["cost_copper"]
-                            s["cost_copper"], s["cost_from"] = int(d["copper"]), "forever"
-                            s["cost_source"] = d.get("url")
+                            if str(s["id"]) in doubt:
+                                s["unverified"] = doubt[str(s["id"])]
             ref["_priced"] = True
     return ref
 
@@ -243,8 +238,8 @@ def taught(cls: str, level: int, race=None, faction=None, have: set[str] | None 
         out.append({"id": r["id"], "name": r["name"], "rank": r.get("rank") or None, "level": level,
                     "cost_copper": r.get("cost_copper"), "url": wowhead_url("spell", r["id"]),
                     "needs_talent": need,
-                    # The guide's price beside the datamined one when they differ (reference()).
-                    **({"guide_copper": r["guide_copper"]} if r.get("guide_copper") else {})})
+                    # Method's price only, players measured another (reference()).
+                    **({"unverified": r["unverified"]} if r.get("unverified") else {})})
     return out
 
 

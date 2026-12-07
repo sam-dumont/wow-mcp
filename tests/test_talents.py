@@ -703,17 +703,15 @@ def test_cached_kb_search_uses_the_current_balance_names_and_ranks(tmp_path):
     assert rows["spell:408248"]["url"] == talent_hotfixes.SOURCE
 
 
-def test_a_datamined_trainer_cost_wins_over_the_guides_page():
-    """Wowhead Forever's datamined trainer cost, where it differs from
-    Method's page, is the price; the guide's stays beside it (Dire Bear Form,
-    demo validation 2026-12-07)."""
+def test_a_price_players_measured_otherwise_is_unverified():
+    """Dire Bear Form: Method's 1g is the only source (no client table or
+    ForeverDB price for class training), and players measured another price at
+    the trainer, so it keeps Method's price said as unverified, not firm."""
     from wowstats import classguide
 
-    mined = classguide._load("prices", "class-prices-forever.json").get("datamined") or {}
-    assert mined
-    for cls, rows in mined.items():
-        spells = {str(s["id"]): s for v in classguide.reference()["classes"][cls]["spells"].values() for s in v}
-        for sid, d in rows.items():
-            s = spells[sid]
-            assert s["cost_copper"] == d["copper"] and s["cost_from"] == "forever"
-            assert s.get("guide_copper") != d["copper"] and d["quote"] and d["url"]
+    spells = {s["id"]: s for v in classguide.reference()["classes"]["DRUID"]["spells"].values() for s in v}
+    bear = spells[9634]
+    assert bear["cost_copper"] == 10000 and bear["cost_from"] == "forever" and "only source" in bear["unverified"]
+    assert spells[1062]["cost_from"] == "forever" and not spells[1062].get("unverified")  # Method stands
+    row = next(r for r in classguide.taught("DRUID", 40) if r["id"] == 9634)
+    assert row["unverified"] == bear["unverified"]

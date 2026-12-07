@@ -25,7 +25,8 @@ The pages show values and actions only. Sources, confidence and
 | `data/kb/watch.json` | What the KB was last checked against (client build, official pages, addon releases), and in `meta` the news feeds and guide pages the meta pass reads, with the last item read |
 | `data/kb/sweep.json` | The last monthly sweep: each cited URL's status and text hash |
 | `data/kb/endgame.json` | The meta's endgame section: per raid, level-60 dungeon, the Dungeon Set 2 chain, world bosses and world events, its `status` (open, announced with its `opens` day, not-open), its source and its `match`. The gear advice counts endgame only when this opens it (`wowstats/endgame.py`) |
-| `data/kb/balance.json` | Rules in force: one record per balance change Blizzard published (patch notes, hotfixes): its day, who it affects (classes, specs, levels, PvE or PvP), the mechanic, old and new value, a one-line effect and its source. Every advice answer of the MCP and the analysis brief carry the records for their character (`wowstats/balance.py`); `ruleset` links a record to the gear weights' ruleset, and `tools/level_weights/export.py --check` fails when they disagree |
+| `data/kb/balance.json` | Rules in force as dated fact rows, one per balance change Blizzard published (patch notes, hotfixes): its subject (a typed id resolved against the client tables: `spell:`, `talent:`, `class:`, `dungeon:`, `battleground:`, `game:`), attribute (a fixed vocabulary), old and new value, who it applies to (classes, specs, levels, PvE or PvP), `valid_from`/`valid_until`, the source's own words (`quote`), a one-line effect and its source. Open rows only, one per subject, attribute and applies_to. Every advice answer of the MCP and the analysis brief carry the rows that are their character's own: its class and spec, the spells its trainer has taught by its level, the talents it has points in, and those for everyone (`wowstats/balance.py`); `ruleset` links a row to the gear weights' ruleset, and `tools/level_weights/export.py --check` fails when they disagree |
+| `data/kb/balance-history.json` | The balance rows a newer one closed by naming it in `supersedes` (`valid_until`: the day it was replaced). Read only by `whats_new` (`rules_ended`), never by a brief or an answer's `rules_in_force` |
 | `data/kb/news.json` | The weekly news digests (`digests`), newest first: 8 weeks in full, older weeks only for an event still to come |
 | `data/kb/digest-history.json` | One line per week older than that, 52 at most |
 
@@ -786,10 +787,17 @@ value as the notes state them, the day it took effect and a one-line effect. Cod
 (`tools/kb/balancechange.py`) keeps it only for an official, high-confidence statement, a day
 no later than the read or a later day the source names (an announced change waits for its day:
 answers show a record from its date on), numbers that are all in the source text, and an effect
-that doesn't copy the source. The lifecycle folds it into the file, one record per change: the
-same change read from two pages (a hotfix post and the announcement it confirms, or a record
-written by hand) is one record when its day, class, spec, mechanic and numbers match. The gates
-check the file like the lanes. A change the model missed is one edit: a record with its source.
+that doesn't copy the source. The lifecycle folds it into the file as a fact row, one per change:
+code resolves its subject from the change's own fields (the talent or spell its effect names, else
+its spec or class, else a dungeon or a game system) and takes its quote from the statement's (the
+page's words the pass checked). The same change read from two pages (a hotfix post and the
+announcement it confirms, or a row written by hand) is one row when its day, class, spec and
+numbers match. A row closes only when the statement of a newer one `supersedes` the statement it
+came from: it gets `valid_until` and moves to `data/kb/balance-history.json`. Nothing else closes
+a row (the KB-as-facts pilot's inferred closing made 7 of its 10 errors); a new row on the key of an
+open one that names none is refused and listed in the PR body. The gates check both files like the
+lanes: the subject resolves, the attribute is in the vocabulary, the quote is there (15 words at
+most). A change the model missed is one edit: a row with its source and quote.
 
 ### What players are saying (Community)
 

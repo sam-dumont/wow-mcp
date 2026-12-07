@@ -753,12 +753,14 @@ class Prebuilt:
 
     def check(self, now: float | None = None) -> str | None:
         """Rebuild when the data moved; returns why it did, or None."""
+        before = self.built_at
         why = self._check(now)
-        if self._cold and why in (None, "market"):
-            # A set read back and nothing to build: the answers read per
-            # request (the talent history, the analysis) still need this
-            # process's copy of the events, 8 s on real data. Made now,
-            # once, instead of by the page's first open.
+        if self.built_at != before or (self._cold and why in (None, "market")):
+            # A new set, or one read back with nothing to build: the reads it
+            # doesn't serve (an MCP call with arguments, the talent history,
+            # the analysis) need this process's copies of the events, 15 to
+            # 68 s each on real data (#609). Made now, once per build or
+            # restart, instead of by the first such read.
             self._cold = False
             try:
                 self.app.warm()

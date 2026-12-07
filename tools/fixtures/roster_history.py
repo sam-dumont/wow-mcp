@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import random
-from collections import defaultdict
+from collections import Counter, defaultdict
 from functools import cache
 from pathlib import Path
 
@@ -284,15 +284,26 @@ def save(p, c, outfit, final, cap_sessions):
     p.held.update(p.last_equipped - equipped)
     for event in p.out:
         if event.get("kind") == "loot":
-            p.held.update(int(part.split(":")[0]) for part in event["items"].split(";"))
+            for part in event["items"].split(";"):
+                iid, _, n = part.partition(":")
+                p.held[int(iid)] += int(n or 1)
         elif event.get("kind") == "turnin":
             q = p.g.quests[int(event["quest_id"])]
-            p.held.difference_update(iid for iid, _ in q["items"])
+            for iid, _ in q["items"]:
+                p.held.pop(iid, None)
             if event.get("item"):
-                p.held.add(int(event["item"]))
-    p.held.difference_update(equipped)
+                p.held[int(event["item"])] += 1
+    for iid in equipped:
+        p.held.pop(iid, None)
     p.last_equipped = equipped
-    p.other("wow-bags", bags=sorted(p.held), source_id=f"bags:{c.name}:{round(p.played)}")
+    # The shipper's shape (inventory_of): ID lists with [ID, count] pairs. Every other character of the
+    # roster opened its bank at the end (Altoholic's DataStore_Containers): every other held stack went there.
+    bags, bank = sorted(p.held), []
+    if final and roster.CHARACTERS.index(c) % 2:
+        bags, bank = bags[::2], bags[1::2]
+    extra = {"bank": bank, "bank_n": [[i, p.held[i]] for i in bank]} if bank else {}
+    p.other("wow-bags", bags=bags, bags_n=[[i, p.held[i]] for i in bags], **extra,
+            source_id=f"bags:{c.name}:{round(p.played)}")
     if final:
         completed = set(p.done)
         # Questie also knows the quests that awarded the equipment, including pre-Recorder quests.
@@ -327,7 +338,7 @@ def story(c, i):
     money = 10_870_000 if c.cls == "WARRIOR" else first ** 3 * rnd.randint(4, 9)
     p = RosterPlayer(g, rnd, c.name, cls=c.cls, race=c.race, faction=c.faction, sex=c.sex,
                      level=first, xp=0, money=money, bind=c.inn)
-    p.held = set()
+    p.held = Counter()
     p.last_equipped = set()
     p.crafted = set()
     p.rep_saved = False
