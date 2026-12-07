@@ -138,7 +138,7 @@ def words(ref, item: int) -> list[str]:
 
 def test_every_source_says_where_and_how_sure(ref):
     # Death Speaker Scepter: a boss drop players saw, with the kills it stands on.
-    assert any("Death Speaker Jargba" in w and "Razorfen Kraul" in w and "kills" in w and "ForeverDB.net" in w
+    assert any("Death Speaker Jargba" in w and "Razorfen Kraul" in w and "kills" in w and G.SOURCE_CREDIT["text"] in w
                for w in words(ref, 2816))
     # Kodo Brander: a quest reward.
     assert any(w.startswith("quest") and "Gizelton Caravan" in w for w in words(ref, 15692))
