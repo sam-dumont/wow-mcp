@@ -2,6 +2,14 @@
  "about":"The weekly pass's news digests (tools/kb/meta.py, read by wowstats.news), newest first: the newest 8 weeks in full; an older week keeps only its items announcing an event still to come. tools/kb/lifecycle.py compacts the rest into digest-history.json.",
  "digests":[
   {
+   "week":"2026-12-07",
+   "from":"2026-12-04",
+   "items":[
+    {"id":"digest-2026-12-07:1","category":"class","title":"Class tuning for six classes","text":"Blizzard listed hotfixes for 4 and 7 Dec: bear tanking and threat changes, hunter damage cuts, Protection paladin threat buffs, plus Holy, Shadow priest, rogue and shaman damage buffs.","date":"2026-12-04","source_url":"https://us.forums.blizzard.com/en/wow/t/2438971/1","source_type":"official","confidence":"high","scope":"forever","last_verified":"2026-12-07","classes":["DRUID","HUNTER","PALADIN","PRIEST","ROGUE","SHAMAN"],"roles":[],"author":"Blizzard staff"},
+    {"id":"digest-2026-12-07:2","category":"hotfix","title":"4 Dec hotfixes: hunter nerfs","text":"Hunter damage was lowered on 4 Dec: Arcane Shot down about 30%, Lone Wolf now 15%, Volley on a 30-second cooldown, Hunter's Mark and Trueshot Aura reduced. Elder Bloodmane's Purge was also fixed.","date":"2026-12-05","source_url":"https://us.forums.blizzard.com/en/wow/t/2403040/19","source_type":"official","confidence":"high","scope":"forever","last_verified":"2026-12-07","classes":["HUNTER"],"roles":["dps"],"author":"Blizzard staff"}
+   ]
+  },
+  {
    "week":"2026-12-04",
    "from":"2026-12-03",
    "items":[
