@@ -38,6 +38,10 @@ death claims' `last_level` and `past`), and the server's durations written one w
 page's (wowstats.durations: rounded half up where insights.dur floored, "2h" for "2h 00m"):
 33 texts moved by a minute, no number changed; and time use's "Not recorded" only for a hole
 (coverage.a_gap): the demo's 1 s of rounding per level moved to the rest.
+Retaken once for the leveling pace (owner, 2026-12-07, "We count fly", #606): the header's
+xp_per_hour is XP per hour of leveling, flights in (44,631 to 48,172), eta_s follows it
+(6,307 to 5,844), `pace_level` is added (the Pace tile), and the on_track ETA claim says
+"of leveling at your leveling pace"; nothing else moved.
 This test builds the answers again and compares them number for number.
 
 The snapshot leaves out what isn't the layer's (NOT_LAYER): the gear advice
