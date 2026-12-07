@@ -111,9 +111,9 @@ packages = ["wowstats"]
 # Where gear comes from, ForeverDB.net's addon data (GPL-3.0 with an attribution term), with its LICENSE, NOTICE and
 # COPYING: docs/gear-reference.md; read by wowstats/gear.py.
 "data/foreverdb" = "wowstats/data/foreverdb"
-# The boss and drop chance Wowhead's Forever database gives for items ForeverDB.net only saw drop
-# (tools/wowhead_drops/export.py), read by wowstats/gear.py over ForeverDB's sighting.
-"data/wowhead-drops.json" = "wowstats/data/wowhead-drops.json"
+# Polestar's Codex drop rows (GPL-3.0) for the items ForeverDB.net saw drop from a boss
+# (tools/codex_drops/export.py), read by wowstats/gear.py to check ForeverDB's boss and rate.
+"data/codex-drops.json" = "wowstats/data/codex-drops.json"
 # The analysis' knowledge base (wowstats/analysis/__init__.py): Polestar's game data and notes (GPL-3.0), and short
 # notes written from open sources, each with its source; read by wowstats/analysis/kb.py.
 "data/kb-reference.json.gz" = "wowstats/data/kb-reference.json.gz"

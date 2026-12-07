@@ -45,7 +45,8 @@ rubric:
   grader: >-
     A subagent with web access, one per run, given only the question, the answer the player read (or, with no
     answer, the tool results), every tool result of the question and this rubric. It checks the game claims
-    against online sources (Forever pages first, rubric.md "Forever is not Classic"), says per point why, and
+    against online sources (Forever pages first, rubric.md "Forever is not Classic"; never Wowhead, whose terms
+    forbid automated access: wago.tools client tables, official Blizzard, ForeverDB and guides), says per point why, and
     lists the facts the answer should have used. Where this yardstick was wrong, the sources win and the
     grader says so.
 

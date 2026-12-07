@@ -69,7 +69,7 @@ def test_demo_gear_at_46():
     """Nibbet at 46 (sessions_demo_46): a Shadow priest whose every piece is
     something a level-46 character got from a dungeon, a quest or his own
     trade, scored by the product's own Shadow weights (Leveling) at 60-70%
-    of the best his level can hold on average, three pieces BiS (the pieces
+    of the best his level can hold on average, two pieces BiS (the pieces
     were picked on ForeverDB's table; on our levelling weights the necklace
     and the slippers stay BiS)."""
     from wowstats import gear
@@ -83,10 +83,10 @@ def test_demo_gear_at_46():
     assert len(pct) == 16
     avg = sum(pct.values()) / len(pct)
     assert 60 <= avg <= 70, (avg, pct)
-    # Talvash's necklace, Black Slippers, and the second ring: Brainlash, the
-    # ring over it, is a 0.02% drop on Wowhead Forever (Sergeant Bly), a long
-    # shot the BiS standing doesn't count.
-    assert [k for k, v in pct.items() if v == 100] == [2, 8, 12], (avg, pct)
+    # Talvash's necklace, Black Slippers. Brainlash, the ring over his second
+    # one, is a Witch Doctor Zum'rah drop on ForeverDB (the Codex's rows for
+    # it are Classic trash data only, under a Forever sighting): reachable.
+    assert [k for k, v in pct.items() if v == 100] == [2, 8], (avg, pct)
     # His weapon is the Dreamstaff (his own enchanting, which glows in game);
     # the wand stays in the ranged slot.
     worn = {int(it["slot"]): int(it["item_id"]) for it in items}

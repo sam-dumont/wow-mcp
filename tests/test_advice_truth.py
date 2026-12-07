@@ -371,11 +371,10 @@ def test_an_affordable_orb_is_a_shopping_upgrade_only_with_an_owned_compatible_w
         return [u for u in a["upgrades_all"] if u["item_id"] == 287016]
 
     missing, = replay([])
-    # Farraki Kris: Wowhead Forever's datamined 31.15% (Sergeant Bly) over
-    # ForeverDB's 16.67% sighting makes it the easier, better main hand than
-    # Hypnotic Blade.
+    # Hypnotic Blade (Arcanist Doan, ForeverDB's rate, the Codex agreeing);
+    # Farraki Kris keeps ForeverDB's 16.67% under a disputed boss.
     mate = missing["acquisition"]["requires_item_id"]
-    assert missing["gain"] > 0 and mate == 274647
+    assert missing["gain"] > 0 and mate == 7714
     assert gear.affordable_listing(missing)["gain_per_gold"] is None and gear.needs_partner(missing)
     # Even if the other half was seen for sale, a one-item purchase cannot realize both items' gain.
     both_listed = {**missing, "with": {**missing["with"], "sources": missing["sources"]}}

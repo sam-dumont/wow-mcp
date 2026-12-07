@@ -406,7 +406,9 @@ def _dungeon_item(out: dict, inst: str, levels, u: dict, s: dict) -> None:
            "gain": u.get("value", u.get("gain")) or 0, "req_level": u.get("level"),
            "now": bool(u.get("now")), **gearmod.badge_of(u), "line": gearmod.gain_words(u)}
     if s["kind"] == "drop":
-        d["drops"].append({**row, "boss": s.get("boss") or "trash", "chance": s.get("chance_pct")})
+        d["drops"].append({**row, "boss": s.get("boss") or "trash", "chance": s.get("chance_pct"),
+                           # A disputed boss or rate (wowstats.gear.codex_over): both sources, said.
+                           **({"uncertain": s["basis"]} if s.get("uncertain") else {})})
     elif s["kind"] == "quest":
         # The item's wear level is `req_level`; the quest's own level and
         # the level it can be taken from sit apart, so a reward's level

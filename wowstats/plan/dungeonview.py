@@ -774,11 +774,12 @@ def drop_items(drops: list[dict]) -> list[dict]:
         if d["state"] != "missing" or not d["drops"]:
             continue
         # A rate counted over a handful of kills came in as None
-        # (wowstats.rates.drop_rate). A datamined rate first (it outranks
-        # a sighting), then the rate counted over more kills; a source with
-        # no kill count loses to one with a count, then the higher rate.
+        # (wowstats.rates.drop_rate). A firm source first (an `uncertain`
+        # one is a disputed boss or rate, wowstats.gear.codex_over), then
+        # the rate counted over more kills; a source with no kill count
+        # loses to one with a count, then the higher rate.
         known = [s for s in d["drops"] if s.get("chance_pct") is not None]
-        best = max(known, key=lambda s: (bool(s.get("datamined")), s.get("kills") or 0, s["chance_pct"]),
+        best = max(known, key=lambda s: (not s.get("uncertain"), s.get("kills") or 0, s["chance_pct"]),
                    default=d["drops"][0])
         if not known:
             best = {**best, "chance_pct": None}
@@ -788,7 +789,8 @@ def drop_items(drops: list[dict]) -> list[dict]:
                       **badge_of(d), "line": gain_words(d), "boss": best.get("boss") or "trash",
                       "chance": chance,
                       "rate_source": (best.get("source") or "ForeverDB.net") if chance is not None else None,
-                      "unknown_rate": len(known) != len(d["drops"]) and chance != 100})
+                      "unknown_rate": len(known) != len(d["drops"]) and chance != 100,
+                      **({"uncertain": best["uncertain"]} if best.get("uncertain") else {})})
     return items
 
 

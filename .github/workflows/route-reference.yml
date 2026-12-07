@@ -41,6 +41,7 @@ on:
       - data/trainers-reference.json
       - data/craft-reference.json
       - data/travel-reference.json
+      - data/codex-drops.json
       - data/kb-reference.json.gz
       - data/wowsims-talents.json
       - data/dungeons/quests.json
@@ -74,6 +75,7 @@ on:
       - data/trainers-reference.json
       - data/craft-reference.json
       - data/travel-reference.json
+      - data/codex-drops.json
       - data/kb-reference.json.gz
       - data/wowsims-talents.json
       - data/dungeons/quests.json

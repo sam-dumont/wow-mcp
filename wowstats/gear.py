@@ -483,6 +483,9 @@ def foreverdb_sources(items: dict, quests: dict, gear_quests: dict, data: dict |
                 aid = forever.area_of_map(x.get("instance"))
                 raw.append({**base, "kind": "drop", "npc": x.get("npc"), "npc_name": x.get("boss"),
                             "pct": drop_rate(x.get("pct"), x.get("kills")), "kills": x.get("kills"), "zone": aid,
+                            # How many of the kills dropped it, for "seen 8 times over 17 kills".
+                            **({"seen": round(x["pct"] * x["kills"] / 100)} if x.get("pct") is not None
+                               and x.get("kills") else {}),
                             "instance_map": x.get("instance"),
                             "zone_name": (forever.area(aid) or {}).get("name") or inst.get("name"),
                             "raid": bool(x.get("raid"))})
@@ -526,7 +529,7 @@ def foreverdb_sources(items: dict, quests: dict, gear_quests: dict, data: dict |
                 raw.append({**base, "kind": "container", "name": x.get("name"), "item": x.get("item"),
                             "object": k == "object", "pct": x.get("pct")})
         if raw:
-            out[iid] = datamined_over(iid, raw)
+            out[iid] = codex_over(iid, raw)
     src = data.get("source") or {}
     return out, {k: src.get(k) for k in ("name", "url", "build", "data_version")}
 
@@ -562,77 +565,124 @@ def _vendor_side(srcs: list[dict]) -> str | None:
 
 
 _SOURCES: list = []
-_DATAMINED: list = []
-DATAMINED_FILES = (_HERE.parent / "data" / "wowhead-drops.json", _HERE.parents[1] / "data" / "wowhead-drops.json")
+_CODEX: list = []
+CODEX_FILES = (_HERE.parent / "data" / "codex-drops.json", _HERE.parents[1] / "data" / "codex-drops.json")
+# The two-sided 95% normal quantile: a Codex rate outside the Wilson interval
+# of ForeverDB's sighting at this level disagrees with it beyond its sample.
+Z95 = 1.96
 
 
-def datamined_drops() -> dict:
-    """data/wowhead-drops.json (tools/wowhead_drops/): {item: {boss, pct}},
-    Wowhead Forever's datamined "Dropped by", read once; {} without it."""
+def codex_drops() -> dict:
+    """data/codex-drops.json (tools/codex_drops/): {"items": {item: [[creature,
+    name, pct, instance map, provenance]]}, "provenance": {letter: words}},
+    Polestar's Codex drop rows for the items ForeverDB saw drop from a boss,
+    read once; {} without it."""
     with _WLOCK:
-        if not _DATAMINED:
+        if not _CODEX:
             got: dict = {}
-            for p in DATAMINED_FILES:
+            for p in CODEX_FILES:
                 try:
                     d = json.loads(p.read_text(encoding="utf-8"))
                 except (OSError, ValueError):
                     continue
                 if isinstance(d, dict) and d.get("schema") == 1:
-                    got = d.get("items") or {}
+                    got = d
                     break
-            _DATAMINED.append(got)
-        return _DATAMINED[0]
+            _CODEX.append(got)
+        return _CODEX[0]
 
 
-def datamined_over(iid: str, raw: list[dict]) -> list[dict]:
+def wilson(seen: int, kills: int) -> tuple[float, float]:
+    """The 95% Wilson interval, in percent, of a rate seen `seen` times over `kills`."""
+    p, n = seen / kills, kills
+    mid = (p + Z95 * Z95 / (2 * n)) / (1 + Z95 * Z95 / n)
+    half = Z95 * math.sqrt(p * (1 - p) / n + Z95 * Z95 / (4 * n * n)) / (1 + Z95 * Z95 / n)
+    return (mid - half) * 100, (mid + half) * 100
+
+
+def _from_words(prov: str) -> str:
+    names = (codex_drops().get("provenance") or {})
+    return ", ".join(names.get(c, c) for c in prov)
+
+
+def _seen_words(s: dict) -> str:
+    """ForeverDB's sighting in words: "Infurnus 8 times over 17 kills"."""
+    if s.get("seen") is not None and s.get("kills"):
+        return f"{s['npc_name']} {s['seen']} time{'s' if s['seen'] != 1 else ''} over {s['kills']} kills"
+    return s["npc_name"] + (f" over {s['kills']} kills" if s.get("kills") else "")
+
+
+def codex_over(iid: str, raw: list[dict]) -> list[dict]:
     """An item's ForeverDB sources with its observed boss drops (label s)
-    under Wowhead Forever's datamined "Dropped by": datamined outranks
-    observed in the KB's authority order (docs/kb.md), and ForeverDB's
-    counts of 12 to 40 kills credit loot to the wrong boss (Fang of
-    Magmatus to Infurnus in the Hall of Thanes, Mograine's Might to
-    Whitemane, whose kill ends their shared encounter, Deadmines trash
-    loot to whichever boss died next). A sighting of Wowhead's creature
-    takes Wowhead's rate; when none names it, Wowhead's creature replaces
-    the sightings of that instance. Either way ForeverDB's sighting stays
-    as `observed` (boss, rate, kills: the sample size) when it says
-    otherwise. Items Wowhead names no one creature for are left as they are."""
-    wh = datamined_drops().get(str(iid))
+    checked against Polestar's Codex (data/codex-drops.json), per instance.
+    ForeverDB's counts of 12 to 40 kills credit loot to the wrong boss (Fang
+    of Magmatus to Infurnus in the Hall of Thanes, Mograine's Might to
+    Whitemane, whose kill ends their shared encounter, Deadmines trash loot
+    to whichever boss died next); both are observations, so neither
+    overturns the other (docs/kb.md, authority order), and a disagreement
+    stays explicit:
+
+    - the Codex names ForeverDB's boss: that boss, firm. A sighting without
+      a rate takes the Codex's; a Codex rate outside the sighting's 95%
+      Wilson interval makes the rate `uncertain`, both said.
+    - the Codex names another creature there from Forever evidence (its
+      `l` recordings or `e` client rows): the Codex's creature leads,
+      `uncertain`, ForeverDB's sightings beside it as `observed` with what
+      they saw over how many kills.
+    - Codex rows from Classic data only (Questie, pfQuest, web databases)
+      rank under a Forever sighting: ForeverDB's stays as it is.
+    """
+    rows = (codex_drops().get("items") or {}).get(str(iid))
     seen = [s for s in raw if s.get("kind") == "drop" and s.get("label") == "s" and s.get("npc_name")
             and s.get("instance_map") is not None]
-    if not wh or not seen:
+    if not rows or not seen:
         return raw
-
-    def observed(s: dict) -> dict:
-        return {"boss": s["npc_name"], "pct": s.get("pct"), "kills": s.get("kills")}
-
-    hit = next((s for s in seen if s["npc_name"] == wh["boss"]), None)
-    ids = {id(x) for x in seen}
-    # Wowhead's creature already a creature source (Stonemason Cloak: Defias
-    # Miner, which ForeverDB credits to Rhahk'Zor too): that source takes
-    # the rate, per kill like Wowhead's, and the instance's sightings fold in.
-    mob = None if hit else next((s for s in raw if s.get("kind") == "drop" and id(s) not in ids
-                                 and s.get("npc_name") == wh["boss"] and not s.get("world")), None)
-    out = []
-    for s in raw:
-        if s is mob:
-            mine = [x for x in seen if x.get("instance_map") == seen[0]["instance_map"]]
-            out.append({**s, "pct": wh.get("pct"), "datamined": True, "observed": [observed(x) for x in mine]})
-        elif mob is not None and id(s) in ids and s.get("instance_map") == seen[0]["instance_map"]:
+    out = list(raw)
+    for m in dict.fromkeys(s["instance_map"] for s in seen):
+        here = [r for r in rows if r[3] == m]
+        mine = [s for s in seen if s["instance_map"] == m]
+        if not here:
             continue
-        elif s is hit:
-            same = s.get("pct") == wh.get("pct")
-            out.append({**s, "pct": wh.get("pct"), "kills": None, "datamined": True,
-                        **({} if same else {"observed": [observed(s)]})})
-        elif hit is None and s is seen[0]:
-            # The instance's first sighting carries Wowhead's creature, the
-            # others of that instance fold into its `observed`.
-            mine = [x for x in seen if x.get("instance_map") == s["instance_map"]]
-            out.append({**s, "npc": None, "npc_name": wh["boss"], "pct": wh.get("pct"), "kills": None,
-                        "datamined": True, "observed": [observed(x) for x in mine]})
-        elif hit is None and id(s) in ids and s.get("instance_map") == seen[0]["instance_map"]:
+        ids, names = {r[0] for r in here}, {r[1] for r in here}
+        hit = [s for s in mine if s.get("npc") in ids or s["npc_name"] in names]
+        if hit:
+            for s in hit:
+                r = next(r for r in here if r[0] == s.get("npc") or r[1] == s["npc_name"])
+                codex = {"boss": r[1], "pct": r[2], "from": _from_words(r[4])}
+                new = {**s, "codex": codex}
+                if s.get("pct") is None and r[2] is not None:
+                    # The Codex's rate, not counted over ForeverDB's few kills.
+                    new.update(pct=r[2], kills=None, seen=None, rate_from="codex")
+                elif r[2] is not None and s.get("seen") is not None and s.get("kills"):
+                    lo, hi = wilson(s["seen"], s["kills"])
+                    if not lo <= r[2] <= hi:
+                        new["uncertain"] = True
+                out = [new if x is s else x for x in out]
             continue
-        else:
-            out.append(s)
+        lead = [r for r in here if set(r[4]) & {"l", "e"}]
+        if not lead:
+            continue
+        r = max(lead, key=lambda r: ("e" in r[4], "l" in r[4], len(r[4]), r[2] or 0))
+        codex = {"boss": r[1], "pct": r[2], "from": _from_words(r[4])}
+        observed = [{"boss": x["npc_name"], "pct": x.get("pct"), "kills": x.get("kills"),
+                     **({"seen": x["seen"]} if x.get("seen") is not None else {})} for x in mine]
+        # The Codex's creature already a creature source (Stonemason Cloak:
+        # Defias Miner, which ForeverDB credits to Rhahk'Zor too): that
+        # source leads, the instance's sightings fold in.
+        mob = next((s for s in out if s.get("kind") == "drop" and not any(s is x for x in seen) and not s.get("world")
+                    and (s.get("npc") == r[0] or s.get("npc_name") == r[1])), None)
+        # Its rate: the Codex's, or without one ForeverDB's best counted
+        # sighting there, with its kills (the item drops in that run either
+        # way; only the boss is in doubt).
+        rated = [x for x in mine if x.get("pct") is not None]
+        best = max(rated, key=lambda x: (x.get("kills") or 0, x["pct"])) if rated and r[2] is None else None
+        rate = ({"pct": best["pct"], "kills": best.get("kills"), "seen": best.get("seen")} if best
+                else {"pct": r[2], "kills": None, "seen": None, "rate_from": "codex"})
+        lead_src = {**(mob or mine[0]), **({} if mob else {"npc": r[0], "npc_name": r[1]}), **rate,
+                    "uncertain": True, "codex": codex, "observed": observed}
+        first = mob or mine[0]
+        out = [lead_src if s is first else s for s in out]
+        out = [s for s in out if s is lead_src or not any(s is x for x in mine)]
     return out
 
 
@@ -1765,20 +1815,33 @@ def _basis(s: dict) -> dict:
         return {"via": s["via"], "basis": "seen in Polestar recordings", "voters": s["voters"], **placement}
     if s.get("via") != "foreverdb":
         return {}
-    if s.get("datamined"):
-        # Wowhead Forever's datamined boss and rate (datamined_over), with
-        # ForeverDB's sighting when it differs, its kills the sample size.
-        o = s.get("observed") or []
-        seen = "; ".join(f"{x['boss']}" + (f" {x['pct']}%" if x.get("pct") is not None else "")
-                         + (f" over {x['kills']} kills" if x.get("kills") else "") for x in o)
-        return {"via": "wowhead-forever",
-                "basis": "Wowhead Forever (datamined)" + (f"; ForeverDB.net saw {seen}" if seen else ""),
-                **({"observed": o} if o else {})}
+    codex = s.get("codex")
+    if codex and s.get("observed"):
+        # The Codex's creature over ForeverDB's sightings of another boss
+        # (codex_over): uncertain, both sources said, the sample size too.
+        o = s["observed"]
+        return {"via": "polestar-codex", "uncertain": True,
+                "basis": f"uncertain: Polestar's Codex names {codex['boss']} ({codex['from']}); "
+                         "ForeverDB.net saw it from " + "; ".join(_seen_words({**x, "npc_name": x["boss"]}) for x in o),
+                "observed": o, **({"kills": s["kills"]} if s.get("kills") else {})}
     out = {"via": "foreverdb", "label": s.get("label"), "basis": BASIS.get(s.get("label") or "")}
     if s.get("reviewed"):
         out["basis"] = "earlier ForeverDB.net sighting, independently corroborated"
     if s.get("kills"):
         out["kills"] = s["kills"]
+    if codex:
+        # The Codex names the same boss (codex_over): its rate beside
+        # ForeverDB's, or in place of a sighting without one.
+        rate = f"{codex['pct']}%" if codex.get("pct") is not None else ""
+        if s.get("rate_from") == "codex":
+            out["basis"] += f", rate from Polestar's Codex ({codex['from']})"
+            out["rate_from"] = "Polestar's Codex"
+        elif s.get("uncertain"):
+            out["basis"] = (f"uncertain: seen {_seen_words(s)} on ForeverDB.net, Polestar's Codex says "
+                            f"{rate or 'no rate'} ({codex['from']})")
+            out["uncertain"] = True
+        else:
+            out["basis"] += ", Polestar's Codex agrees" + (f" at {rate}" if rate else "")
     return out
 
 
@@ -4109,7 +4172,8 @@ def instance_loot(ref: Reference, sheet: dict, *, level: int, spec: str | None =
                 # A boss ForeverDB names without its creature id (Infurnus,
                 # Durgen Dirgehammer in the Hall of Thanes) is still that boss.
                 drop = {"boss": s.get("npc_name"), "npc_id": s.get("npc") or None,
-                        **({"datamined": True} if s.get("datamined") else {}),
+                        **({"uncertain": _basis(s)["basis"]} if s.get("uncertain") else {}),
+                        **({"source": "Polestar's Codex"} if s.get("rate_from") == "codex" else {}),
                         "chance_pct": s.get("pct"), **({"kills": s["kills"]} if s.get("kills") else {}),
                         "wing": (_wing_area(a, s.get("npc")) or {}).get("name") or s.get("zone_name") or a.get("name")}
                 if summon:

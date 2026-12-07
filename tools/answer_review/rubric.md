@@ -78,7 +78,7 @@ that an answer is right, because the answer was built from it."
 
 That gives the tiers:
 
-- `forever`: a page under Wowhead's `/forever/` (and still there after redirects), foreverdb.net, an
+- `forever`: the client tables (wago.tools at a 1.60 build), foreverdb.net, an
   official Blizzard post about Forever, the client tables. Counts fully.
 - `classic_only`: a Classic-era page or guide. Counts as `supported` only when the delta sheet has nothing
   on that subject, and the report shows these apart as weak. When the delta sheet has an entry on the
@@ -94,9 +94,7 @@ Checked today with curl and a generic user agent, from this machine:
 
 | Target | Result |
 |---|---|
-| `www.wowhead.com/forever/item=<id>`, `/spell=<id>` (the shape of the tools' `wowhead` links, `wowstats/links.py:3-11`) | 403 |
-| `nether.wowhead.com/forever/tooltip/{item,spell,quest,npc}/<id>` | 200, JSON with the name and the tooltip HTML |
-| a `www.wowhead.com/forever/guide/...` URL | 200, but the page served was a retail guide (its title named another expansion). A judge must read the final URL and title |
+| `www.wowhead.com`, `nether.wowhead.com` | never fetched: Wowhead's terms (the ZAM EULA, 14 May 2025) forbid crawlers, data mining and automated access, and claim the site's data. The tools' `wowhead` links are ids for the player, not sources |
 | `foreverdb.net/item/<id>`, `/quest/<id>` | 200, about 50 kB of HTML |
 | `warcraft.wiki.gg` | 200 |
 | `wago.tools` (client tables) | 200 |
@@ -104,8 +102,9 @@ Checked today with curl and a generic user agent, from this machine:
 | `www.icy-veins.com` | 403 |
 
 An agent's web tool goes out from another network and may get other answers, so each judge starts with a
-five-URL reachability probe and reports it. Fallback order for a game object: the Wowhead Forever tooltip
-JSON for the id in the `wowhead` link; the foreverdb.net page for the same id; the KB record's own source;
+five-URL reachability probe and reports it. Fallback order for a game object: the client table row on
+wago.tools for the id in the `wowhead` link (Item, ItemSparse, Spell, Creature, QuestV2 at a 1.60 build); the
+foreverdb.net page for the same id; an official Blizzard post; the KB record's own source;
 the repo's shipped game data (`data/forever-reference.json`, `data/gear-reference.json`,
 `data/game-items.json`), which is Forever-specific but is the same data the tools read, so it catches a
 misquote and not a data error; a Classic page (weak); a search snippet with its URL (weak). After that:
