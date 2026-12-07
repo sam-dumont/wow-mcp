@@ -147,8 +147,13 @@ OTHER_TIME = (("profession", "profession_s"), ("town", "town_s"), ("afk", "activ
 
 
 def leveling_time(ask, lvls: list[int]) -> dict[int, dict]:
-    """Per finished level of `lvls` the Recorder saw: its XP (level_read_xp)
-    and seconds by what they went to (time_split's keys, plus `played`).
+    """Per finished level of `lvls` the Recorder saw: its XP (xp_gained, the
+    bar's gains at the level) and seconds by what they went to (time_split's
+    keys, plus `played`). The XP and the time cover one window, the level
+    from ding to ding: the part of the bar filled between the last reading
+    and the ding out of the level (the ding reading's at_ding row) was earned
+    in that level's minutes, so it counts; leaving it out read 22,614 XP/h
+    instead of 23,314 on the owner's levels 46-48.
     The leveling clock pairs the Recorder's XP readings with its minutes, so
     a level is here only when the bar was read on both sides of both its
     dings (its gains hold the level's XP whole) and the played time the
@@ -161,15 +166,15 @@ def leveling_time(ask, lvls: list[int]) -> dict[int, dict]:
         metrics=["ding_reads"], group_by=["level"],
         where=[{"dimension": "level", "op": "in", "values": sorted({*lvls, *(lv - 1 for lv in lvls)})}])}
     lv_rows = {r["level"]: r for r in ask(metrics=["played_s", "recorder_missed_s"], group_by=["level"], where=window)}
-    act = {r["level"]: r for r in ask(metrics=["level_read_xp", "leveling_s", "flight_s", "recorded_s",
+    act = {r["level"]: r for r in ask(metrics=["xp_gained", "leveling_s", "flight_s", "recorded_s",
                                                *(m for _, m in OTHER_TIME)], group_by=["level"], where=window)}
     out = {}
     for lv in lvls:
         a, p = act.get(lv) or {}, lv_rows.get(lv) or {}
         gap, played = p.get("recorder_missed_s"), p.get("played_s")
-        if not (reads.get(lv) and reads.get(lv - 1)) or gap is None or not played or not a.get("level_read_xp"):
+        if not (reads.get(lv) and reads.get(lv - 1)) or gap is None or not played or not a.get("xp_gained"):
             continue
-        out[lv] = {"xp": a["level_read_xp"], "played": played, "leveling": (a.get("leveling_s") or 0) + gap,
+        out[lv] = {"xp": a["xp_gained"], "played": played, "leveling": (a.get("leveling_s") or 0) + gap,
                    "flight": a.get("flight_s") or 0, **{k: a.get(m) or 0 for k, m in OTHER_TIME},
                    "unrecorded": max(0.0, played - (a.get("recorded_s") or 0) - gap)}
     return out
@@ -203,9 +208,25 @@ def pace(ask, levels: dict | None = None) -> dict | None:
     if rate:
         tot = {k: sum(r[k] for r in rows.values()) for k in ("leveling", "flight", *(k for k, _ in OTHER_TIME),
                                                               "unrecorded", "played")}
-        out.update(basis="leveling", xp_per_hour=rate, leveling_share=round(tot["leveling"] / tot["played"], 3),
-                   time_split={k: round(v) for k, v in tot.items() if k != "played"})
+        xp = sum(r["xp"] for r in rows.values())
+        # The played rate on the same XP (the bar's), so the two differ by
+        # the time alone; level_s: a level's average of each, the Pace tile's.
+        out.update(basis="leveling", xp_per_hour=rate, per_played_hour=xp / (tot["played"] / 3600),
+                   leveling_share=round(tot["leveling"] / tot["played"], 3),
+                   time_split={k: round(v) for k, v in tot.items() if k != "played"},
+                   level_s={k: round(v / len(done)) for k, v in tot.items()})
     return out
+
+
+def pace_level(pc: dict | None) -> dict | None:
+    """A level's average over the pace's levels, as the Pace tile and
+    character_summary say it: leveling_s and played_s, and the hours a level
+    of professions, town, AFK and unrecorded play. None on the played basis."""
+    if not pc or pc.get("basis") != "leveling":
+        return None
+    ls = pc["level_s"]
+    return {"levels": len(pc["levels"]), "leveling_s": ls["leveling"], "played_s": ls["played"],
+            **{k: round(ls[k] / 3600, 1) for k in ("profession", "town", "afk", "unrecorded")}}
 
 
 def pace_xp_per_hour(ask, levels: dict | None = None) -> float | None:
@@ -410,8 +431,9 @@ def header(n: dict) -> dict:
     return {"splits_played_s": None if t.get("played_s") is None else int(t["played_s"]),
             "avg_level_s": None if n["avg_level_s"] is None else int(n["avg_level_s"]),
             "avg_levels": n["avg_levels"], "xp_per_hour": whole((n.get("pace") or {}).get("xp_per_hour")),
-            # Where the rest of /played went over those levels (pace): the tile's line under the pace.
-            "pace_split": split_hours((n.get("pace") or {}).get("time_split")),
+            # The Pace tile: a level's leveling time and played time over the
+            # pace's levels, and what the rest went to (hours a level).
+            "pace_level": pace_level(n.get("pace")),
             "in_level_s": n["in_level_s"],
             # The kills and quests with their population named (climb): never one bare total.
             "counts": n["counts"]}

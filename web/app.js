@@ -44,13 +44,14 @@ function append(el, kids) {
 
 const nf = new Intl.NumberFormat('en-GB');
 const fmtNum = (n) => (n === null || n === undefined ? '?' : nf.format(Math.round(n)));
-// The time over the pace's levels that wasn't leveling (professions, town,
-// AFK), said apart from the pace: "+ 2.1 h professions, 1.4 h town over those levels".
-function paceSplit(sp) {
-  if (!sp) return null;
-  const parts = [['profession', 'professions'], ['town', 'town'], ['afk', 'AFK']]
-    .filter(([k]) => sp[k] >= 0.1).map(([k, w]) => `${sp[k]} h ${w}`);
-  return parts.length ? h('span', { class: 'sub', text: `+ ${parts.join(', ')} over those levels` }) : null;
+// The Pace tile on the leveling clock (header.pace_level): a level's leveling
+// time, then its played time with what the rest went to, so it reads one pace
+// with Next level's: "2h 05m played, incl. 0.2 h professions, 0.1 h town".
+function paceLevel(pl) {
+  const rest = [['profession', 'professions'], ['town', 'town'], ['afk', 'AFK']]
+    .filter(([k]) => pl[k] >= 0.1).map(([k, w]) => `${pl[k]} h ${w}`);
+  return [h('span', { class: 'sub', text: pl.levels > 1 ? `a level leveling, over the last ${pl.levels}` : 'leveling, the one finished level' }),
+    h('span', { class: 'sub', text: `${dur(pl.played_s)} played${rest.length ? ', incl. ' + rest.join(', ') : ''}` })];
 }
 
 function fmtK(n) {
@@ -737,12 +738,12 @@ function renderHero(d, hero = $('#hero')) {
       h('dd', {}, hd.time_in_level_s !== null ? dur(hd.time_in_level_s) : 'not yet',
         h('span', { class: 'sub', text: hd.time_in_level_s !== null ? 'played, offline time not counted' : 'no split for this level yet' }))),
     h('div', {}, h('dt', { text: 'Pace' }),
+      hd.pace_level ? h('dd', {}, dur(hd.pace_level.leveling_s), ...paceLevel(hd.pace_level)) :
       h('dd', {}, hd.avg_level_s ? dur(hd.avg_level_s) : 'not yet',
         h('span', { class: 'sub', text: hd.avg_level_s ? (hd.avg_levels > 1 ? `a level, over the last ${hd.avg_levels}` : 'for the one finished level') : 'needs a finished level' }))),
     !hd.at_level_cap && h('div', {}, h('dt', { text: 'Next level' }),
       h('dd', {}, hd.eta_s ? 'in ' + dur(hd.eta_s) : 'not yet',
-        h('span', { class: 'sub', text: hd.xp_per_hour ? `at ${fmtK(hd.xp_per_hour)} XP an hour${hd.pace_split ? ' leveling' : ''}` : 'needs XP and a pace' }),
-        paceSplit(hd.pace_split))));
+        h('span', { class: 'sub', text: hd.xp_per_hour ? `at ${fmtK(hd.xp_per_hour)} XP an hour${hd.pace_level ? ' leveling' : ''}` : 'needs XP and a pace' }))));
 
   fill_(hero,
     h('div', { class: 'ident' },

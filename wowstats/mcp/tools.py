@@ -489,11 +489,15 @@ def t_character_summary(ctx: Ctx, args: dict) -> dict:
         "played_tracked": dur(tracked),
         "avg_last_5_levels": dur(avg5),
         "xp_per_hour_last_3_levels": xph, "eta_next_level": dur(eta),
-        # Leveling time only (flights in); per_played_hour counts all of /played,
-        # split_h says where the rest went (hours) over those levels.
+        # The page's Pace and Next level tiles, one pace: XP per hour of
+        # leveling (flights in), per_played_hour on the same XP over all of
+        # /played; a_level: a level's leveling and played time over those
+        # levels and the hours a level that weren't leveling.
         "pace": {"of": "leveling" if pc.get("basis") == "leveling" else "played",
                  "per_played_hour": pages.whole(pc.get("per_played_hour")),
-                 "split_h": pages.split_hours(pc.get("time_split"))} if xph else None,
+                 **({"a_level": {"leveling": dur(pl["leveling_s"]), "played": dur(pl["played_s"]),
+                                 **{k: pl[k] for k in ("profession", "town", "afk", "unrecorded") if pl[k]}},
+                     "levels": pl["levels"]} if (pl := pages.pace_level(pc)) else {})} if xph else None,
         # The kills and quests in named populations (pages.climb, the page's
         # own): completed_levels (Polestar's splits; the Recorder's records
         # for a level without one), current_level so far, and
@@ -591,6 +595,7 @@ def t_levels(ctx: Ctx, args: dict) -> dict:
             if not a:
                 continue
             row["xp_per_leveling_hour"] = round(pages.leveling_rate([a]))
+            row["leveling"] = dur(a["leveling"])
             other = {k: round(a[k] / 3600, 1) for k in ("profession", "town", "afk", "unrecorded")}
             if any(other.values()):
                 row["other_h"] = {k: v for k, v in other.items() if v}
@@ -612,9 +617,9 @@ def t_levels(ctx: Ctx, args: dict) -> dict:
     return out
 
 
-PACE_NOTE = ("xp_per_hour is over all /played; xp_per_leveling_hour over leveling time only (fights, quests, "
-             "moving, dungeons, flights): the pace the tile and the plans use. other_h: the level's hours that "
-             "weren't leveling (professions, town, AFK, /played the Recorder didn't see).")
+PACE_NOTE = ("dur and xp_per_hour are over all /played; leveling and xp_per_leveling_hour over leveling time only "
+             "(fights, quests, moving, dungeons, flights): the pace the page and the plans use. other_h: the "
+             "level's hours that weren't leveling (professions, town, AFK, /played the Recorder didn't see).")
 
 
 GOLD_NOTE = ("gold: the purse per level in copper, from the Recorder's purse readings (logout or /reload): net, "

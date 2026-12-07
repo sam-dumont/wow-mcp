@@ -4,8 +4,8 @@ The headline pace is XP per hour of leveling, flights in (owner, 2026-12-07:
 "We count fly"); profession training and crafting, town (trainer, vendor, a
 capital city), AFK and the /played the Recorder never saw are their own
 categories with their own hours, never in the pace. On the owner's levels
-46-48 that read 22,614 XP/h against the 16,704 XP/h over /played that had
-an evening of training professions in it.
+46-48: 23,314 XP/h against 16,709 XP/h over /played on the same XP, an
+evening of profession training in the /played.
 
 Each minute of the clock with at least one Recorder record is one row, put
 in the first class that holds, in this order:

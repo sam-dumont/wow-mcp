@@ -1389,11 +1389,6 @@ xp:
       description: "XP the bar gained between two readings, every source together (kills, quests, discovery, rested bonus)."
       metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: xp,
                  caveats: "Read every 5 minutes: the XP of the last minutes before a logout counts at the next reading. By guide and step: the reading's own interval, so XP made just before a step change can land on the next step."}
-    level_read_xp:
-      expr: _.xp_gained.sum(where=_.at_ding == 0).fill_null(0)
-      description: "XP the bar's readings gained at the level: xp_gained less the rest of the old bar a reading across a ding filled. The leveling pace's XP (xp_per_leveling_hour)."
-      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: xp,
-                 caveats: "Leaves out the last stretch of a level the reading after its ding shows (1-3% of a level's XP on the owner's data)."}
     ding_reads:
       expr: _.at_ding.sum().fill_null(0)
       description: "Readings across a ding out of the level: 1 when the Recorder read the bar on both sides of it, so the bar's gains at the level hold its XP to the end."
@@ -3695,11 +3690,11 @@ cross_model_metrics:
                eligibility: {where: {xp_sources: "_.session_id.notnull()", timeline: "_.session_id.notnull()"},
                  means: "Inside a login span the Recorder saw, on both sides."}}
   xp_per_leveling_hour:
-    expr: level_read_xp / (leveling_s / 3600)
-    description: "The leveling pace: XP per hour of leveling (fights, quests, moving, instances, flights), level_read_xp (xp) over leveling_s (activity). Professions, town, AFK and unrecorded time are left out, each its own time."
+    expr: xp_gained / (leveling_s / 3600)
+    description: "The leveling pace: XP per hour of leveling (fights, quests, moving, instances, flights), xp_gained (xp) over leveling_s (activity): both from ding to ding, the bar's last stretch before a ding in it. Professions, town, AFK and unrecorded time are left out, each its own time."
     dimensions: [level, session_id, hour, character, class, week, time]
     metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: [event, interval_start], evidence_basis: reconstructed, unit: xp/hour,
-               caveats: "The owner's levels 46-48: 22,614 here against 16,704 XP per played hour (xp_per_hour), the difference professions (2.1 h), town (1.4 h), AFK (0.5 h) and unrecorded time (2.6 h). NULL without leveling time.",
+               caveats: "The owner's levels 46-48: 23,314 here (27,314 without flights) against 16,709 XP per played hour on the same XP, the difference professions (2.1 h), town (1.4 h), AFK (0.5 h) and unrecorded time (2.6 h). NULL without leveling time.",
                eligibility: {where: {xp: "_.xp_gained.notnull()", activity: "_.dur_s.notnull()"},
                  means: "XP readings with a change, and every recorded minute."}}
   xp_per_active_hour:
@@ -3758,7 +3753,7 @@ views:
               gold_spent_copper, gold_income_copper, gold_quest_copper,
               gold_income_per_online_hour, gold_first_t, gold_last_t,
               looted_items, gear_changes, rested_used_xp, rested_kill_xp, rested_per_kill_xp,
-              recorded_s, leveling_s, flight_s, profession_s, town_s, activity_afk_s, level_read_xp,
+              recorded_s, leveling_s, flight_s, profession_s, town_s, activity_afk_s,
               xp_per_leveling_hour]
   per_session:
     entity: session_id

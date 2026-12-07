@@ -42,7 +42,7 @@ LEVELS = {
 }
 KIND = {"questing": ("accept", {"quest_id": 1}), "town": ("vendor", {}), "profession": ("craft", {}),
         "move": ("pos", {"x": 0.5, "y": 0.5, "speed": 7}), "combat": ("kill", {"npc_id": 1})}
-LEFT = 100  # each level ends with this much of its bar unread: the ding reading fills it
+LEFT = 100  # each level ends with this much of its bar unread: the reading after the ding fills it
 
 
 def history() -> tuple[list[dict], dict[int, dict]]:
@@ -71,9 +71,10 @@ def history() -> tuple[list[dict], dict[int, dict]]:
         nxt = LEVELS.get(lv + 1, (5000, []))[0]
         rows += [rec(ding, "level", level=lv + 1), split(ding, lv, (m - start) * 60, xp_max),
                  rec(ding + 1, "xp", xp=50, xp_max=nxt)]
-        # The bar's gains read at the level: 50 after the ding into it, then
-        # the fights' steps; the rest of the bar (to the ding) is left out.
-        want[lv] = {"xp": 50 + step * combat_minutes if lv > 9 else step * combat_minutes, **minutes}
+        # The bar's gains at the level: 50 after the ding into it, the fights'
+        # steps, and the rest of the bar to the ding (earned in the level's
+        # minutes, read on the reading after it): the whole level's XP.
+        want[lv] = {"xp": xp_max, **minutes}
     # Level 13 in play: a few fights.
     for _ in range(3):
         rows.append(rec(m * 60 + 1, "kill", npc_id=1))
@@ -130,6 +131,20 @@ def test_the_pace_is_xp_over_leveling_time_with_the_rest_apart(built):
     assert split["unrecorded"] == 4 * 60
     assert sum(split[k] for k in ("leveling", "profession", "town", "afk", "unrecorded")) == played
     assert pc["leveling_share"] == round(lev / played, 3)
+    # The Pace tile: a level's leveling and played time, the rest in hours a level.
+    pl = pages.pace_level(pc)
+    assert (pl["levels"], pl["leveling_s"], pl["played_s"]) == (3, round(lev / 3), round(played / 3))
+    assert (pl["profession"], pl["town"]) == (round(25 * 60 / 3 / 3600, 1), round(11 * 60 / 3 / 3600, 1))
+
+
+def test_the_last_stretch_before_a_ding_counts_in_the_level():
+    """XP and time cover one window, ding to ding: the bar filled between the
+    last reading and the ding was earned in the level's counted minutes, so
+    the pace counts it (leaving it out read 22,614 for 23,314 on real data)."""
+    rows, want = history()
+    db = prep.build(rows, CHAR)
+    got = dict(db.execute("SELECT level, SUM(xp_gained) FROM xp WHERE level BETWEEN 10 AND 12 GROUP BY level"))
+    assert got == {lv: LEVELS[lv][0] for lv in (10, 11, 12)} == {lv: want[lv]["xp"] for lv in (10, 11, 12)}
 
 
 def test_without_the_recorder_on_the_levels_the_pace_is_the_played_one(built):

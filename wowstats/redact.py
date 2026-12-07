@@ -346,8 +346,8 @@ HEADER_Z = _keys("char", "name", "full_name", "race", "class", "faction", "guild
                  "time_in_level_s", "played_s", "played_total_s", "played_total_from",
                  "played_total_at", "first_partial", "first_level", "avg_level_s", "avg_levels", "xp_per_hour",
                  "eta_s", "polestar", "sources", "money_copper", "money_at") | {
-    # Where /played went over the pace's levels (wowstats.analysis.pages.pace), hours.
-    "pace_split": _keys("leveling", "flight", "profession", "town", "afk", "unrecorded"),
+    # A level over the pace's levels (wowstats.analysis.pages.pace_level).
+    "pace_level": _keys("levels", "leveling_s", "played_s", "profession", "town", "afk", "unrecorded"),
     # The climb's kills and quests in their populations (wowstats.analysis.pages.climb).
     "counts": {"completed_levels": _keys("from_level", "to_level", "kills", "quests"),
                "current_level": _keys("level", "kills", "quests"),
