@@ -9,11 +9,11 @@
     "preview": "astro preview"
   },
   "dependencies": {
-    "@astrojs/starlight": "0.43.1",
+    "@astrojs/starlight": "0.43.2",
     "@mermaid-js/layout-elk": "1.0.2",
     "astro": "7.4.13",
     "github-slugger": "2.0.0",
-    "mermaid": "12.3.0",
-    "sharp": "0.35.5"
+    "mermaid": "12.4.0",
+    "sharp": "0.35.6"
   }
 }
