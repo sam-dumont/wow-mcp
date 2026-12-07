@@ -1,6 +1,7 @@
 """Typed game rules extracted only from accepted statements about official changes."""
 import math
 import re
+import sys
 from datetime import date
 
 # The number is in the source's units. Percentage changes are relative to the named
@@ -20,12 +21,17 @@ PROMPT = (" For an explicit official change to a numeric rule, set mechanic to i
           "new value and effective to the date of that change. A multiplier is relative to Classic and must have "
           "an explicit baseline. For anything else use an empty mechanic and effective, and amount 0. Fields: "
           + ", ".join(f"{key} ({meaning})" for key, meaning in FIELDS.items()))
-PROPERTIES = {"mechanic": {"type": "string", "enum": ["", *FIELDS]}, "amount": {"type": "number"},
+# A string, not an enum of FIELDS: the field names are in PROMPT and attach() checks them (an enum grew the
+# grammar the API compiles; tools/kb/researchfacts.PROPERTIES says why).
+PROPERTIES = {"mechanic": {"type": "string"}, "amount": {"type": "number"},
               "effective": {"type": "string"}}
 
 
 def attach(rec, proposal, evidence):
     key, amount = proposal.get("mechanic"), proposal.get("amount")
+    if key and key not in FIELDS:
+        print(f"mechanic {key!r} is not one of the fields ({', '.join(FIELDS)}): not taken", file=sys.stderr)
+        return
     if (key not in FIELDS or rec["source_type"] != "official" or rec["confidence"] != "high"
             or type(amount) not in (int, float) or not math.isfinite(amount) or amount <= 0):
         return
