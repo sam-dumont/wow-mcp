@@ -556,7 +556,8 @@ def consequence(r: dict, w: dict, build: dict | None = None, spells: set[str] | 
 def row(r: dict, today: date | None = None, w: dict | None = None, build: dict | None = None) -> dict:
     """A record as an answer shows it: short. A coming one says its day in
     words (`when`). With the character (`w`): `do`, what the change asks of it."""
-    out = {"date": r["date"], "effect": r["effect"]}
+    # Its mechanic (MECHANICS): a lane of the analysis keeps the changes on the mechanics its question turns on.
+    out = {"date": r["date"], "effect": r["effect"], "mechanic": r["mechanic"]}
     if r["date"] > _today(today):
         out["when"] = when(r["date"], today)
     if r.get("old") and r.get("new"):

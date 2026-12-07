@@ -349,6 +349,21 @@ def test_a_lane_of_its_own_fits_the_budget_with_the_rules_for_every_class(demo):
     assert max(sizes.values()) <= LANE_MAX, sorted(sizes.items(), key=lambda kv: -kv[1])[:5]
 
 
+def test_a_lane_carries_the_changes_on_its_own_mechanics():
+    """A lane keeps the balance changes on the mechanics its question turns
+    on and counts the others (the synthesis applies them): Alterac Valley's
+    Honor is not the kill_speed lane's."""
+    block = {"for": {"class": "DRUID"},
+             "rules": [{"date": "2026-12-01", "effect": "Moonfire hits harder.", "mechanic": "damage"}],
+             "coming": [{"date": "2026-12-09", "when": "in 2 days", "effect": "AV gives less Honor.",
+                         "mechanic": "honor", "mode": "pvp"}]}
+    assert drive.lane_rules(block, "kill_speed") == {
+        "for": {"class": "DRUID"}, "rules": [{"date": "2026-12-01", "effects": ["Moonfire hits harder."]}],
+        "not_here": {"honor": 1}}
+    assert drive.lane_rules(block, "dungeons")["coming"] == [{"when": "in 2 days", "pvp_only": ["AV gives less Honor."]}]
+    assert set(drive.LANE_MECHANICS) == set(lanes.LANE_IDS)
+
+
 @pytest.mark.parametrize("scenario", sorted(D.SHORT_SCENARIOS))
 def test_every_degraded_scenario_computes_every_lane(scenario):
     """The degraded scenarios on the short history (about a second each):
