@@ -561,6 +561,8 @@ def world_state(db, layer, ro) -> dict:
 
 
 def rules_in_force(db, level: int | None) -> dict | None:
+    """The balance changes in force that are the character's own (wowstats.balance.block): its class, the spec
+    and talents the prepared data reads now (talent_build), the spells its trainer has taught by its level."""
     from wowstats import balance
     from wowstats.plan import facts
 
@@ -568,7 +570,33 @@ def rules_in_force(db, level: int | None) -> dict | None:
         cls = facts.header(db).get("class")  # the build's own header, as the layer's class column reads it
     except Exception:  # noqa: BLE001 - a workspace without its meta table: no class, the changes for everyone
         cls = None
-    return balance.block(cls, None, level)
+    spec, build = talent_build(db, cls)
+    return balance.block(cls, spec, level, build=build)
+
+
+def talent_build(db, cls) -> tuple[str | None, dict | None]:
+    """The spec and the talents the newest build read says (state_now: talent_spec, talent), the talents as
+    balance.build_of gives them: {name: (rank, max)} over every talent of the class, 0 where it has none.
+    (None, None) when no source read a build: the rules then keep every talent's change of the class."""
+    from wowstats import balance, classguide
+
+    token = balance.who(cls)["class"] if cls else None
+    if not token:
+        return None, None
+    try:
+        spec = db.execute("SELECT value_label FROM state_now WHERE kind = 'talent_spec' AND newest = 1 "
+                          "ORDER BY last_read_t DESC LIMIT 1").fetchone()
+        ranks = db.execute("SELECT key_label, value FROM state_now WHERE kind = 'talent' AND newest = 1 "
+                           "ORDER BY last_read_t").fetchall()
+    except Exception:  # noqa: BLE001 - a workspace without the state tables: no build read
+        return None, None
+    talents = ((classguide.reference().get("classes") or {}).get(token) or {}).get("talents") or {}
+    build = {n: (0, int(t["max"])) for n, t in talents.items() if isinstance(t.get("max"), int)}
+    for name, rank in ranks:
+        if name in build and str(rank or "").isdigit():
+            build[name] = (int(rank), build[name][1])
+    got = any(r for r, _ in build.values())
+    return (spec[0] if spec and spec[0] else None), (build if got else None)
 
 
 def digest(p: dict) -> str:

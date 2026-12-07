@@ -663,10 +663,16 @@ def t_whats_new(ctx: T.Ctx, args: dict) -> dict:
     still = [one(f) for f in fs if (f.get("first_seen") or "") < since <=
              (f.get("last_confirmed") or "")]
     dropped = [d for r in s.get("runs") or [] if (r.get("at") or "") >= since for d in r.get("dropped") or []]
+    # Balance changes a newer one replaced in the window (wowstats.balance.history): what stopped being a rule.
+    from wowstats import balance
+
+    ended = [{"effect": r["effect"], "from": r["date"], "until": r["valid_until"], "source": r["source_url"]}
+             for r in balance.history() if str(r.get("valid_until") or "") >= since[:10]]
     # as_of: the newest event the last run's build read; absent on a state
     # kept before it was recorded (never guessed).
     return {**({"as_of": s["as_of"]} if s.get("as_of") else {}), "since": since, "new": new,
             "confirmed_again": still[:10], "dropped": dropped[:10],
+            **({"rules_ended": ended} if ended else {}),
             # Held lines (on findings to revalidate) apart: analysis.standing.
             "nudges": (lines := analysis.standing(s, route))["nudges"], "on_hold": lines["on_hold"],
             **({"current_route": routeadvice.current(route)} if route else {}),

@@ -13,7 +13,14 @@ a one-line effect. Code keeps it only when (attach):
 - every number in `old` and `new` is in the source text the model read (no number of its own);
 - the effect is short and doesn't copy the source (wowstats.analysis.verbatim).
 
-lifecycle.py folds it into data/kb/balance.json (promote): one record per change, its classes and
+lifecycle.py folds it into data/kb/balance.json (promote) as a dated fact row (wowstats.balance): its
+subject resolved by code from the change's own fields (balance.resolve: the talent or spell its effect names,
+else its spec or class, else a dungeon or a system), its attribute from the mechanic and whether the notes give
+a value, valid_from the day it took effect, its quote the statement's (the page's own words the pass already
+checked). A row is closed only by a newer one: when the statement `supersedes` the statement an open row was
+written from, that row gets valid_until and moves to data/kb/balance-history.json; nothing else closes one (the
+KB-as-facts pilot's inferred closing made 7 of its 10 errors). A new row on the subject, attribute and
+applies_to of an open one, naming none, is refused and listed: one open row per key. One row per change, its classes and
 spec the statement's (or, for a statement with no class, the class its topic names: "Hunter: Volley";
 a record with no class applies to every class, so a hunter change without one sat in every class's
 brief), its levels the model's or, for a statement about one dungeon, that dungeon's (a level-46
@@ -154,19 +161,31 @@ def _dungeon_levels(s: dict) -> list[int] | None:
     return [int(lv[0]), int(lv[1])]
 
 
+def _quote(s: dict) -> str | None:
+    """The statement's quote: the page's own words the pass checked against the page (refresh.quoted_in)."""
+    for src in s.get("sources") or []:
+        if isinstance(src, dict) and str(src.get("quote") or "").strip():
+            return " ".join(str(src["quote"]).split())
+    return None
+
+
 def record(s: dict) -> dict | None:
-    """A statement carrying `balance` as a data/kb/balance.json record."""
+    """A statement carrying `balance` as a data/kb/balance.json fact row."""
     b = s.get("balance")
     if not isinstance(b, dict):
         return None
     cls = balance.who(s.get("class") or _topic_class(s.get("topic")))["class"]
     spec = balance.who(cls, s.get("spec"))["spec"] if cls else None
     key = re.sub(r"[^a-z0-9]+", "-", str(s.get("id") or "").lower()).strip("-")
-    return {"id": f"balance:{b['effective']}:{key}", "date": b["effective"],
-            "classes": [cls] if cls else [], "specs": [spec] if spec else [],
-            "levels": b.get("levels") or (None if cls else _dungeon_levels(s)),
-            "modes": b["modes"], "mechanic": b["mechanic"], "old": b.get("old"), "new": b.get("new"),
-            "effect": b["effect"], "statement": s.get("id"),
+    classes, specs = [cls] if cls else [], [spec] if spec else []
+    subject, also = balance.resolve(classes, specs, b["effect"], b["mechanic"])
+    return {"id": f"balance:{b['effective']}:{key}", "subject": subject, **({"also": also} if also else {}),
+            "attribute": balance.attribute_of(b["mechanic"], b.get("old"), b.get("new")),
+            "applies_to": {"classes": classes, "specs": specs,
+                           "levels": b.get("levels") or (None if cls else _dungeon_levels(s)), "modes": b["modes"]},
+            "valid_from": b["effective"], "valid_until": None, "mechanic": b["mechanic"], "old": b.get("old"),
+            "new": b.get("new"), **({"unit": u} if (u := balance.unit_of(b.get("new"))) else {}),
+            "effect": b["effect"], "quote": _quote(s), "statement": s.get("id"),
             **{k: s[k] for k in ("source_url", "source_type", "confidence", "scope", "last_verified") if k in s}}
 
 
@@ -203,15 +222,37 @@ def same_change(a: dict, b: dict) -> bool:
     return bool(_names(a.get("effect") or "") & _names(b.get("effect") or ""))
 
 
-def promote(doc: dict, s: dict) -> bool:
-    """Fold a statement's balance change into data/kb/balance.json's
-    records, newest first; the same change twice (same_change) is one record."""
+def promote(doc: dict, s: dict, history: dict | None = None, closed: list | None = None,
+            refused: list | None = None) -> bool:
+    """Fold a statement's balance change into data/kb/balance.json's open
+    rows, newest first; the same change twice (same_change) is one row. When
+    the statement `supersedes` the statement an open row came from, that row
+    closes (valid_until: the new row's valid_from) and moves to `history`
+    (data/kb/balance-history.json), its id in `closed`. A row with no quote,
+    or on the key of an open row it doesn't supersede, is not added (the
+    second listed in `refused`)."""
     r = record(s)
-    if r is None:
+    if r is None or not r.get("quote"):
         return False
     rows = doc.setdefault("records", [])
-    if any(same_change(x, r) for x in rows):
+    if any(same_change(balance.view(x), balance.view(r)) for x in rows):
         return False
+    old = s.get("supersedes")
+    gone = next((x for x in rows if old and x.get("statement") == old), None) if history is not None else None
+    if gone is not None:
+        r["supersedes"] = gone["id"]
+    clash = next((x for x in rows if x is not gone and balance.key_of(x) == balance.key_of(r)), None)
+    if clash is not None:
+        if refused is not None:
+            refused.append(f"balance {r['id']}: {r['subject']} {r['attribute']} already has an open row "
+                           f"({clash['id']}) the change doesn't supersede; add it by hand with `supersedes`")
+        return False
+    if gone is not None:
+        rows.remove(gone)
+        hist = history.setdefault("records", [])
+        hist.insert(0, {**gone, "valid_until": r["valid_from"]})
+        if closed is not None:
+            closed.append(gone["id"])
     rows.append(r)
-    rows.sort(key=lambda x: (str(x.get("date")), str(x.get("id"))), reverse=True)
+    rows.sort(key=lambda x: (str(x.get("valid_from")), str(x.get("id"))), reverse=True)
     return True
