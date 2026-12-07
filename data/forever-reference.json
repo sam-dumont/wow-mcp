@@ -121416,13 +121416,6 @@
    0,
    null
   ],
-  "978": [
-   "Kurzen Subchief",
-   35,
-   38,
-   0,
-   null
-  ],
   "1007": [
    "Mosshide Gnoll",
    20,
@@ -122591,6 +122584,13 @@
    4,
    0,
    null
+  ],
+  "2020": [
+   "Bloodfeather Wind Witch",
+   9,
+   10,
+   0,
+   "Teldrassil"
   ],
   "2029": [
    "Timberling Mire Beast",
@@ -124916,13 +124916,6 @@
    2,
    null
   ],
-  "4440": [
-   "Razorfen Totemic",
-   29,
-   29,
-   1,
-   null
-  ],
   "4442": [
    "Razorfen Defender",
    27,
@@ -126022,13 +126015,6 @@
    2,
    null
   ],
-  "5843": [
-   "Slave Worker",
-   44,
-   47,
-   0,
-   null
-  ],
   "5844": [
    "Dark Iron Slaver",
    44,
@@ -126145,6 +126131,13 @@
    "Sentinel Amarassan",
    27,
    27,
+   2,
+   null
+  ],
+  "5930": [
+   "Sister Riven",
+   28,
+   28,
    2,
    null
   ],
@@ -127646,6 +127639,13 @@
    1,
    null
   ],
+  "8904": [
+   "Shadowforge Senator",
+   55,
+   56,
+   0,
+   null
+  ],
   "8905": [
    "Warbringer Construct",
    53,
@@ -128696,6 +128696,13 @@
    1,
    null
   ],
+  "10488": [
+   "Risen Construct",
+   58,
+   61,
+   1,
+   null
+  ],
   "10502": [
    "Lady Illucia Barov",
    60,
@@ -129465,20 +129472,6 @@
    62,
    1,
    null
-  ],
-  "11880": [
-   "Twilight Avenger",
-   57,
-   59,
-   0,
-   "Silithus"
-  ],
-  "11881": [
-   "Twilight Geolord",
-   58,
-   60,
-   0,
-   "Silithus"
   ],
   "11896": [
    "Borelgore",
