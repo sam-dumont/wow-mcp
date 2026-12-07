@@ -44,6 +44,12 @@ KIT_LACKS = (
 # item's frame keeps its slot glyph or the drawn "?", and a talent its letter.
 # Never a broken image or the game's question mark.
 ICON_LACKS = ("icon missing: ", 'icon "?": ', "talent letter: ")
+# The kit's own start: seeding the nine histories and building their 572
+# answers took 152 s on the Mac and 200 to 477 s on CI runners (Dec 2026).
+# It runs once per module, so it is timed here, not in the first test's
+# --timeout (pytest-timeout counts fixture setup by default: on a slow
+# runner the setup alone ate 477 of the 480 s, #626).
+SETUP_LIMIT = 900
 
 
 def kit_gaps(page) -> list[str]:
@@ -73,11 +79,12 @@ def get(url: str) -> bytes:
         return r.read()
 
 
-def until(proc, ready, log: Path) -> None:
-    """Poll `ready()` until it holds; the server dying fails at once, with
-    its log."""
+def until(proc, ready, log: Path, end: float) -> None:
+    """Poll `ready()` until it holds; the server dying, or `end`
+    (time.monotonic()) passing, fails at once, with its log."""
     while True:
         assert proc.poll() is None, log.read_text(errors="replace")[-3000:]
+        assert time.monotonic() < end, f"kit not ready in {SETUP_LIMIT} s\n" + log.read_text(errors="replace")[-3000:]
         with contextlib.suppress(OSError):
             if ready():
                 return
@@ -105,13 +112,14 @@ def base(tmp_path_factory):
            "HOME": str(home), "ANALYSIS_STATE_DIR": str(home / "analysis"), "MCP_STATE_DIR": ""}
     log = (home / "ui.log").open("wb")
     proc = subprocess.Popen([sys.executable, "-m", "wowstats", "ui"], env=env, stdout=log, stderr=subprocess.STDOUT)
+    end = time.monotonic() + SETUP_LIMIT
     try:
-        until(proc, lambda: bool(get(url + "/healthz")), home / "ui.log")
+        until(proc, lambda: bool(get(url + "/healthz")), home / "ui.log", end)
         r = subprocess.run([sys.executable, str(ROOT / "dev" / "seed.py"), "--ingest", url + "/ingest"],
                            capture_output=True, text=True, timeout=300, env={**os.environ, "INGEST_PASSWORD": PASSWORD})
         assert r.returncode == 0, r.stderr[-3000:]
-        until(proc, lambda: set_ready(url), home / "ui.log")
-        yield url
+        until(proc, lambda: set_ready(url), home / "ui.log", end)
+        yield url, home / "ui.log"
     finally:
         proc.terminate()
         proc.wait(30)
@@ -130,15 +138,24 @@ def browser(request):
         b.close()
 
 
+@pytest.mark.timeout(func_only=True)
 @pytest.mark.parametrize("width", WIDTHS)
 def test_local_demo_has_no_gap_but_what_the_kit_lacks(browser, base, width):
+    base, log = base
     ctx = browser.new_context(viewport={"width": width, "height": 844 if width < 600 else 900})
     page = ctx.new_page()
     errors: list[str] = []
+    console: list[str] = []
     page.on("pageerror", lambda e: None if "ResizeObserver loop" in str(e) else errors.append(str(e)))
+    page.on("console", lambda m: console.append(m.text) if m.type == "error" else None)
     page.goto(base + "/")
-    page.wait_for_selector(".tabs [role=tab]")
-    page.wait_for_selector("#char option:nth-child(9)", state="attached")
+    try:
+        # The set is built (set_ready): the list comes with the first answers.
+        page.wait_for_selector(".tabs [role=tab]", timeout=30_000)
+        page.wait_for_selector("#char option:nth-child(9)", state="attached", timeout=30_000)
+    except sync_api.TimeoutError:
+        pytest.fail(f"no 9 characters: page errors {errors}, console {console}\n"
+                    + log.read_text(errors="replace")[-3000:])
     assert page.locator("#char").input_value() == "Nibbet-Gearholt"
     assert page.locator("#char option").count() == 9
     settled(page, timeout=90)
