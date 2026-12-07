@@ -408,8 +408,6 @@ jobs:
           registry: dhi.io
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - name: TEMPORARY dhi.io runtime digest
-        run: docker buildx imagetools inspect dhi.io/python:3.14-debian13 | grep -E '^(Name|Digest)'
       - run: docker build -t wow-stats:ci .
       - name: The renderer image starts Chromium (read-only root, uid 10001)
         run: |
