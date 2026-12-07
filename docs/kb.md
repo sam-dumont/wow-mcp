@@ -1004,8 +1004,11 @@ A research lane's facts and notes are indexed one document each (`kb-fact`,
 The vectors are computed once per KB rebuild (`tools/kb/embed.py`, the
 `kb-embeddings` export, daily) into `data/kb-embeddings.bin`, about 3 MB,
 keyed by the text embedded (about 9 MB since the lanes became facts): a text already there keeps its vector and only
-new ones are embedded, so the file is the same bytes on any machine. A
-search embeds the query alone (about 2 ms) and fuses BM25's first 50 with the
+new ones are embedded, so the file is the same bytes on any machine. The
+refresh job's model modes (official, review, refresh, sweep: its `run` job)
+write KB text the daily export's inputs don't list, so that job runs the same
+`embed.py` on the pinned model before its commit; a watch run gets it from the
+daily rebuild. A search embeds the query alone (about 2 ms) and fuses BM25's first 50 with the
 50 closest documents by reciprocal rank (k=60); the exact-title row first and
 the kind tier stay as they were. A document edited since the last rebuild,
 a `kind` filter on a name-only kind, or a server without the model
