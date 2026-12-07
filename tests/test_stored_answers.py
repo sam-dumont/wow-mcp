@@ -348,3 +348,48 @@ def test_a_moving_window_dropping_a_row_builds_the_set_again(tmp_path, monkeypat
     app.prebuilt.check()
     app.prebuilt.until = time.time() - 1
     assert app.prebuilt.check() == "window"
+
+
+def test_a_build_past_the_copies_cap_builds_each_character_s_copy_once(tmp_path, monkeypatch):
+    """#615: the build walked every character once per pass (first tab, the
+    other tabs, the choices), so past the copies' cap each pass found the
+    first ones' copies evicted: 28 built for the demo's 8 characters, 4 kept.
+    Now groups of the cap go through every pass, one group after the other:
+    the characters' reads, run through a cache of the cap's size, miss once
+    per character."""
+    from collections import OrderedDict
+
+    from wowstats.analysis import copies
+
+    app, _ = app_on(tmp_path, monkeypatch)
+    roster = ["Newest-Gearholt", CHAR, "Older-Gearholt", "Oldest-Gearholt", "Last-Gearholt"]
+    monkeypatch.setattr(app.views, "chars", lambda: [{"char": n} for n in roster])
+    monkeypatch.setattr(app.settings, "default_char", CHAR)
+    monkeypatch.setattr(app, "mcp_context", None)
+    monkeypatch.setattr(copies, "cap", lambda *_: 2)
+    reads: list[str] = []
+
+    def reader(name):
+        def read(char=None, *a):
+            if char in roster:
+                reads.append(char)
+            return {"levels": [10, 11]} if name == "timeline" else {}
+        read.__name__ = name
+        return read
+
+    for name in ("api_chars", "market", "news", "prices", "api_char", "overview", "fights", "talents", "timeline",
+                 "api_journal", "plan", "facts", "dungeons", "loot", "people", "meta", "gear", "snapshot"):
+        monkeypatch.setattr(app, name, reader(name))
+    app.page_answers()
+    assert set(reads) == set(roster)
+    kept: OrderedDict = OrderedDict()
+    built = 0
+    for c in reads:
+        if c not in kept:
+            built += 1
+            kept[c] = True
+            if len(kept) > 2:
+                kept.popitem(last=False)
+        kept.move_to_end(c)
+    assert built == len(roster), f"{built} copy builds for {len(roster)} characters"
+    assert reads[0] == CHAR  # the default character's first tab still comes first

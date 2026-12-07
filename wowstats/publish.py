@@ -1233,6 +1233,11 @@ def after_pass() -> None:
 
 
 def main(argv: list[str]) -> int:
+    from wowstats.analysis import budget
+
+    # Two malloc arenas, before any thread (#540): the builds' thread pools
+    # (Views.pool) each got their own, and kept what was freed in them.
+    budget.cap_arenas(2)
     loop = "--loop" in argv
     force = "--force" in argv
     interval = int(os.environ.get("PUBLISH_INTERVAL", "600"))

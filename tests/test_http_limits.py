@@ -117,3 +117,32 @@ def test_a_client_gone_mid_answer_is_not_a_bug(monkeypatch, capsys):
     out, err = capsys.readouterr()
     assert "error on /healthz" not in out, out
     assert "Traceback" not in err and "Broken pipe" not in err, err
+
+
+def test_closing_waits_for_the_requests_in_flight(monkeypatch):
+    """#614: a closed server's handler still at work (a page's request the
+    browser left behind, in DuckDB) ran on as a daemon into interpreter exit,
+    where glibc aborted the run after its tests passed. server_close() now
+    returns once the handlers are through."""
+    from wowstats.analysis import pages
+
+    asked, through = threading.Event(), threading.Event()
+    real = pages.health
+
+    def health():
+        asked.set()
+        time.sleep(0.3)  # still working when the test closes the server
+        out = real()
+        through.set()
+        return out
+
+    monkeypatch.setattr(pages, "health", health)
+    s = ui_server()
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    c = socket.create_connection(s.server_address[:2])
+    c.sendall(b"GET /healthz HTTP/1.0\r\n\r\n")
+    assert asked.wait(5)
+    c.close()  # the browser is gone; its request is not
+    s.shutdown()
+    s.server_close()
+    assert through.is_set(), "server_close returned with a handler still running"

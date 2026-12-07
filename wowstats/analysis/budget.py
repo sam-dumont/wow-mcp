@@ -198,3 +198,24 @@ def trim() -> None:
     lib = _libc()
     if lib is not None:
         lib.malloc_trim(0)
+
+
+M_ARENA_MAX = -8  # glibc's mallopt parameter (malloc.h)
+
+
+def cap_arenas(n: int = 2) -> bool:
+    """At most `n` malloc arenas in this process (glibc's mallopt, what
+    MALLOC_ARENA_MAX does), before its threads start. glibc gives each thread
+    that meets a locked arena a new one, up to 8 per core of the host (not
+    of the container's CPU limit), and each keeps what was freed in it: on
+    `ui`, MALLOC_ARENA_MAX=2 took idle memory from 3.9 to 2.9 GiB (#538).
+    MALLOC_ARENA_MAX in the environment wins. True when set; a no-op
+    elsewhere (macOS)."""
+    import os
+
+    if str(os.environ.get("MALLOC_ARENA_MAX") or "").strip():
+        return False
+    lib = _libc()
+    if lib is None or not hasattr(lib, "mallopt"):
+        return False
+    return bool(lib.mallopt(M_ARENA_MAX, n))

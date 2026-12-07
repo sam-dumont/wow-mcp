@@ -72,7 +72,7 @@ def test_a_build_reads_the_scans_once_for_every_answer_and_variant(views, monkey
     assert len(reads) == 3
 
 
-def test_gear_inputs_are_worked_out_once_per_character_and_build(views, monkeypatch):
+def test_gear_inputs_are_worked_out_once_per_character_and_build(views, monkeypatch, tmp_path):
     worked = []
 
     def inputs(self, char):
@@ -85,8 +85,25 @@ def test_gear_inputs_are_worked_out_once_per_character_and_build(views, monkeypa
         views.gear_inputs("Bram-Normal")
     assert worked == [CHAR, "Bram-Normal"]
     assert all(g is got[0] for g in got)
-    views.gear_inputs(CHAR)  # a request after the build works it out again
+    # A request after the build (the MCP's `gear` with a spec, #615) starts
+    # from the build's, until an upload moves the events.
+    assert views.gear_inputs(CHAR) is got[0]
+    assert worked == [CHAR, "Bram-Normal"]
+    eventstore.changed(f"sqlite:{tmp_path}", 0)
+    views.gear_inputs(CHAR)
     assert worked == [CHAR, "Bram-Normal", CHAR]
+
+
+def test_a_gear_read_after_a_build_reads_the_saved_weights_and_toggle_now(monkeypatch):
+    """The build's inputs, with the PvP toggle and weights saved since."""
+    import wowstats.views as V
+
+    monkeypatch.setattr(Views, "_gear_inputs", lambda self, c: {"available": True, "sheet": {}, "pvp": False})
+    v = Views(store=object())
+    with v.build_scope():
+        v.gear_inputs(CHAR)
+    monkeypatch.setattr(V.gearmode, "pvp", lambda state, c: True)
+    assert v.gear_inputs(CHAR)["pvp"] is True
 
 
 def test_an_upload_during_the_build_reads_the_scans_again(views, monkeypatch, tmp_path):

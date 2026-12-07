@@ -158,6 +158,7 @@ The public site and the sealed `/zogzog/` site. [Share your page](../self-host/s
 |---|---|---|---|---|---|
 | `HELP_KEY_FILE` | publish | path | empty: no help page | `/data/help.key` | The friends' help page key (`/help/#<key>`), 43 base64url characters. Never made for you: no file, no page. |
 | `HELP_MCP_URL` | publish | URL | `MCP_PUBLIC_URL` | `https://wow.example.org/mcp` | The MCP address the help page shows. |
+| `MALLOC_ARENA_MAX` | publish | number, 1 or more | `2` in `publish` (set at its start); glibc's own elsewhere | `2` | How many memory arenas glibc keeps for the process. `publish` sets 2 at its start: each of its build threads otherwise got its own arena, which kept what was freed in it. Set it to override that. |
 | `PLAUSIBLE_API` | publish, ui | path | `/api/event` | `/api/event` | The event path on the site's own address. Route it to your Plausible. |
 | `PLAUSIBLE_DOMAIN` | publish, ui, compose | domain | empty: no analytics | `wow.example.org` | Your Plausible site: one pageview per page on the static sites and the full view, through your own address, without the `/zogzog/` key. The same value on the publisher and the ui: one Plausible site for every host. |
 | `PLAUSIBLE_SCRIPT` | publish, ui | path | `/js/script.js` | `/js/script.js` | The script path on the site's own address. Route it to your Plausible. |
