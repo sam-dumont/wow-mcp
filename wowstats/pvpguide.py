@@ -73,6 +73,15 @@ def guidance(char: str | None, level: int | float | None) -> dict | None:
         bgs["entry_levels_source"] = (
             {"source": "the client's BattlemasterList", "build": forever.client_build(), "label": "client data"}
             if client else _cite(gates))
+    # Call to Arms: the battleground whose holiday week gives more Honor, from
+    # the client's Holidays table (forever.call_to_arms), running or next.
+    from wowstats.analysis.kbfacts import today
+
+    weeks = forever.call_to_arms(today())
+    if weeks:
+        bgs["call_to_arms"] = [{k: w[k] for k in ("battleground", "start", "end")} for w in weeks]
+        bgs["call_to_arms_source"] = {"source": "the client's Holidays table", "build": forever.client_build(),
+                                      "label": "client data"}
     out["battlegrounds"] = bgs
     honor, rank = static_rule("honor.sources"), static_rule("rank_points.sources")
     prog = {}

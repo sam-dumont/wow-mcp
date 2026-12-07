@@ -23,7 +23,10 @@ the file's `source` (tools/forever_reference/upstream.py, pins below):
   rest neutral) and GroupFinderActivity (a dungeon's level range, as the
   game's Group Finder shows it, the rule Polestar's Codex uses), with the
   Codex's named exceptions (data/codex/levels.json, `max`),
-  BattlemasterList (each battleground's level range, `battlegrounds`) and
+  BattlemasterList (each battleground's level range, `battlegrounds`),
+  Holidays and HolidayNames (the Call to Arms battleground weekends,
+  `holidays`: the client's own calendar, so a new rotation comes with the
+  build) and
   LevelExperience (the XP each level needs, `xp_levels`: answers count the
   XP to the cap from it, never extrapolated), ItemSparse, Item and
   SpellName (the recipes only a profession specialisation learns,
@@ -380,6 +383,42 @@ def battlegrounds(rows: list[dict]) -> dict[str, list[int]]:
             and not r["Name_lang"].startswith("Random ")}
 
 
+CALL_TO_ARMS = "Call to Arms: "
+
+
+def packed_date(v) -> str | None:
+    """A Holidays Date: the client's packed time (minute bits 0-5, hour 6-10,
+    weekday 11-13, day-1 14-19, month-1 20-23, year-2000 24-28), as
+    YYYY-MM-DDTHH:MM; None for an empty slot."""
+    v = i(v)
+    if v <= 0:
+        return None
+    return (f"{2000 + ((v >> 24) & 0x1F):04d}-{((v >> 20) & 0xF) + 1:02d}-{((v >> 14) & 0x3F) + 1:02d}"
+            f"T{(v >> 6) & 0x1F:02d}:{v & 0x3F:02d}")
+
+
+def holidays(rows: list[dict], names: list[dict]) -> dict[str, dict]:
+    """Holidays and HolidayNames: the battleground weekends (Call to Arms:
+    <battleground>), {holiday id: {name, battleground, looping, dates,
+    durations_h}}. A looping holiday starts at its first date and comes back
+    every sum(durations_h) hours, on for the first: Forever's three (1840-1842
+    at 1.60.1.71309) run 168 h then wait 336 h, a 3-week rotation
+    (wowstats.forever.call_to_arms). The others list each start."""
+    name = {r["ID"]: r["Name_lang"] for r in names}
+    out = {}
+    for r in sorted(rows, key=lambda r: i(r["ID"])):
+        n = name.get(r.get("HolidayNameID")) or ""
+        if not n.startswith(CALL_TO_ARMS):
+            continue
+        dates = [d for d in (packed_date(r.get(f"Date_{k}")) for k in range(26)) if d]
+        durations = [i(r.get(f"Duration_{k}")) for k in range(10)]
+        durations = durations[:max((k + 1 for k, h in enumerate(durations) if h), default=0)]
+        if dates and durations and durations[0] > 0:
+            out[r["ID"]] = {"name": n, "battleground": n[len(CALL_TO_ARMS):], "looping": r.get("Looping") == "1",
+                            "dates": dates, "durations_h": durations}
+    return out
+
+
 def xp_levels(rows: list[dict], cap: int = 60) -> dict[str, int]:
     """LevelExperience: {level: XP it needs to the next}, below the cap."""
     out = {i(r["Level"]): i(r["Experience"]) for r in rows if i(r.get("ContentSetID")) == 0}
@@ -625,6 +664,7 @@ def main(argv: list[str]) -> int:
             bosses.setdefault(r["MapID"], set()).add(r["Name_lang"])
     factions = faction_sides(table("Faction", build))
     bgs = battlegrounds(table("BattlemasterList", build))
+    bg_weekends = holidays(table("Holidays", build), table("HolidayNames", build))
     xp_table = xp_levels(table("LevelExperience", build))
     specs = spec_plans(table("ItemSparse", build), table("Item", build), table("SpellName", build))
     overrides = {r["key"]: r for r in json.loads((a.polestar / "data" / "codex" / "levels.json").read_text())["levels"]}
@@ -766,7 +806,7 @@ def main(argv: list[str]) -> int:
             "client_tables": {"via": "wago.tools", "product": "wowf", "build": build,
                               "tables": ["AreaTable", "Map", "UiMap", "GroupFinderActivity", "DungeonEncounter",
                                          "Faction", "BattlemasterList", "LevelExperience", "ItemSparse",
-                                         "Item", "SpellName"],
+                                         "Item", "SpellName", "Holidays", "HolidayNames"],
                               "note": "Game data (c) Blizzard Entertainment, used as facts"},
             "guide_quests": "Polestar guides/forever/miscellaneous/library-books.guide (milestone reward choices)",
             "levels_exceptions": "Polestar data/codex/levels.json (max, floor)",
@@ -822,6 +862,8 @@ def main(argv: list[str]) -> int:
         "ui_maps": dict(sorted(ui_maps.items(), key=lambda kv: int(kv[0]))),
         # battleground name -> [min level, max level] (BattlemasterList)
         "battlegrounds": bgs,
+        # holiday id -> {name, battleground, looping, dates, durations_h}: the Call to Arms weekends (holidays)
+        "holidays": bg_weekends,
         # level -> XP it needs to the next, under the cap (LevelExperience)
         "xp_levels": xp_table,
         # {plans: {recipe item: specialisation spell}, names: {spell: name}} (spec_plans)
