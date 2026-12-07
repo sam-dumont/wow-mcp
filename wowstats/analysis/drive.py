@@ -964,17 +964,48 @@ def lane_brief(run: dict | None, lid: str | None, data: dict | None = None, rule
             "task": TASK_SAID if task_said else passes.LANE_TASK}
 
 
-def lane_rules(rules: dict | None) -> dict | None:
+# The balance mechanics (wowstats.balance.MECHANICS) each lane's question turns on. A lane carries the
+# changes on these; the synthesis carries every one. `other` is in each: its changes say no mechanic.
+# Before this, each lane carried every change for the class, and everyone's on any mechanic (Alterac
+# Valley's Honor in kill_speed): with 8 more rows for everyone on 7 Dec 2026, a druid's kill_speed lane
+# went to 8,298 bytes against LANE_MAX 8,000.
+_FIGHT = ("damage", "crit", "procs", "cooldowns", "talents", "pets", "mana", "enemy_health", "other")
+_RISK = ("health", "healing", "armor", "enemy_damage", "enemy_health", "crowd_control", "pets", "other")
+LANE_MECHANICS = {
+    "kill_speed": _FIGHT,
+    "pulls": tuple(dict.fromkeys(_FIGHT + _RISK)),
+    "deaths": _RISK,
+    "gear": ("damage", "crit", "procs", "armor", "health", "healing", "mana", "other"),
+    "talents": _FIGHT + ("healing", "armor"),
+    "route": ("enemy_damage", "enemy_health", "health", "healing", "mana", "reputation", "lockouts", "other"),
+    "zones": ("enemy_damage", "enemy_health", "reputation", "other"),
+    "dungeons": ("enemy_damage", "enemy_health", "lockouts", "reputation", "honor", "other"),
+    "sessions": ("lockouts", "honor", "reputation", "other"),
+    "gold": ("mana", "healing", "health", "reputation", "honor", "other"),
+}
+
+
+def lane_rules(rules: dict | None, lid: str | None = None) -> dict | None:
     """The rules in force, and those coming, as each lane reads them: every
     change's effect (it states the numbers), grouped by its day (a coming
     day only in words, `when`), a change for one mode only under `pve_only`
     / `pvp_only`; the old -> new values and the sources stay in the
     synthesis' full block. Every lane is a conversation of its own, so
-    each carries them, and the list grows with every hotfix. What to do with
+    each carries them, and the list grows with every hotfix: lane `lid`
+    keeps the changes on its mechanics (LANE_MECHANICS) and counts the
+    others under `not_here` (the synthesis applies them). What to do with
     them is said once, in the intro every lane reads (passes.INTRO), so the
     block's `how` stays out."""
     if not rules:
         return None
+    keep = LANE_MECHANICS.get(lid or "")
+    left: dict[str, int] = {}
+
+    def mine(r: dict) -> bool:
+        if keep is None or r.get("mechanic") in keep:
+            return True
+        left[r["mechanic"]] = left.get(r["mechanic"], 0) + 1
+        return False
 
     def by_day(rows: list[dict]) -> list[dict]:
         days: dict[str, dict] = {}
@@ -984,9 +1015,10 @@ def lane_rules(rules: dict | None) -> dict | None:
             d.setdefault(f"{r['mode']}_only" if r.get("mode") else "effects", []).append(r["effect"])
         return list(days.values())
 
+    parts = {part: [r for r in rules.get(part) or [] if mine(r)] for part in ("rules", "coming")}
     return {**{k: v for k, v in rules.items() if k not in ("rules", "coming", "how")},
-            **{part: by_day(rules.get(part) or [])
-               for part in ("rules", "coming") if part == "rules" or rules.get(part)}}
+            **{part: by_day(rows) for part, rows in parts.items() if part == "rules" or rows},
+            **({"not_here": dict(sorted(left.items()))} if left else {})}
 
 
 def lane_data(run: dict, lid: str, rules: bool = True) -> dict:
@@ -1001,7 +1033,7 @@ def lane_data(run: dict, lid: str, rules: bool = True) -> dict:
                            if ln.get("share") is not None else {})}} if ln.get("stake_s")
              else {"stake": {"unknown": ln.get("stake_unknown")}})
     world = lane_state((run.get("pack") or {}).get("state"), lid) if rules else None
-    rules = lane_rules((run.get("pack") or {}).get("rules_in_force")) if rules else None
+    rules = lane_rules((run.get("pack") or {}).get("rules_in_force"), lid) if rules else None
     return {"lane": lid, "title": ln["title"], "position": f"{order.index(lid) + 1} of {len(order)}",
             "question": ln["question"], **stake, **({"rules_in_force": rules} if rules else {}),
             **({"state": world} if world else {}), "facts": [lanes.compact(f) for f in ln.get("facts") or []]}
