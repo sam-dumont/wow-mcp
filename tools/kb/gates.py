@@ -120,7 +120,8 @@ def base_files(base: str) -> dict[str, dict]:
         if rel.endswith(".json") and (rel.startswith("data/kb/research/") or rel in ("data/kb/rules.json",
                                                                                    "data/kb/news.json",
                                                                                    "data/kb/endgame.json",
-                                                                                   "data/kb/balance.json")):
+                                                                                   "data/kb/balance.json",
+                                                                                   "data/kb/balance-history.json")):
             text = git_show(base, rel)
             if text is not None:
                 out[rel[len("data/kb/"):]] = json.loads(text)
@@ -130,7 +131,7 @@ def base_files(base: str) -> dict[str, dict]:
 def head_files(kb_dir: Path = KB) -> dict[str, dict]:
     out = {f"research/{p.name}": json.loads(p.read_text(encoding="utf-8"))
            for p in sorted((kb_dir / "research").glob("*.json"))}
-    for name in ("rules.json", "news.json", "endgame.json", "balance.json"):
+    for name in ("rules.json", "news.json", "endgame.json", "balance.json", "balance-history.json"):
         if (kb_dir / name).exists():
             out[name] = json.loads((kb_dir / name).read_text(encoding="utf-8"))
     return out
@@ -322,8 +323,8 @@ def schema_of(doc: dict, key: str, r: dict, allow: dict, strict_type: bool = Tru
         mini = {"lane": doc.get("lane"), key: [r]}
     elif key == "builds":
         mini = {"builds": [r]}
-    elif key == "records":  # data/kb/balance.json, the rules in force
-        mini = {"records": [r]}
+    elif key == "records":  # data/kb/balance.json, the rules in force (balance-history.json: closed rows)
+        mini = {"records": [r], **({"closed": True} if doc.get("closed") else {})}
     elif key == "digest":
         mini = {"digest": {"items": [r]}}
     elif key == "endgame":

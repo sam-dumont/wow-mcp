@@ -543,7 +543,7 @@ def pack(db, layer=None, ro=None, level: int | None = None) -> dict:
     out = {"level": level, "lanes": order(lanes)}
     # The balance changes in force for this character (wowstats.balance): every lane and the synthesis read
     # them, and the pack's hash covers them, so a new hotfix judges the facts again once.
-    rules = rules_in_force(db, level)
+    rules = rules_in_force(db, level, layer, ro)
     out = {**out, "rules_in_force": rules} if rules else out
     # The character's world and state today (wowstats.state): the brief's start and the synthesis carry it.
     return {**out, "state": world_state(db, layer, ro)}
@@ -560,7 +560,9 @@ def world_state(db, layer, ro) -> dict:
     return state.build((layer, ro), head)
 
 
-def rules_in_force(db, level: int | None) -> dict | None:
+def rules_in_force(db, level: int | None, layer=None, ro=None) -> dict | None:
+    """The balance changes in force that are the character's own (wowstats.balance.block): its class, the spec
+    and talents the prepared data reads now (talent_build), the spells its trainer has taught by its level."""
     from wowstats import balance
     from wowstats.plan import facts
 
@@ -568,7 +570,38 @@ def rules_in_force(db, level: int | None) -> dict | None:
         cls = facts.header(db).get("class")  # the build's own header, as the layer's class column reads it
     except Exception:  # noqa: BLE001 - a workspace without its meta table: no class, the changes for everyone
         cls = None
-    return balance.block(cls, None, level)
+    spec, build = talent_build(layer, ro, cls) if layer is not None else (None, None)
+    return balance.block(cls, spec, level, build=build)
+
+
+def talent_build(layer, ro, cls) -> tuple[str | None, dict | None]:
+    """The spec and the talents the build reads in force say (the semantic layer's `state`: talent_spec and
+    talent, in_force), the talents as balance.build_of gives them: {name: (rank, max)} over every talent of the
+    class, 0 where it has none; a talent two sources read differently counts at its higher rank. The spec only
+    when the sources agree. (None, None) when no source read a build: the rules then keep every talent's
+    change of the class."""
+    from wowstats import balance, classguide
+
+    from . import semantic
+
+    token = balance.who(cls)["class"] if cls else None
+    if not token:
+        return None, None
+    try:
+        got = semantic.rows(layer, ro, {
+            "metrics": ["state_value"], "group_by": ["state_kind", "what", "value"],
+            "where": [{"dimension": "state_kind", "op": "in", "values": ["talent", "talent_spec"]},
+                      {"dimension": "in_force", "op": "=", "value": 1}]})
+    except Exception:  # noqa: BLE001 - a workspace without the state history: no build read
+        return None, None
+    talents = ((classguide.reference().get("classes") or {}).get(token) or {}).get("talents") or {}
+    build = {n: (0, int(t["max"])) for n, t in talents.items() if isinstance(t.get("max"), int)}
+    for r in got:
+        name, rank = r.get("what"), r.get("state_value")
+        if r.get("state_kind") == "talent" and name in build and isinstance(rank, int | float):
+            build[name] = (max(int(rank), build[name][0]), build[name][1])
+    specs = {r["value"] for r in got if r.get("state_kind") == "talent_spec" and r.get("value")}
+    return (specs.pop() if len(specs) == 1 else None), (build if any(r for r, _ in build.values()) else None)
 
 
 def digest(p: dict) -> str:

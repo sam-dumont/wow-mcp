@@ -13,7 +13,10 @@ PR. In order:
    `supersedes` takes the place of the statement it replaces; a
    contradiction goes to the lane of the statement it contradicts; the
    week's digest to data/kb/news.json; its endgame section changes to
-   data/kb/endgame.json (fold_endgame); refused proposals only to the PR
+   data/kb/endgame.json (fold_endgame); a balance change to data/kb/balance.json
+   as a dated fact row, and the row its statement's `supersedes` names
+   closes and moves to data/kb/balance-history.json (balancechange.promote:
+   a row closes only that way, never by a guess); refused proposals only to the PR
    body. One current file per lane: git keeps the history, never a dated
    copy in data/.
 2. supersede: a statement another names in `supersedes`, or whose
@@ -152,14 +155,19 @@ def load(kb_dir: Path = KB) -> dict:
             "history": _read(kb_dir / "digest-history.json") or {"about": HISTORY_ABOUT, "weeks": []},
             "community": _read(kb_dir / "community.json"),
             "endgame": _read(kb_dir / "endgame.json"),
-            "balance": _read(kb_dir / "balance.json")}
+            "balance": _read(kb_dir / "balance.json"),
+            "balance_history": _read(kb_dir / "balance-history.json")}
 
 
 NEWS_ABOUT = ("The weekly pass's news digests (tools/kb/meta.py, read by wowstats.news), newest first: the "
               "newest 8 weeks in full; an older week keeps only its items announcing an event still to come. "
               "tools/kb/lifecycle.py compacts the rest into digest-history.json.")
-BALANCE_ABOUT = ("Rules in force: one record per balance change Blizzard published for Forever, read by "
-                 "wowstats.balance; the weekly passes add them (tools/kb/balancechange.py).")
+BALANCE_ABOUT = ("Rules in force as dated fact rows: one open row per balance change Blizzard published for "
+                 "Forever, read by wowstats.balance; the weekly passes add them (tools/kb/balancechange.py).")
+BALANCE_HISTORY_ABOUT = ("Balance changes no longer in force: each row a newer one closed by naming it in "
+                         "`supersedes` (tools/kb/balancechange.py), with valid_until its last day. Read only by "
+                         "the \"what changed\" answers (wowstats.balance.history), never by a brief or an answer's "
+                         "rules_in_force.")
 HISTORY_ABOUT = ("One line per week that left data/kb/news.json, newest first, 52 at most: the titles of its "
                  "lasting items (tools/kb/lifecycle.py). Git keeps the full digests.")
 
@@ -225,6 +233,8 @@ def write(tree: dict, kb_dir: Path = KB) -> list[str]:
         put(kb_dir / "endgame.json", tree["endgame"])
     if tree.get("balance") is not None:
         put(kb_dir / "balance.json", tree["balance"])
+    if tree.get("balance_history") is not None:
+        put(kb_dir / "balance-history.json", tree["balance_history"])
     return out
 
 
@@ -291,9 +301,14 @@ def fold(tree: dict, day: str, report: dict) -> None:
             if s.get("balance"):
                 # A balance change becomes a rule in force (data/kb/balance.json, wowstats.balance).
                 if tree.get("balance") is None:
-                    tree["balance"] = {"about": BALANCE_ABOUT, "schema": 1, "records": []}
-                if balancechange.promote(tree["balance"], s):
+                    tree["balance"] = {"about": BALANCE_ABOUT, "schema": 2, "records": []}
+                if tree.get("balance_history") is None:
+                    tree["balance_history"] = {"about": BALANCE_HISTORY_ABOUT, "schema": 2, "closed": True,
+                                               "records": []}
+                closed: list[str] = []
+                if balancechange.promote(tree["balance"], s, tree["balance_history"], closed, report["refused"]):
                     report["balance"].append(s["id"])
+                    report["balance_closed"] += closed
                 s.pop("balance")
             old = s.get("supersedes")
             if old in where:
@@ -634,7 +649,7 @@ def sizes(kb_dir: Path = KB) -> dict[str, int]:
 
 
 def new_report() -> dict:
-    return {k: [] for k in ("folded", "endgame", "balance",
+    return {k: [] for k in ("folded", "endgame", "balance", "balance_closed",
                             "superseded", "expired", "merged", "resolved_contradictions",
                             "compacted", "retired", "reverified", "unchanged", "unverified", "refused")}
 
@@ -668,7 +683,10 @@ def summary(report: dict, before: dict[str, int], after: dict[str, int]) -> str:
                       ("endgame", "Endgame section changes (data/kb/endgame.json: the gear advice counts what it "
                                   "opens)"),
                       ("balance", "Balance changes now in force (data/kb/balance.json: every advice answer "
-                                  "carries the ones for its character)"), ("superseded", "Superseded"),
+                                  "carries the ones for its character)"),
+                      ("balance_closed", "Balance changes no longer in force (closed by a newer row's "
+                                         "`supersedes`, moved to data/kb/balance-history.json)"),
+                      ("superseded", "Superseded"),
                       ("expired", "Expired"), ("merged", "Merged (same claim, citations joined)"),
                       ("resolved_contradictions", "Contradictions with nothing left to contradict"),
                       ("compacted", "Weeks compacted into digest-history.json"),
