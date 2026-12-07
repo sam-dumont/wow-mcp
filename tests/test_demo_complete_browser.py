@@ -147,7 +147,7 @@ def gaps(page) -> list[str]:
 
 # Every image loaded now (they're lazy: a phone shows them as you scroll)
 # and every collapsed list open, then what still isn't an icon.
-ICONS_JS = """async () => {
+ICONS_JS = """async (waitIcons) => {
   const vis = (e) => e.offsetParent !== null;
   for (const d of document.querySelectorAll('details:not([open])')) d.open = true;
   // The game's question mark in either size, as the page would load it (a
@@ -167,7 +167,7 @@ ICONS_JS = """async () => {
   for (let n = 0; n < 20; n++) {
     await settle();
     await new Promise((r) => setTimeout(r, 250));
-    const busy = [...document.querySelectorAll('button.itm[aria-label]:not([aria-label=""]) .ifr:not(.has-icon)')].filter(vis).length
+    const busy = (waitIcons ? [...document.querySelectorAll('button.itm[aria-label]:not([aria-label=""]) .ifr:not(.has-icon)')].filter(vis).length : 0)
       + [...document.images].filter(i => !i.complete || (vis(i) && !i.naturalWidth)).length;
     if (!busy) break;
   }
@@ -188,8 +188,10 @@ ICONS_JS = """async () => {
 }"""
 
 
-def icon_gaps(page) -> list[str]:
-    return page.evaluate(ICONS_JS)
+def icon_gaps(page, wait: bool = True) -> list[str]:
+    """`wait`: give item frames still without their icon time to get it
+    (up to 20 rounds); False where no icon will come (the local kit)."""
+    return page.evaluate(ICONS_JS, wait)
 
 
 def wait_stills(page) -> None:
