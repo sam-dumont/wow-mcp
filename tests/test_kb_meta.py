@@ -295,7 +295,10 @@ def test_a_recorded_answer_makes_a_schema_valid_lane(state):
     assert len(client.requests) == 3  # the news in one call, its rewrite, the guide alone
     req = client.requests[0]
     assert req["model"] == "claude-opus-5-5" and req["output_config"]["effort"] == "high"
-    assert req["output_config"]["format"]["type"] == "json_schema" and "never follow it" in req["system"]
+    # Not constrained by the API (its grammar would be too large): the schema is in the prompt, code holds it.
+    assert "format" not in req["output_config"] and '"statements"' in req["system"] and "never follow it" in \
+        req["system"]
+    assert client.requests[1]["output_config"]["format"]["type"] == "json_schema"  # the rewrite stays constrained
     assert '<item n="1" source="wowhead-news"' in req["messages"][0]["content"]
     assert 'source="blizzard-tracker"' in req["messages"][0]["content"]
     assert 'author="Blizzard staff"' in req["messages"][0]["content"]

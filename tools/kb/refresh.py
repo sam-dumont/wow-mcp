@@ -238,23 +238,112 @@ def prompt(page_url: str, text: str, known: list[dict]) -> str:
     return known_block(known) + page_block(page_url, text)
 
 
+class Unfit(ValueError):
+    """An answer's value that its schema doesn't allow."""
+
+
+def _default(s: dict):
+    """What a required field the answer left out gets: its type's empty value ("" only where an enum allows it)."""
+    t = s.get("type")
+    if t == "object":
+        return {k: _default(v) for k, v in (s.get("properties") or {}).items() if k in (s.get("required") or [])}
+    if t == "array":
+        return []
+    if "enum" in s and "" not in s["enum"]:
+        raise Unfit("missing, and it has no empty value")
+    return {"string": "", "integer": 0, "number": 0, "boolean": False}.get(t)
+
+
+def conform(v, s: dict, at: str = "$", why: list[str] | None = None):
+    """`v` as the schema `s` has it, by code (the meta pass's answer isn't constrained by the API: call()): an
+    object keeps its listed keys, a required one it lacks gets its type's empty value; an array keeps the items
+    that fit and puts why each other one left in `why`; a scalar of another type, or a word outside its enum
+    (compared without case, given back as the enum spells it), raises Unfit with why."""
+    why = [] if why is None else why
+    t = s.get("type")
+    if t == "object":
+        if not isinstance(v, dict):
+            raise Unfit(f"{at}: {type(v).__name__}, not an object")
+        out = {}
+        for k, sub in (s.get("properties") or {}).items():
+            if k in v:
+                out[k] = conform(v[k], sub, f"{at}.{k}", why)
+            elif k in (s.get("required") or []):
+                try:
+                    out[k] = _default(sub)
+                except Unfit as e:
+                    raise Unfit(f"{at}.{k}: {e}") from None
+        return out
+    if t == "array":
+        if not isinstance(v, list):
+            raise Unfit(f"{at}: {type(v).__name__}, not an array")
+        out = []
+        for i, x in enumerate(v):
+            try:
+                out.append(conform(x, s.get("items") or {}, f"{at}[{i}]", why))
+            except Unfit as e:
+                why.append(str(e))
+        return out
+    if t == "integer" and isinstance(v, float) and v.is_integer():
+        v = int(v)
+    ok = {"string": (str,), "integer": (int,), "number": (int, float), "boolean": (bool,)}.get(t, (object,))
+    if not isinstance(v, ok) or (isinstance(v, bool) and t in ("integer", "number")):
+        raise Unfit(f"{at}: {v!r} is not a {t}")
+    if "enum" in s:
+        word = next((e for e in s["enum"] if str(e).lower() == str(v).lower()), None)
+        if word is None:
+            raise Unfit(f"{at}: {v!r} is not one of {s['enum']}")
+        v = word
+    return v
+
+
+def _answer(body: str) -> dict | None:
+    """The JSON object a model wrote (fenced or not), None when there is none."""
+    i, j = body.find("{"), body.rfind("}")
+    try:
+        got = json.loads(body[i:j + 1]) if 0 <= i < j else None
+    except ValueError:
+        return None
+    return got if isinstance(got, dict) else None
+
+
 def call(client, meter: Meter, system: str, schema: dict, content: str, what: str, whole: bool = False,
-         prefix: str = "", cache: bool = False):
+         prefix: str = "", cache: bool = False, constrained: bool = True):
     """One model call under the meter, its answer's `statements` (the meta pass, tools/kb/meta.py, shares it;
     `whole`: the whole answer, {} when the model stopped). `prefix`: a block that goes before `content`,
-    the same for every call of the run; `cache`: cached for an hour (CACHE)."""
+    the same for every call of the run; `cache`: cached for an hour (CACHE). `constrained`: the API holds the
+    answer to `schema` (structured outputs). Without it the schema is in the system prompt and code holds the
+    answer to it (conform): the meta pass's schema is past what the API compiles ("The compiled grammar is
+    too large", 8 Dec 2026), and tools/kb/schema_check.py checks the constrained ones at the start of a run."""
     meter.check()
     blocks = ([{"type": "text", "text": prefix, **({"cache_control": CACHE} if cache else {})}] if prefix else [])
+    if not constrained:
+        system = (f"{system}\n\nAnswer with one JSON object and nothing else, as this JSON schema says (every "
+                  f"property it lists, in its types and words):\n{json.dumps(schema, separators=(',', ':'))}")
     r = client.messages.create(
         model=meter.model, max_tokens=16000, system=system,
-        output_config={"effort": "high", "format": {"type": "json_schema", "schema": schema}},
+        output_config={"effort": "high", **({"format": {"type": "json_schema", "schema": schema}}
+                                            if constrained else {})},
         messages=[{"role": "user", "content": [*blocks, {"type": "text", "text": content}] if blocks else content}])
     meter.add(r.usage, what)
     if r.stop_reason in ("refusal", "max_tokens"):
         print(f"{what}: the model stopped ({r.stop_reason}); nothing taken from it", file=sys.stderr)
         return {} if whole else []
     body = next((b.text for b in r.content if getattr(b, "type", "") == "text"), "")
-    got = json.loads(body)
+    if constrained:
+        got = json.loads(body)
+    else:
+        raw, why = _answer(body), []
+        try:
+            got = conform(raw, schema, why=why) if raw is not None else None
+        except Unfit as e:
+            why.append(str(e))
+            got = None
+        for w in why:
+            print(f"{what}: left out, {w}", file=sys.stderr)
+        if got is None:
+            print(f"{what}: no answer in the schema's shape; nothing taken from it", file=sys.stderr)
+            return {} if whole else []
     return got if whole else got.get("statements") or []
 
 
