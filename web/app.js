@@ -44,6 +44,15 @@ function append(el, kids) {
 
 const nf = new Intl.NumberFormat('en-GB');
 const fmtNum = (n) => (n === null || n === undefined ? '?' : nf.format(Math.round(n)));
+// The time over the pace's levels that wasn't leveling (professions, town,
+// AFK), said apart from the pace: "+ 2.1 h professions, 1.4 h town over those levels".
+function paceSplit(sp) {
+  if (!sp) return null;
+  const parts = [['profession', 'professions'], ['town', 'town'], ['afk', 'AFK']]
+    .filter(([k]) => sp[k] >= 0.1).map(([k, w]) => `${sp[k]} h ${w}`);
+  return parts.length ? h('span', { class: 'sub', text: `+ ${parts.join(', ')} over those levels` }) : null;
+}
+
 function fmtK(n) {
   if (n === null || n === undefined) return '?';
   return n >= 10000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : fmtNum(n);
@@ -732,7 +741,8 @@ function renderHero(d, hero = $('#hero')) {
         h('span', { class: 'sub', text: hd.avg_level_s ? (hd.avg_levels > 1 ? `a level, over the last ${hd.avg_levels}` : 'for the one finished level') : 'needs a finished level' }))),
     !hd.at_level_cap && h('div', {}, h('dt', { text: 'Next level' }),
       h('dd', {}, hd.eta_s ? 'in ' + dur(hd.eta_s) : 'not yet',
-        h('span', { class: 'sub', text: hd.xp_per_hour ? `at ${fmtK(hd.xp_per_hour)} XP an hour` : 'needs XP and a pace' }))));
+        h('span', { class: 'sub', text: hd.xp_per_hour ? `at ${fmtK(hd.xp_per_hour)} XP an hour${hd.pace_split ? ' leveling' : ''}` : 'needs XP and a pace' }),
+        paceSplit(hd.pace_split))));
 
   fill_(hero,
     h('div', { class: 'ident' },

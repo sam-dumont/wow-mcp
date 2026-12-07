@@ -124,6 +124,7 @@ VIEWS = {
     "sem_xp": ("SELECT x.*, CASE WHEN x.t <= tl.t1 THEN tl.guide END AS guide, "
                "CASE WHEN x.t <= tl.t1 THEN tl.step END AS step, {ts:x.t} AS at_local, {who} FROM xp x "
                "ASOF LEFT JOIN timeline tl ON x.t > tl.t0"),
+    "sem_activity": "SELECT a.*, {ts:a.t0} AS at_local, {who} FROM activity a",
     "sem_sessions": "SELECT *, {ts:start_t} AS at_local, {who} FROM sessions",
     # A zone record's time (stores.zone_time), kept by the prep as a `zone`
     # span: its detail is "zone|subzone".

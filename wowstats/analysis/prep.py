@@ -28,6 +28,7 @@ from zoneinfo import ZoneInfo
 from wowstats import forever, gear, profcaps
 from wowstats import quests as questsmod
 from wowstats import timebounds as tb
+from wowstats.analysis import activity
 from wowstats.stores import (
     SESSION_GAP_S,
     VL_PAGE,
@@ -421,6 +422,13 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
                       "where the game gives no position and so no flag: from the last position at one station to "
                       "the first at the other, the wait on the platform in it",
         "ride_began": "1 on the interval a ride begins at, else 0: summed, the rides"}),
+    "activity": ("What each recorded minute was spent on (wowstats.analysis.activity): one row per minute of the "
+                 "clock holding a Recorder record, in the first class that holds: afk > flight > profession > "
+                 "combat > questing > town > instance > move. The leveling pace's clock: combat, questing, move, "
+                 "instance and flight are leveling; profession, town and afk are not.", {
+        "t0": "the minute's start, unix seconds", "session_id": "login span of its first record",
+        "level": "level at t0", "activity": "afk, flight, profession, combat, questing, town, instance or move",
+        "dur_s": "60", "time_local": "t0, ISO local time", "hour_local": "hour of t0"}),
     "spans": ("Things the records give a start and an end for (on/off pairs and durations), as observed.", {
         "kind": "afk, combat, ride (a boat, zeppelin or tram ride as timeline.ride_route reads it, the route "
                 "in detail; not every ride flag), "
@@ -1774,6 +1782,10 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
                    "guide,step,instance,afk,combat,dead,taxi,ride,mounted,speed,since_pos_s,opened_by,group_size,"
                    "in_raid,swimming,ghost,indoors,ride_route,ride_began) VALUES (" + ",".join("?" * 29) + ")", tl_rows)
     db.executemany("INSERT INTO spans VALUES (?,?,?,?,?,?)", span_rows)
+    # What each recorded minute was spent on (activity): the leveling pace's clock.
+    db.executemany("INSERT INTO activity VALUES (?,?,?,?,?,?,?)",
+                   [(t0, s_, lv_, c, activity.BUCKET_S, _local(t0).isoformat(timespec="seconds"), _local(t0).hour)
+                    for t0, s_, lv_, c in activity.minutes(rec, level_at, sess_of)])
     db.execute("UPDATE spans SET session_id = (SELECT r.session_id FROM records r WHERE r.t <= spans.t0 "
                "ORDER BY r.t DESC LIMIT 1) WHERE session_id IS NULL")
 
@@ -1851,6 +1863,8 @@ def _schema(db: sqlite3.Connection) -> None:
         mounted INTEGER, speed REAL, since_pos_s REAL, opened_by TEXT, dungeon_trip_id INTEGER, group_size INTEGER,
         in_raid INTEGER, swimming INTEGER, ghost INTEGER, indoors INTEGER, ride_route TEXT, ride_began INTEGER);
     CREATE INDEX timeline_t ON timeline(t0);
+    CREATE TABLE activity (t0 REAL, session_id INTEGER, level INTEGER, activity TEXT, dur_s REAL,
+        time_local TEXT, hour_local INTEGER);
     CREATE TABLE spans (kind TEXT, t0 REAL, t1 REAL, dur_s REAL, session_id INTEGER, detail TEXT);
     CREATE TABLE sessions (session_id INTEGER PRIMARY KEY, start_t REAL, end_t REAL, start_local TEXT,
         end_local TEXT, weekday_local TEXT, start_hour_local INTEGER, duration_s REAL, records INTEGER,

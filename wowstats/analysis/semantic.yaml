@@ -357,6 +357,51 @@ timeline:
                  eligibility: {where: "_.dur_s.notnull()",
                    means: "Every interval: both sides cut the same online time."}}
 
+activity:
+  table: sem_activity
+  description: "What each recorded minute was spent on: one row per minute of the clock holding a Recorder record, in the first class that holds (afk > flight > profession > combat > questing > town > instance > move). The leveling pace's clock: leveling is combat, questing, moving, instances and flights; professions, town and AFK are their own time, never in the pace."
+  dimensions:
+    level: {expr: _.level, is_entity: true, description: "Character level."}
+    session_id: {expr: _.session_id, is_entity: true, description: "Login span (sessions) of the minute's first record."}
+    activity: {expr: _.activity, description: "afk, flight, profession (a craft, a profession skill-up, a cast in a capital with no fight), combat, questing, town (trainer, vendor, a spell learned, a capital city), instance or move."}
+    hour: {expr: _.hour_local, description: "Hour of day 0-23, local time."}
+    character: {expr: _.character, description: "The character (one per query: the char argument)."}
+    class: {expr: _.char_class, description: "The character's class, from its latest session record."}
+    week: {expr: _.at_local.truncate('W').date(), description: "The week of the minute, local time, named by its Monday (YYYY-MM-DD)."}
+    time: {expr: _.at_local, is_time_dimension: true, smallest_time_grain: TIME_GRAIN_DAY,
+           description: "Start of the minute, local time."}
+  measures:
+    recorded_s:
+      expr: _.dur_s.sum()
+      description: "Seconds in minutes that hold a Recorder record, every class together."
+      metadata: {kind: simple, aggregation: sum, time_meaning: interval_start, evidence_basis: reconstructed, unit: seconds,
+                 caveats: "A minute with no record at all (standing still, no position written) is not in it: played_s less recorded_s is the unrecorded time."}
+    leveling_s:
+      expr: _.dur_s.sum(where=_.activity.isin(['combat', 'questing', 'move', 'instance', 'flight'])).fill_null(0)
+      description: "Seconds leveling: fighting, questing, moving in the world, in an instance, and flight paths (owner, 2026-12-07: flights count). The leveling pace's time."
+      metadata: {kind: simple, aggregation: sum, time_meaning: interval_start, evidence_basis: reconstructed, unit: seconds,
+                 caveats: "By whole minutes: a minute with a craft and a kill is a profession minute. Minutes with no record are not in it."}
+    flight_s:
+      expr: _.dur_s.sum(where=_.activity == 'flight').fill_null(0)
+      description: "Seconds on a flight path, by whole minutes: part of leveling_s."
+      metadata: {kind: simple, aggregation: sum, time_meaning: interval_start, evidence_basis: reconstructed, unit: seconds,
+                 caveats: "From the take-off for the flight's length (the Recorder's duration_s). taxi_s cuts the same flights by the second."}
+    profession_s:
+      expr: _.dur_s.sum(where=_.activity == 'profession').fill_null(0)
+      description: "Seconds on professions: crafting, profession skill-ups, casts in a capital with no fight."
+      metadata: {kind: simple, aggregation: sum, time_meaning: interval_start, evidence_basis: reconstructed, unit: seconds,
+                 caveats: "Not in the leveling pace. A gathering skill-up in the world (herbalism, mining, skinning) counts here for its minute."}
+    town_s:
+      expr: _.dur_s.sum(where=_.activity == 'town').fill_null(0)
+      description: "Seconds in town: trainers, vendors, spells learned, and a capital city with no other activity."
+      metadata: {kind: simple, aggregation: sum, time_meaning: interval_start, evidence_basis: reconstructed, unit: seconds,
+                 caveats: "Not in the leveling pace. A vendor visit in the middle of a quest hub's minute with a hand-in counts as questing."}
+    activity_afk_s:
+      expr: _.dur_s.sum(where=_.activity == 'afk').fill_null(0)
+      description: "Seconds AFK, by whole minutes: from the AFK flag to the next activity or login."
+      metadata: {kind: simple, aggregation: sum, time_meaning: interval_start, evidence_basis: reconstructed, unit: seconds,
+                 caveats: "Not in the leveling pace. afk_s (timeline) cuts the flag by the second and ends it at a logout."}
+
 records:
   table: sem_records
   description: "Every Recorder record except positions: kills, deaths, quests, loot and the rest."
@@ -1344,6 +1389,16 @@ xp:
       description: "XP the bar gained between two readings, every source together (kills, quests, discovery, rested bonus)."
       metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: xp,
                  caveats: "Read every 5 minutes: the XP of the last minutes before a logout counts at the next reading. By guide and step: the reading's own interval, so XP made just before a step change can land on the next step."}
+    level_read_xp:
+      expr: _.xp_gained.sum(where=_.at_ding == 0).fill_null(0)
+      description: "XP the bar's readings gained at the level: xp_gained less the rest of the old bar a reading across a ding filled. The leveling pace's XP (xp_per_leveling_hour)."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: xp,
+                 caveats: "Leaves out the last stretch of a level the reading after its ding shows (1-3% of a level's XP on the owner's data)."}
+    ding_reads:
+      expr: _.at_ding.sum().fill_null(0)
+      description: "Readings across a ding out of the level: 1 when the Recorder read the bar on both sides of it, so the bar's gains at the level hold its XP to the end."
+      metadata: {kind: simple, aggregation: sum, time_meaning: event, evidence_basis: observed, unit: readings,
+                 caveats: "0 for the level in play, and for a level whose ding the Recorder didn't see read (off, or a reading only on one side)."}
     bar_t:
       expr: _.t.max()
       description: "When the newest XP bar reading of the group was taken, unix seconds (UTC)."
@@ -3639,6 +3694,14 @@ cross_model_metrics:
                caveats: "Small beside kills and quests; high in a zone crossed for the first time. NULL without online time.",
                eligibility: {where: {xp_sources: "_.session_id.notnull()", timeline: "_.session_id.notnull()"},
                  means: "Inside a login span the Recorder saw, on both sides."}}
+  xp_per_leveling_hour:
+    expr: level_read_xp / (leveling_s / 3600)
+    description: "The leveling pace: XP per hour of leveling (fights, quests, moving, instances, flights), level_read_xp (xp) over leveling_s (activity). Professions, town, AFK and unrecorded time are left out, each its own time."
+    dimensions: [level, session_id, hour, character, class, week, time]
+    metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: [event, interval_start], evidence_basis: reconstructed, unit: xp/hour,
+               caveats: "The owner's levels 46-48: 22,614 here against 16,704 XP per played hour (xp_per_hour), the difference professions (2.1 h), town (1.4 h), AFK (0.5 h) and unrecorded time (2.6 h). NULL without leveling time.",
+               eligibility: {where: {xp: "_.xp_gained.notnull()", activity: "_.dur_s.notnull()"},
+                 means: "XP readings with a change, and every recorded minute."}}
   xp_per_active_hour:
     expr: xp_gained / (active_s / 3600)
     description: "XP per hour with the AFK flag off: xp_gained (the XP bar's readings) over active_s (timeline)."
@@ -3694,7 +3757,9 @@ views:
               gold_moved_copper, gold_delta_copper, gold_changes, gold_move_online_s, gold_per_online_hour, money_copper,
               gold_spent_copper, gold_income_copper, gold_quest_copper,
               gold_income_per_online_hour, gold_first_t, gold_last_t,
-              looted_items, gear_changes, rested_used_xp, rested_kill_xp, rested_per_kill_xp]
+              looted_items, gear_changes, rested_used_xp, rested_kill_xp, rested_per_kill_xp,
+              recorded_s, leveling_s, flight_s, profession_s, town_s, activity_afk_s, level_read_xp,
+              xp_per_leveling_hour]
   per_session:
     entity: session_id
     description: "One row per login span: when it began and ended, its length and XP, online, active, AFK, combat, dungeon, dead, flight and ride time, XP per active hour, kills, deaths, quests, the zone records' time, guide steps, skips, flights, the yards covered, and its pulls with the time between them, and the purse over the moves that end in it (net, spent, income, quest money, its rates, and its first and last reading's time next to start_t and end_t)."
@@ -3705,7 +3770,8 @@ views:
               deaths_per_online_hour, kills_per_combat_hour, xp_gained, zone_s, guide_steps, steps_skipped, flights,
               distance_yd, pulls, pull_s_median, pull_gap_s_median, pull_down_share, fight_gap_s_median,
               fight_down_share, gold_moved_copper, gold_spent_copper, gold_income_copper, gold_quest_copper,
-              gold_per_online_hour, gold_income_per_online_hour, gold_first_t, gold_last_t]
+              gold_per_online_hour, gold_income_per_online_hour, gold_first_t, gold_last_t,
+              leveling_s, profession_s, town_s, activity_afk_s, xp_per_leveling_hour]
   per_zone:
     entity: zone
     description: "One row per zone the Recorder saw, and one named unknown for what has no zone (XP read before the first zone record of a login, 8% of the owner's XP): online, combat, dungeon, dead, flight and ride time, kills (those with no XP line apart), deaths, quests, XP by source and each source's XP per online hour (the zone's own quest XP apart from the dungeon quests handed in there, which count toward their runs), rides boarded, the zone records' own time and visits, and the XP bar's gain there."

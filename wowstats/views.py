@@ -1915,7 +1915,11 @@ def build_header(char: str, levels: list[dict], res: dict, gear: dict | None = N
         "first_level": levels[0]["level"] if levels else None,
         "avg_level_s": avg_s,
         "avg_levels": avg_n,
+        # XP per hour of leveling, flights in (wowstats.analysis.pages.pace);
+        # pace_split: hours over those levels leveling and not (professions,
+        # town, AFK, unrecorded), the tile's line under it.
         "xp_per_hour": xph,
+        "pace_split": layer.get("pace_split"),
         "eta_s": eta,
         # The kills and quests, each with its population (pages.climb): the
         # completed levels (Polestar's splits) and the current level so far,
