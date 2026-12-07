@@ -1,7 +1,8 @@
 """Check the full dashboard when dev/seed.py sends the nine demo histories to /ingest.
 
 This test runs the UI against a VictoriaLogs stand-in. It leaves out VictoriaMetrics,
-the client model store and the portrait renderer so it can check exactly what a player
+the client model store (the 3D files and, since #600, the item and talent icons: both come
+from a player's own client) and the portrait renderer so it can check exactly what a player
 sees with event data alone. KIT_LACKS lists the expected messages for those inputs.
 The image CI smoke runs the Compose overlay with the real model store. The hosted
 browser suite checks both published pages with models and portraits.
@@ -39,6 +40,10 @@ KIT_LACKS = (
     "Legacy points: unknown until Battle.net reads this account.",
     "No 3D model yet: the shipper sends the game files from your computer on its next run.",
 )
+# The icons come with the 3D files (wowstats.clienticons): without a shipper, an
+# item's frame keeps its slot glyph or the drawn "?", and a talent its letter.
+# Never a broken image or the game's question mark.
+ICON_LACKS = ("icon missing: ", 'icon "?": ', "talent letter: ")
 
 
 def kit_gaps(page) -> list[str]:
@@ -142,10 +147,10 @@ def test_local_demo_has_no_gap_but_what_the_kit_lacks(browser, base, width):
     tabs = page.eval_on_selector_all(".tabs [role=tab]", "els => els.map(e => e.id)")
     assert len(tabs) >= 4, tabs
     for section in dashboard_sections(page, tabs, timeout=90):
-        # The live UI loads its first item icons on demand.
-        end = time.monotonic() + 90
-        while (icons := icon_gaps(page)) and time.monotonic() < end:
-            page.wait_for_timeout(2000)
+        # No icon will come (no shipper): no wait for one. Waiting 90 s a
+        # section for icons that never arrive ran browser (2/3) past its
+        # 20 minutes once #600 took the icons off Wowhead's host.
+        icons = [g for g in icon_gaps(page, wait=False) if not g.startswith(ICON_LACKS)]
         got = kit_gaps(page) + icons
         if got:
             found[section] = sorted(set(got))

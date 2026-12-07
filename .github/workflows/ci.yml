@@ -15,6 +15,14 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# A new push to a pull request cancels that pull request's previous run.
+# Anything else (main, a manual run, release.yml's call) gets its own group
+# by run id, so it is never cancelled nor queued behind another. Inside a
+# call, github.workflow is the caller's: release.yml's dry run on a pull
+# request lands in ci-release-<n>, never in the pull request's own ci-ci-<n>.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # What this change can break (tools/ci_scope.py, the rules
@@ -217,10 +225,15 @@ jobs:
         # A cold dashboard builds its DuckDB copy while the browser loads:
         # one dashboard at a time on a runner, so no -n. FILES: this part's
         # browser files on a scoped run; a full run splits them with --shard.
+        # --timeout: a test stuck past 8 minutes fails with its name and every
+        # thread's stack, where one ate the step's 20 minutes in silence
+        # (browser (2/3), 2026-12-07: -q's dots never end a log line). The
+        # time counts a module's setup: the local kit's took 158 s here and
+        # 252 s on a Mac.
         run: |
           read -ra files <<< "$FILES"
           if [[ $FULL == true ]]; then files=(--shard "$SHARD"); fi
-          uv run --frozen pytest -q -rs -m browser --durations=5 --ignore=tests/test_demo_complete_browser.py "${files[@]}"
+          uv run --frozen pytest -q -rs -m browser --timeout 480 --durations=5 --ignore=tests/test_demo_complete_browser.py "${files[@]}"
 
   # The required check: the parts' result and logsql's, then what needs the
   # whole tree once. It runs when a part failed too (a skipped required check
