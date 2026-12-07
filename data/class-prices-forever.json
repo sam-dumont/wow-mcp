@@ -1321,14 +1321,9 @@
    "8820": 19000
   }
  },
- "datamined": {
+ "unverified": {
   "DRUID": {
-   "9634": {
-    "copper": 14000,
-    "quote": "\"id\":9634,\"level\":40,\"name\":\"Dire Bear Form\",...,\"trainingcost\":14000",
-    "read": "2026-12-07",
-    "url": "https://www.wowhead.com/forever/search?q=dire+bear+form"
-   }
+   "9634": "Method's page is the only source, and the demo validation of 2026-12-07 measured another price at a Forever trainer; neither the client's tables nor ForeverDB's data price class training"
   }
  }
 }
