@@ -28,7 +28,7 @@ READERS = [
     ("character_summary", {}, ()), ("levels", {}, ()), ("sessions", {"since": "2026-11-01"}, ()), ("zones", {}, ()),
     ("guide_steps", {}, ()), ("deaths", {}, ()), ("dungeons", {}, ()), ("dungeons", {"options": True}, ()),
     ("players", {}, ()), ("players", {"groups": True}, ()), ("inventory", {}, ()), ("gear", {}, ()), ("gear", {"options": True}, ()),
-    ("professions", {}, ()),
+    ("professions", {}, ()), ("quests", {"open": True}, ()),
     ("next_moves", {}, ()), ("sanity_check", {}, ()), ("route_reference", {}, ()), ("class_guide", {}, ()),
     ("class_meta", {}, ()), ("talent_changes", {}, ()), ("news", {}, ()), ("dashboard_refresh", {}, ()),
     # rules_in_force reads the character for its class and build (its talents' and spells' changes first).

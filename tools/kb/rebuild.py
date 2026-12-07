@@ -92,6 +92,12 @@ EXPORTS: tuple[Export, ...] = (
            ("node", "tools/route_reference/export.mjs", "--polestar", "{polestar}", "--lua", "{lua}"),
            ("data/route-reference.json",), ("polestar", "client-build"), "docs/route-reference.md",
            reads=("data/forever-reference.json", "data/dungeons/quests.json", "data/dungeons/wings.json")),
+    # Where each quest starts, ends and is worked, for the `quests` tool: the route reference's giver points
+    # first, so it runs after them (and again when the route reference moves).
+    Export("quest-places", (*PY, "tools/quest_places/export.py", "--polestar", "{latest}",
+                            "--forever-db-cache", "{fdb}"),
+           ("data/quest-places.json.gz",), ("polestar", "forever-db", "client-build"), "docs/kb.md",
+           reads=("data/route-reference.json", "data/forever-reference.json")),
     Export("gear-reference", ("node", "tools/gear_reference/export.mjs", "--polestar", "{polestar}", "--lua", "{lua}"),
            ("data/gear-reference.json",), ("polestar",), "docs/route-reference.md"),
     Export("kb-reference", (*PY, "tools/kb/export.py", "--polestar", "{latest}"),

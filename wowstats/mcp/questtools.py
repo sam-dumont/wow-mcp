@@ -1,0 +1,148 @@
+"""The quests tool: where a quest is picked up, handed in and worked, with
+coordinates (wowstats.questplaces, data/quest-places.json.gz from forever-db
+and Polestar's guides). Searches by name or id, zone, the character's last
+position, its quest log and a level range; up to 20 quests a page.
+
+Reference data alone answers a name, id, zone or level search. The
+character is read (the planner's inputs, kept two minutes: wowstats.plan)
+only for `near`, `open`, or a `char` named: its side, level, last position,
+open quests and the quests it has done.
+"""
+
+from __future__ import annotations
+
+from wowstats import forever
+from wowstats import questplaces as QP
+
+from . import tools as T
+
+MAX = 20
+
+NOTE = ("Coordinates are the zone map's x, y in percent (the game's map, /way in a map addon). `spawns`: how many "
+        "spawn points the target has (the points listed are a deduped sample). via guide: the point Polestar's "
+        "guides send the player to. An item objective lists its top sources with the drop chance in percent.")
+
+
+def _char_inputs(ctx: T.Ctx, args: dict) -> dict:
+    from .plantools import _inputs
+
+    try:
+        return _inputs(ctx, args)
+    except LookupError as e:
+        raise T.ToolError(f"no data for the character yet ({e}): search by quest, zone or level instead") from None
+
+
+def t_quests(ctx: T.Ctx, args: dict) -> dict:
+    if not QP.available():
+        return {"available": False, "why": "data/quest-places.json.gz isn't in this install",
+                "instead": "kb_lookup quest:<id> has the quest's text without coordinates"}
+    near, open_ = T.truthy(args.get("near")), T.truthy(args.get("open"))
+    text, zone = (args.get("quest") or "").strip(), (args.get("zone") or "").strip().lower()
+    lo, hi = args.get("from_level"), args.get("to_level")
+    if not (text or zone or near or open_ or lo is not None or hi is not None):
+        open_ = True  # nothing asked: the character's quest log
+    limit, offset = T.limit_arg(args, MAX, MAX), T.offset_arg(args)
+    quests = QP.data()["quests"]
+
+    inp = _char_inputs(ctx, args) if (near or open_ or args.get("char")) else None
+    side = ((inp or {}).get("who") or {}).get("faction")
+    level = (inp or {}).get("level")
+    done = set((inp or {}).get("quests_done") or [])
+    log = {o["quest_id"]: o for o in (inp or {}).get("open_quests") or []}
+
+    ids = QP.find(text) if text else [int(k) for k in quests]
+    if open_:
+        ids = [i for i in ids if i in log] if text else [i for i in log if str(i) in quests]
+    out_side = {"Alliance": 1, "Horde": 2}.get(side or "")
+    if out_side:
+        ids = [i for i in ids if quests[str(i)].get("s") in (0, out_side)]
+    if zone:
+        def in_zone(i: int) -> bool:
+            z = (forever.quest_zone(i) or "").lower()
+            return zone in z or any(zone in n for n in QP.zone_names(i))
+        ids = [i for i in ids if in_zone(i)]
+    if lo is not None or hi is not None:
+        def lvl(i: int) -> int | None:
+            return (forever.quest(i) or {}).get("level")
+        ids = [i for i in ids if lvl(i) is not None and (lo is None or lvl(i) >= lo) and (hi is None or lvl(i) <= hi)]
+
+    here = None
+    pos = (inp or {}).get("last_position")
+    left_out: dict[str, int] = {}
+    if near:
+        here = QP.world(pos["map_id"], pos["x"], pos["y"]) if pos else None
+        if here is None:
+            raise T.ToolError("the character's last position isn't on a zone map we know (or none is recorded yet): "
+                              "search by zone instead")
+        # Quests it can take or is on: not done, and at its level (the game's min_level).
+        keep = []
+        for i in ids:
+            if i in done and i not in log:
+                left_out["done"] = left_out.get("done", 0) + 1
+            elif i not in log and level is not None and ((forever.quest(i) or {}).get("min_level") or 0) > level:
+                left_out["above_level"] = left_out.get("above_level", 0) + 1
+            else:
+                keep.append(i)
+        ids = keep
+        dist = {}
+        for i in ids:
+            # The giver for a quest not in the log, the objectives and turn-in for one in it.
+            parts = ("o", "e") if i in log else ("g",)
+            ds = [d for part, *w in QP.world_points(i) if part in parts
+                  for d in [QP.distance(here, tuple(w))] if d is not None]
+            if ds:
+                dist[i] = round(min(ds))
+        left_out["elsewhere"] = len(ids) - len(dist)
+        ids = sorted(dist, key=lambda i: (dist[i], i))
+
+    page = ids[offset:offset + limit]
+    rows = []
+    for i in page:
+        r = QP.row(i, quests[str(i)])
+        if near:
+            r = {"distance_yd": dist[i], **r}
+        if inp is not None:
+            r["done"] = i in done and i not in log
+            if i in log:
+                r["in_log"] = "objectives done: hand it in" if log[i].get("complete") else "in the quest log"
+            missing = [p for k in ("requires_all", "requires_one_of") for p in (r.get(k) or {}).get("quest_ids", [])
+                       if p not in done]
+            if missing and not r["done"] and i not in log:
+                r["requires_not_done"] = {"quest_ids": missing}
+        rows.append(r)
+    who = {"char": (inp.get("who") or {}).get("char") or T.resolve_char(ctx, args)} if inp is not None else {}
+    out: dict = {**who, **T.page_info(offset, len(rows), len(ids)), "quests": rows}
+    if near:
+        out["from"] = {"zone": forever.ui_map(pos["map_id"]), "ui_map": pos["map_id"], "xy": [pos["x"], pos["y"]],
+                       "level": level}
+        out["left_out"] = {k: v for k, v in left_out.items() if v}
+    if not rows:
+        out["why"] = "no quest matches these filters" + (" on this side" if out_side else "")
+    out["note"] = NOTE
+    out["source"] = "forever-db (GPL-3.0) and Polestar's guides; data/quest-places.json.gz " \
+                    f"(forever-db {((QP.data().get('source') or {}).get('forever_db') or {}).get('version')})"
+    return out
+
+
+QUEST_TOOLS: tuple[T.Tool, ...] = (
+    T.Tool("quests", "Quest places",
+           "Where a quest is picked up, handed in and done, with map coordinates: giver and turn-in (npc, object or "
+           "item), each objective's target with its spawn points or an item's top drop sources and chance, level, "
+           "min level, side, XP and the prerequisite quests. Search by `quest` (name part or id), `zone`, `near` "
+           "(nearest to the character's last position, in yards: what it can take now, or the work of a quest in "
+           "its log), `open` (the character's quest log, also what no filter gives), and a level range. Up to 20 "
+           "quests a page.",
+           T.schema({"char": T.CHAR,
+                     "quest": {"type": "string", "description": "Part of a quest name, or a quest id."},
+                     "zone": {"type": "string", "description": "Part of a zone name, e.g. Westfall."},
+                     "near": {"type": "boolean",
+                              "description": "Sort by distance from the character's last recorded position; leaves "
+                                             "out quests done and quests above its level."},
+                     "open": {"type": "boolean", "description": "Only the quests in the character's quest log."},
+                     "from_level": {"type": "integer", "minimum": 1, "maximum": 80,
+                                    "description": "Lowest quest level."},
+                     "to_level": {"type": "integer", "minimum": 1, "maximum": 80,
+                                  "description": "Highest quest level."},
+                     "limit": T.lim(MAX, MAX), "offset": T.OFFSET}),
+           t_quests),
+)

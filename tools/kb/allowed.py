@@ -49,6 +49,7 @@ DATA = (
     # tools/kb/rebuild.py EXPORTS, the daily ones and ForeverDB's two.
     "data/forever-reference.json",
     "data/dungeons/quests.json",
+    "data/quest-places.json.gz",
     "data/route-reference.json",
     "data/gear-reference.json",
     "data/kb-reference.json.gz",
