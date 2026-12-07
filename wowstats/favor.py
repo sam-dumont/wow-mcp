@@ -7,7 +7,8 @@ the client), so those say "standing not known" with the character's own standing
 standings are the Recorder's and Altoholic's (wowstats.gear standings_of: {faction id: (reaction 1-8, points
 from the start of Neutral)}). The way to a camp's standing: the crates the character can fill from what it
 holds or cheaply buy (ForeverDB's crate data), and the dungeon drops (Blizzard's hotfix). The reputation per
-writ or crate isn't in ForeverDB's data: said, never estimated.
+hand-in is the character's own, measured (wowstats.gear turn_in_gains): no source gives it, neither the client's
+tables nor its hotfix cache, ForeverDB or Blizzard (#622). Unmeasured: said, never estimated.
 """
 from __future__ import annotations
 
@@ -135,15 +136,29 @@ def crates(who) -> list[dict]:
 def path(who, faction_id: int, chk: dict) -> dict:
     """The way to a camp's standing: what is to go (when known), the crates fillable from what the character
     holds and the cheapest to buy (a sealed crate gives Favor and reputation: ForeverDB), the dungeon drops.
-    How much reputation a crate or writ gives isn't in ForeverDB's data: said."""
+    The reputation a hand-in gives: the character's own measurement, else said not measured."""
     t = doc().get("turn_ins") or {}
     out: dict = {"sources": sorted({v["source"] for v in t.values() if isinstance(v, dict) and v.get("source")})}
     steps = []
     if chk.get("rep_to_go"):
         out["rep_to_go"] = chk["rep_to_go"]
         steps.append(f"{chk['rep_to_go']:,} rep to go")
-    steps.append("sealed Waylaid Crates give Merchant's Favor and reputation (how much per crate or writ isn't in "
-                 "ForeverDB's data)")
+    got = (getattr(who, "turn_in_rep", None) or {}).get(int(faction_id))
+    if got:
+        # Measured from the character's own hand-ins (wowstats.gear turn_in_gains): a reading before and after.
+        out["rep_per_turn_in"] = {k: got[k] for k in ("n", "median", "low", "high")}
+        spread = f", {got['low']}-{got['high']}" if got["low"] != got["high"] else ""
+        each = f"{got['median']} rep per hand-in (median of your {got['n']}{spread})"
+        steps.append(each)
+        if chk.get("rep_to_go") and got["median"] > 0:
+            n = -(-chk["rep_to_go"] // got["median"])
+            out["turn_ins_to_go"] = n
+            steps.append(f"about {n} hand-ins at that rate")
+    else:
+        out["rep_per_turn_in"] = None
+    steps.append("sealed Waylaid Crates and Craftsman's Writs give reputation" + (
+        "" if got else " (how much: not measured yet; a Recorder reading before and after one hand-in measures it, "
+                       "no source gives it)"))
     rows = crates(who)
     out["crates"] = rows[:5]
     ready = [c for c in rows if (c["fill"] or {}).get("buy_copper") == 0]

@@ -175,6 +175,9 @@ class Who:
     # {faction id: (reaction 1-8, points from the start of Neutral)} (wowstats.gear standings_of); None: no
     # reputation recorded (a gate's `met` is then unknown, never "not met").
     reps: dict | None = None
+    # {faction id: {gains, n, median, low, high}}: the reputation the character's own hand-ins gave the Merchant's
+    # Favor camps (wowstats.gear turn_in_gains); None: not read.
+    turn_in_rep: dict | None = None
 
     def knows(self, line: int, spell) -> bool | None:
         got = self.known.get(line)
@@ -234,7 +237,8 @@ def who_from(sheet: dict, held: dict | None, market: dict | None) -> Who:
                bank_days=bank_days, ids=ids, ids_by_place=ids_by_place, prices=mk.get("latest"),
                listings=mk.get("items") or {},
                money=mk.get("money_copper"),
-               goal=mk.get("mount"), auction_faction=(mk.get("scan") or {}).get("faction"), reps=sheet.get("reps"))
+               goal=mk.get("mount"), auction_faction=(mk.get("scan") or {}).get("faction"), reps=sheet.get("reps"),
+               turn_in_rep=sheet.get("turn_in_rep"))
 
 
 # The slot an Enchanting recipe enchants, as its own name says it ("Enchant
