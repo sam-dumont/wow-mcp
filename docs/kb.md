@@ -118,8 +118,12 @@ names its group): it gets `valid_until` and moves to
 `research-history.json`. Never by a guess from dates. The analysis brief's
 start carries `kb_facts`: the open rows on the character's own subjects (class
 and spec, the spells and talents it has, the dungeons and raids within 5
-levels, its professions, the game systems), filtered by applies_to
-(`kbrows.block`).
+levels, its professions, the game-rules lane's rules on a game system),
+filtered by applies_to (`kbrows.block`). A boss or an item reached only
+through its dungeon, and the other lanes' rows on a game system, stay out
+of the brief: the dungeons tool and kb_search serve them. That scope took
+the block from 880-1,191 rows (124-168 KB) to 321-537 rows (44-75 KB) on
+the demo characters.
 
 The conversion (7 Dec 2026) ran the KB passes' model once per statement and
 kept a fact only when code found its quote word for word on a fetched source

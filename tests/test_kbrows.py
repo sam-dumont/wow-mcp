@@ -69,14 +69,18 @@ def test_the_guides_read_one_entry_per_group_with_its_rows_and_sources():
 
 
 def test_a_brief_carries_the_characters_own_rows_and_everyones():
-    rows = [fact("all"), fact("lvl", attribute="xp", applies_to={**EVERYONE, "levels": [50, 60]}),
+    # A game rule comes from the game-rules lane; another lane's row on a game system, a boss's loot reached
+    # through its dungeon and a hunter-only system stay out (kb_search finds them).
+    rows = [fact("game-rules:all"), fact("pvp:aside"), fact("game-rules:pets", subject="game:hunter_pets"),
+            fact("dungeons:loot", subject="item:1", attribute="obtained_from", also=["dungeon:1"]),
+            fact("game-rules:lvl", attribute="xp", applies_to={**EVERYONE, "levels": [50, 60]}),
             fact("war", subject="class:WARRIOR", attribute="effect", effect="Warriors only",
                  applies_to={**EVERYONE, "classes": ["WARRIOR"]}),
             fact("mage", subject="class:MAGE", attribute="effect", effect="Mages only",
                  applies_to={**EVERYONE, "classes": ["MAGE"]}),
-            fact("later", attribute="cost", valid_from="2027-01-01")]
+            fact("game-rules:later", attribute="cost", valid_from="2027-01-01")]
     ids = {r["id"] for r in kbrows.mine("WARRIOR", "Arms", 20, rows=rows)}
-    assert ids == {"all", "war", "later"}
+    assert ids == {"game-rules:all", "war", "game-rules:later"}
     b = kbrows.block("WARRIOR", "Arms", 20, today=date(2026, 12, 7)) or {}
     assert b["columns"] == list(kbrows.COLUMNS) and all(len(r) == len(kbrows.COLUMNS) for r in b["rows"])
     assert all(r[5] <= "2026-12-07" for r in b["rows"]) and all(r[5] > "2026-12-07" for r in b.get("coming") or [])

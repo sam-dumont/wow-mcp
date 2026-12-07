@@ -580,7 +580,7 @@ def rules_in_force(db, level: int | None, layer=None, ro=None) -> dict | None:
 
 def kb_facts(db, level: int | None, layer=None, ro=None) -> dict | None:
     """The research facts that are the character's own (wowstats.kbrows.block): its class and spec, the spells
-    and talents it has, the dungeons and raids in its level range, its professions, and the game systems."""
+    and talents it has, the dungeons and raids in its level range, its professions, and the game rules in force."""
     from wowstats import kbrows
     from wowstats.plan import facts
 
