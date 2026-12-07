@@ -20,12 +20,6 @@ def no_request(*a, **kw):
     raise AssertionError(f"a request was made: {a}")
 
 
-@pytest.mark.parametrize("bad", HOSTILE)
-def test_a_hostile_icon_name_never_reaches_a_url(bad):
-    with pytest.raises(ValueError):
-        upstream.icon_url("https://wow.zamimg.com/images/wow/icons/", "large", bad)
-
-
 @pytest.mark.parametrize("bad", HOSTILE + ["1.2.3", "1.60.1.71037?x=1", "1.60.1.71037#", "1.60.1.71037/..",
                                            "١.٦٠.١.٧١٠٣٧"])
 def test_a_hostile_build_never_reaches_a_url(bad):
@@ -47,11 +41,8 @@ def test_good_values_build_the_same_urls_as_before():
     assert upstream.builds_url("https://wago.tools", "wowf") == "https://wago.tools/api/builds/wowf/latest"
     assert (upstream.table_url("https://wago.tools", "ItemSparse", "1.60.1.71037")
             == "https://wago.tools/db2/ItemSparse/csv?build=1.60.1.71037")
-    assert (upstream.icon_url("https://wow.zamimg.com/images/wow/icons/", "large", "inv_sword_39")
-            == "https://wow.zamimg.com/images/wow/icons/large/inv_sword_39.jpg")
     # Real Forever icon names carry hyphens (193 of 30,319 on 2026-11-22).
-    assert upstream.icon_url("https://wow.zamimg.com/images/wow/icons", "medium",
-                             "ui-hud-actionbar-keyring").endswith("/medium/ui-hud-actionbar-keyring.jpg")
+    assert upstream.ICON_NAME.fullmatch("ui-hud-actionbar-keyring")
     assert upstream.build_of(b'{"version": "1.60.1.71037"}') == "1.60.1.71037"
 
 
@@ -60,16 +51,16 @@ def test_every_table_the_server_reads_is_listed():
 
 
 @pytest.mark.parametrize("bad", HOSTILE)
-def test_the_item_icon_route_refuses_before_any_request(bad, tmp_path, monkeypatch):
-    monkeypatch.setattr(upstream, "fetch", no_request)
-    cat = itemcard.Catalog("https://wago.tools", "wowf", tmp_path)
-    assert cat.icon(bad, "large") is None
+def test_a_hostile_icon_name_reads_no_file(bad, tmp_path, monkeypatch):
+    from wowstats import clienticons
 
+    class Store:
+        def read(self, fdid):
+            raise AssertionError("a file was read")
 
-@pytest.mark.parametrize("bad", HOSTILE)
-def test_talent_icons_refuse_before_any_request(bad, monkeypatch):
-    monkeypatch.setattr(upstream, "fetch", no_request)
-    assert talents.icon_bytes(bad, "medium") is None
+    (tmp_path / "icons" / "large").mkdir(parents=True)
+    assert upstream.cached_icon(tmp_path, "large", bad) is None
+    assert clienticons.Icons(Store(), tmp_path, lambda: {bad: 1}).get(bad, "large") is None
 
 
 def test_a_hostile_build_from_wago_stops_before_the_tables(tmp_path, monkeypatch):
@@ -102,4 +93,4 @@ def test_allow_adds_one_origin(monkeypatch):
     upstream.allow("http://127.0.0.1:9001")
     assert upstream.allowed("http://127.0.0.1:9001/db2/x")
     assert not upstream.allowed("http://127.0.0.1:9002/db2/x"), "the port is part of the origin"
-    assert upstream.allowed("https://wago.tools/api") and upstream.allowed("https://wow.zamimg.com/images/x.jpg")
+    assert upstream.allowed("https://wago.tools/api") and not upstream.allowed("https://wow.zamimg.com/images/x.jpg")

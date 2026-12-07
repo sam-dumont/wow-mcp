@@ -4,9 +4,9 @@
 // level, set, flavour text) come from the server's item catalog
 // (wowstats/itemcard.py): /api/items in the live view, data/items.json in a
 // static bundle (sealed in /zogzog/ like every data file). Icons are the
-// game's own, as Wowhead renders them: /icons/<size>/<name>.jpg in the live
-// full view, data/icon/<size>/<name>.jpg in a bundle. No third-party request
-// either way. An item whose icon the catalog can't name (or without a card),
+// game's own, read from the player's client by their shipper
+// (wowstats/clienticons.py): /icons/<size>/<name>.png in the live full view,
+// data/icon/<size>/<name>.png in a bundle. No third-party request either way. An item whose icon the catalog can't name (or without a card),
 // an icon that won't load after two more tries, and the live public view
 // (no icons at all) keep the caller's slot glyph or a drawn "?": never the
 // game's red question mark, which read as a broken page. Never an empty frame.
@@ -124,17 +124,21 @@
   };
   window.wowGlyphPaths = glyphPaths;
   const icons = new Map();
+  // PNG from the player's client; the hosted demo's icons are JPEGs.
+  function iconType(bytes) {
+    return bytes[0] === 0x89 && bytes[1] === 0x50 ? 'image/png' : 'image/jpeg';
+  }
   function wowIcon(name, size) {
     if (!name || !/^[a-z0-9_-]+$/.test(name)) return Promise.resolve(null);
-    if (!STATIC) return Promise.resolve(FULL ? `/icons/${size}/${name}.jpg` : null);
-    const path = `data/icon/${size}/${name}.jpg`;
+    if (!STATIC) return Promise.resolve(FULL ? `/icons/${size}/${name}.png` : null);
+    const path = `data/icon/${size}/${name}.png`;
     if (!SEALED) return Promise.resolve(path);
     if (!icons.has(path)) {
       const load = () => window.wowFetchSealed(path)
         .then((bytes) => {
           let s = '';
           for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-          return 'data:image/jpeg;base64,' + btoa(s);  // CSP img-src 'self' data:
+          return `data:${iconType(bytes)};base64,` + btoa(s);  // CSP img-src 'self' data:
         });
       // A page asks for a few hundred icons at once: one dropped connection
       // (a phone changing networks) gets a second try, and a failure isn't

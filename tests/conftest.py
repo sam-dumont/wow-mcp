@@ -147,14 +147,14 @@ def no_item_tables_in_any_fixture():
 @pytest.fixture(autouse=True)
 def no_item_tables(monkeypatch):
     """The loot history's item table comes from wago.tools: never in tests."""
-    from wowstats import itemcard, items, talents
+    from wowstats import clienticons, itemcard, items, talents
 
     monkeypatch.setenv("WOW_ITEMS", "off")
     # The catalogs too: each test starts without one.
     monkeypatch.setattr(itemcard, "_shared", None)
     monkeypatch.setattr(items, "_shared", None)
     monkeypatch.setattr(talents, "_shared", None)
-    monkeypatch.setattr(talents, "_icons", {})
+    monkeypatch.setattr(clienticons, "_files", {})
 
 
 class _SharedBrowser:

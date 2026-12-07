@@ -32,6 +32,14 @@ FIXTURES = Path(__file__).parent / "fixtures"
 JPEG = (FIXTURES / "icon.jpg").read_bytes() if (FIXTURES / "icon.jpg").is_file() else None
 
 
+def client_icon() -> bytes:
+    """An icon as the server makes it from a client BLP (wowstats.clienticons): a real PNG."""
+    from tests.test_clienticons import blp_raw
+    from wowstats import clienticons
+
+    return clienticons.pngs(blp_raw(64, 64, (180, 120, 40, 255)))["large"]
+
+
 def png(w=6, h=12) -> bytes:
     """A real, decodable PNG (the browser must draw it: naturalWidth > 0)."""
     import struct
@@ -135,6 +143,9 @@ def served(tmp_path_factory):
     mp.setattr(publish, "put_still", put_still)
     mp.setattr(ui, "Store", store)
     mp.setattr(itemcard, "shared", lambda: Catalog())
+    # The person's icons, as the server makes them from what their shipper sent.
+    icon = client_icon()
+    mp.setattr(ui.App, "icon", lambda self, name, size: icon)
     mp.setenv("WOW_ITEMS", "off")
     env = {"VL_URL": "http://vl.invalid", "VM_URL": "http://vm.invalid", "MODEL3D": "off",
            "PUBLISH_DIR": str(tmp / "site"), "ZOGZOG_KEY_FILE": str(tmp / "zogzog.key"),

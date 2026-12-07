@@ -2,7 +2,7 @@
 
     python tools/fixtures/demo3d.py build-roster OUT [--wow-root ROOT]
     python tools/fixtures/demo3d.py build OUT [--wow-root ROOT]
-    uv run --group demo-art python tools/fixtures/demo3d.py build-icons OUT [--wow-root ROOT]
+    python tools/fixtures/demo3d.py build-icons OUT [--wow-root ROOT]
 
 The shipper reads .build.info and Data/. The gear and customization belong
 to the invented demo roster. Keep both model styles, the viewer's animation
@@ -402,7 +402,7 @@ def read_icons(root: Path, build: str) -> None:
     if meta.get("build") != build:
         raise ValueError(f"demo3d: the icons are from client {meta.get('build')}, the store's tables from {build}")
     gone = [f"{size}/{n}" for n in names for size in demo_icons.SIZES
-            if not (root / "icons" / size / f"{n}.jpg").is_file()]
+            if not any((root / "icons" / size / f"{n}.{ext}").is_file() for ext in ("png", "jpg"))]
     if gone:
         raise ValueError(f"demo3d: {root} is missing icon files {gone[:20]}; rerun build-icons")
 

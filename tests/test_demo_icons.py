@@ -1,9 +1,8 @@
-"""The demo's client icons: names to FileDataIDs, BLP to JPEG, and the store that carries them.
+"""The demo's client icons: names to FileDataIDs, BLP to PNG, and the store that carries them.
 The BLP is drawn here (tools/model3d_fixtures.py); no game art is committed."""
 
 from __future__ import annotations
 
-import io
 import json
 import sys
 from pathlib import Path
@@ -58,33 +57,43 @@ def _red_blps():
 
 
 @pytest.mark.parametrize("kind", ["bgra", "dxt1", "palette"])
-def test_a_blp_becomes_a_jpeg_in_each_size(kind):
-    pytest.importorskip("PIL")
-    from PIL import Image
+def test_a_blp_becomes_a_png_in_each_size(kind):
+    from tests.test_clienticons import png_pixels
 
-    out = demo_icons.jpegs(_red_blps()[kind])
+    out = demo_icons.pngs(_red_blps()[kind])
     assert set(out) == {"large", "medium"}
     for size, body in out.items():
-        assert upstream._jpeg(body)
-        img = Image.open(io.BytesIO(body))
-        assert img.size == (demo_icons.SIZES[size],) * 2
-        r, g, b = img.convert("RGB").getpixel((5, 5))
+        w, h, rows = png_pixels(body)
+        assert (w, h) == (demo_icons.SIZES[size],) * 2
+        r, g, b = rows[5][15:18]
         assert r > 150 and g < 90 and b < 90
 
 
 def test_written_icons_sit_where_cached_icon_reads_them(tmp_path):
-    pytest.importorskip("PIL")
     blp = golden3d.FX.blp_bgra(8, 8, [(10, 200, 10, 255)] * 64)
     files, total = demo_icons.write(tmp_path, "1.60.1.71139", {"inv_sword_39": 10}, {10: blp})
     assert files == 2 and total > 0
     for size in ("large", "medium"):
-        assert upstream.cached_icon(None, tmp_path, size, "inv_sword_39").startswith(b"\xff\xd8")
-    assert json.loads((tmp_path / "icons.json").read_text()) == {"build": "1.60.1.71139", "names": ["inv_sword_39"]}
+        assert upstream.cached_icon(tmp_path, size, "inv_sword_39").startswith(b"\x89PNG")
+    assert json.loads((tmp_path / "icons.json").read_text()) == {"build": "1.60.1.71139", "format": "png",
+                                                                  "names": ["inv_sword_39"]}
+    demo3d.read_icons(tmp_path, "1.60.1.71139")
 
 
-def test_cached_icon_without_a_base_never_fetches(tmp_path, monkeypatch):
+def test_an_archive_before_the_png_icons_still_reads(tmp_path):
+    """demo-3d-10 carries JPEGs (made from the client by the earlier build-icons)."""
+    jpeg = b"\xff\xd8\xff\xe0old\xff\xd9"
+    for size in ("large", "medium"):
+        (tmp_path / "icons" / size).mkdir(parents=True)
+        (tmp_path / "icons" / size / "inv_sword_39.jpg").write_bytes(jpeg)
+    (tmp_path / "icons.json").write_text(json.dumps({"build": "1.60.1.71139", "names": ["inv_sword_39"]}))
+    demo3d.read_icons(tmp_path, "1.60.1.71139")
+    assert upstream.cached_icon(tmp_path, "large", "inv_sword_39") == jpeg
+
+
+def test_cached_icon_never_fetches(tmp_path, monkeypatch):
     monkeypatch.setattr(upstream, "fetch", lambda *a, **k: pytest.fail("fetched"))
-    assert upstream.cached_icon(None, tmp_path, "medium", "inv_sword_39") is None
+    assert upstream.cached_icon(tmp_path, "medium", "inv_sword_39") is None
 
 
 def test_the_store_check_names_a_missing_icon_file_and_a_build_mismatch(tmp_path):
@@ -102,4 +111,9 @@ def test_a_talent_icon_the_store_lacks_fails_the_publish_with_its_name():
     b.put = lambda *a: None
     with pytest.raises(publish.PublishError, match="spell_not_in_client"):
         publish.copy_icons(b, {"spell_holy_a", "spell_not_in_client"},
-                           icons=lambda name, size: None if name == "spell_not_in_client" else b"x")
+                           icons=(lambda name, size: None if name == "spell_not_in_client" else b"x", True))
+    got = []
+    b.put = lambda path, body: got.append(path)
+    assert publish.copy_icons(b, {"spell_holy_a", "spell_not_in_client"},
+                              icons=(lambda name, size: None if name == "spell_not_in_client" else b"x", False)) == 1
+    assert got == ["data/icon/medium/spell_holy_a.png"], "a person's own: left out, the frame draws its mark"

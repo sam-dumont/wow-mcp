@@ -1069,21 +1069,22 @@ function publicBadges(g) {
 // The card's talents (wowstats/talents.py): Forever's talent frame for the
 // class, filled in from Battle.net's API (its daily read), the spec and
 // points per tree, and the Legacy points the log proves. Icons come through window.wowIcon when the page has it; a public
-// bundle also holds them at data/icon/<size>/<name>.jpg.
+// bundle also holds them at data/icon/<size>/<name>.png.
 
 async function talentIcon(name) {
   if (!name) return null;
   if (window.wowIcon) {
     try { return await window.wowIcon(name, 'medium'); } catch (e) { return null; }
   }
-  const rel = `data/icon/medium/${encodeURIComponent(name)}.jpg`;
+  const rel = `data/icon/medium/${encodeURIComponent(name)}.png`;
   if (STATIC && !SEALED) return rel;
   if (SEALED) {  // sealed like the answers: decrypted here, shown as a data: URL (the CSP's img-src)
     try {
       const bytes = await fetchSealed(rel);
       let bin = '';
       for (const b of bytes) bin += String.fromCharCode(b);
-      return 'data:image/jpeg;base64,' + btoa(bin);
+      const type = bytes[0] === 0x89 && bytes[1] === 0x50 ? 'image/png' : 'image/jpeg';  // the demo's are JPEGs
+      return `data:${type};base64,` + btoa(bin);
     } catch (e) { return null; }
   }
   return null;  // the live view's strict CSP: no outside images without wowIcon

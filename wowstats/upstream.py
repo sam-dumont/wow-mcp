@@ -1,6 +1,6 @@
 """Fetching from the few outside hosts the server reads (wago.tools' copies
-of Forever's client tables, Wowhead's icon host), and writing what came to
-disk in one step. Shared by wowstats.items, itemcard, talents and the KB."""
+of Forever's client tables), and writing what came to disk in one step.
+Shared by wowstats.items, itemcard, talents and the KB."""
 
 from __future__ import annotations
 
@@ -24,14 +24,15 @@ PRODUCT = "wowf"  # WoW Forever on wago.tools
 USER_AGENT = f"wow-stats/{__version__}"
 MAX_FILE = 48 * 1024 * 1024
 
-# The origins fetch() may reach: the fixed upstreams. Config (MODEL3D_WAGO_URL,
-# ICON_URL) and tests add theirs with allow(); nothing a request or an upstream
-# answer carries ever does (CodeQL #42, py/partial-ssrf).
-ALLOWED: set[tuple[str, str, int | None]] = {("https", "wago.tools", 443), ("https", "wow.zamimg.com", 443)}
+# The origins fetch() may reach: the fixed upstream. Config (MODEL3D_WAGO_URL)
+# and tests add theirs with allow(); nothing a request or an upstream answer
+# carries ever does (CodeQL #42, py/partial-ssrf). No image host: the icons
+# come from the person's own game client (wowstats.clienticons).
+ALLOWED: set[tuple[str, str, int | None]] = {("https", "wago.tools", 443)}
 _PORTS = {"https": 443, "http": 80}
 
-# The values that go into those URLs, each a strict shape: an icon name from a
-# request path, a build from wago.tools' own JSON, a table or product from the
+# The values that go into URLs and paths, each a strict shape: an icon name
+# from a request path, a build from wago.tools' own JSON, a table or product from the
 # code. Real icon names carry hyphens (ui-hud-actionbar-keyring); none is over
 # 76 characters (Forever 1.60.1, 2026-11-22).
 ICON_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,79}")
@@ -129,16 +130,6 @@ def table_url(base: str, table: str, build: str) -> str:
     return f"{base.rstrip('/')}/db2/{urllib.parse.quote(table, safe='')}/csv?build={urllib.parse.quote(build, safe='')}"
 
 
-def icon_url(base: str, size: str, name: str) -> str:
-    """One icon on Wowhead's icon host (`base` ends in /icons/)."""
-    size, name = _str(size, "icon size"), _str(name, "icon name")
-    if not ICON_SIZE.fullmatch(size):
-        raise ValueError("not an icon size")
-    if not ICON_NAME.fullmatch(name):
-        raise ValueError("not an icon name")
-    return f"{base.rstrip('/')}/{urllib.parse.quote(size, safe='')}/{urllib.parse.quote(name, safe='')}.jpg"
-
-
 def same_origin(url: str):
     """The redirect rule for a fixed host: only to the same scheme, host and
     port as `url`."""
@@ -194,51 +185,27 @@ def fetch(url: str, timeout: int = 30) -> bytes | None:
     return body
 
 
-def _jpeg(body: bytes) -> bool:
-    return body.startswith(b"\xff\xd8\xff") and body.endswith(b"\xff\xd9")
-
-
-def cached_icon(base: str | None, cache: Path | None, size: str, name: str) -> bytes | None:
-    """Read this size's JPEG or fetch it. A missing icon returns None.
-    Without a `base` nothing is fetched: the cache is the whole source (the
-    hosted demo's icons, extracted from the game client).
-    Retry interrupted transfers and temporary server errors twice. A long
-    Retry-After waits for the next publish instead of tying up the caller."""
-    if not isinstance(size, str) or not ICON_SIZE.fullmatch(size):
+def cached_icon(cache: Path | None, size: str, name: str) -> bytes | None:
+    """The hosted demo's client icon: <cache>/icons/<size>/<name>.png
+    (tools/fixtures/demo_icons.py), or the .jpg an archive before
+    demo-3d-11 carries; None without one. Nothing is fetched."""
+    if cache is None or not isinstance(size, str) or not ICON_SIZE.fullmatch(size):
         return None
     if not isinstance(name, str) or not ICON_NAME.fullmatch(name):
         return None
-    path = None
-    if cache is not None:
-        # Resolve symlinks before checking the boundary. The trailing
-        # separator keeps a sibling with the same prefix outside the cache.
-        root = os.path.realpath(cache / "icons")
-        candidate = os.path.realpath(os.path.join(root, size, f"{name}.jpg"))
+    # Resolve symlinks before checking the boundary. The trailing separator
+    # keeps a sibling with the same prefix outside the folder.
+    root = os.path.realpath(cache / "icons")
+    for ext, ok in (("png", lambda b: b.startswith(b"\x89PNG\r\n\x1a\n")),
+                    ("jpg", lambda b: b.startswith(b"\xff\xd8\xff") and b.endswith(b"\xff\xd9"))):
+        candidate = os.path.realpath(os.path.join(root, size, f"{name}.{ext}"))
         if not candidate.startswith(root + os.sep):
             return None
-        path = Path(candidate)
         with contextlib.suppress(OSError):
-            cached = path.read_bytes()
-            if _jpeg(cached):
-                return cached
-    if not base:
-        return None
-    url = icon_url(base, size, name)
-    for attempt in range(3):
-        try:
-            body = fetch(url, timeout=10)
-            if body is None:
-                return None
-            if not _jpeg(body):
-                raise _Temporary("icon response was not a complete JPEG")
-            if path:
-                with contextlib.suppress(OSError):
-                    write_file(path, body)
-            return body
-        except _Temporary as e:
-            if attempt == 2 or e.delay > 10:
-                raise
-            time.sleep(max(2 ** attempt, e.delay))
+            body = Path(candidate).read_bytes()
+            if ok(body):
+                return body
+    return None
 
 
 def write_file(path: Path, data: bytes) -> None:

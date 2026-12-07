@@ -193,6 +193,7 @@ class Store:
         self.limit = max_mb * 1024 * 1024
         self.lock = threading.Lock()
         self._refs: tuple[set[int], set[int]] | None = None  # what the stored models name, read once
+        self._used: int | None = None  # bytes taken, walked once (put_file adds to it)
 
     def icon_root(self) -> Path | None:
         """The folder whose icons/ holds the game client's icons, when this
@@ -236,6 +237,7 @@ class Store:
                     p.unlink(missing_ok=True)
                 _write(d / "build.json", json.dumps({"build": build}).encode())
             _write(d / f"{name}.db2", data)
+            self._used = None  # a table replaced or dropped: walk again
 
     # -- files
 
@@ -310,6 +312,7 @@ class Store:
             if self.path(fdid) is None:  # dedupe by file id: a file id's content never changes
                 self._room(len(data))
                 _write(self.root / "files" / f"{int(fdid)}.{kind}", data)
+                self._used = (self._used or 0) + len(data)
                 if kind in ("m2", "skel"):
                     r, a = _refs(data)
                     self._refs[0].update(r)
@@ -317,7 +320,11 @@ class Store:
         return kind
 
     def used(self) -> int:
-        return sum(p.stat().st_size for p in self.root.rglob("*") if p.is_file()) if self.root.is_dir() else 0
+        """Bytes the folder takes: walked once, then counted as files come
+        (the icons alone are 3,813 uploads: a walk per upload was quadratic)."""
+        if self._used is None:
+            self._used = sum(p.stat().st_size for p in self.root.rglob("*") if p.is_file()) if self.root.is_dir() else 0
+        return self._used
 
     def _room(self, n: int) -> None:
         if self.used() + n > self.limit:
@@ -453,6 +460,8 @@ class Assets:
         url = (env.get("MODEL3D_ASSETS_URL") or "").strip()
         self.store = RemoteStore(url, env, cache_dir) if url else Store(root, mb) if root else None
         self.wanted: Callable[[], set[int]] = lambda: set()
+        # The item and talent icons (wowstats.clienticons), asked for with the 3D view's files.
+        self.icons_wanted: Callable[[], set[int]] = lambda: set()
 
     def need(self, build: str) -> dict:
         if self.store is None:
@@ -461,11 +470,11 @@ class Assets:
         # Files don't wait for the tables: what the characters need comes
         # from the tables (empty until they're here), and a table a build
         # lacks must not hold the rest back.
-        files = sorted((self.wanted() | self.store.refs()) - self.store.have())
+        files = sorted((self.wanted() | self.icons_wanted() | self.store.refs()) - self.store.have())
         return {"build": build, "tables": tables, "files": files, "max_file": MAX_FILE}
 
     def accepts(self, fdid: int) -> bool:
-        return fdid in self.wanted() or fdid in self.store.refs()
+        return fdid in self.wanted() or fdid in self.store.refs() or fdid in self.icons_wanted()
 
     def handle(self, h, rest: str, qs: dict, allows: Callable[[int], bool] | None = None,
                spend: Callable[[int], None] | None = None) -> None:

@@ -2,23 +2,21 @@
 
 demo3d.py build-icons calls this. It collects every icon name the demo's own
 data can show, finds each one's file in the client (ManifestInterfaceData maps
-a FileDataID to its icon file name), decodes the BLP and writes JPEGs where
-wowstats.upstream.cached_icon looks: <store>/icons/<size>/<name>.jpg. The
-build is recorded in <store>/icons.json. A store with that file makes the
+a FileDataID to its icon file name), and turns each BLP into PNGs with the
+server's own converter (wowstats.clienticons, the one a player's own icons go
+through) where wowstats.upstream.cached_icon looks: <store>/icons/<size>/<name>.png.
+The build is recorded in <store>/icons.json. A store with that file makes the
 publisher take icons from it and from nowhere else.
 
-Pillow (the `demo-art` dependency group) decodes the BLP and encodes the JPEG:
-    uv run --group demo-art python tools/fixtures/demo3d.py build-icons OUT
+    uv run python tools/fixtures/demo3d.py build-icons OUT
 """
 
 from __future__ import annotations
 
-import io
 import json
-import struct
 from pathlib import Path
 
-from wowstats import db2, itemcard
+from wowstats import clienticons, db2, itemcard
 from wowstats.upstream import ICON_NAME
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -35,35 +33,16 @@ $noninline,id$ID<32>
 FilePath
 FileName
 """
-# The sizes the page asks for, in pixels (Wowhead's own: large 56, medium 36).
-SIZES = {"large": 56, "medium": 36}
-QUALITY = 90
+# The sizes the page asks for, in pixels (large 56, medium 36).
+SIZES = clienticons.SIZES
 # The columns read from the client's item tables.
 COLUMNS = {"Item": ("IconFileDataID",), "ItemAppearance": ("DefaultIconFileDataID",),
            "ItemModifiedAppearance": ("ItemID", "ItemAppearanceModifierID", "ItemAppearanceID", "OrderIndex")}
 
 
-def jpegs(blp: bytes) -> dict[str, bytes]:
-    """A BLP icon as one JPEG per size. Alpha is laid over black."""
-    try:
-        from PIL import Image
-    except ImportError:
-        raise SystemExit("demo icons: Pillow is missing. Run with `uv run --group demo-art python ...`") from None
-    if blp[:4] == b"BLP2" and blp[8] == 3:  # raw BGRA: Pillow's reader doesn't take it
-        w, h, offset = struct.unpack_from("<II", blp, 12) + struct.unpack_from("<I", blp, 20)
-        img = Image.frombytes("RGBA", (w, h), blp[offset:offset + w * h * 4], "raw", "BGRA")
-    else:
-        img = Image.open(io.BytesIO(blp))
-        img.load()
-    img = img.convert("RGBA")
-    flat = Image.new("RGB", img.size, (0, 0, 0))
-    flat.paste(img, mask=img.getchannel("A"))
-    out = {}
-    for size, px in SIZES.items():
-        buf = io.BytesIO()
-        flat.resize((px, px), Image.LANCZOS).save(buf, "JPEG", quality=QUALITY, optimize=True)
-        out[size] = buf.getvalue()
-    return out
+def pngs(blp: bytes) -> dict[str, bytes]:
+    """A BLP icon as one PNG per size, as the server makes a player's own."""
+    return clienticons.pngs(blp)
 
 
 def icon_files(manifest_rows: dict[int, dict]) -> dict[str, int]:
@@ -107,15 +86,16 @@ def manifest_rows(blob: bytes, build: str) -> dict[int, dict]:
 
 
 def write(store: Path, build: str, names: dict[str, int], blps: dict[int, bytes]) -> tuple[int, int]:
-    """JPEGs for every name into <store>/icons, then icons.json. (files, bytes)."""
+    """PNGs for every name into <store>/icons, then icons.json. (files, bytes)."""
     icons = store / "icons"
     files = total = 0
     for name, fdid in sorted(names.items()):
-        for size, body in jpegs(blps[fdid]).items():
-            path = icons / size / f"{name}.jpg"
+        for size, body in pngs(blps[fdid]).items():
+            path = icons / size / f"{name}.png"
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(body)
             files += 1
             total += len(body)
-    (store / "icons.json").write_text(json.dumps({"build": build, "names": sorted(names)}, indent=1) + "\n")
+    (store / "icons.json").write_text(json.dumps({"build": build, "format": "png", "names": sorted(names)},
+                                                 indent=1) + "\n")
     return files, total
