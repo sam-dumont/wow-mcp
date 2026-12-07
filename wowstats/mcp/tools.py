@@ -1844,16 +1844,21 @@ def _cited(cs: list[dict]) -> list[dict]:
 
 
 def _favor_buy(ctx: Ctx, char: str) -> dict | None:
-    """The camp offers worth buying (wowstats.favor.buy_lines) when a held crate can be filled; None otherwise
-    or when the character sheet can't be read (next_moves stands without it)."""
+    """The camp offers worth buying (wowstats.favor.buy_lines) when a held crate can be filled, kept in the
+    character's copy with the options (read once per build, not per call); {"missing": why} without a sheet."""
+    from datetime import date
+
     from wowstats import favor
     from wowstats.mcp import proftools
 
-    try:
+    def make() -> dict | None:
         g, who, _rate = proftools.who_for(ctx, char)
-    except Exception:  # noqa: BLE001 - next_moves stands without it
-        return None
-    return favor.buy_lines(who, need_crate=True) if who and not g.get("early") else None
+        if g.get("early") or not who:
+            return {"missing": (g.get("early") or {}).get("why") or "no character sheet yet"}
+        return favor.buy_lines(who, need_crate=True)
+
+    cp = copy_of(ctx, char)
+    return cp.kept(("favor_buy", date.today().isoformat()), make) if cp else make()
 
 
 def t_next_moves(ctx: Ctx, args: dict) -> dict:
