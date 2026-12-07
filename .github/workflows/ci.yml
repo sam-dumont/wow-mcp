@@ -119,7 +119,7 @@ jobs:
       # (2026-11-19). On a pull request they run in the `browser` job below.
       # The analysis extras: the server-side analysis' tests build both SDKs'
       # clients (credentials passed explicitly), on fake clients, no calls.
-      - run: uv sync --frozen --extra publish --extra mcp --extra analysis --extra analysis-openai --group demo-art
+      - run: uv sync --frozen --extra publish --extra mcp --extra analysis --extra analysis-openai
       # The derived fixtures (planner inputs, gear answer: tests/derived.py),
       # built by the first test that needs them (about 20 s) and kept here
       # while nothing they are made from changed. tests/derived.py checks its

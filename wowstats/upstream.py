@@ -186,8 +186,9 @@ def fetch(url: str, timeout: int = 30) -> bytes | None:
 
 
 def cached_icon(cache: Path | None, size: str, name: str) -> bytes | None:
-    """The hosted demo's client icon: <cache>/icons/<size>/<name>.jpg
-    (tools/fixtures/demo_icons.py), or None. Nothing is fetched."""
+    """The hosted demo's client icon: <cache>/icons/<size>/<name>.png
+    (tools/fixtures/demo_icons.py), or the .jpg an archive before
+    demo-3d-11 carries; None without one. Nothing is fetched."""
     if cache is None or not isinstance(size, str) or not ICON_SIZE.fullmatch(size):
         return None
     if not isinstance(name, str) or not ICON_NAME.fullmatch(name):
@@ -195,13 +196,15 @@ def cached_icon(cache: Path | None, size: str, name: str) -> bytes | None:
     # Resolve symlinks before checking the boundary. The trailing separator
     # keeps a sibling with the same prefix outside the folder.
     root = os.path.realpath(cache / "icons")
-    candidate = os.path.realpath(os.path.join(root, size, f"{name}.jpg"))
-    if not candidate.startswith(root + os.sep):
-        return None
-    with contextlib.suppress(OSError):
-        body = Path(candidate).read_bytes()
-        if body.startswith(b"\xff\xd8\xff") and body.endswith(b"\xff\xd9"):
-            return body
+    for ext, ok in (("png", lambda b: b.startswith(b"\x89PNG\r\n\x1a\n")),
+                    ("jpg", lambda b: b.startswith(b"\xff\xd8\xff") and b.endswith(b"\xff\xd9"))):
+        candidate = os.path.realpath(os.path.join(root, size, f"{name}.{ext}"))
+        if not candidate.startswith(root + os.sep):
+            return None
+        with contextlib.suppress(OSError):
+            body = Path(candidate).read_bytes()
+            if ok(body):
+                return body
     return None
 
 
