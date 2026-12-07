@@ -58,12 +58,13 @@ DATA_DIRS = (Path(__file__).resolve().parent / "data", Path(__file__).resolve().
 MODES = ("pve", "pvp")
 MECHANICS = ("health", "healing", "mana", "damage", "enemy_damage", "enemy_health", "armor", "cooldowns", "crit",
              "procs", "talents", "pets", "crowd_control", "honor", "reputation", "lockouts", "other")
-HOW = ("Balance changes in force that are this character's own or everyone's, newest first. Apply them to the "
-       "advice: a number from a guide written before a change's date is outdated by it. When a recommendation depends on one, say which "
-       "and give its date. `yours`: the change names a talent or spell the character has; say each of these "
-       "first. `coming`: changes announced for a later day, soonest first; each takes effect on its "
-       "date (`when`), so tell the player what changes and when, and keep advice for today on today's rules. "
-       "`live`: Blizzard gave a window of days, not one day; say it. The full list: the rules_in_force tool.")
+HOW = ("Balance changes in force that are this character's own or everyone's, newest first. Apply them to "
+       "the advice: a number from a guide written before a change's date is outdated by it. When a "
+       "recommendation depends on one, say which and give its date. `yours`: the change names a talent or "
+       "spell the character has; say each of these first. `coming`: changes announced for a later day, "
+       "soonest first; each takes effect on its date (`when`), so tell the player what changes and when, and "
+       "keep advice for today on today's rules. `live`: Blizzard gave a window of days, not one day; say it. "
+       "The full list: the rules_in_force tool.")
 
 # The effects are written from patch notes, by a model in the weekly pass:
 # the same note the KB's text answers carry (wowstats.mcp.tools.KB_TEXT_NOTE).
