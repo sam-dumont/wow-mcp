@@ -903,8 +903,10 @@ def run(items: list[dict], client, cap: float, day: str | None = None) -> dict:
     for batch in batches(items):
         text = " ".join(it["title"] + " " + it["text"] for it in batch)
         try:
+            # Not constrained by the API: this schema is past what it compiles (refresh.call); code holds the
+            # answer to it, and the gates check the statements after.
             got = refresh.call(client, meter, SYSTEM, SCHEMA, prompt(batch, relevant(known, text), upcoming, section),
-                               ", ".join(it["url"] for it in batch)[:300], whole=True)
+                               ", ".join(it["url"] for it in batch)[:300], whole=True, constrained=False)
         except refresh.OverBudget as e:
             skipped.append(f"{len(items) - len(read)} items left unread: {e}")
             break

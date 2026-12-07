@@ -708,6 +708,17 @@ kinds and ends the run red.
 
 ### The meta pass
 
+Its answer isn't constrained by the API: the schema (statements, each with
+its facts, the digest, the endgame) is past what the API's grammar compiler
+takes ("The compiled grammar is too large", 8 Dec 2026; neither bytes nor
+enums predicted it, the nested fact objects did). The schema goes in the
+system prompt, and `refresh.conform` holds the answer to it: listed keys
+only, a missing field its type's empty value, an item of the wrong type or
+outside an enum left out with why. The other passes' schemas stay
+constrained, and the run job sends each once with `max_tokens` 1 before any
+pass (`tools/kb/schema_check.py`): a schema the API refuses stops the run in
+seconds with its message.
+
 The meta (articles, news, guides) is part of the KB too. `meta` reads feeds
 and APIs only, never an HTML listing, each listed in `watch.json` `meta`
 with what was last read:

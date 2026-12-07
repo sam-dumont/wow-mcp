@@ -435,6 +435,17 @@ jobs:
           echo "Official pages flagged: ${PAGES:-[]}" >> "$GITHUB_STEP_SUMMARY"
           echo "New Blizzard staff posts: ${POSTS:-0}" >> "$GITHUB_STEP_SUMMARY"
 
+      # Every schema a pass constrains the model with, sent once with max_tokens 1: one the API
+      # refuses to compile stops the run here in seconds, before the passes spend (tools/kb/schema_check.py).
+      - name: The API compiles the passes' output schemas
+        if: vars.ANTHROPIC_FEDERATION_RULE_ID != '' && (steps.pages.outputs.keys != '' || steps.collect.outputs.new > 0)
+        env:
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-oidc
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+        run: tools/kb/with-oidc.sh uv run --frozen python tools/kb/schema_check.py
       - name: No model pass here (the ANTHROPIC_* variables aren't set)
         if: vars.ANTHROPIC_FEDERATION_RULE_ID == '' && (steps.pages.outputs.keys != '' || steps.collect.outputs.new > 0)
         run: |
