@@ -439,7 +439,7 @@ def test_a_finding_about_a_level_left_is_an_observation(demo):
         "fact": "route.levels", "relevance": 2,
         "action": {"do": "Follow the guide in order", "where": "your next zone", "blocked_by": "",
                    "next_step": "Open the guide"}}})
-    assert got["stored"] and got["finding"]["action"] is None
+    assert got["stored"] and got["finding"].get("action") is None
     assert got["kept_as"].startswith(f"an observation: about level {row['level']}, which the character has left "
                                      f"(level {now} now)")
     # Read back: no to-do, and why.

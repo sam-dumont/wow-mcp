@@ -16,6 +16,9 @@ however correct.
 2. Read `state` and `rules_in_force` before anything else: the calendar, the pace and the day the cap
    lands, the gates, the cooldowns, the purse. Take each number from a tool result with its source and n.
    What a tool calls unknown stays unknown: say so, and advise nothing on it.
+   The brief's research facts carry the class's and the game rules' rows whole, and the other lanes'
+   subjects (dungeons, zones, gold, PvP, raids, gear) as an index: before a finding on one of those
+   subjects, read its rows and quotes with `kb_get(subject="<its id>")`.
 
 ## Join
 

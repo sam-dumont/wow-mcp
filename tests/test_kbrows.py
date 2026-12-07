@@ -81,6 +81,18 @@ def test_a_brief_carries_the_characters_own_rows_and_everyones():
             fact("game-rules:later", attribute="cost", valid_from="2027-01-01")]
     ids = {r["id"] for r in kbrows.mine("WARRIOR", "Arms", 20, rows=rows)}
     assert ids == {"game-rules:all", "war", "game-rules:later"}
+    # The class's and the game rules' rows whole, by statement; the other lanes' as an index by subject.
     b = kbrows.block("WARRIOR", "Arms", 20, today=date(2026, 12, 7)) or {}
-    assert b["columns"] == list(kbrows.COLUMNS) and all(len(r) == len(kbrows.COLUMNS) for r in b["rows"])
-    assert all(r[5] <= "2026-12-07" for r in b["rows"]) and all(r[5] > "2026-12-07" for r in b.get("coming") or [])
+    assert b["columns"] == list(kbrows.COLUMNS) and b["rows"] and b["index"]
+    assert {g[0].split(":")[0] for g in b["rows"] + (b.get("coming") or [])} <= set(kbrows.FULL_LANES)
+    rid = f"{b['rows'][0][0]}:{b['rows'][0][3][0][0]}"
+    assert rid in {r["id"] for r in kbrows.facts()}  # a row's id rebuilds from its group
+    assert all(len(c) >= 3 for g in b["rows"] for c in g[3])
+    assert all(g[2] <= "2026-12-07" for g in b["rows"]) and all(g[2] > "2026-12-07" for g in b.get("coming") or [])
+    # One call reads an indexed subject's rows whole, with their quotes, paged.
+    subject = b["index"][0][0]
+    got = kbrows.subject_page(subject)
+    assert got["rows"] and len(got["rows"]) >= b["index"][0][3] and all("quote" in r or "text" in r
+                                                                       for r in got["rows"])
+    assert kbrows.subject_page("game:realm_rules")["pages"] > 1 and "next_page" in kbrows.subject_page(
+        "game:realm_rules")

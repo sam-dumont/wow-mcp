@@ -115,15 +115,21 @@ statements (`wowstats/kbrows.py`, the format `balance.json` took in #610):
 
 A row closes only when a newer one names it in `supersedes` (or a statement
 names its group): it gets `valid_until` and moves to
-`research-history.json`. Never by a guess from dates. The analysis brief's
-start carries `kb_facts`: the open rows on the character's own subjects (class
-and spec, the spells and talents it has, the dungeons and raids within 5
-levels, its professions, the game-rules lane's rules on a game system),
-filtered by applies_to (`kbrows.block`). A boss or an item reached only
-through its dungeon, and the other lanes' rows on a game system, stay out
-of the brief: the dungeons tool and kb_search serve them. That scope took
-the block from 880-1,191 rows (124-168 KB) to 321-537 rows (44-75 KB) on
-the demo characters.
+`research-history.json`. Never by a guess from dates.
+
+The analysis brief's start announces `kb_facts`, which `analysis_brief(section="kb_facts")` serves,
+on the character's own subjects (class and spec, the spells and talents it has, the dungeons and
+raids within 5 levels, its professions, the game rules), filtered by applies_to (`kbrows.block`):
+
+- the classes and game-rules lanes' rows whole, by statement (`[statement id, subject, since,
+  [[n, attribute, value, unit]]]`; a row's id is `<statement id>:<n>`);
+- the other lanes' subjects as an index by kind (`{kind: [[id, name, attributes, rows]]}`).
+  `kb_get(subject="dungeon:1583")` reads one subject's open facts and notes with their quotes,
+  in pages of 25,000 characters.
+
+A boss or an item reached only through its dungeon, and the other lanes' rows on a game system,
+stay out of the brief; the dungeons tool and kb_search serve them. On the demo characters, a whole
+run is 138,799-149,267 bytes against its 150,000 (the block alone: 25-35 KB).
 
 The conversion (7 Dec 2026) ran the KB passes' model once per statement and
 kept a fact only when code found its quote word for word on a fetched source

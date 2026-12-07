@@ -93,8 +93,9 @@ names that spec, and says when the item is built for another spec or class.
 Every finding carries an `action`: `do` (what to do, concretely: with which item, quest, place, skill or \
 habit), `where` (in game, or when), `blocked_by` (what stands in the way: a level, gold, a skill, a group; \
 empty if nothing) and `next_step` (the first thing to do, where). Placeholders work there too. When the data \
-shows something with nothing to act on, send `action: null`: it is kept as an observation and shown apart. \
-The judge refuses an action too vague to act on. An action is for the character now: its `where` and \
+shows something with nothing to act on, send `action: null`: it is kept as an observation and shown apart \
+(propose it again with an action if there is one). The judge refuses an action too vague to act on. An \
+action is for the character now: its `where` and \
 `next_step` fit its current level range, zone and gear. A finding about a level already past (route.levels, \
 route.breaks) is kept as an observation whatever its action says; what it teaches for now goes in a nudge."""
 

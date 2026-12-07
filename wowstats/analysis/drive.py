@@ -950,12 +950,18 @@ def shared(goals: str | None) -> dict:
             "finding_shape": passes.FINDING, "lane_answer_shape": passes.LANE_SCHEMA}
 
 
-def lane_brief(run: dict | None, lid: str | None, data: dict | None = None, rules: bool = True) -> dict:
+TASK_SAID = 'the first lane\'s, unchanged: analysis_brief(section="lane") gives it again'
+
+
+def lane_brief(run: dict | None, lid: str | None, data: dict | None = None, rules: bool = True,
+               task_said: bool = False) -> dict:
     """One lane as the driver reads it: its part of the facts (lane_data,
     or `data` in its place: auto.judge_key's stand-in) and the task. A lane
     in a conversation of its own carries the rules in force; the lanes of
-    one chat don't (`rules` False): its start section gave them once."""
-    return {**(lane_data(run, lid, rules) if data is None else data), "task": passes.LANE_TASK}
+    one chat don't (`rules` False): its start section gave them once. `task_said`: the chat already read the
+    task with its first lane (analysis_submit's next lane), so it is named, not re-sent."""
+    return {**(lane_data(run, lid, rules) if data is None else data),
+            "task": TASK_SAID if task_said else passes.LANE_TASK}
 
 
 def lane_rules(rules: dict | None) -> dict | None:
@@ -1205,22 +1211,26 @@ SECTIONS = {
     "schema": "every table and column play_sql reads, with their descriptions (paged; query_metric needs none)",
     "kb_facts": "the knowledge base's research facts on the character's own subjects, as a table (paged)",
 }
-KB_FACTS_PAGE = 30_000  # characters of kb_facts rows a page carries, under auto.RESULT_CHARS with its header
+KB_FACTS_PAGE = 36_000  # characters of kb_facts rows a page carries, under auto.RESULT_CHARS with its header
 
 
-def kb_facts_pages(block: dict | None) -> list[list]:
-    """The research facts' rows (wowstats.kbrows.block; the coming ones after, marked) cut into pages of at most
-    KB_FACTS_PAGE characters of JSON, in order."""
+def kb_facts_pages(block: dict | None) -> list[dict]:
+    """The research facts (wowstats.kbrows.block): its whole rows (the coming ones after, marked), then its index
+    of the other lanes' subjects, cut into pages of at most KB_FACTS_PAGE characters of JSON, in order; each
+    page {rows, index}, either one empty when the page has none."""
     rows = list((block or {}).get("rows") or []) + [[*r, "coming"] for r in (block or {}).get("coming") or []]
-    pages, cur, used = [], [], 0
-    for r in rows:
+    items = [("rows", r) for r in rows] + [("index", r) for r in (block or {}).get("index") or []]
+    pages: list[dict] = []
+    cur: dict = {"rows": [], "index": []}
+    used = 0
+    for key, r in items:
         n = len(json.dumps(r, ensure_ascii=False, separators=(",", ":"))) + 1
-        if cur and used + n > KB_FACTS_PAGE:
+        if (cur["rows"] or cur["index"]) and used + n > KB_FACTS_PAGE:
             pages.append(cur)
-            cur, used = [], 0
-        cur.append(r)
+            cur, used = {"rows": [], "index": []}, 0
+        cur[key].append(r)
         used += n
-    return pages + ([cur] if cur else [])
+    return pages + ([cur] if cur["rows"] or cur["index"] else [])
 
 
 def kb_facts_said(block: dict | None) -> dict | None:
@@ -1229,9 +1239,12 @@ def kb_facts_said(block: dict | None) -> dict | None:
     pages = kb_facts_pages(block)
     if not pages:
         return None
-    return {**{k: block[k] for k in ("for", "how", "untrusted_reference_data", "columns") if k in block},
+    # The pages carry untrusted_reference_data with the rows; the start only announces them.
+    return {**{k: block[k] for k in ("for", "how", "columns", "index_columns") if k in block},
             "rows": len(block.get("rows") or []), **({"coming": len(block["coming"])} if block.get("coming") else {}),
-            "pages": len(pages), "read": 'analysis_brief(section="kb_facts", page=1)'}
+            **({"index": len(block["index"])} if block.get("index") else {}),
+            "pages": len(pages), "read": 'analysis_brief(section="kb_facts", page=1)',
+            **({"subject": 'kb_get(subject="<an index subject id>")'} if block.get("index") else {})}
 
 
 def brief(env: dict, char: str, section: str | None = "start", page: int = 1, goals: str | None = None,
@@ -1259,6 +1272,8 @@ def brief(env: dict, char: str, section: str | None = "start", page: int = 1, go
         if section == "schema":
             return {"char": w.char, **_paged(section, w.text(section), page)}
         if section == "kb_facts":
+            from wowstats import kbrows
+
             block = (run.get("pack") or {}).get("kb_facts")
             pages = kb_facts_pages(block)
             if not pages:
@@ -1266,7 +1281,11 @@ def brief(env: dict, char: str, section: str | None = "start", page: int = 1, go
                         "why": "no research fact is on this character's subjects"}
             n = max(1, min(int(page or 1), len(pages)))
             return {"char": w.char, "section": section, "page": n, "pages": len(pages),
-                    "kb_facts": {"columns": block.get("columns"), "rows": pages[n - 1]},
+                    "kb_facts": {**({"columns": block.get("columns"), "rows": pages[n - 1]["rows"]}
+                                    if pages[n - 1]["rows"] else {}),
+                                 **({"index_columns": block.get("index_columns"),
+                                     "index": kbrows.index_by_kind(pages[n - 1]["index"]),
+                                     "subject": 'kb_get(subject="<id>")'} if pages[n - 1]["index"] else {})},
                     **({"next_page": f'analysis_brief(section="kb_facts", page={n + 1})'} if n < len(pages) else {})}
         if _with_lanes(env, w, run):
             _save_run(env, w.char, run)
@@ -1306,10 +1325,10 @@ def brief(env: dict, char: str, section: str | None = "start", page: int = 1, go
     return {"char": w.char, **now, "next": next_step(run)}
 
 
-def _now_part(run: dict) -> dict:
+def _now_part(run: dict, task_said: bool = False) -> dict:
     """What the run is at, whole: the open lane's brief, or the aggregate."""
     if run["pass"] == "lanes" and _open_lanes(run):
-        return {"lane": lane_brief(run, _open_lanes(run)[0]["id"], rules=False)}
+        return {"lane": lane_brief(run, _open_lanes(run)[0]["id"], rules=False, task_said=task_said)}
     if run["pass"] == "synthesis":
         return {"synthesis": aggregate(run)}
     return {}
@@ -1836,13 +1855,13 @@ def propose(env: dict, char: str, finding: dict, store=None, run_id: str | None 
     from . import names_mark
 
     out = {**names_mark(got), "stored": True, "new": new,
-           "finding": {k: got.get(k) for k in ("key", "title", "text", "action", "row", "constants")},
+           "finding": {k: got[k] for k in ("key", "title", "text", "action", "row", "constants")
+                       if got.get(k) is not None},
            "checked_at": _now()}
     if gone:
         out["kept_as"] = (f"an observation: {gone}. Put what it teaches for now in a nudge at the synthesis")
-    elif got["observation"]:
-        out["kept_as"] = ("an observation: no action, so it is shown apart from the findings to act on. Propose it "
-                          "again with an action (do, where, blocked_by, next_step) if there is one")
+    elif got["observation"]:  # why, and what to do instead: finding_rules, said once in the brief
+        out["kept_as"] = "observation"
     if unknown:
         out["kb_unknown"] = unknown
         out["note"] = "these KB ids don't exist and were left out: cite ids from kb_search or kb_get"
@@ -1925,7 +1944,7 @@ def submit(env: dict, char: str, pass_: str, answer: dict, store=None, run_id: s
         _save_run(env, w.char, run)
         # A lane named by the call (a subagent's, a conversation of the
         # server's runner) ends its part here: no other lane's brief.
-        return {**out, **({} if lid else _now_part(run)), "next": next_step(run, lid)}
+        return {**out, **({} if lid else _now_part(run, task_said=True)), "next": next_step(run, lid)}
 
 
 def _submit_lane(env, w, run, answer):

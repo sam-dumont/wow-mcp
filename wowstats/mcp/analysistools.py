@@ -364,8 +364,12 @@ def _note_kb(ctx: T.Ctx, args: dict) -> None:
 
 
 def t_kb_get(ctx: T.Ctx, args: dict) -> dict:
+    from wowstats import kbrows
     from wowstats.analysis import kb
 
+    if args.get("subject"):  # a subject's research rows, whole, with their quotes (the brief's kb_facts index)
+        _note_kb(ctx, args)
+        return kbrows.subject_page(str(args["subject"]), int(args.get("page") or 1))
     ids = _ids(args, 10)
     _note_kb(ctx, args)
     return {"documents": kb.shared(_env(ctx)).get(ids)}
@@ -549,9 +553,12 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
            S({"char": CHAR, "goals": GOALS}), _guard(t_dashboard_refresh)),
     T.Tool("kb_get", "Knowledge base documents",
            "Full knowledge base documents by id (kind:id, e.g. npc:1234, quest:56, note:xp-sources), up to 10, each "
-           "with its source.",
+           "with its source. Or `subject` (a typed id from the analysis brief's kb_facts index, e.g. dungeon:1583, "
+           "game:riding): that subject's open research facts and notes, each with its quote and source, paged.",
            S({"char": CHAR, "ids": {"type": "array", "items": {"type": "string"}, "maxItems": 10,
-                               "description": "Up to 10 kind:id strings, e.g. npc:1234, quest:56."}}, ("ids",)),
+                               "description": "Up to 10 kind:id strings, e.g. npc:1234, quest:56."},
+              "subject": {"type": "string", "description": "A research subject id, e.g. dungeon:1583, class:MAGE."},
+              "page": {"type": "integer", "minimum": 1, "description": "The subject's page (default 1)."}}, ()),
            _guard(t_kb_get), writes="counts"),
     T.Tool("kb_lookup", "Names for ids",
            "Names for up to 100 ids at once (kind:id: spell, item, quest, npc, zone...); null when the knowledge "
