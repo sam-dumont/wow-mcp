@@ -721,18 +721,32 @@ def t_rules_in_force(ctx: T.Ctx, args: dict) -> dict:
     mechanic = str(args.get("mechanic") or "").strip() or None
     if mechanic and mechanic not in balance.MECHANICS:
         raise T.ToolError(f"mechanic is one of {', '.join(balance.MECHANICS)}")
-    cls, spec, level, char = args.get("class"), args.get("spec"), args.get("level"), None
+    cls, spec, level, char, build = args.get("class"), args.get("spec"), args.get("level"), None, None
     if cls and not balance.who(cls)["class"]:
         raise T.ToolError(f"unknown class {cls!r}")
-    if not cls and (args.get("char") or ctx.default_char):
-        char = T.resolve_char(ctx, args)
-        w = T.rules_who(ctx, char)
-        cls, spec, level = w.get("class"), spec or w.get("spec"), level if level is not None else w.get("level")
-    out = balance.listing(cls, spec, level, (mode,) if mode else balance.MODES, mechanic)
+    if args.get("char") or ctx.default_char:
+        # The character's own class (asked by name, or by a class that is its own) brings its build: the
+        # changes naming its talents and spells come first, `yours` (flintstep.talents dropped Stormstrike's).
+        # A class asked that isn't the character's lists that class's changes, as before.
+        who_char = T.resolve_char(ctx, args)
+        from wowstats.stores import SourceError as ViewsSourceError
+
+        try:
+            w = T.rules_who(ctx, who_char)
+        except (T.SourceError, ViewsSourceError):  # with a class asked, the list goes out without the build
+            if not cls:
+                raise
+            w = {}
+        if not cls or (w.get("class") and balance.who(cls)["class"] == balance.who(w["class"])["class"]):
+            char, build = who_char, w.get("build") or {}
+            cls, spec, level = w.get("class"), spec or w.get("spec"), level if level is not None else w.get("level")
+    out = balance.listing(cls, spec, level, (mode,) if mode else balance.MODES, mechanic, build=build)
     return {**({"char": char} if char else {}), **out,
             "how": "Apply these to any advice: a guide's number from before a change's date is outdated by it. "
-                   "Cite the change's date and source when a recommendation depends on it. `coming`: the changes "
-                   "announced for a later day, soonest first; each is in force from its date (`when`)."}
+                   "Cite the change's date and source when a recommendation depends on it. `yours`: the change "
+                   "names a talent of the character's build or a spell its class has by its level; state each "
+                   "first, with its date and `do`. `coming`: the changes announced for a later day, soonest "
+                   "first; each is in force from its date (`when`). `live`: Blizzard gave a window of days."}
 
 
 def t_kb_topics(ctx: T.Ctx, args: dict) -> dict:
@@ -885,8 +899,10 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
     T.Tool("rules_in_force", "Balance changes in force",
            "Every balance change Blizzard published for Forever (patch notes, hotfixes): date, who it affects "
            "(classes, specs, levels, PvE or PvP), the mechanic, old and new value, the effect and its source. "
-           "Changes announced for a later day come apart as `coming`, with their day in words. "
-           "For the character by default; `class`, `spec`, `level`, `mode`, `mechanic` narrow it. Advice "
+           "Changes announced for a later day come apart as `coming`, with their day in words. For the character "
+           "(by default, or its own class asked): the changes naming a talent of its build or a spell its class "
+           "has by its level come first, `yours`, each with what it asks (`do`). For the character by default; "
+           "`class`, `spec`, `level`, `mode`, `mechanic` narrow it. Advice "
            "answers carry the short form as `rules_in_force`.",
            S({"char": CHAR, "class": {"type": "string", "maxLength": 20, "description": "Another class's changes."},
               "spec": {"type": "string", "maxLength": 30, "description": "A talent tree, e.g. Retribution."},
