@@ -310,6 +310,17 @@ def check_file(doc: dict, allow: dict, strict_type: bool = True) -> list[str]:
                                               else ["not an object"])]
         out += balance.file_problems(doc)
     shape = class_guide_shape if isinstance(doc, dict) and doc.get("lane") == "classes" else None
+    # A research lane's fact rows, notes and the groups they came from (wowstats.kbrows), and
+    # data/kb/research-history.json, the closed rows.
+    if isinstance(doc, dict) and any(k in doc for k in ("facts", "notes", "groups")):
+        from wowstats import kbrows
+
+        out += kbrows.file_problems(doc, allow)
+        for gid, g in (doc.get("groups") or {}).items() if isinstance(doc.get("groups"), dict) else ():
+            if shape and isinstance(g, dict):
+                out += [f"group {gid}: {e}" for e in shape(g, "statements")]
+            if isinstance(g, dict) and g.get("expires") and not DAY.match(str(g["expires"])):
+                out.append(f"group {gid}: expires {g['expires']!r} is not YYYY-MM-DD")
     for key in ("statements", "contradictions"):
         for i, r in enumerate(doc.get(key) or []):
             where = f"{key[:-1]} {r.get('id') or i}" if isinstance(r, dict) else f"{key[:-1]} {i}"

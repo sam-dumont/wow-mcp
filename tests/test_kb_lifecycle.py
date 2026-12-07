@@ -1,8 +1,9 @@
 """The knowledge base's lifecycle (tools/kb/lifecycle.py): a pass's dated file
-folds into the lanes, superseded and expired statements leave, one claim from
-two sources becomes one statement with both citations, the digests keep 8
-weeks and a one-line history, stale statements are re-verified, and the
-shipped KB is already what the weekly job would make of it."""
+folds into the lanes as groups, notes and fact rows (wowstats.kbrows), one
+open row per key, a row closes only through `supersedes` into the history,
+expired groups leave, the digests keep 8 weeks and a one-line history, stale
+rows are re-verified, and the shipped KB is already what the weekly job would
+make of it."""
 
 from __future__ import annotations
 
@@ -20,7 +21,9 @@ sys.path.insert(0, str(ROOT / "tools" / "kb"))
 import lifecycle  # noqa: E402
 import meta  # noqa: E402
 import refresh  # noqa: E402
+import researchfacts  # noqa: E402
 
+from wowstats import kbrows  # noqa: E402
 from wowstats.analysis import kbschema  # noqa: E402
 
 DATA = ROOT / "data" / "kb"
@@ -36,9 +39,26 @@ def st(i, text, url=GUIDE, typ="guide", conf="medium", day="2026-11-10", **kw):
             "scope": "forever", "last_verified": "2026-11-18", **kw}
 
 
+def dm(level, quote):
+    """A proposed fact: Deadmines' entry level."""
+    return {"subject_type": "dungeon", "subject_name": "The Deadmines", "attribute": "level_required", "old": "",
+            "new": str(level), "unit": "level", "level_min": 0, "level_max": 0, "modes": ["pve"],
+            "effect": f"Deadmines needs level {level}", "quote": quote}
+
+
 def lane(name, statements=(), contradictions=(), **kw):
-    return {"schema": 2, "lane": name, "title": name, "about": "", "last_verified": "2026-11-18", "rules": {},
-            "statements": list(statements), "contradictions": list(contradictions), "open_questions": [], **kw}
+    """A lane in the job's format, its statements folded the way the job folds them."""
+    doc = {"schema": 3, "lane": name, "title": name, "about": "", "last_verified": "2026-11-18", "rules": {},
+           "contradictions": list(contradictions), "open_questions": [], "groups": {}, "facts": [], "notes": [],
+           **kw}
+    for s in statements:
+        researchfacts.promote(doc, dict(s), name, ALLOW, [])
+    return doc
+
+
+def dated(name, statements=(), contradictions=(), **kw):
+    return {"lane": name, "statements": list(statements), "contradictions": list(contradictions),
+            "open_questions": [], **kw}
 
 
 def tree(lanes=(), dated=(), digests=(), history=()):
@@ -47,7 +67,9 @@ def tree(lanes=(), dated=(), digests=(), history=()):
             "community": None}
 
 
-def ids(t, name, key="statements"):
+def ids(t, name, key="groups"):
+    if key == "groups":
+        return [s["id"] for s in kbrows.statements(t["lanes"][name], date.min)]
     return [r["id"] for r in t["lanes"][name][key]]
 
 
@@ -56,7 +78,7 @@ MAELSTROM = "Maelstrom Weapon procs 6/7/8/9/10 times per minute by rank, instead
 
 
 def test_a_weekly_pass_folds_into_its_lanes_and_its_file_goes():
-    weekly = lane("meta-2026-11-19", [
+    weekly = dated("meta-2026-11-19", [
         st("meta-2026-11-19:n-1", "Dungeon quest items now drop round-robin among party members.", PRESS, "press",
            topic="dungeons", origin="model proposal"),
         st("meta-2026-11-19:n-2", MAELSTROM, PRESS, "press", topic="class balance", **{"class": "Shaman"}),
@@ -68,69 +90,97 @@ def test_a_weekly_pass_folds_into_its_lanes_and_its_file_goes():
             contradicts="dungeons:1")],
         digest={"week": "2026-11-19", "from": "2026-11-12", "items": [
             {"id": "digest-2026-11-19:1", "category": "hotfix", "title": "Round-robin", "text": "x",
-             "statements": ["meta-2026-11-19:n-1"]}]})
+             "statements": ["meta-2026-11-19:n-1", "dungeons:2"]}]})
     weekly["open_questions"] = [{"id": "meta-2026-11-19:refused-1", "text": "Refused proposal: x (copies)"}]
-    refreshed = lane("refresh-2026-11-19", [
+    refreshed = dated("refresh-2026-11-19", [
         st("refresh-2026-11-19:hotfixes-1", "Deadmines now needs level 17 to enter.", OFFICIAL, "official", "high",
-           topic="dungeons", supersedes="dungeons:2")])
-    t = tree([lane("dungeons", [st("dungeons:1", DUNGEON), st("dungeons:2", "Deadmines needs level 15.")]),
-              lane("class-meta"), lane("raids-endgame"), lane("game-rules")], [weekly, refreshed])
+           topic="dungeons", supersedes="dungeons:2", day="2026-11-19",
+           facts=[dm(17, "Deadmines now requires level 17")])])
+    old = st("dungeons:2", "Deadmines needs level 15.", OFFICIAL, "official", "high",
+             facts=[dm(15, "Deadmines requires level 15")])
+    t = tree([lane("dungeons", [st("dungeons:1", DUNGEON), old]), lane("class-meta"), lane("raids-endgame"),
+              lane("game-rules")], [weekly, refreshed])
     r = lifecycle.run(t, TODAY)
     assert r["folded"] == ["meta-2026-11-19", "refresh-2026-11-19"] and t["folded"] == r["folded"]
-    # The replacement takes the old one's place; the topic picks the lane.
-    assert ids(t, "dungeons") == ["dungeons:1", "refresh-2026-11-19:hotfixes-1", "meta-2026-11-19:n-1"]
-    assert "supersedes" not in t["lanes"]["dungeons"]["statements"][1]
-    assert "origin" not in t["lanes"]["dungeons"]["statements"][2]
-    [shift] = t["lanes"]["class-meta"]["statements"]
-    assert shift["id"] == "meta-2026-11-19:n-2" and shift["aspect"] == "shift"  # wowstats.classmeta's shifts
+    # The replacement goes to the replaced group's lane; the topic picks the others' lanes.
+    assert ids(t, "dungeons") == ["dungeons:1", "meta-2026-11-19:n-1", "refresh-2026-11-19:hotfixes-1"]
+    assert all("supersedes" not in n and "origin" not in n for n in t["lanes"]["dungeons"]["notes"])
+    assert t["lanes"]["class-meta"]["groups"]["meta-2026-11-19:n-2"]["aspect"] == "shift"  # classmeta's shifts
     assert ids(t, "raids-endgame") == ["meta-2026-11-19:n-3"]
     assert ids(t, "game-rules") == ["meta-2026-11-19:n-4"]  # no lane's word: the catch-all
     assert ids(t, "dungeons", "contradictions") == ["meta-2026-11-19:n-1:contradiction"]
     assert [w["week"] for w in t["news"]["digests"]] == ["2026-11-19"]
+    assert t["news"]["digests"][0]["items"][0]["statements"] == ["meta-2026-11-19:n-1",
+                                                                  "refresh-2026-11-19:hotfixes-1"]
     assert r["refused"] == ["Refused proposal: x (copies)"] and r["superseded"] == ["dungeons:2"]
+    # The old value closed on the new statement's day, into the history; the new one is the open row.
+    [row] = t["lanes"]["dungeons"]["facts"]
+    assert (row["subject"], row["new"], row["valid_until"]) == (kbrows.resolve("dungeon", "The Deadmines"), "17",
+                                                                None)
+    [gone] = t["research_history"]["facts"]
+    assert (gone["new"], gone["valid_until"]) == ("15", "2026-11-19") and r["research_closed"] == [gone["id"]]
+    assert kbschema.check_file(t["lanes"]["dungeons"], ALLOW) == []
+    assert kbschema.check_file(t["research_history"], ALLOW) == []
 
 
-def test_superseded_and_expired_statements_leave():
+def test_one_open_row_per_key_and_a_row_closes_only_through_supersedes():
+    """The same value from a second statement is one row naming both; another value on an open row's key is
+    refused, listed and kept as a note; a row written by hand with `supersedes` closes the one it names."""
+    t = tree([lane("dungeons", [st("dungeons:2", "Deadmines needs level 15.", OFFICIAL, "official", "high",
+                                   facts=[dm(15, "Deadmines requires level 15")])])],
+             [dated("refresh-2026-11-19", [
+                 st("refresh-2026-11-19:a", "Deadmines: level 15.", OFFICIAL, "official", "high", topic="dungeons",
+                    facts=[dm(15, "level 15 to enter")]),
+                 st("refresh-2026-11-19:b", "Deadmines: level 18.", OFFICIAL, "official", "high", topic="dungeons",
+                    facts=[dm(18, "level 18 to enter")])])])
+    r = lifecycle.run(t, TODAY)
+    d = t["lanes"]["dungeons"]
+    [row] = d["facts"]
+    assert row["new"] == "15" and row["also_from"] == ["refresh-2026-11-19:a"]
+    assert len(r["refused"]) == 1 and "already has an open row" in r["refused"][0]
+    [kept] = [n for n in d["notes"] if n.get("from_fact")]
+    assert kept["quote"] == "level 18 to enter" and "18" in kept["text"]
+    # By hand: a row naming the open one closes it.
+    d["facts"].append({**row, "id": "dungeons:hand:1", "new": "18", "valid_from": "2026-11-20",
+                       "supersedes": row["id"], "statement": "dungeons:2"})
+    d["facts"][-1].pop("also_from")
+    r = lifecycle.run(t, TODAY)
+    assert [x["id"] for x in d["facts"]] == ["dungeons:hand:1"] and r["research_closed"] == [row["id"]]
+    assert t["research_history"]["facts"][0]["valid_until"] == "2026-11-20"
+    assert kbschema.check_file(d, ALLOW) == []
+
+
+def test_a_fact_whose_subject_doesnt_resolve_stays_a_note():
+    bad = {**dm(15, "Deadmines requires level 15"), "subject_name": "No Such Dungeon Anywhere"}
+    t = tree([lane("dungeons")], [dated("refresh-2026-11-19", [
+        st("refresh-2026-11-19:a", "A dungeon needs level 15.", OFFICIAL, "official", "high", topic="dungeons",
+           facts=[bad])])])
+    lifecycle.run(t, TODAY)
+    d = t["lanes"]["dungeons"]
+    assert d["facts"] == [] and len(d["notes"]) == 2
+    assert "doesn't resolve" in d["notes"][1]["from_fact"]["reasons"][0]
+    assert kbschema.check_file(d, ALLOW) == []
+
+
+def test_expired_groups_leave_with_their_rows():
     t = tree([lane("dungeons", [
-        st("dungeons:1", "Old rule.", superseded_by="dungeons:2"),
         st("dungeons:2", "New rule."),
-        st("dungeons:3", "Waits for a replacement that isn't there yet.", superseded_by="dungeons:9"),
         st("dungeons:4", "Hallow's End runs to the first of November.", expires="2026-11-01"),
         st("dungeons:5", "Inside the grace week.", expires="2026-11-15"),
         st("dungeons:6", "Known issue: a cauldron in Razorfen Kraul can trap players.", day="2026-09-01"),
         st("dungeons:7", "Known issue: a door in Gnomeregan stays shut.", day="2026-11-19")])])
     r = lifecycle.run(t, TODAY)
-    assert ids(t, "dungeons") == ["dungeons:2", "dungeons:3", "dungeons:5", "dungeons:7"]
-    assert r["superseded"] == ["dungeons:1"] and r["expired"] == ["dungeons:4", "dungeons:6"]
+    assert ids(t, "dungeons") == ["dungeons:2", "dungeons:5", "dungeons:7"]
+    assert r["expired"] == ["dungeons:4", "dungeons:6"]
+    assert {n["statement"] for n in t["lanes"]["dungeons"]["notes"]} == {"dungeons:2", "dungeons:5", "dungeons:7"}
     # A known issue lives 8 weeks unless the next pass sees it again.
-    assert t["lanes"]["dungeons"]["statements"][3]["expires"] == "2027-01-14"
+    assert t["lanes"]["dungeons"]["groups"]["dungeons:7"]["expires"] == "2027-01-14"
     assert kbschema.expired({"expires": "2026-11-12"}, TODAY) and not kbschema.expired({"expires": "2026-11-13"},
                                                                                       TODAY)
 
 
-def test_one_claim_from_two_sources_becomes_one_statement():
-    t = tree([lane("class-meta", [
-        st("meta-2026-11-19:n-2", MAELSTROM, PRESS, "press", "medium", **{"class": "Shaman", "aspect": "shift"}),
-        st("meta-2026-11-19:b-7", "Each stack: Maelstrom Weapon procs 6/7/8/9/10 times per minute by rank, "
-           "instead of 20 per minute.", OFFICIAL, "official", "high", **{"class": "SHAMAN", "aspect": "shift"}),
-        # Same words, other numbers: a change, never a duplicate.
-        st("class-meta:old", MAELSTROM.replace("20", "15"), PRESS, "press", **{"class": "Shaman", "aspect": "shift"}),
-    ]), lane("raids-endgame", [st("raids:1", "Lockout is weekly."), st("raids:2", "Lockout is weekly.")])],
-        digests=[{"week": "2026-11-19", "items": [{"id": "d:1", "statements": ["meta-2026-11-19:n-2", "gone:1"]}]}])
-    r = lifecycle.run(t, TODAY)
-    assert r["merged"] == ["meta-2026-11-19:n-2 -> meta-2026-11-19:b-7"]
-    kept = t["lanes"]["class-meta"]["statements"][0]
-    assert kept["id"] == "meta-2026-11-19:b-7" and kept["sources"] == [OFFICIAL, PRESS] and kept["confidence"] == "high"
-    assert ids(t, "class-meta") == ["meta-2026-11-19:b-7", "class-meta:old"]
-    # Too short to name its subject: two raids, two statements.
-    assert ids(t, "raids-endgame") == ["raids:1", "raids:2"]
-    # References follow the merge; a reference to nothing goes.
-    assert t["news"]["digests"][0]["items"][0]["statements"] == ["meta-2026-11-19:b-7"]
-    assert kbschema.check_file(t["lanes"]["class-meta"], ALLOW) == []
-
-
 def test_a_contradiction_with_nothing_left_to_contradict_goes():
-    t = tree([lane("dungeons", [st("dungeons:1", "Old.", superseded_by="dungeons:2"), st("dungeons:2", "New.")],
+    t = tree([lane("dungeons", [st("dungeons:1", "Old.", expires="2026-11-01"), st("dungeons:2", "New.")],
                    [st("c:1", "x contradicts dungeons:1", contradicts="dungeons:1"),
                     st("c:2", "y contradicts dungeons:2", contradicts="dungeons:2"), st("c:3", "an imported one")])])
     r = lifecycle.run(t, TODAY)
@@ -204,17 +254,24 @@ class Client:
         return R()
 
 
+def note(i, text, url=GUIDE, last_verified="2026-11-18"):
+    return {"id": i, "subject": "game:dungeon_xp", "aspect": "dungeon_tips", "text": text,
+            "applies_to": {"classes": [], "specs": [], "levels": None, "modes": ["pve", "pvp"]}, "source_url": url,
+            "source_type": "guide", "confidence": "medium", "scope": "forever", "last_verified": last_verified,
+            "date": "2026-11-10", "statement": i}
+
+
 def stale_tree():
     old = {"last_verified": "2026-05-01"}
-    return tree([lane("dungeons", [
-        st("d:gone", "A page that is gone.", "https://www.warcrafttavern.com/gone/", **old),
-        st("d:holds", "Still true on the page.", GUIDE, **old),
-        st("d:wrong", "Now wrong on the page.", GUIDE, **old),
-        st("d:unsure", "The page no longer speaks of it.", GUIDE, **old),
-        st("d:fresh", "Checked last week.", GUIDE)])])
+    notes = [note("d:gone", "A page that is gone.", "https://www.warcrafttavern.com/gone/", **old),
+             note("d:holds", "Still true on the page.", GUIDE, **old),
+             note("d:wrong", "Now wrong on the page.", GUIDE, **old),
+             note("d:unsure", "The page no longer speaks of it.", GUIDE, **old),
+             note("d:fresh", "Checked last week.", GUIDE)]
+    return tree([lane("dungeons", notes=notes, groups={n["id"]: {} for n in notes})])
 
 
-def test_stale_statements_are_reverified_by_their_source():
+def test_stale_rows_are_reverified_by_their_source():
     t = stale_tree()
     fetch = Fetch({"https://www.warcrafttavern.com/gone/": (404, b""),
                    GUIDE: (200, b"<main>Dungeon guide text</main>")})
@@ -223,15 +280,27 @@ def test_stale_statements_are_reverified_by_their_source():
                      {"id": "d:unsure", "verdict": "not_found", "why": ""}])
     r = lifecycle.run(t, TODAY, fetch, client, refresh.Meter(3.0))
     assert ids(t, "dungeons") == ["d:holds", "d:unsure", "d:fresh"]
-    assert t["lanes"]["dungeons"]["statements"][0]["last_verified"] == "2026-11-20"
-    assert t["lanes"]["dungeons"]["statements"][1]["last_verified"] == "2026-05-01"
+    assert t["lanes"]["dungeons"]["notes"][0]["last_verified"] == "2026-11-20"
+    assert t["lanes"]["dungeons"]["notes"][1]["last_verified"] == "2026-05-01"
+    assert set(t["lanes"]["dungeons"]["groups"]) == {"d:holds", "d:unsure", "d:fresh"}
     assert sorted(r["retired"]) == ["d:gone: every source gone", "d:wrong: its source now says otherwise"]
     assert r["reverified"] == ["d:holds"] and r["unverified"] == ["d:unsure"]
     assert len(client.prompts) == 1 and "Dungeon guide text" in client.prompts[0]  # one call per page
     assert "Checked last week." not in client.prompts[0]
 
 
-def test_without_a_model_stale_statements_are_kept_and_listed():
+def test_a_fact_whose_quote_is_still_on_the_page_holds_without_the_model():
+    t = tree([lane("dungeons", [st("dungeons:2", "Deadmines needs level 15.", GUIDE,
+                                   facts=[dm(15, "Deadmines requires level 15")])])])
+    [row] = t["lanes"]["dungeons"]["facts"]
+    row["last_verified"] = "2026-05-01"
+    client = Client([])
+    r = lifecycle.run(t, TODAY, Fetch({GUIDE: (200, b"<main>Deadmines requires level 15 now.</main>")}), client,
+                      refresh.Meter(3.0))
+    assert r["quoted"] == [row["id"]] and row["last_verified"] == "2026-11-20" and client.prompts == []
+
+
+def test_without_a_model_stale_rows_are_kept_and_listed():
     t = stale_tree()
     r = lifecycle.run(t, TODAY, Fetch({GUIDE: (200, b"text")}))
     assert ids(t, "dungeons") == ["d:gone", "d:holds", "d:wrong", "d:unsure", "d:fresh"]
@@ -246,7 +315,7 @@ def test_one_record_per_line_reads_back_the_same():
     doc = json.loads((DATA / "research" / "dungeons.json").read_text(encoding="utf-8"))
     text = lifecycle.dumps(doc)
     assert sum(1 for line in text.splitlines() if line.lstrip().startswith('{"id":')) == \
-        len(doc["statements"]) + len(doc["contradictions"]) + len(doc["open_questions"])
+        len(doc["facts"]) + len(doc["notes"]) + len(doc["contradictions"]) + len(doc["open_questions"])
 
 
 def test_the_shipped_kb_is_what_the_weekly_job_makes_of_it(tmp_path):
@@ -258,6 +327,7 @@ def test_the_shipped_kb_is_what_the_weekly_job_makes_of_it(tmp_path):
     r = lifecycle.run(t, TODAY)
     assert {k: v for k, v in r.items() if v} == {}
     assert t["lanes"] == before["lanes"] and t["news"] == before["news"]
+    assert t["research_history"] == before["research_history"]
     for name, doc in t["lanes"].items():
         assert (DATA / "research" / f"{name}.json").read_text(encoding="utf-8") == lifecycle.dumps(doc) + "\n"
     assert (DATA / "news.json").read_text(encoding="utf-8") == lifecycle.dumps(t["news"]) + "\n"
@@ -336,7 +406,7 @@ def test_a_page_that_failed_to_load_moves_no_hash_and_no_date():
     r = lifecycle.run(t, TODAY, Fetch({GUIDE: (503, b"")}), client, refresh.Meter(3.0), memo)
     assert client.prompts == [] and memo == before and r["unchanged"] == [] and r["reverified"] == []
     assert sorted(r["unverified"]) == ["d:gone", "d:holds", "d:unsure", "d:wrong"]
-    assert all(s["last_verified"] == "2026-05-01" for s in t["lanes"]["dungeons"]["statements"][:4])
+    assert all(s["last_verified"] == "2026-05-01" for s in t["lanes"]["dungeons"]["notes"][:4])
 
 
 def test_the_endgame_section_folds_in_and_reopens_by_date():
@@ -368,3 +438,12 @@ def test_the_endgame_section_folds_in_and_reopens_by_date():
     assert e["the-sunken-vault"]["match"] == {"places": ["The Sunken Vault"]}
     assert kbschema.check_file(t["endgame"], ALLOW) == []
     assert len(r["endgame"]) == 2
+
+
+def test_a_pass_keeps_a_proposed_fact_only_with_the_pages_own_words():
+    page = "Patch notes. Deadmines now requires level 17 to enter."
+    rec = {}
+    left = researchfacts.attach(rec, {"facts": [dm(17, "Deadmines now requires level 17"),
+                                                dm(18, "Deadmines needs level 18"),
+                                                dm(17, " ".join(["word"] * 16))]}, page)
+    assert left == 2 and [f["new"] for f in rec["facts"]] == ["17"]

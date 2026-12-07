@@ -75,7 +75,9 @@ def _statements() -> tuple[dict, ...]:
         log.warning("kbloot: %s is not in any data directory, dungeon drops will be empty", LANE)
         return ()
     try:
-        return tuple(json.loads(path.read_text(encoding="utf-8")).get("statements") or ())
+        from wowstats import kbrows
+
+        return tuple(kbrows.with_statements(json.loads(path.read_text(encoding="utf-8"))).get("statements") or ())
     except (OSError, ValueError):
         log.warning("kbloot: %s is unreadable, dungeon drops will be empty", path, exc_info=True)
         return ()

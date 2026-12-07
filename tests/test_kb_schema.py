@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from wowstats import kbrows
 from wowstats.analysis import kb, kbschema
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "kb"
@@ -37,10 +38,11 @@ def test_rules_json_is_fully_sourced(allow):
 @pytest.mark.parametrize("path", RESEARCH, ids=lambda p: p.stem)
 def test_research_lane_is_fully_sourced(path, allow):
     doc = json.loads(path.read_text())
-    assert doc["schema"] == 2 and doc["lane"] == path.stem and doc["last_verified"]
-    assert doc["statements"], "a lane with no statement was imported wrong"
+    assert doc["schema"] == 3 and doc["lane"] == path.stem and doc["last_verified"]
+    assert doc["facts"] or doc["notes"], "a lane with no row was converted wrong"
+    assert "statements" not in doc, "a research lane holds fact rows and notes since 2026-12-07"
     assert kbschema.check_file(doc, allow) == []
-    ids = [r["id"] for k in ("statements", "contradictions") for r in doc[k]]
+    ids = [r["id"] for k in ("facts", "notes", "contradictions") for r in doc[k]]
     assert len(ids) == len(set(ids))
 
 
@@ -61,9 +63,12 @@ def test_the_loader_refuses_nothing_shipped():
     # A superseded or expired statement is left out by design until the weekly
     # job removes it (2026-11-20: a refresh's 6 `supersedes` failed this count
     # and the run died before its PR, #105).
-    every = [s for p in RESEARCH for s in json.loads(p.read_text())["statements"]]
-    gone = kbschema.retired_ids(every, datetime.now(UTC).date())
-    assert k.kinds()["kb-statement"] == len([s for s in every if s["id"] not in gone])
+    docs = [json.loads(p.read_text()) for p in RESEARCH]
+    today = datetime.now(UTC).date()
+    for kind, key in (("kb-fact", "facts"), ("kb-note", "notes")):
+        rows = [r for d in docs for r in d[key] if not kbschema.expired(d["groups"].get(r["statement"]) or {}, today)]
+        gone = {r["supersedes"] for d in docs for r in d["facts"] if r.get("supersedes")}
+        assert k.kinds()[kind] == len([r for r in rows if r["id"] not in gone])
 
 
 def test_lists_and_builds_have_two_sources_or_say_single_source(allow):
@@ -71,7 +76,7 @@ def test_lists_and_builds_have_two_sources_or_say_single_source(allow):
     for p in RESEARCH:
         doc = json.loads(p.read_text())
         paths = doc.get("paths") or {}
-        for key, recs in (("statements", doc["statements"]), ("builds", doc.get("builds") or []),
+        for key, recs in (("statements", kbrows.statements(doc)), ("builds", doc.get("builds") or []),
                           ("paths", list(paths.values()) if isinstance(paths, dict) else paths)):
             bad += [f"{p.stem}: {r.get('id') or r.get('spec')}: {why}" for r in recs
                     if kbschema.is_list_or_build(r, key) and (why := kbschema.multi_source(r, allow))]
@@ -183,18 +188,14 @@ def test_a_relay_and_what_it_relays_are_one_origin(allow):
     assert any("relays" in e for e in kbschema.check({**r, "relays": {"example.org": "www.wowhead.com"}}, allow))
 
 
-def test_the_raid_tier_statements_rest_on_wowhead_alone():
-    # The JudgeHype seeding pass (2026-11-20): one standing per class from
-    # Wowhead's lists, JudgeHype's French copy cited beside them. No other
-    # site's list was read for them: one origin, capped at low.
-    allow = kbschema.load_allow(DATA / "sources.json")
+def test_the_raid_tier_statements_left_with_their_only_source():
+    # The JudgeHype seeding pass (2026-11-20) read Wowhead's lists alone, JudgeHype's French copy beside them.
+    # No Wowhead data (#596): the conversion to fact rows (2026-12-07) retired them, each with why.
     doc = json.loads((DATA / "research" / "class-meta.json").read_text())
-    tiers = [s for s in doc["statements"] if s["id"].endswith(":raid-tier")]
-    assert len(tiers) == 9 and len({s["class"] for s in tiers}) == 9
-    for s in tiers:
-        assert kbschema.domain(s["source_url"]) == "www.wowhead.com" and JH in s["sources"]
-        assert kbschema.origins(s, allow) == {"www.wowhead.com"}
-        assert (s["single_source"], s["confidence"], s["levels"], s["aspect"]) == (True, "low", [60, 60], "standing")
+    assert not [g for g in doc["groups"] if g.endswith(":raid-tier")]
+    gone = json.loads((DATA / "research-history.json").read_text())["retired"]
+    tiers = [r for r in gone if r["statement"].endswith(":raid-tier")]
+    assert len(tiers) == 9 and all("#596" in r["why"] for r in tiers)
 
 
 def test_a_class_guide_record_keeps_its_class_topic_and_levels(allow):

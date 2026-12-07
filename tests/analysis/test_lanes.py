@@ -84,6 +84,9 @@ def test_a_whole_run_on_the_demo_fits_one_chat(demo):
     out = go("analysis_brief", {})
     assert out["lanes"][0].startswith("kill_speed:")  # first, then by the hours at stake
     assert sorted(x.split(":")[0] for x in out["lanes"]) == sorted(lanes.LANE_IDS)
+    # The research facts on the character's subjects, paged apart from the start: a model reads them all.
+    for page in range(1, ((out.get("kb_facts") or {}).get("pages") or 0) + 1):
+        go("analysis_brief", {"section": "kb_facts", "page": page})
     kept = []
     while out["next"]["pass"] == "lane":
         lane = out["lane"]

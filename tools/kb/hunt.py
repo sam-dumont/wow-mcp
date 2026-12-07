@@ -124,10 +124,11 @@ SCHEMA = {
 
 
 def records(tree: dict) -> list[tuple[str, str, dict]]:
-    """(lane, id, record) for every research statement and lane rule."""
+    """(lane, id, record) for every research note (a statement in a pass's file) and lane rule. A fact row
+    carries the page's own words already (wowstats.kbrows): nothing to hunt."""
     out = []
     for lane, doc in tree["lanes"].items():
-        for s in doc.get("statements") or []:
+        for s in list(doc.get("statements") or []) + list(doc.get("notes") or []):
             if s.get("id"):
                 out.append((lane, s["id"], s))
         for name, r in (doc.get("rules") or {}).items():

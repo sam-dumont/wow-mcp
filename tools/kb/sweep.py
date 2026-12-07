@@ -59,7 +59,7 @@ def cited(kb_dir: Path = KB) -> dict[str, list[str]]:
         d = json.loads(p.read_text(encoding="utf-8"))
         for name, r in (d.get("rules") or {}).items():
             add(r, f"rule:{name}")
-        for k in ("statements", "contradictions"):
+        for k in ("statements", "contradictions", "facts", "notes"):
             for r in d.get(k) or []:
                 add(r, r["id"])
     return dict(out)
@@ -70,7 +70,7 @@ def stale(kb_dir: Path = KB, today: date | None = None) -> list[str]:
     old = []
     for p in sorted((kb_dir / "research").glob("*.json")):
         d = json.loads(p.read_text(encoding="utf-8"))
-        for r in d.get("statements") or []:
+        for r in list(d.get("statements") or []) + list(d.get("facts") or []) + list(d.get("notes") or []):
             try:
                 if (today - date.fromisoformat(r["last_verified"])).days > STALE_DAYS:
                     old.append(r["id"])

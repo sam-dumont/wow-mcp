@@ -269,7 +269,8 @@ def test_the_lifecycle_folds_a_balance_change_into_the_rules_in_force():
     assert len(rows) == 1 and report["balance"] == [s["id"]]  # the same change twice is one record
     assert rows[0]["applies_to"]["classes"] == ["PRIEST"] and balance.problems(rows[0], ALLOW) == []
     assert rows[0]["subject"] == "class:PRIEST" and rows[0]["quote"] == s["sources"][0]["quote"]
-    assert all("balance" not in x for lane in tree["lanes"].values() for x in lane["statements"])
+    assert all("balance" not in x for lane in tree["lanes"].values() for k in ("facts", "notes")
+               for x in lane.get(k) or [])
 
 
 # ------------------------------------------------------------------ PvP on every ruleset

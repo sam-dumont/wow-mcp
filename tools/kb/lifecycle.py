@@ -9,8 +9,13 @@ PR. In order:
 
 1. fold: a pass's dated file (research/meta-<date>.json, refresh-<date>.json)
    leaves the tree. Each statement goes to the lane its topic names (a class
-   statement to class-meta, as a `shift` when it names no aspect); one with
-   `supersedes` takes the place of the statement it replaces; a
+   statement to class-meta, as a `shift` when it names no aspect) as fact
+   rows and notes (researchfacts.promote, wowstats.kbrows: a group with what
+   the guides read it by, a note with its text, a fact row per value it
+   states whose subject resolves; one open row per subject, attribute and
+   applies_to); one with `supersedes` replaces the group it names, in that
+   group's lane: the group's facts close (valid_until) into
+   data/kb/research-history.json, its notes leave; a
    contradiction goes to the lane of the statement it contradicts; the
    week's digest to data/kb/news.json; its endgame section changes to
    data/kb/endgame.json (fold_endgame); a balance change to data/kb/balance.json
@@ -19,15 +24,14 @@ PR. In order:
    a row closes only that way, never by a guess); refused proposals only to the PR
    body. One current file per lane: git keeps the history, never a dated
    copy in data/.
-2. supersede: a statement another names in `supersedes`, or whose
-   `superseded_by` is in the tree, leaves.
-3. expire: a statement leaves GRACE_DAYS after its `expires`. A known issue
-   without one expires KNOWN_ISSUE_DAYS after its date (re-proposed if it
-   is still there).
-4. merge: two statements on the same subject (class, spec, aspect, slot,
-   enchant, spell, levels) with the same numbers and most of the same word
-   pairs become one: the surer source's wording, both citations, the latest
-   last_verified. References to the other id follow it.
+2. supersede: a fact row another names in `supersedes` (a row written by
+   hand) closes into data/kb/research-history.json. Nothing else closes a
+   row: never a guess from dates or names.
+3. expire: a group and its rows leave GRACE_DAYS after its `expires`. A known
+   issue without one expires KNOWN_ISSUE_DAYS after its date (re-proposed if
+   it is still there).
+4. (merge: gone with the fact rows, 2026-12-07: one open row per key is the
+   rule, and the same value from a second statement is one row naming both.)
 5. dangling: a contradiction whose `contradicts` left goes too (nothing left
    to contradict); digest and prep references to a statement that left are
    dropped.
@@ -37,8 +41,9 @@ PR. In order:
    a week of known issues alone says nothing lasting and is dropped),
    HISTORY_LINES lines at most. community.json, when there, keeps its
    newest DIGEST_WEEKS weeks.
-7. re-verify: statements not checked for STALE_DAYS, oldest first. Every
-   source gone (404/410): retired. A page whose text hash is the one the
+7. re-verify: fact rows and notes not checked for STALE_DAYS, oldest first.
+   Every source gone (404/410): retired. A fact whose quote is still the
+   page's own words holds, no model call. A page whose text hash is the one the
    model last confirmed a statement against (data/kb/watch.json
    `verified`) still holds it: last_verified moves to today with no model
    call (2026-11-22: a quiet week makes none). Otherwise the model reads the
@@ -61,7 +66,6 @@ Retired statements leave the tree; git history is the archive.
 from __future__ import annotations
 
 import argparse
-import itertools
 import json
 import os
 import re
@@ -74,10 +78,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import balancechange  # noqa: E402
 import mechanics  # noqa: E402
+import researchfacts  # noqa: E402
 
 import web  # noqa: E402
-from wowstats import news  # noqa: E402
-from wowstats.analysis import kbfacts, kbschema  # noqa: E402
+from wowstats import kbrows, news  # noqa: E402
+from wowstats.analysis import kbschema  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 KB = ROOT / "data" / "kb"
@@ -107,14 +112,6 @@ TOPIC_WORDS = (("dungeon", "dungeons"), ("instance", "dungeons"), ("raid", "raid
                ("tier list", "class-meta"), ("class meta", "class-meta"))
 CLASS_LANE = "class-meta"
 CATCH_ALL = "game-rules"
-# Merge: a statement's subject, and how alike two texts must be.
-SUBJECT = ("class", "spec", "aspect", "slot", "enchant", "spell_id")
-MIN_TOKENS = 5
-SAME_PAIRS = 0.6
-STOP = frozenset(("a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "in", "is", "it", "its", "no",
-                  "now", "of", "on", "or", "the", "they", "to", "was", "with"))
-NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
-AUTHORITY = kbfacts.AUTHORITY  # client tables first (owner, 2026-12-06)
 REF_KEYS = ("contradicts", "supersedes", "superseded_by")
 MAX_PAGE = 60_000
 
@@ -156,7 +153,8 @@ def load(kb_dir: Path = KB) -> dict:
             "community": _read(kb_dir / "community.json"),
             "endgame": _read(kb_dir / "endgame.json"),
             "balance": _read(kb_dir / "balance.json"),
-            "balance_history": _read(kb_dir / "balance-history.json")}
+            "balance_history": _read(kb_dir / "balance-history.json"),
+            "research_history": _read(kb_dir / "research-history.json")}
 
 
 NEWS_ABOUT = ("The weekly pass's news digests (tools/kb/meta.py, read by wowstats.news), newest first: the "
@@ -168,6 +166,9 @@ BALANCE_HISTORY_ABOUT = ("Balance changes no longer in force: each row a newer o
                          "`supersedes` (tools/kb/balancechange.py), with valid_until its last day. Read only by "
                          "the \"what changed\" answers (wowstats.balance.history), never by a brief or an answer's "
                          "rules_in_force.")
+RESEARCH_HISTORY_ABOUT = ("The research lanes' closed fact rows: a row a newer one closed by naming it in "
+                          "`supersedes` (valid_until: the day it was replaced). Read only by whats_new, never by a "
+                          "brief or an answer.")
 HISTORY_ABOUT = ("One line per week that left data/kb/news.json, newest first, 52 at most: the titles of its "
                  "lasting items (tools/kb/lifecycle.py). Git keeps the full digests.")
 
@@ -235,6 +236,8 @@ def write(tree: dict, kb_dir: Path = KB) -> list[str]:
         put(kb_dir / "balance.json", tree["balance"])
     if tree.get("balance_history") is not None:
         put(kb_dir / "balance-history.json", tree["balance_history"])
+    if tree.get("research_history") is not None:
+        put(kb_dir / "research-history.json", tree["research_history"])
     return out
 
 
@@ -250,9 +253,21 @@ def _day(v) -> date | None:
 
 
 def statements(tree: dict) -> dict[str, tuple[str, dict]]:
-    """{id: (lane, statement)} over every lane."""
-    return {s["id"]: (lane, s) for lane, d in tree["lanes"].items() for s in d.get("statements") or []
-            if s.get("id")}
+    """{group id: (lane, the group as the guides read it)} over every lane (wowstats.kbrows.statements),
+    expired ones too: what contradictions, digests and supersedes name."""
+    return {s["id"]: (lane, s) for lane, d in tree["lanes"].items() for s in kbrows.statements(d, date.min)}
+
+
+def open_rows(tree: dict) -> list[tuple[str, str, dict]]:
+    """(lane, "facts" or "notes", row) for every open row."""
+    return [(lane, key, r) for lane, d in tree["lanes"].items() for key in ("facts", "notes")
+            for r in d.get(key) or [] if isinstance(r, dict)]
+
+
+def history_doc(tree: dict) -> dict:
+    if tree.get("research_history") is None:
+        tree["research_history"] = {"about": RESEARCH_HISTORY_ABOUT, "closed": True, "facts": []}
+    return tree["research_history"]
 
 
 def lane_for(rec: dict, lanes) -> str:
@@ -268,17 +283,35 @@ def lane_for(rec: dict, lanes) -> str:
 
 
 def _lane_doc(tree: dict, name: str, day: str) -> dict:
-    return tree["lanes"].setdefault(name, {"schema": 2, "lane": name, "title": name, "about": "", "last_verified": day,
-                                           "rules": {}, "statements": [], "contradictions": [],
-                                           "open_questions": []})
+    return tree["lanes"].setdefault(name, {"schema": 3, "lane": name, "title": name, "about": "", "last_verified": day,
+                                           "rules": {}, "contradictions": [], "open_questions": [], "groups": {},
+                                           "facts": [], "notes": []})
 
 
 def _remove(tree: dict, ids: set[str], key: str = "statements") -> int:
+    """Remove records by id: `statements` removes groups with their rows (they leave, they don't close),
+    `rows` single fact rows or notes (a group none of whose rows is left goes too), else that list's."""
     n = 0
     for d in tree["lanes"].values():
-        before = len(d.get(key) or [])
-        d[key] = [r for r in d.get(key) or [] if r.get("id") not in ids]
-        n += before - len(d[key])
+        if key == "statements":
+            gone = set(d.get("groups") or {}) & ids
+            for g in gone:
+                del d["groups"][g]
+            for k in ("facts", "notes"):
+                d[k] = [r for r in d.get(k) or [] if r.get("statement") not in gone]
+            n += len(gone)
+        elif key == "rows":
+            for k in ("facts", "notes"):
+                before = len(d.get(k) or [])
+                d[k] = [r for r in d.get(k) or [] if r.get("id") not in ids]
+                n += before - len(d[k])
+            left = {r.get("statement") for k in ("facts", "notes") for r in d.get(k) or []}
+            for g in [g for g in d.get("groups") or {} if g not in left]:
+                del d["groups"][g]
+        else:
+            before = len(d.get(key) or [])
+            d[key] = [r for r in d.get(key) or [] if r.get("id") not in ids]
+            n += before - len(d[key])
     return n
 
 
@@ -287,6 +320,7 @@ def _remove(tree: dict, ids: set[str], key: str = "statements") -> int:
 
 def fold(tree: dict, day: str, report: dict) -> None:
     lanes = set(tree["lanes"]) | set(LANES) | {CLASS_LANE}
+    allow = kbschema.load_allow()
     tree["folded"] = sorted(tree["dated"])
     for name in tree["folded"]:
         doc = tree["dated"][name]
@@ -310,19 +344,19 @@ def fold(tree: dict, day: str, report: dict) -> None:
                     report["balance"].append(s["id"])
                     report["balance_closed"] += closed
                 s.pop("balance")
-            old = s.get("supersedes")
+            old = s.pop("supersedes", None)
+            lane = None
             if old in where:
-                lane, _ = where[old]
-                rows = tree["lanes"][lane]["statements"]
-                i = next(i for i, r in enumerate(rows) if r.get("id") == old)
-                rows[i] = {k: v for k, v in s.items() if k != "supersedes"}
+                closed: list[str] = []
+                lane = researchfacts.close_group(tree["lanes"], old, str(s.get("date") or day), history_doc(tree),
+                                                 closed)
                 report["superseded"].append(old)
+                report["research_closed"] += closed
                 _remap(tree, {old: s["id"]})
-                where = statements(tree)
-                continue
-            lane = lane_for(s, lanes)
-            _lane_doc(tree, lane, day)["statements"].append(s)
-            where[s["id"]] = (lane, s)
+            lane = lane or lane_for(s, lanes)
+            report["research_facts"] += researchfacts.promote(_lane_doc(tree, lane, day), s, lane, allow,
+                                                              report["refused"])
+            where = statements(tree)
         for c in doc.get("contradictions") or []:
             c = {k: v for k, v in c.items() if k != "origin"}
             lane = where[c["contradicts"]][0] if c.get("contradicts") in where else lane_for(c, lanes)
@@ -377,15 +411,18 @@ def fold_endgame(tree: dict, changes: list[dict], day: str, report: dict) -> Non
 
 
 def supersede(tree: dict, report: dict) -> None:
-    where = statements(tree)
-    gone = {s["supersedes"] for _, s in where.values() if s.get("supersedes") in where}
-    gone |= {i for i, (_, s) in where.items() if s.get("superseded_by") in where and s["superseded_by"] != i}
-    if gone:
-        _remove(tree, gone)
-        report["superseded"] += sorted(gone)
-    for _, s in statements(tree).values():  # applied: the pointer says nothing git doesn't
-        if s.get("supersedes") and s["supersedes"] not in where:
-            s.pop("supersedes")
+    """A fact row naming an open one in `supersedes` (written by hand) closes it: valid_until the newer row's
+    valid_from, into the history. Nothing else closes a row."""
+    facts = {r.get("id"): (lane, r) for lane, key, r in open_rows(tree) if key == "facts"}
+    for _, r in list(facts.values()):
+        old = r.get("supersedes")
+        if old in facts and old != r.get("id"):
+            lane, gone = facts.pop(old)
+            doc = tree["lanes"][lane]
+            doc["facts"] = [x for x in doc["facts"] if x is not gone]
+            history_doc(tree).setdefault("facts", []).insert(
+                0, {**gone, "valid_until": max(str(r.get("valid_from")), str(gone.get("valid_from")))})
+            report["research_closed"].append(old)
 
 
 def known_issue(s: dict) -> bool:
@@ -394,70 +431,14 @@ def known_issue(s: dict) -> bool:
 
 
 def expire(tree: dict, today: date, report: dict) -> None:
-    for _, s in statements(tree).values():
+    for gid, (lane, s) in statements(tree).items():
         if not s.get("expires") and known_issue(s) and _day(s.get("date")):
-            s["expires"] = (_day(s["date"]) + timedelta(days=KNOWN_ISSUE_DAYS)).isoformat()
+            tree["lanes"][lane]["groups"].setdefault(gid, {})["expires"] = \
+                (_day(s["date"]) + timedelta(days=KNOWN_ISSUE_DAYS)).isoformat()
     gone = {i for i, (_, s) in statements(tree).items() if kbschema.expired(s, today)}
     if gone:
         _remove(tree, gone)
         report["expired"] += sorted(gone)
-
-
-def tokens(text: str) -> list[str]:
-    return [w for w in re.findall(r"[a-z0-9%]+", str(text or "").lower().replace("-", " ")) if w not in STOP]
-
-
-def subject(s: dict) -> tuple:
-    from wowstats import classguide
-
-    cls = classguide.token(s.get("class")) or str(s.get("class") or "").lower()
-    return (cls, *(str(s.get(k) or "").lower() for k in SUBJECT[1:]), tuple(s.get("levels") or ()))
-
-
-def same(a: dict, b: dict) -> bool:
-    """One claim twice: same subject and numbers, most word pairs shared,
-    both long enough to name what they speak of ("Lockout is weekly." twice
-    is two raids)."""
-    if subject(a) != subject(b) or sorted(NUMBER.findall(a["text"])) != sorted(NUMBER.findall(b["text"])):
-        return False
-    ta, tb = tokens(a["text"]), tokens(b["text"])
-    if min(len(ta), len(tb)) < MIN_TOKENS:
-        return False
-    pa, pb = set(zip(ta, ta[1:], strict=False)), set(zip(tb, tb[1:], strict=False))
-    return len(pa & pb) / len(pa | pb) >= SAME_PAIRS
-
-
-def _rank(lane: str, s: dict) -> tuple:
-    conf = kbschema.CONFIDENCE
-    return (AUTHORITY.index(s["source_type"]) if s.get("source_type") in AUTHORITY else len(AUTHORITY),
-            -conf.index(s["confidence"]) if s.get("confidence") in conf else 0,
-            # A lane's own statement over one just folded in: its id is the one others cite.
-            bool(DATED.match(s["id"].split(":")[0])), s["id"])
-
-
-def merge(tree: dict, report: dict) -> None:
-    where = statements(tree)
-    groups: dict[tuple, list[str]] = {}
-    for i, (_, s) in where.items():
-        groups.setdefault((subject(s), tuple(sorted(NUMBER.findall(s.get("text") or "")))), []).append(i)
-    alias: dict[str, str] = {}
-    for ids in groups.values():
-        for a, b in itertools.combinations(ids, 2):
-            a, b = alias.get(a, a), alias.get(b, b)
-            if a == b or not same(where[a][1], where[b][1]):
-                continue
-            keep, drop = sorted((a, b), key=lambda i: _rank(*where[i]))
-            k, d = where[keep][1], where[drop][1]
-            k["sources"] = kbfacts.merged_sources(k, d)
-            conf = kbschema.CONFIDENCE
-            k["confidence"] = max(k["confidence"], d["confidence"], key=conf.index)
-            k["last_verified"] = max(k["last_verified"], d["last_verified"])
-            alias.update({x: keep for x, y in alias.items() if y == drop})
-            alias[drop] = keep
-            report["merged"].append(f"{drop} -> {keep}")
-    if alias:
-        _remove(tree, set(alias))
-        _remap(tree, alias)
 
 
 def _remap(tree: dict, alias: dict[str, str]) -> None:
@@ -548,10 +529,15 @@ def window(tree: dict, today: date, report: dict) -> None:
 
 
 def stale(tree: dict, today: date) -> list[dict]:
-    """Statements not checked for STALE_DAYS, oldest first."""
-    old = [s for _, s in statements(tree).values()
-           if (d := _day(s.get("last_verified"))) is None or (today - d).days > STALE_DAYS]
+    """Fact rows and notes not checked for STALE_DAYS, oldest first."""
+    old = [r for _, _, r in open_rows(tree)
+           if (d := _day(r.get("last_verified"))) is None or (today - d).days > STALE_DAYS]
     return sorted(old, key=lambda s: str(s.get("last_verified") or ""))
+
+
+def said(r: dict) -> str:
+    """What a row says, for the model: a note's text, a fact's effect and its quote."""
+    return str(r.get("text") or "") if "text" in r else f"{r.get('effect')} (the source: \"{r.get('quote')}\")"
 
 
 def reverify(tree: dict, today: date, fetch, client=None, meter=None, report: dict | None = None,
@@ -580,6 +566,14 @@ def reverify(tree: dict, today: date, fetch, client=None, meter=None, report: di
         text = web.text_of(body, url) if status == 200 and body else ""
         h = web.digest(text) if text else ""
         seen = memo.get(url) or {}
+        if text:  # a fact whose quote is still the page's own words holds: no model call
+            import refresh as _r
+
+            for s in rows:
+                if s.get("quote") and "effect" in s and _r.quoted_in(s["quote"], text):
+                    s["last_verified"] = day
+                    report["quoted"].append(s["id"])
+            rows = [s for s in rows if s["id"] not in report["quoted"]]
         if h and seen.get("hash") == h:
             for s in rows:
                 if s["id"] in seen.get("ids", []):
@@ -591,7 +585,7 @@ def reverify(tree: dict, today: date, fetch, client=None, meter=None, report: di
         if client is None or not text:
             report["unverified"] += [s["id"] for s in rows]
             continue
-        listed = "\n".join(f"- {s['id']}: {s['text']}" for s in rows)
+        listed = "\n".join(f"- {s['id']}: {said(s)}" for s in rows)
         content = (f"<page url=\"{url}\">\n{text[:MAX_PAGE]}\n</page>\n\n<statements>\n{listed}\n"
                    "</statements>\n\nGive one verdict per statement.")
         try:
@@ -616,9 +610,9 @@ def reverify(tree: dict, today: date, fetch, client=None, meter=None, report: di
         if held:
             memo[url] = {"hash": h, "ids": sorted(held)}
     if retire:
-        _remove(tree, retire)
-    # Only statements still in the tree, only pages still cited.
-    alive = set(statements(tree))
+        _remove(tree, retire, "rows")
+    # Only rows still in the tree, only pages still cited.
+    alive = {r.get("id") for _, _, r in open_rows(tree)}
     for url in list(memo):
         memo[url]["ids"] = [i for i in memo[url].get("ids", []) if i in alive]
         if not memo[url]["ids"]:
@@ -630,7 +624,7 @@ def reverify(tree: dict, today: date, fetch, client=None, meter=None, report: di
 
 def compact(tree: dict) -> None:
     for d in tree["lanes"].values():
-        recs = list((d.get("rules") or {}).values()) + list(d.get("statements") or []) \
+        recs = list((d.get("rules") or {}).values()) + list(d.get("facts") or []) + list(d.get("notes") or []) \
             + list(d.get("contradictions") or []) + list(d.get("builds") or [])
         for r in recs:
             if r.get("sources") == [r.get("source_url")]:
@@ -649,9 +643,9 @@ def sizes(kb_dir: Path = KB) -> dict[str, int]:
 
 
 def new_report() -> dict:
-    return {k: [] for k in ("folded", "endgame", "balance", "balance_closed",
-                            "superseded", "expired", "merged", "resolved_contradictions",
-                            "compacted", "retired", "reverified", "unchanged", "unverified", "refused")}
+    return {k: [] for k in ("folded", "endgame", "balance", "balance_closed", "research_facts", "research_closed",
+                            "superseded", "expired", "resolved_contradictions",
+                            "compacted", "retired", "reverified", "quoted", "unchanged", "unverified", "refused")}
 
 
 def run(tree: dict, today: date, fetch=None, client=None, meter=None, memo: dict | None = None) -> dict:
@@ -660,7 +654,6 @@ def run(tree: dict, today: date, fetch=None, client=None, meter=None, memo: dict
     fold(tree, day, report)
     supersede(tree, report)
     expire(tree, today, report)
-    merge(tree, report)
     if fetch is not None:
         reverify(tree, today, fetch, client, meter, report, memo)
     dangling(tree, report)
@@ -686,11 +679,15 @@ def summary(report: dict, before: dict[str, int], after: dict[str, int]) -> str:
                                   "carries the ones for its character)"),
                       ("balance_closed", "Balance changes no longer in force (closed by a newer row's "
                                          "`supersedes`, moved to data/kb/balance-history.json)"),
+                      ("research_facts", "Research fact rows added (wowstats.kbrows)"),
+                      ("research_closed", "Research fact rows closed (a `supersedes`, moved to "
+                                          "data/kb/research-history.json)"),
                       ("superseded", "Superseded"),
-                      ("expired", "Expired"), ("merged", "Merged (same claim, citations joined)"),
+                      ("expired", "Expired"),
                       ("resolved_contradictions", "Contradictions with nothing left to contradict"),
                       ("compacted", "Weeks compacted into digest-history.json"),
                       ("retired", "Retired at re-verification"), ("reverified", "Re-verified"),
+                      ("quoted", "Re-verified by their quote, still on the page (no model)"),
                       ("unchanged", "Re-verified without the model (page unchanged since it last held)"),
                       ("unverified", "Stale and not re-verified (kept)")):
         if report[key]:

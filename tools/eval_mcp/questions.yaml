@@ -779,7 +779,7 @@
   group: kb
   persona: curious
   difficulty: medium
-  question: Which lane of the knowledge base holds the most statements? Give the lane's key.
+  question: Which lane of the knowledge base holds the most facts and notes together? Give the lane's key.
   answer: biggest_lane
   match: text
   tools: [kb_topics]

@@ -545,6 +545,10 @@ def pack(db, layer=None, ro=None, level: int | None = None) -> dict:
     # them, and the pack's hash covers them, so a new hotfix judges the facts again once.
     rules = rules_in_force(db, level, layer, ro)
     out = {**out, "rules_in_force": rules} if rules else out
+    # The research lanes' fact rows on the character's own subjects (wowstats.kbrows.block): the start reads
+    # them once.
+    kbf = kb_facts(db, level, layer, ro)
+    out = {**out, "kb_facts": kbf} if kbf else out
     # The character's world and state today (wowstats.state): the brief's start and the synthesis carry it.
     return {**out, "state": world_state(db, layer, ro)}
 
@@ -572,6 +576,30 @@ def rules_in_force(db, level: int | None, layer=None, ro=None) -> dict | None:
         cls = None
     spec, build = talent_build(layer, ro, cls) if layer is not None else (None, None)
     return balance.block(cls, spec, level, build=build)
+
+
+def kb_facts(db, level: int | None, layer=None, ro=None) -> dict | None:
+    """The research facts that are the character's own (wowstats.kbrows.block): its class and spec, the spells
+    and talents it has, the dungeons and raids in its level range, its professions, and the game systems."""
+    from wowstats import kbrows
+    from wowstats.plan import facts
+
+    from . import semantic
+
+    try:
+        cls = facts.header(db).get("class")
+    except Exception:  # noqa: BLE001 - a workspace without its meta table: no class, the rows for everyone
+        cls = None
+    spec, build = talent_build(layer, ro, cls) if layer is not None else (None, None)
+    profs: list[str] = []
+    if layer is not None:
+        try:
+            profs = [r["profession"] for r in semantic.rows(layer, ro, {"metrics": ["profession_rank"],
+                                                                        "group_by": ["profession"]})
+                     if r.get("profession")]
+        except Exception:  # noqa: BLE001 - a workspace without a character sheet: no profession read
+            profs = []
+    return kbrows.block(cls, spec, level, build=build, professions=profs)
 
 
 def talent_build(layer, ro, cls) -> tuple[str | None, dict | None]:

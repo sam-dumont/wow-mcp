@@ -112,7 +112,16 @@ def prices_source() -> dict:
 
 
 def lane() -> dict:
-    return _load("lane", "kb/research/classes.json")
+    """The classes lane, its statements the groups of its fact rows and notes (wowstats.kbrows)."""
+    from . import kbrows
+
+    with _lock:
+        view = _cache.get("lane_view")
+    if view is None:
+        view = kbrows.with_statements(_load("lane", "kb/research/classes.json"))
+        with _lock:
+            _cache["lane_view"] = view
+    return view
 
 
 def _letters(v) -> str:
@@ -568,7 +577,9 @@ def _levelling(c: str) -> list[dict]:
     if not p:
         return []
     try:
-        st = json.loads(p.read_text(encoding="utf-8")).get("statements") or []
+        from . import kbrows
+
+        st = kbrows.with_statements(json.loads(p.read_text(encoding="utf-8"))).get("statements") or []
     except (OSError, ValueError):
         return []
     code = {"WARRIOR": "WAR", "PALADIN": "PAL", "HUNTER": "HUN", "ROGUE": "ROG", "PRIEST": "PRI", "SHAMAN": "SHA",

@@ -443,13 +443,14 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
            "The play analysis' brief: start (the rules, the ten lanes in order, and the lane to do now: its "
            "question, the time at stake and the facts the server measured, each with an id to cite), lane (that "
            "lane again), synthesis (every lane distilled, after the last), schema (the tables play_sql reads, "
-           "paged). Oversized briefs return read_section or next_page with the next call. "
+           "paged), kb_facts (the knowledge base's facts on the character's own subjects, paged). "
+           "Oversized briefs return read_section or next_page with the next call. "
            "The first call opens a run; `restart` starts a new one.",
-           S({"char": CHAR, "section": {"type": "string", "enum": ["start", "lane", "synthesis", "schema"],
+           S({"char": CHAR, "section": {"type": "string", "enum": ["start", "lane", "synthesis", "schema", "kb_facts"],
                                     "description": "Which part of the brief: start, then whatever `next` says."},
               "lane": BRIEF_LANE, "run": RUN,
               "page": {"type": "integer", "minimum": 1,
-                       "description": "The page of the schema, lane facts or synthesis."}, "goals": GOALS,
+                       "description": "The page of the schema, kb_facts, lane facts or synthesis."}, "goals": GOALS,
               "restart": {"type": "boolean", "description": "Drop the open run and start a new one."},
               "lanes": LANES}),
            _guard(t_analysis_brief), writes="replaces", task=True),

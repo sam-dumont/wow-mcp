@@ -162,6 +162,7 @@ GAME = [
     "Class quests at 10 and 20 teach the racial spells. Human: Divine Grace (10), Feedback.",
     "The previous rules allowed 5 instances an hour; the new system allows 10.",
     "Hunters should now use the pet trainer in Ironforge.",
+    "you should now receive XP based on your level relative to the mob as intended.",
     "Call of the Wild is a talent. Run Deadmines twice at 20.",
 ]
 

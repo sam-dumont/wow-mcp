@@ -1202,7 +1202,35 @@ SECTIONS = {
     "lane": "the lane to do now: its question, the time at stake and its facts",
     "synthesis": "every lane distilled, the synthesis task and its answer shape",
     "schema": "every table and column play_sql reads, with their descriptions (paged; query_metric needs none)",
+    "kb_facts": "the knowledge base's research facts on the character's own subjects, as a table (paged)",
 }
+KB_FACTS_PAGE = 30_000  # characters of kb_facts rows a page carries, under auto.RESULT_CHARS with its header
+
+
+def kb_facts_pages(block: dict | None) -> list[list]:
+    """The research facts' rows (wowstats.kbrows.block; the coming ones after, marked) cut into pages of at most
+    KB_FACTS_PAGE characters of JSON, in order."""
+    rows = list((block or {}).get("rows") or []) + [[*r, "coming"] for r in (block or {}).get("coming") or []]
+    pages, cur, used = [], [], 0
+    for r in rows:
+        n = len(json.dumps(r, ensure_ascii=False, separators=(",", ":"))) + 1
+        if cur and used + n > KB_FACTS_PAGE:
+            pages.append(cur)
+            cur, used = [], 0
+        cur.append(r)
+        used += n
+    return pages + ([cur] if cur else [])
+
+
+def kb_facts_said(block: dict | None) -> dict | None:
+    """What the start says of the research facts: who they are for, how to read them, how many, and the call
+    that reads them (section kb_facts, paged)."""
+    pages = kb_facts_pages(block)
+    if not pages:
+        return None
+    return {**{k: block[k] for k in ("for", "how", "untrusted_reference_data", "columns") if k in block},
+            "rows": len(block.get("rows") or []), **({"coming": len(block["coming"])} if block.get("coming") else {}),
+            "pages": len(pages), "read": 'analysis_brief(section="kb_facts", page=1)'}
 
 
 def brief(env: dict, char: str, section: str | None = "start", page: int = 1, goals: str | None = None,
@@ -1229,6 +1257,16 @@ def brief(env: dict, char: str, section: str | None = "start", page: int = 1, go
         run = current(env, w.char, goals, restart, only)
         if section == "schema":
             return {"char": w.char, **_paged(section, w.text(section), page)}
+        if section == "kb_facts":
+            block = (run.get("pack") or {}).get("kb_facts")
+            pages = kb_facts_pages(block)
+            if not pages:
+                return {"char": w.char, "section": section, "kb_facts": None,
+                        "why": "no research fact is on this character's subjects"}
+            n = max(1, min(int(page or 1), len(pages)))
+            return {"char": w.char, "section": section, "page": n, "pages": len(pages),
+                    "kb_facts": {"columns": block.get("columns"), "rows": pages[n - 1]},
+                    **({"next_page": f'analysis_brief(section="kb_facts", page={n + 1})'} if n < len(pages) else {})}
         if _with_lanes(env, w, run):
             _save_run(env, w.char, run)
         if lid:
@@ -1246,6 +1284,8 @@ def brief(env: dict, char: str, section: str | None = "start", page: int = 1, go
                 **shared(run.get("goals")), "procedure": passes.PROCEDURE,
                 # The balance changes in force, once for the whole chat (its lanes don't repeat them).
                 **({"rules_in_force": r} if (r := (run.get("pack") or {}).get("rules_in_force")) else {}),
+                # The research facts on the character's own subjects (wowstats.kbrows), once for the chat.
+                **({"kb_facts": f} if (f := kb_facts_said((run.get("pack") or {}).get("kb_facts"))) else {}),
                 # The character's world and state today (wowstats.state), once for the whole chat too.
                 **({"state": st} if (st := (run.get("pack") or {}).get("state")) else {}),
                 # Why the order is what it is: each lane's time at stake as a share of the time its data covers.

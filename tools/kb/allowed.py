@@ -70,6 +70,7 @@ DATA = (
     "data/kb/endgame.json",
     "data/kb/balance.json",
     "data/kb/balance-history.json",
+    "data/kb/research-history.json",
     "data/kb/sweep.json",
     "data/kb/digest-history.json",
     # The golden characters' snapshot (tools/kb/bump.py golden).
