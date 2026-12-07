@@ -31,8 +31,8 @@ def split(s: float, level: int, seconds: int, xp: int) -> dict:
 
 
 # Each level: (minutes, the record each minute holds). Combat minutes carry
-# an XP reading. "flight" is a take-off for its minutes, a position each
-# minute in the air; "afk" the flag, then positions until the next fight;
+# an XP reading. "flight" is a take-off, a sighting each minute in the air
+# and the landing in its last minute; "afk" the flag, then positions until the next fight;
 # "silent" minutes hold no record (the session goes on: under 330 s).
 LEVELS = {
     9: (1000, [("combat", 10)]),
@@ -56,8 +56,11 @@ def history() -> tuple[list[dict], dict[int, dict]]:
             for i in range(n):
                 t = m * 60 + 1
                 if k == "flight":
-                    rows.append(rec(t, "taxi", duration_s=n * 60, from_node=1, to_node=2) if i == 0 else
-                                rec(t, "pos", x=0.5, y=0.5, speed=30))
+                    # A sighting in the air each minute (a position would
+                    # mean the ground: stores.GROUNDED); landed in the last.
+                    rows.append(rec(t, "taxi", from_node=1, to_node=2) if i == 0 else rec(t, "unit", npc_id=2))
+                    if i == n - 1:
+                        rows.append(rec(t + 29, "land", to_node=2))
                 elif k == "afk":
                     rows.append(rec(t, "afk", on=True) if i == 0 else rec(t, "pos", x=0.5, y=0.5, speed=0))
                 elif k != "silent":
@@ -140,7 +143,7 @@ def test_the_pace_is_xp_over_leveling_time_with_the_rest_apart(built):
 def test_the_last_stretch_before_a_ding_counts_in_the_level():
     """XP and time cover one window, ding to ding: the bar filled between the
     last reading and the ding was earned in the level's counted minutes, so
-    the pace counts it (leaving it out read 22,614 for 23,314 on real data)."""
+    the pace counts it (leaving it out read 22,457 for 23,151 on real data)."""
     rows, want = history()
     db = prep.build(rows, CHAR)
     got = dict(db.execute("SELECT level, SUM(xp_gained) FROM xp WHERE level BETWEEN 10 AND 12 GROUP BY level"))

@@ -152,8 +152,8 @@ def leveling_time(ask, lvls: list[int]) -> dict[int, dict]:
     keys, plus `played`). The XP and the time cover one window, the level
     from ding to ding: the part of the bar filled between the last reading
     and the ding out of the level (the ding reading's at_ding row) was earned
-    in that level's minutes, so it counts; leaving it out read 22,614 XP/h
-    instead of 23,314 on the owner's levels 46-48.
+    in that level's minutes, so it counts; leaving it out read 22,457 XP/h
+    instead of 23,151 on the owner's levels 46-48.
     The leveling clock pairs the Recorder's XP readings with its minutes, so
     a level is here only when the bar was read on both sides of both its
     dings (its gains hold the level's XP whole) and the played time the

@@ -3694,7 +3694,7 @@ cross_model_metrics:
     description: "The leveling pace: XP per hour of leveling (fights, quests, moving, instances, flights), xp_gained (xp) over leveling_s (activity): both from ding to ding, the bar's last stretch before a ding in it. Professions, town, AFK and unrecorded time are left out, each its own time."
     dimensions: [level, session_id, hour, character, class, week, time]
     metadata: {kind: ratio, aggregation: ratio_of_sums, time_meaning: [event, interval_start], evidence_basis: reconstructed, unit: xp/hour,
-               caveats: "The owner's levels 46-48: 23,314 here (27,314 without flights) against 16,709 XP per played hour on the same XP, the difference professions (2.1 h), town (1.4 h), AFK (0.5 h) and unrecorded time (2.6 h). NULL without leveling time.",
+               caveats: "The owner's levels 46-48: 23,151 here (27,804 without flights) against 16,709 XP per played hour on the same XP, the difference professions (2.0 h), town (1.3 h), AFK (0.5 h) and unrecorded time (2.6 h). NULL without leveling time.",
                eligibility: {where: {xp: "_.xp_gained.notnull()", activity: "_.dur_s.notnull()"},
                  means: "XP readings with a change, and every recorded minute."}}
   xp_per_active_hour:

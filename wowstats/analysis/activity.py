@@ -4,7 +4,7 @@ The headline pace is XP per hour of leveling, flights in (owner, 2026-12-07:
 "We count fly"); profession training and crafting, town (trainer, vendor, a
 capital city), AFK and the /played the Recorder never saw are their own
 categories with their own hours, never in the pace. On the owner's levels
-46-48: 23,314 XP/h against 16,709 XP/h over /played on the same XP, an
+46-48: 23,151 XP/h against 16,709 XP/h over /played on the same XP, an
 evening of profession training in the /played.
 
 Each minute of the clock with at least one Recorder record is one row, put
@@ -15,7 +15,7 @@ in the first class that holds, in this order:
 - afk: the AFK flag. It ends on login or on any activity (a fight, a kill, a
   quest, a craft, a flight), since the Recorder writes `afk on` and no `off`
   at a logout.
-- flight: a flight path, from its take-off for the flight's length.
+- flight: a flight path, from its take-off to its landing (stores.taxi_time).
 - profession: a craft, a profession skill-up, or a cast in a capital city with
   no fight in the minute.
 - combat, questing (accept, progress, objectives, complete, turn-in).
@@ -63,6 +63,12 @@ def _secs(v) -> float | None:
         return None
 
 
+def _shipped_end(r: dict) -> float | None:
+    # Without the prep's flights: the take-off plus the shipper's duration_s.
+    d = _secs(r.get("duration_s"))
+    return r["_t"] + d if d else None
+
+
 def _class(rs: list[dict], t: float, flying_until: float) -> str:
     kinds = {r.get("kind") for r in rs}
     zones = {r.get("zone") for r in rs}
@@ -84,11 +90,16 @@ def _class(rs: list[dict], t: float, flying_until: float) -> str:
     return "move"
 
 
-def minutes(rec: list[dict], level_at, session_of: list[int]) -> list[tuple[float, int, int | None, str]]:
+def minutes(rec: list[dict], level_at, session_of: list[int],
+            flight_end=None) -> list[tuple[float, int, int | None, str]]:
     """(minute start, session, level, class) for every minute of the clock
     holding a Recorder record. `rec`: the character's Recorder records in
     time order, each with `_t`; `level_at(t)`: the level at a time;
-    `session_of[i]`: the login span of rec[i]."""
+    `session_of[i]`: the login span of rec[i]; `flight_end(taxi record)`:
+    when that flight lands, unix seconds (the prep's stores.taxi_time: its
+    land record, never the shipper's duration_s, which it sets only when the
+    landing came in the same upload, so a flight cut by a chunk boundary
+    read as moving)."""
     out: list[tuple[float, int, int | None, str]] = []
     afk, flying_until = False, 0.0
     i, n = 0, len(rec)
@@ -100,8 +111,8 @@ def minutes(rec: list[dict], level_at, session_of: list[int]) -> list[tuple[floa
         rs, t = rec[i:j], b * BUCKET_S
         for r in rs:
             k = r.get("kind")
-            if k == "taxi" and (d := _secs(r.get("duration_s"))):
-                flying_until = max(flying_until, t + d)
+            if k == "taxi" and (end := (flight_end or _shipped_end)(r)):
+                flying_until = max(flying_until, end)
             if k == "afk":
                 afk = _on(r.get("on"))
             elif k in _AFK_ENDS or (k == "session" and _on(r.get("login"))):

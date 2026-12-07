@@ -1785,7 +1785,9 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     # What each recorded minute was spent on (activity): the leveling pace's clock.
     db.executemany("INSERT INTO activity VALUES (?,?,?,?,?,?,?)",
                    [(t0, s_, lv_, c, activity.BUCKET_S, _local(t0).isoformat(timespec="seconds"), _local(t0).hour)
-                    for t0, s_, lv_, c in activity.minutes(rec, level_at, sess_of)])
+                    for t0, s_, lv_, c in activity.minutes(
+                        rec, level_at, sess_of,
+                        lambda r: (flights.get((r.get("source_id"), r.get("_time"))) or {}).get("end"))])
     db.execute("UPDATE spans SET session_id = (SELECT r.session_id FROM records r WHERE r.t <= spans.t0 "
                "ORDER BY r.t DESC LIMIT 1) WHERE session_id IS NULL")
 
