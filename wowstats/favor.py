@@ -1,16 +1,15 @@
 """The standing a reputation-gated pattern asks against the character's, and the way there.
 
 Two kinds of gate: a classic faction's (the client's ItemSparse, craft-reference `pattern_gates`) and the
-Merchant's Favor camps' (Azeroth Commerce Authority, Durotar Supply and Logistics), whose standing per
-pattern comes from data/kb/professions/favor.json `standings` (a guide's table: the client gates none of
-these patterns). The character's standings are the Recorder's and Altoholic's (wowstats.gear standings_of:
-{faction id: (reaction 1-8, points from the start of Neutral)}). For the camps, the path to a standing
-and to the Favor price: writs, Forged Delivery Receipts, crates the character can fill from what it holds
-or cheaply buy, each number from favor.json's quoted `turn_ins`.
+Merchant's Favor camps' (Azeroth Commerce Authority, Durotar Supply and Logistics). For the camps the standing
+per offer is ForeverDB's (data/kb/professions/favor.json `standings`); it gives none for a pattern (nor does
+the client), so those say "standing not known" with the character's own standing beside it. The character's
+standings are the Recorder's and Altoholic's (wowstats.gear standings_of: {faction id: (reaction 1-8, points
+from the start of Neutral)}). The way to a camp's standing: the crates the character can fill from what it
+holds or cheaply buy (ForeverDB's crate data), and the dungeon drops (Blizzard's hotfix). The reputation per
+writ or crate isn't in ForeverDB's data: said, never estimated.
 """
 from __future__ import annotations
-
-import math
 
 from wowstats import ahsource
 
@@ -19,7 +18,7 @@ REACTION = {n: i + 1 for i, n in enumerate(STANDINGS)}  # the game's reaction: 1
 # Points from the start of Neutral where each tier starts, and its width (the game's own).
 FLOOR = {4: 0, 5: 3000, 6: 9000, 7: 21000, 8: 42000}
 WIDTH = {4: 3000, 5: 6000, 6: 12000, 7: 21000, 8: 1000}
-UNKNOWN = "standing unknown: no source lists it"
+UNKNOWN = "standing not known"
 
 
 def doc() -> dict:
@@ -34,8 +33,8 @@ def camp(side: str | None) -> dict | None:
 
 
 def gate(item: int, side: str | None) -> dict | None:
-    """The standing a Favor offer asks: {faction_id, name, standing (None: none listed), source}, or
-    {..., standing None, unknown True} when no source lists it; None when the side has no camp data."""
+    """The standing a Favor offer asks: {faction_id, name, standing, source}, or {..., standing None, unknown
+    True, further_reading} when ForeverDB gives none; None when the side has no camp data."""
     c = camp(side)
     if not c:
         return None
@@ -43,8 +42,8 @@ def gate(item: int, side: str | None) -> dict | None:
     items = st.get("items") or {}
     base = {"faction_id": c["id"], "name": c["name"]}
     if str(item) not in items:
-        return {**base, "standing": None, "unknown": True}
-    return {**base, "standing": items[str(item)], "source": st.get("source"), "source_kind": st.get("kind")}
+        return {**base, "standing": None, "unknown": True, "further_reading": st.get("further_reading")}
+    return {**base, "standing": items[str(item)], "source": st.get("source")}
 
 
 def you(reps: dict | None, faction_id: int) -> dict | None:
@@ -86,13 +85,17 @@ def check(reps: dict | None, faction_id, need: str | None) -> dict:
     return out
 
 
-def words(g: dict, chk: dict) -> str:
-    """'needs Honored with Azeroth Commerce Authority; you are Friendly 1,200/6,000'."""
+def words(g: dict, chk: dict, reps: dict | None = None) -> str:
+    """'needs Honored with Azeroth Commerce Authority; you are Friendly 1,200/6,000', or for a standing no
+    source gives, 'Durotar Supply and Logistics: standing not known; you are Friendly 1,200/6,000'."""
     who = g.get("name") or "its faction"
     if g.get("unknown"):
-        return f"{who}: {UNKNOWN}"
+        me = you(reps, int(g["faction_id"]))
+        mine = f"; you are {me['text']}" if me and me.get("reaction") else (
+            "; you haven't met them yet" if me else "")
+        return f"{who}: {UNKNOWN}{mine}"
     if not chk.get("needs"):
-        return f"no standing needed with {who}" + (" (guide)" if g.get("source_kind") == "guide" else "")
+        return f"no standing needed with {who}"
     return f"needs {chk['needs']} with {who}; {chk.get('you_text')}"
 
 
@@ -115,64 +118,43 @@ def _bundle_way(bundles: list, who) -> dict | None:
 
 
 def crates(who) -> list[dict]:
-    """Every crate with the way to fill it: held first, then the cheapest Favor per gold."""
+    """Every crate with the way to fill it: held first, then the cheapest to buy."""
     from wowstats import crafting
 
     out = []
     for c in (doc().get("crates") or {}).get("items") or []:
         way = _bundle_way(c["bundles"], who)
-        out.append({"item": c["item"], "name": crafting.name(c["item"]), "level": c["level"], "favor": c["favor"],
-                    "fill": way})
+        out.append({"item": c["item"], "name": crafting.name(c["item"]), "level": c["level"], "fill": way})
 
     def key(c):
-        w = c["fill"] or {}
-        cost = w.get("buy_copper")
-        return (cost != 0, cost is None, (cost or 0) / max(1, c["favor"] or 1))
+        cost = (c["fill"] or {}).get("buy_copper")
+        return (cost != 0, cost is None, cost or 0)
     return sorted(out, key=key)
 
 
-def path(who, faction_id: int, chk: dict, favor_price: int | None = None) -> dict:
-    """How to reach the standing (writs, receipts after Friendly, the one-time Shipping Label) and the Favor
-    price (crates): counts from favor.json's quoted turn-ins, and the crates fillable now."""
+def path(who, faction_id: int, chk: dict) -> dict:
+    """The way to a camp's standing: what is to go (when known), the crates fillable from what the character
+    holds and the cheapest to buy (a sealed crate gives Favor and reputation: ForeverDB), the dungeon drops.
+    How much reputation a crate or writ gives isn't in ForeverDB's data: said."""
     t = doc().get("turn_ins") or {}
     out: dict = {"sources": sorted({v["source"] for v in t.values() if isinstance(v, dict) and v.get("source")})}
     steps = []
-    to_go = chk.get("rep_to_go")
-    if chk.get("met") is False and to_go:
-        out["rep_to_go"] = to_go
-        writs = (t.get("writs") or {}).get("rep") or {}
-        if writs:
-            out["writs"] = {rank: math.ceil(to_go / rep) for rank, rep in writs.items()}
-            steps.append(f"{to_go:,} rep to go: ~{out['writs'].get('Expert')} Expert writs ("
-                         + ", ".join(f"{r} {v}" for r, v in writs.items())
-                         + " rep each; each distinct writ once a day)")
-        rc = t.get("receipt") or {}
-        me = chk.get("you") or {}
-        if rc.get("rep") and (me.get("reaction") or 0) >= REACTION[rc.get("needs") or "Friendly"]:
-            out["receipts"] = math.ceil(to_go / rc["rep"])
-            steps.append(f"or ~{out['receipts']} Forged Delivery Receipts on empty crates "
-                         f"({rc['rep']} rep each, {rc['favor_cost']} Favor apiece)")
-        lab = t.get("shipping_label") or {}
-        # Only a character with no camp reputation yet can still have it ahead.
-        if lab.get("rep") and (me.get("reaction") is None or me.get("reaction") == 4 and not me.get("points")):
-            steps.append(f"your first crate or writ starts the Shipping Label quest: {lab['rep']:,} rep once")
-    if favor_price:
-        rows = crates(who)
-        out["crates"] = rows[:5]
-        ready = [c for c in rows if (c["fill"] or {}).get("buy_copper") == 0]
-        if ready:
-            steps.append("fill from what you hold: " + ", ".join(
-                f"{c['name']} ({c['fill']['count']} {c['fill']['name']}, {c['favor']} Favor)" for c in ready[:3]))
-        cheap = next((c for c in rows if (c["fill"] or {}).get("buy_copper")), None)
-        if cheap:
-            w = cheap["fill"]
-            steps.append(f"cheapest to buy: {cheap['name']} with {w['count']} {w['name']} "
-                         f"(~{ahsource.price_text(w['buy_copper'])} for {cheap['favor']} Favor)")
-        best = max((c["favor"] or 0) for c in rows) if rows else 0
-        if best:
-            out["crates_for_price"] = math.ceil(favor_price / best)
-            steps.append(f"{favor_price} Favor is at least {out['crates_for_price']} crates "
-                         f"({min(c['favor'] for c in rows)}-{best} Favor each; your Favor balance isn't recorded)")
+    if chk.get("rep_to_go"):
+        out["rep_to_go"] = chk["rep_to_go"]
+        steps.append(f"{chk['rep_to_go']:,} rep to go")
+    steps.append("sealed Waylaid Crates give Merchant's Favor and reputation (how much per crate or writ isn't in "
+                 "ForeverDB's data)")
+    rows = crates(who)
+    out["crates"] = rows[:5]
+    ready = [c for c in rows if (c["fill"] or {}).get("buy_copper") == 0]
+    if ready:
+        steps.append("fill from what you hold: " + ", ".join(
+            f"{c['name']} ({c['fill']['count']} {c['fill']['name']})" for c in ready[:3]))
+    cheap = next((c for c in rows if (c["fill"] or {}).get("buy_copper")), None)
+    if cheap:
+        w = cheap["fill"]
+        steps.append(f"cheapest to fill by buying: {cheap['name']} with {w['count']} {w['name']} "
+                     f"(~{ahsource.price_text(w['buy_copper'])})")
     dd = t.get("dungeon_drops") or {}
     if dd:
         steps.append(f"crates and writs drop in dungeons too since {dd['since']}")

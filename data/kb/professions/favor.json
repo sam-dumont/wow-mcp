@@ -784,325 +784,18 @@
     }
   },
   "standings": {
-    "source": "https://www.wow-professions.com/forever/merchants-favor-durotar-supply-azeroth-commerce",
-    "kind": "guide",
-    "read": "2026-12-07",
-    "quote": "Many recipes also need reputation with the camp.",
-    "note": "The guide's Reputation column, joined by spell id; null: the guide lists none. An item missing here: no source gives its standing.",
+    "source": "ForeverDB addon Favor.lua rank",
+    "kind": "foreverdb",
+    "note": "The standing ForeverDB gives per offered item; a pattern missing here: not known (the client gates none). Further reading, no values copied: https://www.wow-professions.com/forever/merchants-favor-durotar-supply-azeroth-commerce",
+    "further_reading": "https://www.wow-professions.com/forever/merchants-favor-durotar-supply-azeroth-commerce",
     "items": {
-      "249476": null,
-      "249477": null,
-      "249478": null,
-      "249479": null,
-      "249480": null,
-      "249481": null,
-      "249482": null,
-      "249483": null,
-      "249484": null,
-      "249485": null,
-      "249493": "Friendly",
-      "249494": "Friendly",
-      "249495": "Friendly",
-      "249496": "Friendly",
-      "249502": "Friendly",
-      "249503": "Friendly",
-      "249504": "Friendly",
-      "249505": "Friendly",
-      "249506": "Friendly",
-      "249507": "Friendly",
-      "249508": "Friendly",
-      "249509": "Friendly",
-      "249510": "Friendly",
-      "249525": "Honored",
-      "249526": "Honored",
-      "249529": "Honored",
-      "249530": "Honored",
-      "249532": "Honored",
-      "249534": "Honored",
-      "249535": "Honored",
-      "249536": "Honored",
-      "249537": "Honored",
-      "249538": "Honored",
-      "249539": "Honored",
-      "249885": null,
-      "249886": null,
-      "249887": null,
-      "249888": "Friendly",
-      "249889": "Friendly",
-      "249890": "Honored",
-      "250364": "Honored",
-      "250365": "Honored",
-      "250367": null,
-      "250369": "Friendly",
-      "250371": "Friendly",
-      "250372": "Honored",
-      "250373": "Honored",
-      "250374": "Honored",
-      "250376": null,
-      "250377": "Friendly",
-      "250378": null,
-      "250379": "Honored",
-      "250381": null,
-      "250383": "Friendly",
-      "250384": "Honored",
-      "250386": "Honored",
-      "250387": "Honored",
-      "250388": null,
-      "250978": null,
-      "250981": "Honored",
-      "250984": null,
-      "250987": "Honored",
-      "250990": null,
-      "250993": "Honored",
-      "250994": "Honored",
-      "250995": "Honored",
-      "250997": "Friendly",
-      "250998": "Honored",
-      "251355": null,
-      "251356": null,
-      "251357": null,
-      "251358": null,
-      "251359": null,
-      "251360": null,
-      "251361": null,
-      "251362": null,
-      "251363": null,
-      "251364": null,
-      "251365": null,
-      "251366": null,
-      "251367": null,
-      "251368": null,
-      "251369": null,
-      "251370": null,
-      "251371": null,
-      "251372": null,
-      "251373": null,
-      "251374": null,
-      "251375": null,
-      "251376": null,
-      "251377": null,
-      "251378": null,
-      "251379": null,
-      "251380": null,
-      "251381": null,
-      "251382": null,
-      "251383": null,
-      "251384": null,
-      "251413": "Honored",
-      "251414": "Honored",
-      "251415": "Honored",
-      "251416": "Honored",
-      "251417": "Honored",
-      "251418": "Friendly",
-      "251419": "Friendly",
-      "251420": "Friendly",
-      "251421": "Friendly",
-      "251422": "Friendly",
-      "251423": "Honored",
-      "251424": "Honored",
-      "251425": "Honored",
-      "251426": "Honored",
-      "251427": "Honored",
-      "251428": "Friendly",
-      "251429": "Friendly",
-      "251430": "Friendly",
-      "251431": "Friendly",
-      "251432": "Friendly",
-      "251433": "Honored",
-      "251434": "Honored",
-      "251435": "Honored",
-      "251436": "Honored",
-      "251437": "Honored",
-      "251447": "Honored",
-      "251448": "Honored",
-      "251449": "Honored",
-      "251465": "Honored",
-      "251466": "Honored",
-      "251471": "Honored",
-      "252765": null,
-      "252766": null,
-      "252767": null,
-      "252768": null,
-      "252769": null,
-      "252770": null,
-      "252777": null,
-      "252778": null,
-      "252779": null,
-      "252780": null,
-      "252781": null,
-      "252782": null,
-      "252786": null,
-      "252787": null,
-      "252788": null,
-      "252789": null,
-      "252790": null,
-      "252791": null,
-      "252798": null,
-      "252799": null,
-      "252800": null,
-      "252801": null,
-      "252802": null,
-      "252803": null,
-      "252805": null,
-      "252806": null,
-      "252807": null,
-      "252808": null,
-      "252809": null,
-      "252810": null,
-      "252820": null,
-      "252821": null,
-      "252822": null,
-      "252823": null,
-      "252824": null,
-      "252825": null,
-      "252834": "Friendly",
-      "252836": "Friendly",
-      "252837": "Friendly",
-      "252838": "Friendly",
-      "252839": "Friendly",
-      "252840": "Friendly",
-      "252841": "Friendly",
-      "252842": "Friendly",
-      "252848": "Friendly",
-      "252849": "Friendly",
-      "252850": "Friendly",
-      "252851": "Friendly",
-      "252852": "Friendly",
-      "252853": "Honored",
-      "252854": "Honored",
-      "252855": "Honored",
-      "252856": "Honored",
-      "252857": "Honored",
-      "252860": "Honored",
-      "252861": "Honored",
-      "252862": "Honored",
-      "252863": "Honored",
-      "252864": "Honored",
-      "252872": "Honored",
-      "252873": "Honored",
-      "252874": "Honored",
-      "252875": "Honored",
-      "252876": "Honored",
-      "252900": "Friendly",
-      "252901": "Friendly",
-      "252902": "Friendly",
-      "252903": "Friendly",
-      "252904": "Honored",
-      "252905": "Honored",
-      "252906": "Honored",
-      "252907": "Honored",
-      "252910": "Honored",
-      "252911": "Honored",
-      "252912": "Honored",
-      "252913": "Honored",
-      "252922": "Honored",
-      "252923": "Honored",
-      "252924": "Honored",
-      "252925": "Honored",
-      "252941": "Honored",
-      "253890": null,
-      "253892": null,
-      "253894": null,
-      "253896": null,
-      "253898": null,
-      "253900": null,
-      "253914": null,
-      "253916": null,
-      "253918": null,
-      "253920": null,
-      "253922": null,
-      "253924": null,
-      "253926": null,
-      "253928": null,
-      "253930": null,
-      "253932": null,
-      "253934": null,
-      "253936": null,
-      "253950": null,
-      "253952": null,
-      "253954": null,
-      "253956": null,
-      "253958": null,
-      "253960": null,
-      "253962": null,
-      "253964": null,
-      "253966": null,
-      "253968": null,
-      "253970": null,
-      "253972": null,
-      "253988": null,
-      "253990": null,
-      "253992": null,
-      "253994": null,
-      "253996": null,
-      "253998": null,
-      "254024": "Friendly",
-      "254026": "Friendly",
-      "254028": "Friendly",
-      "254030": "Friendly",
-      "254032": "Friendly",
-      "254036": "Friendly",
-      "254050": "Friendly",
-      "254052": "Friendly",
-      "254054": "Friendly",
-      "254056": "Friendly",
-      "254058": "Friendly",
-      "254060": "Friendly",
-      "254062": "Friendly",
-      "254064": "Friendly",
-      "254066": "Friendly",
-      "254068": "Friendly",
-      "254070": "Friendly",
-      "254072": "Friendly",
-      "254080": "Friendly",
-      "254082": "Friendly",
-      "254084": "Friendly",
-      "254086": "Friendly",
-      "254088": "Friendly",
-      "254090": "Friendly",
-      "254092": "Friendly",
-      "254108": "Honored",
-      "254110": "Honored",
-      "254112": "Honored",
-      "254114": "Honored",
-      "254116": "Honored",
-      "254118": "Honored",
-      "264201": null,
-      "264202": null,
-      "264203": null,
-      "264204": null,
-      "264205": null,
-      "264206": null,
-      "264209": "Friendly",
-      "264211": "Friendly",
-      "264216": "Honored",
-      "264217": "Honored",
-      "264220": "Honored",
-      "264232": "Honored",
-      "264234": "Honored",
-      "264235": "Honored",
-      "264237": "Honored",
-      "274393": "Honored",
-      "274394": "Honored",
-      "274398": "Honored",
-      "274399": "Honored",
-      "274401": "Honored",
-      "280321": "Friendly",
-      "280322": "Friendly",
-      "280323": "Friendly",
-      "280325": "Friendly",
-      "280326": "Friendly",
-      "280327": "Friendly",
-      "280328": "Friendly",
-      "285285": null,
-      "285286": "Friendly",
-      "285287": "Honored",
-      "285288": "Honored"
+      "262765": "Exalted",
+      "270888": "Honored"
     }
   },
   "crates": {
-    "source": "ForeverDB's addon data (the Forever client's items); favor: https://www.wow-professions.com/forever/merchants-favor-durotar-supply-azeroth-commerce",
-    "note": "Fill a crate with any one of its bundles [item, count].",
+    "source": "ForeverDB's addon data (the Forever client's items)",
+    "note": "Fill a crate with any one of its bundles [item, count]. The Favor and reputation per crate aren't in ForeverDB's data.",
     "items": [
       {
         "item": 248682,
@@ -1128,8 +821,7 @@
             2450,
             10
           ]
-        ],
-        "favor": 5
+        ]
       },
       {
         "item": 248683,
@@ -1143,8 +835,7 @@
             2771,
             20
           ]
-        ],
-        "favor": 5
+        ]
       },
       {
         "item": 248684,
@@ -1158,8 +849,7 @@
             2318,
             20
           ]
-        ],
-        "favor": 5
+        ]
       },
       {
         "item": 248685,
@@ -1181,8 +871,7 @@
             11084,
             2
           ]
-        ],
-        "favor": 5
+        ]
       },
       {
         "item": 248686,
@@ -1208,8 +897,7 @@
             3356,
             10
           ]
-        ],
-        "favor": 10
+        ]
       },
       {
         "item": 248687,
@@ -1223,8 +911,7 @@
             2772,
             20
           ]
-        ],
-        "favor": 10
+        ]
       },
       {
         "item": 248688,
@@ -1242,8 +929,7 @@
             2319,
             20
           ]
-        ],
-        "favor": 10
+        ]
       },
       {
         "item": 248689,
@@ -1265,8 +951,7 @@
             11139,
             2
           ]
-        ],
-        "favor": 10
+        ]
       },
       {
         "item": 248702,
@@ -1280,8 +965,7 @@
             2996,
             20
           ]
-        ],
-        "favor": 10
+        ]
       },
       {
         "item": 248703,
@@ -1299,8 +983,7 @@
             2841,
             10
           ]
-        ],
-        "favor": 10
+        ]
       },
       {
         "item": 248704,
@@ -1318,8 +1001,7 @@
             4363,
             4
           ]
-        ],
-        "favor": 10
+        ]
       },
       {
         "item": 248705,
@@ -1337,8 +1019,7 @@
             4233,
             2
           ]
-        ],
-        "favor": 20
+        ]
       },
       {
         "item": 248706,
@@ -1352,8 +1033,7 @@
             3575,
             20
           ]
-        ],
-        "favor": 20
+        ]
       },
       {
         "item": 248707,
@@ -1375,8 +1055,7 @@
             10558,
             45
           ]
-        ],
-        "favor": 20
+        ]
       },
       {
         "item": 248690,
@@ -1398,8 +1077,7 @@
             3358,
             10
           ]
-        ],
-        "favor": 15
+        ]
       },
       {
         "item": 248691,
@@ -1421,8 +1099,7 @@
             8836,
             10
           ]
-        ],
-        "favor": 15
+        ]
       },
       {
         "item": 248692,
@@ -1436,8 +1113,7 @@
             3858,
             20
           ]
-        ],
-        "favor": 15
+        ]
       },
       {
         "item": 248693,
@@ -1451,8 +1127,7 @@
             4234,
             20
           ]
-        ],
-        "favor": 15
+        ]
       },
       {
         "item": 248694,
@@ -1474,8 +1149,7 @@
             11178,
             2
           ]
-        ],
-        "favor": 15
+        ]
       },
       {
         "item": 248708,
@@ -1489,8 +1163,7 @@
             4236,
             2
           ]
-        ],
-        "favor": 30
+        ]
       },
       {
         "item": 248709,
@@ -1508,8 +1181,7 @@
             3577,
             10
           ]
-        ],
-        "favor": 30
+        ]
       },
       {
         "item": 248710,
@@ -1531,8 +1203,7 @@
             10561,
             5
           ]
-        ],
-        "favor": 30
+        ]
       },
       {
         "item": 248695,
@@ -1558,8 +1229,7 @@
             8846,
             10
           ]
-        ],
-        "favor": 20
+        ]
       },
       {
         "item": 248696,
@@ -1581,8 +1251,7 @@
             13467,
             20
           ]
-        ],
-        "favor": 20
+        ]
       },
       {
         "item": 248697,
@@ -1600,8 +1269,7 @@
             11370,
             20
           ]
-        ],
-        "favor": 20
+        ]
       },
       {
         "item": 248698,
@@ -1619,8 +1287,7 @@
             8170,
             20
           ]
-        ],
-        "favor": 20
+        ]
       },
       {
         "item": 248699,
@@ -1642,8 +1309,7 @@
             14344,
             2
           ]
-        ],
-        "favor": 20
+        ]
       },
       {
         "item": 248711,
@@ -1657,8 +1323,7 @@
             8172,
             2
           ]
-        ],
-        "favor": 40
+        ]
       },
       {
         "item": 248712,
@@ -1676,8 +1341,7 @@
             12359,
             20
           ]
-        ],
-        "favor": 40
+        ]
       },
       {
         "item": 248713,
@@ -1695,57 +1359,15 @@
             16000,
             2
           ]
-        ],
-        "favor": 40
+        ]
       }
     ]
   },
   "turn_ins": {
-    "writs": {
-      "rep": {
-        "Journeyman": 75,
-        "Expert": 125,
-        "Artisan": 200
-      },
-      "favor": 0,
-      "per_day": "each distinct writ once",
-      "source": "https://www.wow-professions.com/forever/merchants-favor-durotar-supply-azeroth-commerce",
-      "kind": "guide",
-      "quote": "A Journeyman writ gives 75 reputation, an Expert writ 125 and an Artisan writ 200. You can do each writ once a day , and as many different writs a day as you want."
-    },
-    "writs_no_favor": {
-      "source": "https://www.wow-professions.com/forever/merchants-favor-durotar-supply-azeroth-commerce",
-      "kind": "guide",
-      "quote": "Writs don't give Merchant's Favor."
-    },
-    "filled_crate": {
-      "rep": 0,
-      "source": "https://www.wow-professions.com/forever/merchants-favor-durotar-supply-azeroth-commerce",
-      "kind": "guide",
-      "quote": "Handing in Sealed crates doesn't give reputation."
-    },
-    "filled_crate_contradicted": {
-      "rep": null,
-      "source": "https://www.method.gg/wow-forever/how-to-get-waylaid-crates-and-merchants-favor-in-wow-forever",
-      "kind": "guide",
-      "date": "2026-11-03",
-      "quote": "There are two primary rewards that you get for handing-in a filled Waylaid Crate: Merchant's Favor (Currency) and Reputation"
-    },
-    "receipt": {
-      "rep": 50,
-      "favor_cost": 15,
-      "needs": "Friendly",
-      "source": "https://www.wow-professions.com/forever/merchants-favor-durotar-supply-azeroth-commerce",
-      "kind": "guide",
-      "quote": "Forged Delivery Receipt 15 Friendly Turns an empty Waylaid Crate into 50 reputation"
-    },
-    "shipping_label": {
-      "rep": 2000,
-      "favor": 50,
-      "once": true,
-      "source": "https://www.wow-professions.com/forever/merchants-favor-durotar-supply-azeroth-commerce",
-      "kind": "guide",
-      "quote": "The first time you fill a crate or start a writ, you also get a Shipping Label . It starts a quest to your camp, which gives 2,000 reputation and 50 Merchant's Favor."
+    "crate": {
+      "source": "ForeverDB addon Favor.lua",
+      "kind": "foreverdb",
+      "quote": "Hand the sealed crate to your faction's trade representative: For Merchant's Favor and reputation with %s."
     },
     "dungeon_drops": {
       "since": "2026-11-09",

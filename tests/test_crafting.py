@@ -387,38 +387,31 @@ def test_a_recipe_only_a_specialisation_learns_names_it():
     assert state.specialisation(lambda **q: [], line) is None
 
 
-# Merchant's Favor (issue 618): Pattern: Mageweave Reagent Bag (254036, recipe 1257443, 60 Favor, Friendly
-# in favor.json's guide standings), Plans: Cracked Blacksmith Hammer (285289: no source lists its standing),
-# Waylaid Crate: Apprentice Textiles (248684: 40 Linen Cloth 2589 or 20 Light Leather 2318, 5 Favor).
+# Merchant's Favor (issue 618): Pattern: Mageweave Reagent Bag (254036, recipe 1257443, 60 Favor; neither the
+# client nor ForeverDB gives its standing), Waylaid Crate: Apprentice Textiles (248684: 40 Linen Cloth 2589 or
+# 20 Light Leather 2318).
 ACA = 2586
 BAG = 1257443
 
 
-def test_a_favor_pattern_compares_the_camps_standing_with_yours_and_gives_the_way_there():
-    neutral = who(ranks={TAILORING: 200}, caps={TAILORING: 225}, reps={ACA: (4, 1200)})
-    p = crafting.plan({"profession": "Tailoring", "spell_id": BAG}, None, neutral)
+def test_a_favor_pattern_says_its_standing_isnt_known_beside_yours_and_the_crates_you_can_fill():
+    w = who(ranks={TAILORING: 200}, caps={TAILORING: 225}, reps={ACA: (5, 4200)},
+            held={"bags": {2318: 20}, "bank": {}}, ids={2318})
+    p = crafting.plan({"profession": "Tailoring", "spell_id": BAG}, None, w)
     sel = p["recipe"]["selected"]
     assert sel["kind"] == "currency_vendor" and sel["price"] == "60 Merchant's Favor"
-    assert sel["standing_words"] == "needs Friendly with Azeroth Commerce Authority; you are Neutral 1,200/3,000"
-    assert sel["standing"]["rep_to_go"] == 1800
-    assert "~15 Expert writs" in p["action"] and "since 2026-11-09" in p["action"]
-    assert "Needs Friendly" in crafting.brief(p)["blocker"]
-    friendly = who(ranks={TAILORING: 200}, caps={TAILORING: 225}, reps={ACA: (5, 4200)})
-    sel = crafting.recipe_state(TAILORING, BAG, friendly)["selected"]
-    assert sel["standing"]["met"] and sel["standing_words"].endswith("you are Friendly 1,200/6,000")
-    assert crafting.recipe_state(TAILORING, BAG, who(reps=None))["selected"]["standing"]["met"] is None
+    assert sel["standing_words"] == "Azeroth Commerce Authority: standing not known; you are Friendly 1,200/6,000"
+    assert "Mivin Shadowweave" in p["action"] and "Waylaid Crate: Apprentice Textiles (20 Light Leather)" in p["action"]
+    assert "since 2026-11-09" in p["action"] and "standing not known" in crafting.brief(p)["blocker"]
+    assert crafting.recipe_state(TAILORING, BAG, who(reps=None))["selected"]["standing_words"].endswith("not known")
 
 
-def test_a_favor_offer_no_source_prices_in_standing_says_unknown():
-    w = favor.gate(285289, "Horde")
-    assert w["unknown"] and favor.words(w, {}) == f"Durotar Supply and Logistics: {favor.UNKNOWN}"
-
-
-def test_the_crate_to_fill_first_is_the_one_your_bags_already_fill():
-    w = who(held={"bags": {2318: 20}, "bank": {}}, ids={2318})
-    first = favor.crates(w)[0]
-    assert first["item"] == 248684 and first["fill"] == {"item": 2318, "name": "Light Leather", "count": 20,
-                                                        "held": 20, "buy_copper": 0}
+def test_a_camp_standing_foreverdb_gives_is_checked_against_yours():
+    """ForeverDB's `rank`: the Advertising License Application (270888) needs Honored."""
+    g = favor.gate(270888, "Alliance")
+    chk = favor.check({ACA: (5, 4200)}, g["faction_id"], g["standing"])
+    assert favor.words(g, chk) == "needs Honored with Azeroth Commerce Authority; you are Friendly 1,200/6,000"
+    assert chk["met"] is False and chk["rep_to_go"] == 4800
 
 
 def test_a_classic_gate_held_is_no_block():

@@ -1662,7 +1662,7 @@ def recipe_state(line: int, spell: int, who: Who, codex: bool = True) -> dict:
         if g and not g.get("unknown"):
             w["standing"] = favor.check(who.reps, g["faction_id"], g["standing"])
         if g:
-            w["standing_words"] = favor.words(g, w.get("standing") or {})
+            w["standing_words"] = favor.words(g, w.get("standing") or {}, who.reps)
     if trainer:
         paths.append(trainer)
     if not pats and (recipe(spell) or {}).get("auto"):
@@ -1706,8 +1706,7 @@ def standing_path(rs: dict, who: Who) -> dict | None:
     if rs.get("state") != "missing" or not g or chk.get("met") is True:
         return None
     if w.get("kind") == "currency_vendor":
-        price = int(str(w.get("price") or "0").split()[0] or 0)
-        return favor.path(who, g["faction_id"], chk, price or None)
+        return favor.path(who, g["faction_id"], chk)
     return {"rep_to_go": chk.get("rep_to_go")} if chk.get("rep_to_go") else None
 
 
@@ -1947,6 +1946,9 @@ def action_text(p: dict, who: Who) -> str:
         if sp and sp.get("text") and (selected.get("standing") or {}).get("met") is False:
             return (f"Earn the standing for {selected['npc']}'s {selected['price']} plans first "
                     f"({selected['standing_words']}): {sp['text']}.")
+        if sp and sp.get("text") and (selected.get("reputation") or {}).get("unknown"):
+            return (f"Check the plans at {selected['npc']} for {selected['price']} ({selected['standing_words']}). "
+                    f"For Favor and reputation: {sp['text']}.")
         return f"Buy the plans at {selected['npc']} for {selected['price']}" + (
             f" ({selected['standing_words']})." if selected.get("standing_words") else ".")
     first = rt.get("steps") or []
