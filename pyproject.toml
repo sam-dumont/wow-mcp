@@ -48,10 +48,10 @@ render = ["playwright==1.65.2"]
 # (ANALYSIS_PROVIDER). One extra per provider; only the configured one is
 # imported. Without it, or without credentials, the feature is off.
 # analysis: Anthropic's official SDK (pinned like the kb group's).
-analysis = ["anthropic==2.12.0"]
+analysis = ["anthropic==2.14.0"]
 # analysis-openai: OpenAI's official SDK, for any OpenAI-compatible Chat
 # Completions endpoint (OpenAI, OpenRouter, Ollama, vLLM, LM Studio...).
-analysis-openai = ["openai==3.57.0"]
+analysis-openai = ["openai==3.60.0"]
 
 [project.scripts]
 wow-stats = "wowstats.cli:main"
@@ -77,7 +77,7 @@ audit = [
 # tools/kb/refresh.py and meta.py's model pass (.github/workflows/kb-refresh.yaml):
 # locked with hashes like everything else, never resolved at run time.
 kb = [
-    "anthropic==2.12.0",
+    "anthropic==2.14.0",
 ]
 # tools/fixtures/demo_icons.py: BLP icons to JPEG for the demo art. Never in the main image.
 demo-art = [
