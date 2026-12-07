@@ -65,6 +65,31 @@ def test_a_restart_serves_the_set_from_disk_without_rebuilding(tmp_path, monkeyp
     assert warmed == [1]  # the copy the per-request answers read, made once at the start
 
 
+def test_each_build_leaves_the_characters_copies_open_the_default_last(tmp_path, monkeypatch):
+    """#609: a read the set doesn't serve (an MCP call with arguments) found
+    the build's copies evicted past the cap and built its own, 15 to 68 s.
+    Each build ends by opening them: the default character and the newest,
+    as many as the cap keeps, the default last (the last one evicted)."""
+    from wowstats.analysis import copies
+
+    app, _ = app_on(tmp_path, monkeypatch)
+    warm = app.warm
+    warmed = []
+    monkeypatch.setattr(app, "warm", lambda: warmed.append(1))
+    assert app.prebuilt.check() == "first build"
+    assert app.prebuilt.check() is None
+    assert warmed == [1]  # once per build, not per check
+    roster = [{"char": "Newest-Gearholt"}, {"char": CHAR}, {"char": "Older-Gearholt"}, {"char": "Oldest-Gearholt"}]
+    monkeypatch.setattr(app, "chars", lambda: {"chars": roster})
+    monkeypatch.setattr(app, "known", lambda name: True)
+    monkeypatch.setattr(app.settings, "default_char", CHAR)
+    monkeypatch.setattr(copies, "cap", lambda *_: 3)
+    opened = []
+    monkeypatch.setattr(app.views, "layer_copy", opened.append)
+    warm()
+    assert opened == ["Older-Gearholt", "Newest-Gearholt", CHAR]
+
+
 def test_an_old_release_set_is_never_served(tmp_path, monkeypatch):
     first, _ = app_on(tmp_path, monkeypatch)
     first.prebuilt.check()
