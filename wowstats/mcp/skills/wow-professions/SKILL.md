@@ -40,6 +40,10 @@ guide and don't write SQL for it.
      name the quest, its giver and level. `route.tools`: the tools the crafts need (an Enchanting rod), made
      or bought once, already in the gold. A step's `days_at_least`: a cooldown craft, one per cooldown.
    - `mats`: per material what is held (bags, bank), what to buy, and where the price comes from.
+   - `held_inputs`, read first for "what can I make with what I have": the reagents already held with the
+     known recipe that still levels on them (`best_use`, crafts the stack makes), and for Enchanting the held
+     greens and blues with what they disenchant into (`mostly`, `sometimes`) against what they sell for. Say
+     its `note` when the bank is old or unseen.
    - `trainer_ranks`: the next rank to train, its cost and the trainers (with their `wowhead` links).
    - `crafted_gear`: the gear the skill opens, best gain first, craft or buy.
 3. For resale, profitable skill-ups or recovering material costs, call `professions` with
