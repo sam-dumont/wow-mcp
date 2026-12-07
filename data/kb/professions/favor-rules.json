@@ -1,0 +1,80 @@
+{
+  "about": "Merchant's Favor, Forever's profession economy (wowstats.favor): each rule dated with its sources. Blizzard tunes it, so a patch is a change here, never in code. Read in this order, the first that has a value wins: a client table, ForeverDB's data (favor.json), the character's own measurement, then the rules here. Quotes are each source's own words, 15 at most. Derived and guide-sourced values say so in every answer.",
+  "updated": "2026-12-07",
+  "rules": {
+    "price_tier": {
+      "what": "The standing a camp offer asks, from its Merchant's Favor price (ForeverDB's price in favor.json): derived, never a guide's per-item table.",
+      "standing": {"30": "Neutral", "45": "Neutral", "60": "Friendly", "90": "Honored", "240": "Honored", "270": "Honored", "360": "Honored"},
+      "either": {"120": ["Friendly", "Honored"], "180": ["Friendly", "Honored"]},
+      "since": "2026-11-09",
+      "checked": "2026-12-07",
+      "agreement": {
+        "30": "timesaver.gg 106/106 rows no reputation; wow-professions.com 105 rows, reputation cell blank",
+        "45": "timesaver.gg 25/25 no reputation; wow-professions.com 25 rows, blank",
+        "60": "timesaver.gg 55/55 Friendly; wow-professions.com 54/54 Friendly",
+        "90": "timesaver.gg 53/53 Honored; wow-professions.com 52/52 Honored",
+        "120": "split by profession on both: Friendly for Alchemy and Enchanting (18), Honored for Blacksmithing (4)",
+        "180": "split by profession on both: Honored for Alchemy and Enchanting (15 and 14), Friendly for Engineering (10)",
+        "240": "timesaver.gg 17/17 Honored; wow-professions.com 17/17 Honored",
+        "270": "timesaver.gg 7/7 Honored; wow-professions.com 5/5 Honored",
+        "360": "timesaver.gg 4/4 Honored; wow-professions.com 4/4 Honored"
+      },
+      "sources": [
+        {"url": "https://timesaver.gg/tools/wow-forever/merchants-favor/tailoring", "type": "guide"},
+        {"url": "https://www.wow-professions.com/forever/merchants-favor-durotar-supply-azeroth-commerce", "type": "guide"}
+      ]
+    },
+    "standing_widths": {
+      "what": "Points in each standing, from the knowledge base's reputation.thresholds rule (data/kb/rules.json).",
+      "kb_rule": "reputation.thresholds"
+    },
+    "favor_per_crate": {
+      "what": "Merchant's Favor a filled Waylaid Crate gives, by its rank and kind: raw (Herbs, Ore, Textiles, Curiosities) or crafted (Fabrics, Ingots, Parts). Artisan: not confirmed by any source.",
+      "by_rank": {"Apprentice": {"raw": 5, "crafted": 10}, "Journeyman": {"raw": 10, "crafted": 20}, "Expert": {"raw": 15, "crafted": 30}, "Artisan": null},
+      "raw": ["Herbs", "Ore", "Textiles", "Curiosities"],
+      "crafted": ["Fabrics", "Ingots", "Parts"],
+      "checked": "2026-12-07",
+      "agreement": "timesaver.gg's crate list and its guide give the same Apprentice to Expert values; conquestcapped.com the same pairs; both say Artisan isn't confirmed",
+      "sources": [
+        {"url": "https://timesaver.gg/tools/wow-forever/merchants-favor/waylaid-crates", "type": "guide"},
+        {"url": "https://conquestcapped.com/guides/wow-forever/wow-forever-merchants-favor/", "type": "guide", "quote": "Nobody has confirmed it yet."}
+      ]
+    },
+    "first_crate": {
+      "what": "The first crate starts a one-time quest at the camp.",
+      "rep": 2000, "favor": 50, "once": true,
+      "checked": "2026-12-07",
+      "sources": [
+        {"url": "https://timesaver.gg/blog/wow-forever-waylaid-supplies-merchants-favor", "type": "guide", "quote": "Your first crate is worth a one-time 2,000 reputation and 50 Favor."},
+        {"url": "https://conquestcapped.com/guides/wow-forever/wow-forever-merchants-favor/", "type": "guide"}
+      ]
+    },
+    "rep_per_crate": {
+      "what": "Reputation a crate gives after the first: none (Favor only).",
+      "rep": 0,
+      "checked": "2026-12-07",
+      "sources": [
+        {"url": "https://timesaver.gg/blog/wow-forever-waylaid-supplies-merchants-favor", "type": "guide", "quote": "The crates do not give reputation."},
+        {"url": "https://conquestcapped.com/guides/wow-forever/wow-forever-merchants-favor/", "type": "guide"}
+      ]
+    },
+    "rep_per_writ": {
+      "what": "Reputation a Craftsman's Writ gives by its rank, each writ once a day. A measured value (the character's own hand-ins) overrides it.",
+      "by_rank": {"Journeyman": 75, "Expert": 125, "Artisan": 200},
+      "per_day": 1,
+      "checked": "2026-12-07",
+      "sources": [
+        {"url": "https://timesaver.gg/blog/wow-forever-waylaid-supplies-merchants-favor", "type": "guide", "quote": "75 (Journeyman), 125 (Expert) or 200 (Artisan) per writ, each writ once a day."},
+        {"url": "https://conquestcapped.com/guides/wow-forever/wow-forever-craftsmans-writs/", "type": "guide"}
+      ]
+    },
+    "delivery_receipt": {
+      "what": "From Friendly, a Forged Delivery Receipt (bought with Favor) turns an empty crate into reputation.",
+      "rep": 50, "from": "Friendly", "single_source": true,
+      "checked": "2026-12-07",
+      "sources": [
+        {"url": "https://timesaver.gg/blog/wow-forever-waylaid-supplies-merchants-favor", "type": "guide", "quote": "turns any cheap empty crate into 50 reputation"}
+      ]
+    }
+  }
+}

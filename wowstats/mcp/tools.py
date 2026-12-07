@@ -1843,6 +1843,24 @@ def _cited(cs: list[dict]) -> list[dict]:
                 if c.get("kind") == "dungeon" and "handins" in (c.get("gain") or {}) else {})} for c in cs or []]
 
 
+def _favor_buy(ctx: Ctx, char: str) -> dict | None:
+    """The camp offers worth buying (wowstats.favor.buy_lines) when a held crate can be filled, kept in the
+    character's copy with the options (read once per build, not per call); {"missing": why} without a sheet."""
+    from datetime import date
+
+    from wowstats import favor
+    from wowstats.mcp import proftools
+
+    def make() -> dict | None:
+        g, who, _rate = proftools.who_for(ctx, char)
+        if g.get("early") or not who:
+            return {"missing": (g.get("early") or {}).get("why") or "no character sheet yet"}
+        return favor.buy_lines(who, need_crate=True)
+
+    cp = copy_of(ctx, char)
+    return cp.kept(("favor_buy", date.today().isoformat()), make) if cp else make()
+
+
 def t_next_moves(ctx: Ctx, args: dict) -> dict:
     char, ov = _overview(ctx, args)
     nm = ov["next_moves"]
@@ -1853,7 +1871,10 @@ def t_next_moves(ctx: Ctx, args: dict) -> dict:
             "pace_verdict": ov["on_track"].get("verdict"),
             **({"pace_verdict_why": ov["on_track"].get("verdict_why")} if not ov["on_track"].get("verdict") else {}),
             "checked": nm["checks"], "not_possible_yet": nm["not_possible_yet"],
-            "note": "Each point says what it was computed from. Gear gains use our levelling weights below 60, "
+            **({"favor_buy": fb} if (fb := _favor_buy(ctx, char)) else {}),
+            "note": "Each point says what it was computed from. favor_buy: Merchant's Favor offers worth buying "
+                    "for a profession the character has, with a crate it can fill now; quote its lines as is. "
+                    "Gear gains use our levelling weights below 60, "
                     "PvE or PvP weights at 60 (see `score_source`)."}
 
 
