@@ -54,6 +54,7 @@ COPY data/foreverdb ./data/foreverdb
 COPY data/codex-drops.json ./data/codex-drops.json
 COPY data/kb-reference.json.gz ./data/kb-reference.json.gz
 COPY data/kb ./data/kb
+COPY data/kb-embeddings.bin ./data/kb-embeddings.bin
 COPY data/forever-reference.json ./data/forever-reference.json
 COPY data/quest-places.json.gz ./data/quest-places.json.gz
 COPY data/trainers-reference.json ./data/trainers-reference.json
@@ -71,8 +72,13 @@ COPY THIRD_PARTY.md ./THIRD_PARTY.md
 COPY shipper ./shipper
 COPY docs/videos/steps.json ./docs/videos/steps.json
 COPY docs/videos/media ./docs/videos/media
-RUN uv sync --frozen --no-dev --no-editable --extra publish --extra mcp --extra analysis --extra analysis-openai && chmod -R a+rX,go-w /app/.venv \
+RUN uv sync --frozen --no-dev --no-editable --extra publish --extra mcp --extra analysis --extra analysis-openai \
+      --extra embeddings && chmod -R a+rX,go-w /app/.venv \
     && mkdir -p /empty/data
+# kb_search's model (wowstats/analysis/embed.py): bge-small-en-v1.5's weights and vocabulary at the revision
+# and SHA-256 that file pins, run on CPU by NumPy; no key, no download at run time.
+RUN /app/.venv/bin/python -m wowstats.analysis.embed fetch /app/models/bge-small-en-v1.5 \
+    && chmod -R a+rX,go-w /app/models
 
 # The renderer (`wow-stats render`, wowstats/renderer.py): a past level's
 # picture, drawn by the 3D view's own viewer in a headless Chromium, in a
@@ -102,6 +108,7 @@ COPY data/foreverdb ./data/foreverdb
 COPY data/codex-drops.json ./data/codex-drops.json
 COPY data/kb-reference.json.gz ./data/kb-reference.json.gz
 COPY data/kb ./data/kb
+COPY data/kb-embeddings.bin ./data/kb-embeddings.bin
 COPY data/forever-reference.json ./data/forever-reference.json
 COPY data/quest-places.json.gz ./data/quest-places.json.gz
 COPY data/trainers-reference.json ./data/trainers-reference.json
@@ -179,6 +186,7 @@ COPY --from=builder /app/.venv /app/.venv
 # The GPL's text and the third-party notices, beside the program (the wheel
 # carries them too, under wowstats/data/).
 COPY --from=builder /app/LICENSE /app/THIRD_PARTY.md /app/
+COPY --from=builder /app/models /app/models
 # /data owned by the runtime user: a fresh named volume mounted there takes
 # this ownership, so `publish` can write its builds and key into it.
 COPY --from=builder --chown=10001:10001 /empty/data /data
@@ -192,6 +200,7 @@ ENV PATH=/app/.venv/bin:$PATH \
     BIND=0.0.0.0 \
     PORT=8080 \
     MCP_PORT=8090 \
+    KB_EMBED_MODEL_DIR=/app/models/bge-small-en-v1.5 \
     FASTMCP_CHECK_FOR_UPDATES=off
 # A container needs a non-loopback bind to be reachable at all, so VIEW and
 # AUTH have no defaults here: the server refuses to start until both are set.
@@ -199,8 +208,8 @@ USER 10001:10001
 # Checked on the runtime base itself, as the runtime user, in exec form (the
 # base has no shell): fail the build, not the first nightly run. The Python
 # minor, SQLite's FTS5 for the knowledge base, the IANA zones for
-# WOW_TIMEZONE, DuckDB and the MCP server's imports.
-RUN ["python", "-c", "import sys, sqlite3, zoneinfo, duckdb, wowstats.mcp.server; assert sys.version_info[:2] == (3, 15), sys.version; sqlite3.connect(':memory:').execute('CREATE VIRTUAL TABLE t USING fts5(a)'); zoneinfo.ZoneInfo('Europe/Brussels')"]
+# WOW_TIMEZONE, DuckDB, the MCP server's imports and kb_search's model.
+RUN ["python", "-c", "import sys, sqlite3, zoneinfo, duckdb, wowstats.mcp.server; from wowstats.analysis import embed; assert embed.encoder() is not None; assert sys.version_info[:2] == (3, 15), sys.version; sqlite3.connect(':memory:').execute('CREATE VIRTUAL TABLE t USING fts5(a)'); zoneinfo.ZoneInfo('Europe/Brussels')"]
 # 8090: the MCP endpoint (FastMCP), only when MCP_PUBLIC_URL is set.
 EXPOSE 8080 8090 9464
 # docker ps and compose read this; Kubernetes uses its own probes. The mode

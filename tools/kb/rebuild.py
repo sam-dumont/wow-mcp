@@ -60,7 +60,8 @@ PY = ("uv", "run", "--frozen", "python")
 @dataclass(frozen=True)
 class Export:
     name: str
-    cmd: tuple[str, ...]  # placeholders: {polestar} {latest} {fdb} {lua} {cmangos} {wowsims} {notes} {codex} {files}
+    # placeholders: {polestar} {latest} {fdb} {work} {lua} {cmangos} {wowsims} {notes} {codex} {files}
+    cmd: tuple[str, ...]
     outputs: tuple[str, ...]
     inputs: tuple[str, ...]  # watch kinds whose move changes the outputs
     doc: str  # where the export is described
@@ -102,6 +103,12 @@ EXPORTS: tuple[Export, ...] = (
            ("data/gear-reference.json",), ("polestar",), "docs/route-reference.md"),
     Export("kb-reference", (*PY, "tools/kb/export.py", "--polestar", "{latest}"),
            ("data/kb-reference.json.gz",), ("polestar", "forever-db"), "docs/kb.md"),
+    # kb_search's vectors (wowstats/analysis/embed.py): every document the KB loads, after the exports that make
+    # them; a text already embedded keeps its vector, so the same KB gives the same bytes.
+    Export("kb-embeddings", ("uv", "run", "--frozen", "--extra", "embeddings", "python", "tools/kb/embed.py",
+                             "--model", "{work}/kb-model"),
+           ("data/kb-embeddings.bin",), ("polestar", "forever-db"), "docs/kb.md",
+           reads=("data/kb-reference.json.gz", "data/craft-reference.json")),
     Export("class-reference", (*PY, "tools/class_reference/export.py", "--polestar", "{polestar}"),
            ("data/class-reference.json",), ("polestar", "client-build"), "docs/kb.md"),
     # The same wago.tools tables at the build class-reference read: daily, so a client build that moves
@@ -275,7 +282,7 @@ def _build(exports: list[Export], polestar: Path, lua: str, work: Path, root: Pa
     # {polestar}: the addon's checkout, for Polestar's own planner and rules;
     # {latest}: the overlay with forever-db's own release (tools/kb/checkout.py).
     values = {"polestar": str(polestar), "latest": str(checkout.overlay_path(polestar)), "lua": lua,
-              "fdb": str(work / "forever-db")}
+              "fdb": str(work / "forever-db"), "work": str(work)}
     ran: list[Export] = []
     todo = list(exports)
     for n in range(PASSES):

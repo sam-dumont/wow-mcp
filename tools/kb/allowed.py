@@ -53,6 +53,7 @@ DATA = (
     "data/route-reference.json",
     "data/gear-reference.json",
     "data/kb-reference.json.gz",
+    "data/kb-embeddings.bin",  # kb_search's vectors (tools/kb/embed.py), rebuilt with the KB
     "data/class-reference.json",
     "data/spell-cooldowns.json",
     "data/trainers-reference.json",

@@ -120,6 +120,8 @@ Changes:
 
 **Hybrid search trigger:** if, after 1 and 2, any of F17, F35, F37, F39 still misses with its natural query and no tool carries it, add embeddings for statements. Not before.
 
+**Hybrid, 2026-12-07:** the pilot measured recall@8 on 88 gold facts at 69 for BM25 and more with bge-small-en-v1.5 fused by reciprocal rank; the owner approved it. The kind tier above still orders the fused rows (docs/kb.md, "How kb_search ranks").
+
 ## 7. The analyst
 
 **Now:** the brief's `goals` go into the instruction text only (`wowstats/mcp/analysistools.py:54`); lanes run kill speed first, then by share of time (`wowstats/analysis/lanes.py:581-591`), so "why do I die" reaches deaths at lane 9 of 10. Skills say to load wow-analyst "for a why" but nothing routes a question to a lane.
