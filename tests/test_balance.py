@@ -222,6 +222,49 @@ def test_the_same_change_from_two_pages_is_one_record():
     assert balancechange.promote(doc, s) and len(doc["records"]) == 2
 
 
+def test_a_hotfix_line_is_its_class_change_whatever_its_topic_says():
+    """The review run of 7 Dec 2026 (#638): hotfix lines under the topic "classes:hunter" went in as everyone's
+    (`classes` []), so a druid's brief carried Arcane Shot, and the hand hunter rows were written again. The
+    class comes from the topic's parts, else the class of the spells its facts are about (the class reference,
+    from the client's SkillLineAbility); a class spell the text only mentions doesn't count."""
+    def line(sid, topic, text, quote):
+        return statement(id=f"refresh-2026-12-07:{sid}", topic=topic, text=text,
+                         sources=[{"url": SOURCE, "date": "2026-12-04", "quote": quote}])
+
+    siphon = line("hotfixes-15", "game-rules:realm-rules", "Soul Siphon raises Drain Life, Drain Soul and Wrack "
+                  "by 4/8/12% for each of three DoTs.", "by 4/8/12% per each of your Corruption, Siphon Life, "
+                  "and Bane of Agony")
+    siphon["facts"] = [{"subject_type": "talent", "subject_name": "Soul Siphon", "attribute": "effect"}]
+    racial = line("hotfixes-22", "races", "Undead Touch of the Grave no longer procs on targets under breakable "
+                  "crowd control.", "activate on targets affected by breakable crowd control or roots, such as "
+                  "Frost Nova")
+    real = {
+        "hotfixes-1": (line("hotfixes-1", "classes:hunter", "Arcane Shot damage was cut by about 30% on every "
+                            "rank on 4 Dec 2026.", "Damage on all ranks of Arcane Shot reduced by approximately 30%."),
+                       "HUNTER"),
+        "hotfixes-15": (siphon, "WARLOCK"),
+        "hotfixes-22": (racial, None),
+        "hotfixes-12": (line("hotfixes-12", "economy-professions:enchanting", "The Revelation weapon enchant now "
+                             "rolls its proc once per wave of an area spell instead of once per target hit.",
+                             "The Revelation weapon enchant no longer rolls its proc chance for every target"),
+                        None),
+        "hotfixes-forum-8": (line("hotfixes-forum-8", "Blackmaw Hold: Elder Bloodmane Purge", "Elder Bloodmane's "
+                                  "Purge in Blackmaw Hold no longer strips player buffs.",
+                                  "Purge spell can no longer remove player buffs."), None),
+    }
+    for sid, (s, cls) in real.items():
+        assert balancechange.statement_class(s) == cls, sid
+    # And the hawk line, now the hunter's, is the hand hunter record it repeats.
+    hawk = rec("hawk", ["HUNTER"], specs=["Beast Mastery"], mechanic="pets", day="2026-12-04",
+               new="about -25% damage", effect="Summoned Hawks deal about 25% less damage.")
+    doc = {"records": [hawk]}
+    s = line("hotfixes-6", "classes:hunter", "Summon Hawk damage was cut by about 25%.",
+             "Summon Hawk damage reduced by approximately 25%.")
+    s["balance"] = {"mechanic": "pets", "modes": ["pve", "pvp"], "levels": None, "old": None,
+                    "new": "about -25%", "effective": "2026-12-04", "effect": "Summoned Hawks deal less damage"}
+    assert not balancechange.promote(doc, s) and doc["records"] == [hawk]
+
+
 def test_a_pass_repeating_hand_records_in_its_own_words_adds_nothing():
     # 7 Dec 2026: the passes re-read the tuning post and the hotfix list and added 29 records the hand ones
     # already said (another mechanic, a spec where the hand record has the class, one note of a grouped line,

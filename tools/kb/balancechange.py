@@ -128,11 +128,35 @@ def attach(rec: dict, proposal: dict, evidence: str) -> str:
 
 
 def _topic_class(topic) -> str | None:
-    """The class a statement's topic names first ("Hunter: Volley", "hunter"), or None."""
+    """The class a statement's topic names in any of its parts ("Hunter: Volley", "hunter", and the lane-prefixed
+    "classes:hunter" the refresh pass writes), or None."""
     from wowstats import classguide
 
-    head = str(topic or "").split(":")[0].strip()
-    return classguide.token(head) if head else None
+    return next((t for p in str(topic or "").split(":") if p.strip() and (t := classguide.token(p.strip()))), None)
+
+
+def _subject_class(s: dict) -> str | None:
+    """The one class whose talents or trainer spells the statement's proposed facts are about: each fact's
+    subject as the model names it (`subject_type` spell or talent), resolved by code against the class reference
+    (exported from the client's SkillLineAbility); None when they name none, or spells of two classes. A class
+    spell the text only mentions (a racial "on targets under Frost Nova", a boss's Purge) doesn't count."""
+    from wowstats import kbrows
+
+    found = {info["class"] for f in s.get("facts") or [] if isinstance(f, dict)
+             and (kind := str(f.get("subject_type") or "")) in ("spell", "talent")
+             and (sub := kbrows.resolve(kind, str(f.get("subject_name") or "")))
+             and (info := balance.subject_info(sub)) and info.get("class")}
+    return found.pop() if len(found) == 1 else None
+
+
+def statement_class(s: dict, spells: bool = True) -> str | None:
+    """The class a statement is for, by code: its `class`, else the class a part of its topic names, else (with
+    `spells`: a balance change, not about one dungeon, whose bosses cast class spells) the class of the spells its
+    facts are about. None: everyone's. Before this, a hotfix line under the topic "classes:hunter" (Arcane Shot's
+    damage) went into every class's rules in force (#638). A research lane's guide text passes spells=False: a
+    boss's Drain Life is not a warlock's."""
+    return (balance.who(s.get("class"))["class"] if s.get("class") else None) or _topic_class(s.get("topic")) \
+        or (_subject_class(s) if spells and not _dungeon_levels(s) else None)
 
 
 def _letters(name: str) -> str:
@@ -174,7 +198,7 @@ def record(s: dict) -> dict | None:
     b = s.get("balance")
     if not isinstance(b, dict):
         return None
-    cls = balance.who(s.get("class") or _topic_class(s.get("topic")))["class"]
+    cls = statement_class(s)
     spec = balance.who(cls, s.get("spec"))["spec"] if cls else None
     key = re.sub(r"[^a-z0-9]+", "-", str(s.get("id") or "").lower()).strip("-")
     classes, specs = [cls] if cls else [], [spec] if spec else []
