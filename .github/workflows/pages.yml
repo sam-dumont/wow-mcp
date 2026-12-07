@@ -239,10 +239,12 @@ jobs:
           MODEL3D_CACHE_DIR: ${{ github.workspace }}/.cache/pages-model3d
       # Check the two published pages with the verified roster, then the live
       # dashboard with event data alone. The image job exercises the full Compose kit.
+      # --timeout: a stuck test fails with its name, not at the job's limit
+      # (7 Dec 2026: the kit test's icon waits ran this step to 30-40 min).
       - name: Check the nine client models, class actions and demo pages
         if: needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true'
         run: >-
-          uv run --frozen --extra render --group browser pytest -q -rA -m browser
+          uv run --frozen --extra render --group browser pytest -q -rA -m browser --timeout 480 --durations=10
           tests/test_demo_complete_browser.py tests/test_local_demo_complete_browser.py
         env:
           MODEL3D_CACHE_DIR: ${{ github.workspace }}/.cache/pages-model3d

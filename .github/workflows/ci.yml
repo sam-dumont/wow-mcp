@@ -15,6 +15,14 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# A new push to a pull request cancels that pull request's previous run.
+# Anything else (main, a manual run, release.yml's call) gets its own group
+# by run id, so it is never cancelled nor queued behind another. Inside a
+# call, github.workflow is the caller's: release.yml's dry run on a pull
+# request lands in ci-release-<n>, never in the pull request's own ci-ci-<n>.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # What this change can break (tools/ci_scope.py, the rules

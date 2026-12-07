@@ -526,7 +526,7 @@ def test_an_icon_whose_first_load_fails_still_shows(browser, base):
 
 
 @pytest.mark.parametrize("which", ["public", "friends"])
-def test_all_equipped_items_and_talent_nodes_show_their_own_jpeg(browser, base, which):
+def test_all_equipped_items_and_talent_nodes_show_their_own_icon(browser, base, which):
     with browser.new_context(viewport={"width": 390, "height": 844}) as ctx:
         page = ctx.new_page()
         page.goto(base + ("friends/" if which == "friends" else ""))
@@ -562,7 +562,8 @@ def test_all_equipped_items_and_talent_nodes_show_their_own_jpeg(browser, base, 
                 return (await Promise.all(picks.map(async ([label, frame, icon, size]) => {
                     if (!icon || icon === 'inv_misc_questionmark') return label + ': no catalog icon';
                     const src = await window.wowIcon(icon, size);
-                    if (!(sealed ? src?.startsWith('data:image/jpeg;base64,/9j/')
+                    // demo-3d-11 on: the server's PNGs (wowstats/clienticons.py).
+                    if (!(sealed ? src?.startsWith('data:image/png;base64,iVBORw0KGgo')
                                  : src === 'data/icon/' + size + '/' + icon + '.png')) return label + ': ' + src?.slice(0, 45);
                     const img = frame?.querySelector('img');
                     if (img?.getAttribute('src') !== src) return label + ': wrong image';
