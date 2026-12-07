@@ -2,9 +2,9 @@
 bge-small-en-v1.5's ranking must find at least what bm25 alone finds at k=8, on the gold set of 2026-12-07 (the
 exam set in tools/answer_review/kb_recall.yaml and the demo-validation questions in tests/data/kb_hybrid_gold.json).
 
-The model's pinned files (133 MB) are fetched once into .cache/kb-model (CI caches the folder); the documents'
-vectors are the committed data/kb-embeddings.bin. About 3 s with the model there: the KB build, 88 queries
-embedded twice over (a few ms each)."""
+The model's pinned files (134 MB) are fetched once into .cache/kb-model (CI caches the folder); the documents'
+vectors are the committed data/kb-embeddings.bin; the encoder is checked against sentence-transformers'
+own vectors (tests/data/kb_embed_reference.json)."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ import pytest
 import yaml
 
 np = pytest.importorskip("numpy")
+pytest.importorskip("onnxruntime")  # no wheel past CPython 3.14 (pyproject.toml, `embeddings`)
 
 from wowstats.analysis import embed, kb  # noqa: E402
 
@@ -58,14 +59,30 @@ def test_hybrid_finds_at_least_what_bm25_finds(index, capsys):
     assert len(hybrid) >= len(bm25)
 
 
-def test_the_encoder_gives_the_stored_vectors(index):
-    """The NumPy forward pass reproduces what the rebuild stored (itself checked against ONNX Runtime's run of
-    the same model at cosine 0.99999 when it was written)."""
+REF = json.loads((ROOT / "tests" / "data" / "kb_embed_reference.json").read_text(encoding="utf-8"))
+
+
+def test_the_encoder_matches_sentence_transformers(index):
+    """ONNX Runtime and the tokenizer against sentence-transformers' run of the same revision
+    (tools/kb/embed_reference.py): 180 KB documents and 20 tokenizer edge cases (accents, names with apostrophes
+    and colons, money, CJK, control characters, empty, past 512 tokens)."""
+    import base64
+
+    enc = index.vec[2]
+    assert REF["revision"] == embed.REVISION
+    edge = REF["texts"][-len(REF["edge_token_ids"]):]
+    assert [enc.ids(t) for t in edge] == REF["edge_token_ids"]
+    want = np.frombuffer(base64.b64decode(REF["vectors_f16"]), dtype="<f2").reshape(-1, embed.DIMS)
+    got = enc.embed(REF["texts"])
+    cos = (got * want.astype(np.float32)).sum(1) / np.linalg.norm(want.astype(np.float32), axis=1)
+    assert cos.min() >= 0.999, [REF["texts"][i][:60] for i in np.flatnonzero(cos < 0.999)]
+
+
+def test_the_stored_vectors_are_the_encoders(index):
     ids, mat, enc = index.vec
     rows = index.get([ids[0], ids[len(ids) // 2], ids[-1]])
     got = enc.embed([embed.text_of({"title": r["title"], "body": r["body"]}) for r in rows])
-    want = mat[[0, len(ids) // 2, len(ids) - 1]]
-    assert (got * want).sum(1).min() > 0.999
+    assert (got * mat[[0, len(ids) // 2, len(ids) - 1]]).sum(1).min() > 0.999
 
 
 def test_hybrid_pages_neither_repeat_nor_skip(index):

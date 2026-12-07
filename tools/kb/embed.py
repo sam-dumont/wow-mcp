@@ -4,7 +4,7 @@ document the KB loads (kb.build, client tables off) whose kind isn't a bulk one 
 the SHA-1 of the text embedded.
 
 Once per KB rebuild (tools/kb/rebuild.py, daily): a text already in the file keeps its vector, only new texts are
-embedded (about 35 ms each on a laptop CPU; the whole KB, 3,900 documents, about 2 minutes), and texts the KB no
+embedded (the whole KB, 3,900 documents, about 20 s on a laptop CPU), and texts the KB no
 longer has leave. So the same KB gives the same bytes, whatever machine ran it. The model's pinned files are
 downloaded into --model (checked against their SHA-256) when they aren't there.
 

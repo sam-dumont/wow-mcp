@@ -909,8 +909,13 @@ re-checks run. `tests/test_kb_hunt.py` checks it on fixture tables and pages.
 ### How kb_search ranks
 
 BM25 (SQLite FTS5) and a small embedding model, fused. The model is
-BAAI/bge-small-en-v1.5 (MIT, 384 dimensions), run on CPU by NumPy
-(`wowstats/analysis/embed.py`, which pins its revision and SHA-256s). Every
+BAAI/bge-small-en-v1.5 (MIT, 384 dimensions): its own ONNX export on ONNX
+Runtime (CPU) and its Hugging Face tokenizer (`wowstats/analysis/embed.py`,
+which pins the revision and SHA-256s). ONNX Runtime has wheels up to CPython
+3.14, so the image runs 3.14; on 3.15 the `embeddings` extra skips it and
+kb_search is BM25. `tests/test_kb_hybrid.py` checks the encoder against
+sentence-transformers' run of the same revision on 200 texts
+(`tools/kb/embed_reference.py`): cosine 0.999 or more, the same token ids. Every
 document the KB loads is embedded except the rows that only name a thing
 (items, NPCs, quests, recipes, vendors, client-table rows:
 `kb.UNEMBEDDED_KINDS`), so a new kind of statement is covered as it lands.
@@ -918,7 +923,7 @@ The vectors are computed once per KB rebuild (`tools/kb/embed.py`, the
 `kb-embeddings` export, daily) into `data/kb-embeddings.bin`, about 3 MB,
 keyed by the text embedded: a text already there keeps its vector and only
 new ones are embedded, so the file is the same bytes on any machine. A
-search embeds the query alone (about 4 ms) and fuses BM25's first 50 with the
+search embeds the query alone (about 2 ms) and fuses BM25's first 50 with the
 50 closest documents by reciprocal rank (k=60); the exact-title row first and
 the kind tier stay as they were. A document edited since the last rebuild,
 a `kind` filter on a name-only kind, or a server without the model
