@@ -34,16 +34,21 @@ PROMPT = (" When the statement states values (a level, a cost, a cooldown, a dro
           "`subject_name` as the page names it (for `game`, one of " + ", ".join(kbrows.GAME) + "), "
           "`attribute` (one of " + ", ".join(kbrows.ATTRIBUTES) + "), `old` and `new` as the page states "
           "them (\"\" when it doesn't), `unit` (one of " + ", ".join(kbrows.UNITS) + ", or \"\"), "
-          "`level_min`/`level_max` (0 and 0 for every level), `modes` (pve, pvp or both), `effect` (one "
+          "`level_min`/`level_max` (0 and 0 for every level), `modes` (\"pve\", \"pvp\" or \"both\"), `effect` (one "
           "short line in your own words) and `quote` (the page's own words that state it, 15 at most). "
           "No value: `facts` [].")
+# Types and shapes only: the vocabulary (attribute, unit, modes, the subject's kind) is in PROMPT and checked by
+# code after the call (fact_of, kbrows.fact_problems), and a value outside it leaves the fact a note with the
+# reason. An enum here grows the grammar the API compiles from every strict schema of the call: the 24
+# attributes in this nested array took the official pass's schema past its limit ("The compiled grammar is too
+# large", 8 Dec 2026). tests/test_kb_schema_size.py holds every schema the bot sends under its bound.
 PROPERTIES = {"facts": {"type": "array", "items": {
     "type": "object",
     "properties": {"subject_type": {"type": "string"}, "subject_name": {"type": "string"},
-                   "attribute": {"type": "string", "enum": list(kbrows.ATTRIBUTES)},
+                   "attribute": {"type": "string"},
                    "old": {"type": "string"}, "new": {"type": "string"}, "unit": {"type": "string"},
                    "level_min": {"type": "integer"}, "level_max": {"type": "integer"},
-                   "modes": {"type": "array", "items": {"type": "string", "enum": list(kbrows.MODES)}},
+                   "modes": {"type": "string"},
                    "effect": {"type": "string"}, "quote": {"type": "string"}},
     "required": ["subject_type", "subject_name", "attribute", "old", "new", "unit", "level_min", "level_max",
                  "modes", "effect", "quote"],
@@ -115,7 +120,9 @@ def fact_of(s: dict, f: dict, lane: str, n: int) -> dict:
     kind, name = str(f.get("subject_type") or ""), str(f.get("subject_name") or "")
     subject = kbrows.resolve(kind, name, "", classes) or f"{kind}:{name}"
     lo, hi = f.get("level_min") or 0, f.get("level_max") or 0
-    modes = [m for m in f.get("modes") or [] if m in kbrows.MODES] or list(kbrows.MODES)
+    # "pve", "pvp", "both" or "": a word outside them stays, so kbrows.fact_problems refuses the fact with why.
+    said = str(f.get("modes") or "").strip().lower()
+    modes = list(kbrows.MODES) if said in ("", "both") else [m.strip() for m in said.replace("/", ",").split(",")]
     unit = str(f.get("unit") or "") or None
     return {"id": f"{_qualified(lane, s['id'])}:{n}", "subject": subject, "attribute": f.get("attribute"),
             "applies_to": {"classes": classes, "specs": [spec] if spec else [],

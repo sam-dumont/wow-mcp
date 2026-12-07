@@ -42,7 +42,7 @@ def st(i, text, url=GUIDE, typ="guide", conf="medium", day="2026-11-10", **kw):
 def dm(level, quote):
     """A proposed fact: Deadmines' entry level."""
     return {"subject_type": "dungeon", "subject_name": "The Deadmines", "attribute": "level_required", "old": "",
-            "new": str(level), "unit": "level", "level_min": 0, "level_max": 0, "modes": ["pve"],
+            "new": str(level), "unit": "level", "level_min": 0, "level_max": 0, "modes": "pve",
             "effect": f"Deadmines needs level {level}", "quote": quote}
 
 
@@ -160,6 +160,17 @@ def test_a_fact_whose_subject_doesnt_resolve_stays_a_note():
     assert d["facts"] == [] and len(d["notes"]) == 2
     assert "doesn't resolve" in d["notes"][1]["from_fact"]["reasons"][0]
     assert kbschema.check_file(d, ALLOW) == []
+
+
+def test_a_value_outside_the_vocabulary_leaves_the_fact_a_note_with_why():
+    # The schema the model fills has no enums (tools/kb/researchfacts.PROPERTIES): code checks the words.
+    for bad, why in (({"attribute": "colour"}, "attribute 'colour'"), ({"modes": "arena"}, "modes ['arena']")):
+        t = tree([lane("dungeons")], [dated("refresh-2026-11-19", [
+            st("refresh-2026-11-19:a", "A dungeon needs level 15.", OFFICIAL, "official", "high", topic="dungeons",
+               facts=[{**dm(15, "Deadmines requires level 15"), **bad}])])])
+        lifecycle.run(t, TODAY)
+        d = t["lanes"]["dungeons"]
+        assert d["facts"] == [] and why in " ".join(d["notes"][1]["from_fact"]["reasons"])
 
 
 def test_expired_groups_leave_with_their_rows():
