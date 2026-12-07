@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import re
+import warnings
 from pathlib import Path
 
 import pytest
@@ -27,9 +28,12 @@ ROOT = Path(__file__).resolve().parents[2]
 # decision, 2026-12-02; 6,826 at most on the demo that day.
 LANE_MAX = 8000
 # Bytes of every tool result of a whole run: the text one analysis sends a
-# model in all. Owner's decision, 2026-12-02; 117,205 in 41 calls on the demo
-# that day, against 344 KB for three lanes of the old passes.
-RUN_MAX = 150_000
+# model in all. Owner's decision, 2026-12-02: 150,000 (117,205 in 41 calls on
+# the demo that day, against 344 KB for three lanes of the old passes).
+# Raised by the owner on 2026-12-07, when the KB's facts went into the brief
+# (138,799-149,267 on the demo): fail past 200,000, warn past 175,000.
+RUN_MAX = 200_000
+RUN_WARN = 175_000
 
 
 class FakeStore:
@@ -112,6 +116,11 @@ def test_a_whole_run_on_the_demo_fits_one_chat(demo):
                                                                   "patterns": [], "clashes": []}})
     assert done["accepted"] and set(done["kept"]) == set(kept) and done["next"]["pass"] == "done"
     assert total <= RUN_MAX, (calls, total)
+    if total > RUN_WARN:
+        # A GitHub Actions annotation (shown on the run and the PR) and a pytest warning locally.
+        print(f"::warning title=Analysis run size::{total:,} bytes in {calls} calls, past the "
+              f"{RUN_WARN:,} warning (fails past {RUN_MAX:,})")
+        warnings.warn(f"analysis run is {total:,} bytes, past the {RUN_WARN:,} warning", stacklevel=1)
 
 
 def test_a_finding_cites_a_fact_and_the_server_fills_its_numbers_and_its_caveat(demo):

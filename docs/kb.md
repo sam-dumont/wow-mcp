@@ -129,7 +129,8 @@ raids within 5 levels, its professions, the game rules), filtered by applies_to 
 
 A boss or an item reached only through its dungeon, and the other lanes' rows on a game system,
 stay out of the brief; the dungeons tool and kb_search serve them. On the demo characters, a whole
-run is 138,799-149,267 bytes against its 150,000 (the block alone: 25-35 KB).
+run is 138,799-149,267 bytes (the block alone: 25-35 KB). A run warns past 175,000 bytes and
+fails past 200,000 (tests/analysis/test_lanes.py).
 
 The conversion (7 Dec 2026) ran the KB passes' model once per statement and
 kept a fact only when code found its quote word for word on a fetched source
