@@ -587,15 +587,14 @@ def test_the_validator_refuses_what_a_fact_row_cannot_be():
 
 
 def test_the_brief_reads_the_spec_and_talents_the_data_has():
-    import sqlite3
+    """Through the semantic layer's state (no SQL of its own): the demo priest's WoWSims build."""
+    from tests import degraded as D
+    from wowstats.analysis import lanes, prep, semantic
+    from wowstats.mcp import route
 
-    from wowstats.analysis import lanes
-
-    db = sqlite3.connect(":memory:")
-    db.execute("CREATE TABLE state_now (kind TEXT, key TEXT, key_label TEXT, value TEXT, value_label TEXT, "
-               "source TEXT, from_t REAL, last_read_t REAL, agrees INTEGER, newest INTEGER)")
-    db.executemany("INSERT INTO state_now VALUES (?, ?, ?, ?, ?, 'wowsims', 0, 1, 1, 1)",
-                   [("talent_spec", "", "Spec", "Shadow", "Shadow"), ("talent", "15257", "Shadow Weaving", "3", "3/3")])
-    spec, build = lanes.talent_build(db, "PRIEST")
-    assert spec == "Shadow" and build["Shadow Weaving"] == (3, 3) and build["Silence"][0] == 0
-    assert lanes.talent_build(sqlite3.connect(":memory:"), "PRIEST") == (None, None)
+    db = prep.build(D.rows_for("full", short=True), D.CHAR, route.reference())
+    layer, ro = semantic.local(db)
+    spec, build = lanes.talent_build(layer, ro, "PRIEST")
+    assert spec == "Shadow" and build["Shadow Weaving"] == (3, 3) and build["Silence"] == (1, 1)
+    assert any(rank == 0 for rank, _ in build.values())  # every talent of the class, 0 where it has none
+    assert lanes.talent_build(layer, ro, None) == (None, None)
