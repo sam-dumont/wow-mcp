@@ -242,12 +242,15 @@ def goal_end(built: dict, pace: dict, today, hpd: float):
     raid = next((g for g in built.get("goals") or [] if g["id"] == "raid" and g.get("on")), None)
     if raid:
         return date.fromisoformat(raid["on"]), f"the goal's date: {raid['what']} on {raid['on']}"
-    h = pace.get("hours_to_cap")
+    # The calendar's hours: the leveling hours with the recent share of
+    # professions and town beside them (state.pace play_hours_to_cap).
+    key = "play_hours_to_cap" if isinstance(pace.get("play_hours_to_cap"), (int, float)) else "hours_to_cap"
+    h = pace.get(key)
     if isinstance(h, (int, float)) and h > 0:
         n = math.ceil(h / hpd)
         return today + timedelta(days=n - 1), {"why": "the day the cap lands at these hours a day",
-                                               "days": num(n, "ceil(hours_to_cap / hours_per_day)",
-                                                           hours_to_cap=h, hours_per_day=hpd)}
+                                               "days": num(n, f"ceil({key} / hours_per_day)",
+                                                           **{key: h}, hours_per_day=hpd)}
     return None, None
 
 

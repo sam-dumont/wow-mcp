@@ -461,8 +461,10 @@ def t_character_summary(ctx: Ctx, args: dict) -> dict:
         w = done[-n:]
         return None if any(lv["seconds"] is None for lv in w) else [lv["level"] for lv in w]
 
-    pace = one_metric(m, "xp_per_hour", window(3)) if m and window(3) else None
-    xph = None if pace is None else round(pace)
+    # The pace: XP per hour of leveling, flights in (pages.pace, the tile's),
+    # with what the rest of /played went to on those levels beside it.
+    pc = (pages.pace(m.ask) or {}) if m and window(3) else {}
+    xph = None if pc.get("xp_per_hour") is None else round(pc["xp_per_hour"])
     current = next((lv for lv in levels if lv["level"] == level and lv["partial"]), None)
     eta = int((xp_max - xp) / xph * 3600) if xph and xp_max and xp is not None and xp_max > xp else None
     # Any Recorder record (a login span): its death count holds, 0
@@ -487,6 +489,15 @@ def t_character_summary(ctx: Ctx, args: dict) -> dict:
         "played_tracked": dur(tracked),
         "avg_last_5_levels": dur(avg5),
         "xp_per_hour_last_3_levels": xph, "eta_next_level": dur(eta),
+        # The page's Pace and Next level tiles, one pace: XP per hour of
+        # leveling (flights in), per_played_hour on the same XP over all of
+        # /played; a_level: a level's leveling and played time over those
+        # levels and the hours a level that weren't leveling.
+        "pace": {"of": "leveling" if pc.get("basis") == "leveling" else "played",
+                 "per_played_hour": pages.whole(pc.get("per_played_hour")),
+                 **({"a_level": {"leveling": dur(pl["leveling_s"]), "played": dur(pl["played_s"]),
+                                 **{k: pl[k] for k in ("profession", "town", "afk", "unrecorded") if pl[k]}},
+                     "levels": pl["levels"]} if (pl := pages.pace_level(pc)) else {})} if xph else None,
         # The kills and quests in named populations (pages.climb, the page's
         # own): completed_levels (Polestar's splits; the Recorder's records
         # for a level without one), current_level so far, and
@@ -574,6 +585,22 @@ def t_levels(ctx: Ctx, args: dict) -> dict:
             if lv["_vs_route"] is not None:
                 row["vs_route"] = f"{lv['_vs_route']:.1f}x"
         out["route_note"] = route.NOTE
+    if sel:
+        # Each level's leveling pace (flights in) and the time that wasn't
+        # leveling, apart (pages.pace's clock): professions, town, AFK and
+        # the /played the Recorder didn't see.
+        act = pages.leveling_time(metrics(ctx, char).ask, [lv["level"] for lv in sel if not lv["partial"]])
+        for row, lv in zip(out["levels"], sel, strict=True):
+            a = act.get(lv["level"])
+            if not a:
+                continue
+            row["xp_per_leveling_hour"] = round(pages.leveling_rate([a]))
+            row["leveling"] = dur(a["leveling"])
+            other = {k: round(a[k] / 3600, 1) for k in ("profession", "town", "afk", "unrecorded")}
+            if any(other.values()):
+                row["other_h"] = {k: v for k, v in other.items() if v}
+        if any("xp_per_leveling_hour" in r for r in out["levels"]):
+            out["pace_note"] = PACE_NOTE
     timed = [lv for lv in done if lv["seconds"] is not None]
     if done:
         out["finished"] = len(done)
@@ -588,6 +615,11 @@ def t_levels(ctx: Ctx, args: dict) -> dict:
     if not sel:
         out["note"] = "no level splits in that range (Polestar's XP splits feed wow-level)"
     return out
+
+
+PACE_NOTE = ("dur and xp_per_hour are over all /played; leveling and xp_per_leveling_hour over leveling time only "
+             "(fights, quests, moving, dungeons, flights): the pace the page and the plans use. other_h: the "
+             "level's hours that weren't leveling (professions, town, AFK, /played the Recorder didn't see).")
 
 
 GOLD_NOTE = ("gold: the purse per level in copper, from the Recorder's purse readings (logout or /reload): net, "

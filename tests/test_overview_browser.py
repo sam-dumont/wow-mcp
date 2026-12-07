@@ -82,3 +82,24 @@ def test_missing_route_and_level_cap_keep_one_honest_next_step(browser, site, le
             assert "/reload" in next_step.inner_text()
     finally:
         page.close()
+
+
+def test_the_pace_and_next_level_tiles_read_one_leveling_pace(browser, site):  # noqa: F811
+    """The Pace tile is the leveling time a level (flights in), its played
+    time with professions and town apart under it, and Next level runs on
+    the same leveling XP an hour: two paces side by side read as a
+    contradiction (review of #606)."""
+    page = browser.new_page(viewport={"width": 1280, "height": 900})
+    try:
+        page.goto(site)
+        page.locator(".tabs button", has_text="Character").first.click()
+        facts = page.locator("#hero .facts")
+        playwright.expect(facts).to_be_visible()
+        pace = facts.locator("div", has=page.locator("dt", has_text="Pace")).inner_text()
+        nxt = facts.locator("div", has=page.locator("dt", has_text="Next level")).inner_text()
+        assert "a level leveling, over the last 3" in pace, pace
+        assert re.search(r"\d+h \d+m played", pace), pace
+        assert "XP an hour leveling" in nxt, nxt
+        assert "over the last 5" not in pace and "+ " not in nxt
+    finally:
+        page.close()

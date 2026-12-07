@@ -110,12 +110,16 @@ def items(pack: dict) -> list[dict]:
     pace = st.get("pace") or {}
     it.add("level", "the character's level", pace.get("level"), "level", "state.pace.level")
     it.add("xp_to_cap", "XP to the level cap", pace.get("xp_to_cap"), "XP", "state.pace.xp_to_cap")
-    it.add("xp_per_hour", "XP an hour played, the last finished levels", pace.get("xp_per_hour"), "XP/hour",
-           "state.pace.xp_per_hour")
+    it.add("xp_per_hour", "XP an hour of leveling (flights in), the last finished levels", pace.get("xp_per_hour"),
+           "XP/hour", "state.pace.xp_per_hour")
+    it.add("per_played_hour", "XP an hour of all play (professions, town, AFK in it), the same levels",
+           pace.get("per_played_hour"), "XP/hour", "state.pace.per_played_hour")
     it.add("hours_per_day", "hours played a day, the last 7 days", pace.get("hours_per_day"), "hours/day",
            "state.pace.hours_per_day")
-    it.add("hours_to_cap", "hours of play to the cap at that pace", pace.get("hours_to_cap"), "hours",
+    it.add("hours_to_cap", "hours of leveling to the cap at that pace", pace.get("hours_to_cap"), "hours",
            "state.pace.hours_to_cap")
+    it.add("play_hours_to_cap", "hours of play to the cap, professions and town at their recent share",
+           pace.get("play_hours_to_cap"), "hours", "state.pace.play_hours_to_cap")
     if isinstance(pace.get("cap_lands"), str) and re.fullmatch(r"\d{4}-\d\d-\d\d", pace["cap_lands"]):
         it.add("cap_lands", "the day the cap lands at that pace and hours a day", pace["cap_lands"], "date",
                "state.pace.cap_lands")

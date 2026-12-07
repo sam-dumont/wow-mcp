@@ -38,7 +38,8 @@ from wowstats.state import STANDINGS, _points_to
 
 from .formula import num, val
 
-SRC_PACE = "state.pace (XP an hour over the character's last finished levels)"
+SRC_PACE = ("state.pace (XP an hour of leveling over the character's last finished levels, with the share of "
+            "play that was professions and town)")
 SRC_ROUTE = "professions: the cheapest route (craft-reference, the house's prices)"
 SRC_SALE = "the house's median daily price less the cut and the deposit (ahsource)"
 SRC_CD = "client SpellCooldowns"
@@ -173,13 +174,17 @@ def goals(inp: Inputs) -> list[dict]:
                     "src": raid[2].get("src")})
     if pace.get("xp_to_cap"):
         g = {"id": "cap", "what": "the level cap", "xp_to_go": num(pace["xp_to_cap"], src="state.pace")}
-        if raid and isinstance(pace.get("hours_to_cap"), (int, float)) and pace.get("hours_per_day"):
+        # The calendar's hours (state.pace): leveling with the recent share of
+        # professions and town beside it, as hours_per_day counts all play.
+        need = pace.get("play_hours_to_cap") if isinstance(pace.get("play_hours_to_cap"), (int, float)) else \
+            pace.get("hours_to_cap")
+        if raid and isinstance(need, (int, float)) and pace.get("hours_per_day"):
             g["by"] = raid[0]
-            g["hours_needed"] = num(pace["hours_to_cap"], src=SRC_PACE)
+            g["hours_needed"] = num(need, src=SRC_PACE)
             g["hours_until"] = num(round(pace["hours_per_day"] * raid[1], 1), "hours_per_day * days",
                                    hours_per_day=pace["hours_per_day"], days=raid[1])
-            g["short_h"] = num(round(max(0.0, pace["hours_to_cap"] - val(g["hours_until"])), 1),
-                               "max(0, hours_needed - hours_until)", hours_needed=pace["hours_to_cap"],
+            g["short_h"] = num(round(max(0.0, need - val(g["hours_until"])), 1),
+                               "max(0, hours_needed - hours_until)", hours_needed=need,
                                hours_until=val(g["hours_until"]))
         out.append(g)
     dual = ((b.get("unlocks") or {}).get("dual_spec") or {})

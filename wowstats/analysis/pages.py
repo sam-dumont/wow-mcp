@@ -140,17 +140,104 @@ def _empty():
     return copies.empty()
 
 
-def pace_xp_per_hour(ask, levels: dict | None = None) -> float | None:
-    """The XP an hour over the last three finished levels: the "Next level in"
-    tile's pace. `levels`: the splits' rows when the caller has them."""
+# The leveling pace's window: the last three finished levels.
+PACE_LEVELS = 3
+# The time that isn't leveling, each its own (activity).
+OTHER_TIME = (("profession", "profession_s"), ("town", "town_s"), ("afk", "activity_afk_s"))
+
+
+def leveling_time(ask, lvls: list[int]) -> dict[int, dict]:
+    """Per finished level of `lvls` the Recorder saw: its XP (xp_gained, the
+    bar's gains at the level) and seconds by what they went to (time_split's
+    keys, plus `played`). The XP and the time cover one window, the level
+    from ding to ding: the part of the bar filled between the last reading
+    and the ding out of the level (the ding reading's at_ding row) was earned
+    in that level's minutes, so it counts; leaving it out read 22,457 XP/h
+    instead of 23,151 on the owner's levels 46-48.
+    The leveling clock pairs the Recorder's XP readings with its minutes, so
+    a level is here only when the bar was read on both sides of both its
+    dings (its gains hold the level's XP whole) and the played time the
+    Recorder missed is measured: that time earned XP the readings after it
+    hold, so it counts as leveling (the pace never faster for a gap)."""
+    if not lvls:
+        return {}
+    window = [{"dimension": "level", "op": "in", "values": lvls}]
+    reads = {r["level"]: r["ding_reads"] for r in ask(
+        metrics=["ding_reads"], group_by=["level"],
+        where=[{"dimension": "level", "op": "in", "values": sorted({*lvls, *(lv - 1 for lv in lvls)})}])}
+    lv_rows = {r["level"]: r for r in ask(metrics=["played_s", "recorder_missed_s"], group_by=["level"], where=window)}
+    act = {r["level"]: r for r in ask(metrics=["xp_gained", "leveling_s", "flight_s", "recorded_s",
+                                               *(m for _, m in OTHER_TIME)], group_by=["level"], where=window)}
+    out = {}
+    for lv in lvls:
+        a, p = act.get(lv) or {}, lv_rows.get(lv) or {}
+        gap, played = p.get("recorder_missed_s"), p.get("played_s")
+        if not (reads.get(lv) and reads.get(lv - 1)) or gap is None or not played or not a.get("xp_gained"):
+            continue
+        out[lv] = {"xp": a["xp_gained"], "played": played, "leveling": (a.get("leveling_s") or 0) + gap,
+                   "flight": a.get("flight_s") or 0, **{k: a.get(m) or 0 for k, m in OTHER_TIME},
+                   "unrecorded": max(0.0, played - (a.get("recorded_s") or 0) - gap)}
+    return out
+
+
+def leveling_rate(rows: list[dict]) -> float | None:
+    """XP per hour of leveling over leveling_time's rows (a ratio of sums)."""
+    secs = sum(r["leveling"] for r in rows)
+    return sum(r["xp"] for r in rows) / (secs / 3600) if rows and secs else None
+
+
+def pace(ask, levels: dict | None = None) -> dict | None:
+    """The pace over the last three finished levels (owner, 2026-12-07: "We
+    count fly"): `xp_per_hour` is XP per hour of leveling, flights in, with
+    the XP over all /played beside it (`per_played_hour`) and where /played
+    went (`time_split`, seconds: leveling, flight inside it, profession,
+    town, afk, unrecorded). Without the Recorder on every one of those levels
+    (leveling_time) the pace is the played one, `basis` "played". `levels`:
+    the splits' rows when the caller has them. None with no finished level."""
     split = {"dimension": "partial", "op": "is not null"}
     if levels is None:
         levels = {r["level"]: r for r in ask(metrics=["xp_per_hour"], group_by=["level", "partial"], where=[split])}
-    done = sorted(lv for lv, r in levels.items() if r["partial"] == 0)[-3:]
+    done = sorted(lv for lv, r in levels.items() if r["partial"] == 0)[-PACE_LEVELS:]
     if not done:
         return None
-    got = ask(metrics=["xp_per_hour"], where=[{"dimension": "level", "op": "in", "values": done}])
-    return got[0]["xp_per_hour"] if got else None
+    played = (ask(metrics=["xp_per_hour"], where=[{"dimension": "level", "op": "in", "values": done}]) or [{}])[0]
+    out = {"levels": done, "per_played_hour": played.get("xp_per_hour"), "basis": "played",
+           "xp_per_hour": played.get("xp_per_hour")}
+    rows = leveling_time(ask, done)
+    rate = leveling_rate(list(rows.values())) if len(rows) == len(done) else None
+    if rate:
+        tot = {k: sum(r[k] for r in rows.values()) for k in ("leveling", "flight", *(k for k, _ in OTHER_TIME),
+                                                              "unrecorded", "played")}
+        xp = sum(r["xp"] for r in rows.values())
+        # The played rate on the same XP (the bar's), so the two differ by
+        # the time alone; level_s: a level's average of each, the Pace tile's.
+        out.update(basis="leveling", xp_per_hour=rate, per_played_hour=xp / (tot["played"] / 3600),
+                   leveling_share=round(tot["leveling"] / tot["played"], 3),
+                   time_split={k: round(v) for k, v in tot.items() if k != "played"},
+                   level_s={k: round(v / len(done)) for k, v in tot.items()})
+    return out
+
+
+def pace_level(pc: dict | None) -> dict | None:
+    """A level's average over the pace's levels, as the Pace tile and
+    character_summary say it: leveling_s and played_s, and the hours a level
+    of professions, town, AFK and unrecorded play. None on the played basis."""
+    if not pc or pc.get("basis") != "leveling":
+        return None
+    ls = pc["level_s"]
+    return {"levels": len(pc["levels"]), "leveling_s": ls["leveling"], "played_s": ls["played"],
+            **{k: round(ls[k] / 3600, 1) for k in ("profession", "town", "afk", "unrecorded")}}
+
+
+def pace_xp_per_hour(ask, levels: dict | None = None) -> float | None:
+    """The "Next level in" tile's pace: XP per hour of leveling over the last
+    three finished levels (pace), else per played hour."""
+    return (pace(ask, levels) or {}).get("xp_per_hour")
+
+
+def split_hours(split: dict | None) -> dict | None:
+    """A pace's time_split in hours, one decimal: what an answer shows."""
+    return {k: round(v / 3600, 1) for k, v in split.items() if v is not None} if split else None
 
 
 def _compute(ask) -> dict:
@@ -180,7 +267,7 @@ def _compute(ask) -> dict:
             "step_s": step_s,
             "in_level_s": in_level(ask),
             "avg_level_s": one("avg_level_s", done[-5:]), "avg_levels": len(done[-5:]),
-            "pace_xp_per_hour": pace_xp_per_hour(ask, levels), "gold": level_gold(ask),
+            "pace": pace(ask, levels), "gold": level_gold(ask),
             "gold_activity": recent_gold_activity(ask)}
 
 
@@ -343,7 +430,10 @@ def header(n: dict) -> dict:
     t = n["totals"]
     return {"splits_played_s": None if t.get("played_s") is None else int(t["played_s"]),
             "avg_level_s": None if n["avg_level_s"] is None else int(n["avg_level_s"]),
-            "avg_levels": n["avg_levels"], "xp_per_hour": whole(n["pace_xp_per_hour"]),
+            "avg_levels": n["avg_levels"], "xp_per_hour": whole((n.get("pace") or {}).get("xp_per_hour")),
+            # The Pace tile: a level's leveling time and played time over the
+            # pace's levels, and what the rest went to (hours a level).
+            "pace_level": pace_level(n.get("pace")),
             "in_level_s": n["in_level_s"],
             # The kills and quests with their population named (climb): never one bare total.
             "counts": n["counts"]}

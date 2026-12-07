@@ -103,7 +103,7 @@ def carried_note(f: dict) -> str | None:
 # game client's item prices ("reference") and the prep's own documentation.
 # Nothing from Battle.net (vm-wow) is in the database at all.
 TABLES = {
-    "records": "game", "positions": "game", "loot_items": "game", "xp": "game", "timeline": "game",
+    "records": "game", "positions": "game", "loot_items": "game", "xp": "game", "timeline": "game", "activity": "game",
     "spans": "game", "sessions": "game", "levels": "game", "route_steps": "game", "route_position": "game",
     "dungeon_runs": "game",
     "dungeon_trips": "game", "quests": "game", "quests_done": "game", "gold_moves": "game", "gold_spend": "game",

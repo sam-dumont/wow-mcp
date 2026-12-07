@@ -692,12 +692,21 @@ def played_between(levels: list[dict], a: tuple, b: tuple) -> float | None:
 
 def measured_xp_per_hour(db, sem=None) -> int | None:
     """The character's XP an hour as the Overview's "Next level in" tile has it, whole
-    (wowstats.analysis.pages.pace_xp_per_hour); None when no level of his is
-    finished."""
+    (wowstats.analysis.pages.pace_xp_per_hour: per hour of leveling, flights
+    in); None when no level of his is finished."""
+    return measured_pace(db, sem)["xp_per_hour"]
+
+
+def measured_pace(db, sem=None) -> dict:
+    """The tile's pace (wowstats.analysis.pages.pace) for the planner:
+    xp_per_hour whole, its basis (leveling or played), the XP per played hour
+    and where /played went on those levels (time_split, hours)."""
     from wowstats.analysis import pages
 
-    v = pages.pace_xp_per_hour(ask_on(db, sem))
-    return pages.whole(v)
+    pc = pages.pace(ask_on(db, sem)) or {}
+    return {"xp_per_hour": pages.whole(pc.get("xp_per_hour")), "basis": pc.get("basis"),
+            "per_played_hour": pages.whole(pc.get("per_played_hour")),
+            "time_split": pages.split_hours(pc.get("time_split"))}
 
 
 def ask_on(db, sem=None):
@@ -1311,9 +1320,11 @@ def extract(db, knowledge, ref, *, advice: dict | None = None, scans: dict | Non
                    for n in standing(st, coaching_route)["nudges"]],
         "analysis_updated": st.get("updated"),
         "calibration": reviews or {"factor": 1.0, "n": 0},
-        # The pace the "Next level in" tile shows (the layer's xp_per_hour over
+        # The pace the "Next level in" tile shows (XP per hour of leveling over
         # the last three finished levels): what "N x your recent XP rate" compares to.
-        "xp_per_hour": measured_xp_per_hour(db, sem),
+        "xp_per_hour": (mp := measured_pace(db, sem))["xp_per_hour"],
+        # Its clock (leveling or played) and where the rest of /played went.
+        "pace_basis": mp["basis"], "pace_split": mp["time_split"], "per_played_hour": mp["per_played_hour"],
         "progress": progress(db, sem, levels),
         "instance_limit": instance_limit(),
     }

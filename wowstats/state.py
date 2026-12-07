@@ -143,12 +143,24 @@ def pace(ask, sem, today: date, now: float, data_on: str | None) -> dict:
                                      "client's XP table isn't installed)"
         else:
             out["xp_to_cap_basis"] = "the XP bar's levels read, the rest the client's LevelExperience table"
-    rate = pages.whole(pages.pace_xp_per_hour(lambda **q: ask(**q)))
+    pc = pages.pace(lambda **q: ask(**q)) or {}
+    rate = pages.whole(pc.get("xp_per_hour"))
     done = [lv for lv in levels if not lv["partial"] and lv["xp"] and lv["played_s"]][-3:]
-    spread = sorted(round(lv["xp"] / lv["played_s"] * 3600) for lv in done)
+    leveling = pc.get("basis") == "leveling"
+    # The range: each of those levels' own pace, on the same clock as the rate.
+    by_level = pages.leveling_time(lambda **q: ask(**q), [lv["level"] for lv in done]) if leveling else {}
+    spread = sorted(round(pages.leveling_rate([by_level[lv["level"]]])) if leveling else
+                    round(lv["xp"] / lv["played_s"] * 3600) for lv in done if not leveling or lv["level"] in by_level)
     if rate:
         out["xp_per_hour"] = rate
-        out["xp_per_hour_basis"] = f"the last {len(done)} finished levels"
+        out["xp_per_hour_basis"] = (f"XP per hour of leveling (fights, quests, moving, flights) over the last "
+                                    f"{len(done)} finished levels; professions, town, AFK and unrecorded time apart "
+                                    "(time_split)" if leveling else
+                                    f"XP per played hour over the last {len(done)} finished levels (no Recorder "
+                                    "minutes for them: all play counts)")
+        if leveling:
+            out["per_played_hour"] = pages.whole(pc.get("per_played_hour"))
+            out["time_split"] = pages.split_hours(pc.get("time_split"))
         if len(spread) > 1:
             out["xp_per_hour_range"] = [spread[0], spread[-1]]
     since = prep._local(now - DAYS * 86400).replace(tzinfo=None).isoformat(timespec="seconds")
@@ -157,6 +169,11 @@ def pace(ask, sem, today: date, now: float, data_on: str | None) -> dict:
     out["hours_per_day_basis"] = f"online time the Recorder saw in the last {DAYS} days, over {DAYS}; what the " \
                                  "player says overrides it"
     left = out.get("xp_to_cap")
+    # The calendar: the leveling hours over the share of play that was
+    # leveling on those levels, so professions and town still take their
+    # part of each day and the date doesn't get rosier.
+    share = pc.get("leveling_share") if leveling else None
+    share = share if share and 0 < share <= 1 else 1.0
     if level >= cap:
         out["cap"] = "reached"
     elif not left or not rate or not online:
@@ -166,10 +183,14 @@ def pace(ask, sem, today: date, now: float, data_on: str | None) -> dict:
     else:
         hours = left / rate
         out["hours_to_cap"] = round(hours, 1)
+        if share < 1:
+            out["play_hours_to_cap"] = round(hours / share, 1)
+            out["play_hours_to_cap_basis"] = (f"hours_to_cap over the share of play that was leveling on those "
+                                              f"levels ({round(share * 100)}%): the calendar's hours")
         per_day = online / 3600 / DAYS
 
         def land(r: float) -> str:
-            return (today + timedelta(days=math.ceil(left / r / per_day))).isoformat()
+            return (today + timedelta(days=math.ceil(left / r / share / per_day))).isoformat()
 
         out["cap_lands"] = land(rate)
         if len(spread) > 1 and spread[0] > 0:
