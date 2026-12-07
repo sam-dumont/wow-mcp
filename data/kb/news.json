@@ -2,6 +2,14 @@
  "about":"The weekly pass's news digests (tools/kb/meta.py, read by wowstats.news), newest first: the newest 8 weeks in full; an older week keeps only its items announcing an event still to come. tools/kb/lifecycle.py compacts the rest into digest-history.json.",
  "digests":[
   {
+   "week":"2026-12-07",
+   "from":"2026-12-04",
+   "items":[
+    {"id":"digest-2026-12-07:1","category":"class","title":"Class tuning December 4 and 7","text":"Hotfixes on 4 and 7 Dec: hunters lose damage, while bear druids, protection and holy paladins, shadow priests, rogues and both shaman damage specs get stronger.","date":"2026-12-04","source_url":"https://us.forums.blizzard.com/en/wow/t/2438971/1","source_type":"official","confidence":"high","scope":"forever","last_verified":"2026-12-07","classes":["DRUID","HUNTER","PALADIN","PRIEST","ROGUE","SHAMAN"],"roles":[],"author":"Blizzard staff"},
+    {"id":"digest-2026-12-07:2","category":"hotfix","title":"Hotfixes December 4","text":"The 4 Dec hotfixes cut hunter damage: Arcane Shot down about 30%, Lone Wolf to 15% and Volley on a 30s cooldown. Elder Bloodmane's Purge no longer strips buffs, and Windsor is now immune to Sap.","date":"2026-12-05","source_url":"https://us.forums.blizzard.com/en/wow/t/2403040/19","source_type":"official","confidence":"high","scope":"forever","last_verified":"2026-12-07","classes":[],"roles":[],"author":"Blizzard staff"}
+   ]
+  },
+  {
    "week":"2026-12-04",
    "from":"2026-12-03",
    "items":[
