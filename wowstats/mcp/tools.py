@@ -2048,8 +2048,9 @@ from .analysistools import ANALYSIS_TOOLS  # noqa: E402 - they build on the help
 from .classtools import CLASS_TOOLS  # noqa: E402
 from .plantools import PLAN_TOOLS  # noqa: E402
 from .proftools import PROF_TOOLS  # noqa: E402
+from .questtools import QUEST_TOOLS  # noqa: E402
 
-TOOLS = TOOLS + PLAN_TOOLS + ANALYSIS_TOOLS + CLASS_TOOLS + PROF_TOOLS
+TOOLS = TOOLS + PLAN_TOOLS + ANALYSIS_TOOLS + CLASS_TOOLS + PROF_TOOLS + QUEST_TOOLS
 
 from . import derived as _derived  # noqa: E402 - check_plan's `derived`, recomputed (coaching design, decision 3)
 

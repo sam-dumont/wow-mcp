@@ -19,6 +19,7 @@ on:
       - tools/gear_reference/**
       - tools/forever_reference/**
       - tools/dungeon_quests/**
+      - tools/quest_places/**
       - tools/dungeon_wings/**
       - tools/class_reference/**
       - tools/trainers/**
@@ -44,6 +45,7 @@ on:
       - data/kb-reference.json.gz
       - data/wowsims-talents.json
       - data/dungeons/quests.json
+      - data/quest-places.json.gz
       - data/dungeons/wings.json
       - .github/workflows/route-reference.yml
   pull_request:
@@ -52,6 +54,7 @@ on:
       - tools/gear_reference/**
       - tools/forever_reference/**
       - tools/dungeon_quests/**
+      - tools/quest_places/**
       - tools/dungeon_wings/**
       - tools/class_reference/**
       - tools/trainers/**
@@ -77,6 +80,7 @@ on:
       - data/kb-reference.json.gz
       - data/wowsims-talents.json
       - data/dungeons/quests.json
+      - data/quest-places.json.gz
       - data/dungeons/wings.json
       - .github/workflows/route-reference.yml
   workflow_dispatch:

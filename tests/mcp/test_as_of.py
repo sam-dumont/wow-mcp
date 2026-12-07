@@ -28,9 +28,11 @@ READERS = [
     ("character_summary", {}, ()), ("levels", {}, ()), ("sessions", {"since": "2026-11-01"}, ()), ("zones", {}, ()),
     ("guide_steps", {}, ()), ("deaths", {}, ()), ("dungeons", {}, ()), ("dungeons", {"options": True}, ()),
     ("players", {}, ()), ("players", {"groups": True}, ()), ("inventory", {}, ()), ("gear", {}, ()), ("gear", {"options": True}, ()),
-    ("professions", {}, ()),
+    ("professions", {}, ()), ("quests", {"open": True}, ()),
     ("next_moves", {}, ()), ("sanity_check", {}, ()), ("route_reference", {}, ()), ("class_guide", {}, ()),
     ("class_meta", {}, ()), ("talent_changes", {}, ()), ("news", {}, ()), ("dashboard_refresh", {}, ()),
+    # rules_in_force reads the character for its class and build (its talents' and spells' changes first).
+    ("rules_in_force", {"class": "Priest"}, ()),
     ("plan_session", {"hours": 2}, ()), ("next_step", {}, ()), ("price_options", {"hours": 2}, ()), ("mount_goal", {}, ()), ("how_did_my_plan_go", {}, ()),
     ("check_plan", {"text": "No dungeons."}, (("plan_session", {"hours": 2}),)),
     ("analyse", {"goals": "Gear for dungeons."}, ()), BRIEF + ((),),
@@ -46,8 +48,7 @@ READERS = [
 # metric catalogue, the account's auction scans (not a character's history).
 NOT_READERS = [("data_status", {}), ("skills", {"name": "wow-gold"}), ("list_metrics", {}), ("kb_search", {"query": "riding"}), ("kb_get", {"ids": ["note:xp-sources"]}),
                ("kb_lookup", {"ids": ["quest:56"]}), ("kb_rule", {"name": "riding.apprentice"}), ("kb_topics", {}),
-               ("prices", {}), ("market", {}),
-               ("rules_in_force", {"class": "Priest"})]
+               ("prices", {}), ("market", {})]
 
 
 @pytest.fixture()

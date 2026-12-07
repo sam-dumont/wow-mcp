@@ -29,7 +29,8 @@ prices what it is asked. The choice is yours to make and to argue.
      the calibration changes.
 3. Only when the plan needs it: `guide_steps` (slow or skipped steps), `levels` (each level against the
    route: "level 28 took you 4h10m, the route plans 1h39m"), `route_reference` for a guide's planned time,
-   `class_guide` for training and talents.
+   `class_guide` for training and talents; `quests` for where a quest is picked up, handed in and done, with
+   map coordinates (`quest`, `zone`, `near` the character, `open` for its quest log).
 
 Answer as a coach: the actions in order, each with its amount, place (zone, guide, step), day, reason and
 cost; when to train, hearth or fly; the gear pickups on the way; one thing to watch. A multi-day ask
@@ -50,7 +51,9 @@ question with two goals, load the wow-analyst skill too: it holds the method.
   a day by day plan. A fact with nothing to do about it is an observation: say it apart.
 - `state` first: the dated event, gate, cooldown or `cap_lands` that changes the advice, with its date and
   days to go (`in_days`). Apply `rules_in_force`, newest first, and its `coming`: a guide's number from
-  before a change is outdated by it; say which change and its date.
+  before a change is outdated by it; say which change and its date. State every change marked `yours` (it
+  names a talent or spell the character has) and every `coming` one within 3 days, with its date; a
+  `live` window is said as Blizzard gave it.
 - Label each fact by its source's authority: client data, official, datamined, guide or community (the KB's
   `label`; a loser in `conflicts` is said as such). A guide's number is never the client's.
 - Battlegrounds, Honor, PvP ranks and PvP gear are open on every ruleset; only world PvP depends on it

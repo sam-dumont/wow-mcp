@@ -39,6 +39,7 @@ in Claude Code they're slash commands. Every tool and prompt:
 - **Levels and pace**: time, XP and gold per level, against the route.
 - **Sessions and zones**: each session, and time, XP and deaths per zone.
 - **Guide steps**: time per step, skipped steps.
+- **Quests**: where a quest starts, ends and is done, with map coordinates: near you, in your log, by zone.
 - **Deaths**: where, at what level, what killed you.
 - **Dungeons**: your runs, and which ones are worth it now.
 - **Gear**: what you wear, what your bags and bank hold, and every way to an upgrade.

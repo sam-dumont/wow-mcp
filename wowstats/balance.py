@@ -9,6 +9,13 @@ one-line `effect`, and its source (`source_url`, `source_type`, `date`,
 `confidence`, `scope`, `last_verified`: the knowledge base's provenance,
 checked by wowstats.analysis.kbschema like every research record).
 
+A change Blizzard announced for a window rather than a day (the 4 Dec 2026
+tuning post: "will separately go live today and on Monday, December 7")
+carries it: `live_from`, the window's first day; `date`, the day it counts in
+force from (the window's last, unless a hotfix list confirms it earlier);
+`live_quote`, the post's sentence, verbatim; `live_check`, what the official
+hotfix list said of it, with its URL. Answers say the window (`live`).
+
 Before this, a balance change was a line of KB text the model might or might
 not look up (owner, 2026-12-06: "patch changes to balance are top priority
 and should always be added in the prompts"). Now every advice answer of the
@@ -39,9 +46,10 @@ MECHANICS = ("health", "healing", "mana", "damage", "enemy_damage", "enemy_healt
              "procs", "talents", "pets", "crowd_control", "honor", "reputation", "lockouts", "other")
 HOW = ("Balance changes in force for this character, newest first. Apply them to the advice: a number from a "
        "guide written before a change's date is outdated by it. When a recommendation depends on one, say which "
-       "and give its date. `coming`: changes announced for a later day, soonest first; each takes effect on its "
+       "and give its date. `yours`: the change names a talent or spell the character has; say each of these "
+       "first. `coming`: changes announced for a later day, soonest first; each takes effect on its "
        "date (`when`), so tell the player what changes and when, and keep advice for today on today's rules. "
-       "The full list: the rules_in_force tool.")
+       "`live`: Blizzard gave a window of days, not one day; say it. The full list: the rules_in_force tool.")
 
 # The effects are written from patch notes, by a model in the weekly pass:
 # the same note the KB's text answers carry (wowstats.mcp.tools.KB_TEXT_NOTE).
@@ -100,6 +108,11 @@ def problems(r: dict, allow: dict) -> list[str]:
         errs.append(f"mechanic {r.get('mechanic')!r} is not one of {', '.join(MECHANICS)}")
     if any(not classguide.token(c) for c in r.get("classes") or []):
         errs.append(f"classes {r.get('classes')!r} names a class Forever doesn't have")
+    lf = r.get("live_from")
+    if lf is not None and not (kbschema.DAY.match(str(lf)) and str(lf) < str(r.get("date"))
+                               and str(r.get("live_quote") or "").strip() and str(r.get("live_check") or "").strip()):
+        errs.append(f"live_from {lf!r} is not a YYYY-MM-DD before `date` with the post's `live_quote` and "
+                    "the hotfix list's `live_check`")
     lv = r.get("levels")
     if lv is not None and not (isinstance(lv, list) and len(lv) == 2 and all(isinstance(x, int) for x in lv)
                                and lv[0] <= lv[1]):
@@ -138,6 +151,19 @@ def applies(r: dict, w: dict, modes=MODES) -> bool:
 
 def _today(today: date | None) -> str:
     return (today or datetime.now(UTC).date()).isoformat()
+
+
+def _day(d: date) -> str:
+    return f"{d.day} {d:%b}"
+
+
+def window(r: dict) -> str | None:
+    """A change announced for a window, in words: its days and the day it counts from (the record's
+    `live_quote` and `live_check`, in the rules_in_force tool, say why)."""
+    if not r.get("live_from"):
+        return None
+    a, b = date.fromisoformat(r["live_from"]), date.fromisoformat(r["date"])
+    return f"announced for {_day(a)} or {_day(b)}, counted from {_day(b)}"
 
 
 def when(day: str, today: date | None = None) -> str:
@@ -187,7 +213,19 @@ def build_of(talents: dict | None) -> dict[str, tuple[int, int]]:
     return out
 
 
-def _named(effect: str, build: dict) -> str | None:
+def spells_of(cls, level, build: dict | None = None) -> set[str]:
+    """The names of the spells the character's class trainer has taught by `level` (a rank that needs a talent
+    only when the build has it), plus a summon's creature ("Summon Imp": "Imp"). Empty without class or level.
+    The trainer's list, not the spellbook: a spell the character skipped buying still counts."""
+    token = classguide.token(cls) if cls else None
+    if not token or not isinstance(level, int | float):
+        return set()
+    have = {n for n, (rank, _) in (build or {}).items() if rank > 0}
+    out = {r["name"] for lv in range(1, int(level) + 1) for r in classguide.taught(token, lv, have=have)}
+    return out | {n.removeprefix("Summon ") for n in out if n.startswith("Summon ")}
+
+
+def _named(effect: str, build) -> str | None:
     """The talent of the build a change's effect is about: the one named first, the longest name when two
     start at the same place ("Improved Mind Flay" over "Mind Flay")."""
     hits = [(m.start(), -len(n), n) for n in build
@@ -195,9 +233,22 @@ def _named(effect: str, build: dict) -> str | None:
     return min(hits)[2] if hits else None
 
 
-def consequence(r: dict, w: dict, build: dict | None = None) -> str | None:
-    """What the change asks of this character, in one line derived from the record and the build: the talent it
-    names and the character's points in it, the verb its mechanic asks. None when there is nothing to do."""
+def touches(r: dict, build: dict | None = None, spells: set[str] | None = None) -> str | None:
+    """The talent of the build (with points in it) or the class spell a class change names: the change is the
+    character's own (`yours`). None for a change for every class, or one naming nothing the character has."""
+    if not r.get("classes"):
+        return None
+    effect = r.get("effect") or ""
+    talent = _named(effect, build or {})
+    if talent:
+        return talent if build[talent][0] > 0 else None
+    return _named(effect, spells or set())
+
+
+def consequence(r: dict, w: dict, build: dict | None = None, spells: set[str] | None = None) -> str | None:
+    """What the change asks of this character, in one line derived from the record, the build and the class's
+    spells by its level: the talent it names and the character's points in it, or the spell it names, and the
+    verb its mechanic asks. None when there is nothing to do."""
     mech = r.get("mechanic")
     if not r.get("classes"):
         return DO_ALL.get(mech)
@@ -208,6 +259,8 @@ def consequence(r: dict, w: dict, build: dict | None = None) -> str | None:
         if rank <= 0:
             return f"{talent} is not in your build (0/{top}): it changes nothing for you unless you take it"
         return f"{talent} is in your build ({rank}/{top}): {verb}"
+    if spell := _named(r.get("effect") or "", spells or set()):
+        return f"{spell} is a spell your class trainer has taught by your level: {verb}"
     if r.get("specs") and w.get("spec") in r["specs"]:
         return f"for your {w['spec']} spec: {verb}"
     return None
@@ -223,10 +276,14 @@ def row(r: dict, today: date | None = None, w: dict | None = None, build: dict |
         out["change"] = f"{r['old']} -> {r['new']}"
     elif r.get("new"):
         out["change"] = r["new"]
+    if live := window(r):
+        out["live"] = live
     if set(r["modes"]) != set(MODES):
         out["mode"] = r["modes"][0]
     if w is not None and (do := consequence(r, w, build)):
         out["do"] = do
+        if touches(r, build):
+            out["yours"] = True
     out["source"] = r["source_url"]
     return out
 
@@ -262,6 +319,8 @@ def opponents(own: str | None, today: date | None = None) -> dict[str, list[dict
             continue
         short = {"when": when(r["date"], today)} if r["date"] > day else {"date": r["date"]}
         short["effect"] = r["effect"]
+        if live := window(r):
+            short["live"] = live
         if r.get("old") and r.get("new"):
             short["change"] = f"{r['old']} -> {r['new']}"
         for c in r["classes"]:
@@ -292,18 +351,35 @@ def block(cls=None, spec=None, level=None, modes=MODES, today: date | None = Non
 
 
 def listing(cls=None, spec=None, level=None, modes=MODES, mechanic: str | None = None,
-            today: date | None = None) -> dict:
+            today: date | None = None, build: dict | None = None) -> dict:
     """Every record, or those for a class/spec/level/mode/mechanic, in full;
     the announced ones dated after today apart (`coming`, soonest first,
-    each with its day in words)."""
+    each with its day in words). With the character's `build` (build_of; its
+    class and level give the trainer's spells, spells_of): the records
+    naming a talent or spell it has first, each `yours` with its `do`."""
     w = who(cls, spec, level)
     day = _today(today)
-    got = [r for r in records() if r["date"] <= day and applies(r, w, modes)
-           and (not mechanic or r.get("mechanic") == mechanic)]
-    ahead = [{**r, "when": when(r["date"], today)} for r in coming(w, modes, today)
-             if not mechanic or r.get("mechanic") == mechanic]
+    spells = spells_of(w["class"], w["level"], build) if build is not None else set()
+
+    def full(r: dict, **extra) -> dict:
+        out = {**r, **extra}
+        if live := window(r):
+            out["live"] = live
+        if build is not None and touches(r, build, spells):
+            out |= {"yours": True, "do": consequence(r, w, build, spells)}
+        return out
+
+    def mine_first(rows: list[dict]) -> list[dict]:
+        return sorted(rows, key=lambda r: not r.get("yours"))  # stable: newest (or soonest) first within each
+
+    got = mine_first([full(r) for r in records() if r["date"] <= day and applies(r, w, modes)
+                      and (not mechanic or r.get("mechanic") == mechanic)])
+    ahead = mine_first([full(r, when=when(r["date"], today)) for r in coming(w, modes, today)
+                        if not mechanic or r.get("mechanic") == mechanic])
+    mine = sum(1 for r in got + ahead if r.get("yours"))
     return {"filters": {k: v for k, v in {**w, "modes": list(modes), "mechanic": mechanic}.items() if v},
-            "total": len(got), "rules": got, **({"coming": ahead} if ahead else {}), "mechanics": list(MECHANICS)}
+            "total": len(got), **({"yours": mine} if build is not None else {}), "rules": got,
+            **({"coming": ahead} if ahead else {}), "mechanics": list(MECHANICS)}
 
 
 def ruleset_disagreements(ruleset: dict, rows: list[dict] | None = None) -> list[str]:

@@ -47,8 +47,9 @@ FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", 
           "next_offset",
           # gear, class_guide, analysis_progress
           "buy_now", "train", "cost_from", "cost_basis", "resumes", "mode_bank",
-          # the state block (wowstats.state), rules_in_force's coming, the KB's corroboration
-          "state", "calendar", "cap_lands", "in_days", "cooldowns", "coming", "label", "conflicts"}
+          # the state block (wowstats.state), rules_in_force's coming, yours and live, the KB's corroboration
+          "state", "calendar", "cap_lands", "in_days", "cooldowns", "coming", "yours", "live", "label",
+          "conflicts"}
 
 
 def frontmatter(path) -> dict:
@@ -105,6 +106,8 @@ def test_skills_ask_for_prescriptions():
         assert not re.search(r"\b(at most|up to) (three|five)\b", text), p.name
         assert "formula" in text and "`derived`" in text and "`check_plan`" in text, p.name
         assert "`state`" in text and "`rules_in_force`" in text and "`coming`" in text, p.name
+        # flintstep.talents dropped the Stormstrike change its four results carried: the build's own come first.
+        assert "`yours`" in text and "within 3 days" in text, p.name
         assert "authority" in text and "not in the data" in text and "every ruleset" in text, p.name
         if p.name != "wow-analyst":
             assert "wow-analyst skill" in text, p.name

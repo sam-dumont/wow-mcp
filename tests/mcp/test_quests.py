@@ -1,0 +1,109 @@
+"""The quests tool (wowstats.mcp.questtools) on the bundled quest places and
+the fake stores (tests/mcp/fakes.py). The character's inputs for `near` and
+`open` are a stand-in: the fakes record no position."""
+
+import json
+
+import pytest
+
+from tests.mcp import fakes
+from wowstats import forever
+from wowstats import questplaces as QP
+from wowstats.mcp import questtools, tools, wowhead
+from wowstats.mcp.store import Store
+
+
+@pytest.fixture(scope="module")
+def ctx():
+    f = fakes.FakeStores()
+    yield tools.Ctx(store=Store(vl_url=f.url))
+    f.close()
+
+
+def _quest_with_kill_points() -> tuple[int, dict]:
+    """A quest of either side with a guide-placed giver and a kill objective placed on a zone map."""
+    for k, q in QP.data()["quests"].items():
+        if q.get("s") == 0 and (forever.quest(k) or {}).get("name") and any(
+                c[2] and c[2].get("p") for c in q["g"]) and any(
+                o[0] == "kill" and len(o) > 3 and o[3] and o[3].get("p") for o in q["o"]):
+            return int(k), q
+    raise AssertionError("no quest with a placed giver and kill objective")
+
+
+def test_a_quest_by_id_carries_its_places_and_links(ctx):
+    qid, q = _quest_with_kill_points()
+    out = wowhead.annotate(tools.call(ctx, "quests", {"quest": str(qid)}))  # as the server sends it
+    (row,) = out["quests"]
+    assert row["quest_id"] == qid and row["name"] == forever.quest(qid)["name"]
+    assert row["wowhead"].endswith(f"/quest={qid}")
+    giver = row["giver"][0]
+    at = giver["at"][0]
+    assert at["zone"] and 0 <= at["xy"][0][0] <= 100 and 0 <= at["xy"][0][1] <= 100
+    kill = next(o for o in row["objectives"] if o["kind"] == "kill")
+    assert kill["npc_id"] and kill["wowhead"].endswith(f"/npc={kill['npc_id']}")
+    assert 1 <= sum(len(a["xy"]) for a in kill["at"]) <= 8
+    assert "char" not in out  # reference data alone: no character read
+
+
+def test_a_name_search_is_capped_and_pages(ctx):
+    out = tools.call(ctx, "quests", {"quest": "the", "limit": 50})
+    assert out["returned"] == 20 and out["total"] > 20 and out["next_offset"] == 20
+    nxt = tools.call(ctx, "quests", {"quest": "the", "offset": 20})
+    assert {r["quest_id"] for r in out["quests"]}.isdisjoint(r["quest_id"] for r in nxt["quests"])
+
+
+def test_zone_and_level_range_filter(ctx):
+    qid, _ = _quest_with_kill_points()
+    zone = forever.quest_zone(qid)
+    lvl = forever.quest(qid)["level"]
+    out = tools.call(ctx, "quests", {"zone": zone, "from_level": lvl, "to_level": lvl})
+    assert qid in [r["quest_id"] for r in out["quests"]] or out["total"] > 20
+    assert all(r["level"] == lvl for r in out["quests"])
+
+
+def test_no_filter_is_the_quest_log(ctx, monkeypatch):
+    qid, q = _quest_with_kill_points()
+    _stand_in(monkeypatch, qid, q, log=[qid])
+    assert [r["quest_id"] for r in tools.call(ctx, "quests", {})["quests"]] == [qid]
+
+
+def _stand_in(monkeypatch, qid: int, q: dict, *, log=(), done=()):
+    """The character standing on the quest's giver, at the quest's level, of its side."""
+    u, x, y = next(c[2]["p"][0] for c in q["g"] if c[2] and c[2].get("p"))
+    inp = {"who": {"faction": "Horde"}, "level": (forever.quest(qid) or {}).get("level") or 10,
+           "last_position": {"map_id": u, "x": x, "y": y}, "quests_done": list(done),
+           "open_quests": [{"quest_id": i, "complete": False} for i in log]}
+    monkeypatch.setattr(questtools, "_char_inputs", lambda ctx, args: inp)
+    # The answer's footnotes build the character's prep (seconds): not this tool's work.
+    monkeypatch.setattr(tools, "coverage_for", lambda ctx, char: None)
+    monkeypatch.setattr(tools, "missing_for", lambda ctx, tool, args, out: None)
+    return inp
+
+
+def test_near_sorts_by_yards_and_leaves_done_quests_out(ctx, monkeypatch):
+    qid, q = _quest_with_kill_points()
+    _stand_in(monkeypatch, qid, q)
+    out = tools.call(ctx, "quests", {"char": fakes.CHAR, "near": True})
+    ds = [r["distance_yd"] for r in out["quests"]]
+    assert ds == sorted(ds) and ds[0] == 0 and len(ds) == 20
+    assert qid in [r["quest_id"] for r in out["quests"] if r["distance_yd"] == 0]
+    assert all(r["side"] in ("both", "Horde") for r in out["quests"])
+    assert out["from"]["ui_map"] and out["left_out"]
+    _stand_in(monkeypatch, qid, q, done=[qid])
+    again = tools.call(ctx, "quests", {"char": fakes.CHAR, "near": True})
+    assert qid not in [r["quest_id"] for r in again["quests"]] and again["left_out"]["done"] >= 1
+
+
+def test_open_lists_the_log(ctx, monkeypatch):
+    qid, q = _quest_with_kill_points()
+    _stand_in(monkeypatch, qid, q, log=[qid])
+    out = tools.call(ctx, "quests", {"char": fakes.CHAR, "open": True})
+    (row,) = out["quests"]
+    assert row["quest_id"] == qid and row["in_log"] == "in the quest log" and row["done"] is False
+
+
+def test_one_quest_is_small():
+    """About 335 B a quest in the bundled file; the answer row with its links stays under 2 KB at the median."""
+    quests = QP.data()["quests"]
+    sizes = sorted(len(json.dumps(QP.row(int(k), q))) for k, q in list(quests.items())[:300])
+    assert sizes[len(sizes) // 2] < 2000

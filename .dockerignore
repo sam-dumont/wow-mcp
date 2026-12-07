@@ -14,6 +14,7 @@
 !data/kb-reference.json.gz
 !data/kb/
 !data/forever-reference.json
+!data/quest-places.json.gz
 !data/trainers-reference.json
 !data/craft-reference.json
 !data/travel-reference.json
