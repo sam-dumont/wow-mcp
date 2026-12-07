@@ -153,6 +153,39 @@ def battlegrounds() -> dict[str, list[int]]:
     return dict(data().get("battlegrounds") or {})
 
 
+def call_to_arms(today) -> list[dict]:
+    """Each battleground's Call to Arms weekend running on `today` or the
+    next one, soonest first, from the client's Holidays table (the file's
+    `holidays`): [{battleground, start, end, holiday}], days as YYYY-MM-DD.
+    A looping holiday comes back every sum(durations_h) hours from its first
+    date, on for the first (Forever: 7 days on, 14 off). Empty with an older
+    file. The table's hour (08:00) is the client calendar's; only the days
+    are served."""
+    from datetime import date, datetime, timedelta
+
+    t0 = datetime.combine(today if isinstance(today, date) else date.fromisoformat(str(today)), datetime.min.time())
+    out = []
+    for hid, h in (data().get("holidays") or {}).items():
+        dur = [int(x) for x in h.get("durations_h") or [] if isinstance(x, int | float)]
+        try:
+            starts = [datetime.fromisoformat(d) for d in h.get("dates") or []]
+        except ValueError:
+            continue
+        if not dur or dur[0] <= 0 or not starts:
+            continue
+        on = timedelta(hours=dur[0])
+        if h.get("looping") and sum(dur) > 0:
+            period = timedelta(hours=sum(dur))
+            first = starts[0]
+            k = max(0, (t0 - first - on) // period + 1) if t0 > first + on else 0
+            starts = [first + k * period, first + (k + 1) * period]
+        nxt = next((s for s in sorted(starts) if (s + on).date() >= t0.date()), None)
+        if nxt is not None:
+            out.append({"battleground": h.get("battleground"), "start": nxt.date().isoformat(),
+                        "end": (nxt + on).date().isoformat(), "holiday": int(hid)})
+    return sorted(out, key=lambda r: (r["start"], str(r["battleground"])))
+
+
 def client_build() -> str | None:
     """The client build the file's client tables were read at."""
     return ((data().get("source") or {}).get("client_tables") or {}).get("build")

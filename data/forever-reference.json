@@ -28,7 +28,9 @@
     "LevelExperience",
     "ItemSparse",
     "Item",
-    "SpellName"
+    "SpellName",
+    "Holidays",
+    "HolidayNames"
    ],
    "note": "Game data (c) Blizzard Entertainment, used as facts"
   },
@@ -139501,6 +139503,128 @@
    30,
    60
   ]
+ },
+ "holidays": {
+  "283": {
+   "name": "Call to Arms: Alterac Valley",
+   "battleground": "Alterac Valley",
+   "looping": false,
+   "dates": [
+    "2024-12-27T00:00",
+    "2025-01-17T00:00",
+    "2025-02-07T00:00",
+    "2025-02-28T00:00",
+    "2025-03-21T00:00",
+    "2025-04-11T00:00",
+    "2025-05-02T00:00",
+    "2025-05-23T00:00",
+    "2025-06-13T00:00",
+    "2025-07-04T00:00",
+    "2025-07-25T00:00",
+    "2025-08-15T00:00",
+    "2025-09-05T00:00",
+    "2025-09-26T00:00",
+    "2025-10-17T00:00",
+    "2025-11-07T00:00",
+    "2025-11-28T00:00",
+    "2025-12-19T00:00"
+   ],
+   "durations_h": [
+    100
+   ]
+  },
+  "284": {
+   "name": "Call to Arms: Warsong Gulch",
+   "battleground": "Warsong Gulch",
+   "looping": false,
+   "dates": [
+    "2025-01-03T00:00",
+    "2025-01-24T00:00",
+    "2025-02-14T00:00",
+    "2025-03-07T00:00",
+    "2025-03-28T00:00",
+    "2025-04-18T00:00",
+    "2025-05-09T00:00",
+    "2025-05-30T00:00",
+    "2025-06-20T00:00",
+    "2025-07-11T00:00",
+    "2025-08-01T00:00",
+    "2025-08-22T00:00",
+    "2025-09-12T00:00",
+    "2025-10-03T00:00",
+    "2025-10-24T00:00",
+    "2025-11-14T00:00",
+    "2025-12-05T00:00",
+    "2025-12-26T00:00"
+   ],
+   "durations_h": [
+    100
+   ]
+  },
+  "285": {
+   "name": "Call to Arms: Arathi Basin",
+   "battleground": "Arathi Basin",
+   "looping": false,
+   "dates": [
+    "2024-12-20T00:00",
+    "2025-01-10T00:00",
+    "2025-01-31T00:00",
+    "2025-02-21T00:00",
+    "2025-03-14T00:00",
+    "2025-04-04T00:00",
+    "2025-04-25T00:00",
+    "2025-05-16T00:00",
+    "2025-06-06T00:00",
+    "2025-06-27T00:00",
+    "2025-07-18T00:00",
+    "2025-08-08T00:00",
+    "2025-08-29T00:00",
+    "2025-09-19T00:00",
+    "2025-10-10T00:00",
+    "2025-10-31T00:00",
+    "2025-11-21T00:00",
+    "2025-12-12T00:00"
+   ],
+   "durations_h": [
+    100
+   ]
+  },
+  "1840": {
+   "name": "Call to Arms: Darkspear Islands",
+   "battleground": "Darkspear Islands",
+   "looping": true,
+   "dates": [
+    "2026-04-21T08:00"
+   ],
+   "durations_h": [
+    168,
+    336
+   ]
+  },
+  "1841": {
+   "name": "Call to Arms: Arathi Basin",
+   "battleground": "Arathi Basin",
+   "looping": true,
+   "dates": [
+    "2026-04-28T08:00"
+   ],
+   "durations_h": [
+    168,
+    336
+   ]
+  },
+  "1842": {
+   "name": "Call to Arms: Warsong Gulch",
+   "battleground": "Warsong Gulch",
+   "looping": true,
+   "dates": [
+    "2026-05-05T08:00"
+   ],
+   "durations_h": [
+    168,
+    336
+   ]
+  }
  },
  "xp_levels": {
   "1": 400,

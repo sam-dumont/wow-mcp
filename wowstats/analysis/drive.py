@@ -1045,6 +1045,18 @@ def lane_state(state: dict | None, lid: str) -> dict | None:
         for k in keys[:-1]:
             at = at.setdefault(k, {})
         at[keys[-1]] = v
+    if isinstance(out.get("calendar"), list):
+        # The Call to Arms weeks (state.CTA_SRC) turn no lane's question: the whole block keeps
+        # them for the start, the synthesis and the PvP answer. With them the route lane went 625 bytes
+        # over the budget for a druid on the demo (7 Dec 2026).
+        from wowstats.state import CTA_SRC
+
+        days = [{**d, "events": [e for e in d.get("events") or []
+                                 if not str(e.get("src") or "").startswith(CTA_SRC)]}
+                for d in out["calendar"] if isinstance(d, dict)]
+        out["calendar"] = [d for d in days if d["events"]]
+        if not out["calendar"]:
+            del out["calendar"]
     profs = (out.get("professions") or {}).get("professions")
     if isinstance(profs, list):
         # The skill that opens the next recipes, not their names (the professions tool lists them): the gold

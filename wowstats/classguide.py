@@ -538,15 +538,18 @@ def guide(cls, level: int, race=None, faction=None, tal: dict | None = None, boo
     def topic(t: str, a: int, b: int) -> list[dict]:
         return [_cite(s) for s in statements(c, t) if _covers(s, a, b)]
 
-    def bracket_of(a: int, b: int) -> dict:
-        return {"levels": [a, b], "talent_picks": [x for x in picks(c) if a <= x["level"] <= b],
+    def bracket_of(a: int, b: int, from_level: int | None = None) -> dict:
+        # The bracket's picks from the level asked: the ones below it are spent, and a cut answer (fit
+        # trims a list from its end) lost the asked level's pick when the state block grew (7 Dec 2026).
+        first = max(a, from_level or a)
+        return {"levels": [a, b], "talent_picks": [x for x in picks(c) if first <= x["level"] <= b],
                 **{t: topic(t, a, b) for t in TOPICS if t not in ("talents", "spells")}}
 
     return {
         "class": c.title(), "level": level, "race": race, "faction": faction,
         "spec": p.get("spec"), "talent_path_source": {k: p.get(k) for k in (
             "source_url", "source_type", "date", "confidence", "scope", "last_verified", "based_on")},
-        "now": bracket_of(lo, hi),
+        "now": bracket_of(lo, hi, level),
         "next": bracket_of(*nxt) if nxt else None,
         "train": train(c, level, race, faction, have, book, tool=True, prices=prices),
         "trainers": trainers(c, race, faction),

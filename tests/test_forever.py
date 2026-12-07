@@ -411,3 +411,27 @@ def test_encounter_area_is_one_instance_or_none():
     assert forever.encounter_area("Viktor the Vile") is not None  # Ruins of Lordaeron, Forever's own
     assert forever.encounter_area("Hogger") is None  # an open-world creature
     assert forever.encounter_area(None) is None
+
+
+def test_call_to_arms_weekends_come_from_the_clients_holidays_table(monkeypatch):
+    """#593: the battleground weekends are the client's looping Holidays
+    rows (7 days on, 14 off), decoded from the packed date and served as the
+    week running today or the next one per battleground."""
+    from tools.forever_reference.export import holidays, packed_date
+
+    assert packed_date("439695872") == "2026-04-21T08:00" and packed_date("0") is None
+    row = {"ID": "1840", "Looping": "1", "HolidayNameID": "462", "Duration_0": "168", "Duration_1": "336",
+           "Date_0": "439695872"}
+    other = {"ID": "1", "Looping": "0", "HolidayNameID": "1", "Duration_0": "168", "Date_0": "439695872"}
+    got = holidays([row, other], [{"ID": "462", "Name_lang": "Call to Arms: Darkspear Islands"},
+                                  {"ID": "1", "Name_lang": "Darkmoon Faire"}])
+    assert got == {"1840": {"name": "Call to Arms: Darkspear Islands", "battleground": "Darkspear Islands",
+                            "looping": True, "dates": ["2026-04-21T08:00"], "durations_h": [168, 336]}}
+    monkeypatch.setattr(forever, "data", lambda: {"holidays": got})
+    from datetime import date
+
+    wk = {"battleground": "Darkspear Islands", "start": "2026-12-08", "end": "2026-12-15", "holiday": 1840}
+    assert forever.call_to_arms(date(2026, 12, 7)) == [wk]  # 11 rotations of 21 days after 21 Apr
+    assert forever.call_to_arms(date(2026, 12, 15)) == [wk]  # its last day still counts
+    assert forever.call_to_arms(date(2026, 12, 16))[0]["start"] == "2026-12-29"
+    assert forever.call_to_arms(date(2026, 4, 1))[0]["start"] == "2026-04-21"

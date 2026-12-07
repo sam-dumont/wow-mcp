@@ -70,8 +70,45 @@ def test_the_calendar_holds_every_dated_event_and_every_dated_kb_fact(monkeypatc
     assert any(e.get("rule") == "raids_open" and "raids open" in e["what"] for e in days[ahead]["events"])
     assert days[ahead]["in_days"] == 3
     assert not any(e["what"] == "Some update" for d in got for e in d["events"])
-    assert "2026-12-08" in days and days["2026-12-08"]["events"][0]["what"] == "weekly raid reset"
+    assert "2026-12-08" in days and any(e["what"] == "weekly raid reset" for e in days["2026-12-08"]["events"])
     assert [d["date"] for d in got] == sorted(d["date"] for d in got)
+
+
+def test_the_calendar_and_the_pvp_answer_carry_the_call_to_arms_weeks(monkeypatch):
+    """#593: each battleground's holiday week, from the client's Holidays
+    table: one running today on today's row with its start and end, the next
+    ones on their start day; the PvP guidance lists the same weeks."""
+    from wowstats import forever, pvpguide
+    from wowstats.analysis import kbfacts
+
+    weeks = [{"battleground": "Warsong Gulch", "start": "2026-12-01", "end": "2026-12-08", "holiday": 1842},
+             {"battleground": "Darkspear Islands", "start": "2026-12-08", "end": "2026-12-15", "holiday": 1840}]
+    monkeypatch.setattr(forever, "call_to_arms", lambda today: weeks)
+    monkeypatch.setattr(news, "events", lambda day=None: [])
+    monkeypatch.setattr(kb, "static_rules", lambda: {})
+    days = {d["date"]: d for d in state.calendar(date(2026, 12, 7))}
+    now = days["2026-12-07"]["events"][0]
+    assert (now["what"], now["start"], now["end"]) == ("Call to Arms: Warsong Gulch", "2026-12-01", "2026-12-08")
+    assert now["src"] == "client Holidays 1842"
+    nxt = days["2026-12-08"]["events"][0]
+    assert nxt == {"what": "Call to Arms: Darkspear Islands", "end": "2026-12-15", "src": "client Holidays 1840"}
+    monkeypatch.setattr(kbfacts, "today", lambda: date(2026, 12, 7))
+    guide = pvpguide.guidance("Someone-Realm", 40)
+    if guide:  # an install without the KB's battleground rule has no guidance
+        assert guide["battlegrounds"]["call_to_arms"][0] == {k: weeks[0][k] for k in ("battleground", "start", "end")}
+
+
+def test_a_lanes_share_of_the_calendar_leaves_the_battleground_weeks_out():
+    """The lanes' questions don't turn on the Call to Arms weeks: a lane's
+    share drops them (and a day left empty); the whole block keeps them."""
+    from wowstats.analysis import drive
+
+    cal = [{"date": "2026-12-07", "in_days": 0, "events": [{"what": "CtA", "src": "client Holidays 1842"}]},
+           {"date": "2026-12-09", "in_days": 2, "events": [{"what": "Raids open", "src": "x"},
+                                                           {"what": "CtA", "src": "client Holidays 1841"}]}]
+    got = drive.lane_state({"as_of": "2026-12-07", "calendar": cal, "pace": {"level": 40}}, "route")
+    assert got["calendar"] == [{"date": "2026-12-09", "in_days": 2, "events": [{"what": "Raids open", "src": "x"}]}]
+    assert len(cal[0]["events"]) == 1  # the block itself is untouched
 
 
 def test_a_standing_gate_is_met_or_says_how_far():
