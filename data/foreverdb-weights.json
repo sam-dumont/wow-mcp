@@ -1,6 +1,6 @@
 {
  "_notice": [
-  "-- Data: ForeverDB.net (https://foreverdb.net), build 1.60.1.71139. Reuse requires this credit: see NOTICE.txt (GPL-3.0 section 7(b)).",
+  "-- Data: ForeverDB.net (https://foreverdb.net), build 1.60.1.71309. Reuse requires this credit: see NOTICE.txt (GPL-3.0 section 7(b)).",
   "Data from ForeverDB.net (https://foreverdb.net)"
  ],
  "schema": 1,
@@ -8,12 +8,12 @@
   "name": "ForeverDB.net",
   "url": "https://foreverdb.net",
   "credit": "Weights: ForeverDB.net",
-  "build": "1.60.1.71139",
-  "fetched": "2026-12-04",
-  "data_version": "2026-12-04.7f32f0e1",
+  "build": "1.60.1.71309",
+  "fetched": "2026-12-06",
+  "data_version": "2026-12-06.813dcb0f",
   "urls": [
-   "https://foreverdb.net/downloads/addon-data/GearFinder.lua?v=066ddf23f7",
-   "https://foreverdb.net/downloads/addon-data/GearSources.lua?v=a854fbf25b"
+   "https://foreverdb.net/downloads/addon-data/GearFinder.lua?v=45ba551a2d",
+   "https://foreverdb.net/downloads/addon-data/GearSources.lua?v=f0d84849b2"
   ],
   "licence": "GPL-3.0 with an attribution term (data/foreverdb/LICENSE.txt)",
   "note": "ForeverDB's addon weights (GearFinder.lua) and set shares (GearSources.lua gfExtra); Leveling is computed by tools/foreverdb_weights/export.py from PvE by their rule."
