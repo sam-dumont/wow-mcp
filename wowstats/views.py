@@ -1359,9 +1359,11 @@ class Views:
         self.sheet_talents(sheet, self.talents_now(char, sheet.get("class"), self.bnet_talents(char))[0])
         sheet["worn_stats"] = worn
         try:
-            sheet["reps"], sheet["pvp_rank"] = gearmod.standings_of(standings.result())
+            rep_rows = standings.result()
+            sheet["reps"], sheet["pvp_rank"] = gearmod.standings_of(rep_rows)
+            sheet["turn_in_rep"] = gearmod.turn_in_gains(rep_rows)
         except SourceError:
-            sheet["reps"], sheet["pvp_rank"] = None, None
+            sheet["reps"], sheet["pvp_rank"], sheet["turn_in_rep"] = None, None, None
         done = set(quests.with_battlenet(res["done"], quests.worn_ids(worn)))
         log = quests.in_log(res["log"], done)
         try:

@@ -414,6 +414,40 @@ def test_a_camp_standing_foreverdb_gives_is_checked_against_yours():
     assert chk["met"] is False and chk["rep_to_go"] == 4800
 
 
+def test_the_reputation_a_hand_in_gave_is_measured_from_your_own_readings():
+    """#622: no source gives the camps' reputation per writ or crate, so it is the character's own: a
+    reading before and after exactly one hand-in. A hand-in with no reading before it, two hand-ins between
+    two readings, or a reading long after, measure nothing."""
+    def rep(t, pts, gained=None):
+        return {"_time": t, "feed": "wow-recorder", "kind": "rep", "faction_id": ACA, "reaction": 4,
+                "standing": pts, **({"rep_gained": gained} if gained is not None else {})}
+
+    def hand_in(t, q):
+        return {"_time": t, "feed": "wow-recorder", "kind": "turnin", "quest_id": q}
+
+    rows = [hand_in("2026-12-01T10:00:00Z", 94232), rep("2026-12-01T10:00:02Z", 75),  # no reading before
+            hand_in("2026-12-01T11:00:00Z", 94252), rep("2026-12-01T11:00:01Z", 150),  # +75
+            hand_in("2026-12-01T12:00:00Z", 94260), hand_in("2026-12-01T12:01:00Z", 94261),
+            rep("2026-12-01T12:01:01Z", 400),  # two hand-ins: which gave what is unknown
+            hand_in("2026-12-01T13:00:00Z", 94262), rep("2026-12-01T13:00:01Z", 525),  # +125
+            hand_in("2026-12-01T14:00:00Z", 94263), rep("2026-12-01T15:00:00Z", 600),  # an hour later: not its
+            hand_in("2026-12-01T16:00:00Z", 94264), rep("2026-12-01T16:00:01Z", 675, gained=75)]
+    got = gearmod.turn_in_gains(rows)
+    assert got == {ACA: {"gains": [[94252, 75], [94262, 125], [94264, 75]], "n": 3, "median": 75, "low": 75,
+                         "high": 125}}
+    assert gearmod.turn_in_gains([hand_in("2026-12-01T10:00:00Z", 94232), rep("2026-12-01T10:00:02Z", 75)]) == {}
+
+    w = who(reps={ACA: (5, 4200)}, held={"bags": {}, "bank": {}})
+    chk = favor.check({ACA: (5, 4200)}, ACA, "Honored")
+    w.turn_in_rep = got
+    p = favor.path(w, ACA, chk)
+    assert p["rep_per_turn_in"] == {"n": 3, "median": 75, "low": 75, "high": 125} and p["turn_ins_to_go"] == 64
+    assert "75 rep per hand-in (median of your 3, 75-125)" in p["text"]
+    w.turn_in_rep = None
+    p = favor.path(w, ACA, chk)
+    assert p["rep_per_turn_in"] is None and "not measured yet" in p["text"]
+
+
 def test_a_classic_gate_held_is_no_block():
     gates, teaches = crafting.reference()["pattern_gates"], crafting.reference()["patterns"]
     item = next(k for k in gates if len(crafting.reference()["_teaches"][teaches[k][0]]) == 1)

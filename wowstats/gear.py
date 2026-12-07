@@ -43,6 +43,7 @@ import os
 import re
 import threading
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 from pathlib import Path
 
 from wowstats import (
@@ -4286,10 +4287,67 @@ def standings_of(rows: list[dict]) -> tuple[dict | None, int | None]:
     return (seen if any_reps else None), rank
 
 
+# The Merchant's Favor camps (Azeroth Commerce Authority, Durotar Supply and Logistics): the reputation a
+# hand-in gave them is measured from the character's own readings (turn_in_gains), as no source the
+# product may use gives it (#622: not the client's tables or hotfix cache, not ForeverDB, not Blizzard).
+CAMP_FACTIONS = (2586, 2587)
+TURN_IN_PAIR_S = 600  # a reading this long after the hand-in, with nothing else handed in between, is its
+
+
+def turn_in_gains(rows: list[dict], factions=CAMP_FACTIONS) -> dict[int, dict]:
+    """The reputation each hand-in gave a faction, from the character's own records: two consecutive
+    Recorder rep readings of the faction with exactly one quest handed in between them (the second within
+    TURN_IN_PAIR_S of it), the difference of their points; a reading's own rep_gained when it carries one
+    and one hand-in came just before it. {faction id: {gains: [[quest id, rep]], n, median, low, high}},
+    only factions with at least one measured hand-in. Never an estimate: a hand-in with no reading before
+    it, or two hand-ins between two readings, is left out."""
+    want = {int(f) for f in factions}
+    reads: dict[int, list[tuple[str, int | None, int | None]]] = {}
+    turnins: list[tuple[str, int | None]] = []
+    for r in sorted(rows, key=_when):
+        if r.get("feed") != "wow-recorder":
+            continue
+        if r.get("kind") == "rep" and _int_or_none(r.get("faction_id")) in want:
+            reads.setdefault(_int_or_none(r["faction_id"]), []).append(
+                (_when(r), _int_or_none(r.get("standing")), _int_or_none(r.get("rep_gained"))))
+        elif r.get("kind") == "turnin":
+            turnins.append((_when(r), _int_or_none(r.get("quest_id"))))
+
+    def secs(a: str, b: str) -> float | None:
+        try:
+            return (datetime.fromisoformat(b.replace("Z", "+00:00"))
+                    - datetime.fromisoformat(a.replace("Z", "+00:00"))).total_seconds()
+        except ValueError:
+            return None
+
+    out: dict[int, dict] = {}
+    for fid, rs in reads.items():
+        gains = []
+        for i, (t, pts, gained) in enumerate(rs):
+            prev = rs[i - 1] if i else None
+            between = [(tt, q) for tt, q in turnins if (prev is None or tt > prev[0]) and tt <= t]
+            if len(between) != 1 or between[0][1] is None:
+                continue
+            gap = secs(between[0][0], t)
+            if gap is None or not 0 <= gap <= TURN_IN_PAIR_S:
+                continue
+            if gained and gained > 0:
+                gains.append([between[0][1], gained])
+            elif prev is not None and pts is not None and prev[1] is not None and pts > prev[1]:
+                gains.append([between[0][1], pts - prev[1]])
+        if gains:
+            vals = sorted(g for _q, g in gains)
+            out[fid] = {"gains": gains, "n": len(gains), "median": vals[len(vals) // 2], "low": vals[0],
+                        "high": vals[-1]}
+    return out
+
+
 def standing_rows(q, cf: str) -> list[dict]:
-    """The events standings_of() reads, for one character: the Recorder's
-    rep records, Altoholic's newest reputation snapshot and stats."""
-    return [*q(f'feed:="wow-recorder" kind:="rep" {cf} | fields _time, feed, kind, faction_id, reaction, standing'),
+    """The events standings_of() and turn_in_gains() read, for one character: the Recorder's
+    rep records and quest hand-ins, Altoholic's newest reputation snapshot and stats."""
+    return [*q(f'feed:="wow-recorder" kind:="rep" {cf} | fields _time, feed, kind, faction_id, reaction, standing, '
+               f'rep_gained'),
+            *q(f'feed:="wow-recorder" kind:="turnin" {cf} | fields _time, feed, kind, quest_id'),
             *q(f'feed:="wow-altoholic" kind:="reps" {cf} | fields _time, feed, kind, factions '
                f'| sort by (_time desc) | limit 1'),
             *q(f'feed:="wow-altoholic" kind:="stats" {cf} | fields _time, feed, kind, honorable_kills '
