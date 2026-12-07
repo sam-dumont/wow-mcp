@@ -87,7 +87,13 @@ NO_ICON = 5820  # the client tables have no icon for it: the game's question mar
 
 
 class Catalog:
-    """Every item gets a full card and a real (tiny) JPEG icon, but one."""
+    """Every item gets a full card and a real (tiny) JPEG icon, but one.
+    The fields wowstats.clienticons reads (the real catalog's): no icon files,
+    so the person's icons come only from what a test gives ui.App.icon."""
+
+    build = "test"
+    cards: dict = {}
+    icon_files: dict = {}
 
     def card(self, item_id):
         return self.many([item_id]).get(str(item_id))
