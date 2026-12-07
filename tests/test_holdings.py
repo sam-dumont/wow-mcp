@@ -1,0 +1,110 @@
+"""What the bags and bank are worth (wowstats.holdings): each stack at the
+house's median after its cut, else what a vendor pays, grouped as sell,
+material, upgrade or keep; the mount goal's 'sell what you hold', the
+professions' held inputs and the inventory tool's values. Made-up stacks."""
+
+import json
+from datetime import UTC, datetime
+
+from wowstats import crafting, gear, holdings
+from wowstats.mcp import tools
+
+CHAR = "Hunter-Fixture"
+HEARTH, LINEN, SILK, ROBE, WAND, QUEST = 6948, 2589, 4306, 2585, 11287, 9999901
+TAILORING = 197
+CARDS = {LINEN: {"sell": 13, "q": 1}, SILK: {"sell": 37, "q": 1}, ROBE: {"sell": 638, "q": 2},
+         WAND: {"sell": 110, "q": 2}, QUEST: {"b": "Quest Item", "q": 1}}
+
+
+def _ev(t: str, **parts) -> dict:
+    return {"_time": t, "feed": "wow-bags", "char": CHAR, "source_id": f"bags:{CHAR}:{t}",
+            **{k: json.dumps(v) for k, v in parts.items()}}
+
+
+HELD = gear.newest_bags([_ev("2026-11-20T20:00:00Z", bags=[LINEN, HEARTH, QUEST, ROBE, WAND],
+                             bags_n=[[LINEN, 40], [HEARTH, 1], [QUEST, 1], [ROBE, 1], [WAND, 1]],
+                             bank=[SILK], bank_n=[[SILK, 20]])])
+
+
+def _who(ranks=None) -> crafting.Who:
+    return crafting.Who(ranks=ranks or {}, auction_faction="Alliance", held_at=HELD["at"], bank_days=0,
+                        prices={SILK: {"median_copper": 1000, "price_copper": 1000}})
+
+
+def test_each_stack_is_valued_at_the_house_or_a_vendor_and_grouped():
+    v = holdings.held_value(HELD, _who(), CARDS.get)
+    by = {x["item_id"]: x for x in v["lines"]}
+    # Silk: the median less the faction house's 5% cut (no deposit: no vendor price in the craft data).
+    assert by[SILK].items() >= {"count": 20, "in_bank": 20, "unit_copper": 950, "price_from": "ah", "copper": 19_000,
+                             "vendor_copper": 37, "group": "sell"}.items()
+    assert by[LINEN]["price_from"] == "vendor" and by[LINEN]["copper"] == 40 * 13
+    assert by[HEARTH]["group"] == by[QUEST]["group"] == "keep"
+    assert v["copper"]["sell"] == 19_000 + 520 + 638 + 110 and v["counts_known"]
+    assert v["lines"][0]["item_id"] == SILK  # by value
+    block = holdings.sell_block(v, tools.gold)
+    assert block["sell_now_copper"] == v["copper"]["sell"] and block["top"][0]["item"] == "Silk Cloth"
+    assert "note" not in block and block["unpriced"] is None
+    opt = holdings.sell_option(v)
+    assert opt["copper_now"] == v["copper"]["sell"] and "where known" in opt["from"]
+
+
+def test_a_reagent_a_profession_still_levels_on_is_a_material():
+    # Tailoring 100: Bolt of Silk Cloth (grey 120) still gives skill, so the silk is kept for it.
+    who = _who({TAILORING: 100})
+    v = holdings.held_value(HELD, who, CARDS.get)
+    assert {x["item_id"]: x["group"] for x in v["lines"]}[SILK] == "material"
+    assert v["copper"]["material"] == 19_000 and holdings.sell_block(v, tools.gold)["materials_copper"] == 19_000
+    got = holdings.held_inputs(TAILORING, v, who)
+    assert got["materials"][0]["item"] == "Silk Cloth"
+    assert got["materials"][0]["best_use"].items() >= {"recipe": "Bolt of Silk Cloth", "crafts": 5}.items()
+    # Past the recipe's grey the silk is something to sell.
+    assert {x["item_id"]: x["group"] for x in holdings.held_value(HELD, _who({TAILORING: 120}), CARDS.get)
+            ["lines"]}[SILK] == "sell"
+
+
+def test_held_greens_say_what_they_disenchant_into():
+    # Armour gives mostly the band's dust, weapons mostly its essence (DE_BANDS).
+    assert holdings.disenchant(ROBE).items() >= {"item_level": 21, "mostly": "Strange Dust",
+                                                "sometimes": "Lesser Astral Essence"}.items()
+    assert holdings.disenchant(WAND)["mostly"] == "Lesser Magic Essence"
+    assert holdings.disenchant(LINEN) is None
+    who = _who({holdings.ENCHANTING: 50})
+    des = holdings.held_inputs(holdings.ENCHANTING, holdings.held_value(HELD, who, CARDS.get), who)["disenchant"]
+    assert [d["item_id"] for d in des] == [ROBE, WAND]
+
+
+def test_the_blocks_stay_small_with_a_full_bag():
+    # 60 stacks, every one a Tailoring reagent or a green: each block shows TOP lines, totals cover all.
+    ids = [ROBE, WAND, SILK, LINEN, *range(9_000_001, 9_000_057)]
+    full = gear.newest_bags([_ev("2026-11-20T20:00:00Z", bags=ids, bags_n=[[i, 7] for i in ids])])
+    cards = {i: {"sell": 100 + i % 50, "q": 1} for i in ids} | CARDS
+    who = _who({TAILORING: 100, holdings.ENCHANTING: 50})
+    v = holdings.held_value(full, who, cards.get)
+    assert len(v["lines"]) == 60 and v["copper"]["sell"] > 0
+    size = lambda x: len(json.dumps(x, ensure_ascii=False))  # noqa: E731 - as the analysis runner counts
+    assert size(holdings.sell_block(v, tools.gold)) <= 2_500
+    assert size(holdings.held_inputs(TAILORING, v, who)) <= 1_500
+    assert size(holdings.held_inputs(holdings.ENCHANTING, v, who)) <= 1_500
+
+
+def test_an_old_or_unseen_bank_is_said():
+    v = holdings.held_value(HELD, crafting.Who(bank_days=9, held_at=HELD["at"]), CARDS.get)
+    assert "bank not opened since" in holdings.sell_block(v, tools.gold)["note"]
+    bags_only = gear.newest_bags([_ev("2026-11-20T20:00:00Z", bags=[LINEN], bags_n=[[LINEN, 3]])])
+    v = holdings.held_value(bags_only, crafting.Who(), CARDS.get)
+    assert "bank not seen" in holdings.sell_block(v, tools.gold)["note"]
+    # IDs only (a shipper before counts): one each, said.
+    ids_only = holdings.held_value(gear.newest_bags([_ev("2026-11-20T20:00:00Z", bags=[LINEN])]), crafting.Who(),
+                                   CARDS.get)
+    assert not ids_only["counts_known"] and ids_only["lines"][0]["count"] == 1
+    # No price anywhere: listed as unpriced, never counted as worth nothing in silence.
+    v = holdings.held_value(bags_only, crafting.Who(), None)
+    assert v["unpriced"] == ["Linen Cloth"] and holdings.sell_option(v) is None
+
+
+def test_the_inventory_tool_carries_each_items_worth():
+    v = holdings.held_value(HELD, _who(), CARDS.get)
+    out = tools.inventory_answer(HELD, "silk", now=datetime(2026, 11, 21, tzinfo=UTC), valued=v)
+    assert out["items"][0].items() >= {"group": "sell", "price_from": "ah", "value_copper": 19_000}.items()
+    assert out["value"]["copper"]["sell"] == v["copper"]["sell"]  # every line, not this page's
+    assert "value" not in tools.inventory_answer(HELD, now=datetime(2026, 11, 21, tzinfo=UTC))

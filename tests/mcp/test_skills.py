@@ -49,7 +49,10 @@ FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", 
           "buy_now", "train", "cost_from", "cost_basis", "resumes", "mode_bank",
           # the state block (wowstats.state), rules_in_force's coming, yours and live, the KB's corroboration
           "state", "calendar", "cap_lands", "in_days", "cooldowns", "coming", "yours", "live", "label",
-          "conflicts"}
+          "conflicts",
+          # what the bags and bank hold, valued (wowstats.holdings): inventory, mount_goal, professions
+          "value", "value_copper", "price_from", "holdings", "sell_now", "materials", "copper_now", "held_inputs",
+          "best_use", "mostly", "sometimes"}
 
 
 def frontmatter(path) -> dict:

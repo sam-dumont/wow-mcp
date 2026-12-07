@@ -1810,16 +1810,24 @@ class DemoPlayer(Player):
 
     def bags(self) -> None:
         """Syndicator's bags as the shipper sends them (extract_inventory):
-        the item ids he looted and doesn't wear, one event each time the set
-        changes. No bank: he never opened it, so it stays unknown."""
+        the item ids he looted and doesn't wear with their counts, one event
+        each time the set changes. No bank: he never opened it, so it stays
+        unknown."""
         worn = set(self.worn.values())
-        held = sorted({int(part.split(":")[0]) for r in self.out if r.get("kind") == "loot"
-                       for part in str(r.get("items") or "").split(";") if part.split(":")[0].isdigit()}
-                      - worn - self.sold)
+        n: dict[int, int] = {}
+        for r in self.out:
+            if r.get("kind") != "loot":
+                continue
+            for part in str(r.get("items") or "").split(";"):
+                iid, _, k = part.partition(":")
+                if iid.isdigit():
+                    n[int(iid)] = n.get(int(iid), 0) + int(k or 1)
+        held = sorted(set(n) - worn - self.sold)
         if held == getattr(self, "_bags", None):
             return
         self._bags = held
-        self.other("wow-bags", bags=held, source_id=f"bags:{self.char}:{len(held)}:{int(self.t)}")
+        self.other("wow-bags", bags=held, bags_n=[[i, n[i]] for i in held],
+                   source_id=f"bags:{self.char}:{len(held)}:{int(self.t)}")
 
     def logout(self) -> None:
         super().logout()

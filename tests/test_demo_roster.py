@@ -58,8 +58,13 @@ def test_eight_played_histories_complement_the_priest():
         assert len(done) >= 3 and done <= set(json.loads(next(r["quest_ids"] for r in mine if r["feed"] == "wow-quests")))
         assert bool([r for r in mine if r["feed"] == "wow-dungeon"]) == (c.level >= 16)
         assert len(json.loads(sheet["professions"])) == 2
-        bags = json.loads(next(r["bags"] for r in reversed(mine) if r["feed"] == "wow-bags"))
+        newest = next(r for r in reversed(mine) if r["feed"] == "wow-bags")
+        bags = json.loads(newest["bags"])
         assert bags and set(bags).isdisjoint(it["item_id"] for it in worn.values())
+        # Counts with the IDs, as a shipper after 0.11.2 sends them; every other character opened its bank.
+        assert [i for i, n in json.loads(newest["bags_n"]) if n > 0] == bags
+        banked = roster.CHARACTERS.index(c) % 2 == 1
+        assert ("bank_n" in newest) == banked and (not banked or json.loads(newest["bank"]))
         if c.level == 60:
             assert set(worn) == set(range(1, 19)) - {4, 17}
             assert sum(it["quality"] == 4 for it in worn.values()) >= 4

@@ -14,8 +14,9 @@ from __future__ import annotations
 
 import time
 
-from wowstats import ahsource, crafting, forever, gathering, spending, state, travel
+from wowstats import ahsource, crafting, forever, gathering, holdings, spending, state, travel
 from wowstats import gear as gearmod
+from wowstats.plan.facts import card_lookup
 from wowstats.views import gear_args
 
 from . import tools as T
@@ -489,10 +490,15 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
         p["crafted_gear"] = _crafted_gear(ctx, char, g, line, rank, target)
         out.append(p)
     m = T.metrics(ctx, char)
+    held = holdings.held_value(g["held"], who, card_lookup()) if g.get("held") else None
     for p in out:
         line = crafting.line_of(p.get("profession"))
         if line and p.get("skill") is not None and (spec := _specialisation(m, line, who)):
             p["specialisation"] = spec
+        if line and p.get("skill") is not None and held and not compare:
+            # What the bags and bank already hold for this line: reagents and the crafts they make, and for
+            # Enchanting what the held greens and blues disenchant into (wowstats.holdings).
+            p["held_inputs"] = holdings.held_inputs(line, held, who)
         if p.get("profession") == gathering.NAMES[gathering.MINING]:
             # Mining gathers before it smelts: its veins answered as Herbalism's nodes are.
             p["gathering"] = {k: v for k, v in gathering.answer(gathering.MINING, p.get("skill"), p.get("cap"),
@@ -651,7 +657,9 @@ PROF_TOOLS: tuple[T.Tool, ...] = (
            "pays for the crafts, with the crafting time at the player's measured gold per hour and the cash it "
            "needs against the purse, Polestar's where nothing is priced: crafts with counts, the recipes to buy "
            "or train and the trainer ranks; mats against the bags and bank with vendor and auction prices; the "
-           "gold against the character's gold and riding goal; money_picks: crafts to sell on the auction "
+           "gold against the character's gold and riding goal; held_inputs: the reagents already in the bags and "
+           "bank with the crafts they make, and for Enchanting the greens and blues held with what they "
+           "disenchant into; money_picks: crafts to sell on the auction "
            "house, by gold a day; the crafted gear it opens, craft or buy. "
            "A priced target route includes a resale comparison. Use compare_sales to explore all priced and "
            "unpriced alternatives, including off-guide recipes.",

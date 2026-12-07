@@ -56,6 +56,9 @@ ABSENT = _Want("no such key", lambda v: v is ABSENT)
 UNKNOWN = _Want("unknown (None, never a 0)", lambda v: v is None)
 NOTHING = _Want("an empty list", lambda v: v == [])
 SOMETHING = _Want("something", lambda v: v is not ABSENT and bool(v))
+# Without scans the one gold option left is selling what the bags and bank hold (when read), at vendor prices.
+HELD_AT_VENDOR = _Want("nothing, or only the held stacks at vendor prices",
+                       lambda v: [o.get("from") for o in v or []] in ([], ["your bags and bank: at vendor prices"]))
 
 
 def says(*words: str, never: tuple[str, ...] = ()) -> _Want:
@@ -106,7 +109,7 @@ NO_WORN = (("page:gear", "estimated", True), ("page:gear", "unlock", says("Altoh
            ("gear", "unlock", TICK_ALTOHOLIC))
 NO_PRICES = (("prices", "items", NOTHING), ("prices", "house", UNKNOWN), ("prices", "total", UNKNOWN),
              ("prices", "note", says("No scan available", "selected house and time range")), ("gear", "buy_now", NOTHING),
-             ("mount_goal", "gold_options", NOTHING), ("next_step", "town_errands", NOTHING))
+             ("mount_goal", "gold_options", HELD_AT_VENDOR), ("next_step", "town_errands", NOTHING))
 # What only the Recorder gives: deaths, zones, guide steps, sessions, the time in the level.
 # The gear score's part the combat log gives: an effect priced from your own fights (wowstats.itemeffects;
 # the demo priest's Talisman of Arathor, a 308 absorb on use, is 11.1 stamina from them, 8.86 points).
@@ -266,6 +269,7 @@ def reset() -> None:
 
     planmod._CACHE.clear()
     T._MISSING.clear()
+    T._HELD.clear()
     for w in list(drive._WS.values()):
         drive._close(w)
     drive._WS.clear()

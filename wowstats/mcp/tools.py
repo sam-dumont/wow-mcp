@@ -1321,7 +1321,7 @@ COUNTS_UNLOCK = ("Counts come with a newer shipper: it updates itself within 2 h
 
 
 def inventory_answer(held: dict | None, want: str = "", limit: int = 50, now: datetime | None = None,
-                     offset: int = 0) -> dict:
+                     offset: int = 0, valued: dict | None = None) -> dict:
     """The inventory tool's answer from gear.newest_bags' read: one row per
     item (gear.held_items) matching `want` (part of a name, or an id), when
     each container was read, and what to do when the counts or the bank are
@@ -1352,14 +1352,75 @@ def inventory_answer(held: dict | None, want: str = "", limit: int = 50, now: da
     if not rows:
         notes.append(f"nothing matching {want!r} in the bags or the bank" if want else "the bags and bank are empty")
     page = rows[offset:offset + limit]
+    worth = {x["item_id"]: x for x in (valued or {}).get("lines") or ()}
+    for r in page:
+        w = worth.get(r["item_id"])
+        if w:
+            r.update({"group": w["group"], "unit_copper": w["unit_copper"], "price_from": w["price_from"],
+                      "value_copper": w["copper"]})
     out = {**page_info(offset, len(page), len(rows)), "items": page, "total_items": len(rows), "counts_known": known,
            # Each container's own read; `as_of` (the newest event read) the server adds.
            "bags_at": iso(when["bags"]) if when["bags"] else None,
            "bank_at": iso(when["bank"]) if when["bank"] else None,
            "note": "; ".join(notes) or None}
+    if valued:
+        # Every line's worth (wowstats.holdings), not only this page's: what selling would raise.
+        out["value"] = {k: gold(c) for k, c in valued["copper"].items()} | {
+            "copper": valued["copper"], "groups": "sell: nothing uses it; material: a reagent of a profession "
+                                                  "you have; upgrade: gear to equip; keep: quest items, the "
+                                                  "hearthstone, what nobody buys"}
     if not known:
         out["unlock"] = COUNTS_UNLOCK
     return out
+
+
+# held_valued's answers per account, character and upload (the store's write generation) and day (the
+# prices' ages). The page build after each upload works out the stored inventory and mount_goal answers
+# (STORED, ui.App.page_answers), which fills this; a read with a filter then finds it (1.3 s warm otherwise
+# on a real account, the held items' price rows on a 250k-row store).
+_HELD: dict[tuple, tuple] = {}
+
+
+def held_valued(ctx: Ctx, char: str, upgrades=(), held: dict | None = None) -> dict | None:
+    """held_value once per upload (_HELD), else _held_valued."""
+    from wowstats import eventstore
+
+    gen = eventstore.generation_of(ctx.store)
+    key = (ctx.store.vl_url, ctx.store.account_id, char, tuple(sorted(upgrades)))
+    stamp = (gen, datetime.now(UTC).date())
+    hit = _HELD.get(key)
+    if gen and hit and hit[0] == stamp:
+        return hit[1]
+    out = _held_valued(ctx, char, upgrades, held)
+    if gen:
+        _HELD[key] = (stamp, out)
+    return out
+
+
+def _held_valued(ctx: Ctx, char: str, upgrades=(), held: dict | None = None) -> dict | None:
+    """The bags and bank valued at the character's prices (wowstats.holdings.held_value); None without a
+    bags read. Reads only what it needs: the bags, the newest gear sheet (its professions: what counts as a
+    material) and the price rows of the held items alone at the character's house. Not gear_inputs (talents,
+    fights, the whole market): on a real account that was 59 s of a cold inventory and 5.6 s of a warm one,
+    the market's latest prices over 250k scan rows for 74 items (2026-12-07)."""
+    from wowstats import ahshared, ahsource, crafting, holdings
+    from wowstats.plan.facts import card_lookup
+
+    read = one_row(ctx.store)
+    held = held if held is not None else gearmod.newest_bags(gearmod.held_rows(read, cf(char)))
+    if not held:
+        return None
+    row = gearmod.pick_sheet(gearmod.sheet_rows(read, cf(char))) or {}
+    sheet = gearmod.sheet(row) if row else {}
+    ids = sorted(set(held.get("bags") or ()) | set(held.get("bank") or ()))
+    days = max(ahsource.HISTORY_DAYS, ahsource.WINDOW_DAYS)
+    rows = ahshared.price_rows(ctx.store.events, ahshared.location(ctx.environ()),
+                               start=datetime.now(UTC) - timedelta(days=days), items=ids) if ids else []
+    house, rows = ahshared.for_character(ctx.store.events, char, rows) if rows else ({}, [])
+    market = {"latest": ahsource.latest(rows, house.get("faction")) if rows else None,
+              "scan": {"faction": house.get("faction") or None}}
+    who = crafting.who_from(sheet, held, market)
+    return holdings.held_value(held, who, card_lookup(), upgrades)
 
 
 def t_inventory(ctx: Ctx, args: dict) -> dict:
@@ -1367,8 +1428,12 @@ def t_inventory(ctx: Ctx, args: dict) -> dict:
     gear.held_rows), with counts from a shipper that sends them."""
     char = resolve_char(ctx, args)
     held = gearmod.newest_bags(gearmod.held_rows(one_row(ctx.store), cf(char)))
+    try:
+        valued = held_valued(ctx, char, held=held) if held else None
+    except SourceError:
+        valued = None  # no prices is no reason to lose the list
     return {"char": char, **inventory_answer(held, args.get("item") or "", limit_arg(args, 50, 200),
-                                             offset=offset_arg(args))}
+                                             offset=offset_arg(args), valued=valued)}
 
 
 def _gear_inputs(ctx: Ctx, char: str) -> dict:
@@ -1961,8 +2026,9 @@ TOOLS: tuple[Tool, ...] = (
     Tool("inventory", "Bags and bank",
          "What the character holds in its bags and bank, with counts: per item the count in the bags, in the bank "
          "and the total, and when each container's contents were observed in the save (`note` "
-         "says when that is old). `counts_known` false: the IDs only, `unlock` says how to get counts. For 'do I "
-         "have X', 'how many X', 'what's in my bank'.",
+         "says when that is old). `counts_known` false: the IDs only, `unlock` says how to get counts. Each item's "
+         "worth (unit_copper, price_from ah or vendor, value_copper) and group (sell, material, upgrade, keep); "
+         "`value` totals every group. For 'do I have X', 'how many X', 'what's in my bank', 'what can I sell'.",
          schema({"char": CHAR, "item": {"type": "string", "description": "Part of an item name, or an item id."},
                  "limit": lim(50), "offset": OFFSET}), t_inventory),
     Tool("gear", "Gear upgrades",

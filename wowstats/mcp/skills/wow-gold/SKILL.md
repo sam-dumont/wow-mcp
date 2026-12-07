@@ -13,11 +13,17 @@ Use Auctionator scans for the character's ruleset and faction. Shared installs p
    lowest ask use `sort: highest_price` or `sort: lowest_price`. The server ranks every match before paging.
    A null total means the house has no scan available in the window. Zero means its scans had no match.
    An ask is evidence of a listing. For craft margins and material costs, use `professions` with `compare_sales`.
-2. What the character already has: `inventory` with `item`. The bank is as of the last time it was opened;
-   `note` says when that is old.
+2. What the character already has: `inventory` (with `item` for one). Each item carries its worth
+   (`value_copper`, `price_from` ah or vendor) and group (sell, material, upgrade, keep); `value` totals
+   them. The bank is as of the last time it was opened; `note` says when that is old.
 3. The mount: `mount_goal`: per riding tier the gold needed, gold now, net gold per hour over the recent
    sessions and all-time, the ETA in played hours at each rate and in levels, and the priced options when
-   behind. Say which rate a time rests on; pick the option that fits, name the runner-up and its price.
+   behind. Read its `holdings` first for "what can I sell": `sell_now` is what the bags and bank fetch now,
+   with the top items and where each price comes from; `materials` (reagents a profession of the character
+   still levels on) is apart. Say `unpriced` items as having no price in our data, and the `note` when the
+   bank is old or unseen ("bank not opened since X"). The gold option with `copper_now` is gold at once, the
+   others are per hour. Say which rate a time rests on; pick the option that fits, name the runner-up and its
+   price.
 4. Gold from a dungeon loop: `dungeons` with `options` set to true (gold per hour, runs for the mount).
 5. Where the gold went: `character_summary`'s play has net, spent, income and the unexplained part, recent
    against earlier. By level or session: `query_metric` with `gold_moved_copper` (net), `gold_spent_copper`
