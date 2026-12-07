@@ -394,16 +394,47 @@ ACA = 2586
 BAG = 1257443
 
 
-def test_a_favor_pattern_says_its_standing_isnt_known_beside_yours_and_the_crates_you_can_fill():
-    w = who(ranks={TAILORING: 200}, caps={TAILORING: 225}, reps={ACA: (5, 4200)},
+def test_a_favor_pattern_takes_its_standing_from_its_price_tier_beside_yours():
+    """#622: no source gives a pattern's standing; its Favor price does (60: Friendly), labelled as derived."""
+    w = who(ranks={TAILORING: 200}, caps={TAILORING: 225}, reps={ACA: (4, 1200)},
             held={"bags": {2318: 20}, "bank": {}}, ids={2318})
     p = crafting.plan({"profession": "Tailoring", "spell_id": BAG}, None, w)
     sel = p["recipe"]["selected"]
     assert sel["kind"] == "currency_vendor" and sel["price"] == "60 Merchant's Favor"
-    assert sel["standing_words"] == "Azeroth Commerce Authority: standing not known; you are Friendly 1,200/6,000"
-    assert "Mivin Shadowweave" in p["action"] and "Waylaid Crate: Apprentice Textiles (20 Light Leather)" in p["action"]
-    assert "since 2026-11-09" in p["action"] and "standing not known" in crafting.brief(p)["blocker"]
-    assert crafting.recipe_state(TAILORING, BAG, who(reps=None))["selected"]["standing_words"].endswith("not known")
+    assert sel["standing_words"] == ("needs Friendly with Azeroth Commerce Authority (its 60-Favor price tier); "
+                                     "you are Neutral 1,200/3,000")
+    assert sel["reputation"]["source"] == "derived from the Merchant's Favor price tier"
+    assert sel["reputation"]["checked"] == "2026-12-07" and sel["standing"]["rep_to_go"] == 1800
+    assert "Mivin Shadowweave" in p["action"] and "Waylaid Crate: Apprentice Textiles: you hold enough" in p["action"]
+    friendly = crafting.recipe_state(TAILORING, BAG, who(reps={ACA: (5, 4200)}))["selected"]
+    assert friendly["standing"]["met"] is True
+
+
+def test_the_way_up_from_nothing_and_what_favor_costs_in_gold_come_from_the_rules_file():
+    """0 rep: the first crate's one-time 2,000, then writs by rank (the rules file), never an invented number;
+    Favor's gold price is the cheapest crate's materials at the house's prices over its Favor."""
+    w = who(ranks={TAILORING: 200}, caps={TAILORING: 225}, reps={ACA: (4, 0)},
+            held={"bags": {2318: 20}, "bank": {}}, ids={2318}, prices={2318: {"price_copper": 12, "days_ago": 1}})
+    p = favor.path(w, ACA, favor.check(w.reps, ACA, "Friendly"))
+    assert ("Friendly (3,000 rep to go): your first Waylaid Crate once for 2,000 rep, if not handed in yet "
+            "(Waylaid Crate: Apprentice Textiles: you hold enough); then 1,000 rep from Craftsman's Writs: "
+            "5 Artisan (200) or 8 Expert (125) or 14 Journeyman (75), one of each writ a day") in p["text"]
+    gpf = p["gold_per_favor"]
+    assert gpf["copper"] * gpf["crate_favor"] == pytest.approx(gpf["fill_copper"], abs=gpf["crate_favor"])
+    v = favor.offer_value(next(int(i) for i, (sp, _r) in crafting.reference()["patterns"].items()
+                               if sp == BAG and favor.price_of(int(i), "Alliance")), "Alliance", w)
+    assert v["favor"] == 60 and v["favor_copper"] == 60 * gpf["copper"]
+    assert v["unpriced"]  # the bag's own price isn't in this fixture: said, not guessed
+
+
+def test_the_price_tiers_two_sources_split_on_stay_open():
+    """120 and 180 Favor ask Friendly for one profession and Honored for another: said as either."""
+    g = favor.gate(250369, "Alliance")  # a 120-Favor alchemy recipe
+    assert g["unknown"] and g["either"] == ["Friendly", "Honored"] and g["price"] == 120
+    assert favor.words(g, {}, {ACA: (5, 4200)}) == ("Azeroth Commerce Authority: Friendly or Honored (the vendor "
+                                                    "shows which); you are Friendly 1,200/6,000")
+    assert favor.gate(250367, "Alliance")["standing"] == "Neutral"  # 45 Favor: no standing
+    assert favor.gate(270888, "Alliance")["source"] == "ForeverDB addon Favor.lua rank"  # ForeverDB's own wins
 
 
 def test_a_camp_standing_foreverdb_gives_is_checked_against_yours():
@@ -441,11 +472,11 @@ def test_the_reputation_a_hand_in_gave_is_measured_from_your_own_readings():
     chk = favor.check({ACA: (5, 4200)}, ACA, "Honored")
     w.turn_in_rep = got
     p = favor.path(w, ACA, chk)
-    assert p["rep_per_turn_in"] == {"n": 3, "median": 75, "low": 75, "high": 125} and p["turn_ins_to_go"] == 64
+    assert p["rep_per_turn_in"] == {"n": 3, "median": 75, "low": 75, "high": 125}
     assert "75 rep per hand-in (median of your 3, 75-125)" in p["text"]
     w.turn_in_rep = None
     p = favor.path(w, ACA, chk)
-    assert p["rep_per_turn_in"] is None and "not measured yet" in p["text"]
+    assert p["rep_per_turn_in"] is None and "rep from Craftsman's Writs" in p["text"]  # the rules file's
 
 
 def test_a_classic_gate_held_is_no_block():
