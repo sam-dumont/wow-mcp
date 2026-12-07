@@ -72,6 +72,14 @@ STATEMENT_KINDS = ("static-rule", "kb-statement", "kb-contradiction", "kb-build"
                    "note", "research", "research-statement", "rule")
 _KIND_TIER = ("(CASE WHEN d.kind IN (" + ",".join(f"'{k}'" for k in STATEMENT_KINDS) + ") THEN 0 "
               "WHEN d.kind = 'kb-open-question' THEN 1 ELSE 2 END)")
+# The rows that only name a thing (bulk reference and game tables): bm25 finds them by name, they are not
+# embedded (wowstats/analysis/embed.py). Every other kind is, so a new kind of statement is covered as it lands.
+UNEMBEDDED_KINDS = ("item", "npc", "quest", "recipe", "vendor", "spell", "zone", "talent", "dungeon", "raid")
+FUSE_WINDOW, RRF_K = 50, 60  # the pilot's (2026-12-07): bm25's and the vectors' first 50, reciprocal rank k=60
+
+
+def _tier(kind: str) -> int:
+    return 0 if kind in STATEMENT_KINDS else 1 if kind == "kb-open-question" else 2
 
 
 def data_file(name: str) -> Path | None:
@@ -308,6 +316,7 @@ class KB:
     def __init__(self, docs: list[dict], meta: dict | None = None, db: sqlite3.Connection | None = None):
         self.meta = meta or {}
         self.lock = threading.Lock()
+        self.vec = None  # (ids, unit vectors, encoder): attach_vectors
         if db is not None:  # an index saved by save(), opened read-only
             self.db = db
             return
@@ -378,42 +387,121 @@ class KB:
         those with more of the words first (`matched_terms`: all, all_then_some, or any when none has them all).
         The set is decided by the query and page size, never by the offset, so paging never switches sets.
         Within that, statements, rules and guides rank above item, NPC and quest rows (STATEMENT_KINDS), then
-        bm25 with the title weighted 4 to 1."""
+        bm25 with the title weighted 4 to 1.
+
+        With the vectors attached (attach_vectors), the first FUSE_WINDOW rows are hybrid: bm25's first
+        FUSE_WINDOW and the closest FUSE_WINDOW embedded documents fused by reciprocal rank (k=RRF_K), a row whose
+        title is the query first, then the kind tier as above. Past the window, bm25's order goes on."""
         terms = self._terms(query)
         if not terms:
             return {"results": [], "total": 0, "matched_terms": "all"}
         limit = max(1, min(int(limit or 8), 25))
+        qv = None
+        if self.vec is not None and kind not in UNEMBEDDED_KINDS:
+            with contextlib.suppress(Exception):  # the vector half is a bonus: any failure there is BM25 alone
+                qv = self.vec[2].embed([query])[0]
         with self.lock:
-            source = " FROM fts JOIN docs d ON d.rowid = fts.rowid WHERE fts MATCH ?"
-            args: list = [" ".join(terms)]
-            if kind:
-                source += " AND d.kind = ?"
-                args.append(kind)
-            if scope:
-                source += " AND d.scope = ?"
-                args.append(scope)
-            count = "SELECT COUNT(*)" + source
-            total = self.db.execute(count, args).fetchone()[0]
-            matched_terms = "all"
-            covered, cover_args = "", []
-            if total < limit and len(terms) > 1:
-                matched_terms = "all_then_some" if total else "any"
-                args[0] = " OR ".join(terms)
-                total = self.db.execute(count, args).fetchone()[0]
-                # How many of the query's words a row has: each term's matches are computed once by SQLite.
-                covered = "(" + " + ".join(["(d.rowid IN (SELECT rowid FROM fts WHERE fts MATCH ?))"] * len(terms))
-                covered += ") DESC, "
-                cover_args = terms
-            sql = ("SELECT d.id, d.kind, d.title, snippet(fts, 1, '[', ']', ' ... ', 24), d.source, d.label, d.url, "
-                   "d.source_type, d.date, d.confidence, d.scope, d.last_verified, d.fact" + source
-                   + f" ORDER BY (d.title = ? COLLATE NOCASE) DESC, {covered}{_KIND_TIER}, bm25(fts, 4.0, 1.0), d.id"
-                   " LIMIT ? OFFSET ?")
-            rows = self.db.execute(sql, [*args, query.strip(), *cover_args, limit, offset]).fetchall()
+            if qv is None:
+                rows, total, matched_terms, *_ = self._bm25(terms, query, kind, scope, limit, limit, offset)
+            else:
+                rows, total, matched_terms = self._hybrid(terms, query, kind, scope, limit, offset, qv)
         return {"results": [served_fact({"id": r[0], "kind": r[1], "title": r[2], "snippet": r[3], "source": r[4],
                                          "label": r[5], "url": r[6], "source_type": r[7], "date": r[8],
                                          "confidence": r[9], "scope": r[10], "last_verified": r[11]}, r[12])
                             for r in rows],
                 "total": total, "matched_terms": matched_terms}
+
+    _COLS = ("d.id, d.kind, d.title, {snippet}, d.source, d.label, d.url, d.source_type, d.date, d.confidence, "
+             "d.scope, d.last_verified, d.fact")
+
+    def _bm25(self, terms: list[str], query: str, kind: str | None, scope: str | None, page: int, n: int,
+              offset: int) -> tuple[list[tuple], int, str, str, list]:
+        """(n rows from offset, total, matched_terms, the match's SQL and its arguments) in bm25's order; `page`
+        decides the set (search_page)."""
+        source = " FROM fts JOIN docs d ON d.rowid = fts.rowid WHERE fts MATCH ?"
+        args: list = [" ".join(terms)]
+        if kind:
+            source += " AND d.kind = ?"
+            args.append(kind)
+        if scope:
+            source += " AND d.scope = ?"
+            args.append(scope)
+        count = "SELECT COUNT(*)" + source
+        total = self.db.execute(count, args).fetchone()[0]
+        matched_terms = "all"
+        covered, cover_args = "", []
+        if total < page and len(terms) > 1:
+            matched_terms = "all_then_some" if total else "any"
+            args[0] = " OR ".join(terms)
+            total = self.db.execute(count, args).fetchone()[0]
+            # How many of the query's words a row has: each term's matches are computed once by SQLite.
+            covered = "(" + " + ".join(["(d.rowid IN (SELECT rowid FROM fts WHERE fts MATCH ?))"] * len(terms))
+            covered += ") DESC, "
+            cover_args = terms
+        sql = ("SELECT " + self._COLS.format(snippet="snippet(fts, 1, '[', ']', ' ... ', 24)") + source
+               + f" ORDER BY (d.title = ? COLLATE NOCASE) DESC, {covered}{_KIND_TIER}, bm25(fts, 4.0, 1.0), d.id"
+               " LIMIT ? OFFSET ?")
+        rows = self.db.execute(sql, [*args, query.strip(), *cover_args, n, offset]).fetchall()
+        return rows, total, matched_terms, source, args
+
+    def _hybrid(self, terms: list[str], query: str, kind: str | None, scope: str | None, limit: int, offset: int,
+                qv) -> tuple[list[tuple], int, str]:
+        bm, total, matched_terms, source, args = self._bm25(terms, query, kind, scope, limit, FUSE_WINDOW, 0)
+        ids, mat, _ = self.vec
+        near = []
+        for i in (-(mat @ qv)).argsort(kind="stable")[:FUSE_WINDOW * 4 if kind or scope else FUSE_WINDOW]:
+            near.append(ids[int(i)])
+        if kind or scope:  # the closest of those the filters keep
+            marks = ",".join("?" * len(near))
+            keep = {r[0] for r in self.db.execute(
+                f"SELECT id FROM docs WHERE id IN ({marks})" + (" AND kind = ?" if kind else "")
+                + (" AND scope = ?" if scope else ""), [*near, *([kind] if kind else []), *([scope] if scope else [])])}
+            near = [i for i in near if i in keep]
+        near = near[:FUSE_WINDOW]
+        score: dict[str, float] = {}
+        for ranked in ([r[0] for r in bm], near):
+            for rank, i in enumerate(ranked):
+                score[i] = score.get(i, 0.0) + 1.0 / (RRF_K + rank)
+        rows = {r[0]: r for r in bm}
+        extra = [i for i in near if i not in rows]
+        if extra:
+            marks = ",".join("?" * len(extra))
+            # Rows the words matched beyond bm25's window are counted in `total` already.
+            matched = {r[0] for r in self.db.execute(f"SELECT d.id{source} AND d.id IN ({marks})", [*args, *extra])}
+            total += sum(1 for i in extra if i not in matched)
+            for r in self.db.execute("SELECT " + self._COLS.format(snippet="substr(d.body, 1, 200)")
+                                     + f" FROM docs d WHERE d.id IN ({marks})", extra):
+                rows[r[0]] = r
+        want = query.strip().lower()
+        fused = sorted(score, key=lambda i: ((rows[i][2] or "").lower() != want, _tier(rows[i][1]), -score[i], i))
+        page = [rows[i] for i in fused[offset:offset + limit]]
+        if len(page) < limit and total > len(fused):  # past the window: bm25's order, less what the window showed
+            skip, seen = max(0, offset - len(fused)), set(fused)
+            more, *_ = self._bm25(terms, query, kind, scope, limit, skip + limit + len(extra), FUSE_WINDOW)
+            page += [r for r in more if r[0] not in seen][skip:skip + limit - len(page)]
+        return page, total, matched_terms
+
+    def attach_vectors(self, enc, stored: tuple[list[str], object] | None) -> int:
+        """The embedded documents' vectors (embed.read_vectors), matched by the text embedded: a document whose
+        text has no stored vector is ranked by bm25 alone. Returns how many documents have one."""
+        if enc is None or not stored:
+            return 0
+        from . import embed
+
+        keys, mat = stored
+        at = {k: i for i, k in enumerate(keys)}
+        ids, rows = [], []
+        with self.lock:
+            marks = ",".join("?" * len(UNEMBEDDED_KINDS))
+            for i, title, body in self.db.execute(f"SELECT id, title, body FROM docs WHERE kind NOT IN ({marks}) "
+                                                  "ORDER BY id", UNEMBEDDED_KINDS):
+                j = at.get(embed.key_of(embed.text_of({"title": title, "body": body})))
+                if j is not None:
+                    ids.append(i)
+                    rows.append(j)
+        if ids:
+            self.vec = (ids, mat[rows], enc)
+        return len(ids)
 
     def get(self, ids: list[str], cap: int = 4000) -> list[dict]:
         out = []
@@ -916,4 +1004,12 @@ def build(env: dict | None = None, game: GameTables | None = None) -> KB:
     levels = zone_levels(docs)
     gdocs = [{**d, "body": d["body"] + levels[d["id"][5:]]} if d.get("kind") == "zone" and d["id"][5:] in levels
              else d for d in gdocs]
-    return KB(docs + gdocs, meta)
+    index = KB(docs + gdocs, meta)
+    # kb_search's vector half: the model where KB_EMBED_MODEL_DIR has it (the image), the vectors the KB
+    # rebuild stored (tools/kb/embed.py). Without either, bm25 alone.
+    from . import embed
+
+    enc = embed.encoder(env)
+    if enc is not None and (p := data_file(embed.VECTORS)) is not None:
+        meta["embedded"] = index.attach_vectors(enc, embed.read_vectors(p))
+    return index

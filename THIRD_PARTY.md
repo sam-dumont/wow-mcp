@@ -17,6 +17,7 @@ wow-stats is GPL-3.0-only (`LICENSE`). It ships these parts made by others.
 | [Polestar's Codex drop rows](https://github.com/fitzforge/polestar) (release zip at `tools/polestar-tag`, `Polestar_Codex/Items*.lua`, `Npcs*.lua`; data notice `Polestar_Codex/LICENSE-DATA.txt`) | For each item ForeverDB.net saw drop from a boss: the creatures the Codex says drop it in that instance, with its rate and provenance letters (Polestar's recordings on Forever, the Forever client, Questie, pfQuest, web databases), to check ForeverDB's boss and rate; a disagreement is shown as uncertain with both sources | Polestar GPL-3.0-only; Blizzard game facts | `data/codex-drops.json` (`tools/codex_drops/export.py`), `wowstats/gear.py` |
 | [WoWSims Exporter](https://github.com/wowsims/exporter) by General Wrex and the wowsims team (commit ce873f7d5aed) | How to read its saved talent string: each class's three trees of TraitDefinition IDs in the sim's order (`Flavors/Forever/Talents.lua`, `tools/wowsims_talents.py`); the shape of its SavedVariables, which the shipper reads | MIT (Copyright (c) 2022 General Wrex), notice below | `data/wowsims-talents.json`, `wowstats/wowsims.py`, `shipper/wow_stats.py` (`wowsims_saves`) |
 | [WoWSims Forever](https://github.com/wowsims/forever) by the wowsims team (commit in `tools/item_effects/wowsims-forever-commit`) | The positional talent IDs for all nine classes, checked against the exporter. What each item's proc or on-use effect is worth: `tools/item_effects/export.py` runs the simulator (built from source, never shipped) with each item and with an effectless twin, per spec at level 60, with its own presets and defaults; also its database's proc chances, internal cooldowns and buff durations. The test harness it adds to a checkout (`tools/item_effects/harness/`) is ours | MIT (Copyright (c) 2022 wowsims team), notice below | `data/item-effects.json` |
+| [BAAI/bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) by BAAI (FlagEmbedding), revision 5c38ec7c405e | kb_search's vector half: the model's ONNX export and tokenizer, fetched at the pinned revision and SHA-256s (`wowstats/analysis/embed.py`) into the image, and the vectors it gives the KB's documents | MIT (Copyright (c) 2022 staoxiao), notice below | `data/kb-embeddings.bin` (`tools/kb/embed.py`); the image's `/app/models/bge-small-en-v1.5` |
 | Forever client tables ItemEffect, ItemXItemEffect, SpellEffect, SpellMisc, SpellDuration, SpellAuraOptions via wago.tools (CSV exports at the build of `data/game-items.json`), with the maintainer's own client's hotfix cache for the same rows (`tools/item_effects/export.py`) | Which items have a proc or on-use effect, and for the ones priced with arithmetic their amount, duration, cooldown and proc chance | Game data © Blizzard Entertainment, used as facts | `data/item-effects.json` (`facts`) |
 | [WoWSims SoD](https://github.com/wowsims/sod) by the wowsims team (commit 0e3f6eff5fa3) | The client's spell crit per intellect by level and base spell crit, priest column (`assets/db_inputs/basestats/chancetospellcrit.txt`, `chancetospellcritbase.txt`), stored as inputs of the levelling model (`tools/level_weights/export.py`) | MIT (Copyright (c) 2024 wowsims team), notice below | `data/level-weights.json` |
 | Forever client tables SpellEffect, SpellLevels, SpellMisc, SpellDuration, SpellCastTimes, SpellCooldowns, SpellPower, TraitDefinitionEffectPoints, CurvePoint, ItemSparse, ItemEffect, ItemXItemEffect via wago.tools (CSV exports at build 1.60.1.71139: `tools/level_weights/export.py`) | The levelling model's spells (damage, coefficients, ticks, casts, cooldowns, mana), talent ranks, and vendor water and food regeneration | Game data © Blizzard Entertainment, used as facts | `data/level-weights.json` |
@@ -265,6 +266,35 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## bge-small-en-v1.5
+
+The model's card (https://huggingface.co/BAAI/bge-small-en-v1.5) licenses it under MIT; FlagEmbedding's
+licence (https://github.com/FlagOpen/FlagEmbedding) reads:
+
+```
+MIT License
+
+Copyright (c) 2022 staoxiao
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## WoWDBDefs
 

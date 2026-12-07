@@ -1,0 +1,367 @@
+{
+ "about": "kb_search hybrid recall (tests/test_kb_hybrid.py): the demo-validation questions of 2026-12-07 and the KB rows that answer them; the exam set is tools/answer_review/kb_recall.yaml.",
+ "facts": [
+  {
+   "id": "D01",
+   "q": "raid size and boss count",
+   "rows": [
+    "dungeons:KB-04:1",
+    "dungeons:KB-04:2"
+   ]
+  },
+  {
+   "id": "D02",
+   "q": "which raid needs an attunement",
+   "rows": [
+    "dungeons:KB-04:2",
+    "static-rule:raid.onyxia.attunement"
+   ]
+  },
+  {
+   "id": "D03",
+   "q": "where do natural flasks work",
+   "rows": [
+    "static-rule:consumables.natural_flasks_zone_lock",
+    "raids-endgame:KB-04:10",
+    "raids-endgame:KB-14:9"
+   ]
+  },
+  {
+   "id": "D04",
+   "q": "dual spec cost and level",
+   "rows": [
+    "static-rule:econ.dual_spec",
+    "economy-professions:ECO-02:9",
+    "classes:paladin:24"
+   ]
+  },
+  {
+   "id": "D05",
+   "q": "mining skill for heavy thorium",
+   "rows": [
+    "static-rule:gather.mining.node_skill",
+    "economy-professions:PRF-01:1"
+   ]
+  },
+  {
+   "id": "D06",
+   "q": "battleground minimum levels",
+   "rows": [
+    "static-rule:bg.entry_levels"
+   ]
+  },
+  {
+   "id": "D07",
+   "q": "does battle shout affect raid",
+   "rows": [
+    "classes:warrior:18",
+    "raids-endgame:KB-02:15"
+   ]
+  },
+  {
+   "id": "D08",
+   "q": "epic mount price",
+   "rows": [
+    "economy-professions:ECO-02:4",
+    "static-rule:econ.riding.journeyman"
+   ]
+  },
+  {
+   "id": "D09",
+   "q": "shadowfang keep horde quests",
+   "rows": [
+    "dungeons:KB-23:4"
+   ]
+  },
+  {
+   "id": "D10",
+   "q": "shadowfang keep level range",
+   "rows": [
+    "static-rule:dungeon.shadowfang_keep",
+    "static-rule:dungeon.classic_lfg_ranges"
+   ]
+  },
+  {
+   "id": "D11",
+   "q": "city of dalaran minimum level",
+   "rows": [
+    "static-rule:dungeons.min_entry_level",
+    "static-rule:dungeon.forever_new",
+    "static-rule:dungeon.city_of_dalaran",
+    "meta-2026-11-23:guides-44",
+    "static-rule:dungeons.new_official_ranges"
+   ]
+  },
+  {
+   "id": "D12",
+   "q": "what disenchants into soul dust",
+   "rows": [
+    "static-rule:econ.disenchant.green",
+    "economy-professions:ECO-06:3"
+   ]
+  },
+  {
+   "id": "D13",
+   "q": "when does shaman get stormstrike",
+   "rows": [
+    "classes:shaman:1",
+    "classes:shaman:4"
+   ]
+  },
+  {
+   "id": "D14",
+   "q": "enhancement shaman quest weapon",
+   "rows": [
+    "classes:shaman:20"
+   ]
+  },
+  {
+   "id": "D15",
+   "q": "razorfen kraul level range",
+   "rows": [
+    "static-rule:dungeon.razorfen_kraul",
+    "static-rule:dungeon.classic_lfg_ranges"
+   ]
+  },
+  {
+   "id": "D16",
+   "q": "expert profession training cost",
+   "rows": [
+    "static-rule:profession.training_cost",
+    "static-rule:professions.tiers",
+    "economy-professions:PRF-00:5"
+   ]
+  },
+  {
+   "id": "D17",
+   "q": "herbalism skill for kingsblood",
+   "rows": [
+    "static-rule:gather.herbalism.node_skill",
+    "economy-professions:PRF-02:1"
+   ]
+  },
+  {
+   "id": "D18",
+   "q": "how much is riding at 40",
+   "rows": [
+    "static-rule:riding.apprentice",
+    "static-rule:econ.riding.apprentice",
+    "economy-professions:ECO-02:2",
+    "game-rules:KB-12:12.2"
+   ]
+  },
+  {
+   "id": "D19",
+   "q": "reputation discount on mounts",
+   "rows": [
+    "static-rule:riding.city_discount",
+    "static-rule:econ.riding.apprentice",
+    "economy-professions:ECO-02:5"
+   ]
+  },
+  {
+   "id": "D20",
+   "q": "how do I earn honor",
+   "rows": [
+    "static-rule:honor.sources",
+    "pvp:KB-PVP-08:2"
+   ]
+  },
+  {
+   "id": "D21",
+   "q": "beast mastery talent order",
+   "rows": [
+    "classes:hunter:5",
+    "meta-2026-11-30:guides-74"
+   ]
+  },
+  {
+   "id": "D22",
+   "q": "dwarf gun bonus still exists",
+   "rows": [
+    "levelling:KB-C-HUN:12"
+   ]
+  },
+  {
+   "id": "D23",
+   "q": "skinning skill needed per mob",
+   "rows": [
+    "static-rule:gather.skinning.required_skill"
+   ]
+  },
+  {
+   "id": "D24",
+   "q": "onyxia attunement alliance quests",
+   "rows": [
+    "dungeons:KB-04:3"
+   ]
+  },
+  {
+   "id": "D25",
+   "q": "paladin two hand spec bonus",
+   "rows": [
+    "classes:paladin:7"
+   ]
+  },
+  {
+   "id": "D26",
+   "q": "ret paladin intellect to spell power",
+   "rows": [
+    "classes:paladin:7",
+    "levelling:KB-C-PAL:5"
+   ]
+  },
+  {
+   "id": "D27",
+   "q": "where to learn weaponsmithing",
+   "rows": [
+    "economy-professions:PRF-08:9"
+   ]
+  },
+  {
+   "id": "D28",
+   "q": "blackrock depths minimum level",
+   "rows": [
+    "static-rule:dungeons.min_entry_level",
+    "static-rule:dungeon.blackrock_depths",
+    "static-rule:dungeon.lbrs"
+   ]
+  },
+  {
+   "id": "D29",
+   "q": "when do druids get dire bear",
+   "rows": [
+    "classes:druid:11",
+    "static-rule:class.key_ability_levels"
+   ]
+  },
+  {
+   "id": "D30",
+   "q": "epic riding cost",
+   "rows": [
+    "static-rule:riding.journeyman",
+    "static-rule:econ.riding.journeyman",
+    "economy-professions:ECO-02:4"
+   ]
+  },
+  {
+   "id": "D31",
+   "q": "feral talent prerequisites",
+   "rows": [
+    "classes:druid:7"
+   ]
+  },
+  {
+   "id": "D32",
+   "q": "gnomeregan quest leather pants",
+   "rows": [
+    "dungeons:KB-26:8"
+   ]
+  },
+  {
+   "id": "D33",
+   "q": "marks for battleground win",
+   "rows": [
+    "pvp:KB-PVP-07:6"
+   ]
+  },
+  {
+   "id": "D34",
+   "q": "warsong gulch level brackets",
+   "rows": [
+    "pvp:KB-PVP-03:5",
+    "pvp:KB-PVP-02:14"
+   ]
+  },
+  {
+   "id": "D35",
+   "q": "frost mage leveling talents",
+   "rows": [
+    "levelling:KB-C-MAG:9"
+   ]
+  },
+  {
+   "id": "D36",
+   "q": "mage spells at level 20",
+   "rows": [
+    "classes:mage:8"
+   ]
+  },
+  {
+   "id": "D37",
+   "q": "early mage wand",
+   "rows": [
+    "levelling:KB-C-MAG:15"
+   ]
+  },
+  {
+   "id": "D38",
+   "q": "mooncloth cooldown length",
+   "rows": [
+    "meta-2026-11-26:mooncloth"
+   ]
+  },
+  {
+   "id": "D39",
+   "q": "dungeon lockout per hour",
+   "rows": [
+    "static-rule:instance.entries_per_hour",
+    "static-rule:instance.cap_per_hour",
+    "static-rule:instance.limit_per_hour",
+    "game-rules:KB-18:18.1"
+   ]
+  },
+  {
+   "id": "D40",
+   "q": "first dungeon level requirement",
+   "rows": [
+    "static-rule:dungeons.min_entry_level",
+    "static-rule:dungeon.ragefire_chasm",
+    "static-rule:dungeon.hall_of_thanes",
+    "dungeons:KB-10:2",
+    "static-rule:dungeon.forever_new",
+    "meta-2026-11-23:guides-44",
+    "static-rule:dungeons.new_official_ranges"
+   ]
+  },
+  {
+   "id": "D41",
+   "q": "skyborne speed racial",
+   "rows": [
+    "game-rules:KB-15:15.12",
+    "game-rules:KB-15:15.12.1"
+   ]
+  },
+  {
+   "id": "D42",
+   "q": "skyborne buffs in raids",
+   "rows": [
+    "raids-endgame:KB-02:11"
+   ]
+  },
+  {
+   "id": "D43",
+   "q": "wailing caverns level range",
+   "rows": [
+    "static-rule:dungeons.min_entry_level",
+    "static-rule:dungeon.wailing_caverns",
+    "static-rule:dungeon.classic_lfg_ranges"
+   ]
+  },
+  {
+   "id": "D44",
+   "q": "hall of thanes quests",
+   "rows": [
+    "dungeons:KB-10:8"
+   ]
+  },
+  {
+   "id": "D45",
+   "q": "best professions for rogue",
+   "rows": [
+    "class-meta:rogue:all:professions",
+    "static-rule:advice.profession_pairs"
+   ]
+  }
+ ]
+}

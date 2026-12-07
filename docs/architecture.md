@@ -289,8 +289,8 @@ dimensions, time grains and ratios in YAML, compiled to SQL through ibis and sql
 compiler runs here (no ibis backend, so no pandas or pyarrow in the image). The others looked
 at:
 
-- **dbt MetricFlow** (Apache-2.0): the reference design, but 0.214 caps Python at 3.14 and
-  the image runs 3.15. It also wants a dbt manifest and a time spine table.
+- **dbt MetricFlow** (Apache-2.0): the reference design, but 0.214 caps Python at 3.14 (the image's since
+  2026-12-07, for ONNX Runtime). It also wants a dbt manifest and a time spine table.
 - **Cube**: a Node server next to the app, heavier than the whole image.
 - **Malloy**: its own query language to learn, and the Python package was last released in
   September 2024.

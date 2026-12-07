@@ -250,7 +250,7 @@ jobs:
       - name: The release commit's tree
         if: needs.plan.outputs.mode == 'prepare'
         run: uv run --no-project python tools/release/release.py apply "$VERSION" >/dev/null
-      - run: uv sync --frozen --extra publish --extra mcp --extra analysis --extra analysis-openai --group browser
+      - run: uv sync --frozen --extra publish --extra mcp --extra analysis --extra analysis-openai --extra embeddings --group browser
       - name: Playwright version
         id: pw
         run: echo "version=$(uv run --frozen python -c 'import importlib.metadata as m; print(m.version("playwright"))')" >> "$GITHUB_OUTPUT"

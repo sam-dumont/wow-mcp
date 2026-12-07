@@ -48,7 +48,8 @@ SELF = "tests/test_public_scan.py"
 
 # Binary files with nothing to read as text.
 BINARY = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".webp", ".woff", ".woff2", ".ttf", ".otf", ".mp4", ".webm",
-          ".glb", ".blp", ".m2", ".skin", ".pdf"}
+          ".glb", ".blp", ".m2", ".skin", ".pdf",
+          ".bin"}  # .bin: kb_search's vectors (data/kb-embeddings.bin), hex keys and float16
 
 # --------------------------------------------------------------- allowlists
 
@@ -69,6 +70,8 @@ UPSTREAMS = {
     "gnu.org", "fsf.org", "creativecommons.org", "sil.org", "purl.org", "w3.org", "openjsf.org", "jquery.com",
     "opencollective.com", "tidelift.com", "patreon.com", "git-scm.com", "docker.com", "debian.org",
     "renovatebot.com", "dotenvx.com", "gofastmcp.com", "remotion.dev", "plausible.io",
+    # kb_search's pinned model files (wowstats/analysis/embed.py).
+    "huggingface.co",
     # THIRD_PARTY.md: the Ed25519 code the shipper's update check comes from (RFC 8032).
     "rfc-editor.org",
     # CODE_OF_CONDUCT.md adopts the Contributor Covenant by link.

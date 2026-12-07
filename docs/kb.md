@@ -359,6 +359,7 @@ uv run python tools/kb/rebuild.py run --polestar /tmp/polestar --check   # what 
 | quest-places | `data/quest-places.json.gz` | polestar, forever-db, client-build | yes |
 | gear-reference | `data/gear-reference.json` | polestar | yes |
 | kb-reference | `data/kb-reference.json.gz` | polestar, forever-db | yes |
+| kb-embeddings | `data/kb-embeddings.bin` | polestar, forever-db | yes |
 | class-reference | `data/class-reference.json` | polestar, client-build | yes |
 | spell-cooldowns | `data/spell-cooldowns.json` | client-build | yes |
 | trainers | `data/trainers-reference.json` | polestar | yes |
@@ -912,6 +913,34 @@ changed once all its sources were read in the run, so a cost-cap stop leaves
 it whole for the next day. Cost: `KB_REFRESH_MAX_USD` like the model pass;
 without the `ANTHROPIC_*` variables only the client step and quote
 re-checks run. `tests/test_kb_hunt.py` checks it on fixture tables and pages.
+
+### How kb_search ranks
+
+BM25 (SQLite FTS5) and a small embedding model, fused. The model is
+BAAI/bge-small-en-v1.5 (MIT, 384 dimensions): its own ONNX export on ONNX
+Runtime (CPU) and its Hugging Face tokenizer (`wowstats/analysis/embed.py`,
+which pins the revision and SHA-256s). ONNX Runtime has wheels up to CPython
+3.14, so the image runs 3.14; on 3.15 the `embeddings` extra skips it and
+kb_search is BM25. `tests/test_kb_hybrid.py` checks the encoder against
+sentence-transformers' run of the same revision on 200 texts
+(`tools/kb/embed_reference.py`): cosine 0.999 or more, the same token ids. Every
+document the KB loads is embedded except the rows that only name a thing
+(items, NPCs, quests, recipes, vendors, client-table rows:
+`kb.UNEMBEDDED_KINDS`), so a new kind of statement is covered as it lands.
+The vectors are computed once per KB rebuild (`tools/kb/embed.py`, the
+`kb-embeddings` export, daily) into `data/kb-embeddings.bin`, about 3 MB,
+keyed by the text embedded: a text already there keeps its vector and only
+new ones are embedded, so the file is the same bytes on any machine. A
+search embeds the query alone (about 2 ms) and fuses BM25's first 50 with the
+50 closest documents by reciprocal rank (k=60); the exact-title row first and
+the kind tier stay as they were. A document edited since the last rebuild,
+a `kind` filter on a name-only kind, or a server without the model
+(`KB_EMBED_MODEL_DIR` unset: anything but the image) gets BM25 alone.
+
+On the gold set of 2026-12-07 (the 43 in-KB facts of
+`tools/answer_review/kb_recall.yaml` and 45 demo-validation questions,
+`tests/data/kb_hybrid_gold.json`), recall@8 went from 69 to 76 of 88, with no
+fact lost; `tests/test_kb_hybrid.py` keeps hybrid at or above BM25.
 
 ### What the MCP sends
 

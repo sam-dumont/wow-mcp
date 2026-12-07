@@ -52,6 +52,13 @@ analysis = ["anthropic==2.14.0"]
 # analysis-openai: OpenAI's official SDK, for any OpenAI-compatible Chat
 # Completions endpoint (OpenAI, OpenRouter, Ollama, vLLM, LM Studio...).
 analysis-openai = ["openai==3.60.0"]
+# kb_search's vector half (wowstats/analysis/embed.py): bge-small-en-v1.5's
+# ONNX export on ONNX Runtime (CPU) and its Hugging Face tokenizer. ONNX
+# Runtime 1.32 has wheels for CPython 3.11 to 3.14 only, hence the marker:
+# on 3.15 the extra installs nothing that can't load and kb_search is BM25,
+# as it is without the extra or the model's files.
+embeddings = ["numpy>=2.3", "onnxruntime==1.32.0; python_version < '3.15'",
+              "tokenizers==0.23.3; python_version < '3.15'"]
 
 [project.scripts]
 wow-stats = "wowstats.cli:main"
@@ -114,6 +121,8 @@ packages = ["wowstats"]
 # notes written from open sources, each with its source; read by wowstats/analysis/kb.py.
 "data/kb-reference.json.gz" = "wowstats/data/kb-reference.json.gz"
 "data/kb" = "wowstats/data/kb"
+# kb_search's document vectors (bge-small-en-v1.5, MIT: tools/kb/embed.py), read by wowstats/analysis/kb.py.
+"data/kb-embeddings.bin" = "wowstats/data/kb-embeddings.bin"
 # Forever's quest names and instances (forever-db GPL-3.0, client tables as facts: docs/forever-reference.md),
 # read by wowstats/forever.py.
 "data/forever-reference.json" = "wowstats/data/forever-reference.json"

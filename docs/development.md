@@ -406,9 +406,9 @@ release.yml's skipped job `test` passed the gate before ci.yml's own
 - **Pins**: actions by commit SHA with the tag in a comment, base images by
   tag and digest on literal `FROM` lines (Dependabot doesn't follow
   `ARG`s), Python packages by `uv.lock` with hashes. The Python minor
-  (3.15) moves by hand, not with the weekly bumps.
+  (3.14; ONNX Runtime has no 3.15 wheel yet) moves by hand, not with the weekly bumps.
 - **The main image's base** is a Docker Hardened Image,
-  `dhi.io/python:3.15-debian13` (Apache 2.0, glibc for DuckDB's wheels, no
+  `dhi.io/python:3.14-debian13` (Apache 2.0, glibc for DuckDB's wheels, no
   shell, few known CVEs), built in its `-dev` variant. dhi.io takes no
   anonymous pulls: building it needs `docker login dhi.io` with a free
   Docker Hub account, locally and in CI (`DOCKERHUB_USERNAME` and

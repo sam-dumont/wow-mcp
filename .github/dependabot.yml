@@ -81,8 +81,8 @@ updates:
       docker-major:
         update-types: [major]
     ignore:
-      # 3.15 -> 3.16 is a decision (wheels, the test suite), not a weekly bump.
-      # The digests of 3.15-debian13 (dhi.io) and 3.15-slim-trixie still move.
+      # 3.14 -> 3.15 is a decision (ONNX Runtime's wheels, the test suite), not a weekly bump.
+      # The digests of 3.14-debian13 (dhi.io) and 3.14-slim-trixie still move.
       - dependency-name: python
         update-types: [version-update:semver-major, version-update:semver-minor]
       - dependency-name: library/python
