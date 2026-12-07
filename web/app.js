@@ -1760,22 +1760,26 @@ function craftStatus(sr) {
 // the client, Classic data, a clue) and its credit: the licence asks for the
 // link wherever the data shows (GPL-3.0 section 7(b)).
 const SOURCE_CREDIT = { text: 'Source: ForeverDB.net', url: 'https://foreverdb.net' };
+// Polestar's Codex (GPL-3.0-only, THIRD_PARTY.md) checks ForeverDB's drops: a
+// basis that names it links its project where the name stands, like the credit
+// above, rather than a second "Source:" beside the line.
+const CODEX_CREDIT = { text: 'Polestar\'s Codex', url: 'https://github.com/fitzforge/polestar' };
+const creditLink = (c, text) => h('a', { href: c.url, target: '_blank', rel: 'noopener noreferrer', referrerpolicy: 'no-referrer', text: text || c.text });
+const basisWords = (b) => String(b || '').split(CODEX_CREDIT.text).flatMap((part, i) => (i ? [creditLink(CODEX_CREDIT), part] : [part]));
 function basisEl(sr) {
   // A source that leads over ForeverDB.net's differing sighting (Polestar's
   // Codex boss, wowstats.gear codex_over) says its basis, and credits
   // ForeverDB.net for the sighting it names.
   if (sr.via !== 'foreverdb' && sr.observed?.length) {
-    return h('span', { class: 'sub basis' }, ` (${sr.basis}) · `,
-      h('a', { href: SOURCE_CREDIT.url, target: '_blank', rel: 'noopener noreferrer', referrerpolicy: 'no-referrer', text: SOURCE_CREDIT.text }));
+    return h('span', { class: 'sub basis' }, ' (', ...basisWords(sr.basis), ') · ', creditLink(SOURCE_CREDIT));
   }
   if (![sr.via, sr.placement, sr.plan?.learn?.via].includes('foreverdb')) {
     if (['polestar-recording', 'eg-link', 'reviewed-loot'].includes(sr.via) && !sr.placement) {
-      return h('span', { class: 'sub basis', text: ` (${sr.basis})` });
+      return h('span', { class: 'sub basis' }, ' (', ...basisWords(sr.basis), ')');
     }
     return null;
   }
-  return h('span', { class: 'sub basis' }, sr.basis ? ` (${sr.basis}) · ` : ' · ',
-    h('a', { href: SOURCE_CREDIT.url, target: '_blank', rel: 'noopener noreferrer', referrerpolicy: 'no-referrer', text: SOURCE_CREDIT.text }));
+  return h('span', { class: 'sub basis' }, ...(sr.basis ? [' (', ...basisWords(sr.basis), ') · '] : [' · ']), creditLink(SOURCE_CREDIT));
 }
 // A drop's chance, with the looted kills players measured it over.
 const chanceText = (sr) => (sr.chance_pct != null ? `, ${sr.chance_pct}%${sr.kills ? ` over ${sr.kills} kills` : ''}` : '');
