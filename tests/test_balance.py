@@ -212,6 +212,39 @@ def test_the_same_change_from_two_pages_is_one_record():
     assert balancechange.promote(doc, s) and len(doc["records"]) == 2
 
 
+def test_a_pass_repeating_hand_records_in_its_own_words_adds_nothing():
+    # 7 Dec 2026: the passes re-read the tuning post and the hotfix list and added 29 records the hand ones
+    # already said (another mechanic, a spec where the hand record has the class, one note of a grouped line,
+    # a hunter hotfix with no class, so for every class); the briefs no longer fit their budget.
+    threat = rec("threat", ["DRUID"], specs=["Feral Combat"], mechanic="other", day="2026-12-07",
+                 old="threat x1.75 Maul, x3.33 Lacerate, x3 Primal Bite",
+                 new="threat x1.2 Maul, x1.5/2.3 Lacerate, x2.1 Primal Bite")
+    absorb = rec("absorb", ["PALADIN"], mechanic="other", old="50% of", new="100% of", day="2026-12-07")
+    kick = rec("kick", ["HUNTER"], specs=["Survival"], mechanic="cooldowns", day="2026-12-04",
+               effect="Strider Kick is on the same cooldown as Aimed Shot and Multi-Shot.")
+    doc = {"records": [threat, absorb, kick]}
+
+    def passed(cls, mechanic, old, new, day, effect="A change.", topic="class-balance", spec=None):
+        s = statement(id=f"meta-2026-12-07:{mechanic}-{old}-{new}", topic=topic,
+                      **({"class": cls} if cls else {}), **({"spec": spec} if spec else {}))
+        s["balance"] = {"mechanic": mechanic, "modes": ["pve"], "levels": None, "old": old or None,
+                        "new": new or None, "effective": day, "effect": effect}
+        return balancechange.promote(doc, s)
+
+    assert not passed("DRUID", "other", "3x threat", "2.1x threat", "2026-12-07", spec="Feral")
+    assert not passed("PALADIN", "health", "50%", "100%", "2026-12-07", spec="Protection")
+    assert not passed(None, "cooldowns", "", "shares cooldown with Aimed Shot", "2026-12-04",
+                      effect="Using Strider Kick now locks out Aimed Shot.", topic="Hunter: Strider Kick")
+    assert len(doc["records"]) == 3
+    # A new number, another class or another day is its own change; a statement's topic gives its class.
+    assert passed("DRUID", "other", "3x threat", "2x threat", "2026-12-07")
+    assert passed("SHAMAN", "health", "50%", "100%", "2026-12-07")
+    assert passed(None, "pets", "", "about 25% less damage", "2026-12-04", topic="Hunter: Summon Hawk")
+    assert doc["records"][-1]["classes"] == ["HUNTER"]
+    assert passed(None, "enemy_damage", "", "+20%", "2026-12-07", topic="dungeons")
+    assert next(r for r in doc["records"] if r["new"] == "+20%")["classes"] == []
+
+
 def test_the_lifecycle_folds_a_balance_change_into_the_rules_in_force():
     s = statement(**{"class": "PRIEST"})
     balancechange.attach(s, proposal(), NOTES)
