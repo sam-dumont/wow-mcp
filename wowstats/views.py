@@ -491,6 +491,9 @@ class Views:
         # Auction House source read them once (price_rows).
         self._prices: tuple[float, list] | None = None
         self._prices_lock = threading.Lock()
+        # The last build's gear_inputs per character, with the events'
+        # write generation they were read at (build_scope, gear_inputs).
+        self._built_gear: tuple[int, dict] | None = None
 
     def expire(self) -> None:
         """Forget what the views kept a minute (the replay, the snapshots'
@@ -581,7 +584,9 @@ class Views:
         generation stays the one it read at. All of it is let go when the
         build ends: nothing stays held between builds (memory profile,
         2026-12-05: the scans read 26 times a build and kept at idle,
-        gear_inputs worked out again for each of the 50 gear variants)."""
+        gear_inputs worked out again for each of the 50 gear variants).
+        The gear inputs alone outlive it, until the next build or an upload
+        (gear_inputs): what a gear read the set doesn't serve starts from."""
         if _BUILD.get() is not None:  # already inside one: that build's
             yield
             return
@@ -591,6 +596,8 @@ class Views:
             yield
         finally:
             _BUILD.reset(tok)
+            for views, mine in hold.items():
+                views._built_gear = (mine["gen"], mine["gear"])
             hold.clear()
 
     def _hold(self) -> dict | None:
@@ -1274,10 +1281,22 @@ class Views:
         gear variant (spec, mode, PvP) and the planner score from the same
         inputs. A reuse records the reads of the first again
         (eventcache.computed), so each answer says the data it stands on.
-        Outside a build, worked out each time as before."""
+        Outside a build (a gear read the set doesn't serve: the MCP's `gear`
+        with a spec or a mode), the last build's, while no upload moved the
+        events since; the saved weights and PvP toggle read now. Before, each
+        such read worked them out again: 10 to 12 s on a real account's
+        first call after a build, the scans and the copy read cold (#615)."""
         hold = self._hold()
         if hold is None:
-            return self._gear_inputs(char)
+            built = self._built_gear
+            hit = built[1].get(char) if built and built[0] == generation_of(self.store) else None
+            if hit is None:
+                return self._gear_inputs(char)
+            eventcache.replay(hit[1])
+            gi = hit[0]
+            if not gi.get("available"):
+                return gi
+            return {**gi, "weights": self.settings.weights.get(char), "pvp": gearmode.pvp(self.settings.state, char)}
         hit = hold["gear"].get(char)
         if hit is None:
             hit = hold["gear"][char] = eventcache.computed(lambda: self._gear_inputs(char))

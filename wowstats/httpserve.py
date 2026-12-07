@@ -30,7 +30,21 @@ class Server(ThreadingHTTPServer):
 
     def __init__(self, *a, **k):
         self._slots = threading.BoundedSemaphore(self.MAX_CONNECTIONS)
+        self._open = 0  # requests being handled (server_close waits for them)
+        self._idle = threading.Condition()
         super().__init__(*a, **k)
+
+    def server_close(self):
+        """Closes the socket, then waits for the requests still being handled.
+        Their threads are daemons (a stuck client never holds the process),
+        so the standard close leaves them running: a test that closed its
+        server and ended while one was still in DuckDB had it unwound at
+        interpreter exit, and glibc aborted the run after its tests passed
+        (exit 134, "FATAL: exception not rethrown", #614). A client can hold
+        one for TIMEOUT at most."""
+        super().server_close()
+        with self._idle:
+            self._idle.wait_for(lambda: self._open == 0)
 
     def get_request(self):
         sock, addr = super().get_request()
@@ -41,14 +55,22 @@ class Server(ThreadingHTTPServer):
         if not self._slots.acquire(blocking=False):
             self.shutdown_request(request)  # full: closed now, not queued behind the slow ones
             return
+        with self._idle:
+            self._open += 1
         try:
             super().process_request(request, client_address)
         except BaseException:
-            self._slots.release()
+            self._done()
             raise
 
     def process_request_thread(self, request, client_address):
         try:
             super().process_request_thread(request, client_address)
         finally:
-            self._slots.release()
+            self._done()
+
+    def _done(self):
+        self._slots.release()
+        with self._idle:
+            self._open -= 1
+            self._idle.notify_all()

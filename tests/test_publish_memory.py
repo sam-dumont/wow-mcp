@@ -62,3 +62,22 @@ def test_a_pass_lets_go_of_the_planner_inputs_and_says_what_it_holds(tmp_path, m
     assert caches["plan._CACHE"]["entries"] == 0
     # Names only: nothing of the person in it.
     assert res["build"] not in json.dumps(lines[0]) and str(tmp_path) not in json.dumps(lines[0])
+
+
+def test_the_publisher_caps_malloc_arenas_unless_the_environment_does(monkeypatch):
+    """#540: the builds' threads each got a glibc arena that kept what was
+    freed in it. Two, as MALLOC_ARENA_MAX=2 on `ui`; the environment wins."""
+    from wowstats.analysis import budget
+
+    calls = []
+
+    class Libc:
+        def mallopt(self, param, value):
+            calls.append((param, value))
+            return 1
+
+    monkeypatch.setattr(budget, "_libc", lambda: Libc())
+    monkeypatch.delenv("MALLOC_ARENA_MAX", raising=False)
+    assert budget.cap_arenas(2) and calls == [(budget.M_ARENA_MAX, 2)]
+    monkeypatch.setenv("MALLOC_ARENA_MAX", "4")
+    assert not budget.cap_arenas(2) and len(calls) == 1

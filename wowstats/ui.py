@@ -1232,7 +1232,9 @@ class App:
         each one's analysis facts (when the analysis is on) and other tabs
         with the saved gear choice; then the gear
         page's other specs, modes and PvP toggles, the earlier news weeks
-        and the level snapshots. The builder takes one App after another,
+        and the level snapshots. Past the analysis copies' cap, the
+        characters go in groups of the cap, each group through all of it
+        before the next (_build_group): each copy built once (#615). The builder takes one App after another,
         the owner's first (ui.prebuilt_apps). /healthz says which stage
         is in (prebuilt.STAGES): a test waits for the one it reads."""
         out = {k: v for k, v in (keep or {}).items() if not (only and k.startswith(only))}
@@ -1289,74 +1291,103 @@ class App:
             first_mcp, other_mcp = self.mcp_requests(names) if full and self.mcp_context else ([], [])
             for tool, char in first_mcp:
                 ask(self.mcp_answer, tool, char)
+            # The characters in groups of as many analysis copies as stay open
+            # (copies.cap), every pass of a group before the next group: a
+            # pass over all of them evicted the first ones' copies before the
+            # next pass came back to them (the demo's 8 characters, 4 kept:
+            # 28 copies built in one build, #615). Each copy is built once.
+            from wowstats import missing
+            from wowstats.analysis import copies
+
+            size = max(1, copies.cap())
+            groups = [names[i:i + size] for i in range(0, len(names), size)] or [[]]
+            group_of = {missing.norm(n): i for i, g in enumerate(groups) for n in g}
+            mcp_of: list[list] = [[] for _ in groups]
+            for tool, char in other_mcp:
+                # The account's own (no character: the default's reads) with the default's group; the
+                # roster's characters the page doesn't show, last.
+                at = group_of.get(missing.norm(char or self.settings.default_char or ""), len(groups) - 1)
+                mcp_of[at if char else 0].append((tool, char))
             if self.mcp_only:
-                for tool, char in other_mcp:
-                    ask(self.mcp_answer, tool, char)
-                for name in names:
-                    if self.analysis_env.get("ANALYSIS_STATE_DIR"):
-                        ask(self.facts, name)
+                for i, group in enumerate(groups):
+                    for tool, char in mcp_of[i]:
+                        ask(self.mcp_answer, tool, char)
+                    for name in group:
+                        if self.analysis_env.get("ANALYSIS_STATE_DIR"):
+                            ask(self.facts, name)
                 return out
             if full:
                 ask(self.news, None)  # the page with no character: this week
-            timelines = {}
-            for name in names:  # each character's first tab
-                ask(self.api_char, name)
-                if full:
-                    for fn in (self.overview, self.fights, self.talents):
-                        ask(fn, name)
-                timelines[name] = ask(self.timeline, name) or {}
-                if full:
-                    for fn in (self.api_journal, self.news, self.plan):
-                        ask(fn, name)
-                else:
-                    ask(self.talents, name)
-            if full:
-                ask(self.prices)
-            if record is not None:
-                record.stage = "first tab"  # every character's (/healthz answers_stage)
-            for tool, char in other_mcp:
-                ask(self.mcp_answer, tool, char)
-            specs: dict = {}
-            for name in names:  # the other tabs, with the saved gear choice
-                if full:
-                    # The analysis' facts first: a run waits for them, a tab doesn't.
-                    if self.analysis_env.get("ANALYSIS_STATE_DIR"):
-                        ask(self.facts, name)
-                    for fn in (self.dungeons, self.loot, self.people, self.meta):
-                        ask(fn, name)
-                    g = ask(self.gear, name, None) or {}
-                    specs[name] = [None] + [sp["key"] for sp in ((g.get("spec") or {}).get("choices") or [])
-                                            if isinstance(sp, dict) and SPEC_RE.match(str(sp.get("key") or ""))]
-                    if self.model3d is not None:
-                        ask(self.model3d_answer, name)
-                else:
-                    for pvp in (False, True):  # the public doll's badges, under either saved toggle
-                        ask(self.standing_advice, name, pvp)
-            if record is not None:
-                record.stage = "default choices"  # every tab as it opens, saved choices: the variants next
-            for name in names:  # every other choice the page offers
-                if full:
-                    # Every spec, mode and PvP choice the gear page can pick.
-                    for spec in specs.get(name) or [None]:
-                        for mode in sorted(set(gearmod.MODE_NAMES.values())):
-                            for pvp in (False, True):
-                                ask(self.gear, name, spec, mode, pvp)
-                    # Each earlier week the digest offers a click to.
-                    for who in (None, name):
-                        for w in (ask(self.news, who) or {}).get("weeks") or []:
-                            if isinstance(w, dict) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(w.get("week"))):
-                                ask(self.news, who, w["week"])
-                for lv in timelines[name].get("levels") or []:
-                    if isinstance(lv, int) and 1 <= lv <= 60:
-                        ask(self.snapshot, name, lv)
-                        if full and self.model3d is not None:
-                            ask(self.model3d_answer, name, lv)
+            last = len(groups) - 1
+            for i, group in enumerate(groups):
+                self._build_group(ask, group, mcp_of[i], full, prices=i == 0,
+                                  record=record if i == last else None)
             return out
         finally:
             scope.close()
             self._building.answers = None
             if not only:
                 self.prebuilt.failed = failed
+
+    def _build_group(self, ask, names: list[str], mcp: list, full: bool, prices: bool, record) -> None:
+        """page_answers' passes over one group of characters, in the reader's
+        order: each one's first tab, then (`prices`) the price list, the
+        group's stored MCP reads, the other tabs with the saved gear choice,
+        then every other choice the page offers. `record`: the last group's
+        build record, whose stage (prebuilt.STAGES) moves with these passes."""
+        timelines = {}
+        for name in names:  # each character's first tab
+            ask(self.api_char, name)
+            if full:
+                for fn in (self.overview, self.fights, self.talents):
+                    ask(fn, name)
+            timelines[name] = ask(self.timeline, name) or {}
+            if full:
+                for fn in (self.api_journal, self.news, self.plan):
+                    ask(fn, name)
+            else:
+                ask(self.talents, name)
+        if full and prices:
+            ask(self.prices)
+        if record is not None:
+            record.stage = "first tab"  # every character's (/healthz answers_stage)
+        for tool, char in mcp:
+            ask(self.mcp_answer, tool, char)
+        specs: dict = {}
+        for name in names:  # the other tabs, with the saved gear choice
+            if full:
+                # The analysis' facts first: a run waits for them, a tab doesn't.
+                if self.analysis_env.get("ANALYSIS_STATE_DIR"):
+                    ask(self.facts, name)
+                for fn in (self.dungeons, self.loot, self.people, self.meta):
+                    ask(fn, name)
+                g = ask(self.gear, name, None) or {}
+                specs[name] = [None] + [sp["key"] for sp in ((g.get("spec") or {}).get("choices") or [])
+                                        if isinstance(sp, dict) and SPEC_RE.match(str(sp.get("key") or ""))]
+                if self.model3d is not None:
+                    ask(self.model3d_answer, name)
+            else:
+                for pvp in (False, True):  # the public doll's badges, under either saved toggle
+                    ask(self.standing_advice, name, pvp)
+        if record is not None:
+            record.stage = "default choices"  # every tab as it opens, saved choices: the variants next
+        for name in names:  # every other choice the page offers
+            if full:
+                # Every spec, mode and PvP choice the gear page can pick.
+                for spec in specs.get(name) or [None]:
+                    for mode in sorted(set(gearmod.MODE_NAMES.values())):
+                        for pvp in (False, True):
+                            ask(self.gear, name, spec, mode, pvp)
+                # Each earlier week the digest offers a click to.
+                for who in (None, name):
+                    for w in (ask(self.news, who) or {}).get("weeks") or []:
+                        if isinstance(w, dict) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(w.get("week"))):
+                            ask(self.news, who, w["week"])
+            for lv in timelines[name].get("levels") or []:
+                if isinstance(lv, int) and 1 <= lv <= 60:
+                    ask(self.snapshot, name, lv)
+                    if full and self.model3d is not None:
+                        ask(self.model3d_answer, name, lv)
 
     def _full_only(self) -> None:
         if self.view != "full":
