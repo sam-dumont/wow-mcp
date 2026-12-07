@@ -269,6 +269,7 @@ def reset() -> None:
 
     planmod._CACHE.clear()
     T._MISSING.clear()
+    T._HELD.clear()
     for w in list(drive._WS.values()):
         drive._close(w)
     drive._WS.clear()

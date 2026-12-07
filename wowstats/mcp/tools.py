@@ -1374,17 +1374,34 @@ def inventory_answer(held: dict | None, want: str = "", limit: int = 50, now: da
     return out
 
 
+# held_valued's answers, one per Views and character: worked out once per upload (the store's write
+# generation) and day (the prices' ages), then served from here. The market read under it costs seconds on a
+# real account (ahsource.latest over every scan row: 5.6 s of a warm inventory on 2026-12-07's dry run, 250k
+# price rows); `inventory` with a filter and every mount_goal after the build read this instead.
+_HELD: dict[tuple, tuple] = {}
+
+
 def held_valued(ctx: Ctx, char: str, upgrades=()) -> dict | None:
-    """The bags and bank valued at the character's prices (wowstats.holdings.held_value), with the crafting.Who
-    it used under `who`; None without a character sheet or a bags read."""
-    from wowstats import crafting, holdings
+    """The bags and bank valued at the character's prices (wowstats.holdings.held_value); None without a
+    character sheet or a bags read. Kept per upload and day (_HELD)."""
+    from wowstats import crafting, eventstore, holdings
     from wowstats.plan.facts import card_lookup
 
+    v = _views(ctx)
+    gen = eventstore.generation_of(ctx.store)
+    key, stamp = (id(v), char, tuple(sorted(upgrades))), (gen, datetime.now(UTC).date())
+    hit = _HELD.get(key)
+    if gen and hit and hit[0] == stamp:
+        return hit[1]
     g = _gear_inputs(ctx, char)
     if g["early"] or not g.get("held"):
-        return None
-    who = crafting.who_from(g["sheet"], g["held"], g["market"])
-    return {**holdings.held_value(g["held"], who, card_lookup(), upgrades), "who": who}
+        out = None
+    else:
+        who = crafting.who_from(g["sheet"], g["held"], g["market"])
+        out = holdings.held_value(g["held"], who, card_lookup(), upgrades)
+    if gen:
+        _HELD[key] = (stamp, out)
+    return out
 
 
 def t_inventory(ctx: Ctx, args: dict) -> dict:
