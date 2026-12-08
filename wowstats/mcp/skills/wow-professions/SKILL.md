@@ -49,7 +49,9 @@ guide and don't write SQL for it.
      `crate`, and `standing.path`, the way to the camp's standing (from 0 when it isn't recorded).
    - `favor_plan` (the Favor gear plan, also in next_moves and plan_session): give its `steps` in order as
      they are, then `gold_only` (every crate bought, its `buy` list) against `free_route` (what is held, the
-     rest gathered); both take the standing's `days`. Name what each pick has no price for.
+     rest gathered); the standing is `writs`: a count of Craftsman's Writs and their gold, never days (each
+     writ once every 12 hours, different writs the same day), each writ at its own NPC. Name what each pick has no
+     price for.
    - `trainer_ranks`: the next rank to train, its cost and the trainers (with their `wowhead` links).
    - `crafted_gear`: the gear the skill opens, best gain first, craft or buy.
 3. For resale, profitable skill-ups or recovering material costs, call `professions` with

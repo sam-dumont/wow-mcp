@@ -36,7 +36,8 @@ def test_one_pattern_a_slot_ordered_by_standing_then_gain_per_favor():
     assert [m["standing"] for m in p["milestones"]] == ["Friendly", "Honored"]
     # From 0: Honored is 3,000 + 6,000; the first crate gives 2,000 of it, the writs the rest.
     assert p["rep_to_go"] == 9000 and p["first_crate"]["rep"] == 2000 and p["writs"]["rep"] == 7000
-    assert p["writs"]["days_fast"] == 18 and p["writs"]["days_slow"] == 94
+    # 7,000 rep of writs: 35 if all Artisan (200) to 94 if all Journeyman (75); no days (no daily cap).
+    assert p["writs"]["count_min"] == 35 and p["writs"]["count"] == 94 and p["writs"]["daily_cap"] is None
 
 
 def test_a_pattern_above_the_skill_or_already_known_is_no_purchase():
@@ -76,13 +77,29 @@ def test_the_tool_brief_stays_within_its_budget():
     assert b["steps"] and b["gold_only"]["buy"] and b["free_route"]["why"]
 
 
-def test_the_days_are_one_figure_with_what_honored_would_add_and_missing_prices_are_named():
-    """Owner, 2026-12-08: "≈3 days to Friendly · +N if the staff needs Honored", the writ amounts said to be the
-    guides'; and "no price: A, B…" in place of a count."""
+def test_the_writs_are_a_count_and_their_gold_never_days_and_missing_prices_are_named():
+    """Owner, measured in game 2026-12-08: each specific writ once every 12 hours, many different writs the same day, so
+    the standing is a count of writs, their gold (writ + item on the house) and travel, never days. A writ's
+    rank isn't in the data: the count is a range. And "no price: A, B…" in place of a count."""
     p = favorplan.plan([UPS[0], UPS[3]], who())
-    # From 0: Friendly is 3,000 (2,000 from the first crate, 1,000 from 400 a day of writs: 3 days); Honored
-    # 9,000 (7,000 of writs: 18 days), so 15 more if the staff's 120-Favor tier asks Honored.
-    assert p["days_text"].startswith("≈3 days to Friendly · +15 if item 249453 needs Honored (guide figures")
+    # From 0: Friendly is 3,000 (2,000 from the first crate, 1,000 of writs: 5 Artisan to 14 Journeyman);
+    # Honored 9,000 (7,000 of writs: 35 to 94), so 30-80 more if the staff's 120-Favor tier asks Honored.
+    assert p["writs_text"].startswith("5-14 writs to Friendly · +30-80 if item 249453 needs Honored (75-200 rep "
+                                      "each by rank; a writ's rank isn't in the data; no writ with its item priced")
+    assert "day" not in p["writs_text"] and not any("a day" in s for s in p["steps"])
     assert favorplan.no_price(list("ABCDEF")) == "no price: A, B, C, D +2 more"
     assert favorplan.no_price(["A"]) == "no price: A"
     assert any("no price: " in s for s in p["steps"])
+
+
+def test_the_writs_cost_the_cheapest_writs_and_their_items_on_the_house():
+    """Two writs listed with their items priced: the plan's 14 writs take both, cheapest first, and say how many
+    more aren't listed; a writ whose item has no price is left out."""
+    (w1, _, i1), (w2, _, i2), (w3, _, _) = [x for x in favorplan._writ_items() if x[2]][:3]
+    prices = {w1: {"price_copper": 500}, i1: {"price_copper": 1000}, w2: {"price_copper": 100},
+              i2: {"price_copper": 200}, w3: {"price_copper": 1}}
+    p = favorplan.plan([UPS[0]], who(prices=prices))
+    ah = p["writs"]["ah"]
+    assert ah["writs"] == 2 and ah["short"] == 12 and ah["copper"] == 1800
+    assert [o["writ_item"] for o in ah["cheapest"]] == [w2, w1]
+    assert "cheapest 2 on your auction house ~18s (writ + item), 12 more not listed" in p["writs_text"]
