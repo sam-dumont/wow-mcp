@@ -93,8 +93,7 @@ def recorded(state, build=None, page=None, polestar=None):
         if p["kind"] == "page":
             pages[p["url"]] = page or b"unused"
         else:
-            n, last = p["known"].split(" posts, last ")
-            pages[p["url"]] = json.dumps({"posts_count": int(n), "last_posted_at": last}).encode()
+            pages[p["url"]] = topic_as_known(p["known"])
     rel = {state["polestar"]["repo"]: polestar or state["polestar"]["known"]}
     rel |= {a["repo"]: a["known"] for a in state["addons"] if a.get("repo")}
     return Fetch(pages), GH(rel)
@@ -381,6 +380,16 @@ POSTS = ["Mage frost nova radius is now 10 yards. " * 8, "Hunter pets gain loyal
          "Warrior charge no longer roots in dungeons. " * 8]
 
 
+def topic_as_known(known: str) -> bytes:
+    """A thread's topic JSON at its recorded version: "N posts, last X" (a post count), or "N posts, staff"
+    (its highest staff post, web.official_version from tracked_posts)."""
+    if known.endswith(" posts, staff"):
+        return json.dumps({"posts_count": 1, "last_posted_at": "x",
+                           "tracked_posts": [{"post_number": int(known.split(" ")[0])}]}).encode()
+    n, last = known.split(" posts, last ")
+    return json.dumps({"posts_count": int(n), "last_posted_at": last}).encode()
+
+
 def all_pages(state, page: bytes | None = None):
     return {p["url"]: page or PAGE.encode() if p["kind"] == "page" else forum(POSTS) for p in state["official"]}
 
@@ -482,8 +491,7 @@ def test_a_changed_page_makes_exactly_its_call(state):
     fetch = Fetch(all_pages(state, page=b"<article>" + b"A new hotfix about mounts. " * 20 + b"</article>"))
     for p in state["official"]:
         if p["kind"] == "discourse":
-            n, last = p["known"].split(" posts, last ")
-            fetch.pages[p["url"]] = json.dumps({"posts_count": int(n), "last_posted_at": last}).encode()
+            fetch.pages[p["url"]] = topic_as_known(p["known"])
     client = Client({"statements": []})
     changed, out = review(state, fetch, client)
     assert changed == ["hotfixes"] and out["read"] == ["hotfixes"]

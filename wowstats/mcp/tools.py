@@ -2416,6 +2416,14 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
             out = {**out, "rules_in_force": block}
     elif unnamed is not None and isinstance(out, dict):
         out = {**out, "rules_in_force": unnamed}
+    # What Blizzard's posts changed about the quests, items, vendors and professions the advice names (the 7 Dec
+    # 2026 hotfixes: a pattern back on Mishta's list, a quest item dropping for the whole party).
+    if name in RULES_TOOLS and isinstance(out, dict) and "official_changes" not in out:
+        from wowstats import kbrows
+
+        changes = kbrows.official_for(kbrows.answer_subjects(out))
+        if changes is not None:
+            out = {**out, "official_changes": changes}
     if world is not None:  # first: an answer too long for a client is truncated at its end, never the block
         out = {"state": world, **out}
     if name in KB_TEXT_TOOLS and isinstance(out, dict):

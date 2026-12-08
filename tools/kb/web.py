@@ -116,11 +116,27 @@ def official_version(kind: str, body: bytes) -> str | None:
     if kind == "discourse":
         try:
             d = json.loads(body)
+            staff = staff_numbers(d)
+            # A thread whose JSON lists its staff posts moves with them only: the players' replies under a
+            # blue post don't make it changed (a topic's posts_count can also sit below its post numbers:
+            # 7 posts, a staff reply at 537).
+            if staff:
+                return f"{staff[-1]} posts, staff"
             return f"{int(d['posts_count'])} posts, last {d['last_posted_at']}"
-        except (ValueError, KeyError, TypeError):
+        except (ValueError, KeyError, TypeError, AttributeError):
             return None
     text = text_of(body)
     return digest(text) if len(text) > 200 else None
+
+
+def staff_numbers(topic: dict) -> list[int] | None:
+    """A topic's staff post numbers, sorted, from Discourse's `tracked_posts` (the posts of the forum's
+    tracked groups: Blizzard staff); None when the topic JSON doesn't list them."""
+    tracked = topic.get("tracked_posts") if isinstance(topic, dict) else None
+    if not isinstance(tracked, list):
+        return None
+    return sorted({int(t["post_number"]) for t in tracked
+                   if isinstance(t, dict) and isinstance(t.get("post_number"), int) and t["post_number"] > 0})
 
 
 def staff_text(post: dict) -> str:

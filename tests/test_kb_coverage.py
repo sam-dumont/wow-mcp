@@ -1,0 +1,178 @@
+"""Every line of an official post ends in a row, a mapping or a reasoned refusal (tools/kb/coverage.py), the
+watch follows every Forever thread a Blizzard poster writes in (tools/kb/watch.py), and the 7 Dec 2026
+hotfixes reach the answers that name what they changed."""
+
+import json
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools" / "kb"))
+
+import allowed  # noqa: E402
+import coverage  # noqa: E402
+import gates  # noqa: E402
+import refresh  # noqa: E402
+import watch  # noqa: E402
+
+import web  # noqa: E402
+
+FORUM = "https://us.forums.blizzard.com/en/wow"
+# The 7 Dec post's shape: a class under a list item, its lines in a nested list (made-up wording).
+COOKED = ("<p><strong>December 7, 2026</strong></p><p><strong>Classes</strong></p><ul>"
+          "<li><strong>Druid</strong><ul><li>Maul threat is now on a multiplier of 1.2 (was 1.75).</li>"
+          "<li>Lacerate weapon damage per stack increased to 20%.</li></ul></li></ul>"
+          "<p><strong>Dungeons</strong></p><ul><li>Boss loot now goes only to players present at the kill.</li>"
+          "<li><em>Developers’ notes: we will keep watching this closely.</em></li></ul>"
+          '<aside class="quote"><p>a player quoted here says many many words</p></aside>')
+
+
+class Fetch:
+    def __init__(self, pages):
+        self.pages, self.asked = pages, []
+
+    def get(self, url):
+        self.asked.append(url)
+        got = self.pages.get(url)
+        return (200, got if isinstance(got, bytes) else json.dumps(got).encode()) if got is not None else (503, b"")
+
+
+def test_a_post_splits_into_its_lines_headings_apart_and_quotes_left_out():
+    lines = coverage.lines_of(COOKED)
+    assert "Druid" in lines and "Maul threat is now on a multiplier of 1.2 (was 1.75)." in lines
+    assert not any("player quoted" in ln for ln in lines)
+    assert coverage.post_lines(lines) == [
+        "Maul threat is now on a multiplier of 1.2 (was 1.75).", "Lacerate weapon damage per stack increased to 20%.",
+        "Boss loot now goes only to players present at the kill.",
+        "Developers’ notes: we will keep watching this closely."]
+
+
+def _kb(tmp_path, posts):
+    kb = tmp_path / "kb"
+    (kb / "research").mkdir(parents=True)
+    (kb / "balance.json").write_text(json.dumps({"records": [
+        {"id": "balance:x:lacerate", "quote": "Lacerate weapon damage per stack increased"}]}))
+    (kb / "rules.json").write_text(json.dumps({"rules": {"bear.threat": {"statement": "s"}}}))
+    (kb / "coverage.json").write_text(json.dumps({"posts": posts}))
+    return kb
+
+
+def test_each_line_needs_a_quote_a_mapping_to_a_record_the_kb_holds_or_a_reason(tmp_path):
+    url = f"{FORUM}/t/1/2"
+    text = "\n".join(coverage.lines_of(COOKED))
+    kb = _kb(tmp_path, {url: {"lines": 4, "refused": [{"quote": "Developers’ notes: we will", "why": "commentary"}],
+                              "mapped": [{"quote": "Maul threat is now", "by": "rule:bear.threat"},
+                                         {"quote": "Boss loot now goes", "by": "balance:gone"}]}})
+    problems, table = coverage.check({url: text, f"{FORUM}/t/1/3": "x"}, kb)
+    by = {r["line"][:4]: r.get("by") or r.get("refused") for r in table[url]}
+    assert by == {"Maul": "rule:bear.threat", "Lace": "balance:x:lacerate", "Boss": None, "Deve": "commentary"}
+    assert any("t/1/3 was read but has no entry" in p for p in problems)
+    assert any("'balance:gone', which the KB doesn't hold" in p for p in problems)
+    assert any('"Boss loot now goes only' in p for p in problems)
+    md = coverage.markdown(table)
+    assert "**NONE**" in md and "3 of 4 lines accounted for" in md
+
+
+def test_the_coverage_file_keeps_short_quotes_never_the_post():
+    doc = {"posts": {}}
+    lines = coverage.lines_of(COOKED)
+    coverage.record(doc, "u", "2026-12-08", lines,
+                    [{"quote": "Developers’ notes: we will keep watching this closely.", "why": "commentary"},
+                     {"quote": "not on the post at all", "why": "x"}],
+                    [{"quote": "Maul threat is now on a multiplier of 1.2 (was 1.75).", "by": "rule:a"}])
+    e = doc["posts"]["u"]
+    assert e["lines"] == 4 and len(e["refused"]) == 1
+    assert all(len(r["quote"].split()) <= coverage.QUOTE_KEEP for r in e["refused"] + e["mapped"])
+
+
+def test_the_gate_reads_the_watched_threads_posts_only(tmp_path):
+    kb = _kb(tmp_path, {})
+    (kb / "watch.json").write_text(json.dumps({"official": [
+        {"key": "forum-7", "kind": "discourse", "url": f"{FORUM}/t/7.json", "page": f"{FORUM}/t/7", "known": ""}]}))
+    got = gates.watched_posts({f"{FORUM}/t/7/3": "a", f"{FORUM}/t/8/1": "b", "https://example.org/t/7/3": "c"}, kb)
+    assert got == [f"{FORUM}/t/7/3"]
+
+
+def test_refresh_reads_a_threads_tracked_staff_posts_and_their_lines():
+    topic = {"posts_count": 7, "last_posted_at": "z", "tracked_posts": [{"post_number": 1}, {"post_number": 537}],
+             "post_stream": {"posts": [{"post_number": 1, "staff": True, "cooked": "<p>old</p>"}]}}
+    fetch = Fetch({f"{FORUM}/posts/by_number/9/537.json": {"post_number": 537, "staff": True, "cooked": COOKED}})
+    lines: dict = {}
+    posts, failed = refresh.thread_posts(fetch, f"{FORUM}/t/9.json", json.dumps(topic).encode(), 7, lines)
+    assert failed == [] and list(posts) == [537] and lines[537][0] == "December 7, 2026"
+    assert web.official_version("discourse", json.dumps(topic).encode()) == "537 posts, staff"
+    assert refresh.read_posts("537 posts, staff") == 537
+
+
+def test_the_model_sees_known_lines_marked_and_its_skips_become_refusals_or_mappings():
+    lines = {20: coverage.lines_of(COOKED)}
+    text = refresh.post_text(lines, {coverage.norm("Lacerate weapon damage per stack"): "balance:x"})
+    assert "(known) Lacerate weapon damage" in text and "(known) Maul" not in text
+    doc = {"posts": {}}
+    refresh.post_coverage(lines, f"{FORUM}/t/1", "d", [], [], [
+        {"post_number": 20, "quote": "Maul threat is now", "known": "rule:a", "why": "known"},
+        {"post_number": 20, "quote": "Developers’ notes: we will", "known": "", "why": "commentary"}], {"rule:a"}, doc)
+    e = doc["posts"][f"{FORUM}/t/1/20"]
+    assert e["mapped"] == [{"quote": "Maul threat is now", "by": "rule:a"}]
+    assert e["refused"] == [{"quote": "Developers’ notes: we will", "why": "commentary"}]
+
+
+def _latest(*topics):
+    return {"topic_list": {"topics": list(topics)}}
+
+
+def test_the_watch_adds_every_thread_a_blue_posted_in_back_to_the_last_scan():
+    state = {"official": [{"key": "hotfixes-forum", "kind": "discourse", "url": f"{FORUM}/t/5.json"}],
+             "staff_threads": {"forum": FORUM, "category": "wow-forever/346", "max_pages": 5,
+                               "known": "2026-12-07T00:00:00Z"}}
+    pages = {
+        f"{FORUM}/c/wow-forever/346/l/latest.json?page=0": _latest(
+            {"id": 5, "first_tracked_post": {"post_number": 20}, "bumped_at": "2026-12-08T01:00:00Z"},
+            {"id": 6, "first_tracked_post": {"post_number": 1}, "bumped_at": "2026-12-08T00:00:00Z"},
+            {"id": 7, "bumped_at": "2026-12-07T23:00:00Z"}),
+        f"{FORUM}/c/wow-forever/346/l/latest.json?page=1": _latest(
+            {"id": 8, "first_tracked_post": {"post_number": 254}, "bumped_at": "2026-12-06T23:00:00Z"})}
+    fetch = Fetch(pages)
+    now = datetime(2026, 12, 8, 9, tzinfo=UTC)
+    assert watch.discover_staff_threads(state, fetch, now) == ["forum-6", "forum-8"]
+    assert state["official"][-1] == watch.thread_entry(FORUM, 8) and state["staff_threads"]["known"] == \
+        "2026-12-08T09:00:00Z"
+    assert not any("page=2" in u for u in fetch.asked)  # page 1 reached the last scan
+    # A page that fails keeps the last scan's time: tomorrow reads the window again.
+    state["staff_threads"]["known"] = "2026-12-01T00:00:00Z"
+    assert watch.discover_staff_threads(state, Fetch({}), now) == []
+    assert state["staff_threads"]["known"] == "2026-12-01T00:00:00Z"
+
+
+def test_the_merge_list_takes_a_new_staff_thread_and_nothing_else():
+    a = {"official": [{"key": "x", "kind": "page", "url": "u", "known": "1"}], "staff_threads": {"forum": FORUM}}
+    new = json.loads(json.dumps(a))
+    new["official"].append({**watch.thread_entry(FORUM, 2438971), "known": "537 posts, staff"})
+    path = "data/kb/watch.json"
+    assert allowed.json_problems(path, json.dumps(a), json.dumps(new)) == []
+    for bad in ({**watch.thread_entry(FORUM, 1), "url": "https://evil.example/t/1.json"},
+                {**watch.thread_entry(FORUM, 1), "extra": 1}, {**watch.thread_entry(FORUM, 1), "key": "x"}):
+        b = json.loads(json.dumps(a))
+        b["official"].append(bad)
+        assert allowed.json_problems(path, json.dumps(a), json.dumps(b)), bad
+    assert allowed.may_change("data/kb/coverage.json")
+
+
+def test_the_7_dec_fixes_reach_the_answers_that_name_their_subjects():
+    from wowstats import balance, kbrows
+
+    got = kbrows.official_for(kbrows.answer_subjects({"professions": [{"profession": "Tailoring"}]}))
+    assert any("Cenarion Herb Bag" in r[0] and "Mishta" in r[2] for r in got["rows"])
+    got = kbrows.official_for(kbrows.answer_subjects({"blocks": [{"quests": [{"quest_id": 4022}]}]}))
+    assert any("Black Dragonflight Molt" in r[0] for r in got["rows"])
+    assert kbrows.official_for(set()) is None
+    rules = balance.block("MAGE", None, 58, ("pve",))["rules"]
+    assert any("Bind-on-Pickup" in json.dumps(r) for r in rules)
+
+
+def test_every_mapping_of_the_audited_posts_names_a_record_the_kb_holds():
+    doc, ids = coverage.load(), coverage.kb_ids()
+    assert f"{FORUM}/t/2403040/20" in doc["posts"] and f"{FORUM}/t/2438971/1" in doc["posts"]
+    bad = [m["by"] for p in doc["posts"].values() for m in p.get("mapped") or [] if m["by"] not in ids]
+    assert bad == []
