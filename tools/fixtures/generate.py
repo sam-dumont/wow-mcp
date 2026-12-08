@@ -1781,7 +1781,7 @@ def ah_scans(p: Player, days: list[float], upgrade: int) -> None:
     day lists the table's lowest price of its range, the last its latest.
     A side with no scan of its own lists the other side's prices
     (demo-ah-prices.json `source.borrowed`)."""
-    from demo_prices import DEPTH_GEAR, DEPTH_MAT, SIDES
+    from tools.fixtures.demo_prices import DEPTH_GEAR, DEPTH_MAT, SIDES
 
     borrowed = AH_TABLE["source"].get("borrowed") or {}
     gear = {int(i) for i in json.loads((ROOT / "data" / "game-items.json").read_text())["items"]}
@@ -2238,7 +2238,7 @@ def build_demo(end_day: str | None = None) -> list[dict]:
 def demo_roster(end_day: str | None = None) -> list[dict]:
     """All nine characters. Nibbet remains the latest played, including on a
     fresh local install that has no DEFAULT_CHAR setting."""
-    import roster
+    from tools.fixtures import roster
 
     rows = build_demo(end_day)
     last = max(_epoch(r["_time"]) for r in rows if r["feed"] == "wow-character")
@@ -2321,7 +2321,7 @@ def bnet_series(rows: list[dict], now: float, days: int = 21, look: list[dict] |
 
 
 def demo_series(rows: list[dict], now: float, looks: dict[str, list[dict]] | None = None) -> list[dict]:
-    import roster
+    from tools.fixtures import roster
 
     priest = bnet_series([r for r in rows if r.get("char") == DEMO], now, look=(looks or {}).get(DEMO))
     return priest + roster.series(rows, now, looks)
