@@ -1,0 +1,69 @@
+# The driver, run by up.sh once the seeder has completed (tools/loadtest/drive.py).
+# It runs the repo's tools/loadtest at __REF__ on the server's image, fetched by
+# the `fetch` init container. Its log ends with report.md.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: wow-loadtest-drive
+  namespace: wow-loadtest
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: fetch
+          image: __IMAGE__
+          command: ["python", "-c"]
+          args:
+            - |
+              import io, os, tarfile, urllib.request
+              ref = os.environ["REF"]
+              data = urllib.request.urlopen(f"https://codeload.github.com/sam-dumont/wow-mcp/tar.gz/{ref}", timeout=120).read()
+              with tarfile.open(fileobj=io.BytesIO(data)) as t:
+                  members = []
+                  for m in t.getmembers():
+                      parts = m.name.split("/", 1)
+                      if len(parts) == 2 and parts[1]:
+                          m.name = parts[1]
+                          members.append(m)
+                  t.extractall("/work", members=members, filter="data")
+              print(f"fetched {ref}: {len(data) >> 20} MiB")
+          env: [{name: REF, value: "__REF__"}]
+          volumeMounts: [{name: work, mountPath: /work}]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            limits: {memory: 512Mi}
+      containers:
+        - name: drive
+          image: __IMAGE__
+          command: ["python", "/work/tools/loadtest/drive.py",
+                    "--mcp-url", "http://127.0.0.1:8090/mcp", "--issuer", "http://127.0.0.1:9000",
+                    "--map", "http://127.0.0.1:8090=http://wow-loadtest-ui:8090",
+                    "--map", "http://127.0.0.1:9000=http://wow-loadtest-ui:9000",
+                    "--sampler", "http://wow-loadtest-ui:9465",
+                    "--accounts", "__ACCOUNTS__", "--levels", "__LEVELS__", "--duration", "__DURATION__",
+                    "--limit-gib", "7", "--out", "/tmp/out", "--print-report"]
+          volumeMounts:
+            - {name: work, mountPath: /work}
+            - {name: tmp, mountPath: /tmp}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: "1", memory: 512Mi}
+            limits: {memory: 2Gi}
+      volumes:
+        - {name: work, emptyDir: {}}
+        - {name: tmp, emptyDir: {}}

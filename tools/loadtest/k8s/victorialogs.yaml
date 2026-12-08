@@ -1,0 +1,57 @@
+# A throwaway single-node VictoriaLogs for the load test: production keeps
+# the events in VictoriaLogs, and SQLite's read cost differs. Same image as
+# the compose kit (deploy/compose/compose.yaml). Data on an emptyDir: it
+# goes with the pod. The owner (tenant 0) and the made-up accounts
+# (tenants 1..n) share it, as VL_URL and FRIENDS_VL_URL.
+apiVersion: v1
+kind: Service
+metadata:
+  name: victorialogs
+  namespace: wow-loadtest
+spec:
+  selector:
+    app: victorialogs
+  ports:
+    - {name: http, port: 9428, targetPort: 9428}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: victorialogs
+  namespace: wow-loadtest
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: victorialogs}
+  template:
+    metadata:
+      labels: {app: victorialogs}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: victorialogs
+          image: docker.io/victoriametrics/victoria-logs:v1.55.0@sha256:7bec543b83cbff641e4b568c6f28d8e9cd779e4eab3add9f8806c32af23ea1e1
+          args: ["-storageDataPath=/data", "-retentionPeriod=100y", "-httpListenAddr=:9428"]
+          ports:
+            - {name: http, containerPort: 9428}
+          readinessProbe:
+            httpGet: {path: /health, port: 9428}
+            periodSeconds: 5
+          volumeMounts:
+            - {name: data, mountPath: /data}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {memory: 4Gi}
+      volumes:
+        - {name: data, emptyDir: {}}

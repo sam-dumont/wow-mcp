@@ -1,0 +1,66 @@
+# The seeder, run by up.sh once the server is ready: each made-up account is
+# provisioned and uploads its events through /ingest (tools/loadtest/seed.py).
+# It runs the repo's tools/loadtest at __REF__ on the server's image (its
+# Python and packages), fetched by the `fetch` init container.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: wow-loadtest-seed
+  namespace: wow-loadtest
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: fetch
+          image: __IMAGE__
+          command: ["python", "-c"]
+          args:
+            - |
+              import io, os, tarfile, urllib.request
+              ref = os.environ["REF"]
+              data = urllib.request.urlopen(f"https://codeload.github.com/sam-dumont/wow-mcp/tar.gz/{ref}", timeout=120).read()
+              with tarfile.open(fileobj=io.BytesIO(data)) as t:
+                  members = []
+                  for m in t.getmembers():
+                      parts = m.name.split("/", 1)
+                      if len(parts) == 2 and parts[1]:
+                          m.name = parts[1]
+                          members.append(m)
+                  t.extractall("/work", members=members, filter="data")
+              print(f"fetched {ref}: {len(data) >> 20} MiB")
+          env: [{name: REF, value: "__REF__"}]
+          volumeMounts: [{name: work, mountPath: /work}]
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            limits: {memory: 512Mi}
+      containers:
+        - name: seed
+          image: __IMAGE__
+          command: ["python", "/work/tools/loadtest/seed.py", "seed", "--ui", "http://wow-loadtest-ui:8080",
+                    "--host", "127.0.0.1:8080", "--proxy-secret-file", "/run/loadtest/proxy",
+                    "--accounts", "__ACCOUNTS__", "--alts", "1"]
+          volumeMounts:
+            - {name: work, mountPath: /work}
+            - {name: tmp, mountPath: /tmp}
+            - {name: auth, mountPath: /run/loadtest, readOnly: true}
+          securityContext: *locked
+          resources:
+            requests: {cpu: 500m, memory: 1Gi}
+            limits: {memory: 3Gi}
+      volumes:
+        - {name: work, emptyDir: {}}
+        - {name: tmp, emptyDir: {}}
+        - name: auth
+          secret: {secretName: wow-loadtest-auth, defaultMode: 0440}
