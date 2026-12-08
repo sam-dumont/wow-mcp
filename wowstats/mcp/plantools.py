@@ -155,7 +155,9 @@ def t_plan_session(ctx: T.Ctx, args: dict) -> dict:
             "blocks": [{"id": b["id"], "keys": sorted(k for k in e["facts"] if k.startswith(b["id"] + "."))}
                        for b in e.get("blocks") or []],
             "constraints": e.get("constraints"), "coming_up": _near_events(ctx, char),
+            **({"favor_plan": fp} if (fp := T.favor_plan(ctx, char)) else {}),
             "note": PLAN_NOTE + (COACH_NOTE if kept.get("coach") else "") + CITE
+                    + (T.FAVOR_PLAN_NOTE if fp else "")
                     + " coming_up: Forever events within 4 weeks that concern the character (news tool), with "
                       "their announced day; mention one when it changes what the session should do."}
 
