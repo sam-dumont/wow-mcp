@@ -60,9 +60,9 @@ kubectl delete namespace wow-loadtest
 ```
 
 `up.sh` makes test-only secrets in the namespace, the friends list for the
-accounts, the server (`k8s/server.yaml`: the ui with an emptyDir data dir,
-SQLite store, 7Gi memory limit; the identity provider and the sampler as
-sidecars), then runs `k8s/seed-job.yaml` and, once it completed,
+accounts, a throwaway VictoriaLogs (`k8s/victorialogs.yaml`), the
+server (`k8s/server.yaml`: production's image, resources and tuning env,
+state on an emptyDir; the identity provider and the sampler as sidecars), then runs `k8s/seed-job.yaml` and, once it completed,
 `k8s/drive-job.yaml`, whose log ends with the report. The pods fetch
 `tools/loadtest` from the repo at `REF` (default `main`), so the namespace
 needs egress to codeload.github.com. `ACCOUNTS`, `LEVELS` and `DURATION`

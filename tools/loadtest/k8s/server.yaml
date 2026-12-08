@@ -1,6 +1,8 @@
 # The server under test: `wow-stats ui` with the MCP, several people
-# (WOW_STATE_DIR + the friends list), the SQLite event store on an emptyDir.
-# Same image and memory limit as production's wow-ui-full; up.sh fills in
+# (WOW_STATE_DIR + the friends list), events in the namespace's throwaway
+# VictoriaLogs (victorialogs.yaml), state on an emptyDir at /var/lib/wow-stats.
+# Same image, resources and tuning env as production's wow-ui-full; no
+# analysis provider, no VictoriaMetrics; test-only auth. up.sh fills in
 # __IMAGE__ and __REF__.
 #
 # Beside it in the pod, as native sidecars (Kubernetes 1.29+), started
@@ -117,10 +119,15 @@ spec:
             - {name: OIDC_CLIENT_ID, value: wow-loadtest}
             - {name: OIDC_CLIENT_SECRET_FILE, value: /run/loadtest/oidc}
             - {name: MCP_SIGNING_KEY_FILE, value: /run/loadtest/signing}
-            - {name: MCP_STATE_DIR, value: /data/mcp}
-            - {name: WOW_STATE_DIR, value: /data/state}
-            - {name: ANALYSIS_STATE_DIR, value: /data/analysis}
-            - {name: EVENTS_STORE, value: "sqlite:/data/events"}
+            - {name: MCP_STATE_DIR, value: /var/lib/wow-stats/mcp}
+            - {name: WOW_STATE_DIR, value: /var/lib/wow-stats/state}
+            - {name: ANALYSIS_STATE_DIR, value: /var/lib/wow-stats/analysis}
+            - {name: VL_URL, value: "http://victorialogs:9428"}
+            - {name: FRIENDS_VL_URL, value: "http://victorialogs:9428"}
+            # Production's tuning.
+            - {name: INGEST_CONCURRENCY, value: "4"}
+            - {name: VL_CONCURRENCY, value: "2"}
+            - {name: MALLOC_ARENA_MAX, value: "2"}
             - {name: WOW_OWNER_SUB, value: loadtest-owner}
             - {name: WOW_OWNER_SLUG, value: ltowner}
             - {name: WOW_FRIENDS_FILE, value: /run/friends/friends.json}
@@ -130,16 +137,15 @@ spec:
             httpGet: {path: /healthz, port: 8080}
             periodSeconds: 5
           volumeMounts:
-            - {name: data, mountPath: /data}
+            - {name: data, mountPath: /var/lib/wow-stats}
             - {name: tmp, mountPath: /tmp}
             - {name: auth, mountPath: /run/loadtest, readOnly: true}
             - {name: friends, mountPath: /run/friends, readOnly: true}
           securityContext: *locked
           resources:
-            # Production wow-ui-full's memory limit (issue #680). CPU: no limit
-            # here; production's 7-day peaks reached 1.45 cores.
-            requests: {cpu: "1", memory: 2Gi}
-            limits: {memory: 7Gi}
+            # Production wow-ui-full's.
+            requests: {cpu: 250m, memory: 2Gi}
+            limits: {cpu: "2", memory: 7Gi}
       volumes:
         - {name: work, emptyDir: {}}
         - {name: data, emptyDir: {}}

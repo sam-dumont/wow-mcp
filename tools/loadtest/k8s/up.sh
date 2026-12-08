@@ -36,6 +36,8 @@ uv run python "$HERE/../seed.py" friends --accounts "$ACCOUNTS" > "${TMPDIR:-/tm
 kubectl -n "$NS" create configmap wow-loadtest-friends \
   --from-file=friends.json="${TMPDIR:-/tmp}/wow-loadtest-friends.json" --dry-run=client -o yaml | kubectl apply -f -
 
+kubectl apply -f "$HERE/victorialogs.yaml"
+kubectl -n "$NS" rollout status deployment/victorialogs --timeout=5m
 render "$HERE/server.yaml" | kubectl apply -f -
 kubectl -n "$NS" rollout status deployment/wow-loadtest-ui --timeout=15m
 
