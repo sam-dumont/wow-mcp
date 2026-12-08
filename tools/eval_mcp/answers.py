@@ -552,7 +552,12 @@ def probe_answer(t: Tools, q: dict):
     k = next((i for i, p in enumerate(ps) if "path" in p and "equals" not in p), None)
     if k is None:
         raise ValueError(f"{q['id']}: answer: probe, but no probe has a path")
-    got = P.value(P.run(t.raw, ps[: k + 1])[-1])
+    last = P.run(t.raw, ps[: k + 1])[-1]
+    # A failed call says its own error, never "no 'meta'" on nothing (main's run on ec619a3b).
+    if last["error"] or not isinstance(last["data"], dict):
+        what = "an error" if last["error"] else "no JSON object"
+        raise ValueError(f"{q['id']}: {last['probe']['tool']} answered {what}: {last['text'][:300]}")
+    got = P.value(last)
     if got in (None, "", [], {}):
         raise ValueError(f"{q['id']}: the probe's value is empty")
     return got
