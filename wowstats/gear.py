@@ -1946,6 +1946,14 @@ def _dedupe(srcs: list[dict]) -> list[dict]:
     return out
 
 
+def tradeable(info: dict) -> bool:
+    """Whether a drop of this item can reach the auction house: it binds when
+    equipped or used (the client's ItemSparse Bonding, data/game-items.json
+    `bind`). An item that never binds isn't claimed: no `bind` is also what
+    a file from before the column says."""
+    return info.get("bind") in ("equip", "use")
+
+
 def buyable(info: dict, level: int) -> bool:
     """Whether an auction house listing of this item's ID is an upgrade to
     buy at this level. Not an uncommon or better item whose only stats are
@@ -2211,6 +2219,26 @@ def effect_note(info: dict | None, w: dict | None, as_offhand: bool = False) -> 
     return {"effect": itemeffects.note(v, lambda k: stat_weight(w, k))}
 
 
+# What kind of weapon or armour an item is, by (ItemClass, ItemSubClass): the
+# client's ItemSubClass names (DisplayName_lang; VerboseName_lang for the one-
+# and two-handed pair) at Forever 1.60.1.71309, lower-cased. A rogue's main
+# hand turns on "dagger" (Tail Spike, 2026-12-08). Rings, necks, trinkets
+# and cloaks' "Miscellaneous" aren't a type.
+ITEM_TYPES = {
+    (2, 0): "one-handed axe", (2, 1): "two-handed axe", (2, 2): "bow", (2, 3): "gun", (2, 4): "one-handed mace",
+    (2, 5): "two-handed mace", (2, 6): "polearm", (2, 7): "one-handed sword", (2, 8): "two-handed sword",
+    (2, 10): "staff", (2, 11): "one-handed exotic", (2, 12): "two-handed exotic", (2, 13): "fist weapon",
+    (2, 15): "dagger", (2, 16): "thrown", (2, 17): "spear", (2, 18): "crossbow", (2, 19): "wand",
+    (2, 20): "fishing pole", (4, 1): "cloth", (4, 2): "leather", (4, 3): "mail", (4, 4): "plate",
+    (4, 6): "shield", (4, 7): "libram", (4, 8): "idol", (4, 9): "totem",
+}
+
+
+def item_type(info: dict | None) -> str | None:
+    """ITEM_TYPES of an item table entry: "dagger", "plate"; None when it has none."""
+    return ITEM_TYPES.get(((info or {}).get("class"), (info or {}).get("subclass")))
+
+
 def _item_out(ref: Reference, item_id: int, info: dict | None, name: str | None = None,
               w: dict | None = None, as_offhand: bool = False) -> dict:
     names = ref.data.get("names") or {}
@@ -2222,6 +2250,7 @@ def _item_out(ref: Reference, item_id: int, info: dict | None, name: str | None 
     return {"item_id": item_id, "name": name or names.get(str(item_id)) or forever.item_name(item_id),
             "quality": info.get("quality") if info else None, "item_level": info.get("ilvl") if info else None,
             "req_level": (info.get("req") or None) if info else None,
+            **({"type": tp} if (tp := item_type(info)) else {}),
             "stats": dict(shown.get("stats") or {}) if shown else {}, "random_suffix": likely,
             **({"conditional": shown["conditional"]} if shown and shown.get("conditional") else {}),
             **effect_note(info, w, as_offhand)}
@@ -2414,6 +2443,23 @@ def affordable_listing(u: dict) -> dict | None:
                  and s.get("affordable") is True and s.get("seen_days_ago") in (0, 1)), None)
 
 
+def unmet_gate(u: dict) -> dict | None:
+    """The reputation or PvP rank source the item's vendor sells behind, when
+    the character doesn't hold it or no record says so (`met` not True): a
+    quartermaster's price is no buy until then (Rumpled Kilt, Ratchet
+    Friendly, 2026-12-08)."""
+    return next((s for s in u.get("sources") or () if s.get("kind") in ("pvp", "reputation")
+                 and s.get("met") is not True), None)
+
+
+def gate_text(g: dict) -> str:
+    """The gate unmet_gate() found, in words: what to hold and where the character stands."""
+    if g["kind"] == "reputation":
+        return f"{g.get('standing') or 'a standing'} with {g.get('name') or 'a faction'}{rep_words(g)}"
+    rank = f"at PvP rank {g['rank']}" if g.get("rank") is not None else "at a PvP rank the data doesn't name"
+    return rank + pvp_words(g)
+
+
 def acquisition(u: dict, level: int | None, money: int | None = None) -> dict:
     """What realizes the displayed gain. Wear level and the score of a possible setup stay separate."""
     if u.get("now") is False or (level is not None and (u.get("level") or 0) > level):
@@ -2433,8 +2479,7 @@ def acquisition(u: dict, level: int | None, money: int | None = None) -> dict:
     priced = []
     if listing := affordable_listing(u):
         priced.append((listing["price_copper"], "ah"))
-    if money is not None and not any(s.get("kind") in ("pvp", "reputation") and s.get("met") is not True
-                                     for s in sources):
+    if money is not None and not unmet_gate(u):
         priced.extend((s["price_copper"], "vendor") for s in sources if s.get("kind") == "vendor"
                       and s.get("price_copper") and s["price_copper"] <= money and source_effort(s) <= SOME)
     if priced:
@@ -2505,7 +2550,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
            spec: str | None = None, limit: int = 25, weights: str | None = None, every: bool = False,
            held: dict | None = None, market: dict | None = None, mode: str | None = None,
            pvp: bool = False, log=None, route: dict | None = None, fights: dict | None = None,
-           bank: bool = False) -> dict:
+           bank: bool = False, craft_until: int | None = None) -> dict:
     """The gear advice for one character.
 
     sheet: the newest wow-gear event (items, class, race, faction, spec,
@@ -2524,7 +2569,11 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
     the character's log; route: its guide position ({guide, step}, the
     Recorder's newest step): a quest source's work reads both
     (wowstats.questwork). fights: wowstats.itemeffects.measures(), what
-    the effects that depend on hits taken are priced with."""
+    the effects that depend on hits taken are priced with. craft_until: a
+    craft is also looked at up to this level (past SOON_LEVELS), for the
+    professions view's target skill: such an item (`late`, its `level` the one
+    to wear it) is only in `upgrades_all`, never a slot's pick or the capped
+    list (Blackfury, Blacksmithing 300, left out at 53, 2026-12-08)."""
     cx = _context(ref, sheet, level, zone, done, spec, weights, mode, pvp, log, route, fights, bank)
     cls, level, key, how, w, scoring = cx.cls, cx.level, cx.key, cx.how, cx.w, cx.scoring
     dual, min_upgrade, who, worn = cx.dual, MIN_UPGRADE, cx.who, cx.worn
@@ -2603,6 +2652,15 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
             here_srcs = [x for x in here_srcs if x["kind"] != "vendor"]
         if item_id in sale and item_id not in bind_on_pickup and buyable(base, level):
             here_srcs.append(_listing(sale[item_id], money))
+        elif tradeable(base):
+            # Binds when equipped and no scan priced it: the auction house is
+            # still a route, said beside the drop, with no price and no effort
+            # of its own (Bow of Searing Arrows read "luck", 2026-12-08).
+            # Not buyable()'s rule: that one keeps a random-suffix base's
+            # cheapest-suffix price out, and here there is no price (the bow's
+            # only stat is its damage, which buyable() reads as such a base).
+            here_srcs = [{**x, "auction": "unpriced"} if x["kind"] in ("drop", "container") else x
+                         for x in here_srcs]
         if not here_srcs:
             continue
         here_srcs = by_effort(here_srcs)
@@ -2618,10 +2676,11 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
             gated.append((item_id, info, here_srcs))
             continue
         at = max(min_level, min(_source_level(x) for x in here_srcs))
-        if at > level + SOON_LEVELS:
+        late = at > level + SOON_LEVELS
+        if late and not (craft_until and at <= craft_until and any(x["kind"] == "craft" for x in here_srcs)):
             continue
         cands.append({"id": item_id, "info": info, "at": at, "sources": here_srcs, "effort": effort,
-                      "here": any(in_zone(x, zone) for x in here_srcs)})
+                      "here": any(in_zone(x, zone) for x in here_srcs), **({"late": True} if late else {})})
 
     # On sale, and in no source Polestar knows (most world-drop greens).
     for item_id, s in sale.items():
@@ -2687,7 +2746,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
     # Per slot: the best now and the best coming within SOON_LEVELS.
     per_slot: dict[int, dict] = {}
     for c in cands:
-        if c["info"]["inv"] in WEAPON_INV:
+        if c["info"]["inv"] in WEAPON_INV or c.get("late"):
             continue
         for o in options(c["info"], c["id"], worn, w, dual, every_slot=True):
             if o["slot"] in worn.unknown or worn.ids.get(o["slot"]) == c["id"]:
@@ -2968,7 +3027,8 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
                         != c["id"])]
         if not srcs:
             continue
-        u = {**out({**c, "at": at, "sources": srcs}, r), "now": at <= level}
+        u = {**out({**c, "at": at, "sources": srcs}, r), "now": at <= level,
+             **({"late": True} if c.get("late") else {})}
         if "with_part" in r:
             u["with"] = setups.partner(r, out)
             mate = u["with"] or {}
@@ -3008,6 +3068,8 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
     # quickest way to that gain. So does the best one on sale a slot: a
     # purchase away, often below the drops in points.
     for u in upgrades:
+        if u.get("late"):  # craft_until's: the professions view's alone
+            continue
         k = SLOT_NAMES.get(u["slot"], "")
         sale_here = on_sale(u) and k not in bought
         immediate = u["acquisition"]["immediate"] and k not in immediate_slots
@@ -3572,6 +3634,10 @@ def badge_of(u: dict | None) -> dict:
     return {k: (u or {}).get(k) for k in BADGE}
 
 
+# A bind-on-equip drop no scan priced (tradeable()): the other route.
+AUCTION_WORDS = "; or the auction house: it binds when equipped, no scan of yours priced it"
+
+
 def source_text(s: dict, short: bool = False) -> str:
     """One source in a few words: 'quest Tharil'zun (Redridge Mountains, req 18)'.
     A ForeverDB source says how sure it is: "seen in Forever, 16 kills",
@@ -3593,6 +3659,7 @@ def source_text(s: dict, short: bool = False) -> str:
     if s["kind"] == "drop":
         chance = f", {chance_words(s)}" if s.get("chance_pct") is not None else ""
         tail = f" ({basis})" if basis else ""
+        tail += AUCTION_WORDS if s.get("auction") == "unpriced" else ""
         if s.get("world"):
             lv = s.get("levels_drop")
             seen = f", seen in {s['zone']}" if s.get("zone") else ""
@@ -3638,7 +3705,8 @@ def source_text(s: dict, short: bool = False) -> str:
         what = "object" if s.get("object") else "container"
         chance = f", {s['chance_pct']}%" if s.get("chance_pct") is not None else ""
         zone = f" in {s['zone']}" if s.get("zone") else ""
-        return f"{what}: {s.get('name') or '?'}{zone}{chance}{tail}"
+        ah = AUCTION_WORDS if s.get("auction") == "unpriced" else ""
+        return f"{what}: {s.get('name') or '?'}{zone}{chance}{tail}{ah}"
     if s["kind"] != "craft":  # a kind the gear data names that has no words here
         return f"{s['kind']}: {s.get('name') or s.get('zone') or '?'}"
     p = s.get("plan") or {}

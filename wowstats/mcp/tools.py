@@ -1248,6 +1248,8 @@ def _gear_item(u: dict | None, up: dict | None = None) -> dict | None:
         u = {**u, **up.get(upgrade_key(u), dict.fromkeys(
             ("gain", "gain_share_pct", *gearmod.BADGE))), "negligible": u.get("negligible")}
     out = {"item": u.get("name") or f"item {u['item_id']}", "item_id": u["item_id"], "quality": u.get("quality"),
+           # The client's weapon or armour type ("dagger", "plate"), gear.item_type.
+           **({"type": u["type"]} if u.get("type") else {}),
            "slot": u.get("slot_name"), "level": u.get("level"), "gain_points": u.get("gain"),
            "gain_share_of_gear_pct": u.get("gain_share_pct"), "gain_pct_over_replaced": u.get("gain_pct"),
            "fills_empty_slot": u.get("fills_empty") or None, "in_current_zone": u.get("here"),
@@ -1389,7 +1391,8 @@ def inventory_answer(held: dict | None, want: str = "", limit: int = 50, now: da
         w = worth.get(r["item_id"])
         if w:
             r.update({"group": w["group"], "unit_copper": w["unit_copper"], "price_from": w["price_from"],
-                      "value_copper": w["copper"]})
+                      "value_copper": w["copper"], **({"thin_market": w["thin_market"]["say"]}
+                                                      if w.get("thin_market") else {})})
     out = {**page_info(offset, len(page), len(rows)), "items": page, "total_items": len(rows), "counts_known": known,
            # Each container's own read; `as_of` (the newest event read) the server adds.
            "bags_at": iso(when["bags"]) if when["bags"] else None,
@@ -1599,6 +1602,7 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
         "worn_stats": g["worn_stats"],
         "slots": [{"slot": x["slot_name"],
                    "worn": (x["current"] or {}).get("name") if x["current"] else None,
+                   **({"worn_type": x["current"]["type"]} if (x["current"] or {}).get("type") else {}),
                    **({"stats": "unknown", "random_suffix": True} if (x["current"] or {}).get("random_suffix") else {}),
                    # "BiS" or "N% of BiS" (", 2nd best" beside it when so); null when
                    # nothing to measure against or when the slot is negligible.
@@ -1844,8 +1848,9 @@ def _cited(cs: list[dict]) -> list[dict]:
 
 
 def _favor_buy(ctx: Ctx, char: str) -> dict | None:
-    """The camp offers worth buying (wowstats.favor.buy_lines) when a held crate can be filled, kept in the
-    character's copy with the options (read once per build, not per call); {"missing": why} without a sheet."""
+    """The camp offers for the character's professions with Favor's gold price, the crate to fill and the way
+    to the camp's standing (wowstats.favor.buy_lines), kept in the character's copy with the options (read once
+    per build, not per call); {"missing": why} without a sheet."""
     from datetime import date
 
     from wowstats import favor
@@ -1855,7 +1860,7 @@ def _favor_buy(ctx: Ctx, char: str) -> dict | None:
         g, who, _rate = proftools.who_for(ctx, char)
         if g.get("early") or not who:
             return {"missing": (g.get("early") or {}).get("why") or "no character sheet yet"}
-        return favor.buy_lines(who, need_crate=True)
+        return favor.buy_lines(who)
 
     cp = copy_of(ctx, char)
     return cp.kept(("favor_buy", date.today().isoformat()), make) if cp else make()
@@ -1872,8 +1877,9 @@ def t_next_moves(ctx: Ctx, args: dict) -> dict:
             **({"pace_verdict_why": ov["on_track"].get("verdict_why")} if not ov["on_track"].get("verdict") else {}),
             "checked": nm["checks"], "not_possible_yet": nm["not_possible_yet"],
             **({"favor_buy": fb} if (fb := _favor_buy(ctx, char)) else {}),
-            "note": "Each point says what it was computed from. favor_buy: Merchant's Favor offers worth buying "
-                    "for a profession the character has, with a crate it can fill now; quote its lines as is. "
+            "note": "Each point says what it was computed from. favor_buy: the Merchant's Favor offers for a "
+                    "profession the character has, Favor's gold price, the crate to fill and the way to the "
+                    "camp's standing (standing.path); quote its lines as is, with what each line has no price for. "
                     "Gear gains use our levelling weights below 60, "
                     "PvE or PvP weights at 60 (see `score_source`)."}
 
@@ -2080,7 +2086,8 @@ TOOLS: tuple[Tool, ...] = (
          "What the character holds in its bags and bank, with counts: per item the count in the bags, in the bank "
          "and the total, and when each container's contents were observed in the save (`note` "
          "says when that is old). `counts_known` false: the IDs only, `unlock` says how to get counts. Each item's "
-         "worth (unit_copper, price_from ah or vendor, value_copper) and group (sell, material, upgrade, keep); "
+         "worth (unit_copper, price_from ah, vendor or ah+vendor, value_copper; `thin_market`: the house takes "
+         "fewer than held, the rest at a vendor's price) and group (sell, material, upgrade, keep); "
          "`value` totals every group. For 'do I have X', 'how many X', 'what's in my bank', 'what can I sell'.",
          schema({"char": CHAR, "item": {"type": "string", "description": "Part of an item name, or an item id."},
                  "limit": lim(50), "offset": OFFSET}), t_inventory),
