@@ -23,8 +23,9 @@ Where the publisher can't share a volume with it (Kubernetes: two pods, and
 the static one must have no route out), UPLOAD_PORT and UPLOAD_TOKEN_FILE open a
 second listener the publisher pushes each build to (`PUT /bundle`, a tar.gz,
 bearer token): it lands in SITE_DIR, an emptyDir, and `current` swaps to it.
-`GET /bundle` says which build is live, so a restarted pod gets the build
-again at the publisher's next pass. Never route that port from outside.
+`GET /bundle` says which build is live, so a restarted pod gets the stored
+build again within a minute (publish.repush). Never route that port from
+outside. /readyz answers 503 while no build is live; /healthz is liveness.
 """
 
 from __future__ import annotations
@@ -109,6 +110,16 @@ class Site:
     def live(self, slug: str = "") -> str:
         cur = self.root_of(slug) / "current"
         return os.readlink(cur) if cur.is_symlink() else ""
+
+    def ready(self) -> bool:
+        """A build is live: the one site's, or (several people) any site's.
+        Without one every page is a 404 (#686)."""
+        if not self.multi:
+            return (self.dir / "current").is_dir()
+        try:
+            return any((d / "current").is_dir() for d in self.dir.iterdir() if SLUG.match(d.name))
+        except OSError:
+            return False
 
     def remove(self, slug: str) -> None:
         with self.lock:
@@ -205,6 +216,10 @@ def make_handler(site: Site):
         def do_GET(self):
             if self.path == "/healthz":
                 return self._send(200, b"ok\n", "text/plain", ui.CSP, "", "no-store")
+            if self.path == "/readyz":  # the readiness probe: not ready while every page is a 404
+                ok = site.ready()
+                return self._send(200 if ok else 503, b"ok\n" if ok else b"no build\n", "text/plain", ui.CSP, "",
+                                  "no-store")
             path = urllib.parse.urlsplit(self.path).path
             if path.startswith(notice.ASSETS):
                 # The 404's stylesheet and fonts, for any host: an unknown one

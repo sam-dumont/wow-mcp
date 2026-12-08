@@ -12,7 +12,7 @@ and these commands.
 | `wow-stats ui` (the default `CMD`) | 8080 (`PORT`) | `GET /healthz`: 200 `{"status": "ok", "semantic": ...}`, no login, both views; alert on `"semantic": "failing"`. Also counts to graph: `analysis_workspaces` (open, at most `analysis_workspaces_max` unless requests hold more), `analysis_workspaces_held`, `uploads_running` and `uploads_waiting` (`uploads_max` at once) | the page, `/api/*`, `POST /ingest` when set up |
 | `wow-stats exporter` | 9464 (`LISTEN_PORT`) | `GET /healthz` | `GET /metrics`: `wow_api_up`, `wow_api_paused`, `wow_exporter_*` (its own health, never Blizzard's data) |
 | `wow-stats publish [--loop] [--force]` | none | its log line per build | writes the static sites to `PUBLISH_DIR` (or pushes them, below) |
-| `wow-stats static` | 8080, upload on `UPLOAD_PORT` | `GET /healthz` | the files `publish` wrote, nothing else |
+| `wow-stats static` | 8080, upload on `UPLOAD_PORT` | `GET /healthz` (liveness); `GET /readyz` (readiness: `503` while it holds no build) | the files `publish` wrote, nothing else |
 | `wow-stats zogzog-key rotate` | none | | a new key for the sealed link, and a rebuild |
 | `wow-stats render` (image `wow-mcp-render`, `docker build --target renderer .`) | 8083 (`PORT`) | `GET /healthz`: 200 once Chromium runs | `POST /render`: the paperdoll's picture and each past level's, for `publish` only (below) |
 | `wow-stats zogzog-key link` | none | | prints the sealed link (never logged) |
@@ -456,8 +456,13 @@ files of that last build stay on disk until the publisher runs again.
   files live in an `emptyDir`) and listens on `UPLOAD_PORT` too; the
   publisher pushes each build there as a tar.gz with a bearer token
   (`PUBLISH_PUSH_URL`, `PUBLISH_PUSH_TOKEN_FILE` / `UPLOAD_TOKEN_FILE`, 32
-  characters or more), and on every pass asks which build is live and pushes
-  again when the pod restarted. A shared RWX volume would work as well; a
+  characters or more). Before each pass's builds and every minute between
+  passes it asks each pod which build is live and sends its stored build
+  again to a pod that has none, without rebuilding: a restarted static pod
+  is empty for a minute at most. Probe the static pod's readiness on
+  `/readyz`. Give the publisher's `PUBLISH_DIR` a persistent volume: on an
+  `emptyDir` a node reboot loses the stored build too, and the site stays
+  empty until a full build finishes. A shared RWX volume would work as well; a
   push needs no storage class and no node pinning.
 
 | Variable | Default | |

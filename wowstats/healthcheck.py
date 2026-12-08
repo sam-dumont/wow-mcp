@@ -44,7 +44,8 @@ def url(m: str, env: dict[str, str]) -> str | None:
         host = "127.0.0.1"
     if ":" in host:
         host = f"[{host}]"
-    path = "/livez" if m == "ui" else "/healthz"
+    # static: /readyz, unhealthy while it holds no build (every page a 404).
+    path = {"ui": "/livez", "static": "/readyz"}.get(m, "/healthz")
     return f"http://{host}:{env.get(var) or default}{path}"
 
 
