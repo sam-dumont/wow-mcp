@@ -54,9 +54,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "tools" / "trainers"))
 
-from export import zone_names  # noqa: E402 - tools/trainers/export.py
+def _tool(name: str, path: Path):
+    """A tools/<x>/export.py under its own module name: every tool's script is called export, so a bare
+    `import export` takes whichever one a process loaded first (pytest-xdist workers, #679)."""
+    import importlib.util  # noqa: PLC0415
+
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, path)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[name] = mod
+        spec.loader.exec_module(mod)
+    return sys.modules[name]
+
+
+zone_names = _tool("trainers_export", ROOT / "tools" / "trainers" / "export.py").zone_names
 
 WATCH = Path(__file__).resolve().parents[2] / "data" / "kb" / "watch.json"
 OUT = ROOT / "data" / "class-reference.json"

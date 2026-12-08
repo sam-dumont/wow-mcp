@@ -45,8 +45,20 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-import export as gi  # noqa: E402  (tools/game_items/export.py)
+def _tool(name: str, path: Path):
+    """A tools/<x>/export.py under its own module name: every tool's script is called export, so a bare
+    `import export` takes whichever one a process loaded first (pytest-xdist workers, #679)."""
+    import importlib.util  # noqa: PLC0415
+
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, path)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[name] = mod
+        spec.loader.exec_module(mod)
+    return sys.modules[name]
+
+
+gi = _tool("game_items_export", HERE / "export.py")
 
 ROOT = gi.ROOT
 OUT = ROOT / "data" / "item-sets.json"
