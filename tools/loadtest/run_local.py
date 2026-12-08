@@ -1,0 +1,110 @@
+"""The whole load test on one machine, on loopback: test-only secrets in a
+fresh folder, the identity provider, `wow-stats ui` with the MCP (multi-user,
+SQLite store), the sampler, the seeder, then the driver. Everything stops at
+the end; the folder keeps the server's log, results.json and report.md.
+
+    uv run python tools/loadtest/run_local.py --accounts 5 --alts 0 --roster-offset 4 --levels 2,3,5 \
+        --duration 30 --out DIR
+
+A small run checks the tool, not the server's capacity: the laptop isn't
+the 7 GiB pod. The staging run is tools/loadtest/k8s (README there).
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import os
+import secrets
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+PY = sys.executable
+UI, MCP, IDP, SAMPLER = 18080, 18090, 19000, 19465
+
+
+def wait(url: str, timeout: float = 300) -> None:
+    import httpx2
+
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        try:
+            if httpx2.get(url, timeout=3).status_code < 500:
+                return
+        except Exception:  # noqa: BLE001 - not up yet
+            pass
+        time.sleep(1)
+    sys.exit(f"{url} never answered")
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(description="Run the MCP load test locally on loopback.")
+    ap.add_argument("--accounts", type=int, default=5)
+    ap.add_argument("--alts", type=int, default=1)
+    ap.add_argument("--roster-offset", type=int, default=0, help="4 with --alts 0: the shortest histories")
+    ap.add_argument("--levels", default="2,3,5")
+    ap.add_argument("--duration", type=float, default=30)
+    ap.add_argument("--cooldown", type=float, default=5)
+    ap.add_argument("--limit-gib", type=float, default=7.0)
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args(argv)
+    out = Path(a.out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    sec = out / "secrets"
+    sec.mkdir(exist_ok=True)
+    for name, value in (("proxy", secrets.token_urlsafe(32)), ("oidc", secrets.token_urlsafe(32)),
+                        ("signing", secrets.token_hex(32)),
+                        ("zogzog", base64.urlsafe_b64encode(secrets.token_bytes(32)).rstrip(b"=").decode())):
+        (sec / name).write_text(value)
+        (sec / name).chmod(0o600)
+    (out / "friends.json").write_text(subprocess.run(
+        [PY, HERE / "seed.py", "friends", "--accounts", str(a.accounts)], check=True, capture_output=True,
+        text=True).stdout)
+    env = {**os.environ, "BIND": "127.0.0.1", "PORT": str(UI), "VIEW": "full", "AUTH": "proxy",
+           "PROXY_SECRET_FILE": str(sec / "proxy"), "WOW_STATE_DIR": str(out / "state"),
+           "WOW_OWNER_SUB": "loadtest-owner", "WOW_OWNER_SLUG": "ltowner",
+           "WOW_FRIENDS_FILE": str(out / "friends.json"),
+           "PUBLIC_URL": f"http://127.0.0.1:{UI}", "ZOGZOG_MASTER_KEY_FILE": str(sec / "zogzog"),
+           "EVENTS_STORE": f"sqlite:{out / 'events'}", "ANALYSIS_STATE_DIR": str(out / "analysis"),
+           "MCP_PUBLIC_URL": f"http://127.0.0.1:{MCP}/mcp", "MCP_PORT": str(MCP), "MCP_AUTH": "oauth",
+           "OIDC_ISSUER": f"http://127.0.0.1:{IDP}", "OIDC_CLIENT_ID": "wow-loadtest",
+           "OIDC_CLIENT_SECRET_FILE": str(sec / "oidc"), "MCP_SIGNING_KEY_FILE": str(sec / "signing"),
+           "MCP_STATE_DIR": str(out / "mcp-state"), "MODEL3D": "off", "WOW_ITEMS": "off", "INGEST_DAILY_MB": "0"}
+    procs = []
+    try:
+        procs.append(subprocess.Popen([PY, HERE / "idp.py", "--issuer", env["OIDC_ISSUER"], "--port", str(IDP),
+                                       "--client-secret-file", sec / "oidc"]))
+        wait(f"{env['OIDC_ISSUER']}/healthz")
+        log = (out / "server.log").open("w")
+        ui = subprocess.Popen([PY, "-m", "wowstats", "ui"], env=env, stdout=log, stderr=subprocess.STDOUT)
+        procs.append(ui)
+        procs.append(subprocess.Popen([PY, HERE / "sampler.py", "--pid", str(ui.pid), "--port", str(SAMPLER)]))
+        wait(f"http://127.0.0.1:{UI}/healthz")
+        wait(f"http://127.0.0.1:{MCP}/.well-known/oauth-authorization-server")
+        t = time.monotonic()
+        subprocess.run([PY, HERE / "seed.py", "seed", "--ui", f"http://127.0.0.1:{UI}", "--accounts",
+                        str(a.accounts), "--alts", str(a.alts), "--roster-offset", str(a.roster_offset),
+                        "--proxy-secret-file", sec / "proxy"], check=True)
+        print(f"seed: {time.monotonic() - t:.0f} s", flush=True)
+        subprocess.run([PY, HERE / "drive.py", "--mcp-url", env["MCP_PUBLIC_URL"], "--issuer", env["OIDC_ISSUER"],
+                        "--accounts", str(a.accounts), "--levels", a.levels, "--duration", str(a.duration),
+                        "--cooldown", str(a.cooldown), "--limit-gib", str(a.limit_gib),
+                        "--sampler", f"http://127.0.0.1:{SAMPLER}", "--out", out], check=True)
+    finally:
+        for p in reversed(procs):
+            p.terminate()
+        for p in procs:
+            try:
+                p.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                p.kill()
+    print(json.dumps({"report": str(out / "report.md")}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

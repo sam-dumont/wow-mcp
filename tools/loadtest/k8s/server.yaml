@@ -1,0 +1,150 @@
+# The server under test: `wow-stats ui` with the MCP, several people
+# (WOW_STATE_DIR + the friends list), the SQLite event store on an emptyDir.
+# Same image and memory limit as production's wow-ui-full; up.sh fills in
+# __IMAGE__ and __REF__.
+#
+# Beside it in the pod, as native sidecars (Kubernetes 1.29+), started
+# before the ui:
+#   idp      tools/loadtest/idp.py, the test-only OIDC provider. The server
+#            takes an http issuer on 127.0.0.1 only, so it lives in the pod.
+#   sampler  tools/loadtest/sampler.py: the ui's RSS, peak, CPU and cgroup
+#            memory from /proc (shareProcessNamespace), for the driver.
+# Both run from the repo at __REF__, fetched by the `fetch` init container.
+apiVersion: v1
+kind: Service
+metadata:
+  name: wow-loadtest-ui
+  namespace: wow-loadtest
+spec:
+  selector:
+    app: wow-loadtest-ui
+  ports:
+    - {name: ui, port: 8080, targetPort: 8080}
+    - {name: mcp, port: 8090, targetPort: 8090}
+    - {name: idp, port: 9000, targetPort: 9000}
+    - {name: sampler, port: 9465, targetPort: 9465}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wow-loadtest-ui
+  namespace: wow-loadtest
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: wow-loadtest-ui}
+  template:
+    metadata:
+      labels: {app: wow-loadtest-ui}
+    spec:
+      shareProcessNamespace: true
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: fetch
+          image: __IMAGE__
+          command: ["python", "-c"]
+          args:
+            - |
+              import io, os, tarfile, urllib.request
+              ref = os.environ["REF"]
+              data = urllib.request.urlopen(f"https://codeload.github.com/sam-dumont/wow-mcp/tar.gz/{ref}", timeout=120).read()
+              with tarfile.open(fileobj=io.BytesIO(data)) as t:
+                  members = []
+                  for m in t.getmembers():
+                      parts = m.name.split("/", 1)
+                      if len(parts) == 2 and parts[1]:
+                          m.name = parts[1]
+                          members.append(m)
+                  t.extractall("/work", members=members, filter="data")
+              print(f"fetched {ref}: {len(data) >> 20} MiB")
+          env: [{name: REF, value: "__REF__"}]
+          volumeMounts: [{name: work, mountPath: /work}]
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            limits: {memory: 512Mi}
+        - name: idp
+          image: __IMAGE__
+          restartPolicy: Always
+          command: ["python", "/work/tools/loadtest/idp.py", "--issuer", "http://127.0.0.1:9000",
+                    "--bind", "0.0.0.0", "--port", "9000", "--client-secret-file", "/run/loadtest/oidc"]
+          startupProbe:
+            httpGet: {path: /healthz, port: 9000}
+            periodSeconds: 1
+            failureThreshold: 60
+          volumeMounts:
+            - {name: work, mountPath: /work, readOnly: true}
+            - {name: auth, mountPath: /run/loadtest, readOnly: true}
+          securityContext: *locked
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}
+        - name: sampler
+          image: __IMAGE__
+          restartPolicy: Always
+          command: ["python", "/work/tools/loadtest/sampler.py", "--bind", "0.0.0.0", "--port", "9465"]
+          volumeMounts: [{name: work, mountPath: /work, readOnly: true}]
+          securityContext: *locked
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {memory: 128Mi}
+      containers:
+        - name: ui
+          image: __IMAGE__
+          args: ["ui"]
+          ports:
+            - {name: ui, containerPort: 8080}
+            - {name: mcp, containerPort: 8090}
+          env:
+            - {name: VIEW, value: full}
+            - {name: AUTH, value: proxy}
+            - {name: PROXY_SECRET_FILE, value: /run/loadtest/proxy}
+            # Loopback public addresses: the server takes http there only. The
+            # seeder and the driver send these as the Host header.
+            - {name: PUBLIC_URL, value: "http://127.0.0.1:8080"}
+            - {name: MCP_PUBLIC_URL, value: "http://127.0.0.1:8090/mcp"}
+            - {name: MCP_AUTH, value: oauth}
+            - {name: OIDC_ISSUER, value: "http://127.0.0.1:9000"}
+            - {name: OIDC_CLIENT_ID, value: wow-loadtest}
+            - {name: OIDC_CLIENT_SECRET_FILE, value: /run/loadtest/oidc}
+            - {name: MCP_SIGNING_KEY_FILE, value: /run/loadtest/signing}
+            - {name: MCP_STATE_DIR, value: /data/mcp}
+            - {name: WOW_STATE_DIR, value: /data/state}
+            - {name: ANALYSIS_STATE_DIR, value: /data/analysis}
+            - {name: EVENTS_STORE, value: "sqlite:/data/events"}
+            - {name: WOW_OWNER_SUB, value: loadtest-owner}
+            - {name: WOW_OWNER_SLUG, value: ltowner}
+            - {name: WOW_FRIENDS_FILE, value: /run/friends/friends.json}
+            - {name: ZOGZOG_MASTER_KEY_FILE, value: /run/loadtest/zogzog}
+            - {name: INGEST_DAILY_MB, value: "0"}
+          readinessProbe:
+            httpGet: {path: /healthz, port: 8080}
+            periodSeconds: 5
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: tmp, mountPath: /tmp}
+            - {name: auth, mountPath: /run/loadtest, readOnly: true}
+            - {name: friends, mountPath: /run/friends, readOnly: true}
+          securityContext: *locked
+          resources:
+            # Production wow-ui-full's memory limit (issue #680). CPU: no limit
+            # here; production's 7-day peaks reached 1.45 cores.
+            requests: {cpu: "1", memory: 2Gi}
+            limits: {memory: 7Gi}
+      volumes:
+        - {name: work, emptyDir: {}}
+        - {name: data, emptyDir: {}}
+        - {name: tmp, emptyDir: {}}
+        - name: auth
+          secret: {secretName: wow-loadtest-auth, defaultMode: 0440}
+        - name: friends
+          configMap: {name: wow-loadtest-friends}

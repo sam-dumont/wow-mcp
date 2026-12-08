@@ -1,0 +1,9 @@
+# A throwaway namespace for the MCP load test (tools/loadtest/README.md).
+# Everything in it is test-only: made-up accounts, secrets made by up.sh.
+# `kubectl delete namespace wow-loadtest` removes all of it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: wow-loadtest
+  labels:
+    app.kubernetes.io/part-of: wow-loadtest
