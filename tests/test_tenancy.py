@@ -55,6 +55,12 @@ LABEL = re.compile(r'([a-z_]+)=("(?:[^"\\]|\\.)*")')
 # 30 days later (Blizzard's cap, views.fill_from_battlenet) and the guild
 # goes blank (a fixed 2026-11-18 would have gone red on 2026-12-18).
 REFRESHED = time.time() - 3600
+# The owner's last WoWSims save, ten days back: Battle.net's history reads a
+# fresh character a day into its 3-week window (vm_range_answer), and that read
+# must come before this save. A fixed 2026-11-18T20:00Z went red on 2026-12-08
+# at 20:00 UTC: the zero read then fell after the save, the profile running late
+# (storemodels.settle), and the owner's Battle.net change went away.
+SAVED = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 10 * 86400))
 
 
 def _profile(acct: str, char: str, guild: str, trees: list[tuple[str, int]], ach: int, spell: int) -> list:
@@ -128,7 +134,7 @@ class TenantVL:
         # One character's reads go through the event cache: its hourly count, then the hours' rows.
         saves = [{"_time": "2026-10-01T20:00:00Z", "feed": "wow-talents", "char": A_CHAR, "talents": "0050",
                   "level": 12, "class": "priest"},
-                 {"_time": "2026-11-18T20:00:00Z", "feed": "wow-talents", "char": A_CHAR,
+                 {"_time": SAVED, "feed": "wow-talents", "char": A_CHAR,
                   "talents": "02500420103--00502", "level": 33, "class": "priest"}]
         # The MCP tools read through the same cache as the page: the
         # fixture's sheet, snapshot, bags and people met are the owner's
