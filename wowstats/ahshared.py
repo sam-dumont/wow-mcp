@@ -53,8 +53,10 @@ from __future__ import annotations
 
 import json
 import sys
+import threading
 import time
 from collections.abc import Mapping
+from concurrent.futures import Future
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -246,14 +248,17 @@ def house_filter(pairs: set[tuple[str, str]]) -> str:
 
 
 def scans(own, loc: str, agg: str, ops: dict, start: datetime | None = None, end: datetime | None = None,
-          limit: int = 200000, where: str = "") -> list[dict]:
+          limit: int = 200000, where: str = "", days: bool = True) -> list[dict]:
     """The scans' stats rows, one per item, house (ruleset, faction) and
     scan day: `agg` is the stats functions after `stats by (item_key,
     scan_day, ruleset, faction)`, `ops` how split answers merge. The person's
     private scans plus any explicitly labelled shared scans in their scope.
-    `where`: a LogsQL filter narrowing the rows (a few items' keys)."""
+    `where`: a LogsQL filter narrowing the rows (a few items' keys).
+    `days=False`: one row per item and house, every scan day in one (an
+    index of what the house sells, a fraction of the day rows)."""
     end = end or datetime.now(UTC)
-    keys = ("item_key", "scan_day", "realm", "faction")
+    keys = ("item_key", "scan_day", "realm", "faction") if days else ("item_key", "realm", "faction")
+    by = BY if days else tuple(k for k in BY if k != "scan_day")
     rows = own.vl_direct(f'{own.stream} feed:="{FEED}" {where} | stats by ({", ".join(keys)}) {agg}',
                          keys, ops, limit=limit, start=start, end=end)
     for r in rows:
@@ -262,8 +267,74 @@ def scans(own, loc: str, agg: str, ops: dict, start: datetime | None = None, end
     if pairs:
         confirmed = f'(house_from:="auctionator_key" or faction:="{NEUTRAL}")'
         rows += store(loc).vl_direct(f'feed:="{FEED}" {where} {confirmed} ({house_filter(pairs)}) | '
-                                     f'stats by ({", ".join(BY)}) {agg}', BY, ops, limit=limit, start=start, end=end)
-    return compact(merge_rows(rows, BY, ops))
+                                     f'stats by ({", ".join(by)}) {agg}', by, ops, limit=limit, start=start, end=end)
+    return compact(merge_rows(rows, by, ops))
+
+
+_FLIGHTS: dict[tuple, Future] = {}
+_FLIGHTS_LOCK = threading.Lock()
+
+
+def single_flight(key: tuple, read):
+    """read()'s answer, shared by the calls that ask for the same `key`
+    while it runs: 16 searches sent at once read the house's index once,
+    not 16 times (#680). The rows are read-only (Row), so sharing them is
+    safe; nothing is kept once the read is done."""
+    with _FLIGHTS_LOCK:
+        flight = _FLIGHTS.get(key)
+        leader = flight is None
+        if leader:
+            flight = _FLIGHTS[key] = Future()
+    if not leader:
+        return flight.result()
+    try:
+        out = read()
+        flight.set_result(out)
+        return out
+    except BaseException as e:
+        flight.set_exception(e)
+        raise
+    finally:
+        with _FLIGHTS_LOCK:
+            _FLIGHTS.pop(key, None)
+
+
+_CACHE: dict[tuple, tuple[float, object]] = {}
+CACHE_S = 60  # how long a whole-house answer is kept; a new scan changes its key at once
+
+
+def latest_scan(own, loc: str, start: datetime | None = None, end: datetime | None = None) -> str:
+    """The newest scan event's time and the count of scan events in the
+    person's own scans and the shared space (any house): a key that
+    changes with every new scan."""
+    q, ops = f'feed:="{FEED}" | stats max(_time) as t, count() as n', {"t": "maxtime", "n": "sum"}
+    out = own.vl_direct(f"{own.stream} {q}", (), ops, limit=10, start=start, end=end)
+    if loc:
+        out += store(loc).vl_direct(q, (), ops, limit=10, start=start, end=end)
+    return "|".join(f'{r.get("t") or ""}/{r.get("n") or 0}' for r in out)
+
+
+def cached(key: tuple, read):
+    """single_flight, and the answer kept CACHE_S seconds for the same key:
+    a burst of whole-house price lists (50 people, one house) reads and
+    summarizes the house once (#680). `key` must carry what changes the
+    answer (latest_scan)."""
+    now = time.monotonic()
+    with _FLIGHTS_LOCK:
+        for k in [k for k, (until, _) in _CACHE.items() if until <= now]:
+            del _CACHE[k]
+        hit = _CACHE.get(key)
+    if hit:
+        return hit[1]
+    out = single_flight(key, read)
+    with _FLIGHTS_LOCK:
+        _CACHE[key] = (time.monotonic() + CACHE_S, out)
+    return out
+
+
+def keys_filter(keys) -> str:
+    """The LogsQL filter for these item keys' rows (scans' `where`)."""
+    return "item_key:in(" + ", ".join(lq(str(k)) for k in sorted(keys)) + ")"
 
 
 class Row(Mapping):
