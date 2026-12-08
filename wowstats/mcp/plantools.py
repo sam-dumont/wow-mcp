@@ -725,7 +725,8 @@ def t_kb_search(ctx: T.Ctx, args: dict) -> dict:
         raise T.ToolError("query is required")
     k = kb.shared(_env(ctx))
     offset = T.offset_arg(args)
-    page = k.search_page(q, args.get("kind") or None, T.limit_arg(args, 8, 25), args.get("scope") or None, offset)
+    page = k.search_page(q, args.get("kind") or None, T.limit_arg(args, 8, 25), args.get("scope") or None, offset,
+                         full=bool(args.get("full")))
     if args.get("char"):  # an analysis lane: counted in its coverage
         from wowstats.analysis import drive
 
@@ -927,6 +928,9 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
               "scope": {"type": "string", "enum": ["forever", "classic_fallback"],
                         "description": "Only Forever's own sources, or only the Classic ones used where Forever "
                                        "has none."},
+              "full": {"type": "boolean",
+                       "description": "Each result also carries its document's text (`body`, as kb_get serves "
+                                      "it): a rule check is one call, no kb_get after."},
               "limit": T.lim(8, 25), "offset": T.OFFSET,
               "char": {**CHAR, "description": "During an analysis run: the character, so the call counts in its "
                                               "coverage."}},
