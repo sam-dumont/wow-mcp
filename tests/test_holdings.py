@@ -1,3 +1,4 @@
+
 """What the bags and bank are worth (wowstats.holdings): each stack at the
 house's median after its cut, else what a vendor pays, grouped as sell,
 material, upgrade or keep; the mount goal's 'sell what you hold', the
@@ -5,6 +6,8 @@ professions' held inputs and the inventory tool's values. Made-up stacks."""
 
 import json
 from datetime import UTC, datetime
+
+import pytest
 
 from wowstats import crafting, gear, holdings
 from wowstats.mcp import tools
@@ -131,3 +134,14 @@ def test_the_inventory_tool_carries_each_items_worth():
                                          "value_copper": SILK_WORTH}.items()
     assert out["value"]["copper"]["sell"] == v["copper"]["sell"]  # every line, not this page's
     assert "value" not in tools.inventory_answer(HELD, now=datetime(2026, 11, 21, tzinfo=UTC))
+
+
+def test_the_inventory_tool_lists_what_to_sell_worthiest_first():
+    """#710: "what should I sell" was paging by name and sorting by hand."""
+    v = holdings.held_value(HELD, _who(), CARDS.get)
+    out = tools.inventory_answer(HELD, now=datetime(2026, 11, 21, tzinfo=UTC), valued=v, group="sell", sort="value")
+    worth = [r["value_copper"] for r in out["items"]]
+    assert out["items"] and {r["group"] for r in out["items"]} == {"sell"} and worth == sorted(worth, reverse=True)
+    assert out["selection_value"]["copper"] == v["copper"]["sell"] == sum(worth)
+    with pytest.raises(tools.ToolError):
+        tools.inventory_answer(HELD, valued=v, sort="price")

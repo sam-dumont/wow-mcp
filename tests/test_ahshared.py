@@ -368,6 +368,53 @@ def test_a_name_search_reads_the_matching_items_days_only(lab, monkeypatch):
     assert tools.t_prices(ctx, {"item": "nothing here"})["note"].startswith("This house has scans")
 
 
+def test_writ_search_pages_narrows_by_phrase_and_prices_a_list_in_one_call(lab, monkeypatch):
+    """#708: 150 writs could not be paged past 100, "Writ: R" matched every
+    writ (each has "writ:" and an r), and pricing a list was one call an item."""
+    from types import SimpleNamespace
+
+    from wowstats.mcp import tools
+
+    loc, people, upload = lab
+    stems = ["Runecloth Bag", "Wild Leather Helmet", "Wicked Mithril Blade"]
+    evs = [character(ADA, "Normal", "Alliance")]
+    for i in range(150):
+        evs.append({**price(ADA, "Normal", 1000 + i, 500 + i, "Alliance"),
+                    "item_name": f"Craftsman's Writ: {stems[i % 3]} {i}"})
+    evs.append({**price(ADA, "Normal", 4339, 90, "Alliance"), "item_name": "Bolt of Mageweave"})
+    upload(ADA, *evs)
+    queries = []
+    direct = Store.vl_direct
+
+    def counted(self, query, *a, **k):
+        queries.append(query)
+        return direct(self, query, *a, **k)
+
+    monkeypatch.setattr(Store, "vl_direct", counted)
+    ctx = tools.Ctx(store=SimpleNamespace(events=people[ADA]), default_char=ADA, env={"AH_SHARED_STORE": loc})
+    first = tools.t_prices(ctx, {"item": "Craftsman's Writ"})
+    assert first["total"] == 150 and first["next_offset"] == 100
+    for offset in (100, 100.0, "100"):  # however the client sends next_offset back
+        last = tools.t_prices(ctx, {"item": "Craftsman's Writ", "offset": offset})
+        assert last["returned"] == 50 and last["next_offset"] is None
+    assert {i["item_id"] for i in first["items"] + last["items"]} == set(range(1000, 1150))
+    with pytest.raises(tools.ToolError):
+        tools.t_prices(ctx, {"item": "writ", "offset": 1.5})
+    r = tools.t_prices(ctx, {"item": "Writ: R"})
+    assert r["total"] == 50 and all(i["item"].startswith("Craftsman's Writ: Runecloth") for i in r["items"])
+    assert tools.t_prices(ctx, {"item": "writ mithril"})["total"] == 50  # every word, any order
+    queries.clear()
+    names = [f"Craftsman's Writ: {stems[i % 3]} {i}" for i in range(150)]
+    bulk = tools.t_prices(ctx, {"items": [*names, "4339", "No Such Item"]})
+    assert bulk["returned"] == bulk["total"] == 151 and bulk["next_offset"] is None
+    assert bulk["items"][0]["item"] == "Bolt of Mageweave" and bulk["not_found"] == ["No Such Item"]
+    # One index read and one read of the listed items' days (own store and shared space each), not one per item.
+    assert sum("stats by (item_key" in q and "price_copper" not in q for q in queries) == 2  # the index
+    assert sum("item_key:in(" in q for q in queries) == 2
+    with pytest.raises(tools.ToolError):
+        tools.t_prices(ctx, {"item": "writ", "items": ["4339"]})
+
+
 def test_reads_asked_together_share_one_answer():
     import threading
     import time

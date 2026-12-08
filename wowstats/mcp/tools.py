@@ -154,7 +154,15 @@ OFFSET = {"type": "integer", "minimum": 0, "description": "Continue the same sea
 
 
 def offset_arg(args: dict) -> int:
+    """next_offset as the client sends it back: an int, or the same whole
+    number as a float (100.0) or a string ("100"), as limit_arg takes it.
+    Only the strict int was taken, so a client sending 100 as "100" could
+    not page past the first pages (#708)."""
     offset = args.get("offset", 0)
+    if isinstance(offset, float) and offset.is_integer():
+        offset = int(offset)
+    elif isinstance(offset, str) and offset.strip().isdecimal():
+        offset = int(offset.strip())
     if type(offset) is not int or offset < 0 or offset > 2**63 - 1:
         raise ToolError("offset must be a non-negative whole number within the supported range")
     return offset
@@ -422,12 +430,37 @@ def t_data_status(ctx: Ctx, args: dict) -> dict:
     return dataversions.status()
 
 
-def t_character_summary(ctx: Ctx, args: dict) -> dict:
+SUMMARY_ROW = ("char", "level", "xp_pct", "zone", "last_seen", "gold", "time_in_level", "played_tracked",
+               "xp_per_hour_last_3_levels", "eta_next_level", "deaths")
+
+
+def _every_character(ctx: Ctx) -> dict:
+    """chars: all: one row a character, newest seen first, from each one's
+    own summary, so "how are my alts doing" is one call (#714). The play
+    profile, talents and PvP stay in the one-character answer."""
+    from wowstats import names
+
+    seen = names.fold_chars(ctx.store.logs("char:* | stats by (char) max(_time) as last_seen"))
+    order = sorted({c["char"]: c.get("last_seen") or "" for c in seen if c.get("char")}.items(),
+                   key=lambda kv: kv[1], reverse=True)
+    rows = []
+    for c, _ in order:
+        one = t_character_summary(ctx, {"char": c}, brief=True)
+        rows.append({k: one.get(k) for k in SUMMARY_ROW})
+    return {"characters": rows, "total": len(rows),
+            "note": None if rows else "no character seen yet"}
+
+
+def t_character_summary(ctx: Ctx, args: dict, brief: bool = False) -> dict:
     from wowstats import dataversions, names, pvpguide
     from wowstats.analysis import pages
 
     from . import playstyle
 
+    if args.get("chars") is not None:
+        if args["chars"] != "all":
+            raise ToolError("chars takes 'all'; for one character use char")
+        return _every_character(ctx)
     char = resolve_char(ctx, args)
     st = ctx.store
     snap = sheet_rows(one_row(st), cf(char))
@@ -480,6 +513,12 @@ def t_character_summary(ctx: Ctx, args: dict) -> dict:
     in_level = None if current else pages.in_level(layer_ask(ctx, char))
     tracked = (splits or 0) + (in_level or 0) if levels else None
     avg5 = one_metric(m, "avg_level_s", window(5)) if done and window(5) else None
+    if brief:
+        return {"char": char, "level": level, "xp_pct": round(100 * xp / xp_max, 1) if xp is not None and xp_max
+                else None, "zone": zone_now(s, r), "last_seen": max(s.get("_time") or "", r.get("_time") or "")
+                or None, "gold": gold(money), "time_in_level": dur(current["seconds"] if current else in_level),
+                "played_tracked": dur(tracked), "xp_per_hour_last_3_levels": xph, "eta_next_level": dur(eta),
+                "deaths": n_deaths if recorded else None}
     return {
         "char": char, "level": level, "xp": xp, "xp_max": xp_max,
         "xp_pct": round(100 * xp / xp_max, 1) if xp is not None and xp_max else None,
@@ -610,6 +649,11 @@ def t_levels(ctx: Ctx, args: dict) -> dict:
         out["median"] = dur(secs[len(secs) // 2])
         out["fastest"] = min(timed, key=lambda lv: lv["seconds"])["level"]
         out["slowest"] = max(timed, key=lambda lv: lv["seconds"])["level"]
+    # Raw time favours the long high levels; against the route it is the
+    # level that cost the most over its plan (#718).
+    if routed := [lv for lv in done if lv["_vs_route"] is not None]:
+        worst = max(routed, key=lambda lv: lv["_vs_route"])
+        out["slowest_vs_route"] = {"level": worst["level"], "vs_route": f"{worst['_vs_route']:.1f}x"}
     if len(timed) < len(done):
         out["no_split"] = [lv["level"] for lv in done if lv["seconds"] is None]
     if not sel:
@@ -661,28 +705,50 @@ def session_spans(m: Metrics | None, where: list | None = None) -> list[dict]:
                    where=[{"dimension": "session_id", "op": "is not null"}, *(where or [])])
 
 
+def _session_totals(m: Metrics | None, spans: list[dict]) -> dict:
+    """Every session of the range at once, not only the page: "how many
+    hours did I play this month" in one call (#711). Whole sessions: one
+    that overlaps an edge of the range counts whole."""
+    if not spans:
+        return {"sessions": 0, "dur": dur(0), "seconds": 0, "xp_gained": 0, "deaths": 0}
+    ids = {s_["session_id"] for s_ in spans}
+    rows = m.every("session_id", metrics=["xp_gained", "deaths"], group_by=["session_id"], where=[
+        {"dimension": "session_id", "op": ">=", "value": min(ids)},
+        {"dimension": "session_id", "op": "<=", "value": max(ids)}]) if m else []
+    rows = [r for r in rows if r["session_id"] in ids]
+    secs = int(sum(s_["end_t"] - s_["start_t"] for s_ in spans))
+    return {"sessions": len(spans), "dur": dur(secs), "seconds": secs,
+            "xp_gained": int(sum(r["xp_gained"] or 0 for r in rows)),
+            "deaths": int(sum(r["deaths"] or 0 for r in rows))}
+
+
 def t_sessions(ctx: Ctx, args: dict) -> dict:
     """The journal: play sessions (330 s without a Recorder record ends one),
     newest first, each with what happened in it."""
     char = resolve_char(ctx, args)
     start, end = time_range(args, 14)
     limit = limit_arg(args, 10, 50)
+    offset = offset_arg(args)
     st = ctx.store
     m = metrics(ctx, char)
     # The sessions that overlap the range, from the layer (per_session).
     rng = ([{"dimension": "end_t", "op": ">=", "value": start.timestamp()}] if start else []) + (
         [{"dimension": "start_t", "op": "<=", "value": end.timestamp()}] if end else [])
     every = session_spans(m)
-    sessions = session_spans(m, rng)[-limit:]
+    in_range = session_spans(m, rng)
+    # Newest first: a page is `limit` sessions after the `offset` newest.
+    sessions = in_range[max(0, len(in_range) - offset - limit):max(0, len(in_range) - offset)]
     # Before the Recorder's first record (or without it): the logout
     # sheets, the time played from the level splits (journal.by_logout).
     rec_first = every[0]["start_t"] if every else None
     early = _early_sessions(st, char, start, end, rec_first)
     if not sessions:
-        if early:
-            return {"char": char, "estimated": True, "sessions": early[:limit], "note": EARLY_NOTE,
+        if early and not in_range:
+            return {"char": char, "estimated": True, "sessions": early[offset:offset + limit], "note": EARLY_NOTE,
                     "unlock": "Switch on Polestar's Recorder (/psrec on, then /reload)."}
-        return {"char": char, "sessions": [], "note": "no events in that range"}
+        return {"char": char, "sessions": [], "totals": _session_totals(m, in_range),
+                **page_info(offset, 0, len(in_range)), "note": "no events in that range" if not in_range else
+                "offset is past the last session in that range"}
     a0, b1 = sessions[0]["start_t"], sessions[-1]["end_t"]
     lo, hi = datetime.fromtimestamp(a0, tz=UTC), datetime.fromtimestamp(b1, tz=UTC)
     ids = [s_["session_id"] for s_ in sessions]
@@ -744,11 +810,14 @@ def t_sessions(ctx: Ctx, args: dict) -> dict:
             **({"recorder_off": {"about": dur(g["off_s"]), "in_levels": g["levels"]}}
                if (g := marks.get(round(se["start_t"]))) else {}),
         })
-    # Older first-hand sessions fill the limit before the estimated logouts.
-    kept = early[:max(0, limit - len(out))]
+    # Older first-hand sessions fill the limit before the estimated logouts
+    # (on the page that reaches the oldest one).
+    kept = early[:max(0, limit - len(out))] if offset + len(out) >= len(in_range) else []
     # A cut list says so (invariants, property 7), and the rule is the one
     # the layer's sessions apply (it said 20 min, the pages and the analysis 330 s).
-    return {"char": char, "sessions": out + kept, "more": len(every) > limit or len(kept) < len(early),
+    return {"char": char, "sessions": out + kept, "totals": _session_totals(m, in_range),
+            **page_info(offset, len(out), len(in_range)),
+            "more": len(in_range) > offset + len(out) or len(kept) < len(early),
             "gap_rule": f"more than {int(SESSION_GAP_S)} s without a Recorder record ends a session",
             **({"note": EARLY_NOTE, "tracking_from": at_utc(rec_first)} if kept else {})}
 
@@ -1086,23 +1155,49 @@ def _price_key(row) -> str:
     return str(row.get("item_id") or row.get("item_key") or "")
 
 
-def _price_matches(want: str, index: list, house: dict, read) -> list:
-    """The day rows of the items `want` names, from the house's `index`
+def _price_label(row) -> str:
+    key = _price_key(row)
+    return (row.get("item_name") or (forever.item_name(key) if key.isdecimal() else None) or f"item {key}").casefold()
+
+
+def _price_search(want: str, index: list) -> set[str]:
+    """The keys of the index items `want` names: an item id, else every
+    word of it in the name. A one-letter word must start a word of the
+    name: inside a word it is in almost every name, so "writ: r" matched
+    every writ, not the writs for an R item (#708)."""
+    if want.isdecimal():
+        return {want}
+    words = item_terms(want)
+
+    def hit(word: str, label: str) -> bool:
+        return any(w.startswith(word) for w in label.split()) if len(word) == 1 else word in label
+
+    return {_price_key(row) for row in index if all(hit(w, _price_label(row)) for w in words)}
+
+
+def _price_wanted(wanted: list[str], index: list) -> tuple[set[str], list[str]]:
+    """The keys of the items listed by exact name or id (a bulk lookup),
+    and the entries no item of the house answers."""
+    by_name: dict[str, set[str]] = {}
+    for row in index:
+        by_name.setdefault(_price_label(row), set()).add(_price_key(row))
+    ids = set().union(*by_name.values()) if by_name else set()
+    keys, missing = set(), []
+    for entry in wanted:
+        e = " ".join(entry.casefold().split())
+        hit = ({e} & ids) if e.isdecimal() else by_name.get(e, set())
+        keys |= hit
+        if not hit:
+            missing.append(entry)
+    return keys, missing
+
+
+def _price_matches(matches: set[str], index: list, house: dict, read) -> list:
+    """The day rows of the items `matches` keys, from the house's `index`
     (one row per item): read(where) reads only their keys. Every day of a
     matching key is kept, even if an old shipper omitted the name."""
     from wowstats import ahshared
 
-    if want.isdecimal():
-        matches = {want}
-    else:
-        words, matches = item_terms(want), set()
-        for row in index:
-            key = _price_key(row)
-            if key in matches:
-                continue
-            label = row.get("item_name") or (forever.item_name(key) if key.isdecimal() else None) or f"item {key}"
-            if all(w in label.lower() for w in words):
-                matches.add(key)
     item_keys = {str(row.get("item_key")) for row in index if _price_key(row) in matches and row.get("item_key")}
     if not item_keys:
         return []
@@ -1135,7 +1230,17 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
     ruleset and faction (wowstats.ahshared). Nothing from Blizzard's API."""
     start, end = time_range(args, 30)
     want = (args.get("item") or "").strip().lower()
-    limit = limit_arg(args, 100 if want else 20, 100)
+    wanted = args.get("items")
+    if wanted is not None:
+        if want:
+            raise ToolError("Give item (a search) or items (exact names or ids), not both.")
+        if not isinstance(wanted, list) or not wanted or not all(isinstance(e, str | int) for e in wanted):
+            raise ToolError("items must be a list of item names or ids")
+        wanted = [str(e).strip() for e in wanted if str(e).strip()]
+        if not wanted:
+            raise ToolError("items must be a list of item names or ids")
+    # A bulk lookup answers every listed item on one page.
+    limit = limit_arg(args, len(wanted), max(100, len(wanted))) if wanted else limit_arg(args, 100 if want else 20, 100)
     offset = offset_arg(args)
     order = args.get("sort", "name")
     if order not in ("name", "highest_price", "lowest_price"):
@@ -1159,14 +1264,19 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
     ops = {"price_copper": "min", "price_high_copper": "max", "item_name": "max", "item_id": "max", "t": "maxtime"}
     flight = (getattr(own, "vl_url", id(own)), getattr(own, "account_id", None), loc,
               start.replace(second=0, microsecond=0) if start else None, end)
-    if want:
+    missing = None
+    if want or wanted:
         # Searches sent together share one index read: the same person, shared
         # store and range (its start to the minute: calls a moment apart).
         rows = ahshared.single_flight(("prices-index", *flight), lambda: ahshared.scans(
             own, loc, "max(item_name) as item_name, max(item_id) as item_id",
             {"item_name": "max", "item_id": "max"}, start, end, days=False))
         char, house, rows = _price_house(ctx, args, own, rows)
-        out = _price_items(_price_matches(want, rows, house, lambda where: ahshared.scans(
+        if wanted:
+            keys, missing = _price_wanted(wanted, rows)
+        else:
+            keys = _price_search(want, rows)
+        out = _price_items(_price_matches(keys, rows, house, lambda where: ahshared.scans(
             own, loc, agg, ops, start, end, where=where)))
         has_scans = bool(rows)
     else:
@@ -1189,10 +1299,14 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
         note = "No scan available for the selected house and time range. Check the house or widen the dates."
     elif not out:
         note = "This house has scans in the requested range. No item matched the search in those scans."
+    elif missing:
+        note = (f"{len(missing)} listed item(s) are in no scan of the house under that exact name or id "
+                "(not_found): search one with item to find its spelling.")
     # No scan of the house at all: the count is unknown, never 0 (a scan with nothing matching is 0).
     page = out[offset:offset + limit]
     return {"char": char, **page_info(offset, len(page), len(out) if has_scans else None),
             "items": page, "note": note, "sort": order, "house": house or None,
+            **({"not_found": missing} if wanted else {}),
             "prices": "lowest minimum buyout seen that day, per unit"}
 
 
@@ -1401,11 +1515,17 @@ COUNTS_UNLOCK = ("Counts come with a newer shipper: it updates itself within 2 h
 
 
 def inventory_answer(held: dict | None, want: str = "", limit: int = 50, now: datetime | None = None,
-                     offset: int = 0, valued: dict | None = None) -> dict:
+                     offset: int = 0, valued: dict | None = None, sort: str = "name",
+                     group: str | None = None) -> dict:
     """The inventory tool's answer from gear.newest_bags' read: one row per
     item (gear.held_items) matching `want` (part of a name, or an id), when
     each container was read, and what to do when the counts or the bank are
-    missing or old."""
+    missing or old. `sort` "value": the worthiest first; `group`: only that
+    worth group (sell, material, upgrade, keep), with its total (#710)."""
+    if sort not in ("name", "value"):
+        raise ToolError("sort must be name or value")
+    if group is not None and group not in INVENTORY_GROUPS:
+        raise ToolError("group must be one of " + ", ".join(INVENTORY_GROUPS))
     if held is None:
         return {**page_info(offset, 0, None), "items": [], "total_items": None,
                 "counts_known": False, "bags_at": None, "bank_at": None,
@@ -1417,8 +1537,18 @@ def inventory_answer(held: dict | None, want: str = "", limit: int = 50, now: da
             if (want == str(r["item_id"]) if want.isdecimal() else all(w in (r["name"] or "").casefold()
                                                                        for w in terms))]
     rows.sort(key=lambda r: ((r["name"] or "").casefold() != want, (r["name"] or "~").casefold(), r["item_id"]))
+    worth = {x["item_id"]: x for x in (valued or {}).get("lines") or ()}
     for r in rows:
         r["name"] = r["name"] or f"item {r['item_id']}"
+        w = worth.get(r["item_id"])
+        if w:
+            r.update({"group": w["group"], "unit_copper": w["unit_copper"], "price_from": w["price_from"],
+                      "value_copper": w["copper"], **({"thin_market": w["thin_market"]["say"]}
+                                                      if w.get("thin_market") else {})})
+    if group:
+        rows = [r for r in rows if r.get("group") == group]
+    if sort == "value":
+        rows.sort(key=lambda r: -(r.get("value_copper") or 0))  # stable: name order within a worth
     at = held.get("at") or {}
     when = {k: parse_t(at[k]) if at.get(k) else None for k in ("bags", "bank")}
     counts = held.get("counts") or {}
@@ -1429,16 +1559,11 @@ def inventory_answer(held: dict | None, want: str = "", limit: int = 50, now: da
     elif when["bank"] and (now or datetime.now(UTC)) - when["bank"] > timedelta(days=BANK_STALE_DAYS):
         notes.append(f"bank contents last observed in the save on {when['bank'].date().isoformat()}: "
                      "open the bank in game to check them")
-    if not rows:
+    if group and not valued:
+        notes.append("no worth known (no prices read), so no item is in a group yet")
+    elif not rows:
         notes.append(f"nothing matching {want!r} in the bags or the bank" if want else "the bags and bank are empty")
     page = rows[offset:offset + limit]
-    worth = {x["item_id"]: x for x in (valued or {}).get("lines") or ()}
-    for r in page:
-        w = worth.get(r["item_id"])
-        if w:
-            r.update({"group": w["group"], "unit_copper": w["unit_copper"], "price_from": w["price_from"],
-                      "value_copper": w["copper"], **({"thin_market": w["thin_market"]["say"]}
-                                                      if w.get("thin_market") else {})})
     out = {**page_info(offset, len(page), len(rows)), "items": page, "total_items": len(rows), "counts_known": known,
            # Each container's own read; `as_of` (the newest event read) the server adds.
            "bags_at": iso(when["bags"]) if when["bags"] else None,
@@ -1450,6 +1575,10 @@ def inventory_answer(held: dict | None, want: str = "", limit: int = 50, now: da
             "copper": valued["copper"], "groups": "sell: nothing uses it; material: a reagent of a profession "
                                                   "you have; upgrade: gear to equip; keep: quest items, the "
                                                   "hearthstone, what nobody buys"}
+    if group or want:
+        # The selection's worth, every matching line, not only this page's.
+        sel = sum(r.get("value_copper") or 0 for r in rows)
+        out["selection_value"] = {"copper": sel, "gold": gold(sel)}
     if not known:
         out["unlock"] = COUNTS_UNLOCK
     return out
@@ -1504,6 +1633,9 @@ def _held_valued(ctx: Ctx, char: str, upgrades=(), held: dict | None = None) -> 
     return holdings.held_value(held, who, card_lookup(), upgrades)
 
 
+INVENTORY_GROUPS = ("sell", "material", "upgrade", "keep")
+
+
 def t_inventory(ctx: Ctx, args: dict) -> dict:
     """What the character holds: the bags and the bank in force (wow-bags,
     gear.held_rows), with counts from a shipper that sends them."""
@@ -1514,7 +1646,8 @@ def t_inventory(ctx: Ctx, args: dict) -> dict:
     except SourceError:
         valued = None  # no prices is no reason to lose the list
     return {"char": char, **inventory_answer(held, args.get("item") or "", limit_arg(args, 50, 200),
-                                             offset=offset_arg(args), valued=valued)}
+                                             offset=offset_arg(args), valued=valued,
+                                             sort=args.get("sort") or "name", group=args.get("group"))}
 
 
 def _gear_inputs(ctx: Ctx, char: str) -> dict:
@@ -2094,7 +2227,11 @@ TOOLS: tuple[Tool, ...] = (
          "ETA to the next, deaths, kills, quests, other characters, `talents` now (or `talents_why`), "
          "`analysis_status`. `play`: how the player plays (group share, XP by source, travel, downtime, deaths, "
          "gold an hour, professions, pull size, damage, kill speed), each with n and basis, or unknown.",
-         schema({"char": CHAR, "alt": ALT, "kill_speed": {"type": "string", "enum": ["full"], "description":
+         schema({"char": CHAR, "alt": ALT,
+                 "chars": {"type": "string", "enum": ["all"], "description":
+                           "all: every character in one call, one row each (level, XP, zone, gold, time played, "
+                           "pace, ETA, deaths), newest seen first; char is ignored."},
+                 "kill_speed": {"type": "string", "enum": ["full"], "description":
                  "full: play.kill_speed for every level and dated change, each with its mix and like-for-like index"}}),
          t_character_summary),
     Tool("data_status", "Version and data sources",
@@ -2102,7 +2239,8 @@ TOOLS: tuple[Tool, ...] = (
          "and knowledge-base digest weeks. checked is the date of the last accepted watch change. No character needed.",
          schema({}), t_data_status),
     Tool("levels", "Time per level",
-         "Time, XP, quests and kills per level from Polestar's XP splits, with median, fastest and slowest, and the "
+         "Time, XP, quests and kills per level from Polestar's XP splits, with median, fastest and slowest (raw "
+         "time; slowest_vs_route: the level furthest over Polestar's planned time), and the "
          "purse per level (gold: net, income, spent in copper, or why none). A level whose split is missing or "
          "partial is timed from the game's /played (`from`: altoholic). The current level is marked partial.",
          schema({"char": CHAR, "from_level": {"type": "integer", "minimum": 1, "maximum": 80,
@@ -2111,8 +2249,9 @@ TOOLS: tuple[Tool, ...] = (
                               "description": "Last level to include."}}), t_levels),
     Tool("sessions", "Session journal",
          "Play sessions, newest first (330 s without a Recorder record ends one): duration, levels, XP, quests, kills, "
-         "deaths, main zones, guide steps, flights, dungeons and who the player grouped with.",
-         schema({"char": CHAR, "since": SINCE, "until": UNTIL, "limit": lim(10, 50)}), t_sessions),
+         "deaths, main zones, guide steps, flights, dungeons and who the player grouped with. `totals`: every "
+         "session of the range (count, time, XP, deaths), not only the page; set since for a month or more.",
+         schema({"char": CHAR, "since": SINCE, "until": UNTIL, "limit": lim(10, 50), "offset": OFFSET}), t_sessions),
     Tool("zones", "Time per zone",
          "Time spent per zone with XP, XP/hour, kills, quests and deaths there, longest first.",
          schema({"char": CHAR, "since": SINCE, "until": UNTIL, "limit": lim(15)}), t_zones),
@@ -2149,15 +2288,21 @@ TOOLS: tuple[Tool, ...] = (
     Tool("prices", "Auction scans",
          "Prices from Auctionator scans of the character's ruleset and faction (the player's own, or on a shared "
          "server anyone's): latest, min and max over the range, change since the first scan. For the most or least "
-         "expensive matches, sort the whole search by price. Follow next_offset to inspect further variants.",
+         "expensive matches, sort the whole search by price. Follow next_offset to inspect further variants. "
+         "`item` searches: every word must appear, a one-letter word at the start of a word (\"Writ: R\": "
+         "the writs for an R item). `items` prices a list of exact names or ids in one call, one row "
+         "per item, `not_found` for the rest.",
          schema({"char": CHAR, "ruleset": {"type": "string", "description": "Auction ruleset for an explicit house."},
                  "faction": {"type": "string", "enum": ["Alliance", "Horde", "Neutral", "Unknown"],
                              "description": "Auction house on the selected ruleset."},
                  "item": {"type": "string", "description": "Part of an item name, or an item id."},
+                 "items": {"type": "array", "items": {"type": "string"}, "minItems": 1,
+                           "description": "Exact item names or ids to price in one call (instead of item)."},
                  "sort": {"type": "string", "enum": ["name", "highest_price", "lowest_price"],
                           "description": "Order all matches by name or latest unit buyout before paging."},
                  "since": SINCE, "until": UNTIL,
-                 "limit": {**lim(20, 100), "description": "Rows per page. Default 100 with an item filter, else 20."},
+                 "limit": {**lim(20, 100), "description": "Rows per page. Default 100 with an item filter, every "
+                                                   "listed item with items, else 20."},
                  "offset": OFFSET}), t_prices),
     Tool("inventory", "Bags and bank",
          "What the character holds in its bags and bank, with counts: per item the count in the bags, in the bank "
@@ -2165,8 +2310,13 @@ TOOLS: tuple[Tool, ...] = (
          "says when that is old). `counts_known` false: the IDs only, `unlock` says how to get counts. Each item's "
          "worth (unit_copper, price_from ah, vendor or ah+vendor, value_copper; `thin_market`: the house takes "
          "fewer than held, the rest at a vendor's price) and group (sell, material, upgrade, keep); "
-         "`value` totals every group. For 'do I have X', 'how many X', 'what's in my bank', 'what can I sell'.",
+         "`value` totals every group. For 'do I have X', 'how many X', 'what's in my bank', 'what can I sell': "
+         "`group` sell with `sort` value lists what to sell, worthiest first, `selection_value` its total.",
          schema({"char": CHAR, "item": {"type": "string", "description": "Part of an item name, or an item id."},
+                 "group": {"type": "string", "enum": list(INVENTORY_GROUPS),
+                           "description": "Only this worth group; selection_value totals it."},
+                 "sort": {"type": "string", "enum": ["name", "value"],
+                          "description": "name (default) or value: the worthiest first, before paging."},
                  "limit": lim(50), "offset": OFFSET}), t_inventory),
     Tool("gear", "Gear upgrades",
          "Gear advice: our levelling weights below 60, PvE or PvP weights at 60 (see `score_source`); `mode` pve "

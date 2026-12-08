@@ -60,6 +60,14 @@ class ToolsTest(unittest.TestCase):
         self.assertEqual(out["xp_per_hour_last_3_levels"], 9827)
         self.assertIsNotNone(out["eta_next_level"])
 
+    def test_character_summary_of_every_character(self):
+        # #714: one call, one row a character, the same numbers as each one's summary.
+        out = self.call("character_summary", chars="all")
+        rows = {r["char"]: r for r in out["characters"]}
+        self.assertEqual(set(rows), {fakes.CHAR, fakes.ALT})
+        one = self.call("character_summary", char=fakes.CHAR)
+        self.assertEqual(rows[fakes.CHAR], {k: one[k] for k in tools.SUMMARY_ROW})
+
     def test_levels(self):
         out = self.call("levels", char=fakes.CHAR, from_level=11)
         self.assertEqual([lv["level"] for lv in out["levels"]], [11, 12, 13, 14])
@@ -67,6 +75,13 @@ class ToolsTest(unittest.TestCase):
         self.assertEqual(out["levels"][-1]["seconds"], 1500)  # newest copy of the growing split
         self.assertEqual(out["slowest"], 12)
         self.assertEqual(out["median"], "55m")
+        # #718: against the route, the level furthest over its plan.
+        routed = [lv for lv in out["levels"] if "vs_route" in lv and not lv.get("partial")]
+        if routed:
+            worst = max(routed, key=lambda lv: float(lv["vs_route"][:-1]))
+            self.assertEqual(out["slowest_vs_route"], {"level": worst["level"], "vs_route": worst["vs_route"]})
+        else:
+            self.assertNotIn("slowest_vs_route", out)
 
     def test_sessions(self):
         out = self.call("sessions", char=fakes.CHAR, since="2026-11-01")
@@ -83,6 +98,14 @@ class ToolsTest(unittest.TestCase):
         self.assertEqual(older["quests_turned_in"], 1)
         self.assertEqual(older["flights"], 1)
         self.assertEqual(older["levels"], "12->12")
+        # #711: the range's totals in the same call, every session, not the page.
+        t = out["totals"]
+        self.assertEqual(t["sessions"], 3)
+        self.assertEqual(t["deaths"], sum(x["deaths"] for x in s))
+        self.assertEqual(t["xp_gained"], sum(x["xp_gained"] or 0 for x in s))
+        page = self.call("sessions", char=fakes.CHAR, since="2026-11-01", limit=1, offset=1)
+        self.assertEqual([x["start"] for x in page["sessions"]], [older["start"]])
+        self.assertEqual((page["total"], page["next_offset"], page["totals"]), (3, 2, t))
 
     def test_zones(self):
         out = self.call("zones", char=fakes.CHAR)
