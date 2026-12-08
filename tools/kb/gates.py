@@ -540,26 +540,11 @@ def foreverdb_gate(base_ref: str, root: Path = ROOT) -> tuple[list[str], dict]:
     return out, counts
 
 
-POST_URL = re.compile(r"^(https://[a-z]{2}\.forums\.blizzard\.com/en/wow/t/(?:[^/]+/)?(\d+))/(\d+)$")
-
-
-def watched_posts(sources: dict[str, str], kb_dir: Path = KB) -> list[str]:
-    """The forum posts of the watched official threads (data/kb/watch.json `official`) read in this run: the
-    ones the official pass reads line by line (tools/kb/refresh.py)."""
-    try:
-        state = json.loads((kb_dir / "watch.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return []
-    topics = {m.group(1) for p in state.get("official") or [] if p.get("kind") == "discourse"
-              for m in [re.search(r"/t/(?:[^/]+/)?(\d+)(?:\.json)?$", str(p.get("page") or p.get("url") or ""))]
-              if m}
-    return sorted(u for u in sources if (m := POST_URL.match(u)) and m.group(2) in topics)
-
-
-def coverage_gate(sources: dict[str, str], kb_dir: Path = KB) -> tuple[list[str], dict]:
-    """Every line of every official post read in this run maps to a row, a note or a reasoned refusal
+def coverage_gate(line_reads: dict[str, str], kb_dir: Path = KB) -> tuple[list[str], dict]:
+    """Every line of every official post the official pass read line by line in this run (web.line_reads: its
+    own reads, never a cited page another pass re-read) maps to a row, a mapping or a reasoned refusal
     (tools/kb/coverage.py); the table for the PR."""
-    return coverage.check({u: sources[u] for u in watched_posts(sources, kb_dir)}, kb_dir)
+    return coverage.check(line_reads, kb_dir)
 
 
 def suite_env() -> dict[str, str]:
@@ -611,7 +596,7 @@ def run(base_ref: str, sources_path: str | None, tests: bool, kb_dir: Path = KB,
     community = {"community.json": json.loads((kb_dir / "community.json").read_text(encoding="utf-8"))} \
         if (kb_dir / "community.json").exists() else {}
     refused += instructions_gate({**head, **community})
-    cov, table = coverage_gate(sources, kb_dir)
+    cov, table = coverage_gate(web.line_reads(sources_path), kb_dir)
     refused += cov
     refused += sweep_gate(kb_dir)
     fdb, fdb_counts = foreverdb_gate(base_ref) if kb_dir == KB else ([], {})

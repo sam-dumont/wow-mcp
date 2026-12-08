@@ -524,6 +524,17 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
         lines = got.get("lines") or {}
         if lines:
             text = post_text(lines, quotes)
+        unanswered: list[dict] = []  # the lines the model accounts for without a statement
+        try:
+            props = ask(client, meter, page_url, text, known, cache, unanswered)
+        except OverBudget as e:
+            skipped.append(f"{key}: {e}")
+            break
+        if props is None:
+            skipped.append(f"{key}: the model stopped without an answer; left pending")
+            continue
+        # Remembered once the model answered: a post the gates see as read has its coverage written below
+        # (2026-12-08: a read that stopped before its answer would have left a post with no entry).
         if posts:
             urls = [f"{page_url}/{n}" for n in posts]
             kbschema.add_staff_posts(allow, urls)
@@ -531,18 +542,10 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
             for n, body in posts.items():
                 # One line of the post per row: the coverage gate reads the lines (tools/kb/coverage.py); the
                 # quote and copy checks compare words, whitespace aside.
-                web.remember(f"{page_url}/{n}", "\n".join(lines[n]) if lines.get(n) else body)
+                web.remember(f"{page_url}/{n}", "\n".join(lines[n]) if lines.get(n) else body,
+                             lines=bool(lines.get(n)))
         else:
             web.remember(page_url, text)
-        skipped: list[dict] = []
-        try:
-            props = ask(client, meter, page_url, text, known, cache, skipped)
-        except OverBudget as e:
-            skipped.append(f"{key}: {e}")
-            break
-        if props is None:
-            skipped.append(f"{key}: the model stopped without an answer; left pending")
-            continue
         kept, bad = to_records(props, page_url, key, allow, day, known_ids, source=text, posts=posts)
         # A copy gets one rewrite in the model's own words; a second copy is dropped.
         copies = [b for b in bad if b.get("copy")]
@@ -555,7 +558,7 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
         refused += [b for b in bad if not b.get("copy")] + bad2 + dropped
         if lines:
             post_coverage(lines, page_url, day, kept + kept2, [b for b in bad if not b.get("copy")] + bad2 + dropped,
-                          skipped, ids, cov)
+                          unanswered, ids, cov)
         read.append(key)
         versions[key] = got["version"]
     doc = {"schema": 2, "lane": f"refresh-{day}", "title": f"Official pages changed, {day} (model proposals)",
