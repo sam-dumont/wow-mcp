@@ -1,0 +1,40 @@
+# When a pull request closes, delete the Actions caches its runs saved
+# (ref refs/pull/<n>/merge). No other branch can read them, and left alone
+# they push main's entries out of the repository's 10 GB: on 2026-12-08 the
+# cache held 9.08 GB in 399 entries, most of them setup-uv, Playwright and
+# node caches of long-closed pull requests, and a browser shard found no
+# browser-debs entry at all (tools/ci/browser_packages.sh).
+#
+# A pull request from a fork gets a read-only token: the delete fails there
+# and the entries age out (7 days unused).
+name: pr-cache-cleanup
+on:
+  pull_request:
+    types: [closed]
+permissions:
+  contents: read
+
+jobs:
+  delete:
+    if: github.repository_id == '1464458020'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+        with:
+          egress-policy: audit
+      - name: Delete the pull request's caches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REF: refs/pull/${{ github.event.pull_request.number }}/merge
+        run: |
+          ids=$(gh cache list --ref "$REF" --limit 1000 --json id --jq '.[].id')
+          n=0
+          for id in $ids; do
+            gh cache delete "$id"
+            n=$((n + 1))
+          done
+          echo "deleted ${n} caches of ${REF}"

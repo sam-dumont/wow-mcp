@@ -169,6 +169,8 @@ ALWAYS_ON = {
     # A pull request runs these only when its path filter names the change.
     "release.yml": {"plan", "ci", "browser", "sign", "prepare", "build", "merge", "publish", "pages"},
     "route-reference.yml": {"check"},
+    # Deletes a closed pull request's own caches: nothing to scope.
+    "pr-cache-cleanup.yml": {"delete"},
 }
 
 

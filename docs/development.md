@@ -155,15 +155,18 @@ A test file or a job is left out only when the change can be shown not to reach 
   `logsql` only when the scope said nothing in the change reaches it.
 - A docs-only merge reaches the live site with the next daily build or release: a push
   that doesn't reach the demo isn't published.
-- The browsers' caches a pull request reads are the ones main's runs write. On `main`,
-  `ci.yml` runs no browser parts, so the system packages' cache (`browser-debs-...`,
-  `tools/ci/browser_packages.sh`) is written by `pages.yml`'s build: the daily build runs
-  everything, so a new runner image has a warm cache on `main` within a day, and a push
-  that reaches the demo refreshes it sooner. A run that had to download packages saves a
-  new entry (a key per run), and the restore takes the newest: an entry written once per
-  image went stale as Ubuntu updated packages. The Playwright browsers' cache
-  (`playwright-<os>-<arch>-<version>`) is written on `main` only by `release.yml`'s browser
-  job, as before this scope.
+- The browsers' caches a pull request reads are the ones main's runs write, and a pull
+  request writes none of them. The system packages' cache (`browser-debs-...`,
+  `tools/ci/browser_packages.sh`) has one writer, `pages.yml`'s build on `main`: the daily
+  build runs everything, so a new runner image has a warm cache on `main` within a day,
+  and a push that reaches the demo refreshes it sooner. A run there that had to download
+  packages saves a new entry (a key per run); `ci.yml`'s browser shards and `release.yml`'s
+  browser job only restore, the newest entry by prefix. A pull request's entries are read
+  by no other branch and pushed main's out of the repository's 10 GB (2026-12-08: no
+  entry left, a shard ran out of its 10 minutes downloading 138 MB), so
+  `pr-cache-cleanup.yml` deletes a pull request's caches when it closes. The Playwright
+  browsers' cache (`playwright-<os>-<arch>-<version>`) is written on `main` only by
+  `release.yml`'s browser job, as before this scope.
 - To check the demo on a branch whose diff doesn't reach it: Actions > pages > Run
   workflow on that branch.
 - `tests/test_ci_scope.py` fails when a job of a pull request's workflows neither reads

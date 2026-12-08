@@ -219,20 +219,21 @@ jobs:
         if: needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true'
         id: image
         run: echo "version=${ImageOS:-}-${ImageVersion:-}" >> "$GITHUB_OUTPUT"
-      # A new key per run, the newest entry restored: the script says why.
+      # The newest entry main wrote for this image and Playwright version;
+      # only main saves, a new key per run: the script says why.
       - if: needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true'
         id: debs-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/browser-debs
           key: browser-debs-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ steps.pw.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            browser-debs-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ steps.pw.outputs.version }}-
-            browser-debs-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ steps.pw.outputs.version }}
+          restore-keys: browser-debs-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ steps.pw.outputs.version }}-
       - if: needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true'
         id: debs
         run: bash tools/ci/browser_packages.sh ~/.cache/browser-debs uv run --frozen --extra render playwright install --with-deps chromium webkit
-      - if: steps.debs.outputs.downloaded == 'true'
+      # main is the one writer: a branch's entry is read by no other branch
+      # and pushes main's out of the repository's 10 GB.
+      - if: steps.debs.outputs.downloaded == 'true' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/browser-debs
