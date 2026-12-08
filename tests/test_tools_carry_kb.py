@@ -133,7 +133,7 @@ def test_an_artisan_trainer_missing_from_the_table_comes_from_the_kb(monkeypatch
             "source_url": "https://guide-a.example/t"}
     monkeypatch.setattr(kb, "static_rule", lambda n: rule if n == proftools.ARTISAN_RULE else None)
     artisan = next(r for r in proftools._trainers(333, "Alliance") if r["rank"] == 4)
-    assert artisan["trainers"] == [{"name": "Fixture Trainer", "where": "Fixture Place"}]
+    assert [(t["name"], t["zone"]) for t in artisan["trainers"]] == [("Fixture Trainer", "Fixture Place")]
     assert artisan["from_kb"]["label"] == "2 guides agree" and artisan["cap"] == 300
 
 
