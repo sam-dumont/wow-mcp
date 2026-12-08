@@ -2,7 +2,14 @@
 profession and quest lines never reached the KB, and nothing said so).
 
 A Blizzard staff post the official pass reads is split into its lines (its HTML's paragraphs, list items and
-headings). A line of 5 words or more is a post line; a shorter one is a heading ("Druid", "Burning Steppes").
+headings). Every line is a post line except a structural one, told by its markup, never its length (#699:
+"Berserk talent removed." is three words and a change): a heading (<h1>-<h6>), a block whose whole text is
+bold (<p><strong>Classes</strong></p>, <li><strong>Druid</strong><ul>...), or a list item that only labels
+the list nested under it (<li>Darkshore<ul>..., no sentence of its own: it doesn't end in . ! ? or :). A line
+that introduces a list and says something ("Players now have access to Razorfen Downs (25+) and Uldaman
+(30+), in addition to the following, already available, dungeons:") is a post line, and so is each item of
+its list. lines_of marks the structural ones with STRUCTURAL in front, so the mark survives the text the
+gates read.
 Each post line must end in one of:
 
 - a KB record whose quote is in the line: a fact row, a note, a balance change, a rule (any record of
@@ -38,15 +45,20 @@ from wowstats.text import invisible  # noqa: E402 - stdlib only
 
 KB = ROOT / "data" / "kb"
 FILE = KB / "coverage.json"
-MIN_WORDS = 5  # a shorter line is a heading
+STRUCTURAL = "## "  # in front of a line that is a heading or a list's intro (lines_of): no line to account for
 MAX_MD = 30_000  # characters of the PR body's table before it lists only what no row covers
 QUOTE_MIN_WORDS = 4  # a shorter quote ("increased by 50%") would cover lines it isn't about
 ABOUT = ("Every line of the Blizzard staff posts the official pass read (tools/kb/coverage.py): `lines` how "
-         "many lines of 5 words or more the post has, `mapped` the ones a KB record states in other words (the "
-         "line's words and the record's id), `refused` the ones no KB record states, each with its quote and why. "
+         "many lines the post has (headings and list intros aside), `mapped` the ones a KB record states in "
+         "other words (the line's words and the record's id), `refused` the ones no KB record states, each with "
+         "its quote and why. "
          "A line whose words a KB record quotes is covered by that record; tools/kb/gates.py fails a run that "
          "leaves a line with neither.")
-_BLOCK = re.compile(r"</?(?:p|li|ul|ol|h[1-6]|div|blockquote|tr)\b[^>]*>|<(?:br|hr)\b[^>]*>", re.I)
+_BLOCK = re.compile(r"(</?(?:p|li|ul|ol|h[1-6]|div|blockquote|tr)\b[^>]*>|<(?:br|hr)\b[^>]*>)", re.I)
+_HEADING = re.compile(r"<h[1-6]\b", re.I)
+_LIST = re.compile(r"<(?:ul|ol)\b", re.I)
+_LI = re.compile(r"<li\b", re.I)
+_BOLD = re.compile(r"\s*<(strong|b)\b[^>]*>(?:(?!</?\1\b).)*</\1>\s*", re.I | re.S)
 
 
 def norm(t: str) -> str:
@@ -55,21 +67,30 @@ def norm(t: str) -> str:
 
 
 def lines_of(cooked: str) -> list[str]:
-    """A post's HTML as its lines, quoted posts left out, each one whitespace-collapsed, empty ones dropped."""
+    """A post's HTML as its lines, quoted posts left out, each one whitespace-collapsed, empty ones dropped; a
+    structural one (a heading, a wholly bold block, a list item that only labels its nested list) marked
+    STRUCTURAL."""
     body = re.sub(r'<aside class="quote.*?</aside>', "", cooked or "", flags=re.S)
     body = re.sub(r"<(script|style)\b.*?</\1>", " ", body, flags=re.S | re.I)
-    out = []
-    for part in _BLOCK.split(body):
+    out, opened = [], ""
+    parts = _BLOCK.split(body)
+    for i, part in enumerate(parts):
+        if i % 2:  # a block tag: what the text after it sits in
+            opened = part
+            continue
         t = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", part)).split())
         t = invisible.clean(t)[0] if t else t
         if t:
-            out.append(t)
+            label = bool(_LI.match(opened)) and i + 1 < len(parts) and bool(_LIST.match(parts[i + 1])) \
+                and not t.endswith((".", "!", "?", ":"))
+            head = bool(_HEADING.match(opened)) or bool(_BOLD.fullmatch(part)) or label
+            out.append(f"{STRUCTURAL}{t}" if head else t)
     return out
 
 
 def post_lines(lines: list[str]) -> list[str]:
-    """The lines that must be accounted for: 5 words or more."""
-    return [ln for ln in lines if len(ln.split()) >= MIN_WORDS]
+    """The lines that must be accounted for: all but the structural ones (lines_of), whatever their length."""
+    return [ln for ln in lines if ln.strip() and not ln.startswith(STRUCTURAL)]
 
 
 def quotes_in(obj, out: dict[str, str] | None = None, at: str = "") -> dict[str, str]:
@@ -194,7 +215,10 @@ def dangling(doc: dict, ids: set[str]) -> list[str]:
 
 
 def _on(quote, n: str, words: int = 2) -> bool:
-    return len(str(quote or "").split()) >= words and norm(str(quote)) in n
+    """Whether a refusal's or mapping's quote lands on the line `n` (normed): inside it from `words` words, or
+    the whole line at any length (a one-word line, "Gnomeregan" in a list of dungeons, #699)."""
+    q = norm(str(quote or ""))
+    return bool(q) and (q == n or (len(q.split()) >= words and q in n))
 
 
 def cover(lines: list[str], quotes: dict[str, str], refused: list[dict], mapped: list[dict] | None = None,

@@ -1,9 +1,9 @@
 {
- "about": "Every line of the Blizzard staff posts the official pass read (tools/kb/coverage.py): `lines` how many lines of 5 words or more the post has, `mapped` the ones a KB record states in other words (the line's words and the record's id), `refused` the ones no KB record states, each with its quote and why. A line whose words a KB record quotes is covered by that record; tools/kb/gates.py fails a run that leaves a line with neither.",
+ "about": "Every line of the Blizzard staff posts the official pass read (tools/kb/coverage.py): `lines` how many lines the post has (headings and list intros aside), `mapped` the ones a KB record states in other words (the line's words and the record's id), `refused` the ones no KB record states, each with its quote and why. A line whose words a KB record quotes is covered by that record; tools/kb/gates.py fails a run that leaves a line with neither.",
  "posts": {
   "us.forums.blizzard.com/2360696/1": {
    "read": "2026-12-08",
-   "lines": 152,
+   "lines": 155,
    "refused": [
     {
      "quote": "Today, we updated the WoW Forever Beta with a new build that",
@@ -296,6 +296,22 @@
     {
      "quote": "Our full Known Issues post is here.",
      "why": "heading or intro text"
+    },
+    {
+     "quote": "Shapeshift flyout for Druids.",
+     "why": "interface-only change (no effect on play)"
+    },
+    {
+     "quote": "Aura flyout for Paladins.",
+     "why": "interface-only change (no effect on play)"
+    },
+    {
+     "quote": "Stance flyout for Warriors.",
+     "why": "interface-only change (no effect on play)"
+    },
+    {
+     "quote": "Adjusted Human death sounds.",
+     "why": "cosmetic change (sound or graphics)"
     }
    ],
    "mapped": [
@@ -361,7 +377,7 @@
   },
   "us.forums.blizzard.com/2360696/4": {
    "read": "2026-12-08",
-   "lines": 155,
+   "lines": 166,
    "refused": [
     {
      "quote": "Our full Known Issues post is here.",
@@ -602,6 +618,58 @@
     {
      "quote": "Anduin Wrynn - and many other children – unintentionally have hats. We’re",
      "why": "beta-only: known beta issue"
+    },
+    {
+     "quote": "Rogue is now supported.",
+     "why": "interface-only change (no effect on play)"
+    },
+    {
+     "quote": "Improved rain visibility.",
+     "why": "cosmetic change (sound or graphics)"
+    },
+    {
+     "quote": "Ragefire Chasm",
+     "why": "an item of the list its post introduces with \"Players now have access to Razorfen Downs (25+)...\", accounted for with that line: beta-only: dungeons opened for beta testing"
+    },
+    {
+     "quote": "Hall of Thanes",
+     "why": "an item of the list its post introduces with \"Players now have access to Razorfen Downs (25+)...\", accounted for with that line: beta-only: dungeons opened for beta testing"
+    },
+    {
+     "quote": "Ruins of Lordaeron",
+     "why": "an item of the list its post introduces with \"Players now have access to Razorfen Downs (25+)...\", accounted for with that line: beta-only: dungeons opened for beta testing"
+    },
+    {
+     "quote": "Wailing Caverns",
+     "why": "an item of the list its post introduces with \"Players now have access to Razorfen Downs (25+)...\", accounted for with that line: beta-only: dungeons opened for beta testing"
+    },
+    {
+     "quote": "The Deadmines",
+     "why": "an item of the list its post introduces with \"Players now have access to Razorfen Downs (25+)...\", accounted for with that line: beta-only: dungeons opened for beta testing"
+    },
+    {
+     "quote": "Shadowfang Keep",
+     "why": "an item of the list its post introduces with \"Players now have access to Razorfen Downs (25+)...\", accounted for with that line: beta-only: dungeons opened for beta testing"
+    },
+    {
+     "quote": "The Stockade",
+     "why": "an item of the list its post introduces with \"Players now have access to Razorfen Downs (25+)...\", accounted for with that line: beta-only: dungeons opened for beta testing"
+    },
+    {
+     "quote": "Blackfathom Deeps",
+     "why": "an item of the list its post introduces with \"Players now have access to Razorfen Downs (25+)...\", accounted for with that line: beta-only: dungeons opened for beta testing"
+    },
+    {
+     "quote": "Gnomeregan",
+     "why": "an item of the list its post introduces with \"Players now have access to Razorfen Downs (25+)...\", accounted for with that line: beta-only: dungeons opened for beta testing"
+    },
+    {
+     "quote": "Razorfen Kraul",
+     "why": "an item of the list its post introduces with \"Players now have access to Razorfen Downs (25+)...\", accounted for with that line: beta-only: dungeons opened for beta testing"
+    },
+    {
+     "quote": "Scarlet Monastery",
+     "why": "an item of the list its post introduces with \"Players now have access to Razorfen Downs (25+)...\", accounted for with that line: beta-only: dungeons opened for beta testing"
     }
    ],
    "mapped": [
@@ -628,12 +696,16 @@
     {
      "quote": "Developers’ notes: We appreciate the feedback on leveling speed as we continue",
      "by": "dungeons:KB-00:15:1"
+    },
+    {
+     "quote": "Toughness has been removed.",
+     "by": "game-rules:official-2360696-4:short1:n1"
     }
    ]
   },
   "us.forums.blizzard.com/2360696/5": {
    "read": "2026-12-08",
-   "lines": 147,
+   "lines": 162,
    "refused": [
     {
      "quote": "Today, we updated the WoW Forever Beta with a new build that",
@@ -842,6 +914,14 @@
     {
      "quote": "Some of the icons in the Professions window appear broken.",
      "why": "beta-only: known icon issue"
+    },
+    {
+     "quote": "Raid frame traversal updates.",
+     "why": "interface-only change (no effect on play)"
+    },
+    {
+     "quote": "Rogue",
+     "why": "a zone, class or spec label: the post lists it as a plain item, and the lines under it are counted on their own"
     }
    ],
    "mapped": [
@@ -868,12 +948,72 @@
     {
      "quote": "Fixed an issue where Will of the Forsaken could sometimes not be",
      "by": "pvp:KB-PVP-14:5:1"
+    },
+    {
+     "quote": "Abandoned Ferocity",
+     "by": "levelling:official-2360696-5:53:n1"
+    },
+    {
+     "quote": "Bludgeon of Betrayed Virtues",
+     "by": "levelling:official-2360696-5:53:n1"
+    },
+    {
+     "quote": "Centaur Spear",
+     "by": "levelling:official-2360696-5:53:n1"
+    },
+    {
+     "quote": "Ceremonial Centaur Blanket",
+     "by": "levelling:official-2360696-5:53:n1"
+    },
+    {
+     "quote": "Desert Crawler’s Claw",
+     "by": "levelling:official-2360696-5:53:n1"
+    },
+    {
+     "quote": "Desperate Barrier",
+     "by": "levelling:official-2360696-5:53:n1"
+    },
+    {
+     "quote": "Greatstaff of the Necrokhans",
+     "by": "levelling:official-2360696-5:53:n1"
+    },
+    {
+     "quote": "Kolkar Hunter’s Belt",
+     "by": "levelling:official-2360696-5:53:n1"
+    },
+    {
+     "quote": "Kolkar Marauder Chain",
+     "by": "levelling:official-2360696-5:53:n1"
+    },
+    {
+     "quote": "Scavenged Magram Armament",
+     "by": "levelling:official-2360696-5:53:n1"
+    },
+    {
+     "quote": "Soulsplatter Mace",
+     "by": "levelling:official-2360696-5:53:n1"
+    },
+    {
+     "quote": "Staff of Revelations",
+     "by": "levelling:official-2360696-5:53:n1"
+    },
+    {
+     "quote": "Thrice-Damned Effigy",
+     "by": "levelling:official-2360696-5:53:n1"
+    },
+    {
+     "quote": "Traitor’s Finger",
+     "by": "levelling:official-2360696-5:53:n1"
+    },
+    {
+     "quote": "Wanderer’s Broadsword",
+     "by": "levelling:official-2360696-5:53:n1"
     }
    ]
   },
   "us.forums.blizzard.com/2360696/6": {
    "read": "2026-12-08",
-   "lines": 241,
+   "lines": 244,
    "refused": [
     {
      "quote": "We’ve updating the WoW Forever Beta with a new build that includes",
@@ -1218,6 +1358,14 @@
     {
      "quote": "Players can no longer accept the ‘refresh world’ prompt while in combat.",
      "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Ashenvale",
+     "why": "a zone, class or spec label: the post lists it as a plain item, and the lines under it are counted on their own"
+    },
+    {
+     "quote": "Stormwind",
+     "why": "a zone, class or spec label: the post lists it as a plain item, and the lines under it are counted on their own"
     }
    ],
    "mapped": [
@@ -1236,6 +1384,14 @@
     {
      "quote": "The Insight enchant now correctly increases Spirit.",
      "by": "raids-endgame:KB-15:2:8"
+    },
+    {
+     "quote": "Improved Fade removed.",
+     "by": "game-rules:official-2360696-6:short2:n1"
+    },
+    {
+     "quote": "Shadow Infinity removed.",
+     "by": "game-rules:official-2360696-6:short3:n1"
     }
    ]
   },
@@ -1313,7 +1469,7 @@
   },
   "us.forums.blizzard.com/2360696/9": {
    "read": "2026-12-08",
-   "lines": 335,
+   "lines": 343,
    "refused": [
     {
      "quote": "Since the last full update to the Beta on October 15, we’ve",
@@ -1626,6 +1782,10 @@
     {
      "quote": "While in keybinds menu, hovering over an action bar keybind will now",
      "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Holy Conduit moved",
+     "why": "names no new position; the client talent table (data/class-reference.json) has Holy Conduit on the Holy tree, row 3, column 3"
     }
    ],
    "mapped": [
@@ -1672,12 +1832,28 @@
     {
      "quote": "Adjusted experience values on various quests.",
      "by": "levelling:KB-G02:5:n1"
+    },
+    {
+     "quote": "Berserk talent removed.",
+     "by": "game-rules:official-2360696-9:short4:n1"
+    },
+    {
+     "quote": "Voice of Truth removed.",
+     "by": "game-rules:official-2360696-9:short5:n1"
+    },
+    {
+     "quote": "Binding Heal removed.",
+     "by": "game-rules:official-2360696-9:short6:n1"
+    },
+    {
+     "quote": "Improved Distract removed.",
+     "by": "game-rules:official-2360696-9:short7:n1"
     }
    ]
   },
   "us.forums.blizzard.com/2403040/1": {
    "read": "2026-12-08",
-   "lines": 562,
+   "lines": 564,
    "refused": [
     {
      "quote": "Developers’ notes: Over the last couple of weeks, we’ve seen an increasing",
@@ -1906,6 +2082,10 @@
     {
      "quote": "Fixed an issue with incorrect text in “The Sisterhood of Elune”.",
      "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Combat",
+     "why": "a zone, class or spec label: the post lists it as a plain item, and the lines under it are counted on their own"
     }
    ],
    "mapped": [
@@ -2163,7 +2343,7 @@
   },
   "us.forums.blizzard.com/2403040/17": {
    "read": "2026-12-08",
-   "lines": 54,
+   "lines": 55,
    "refused": [
     {
      "quote": "Developers’ notes: There is still a high likelihood that during the entire",
@@ -2219,7 +2399,7 @@
   },
   "us.forums.blizzard.com/2403040/20": {
    "read": "2026-12-08",
-   "lines": 39,
+   "lines": 40,
    "refused": [
     {
      "quote": "Developers’ notes: Over the last couple of weeks",
@@ -2232,6 +2412,10 @@
     {
      "quote": "some items were not displaying the expertise they were granting",
      "why": "cosmetic or text-only fix (the post: a visual bug)"
+    },
+    {
+     "quote": "Combat",
+     "why": "a zone, class or spec label: the post lists it as a plain item, and the lines under it are counted on their own"
     }
    ],
    "mapped": [
@@ -2447,11 +2631,15 @@
   },
   "us.forums.blizzard.com/2403040/9": {
    "read": "2026-12-08",
-   "lines": 6,
+   "lines": 7,
    "refused": [
     {
      "quote": "Due to an unexpected delay in deployment, the following changes went live",
      "why": "heading or intro text"
+    },
+    {
+     "quote": "Please note:",
+     "why": "heading or intro text: the notice follows on the next line"
     }
    ]
   },

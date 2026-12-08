@@ -373,8 +373,10 @@ dungeon rule (Bind-on-Pickup loot only for players present at the kill), four it
 pattern back on Mishta's list and two quest fixes never became rows, and nothing said so. The model
 prompt let it propose "only" what it judged changed what a player does and skip the rest silently.
 
-Now each staff post is read line by line (`tools/kb/coverage.py`: its HTML's paragraphs and list items; a
-line under 5 words is a heading). The model gets the lines, the ones a KB record already quotes marked
+Now each staff post is read line by line (`tools/kb/coverage.py`: its HTML's paragraphs and list items). A
+line counts whatever its length ("Berserk talent removed." is three words and a change, #699); only the markup
+makes a heading: `<h1>`-`<h6>`, a wholly bold block, or a list item that only labels the list nested under it.
+Those are marked `## ` in the lines the model and the gates read. The model gets the lines, the ones a KB record already quotes marked
 `(known)`, and answers each other line with a statement or a `skipped` entry (`known`: the id of the
 record that says it, or `why`: a heading, developers' commentary, a cosmetic fix). A line ends in one of:
 

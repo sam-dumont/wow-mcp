@@ -39,7 +39,7 @@ class Fetch:
 
 def test_a_post_splits_into_its_lines_headings_apart_and_quotes_left_out():
     lines = coverage.lines_of(COOKED)
-    assert "Druid" in lines and "Maul threat is now on a multiplier of 1.2 (was 1.75)." in lines
+    assert "## Druid" in lines and "Maul threat is now on a multiplier of 1.2 (was 1.75)." in lines
     assert not any("player quoted" in ln for ln in lines)
     assert coverage.post_lines(lines) == [
         "Maul threat is now on a multiplier of 1.2 (was 1.75).", "Lacerate weapon damage per stack increased to 20%.",
@@ -133,7 +133,7 @@ def test_refresh_reads_a_threads_tracked_staff_posts_and_their_lines():
     fetch = Fetch({f"{FORUM}/posts/by_number/9/537.json": {"post_number": 537, "staff": True, "cooked": COOKED}})
     lines: dict = {}
     posts, failed = refresh.thread_posts(fetch, f"{FORUM}/t/9.json", json.dumps(topic).encode(), 7, lines)
-    assert failed == [] and list(posts) == [537] and lines[537][0] == "December 7, 2026"
+    assert failed == [] and list(posts) == [537] and lines[537][0] == "## December 7, 2026"
     assert web.official_version("discourse", json.dumps(topic).encode()) == "537 posts, staff"
     assert refresh.read_posts("537 posts, staff") == 537
 
@@ -214,6 +214,22 @@ def test_a_found_thread_is_unread_in_the_format_every_reader_parses_and_read_fir
     b = {**a, "official": [{**entry, "known": ""}]}
     assert allowed.json_problems("data/kb/watch.json", json.dumps(a), json.dumps(b))
     assert allowed.json_problems("data/kb/watch.json", json.dumps(a), json.dumps({**a, "official": [entry]})) == []
+
+
+def test_a_short_line_counts_and_only_the_markup_makes_a_heading():
+    # #699: "Berserk talent removed." (3 words, a change) was left out as a heading by its length.
+    cooked = ("<h2>Hotfixes</h2><p><strong>Classes</strong></p><ul>"
+              "<li><strong>Druid</strong><ul><li>Berserk talent removed.</li><li>Maul fixed.</li></ul></li>"
+              "<li>Darkshore<ul><li>A quest item drops more often.</li></ul></li>"
+              "<li>Dungeons now open:<ul><li>Ragefire Chasm</li></ul></li>"
+              "<li><em>Developers’ notes: more soon.</em></li><li><strong>Rogue:</strong> Evasion is 50%.</li></ul>")
+    lines = coverage.lines_of(cooked)
+    # A list's intro that says something counts, and so does each item of its list.
+    assert coverage.post_lines(lines) == ["Berserk talent removed.", "Maul fixed.", "A quest item drops more often.",
+                                          "Dungeons now open:", "Ragefire Chasm", "Developers’ notes: more soon.",
+                                          "Rogue: Evasion is 50%."]
+    assert [ln for ln in lines if ln.startswith(coverage.STRUCTURAL)] == [
+        "## Hotfixes", "## Classes", "## Druid", "## Darkshore"]
 
 
 def test_the_merge_list_takes_a_new_staff_thread_and_nothing_else():
