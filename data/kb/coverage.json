@@ -1851,6 +1851,34 @@
     }
    ]
   },
+  "us.forums.blizzard.com/2375228/1": {
+   "read": "2026-12-08",
+   "lines": 2,
+   "refused": [
+    {
+     "quote": "View Full Article",
+     "why": "Link to the full article, no rule stated."
+    }
+   ]
+  },
+  "us.forums.blizzard.com/2381433/1": {
+   "read": "2026-12-08",
+   "lines": 6,
+   "refused": [
+    {
+     "quote": "Hello!",
+     "why": "Greeting, no rule."
+    },
+    {
+     "quote": "Our aim with this new system is to aggressively shut down",
+     "why": "Developer commentary on the purpose of the hold, no rule."
+    },
+    {
+     "quote": "all of these systems will also be deployed to all versions",
+     "why": "Closing remarks and a conditional future plan for other game versions, no Forever rule."
+    }
+   ]
+  },
   "us.forums.blizzard.com/2403040/1": {
    "read": "2026-12-08",
    "lines": 564,
