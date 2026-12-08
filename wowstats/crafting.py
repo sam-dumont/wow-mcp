@@ -297,6 +297,15 @@ def gear_sources(who: Who | None = None) -> dict[str, list[dict]]:
         skills = {s: r.get("from") for s, r in trainer.items()}
         skills.update({s: r["skill"] for s, r in observed.items()})
         skills.update({s: 1 for s, r in recipes.items() if r.get("auto")})
+        # A trainer ForeverDB saw teaching it in Forever (trainer_costs, its
+        # s/f labels): a learn route of its own, so a crafted item doesn't
+        # hang on ForeverDB's item list still naming the craft (Green Linen
+        # Bracers left that list on 2026-12-08, its trainer stayed).
+        from wowstats import gear
+
+        for s, c in ((gear.sources_data() or {}).get("trainer_costs") or {}).items():
+            if c.get("label") in ("s", "f"):
+                skills.setdefault(s, None)
         sources = data.get("_observations") or {}
         found = set(data.get("pattern_vendor") or {})
         found.update(sources.get("pattern_drop") or {})
