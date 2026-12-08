@@ -213,7 +213,7 @@ def test_mcp_gear_carries_the_auction_house():
 
 
 def test_mcp_gear_without_scans_says_to_scan():
-    logs = [r for r in fakes.LOGS if r[1] is not fakes.PRICES and r[1] is not fakes.PRICE_DAYS]
+    logs = [r for r in fakes.LOGS if r[1] not in (fakes.PRICES, fakes.PRICE_DAYS, fakes.PRICE_KEYS)]
     fake = fakes.FakeStores(logs=logs)
     try:
         out = tools.call(tools.Ctx(store=Store(vl_url=fake.url)), "gear", {"char": fakes.CHAR})

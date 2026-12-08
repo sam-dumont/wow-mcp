@@ -330,3 +330,62 @@ def test_prune_without_a_delete_api_logs_once_and_skips(monkeypatch):
         monkeypatch.setattr(ahshared, "_last_prune", 0.0)
         assert ahshared.prune_daily("http://vl:9428", log=said.append) is False
     assert len(said) == 1 and "not pruned" in said[0]
+
+
+def test_a_name_search_reads_the_matching_items_days_only(lab, monkeypatch):
+    """#680: a search read every day of the whole house and filtered by name
+    after, so 16 parallel searches held 16 houses and OOM-killed the
+    server. It now reads the house's index (one row per item) and the day
+    rows of the matching items only."""
+    from types import SimpleNamespace
+
+    from wowstats.mcp import tools
+
+    loc, people, upload = lab
+    days = [(DAY - timedelta(days=d)) for d in range(3)]
+    evs = [character(ADA, "Normal", "Alliance")]
+    for d in days:
+        for item in range(100, 150):
+            ev = price(ADA, "Normal", item, 1000 + item, "Alliance")
+            name = "Linen Cloth" if item == 120 else f"Thing {item}"
+            evs.append({**ev, "_time": d.isoformat().replace("+00:00", "Z"), "scan_day": d.strftime("%Y-%m-%d"),
+                        "item_name": name, "source_id": f"price:Normal:{item}:{d:%Y-%m-%d}"})
+    upload(ADA, *evs)
+    read = []
+    direct = Store.vl_direct
+
+    def counted(self, query, *a, **k):
+        rows = direct(self, query, *a, **k)
+        read.extend(r for r in rows if "scan_day" in r)
+        return rows
+
+    monkeypatch.setattr(Store, "vl_direct", counted)
+    ctx = tools.Ctx(store=SimpleNamespace(events=people[ADA]), default_char=ADA, env={"AH_SHARED_STORE": loc})
+    out = tools.t_prices(ctx, {"item": "linen"})
+    assert [(i["item"], i["scan_days"]) for i in out["items"]] == [("Linen Cloth", 3)]
+    # Linen Cloth's 3 days (from the own store and the shared space), not the house's 150 day rows.
+    assert {r["item_key"] for r in read} == {"120"} and len(read) <= 6
+    assert tools.t_prices(ctx, {"item": "nothing here"})["note"].startswith("This house has scans")
+
+
+def test_reads_asked_together_share_one_answer():
+    import threading
+    import time
+
+    calls, go = [], threading.Event()
+
+    def read():
+        calls.append(1)
+        go.wait(5)
+        return ["rows"]
+
+    got = []
+    ths = [threading.Thread(target=lambda: got.append(ahshared.single_flight(("k",), read))) for _ in range(8)]
+    for t in ths:
+        t.start()
+    time.sleep(0.1)  # every caller waiting on the first one's read
+    go.set()
+    for t in ths:
+        t.join()
+    assert calls == [1] and got == [["rows"]] * 8
+    assert ahshared.single_flight(("k",), lambda: ["again"]) == ["again"]  # nothing kept after

@@ -1083,13 +1083,26 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
     # read may return (2026-11-24).
     # Several people on the install: the shared scans of this person's own
     # houses (ruleset, faction), anyone's newest (wowstats.ahshared).
+    # A search reads the house's index first (one row per item, not per
+    # day), then the day rows of the matching keys only: reading every day
+    # of the house and filtering by name after held a whole house per call,
+    # and 16 parallel searches OOM-killed the server (#680).
     from wowstats import ahshared
 
-    rows = ahshared.scans(ctx.store.events, ahshared.location(ctx.environ()),
-                          "min(price_copper) as price_copper, max(price_high_copper) as price_high_copper, "
-                          "max(item_name) as item_name, max(item_id) as item_id, max(_time) as t",
-                          {"price_copper": "min", "price_high_copper": "max", "item_name": "max",
-                           "item_id": "max", "t": "maxtime"}, start, end)
+    own, loc = ctx.store.events, ahshared.location(ctx.environ())
+    agg = ("min(price_copper) as price_copper, max(price_high_copper) as price_high_copper, "
+           "max(item_name) as item_name, max(item_id) as item_id, max(_time) as t")
+    ops = {"price_copper": "min", "price_high_copper": "max", "item_name": "max", "item_id": "max", "t": "maxtime"}
+    if want:
+        # Searches sent together share one index read: the same person, shared
+        # store and range (its start to the minute: calls a moment apart).
+        flight = ("prices-index", getattr(own, "vl_url", id(own)), getattr(own, "account_id", None), loc,
+                  start.replace(second=0, microsecond=0) if start else None, end)
+        rows = ahshared.single_flight(flight, lambda: ahshared.scans(
+            own, loc, "max(item_name) as item_name, max(item_id) as item_id",
+            {"item_name": "max", "item_id": "max"}, start, end, days=False))
+    else:
+        rows = ahshared.scans(own, loc, agg, ops, start, end)
 
     char = None
     explicit = "ruleset" in args or "faction" in args
@@ -1102,7 +1115,7 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
     else:
         if rows or args.get("char") or ctx.default_char:
             char = resolve_char(ctx, args)
-        house, rows = ahshared.for_character(ctx.store.events, char, rows) if char else ahshared.one_house(rows, None)
+        house, rows = ahshared.for_character(own, char, rows) if char else ahshared.one_house(rows, None)
     # Keep every day for each matching key, even if an old shipper omitted the name.
     # A full house has tens of thousands of suffix keys. A bag query needs only the matching histories.
     def key_of(row):
@@ -1122,7 +1135,13 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
                 label = row.get("item_name") or (forever.item_name(key) if key.isdecimal() else None) or f"item {key}"
                 if all(w in label.lower() for w in words):
                     matches.add(key)
-        histories = [row for row in rows if key_of(row) in matches]
+        item_keys = {str(row.get("item_key")) for row in rows if key_of(row) in matches and row.get("item_key")}
+        histories = []
+        if item_keys:
+            day_rows = ahshared.scans(own, loc, agg, ops, start, end, where=ahshared.keys_filter(item_keys))
+            _, day_rows = ahshared.one_house(day_rows, (house.get("ruleset") or "", house.get("faction") or ""),
+                                             exact=True)
+            histories = [row for row in day_rows if key_of(row) in matches]
     out = []
     scans = [{**r, "_time": r.get("t")} for r in histories]
     for key, d in storemodels.prices(scans, calendar_day=True).items():
