@@ -248,3 +248,25 @@ def test_every_mapping_of_the_audited_posts_names_a_record_the_kb_holds():
     assert keys <= set(doc["posts"])
     bad = [m["by"] for p in doc["posts"].values() for m in p.get("mapped") or [] if m["by"] not in ids]
     assert bad == []
+
+
+def test_a_mapping_follows_its_record_when_a_run_closes_or_removes_it():
+    # 8 Dec 2026 (#703): the run superseded refresh-2026-11-20:hotfixes-3 and two mappings still named its note.
+    doc = {"posts": {"us.forums.blizzard.com/1/2": {"lines": 3, "refused": [], "mapped": [
+        {"quote": "Cultivation now works on Mageroyal", "by": "economy-professions:refresh-2026-11-20:hotfixes-3:n2"},
+        {"quote": "Lotus picks two", "by": "game-rules:KB-9:gone:1"},
+        {"quote": "Still here", "by": "rule:a"}]}}}
+    ids = {"rule:a", "economy-professions:refresh-2026-12-08:hotfixes-2:n1"}
+    groups = {"refresh-2026-12-08:hotfixes-2": ["economy-professions:refresh-2026-12-08:hotfixes-2:n1"]}
+    alias = {"refresh-2026-11-20:hotfixes-3": "refresh-2026-12-01:x", "refresh-2026-12-01:x": "refresh-2026-12-08:hotfixes-2"}
+    assert coverage.dangling(doc, ids)
+    moved = coverage.follow(doc, alias, ids, groups, "2026-12-08")
+    e = doc["posts"]["us.forums.blizzard.com/1/2"]
+    assert [m["by"] for m in e["mapped"]] == ["economy-professions:refresh-2026-12-08:hotfixes-2:n1", "rule:a"]
+    assert e["refused"] == [{"quote": "Lotus picks two", "why": "its record game-rules:KB-9:gone:1 left the "
+                             "knowledge base on 2026-12-08 and no newer row replaces it"}]
+    assert len(moved) == 2 and coverage.dangling(doc, ids) == []
+    # The line keeps its cover: the new row by its mapping, the other by its refusal.
+    rows = coverage.cover(["Cultivation now works on Mageroyal again.", "Lotus picks two at once now."], {},
+                          e["refused"], e["mapped"], ids)
+    assert all(r.get("by") or r.get("refused") for r in rows)

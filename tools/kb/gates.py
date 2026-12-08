@@ -621,6 +621,8 @@ def run(base_ref: str, sources_path: str | None, tests: bool, kb_dir: Path = KB,
     refused += instructions_gate({**head, **community})
     cov, table = coverage_gate(web.line_reads(sources_path), kb_dir)
     refused += cov
+    # Every post's mappings, read in this run or not: a record the run closed or removed leaves none behind.
+    refused += coverage.dangling(coverage.load(kb_dir / "coverage.json"), coverage.kb_ids(kb_dir))
     refused += sweep_gate(kb_dir)
     fdb, fdb_counts = foreverdb_gate(base_ref) if kb_dir == KB else ([], {})
     refused += fdb
