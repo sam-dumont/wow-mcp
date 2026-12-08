@@ -24,7 +24,7 @@ import pytest
 sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests import degraded as D  # noqa: E402
-from tests.conftest import answers_at  # noqa: E402
+from tests.conftest import HEALTHZ_TIMEOUT, answers_at  # noqa: E402
 from tests.test_browser import settled  # noqa: E402
 from tests.test_demo_complete_browser import ENGINES, FALLBACK, WIDTHS, dashboard_sections, gaps, icon_gaps  # noqa: E402
 
@@ -48,8 +48,14 @@ ICON_LACKS = ("icon missing: ", 'icon "?": ', "talent letter: ")
 # answers took 152 s on the Mac and 200 to 477 s on CI runners (Dec 2026).
 # It runs once per module, so it is timed here, not in the first test's
 # --timeout (pytest-timeout counts fixture setup by default: on a slow
-# runner the setup alone ate 477 of the 480 s, #626).
-SETUP_LIMIT = 900
+# runner the setup alone ate 477 of the 480 s, #626). The limit has to fire
+# before ci.yml's 20-minute step does, with the rest of the kit's part
+# after it: 900 s could not (the part's other files add 190 to 300 s), so
+# the step ran out first and its log named nothing (#703). Nine CI runs
+# measured 280 to 467 s, a busy Mac 489 s; 720 s fails a slower start
+# with its log and leaves the part's other files about 400 s on the
+# slowest runner seen (1.5 times a fast one).
+SETUP_LIMIT = 720
 
 
 def kit_gaps(page) -> list[str]:
@@ -72,10 +78,10 @@ def free_port() -> int:
 
 
 def get(url: str) -> bytes:
-    # No read timeout of its own: a request reads the set and answers at
-    # once (the placeholder while it is built). A hung server is stopped by
-    # the browser suite step's timeout-minutes (.github/workflows/ci.yml).
-    with urllib.request.urlopen(url) as r:  # noqa: S310 - the test's own ui
+    # A request reads the set and answers at once (the placeholder while it
+    # is built): a hung server fails it after HEALTHZ_TIMEOUT, and until()
+    # tries again within SETUP_LIMIT.
+    with urllib.request.urlopen(url, timeout=HEALTHZ_TIMEOUT) as r:  # noqa: S310 - the test's own ui
         return r.read()
 
 
@@ -84,7 +90,8 @@ def until(proc, ready, log: Path, end: float) -> None:
     (time.monotonic()) passing, fails at once, with its log."""
     while True:
         assert proc.poll() is None, log.read_text(errors="replace")[-3000:]
-        assert time.monotonic() < end, f"kit not ready in {SETUP_LIMIT} s\n" + log.read_text(errors="replace")[-3000:]
+        assert time.monotonic() < end, (f"local kit not ready in its {SETUP_LIMIT} s setup limit (seed and answer build,"
+                                        " 280-467 s on CI)\n" + log.read_text(errors="replace")[-3000:])
         with contextlib.suppress(OSError):
             if ready():
                 return
@@ -116,13 +123,17 @@ def base(tmp_path_factory):
     try:
         until(proc, lambda: bool(get(url + "/healthz")), home / "ui.log", end)
         r = subprocess.run([sys.executable, str(ROOT / "dev" / "seed.py"), "--ingest", url + "/ingest"],
-                           capture_output=True, text=True, timeout=300, env={**os.environ, "INGEST_PASSWORD": PASSWORD})
+                           capture_output=True, text=True, timeout=max(1.0, end - time.monotonic()), env={**os.environ, "INGEST_PASSWORD": PASSWORD})
         assert r.returncode == 0, r.stderr[-3000:]
         until(proc, lambda: set_ready(url), home / "ui.log", end)
         yield url, home / "ui.log"
     finally:
         proc.terminate()
-        proc.wait(30)
+        try:
+            proc.wait(30)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
         log.close()
         store.close()
 

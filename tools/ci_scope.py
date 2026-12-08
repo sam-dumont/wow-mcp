@@ -184,12 +184,20 @@ def everything(why: str) -> dict:
     return {"full": True, **dict.fromkeys(JOBS, True), "pytest_parts": [], "browser_parts": [], "why": [why]}
 
 
+def _pool(browser: bool) -> dict[str, float]:
+    """The table's browser files, or its other files: each pool runs in its
+    own job, so its parts and its default weigh only its own times."""
+    times = json.loads(SHARD_TIMES.read_text())
+    return {f: t for f, t in times.items() if is_browser(f) == browser}
+
+
 def split(files: list[str], k: int, first_load: float = 0.0) -> list[list[str]]:
     """tests/conftest.py's split, on the scope's files: the slowest first,
     each to the part with the fewest measured seconds so far (a file the
     table doesn't know weighs its median). `first_load`: the MCP file, run
-    alone before part 1's run."""
-    times = json.loads(SHARD_TIMES.read_text())
+    alone before part 1's run. Browser files are weighed against the browser
+    files' times, the others against theirs."""
+    times = _pool(any(is_browser(f) for f in files))
     default = statistics.median(times.values())
     load, parts = [0.0] * k, [[] for _ in range(k)]
     load[0] += first_load
@@ -206,7 +214,7 @@ def pytest_parts(files: list[str], with_eval: bool) -> list[list[str]]:
     PARTS at most. The MCP file runs alone in part 1 and counts once per
     runner core, as conftest's split counts it. A part left with no file is
     dropped, except part 1 when it runs the MCP file."""
-    times = json.loads(SHARD_TIMES.read_text())
+    times = _pool(False)
     default = statistics.median(times.values())
     eval_load = times.get(EVAL, 0) * 4 if with_eval else 0
     whole = sum(times.values()) + times.get(EVAL, 0) * 3

@@ -306,18 +306,23 @@ def _shards(paths: set[str], n: int) -> dict[str, int]:
     """Each file's part, 1 to N: the slowest file first, each to the part
     with the fewest seconds so far (ties to the lowest part, then by path, so
     every job of the matrix computes the same split). A file the table
-    doesn't know weighs the table's median until it's measured. The browser
+    doesn't know weighs its pool's median until it's measured. The browser
     files are split on their own: a run keeps either them or the rest, so
-    each pool is balanced by itself. RUN_ALONE's files start their part's
-    load."""
+    each pool is balanced by itself, against its own times (with no browser
+    file in the table, every one weighed the fast files' median and the
+    split went by count: browser (2/3) got the local kit and the next
+    heaviest files, 672 to 1,113 s against 427 to 776 s for the others,
+    and ran past its 20 minutes on #703). RUN_ALONE's files start their
+    part's load."""
     import json
     import statistics
 
     times = json.loads(SHARD_TIMES.read_text()) if SHARD_TIMES.exists() else {}
-    default = statistics.median(times.values()) if times else 1.0
     out: dict[str, int] = {}
     for browser in (True, False):
         pool = sorted(p for p in paths if ("browser" in Path(p).name) == browser)
+        known = [float(t) for p, t in times.items() if ("browser" in Path(p).name) == browser]
+        default = statistics.median(known) if known else 1.0
         load = [0.0] * n
         for path, k in ({} if browser else RUN_ALONE).items():
             if path not in paths and k <= n:
@@ -390,16 +395,40 @@ def pytest_make_collect_report(collector):
     _gate(outcome.get_result(), str(collector.nodeid))
 
 
+# ci.yml's browser step sets WOW_TEST_START_LINES: each test's name goes out
+# on a line of its own, flushed, before its fixtures start. A runner's log
+# shows whole lines only: -q's dots and -v's "name PASSED" end theirs after
+# the test, so a step that hit its limit named nothing (browser (2/3),
+# 2026-12-07 and again on #703).
+START_LINES = os.environ.get("WOW_TEST_START_LINES") == "1"
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_protocol(item, nextitem):
+    tr = item.config.pluginmanager.get_plugin("terminalreporter") if START_LINES else None
+    if tr is not None:
+        tr.write_line(f"start {item.nodeid}")
+        tr.flush()
+
+
+# /healthz and the other test requests answer from memory (the placeholder
+# while the set builds): 30 s without a byte is a hung server, and the
+# request fails with the URL instead of waiting on the CI step's limit.
+HEALTHZ_TIMEOUT = 30
+
+
 def answers_at(base: str, stage: str) -> bool:
     """A server's /healthz says its page serves `stage` whole
     (wowstats.prebuilt.STAGES: "first tab", "default choices", "whole"): a
     test waits for the answers it reads, never for the whole set. One
-    poll; the caller loops, bounded by its job's timeout-minutes."""
+    poll, answered at once by a live server (HEALTHZ_TIMEOUT bounds a hung
+    one); the caller loops, bounded by its test's --timeout or its own
+    limit."""
     import json
 
     from wowstats.prebuilt import STAGES
 
-    with urllib.request.urlopen(base.rstrip("/") + "/healthz") as r:  # noqa: S310 - the test's own server
+    with urllib.request.urlopen(base.rstrip("/") + "/healthz", timeout=HEALTHZ_TIMEOUT) as r:  # noqa: S310 - the test's own server
         got = json.loads(r.read()).get("answers_stage")
     return got is not None and STAGES.index(got) >= STAGES.index(stage)
 
