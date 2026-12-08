@@ -300,6 +300,28 @@ def _links(s: dict) -> dict:
     return {}
 
 
+DPS_RANKING = "class.dps_ranking_60"
+
+
+def dps_ranking(cls: str) -> dict | None:
+    """The class's damage specs in the KB's level-60 DPS ranking (ForeverDB's
+    simulator on the client's data, dated): each spec's place of all ranked,
+    its DPS and share of the top spec, and the top spec, with the source
+    (#667: class_meta served prose only)."""
+    from wowstats.analysis import kb
+
+    r = kb.static_rule(DPS_RANKING) or {}
+    rows = [x for x in r.get("value") or [] if isinstance(x, dict)]
+    mine = [x for x in rows if x.get("class") == cls]
+    if not mine:
+        return None
+    keep = ("rank", "spec", "dps", "pct_of_top", "dps_buffed")
+    return {"specs": [{k: x.get(k) for k in keep} for x in mine], "of": len(rows),
+            "top": {k: rows[0].get(k) for k in ("class", "spec", "dps")}, "level": 60,
+            "basis": "simulated, single target, 3-minute fight, bare gear plus raid buffs",
+            "as_of": r.get("date"), "source_url": r.get("source_url"), "label": r.get("label")}
+
+
 def describe(cls_raw, spec_raw=None, level: int | None = None, cite: bool = False,
              today: date | None = None, faction: str | None = None) -> dict | None:
     """The full description of the class's meta for a spec at a level: how
@@ -349,6 +371,7 @@ def describe(cls_raw, spec_raw=None, level: int | None = None, cite: bool = Fals
         "summary": summary.get("text"),
         **({"summary_evidence": summary["evidence"]} if summary.get("evidence") else {}),
         "standing": standing,
+        **({"dps_ranking": dr} if (dr := dps_ranking(cls)) else {}),
         "build": {"spec": path.get("spec"), "tree": path.get("tree"), "notes": build, "target": target},
         "stats": stats,
         "gear": sect("gear"),

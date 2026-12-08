@@ -127,6 +127,30 @@ def test_eight_played_histories_complement_the_priest():
         assert [r["kind"] for r in companions] == ([c.cls.lower()] if c.cls in ("HUNTER", "WARLOCK") else [])
 
 
+def test_some_alts_fly_so_the_pace_counts_a_flight():
+    """#669: a few leveling zone changes are flights (client nodes and paths), landed, and the pace's split
+    shows them: the demo's "pace counts flights" is a number, not only a sentence."""
+    from roster_history import FLIGHTS
+
+    from tests.analysis.test_leveling_pace import facts, pages
+    from wowstats import analysis, travel
+    from wowstats.analysis import prep
+    from wowstats.mcp import route
+
+    rows = roster.sessions(NOW)
+    paths = {(a, b) for a, b, _c in travel.reference()["taxi_paths"]}
+    flown = {}
+    for c in roster.CHARACTERS:
+        mine = [r for r in rows if r["char"] == c.name and r.get("kind") in ("taxi", "land")]
+        if mine:
+            assert [r["kind"] for r in mine] == ["taxi", "land"], c.name
+            flown[c.name] = (int(mine[0]["from_node"]), int(mine[0]["to_node"]))
+    assert set(flown.values()) == {(f, t) for _n, f, t, _c in FLIGHTS.values()} and set(flown.values()) <= paths
+    db = prep.build([dict(r) for r in rows], "Duskwick-Cinderbell", route.reference(),
+                    advice=analysis.advice_for(rows, "Duskwick-Cinderbell", {}))
+    assert pages.pace(facts.ask_on(db))["time_split"]["flight"] > 0
+
+
 def test_seed_has_an_icon_and_a_trait_definition_for_every_talent():
     catalog = roster.bundled_talent_catalog()
     trees = {tr["class"]: tr for tr in catalog["trees"] if tr["kind"] == "class"}

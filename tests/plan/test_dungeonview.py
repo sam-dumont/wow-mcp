@@ -48,7 +48,9 @@ def test_priest_one_block_per_dungeon_that_matters(priest):
     # In range now, or opening within five levels; nothing far above.
     for b in v["dungeons"]:
         assert b["state"] == "run" or b["min"] <= 32 + V.OPENS_WITHIN
-        assert b["state"] != "soon" or b["opens_at"] == b["min"] > 32
+        # opens_at: the door's level where a source gives one, never the Group Finder's minimum (#663).
+        door = vsguide.door(V.areas().get(str(b["area_id"])) or {}) if b["area_id"] else None
+        assert b["opens_at"] == (door if door is not None and door > 32 else None)
         # The entrance links the zone page; a Forever dungeon the client's
         # tables don't list (the KB's), a search.
         if b["area_id"] is None:
@@ -142,7 +144,7 @@ def test_hunter_low_level_dwarf_hunter(hunter):
     assert v["class"] == "HUNTER" and v["faction"] == "Alliance"
     blocks = v["dungeons"]
     # Below every dungeon: the first ones that open for his side.
-    assert len(blocks) == V.NEXT_UP and all(b["state"] == "soon" and b["opens_at"] for b in blocks)
+    assert len(blocks) == V.NEXT_UP and all(b["state"] == "soon" for b in blocks)
     assert "Ragefire Chasm" not in by_name(v)  # the Horde's city dungeon
     assert all(b["verdict"].startswith(V.opens_words(V.areas()[str(b["area_id"])], b["min"])) for b in blocks)
     assert not any("opens at" in b["verdict"] or "not open" in b["verdict"] for b in blocks)
@@ -235,7 +237,8 @@ def test_forevers_new_dungeons_come_from_the_client(priest):
     names = by_name(V.build(priest))
     d = names["The Drowned City"]
     lo, hi = kb.static_rule("dungeon.forever_new")["value"]["The Drowned City"]["levels"]
-    assert (d["min"], d["max"], d["state"], d["opens_at"], d["area_id"]) == (lo, hi, "soon", lo, 16550)
+    # No source gives its door's level: no opens_at, never the range's bottom (#663).
+    assert (d["min"], d["max"], d["state"], d["opens_at"], d["area_id"]) == (lo, hi, "soon", None, 16550)
     assert d["entrance"]["zone"] == "Stranglethorn Vale" and (d["entrance"]["x"], d["entrance"]["y"]) == (21.6, 27.7)
     assert d["entrance"]["flight"]["name"] == "Booty Bay"  # Testpriest is Alliance
     assert "underwater" in d["entrance"]["prep"]
@@ -662,7 +665,9 @@ def test_a_dungeon_open_before_players_go_waits_for_them(priest):
         checked += 1
         go = vsguide.from_level(a)
         assert not b["fits_now"] and b["verdict"] == f"from level {go}", a["name"]
-        assert b["why"].startswith(f"Group Finder from {enter}, " if "can_enter" in a else f"recommended {enter}-")
+        door = vsguide.door(a)
+        assert b["why"].startswith((f"door from {door} (ForeverDB), " if door is not None else "")
+                                   + (f"Group Finder from {enter}, " if "can_enter" in a else f"recommended {enter}-"))
         assert f"players usually go from {go}" in b["why"], b["why"]
         assert b["next"] == {**b["next"], "do": "level", "level": go}
         assert b["levels"]["can_enter"] == enter and b["levels"]["ideal"]["from_level"] == go
@@ -723,3 +728,14 @@ def test_a_way_in_inside_the_other_sides_capital_is_never_listed(priest, side):
     ran = {V.key(V.W.trip_name(t)) for t in inp.get("trips") or []}
     listed = {b["name"] for b in V.build({**inp, "level": 15})["dungeons"]}
     assert not listed & {known[aid]["name"] for aid in theirs if V.key(known[aid]["name"]) not in ran}
+
+
+def test_the_door_level_is_foreverdbs_not_the_group_finders():
+    """#663: Zul'Farrak's door opens at 39 (ForeverDB: "Enter from level 39."), its Group Finder at 44;
+    Ragefire Chasm's at 10, the Group Finder's at 13."""
+    a = V.areas()
+    zf, rfc = a["1176"], a["2437"]
+    assert (vsguide.door(zf), vsguide.can_enter(zf)) == (39, 44)
+    assert vsguide.levels(zf)["text"].startswith("door from 39 (ForeverDB), Group Finder from 44")
+    assert (vsguide.door(rfc), vsguide.levels(rfc)["door"]) == (10, 10)
+    assert vsguide.door(a["16919"]) is None  # The Hall of Thanes: no source gives one

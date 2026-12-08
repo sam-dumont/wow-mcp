@@ -16,6 +16,7 @@
    "product": "wowf",
    "tables": [
     "SpellName",
+    "Spell",
     "SkillLineAbility",
     "SpellLevels",
     "SpellMisc",
@@ -36,7 +37,7 @@
     "TraitCurrency"
    ]
   },
-  "note": "trainers and training lists: Forever's (sniffed TrinityCore data, as Polestar ships them); costs in copper before reputation discounts; names and talents from the client build above; a level the lists miss from the client's class abilities, marked from: client, no cost"
+  "note": "trainers and training lists: Forever's (sniffed TrinityCore data, as Polestar ships them); costs in copper before reputation discounts; names and talents from the client build above, ranks as the client names them (Spell NameSubtext); a level the lists miss from the client's class abilities, marked from: client, no cost"
  },
  "talent_rules": {
   "build": "1.60.1.71309",
@@ -6428,7 +6429,7 @@
      {
       "id": 399956,
       "cost_copper": 10000,
-      "rank": 2,
+      "rank": 1,
       "prev": 1310705,
       "races": 0,
       "name": "Mutilate"
@@ -6590,7 +6591,7 @@
      {
       "id": 1241582,
       "cost_copper": 35000,
-      "rank": 3,
+      "rank": 2,
       "prev": 399956,
       "races": 0,
       "name": "Mutilate"
@@ -6760,7 +6761,7 @@
      {
       "id": 1241584,
       "cost_copper": 54000,
-      "rank": 4,
+      "rank": 3,
       "prev": 1241582,
       "races": 0,
       "name": "Mutilate"
@@ -16774,7 +16775,7 @@
      {
       "id": 22568,
       "cost_copper": 6000,
-      "rank": 1,
+      "rank": 2,
       "prev": null,
       "races": 0,
       "name": "Ferocious Bite"
@@ -17038,7 +17039,7 @@
      {
       "id": 22827,
       "cost_copper": 10000,
-      "rank": 2,
+      "rank": 3,
       "prev": 22568,
       "races": 0,
       "name": "Ferocious Bite"
@@ -17112,7 +17113,7 @@
      {
       "id": 414644,
       "cost_copper": 13000,
-      "rank": 1,
+      "rank": 3,
       "prev": null,
       "races": 0,
       "name": "Lacerate"
@@ -17262,7 +17263,7 @@
      {
       "id": 22828,
       "cost_copper": 17000,
-      "rank": 3,
+      "rank": 4,
       "prev": 22827,
       "races": 0,
       "name": "Ferocious Bite"
@@ -17360,7 +17361,7 @@
      {
       "id": 1235826,
       "cost_copper": 18000,
-      "rank": 2,
+      "rank": 4,
       "prev": 414644,
       "races": 0,
       "name": "Lacerate"
@@ -17502,7 +17503,7 @@
      {
       "id": 22829,
       "cost_copper": 25000,
-      "rank": 4,
+      "rank": 5,
       "prev": 22828,
       "races": 0,
       "name": "Ferocious Bite"
@@ -17584,7 +17585,7 @@
      {
       "id": 1235827,
       "cost_copper": 26000,
-      "rank": 3,
+      "rank": 5,
       "prev": 1235826,
       "races": 0,
       "name": "Lacerate"

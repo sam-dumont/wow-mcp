@@ -61,6 +61,14 @@ LOOT = {
 # Hand-ins outside the dungeon are recorded after the party leaves.
 REWARDS = {("HUNTER", "Gnomeregan"): (2929, 9624), ("PALADIN", "Sunken Temple"): (3528, 10749),
            ("PALADIN", "Zul'Farrak"): (2768, 9533), ("WARLOCK", "Blackfathom Deeps"): (1740, 15109)}
+# The zone changes a character flies (#669: the demo's pace counts flights): (from zone, to zone, side) ->
+# (flight master, from node, to node, copper). Nodes, the direct path and its cost from the client tables
+# (TaxiNodes, TaxiPath: data/travel-reference.json); the masters' names from the client's creature table.
+FLIGHTS = {
+    ("Tanaris", "Un'Goro Crater", "Alliance"): (7823, 39, 79, 830),  # Bera Stonehammer, Gadgetzan
+    ("The Barrens", "Thousand Needles", "Horde"): (3615, 25, 30, 430),  # Devrak, Crossroads
+    ("Silverpine Forest", "Hillsbrad Foothills", "Horde"): (2226, 10, 13, 330),  # Karos Razok, The Sepulcher
+}
 PROFESSIONS = {
     "WARRIOR": ((186, "Mining"), (164, "Blacksmithing")),
     "PALADIN": ((186, "Mining"), (164, "Blacksmithing")),
@@ -82,6 +90,18 @@ class RosterPlayer(Player):
     def kill_xp(self, lv: int, cl: str) -> int:
         xp = super().kill_xp(lv, cl)
         return round(xp * 1.4 / 5) if self.instance else xp
+
+    def flight(self, to_zone: str, npc: int, frm: int, to: int, copper: int, secs: int) -> None:
+        """A flight path: the flight master's window, take-off, `secs` in the air (no position), landing."""
+        self.rec("flightmaster", known_nodes=f"{min(frm, to)};{max(frm, to)}", npc_id=npc, taxi_node=frm,
+                 **self.here())
+        self.rec("taxi", duration_s=secs, from_node=frm, to_node=to, zone=self.zone)
+        self.instance = "taxi"
+        self.wait(secs, moving=False)
+        self.instance = None
+        self.go(to_zone)
+        self.rec("land", seconds=secs, to_node=to, **self.here())
+        self.money -= copper
 
     def snapshot(self, *, logged_out=True, **extra):
         super().snapshot(realm=DEMO_REALM, **extra)
@@ -198,8 +218,12 @@ def turnin_steps(c):
 def outdoor(p, c):
     zone = next(z for level, z in reversed(ZONES[c.cls]) if p.level >= level)
     if zone != p.zone:
-        p.wait(p.rnd.randint(180, 420))
-        p.go(zone)
+        secs = p.rnd.randint(180, 420)
+        if fly := FLIGHTS.get((p.zone, zone, c.faction)):
+            p.flight(zone, *fly, secs)
+        else:
+            p.wait(secs)
+            p.go(zone)
     mobs = [n for n in p.g.zone_mobs(zone, p.level) if p.g.npc_level[n][1] == "n"
             and p.level - 5 <= p.g.npc_level[n][0] <= p.level + 3]
     if not mobs and zone == "Durotar" and p.level < 5:

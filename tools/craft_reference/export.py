@@ -179,7 +179,7 @@ def guide_out(g: dict) -> tuple[int, dict, dict, dict, dict, dict]:
                 vendor[int(item)] = round(copper(price) / int(count))
         goals = [x for x in (_goal(x, orange) for x in s.get("goals") or []) if x]
         for x in goals:
-            if x["t"] == "learn" and x.get("npcs") and not x.get("item"):
+            if x["t"] == "learn" and x.get("npcs"):  # trainers teach it, whatever item the step names too (#665)
                 teachers.setdefault(x["spell"], set()).update(x["npcs"])
         # `when spec <spell>` (pack format 12): the step belongs to that specialisation's branch only.
         spec = next((w["spell"] for w in s.get("when") or [] if w.get("k") == "spec" and not w.get("neg")), None)

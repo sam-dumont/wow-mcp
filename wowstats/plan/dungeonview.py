@@ -972,7 +972,9 @@ def block(inp: dict, aid: str, area: dict, mine: list[dict], every: dict, pace_x
     guides = dungeon_guides(area["name"])
     return {"area_id": None if kb_only else int(dungeon_aid), "name": area["name"], "min": lo, "max": hi,
             "state": state, **({"dungeon": area["dungeon"], "wing": area["wing"]} if area.get("wing") else {}),
-            "opens_at": lo if lo > level else None, "levels": levels,
+            # The door's level, where a source gives one: never the Group Finder's minimum (#663).
+            "opens_at": door if (door := V.door(area)) is not None and door > level else None,
+            "levels": levels,
             "url": dungeon_url(area["name"]) or zone_url, "zone_url": zone_url, "guides": guides,
             "value": value, "verdict": verdict, "why": why, "goals": goals,
             "drops": drops, "kb_drops": kb_drops, "kb_fit": kb_fit, "drops_shown": SHOWN,

@@ -235,12 +235,51 @@ def test_a_choice_saved_while_the_process_was_down_is_built_at_the_first_check(t
     elif what == "gear mode":
         gearmode.save(e, CHAR, "pve")
     else:
-        plans.path(e).write_text(json.dumps({"schema": plans.SCHEMA, "plans": {}}))
+        plans.path(e).write_text(json.dumps({"schema": plans.SCHEMA, "plans": {CHAR: [{"made_t": 1}]}}))
     again, _ = app_on(tmp_path, monkeypatch)
     assert again.prebuilt.get(f"overview:{CHAR}") is None  # waits for the build (rebuilding)
     assert again.prebuilt.get(f"char:{CHAR}") is not None  # no choice shapes it
     assert again.prebuilt.check() == "changed"
     assert again.prebuilt.get(f"overview:{CHAR}") is not None
+
+
+def test_a_plan_rebuilds_its_own_characters_answers_only(tmp_path, monkeypatch):
+    """#652: a plan saved for one character leaves every other character's
+    answers served from the set in hand, and the build it starts works out
+    only the answers that character's plans shape (prebuilt.CHOICE)."""
+    from wowstats.plan import store as plans
+
+    app, _ = app_on(tmp_path, monkeypatch)
+    app.prebuilt.check(now=1000.0)
+    computed: list[str] = []
+    cached = app.cached
+
+    def spy(key, fn):
+        if (b := getattr(app._building, "answers", None)) is not None and key not in b:
+            computed.append(key)
+        return cached(key, fn)
+
+    monkeypatch.setattr(app, "cached", spy)
+
+    def save(char):
+        f = plans.path(app.env)
+        doc = json.loads(f.read_text()) if f.is_file() else {"schema": plans.SCHEMA, "plans": {}}
+        doc["plans"].setdefault(char, []).append({"made_t": len(computed) + 1})
+        f.write_text(json.dumps(doc))
+
+    save("Someone-Else")
+    assert app.prebuilt.get(f"overview:{CHAR}") is not None  # another character's plan: still served
+    assert app.prebuilt.why_not(f"plan:{CHAR}") is None
+    assert app.prebuilt.check(now=1001.0) == "changed"
+    assert computed == []  # nothing of this character's to work out
+    app.prebuilt.changed("plan:")  # the page's /api/plan after its write: wakes the builder only
+    save(CHAR)
+    assert app.prebuilt.get(f"overview:{CHAR}") is None  # this character's: waits for the build
+    assert app.prebuilt.get(f"char:{CHAR}") is not None  # no choice shapes it
+    assert app.prebuilt.check(now=1002.0) == "changed"
+    assert computed and all(prebuilt.kind_of(k) in prebuilt.CHOICE and prebuilt.char_of(k) in (CHAR, "")
+                            for k in computed), computed
+    assert app.prebuilt.get(f"overview:{CHAR}") is not None
 
 
 @pytest.mark.parametrize("ref", ["off", "file"])

@@ -544,3 +544,12 @@ def test_the_offer_to_buy_first_says_its_sale_materials_favor_in_gold_and_net():
     assert "sells 5g" in line and "net " in line and "repays in 1 craft" in line
     del prices[r["r"][0][0]]
     assert "no price for " in favor.offer_line(favor.offer_value(item, "Alliance", w))
+
+
+def test_a_learn_step_with_trainers_is_a_trainer_recipe_even_when_it_names_an_item():
+    """#665: Polestar's Enchanting step 27 learns Enchant Boots - Minor Stamina
+    (7863) from six trainers and also names the formula item (6376): taught
+    by a trainer, priced as one, never "a formula you do not hold"."""
+    w = who(ranks={333: 1}, caps={333: 300}, known={333: set()})
+    entry, = (e for e in crafting.route(333, 1, 300, w)["learn"] if e["spell"] == 7863)
+    assert entry["trainer"] is True and entry["copper"] == 1400 and "pattern" not in entry

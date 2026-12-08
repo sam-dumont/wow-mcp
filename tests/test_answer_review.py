@@ -285,3 +285,34 @@ def test_the_demo_sheet_puts_both_sides_together_and_the_score_sums_the_grades(t
     gp.write_text(json.dumps(grades))
     with pytest.raises(SystemExit, match="0, 1 or 2"):
         demo_exam.score(tmp_path, data)
+
+
+def test_a_kept_stack_still_gets_its_run_record(tmp_path, monkeypatch):
+    """#670: `run --keep` leaves the stack up and still writes run.json, with the stack's peak so far (stack.py's
+    peak.json)."""
+    import demo_exam
+
+    data = demo_exam.load()
+    c = data["characters"][0]
+    out = tmp_path / "out"
+    (out / "stack" / "transcripts").mkdir(parents=True)
+    (out / "roster.ndjson").write_text("")
+
+    class Up:  # the stack, still running
+        def wait(self, timeout=None):
+            raise AssertionError("a kept stack is never stopped")
+
+    def start(stack, _a):
+        (stack / "stack.json").write_text(json.dumps({"now": data["clock"]}))
+        (stack / "peak.json").write_text(json.dumps({"peak_rss_mb": 1234}))
+        return Up()
+
+    async def ask(*_a, **_k):
+        return None
+
+    monkeypatch.setattr(demo_exam.exam, "start", start)
+    monkeypatch.setattr(demo_exam.exam, "ask", ask)
+    assert demo_exam.main(["run", str(out), "--only", c["short"], "--keep"]) == 0
+    run = json.loads((out / "run.json").read_text())
+    assert run["stack_peak_rss_mb"] == 1234 and run["stack_kept"] is True and run["questions"] == len(c["questions"])
+    assert not (out / "stack" / "stop").exists()

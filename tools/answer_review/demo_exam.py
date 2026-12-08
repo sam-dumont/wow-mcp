@@ -11,9 +11,9 @@ that puts both sides next to each other for the grader. No model here.
 `export` writes OUT/roster.ndjson (the roster the stack reads, tools/fixtures/generate.py demo_roster on the
 YAML's end_day), OUT/raw/<Name>/ (one character's events, for the no-MCP side) and OUT/briefs/ (the three agent
 briefs, filled). `run` exports when needed, starts stack.py on the roster in OUT/stack, runs every question's
-calls with `char` set (agent `mcp-<qid>`), writes the sheets and OUT/run.json (seconds, peak memory of the stack)
-and stops the stack unless --keep. `sheet` rebuilds the sheets from the transcripts and OUT/nomcp/. `score` sums
-the filled grades per character and side.
+calls with `char` set (agent `mcp-<qid>`), writes the sheets and OUT/run.json (seconds, peak memory of the stack:
+so far, when --keep leaves it up) and stops the stack unless --keep. `sheet` rebuilds the sheets from the
+transcripts and OUT/nomcp/. `score` sums the filled grades per character and side.
 """
 from __future__ import annotations
 
@@ -229,6 +229,7 @@ def main(argv: list[str]) -> int:
     stack = out / "stack"
     stack.mkdir(parents=True, exist_ok=True)
     (stack / "stack.json").unlink(missing_ok=True)  # a previous run's: the start waits for this run's
+    (stack / "peak.json").unlink(missing_ok=True)  # a previous run's peak is never this one's
     first = qs[0][0]["name"]
     proc = exam.start(stack, SimpleNamespace(events=str(out / "roster.ndjson"), char=first,
                                              now=a.now or data["clock"]))
@@ -245,15 +246,22 @@ def main(argv: list[str]) -> int:
                 proc.kill()
                 proc.wait()
     if a.keep:
-        print(f"stack left running for answerers: {stack}; stop it with: touch {stack / 'stop'}")
-        return 0
-    # ru_maxrss: the largest waited-for child, the stack (bytes on macOS, kilobytes on Linux).
-    peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
-    peak_mb = peak / 2**20 if sys.platform == "darwin" else peak / 2**10
+        # Still up: its own peak so far (stack.py writes it while it runs, #670).
+        try:
+            peak_mb = json.loads((stack / "peak.json").read_text(encoding="utf-8"))["peak_rss_mb"]
+        except (OSError, ValueError, KeyError):
+            peak_mb = None
+    else:
+        # ru_maxrss: the largest waited-for child, the stack (bytes on macOS, kilobytes on Linux).
+        peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+        peak_mb = round(peak / 2**20 if sys.platform == "darwin" else peak / 2**10)
     run = {"characters": sorted({c["short"] for c, _q in qs}), "questions": len(qs),
            "calls": sum(len(q["calls"]) for _c, q in qs), "stack_up_s": round(up, 1),
-           "seconds": round(time.monotonic() - t0, 1), "stack_peak_rss_mb": round(peak_mb)}
+           "seconds": round(time.monotonic() - t0, 1), "stack_peak_rss_mb": peak_mb,
+           **({"stack_kept": True} if a.keep else {})}
     (out / "run.json").write_text(json.dumps(run, indent=1) + "\n", encoding="utf-8")
+    if a.keep:
+        print(f"stack left running for answerers: {stack}; stop it with: touch {stack / 'stop'}")
     print(json.dumps(run))
     return 0
 

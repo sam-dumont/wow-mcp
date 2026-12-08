@@ -22,6 +22,14 @@ REPO = Path(__file__).resolve().parents[2]
 KEEP = ("PATH", "TMPDIR", "LANG", "LC_ALL")
 
 
+def peak_rss_mb() -> int:
+    """This process' peak resident memory, in MiB (ru_maxrss: bytes on macOS, kilobytes on Linux)."""
+    import resource
+
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return round(peak / 2**20 if sys.platform == "darwin" else peak / 2**10)
+
+
 def scenario_rows(scenario: str) -> list[dict]:
     """The demo's events for one scenario of the degraded harness, or an exit that says why not."""
     sys.path.insert(0, str(REPO))
@@ -113,7 +121,13 @@ def main(argv: list[str]) -> int:
         (run / "stack.json").write_text(json.dumps(info, indent=1), encoding="utf-8")
         print(json.dumps(info), flush=True)
         try:
+            peak = 0
             while not (run / "stop").exists():
+                # The stack's peak memory so far, for a runner that leaves it up (demo_exam.py run --keep).
+                now_peak = peak_rss_mb()
+                if now_peak > peak:
+                    peak = now_peak
+                    (run / "peak.json").write_text(json.dumps({"peak_rss_mb": peak}) + "\n", encoding="utf-8")
                 time.sleep(1)
         finally:
             mcp.stop()

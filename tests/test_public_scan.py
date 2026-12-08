@@ -102,6 +102,7 @@ UPSTREAMS = {
     "mobalytics.gg", "kotaku.com", "dotesports.com", "reddit.com", "ezg.com", "seemeta.com", "efficient.games",
     "judgehype.com",  # corroboration only (data/kb/sources.json)
     "forever.chronicleclassic.com",  # Public combat reports cited by the rogue guide.
+    "forevertwinking.com",  # A public twink gear database the PvP lane cites (data/kb/sources.json).
     "nostalrius.org",  # A public Classic forum thread the levelling judgments cite (data/level-weights-judgments.json).
     # Public sightings and quest references cited by the item-by-item acquisition audits.
     "foreverchanges.pro", "questing.wiki", "azeroth.wiki",
