@@ -23,9 +23,18 @@ fetched for this pass (web.official_version), and `watch.py --accept official
 --handoff` records exactly that, so the checkpoint can't move past a post
 the model never saw (Codex review, 2026-11-22).
 
+A page goes to the model in pieces (CHUNK_LINES lines that need an answer at
+most; a line the KB already quotes is marked known): one answer for a whole
+page ran out of output tokens (8 Dec 2026, #696: the hotfixes page, 566 lines,
+16,000 tokens, no answer). An answer cut at max_tokens is asked again in two
+halves. Staff threads are read before other pages (run, by_priority), and a
+page is read whole or not at all.
+
 Cost cap: KB_REFRESH_MAX_USD (default 3), checked before each call against
-what the calls so far cost: the run stops before a call that would likely
-cross it, and says so. Credentials: Anthropic Workload Identity Federation
+what the calls so far cost plus that call's own worst case (Meter.estimate: its
+input, the cached prefix written or read, every output token it may use): the
+run stops before a call that could cross it, and names every page it didn't
+read; the workflow ends red on them. Credentials: Anthropic Workload Identity Federation
 from the workflow's OIDC token (the ANTHROPIC_* variables), no API key.
 """
 
@@ -34,6 +43,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -56,7 +66,14 @@ MODEL = "claude-opus-5-5"
 # $ per million tokens: input, output, cache read; a cache write is 1.25x
 # input for 5 minutes, 2x for an hour.
 PRICES = {"claude-opus-5-5": (4.0, 20.0, 0.20)}
-MAX_PAGE = 60_000  # characters of one page handed to the model
+MAX_PAGE = 60_000  # characters of one piece of a page handed to the model
+MAX_TOKENS = 16_000  # output tokens of one call
+# Lines that need an answer in one call: a statement with its mechanics, balance and fact fields is about
+# 300 output tokens, so 30 fit in MAX_TOKENS with room; a longer answer is cut and asked again in halves.
+CHUNK_LINES = 30
+# Characters per token, for the estimate before a call (measured 8 Dec 2026: the known statements' JSON, 420,643
+# characters, was 184,820 tokens; prose pages run about 4). The low end, so an estimate errs high.
+CHARS_PER_TOKEN = 2.2
 # The known statements (about 50K tokens) are the same for every page of a
 # run, so they go first, cached for an hour (a run's page calls, each a few
 # minutes with its reword, outlast 5 minutes). An hour's write costs 2x
@@ -164,17 +181,32 @@ class OverBudget(RuntimeError):
     pass
 
 
+class Cut(RuntimeError):
+    """An answer stopped at max_tokens: the piece asked was too long for one answer."""
+
+
 class Meter:
     """What the calls cost so far, from each response's usage."""
 
     def __init__(self, cap: float, model: str = MODEL):
         self.cap, self.model, self.spent, self.last = cap, model, 0.0, 0.0
         self.calls: list[dict] = []  # one row per call, for the job summary
+        self.cached = False  # a cached prefix was written this run: later calls read it
 
-    def check(self) -> None:
-        # The next call is assumed to cost what the last one did (the first: a guess for one page).
-        if self.spent + (self.last or 0.5) > self.cap:
-            raise OverBudget(f"stopped at ${self.spent:.2f}: the next call would likely cross ${self.cap:.2f}")
+    def estimate(self, content: str, prefix: str = "", cache: bool = False) -> float:
+        """One call's worst case: its input, its prefix (an hour's cache write the first time, a cache read
+        after, plain input uncached) and MAX_TOKENS of output."""
+        i, o, cr = PRICES[self.model]
+        pre = len(prefix) / CHARS_PER_TOKEN
+        rate = (cr if self.cached else 2 * i) if cache else i
+        return (len(content) / CHARS_PER_TOKEN * i + pre * rate + MAX_TOKENS * o) / 1e6
+
+    def check(self, estimate: float | None = None) -> None:
+        # Without an estimate, the next call is assumed to cost what the last one did (the first: a guess).
+        need = estimate if estimate is not None else (self.last or 0.5)
+        if self.spent + need > self.cap:
+            raise OverBudget(f"stopped at ${self.spent:.2f}: the next call could cost ${need:.2f} and cross "
+                             f"${self.cap:.2f}")
 
     def add(self, usage, what: str = "") -> float:
         i, o, cr = PRICES[self.model]
@@ -192,6 +224,7 @@ class Meter:
                 + hour * i * 2 + (written - hour) * i * 1.25) / 1e6
         self.spent += cost
         self.last = cost
+        self.cached = self.cached or bool(written or row["cache_read"])
         self.calls.append(row | {"usd": round(cost, 4)})
         print(f"model call {what[:80]}: input {row['input']}, cache_creation_input_tokens {written}, "
               f"cache_read_input_tokens {row['cache_read']}, output {row['output']}, ${cost:.4f}", file=sys.stderr)
@@ -243,7 +276,7 @@ def known_block(known: list[dict]) -> str:
 
 
 def page_block(page_url: str, text: str) -> str:
-    return (f"<page url=\"{page_url}\">\n{text[:MAX_PAGE]}\n</page>\n\n"
+    return (f"<page url=\"{page_url}\">\n{text}\n</page>\n\n"
             "Propose the statements this page adds or changes, as the schema says.")
 
 
@@ -321,24 +354,27 @@ def _answer(body: str) -> dict | None:
 
 
 def call(client, meter: Meter, system: str, schema: dict, content: str, what: str, whole: bool = False,
-         prefix: str = "", cache: bool = False, constrained: bool = True):
+         prefix: str = "", cache: bool = False, constrained: bool = True, cut: bool = False):
     """One model call under the meter, its answer's `statements` (the meta pass, tools/kb/meta.py, shares it;
     `whole`: the whole answer, {} when the model stopped). `prefix`: a block that goes before `content`,
     the same for every call of the run; `cache`: cached for an hour (CACHE). `constrained`: the API holds the
     answer to `schema` (structured outputs). Without it the schema is in the system prompt and code holds the
     answer to it (conform): the meta pass's schema is past what the API compiles ("The compiled grammar is
-    too large", 8 Dec 2026), and tools/kb/schema_check.py checks the constrained ones at the start of a run."""
-    meter.check()
+    too large", 8 Dec 2026), and tools/kb/schema_check.py checks the constrained ones at the start of a run.
+    `cut`: an answer stopped at max_tokens raises Cut (the caller asks again in smaller pieces)."""
+    meter.check(meter.estimate(system + content, prefix, cache))
     blocks = ([{"type": "text", "text": prefix, **({"cache_control": CACHE} if cache else {})}] if prefix else [])
     if not constrained:
         system = (f"{system}\n\nAnswer with one JSON object and nothing else, as this JSON schema says (every "
                   f"property it lists, in its types and words):\n{json.dumps(schema, separators=(',', ':'))}")
     r = client.messages.create(
-        model=meter.model, max_tokens=16000, system=system,
+        model=meter.model, max_tokens=MAX_TOKENS, system=system,
         output_config={"effort": "high", **({"format": {"type": "json_schema", "schema": schema}}
                                             if constrained else {})},
         messages=[{"role": "user", "content": [*blocks, {"type": "text", "text": content}] if blocks else content}])
     meter.add(r.usage, what)
+    if cut and r.stop_reason == "max_tokens":
+        raise Cut(what)
     if r.stop_reason in ("refusal", "max_tokens"):
         print(f"{what}: the model stopped ({r.stop_reason}); nothing taken from it", file=sys.stderr)
         return {} if whole else []
@@ -362,11 +398,11 @@ def call(client, meter: Meter, system: str, schema: dict, content: str, what: st
 
 def ask(client, meter: Meter, page_url: str, text: str, known: list[dict], cache: bool = False,
         skipped: list | None = None) -> list[dict] | None:
-    """The model's proposals for one page; None when it stopped without an
-    answer (refusal, max_tokens): the page wasn't read. `skipped` gets the
-    lines it accounts for without a statement (tools/kb/coverage.py)."""
+    """The model's proposals for one piece of a page; None when it stopped without an answer (a refusal):
+    the page wasn't read. An answer cut at max_tokens raises Cut. `skipped` gets the lines it accounts for
+    without a statement (tools/kb/coverage.py)."""
     got = call(client, meter, SYSTEM, SCHEMA, page_block(page_url, text), page_url, prefix=known_block(known),
-               cache=cache, whole=True)
+               cache=cache, whole=True, cut=True)
     if skipped is not None:
         skipped.extend(x for x in got.get("skipped") or [] if isinstance(x, dict))
     return got.get("statements") or [] if "statements" in got else None
@@ -377,16 +413,79 @@ def post_text(posts_lines: dict[int, list[str]], quotes: dict[str, str]) -> str:
     marked "(known)" (it needs no answer)."""
     out = []
     for n, lines in sorted(posts_lines.items()):
-        out.append(f"Post {n}")
+        if n:  # 0: a page, not a post
+            out.append(f"Post {n}")
         for ln in lines:
-            low = coverage.norm(ln)
-            out.append(f"(known) {ln}" if any(q in low for q in quotes) else ln)
+            out.append(ln if ln.startswith(KNOWN) or _fresh(ln, quotes) else f"{KNOWN}{ln}")
         out.append("")
     return "\n".join(out).strip()
 
 
+KNOWN = "(known) "
+
+
+def _fresh(line: str, quotes: dict[str, str]) -> bool:
+    """A line that needs the model's answer: one the coverage gate counts (coverage.post_lines: a heading
+    isn't), not marked known (mark_done) and quoted by no KB record."""
+    if line.startswith(KNOWN) or not coverage.post_lines([line]):
+        return False
+    low = coverage.norm(line)
+    return not any(q in low for q in quotes)
+
+
+def answers(lines: list[str], quotes: dict[str, str]) -> int:
+    """How many of the lines need the model's answer."""
+    return sum(_fresh(ln, quotes) for ln in lines)
+
+
+def mark_done(posts_lines: dict[int, list[str]], page_url: str, cov: dict) -> dict[int, list[str]]:
+    """The posts' lines with those their own coverage entry already refuses or maps marked known: a line
+    accounted for once isn't asked again (8 Dec 2026: the beta notes, 353 lines refused in #685, went back to
+    the model whole). Only the same post's entry: a refusal's quote is a few words, safe within its post."""
+    out = {}
+    for n, lines in posts_lines.items():
+        e = (cov.get("posts") or {}).get(coverage.post_key(f"{page_url}/{n}") or "") if n else None
+        # The gate's own test (coverage.cover), so what is marked here is what the gate counts as covered.
+        done = {c["line"] for c in coverage.cover(lines, {}, e.get("refused") or [], e.get("mapped"))
+                if c.get("by") or c.get("refused")} if e else set()
+        out[n] = [f"{KNOWN}{ln}" if ln in done else ln for ln in lines]
+    return out
+
+
+def pieces(posts_lines: dict[int, list[str]], quotes: dict[str, str],
+           most: int = CHUNK_LINES) -> list[dict[int, list[str]]]:
+    """The posts (a page: post 0) cut in order into pieces of `most` lines that need an answer at most, and
+    MAX_PAGE characters at most; a known line rides with the piece it falls in."""
+    out: list[dict[int, list[str]]] = []
+    cur: dict[int, list[str]] = {}
+    need = size = 0
+    for n, lines in sorted(posts_lines.items()):
+        for ln in lines:
+            fresh = answers([ln], quotes)
+            if cur and (need + fresh > most or size + len(ln) > MAX_PAGE):
+                out.append(cur)
+                cur, need, size = {}, 0, 0
+            cur.setdefault(n, []).append(ln)
+            need, size = need + fresh, size + len(ln) + 1
+    return out + ([cur] if cur else [])
+
+
+def halves(piece: dict[int, list[str]], quotes: dict[str, str]) -> list[dict[int, list[str]]]:
+    """A piece whose answer was cut, as two with half its lines to answer each; [] when it has one or none."""
+    n = answers([ln for lines in piece.values() for ln in lines], quotes)
+    return pieces(piece, quotes, (n + 1) // 2) if n > 1 else []
+
+
+def by_priority(keys: list[str], watched: dict[str, dict]) -> list[str]:
+    """Staff threads (discourse) first, then the other official pages, each in the order given: blue posts
+    are the input that matters most (owner, 2026-12-08), and the cap must never fall on them for a page
+    that came first (#696)."""
+    return sorted(keys, key=lambda k: (watched.get(k) or {}).get("kind") != "discourse")
+
+
 def post_coverage(posts_lines: dict[int, list[str]], page_url: str, day: str, kept: list[dict],
-                  refused: list[dict], skipped: list[dict], ids: set[str], doc: dict) -> None:
+                  refused: list[dict], skipped: list[dict], ids: set[str], doc: dict,
+                  prior: dict | None = None) -> None:
     """Each post read into the coverage file (tools/kb/coverage.py): its lines; the model's skipped lines (a
     `known` id the KB holds is a mapping, any other a refusal with why); the proposals the code refused, with
     why. A kept statement covers its line by its quote once folded."""
@@ -397,6 +496,10 @@ def post_coverage(posts_lines: dict[int, list[str]], page_url: str, day: str, ke
                if str(x.get("known") or "") not in ids and str(x.get("why") or "").strip().lower() != "known"]
         why += [{"quote": (r.get("sources") or [{}])[0].get("quote"), "why": f"refused by the code: {r['why']}"}
                 for r in refused if r.get("source_url") == f"{page_url}/{n}"]
+        # What the post's entry already accounted for (mark_done kept those lines from the model): kept.
+        was = ((prior or {}).get("posts") or {}).get(coverage.post_key(f"{page_url}/{n}") or "") or {}
+        why += [x for x in was.get("refused") or [] if x not in why]
+        mapped += [x for x in was.get("mapped") or [] if x not in mapped and x.get("by") in ids]
         coverage.record(doc, f"{page_url}/{n}", day, lines, why, mapped)
 
 
@@ -496,42 +599,80 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
     allow = kbschema.load_allow(KB / "sources.json")
     known = official_statements()
     known_ids = {k["id"] for k in known}
-    quotes, ids = coverage.kb_quotes(KB), coverage.kb_ids(KB)
+    quotes, ids, done = coverage.kb_quotes(KB), coverage.kb_ids(KB), coverage.load()
     cov = {"posts": {}}
     meter = Meter(cap)
     watched = {p["key"]: p for p in state["official"]}
-    cache = sum(k in watched for k in keys) >= CACHE_MIN_PAGES
-    statements, refused, skipped, read = [], [], [], []
+    statements, refused, skipped, read, unread = [], [], [], [], []
     versions: dict[str, str] = {}  # what each read page was when read: the accept step records these
     staff_urls = []
-    for key in keys:
+    todo = []  # (key, page, what was fetched, its pieces)
+    for key in by_priority(keys, watched):
         p = watched.get(key)
         if p is None:
             skipped.append(f"{key}: not a watched page")
             continue
-        page_url = p.get("page") or p["url"]
         got = read_page(fetch, p)
         if not got["ok"]:
             skipped.append(f"{key}: {got['why']}; left pending, the next run reads it again")
+            unread.append(key)
             continue
-        text = got["text"]
-        if not text.strip():
+        if not got["text"].strip():
             skipped.append(f"{key}: nothing new to read")
             read.append(key)
             versions[key] = got["version"]
             continue
+        lines = got.get("lines") or {}
+        if got.get("posts"):
+            lines = mark_done(lines, p.get("page") or p["url"], done)
+        # A piece whose every line the KB already quotes needs no call.
+        todo.append((key, p, got, [pc for pc in pieces(lines, quotes)
+                                   if answers([ln for ls in pc.values() for ln in ls], quotes)]
+                     if lines else [{0: [got["text"][:MAX_PAGE]]}]))
+    # The known statements are one prefix for every call: cached when three calls or more share it.
+    cache = sum(len(t[3]) for t in todo) >= CACHE_MIN_PAGES
+    capped = False
+    for key, p, got, queue in todo:
+        if capped:  # the cap stopped the run: every page after it is unread too
+            unread.append(key)
+            continue
+        page_url = p.get("page") or p["url"]
         posts = got.get("posts")
         lines = got.get("lines") or {}
-        if lines:
-            text = post_text(lines, quotes)
+        # What the quotes are checked against: a thread's posts as the model reads them, a page's whole text.
+        text = post_text(lines, quotes) if posts else got["text"]
+        props: list[dict] | None = []
         unanswered: list[dict] = []  # the lines the model accounts for without a statement
+        queue = list(queue)
         try:
-            props = ask(client, meter, page_url, text, known, cache, unanswered)
+            while queue and props is not None:
+                piece = queue.pop(0)
+                part = post_text(piece, quotes)
+                try:
+                    got_props = ask(client, meter, page_url, part, known, cache, unanswered)
+                except Cut:
+                    smaller = halves(piece, quotes)
+                    if not smaller:
+                        skipped.append(f"{key}: the model stopped at {MAX_TOKENS} output tokens on a single line; "
+                                       "left pending")
+                        props = None
+                        break
+                    print(f"{key}: an answer was cut at max_tokens; asking again in {len(smaller)} pieces",
+                          file=sys.stderr)
+                    queue[:0] = smaller
+                    continue
+                if got_props is None:
+                    skipped.append(f"{key}: the model stopped without an answer; left pending")
+                    props = None
+                    break
+                props += got_props
         except OverBudget as e:
             skipped.append(f"{key}: {e}")
-            break
+            unread.append(key)
+            capped = True
+            continue
         if props is None:
-            skipped.append(f"{key}: the model stopped without an answer; left pending")
+            unread.append(key)
             continue
         # Remembered once the model answered: a post the gates see as read has its coverage written below
         # (2026-12-08: a read that stopped before its answer would have left a post with no entry).
@@ -556,9 +697,9 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
         statements += kept + kept2
         dropped = [c for c, t in zip(copies, texts, strict=True) if not t]
         refused += [b for b in bad if not b.get("copy")] + bad2 + dropped
-        if lines:
+        if posts:
             post_coverage(lines, page_url, day, kept + kept2, [b for b in bad if not b.get("copy")] + bad2 + dropped,
-                          unanswered, ids, cov)
+                          unanswered, ids, cov, done)
         read.append(key)
         versions[key] = got["version"]
     doc = {"schema": 2, "lane": f"refresh-{day}", "title": f"Official pages changed, {day} (model proposals)",
@@ -568,7 +709,8 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
            "open_questions": [{"id": f"refresh-{day}:refused-{i}", "text": refused_note(r)}
                               for i, r in enumerate(refused, 1)]}
     return {"doc": doc, "spent_usd": round(meter.spent, 4), "skipped": skipped, "refused": len(refused),
-            "read": read, "versions": versions, "meter": meter, "staff_posts": staff_urls, "coverage": cov}
+            "read": read, "unread": unread, "versions": versions, "meter": meter, "staff_posts": staff_urls,
+            "coverage": cov}
 
 
 def read_page(fetch, p: dict) -> dict:
@@ -584,7 +726,13 @@ def read_page(fetch, p: dict) -> dict:
     if version is None:
         return {"ok": False, "why": "unreadable (not the page or topic JSON expected)"}
     if p["kind"] != "discourse":
-        return {"ok": True, "text": web.text_of(body, p.get("page") or p["url"]), "version": version}
+        # Its lines too (the main article's, as web.text_of picks it), so the model reads it in pieces.
+        html = body.decode("utf-8", "replace")
+        arts = re.findall(r"<article\b[^>]*>(.*?)</article>", html, re.S | re.I)
+        main = max(arts, key=lambda a: len(web.visible(web._plain(a)))) if arts else html
+        lines = coverage.post_lines(coverage.lines_of(main))
+        return {"ok": True, "text": web.text_of(body, p.get("page") or p["url"]), "version": version,
+                **({"lines": {0: lines}} if lines else {})}
     lines: dict[int, list[str]] = {}
     posts, failed = thread_posts(fetch, p["url"], body, read_posts(p.get("known")), lines)
     if failed:
@@ -703,7 +851,7 @@ def main(argv: list[str] | None = None) -> int:
             # `read`: the pages the model went through (the cost cap can stop it
             # before the last); only those are accepted in watch.json.
             f.write(f"statements={len(doc['statements'])}\nspent_usd={out['spent_usd']}\n"
-                    f"read={' '.join(out['read'])}\n")
+                    f"read={' '.join(out['read'])}\nunread={' '.join(out['unread'])}\n")
     return 0
 
 

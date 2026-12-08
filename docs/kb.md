@@ -544,8 +544,18 @@ official statements as data, and answers JSON in a fixed schema: new
 statements, or replacements (`supersedes: <id>`). Code sets each one's
 source (the page), type, date, `last_verified`, caps its confidence, and
 refuses what the schema refuses; refused proposals are listed as open
-questions. Spend is capped per run (`KB_REFRESH_MAX_USD`, $3): the run
-stops before a call that would likely cross it.
+questions. A page goes to the model in pieces of 30 lines that need an
+answer at most (a line the KB quotes, or its post's coverage entry refuses
+or maps, is marked known and needs none; a heading needs none either); an
+answer cut at max_tokens is asked again in two halves. Staff threads are
+read before other pages. Spend is capped per run (`KB_REFRESH_MAX_USD`,
+$3), checked before each call against that call's worst case (its input,
+the cached known statements written or read, all 16,000 output tokens):
+the run stops before a call that could cross it, and a page it didn't read
+lands nothing and turns the run red by name (#696). On 8 Dec 2026 an
+official run on the six pages #694 flagged came to 3 calls, about $1.90
+expected and $2.60 at worst; $1.48 of it is the hour's cache write of the
+known statements (185K tokens).
 
 Before a pass's records are folded (`refresh-<date>.json` in review and
 refresh mode, `meta-<date>.json` in review mode), `tools/kb/vet.py` folds a

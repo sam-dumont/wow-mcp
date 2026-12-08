@@ -352,6 +352,8 @@ jobs:
     # checkout keeps no credentials either.
     outputs:
       refresh: ${{ steps.refresh.outcome }}
+      # The official pages the model pass didn't read (#696): what was read lands, and the run ends red.
+      unread: ${{ steps.fold.outputs.unread }}
     env:
       # The model pass's spend cap per run, in USD (tools/kb/refresh.py).
       KB_REFRESH_MAX_USD: "3"
@@ -479,6 +481,7 @@ jobs:
       # file folds into the lanes at once (no re-verify, no model), as the
       # tree must be what the weekly lifecycle would make of it.
       - name: Fold and accept what the model pass read
+        id: fold
         if: steps.refresh.outcome == 'success'
         env:
           READ: ${{ steps.refresh.outputs.read }}
@@ -496,6 +499,7 @@ jobs:
           for k in $KEYS; do
             case " $READ " in *" $k "*) ;; *) unread="$unread $k" ;; esac
           done
+          echo "unread=${unread# }" >> "$GITHUB_OUTPUT"
           if [ -n "$unread" ]; then
             jq --arg w "The model pass didn't read:$unread (a fetch failed, the model stopped, or its cost cap, KB_REFRESH_MAX_USD; the run's log says which); the next run reads them." \
               '.official = $w' "$WHY" > "$WHY.new" && mv "$WHY.new" "$WHY"
@@ -894,4 +898,13 @@ jobs:
         if: env.MODE != 'watch' && needs.run.outputs.refresh == 'failure'
         run: |
           echo "::error::The model pass failed; the rest landed, and the official issue says so."
+          exit 1
+      # Never a quiet partial land (#696): a page the pass didn't read (its cost cap, an answer it couldn't
+      # give, a failed fetch) turns the run red by name; what it read has landed.
+      - name: Red when the model pass left official pages unread
+        if: always() && env.MODE != 'watch' && needs.run.outputs.unread != ''
+        env:
+          UNREAD: ${{ needs.run.outputs.unread }}
+        run: |
+          echo "::error::The model pass didn't read: $UNREAD (the run's Model pass log says why); the next run reads them."
           exit 1
