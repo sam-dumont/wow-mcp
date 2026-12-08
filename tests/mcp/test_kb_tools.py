@@ -125,3 +125,5 @@ def test_a_search_can_carry_each_results_text(ctx):
     page = k.search_page("riding", limit=3, full=True)["results"]
     assert page and [r["body"] for r in page] == [d["body"] for d in k.get([r["id"] for r in page])]
     assert "body" not in k.search_page("riding", limit=3)["results"][0]
+    out = tools.call(ctx, "kb_search", {"query": "riding", "limit": 3, "full": True})["results"]
+    assert [r["body"] for r in out] == [r["body"] for r in page]
