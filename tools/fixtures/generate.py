@@ -2127,18 +2127,22 @@ def in_forever(rows: list[dict]) -> None:
     """Every item the demo character ever wears comes from something live in
     Forever today, by our data: a ForeverDB source labelled LIVE_LABELS, or,
     for an item ForeverDB doesn't list, Polestar's own Forever drop tables
-    (gear-reference's `sources` or a trusted recorded dungeon drop). The
+    (gear-reference's `sources` or a trusted recorded dungeon drop) or a
+    client recipe someone can learn (crafting.gear_sources). The
     Troll Mage starts in the items supplied by its Forever client loadout.
     The Gurubashi Arena's Arena Master (its chest event isn't open in
     Forever, ForeverDB has Classic's data only)
     once sat in his trinket slot (owner, 2026-11-24)."""
     from tools.fixtures.roster import TROLL_MAGE_LOADOUT
-    from wowstats import forever, gear
+    from wowstats import crafting, forever, gear
 
     fdb = (gear.sources_data() or {}).get("items") or {}
     polestar = json.loads((ROOT / "data" / "gear-reference.json").read_text(encoding="utf-8"))["sources"]
     polestar.update({iid: drops for iid, drops in (forever.data().get("dungeon_drops") or {}).items()
                      if any(d["via"] == "polestar-recording" for d in drops)})
+    # A client recipe with a way to learn it (wowstats.crafting.gear_sources),
+    # the gear reference's own fallback when ForeverDB lists no source.
+    crafts = crafting.gear_sources()
     bad = {}
     for r in rows:
         if r.get("feed") != "wow-gear" or not r.get("items"):
@@ -2150,7 +2154,8 @@ def in_forever(rows: list[dict]) -> None:
             if (r.get("race"), r.get("class")) == ("Troll", "MAGE") and int(iid) in TROLL_MAGE_LOADOUT:
                 continue  # Forever CharacterLoadout 2494 supplies these at creation.
             srcs = (fdb.get(iid) or {}).get("sources")
-            live = any(x.get("label") in LIVE_LABELS for x in srcs) if srcs else bool(polestar.get(iid))
+            live = (any(x.get("label") in LIVE_LABELS for x in srcs) if srcs
+                    else bool(polestar.get(iid) or crafts.get(iid)))
             if not live:
                 bad[iid] = it.get("name")
     if bad:

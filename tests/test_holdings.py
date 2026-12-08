@@ -28,18 +28,23 @@ HELD = gear.newest_bags([_ev("2026-11-20T20:00:00Z", bags=[LINEN, HEARTH, QUEST,
 
 def _who(ranks=None) -> crafting.Who:
     return crafting.Who(ranks=ranks or {}, auction_faction="Alliance", held_at=HELD["at"], bank_days=0,
-                        prices={SILK: {"median_copper": 1000, "price_copper": 1000}})
+                        prices={SILK: {"median_copper": 1000, "price_copper": 1000, "listed": 40}})
+
+
+# 40 listed: the house's room is 10 (crafting.ah_room), so 10 silk at its 950 after the cut, 10 at a vendor's 37.
+SILK_WORTH = 10 * 950 + 10 * 37
 
 
 def test_each_stack_is_valued_at_the_house_or_a_vendor_and_grouped():
     v = holdings.held_value(HELD, _who(), CARDS.get)
     by = {x["item_id"]: x for x in v["lines"]}
     # Silk: the median less the faction house's 5% cut (no deposit: no vendor price in the craft data).
-    assert by[SILK].items() >= {"count": 20, "in_bank": 20, "unit_copper": 950, "price_from": "ah", "copper": 19_000,
+    assert by[SILK].items() >= {"count": 20, "in_bank": 20, "unit_copper": 950, "price_from": "ah+vendor",
+                                "copper": SILK_WORTH,
                              "vendor_copper": 37, "group": "sell"}.items()
     assert by[LINEN]["price_from"] == "vendor" and by[LINEN]["copper"] == 40 * 13
     assert by[HEARTH]["group"] == by[QUEST]["group"] == "keep"
-    assert v["copper"]["sell"] == 19_000 + 520 + 638 + 110 and v["counts_known"]
+    assert v["copper"]["sell"] == SILK_WORTH + 520 + 638 + 110 and v["counts_known"]
     assert v["lines"][0]["item_id"] == SILK  # by value
     block = holdings.sell_block(v, tools.gold)
     assert block["sell_now_copper"] == v["copper"]["sell"] and block["top"][0]["item"] == "Silk Cloth"
@@ -48,12 +53,29 @@ def test_each_stack_is_valued_at_the_house_or_a_vendor_and_grouped():
     assert opt["copper_now"] == v["copper"]["sell"] and "where known" in opt["from"]
 
 
+def test_stock_past_the_houses_depth_is_valued_at_the_vendor_and_said_thin():
+    """#655, the demo's own numbers: 1,744 Silk Cloth against a scan of 2 listed at ~9s 50c. The house takes 30%
+    of what it lists (none of 2), so every unit is at the vendor's 37c, not 157g of auction price; a stack
+    within the room keeps the house's price."""
+    held = gear.newest_bags([_ev("2026-11-20T20:00:00Z", bags=[SILK], bags_n=[[SILK, 1744]])])
+    who = crafting.Who(auction_faction="Alliance", prices={SILK: {"median_copper": 950, "listed": 2}})
+    line = holdings.held_value(held, who, CARDS.get)["lines"][0]
+    assert line["copper"] == 1744 * 37 and line["price_from"] == "vendor" and line["unit_copper"] == 37
+    assert line["thin_market"]["listed"] == 2 and line["thin_market"]["ah_units"] == 0
+    assert "the house listed 2" in holdings.sell_block(holdings.held_value(held, who, CARDS.get),
+                                                       tools.gold)["top"][0]["thin_market"]
+    small = gear.newest_bags([_ev("2026-11-20T20:00:00Z", bags=[SILK], bags_n=[[SILK, 3]])])
+    deep = crafting.Who(auction_faction="Alliance", prices={SILK: {"median_copper": 1000, "listed": 40}})
+    line = holdings.held_value(small, deep, CARDS.get)["lines"][0]
+    assert line["price_from"] == "ah" and line["copper"] == 3 * 950 and "thin_market" not in line
+
+
 def test_a_reagent_a_profession_still_levels_on_is_a_material():
     # Tailoring 100: Bolt of Silk Cloth (grey 120) still gives skill, so the silk is kept for it.
     who = _who({TAILORING: 100})
     v = holdings.held_value(HELD, who, CARDS.get)
     assert {x["item_id"]: x["group"] for x in v["lines"]}[SILK] == "material"
-    assert v["copper"]["material"] == 19_000 and holdings.sell_block(v, tools.gold)["materials_copper"] == 19_000
+    assert v["copper"]["material"] == SILK_WORTH and holdings.sell_block(v, tools.gold)["materials_copper"] == SILK_WORTH
     got = holdings.held_inputs(TAILORING, v, who)
     assert got["materials"][0]["item"] == "Silk Cloth"
     assert got["materials"][0]["best_use"].items() >= {"recipe": "Bolt of Silk Cloth", "crafts": 5}.items()
@@ -105,6 +127,7 @@ def test_an_old_or_unseen_bank_is_said():
 def test_the_inventory_tool_carries_each_items_worth():
     v = holdings.held_value(HELD, _who(), CARDS.get)
     out = tools.inventory_answer(HELD, "silk", now=datetime(2026, 11, 21, tzinfo=UTC), valued=v)
-    assert out["items"][0].items() >= {"group": "sell", "price_from": "ah", "value_copper": 19_000}.items()
+    assert out["items"][0].items() >= {"group": "sell", "price_from": "ah+vendor",
+                                         "value_copper": SILK_WORTH}.items()
     assert out["value"]["copper"]["sell"] == v["copper"]["sell"]  # every line, not this page's
     assert "value" not in tools.inventory_answer(HELD, now=datetime(2026, 11, 21, tzinfo=UTC))

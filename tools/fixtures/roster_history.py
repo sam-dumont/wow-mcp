@@ -285,7 +285,7 @@ def save(p, c, outfit, final, cap_sessions):
             continue
         items.append(it)
         craft = next((s for s in src if s["kind"] == "craft" and any(pr["name"] == s.get("profession")
-                      and pr["rank"] >= s.get("skill", 0) for pr in profs)), None)
+                      and pr["rank"] >= (s.get("skill") or 0) for pr in profs)), None)
         if craft and it["item_id"] not in p.crafted:
             p.rec("craft", count=1, item_id=it["item_id"], spell_id=craft["spell"], zone=p.zone)
             p.crafted.add(it["item_id"])

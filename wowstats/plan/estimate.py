@@ -871,12 +871,17 @@ def gear_options(inp: dict, p: dict, dlist: list[dict], mount: dict, zone: str |
             # of 165, said "available": "now").
             craft_wait = s["kind"] == "craft" and not s.get("can_make")
             pair_wait = gearmod.needs_partner(u)
-            now = bool(u.get("now")) and not craft_wait and not pair_wait
+            # A quartermaster's buy waits on its standing or rank, as in the
+            # full gear view (gear.acquisition): Rumpled Kilt, 54s 45c, said
+            # "buy it" to a character short of Ratchet Friendly (2026-12-08).
+            gate = gearmod.unmet_gate(u) if s["kind"] in ("vendor", "reputation", "pvp") else None
+            now = bool(u.get("now")) and not craft_wait and not pair_wait and not gate
             row = {"item": u.get("name"), "item_id": u.get("item_id"), "gain": round(u.get("gain") or 0, 1),
                    **gearmod.badge_of(u), "line": gearmod.gain_words(u), "req_level": u.get("level"),
                    "now": now,
                    "available": "now" if now else f"at {u.get('level')}" if not u.get("now")
-                   else f"once you also have {with_text(u)}" if pair_wait else "once you can make it",
+                   else f"once you also have {with_text(u)}" if pair_wait
+                   else f"once you are {gearmod.gate_text(gate)}" if gate else "once you can make it",
                    # The ranking's value and who it's built for (wowstats.gearfit).
                    "value": u.get("value", u.get("gain")) or 0,
                    "fit": gearfit.text(u.get("fit")), "in_current_zone": gearmod.in_zone(s, zone)}
@@ -905,11 +910,16 @@ def gear_options(inp: dict, p: dict, dlist: list[dict], mount: dict, zone: str |
                 cost = f"{fdur(cost_s)} of dungeon trips on average" if cost_s else "a dungeon trip"
                 row.update(kind="dungeon", source=f"{s.get('boss') or 'trash'} in {s.get('zone')}", chance=ch,
                            cost_s=cost_s, cost=cost + (f" ({ch:g}% per clear)" if ch is not None
-                                                       else " (drop rate unknown)"))
+                                                       else " (drop rate unknown)")
+                           + (", or the auction house (binds when equipped, not in your scans)"
+                              if s.get("auction") == "unpriced" else ""))
             elif s["kind"] == "drop" and s.get("instance") in (None, ""):
                 ch = s.get("chance_pct")
+                luck = f"luck ({ch}% a kill)" if ch else "luck, no drop rate known"
+                if s.get("auction") == "unpriced":  # binds when equipped (gear.tradeable)
+                    luck += ", or the auction house (binds when equipped, not in your scans)"
                 row.update(kind="world drop", source=gearmod.source_text(s), chance=ch,
-                           cost=f"luck ({ch}% a kill)" if ch else "luck, no drop rate known", effort=s.get("effort"),
+                           cost=luck, effort=s.get("effort"),
                            effort_basis=gearmod.effort_basis(s), lucky_bonus=True)
                 if u.get("ah_copper"):
                     left = ((mount.get("current") or {}).get("left_copper")) or 0
@@ -921,9 +931,12 @@ def gear_options(inp: dict, p: dict, dlist: list[dict], mount: dict, zone: str |
                 row.update(kind="craft", source=f"{s.get('profession')} {s.get('skill')}", can_make=s.get("can_make"),
                            cost=gearmod.craft_status(s))
             else:  # ForeverDB's other kinds (vendor, container...): the gear advice's words
+                priced = s["kind"] == "vendor" and s.get("price_copper")
+                buy = f"buy it ({ahsource.price_text(s['price_copper'])})" if priced else "see the source"
                 row.update(kind=s["kind"], source=gearmod.source_text(s),
-                           cost=(f"buy it ({ahsource.price_text(s['price_copper'])})"
-                                 if s["kind"] == "vendor" and s.get("price_copper") else "see the source"))
+                           cost=f"{buy} once you are {gearmod.gate_text(gate)}" if gate and priced else buy)
+                if gate:
+                    row["gate"] = gearmod.gate_text(gate)
             if s.get("basis"):
                 row["basis"] = s["basis"]
             slots.setdefault(u.get("slot_name") or "?", []).append(row)

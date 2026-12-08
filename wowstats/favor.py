@@ -255,6 +255,7 @@ def offer_value(item: int, side: str | None, who, gpf: dict | None = None) -> di
     gpf = gpf if gpf is not None else gold_per_favor(who)
     g = gate(int(item), side) or {}
     out: dict = {"item": int(item), "recipe": r.get("name"), "profession": r.get("p"), "favor": favor,
+                 "skill": taught[1] if len(taught) > 1 else None,
                  "standing": g.get("standing") or " or ".join(g.get("either") or []) or UNKNOWN, "unpriced": []}
     sale = crafting.ah_price(r["i"], who) if r.get("i") else None
     if sale:
@@ -281,14 +282,17 @@ def offer_value(item: int, side: str | None, who, gpf: dict | None = None) -> di
 
 
 def buy_first(who, limit: int = 5) -> dict | None:
-    """The camp offers worth buying first for the character's professions: the ones its standing opens (or
-    the next standing does), by profit per craft; those with a price missing are listed apart."""
+    """The camp offers for the character's professions, best first: the priced ones by profit per craft, then
+    those a price is missing for (each names what), the ones its skill reads before those it doesn't yet.
+    None without a camp or an offer for its professions. `need`: the lowest standing an offer asks that the
+    character isn't known to hold (the one to earn first)."""
     c = camp(who.side)
     if not c:
         return None
     gpf = gold_per_favor(who)
     lines = set((who.ranks or {}).keys())
-    rows, unpriced = [], []
+    rows = []
+    need = None
     for v in doc().get("vendors") or []:
         if v.get("side") != who.side:
             continue
@@ -299,9 +303,23 @@ def buy_first(who, limit: int = 5) -> dict | None:
             g = gate(int(item), who.side) or {}
             chk = check(who.reps, g["faction_id"], g["standing"]) if g.get("standing") else {"met": None}
             val["met"] = chk.get("met")
-            (rows if val.get("profit_per_craft_copper") is not None else unpriced).append(val)
-    rows.sort(key=lambda x: (x["met"] is not True, -x["profit_per_craft_copper"]))
-    return {"gold_per_favor": gpf, "offers": rows[:limit], "unpriced": len(unpriced),
+            r = REACTION.get(g.get("standing") or "")
+            if r and r > REACTION["Neutral"] and chk.get("met") is not True and (need is None or r < need):
+                need = r
+            rows.append(val)
+    if not rows:
+        return None
+    rank_of = who.ranks or {}
+
+    def key(x):
+        priced = x.get("profit_per_craft_copper") is not None
+        readable = x.get("skill") is None or x["skill"] <= (rank_of.get(x["profession"]) or 0)
+        return (not priced, x["met"] is not True, not readable,
+                -(x.get("profit_per_craft_copper") or 0), len(x["unpriced"]), x["favor"], x["recipe"] or "")
+    rows.sort(key=key)
+    unpriced = sum(1 for x in rows if x.get("profit_per_craft_copper") is None)
+    return {"gold_per_favor": gpf, "offers": rows[:limit], "offers_total": len(rows), "unpriced": unpriced,
+            "camp": c, "need": STANDINGS[need - 1] if need else None,
             **({} if gpf else {"why": "no crate has both a Favor value and a price at your house"})}
 
 
@@ -343,6 +361,11 @@ def path(who, faction_id: int, chk: dict) -> dict:
     steps = []
     togo = chk.get("rep_to_go")
     target = chk.get("needs")
+    from_zero = False
+    if togo is None and target and "you" in chk and chk["you"] is None and REACTION.get(target):
+        # No standing recorded (no Altoholic, no Recorder reading): the climb from 0, the start of Neutral,
+        # the most it can be; said as such.
+        togo, from_zero = floor(REACTION[target]), True
     mine = next((w for w in ways if w.get("source") == "measured"), None)
     if mine:
         out["rep_per_turn_in"] = {"n": mine["n"], "median": mine["rep"], "low": mine["low"], "high": mine["high"]}
@@ -352,6 +375,8 @@ def path(who, faction_id: int, chk: dict) -> dict:
         out["rep_per_turn_in"] = None
     if togo:
         out["rep_to_go"] = togo
+        if from_zero:
+            out["from_zero"] = True
         left, plan = togo, []
         first = next((w for w in ways if w["way"].startswith("first Waylaid")), None)
         if first:
@@ -368,7 +393,9 @@ def path(who, faction_id: int, chk: dict) -> dict:
             plan.append(f"{'then ' if first else ''}{left:,} rep from Craftsman's Writs: " + " or ".join(
                 f"{math.ceil(left / w['rep'])} {w['way'].split()[0]} ({w['rep']})" for w in writs)
                 + ", one of each writ a day")
-        steps.append(f"{target or 'next standing'} ({togo:,} rep to go): " + "; ".join(plan))
+        head = (f"{target} from 0 reputation ({togo:,} rep; your standing isn't recorded, so counted from the "
+                f"start of Neutral)" if from_zero else f"{target or 'next standing'} ({togo:,} rep to go)")
+        steps.append(f"{head}: " + "; ".join(plan))
     elif not mine:
         steps.append("reputation per hand-in: not measured yet")
     gpf = gold_per_favor(who)
@@ -403,18 +430,36 @@ def offer_line(v: dict) -> str:
     return ": ".join(parts[:1]) + (": " + ", ".join(parts[1:]) if parts[1:] else "")
 
 
-def buy_lines(who, limit: int = 3, need_crate: bool = False) -> dict | None:
-    """The offers to buy first in words, with Favor's gold price; None when nothing serves the character's
-    professions, or (need_crate) when no crate can be filled from what it holds."""
+def buy_lines(who, limit: int = 3) -> dict | None:
+    """The offers to buy first in words, Favor's gold price (or why it is unknown), the crate to fill and the
+    way from the character's standing (from 0 when it isn't recorded) to the first standing an offer asks;
+    None only when the side has no camp or no offer serves the character's professions. An offer a price is
+    missing for is served with what is missing named, never dropped."""
     b = buy_first(who, limit)
-    if not b or not b["offers"]:
-        return None
-    if need_crate and not any((c["fill"] or {}).get("buy_copper") == 0 for c in crates(who)):
+    if not b:
         return None
     gpf = b["gold_per_favor"]
-    return {"lines": [offer_line(v) for v in b["offers"]],
-            "gold_per_favor": (f"~{ahsource.price_text(gpf['copper'])} per Favor ({gpf['crate_name']}, "
-                               f"{gpf['crate_favor']} Favor, materials at your house's prices)") if gpf
-            else b.get("why"),
-            **({"unpriced_offers": b["unpriced"]} if b["unpriced"] else {}),
-            "source": "rules: data/kb/professions/favor-rules.json; prices: your house's latest scan"}
+    out: dict = {"lines": [offer_line(v) for v in b["offers"]],
+                 "offers_total": b["offers_total"],
+                 "gold_per_favor": (f"~{ahsource.price_text(gpf['copper'])} per Favor ({gpf['crate_name']}, "
+                                    f"{gpf['crate_favor']} Favor, materials at your house's prices)") if gpf
+                 else b.get("why")}
+    if b["unpriced"]:
+        out["unpriced_offers"] = b["unpriced"]
+        out["unpriced_why"] = ("no house price for the crafted result or a material (named on each line): "
+                               "scan the auction house with Auctionator; the net a craft is unknown until then")
+    rows = crates(who)
+    held = next((c for c in rows if (c["fill"] or {}).get("buy_copper") == 0), None)
+    if held:
+        out["crate"] = f"{held['name']}: you hold enough to fill it now"
+    elif rows and (f := rows[0]["fill"] or {}).get("buy_copper"):
+        out["crate"] = (f"no crate fillable from your bags and bank; cheapest to fill: {rows[0]['name']} "
+                        f"({f['count']} {f['name']}, ~{ahsource.price_text(f['buy_copper'])})")
+    need = b.get("need")
+    if need:
+        p = path(who, b["camp"]["id"], check(who.reps, b["camp"]["id"], need))
+        out["standing"] = {"needs": need, "camp": b["camp"]["name"], "path": p["text"],
+                           **({"rep_to_go": p["rep_to_go"]} if p.get("rep_to_go") else {}),
+                           **({"from_zero": True} if p.get("from_zero") else {})}
+    out["source"] = "rules: data/kb/professions/favor-rules.json; prices: your house's latest scan"
+    return out

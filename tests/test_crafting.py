@@ -297,6 +297,26 @@ def test_client_recipe_alone_cannot_make_a_gear_upgrade_available():
     assert item not in crafting.gear_sources(crafting.Who(known={333: {spell}}))
 
 
+def test_a_crafted_item_ForeverDB_stops_listing_stays_live_by_its_client_recipe(monkeypatch):
+    # KB watch 2026-12-08: ForeverDB.net dropped Green Linen Bracers (4308, spell 3841) from
+    # its item list; the client still makes it and ForeverDB still sees its trainer in Forever.
+    from tools.fixtures import generate
+    from wowstats import gear
+
+    data = gear.sources_data()
+    dropped = {**data, "items": {k: v for k, v in data["items"].items() if k != "4308"}}
+    monkeypatch.setattr(gear, "sources_data", lambda: dropped)
+    row = {"feed": "wow-gear", "items": [{"item_id": 4308, "name": "Green Linen Bracers", "slot": 9}]}
+    assert crafting.gear_sources()["4308"][0] == {"kind": "craft", "profession": "Tailoring", "spell": 3841,
+                                                  "skill": None, "via": "client-recipe"}
+    generate.in_forever([row])
+    # The recipe alone, with no way to learn it, is not a source.
+    untaught = {**dropped, "trainer_costs": {k: v for k, v in data["trainer_costs"].items() if k != "3841"}}
+    monkeypatch.setattr(gear, "sources_data", lambda: untaught)
+    with pytest.raises(ValueError, match="Green Linen Bracers"):
+        generate.in_forever([row])
+
+
 def test_a_counted_craft_levels_its_bracket_tailoring_starts_with_linen_bolts():
     """Polestar 0.4.4 levels whole brackets with a counted craft ("Craft 30 Bolts of Linen Cloth", 1-30, no
     `until`). The route took only `until` crafts, so it started Linen Belts at 1 and Woolen Capes at 55 (the
@@ -392,6 +412,25 @@ def test_a_recipe_only_a_specialisation_learns_names_it():
 # 20 Light Leather 2318).
 ACA = 2586
 BAG = 1257443
+
+
+def test_offers_with_no_price_still_serve_favor_in_gold_and_the_way_from_zero():
+    """#653, #654 as the demo has them: a house that prices a crate's materials but none of the offers' results,
+    no standing recorded, no recipe list. The offers are served with what has no price named, Favor's gold
+    price stays, and both the offer block and the pattern's plan give the climb from 0 reputation."""
+    w = who(ranks={TAILORING: 200}, caps={TAILORING: 225}, known={}, reps=None, held={"bags": {}, "bank": {}},
+            ids=set(), prices={2318: {"price_copper": 12, "days_ago": 1}})
+    fb = favor.buy_lines(w)
+    assert fb["lines"] and all("no price for " in ln for ln in fb["lines"])
+    assert fb["unpriced_offers"] == fb["offers_total"] and "per Favor" in fb["gold_per_favor"]
+    assert fb["standing"]["from_zero"] and fb["standing"]["needs"] == "Friendly"
+    assert "Friendly from 0 reputation (3,000 rep" in fb["standing"]["path"]
+    assert "cheapest to fill" in fb["crate"]
+    p = crafting.plan({"profession": "Tailoring", "spell_id": BAG}, None, w)
+    assert p["recipe"]["state"] == "unknown"
+    assert crafting.standing_path(p["recipe"], w)["from_zero"]
+    assert p["action"].startswith("If you don't know it yet: Buy the plans at Mivin Shadowweave")
+    assert "from 0 reputation" in p["action"]
 
 
 def test_a_favor_pattern_takes_its_standing_from_its_price_tier_beside_yours():

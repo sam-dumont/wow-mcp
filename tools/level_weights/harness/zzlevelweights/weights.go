@@ -24,7 +24,7 @@ var weigh = []proto.Stat{
 	proto.Stat_StatSpirit, proto.Stat_StatSpellDamage, proto.Stat_StatArcaneDamage, proto.Stat_StatFireDamage,
 	proto.Stat_StatFrostDamage, proto.Stat_StatHolyDamage, proto.Stat_StatNatureDamage, proto.Stat_StatShadowDamage,
 	proto.Stat_StatAttackPower, proto.Stat_StatRangedAttackPower, proto.Stat_StatHitRating, proto.Stat_StatCritRating,
-	proto.Stat_StatHasteRating, proto.Stat_StatMP5, proto.Stat_StatArmor,
+	proto.Stat_StatHasteRating, proto.Stat_StatExpertiseRating, proto.Stat_StatMP5, proto.Stat_StatArmor,
 }
 var weighPseudo = []proto.PseudoStat{proto.PseudoStat_PseudoStatMainHandDps, proto.PseudoStat_PseudoStatOffHandDps,
 	proto.PseudoStat_PseudoStatRangedDps}
@@ -118,6 +118,7 @@ func Run(t *testing.T, specs map[string]core.CharacterSuiteConfig) {
 		"spec": only, "reference": ref.String(), "talents": cfg.Talents,
 		"stats": w.GetEpValues().GetStats(), "pseudo": w.GetEpValues().GetPseudoStats(),
 		"stats_stdev": w.GetEpValuesStdev().GetStats(), "pseudo_stdev": w.GetEpValuesStdev().GetPseudoStats(),
+		"samples": res.GetSampleCounts().GetStats(), "pseudo_samples": res.GetSampleCounts().GetPseudoStats(),
 		"equipment": cfg.GearSet.GearSet, "nohit": nohit, "gear_hit_rating": gearHit,
 	}, "", " ")
 	name := strings.ReplaceAll(only, "/", "_") + core.Ternary(nohit, "_nohit", "") + ".json"

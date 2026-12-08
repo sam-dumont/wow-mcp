@@ -297,6 +297,15 @@ def gear_sources(who: Who | None = None) -> dict[str, list[dict]]:
         skills = {s: r.get("from") for s, r in trainer.items()}
         skills.update({s: r["skill"] for s, r in observed.items()})
         skills.update({s: 1 for s, r in recipes.items() if r.get("auto")})
+        # A trainer ForeverDB saw teaching it in Forever (trainer_costs, its
+        # s/f labels): a learn route of its own, so a crafted item doesn't
+        # hang on ForeverDB's item list still naming the craft (Green Linen
+        # Bracers left that list on 2026-12-08, its trainer stayed).
+        from wowstats import gear
+
+        for s, c in ((gear.sources_data() or {}).get("trainer_costs") or {}).items():
+            if c.get("label") in ("s", "f"):
+                skills.setdefault(s, None)
         sources = data.get("_observations") or {}
         found = set(data.get("pattern_vendor") or {})
         found.update(sources.get("pattern_drop") or {})
@@ -1703,11 +1712,12 @@ def _gated(w: dict) -> bool:
 
 
 def standing_path(rs: dict, who: Who) -> dict | None:
-    """The way to the standing (and the Favor) a missing recipe's chosen path asks: wowstats.favor.path,
-    for a camp's offer; for a classic faction only what is to go."""
+    """The way to the standing (and the Favor) the chosen path asks of a recipe the character doesn't have or
+    may not have (no recipe list: the state is unknown, and the way is the same): wowstats.favor.path, for a
+    camp's offer; for a classic faction only what is to go."""
     w = rs.get("selected") or {}
     g, chk = w.get("reputation"), w.get("standing") or {}
-    if rs.get("state") != "missing" or not g or chk.get("met") is True:
+    if rs.get("state") not in ("missing", "unknown") or not g or chk.get("met") is True:
         return None
     if w.get("kind") == "currency_vendor":
         return favor.path(who, g["faction_id"], chk)
@@ -1945,15 +1955,21 @@ def action_text(p: dict, who: Who) -> str:
     rt = p.get("route") or {}
     if rs["state"] == "missing" and selected.get("kind") == "drop":
         return f"Check the recorded drop {_drop_place(selected)}. Availability on this build is unverified."
-    if rs["state"] == "missing" and selected.get("kind") == "currency_vendor":
+    if rs["state"] in ("missing", "unknown") and selected.get("kind") == "currency_vendor":
         sp = standing_path(rs, who)
-        if sp and sp.get("text") and (selected.get("standing") or {}).get("met") is False:
-            return (f"Earn the standing for {selected['npc']}'s {selected['price']} plans first "
-                    f"({selected['standing_words']}): {sp['text']}.")
+        # No recipe list: the character may know it already, the way to it is the same when it doesn't.
+        pre = "If you don't know it yet: " if rs["state"] == "unknown" else ""
+        met = (selected.get("standing") or {}).get("met")
         if sp and sp.get("text") and (selected.get("reputation") or {}).get("unknown"):
-            return (f"Check the plans at {selected['npc']} for {selected['price']} ({selected['standing_words']}). "
-                    f"For Favor and reputation: {sp['text']}.")
-        return f"Buy the plans at {selected['npc']} for {selected['price']}" + (
+            return (f"{pre}Check the plans at {selected['npc']} for {selected['price']} "
+                    f"({selected['standing_words']}). For Favor and reputation: {sp['text']}.")
+        if sp and sp.get("text") and met is None:
+            return (f"{pre}Buy the plans at {selected['npc']} for {selected['price']} once you hold the standing "
+                    f"({selected['standing_words']}). The way there: {sp['text']}.")
+        if sp and sp.get("text") and met is False:
+            return (f"{pre}Earn the standing for {selected['npc']}'s {selected['price']} plans first "
+                    f"({selected['standing_words']}): {sp['text']}.")
+        return f"{pre}Buy the plans at {selected['npc']} for {selected['price']}" + (
             f" ({selected['standing_words']})." if selected.get("standing_words") else ".")
     first = rt.get("steps") or []
     tr = rt.get("train") or []

@@ -726,12 +726,25 @@ def gates(r: dict) -> dict:
     return out
 
 
-def refresh_gates(path: Path, dbcache: Path | None, build: str | None = None) -> int:
+# ItemSparse Bonding: who may trade the item once it is had. A bind-on-equip
+# drop (Bow of Searing Arrows) also sells on the auction house; a
+# bind-on-pickup one never does (wowstats.gear.tradeable).
+BONDING = {1: "pickup", 2: "equip", 3: "use", 4: "quest"}
+
+
+def bind(r: dict) -> dict:
+    """`bind` from ItemSparse Bonding ("pickup", "equip", "use", "quest"); {} for an item that never binds."""
+    b = BONDING.get(i(r.get("Bonding")))
+    return {"bind": b} if b else {}
+
+
+def refresh_gates(path: Path, dbcache: Path | None, build: str | None = None, era: str | None = ERA_BUILD) -> int:
     """The gates (gates()) of the committed file's items, from ItemSparse at `build` (the file's own by
     default) with the hotfix cache's rows when the cache is that build; the stats stay as they are (no
     rebuild). Run at 1.60.1.71309 on 2026-12-07: a full rebuild there gave every item of the 71139 file the
     same stats, and Forever's new items (Raider Gauntlets) are hotfix rows only, so the gates are that
-    build's (source.gates.build)."""
+    build's (source.gates.build). The binding (bind(), ItemSparse Bonding) comes along: the era items' from
+    Classic Era's ItemSparse at `era`, the rest from the same rows (2026-12-08, source.bind)."""
     doc = json.loads(path.read_text(encoding="utf-8"))
     build = build or doc["source"]["build"]
     sparse = {r["ID"]: r for r in wago("ItemSparse", build)}
@@ -741,20 +754,25 @@ def refresh_gates(path: Path, dbcache: Path | None, build: str | None = None) ->
             sparse.update(hot_sparse)
         else:
             print(f"{dbcache} is build {hot_build}, not {build}: the file's rows only", file=sys.stderr)
-    n = 0
+    era_sparse = {r["ID"]: r for r in wago("ItemSparse", era)} if era else {}
+    n = bound = 0
     for k, e in doc["items"].items():
-        for key in ("rep", "pvp_rank"):
+        for key in ("rep", "pvp_rank", "bind"):
             e.pop(key, None)
         got = gates(sparse[k]) if e.get("from") != "era" and k in sparse else {}
+        row = era_sparse.get(k) if e.get("from") == "era" else sparse.get(k)
+        got.update(bind(row) if row else {})
+        n += bool(got.keys() & {"rep", "pvp_rank"})
+        bound += "bind" in got
         if got:
             doc["items"][k] = {**{x: v for x, v in e.items() if x != "stats" and x not in got and
                                   list(e).index(x) < list(e).index("stats")}, **got,
                                **{x: v for x, v in e.items() if list(e).index(x) >= list(e).index("stats")}}
-            n += 1
     doc["source"]["gates"] = {"columns": ["MinFactionID", "MinReputation", "RequiredPVPRank"], "build": build,
                               "items": n}
+    doc["source"]["bind"] = {"column": "Bonding", "build": build, "era_build": era or None, "items": bound}
     path.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    print(f"{path}: {n} items with a reputation or PvP rank gate, build {build}")
+    print(f"{path}: {n} items with a reputation or PvP rank gate, {bound} that bind, build {build}")
     return 0
 
 
@@ -779,6 +797,7 @@ def entry(r: dict, it: dict, stats: dict[str, float], armor: float, dmg, origin:
     if i(r.get("MaxCount")) == 1:
         e["unique"] = True
     e.update(gates(r))
+    e.update(bind(r))
     e["stats"] = dict(sorted(st.items()))
     if origin != "file":
         e["from"] = origin
@@ -958,10 +977,11 @@ def main(argv: list[str]) -> int:
                     help="Classic Era build for the items Forever has nowhere ('' for none)")
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--check", action="store_true", help="check the committed file, offline")
-    ap.add_argument("--gates", action="store_true", help="refresh only the items' gates, at the file's build")
+    ap.add_argument("--gates", action="store_true",
+                    help="refresh only the items' gates and binding, at the file's build")
     a = ap.parse_args(argv)
     if a.gates:
-        return refresh_gates(a.out, a.dbcache, a.build)
+        return refresh_gates(a.out, a.dbcache, a.build, a.era)
     if a.check:
         bad = check(a.out)
         for b in bad:
