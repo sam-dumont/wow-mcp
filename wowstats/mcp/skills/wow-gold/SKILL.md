@@ -14,7 +14,7 @@ Use Auctionator scans for the character's ruleset and faction. Shared installs p
    A null total means the house has no scan available in the window. Zero means its scans had no match.
    An ask is evidence of a listing. For craft margins and material costs, use `professions` with `compare_sales`.
 2. What the character already has: `inventory` (with `item` for one). Each item carries its worth
-   (`value_copper`, `price_from` ah or vendor) and group (sell, material, upgrade, keep); `value` totals
+   (`value_copper`, `price_from` ah, vendor or ah+vendor; say `thin_market` when given) and group (sell, material, upgrade, keep); `value` totals
    them. The bank is as of the last time it was opened; `note` says when that is old.
 3. The mount: `mount_goal`: per riding tier the gold needed, gold now, net gold per hour over the recent
    sessions and all-time, the ETA in played hours at each rate and in levels, and the priced options when

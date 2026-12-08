@@ -394,6 +394,25 @@ ACA = 2586
 BAG = 1257443
 
 
+def test_offers_with_no_price_still_serve_favor_in_gold_and_the_way_from_zero():
+    """#653, #654 as the demo has them: a house that prices a crate's materials but none of the offers' results,
+    no standing recorded, no recipe list. The offers are served with what has no price named, Favor's gold
+    price stays, and both the offer block and the pattern's plan give the climb from 0 reputation."""
+    w = who(ranks={TAILORING: 200}, caps={TAILORING: 225}, known={}, reps=None, held={"bags": {}, "bank": {}},
+            ids=set(), prices={2318: {"price_copper": 12, "days_ago": 1}})
+    fb = favor.buy_lines(w)
+    assert fb["lines"] and all("no price for " in ln for ln in fb["lines"])
+    assert fb["unpriced_offers"] == fb["offers_total"] and "per Favor" in fb["gold_per_favor"]
+    assert fb["standing"]["from_zero"] and fb["standing"]["needs"] == "Friendly"
+    assert "Friendly from 0 reputation (3,000 rep" in fb["standing"]["path"]
+    assert "cheapest to fill" in fb["crate"]
+    p = crafting.plan({"profession": "Tailoring", "spell_id": BAG}, None, w)
+    assert p["recipe"]["state"] == "unknown"
+    assert crafting.standing_path(p["recipe"], w)["from_zero"]
+    assert p["action"].startswith("If you don't know it yet: Buy the plans at Mivin Shadowweave")
+    assert "from 0 reputation" in p["action"]
+
+
 def test_a_favor_pattern_takes_its_standing_from_its_price_tier_beside_yours():
     """#622: no source gives a pattern's standing; its Favor price does (60: Friendly), labelled as derived."""
     w = who(ranks={TAILORING: 200}, caps={TAILORING: 225}, reps={ACA: (4, 1200)},

@@ -199,12 +199,26 @@ def _target(line: int, rank: int, cap: int | None, asked) -> int:
     return next((b for _a, b in g.get("sections") or [] if b > rank), 300)
 
 
+MAX_SKILL = 300
+
+
+def _takes_craft_until() -> bool:
+    import inspect  # noqa: PLC0415
+
+    params = inspect.signature(gearmod.advise).parameters
+    return "craft_until" in params or any(p.kind is p.VAR_KEYWORD for p in params.values())
+
+
 def _crafted_gear(ctx: T.Ctx, char: str, g: dict, line: int, rank: int, target: int) -> list[dict]:
     """The gear the advice would have the character craft in this profession
     up to the target skill, best gain first, each with its plan."""
+    # A maxed crafter's next crafts are level-60 gear (Blackfury at Blacksmithing 300): the advice's level + 3
+    # window hides them, so the professions view looks to 60 (#664). gear.advise takes craft_until from #675;
+    # passed only when it does, until that lands.
+    wide = {"craft_until": 60} if (rank or 0) >= MAX_SKILL and _takes_craft_until() else {}
     try:
         # The page's inputs and call (Views.gear_inputs, views.gear_args).
-        a = gearmod.advise(gearmod.reference(), g["sheet"], every=True, **gear_args(g))
+        a = gearmod.advise(gearmod.reference(), g["sheet"], every=True, **gear_args(g), **wide)
     except gearmod.GearError:
         return []
     out, seen = [], set()
@@ -221,7 +235,8 @@ def _crafted_gear(ctx: T.Ctx, char: str, g: dict, line: int, rank: int, target: 
                     "line": p.get("line") or gearmod.craft_status(src), "next_step": p.get("action"),
                     "effort": gearmod.EFFORT[p["effort"]] if p.get("effort") is not None else None,
                     "craft_copper": p.get("craft_copper"), "buy_copper": p.get("buy_copper"),
-                    "bind_on_pickup": p.get("bind_on_pickup")})
+                    "bind_on_pickup": p.get("bind_on_pickup"),
+                    **({"wear_at_level": u.get("level")} if u.get("late") else {})})
         if (p.get("learn") or {}).get("via") == "foreverdb":
             out[-1]["via"] = "foreverdb"
         if len(out) >= MAX_GEAR:
@@ -524,7 +539,9 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
                     "learning costs. Sales are at the median daily price less the cut and the deposit, at most "
                     "ah_can_take on the auction house. Margins exclude learning costs."
                     if compare or preview_sales
-                    else "favor_buy: the Merchant's Favor offers to buy first, quote each line as is. "
+                    else "favor_buy: the Merchant's Favor offers to buy first, quote each line as is, with what it "
+                    "has no price for; give gold_per_favor, the crate and standing.path (the way to the camp's "
+                    "standing, from 0 when it isn't recorded). "
                     "Quote each `gold.line` and `next_step` as is; list `route.crafts` in order with their "
                     "counts and `mats` with what is held and what to buy, and `route.learn` with where to buy "
                     "each recipe. route.chosen_by cost: the cheapest recipes by gold less a vendor's price for "
