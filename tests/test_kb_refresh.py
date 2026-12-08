@@ -1103,7 +1103,7 @@ def test_only_confirmed_official_changes_become_dated_rules():
 def test_a_line_its_post_already_accounts_for_is_not_asked_again_and_stays_covered():
     # 8 Dec 2026: the beta notes' 353 refused lines went back to the model on every read of the thread.
     url = "https://us.forums.blizzard.com/en/wow/t/9"
-    lines = {3: ["Druid", "Berserk now lasts twenty seconds in every form.", "We will keep watching the class."]}
+    lines = {3: ["## Druid", "Berserk now lasts twenty seconds in every form.", "We will keep watching the class."]}
     cov = {"posts": {"us.forums.blizzard.com/9/3": {"lines": 2, "refused": [
         {"quote": "We will keep watching", "why": "commentary"}]}}}
     marked = refresh.mark_done(lines, url, cov)
