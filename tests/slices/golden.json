@@ -80,7 +80,7 @@
    "dungeon|Uldaman",
    "riding|Riding at level # if not trained yet",
    "slow_steps|# guide steps took over # their plan",
-   "upgrade|10028",
+   "upgrade|10025",
    "upgrade|10771",
    "upgrade|7713"
   ],
@@ -88,8 +88,8 @@
    "#dungeons",
    "#gear",
    "#levels",
+   "#up-1",
    "#up-16",
-   "#up-3",
    "#up-6"
   ],
   "prep": []
@@ -120,17 +120,17 @@
    "dungeon|Razorfen Downs",
    "dungeon|Uldaman",
    "riding|Riding at level # if not trained yet",
-   "upgrade|4829",
-   "upgrade|5239",
-   "upgrade|6264"
+   "upgrade|10002",
+   "upgrade|10025",
+   "upgrade|4829"
   ],
   "next_moves": [
    "#dungeons",
    "#gear",
    "#levels",
-   "#up-18",
-   "#up-5",
-   "#up-6"
+   "#up-1",
+   "#up-6",
+   "#up-7"
   ],
   "prep": []
  },
@@ -160,17 +160,17 @@
    "dungeon|Uldaman",
    "riding|Riding at level # if not trained yet",
    "slow_steps|# guide steps took over # their plan",
+   "upgrade|10004",
    "upgrade|10025",
-   "upgrade|10028",
-   "upgrade|17768"
+   "upgrade|10028"
   ],
   "next_moves": [
    "#dungeons",
    "#gear",
    "#levels",
    "#up-1",
-   "#up-11",
-   "#up-3"
+   "#up-3",
+   "#up-5"
   ],
   "prep": []
  },

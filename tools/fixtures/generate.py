@@ -1247,20 +1247,20 @@ def addon_saves(rnd: random.Random) -> dict[str, bytes]:
 # account: the same seeded script as the fixtures, then the extra evenings.
 DEMO = "Nibbet-Gearholt"
 DEMO_REALM = "Dawnwatch"
-AH_UPGRADE, AH_PRICE = 10028, 38500  # Shadoweave Shoulders, a tailor's: bound when equipped
+AH_UPGRADE = 10028  # Shadoweave Shoulders, a tailor's: bound when equipped
 DALARAN_MOBS = [247003, 247001, 246600]  # Starving Arcane's three kinds
 DALARAN_BOSSES = [245999, 247126, 246003, 246008, 246016]
 RFK_MOBS = [4435, 4436, 4437, 4438]
 RFK_BOSSES = [4424, 4428, 4420, 4422, 4421]
-# What the auction house lists, besides the upgrade: cloth, herbs, the
-# enchanting dusts, green items around the level. Deterministic.
-AH_STOCK = [2589, 2592, 4306, 4338, 2453, 3355, 3356, 3357, 3818, 3820, 3821, 785, 2450, 2452, 3369, 10940, 10938,
-            10939, 11083, 11082, 11134, 11137, 2996, 2997, 4305, 4339, 2321, 2604, 4291, 2605, 6260, 2324, 3371,
-            3372, 8925, 1179, 1645, 2681, 2684, 5465, 5467, 5469, 5471, 3667, 3712, 4655, 5503, 5504, 6889, 769,
-            2672, 2673, 3173, 3174, 1475, 6264, 7000, 6268, 6267, 9770, 9779, 9786, 9800]
-# Listings at his level (46) with a price of their own: an epic world drop (Underworld Band)
-# and a tailor's Shadoweave Mask, both bind on equip, both upgrades for him.
-AH_LISTED = {1980: 245000, 10025: 42000}
+# What the auction house lists (#656): real Auctionator scans of Forever's
+# market, cloth, herbs, enchanting materials and tailored gear around his
+# level, the upgrade among them (tools/fixtures/demo-ah-prices.json, rebuilt
+# by demo_prices.py). One scan per faction house: Horde characters read
+# their own house. Deterministic: the table is committed.
+AH_TABLE = json.loads((Path(__file__).with_name("demo-ah-prices.json")).read_text())
+# Listed besides the table, with a price of its own: an epic world drop at his
+# level (Underworld Band), bind on equip, an upgrade for him. No scan has one.
+AH_LISTED = {1980: 245000}
 
 
 def sessions_demo(p: Player, end_marks: dict) -> None:
@@ -1775,20 +1775,38 @@ def sessions_demo_46(p: Player, end_marks: dict) -> None:
     end_marks["end"] = p.t
 
 
-def ah_scans(p: Player, days: list[float], upgrade: int, price: int) -> None:
-    """Auctionator's scans (feed wow-prices): a full scan on each day, the
-    upgrade listed in the last one only."""
-    for k, t in enumerate(days):
-        day = datetime.fromtimestamp(t, TZ).date()
-        midnight = datetime(day.year, day.month, day.day, tzinfo=TZ).timestamp()
-        stock = list(AH_STOCK) + list(AH_LISTED) + ([upgrade] if k == len(days) - 1 else [])
-        for item in stock:
-            lo = price if item == upgrade else AH_LISTED.get(item, 20 + (item * 37 + k * 11) % 2400) + k * 500 * (
-                item in AH_LISTED)
-            p.t = midnight
-            p.other("wow-prices", item_id=item, item_key=str(item), price_copper=lo,
-                    price_high_copper=lo + lo // 4, available=1 + item % 7, scan_day=day.isoformat(),
-                    realm=DEMO_REALM, faction="Alliance", source_id=f"price:{DEMO_REALM}:{item}:{day.isoformat()}")
+def ah_scans(p: Player, days: list[float], upgrade: int) -> None:
+    """Auctionator's scans (feed wow-prices): a full scan of each faction's
+    house on each day, the upgrade listed in the last one only. The first
+    day lists the table's lowest price of its range, the last its latest.
+    A side with no scan of its own lists the other side's prices
+    (demo-ah-prices.json `source.borrowed`)."""
+    from demo_prices import DEPTH_GEAR, DEPTH_MAT, SIDES
+
+    borrowed = AH_TABLE["source"].get("borrowed") or {}
+    gear = {int(i) for i in json.loads((ROOT / "data" / "game-items.json").read_text())["items"]}
+    for side in SIDES:
+        house = borrowed.get(side, side)
+        key = DEMO_REALM if side == "Alliance" else f"{DEMO_REALM} {side}"
+        for k, t in enumerate(days):
+            day = datetime.fromtimestamp(t, TZ).date()
+            midnight = datetime(day.year, day.month, day.day, tzinfo=TZ).timestamp()
+            last = k == len(days) - 1
+            rows: dict[int, tuple[int, int, int]] = {}
+            for iid, it in AH_TABLE["items"].items():
+                x = it.get(house)
+                if not x or (int(iid) == upgrade and not last):
+                    continue
+                lo = x["latest"] if last else x["low"]
+                depth = DEPTH_GEAR if int(iid) in gear else DEPTH_MAT
+                rows[int(iid)] = (lo, lo + x["latest_high"] - x["latest"], depth)
+            for iid, price in AH_LISTED.items():
+                rows[iid] = (price + k * 500, price + k * 500 + price // 4, 1)
+            for item, (lo, hi, n) in sorted(rows.items()):
+                p.t = midnight
+                p.other("wow-prices", item_id=item, item_key=str(item), price_copper=lo, price_high_copper=hi,
+                        available=n, scan_day=day.isoformat(), realm=DEMO_REALM, faction=side,
+                        source_id=f"price:{key}:{item}:{day.isoformat()}")
 
 
 class DemoPlayer(Player):
@@ -2189,7 +2207,7 @@ def build_demo(end_day: str | None = None) -> list[dict]:
     p.out = [r for r in p.out if r["feed"] != "wow-prices"]
     # The upgrade on sale: Shadow-scored, bound when equipped, for his
     # weakest piece (the Inquisitor's Shawl, 43% of BiS).
-    ah_scans(p, [end - 86400, end], upgrade=AH_UPGRADE, price=AH_PRICE)
+    ah_scans(p, [end - 86400, end], upgrade=AH_UPGRADE)
     wowsims_events(p)
     fight_events(p)
     # Questie's list: the hand-ins, and a made-up past before the recording.

@@ -43,11 +43,16 @@ def test_demo_events(tmp_path):
     last = max(r["_time"] for r in rows if r["feed"] == "wow-recorder")
     assert datetime.fromisoformat(last.replace("Z", "+00:00")).astimezone(generate.TZ).date().isoformat() == END
     prices = [r for r in rows if r["feed"] == "wow-prices"]
-    assert {(r["realm"], r["faction"]) for r in snaps + prices} == {(generate.DEMO_REALM, "Alliance")}
+    assert {(r["realm"], r["faction"]) for r in snaps} == {(generate.DEMO_REALM, "Alliance")}
+    # One house per faction (#656): the Horde characters read their own.
+    assert {(r["realm"], r["faction"]) for r in prices} == {(generate.DEMO_REALM, s) for s in ("Alliance", "Horde")}
+    # Real scans, not a formula: Silk Cloth as Forever's market had it.
+    silk = {r["faction"]: int(r["price_copper"]) for r in prices if r["item_id"] == "4306" and r["scan_day"] == END}
+    assert silk == {"Alliance": 202, "Horde": 202}
     days = sorted({r["scan_day"] for r in prices})
     assert days[-1] == END and len(days) == 2
     upgrade = [r for r in prices if r["item_id"] == str(generate.AH_UPGRADE)]
-    assert [r["scan_day"] for r in upgrade] == [END]
+    assert sorted((r["faction"], r["scan_day"]) for r in upgrade) == [("Alliance", END), ("Horde", END)]
     assert all(r["source_id"].endswith(r["scan_day"]) for r in prices)
     # A full scan each day (ahsource.FULL_SCAN_MIN items at least).
     from wowstats.ahsource import FULL_SCAN_MIN
