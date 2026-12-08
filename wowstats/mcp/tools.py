@@ -1064,6 +1064,70 @@ def _players(ctx: Ctx, char: str, args: dict) -> dict:
             "sources": storemodels.player_sources(days, keep, cut)}
 
 
+def _price_house(ctx: Ctx, args: dict, own, rows: list) -> tuple[str | None, dict, list]:
+    """The character and the one house `rows` are narrowed to (wowstats.ahshared)."""
+    from wowstats import ahshared
+
+    char = None
+    if "ruleset" in args or "faction" in args:
+        faction = str(args.get("faction") or "").title()
+        ruleset = str(args.get("ruleset") or "").strip()
+        if not ruleset or faction not in (*ahshared.SIDES, ahshared.NEUTRAL, "Unknown") or args.get("char"):
+            raise ToolError("Select a character, or give both ruleset and faction for an auction house.")
+        house, rows = ahshared.one_house(rows, (ruleset, "" if faction == "Unknown" else faction), exact=True)
+    else:
+        if rows or args.get("char") or ctx.default_char:
+            char = resolve_char(ctx, args)
+        house, rows = ahshared.for_character(own, char, rows) if char else ahshared.one_house(rows, None)
+    return char, house, rows
+
+
+def _price_key(row) -> str:
+    return str(row.get("item_id") or row.get("item_key") or "")
+
+
+def _price_matches(want: str, index: list, house: dict, read) -> list:
+    """The day rows of the items `want` names, from the house's `index`
+    (one row per item): read(where) reads only their keys. Every day of a
+    matching key is kept, even if an old shipper omitted the name."""
+    from wowstats import ahshared
+
+    if want.isdecimal():
+        matches = {want}
+    else:
+        words, matches = item_terms(want), set()
+        for row in index:
+            key = _price_key(row)
+            if key in matches:
+                continue
+            label = row.get("item_name") or (forever.item_name(key) if key.isdecimal() else None) or f"item {key}"
+            if all(w in label.lower() for w in words):
+                matches.add(key)
+    item_keys = {str(row.get("item_key")) for row in index if _price_key(row) in matches and row.get("item_key")}
+    if not item_keys:
+        return []
+    _, rows = ahshared.one_house(read(ahshared.keys_filter(item_keys)),
+                                 (house.get("ruleset") or "", house.get("faction") or ""), exact=True)
+    return [row for row in rows if _price_key(row) in matches]
+
+
+def _price_items(rows: list) -> list[dict]:
+    """One answer row per item over its day rows."""
+    out = []
+    scans = [{**r, "_time": r.get("t")} for r in rows]
+    for key, d in storemodels.prices(scans, calendar_day=True).items():
+        name = d["price_item"] or forever.item_name(key) or f"item {key}"
+        p, hi = opt_num(d["price_latest_copper"]), opt_num(d["price_latest_high_copper"])
+        out.append({"item": name, "item_id": opt_num(d["item_id"]), "latest": gold(p), "latest_copper": p,
+                    "latest_high": gold(hi), "latest_day": d["price_latest_day"],
+                    "min": gold(d["price_min_copper"]), "max": gold(d["price_max_copper"]),
+                    "scan_days": d["price_scan_days"],
+                    # NULL with one scan day (the metric's min_evidence), as it was.
+                    "change_vs_first": gold(d["price_change_copper"]) if d["price_change_copper"] is not None
+                    else None})
+    return out
+
+
 def t_prices(ctx: Ctx, args: dict) -> dict:
     """The Auctionator scans (feed wow-prices: one event per item and scan
     day, re-sent with a higher `rev` while the day's numbers move): the
@@ -1093,78 +1157,41 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
     agg = ("min(price_copper) as price_copper, max(price_high_copper) as price_high_copper, "
            "max(item_name) as item_name, max(item_id) as item_id, max(_time) as t")
     ops = {"price_copper": "min", "price_high_copper": "max", "item_name": "max", "item_id": "max", "t": "maxtime"}
+    flight = (getattr(own, "vl_url", id(own)), getattr(own, "account_id", None), loc,
+              start.replace(second=0, microsecond=0) if start else None, end)
     if want:
         # Searches sent together share one index read: the same person, shared
         # store and range (its start to the minute: calls a moment apart).
-        flight = ("prices-index", getattr(own, "vl_url", id(own)), getattr(own, "account_id", None), loc,
-                  start.replace(second=0, microsecond=0) if start else None, end)
-        rows = ahshared.single_flight(flight, lambda: ahshared.scans(
+        rows = ahshared.single_flight(("prices-index", *flight), lambda: ahshared.scans(
             own, loc, "max(item_name) as item_name, max(item_id) as item_id",
             {"item_name": "max", "item_id": "max"}, start, end, days=False))
+        char, house, rows = _price_house(ctx, args, own, rows)
+        out = _price_items(_price_matches(want, rows, house, lambda where: ahshared.scans(
+            own, loc, agg, ops, start, end, where=where)))
+        has_scans = bool(rows)
     else:
-        rows = ahshared.scans(own, loc, agg, ops, start, end)
+        # The whole house: read and summarized once for every call of the
+        # same person, house and range until a new scan arrives (#680).
+        key = ("prices-house", *flight, args.get("char"), args.get("ruleset"), args.get("faction"),
+               ctx.default_char, ahshared.latest_scan(own, loc, start, end))
 
-    char = None
-    explicit = "ruleset" in args or "faction" in args
-    if explicit:
-        faction = str(args.get("faction") or "").title()
-        ruleset = str(args.get("ruleset") or "").strip()
-        if not ruleset or faction not in (*ahshared.SIDES, ahshared.NEUTRAL, "Unknown") or args.get("char"):
-            raise ToolError("Select a character, or give both ruleset and faction for an auction house.")
-        house, rows = ahshared.one_house(rows, (ruleset, "" if faction == "Unknown" else faction), exact=True)
-    else:
-        if rows or args.get("char") or ctx.default_char:
-            char = resolve_char(ctx, args)
-        house, rows = ahshared.for_character(own, char, rows) if char else ahshared.one_house(rows, None)
-    # Keep every day for each matching key, even if an old shipper omitted the name.
-    # A full house has tens of thousands of suffix keys. A bag query needs only the matching histories.
-    def key_of(row):
-        return str(row.get("item_id") or row.get("item_key") or "")
+        def whole():
+            c, h, r = _price_house(ctx, args, own, ahshared.scans(own, loc, agg, ops, start, end))
+            return c, h, bool(r), _price_items(r)
 
-    histories = rows
-    if want:
-        words = item_terms(want)
-        if want.isdecimal():
-            matches = {want}
-        else:
-            matches = set()
-            for row in rows:
-                key = key_of(row)
-                if key in matches:
-                    continue
-                label = row.get("item_name") or (forever.item_name(key) if key.isdecimal() else None) or f"item {key}"
-                if all(w in label.lower() for w in words):
-                    matches.add(key)
-        item_keys = {str(row.get("item_key")) for row in rows if key_of(row) in matches and row.get("item_key")}
-        histories = []
-        if item_keys:
-            day_rows = ahshared.scans(own, loc, agg, ops, start, end, where=ahshared.keys_filter(item_keys))
-            _, day_rows = ahshared.one_house(day_rows, (house.get("ruleset") or "", house.get("faction") or ""),
-                                             exact=True)
-            histories = [row for row in day_rows if key_of(row) in matches]
-    out = []
-    scans = [{**r, "_time": r.get("t")} for r in histories]
-    for key, d in storemodels.prices(scans, calendar_day=True).items():
-        name = d["price_item"] or forever.item_name(key) or f"item {key}"
-        p, hi = opt_num(d["price_latest_copper"]), opt_num(d["price_latest_high_copper"])
-        out.append({"item": name, "item_id": opt_num(d["item_id"]), "latest": gold(p), "latest_copper": p,
-                    "latest_high": gold(hi), "latest_day": d["price_latest_day"],
-                    "min": gold(d["price_min_copper"]), "max": gold(d["price_max_copper"]),
-                    "scan_days": d["price_scan_days"],
-                    # NULL with one scan day (the metric's min_evidence), as it was.
-                    "change_vs_first": gold(d["price_change_copper"]) if d["price_change_copper"] is not None
-                    else None})
+        char, house, has_scans, out = ahshared.cached(key, whole)
+    out = list(out)
     out.sort(key=lambda d: (d["item"].lower() != want, d["item"].lower(), d["item_id"] or 0))
     if order != "name":
         out.sort(key=lambda d: d["latest_copper"], reverse=order == "highest_price")
     note = None
-    if not rows:
+    if not has_scans:
         note = "No scan available for the selected house and time range. Check the house or widen the dates."
     elif not out:
         note = "This house has scans in the requested range. No item matched the search in those scans."
     # No scan of the house at all: the count is unknown, never 0 (a scan with nothing matching is 0).
     page = out[offset:offset + limit]
-    return {"char": char, **page_info(offset, len(page), len(out) if rows else None),
+    return {"char": char, **page_info(offset, len(page), len(out) if has_scans else None),
             "items": page, "note": note, "sort": order, "house": house or None,
             "prices": "lowest minimum buyout seen that day, per unit"}
 

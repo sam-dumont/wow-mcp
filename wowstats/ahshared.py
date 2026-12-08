@@ -299,6 +299,39 @@ def single_flight(key: tuple, read):
             _FLIGHTS.pop(key, None)
 
 
+_CACHE: dict[tuple, tuple[float, object]] = {}
+CACHE_S = 60  # how long a whole-house answer is kept; a new scan changes its key at once
+
+
+def latest_scan(own, loc: str, start: datetime | None = None, end: datetime | None = None) -> str:
+    """The newest scan event's time and the count of scan events in the
+    person's own scans and the shared space (any house): a key that
+    changes with every new scan."""
+    q, ops = f'feed:="{FEED}" | stats max(_time) as t, count() as n', {"t": "maxtime", "n": "sum"}
+    out = own.vl_direct(f"{own.stream} {q}", (), ops, limit=10, start=start, end=end)
+    if loc:
+        out += store(loc).vl_direct(q, (), ops, limit=10, start=start, end=end)
+    return "|".join(f'{r.get("t") or ""}/{r.get("n") or 0}' for r in out)
+
+
+def cached(key: tuple, read):
+    """single_flight, and the answer kept CACHE_S seconds for the same key:
+    a burst of whole-house price lists (50 people, one house) reads and
+    summarizes the house once (#680). `key` must carry what changes the
+    answer (latest_scan)."""
+    now = time.monotonic()
+    with _FLIGHTS_LOCK:
+        for k in [k for k, (until, _) in _CACHE.items() if until <= now]:
+            del _CACHE[k]
+        hit = _CACHE.get(key)
+    if hit:
+        return hit[1]
+    out = single_flight(key, read)
+    with _FLIGHTS_LOCK:
+        _CACHE[key] = (time.monotonic() + CACHE_S, out)
+    return out
+
+
 def keys_filter(keys) -> str:
     """The LogsQL filter for these item keys' rows (scans' `where`)."""
     return "item_key:in(" + ", ".join(lq(str(k)) for k in sorted(keys)) + ")"

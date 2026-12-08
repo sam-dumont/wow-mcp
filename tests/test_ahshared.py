@@ -389,3 +389,30 @@ def test_reads_asked_together_share_one_answer():
         t.join()
     assert calls == [1] and got == [["rows"]] * 8
     assert ahshared.single_flight(("k",), lambda: ["again"]) == ["again"]  # nothing kept after
+
+
+def test_whole_house_lists_asked_together_read_the_house_once(lab, monkeypatch):
+    """#680: price lists without a name read every day of the house; a
+    burst of them now reads it once, and a new scan is read at once."""
+    from types import SimpleNamespace
+
+    from wowstats.mcp import tools
+
+    loc, people, upload = lab
+    upload(ADA, character(ADA, "Normal", "Alliance"), *(price(ADA, "Normal", i, 500 + i, "Alliance")
+                                                        for i in range(100, 110)))
+    reads = []
+    direct = Store.vl_direct
+
+    def counted(self, query, *a, **k):
+        rows = direct(self, query, *a, **k)
+        reads.extend(1 for r in rows if "scan_day" in r)
+        return rows
+
+    monkeypatch.setattr(Store, "vl_direct", counted)
+    ctx = tools.Ctx(store=SimpleNamespace(events=people[ADA]), default_char=ADA, env={"AH_SHARED_STORE": loc})
+    first = [tools.t_prices(ctx, {}) for _ in range(3)]
+    assert first[0] == first[2] and first[0]["total"] == 10
+    assert len(reads) == 20  # one read (own store and shared space, 10 rows each), not three
+    upload(ADA, price(ADA, "Normal", 200, 900, "Alliance"))
+    assert tools.t_prices(ctx, {})["total"] == 11

@@ -106,6 +106,16 @@ def sqlite_answers_every_query(request):
 
 
 @pytest.fixture(autouse=True)
+def no_price_list_from_another_test():
+    """The whole-house price lists kept for a minute (wowstats.ahshared.cached):
+    a fake store's port comes back in a later test with other rows."""
+    from wowstats import ahshared
+
+    ahshared._CACHE.clear()
+    yield
+
+
+@pytest.fixture(autouse=True)
 def wow_folder_is_a_fixture():
     yield
     mod = sys.modules.get("wow_stats_shipper")
