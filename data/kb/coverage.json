@@ -526,15 +526,14 @@
   "https://us.forums.blizzard.com/en/wow/t/2403040/19": {
    "read": "2026-12-08",
    "lines": 11,
-   "refused": [],
-   "mapped": [
+   "refused": [
     {
-     "quote": "Developers’ notes: We’re reducing the damage done by all Hunter specs. This",
-     "by": "balance:2026-12-04:hunter-arcane-shot-damage"
+     "quote": "We’re reducing the damage done by all Hunter specs.",
+     "why": "developers' commentary; the specific changes are listed separately and already known"
     },
     {
-     "quote": "Developers’ notes: This change accounts for an unintended increase to pet damage",
-     "by": "balance:2026-12-04:hunter-summon-hawk-damage"
+     "quote": "This change accounts for an unintended increase to pet damage",
+     "why": "developers' commentary with no new rule"
     }
    ]
   },
@@ -548,42 +547,16 @@
    "lines": 39,
    "refused": [
     {
-     "quote": "Developers’ notes: Over the last couple of weeks",
-     "why": "developers' notes: commentary, no rule"
+     "quote": "we’ve seen an increasing number of WoW: Forever players completing their leveling",
+     "why": "developers' commentary with no rule"
     },
     {
-     "quote": "Developers’ notes: We anticipate doing additional tuning",
-     "why": "developers' notes: commentary, no rule"
+     "quote": "We anticipate doing additional tuning in the future",
+     "why": "developers' commentary with no rule"
     },
     {
-     "quote": "some items were not displaying the expertise they were granting",
-     "why": "cosmetic or text-only fix (the post: a visual bug)"
-    }
-   ],
-   "mapped": [
-    {
-     "quote": "Maul threat generated is now on a multiplier of 1.2",
-     "by": "balance:2026-12-07:druid-bear-threat"
-    },
-    {
-     "quote": "Lacerate weapon damage threat generated is now on a multiplier",
-     "by": "balance:2026-12-07:druid-bear-threat"
-    },
-    {
-     "quote": "Lacerate damage-over-time threat generated is now on a multiplier",
-     "by": "balance:2026-12-07:druid-bear-threat"
-    },
-    {
-     "quote": "Primal Bite threat generated is now on a multiplier of 2.1",
-     "by": "balance:2026-12-07:druid-bear-threat"
-    },
-    {
-     "quote": "Instant Poison damage increased by 20%.",
-     "by": "balance:2026-12-07:rogue-poisons"
-    },
-    {
-     "quote": "Rupture damage increased by 18%.",
-     "by": "balance:2026-12-07:rogue-bleeds"
+     "quote": "This was a visual bug that has now been fixed.",
+     "why": "display-only fix for expertise shown on items; no gameplay change"
     }
    ]
   },
@@ -780,6 +753,11 @@
      "why": "heading or intro text"
     }
    ]
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2406555/254": {
+   "read": "2026-12-08",
+   "lines": 1,
+   "refused": []
   },
   "https://us.forums.blizzard.com/en/wow/t/2438971/1": {
    "read": "2026-12-08",
