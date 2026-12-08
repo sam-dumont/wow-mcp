@@ -11,9 +11,11 @@ complete. Opening the page never waits on a store once the first build is
 in; before it (the process just started), answers are worked out as before.
 
 An upload this process takes (/ingest) moves the events' write generation
-(wowstats.eventstore): the set built before it is not served from then on,
-the answers are worked out when asked until the builder, woken by the
-upload, has the next one in. A page never shows less than /ingest said 200 to.
+(wowstats.eventstore) and wakes the builder. Until the next set is in, the
+page is served the set in hand, each answer marked `refreshing` with when it
+was built (Prebuilt.kept_while_rebuilding; 2026-12-08: an upload or a saved
+choice never puts the page on a 503 placeholder; only no set at all does). A build overtaken by another upload still
+goes in, and the next starts at once.
 
 "Changed" is what the publisher checks too: the newest event's time, plus
 here the number of events (a late upload of an old session moves no
@@ -329,10 +331,6 @@ def deduplicated(answers: dict) -> dict:
 
 def log(*a) -> None:
     print(datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "prebuilt:", *a, flush=True)
-
-
-class Superseded(Exception):
-    """An upload arrived after this build started. Its remaining work cannot be served."""
 
 
 class Build:
@@ -775,6 +773,26 @@ class Prebuilt:
             return b.stage if self._stale(b.stamp, None, now) is None else None
         return "whole" if self.answers is not None and self.why_not() is None else None
 
+    def kept_while_rebuilding(self, key: str) -> dict | None:
+        """The set in hand's answer while its rebuild runs (stale while
+        revalidate, as the MCP reads have had since #689): marked
+        `refreshing`, with `built_at` when it was worked out. A page never
+        goes blank or 503 because the shipper sent something or a choice was
+        saved (0.16.0 on the lab: a backfill held the owner's page on the
+        placeholder through whole 8 to 12-minute builds). None when no set
+        holds the key (a first build, a new release, a first upload's
+        character) or the hidden names changed (the set in hand may show a
+        name hidden since)."""
+        if not self.watched or self.answers is None or self.hide != self.hide_now():
+            return None
+        hit = self.answers.get(key)
+        if hit is None or self.why_not(key) is None:
+            return None
+        out = {**on_top(key, hit), "refreshing": True, "built_at": hit.get("generated_at")}
+        if self.error:
+            out.update(stale=True, error=self.public_error or "the data store didn't answer")
+        return out
+
     def rebuilding(self) -> dict | None:
         """While this App's page waits for a build: why, since when, and how
         long the last full build took (None when unknown, never a guess)."""
@@ -953,8 +971,12 @@ class Prebuilt:
                 until = self.until if carry else math.inf  # a kept answer's window edge stays
                 with timebounds.windows() as edge:
                     answers = self.app.page_answers()
-                if gen != self.app.generation():
-                    raise Superseded
+                # An upload during the build: the build is still newer than
+                # the set in hand, so it goes in (served as that, marked
+                # refreshing: kept_while_rebuilding) and the next starts at
+                # once. Dropping it instead never let a set in while a
+                # backfill kept sending: each build was overtaken by the
+                # next upload, for as long as the backfill ran.
                 self.answers = deduplicated(answers)
                 self.deps = {k: b.deps[k] for k in self.answers if k in b.deps}
                 self.mark, self.built_at, self.gen, self.hide = mark, now, gen, hide
@@ -965,10 +987,6 @@ class Prebuilt:
                 # The next UTC day too: news' coming-up days and the other
                 # dated parts (data_mark carries the day).
                 self.until = min(edge[0], until, (now // 86400 + 1) * 86400)
-        except Superseded:
-            self.build, self.replacing, self.error = None, None, None
-            WAKE.set()
-            return why
         except Exception as e:
             # A store down mid-build (or a bug): the last set stays, marked
             # stale, and the page stops waiting for this build (rebuilding).
@@ -984,6 +1002,8 @@ class Prebuilt:
             return None
         self.market_at = now
         self.checked_at, self.error = iso(datetime.now(UTC)), None
+        if gen != self.app.generation():
+            WAKE.set()  # uploads came in during it: the next build starts now
         self.seconds = round(time.monotonic() - t0, 1)
         if why not in ("market", "retry"):
             self.build_s, self.replacing = self.seconds, None
@@ -1374,11 +1394,15 @@ class Shelf:
     while a build is due (Rebuilding), else NotBuilt naming the key
     (Prebuilt.miss)."""
 
-    __slots__ = ("__get", "__miss", "__held")
+    __slots__ = ("__get", "__miss", "__held", "__kept")
 
-    def __init__(self, s: Prebuilt):
+    def __init__(self, s: Prebuilt, keep_while_rebuilding: bool = False):
+        """`keep_while_rebuilding`: the page's reads, which are served the set
+        in hand while its rebuild runs (Prebuilt.kept_while_rebuilding); the
+        analysis' fact pack waits for its build instead."""
         self.__get, self.__miss = s.get, s.miss
         self.__held = lambda key: (s.answers or {}).get(key)
+        self.__kept = s.kept_while_rebuilding if keep_while_rebuilding else (lambda key: None)
 
     def previous(self, key: str) -> dict | None:
         """The set in hand's answer while its rebuild runs (stale while
@@ -1395,10 +1419,18 @@ class Shelf:
         what a rebuild doesn't change, a name the roster had."""
         return self.__held(key)
 
+    def wait(self, key: str) -> None:
+        """Raises what a miss of `key` raises now (Rebuilding while its build
+        is due or under way): for a reader that needs the set being built."""
+        self.__miss(key)
+
     def read(self, key: str) -> dict:
         """The answer, the clock's part applied at this request's time."""
         hit = self.__get(key)
         if hit is None:
+            kept = self.__kept(key)
+            if kept is not None:
+                return kept  # the clock's part already applied
             self.__miss(key)  # raises
             raise NotBuilt(key)
         return on_top(key, hit)

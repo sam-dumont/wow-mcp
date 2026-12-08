@@ -383,12 +383,16 @@ Three layers, all in the UI process:
   (`App.page_answers`: the default character's first tab, then the other
   characters', then the other tabs with the saved gear choice, then every
   other gear choice, the earlier news weeks and the level snapshots; the
-  owner's App before friends'). What is not in yet is a 503 with
-  Retry-After, the reason, the last build's time (`expected_s`, null when
-  unknown) and the line the page shows in its place
-  (`prebuilt.Rebuilding`), with no store read. An MCP read gets the
-  answer the build replaces instead, marked `refreshing` with its
-  `built_at` (`Shelf.previous`), and waits only when no set holds one.
+  owner's App before friends'). What is not in yet is the answer the
+  build replaces, for the page and an MCP read alike, marked `refreshing`
+  with its `built_at` (`Prebuilt.kept_while_rebuilding`,
+  `Shelf.previous`). Only when no set holds it (a first start, a release,
+  a first upload's character) or the hidden names changed is it a 503
+  with Retry-After, the reason, the last build's time (`expected_s`, null
+  when unknown) and the line the page shows in its place
+  (`prebuilt.Rebuilding`), with no store read. A build overtaken by an
+  upload still goes in and the next starts at once, so a backfill that
+  sends all through every build can't keep the set from moving.
   Each answer records what it read (`wowstats/answerdeps.py`: state
   files, plans, events per character, feed and kind), so a plan or an
   upload rebuilds only the answers whose inputs moved. An answer whose build

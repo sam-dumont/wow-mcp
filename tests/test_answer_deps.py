@@ -173,3 +173,19 @@ def test_the_compiled_views_cache_is_no_answer_s_input(tmp_path, monkeypatch):
         assert got == {}, got
         semantic.store_views()
     assert kept.is_file()
+
+
+def test_listing_a_state_folder_is_recorded_once_without_recursing(tmp_path):
+    """0.16.0 on the lab: the 3D store's file list (os.scandir under the
+    person's state folder) made the hook list the folder for its digest, which
+    raised the hook again, until RecursionError on every 3D answer."""
+    import os
+
+    root = tmp_path / "state"
+    (root / "files").mkdir(parents=True)
+    (root / "files" / "1.m2").write_bytes(b"")
+    answerdeps.add_root(str(root))
+    with answerdeps.capturing() as got:
+        assert [p.name for p in (root / "files").iterdir()] == ["1.m2"]
+        assert os.listdir(root / "files") == ["1.m2"]
+    assert got == {"dir:" + str(root / "files"): answerdeps.dir_digest(str(root / "files"))}
