@@ -711,6 +711,26 @@ def push(env: dict, build_dir: Path, slug: str = "") -> None:
         raise errors[0]
 
 
+def repush(env: dict, keep: set[str] | None = None) -> None:
+    """The stored builds again, without building, to every static server
+    that has none or another (#686): a static pod that restarted comes back
+    empty and served 404 on / until the next build finished, minutes later.
+    `keep` None: the one site in PUBLISH_DIR. Several people: only the sites
+    in `keep` (the active ones), so a removed person's page never comes
+    back. A push that fails is logged; the next look tries again."""
+    if not env.get("PUBLISH_PUSH_URL"):
+        return
+    out = Path(env.get("PUBLISH_DIR", "/data/site"))
+    sites = [(out, "")] if keep is None else [(out / s, s) for s in sorted(keep)]
+    for folder, slug in sites:
+        if not (folder / "current").is_dir():
+            continue
+        try:
+            push(env, (folder / "current").resolve(), slug)
+        except (OSError, ValueError) as e:
+            log(f"{slug or 'site'}: stored build not sent again: {e}")
+
+
 # ------------------------------------------------------------------ one run
 
 
@@ -1052,9 +1072,11 @@ def publish_all(env: dict | None = None, force: bool = False) -> list[dict]:
     out.mkdir(parents=True, exist_ok=True)
     res, keep = [], set()
     started = time.time()
-    for u in fetch_users(env):
-        if u.get("status") != "active":
-            continue
+    users = [u for u in fetch_users(env) if u.get("status") == "active"]
+    # Before any build: a static pod that restarted gets its sites back in
+    # seconds, not after every build of this pass.
+    repush(env, {str(u.get("slug") or "") for u in users} - {""})
+    for u in users:
         slug = str(u.get("slug") or "")
         try:
             e = user_env(env, u)
@@ -1099,27 +1121,33 @@ def drop_sites(env: dict, out: Path, keep: set[str]) -> None:
 REVOKE_S = 60
 
 
-def drop_inactive(env: dict) -> None:
-    """The sites of everyone not active in /users.json, gone now. A failed
-    read keeps everything: a share port that doesn't answer is no reason
-    to take anyone's page down."""
+def drop_inactive(env: dict) -> set[str] | None:
+    """The sites of everyone not active in /users.json, gone now; the active
+    slugs. A failed read keeps everything (None): a share port that doesn't
+    answer is no reason to take anyone's page down."""
     try:
         users = fetch_users(env)
     except Exception as e:  # noqa: BLE001 - the next look, or the next build
         log(f"who is active: {e!r}")
-        return
+        return None
     keep = {str(u.get("slug") or "") for u in users if u.get("status") == "active"} - {""}
     drop_sites(env, Path(env.get("PUBLISH_DIR", "/data/site")), keep)
+    return keep
 
 
-def wait(env: dict, interval: float, sleep=time.sleep) -> None:
-    """PUBLISH_INTERVAL until the next build, with drop_inactive every REVOKE_S."""
+def wait(env: dict, interval: float, sleep=time.sleep, multi: bool = True) -> None:
+    """PUBLISH_INTERVAL until the next build. Every REVOKE_S: drop_inactive
+    (several people), then the stored builds to any static pod that lost
+    them (repush), so a restarted pod is empty for a minute at most."""
     left = interval
     while left > 0:
         step = min(REVOKE_S, left)
         sleep(step)
         left -= step
-        drop_inactive(env)
+        if not multi:
+            repush(env)
+        elif (keep := drop_inactive(env)) is not None:
+            repush(env, keep)
 
 
 # ------------------------------------------------------------------ the pass, for the owner's overview
@@ -1254,6 +1282,7 @@ def main(argv: list[str]) -> int:
                 force = False
                 wait(dict(os.environ), interval)
                 continue
+            repush(dict(os.environ))  # before the build: a restarted static pod gets the last one now
             r = publish(force=force)
             after_pass()
             if not r["built"]:
@@ -1265,7 +1294,7 @@ def main(argv: list[str]) -> int:
         if not loop:
             return 0
         force = False
-        time.sleep(interval)
+        wait(dict(os.environ), interval, multi=False)
 
 
 if __name__ == "__main__":

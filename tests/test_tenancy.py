@@ -1148,6 +1148,71 @@ def test_the_site_goes_between_two_builds(tmp_path):
     assert sorted(d.name for d in (tmp_path / "out").iterdir()) == ["pip", "sam"]
 
 
+def test_a_restarted_static_pod_gets_the_stored_build_without_a_rebuild(tmp_path):
+    """#686: a static pod back from a reboot is empty (404 on /) and says
+    so on /readyz; the publisher sends its stored build again, before any
+    build and between passes, and never a removed person's."""
+    import urllib.error
+    import urllib.request
+
+    from wowstats import static
+
+    (tmp_path / "token").write_text("t" * 32)
+
+    def stored(folder: Path) -> None:
+        (folder / "b7" / "public").mkdir(parents=True)
+        (folder / "b7" / "public" / "index.html").write_text("<p>stored</p>")
+        (folder / "current").symlink_to("b7")
+
+    def serve(site):
+        srvs = [ThreadingHTTPServer(("127.0.0.1", 0), h(site)) for h in (static.make_upload_handler, static.make_handler)]
+        for s in srvs:
+            threading.Thread(target=s.serve_forever, daemon=True).start()
+        return srvs, [f"http://127.0.0.1:{s.server_address[1]}" for s in srvs]
+
+    def status(url: str, host: str = "") -> int:
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"Host": host} if host else {})) as r:
+                return r.status
+        except urllib.error.HTTPError as e:
+            return e.code
+
+    # One site: empty and not ready, then the stored build at the pass's start.
+    stored(tmp_path / "out1")
+    site = static.Site({"SITE_DIR": str(tmp_path / "site1"), "UPLOAD_TOKEN_FILE": str(tmp_path / "token")})
+    srvs, (up, page) = serve(site)
+    env = {"PUBLISH_PUSH_URL": up, "PUBLISH_PUSH_TOKEN_FILE": str(tmp_path / "token"),
+           "PUBLISH_DIR": str(tmp_path / "out1")}
+    try:
+        assert (status(page + "/healthz"), status(page + "/readyz"), status(page + "/")) == (200, 503, 404)
+        publish.repush(env)
+        assert (status(page + "/readyz"), status(page + "/")) == (200, 200) and site.live() == "b7"
+    finally:
+        for s in srvs:
+            s.shutdown()
+            s.server_close()
+
+    # Several people: between passes, only the active ones' sites come back.
+    for slug in ("sam", "mira"):
+        stored(tmp_path / "out" / slug)
+    site = static.Site({"SITE_DIR": str(tmp_path / "site"), "SITE_DOMAIN": "m.example",
+                        "UPLOAD_TOKEN_FILE": str(tmp_path / "token")})
+    srvs, (up, page) = serve(site)
+    env = {**env, "PUBLISH_PUSH_URL": up, "PUBLISH_DIR": str(tmp_path / "out")}
+    try:
+        assert status(page + "/readyz") == 503
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(publish, "fetch_users", lambda e: [{"slug": "sam", "status": "active"},
+                                                          {"slug": "mira", "status": "removed"}])
+            publish.wait(env, 60, sleep=lambda s: None)
+        assert status(page + "/readyz") == 200 and status(page + "/", "sam-wow.m.example") == 200
+        assert (site.live("sam"), site.live("mira")) == ("b7", "")
+    finally:
+        for s in srvs:
+            s.shutdown()
+            s.server_close()
+
+
 def test_data_stays_through_day_6_and_coming_back_restores_it(listed, vl):
     t = listed.t
     t0, mira, token, _ = removed_mira(listed, vl)
