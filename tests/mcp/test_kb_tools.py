@@ -115,3 +115,13 @@ def test_a_byte_trimmed_search_resumes_from_its_actual_last_source():
     out = {"results": [{"id": str(i), "snippet": "x" * 800} for i in range(25)], **tools.page_info(0, 25, 25)}
     clipped = tools.fit(out, 5000)
     assert 0 < clipped["returned"] == len(clipped["results"]) == clipped["next_offset"] < 25
+
+
+def test_a_search_can_carry_each_results_text(ctx):
+    """#717: full gives each result's text as kb_get serves it: a rule check is one call."""
+    from wowstats.analysis import kb
+
+    k = kb.shared(ctx.environ())
+    page = k.search_page("riding", limit=3, full=True)["results"]
+    assert page and [r["body"] for r in page] == [d["body"] for d in k.get([r["id"] for r in page])]
+    assert "body" not in k.search_page("riding", limit=3)["results"][0]

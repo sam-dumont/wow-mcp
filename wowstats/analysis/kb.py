@@ -76,6 +76,7 @@ _KIND_TIER = ("(CASE WHEN d.kind IN (" + ",".join(f"'{k}'" for k in STATEMENT_KI
 # embedded (wowstats/analysis/embed.py). Every other kind is, so a new kind of statement is covered as it lands.
 UNEMBEDDED_KINDS = ("item", "npc", "quest", "recipe", "vendor", "spell", "zone", "talent", "dungeon", "raid")
 FUSE_WINDOW, RRF_K = 50, 60  # the pilot's (2026-12-07): bm25's and the vectors' first 50, reciprocal rank k=60
+GET_CAP = 4000  # a document's body as get and search_page(full=True) serve it (characters)
 
 
 def _tier(kind: str) -> int:
@@ -382,7 +383,7 @@ class KB:
         return self.search_page(query, kind, limit, scope)["results"]
 
     def search_page(self, query: str, kind: str | None = None, limit: int = 8, scope: str | None = None,
-                    offset: int = 0) -> dict:
+                    offset: int = 0, full: bool = False) -> dict:
         """Rows with every word first. When fewer than a page have every word, the rows with some of them follow,
         those with more of the words first (`matched_terms`: all, all_then_some, or any when none has them all).
         The set is decided by the query and page size, never by the offset, so paging never switches sets.
@@ -391,7 +392,10 @@ class KB:
 
         With the vectors attached (attach_vectors), the first FUSE_WINDOW rows are hybrid: bm25's first
         FUSE_WINDOW and the closest FUSE_WINDOW embedded documents fused by reciprocal rank (k=RRF_K), a row whose
-        title is the query first, then the kind tier as above. Past the window, bm25's order goes on."""
+        title is the query first, then the kind tier as above. Past the window, bm25's order goes on.
+
+        `full`: each result also carries its document's `body` (cut like get's), so a rule check is one
+        call, not a search then a kb_get (#717)."""
         terms = self._terms(query)
         if not terms:
             return {"results": [], "total": 0, "matched_terms": "all"}
@@ -405,9 +409,15 @@ class KB:
                 rows, total, matched_terms, *_ = self._bm25(terms, query, kind, scope, limit, limit, offset)
             else:
                 rows, total, matched_terms = self._hybrid(terms, query, kind, scope, limit, offset, qv)
+            body = {}
+            if full and rows:
+                ids = [r[0] for r in rows]
+                body = dict(self.db.execute(f"SELECT id, substr(body, 1, {GET_CAP}) FROM docs WHERE id IN "
+                                            f"({', '.join('?' * len(ids))})", ids).fetchall())
         return {"results": [served_fact({"id": r[0], "kind": r[1], "title": r[2], "snippet": r[3], "source": r[4],
                                          "label": r[5], "url": r[6], "source_type": r[7], "date": r[8],
-                                         "confidence": r[9], "scope": r[10], "last_verified": r[11]}, r[12])
+                                         "confidence": r[9], "scope": r[10], "last_verified": r[11],
+                                         **({"body": body.get(r[0])} if full else {})}, r[12])
                             for r in rows],
                 "total": total, "matched_terms": matched_terms}
 
@@ -503,7 +513,7 @@ class KB:
             self.vec = (ids, mat[rows], enc)
         return len(ids)
 
-    def get(self, ids: list[str], cap: int = 4000) -> list[dict]:
+    def get(self, ids: list[str], cap: int = GET_CAP) -> list[dict]:
         out = []
         with self.lock:
             for i in ids[:10]:
