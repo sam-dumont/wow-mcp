@@ -542,3 +542,20 @@ def test_the_behaviour_gate_runs_in_the_job(monkeypatch):
     monkeypatch.setattr(gates, "behaviour_gate", lambda base: (calls.append(base), (["behaviour: x went away"], {}))[1])
     res = gates.run("HEAD", None, False)
     assert calls == ["HEAD"] and "behaviour: x went away" in res["refused"] and not res["ok"]
+
+
+def test_a_row_only_closed_into_its_history_isnt_checked_again():
+    # 8 Dec 2026, #703: the official pass read the 7 Dec hotfixes at worldofwarcraft.blizzard.com; a row it
+    # superseded cites the same article at news.blizzard.com, and the gates refused the whole PR because that
+    # closed row's quote "can't be checked, the page wasn't read in this run".
+    allow = kbschema.load_allow(ROOT / "data" / "kb" / "sources.json")
+    lane = json.loads((ROOT / "data" / "kb" / "research" / "game-rules.json").read_text())
+    row = next(n for n in lane.get("facts") or [] if n.get("source_url", "").startswith("https://news.blizzard.com/"))
+    base = {"research/game-rules.json": {"facts": [row]}, "research-history.json": {"facts": []}}
+    head = {"research/game-rules.json": {"facts": []},
+            "research-history.json": {"facts": [{**row, "valid_until": "2026-12-08"}]}}
+    assert gates.label_gate(base, head, allow, {}) == []
+    assert not [w for w in gates.record_problems(base, head, {}, allow) if "wasn't read" in w[2]]
+    # A history row that says anything else than main's row did is checked as before.
+    head["research-history.json"]["facts"][0]["quote"] = "Lowered the population of players in every zone."
+    assert gates.label_gate(base, head, allow, {})
