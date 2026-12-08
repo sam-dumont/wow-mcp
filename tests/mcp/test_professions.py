@@ -244,3 +244,35 @@ def test_a_maxed_crafter_sees_crafts_up_to_60_and_when_they_are_worn(monkeypatch
     assert seen == [60] and got[0]["wear_at_level"] == 60
     proftools._crafted_gear(None, "Hesta", g, 164, 265, 300)
     assert seen[-1] is None
+
+
+def test_several_items_craft_or_buy_in_one_call(ctx, monkeypatch):
+    """#713: one call for N items, names or ids; two Crimson Silk Robe recipes (spells 8802 and 439085) resolve
+    to the one the character knows instead of a refusal, the other kept in matches."""
+    sheet = {"professions": [{"skill_id": 197, "rank": 200, "max_rank": 225, "max_rank_from": "sheet"}],
+             "recipes": [{"profession": "Tailoring", "known": [8802]}], "faction": "Alliance"}
+    g = {"early": None, "sheet": sheet, "level": 30, "held": {"counts": {"bags": {4305: 7}, "bank": {}}},
+         "market": None}
+    monkeypatch.setattr(tools, "_gear_inputs", lambda *args: g)
+    out = tools.call(ctx, "professions", {"char": fakes.CHAR,
+                                          "items": ["Crimson Silk Robe", 4318, "Copper Chain Belt", "silk"]})
+    robe, gloves, belt, silk = out["items"]
+    assert [r["asked"] for r in out["items"]] == ["Crimson Silk Robe", 4318, "Copper Chain Belt", "silk"]
+    assert (robe["spell_id"], robe["item_id"], robe["resolved"]) == (8802, 7063, robe["resolved"])
+    assert {m["spell_id"] for m in robe["matches"]} >= {8802, 439085}
+    assert robe["recipe"]["state"] == "known" and robe["quote"] and "next_step" in robe
+    silk_row = next(m for m in robe["item_mats"] if m["item_id"] == 4305)
+    assert silk_row["in_bags"] == 7  # the held count rides on the row: no inventory call per material
+    assert (gloves["item_id"], gloves["profession"]) == (4318, "Tailoring")
+    assert belt["profession"] == "Blacksmithing" and belt["not_on_sheet"] and belt["quote"] is None
+    assert silk["why"].startswith("Several recipes match") and silk["matches"]
+    assert out["professions_on_sheet"] == ["Tailoring"] and out["say"]
+    with pytest.raises(tools.ToolError, match="not both"):
+        tools.call(ctx, "professions", {"char": fakes.CHAR, "item": "x", "items": ["y"]})
+    farms = tools.call(ctx, "professions", {"char": fakes.CHAR, "farm": True})["farms"]
+    assert [f["profession"] for f in farms] == ["Tailoring"] and len(farms[0]["zones"]) == 8
+    g["market"] = {"scan": {"day": "2026-12-05"}, "latest": {}, "items": {}}
+    cmp = tools.call(ctx, "professions", {"char": fakes.CHAR, "profession": "Tailoring", "compare_sales": True,
+                                          "limit": 60})["professions"][0]["sale_comparison"]
+    # The schema's max of 100 holds: the code no longer cuts at 25.
+    assert max(len(cmp[k]) for k in ("known", "to_learn", "unverified_access")) > 25

@@ -14,7 +14,8 @@ guide and don't write SQL for it.
    cap). When prices are available, a requested target includes a preview of resale alternatives.
    Without `profession`: every crafting profession on the character sheet. An alt with no data: `alt`
    (class, race, level, professions), and say its gold is unpriced.
-   "Where do I farm X's materials at level N": `farm: true` (and `zone` for one zone). Only drops seen on
+   "Where do I farm X's materials at level N": `farm: true` (and `zone` for one zone); without `profession`
+   it answers every crafting profession the character has at once (`farms`). Only drops seen on
    Forever are listed; name a zone's `creatures_only_in_classic_data` as unconfirmed, and say skinning,
    mining and herbs aren't in the data (`not_covered`).
 2. Say the answer from its fields:
@@ -63,12 +64,16 @@ guide and don't write SQL for it.
    When a known intermediate recipe saves money, quote the margin with subcrafts as a second option.
    Use the dated quotes and expected craft counts for the requested stretch. Check the per-group totals,
    price gaps and `unverified_access` before calling a recipe the only option. Page with `offset` when needed.
-4. For one item, pass its exact name or item ID. A broad name can match several bags. Inspect
-   `matches` for variants. The item's quote gives yellow and grey skill thresholds from the Forever client.
+4. Craft or buy for several items ("these 5 items?"): one call, `items` with every name or ID, no
+   `profession` needed. Each row answers one item with its mats, held counts and prices; `resolved` means
+   several recipes made the name and the character's was taken (the others in `matches`). For one item
+   in a profession's answer, `item` with its exact name or item ID. A broad name can match several bags.
+   Inspect `matches` for variants. The item's quote gives yellow and grey skill thresholds from the Forever client.
    For reference facts independent of a character sheet, use `kb_search` with `kind: recipe`, then
    `kb_get` on its recipe or linked vendor ID.
-5. A material in detail: `inventory` with `item` for the counts, `prices` with `item` for the price
-   history. Crafted gear against the other ways to the same slot: `gear` with `options` set to true.
+5. Materials: every `mats` and `item_mats` row already carries the bags and bank counts (`in_bags`,
+   `in_bank`), what to buy and the unit price with its day. Don't call `inventory` or `prices` per
+   material; `prices` with `item` only when the player asks for one material's price history. Crafted gear against the other ways to the same slot: `gear` with `options` set to true.
 6. An `unlock` field says what the player does to fill a gap (counts, recipes, scans): say it as the next
    step. Gold against the riding goal: `mount_goal`.
 7. A long cooldown caps crafts a day: read its ready time in `state`'s `professions` (`cooldowns`), and
