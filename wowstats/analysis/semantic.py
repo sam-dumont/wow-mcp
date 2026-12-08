@@ -30,7 +30,7 @@ import secrets
 from datetime import date, datetime
 from pathlib import Path
 
-from wowstats import riding, timebounds
+from wowstats import answerdeps, riding, timebounds
 from wowstats.fightmix import CHANGE_MIN_KILLS
 
 from .sql import QueryError
@@ -774,8 +774,13 @@ def _view_sql(sig: tuple) -> tuple:
     _SEEN[sig] = None
     kept = views_kept(sig)
     if kept is not None:
+        # Named by everything the compile reads, so it holds what compiling
+        # would give: no answer's input. Recorded, the store_views() after a
+        # first build made every answer stale and rebuilt them all at once.
         try:
-            return tuple((str(a), str(b)) for a, b in json.loads(kept.read_text(encoding="utf-8")))
+            with answerdeps.quiet():
+                text = kept.read_text(encoding="utf-8")
+            return tuple((str(a), str(b)) for a, b in json.loads(text))
         except (OSError, ValueError, TypeError):
             pass
     return _compile_views(sig)
