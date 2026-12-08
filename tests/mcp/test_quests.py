@@ -107,3 +107,18 @@ def test_one_quest_is_small():
     quests = QP.data()["quests"]
     sizes = sorted(len(json.dumps(QP.row(int(k), q))) for k, q in list(quests.items())[:300])
     assert sizes[len(sizes) // 2] < 2000
+
+
+def test_several_zones_in_one_call_zone_by_zone_and_pages(ctx):
+    """#716: Westfall and Redridge in one call, the first zone's quests first, each zone counted, pages disjoint.
+    A quest in both counts once, under the zone asked first."""
+    one = tools.call(ctx, "quests", {"zone": "Westfall", "limit": 1})["total"]
+    two = tools.call(ctx, "quests", {"zone": "Redridge", "limit": 1})["total"]
+    out = tools.call(ctx, "quests", {"zones": ["Westfall", "Redridge"]})
+    assert one and two and max(one, two) < out["total"] <= one + two
+    assert out["by_zone"]["westfall"] == one and sum(out["by_zone"].values()) == out["total"]
+    nxt = tools.call(ctx, "quests", {"zones": ["Westfall", "Redridge"], "offset": out["next_offset"]})
+    assert {r["quest_id"] for r in out["quests"]}.isdisjoint(r["quest_id"] for r in nxt["quests"])
+    last = tools.call(ctx, "quests", {"zones": ["Westfall", "Redridge"], "offset": out["total"] - 1})
+    assert "Redridge" in (forever.quest_zone(last["quests"][0]["quest_id"]) or "") or any(
+        "redridge" in n for n in QP.zone_names(last["quests"][0]["quest_id"]))

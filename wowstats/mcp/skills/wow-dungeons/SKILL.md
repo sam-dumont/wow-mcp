@@ -14,7 +14,10 @@ don't search the web for dungeon guides and don't write SQL for this.
    the mount).
 2. Past runs: `dungeons` without `options`, newest first, with `trip` (quests turned in outside, trip XP
    per hour) and `party`.
-3. Gear from a dungeon: `gear` with `options` set to true names the boss and the drop chance.
+3. "Which dungeon should I run for gear?": `dungeons` with `options` and `sort` `gear`, one call: the most
+   expected gear per clear for this character first (`expected_gain_per_clear`, each with its `top_items`:
+   item, boss, drop chance). One dungeon's whole loot and quest rewards: `dungeon` with part of its name.
+   Don't join it by hand with `gear`.
 4. The quests behind a trip: each option's `gain.quests` and `gain.handins`; `kb_search` for a quest's
    giver and prerequisites.
 5. A trip against the route for the next hours: `price_options` puts both on one scale.

@@ -65,6 +65,43 @@ def test_options_and_groups_answer_what_the_old_tools_did(lab):  # noqa: F811
     assert runs["runs"][0]["party"] == run["party"] and runs["untrusted"]
 
 
+def test_upgrades_and_how_to_get_each_is_one_call(lab):  # noqa: F811
+    """#709: every slot with its standing, BiS and ways, bounded; a slot asked gets all its ways. #712: dungeons
+    ranked by the gear they hold for the character, one asked by name with all its loot."""
+    ctx, _ = lab
+    plain = tools.call(ctx, "gear", {"char": CHAR})
+    g = tools.call(ctx, "gear", {"char": CHAR, "options": True})
+    assert [s["slot"] for s in g["slots"]] and {s["slot"] for s in plain["slots"]} <= {s["slot"] for s in g["slots"]}
+    by = {s["slot"]: s for s in plain["slots"]}
+    for s in g["slots"]:
+        assert s["worn_standing"] == by[s["slot"]]["worn_standing"]
+        assert (s.get("bis") or {}).get("item_id") == (by[s["slot"]].get("bis") or {}).get("item_id")
+    assert "buy_now" in g and size({k: v for k, v in g.items() if k in plantools_keys(g)}) <= tools.KB_CHARS
+    cut = max(g["slots"], key=lambda s: s.get("options_left_out", 0))
+    one = tools.call(ctx, "gear", {"char": CHAR, "options": True, "slot": cut["slot"]})
+    assert [s["slot"] for s in one["slots"]] == [cut["slot"]]
+    assert len(one["slots"][0]["options"]) + one["slots"][0].get("options_left_out", 0) == \
+        len(cut["options"]) + cut.get("options_left_out", 0)
+    item = one["slots"][0]["options"][0]["item"]
+    it = tools.call(ctx, "gear", {"char": CHAR, "options": True, "item": item})
+    assert all(o["item"] == item for s in it["slots"] for o in s["options"]) and it["slots"]
+
+    d = tools.call(ctx, "dungeons", {"char": CHAR, "options": True, "sort": "gear"})
+    gains = [x["expected_gain_per_clear"] for x in d["dungeons"] if x["expected_gain_per_clear"] is not None]
+    assert d["sorted_by"] == "gear" and gains == sorted(gains, reverse=True)
+    assert all(len(x["top_items"]) <= 4 for x in d["dungeons"])
+    top = d["dungeons"][0]["name"]
+    f = tools.call(ctx, "dungeons", {"char": CHAR, "options": True, "dungeon": top})
+    assert [x["name"] for x in f["dungeons"]] == [top]
+    assert len(f["dungeons"][0]["top_items"]) >= len(d["dungeons"][0]["top_items"])
+
+
+def plantools_keys(g: dict) -> set[str]:
+    """The keys the gear options answer sets itself, without the footnotes every answer gets."""
+    return {"char", "level", "zone", "spec", "mode", "mode_from", "pvp_rewards", "slot", "item", "slots", "why",
+            "kinds", "buy_now", "auction_house", "standing_against", "favor_plan", "note", "options_cut"} & set(g)
+
+
 def test_options_score_in_the_mode_asked(lab, monkeypatch):  # noqa: F811
     """A requested endgame mode reaches the planner but uses levelling weights below 60."""
     from wowstats import plan

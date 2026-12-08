@@ -17,6 +17,7 @@ runs on the server.
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
 
 from wowstats import holdings
@@ -58,9 +59,9 @@ def _no_data(char: str, why: str) -> dict:
 
 def answers(fn):
     """No events for the character is an answer ("nothing yet"), not an error."""
-    def wrapped(ctx: T.Ctx, args: dict) -> dict:
+    def wrapped(ctx: T.Ctx, args: dict, **kw) -> dict:
         try:
-            return fn(ctx, args)
+            return fn(ctx, args, **kw)
         except LookupError as e:
             return _no_data(str(args.get("char") or ctx.default_char or ""), str(e))
     wrapped.__name__ = fn.__name__
@@ -493,8 +494,98 @@ def t_price_options(ctx: T.Ctx, args: dict) -> dict:
     return {**out, "coverage": cov} if cov is not None else out
 
 
+# What the plain gear answer says of a slot, joined onto its options (#709): one call for "what are my
+# upgrades and how do I get each".
+SLOT_FROM_GEAR = ("worn", "worn_type", "worn_standing", "worn_tier", "left_out", "negligible", "negligible_why",
+                  "bis", "pick", "best_now", "next_within_3_levels")
+# Of the items it names (bis, best_now, next_within_3_levels), what the item is and how far it goes: its ways
+# are in the slot's options, said once (the whole records were 1,000 characters each, 2026-12-08).
+ITEM_KEEP = ("item", "item_id", "level", "line", "bis_pct")
+# Of an upgrade on sale (buy_now): the same, its slot and the auction house's price.
+BUY_KEEP = ("item", "item_id", "slot", "level", "line", "bis_pct", "auction_house")
+
+
+def _slim(v, keep: tuple = ITEM_KEEP):
+    return {k: v[k] for k in keep if k in v} if isinstance(v, dict) and "item" in v else v
+
+
+def _matches(text: str, *values) -> bool:
+    """`text` (lower case) is part of one of the names, or one of the ids."""
+    return any(v is not None and (text == str(v) or (isinstance(v, str) and text in v.lower())) for v in values)
+
+
+def _item_named(x, text: str) -> bool:
+    return isinstance(x, dict) and _matches(text, x.get("item"), x.get("name"), x.get("item_id"))
+
+
+def _join_slots(options: list[dict], plain: dict | None, slot: str, item: str,
+                favor: dict | None = None) -> list[dict]:
+    """Every slot: the plain gear answer's standing, BiS and best items beside
+    each way to an upgrade (gear_options) and the Favor pattern the Favor gear
+    plan buys for it, filtered by slot and item. A slot with no way to an
+    upgrade still says where it stands."""
+    by_slot = {s["slot"]: s for s in (plain or {}).get("slots") or []}
+    pattern = {x["slot"]: x for x in (favor or {}).get("picks") or [] if x.get("slot")}
+
+    def row(k: str, opts: list[dict]) -> dict:
+        v = by_slot.get(k) or {}
+        got = {f: _slim(v[f]) for f in SLOT_FROM_GEAR if f in v}
+        if (got.get("best_now") or {}).get("item_id") is not None and \
+                got["best_now"]["item_id"] == (got.get("bis") or {}).get("item_id"):
+            got["best_now"] = "bis"  # the BiS is wearable now: said once
+        return {"slot": k, **got,
+                **({"favor_pattern": pattern[k]} if k in pattern else {}), "options": opts}
+
+    out = [row(s["slot"], s["options"]) for s in options]
+    seen = {s["slot"] for s in options}
+    out += [row(k, []) for k in [*by_slot, *pattern] if k not in seen and not seen.add(k)]
+    if slot:
+        out = [s for s in out if slot in str(s["slot"]).lower()]
+    if item:
+        kept = []
+        for s in out:
+            opts = [o for o in s["options"] if _item_named(o, item)]
+            if opts or _matches(item, s.get("worn")) or any(_item_named(s.get(k), item) for k in
+                                                           ("bis", "pick", "best_now", "next_within_3_levels",
+                                                            "favor_pattern")):
+                kept.append({**s, "options": opts})
+        out = kept
+    return out
+
+
+def _bound_options(out: dict, cap: int) -> dict:
+    """The answer under `cap` characters with every slot kept: the slot with
+    the most ways to an upgrade loses its least worth one outside the zone
+    the character is in (gear's order: held, then this zone), until it fits,
+    never its first; each slot says how many it left out."""
+    def size(v) -> int:
+        return len(json.dumps(v, ensure_ascii=False, default=str))
+
+    total = size(out)
+    if total <= cap:
+        return out
+    weights = [[size(o) + 1 for o in s["options"]] for s in out["slots"]]
+    while total > cap:
+        i = max(range(len(out["slots"])), key=lambda j: len(out["slots"][j]["options"]))
+        s = out["slots"][i]
+        if len(s["options"]) <= 1:
+            break
+        opts = s["options"]
+        j = next((k for k in range(len(opts) - 1, 0, -1) if not opts[k].get("in_current_zone")), len(opts) - 1)
+        del opts[j]
+        total -= weights[i].pop(j)
+        s["options_left_out"] = s.get("options_left_out", 0) + 1
+    out["options_cut"] = (f"Kept under {cap:,} characters, the slots' least worth ways outside this zone left out "
+                          "(options_left_out): "
+                          "ask again with `slot` or `item` for all of a slot's.")
+    return out
+
+
 @answers
-def t_gear_options(ctx: T.Ctx, args: dict) -> dict:
+def t_gear_options(ctx: T.Ctx, args: dict, plain: dict | None = None) -> dict:
+    """Per slot every way to an upgrade, joined with `plain`, the gear
+    answer without options (its standing, BiS and best items per slot, what
+    is on sale): one call answers "my upgrades and how to get each"."""
     from wowstats import gear as gearmod
     from wowstats.plan import estimate as E
 
@@ -509,22 +600,49 @@ def t_gear_options(ctx: T.Ctx, args: dict) -> dict:
     requested = mode
     mode = gearmod.mode_at_level(requested, inp["level"])
     mode_from = T._gear_mode_from(requested, mode, mode_from)
-    slots = E.gear_options(inp, p, dl, m, zone=zone)
-    return {"char": inp["who"]["char"], "level": inp["level"], "zone": zone, "spec": inp.get("gear_spec"),
-            "mode": gearmod.modes_out(mode, inp["level"]), "mode_from": mode_from,
-            "pvp_rewards": {"counted": bool(args.get("pvp")) or mode == "pvp",
-                            "from": "the PvP mode" if mode == "pvp" else args.get("pvp_from") or "the default (off)"},
-            "slots": slots[:T.limit_arg(args, 8, 20)],
-            "kinds": sorted({o["kind"] for s in slots for o in s["options"]}),
-            "note": "Gains use our levelling weights below 60, PvE or PvP weights at 60 (see `score_source`). "
-                    "bis_pct is the item's share "
-                    "of its slot's best at this level (100 = BiS), bis_pct_worn the worn one's (null: an empty slot), "
-                    "delta_pct the difference; `line` is the page's words, \"70% → 91% on your chest\": say it as "
-                    "is, never \"+21%\" (that reads as 21% more stats). All null when there's nothing to "
-                    "measure against. `zone` is where the character is now (character_summary's and gear's); "
-                    "`in_current_zone` marks an option whose source is there. Each option says what it "
-                    "costs: time (a quest on the route, dungeon trips at the drop chance), luck (a world drop: a "
-                    "bonus, never a plan step; the observed AH price for the character's house) or a craft. " + CITE}
+    slot, item = (str(args.get(k) or "").strip().lower() for k in ("slot", "item"))
+    # The Favor gear plan, kept for the day in the character's copy (prep once, serve static).
+    favor = T.favor_plan(ctx, inp["who"]["char"])
+    slots = _join_slots(E.gear_options(inp, p, dl, m, zone=zone), plain, slot, item, favor)
+    if "limit" in args:
+        slots = slots[:T.limit_arg(args, len(slots), 40)]
+    # Every slot whole, its ways cut to the answer's own share (tools.KB_CHARS, the knowledge-base tools' too):
+    # the footnotes every answer gets (rules_in_force, state, coverage) took 17,000 more on the lab fixture, and
+    # the server's own runner cuts a tool result at 40,000 (analysis.auto.RESULT_CHARS). Every way of that
+    # fixture's 15 slots was 392,380 characters (2026-12-08).
+    out = {"char": inp["who"]["char"], "level": inp["level"], "zone": zone, "spec": inp.get("gear_spec"),
+           "mode": gearmod.modes_out(mode, inp["level"]), "mode_from": mode_from,
+           "pvp_rewards": {"counted": bool(args.get("pvp")) or mode == "pvp",
+                           "from": "the PvP mode" if mode == "pvp" else args.get("pvp_from") or "the default (off)"},
+           **({"slot": slot} if slot else {}), **({"item": item} if item else {}),
+           "slots": slots,
+           **({"why": "no slot or upgrade matches " + " and ".join(repr(x) for x in (slot, item) if x)}
+              if (slot or item) and not slots else {}),
+           "kinds": sorted({o["kind"] for s in slots for o in s["options"]}),
+           "buy_now": [_slim(u, BUY_KEEP) for u in (plain or {}).get("buy_now") or []],
+           "auction_house": (plain or {}).get("auction_house"),
+           **({"standing_against": plain["standing_against"]} if (plain or {}).get("standing_against") else {}),
+           # Its picks are each in their slot (favor_pattern); the plan's steps and routes are next_moves' and
+           # professions' (3,266 characters on a fixture: room the ways need here).
+           **({"favor_plan": {**{x: favor[x] for x in ("camp", "favor_total", "standing_needed") if x in favor},
+                              "steps": "next_moves or professions: favor_plan"}} if favor else {}),
+           "note": "Every slot, the upgrades' best first: the worn item and its standing (worn_standing, BiS or "
+                   "% of BiS against standing_against), bis, pick, best_now and next_within_3_levels (the item and "
+                   "how far it goes; its ways are in options), and `options`: every way to an upgrade for it, "
+                   "the best first; favor_pattern: the "
+                   "Merchant's Favor pattern the Favor gear plan buys for the slot (favor_plan: its totals; its "
+                   "steps are next_moves'). best_now \"bis\": the BiS is wearable now. buy_now: on sale, with "
+                   "the auction house's price. "
+                   "Gains use our levelling weights below 60, PvE or PvP weights at 60 (see `score_source`). "
+                   "bis_pct is the item's share "
+                   "of its slot's best at this level (100 = BiS), bis_pct_worn the worn one's (null: an empty slot), "
+                   "delta_pct the difference; `line` is the page's words, \"70% → 91% on your chest\": say it as "
+                   "is, never \"+21%\" (that reads as 21% more stats). All null when there's nothing to "
+                   "measure against. `zone` is where the character is now (character_summary's and gear's); "
+                   "`in_current_zone` marks an option whose source is there. Each option says what it "
+                   "costs: time (a quest on the route, dungeon trips at the drop chance), luck (a world drop: a "
+                   "bonus, never a plan step; the observed AH price for the character's house) or a craft. " + CITE}
+    return _bound_options(out, T.KB_CHARS)
 
 
 def _dungeon_links(name: str | None) -> dict:
@@ -540,14 +658,32 @@ def _dungeon_links(name: str | None) -> dict:
             **({"guides": gs} if len(gs) > 1 else {})}
 
 
+DUNGEON_SORTS = ("rank", "gear")
+
+
 @answers
 def t_dungeon_options(ctx: T.Ctx, args: dict) -> dict:
     from wowstats.plan import estimate as E
 
+    sort = str(args.get("sort") or "rank").strip().lower()
+    if sort not in DUNGEON_SORTS:
+        raise T.ToolError(f"sort is one of {', '.join(DUNGEON_SORTS)}")
+    asked = str(args.get("dungeon") or "").strip().lower()
     inp = _inputs(ctx, args)
     p = E.pace(inp)
     m = E.mounts(inp, p)
-    dl = E.dungeons(inp, p, m)
+    # A dungeon asked by name: its whole loot and quest rewards (#712).
+    dl = E.dungeons(inp, p, m, all_loot=bool(asked))
+    if asked:
+        dl = [d for d in dl if asked in str(d.get("name") or "").lower()]
+    if sort == "gear":
+        # The gear it holds for this character first: the chance-weighted best upgrade per slot one clear
+        # brings, then the gear per hour of the trip; unknown drop rates last.
+        def gear_key(d: dict) -> tuple:
+            per_h = (d.get("value") or {}).get("gear_per_hour")
+            return (d.get("expected_gain_per_clear") is None, -(d.get("expected_gain_per_clear") or 0),
+                    per_h is None, -(per_h or 0), d.get("rank") or 0)
+        dl = sorted(dl, key=gear_key)
     # The rate every entry's vs_pace divides by, with its basis: one
     # definition (E.recent_pace).
     qxph, pace_from = E.recent_pace(inp, p)
@@ -556,9 +692,15 @@ def t_dungeon_options(ctx: T.Ctx, args: dict) -> dict:
             "quests_open", "gain", "trip", "value", "redo", "vs_guide")
     return {"char": inp["who"]["char"], "level": inp["level"],
             "pace_xp_per_hour": round(qxph) if qxph else None, "pace_from": pace_from if qxph else None,
+            "sorted_by": sort, **({"dungeon": asked} if asked else {}),
             "dungeons": [{**{k: d.get(k) for k in keep}, **_dungeon_links(d.get("name"))} for d in dl],
+            **({"why": f"no dungeon in range now or within 5 levels matches {asked!r}"} if asked and not dl else {}),
             "instance_limit": inp.get("instance_limit") or "unknown: no sourced Forever rule in the knowledge base",
-            "note": "Lead with a high-priority trip that fits now. State its verdict and goals. A group_only trip is "
+            "note": "sorted_by rank is the planner's order (`rank`); gear puts first the most expected gear per "
+                    "clear for this character (expected_gain_per_clear, then gear per trip hour): lead with that "
+                    "when the question is gear. Each dungeon lists its top 4 items and 3 quest rewards, all of "
+                    "them when `dungeon` names it. "
+                    "Lead with a high-priority trip that fits now. State its verdict and goals. A group_only trip is "
                     "only worth joining if the group is already going. 'gain' is one more run at the character's "
                     "level now, the same estimate the Overview and the Dungeons panel show (its 'summary' is their "
                     "line): from the character's own runs there (basis 'runs': trip time, kill XP carried to the "
