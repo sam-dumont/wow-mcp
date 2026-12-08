@@ -1,9 +1,10 @@
 """While a person's page set is being built and the one in hand can't be
-served (wowstats.prebuilt.Prebuilt.rebuilding): the page's answers are a
-503 with Retry-After and the reason, at once and with no store read, never
-worked out beside the builder; what is per request answers as before. A
-decision of 2026-12-01: an upload shows when its rebuild is done, and the
-page says it is rebuilding meanwhile."""
+served (wowstats.prebuilt.Prebuilt.rebuilding): the set in hand, each
+answer marked `refreshing` (2026-12-08: a backfill held the owner's page on
+a 503 for whole builds); with no set holding the answer (a first build, a
+release, a first upload's character) or the hidden names changed, a 503
+with Retry-After and the reason. Either at once and with no store read, never worked out
+beside the builder; what is per request answers as before."""
 
 from __future__ import annotations
 
@@ -74,37 +75,38 @@ def upload(store) -> None:
     eventstore.changed(store.vl_url, store.account_id)  # what /ingest does after a write
 
 
-def test_an_upload_puts_the_page_s_answers_on_hold_at_once_with_no_store_read(tmp_path, monkeypatch, run_app, built):
+def test_an_upload_keeps_the_page_on_the_set_in_hand_marked_refreshing(tmp_path, monkeypatch, run_app, built):
+    """0.16.0 on the lab: the owner's backfill put /api/char on a 503 for a
+    whole build (11 minutes) after each upload. The set in hand is served
+    meanwhile, at once and with no store read, marked refreshing."""
     app, store = built(tmp_path, monkeypatch)
     srv = run_app(app)
-    assert srv.get(f"/api/char?name={CHAR}")[0] == 200
+    status, _, body = srv.get(f"/api/char?name={CHAR}")
+    assert status == 200 and "refreshing" not in json.loads(body)
+    before = app.prebuilt.answers[f"api:char:{CHAR}"]["generated_at"]
     upload(store)
     store.reads.clear()
     for path in (f"/api/char?name={CHAR}", f"/api/overview?name={CHAR}", f"/api/gear?name={CHAR}",
-                 f"/api/fights?name={CHAR}", f"/api/dungeons?name={CHAR}"):
-        status, headers, body = srv.get(path)
-        assert status == 503, (path, status)
+                 f"/api/fights?name={CHAR}", f"/api/dungeons?name={CHAR}", "/api/chars"):
+        status, _, body = srv.get(path)
+        assert status == 200, (path, status)
         d = json.loads(body)
-        assert d["rebuilding"] is True and d["why"] == "new data" and d["since"]
-        assert d["expected_s"] == round(app.prebuilt.build_s)  # the last build's measured time, never a guess
-        assert d["line"].startswith("New data arrived. Rebuilding the page")
-        assert 2 <= int(dict(headers)["Retry-After"]) <= 10
+        assert d["refreshing"] is True and d["built_at"], path
+    assert json.loads(srv.get(f"/api/char?name={CHAR}")[2])["built_at"] == before
     assert store.reads == []  # at once: no store read, no wait on the builder's lock
-    assert srv.get("/api/chars")[0] == 503  # the roster is the set's too
-    app.prebuilt._since = 1000  # an earlier wait, with no poll between the two uploads
-    earlier = app.prebuilt.rebuilding()["since"]
+    r = app.prebuilt.rebuilding()  # /healthz and the builder still know a build is due
+    assert r["why"] == "new data" and r["expected_s"] == round(app.prebuilt.build_s)
     # The build is in: the answers are the new set's.
     assert app.prebuilt.check() == "new data"
     assert any(k.startswith("fights:") for k in app.prebuilt.answers)  # the builder's own thread never waits
-    assert srv.get(f"/api/char?name={CHAR}")[0] == 200
-    upload(store)
-    assert app.prebuilt.rebuilding()["since"] > earlier
+    status, _, body = srv.get(f"/api/char?name={CHAR}")
+    assert status == 200 and "refreshing" not in json.loads(body)
 
 
 def test_what_is_per_request_answers_as_before(tmp_path, monkeypatch, run_app, built):
     """Health and the per-request reads of a character the set in hand has
     (the analysis' run file, the nudge) are not held; its talent history is
-    one of the set's answers and waits with the page."""
+    one of the set's answers, served from the set in hand like the page."""
     app, store = built(tmp_path, monkeypatch)
     srv = run_app(app)
     upload(store)
@@ -112,7 +114,8 @@ def test_what_is_per_request_answers_as_before(tmp_path, monkeypatch, run_app, b
     assert app.known(CHAR)  # from the set in hand: no wait, no read
     for path in ("/api/analysis", "/api/nudge"):
         assert srv.get(f"{path}?name={CHAR}")[0] != 503, path
-    assert srv.get(f"/api/talents?name={CHAR}")[0] == 503
+    status, _, body = srv.get(f"/api/talents?name={CHAR}")
+    assert status == 200 and json.loads(body)["refreshing"] is True
     assert srv.get("/api/config")[0] == 200
 
 
@@ -311,28 +314,30 @@ def test_a_finished_set_without_an_answer_says_which_and_works_nothing_out(tmp_p
     assert store.reads == []
 
 
-def test_a_gear_choice_waits_for_the_answers_it_changes(tmp_path, monkeypatch, run_app, built):
-    """The PvP toggle drops the answers that rank gear: the builder makes
-    them at once and the page waits for them, never works them out."""
+def test_a_gear_choice_serves_the_set_in_hand_until_the_answers_it_changes_are_in(tmp_path, monkeypatch, run_app,
+                                                                                    built):
+    """The PvP toggle makes the answers that rank gear stale: the builder
+    makes them at once, the page is served the set in hand meanwhile, marked
+    refreshing, and never works them out."""
     app, store = built(tmp_path, monkeypatch)
     srv = run_app(app)
     app.save_gear_pvp(CHAR, True)
     store.reads.clear()
     status, _, body = srv.get(f"/api/overview?name={CHAR}")
-    assert status == 503 and json.loads(body)["why"] == "changed"
+    assert status == 200 and json.loads(body)["refreshing"] is True
     # The rest waits exactly when its recorded inputs read the toggle file
     # (#689): /api/char and the gear page's own answers read it through the
     # gear inputs they share (which carry the saved toggle) in some builds.
     for path, key in ((f"/api/char?name={CHAR}", f"char:{CHAR}"), (f"/api/gear?name={CHAR}", None)):
         status, _, body = srv.get(path)
         keys = [key] if key else [k for k in app.prebuilt.answers if k.startswith(f"gear:{CHAR}")]
+        assert status == 200, path
         if not any(t.endswith("/gear-modes.json") for k in keys for t in app.prebuilt.deps.get(k) or {}):
-            assert status == 200, path
-        elif status == 503:
-            assert json.loads(body)["why"] == "changed"
+            assert "refreshing" not in json.loads(body), path
     assert store.reads == []
     assert app.prebuilt.check() == "changed"
-    assert srv.get(f"/api/overview?name={CHAR}")[0] == 200
+    status, _, body = srv.get(f"/api/overview?name={CHAR}")
+    assert status == 200 and "refreshing" not in json.loads(body)
 
 
 @pytest.mark.parametrize("s,said", [(42, "42s"), (59.4, "59s"), (60, "1m"), (89, "1m"), (98, "2m"), (168, "3m"),
@@ -407,9 +412,15 @@ def test_no_answer_is_served_from_a_build_older_than_its_inputs(kind, tmp_path, 
 
     monkeypatch.setattr(app, "page_answers", recorded)
 
-    def ask() -> int:
+    # The set in hand, marked refreshing (never as if current); a change of
+    # the hidden names: the placeholder (the set may show a name hidden since).
+    held = 503 if kind == "hidden" else "kept"
+
+    def ask() -> int | str:
         t = time.monotonic()
-        status = srv.get(path)[0]
+        status, _, body = srv.get(path)
+        if status == 200 and json.loads(body).get("refreshing"):
+            return "kept"
         if status == 200:
             assert any(t0 > at["change"] and t1 < t for t0, t1 in builds), "served from a build older than the change"
         return status
@@ -420,12 +431,12 @@ def test_no_answer_is_served_from_a_build_older_than_its_inputs(kind, tmp_path, 
 
     # Before a build: the set in hand, then the change.
     changed_now()
-    assert ask() == 503
+    assert ask() == held
     assert app.prebuilt.check() in ("new data", "changed")
     assert ask() in (200, 404)
     # After a build: the one just made, then the change.
     changed_now()
-    assert ask() == 503
+    assert ask() == held
     app.prebuilt.check()
     assert ask() in (200, 404)
     # During a build: the change once its first answers are made.
@@ -441,8 +452,8 @@ def test_no_answer_is_served_from_a_build_older_than_its_inputs(kind, tmp_path, 
     monkeypatch.setattr(app, "timeline", during)
     upload(store)  # a build to run (data: the change is a second upload)
     app.prebuilt.check()
-    assert seen == [503]
-    assert ask() == 503  # the build that just ended started before the change
+    assert seen == [held]
+    assert ask() == held  # the build that just ended started before the change
     monkeypatch.setattr(app, "timeline", timeline)
     app.prebuilt.check()
     assert ask() in (200, 404)
@@ -465,41 +476,41 @@ def test_a_choice_made_during_a_build_is_not_served_after_it(tmp_path, monkeypat
     upload(store)
     assert app.prebuilt.check() == "new data"
     status, _, body = srv.get(f"/api/overview?name={CHAR}")
-    assert status == 503 and json.loads(body)["why"] == "changed"
+    assert status == 200 and json.loads(body)["refreshing"] is True
     monkeypatch.setattr(app, "meta", meta)
     assert app.prebuilt.check() == "changed"
-    assert srv.get(f"/api/overview?name={CHAR}")[0] == 200
+    status, _, body = srv.get(f"/api/overview?name={CHAR}")
+    assert status == 200 and "refreshing" not in json.loads(body)
 
 
-def test_a_second_upload_during_a_build_is_not_served_the_first_build_s_answer(tmp_path, monkeypatch, run_app,
-                                                                                   built):
+def test_a_second_upload_during_a_build_never_starves_the_page(tmp_path, monkeypatch, run_app, built):
     """Review of #474, probe 2 (#239): after /ingest said 200 to an upload,
-    no answer from a build that started before it."""
+    no answer from a build that started before it is served as current. A
+    backfill sends while every build runs: the overtaken build still goes
+    in (marked refreshing) and the next starts at once, or the page would
+    keep the set from before the backfill for as long as it sends."""
     app, store = built(tmp_path, monkeypatch)
     srv = run_app(app)
     meta, seen = app.meta, []
-    gear, obsolete = app.gear, []
-
-    def expensive_gear(*args):
-        if seen:
-            obsolete.append(args)
-        return gear(*args)
-
-    monkeypatch.setattr(app, "gear", expensive_gear)
 
     def during(name):
         out = meta(name)
         if not seen:
             upload(store)
-            seen.append(srv.get(f"/api/char?name={CHAR}")[0])
+            status, _, body = srv.get(f"/api/char?name={CHAR}")
+            seen.append((status, json.loads(body).get("refreshing")))
         return out
 
     monkeypatch.setattr(app, "meta", during)
     upload(store)
-    app.prebuilt.check()
-    assert seen == [503]
-    assert not obsolete, "a superseded build continued preparing unservable gear variants"
-    assert srv.get(f"/api/char?name={CHAR}")[0] == 503
+    old = app.prebuilt.built_at
+    prebuilt.WAKE.clear()
+    assert app.prebuilt.check() == "new data"
+    assert seen == [(200, True)]
+    assert app.prebuilt.built_at != old, "the overtaken build was dropped"
+    assert prebuilt.WAKE.is_set()  # the next build starts now
+    status, _, body = srv.get(f"/api/char?name={CHAR}")
+    assert status == 200 and json.loads(body)["refreshing"] is True
     store.down = True
     assert app.prebuilt.check() is None
     status, _, body = srv.get(f"/api/char?name={CHAR}")

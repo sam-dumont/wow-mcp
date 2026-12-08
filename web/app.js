@@ -5716,7 +5716,7 @@ const news = { shown: null, at: 0, timer: null, pill: null };
 // The answer without its clock: generated_at moves on every build.
 function newsSig(d) {
   if (!d) return null;
-  const { generated_at: _g, stale: _s, error: _e, ...rest } = d;
+  const { generated_at: _g, stale: _s, error: _e, refreshing: _r, built_at: _b, ...rest } = d;
   return JSON.stringify(rest);
 }
 

@@ -233,7 +233,7 @@ def gear_key(name: str, spec: str | None, mode: str, pvp: bool) -> str:
 def as_built(answer: dict) -> dict:
     """An answer without the time it was worked out or served at: what a
     key made from it digests (fights_key)."""
-    return {k: v for k, v in answer.items() if k not in ("generated_at", "stale", "error")}
+    return {k: v for k, v in answer.items() if k not in ("generated_at", "stale", "error", "refreshing", "built_at")}
 
 
 def fights_key(name: str, history: dict) -> str:
@@ -265,17 +265,20 @@ class Page:
     def known(self, name: str) -> bool:
         """In the set's roster: a name it lacks is "no events" once the set
         is in, never looked up in the store. While a set is being built, a
-        name the set in hand has is known (its page then waits for the new
-        set), another waits too."""
+        name the set in hand has is known (its page is served the set in
+        hand meanwhile), another waits for the new set."""
         if name in self._hide:
             return False
-        try:
-            rows = self._shelf.read("chars")["chars"]
-        except prebuilt.Rebuilding:
-            if name not in {c.get("char") for c in (self._shelf.held("chars") or {}).get("chars") or []}:
-                raise
+        got = self._shelf.read("chars")
+        if name in {c.get("char") for c in got["chars"]}:
             return True
-        return name in {c.get("char") for c in rows}
+        if not got.get("refreshing"):
+            return False
+        try:
+            self._shelf.wait("chars")  # the set being built may have it (a first upload's character, #240)
+        except prebuilt.NotBuilt:  # the new set came in meanwhile: its roster says
+            return name in {c.get("char") for c in self._shelf.read("chars")["chars"]}
+        return False
 
     def chars(self) -> dict:
         return chars_out(self._shelf.read("chars")["chars"], self._view, self._hide)
@@ -557,7 +560,8 @@ class App:
         works each out when asked."""
         if not self.prebuilt.watched:
             return self
-        return Page(prebuilt.Shelf(self.prebuilt), self.view, self.env, self.hidden(), bool(self.render_from))
+        shelf = prebuilt.Shelf(self.prebuilt, keep_while_rebuilding=True)
+        return Page(shelf, self.view, self.env, self.hidden(), bool(self.render_from))
 
     # ------------------------------------------------------------ cache
 
@@ -1287,8 +1291,6 @@ class App:
         def ask(what, *a):
             from wowstats.analysis import copies
 
-            if record and record.stamp[0] != self.generation():
-                raise prebuilt.Superseded
             try:
                 with copies.holding():  # the copies one answer reads stay open until it's built
                     return what(*a)

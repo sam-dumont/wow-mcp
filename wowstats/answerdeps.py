@@ -165,7 +165,17 @@ def _hook(event: str, args: tuple) -> None:
     if path is None:
         return
     if event != "open":
-        got.setdefault("dir:" + path, dir_digest(path))
+        key = "dir:" + path
+        if key not in got:
+            # dir_digest lists the folder itself: that listing raises this
+            # same event, and without quiet() each one listed it again until
+            # RecursionError (0.16.0 on the lab: every 3D answer of a person
+            # whose 3D files sit in their state folder).
+            tok = _QUIET.set(True)
+            try:
+                got[key] = dir_digest(path)
+            finally:
+                _QUIET.reset(tok)
         return
     if not _reading(args[1] if len(args) > 1 else None, args[2] if len(args) > 2 else None):
         return
