@@ -24,7 +24,8 @@ The pages show values and actions only. Sources, confidence and
 | `data/kb/research/class-meta.json` | The state of the meta per class and spec: statements with `class`, `spec` (a talent tree, "" for the whole class) and `aspect` (summary, standing, stats, gear, enchants with `slot` and `spell_id`, consumables, professions, shift), and `builds`: the tank and healer specs' level-60 talent builds (`ranks` per talent, sourced like a statement, checked against Forever's trees by `tests/test_news.py`). Read by `wowstats/classmeta.py` (the card's paragraph, the full view's adherence, the MCP's `class_meta`) together with the weekly lanes' class statements |
 | `data/kb/sources.json` | The domain allow-list: each domain's type and the highest confidence it can carry |
 | `data/kb/community.json` | What players are saying (`tools/kb/community.py`): per week, the busiest threads of the official forums' Forever discussion and r/wowforever, each a title, link, day, counts and one line in our own words. Opinions only: read by `wowstats/news.py` as `community`, never a statement, event or date |
-| `data/kb/watch.json` | What the KB was last checked against (client build, official pages, addon releases), and in `meta` the news feeds and guide pages the meta pass reads, with the last item read |
+| `data/kb/watch.json` | What the KB was last checked against (client build, official pages, addon releases), and in `meta` the news feeds and guide pages the meta pass reads, with the last item read. `staff_threads`: the scan that adds every Forever forum thread a Blizzard poster writes in to `official` as `forum-<topic id>` |
+| `data/kb/coverage.json` | Every line of the official posts read (`tools/kb/coverage.py`): per post, how many lines it has, the ones a record states in other words (`mapped`: a short quote and the record's id) and the ones refused with why (`refused`). Short quotes only, never the post's text |
 | `data/kb/sweep.json` | The last monthly sweep: each cited URL's status and text hash |
 | `data/kb/endgame.json` | The meta's endgame section: per raid, level-60 dungeon, the Dungeon Set 2 chain, world bosses and world events, its `status` (open, announced with its `opens` day, not-open), its source and its `match`. The gear advice counts endgame only when this opens it (`wowstats/endgame.py`) |
 | `data/kb/balance.json` | Rules in force as dated fact rows, one per balance change Blizzard published (patch notes, hotfixes): its subject (a typed id resolved against the client tables: `spell:`, `talent:`, `class:`, `dungeon:`, `battleground:`, `game:`), attribute (a fixed vocabulary), old and new value, who it applies to (classes, specs, levels, PvE or PvP), `valid_from`/`valid_until`, the source's own words (`quote`), a one-line effect and its source. Open rows only, one per subject, attribute and applies_to. Every advice answer of the MCP and the analysis brief carry the rows that are their character's own: its class and spec, the spells its trainer has taught by its level, the talents it has points in, and those for everyone (`wowstats/balance.py`); `ruleset` links a row to the gear weights' ruleset, and `tools/level_weights/export.py --check` fails when they disagree |
@@ -363,7 +364,40 @@ the review's):
 | `forever-db` | Polestar's quest database is released on its own (`data-v<YYYY.MM.N>` releases of Polestar's repository), days or weeks ahead of the addon release that bundles it: on 2026-11-25 the addon still carried 2026.11.1 while 2026.11.2 had held the Drowned City's quests for four days. `bump.py forever-db <tag>` downloads the known and the new release (`tools/kb/checkout.py`: the zip's SHA-256 against the release's `SHA256SUMS`, every data file against forever-db's own `datapackage.json`), writes the tag to `tools/forever-db-tag` and `THIRD_PARTY.md`'s version line, reruns every export that reads it (all but the route and gear references, which run Polestar's own planner on the forever-db its addon carries: #266), then `bump.py regen --as forever-db` and `bump.py golden --as forever-db` (taken as it is, like Polestar's), and `watch.py --accept forever-db --release <tag>`. | its schema version moved, its `LICENSE` or `LICENSE-CC-BY-4.0.txt` changed beyond bookkeeping, its `NOTICE.md` says more than the copy in `THIRD_PARTY.md` (what a person read), a checksum doesn't match, an export fails, or a golden key that isn't a moved upgrade or dungeon pick went away |
 | `client-build` | `tools/class_reference/export.py --build latest` reads wago.tools' newest build once, `watch.py --accept client-build --handoff <file>` records the build it read (never one wago.tools listed after it), then every export that reads the client tables reruns at that build (they read `watch.json`'s known build, so the daily rebuild never brings in a build this step didn't take), and `bump.py regen`. | an export fails, or the test data moved |
 | `foreverdb` | `bump.py foreverdb` downloads the manifest's `Data/GearSources.lua`, `Loot.lua`, `GearFinder.lua`, `Recipes.lua` and `Meta.lua` and the addon zip's licence files (the only place the refresh fetches them; each SHA-256 checked, the Lua read as text by `tools/foreverdb_sources/lua.py`, never run), reruns its two exports (`tools/kb/rebuild.py`'s `foreverdb-sources` and `foreverdb-weights`) from that download, and writes what moved (items, sources by kind and label, size) for the PR. Every day (owner, 2026-11-25: "a daily rebuild of static files like addon dependencies or ForeverDB"). The watch compares a hash of the SHA-256s of the four files we read, not the manifest's data version: ForeverDB rebuilds its data every few hours and moves the version each time, but a day where none of our files changed is no change and no PR. From 2026-11-24 to 2026-11-25 it was held to once a week (`watch.json` `foreverdb.taken`, now only the day the last bump landed), which is why the 2026-11-25 run took nothing although ForeverDB had published 2026-11-25.68f55f62. Then `bump.py regen --as foreverdb` (the test data moves with the data, like Polestar's), `bump.py golden --as foreverdb` (the golden characters' moved upgrades and swapped dungeon picks go into the snapshot, at most 40; any other key that went away, a dungeon gone from a character's list among them, stops it), and `watch.py --accept foreverdb --handoff <file>`. Runs in the token-free phase. | a file's format comments changed (the export's contract), a licence file isn't byte for byte the committed one, the download or the parser refuses, a golden key that isn't a moved upgrade or dungeon pick went away, or the `foreverdb` gate refuses |
-| `official` (review) | the model pass on the changed pages, its `refresh-<date>.json` folded into the lanes at once (`lifecycle.py --no-fetch`: a `supersedes` replaces its statement), then `watch.py --accept official --handoff <file>`: each page the pass read, at the version it read (a thread's post count when its topic was fetched, a page's text hash), so a post that arrives while the model reads is next week's. | the model pass isn't set up or fails, a fetch a page needs failed (a thread's new post answered 503: the thread stays pending, never "nothing new"; a deleted post, 404, is nothing to read), the model stopped without an answer, or its cost cap stopped it before a page |
+| `official` (review) | the model pass on the changed pages, every line of a staff post accounted for (below, "Every line of an official post"), its `refresh-<date>.json` folded into the lanes at once (`lifecycle.py --no-fetch`: a `supersedes` replaces its statement), then `watch.py --accept official --handoff <file>`: each page the pass read, at the version it read (a thread's post count when its topic was fetched, a page's text hash), so a post that arrives while the model reads is next week's. | the model pass isn't set up or fails, a fetch a page needs failed (a thread's new post answered 503: the thread stays pending, never "nothing new"; a deleted post, 404, is nothing to read), the model stopped without an answer, or its cost cap stopped it before a page |
+
+### Every line of an official post
+
+On 8 Dec 2026 the daily official run read the 7 Dec hotfix post and kept only its class tuning: the
+dungeon rule (Bind-on-Pickup loot only for players present at the kill), four item fixes, a Tailoring
+pattern back on Mishta's list and two quest fixes never became rows, and nothing said so. The model
+prompt let it propose "only" what it judged changed what a player does and skip the rest silently.
+
+Now each staff post is read line by line (`tools/kb/coverage.py`: its HTML's paragraphs and list items; a
+line under 5 words is a heading). The model gets the lines, the ones a KB record already quotes marked
+`(known)`, and answers each other line with a statement or a `skipped` entry (`known`: the id of the
+record that says it, or `why`: a heading, developers' commentary, a cosmetic fix). A line ends in one of:
+
+- a KB record that quotes it (any fact row, note, balance change or rule, wherever it came from);
+- a `mapped` entry in `data/kb/coverage.json`: the record that states it in other words;
+- a `refused` entry in `data/kb/coverage.json` with its reason (the model's, or the code's when it
+  refused the proposal).
+
+The gates (`coverage_gate`) fail the run on a line of a post read in it with none of the three, and the
+PR lists every line with its row or its refusal.
+
+Every Forever thread a Blizzard poster writes in is watched, not only the listed ones
+(`watch.py discover_staff_threads`): the Forever category's latest topics back to the last scan, a topic
+marked with a staff post (Discourse's `first_tracked_post`), and ForeverDB's feed of forum post ids, each
+checked on the forum. The forum's search, its staff group pages and the staff profiles are closed
+(robots.txt, hidden profiles), so those lists are the way. A thread found joins `official` as
+`forum-<id>`; `tools/kb/allowed.py` lets the bot add an entry of that one shape. A thread's version is its
+highest staff post (`tracked_posts`), so players' replies don't make it changed; the meta pass leaves a
+watched thread's posts to the official pass.
+
+```bash
+uv run python tools/kb/coverage.py https://us.forums.blizzard.com/en/wow/t/2403040/20   # one post against the KB, no model
+```
 
 ### The daily rebuild
 

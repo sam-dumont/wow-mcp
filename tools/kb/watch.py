@@ -28,8 +28,11 @@ against) with today's:
   ForeverDB"); until then it was held to once a week, which is why the
   2026-11-25 run took nothing;
 - official: Blizzard's hotfix and patch-note pages (a page's normalised
-  text hash; a forum thread's post count and last post, from Discourse's
-  JSON).
+  text hash; a forum thread's highest staff post, from Discourse's JSON),
+  and every Forever forum thread a Blizzard staff member posted in
+  (`staff_threads`, discover_staff_threads: owner, 2026-12-08, "blue posts
+  are the most important posts"): a thread found is watched from then on
+  as its own `forum-<id>` page, read line by line by the official pass.
 
 The first five are upstream versions (`--kinds versions`): the refresh
 job's daily `watch` mode (.github/workflows/kb-refresh.yaml) lands each one
@@ -92,6 +95,91 @@ def kinds_of(names: list[str] | None) -> list[str]:
     if bad:
         raise SystemExit(f"unknown kind: {', '.join(bad)}")
     return [k for k in TITLES if k in out]
+
+
+FOREVERDB_POST = re.compile(r"^https://foreverdb\.net/news/post/forums-us-(\d+)$")  # a US forum post, by id
+
+
+def _stamp(iso: str | None) -> float:
+    try:
+        return datetime.fromisoformat(str(iso).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
+
+
+def thread_entry(forum: str, topic: int) -> dict:
+    """A staff thread as watch.json's `official` holds it (tools/kb/allowed.py accepts this shape only)."""
+    return {"key": f"forum-{topic}", "kind": "discourse", "url": f"{forum}/t/{topic}.json",
+            "page": f"{forum}/t/{topic}", "known": ""}
+
+
+def discover_staff_threads(state: dict, fetch, now: datetime | None = None) -> list[str]:
+    """The Forever forum threads with a Blizzard staff post that `official` doesn't watch yet, added to it
+    (each a `forum-<id>` discourse page, `known` "" so the official pass reads every staff post of it); their
+    keys. The forum's own lists only (robots.txt disallows its search and the staff group pages, and the
+    staff's profiles are hidden): the Forever category's latest topics, page by page back to the last scan
+    (`known`), a topic with `first_tracked_post` having a staff post; then ForeverDB's news feed, whose
+    /news/post/forums-us-<id> items name forum posts, each read on the forum (/posts/<id>.json) and counted
+    only when the forum says staff wrote it. A failed page stops the scan where it is and keeps `known`, so
+    the next run reads the same window again."""
+    cfg = state.get("staff_threads")
+    if not cfg:
+        return []
+    now = now or datetime.now(UTC)
+    forum = cfg["forum"]
+    watched = {m.group(1) for p in state["official"]
+               for m in [re.search(r"/t/(?:[^/]+/)?(\d+)(?:\.json)?$", str(p.get("url") or ""))] if m}
+    since = _stamp(cfg.get("known")) or now.timestamp() - 3 * 86400
+    found: dict[int, str] = {}
+    complete = True
+    for page in range(int(cfg.get("max_pages") or 48)):
+        status, body = fetch.get(f"{forum}/c/{cfg['category']}/l/latest.json?page={page}")
+        try:
+            topics = json.loads(body)["topic_list"]["topics"] if status == 200 else None
+        except (ValueError, KeyError, TypeError):
+            topics = None
+        if topics is None:
+            complete = False
+            print(f"staff threads: latest page {page}: HTTP {status}; the scan stops here", file=sys.stderr)
+            break
+        for t in topics:
+            if t.get("first_tracked_post") and isinstance(t.get("id"), int) and str(t["id"]) not in watched:
+                found.setdefault(t["id"], t.get("title") or "")
+        bumped = [_stamp(t.get("bumped_at")) for t in topics if not t.get("pinned")]
+        if not topics or (bumped and min(bumped) < since):
+            break
+    if cfg.get("foreverdb"):
+        import xml.etree.ElementTree as ET  # noqa: PLC0415 - only for the feed
+        from email.utils import parsedate_to_datetime  # noqa: PLC0415
+
+        status, body = fetch.get(cfg["foreverdb"])
+        try:
+            channel = ET.fromstring(body).find("channel") if status == 200 else None
+        except ET.ParseError:
+            channel = None
+        if channel is None:
+            print(f"staff threads: ForeverDB's feed HTTP {status}", file=sys.stderr)
+        for it in channel.findall("item") if channel is not None else []:
+            m = FOREVERDB_POST.search((it.findtext("link") or "").strip())
+            try:
+                when = parsedate_to_datetime(it.findtext("pubDate") or "").timestamp()
+            except (TypeError, ValueError):
+                continue
+            if not m or when < since:
+                continue
+            status, raw = fetch.get(f"{forum}/posts/{m.group(1)}.json")
+            try:
+                post = json.loads(raw) if status == 200 else None
+            except ValueError:
+                post = None
+            if isinstance(post, dict) and post.get("staff") is True and isinstance(post.get("topic_id"), int) \
+                    and str(post["topic_id"]) not in watched:
+                found.setdefault(post["topic_id"], "")
+    for topic in sorted(found):
+        state["official"].append(thread_entry(forum, topic))
+    if complete:
+        cfg["known"] = now.isoformat(timespec="seconds").replace("+00:00", "Z")
+    return [f"forum-{t}" for t in sorted(found)]
 
 
 def current(state: dict, fetch, gh, kinds: list[str] | None = None) -> dict:
@@ -398,8 +486,10 @@ def changes(state: dict, now: dict) -> dict:
 
 
 def run(state: dict, fetch, gh, github: bool, why: dict | None = None, kinds: list[str] | None = None,
-        landed: list[str] | None = None) -> dict:
+        landed: list[str] | None = None, discover: bool = False) -> dict:
     kinds = list(TITLES) if kinds is None else kinds
+    # New staff threads first, so today's read sees them changed ("" known) and the official pass reads them.
+    found = discover_staff_threads(state, fetch) if discover and "official" in kinds else []
     now = current(state, fetch, gh, kinds)
     bodies = report(state, now, known(state), why, kinds, landed)
     did, held = {}, []
@@ -413,7 +503,8 @@ def run(state: dict, fetch, gh, github: bool, why: dict | None = None, kinds: li
             held.append(kind)
         did[kind] = web.keep_issue(gh, kind, LABEL, TITLES[kind], body, closing) if github else (
             "changed" if body else "none")
-    return {"now": now, "did": did, "red": red_kinds(did, why, landed) + held, **changes(state, now)}
+    return {"now": now, "did": did, "red": red_kinds(did, why, landed) + held, **changes(state, now),
+            "staff_threads": found}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -461,7 +552,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     why = json.loads(Path(a.why).read_text(encoding="utf-8")) if a.why and Path(a.why).exists() else {}
     landed = json.loads(Path(a.landed).read_text(encoding="utf-8")) if a.landed and Path(a.landed).exists() else []
-    out = run(state, web.Fetcher(), gh, a.github, why, watched, landed)
+    before = json.dumps(state.get("staff_threads"), sort_keys=True), len(state["official"])
+    # The check step of a run (never --github, the end-of-run issues on another state file) records the staff
+    # threads it found in the tree: the official pass reads them next, and the run's PR carries them.
+    out = run(state, web.Fetcher(), gh, a.github, why, watched, landed, discover=not a.github)
+    if (json.dumps(state.get("staff_threads"), sort_keys=True), len(state["official"])) != before:
+        path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+        print(f"staff threads found: {', '.join(out['staff_threads']) or 'none'}", file=sys.stderr)
     print(json.dumps({"did": out["did"], "red": out["red"], "kinds": out["kinds"],
                       "changed_official": out["changed_official"], "polestar_tag": out["polestar_tag"],
                       "forever_db_tag": out["forever_db_tag"]}, indent=1))

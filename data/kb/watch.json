@@ -33,8 +33,23 @@
       "url": "https://us.forums.blizzard.com/en/wow/t/2402363.json",
       "page": "https://us.forums.blizzard.com/en/wow/t/2402363",
       "known": "1 posts, last 2026-11-05T15:42:52.385Z"
+    },
+    {
+      "key": "forum-2438971",
+      "kind": "discourse",
+      "url": "https://us.forums.blizzard.com/en/wow/t/2438971.json",
+      "page": "https://us.forums.blizzard.com/en/wow/t/2438971",
+      "known": "537 posts, staff"
     }
   ],
+  "staff_threads": {
+    "about": "Every Forever forum thread a Blizzard staff member posts in is watched (tools/kb/watch.py discover_staff_threads): the latest topics of the Forever category, page by page back to `known` (the last complete scan), a topic marked with a staff post (`first_tracked_post`), and ForeverDB's news feed's forum post ids, each checked on the forum. A thread found joins `official` as forum-<topic id>.",
+    "forum": "https://us.forums.blizzard.com/en/wow",
+    "category": "wow-forever/346",
+    "foreverdb": "https://foreverdb.net/feed.xml",
+    "max_pages": 48,
+    "known": "2026-12-08T09:00:00Z"
+  },
   "polestar": {
     "repo": "fitzforge/polestar",
     "known": "v0.4.4.2"

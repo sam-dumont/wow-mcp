@@ -13,7 +13,10 @@ job runs writes only into it. Two kinds of entry:
   the ForeverDB shrink guard, the golden characters, instruction-shaped
   text) judge the content, and the PR's CI runs the whole suite on it.
 - JSON_KEYS: data/kb/watch.json, where only the values the job accepted
-  (`known`, `taken`, `checked`) may move, never where it fetches from.
+  (`known`, `taken`, `checked`) may move, never where it fetches from; its
+  `official` list may gain a Blizzard forum thread the watch found a staff
+  post in, of one exact shape (THREAD: a topic id on the forum the
+  `staff_threads` scan names, nothing else).
 - data/kb/forum-staff.json: new post numbers only, verified directly against
   the numbered post on the Blizzard forum.
 - LINES: files that are code, docs or pins, where the job only moves a
@@ -70,6 +73,7 @@ DATA = (
     "data/kb/endgame.json",
     "data/kb/balance.json",
     "data/kb/balance-history.json",
+    "data/kb/coverage.json",  # every line of the official posts read, with its row or refusal (tools/kb/coverage.py)
     "data/kb/research-history.json",
     "data/kb/sweep.json",
     "data/kb/digest-history.json",
@@ -166,6 +170,38 @@ def line_problems(path: str, old: str | None, new: str | None) -> list[str]:
     return out
 
 
+# A staff thread the watch adds to watch.json's `official` (tools/kb/watch.py thread_entry): its forum is the
+# `staff_threads` scan's, its key, URL and page the topic id's, nothing else; `known` any one-line value.
+THREAD = re.compile(r"[1-9][0-9]{0,11}")
+
+
+def _thread_entry(entry, forum: str) -> bool:
+    if not isinstance(entry, dict) or set(entry) != {"key", "kind", "url", "page", "known"}:
+        return False
+    topic = str(entry.get("key") or "").removeprefix("forum-")
+    return (str(entry["key"]).startswith("forum-") and bool(THREAD.fullmatch(topic))
+            and forum == "https://us.forums.blizzard.com/en/wow" and entry["kind"] == "discourse"
+            and entry["url"] == f"{forum}/t/{topic}.json" and entry["page"] == f"{forum}/t/{topic}"
+            and isinstance(entry["known"], str) and len(entry["known"]) < 200 and "\n" not in entry["known"])
+
+
+def _new_threads(a, b) -> str | None:
+    """watch.json's staff threads added at the end of `official`, taken off `b` when each is of the one shape
+    (THREAD); why not otherwise."""
+    if not (isinstance(a, dict) and isinstance(b, dict) and isinstance(a.get("official"), list)
+            and isinstance(b.get("official"), list)) or len(b["official"]) <= len(a["official"]):
+        return None
+    forum = str(((a.get("staff_threads") or {}).get("forum")) or "")
+    extra = b["official"][len(a["official"]):]
+    known = {json.dumps(e, sort_keys=True) for e in a["official"]}
+    if not all(_thread_entry(e, forum) for e in extra) or any(json.dumps(e, sort_keys=True) in known for e in extra) \
+            or len({e["key"] for e in extra} | {e.get("key") for e in a["official"]}) != \
+            len(extra) + len(a["official"]):
+        return "/official gained an entry that isn't a new forum staff thread"
+    b["official"] = b["official"][:len(a["official"])]
+    return None
+
+
 def json_problems(path: str, old: str | None, new: str | None) -> list[str]:
     """Why a change to a JSON_KEYS file moves more than its values at the allowed keys, or []."""
     keys = JSON_KEYS[path]
@@ -173,6 +209,8 @@ def json_problems(path: str, old: str | None, new: str | None) -> list[str]:
         a, b = json.loads(old or ""), json.loads(new or "")
     except ValueError:
         return [f"`{path}` was added, deleted or isn't JSON"]
+    if path == "data/kb/watch.json" and (why := _new_threads(a, b)):
+        return [f"`{path}`: {why}"]
 
     def walk(x, y, at: str) -> str | None:
         if isinstance(x, dict) and isinstance(y, dict):

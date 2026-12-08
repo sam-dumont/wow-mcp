@@ -87,6 +87,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import allowed  # noqa: E402, I001 (tools/kb, beside this file)
+import coverage  # noqa: E402, I001
 import sweep  # noqa: E402, I001
 import web  # noqa: E402
 
@@ -539,6 +540,28 @@ def foreverdb_gate(base_ref: str, root: Path = ROOT) -> tuple[list[str], dict]:
     return out, counts
 
 
+POST_URL = re.compile(r"^(https://[a-z]{2}\.forums\.blizzard\.com/en/wow/t/(?:[^/]+/)?(\d+))/(\d+)$")
+
+
+def watched_posts(sources: dict[str, str], kb_dir: Path = KB) -> list[str]:
+    """The forum posts of the watched official threads (data/kb/watch.json `official`) read in this run: the
+    ones the official pass reads line by line (tools/kb/refresh.py)."""
+    try:
+        state = json.loads((kb_dir / "watch.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    topics = {m.group(1) for p in state.get("official") or [] if p.get("kind") == "discourse"
+              for m in [re.search(r"/t/(?:[^/]+/)?(\d+)(?:\.json)?$", str(p.get("page") or p.get("url") or ""))]
+              if m}
+    return sorted(u for u in sources if (m := POST_URL.match(u)) and m.group(2) in topics)
+
+
+def coverage_gate(sources: dict[str, str], kb_dir: Path = KB) -> tuple[list[str], dict]:
+    """Every line of every official post read in this run maps to a row, a note or a reasoned refusal
+    (tools/kb/coverage.py); the table for the PR."""
+    return coverage.check({u: sources[u] for u in watched_posts(sources, kb_dir)}, kb_dir)
+
+
 def suite_env() -> dict[str, str]:
     return {k: v for k, v in os.environ.items() if not k.startswith("KB_") and k not in JOB_VARS}
 
@@ -588,6 +611,8 @@ def run(base_ref: str, sources_path: str | None, tests: bool, kb_dir: Path = KB,
     community = {"community.json": json.loads((kb_dir / "community.json").read_text(encoding="utf-8"))} \
         if (kb_dir / "community.json").exists() else {}
     refused += instructions_gate({**head, **community})
+    cov, table = coverage_gate(sources, kb_dir)
+    refused += cov
     refused += sweep_gate(kb_dir)
     fdb, fdb_counts = foreverdb_gate(base_ref) if kb_dir == KB else ([], {})
     refused += fdb
@@ -600,7 +625,7 @@ def run(base_ref: str, sources_path: str | None, tests: bool, kb_dir: Path = KB,
         refused += test_gate()
     return {"ok": not refused, "refused": refused,
             "counts": {"new_texts_checked": checked, "statements_removed": removed, "sources_read": len(sources),
-                       "tests": tests, "behaviour": seen, "foreverdb": fdb_counts}}
+                       "tests": tests, "behaviour": seen, "foreverdb": fdb_counts}, "coverage": table}
 
 
 def markdown(result: dict) -> str:
@@ -616,9 +641,11 @@ def markdown(result: dict) -> str:
         head += (f" ForeverDB: {f['items']} items with a source, {f['picks_covered']} of its {f['picks']} picks"
                  + (f" (was {f['picks_covered_before']}), {f['items_lost']} items lost every source"
                     if "picks_covered_before" in f else "") + ".")
+    cov = coverage.markdown(result.get("coverage") or {})
+    cov = f"\n{cov}" if cov else ""
     if result["ok"]:
-        return f"**Gates: passed.** {head}\n"
-    return f"**Gates: refused.** {head}\n\n" + "\n".join(f"- {r}" for r in result["refused"][:60]) + "\n"
+        return f"**Gates: passed.** {head}\n{cov}"
+    return f"**Gates: refused.** {head}\n\n" + "\n".join(f"- {r}" for r in result["refused"][:60]) + f"\n{cov}"
 
 
 def main(argv: list[str] | None = None) -> int:

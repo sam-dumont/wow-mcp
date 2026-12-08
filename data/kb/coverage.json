@@ -1,0 +1,852 @@
+{
+ "about": "Every line of the Blizzard staff posts the official pass read (tools/kb/coverage.py): `lines` how many lines of 5 words or more the post has, `mapped` the ones a KB record states in other words (the line's words and the record's id), `refused` the ones no KB record states, each with its quote and why. A line whose words a KB record quotes is covered by that record; tools/kb/gates.py fails a run that leaves a line with neither.",
+ "posts": {
+  "https://us.forums.blizzard.com/en/wow/t/2403040/1": {
+   "read": "2026-12-08",
+   "lines": 562,
+   "refused": [
+    {
+     "quote": "Developers’ notes: Over the last couple of weeks, we’ve seen an increasing",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Developers’ notes: We anticipate doing additional tuning in the future as more",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Fixed an issue where some items were not displaying the expertise they",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Developers’ notes: We’re reducing the damage done by all Hunter specs. This",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Developers’ notes: This change accounts for an unintended increase to pet damage",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Stormwind - A Stormwind Crier now informs players that great heroes of",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Developers’ notes: There is still a high likelihood that during the entire",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Fixed a bug where Wrack was being pushed to player’s action bars",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Developers’ notes: This goes along with the increase to player health noted",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Developers’ notes: The above are a part of a larger strategy to",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "The Totem of the Storm has been renamed Totem of the Maelstrom.",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Developers’ notes: We’ve seen that players in Alterac Valley were frequently completing",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Fixed a bug that caused Goblin Engineer’s Renewal Gift and Gnome Engineer’s",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Orgrimmar - Mayhoa Skyhoof no longer has glowing eyes.",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Riverglades - Dunston Willis no longer runs partway through the quest “Dunston",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2403040/1 (23 Nov entry: Dunston runs near the end again)"
+    },
+    {
+     "quote": "Developers’ notes: This should bring UBRS back in line with its intended",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "“Show Them How It’s Done” can now be properly seen on your",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Fix a UI bug with Master Swordsmith, Master Axesmith, Master Hammersmith.",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Developers’ notes: This change results in no difference for Priest solo play.",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Reckless Swings adjusted in the cooldown manager for tracking.",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Fixed an issue where Cloak of the Fleshborer had no texture.",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Riverglades - “Gaseous Gold” now denotes the correct amount required for the",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Developers’ notes: We continue to work on performance issues with the tournament,",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Developers’ notes: This means the Mana cost on all ranks will always",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Redoubt can now be tracked in the Cooldown Manager.",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Maelstrom Weapon can now be tracked in the Cooldown Manager.",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Fixed a bug causing the Succubus whip sound to play much too",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Innkeepers now provide better responses when asked “Tell me about the dungeons",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Developers’ notes: The adjusted items were all bind-on-pickup items that a player",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Corrected the name of “Recipe: Elixir of Greater Firepower” to “Recipe: Elixir",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Developers’ notes: These are not available until raids unlock, but we want",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Fixed a condition mismatch that sometimes caused Fishing Racks to fail to",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2403040/11 (Fishing Rack now gives lures to everyone)"
+    },
+    {
+     "quote": "Developers’ notes: We are aware there are other ongoing issues with the",
+     "why": "known issue later fixed by https://us.forums.blizzard.com/en/wow/t/2403040/11"
+    },
+    {
+     "quote": "The Cooldown Manager no longer shows Berserk, and now correctly shows Lacerate",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Idol of Ferocity no longer lists Mangle as an ability it discounts.",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Fixed an issue where the Pounce Stun debuff was not showing in",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Fixed an issue where Cooldown Manager wasn’t showing Seals correctly.",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Updated the visual effect for Lightning Mastery.",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Fixed an issue causing Improved Ghost Wolf to not hold the Night",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Thunderclap no longer tracks its duration on the target via Cooldown Manager",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Zephrali Greatstaff and Fallen Dragon’s Scepter now appear correctly oriented when sheathed",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Gloves of Holy Might now work as intended.",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2403040/10 (Gloves of Holy Might proc only from harmful damaging spells)"
+    },
+    {
+     "quote": "Fixed an issue where the quest “Find Bingles” was incorrectly categorized in",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Updated Skonk’s list to be readable by everyone going on “A Quick",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Developers’ notes: We’ve made this an even bigger change on the PvP",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Resolved an issue where the flight path from Camp Taurajo to Thunder",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Fixed a bug where the tooltip of Bear Form claimed an incorrect",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "The tooltip for Ravage reported an incorrect value for its damage, and",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Fixed the tooltip for Swiftmend to no longer incorrectly mention consuming the",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Shank will now display Rank 1 and Rank 2 in the tooltips.",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "While Boot Knife is talented, Shank will now correctly display the number",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "The Soul Siphon talent no longer incorrectly causes Wrack to increase its",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2403040/6 (Soul Siphon reworked to boost Wrack per DoT)"
+    },
+    {
+     "quote": "Fixed the tooltip for Reckless Swings to mention that it activates Gore",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Resolved an issue with the quest “Vorsha the Lasher” rudely lashing everyone",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2402363/1 (quest disabled for a crash on 19 Nov)"
+    },
+    {
+     "quote": "Deployed some improvements to the visibility of other players and their targets",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Thunder Bluff - Fixed an issue where the Barbershop was darker than",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Fixed an issue with incorrect text in “The Sisterhood of Elune”.",
+     "why": "cosmetic or text-only fix"
+    }
+   ],
+   "mapped": [
+    {
+     "quote": "Maul threat generated is now on a multiplier of 1.2 (was 1.75).",
+     "by": "balance:2026-12-07:druid-bear-threat"
+    },
+    {
+     "quote": "Lacerate weapon damage threat generated is now on a multiplier of 1.5",
+     "by": "balance:2026-12-07:druid-bear-threat"
+    },
+    {
+     "quote": "Lacerate damage-over-time threat generated is now on a multiplier of 2.3 (was",
+     "by": "balance:2026-12-07:druid-bear-threat"
+    },
+    {
+     "quote": "Primal Bite threat generated is now on a multiplier of 2.1 (was",
+     "by": "balance:2026-12-07:druid-bear-threat"
+    },
+    {
+     "quote": "Instant Poison damage increased by 20%.",
+     "by": "balance:2026-12-07:rogue-poisons"
+    },
+    {
+     "quote": "Rupture damage increased by 18%.",
+     "by": "balance:2026-12-07:rogue-bleeds"
+    },
+    {
+     "quote": "Summoned Hawks can also be dismissed by right-clicking their icon below the",
+     "by": "game-rules:refresh-2026-12-04:hotfixes-forum-12:n1"
+    },
+    {
+     "quote": "Reputation from killing enemy NPCs has been increased.",
+     "by": "balance:2026-11-25:alterac-valley"
+    },
+    {
+     "quote": "The Revelation enchant no longer affects the entire duration of channeled spells.",
+     "by": "economy-professions:refresh-2026-11-26:hotfixes-forum-17:n1"
+    },
+    {
+     "quote": "“Justice and Retribution” (Forsaken Paladins)",
+     "by": "levelling:refresh-2026-12-04:hotfixes-forum-9:n2"
+    },
+    {
+     "quote": "“Judgment and Redemption” (Dwarf and Human Paladins)",
+     "by": "levelling:refresh-2026-12-04:hotfixes-forum-9:2"
+    },
+    {
+     "quote": "“Dreadsteed of Xoroth” (All Warlocks)",
+     "by": "levelling:refresh-2026-12-04:hotfixes-forum-9:3"
+    },
+    {
+     "quote": "Reagent Economy should no longer randomly stop working.",
+     "by": "levelling:KB-G16:6:2"
+    },
+    {
+     "quote": "Fixed a bug that prevented Cultivation from working correctly on Mageroyal.",
+     "by": "economy-professions:refresh-2026-11-20:hotfixes-3:n2"
+    },
+    {
+     "quote": "Fixed an issue where Windfury Totem attacks were ignoring armor and had",
+     "by": "balance:2026-11-16:shaman-windfury-totem-fixes"
+    },
+    {
+     "quote": "Fixed an issue where Mutilate and Execute would have an extra attempt",
+     "by": "balance:2026-11-16:shaman-windfury-totem-fixes"
+    },
+    {
+     "quote": "Captain Dreadrise is no longer immune to stun effects.",
+     "by": "dungeons:KB-14:5:n3"
+    },
+    {
+     "quote": "Fixed a bug causing players to have no diminishing returns when using",
+     "by": "balance:2026-11-13:creature-stun-diminishing-returns"
+    },
+    {
+     "quote": "Confounding Flash (Gnome) can now correctly be used while in Shadowform.",
+     "by": "levelling:KB-C-PRI:5:5"
+    },
+    {
+     "quote": "Riverglades - Lowered the damage dealt by Executioner Morg.",
+     "by": "levelling:KB-G10:7:3"
+    },
+    {
+     "quote": "Adjusted the required materials and slot size of several bags that were",
+     "by": "economy-professions:ECO-05:13:n1"
+    },
+    {
+     "quote": "Green Silk Pack now requires 5 bolts of silk (was 4 bolts)",
+     "by": "economy-professions:PRF-12:8:n1"
+    },
+    {
+     "quote": "Black Silk Pack now requires 6 bolts of silk (was 5 bolts)",
+     "by": "economy-professions:PRF-12:8:n2"
+    },
+    {
+     "quote": "Green Woolen Bag now requires 5 bolts of wool (was 4 bolts)",
+     "by": "economy-professions:PRF-12:8:n3"
+    },
+    {
+     "quote": "Red Woolen Bag now requires 5 bolts of wool (was 4 bolts)",
+     "by": "economy-professions:PRF-12:8:n4"
+    },
+    {
+     "quote": "Arcane Salvager now correctly applies its disenchanting bonus to lower-level enchanters.",
+     "by": "economy-professions:ECO-06:9:n1"
+    },
+    {
+     "quote": "Swiftstrike Shot and Swiftfeather Arrow are no longer Bind-on-Pickup.",
+     "by": "economy-professions:ECO-08:3:n1"
+    },
+    {
+     "quote": "The Cooldown Manager will now correctly display the duration of crowd control",
+     "by": "pvp:KB-PVP-14:3:n1"
+    }
+   ]
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/10": {
+   "read": "2026-12-08",
+   "lines": 52,
+   "refused": [
+    {
+     "quote": "Fixed an issue where Cloak of the Fleshborer had no texture.",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Developers’ notes: We continue to work on performance issues with the tournament,",
+     "why": "developers' notes: commentary, no rule"
+    }
+   ],
+   "mapped": [
+    {
+     "quote": "Fixed a bug causing players to have no diminishing returns when using",
+     "by": "balance:2026-11-13:creature-stun-diminishing-returns"
+    }
+   ]
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/11": {
+   "read": "2026-12-08",
+   "lines": 34,
+   "refused": [
+    {
+     "quote": "Developers’ notes: This change results in no difference for Priest solo play.",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Reckless Swings adjusted in the cooldown manager for tracking.",
+     "why": "cosmetic or text-only fix"
+    }
+   ],
+   "mapped": [
+    {
+     "quote": "Fixed an issue where Windfury Totem attacks were ignoring armor and had",
+     "by": "balance:2026-11-16:shaman-windfury-totem-fixes"
+    },
+    {
+     "quote": "Fixed an issue where Mutilate and Execute would have an extra attempt",
+     "by": "balance:2026-11-16:shaman-windfury-totem-fixes"
+    },
+    {
+     "quote": "Captain Dreadrise is no longer immune to stun effects.",
+     "by": "dungeons:KB-14:5:n3"
+    }
+   ]
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/12": {
+   "read": "2026-12-08",
+   "lines": 42,
+   "refused": [
+    {
+     "quote": "Developers’ notes: This should bring UBRS back in line with its intended",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "“Show Them How It’s Done” can now be properly seen on your",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Fix a UI bug with Master Swordsmith, Master Axesmith, Master Hammersmith.",
+     "why": "cosmetic or text-only fix"
+    }
+   ],
+   "mapped": [
+    {
+     "quote": "Reagent Economy should no longer randomly stop working.",
+     "by": "levelling:KB-G16:6:2"
+    },
+    {
+     "quote": "Fixed a bug that prevented Cultivation from working correctly on Mageroyal.",
+     "by": "economy-professions:refresh-2026-11-20:hotfixes-3:n2"
+    }
+   ]
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/13": {
+   "read": "2026-12-08",
+   "lines": 16,
+   "refused": []
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/14": {
+   "read": "2026-12-08",
+   "lines": 12,
+   "refused": [
+    {
+     "quote": "Orgrimmar - Mayhoa Skyhoof no longer has glowing eyes.",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Riverglades - Dunston Willis no longer runs partway through the quest “Dunston",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2403040/15 (Dunston runs near the end again)"
+    }
+   ],
+   "mapped": [
+    {
+     "quote": "Resolved an issue that caused some players to see fewer groups than",
+     "by": "digest-2026-11-23:10"
+    }
+   ]
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/15": {
+   "read": "2026-12-08",
+   "lines": 22,
+   "refused": []
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/16": {
+   "read": "2026-12-08",
+   "lines": 73,
+   "refused": [
+    {
+     "quote": "The Totem of the Storm has been renamed Totem of the Maelstrom.",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Developers’ notes: We’ve seen that players in Alterac Valley were frequently completing",
+     "why": "developers' notes: commentary, no rule"
+    }
+   ],
+   "mapped": [
+    {
+     "quote": "Reputation from killing enemy NPCs has been increased.",
+     "by": "balance:2026-11-25:alterac-valley"
+    },
+    {
+     "quote": "“Justice and Retribution” (Forsaken Paladins)",
+     "by": "rule:riding.class_quests"
+    },
+    {
+     "quote": "“Judgment and Redemption” (Dwarf and Human Paladins)",
+     "by": "rule:riding.class_quests"
+    },
+    {
+     "quote": "“Dreadsteed of Xoroth” (All Warlocks)",
+     "by": "rule:riding.class_quests"
+    }
+   ]
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/17": {
+   "read": "2026-12-08",
+   "lines": 54,
+   "refused": [
+    {
+     "quote": "Developers’ notes: There is still a high likelihood that during the entire",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Fixed a bug where Wrack was being pushed to player’s action bars",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Developers’ notes: This goes along with the increase to player health noted",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Developers’ notes: This NPC has a quest for those who are Friendly",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Developers’ notes: The above are a part of a larger strategy to",
+     "why": "developers' notes: commentary, no rule"
+    }
+   ]
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/18": {
+   "read": "2026-12-08",
+   "lines": 12,
+   "refused": [
+    {
+     "quote": "Stormwind - A Stormwind Crier now informs players that great heroes of",
+     "why": "cosmetic or text-only fix"
+    }
+   ]
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/19": {
+   "read": "2026-12-08",
+   "lines": 11,
+   "refused": [],
+   "mapped": [
+    {
+     "quote": "Developers’ notes: We’re reducing the damage done by all Hunter specs. This",
+     "by": "balance:2026-12-04:hunter-arcane-shot-damage"
+    },
+    {
+     "quote": "Developers’ notes: This change accounts for an unintended increase to pet damage",
+     "by": "balance:2026-12-04:hunter-summon-hawk-damage"
+    }
+   ]
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/2": {
+   "read": "2026-12-08",
+   "lines": 0,
+   "refused": []
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/20": {
+   "read": "2026-12-08",
+   "lines": 39,
+   "refused": [
+    {
+     "quote": "Developers’ notes: Over the last couple of weeks",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Developers’ notes: We anticipate doing additional tuning",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "some items were not displaying the expertise they were granting",
+     "why": "cosmetic or text-only fix (the post: a visual bug)"
+    }
+   ],
+   "mapped": [
+    {
+     "quote": "Maul threat generated is now on a multiplier of 1.2",
+     "by": "balance:2026-12-07:druid-bear-threat"
+    },
+    {
+     "quote": "Lacerate weapon damage threat generated is now on a multiplier",
+     "by": "balance:2026-12-07:druid-bear-threat"
+    },
+    {
+     "quote": "Lacerate damage-over-time threat generated is now on a multiplier",
+     "by": "balance:2026-12-07:druid-bear-threat"
+    },
+    {
+     "quote": "Primal Bite threat generated is now on a multiplier of 2.1",
+     "by": "balance:2026-12-07:druid-bear-threat"
+    },
+    {
+     "quote": "Instant Poison damage increased by 20%.",
+     "by": "balance:2026-12-07:rogue-poisons"
+    },
+    {
+     "quote": "Rupture damage increased by 18%.",
+     "by": "balance:2026-12-07:rogue-bleeds"
+    }
+   ]
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/3": {
+   "read": "2026-12-08",
+   "lines": 0,
+   "refused": []
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/4": {
+   "read": "2026-12-08",
+   "lines": 36,
+   "refused": [
+    {
+     "quote": "The Cooldown Manager will now correctly display the duration of crowd control",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Fixed a bug where the tooltip of Bear Form claimed an incorrect",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "The tooltip for Ravage reported an incorrect value for its damage, and",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Fixed the tooltip for Swiftmend to no longer incorrectly mention consuming the",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Shank will now display Rank 1 and Rank 2 in the tooltips.",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "While Boot Knife is talented, Shank will now correctly display the number",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "The Soul Siphon talent no longer incorrectly causes Wrack to increase its",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2403040/6 (Soul Siphon reworked to count only Corruption, Siphon Life and Bane of Agony)"
+    },
+    {
+     "quote": "Fixed the tooltip for Reckless Swings to mention that it activates Gore",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Resolved an issue with the quest “Vorsha the Lasher” rudely lashing everyone",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2402363/1 (quest disabled later until a crash is fixed)"
+    },
+    {
+     "quote": "Deployed some improvements to the visibility of other players and their targets",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Thunder Bluff - Fixed an issue where the Barbershop was darker than",
+     "why": "cosmetic or text-only fix"
+    }
+   ]
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/5": {
+   "read": "2026-12-08",
+   "lines": 63,
+   "refused": [
+    {
+     "quote": "The Cooldown Manager no longer shows Berserk, and now correctly shows Lacerate",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Idol of Ferocity no longer lists Mangle as an ability it discounts.",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Fixed an issue where the Pounce Stun debuff was not showing in",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Fixed an issue where Cooldown Manager wasn’t showing Seals correctly.",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Updated the visual effect for Lightning Mastery.",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Fixed an issue causing Improved Ghost Wolf to not hold the Night",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Thunderclap no longer tracks its duration on the target via Cooldown Manager",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Zephrali Greatstaff and Fallen Dragon’s Scepter now appear correctly oriented when sheathed",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Gloves of Holy Might now work as intended.",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2403040/10 (Gloves of Holy Might proc rule set to harmful damaging spells)"
+    },
+    {
+     "quote": "Fixed an issue where the quest “Find Bingles” was incorrectly categorized in",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Updated Skonk’s list to be readable by everyone going on “A Quick",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2403040/10 (same Skonk's list fix posted again)"
+    },
+    {
+     "quote": "Developers’ notes: We’ve made this an even bigger change on the PvP",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Resolved an issue where the flight path from Camp Taurajo to Thunder",
+     "why": "cosmetic or text-only fix"
+    }
+   ]
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/6": {
+   "read": "2026-12-08",
+   "lines": 62,
+   "refused": [
+    {
+     "quote": "Developers’ notes: This means the Mana cost on all ranks will always",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Redoubt can now be tracked in the Cooldown Manager.",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Maelstrom Weapon can now be tracked in the Cooldown Manager.",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Fixed a bug causing the Succubus whip sound to play much too",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Innkeepers now provide better responses when asked “Tell me about the dungeons",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Developers’ notes: The adjusted items were all bind-on-pickup items that a player",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Corrected the name of “Recipe: Elixir of Greater Firepower” to “Recipe: Elixir",
+     "why": "cosmetic or text-only fix"
+    },
+    {
+     "quote": "Developers’ notes: These are not available until raids unlock, but we want",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Fixed a condition mismatch that sometimes caused Fishing Racks to fail to",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2403040/11 (Fishing Rack now gives lures to everyone)"
+    },
+    {
+     "quote": "Developers’ notes: We are aware there are other ongoing issues with the",
+     "why": "developers' notes: commentary, no rule"
+    }
+   ]
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/7": {
+   "read": "2026-12-08",
+   "lines": 1,
+   "refused": []
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/8": {
+   "read": "2026-12-08",
+   "lines": 24,
+   "refused": [
+    {
+     "quote": "Adjusted the required materials and slot size of several bags that were",
+     "why": "heading or intro text"
+    }
+   ],
+   "mapped": [
+    {
+     "quote": "Confounding Flash (Gnome) can now correctly be used while in Shadowform.",
+     "by": "levelling:KB-C-PRI:5:5"
+    },
+    {
+     "quote": "Riverglades - Lowered the damage dealt by Executioner Morg.",
+     "by": "levelling:KB-G10:7:3"
+    }
+   ]
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2403040/9": {
+   "read": "2026-12-08",
+   "lines": 6,
+   "refused": [
+    {
+     "quote": "Due to an unexpected delay in deployment, the following changes went live",
+     "why": "heading or intro text"
+    }
+   ]
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2438971/1": {
+   "read": "2026-12-08",
+   "lines": 41,
+   "refused": [
+    {
+     "quote": "Over the last couple of weeks, we’ve seen an increasing number of",
+     "why": "heading or intro text"
+    },
+    {
+     "quote": "With a series of hotfixes that will separately go live today and",
+     "why": "heading or intro text"
+    },
+    {
+     "quote": "Again, the adjustments listed above will separately go live to all regions",
+     "why": "heading or intro text"
+    },
+    {
+     "quote": "We anticipate doing additional tuning in the future as more players hit",
+     "why": "heading or intro text"
+    }
+   ],
+   "mapped": [
+    {
+     "quote": "Maul threat generated is now on a multiplier of 1.2 (was 1.75).",
+     "by": "balance:2026-12-07:druid-bear-threat"
+    },
+    {
+     "quote": "Lacerate weapon damage threat generated is now on a multiplier of 1.5",
+     "by": "balance:2026-12-07:druid-bear-threat"
+    },
+    {
+     "quote": "Lacerate damage-over-time threat generated is now on a multiplier of 2.3 (was",
+     "by": "balance:2026-12-07:druid-bear-threat"
+    },
+    {
+     "quote": "Primal Bite threat generated is now on a multiplier of 2.1 (was",
+     "by": "balance:2026-12-07:druid-bear-threat"
+    },
+    {
+     "quote": "Developers’ notes: We’re reducing the damage done by all Hunter specs. This",
+     "by": "balance:2026-12-04:hunter-arcane-shot-damage"
+    },
+    {
+     "quote": "Developers’ notes: This change accounts for an unintended increase to pet damage",
+     "by": "balance:2026-12-04:hunter-summon-hawk-damage"
+    },
+    {
+     "quote": "Instant Poison damage increased by 20%.",
+     "by": "balance:2026-12-07:rogue-poisons"
+    },
+    {
+     "quote": "Rupture damage increased by 18%.",
+     "by": "balance:2026-12-07:rogue-bleeds"
+    }
+   ]
+  },
+  "https://us.forums.blizzard.com/en/wow/t/2438971/537": {
+   "read": "2026-12-08",
+   "lines": 1,
+   "refused": [],
+   "mapped": [
+    {
+     "quote": "Fixed the typo there. One of those changes is to Garrote.",
+     "by": "balance:2026-12-07:rogue-bleeds"
+    }
+   ]
+  }
+ }
+}

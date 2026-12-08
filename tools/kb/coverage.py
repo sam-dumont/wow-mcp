@@ -1,0 +1,263 @@
+"""Every line of an official post accounted for (owner, 2026-12-08: the 7 Dec hotfix post's dungeon, item,
+profession and quest lines never reached the KB, and nothing said so).
+
+A Blizzard staff post the official pass reads is split into its lines (its HTML's paragraphs, list items and
+headings). A line of 5 words or more is a post line; a shorter one is a heading ("Druid", "Burning Steppes").
+Each post line must end in one of:
+
+- a KB record whose quote is in the line: a fact row, a note, a balance change, a rule (any record of
+  data/kb with a `quote` of 4 words or more, wherever it came from: a line an earlier post already gave is
+  known);
+- a KB record named for it in data/kb/coverage.json (`mapped`: the line's words and the record's id), when the
+  record states the line in other words (one row for two lines of the post, a rule written before);
+- a refusal with its reason, kept in data/kb/coverage.json under the post's URL (the model's `skipped`, or a
+  proposal the code refused, with why).
+
+refresh.py writes each post's refusals and mappings into data/kb/coverage.json (short quotes only, never the
+post's text: the KB's 15-word rule) and hands the post's lines, one per row, to the gates with the texts it read
+(web.remember); gates.py (coverage_gate) fails the run when a line of a post read in that run has none of the
+three, and lists every line with what covers it in the PR.
+
+    uv run python tools/kb/coverage.py https://us.forums.blizzard.com/en/wow/t/2403040/20   # one post, no model
+
+Stdlib only, no model.
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from wowstats.text import invisible  # noqa: E402 - stdlib only
+
+KB = ROOT / "data" / "kb"
+FILE = KB / "coverage.json"
+MIN_WORDS = 5  # a shorter line is a heading
+MAX_MD = 30_000  # characters of the PR body's table before it lists only what no row covers
+QUOTE_MIN_WORDS = 4  # a shorter quote ("increased by 50%") would cover lines it isn't about
+ABOUT = ("Every line of the Blizzard staff posts the official pass read (tools/kb/coverage.py): `lines` how "
+         "many lines of 5 words or more the post has, `mapped` the ones a KB record states in other words (the "
+         "line's words and the record's id), `refused` the ones no KB record states, each with its quote and why. "
+         "A line whose words a KB record quotes is covered by that record; tools/kb/gates.py fails a run that "
+         "leaves a line with neither.")
+_BLOCK = re.compile(r"</?(?:p|li|ul|ol|h[1-6]|div|blockquote|tr)\b[^>]*>|<(?:br|hr)\b[^>]*>", re.I)
+
+
+def norm(t: str) -> str:
+    t = t.replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"')
+    return " ".join(t.lower().split())
+
+
+def lines_of(cooked: str) -> list[str]:
+    """A post's HTML as its lines, quoted posts left out, each one whitespace-collapsed, empty ones dropped."""
+    body = re.sub(r'<aside class="quote.*?</aside>', "", cooked or "", flags=re.S)
+    body = re.sub(r"<(script|style)\b.*?</\1>", " ", body, flags=re.S | re.I)
+    out = []
+    for part in _BLOCK.split(body):
+        t = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", part)).split())
+        t = invisible.clean(t)[0] if t else t
+        if t:
+            out.append(t)
+    return out
+
+
+def post_lines(lines: list[str]) -> list[str]:
+    """The lines that must be accounted for: 5 words or more."""
+    return [ln for ln in lines if len(ln.split()) >= MIN_WORDS]
+
+
+def quotes_in(obj, out: dict[str, str] | None = None, at: str = "") -> dict[str, str]:
+    """{normalised quote: the id of a record that carries it} for every `quote` in a JSON tree."""
+    out = {} if out is None else out
+    if isinstance(obj, dict):
+        rid = str(obj.get("id") or at)
+        q = obj.get("quote")
+        if isinstance(q, str) and len(q.split()) >= QUOTE_MIN_WORDS:
+            out.setdefault(norm(q), rid)
+        for k, v in obj.items():
+            quotes_in(v, out, rid if obj.get("id") else f"{at}/{k}" if at else k)
+    elif isinstance(obj, list):
+        for v in obj:
+            quotes_in(v, out, at)
+    return out
+
+
+def kb_quotes(kb_dir: Path = KB) -> dict[str, str]:
+    """Every quote of the KB's records (research lanes, balance, rules, news, endgame), by normalised text."""
+    out: dict[str, str] = {}
+    for p in sorted([*(kb_dir / "research").glob("*.json"), *kb_dir.glob("*.json")]):
+        if p.name in ("coverage.json", "watch.json", "sweep.json", "sources.json"):
+            continue
+        try:
+            quotes_in(json.loads(p.read_text(encoding="utf-8")), out, p.stem)
+        except ValueError:
+            continue
+    return out
+
+
+def ids_in(obj, out: set[str] | None = None) -> set[str]:
+    out = set() if out is None else out
+    if isinstance(obj, dict):
+        if isinstance(obj.get("id"), str):
+            out.add(obj["id"])
+        for v in obj.values():
+            ids_in(v, out)
+    elif isinstance(obj, list):
+        for v in obj:
+            ids_in(v, out)
+    return out
+
+
+def kb_ids(kb_dir: Path = KB) -> set[str]:
+    """Every record id of the KB, and "rule:<name>" for data/kb/rules.json's rules: what `mapped` may name."""
+    out: set[str] = set()
+    for p in sorted([*(kb_dir / "research").glob("*.json"), *kb_dir.glob("*.json")]):
+        if p.name in ("coverage.json", "watch.json", "sweep.json", "sources.json"):
+            continue
+        try:
+            doc = json.loads(p.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        ids_in(doc, out)
+        if p.name == "rules.json":
+            out |= {f"rule:{k}" for k in doc.get("rules") or {}}
+    return out
+
+
+def _on(quote, n: str, words: int = 2) -> bool:
+    return len(str(quote or "").split()) >= words and norm(str(quote)) in n
+
+
+def cover(lines: list[str], quotes: dict[str, str], refused: list[dict], mapped: list[dict] | None = None,
+          ids: set[str] | None = None) -> list[dict]:
+    """Each post line with what accounts for it: {"line", "by": record id} or {"line", "refused": why} or
+    {"line"} alone when nothing does. A `mapped` entry counts only when its record is in `ids` (when given)."""
+    out = []
+    for ln in post_lines(lines):
+        n = norm(ln)
+        by = next((rid for q, rid in quotes.items() if q in n), None) or next(
+            (m["by"] for m in mapped or [] if _on(m.get("quote"), n) and (ids is None or m.get("by") in ids)),
+            None)
+        if by:
+            out.append({"line": ln, "by": by})
+            continue
+        why = next((r["why"] for r in refused if str(r.get("why") or "").strip() and _on(r.get("quote"), n)), None)
+        out.append({"line": ln, "refused": why} if why else {"line": ln})
+    return out
+
+
+def load(path: Path = FILE) -> dict:
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        doc = {}
+    return {"about": ABOUT, "posts": doc.get("posts") or {}}
+
+
+QUOTE_KEEP = 12  # words of a refusal's or mapping's quote kept: the post's text stays the post's
+
+
+def _landing(entries: list[dict], key: str, normed: list[str]) -> list[dict]:
+    out, seen = [], set()
+    for r in entries:
+        q = " ".join(str(r.get("quote") or "").split()[:QUOTE_KEEP])
+        v = " ".join(str(r.get(key) or "").split())[:300]
+        if q and v and (q, v) not in seen and any(_on(q, n) for n in normed):
+            seen.add((q, v))
+            out.append({"quote": q, key: v})
+    return out
+
+
+def record(doc: dict, url: str, day: str, lines: list[str], refused: list[dict],
+           mapped: list[dict] | None = None) -> None:
+    """A read post into the coverage file: its post lines, and the refusals and mappings that land on one of
+    them (a refusal: {quote, why}; a mapping: {quote, by})."""
+    keep = post_lines(lines)
+    normed = [norm(ln) for ln in keep]
+    entry = {"read": day, "lines": len(keep), "refused": _landing(refused, "why", normed)}
+    if mapped:
+        entry["mapped"] = _landing(mapped, "by", normed)
+    doc["posts"][url] = entry
+
+
+def save(doc: dict, path: Path = FILE) -> None:
+    doc = {"about": ABOUT, "posts": dict(sorted(doc["posts"].items()))}
+    path.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def check(sources: dict[str, str], kb_dir: Path = KB) -> tuple[list[str], dict[str, list[dict]]]:
+    """The coverage of the posts read in a run ({url: its text, one line per row}) as data/kb/coverage.json and
+    the KB hold them: (problems, {url: cover()}). A read post with no entry is a problem, as is each line
+    nothing covers."""
+    doc, quotes, ids = load(kb_dir / "coverage.json"), kb_quotes(kb_dir), kb_ids(kb_dir)
+    problems, table = [], {}
+    for url in sorted(sources):
+        post = doc["posts"].get(url)
+        if post is None:
+            problems.append(f"coverage: {url} was read but has no entry in data/kb/coverage.json")
+            continue
+        for m in post.get("mapped") or []:
+            if m.get("by") not in ids:
+                problems.append(f"coverage: {url}: `mapped` names {str(m.get('by'))[:80]!r}, which the KB doesn't hold")
+        rows = cover(sources[url].split("\n"), quotes, post.get("refused") or [], post.get("mapped"), ids)
+        table[url] = rows
+        for r in rows:
+            if "by" not in r and "refused" not in r:
+                problems.append(f"coverage: {url}: a line no row, note or reasoned refusal accounts for: "
+                                f"\"{r['line'][:100]}\"")
+    return problems, table
+
+
+def markdown(table: dict[str, list[dict]]) -> str:
+    """The PR body's section: every line of every post read, with its row or its refusal."""
+    if not table:
+        return ""
+
+    def safe(t: str) -> str:
+        return re.sub(r"[\[\]<>`|]", "", " ".join(str(t).split()))[:110].replace("@", "@​")
+
+    full = sum(len(r["line"]) + 40 for rows in table.values() for r in rows) <= MAX_MD
+    parts = ["### Official post coverage (`tools/kb/coverage.py`)"
+             + ("" if full else "\n\nLong: the lines a row covers are counted, the others listed.")]
+    for url, rows in table.items():
+        rows_all, rows = rows, rows if full else [r for r in rows if "by" not in r]
+        n = sum("by" in r or "refused" in r for r in rows_all)
+        parts.append(f"\n{url}: {n} of {len(rows_all)} lines accounted for\n\n| Line | Row or refusal |\n|---|---|")
+        parts += [f"| {safe(r['line'])} | " + (f"`{safe(r['by'])}`" if "by" in r else
+                                                f"refused: {safe(r['refused'])}" if "refused" in r else
+                                                "**NONE**") + " |" for r in rows]
+    return "\n".join(parts) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    """One post's coverage against the KB on disk, from the forum (no model, nothing written)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import web  # noqa: PLC0415
+
+    argv = sys.argv[1:] if argv is None else argv
+    doc, quotes, ids, bad = load(), kb_quotes(), kb_ids(), 0
+    for url in argv:
+        topic, n = url.rstrip("/").split("/t/")[1].split("/")[:2]
+        base = url.split("/t/")[0]
+        status, body = web.Fetcher().get(f"{base}/posts/by_number/{topic}/{n}.json")
+        if status != 200:
+            print(f"{url}: HTTP {status}", file=sys.stderr)
+            return 1
+        post = json.loads(body)
+        got = doc["posts"].get(url) or {}
+        rows = cover(lines_of(post.get("cooked") or ""), quotes, got.get("refused") or [], got.get("mapped"), ids)
+        for r in rows:
+            mark = r.get("by") or (f"refused: {r['refused']}" if "refused" in r else "NONE")
+            bad += mark == "NONE"
+            print(f"{mark[:60]:60} | {r['line'][:110]}")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

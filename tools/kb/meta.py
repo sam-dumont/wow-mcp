@@ -553,12 +553,20 @@ def collect(state: dict, fetch, today: str | None = None, *, staff_only: bool = 
     meta = state["meta"]
     items, notes = [], []
     allow = kbschema.load_allow(KB / "sources.json")
+    # A thread the watch follows (data/kb/watch.json `official`, staff threads included) is the official
+    # pass's, read line by line (tools/kb/refresh.py, tools/kb/coverage.py): its posts aren't read twice.
+    watched = {m.group(1) for p in state.get("official") or []
+               for m in [re.search(r"/t/(?:[^/]+/)?(\d+)(?:\.json)?$", str(p.get("url") or ""))] if m}
     for feed in meta["feeds"]:
         if staff_only and feed["kind"] not in STAFF_KINDS:
             continue
         got, note = (rss_items(feed, fetch) if feed["kind"] == "rss" else
                      blue_post_items(feed, fetch, today) if feed["kind"] == "blue-posts" else
                      blue_items(feed, fetch, today))
+        if feed["kind"] in STAFF_KINDS:
+            got = [it for it in got
+                   if (m := re.search(r"/t/(?:[^/]+/)?(\d+)/\d+$", it.get("url") or "")) is None
+                   or m.group(1) not in watched]
         for it in got:
             if it.get("author") == BLUE_AUTHOR:
                 kbschema.add_staff_posts(allow, [it["url"]])

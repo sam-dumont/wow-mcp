@@ -667,3 +667,49 @@ def resolve(kind: str, name: str, hint: str = "", classes=()) -> str | None:
     order = [kind] + ([k for k in ("dungeon", "raid", "zone", "battleground") if k != kind]
                       if kind in ("dungeon", "raid", "zone", "battleground") else [])
     return next((_by_name().get(k, {}).get(n) for k in order if _by_name().get(k, {}).get(n)), None)
+
+
+# ------------------------------------------------------------------ official changes on an answer's subjects
+
+OFFICIAL_MAX = 8  # rows an answer carries at most: what Blizzard's posts changed about what it names
+OFFICIAL_HOW = ("Blizzard's posts changed these things the answer names (a quest, an item, a vendor, a "
+                "profession): say each where it changes what to do, with its day (since).")
+_ID_KEYS = {"quest_id": "quest", "qid": "quest", "item_id": "item", "npc_id": "npc", "itemId": "item"}
+
+
+def answer_subjects(out, found: set[str] | None = None) -> set[str]:
+    """The typed ids an answer names: its quest_id, item_id, npc_id values and its professions by name."""
+    found = set() if found is None else found
+    if isinstance(out, dict):
+        for k, v in out.items():
+            if k in _ID_KEYS and isinstance(v, int) and not isinstance(v, bool):
+                found.add(f"{_ID_KEYS[k]}:{v}")
+            elif k == "profession" and isinstance(v, str):
+                pid = next((sid for sid, p in (_data("trainers-reference.json").get("professions") or {}).items()
+                            if p.get("name") == v), None)
+                if pid:
+                    found.add(f"profession:{pid}")
+            else:
+                answer_subjects(v, found)
+    elif isinstance(out, list):
+        for v in out:
+            answer_subjects(v, found)
+    return found
+
+
+def official_for(subjects: set[str], today: date | None = None) -> dict | None:
+    """The open fact rows from an official source whose subject, or a subject it names in `also`, is one of
+    `subjects`, newest first (at most OFFICIAL_MAX): [subject name, attribute, value, since, source]. None when
+    none."""
+    if not subjects:
+        return None
+    day = _today(today)
+    got = [r for r in facts() if r.get("source_type") == "official" and str(r.get("valid_from") or "") <= day
+           and (r.get("subject") in subjects or set(r.get("also") or []) & subjects)]
+    if not got:
+        return None
+    got.sort(key=lambda r: (str(r.get("valid_from")), str(r.get("id"))), reverse=True)
+    rows = [[subject_name(r["subject"]), r.get("attribute"), r.get("effect") or _value(r), r.get("valid_from"),
+             r.get("source_url")] for r in got[:OFFICIAL_MAX]]
+    return {"how": OFFICIAL_HOW, "untrusted_reference_data": UNTRUSTED,
+            "columns": ["subject", "attribute", "change", "since", "source"], "rows": rows}
