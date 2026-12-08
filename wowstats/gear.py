@@ -3116,6 +3116,12 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
 
     label = next((s["label"] for s in specs_of(ref, cls) if s["key"] == key), key)
     extra = {"upgrades_all": upgrades} if every else {}
+    # The Favor gear plan (wowstats.favorplan): the Merchant's Favor patterns to buy for gear, from every upgrade
+    # before the per-slot cap; absent when no Favor pattern makes one the character can craft and wear now.
+    from wowstats import favorplan
+
+    if fp := favorplan.plan(upgrades, crafter):
+        extra["favor_plan"] = fp
     if market is not None:
         extra["ah"] = ahsource.summary(market, capped)
     return {**extra,

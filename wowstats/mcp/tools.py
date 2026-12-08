@@ -1866,6 +1866,35 @@ def _favor_buy(ctx: Ctx, char: str) -> dict | None:
     return cp.kept(("favor_buy", date.today().isoformat()), make) if cp else make()
 
 
+def favor_plan(ctx: Ctx, char: str) -> dict | None:
+    """The Favor gear plan's brief (wowstats.favorplan, computed in the gear advice): the Favor patterns to buy
+    for gear and the ways to their Favor and standing, kept in the character's copy for the day (read once per
+    build, not per call). None without a sheet or without a Favor pattern that makes an upgrade now."""
+    from datetime import date
+
+    from wowstats import favorplan
+    from wowstats.views import gear_args
+
+    def make() -> dict | None:
+        g = _gear_inputs(ctx, char)
+        if g["early"]:
+            return None
+        try:
+            a = gearmod.advise(gearmod.reference(), g["sheet"], **gear_args(g))
+        except gearmod.GearError:
+            return None
+        return favorplan.brief(a.get("favor_plan"))
+
+    cp = copy_of(ctx, char)
+    return cp.kept(("favor_plan", date.today().isoformat()), make) if cp else make()
+
+
+FAVOR_PLAN_NOTE = (" favor_plan: the Merchant's Favor patterns to buy for gear, one a slot, in order (code computed "
+                   "it): give its steps as they are, then gold_only (every crate bought on the auction house or "
+                   "from a vendor, its days the standing's) against free_route (the first crate, what is held, "
+                   "the rest gathered, time not measured); name what each line has no price for.")
+
+
 def t_next_moves(ctx: Ctx, args: dict) -> dict:
     char, ov = _overview(ctx, args)
     nm = ov["next_moves"]
@@ -1877,7 +1906,9 @@ def t_next_moves(ctx: Ctx, args: dict) -> dict:
             **({"pace_verdict_why": ov["on_track"].get("verdict_why")} if not ov["on_track"].get("verdict") else {}),
             "checked": nm["checks"], "not_possible_yet": nm["not_possible_yet"],
             **({"favor_buy": fb} if (fb := _favor_buy(ctx, char)) else {}),
-            "note": "Each point says what it was computed from. favor_buy: the Merchant's Favor offers for a "
+            **({"favor_plan": fp} if (fp := favor_plan(ctx, char)) else {}),
+            "note": ("" if not fp else FAVOR_PLAN_NOTE.strip() + " ")
+                    + "Each point says what it was computed from. favor_buy: the Merchant's Favor offers for a "
                     "profession the character has, Favor's gold price, the crate to fill and the way to the "
                     "camp's standing (standing.path); quote its lines as is, with what each line has no price for. "
                     "Gear gains use our levelling weights below 60, "
@@ -2127,7 +2158,8 @@ TOOLS: tuple[Tool, ...] = (
          "Answers 'besides following Polestar, what should I do now?': upgrades in reach (\"70% → 91% on "
          "your chest\", where to get them), dungeons at the character's level with upgrades, "
          "profession trainer visits due, rested XP, time to the next level, the route pace and its verdict "
-         "(pace_verdict). Each point names its data; lists checks the data can't support yet.",
+         "(pace_verdict), the Favor gear plan (favor_plan). Each point names its data; lists checks the data "
+         "can't support yet.",
          schema({"char": CHAR}), t_next_moves),
     Tool("sanity_check", "Anything stupid?",
          "Answers 'is there anything stupid I'm doing?': death clusters by zone, creature and level gap (the "

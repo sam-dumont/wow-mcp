@@ -976,6 +976,77 @@ function renderProfessions(d) {
       : h('p', { class: 'empty', text: 'No professions saved for this character yet.' }));
 }
 
+// The Favor gear plan (wowstats/favorplan.py, in the gear advice): the
+// Merchant's Favor patterns to buy for gear, a bar for the standing and one
+// for the Favor, the two ways to pay, then the steps in order. Owner,
+// 2026-12-08: "I can craft a lot of BiS using the merchant favor".
+function favorDays(w) {
+  if (!w || !w.rep) return null;
+  if (w.source === 'measured') return `${w.hand_ins} writs`;
+  if (!w.days_fast) return 'days unknown';
+  return w.days_fast === w.days_slow ? `${w.days_fast} days` : `${w.days_fast}–${w.days_slow} days`;
+}
+
+function favorBar(label, now, max, ticks, right) {
+  const pct = (v) => Math.max(0, Math.min(100, max ? v / max * 100 : 0));
+  return h('div', { class: 'fp-bar' },
+    h('span', { class: 'fp-l', text: label }), h('span', { class: 'fp-r', text: right }),
+    h('span', { class: 'fp-track', role: 'img', 'aria-label': `${label}: ${right}` },
+      h('i', { class: 'fp-fill', 'width%': pct(now) }),
+      ticks.map((t) => h('b', { class: 'fp-tick', 'left%': pct(t.at), title: t.title }))),
+    h('span', { class: 'fp-marks' }, ticks.map((t) => h('small', { 'left%': pct(t.at), text: t.label }))));
+}
+
+function renderFavorPlan(a) {
+  const box = $('#favor-plan');
+  if (!box) return;
+  const p = a && a.available && a.favor_plan;
+  box.hidden = !p;
+  if (!p) { box.replaceChildren(); return; }
+  const days = favorDays(p.writs);
+  const top = p.milestones.length ? p.milestones[p.milestones.length - 1] : null;
+  const repMax = top ? top.rep_at : 0;
+  const short = (x) => (x.standing_words || '').replace(' (the vendor shows which)', '').replace(' (from its price tier)', '').replace(' or ', '/');
+  const bars = [
+    top ? favorBar('Reputation', p.rep_now, repMax, p.milestones.map((m) => ({ at: m.rep_at, label: m.standing, title: `${m.standing} at ${fmtNum(m.rep_at)}` })),
+      `${fmtNum(p.rep_now)} / ${fmtNum(repMax)}${p.rep_recorded ? '' : ' (not recorded)'}`) : null,
+    favorBar('Favor', 0, p.favor_total, p.picks.map((x) => ({ at: x.favor_cumulative, label: x.item, title: `${x.pattern}: ${x.favor} Favor` })),
+      `0 / ${fmtNum(p.favor_total)}`),
+  ];
+  const r = p.routes;
+  const tile = (head, big, small, list) => h('div', { class: 'fp-route' }, h('span', { class: 'fp-rh', text: head }),
+    h('b', { text: big }), h('small', { text: small }), list && list.length ? h('small', { class: 'fp-buy', text: list.join(' · ') }) : null);
+  const only = r.gold_only;
+  const routes = h('div', { class: 'fp-routes' },
+    tile('All bought', priceText(only.copper), [`${plural(only.crates, 'crate')}`, days,
+      only.short_favor ? `${only.short_favor} Favor short` : null].filter(Boolean).join(' · '),
+    only.fills.map((f) => `${fmtNum(f.buy)} ${f.material} (${f.price_from === 'vendor' ? 'vendor' : 'AH'})`)),
+    tile('Free', '0g', [r.free.gather_favor ? `gather for ${r.free.gather_favor} Favor` : 'what you hold covers it', days]
+      .filter(Boolean).join(' · ')));
+  const steps = [];
+  const fc = p.first_crate;
+  if (!fc.done && (fc.rep || fc.favor)) {
+    const f = fc.fill;
+    steps.push([`First crate${f ? `: ${f.per_crate} ${f.material}${f.held ? ' (held)' : ` (${priceText(f.copper)})`}` : ''}`,
+      `+${fmtNum(fc.rep)} rep, +${fc.favor} Favor`]);
+  }
+  for (const c of p.held_crates) steps.push([`${c.count} × ${c.crate.replace('Waylaid Crate: ', '')} crate: ${fmtNum(c.count * c.per_crate)} ${c.material} (held)`, `+${c.favor} Favor`]);
+  for (const f of r.gold.fills) steps.push([`Buy ${fmtNum(f.buy)} ${f.material} (${priceText(f.copper)}), ${f.count} × ${f.crate.replace('Waylaid Crate: ', '')} crate`, `+${f.favor} Favor`]);
+  if (p.writs && p.writs.rep) steps.push([`Craftsman's Writs, one of each a day (${days})`, `+${fmtNum(p.writs.rep)} rep → ${p.standing_needed}`]);
+  for (const x of p.picks) {
+    const mats = [x.materials_copper ? `materials ${priceText(x.materials_copper)}` : null,
+      x.unpriced.length ? `${x.unpriced.length} without a price` : null].filter(Boolean).join(' · ');
+    steps.push([h('span', {}, `${short(x)}: ${x.pattern.replace(/^(Pattern|Formula|Plans|Schematic|Recipe|Design): /, '')} pattern, ${x.favor} Favor → `,
+      wh('item', x.item_id, x.item)), `+${x.gain} ${x.slot.toLowerCase()}`, mats, x.unpriced.join(', ')]);
+  }
+  fill(box, h('h2', { class: 'rule-title', text: 'Favor gear plan' }),
+    h('p', { class: 'sub', text: `${plural(p.picks.length, 'pattern')} · ${fmtNum(p.favor_total)} Favor · ${p.standing_needed || 'no standing'} with ${p.camp.name}` }),
+    h('div', { class: 'fp-bars' }, bars), routes,
+    h('ol', { class: 'fp-steps' }, steps.map(([what, gain, sub, why], i) => h('li', {},
+      h('span', { class: 'fp-n', text: String(i + 1), 'aria-hidden': 'true' }), h('span', { class: 'fp-what' }, what), h('span', { class: 'fp-gain', text: gain }),
+      sub ? h('small', { text: sub, title: why || null }) : null))));
+}
+
 function renderTrackedUpgrades(d) {
   const box = $('#tracked-upgrades');
   if (!box) return;
@@ -2279,6 +2350,7 @@ function srcShort(sr) {
   return sr.kind || '';
 }
 function renderAdvice(a) {
+  renderFavorPlan(a);
   const box = $('#advice');
   if (!box) return;
   state.advice = a;
@@ -5859,7 +5931,7 @@ function selectChar(name) {
   for (const el of document.querySelectorAll('#gear, #talents, #classguide, #meta, #analysis, #nudgebox, #askbox, #planbox, #loot')) {
     el.hidden = true;
   }
-  for (const el of document.querySelectorAll('#main .body, #leveling .body, #analysis .body, #journal-list, #planout, #foot-status, #advice, #prices, #market, #professions, #tracked-upgrades, #progress-evidence, #combat-evidence, #economy-evidence, #sessionmoves, #route-current')) el.replaceChildren();
+  for (const el of document.querySelectorAll('#main .body, #leveling .body, #analysis .body, #journal-list, #planout, #foot-status, #advice, #prices, #market, #professions, #tracked-upgrades, #progress-evidence, #combat-evidence, #economy-evidence, #favor-plan, #sessionmoves, #route-current')) el.replaceChildren();
   if ($('#ovnews')) $('#ovnews').replaceChildren();
   for (const el of document.querySelectorAll('#hero, #ovtop, #timeline, #journal-lede')) {
     fill(el, h('span', { class: 'loading', text: `Reading the logs for ${name.split('-')[0]}` }));

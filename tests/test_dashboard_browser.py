@@ -491,6 +491,13 @@ def test_public_overview_uses_the_published_character_only(dashboards, browser):
         assert {path.rsplit("/data/", 1)[1] for path in data} == {"config.json", "chars.json", f"char/{D.CHAR}.json"}
 
 
+def check_favor_plan(plan):
+    assert plan.is_visible() and plan.locator(".fp-track").count() == 2
+    assert plan.locator(".fp-route").count() == 2
+    assert plan.locator(".fp-steps li").first.inner_text().startswith("1")
+    assert "Netherpearl Shoulders" in plan.inner_text()
+
+
 @pytest.mark.parametrize("tier", ["owner", "friends"])
 def test_economy_uses_the_recorded_purse(dashboards, browser, tier):
     with browser.new_context() as ctx:
@@ -506,6 +513,14 @@ def test_economy_uses_the_recorded_purse(dashboards, browser, tier):
         assert activity.get_by_text("Reward received", exact=True).first.count()
         assert "no receipts" in activity.inner_text()
         show(page, "overview", category="professions")
+        # The Favor gear plan above the list (wowstats.favorplan): the demo's Tailoring 195 and Enchanting 221
+        # open Netherpearl Shoulders (60 Favor) and the Radiant Staff (120): two bars, two ways, the steps. The
+        # owner's alone: it reads the bags, the bank and the gold, which the friends' view leaves out (redact).
+        plan = page.locator("#favor-plan")
+        if tier == "friends":
+            assert plan.is_hidden()
+        else:
+            check_favor_plan(plan)
         tailor = page.locator("#professions .prof").filter(has=page.get_by_text("Tailoring", exact=True))
         assert "Guide to skill" in tailor.inner_text()
         book = tailor.locator("details")
