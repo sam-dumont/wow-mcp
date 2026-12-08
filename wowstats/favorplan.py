@@ -12,7 +12,7 @@ character's bags, bank and auction house scans (wowstats.crafting.Who).
    setup's), two finger or trinket slots one slot each name.
 2. Order: by the standing each pattern asks (the milestones), then gain per Favor. A price tier that asks either of
    two standings is planned at the lower one, said "the vendor shows which".
-3. Earning: the standing from the first Waylaid Crate (once) and Craftsman's Writs (each specific writ once a day,
+3. Earning: the standing from the first Waylaid Crate (once) and Craftsman's Writs (each writ once every 12 hours,
    different writs the same day: a count of writs and their gold, never days; a measured hand-in overrides the
    rule); the Favor from the first crate, crates filled from what is held, then crates filled
    from materials bought on the auction house, cheapest per Favor first, never more units than the newest scan
@@ -270,7 +270,7 @@ def writ_offers(who: crafting.Who) -> list[dict]:
 
 
 def _writs(rep: int, who: crafting.Who, camp_id: int) -> dict | None:
-    """The writs the reputation left asks: a count (each specific writ once a day, different writs the same day:
+    """The writs the reputation left asks: a count (each writ once every 12 hours, different writs the same day:
     no daily cap in the rules, so no days), what the cheapest that many cost on the house (writ + item), and the
     travel nothing measures (each writ turns in at its own NPC)."""
     if rep <= 0:
@@ -437,7 +437,7 @@ def _count(w: dict | None) -> int | None:
 
 def writs_text(p: dict) -> str:
     """'5-14 writs to Friendly · +80 if Radiant Staff needs Honored (75-200 rep each by rank; ...)': a count and
-    its gold, never days (each specific writ once a day, different writs the same day)."""
+    its gold, never days (each writ once every 12 hours, different writs the same day)."""
     w = p.get("writs")
     if not w or not w.get("rep"):
         return f"{p['standing_needed']} reached"

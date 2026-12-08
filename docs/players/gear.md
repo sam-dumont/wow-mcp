@@ -95,7 +95,7 @@ and the Radiant Staff (120 Favor).
 - **The steps, in order**: the first crate, the crates you can fill now, what to buy, the
   Craftsman's Writs to the standing, then each pattern with its materials priced. A material with
   no price is named.
-- **Writs are a count, not days.** Each writ can be done once a day, but different writs the same
+- **Writs are a count, not days.** Each writ can be done once every 12 hours, and different writs the same
   day, so Friendly can be one evening. The plan says how many writs the rep left takes (a range:
   75 to 200 rep each by rank, and a writ's rank isn't in the data) and what the cheapest that many
   cost on your auction house, writ plus its item. Each writ turns in at its own NPC, often on

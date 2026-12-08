@@ -1031,7 +1031,7 @@ function renderFavorPlan(a) {
   }
   for (const c of p.held_crates) steps.push([`${c.count} × ${c.crate.replace('Waylaid Crate: ', '')} crate: ${fmtNum(c.count * c.per_crate)} ${c.material} (held)`, `+${c.favor} Favor`]);
   for (const f of r.gold.fills) steps.push([`Buy ${fmtNum(f.buy)} ${f.material} (${priceText(f.copper)}), ${f.count} × ${f.crate.replace('Waylaid Crate: ', '')} crate`, `+${f.favor} Favor`]);
-  // The writs (favorplan.py _writs): each specific writ once a day, different writs the same day (owner,
+  // The writs (favorplan.py _writs): each specific writ once every 12 hours, different writs the same day (owner,
   // measured in game 2026-12-08), so a count and its gold, never days. A writ's rank isn't in the data: a range.
   const w = p.writs;
   if (w && w.rep && w.count != null) {

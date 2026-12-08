@@ -78,7 +78,7 @@ def test_the_tool_brief_stays_within_its_budget():
 
 
 def test_the_writs_are_a_count_and_their_gold_never_days_and_missing_prices_are_named():
-    """Owner, measured in game 2026-12-08: each specific writ once a day, many different writs the same day, so
+    """Owner, measured in game 2026-12-08: each specific writ once every 12 hours, many different writs the same day, so
     the standing is a count of writs, their gold (writ + item on the house) and travel, never days. A writ's
     rank isn't in the data: the count is a range. And "no price: A, B…" in place of a count."""
     p = favorplan.plan([UPS[0], UPS[3]], who())

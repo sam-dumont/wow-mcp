@@ -340,7 +340,7 @@ def rep_ways(who, faction_id: int) -> list[dict]:
                      "crate": best, "gold_copper": (best or {}).get("fill", {}).get("buy_copper") if best else None,
                      **_cite(first)})
     for rank, rep in (writ.get("by_rank") or {}).items():
-        ways.append({"way": f"{rank} Craftsman's Writ", "rep": rep, "per_day_each": writ.get("per_day_each"),
+        ways.append({"way": f"{rank} Craftsman's Writ", "rep": rep, "repeat_hours": writ.get("repeat_hours"),
                      "daily_cap": writ.get("daily_cap"),
                      "gold_copper": None, "gold_why": "the writ's crafted item: varies by writ", **_cite(writ)})
     if receipt.get("rep"):
@@ -393,7 +393,7 @@ def path(who, faction_id: int, chk: dict) -> dict:
         if left and writs:
             plan.append(f"{'then ' if first else ''}{left:,} rep from Craftsman's Writs: " + " or ".join(
                 f"{math.ceil(left / w['rep'])} {w['way'].split()[0]} ({w['rep']})" for w in writs)
-                + ", each writ once a day, different writs the same day")
+                + ", each writ every 12 hours, different writs the same day")
         head = (f"{target} from 0 reputation ({togo:,} rep; your standing isn't recorded, so counted from the "
                 f"start of Neutral)" if from_zero else f"{target or 'next standing'} ({togo:,} rep to go)")
         steps.append(f"{head}: " + "; ".join(plan))

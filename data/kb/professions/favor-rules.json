@@ -59,9 +59,9 @@
       ]
     },
     "rep_per_writ": {
-      "what": "Reputation a Craftsman's Writ gives by its rank. Each specific writ order once a day; different writs the same day, with no daily cap across them (measured in game by the owner, 2026-12-08), so the standing costs gold (the writ and its item) and travel (each writ turns in at its own NPC), not days. A writ's rank isn't in the client's or ForeverDB's data. A measured value (the character's own hand-ins) overrides the amounts.",
+      "what": "Reputation a Craftsman's Writ gives by its rank. Each specific writ order once every 12 hours, as the game shows on the writ; different writs the same day, with no cap across them (seen in game by the owner, 2026-12-08), so the standing costs gold (the writ and its item) and travel (each writ turns in at its own NPC), not days. A writ's rank isn't in the client's or ForeverDB's data. A measured value (the character's own hand-ins) overrides the amounts.",
       "by_rank": {"Journeyman": 75, "Expert": 125, "Artisan": 200},
-      "per_day_each": 1,
+      "repeat_hours": 12,
       "daily_cap": null,
       "checked": "2026-12-08",
       "sources": [
