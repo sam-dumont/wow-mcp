@@ -1533,10 +1533,11 @@ def _gear_item(u: dict | None, up: dict | None = None) -> dict | None:
     return out
 
 
-# A slot row past the gear answer's `limit`: what it stands at and its best item now, in a line. The 17
+# A slot row past the gear answer's `limit`: what it stands at, how the worn item fits (an off-spec item is a
+# slot to fix) and its best item now, in a line. The 17
 # slots in full were 50 KB of a 73 KB answer at limit 5 (2026-12-08), each item a whole record.
 SLIM_ITEM = ("item", "item_id", "gain_points", "gain_share_of_gear_pct", "line", "negligible")
-SLOT_COMPACT = ("slot", "worn", "worn_type", "worn_standing", "worn_tier", "negligible", "negligible_why")
+SLOT_COMPACT = ("slot", "worn", "worn_type", "worn_standing", "worn_tier", "worn_fit", "negligible", "negligible_why")
 SLOT_ITEMS = ("best_now", "next_within_3_levels", "bis")
 # Of an upgrade on sale that next_upgrades lists whole: what it is, its line and the auction house's price.
 BUY_KEEP = ("item", "item_id", "slot", "level", "gain_points", "gain_share_of_gear_pct", "line", "bis_pct",

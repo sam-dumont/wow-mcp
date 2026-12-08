@@ -110,6 +110,8 @@ def test_gear_lists_the_limit_in_full_and_the_other_slots_in_a_line(lab):  # noq
     full = [s for s in g["slots"] if s.get("detail") != "compact"]
     assert 0 < len(full) <= 3 and len(g["slots"]) > len(full)
     for s in g["slots"]:
+        if s.get("detail") == "compact":
+            assert "worn_fit" in s  # an off-spec worn item is said on every slot (eval off_spec_weapon)
         if s.get("detail") == "compact" and s.get("best_now"):
             assert set(s["best_now"]) <= set(tools.SLIM_ITEM)
             assert s["best_now"]["line"]
