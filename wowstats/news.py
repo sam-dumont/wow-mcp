@@ -464,14 +464,16 @@ def prep_gaps(char: dict, spec=None, today: date | None = None, n: int = 3) -> l
                    "title": f"Before {e['name']} ({e['when']}): {p.get('what') or p.get('kind')}"}
             texts = [t for t in (statement_text(sid) for sid in p.get("statements") or []) if t]
             blockers = []
-            if need and w["level"] < need:
-                blockers.append(f"level {need} (you are {w['level']})")
             q = forever.quest(p["quest_id"]) if p.get("quest_id") else None
+            # A quest's own minimum is the level that blocks it, never the
+            # event's (#662: the Onyxia chain starts in the 40s, not at 60).
+            if not q and need and w["level"] < need:
+                blockers.append(f"level {need} (you are {w['level']})")
             if q:
                 gap["quest"] = {"name": q["name"], "url": wowhead_url("quest", int(p["quest_id"])),
                                 "zone": q.get("zone")}
                 if q.get("min_level") and w["level"] < q["min_level"]:
-                    blockers.append(f"level {q['min_level']} for its first quest")
+                    blockers.append(f"level {q['min_level']} for its first quest (you are {w['level']})")
                 # The giver's place when the KB names it: a quest's zone is
                 # where the game files it (Blood and Thunder: Blackrock
                 # Spire), not where it is picked up (Kargath, Badlands).

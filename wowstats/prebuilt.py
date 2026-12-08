@@ -210,6 +210,27 @@ def kind_of(key: str) -> str:
     return key.split(":", 2)[1] if key.startswith("api:") else key.split(":", 1)[0]
 
 
+def char_of(key: str) -> str:
+    """The character a CHOICE answer is for (missing.norm), "" for one of
+    the account's own (an MCP read with no character): overview:<name>,
+    mcp:<who>:<tool>:<name> (the who part is JSON, the name is last)."""
+    from wowstats import missing
+
+    kind = kind_of(key)
+    return missing.norm(key.rsplit(":", 1)[1] if kind == "mcp" else key.split(":", 1)[1] if ":" in key else "")
+
+
+def _inputs_parts(inputs: str | None) -> tuple[str, str, dict]:
+    """A stamp's state-folder digest (Prebuilt.inputs_now) as (the facts'
+    files, the rest, {character: its plans' digest})."""
+    a, b, c = ((inputs or "").split(".", 2) + ["", "", ""])[:3]
+    try:
+        per = json.loads(c) if c else {}
+    except ValueError:
+        per = {}
+    return a, b, per if isinstance(per, dict) else {}
+
+
 # The stages a build makes whole, in order (ui.App.page_answers): every
 # character's first tab; every tab under the saved choices; then every
 # other gear spec, mode and PvP toggle, news week and level snapshot.
@@ -368,6 +389,7 @@ class Prebuilt:
         self._read = False  # the set on disk was looked for (load)
         self.until = math.inf  # the next instant a moving window drops a row the set counted (timebounds)
         self.inputs: str | None = None  # inputs() when the set was built
+        self._plans_seen: tuple | None = None  # ((size, mtime), digests): plans.json's last read (_plans_digest)
         self.hide = ""  # hide_now() when the set was built
         self._cold = False  # read back from disk, this process' copy of the events not made yet
         # None: as the process (BUILDER); a test or a script sets it.
@@ -453,12 +475,40 @@ class Prebuilt:
                     h.update(f"{f.relative_to(root)}:{st.st_size}:{st.st_mtime_ns}\n".encode())
             return h.hexdigest()[:16]
 
-        # Two parts: what the analysis' facts read (the gear modes and PvP
-        # toggles: FACT_INPUTS), then the rest. A kept analysis written
-        # (every finding a run accepts) shapes the answers that show findings,
-        # never the facts they are judged on.
+        # Three parts: what the analysis' facts read (the gear modes and PvP
+        # toggles: FACT_INPUTS), the rest, then each character's plans. A kept
+        # analysis written (every finding a run accepts) shapes the answers
+        # that show findings, never the facts they are judged on. A plan is
+        # one character's: it makes that character's answers stale, never
+        # every character's (#652: one plan_session put all of them behind a
+        # 3-minute rebuild).
         return (digest([root / f for f in FACT_INPUTS]) + "."
-                + digest([root / "plans.json", root / "analysis.json", *sorted(root.glob("chars/*/analysis.json"))]))
+                + digest([root / "analysis.json", *sorted(root.glob("chars/*/analysis.json"))]) + "."
+                + json.dumps(self._plans_digest(root / "plans.json"), sort_keys=True, separators=(",", ":")))
+
+    def _plans_digest(self, f: Path) -> dict[str, str]:
+        """{character: a digest of its kept plans} from plans.json, read
+        again only when the file's size or time moved (every request reads
+        the stamp)."""
+        from wowstats import missing
+
+        try:
+            st = f.stat()
+        except OSError:
+            return {}
+        sig = (st.st_size, st.st_mtime_ns)
+        if self._plans_seen is not None and self._plans_seen[0] == sig:
+            return self._plans_seen[1]
+        try:
+            plans = json.loads(f.read_text(encoding="utf-8")).get("plans") or {}
+        except (OSError, ValueError, AttributeError):
+            plans = {}
+        out = {}
+        if isinstance(plans, dict):
+            for char, kept in plans.items():
+                out[missing.norm(char)] = hashlib.sha256(json.dumps(kept, sort_keys=True).encode()).hexdigest()[:16]
+        self._plans_seen = (sig, out)
+        return out
 
     def hide_now(self) -> str:
         """The names the view hides (the public view's page settings), as a
@@ -490,9 +540,19 @@ class Prebuilt:
             if (inputs or "").split(".")[0] != (now[1] or "").split(".")[0]:
                 return "changed"
             return None
-        if (inputs != now[1] or self.dirty) and (key is None or kind_of(key) in CHOICE):
-            return "changed"  # dirty: a choice changed() since the last build started, file or not
-        return None
+        if key is not None and kind_of(key) not in CHOICE:
+            return None
+        if self.dirty:
+            return "changed"  # a choice changed() since the last build started, file or not
+        if inputs == now[1]:
+            return None
+        was, is_ = _inputs_parts(inputs), _inputs_parts(now[1])
+        if was[:2] != is_[:2]:
+            return "changed"
+        char = char_of(key) if key is not None else ""
+        if not char:  # the page as a whole, or an answer of the account's own: any character's plan
+            return "changed" if was[2] != is_[2] else None
+        return "changed" if was[2].get(char) != is_[2].get(char) else None
 
     def load(self) -> None:
         """The set the last build wrote, once per App, when it is still good
@@ -588,7 +648,9 @@ class Prebuilt:
         The analysis' facts (`key` of kind "facts") are no page answer: the
         set in hand serves them while their own stamp holds (the same data,
         the same gear choices), whatever else a kept analysis or a plan
-        made stale meanwhile."""
+        made stale meanwhile. A build after a plan starts with every answer
+        the plan leaves good (_check's carry, #652): another character's
+        answers are in it from its first moment."""
         whole = None if key is None or kind_of(key) != "facts" else key
         if self.answers is not None and not self.replacing and self._stale(self.stamp, whole, now) is None:
             return self.answers, self.stamp, False
@@ -732,7 +794,12 @@ class Prebuilt:
         """Something the answers read besides the events changed (a plan was
         made, a gear choice saved): the answers it shapes are no longer
         served (their stamp says so: get), and the builder runs now.
-        `prefix` is kept for the callers; the stamp decides."""
+        "plan:" (a plan saved): the plans file's own digest says whose
+        answers it shapes (inputs_now), so only the builder is woken; any
+        other change makes every answer a choice shapes wait (dirty)."""
+        if prefix == "plan:":
+            WAKE.set()
+            return
         self.dirty = True
         if self.answers is not None:
             self.save()  # a restart before the rebuild never serves what it shapes
@@ -787,6 +854,13 @@ class Prebuilt:
                 return None
             t0 = time.monotonic()
             stamp = (gen, inputs, hide)
+            # Only the state files moved (a plan, a kept analysis): the build
+            # starts with every answer of the set in hand they leave good, and
+            # works out the others alone (#652: a plan is one character's
+            # answers, not 3 minutes of everyone's). Anything else due with it
+            # (the day, a window's edge, the market) builds it all.
+            carry = (why == "changed" and not self.dirty and hide == self.hide and self.answers is not None
+                     and not self.error and not any(due[r] for r in ("daily rebuild", "window", "market")))
             self.dirty = False
             # Which parts of the mark moved, by name: the build's log line says it.
             parts = moved(self.mark, mark, gen != self.gen) if why == "new data" else []
@@ -803,7 +877,12 @@ class Prebuilt:
                 elif why == "retry":
                     self.answers = deduplicated(self.app.page_answers(retry=self.failed, keep=self.answers))
                 else:
-                    self.build = Build(stamp, BUILD_LINE.get(why, "changed"), why)  # one assignment: a new record
+                    b = Build(stamp, BUILD_LINE.get(why, "changed"), why)
+                    if carry:
+                        b.answers.update({k: v for k, v in self.answers.items()
+                                          if self._stale(self.stamp, k, stamp) is None})
+                    self.build = b  # one assignment: a new record
+                    until = self.until if carry else math.inf  # a kept answer's window edge stays
                     with timebounds.windows() as edge:
                         answers = self.app.page_answers()
                     if gen != self.app.generation():
@@ -815,7 +894,7 @@ class Prebuilt:
                     self.build = None  # the set is in: served from here
                     # The next UTC day too: news' coming-up days and the other
                     # dated parts (data_mark carries the day).
-                    self.until = min(edge[0], (now // 86400 + 1) * 86400)
+                    self.until = min(edge[0], until, (now // 86400 + 1) * 86400)
             except Superseded:
                 self.build, self.replacing, self.error = None, None, None
                 WAKE.set()

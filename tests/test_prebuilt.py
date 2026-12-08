@@ -284,17 +284,6 @@ def test_before_the_first_build_answers_are_worked_out_when_asked(full, run_app)
     assert store.reads  # read now, as before
 
 
-def test_a_new_plan_drops_the_plan_answer_and_rebuilds(full):
-    app, _ = full
-    app.prebuilt.check(now=1000.0)
-    assert f"plan:{CHAR}" in app.prebuilt.answers
-    app.prebuilt.changed("plan:")
-    assert prebuilt.WAKE.is_set()
-    assert app.prebuilt.get(f"plan:{CHAR}") is None  # built from the old choice: not served
-    assert app.prebuilt.check(now=1001.0) == "changed"
-    assert app.prebuilt.get(f"plan:{CHAR}") is not None
-
-
 def test_the_public_view_builds_its_own_answers_only(run_app):
     store = CountingStore()
     app = ui.App({"VIEW": "public", "BIND": "127.0.0.1", "MODEL3D": "off"}, store=store)

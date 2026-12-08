@@ -46,6 +46,13 @@ def test_the_reference_has_every_class():
             assert all((r.get("from") == "client") == (r.get("classic_copper") is None) for r in rows), c
 
 
+def test_ranks_are_the_clients():
+    """#666: Forever renumbered some ranks; the client's Spell NameSubtext
+    says Ferocious Bite 22827 is Rank 3 (22568 Rank 2), not Classic's 2."""
+    rows = {r["id"]: r for lv in cg.reference()["classes"]["DRUID"]["spells"].values() for r in lv}
+    assert (rows[22568]["rank"], rows[22827]["rank"]) == (2, 3)
+
+
 @pytest.mark.parametrize("cls", cg.CLASSES)
 def test_every_class_has_a_playable_sourced_path(cls):
     p = cg.path(cls)

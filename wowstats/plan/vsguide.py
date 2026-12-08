@@ -12,6 +12,10 @@ early but ideal around 20"):
   not the door: answers say "Group Finder from X", never "opens at X" or
   "not open" under it, and a run of the character's under it says the
   door is open (Uldaman: Group Finder 41, a run at 39);
+- `door`: the level the door lets a character in from, ForeverDB's "Enter
+  from level N" (the knowledge base's dungeon.door_levels, by the instance
+  Map id): Zul'Farrak's door is 39, its Group Finder 44 (#663). None for a
+  dungeon no source gives one for;
 - `levels`: the recommended range, the knowledge base's one for Forever's
   new dungeons (labelled from its own sources: official or client data),
   else the Group Finder's minimum to its suggested maximum;
@@ -79,6 +83,18 @@ def can_enter(area: dict) -> int:
 
 
 KB_RANGES = "dungeon.forever_new"
+DOOR_LEVELS = "dungeon.door_levels"
+
+
+def door(area: dict) -> int | None:
+    """The level the dungeon's door lets a character in from, where a source
+    gives one (ForeverDB's "Enter from level N", the KB's DOOR_LEVELS by
+    instance Map id; a wing has its dungeon's), else None: never the Group
+    Finder's minimum."""
+    from wowstats.analysis import kb
+
+    v = ((kb.static_rule(DOOR_LEVELS) or {}).get("value") or {}).get(str(area.get("map") or ""))
+    return int(v["enter_from"]) if isinstance(v, dict) and isinstance(v.get("enter_from"), int) else None
 
 
 def kb_range_label(name: str | None) -> dict:
@@ -126,9 +142,11 @@ def levels(area: dict, run_levels: list[int] | None = None) -> dict:
                                                                                      "guide")}
     if area.get("levels_from") == "kb":
         rec.update(kb_range_label(area.get("name")))
-    line = (f"Group Finder from {enter}, " if "can_enter" in area else "") + f"recommended {lv[0]}-{lv[1]}"
+    at = door(area)
+    line = ((f"door from {at} (ForeverDB), " if at is not None else "")
+            + (f"Group Finder from {enter}, " if "can_enter" in area else "") + f"recommended {lv[0]}-{lv[1]}")
     below = ran_below(area, run_levels)
-    if below is not None:
+    if below is not None and (at is None or below < at):
         line += f" (you ran it at {below}: the door is open below the Group Finder's level)"
     if i and i.get("codex"):
         go = {"from_level": from_level(area), "source": "polestar_codex",
@@ -143,6 +161,7 @@ def levels(area: dict, run_levels: list[int] | None = None) -> dict:
         go = None
         line += ", when players usually go: unknown (too few recorded)"
     return {"can_enter": enter, "can_enter_from": "group_finder" if "can_enter" in area else "recommended",
+            **({"door": at, "door_from": "foreverdb"} if at is not None else {}),
             **({"ran_below_at": below} if below is not None else {}),
             "recommended": rec, "ideal": go, "text": line}
 

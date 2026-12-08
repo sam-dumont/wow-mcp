@@ -204,6 +204,26 @@ def _ranks(lv: dict) -> None:
             r["rank"] = 0
 
 
+RANK = re.compile(r"^Rank (\d+)$")
+
+
+def client_ranks(by_class: dict, build: str) -> list[str]:
+    """Each spell's rank as the client names it (Spell.NameSubtext_lang,
+    "Rank 3"), over the trainer lists' Classic numbering: Forever shifted
+    some (Ferocious Bite 22827 is Rank 3 in the client, Rank 2 in the
+    sniffed list, #666). Returns what moved."""
+    sub = {r["ID"]: (r.get("NameSubtext_lang") or "").strip() for r in wago_rows("Spell", build)}
+    moved = []
+    for cls, lv in by_class.items():
+        for level, rows in lv.items():
+            for r in rows:
+                m = RANK.match(sub.get(str(r["id"]), ""))
+                if m and int(m[1]) != r["rank"]:
+                    moved.append(f"{cls} {level} {r['name']} {r['id']}: rank {r['rank']} -> {m[1]}")
+                    r["rank"] = int(m[1])
+    return moved
+
+
 def talent_names(cat: dict) -> dict[str, dict[str, dict]]:
     """{class: {talent name: {tree, max, row, col, spell, defs, icon, needs, gate}}} from
     the talent catalog; `needs` is the talent an arrow comes from (TraitEdge),
@@ -302,17 +322,19 @@ def main(argv: list[str]) -> int:
     ts = trainers((root / "addon" / "Polestar" / "Core" / "ClassTrainers.lua").read_text(encoding="utf-8"), zones)
     tal = talent_names(cat)
     filled = fill_gaps(by_class, build, tal)
+    ranked = client_ranks(by_class, build)
     doc = {
         "schema": 1,
         "source": {"polestar": {"tag": tag, "commit": commit, "licence": "GPL-3.0",
                                 "files": ["addon/Polestar/Core/ClassTrainers.lua", "addon/Polestar/QoL/ClassSpells.lua",
                                           "addon/Polestar_Guides/Guides.lua"]},
                    "client": {"build": build, "product": "wowf",
-                              "tables": ["SpellName", "SkillLineAbility", "SpellLevels", "SpellMisc",
+                              "tables": ["SpellName", "Spell", "SkillLineAbility", "SpellLevels", "SpellMisc",
                                          "ManifestInterfaceData", *talents.TABLES]},
                    "note": "trainers and training lists: Forever's (sniffed TrinityCore data, as Polestar ships "
                            "them); costs in copper before reputation discounts; names and talents from the "
-                           "client build above; a level the lists miss from the client's class abilities, "
+                           "client build above, ranks as the client names them (Spell NameSubtext); a level the "
+                           "lists miss from the client's class abilities, "
                            "marked from: client, no cost"},
         "talent_rules": talent_rules(cat, build),
         "classes": {c: {"trainers": ts[c], "spells": by_class.get(c, {}), "talents": tal.get(c, {})}
@@ -329,6 +351,8 @@ def main(argv: list[str]) -> int:
         print(f"{c}: {len(ts[c])} trainers, {n} spells, {len(tal.get(c, {}))} talents")
     if filled:
         print(f"from the client, levels the trainer lists miss: {', '.join(filled)}")
+    if ranked:
+        print(f"ranks from the client: {', '.join(ranked)}")
     if gone:
         print(f"left out, not in client {build}: {', '.join(gone)}")
     return 0
