@@ -1002,9 +1002,6 @@ function renderFavorPlan(a) {
   const p = a && a.available && a.favor_plan;
   box.hidden = !p;
   if (!p) { box.replaceChildren(); return; }
-  // "≈3 days to Friendly · +15 if Radiant Staff needs Honored" (wowstats/favorplan.py days_text); its
-  // parenthesis says the writ amounts are the guides' figures.
-  const [days, basis] = (p.days_text || '').split(' (');
   const top = p.milestones.length ? p.milestones[p.milestones.length - 1] : null;
   const repMax = top ? top.rep_at : 0;
   const short = (x) => (x.standing_words || '').replace(' (the vendor shows which)', '').replace(' (from its price tier)', '').replace(' or ', '/');
@@ -1020,9 +1017,6 @@ function renderFavorPlan(a) {
   const tile = (head, big, small, list) => h('div', { class: 'fp-route' }, h('span', { class: 'fp-rh', text: head }),
     h('b', { text: big }), h('small', { text: small }), list && list.length ? h('small', { class: 'fp-buy', text: list.join(' · ') }) : null);
   const only = r.gold_only;
-  // The standing's days are the same for both ways to pay: said once, in the writs step (or the
-  // line under the title when there is no writ step), not in each tile.
-  const writStep = Boolean(p.writs && p.writs.rep);
   const routes = h('div', { class: 'fp-routes' },
     tile('All bought', priceText(only.copper), [`${plural(only.crates, 'crate')}`,
       only.short_favor ? `${only.short_favor} Favor short` : null].filter(Boolean).join(' · '),
@@ -1037,8 +1031,18 @@ function renderFavorPlan(a) {
   }
   for (const c of p.held_crates) steps.push([`${c.count} × ${c.crate.replace('Waylaid Crate: ', '')} crate: ${fmtNum(c.count * c.per_crate)} ${c.material} (held)`, `+${c.favor} Favor`]);
   for (const f of r.gold.fills) steps.push([`Buy ${fmtNum(f.buy)} ${f.material} (${priceText(f.copper)}), ${f.count} × ${f.crate.replace('Waylaid Crate: ', '')} crate`, `+${f.favor} Favor`]);
-  if (writStep) steps.push([`Craftsman's Writs, one of each a day: ${days}`, `+${fmtNum(p.writs.rep)} rep → ${p.standing_needed}`,
-    basis ? basis.replace(/\)$/, '') : null]);
+  // The writs (favorplan.py _writs): each specific writ once a day, different writs the same day (owner,
+  // measured in game 2026-12-08), so a count and its gold, never days. A writ's rank isn't in the data: a range.
+  const w = p.writs;
+  if (w && w.rep && w.count != null) {
+    const range = (lo, hi) => (lo && lo !== hi ? `${lo}–${hi}` : String(hi));
+    const hon = p.if_honored;
+    const cost = w.ah ? `cheapest ${w.ah.writs} on the AH ${priceText(w.ah.copper)} (writ + item)` + (w.ah.short ? `, ${w.ah.short} more not listed` : '') : w.ah_why;
+    steps.push([`${range(w.count_min, w.count)} Craftsman's Writs` + (hon ? ` · +${range(hon.extra_writs_min, hon.extra_writs)} if ${hon.item} needs Honored` : ''),
+      `+${fmtNum(w.rep)} rep → ${p.standing_needed}`,
+      [w.source === 'measured' ? `your measured ${w.per_writ} rep a writ` : w.rank_why, cost].filter(Boolean).join(' · '),
+      w.travel_why]);
+  }
   for (const x of p.picks) {
     const mats = [x.materials_copper ? `materials ${priceText(x.materials_copper)}` : null,
       x.unpriced.length ? noPrice(x.unpriced) : null].filter(Boolean).join(' · ');
@@ -1046,8 +1050,7 @@ function renderFavorPlan(a) {
       wh('item', x.item_id, x.item)), `+${x.gain} ${x.slot.toLowerCase()}`, mats, x.unpriced.join(', ')]);
   }
   fill(box, h('h2', { class: 'rule-title', text: 'Favor gear plan' }),
-    h('p', { class: 'sub', text: [`${plural(p.picks.length, 'pattern')} · ${fmtNum(p.favor_total)} Favor · ${p.standing_needed || 'no standing'} with ${p.camp.name}`,
-      writStep ? null : days].filter(Boolean).join(' · ') }),
+    h('p', { class: 'sub', text: `${plural(p.picks.length, 'pattern')} · ${fmtNum(p.favor_total)} Favor · ${p.standing_needed || 'no standing'} with ${p.camp.name}` }),
     h('div', { class: 'fp-bars' }, bars), routes,
     h('ol', { class: 'fp-steps' }, steps.map(([what, gain, sub, why], i) => h('li', {},
       h('span', { class: 'fp-n', text: String(i + 1), 'aria-hidden': 'true' }), h('span', { class: 'fp-what' }, what), h('span', { class: 'fp-gain', text: gain }),

@@ -12,8 +12,9 @@ character's bags, bank and auction house scans (wowstats.crafting.Who).
    setup's), two finger or trinket slots one slot each name.
 2. Order: by the standing each pattern asks (the milestones), then gain per Favor. A price tier that asks either of
    two standings is planned at the lower one, said "the vendor shows which".
-3. Earning: the standing from the first Waylaid Crate (once) and Craftsman's Writs (each once a day; a measured
-   hand-in overrides the rule); the Favor from the first crate, crates filled from what is held, then crates filled
+3. Earning: the standing from the first Waylaid Crate (once) and Craftsman's Writs (each specific writ once a day,
+   different writs the same day: a count of writs and their gold, never days; a measured hand-in overrides the
+   rule); the Favor from the first crate, crates filled from what is held, then crates filled
    from materials bought on the auction house, cheapest per Favor first, never more units than the newest scan
    listed (the house's depth: the price of the one cheap stack is not the price of a hundred). Set against the free
    way (the held materials and the materials gathered by hand, whose time nothing measures).
@@ -22,9 +23,10 @@ character's bags, bank and auction house scans (wowstats.crafting.Who).
 """
 from __future__ import annotations
 
+import functools
 import math
 
-from wowstats import ahsource, crafting, favor
+from wowstats import ahsource, crafting, favor, forever
 
 WEAPONS = "Weapons"
 HANDS = {16, 17}
@@ -240,22 +242,63 @@ def crate_options(who: crafting.Who, limit: int = 5) -> list[dict]:
     return sorted(out, key=lambda r: r["copper_per_favor"])[:limit]
 
 
-def _writ_days(rep: int, who: crafting.Who, camp_id: int) -> dict | None:
+WRIT = "Craftsman's Writ: "
+
+
+@functools.cache
+def _writ_items() -> tuple[tuple[int, str, int | None], ...]:
+    """(writ item, writ name, the item it asks) of every Forever Craftsman's Writ in forever-db's names; the item
+    None when its name matches no item."""
+    names = forever.data().get("items") or {}
+    by_name = {}
+    for i, n in names.items():
+        by_name.setdefault(n, int(i))
+    return tuple((int(i), n, by_name.get(n[len(WRIT):])) for i, n in names.items() if n.startswith(WRIT))
+
+
+def writ_offers(who: crafting.Who) -> list[dict]:
+    """The writs the character's house lists, each with the item it asks, cheapest first: the writ's auction price
+    plus the item's (vendor or auction). A writ whose item has no price is left out."""
+    out = []
+    for wid, wname, item in _writ_items():
+        wp = crafting.ah_price(wid, who)
+        ip = crafting.unit_price(item, who) if wp and item else None
+        if wp and ip:
+            out.append({"writ": wname, "writ_item": wid, "item": crafting.name(item), "item_id": item,
+                        "copper": int(wp["price_copper"]) + ip["copper"]})
+    return sorted(out, key=lambda r: r["copper"])
+
+
+def _writs(rep: int, who: crafting.Who, camp_id: int) -> dict | None:
+    """The writs the reputation left asks: a count (each specific writ once a day, different writs the same day:
+    no daily cap in the rules, so no days), what the cheapest that many cost on the house (writ + item), and the
+    travel nothing measures (each writ turns in at its own NPC)."""
     if rep <= 0:
         return None
     r = favor.rules().get("rep_per_writ") or {}
     mine = (who.turn_in_rep or {}).get(int(camp_id))
     if mine and mine.get("median"):
         per = int(mine["median"])
-        return {"rep": rep, "hand_ins": math.ceil(rep / per), "per_hand_in": per, "source": "measured",
-                "n": mine.get("n")}
-    ranks = {k: v for k, v in (r.get("by_rank") or {}).items() if v}
-    if not ranks:
-        return {"rep": rep, "days": None, "why": "reputation per writ not known"}
-    every, low = sum(ranks.values()), min(ranks.values())
-    return {"rep": rep, "days_fast": math.ceil(rep / every), "days_slow": math.ceil(rep / low),
-            "by_rank": ranks, "source": "rule", "checked": r.get("checked"),
-            "basis": f"one writ of each rank a day ({every} rep) to Journeyman writs only ({low} a day)"}
+        out = {"rep": rep, "count": math.ceil(rep / per), "per_writ": per, "source": "measured", "n": mine.get("n")}
+    else:
+        ranks = {k: v for k, v in (r.get("by_rank") or {}).items() if v}
+        if not ranks:
+            return {"rep": rep, "count": None, "why": "reputation per writ not known"}
+        hi, lo = max(ranks.values()), min(ranks.values())
+        # A writ's rank isn't in the data: the count runs from all the best rank's to all the lowest's.
+        out = {"rep": rep, "count": math.ceil(rep / lo), "count_min": math.ceil(rep / hi), "by_rank": ranks,
+               "rank_why": f"{lo}-{hi} rep each by rank; a writ's rank isn't in the data", "source": "rule",
+               "checked": r.get("checked")}
+    out["daily_cap"] = r.get("daily_cap")
+    out["travel_why"] = "each writ turns in at its own NPC: travel not counted"
+    offers = writ_offers(who)
+    take = offers[:out["count"]]
+    if take:
+        out["ah"] = {"writs": len(take), "copper": sum(o["copper"] for o in take),
+                     "short": out["count"] - len(take), "cheapest": take[:3]}
+    else:
+        out["ah_why"] = "no writ with its item priced on your house's scan"
+    return out
 
 
 def plan(upgrades: list[dict], who: crafting.Who) -> dict | None:
@@ -293,17 +336,19 @@ def plan(upgrades: list[dict], who: crafting.Who) -> dict | None:
     first_done = have >= (first.get("rep") or 0) and have > 0
     first_rep = 0 if first_done else min(need_rep, first.get("rep") or 0)
     first_favor = 0 if first_done else (first.get("favor") or 0)
-    writs = _writ_days(need_rep - first_rep, who, c["id"])
-    # A pattern whose tier asks Friendly or Honored, planned at Friendly: what Honored would add (owner,
-    # 2026-12-08: "≈3 days to Friendly · +N if the staff needs Honored").
+    writs = _writs(need_rep - first_rep, who, c["id"])
+    # A pattern whose tier asks Friendly or Honored, planned at Friendly: the writs Honored would add (owner,
+    # 2026-12-08: "+N if the staff needs Honored").
     if_honored = None
     maybe = [x for x in chosen if x["standing"] != "Honored" and "Honored" in (x["standing_words"] or "")]
     if maybe and milestones and milestones[-1]["standing"] != "Honored":
         to_h = max(0, (favor.floor(favor.REACTION["Honored"]) or 0) - have)
-        wh = _writ_days(to_h - (0 if first_done else min(to_h, first.get("rep") or 0)), who, c["id"])
-        extra = _day_count(wh) - _day_count(writs) if _day_count(wh) is not None else None
-        if extra is not None:
-            if_honored = {"item": maybe[0]["item"], "extra_days": extra}
+        wh = _writs(to_h - (0 if first_done else min(to_h, first.get("rep") or 0)), who, c["id"])
+        extra = _count(wh) - _count(writs) if _count(wh) is not None and _count(writs) is not None else None
+        if extra:
+            low = ((wh or {}).get("count_min") or 0) - ((writs or {}).get("count_min") or 0)
+            if_honored = {"item": maybe[0]["item"], "extra_writs": extra,
+                          **({"extra_writs_min": low} if 0 < low < extra else {})}
     # The Favor: the first crate, the held crates, then the bought ones.
     held = _held_fills(who, led)
     # The crafts' own purchases come out of the house's depth first.
@@ -352,7 +397,7 @@ def plan(upgrades: list[dict], who: crafting.Who) -> dict | None:
            "routes": {"gold": {"copper": buy["copper"] + first_copper, "crates": buy["crates"], "favor": buy["favor"],
                                "fills": buy["fills"], "short_favor": buy["short_favor"],
                                **{k: buy[k] for k in ("short_why", "depth_unknown") if k in buy},
-                               "crate_cap": "no daily cap on crates in the rules: the days are the standing's"},
+                               "crate_cap": "no daily cap on crates in the rules"},
                       "gold_only": {"copper": everything["copper"] + first_copper, "crates": everything["crates"],
                                     "favor": everything["favor"], "fills": everything["fills"],
                                     "short_favor": everything["short_favor"],
@@ -364,7 +409,7 @@ def plan(upgrades: list[dict], who: crafting.Who) -> dict | None:
            "materials_unpriced": sorted({u for p in chosen for u in p["unpriced"]}),
            "source": "rules: data/kb/professions/favor-rules.json (dated guides); offers: ForeverDB; "
                      "prices and depth: your house's newest scan; gains: the gear advice"}
-    out["days_text"] = days_text(out)
+    out["writs_text"] = writs_text(out)
     out["steps"] = steps(out)
     return out
 
@@ -383,27 +428,33 @@ def _where(f: dict) -> str:
     return "vendor, " if f.get("price_from") == "vendor" else "auction house, "
 
 
-def _day_count(w: dict | None) -> int | None:
-    """Days of writs: one of each rank a day (the guides' amounts), or one measured hand-in a day; 0 when no
-    reputation is left to earn."""
+def _count(w: dict | None) -> int | None:
+    """Writs to the standing (the most, when a writ's rank isn't known); 0 when no reputation is left."""
     if not w or not w.get("rep"):
         return 0
-    return w["hand_ins"] if w.get("source") == "measured" else w.get("days_fast")
+    return w.get("count")
 
 
-def days_text(p: dict) -> str:
-    """'≈3 days to Friendly · +15 if Radiant Staff needs Honored (guide figures: ...)'."""
-    w, n = p.get("writs"), _day_count(p.get("writs"))
-    if n is None:
-        return "days not known (no reputation per writ)"
-    head = f"≈{n} day{'s' if n != 1 else ''} to {p['standing_needed']}" if n else f"{p['standing_needed']} reached"
+def writs_text(p: dict) -> str:
+    """'5-14 writs to Friendly · +80 if Radiant Staff needs Honored (75-200 rep each by rank; ...)': a count and
+    its gold, never days (each specific writ once a day, different writs the same day)."""
+    w = p.get("writs")
+    if not w or not w.get("rep"):
+        return f"{p['standing_needed']} reached"
+    if w.get("count") is None:
+        return "writs not known (no reputation per writ)"
+    n = f"{w['count_min']}-{w['count']}" if w.get("count_min") and w["count_min"] != w["count"] else str(w["count"])
+    head = f"{n} writs to {p['standing_needed']}"
     hon = p.get("if_honored")
-    if hon and hon["extra_days"]:
-        head += f" · +{hon['extra_days']} if {hon['item']} needs Honored"
-    if w and w.get("rep"):
-        head += (f" (your measured {w['per_hand_in']} rep a writ, one a day)" if w.get("source") == "measured"
-                 else f" (guide figures: one writ of each rank a day, {sum(w['by_rank'].values())} rep)")
-    return head
+    if hon and hon.get("extra_writs"):
+        more = (f"{hon['extra_writs_min']}-{hon['extra_writs']}" if hon.get("extra_writs_min")
+                else str(hon["extra_writs"]))
+        head += f" · +{more} if {hon['item']} needs Honored"
+    gold = w.get("ah")
+    cost = ((f"cheapest {gold['writs']} on your auction house {_g(gold['copper'])} (writ + item)"
+             + (f", {gold['short']} more not listed" if gold["short"] else "")) if gold else w.get("ah_why"))
+    basis = (f"your measured {w['per_writ']} rep a writ" if w.get("source") == "measured" else w.get("rank_why"))
+    return f"{head} ({'; '.join(filter(None, [basis, cost, w.get('travel_why')]))})"
 
 
 def steps(p: dict) -> list[str]:
@@ -424,7 +475,7 @@ def steps(p: dict) -> list[str]:
                    f"{f['crate']}, hand in: +{f['favor']} Favor")
     w = p.get("writs")
     if w and w.get("rep"):
-        out.append(f"Craftsman's Writs daily: +{w['rep']:,} rep, {days_text(p)}")
+        out.append(f"Craftsman's Writs: +{w['rep']:,} rep, {writs_text(p)}")
     for x in p["picks"]:
         mats = ("materials " + ", ".join(filter(None, [
             _g(x["materials_copper"]) if x["materials_copper"] else None,
@@ -436,12 +487,11 @@ def steps(p: dict) -> list[str]:
     return out[:STEP_LIMIT]
 
 
-def route_words(r: dict, days: str) -> dict:
+def route_words(r: dict) -> dict:
     """A crate route for a tool: its gold, its crates, what to buy (each line an action) and what falls short."""
     return {"copper": r["copper"], "gold": ahsource.price_text(r["copper"]), "crates": r["crates"],
             "buy": [f"buy {f['buy']} {f['material']} ({_where(f)}{_g(f['copper'])}): {f['count']} {f['crate']}, "
                     f"+{f['favor']} Favor" for f in r["fills"]],
-            "days": days,
             **({"short_favor": r["short_favor"]} if r["short_favor"] else {}),
             **{k: r[k] for k in ("short_why", "depth_unknown") if k in r}}
 
@@ -456,11 +506,12 @@ def brief(p: dict | None) -> dict | None:
            "rep_to_go": p["rep_to_go"], "camp": p["camp"]["name"],
            "picks": [{k: x.get(k) for k in ("slot", "item", "gain", "pattern", "favor", "standing_words",
                                             "materials_copper", "unpriced")} for x in p["picks"]],
-           # Three ways to the same Favor, the standing's days on each (crates have no daily cap in the rules).
-           "gold_only": route_words(p["routes"]["gold_only"], days_text(p)),
-           "held_then_gold": route_words(gold, days_text(p)),
+           # Three ways to the same Favor; the standing is the writs' (writs_text), the same for each.
+           "gold_only": route_words(p["routes"]["gold_only"]),
+           "held_then_gold": route_words(gold),
            "free_route": {"favor": p["routes"]["free"]["favor"], "to_gather": p["routes"]["free"]["gather_favor"],
-                          "days": days_text(p), "why": p["routes"]["free"]["gather_why"]},
+                          "why": p["routes"]["free"]["gather_why"]},
+           "writs": p["writs_text"],
            "crate_options": [f"{c['crate']}: {c['per_crate']} {c['material']} {_g(c['copper'])}, "
                              f"{_g(c['copper_per_favor'])} per Favor"
                              + (f", listed for {c['crates_listed']} crate{'s' if c['crates_listed'] != 1 else ''}"
@@ -472,5 +523,5 @@ def brief(p: dict | None) -> dict | None:
            **({} if p["rep_recorded"] else {"rep": "standing not recorded: counted from 0"}),
            "source": p["source"]}
     if w.get("source") == "rule":
-        out["writ_rule"] = w["basis"] + f" (rules, checked {w.get('checked')})"
+        out["writ_rule"] = f"{w['rank_why']} (rules, checked {w.get('checked')})"
     return out

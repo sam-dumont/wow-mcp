@@ -56,7 +56,7 @@ FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", 
           # Merchant's Favor (wowstats.favor.buy_lines): professions, next_moves
           "favor_buy", "lines", "gold_per_favor", "crate",
           # the Favor gear plan (wowstats.favorplan.brief): professions, next_moves, plan_session
-          "favor_plan", "steps", "gold_only", "free_route", "buy", "days"}
+          "favor_plan", "steps", "gold_only", "free_route", "buy", "writs"}
 
 
 def frontmatter(path) -> dict:
