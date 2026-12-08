@@ -11,28 +11,28 @@
       "key": "hotfixes",
       "kind": "page",
       "url": "https://worldofwarcraft.blizzard.com/en-us/news/24315281",
-      "known": "42e1988ba7cc81f31950c86e31c385ca9be049e6bb0424fd5a257cfee53f3185"
+      "known": "636bc84762a3ab03e8e04e6be03d62e09b2d3103123a7cf1b2bdda1f05645dfd"
     },
     {
       "key": "hotfixes-forum",
       "kind": "discourse",
       "url": "https://us.forums.blizzard.com/en/wow/t/2403040.json",
       "page": "https://us.forums.blizzard.com/en/wow/t/2403040",
-      "known": "18 posts, last 2026-12-08T01:19:46.047Z"
+      "known": "20 posts, staff"
     },
     {
       "key": "beta-development-notes",
       "kind": "discourse",
       "url": "https://us.forums.blizzard.com/en/wow/t/2360696.json",
       "page": "https://us.forums.blizzard.com/en/wow/t/2360696",
-      "known": "8 posts, last 2026-11-04T19:35:16.582Z"
+      "known": "10 posts, staff"
     },
     {
       "key": "known-issues",
       "kind": "discourse",
       "url": "https://us.forums.blizzard.com/en/wow/t/2402363.json",
       "page": "https://us.forums.blizzard.com/en/wow/t/2402363",
-      "known": "1 posts, last 2026-11-05T15:42:52.385Z"
+      "known": "1 posts, staff"
     },
     {
       "key": "forum-2438971",
@@ -62,7 +62,7 @@
     "category": "wow-forever/346",
     "foreverdb": "https://foreverdb.net/feed.xml",
     "max_pages": 48,
-    "known": "2026-12-08T09:00:00Z"
+    "known": "2026-12-08T14:20:35Z"
   },
   "polestar": {
     "repo": "fitzforge/polestar",
@@ -147,7 +147,7 @@
         "foreverdb": "https://foreverdb.net/feed.xml",
         "source_type": "official",
         "max_confidence": "high",
-        "known": 1796342823
+        "known": 1796666491
       }
     ],
     "guides": [
