@@ -74,3 +74,15 @@ def test_the_tool_brief_stays_within_its_budget():
     b = favorplan.brief(favorplan.plan(UPS, who(prices={LINEN: {"price_copper": 10, "listed": 80}})))
     assert len(json.dumps(b)) < 5000
     assert b["steps"] and b["gold_only"]["buy"] and b["free_route"]["why"]
+
+
+def test_the_days_are_one_figure_with_what_honored_would_add_and_missing_prices_are_named():
+    """Owner, 2026-12-08: "≈3 days to Friendly · +N if the staff needs Honored", the writ amounts said to be the
+    guides'; and "no price: A, B…" in place of a count."""
+    p = favorplan.plan([UPS[0], UPS[3]], who())
+    # From 0: Friendly is 3,000 (2,000 from the first crate, 1,000 from 400 a day of writs: 3 days); Honored
+    # 9,000 (7,000 of writs: 18 days), so 15 more if the staff's 120-Favor tier asks Honored.
+    assert p["days_text"].startswith("≈3 days to Friendly · +15 if item 249453 needs Honored (guide figures")
+    assert favorplan.no_price(list("ABCDEF")) == "no price: A, B, C, D +2 more"
+    assert favorplan.no_price(["A"]) == "no price: A"
+    assert any("no price: " in s for s in p["steps"])

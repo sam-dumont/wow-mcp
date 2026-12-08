@@ -980,11 +980,10 @@ function renderProfessions(d) {
 // Merchant's Favor patterns to buy for gear, a bar for the standing and one
 // for the Favor, the two ways to pay, then the steps in order. Owner,
 // 2026-12-08: "I can craft a lot of BiS using the merchant favor".
-function favorDays(w) {
-  if (!w || !w.rep) return null;
-  if (w.source === 'measured') return `${w.hand_ins} writs`;
-  if (!w.days_fast) return 'days unknown';
-  return w.days_fast === w.days_slow ? `${w.days_fast} days` : `${w.days_fast}–${w.days_slow} days`;
+// A missing price is named, never only counted (owner, 2026-12-08): four, then "+N more".
+function noPrice(names, most = 4) {
+  const more = names.length - most;
+  return 'no price: ' + names.slice(0, most).join(', ') + (more > 0 ? ` +${more} more` : '');
 }
 
 function favorBar(label, now, max, ticks, right) {
@@ -1003,7 +1002,9 @@ function renderFavorPlan(a) {
   const p = a && a.available && a.favor_plan;
   box.hidden = !p;
   if (!p) { box.replaceChildren(); return; }
-  const days = favorDays(p.writs);
+  // "≈3 days to Friendly · +15 if Radiant Staff needs Honored" (wowstats/favorplan.py days_text); its
+  // parenthesis says the writ amounts are the guides' figures.
+  const [days, basis] = (p.days_text || '').split(' (');
   const top = p.milestones.length ? p.milestones[p.milestones.length - 1] : null;
   const repMax = top ? top.rep_at : 0;
   const short = (x) => (x.standing_words || '').replace(' (the vendor shows which)', '').replace(' (from its price tier)', '').replace(' or ', '/');
@@ -1032,10 +1033,11 @@ function renderFavorPlan(a) {
   }
   for (const c of p.held_crates) steps.push([`${c.count} × ${c.crate.replace('Waylaid Crate: ', '')} crate: ${fmtNum(c.count * c.per_crate)} ${c.material} (held)`, `+${c.favor} Favor`]);
   for (const f of r.gold.fills) steps.push([`Buy ${fmtNum(f.buy)} ${f.material} (${priceText(f.copper)}), ${f.count} × ${f.crate.replace('Waylaid Crate: ', '')} crate`, `+${f.favor} Favor`]);
-  if (p.writs && p.writs.rep) steps.push([`Craftsman's Writs, one of each a day (${days})`, `+${fmtNum(p.writs.rep)} rep → ${p.standing_needed}`]);
+  if (p.writs && p.writs.rep) steps.push([`Craftsman's Writs, one of each a day: ${days}`, `+${fmtNum(p.writs.rep)} rep → ${p.standing_needed}`,
+    basis ? basis.replace(/\)$/, '') : null]);
   for (const x of p.picks) {
     const mats = [x.materials_copper ? `materials ${priceText(x.materials_copper)}` : null,
-      x.unpriced.length ? `${x.unpriced.length} without a price` : null].filter(Boolean).join(' · ');
+      x.unpriced.length ? noPrice(x.unpriced) : null].filter(Boolean).join(' · ');
     steps.push([h('span', {}, `${short(x)}: ${x.pattern.replace(/^(Pattern|Formula|Plans|Schematic|Recipe|Design): /, '')} pattern, ${x.favor} Favor → `,
       wh('item', x.item_id, x.item)), `+${x.gain} ${x.slot.toLowerCase()}`, mats, x.unpriced.join(', ')]);
   }
