@@ -152,12 +152,43 @@ def cover(lines: list[str], quotes: dict[str, str], refused: list[dict], mapped:
     return out
 
 
+# A forum post however it is linked: /t/<topic>/<n> or /t/<slug>/<topic>/<n> (Discourse serves both).
+POST = re.compile(r"^https://([a-z]{2}\.forums\.blizzard\.com)/en/wow/t/(?:[^/]+/)?(\d+)/(\d+)/?$")
+
+
+def post_key(url: str) -> str | None:
+    """A forum post's key in the coverage file: host/topic/post number, the same for its bare and slugged URL
+    (2026-12-08: one post read under both counted twice). None for a URL that isn't a forum post."""
+    m = POST.match(str(url or ""))
+    return f"{m.group(1)}/{m.group(2)}/{m.group(3)}" if m else None
+
+
+def post_url(key: str) -> str:
+    host, topic, n = key.split("/")
+    return f"https://{host}/en/wow/t/{topic}/{n}"
+
+
 def load(path: Path = FILE) -> dict:
+    """The coverage file, its posts by post_key (an entry stored under a URL is read under its key; two for one
+    post merge, their refusals and mappings together)."""
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         doc = {}
-    return {"about": ABOUT, "posts": doc.get("posts") or {}}
+    posts: dict[str, dict] = {}
+    for k, e in (doc.get("posts") or {}).items():
+        key = post_key(k) or k
+        if key in posts:
+            was = posts[key]
+            for part in ("refused", "mapped"):
+                merged = was.get(part, []) + [x for x in e.get(part) or [] if x not in was.get(part, [])]
+                if merged:
+                    was[part] = merged
+            was["lines"] = max(was.get("lines") or 0, e.get("lines") or 0)
+            was["read"] = max(str(was.get("read") or ""), str(e.get("read") or ""))
+        else:
+            posts[key] = dict(e)
+    return {"about": ABOUT, "posts": posts}
 
 
 QUOTE_KEEP = 12  # words of a refusal's or mapping's quote kept: the post's text stays the post's
@@ -183,7 +214,7 @@ def record(doc: dict, url: str, day: str, lines: list[str], refused: list[dict],
     entry = {"read": day, "lines": len(keep), "refused": _landing(refused, "why", normed)}
     if mapped:
         entry["mapped"] = _landing(mapped, "by", normed)
-    doc["posts"][url] = entry
+    doc["posts"][post_key(url) or url] = entry
 
 
 def save(doc: dict, path: Path = FILE) -> None:
@@ -192,20 +223,25 @@ def save(doc: dict, path: Path = FILE) -> None:
 
 
 def check(sources: dict[str, str], kb_dir: Path = KB) -> tuple[list[str], dict[str, list[dict]]]:
-    """The coverage of the posts read in a run ({url: its text, one line per row}) as data/kb/coverage.json and
-    the KB hold them: (problems, {url: cover()}). A read post with no entry is a problem, as is each line
-    nothing covers."""
+    """The coverage of the posts the official pass read line by line in a run ({url: its text, one line per
+    row}) as data/kb/coverage.json and the KB hold them: (problems, {post URL: cover()}). One post read under
+    two URLs is one post. A read post with no entry is a problem, as is each line nothing covers."""
     doc, quotes, ids = load(kb_dir / "coverage.json"), kb_quotes(kb_dir), kb_ids(kb_dir)
     problems, table = [], {}
-    for url in sorted(sources):
-        post = doc["posts"].get(url)
+    read: dict[str, str] = {}
+    for u, text in sources.items():
+        key = post_key(u)
+        if key and len(text.split("\n")) >= len(read.get(key, "").split("\n")):
+            read[key] = text
+    for key in sorted(read):
+        url, post = post_url(key), doc["posts"].get(key)
         if post is None:
             problems.append(f"coverage: {url} was read but has no entry in data/kb/coverage.json")
             continue
         for m in post.get("mapped") or []:
             if m.get("by") not in ids:
                 problems.append(f"coverage: {url}: `mapped` names {str(m.get('by'))[:80]!r}, which the KB doesn't hold")
-        rows = cover(sources[url].split("\n"), quotes, post.get("refused") or [], post.get("mapped"), ids)
+        rows = cover(read[key].split("\n"), quotes, post.get("refused") or [], post.get("mapped"), ids)
         table[url] = rows
         for r in rows:
             if "by" not in r and "refused" not in r:
@@ -243,14 +279,17 @@ def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     doc, quotes, ids, bad = load(), kb_quotes(), kb_ids(), 0
     for url in argv:
-        topic, n = url.rstrip("/").split("/t/")[1].split("/")[:2]
-        base = url.split("/t/")[0]
-        status, body = web.Fetcher().get(f"{base}/posts/by_number/{topic}/{n}.json")
+        key = post_key(url)
+        if key is None:
+            print(f"{url}: not a forum post", file=sys.stderr)
+            return 1
+        host, topic, n = key.split("/")
+        status, body = web.Fetcher().get(f"https://{host}/en/wow/posts/by_number/{topic}/{n}.json")
         if status != 200:
             print(f"{url}: HTTP {status}", file=sys.stderr)
             return 1
         post = json.loads(body)
-        got = doc["posts"].get(url) or {}
+        got = doc["posts"].get(key) or {}
         rows = cover(lines_of(post.get("cooked") or ""), quotes, got.get("refused") or [], got.get("mapped"), ids)
         for r in rows:
             mark = r.get("by") or (f"refused: {r['refused']}" if "refused" in r else "NONE")

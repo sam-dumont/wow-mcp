@@ -25,7 +25,7 @@ The pages show values and actions only. Sources, confidence and
 | `data/kb/sources.json` | The domain allow-list: each domain's type and the highest confidence it can carry |
 | `data/kb/community.json` | What players are saying (`tools/kb/community.py`): per week, the busiest threads of the official forums' Forever discussion and r/wowforever, each a title, link, day, counts and one line in our own words. Opinions only: read by `wowstats/news.py` as `community`, never a statement, event or date |
 | `data/kb/watch.json` | What the KB was last checked against (client build, official pages, addon releases), and in `meta` the news feeds and guide pages the meta pass reads, with the last item read. `staff_threads`: the scan that adds every Forever forum thread a Blizzard poster writes in to `official` as `forum-<topic id>` |
-| `data/kb/coverage.json` | Every line of the official posts read (`tools/kb/coverage.py`): per post, how many lines it has, the ones a record states in other words (`mapped`: a short quote and the record's id) and the ones refused with why (`refused`). Short quotes only, never the post's text |
+| `data/kb/coverage.json` | Every line of the official posts read (`tools/kb/coverage.py`): per post (keyed host/topic/post number, the same for its bare and slugged URL), how many lines it has, the ones a record states in other words (`mapped`: a short quote and the record's id) and the ones refused with why (`refused`). Short quotes only, never the post's text |
 | `data/kb/sweep.json` | The last monthly sweep: each cited URL's status and text hash |
 | `data/kb/endgame.json` | The meta's endgame section: per raid, level-60 dungeon, the Dungeon Set 2 chain, world bosses and world events, its `status` (open, announced with its `opens` day, not-open), its source and its `match`. The gear advice counts endgame only when this opens it (`wowstats/endgame.py`) |
 | `data/kb/balance.json` | Rules in force as dated fact rows, one per balance change Blizzard published (patch notes, hotfixes): its subject (a typed id resolved against the client tables: `spell:`, `talent:`, `class:`, `dungeon:`, `battleground:`, `game:`), attribute (a fixed vocabulary), old and new value, who it applies to (classes, specs, levels, PvE or PvP), `valid_from`/`valid_until`, the source's own words (`quote`), a one-line effect and its source. Open rows only, one per subject, attribute and applies_to. Every advice answer of the MCP and the analysis brief carry the rows that are their character's own: its class and spec, the spells its trainer has taught by its level, the talents it has points in, and those for everyone (`wowstats/balance.py`); `ruleset` links a row to the gear weights' ruleset, and `tools/level_weights/export.py --check` fails when they disagree |
@@ -383,7 +383,11 @@ record that says it, or `why`: a heading, developers' commentary, a cosmetic fix
 - a `refused` entry in `data/kb/coverage.json` with its reason (the model's, or the code's when it
   refused the proposal).
 
-The gates (`coverage_gate`) fail the run on a line of a post read in it with none of the three, and the
+The official pass marks the posts it read line by line (`web.remember(..., lines=True)`, only once the
+model answered, in the same run as their coverage entries), and the gates (`coverage_gate`) check those
+reads only: a cited page another pass re-read (hunt, lifecycle, the meta pass) is not one. A post is
+keyed by host, topic and post number, so its bare and slugged URLs are one post (8 Dec 2026: #682
+counted 2403040/6 twice and gated three re-read beta posts). The gates fail the run on a line of a post read in it with none of the three, and the
 PR lists every line with its row or its refusal.
 
 Every Forever thread a Blizzard poster writes in is watched, not only the listed ones

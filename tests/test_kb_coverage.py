@@ -12,7 +12,6 @@ sys.path.insert(0, str(ROOT / "tools" / "kb"))
 
 import allowed  # noqa: E402
 import coverage  # noqa: E402
-import gates  # noqa: E402
 import refresh  # noqa: E402
 import watch  # noqa: E402
 
@@ -64,7 +63,9 @@ def test_each_line_needs_a_quote_a_mapping_to_a_record_the_kb_holds_or_a_reason(
     kb = _kb(tmp_path, {url: {"lines": 4, "refused": [{"quote": "Developers’ notes: we will", "why": "commentary"}],
                               "mapped": [{"quote": "Maul threat is now", "by": "rule:bear.threat"},
                                          {"quote": "Boss loot now goes", "by": "balance:gone"}]}})
-    problems, table = coverage.check({url: text, f"{FORUM}/t/1/3": "x"}, kb)
+    # The same post under its slugged URL is the same post (2026-12-08: counted twice).
+    problems, table = coverage.check({url: text, f"{FORUM}/t/some-thread/1/2": text, f"{FORUM}/t/1/3": "x"}, kb)
+    assert list(table) == [url]
     by = {r["line"][:4]: r.get("by") or r.get("refused") for r in table[url]}
     assert by == {"Maul": "rule:bear.threat", "Lace": "balance:x:lacerate", "Boss": None, "Deve": "commentary"}
     assert any("t/1/3 was read but has no entry" in p for p in problems)
@@ -86,12 +87,44 @@ def test_the_coverage_file_keeps_short_quotes_never_the_post():
     assert all(len(r["quote"].split()) <= coverage.QUOTE_KEEP for r in e["refused"] + e["mapped"])
 
 
-def test_the_gate_reads_the_watched_threads_posts_only(tmp_path):
-    kb = _kb(tmp_path, {})
-    (kb / "watch.json").write_text(json.dumps({"official": [
-        {"key": "forum-7", "kind": "discourse", "url": f"{FORUM}/t/7.json", "page": f"{FORUM}/t/7", "known": ""}]}))
-    got = gates.watched_posts({f"{FORUM}/t/7/3": "a", f"{FORUM}/t/8/1": "b", "https://example.org/t/7/3": "c"}, kb)
-    assert got == [f"{FORUM}/t/7/3"]
+def test_the_gate_checks_the_official_passs_line_reads_only(tmp_path, monkeypatch):
+    path = tmp_path / "sources.jsonl"
+    monkeypatch.setenv("KB_SOURCES", str(path))
+    web.remember(f"{FORUM}/t/7/3", "a\nb", lines=True)
+    web.remember(f"{FORUM}/t/wow-forever-beta-development-notes/7/6", "a cited page another pass re-read")
+    assert web.line_reads(str(path)) == {f"{FORUM}/t/7/3": "a\nb"}
+    assert len(web.remembered(str(path))) == 2
+
+
+def test_an_entry_under_a_url_is_read_under_its_post_key(tmp_path):
+    path = tmp_path / "coverage.json"
+    path.write_text(json.dumps({"posts": {
+        f"{FORUM}/t/5/6": {"lines": 3, "refused": [{"quote": "a b", "why": "x"}]},
+        f"{FORUM}/t/hotfixes/5/6": {"lines": 3, "mapped": [{"quote": "c d", "by": "rule:a"}]}}}))
+    doc = coverage.load(path)
+    assert list(doc["posts"]) == ["us.forums.blizzard.com/5/6"]
+    assert doc["posts"]["us.forums.blizzard.com/5/6"]["mapped"] == [{"quote": "c d", "by": "rule:a"}]
+    assert coverage.post_key(f"{FORUM}/t/slug/5/6") == coverage.post_key(f"{FORUM}/t/5/6/")
+
+
+class Stops:
+    """A model client whose every answer stops (a refusal): nothing read."""
+
+    class messages:  # noqa: N801 - the SDK's shape
+        @staticmethod
+        def create(**_):
+            return type("R", (), {"usage": {"input_tokens": 1, "output_tokens": 1}, "stop_reason": "refusal",
+                                  "content": []})()
+
+
+def test_a_post_the_model_never_answered_is_not_marked_read(tmp_path, monkeypatch):
+    monkeypatch.setenv("KB_SOURCES", str(tmp_path / "s.jsonl"))
+    topic = {"posts_count": 1, "last_posted_at": "z", "tracked_posts": [{"post_number": 1}],
+             "post_stream": {"posts": [{"post_number": 1, "staff": True, "cooked": COOKED}]}}
+    state = {"official": [{"key": "t", "kind": "discourse", "url": f"{FORUM}/t/9.json", "known": ""}]}
+    out = refresh.run(["t"], Stops(), Fetch({f"{FORUM}/t/9.json": topic}), 3, "2026-12-08", state)
+    assert out["read"] == [] and any("stopped without an answer" in x for x in out["skipped"])
+    assert web.line_reads(str(tmp_path / "s.jsonl")) == {} and out["coverage"]["posts"] == {}
 
 
 def test_refresh_reads_a_threads_tracked_staff_posts_and_their_lines():
@@ -113,7 +146,7 @@ def test_the_model_sees_known_lines_marked_and_its_skips_become_refusals_or_mapp
     refresh.post_coverage(lines, f"{FORUM}/t/1", "d", [], [], [
         {"post_number": 20, "quote": "Maul threat is now", "known": "rule:a", "why": "known"},
         {"post_number": 20, "quote": "Developers’ notes: we will", "known": "", "why": "commentary"}], {"rule:a"}, doc)
-    e = doc["posts"][f"{FORUM}/t/1/20"]
+    e = doc["posts"]["us.forums.blizzard.com/1/20"]
     assert e["mapped"] == [{"quote": "Maul threat is now", "by": "rule:a"}]
     assert e["refused"] == [{"quote": "Developers’ notes: we will", "why": "commentary"}]
 
@@ -173,6 +206,7 @@ def test_the_7_dec_fixes_reach_the_answers_that_name_their_subjects():
 
 def test_every_mapping_of_the_audited_posts_names_a_record_the_kb_holds():
     doc, ids = coverage.load(), coverage.kb_ids()
-    assert f"{FORUM}/t/2403040/20" in doc["posts"] and f"{FORUM}/t/2438971/1" in doc["posts"]
+    keys = {f"us.forums.blizzard.com/{p}" for p in ("2403040/20", "2438971/1", "2360696/9", "2360696/10")}
+    assert keys <= set(doc["posts"])
     bad = [m["by"] for p in doc["posts"].values() for m in p.get("mapped") or [] if m["by"] not in ids]
     assert bad == []

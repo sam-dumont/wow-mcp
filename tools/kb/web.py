@@ -145,15 +145,36 @@ def staff_text(post: dict) -> str:
     return text_of(f"<article>{cooked}</article>".encode())
 
 
-def remember(url: str, text: str) -> None:
+def remember(url: str, text: str, lines: bool = False) -> None:
     """Keep the text a model pass read for `url` (one JSON line in the file
     KB_SOURCES names, a temp path in the workflow), so the gates
     (tools/kb/gates.py) check the KB's new wording against the very text it
-    came from. No KB_SOURCES: nothing kept."""
+    came from. `lines`: an official post the official pass read line by line
+    (tools/kb/refresh.py), one line per row, which the coverage gate checks;
+    the other passes' reads (a cited page re-read, a blue post in the meta
+    pass) are not. No KB_SOURCES: nothing kept."""
     path = os.environ.get("KB_SOURCES")
     if path and url and text:
         with open(path, "a", encoding="utf-8") as f:
-            f.write(json.dumps({"url": url, "text": text}, ensure_ascii=False) + "\n")
+            f.write(json.dumps({"url": url, "text": text, **({"lines": True} if lines else {})},
+                               ensure_ascii=False) + "\n")
+
+
+def line_reads(path: str | None) -> dict[str, str]:
+    """{url: text} of the posts the official pass read line by line (remember(lines=True)) in a KB_SOURCES
+    file."""
+    out: dict[str, str] = {}
+    if not path or not os.path.exists(path):
+        return out
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            if r.get("lines") is True:
+                out[r["url"]] = r["text"]
+    return out
 
 
 def remembered(path: str | None) -> dict[str, str]:

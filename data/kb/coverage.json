@@ -1,7 +1,1681 @@
 {
  "about": "Every line of the Blizzard staff posts the official pass read (tools/kb/coverage.py): `lines` how many lines of 5 words or more the post has, `mapped` the ones a KB record states in other words (the line's words and the record's id), `refused` the ones no KB record states, each with its quote and why. A line whose words a KB record quotes is covered by that record; tools/kb/gates.py fails a run that leaves a line with neither.",
  "posts": {
-  "https://us.forums.blizzard.com/en/wow/t/2403040/1": {
+  "us.forums.blizzard.com/2360696/1": {
+   "read": "2026-12-08",
+   "lines": 152,
+   "refused": [
+    {
+     "quote": "Today, we updated the WoW Forever Beta with a new build that",
+     "why": "heading or intro text"
+    },
+    {
+     "quote": "Fixed a bug with casters not playing their precast animations and sometimes",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Changed the sound effect that plays while jumping in water to be",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Resolved an issue where Huey Sunnydale’s legs failed to render properly.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue that made a Season of Discovery rune ability visible.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue causing the Undercity Canal ooze to be much brighter",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Removed a setting that could disable fog in an unintended manner.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Resolved a water display issue and fixed various other display artifacts on",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed a memory leak causing gradual performance degradation for some players.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Wrath base damage increased ~50%.",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/5 (Wrath ranks 1-5 base damage reworked again)"
+    },
+    {
+     "quote": "All talents referencing Mangle now reference Primal Bite.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "The Primal Fury talent has been renamed and the icon replaced with",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Wake of Fire buff duration has been increased to 30 seconds (was",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/6 (Wake of Fire reverted to Improved Fire Blast)"
+    },
+    {
+     "quote": "Developers’ notes: Wake of Fire was difficult to make proper use of",
+     "why": "developers’ notes: commentary, no rule"
+    },
+    {
+     "quote": "Fixed a bug causing the Flash of Light cast animation to not",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed various issues with Consecration.",
+     "why": "heading or intro text"
+    },
+    {
+     "quote": "Developers’s notes: This increases Holy Strike’s damage at all points while leveling,",
+     "why": "developers’ notes: commentary, no rule"
+    },
+    {
+     "quote": "Righteous Fury: Holy threat increase increased to 60% (was 90%).",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/6 (Holy threat back to 90%)"
+    },
+    {
+     "quote": "Developers’ notes: Even though there are sometimes cases where talents feel ‘required’",
+     "why": "developers’ notes: commentary, no rule"
+    },
+    {
+     "quote": "Light’s Vigil’s tooltip has been reorganized to make it more clear that",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Holy Power now increases the Critical Strike chance of Holy Strike by",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Holy Power now boosts Holy crit healing)"
+    },
+    {
+     "quote": "Vengeance’s maximum stacks lowered to 3 (was 5).",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Vengeance stacks to 5)"
+    },
+    {
+     "quote": "Twist of Light now additionally reduces the Mana cost of your Seal",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Twist of Light removed)"
+    },
+    {
+     "quote": "Power Word: Shield can now always overwrite an existing Power Word: Shield",
+     "why": "superseded by classes:priest:17:1 (only an equal or higher rank replaces a shield)"
+    },
+    {
+     "quote": "Confounding Flash now has a cast visual. The casting visual is now",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Dark Sacrifice’s tooltip now correctly displays that the Mana gained from the",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Lightning Bolt: Damage on ranks 3 and 4 increased to make these",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (all Lightning Bolt ranks rebased)"
+    },
+    {
+     "quote": "Windfury Totem: Buff from this spell now displays as “Windfury Totem” instead",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Flametongue Totem: Buff from this spell now displays as “Flametongue Totem” instead",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Tranquil Air Totem, Windfury Totem, and Grace of Air Totem no longer",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/6 (Grace of Air no longer exclusive with Windfury)"
+    },
+    {
+     "quote": "Swapped the positions of the Elemental Fury (Row 3) and Elemental Alacrity",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/6 (Elemental Alacrity moved to row 2, Fury needs Lightning Overload)"
+    },
+    {
+     "quote": "Developers’ notes: Critical Strike damage increases early on in trees are exciting",
+     "why": "developers’ notes: commentary, no rule"
+    },
+    {
+     "quote": "Lava Burst damage on ranks 1 and 2 increased to be about",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Lava Burst removed)"
+    },
+    {
+     "quote": "Developers’ notes: Rage of the Far Seer’s spell casting speed was not",
+     "why": "developers’ notes: commentary, no rule"
+    },
+    {
+     "quote": "Tooltip of Life Tap has been updated to correctly display the amount",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Developers’ notes: We wanted to give players Focused Rage sooner to smooth",
+     "why": "developers’ notes: commentary, no rule"
+    },
+    {
+     "quote": "Bloodthrill’s chance to activate increased to 4/8/12/16/20% (was 2/4/6/8/10%).",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Bloodthrill reworked to 2 points, 10/20%)"
+    },
+    {
+     "quote": "Bloodthrill only activates off of Main Hand melee attacks. This includes Cleave",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Bloodthrill reworked around Rend)"
+    },
+    {
+     "quote": "Slam’s cooldown has been increased to 18 seconds (was 15 seconds).",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Slam cooldown back to 15 seconds)"
+    },
+    {
+     "quote": "Improved Slam now reduces the cooldown of Slam by 1.5/3 seconds.",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Improved Slam 2.5/5 seconds)"
+    },
+    {
+     "quote": "Changed the Will to Survive visual to match Dispel Magic instead of",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Developers’ notes: This means that Shadow Word: Pain activates it on cast,",
+     "why": "developers’ notes: commentary, no rule"
+    },
+    {
+     "quote": "Druid, Mage, Priest, Warrior, and Warlock are available for testing the Cooldown",
+     "why": "beta-only: Cooldown Manager test scope and feedback"
+    },
+    {
+     "quote": "Additional classes will become testable in future updates.",
+     "why": "beta-only: Cooldown Manager test scope and feedback"
+    },
+    {
+     "quote": "The most desired feedback for this feature is currently: spells that you",
+     "why": "beta-only: Cooldown Manager test scope and feedback"
+    },
+    {
+     "quote": "The Cooldown Manager does not yet support spell ranks. This will be",
+     "why": "beta-only: Cooldown Manager test scope and feedback"
+    },
+    {
+     "quote": "Class specific flyouts have been added to the action bar interface of",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Pet control and pet spell flyouts for Hunters and Warlocks.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "The pet bar no longer replaces the bottom gamepad action bar for",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "New options have been added to the Gamepad (Alpha) section of the",
+     "why": "heading or intro text"
+    },
+    {
+     "quote": "Use Compact Action Bar: Replaces the normal gamepad action bar layout with",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed Party Targeting: While in a non-raid party, rather than having the",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Swap Target Modifier Sides: Swaps sides of the friendly and hostile targeting",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Swap Friendly Target Action Sides: Swaps the directional pad and face button",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Swap Hostile Target Action Sides: Swaps the directional pad and face button",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue preventing edit mode layouts from being applied while the",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Updated Map and Quest Log bindings.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "New hover functionality for POI pins.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Updated support for Compact Raid Frame Manager and Role Poll Frames.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Silthus - Khonsu’s arrival has been removed from the beta phase, and",
+     "why": "beta-only: Khonsu event pulled from the beta phase"
+    },
+    {
+     "quote": "Updated the Nameplate selection display.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Personal Resource Display textures are updated.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "New to this build - Known Issues",
+     "why": "heading or intro text"
+    },
+    {
+     "quote": "Banes and Curses do not properly track if you drop your target",
+     "why": "beta-only: known issues of this beta build"
+    },
+    {
+     "quote": "Healthstone cooldown cannot be tracked.",
+     "why": "beta-only: known issues of this beta build"
+    },
+    {
+     "quote": "Priest tracks all spells by default.",
+     "why": "beta-only: known issues of this beta build"
+    },
+    {
+     "quote": "Arcane Blast cannot be tracked.",
+     "why": "beta-only: known issues of this beta build"
+    },
+    {
+     "quote": "Mana gem requires an additional spell to be cast by the mage",
+     "why": "beta-only: known issues of this beta build"
+    },
+    {
+     "quote": "Pet cooldowns cannot be tracked.",
+     "why": "beta-only: known issues of this beta build"
+    },
+    {
+     "quote": "Item enhancements (such as Windfury or rogue poisons) cannot be tracked",
+     "why": "beta-only: known issues of this beta build"
+    },
+    {
+     "quote": "The minimap in Stormwind has display issues and will be fixed in",
+     "why": "beta-only: known issues of this beta build"
+    },
+    {
+     "quote": "Personal Resource Display doesn’t show combo points.",
+     "why": "beta-only: known issues of this beta build"
+    },
+    {
+     "quote": "Our full Known Issues post is here.",
+     "why": "heading or intro text"
+    }
+   ],
+   "mapped": [
+    {
+     "quote": "Sonic Blast ability now properly available to Bat pets.",
+     "by": "levelling:KB-C-HUN:5:3"
+    },
+    {
+     "quote": "Retribution Aura will now dynamically update its values based on the caster’s",
+     "by": "classes:paladin:10:14"
+    },
+    {
+     "quote": "Improved Holy Strike removed from the Talent Tree.",
+     "by": "classes:paladin:contradiction:5"
+    },
+    {
+     "quote": "The Cooldown Manager in World of Warcraft: Forever is intended to enhance",
+     "by": "game-rules:KB-03:03.7:4"
+    }
+   ]
+  },
+  "us.forums.blizzard.com/2360696/10": {
+   "read": "2026-12-08",
+   "lines": 10,
+   "refused": [
+    {
+     "quote": "Swing Timer bar will no longer fade out due to distance until",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "When combined bag is enabled, the background art of the inventory slots",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue where Nameplates did not display Elite enemy status.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Debuff icons on the Nameplate can now be clicked through.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Spellbook and Talents frame now opens at the same height as other",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Combat mode for the Spellbook frame has been reduced in size.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "PvP scoreboard display has been updated.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "While in keybinds menu, hovering over an action bar keybind will now",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "We’ve added this section to the previous post.",
+     "why": "heading or intro text"
+    }
+   ]
+  },
+  "us.forums.blizzard.com/2360696/4": {
+   "read": "2026-12-08",
+   "lines": 155,
+   "refused": [
+    {
+     "quote": "Our full Known Issues post is here.",
+     "why": "heading or intro text"
+    },
+    {
+     "quote": "Today, we updated the WoW Forever Beta with a new build that",
+     "why": "heading or intro text"
+    },
+    {
+     "quote": "Removed the ‘Ray Traced Shadows’ option. This setting will be re-added to",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "The visual size of weapons when held in hand and sheathed on",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Players now have access to Razorfen Downs (25+) and Uldaman (30+), in",
+     "why": "beta-only: dungeons opened for beta testing"
+    },
+    {
+     "quote": "Wording on camping features has been adjusted to use the term “mutually",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Savory Whimsyfin Delight now uses an orc equivalent of the Ninja and",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Developers’ notes: The prior transformations were placeholder, but we may reintroduce similar",
+     "why": "developers’ notes: commentary, no rule"
+    },
+    {
+     "quote": "Developers’ notes: The tooltip will not update correctly until a future update",
+     "why": "developers’ notes: commentary, no rule"
+    },
+    {
+     "quote": "Developers’ notes: This is a gameplay adjustment to match how it felt",
+     "why": "developers’ notes: commentary, no rule"
+    },
+    {
+     "quote": "Primal Bite: Threat generated by this ability has been roughly doubled.",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2403040/1 (Primal Bite threat multiplier 2.1)"
+    },
+    {
+     "quote": "Connected to Shredding Attacks in the 4th row is a new talent",
+     "why": "superseded by classes:druid:7:6 (Shifting Power moved to row 7)"
+    },
+    {
+     "quote": "Connected to Shifting Power in the 5th row is a new talent",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Shifting Power moved to row 7)"
+    },
+    {
+     "quote": "Reduces the cooldown of your Shifting Power spell by 4/8 seconds.",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Shifting Power moved to row 7; Improved Shifting Power gone)"
+    },
+    {
+     "quote": "Icon for Improved Stings changed to be more Vanilla feeling.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Icon for Predator’s Edge changed to be more Vanilla feeling.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Developers’ notes: There were some tameable beasts with ranks of pet abilities",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Hot Streak has been renamed to Heating Up, since it is no",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Winter’s Chill’s application does not roll to see if it is resisted,",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/6 (Winter’s Chill redesigned to buff Cone of Cold)"
+    },
+    {
+     "quote": "Champion of the Light’s Intellect to Spell Damage ratio changed to 20/40/60%",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Champion of the Light now 12-60% of Intellect)"
+    },
+    {
+     "quote": "Developers’ notes: Champion of the Light had a tooltip issue saying it",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Ghost Wolf should now be more visible while in well-lit areas.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "The Incubus pet model has been replaced with a lower resolution model.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed a bug that was causing Dual Wield Specialization to grant its",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/4 (same notes: Dual Wield Specialization no longer grants hit at all)"
+    },
+    {
+     "quote": "Developers’ notes: Because of the above bug, our tests needed some correcting,",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Developers’ notes: Our goal here is to give Fury more access to",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Raging Blows now reduces the Rage cost of your Cleave and Whirlwind",
+     "why": "superseded by classes:warrior:contradiction:4 (Raging Blows not in the launch tree)"
+    },
+    {
+     "quote": "Death Wish is now required to reach the Flurry talent.",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Death Wish no longer required for Flurry)"
+    },
+    {
+     "quote": "New Talent Gore Drinker in Row 6 of Fury, requires the Enrage",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Gore Drinker moved to row 5, tied to Blood Craze)"
+    },
+    {
+     "quote": "Racial abilities are now supported.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Duplicate entries for each spell rank on already supported classes should no",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "The pet stable interface has been updated for gamepad support.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "The gamepad UI bindings are now static, and any gamepad rebinding only",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "The compact Raid and Party manager frames have been updated for gamepad",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue preventing macros placed on a gamepad action bar from",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Developers’ notes: Redridge Mountains and Stonetalon Mountains were adjusted in a previous",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "“Destruction in Deadmines” now sorts correctly in the quest log for the",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "“A Frightened Request” now sorts correctly in the quest log under the",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Cannibalize cannot be used if the caster is immune to Physical damage.",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Cannibalize usable again while immune to Physical)"
+    },
+    {
+     "quote": "Character Creation will display matching icons when Standard Definition models are toggled.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Stables frame art has been updated.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Combo points on the target frame and Personal Resource Display has updated",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed loot rolls in chat not displaying a player’s full name.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Adjustments have been made to world instances.",
+     "why": "beta-only: unspecified beta world-instance tuning"
+    },
+    {
+     "quote": "Developers’ notes: As we continue to iterate on features that impact player",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Known Issues - New to this build",
+     "why": "heading or intro text"
+    },
+    {
+     "quote": "Chaining Spells together does not play the precast spell effects and sounds",
+     "why": "beta-only: known beta issue"
+    },
+    {
+     "quote": "For example: When you cast Fireball and cast another Fireball right away,",
+     "why": "beta-only: known beta issue"
+    },
+    {
+     "quote": "Enemies can Parry and Block from behind if the player is close",
+     "why": "beta-only: known beta issue"
+    },
+    {
+     "quote": "The size of the total installation of WoW: Forever is larger than",
+     "why": "beta-only: known beta issue"
+    },
+    {
+     "quote": "Switching to or from Gamepad UI mode resets the active edit mode",
+     "why": "beta-only: known beta issue"
+    },
+    {
+     "quote": "Scroll of Liminal Passage does not function correctly.",
+     "why": "beta-only: known beta issue"
+    },
+    {
+     "quote": "Dwarf player-characters do not have updated splash sounds in water. This is",
+     "why": "beta-only: known beta issue"
+    },
+    {
+     "quote": "Eureka does not affect every Damaging Spell or Healing Spell for some",
+     "why": "beta-only: known beta issue"
+    },
+    {
+     "quote": "Multiple debuffs like Faerie Fire and Demoralizing Shout don’t cause threat.",
+     "why": "beta-only: known beta issue"
+    },
+    {
+     "quote": "Mages who learn Research can be prevented from accessing it.",
+     "why": "beta-only: known beta issue"
+    },
+    {
+     "quote": "Warriors’ Dual Wield Specialization is granting both your Main hand and Off-hand",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/4 (Dual Wield Specialization no longer grants hit)"
+    },
+    {
+     "quote": "Retribution Aura uses the target’s spell power instead of the Paladin’s.",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/5 (Retribution Aura spell power bug fixed)"
+    },
+    {
+     "quote": "The Taillasher Eggs for the quest “Break A Few Eggs” do not",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/5 (Taillasher Eggs respawn faster)"
+    },
+    {
+     "quote": "Anduin Wrynn - and many other children – unintentionally have hats. We’re",
+     "why": "beta-only: known beta issue"
+    }
+   ],
+   "mapped": [
+    {
+     "quote": "Tiger’s Fury has been removed.",
+     "by": "levelling:KB-C-DRU:16:1"
+    },
+    {
+     "quote": "Players now generate 75% increased Rage when landing a critical strike with",
+     "by": "classes:warrior:contradiction:1"
+    },
+    {
+     "quote": "Additional Rage generated from landing Critical Strikes increased to 100% increased Rage",
+     "by": "classes:warrior:13:5"
+    },
+    {
+     "quote": "The Boundless Rage talent has been removed.",
+     "by": "classes:warrior:contradiction:4"
+    },
+    {
+     "quote": "Berserker Rage is now available at level 30 (Was 32)",
+     "by": "classes:warrior:10:17"
+    },
+    {
+     "quote": "Developers’ notes: We appreciate the feedback on leveling speed as we continue",
+     "by": "dungeons:KB-00:15:1"
+    }
+   ]
+  },
+  "us.forums.blizzard.com/2360696/5": {
+   "read": "2026-12-08",
+   "lines": 147,
+   "refused": [
+    {
+     "quote": "Today, we updated the WoW Forever Beta with a new build that",
+     "why": "heading or intro text"
+    },
+    {
+     "quote": "Fixed visual effects flickering on large creatures.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "All classes, racial abilities, and trinkets are now supported.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Developers’ notes: Additional support for consumables will come in a later patch.",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Updated the input indicator for actions that require holding a button as",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue that could prevent inputs from working as intended after",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Opening the map UI will now start focus on the Quest Log.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Gamepad Action Bar now has edit mode support.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Edit Mode layouts are now saved and loaded per ui type",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Gamepad Action Bar settings such as compact action bar have been moved",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Users will need to go into edit mode, click the gamepad action",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "All Beta players have been granted completion of the Legacy Challenge. This",
+     "why": "beta-only: Legacy Challenge granted to beta testers"
+    },
+    {
+     "quote": "The lowest-cost talent point re-spec for Legacy Points now costs 1s, and",
+     "why": "beta-only: Legacy respec pricing for beta"
+    },
+    {
+     "quote": "Developers’ notes: This is similar to how re-spec costs work for class",
+     "why": "beta-only: respec cost applies only during the Beta"
+    },
+    {
+     "quote": "Developers’ notes: There have been several bugs in the calculation of Rage",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Bear Form and Dire Bear Form: Threat bonus increased to 50% from",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Bear Form threat raised to 115%)"
+    },
+    {
+     "quote": "The effects that override shapeshifting now more closely resemble Classic wow.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Developers’ notes: The Druid’s form is a critical piece of information in",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Fixed an issue where Seal of Fury was granting Mana back to",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Improved Seal of Fury removed)"
+    },
+    {
+     "quote": "Developers’ notes: Paladins restoring enough Mana to sustain combat while tanking was",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Developers’ notes: Penance has received multiple updates to bring it more in",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Lightning Bolt: The base points and points per level of ranks 1-5",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Lightning Bolt base damage retuned again on all ranks)"
+    },
+    {
+     "quote": "Water Shield now accurately displays the mana restored in the buff tooltip.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Water Shield no longer says it has a 15 second cooldown (it",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Mana Tide Totem will once again display its visual when pulsing.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Developers’ notes: Deep Wounds does not scale with Attack Power but is",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Reduced the visual size of new armorset shoulder pieces to correct size.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Blade of the Magram Clan",
+     "why": "heading or intro text"
+    },
+    {
+     "quote": "Developers’ notes: Most of the items above have simply had their power",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "The Night Watchman’s Torch no longer has a visible aura on the",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Barbers across capital cities have been sacked and replaced with local barbers.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "There is now a map marker for the quest “The Principal Source”.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "The power of these rewards have been adjusted. See Items section for",
+     "why": "heading or intro text"
+    },
+    {
+     "quote": "The turn-in marker for “Grim Tidings” has been updated for accuracy.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Creatures in Gloomrise now respawn more evenly, and Gloomrise Hatchlings give appropriate",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Gloomrise Hatchling XP lowered again)"
+    },
+    {
+     "quote": "Neeru Fireblade now has a map marker and mouseover tooltip during the",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Added map markers for the quest “Plundering the Plunderers”.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Developers’ notes: These were lower level than the content that preceded them,",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Voice Chat can now be set to use Discord Voice under Audio",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Inspect player window has been updated.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Combo points have been updated in the Target Frame and Personal Resource",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Quest Types are now displayed as text in the Quest Log, Quest",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Quest level requirements are now displayed in the Quest Tracker.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue where buffed stats were not highlighted in the Character",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue where Specific Macros were showing General Macros.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Clicking on an earned Legacy Challenge will now open the Legacy Challenge",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "View Talents is now an option below Inspect in the target frame’s",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Character level and class is now displayed on the left frame of",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Known Issues – New with this build",
+     "why": "heading or intro text"
+    },
+    {
+     "quote": "While texture updates to Skyborne druid bear and travel form are updated,",
+     "why": "beta-only: known texture issues"
+    },
+    {
+     "quote": "Hunters who selected the Ferocity talent will not see the critical strike",
+     "why": "beta-only: known visual bug"
+    },
+    {
+     "quote": "Some of the icons in the Professions window appear broken.",
+     "why": "beta-only: known icon issue"
+    }
+   ],
+   "mapped": [
+    {
+     "quote": "Additional Rage generated from landing Critical Strikes increased to 100% increased Rage",
+     "by": "classes:warrior:13:5"
+    },
+    {
+     "quote": "Now available for testing: the new City of Dalaran dungeon.",
+     "by": "rule:dungeon.forever_new"
+    },
+    {
+     "quote": "Fixed a bug that reduced XP granted to players who were in",
+     "by": "dungeons:KB-00:4:1"
+    },
+    {
+     "quote": "Disengage: Threat reduction was intended to be doubled but was missed. Now",
+     "by": "classes:hunter:12:2"
+    },
+    {
+     "quote": "The Truthseeker’s Bow from the Greater Friend of the Library quest now",
+     "by": "classes:hunter:21:5"
+    },
+    {
+     "quote": "Fixed an issue where Will of the Forsaken could sometimes not be",
+     "by": "pvp:KB-PVP-14:5:1"
+    }
+   ]
+  },
+  "us.forums.blizzard.com/2360696/6": {
+   "read": "2026-12-08",
+   "lines": 241,
+   "refused": [
+    {
+     "quote": "We’ve updating the WoW Forever Beta with a new build that includes",
+     "why": "heading or intro text"
+    },
+    {
+     "quote": "Resolved an issue with extra bright fog at lower shadow settings.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue with various Horde characters holding the Night Watchman’s Torch.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue with various drink tooltips that were not displaying the",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Added a new tutorial experience for new players.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Improved control over Lighting ‘Bloom Intensity’ in options to be a slider",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Racial abilities have been updated.",
+     "why": "heading or intro text"
+    },
+    {
+     "quote": "Endurance: Now grants 2% increased critical damage and healing (was 1% hit",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/7 (Endurance keeps only 5% health)"
+    },
+    {
+     "quote": "Developers’ notes: Stutter-stepping is no longer sufficient to maintain the effect. This",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Mace Specialization: Replaced with Earth Fury: 2% increased critical damage and healing.",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/7 (Earth Fury removed)"
+    },
+    {
+     "quote": "Wind Blessed: Haste bonus increased to 3% (was 1%).",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/7 (Wind-Blessed haste 2%)"
+    },
+    {
+     "quote": "Read Leyline: Now castable while moving. Minimum duration increased to 30 seconds",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/7 (Read Leyline lasts 15 seconds at 50%)"
+    },
+    {
+     "quote": "Sword Specialization: Replaced with Ruthless: 2% increased critical strike chance.",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/7 (Ruthless 1% crit)"
+    },
+    {
+     "quote": "Blood Fury: Cooldown increased to 3 minutes (was 2 minutes).",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/7 (Blood Fury cooldown back to 2 minutes)"
+    },
+    {
+     "quote": "Touch of the Grave: Proc chance and cooldown adjusted to make benefit",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/7 (Touch of the Grave cooldown 15 seconds)"
+    },
+    {
+     "quote": "Touch of the Dead now has a 30% chance to activate for",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/7 (internal cooldown 15 seconds)"
+    },
+    {
+     "quote": "Developers’ notes: This shouldn’t have been in place because it’s a racial,",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Night Elves no longer display their shields while in Wisp Form.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "The flat damage on Shred’s tooltip will now correctly scale with the",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Developers’ notes: This was just a visual bug. The damage is unchanged.",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Developers’ notes: Your character will still fire Auto Shot while casting spells",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Arrows should now be visible when a character has their bow drawn",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Developers’ notes: Is not activated by Traps.",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Updated the tooltip for Predator’s Edge changed to better convey that it",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Developers’ notes: The purpose of this spell is to provide the functionality",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Missile Barrage: This talent has moved to the first row and become",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Missile Barrage moved to the 2nd row)"
+    },
+    {
+     "quote": "Arcane Blast: Redesigned. This spell is now a 1.5 second cast, and",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Arcane Blast 12% Intellect, 18 seconds)"
+    },
+    {
+     "quote": "Critical Mass: Mages can now spend up to 5 points in this",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Critical Mass back to 3 points, 6%)"
+    },
+    {
+     "quote": "Developers’ notes: Specifically, the effects which can grant increased Fire damage from",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Fixed an issue where Ice Block was too transparent.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Ice Lance damage against Frozen targets changed to a 200% increase (Was",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Ice Lance bonus back to 300%)"
+    },
+    {
+     "quote": "Developers’ notes: The ability of this spell to control massive number of",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Winter’s Chill: Redesigned. No longer increases critical strike chance. Instead, it causes",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Winter’s Chill 20% per stack)"
+    },
+    {
+     "quote": "Slightly changed the positioning of the spell visual for Cone of Cold.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "New spell Frost Blast. 1.5 second cast. Deals low frost damage. Slows/chills.",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Frost Blast removed)"
+    },
+    {
+     "quote": "Winter’s Chill change to: Gives your Frostbolt, Frost Blast, and Fingers of",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Winter’s Chill 20% per stack)"
+    },
+    {
+     "quote": "Blessing of Salvation and Greater Blessing of Salvation have been replaced with",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Salvation and Mass Salvation removed)"
+    },
+    {
+     "quote": "Paladins now also learn Revoke when Salvation is learned. Revoke removes target",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Revoke removed)"
+    },
+    {
+     "quote": "Developers’ notes: This is to restore the functionality of giving the Paladin",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Seal of Fury Rank 3 is now correctly available for training at",
+     "why": "superseded by data/class-reference.json (Polestar trainer list has Seal of Fury rank 3 at level 25)"
+    },
+    {
+     "quote": "This restores the Classic Era functionality of storing up to 4 charges",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Power Word: Shield will now correctly tell the player they can’t replace",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue where casting Power Word: Shield would say SHIELDED twice",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Added to the tooltip for Divine Aegis explicitly that it is activated",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Added to the tooltip for Divine Aegis what the maximum value for",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Improved Mind Flay changes to: Each instance of damage of Mind Flay",
+     "why": "superseded by balance:2026-12-07:priest-improved-mind-flay (now 18/25% per tick)"
+    },
+    {
+     "quote": "Fixed an issue with Shadow Weaving’s Tooltip. It now correctly states that",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue where Totemic Recall cost 70 silver on the trainer",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (training costs adjusted for all classes)"
+    },
+    {
+     "quote": "Chain Lightning: Mana cost reduced by approximately 35% on all four ranks.",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Chain Lightning mana raised to about 225% of Lightning Bolt)"
+    },
+    {
+     "quote": "Added a little green to the visual of Chain Heal without overpowering",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Elemental Mastery: This talent has returned as the new 31-point gold medal",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Elemental Mastery renamed Lightning Mastery, Lava Burst removed)"
+    },
+    {
+     "quote": "Lava Burst: Moved from the 7th row to the 5th row as",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Lava Burst removed, replaced with Call of Thunder)"
+    },
+    {
+     "quote": "Call of Thunder: Talent removed.",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Call of Thunder re-added in place of Lava Burst)"
+    },
+    {
+     "quote": "Elemental Reach: Now also reduces the cooldown on Totemic Projection by 10/20",
+     "why": "superseded by https://us.forums.blizzard.com/en/wow/t/2360696/9 (Elemental Reach no longer reduces the Totemic Projection cooldown)"
+    },
+    {
+     "quote": "Column Arrangement: Many talents moved to make room for other talents and",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fire Nova’s tooltip now correctly increases when placing talents into Trial By",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Added an additional Rank of Mana Tide Totem that is learned at",
+     "why": "superseded by data/class-reference.json (Polestar trainer list: Mana Tide ranks at 48 and 58, none at 38)"
+    },
+    {
+     "quote": "Added a swing timer to the center reticle.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Added bindings to enable and disable Voice Channel Transcription via the Chat",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Ensured your own fishing bobber is always targetable.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed using ground-targeted items. Using them a second time will now confirm",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue causing the gamepad action bar to be invisible upon",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue causing the cast bar to not be properly customizable",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue making it difficult to activate actions using the class-specific",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue with quest reward selection that prevented completion of certain",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue where quests offered by interactive objects or other non-character",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Made the “Press and Hold Casting” setting compatible with gamepad.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Updated the Trade confirmation dialog to be usable with a gamepad.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Updated the Guild & Communities dialogs to be usable with a gamepad.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Updated the Chat Channels menu to be usable with a gamepad.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Updated the Transmog frame to be useable with a gamepad.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Morbent’s Bane no longer causes other nearby players to play visual effects.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Visually moved the Master Chef and Luremaster perks 1 row to the",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Developers’ notes: They were already available with only 5 points committed, so",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Unit Frames display has been updated.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Minimap header display has been updated.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Spells with different rankings now behaves as a single entry in the",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Auction House will now properly display equipment stats from items with suffixes",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Added detailed Scrolling Combat Text options under Options > Gameplay > Combat",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Searching for “Threat” will now pull up the Aggro Display option.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "To reduce Nameplate clutter, the distance visibility for Nameplates for enemies and",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Restored level-up messages showing stat increases and talent points gained.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "In-game Tutorials have been updated.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue where art assets were running amok on the Professions",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Who List search now supports subzones (example: characters in Northshire Valley will",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Players can no longer accept the ‘refresh world’ prompt while in combat.",
+     "why": "cosmetic or text-only change"
+    }
+   ],
+   "mapped": [
+    {
+     "quote": "Fixed an issue allowing Horde players to gain Kirin Tor reputation.",
+     "by": "raids-endgame:KB-11:6:1"
+    },
+    {
+     "quote": "Axe Specialization: Replaced with Savage: 1% increased critical strike chance.",
+     "by": "game-rules:KB-27:27.3:1"
+    },
+    {
+     "quote": "Righteous Fury’s Holy damage threat generation increased to 90% (was 60%).",
+     "by": "classes:paladin:16:2"
+    },
+    {
+     "quote": "The Insight enchant now correctly increases Spirit.",
+     "by": "raids-endgame:KB-15:2:8"
+    }
+   ]
+  },
+  "us.forums.blizzard.com/2360696/7": {
+   "read": "2026-12-08",
+   "lines": 20,
+   "refused": [
+    {
+     "quote": "As we approach the launch of WoW Forever, we’ve been reflecting on",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "At the same time, we’re doing a tuning pass on some of",
+     "why": "developers' notes: commentary, no rule"
+    }
+   ],
+   "mapped": [
+    {
+     "quote": "Ruthless now increases critical chance by 1% (was 2%).",
+     "by": "pvp:KB-PVP-14:6:5"
+    },
+    {
+     "quote": "Human Spirit now increases Spirit by 10% (was 5%).",
+     "by": "levelling:KB-G17:12:n1"
+    },
+    {
+     "quote": "Earth Fury (2% increased critical strike damage and healing) removed.",
+     "by": "pvp:KB-PVP-14:6:n3"
+    },
+    {
+     "quote": "Savage removed (1% increased critical strike chance).",
+     "by": "pvp:KB-PVP-14:6:8"
+    },
+    {
+     "quote": "Command re-added, increasing Warlock and Hunter pet damage by 5%.",
+     "by": "levelling:KB-C-HUN:1:n1"
+    },
+    {
+     "quote": "Berserking duration increased to 15 seconds (was 10 seconds).",
+     "by": "pvp:KB-PVP-14:6:2"
+    },
+    {
+     "quote": "Touch of the Grave internal cooldown reduced to 15 seconds (was 25",
+     "by": "pvp:KB-PVP-14:6:3"
+    }
+   ]
+  },
+  "us.forums.blizzard.com/2360696/8": {
+   "read": "2026-12-08",
+   "lines": 8,
+   "refused": [
+    {
+     "quote": "We’ve updated the previous post in this thread with some additions that",
+     "why": "heading or intro text"
+    },
+    {
+     "quote": "Additional updates to Racial Abilities and Talents include:",
+     "why": "heading or intro text"
+    },
+    {
+     "quote": "We’d also like to clarify that for Skyborne:",
+     "why": "heading or intro text"
+    }
+   ],
+   "mapped": [
+    {
+     "quote": "Berserking duration increased to 15 seconds (was 10 seconds).",
+     "by": "pvp:KB-PVP-14:6:2"
+    },
+    {
+     "quote": "Touch of the Grave internal cooldown reduced to 15 seconds (was 25",
+     "by": "pvp:KB-PVP-14:6:3"
+    }
+   ]
+  },
+  "us.forums.blizzard.com/2360696/9": {
+   "read": "2026-12-08",
+   "lines": 335,
+   "refused": [
+    {
+     "quote": "Since the last full update to the Beta on October 15, we’ve",
+     "why": "heading or intro text"
+    },
+    {
+     "quote": "We’ve included the previously-posted updates to racial talents and abilities for completeness",
+     "why": "heading or intro text"
+    },
+    {
+     "quote": "And once again, thank you so much to everyone who tested the",
+     "why": "heading or intro text"
+    },
+    {
+     "quote": "Fixed an issue with the wording of the Explosive Trap debuff.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Trueshot Aura: Ranged Attack Power bonus increased on all ranks. New values:",
+     "why": "superseded by balance:2026-12-04:hunter-trueshot-aura (90 ranged attack power at max rank)"
+    },
+    {
+     "quote": "Imbue Iceknife’s visual has been changed to better convey that it is",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Developers’ notes: Removing Piercing Ice gives the player a few more talents",
+     "why": "developers' notes: commentary, no rule"
+    },
+    {
+     "quote": "Improved Righteous Fury’s damage reduction changed to 3/6/9% (was 2/4/6%).",
+     "why": "superseded by balance:2026-12-07:paladin-improved-righteous-fury (now 4/8/12%)"
+    },
+    {
+     "quote": "Mutilates damage increased to 90% of weapon damage plus an additional amount",
+     "why": "superseded by balance:2026-12-07:rogue-mutilate (now 100% weapon damage)"
+    },
+    {
+     "quote": "Aggression changed to increasing the damage of Sinister Strike and Eviscerate by",
+     "why": "superseded by balance:2026-12-07:rogue-aggression (now 10/20/30%)"
+    },
+    {
+     "quote": "Fixed an issue where Hemorrhage and Ghostly Strike were dealing much more",
+     "why": "superseded by balance:2026-12-07:rogue-hemorrhage (dagger damage retuned)"
+    },
+    {
+     "quote": "Hemorrhage changed to increase the damage of the caster’s Rupture and Garrote",
+     "why": "superseded by balance:2026-12-07:rogue-hemorrhage (bonus now 40%)"
+    },
+    {
+     "quote": "Maelstrom Weapon: Chance to trigger doubled.",
+     "why": "superseded by balance:2026-11-12:shaman-maelstrom-weapon (now 6-10 procs per minute)"
+    },
+    {
+     "quote": "Stormstrike: Now deals 150% normalized weapon damage, up from 100%. Cooldown reduced",
+     "why": "superseded by balance:2026-11-12:shaman-stormstrike (100% weapon damage, 8 s cooldown)"
+    },
+    {
+     "quote": "Fixed an issue with the tooltip of Victory Rush incorrectly displaying the",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue where Touch of the Grave was leaving a beam",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Gamepad Support has entered a functional Beta state.",
+     "why": "heading or intro text"
+    },
+    {
+     "quote": "Gamepad settings can be customized through Edit Mode and the Options menu.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "AoE items bound to the Gamepad Action Bar can now be used",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Press the Action Bar button again to confirm placement, consistent with ground-targeted",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue where changing the current keyboard and mouse Action Bar",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue where Gamepad Action Bar settings were not immediately reflected",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Improved Gamepad UI compatibility with user-created add-ons to reduce the likelihood of",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue where Gamepad focus could move away from the inventory",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue where horizontal Gamepad navigation could behave incorrectly when moving",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue where navigating the inventory with a Gamepad during a",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue where opening individual bags with the keyboard and mouse",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Improved bag management when using a Gamepad.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Improved the Gamepad Bag UI.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Added updated visuals and clearer bag states.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Added remaining bag space and ammo count indicators.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Improved bag prompts and interactions.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Improved Keyring navigation and highlighting.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Improved the inventory search layout.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Character Select & Ruleset Selection",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Added Gamepad support for navigating and interacting with ruleset selection screens.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue where newly created characters were not automatically selected when",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Added Gamepad support for skipping or exiting cinematics.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Added Gamepad support for targeting a previously assigned Focus Target.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "LB + RB + Face Down can be used to select your",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "The target context menu displays Clear Focus when your current target is",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Friendly corpses can now be targeted with a Gamepad.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Friendly Analog Targeting can target friendly corpses.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Friendly Tab Targeting can target friendly corpses.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Improved Gamepad targeting for critters.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Hostile Analog Targeting can target critters.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Soft Targeting can target critters.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Improved Gamepad targeting of enemy players.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Enemy players can no longer be selected by Friendly Analog Targeting.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Enemy players can be selected by Hostile Analog Targeting regardless of PvP",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Units behind the player can now be selected with Analog Targeting when",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Feign Death units that remain attackable can now be targeted if and",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue where certain attackable enemies could incorrectly display an Interact",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue where looting or closing the loot window could leave",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue where Gamepad focus could be lost from the Options",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Updated popup behavior so non-user-initiated popups no longer automatically steal Gamepad focus.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "These popups can be explicitly focused using the View/Select action or equivalent",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Updated Gamepad navigation prompts to use LT and RT button indicators when",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Added Gamepad support for the Pet Move command.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Pet placement can be confirmed using the Interact button or by activating",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue where Gamepad users could not use the Train action",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue where the Gamepad prompt for removing a Profession did",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue where viewing quest details in a different map region",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue where the Off-Hand Swing Timer could fail to appear",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Added Gamepad support for adjusting opacity in the Color Picker.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue where Gamepad LB and RB prompts could incorrectly appear",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Updated Gamepad tooltips to remain visible rather than allowing them to be",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Added mouseover tooltips for objectives on various quests.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Added missing point-of-interest markers and adjusted incorrect ones on various quests.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed incorrect zone sorts in the quest log on various quests.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Swing Timer bar will no longer fade out due to distance until",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "When combined bag is enabled, the background art of the inventory slots",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Fixed an issue where Nameplates did not display Elite enemy status.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Debuff icons on the Nameplate can now be clicked through.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Spellbook and Talents frame now opens at the same height as other",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "Combat mode for the Spellbook frame has been reduced in size.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "PvP scoreboard display has been updated.",
+     "why": "cosmetic or text-only change"
+    },
+    {
+     "quote": "While in keybinds menu, hovering over an action bar keybind will now",
+     "why": "cosmetic or text-only change"
+    }
+   ],
+   "mapped": [
+    {
+     "quote": "Ruthless now increases critical chance by 1% (was 2%).",
+     "by": "pvp:KB-PVP-14:6:5"
+    },
+    {
+     "quote": "Human Spirit now increases Spirit by 10% (was 5%).",
+     "by": "levelling:KB-G17:12:n1"
+    },
+    {
+     "quote": "Earth Fury (2% increased critical strike damage and healing) removed.",
+     "by": "pvp:KB-PVP-14:6:n3"
+    },
+    {
+     "quote": "Savage removed (1% increased critical strike chance).",
+     "by": "pvp:KB-PVP-14:6:8"
+    },
+    {
+     "quote": "Command re-added, increasing Warlock and Hunter pet damage by 5%.",
+     "by": "levelling:KB-C-HUN:1:n1"
+    },
+    {
+     "quote": "Berserking duration increased to 15 seconds (was 10 seconds).",
+     "by": "pvp:KB-PVP-14:6:2"
+    },
+    {
+     "quote": "Touch of the Grave internal cooldown reduced to 15 seconds (was 25",
+     "by": "pvp:KB-PVP-14:6:3"
+    },
+    {
+     "quote": "Training costs on have been adjusted for all classes.",
+     "by": "economy-professions:ECO-02:12:1"
+    },
+    {
+     "quote": "Mutilate moved to Row 7 (was Row 9).",
+     "by": "levelling:KB-C-ROG:5:n2"
+    },
+    {
+     "quote": "Adjusted respawn rates for many different areas in the world.",
+     "by": "levelling:KB-G01:16:1"
+    },
+    {
+     "quote": "Adjusted experience values on various quests.",
+     "by": "levelling:KB-G02:5:n1"
+    }
+   ]
+  },
+  "us.forums.blizzard.com/2403040/1": {
    "read": "2026-12-08",
    "lines": 562,
    "refused": [
@@ -349,7 +2023,7 @@
     }
    ]
   },
-  "https://us.forums.blizzard.com/en/wow/t/2403040/10": {
+  "us.forums.blizzard.com/2403040/10": {
    "read": "2026-12-08",
    "lines": 52,
    "refused": [
@@ -369,7 +2043,7 @@
     }
    ]
   },
-  "https://us.forums.blizzard.com/en/wow/t/2403040/11": {
+  "us.forums.blizzard.com/2403040/11": {
    "read": "2026-12-08",
    "lines": 34,
    "refused": [
@@ -397,7 +2071,7 @@
     }
    ]
   },
-  "https://us.forums.blizzard.com/en/wow/t/2403040/12": {
+  "us.forums.blizzard.com/2403040/12": {
    "read": "2026-12-08",
    "lines": 42,
    "refused": [
@@ -425,12 +2099,12 @@
     }
    ]
   },
-  "https://us.forums.blizzard.com/en/wow/t/2403040/13": {
+  "us.forums.blizzard.com/2403040/13": {
    "read": "2026-12-08",
    "lines": 16,
    "refused": []
   },
-  "https://us.forums.blizzard.com/en/wow/t/2403040/14": {
+  "us.forums.blizzard.com/2403040/14": {
    "read": "2026-12-08",
    "lines": 12,
    "refused": [
@@ -450,12 +2124,12 @@
     }
    ]
   },
-  "https://us.forums.blizzard.com/en/wow/t/2403040/15": {
+  "us.forums.blizzard.com/2403040/15": {
    "read": "2026-12-08",
    "lines": 22,
    "refused": []
   },
-  "https://us.forums.blizzard.com/en/wow/t/2403040/16": {
+  "us.forums.blizzard.com/2403040/16": {
    "read": "2026-12-08",
    "lines": 73,
    "refused": [
@@ -487,7 +2161,7 @@
     }
    ]
   },
-  "https://us.forums.blizzard.com/en/wow/t/2403040/17": {
+  "us.forums.blizzard.com/2403040/17": {
    "read": "2026-12-08",
    "lines": 54,
    "refused": [
@@ -513,7 +2187,7 @@
     }
    ]
   },
-  "https://us.forums.blizzard.com/en/wow/t/2403040/18": {
+  "us.forums.blizzard.com/2403040/18": {
    "read": "2026-12-08",
    "lines": 12,
    "refused": [
@@ -523,7 +2197,7 @@
     }
    ]
   },
-  "https://us.forums.blizzard.com/en/wow/t/2403040/19": {
+  "us.forums.blizzard.com/2403040/19": {
    "read": "2026-12-08",
    "lines": 11,
    "refused": [],
@@ -538,12 +2212,12 @@
     }
    ]
   },
-  "https://us.forums.blizzard.com/en/wow/t/2403040/2": {
+  "us.forums.blizzard.com/2403040/2": {
    "read": "2026-12-08",
    "lines": 0,
    "refused": []
   },
-  "https://us.forums.blizzard.com/en/wow/t/2403040/20": {
+  "us.forums.blizzard.com/2403040/20": {
    "read": "2026-12-08",
    "lines": 39,
    "refused": [
@@ -587,12 +2261,12 @@
     }
    ]
   },
-  "https://us.forums.blizzard.com/en/wow/t/2403040/3": {
+  "us.forums.blizzard.com/2403040/3": {
    "read": "2026-12-08",
    "lines": 0,
    "refused": []
   },
-  "https://us.forums.blizzard.com/en/wow/t/2403040/4": {
+  "us.forums.blizzard.com/2403040/4": {
    "read": "2026-12-08",
    "lines": 36,
    "refused": [
@@ -642,7 +2316,7 @@
     }
    ]
   },
-  "https://us.forums.blizzard.com/en/wow/t/2403040/5": {
+  "us.forums.blizzard.com/2403040/5": {
    "read": "2026-12-08",
    "lines": 63,
    "refused": [
@@ -700,7 +2374,7 @@
     }
    ]
   },
-  "https://us.forums.blizzard.com/en/wow/t/2403040/6": {
+  "us.forums.blizzard.com/2403040/6": {
    "read": "2026-12-08",
    "lines": 62,
    "refused": [
@@ -746,12 +2420,12 @@
     }
    ]
   },
-  "https://us.forums.blizzard.com/en/wow/t/2403040/7": {
+  "us.forums.blizzard.com/2403040/7": {
    "read": "2026-12-08",
    "lines": 1,
    "refused": []
   },
-  "https://us.forums.blizzard.com/en/wow/t/2403040/8": {
+  "us.forums.blizzard.com/2403040/8": {
    "read": "2026-12-08",
    "lines": 24,
    "refused": [
@@ -771,7 +2445,7 @@
     }
    ]
   },
-  "https://us.forums.blizzard.com/en/wow/t/2403040/9": {
+  "us.forums.blizzard.com/2403040/9": {
    "read": "2026-12-08",
    "lines": 6,
    "refused": [
@@ -781,7 +2455,7 @@
     }
    ]
   },
-  "https://us.forums.blizzard.com/en/wow/t/2438971/1": {
+  "us.forums.blizzard.com/2438971/1": {
    "read": "2026-12-08",
    "lines": 41,
    "refused": [
@@ -837,7 +2511,7 @@
     }
    ]
   },
-  "https://us.forums.blizzard.com/en/wow/t/2438971/537": {
+  "us.forums.blizzard.com/2438971/537": {
    "read": "2026-12-08",
    "lines": 1,
    "refused": [],
