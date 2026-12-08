@@ -15,6 +15,15 @@
 # not here, or is not the version the index names, is downloaded as before. A
 # cold or stale cache costs a download and nothing else.
 #
+# The save is a separate step (actions/cache/save), taken only when this script
+# says it downloaded something (`downloaded=true` in $GITHUB_OUTPUT), under a
+# new key per run; the restore takes the newest entry for the image and
+# Playwright version. actions/cache never overwrites a key: with one fixed key
+# the entry kept the image's first packages for the image's whole life, and
+# every run fetched again what Ubuntu had updated since (2026-12-08, PR #705:
+# 24.4 of 138 MB, libicu-dev alone 11.9 MB, at 62 kB/s: the step's 10 minutes
+# ran out twice in a row).
+#
 # Trust: the cache is written by this repository's own runs, as the browsers'
 # cache next to it is (binaries the tests run). Nothing here adds a writer.
 set -euo pipefail
@@ -23,17 +32,27 @@ dir=$1
 shift
 archives=/var/cache/apt/archives
 
+debs() { find "$1" -maxdepth 1 -name '*.deb' -printf '%f\n' | sort; }
+
 mkdir -p "$dir"
 # apt-get keeps what it downloads unless a setting says otherwise. The copy
 # back into the cache depends on it, so it is said here and not assumed.
 echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99-keep-downloaded >/dev/null
 
-had=$(find "$dir" -maxdepth 1 -name '*.deb' | wc -l)
+had=$(debs "$dir" | wc -l)
 sudo find "$dir" -maxdepth 1 -name '*.deb' -exec cp -t "$archives" {} +
+before=$(debs "$archives")
 
 "$@"
 
-find "$archives" -maxdepth 1 -name '*.deb' -exec cp -n -t "$dir" {} +
-kept=$(find "$dir" -maxdepth 1 -name '*.deb' | wc -l)
+new=$(comm -13 <(echo "$before") <(debs "$archives") | wc -l)
+# A file apt can no longer download (a version the index replaced) is dropped,
+# so a saved entry holds what the install uses and doesn't grow with each one.
+sudo apt-get autoclean -qq
+find "$dir" -maxdepth 1 -name '*.deb' -delete
+find "$archives" -maxdepth 1 -name '*.deb' -exec cp -t "$dir" {} +
+kept=$(debs "$dir" | wc -l)
 # apt's own "Need to get x/y of archives" line above says what it downloaded.
-echo "browser packages: ${had} came from the cache, ${kept} are kept for it"
+echo "browser packages: ${had} came from the cache, ${new} downloaded, ${kept} are kept for it"
+if [ "$new" -gt 0 ]; then downloaded=true; else downloaded=false; fi
+echo "downloaded=${downloaded}" >> "${GITHUB_OUTPUT:-/dev/null}"
