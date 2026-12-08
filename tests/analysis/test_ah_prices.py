@@ -1,8 +1,8 @@
 """The auction house in the analysis data (prep 14): ah_prices, the price
 list's own read of the Auctionator scans (wowstats.ahshared.price_rows), and
 ah_upgrades, the gear advice's upgrades with their price. On the docs site's
-demo character (tests/degraded.py, made-up data): its scans price three of
-its upgrades. "Which upgrades are cheapest on the Auction House" went
+demo character (tests/degraded.py, made-up play; real scans of Forever's
+market, #656): its scans price five of its upgrades. "Which upgrades are cheapest on the Auction House" went
 unanswered before (lab run on 0.9.0, 2026-11-24)."""
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ def demo(tmp_path_factory):
     rows = D.base_rows()
     with D.clock():
         env, _vl = D.store_env("sqlite", rows, tmp_path_factory.mktemp("ah"))
-        prices = analysis.prices_for(store_for(env), env)
+        prices = analysis.prices_for(store_for(env), env, D.CHAR)  # its own house, as the lanes read it
         mine = _mine(rows)
         db = prep.build(mine, D.CHAR, route.reference(), advice=analysis.advice_for(mine, D.CHAR, {}), prices=prices)
         layer, ro = semantic.local(db)
@@ -42,7 +42,8 @@ def demo(tmp_path_factory):
 
 
 def test_the_prices_are_the_price_lists_read(demo):
-    scans = [r for r in demo["rows"] if r["feed"] == "wow-prices"]
+    # The demo lists a Horde house too (#656): the Alliance character reads its own.
+    scans = [r for r in demo["rows"] if r["feed"] == "wow-prices" and r["faction"] == "Alliance"]
     days = {(r["item_key"], r["scan_day"]) for r in scans}
     assert len(demo["prices"]) == len(days) > 0
     got = demo["db"].execute("SELECT COUNT(*), COUNT(DISTINCT scan_day), MIN(ruleset), MIN(faction) "
@@ -74,7 +75,7 @@ def test_the_join_prices_the_upgrades_as_the_gear_advice_does(demo):
                                            "FROM ah_upgrades")}
     ups = {r[0] for r in db.execute("SELECT item_id FROM upgrade_candidates")}
     priced = {r[0] for r in db.execute("SELECT item_id FROM ah_prices WHERE item_key = CAST(item_id AS TEXT)")}
-    assert set(got) == ups & priced == {1980, 10025, 10028}
+    assert set(got) == ups & priced == {1980, 10004, 10025, 10027, 10028}
     with D.clock():
         import time
 
@@ -89,8 +90,9 @@ def test_the_join_prices_the_upgrades_as_the_gear_advice_does(demo):
 def test_one_query_answers_the_cheapest_upgrade_on_the_ah(demo):
     out = semantic.rows(demo["layer"], demo["ro"], drive.AH_QUERY)
     assert [(r["item"], r["ah_upgrade_price_copper"]) for r in out] == [
-        ("Shadoweave Shoulders", 38500), ("Shadoweave Mask", 42500), ("Underworld Band", 245500)]
-    shoulder = out[0]
+        ("Black Mageweave Shoulders", 9000), ("Shadoweave Mask", 22590), ("Shadoweave Robe", 22799),
+        ("Shadoweave Shoulders", 24999), ("Underworld Band", 245500)]
+    shoulder = next(r for r in out if r["item_id"] == 10028)
     assert shoulder["slot"] == "Shoulder" and shoulder["effort_elsewhere"] == "hard"
     # The demo tailor has 195 skill, no recipe list and no verified route to
     # learn Shadoweave Shoulders (12076). The auction price buys the finished item.
@@ -119,7 +121,7 @@ def test_the_gear_lane_cites_them(demo, tmp_path, monkeypatch):
     """The gear lane's gear.auction_house fact: the upgrades on sale now,
     cheapest first, from the same query a model would send."""
     ah = demo["ah"]
-    assert len(ah["rows"]) == 3 and ah["source"] == "Auctionator scans"
+    assert len(ah["rows"]) == 5 and ah["source"] == "Auctionator scans"
     prices = [r["ah_upgrade_price_copper"] for r in ah["rows"]]
     assert prices == sorted(prices)
     rows, got = _mine(demo["rows"]), demo["prices"]

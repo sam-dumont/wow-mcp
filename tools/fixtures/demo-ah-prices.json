@@ -1,0 +1,439 @@
+{
+ "source": {
+  "via": "wow-stats prices tool: Auctionator scans of one ruleset's faction house",
+  "note": "tools/fixtures/demo_prices.py rebuilds this from saved prices answers",
+  "scan_days": {
+   "Alliance": "2026-12-07"
+  },
+  "ruleset": "PvE",
+  "borrowed": {
+   "Horde": "Alliance"
+  }
+ },
+ "items": {
+  "785": {
+   "name": "Mageroyal",
+   "Alliance": {
+    "low": 74,
+    "latest": 100,
+    "latest_high": 116
+   }
+  },
+  "2450": {
+   "name": "Briarthorn",
+   "Alliance": {
+    "low": 149,
+    "latest": 200,
+    "latest_high": 222
+   }
+  },
+  "2452": {
+   "name": "Swiftthistle",
+   "Alliance": {
+    "low": 395,
+    "latest": 583,
+    "latest_high": 698
+   }
+  },
+  "2453": {
+   "name": "Bruiseweed",
+   "Alliance": {
+    "low": 80,
+    "latest": 85,
+    "latest_high": 153
+   }
+  },
+  "2589": {
+   "name": "Linen Cloth",
+   "Alliance": {
+    "low": 18,
+    "latest": 21,
+    "latest_high": 24
+   }
+  },
+  "2592": {
+   "name": "Wool Cloth",
+   "Alliance": {
+    "low": 110,
+    "latest": 110,
+    "latest_high": 133
+   }
+  },
+  "2928": {
+   "name": "Dust of Decay",
+   "Alliance": {
+    "low": 22,
+    "latest": 85,
+    "latest_high": 96
+   }
+  },
+  "2996": {
+   "name": "Bolt of Linen Cloth",
+   "Alliance": {
+    "low": 55,
+    "latest": 55,
+    "latest_high": 77
+   }
+  },
+  "2997": {
+   "name": "Bolt of Woolen Cloth",
+   "Alliance": {
+    "low": 418,
+    "latest": 435,
+    "latest_high": 499
+   }
+  },
+  "3355": {
+   "name": "Wild Steelbloom",
+   "Alliance": {
+    "low": 99,
+    "latest": 104,
+    "latest_high": 110
+   }
+  },
+  "3356": {
+   "name": "Kingsblood",
+   "Alliance": {
+    "low": 100,
+    "latest": 181,
+    "latest_high": 209
+   }
+  },
+  "3357": {
+   "name": "Liferoot",
+   "Alliance": {
+    "low": 230,
+    "latest": 400,
+    "latest_high": 412
+   }
+  },
+  "3369": {
+   "name": "Grave Moss",
+   "Alliance": {
+    "low": 222,
+    "latest": 450,
+    "latest_high": 539
+   }
+  },
+  "3818": {
+   "name": "Fadeleaf",
+   "Alliance": {
+    "low": 495,
+    "latest": 838,
+    "latest_high": 889
+   }
+  },
+  "3820": {
+   "name": "Stranglekelp",
+   "Alliance": {
+    "low": 191,
+    "latest": 228,
+    "latest_high": 282
+   }
+  },
+  "3821": {
+   "name": "Goldthorn",
+   "Alliance": {
+    "low": 599,
+    "latest": 620,
+    "latest_high": 850
+   }
+  },
+  "4305": {
+   "name": "Bolt of Silk Cloth",
+   "Alliance": {
+    "low": 840,
+    "latest": 928,
+    "latest_high": 928
+   }
+  },
+  "4306": {
+   "name": "Silk Cloth",
+   "Alliance": {
+    "low": 185,
+    "latest": 202,
+    "latest_high": 202
+   }
+  },
+  "4338": {
+   "name": "Mageweave Cloth",
+   "Alliance": {
+    "low": 454,
+    "latest": 498,
+    "latest_high": 498
+   }
+  },
+  "4339": {
+   "name": "Bolt of Mageweave",
+   "Alliance": {
+    "low": 2575,
+    "latest": 2915,
+    "latest_high": 2949
+   }
+  },
+  "7078": {
+   "name": "Essence of Fire",
+   "Alliance": {
+    "low": 7429,
+    "latest": 8433,
+    "latest_high": 8460
+   }
+  },
+  "8924": {
+   "name": "Dust of Deterioration",
+   "Alliance": {
+    "low": 120,
+    "latest": 120,
+    "latest_high": 125
+   }
+  },
+  "9998": {
+   "name": "Black Mageweave Vest",
+   "Alliance": {
+    "low": 4887,
+    "latest": 4930,
+    "latest_high": 5000
+   }
+  },
+  "9999": {
+   "name": "Black Mageweave Leggings",
+   "Alliance": {
+    "low": 4820,
+    "latest": 4970,
+    "latest_high": 4970
+   }
+  },
+  "10001": {
+   "name": "Black Mageweave Robe",
+   "Alliance": {
+    "low": 5250,
+    "latest": 5300,
+    "latest_high": 5310
+   }
+  },
+  "10002": {
+   "name": "Shadoweave Pants",
+   "Alliance": {
+    "low": 12157,
+    "latest": 12157,
+    "latest_high": 15799
+   }
+  },
+  "10003": {
+   "name": "Black Mageweave Gloves",
+   "Alliance": {
+    "low": 3799,
+    "latest": 3899,
+    "latest_high": 4075
+   }
+  },
+  "10004": {
+   "name": "Shadoweave Robe",
+   "Alliance": {
+    "low": 13198,
+    "latest": 22799,
+    "latest_high": 22800
+   }
+  },
+  "10023": {
+   "name": "Shadoweave Gloves",
+   "Alliance": {
+    "low": 20000,
+    "latest": 25097,
+    "latest_high": 29799
+   }
+  },
+  "10024": {
+   "name": "Black Mageweave Headband",
+   "Alliance": {
+    "low": 8490,
+    "latest": 14800,
+    "latest_high": 16500
+   }
+  },
+  "10025": {
+   "name": "Shadoweave Mask",
+   "Alliance": {
+    "low": 19799,
+    "latest": 22590,
+    "latest_high": 23900
+   }
+  },
+  "10026": {
+   "name": "Black Mageweave Boots",
+   "Alliance": {
+    "low": 11899,
+    "latest": 15555,
+    "latest_high": 16555
+   }
+  },
+  "10027": {
+   "name": "Black Mageweave Shoulders",
+   "Alliance": {
+    "low": 8096,
+    "latest": 9000,
+    "latest_high": 9248
+   }
+  },
+  "10028": {
+   "name": "Shadoweave Shoulders",
+   "Alliance": {
+    "low": 20000,
+    "latest": 24999,
+    "latest_high": 25000
+   }
+  },
+  "10031": {
+   "name": "Shadoweave Boots",
+   "Alliance": {
+    "low": 19099,
+    "latest": 19099,
+    "latest_high": 33777
+   }
+  },
+  "10938": {
+   "name": "Lesser Magic Essence",
+   "Alliance": {
+    "low": 156,
+    "latest": 183,
+    "latest_high": 185
+   }
+  },
+  "10939": {
+   "name": "Greater Magic Essence",
+   "Alliance": {
+    "low": 429,
+    "latest": 484,
+    "latest_high": 504
+   }
+  },
+  "10940": {
+   "name": "Strange Dust",
+   "Alliance": {
+    "low": 98,
+    "latest": 130,
+    "latest_high": 130
+   }
+  },
+  "10978": {
+   "name": "Small Glimmering Shard",
+   "Alliance": {
+    "low": 395,
+    "latest": 442,
+    "latest_high": 442
+   }
+  },
+  "10998": {
+   "name": "Lesser Astral Essence",
+   "Alliance": {
+    "low": 492,
+    "latest": 560,
+    "latest_high": 580
+   }
+  },
+  "11082": {
+   "name": "Greater Astral Essence",
+   "Alliance": {
+    "low": 1467,
+    "latest": 1717,
+    "latest_high": 1776
+   }
+  },
+  "11083": {
+   "name": "Soul Dust",
+   "Alliance": {
+    "low": 383,
+    "latest": 441,
+    "latest_high": 464
+   }
+  },
+  "11084": {
+   "name": "Large Glimmering Shard",
+   "Alliance": {
+    "low": 2917,
+    "latest": 3665,
+    "latest_high": 3666
+   }
+  },
+  "11134": {
+   "name": "Lesser Mystic Essence",
+   "Alliance": {
+    "low": 713,
+    "latest": 870,
+    "latest_high": 870
+   }
+  },
+  "11135": {
+   "name": "Greater Mystic Essence",
+   "Alliance": {
+    "low": 2019,
+    "latest": 2338,
+    "latest_high": 2338
+   }
+  },
+  "11137": {
+   "name": "Vision Dust",
+   "Alliance": {
+    "low": 700,
+    "latest": 798,
+    "latest_high": 798
+   }
+  },
+  "11138": {
+   "name": "Small Glowing Shard",
+   "Alliance": {
+    "low": 798,
+    "latest": 799,
+    "latest_high": 869
+   }
+  },
+  "11139": {
+   "name": "Large Glowing Shard",
+   "Alliance": {
+    "low": 2398,
+    "latest": 2398,
+    "latest_high": 2506
+   }
+  },
+  "11174": {
+   "name": "Lesser Nether Essence",
+   "Alliance": {
+    "low": 4439,
+    "latest": 5733,
+    "latest_high": 5733
+   }
+  },
+  "11176": {
+   "name": "Dream Dust",
+   "Alliance": {
+    "low": 1611,
+    "latest": 1637,
+    "latest_high": 1698
+   }
+  },
+  "11177": {
+   "name": "Small Radiant Shard",
+   "Alliance": {
+    "low": 5000,
+    "latest": 6592,
+    "latest_high": 6698
+   }
+  },
+  "12808": {
+   "name": "Essence of Undeath",
+   "Alliance": {
+    "low": 1839,
+    "latest": 2399,
+    "latest_high": 2690
+   }
+  },
+  "16204": {
+   "name": "Illusion Dust",
+   "Alliance": {
+    "low": 1138,
+    "latest": 1275,
+    "latest_high": 1288
+   }
+  }
+ }
+}
