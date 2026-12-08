@@ -45,7 +45,7 @@ WAGO_TABLES = frozenset({
     "ItemArmorQuality", "ItemArmorShield", "ItemArmorTotal", "ItemDamageOneHand", "ItemDamageOneHandCaster",
     "ItemDamageRanged", "ItemDamageThrown", "ItemDamageTwoHand", "ItemDamageTwoHandCaster", "ItemDamageWand",
     "ItemBonus", "ItemEffect", "ItemLimitCategory", "ItemModifiedAppearance", "ItemNameDescription",
-    "ItemSet", "ItemSparse", "ItemSubClass",
+    "ItemSet", "ItemSetSpell", "ItemSparse", "ItemSubClass",
     "ItemXItemEffect", "ManifestInterfaceData", "RandPropPoints", "SkillLine", "SkillLineAbility", "Spell",
     "SpellAuraOptions", "SpellAuraRestrictions", "SpellCastTimes", "SpellCastingRequirements", "SpellCooldowns",
     "SpellDuration", "SpellEffect", "SpellEquippedItems", "SpellItemEnchantment", "SpellLevels", "SpellMisc",

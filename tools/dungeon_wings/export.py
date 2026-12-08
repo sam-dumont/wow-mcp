@@ -41,8 +41,22 @@ import math
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "dungeon_xp"))
-import export as X  # noqa: E402 - tools/dungeon_xp/export.py: the wings, the dump's parser
+
+def _tool(name: str, path: Path):
+    """A tools/<x>/export.py under its own module name: every tool's script is called export, so a bare
+    `import export` takes whichever one a process loaded first (pytest-xdist workers, #679)."""
+    import importlib.util  # noqa: PLC0415
+
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, path)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[name] = mod
+        spec.loader.exec_module(mod)
+    return sys.modules[name]
+
+
+# tools/dungeon_xp/export.py: the wings, the dump's parser.
+X = _tool("dungeon_xp_export", Path(__file__).resolve().parents[1] / "dungeon_xp" / "export.py")
 
 ROOT = X.ROOT
 OUT = ROOT / "data" / "dungeons" / "wings.json"

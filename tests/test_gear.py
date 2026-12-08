@@ -892,8 +892,9 @@ def test_a_level_25_arms_warrior_end_to_end(ref):
     # waist, feet, hands, and the trinkets count their stats.
     # Neck: Scout's Medallion (20442) is Warsong Outriders Honored in the client (ItemSparse MinReputation), a
     # PvP reward, so it stays out while PvP rewards don't count.
+    # Rings: First Mate Band carries half of Partners in Crime's +22 Strength (client set 2131, #677).
     assert bis == {1: 250498, 2: 277204, 3: 13131, 5: 2870, 6: 14755, 7: 250523, 8: 273842, 9: 4438, 10: 273810,
-                   11: 6414, 12: 13097, 13: 274152, 14: 273298, 15: 6314, 16: 1976, 17: None, 18: 274092}
+                   11: 284715, 12: 6414, 13: 274152, 14: 273298, 15: 6314, 16: 1976, 17: None, 18: 274092}
     # Each slot's best now is the reachable piece worth most once its effort counts: a drop rate ForeverDB.net
     # moves changes which one that is (2026-12-03: Windsong Cinch, a sure Horde quest reward, passed Witherfang's
     # girdle at 22.22%), so the picks are read from the answer's own candidates, not pinned. Rings and trinkets

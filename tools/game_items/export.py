@@ -66,10 +66,9 @@ ladder items equal):
   (wowstats.itemfacts.caster_damage). Each such entry names the
   added stats in `spell_power`, so a test can take them off again.
 
-Set bonuses stay ForeverDB's (data/foreverdb-weights.json `sets`): its
-shares equal the client's ItemSet and ItemSetSpell bonuses on all 416 pieces
-it lists, but it leaves some sets out (Tier 0, Stormcloth) and some bonus
-lines (a healing-only one), and the score is theirs.
+Set bonuses are in their own file, from the same client tables and hotfix
+cache (tools/game_items/sets.py, data/item-sets.json); ForeverDB's set data
+only fills a piece the client has no set for.
 
 Game data (c) Blizzard Entertainment, used as facts. Stdlib only, the same
 bytes for the same inputs:
@@ -273,10 +272,12 @@ def hotfix_rows(path: Path) -> tuple[int, dict, dict, dict]:
     return build, sparse, item, categories
 
 
-def hotfix_effects(path: Path) -> dict[str, dict[str, dict | None]]:
-    """ItemXItemEffect, ItemEffect and SpellEffect rows of a DBCache.bin, in
-    the CSV's shape (strings), each record's newest row: None when the
-    hotfix removed it. Forever adds equip spells to items by hotfix too."""
+def hotfix_effects(path: Path, tables: dict | None = None) -> dict[str, dict[str, dict | None]]:
+    """ItemXItemEffect, ItemEffect and SpellEffect rows of a DBCache.bin (or
+    `tables`' rows, same shape as HOTFIX_EFFECT_TABLES), in the CSV's shape
+    (strings), each record's newest row: None when the hotfix removed it.
+    Forever adds equip spells to items by hotfix too."""
+    tables = tables or HOTFIX_EFFECT_TABLES
     sys.path.insert(0, str(ROOT / "shipper"))
     import wow_stats as ws
 
@@ -291,15 +292,15 @@ def hotfix_effects(path: Path) -> dict[str, dict[str, dict | None]]:
         if size < 0 or pos + 32 + size > len(data):
             break
         n += 1
-        if table in HOTFIX_EFFECT_TABLES:
+        if table in tables:
             rank = (push < ws.HOTFIX_QUERIED, push, n)
             old = newest.get((table, rid))
             if old is None or rank > old[0]:
                 newest[(table, rid)] = (rank, status, pos + 32, size)
         pos += 32 + size
-    out: dict[str, dict[str, dict | None]] = {name: {} for name, _f, _n in HOTFIX_EFFECT_TABLES.values()}
+    out: dict[str, dict[str, dict | None]] = {name: {} for name, _f, _n in tables.values()}
     for (table, rid), (_rank, status, start, size) in newest.items():
-        name, fmt, names = HOTFIX_EFFECT_TABLES[table]
+        name, fmt, names = tables[table]
         if status == HOTFIX_REMOVED:
             out[name][str(rid)] = None
         elif status == ws.HOTFIX_VALID and size == struct.calcsize(fmt):
