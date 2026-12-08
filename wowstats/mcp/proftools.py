@@ -402,15 +402,28 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
         # Herbalism, Skinning, Fishing: no crafts, so no route; what the skill gathers, its worth, the trainers.
         # `farm` too: the Codex has no loot window for gathering, the answer says where that leaves it.
         return {"char": char, "professions": [_gathering(want, g["sheet"], who)], "say": GATHER_SAY}
+    items = args.get("items")
+    if items not in (None, []):
+        if args.get("item") not in (None, ""):
+            raise T.ToolError("Use `item` or `items`, not both.")
+        if not isinstance(items, list) or not all(isinstance(x, (str, int)) and not isinstance(x, bool)
+                                                  for x in items):
+            raise T.ToolError("items is a list of crafted item names or ids")
+        return _items_answer(ctx, char, g, who, want, items, T.limit_arg(args, 100, 100))
     if T.truthy(args.get("farm")) or args.get("zone"):
         from wowstats import farm
 
-        if not want:
-            raise T.ToolError("farm works with `profession`")
         if not isinstance(g.get("level"), int):
             raise T.ToolError("the character's level isn't read yet: farm needs it")
-        return {"char": char, "farm": farm.spots(want, g["level"], args.get("zone") or None, T.offset_arg(args),
-                                                 T.limit_arg(args, 3, 25), who.side)}
+        # 8 zones are ~10 KB a profession (measured 2026-12-08); 50 holds every zone of any line (36-46).
+        spots = [farm.spots(ln, g["level"], args.get("zone") or None, T.offset_arg(args),
+                            T.limit_arg(args, 8, 50), who.side)
+                 for ln in ([want] if want else [ln for ln in who.ranks if ln in crafting.NAMES])]
+        if want:
+            return {"char": char, "farm": spots[0]}
+        if not spots:
+            raise T.ToolError("no crafting profession on the character sheet: give `profession` with farm")
+        return {"char": char, "farms": spots}
     lines = [want] if want else [ln for ln in who.ranks if ln in crafting.NAMES and crafting.guide(ln)]
     gathered = [] if want else [_gathering(ln, g["sheet"], who) for ln in gathering.NAMES
                                 if ln not in crafting.NAMES and gathering.rank_of(g["sheet"], ln)[0] is not None]
@@ -425,7 +438,7 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
     offset = T.offset_arg(args)
     if ("limit" in args or offset) and not (compare or item):
         raise T.ToolError("Use limit and offset with compare_sales or an item search.")
-    sale_limit = T.limit_arg(args, 8, 25)
+    sale_limit = T.limit_arg(args, 8, 100)
     match_limit = T.limit_arg(args, 100, 100)
     out = []
     for line in lines:
@@ -523,16 +536,7 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
             p["gathering"] = {k: v for k, v in gathering.answer(gathering.MINING, p.get("skill"), p.get("cap"),
                                                                 who).items() if k in ("nodes", "scarce", "where")}
     out += gathered
-    mk = g["market"] or {}
-    scan = mk.get("scan") or {}
-    ah = {"prices_known": bool(who.prices), "newest_scan_day": scan.get("day"),
-          "ruleset": scan.get("ruleset"), "faction": scan.get("faction")}
-    if g["market"] is None:
-        ah.update(state="unavailable", unlock="The market inputs could not be read. Retry prices for the item.")
-    elif not who.prices:
-        ah.update(state="no_prices", unlock=ahsource.notice_none())
-    else:
-        ah["state"] = "priced"
+    ah = _ah_state(g, who)
     return {"char": char, "money_copper": who.money, "riding_goal": who.goal,
             "auction_house": ah,
             "inventory": _inventory(who), "professions": out,
@@ -633,16 +637,33 @@ def _sale_comparison(line: int, target: int, who: crafting.Who, offset: int, lim
             "pages": {k: T.page_info(offset, len(pages[k]), len(v)) for k, v in groups.items()}, **pages}
 
 
-def _item_plan(line: int, item: str, who: crafting.Who, target: int, offset: int, limit: int) -> dict | None:
-    """One crafted item, craft or buy: by name or id among this profession's recipes."""
+def _recipe_label(r: dict) -> str:
+    return (forever.item_name(r["i"]) or r.get("name") or "").casefold()
+
+
+def _preference(sp: str, r: dict, who: crafting.Who) -> tuple:
+    """Which of several recipes for one item name the character means (#713: two Crimson Silk Robe
+    recipes): one it knows, then one whose item the Forever client has, one of its own professions,
+    one its skill reaches now, then the nearest skill."""
+    line, rank = r["p"], who.ranks.get(r["p"])
+    need = (crafting.recipe_state(line, int(sp), who, codex=False).get("selected") or {}).get("skill")
+    return (who.knows(line, sp) is not True, forever.item_name(r["i"]) is None, rank is None,
+            rank is None or need is None or need > rank, abs((need or 0) - (rank or 0)), int(sp))
+
+
+def _item_plan(lines, item, who: crafting.Who, target, offset: int, limit: int) -> dict | None:
+    """One crafted item, craft or buy: by name or id among the lines' recipes (one line or several).
+    Recipes for the same item name are one item: the character's own is chosen (_preference), the
+    others listed in `matches`. `target`: a skill, or a function of the line for several lines."""
+    lines = {lines} if isinstance(lines, int) else set(lines)
     ref = crafting.reference().get("recipes") or {}
-    query = item.strip().casefold()
+    query = str(item).strip().casefold()
     if not query:
         return {"why": "Give a crafted item's name or ID."}
     terms = T.item_terms(query)
     hits, exact = [], []
     for sp, r in ref.items():
-        if r.get("p") != line or not r.get("i"):
+        if r.get("p") not in lines or not r.get("i"):
             continue
         labels = {(r.get("name") or "").casefold(), (forever.item_name(r["i"]) or "").casefold()}
         if query == str(r["i"]) or query in labels:
@@ -651,22 +672,37 @@ def _item_plan(line: int, item: str, who: crafting.Who, target: int, offset: int
         elif not query.isdecimal() and any(all(w in label for w in terms) for label in labels):
             hits.append((sp, r))
     if not hits:
-        return {"why": f"no {crafting.NAMES[line]} recipe makes {item!r} in our data"}
-    choices = [{"item": forever.item_name(r["i"]) or r["name"], "item_id": r["i"], "spell_id": int(sp)}
-               for sp, r in hits]
+        names = " or ".join(sorted(crafting.NAMES[ln] for ln in lines)) if len(lines) < 4 else "crafting"
+        return {"why": f"no {names} recipe makes {item!r} in our data"}
+    choices = [{"item": forever.item_name(r["i"]) or r["name"], "item_id": r["i"], "spell_id": int(sp),
+                **({"profession": crafting.NAMES[r["p"]]} if len(lines) > 1 else {})} for sp, r in hits]
     choices.sort(key=lambda c: ((c["item"] or "").casefold(), c["item_id"], c["spell_id"]))
     page = choices[offset:offset + limit]
     matches = {"matches": page, "match_count": len(choices), **T.page_info(offset, len(page), len(choices))}
-    if len(exact or hits) != 1:
-        return {"why": "Several recipes match. Narrow the name or select an item ID.", **matches}
-    sp, r = (exact or hits)[0]
+    pool = exact or hits
+    resolved = None
+    if len(pool) > 1:
+        if len({_recipe_label(r) for _, r in pool}) > 1:
+            return {"why": "Several recipes match. Narrow the name or select an item ID.", **matches}
+        pool = sorted(pool, key=lambda h: _preference(h[0], h[1], who))
+        resolved = ("Several recipes make this name: chosen the one the character knows, else one whose item "
+                    "is in the Forever client, on its professions, its skill reaches. The others are in matches.")
+    sp, r = pool[0]
+    line = r["p"]
+    rank = who.ranks.get(line)
     p = crafting.plan({"profession": crafting.NAMES[line], "spell_id": int(sp)}, r["i"], who)
     if not p:
         return None
-    quote = crafting.craft_quote(r, who, target)
-    if not p["recipe"]["known"] and (p["skill"]["need"] is None or p["skill"]["need"] > who.ranks[line]):
-        quote.update(skill_up_pct_now=None, skill_to=None, expected_crafts=None)
+    quote = None
+    if rank is not None:
+        quote = crafting.craft_quote(r, who, target(line) if callable(target) else target)
+        if not p["recipe"]["known"] and (p["skill"]["need"] is None or p["skill"]["need"] > rank):
+            quote.update(skill_up_pct_now=None, skill_to=None, expected_crafts=None)
     return {"item": forever.item_name(r["i"]) or r.get("name"), "item_id": r["i"], "spell_id": int(sp),
+            **({"profession": crafting.NAMES[line]} if len(lines) > 1 else {}),
+            **({"not_on_sheet": f"The character has no {crafting.NAMES[line]} on its sheet: buy it or ask a "
+                                f"crafter."} if rank is None else {}),
+            **({"resolved": resolved} if resolved else {}),
             "needs_skill": p["skill"]["need"] or None, "line": p["line"], "next_step": p["action"],
             "effort": gearmod.EFFORT[p["effort"]], "recipe": p["recipe"], "craft_copper": p["craft_copper"],
             "buy": p["buy"], "last_price": p["estimate"], "complete_cost": p["complete_cost"],
@@ -675,6 +711,46 @@ def _item_plan(line: int, item: str, who: crafting.Who, target: int, offset: int
             "quote": quote,
             "recipe_source": crafting.reference()["source"]["client_tables"],
             **(matches if len(choices) > 1 else {})}
+
+
+ITEMS_SAY = ("One row per asked item, in the order asked: craft or buy. Quote each `line` and `next_step` as is; "
+             "`craft_copper` (with the skill-up and the recipe when not known) against `buy` (a listing now) or "
+             "`last_price`; `item_mats` already carry the bags and bank counts and each unit price, so no "
+             "inventory or prices call is needed per material. `resolved`: several recipes made the name and "
+             "the character's was chosen; `matches` holds the rest. `not_on_sheet`: the character lacks that "
+             "profession. A row with `why` and `matches` is a name that fits several items: show the matches.")
+
+
+def _items_answer(ctx: T.Ctx, char: str, g: dict, who: crafting.Who, want: int | None, items: list,
+                  limit: int) -> dict:
+    """#713: craft or buy for several items in one call. Each item resolves among the asked profession,
+    else every crafting profession with the character's own first (_preference)."""
+    mine = [ln for ln in who.ranks if ln in crafting.NAMES]
+    lines = [want] if want else list(crafting.NAMES)
+
+    def target(line):
+        return _target(line, who.ranks[line], who.caps.get(line), None)
+
+    rows = []
+    for asked in items:
+        row = _item_plan(lines, asked, who, target, 0, limit) or {"why": f"no craft plan for {asked!r}"}
+        rows.append({"asked": asked, **row})
+    return {"char": char, "money_copper": who.money, "professions_on_sheet": [crafting.NAMES[ln] for ln in mine],
+            "auction_house": _ah_state(g, who), "inventory": _inventory(who), "items": rows, "say": ITEMS_SAY}
+
+
+def _ah_state(g: dict, who: crafting.Who) -> dict:
+    mk = g["market"] or {}
+    scan = mk.get("scan") or {}
+    ah = {"prices_known": bool(who.prices), "newest_scan_day": scan.get("day"),
+          "ruleset": scan.get("ruleset"), "faction": scan.get("faction")}
+    if g["market"] is None:
+        ah.update(state="unavailable", unlock="The market inputs could not be read. Retry prices for the item.")
+    elif not who.prices:
+        ah.update(state="no_prices", unlock=ahsource.notice_none())
+    else:
+        ah["state"] = "priced"
+    return ah
 
 
 PROF_TOOLS: tuple[T.Tool, ...] = (
@@ -696,18 +772,27 @@ PROF_TOOLS: tuple[T.Tool, ...] = (
                                                                      "(Herbalism, Skinning, Fishing, Mining). "
                                                                      "Default: every profession the character "
                                                                      "has."},
-                     "farm": {"type": "boolean", "description": "With `profession`: where its reagents drop, "
-                                                                "zones with creatures nearest the level first."},
+                     "farm": {"type": "boolean", "description": "Where the reagents drop, zones with creatures "
+                                                                "nearest the level first (limit: zones, default "
+                                                                "8, max 50). Without `profession`: every "
+                                                                "crafting profession the character has, in `farms`."},
                      "zone": {"type": "string", "maxLength": 60,
                               "description": "With farm: only this zone's creatures."},
                      "compare_sales": {"type": "boolean", "description": "Rank skill-up alternatives by resale "
                                        "margin per craft, with asks, all reagent costs, skill chances and unlocks."},
                      "offset": T.OFFSET,
-                     "limit": {**T.lim(8, 100), "description": "Comparison rows per group (default 8, max 25); "
-                                                              "item-name matches per page (default and max 100)."},
+                     "limit": {**T.lim(8, 100), "description": "Comparison rows per group (default 8, max 100); "
+                                                              "item-name matches per page (default and max 100); "
+                                                              "farm zones (default 8, max 50)."},
                      "target": {"type": "integer", "minimum": 1, "maximum": 300,
                                 "description": "The skill to reach (with `profession`). Default: the cap."},
                      "item": {"type": "string", "description": "A crafted item, by part of its name or its id "
-                                                               "(with `profession`)."}}),
+                                                               "(with `profession`)."},
+                     "items": {"type": "array", "maxItems": 100,
+                               "items": {"type": "string"},
+                               "description": "Craft or buy for several crafted items in one call, by name or "
+                                              "id: one row each in `items`, with mats, held counts and prices. "
+                                              "Without `profession` every crafting profession is searched, the "
+                                              "character's own recipe chosen where several make one name."}}),
            t_professions),
 )

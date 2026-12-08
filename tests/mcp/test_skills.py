@@ -34,7 +34,7 @@ MAX_DESCRIPTION = 1024
 FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", "in_current_zone", "trip",
           "party", "next", "note", "constants", "pve", "pvp", "flb", "pawn", "level",
           # professions (farm: wowstats.farm)
-          "creatures_only_in_classic_data", "not_covered",
+          "creatures_only_in_classic_data", "not_covered", "farms", "item_mats", "in_bags", "in_bank", "resolved",
           "gold", "unpriced", "route", "why_incomplete", "mats", "trainer_ranks", "crafted_gear", "unlock",
           "margin_after_cut_copper", "cash_for_materials_copper", "unverified_access", "matches",
           "ah_can_take", "buy_at", "count_expected", "deposit_copper", "median_unit_copper", "resale_copper",
