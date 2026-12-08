@@ -106,11 +106,10 @@ jobs:
           echo "public=$([[ $private == false ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
   # Whether this change reaches the demo (tools/ci_scope.py, as in ci.yml):
-  # the demo's build (about 9 minutes on a runner) and its browser check
-  # (about 15) run when it does, and on every other event (the release's
-  # call, a manual run, the daily build). Without the demo the site is
-  # built for its own checks and not published: the live site keeps the
-  # demo it has.
+  # the demo's build and its checks (the jobs below) run when it does, and
+  # on every other event (the release's call, a manual run, the daily
+  # build). Without the demo the site is built for its own checks and not
+  # published: the live site keeps the demo it has.
   changes:
     if: github.repository_id == '1464458020'
     runs-on: ubuntu-24.04
@@ -146,13 +145,207 @@ jobs:
           fi
           WOW_SCOPE_ROOT=$GITHUB_WORKSPACE python3 -I "$tools/ci_scope.py" --event "$EVENT" --base "$BASE" --head "$HEAD"
 
-  build:
+  # The demo and its checks are jobs of their own (#724). Until 2026-12-08
+  # one `build` job ran them in a row: build-demo.sh 8 min 15, the checks
+  # 18 min 34 (the local kit's setup alone 327 s), the site 1 min, 27 of its
+  # 40 minutes on main; on a busy runner (PR #721) the same steps took 12 and
+  # 26 minutes and the job was cut at 40. Now the local kit's check starts
+  # with the demo's build (it needs no built demo), the demo's check is one
+  # job per engine once the demo is built (42 tests each), and the site is
+  # built from the same demo meanwhile. deploy waits for all of them.
+  #
+  # The demo character's pages (site/scripts/build-demo.sh), handed to the
+  # demo's checks and to the site's build as the `demo` artifact.
+  demo:
     needs: [visibility, changes]
     # A private repository builds on pushes and pull requests (the preview),
     # not every day.
-    if: github.repository_id == '1464458020' && (github.event_name != 'schedule' || needs.visibility.outputs.public == 'true')
+    if: github.repository_id == '1464458020' && (github.event_name != 'schedule' || needs.visibility.outputs.public == 'true') && (needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true')
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 25
+    steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - run: uv sync --frozen --extra publish --extra mcp --extra render
+      # The renderer draws the demo's pictures in Chromium (wowstats.renderer).
+      # The runner image's Microsoft apt source answers 403 at times, and apt
+      # then refuses every install. The browsers need nothing from it.
+      - run: sudo grep -l packages.microsoft.com /etc/apt/sources.list.d/* | xargs -r sudo rm -f
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(uv run --frozen --extra render python -c 'import importlib.metadata as m; print(m.version("playwright"))')" >> "$GITHUB_OUTPUT"
+      # The browsers' system packages (181 of them, 138 MB), kept per runner
+      # image and Playwright version: tools/ci/browser_packages.sh says why.
+      - name: Runner image
+        id: image
+        run: echo "version=${ImageOS:-}-${ImageVersion:-}" >> "$GITHUB_OUTPUT"
+      # The newest entry main wrote for this image and Playwright version;
+      # only main saves, a new key per run: the script says why.
+      - id: debs-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/browser-debs
+          key: browser-debs-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ steps.pw.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: browser-debs-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ steps.pw.outputs.version }}-
+      # Both engines though the build draws in Chromium alone: this job is the
+      # cache's one writer, and every reader installs both.
+      - name: Browsers and their system packages
+        id: debs
+        timeout-minutes: 10
+        run: bash tools/ci/browser_packages.sh ~/.cache/browser-debs uv run --frozen --extra render playwright install --with-deps chromium webkit
+      # main is the one writer: a branch's entry is read by no other branch
+      # and pushes main's out of the repository's 10 GB (#727).
+      - if: steps.debs.outputs.downloaded == 'true' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/browser-debs
+          key: ${{ steps.debs-cache.outputs.cache-primary-key }}
+      # VictoriaLogs and VictoriaMetrics in Docker, the item tables from
+      # wago.tools, and the nine characters' client files for the 3D view
+      # and pictures. The archive must match site/demo3d-roster.sha256.
+      - name: Build the demo
+        timeout-minutes: 20
+        run: site/scripts/build-demo.sh
+        env:
+          MODEL3D_CACHE_DIR: ${{ github.workspace }}/.cache/pages-model3d
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: demo
+          path: site/public/demo
+          if-no-files-found: error
+          retention-days: 1
+
+  # The two published pages with the verified roster, every tab at 390 and
+  # 1280 px, one engine per job: the demo's tests split in halves of 42
+  # (Chromium's and WebKit's), where one job ran all 84 in about 12 minutes.
+  demo-check:
+    needs: [changes, demo]
+    if: github.repository_id == '1464458020' && (needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    env:
+      # A browser that can't start fails the test instead of skipping it
+      # (tests/conftest.py): a check that skips proves nothing.
+      WOW_BROWSER_GATE: "1"
+    steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - run: uv sync --frozen --extra publish --extra mcp --extra render --group browser
+      - run: sudo grep -l packages.microsoft.com /etc/apt/sources.list.d/* | xargs -r sudo rm -f
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(uv run --frozen --extra render python -c 'import importlib.metadata as m; print(m.version("playwright"))')" >> "$GITHUB_OUTPUT"
+      - name: Runner image
+        id: image
+        run: echo "version=${ImageOS:-}-${ImageVersion:-}" >> "$GITHUB_OUTPUT"
+      # Restore only: the demo job on main writes the entry.
+      - id: debs-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/browser-debs
+          key: browser-debs-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ steps.pw.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: browser-debs-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ steps.pw.outputs.version }}-
+      - name: Browser and its system packages
+        timeout-minutes: 10
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: bash tools/ci/browser_packages.sh ~/.cache/browser-debs uv run --frozen --extra render playwright install --with-deps "$ENGINE"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: demo
+          path: site/public/demo
+      # --timeout: a stuck test fails with its name, not at the job's limit
+      # (7 Dec 2026: the kit test's icon waits ran this step to 30-40 min).
+      # -v and --durations=0: each test's result and time, as ci.yml's
+      # browser parts write them.
+      - name: Check the nine client models, class actions and demo pages
+        timeout-minutes: 20
+        run: >-
+          uv run --frozen --extra render --group browser pytest -v -rA -m browser --timeout 480 --durations=0
+          tests/test_demo_complete_browser.py
+        env:
+          MODEL3D_CACHE_DIR: ${{ github.workspace }}/.cache/pages-model3d
+          WOW_DEMO_DIR: site/public/demo
+          WOW_DEMO_ENGINES: ${{ matrix.engine }}
+          WOW_TEST_START_LINES: "1"
+
+  # The live dashboard with event data alone (dev/seed.py into a ui), both
+  # engines in one job: its setup (seed and answer build, 327 s on main)
+  # runs once per process, so a job per engine would run it twice. It needs
+  # no built demo, so it runs beside the demo's build. The image job
+  # exercises the full Compose kit.
+  local-demo-check:
+    needs: [visibility, changes]
+    if: github.repository_id == '1464458020' && (github.event_name != 'schedule' || needs.visibility.outputs.public == 'true') && (needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      WOW_BROWSER_GATE: "1"
+    steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - run: uv sync --frozen --extra publish --extra mcp --extra render --group browser
+      - run: sudo grep -l packages.microsoft.com /etc/apt/sources.list.d/* | xargs -r sudo rm -f
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(uv run --frozen --extra render python -c 'import importlib.metadata as m; print(m.version("playwright"))')" >> "$GITHUB_OUTPUT"
+      - name: Runner image
+        id: image
+        run: echo "version=${ImageOS:-}-${ImageVersion:-}" >> "$GITHUB_OUTPUT"
+      # Restore only: the demo job on main writes the entry.
+      - id: debs-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/browser-debs
+          key: browser-debs-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ steps.pw.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: browser-debs-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ steps.pw.outputs.version }}-
+      - name: Browsers and their system packages
+        timeout-minutes: 10
+        run: bash tools/ci/browser_packages.sh ~/.cache/browser-debs uv run --frozen --extra render playwright install --with-deps chromium webkit
+      # The kit's setup has its own limit (SETUP_LIMIT, 720 s), which fires
+      # before this step's 20 minutes, with its log.
+      - name: Check the local demo
+        timeout-minutes: 20
+        run: >-
+          uv run --frozen --extra render --group browser pytest -v -rA -m browser --timeout 480 --durations=0
+          tests/test_local_demo_complete_browser.py
+        env:
+          MODEL3D_CACHE_DIR: ${{ github.workspace }}/.cache/pages-model3d
+          WOW_DEMO_ENGINES: chromium,webkit
+          WOW_TEST_START_LINES: "1"
+
+  # The site: the manual, the README and the demo the demo job built. It
+  # waits for the demo's build, not its checks (deploy does).
+  build:
+    needs: [visibility, changes, demo]
+    # A private repository builds on pushes and pull requests (the preview),
+    # not every day. The demo job is skipped when the change doesn't reach
+    # the demo: the site is built without it.
+    if: ${{ !cancelled() && github.repository_id == '1464458020' && needs.visibility.result == 'success' && needs.changes.result == 'success' && (needs.demo.result == 'success' || needs.demo.result == 'skipped') && (github.event_name != 'schedule' || needs.visibility.outputs.public == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     outputs:
       publish: ${{ steps.publish.outputs.publish }}
     steps:
@@ -179,7 +372,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PUBLIC: ${{ needs.visibility.outputs.public }}
           CALLED_REF: ${{ inputs.ref }}
-          DEMO: ${{ needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true' }}
+          DEMO: ${{ needs.demo.result == 'success' }}
         run: |
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)
           publish=false
@@ -197,47 +390,18 @@ jobs:
           fi
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
           echo "DOCS_PUBLISH=$([[ $publish == true ]] && echo 1 || echo 0)" >> "$GITHUB_ENV"
+      # site/scripts/prepare.mjs runs tools/docs_values.py with `uv run --no-project`.
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
           cache: npm
           cache-dependency-path: site/package-lock.json
-      - run: uv sync --frozen --extra publish --extra mcp --extra render
-      # The renderer draws the demo's pictures in Chromium (wowstats.renderer),
-      # and the demo's guard test opens its pages in it.
-      # The runner image's Microsoft apt source answers 403 at times, and apt
-      # then refuses every install. The browsers need nothing from it.
-      - run: sudo grep -l packages.microsoft.com /etc/apt/sources.list.d/* | xargs -r sudo rm -f
-      - name: Playwright version
-        if: needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true'
-        id: pw
-        run: echo "version=$(uv run --frozen --extra render python -c 'import importlib.metadata as m; print(m.version("playwright"))')" >> "$GITHUB_OUTPUT"
-      # The browsers' system packages (181 of them, 138 MB), kept per runner
-      # image and Playwright version: tools/ci/browser_packages.sh says why.
-      - name: Runner image
-        if: needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true'
-        id: image
-        run: echo "version=${ImageOS:-}-${ImageVersion:-}" >> "$GITHUB_OUTPUT"
-      # The newest entry main wrote for this image and Playwright version;
-      # only main saves, a new key per run: the script says why.
-      - if: needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true'
-        id: debs-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - if: needs.demo.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: ~/.cache/browser-debs
-          key: browser-debs-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ steps.pw.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: browser-debs-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ steps.pw.outputs.version }}-
-      - if: needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true'
-        id: debs
-        run: bash tools/ci/browser_packages.sh ~/.cache/browser-debs uv run --frozen --extra render playwright install --with-deps chromium webkit
-      # main is the one writer: a branch's entry is read by no other branch
-      # and pushes main's out of the repository's 10 GB.
-      - if: steps.debs.outputs.downloaded == 'true' && github.ref == 'refs/heads/main'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/browser-debs
-          key: ${{ steps.debs-cache.outputs.cache-primary-key }}
+          name: demo
+          path: site/public/demo
       # The project site's address: https://<owner>.github.io/<repo>/.
       - name: Site address
         run: |
@@ -247,26 +411,6 @@ jobs:
             echo "SITE_ORIGIN=https://$owner.github.io"
             echo "SITE_BASE=/${GITHUB_REPOSITORY#*/}"
           } >> "$GITHUB_ENV"
-      # VictoriaLogs and VictoriaMetrics in Docker, the item tables from
-      # wago.tools, and the nine characters' client files for the 3D view
-      # and pictures. The archive must match site/demo3d-roster.sha256.
-      - if: needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true'
-        run: site/scripts/build-demo.sh
-        env:
-          MODEL3D_CACHE_DIR: ${{ github.workspace }}/.cache/pages-model3d
-      # Check the two published pages with the verified roster, then the live
-      # dashboard with event data alone. The image job exercises the full Compose kit.
-      # --timeout: a stuck test fails with its name, not at the job's limit
-      # (7 Dec 2026: the kit test's icon waits ran this step to 30-40 min).
-      - name: Check the nine client models, class actions and demo pages
-        if: needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true'
-        run: >-
-          uv run --frozen --extra render --group browser pytest -q -rA -m browser --timeout 480 --durations=10
-          tests/test_demo_complete_browser.py tests/test_local_demo_complete_browser.py
-        env:
-          MODEL3D_CACHE_DIR: ${{ github.workspace }}/.cache/pages-model3d
-          WOW_DEMO_DIR: site/public/demo
-          WOW_DEMO_ENGINES: chromium,webkit
       - run: npm ci --prefix site
       # Page counts (site/scripts/analytics.mjs): the Plausible site and its
       # event endpoint, repository variables like immich-memories' docs. Public
@@ -277,7 +421,7 @@ jobs:
       # (site/scripts/check-links.mjs).
       - run: npm run build --prefix site
         env:
-          DEMO: ${{ !(needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true') && 'skip' || '' }}
+          DEMO: ${{ needs.demo.result != 'success' && 'skip' || '' }}
           GH_TOKEN: ${{ github.token }}
           DOCS_ANALYTICS_DOMAIN: ${{ vars.DOCS_ANALYTICS_DOMAIN }}
           DOCS_ANALYTICS_ENDPOINT: ${{ vars.DOCS_ANALYTICS_ENDPOINT }}
@@ -292,8 +436,11 @@ jobs:
           path: site/dist
           retention-days: 7
 
+  # Only once the demo's checks have passed: a published build always ran
+  # them (publish is true only when the demo was built), and a failed or
+  # skipped check skips the deploy.
   deploy:
-    needs: [visibility, build]
+    needs: [visibility, build, demo-check, local-demo-check]
     # Public repositories only (see the top). Pushes and manual runs read the
     # event's own flag; a scheduled run, which has none, the visibility job's.
     if: github.repository_id == '1464458020' && needs.build.outputs.publish == 'true'

@@ -61,7 +61,7 @@ def test_ci_runs_the_browser_suite_on_pull_requests_only():
 
 def test_no_other_workflow_runs_browsers():
     for path in sorted([*WORKFLOWS.glob("*.yml"), *WORKFLOWS.glob("*.yaml")]):
-        if path.name in {"release.yml", "pages.yml"}:  # pages: the demo's one Chromium check
+        if path.name in {"release.yml", "pages.yml"}:  # pages: the demo's build and its checks
             continue
         for name, job in jobs(path.name).items():
             if (path.name, name) == ("ci.yml", "browser"):

@@ -162,7 +162,7 @@ JOBS = ("pytest", "mcp_eval", "browser", "logsql", "windows", "image", "compose"
 # (tests/test_ci_scope.py: every other job reads a scope output in its `if:`).
 ALWAYS_ON = {
     "ci.yml": {"changes", "test", "audit", "image-fork"},
-    # build always builds the site; its demo steps read the scope.
+    # build always builds the site; the demo's jobs read the scope.
     "pages.yml": {"changes", "visibility", "build", "deploy", "live-check"},
     "codeql.yml": {"analyze"},
     "dependency-review.yml": {"review"},
