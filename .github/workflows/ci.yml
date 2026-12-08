@@ -228,18 +228,26 @@ jobs:
           SHARD: ${{ matrix.shard }}
           FULL: ${{ needs.changes.outputs.full }}
           FILES: ${{ fromJSON(needs.changes.outputs.full == 'true' && '{}' || needs.changes.outputs.browser_part_files)[matrix.shard] }}
+          # A "start <test>" line, flushed, before each test's fixtures
+          # (tests/conftest.py): a step that runs out names its last test.
+          WOW_TEST_START_LINES: "1"
         # A cold dashboard builds its DuckDB copy while the browser loads:
         # one dashboard at a time on a runner, so no -n. FILES: this part's
         # browser files on a scoped run; a full run splits them with --shard.
         # --timeout: a test stuck past 8 minutes fails with its name and every
         # thread's stack, where one ate the step's 20 minutes in silence
         # (browser (2/3), 2026-12-07: -q's dots never end a log line). The
-        # time counts a module's setup: the local kit's took 158 s here and
-        # 252 s on a Mac.
+        # time counts a module's setup, except the local kit's: its seed
+        # and answer build (280-467 s here) has its own SETUP_LIMIT
+        # (tests/test_local_demo_complete_browser.py).
+        # -v and --durations 0: each test's result and every test's time,
+        # which tools/shard_times.py reads back to split the parts (the
+        # browser files had no time in the table, so the split went by file
+        # count and part 2 ran past 20 minutes on #703).
         run: |
           read -ra files <<< "$FILES"
           if [[ $FULL == true ]]; then files=(--shard "$SHARD"); fi
-          uv run --frozen pytest -q -rs -m browser --timeout 480 --durations=5 --ignore=tests/test_demo_complete_browser.py "${files[@]}"
+          uv run --frozen pytest -v -rs -m browser --timeout 480 --durations=0 --ignore=tests/test_demo_complete_browser.py "${files[@]}"
 
   # The required check: the parts' result and logsql's, then what needs the
   # whole tree once. It runs when a part failed too (a skipped required check

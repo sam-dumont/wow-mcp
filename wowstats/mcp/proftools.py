@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import time
 
-from wowstats import ahsource, crafting, favor, forever, gathering, holdings, spending, state, travel
+from wowstats import ahsource, crafting, favor, favorplan, forever, gathering, holdings, spending, state, travel
 from wowstats import gear as gearmod
 from wowstats.plan.facts import card_lookup
 from wowstats.views import gear_args
@@ -202,16 +202,27 @@ def _target(line: int, rank: int, cap: int | None, asked) -> int:
 MAX_SKILL = 300
 
 
+def _advice(g: dict, craft_until: int | None) -> dict | None:
+    """The gear advice on the page's inputs (Views.gear_inputs, views.gear_args), every upgrade, once per answer
+    and window: each profession's crafted gear and the Favor gear plan read the same one."""
+    kept = g.setdefault("_advice", {})
+    if craft_until not in kept:
+        try:
+            kept[craft_until] = gearmod.advise(gearmod.reference(), g["sheet"], every=True, **gear_args(g),
+                                               craft_until=craft_until)
+        except gearmod.GearError:
+            kept[craft_until] = None
+    return kept[craft_until]
+
+
 def _crafted_gear(ctx: T.Ctx, char: str, g: dict, line: int, rank: int, target: int) -> list[dict]:
     """The gear the advice would have the character craft in this profession
     up to the target skill, best gain first, each with its plan."""
     # A maxed crafter's next crafts are level-60 gear (Blackfury at Blacksmithing 300): the advice's level + 3
     # window hides them, so the professions view looks to 60 (#664).
     craft_until = 60 if (rank or 0) >= MAX_SKILL else None
-    try:
-        # The page's inputs and call (Views.gear_inputs, views.gear_args).
-        a = gearmod.advise(gearmod.reference(), g["sheet"], every=True, **gear_args(g), craft_until=craft_until)
-    except gearmod.GearError:
+    a = _advice(g, craft_until)
+    if a is None:
         return []
     out, seen = [], set()
     for u in sorted(a.get("upgrades_all") or a.get("upgrades") or [], key=lambda u: -(u.get("gain") or 0)):
@@ -383,6 +394,7 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
     if not crafting.reference().get("recipes"):
         raise T.ToolError("the craft data (data/craft-reference.json) isn't installed")
     g, who, rate = who_for(ctx, char)
+    g = {**g}  # this answer's own: its advice is kept on it (_advice), never on the shared inputs
     if g["early"]:
         return {**g["early"], "reference_lookup": "kb_search with kind recipe can still find the Forever "
                                                   "reagents, skill thresholds and pattern IDs."}
@@ -525,7 +537,11 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
             "auction_house": ah,
             "inventory": _inventory(who), "professions": out,
             **({"favor_buy": fb} if (fb := favor.buy_lines(who)) else {}),
-            "say": ("For resale questions use sale_comparison and money_picks. The route is the cheapest by "
+            # The Favor gear plan: a buying plan, in the plain answer (not a resale comparison).
+            **({"favor_plan": fp} if (fp := None if compare or preview_sales else favorplan.brief(
+                (_advice(g, None) or {}).get("favor_plan"))) else {}),
+            "say": (T.FAVOR_PLAN_NOTE.strip() + " " if fp else "") + (
+                    "For resale questions use sale_comparison and money_picks. The route is the cheapest by "
                     "gold less a vendor's price for what it makes (route.chosen_by cost; guide: Polestar's). "
                     "Compare the listed margins, skill chances and "
                     "learning costs. Sales are at the median daily price less the cut and the deposit, at most "
@@ -671,7 +687,8 @@ PROF_TOOLS: tuple[T.Tool, ...] = (
            "gold against the character's gold and riding goal; held_inputs: the reagents already in the bags and "
            "bank with the crafts they make, and for Enchanting the greens and blues held with what they "
            "disenchant into; money_picks: crafts to sell on the auction "
-           "house, by gold a day; the crafted gear it opens, craft or buy. "
+           "house, by gold a day; the crafted gear it opens, craft or buy; favor_plan: the Merchant's Favor "
+           "patterns to buy for gear, one a slot, with the crates, writs and gold to earn them. "
            "A priced target route includes a resale comparison. Use compare_sales to explore all priced and "
            "unpriced alternatives, including off-guide recipes.",
            T.schema({"char": T.CHAR, "alt": T.ALT,

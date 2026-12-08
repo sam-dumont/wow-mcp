@@ -1,8 +1,10 @@
 """Write tests/shard_times.json, the seconds each test file takes, which
 tests/conftest.py splits CI's pytest parts by (--shard K/N).
 
-From CI's logs, the four parts' together (ci.yml runs them with
---durations 0, and a runner's times are what the split is for):
+From CI's logs, the four pytest parts' and the three browser parts'
+together (ci.yml runs both with --durations 0, and a runner's times are
+what the split is for; leave the browser logs out and the browser files
+lose their times, and their split goes by count again):
 
     for j in <the pytest jobs' ids>; do gh api repos/sam-dumont/wow-mcp/actions/jobs/$j/logs > $j.log; done
     uv run python tools/shard_times.py *.log
