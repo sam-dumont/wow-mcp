@@ -230,9 +230,10 @@ def test_the_cost_cap_stops_before_the_call_that_would_cross_it(state, monkeypat
     monkeypatch.setattr(meta, "MAX_BATCH", 10)  # one item per call
     items = [item(n) for n in (101, 102, 103)]
     client = Client([{"statements": []}], usage={"input_tokens": 400_000, "output_tokens": 10_000})  # $1.80 a call
-    out = meta.run(items, client, cap=3.0, day="2026-11-23")
+    # The next call's own worst case (its prompt, MAX_TOKENS of output, $0.32) on top of $1.80 crosses $2.
+    out = meta.run(items, client, cap=2.0, day="2026-11-23")
     assert len(client.requests) == 1 and [i["id"] for i in out["read"]] == [101]
-    assert any("would likely cross" in s for s in out["skipped"]) and out["spent_usd"] <= 3.0
+    assert any("could cost" in s for s in out["skipped"]) and out["spent_usd"] <= 2.0
     # The unread items stay new: known moves to the last one read, not past it.
     after = meta.advance(copy.deepcopy(state), out["read"], {})
     assert after["meta"]["feeds"][0]["known"] == 101

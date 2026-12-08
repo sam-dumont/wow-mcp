@@ -295,8 +295,11 @@ def test_the_cost_cap_stops_before_the_next_call(state):
     client = Client({"statements": []}, usage={"input_tokens": 400_000, "output_tokens": 10_000})  # $1.80 a call
     for p in state["official"]:
         p["known"] = ""
-    out = refresh.run([p["key"] for p in state["official"]], client, Fetch(all_pages(state)), cap=3.0, state=state)
-    assert len(client.requests) == 1 and any("would likely cross" in s for s in out["skipped"])
+    keys = [p["key"] for p in state["official"]]
+    out = refresh.run(keys, client, Fetch(all_pages(state)), cap=3.0, state=state)
+    assert len(client.requests) == 1 and any("could cost" in s for s in out["skipped"])
+    # Every page it didn't read is named, for the run's red step (#696).
+    assert sorted(out["unread"] + out["read"]) == sorted(keys) and len(out["unread"]) == len(keys) - 1
 
 
 def test_a_superseded_statement_leaves_the_kb(tmp_path, monkeypatch):
@@ -401,10 +404,10 @@ def page_calls(client):
 def test_watched_forum_cites_only_the_staff_reply(state):
     p = next(p for p in state["official"] if p["key"] == "hotfixes-forum")
     p["known"] = ""
-    topic = json.loads(forum(["player report", "staff correction"]))
+    topic = json.loads(forum(["player report", "staff correction of the dungeon reset rule"]))
     topic["post_stream"]["posts"][0]["staff"] = False
     client = Client({"statements": [{"post_number": 2, "topic": "dungeons", "text": "An updated rule.",
-                                     "confidence": "high", "supersedes": "", "quote": "staff correction"}]})
+                                     "confidence": "high", "supersedes": "", "quote": "staff correction of the dungeon"}]})
     result = refresh.run([p["key"]], client, Fetch({p["url"]: json.dumps(topic).encode()}), cap=3, state=state)
     stmt, = result["doc"]["statements"]
     assert stmt["source_url"] == p["page"] + "/2" and stmt["source_type"] == "official"
@@ -730,6 +733,7 @@ def test_a_model_that_stops_leaves_the_page_pending(state):
     client.messages = SimpleNamespace(create=client.create)
     out = refresh.run(["hotfixes"], client, Fetch({url: PAGE.encode()}), cap=3.0, state=state)
     assert out["read"] == [] and out["versions"] == {} and "stopped" in out["skipped"][0]
+    assert out["unread"] == ["hotfixes"]
 
 
 def test_the_workflow_accepts_the_handoff_of_the_pass():
@@ -738,8 +742,68 @@ def test_the_workflow_accepts_the_handoff_of_the_pass():
     run = {s.get("id") or s.get("name", ""): s.get("run", "") for s in steps}
     handoff = '"$RUNNER_TEMP/kb-refresh-read.json"'
     assert f"refresh.py --handoff {handoff}" in run["refresh"]
-    accept_step = run["Fold and accept what the model pass read"]
+    accept_step = run["fold"]
     assert f"--accept official --handoff {handoff}" in accept_step and "--only" not in accept_step
+    # An unread page leaves the fold as an output, and the land job ends red naming it (#696).
+    assert 'echo "unread=' in accept_step
+    jobs = yaml.safe_load((ROOT / ".github" / "workflows" / "kb-refresh.yaml").read_text())["jobs"]
+    assert jobs["run"]["outputs"]["unread"] == "${{ steps.fold.outputs.unread }}"
+    red = next(s for s in jobs["land"]["steps"] if s.get("name") == "Red when the model pass left official pages unread")
+    assert "needs.run.outputs.unread != ''" in red["if"] and "exit 1" in red["run"]
+
+
+# 2026-12-08 (#696): the hotfixes news page, 566 lines in one call, ran out of output tokens with no answer
+# and spent $1.89 of the $3 cap; the cap then stopped the staff threads queued after it.
+LINES = [f"Spell number {n} now costs {n} mana less than it did before." for n in range(70)]
+
+
+def test_a_page_goes_in_pieces_and_a_line_the_kb_quotes_needs_no_answer():
+    quotes = {refresh.coverage.norm("Spell number 3 now costs 3 mana"): "x"}
+    got = refresh.pieces({0: LINES}, quotes)
+    assert [refresh.answers(p[0], quotes) for p in got] == [30, 30, 9]
+    assert [ln for p in got for ln in p[0]] == LINES  # in order, nothing lost, the known line inside
+    assert [len(p[0]) for p in refresh.halves(got[0], quotes)] == [16, 15]  # 15 to answer each, the known one rides
+    assert refresh.halves({0: LINES[:1]}, {}) == []
+
+
+def test_staff_threads_are_read_before_other_pages(state):
+    watched = {p["key"]: p for p in state["official"]}
+    keys = [p["key"] for p in state["official"]]
+    got = refresh.by_priority(keys, watched)
+    kinds = [watched[k]["kind"] for k in got]
+    assert sorted(got) == sorted(keys) and kinds == sorted(kinds, key=lambda k: k != "discourse")
+
+
+def test_the_estimate_pays_the_cached_prefix_once_and_every_output_token():
+    m = refresh.Meter(3.0)
+    prefix = "k" * 220_000  # 100,000 tokens
+    first = m.estimate("page", prefix, cache=True)
+    assert abs(first - (100_000 * 8 + refresh.MAX_TOKENS * 20) / 1e6) < 0.01  # an hour's write: 2x input
+    m.add({"input_tokens": 10, "cache_creation_input_tokens": 100_000, "output_tokens": 10})
+    assert m.estimate("page", prefix, cache=True) < 0.36  # a read, 0.05x, and the output reserve
+
+
+def test_an_answer_cut_at_max_tokens_is_asked_again_in_halves(state):
+    url = next(p["url"] for p in state["official"] if p["key"] == "hotfixes")
+    page = ("<html><body><article><h1>Hotfixes</h1>" + "".join(f"<p>{ln}</p>" for ln in LINES)
+            + "</article></body></html>")
+    client = Client({"statements": [], "skipped": []})
+    sizes = []
+
+    def create(**kw):
+        client.requests.append(kw)
+        text = kw["messages"][0]["content"][-1]["text"] if isinstance(kw["messages"][0]["content"], list) \
+            else kw["messages"][0]["content"]
+        n = text.count("Spell number")
+        sizes.append(n)
+        return SimpleNamespace(stop_reason="max_tokens" if n > 20 else "end_turn", usage=client.usage,
+                               content=[SimpleNamespace(type="text", text=json.dumps(client.answer))])
+
+    client.messages = SimpleNamespace(create=create)
+    out = refresh.run(["hotfixes"], client, Fetch({url: page.encode()}), cap=10.0, state=state)
+    assert out["read"] == ["hotfixes"] and out["unread"] == []
+    # 30, cut, then 15 and 15; the next 30, cut, 15 and 15; the last 10.
+    assert sizes == [30, 15, 15, 30, 15, 15, 10]
 
 
 # The same rule for the daily version watch: addons and client-build are
@@ -1034,3 +1098,18 @@ def test_only_confirmed_official_changes_become_dated_rules():
     mechanics.attach(wrong, {"mechanic": "creature.health.open_world", "effective": "2026-12-01", "amount": 1.2},
                      "Outdoor creature damage rose by 20%. Health potions now heal for 25% more.")
     assert "mechanic" not in wrong
+
+
+def test_a_line_its_post_already_accounts_for_is_not_asked_again_and_stays_covered():
+    # 8 Dec 2026: the beta notes' 353 refused lines went back to the model on every read of the thread.
+    url = "https://us.forums.blizzard.com/en/wow/t/9"
+    lines = {3: ["Druid", "Berserk now lasts twenty seconds in every form.", "We will keep watching the class."]}
+    cov = {"posts": {"us.forums.blizzard.com/9/3": {"lines": 2, "refused": [
+        {"quote": "We will keep watching", "why": "commentary"}]}}}
+    marked = refresh.mark_done(lines, url, cov)
+    assert marked[3][2].startswith(refresh.KNOWN) and refresh.answers(marked[3], {}) == 1  # "Druid": a heading
+    doc = {"posts": {}}
+    refresh.post_coverage(lines, url, "2026-12-08", [], [], [{"post_number": 3, "quote": "Berserk now lasts twenty",
+                                                              "known": "", "why": "beta, superseded"}], set(), doc, cov)
+    got = refresh.coverage.cover(lines[3], {}, doc["posts"]["us.forums.blizzard.com/9/3"]["refused"])
+    assert all(c.get("refused") for c in got)  # the new refusal and the one carried from the entry
