@@ -13232,6 +13232,7 @@
      "hitRating": 7.057,
      "critRating": 2.9,
      "haste": 2.868,
+     "expertise": 4.659,
      "mp5": 0.122,
      "dps": 14.173,
      "ohdps": 0,
@@ -13250,6 +13251,7 @@
      "hitRating": 4.635,
      "critRating": 2.9,
      "haste": 2.868,
+     "expertise": 4.659,
      "mp5": 0.122,
      "dps": 14.173,
      "ohdps": 0,
@@ -13630,6 +13632,7 @@
      "hitRating": 7.573,
      "critRating": 2.755,
      "haste": 4.401,
+     "expertise": 5.457,
      "mp5": 0.003,
      "dps": 14.137,
      "ohdps": 0,
@@ -13649,6 +13652,7 @@
      "hitRating": 4.93,
      "critRating": 2.755,
      "haste": 4.401,
+     "expertise": 5.457,
      "mp5": 0.003,
      "dps": 14.137,
      "ohdps": 0,
@@ -14029,6 +14033,7 @@
      "hitRating": 0.084,
      "critRating": 0.033,
      "haste": 0.025,
+     "expertise": 0.094,
      "mp5": 0.001,
      "armor": 0.035,
      "dps": 0.159,
@@ -14051,6 +14056,7 @@
      "hitRating": 1.161,
      "critRating": 0.87,
      "haste": 0.668,
+     "expertise": 2.48,
      "mp5": 0.015,
      "armor": 0.035,
      "dps": 4.163,
@@ -14656,6 +14662,7 @@
      "hitRating": 2.008,
      "critRating": 2.124,
      "haste": 0.725,
+     "expertise": 1.992,
      "dps": 8.639,
      "ohdps": 0
     },
@@ -14667,6 +14674,7 @@
      "hitRating": 3.405,
      "critRating": 2.124,
      "haste": 0.725,
+     "expertise": 1.992,
      "dps": 8.639,
      "ohdps": 0
     }
@@ -15008,6 +15016,7 @@
      "hitRating": 4.066,
      "critRating": 2.386,
      "haste": 1.593,
+     "expertise": 1.037,
      "dps": 16.608,
      "ohdps": 0
     },
@@ -15019,6 +15028,7 @@
      "hitRating": 2.747,
      "critRating": 2.386,
      "haste": 1.593,
+     "expertise": 1.037,
      "dps": 16.608,
      "ohdps": 0
     }
@@ -15255,6 +15265,7 @@
      "hitRating": 3.381,
      "critRating": 2.658,
      "haste": 1.421,
+     "expertise": 2.077,
      "dps": 8.884,
      "ohdps": 3.933
     },
@@ -15266,6 +15277,7 @@
      "hitRating": 2.257,
      "critRating": 2.658,
      "haste": 1.421,
+     "expertise": 2.077,
      "dps": 8.884,
      "ohdps": 3.933
     }
@@ -15505,6 +15517,7 @@
      "hitRating": 0.004,
      "critRating": 0.051,
      "haste": 0.033,
+     "expertise": 0.205,
      "armor": 0.038,
      "dps": 0.21,
      "ohdps": 0.0,
@@ -15522,6 +15535,7 @@
      "hitRating": 3.181,
      "critRating": 1.899,
      "haste": 1.241,
+     "expertise": 7.648,
      "armor": 0.134,
      "dps": 7.856,
      "ohdps": 0,
@@ -15759,6 +15773,7 @@
      "hitRating": 1.857,
      "critRating": 1.788,
      "haste": 1.333,
+     "expertise": 2.544,
      "dps": 7.329,
      "ohdps": 2.786
     },
@@ -15770,6 +15785,7 @@
      "hitRating": 3.041,
      "critRating": 1.788,
      "haste": 1.333,
+     "expertise": 2.544,
      "dps": 7.329,
      "ohdps": 2.786
     }
@@ -16001,6 +16017,7 @@
      "hitRating": 1.832,
      "critRating": 1.475,
      "haste": 1.242,
+     "expertise": 2.294,
      "dps": 10.093,
      "ohdps": 2.845
     },
@@ -16012,6 +16029,7 @@
      "hitRating": 2.497,
      "critRating": 1.475,
      "haste": 1.242,
+     "expertise": 2.294,
      "dps": 10.093,
      "ohdps": 2.845
     }
@@ -16243,6 +16261,7 @@
      "hitRating": 1.575,
      "critRating": 1.467,
      "haste": 1.25,
+     "expertise": 2.154,
      "dps": 8.238,
      "ohdps": 2.121
     },
@@ -16254,6 +16273,7 @@
      "hitRating": 2.709,
      "critRating": 1.467,
      "haste": 1.25,
+     "expertise": 2.154,
      "dps": 8.238,
      "ohdps": 2.121
     }
@@ -17045,6 +17065,7 @@
      "hitRating": 2.283,
      "critRating": 3.164,
      "haste": 1.899,
+     "expertise": 4.891,
      "mp5": 0.0,
      "dps": 13.54,
      "ohdps": 3.162,
@@ -17063,6 +17084,7 @@
      "hitRating": 3.261,
      "critRating": 3.164,
      "haste": 1.899,
+     "expertise": 4.891,
      "mp5": 0.0,
      "dps": 13.54,
      "ohdps": 3.162,

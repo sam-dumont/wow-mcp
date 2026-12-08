@@ -8,6 +8,12 @@ the "easy" variant's damage stats (docs/level-weights.md).
 Installs tools/item_effects/harness (its adapters hold each package's
 preset) and, beside each adapter, a copy calling harness/zzlevelweights;
 writes data/level-weights-sim60.json (`specs`, with each spec's wall time).
+
+`stdev` is the simulator's EpValuesStdev: the spread of one paired iteration's
+difference, not the weight's uncertainty. `se` is that over the square root of
+the paired samples behind the weight (12,500 at these settings): Arms hit's
+stdev 14.65 is an se of 0.13 on 4.07. A rerun keeps the spec's other keys
+(`ep_nohit`, `stats60`, `weapons60`), which come from their own runs.
 """
 
 from __future__ import annotations
@@ -43,6 +49,7 @@ STAT_KEYS = {
     17: "hitRating",
     18: "critRating",
     19: "haste",
+    21: "expertise",
     31: "mp5",
     27: "armor",
 }
@@ -126,7 +133,9 @@ def main(argv: list[str] | None = None) -> int:
             specs[spec]["nohit"] = {"gear_hit_rating": r["gear_hit_rating"], "wall_s": round(time.monotonic() - t0, 1)}
             OUT.write_text(json.dumps(doc, indent=1) + "\n")
             continue
+        n = r.get("samples") or []
         specs[spec] = {
+            **specs.get(spec, {}),
             "reference": r["reference"],
             "wall_s": wall,
             "talents": r["talents"],
@@ -138,6 +147,7 @@ def main(argv: list[str] | None = None) -> int:
                 **{k: round(sd[i], 4) for i, k in STAT_KEYS.items()},
                 **{k: round(pd[i], 4) for i, k in PSEUDO_KEYS.items()},
             },
+            "se": {k: round(sd[i] / n[i] ** 0.5, 4) for i, k in STAT_KEYS.items() if i < len(n) and n[i] > 0},
             "weapons": [(it or {}).get("id") for it in (r.get("equipment") or {}).get("items", [])][15:18],
         }
         print(spec, wall, "s", file=sys.stderr)

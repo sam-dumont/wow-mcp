@@ -1,5 +1,5 @@
 {
- "about": "WoWSims Forever's own stat weights (core.StatWeights, EP over spell damage) for the Shadow page's preset (ui/specs/priest/dps/defaults.siml) at level 60: tools/level_weights/harness/priest/zz_levelweights_test.go, 12500 iterations, seed 101. stdev: the simulator's EpValuesStdev (per iteration).",
+ "about": "WoWSims Forever's own stat weights (core.StatWeights, EP over spell damage) for the Shadow page's preset (ui/specs/priest/dps/defaults.siml) at level 60: tools/level_weights/harness/priest/zz_levelweights_test.go, 12500 iterations, seed 101. stdev: the simulator's EpValuesStdev (per iteration). se: stdev over the square root of the paired samples behind the weight (the weight's own uncertainty). expertise (StatExpertiseRating) and se: the melee specs, run again on 2026-12-08 at the same commit, seed and iterations, every other weight unchanged; spells take no expertise.",
  "repo": "https://github.com/wowsims/forever",
  "commit": "d7a4d6760dc44264abc7cc1b43b9f0466c25f14d",
  "licence": "MIT",
@@ -37,7 +37,7 @@
  "specs": {
   "WARRIOR/arms": {
    "reference": "StatAttackPower",
-   "wall_s": 28.7,
+   "wall_s": 36.2,
    "talents": "30303213132215201-55050000002-2",
    "ep": {
     "str": 2.2,
@@ -57,6 +57,7 @@
     "hitRating": 4.0655,
     "critRating": 2.3862,
     "haste": 1.5932,
+    "expertise": 1.0374,
     "mp5": 0,
     "armor": 0,
     "dps": 16.6081,
@@ -81,6 +82,7 @@
     "hitRating": 14.6484,
     "critRating": 5.0757,
     "haste": 16.2648,
+    "expertise": 13.5412,
     "mp5": 0,
     "armor": 0,
     "dps": 1.3974,
@@ -113,7 +115,16 @@
     12784,
     null,
     16996
-   ]
+   ],
+   "se": {
+    "str": 0.0015,
+    "agi": 0.048,
+    "ap": 0.0007,
+    "hitRating": 0.1853,
+    "critRating": 0.0454,
+    "haste": 0.1455,
+    "expertise": 0.1713
+   }
   },
   "PRIEST/shadow": {
    "reference": "StatSpellDamage",
@@ -197,7 +208,7 @@
   },
   "WARRIOR/fury": {
    "reference": "StatAttackPower",
-   "wall_s": 40.9,
+   "wall_s": 47.0,
    "talents": "30303213002-050530045122100231",
    "ep": {
     "str": 2.2,
@@ -217,6 +228,7 @@
     "hitRating": 3.3811,
     "critRating": 2.6584,
     "haste": 1.4208,
+    "expertise": 2.0773,
     "mp5": 0,
     "armor": 0,
     "dps": 8.8845,
@@ -241,6 +253,7 @@
     "hitRating": 12.0292,
     "critRating": 7.1797,
     "haste": 12.0309,
+    "expertise": 11.6441,
     "mp5": 0,
     "armor": 0,
     "dps": 0.7217,
@@ -273,11 +286,21 @@
     12774,
     17016,
     16996
-   ]
+   ],
+   "se": {
+    "str": 0.0011,
+    "agi": 0.0763,
+    "sta": 0.0,
+    "ap": 0.0005,
+    "hitRating": 0.1522,
+    "critRating": 0.0642,
+    "haste": 0.1076,
+    "expertise": 0.1473
+   }
   },
   "WARRIOR/protection": {
    "reference": "StatAttackPower",
-   "wall_s": 44.5,
+   "wall_s": 48.7,
    "talents": "05-05050005-150531120300001351",
    "ep": {
     "str": 2.2923,
@@ -297,6 +320,7 @@
     "hitRating": 0.1503,
     "critRating": 1.8986,
     "haste": 1.2407,
+    "expertise": 7.648,
     "mp5": 0,
     "armor": 0.0048,
     "dps": 7.8565,
@@ -321,6 +345,7 @@
     "hitRating": 2.3411,
     "critRating": 3.5952,
     "haste": 9.8873,
+    "expertise": 10.7084,
     "mp5": 0,
     "armor": 0.274,
     "dps": 0.6682,
@@ -353,11 +378,22 @@
     11684,
     19321,
     18323
-   ]
+   ],
+   "se": {
+    "str": 0.0054,
+    "agi": 0.0621,
+    "sta": 0.0341,
+    "ap": 0.0006,
+    "hitRating": 0.0296,
+    "critRating": 0.0322,
+    "haste": 0.0884,
+    "expertise": 0.1355,
+    "armor": 0.0025
+   }
   },
   "PALADIN/retribution": {
    "reference": "StatAttackPower",
-   "wall_s": 56.6,
+   "wall_s": 59.9,
    "talents": "050250002-501-05233011201301351",
    "ep": {
     "str": 2.4,
@@ -377,6 +413,7 @@
     "hitRating": 7.5728,
     "critRating": 2.755,
     "haste": 4.4014,
+    "expertise": 5.4566,
     "mp5": 0.0031,
     "armor": 0,
     "dps": 14.1374,
@@ -401,6 +438,7 @@
     "hitRating": 10.0273,
     "critRating": 2.0324,
     "haste": 11.774,
+    "expertise": 9.284,
     "mp5": 0.1797,
     "armor": 0,
     "dps": 1.1204,
@@ -433,11 +471,28 @@
     647,
     null,
     23203
-   ]
+   ],
+   "se": {
+    "str": 0.0017,
+    "agi": 0.0187,
+    "sta": 0.0002,
+    "int": 0.0019,
+    "spi": 0.0007,
+    "sp": 0.001,
+    "spFire": 0.0005,
+    "spHoly": 0.0007,
+    "spShadow": 0.0003,
+    "ap": 0.0007,
+    "hitRating": 0.1268,
+    "critRating": 0.0182,
+    "haste": 0.1053,
+    "expertise": 0.1174,
+    "mp5": 0.0016
+   }
   },
   "PALADIN/protection": {
    "reference": "StatSpellDamage",
-   "wall_s": 37.9,
+   "wall_s": 39.2,
    "talents": "050050002-05302102213301531-502",
    "ep": {
     "str": 0.7136,
@@ -457,6 +512,7 @@
     "hitRating": 2.211,
     "critRating": 0.8699,
     "haste": 0.6684,
+    "expertise": 2.4801,
     "mp5": 0.0148,
     "armor": 0,
     "dps": 4.1628,
@@ -481,6 +537,7 @@
     "hitRating": 2.7736,
     "critRating": 0.5755,
     "haste": 3.1901,
+    "expertise": 3.2055,
     "mp5": 0.6702,
     "armor": 0,
     "dps": 0.3252,
@@ -513,7 +570,23 @@
     17016,
     18168,
     23203
-   ]
+   ],
+   "se": {
+    "str": 0.0005,
+    "agi": 0.0236,
+    "sta": 0.0001,
+    "int": 0.0054,
+    "spi": 0.0,
+    "sp": 0.0003,
+    "spHoly": 0.0003,
+    "ap": 0.0002,
+    "hitRating": 0.0351,
+    "critRating": 0.0051,
+    "haste": 0.0285,
+    "expertise": 0.0405,
+    "mp5": 0.006,
+    "armor": 0.0
+   }
   },
   "HUNTER/beastmastery": {
    "reference": "StatRangedAttackPower",
@@ -733,7 +806,7 @@
   },
   "HUNTER/survival": {
    "reference": "StatAttackPower",
-   "wall_s": 70.1,
+   "wall_s": 72.5,
    "talents": "53200005001-005005-5002302300500221",
    "ep": {
     "str": 1.1,
@@ -753,6 +826,7 @@
     "hitRating": 2.2826,
     "critRating": 3.1645,
     "haste": 1.8993,
+    "expertise": 4.8911,
     "mp5": 0.0004,
     "armor": 0,
     "dps": 13.5395,
@@ -777,6 +851,7 @@
     "hitRating": 9.1427,
     "critRating": 1.3717,
     "haste": 12.5333,
+    "expertise": 10.8229,
     "mp5": 0.0459,
     "armor": 0,
     "dps": 0.8301,
@@ -809,11 +884,27 @@
     1728,
     18392,
     18323
-   ]
+   ],
+   "se": {
+    "str": 0.0006,
+    "agi": 0.0077,
+    "sta": 0.0,
+    "int": 0.0013,
+    "spi": 0.0,
+    "sp": 0.0006,
+    "spFire": 0.0006,
+    "ap": 0.0005,
+    "rap": 0.0001,
+    "hitRating": 0.1156,
+    "critRating": 0.0123,
+    "haste": 0.1121,
+    "expertise": 0.1369,
+    "mp5": 0.0004
+   }
   },
   "ROGUE/assassination": {
    "reference": "StatAttackPower",
-   "wall_s": 63.2,
+   "wall_s": 65.6,
    "talents": "00530311231251031-32030302020103-001",
    "ep": {
     "str": 1.1,
@@ -833,6 +924,7 @@
     "hitRating": 1.857,
     "critRating": 1.7879,
     "haste": 1.3327,
+    "expertise": 2.544,
     "mp5": 0,
     "armor": 0,
     "dps": 7.3287,
@@ -857,6 +949,7 @@
     "hitRating": 6.7671,
     "critRating": 2.609,
     "haste": 8.5471,
+    "expertise": 7.6396,
     "mp5": 0,
     "armor": 0,
     "dps": 0.4197,
@@ -889,11 +982,20 @@
     12590,
     18392,
     18323
-   ]
+   ],
+   "se": {
+    "str": 0.0004,
+    "agi": 0.0206,
+    "ap": 0.0004,
+    "hitRating": 0.0856,
+    "critRating": 0.0233,
+    "haste": 0.0764,
+    "expertise": 0.0966
+   }
   },
   "ROGUE/combat": {
    "reference": "StatAttackPower",
-   "wall_s": 54.2,
+   "wall_s": 62.2,
    "talents": "00530320201-3200132202012321551",
    "ep": {
     "str": 1.1,
@@ -913,6 +1015,7 @@
     "hitRating": 1.8324,
     "critRating": 1.4752,
     "haste": 1.2417,
+    "expertise": 2.2936,
     "mp5": 0,
     "armor": 0,
     "dps": 10.0927,
@@ -937,6 +1040,7 @@
     "hitRating": 4.9382,
     "critRating": 0.8738,
     "haste": 6.3227,
+    "expertise": 5.5922,
     "mp5": 0,
     "armor": 0,
     "dps": 0.5541,
@@ -969,11 +1073,20 @@
     22384,
     871,
     18323
-   ]
+   ],
+   "se": {
+    "str": 0.0004,
+    "agi": 0.0067,
+    "ap": 0.0004,
+    "hitRating": 0.0625,
+    "critRating": 0.0078,
+    "haste": 0.0566,
+    "expertise": 0.0707
+   }
   },
   "ROGUE/subtlety": {
    "reference": "StatAttackPower",
-   "wall_s": 67.9,
+   "wall_s": 85.3,
    "talents": "00530301-320003-005233031321001151",
    "ep": {
     "str": 1.1,
@@ -993,6 +1106,7 @@
     "hitRating": 1.5752,
     "critRating": 1.4671,
     "haste": 1.2495,
+    "expertise": 2.1536,
     "mp5": 0,
     "armor": 0,
     "dps": 8.2375,
@@ -1017,6 +1131,7 @@
     "hitRating": 4.5727,
     "critRating": 0.6149,
     "haste": 6.1521,
+    "expertise": 5.1102,
     "mp5": 0,
     "armor": 0,
     "dps": 0.4626,
@@ -1049,7 +1164,16 @@
     12590,
     18392,
     18323
-   ]
+   ],
+   "se": {
+    "str": 0.0004,
+    "agi": 0.0047,
+    "ap": 0.0003,
+    "hitRating": 0.0578,
+    "critRating": 0.0055,
+    "haste": 0.055,
+    "expertise": 0.0646
+   }
   },
   "SHAMAN/elemental": {
    "reference": "StatSpellDamage",
@@ -1133,7 +1257,7 @@
   },
   "SHAMAN/enhancement": {
    "reference": "StatAttackPower",
-   "wall_s": 34.8,
+   "wall_s": 58.2,
    "talents": "053303102-053030310051012251-02",
    "ep": {
     "str": 2.2,
@@ -1153,6 +1277,7 @@
     "hitRating": 7.0567,
     "critRating": 2.9004,
     "haste": 2.8677,
+    "expertise": 4.6586,
     "mp5": 0.1222,
     "armor": 0,
     "dps": 14.1726,
@@ -1177,6 +1302,7 @@
     "hitRating": 14.6563,
     "critRating": 5.5519,
     "haste": 14.2091,
+    "expertise": 13.71,
     "mp5": 2.882,
     "armor": 0,
     "dps": 1.3063,
@@ -1209,7 +1335,23 @@
     13285,
     null,
     22395
-   ]
+   ],
+   "se": {
+    "str": 0.0019,
+    "agi": 0.0498,
+    "sta": 0.0,
+    "int": 0.0324,
+    "spi": 0.013,
+    "sp": 0.0008,
+    "spFire": 0.0005,
+    "spNature": 0.0005,
+    "ap": 0.0008,
+    "hitRating": 0.1854,
+    "critRating": 0.0497,
+    "haste": 0.1271,
+    "expertise": 0.1734,
+    "mp5": 0.0258
+   }
   },
   "MAGE/arcane": {
    "reference": "StatSpellDamage",
@@ -1773,7 +1915,7 @@
   },
   "DRUID/feral": {
    "reference": "StatAttackPower",
-   "wall_s": 69.9,
+   "wall_s": 111.4,
    "talents": "050021-53200032123012125001-055",
    "ep": {
     "str": 2.4,
@@ -1793,6 +1935,7 @@
     "hitRating": 2.0082,
     "critRating": 2.1237,
     "haste": 0.7249,
+    "expertise": 1.9916,
     "mp5": 0,
     "armor": 0,
     "dps": 8.6395,
@@ -1817,6 +1960,7 @@
     "hitRating": 6.5843,
     "critRating": 2.2251,
     "haste": 7.5966,
+    "expertise": 6.5546,
     "mp5": 0,
     "armor": 0,
     "dps": 0.3516,
@@ -1849,7 +1993,19 @@
     19323,
     null,
     220606
-   ]
+   ],
+   "se": {
+    "str": 0.0007,
+    "agi": 0.0208,
+    "int": 0.0,
+    "spi": 0.0,
+    "ap": 0.0003,
+    "hitRating": 0.0833,
+    "critRating": 0.0199,
+    "haste": 0.0679,
+    "expertise": 0.0829,
+    "mp5": 0.0
+   }
   },
   "HUNTER/survival_ranged": {
    "reference": "StatRangedAttackPower",

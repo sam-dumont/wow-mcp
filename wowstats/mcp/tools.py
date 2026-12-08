@@ -1248,6 +1248,8 @@ def _gear_item(u: dict | None, up: dict | None = None) -> dict | None:
         u = {**u, **up.get(upgrade_key(u), dict.fromkeys(
             ("gain", "gain_share_pct", *gearmod.BADGE))), "negligible": u.get("negligible")}
     out = {"item": u.get("name") or f"item {u['item_id']}", "item_id": u["item_id"], "quality": u.get("quality"),
+           # The client's weapon or armour type ("dagger", "plate"), gear.item_type.
+           **({"type": u["type"]} if u.get("type") else {}),
            "slot": u.get("slot_name"), "level": u.get("level"), "gain_points": u.get("gain"),
            "gain_share_of_gear_pct": u.get("gain_share_pct"), "gain_pct_over_replaced": u.get("gain_pct"),
            "fills_empty_slot": u.get("fills_empty") or None, "in_current_zone": u.get("here"),
@@ -1600,6 +1602,7 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
         "worn_stats": g["worn_stats"],
         "slots": [{"slot": x["slot_name"],
                    "worn": (x["current"] or {}).get("name") if x["current"] else None,
+                   **({"worn_type": x["current"]["type"]} if (x["current"] or {}).get("type") else {}),
                    **({"stats": "unknown", "random_suffix": True} if (x["current"] or {}).get("random_suffix") else {}),
                    # "BiS" or "N% of BiS" (", 2nd best" beside it when so); null when
                    # nothing to measure against or when the slot is negligible.

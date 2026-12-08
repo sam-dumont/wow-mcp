@@ -82,6 +82,11 @@ Shade: +21 Shadow damage in Classic, 37 in Forever) and no row at all for
 - **Class masks**: the client's, else Polestar's. The client leaves about
   50 class items open to every class (Tier 3, Atiesh, the Zul'Gurub
   bracers: the server enforces those).
+- **Binding** is the client's ItemSparse `Bonding` (`bind`: `pickup`,
+  `equip`, `use`, `quest`; none when it never binds), refreshed with the
+  gates (`--gates`, `source.bind`). A drop that binds when equipped or used
+  names the auction house as its other route even when no scan priced it
+  (Bow of Searing Arrows).
 - **Required level 1** counts as none, like ForeverDB: Forever's own items
   say 1 where Classic's say 0, and they count from their item level - 5.
 
@@ -651,6 +656,13 @@ The disagreements, decided one by one (no tuning to match a table):
   their 44 spell power), so they rank lower in our list, as they should. The
   floor is 85%.
 
+- **Expertise counted at 60 (2026-12-08): Protection warrior built 17 → 16
+  of 30.** Adaptive Combat Assistant (expertise 11, an on-use absorb) read
+  "fits any spec" only because no spec weighed expertise. Measured now, it is
+  worth 0.94 of a Fury warrior's best stat a budget point and 0.21 of a
+  Protection warrior's (threat-scaled PvE), so it reads made for the melee
+  damage specs. Its tank value is the absorb, which the fit's stat share
+  doesn't count. Kept; the per-spec built floor is 0.5.
 - **Fixed: warriors were told rogue gear wasn't for them.** Leather and
   Agility pieces on warrior lists (Timbermaw Tunic, Amulet of the Darkmoon)
   read "built for Feral druids and rogues". Weapon fighters now share their

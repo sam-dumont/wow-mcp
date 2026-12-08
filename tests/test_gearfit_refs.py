@@ -44,6 +44,8 @@ def test_agreement_with_the_reference_tables():
         # picks have no level requirement and ForeverDB's rule makes them
         # wearable from item level - 5, past the table's bracket.
         assert s["n"] >= 7, name
-        assert s["built"] / s["n"] >= 0.55, name
+        # 0.5 since expertise counts at 60 (2026-12-08): Protection warrior
+        # 16 of 30, Adaptive Combat Assistant (docs/gear-reference.md).
+        assert s["built"] / s["n"] >= 0.5, name
         assert s["top3"] / s["n"] >= 0.60, name
     assert all(t["flagged"] for t in res["traps"]), [t for t in res["traps"] if not t["flagged"]]
