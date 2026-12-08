@@ -323,6 +323,52 @@ def test_pages_pull_request_filter_is_the_demo_and_the_site():
     assert filt == set(tool.DEMO) | set(tool.SITE)
 
 
+def pages_jobs() -> dict:
+    return yaml.safe_load((WORKFLOWS / "pages.yml").read_text())["jobs"]
+
+
+def test_pages_deploys_only_once_every_demo_check_passed():
+    """#724 split the one `build` job into the demo's build, its checks and
+    the site: the deploy still waits for the checks, and its `if:` holds no
+    status function, so a failed or skipped check skips it."""
+    jobs = pages_jobs()
+    deploy = jobs["deploy"]
+    checks = {j for j, job in jobs.items() if any("pytest" in str(s.get("run", "")) for s in job.get("steps") or [])}
+    assert checks == {"demo-check", "local-demo-check"}
+    assert checks | {"build"} <= set(deploy["needs"])
+    assert not any(f in deploy["if"] for f in ("always()", "cancelled()", "failure()"))
+
+
+def test_pages_checks_split_by_measured_load():
+    """The demo's tests run one engine per job, on the demo job's artifact;
+    the local kit (327 s setup, once per process) runs whole beside the
+    demo's build: it doesn't wait for it."""
+    jobs = pages_jobs()
+    check = jobs["demo-check"]
+    assert "demo" in check["needs"] and check["strategy"]["matrix"]["engine"] == ["chromium", "webkit"]
+    step = next(s for s in check["steps"] if tool.DEMO_TEST in str(s.get("run", "")))
+    assert tool.LOCAL_DEMO_TEST not in step["run"] and step["env"]["WOW_DEMO_ENGINES"] == "${{ matrix.engine }}"
+    local = jobs["local-demo-check"]
+    assert "demo" not in local["needs"]
+    assert not any(tool.DEMO_TEST in str(s.get("run", "")) for s in local["steps"])
+
+
+def test_only_mains_pages_demo_job_saves_the_browser_packages():
+    """#727: one writer of the browser-debs cache, pages.yml's demo job on
+    main; every other job only restores."""
+    savers = []
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        for job_id, job in (yaml.safe_load(path.read_text()).get("jobs") or {}).items():
+            for s in job.get("steps") or []:
+                uses = str(s.get("uses", ""))
+                if "browser-debs" in str(s.get("with", {}).get("path", "")) and uses.startswith("actions/cache"):
+                    assert not uses.startswith("actions/cache@"), f"{path.name}: {job_id} saves on every run"
+                    if uses.startswith("actions/cache/save@"):
+                        savers.append((path.name, job_id, s.get("if", "")))
+    assert len(savers) == 1 and savers[0][:2] == ("pages.yml", "demo")
+    assert "github.ref == 'refs/heads/main'" in savers[0][2]
+
+
 # ------------------------------------------- files the product reads
 
 def test_a_page_file_reaches_the_tests_of_the_modules_that_serve_it():

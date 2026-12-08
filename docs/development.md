@@ -99,8 +99,8 @@ same rules table as `make test-changed` and answers one output per heavy job: th
 parts (with the test files, in as many parts as their measured time in
 `tests/shard_times.json` needs, four for the whole suite), the "MCP answers and probes"
 step, the browser parts (with their files), `logsql`, `windows`, `image`, the compose
-kit's nine client models (a step of `image`) and the demo (`site/scripts/build-demo.sh`
-and its browser check in `pages.yml`). Each job reads its output in its `if:`.
+kit's nine client models (a step of `image`) and the demo (`pages.yml`'s `demo`, `demo-check`
+and `local-demo-check` jobs). Each job reads its output in its `if:`.
 `python3 tools/ci_scope.py --event pull_request --paths <path>...` shows what a change
 would run (a path not in the tree counts as deleted).
 
@@ -157,7 +157,7 @@ A test file or a job is left out only when the change can be shown not to reach 
   that doesn't reach the demo isn't published.
 - The browsers' caches a pull request reads are the ones main's runs write, and a pull
   request writes none of them. The system packages' cache (`browser-debs-...`,
-  `tools/ci/browser_packages.sh`) has one writer, `pages.yml`'s build on `main`: the daily
+  `tools/ci/browser_packages.sh`) has one writer, `pages.yml`'s `demo` job on `main`: the daily
   build runs everything, so a new runner image has a warm cache on `main` within a day,
   and a push that reaches the demo refreshes it sooner. A run there that had to download
   packages saves a new entry (a key per run); `ci.yml`'s browser shards and `release.yml`'s
@@ -292,8 +292,8 @@ and recipe. A gear change gets a new picture.
 `tests/test_demo_complete_browser.py` opens every tab of both pages at 390 px and 1280 px in
 Chromium and WebKit and fails on any empty section, fallback line or silhouette, and on a 3D
 view that doesn't draw. It builds the demo itself, or reads `WOW_DEMO_DIR`; the pages
-workflow runs it after its build. A section that falls back is a gap in the demo's data or in
-the publisher: fix that, don't allow it in the test.
+workflow runs it on the demo job's artifact, one job per engine. A section that falls back is
+a gap in the demo's data or in the publisher: fix that, don't allow it in the test.
 
 Astro's preview server doesn't map `model3d/view` to `model3d/view.html` the way GitHub Pages
 does, so View in 3D stays blank there.
@@ -342,6 +342,20 @@ Pages once the repository is public, when the push reaches the demo (above: a pu
 doesn't is built without the demo and not deployed, so the live site keeps its demo until
 the release's or the daily build); before that, and on pull requests, the build is a
 `site-preview` artifact.
+
+Its jobs, so that no single one carries the whole run (#724: one `build` job ran the demo's
+build, its checks and the site in a row, 27 of its 40 minutes on `main`, and a busy runner cut
+a pull request's at 40):
+
+- `demo` runs `site/scripts/build-demo.sh` (8 to 12 minutes) and hands `site/public/demo` on as
+  the `demo` artifact. It is the browser packages' cache writer (below).
+- `demo-check` runs `tests/test_demo_complete_browser.py` on that artifact, one job per engine
+  (42 tests each).
+- `local-demo-check` runs `tests/test_local_demo_complete_browser.py`, both engines in one job
+  since its setup (seeding the nine histories and building their answers, 327 s on `main`) runs
+  once per process. It needs no built demo, so it runs beside `demo`.
+- `build` builds the site with that demo, and without one when the change doesn't reach it.
+- `deploy` needs `build` and both checks: a failed or skipped check skips it.
 
 ## Made-up data only
 

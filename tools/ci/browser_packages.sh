@@ -15,7 +15,7 @@
 # not here, or is not the version the index names, is downloaded as before. A
 # cold or stale cache costs a download and nothing else.
 #
-# Only main writes the cache: pages.yml's build (daily, and on a push that
+# Only main writes the cache: pages.yml's demo job (daily, and on a push that
 # reaches the demo) saves a new entry, under a key per run, when this script
 # says it downloaded something (`downloaded=true` in $GITHUB_OUTPUT). ci.yml's
 # pull request shards and release.yml's browser job only restore, with one
