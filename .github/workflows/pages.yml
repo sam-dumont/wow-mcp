@@ -76,9 +76,14 @@ permissions:
 # and every release commit showed a cancelled pages run (0.8.0, 2026-11-23).
 # The two build the same tree, so whichever deploys last is right; the deploy
 # job's pages-deploy group below runs them one at a time.
+# A pull request's newer push cancels its older run. On main a running build is
+# never cancelled: on 2026-12-08 merges came every 4-15 minutes and each one
+# cancelled the build before it, so from 11:50 to 13:32 no main build finished
+# and the site kept the 11:50 one. Without cancelling, GitHub keeps the running
+# build and only the newest waiting one, so the latest merge still deploys.
 concurrency:
   group: pages-${{ inputs.ref || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Whether the repository is public. A scheduled run's event carries no
