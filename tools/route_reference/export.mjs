@@ -157,9 +157,17 @@ function referenceData(db) {
 // wide: the continents' and the world's uiMap ids (UiMap Type 2, 1)}.
 
 async function overlayRects() {
-	const build = JSON.parse(fs.readFileSync(path.join(HERE, '..', '..', 'data', 'kb', 'watch.json'), 'utf8')).client_build.known;
+	// The pinned build goes into a URL: only a dotted build number is accepted (CodeQL: file data in a request).
+	const pinned = String(JSON.parse(fs.readFileSync(path.join(HERE, '..', '..', 'data', 'kb', 'watch.json'), 'utf8')).client_build.known);
+	const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,7})$/.exec(pinned);
+	if (!m) throw new Error(`data/kb/watch.json client_build.known is not a build number: ${JSON.stringify(pinned)}`);
+	const build = m.slice(1).map(Number).join('.');
+	const TABLES = new Set(['UiMap', 'UiMapXMapArt', 'WorldMapOverlay']);
 	const table = async (name) => {
-		const r = await fetch(`https://wago.tools/db2/${name}/csv?build=${build}`, { headers: { 'User-Agent': 'wow-stats export' } });
+		if (!TABLES.has(name)) throw new Error(`not a table this export reads: ${name}`);
+		const url = new URL(`https://wago.tools/db2/${name}/csv`);
+		url.searchParams.set('build', build);
+		const r = await fetch(url, { headers: { 'User-Agent': 'wow-stats export' } });
 		if (!r.ok) throw new Error(`wago.tools ${name} ${build}: HTTP ${r.status}`);
 		// CSV with quoted fields (UiMap's names), every column read as a number but the names.
 		const cells = (l) => [...l.matchAll(/("(?:[^"]|"")*"|[^,]*)(,|$)/g)].slice(0, -1).map((m) => m[1].replace(/^"|"$/g, '').replace(/""/g, '"'));
