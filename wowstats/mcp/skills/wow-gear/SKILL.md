@@ -8,19 +8,26 @@ description: 'Gear advice for a WoW Forever character from the wow-stats tools: 
 The `gear` tool scores the worn gear with our levelling weights below 60 and PvE or PvP weights at 60 (see `source`) and knows every source. Use it before
 anything else; don't search the web for BiS lists and don't write SQL for gear.
 
-1. `gear`: per slot the worn item, its standing (BiS or % of BiS, against what you can get: say which rule left a better item out when it says so) and the best item now and within
-   3 levels. Say each `line` as it is ("70% → 91% on your chest"). Credit its `source`.
-   Another spec: `spec`. Raids, dungeons at 60 or PvP: `mode` (`pve`, `pvp`). PvP rewards as sources: `pvp`.
-   A second spec for raids before 60 (a healer set to keep): `spec` with `mode` `pve`, scored with that spec's
-   level-60 weights; say it is the set to keep, not a levelling score (`mode_bank`).
-2. "How do I get it?": `gear` with `options` set to true. Per slot every way to an upgrade with its cost:
-   a quest (on the route or not), a dungeon drop (trip time at the drop chance), a craft, a world drop
-   (luck). `in_current_zone` marks the ones in the zone the character is in. Lead with the slot furthest
-   from BiS, then every slot with an upgrade worth its effort.
-3. Buy or farm: `buy_now` in `gear`'s answer lists the upgrades on sale in recent scans of the character's auction house, most
-   gain per gold first. `prices` with `item` for an auction house price from scans for the character's ruleset and faction,
-   `inventory` for what is already in the bags or bank. Gold against the mount: `mount_goal`.
-4. The dungeon behind a drop: `dungeons` with `options` set to true (see the wow-dungeons skill).
+1. "What are my upgrades and how do I get each?": one call, `gear` with `options` set to true. Every slot
+   with the worn item, its standing (`worn_standing`, BiS or % of BiS against `standing_against`: say which
+   rule left a better item out when it says so), `bis`, `pick`, `best_now`, `next_within_3_levels`, and
+   `options`: every way to an upgrade with its cost, the best first: a quest (on the route or not), a dungeon
+   drop (trip time at the drop chance), a craft, a world drop (luck), a vendor. `favor_pattern`: the
+   Merchant's Favor pattern the Favor gear plan buys for the slot (its steps: `next_moves`). `buy_now`: the
+   upgrades on sale in recent scans of the character's auction house, most gain per gold first. Don't call
+   `gear` again without `options`: this answer already holds it. One slot or item: `slot` (chest, finger) or
+   `item` (name part or id) gives all of its ways (`options_left_out` says what a whole answer left out).
+   Say each `line` as it is ("70% → 91% on your chest"). Credit its `source`. `in_current_zone` marks the
+   ways in the zone the character is in. Lead with the slot furthest from BiS, then every slot with an
+   upgrade worth its effort.
+2. `gear` without `options`: the score alone (`gear_score`, `weapon_setups`, `next_upgrades`) and the other
+   scorings. Another spec: `spec`. Raids, dungeons at 60 or PvP: `mode` (`pve`, `pvp`). PvP rewards as
+   sources: `pvp`. A second spec for raids before 60 (a healer set to keep): `spec` with `mode` `pve`, scored
+   with that spec's level-60 weights; say it is the set to keep, not a levelling score (`mode_bank`).
+3. Buy or farm: `prices` with `item` for an auction house price from scans for the character's ruleset and
+   faction, `inventory` for what is already in the bags or bank. Gold against the mount: `mount_goal`.
+4. The dungeon behind a drop: `dungeons` with `options` set to true and `dungeon` naming it: all its loot
+   (see the wow-dungeons skill).
 5. Stat weights for the Forever Leveling BiS addon: `gear` with `export` (`flb` or `pawn`), pasted in game
    with /bis, Stat weights, Import.
 

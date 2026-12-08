@@ -226,7 +226,7 @@ def test_nibbet_gear_options_keep_both_bad_mojo_mask_bosses(ctx):
     gi = app.views.gear_inputs(D.CHAR)
     every = gear.advise(gear.reference(), gi["sheet"], every=True, **gear_args(gi))["upgrades_all"]
     page = next(u for u in every if u["item_id"] == 9470)
-    out = T.call(c, "gear", {"char": D.CHAR, "options": True, "limit": 20})
+    out = T.call(c, "gear", {"char": D.CHAR, "options": True, "item": "9470"})  # the item asked: all its ways
     mask = next(o for slot in out["slots"] for o in slot["options"] if o["item_id"] == 9470 and o["kind"] == "dungeon")
     # The rate moves with ForeverDB.net's kill counts (25% to 33.33% on 2026-11-30, #430): it is the bundled
     # data's rate for that boss, through the few-kills rule.

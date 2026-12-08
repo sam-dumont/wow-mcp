@@ -47,3 +47,15 @@ your income rate if nothing more is spent.
 
 Your AI gets the same from `mount_goal`: `rates` names each time's rate, window and count, and
 `purse_fell` says when the recent rate can't project.
+
+## Merchant's Favor patterns
+
+Character → Professions shows the Favor gear plan above the list (your own view only: it reads
+your bags, bank and gold). Per slot, the biggest upgrade a Favor pattern you haven't learned
+crafts at your skill, in the order of the standing each asks. Two bars: your standing and the
+Favor the picks cost. Then two ways to pay: everything bought (crates filled from auction or
+vendor materials, cheapest per Favor first, never past what the newest scan listed) or free (what
+you hold and gather), with the days to the standing, and the steps in order. A material with no
+price is named.
+
+Your AI gets the same block as `favor_plan` in `professions`, `next_moves` and `plan_session`.

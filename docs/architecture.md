@@ -386,7 +386,12 @@ Three layers, all in the UI process:
   owner's App before friends'). What is not in yet is a 503 with
   Retry-After, the reason, the last build's time (`expected_s`, null when
   unknown) and the line the page shows in its place
-  (`prebuilt.Rebuilding`), with no store read. An answer whose build
+  (`prebuilt.Rebuilding`), with no store read. An MCP read gets the
+  answer the build replaces instead, marked `refreshing` with its
+  `built_at` (`Shelf.previous`), and waits only when no set holds one.
+  Each answer records what it read (`wowstats/answerdeps.py`: state
+  files, plans, events per character, feed and kind), so a plan or an
+  upload rebuilds only the answers whose inputs moved. An answer whose build
   failed is a 500 naming its key while the rest of the page serves; the
   builder retries it at its next pass. `/healthz` says `answers`:
   `ready` once every set is whole and current, `building` before,

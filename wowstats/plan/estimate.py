@@ -464,10 +464,12 @@ def trip_stats(trips: list[dict]) -> dict:
     return out
 
 
-def dungeons(inp: dict, p: dict, mount: dict) -> list[dict]:
+def dungeons(inp: dict, p: dict, mount: dict, all_loot: bool = False) -> list[dict]:
     """Every dungeon in range now or within 5 levels, valued as a whole trip
     from his own trips, with the gear it holds for him and, for those he has
-    done, the value of one more run and of looping it."""
+    done, the value of one more run and of looping it. Each lists its top 4
+    items and 3 quest rewards; `all_loot` lists them all (a dungeon asked by
+    name: the answer is that dungeon's, issue #712)."""
     from . import vsguide, wings
     from .dungeongain import drop_value
     from .dungeonview import build as panel
@@ -542,10 +544,11 @@ def dungeons(inp: dict, p: dict, mount: dict) -> list[dict]:
                  "opens_at": b["opens_at"] if b else None, "levels": b["levels"] if b else None, "needs_group": True,
                  "verdict": b["verdict"] if b else None, "why": b["why"] if b else None,
                  "priority": b["value"] if b else None, "goals": b["goals"] if b else [],
-                 "top_items": sorted(now_items + later, key=lambda g: -(g["gain"] * (g["chance"] or 0)))[:4],
+                 "top_items": sorted(now_items + later,
+                                     key=lambda g: -(g["gain"] * (g["chance"] or 0)))[:None if all_loot else 4],
                  "expected_gain_per_clear": odds["expected_gain_per_clear"],
                  "known_gain_per_clear": odds["known_gain_per_clear"], "items_now": len(now_items),
-                 "items_later": len(later), "quest_rewards": qrew[:3],
+                 "items_later": len(later), "quest_rewards": qrew if all_loot else qrew[:3],
                  "deferred_quest_rewards": b["deferred_quest_rewards"] if b else [],
                  "quests_open": [{"quest_id": o["quest_id"], "name": o["name"]} for o in quests_open],
                  "quest_xp_open": round(quest_xp) if quest_xp is not None else None}
@@ -964,7 +967,8 @@ def gear_options(inp: dict, p: dict, dlist: list[dict], mount: dict, zone: str |
                 if not any(a["source"] == r["source"] for a in alternatives):
                     alternatives.append({field: r.get(field) for field in
                                          ("source", "chance", "cost_s", "cost", "basis")})
-        out.append({"slot": slot, "options": list(kept.values())[:4]})
+        # Every way, deduped by item and kind (#709: four a slot left the player asking again).
+        out.append({"slot": slot, "options": list(kept.values())})
     out.sort(key=lambda s: -max((o["value"] for o in s["options"] if o["now"]), default=0))
     _ = level
     return out

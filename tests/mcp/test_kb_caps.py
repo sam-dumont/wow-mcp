@@ -105,3 +105,14 @@ def test_the_class_guide_keeps_its_contradictions_and_citations(ctx):
         ids = set(g["next"].get("same_ids_as_now") or [])
         assert not ids & {x.get("id") for v in g["next"].values() if isinstance(v, list)
                           for x in v if isinstance(x, dict)}
+
+
+def test_the_class_guide_gives_the_talent_path_to_a_target_level(ctx):
+    """#715: "talent path from here to 60" in one call, the whole path for every class, nothing cut for it."""
+    for c in classguide.CLASSES:
+        g = tools.call(ctx, "class_guide", {"class": c, "level": 10, "to_level": 60})
+        full = [p for p in classguide.picks(classguide.token(c)) if 10 <= p["level"] <= 60]
+        assert g["talent_path"] == {"levels": [10, 60], "picks": full}, c
+        assert size(g) <= tools.KB_CHARS and not (g.get("trimmed") or {}).get("cut", {}).get("talent_path.picks")
+    with pytest.raises(tools.ToolError):
+        tools.BY_NAME["class_guide"].fn(ctx, {"class": "Mage", "level": 30, "to_level": 20})

@@ -481,10 +481,10 @@ A real run (`.github/workflows/release.yml`, its header has the detail):
 2. `ci.yml` runs in full, and next to it the whole browser suite
    (Chromium and WebKit) on the release commit's tree, on GitHub's hosted
    runners. A browser that can't start fails it there (`WOW_BROWSER_GATE`),
-   never a skip. It's the only place CI runs browsers: never in `ci.yml` or on a
-   pull request (an install once hung a CI job for 30 minutes), so the job
-   and each install step have their own timeout, and the browsers are cached
-   per Playwright version. A dry run runs it too.
+   never a skip. A pull request runs them in `ci.yml`'s `browser` job, scoped to
+   what it changes; `main`'s pushes run none. An install once hung a CI job for
+   30 minutes, so the job and each install step have their own timeout, and the
+   browsers are cached per Playwright version. A dry run runs it too.
 3. The release commit: the version in `pyproject.toml`, `wowstats/__init__.py`,
    `shipper/wow_stats.py`, `uv.lock` and the bug template, and the shipper's signature in
    `shipper/update-signature.json`. The `sign` job makes that one: it runs

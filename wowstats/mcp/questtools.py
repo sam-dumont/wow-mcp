@@ -1,7 +1,7 @@
 """The quests tool: where a quest is picked up, handed in and worked, with
 coordinates (wowstats.questplaces, data/quest-places.json.gz from forever-db
 and Polestar's guides). Searches by name or id, zone, the character's last
-position, its quest log and a level range; up to 20 quests a page.
+position, its quest log and a level range, one zone or several; up to 20 quests a page.
 
 Reference data alone answers a name, id, zone or level search. The
 character is read (the planner's inputs, kept two minutes: wowstats.plan)
@@ -37,9 +37,14 @@ def t_quests(ctx: T.Ctx, args: dict) -> dict:
         return {"available": False, "why": "data/quest-places.json.gz isn't in this install",
                 "instead": "kb_lookup quest:<id> has the quest's text without coordinates"}
     near, open_ = T.truthy(args.get("near")), T.truthy(args.get("open"))
-    text, zone = (args.get("quest") or "").strip(), (args.get("zone") or "").strip().lower()
+    text = (args.get("quest") or "").strip()
+    zs = args.get("zones")
+    if zs is not None and (not isinstance(zs, list) or not all(isinstance(z, str) for z in zs)):
+        raise T.ToolError("zones is a list of zone names, e.g. [\"Westfall\", \"Redridge\"]")
+    # One zone or several (#716): each a part of a zone name, in the order asked.
+    zones = list(dict.fromkeys(n for z in [args.get("zone") or "", *(zs or [])] if (n := z.strip().lower())))
     lo, hi = args.get("from_level"), args.get("to_level")
-    if not (text or zone or near or open_ or lo is not None or hi is not None):
+    if not (text or zones or near or open_ or lo is not None or hi is not None):
         open_ = True  # nothing asked: the character's quest log
     limit, offset = T.limit_arg(args, MAX, MAX), T.offset_arg(args)
     quests = QP.data()["quests"]
@@ -56,11 +61,15 @@ def t_quests(ctx: T.Ctx, args: dict) -> dict:
     out_side = {"Alliance": 1, "Horde": 2}.get(side or "")
     if out_side:
         ids = [i for i in ids if quests[str(i)].get("s") in (0, out_side)]
-    if zone:
-        def in_zone(i: int) -> bool:
-            z = (forever.quest_zone(i) or "").lower()
-            return zone in z or any(zone in n for n in QP.zone_names(i))
-        ids = [i for i in ids if in_zone(i)]
+    hit: dict[int, str] = {}
+    if zones:
+        def zone_of(i: int) -> str | None:
+            """The first zone asked that the quest is in (its zone, or a zone it is worked in)."""
+            names = [(forever.quest_zone(i) or "").lower(), *QP.zone_names(i)]
+            return next((z for z in zones if any(z in n for n in names)), None)
+        hit = {i: z for i in ids if (z := zone_of(i))}
+        # Zone by zone in the order asked, so a page follows on from the last.
+        ids = sorted(hit, key=lambda i: zones.index(hit[i]))
     if lo is not None or hi is not None:
         def lvl(i: int) -> int | None:
             return (forever.quest(i) or {}).get("level")
@@ -112,6 +121,9 @@ def t_quests(ctx: T.Ctx, args: dict) -> dict:
         rows.append(r)
     who = {"char": (inp.get("who") or {}).get("char") or T.resolve_char(ctx, args)} if inp is not None else {}
     out: dict = {**who, **T.page_info(offset, len(rows), len(ids)), "quests": rows}
+    if len(zones) > 1:
+        # Every zone asked with its count (filters above applied), none left out: 0 is "none there".
+        out["by_zone"] = {z: sum(1 for i in ids if hit[i] == z) for z in zones}
     if near:
         out["from"] = {"zone": forever.ui_map(pos["map_id"]), "ui_map": pos["map_id"], "xy": [pos["x"], pos["y"]],
                        "level": level}
@@ -128,13 +140,17 @@ QUEST_TOOLS: tuple[T.Tool, ...] = (
     T.Tool("quests", "Quest places",
            "Where a quest is picked up, handed in and done, with map coordinates: giver and turn-in (npc, object or "
            "item), each objective's target with its spawn points or an item's top drop sources and chance, level, "
-           "min level, side, XP and the prerequisite quests. Search by `quest` (name part or id), `zone`, `near` "
+           "min level, side, XP and the prerequisite quests. Search by `quest` (name part or id), `zone` or `zones` "
+           "(several in one call, zone by zone), `near` "
            "(nearest to the character's last position, in yards: what it can take now, or the work of a quest in "
            "its log), `open` (the character's quest log, also what no filter gives), and a level range. Up to 20 "
            "quests a page.",
            T.schema({"char": T.CHAR,
                      "quest": {"type": "string", "description": "Part of a quest name, or a quest id."},
                      "zone": {"type": "string", "description": "Part of a zone name, e.g. Westfall."},
+                     "zones": {"type": "array", "items": {"type": "string"},
+                               "description": "Several zones in one call, e.g. [\"Westfall\", \"Redridge\"]: "
+                                              "their quests zone by zone in this order, by_zone counts each."},
                      "near": {"type": "boolean",
                               "description": "Sort by distance from the character's last recorded position; leaves "
                                              "out quests done and quests above its level."},

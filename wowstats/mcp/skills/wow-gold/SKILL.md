@@ -8,14 +8,17 @@ description: 'Gold and the auction house for a WoW Forever character from the wo
 Use Auctionator scans for the character's ruleset and faction. Shared installs pool these observations. Quote the scan day and the lowest observed unit buyout. The highest quantity seen that day is historical stock.
 
 1. A price: `prices` with `item` (part of a name or an id): latest, min and max over the range, change since
-   the first scan. For a family such as Mageweave bags, search the family and check the item names.
+   the first scan. Every word of `item` must appear ("Writ: R": a one-letter word starts a word). For a
+   family such as Mageweave bags, search the family and check the item names. Several items: one call,
+   `items` with every exact name or ID (one row each, the unmatched names listed apart), never `prices` per item.
    If `next_offset` is set, narrow by name or ID, or follow it with the same filters. For a highest or
    lowest ask use `sort: highest_price` or `sort: lowest_price`. The server ranks every match before paging.
    A null total means the house has no scan available in the window. Zero means its scans had no match.
    An ask is evidence of a listing. For craft margins and material costs, use `professions` with `compare_sales`.
 2. What the character already has: `inventory` (with `item` for one). Each item carries its worth
    (`value_copper`, `price_from` ah, vendor or ah+vendor; say `thin_market` when given) and group (sell, material, upgrade, keep); `value` totals
-   them. The bank is as of the last time it was opened; `note` says when that is old.
+   them. "What can I sell": `group` sell with `sort` value, the worthiest first, with their total.
+   The bank is as of the last time it was opened; `note` says when that is old.
 3. The mount: `mount_goal`: per riding tier the gold needed, gold now, net gold per hour over the recent
    sessions and all-time, the ETA in played hours at each rate and in levels, and the priced options when
    behind. Read its `holdings` first for "what can I sell": `sell_now` is what the bags and bank fetch now,
