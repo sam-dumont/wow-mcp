@@ -76,9 +76,18 @@ Shade: +21 Shadow damage in Classic, 37 in Forever) and no row at all for
   crit and attack power. ForeverDB scores percent hit and crit as rating
   (10 and 14 a percent), and so does the file (`hitRating`, `critRating`,
   `rangedHit` for the bow-only kind, which counts for hunters only).
-- **Set bonuses** stay ForeverDB's (`data/foreverdb-weights.json` `sets`):
-  the client's ItemSet tables give the same shares on all 416 pieces it
-  lists. ForeverDB leaves some sets out, including Tier 0 and Stormcloth. The active spec profile prices each set stat.
+- **Set bonuses** are the client's (`data/item-sets.json`,
+  `tools/game_items/sets.py`, #677): ItemSparse's set, ItemSet,
+  ItemSetSpell and the bonus spells' SpellEffect rows, the hotfix cache's
+  rows over the files'. ForeverDB's set data missed bonuses the client has
+  (Deathbone Guardian's 5 pieces, 2% expertise since Forever's 1.60.1.71309
+  hotfix; Battlegear of Glory; Black Dragonscale's 2% crit; Partners in
+  Crime's +22 Strength) and now only fills an item the client has no row
+  for. A percent bonus is rating, as on items (haste and expertise 10 a
+  percent, WoWSims Forever's constants); a piece carries the scored total
+  over the set's size. Attack power against a creature type, procs,
+  cooldowns and resistances aren't scored, and the file says which. The
+  active spec profile prices each set stat.
 - **Class masks**: the client's, else Polestar's. The client leaves about
   50 class items open to every class (Tier 3, Atiesh, the Zul'Gurub
   bracers: the server enforces those).

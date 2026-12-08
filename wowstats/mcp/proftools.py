@@ -202,23 +202,15 @@ def _target(line: int, rank: int, cap: int | None, asked) -> int:
 MAX_SKILL = 300
 
 
-def _takes_craft_until() -> bool:
-    import inspect  # noqa: PLC0415
-
-    params = inspect.signature(gearmod.advise).parameters
-    return "craft_until" in params or any(p.kind is p.VAR_KEYWORD for p in params.values())
-
-
 def _crafted_gear(ctx: T.Ctx, char: str, g: dict, line: int, rank: int, target: int) -> list[dict]:
     """The gear the advice would have the character craft in this profession
     up to the target skill, best gain first, each with its plan."""
     # A maxed crafter's next crafts are level-60 gear (Blackfury at Blacksmithing 300): the advice's level + 3
-    # window hides them, so the professions view looks to 60 (#664). gear.advise takes craft_until from #675;
-    # passed only when it does, until that lands.
-    wide = {"craft_until": 60} if (rank or 0) >= MAX_SKILL and _takes_craft_until() else {}
+    # window hides them, so the professions view looks to 60 (#664).
+    craft_until = 60 if (rank or 0) >= MAX_SKILL else None
     try:
         # The page's inputs and call (Views.gear_inputs, views.gear_args).
-        a = gearmod.advise(gearmod.reference(), g["sheet"], every=True, **gear_args(g), **wide)
+        a = gearmod.advise(gearmod.reference(), g["sheet"], every=True, **gear_args(g), craft_until=craft_until)
     except gearmod.GearError:
         return []
     out, seen = [], set()

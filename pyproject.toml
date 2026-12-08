@@ -105,6 +105,8 @@ packages = ["wowstats"]
 # Every weapon and armour piece from Forever's client tables (game data, used as facts: docs/gear-reference.md),
 # read by wowstats/gear.py.
 "data/game-items.json" = "wowstats/data/game-items.json"
+# Set bonuses from the same client tables (tools/game_items/sets.py), read by wowstats/gear.py.
+"data/item-sets.json" = "wowstats/data/item-sets.json"
 # What each proc or on-use effect is worth (WoWSims Forever, MIT, and client tables as facts:
 # tools/item_effects/export.py), read by wowstats/itemeffects.py.
 "data/item-effects.json" = "wowstats/data/item-effects.json"

@@ -12,8 +12,10 @@ already for 3D"). data/gear-reference.json, exported from a Polestar release
 by tools/gear_reference/: where gear comes from (its quests, drops and
 crafts; Polestar's release Codex) and the class rules (who wears what); its own item table
 isn't read. The quest rewards it leaves out come from forever-db
-(data/forever-reference.json `gear_quests`). data/foreverdb-weights.json,
-supplies optional set bonus stats. data/level-weights.json supplies all scoring profiles.
+(data/forever-reference.json `gear_quests`). Set bonuses are the client's
+(data/item-sets.json, tools/game_items/sets.py); data/foreverdb-weights.json
+supplies them only for an item the client has no row of its own for.
+data/level-weights.json supplies all scoring profiles.
 GEAR_REFERENCE_FILE points at another gear file; `off` turns gear advice off.
 
 The score (score_with) sums each stat times its weight, "% hit"
@@ -66,6 +68,7 @@ _HERE = Path(__file__).resolve()
 BUNDLED = (_HERE.parent / "data" / "gear-reference.json", _HERE.parents[1] / "data" / "gear-reference.json")
 WEIGHTS_FILES = (_HERE.parent / "data" / "foreverdb-weights.json", _HERE.parents[1] / "data" / "foreverdb-weights.json")
 ITEMS_FILES = (_HERE.parent / "data" / "game-items.json", _HERE.parents[1] / "data" / "game-items.json")
+SETS_FILES = (_HERE.parent / "data" / "item-sets.json", _HERE.parents[1] / "data" / "item-sets.json")
 # Where gear comes from, ForeverDB.net's addon data (GPL-3.0 with an attribution
 # term): tools/foreverdb_sources/export.py, docs/gear-reference.md.
 SOURCES_FILES = (_HERE.parent / "data" / "foreverdb" / "item-sources.json",
@@ -278,11 +281,14 @@ def with_game_items(polestar: dict, game: dict, fdb: dict) -> dict:
     it has nothing for, Polestar's sources (quest, drop, craft) and
     forever-db's quest rewards (data/forever-reference.json `gear_quests`).
     Polestar still says who wears what (`gear`). Each set piece carries its share of the
-    set's bonuses as ForeverDB lists it (the bonus total over the set's size,
-    on every piece whether the others are worn or not)."""
+    set's scored bonuses (the bonus total over the set's size, on every piece
+    whether the others are worn or not): the client's (item_sets(), #677), or
+    ForeverDB's for an item the client has no row for (`from: era`), its
+    percent lines made ratings as the client's are (fdb_share)."""
     items: dict[str, dict] = {}
     names: dict[str, str] = dict(polestar.get("names") or {})
     sets = fdb.get("sets") or {}
+    client_sets = (item_sets() or {}).get("items") or {}
     era_only: list[str] = []
     old = polestar.get("items") or {}
     quest_supplies = forever.data().get("quest_supplies") or {}
@@ -301,8 +307,10 @@ def with_game_items(polestar: dict, game: dict, fdb: dict) -> dict:
             items[iid]["effect"] = effects[iid]
         if e.get("from") == "era":
             era_only.append(iid)
-        if iid in sets:
-            items[iid]["set"] = sets[iid]
+        if iid in client_sets:
+            items[iid]["set"] = client_sets[iid]
+        elif iid in sets and (not client_sets or e.get("from") == "era"):
+            items[iid]["set"] = fdb_share(sets[iid])
     quests = dict(polestar.get("quests") or {})
     guide_quests = forever.data().get("guide_quests") or {}
     gear_quests = {**guide_quests, **(forever.data().get("gear_quests") or {})}
@@ -705,6 +713,31 @@ def sources_data() -> dict | None:
 
 
 _GAME: list = []
+_SETS: list = []
+
+
+def item_sets() -> dict | None:
+    """data/item-sets.json (tools/game_items/sets.py), read once."""
+    with _WLOCK:
+        if not _SETS:
+            got = None
+            for p in SETS_FILES:
+                try:
+                    d = json.loads(p.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                if isinstance(d, dict) and d.get("schema") == 1 and isinstance(d.get("items"), dict):
+                    got = d
+                    break
+            _SETS.append(got)
+        return _SETS[0]
+
+
+def fdb_share(share: dict) -> dict:
+    """A ForeverDB set share in the client file's units: its "% hit" and
+    "% crit" kept as percent, made rating (PCT_RATING: 10 and 14)."""
+    per = {"hitRating": 10, "critRating": 14}
+    return {k: round(v * per.get(k, 1), 4) for k, v in share.items()}
 
 
 def game_items() -> dict | None:
