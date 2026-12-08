@@ -356,8 +356,14 @@ def t_talent_changes(ctx: T.Ctx, args: dict) -> dict:
     behind that switch."""
     char = T.resolve_char(ctx, args)
     views = T._views(ctx)
-    h = views.talent_history(char, _who(ctx, char).get("class"), live=bool(T.bnet_vm_url(ctx)))
+    who = _who(ctx, char)
+    h = views.talent_history(char, who.get("class"), live=bool(T.bnet_vm_url(ctx)))
     fights = {**views.fight_builds(char, h), "keepable": False}
+    changes = h["changes"]
+    # Each build beside class_meta's target at its level (#718), the changes and fight builds copied, never the
+    # kept answers changed.
+    if meta := _vs_meta(who, changes, fights.get("builds") or []):
+        changes, fights["builds"] = meta.pop("changes"), meta.pop("builds")
     srcs = h["sources"]
     if not T.bnet_vm_url(ctx) and ctx.store.vm_url:
         srcs = [*srcs, {"source": "battlenet", "name": "Battle.net", "status": "unavailable", "why": T.BNET_OFF,
@@ -372,9 +378,85 @@ def t_talent_changes(ctx: T.Ctx, args: dict) -> dict:
                "you learn it; ForeverDB captures the whole build at each logout.")
     elif not h["changes"]:
         why = "No talent change in what the sources hold."
-    return {"char": char, "days": h["days"], "sources": srcs, "changes": h["changes"], "why": why,
+    return {"char": char, "days": h["days"], "sources": srcs, "changes": changes, "why": why,
             "not_recorded": h.get("not_recorded") or [], "disagree": h.get("disagree") or [],
-            "fight_builds": fights, "how": TALENT_HOW}
+            "fight_builds": fights, **({"vs_meta": meta} if meta else {}), "how": TALENT_HOW + VS_META_HOW}
+
+
+VS_META_HOW = (" vs_meta: each build against class_meta's target at the level its points reach (points + 9: the "
+               "levelling path's picks to then, or a tank or healer spec's endgame build at 60): `now` is the "
+               "current build scored as class_meta scores it (have of the build's points, off_build, the next "
+               "picks); each change's and each fight build's `vs_meta` gives the points per tree beside the "
+               "meta's (`by`: above or below it) and the talents gained that the meta doesn't take by then. A "
+               "change without points per tree (the Recorder, Altoholic) is read against the whole path.")
+
+
+def _meta_trees(cls: str, trees: list[dict], spec: str | None) -> dict | None:
+    """A build told as points per tree against the meta's target at the level those points reach
+    (classmeta.target: the levelling path's picks, or a role's endgame build at 60)."""
+    from wowstats import classguide, classmeta
+
+    pts = sum(int(t.get("points") or 0) for t in trees)
+    if not pts:
+        return None
+    level = min(classguide.MAX_LEVEL, pts + 9)
+    t = classmeta.target(cls, classmeta.spec_name(cls, spec), level)
+    if not t["want"]:
+        return None
+    ref = ((classguide.reference().get("classes") or {}).get(cls) or {}).get("talents") or {}
+    meta: dict[str, int] = {}
+    for name, rank in t["want"].items():
+        tree = (ref.get(name) or {}).get("tree")
+        meta[tree] = meta.get(tree, 0) + int(rank)
+    rows = [{"tree": x["tree"], "points": int(x.get("points") or 0), "meta": meta.get(x["tree"], 0)} for x in trees]
+    for r in rows:
+        r["by"] = r["points"] - r["meta"]
+    # A tree the meta spends in that the row doesn't name (a change lists the trees it moved): its points unknown.
+    told = {x["tree"] for x in trees}
+    rows += [{"tree": k, "points": None, "meta": n, "by": None} for k, n in meta.items() if k and k not in told]
+    known = all(r["by"] is not None for r in rows)
+    return {"level": level, "meta": t["label"], "trees": rows,
+            "on_meta": all(r["by"] == 0 for r in rows) if known else None}
+
+
+def _vs_meta(who: dict, changes: list[dict], builds: list[dict]) -> dict | None:
+    """talent_changes beside class_meta (#718): the current build scored as class_meta scores it, and each
+    change and fight build against the meta at its level (new rows: `changes`, `builds`). None for a class with
+    no meta path."""
+    from wowstats import classguide, classmeta, wowsims
+
+    cls = classguide.token(who.get("class"))
+    if not cls or not classguide.path(cls).get("picks"):
+        return None
+    tal = who.get("talents") if isinstance(who.get("talents"), dict) else None
+    spec = classmeta.spec_name(cls, (tal or {}).get("spec"))
+    now = None
+    if who.get("level"):
+        part = classmeta.talents_part(cls, int(who["level"]), tal, who, spec)
+        if part:
+            now = {k: part[k] for k in ("target", "spec", "role", "score", "known", "have", "of", "free",
+                                        "off_build") if k in part}
+            if part.get("comparison"):
+                now["different"] = part["comparison"]["different"]
+            nxt = [g.get("detail") for g in part.get("gaps") or [] if g.get("detail")]
+            if nxt:
+                now["next"] = nxt[0]
+    whole = classguide.path_talents(cls, classguide.MAX_LEVEL)
+    tabs = wowsims.tabs(cls) or classmeta.trees(cls)
+    rows = []
+    for c in changes:
+        v = _meta_trees(cls, c.get("after") or [], spec) if c.get("after") else None
+        want = (classmeta.target(cls, spec, v["level"])["want"] or {}) if v else whole
+        off = [g["name"] for g in c.get("gained") or [] if g.get("name") and g["name"] not in want]
+        rows.append({**c, "vs_meta": {**(v or {"against": "the whole levelling path"}), "gained_off_meta": off}}
+                    if v or c.get("gained") else c)
+    fights = []
+    for b in builds:
+        trees = b.get("trees") or [{"tree": t, "points": int(p)} for t, p in
+                                   zip(tabs, str(b.get("build") or "").split("/"), strict=False) if p.isdigit()]
+        v = _meta_trees(cls, trees, b.get("spec") or spec)
+        fights.append({**b, "vs_meta": v} if v else b)
+    return {"now": now, "path": classguide.path(cls).get("spec"), "changes": rows, "builds": fights}
 
 
 CLASS_TOOLS = (

@@ -5,8 +5,9 @@ description: 'Analyse how the player plays WoW Forever, or answer a question no 
 
 # Analyse the play
 
-First check whether a typed tool already answers it: `levels`, `zones`, `sessions`, `deaths`, `guide_steps`,
-`dungeons`, `gear`, `play_analysis` (the kept findings), `whats_new` (this week). Use one when it fits:
+First check whether a typed tool already answers it: `levels` (`over_your_pace`: the slow levels against
+the route at the player's own pace), `zones` (`from_level`/`to_level` for a level range), `sessions`,
+`deaths`, `guide_steps`, `dungeons`, `gear`, `talent_changes` (`vs_meta`: each build against the meta), `play_analysis` (the kept findings), `whats_new` (this week). Use one when it fits:
 `sessions` totals every session of the range (set `since` for a month), not only the page;
 `character_summary` with `chars` all gives every character in one call.
 

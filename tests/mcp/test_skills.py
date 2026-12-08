@@ -45,6 +45,8 @@ FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", 
           "cash_up_front_copper", "ready", "vendor", "zone", "quest", "tools", "days_at_least",
           # pagination
           "next_offset",
+          # levels, talent_changes (#718)
+          "over_your_pace", "vs_meta",
           # gear, class_guide, analysis_progress
           "buy_now", "train", "cost_from", "cost_basis", "resumes", "mode_bank",
           # gear with options, one call (#709); dungeons by gear (#712)
