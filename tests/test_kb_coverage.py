@@ -151,6 +151,21 @@ def test_the_model_sees_known_lines_marked_and_its_skips_become_refusals_or_mapp
     assert e["refused"] == [{"quote": "Developers’ notes: we will", "why": "commentary"}]
 
 
+def test_a_line_the_model_calls_known_by_its_group_id_is_a_mapping(tmp_path):
+    # 8 Dec 2026 (#733): the model is shown group ids; three lines answered `known` with one fell through.
+    (tmp_path / "research").mkdir()
+    (tmp_path / "research" / "pvp.json").write_text(json.dumps(
+        {"groups": {"pvp:G:1": {}}, "notes": [{"id": "pvp:G:1:n1", "statement": "pvp:G:1", "text": "x"}]}))
+    ids = coverage.kb_ids(tmp_path)
+    assert {"pvp:G:1", "pvp:G:1:n1"} <= ids
+    doc = {"posts": {}}
+    refresh.post_coverage({1: ["A new 15v15 battleground opens."]}, f"{FORUM}/t/2", "d", [], [],
+                          [{"post_number": 1, "quote": "A new 15v15 battleground", "known": "pvp:G:1",
+                            "why": "known"}], ids, doc)
+    assert doc["posts"]["us.forums.blizzard.com/2/1"]["mapped"] == [
+        {"quote": "A new 15v15 battleground", "by": "pvp:G:1"}]
+
+
 def _latest(*topics):
     return {"topic_list": {"topics": list(topics)}}
 

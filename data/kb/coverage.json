@@ -1859,6 +1859,12 @@
      "quote": "View Full Article",
      "why": "Link to the full article, no rule stated."
     }
+   ],
+   "mapped": [
+    {
+     "quote": "Stake your claim in the Darkspear Islands, a new 15v15 battleground",
+     "by": "pvp:KB-PVP-06:1:n1"
+    }
    ]
   },
   "us.forums.blizzard.com/2381433/1": {
@@ -1876,6 +1882,16 @@
     {
      "quote": "all of these systems will also be deployed to all versions",
      "why": "Closing remarks and a conditional future plan for other game versions, no Forever rule."
+    }
+   ],
+   "mapped": [
+    {
+     "quote": "it will be either automatically removed when the actions that triggered it",
+     "by": "economy-professions:ECO-01:13:n1"
+    },
+    {
+     "quote": "merely having a Temporary Economy Hold will leave no permanent strikes",
+     "by": "economy-professions:ECO-01:13:n1"
     }
    ]
   },

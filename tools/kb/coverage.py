@@ -136,7 +136,10 @@ def ids_in(obj, out: set[str] | None = None) -> set[str]:
 
 
 def kb_ids(kb_dir: Path = KB) -> set[str]:
-    """Every record id of the KB, and "rule:<name>" for data/kb/rules.json's rules: what `mapped` may name."""
+    """Every record id of the KB, "rule:<name>" for data/kb/rules.json's rules, and a research lane's group ids
+    (a row's `statement`, the id the official pass shows the model: refresh.official_statements): what `mapped`
+    may name. 8 Dec 2026 (#733): the model answered three lines `known` with a group id, which wasn't here, so
+    post_coverage dropped them as neither mapping nor refusal and the gates refused the run."""
     out: set[str] = set()
     for p in sorted([*(kb_dir / "research").glob("*.json"), *kb_dir.glob("*.json")]):
         if p.name in ("coverage.json", "watch.json", "sweep.json", "sources.json"):
@@ -146,6 +149,9 @@ def kb_ids(kb_dir: Path = KB) -> set[str]:
         except ValueError:
             continue
         ids_in(doc, out)
+        if p.parent.name == "research":
+            out |= {str(r["statement"]) for key in ("notes", "facts") for r in doc.get(key) or []
+                    if isinstance(r, dict) and r.get("statement")}
         if p.name == "rules.json":
             out |= {f"rule:{k}" for k in doc.get("rules") or {}}
     return out
