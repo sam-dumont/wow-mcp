@@ -129,7 +129,9 @@ def _route_out(rt: dict) -> dict:
                       for t in rt.get("tools") or []]}
 
 
-def _trainers(line: int, side: str | None) -> list[dict]:
+def _trainers(line: int, side: str | None, level: int | None = None, here: str | None = None) -> list[dict]:
+    """Each rank with who teaches it, where they stand and how hard they are to reach (trainers.where): the
+    character's side's trainers, the easy ones first and its own continent first."""
     from wowstats import profcaps, trainers
 
     # What a rank asks before a trainer teaches it (the KB's profession.tiers:
@@ -137,6 +139,17 @@ def _trainers(line: int, side: str | None) -> list[dict]:
     # previous cap".
     needs = {t.get("rank"): {k: t[k] for k in ("need_skill", "need_level") if t.get(k) is not None}
              for t in profcaps.tiers()}
+
+    def located(rows: list[dict], n: int, rank_level) -> list[dict]:
+        need = needs.get(n, {}).get("need_level") or rank_level
+        mine = trainers.side(side)
+        out = [trainers.where(t, side, level, here, need) for t in rows
+               if not mine or not t.get("side") or mine in t["side"]]
+        for t in out:
+            if t.get("npc_id"):
+                t["wowhead"] = trainers.wowhead_url("npc", t["npc_id"])
+        return sorted(out, key=lambda t: (t["reach"]["hard"], any(w.startswith("on ") for w in t["reach"]["why"])))
+
     out = []
     for n in range(1, 5):
         r = trainers.rank(line, n)
@@ -145,18 +158,41 @@ def _trainers(line: int, side: str | None) -> list[dict]:
             out.append({"rank": n, "name": r.get("name"), "cap": r.get("max"), **needs.get(n, {}),
                         "copper": trainers.rank_price(line, n, r),
                         **({"price_note": note} if note else {}),
-                        "trainers": [{"name": t["name"], "npc_id": t["npc"], "wowhead": t["url"]}
-                                     for t in trainers.for_side(r.get("trainers") or [], side)][:4]})
+                        "trainers": located(r.get("trainers") or [], n, r.get("level"))[:4]})
         elif n == 4 and line in crafting.NAMES and (kbr := _artisan_from_kb(line, side)):
-            # No Artisan row in the guides' trainer table (Enchanting's Annora): the KB's rule, with its source.
-            out.append({"rank": n, "name": "Artisan", "cap": 300, "copper": trainers.rank_price(line, n, None),
-                        "trainers": kbr["trainers"], "from_kb": {k: v for k, v in kbr.items() if k != "trainers"}})
+            # No Artisan row in the guides' trainer table (Enchanting's Annora): the KB's rule, with its source,
+            # the place it names resolved through the client's areas (an instance: its levels and way in).
+            out.append({"rank": n, "name": "Artisan", "cap": 300, **needs.get(n, {}),
+                        "copper": trainers.rank_price(line, n, None),
+                        "trainers": located(kbr["trainers"], n, None),
+                        "from_kb": {k: v for k, v in kbr.items() if k != "trainers"}})
         elif n == 4 and (q := crafting.quest_rank(line, side)):
             # Artisan Cooking and First Aid are quests, not a trainer's rank (the KB's rule, with its source).
             out.append({"rank": n, "name": q["name"], "cap": q["max"], "copper": 0,
                         "quest": {k: q[k] for k in ("quest", "npc", "from", "needs_level", "rule", "label",
                                                     "source_url")}})
     return out
+
+
+def _train_next(ranks: list[dict], skill: int | None, cap: int | None) -> dict | None:
+    """The next rank to train and where: the trainer to go to (trainers.pick), how hard it is to reach, and a
+    line that says it plainly first when the only trainer is hard to reach."""
+    from wowstats import trainers
+
+    top = cap or skill or 0
+    nxt = next((r for r in ranks if (r.get("cap") or 0) > top), None)
+    if not nxt or not nxt.get("trainers"):
+        return None
+    at, warn = trainers.pick(nxt["trainers"])
+    if not at:
+        return None
+    place = ", ".join(str(x) for x in (at.get("zone"), f"{at['x']}, {at['y']}" if at.get("x") is not None else None)
+                      if x)
+    why = "; ".join(at["reach"]["why"])
+    say = (warn + " " if warn else "") + f"Train {nxt['name']} ({nxt.get('cap')}) at {at['name']}" + (
+        f", {place}" if place else "") + (f" ({why})" if not warn and why else "")
+    return {"rank": nxt["rank"], "name": nxt["name"], "cap": nxt.get("cap"), "trainer": at, "hard": bool(warn),
+            "say": say}
 
 
 ARTISAN_RULE = "prof.artisan_trainers.crafting"
@@ -398,6 +434,12 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
     if g["early"]:
         return {**g["early"], "reference_lookup": "kb_search with kind recipe can still find the Forever "
                                                   "reagents, skill thresholds and pattern IDs."}
+    if T.truthy(args.get("writs")):
+        from wowstats import writs
+
+        return {"char": char, **writs.view(who, set(g.get("log") or ()), offset=T.offset_arg(args),
+                                           limit=T.limit_arg(args, 40, 150)),
+                "say": WRITS_SAY}
     if want in gathering.NAMES and want not in crafting.NAMES:
         # Herbalism, Skinning, Fishing: no crafts, so no route; what the skill gathers, its worth, the trainers.
         # `farm` too: the Codex has no loot window for gathering, the answer says where that leaves it.
@@ -424,6 +466,8 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
         if not spots:
             raise T.ToolError("no crafting profession on the character sheet: give `profession` with farm")
         return {"char": char, "farms": spots}
+    # The continent the character is on, for how far each trainer is (its last zone, the client's UiMap).
+    here = forever.continent(forever.ui_map_id(g.get("zone")))
     lines = [want] if want else [ln for ln in who.ranks if ln in crafting.NAMES and crafting.guide(ln)]
     gathered = [] if want else [_gathering(ln, g["sheet"], who) for ln in gathering.NAMES
                                 if ln not in crafting.NAMES and gathering.rank_of(g["sheet"], ln)[0] is not None]
@@ -461,6 +505,8 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
                         "why": f"{crafting.NAMES[line]} is already at {rank}: nothing to level up to {target}",
                         "patterns_held": _patterns_held(line, who),
                         "crafted_gear": _crafted_gear(ctx, char, g, line, rank, rank)})
+            if (tn := _train_next(_trainers(line, who.side, g.get("level"), here), rank, cap)):
+                out[-1]["train_next"] = tn
             if item not in (None, ""):
                 out[-1]["item"] = _item_plan(line, str(item), who, target, offset, match_limit)
             continue
@@ -495,7 +541,9 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
                               + (" (upper estimate for priced supplies; saved quantities incomplete)"
                                  if not mats["counts_known"] else ""),
                       "oldest_price_days": mats["oldest_price_days"]},
-             "trainer_ranks": _trainers(line, who.side)}
+             "trainer_ranks": _trainers(line, who.side, g.get("level"), here)}
+        if (tn := _train_next(p["trainer_ranks"], rank, cap)):
+            p["train_next"] = tn
         if who.prices:
             p["money_picks"] = crafting.money_picks(line, rank, who)
         cds = _cooldowns(ctx, char, line)
@@ -571,6 +619,15 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
                     "A mat's `farm`: where it drops, from the knowledge "
                     "base with its label. A trainer rank with `from_kb`: the trainer comes from the knowledge base "
                     "(its label), not the trainer table.")}
+
+
+WRITS_SAY = ("Open with `model` as is, in one sentence. Then the standing: `standing.rep_to_go` to "
+             "`next_standing`. `held_writs`: writs already in the bags or quest log, each with its turn-in, hand "
+             "them in first. `cheapest_set`: the writs to buy, `order` grouped by turn-in continent and zone "
+             "(`travel`); when `one_continent_set` is there, set it against the cheapest (its `extra_gold`) and "
+             "let the player pick: the cheapest set may cross continents. A writ with `rep_range` has no known "
+             "rank: say the range. Travel is zones and continents, never a time. `writs` lists each writ on sale "
+             "with `total_copper` (writ + item, `item_via` held, ah, vendor or craft) and gold per rep.")
 
 
 GATHER_SAY = ("A gathering profession (`gathering` true): `nodes.now` are the nodes the skill gathers with a "
@@ -764,9 +821,11 @@ PROF_TOOLS: tuple[T.Tool, ...] = (
            "bank with the crafts they make, and for Enchanting the greens and blues held with what they "
            "disenchant into; money_picks: crafts to sell on the auction "
            "house, by gold a day; the crafted gear it opens, craft or buy; favor_plan: the Merchant's Favor "
-           "patterns to buy for gear, one a slot, with the crates, writs and gold to earn them. "
+           "patterns to buy for gear, one a slot, with the crates, writs and gold to earn them; train_next: the "
+           "next rank's trainer, where and how hard to reach (a dungeon, the level, another continent). "
            "A priced target route includes a resale comparison. Use compare_sales to explore all priced and "
-           "unpriced alternatives, including off-guide recipes.",
+           "unpriced alternatives, including off-guide recipes. writs: the Craftsman's Writs for the "
+           "Merchant's Favor camp's standing in one call.",
            T.schema({"char": T.CHAR, "alt": T.ALT,
                      "profession": {"type": "string", "description": "E.g. Tailoring, or a gathering one "
                                                                      "(Herbalism, Skinning, Fishing, Mining). "
@@ -776,6 +835,13 @@ PROF_TOOLS: tuple[T.Tool, ...] = (
                                                                 "nearest the level first (limit: zones, default "
                                                                 "8, max 50). Without `profession`: every "
                                                                 "crafting profession the character has, in `farms`."},
+                     "writs": {"type": "boolean", "description": "The Craftsman's Writs on the character's "
+                               "auction house, sorted by gold per reputation: each with the item it asks, its "
+                               "profession, reputation, the writ's price, the item's cheapest cost (held, auction "
+                               "or a known recipe), the total and the turn-in NPC with zone and continent; the "
+                               "writs in the bags or the quest log; the reputation to the next standing and the "
+                               "cheapest set for it grouped by turn-in zone, set against the cheapest on one "
+                               "continent. limit/offset page the writs (default 40, max 150)."},
                      "zone": {"type": "string", "maxLength": 60,
                               "description": "With farm: only this zone's creatures."},
                      "compare_sales": {"type": "boolean", "description": "Rank skill-up alternatives by resale "

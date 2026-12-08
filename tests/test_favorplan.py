@@ -2,7 +2,7 @@
 and the standing, on made-up upgrades over the real offers (favor.json) and rules (favor-rules.json)."""
 import json
 
-from wowstats import crafting, favorplan
+from wowstats import crafting, favorplan, writs
 
 TAILORING, ENCHANTING = 197, 333
 # Real Alliance offers: Netherpearl Shoulders (60 Favor, skill 195), Netherpearl Cuffs (60, 205), Black Sandals
@@ -95,7 +95,7 @@ def test_the_writs_are_a_count_and_their_gold_never_days_and_missing_prices_are_
 def test_the_writs_cost_the_cheapest_writs_and_their_items_on_the_house():
     """Two writs listed with their items priced: the plan's 14 writs take both, cheapest first, and say how many
     more aren't listed; a writ whose item has no price is left out."""
-    (w1, _, i1), (w2, _, i2), (w3, _, _) = [x for x in favorplan._writ_items() if x[2]][:3]
+    (w1, i1), (w2, i2), (w3, _) = [(w["writ"], w["item"]) for w in writs.table().values()][:3]
     prices = {w1: {"price_copper": 500}, i1: {"price_copper": 1000}, w2: {"price_copper": 100},
               i2: {"price_copper": 200}, w3: {"price_copper": 1}}
     p = favorplan.plan([UPS[0]], who(prices=prices))

@@ -2143,9 +2143,10 @@ def favor_plan(ctx: Ctx, char: str) -> dict | None:
 
 
 FAVOR_PLAN_NOTE = (" favor_plan: the Merchant's Favor patterns to buy for gear, one a slot, in order (code computed "
-                   "it): give its steps as they are, then gold_only (every crate bought on the auction house or "
-                   "from a vendor, its days the standing's) against free_route (the first crate, what is held, "
-                   "the rest gathered, time not measured); name what each line has no price for.")
+                   "it): open with its `model` line as is, give its steps as they are, then gold_only (every crate "
+                   "bought on the auction house or from a vendor; the standing is the writs') against free_route "
+                   "(the first crate, what is held, the rest gathered, time not measured); name what each line has "
+                   "no price for.")
 
 
 def t_next_moves(ctx: Ctx, args: dict) -> dict:

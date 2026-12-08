@@ -12,8 +12,10 @@ the file's `source` (tools/forever_reference/upstream.py, pins below):
   level, minimum level and zone, its part in a chain of quests with the
   same title (from the prerequisites), the quests it needs done first
   (breadcrumbs left out), each item's name (Forever's ItemSparse holds only
-  the items Forever changed), and the gear only one quest gives
-  (wowstats.quests: holding it means the quest was handed in).
+  the items Forever changed), the gear only one quest gives
+  (wowstats.quests: holding it means the quest was handed in), and each
+  Craftsman's Writ's item, count and turn-in NPC (`writs`, with the
+  reputation Polestar's Merchant's Favor guide gives the writs it routes).
 - Forever's client tables on wago.tools at the newest client build, read
   whole: AreaTable (every area's name), Map (every map: which are dungeons
   or raids, each instance's own area), UiMap (the map ids ForeverDB.net
@@ -372,6 +374,70 @@ def quest_work(db: Path, wanted: set[str], sourced_npcs: set[int],
             npcs[str(n)] = [x["name"], x.get("level_min") or 0, x.get("level_max") or 0, x.get("rank") or 0,
                             zone_of(n) if n in sourced_npcs else None]
     return out, npcs
+
+
+WRIT = "Craftsman's Writ: "
+# Polestar's Merchant's Favor guide hands in the writs it routes with the reputation each gives, from Forever's
+# quest pages (its header): "turnin 94236 npc 4706       -- Big Bronze Bomb, 75 reputation".
+GUIDE_TURNIN = re.compile(r"^\s*turnin (\d+) npc (\d+)\s*--.*?(\d+) reputation", re.M)
+FAVOR_GUIDE = Path("guides") / "forever" / "reputation" / "merchants-favor.guide"
+
+
+def writs(db: Path, items: dict[str, str], polestar: Path) -> dict[str, list]:
+    """Forever's Craftsman's Writs (#708): quest id -> [writ item, [[item, count], ...] it asks (count null when
+    forever-db gives none), [turn-in NPCs], reputation or null]. The items and the turn-in NPCs are forever-db's
+    (quest_objective, quest_end), else the NPC Polestar's Merchant's Favor guide hands it to; the reputation is
+    that guide's (Forever's quest pages, for the writs it routes), null for the rest: the client and ForeverDB
+    don't carry it."""
+    titles = {}
+    for line in (db / "data" / "quest.jsonl").read_text(encoding="utf-8").splitlines():
+        q = json.loads(line)
+        if (q.get("title") or "").startswith(WRIT):
+            titles[q["id"]] = q["title"]
+    need: dict[int, list] = {}
+    for line in (db / "data" / "quest_objective.jsonl").read_text(encoding="utf-8").splitlines():
+        o = json.loads(line)
+        if o["quest"] in titles and o.get("kind") == "item":
+            need.setdefault(o["quest"], []).append((o.get("n") or 0, o["target"], o.get("count")))
+    ends: dict[int, list[int]] = {}
+    for line in (db / "data" / "quest_end.jsonl").read_text(encoding="utf-8").splitlines():
+        e = json.loads(line)
+        if e["quest"] in titles and e.get("kind") == "npc":
+            ends.setdefault(e["quest"], []).append(e["id"])
+    guide = (polestar / FAVOR_GUIDE).read_text(encoding="utf-8")
+    rep: dict[int, int] = {}
+    by_guide: dict[int, set[int]] = {}
+    for q, npc, r in GUIDE_TURNIN.findall(guide):
+        rep[int(q)] = int(r)
+        by_guide.setdefault(int(q), set()).add(int(npc))
+    out = {}
+    for q in sorted(titles):
+        rows = sorted(need.get(q) or [])
+        writ = next((t for _n, t, _c in rows if (items.get(str(t)) or "").startswith(WRIT)), None)
+        asks = [[t, c] for _n, t, c in rows if t != writ]
+        if writ is None or not asks:
+            continue
+        out[str(q)] = [writ, asks, sorted(set(ends.get(q) or by_guide.get(q) or ())), rep.get(q)]
+    if len(out) < 100:
+        raise SystemExit(f"only {len(out)} Craftsman's Writs with their items in forever-db")
+    return out
+
+
+def ui_continents(ui: list[dict]) -> dict[str, str]:
+    """uiMap id -> the continent uiMap (Type 2) above it in UiMap's parents, for every zone map (Type 3) that
+    has one: the continent a place is on."""
+    by = {r["ID"]: r for r in ui}
+    out = {}
+    for r in ui:
+        if r.get("Type") != "3":
+            continue
+        p, seen = by.get(r.get("ParentUiMapID")), set()
+        while p and p["ID"] not in seen and p.get("Type") != "2":
+            seen.add(p["ID"])
+            p = by.get(p.get("ParentUiMapID"))
+        if p and p.get("Type") == "2":
+            out[r["ID"]] = p["ID"]
+    return dict(sorted(out.items(), key=lambda kv: int(kv[0])))
 
 
 def battlegrounds(rows: list[dict]) -> dict[str, list[int]]:
@@ -860,6 +926,10 @@ def main(argv: list[str]) -> int:
         "factions": factions,
         # uiMap id -> its name (ForeverDB.net's quest givers' maps)
         "ui_maps": dict(sorted(ui_maps.items(), key=lambda kv: int(kv[0]))),
+        # zone uiMap id -> its continent's uiMap id (UiMap's parents, ui_continents)
+        "ui_continents": ui_continents(ui),
+        # writ quest id -> [writ item, [[item, count]], [turn-in NPCs], reputation or null] (writs)
+        "writs": writs(db, items, a.polestar),
         # battleground name -> [min level, max level] (BattlemasterList)
         "battlegrounds": bgs,
         # holiday id -> {name, battleground, looping, dates, durations_h}: the Call to Arms weekends (holidays)

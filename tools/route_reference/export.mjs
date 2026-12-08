@@ -146,6 +146,42 @@ function referenceData(db) {
 	return { quests, npcs, objects, items, forever, synth, index: JSON.parse(fs.readFileSync(path.join(db, 'index.json'), 'utf8')) };
 }
 
+// --- the client's explored areas: which zone a spawn is in -------------------------
+//
+// WorldMapOverlay (the pieces of a zone map discovery reveals, pixels on the
+// client's 1002x668 map canvas) through UiMapXMapArt, from wago.tools at the
+// client build data/kb/watch.json pins (the build every other client table
+// here is read at). Polestar reads the same tables for its exploration
+// guides (tools/lib/exploration/areas.js): an empty hit rect falls back to
+// its texture. -> {rects: Map(uiMap -> [[x0, x1, y0, y1] in map percent]),
+// wide: the continents' and the world's uiMap ids (UiMap Type 2, 1)}.
+
+async function overlayRects() {
+	const build = JSON.parse(fs.readFileSync(path.join(HERE, '..', '..', 'data', 'kb', 'watch.json'), 'utf8')).client_build.known;
+	const table = async (name) => {
+		const r = await fetch(`https://wago.tools/db2/${name}/csv?build=${build}`, { headers: { 'User-Agent': 'wow-stats export' } });
+		if (!r.ok) throw new Error(`wago.tools ${name} ${build}: HTTP ${r.status}`);
+		// CSV with quoted fields (UiMap's names), every column read as a number but the names.
+		const cells = (l) => [...l.matchAll(/("(?:[^"]|"")*"|[^,]*)(,|$)/g)].slice(0, -1).map((m) => m[1].replace(/^"|"$/g, '').replace(/""/g, '"'));
+		const [head, ...rows] = (await r.text()).replace(/^\uFEFF/, '').trim().split(/\r?\n/).map(cells);
+		if (!rows.length) throw new Error(`wago.tools has no ${name} rows for ${build}`);
+		return rows.map((v) => Object.fromEntries(head.map((k, i) => [k, k.endsWith('_lang') ? v[i] : Number(v[i])])));
+	};
+	// A continent's or the world's frame (UiMap Type 2, 1) holds every zone on it: never the zone.
+	const wide = new Set((await table('UiMap')).filter((m) => m.Type === 1 || m.Type === 2).map((m) => m.ID));
+	const maps = new Map();
+	for (const r of await table('UiMapXMapArt')) if (r.PhaseID === 0) (maps.get(r.UiMapArtID) || maps.set(r.UiMapArtID, []).get(r.UiMapArtID)).push(r.UiMapID);
+	const out = new Map();
+	for (const o of await table('WorldMapOverlay')) {
+		let [x0, x1, y0, y1] = [o.HitRectLeft, o.HitRectRight, o.HitRectTop, o.HitRectBottom];
+		if (!(x1 > x0 && y1 > y0)) [x0, x1, y0, y1] = [o.OffsetX, o.OffsetX + o.TextureWidth, o.OffsetY, o.OffsetY + o.TextureHeight];
+		const rect = [(x0 / 1002) * 100, (x1 / 1002) * 100, (y0 / 668) * 100, (y1 / 668) * 100];
+		for (const m of maps.get(o.UiMapArtID) || []) (out.get(m) || out.set(m, []).get(m)).push(rect);
+	}
+	if (!out.size || !wide.size) throw new Error('no WorldMapOverlay rows, or no continent in UiMap');
+	return { rects: out, wide };
+}
+
 // --- places: where a quest's giver and ender stand, where a dungeon opens ---------
 //
 // For wow-stats' "where" (the Dungeons panel: "from <NPC>, <zone> x, y").
@@ -155,14 +191,15 @@ function referenceData(db) {
 //     point); an NPC no guide visits gets forever-db's spawn only when exactly
 //     one zone map holds every spawn (a map rectangle overlaps its
 //     neighbours: Auberdine sits inside Felwood's rectangle too, so the
-//     smallest one isn't the zone), or `instance` (the Map id) when its spawns
+//     smallest one isn't the zone), or, of several, the one whose explored
+//     areas (the client's WorldMapOverlay hit rects) hold it, or `instance` (the Map id) when its spawns
 //     are in a dungeon; otherwise nothing;
 //   - dungeon entrances: Polestar's curated data/codex/entrances.json (each
 //     with its own source), keys and attunements from data/codex/attunements.json;
 //   - flight paths: TravelData.lua's taxi nodes on the entrance's map, the
 //     nearest to the entrance for each side (straight line on the map).
 
-function places(ps, ref, geo, zones, travel, guides) {
+function places(ps, ref, geo, zones, travel, guides, overlays) {
 	const db = path.join(ps, 'forever-db');
 	const spawns = { npc: new Map(), object: new Map() };
 	for (const s of jsonl(path.join(db, 'data', 'spawn.jsonl'))) {
@@ -172,6 +209,16 @@ function places(ps, ref, geo, zones, travel, guides) {
 	}
 	const continents = new Set([...geo.live.frames.values()].map((b) => b.c));
 	const named = (m) => zones[String(m)] && zones[String(m)].name;
+	// A continent's frame holds every zone on it, and zone rectangles overlap their neighbours (#708: Bullets
+	// Bigblast's one spawn hit Swamp of Sorrows and Eastern Kingdoms, Rizzle Brassbolts' Thousand Needles and
+	// Tanaris, so neither had a place). The client's explored areas decide: a zone whose WorldMapOverlay hit rect
+	// (an area discovery reveals on that zone's map) holds the point is where it stands; a continent has none.
+	const inOverlay = (z) => (overlays.rects.get(Number(z.map)) || []).some(([x0, x1, y0, y1]) => x0 <= z.x && z.x <= x1 && y0 <= z.y && z.y <= y1);
+	const zoneOf = (hits) => {
+		const zones = hits.filter((z) => !overlays.wide.has(Number(z.map)));
+		const shown = zones.filter(inOverlay);
+		return shown.length === 1 ? shown : zones;
+	};
 	const used = new Set();
 	// Guide points, counted per NPC: the point the guides use most.
 	const seen = { npc: new Map(), object: new Map() };
@@ -208,7 +255,7 @@ function places(ps, ref, geo, zones, travel, guides) {
 		}
 		let only = null;
 		for (const sp of sorted) {
-			const hits = geo.containing(sp.map, sp.x, sp.y, 'l').filter((z) => named(z.map));
+			const hits = zoneOf(geo.containing(sp.map, sp.x, sp.y, 'l').filter((z) => named(z.map)));
 			if (hits.length !== 1 || (only && only.map !== hits[0].map)) return null;
 			only = only || hits[0];
 		}
@@ -257,7 +304,7 @@ function places(ps, ref, geo, zones, travel, guides) {
 	}
 	for (const e of Object.values(entrances)) if (keys[e.key]) e.keys = keys[e.key];
 	return {
-		about: 'Quest givers and enders ([uiMap, x, y, spawns when more than one], from the guides first, else an unambiguous spawn; or {instance: Map id}), dungeon entrances by instance Map id (Polestar data/codex, each with its source), keys and attunements, the nearest flight path of each side on an entrance\'s map.',
+		about: 'Quest givers and enders ([uiMap, x, y, spawns when more than one], from the guides first, else an unambiguous spawn: one zone map holds it, or the one zone whose explored areas (the client WorldMapOverlay) hold it; or {instance: Map id}), dungeon entrances by instance Map id (Polestar data/codex, each with its source), keys and attunements, the nearest flight path of each side on an entrance\'s map.',
 		zones: Object.fromEntries([...used].sort((a, b) => a - b).map((m) => [m, named(m)])),
 		npc: clean(npc),
 		object: clean(object),
@@ -583,7 +630,7 @@ function main() {
 			routes,
 			turnins,
 			side_guides: sideTitles,
-			places: places(ps, ref, geo, zones, travel, guides),
+			places: places(ps, ref, geo, zones, travel, guides, await overlayRects()),
 			trips: buildTrips({ ps, travel, params, frames: ref.forever, outDir: path.join(HERE, '..', '..', 'data') }),
 		};
 		// One key per line (indent 1, like data/dungeons/wings.json): git merges two PRs that touch

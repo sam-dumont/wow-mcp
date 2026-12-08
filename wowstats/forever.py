@@ -200,6 +200,24 @@ def ui_map(map_id) -> str | None:
         return None
 
 
+def ui_map_id(name: str | None) -> int | None:
+    """A zone map's UiMap id by its name (the records' zone), or None."""
+    if not name:
+        return None
+    by = {v: int(k) for k, v in sorted((data().get("ui_maps") or {}).items(), key=lambda kv: -int(kv[0]))}
+    return by.get(name) or by.get(name.removeprefix("The ")) or by.get("The " + name)
+
+
+CONTINENTS = {"1414": "Kalimdor", "1415": "Eastern Kingdoms"}
+
+
+def continent(map_id) -> str | None:
+    """The continent a zone map is on, by name (the client's UiMap parents, forever-reference `ui_continents`);
+    None when the zone is on none (Zephras Isle) or isn't known."""
+    c = (data().get("ui_continents") or {}).get(str(map_id)) if map_id else None
+    return (ui_map(c) or CONTINENTS.get(str(c))) if c else None
+
+
 def faction(faction_id) -> dict | None:
     """{name, side?} for a reputation's Faction id (the client's table; no
     `side`: neutral), or None when the table doesn't have it."""
@@ -354,6 +372,15 @@ def npc_name(npc_id) -> str | None:
             _npcs = {int(d["id"][4:]): d["title"] for d in docs
                      if d.get("kind") == "npc" and d.get("title") and d.get("id", "")[4:].isdigit()}
     return _npcs.get(nid)
+
+
+def npc_id(name: str | None) -> int | None:
+    """The creature id of an NPC name, when exactly one creature carries it (Annora: 11073); None else."""
+    if not name:
+        return None
+    npc_name(0)
+    hits = [k for k, v in (_npcs or {}).items() if v == name]
+    return hits[0] if len(hits) == 1 else None
 
 
 _ranks: dict[int, tuple[str, str]] | None = None
