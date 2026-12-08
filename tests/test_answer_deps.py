@@ -154,3 +154,22 @@ def test_a_call_during_the_person_s_rebuild_is_served_the_answer_it_replaces(per
     person.prebuilt.answers = None  # no set to fall back on: the wait (the first build)
     with pytest.raises(tools.AnswerBuildingError):
         person.read_mcp(CTX, tool, {"char": A})
+
+
+def test_the_compiled_views_cache_is_no_answer_s_input(tmp_path, monkeypatch):
+    """The views cache is named by what the compile reads: written after the
+    first build (store_views), it must not make that build's answers stale."""
+    from wowstats.analysis import semantic
+
+    kept = tmp_path / "state" / "cache" / "views-x.json"
+    monkeypatch.setattr(semantic, "views_kept", lambda sig: kept)
+    monkeypatch.setattr(semantic, "_compile_views", lambda sig: (("v", "select 1"),))
+    monkeypatch.setattr(semantic, "_SEEN", {})
+    answerdeps.add_root(str(tmp_path / "state"))
+    for _ in range(2):  # compiled (no file yet), then read from the file
+        with answerdeps.capturing() as got:
+            assert semantic._view_sql(("views-cache-test", str(tmp_path))) == (("v", "select 1"),)
+        semantic._view_sql.cache_clear()
+        assert got == {}, got
+        semantic.store_views()
+    assert kept.is_file()
