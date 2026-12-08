@@ -1707,16 +1707,18 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
         # planner, in the same mode as gear without options.
         from .plantools import t_gear_options
 
-        out = t_gear_options(ctx, {**args, "mode": mode, "mode_from": mode_from, "pvp": pvp, "pvp_from": pvp_from})
-        # What is on sale, from the same answer as gear without options:
-        # "which upgrade is on sale" asked with options found none (MCP eval
-        # ah_upgrade, 2026-11-24: buy_now and auction_house were missing).
+        # The answer without options, joined in per slot (standing, BiS, best items; #709) with what is on
+        # sale ("which upgrade is on sale" asked with options found none: MCP eval ah_upgrade, 2026-11-24).
+        base = {k: v for k, v in args.items() if k not in ("options", "export", "setup", "slot", "item")}
         try:
-            plain = t_gear(ctx, {**{k: v for k, v in args.items() if k not in ("options", "export", "setup")},
-                                 "mode": mode, "pvp": pvp, "limit": 1})
+            plain = t_gear(ctx, {**base, "mode": mode, "pvp": pvp, "limit": 1})
+            # The standings in the mode the options score in: levelling weights below 60 whatever was asked.
+            if (sel := gearmod.mode_at_level(mode, plain.get("level"))) != gearmod.mode_key(mode):
+                plain = t_gear(ctx, {**base, "mode": sel, "pvp": pvp, "limit": 1})
         except ToolError:
             plain = {}
-        return {**out, "buy_now": plain.get("buy_now"), "auction_house": plain.get("auction_house")}
+        return t_gear_options(ctx, {**args, "mode": mode, "mode_from": mode_from, "pvp": pvp, "pvp_from": pvp_from},
+                              plain=plain)
     g = _gear_inputs(ctx, char)
     if g["early"]:
         return g["early"]
@@ -2270,10 +2272,17 @@ TOOLS: tuple[Tool, ...] = (
          "or soon, ranked, each with when it opens apart from when players usually go (`levels`): one more run "
          "now (time, XP, share of the level, XP/h against the recent XP rate, quests to "
          "pick up, kill XP), gear per clear; for ones it "
-         "did, looping it (gold/h, runs for the mount).",
+         "did, looping it (gold/h, runs for the mount). `sort` gear ranks by the gear it holds for the "
+         "character; `dungeon` keeps one, with all its loot.",
          schema({"char": CHAR, "since": SINCE, "until": UNTIL, "limit": lim(20),
                  "options": {"type": "boolean",
-                             "description": "The dungeons worth running now, ranked, instead of past runs."}}),
+                             "description": "The dungeons worth running now, ranked, instead of past runs."},
+                 "dungeon": {"type": "string",
+                             "description": "With options: only this dungeon (part of its name), with all its "
+                                            "items and quest rewards."},
+                 "sort": {"type": "string", "enum": ["rank", "gear"],
+                          "description": "With options: rank (the planner's order, default) or gear (the most "
+                                         "expected gear per clear for the character first)."}}),
          t_dungeons),
     Tool("players", "People met",
          "Other players the character keeps running into, one row a person whatever named them: days seen, days "
@@ -2325,7 +2334,9 @@ TOOLS: tuple[Tool, ...] = (
          "(BiS or % of BiS, against `standing_against`), the best item now and within 3 levels, gain and source; "
          "then the upgrades, "
          "held or in this zone first. Say each `line` as is. `spec`: another spec; `mode`: lvl, pvp or pve. "
-         "`options`: all ways to upgrade. `export`: the weights as text for the Forever Leveling BiS addon.",
+         "`options`: every slot with its standing, BiS and all ways to an upgrade (quest, drop, craft, Favor "
+         "pattern, auction house) in one call; `slot` and `item` narrow it. `export`: the weights as text for the "
+         "Forever Leveling BiS addon.",
          schema({"char": CHAR, "alt": ALT,
                  "spec": {"type": "string", "description": "A spec of the class, e.g. shadow, holy."},
                  "mode": {"type": "string", "enum": ["lvl", "pvp", "pve"],
@@ -2336,8 +2347,12 @@ TOOLS: tuple[Tool, ...] = (
                          "description": "Count PvP rewards (honor rank and battleground reputation gear) as "
                                         "sources. Default: the toggle on the gear page, else off. Always on with "
                                         "mode pvp, where that gear is easy (it comes from playing PvP)."},
-                 "limit": {**lim(10, 40), "description": "How many upgrades (with options: slots, 8 by default, "
-                                                         "20 at most)."},
+                 "limit": {**lim(10, 40), "description": "How many upgrades (with options: slots, every slot "
+                                                         "by default)."},
+                 "slot": {"type": "string", "description": "With options: only this slot (part of its name, e.g. "
+                                                          "chest, finger)."},
+                 "item": {"type": "string", "description": "With options: only the slots and ways that name this "
+                                                          "item (part of its name, or its id)."},
                  "export": {"type": "string", "enum": ["pawn", "flb"],
                             "description": "Instead of the advice, the spec and mode's weights as text to paste "
                                            "into the Forever Leveling BiS addon (/bis, Stat weights, Import): "

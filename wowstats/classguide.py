@@ -406,6 +406,14 @@ def picks(cls: str) -> list[dict]:
     return out
 
 
+def talent_path(cls: str, lo: int, hi: int, ranks: dict[str, int] | None = None) -> list[dict]:
+    """The class path's picks from level `lo` to `hi`, one a point (#715: the
+    path to a target level in one answer). With the character's ranks known,
+    each says whether it has that rank already (`have`)."""
+    out = [p for p in picks(cls) if lo <= p["level"] <= hi]
+    return out if ranks is None else [{**p, "have": ranks.get(p["talent"], 0) >= p["rank"]} for p in out]
+
+
 def next_talents(cls: str, level: int, ranks: dict[str, int] | None = None, n: int = 3) -> list[dict]:
     """The next points to spend: with the character's ranks known, the path's
     picks it hasn't taken yet that its level allows ("now") and then the
@@ -521,10 +529,11 @@ def _cite(s: dict) -> dict:
 
 
 def guide(cls, level: int, race=None, faction=None, tal: dict | None = None, book: dict | None = None,
-          prices: dict[int, tuple] | None = None) -> dict:
+          prices: dict[int, tuple] | None = None, to_level: int | None = None) -> dict:
     """The MCP's class guide: the class's plan at this level (bracket), the
     next bracket, what to train and where, the next talent points, and every
-    statement of the class with its source; contradictions stay explicit."""
+    statement of the class with its source; contradictions stay explicit.
+    `to_level` adds the talent path from the level to it (talent_path)."""
     c = token(cls)
     if not c:
         raise ValueError(f"unknown class {cls!r}: one of {', '.join(x.title() for x in CLASSES)}")
@@ -556,6 +565,8 @@ def guide(cls, level: int, race=None, faction=None, tal: dict | None = None, boo
         # The KB's consensus path is a reference (what the guides take), not the
         # points to spend: the legal ones are wowstats.talentgen.legal_space's.
         "reference_talents": next_talents(c, level, ranks, 6),
+        **({"talent_path": {"levels": [level, top], "picks": talent_path(c, level, top, ranks)}}
+           if to_level and (top := max(level, min(MAX_LEVEL, int(to_level)))) else {}),
         "reference_label": REFERENCE_LABEL,
         "reference_guides": reference_guides(c),
         "talents_from": _talents_from(tal) if ranks is not None else "the class path (no talents from Battle.net "

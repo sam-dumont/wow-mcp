@@ -75,6 +75,11 @@ def _no_class(char: str | None) -> dict:
             "unlock": "Log in once with Polestar on, then log out; or ask again with `class`."}
 
 
+# What class_guide with to_level answers: the talent path and its sources.
+PATH_KEEP = ("class", "level", "race", "faction", "spec", "talent_path_source", "talent_path", "reference_label",
+             "reference_guides", "talents_from", "respec", "talents", "contradictions", "kb", "note")
+
+
 def t_class_guide(ctx: T.Ctx, args: dict) -> dict:
     from wowstats import classguide
 
@@ -96,12 +101,29 @@ def t_class_guide(ctx: T.Ctx, args: dict) -> dict:
         # its side still says which trainers it can reach.
         who = {"faction": who.get("faction")} if who.get("faction") else {}
     level = T.opt_num(args.get("level")) or who.get("level") or 1
+    to_level = T.opt_num(args.get("to_level"))
+    if to_level is not None and int(to_level) < int(level):
+        raise T.ToolError(f"to_level ({int(to_level)}) is below the level asked ({int(level)})")
     own = bool(who.get("class")) and int(level) == int(who.get("level") or 0)
     try:
         g = classguide.guide(asked, int(level), who.get("race"), who.get("faction"), who.get("talents"),
-                             _spellbook(ctx, char) if own else None, _prices(ctx, char) if own else None)
+                             _spellbook(ctx, char) if own else None, _prices(ctx, char) if own else None,
+                             to_level=int(to_level) if to_level is not None else None)
     except ValueError as e:
         raise T.ToolError(str(e)) from None
+    if to_level is not None:
+        # The talent path over a range (#715): the path and what says why, not the brackets' advice (one a
+        # level, as class_guide without to_level gives it), so the whole path stays under the cap.
+        g = {k: g[k] for k in PATH_KEEP if k in g}
+        g["talents"] = [s for s in g.get("talents") or [] if not isinstance(s, dict) or not s.get("levels")
+                        or (s["levels"][0] <= int(to_level) and s["levels"][-1] >= int(level))]
+        g["contradictions"] = [s for s in g.get("contradictions") or [] if s.get("topic") in (None, "talents")
+                               and (not s.get("levels") or (s["levels"][0] <= int(to_level)
+                                                            and s["levels"][-1] >= int(level)))]
+        g["note"] = ("talent_path: the class path's picks from the level to to_level, one a point, `have` when the "
+                     "character's talents are known. The trainer spells and each bracket's advice: class_guide "
+                     "without to_level. " + g.get("note", ""))
+        return {"char": char if who.get("class") else None, **g}
     # The next bracket repeats what still holds from this one: say so instead
     # of sending it twice (the answer stays under tools.KB_CHARS).
     now, nxt = g.get("now") or {}, g.get("next") or {}
@@ -360,12 +382,16 @@ CLASS_TOOLS = (
            "How to level the character's class at its level on Forever: spec, talent picks (reference: guide "
            "consensus), trainer spells to buy now and next, priced, and where, stats, solo "
            "play, dungeon role, class quests, mistakes, the respec moment. Each statement sourced (date, "
-           "confidence, scope); contradictions listed. `class` and `level` ask about another.",
+           "confidence, scope); contradictions listed. `class` and `level` ask about another; `to_level`: the "
+           "talent path from the level to it instead, one pick a point (talent_path).",
            T.schema({"char": CHAR,
                      "class": {"type": "string", "description": "A class to ask about instead of the character's, "
                                                                 "e.g. mage."},
                      "level": {"type": "integer", "minimum": 1, "maximum": 60,
-                               "description": "The level to ask about. Default: the character's."}}),
+                               "description": "The level to ask about. Default: the character's."},
+                     "to_level": {"type": "integer", "minimum": 1, "maximum": 60,
+                                  "description": "A target level: the talent path from the level to it in one "
+                                                 "answer, e.g. 60."}}),
            t_class_guide),
     T.Tool("class_meta", "State of the meta",
            "How close am I to the meta? The Forever meta for the character's class and spec (specs, build, "
