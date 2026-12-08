@@ -123512,6 +123512,13 @@
    4,
    "Badlands"
   ],
+  "2752": [
+   "Rumbler",
+   45,
+   45,
+   4,
+   null
+  ],
   "2754": [
    "Anathemus",
    45,
@@ -127649,6 +127656,13 @@
    1,
    null
   ],
+  "8908": [
+   "Molten War Golem",
+   55,
+   56,
+   1,
+   null
+  ],
   "8910": [
    "Blazing Fireguard",
    52,
@@ -128617,6 +128631,13 @@
   ],
   "10470": [
    "Scholomance Neophyte",
+   57,
+   58,
+   1,
+   null
+  ],
+  "10476": [
+   "Scholomance Necrolyte",
    57,
    58,
    1,
