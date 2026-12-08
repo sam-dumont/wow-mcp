@@ -463,6 +463,7 @@ def test_a_kept_analysis_written_leaves_the_facts_served_and_carried(built, monk
     worked out (their own time); any other trigger of the builder works them
     out again (the delta review: a day roll carried them under a new time);
     a gear choice makes them stale."""
+
     from pathlib import Path
 
     from wowstats import gearmode
@@ -472,7 +473,14 @@ def test_a_kept_analysis_written_leaves_the_facts_served_and_carried(built, monk
     build_whole(app)
     key = prebuilt.facts_key(D.CHAR)
     before = prebuilt.facts(app.analysis_env, D.CHAR)
-    kept = Path(app.analysis_env["ANALYSIS_STATE_DIR"]) / "chars" / D.CHAR / "analysis.json"
+    from wowstats import analysis
+
+    # Where the set's answers read it (their recorded inputs): the module's
+    # cold App shares the event store and its caches, so that may be its folder.
+    name = analysis.char_dir(app.analysis_env, D.CHAR).name
+    read = sorted({t[5:] for d in app.prebuilt.deps.values() for t in d
+                   if t.startswith("file:") and t.endswith(f"/{name}/{analysis.STATE_FILE}")})
+    kept = Path(read[0]) if read else analysis.char_dir(app.analysis_env, D.CHAR) / analysis.STATE_FILE
     kept.parent.mkdir(parents=True, exist_ok=True)
     kept.write_text(json.dumps({"char": D.CHAR, "findings": {}, "written": time.time()}))
     assert app.prebuilt.why_not(None) == "changed"  # the answers that show findings wait for the rebuild
@@ -486,15 +494,14 @@ def test_a_kept_analysis_written_leaves_the_facts_served_and_carried(built, monk
     assert app.prebuilt.answers[key]["generated_at"] == made_at  # when it was worked out, not carried
 
     # Every trigger of the builder's own list, a new one included, works the
-    # facts out again, but a state file written (prebuilt.FACTS_CARRIED_ON).
+    # facts out again, but a state file written (Prebuilt.carries; an upload
+    # this process took carries too, tests/test_answer_deps.py).
     p = app.prebuilt
-    for trigger in p.due(time.time(), p.mark, p.gen, p.inputs, p.hide):
-        p.build = prebuilt.Build(p.stamp, "changed", trigger)
-        try:
-            assert (p.carried(key) is not None) == (trigger in prebuilt.FACTS_CARRIED_ON), trigger
-        finally:
-            p.build = None
-    assert prebuilt.FACTS_CARRIED_ON.issubset(p.due(time.time(), p.mark, p.gen, p.inputs, p.hide))
+    triggers = p.due(time.time(), p.mark, p.gen, p.inputs, p.hide)
+    assert "changed" in triggers
+    for trigger in triggers:
+        alone = {r: r == trigger for r in triggers}
+        assert p.carries(trigger, alone, p.mark, p.gen, p.hide) == (trigger == "changed"), trigger
     with monkeypatch.context() as mp:  # the day moved: "new data" with the same events
         mp.setattr(p, "due", lambda *a: {"new data": True})
         assert build_whole(app) == "new data"

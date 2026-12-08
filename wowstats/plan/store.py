@@ -40,14 +40,20 @@ def path(env: dict) -> Path | None:
 
 
 def load(env: dict) -> dict:
+    """The kept plans. Its "plans" records, per character, what an answer
+    being prepared read of it (wowstats.answerdeps.Plans): a plan for one
+    character makes only the answers that read that character's stale."""
+    from wowstats import answerdeps
+
     p = path(env)
     if p is None:
         return {"schema": SCHEMA, "plans": {}}
-    with contextlib.suppress(OSError, ValueError):
+    with contextlib.suppress(OSError, ValueError), answerdeps.quiet():
         s = json.loads(p.read_text(encoding="utf-8"))
         if isinstance(s, dict) and s.get("schema") == SCHEMA:
-            return s
-    return {"schema": SCHEMA, "plans": {}}
+            plans = s.get("plans")
+            return {**s, "plans": answerdeps.Plans(str(p), plans if isinstance(plans, dict) else {})}
+    return {"schema": SCHEMA, "plans": answerdeps.Plans(str(p), {})}
 
 
 def _save(env: dict, s: dict) -> None:

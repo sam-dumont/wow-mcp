@@ -20,6 +20,7 @@ from datetime import UTC, datetime, timedelta
 from wowstats import (
     ahshared,
     ahsource,
+    answerdeps,
     classguide,
     classmeta,
     coverage,
@@ -513,7 +514,7 @@ class Views:
         snapshots it read: a hit says the data it was built from (`as_of`,
         wowstats.eventcache.computed), not the data of the moment."""
         hit = cache.get(char)
-        if hit and time.time() - hit[0] < 60:
+        if hit and time.time() - hit[0] < 60 and answerdeps.holds(getattr(hit[2], "deps", None)):
             eventcache.replay(hit[2])
             return hit[1]
         out, seen = eventcache.computed(fn)
@@ -1290,7 +1291,7 @@ class Views:
         if hold is None:
             built = self._built_gear
             hit = built[1].get(char) if built and built[0] == generation_of(self.store) else None
-            if hit is None:
+            if hit is None or not answerdeps.holds(getattr(hit[1], "deps", None)):
                 return self._gear_inputs(char)
             eventcache.replay(hit[1])
             gi = hit[0]
@@ -1298,7 +1299,7 @@ class Views:
                 return gi
             return {**gi, "weights": self.settings.weights.get(char), "pvp": gearmode.pvp(self.settings.state, char)}
         hit = hold["gear"].get(char)
-        if hit is None:
+        if hit is None or not answerdeps.holds(getattr(hit[1], "deps", None)):
             hit = hold["gear"][char] = eventcache.computed(lambda: self._gear_inputs(char))
             return hit[0]
         eventcache.replay(hit[1])

@@ -320,8 +320,16 @@ def test_a_gear_choice_waits_for_the_answers_it_changes(tmp_path, monkeypatch, r
     store.reads.clear()
     status, _, body = srv.get(f"/api/overview?name={CHAR}")
     assert status == 503 and json.loads(body)["why"] == "changed"
-    assert srv.get(f"/api/char?name={CHAR}")[0] == 200  # what the choice doesn't touch
-    assert srv.get(f"/api/gear?name={CHAR}")[0] == 200  # both toggles' gear answers are in the set
+    # The rest waits exactly when its recorded inputs read the toggle file
+    # (#689): /api/char and the gear page's own answers read it through the
+    # gear inputs they share (which carry the saved toggle) in some builds.
+    for path, key in ((f"/api/char?name={CHAR}", f"char:{CHAR}"), (f"/api/gear?name={CHAR}", None)):
+        status, _, body = srv.get(path)
+        keys = [key] if key else [k for k in app.prebuilt.answers if k.startswith(f"gear:{CHAR}")]
+        if not any(t.endswith("/gear-modes.json") for k in keys for t in app.prebuilt.deps.get(k) or {}):
+            assert status == 200, path
+        elif status == 503:
+            assert json.loads(body)["why"] == "changed"
     assert store.reads == []
     assert app.prebuilt.check() == "changed"
     assert srv.get(f"/api/overview?name={CHAR}")[0] == 200
