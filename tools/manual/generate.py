@@ -474,6 +474,7 @@ ENDPOINTS = [
          (["/", "/zogzog/", "/help/"], "public",
           "the public site, the sealed friends' site (`ZOGZOG_PATH`) and the help page (with `HELP_KEY_FILE`)"),
          (["/healthz"], "public", "health check"),
+         (["/readyz"], "public", "readiness: `503` while it holds no build (every page would be a 404)"),
          (["/js/script.js", "/api/event"], "public",
           "only with `PLAUSIBLE_DOMAIN`: route these two to your Plausible, nothing else (on the full view's name "
           "too, ahead of its login, when the ui has `PLAUSIBLE_DOMAIN`)"),
