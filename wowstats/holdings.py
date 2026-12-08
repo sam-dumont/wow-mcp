@@ -7,7 +7,8 @@ for my mount" and "what do my mats cover", because nothing valued the bags.
 
 Per item: the count, what a vendor pays (the client's SellPrice), what the
 auction house would pay net of its cut and deposit (crafting.sale_value: the
-median of the house's daily prices), and which of the two the line uses. Each
+median of the house's daily prices), and which of the two the line uses: the house's for the units its
+depth takes (crafting.ah_room, as crafting.resale sells), a vendor's for the rest, said as a thin market. Each
 item goes in one group: `sell`, `material` (a reagent of a profession the
 character has), `upgrade` (gear the advice would equip) or `keep` (quest
 items, the hearthstone, what nobody buys).
@@ -72,7 +73,7 @@ def unit_values(item_id: int, who: crafting.Who, card: dict | None = None) -> di
     sale = None if card.get("b") in ("Binds when picked up", "Quest Item") or card.get("q") == 0 \
         else crafting.sale_value(item_id, who)
     return {"vendor": vendor, "ah": sale["proceeds_copper"] if sale else None,
-            "ah_room": sale["ah_room"] if sale else None,
+            "ah_room": sale["ah_room"] if sale else None, "listed": crafting.listed_of(item_id, who) if sale else None,
             "price_days": sale.get("median_days") if sale else None}
 
 
@@ -95,10 +96,14 @@ def held_value(held: dict | None, who: crafting.Who, cards=None, upgrades=()) ->
         card = _card(cards, iid)
         u = unit_values(iid, who, card)
         ah_ok = u["ah"] is not None and u["ah"] > u["vendor"]
-        unit = u["ah"] if ah_ok else u["vendor"]
+        # The house's price holds for the units its depth takes, the room crafting.resale sells into (30% of
+        # what the newest scan listed, 10 at most: crafting.ah_room); the rest is valued at the vendor's price.
+        # Without it 1,744 Silk Cloth were worth 157g off a scan with 2 listed (#655).
+        ah_units = min(n, u["ah_room"] or 0) if ah_ok else 0
+        unit = u["ah"] if ah_units else u["vendor"]
         # Keep: quest items, the hearthstone, and what the item table says no vendor buys with no house price
         # (keys, scrips). Without the table (no card) a missing price is unknown, listed in `unpriced`.
-        if card.get("b") == "Quest Item" or iid == HEARTHSTONE or (card and not unit):
+        if card.get("b") == "Quest Item" or iid == HEARTHSTONE or (card and not unit and not ah_ok):
             group = "keep"
         elif iid in ups:
             group = "upgrade"
@@ -108,17 +113,25 @@ def held_value(held: dict | None, who: crafting.Who, cards=None, upgrades=()) ->
             group = "sell"
         line = {"item_id": iid, "item": r["name"] or forever.item_name(iid) or f"item {iid}", "count": n,
                 "in_bags": r["bags"], "in_bank": r["bank"], "group": group,
-                "unit_copper": unit or None, "price_from": ("ah" if ah_ok else "vendor") if unit else None,
-                "copper": unit * n}
+                "unit_copper": unit or None,
+                "price_from": ("ah" if ah_units == n else "ah+vendor" if ah_units else "vendor") if unit else None,
+                "copper": ah_units * (u["ah"] or 0) + (n - ah_units) * u["vendor"]}
         if ah_ok:
             line["vendor_copper"] = u["vendor"]
-            if u["ah_room"] and n > u["ah_room"]:
-                # Crafter's Journal lists at most ~30% of what is up (crafting.ah_room): the rest sells slower.
-                line["ah_room"] = u["ah_room"]
+            line["ah_copper"] = ah_units * u["ah"]
+            if ah_units < n:
+                listed = u["listed"]
+                line["thin_market"] = {
+                    "listed": listed, "ah_units": ah_units, "ah_unit_copper": u["ah"],
+                    "say": (f"thin market: the house listed {listed} on its newest scan, so {ah_units} valued at "
+                            f"its price and {n - ah_units} at a vendor's" if listed is not None else
+                            f"the newest scan didn't count the listings: {ah_units} valued at the house's price, "
+                            f"{n - ah_units} at a vendor's")}
         if group == "material":
             line["for"] = [crafting.NAMES.get(ln, str(ln)) for ln in mats[iid]]
         totals[group] += line["copper"]
-        if not unit and group != "keep":
+        if group != "keep" and (not unit and not ah_ok or ah_units < n and not u["vendor"]):
+            # No price at all, or the units past the house's depth have no vendor price to fall back on.
             unpriced.append(line["item"])
         lines.append(line)
     lines.sort(key=lambda x: (-x["copper"], x["item"]))
@@ -143,7 +156,8 @@ def sell_block(v: dict, gold) -> dict:
     out = {"sell_now": gold(v["copper"]["sell"]), "sell_now_copper": v["copper"]["sell"],
            "materials": gold(v["copper"]["material"]), "materials_copper": v["copper"]["material"],
            "top": [{k: x[k] for k in ("item", "item_id", "count", "copper", "price_from", "in_bank")
-                    } | ({"ah_room": x["ah_room"]} if x.get("ah_room") else {}) for x in sell[:TOP]],
+                    } | ({"thin_market": x["thin_market"]["say"]} if x.get("thin_market") else {})
+                   for x in sell[:TOP]],
            "items_to_sell": len(sell), "counts_known": v["counts_known"],
            "unpriced": [x["item"] for x in sell if not x["unit_copper"]][:TOP] or None,
            "bags_at": v["bags_at"], "bank_at": v["bank_at"]}
@@ -158,7 +172,7 @@ def sell_option(v: dict) -> dict | None:
     sell = [x for x in v["lines"] if x["group"] == "sell"]
     if not v["copper"]["sell"]:
         return None
-    ah = sum(x["copper"] for x in sell if x["price_from"] == "ah")
+    ah = sum(x.get("ah_copper") or 0 for x in sell)
     return {"what": "sell what you hold in your bags and bank", "copper_now": v["copper"]["sell"],
             "items": [x["item"] for x in sell[:3]],
             "from": f"your bags and bank: {ahsource_words(ah, v['copper']['sell'])}"}

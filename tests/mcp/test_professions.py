@@ -222,3 +222,25 @@ def test_each_trainer_rank_says_what_it_asks_first(ctx):
     for r in ranks:
         t = tiers[r["rank"]]
         assert r.get("need_skill") == t.get("need_skill") and r.get("need_level") == t.get("need_level"), r
+
+
+def test_a_maxed_crafter_sees_crafts_up_to_60_and_when_they_are_worn(monkeypatch):
+    """#664: at skill 300 the professions view asks the advice for crafts up to level 60, not level + 3, and a
+    craft past the window says the level it is worn at; below 300 the window stays the advice's."""
+    from wowstats.mcp import proftools
+
+    seen = []
+
+    def advise(ref, sheet, **kw):
+        seen.append(kw.get("craft_until"))
+        return {"upgrades_all": [{"item_id": 1, "name": "Blackfury", "slot_name": "Main hand", "level": 60,
+                                  "gain": 9, "late": True,
+                                  "sources": [{"kind": "craft", "profession": "Blacksmithing", "skill": 300,
+                                               "plan": {"line": "x", "action": "y"}}]}]}
+    monkeypatch.setattr(proftools.gearmod, "advise", advise)
+    monkeypatch.setattr(proftools.gearmod, "reference", lambda: None)
+    g = {"sheet": {}, "level": 53, "zone": None, "done": None, "weights": None, "held": None, "market": None}
+    got = proftools._crafted_gear(None, "Hesta", g, 164, 300, 300)
+    assert seen == [60] and got[0]["wear_at_level"] == 60
+    proftools._crafted_gear(None, "Hesta", g, 164, 265, 300)
+    assert seen[-1] is None

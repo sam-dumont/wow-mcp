@@ -44,6 +44,8 @@ guide and don't write SQL for it.
      known recipe that still levels on them (`best_use`, crafts the stack makes), and for Enchanting the held
      greens and blues with what they disenchant into (`mostly`, `sometimes`) against what they sell for. Say
      its `note` when the bank is old or unseen.
+   - `favor_buy` (Merchant's Favor): quote its `lines` with what each has no price for, `gold_per_favor`,
+     `crate`, and `standing.path`, the way to the camp's standing (from 0 when it isn't recorded).
    - `trainer_ranks`: the next rank to train, its cost and the trainers (with their `wowhead` links).
    - `crafted_gear`: the gear the skill opens, best gain first, craft or buy.
 3. For resale, profitable skill-ups or recovering material costs, call `professions` with
