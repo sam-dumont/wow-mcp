@@ -16,8 +16,10 @@ spawns, GPL-2.0, used as facts); nothing here comes from a website.
   `level` goal; its price is the step note's own ("for 50s (Classic's
   price; Forever's is not in the data)"), kept with that scope. A rank whose
   guide has no train goal (Artisan Enchanting: its trainer is inside
-  Uldaman, with no spawn in the data) is left out: the server then says the
-  location isn't in our data.
+  Uldaman, with no spawn in the data) is left out: the server then takes the
+  knowledge base's rule (prof.artisan_trainers.crafting) and resolves the place
+  it names through the client's areas: the instance, its levels and its way in
+  (wowstats.trainers.where).
 - Riding: the addon's riding reminder (addon/Polestar/QoL/Riding.lua): the
   trainer of each race and the base cost of each tier.
 - Zone names: the guides' own names table (`["zone:1429"] = "Elwynn

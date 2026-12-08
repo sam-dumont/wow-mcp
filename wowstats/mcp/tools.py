@@ -654,11 +654,45 @@ def t_levels(ctx: Ctx, args: dict) -> dict:
     if routed := [lv for lv in done if lv["_vs_route"] is not None]:
         worst = max(routed, key=lambda lv: lv["_vs_route"])
         out["slowest_vs_route"] = {"level": worst["level"], "vs_route": f"{worst['_vs_route']:.1f}x"}
+    out.update(_over_pace(levels, sel, out["levels"]))
     if len(timed) < len(done):
         out["no_split"] = [lv["level"] for lv in done if lv["seconds"] is None]
     if not sel:
         out["note"] = "no level splits in that range (Polestar's XP splits feed wow-level)"
     return out
+
+
+def _over_pace(levels: list[dict], sel: list[dict], rows: list[dict]) -> dict:
+    """Each finished level against what the route expects of this player (#718): Polestar's planned time times
+    the player's own pace on the route (played over planned, a ratio of sums over every whole level with a plan,
+    vs_route's rule), and the selected levels ranked by the time over that. Raw time favours the long high
+    levels and a bare ratio the short low ones; the gap in time is where the hours went."""
+    whole = [lv for lv in levels if not lv["partial"] and lv["seconds"] and lv["_planned_s"]]
+    planned = sum(lv["_planned_s"] for lv in whole)
+    if len(whole) < 2 or not planned:
+        return {}  # one level is its own pace: nothing to stand out from
+    factor = sum(lv["seconds"] for lv in whole) / planned
+    mine = {lv["level"] for lv in whole}
+    ranked = []
+    for row, lv in zip(rows, sel, strict=True):
+        if lv["level"] not in mine or lv["partial"]:
+            continue
+        expected = round(lv["_planned_s"] * factor)
+        over = lv["seconds"] - expected
+        row["expected"], row["over_expected_s"] = dur(expected), over
+        ranked.append({"level": lv["level"], "over": ("+" if over >= 0 else "-") + dur(abs(over)),
+                       "over_s": over, "dur": lv["dur"], "expected": dur(expected)})
+    if not ranked:
+        return {}
+    ranked.sort(key=lambda r: -r["over_s"])
+    return {"your_pace": {"vs_route": f"{factor:.2f}x", "levels": len(whole)},
+            "over_your_pace": [r for r in ranked if r["over_s"] > 0][:3], "pace_rank_note": OVER_PACE_NOTE}
+
+
+OVER_PACE_NOTE = ("your_pace: your played time over Polestar's planned time across every finished level with a "
+                  "plan. expected: a level's planned time at that pace; over_expected_s: the time above it (negative: "
+                  "faster). over_your_pace: the levels that cost the most time over expected, biggest first: the "
+                  "slow levels to look into, whatever their length.")
 
 
 PACE_NOTE = ("dur and xp_per_hour are over all /played; leveling and xp_per_leveling_hour over leveling time only "
@@ -840,16 +874,28 @@ def t_zones(ctx: Ctx, args: dict) -> dict:
     start, end = time_range(args, None)
     limit = limit_arg(args, 15)
     m = metrics(ctx, char)
+    lo, hi = opt_num(args.get("from_level")), opt_num(args.get("to_level"))
+    if lo is not None and hi is not None and hi < lo:
+        raise ToolError(f"to_level ({int(hi)}) is below from_level ({int(lo)})")
+    by_level = lo is not None or hi is not None
     # Time per zone from the zone records (zone_s: stores.zone_time's rule),
     # the counts from the records in that zone, the XP from the XP bar's
-    # readings there.
-    rows = m.ask(metrics=ZONE_METRICS, group_by=["zone"], **local_range(start, end)) if m else []
+    # readings there. A level range (#718): the zone time cut at each ding
+    # (zone_level_s), the counts and XP of the records at those levels.
+    if not m:
+        rows = []
+    elif by_level:
+        rows = _zones_by_level(m, lo, hi, local_range(start, end))
+    else:
+        rows = m.ask(metrics=ZONE_METRICS, group_by=["zone"], **local_range(start, end))
     out = []
     for r in rows:
-        if not (r["zone_visits"] or r["xp_gained"] is not None or r["kill_records"] or r["quests_done"] or r["deaths"]):
+        if not (r["zone_visits"] or r["xp_gained"] is not None or r["kill_records"] or r["quests_done"] or r["deaths"]
+                or (by_level and r["zone_s"])):
             continue  # records of other kinds only: not a place the tool lists
         secs, xp = int(r["zone_s"] or 0), int(r["xp_gained"] or 0)
-        out.append({"zone": r["zone"] or "Unknown", "secs": secs, "visits": int(r["zone_visits"] or 0), "xp": xp,
+        out.append({"zone": r["zone"] or "Unknown", "secs": secs,
+                    "visits": None if by_level else int(r["zone_visits"] or 0), "xp": xp,
                     "kill_records": int(r["kill_records"] or 0), "paid_kills": int(r["paid_kills"] or 0),
                     "quests": int(r["quests_done"] or 0),
                     "deaths": int(r["deaths"] or 0), "dur": dur(secs),
@@ -859,7 +905,33 @@ def t_zones(ctx: Ctx, args: dict) -> dict:
         # Zones come from the Recorder's records: none ever sent, no count.
         return {"char": char, "zones": [], "zones_total": None,
                 "note": "unknown, not 0: the Recorder sent nothing for this character (coverage.recorder)"}
-    return {"char": char, "zones": out[:limit], "zones_total": len(out)}
+    res = {"char": char, "zones": out[:limit], "zones_total": len(out)}
+    if by_level:
+        res["levels"] = {"from": lo, "to": hi}
+        res["levels_note"] = ("The time at those levels only (a zone record over a ding counts on both sides); "
+                              "visits count zone records, which don't split by level: none here.")
+        if not out:
+            res["note"] = "no zone time at those levels"
+    return res
+
+
+def _zones_by_level(m: Metrics, lo, hi, window: dict) -> list[dict]:
+    """t_zones' rows at levels lo..hi: zone_levels' time and the records' counts and XP at those levels, joined
+    by zone, xp_per_zone_hour recomputed over that time (the layer's is over the whole zone_s)."""
+    where = [*([{"dimension": "level", "op": ">=", "value": int(lo)}] if lo is not None else []),
+             *([{"dimension": "level", "op": "<=", "value": int(hi)}] if hi is not None else [])]
+    counts = [x for x in ZONE_METRICS if x not in ("zone_s", "zone_visits", "xp_per_zone_hour")]
+    by_zone: dict = {}
+    for r in m.ask(metrics=["zone_level_s"], group_by=["zone"], where=where, **window):
+        by_zone.setdefault(r["zone"], {})["zone_s"] = r["zone_level_s"]
+    for r in m.ask(metrics=counts, group_by=["zone"], where=where, **window):
+        by_zone.setdefault(r["zone"], {}).update({k: r[k] for k in counts})
+    out = []
+    for zone, r in by_zone.items():
+        secs, xp = r.get("zone_s"), r.get("xp_gained")
+        out.append({"zone": zone, "zone_s": secs, "zone_visits": None, **{k: r.get(k) for k in counts},
+                    "xp_per_zone_hour": xp / secs * 3600 if xp and secs else None})
+    return out
 
 
 def _ms_iso(t: float | None) -> str | None:
@@ -2071,9 +2143,10 @@ def favor_plan(ctx: Ctx, char: str) -> dict | None:
 
 
 FAVOR_PLAN_NOTE = (" favor_plan: the Merchant's Favor patterns to buy for gear, one a slot, in order (code computed "
-                   "it): give its steps as they are, then gold_only (every crate bought on the auction house or "
-                   "from a vendor, its days the standing's) against free_route (the first crate, what is held, "
-                   "the rest gathered, time not measured); name what each line has no price for.")
+                   "it): open with its `model` line as is, give its steps as they are, then gold_only (every crate "
+                   "bought on the auction house or from a vendor; the standing is the writs') against free_route "
+                   "(the first crate, what is held, the rest gathered, time not measured); name what each line has "
+                   "no price for.")
 
 
 def t_next_moves(ctx: Ctx, args: dict) -> dict:
@@ -2242,7 +2315,9 @@ TOOLS: tuple[Tool, ...] = (
          schema({}), t_data_status),
     Tool("levels", "Time per level",
          "Time, XP, quests and kills per level from Polestar's XP splits, with median, fastest and slowest (raw "
-         "time; slowest_vs_route: the level furthest over Polestar's planned time), and the "
+         "time; slowest_vs_route: the level furthest over Polestar's planned time, as a ratio). over_your_pace: the "
+         "levels that cost the most time over what the route expects at your own pace (your_pace), biggest gap "
+         "first: the answer to \"which level was slow\". Each level's expected time, and the "
          "purse per level (gold: net, income, spent in copper, or why none). A level whose split is missing or "
          "partial is timed from the game's /played (`from`: altoholic). The current level is marked partial.",
          schema({"char": CHAR, "from_level": {"type": "integer", "minimum": 1, "maximum": 80,
@@ -2255,8 +2330,13 @@ TOOLS: tuple[Tool, ...] = (
          "session of the range (count, time, XP, deaths), not only the page; set since for a month or more.",
          schema({"char": CHAR, "since": SINCE, "until": UNTIL, "limit": lim(10, 50), "offset": OFFSET}), t_sessions),
     Tool("zones", "Time per zone",
-         "Time spent per zone with XP, XP/hour, kills, quests and deaths there, longest first.",
-         schema({"char": CHAR, "since": SINCE, "until": UNTIL, "limit": lim(15)}), t_zones),
+         "Time spent per zone with XP, XP/hour, kills, quests and deaths there, longest first. `from_level` and "
+         "`to_level`: only the time and records at those levels (\"zones for levels 20-30\" in one call).",
+         schema({"char": CHAR, "since": SINCE, "until": UNTIL, "limit": lim(15),
+                 "from_level": {"type": "integer", "minimum": 1, "maximum": 80,
+                                "description": "First level to include."},
+                 "to_level": {"type": "integer", "minimum": 1, "maximum": 80,
+                              "description": "Last level to include."}}), t_zones),
     Tool("guide_steps", "Guide steps",
          "Polestar guide progress: per guide steps done, time and skips; the slowest steps; skipped or jumped "
          "steps; the median step time. With a route reference, each guide's expected time. What was done: the "

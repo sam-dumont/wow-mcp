@@ -123,3 +123,70 @@ def not_class_trainers() -> frozenset[int]:
            for t in r.get("trainers") or [] if isinstance(t.get("npc"), int)}
     ids |= {t["npc"] for t in ((d.get("riding") or {}).get("trainers") or {}).values() if isinstance(t.get("npc"), int)}
     return frozenset(ids)
+
+
+def where(t: dict, faction: str | None, level: int | None, here: str | None, need_level: int | None = None) -> dict:
+    """A trainer with where it stands and how hard it is to reach, from data (#708, owner: "take into account
+    difficult to reach trainers like enchanters in Uldaman"): {name, npc_id, zone, x, y, continent, reach:
+    {hard, why: [...]}}. `t` is a trainers-reference row ({npc, name, map, x, y, side, zone}) or a
+    knowledge-base one ({name, where}: the place it names resolved through the client's areas, an instance with
+    its levels and way in). `here`: the continent the character is on (None: not known)."""
+    from wowstats.classguide import CAPITALS
+
+    letter = side(faction)
+    out = {"name": t.get("name"), "npc_id": t.get("npc") or forever.npc_id(t.get("name"))}
+    why: list[str] = []
+    hard = False
+    inst = None
+    if t.get("map"):
+        out.update(zone=t.get("zone") or forever.ui_map(t["map"]), x=t.get("x"), y=t.get("y"),
+                   continent=forever.continent(t["map"]))
+        owner = CAPITALS.get(t["map"])
+        if letter and owner and owner != letter:
+            hard = True
+            why.append(f"in {out['zone']}, the other side's capital")
+    elif t.get("where"):
+        aid = forever.area_id(t["where"])
+        a = forever.area(aid) or {}
+        out["zone"] = t["where"]
+        if a.get("instance"):
+            inst = a
+    if inst:
+        from wowstats.plan import dungeonview
+
+        hard = True
+        ent = dungeonview.entrance(dungeonview._places(), inst, faction) or {}
+        lo, hi = inst.get("levels") or [None, None]
+        out["inside"] = {"instance": inst["name"], "kind": inst["instance"], "levels": inst.get("levels"),
+                         "can_enter": inst.get("can_enter"),
+                         **({"entrance": {k: ent[k] for k in ("zone", "x", "y") if ent.get(k) is not None}}
+                            if ent else {})}
+        if ent.get("zone"):
+            out["continent"] = forever.continent(forever.ui_map_id(ent["zone"]))
+        lv = f"level {lo}-{hi}" if lo and hi else "its level unknown"
+        you = f"; you are {level}" if isinstance(level, int) else ""
+        why.append(f"inside {inst['name']} ({inst['instance']}, {lv}{you}): a run there, a group or a skip to "
+                   "reach the trainer" + (f"; its way in is in {ent['zone']}" if ent.get("zone") else ""))
+    if isinstance(level, int) and need_level and level < need_level:
+        hard = True
+        why.append(f"the rank asks level {need_level}; you are {level}")
+    if here and out.get("continent") and out["continent"] != here:
+        why.append(f"on {out['continent']}; you are on {here}")
+    if t.get("side") and letter and letter not in t["side"]:
+        hard = True
+        why.append("the other side's trainer")
+    out["reach"] = {"hard": hard, "why": why}
+    return out
+
+
+def pick(rows: list[dict]) -> tuple[dict | None, str | None]:
+    """The trainer to go to: the first that is easy to reach, on the character's continent first; with only
+    hard ones, the first of them and a line that says so plainly."""
+    easy = [r for r in rows if not r["reach"]["hard"]]
+    if easy:
+        same = [r for r in easy if not any(w.startswith("on ") for w in r["reach"]["why"])]
+        return (same or easy)[0], None
+    if not rows:
+        return None, None
+    r = rows[0]
+    return r, f"Only hard to reach: {r['name']} is {'; '.join(r['reach']['why'])}."

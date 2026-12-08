@@ -97,9 +97,18 @@ def in_log(rows: Iterable[dict], done: Iterable[int] = ()) -> set[int]:
             t = str(r.get("t") or r.get("_time") or "")
             if t > last.setdefault(q, {}).get(k, ""):
                 last[q][k] = t
-    gone = set(done)
+    # A quest that repeats (a Craftsman's Writ, every 12 hours) is done and in the log again once accepted
+    # after its own last hand-in (#708: a writ taken again never showed in the log).
+    gone = set(done) - _repeats()
     return {q for q, ks in last.items() if q not in gone and ks.get("accept")
             and ks["accept"] > max(ks.get("abandon", ""), ks.get("turnin", ""), ks.get("fail", ""))}
+
+
+def _repeats() -> set[int]:
+    """The quests that repeat: Forever's Craftsman's Writs (forever-reference `writs`)."""
+    from wowstats import forever
+
+    return {int(q) for q in ((forever.data() or {}).get("writs") or {})}
 
 
 def position(rows: Iterable[dict]) -> dict | None:

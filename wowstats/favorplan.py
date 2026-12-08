@@ -23,10 +23,9 @@ character's bags, bank and auction house scans (wowstats.crafting.Who).
 """
 from __future__ import annotations
 
-import functools
 import math
 
-from wowstats import ahsource, crafting, favor, forever
+from wowstats import ahsource, crafting, favor, writs
 
 WEAPONS = "Weapons"
 HANDS = {16, 17}
@@ -242,30 +241,16 @@ def crate_options(who: crafting.Who, limit: int = 5) -> list[dict]:
     return sorted(out, key=lambda r: r["copper_per_favor"])[:limit]
 
 
-WRIT = "Craftsman's Writ: "
-
-
-@functools.cache
-def _writ_items() -> tuple[tuple[int, str, int | None], ...]:
-    """(writ item, writ name, the item it asks) of every Forever Craftsman's Writ in forever-db's names; the item
-    None when its name matches no item."""
-    names = forever.data().get("items") or {}
-    by_name = {}
-    for i, n in names.items():
-        by_name.setdefault(n, int(i))
-    return tuple((int(i), n, by_name.get(n[len(WRIT):])) for i, n in names.items() if n.startswith(WRIT))
-
-
 def writ_offers(who: crafting.Who) -> list[dict]:
-    """The writs the character's house lists, each with the item it asks, cheapest first: the writ's auction price
-    plus the item's (vendor or auction). A writ whose item has no price is left out."""
+    """The writs the character's house lists, each with the item it asks (forever-db's quest objectives,
+    wowstats.writs), cheapest first: the writ's auction price plus the item's cheapest cost (held, vendor,
+    auction or a known recipe). A writ whose item has no price is left out."""
     out = []
-    for wid, wname, item in _writ_items():
-        wp = crafting.ah_price(wid, who)
-        ip = crafting.unit_price(item, who) if wp and item else None
-        if wp and ip:
-            out.append({"writ": wname, "writ_item": wid, "item": crafting.name(item), "item_id": item,
-                        "copper": int(wp["price_copper"]) + ip["copper"]})
+    for r in writs.rows(who):
+        if r.get("writ_copper") is not None and r.get("total_copper") is not None:
+            out.append({"writ": r["writ"], "writ_item": r["writ_item_id"], "item": r["item"],
+                        "item_id": r["item_id"], "copper": r["total_copper"],
+                        "turn_in": (r.get("turn_in") or {}).get("zone")})
     return sorted(out, key=lambda r: r["copper"])
 
 
@@ -502,7 +487,15 @@ def brief(p: dict | None) -> dict | None:
         return None
     gold = p["routes"]["gold"]
     w = p.get("writs") or {}
-    out = {"steps": p["steps"], "favor_total": p["favor_total"], "standing_needed": p["standing_needed"],
+    # The model in one line, the gold of each part (#708: a player read the numbers without it).
+    ah = (w or {}).get("ah") or {}
+    rep_part = (p["writs_text"].split(" (")[0]
+                + (f", the cheapest {ah['writs']} listed ~{ahsource.price_text(ah['copper'])}" if ah else "")
+                if p.get("standing_needed") else "no standing needed")
+    favor_part = (f"{p['favor_total']} Favor ~{ahsource.price_text(gold['copper'])} in crates"
+                  + (f" ({gold['short_favor']} short)" if gold.get("short_favor") else ""))
+    out = {"model": f"{writs.MODEL} Here: {rep_part}; {favor_part}.",
+           "steps": p["steps"], "favor_total": p["favor_total"], "standing_needed": p["standing_needed"],
            "rep_to_go": p["rep_to_go"], "camp": p["camp"]["name"],
            "picks": [{k: x.get(k) for k in ("slot", "item", "gain", "pattern", "favor", "standing_words",
                                             "materials_copper", "unpriced")} for x in p["picks"]],

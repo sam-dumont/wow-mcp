@@ -276,3 +276,24 @@ def test_several_items_craft_or_buy_in_one_call(ctx, monkeypatch):
                                           "limit": 60})["professions"][0]["sale_comparison"]
     # The schema's max of 100 holds: the code no longer cuts at 25.
     assert max(len(cmp[k]) for k in ("known", "to_learn", "unverified_access")) > 25
+
+
+def test_the_artisan_enchanting_trainer_inside_uldaman_is_said_first_and_plainly(ctx, monkeypatch):
+    """#708, owner: "take into account difficult to reach trainers like enchanters in Uldaman". An Enchanter at the
+    Expert cap needs Artisan, whose only trainer (Annora, the KB's rule) stands inside Uldaman: the answer says the
+    instance, its levels against the character's and its way in, from the client's areas and Polestar's
+    entrances, and the easy Expert trainer keeps its zone and spot."""
+    sheet = {"professions": [{"skill_id": 333, "name": "Enchanting", "rank": 225, "max_rank": 225,
+                              "max_rank_from": "sheet"}], "recipes": [{"profession": "Enchanting", "known": []}],
+             "faction": "Alliance"}
+    g = {"early": None, "sheet": sheet, "level": 38, "zone": "Stormwind City", "held": None, "market": None,
+         "log": set(), "done": set(), "weights": None}
+    monkeypatch.setattr(tools, "_gear_inputs", lambda *args: g)
+    (p,) = tools.call(ctx, "professions", {"char": fakes.CHAR, "profession": "Enchanting"})["professions"]
+    tn = p["train_next"]
+    assert (tn["rank"], tn["trainer"]["name"], tn["hard"]) == (4, "Annora", True)
+    inside = tn["trainer"]["inside"]
+    assert (inside["instance"], inside["levels"], inside["entrance"]["zone"]) == ("Uldaman", [41, 51], "Badlands")
+    assert tn["say"].startswith("Only hard to reach: Annora is inside Uldaman (dungeon, level 41-51; you are 38)")
+    expert = next(r for r in p["trainer_ranks"] if r["rank"] == 3)["trainers"][0]
+    assert expert["zone"] and expert["x"] is not None and not expert["reach"]["hard"]

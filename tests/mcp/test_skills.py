@@ -31,7 +31,7 @@ MAX_LINES = 500
 # "Must be 1-1024 characters." The longest here is 388 (2026-12-02).
 MAX_DESCRIPTION = 1024
 # Answer fields the skills name, besides tools, arguments, views and metrics.
-FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", "in_current_zone", "trip",
+FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", "in_current_zone", "trip", "turn_in",
           "party", "next", "note", "constants", "pve", "pvp", "flb", "pawn", "level",
           # professions (farm: wowstats.farm)
           "creatures_only_in_classic_data", "not_covered", "farms", "item_mats", "in_bags", "in_bank", "resolved",
@@ -45,6 +45,8 @@ FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", 
           "cash_up_front_copper", "ready", "vendor", "zone", "quest", "tools", "days_at_least",
           # pagination
           "next_offset",
+          # levels, talent_changes (#718)
+          "over_your_pace", "vs_meta",
           # gear, class_guide, analysis_progress
           "buy_now", "train", "cost_from", "cost_basis", "resumes", "mode_bank",
           # gear with options, one call (#709); dungeons by gear (#712)
@@ -59,7 +61,10 @@ FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", 
           # Merchant's Favor (wowstats.favor.buy_lines): professions, next_moves
           "favor_buy", "lines", "gold_per_favor", "crate",
           # the Favor gear plan (wowstats.favorplan.brief): professions, next_moves, plan_session
-          "favor_plan", "steps", "gold_only", "free_route", "buy", "writs"}
+          "favor_plan", "steps", "gold_only", "free_route", "buy", "writs",
+          # writs in one call, trainers with their reach (#708): professions
+          "held_writs", "cheapest_set", "order", "travel", "one_continent_set", "extra_gold", "rep_range",
+          "train_next", "say", "hard", "why", "reach", "continent", "x", "y"}
 
 
 def frontmatter(path) -> dict:

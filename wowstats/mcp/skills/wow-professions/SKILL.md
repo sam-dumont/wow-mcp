@@ -1,6 +1,6 @@
 ---
 name: wow-professions
-description: 'What levelling a WoW Forever profession costs this character, from the wow-stats tools: the cheapest skill-up route by gold net of resale, the materials against the bags and bank, the gold at the player''s own auction house prices, the trainer ranks, the gear it opens. Use when the player asks how much a profession costs to level, what to craft next, which recipes they know, or whether to craft or buy an item.'
+description: 'What levelling a WoW Forever profession costs this character, from the wow-stats tools: the cheapest skill-up route by gold net of resale, the materials against the bags and bank, the gold at the player''s own auction house prices, the trainer ranks and where each trainer is, the gear it opens, the Craftsman''s Writs for the Merchant''s Favor standing. Use when the player asks how much a profession costs to level, what to craft next, where to train, which recipes they know, whether to craft or buy an item, or which writs to do.'
 ---
 
 # Professions: what it costs to level
@@ -52,7 +52,11 @@ guide and don't write SQL for it.
      rest gathered); the standing is `writs`: a count of Craftsman's Writs and their gold, never days (each
      writ once every 12 hours, different writs the same day), each writ at its own NPC. Name what each pick has no
      price for.
-   - `trainer_ranks`: the next rank to train, its cost and the trainers (with their `wowhead` links).
+   - `train_next`: say its `say` as is, first when `hard` is true (the only trainer is inside a dungeon, past
+     the character's level, or for the other side): Annora, Artisan Enchanting, stands inside Uldaman, so say
+     the instance, its levels against the character's and its way in (`trainer.inside`). `trainer_ranks`: each
+     rank's cost and trainers with zone, `x`, `y`, `continent` and `reach` (`hard`, `why`), the easy ones first;
+     prefer an easy one, and never call a hard one a plain trip.
    - `crafted_gear`: the gear the skill opens, best gain first, craft or buy.
 3. For resale, profitable skill-ups or recovering material costs, call `professions` with
    `compare_sales: true`, the profession and the requested target. Compare known recipes and recipes
@@ -66,19 +70,26 @@ guide and don't write SQL for it.
    When a known intermediate recipe saves money, quote the margin with subcrafts as a second option.
    Use the dated quotes and expected craft counts for the requested stretch. Check the per-group totals,
    price gaps and `unverified_access` before calling a recipe the only option. Page with `offset` when needed.
-4. Craft or buy for several items ("these 5 items?"): one call, `items` with every name or ID, no
+4. "Which writs to reach Friendly", "which Craftsman's Writs are worth it": one call, `professions` with
+   `writs: true`. Open with its `model` line as is (reputation is a one-time gate per standing, paid with writs;
+   Favor is each pattern's price, paid with crates). Then `held_writs` (in the bags or the quest log: hand those
+   in first, at their `turn_in`), then `cheapest_set`: its `order` grouped by turn-in continent and zone and its
+   `travel`; with `one_continent_set`, set it against the cheapest with its `extra_gold` and let the player pick.
+   A writ with `rep_range` has no known rank: say the range. Travel is zones and continents, never a time. Each
+   writ once every 12 hours, different writs the same day, no daily cap: never days. Page `writs` with `offset`.
+5. Craft or buy for several items ("these 5 items?"): one call, `items` with every name or ID, no
    `profession` needed. Each row answers one item with its mats, held counts and prices; `resolved` means
    several recipes made the name and the character's was taken (the others in `matches`). For one item
    in a profession's answer, `item` with its exact name or item ID. A broad name can match several bags.
    Inspect `matches` for variants. The item's quote gives yellow and grey skill thresholds from the Forever client.
    For reference facts independent of a character sheet, use `kb_search` with `kind: recipe`, then
    `kb_get` on its recipe or linked vendor ID.
-5. Materials: every `mats` and `item_mats` row already carries the bags and bank counts (`in_bags`,
+6. Materials: every `mats` and `item_mats` row already carries the bags and bank counts (`in_bags`,
    `in_bank`), what to buy and the unit price with its day. Don't call `inventory` or `prices` per
    material; `prices` with `item` only when the player asks for one material's price history. Crafted gear against the other ways to the same slot: `gear` with `options` set to true.
-6. An `unlock` field says what the player does to fill a gap (counts, recipes, scans): say it as the next
+7. An `unlock` field says what the player does to fill a gap (counts, recipes, scans): say it as the next
    step. Gold against the riding goal: `mount_goal`.
-7. A long cooldown caps crafts a day: read its ready time in `state`'s `professions` (`cooldowns`), and
+8. A long cooldown caps crafts a day: read its ready time in `state`'s `professions` (`cooldowns`), and
    the next skill that opens a recipe. A craft worth it once within reach is a prescription: train to the
    skill, fetch the pattern (vendor, place), craft on each ready day, with the gold by a date as a derived
    number ("53g a cooldown x 2 by 15 Dec = 106g"). A pattern's vendor no tool names: say it is not in
