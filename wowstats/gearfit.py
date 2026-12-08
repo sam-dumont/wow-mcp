@@ -108,11 +108,16 @@ BUDGET = {"str": 1, "agi": 1, "sta": 1, "int": 1, "spi": 1, "ap": 0.5, "rap": 0.
           "healonly": 0.45, "dmgonly": 0.86, "spArcane": 0.7, "spFire": 0.7, "spFrost": 0.7, "spHoly": 0.7,
           "spNature": 0.7, "spShadow": 0.7, "crit": 14, "hit": 10, "spellCrit": 14, "spellHit": 8, "mp5": 2.5,
           "hp5": 2.5, "defense": 1.2, "dodge": 12, "parry": 15, "block": 5, "blockValue": 0.65, "haste": 10,
-          "expertise": 10, "armorPen": 0.14,
+          "armorPen": 0.14,
           # The game's items carry ratings (10 hit rating = 1% hit): a rating
-          # point is a tenth of a percent's budget, and so on.
-          "hitRating": 1, "critRating": 1, "dodgeRating": 1, "parryRating": 1, "blockRating": 1, "rangedHit": 1,
+          # point is a tenth of a percent's budget, and so on. Expertise is a
+          # rating too (10 a percent, wowstats.gearexport): at 10 a point,
+          # Shoulders of Glory's 9 read as two thirds of its budget wasted on
+          # an Arms warrior (2026-12-08).
+          "expertise": 1, "hitRating": 1, "critRating": 1, "dodgeRating": 1, "parryRating": 1, "blockRating": 1,
+          "rangedHit": 1,
           "spellPen": 0.8}
+SCHOOLS = ("spArcane", "spFire", "spFrost", "spHoly", "spNature", "spShadow")
 # A stat "does little" for a spec when its weight per budget point is under
 # this share of the spec's best primary stat weight.
 LITTLE = 0.1
@@ -413,6 +418,15 @@ def fit(ref: gm.Reference, info: dict, cls: str, key: str, how: str, level: int,
             mine = True
     if role in ("caster", "healer") and stat_parts.get("dmgheal") and set(stat_parts) <= {
             "dmgheal", "int", "spi", "sta", "mp5", "armor"}:
+        mine = True
+    # A school's spell damage is the same for a damage caster whose spells are
+    # of that school (its weights credit the school nearly as generic spell
+    # power): Filigreed Shadow Leggings, Affliction warlock BiS at 20, read
+    # "Made for Shadow priests" since the warlock's Intellect is worth less
+    # (2026-12-08). A school the spec barely casts (a Frost mage's Shadow) isn't.
+    schools = set(stat_parts) & set(SCHOOLS)
+    if role == "caster" and schools and all(credit(w, s) >= NEAR for s in schools) and set(stat_parts) <= {
+            "dmgheal", "dmgonly", *schools, "int", "spi", "sta", "mp5", "armor"}:
         mine = True
     wasted = round(lost * 100)
     armor = armor_of(info)
