@@ -1533,6 +1533,63 @@ def _gear_item(u: dict | None, up: dict | None = None) -> dict | None:
     return out
 
 
+# A slot row past the gear answer's `limit`: what it stands at, how the worn item fits (an off-spec item is a
+# slot to fix) and its best item now, in a line. The 17
+# slots in full were 50 KB of a 73 KB answer at limit 5 (2026-12-08), each item a whole record.
+SLIM_ITEM = ("item", "item_id", "gain_points", "gain_share_of_gear_pct", "line", "negligible")
+SLOT_COMPACT = ("slot", "worn", "worn_type", "worn_standing", "worn_tier", "worn_fit", "negligible", "negligible_why")
+SLOT_ITEMS = ("best_now", "next_within_3_levels", "bis")
+# Of an upgrade on sale that next_upgrades lists whole: what it is, its line and the auction house's price.
+BUY_KEEP = ("item", "item_id", "slot", "level", "gain_points", "gain_share_of_gear_pct", "line", "bis_pct",
+            "auction_house")
+# What a full slot row keeps of an item next_upgrades doesn't list: where it comes from, what the BiS takes.
+SLOT_ITEM_WAYS = ("level", "where", "where_wowhead", "effort", "odds", "setup_score", "cost")
+# Of the item within 3 levels: when it comes and its link; its ways when it is best_now (or gear with options).
+SLOT_ITEM_LATER = ("level", "where_wowhead")
+
+
+def _slim_item(v: dict | None) -> dict | None:
+    return {k: v[k] for k in SLIM_ITEM if k in v} if isinstance(v, dict) and "item" in v else v
+
+
+def _slot_gain(row: dict) -> float:
+    return max([(row.get(k) or {}).get("gain_points") or 0 for k in ("best_now", "next_within_3_levels")])
+
+
+def _slot_rows(rows: list[dict], limit: int, listed: list[dict], full: bool = False) -> list[dict]:
+    """The gear answer's slots: the `limit` with the most to gain in full, the others compact (SLOT_COMPACT
+    and best_now's SLIM_ITEM, `detail` says so). In a full row an item next_upgrades lists whole is its
+    SLIM_ITEM with `detail_in`, and a BiS that is best_now says `same_as_best_now`. `full`: every slot
+    whole (gear with options joins them, the PvP plan reads best_now's ways)."""
+    if full:
+        return rows
+    top = {id(r) for r in sorted(rows, key=_slot_gain, reverse=True)[:limit] if _slot_gain(r) > 0}
+    whole = {u["item_id"] for u in listed}
+    out = []
+    for r in rows:
+        if id(r) not in top:
+            out.append({**{k: r[k] for k in SLOT_COMPACT if k in r}, "best_now": _slim_item(r.get("best_now")),
+                        "detail": "compact"})
+            continue
+        r = dict(r)
+        best, bis = r.get("best_now") or {}, r.get("bis") or {}
+        if bis.get("item_id") is not None and bis.get("item_id") == best.get("item_id") and not bis.get("worn"):
+            r["bis"] = {"item": bis["item"], "item_id": bis["item_id"], "same_as_best_now": True,
+                        **{k: bis[k] for k in ("effort", "odds", "setup_score", "cost") if bis.get(k) is not None}}
+        for k in SLOT_ITEMS:
+            v = r.get(k)
+            if not isinstance(v, dict) or "item" not in v or v.get("same_as_best_now") or v.get("worn"):
+                continue
+            # the item's whole record once, in next_upgrades; here what it is, its gain and its ways
+            ways = SLOT_ITEM_WAYS if k != "next_within_3_levels" else SLOT_ITEM_LATER
+            r[k] = {**_slim_item(v), "detail_in": "next_upgrades"} if v.get("item_id") in whole else {
+                **_slim_item(v), **{f: v[f] for f in ways if v.get(f) is not None}}
+        if (r.get("pick") or {}).get("same_as_bis"):
+            r["pick"] = {"same_as_bis": True, "says": r["pick"]["says"]}
+        out.append(r)
+    return out
+
+
 def _bis_out(b: dict | None) -> dict | None:
     """A slot's BiS as the gear answer shows it (gear.advise's `bis`): the
     item that scores most at this level whatever it takes, with how hard it
@@ -1783,10 +1840,10 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
         # sale ("which upgrade is on sale" asked with options found none: MCP eval ah_upgrade, 2026-11-24).
         base = {k: v for k, v in args.items() if k not in ("options", "export", "setup", "slot", "item")}
         try:
-            plain = t_gear(ctx, {**base, "mode": mode, "pvp": pvp, "limit": 1})
+            plain = t_gear(ctx, {**base, "mode": mode, "pvp": pvp, "limit": 1, "_full_slots": True})
             # The standings in the mode the options score in: levelling weights below 60 whatever was asked.
             if (sel := gearmod.mode_at_level(mode, plain.get("level"))) != gearmod.mode_key(mode):
-                plain = t_gear(ctx, {**base, "mode": sel, "pvp": pvp, "limit": 1})
+                plain = t_gear(ctx, {**base, "mode": sel, "pvp": pvp, "limit": 1, "_full_slots": True})
         except ToolError:
             plain = {}
         return t_gear_options(ctx, {**args, "mode": mode, "mode_from": mode_from, "pvp": pvp, "pvp_from": pvp_from},
@@ -1820,6 +1877,8 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
                  key=lambda u: -(next(s for s in u["sources"] if s["kind"] == "ah").get("gain_per_gold") or 0))[:5]
     worn, up = gear_facts(a, char, ups + buy + [x.get(k) for x in a["slots"] for k in ("best", "next")],
                           copy_of(ctx, char))
+    listed = [_gear_item(u, up) for u in ups]
+    buy_rows = [_gear_item(u, up) for u in buy]
 
     def worn_fit(x: dict) -> dict | None:
         """The worn item's fit: for_you and built_for from the worn model, the words from the advice."""
@@ -1853,7 +1912,7 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
         # the scores (wowstats.coverage states): without it a worn
         # random-suffix item can lack the stats needed to rank it.
         "worn_stats": g["worn_stats"],
-        "slots": [{"slot": x["slot_name"],
+        "slots": _slot_rows([{"slot": x["slot_name"],
                    "worn": (x["current"] or {}).get("name") if x["current"] else None,
                    **({"worn_type": x["current"]["type"]} if (x["current"] or {}).get("type") else {}),
                    **({"stats": "unknown", "random_suffix": True} if (x["current"] or {}).get("random_suffix") else {}),
@@ -1873,8 +1932,8 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
                    "best_now": _gear_item(x["best"], up), "next_within_3_levels": _gear_item(x["next"], up),
                    # The pair the page leads with: BiS whatever it takes, and the pick with why it wins.
                    "bis": _bis_out(x.get("bis")), "pick": _pick_out(x.get("pick"))}
-                  for x in a["slots"]],
-        "next_upgrades": [_gear_item(u, up) for u in ups],
+                  for x in a["slots"]], lim, listed, full=bool(args.get("_full_slots"))),
+        "next_upgrades": listed,
         "weapon_setups": [{"setup": x["setup"], "score": x["score"], "worn_now": x["worn"],
                            "parts": [{"item": p.get("name"), "item_id": p.get("item_id"), "score": p.get("score"),
                                       "have": p["have"], "level": p.get("level"),
@@ -1891,8 +1950,11 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
         # Carry the scorer's credit with every score.
         "source": a["source"],
         "score_source": a["source"],
-        # On the auction house now: the most gain for the gold first.
-        "buy_now": [_gear_item(u, up) for u in buy],
+        # On the auction house now: the most gain for the gold first. An item next_upgrades holds whole is
+        # its name, line and price here (the two lists were the same 6.8 KB each, 2026-12-08).
+        "buy_now": buy_rows if args.get("_full_slots") else [
+            {**{k: u[k] for k in BUY_KEEP if k in u}, "detail_in": "next_upgrades"}
+            if u["item_id"] in {x["item_id"] for x in listed} else u for u in buy_rows],
         "auction_house": _ah_summary(a.get("ah")),
         "role": sp.get("role") or "unknown: ask the player to pick a spec in settings",
         "how": "Each spec uses its levelling profile through 59, then PvE or PvP at 60 (PvE by default). "
@@ -1944,7 +2006,11 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
                "house. price_copper is the lowest unit buyout seen that day. listed is the largest quantity seen.  "
                "Check current listings before buying. cheap uses average net gold per level over the last 30 days. "
                "buy_now: the "
-               "affordable listings with a positive gain using gear already owned, most gain per gold first.",
+               "affordable listings with a positive gain using gear already owned, most gain per gold first. "
+               "slots: the `limit` slots with the most to gain in full; the others are a line (`detail` compact: "
+               "the worn item, its standing and best_now's line; gear with options or a higher limit has the "
+               "rest). An item next_upgrades lists whole is named in a slot or buy_now with its line and "
+               "`detail_in`: its ways are there. bis same_as_best_now: the BiS is the best item now.",
     }
 
 
@@ -2411,7 +2477,8 @@ TOOLS: tuple[Tool, ...] = (
          "Gear advice: our levelling weights below 60, PvE or PvP weights at 60 (see `score_source`); `mode` pve "
          "asked below 60 scores with the spec's level-60 PvE weights: what to keep for that set (mode_bank). "
          "Per slot the worn item and its standing "
-         "(BiS or % of BiS, against `standing_against`), the best item now and within 3 levels, gain and source; "
+         "(BiS or % of BiS, against `standing_against`), the best item now and within 3 levels, gain and source "
+         "(the `limit` slots with most to gain in full, the others in a line, `detail` compact); "
          "then the upgrades, "
          "held or in this zone first. Say each `line` as is. `spec`: another spec; `mode`: lvl, pvp or pve. "
          "`options`: every slot with its standing, BiS and all ways to an upgrade (quest, drop, craft, Favor "

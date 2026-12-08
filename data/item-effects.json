@@ -3758,7 +3758,10 @@
      "mana": 200.0,
      "how": "cost cut",
      "cooldown_s": 600.0,
-     "duration_s": 12.0
+     "duration_s": 12.0,
+     "cut": 200.0,
+     "schools": 126,
+     "aura_charges": 0
     }
    ]
   },
@@ -20476,7 +20479,10 @@
      "mana": 150.0,
      "how": "cost cut",
      "cooldown_s": 360.0,
-     "duration_s": 10.0
+     "duration_s": 10.0,
+     "cut": 150.0,
+     "schools": 126,
+     "aura_charges": 0
     }
    ]
   },

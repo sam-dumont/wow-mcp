@@ -25,7 +25,8 @@ Three kinds of number, each with its source:
    data/game-items.json, plus the client's hotfix cache, `--dbcache`) for
    effects priced with arithmetic, at read time (wowstats.itemeffects):
    an on-use stat buff (stat x duration / cooldown), mana on use (mana /
-   cooldown as mana per 5 seconds), absorbs and heals on use, and procs on
+   cooldown as mana per 5 seconds; a cost cut on every spell for a while,
+   what the casts in it save: wowstats.manacut), absorbs and heals on use, and procs on
    being struck (chance, internal cooldown, what lands). A when-struck
    proc's chance is WoWSims' `db.json` entry when it has one, else the
    client's SpellAuraOptions.ProcChance (101 is a placeholder, not a chance).
@@ -261,6 +262,7 @@ def facts(tb: Tables, eff: dict, wsdb: dict) -> dict | None:
                     "cooldown_s": cd}
         mana = 0.0
         how = None
+        cut: dict = {}
         for a, m, v, p in auras:
             if a == 24 and m == MANA and p > 0 and dur_s > 0:  # periodic mana, ticks over the duration
                 mana += v * int(dur_s * 1000 // p)
@@ -268,11 +270,15 @@ def facts(tb: Tables, eff: dict, wsdb: dict) -> dict | None:
             elif a == 73 and v < 0:  # spell mana cost cut
                 mana += -v
                 how = "cost cut"
+                # what each spell loses, on which schools, and how many spells (SpellAuraOptions.ProcCharges;
+                # 0: every spell cast for the duration, priced by wowstats.manacut)
+                cut = {"cut": -v, "schools": m,
+                       "aura_charges": i((tb.aura_options.get(sid) or {}).get("ProcCharges"))}
         mana += sum(f(e["EffectBasePointsF"]) for e in rows if i(e["Effect"]) == ENERGIZE
                     and i(e["EffectMiscValue_0"]) == MANA)
         if mana:
             return {"type": "mana_on_use", "mana": mana, "how": how or "instant", "cooldown_s": cd,
-                    "duration_s": dur_s}
+                    "duration_s": dur_s, **cut}
         stats = buff_stats(auras)
         if stats and dur_s > 0:
             return {"type": "stat_on_use", "stats": stats, "duration_s": dur_s, "cooldown_s": cd}

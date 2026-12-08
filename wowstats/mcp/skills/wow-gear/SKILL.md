@@ -21,7 +21,8 @@ anything else; don't search the web for BiS lists and don't write SQL for gear.
    ways in the zone the character is in. Lead with the slot furthest from BiS, then every slot with an
    upgrade worth its effort.
 2. `gear` without `options`: the score alone (`gear_score`, `weapon_setups`, `next_upgrades`) and the other
-   scorings. Another spec: `spec`. Raids, dungeons at 60 or PvP: `mode` (`pve`, `pvp`). PvP rewards as
+   scorings. Its `limit` slots with the most to gain come in full, the others as a line (`detail` compact:
+   say best_now's `line`); an item marked `detail_in` has its ways in `next_upgrades`. Another spec: `spec`. Raids, dungeons at 60 or PvP: `mode` (`pve`, `pvp`). PvP rewards as
    sources: `pvp`. A second spec for raids before 60 (a healer set to keep): `spec` with `mode` `pve`, scored
    with that spec's level-60 weights; say it is the set to keep, not a levelling score (`mode_bank`).
 3. Buy or farm: `prices` with `item` for an auction house price from scans for the character's ruleset and

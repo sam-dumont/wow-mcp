@@ -354,7 +354,7 @@ def pvp_session(ctx: T.Ctx, char: str) -> dict:
         out["rules_in_force"] = block
     # Gear: the gear tool's own PvP mode (forced to levelling weights below 60, PvP rewards counted).
     try:
-        g = T.BY_NAME["gear"].fn(ctx, {"char": char, "mode": "pvp", "pvp": True})
+        g = T.BY_NAME["gear"].fn(ctx, {"char": char, "mode": "pvp", "pvp": True, "_full_slots": True})
         picks = [{"slot": x["slot"], "item": x["best_now"].get("item"), "line": x["best_now"].get("line"),
                   "item_id": x["best_now"].get("item_id"), "where": x["best_now"].get("where")}
                  for x in g.get("slots") or [] if isinstance(x.get("best_now"), dict)]

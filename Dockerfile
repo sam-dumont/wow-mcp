@@ -65,6 +65,7 @@ COPY data/travel-reference.json ./data/travel-reference.json
 COPY data/farm-reference.json ./data/farm-reference.json
 COPY data/class-reference.json ./data/class-reference.json
 COPY data/spell-cooldowns.json ./data/spell-cooldowns.json
+COPY data/spell-costs.json ./data/spell-costs.json
 COPY data/class-prices-forever.json ./data/class-prices-forever.json
 COPY data/dbd ./data/dbd
 COPY data/wowsims-talents.json ./data/wowsims-talents.json
@@ -120,6 +121,7 @@ COPY data/travel-reference.json ./data/travel-reference.json
 COPY data/farm-reference.json ./data/farm-reference.json
 COPY data/class-reference.json ./data/class-reference.json
 COPY data/spell-cooldowns.json ./data/spell-cooldowns.json
+COPY data/spell-costs.json ./data/spell-costs.json
 COPY data/class-prices-forever.json ./data/class-prices-forever.json
 COPY data/dbd ./data/dbd
 COPY data/wowsims-talents.json ./data/wowsims-talents.json

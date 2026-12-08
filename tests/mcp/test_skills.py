@@ -52,6 +52,8 @@ FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", 
           # gear with options, one call (#709); dungeons by gear (#712)
           "worn_standing", "standing_against", "bis", "pick", "best_now", "next_within_3_levels", "favor_pattern",
           "options_left_out", "gear_score", "weapon_setups", "next_upgrades", "expected_gain_per_clear", "top_items",
+          # gear's slots past its limit, in a line; an item listed whole in next_upgrades
+          "detail", "detail_in",
           # the state block (wowstats.state), rules_in_force's coming, yours and live, the KB's corroboration
           "state", "calendar", "cap_lands", "in_days", "cooldowns", "coming", "yours", "live", "label",
           "conflicts",

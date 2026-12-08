@@ -173,8 +173,9 @@ def test_measures_from_a_prepared_copy():
     finally:
         cp.close()
     # 3 fights of 10 s, 20 s to the next one twice: a fight of 10 s every 10 x 70 / 30 s
+    # the player's casts a second of fight: Bolt 3 and Burn 1 a fight, over 30 s
     assert m == {"level": 10, "fights": 3, "fight_s": 10.0, "cycle_s": 23.33, "melee_hits": 18,
-                 "melee_hits_per_s": 0.6, "damage_per_hit": 20.0}
+                 "melee_hits_per_s": 0.6, "damage_per_hit": 20.0, "cast_rates": {1: 0.3, 2: 0.1}}
     assert itemeffects.measures(None) is None
     eff = {"facts": [{"type": "when_struck", "trigger_spell": 1, "chance": 0.05, "icd_s": 0,
                       "rate_source": "client", "lands": "health", "health": 100}]}
@@ -307,3 +308,31 @@ def test_check_refuses_a_charge_that_is_not_a_count(doc, tmp_path):
     p = tmp_path / "item-effects.json"
     p.write_text(json.dumps(bad), encoding="utf-8")
     assert any("9449" in line and "charges" in line for line in ex.check(p))
+
+
+def test_a_cost_cut_on_every_spell_is_what_the_casts_save():
+    """Robes of Insight (Insight, spell 18820: every spell's mana cost -200 for 12 s, no charge limit)
+    for a level-51 Shadow priest: SW:P 385, Mind Blast 265 and Mind Flay 135 at half cost in
+    Shadowform, one SW:P, one Mind Blast and three Mind Flays in the window, 527.5 mana a use. Before,
+    one "next spell" of 200 made the robe 2% worse than Dreamweave Vest; now it is about 7% better."""
+    ref = gear.reference()
+    w = gear.weights_for(ref, "PRIEST", "shadow", "lvl", 51)[0]
+    robe, vest = ref.item(940), ref.item(10021)
+    assert robe["effect"]["facts"][0]["aura_charges"] == 0
+    got = itemeffects.value(robe["effect"], "PRIEST/shadow", False, None, 51)
+    assert got["stats"]["mp5"] == pytest.approx(527.5 * 5 / 600)
+    assert gear.score_with(robe, w) / gear.score_with(vest, w) - 1 == pytest.approx(0.07, abs=0.03)
+    assert "level-51 rotation" in gear.effect_note(robe, w)["effect"]
+    # the character's own casts, when the log has them: 0.2 Mind Flays (67.5 each) a second for 12 s
+    fights = {**FIGHTS, "level": 51, "cast_rates": {17313: 0.2}}
+    got = itemeffects.value(robe["effect"], "PRIEST/shadow", False, fights, 51)
+    assert got["stats"]["mp5"] == pytest.approx(12 * 0.2 * 67.5 * 5 / 600)
+    assert "your casts in 120 fights" in itemeffects.note(got)
+
+
+def test_a_one_charge_cost_cut_keeps_the_whole_cut_on_one_spell():
+    fact = {"type": "mana_on_use", "mana": 200, "how": "cost cut", "cooldown_s": 600, "duration_s": 12,
+            "cut": 200, "schools": 126, "aura_charges": 1}
+    got = itemeffects.value({"facts": [fact]}, "PRIEST/shadow", False, None, 51)
+    assert got["stats"]["mp5"] == pytest.approx(200 * 5 / 600)
+    assert "whole cut" in itemeffects.note(got)

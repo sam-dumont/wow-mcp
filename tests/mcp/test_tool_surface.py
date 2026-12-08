@@ -75,7 +75,8 @@ def test_upgrades_and_how_to_get_each_is_one_call(lab):  # noqa: F811
     by = {s["slot"]: s for s in plain["slots"]}
     for s in g["slots"]:
         assert s["worn_standing"] == by[s["slot"]]["worn_standing"]
-        assert (s.get("bis") or {}).get("item_id") == (by[s["slot"]].get("bis") or {}).get("item_id")
+        if by[s["slot"]].get("detail") != "compact":  # a compact row past the limit names no BiS
+            assert (s.get("bis") or {}).get("item_id") == (by[s["slot"]].get("bis") or {}).get("item_id")
     assert "buy_now" in g and size({k: v for k, v in g.items() if k in plantools_keys(g)}) <= tools.KB_CHARS
     cut = max(g["slots"], key=lambda s: s.get("options_left_out", 0))
     one = tools.call(ctx, "gear", {"char": CHAR, "options": True, "slot": cut["slot"]})
@@ -94,6 +95,32 @@ def test_upgrades_and_how_to_get_each_is_one_call(lab):  # noqa: F811
     f = tools.call(ctx, "dungeons", {"char": CHAR, "options": True, "dungeon": top})
     assert [x["name"] for x in f["dungeons"]] == [top]
     assert len(f["dungeons"][0]["top_items"]) >= len(d["dungeons"][0]["top_items"])
+
+
+# The gear answer's own part (the footnotes every advice tool carries left out: state, rules_in_force,
+# official_changes, coverage, missing, as_of) at the default limit: 67 KB before the slots past the limit
+# went compact and an item's whole record came once (27 KB on the fixture, 2026-12-08).
+GEAR_OWN_CHARS = 30_000
+FOOTNOTES = ("state", "rules_in_force", "official_changes", "coverage", "missing", "as_of")
+
+
+def test_gear_lists_the_limit_in_full_and_the_other_slots_in_a_line(lab):  # noqa: F811
+    ctx, _ = lab
+    g = tools.call(ctx, "gear", {"char": CHAR, "limit": 3})
+    full = [s for s in g["slots"] if s.get("detail") != "compact"]
+    assert 0 < len(full) <= 3 and len(g["slots"]) > len(full)
+    for s in g["slots"]:
+        if s.get("detail") == "compact":
+            assert "worn_fit" in s  # an off-spec worn item is said on every slot (eval off_spec_weapon)
+        if s.get("detail") == "compact" and s.get("best_now"):
+            assert set(s["best_now"]) <= set(tools.SLIM_ITEM)
+            assert s["best_now"]["line"]
+    listed = {u["item_id"] for u in g["next_upgrades"]}
+    for s in full:  # an item next_upgrades holds whole is named here, never repeated
+        best = s.get("best_now") or {}
+        assert best.get("line") and (best.get("detail_in") == "next_upgrades") == (best.get("item_id") in listed)
+    plain = tools.call(ctx, "gear", {"char": CHAR})
+    assert size({k: v for k, v in plain.items() if k not in FOOTNOTES}) <= GEAR_OWN_CHARS
 
 
 def plantools_keys(g: dict) -> set[str]:
