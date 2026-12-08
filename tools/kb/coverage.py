@@ -130,6 +130,69 @@ def kb_ids(kb_dir: Path = KB) -> set[str]:
     return out
 
 
+def kb_groups(kb_dir: Path = KB) -> dict[str, list[str]]:
+    """The research lanes' rows by the group (`statement`) they belong to: {group id: [row id]}."""
+    out: dict[str, list[str]] = {}
+    for p in sorted((kb_dir / "research").glob("*.json")):
+        doc = json.loads(p.read_text(encoding="utf-8"))
+        for key in ("notes", "facts"):
+            for r in doc.get(key) or []:
+                if isinstance(r, dict) and r.get("statement") and r.get("id"):
+                    out.setdefault(str(r["statement"]), []).append(str(r["id"]))
+    return out
+
+
+def _successor(rid: str, alias: dict[str, str], groups: dict[str, list[str]], ids: set[str]) -> str | None:
+    """A row of the group that replaced `rid`'s group (lifecycle's supersedes, followed down a chain)."""
+    seen: set[str] = set()
+    while True:
+        old = next((o for o in alias if o not in seen and (rid == o or rid.startswith(f"{o}:") or f":{o}:" in rid
+                                                            or rid.endswith(f":{o}"))), None)
+        if old is None:
+            return None
+        seen.add(old)
+        new = alias[old]
+        row = next((x for x in groups.get(new, []) if x in ids), None)
+        if row:
+            return row
+        rid = new
+
+
+def follow(doc: dict, alias: dict[str, str], ids: set[str], groups: dict[str, list[str]], day: str) -> list[str]:
+    """The mappings whose record left the KB, rewritten in place: to a row of the group that superseded it
+    (`alias`: old group -> new, tools/kb/lifecycle.py), else to a refusal that names the record and why. What
+    changed, one line each. 8 Dec 2026 (#703): a run superseded a group and two mappings still named its note,
+    so the coverage file and the KB drifted apart until a test caught it."""
+    changed = []
+    for key, e in doc["posts"].items():
+        keep = []
+        for m in e.get("mapped") or []:
+            by = str(m.get("by") or "")
+            if by in ids:
+                keep.append(m)
+                continue
+            new = _successor(by, alias, groups, ids)
+            if new:
+                keep.append({**m, "by": new})
+                changed.append(f"{key}: {by} -> {new}")
+            else:
+                e.setdefault("refused", []).append(
+                    {"quote": m.get("quote"), "why": f"its record {by} left the knowledge base on {day} and no "
+                                                     "newer row replaces it"})
+                changed.append(f"{key}: {by} left, the line refused")
+        if keep:
+            e["mapped"] = keep
+        else:
+            e.pop("mapped", None)
+    return changed
+
+
+def dangling(doc: dict, ids: set[str]) -> list[str]:
+    """Each mapping that names a record the KB doesn't hold, as a gate problem."""
+    return [f"coverage: `{post_url(key)}`: a line maps to {m.get('by')}, which the knowledge base doesn't hold"
+            for key, e in doc["posts"].items() for m in e.get("mapped") or [] if str(m.get("by")) not in ids]
+
+
 def _on(quote, n: str, words: int = 2) -> bool:
     return len(str(quote or "").split()) >= words and norm(str(quote)) in n
 

@@ -77,6 +77,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import balancechange  # noqa: E402
+import coverage  # noqa: E402
 import mechanics  # noqa: E402
 import researchfacts  # noqa: E402
 
@@ -353,6 +354,7 @@ def fold(tree: dict, day: str, report: dict) -> None:
                 report["superseded"].append(old)
                 report["research_closed"] += closed
                 _remap(tree, {old: s["id"]})
+                report["alias"].append([old, s["id"]])
             lane = lane or lane_for(s, lanes)
             report["research_facts"] += researchfacts.promote(_lane_doc(tree, lane, day), s, lane, allow,
                                                               report["refused"])
@@ -644,7 +646,7 @@ def sizes(kb_dir: Path = KB) -> dict[str, int]:
 
 def new_report() -> dict:
     return {k: [] for k in ("folded", "endgame", "balance", "balance_closed", "research_facts", "research_closed",
-                            "superseded", "expired", "resolved_contradictions",
+                            "superseded", "alias", "expired", "resolved_contradictions",
                             "compacted", "retired", "reverified", "quoted", "unchanged", "unverified", "refused")}
 
 
@@ -720,6 +722,15 @@ def main(argv: list[str] | None = None) -> int:
     memo = json.loads(json.dumps(state.get("verified") or {}))
     report = run(tree, today, None if a.no_fetch else web.Fetcher(), client, meter, memo)
     written = [] if a.dry_run else write(tree)
+    if written:
+        # The coverage file follows what this run closed or removed (coverage.follow), in the same run.
+        cov = coverage.load()
+        moved = coverage.follow(cov, dict(report["alias"]), coverage.kb_ids(KB), coverage.kb_groups(KB),
+                                today.isoformat())
+        if moved:
+            coverage.save(cov)
+            written.append(f"coverage.json ({len(moved)} mappings followed)")
+            print("\n".join(moved), file=sys.stderr)
     if state and not a.dry_run and not a.no_fetch and memo != (state.get("verified") or {}):
         state["verified"] = dict(sorted(memo.items()))
         STATE.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")

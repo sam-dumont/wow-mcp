@@ -294,6 +294,26 @@ def multi_source_gate(base: dict[str, dict], head: dict[str, dict], allow: dict)
     return out
 
 
+HISTORY_FILES = ("research-history.json", "balance-history.json")
+CLOSING = ("valid_until", "superseded_by")  # what closing a row adds as it moves to its history file
+
+
+def _bare(r: dict) -> str:
+    return json.dumps({k: v for k, v in r.items() if k not in CLOSING}, sort_keys=True)
+
+
+def closed_rows(base: dict[str, dict]) -> set[tuple[str, str]]:
+    """(id, the row without its closing fields) of every record on `base`: a history file's row that is one of
+    them, only closed, says nothing new (8 Dec 2026, #703: a row closed by a newer one from the page the run
+    read cited the same article under news.blizzard.com, and its quote was checked again against a page the
+    run never read)."""
+    return {(str(r.get("id")), _bare(r)) for _, _, r in records(base) if r.get("id")}
+
+
+def only_closed(name: str, r: dict, closed: set[tuple[str, str]]) -> bool:
+    return name in HISTORY_FILES and (str(r.get("id")), _bare(r)) in closed
+
+
 def label_of(r: dict, allow: dict, sources: dict[str, str]) -> list[str]:
     """Why a new or changed statement's label isn't backed by its sources."""
     out = kbfacts.label_problems(r, allow)
@@ -331,9 +351,11 @@ def quote_of(r: dict, sources: dict[str, str]) -> list[str]:
 
 def label_gate(base: dict[str, dict], head: dict[str, dict], allow: dict, sources: dict[str, str]) -> list[str]:
     was = {(name, key, json.dumps(r, sort_keys=True)) for name, key, r in records(base)}
+    closed = closed_rows(base)
     out = []
     for name, key, r in records(head):
-        if key not in ("statements", "facts", "notes") or (name, key, json.dumps(r, sort_keys=True)) in was:
+        if key not in ("statements", "facts", "notes") or (name, key, json.dumps(r, sort_keys=True)) in was \
+                or only_closed(name, r, closed):
             continue
         whys = label_of(r, allow, sources) if key == "statements" else quote_of(r, sources)
         out += [f"labels: `{name}` {r.get('id')}: {w}" for w in whys]
@@ -371,9 +393,10 @@ def record_problems(base: dict[str, dict], head: dict[str, dict], sources: dict[
     same over the whole tree."""
     was = {(name, key, json.dumps(r, sort_keys=True)) for name, key, r in records(base)}
     known = {text_of(r) for _, _, r in records(base)}
+    closed = closed_rows(base)
     out = []
     for name, key, r in records(head):
-        if (name, key, json.dumps(r, sort_keys=True)) in was:
+        if (name, key, json.dumps(r, sort_keys=True)) in was or only_closed(name, r, closed):
             continue
         rid = str(r.get("id") or r.get("spec") or "?")
         whys = [f"schema: {e}" for e in schema_of(head.get(name) or {}, key, r, allow, name != "rules.json")]
@@ -598,6 +621,8 @@ def run(base_ref: str, sources_path: str | None, tests: bool, kb_dir: Path = KB,
     refused += instructions_gate({**head, **community})
     cov, table = coverage_gate(web.line_reads(sources_path), kb_dir)
     refused += cov
+    # Every post's mappings, read in this run or not: a record the run closed or removed leaves none behind.
+    refused += coverage.dangling(coverage.load(kb_dir / "coverage.json"), coverage.kb_ids(kb_dir))
     refused += sweep_gate(kb_dir)
     fdb, fdb_counts = foreverdb_gate(base_ref) if kb_dir == KB else ([], {})
     refused += fdb

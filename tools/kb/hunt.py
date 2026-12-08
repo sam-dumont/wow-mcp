@@ -464,7 +464,8 @@ def run(tree: dict, allow: dict, today: date, build: str, fetch, tables: dict | 
         chosen = chosen[:limit]
     related = Related(tree, allow)
     report = {"targets": len(chosen), "planned": 0, "changed": [], "left": [], "regained": {}, "disputed": [],
-              "unsupported": [], "pages_read": 0, "pages_unreadable": 0, "calls": 0, "stopped": "", "asked": {}}
+              "unsupported": [], "pages_read": 0, "pages_unreadable": 0, "unreadable": [], "calls": 0, "stopped": "",
+              "asked": {}}
     texts = texts if texts is not None else {}
     model = judge is not None or client is not None
     cap = meter.cap if meter is not None else math.inf
@@ -473,6 +474,8 @@ def run(tree: dict, allow: dict, today: date, build: str, fetch, tables: dict | 
         if u not in texts:
             texts[u] = page_text(fetch, u)
             report["pages_read" if texts[u] else "pages_unreadable"] += 1
+            if not texts[u]:  # named, so a run's log says which (8 Dec 2026, #703: "1 unreadable" and no URL)
+                report["unreadable"].append(u)
             if texts[u]:
                 web.remember(u, texts[u])
         return texts[u]
@@ -606,6 +609,8 @@ def summary(report: dict, meter, seconds: float) -> str:
         parts.append("**Disputed**: " + ", ".join(f"`{x}`" for x in report["disputed"][:40]))
     if report["stopped"]:
         parts.append(f"Stopped: {report['stopped']}.")
+    if report.get("unreadable"):
+        parts.append("**Unreadable**: " + ", ".join(f"`{u}`" for u in report["unreadable"][:20]))
     return "\n\n".join(parts) + "\n"
 
 
