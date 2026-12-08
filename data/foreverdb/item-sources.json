@@ -9,15 +9,15 @@
   "name": "ForeverDB.net",
   "url": "https://foreverdb.net",
   "build": "1.60.1.71309",
-  "data_version": "2026-12-08.29f57b26",
+  "data_version": "2026-12-08.74567481",
   "addon_version": "0.89.0",
   "manifest": "https://foreverdb.net/downloads/addon-manifest.json",
-  "fingerprint": "2b368d4ce858e020",
+  "fingerprint": "cef2e7722926d31f",
   "files": {
    "Data/GearSources.lua": {
-    "url": "https://foreverdb.net/downloads/addon-data/GearSources.lua?v=da54483721",
-    "sha256": "da54483721442a436154d3bdf38a0484c375e3551ebe2593d582ac26baf76697",
-    "bytes": 598837
+    "url": "https://foreverdb.net/downloads/addon-data/GearSources.lua?v=3fb7feeb64",
+    "sha256": "3fb7feeb64daed96595fb97200003af6f1a7f9042f5462d126ea0df9090e381c",
+    "bytes": 598830
    },
    "Data/Loot.lua": {
     "url": "https://foreverdb.net/downloads/addon-data/Loot.lua?v=92ffef14ae",
@@ -25,18 +25,18 @@
     "bytes": 154675
    },
    "Data/GearFinder.lua": {
-    "url": "https://foreverdb.net/downloads/addon-data/GearFinder.lua?v=d6f5d491dc",
-    "sha256": "d6f5d491dc8729dfd79bb64335d1548103d12582f782aaeb9a3e22891ea179cd",
+    "url": "https://foreverdb.net/downloads/addon-data/GearFinder.lua?v=32a07861ce",
+    "sha256": "32a07861ceb742ec14f1b805ad2ca8bd9c528eb84c5a491dc802082c3850cda7",
     "bytes": 213475
    },
    "Data/Recipes.lua": {
-    "url": "https://foreverdb.net/downloads/addon-data/Recipes.lua?v=e67ef4ad86",
-    "sha256": "e67ef4ad865244a14bebb03c6b77fdd370c425eabbeef518d79ebccfbffa19fc",
-    "bytes": 530880
+    "url": "https://foreverdb.net/downloads/addon-data/Recipes.lua?v=64828553e0",
+    "sha256": "64828553e0ee51b3fe469ca10cdf725ba7b94f084cdaeac07c841b45e7ac6b50",
+    "bytes": 530867
    },
    "Data/Meta.lua": {
-    "url": "https://foreverdb.net/downloads/addon-data/Meta.lua?v=95f75e533a",
-    "sha256": "95f75e533ab92ff84b45d827dd1c7b32734fb6549f0abb4174db7c922e1b48a0",
+    "url": "https://foreverdb.net/downloads/addon-data/Meta.lua?v=010fb7f2de",
+    "sha256": "010fb7f2de7f982d2d72d7bf77efcc4997efefb33c66ed3b0d171730cf4d6fe4",
     "bytes": 284
    }
   },
@@ -807,7 +807,7 @@
   "3275": {"name":"Flax Gloves","sources":[{"kind":"quest","quest":364,"name":"The Mindless Ones","min_level":1,"side":"Horde","label":"s"}],"side":"Horde"},
   "3276": {"name":"Deathguard Buckler","sources":[{"kind":"quest","quest":382,"name":"The Red Messenger","min_level":2,"side":"Horde","label":"s","giver":{"map":1420,"x":32.1,"y":66,"label":"k"}}],"side":"Horde"},
   "3277": {"name":"Executor Staff","sources":[{"kind":"quest","quest":382,"name":"The Red Messenger","min_level":2,"side":"Horde","label":"s","giver":{"map":1420,"x":32.1,"y":66,"label":"k"}}],"side":"Horde"},
-  "3279": {"name":"Battle Chain Boots","sources":[{"kind":"creature","npc":3244,"name":"Greater Plainstrider","label":"s"},{"kind":"creature","npc":3246,"name":"Fleeting Plainstrider","label":"s"}]},
+  "3279": {"name":"Battle Chain Boots","sources":[{"kind":"creature","npc":3272,"name":"Kolkar Wrangler","label":"s"},{"kind":"creature","npc":3244,"name":"Greater Plainstrider","label":"s"}]},
   "3280": {"name":"Battle Chain Bracers","sources":[{"kind":"creature","npc":3207,"name":"Hexed Troll","label":"s"},{"kind":"creature","npc":2960,"name":"Prairie Wolf Alpha","label":"s"}]},
   "3281": {"name":"Battle Chain Gloves","sources":[{"kind":"creature","npc":256092,"name":"Shadowgale Shriekling","label":"s"},{"kind":"creature","npc":2177,"name":"Writhing Highborne","label":"s"}]},
   "3282": {"name":"Battle Chain Pants","sources":[{"kind":"drop","instance":389,"boss":"","raid":false,"label":"s"},{"kind":"creature","npc":3130,"name":"Thunder Lizard","label":"s"}]},
@@ -3733,7 +3733,7 @@
   "14799": {"name":"Bloodlust Boots","sources":[{"kind":"creature","npc":11444,"name":"Gordok Mage-Lord","label":"s"},{"kind":"creature","npc":11459,"name":"Ironbark Protector","label":"s"}]},
   "14800": {"name":"Bloodlust Buckler","sources":[{"kind":"drop","instance":289,"boss":"Marduk Blackpool","pct":0.02,"raid":false,"label":"k","npc":10433}]},
   "14801": {"name":"Bloodlust Cape","sources":[{"kind":"creature","npc":7107,"name":"Jadefire Trickster","label":"s"},{"kind":"creature","npc":9167,"name":"Frenzied Pterrordax","label":"s"}]},
-  "14802": {"name":"Bloodlust Gauntlets","sources":[{"kind":"creature","npc":12178,"name":"Tortured Druid","label":"s"},{"kind":"creature","npc":247237,"name":"Blackmaw Berserker","label":"s"}]},
+  "14802": {"name":"Bloodlust Gauntlets","sources":[{"kind":"creature","npc":11464,"name":"Warpwood Tangler","label":"s"},{"kind":"creature","npc":12178,"name":"Tortured Druid","label":"s"}]},
   "14805": {"name":"Bloodlust Britches","sources":[{"kind":"creature","npc":247237,"name":"Blackmaw Berserker","label":"s"},{"kind":"creature","npc":250023,"name":"Blackmaw Thrall","label":"s"}]},
   "14806": {"name":"Bloodlust Epaulets","sources":[{"kind":"creature","npc":11441,"name":"Gordok Brute","label":"s"},{"kind":"drop","instance":230,"boss":"Plugger Spazzring","pct":0.2,"raid":false,"label":"k","npc":9499}]},
   "14807": {"name":"Bloodlust Bracelets","sources":[{"kind":"drop","instance":349,"boss":"Princess Theradras","pct":0.19,"raid":false,"label":"k","npc":12201}]},
@@ -3953,7 +3953,7 @@
   "15298": {"name":"Grizzly Buckler","sources":[{"kind":"drop","instance":389,"boss":"Oggleflint","pct":10,"raid":false,"label":"s","npc":11517,"kills":30},{"kind":"creature","npc":11318,"name":"Ragefire Trogg","label":"s"}]},
   "15299": {"name":"Grizzly Cape","sources":[{"kind":"creature","npc":2029,"name":"Timberling Mire Beast","label":"s"},{"kind":"creature","npc":2234,"name":"Young Reef Crawler","label":"s"}]},
   "15300": {"name":"Grizzly Gloves","sources":[{"kind":"drop","instance":389,"boss":"","raid":false,"label":"s"},{"kind":"creature","npc":11318,"name":"Ragefire Trogg","label":"s"}]},
-  "15301": {"name":"Grizzly Slippers","sources":[{"kind":"drop","instance":389,"boss":"","raid":false,"label":"s"},{"kind":"creature","npc":3244,"name":"Greater Plainstrider","label":"s"}]},
+  "15301": {"name":"Grizzly Slippers","sources":[{"kind":"drop","instance":389,"boss":"","raid":false,"label":"s"},{"kind":"creature","npc":3272,"name":"Kolkar Wrangler","label":"s"}]},
   "15302": {"name":"Grizzly Belt","sources":[{"kind":"creature","npc":3244,"name":"Greater Plainstrider","label":"s"},{"kind":"creature","npc":256092,"name":"Shadowgale Shriekling","label":"s"}]},
   "15303": {"name":"Grizzly Pants","sources":[{"kind":"drop","instance":389,"boss":"","raid":false,"label":"s"},{"kind":"creature","npc":11322,"name":"Searing Blade Cultist","label":"s"}]},
   "15304": {"name":"Grizzly Jerkin","sources":[{"kind":"drop","instance":389,"boss":"Jergosh the Invoker","raid":false,"label":"s","npc":11518},{"kind":"creature","npc":3245,"name":"Ornery Plainstrider","label":"s"}]},
@@ -4098,7 +4098,7 @@
   "15784": {"name":"Crystal Breeze Mantle","sources":[{"kind":"quest","quest":5121,"name":"High Chief Winterfall","min_level":54,"label":"s","giver":{"map":1452,"x":31.3,"y":45.2,"label":"k"}}]},
   "15786": {"name":"Fernpulse Jerkin","sources":[{"kind":"quest","quest":5121,"name":"High Chief Winterfall","min_level":54,"label":"s","giver":{"map":1452,"x":31.3,"y":45.2,"label":"k"}}]},
   "15787": {"name":"Willow Band Hauberk","sources":[{"kind":"quest","quest":5121,"name":"High Chief Winterfall","min_level":54,"label":"s","giver":{"map":1452,"x":31.3,"y":45.2,"label":"k"}}]},
-  "15789": {"name":"Deep River Cloak","sources":[{"kind":"quest","quest":4842,"name":"Strange Sources","min_level":51,"label":"s","giver":{"map":1452,"x":31.3,"y":45.2,"label":"k"}}]},
+  "15789": {"name":"Deep River Cloak","sources":[{"kind":"quest","quest":4842,"name":"Strange Sources","min_level":51,"label":"s","giver":{"map":1452,"x":31.2,"y":45.2,"label":"k"}}]},
   "15791": {"name":"Turquoise Sash","sources":[{"kind":"quest","quest":5253,"name":"The Crystal of Zin-Malor","min_level":53,"side":"Alliance","label":"k","giver":{"map":1452,"x":52,"y":30.4,"label":"k"}}],"side":"Alliance"},
   "15792": {"name":"Plow Wood Spaulders","sources":[{"kind":"quest","quest":5253,"name":"The Crystal of Zin-Malor","min_level":53,"side":"Alliance","label":"k","giver":{"map":1452,"x":52,"y":30.4,"label":"k"}}],"side":"Alliance"},
   "15795": {"name":"Emerald Mist Gauntlets","sources":[{"kind":"quest","quest":5253,"name":"The Crystal of Zin-Malor","min_level":53,"side":"Alliance","label":"k","giver":{"map":1452,"x":52,"y":30.4,"label":"k"}}],"side":"Alliance"},
@@ -7092,10 +7092,10 @@
   "274295": {"name":"Band of Crimson Light","sources":[{"kind":"drop","instance":189,"boss":"Herod","pct":22.22,"raid":false,"label":"s","npc":3975,"kills":18},{"kind":"creature","npc":3975,"name":"Herod","label":"s"}]},
   "274380": {"name":"Decaying Flesh Bands","sources":[{"kind":"drop","instance":129,"boss":"Plaguemaw the Rotting","pct":42.86,"raid":false,"label":"s","npc":7356,"kills":7},{"kind":"creature","npc":7356,"name":"Plaguemaw the Rotting","label":"s"}]},
   "274381": {"name":"Coldbringer Spine","sources":[{"kind":"drop","instance":129,"boss":"Amnennar the Coldbringer","pct":75,"raid":false,"label":"s","npc":7358,"kills":8},{"kind":"creature","npc":7358,"name":"Amnennar the Coldbringer","label":"s"}]},
-  "274383": {"name":"Kanai's Knife","sources":[{"kind":"quest","quest":96558,"name":"Quest 96558","min_level":56,"label":"s","giver":{"map":2482,"x":27.5,"y":51,"label":"k"}}]},
-  "274384": {"name":"Illegible Dogtags","sources":[{"kind":"quest","quest":96558,"name":"Quest 96558","min_level":56,"label":"s","giver":{"map":2482,"x":27.5,"y":51,"label":"k"}}]},
+  "274383": {"name":"Kanai's Knife","sources":[{"kind":"quest","quest":96558,"name":"Quest 96558","min_level":56,"label":"s","giver":{"map":2482,"x":27.5,"y":50.9,"label":"k"}}]},
+  "274384": {"name":"Illegible Dogtags","sources":[{"kind":"quest","quest":96558,"name":"Quest 96558","min_level":56,"label":"s","giver":{"map":2482,"x":27.5,"y":50.9,"label":"k"}}]},
   "274385": {"name":"Abomination Chain","sources":[{"kind":"drop","instance":129,"boss":"Glutton","pct":62.5,"raid":false,"label":"s","npc":8567,"kills":8},{"kind":"creature","npc":8567,"name":"Glutton","label":"s"}]},
-  "274386": {"name":"Toy Soldier","sources":[{"kind":"quest","quest":96558,"name":"Quest 96558","min_level":56,"label":"s","giver":{"map":2482,"x":27.5,"y":51,"label":"k"}}]},
+  "274386": {"name":"Toy Soldier","sources":[{"kind":"quest","quest":96558,"name":"Quest 96558","min_level":56,"label":"s","giver":{"map":2482,"x":27.5,"y":50.9,"label":"k"}}]},
   "274417": {"name":"Barkskin Baubles","sources":[{"kind":"vendor","npc":256629,"price":0,"label":"s"}]},
   "274418": {"name":"Burrow Barricade","sources":[{"kind":"vendor","npc":256629,"price":0,"label":"s"}]},
   "274419": {"name":"Bear Poking Stick","sources":[{"kind":"vendor","npc":256629,"price":0,"label":"s"}]},
@@ -7303,7 +7303,7 @@
   "276336": {"name":"Yashiro's Spirit Bead","sources":[{"kind":"quest","quest":96983,"name":"Yashiro's Windwalk","min_level":56,"label":"s","giver":{"map":2482,"x":49.3,"y":32.7,"label":"k"}}]},
   "276337": {"name":"Thaelemaches' Talisman","sources":[{"kind":"quest","quest":97010,"name":"Blind Vengeance","min_level":56,"label":"s","giver":{"map":2482,"x":63.3,"y":25.9,"label":"k"}}]},
   "276338": {"name":"Claw of Shalla'kal","sources":[{"kind":"quest","quest":93615,"name":"Kits and Cats","min_level":52,"label":"s","giver":{"map":2482,"x":31.4,"y":50.2,"label":"k"}}]},
-  "276339": {"name":"Cured Staghide Leggings","sources":[{"kind":"quest","quest":93617,"name":"Prey and Predator","min_level":54,"label":"s","giver":{"map":2482,"x":28.6,"y":43.2,"label":"k"}}]},
+  "276339": {"name":"Cured Staghide Leggings","sources":[{"kind":"quest","quest":93617,"name":"Prey and Predator","min_level":54,"label":"s","giver":{"map":2482,"x":28.6,"y":43.1,"label":"k"}}]},
   "276341": {"name":"Plaguecrusher Greaves","sources":[{"kind":"quest","quest":95026,"name":"Blight No More","min_level":53,"label":"s","giver":{"map":2482,"x":13.9,"y":54.7,"label":"k"}}]},
   "276394": {"name":"Luxurious Smoking Jacket","sources":[{"kind":"drop","instance":329,"boss":"Ezra Grimm","pct":50,"raid":false,"label":"s","npc":11058,"kills":2},{"kind":"creature","npc":11058,"name":"Fras Siabi","label":"s"}]},
   "276395": {"name":"Grimm's Packing Gloves","sources":[{"kind":"drop","instance":329,"boss":"Ezra Grimm","pct":50,"raid":false,"label":"s","npc":11058,"kills":2},{"kind":"drop","instance":33,"boss":"","raid":false,"label":"s"}]},
