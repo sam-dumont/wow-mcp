@@ -516,3 +516,24 @@ def test_a_blue_post_list_that_failed_holds_or_says_so(blue_posts):
     got = meta.collect(state, fetch, today="2026-11-23", staff_only=True)
     assert [i["url"] for i in got["items"]] == [f"{FORUM}/t/5003/1"]
     assert got["notes"] == ["blizzard-forums: ForeverDB's feed HTTP 503"]
+
+
+def test_the_0_15_7_validation_facts():
+    """#667: the shaman question the hotfix answered is narrowed, the twink bracket has its dedicated source,
+    class_meta ranks the class's specs from a dated source, and the mail rule is there."""
+    import json as _json
+    from pathlib import Path as _Path
+
+    from wowstats import classmeta as _cm
+    from wowstats.analysis import kb as _kb
+
+    root = _Path(__file__).resolve().parents[1] / "data" / "kb" / "research"
+    cls = _json.loads((root / "classes.json").read_text())
+    q = next(x for x in cls["open_questions"] if x["id"] == "classes:shaman:open:1")
+    assert "final stats" not in q["text"] and "16 Strength" in q["why"]
+    pvp = _json.loads((root / "pvp.json").read_text())
+    twink = next(n for n in pvp["notes"] if n["id"] == "pvp:KB-PVP-13:5:n2")
+    assert twink["source_url"].startswith("https://forevertwinking.com/") and twink["applies_to"]["levels"] == [10, 19]
+    dr = _cm.describe("WARRIOR", "Arms", 53)["dps_ranking"]
+    assert [(s["spec"], s["dps"]) for s in dr["specs"]] == [("Fury", 449.0), ("Arms", 391.6)] and dr["as_of"]
+    assert _kb.static_rule("game.mail_factions")["value"] == {"cross_faction_mail": False}

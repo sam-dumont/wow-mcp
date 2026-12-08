@@ -487,6 +487,153 @@
       "last_verified": "2026-11-18",
       "note": "Research lane dungeons (dungeon.drowned_city, kroldok_stronghold, alcaz_prison, blackmaw_hold, shapers_terrace)."
     },
+    "dungeon.door_levels": {
+      "statement": "The level each classic dungeon's door lets a character in from, by its instance Map id: ForeverDB's \"Enter from level N\" on each dungeon's page. Not the Group Finder's minimum, which is often higher (Zul'Farrak: door 39, Group Finder 44). Forever's new dungeons' pages give none.",
+      "value": {
+        "33": {
+          "name": "Shadowfang Keep",
+          "enter_from": 11,
+          "url": "https://foreverdb.net/dungeon/33-shadowfang-keep",
+          "quote": "Enter from level 11."
+        },
+        "34": {
+          "name": "Stormwind Stockade",
+          "enter_from": 15,
+          "url": "https://foreverdb.net/dungeon/34-stormwind-stockade",
+          "quote": "Enter from level 15."
+        },
+        "36": {
+          "name": "Deadmines",
+          "enter_from": 10,
+          "url": "https://foreverdb.net/dungeon/36-deadmines",
+          "quote": "Enter from level 10."
+        },
+        "43": {
+          "name": "Wailing Caverns",
+          "enter_from": 10,
+          "url": "https://foreverdb.net/dungeon/43-wailing-caverns",
+          "quote": "Enter from level 10."
+        },
+        "47": {
+          "name": "Razorfen Kraul",
+          "enter_from": 25,
+          "url": "https://foreverdb.net/dungeon/47-razorfen-kraul",
+          "quote": "Enter from level 25."
+        },
+        "48": {
+          "name": "Blackfathom Deeps",
+          "enter_from": 15,
+          "url": "https://foreverdb.net/dungeon/48-blackfathom-deeps",
+          "quote": "Enter from level 15."
+        },
+        "70": {
+          "name": "Uldaman",
+          "enter_from": 30,
+          "url": "https://foreverdb.net/dungeon/70-uldaman",
+          "quote": "Enter from level 30."
+        },
+        "90": {
+          "name": "Gnomeregan",
+          "enter_from": 19,
+          "url": "https://foreverdb.net/dungeon/90-gnomeregan",
+          "quote": "Enter from level 19."
+        },
+        "109": {
+          "name": "Sunken Temple",
+          "enter_from": 45,
+          "url": "https://foreverdb.net/dungeon/109-sunken-temple",
+          "quote": "Enter from level 45."
+        },
+        "129": {
+          "name": "Razorfen Downs",
+          "enter_from": 35,
+          "url": "https://foreverdb.net/dungeon/129-razorfen-downs",
+          "quote": "Enter from level 35."
+        },
+        "189": {
+          "name": "Scarlet Monastery",
+          "enter_from": 20,
+          "url": "https://foreverdb.net/dungeon/189-scarlet-monastery",
+          "quote": "Enter from level 20."
+        },
+        "209": {
+          "name": "Zul'Farrak",
+          "enter_from": 39,
+          "url": "https://foreverdb.net/dungeon/209-zulfarrak",
+          "quote": "Enter from level 39."
+        },
+        "229": {
+          "name": "Blackrock Spire",
+          "enter_from": 48,
+          "url": "https://foreverdb.net/dungeon/229-blackrock-spire",
+          "quote": "Enter from level 48."
+        },
+        "230": {
+          "name": "Blackrock Depths",
+          "enter_from": 42,
+          "url": "https://foreverdb.net/dungeon/230-blackrock-depths",
+          "quote": "Enter from level 42."
+        },
+        "289": {
+          "name": "Scholomance",
+          "enter_from": 33,
+          "url": "https://foreverdb.net/dungeon/289-scholomance",
+          "quote": "Enter from level 33."
+        },
+        "329": {
+          "name": "Stratholme",
+          "enter_from": 37,
+          "url": "https://foreverdb.net/dungeon/329-stratholme",
+          "quote": "Enter from level 37."
+        },
+        "349": {
+          "name": "Maraudon",
+          "enter_from": 25,
+          "url": "https://foreverdb.net/dungeon/349-maraudon",
+          "quote": "Enter from level 25."
+        },
+        "389": {
+          "name": "Ragefire Chasm",
+          "enter_from": 10,
+          "url": "https://foreverdb.net/dungeon/389-ragefire-chasm",
+          "quote": "Enter from level 10."
+        },
+        "429": {
+          "name": "Dire Maul",
+          "enter_from": 31,
+          "url": "https://foreverdb.net/dungeon/429-dire-maul",
+          "quote": "Enter from level 31."
+        }
+      },
+      "source_url": "https://foreverdb.net/dungeon/209-zulfarrak",
+      "sources": [
+        "https://foreverdb.net/dungeon/33-shadowfang-keep",
+        "https://foreverdb.net/dungeon/34-stormwind-stockade",
+        "https://foreverdb.net/dungeon/36-deadmines",
+        "https://foreverdb.net/dungeon/43-wailing-caverns",
+        "https://foreverdb.net/dungeon/47-razorfen-kraul",
+        "https://foreverdb.net/dungeon/48-blackfathom-deeps",
+        "https://foreverdb.net/dungeon/70-uldaman",
+        "https://foreverdb.net/dungeon/90-gnomeregan",
+        "https://foreverdb.net/dungeon/109-sunken-temple",
+        "https://foreverdb.net/dungeon/129-razorfen-downs",
+        "https://foreverdb.net/dungeon/189-scarlet-monastery",
+        "https://foreverdb.net/dungeon/209-zulfarrak",
+        "https://foreverdb.net/dungeon/229-blackrock-spire",
+        "https://foreverdb.net/dungeon/230-blackrock-depths",
+        "https://foreverdb.net/dungeon/289-scholomance",
+        "https://foreverdb.net/dungeon/329-stratholme",
+        "https://foreverdb.net/dungeon/349-maraudon",
+        "https://foreverdb.net/dungeon/389-ragefire-chasm",
+        "https://foreverdb.net/dungeon/429-dire-maul"
+      ],
+      "source_type": "datamined",
+      "date": "2026-12-08",
+      "confidence": "high",
+      "scope": "forever",
+      "last_verified": "2026-12-08",
+      "note": "Each value's quote is the page's own words; read 8 Dec 2026 (#663)."
+    },
     "dungeon.wowhead_guides": {
       "statement": "Wowhead's WoW Forever dungeon guides, one per dungeon or one per wing. Each URL was fetched on the date checked and answered 200 with that dungeon's guide; the list is Wowhead's own dungeon guide menu. Krol'dok Stronghold, Blackmaw Hold and Shaper's Terrace have no guide yet: their links stay on Wowhead's database.",
       "value": {
@@ -676,6 +823,225 @@
       "confidence": "high",
       "scope": "forever",
       "last_verified": "2026-11-25"
+    },
+    "class.dps_ranking_60": {
+      "statement": "Every damage spec's simulated single-target DPS at level 60, best first: ForeverDB's simulator on the game client's data (build 1.60.1.71309), bare gear plus raid buffs, one target, a 3-minute fight; `dps_buffed` adds flasks, food, potions and enchants. A spec comparison, not a raid log: the page says its numbers run lower than other sites'.",
+      "value": [
+        {
+          "rank": 1,
+          "class": "HUNTER",
+          "spec": "Survival",
+          "dps": 509.1,
+          "pct_of_top": 100,
+          "dps_buffed": 722.1,
+          "quote": "Survival Hunter: 509.1 DPS"
+        },
+        {
+          "rank": 2,
+          "class": "HUNTER",
+          "spec": "Beast Mastery",
+          "dps": 485.9,
+          "pct_of_top": 95,
+          "dps_buffed": 680.8,
+          "quote": "Beast Mastery Hunter: 485.9 DPS"
+        },
+        {
+          "rank": 3,
+          "class": "ROGUE",
+          "spec": "Combat",
+          "dps": 464.6,
+          "pct_of_top": 91,
+          "dps_buffed": 638.3,
+          "quote": "Combat Rogue: 464.6 DPS"
+        },
+        {
+          "rank": 4,
+          "class": "WARRIOR",
+          "spec": "Fury",
+          "dps": 449.0,
+          "pct_of_top": 88,
+          "dps_buffed": 688.7,
+          "quote": "Fury Warrior: 449.0 DPS"
+        },
+        {
+          "rank": 5,
+          "class": "SHAMAN",
+          "spec": "Enhancement",
+          "dps": 445.6,
+          "pct_of_top": 88,
+          "dps_buffed": 633.4,
+          "quote": "Enhancement Shaman: 445.6 DPS"
+        },
+        {
+          "rank": 6,
+          "class": "HUNTER",
+          "spec": "Marksmanship",
+          "dps": 437.3,
+          "pct_of_top": 86,
+          "dps_buffed": 649.7,
+          "quote": "Marksmanship Hunter: 437.3 DPS"
+        },
+        {
+          "rank": 7,
+          "class": "WARRIOR",
+          "spec": "Arms",
+          "dps": 391.6,
+          "pct_of_top": 77,
+          "dps_buffed": 552.1,
+          "quote": "Arms Warrior: 391.6 DPS"
+        },
+        {
+          "rank": 8,
+          "class": "ROGUE",
+          "spec": "Subtlety",
+          "dps": 384.4,
+          "pct_of_top": 76,
+          "dps_buffed": 539.3,
+          "quote": "Subtlety Rogue: 384.4 DPS"
+        },
+        {
+          "rank": 9,
+          "class": "DRUID",
+          "spec": "Feral (Cat)",
+          "dps": 358.1,
+          "pct_of_top": 70,
+          "dps_buffed": 471.5,
+          "quote": "Feral (Cat) Druid: 358.1 DPS"
+        },
+        {
+          "rank": 10,
+          "class": "WARLOCK",
+          "spec": "Affliction",
+          "dps": 350.6,
+          "pct_of_top": 69,
+          "dps_buffed": 559.8,
+          "quote": "Affliction Warlock: 350.6 DPS"
+        },
+        {
+          "rank": 11,
+          "class": "ROGUE",
+          "spec": "Assassination",
+          "dps": 342.6,
+          "pct_of_top": 67,
+          "dps_buffed": 472.8,
+          "quote": "Assassination Rogue: 342.6 DPS"
+        },
+        {
+          "rank": 12,
+          "class": "PALADIN",
+          "spec": "Retribution",
+          "dps": 339.6,
+          "pct_of_top": 67,
+          "dps_buffed": 490.9,
+          "quote": "Retribution Paladin: 339.6 DPS"
+        },
+        {
+          "rank": 13,
+          "class": "DRUID",
+          "spec": "Balance",
+          "dps": 338.2,
+          "pct_of_top": 66,
+          "dps_buffed": 667.7,
+          "quote": "Balance Druid: 338.2 DPS"
+        },
+        {
+          "rank": 14,
+          "class": "SHAMAN",
+          "spec": "Elemental",
+          "dps": 324.2,
+          "pct_of_top": 64,
+          "dps_buffed": 675.9,
+          "quote": "Elemental Shaman: 324.2 DPS"
+        },
+        {
+          "rank": 15,
+          "class": "PRIEST",
+          "spec": "Shadow",
+          "dps": 312.6,
+          "pct_of_top": 61,
+          "dps_buffed": 631.0,
+          "quote": "Shadow Priest: 312.6 DPS"
+        },
+        {
+          "rank": 16,
+          "class": "WARLOCK",
+          "spec": "Demonology",
+          "dps": 303.4,
+          "pct_of_top": 60,
+          "dps_buffed": 471.3,
+          "quote": "Demonology Warlock: 303.4 DPS"
+        },
+        {
+          "rank": 17,
+          "class": "WARLOCK",
+          "spec": "Destruction",
+          "dps": 269.6,
+          "pct_of_top": 53,
+          "dps_buffed": 425.1,
+          "quote": "Destruction Warlock: 269.6 DPS"
+        },
+        {
+          "rank": 18,
+          "class": "MAGE",
+          "spec": "Fire",
+          "dps": 258.6,
+          "pct_of_top": 51,
+          "dps_buffed": 572.8,
+          "quote": "Fire Mage: 258.6 DPS"
+        },
+        {
+          "rank": 19,
+          "class": "MAGE",
+          "spec": "Arcane",
+          "dps": 248.9,
+          "pct_of_top": 49,
+          "dps_buffed": 453.9,
+          "quote": "Arcane Mage: 248.9 DPS"
+        },
+        {
+          "rank": 20,
+          "class": "MAGE",
+          "spec": "Frost",
+          "dps": 240.5,
+          "pct_of_top": 47,
+          "dps_buffed": 487.4,
+          "quote": "Frost Mage: 240.5 DPS"
+        }
+      ],
+      "source_url": "https://foreverdb.net/rankings",
+      "sources": [
+        {
+          "url": "https://foreverdb.net/rankings",
+          "date": "2026-12-08",
+          "quote": "DPS ranking at level 60: every spec, best first"
+        }
+      ],
+      "source_type": "datamined",
+      "date": "2026-12-08",
+      "confidence": "medium",
+      "scope": "forever",
+      "last_verified": "2026-12-08",
+      "note": "The page is updated every day; this is its 8 Dec 2026 run (#667)."
+    },
+    "game.mail_factions": {
+      "statement": "Mail never crosses factions: an Alliance character can't mail a Horde one, even on the same account and realm (Classic Era has no account-bound items to make an exception). Move gold or items to the other side through a neutral auction house with a second player, never the mailbox.",
+      "value": {
+        "cross_faction_mail": false
+      },
+      "source_url": "https://warcraft.wiki.gg/wiki/Mailbox",
+      "sources": [
+        {
+          "url": "https://warcraft.wiki.gg/wiki/Mailbox",
+          "date": "2026-12-08",
+          "quote": "nothing can be mailed between factions or realms"
+        }
+      ],
+      "source_type": "community",
+      "date": "2026-12-08",
+      "confidence": "medium",
+      "scope": "classic_fallback",
+      "last_verified": "2026-12-08",
+      "note": "Classic Era's rule; no Forever source says otherwise (#667)."
     }
   }
 }

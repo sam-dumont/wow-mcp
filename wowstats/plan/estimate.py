@@ -539,7 +539,7 @@ def dungeons(inp: dict, p: dict, mount: dict) -> list[dict]:
         # waits for it otherwise, whatever its gear.
         fits = b["fits_now"] if b else lo <= level <= hi
         entry = {"name": d["name"], "min": lo, "max": hi, "fits_now": fits, "vs_guide": v,
-                 "opens_at": lo if lo > level else None, "levels": b["levels"] if b else None, "needs_group": True,
+                 "opens_at": b["opens_at"] if b else None, "levels": b["levels"] if b else None, "needs_group": True,
                  "verdict": b["verdict"] if b else None, "why": b["why"] if b else None,
                  "priority": b["value"] if b else None, "goals": b["goals"] if b else [],
                  "top_items": sorted(now_items + later, key=lambda g: -(g["gain"] * (g["chance"] or 0)))[:4],

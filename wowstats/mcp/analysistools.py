@@ -351,6 +351,8 @@ def warm(ctx: T.Ctx, args: dict) -> bool:
 
 def _ids(args: dict, cap: int) -> list[str]:
     ids = args.get("ids") or []
+    if isinstance(args.get("id"), str) and args["id"].strip():  # kb_get's single id: what clients send (#668)
+        ids = [args["id"].strip(), *(ids if isinstance(ids, list) else [])]
     if not isinstance(ids, list) or not ids:
         raise T.ToolError("ids is a list of kind:id strings, e.g. [\"npc:1234\", \"quest:56\"]")
     return [str(i) for i in ids][:cap]
@@ -557,6 +559,7 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
            "game:riding): that subject's open research facts and notes, each with its quote and source, paged.",
            S({"char": CHAR, "ids": {"type": "array", "items": {"type": "string"}, "maxItems": 10,
                                "description": "Up to 10 kind:id strings, e.g. npc:1234, quest:56."},
+              "id": {"type": "string", "description": "One kind:id, e.g. npc:1234 (the same as ids with one)."},
               "subject": {"type": "string", "description": "A research subject id, e.g. dungeon:1583, class:MAGE."},
               "page": {"type": "integer", "minimum": 1, "description": "The subject's page (default 1)."}}, ()),
            _guard(t_kb_get), writes="counts"),

@@ -343,7 +343,7 @@ A run:
    outside the repo. It writes `$OUT/roster.ndjson`, `$OUT/raw/<Name>/` (the character's events, the account's
    setup report and auction scans, and `index.json` with the feeds and their fields), `$OUT/briefs/` (three filled
    briefs per character), runs every question's calls under the agent `mcp-<qid>` with `char` set, writes the
-   sheets and `$OUT/run.json` (seconds and the stack's peak memory), and stops the stack unless `--keep`.
+   sheets and `$OUT/run.json` (seconds and the stack's peak memory; with `--keep`, its peak so far), and stops the stack unless `--keep`.
 3. With `--keep`, the MCP answerers: one agent per character from `$OUT/briefs/mcp-<Name>.md`, mid-size model.
    `numcheck.py $OUT/stack ans-<Name> QID ANSWER.md` traces each answer's numbers as in the answer review. Then
    `touch $OUT/stack/stop`.

@@ -677,12 +677,12 @@ def trainer_cost(spell: int) -> dict | None:
                        "data_version": src.get("data_version"), "build": src.get("build")}}
 
 
-def _trainer_recipe(spell: int) -> dict:
+def _trainer_recipe(spell: int, npcs: list | None = None) -> dict:
     ref = reference()
     guide_row = (ref.get("trainer") or {}).get(str(spell)) or {}
     observed = (ref.get("_observations", {}).get("trainer") or {}).get(str(spell)) or {}
     # Who teaches it: the guide's `learn ... npc` trainers (Polestar v0.4.4 on).
-    npcs = (ref.get("trainer_npcs") or {}).get(str(spell)) or []
+    npcs = (ref.get("trainer_npcs") or {}).get(str(spell)) or list(npcs or [])
     if not guide_row and not observed and not npcs:
         return {}
     out = {"kind": "trainer", "skill": guide_row.get("from"), "copper": guide_row.get("copper")}
@@ -801,10 +801,10 @@ def route(line: int, rank: int, target: int, who: Who, led: Ledger | None = None
             continue
         seen.add(sp)
         entry = {"spell": sp, "name": (recipe(sp) or {}).get("name"), "step": st["n"], "known": who.knows(line, sp)}
-        if item := le.get("item"):
+        if (item := le.get("item")) and not le.get("npcs"):  # npcs: trainers teach it, item or not (#665)
             entry.update(_pattern_entry(item, who))
         else:
-            tr = _trainer_recipe(sp)
+            tr = _trainer_recipe(sp, le.get("npcs"))
             entry.update(trainer=True, copper=tr.get("copper"), skill=tr.get("skill"),
                          **({"copper_source": tr["copper_source"]} if tr.get("copper_source") else {}))
         out["learn"].append(entry)

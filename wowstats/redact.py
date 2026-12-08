@@ -325,7 +325,7 @@ VS_GUIDE = {**_keys("agrees", "we_say", "reason", "under_floor", "text"), "guide
 # and players' recorded entry levels, and the level of a run of the
 # character's under the Group Finder's minimum (the door is open there).
 IDEAL = _keys("from_level", "source", "p25", "p90", "people")
-LEVELS = {**_keys("can_enter", "can_enter_from", "ran_below_at", "text"),
+LEVELS = {**_keys("can_enter", "can_enter_from", "door", "door_from", "ran_below_at", "text"),
           "recommended": {"levels": [None], "from": None}, "ideal": IDEAL}
 MOVE = {**_keys("text", "link", "cite", "kind", "title", "detail", "action", "blocker", "item_id", "skill_id",
                 "weight"),

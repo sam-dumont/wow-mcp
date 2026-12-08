@@ -126,7 +126,8 @@ def test_the_priest_at_32_follows_polestar(priest):
     # Scarlet Monastery's Graveyard waits for Polestar's floor (the dungeon's,
     # inside the wing's range); its gear alone is no reason.
     assert sm["verdict"] == "from level 36" and sm["value"] == "some"
-    assert sm["why"].startswith("recommended 30-") and "players usually go from 36" in sm["why"]
+    # Scarlet Monastery's door (ForeverDB "Enter from level 20."), then the wing's range.
+    assert sm["why"].startswith("door from 20 (ForeverDB), recommended 30-") and "players usually go from 36" in sm["why"]
     assert sm["why"].endswith("; you're 32") and sm["levels"]["ideal"]["from_level"] == 36
     assert sm["next"]["do"] == "level" and sm["next"]["level"] == 36
     assert sm["vs_guide"]["under_floor"] and sm["vs_guide"]["text"] is None

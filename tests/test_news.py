@@ -370,9 +370,10 @@ def test_an_event_three_weeks_away_preps_a_level_60_and_not_a_level_20(weeks):
     assert horde[0]["where"] == f"Blood and Thunder from {GORETOOTH}"
     assert horde[0]["action"] == f"Pick up Blood and Thunder from {GORETOOTH}."
     assert news.prep_gaps(LOW20, today=TODAY) == []
-    # A level-52 can start: the raid's level is what blocks it.
+    # The chain's first quest sets the level, never the raid's (#662):
+    # Dragonkin Menace's client minimum is 48.
     mid = news.prep_gaps({**TANK60, "level": 52}, today=TODAY)
-    assert mid and mid[0]["blocker"] == "level 60 (you are 52)"
+    assert mid and "level" not in (mid[0]["blocker"] or "")
     # Over NEAR_DAYS away: nothing yet.
     assert news.prep_gaps(TANK60, today=date(2026, 11, 1)) == []
     assert news.soon_line("Warrior", "Protection", 60, date(2026, 11, 28)).startswith("Coming 9 Dec: Raid opening")

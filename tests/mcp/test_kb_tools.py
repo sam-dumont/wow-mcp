@@ -84,6 +84,14 @@ def test_recipe_sources_are_searchable_without_a_character_sheet(ctx):
     assert docs[3]["url"].startswith("https://foreverdb.net/")
 
 
+def test_kb_get_takes_one_id_as_well_as_ids(ctx):
+    """#668: clients keep sending `id`; it is one more id, not an error."""
+    one = tools.call(ctx, "kb_get", {"id": "recipe:18405"})["documents"]
+    assert [d["id"] for d in one] == ["recipe:18405"]
+    both = tools.call(ctx, "kb_get", {"id": "recipe:18405", "ids": ["item:14046"]})["documents"]
+    assert [d["id"] for d in both] == ["recipe:18405", "item:14046"]
+
+
 def test_kb_search_pages_all_its_matches_without_switching_to_any_word_at_the_end(ctx):
     args = {"query": "Tailoring reagents", "kind": "recipe", "limit": 25}
     seen = []
