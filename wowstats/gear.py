@@ -915,6 +915,7 @@ def weights_for(ref: Reference, cls: str, key: str, mode: str,
     if cls == "HUNTER" and level < 60:
         w["rdps"] = w.pop("dps", 0)
     w["_spec"] = f"{cls}/{key}"
+    w["_level"] = level
     info = {"mode": mode, "label": f"{MODES[mode]} weights", "source": CREDIT["url"],
             "style": levelweights.weapon_style(cls, key),
             "model": {"levels": [model["from"], model["to"]], "estimate": model["estimate"],
@@ -992,7 +993,8 @@ def score_with(info: dict, w: dict, as_offhand: bool = False) -> float:
     value is in its blockValue (tools/game_items/export.py, Classic Era's
     shieldblockregular table). A proc or on-use effect counts as the stats
     wowstats.itemeffects.value gives for the spec (w["_spec"]) and hand,
-    with the character's fights (w["_fights"]) where it needs them, times
+    with the character's fights (w["_fights"]) and level (w["_level"])
+    where it needs them, times
     the same weights."""
     st = info["stats"]
     sp, heal = st.get("sp") or 0, st.get("heal") or 0
@@ -1016,7 +1018,7 @@ def score_with(info: dict, w: dict, as_offhand: bool = False) -> float:
     for k, v in (info.get("set") or {}).items():
         s += (w.get(k) or 0) * v
     if info.get("effect"):
-        v = itemeffects.value(info["effect"], w.get("_spec"), as_offhand, w.get("_fights"))
+        v = itemeffects.value(info["effect"], w.get("_spec"), as_offhand, w.get("_fights"), w.get("_level"))
         for k, x in v["stats"].items():
             s += stat_weight(w, k) * x
     return s
@@ -2248,7 +2250,7 @@ def effect_note(info: dict | None, w: dict | None, as_offhand: bool = False) -> 
     the value of the hand it is scored in, and only the stats these weights count."""
     if not (info and info.get("effect") and w):
         return {}
-    v = itemeffects.value(info["effect"], w.get("_spec"), as_offhand, w.get("_fights"))
+    v = itemeffects.value(info["effect"], w.get("_spec"), as_offhand, w.get("_fights"), w.get("_level"))
     return {"effect": itemeffects.note(v, lambda k: stat_weight(w, k))}
 
 
@@ -2335,6 +2337,7 @@ def _context(ref: Reference, sheet: dict, level, zone: str | None, done, spec: s
     # The character's own fights (wowstats.itemeffects.measures), for the
     # effects whose worth depends on the hits it takes; None: not counted.
     w["_fights"] = fights
+    w["_level"] = level
     from wowstats import gearfit
 
     points = gearfit.spec_points(ref, cls, key, sheet)

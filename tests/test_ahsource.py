@@ -206,7 +206,10 @@ def test_mcp_gear_carries_the_auction_house():
     assert ah["share_of_your_gold_pct"] == pytest.approx(2.5) and ah["affordable"] is True
     assert ah["gain_per_gold"] == pytest.approx(vest["gain_points"] / 0.31, abs=0.01)
     assert {"cheap", "listed", "seen_day", "share_of_next_riding_left_pct"} <= set(ah)
-    assert any(w.startswith("auction house: 31s") for w in vest["where"])
+    # listed whole in next_upgrades too: there with its ways, here its line and price (detail_in)
+    whole = next(u for u in out["next_upgrades"] if u["item_id"] == SPELLBINDER_VEST) \
+        if vest.get("detail_in") == "next_upgrades" else vest
+    assert any(w.startswith("auction house: 31s") for w in whole["where"])
     assert out["auction_house"]["upgrades_on_sale"] >= 1 and "to_do" not in out["auction_house"]
     # The stale price (3 days) is nowhere.
     assert not any(u["item_id"] == CRYSTALLINE_CUFFS and "auction_house" in u for u in out["next_upgrades"])

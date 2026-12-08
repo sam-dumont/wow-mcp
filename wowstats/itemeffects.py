@@ -117,7 +117,16 @@ def measures(cp) -> dict | None:
     got = cp.rows({"metrics": [f"effect_{k}" for k in MEASURES], "group_by": ["level"]})
     if not got or not got[0].get("effect_fights"):
         return None
-    return {"level": got[0]["level"], **{k: got[0][f"effect_{k}"] for k in MEASURES}}
+    out = {"level": got[0]["level"], **{k: got[0][f"effect_{k}"] for k in MEASURES}}
+    # The player's casts at that level, a second of fight: what a cost cut on every spell saves
+    # (wowstats.manacut).
+    secs = (out["fights"] or 0) * (out["fight_s"] or 0)
+    casts = cp.rows({"metrics": ["spell_casts"], "group_by": ["fight_spell_id"],
+                     "where": [{"dimension": "level", "op": "=", "value": out["level"]},
+                               {"dimension": "damage_by", "op": "=", "value": "player"}]}) if secs else []
+    out["cast_rates"] = {int(r["fight_spell_id"]): round(r["spell_casts"] / secs, 4) for r in casts
+                         if r.get("fight_spell_id") and r.get("spell_casts")}
+    return out
 
 
 MEASURES = ("fights", "fight_s", "cycle_s", "melee_hits", "melee_hits_per_s", "damage_per_hit")
@@ -139,7 +148,8 @@ def uptime(duration_s: float, cooldown_s: float) -> float:
 
 def mana_mp5(mana: float, cooldown_s: float) -> float:
     """Mana on use as mana per 5 seconds: mana x 5 / cooldown. A "next spell costs less" item's
-    mana is the whole cut, assuming the next spell costs at least that much."""
+    mana is the whole cut, assuming the next spell costs at least that much; a cut on every spell
+    for a while is what its casts save (cost_cut)."""
     return mana * 5 / cooldown_s if cooldown_s else 0.0
 
 
@@ -147,6 +157,17 @@ def uses_per_pull(cooldown_s: float, fight_s: float, cycle_s: float) -> float:
     """Uses of an on-use item per pull: once a pull when the cooldown is back by the next one
     (else pull length / cooldown), plus a use for each full cooldown inside the fight."""
     return min(1.0, cycle_s / cooldown_s) + math.floor(fight_s / cooldown_s)
+
+
+def cost_cut(x: dict, spec: str | None, level: int | None, fights: dict | None) -> tuple[float, str] | None:
+    """A cost cut on every spell of its window (the client's aura has no charge limit,
+    `aura_charges` 0): the mana its casts save (wowstats.manacut), None for any other mana on use
+    and for a "next spell" cut, which keeps the whole cut on one spell."""
+    if x.get("how") != "cost cut" or x.get("aura_charges") != 0 or not x.get("cut"):
+        return None
+    from wowstats import manacut
+
+    return manacut.saved(x, spec, level, fights)
 
 
 def proc_rate(chance: float, hits_per_s: float, icd_s: float) -> float:
@@ -169,9 +190,11 @@ def _hand(spec_m: dict | None, as_offhand: bool) -> float | None:
     return spec_m.get("off") if as_offhand else spec_m.get("main")
 
 
-def value(eff: dict | None, spec: str | None, as_offhand: bool, fights: dict | None) -> dict | None:
-    """One item's effect for one spec and hand -> {"stats": {key: points of the stat}, "parts":
-    [what was counted], "missing": [why a part was not]}, or None for an item with no effect."""
+def value(eff: dict | None, spec: str | None, as_offhand: bool, fights: dict | None,
+          level: int | None = None) -> dict | None:
+    """One item's effect for one spec and hand at the character's level -> {"stats": {key: points of
+    the stat}, "parts": [what was counted], "missing": [why a part was not]}, or None for an item with
+    no effect."""
     if not eff:
         return None
     stats: dict[str, float] = {}
@@ -214,6 +237,11 @@ def value(eff: dict | None, spec: str | None, as_offhand: bool, fights: dict | N
         elif t == "mana_on_use":
             if simulated:
                 continue  # the simulator's value has the mana in it already
+            got = cost_cut(x, spec, level, fights)
+            if got:
+                stats["mp5"] = stats.get("mp5", 0) + mana_mp5(got[0], x["cooldown_s"])
+                parts.append(got[1])
+                continue
             stats["mp5"] = stats.get("mp5", 0) + mana_mp5(x["mana"], x["cooldown_s"])
             parts.append("mana on use, the next spell taking the whole cut" if x["how"] == "cost cut"
                          else "mana on use")
