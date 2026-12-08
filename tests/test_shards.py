@@ -27,6 +27,21 @@ def test_a_new_file_weighs_the_median_and_browser_files_split_apart(tmp_path, mo
     assert {part["tests/x_browser.py"], part["tests/y_browser.py"]} == {1, 2}
 
 
+def test_a_new_browser_file_weighs_the_browser_files_median(tmp_path, monkeypatch):
+    """The fast files' median (a few seconds) made every browser file weigh
+    the same, so the browser split went by count (#703)."""
+    table = tmp_path / "shard_times.json"
+    table.write_text(json.dumps({"tests/a.py": 1, "tests/b.py": 1, "tests/c.py": 1, "tests/d.py": 1,
+                                 "tests/x_browser.py": 400, "tests/y_browser.py": 200, "tests/z_browser.py": 300}))
+    monkeypatch.setattr(conftest, "SHARD_TIMES", table)
+    part = conftest._shards({"tests/x_browser.py", "tests/y_browser.py", "tests/z_browser.py",
+                             "tests/new_browser.py"}, 2)
+    # The new file weighs 300 s: x and y 600 s, the new file and z 600 s.
+    # At the whole table's median (1 s) it would join x: 401 s against 500 s.
+    assert part == {"tests/x_browser.py": 1, "tests/y_browser.py": 1, "tests/z_browser.py": 2,
+                    "tests/new_browser.py": 2}
+
+
 def test_the_table_lists_real_files():
     """A renamed or deleted file left in the table only costs balance, but a
     table of nothing but stale names would split by the median alone."""
