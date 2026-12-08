@@ -788,8 +788,13 @@ class Store:
         """One request to the event store at `base` (wowstats.eventstore:
         VictoriaLogs through the process' gate, VL_GATE, or a SQLite file),
         in this person's tenant."""
-        from . import eventstore
+        from . import answerdeps, eventstore
 
+        if answerdeps.active():
+            # A read past the event cache: any row of the store may be in it
+            # (the archive's rows are the recent store's, older).
+            loc = self.vl_url if base in (self.vl_url, getattr(self, "vl_archive_url", None)) else base
+            answerdeps.note_events(loc, self.account_id or 0, "*")
         return eventstore.get(base).query(self.account_id, query, start, end, limit)
 
     def vl_paged(self, base: str, query: str, start: datetime, end: datetime, limit: int = ROW_LIMIT) -> list[dict]:

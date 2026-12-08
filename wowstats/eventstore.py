@@ -87,13 +87,63 @@ _OPEN_LOCK = threading.Lock()
 # finds those.
 _GEN: dict[tuple[str, int], int] = {}
 _GEN_LOCK = threading.Lock()
+# What each write touched (#689), per (store, tenant): the last generation
+# that moved a character, a character's feed, a character's feed and kind
+# ((char,), (char, feed), (char, feed, kind)), and "?": the last write whose
+# rows aren't known (a delete, another process' rows seen by the publisher).
+# Bounded by the characters, feeds and kinds, not by the writes.
+_TOUCHED: dict[tuple[str, int], dict] = {}
 
 
-def changed(location: str, tenant: int) -> None:
-    """Invalidate local readers after a write or an observed external change."""
+def touched_of(lines) -> set[tuple[str, str, str]] | None:
+    """{(character, feed, kind)} of screened lines (bytes or dicts); None
+    when a line can't be read (the write then counts as touching all)."""
+    from .eventcache import norm_char
+
+    out = set()
+    for line in lines:
+        try:
+            ev = line if isinstance(line, dict) else json.loads(line)
+        except ValueError:
+            return None
+        if not isinstance(ev, dict):
+            return None
+        out.add((norm_char(str(ev.get("char") or "")), str(ev.get("feed") or ""), str(ev.get("kind") or "")))
+    return out
+
+
+def changed(location: str, tenant: int, touched: set | None = None) -> None:
+    """Invalidate local readers after a write or an observed external change.
+    `touched`: what the write's rows were (touched_of); None: not known."""
     key = (location.rstrip("/"), int(tenant))
     with _GEN_LOCK:
-        _GEN[key] = _GEN.get(key, 0) + 1
+        gen = _GEN[key] = _GEN.get(key, 0) + 1
+        t = _TOUCHED.setdefault(key, {})
+        if touched is None:
+            t["?"] = gen
+            return
+        for char, feed, kind in touched:
+            t[(char,)] = t[(char, feed)] = t[(char, feed, kind)] = gen
+
+
+def known_since(location: str, tenant: int, gen: int) -> bool:
+    """Every write since generation `gen` says which rows it touched."""
+    with _GEN_LOCK:
+        return (_TOUCHED.get((location.rstrip("/"), int(tenant))) or {}).get("?", 0) <= gen
+
+
+def touched_after(location: str, tenant: int, parts: tuple[str, ...], gen: int) -> bool:
+    """Whether a write since generation `gen` touched rows a read of `parts`
+    (wowstats.answerdeps.events_token: a character, its feed, its kind, or
+    "*" for any row) returns."""
+    key = (location.rstrip("/"), int(tenant))
+    with _GEN_LOCK:
+        if _GEN.get(key, 0) <= gen:
+            return False
+        t = _TOUCHED.get(key) or {}
+        if t.get("?", 0) > gen or parts == ("*",):
+            return True
+        return t.get(tuple(parts), 0) > gen
 
 
 def generation(location: str, tenant: int) -> int:
@@ -164,7 +214,7 @@ class VictoriaLogs:
         except (urllib.error.URLError, OSError) as e:
             raise SourceError(f"{at} unreachable: {e}") from None
         self.flush(tenant)
-        changed(self.url, tenant)
+        changed(self.url, tenant, touched_of(lines))
 
     def flush(self, tenant: int = 0) -> None:
         """Make what was just stored searchable now: VictoriaLogs holds new
@@ -351,7 +401,7 @@ class SQLiteEvents:
             con.execute("COMMIT")
             new = con.total_changes - before
         if new:
-            changed(self.location, tenant)
+            changed(self.location, tenant, touched_of(lines))
         return new
 
     def query(self, tenant: int, q: str, start: datetime, end: datetime, limit: int) -> list[dict]:

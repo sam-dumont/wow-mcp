@@ -2517,10 +2517,14 @@ def _cached(ctx: Ctx, key: tuple, fn, ttl: float = 60):
     Recorder's gaps), and not past an upload to ctx.store
     (wowstats.eventstore's write generation): a character ingested for the
     first time was "unknown character" here for a minute (testing #239)."""
+    from wowstats import answerdeps
+
     gen = generation_of(ctx.store)
     hit = _MISSING.get(key)
-    if hit is None or time.time() - hit[0] > ttl or hit[2] != gen:
-        hit = (time.time(), fn(), gen)
+    if hit is None or time.time() - hit[0] > ttl or hit[2] != gen or not answerdeps.holds(hit[3]):
+        with answerdeps.capturing() as got:  # what it read, declared again by each answer that hits it
+            value = fn()
+        hit = (time.time(), value, gen, dict(got))
         _MISSING.pop(key, None)
         _MISSING[key] = hit  # stored last: the dict's order is the order of storing
         if len(_MISSING) > 64:
@@ -2528,6 +2532,8 @@ def _cached(ctx: Ctx, key: tuple, fn, ttl: float = 60):
             # (a test's travel, an NTP step) made the entry just stored the "oldest", and every call
             # evicted and read again what it had just kept.
             _MISSING.pop(next(iter(_MISSING)), None)
+    else:
+        answerdeps.replay(hit[3])
     return hit[1]
 
 

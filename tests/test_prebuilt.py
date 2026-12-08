@@ -153,7 +153,13 @@ def test_prepared_mcp_reads_no_events_and_is_scoped_to_consent(full, monkeypatch
             tools.call(replace(ctx, bnet=True), "levels", {})
         assert not page_store.reads
         app.prebuilt.changed()
-        with pytest.raises(tools.ToolError, match="Rebuilding"):
+        # #689: while the person's rebuild is due, the answer it replaces,
+        # marked, never a wait; without a set to fall back on, the wait.
+        stale = tools.call(ctx, "levels", {})
+        assert stale["refreshing"] is True and stale["built_at"]
+        assert {k: v for k, v in stale.items() if k not in ("refreshing", "built_at")} == expected
+        app.prebuilt.answers = None
+        with pytest.raises(tools.ToolError, match="Building the page"):
             tools.call(ctx, "levels", {})
     finally:
         upstream.close()

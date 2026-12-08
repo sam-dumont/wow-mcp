@@ -270,7 +270,7 @@ def test_a_plan_rebuilds_its_own_characters_answers_only(tmp_path, monkeypatch):
     save("Someone-Else")
     assert app.prebuilt.get(f"overview:{CHAR}") is not None  # another character's plan: still served
     assert app.prebuilt.why_not(f"plan:{CHAR}") is None
-    assert app.prebuilt.check(now=1001.0) == "changed"
+    assert app.prebuilt.check(now=1001.0) is None  # #689: no answer read that character's plans
     assert computed == []  # nothing of this character's to work out
     app.prebuilt.changed("plan:")  # the page's /api/plan after its write: wakes the builder only
     save(CHAR)

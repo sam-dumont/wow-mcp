@@ -58,7 +58,7 @@ from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
-from . import logsql
+from . import answerdeps, logsql
 from .eventstore import generation_of
 from .stores import HISTORY_START, IncompleteRead, hour_pages, in_write_order, iso, lq, num, parse_t
 
@@ -132,6 +132,7 @@ class EventCache:
         if names is None:
             return None
         char, *alias = names
+        self._note(q.where, names)
         rows, index, _ = self._whole(char)
         got = candidates(q.where, rows, index)
         for a in alias:
@@ -152,7 +153,29 @@ class EventCache:
     def rows(self, char: str) -> tuple:
         """Every cached event of the character (both spellings), refreshed
         when older than fresh_s."""
+        self._note(None, (char,))
         return self._whole(char)[0]
+
+    def _note(self, where, names) -> None:
+        """The answer being worked out read these characters' rows: every
+        row (where None, or no feed named), or only the feeds and kinds the
+        filter holds them to (candidates): wowstats.answerdeps."""
+        if not answerdeps.active():
+            return
+        feeds = None if where is None else _exact(where, "feed")
+        kinds = None if feeds is None else _exact(where, "kind")
+        loc, tenant = getattr(self.store, "vl_url", "") or "", getattr(self.store, "account_id", 0) or 0
+        for n in names:
+            n = norm_char(n)
+            if feeds is None:
+                answerdeps.note_events(loc, tenant, n)
+            elif kinds is None:
+                for f in feeds:
+                    answerdeps.note_events(loc, tenant, n, str(f))
+            else:
+                for f in feeds:
+                    for k in kinds:
+                        answerdeps.note_events(loc, tenant, n, str(f), str(k))
 
     def read_mark(self, char: str) -> int:
         """mark(), counted as a read of rows(): for a reader that keeps what
@@ -161,12 +184,14 @@ class EventCache:
         read from `marking`). The answer's as_of is recorded and an
         incomplete read raised exactly as rows() does; the rows aren't
         handed out, so nothing walks them."""
+        self._note(None, (char,))
         return self._whole(char)[2]
 
     def _whole(self, char: str) -> tuple[tuple, tuple, int]:
         """rows(), where each feed and kind stands in them (_index) and the
         snapshot's number, of one snapshot."""
-        rows, short, stamp, newest, index = self._fresh(char)
+        with answerdeps.quiet():  # the refresh's own reads are no answer's
+            rows, short, stamp, newest, index = self._fresh(char)
         if short:
             raise IncompleteRead({iso(_dt(s)): n for s, n in short.items()}, self.page)
         note(char, newest)
@@ -404,20 +429,32 @@ def note(char: str, newest: str | None) -> None:
         seen[c] = max(seen.get(c, ""), newest)
 
 
+class Seen(dict):
+    """{character: newest event read}, and `deps`: every input the value
+    read (wowstats.answerdeps), replayed with it."""
+
+    __slots__ = ("deps",)
+
+
 def computed(fn):
     """(fn(), the snapshots it read): for a cache of computed answers, which
     keeps the second and hands it to `replay` on a hit, so a cached answer
-    says the data it was built from, not the data of the moment."""
-    with reading() as seen:
+    says the data it was built from, not the data of the moment. The inputs
+    it read (wowstats.answerdeps) go with it, so the answer that hits the
+    cache declares them too."""
+    with reading() as seen, answerdeps.capturing() as deps:
         value = fn()
     replay(seen)
-    return value, dict(seen)
+    out = Seen(seen)
+    out.deps = dict(deps)
+    return value, out
 
 
 def replay(seen: dict[str, str]) -> None:
     """Record again what a cached answer read (`computed`)."""
     for c, t in seen.items():
         note(c, t)
+    answerdeps.replay(getattr(seen, "deps", None))
 
 
 def as_of(seen: dict[str, str], char: str | None = None) -> str | None:

@@ -324,7 +324,11 @@ def state_unreadable(env: dict, char: str) -> bool:
     """The character has a state file that can't be read as one (damaged,
     cut short, not ours to open). load_state gives {} for it, as for no
     file at all: whoever says "no analysis" from that asks here first."""
+    from wowstats import answerdeps
+
     d = char_dir(env, char)
+    if d is not None:
+        answerdeps.note_path(d / STATE_FILE)  # whether it is there decides the answer: an input
     if d is None or not (d / STATE_FILE).is_file():
         return False
     try:

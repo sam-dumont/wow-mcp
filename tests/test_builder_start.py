@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import threading
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -75,6 +76,9 @@ def passes(monkeypatch, apps, chore, n: int) -> None:
     monkeypatch.setattr(prebuilt.WAKE, "wait", wait)
     prebuilt.start(lambda: apps, chore=chore)
     assert done.wait(30)
+    deadline = time.monotonic() + 30
+    while prebuilt.busy() and time.monotonic() < deadline:  # each person's check runs in its own thread
+        time.sleep(0.05)
 
 
 def test_a_start_builds_each_person_once_with_the_tables_the_chore_fetches(tables, monkeypatch):

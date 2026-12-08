@@ -18,7 +18,7 @@ from __future__ import annotations
 import threading
 import time
 
-from wowstats import eventcache
+from wowstats import answerdeps, eventcache
 
 from . import estimate as est_mod
 from . import facts
@@ -79,7 +79,10 @@ def inputs(env: dict, char: str | None = None, store=None, battlenet=None, gear_
     where = getattr(store, "vl_url", None) if store is not None else events_location(env)
     key = (where, tenant_of(env, store), (char or env.get("DEFAULT_CHAR") or "").lower(),
            bn if battlenet is not None else None, gear_inputs is not None,
-           scoring, mode, pvp)
+           scoring, mode, pvp,
+           # The person's state folder: their plans and kept analysis are read
+           # in here, never another folder's on the same store (#689).
+           (env.get("ANALYSIS_STATE_DIR") or "").strip())
     with _LOCK:
         lock = _KEY_LOCKS[hash(key) % len(_KEY_LOCKS)]
     # The events' write generation (wowstats.eventstore): inputs gathered
@@ -88,7 +91,8 @@ def inputs(env: dict, char: str | None = None, store=None, battlenet=None, gear_
     with lock:
         with _LOCK:
             hit = _CACHE.get(key)
-            if hit and time.time() - hit[0] < CACHE_S and hit[3] == gen:
+            if hit and time.time() - hit[0] < CACHE_S and hit[3] == gen \
+                    and answerdeps.holds(getattr(hit[2], "deps", None)):  # a plan or gear choice since: again
                 eventcache.replay(hit[2])  # the answer says the data it was gathered from (as_of)
                 return hit[1]
         inp, seen = eventcache.computed(lambda: facts.gather(

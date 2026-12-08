@@ -61,6 +61,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from wowstats import (
+    answerdeps,
     bar,
     dataversions,
     eventstore,
@@ -568,8 +569,26 @@ class App:
         fn = self._with_facts(fn)
         building = getattr(self._building, "answers", None)
         if building is not None:  # the builder's own thread: worked out now, once per build
+            deps = getattr(self._building, "deps", None)
+            if deps is None:
+                deps = self._building.deps = {}
             if key not in building:
-                building[key] = {**fn(), "generated_at": iso(datetime.now(UTC))}
+                # What it reads goes with it (wowstats.answerdeps): only a
+                # change to one of those makes it stale.
+                gen = self.generation()
+                with answerdeps.capturing() as got:
+                    value = {**fn(), "generated_at": iso(datetime.now(UTC))}
+                if not any(t.startswith("ev:") for t in got):
+                    # No read of the events recorded (a store that answers by
+                    # itself, as tests' do): counted as reading all of them,
+                    # so an upload never leaves it served unseen (#239).
+                    loc = getattr(self.store, "vl_url", None)
+                    if isinstance(loc, str):
+                        got[answerdeps.events_token(loc, getattr(self.store, "account_id", 0) or 0, "*")] = str(gen)
+                deps[key] = dict(got)
+                building[key] = value
+            else:  # an answer read by another: the reader read its inputs too
+                answerdeps.replay(deps.get(key))
             return building[key]
         hit = self.prebuilt.get(key)
         if hit is not None:
@@ -891,14 +910,9 @@ class App:
         from wowstats.analysis import lanes
 
         key = prebuilt.facts_key(name)
-        building = getattr(self._building, "answers", None)
-        if building is not None and key not in building:
-            # A build after a kept analysis or a plan written: the set in hand's
-            # facts, as they were worked out, while their own stamp holds; any
-            # other build works them out (prebuilt.FACTS_CARRIED_ON).
-            kept = self.prebuilt.carried(key)
-            if kept is not None:
-                building[key] = kept
+        # A build after a kept analysis, a plan or an upload starts with the
+        # set in hand's facts while what they read holds (prebuilt's carry).
+
         def build() -> dict:
             try:
                 out = lanes.build(self.env, name, self.store)
@@ -1157,15 +1171,30 @@ class App:
             return None
         shelf = prebuilt.Shelf(self.prebuilt)
         prefix = tools.stored_prefix(ctx)
+        old: list = []  # when served from the set the rebuild replaces: when it was worked out
+
+        def read(key: str) -> dict:
+            # While the person's rebuild runs, the answer it replaces, marked
+            # (#689): their calls never wait on their own plan or upload.
+            # Waits only when no set holds one (the first build, a new character).
+            try:
+                return shelf.read(key)
+            except prebuilt.Rebuilding:
+                prev = shelf.previous(key)
+                if prev is None:
+                    raise
+                old.append(prev.get("built_at"))
+                return prev
+
         try:
-            roster = shelf.read(prefix + "roster")
+            roster = read(prefix + "roster")
             char = missing.norm(args.get("char") or "")
             if char and char not in roster["chars"]:
                 known = ", ".join(roster["chars"][:10]) or "none"
                 raise tools.ToolError(f"unknown character {char!r}: yours are {known}")
             if not char and tool not in ("news", "prices"):
                 char = roster["default"]
-            row = shelf.read(prefix + tool + ":" + char)
+            row = read(prefix + tool + ":" + char)
         except prebuilt.Rebuilding as exc:
             raise tools.AnswerBuildingError(str(exc), exc.retry) from None
         except prebuilt.NotBuilt:
@@ -1176,9 +1205,13 @@ class App:
             raise tools.ToolError(str(exc)) from None
         if "tool_error" in row:
             raise tools.ToolError(row["tool_error"])
+        out = row["answer"]
         if row.get("stale"):
-            return {**row["answer"], "stale": True, "error": row["error"]}
-        return row["answer"]
+            out = {**out, "stale": True, "error": row["error"]}
+        if old and isinstance(out, dict):
+            built = [t for t in old if t]
+            out = {**out, "refreshing": True, "built_at": min(built) if built else None}
+        return out
 
     def mcp_answer(self, tool: str, char: str):
         from dataclasses import replace
@@ -1213,7 +1246,8 @@ class App:
                 if (char or not default or tool in ("news", "prices")) and (tool, char) not in first]
         return first, rest
 
-    def page_answers(self, only: str = "", keep: dict | None = None, retry: list | None = None) -> dict:
+    def page_answers(self, only: str = "", keep: dict | None = None, retry: list | None = None,
+                     deps: dict | None = None) -> dict:
         """Every answer a plain open of the page asks for (web/app.js loadChar
         and start), the Timeline's, and every choice the page offers (each
         gear spec, mode and PvP toggle, each news week), worked out now
@@ -1234,15 +1268,18 @@ class App:
         page's other specs, modes and PvP toggles, the earlier news weeks
         and the level snapshots. Past the analysis copies' cap, the
         characters go in groups of the cap, each group through all of it
-        before the next (_build_group): each copy built once (#615). The builder takes one App after another,
-        the owner's first (ui.prebuilt_apps). /healthz says which stage
-        is in (prebuilt.STAGES): a test waits for the one it reads."""
+        before the next (_build_group): each copy built once (#615). The builder checks every App, the
+        owner's first (ui.prebuilt_apps), and builds several at once within the memory
+        (prebuilt.MEMORY). /healthz says which stage is in (prebuilt.STAGES): a test waits for the one it reads.
+        `deps`: where each answer worked out records what it read
+        (wowstats.answerdeps): the build record's own, else this dict."""
         out = {k: v for k, v in (keep or {}).items() if not (only and k.startswith(only))}
         # The build's record (prebuilt.Build), when the builder started one:
         # its answers are filled here, each served as soon as it is in.
         record = self.prebuilt.build if not only and retry is None else None
         if record is not None:
             out = record.answers
+        self._building.deps = record.deps if record is not None else ({} if deps is None else deps)
         self._building.answers = out
         failed: list = []
         scope = contextlib.ExitStack()
@@ -1326,6 +1363,7 @@ class App:
         finally:
             scope.close()
             self._building.answers = None
+            self._building.deps = None
             if not only:
                 self.prebuilt.failed = failed
 

@@ -67,7 +67,7 @@ import weakref
 from datetime import UTC, datetime
 from pathlib import Path
 
-from wowstats import timebounds
+from wowstats import answerdeps, eventstore, timebounds
 from wowstats.stores import SourceError, iso, public_error
 
 CHECK_S = 60  # the builder's pass; no source written (wow-mcp 0.6.0, 3c66c106)
@@ -141,24 +141,12 @@ class NotBuilt(Exception):  # noqa: N818 - a state the route reports
 BUILDER = False
 
 
-# The answers the state folder's choices shape (a plan, the gear mode and
-# PvP toggle, a kept analysis: Prebuilt.inputs_now): served only while the
-# choices they were built from are the saved ones. The gear page's own
-# answers carry their mode and toggle in their key. `facts`: the analysis'
-# fact pack, whose gear facts are scored under the saved mode and toggle.
+# The answers a choice with no file behind it shapes (changed() with no
+# prefix: an account setting, a consent the stored MCP reads predate): they
+# wait for the next build (dirty). A choice kept in a file (a plan, a gear
+# mode, a kept analysis) makes stale only the answers that read that file
+# (each answer's inputs, wowstats.answerdeps, #689).
 CHOICE = ("overview", "dungeons", "plan", "meta", "facts", "mcp")
-# The state files the analysis' facts read (wowstats.gearmode: the gear mode
-# and PvP toggle the gear advice is scored under): the facts' stamp is these,
-# not the kept analyses or plans (Prebuilt.inputs_now, _stale).
-FACT_INPUTS = ("gear-modes.json",)
-# The builder's triggers (Prebuilt.due) whose build may keep the set in
-# hand's fact packs instead of working them out again (Prebuilt.carried):
-# "changed" alone, a state file written (a kept analysis, a plan), and only
-# while a pack's own stamp holds (_stale: the events, the hidden names, the
-# gear choices). Any other trigger, a new one included, builds the facts: the
-# day moves the prices they read, a window's edge or the daily rebuild what
-# "recent" means, an upload the events.
-FACTS_CARRIED_ON = frozenset({"changed"})
 
 # The full views' sets by their person's analysis folder (ANALYSIS_STATE_DIR,
 # resolved): where the analysis reads the fact pack the builder stored with
@@ -220,17 +208,6 @@ def char_of(key: str) -> str:
     return missing.norm(key.rsplit(":", 1)[1] if kind == "mcp" else key.split(":", 1)[1] if ":" in key else "")
 
 
-def _inputs_parts(inputs: str | None) -> tuple[str, str, dict]:
-    """A stamp's state-folder digest (Prebuilt.inputs_now) as (the facts'
-    files, the rest, {character: its plans' digest})."""
-    a, b, c = ((inputs or "").split(".", 2) + ["", "", ""])[:3]
-    try:
-        per = json.loads(c) if c else {}
-    except ValueError:
-        per = {}
-    return a, b, per if isinstance(per, dict) else {}
-
-
 # The stages a build makes whole, in order (ui.App.page_answers): every
 # character's first tab; every tab under the saved choices; then every
 # other gear spec, mode and PvP toggle, news week and level snapshot.
@@ -290,6 +267,9 @@ def moved(before, after, gen_moved: bool = False) -> list[str]:
     return out + (["upload"] if gen_moved else [])
 
 
+_VIEWS_LOCK = threading.Lock()
+
+
 def store_views() -> None:
     """The semantic views this process compiled, stored for the next one
     (semantic.store_views): the builder is the one place that writes them, a
@@ -297,7 +277,8 @@ def store_views() -> None:
     sem = sys.modules.get("wowstats.analysis.semantic")
     if sem is not None:
         try:
-            sem.store_views()
+            with _VIEWS_LOCK:  # two people's builds end together (start: several at once)
+                sem.store_views()
         except Exception as e:  # noqa: BLE001 - a cache the next process can rebuild never fails the build
             log(f"the semantic views weren't stored: {e!r}")
 
@@ -361,10 +342,11 @@ class Build:
     REBUILDING_LINES key) and its last whole stage (STAGES). Nothing of it
     outlives it: the next build is a new record."""
 
-    __slots__ = ("answers", "stamp", "why", "trigger", "stage")
+    __slots__ = ("answers", "deps", "stamp", "why", "trigger", "stage")
 
     def __init__(self, stamp: tuple, why: str, trigger: str = ""):
         self.answers: dict = {}
+        self.deps: dict[str, dict] = {}  # each answer's inputs (wowstats.answerdeps), as it read them
         self.stamp, self.why, self.trigger = stamp, why, trigger  # trigger: Prebuilt.due's key
         self.stage: str | None = None
 
@@ -388,8 +370,15 @@ class Prebuilt:
         self._lock = threading.Lock()  # one build at a time per App
         self._read = False  # the set on disk was looked for (load)
         self.until = math.inf  # the next instant a moving window drops a row the set counted (timebounds)
-        self.inputs: str | None = None  # inputs() when the set was built
-        self._plans_seen: tuple | None = None  # ((size, mtime), digests): plans.json's last read (_plans_digest)
+        self.inputs: str | None = None  # inputs_now() as the set's answers read them (_recorded)
+        # Each answer's inputs as it read them ({key: {token: digest}},
+        # wowstats.answerdeps): what makes it stale, and nothing else does
+        # but the hidden names and a choice with no file (dirty).
+        self.deps: dict[str, dict] = {}
+        self._plans_seen: dict = {}  # plans.json path -> ((size, mtime), answerdeps.plans_now)
+        env = app.env
+        for d in (env.get("ANALYSIS_STATE_DIR"), env.get("WOW_STATE_DIR")):
+            answerdeps.add_root((d or "").strip())
         self.hide = ""  # hide_now() when the set was built
         self._cold = False  # read back from disk, this process' copy of the events not made yet
         # None: as the process (BUILDER); a test or a script sets it.
@@ -433,6 +422,39 @@ class Prebuilt:
         view = "mcp" if getattr(self.app, "mcp_only", False) else self.app.view
         return Path(d) / f"answers-{view}-{account}.json" if d else None
 
+    def _folder(self) -> str:
+        return (self.app.env.get("ANALYSIS_STATE_DIR") or self.app.env.get("WOW_STATE_DIR") or "").strip()
+
+    def _deps_out(self) -> dict:
+        """deps with the state folder's paths written from it ("@state/..."):
+        a set read back from a folder mounted elsewhere still watches its
+        own files."""
+        d = self._folder()
+        if not d:
+            return self.deps
+        roots = sorted({os.path.join(os.path.abspath(d), ""), os.path.join(os.path.realpath(d), "")}, key=len,
+                       reverse=True)
+
+        def rel(t: str) -> str:
+            kind, _, rest = t.partition(":")
+            if kind in ("file", "dir", "plan"):
+                for r in roots:
+                    if rest.startswith(r) or rest + os.sep == r:
+                        return f"{kind}:@state/{rest[len(r):]}"
+            return t
+        return {k: {rel(t): v for t, v in deps.items()} for k, deps in self.deps.items()}
+
+    def _deps_in(self, deps: dict) -> dict:
+        root = os.path.join(os.path.abspath(self._folder() or "."), "")
+
+        def back(t: str) -> str:
+            kind, _, rest = t.partition(":")
+            if rest.startswith("@state/"):
+                full = root + rest[len("@state/"):]
+                return f"{kind}:{full.rstrip(os.sep) if kind == 'dir' else full}"
+            return t
+        return {k: {back(t): v for t, v in deps.items()} for k, deps in deps.items() if isinstance(deps, dict)}
+
     def version(self) -> list:
         """What a set read back must have been built with: the release, the
         prepared-data version, this App's view and its stores (the account
@@ -457,58 +479,69 @@ class Prebuilt:
                 getattr(st, "vl_archive_url", None), getattr(st, "account_id", 0) or 0,
                 getattr(st, "vm_url", None), getattr(st, "logs_filter", None), settings, gear_ref]
 
-    def inputs_now(self) -> str:
-        """A digest of what the answers read from the person's state folder
-        besides the stores: the gear modes and PvP toggles, the plans, the
-        kept analyses (the plan's inputs). A change while the process was
-        down (another process, a hand edit) shows here at the next start."""
-        d = (self.app.env.get("ANALYSIS_STATE_DIR") or self.app.env.get("WOW_STATE_DIR") or "").strip()
-        if not d:
-            return ""
-        root = Path(d)
+    def _now(self, token: str, memo: dict) -> str:
+        """`token`'s digest now (wowstats.answerdeps), once per `memo`."""
+        got = memo.get(token)
+        if got is None:
+            if token.startswith("file:"):
+                got = answerdeps.file_digest(token[5:])
+            elif token.startswith("dir:"):
+                got = answerdeps.dir_digest(token[4:])
+            elif token.startswith("plan:"):
+                path, _, char = token[5:].rpartition("|")
+                got = self._plans_now(path).get(char, "")
+            else:
+                got = ""
+            memo[token] = got
+        return got
 
-        def digest(files: list[Path]) -> str:
-            h = hashlib.sha256()
-            for f in files:
-                with contextlib.suppress(OSError):
-                    st = f.stat()
-                    h.update(f"{f.relative_to(root)}:{st.st_size}:{st.st_mtime_ns}\n".encode())
-            return h.hexdigest()[:16]
-
-        # Three parts: what the analysis' facts read (the gear modes and PvP
-        # toggles: FACT_INPUTS), the rest, then each character's plans. A kept
-        # analysis written (every finding a run accepts) shapes the answers
-        # that show findings, never the facts they are judged on. A plan is
-        # one character's: it makes that character's answers stale, never
-        # every character's (#652: one plan_session put all of them behind a
-        # 3-minute rebuild).
-        return (digest([root / f for f in FACT_INPUTS]) + "."
-                + digest([root / "analysis.json", *sorted(root.glob("chars/*/analysis.json"))]) + "."
-                + json.dumps(self._plans_digest(root / "plans.json"), sort_keys=True, separators=(",", ":")))
-
-    def _plans_digest(self, f: Path) -> dict[str, str]:
-        """{character: a digest of its kept plans} from plans.json, read
-        again only when the file's size or time moved (every request reads
-        the stamp)."""
-        from wowstats import missing
-
-        try:
-            st = f.stat()
-        except OSError:
-            return {}
-        sig = (st.st_size, st.st_mtime_ns)
-        if self._plans_seen is not None and self._plans_seen[0] == sig:
-            return self._plans_seen[1]
-        try:
-            plans = json.loads(f.read_text(encoding="utf-8")).get("plans") or {}
-        except (OSError, ValueError, AttributeError):
-            plans = {}
-        out = {}
-        if isinstance(plans, dict):
-            for char, kept in plans.items():
-                out[missing.norm(char)] = hashlib.sha256(json.dumps(kept, sort_keys=True).encode()).hexdigest()[:16]
-        self._plans_seen = (sig, out)
+    def _plans_now(self, path: str) -> dict:
+        """answerdeps.plans_now, read again only when the file's size or time
+        moved (every check reads it)."""
+        sig = answerdeps.file_digest(path)
+        seen = self._plans_seen.get(path)
+        if seen is not None and seen[0] == sig:
+            return seen[1]
+        out = answerdeps.plans_now(path)
+        self._plans_seen[path] = (sig, out)
         return out
+
+    def _moved(self, deps: dict | None, memo: dict) -> str | None:
+        """Why an answer that read `deps` is out of date ("new data": a write
+        since touched rows it read; "changed": a state file it read), or
+        None. None for deps: an answer of a set that kept no inputs."""
+        if deps is None:
+            return "changed"
+        for tok, dig in deps.items():
+            if tok.startswith("ev:"):
+                loc, tenant, parts = answerdeps.parse_events(tok)
+                if eventstore.touched_after(loc, tenant, parts, int(dig or 0)):
+                    return "new data"
+            elif self._now(tok, memo) != dig:
+                return "changed"
+        return None
+
+    def _tokens(self) -> dict[str, str]:
+        """Every state-file input the set's answers read, with the digest
+        they read ("!" where two answers read it at different digests)."""
+        out: dict[str, str] = {}
+        for deps in list(self.deps.values()):  # a copy: a market build adds to it meanwhile
+            for tok, dig in deps.items():
+                if not tok.startswith("ev:"):
+                    out[tok] = dig if out.get(tok, dig) == dig else "!"
+        return out
+
+    def _recorded(self) -> str:
+        return hashlib.sha256(json.dumps(sorted(self._tokens().items())).encode()).hexdigest()[:16]
+
+    def inputs_now(self) -> str:
+        """A digest of the state-folder inputs the set's answers read, as
+        they are now (the builder's check: one stat per file, plans.json read
+        again only when it moved). A change while the process was down (a
+        hand edit, another process) shows here at the next start."""
+        memo: dict = {}
+        now = {tok: self._now(tok, memo) for tok in self._tokens()}
+        return hashlib.sha256(json.dumps(sorted(now.items())).encode()).hexdigest()[:16]
 
     def hide_now(self) -> str:
         """The names the view hides (the public view's page settings), as a
@@ -518,41 +551,53 @@ class Prebuilt:
         return hashlib.sha256(json.dumps(names).encode()).hexdigest()[:16] if names else ""
 
     def stamp_now(self) -> tuple:
-        """What a build starting now is built from (see `stamp`)."""
-        return (self.app.generation(), self.inputs_now(), self.hide_now())
+        """What a build starting now is built from (see `stamp`). The state
+        files are each answer's own (deps), checked per answer: not here."""
+        return (self.app.generation(), "", self.hide_now())
+
+    def _deps_of(self, stamp: tuple | None, key: str) -> dict | None:
+        b = self.build
+        if b is not None and stamp is b.stamp:
+            return b.deps.get(key)
+        return self.deps.get(key)
 
     def _stale(self, stamp: tuple | None, key: str | None, now: tuple) -> str | None:
         """Why an answer built from `stamp` can't be served now (a
-        REBUILDING_LINES key), or None. The arrival counter: an upload
-        /ingest said 200 to since (#239), unless the last build failed (the
-        set in hand is served marked stale); the hidden names: every
-        answer; the state files' choices: the answers they shape (CHOICE)."""
+        REBUILDING_LINES key), or None. The hidden names: every answer; a
+        choice with no file (dirty): the answers it shapes (CHOICE); then
+        what the answer itself read (deps, wowstats.answerdeps): an upload
+        /ingest said 200 to since that touched its rows (#239), unless the
+        last build failed (the set in hand is served marked stale), a state
+        file or a character's plans it read that moved. `key` None: the page
+        as a whole, which any upload or moved input makes wait."""
         if stamp is None:
             return "first"
-        gen, inputs, hide = stamp
-        if gen != now[0] and not self.error:
-            return "new data"
+        gen, _, hide = stamp
         if hide != now[2]:
             return "changed"
-        if key is not None and kind_of(key) == "facts":
-            # The facts read the gear modes and toggles only: an analysis or a
-            # plan written doesn't make them stale (a gear choice moves its file).
-            if (inputs or "").split(".")[0] != (now[1] or "").split(".")[0]:
+        if key is None:
+            if gen != now[0] and not self.error:
+                return "new data"
+            if self.dirty:
                 return "changed"
-            return None
-        if key is not None and kind_of(key) not in CHOICE:
-            return None
-        if self.dirty:
+            b = self.build
+            deps = b.deps if b is not None and stamp is b.stamp else self.deps
+            memo: dict = {}
+            # A copy (one C call, atomic): the builder adds to the record meanwhile.
+            return next((w for w in (self._moved(d, memo) for d in list(deps.values())) if w == "changed"), None)
+        if self.dirty and kind_of(key) in CHOICE:
             return "changed"  # a choice changed() since the last build started, file or not
-        if inputs == now[1]:
+        deps = self._deps_of(stamp, key)
+        if deps is None:
+            b = self.build
+            held = b.answers if b is not None and stamp is b.stamp else (self.answers or {})
+            if key in held:
+                return "changed"  # in hand with no inputs kept: built again
+            return self._stale(stamp, None, now)  # not in it: a new character after an upload waits for it
+        why = self._moved(deps, {})
+        if why == "new data" and self.error:
             return None
-        was, is_ = _inputs_parts(inputs), _inputs_parts(now[1])
-        if was[:2] != is_[:2]:
-            return "changed"
-        char = char_of(key) if key is not None else ""
-        if not char:  # the page as a whole, or an answer of the account's own: any character's plan
-            return "changed" if was[2] != is_[2] else None
-        return "changed" if was[2].get(char) != is_[2].get(char) else None
+        return why
 
     def load(self) -> None:
         """The set the last build wrote, once per App, when it is still good
@@ -573,6 +618,7 @@ class Prebuilt:
                 return
             ok = (isinstance(doc, dict) and doc.get("version") == self.version()
                   and isinstance(doc.get("answers"), dict) and isinstance(doc.get("mark"), list)
+                  and isinstance(doc.get("deps"), dict)
                   and 0 <= time.time() - float(doc.get("built_at") or 0) < MAX_AGE_S)
             if not ok:
                 if isinstance(doc, dict) and isinstance(doc.get("answers"), dict):
@@ -581,12 +627,19 @@ class Prebuilt:
                     p.unlink()
                 return
             self.answers = deduplicated(doc["answers"])
+            self.deps = self._deps_in(doc["deps"])
             self.mark = tuple(doc["mark"])
             self.built_at = float(doc["built_at"])
             self.checked_at = doc.get("checked_at") or ""
             self.until = float(doc.get("until") or math.inf)
             self.inputs = doc.get("inputs")
             self.gen = self.app.generation()
+            # The events' write generations restart with the process: what an
+            # answer read of the events is from the generation the set is
+            # read back at (an upload since the save is the data mark's).
+            self.deps = {k: {t: (str(self.gen) if t.startswith("ev:") else d) for t, d in v.items()}
+                         for k, v in self.deps.items() if isinstance(v, dict)}
+            self.inputs = self._recorded()  # over the paths as this folder spells them
             self.hide = doc.get("hide") or ""
             self.stamp = (self.gen, self.inputs, self.hide)
             self.expected = len(self.answers)
@@ -611,7 +664,7 @@ class Prebuilt:
         doc = {"version": self.version(), "mark": list(self.mark or ()), "built_at": self.built_at,
                "checked_at": self.checked_at, "until": None if self.until == math.inf else self.until,
                "inputs": self.inputs, "hide": self.hide, "dirty": self.dirty, "build_s": self.build_s,
-               "answers": self.answers}
+               "deps": self._deps_out(), "answers": self.answers}
         try:
             p.parent.mkdir(parents=True, exist_ok=True)
             fd, tmp = tempfile.mkstemp(dir=p.parent, prefix=".answers-", suffix=".tmp")
@@ -679,18 +732,6 @@ class Prebuilt:
         if self.error:  # the detail stays in self.error, for the owner's overview (wowstats.admin)
             out.update(stale=True, error=self.public_error or "the data store didn't answer")
         return out
-
-    def carried(self, key: str) -> dict | None:
-        """The set in hand's fact pack for `key` as it was worked out (its own
-        generated_at), for the build under way to keep: only when that
-        build's trigger can't change a fact (FACTS_CARRIED_ON), the pack's
-        stamp holds against what the build reads, and the stores answered."""
-        b = self.build
-        if (b is None or b.trigger not in FACTS_CARRIED_ON or kind_of(key) != "facts" or self.answers is None
-                or self.error):
-            return None
-        hit = self.answers.get(key)
-        return hit if hit is not None and self._stale(self.stamp, key, b.stamp) is None else None
 
     def why_not(self, key: str | None = None) -> str | None:
         """Why `key` (None: the page as a whole) waits for a build, as a
@@ -794,9 +835,10 @@ class Prebuilt:
         """Something the answers read besides the events changed (a plan was
         made, a gear choice saved): the answers it shapes are no longer
         served (their stamp says so: get), and the builder runs now.
-        "plan:" (a plan saved): the plans file's own digest says whose
-        answers it shapes (inputs_now), so only the builder is woken; any
-        other change makes every answer a choice shapes wait (dirty)."""
+        "plan:" (a plan saved): the answers that read that character's plans
+        say so themselves (deps, wowstats.answerdeps), so only the builder is
+        woken; any other change (a gear choice: the page reads one generation
+        through its rebuild) makes every answer a choice shapes wait (dirty)."""
         if prefix == "plan:":
             WAKE.set()
             return
@@ -852,95 +894,123 @@ class Prebuilt:
             if why is None:
                 self.checked_at, self.error = iso(datetime.now(UTC)), None
                 return None
-            t0 = time.monotonic()
-            stamp = (gen, inputs, hide)
-            # Only the state files moved (a plan, a kept analysis): the build
-            # starts with every answer of the set in hand they leave good, and
-            # works out the others alone (#652: a plan is one character's
-            # answers, not 3 minutes of everyone's). Anything else due with it
-            # (the day, a window's edge, the market) builds it all.
-            carry = (why == "changed" and not self.dirty and hide == self.hide and self.answers is not None
-                     and not self.error and not any(due[r] for r in ("daily rebuild", "window", "market")))
-            self.dirty = False
-            # Which parts of the mark moved, by name: the build's log line says it.
-            parts = moved(self.mark, mark, gen != self.gen) if why == "new data" else []
-            if why == "new data" and (gen != self.gen or events_of(mark) != events_of(self.mark)):
-                # New events: the set no longer says what the store holds, and
-                # the page waits for the next one (decision 2026-12-01). A move
-                # of the day or of Battle.net's fingerprint alone (vm-wow
-                # rewrites it every refresh) rebuilds while the set is served:
-                # the clock is applied on top, the talents are per request.
-                self.replacing = "new data"
+            slot = MEMORY.acquire()  # several people build at once, within the memory headroom
             try:
-                if why == "market":
-                    self.answers = deduplicated(self.app.page_answers(only="market:", keep=self.answers))
-                elif why == "retry":
-                    self.answers = deduplicated(self.app.page_answers(retry=self.failed, keep=self.answers))
-                else:
-                    b = Build(stamp, BUILD_LINE.get(why, "changed"), why)
-                    if carry:
-                        b.answers.update({k: v for k, v in self.answers.items()
-                                          if self._stale(self.stamp, k, stamp) is None})
-                    self.build = b  # one assignment: a new record
-                    until = self.until if carry else math.inf  # a kept answer's window edge stays
-                    with timebounds.windows() as edge:
-                        answers = self.app.page_answers()
-                    if gen != self.app.generation():
-                        raise Superseded
-                    self.answers = deduplicated(answers)
-                    self.mark, self.built_at, self.gen, self.inputs, self.hide = mark, now, gen, inputs, hide
-                    self.stamp, self.expected = stamp, len(self.answers)
-                    self._since = None  # the next upload starts its own wait, even if nobody polled this set
-                    self.build = None  # the set is in: served from here
-                    # The next UTC day too: news' coming-up days and the other
-                    # dated parts (data_mark carries the day).
-                    self.until = min(edge[0], until, (now // 86400 + 1) * 86400)
-            except Superseded:
-                self.build, self.replacing, self.error = None, None, None
-                WAKE.set()
-                return why
-            except Exception as e:
-                # A store down mid-build (or a bug): the last set stays, marked
-                # stale, and the page stops waiting for this build (rebuilding).
-                self.error = str(e) if isinstance(e, SourceError) else repr(e)
-                self.public_error = (public_error(e, f"the answers' build ({why})") if isinstance(e, SourceError)
-                                     else "the answers' build failed; see the server's log")
-                self.failed_at = now
-                self.dirty = self.dirty or why == "changed"
-                self.replacing, self.build = None, None
-                log(f"{why}: kept the last answers: {e!r}")
-                if not isinstance(e, SourceError):
-                    raise
-                return None
-            self.market_at = now
-            self.checked_at, self.error = iso(datetime.now(UTC)), None
-            self.seconds = round(time.monotonic() - t0, 1)
-            if why not in ("market", "retry"):
-                self.build_s, self.replacing = self.seconds, None
-                self.save()
-                store_views()
-                # The file save() just wrote is the set's size: no second serialization.
-                p = self.path()
-                try:
-                    size = p.stat().st_size / 2**20 if p is not None else None
-                except OSError:
-                    size = None
-                if size is None:
-                    size = len(json.dumps(self.answers, separators=(",", ":"), default=str)) / 2**20
-                log(f"{why}" + (f" ({', '.join(parts)})" if parts else "")
-                    + f": {len(self.answers)} answers, {size:.1f} MiB, in {self.seconds} s"
-                    + (f", {len(self.failed)} failed (retried at the next pass)" if self.failed else ""))
-                # What the build worked with and let go goes back to the system
-                # (glibc's malloc_trim; a no-op elsewhere), the set already served.
-                from wowstats.analysis import budget
+                return self._build_now(now, why, due, mark, gen, inputs, hide)
+            finally:
+                MEMORY.release(slot)
 
-                budget.trim()
-                for hook in ON_BUILD:
-                    try:
-                        hook(self.app)
-                    except Exception as e:  # noqa: BLE001 - a hook's bug never fails the build
-                        log(f"after the build: {e!r}")
+    def carries(self, why: str, due: dict, mark, gen: int, hide: str) -> bool:
+        """Whether a build for `why` starts with the set in hand's answers
+        that are still good. Only when nothing moved but what the answers
+        record reading (a state file: a plan, a kept analysis, a gear choice;
+        or events this process took, whose characters, feeds and kinds it
+        knows): then the build works out the others alone (#652, #689: a
+        plan is the answers that read that character's plans, not 3 minutes
+        of everyone's). Anything else due with it (the day, Battle.net, item
+        facts, a window's edge, the market, a write from elsewhere) builds it
+        all."""
+        if why not in ("changed", "new data") or self.dirty or hide != self.hide or self.answers is None \
+                or self.error or any(due.get(r) for r in ("daily rebuild", "window", "market")):
+            return False
+        if why == "changed":
+            return True
+        st = self.app.store
+        loc, tenant = getattr(st, "vl_url", None), getattr(st, "account_id", 0) or 0
+        return (gen != self.gen and self.mark is not None and len(mark) == len(self.mark)
+                and tuple(mark)[2:] == tuple(self.mark)[2:] and isinstance(loc, str)
+                and eventstore.known_since(loc, tenant, self.gen))
+
+    def _build_now(self, now: float, why: str, due: dict, mark, gen: int, inputs: str, hide: str) -> str | None:
+        """_check's build, its memory slot held (MEMORY), under _lock."""
+        t0 = time.monotonic()
+        stamp = (gen, inputs, hide)
+        carry = self.carries(why, due, mark, gen, hide)
+        self.dirty = False
+        # Which parts of the mark moved, by name: the build's log line says it.
+        parts = moved(self.mark, mark, gen != self.gen) if why == "new data" else []
+        if why == "new data" and (gen != self.gen or events_of(mark) != events_of(self.mark)):
+            # New events: the set no longer says what the store holds, and
+            # the page waits for the next one (decision 2026-12-01). A move
+            # of the day or of Battle.net's fingerprint alone (vm-wow
+            # rewrites it every refresh) rebuilds while the set is served:
+            # the clock is applied on top, the talents are per request.
+            self.replacing = "new data"
+        try:
+            if why == "market":
+                self.answers = deduplicated(self.app.page_answers(only="market:", keep=self.answers,
+                                                                  deps=self.deps))
+            elif why == "retry":
+                self.answers = deduplicated(self.app.page_answers(retry=self.failed, keep=self.answers,
+                                                                  deps=self.deps))
+            else:
+                b = Build(stamp, BUILD_LINE.get(why, "changed"), why)
+                if carry:
+                    kept = [k for k in self.answers if k in self.deps and self._stale(self.stamp, k, stamp) is None]
+                    b.answers.update({k: self.answers[k] for k in kept})
+                    b.deps.update({k: self.deps[k] for k in kept})
+                self.build = b  # one assignment: a new record
+                until = self.until if carry else math.inf  # a kept answer's window edge stays
+                with timebounds.windows() as edge:
+                    answers = self.app.page_answers()
+                if gen != self.app.generation():
+                    raise Superseded
+                self.answers = deduplicated(answers)
+                self.deps = {k: b.deps[k] for k in self.answers if k in b.deps}
+                self.mark, self.built_at, self.gen, self.hide = mark, now, gen, hide
+                self.inputs = self._recorded()
+                self.stamp, self.expected = stamp, len(self.answers)
+                self._since = None  # the next upload starts its own wait, even if nobody polled this set
+                self.build = None  # the set is in: served from here
+                # The next UTC day too: news' coming-up days and the other
+                # dated parts (data_mark carries the day).
+                self.until = min(edge[0], until, (now // 86400 + 1) * 86400)
+        except Superseded:
+            self.build, self.replacing, self.error = None, None, None
+            WAKE.set()
             return why
+        except Exception as e:
+            # A store down mid-build (or a bug): the last set stays, marked
+            # stale, and the page stops waiting for this build (rebuilding).
+            self.error = str(e) if isinstance(e, SourceError) else repr(e)
+            self.public_error = (public_error(e, f"the answers' build ({why})") if isinstance(e, SourceError)
+                                 else "the answers' build failed; see the server's log")
+            self.failed_at = now
+            self.dirty = self.dirty or why == "changed"
+            self.replacing, self.build = None, None
+            log(f"{why}: kept the last answers: {e!r}")
+            if not isinstance(e, SourceError):
+                raise
+            return None
+        self.market_at = now
+        self.checked_at, self.error = iso(datetime.now(UTC)), None
+        self.seconds = round(time.monotonic() - t0, 1)
+        if why not in ("market", "retry"):
+            self.build_s, self.replacing = self.seconds, None
+            self.save()
+            store_views()
+            # The file save() just wrote is the set's size: no second serialization.
+            p = self.path()
+            try:
+                size = p.stat().st_size / 2**20 if p is not None else None
+            except OSError:
+                size = None
+            if size is None:
+                size = len(json.dumps(self.answers, separators=(",", ":"), default=str)) / 2**20
+            log(f"{why}" + (f" ({', '.join(parts)})" if parts else "")
+                + f": {len(self.answers)} answers, {size:.1f} MiB, in {self.seconds} s"
+                + (f", {len(self.failed)} failed (retried at the next pass)" if self.failed else ""))
+            # What the build worked with and let go goes back to the system
+            # (glibc's malloc_trim; a no-op elsewhere), the set already served.
+            from wowstats.analysis import budget
+
+            budget.trim()
+            for hook in ON_BUILD:
+                try:
+                    hook(self.app)
+                except Exception as e:  # noqa: BLE001 - a hook's bug never fails the build
+                    log(f"after the build: {e!r}")
+        return why
 
 
 def health(apps) -> dict:
@@ -971,15 +1041,160 @@ def health(apps) -> dict:
     return {**out, "store": "ok" if any(a.prebuilt.checked_at for a in apps) else "idle"}
 
 
+def rss() -> int | None:
+    """This process' resident bytes now: /proc on Linux, the Mach task's
+    on macOS; None elsewhere (the builds then go one at a time)."""
+    try:
+        with open("/proc/self/statm", "rb") as f:
+            return int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+    except (OSError, ValueError, IndexError):
+        pass
+    if sys.platform != "darwin":
+        return None
+    try:
+        import ctypes
+        import ctypes.util
+
+        class Info(ctypes.Structure):  # mach_task_basic_info
+            _fields_ = [("virtual_size", ctypes.c_uint64), ("resident_size", ctypes.c_uint64),
+                        ("resident_size_max", ctypes.c_uint64), ("user_time", ctypes.c_int32 * 2),
+                        ("system_time", ctypes.c_int32 * 2), ("policy", ctypes.c_int32),
+                        ("suspend_count", ctypes.c_int32)]
+
+        libc = ctypes.CDLL(ctypes.util.find_library("c"))
+        task = ctypes.c_uint32.in_dll(libc, "mach_task_self_")
+        info, count = Info(), ctypes.c_uint32(ctypes.sizeof(Info) // 4)
+        if libc.task_info(task, 20, ctypes.byref(info), ctypes.byref(count)) != 0:  # MACH_TASK_BASIC_INFO
+            return None
+        return int(info.resident_size)
+    except (OSError, AttributeError, ValueError):
+        return None
+
+
+def headroom() -> int | None:
+    """Bytes the process may still take: the container's limit less its
+    working set (wowstats.analysis.budget), else, with no limit (a laptop,
+    compose without one), the machine's memory less this process' RSS.
+    None when neither is known."""
+    from wowstats.analysis import budget
+
+    room = budget.headroom()
+    if room is not None:
+        return room
+    now = rss()
+    try:
+        total = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return None if now is None else max(total - now, 0)
+
+
+class Memory:
+    """How many people's sets are built at once (#689): one more while the
+    headroom covers what each build under way and the new one may add, at
+    the most one build was measured to add (`peak`: the RSS a build took the
+    process up from its start, over builds that ran alone). One at a time
+    until a build alone was measured, and wherever the RSS can't be read.
+
+    Measured on the load test's demo accounts (macOS, 2026-12-08): a first
+    build in a fresh process +454 MiB (the catalogs and copies it loads),
+    the later ones +11 to +57 MiB."""
+
+    SAMPLE_S = 0.25
+
+    def __init__(self):
+        self.peak: int | None = None
+        self._cond = threading.Condition()
+        self._active: dict[int, list] = {}  # slot -> [RSS at its start, the highest RSS seen, overlapped]
+        self._next = 0
+        self._sampler: threading.Thread | None = None
+
+    def room(self, active: int) -> bool:
+        if active == 0:
+            return True
+        if self.peak is None:
+            return False
+        room = headroom()
+        return room is not None and room >= self.peak * (active + 1)
+
+    def acquire(self) -> int:
+        with self._cond:
+            while not self.room(len(self._active)):
+                self._cond.wait(timeout=5)  # a build ends, or the headroom moves
+            now = rss()
+            alone = not self._active
+            for rec in self._active.values():
+                rec[2] = True
+            self._next += 1
+            slot = self._next
+            self._active[slot] = [now, now, not alone]
+            if now is not None and (self._sampler is None or not self._sampler.is_alive()):
+                self._sampler = threading.Thread(target=self._sample, name="prebuilt-memory", daemon=True)
+                self._sampler.start()
+            return slot
+
+    def release(self, slot: int) -> None:
+        now = rss()
+        with self._cond:
+            start, high, overlapped = self._active.pop(slot)
+            if start is not None and now is not None and not overlapped:
+                rise = max(high or now, now) - start
+                self.peak = max(self.peak or 0, rise, 1)
+            self._cond.notify_all()
+
+    def busy(self) -> int:
+        with self._cond:
+            return len(self._active)
+
+    def _sample(self) -> None:
+        while True:
+            time.sleep(self.SAMPLE_S)
+            now = rss()
+            with self._cond:
+                if not self._active:
+                    return
+                for rec in self._active.values():
+                    if now is not None and rec[1] is not None:
+                        rec[1] = max(rec[1], now)
+
+
+MEMORY = Memory()
+# The checks under way (start): a person is checked by one thread at a time.
+_RUNNING: dict[int, threading.Thread] = {}
+_RUNNING_LOCK = threading.Lock()
+
+
+def busy() -> int:
+    """How many people's checks are under way (tests wait for none)."""
+    with _RUNNING_LOCK:
+        return sum(1 for t in _RUNNING.values() if t.is_alive())
+
+
 def start(apps, every: float = CHECK_S, chore=None) -> threading.Thread:
     """The builder: every `every` seconds (or when woken), each App that
-    apps() lists, one after the other, so a process never builds two sets
-    at once. From here every App of the process reads its set (BUILDER),
-    before the first pass lists it."""
+    apps() lists is checked in its own thread, so a person's long build
+    (337 s on the longest demo history) doesn't hold the others' behind it;
+    the builds themselves start only while the memory allows (MEMORY). From
+    here every App of the process reads its set (BUILDER), before the first
+    pass lists it."""
     global BUILDER
     BUILDER = True
+    again: set[int] = set()  # woken while their check ran: checked again when it ends
+
+    def one(app) -> None:
+        try:
+            app.prebuilt.check()
+        except Exception as e:  # noqa: BLE001 - one person's bug doesn't stop the others
+            log(f"build failed: {e!r}")
+        finally:
+            with _RUNNING_LOCK:
+                _RUNNING.pop(id(app), None)
+                if id(app) in again:
+                    again.discard(id(app))
+                    WAKE.set()
 
     def loop():
+        woken = True  # the first pass, or one WAKE started: a check under way is run again after it
         while True:
             WAKE.clear()
             # The chore first: it fetches what the answers read (the suffix
@@ -997,13 +1212,17 @@ def start(apps, every: float = CHECK_S, chore=None) -> threading.Thread:
                 log(f"no list of people: {e!r}")
                 todo = []
             for app in todo:
-                try:
-                    app.prebuilt.check()
-                except Exception as e:  # noqa: BLE001 - one person's bug doesn't stop the others
-                    log(f"build failed: {e!r}")
+                with _RUNNING_LOCK:
+                    if id(app) in _RUNNING:
+                        if woken:  # a plan or an upload since its check began
+                            again.add(id(app))
+                        continue
+                    t = _RUNNING[id(app)] = threading.Thread(target=one, args=(app,), name="prebuilt-check",
+                                                             daemon=True)
+                t.start()
             # Woken at the next window edge too, not up to CHECK_S after it.
             due = min((a.prebuilt.until for a in todo), default=math.inf) - time.time()
-            WAKE.wait(max(1.0, min(every, due)))
+            woken = bool(WAKE.wait(max(1.0, min(every, due))))
 
     t = threading.Thread(target=loop, name="prebuilt", daemon=True)
     t.start()
@@ -1160,6 +1379,16 @@ class Shelf:
     def __init__(self, s: Prebuilt):
         self.__get, self.__miss = s.get, s.miss
         self.__held = lambda key: (s.answers or {}).get(key)
+
+    def previous(self, key: str) -> dict | None:
+        """The set in hand's answer while its rebuild runs (stale while
+        revalidate, #689): the clock's part applied, `built_at` when it was
+        worked out and `refreshing`. None when no set holds it (a first
+        build, a new character): the caller waits for the build then."""
+        hit = self.__held(key)
+        if hit is None:
+            return None
+        return {**on_top(key, hit), "refreshing": True, "built_at": hit.get("generated_at")}
 
     def held(self, key: str) -> dict | None:
         """The set in hand's answer, served or not (one being replaced): for
