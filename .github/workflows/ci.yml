@@ -212,24 +212,19 @@ jobs:
       - name: Runner image
         id: image
         run: echo "version=${ImageOS:-}-${ImageVersion:-}" >> "$GITHUB_OUTPUT"
-      # A new key per run, the newest entry restored: the script says why.
+      # Restore only: the newest entry pages.yml wrote on main for this image
+      # and Playwright version. The key is never saved, so the prefix picks it.
+      # tools/ci/browser_packages.sh says why.
       - id: debs-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/browser-debs
           key: browser-debs-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ steps.pw.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            browser-debs-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ steps.pw.outputs.version }}-
-            browser-debs-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ steps.pw.outputs.version }}
+          restore-keys: browser-debs-${{ runner.arch }}-${{ steps.image.outputs.version }}-${{ steps.pw.outputs.version }}-
       - name: Browsers' system packages
         id: debs
         timeout-minutes: 10
         run: bash tools/ci/browser_packages.sh ~/.cache/browser-debs uv run --frozen playwright install-deps chromium webkit
-      - if: steps.debs.outputs.downloaded == 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/browser-debs
-          key: ${{ steps.debs-cache.outputs.cache-primary-key }}
       - name: Browsers
         timeout-minutes: 10
         run: uv run --frozen playwright install chromium webkit

@@ -15,14 +15,20 @@
 # not here, or is not the version the index names, is downloaded as before. A
 # cold or stale cache costs a download and nothing else.
 #
-# The save is a separate step (actions/cache/save), taken only when this script
-# says it downloaded something (`downloaded=true` in $GITHUB_OUTPUT), under a
-# new key per run; the restore takes the newest entry for the image and
-# Playwright version. actions/cache never overwrites a key: with one fixed key
-# the entry kept the image's first packages for the image's whole life, and
-# every run fetched again what Ubuntu had updated since (2026-12-08, PR #705:
-# 24.4 of 138 MB, libicu-dev alone 11.9 MB, at 62 kB/s: the step's 10 minutes
-# ran out twice in a row).
+# Only main writes the cache: pages.yml's build (daily, and on a push that
+# reaches the demo) saves a new entry, under a key per run, when this script
+# says it downloaded something (`downloaded=true` in $GITHUB_OUTPUT). ci.yml's
+# pull request shards and release.yml's browser job only restore, with one
+# prefix that picks the newest entry for the image and Playwright version.
+# actions/cache never overwrites a key: with one fixed key the entry kept the
+# image's first packages for the image's whole life, and every run fetched
+# again what Ubuntu had updated since (2026-12-08, PR #705: 24.4 of 138 MB,
+# libicu-dev alone 11.9 MB, at 62 kB/s: the step's 10 minutes ran out twice
+# in a row). And when each pull request shard saved its own 138 MB, those
+# entries, which no other branch can read, pushed main's out of the
+# repository's 10 GB: PR #721's browser 2/3 found no entry at all and ran out
+# of the 10 minutes. pr-cache-cleanup.yml deletes a pull request's caches when
+# it closes.
 #
 # Trust: the cache is written by this repository's own runs, as the browsers'
 # cache next to it is (binaries the tests run). Nothing here adds a writer.
