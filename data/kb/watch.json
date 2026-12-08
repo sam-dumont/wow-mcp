@@ -688,7 +688,7 @@
   "foreverdb": {
     "manifest": "https://foreverdb.net/downloads/addon-manifest.json",
     "page": "https://foreverdb.net",
-    "known": "cef2e7722926d31f",
+    "known": "0b136d42c2ad51fb",
     "taken": "2026-12-08"
   }
 }
