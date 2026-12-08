@@ -29,7 +29,8 @@ however correct.
    gives the days to afford it. A joined number shows its formula.
 4. Before comparing two periods, check they compare: levels, zone, creature level, n. Never stretch a
    sample over what it does not cover (the logged fights say nothing of deaths outside them).
-5. Check a game rule in the knowledge base (`kb_search`, `kb_rule`, `kb_get`), or on the `wowhead` page
+5. Check a game rule in the knowledge base (`kb_search` with `full` for the text in the same call, `kb_rule`,
+   `kb_get` for a subject or ID), or on the `wowhead` page
    a row links to when your client can open pages. A Classic-only source is weak evidence for Forever:
    say which source it was.
 
