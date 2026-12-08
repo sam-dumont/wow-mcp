@@ -496,6 +496,8 @@ def check_favor_plan(plan):
     assert plan.locator(".fp-route").count() == 2
     assert plan.locator(".fp-steps li").first.inner_text().startswith("1")
     assert "Netherpearl Shoulders" in plan.inner_text()
+    # The Favor held isn't saved by the game: the bar says what is left to earn, never "0 / 180".
+    assert plan.locator(".fp-r").nth(1).inner_text() == "180 to earn"
 
 
 @pytest.mark.parametrize("tier", ["owner", "friends"])

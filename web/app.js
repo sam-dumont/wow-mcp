@@ -986,10 +986,10 @@ function noPrice(names, most = 4) {
   return 'no price: ' + names.slice(0, most).join(', ') + (more > 0 ? ` +${more} more` : '');
 }
 
-function favorBar(label, now, max, ticks, right) {
+function favorBar(label, now, max, ticks, right, why) {
   const pct = (v) => Math.max(0, Math.min(100, max ? v / max * 100 : 0));
   return h('div', { class: 'fp-bar' },
-    h('span', { class: 'fp-l', text: label }), h('span', { class: 'fp-r', text: right }),
+    h('span', { class: 'fp-l', text: label }), h('span', { class: 'fp-r', text: right, title: why || null }),
     h('span', { class: 'fp-track', role: 'img', 'aria-label': `${label}: ${right}` },
       h('i', { class: 'fp-fill', 'width%': pct(now) }),
       ticks.map((t) => h('b', { class: 'fp-tick', 'left%': pct(t.at), title: t.title }))),
@@ -1011,19 +1011,23 @@ function renderFavorPlan(a) {
   const bars = [
     top ? favorBar('Reputation', p.rep_now, repMax, p.milestones.map((m) => ({ at: m.rep_at, label: m.standing, title: `${m.standing} at ${fmtNum(m.rep_at)}` })),
       `${fmtNum(p.rep_now)} / ${fmtNum(repMax)}${p.rep_recorded ? '' : ' (not recorded)'}`) : null,
-    favorBar('Favor', 0, p.favor_total, p.picks.map((x) => ({ at: x.favor_cumulative, label: x.item, title: `${x.pattern}: ${x.favor} Favor` })),
-      `0 / ${fmtNum(p.favor_total)}`),
+    // The game doesn't save the Favor you hold (favorplan.py favor_held): "180 to earn", never a
+    // "0 / 180" that reads as a reading of 0.
+    favorBar('Favor', p.favor_held || 0, p.favor_total, p.picks.map((x) => ({ at: x.favor_cumulative, label: x.item, title: `${x.pattern}: ${x.favor} Favor` })),
+      p.favor_held == null ? `${fmtNum(p.favor_total)} to earn` : `${fmtNum(p.favor_held)} / ${fmtNum(p.favor_total)}`, p.favor_held_why),
   ];
   const r = p.routes;
   const tile = (head, big, small, list) => h('div', { class: 'fp-route' }, h('span', { class: 'fp-rh', text: head }),
     h('b', { text: big }), h('small', { text: small }), list && list.length ? h('small', { class: 'fp-buy', text: list.join(' · ') }) : null);
   const only = r.gold_only;
+  // The standing's days are the same for both ways to pay: said once, in the writs step (or the
+  // line under the title when there is no writ step), not in each tile.
+  const writStep = Boolean(p.writs && p.writs.rep);
   const routes = h('div', { class: 'fp-routes' },
-    tile('All bought', priceText(only.copper), [`${plural(only.crates, 'crate')}`, days,
+    tile('All bought', priceText(only.copper), [`${plural(only.crates, 'crate')}`,
       only.short_favor ? `${only.short_favor} Favor short` : null].filter(Boolean).join(' · '),
     only.fills.map((f) => `${fmtNum(f.buy)} ${f.material} (${f.price_from === 'vendor' ? 'vendor' : 'AH'})`)),
-    tile('Free', '0g', [r.free.gather_favor ? `gather for ${r.free.gather_favor} Favor` : 'what you hold covers it', days]
-      .filter(Boolean).join(' · ')));
+    tile('Free', '0g', r.free.gather_favor ? `gather for ${r.free.gather_favor} Favor` : 'what you hold covers it'));
   const steps = [];
   const fc = p.first_crate;
   if (!fc.done && (fc.rep || fc.favor)) {
@@ -1033,7 +1037,7 @@ function renderFavorPlan(a) {
   }
   for (const c of p.held_crates) steps.push([`${c.count} × ${c.crate.replace('Waylaid Crate: ', '')} crate: ${fmtNum(c.count * c.per_crate)} ${c.material} (held)`, `+${c.favor} Favor`]);
   for (const f of r.gold.fills) steps.push([`Buy ${fmtNum(f.buy)} ${f.material} (${priceText(f.copper)}), ${f.count} × ${f.crate.replace('Waylaid Crate: ', '')} crate`, `+${f.favor} Favor`]);
-  if (p.writs && p.writs.rep) steps.push([`Craftsman's Writs, one of each a day: ${days}`, `+${fmtNum(p.writs.rep)} rep → ${p.standing_needed}`,
+  if (writStep) steps.push([`Craftsman's Writs, one of each a day: ${days}`, `+${fmtNum(p.writs.rep)} rep → ${p.standing_needed}`,
     basis ? basis.replace(/\)$/, '') : null]);
   for (const x of p.picks) {
     const mats = [x.materials_copper ? `materials ${priceText(x.materials_copper)}` : null,
@@ -1042,7 +1046,8 @@ function renderFavorPlan(a) {
       wh('item', x.item_id, x.item)), `+${x.gain} ${x.slot.toLowerCase()}`, mats, x.unpriced.join(', ')]);
   }
   fill(box, h('h2', { class: 'rule-title', text: 'Favor gear plan' }),
-    h('p', { class: 'sub', text: `${plural(p.picks.length, 'pattern')} · ${fmtNum(p.favor_total)} Favor · ${p.standing_needed || 'no standing'} with ${p.camp.name}` }),
+    h('p', { class: 'sub', text: [`${plural(p.picks.length, 'pattern')} · ${fmtNum(p.favor_total)} Favor · ${p.standing_needed || 'no standing'} with ${p.camp.name}`,
+      writStep ? null : days].filter(Boolean).join(' · ') }),
     h('div', { class: 'fp-bars' }, bars), routes,
     h('ol', { class: 'fp-steps' }, steps.map(([what, gain, sub, why], i) => h('li', {},
       h('span', { class: 'fp-n', text: String(i + 1), 'aria-hidden': 'true' }), h('span', { class: 'fp-what' }, what), h('span', { class: 'fp-gain', text: gain }),
@@ -5001,7 +5006,7 @@ function goldCard(s, data) {
   fill(host, el);
   const kids = [h('h2', { text: 'Gold' })];
   const purse = hd && 'money_copper' in hd ? coins(hd.money_copper) : s && s.gold ? s.gold : null;
-  kids.push(h('dl', { class: 'kpis small' }, h('div', { title: hd?.money_at ? `Purse saved ${when(hd.money_at)}` : null }, h('dt', { text: 'in your bags' }), h('dd', {}, purse || 'unknown')),
+  kids.push(h('dl', { class: 'kpis small' }, h('div', { title: hd?.money_at ? `Purse saved ${when(hd.money_at)}` : null }, h('dt', { text: 'in your purse' }), h('dd', {}, purse || 'unknown')),
     s && s.gold_rate ? kpi(s.gold_rate, 'net', s.gold_rate_window ? `over ${s.gold_rate_window}` : null) : null));
   if (Array.isArray(data?.gold_activity)) kids.push(goldActivity(data.gold_activity));
   const t = s && s.available ? (s.tiers || []).find((x) => !x.bought) : null;

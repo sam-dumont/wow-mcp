@@ -79,6 +79,26 @@ Auctionator, open the profession window once (Altoholic saves the recipe list), 
 shipper (it sends the bag counts). Your AI gets the whole thing from `professions`: "how much to
 get Tailoring from 121 to 190" is answered from Polestar's route and your own bags, no web guide.
 
+## Favor gear plan
+
+**Character → Professions** opens with the Merchant's Favor patterns worth buying for gear: per
+slot, the biggest upgrade a pattern you haven't learnt crafts at your skill. For the demo's
+Tailoring 195 and Enchanting 221 that's Netherpearl Shoulders (60 Favor, +16.2 on the shoulder)
+and the Radiant Staff (120 Favor).
+
+- **Two bars**: your standing with the camp, with a mark for each rank a pattern asks, and the
+  Favor to earn, with a mark where each pattern is paid for. The game doesn't save the Favor you
+  hold, so the plan counts from 0.
+- **Two ways to pay**: all bought (the crates filled with materials from the auction house or a
+  vendor, the cheapest Favor first, never more than the last scan listed) and free (what your
+  bags and bank already hold, or what's left to gather).
+- **The steps, in order**: the first crate, the crates you can fill now, what to buy, the daily
+  writs to the standing, then each pattern with its materials priced. A material with no price
+  is named.
+
+Owner view only: it reads your bags, bank and gold. Your AI gets the same plan from
+`professions`, `next_moves` and `plan_session`.
+
 ## BiS, and your pick
 
 Each slot has two answers. The **BiS** is the item that scores most at your level, whatever it
