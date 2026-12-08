@@ -129,14 +129,27 @@ def official_version(kind: str, body: bytes) -> str | None:
     return digest(text) if len(text) > 200 else None
 
 
+# A discourse thread the watch found but no official pass has read yet: none of its staff posts read, in
+# the format official_version gives a thread with staff posts (refresh.read_posts reads it as 0, so every
+# staff post is read). 2026-12-08 (#694): an empty `known` broke every reader that parses the format.
+UNREAD = "0 posts, staff"
+
+
+def staff_group(group) -> bool:
+    """A Discourse tracked group of Blizzard staff. The forum also tracks its MVPs ("cs-mvp"), players who
+    answer for support: 2026-12-08, an MVP's reply made a name-change thread look like a blue post."""
+    return "mvp" not in str(group or "").lower()
+
+
 def staff_numbers(topic: dict) -> list[int] | None:
     """A topic's staff post numbers, sorted, from Discourse's `tracked_posts` (the posts of the forum's
-    tracked groups: Blizzard staff); None when the topic JSON doesn't list them."""
+    tracked groups, MVPs left out: staff_group); None when the topic JSON doesn't list them."""
     tracked = topic.get("tracked_posts") if isinstance(topic, dict) else None
     if not isinstance(tracked, list):
         return None
     return sorted({int(t["post_number"]) for t in tracked
-                   if isinstance(t, dict) and isinstance(t.get("post_number"), int) and t["post_number"] > 0})
+                   if isinstance(t, dict) and isinstance(t.get("post_number"), int) and t["post_number"] > 0
+                   and staff_group(t.get("group"))})
 
 
 def staff_text(post: dict) -> str:

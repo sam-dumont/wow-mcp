@@ -110,12 +110,13 @@ def _stamp(iso: str | None) -> float:
 def thread_entry(forum: str, topic: int) -> dict:
     """A staff thread as watch.json's `official` holds it (tools/kb/allowed.py accepts this shape only)."""
     return {"key": f"forum-{topic}", "kind": "discourse", "url": f"{forum}/t/{topic}.json",
-            "page": f"{forum}/t/{topic}", "known": ""}
+            "page": f"{forum}/t/{topic}", "known": web.UNREAD}
 
 
 def discover_staff_threads(state: dict, fetch, now: datetime | None = None) -> list[str]:
     """The Forever forum threads with a Blizzard staff post that `official` doesn't watch yet, added to it
-    (each a `forum-<id>` discourse page, `known` "" so the official pass reads every staff post of it); their
+    (each a `forum-<id>` discourse page, `known` web.UNREAD so the official pass reads every staff post of it,
+    first: changes); their
     keys. The forum's own lists only (robots.txt disallows its search and the staff group pages, and the
     staff's profiles are hidden): the Forever category's latest topics, page by page back to the last scan
     (`known`), a topic with `first_tracked_post` having a staff post; then ForeverDB's news feed, whose
@@ -143,8 +144,21 @@ def discover_staff_threads(state: dict, fetch, now: datetime | None = None) -> l
             print(f"staff threads: latest page {page}: HTTP {status}; the scan stops here", file=sys.stderr)
             break
         for t in topics:
-            if t.get("first_tracked_post") and isinstance(t.get("id"), int) and str(t["id"]) not in watched:
-                found.setdefault(t["id"], t.get("title") or "")
+            first = t.get("first_tracked_post")
+            if not first or not isinstance(t.get("id"), int) or str(t["id"]) in watched or t["id"] in found:
+                continue
+            if not web.staff_group(first.get("group") if isinstance(first, dict) else None):
+                # An MVP's reply first: the thread counts only when its topic JSON lists a staff post too.
+                status, raw = fetch.get(f"{forum}/t/{t['id']}.json")
+                try:
+                    staff = web.staff_numbers(json.loads(raw)) if status == 200 else None
+                except ValueError:
+                    staff = None
+                if status != 200 and status not in web.GONE:
+                    complete = False  # unread: the next run scans this window again
+                if not staff:
+                    continue
+            found[t["id"]] = t.get("title") or ""
         bumped = [_stamp(t.get("bumped_at")) for t in topics if not t.get("pinned")]
         if not topics or (bumped and min(bumped) < since):
             break
@@ -482,6 +496,10 @@ def changes(state: dict, now: dict) -> dict:
     if data and not DATA_TAG.match(data):
         data = ""
     official = [k for k, v in now["official"].items() if v and v != was["official"].get(k)]
+    # A thread no pass has read goes first: the model pass reads the keys in order under a spend cap, and
+    # 2026-12-08 (#694) a news page that ran out of tokens spent it before the three threads found that run.
+    unread = {k for k, v in was["official"].items() if v in (web.UNREAD, "", None)}
+    official.sort(key=lambda k: k not in unread)
     return {"kinds": kinds, "changed_official": official, "polestar_tag": tag, "forever_db_tag": data}
 
 

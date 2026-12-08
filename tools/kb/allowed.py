@@ -171,7 +171,8 @@ def line_problems(path: str, old: str | None, new: str | None) -> list[str]:
 
 
 # A staff thread the watch adds to watch.json's `official` (tools/kb/watch.py thread_entry): its forum is the
-# `staff_threads` scan's, its key, URL and page the topic id's, nothing else; `known` any one-line value.
+# `staff_threads` scan's, its key, URL and page the topic id's, nothing else; `known` a one-line value, never ""
+# (unread is web.UNREAD).
 THREAD = re.compile(r"[1-9][0-9]{0,11}")
 
 
@@ -182,7 +183,7 @@ def _thread_entry(entry, forum: str) -> bool:
     return (str(entry["key"]).startswith("forum-") and bool(THREAD.fullmatch(topic))
             and forum == "https://us.forums.blizzard.com/en/wow" and entry["kind"] == "discourse"
             and entry["url"] == f"{forum}/t/{topic}.json" and entry["page"] == f"{forum}/t/{topic}"
-            and isinstance(entry["known"], str) and len(entry["known"]) < 200 and "\n" not in entry["known"])
+            and isinstance(entry["known"], str) and 0 < len(entry["known"]) < 200 and "\n" not in entry["known"])
 
 
 def _new_threads(a, b) -> str | None:

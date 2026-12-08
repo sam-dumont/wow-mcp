@@ -178,6 +178,44 @@ def test_the_watch_adds_every_thread_a_blue_posted_in_back_to_the_last_scan():
     assert state["staff_threads"]["known"] == "2026-12-01T00:00:00Z"
 
 
+def test_an_mvp_reply_is_not_a_blue_post():
+    # 2026-12-08 (#694): a name-change thread whose only tracked reply was a support MVP's ("cs-mvp").
+    state = {"official": [], "staff_threads": {"forum": FORUM, "category": "c/1", "max_pages": 1,
+                                               "known": "2026-12-07T00:00:00Z"}}
+    topic = {"posts_count": 40, "last_posted_at": "x"}
+    fetch = Fetch({f"{FORUM}/c/c/1/l/latest.json?page=0": _latest(
+        {"id": 9, "first_tracked_post": {"group": "cs-mvp", "post_number": 21}, "bumped_at": "2026-12-08T01:00:00Z"},
+        {"id": 10, "first_tracked_post": {"group": "cs-mvp", "post_number": 3}, "bumped_at": "2026-12-08T00:30:00Z"},
+        {"id": 11, "first_tracked_post": {"group": "community-manager", "post_number": 1},
+         "bumped_at": "2026-12-08T00:00:00Z"}),
+        f"{FORUM}/t/9.json": {**topic, "tracked_posts": [{"group": "cs-mvp", "post_number": 21}]},
+        f"{FORUM}/t/10.json": {**topic, "tracked_posts": [{"group": "cs-mvp", "post_number": 3},
+                                                          {"group": "community-manager", "post_number": 30}]}})
+    assert watch.discover_staff_threads(state, fetch, datetime(2026, 12, 8, 9, tzinfo=UTC)) == ["forum-10", "forum-11"]
+    assert web.official_version("discourse", json.dumps(fetch.pages[f"{FORUM}/t/9.json"]).encode()) == \
+        "40 posts, last x"
+    assert web.official_version("discourse", json.dumps(fetch.pages[f"{FORUM}/t/10.json"]).encode()) == \
+        "30 posts, staff"
+
+
+def test_a_found_thread_is_unread_in_the_format_every_reader_parses_and_read_first():
+    # 2026-12-08 (#694): found threads kept "" known; the cap stopped the pass before them, and "" reached main.
+    entry = watch.thread_entry(FORUM, 7)
+    assert entry["known"] == web.UNREAD and refresh.read_posts(web.UNREAD) == 0
+    n, what = web.UNREAD.split(" posts, ")
+    assert int(n) == 0 and what == "staff"  # the "N posts, staff" official_version writes
+    state = {"official": [{"key": "hotfixes", "kind": "page", "known": "a"}, {**entry, "key": "forum-7"}],
+             "client_build": {"known": "1"}, "polestar": {"known": "v1"}, "forever_db": {"known": "d1"},
+             "addons": [], "foreverdb": {"known": "f"}}
+    now = {"official": {"hotfixes": "b", "forum-7": "3 posts, staff"}, "client-build": {}, "polestar": {},
+           "forever-db": {}, "addons": {}, "foreverdb": {}}
+    assert watch.changes(state, now)["changed_official"] == ["forum-7", "hotfixes"]
+    a = {"official": [], "staff_threads": {"forum": FORUM}}
+    b = {**a, "official": [{**entry, "known": ""}]}
+    assert allowed.json_problems("data/kb/watch.json", json.dumps(a), json.dumps(b))
+    assert allowed.json_problems("data/kb/watch.json", json.dumps(a), json.dumps({**a, "official": [entry]})) == []
+
+
 def test_the_merge_list_takes_a_new_staff_thread_and_nothing_else():
     a = {"official": [{"key": "x", "kind": "page", "url": "u", "known": "1"}], "staff_threads": {"forum": FORUM}}
     new = json.loads(json.dumps(a))

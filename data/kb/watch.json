@@ -40,6 +40,20 @@
       "url": "https://us.forums.blizzard.com/en/wow/t/2438971.json",
       "page": "https://us.forums.blizzard.com/en/wow/t/2438971",
       "known": "537 posts, staff"
+    },
+    {
+      "key": "forum-2406555",
+      "kind": "discourse",
+      "url": "https://us.forums.blizzard.com/en/wow/t/2406555.json",
+      "page": "https://us.forums.blizzard.com/en/wow/t/2406555",
+      "known": "254 posts, staff"
+    },
+    {
+      "key": "forum-2437758",
+      "kind": "discourse",
+      "url": "https://us.forums.blizzard.com/en/wow/t/2437758.json",
+      "page": "https://us.forums.blizzard.com/en/wow/t/2437758",
+      "known": "1 posts, staff"
     }
   ],
   "staff_threads": {
