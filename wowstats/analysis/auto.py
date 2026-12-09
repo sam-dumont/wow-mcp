@@ -41,7 +41,9 @@ and the owner's own AI calling it spent the host's provider money in the lab
 Money: each response's usage is counted (tokens always) and priced:
 Anthropic from PRICES (its pricing page), an OpenAI-compatible endpoint
 from ANALYSIS_PRICE_INPUT_PER_MTOK / ANALYSIS_PRICE_OUTPUT_PER_MTOK (endpoints
-vary; unset: the cost is unknown and no money cap applies), cached prompt
+vary; unset: the cost is unknown, so the endpoint needs ANALYSIS_MONTHLY_TOKENS, or
+ANALYSIS_MONTHLY_TOKENS=unlimited said on purpose for a free local server, else the
+feature stays off), cached prompt
 tokens at ANALYSIS_PRICE_CACHED_INPUT_PER_MTOK (the input price when unset). The month's
 spend sits on the state volume (SPEND_FILE). A run that would likely cross
 ANALYSIS_MONTHLY_BUDGET (USD, what the APIs bill in) or
@@ -234,6 +236,7 @@ class Config:
     base_url: str
     budget: float
     tokens_cap: int | None
+    unlimited: bool  # ANALYSIS_MONTHLY_TOKENS=unlimited: an endpoint the operator says costs nothing (a local one)
     price_in: float | None
     price_out: float | None
     price_cached: float | None
@@ -262,6 +265,7 @@ class Config:
                    base_url=env.get("ANALYSIS_BASE_URL", "").strip(),
                    budget=max(0.0, _num(env.get("ANALYSIS_MONTHLY_BUDGET", "10")) or 0.0),
                    tokens_cap=int(cap) if cap else None,
+                   unlimited=env.get("ANALYSIS_MONTHLY_TOKENS", "").strip().lower() == "unlimited",
                    price_in=_num(env.get("ANALYSIS_PRICE_INPUT_PER_MTOK", "")),
                    price_out=_num(env.get("ANALYSIS_PRICE_OUTPUT_PER_MTOK", "")),
                    price_cached=_num(env.get("ANALYSIS_PRICE_CACHED_INPUT_PER_MTOK", "")),
@@ -302,6 +306,11 @@ class Config:
                     "federation, ANALYSIS_WIF_*, or ANALYSIS_API_KEY_FILE)")
         if self.provider == "openai" and not self.model:
             return "analysis not configured: ANALYSIS_MODEL is required with ANALYSIS_PROVIDER=openai"
+        if not self.priced and self.tokens_cap is None and not self.unlimited:
+            # A paid endpoint with no prices had no monthly cap at all (review of a763b323): a cap is required.
+            return ("analysis not configured: an OpenAI-compatible endpoint needs a monthly cap: its prices "
+                    "(ANALYSIS_PRICE_INPUT_PER_MTOK and ANALYSIS_PRICE_OUTPUT_PER_MTOK, for ANALYSIS_MONTHLY_BUDGET) "
+                    "or ANALYSIS_MONTHLY_TOKENS; a free local server: ANALYSIS_MONTHLY_TOKENS=unlimited")
         if not self.sdk:
             extra = "analysis" if self.provider == "anthropic" else "analysis-openai"
             return f"analysis not configured: the server was installed without the `{extra}` extra"

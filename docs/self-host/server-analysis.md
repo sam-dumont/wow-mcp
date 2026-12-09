@@ -207,7 +207,10 @@ measure one: a run passes the budget by at most what its calls in flight cost be
   reads and writes included.
 - **OpenAI-compatible:** endpoints charge what they like, so set
   `ANALYSIS_PRICE_INPUT_PER_MTOK` and `ANALYSIS_PRICE_OUTPUT_PER_MTOK` (USD per million tokens).
-  Without both, tokens are counted, /admin says "cost unknown", and no money cap applies. Set
+  Without both, tokens are counted, /admin says "cost unknown", and no money cap applies, so
+  the endpoint needs `ANALYSIS_MONTHLY_TOKENS`: with neither prices nor a token cap the feature
+  stays off and says what to set. A free local server says so on purpose with
+  `ANALYSIS_MONTHLY_TOKENS=unlimited`. Set
   `ANALYSIS_PRICE_CACHED_INPUT_PER_MTOK` too: most of a run's prompt is cached, which OpenAI
   bills at a tenth of the input price or less, and without it the meter counts several times
   what you're billed.
