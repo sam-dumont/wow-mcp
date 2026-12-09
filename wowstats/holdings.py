@@ -72,7 +72,8 @@ def _keep(who: crafting.Who) -> dict[int, str]:
     """Item id -> why the character keeps it though a vendor or the house would pay for it: a Craftsman's
     Writ not yet handed in (wowstats.writs: the Merchant's Favor camp's reputation, a one-time quest since
     2026-12-08) and a tool a recipe of one of the character's professions needs on it (craft-reference
-    `tools`, the client's SpellTotems: a Runed Truesilver Rod is what Enchanting's crafts need, never a reagent)."""
+    `tools`, the client's SpellTotems: a Runed Truesilver Rod is what Enchanting's crafts need, never a reagent)
+    and a recipe item of one of its professions not learned yet that still gives skill."""
     from wowstats import writs
 
     out: dict[int, str] = {}
@@ -91,6 +92,20 @@ def _keep(who: crafting.Who) -> dict[int, str]:
                 out.setdefault(int(iid), f"a tool your {name} crafts need")
         for iid in r.get("ti") or ():
             out.setdefault(int(iid), f"a tool your {name} crafts need")
+    # A recipe item for one of the character's professions it doesn't know yet, while the recipe still gives
+    # skill (Pattern: Runecloth Shoulders, Tailoring 260, held at 236 was sold as junk: 9 Dec eval).
+    recipes = ref.get("recipes") or {}
+    for item, (spell, req) in (ref.get("patterns") or {}).items():
+        r = recipes.get(str(spell)) or {}
+        line = r.get("p")
+        if line not in who.ranks or who.knows(line, int(spell)) is True:
+            continue
+        rank = who.ranks[line] or 0
+        if r.get("g") is not None and rank >= r["g"]:
+            continue  # grey for the character: no skill left in it
+        name = crafting.NAMES.get(line, str(line))
+        out.setdefault(int(item), f"a {name} recipe you don't know yet: learn it "
+                                  + (f"at {name} {req} (you are {rank})" if req and rank < req else "now"))
     return out
 
 
@@ -183,6 +198,10 @@ def held_value(held: dict | None, who: crafting.Who, cards=None, upgrades=()) ->
                 "unit_copper": unit or None,
                 "price_from": ("ah" if ah_units == n else "ah+vendor" if ah_units else "vendor") if unit else None,
                 "copper": ah_units * (u["ah"] or 0) + (n - ah_units) * u["vendor"]}
+        if u["ah"] and u["vendor"]:
+            # Both prices per unit side by side, whichever the line is valued at (9 Dec eval: "sell at the AH or
+            # to a vendor?" got one price per item).
+            line["ah_unit_copper"], line["vendor_unit_copper"] = u["ah"], u["vendor"]
         if ah_ok:
             line["vendor_copper"] = u["vendor"]
             line["ah_copper"] = ah_units * u["ah"]

@@ -266,6 +266,17 @@ def unnamed_creature(classification: str | None) -> str:
     return f"{rank} creature" if rank else "an unnamed creature"
 
 
+def death_attackers(seen: int, logged: dict | None) -> int | None:
+    """A death's attacker count, one definition for deaths and sanity_check: the combat log's when it matched
+    the death (death_fights.attackers: each creature that damaged the player, prep._death_fights), else the
+    Recorder's hostile creatures of the 15 s before (`seen`). A creature seen but never hitting doesn't count
+    once the log has the fight (9 Dec eval: 4 beside the log's 3). The semantic layer's sem_records
+    death_attackers says the same in SQL."""
+    if logged:
+        return logged.get("attackers") or None
+    return seen or None
+
+
 def fight_before(death: dict, rows: list[dict], level: int | None, logged: dict | None = None) -> dict:
     """The likely killer of one death, from Polestar_Recorder alone (no
     combat log): the death record's own npc_id/npc_level (the last hostile
@@ -311,7 +322,7 @@ def fight_before(death: dict, rows: list[dict], level: int | None, logged: dict 
         "t": death.get("_time"), "zone": death.get("zone"), "level": level,
         "killer": ({"npc_id": npc, "name": name or unnamed_creature(rank), "named": bool(name), "level": npc_level,
                     "likely": not confirmed, "how": how} if npc else None),
-        "attackers": max(len(attackers), logged.get("attackers") or 0) or None,
+        "attackers": death_attackers(len(attackers), logged),
         "fight_s": int((t - start).total_seconds()) if start else None,
         "killed_in_fight": len(killed),
         "level_gap": (npc_level - level) if (npc_level and level) else None,

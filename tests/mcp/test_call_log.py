@@ -49,7 +49,7 @@ def test_a_call_logs_one_line_with_time_and_size_and_no_argument(ctx, capsys):
 
 def test_a_tool_error_logs_its_class_and_message(ctx, capsys):
     before = server.health()["mcp_calls"].get("play_sql", {}).get("tool_error", 0)
-    r = inmem.call(ctx, "play_sql", {"query": f"select '{SECRET}'"})
+    r = inmem.call(ctx, "play_sql", {"query": f"select '{SECRET}'", "run": "r1"})
     assert r.is_error and "char is required" in r.content[0].text
     out = capsys.readouterr()
     [line] = calls(out.out)

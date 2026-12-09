@@ -2,7 +2,9 @@
 and the standing, on made-up upgrades over the real offers (favor.json) and rules (favor-rules.json)."""
 import json
 
-from wowstats import crafting, favorplan, writs
+import pytest
+
+from wowstats import crafting, favor, favorplan, gear, views, writs
 
 TAILORING, ENCHANTING = 197, 333
 # Real Alliance offers: Netherpearl Shoulders (60 Favor, skill 195), Netherpearl Cuffs (60, 205), Black Sandals
@@ -114,7 +116,9 @@ def test_the_one_time_quests_come_first_and_cut_the_writs_once_shipping_label_is
     p = favorplan.plan([UPS[0], UPS[3]], who(quests_done={98247, first_writ}, writ_turnins={first_writ: on_dec_8}))
     w = p["writs"]
     assert [q["quest"] for q in w["chain"]] == ["You're Hired!", "Special Deliveries"]
-    assert w["chain_rep"] == 1000 and w["writs_rep"] == 0  # Friendly's 1,000 after the first crate: the chain covers it
+    # Shipping Label done is the first crate done: Friendly's 3,000 from the chain alone.
+    assert not p["first_crate"]["rep"] and p["first_crate"]["why_done"] == "Shipping Label handed in"
+    assert w["chain_rep"] == 3000 and w["writs_rep"] == 0
     assert w["chain"][1]["status"].startswith("1 of 3 writs done since 2026-12-08")
     assert any(s.startswith("You're Hired!: 3 more stocked Waylaid Crates, +3,000 rep, +25 Favor") for s in p["steps"])
     assert "cover it" in p["writs_text"]
@@ -144,3 +148,41 @@ def test_the_favor_held_comes_off_the_plan_and_the_model_names_the_crate_first()
     b = favorplan.brief(held)
     assert "195 held" in b["model"] and b["favor_held"].startswith("you hold 195")
     assert b["model"].index("first Waylaid Crate") < b["model"].index("Craftsman's Writs")
+
+
+def test_gear_and_professions_count_the_same_writs():
+    """The eval of 2026-12-09: Special Deliveries "3 of 3" in the writs view, "0 of 3" in the Favor plan, because
+    gear.advise built its crafter with the quests done and no hand-in times (every writ counted as done before
+    the one-time rule). One builder (crafting.crafter_of) for both, fed by the gear inputs' writ_turnins."""
+    first_writ = next(iter(writs.table()))
+    on_dec_8 = 1796688000
+    gi = {"level": 53, "zone": None, "done": {98247, first_writ}, "weights": None, "held": None, "market": None,
+          "writ_turnins": {first_writ: on_dec_8}}
+    assert views.gear_args(gi)["writ_turnins"] == {first_writ: on_dec_8}
+    seen = {}
+
+    def keep(ups, who):
+        seen["who"] = who
+
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(favorplan, "plan", keep)
+        gear.advise(gear.reference(), {"class": "PRIEST", "race": "Human", "faction": "Alliance"}, spec="holy",
+                    **views.gear_args(gi))
+    prof = crafting.crafter_of({}, None, None, done=gi["done"], writ_turnins=gi["writ_turnins"], level=53)
+    for who_ in (seen["who"], prof):
+        assert favor.writ_chain(who_)[1]["status"].startswith("1 of 3 writs done since 2026-12-08")
+
+
+def test_the_first_crate_reads_the_shipping_label_and_youre_hired_is_said_unknown_once():
+    """The eval of 2026-12-09: at 2,400 rep with Shipping Label handed in, the path still offered "your first
+    Waylaid Crate once for 2,000 rep, if not handed in yet", and You're Hired! said "whether you took or handed it
+    in isn't in our quest data yet". Shipping Label (98247/98248, what the stocked crate gives) is the first
+    crate's quest; You're Hired!'s id is in neither the client's QuestV2 nor forever-db: unknown, said once."""
+    done = favorplan.plan([UPS[0]], who(quests_done={98247}))
+    assert done["first_crate"]["done"] and not any("first Waylaid" in s for s in done["steps"])
+    hired = next(s for s in done["steps"] if s.startswith("You're Hired!"))
+    assert hired.endswith("(once; open to you; unknown: hand-in not recorded)")
+    assert sum("unknown: hand-in not recorded" in s for s in done["steps"]) == 1
+    todo = favorplan.plan([UPS[0]], who(quests_done=set()))
+    assert not todo["first_crate"]["done"] and todo["steps"][0].startswith("Fill your first Waylaid Crate")
+    assert favor.first_crate_done(who()) is None  # no quest data: the standing decides, as before

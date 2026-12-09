@@ -79,7 +79,7 @@ def test_bad_arguments_are_the_callers(ctx):
     assert r.is_error and "unknown argument(s): bogus" in r.content[0].text
     assert "levels takes:" in r.content[0].text and "char" in r.content[0].text
     # A run's tools name their character every time (#11): without it, the caller's error.
-    r = inmem.call(ctx, "play_sql", {"query": "select 1"})
+    r = inmem.call(ctx, "play_sql", {"query": "select 1", "run": "r1"})
     assert r.is_error and "char is required" in r.content[0].text
 
 

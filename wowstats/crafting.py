@@ -211,6 +211,20 @@ class Who:
         return item_id in self.ids or any(self.minimum(k, item_id) for k in ("bags", "bank"))
 
 
+def crafter_of(sheet: dict, held: dict | None, market: dict | None, *, done=None, writ_turnins: dict | None = None,
+               level: int | None = None) -> Who:
+    """The character's crafter state, the one builder for the gear advice and the professions answer: who_from()
+    with the quests done and the Recorder's writ hand-ins (Views.writ_turnins) set together, so the Favor plan
+    and the writs view count the same writs (one without the hand-ins counted every writ as done before the
+    one-time rule: "0 of 3" beside "3 of 3", 9 Dec eval). done None: the quest data wasn't read."""
+    who = who_from(sheet, held, market)
+    who.quests_done = set(done) if done is not None else None
+    if who.quests_done is not None:
+        who.writ_turnins = dict(writ_turnins or {})
+    who.level = level
+    return who
+
+
 def who_from(sheet: dict, held: dict | None, market: dict | None) -> Who:
     """A Who from the gear advice's inputs: the sheet (professions with
     their caps, recipes), wowstats.gear.newest_bags() and ahsource.market()."""

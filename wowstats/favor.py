@@ -382,12 +382,28 @@ def _forever() -> dict:
     return forever.data() or {}
 
 
+HIRED_UNKNOWN = "unknown: hand-in not recorded"
+
+
+def first_crate_done(who) -> bool | None:
+    """Whether the character handed in its first Waylaid Crate: the stocked crate gives the Shipping Label, the
+    one-time quest that pays the first crate's reputation (the Recorder's quest text, 98247/98248: the
+    youre_hired rule's needs_quests), so its completion is the first crate's. None when the quest data wasn't
+    read."""
+    done = getattr(who, "quests_done", None)
+    if done is None:
+        return None
+    ids = _rule("youre_hired").get("needs_quests") or ()
+    return any(int(q) in done for q in ids) if ids else None
+
+
 def writ_chain(who) -> list[dict]:
     """The one-time quests that pay most for a camp's standing since 2026-12-08 (favor-rules.json youre_hired,
     special_deliveries), with where the character stands on them from its own quest data: Shipping Label done
     (the first one's condition, by its quest ids), writs completed (one-time quests: each completed writ quest
     counts toward Special Deliveries). The two quests aren't in forever-db yet, so whether one was taken or
-    handed in is said unknown, never guessed. [] without the rules."""
+    handed in is said unknown once (HIRED_UNKNOWN: neither the client's QuestV2 at 1.60.1.71346 nor forever-db
+    names them; the hotfix added them server-side), never guessed. [] without the rules."""
     hired, special = _rule("youre_hired"), _rule("special_deliveries")
     if not hired.get("rep") and not special.get("rep"):
         return []
@@ -399,7 +415,7 @@ def writ_chain(who) -> list[dict]:
     if hired.get("rep"):
         status = ("quest data not read" if label is None else
                   f"needs {hired.get('needs_name')} first" if not label else
-                  "open to you; whether you took or handed it in isn't in our quest data yet")
+                  f"open to you; {HIRED_UNKNOWN}")
         out.append({"quest": hired["quest"], "rep": hired["rep"], "favor": hired.get("favor"),
                     "asks": f"{hired['asks']['stocked_crates']} more stocked Waylaid Crates",
                     "reward": hired.get("reward"), "givers": hired.get("givers"),
@@ -499,9 +515,12 @@ def path(who, faction_id: int, chk: dict) -> dict:
             how = ("you hold enough" if fill.get("buy_copper") == 0 else
                    f"fill for ~{ahsource.price_text(fill['buy_copper'])}" if fill.get("buy_copper") else
                    "no price for its materials")
-            plan.append(f"your first Waylaid Crate once for {first['rep']:,} rep, if not handed in yet "
-                        f"({c.get('name') or 'any crate'}: {how})")
-            left = max(0, left - first["rep"])
+            done = first_crate_done(who)
+            if not done:  # done: the Shipping Label is handed in, its 2,000 already in the standing
+                plan.append(f"your first Waylaid Crate once for {first['rep']:,} rep"
+                            + (", if not handed in yet" if done is None else "")
+                            + f" ({c.get('name') or 'any crate'}: {how})")
+                left = max(0, left - first["rep"])
         for q in (w for w in ways if w["way"].endswith("(once)") and w.get("qualifies")):
             plan.append(f"{q['way']} for {q['rep']:,} rep and {q['favor']} Favor ({q['asks']})")
             left = max(0, left - q["rep"])

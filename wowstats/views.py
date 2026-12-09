@@ -1405,6 +1405,8 @@ class Views:
                           f"| sort by (_time desc) | limit 1"),
             # Quests already done (wowstats.quests): their rewards are gone.
             "done": sub(self.quests_history, char),
+            # The writs handed in since the one-time rule (crafting.crafter_of): gear and professions alike.
+            "turnins": sub(self.writ_turnins, char),
             # What the bags and the bank hold: those upgrades are an equip away.
             "held": sub(gearmod.held_rows, own, cf),
             # The quest log and the guide step: a quest source's work
@@ -1469,6 +1471,7 @@ class Views:
                 "items_differ": row.get("items_differ") or [] if worn_from == "sheet" else [],
                 "worn_stats": worn_read, "sheet": sheet,
                 "level": header.get("level"), "zone": header.get("zone"), "done": done,
+                "writ_turnins": res["turnins"],
                 "log": log, "route": quests.position(res["step"]),
                 "weights": self.settings.weights.get(char), "held": gearmod.newest_bags(res["held"]),
                 "market": market,
@@ -1952,7 +1955,7 @@ def gear_args(gi: dict) -> dict:
     """advise()'s keyword arguments from Views.gear_inputs (the sheet apart)."""
     return ({k: gi[k] for k in ("level", "zone", "done", "weights", "held", "market")}
             | {"pvp": bool(gi.get("pvp")), "log": gi.get("log"), "route": gi.get("route"),
-               "fights": gi.get("fights")})
+               "fights": gi.get("fights"), "writ_turnins": gi.get("writ_turnins")})
 
 
 def with_rested_estimate(header: dict, panel: dict | None) -> dict:
