@@ -396,6 +396,12 @@ class Prebuilt:
         # The answers the last build failed on, as (method, args): retried at
         # the builder's next pass ("retry"), said by /healthz.
         self.failed: list = []
+        # A retry that failed on exactly the same calls: the failures are the
+        # code's, not the moment's, so the next try waits for something to
+        # move (a build of any other reason clears it). 0.16.0's 3D answers
+        # failed the same 17-32 calls every pass, a few seconds each, all
+        # night (RecursionError, fixed in #736).
+        self.retry_spent = False
         self.fact_errors: dict[str, str] = {}  # a fact pack's key -> why its last build failed (ui.App.facts)
         self.expected: int | None = None  # how many answers the last full build made (/healthz progress)
         self._since: float | None = None  # when the page started waiting
@@ -875,7 +881,7 @@ class Prebuilt:
                 "changed": self.dirty or inputs != self.inputs or hide != self.hide,
                 "daily rebuild": now - self.built_at >= MAX_AGE_S,
                 "window": now >= self.until,
-                "retry": bool(self.failed),
+                "retry": bool(self.failed) and not self.retry_spent,
                 "market": self.app.view == "full" and now - self.market_at >= MARKET_S}
 
     def check(self, now: float | None = None) -> str | None:
@@ -959,10 +965,14 @@ class Prebuilt:
                 self.answers = deduplicated(self.app.page_answers(only="market:", keep=self.answers,
                                                                   deps=self.deps))
             elif why == "retry":
+                tried = list(self.failed)
                 self.answers = deduplicated(self.app.page_answers(retry=self.failed, keep=self.answers,
                                                                   deps=self.deps))
+                self.retry_spent = self.failed == tried
             else:
+                self.retry_spent = False
                 b = Build(stamp, BUILD_LINE.get(why, "changed"), why)
+                kept = []
                 if carry:
                     kept = [k for k in self.answers if k in self.deps and self._stale(self.stamp, k, stamp) is None]
                     b.answers.update({k: self.answers[k] for k in kept})
@@ -1018,7 +1028,9 @@ class Prebuilt:
             if size is None:
                 size = len(json.dumps(self.answers, separators=(",", ":"), default=str)) / 2**20
             log(f"{why}" + (f" ({', '.join(parts)})" if parts else "")
-                + f": {len(self.answers)} answers, {size:.1f} MiB, in {self.seconds} s"
+                + f": {len(self.answers)} answers"
+                + (f" ({len(self.answers) - len(kept)} worked out, {len(kept)} kept)" if kept else "")
+                + f", {size:.1f} MiB, in {self.seconds} s"
                 + (f", {len(self.failed)} failed (retried at the next pass)" if self.failed else ""))
             # What the build worked with and let go goes back to the system
             # (glibc's malloc_trim; a no-op elsewhere), the set already served.

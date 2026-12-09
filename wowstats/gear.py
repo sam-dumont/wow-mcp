@@ -39,6 +39,10 @@ the class rules only.
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
+import dataclasses
+import hashlib
 import json
 import math
 import os
@@ -1482,9 +1486,18 @@ def _wing_area(area: dict, npc_id) -> dict | None:
 
     if not npc_id or not wings.dungeon(area.get("name") or ""):
         return None
-    at = wings.npc(area["name"], npc_id)
-    aid = forever.area_id(area["name"])
-    return next((w for _, w in wings.split(str(aid), area) if w["wing"] in at[:1]), None)
+    # Static data (forever-db's area, the wings' file): once per creature and
+    # process, not once per gear answer (26 a character a build, #0161).
+    key = (area["name"], npc_id)
+    if key not in _WINGS:
+        at = wings.npc(area["name"], npc_id)
+        aid = forever.area_id(area["name"])
+        _WINGS[key] = next((w for _, w in wings.split(str(aid), area) if w["wing"] in at[:1]), None)
+    got = _WINGS[key]
+    return dict(got) if got is not None else None
+
+
+_WINGS: dict[tuple, dict | None] = {}
 
 
 def _source(ref: Reference, s: dict, who: Who, info: dict, item_id: int | None = None) -> dict | None:
@@ -1607,6 +1620,68 @@ def _source(ref: Reference, s: dict, who: Who, info: dict, item_id: int | None =
                 **({"zone": (forever.area(s["zone"]) or {}).get("name")} if s.get("zone") else {}),
                 "object": bool(s.get("object")), "chance_pct": s.get("pct"), **_basis(s)}
     return None
+
+
+# One build's _source answers (source_memo): the page builds ~26 gear
+# answers a character (every spec, mode and PvP toggle), and each asked
+# _source again for every source of every item, though a source's line
+# depends on the character, not on the weights (0.16.0 rebuild profile: the
+# gear answers were 8 of a fixture build's 11.5 s). None: outside a build.
+_SOURCE_MEMO: contextvars.ContextVar[dict | None] = contextvars.ContextVar("gear_source_memo", default=None)
+
+
+@contextlib.contextmanager
+def source_memo():
+    """Share _source's answers between the gear answers of one build
+    (wowstats.views.Views.build_scope); dropped when it ends."""
+    if _SOURCE_MEMO.get() is not None:
+        yield
+        return
+    tok = _SOURCE_MEMO.set({})
+    try:
+        yield
+    finally:
+        _SOURCE_MEMO.reset(tok)
+
+
+def _plain(v):
+    if dataclasses.is_dataclass(v) and not isinstance(v, type):
+        return {f.name: _plain(getattr(v, f.name)) for f in dataclasses.fields(v)}
+    if isinstance(v, (set, frozenset)):
+        return sorted(map(str, v))
+    if isinstance(v, dict):
+        return sorted((str(k), _plain(x)) for k, x in v.items())
+    if isinstance(v, (list, tuple)):
+        return [_plain(x) for x in v]
+    return v
+
+
+def _who_key(ref: Reference, who: Who) -> str:
+    """Everything _source reads of the character (all of Who) and the
+    reference's quests, as one digest."""
+    return hashlib.sha1(json.dumps([_plain(who), id(ref.data.get("quests")), id(ref.gear)],
+                                   default=str).encode()).hexdigest()
+
+
+def _copy(x: dict | None) -> dict | None:
+    """A served line the caller may change (advise adds a craft's plan): its
+    own top level and nested containers."""
+    if x is None:
+        return None
+    return {k: dict(v) if isinstance(v, dict) else list(v) if isinstance(v, list) else v for k, v in x.items()}
+
+
+def _source_shared(memo: dict | None, wk: str, ref: Reference, s: dict, who: Who, info: dict,
+                   item_id: int | None) -> dict | None:
+    """_source, once per character state and source within a build. A
+    character's own craft sources are new dicts each answer: worked out."""
+    if memo is None or s.get("kind") == "craft":
+        return _source(ref, s, who, info, item_id)
+    key = (wk, id(s), item_id)
+    got = memo.get(key)
+    if got is None or got[0] is not s:
+        got = memo[key] = (s, _source(ref, s, who, info, item_id))
+    return _copy(got[1])
 
 
 def rep_check(who: Who, faction, standing) -> dict:
@@ -2636,6 +2711,9 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
     plans: dict[tuple, dict | None] = {}
     pvp_off = not (who.pvp or who.pvp_mode)
     who_pvp = replace(who, pvp=True)
+    memo = _SOURCE_MEMO.get()
+    wk = _who_key(ref, who) if memo is not None else ""
+    wk_pvp = _who_key(ref, who_pvp) if memo is not None and pvp_off else ""
     pvp_left: list[dict] = []
     for item_id, where in holding.items():
         info = item_for(ref, item_id, w)
@@ -2659,11 +2737,12 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         # foreverdb_sources gives a reputation's vendor its side and its
         # reputation, so Talisman of Arathor isn't an "easy" 72s buy for a
         # character who never queued).
-        here_srcs = _dedupe([x for x in (_source(ref, s, who, info, item_id) for s in srcs) if x])
+        here_srcs = _dedupe([x for x in (_source_shared(memo, wk, ref, s, who, info, item_id) for s in srcs) if x])
         if not here_srcs and pvp_off and info["inv"] not in WEAPON_INV and any(is_pvp(s) for s in srcs):
             # Left out by the PvP rewards switch alone: kept aside so a slot
             # can say which better item that rule left out (left_out).
-            got = _dedupe([x for x in (_source(ref, s, who_pvp, info, item_id) for s in srcs) if x])
+            got = _dedupe([x for x in (_source_shared(memo, wk_pvp, ref, s, who_pvp, info, item_id)
+                                       for s in srcs) if x])
             # Only what the switch alone keeps out: wearable now, and no long
             # shot with it on (a PvP rank far off stays one).
             if got and max(min_level, min(_source_level(x) for x in got)) <= level \

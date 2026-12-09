@@ -594,7 +594,8 @@ class Views:
         hold: dict = {}
         tok = _BUILD.set(hold)
         try:
-            yield
+            with gearmod.source_memo():
+                yield
         finally:
             _BUILD.reset(tok)
             for views, mine in hold.items():

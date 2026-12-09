@@ -241,22 +241,41 @@ def closed(s: dict, today: str, quest_zone=None) -> str | None:
     counts: not endgame, an open entry, or seen in Forever (label `s`)."""
     if s.get("label") == "s":
         return None
-    entries = section().values()
-    # An entry that names the source wins over one that only covers it by
-    # a rule (Ivus in Alterac Valley, open, is a level-63 boss too).
-    hit = [e for e in entries if not (e.get("match") or {}).get("rule") and matches(e, s, quest_zone)] \
-        or [e for e in entries if (e.get("match") or {}).get("rule") and matches(e, s, quest_zone)]
+    hit, fallback = _closed_parts(s, quest_zone)
     shut = [e for e in hit if not is_open(e, today)]
     if shut:
         return describe(shut[0], today)
     if hit:
         return None
-    r = raid(s, quest_zone)
-    if r:
-        return f"{r} (raid, not in the endgame section: nothing says it is open)"
-    if world_boss(s):
-        return "a world boss (not in the endgame section: nothing says it is open)"
-    return None
+    return fallback
+
+
+def _closed_parts(s: dict, quest_zone) -> tuple[list, str | None]:
+    """closed()'s part that doesn't depend on the day: the entries that
+    name the source, and why it is shut when none does. Worked out once per
+    source and process (the section is read once too): every gear answer
+    asked it again of every source of every item, 26 answers a character a
+    build, 5 s of a 33 s fixture build (0.16.0 rebuild profile). Kept with
+    the source itself, so a freed dict's reused id never answers."""
+    key = ("closed", id(s), quest_zone)
+    got = _cache.get(key)
+    if got is not None and got[0] is s:
+        return got[1], got[2]
+    entries = section().values()
+    # An entry that names the source wins over one that only covers it by
+    # a rule (Ivus in Alterac Valley, open, is a level-63 boss too).
+    hit = [e for e in entries if not (e.get("match") or {}).get("rule") and matches(e, s, quest_zone)] \
+        or [e for e in entries if (e.get("match") or {}).get("rule") and matches(e, s, quest_zone)]
+    fallback = None
+    if not hit:
+        r = raid(s, quest_zone)
+        if r:
+            fallback = f"{r} (raid, not in the endgame section: nothing says it is open)"
+        elif world_boss(s):
+            fallback = "a world boss (not in the endgame section: nothing says it is open)"
+    if s.get("kind") != "craft":  # a character's own craft sources are new dicts each answer: never kept
+        _cache[key] = (s, hit, fallback)
+    return hit, fallback
 
 
 SLUG = re.compile(r"[^a-z0-9]+")
