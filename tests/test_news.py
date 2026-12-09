@@ -505,16 +505,24 @@ def test_official_statements_after_the_newest_digest_are_news(monkeypatch):
     got = news.digest(since="2026-12-05", today=date(2026, 12, 9))
     texts = " ".join(it["text"] for it in got["items"])
     assert "one-time completion quests" in texts  # the 8 Dec writ change, from the profession rules
-    assert any(it["date"] == "2026-12-07" and it.get("classes") == ["HUNTER"] for it in got["items"])
     assert all(it["date"] > "2026-12-04" for it in got["items"])
     assert news.digest(today=date(2026, 12, 9))["week"] >= "2026-12-08"  # the newest week is the officials'
     assert news.official_since(date(2026, 12, 9), today=date(2026, 12, 9)) is None
-    # A line each, not a wall (the card's screenshots: a post of 30 changes was one 900-character line); every
-    # change still in `changes`, a class's spells under that class only.
+    # One item per post and day (the card showed "Hotfixes of 8 Dec" three times), a line each.
     off = news.official_since(date(2026, 12, 4), today=date(2026, 12, 9))["items"]
+    assert len({it["date"] for it in off}) == len(off)
     assert all(len(it["text"]) <= 700 for it in off), max(len(it["text"]) for it in off)
-    long = max(off, key=lambda it: len(it["changes"]))
-    assert len(long["changes"]) > news.OFFICIAL_SHOWN and long["text"].endswith("more changes.")
-    druid = [it for it in off if it["classes"] == ["DRUID"] and it["date"] == "2026-12-08"]
-    assert druid and any(c.startswith("Natural Reaction:") for c in druid[0]["changes"])
-    assert len([it for it in off if it["category"] == "economy" and it["date"] == "2026-12-08"]) == 1
+    eight = next(it for it in off if it["date"] == "2026-12-08" and "DRUID" in it["by_class"])
+    assert any(c.startswith("Druid: Natural Reaction:") for c in eight["changes"])
+    assert not any("Judgement" in x for x in eight["by_class"].get("PRIEST", []) + eight["general"])
+    # "for you" only when it touches the character: its class's changes, or its professions'.
+    priest_crafter = {"class": "PRIEST", "level": 51, "professions": [{"name": "Tailoring"}]}
+    warrior = {"class": "WARRIOR", "level": 51, "professions": []}
+    rows = {r["id"]: r for r in news.digest(chars=[priest_crafter], since="2026-12-05",
+                                           today=date(2026, 12, 9))["items"]}
+    mine = rows[eight["id"]]
+    assert mine["for_you"] and mine["title"].endswith(": Priest") and "for other classes" in mine["text"]
+    plain = news.digest(chars=[warrior], since="2026-12-05", today=date(2026, 12, 9))["items"]
+    writs = next(r for r in plain if "one-time completion quests" in " ".join(r.get("changes") or []))
+    assert writs["for_you"] is False  # no crafting profession: the writ change isn't the warrior's
+    assert next(r for r in rows.values() if r["id"] == writs["id"])["for_you"]  # a tailor's

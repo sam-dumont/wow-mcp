@@ -1054,8 +1054,10 @@ class App:
         def build() -> dict:
             mine = []
             if name:
-                hd = (self.char(name) or {}).get("header") or {}
-                mine.append(hd)
+                data = self.char(name) or {}
+                # Its professions too: an official change naming one concerns it (news.official_view).
+                mine.append({**(data.get("header") or {}),
+                             "professions": ((data.get("gear") or {}).get("professions")) or []})
             mine += [{"level": c.get("level")} for c in self.chars()["chars"] if c.get("char") != name]
             return news.digest(chars=mine, week=week, only_mine=bool(name))
 

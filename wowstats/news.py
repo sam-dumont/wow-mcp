@@ -113,6 +113,9 @@ OFFICIAL_WEEK_NOTE = ("Blizzard's own statements dated after the newest weekly d
 # An official item on the page names its first few changes, then how many more: a post of 30 changes was one
 # 900-character line (the card's screenshots, 2026-12-09). The whole list rides in `changes` (MCP).
 OFFICIAL_SHOWN = 4
+CRAFTS = ("Alchemy", "Blacksmithing", "Enchanting", "Engineering", "Leatherworking", "Tailoring", "Jewelcrafting",
+          "Cooking", "First Aid", "Fishing", "Mining", "Herbalism", "Skinning")
+GATHERING = {"Fishing", "Mining", "Herbalism", "Skinning", "Cooking", "First Aid"}
 
 
 def _day_name(day: str) -> str:
@@ -120,42 +123,41 @@ def _day_name(day: str) -> str:
     return f"{d.day} {d:%b}"
 
 
-def _summary(lines: list[str]) -> str:
-    head = "; ".join(lines[:OFFICIAL_SHOWN])
-    rest = len(lines) - OFFICIAL_SHOWN
-    return head + (f"; and {rest} more change{'s' if rest > 1 else ''}." if rest > 0 else ".")
-
-
 def official_since(after: date, today: date | None = None) -> dict | None:
     """The news the weekly digest hasn't folded yet (the eval of 2026-12-09: `news since=2026-12-05` gave 0
     items while the 7 and 8 Dec hotfixes were in the knowledge base): the official fact rows (kbrows.facts,
     source_type official) and the dated profession rules (favor-rules.json `since`) after `after`, up to today,
-    as one week of digest items. An item per (day, post, class: the row's, else its spell's or talent's), its
-    text the first OFFICIAL_SHOWN changes and `changes` all of them; a post's profession rules one item. None
-    when there are none."""
+    as one week of digest items: one item per day (its posts' urls in `source_urls`), its changes kept by class
+    (`by_class`: the row's classes, else its spell's or talent's; a spell or talent no table places under ""),
+    the crafting rules apart (`craft`: writs and patterns concern any
+    crafter) and the rest (`general`). digest() says it for a character (official_view). None when none."""
     from . import favor
 
     day, upto = after.isoformat(), _today(today).isoformat()
-    groups: dict[tuple, list] = {}
+    posts: dict[tuple, dict] = {}
+
+    def post(when: str, url: str) -> dict:
+        p = posts.setdefault(when, {"by_class": {}, "craft": [], "general": [], "urls": []})
+        if url not in p["urls"]:
+            p["urls"].append(url)
+        return p
+
     for r in kbrows.facts():
         when = str(r.get("valid_from") or "")[:10]
         if r.get("source_type") != "official" or not (day < when <= upto) or not r.get("effect") \
                 or not r.get("source_url"):
             continue
-        own = (kbrows.subject_info(r["subject"]) or {}).get("class")
-        classes = tuple(sorted(((r.get("applies_to") or {}).get("classes")) or ([own] if own else [])))
+        info = kbrows.subject_info(r["subject"]) or {}
+        # A class's spell or talent the client tables don't place (Judgement of Fury) is some class's, never
+        # the viewer's for sure: counted with the other classes', under "".
+        own = info.get("class") or ("" if info.get("kind") in ("spell", "talent") else None)
+        classes = ((r.get("applies_to") or {}).get("classes")) or ([own] if own is not None else [])
         line = f"{kbrows.subject_name(r['subject'])}: {str(r['effect']).strip().rstrip('.')}"
-        groups.setdefault((when, r.get("source_url") or "", classes), []).append(line)
-    items = []
-    for (when, url, classes), lines in sorted(groups.items(), reverse=True):
-        lines = list(dict.fromkeys(lines))
-        who_ = ", ".join(c.title() for c in classes)
-        items.append({"id": f"official-{when}:{len(items) + 1}", "category": "class" if classes else "hotfix",
-                      "title": f"Hotfixes of {_day_name(when)}" + (f": {who_}" if who_ else ""),
-                      "text": _summary(lines), "changes": lines, "date": when, "source_url": url,
-                      "source_type": "official", "confidence": "high", "scope": "forever", "last_verified": upto,
-                      "classes": list(classes), "roles": [], "author": "Blizzard staff"})
-    posts: dict[tuple, dict] = {}
+        p = post(when, r["source_url"])
+        for c in classes:
+            p["by_class"].setdefault(classguide.token(c) or str(c).upper() if c else "", []).append(line)
+        if not classes:
+            p["general"].append(line)
     for _key, rule in sorted((favor.rules() or {}).items()):
         when = str((rule or {}).get("since") or "")[:10] if isinstance(rule, dict) else ""
         if not (day < when <= upto):
@@ -164,22 +166,56 @@ def official_since(after: date, today: date | None = None) -> dict | None:
         if not src.get("url"):
             continue  # a news item names its source
         says = [x.get("says") or x.get("quote") for x in rule.get("sources") or [] if x.get("says") or x.get("quote")]
-        post = posts.setdefault((when, src["url"]), {"src": src, "says": []})
-        post["says"] += [str(x).strip() for x in says] or [str(rule.get("what") or "").strip()]
-    for (when, url), post in sorted(posts.items(), reverse=True):
-        says = [x for x in dict.fromkeys(post["says"]) if x]
-        items.append({"id": f"official-{when}:{url}", "category": "economy",
-                      "title": f"Profession hotfixes of {_day_name(when)}",
-                      "text": " ".join(says[:OFFICIAL_SHOWN]) + (f" And {len(says) - OFFICIAL_SHOWN} more."
-                                                                  if len(says) > OFFICIAL_SHOWN else ""),
-                      "changes": says, "date": when, "source_url": url, "source_type": "official",
-                      "confidence": "high", "scope": "forever", "last_verified": upto, "classes": [], "roles": [],
-                      "author": post["src"].get("author") or "Blizzard staff"})
+        p = post(when, src["url"])
+        p["craft"] += [str(x).strip().rstrip(".") for x in says] or [str(rule.get("what") or "").strip().rstrip(".")]
+    items = []
+    for when, p in sorted(posts.items(), reverse=True):
+        by_class = {c: list(dict.fromkeys(v)) for c, v in sorted(p["by_class"].items())}
+        craft, general = list(dict.fromkeys(x for x in p["craft"] if x)), list(dict.fromkeys(p["general"]))
+        changes = [*craft, *general, *(f"{c.title() or 'Class'}: {x}" for c, v in by_class.items() for x in v)]
+        item = {"id": f"official-{when}", "category": "hotfix", "title": f"Hotfixes of {_day_name(when)}",
+                "changes": changes, "by_class": by_class, "craft": craft, "general": general, "date": when,
+                "source_url": p["urls"][0], "source_urls": p["urls"],
+                "source_type": "official", "confidence": "high", "scope": "forever",
+                "last_verified": upto, "classes": [], "roles": [], "author": "Blizzard staff", "official": True}
+        items.append({**item, **official_view(item, None)})
     if not items:
         return None
     items.sort(key=lambda it: it["date"], reverse=True)
     return {"week": items[0]["date"], "from": (after + timedelta(days=1)).isoformat(), "items": items,
             "official_only": OFFICIAL_WEEK_NOTE}
+
+
+def official_view(it: dict, w: dict | None) -> dict:
+    """An official post's text and `for_you` for a character (w: who()): its class's changes, then the ones
+    naming its professions (the crafting rules for any crafter), then the rest, OFFICIAL_SHOWN of them, the
+    other classes' changes counted at the end. It concerns the character only when one of them is its class's
+    or names its profession: a PvP or another class's change is no badge (owner, 2026-12-09)."""
+    cls = (w or {}).get("class")
+    mine = list(it["by_class"].get(cls, [])) if cls else []
+    profs = {p for p in (w or {}).get("professions") or ()}
+    crafter = bool(profs - GATHERING)
+    general = it["general"]
+
+    def names_mine(line: str) -> bool:
+        return any(p in line for p in profs)
+
+    tied = [*(it["craft"] if crafter else []), *(x for x in general if names_mine(x))]
+    rest = [*([] if crafter else it["craft"]), *(x for x in general if not names_mine(x))]
+    shown = [*mine, *tied, *rest]
+    others = sorted(c for c in it["by_class"] if not cls or c != cls)
+    n_other = sum(len(it["by_class"][c]) for c in others)
+    text = "; ".join(shown[:OFFICIAL_SHOWN])
+    more = len(shown) - OFFICIAL_SHOWN
+    named = [c.title() for c in others if c]
+    tail = [f"{more} more change{'s' if more > 1 else ''}" if more > 0 else None,
+            f"{n_other} for other classes" + (f" ({', '.join(named)})" if named else "") if n_other else None]
+    tail = [x for x in tail if x]
+    if tail:
+        text = (text + "; " if text else "") + ", and ".join(tail)
+    title = it["title"] + (f": {cls.title()}" if mine else "")
+    return {"text": (text[:1].upper() + text[1:] + ".") if text else "", "title": title,
+            "for_you": bool(mine or tied) if w else None}
 
 
 def who(char: dict | None) -> dict | None:
@@ -194,8 +230,10 @@ def who(char: dict | None) -> dict | None:
 
     spec = classmeta.spec_name(cls, char.get("spec")) if cls else None
     role = (classmeta.role(cls, spec) or "dps") if spec else None
+    profs = {str(p.get("name") if isinstance(p, dict) else p).title() for p in char.get("professions") or []
+             if (p.get("name") if isinstance(p, dict) else p)}
     return {"class": cls, "level": lv, "spec": spec, "role": role,
-            "faction": str(char.get("faction") or "").title() or None}
+            "faction": str(char.get("faction") or "").title() or None, "professions": profs & set(CRAFTS)}
 
 
 def relevance(item: dict, w: dict | None) -> int:
@@ -228,7 +266,7 @@ def relevance(item: dict, w: dict | None) -> int:
 
 
 def _public(it: dict, cite: bool) -> dict:
-    keep = ("id", "category", "title", "text", "classes", "levels", "roles", "faction")
+    keep = ("id", "category", "title", "text", "changes", "classes", "levels", "roles", "faction")
     out = {k: it[k] for k in keep if it.get(k) not in (None, "", [])}
     out["date"] = (_day(it.get("date")) or None) and str(it["date"])[:10]
     if it.get("event"):
@@ -284,7 +322,8 @@ def digest(chars: list[dict] | None = None, since: str | None = None, week: str 
     # `supersedes`: the id of the item replaced (the key the KB's statements use).
     replaced = {it["supersedes"] for w in ws for it in w["items"] if it.get("supersedes")}
     if only_mine and whos:
-        items = [it for it in items if relevance(it, whos[0]) > 0]
+        items = [it for it in items if (official_view(it, whos[0])["for_you"] if it.get("official")
+                                        else relevance(it, whos[0]) > 0)]
     seen, uniq = set(), []
     for it in items:
         k = it.get("id") or it.get("text")
@@ -293,8 +332,18 @@ def digest(chars: list[dict] | None = None, since: str | None = None, week: str 
             uniq.append(it)
     ranked = sorted(uniq, key=lambda it: str(it.get("date") or ""), reverse=True)
     ranked.sort(key=lambda it: -max([relevance(it, x) for x in whos] or [0]))
+    def score(it: dict) -> int:
+        if it.get("official"):  # a post's changes for this character (official_view): its own, else none
+            return max([5 if official_view(it, x)["for_you"] else 0 for x in whos] or [0])
+        return max([relevance(it, x) for x in whos] or [0])
+
+    ranked.sort(key=lambda it: -score(it))
     rows = []
     for it in ranked:
+        if it.get("official"):
+            view = official_view(it, whos[0] if whos else None)
+            rows.append({**_public({**it, **view}, cite), "for_you": view["for_you"]})
+            continue
         r = max([relevance(it, x) for x in whos] or [0])
         # It concerns the character when nothing in it rules the character out: an item for every class
         # (the 1 Dec outdoor damage hotfix) concerns a priest as much as a priest's change does; the
