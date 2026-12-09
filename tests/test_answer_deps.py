@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -151,9 +152,11 @@ def test_a_call_during_the_person_s_rebuild_is_served_the_answer_it_replaces(per
     got = person.read_mcp(CTX, tool, {"char": A})  # no build ran: the old answer, at once, never the wait
     assert got == {**expected, "refreshing": True, "built_at": "2026-12-08T00:00:00Z"}
     assert "refreshing" not in person.read_mcp(CTX, "static_tool", {"char": A})  # what the change doesn't feed
-    person.prebuilt.answers = None  # no set to fall back on: the wait (the first build)
-    with pytest.raises(tools.AnswerBuildingError):
-        person.read_mcp(CTX, tool, {"char": A})
+    # No set to fall back on (the first build after a release or a restart): None, so tools.call works the
+    # answer out live as a call with arguments does, never "try again in 5 seconds" for the whole build (eval of
+    # 2026-12-09: 25 minutes on seven tools after a deploy).
+    person.prebuilt.answers = None
+    assert person.read_mcp(CTX, tool, {"char": A}) is None
 
 
 class Newcomer(Person):
@@ -179,8 +182,8 @@ def test_a_first_upload_while_the_empty_set_is_in_hand_waits_never_says_no_event
     """0.16.1's load test: from a person's first upload until its build was in
     (minutes, queued behind 49 others), character_summary answered at once
     from the set built before any event: "No character has any events yet".
-    That set is never served once an upload is in: the call says Rebuilding,
-    before the build starts and while it runs."""
+    That set is never served once an upload is in: the call is worked out
+    live, before the build starts and while it runs."""
     for name, value in (("ON_BUILD", []), ("store_views", lambda: None)):
         monkeypatch.setattr(prebuilt, name, value)
     monkeypatch.setattr(prebuilt.Prebuilt, "save", lambda self: None)
@@ -192,14 +195,13 @@ def test_a_first_upload_while_the_empty_set_is_in_hand_waits_never_says_no_event
     with pytest.raises(tools.ToolError, match="No character"):
         p.read_mcp(CTX, "character_summary", {})  # nothing uploaded yet: the line is right
     upload(p, A)
-    with pytest.raises(tools.AnswerBuildingError):  # due, not started (another person's build holds the slot)
-        p.read_mcp(CTX, "character_summary", {})
+    # Due, not started (another person's build holds the slot): never the empty set's line; worked out live.
+    assert p.read_mcp(CTX, "character_summary", {}) is None
     seen = []
     page_answers = Newcomer.page_answers
 
     def during(self, **k):
-        with pytest.raises(tools.AnswerBuildingError):
-            self.read_mcp(CTX, "character_summary", {})
+        assert self.read_mcp(CTX, "character_summary", {}) is None
         seen.append(1)
         return page_answers(self, **k)
 
@@ -241,3 +243,48 @@ def test_listing_a_state_folder_is_recorded_once_without_recursing(tmp_path):
         assert [p.name for p in (root / "files").iterdir()] == ["1.m2"]
         assert os.listdir(root / "files") == ["1.m2"]
     assert got == {"dir:" + str(root / "files"): answerdeps.dir_digest(str(root / "files"))}
+
+
+def test_the_retry_follows_the_build_s_own_pace_when_the_last_build_s_time_is_unknown(person):
+    """A first build after a release has no last build time: the retry was a flat 5 s for the whole build. Now
+    the build under way's pace (answers so far against the last set's count), 2 to 10 s; 10 when nothing says."""
+    pb = person.prebuilt
+    body = {"expected_s": None}
+    pb._since, pb.expected, pb.build = time.time() - 60, 100, None
+    assert pb.retry_s(body) == 10
+    pb.build = prebuilt.Build((), "changed")
+    pb.build.answers = {f"k{i}": {} for i in range(98)}
+    assert pb.retry_s(body) == 2  # 98 of 100 in 60 s: about a second left, never under 2
+    pb.build.answers = {"k": {}}
+    assert pb.retry_s(body) == 10
+
+
+def test_a_set_another_release_wrote_is_served_marked_while_this_release_s_first_build_runs(tmp_path, monkeypatch):
+    """A deploy: the set on disk is the last release's. It was dropped at start, so every stored tool waited
+    for the whole first build. It is now kept for that wait (Shelf.previous, marked refreshing), never as the
+    set, and only for the same person and view."""
+    for name, value in (("ON_BUILD", []), ("store_views", lambda: None)):
+        monkeypatch.setattr(prebuilt, name, value)
+    monkeypatch.setattr(prebuilt, "released", lambda: True)
+    rest = ["full", "sqlite:x", None, 0, None, None, "settings", [""]]
+    monkeypatch.setattr(prebuilt.Prebuilt, "version", lambda self: ["0.16.3", 45, *rest])
+    env = {"ANALYSIS_STATE_DIR": str(tmp_path / "state"), "EVENTS_STORE": f"sqlite:{tmp_path / 'events'}"}
+    (tmp_path / "state").mkdir()
+    p = Person(env)
+    upload(p, A)
+    answer = {"answer": {"x": 1}, "generated_at": "2026-12-08T00:00:00Z"}
+    doc = {"version": ["0.16.2", 44, *rest], "mark": ["1", "3"], "built_at": time.time() - 600, "deps": {},
+           "answers": {PREFIX + "roster": {"chars": [A], "default": A, "generated_at": "2026-12-08T00:00:00Z"},
+                       PREFIX + "static_tool:" + A: answer}}
+    p.prebuilt.path().write_text(json.dumps(doc))
+    p.prebuilt.load()
+    assert p.prebuilt.answers is None and p.prebuilt.carried
+    p.prebuilt.watched = True
+    got = p.read_mcp(CTX, "static_tool", {"char": A})
+    assert got == {"x": 1, "refreshing": True, "built_at": "2026-12-08T00:00:00Z"}
+    assert p.read_mcp(CTX, "events_tool", {"char": A}) is None  # not in the carried set: worked out live
+    # Another person's file (account 7) is never carried.
+    q = Person(env)
+    p.prebuilt.path().write_text(json.dumps({**doc, "version": ["0.16.2", 44, *rest[:3], 7, *rest[4:]]}))
+    q.prebuilt.load()
+    assert q.prebuilt.carried is None

@@ -1212,21 +1212,26 @@ class App:
         prefix = tools.stored_prefix(ctx)
         old: list = []  # when served from the set the rebuild replaces: when it was worked out
 
-        def read(key: str) -> dict:
+        def read(key: str) -> dict | None:
             # While the person's rebuild runs, the answer it replaces, marked
             # (#689): their calls never wait on their own plan or upload.
-            # Waits only when no set holds one (the first build, a new character).
+            # No set holds one (the first build after a release or a restart, a
+            # new character): None, and the call works it out live as a call
+            # with arguments does. The eval of 2026-12-09 was refused "try again
+            # in 5 seconds" for 25 minutes after a deploy on seven tools.
             try:
                 return shelf.read(key)
             except prebuilt.Rebuilding:
                 prev = shelf.previous(key)
                 if prev is None:
-                    raise
+                    return None
                 old.append(prev.get("built_at"))
                 return prev
 
         try:
             roster = read(prefix + "roster")
+            if roster is None:
+                return None  # computed live (read)
             char = missing.norm(args.get("char") or "")
             if char and char not in roster["chars"]:
                 known = ", ".join(roster["chars"][:10]) or "none"
@@ -1234,6 +1239,8 @@ class App:
             if not char and tool not in ("news", "prices"):
                 char = roster["default"]
             row = read(prefix + tool + ":" + char)
+            if row is None:
+                return None
         except prebuilt.Rebuilding as exc:
             raise tools.AnswerBuildingError(str(exc), exc.retry) from None
         except prebuilt.NotBuilt:
