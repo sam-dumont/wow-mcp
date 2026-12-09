@@ -520,6 +520,91 @@ class PersonTools(Middleware):
         return [t for t in listed if t.name in names]
 
 
+def list_version() -> str:
+    """What a client's cached lists are from: the release and a digest of the tools' names, descriptions and
+    schemas, the prompts and the skills' files. Moves with any of them."""
+    h = hashlib.sha256(__version__.encode())
+    for t in tools.TOOLS + (tools.MARKET,):
+        h.update(json.dumps([t.name, t.description, t.input_schema], sort_keys=True, default=str).encode())
+    for p in prompts.PROMPTS:
+        h.update(json.dumps(p, sort_keys=True, default=str).encode())
+    root = Path(skilltools.__file__).resolve().parent / "skills"
+    for f in sorted(root.rglob("*")) if root.is_dir() else []:
+        if f.is_file():
+            h.update(str(f.relative_to(root)).encode())
+            h.update(f.read_bytes())
+    return h.hexdigest()[:16]
+
+
+class ListChanged(Middleware):
+    """notifications/tools/list_changed (and prompts', resources') to a client whose lists predate this release.
+
+    The eval of 2026-12-09: claude.ai's connector served a tools/list cached before 0.16.0 (inventory without
+    `group` and `sort`, professions without `writs` and `farm`) while the skills, fetched live, described the new
+    tools. Each client (the token's client id and account, else "local") is remembered with the list version it
+    last listed (list_version), in the state folder so a restart keeps it; on its first request after the
+    version moved, the three notifications ride that request's own stream (FastMCP Context.send_notification),
+    once. A client that lists the tools again is current. MCP's capabilities say tools.listChanged (FastMCP)."""
+
+    FILE = "mcp-list-versions.json"
+
+    def __init__(self, state_dir: str | None = None):
+        self.version = list_version()
+        self.path = Path(state_dir) / self.FILE if state_dir else None
+        self.seen: dict[str, str] = {}
+        self.lock = threading.Lock()
+        if self.path is not None:
+            try:
+                got = json.loads(self.path.read_text(encoding="utf-8"))
+                self.seen = {str(k): str(v) for k, v in got.items()} if isinstance(got, dict) else {}
+            except (OSError, ValueError):
+                self.seen = {}
+
+    @staticmethod
+    def client() -> str:
+        tok = get_access_token()
+        if tok is None:
+            return "local"
+        key = f"{getattr(tok, 'client_id', '')}|{(getattr(tok, 'claims', None) or {}).get('sub', '')}"
+        return hashlib.sha256(key.encode()).hexdigest()[:16]  # no account id in the state file
+
+    def mark(self, who: str) -> bool:
+        """Record `who` as current; True when it wasn't (its lists are older than this release's)."""
+        with self.lock:
+            if self.seen.get(who) == self.version:
+                return False
+            self.seen[who] = self.version
+            if self.path is not None:
+                try:
+                    self.path.parent.mkdir(parents=True, exist_ok=True)
+                    tmp = self.path.with_suffix(".tmp")
+                    tmp.write_text(json.dumps(self.seen, sort_keys=True), encoding="utf-8")
+                    os.replace(tmp, self.path)
+                except OSError as e:
+                    log.warning("list versions not written: %r", e)
+            return True
+
+    async def on_list_tools(self, context, call_next):
+        self.mark(self.client())  # listed now: current
+        return await call_next(context)
+
+    async def on_request(self, context, call_next):
+        out = await call_next(context)
+        if context.method in ("initialize", "tools/list", "ping") or context.fastmcp_context is None:
+            return out
+        if self.mark(self.client()):
+            from mcp import types as mt
+
+            for n in (mt.ToolListChangedNotification(), mt.PromptListChangedNotification(),
+                      mt.ResourceListChangedNotification()):
+                try:
+                    await context.fastmcp_context.send_notification(n)
+                except Exception as e:  # noqa: BLE001 - a client that can't take it still gets its answer
+                    log.info("list_changed not sent: %r", e)
+                    break
+        return out
+
+
 # ---------------------------------------------------------------- the server
 
 
@@ -532,6 +617,7 @@ def build_server(who: Who, *, auth=None) -> FastMCP:
             raise SystemExit("OIDC_ALLOWED_SUBS is empty: refusing to serve every account the provider knows")
         middleware.append(AuthMiddleware(auth=allowed_check(who)))
     middleware.append(PersonTools(who))
+    middleware.append(ListChanged(_state_dir(who)))
     keeper = getattr(auth, "state_keeper", None)
     mcp = FastMCP(name=NAME, version=__version__, instructions=INSTRUCTIONS, auth=auth, middleware=middleware,
                   lifespan=keeper.lifespan() if keeper else None)
@@ -553,6 +639,11 @@ def build_server(who: Who, *, auth=None) -> FastMCP:
     # which reads this same provider.
     mcp.add_provider(skilltools.provider())
     return mcp
+
+
+def _state_dir(who: Who) -> str | None:
+    env = who.base.environ() if hasattr(who.base, "environ") else os.environ
+    return (env.get("ANALYSIS_STATE_DIR") or env.get("WOW_STATE_DIR") or "").strip() or None
 
 
 def registry() -> FastMCP:

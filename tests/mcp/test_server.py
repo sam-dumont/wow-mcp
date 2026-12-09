@@ -360,3 +360,42 @@ def test_logged_in_clients_are_remembered_across_a_restart(tmp_path):
     k = server.StateKeeper(store=None, state_dir=tmp_path)
     k.mark_used("client-a")
     assert "client-a" in server.StateKeeper(store=None, state_dir=tmp_path).used
+
+
+def test_a_client_whose_lists_predate_the_release_is_told_they_changed(tmp_path, monkeypatch):
+    """The eval of 2026-12-09: claude.ai kept a tools/list from before 0.16.0 while the skills described the new
+    tools. A client is told once, on its first request after the list version moved, and a restart keeps who
+    was told (the state folder)."""
+    import asyncio
+
+    from fastmcp import Client
+    from fastmcp.client.messages import MessageHandler
+
+    got = []
+
+    class Seen(MessageHandler):
+        async def on_tool_list_changed(self, message):
+            got.append("tools")
+
+        async def on_prompt_list_changed(self, message):
+            got.append("prompts")
+
+        async def on_resource_list_changed(self, message):
+            got.append("resources")
+
+    ctx = tools.Ctx(store=None, env={"ANALYSIS_STATE_DIR": str(tmp_path)})
+
+    async def one_call():
+        async with Client(server.build_server(server.Who(base=ctx)), message_handler=Seen()) as c:
+            await c.call_tool("skills", {}, raise_on_error=False)
+            await c.call_tool("skills", {}, raise_on_error=False)
+
+    asyncio.run(one_call())
+    assert got == ["tools", "prompts", "resources"]  # unknown client: told once, not on the second call
+    got.clear()
+    asyncio.run(one_call())  # a restart: the state folder remembers it is current
+    assert got == []
+    monkeypatch.setattr(server, "list_version", lambda: "next-release")
+    asyncio.run(one_call())
+    assert got == ["tools", "prompts", "resources"]
+    assert json.loads((tmp_path / server.ListChanged.FILE).read_text()) == {"local": "next-release"}
