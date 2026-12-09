@@ -72,7 +72,7 @@ guide and don't write SQL for it.
    Use the dated quotes and expected craft counts for the requested stretch. Check the per-group totals,
    price gaps and `unverified_access` before calling a recipe the only option. Page with `offset` when needed.
 4. "Which writs to reach Friendly", "which Craftsman's Writs are worth it": one call, `professions` with
-   `writs: true`. Open with its `model` line as is (reputation is a one-time gate per standing, paid with writs;
+   `writs: true`. Open with its `model` line as is (reputation in order: the first crate, the one-time quests, then writs;
    Favor is each pattern's price, paid with crates). Then `held_writs` (in the bags or the quest log: hand those
    in first, at their `turn_in`), then `cheapest_set`: its `order` grouped by turn-in continent and zone and its
    `travel`; with `one_continent_set`, set it against the cheapest with its `extra_gold` and let the player pick.

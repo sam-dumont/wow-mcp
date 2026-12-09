@@ -130,3 +130,17 @@ def test_the_one_time_quests_come_first_and_cut_the_writs_once_shipping_label_is
     assert not p["writs"]["chain"][0]["qualifies"] and p["writs"]["writs_rep"] == 1000
     assert any(s.startswith("You're Hired! (+3,000 rep, +25 Favor, once): needs Shipping Label first")
                for s in p["steps"])
+
+
+def test_the_favor_held_comes_off_the_plan_and_the_model_names_the_crate_first():
+    """The eval of 2026-12-09: 195 Merchant's Favor held (currency 3402) but the plan said "Favor held isn't
+    recorded: counted from 0", and its model said reputation was "paid with Craftsman's Writs" while its first
+    step gave the first crate's 2,000."""
+    none = favorplan.plan(UPS, who())
+    held = favorplan.plan(UPS, who(favor_held=195))
+    assert none["favor_held"] is None and "isn't recorded" in none["favor_held_why"]
+    assert held["favor_held"] == 195 and held["favor_to_earn"] == held["favor_total"] - 195
+    assert held["routes"]["gold_only"]["favor"] < none["routes"]["gold_only"]["favor"]
+    b = favorplan.brief(held)
+    assert "195 held" in b["model"] and b["favor_held"].startswith("you hold 195")
+    assert b["model"].index("first Waylaid Crate") < b["model"].index("Craftsman's Writs")

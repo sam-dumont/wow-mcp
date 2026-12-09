@@ -331,6 +331,10 @@ def plan(upgrades: list[dict], who: crafting.Who) -> dict | None:
         p["favor_cumulative"] = cum
         p["gain_per_favor"] = round(p["gain"] / p["favor"], 3)
     total = cum
+    # The Favor the character holds (currency 3402: Altoholic's or Syndicator's, shipper favor_held) comes off
+    # what the patterns cost before any crate is planned; None when no addon recorded it.
+    own = who.favor_held
+    to_earn = max(0, total - (own or 0))
     top = max((favor.REACTION[p["standing"]] for p in chosen if p["standing"]), default=None)
     have, recorded = _rep_from(who, c["id"])
     milestones = []
@@ -383,24 +387,26 @@ def plan(upgrades: list[dict], who: crafting.Who) -> dict | None:
     from_held = 0
     held_used = []
     for h in held:
-        left = total - first_favor - from_held
+        left = to_earn - first_favor - from_held
         if left <= 0:
             break
         each = h["favor"] // h["count"]
         k = min(h["count"], math.ceil(left / each))
         held_used.append({**h, "count": k, "favor": k * each})
         from_held += k * each
-    want = max(0, total - first_favor - from_held)
+    want = max(0, to_earn - first_favor - from_held)
     # Gold alone (owner, 2026-12-08: "getting to 120 using gold from stuff bought in the AH"): every crate after
     # the first bought, the held stacks kept; its own depth, apart from the plan's.
-    everything = _buy_route(max(0, total - first_favor), who, dict(used))
+    everything = _buy_route(max(0, to_earn - first_favor), who, dict(used))
     buy = _buy_route(want, who, used)
     first_copper = (first_fill or {}).get("copper") or 0
     gpf = favor.gold_per_favor(who)
     out = {"camp": c, "picks": chosen, "favor_total": total, "other_favor_upgrades": others,
            "standing_needed": milestones[-1]["standing"] if milestones else None, "milestones": milestones,
            "rep_now": have, "rep_recorded": recorded, "rep_to_go": need_rep,
-           "favor_held": None, "favor_held_why": "Favor held isn't recorded: counted from 0",
+           "favor_held": own, "favor_to_earn": to_earn,
+           "favor_held_why": (f"you hold {own} Merchant's Favor: {to_earn} left to earn of the {total}"
+                              if own is not None else "Favor held isn't recorded: counted from 0"),
            "crate_note": crate_note(),
            "first_crate": {"rep": first_rep, "favor": first_favor, "done": first_done, "fill": first_fill,
                            **({"why_done": "your standing is past it"} if first_done else {})},
@@ -527,7 +533,9 @@ def brief(p: dict | None) -> dict | None:
     rep_part = (p["writs_text"].split(" (")[0]
                 + (f", the cheapest {ah['writs']} listed ~{ahsource.price_text(ah['copper'])}" if ah else "")
                 if p.get("standing_needed") else "no standing needed")
-    favor_part = (f"{p['favor_total']} Favor ~{ahsource.price_text(gold['copper'])} in crates"
+    favor_part = (f"{p['favor_total']} Favor"
+                  + (f" ({p['favor_held']} held, {p['favor_to_earn']} to earn)" if p.get("favor_held") else "")
+                  + f" ~{ahsource.price_text(gold['copper'])} in crates"
                   + (f" ({gold['short_favor']} short)" if gold.get("short_favor") else ""))
     out = {"model": f"{writs.MODEL} Here: {rep_part}; {favor_part}.",
            "steps": p["steps"], "favor_total": p["favor_total"], "standing_needed": p["standing_needed"],

@@ -109,3 +109,22 @@ def test_the_same_rank_from_another_addon_is_no_news(shipper, tmp_path):
 def test_currencies_are_archived(shipper):
     assert shipper.ARCHIVED_SOURCES.match("Account/ACCT/SavedVariables/DataStore_Currencies.lua")
     assert shipper.ARCHIVED_SOURCES.match("Account/ACCT/SavedVariables/Syndicator.lua")
+
+
+def test_merchants_favor_ships_from_altoholic_and_syndicator(shipper, tmp_path):
+    """Currency 3402 Merchant's Favor (the eval of 2026-12-09: the plan said 'Favor held isn't recorded' with 195
+    in DataStore_Currencies' Totals). Bits 0-19 only; the newest of the two wins; one event per change."""
+    alto = account(tmp_path / "a", "DataStore.lua", "DataStore_Currencies.lua")
+    assert shipper.favor_held(alto, roster())["Testpriest-Fixture"]["merchant_favor"] == 195
+    both = account(tmp_path / "b", "DataStore.lua", "DataStore_Currencies.lua", "Syndicator.lua")
+    got = shipper.favor_held(both, roster())
+    assert got["Testpriest-Fixture"]["merchant_favor"] == 190 and got["Testpriest-Fixture"]["source"] == "syndicator"
+    assert "Testhunter-Fixture" not in got  # never met the currency: not recorded, not 0
+    state, buf = {}, io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        shipper.extract_favor(alto, roster(), state, shipper.Out(dry=True))
+        shipper.extract_favor(alto, roster(), state, shipper.Out(dry=True))
+    sent = [json.loads(x) for x in buf.getvalue().splitlines()]
+    assert len(sent) == 1 and sent[0]["kind"] == "favor" and sent[0]["merchant_favor"] == 195
+    assert set(sent[0]) <= shipper.EVENT_BASE | shipper.FDB_KEYS
+    assert ingest.screen(sent[0])["merchant_favor"] == 195

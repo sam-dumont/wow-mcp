@@ -7,6 +7,7 @@ DataStore_Currencies_Characters = {
 },
 ["Totals"] = {
 [3473] = 1048579,
+[3402] = 5243075,
 [9999] = 42,
 },
 ["lastUpdate"] = 1795600000,
