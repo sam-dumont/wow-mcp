@@ -145,6 +145,16 @@ class ToolsTest(unittest.TestCase):
         self.assertEqual((i["latest"], i["latest_high"], i["min"], i["scan_days"], i["change_vs_first"]),
                          ("0s 22c", "0s 40c", "0s 15c", 2, "0s 7c"))
 
+    def test_prices_history_gives_an_items_every_scan_day_in_one_call(self):
+        out = self.call("prices", item="linen", history=True)
+        days = out["items"][0]["days"]
+        self.assertEqual(len(days), out["items"][0]["scan_days"])
+        self.assertEqual([d["day"] for d in days], sorted(d["day"] for d in days))
+        self.assertEqual(days[-1]["low_copper"], out["items"][0]["latest_copper"])
+        self.assertIn("days_are", out)
+        with self.assertRaises(tools.ToolError):
+            self.call("prices", history=True)  # the whole house's history: refused, an item first
+
     def test_prices_keep_the_scan_day_at_local_midnight(self):
         row = {"item_key": "4338", "item_id": "4338", "item_name": "Mageweave Cloth", "ruleset": "PvE",
                "faction": "Alliance", "t": "2026-12-02T23:00:00Z", "price_copper": 500}

@@ -899,7 +899,24 @@ class Prebuilt:
                 self.app.warm()
             except Exception as e:  # noqa: BLE001 - the first request makes it then
                 log(f"warm-up: {e!r}")
+        if self.built_at != before or why is None and getattr(self.app, "price_history", None) is not None \
+                and self.app.price_history.mark is None:
+            self.price_history()  # a new scan is new data: it comes with a build
         return why
+
+    def price_history(self) -> None:
+        """The full page's price history store (wowstats.pricehistory), after the build: the scan days it
+        doesn't have yet when a new scan came in, else one count read. Never inside a build."""
+        ph = getattr(self.app, "price_history", None)
+        if ph is None or self.app.view != "full" or self.app.mcp_only:
+            return
+        try:
+            if ph.refresh(self.app.store, self.app.views.settings.ah_shared):
+                sz = ph.size()
+                log(f"price history: {sz['items']} items, {sz['points']} item-days, "
+                    f"{sz['bytes'] / 1048576:.1f} MiB, read in {sz['read_s']} s")
+        except Exception as e:  # noqa: BLE001 - kept as it was; the next pass reads again
+            log(f"price history: {e!r}")
 
     def _check(self, now: float | None = None) -> str | None:
         now = time.time() if now is None else now

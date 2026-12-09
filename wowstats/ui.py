@@ -73,6 +73,7 @@ from wowstats import (
     itemfacts,
     model3d,
     prebuilt,
+    pricehistory,
     redact,
 )
 from wowstats import gear as gearmod
@@ -532,6 +533,8 @@ class App:
         if self.mcp:
             self.mcp.ctx.prepared = self.read_mcp
         self.prebuilt = prebuilt.Prebuilt(self)
+        # Every item's price history (wowstats.pricehistory): read after a build when a new scan came in.
+        self.price_history = pricehistory.Store()
         if self.analysis_env.get("ANALYSIS_STATE_DIR"):
             # The analysis reads its fact pack from this set (App.facts).
             prebuilt.register(self.analysis_env["ANALYSIS_STATE_DIR"], self.prebuilt)
@@ -1975,6 +1978,20 @@ def make_handler(root: App, tenancy=None):
                     return self.json(200, app.page().market())
                 if path == "/api/prices":
                     return self.json(200, app.page().prices())
+                if path == "/api/price-history" and full:
+                    # From the store the builder keeps (wowstats.pricehistory), never read on the request.
+                    ph = app.price_history
+                    if qs.get("q"):
+                        return self.json(200, {"items": ph.search(qs["q"][0])})
+                    try:
+                        got = ph.history(qs.get("item", [""])[0])
+                    except ValueError:
+                        return self.json(400, {"error": "item must be an item key (an item id)"})
+                    if got is None:
+                        return self.json(200, {"item_key": qs.get("item", [""])[0], "houses": [],
+                                               "note": "not in the scans read so far" if ph.mark else
+                                               "the price history is still being read: try again in a minute"})
+                    return self.json(200, got)
                 if path == "/api/logsql":
                     try:
                         rows = app.views.logsql(qs.get("q", [""])[0])
