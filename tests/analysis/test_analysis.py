@@ -406,11 +406,12 @@ def test_a_client_run_keeps_what_reproduces(driven, rows, knowledge):
     full = analysis.answer(env, CHAR, "full")
     assert full["available"] and full["findings"][0]["sql"] and full["last_analysis"]["coverage"]
     zz = analysis.answer(env, CHAR, "zogzog")
-    # The shared page gets the nudges whole (an action: where, what blocks
-    # it, the next step) and no pattern line.
-    assert "patterns" not in zz
-    assert zz["nudges"] == [{"text": "Keep the long sessions.", "where": "anywhere", "blocked_by": "",
-                             "next_step": "Plan the next session's length now", "verdict": "now", "at_level": None}]
+    # The shared page gets no text a model wrote: no pattern line, no nudge (review of a763b323: a wording
+    # screen let "Leave your present location in Duskwood" through), the time per level only.
+    assert "patterns" not in zz and "nudges" not in zz
+    leak = {"text": "Visit the trainer", "where": "Duskwood", "blocked_by": "",
+            "next_step": "Leave your present location in Duskwood and visit the trainer."}
+    assert verify.shareable_action(leak, set(), set())[0]  # the screen alone can't promise it
     assert "findings" not in zz and all("online_s" in r for r in zz["time_budget"])
     assert analysis.shared(env)["chars"][CHAR] == zz
     assert analysis.answer(env, "Someone-Else", "full")["available"] is False
@@ -425,7 +426,7 @@ def test_a_client_run_keeps_what_reproduces(driven, rows, knowledge):
     # A nudge an older run kept with only its gist screened: never shared.
     st["nudges"].append({**st["nudges"][0], "text": "Kill Hogger again.", "screen": None})
     st_file.write_text(json.dumps(st))
-    assert [n["text"] for n in analysis.answer(env, CHAR, "zogzog")["nudges"]] == ["Keep the long sessions."]
+    assert "nudges" not in analysis.answer(env, CHAR, "zogzog")
     assert [p["shareable"] for p in analysis.answer(env, CHAR, "full")["patterns"]][-1] is False
     st["patterns"].pop()
     del st["nudges"][-2:]

@@ -298,17 +298,14 @@ FILES = {
 
 
 def fetch_analysis(env: dict) -> dict | None:
-    """The play analysis' shareable nudges per character from the full view
-    (its share port): actions, each with where, what blocks it and the next
-    step. Screened again here: a nudge with a time, a date, he or she or a
-    number typed by hand doesn't reach the bundle, whatever the other side
-    sent; pattern lines (descriptions) never do. None is a temporary
+    """The play analysis' time per level per character from the full view
+    (its share port). No text a model wrote reaches the bundle, whatever the
+    other side sent: nudges and pattern lines are dropped here (wowstats.analysis
+    docstring), and redact.zogzog keeps the allowed fields. None is a temporary
     failure; a refusal or an explicit empty answer withdraws the content."""
     url = (env.get("ANALYSIS_SHARE_URL") or "").strip()
     if not url:
         return {"available": False}
-    from wowstats.analysis import verify
-
     try:
         from wowstats import guard
 
@@ -327,9 +324,7 @@ def fetch_analysis(env: dict) -> dict | None:
         return {"available": False}
     if not isinstance(a, dict) or a.get("available") is not True or not isinstance(a.get("chars"), dict):
         return None
-    keep = lambda xs: [{k: n.get(k) for k in verify.SHARED_NUDGE} for n in xs or []  # noqa: E731
-                       if isinstance(n, dict) and verify.shareable_action(n, set(), set())[0]][:4]
-    chars = {c: {**{k: v for k, v in x.items() if k != "patterns"}, "nudges": keep(x.get("nudges"))}
+    chars = {c: {k: v for k, v in x.items() if k not in ("patterns", "nudges")}
              for c, x in a["chars"].items() if isinstance(x, dict) and x.get("available") and x.get("char") == c}
     return {"available": bool(chars), "chars": chars}
 

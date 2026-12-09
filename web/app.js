@@ -3841,9 +3841,9 @@ function renderDeaths(d) {
 // ------------------------------------------------------------ analysis
 
 // The play analysis (wowstats/analysis): the live full view gets every
-// finding with its SQL and sources; /zogzog/ gets the shareable lines only
-// (no numbers, times, dates or names: verify.shareable) and the time per
-// level. The public site has neither the section nor the data.
+// finding with its SQL and sources; /zogzog/ gets the time per level only
+// (no text a model wrote: wowstats/analysis/__init__.py docstring).
+// The public site has neither the section nor the data.
 async function loadAnalysis(name) {
   const current = latestRequest('analysis');
   const box = $('#analysis');
@@ -4018,13 +4018,10 @@ function renderAnalysis(a, name) {
     o.evidence ? h('p', { class: 'fwhy', text: o.evidence }) : null,
     o.foot);
   if (!Array.isArray(a.findings)) {
-    // /zogzog/: the nudges the analysis screened for it, whole (what,
-    // where, what blocks it, the next step), and the time per level.
-    // Descriptions (pattern lines) never reach it.
-    const ns = a.nudges || [];
-    fill(body, ns.length ? h('ol', { class: 'todos' }, ns.map((n) => card({ title: n.text, steps: stepList(n) })))
-      : h('p', { class: 'empty', text: 'Nothing to act on from the play analysis yet.' }),
-    (a.time_budget || []).length ? more(h('h3', { text: 'Time per level' }), budgetTable(a.time_budget)) : null);
+    // /zogzog/: the time per level only. No text a model wrote reaches it
+    // (wowstats/analysis/__init__.py docstring).
+    fill(body, (a.time_budget || []).length ? more(h('h3', { text: 'Time per level' }), budgetTable(a.time_budget))
+      : h('p', { class: 'empty', text: 'No time per level yet.' }));
     return;
   }
   const run = a.last_analysis;

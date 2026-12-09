@@ -36,14 +36,13 @@ checkout); short levelling notes in data/kb/, written by an LLM from the
 sources each names and labelled so. Forever first, Classic Era labelled
 where it is the only source; no Wowhead, Icy Veins, Reddit or armory pages.
 
-Where it shows: public, nothing. /zogzog/: the nudges, whole (what, where,
-what blocks it, the next step), that pass verify.shareable_action (no clock
-time, date, he or she, player from the records, or where the
-character is now) and time per level; pattern lines describe and stay in
-the full view,
-served by the full view on ANALYSIS_SHARE_PORT (that and nothing else) to
-the publisher (ANALYSIS_SHARE_URL), which screens them again and seals
-them. Full view: everything, /api/analysis, the "How you play" section and
+Where it shows: public, nothing. /zogzog/: the time per level only. No
+text a model wrote goes there: a wording screen can't promise free text
+never says where the character is now (review of 9 Dec 2026: "leave your
+present location in Duskwood" passed it), so nudges and pattern lines stay
+in the full view. Served by the full view on ANALYSIS_SHARE_PORT (that and
+nothing else) to the publisher (ANALYSIS_SHARE_URL), which keeps the same
+fields only and seals them. Full view: everything, /api/analysis, the "How you play" section and
 the MCP tool play_analysis.
 
 Nothing from Battle.net enters the database, so the kept file holds only
@@ -1268,8 +1267,8 @@ def _now_or_past(f: dict, level: int | None) -> dict:
 
 def answer(env: dict, char: str, tier: str = "full", *, route_for=None) -> dict:
     """GET /api/analysis: one character's kept state for the full view, or
-    the shareable lines only (tier "zogzog")."""
-    from . import routeadvice, verify
+    the time per level only (tier "zogzog")."""
+    from . import routeadvice
 
     s = load_state(env, char) if char else {}
     if not s:
@@ -1299,10 +1298,8 @@ def answer(env: dict, char: str, tier: str = "full", *, route_for=None) -> dict:
     patterns = [{**p, "shareable": False} for p in lines["patterns"]]
     nudges = lines["nudges"]
     if tier == "zogzog":
+        # No model-written text: the time per level only (module docstring).
         return {"available": True, "char": s.get("char"),
-                "nudges": [{k: n.get(k) for k in verify.SHARED_NUDGE} for n in nudges
-                           if n.get("shareable") and n.get("screen") == "action"
-                           and verify.shareable_action(n, set(), set())[0]][:4],
                 "time_budget": [{k: r.get(k) for k in ("level", "online_s", "instance_s", "taxi_s", "dead_s",
                                                        "afk_s", "planned_s")} for r in s.get("time_budget") or []]}
     explored_run = explored(runs)

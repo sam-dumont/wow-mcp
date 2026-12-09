@@ -1331,12 +1331,12 @@ def share_server(answer: dict):
     return srv
 
 
-def test_zogzog_gets_the_screened_analysis_actions(site):
+def test_zogzog_gets_the_time_per_level_and_no_model_text(site):
     env, _, key, cur = site
     zz = opened(key, files(cur / "zogzog"))
     name = json.loads(zz["data/chars.json"])["chars"][0]["char"]
     rel = publish.data_path("analysis", name)
-    assert json.loads(zz[rel]) == {"available": False, "char": None, "nudges": [], "time_budget": []}
+    assert json.loads(zz[rel]) == {"available": False, "char": None, "time_budget": []}
     # The public bundle has no analysis at all.
     assert not any("analysis" in p for p in files(cur / "public"))
 
@@ -1344,10 +1344,10 @@ def test_zogzog_gets_the_screened_analysis_actions(site):
           "next_step": "Pick up its quests in Sentinel Hill", "findings": ["k"], "money": SECRET_MONEY}
     answer = {"now": {"available": True, "chars": {name: {
         "available": True, "char": name, "patterns": ["Dungeons paid well."],
-        # A description, a short gist from an older full view, one with a
-        # clock time, one with no next step: none reaches the bundle.
-        "nudges": [go, "Try a dungeon.", {**go, "next_step": "Log in at 21:30 in Westfall"},
-                   {**go, "next_step": ""}], "secret": SECRET_MONEY,
+        # Whatever the share port sends, no model-written line reaches the bundle (review of a763b323: a
+        # wording screen let "Leave your present location in Duskwood" through).
+        "nudges": [go, {**go, "next_step": "Leave your present location in Duskwood and visit the trainer."}],
+        "secret": SECRET_MONEY,
         "time_budget": [{"level": 10, "online_s": 3600, "zone": "Elwynn"}]}}}}
     srv = share_server(answer)
     try:
@@ -1356,9 +1356,7 @@ def test_zogzog_gets_the_screened_analysis_actions(site):
         assert res["built"] and res["why"] == "analysis changed"
         zz = opened(key, files(cur / "zogzog"))
         got = json.loads(zz[rel])
-        assert "patterns" not in got
-        assert got["nudges"] == [{k: go[k] for k in ("text", "where", "blocked_by", "next_step", "verdict",
-                                                      "at_level")}]
+        assert "patterns" not in got and "nudges" not in got and "Duskwood" not in zz[rel].decode()
         assert got["time_budget"] == [{"level": 10, "online_s": 3600, "instance_s": None, "taxi_s": None,
                                        "dead_s": None, "afk_s": None, "planned_s": None}]
         assert SECRET_MONEY not in zz[rel].decode()
