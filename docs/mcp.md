@@ -420,10 +420,14 @@ words); a finding sent with `action: null` is kept as an **observation**,
 shown apart in the full view. A nudge needs a `next_step` too, or it is
 dropped. Pattern lines describe how the player plays: the full view keeps
 them folded with the observations, and they never reach `/zogzog/`.
-Nor do the nudges: no text a model wrote reaches `/zogzog/`, which gets the
-time per level only. A wording screen can't promise that free text never
-says where the character is now ("leave your present location in ...";
-review of 9 Dec 2026), so the share carries none. Text is gender-neutral: a title, claim, action, nudge or pattern
+`/zogzog/` gets each nudge as a card the server builds from structured
+fields only: what to do, the quests, items and dungeons the nudge's KB ids
+name, and the level it waits for ("Do the quest Sharptalon's Claw, from
+level 24"). Never the model's words, a zone, subzone, position or NPC: a
+wording screen can't promise free text never says where the character is
+now ("leave your present location in ..."; review of 9 Dec 2026). A nudge
+with nothing allowed to name has no card. The publisher rebuilds each
+card's words from its fields again. Text is gender-neutral: a title, claim, action, nudge or pattern
 that says he or she is refused or dropped, with the reason. The synthesis'
 answer lists every finding, nudge and pattern dropped, and why. Goals given once
 (`goals`) stay with the character. A finding's title, claim and action name
@@ -450,7 +454,7 @@ of the full name's hash, so two names that differ only by an accent never
 share a folder; `analysis.json` for what is kept, `drive.json` for the open
 run), so a chat that died goes on with the open run at its next
 `analysis_brief`. The full view
-reads it; `/zogzog/` gets the time per level only. Each night
+reads it; `/zogzog/` gets the server-built cards only. Each night
 (`ANALYSIS_HOUR`, 4, so from 04:00 local time, `WOW_TIMEZONE`, by default) a deterministic recheck re-runs every
 kept finding on the fresh data, for every person on the server one after
 another (each in its own child process, 30 minutes at most), when they have

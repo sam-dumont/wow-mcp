@@ -3841,8 +3841,8 @@ function renderDeaths(d) {
 // ------------------------------------------------------------ analysis
 
 // The play analysis (wowstats/analysis): the live full view gets every
-// finding with its SQL and sources; /zogzog/ gets the time per level only
-// (no text a model wrote: wowstats/analysis/__init__.py docstring).
+// finding with its SQL and sources; /zogzog/ gets server-built cards and the
+// time per level (no text a model wrote: wowstats/analysis/__init__.py docstring).
 // The public site has neither the section nor the data.
 async function loadAnalysis(name) {
   const current = latestRequest('analysis');
@@ -4018,10 +4018,14 @@ function renderAnalysis(a, name) {
     o.evidence ? h('p', { class: 'fwhy', text: o.evidence }) : null,
     o.foot);
   if (!Array.isArray(a.findings)) {
-    // /zogzog/: the time per level only. No text a model wrote reaches it
-    // (wowstats/analysis/__init__.py docstring).
-    fill(body, (a.time_budget || []).length ? more(h('h3', { text: 'Time per level' }), budgetTable(a.time_budget))
-      : h('p', { class: 'empty', text: 'No time per level yet.' }));
+    // /zogzog/: the nudges as cards the server built from structured fields
+    // (what to do, the quest, item or dungeon, the level; never the model's
+    // words: wowstats/analysis/verify.py shared_card), and the time per level.
+    const ns = a.nudges || [];
+    fill(body, ns.length ? h('ol', { class: 'todos' }, ns.map((n) => card({ title: n.text, steps: null,
+      marks: n.verdict === 'at_level' && n.at_level ? tag(`from level ${n.at_level}`) : null })))
+      : h('p', { class: 'empty', text: 'Nothing to act on from the play analysis yet.' }),
+    (a.time_budget || []).length ? more(h('h3', { text: 'Time per level' }), budgetTable(a.time_budget)) : null);
     return;
   }
   const run = a.last_analysis;

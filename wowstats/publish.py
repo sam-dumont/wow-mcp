@@ -298,14 +298,17 @@ FILES = {
 
 
 def fetch_analysis(env: dict) -> dict | None:
-    """The play analysis' time per level per character from the full view
-    (its share port). No text a model wrote reaches the bundle, whatever the
-    other side sent: nudges and pattern lines are dropped here (wowstats.analysis
-    docstring), and redact.zogzog keeps the allowed fields. None is a temporary
+    """The play analysis' cards and time per level per character from the
+    full view (its share port). No text a model wrote reaches the bundle,
+    whatever the other side sent: each card's words are rebuilt here from its
+    subjects and level (verify.recheck_card), pattern lines are dropped
+    (wowstats.analysis docstring). None is a temporary
     failure; a refusal or an explicit empty answer withdraws the content."""
     url = (env.get("ANALYSIS_SHARE_URL") or "").strip()
     if not url:
         return {"available": False}
+    from wowstats.analysis import verify
+
     try:
         from wowstats import guard
 
@@ -324,7 +327,10 @@ def fetch_analysis(env: dict) -> dict | None:
         return {"available": False}
     if not isinstance(a, dict) or a.get("available") is not True or not isinstance(a.get("chars"), dict):
         return None
-    chars = {c: {k: v for k, v in x.items() if k not in ("patterns", "nudges")}
+    def cards(xs):
+        return [c for c in map(verify.recheck_card, xs if isinstance(xs, list) else []) if c][:4]
+
+    chars = {c: {**{k: v for k, v in x.items() if k not in ("patterns", "nudges")}, "nudges": cards(x.get("nudges"))}
              for c, x in a["chars"].items() if isinstance(x, dict) and x.get("available") and x.get("char") == c}
     return {"available": bool(chars), "chars": chars}
 

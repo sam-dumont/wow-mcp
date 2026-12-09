@@ -280,7 +280,8 @@ SYNTH = {
     "keep": ["xp-by-level", "sessions-online", "misread"], "findings": [], "clashes": [], "driver": "test",
     "nudges": [{"text": "Keep the long sessions.", "gist": "Keep the long sessions.", "findings": ["sessions-online"],
                 "where": "anywhere", "blocked_by": "", "next_step": "Plan the next session's length now",
-                "verdict": "now", "at_level": None, "constraints": []},
+                "verdict": "now", "at_level": None,
+                "constraints": [{"what": "the quest to fit in", "kb": ["quest:2"]}]},
                {"text": "Based on a refused finding.", "gist": "x", "findings": ["misread"], "verdict": "now",
                 "where": "", "blocked_by": "", "next_step": "Do the refused thing first",
                 "at_level": None, "constraints": []},
@@ -397,7 +398,7 @@ def test_a_client_run_keeps_what_reproduces(driven, rows, knowledge):
     # 2026-11-18: everything shown is actionable).
     pats = {p["text"]: p["shareable"] for p in out["patterns"]}
     assert pats == {"Sessions are long and steady.": False, "Levelling ran through Duskwood.": False}
-    assert out["nudges"][0]["shareable"] is True and out["nudges"][0]["screen"] == "action"
+    assert out["nudges"][0]["shareable"] is True and out["nudges"][0]["screen"] == "card"
     assert any("misread" in r for r in drive.progress(env, CHAR)["run"]["refused"])
     assert any("rests on misread" in d for d in res["dropped"])
     assert drive.progress(env, CHAR)["next"]["pass"] == "done"
@@ -406,12 +407,11 @@ def test_a_client_run_keeps_what_reproduces(driven, rows, knowledge):
     full = analysis.answer(env, CHAR, "full")
     assert full["available"] and full["findings"][0]["sql"] and full["last_analysis"]["coverage"]
     zz = analysis.answer(env, CHAR, "zogzog")
-    # The shared page gets no text a model wrote: no pattern line, no nudge (review of a763b323: a wording
-    # screen let "Leave your present location in Duskwood" through), the time per level only.
-    assert "patterns" not in zz and "nudges" not in zz
-    leak = {"text": "Visit the trainer", "where": "Duskwood", "blocked_by": "",
-            "next_step": "Leave your present location in Duskwood and visit the trainer."}
-    assert verify.shareable_action(leak, set(), set())[0]  # the screen alone can't promise it
+    # The shared page gets no text a model wrote: no pattern line, and each nudge as a card the server
+    # built from its quest, item or dungeon and its level (owner, 9 Dec 2026).
+    assert "patterns" not in zz
+    assert zz["nudges"] == [{"text": "Do the quest Sharptalon's Claw", "verdict": "now", "at_level": None,
+                             "subjects": [{"kind": "quest", "name": "Sharptalon's Claw"}]}]
     assert "findings" not in zz and all("online_s" in r for r in zz["time_budget"])
     assert analysis.shared(env)["chars"][CHAR] == zz
     assert analysis.answer(env, "Someone-Else", "full")["available"] is False
@@ -422,11 +422,12 @@ def test_a_client_run_keeps_what_reproduces(driven, rows, knowledge):
     st_file = analysis.char_dir(env, CHAR) / STATE_FILE
     st = json.loads(st_file.read_text())
     st["patterns"].append({"text": "The gear he makes himself ends up being worn.", "findings": [], "shareable": True})
-    st["nudges"].append({**st["nudges"][0], "text": "Let him craft his gear."})
+    # A nudge an older run kept before cards (screened as words): never shared.
+    st["nudges"].append({**st["nudges"][0], "text": "Let him craft his gear.", "screen": "action"})
     # A nudge an older run kept with only its gist screened: never shared.
     st["nudges"].append({**st["nudges"][0], "text": "Kill Hogger again.", "screen": None})
     st_file.write_text(json.dumps(st))
-    assert "nudges" not in analysis.answer(env, CHAR, "zogzog")
+    assert [n["text"] for n in analysis.answer(env, CHAR, "zogzog")["nudges"]] == ["Do the quest Sharptalon's Claw"]
     assert [p["shareable"] for p in analysis.answer(env, CHAR, "full")["patterns"]][-1] is False
     st["patterns"].pop()
     del st["nudges"][-2:]
@@ -1141,3 +1142,23 @@ def test_a_carried_over_finding_goes_to_revalidate_on_a_later_semantic_change(dr
     f, info = out["findings"]["sessions-online"], out["runs"][-1]
     assert f["revalidate"]["why"] == ["the semantic model changed"]
     assert info["revalidate"] == 1 and info["carried_over"] == 0 and info["still"] == 0
+
+
+def test_a_card_with_a_location_in_the_models_words_shares_without_it():
+    """Review of a763b323: "Leave your present location in Duskwood and visit the trainer." passed the wording
+    screen (NOW_AT, left as it is). The share's card is built from structured fields only (owner, 9 Dec 2026):
+    the quest and the level reach it, the model's words and the place never do; a card with nothing but a
+    place to name isn't shared."""
+    leak = {"text": "Visit the trainer", "where": "Duskwood", "blocked_by": "",
+            "next_step": "Leave your present location in Duskwood and visit the trainer.", "verdict": "at_level",
+            "at_level": 24, "constraints": [{"what": "in Duskwood now", "kb": ["zone:10", "quest:2", "npc:5"]}]}
+    assert verify.shareable_action(leak, set(), set())[0]  # the wording screen alone lets it through
+    titles = {"quest:2": "Sharptalon's Claw", "zone:10": "Duskwood", "npc:5": "A Trainer"}
+    card = verify.shared_card(leak, titles.get)
+    assert card == {"text": "Do the quest Sharptalon's Claw, from level 24", "verdict": "at_level", "at_level": 24,
+                    "subjects": [{"kind": "quest", "name": "Sharptalon's Claw"}]}
+    assert "Duskwood" not in json.dumps(card) and "location" not in json.dumps(card)
+    # Location-bound only: no card.
+    assert verify.shared_card({**leak, "constraints": [{"what": "x", "kb": ["zone:10", "npc:5"]}]}, titles.get) is None
+    # Whatever words come with a card, the publisher rebuilds them from its subjects and level.
+    assert verify.recheck_card({**card, "text": leak["next_step"]}) == card

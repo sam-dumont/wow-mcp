@@ -1331,12 +1331,12 @@ def share_server(answer: dict):
     return srv
 
 
-def test_zogzog_gets_the_time_per_level_and_no_model_text(site):
+def test_zogzog_gets_server_built_cards_and_no_model_text(site):
     env, _, key, cur = site
     zz = opened(key, files(cur / "zogzog"))
     name = json.loads(zz["data/chars.json"])["chars"][0]["char"]
     rel = publish.data_path("analysis", name)
-    assert json.loads(zz[rel]) == {"available": False, "char": None, "time_budget": []}
+    assert json.loads(zz[rel]) == {"available": False, "char": None, "nudges": [], "time_budget": []}
     # The public bundle has no analysis at all.
     assert not any("analysis" in p for p in files(cur / "public"))
 
@@ -1344,9 +1344,12 @@ def test_zogzog_gets_the_time_per_level_and_no_model_text(site):
           "next_step": "Pick up its quests in Sentinel Hill", "findings": ["k"], "money": SECRET_MONEY}
     answer = {"now": {"available": True, "chars": {name: {
         "available": True, "char": name, "patterns": ["Dungeons paid well."],
-        # Whatever the share port sends, no model-written line reaches the bundle (review of a763b323: a
-        # wording screen let "Leave your present location in Duskwood" through).
-        "nudges": [go, {**go, "next_step": "Leave your present location in Duskwood and visit the trainer."}],
+        # Whatever words the share port sends, the bundle's card is rebuilt from its subjects and level
+        # (review of a763b323: "Leave your present location in Duskwood" passed the wording screen); a card
+        # with nothing allowed to name, or a bare string, doesn't reach it.
+        "nudges": [{**go, "text": "Leave your present location in Duskwood and visit the trainer.",
+                    "subjects": [{"kind": "dungeon", "name": "The Deadmines"}, {"kind": "zone", "name": "Duskwood"}]},
+                   {**go, "subjects": [{"kind": "zone", "name": "Duskwood"}]}, "Try a dungeon."],
         "secret": SECRET_MONEY,
         "time_budget": [{"level": 10, "online_s": 3600, "zone": "Elwynn"}]}}}}
     srv = share_server(answer)
@@ -1356,7 +1359,9 @@ def test_zogzog_gets_the_time_per_level_and_no_model_text(site):
         assert res["built"] and res["why"] == "analysis changed"
         zz = opened(key, files(cur / "zogzog"))
         got = json.loads(zz[rel])
-        assert "patterns" not in got and "nudges" not in got and "Duskwood" not in zz[rel].decode()
+        assert "patterns" not in got and "Duskwood" not in zz[rel].decode()
+        assert got["nudges"] == [{"text": "Run The Deadmines", "verdict": "now", "at_level": None,
+                                  "subjects": [{"kind": "dungeon", "name": "The Deadmines"}]}]
         assert got["time_budget"] == [{"level": 10, "online_s": 3600, "instance_s": None, "taxi_s": None,
                                        "dead_s": None, "afk_s": None, "planned_s": None}]
         assert SECRET_MONEY not in zz[rel].decode()
