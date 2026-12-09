@@ -28,7 +28,7 @@ import random
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -519,3 +519,35 @@ def test_a_fights_nested_detail_comes_back_whole(fight_store):
     assert db.execute("SELECT SUM(damage), SUM(hits) FROM fights").fetchone() == (10400, 62)
     assert db.execute("SELECT COUNT(*), MIN(spell) FROM fight_spells WHERE spell LIKE '%é'").fetchone() == (
         sum(len(e["spells"]) for e in sent), "Fixture Spell 0 é")
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_stats_folded_in_two_parts_answer_as_run_over_all(seed):
+    """#752: the SQLite store keeps a stats answer as running groups and adds
+    an upload's rows to it (Stats.fold); the answer is run's over every row,
+    group order and ties included, whatever the parts' times."""
+    import random
+
+    from wowstats.logsql import parse
+    from wowstats.stores import iso_us, parse_t
+
+    rnd = random.Random(seed)
+    base = datetime(2026, 11, 1, tzinfo=UTC)
+    rows = []
+    for i in range(rnd.randint(0, 60)):
+        r = {"_time": iso_us(base + timedelta(minutes=rnd.randint(0, 600))), "char": rnd.choice(["A-B", "C-D", ""]),
+             "item": str(rnd.randint(1, 4)), "price": rnd.choice(["5", "5.0", "12", "7", "", "100"]),
+             "name": rnd.choice(["Linen", "linen", "Wool", "Silk 2", "Silk 10", ""])}
+        rows.append(((int(parse_t(r["_time"]).timestamp() * 1e6), i), {k: v for k, v in r.items() if v != ""}))
+    q = parse(rnd.choice([
+        "* | stats by (char) count() as n, max(_time) as last",
+        "* | stats count() as n, max(_time) as t, min(_time) as first",
+        "* | stats by (item, char) min(price) as lo, max(price) as hi, max(name) as nm, count() as n",
+        "* | stats by (_time:1h) count() as n",
+        "* | stats by (item) min(name) as a, max(_time) as t"]))
+    st = q.pipes[0]
+    assert st.foldable()
+    cut = rnd.randint(0, len(rows))
+    state = st.fold(st.fold({}, rows[:cut]), rows[cut:])
+    want = st.run([r for _, r in sorted(rows, key=lambda x: x[0])], None)
+    assert not state.get("mixed") and st.folded(state) == want

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import bisect
 import copy
+import functools
 import hashlib
 import itertools
 import json
@@ -688,6 +689,43 @@ def http_get(url: str, params: dict, timeout: int = QUERY_TIMEOUT, headers: dict
         raise SourceError(f"{urllib.parse.urlsplit(url).hostname}: {e}") from None
 
 
+@functools.lru_cache(maxsize=4096)
+def read_scope(query: str) -> tuple[tuple[str, ...], ...]:
+    """Which writes can change a read's rows, as eventstore.touched_after
+    takes them: its top-level characters and feeds, ("*", feed) for a feed
+    of every character, ("*",) for any row. A read the subset can't parse is
+    ("*",). Every read past the event cache said ("*",), so the house's
+    prices and the characters' list made 111 of 156 answers stale on any
+    upload, a session's recorder rows included (#752)."""
+    from .eventcache import norm_char
+    from .logsql import Term, Unsupported, parse, top_terms
+
+    try:
+        where = parse(query).where
+    except Unsupported:
+        return (("*",),)
+    chars = feeds = kinds = None
+    for t in top_terms(where):
+        if isinstance(t, Term) and t.op in ("eq", "in") and t.field in ("char", "feed", "kind"):
+            vals = set(t.values[:1] if t.op == "eq" else t.values)
+            if t.field == "char":
+                vals = {norm_char(v) for v in vals}
+                chars = vals if chars is None else chars & vals
+            elif t.field == "feed":
+                feeds = vals if feeds is None else feeds & vals
+            else:
+                kinds = vals if kinds is None else kinds & vals
+    if chars is None and feeds is None:
+        return (("*",),)
+    if chars is None:
+        return tuple(("*", f) for f in sorted(feeds))
+    if feeds is None:
+        return tuple((c,) for c in sorted(chars))
+    if kinds is None:
+        return tuple((c, f) for c in sorted(chars) for f in sorted(feeds))
+    return tuple((c, f, k) for c in sorted(chars) for f in sorted(feeds) for k in sorted(kinds))
+
+
 def paged_read(fetch, query: str, start: datetime, end: datetime, limit: int, depth: int = 0) -> list[dict]:
     """fetch(query, start, end, limit) is one VictoriaLogs request. When its
     answer fills `limit`, the range is read again in pages: for a filter
@@ -800,16 +838,23 @@ class Store:
         from . import answerdeps, eventstore
 
         if answerdeps.active():
-            # A read past the event cache: any row of the store may be in it
-            # (the archive's rows are the recent store's, older).
+            # A read past the event cache: the rows its filter can hold
+            # (read_scope; the archive's rows are the recent store's, older).
             loc = self.vl_url if base in (self.vl_url, getattr(self, "vl_archive_url", None)) else base
-            answerdeps.note_events(loc, self.account_id or 0, "*")
+            for parts in read_scope(query):
+                answerdeps.note_events(loc, self.account_id or 0, *parts)
         return eventstore.get(base).query(self.account_id, query, start, end, limit)
 
     def vl_paged(self, base: str, query: str, start: datetime, end: datetime, limit: int = ROW_LIMIT) -> list[dict]:
         """Like vl_raw, but an answer that fills the row limit is read again
         in pages, so years of history come back whole: no answer is ever
         silently cut at `limit` rows (paged_read)."""
+        from . import eventstore
+
+        if eventstore.get(base).kind == "sqlite":
+            # The SQLite store works the whole answer out in one pass whatever
+            # the limit: pages only read it again, each a pass of its own (#752).
+            return self.vl_raw(base, query, start, end, sys.maxsize)
         return paged_read(lambda q, a, b, n: self.vl_raw(base, q, a, b, n), query, start, end, limit)
 
     def archive_status(self) -> tuple[bool, str | None]:

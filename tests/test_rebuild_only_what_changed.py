@@ -118,3 +118,50 @@ def test_next_moves_and_sanity_check_share_one_overview(person, monkeypatch):
     shared = T.call(ctx, "sanity_check", {"char": D.CHAR})
     assert len(calls) == 1
     assert shared == alone
+
+
+def test_a_known_character_s_check_waits_on_its_own_rows_only(person):
+    """The account's whole list is read to say yes: noted as the store's
+    every row, each MCP answer of each character went stale on any upload."""
+    from wowstats import answerdeps
+    from wowstats.eventcache import norm_char
+    from wowstats.mcp import tools as T
+    from wowstats.mcp.store import Store as MStore
+
+    env, _, _ = person
+    ctx = T.Ctx(store=MStore.from_env(env), env=env)
+    T._MISSING.clear()
+    with answerdeps.capturing() as got:
+        assert T.known_char(ctx, D.CHAR) == D.CHAR
+    assert [t.rsplit("|", 1)[1] for t in got] == [norm_char(D.CHAR)]
+    with answerdeps.capturing() as got, pytest.raises(T.ToolError):
+        T.known_char(ctx, "Nobody-Here")
+    assert any(t.endswith("|*") for t in got)
+
+
+def test_the_prep_s_part_before_its_own_inputs_is_worked_out_once_per_build(monkeypatch):
+    """The page's lane pack and the MCP's analysis copy each ran the whole
+    prep on the same events; inside a build the part before the clock,
+    advice and prices is shared (prep.shared_first), each build's tables
+    the same as alone."""
+    import copy
+    from datetime import UTC, datetime
+
+    from wowstats.analysis import prep
+    from wowstats.mcp import route
+
+    rows = D.rows_for("full", short=True)
+    ref = route.reference()
+
+    def dump(db):
+        names = [t for (t,) in db.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")]
+        return {t: db.execute(f'SELECT * FROM "{t}"').fetchall() for t in names}  # noqa: S608
+
+    one, two = datetime(2026, 11, 18, 20, tzinfo=UTC), datetime(2026, 11, 18, 21, tzinfo=UTC)
+    want = [dump(prep.build(copy.deepcopy(rows), D.CHAR, ref, now=n)) for n in (one, two)]
+    made = []
+    real = prep._first
+    monkeypatch.setattr(prep, "_first", lambda *a: made.append(1) or real(*a))
+    with prep.shared_first():
+        got = [dump(prep.build(copy.deepcopy(rows), D.CHAR, ref, now=n)) for n in (one, two)]
+    assert len(made) == 1 and got == want

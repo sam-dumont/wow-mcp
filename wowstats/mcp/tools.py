@@ -233,20 +233,34 @@ def known_char(ctx: Ctx, c: str) -> str:
     answer "Nothing arrived yet", as if the character existed and hadn't
     played (2026-11-23). A store that doesn't answer, or holds no character
     at all, lets it through: the tool's own read says so."""
-    from wowstats import missing
+    from wowstats import answerdeps, missing
+    from wowstats.eventcache import norm_char
     from wowstats.stores import SourceError as ViewsSourceError
 
     want = missing.norm(c)
     if ctx.default_char and missing.norm(ctx.default_char) == want:
         return c
     try:
-        snap = _snapshot(ctx)
+        # The whole account's list, read for one yes: an upload can't make a
+        # known character unknown (only a delete can, which every read's
+        # deps see), so a known one's answer doesn't wait on the others'
+        # rows. Each MCP answer of each character was stale on any upload
+        # through this read (#752).
+        with answerdeps.apart():
+            snap = _snapshot(ctx)
     except (SourceError, ViewsSourceError):
         return c
     except Exception:  # noqa: BLE001 - the answer matters more than the check; the log keeps the bug
         logging.getLogger(__name__).exception("known_char: no list to check %s against", c)
         return c
     known = set(snap["per"]) | set((snap.get("setup") or {}).get("off") or {})
+    ev = getattr(ctx.store, "events", None)
+    loc, tenant = getattr(ev, "vl_url", None), getattr(ev, "account_id", 0) or 0
+    if want in known and isinstance(loc, str):
+        answerdeps.note_events(loc, tenant, norm_char(c))
+        return c
+    if isinstance(loc, str):
+        answerdeps.note_events(loc, tenant, "*")  # unknown, or nothing on record: any row may change it
     if want in known or not known:  # nothing on record at all: unknown and not yet played look the same
         return c
     names = sorted(known)

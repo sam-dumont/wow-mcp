@@ -16,12 +16,14 @@ since 2026-11-20 they come from Battle.net's API only (no add-on).
 from __future__ import annotations
 
 import bisect
+import contextlib
 import hashlib
 import json
 import math
 import os
 import re
 import sqlite3
+import threading
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
@@ -1478,6 +1480,89 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     char = norm(char)
     rows = [r for r in dedupe(rows) if norm(r.get("char", "")) == char]
     mark = input_mark(rows)
+    first = _first_held(char, mark, route, map_sizes)
+    if first is None:
+        first = _first(rows, char, route, map_sizes)
+        _first_keep(char, mark, route, map_sizes, first)
+    db, rows, rec = first
+    _lockouts(db, rows, now)
+    _flight_nodes(db)
+    _achievements(db)
+    if rows:  # forever-db's chains, for a character the stores know
+        _attunements(db, _who(rows, rec).get("faction"))
+    _item_values(db, cards if cards is not None else _held_cards())
+    _inventory(db, rows)
+    _upgrades(db, (advice or {}).get("upgrades_all") or [])
+    _gear_fit(db, advice)
+    _ah(db, prices or [], _who(rows, rec).get("faction") if rows else None, _ruleset(rows), now)
+    _meta(db, char, rows, rec, now, mark)
+    from wowstats.analysis import state  # the state history (its own module: it reads prep's tables)
+
+    state.build(db, rows, char)
+    _aggregates(db)
+    _dictionary(db)
+    db.commit()
+    return db
+
+
+# Inside a page build (shared_first): each character's _first, kept for the
+# other build of the same events. The page's lane pack (lanes.build) and
+# the MCP's analysis copy (copies.build) each ran the whole prep on the same
+# rows, a build apart only in the advice and prices: 2 x 4.5 s per
+# character on the owner's data (#752).
+_FIRST: dict[tuple, tuple] = {}
+_FIRST_DEPTH = [0]
+_FIRST_LOCK = threading.Lock()
+
+
+@contextlib.contextmanager
+def shared_first():
+    """While inside, a character's _first is worked out once per input."""
+    with _FIRST_LOCK:
+        _FIRST_DEPTH[0] += 1
+    try:
+        yield
+    finally:
+        with _FIRST_LOCK:
+            _FIRST_DEPTH[0] -= 1
+            if not _FIRST_DEPTH[0]:
+                for db, *_ in _FIRST.values():
+                    db.close()
+                _FIRST.clear()
+
+
+def _first_key(char, mark, route, map_sizes) -> tuple:
+    return (char, mark, id(route), json.dumps(map_sizes, sort_keys=True, default=str))
+
+
+def _first_held(char, mark, route, map_sizes) -> tuple | None:
+    with _FIRST_LOCK:
+        held = _FIRST.get(_first_key(char, mark, route, map_sizes)) if _FIRST_DEPTH[0] else None
+        if held is None:
+            return None
+        db = sqlite3.connect(":memory:", check_same_thread=False)
+        held[0].backup(db)
+    db.execute("PRAGMA foreign_keys=OFF")
+    return db, held[1], held[2]
+
+
+def _first_keep(char, mark, route, map_sizes, first: tuple) -> None:
+    with _FIRST_LOCK:
+        if not _FIRST_DEPTH[0]:
+            return
+        first[0].commit()  # a backup waits on the source's open transaction
+        db = sqlite3.connect(":memory:", check_same_thread=False)
+        first[0].backup(db)
+        old = _FIRST.pop(_first_key(char, mark, route, map_sizes), None)
+        if old is not None:
+            old[0].close()
+        _FIRST[_first_key(char, mark, route, map_sizes)] = (db, first[1], first[2])
+
+
+def _first(rows: list[dict], char: str, route, map_sizes) -> tuple:
+    """build up to what a build's own inputs (the clock, the gear advice, the
+    prices, the item cards) change: the part a page build and the analysis
+    copy of the same events share (_first_held). (db, rows, rec)."""
     for r in rows:
         r["_t"] = parse_t(r.get("_time")).timestamp()
     rows.sort(key=lambda r: (r["_t"], *record_order(r)))
@@ -1822,24 +1907,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     _fight_pace(db)
     _kill_speed(db)
     _fight_measures(db)
-    _lockouts(db, rows, now)
-    _flight_nodes(db)
-    _achievements(db)
-    if rows:  # forever-db's chains, for a character the stores know
-        _attunements(db, _who(rows, rec).get("faction"))
-    _item_values(db, cards if cards is not None else _held_cards())
-    _inventory(db, rows)
-    _upgrades(db, (advice or {}).get("upgrades_all") or [])
-    _gear_fit(db, advice)
-    _ah(db, prices or [], _who(rows, rec).get("faction") if rows else None, _ruleset(rows), now)
-    _meta(db, char, rows, rec, now, mark)
-    from wowstats.analysis import state  # the state history (its own module: it reads prep's tables)
-
-    state.build(db, rows, char)
-    _aggregates(db)
-    _dictionary(db)
-    db.commit()
-    return db
+    return db, rows, rec
 
 
 def _schema(db: sqlite3.Connection) -> None:

@@ -596,7 +596,7 @@ class Views:
         hold: dict = {}
         tok = _BUILD.set(hold)
         try:
-            with gearmod.source_memo(), ahshared.build_scope(self.store):
+            with gearmod.source_memo(), ahshared.build_scope(self.store), prep.shared_first():
                 yield
         finally:
             _BUILD.reset(tok)
@@ -1607,7 +1607,10 @@ class Views:
         span = wins.get(level)
         if span is None or span[1] is None:
             return None
-        rows = self.store.cache.rows(char) if getattr(self.store, "use_cache", False) else None
+        try:
+            rows = self.store.cache.rows(char) if getattr(self.store, "use_cache", False) else None
+        except SourceError:  # a store the snapshot doesn't read through (a publish's stand-in): not kept
+            return None
         if rows is None:
             return None
         memo = self._row_times

@@ -43,7 +43,8 @@ pytestmark = [pytest.mark.usefixtures("demo_clock"), pytest.mark.timeout(func_on
 # A warm MCP call's store reads: the MCP works its answers out at every
 # call (not served from the set; its own cut is the owner's to decide). The
 # reads are the roster's and the character's realm and faction lookups.
-TOOLS = {"character_summary": 1, "gear": 1, "next_moves": 4}
+# next_moves: none, its Overview is the one the first call worked out (#752).
+TOOLS = {"character_summary": 1, "gear": 1, "next_moves": 0}
 
 
 BUILDER = "prebuilt"  # the builder's thread (prebuilt.start; screenshots.full_view)
@@ -129,16 +130,33 @@ def demo(tmp_path_factory):
 
 
 def walk(name: str, levels) -> list[str]:
-    """What the page asks for on open and per tab (web/app.js), with the
-    gear page's other modes, but the analysis, read from its run file per
-    request."""
+    """What the page asks for on open and per tab (web/app.js), but the
+    analysis, read from its run file per request, and the gear page's other
+    modes (variants: worked out on their first request, #752)."""
     q = urllib.parse.quote(name)
     return ["/api/config", "/api/chars", f"/api/char?name={q}", "/api/market", "/api/prices",
             f"/api/gear?name={q}", f"/api/loot?name={q}", f"/api/dungeons?name={q}", f"/api/meta?name={q}",
             f"/api/plan?char={q}", f"/api/people?name={q}", f"/api/overview?name={q}",
             f"/api/timeline?name={q}", f"/api/journal?name={q}", f"/api/news?name={q}", f"/api/fights?name={q}",
-            f"/api/talents?name={q}", f"/api/gear?name={q}&mode=pvp", f"/api/gear?name={q}&mode=pve&pvp=1",
-            *[f"/api/snapshot?name={q}&level={lv}" for lv in levels]]
+            f"/api/talents?name={q}", *[f"/api/snapshot?name={q}&level={lv}" for lv in levels]]
+
+
+def variants(name: str) -> list[str]:
+    """The gear page's other modes: in no set, worked out on request."""
+    q = urllib.parse.quote(name)
+    return [f"/api/gear?name={q}&mode=pvp", f"/api/gear?name={q}&mode=pve&pvp=1"]
+
+
+def settled(srv, path) -> tuple[int, dict]:
+    """A variant's answer once worked out: "Working this view out" (503,
+    why variant) until then, as the page retries it."""
+    for _ in range(1200):
+        code, _, body = srv.get(path)
+        if code != 503 or json.loads(body).get("why") != "variant":
+            break
+        time.sleep(0.05)
+    assert code == 200, (path, code, body[:200])
+    return code, json.loads(body)
 
 
 def timed(srv, path) -> tuple[float, dict]:
@@ -177,9 +195,23 @@ def cold(demo, run_app_module):
     levels = json.loads(srv.get(f"/api/timeline?name={urllib.parse.quote(D.CHAR)}")[2])["levels"]
     assert levels
     out = {}
-    for path in walk(D.CHAR, levels):
+    for path in walk(D.CHAR, levels) + variants(D.CHAR):
         out[path] = timed(srv, path)
     return out
+
+
+def test_a_gear_variant_is_worked_out_on_its_first_request_then_served(built, cold, run_app_module, monkeypatch):
+    """Not in the set: the first request says it is being worked out (no
+    wait on a build), the answer is the one worked out when asked, and the
+    next request is served with no work."""
+    srv = run_app_module(built[0])
+    for path in variants(D.CHAR):
+        code, _, body = srv.get(path)
+        assert code == 503 and json.loads(body)["line"] == "Working this view out.", (path, code)
+        assert same(settled(srv, path)[1]) == same(cold[path][1]), path
+        work = Work(monkeypatch)
+        assert same(timed(srv, path)[1]) == same(cold[path][1]), path
+        assert work.done() == NONE, work.done()
 
 
 @pytest.fixture(scope="module")
@@ -222,7 +254,8 @@ def test_with_a_builder_a_request_waits_for_the_set_and_never_works_it_out(demo,
     assert app.prebuilt.check() == "first build"
     work = Work(monkeypatch)
     for path, (_, fresh) in cold.items():
-        assert same(timed(srv, path)[1]) == same(fresh), path
+        if path not in variants(D.CHAR):
+            assert same(timed(srv, path)[1]) == same(fresh), path
     assert work.done() == NONE, work.done()
 
 
@@ -232,6 +265,8 @@ def test_every_answer_from_the_set_is_the_one_worked_out_when_asked(built, cold,
     work = Work(monkeypatch)
     total = 0.0
     for path, (_, fresh) in cold.items():
+        if path in variants(D.CHAR):
+            continue
         ms, got = timed(srv, path)
         total += ms
         assert same(got) == same(fresh), f"{path}: the set's answer differs from the one worked out when asked"
@@ -251,6 +286,8 @@ def test_a_restart_serves_from_disk_without_building(demo, built, cold, run_app_
     srv = run_app_module(again)
     took = {}
     for path, (_, fresh) in cold.items():
+        if path in variants(D.CHAR):
+            continue
         ms, got = timed(srv, path)
         took[path.split("?")[0]] = max(round(ms), took.get(path.split("?")[0], 0))
         assert same(got) == same(fresh), path
@@ -351,6 +388,8 @@ def test_a_kept_answer_later_equals_the_one_worked_out_then(demo, built, cold, r
         srv = run_app_module(again)
         diffs = {}
         for path in cold:
+            if path in variants(D.CHAR):
+                continue
             got = timed(srv, path)[1]
             want = timed(fsrv, path)[1]
             paths = [p for p in moved(same(got), same(want)) if check or p.rsplit("/", 1)[-1] not in WINDOWED]

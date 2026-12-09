@@ -616,27 +616,104 @@ class _Func:
         return _json({f: str(r[f]) for f in want if r.get(f) not in (None, "")})
 
 
+@functools.lru_cache(maxsize=1 << 16)
+def _bucket_text(start: float) -> str:
+    """A time bucket's start as VictoriaLogs writes it: the same few hundred
+    hours for a whole history's rows, formatted once each."""
+    return fmt_time(datetime.fromtimestamp(start, UTC))
+
+
 @dataclass
 class Stats:
     by: list  # [(field, bucket_s or None)]
     funcs: list  # [(out name, _Func)]
 
+    def key(self, r: dict) -> tuple:
+        """The group a row falls in."""
+        k = []
+        for f, step in self.by:
+            if step is not None:
+                v = r.get(f)
+                if v in (None, ""):
+                    k.append("")
+                    continue
+                k.append(_bucket_text((parse_t(v).timestamp() // step) * step))
+            else:
+                v = r.get(f)
+                k.append("" if v is None else str(v))
+        return tuple(k)
+
+    def foldable(self) -> bool:
+        """fold/folded answer as run does: count() and min/max only."""
+        return all((fn.name == "count" and not fn.args) or fn.name in ("min", "max") for _, fn in self.funcs)
+
+    def fold(self, state: dict, items) -> dict:
+        """run's answer kept as running groups, rows added in any order:
+        `items` are (row key, row), the row key its place in the store's
+        order (time, then arrival), which decides a group's place and a tie
+        between equal values (run keeps the first). Each group holds its
+        first row key, its row count and per min/max its value, that value's
+        row key, its time when the field is _time, the rows without the
+        field and whether the values were numbers. `state["mixed"]`: a field
+        held numbers and text, whose order isn't one (_cmp): run decides."""
+        groups = state.setdefault("g", {})
+        fs = [(fn.name, None if fn.name == "count" else fn.args[0]) for _, fn in self.funcs]
+        for rk, r in items:
+            k = self.key(r)
+            g = groups.get(k)
+            if g is None:
+                g = groups[k] = [rk, 0, *([None, None, None, 0, None] if f else None for _, f in fs)]
+            elif rk < g[0]:
+                g[0] = rk
+            g[1] += 1
+            for i, (name, f) in enumerate(fs, 2):
+                if f is None:
+                    continue
+                sl = g[i]
+                v = r.get(f)
+                if v in (None, ""):
+                    sl[3] += 1
+                    continue
+                v = str(v)
+                c = None
+                if f == "_time":
+                    c = parse_t(v)
+                    d = 1 if sl[0] is None else (c > sl[2]) - (c < sl[2])
+                else:
+                    kind = _isnum(v)
+                    if sl[4] is None:
+                        sl[4] = kind
+                    elif sl[4] != kind:
+                        state["mixed"] = True
+                    d = 1 if sl[0] is None else _cmp(v, sl[0])
+                if sl[0] is not None and name == "min":
+                    d = -d
+                if d > 0 or (d == 0 and rk < sl[1]):
+                    sl[0], sl[1], sl[2] = v, rk, c
+        return state
+
+    def folded(self, state: dict) -> list[dict]:
+        """The rows run would answer for everything folded into `state`."""
+        groups = state.get("g") or {}
+        if not self.by and not groups:
+            return self.run([], None)
+        out = []
+        for k, g in sorted(groups.items(), key=lambda kv: kv[1][0]):
+            row = {f: v for (f, _), v in zip(self.by, k, strict=True) if v != ""}
+            for i, (name, fn) in enumerate(self.funcs, 2):
+                if fn.name == "count":
+                    v = str(g[1])
+                else:
+                    v = None if fn.name == "min" and g[i][3] else g[i][0]
+                if v not in (None, ""):
+                    row[name] = v
+            out.append(row)
+        return out
+
     def run(self, rows, now):
         groups: dict[tuple, list] = {}
         for r in rows:
-            k = []
-            for f, step in self.by:
-                if step is not None:
-                    v = r.get(f)
-                    if v in (None, ""):
-                        k.append("")
-                        continue
-                    t = parse_t(v).timestamp()
-                    k.append(fmt_time(datetime.fromtimestamp((t // step) * step, UTC)))
-                else:
-                    v = r.get(f)
-                    k.append("" if v is None else str(v))
-            groups.setdefault(tuple(k), []).append(r)
+            groups.setdefault(self.key(r), []).append(r)
         if not self.by and not groups:
             groups[()] = []
         out = []

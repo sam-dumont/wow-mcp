@@ -79,6 +79,18 @@ def capturing():
                 outer.setdefault(k, v)
 
 
+@contextlib.contextmanager
+def apart():
+    """What the code inside reads is not the answer's input: recorded, so a
+    cache inside keeps its own (capturing), then dropped. The caller notes
+    what the answer does depend on."""
+    tok = _REC.set({})
+    try:
+        yield
+    finally:
+        _REC.reset(tok)
+
+
 def note(token: str, digest: str = "") -> None:
     got = _REC.get()
     if got is not None and not _QUIET.get():

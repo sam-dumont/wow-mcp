@@ -123,7 +123,7 @@ def changed(location: str, tenant: int, touched: set | None = None) -> None:
             t["?"] = gen
             return
         for char, feed, kind in touched:
-            t[(char,)] = t[(char, feed)] = t[(char, feed, kind)] = gen
+            t[(char,)] = t[(char, feed)] = t[(char, feed, kind)] = t[("*", feed)] = gen
 
 
 def known_since(location: str, tenant: int, gen: int) -> bool:
@@ -366,6 +366,19 @@ def _prefilter(where) -> tuple[list[str], list, int | None, int | None]:
     return conds, args, lo, hi
 
 
+def _foldable(parsed) -> bool:
+    """One stats pipe that Stats.fold answers, and no time relative to now."""
+    from .logsql import Stats, Term
+
+    def rel(x) -> bool:
+        if isinstance(x, Term):
+            return x.op == "time" and x.rel_s is not None
+        return any(rel(y) for y in (getattr(x, "xs", None) or [getattr(x, "x", None)]) if y is not None)
+
+    return (len(parsed.pipes) == 1 and isinstance(parsed.pipes[0], Stats) and parsed.pipes[0].foldable()
+            and not rel(parsed.where))
+
+
 class SQLiteEvents:
     """One SQLite file per person in `folder` (events-<account id>.sqlite),
     in WAL mode. The same line sent twice is stored once (the shipper
@@ -446,6 +459,10 @@ class SQLiteEvents:
         hi = min(_us(end), hi) if hi is not None else _us(end)
         if hi < lo:
             lo = hi + 1  # an empty range: no row, but a stats pipe still answers (count 0)
+        if _foldable(parsed):
+            got = self._folded(tenant, q, parsed, conds, args, lo, hi)
+            if got is not None:
+                return got[:max(0, int(limit))]
         rows: list[dict] = []
         with self._conn(tenant, create=False) as con:
             if con is not None:  # None: nothing stored yet for this person, an empty store
@@ -458,6 +475,85 @@ class SQLiteEvents:
         except logsql.Unsupported as e:
             raise Unanswerable(f"LogsQL outside what the SQLite store answers ({e}): {q[:200]}") from None
         return out[:max(0, int(limit))]
+
+    # A stats answer kept between reads (#752), per person and query text:
+    # its running groups (logsql.Stats.fold), the last row id they hold, and
+    # the stored rows its range began and ended on. A read whose range holds
+    # the same stored rows is answered from the groups; when rows arrived
+    # since and the kept answer reached past the newest row then, only the
+    # new rows are read and folded in. The same few whole-store reads (the
+    # characters, a feed's newest row, the house's prices, an hourly count)
+    # ran 2 to 14 times a build, each parsing every row: 617,000 on the
+    # owner's data, 1.5 s each; an upload's rebuild read them all again.
+    _FOLDS_LOCK = threading.Lock()
+
+    def _folded(self, tenant, q, parsed, conds, args, lo, hi) -> list[dict] | None:
+        from .logsql import lenient
+
+        st = parsed.pipes[0]
+        # The bounds are taken on the column conditions alone: every row the
+        # whole prefilter keeps is among them, so the same bounds mean the
+        # same rows.
+        cols, cargs, i = [], [], 0
+        for c in conds:
+            n = c.count("?")
+            if "json_extract" not in c:
+                cols.append(c)
+                cargs += args[i:i + n]
+            i += n
+        where = " AND ".join(["1", *cols])
+        lock_key = (int(tenant), q)
+        with SQLiteEvents._FOLDS_LOCK:
+            folds = self.__dict__.setdefault("_folds", {})
+            locks = self.__dict__.setdefault("_fold_locks", {})
+            klock = locks.setdefault(lock_key, threading.Lock())
+        with klock, self._conn(tenant, create=False) as con:
+            if con is None:
+                return None
+            top = con.execute("SELECT IFNULL(MAX(id), 0) FROM events").fetchone()[0]
+            unknown = (_TOUCHED.get((self.location, int(tenant))) or {}).get("?", 0)
+
+            def bound(first: bool, upto: int):
+                order = "ASC" if first else "DESC"
+                r = con.execute(f"SELECT t_us FROM events WHERE t_us >= ? AND t_us <= ? AND id <= ? AND {where} "  # noqa: S608
+                                f"ORDER BY t_us {order} LIMIT 1", [lo, hi, upto, *cargs]).fetchone()
+                return r[0] if r else None
+
+            def past_end() -> bool:
+                # Any row at all past the range's end (one step of the time
+                # index): then an upload's rows can't be told from rows the
+                # kept answer left out, and the next read works it out again.
+                return (con.execute("SELECT MAX(t_us) FROM events").fetchone()[0] or hi) > hi
+
+            def read(after: int):
+                sql = " AND ".join(["id > ?", "id <= ?", "t_us >= ?", "t_us <= ?", *conds])
+                cur = con.execute(f"SELECT t_us, id, row FROM events WHERE {sql} ORDER BY t_us, id",  # noqa: S608
+                                  [after, top, lo, hi, *args])
+                now = datetime.now(UTC)
+                for t, i_, r in cur:
+                    row = json.loads(r)
+                    if parsed.where.match(row, now):
+                        yield (t, i_), row
+
+            e = folds.get(lock_key)
+            state = None
+            if e is not None and e["unknown"] == unknown and top >= e["top"] \
+                    and (bound(True, e["top"]), bound(False, e["top"])) == (e["lo"], e["hi"]) \
+                    and (top == e["top"] or e["open"]):
+                state = e["state"]
+                if top > e["top"]:
+                    with lenient():
+                        st.fold(state, read(e["top"]))
+            else:
+                with lenient():
+                    state = st.fold({}, read(0))
+            if state.get("mixed"):
+                folds.pop(lock_key, None)
+                return None
+            folds[lock_key] = {"state": state, "top": top, "unknown": unknown, "lo": bound(True, top),
+                               "hi": bound(False, top), "open": not past_end()}
+            with lenient():
+                return st.folded(state)
 
     def delete(self, tenant: int, auth_key: str = "", before: datetime | None = None) -> dict:
         """Every event of the person: their file, gone. With `before`, only

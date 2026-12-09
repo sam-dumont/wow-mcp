@@ -165,3 +165,64 @@ def test_the_admin_page_checks_the_store_in_use(tmp_path):
     assert [c["name"] for c in got] == ["Store (SQLite files)"] and got[0]["ok"]
     assert eventstore.describe(where) == f"SQLite files in {tmp_path / 'events'}"
     assert eventstore.describe("http://u:p@vl:9428") == "VictoriaLogs at vl:9428"
+
+
+def test_a_stats_answer_is_kept_and_an_upload_only_folds_in_its_rows(tmp_path, monkeypatch):
+    """#752: a stats read is kept with its rows' groups; the same read again
+    parses nothing, an upload's rows (older ones too) are the only ones
+    parsed after it, and every answer is the one a whole pass gives."""
+    from wowstats import logsql
+
+    es, _ = _store(tmp_path)
+
+    def line(i, minute):
+        return {"_time": f"2026-11-17T{10 + minute // 60:02d}:{minute % 60:02d}:00Z", "feed": ("wow-x", "wow-prices")[i % 2],
+                "char": ("A-B", "C-D")[i % 3 % 2], "item_key": str(i % 5), "price_copper": str(100 + i % 7)}
+
+    es.append(0, [line(i, i) for i in range(100)])
+    parsed = []
+    real = json.loads
+    monkeypatch.setattr(eventstore.json, "loads", lambda s, *a, **k: parsed.append(1) or real(s, *a, **k))
+    qs = ["feed:wow-* char:* | stats by (char) count() as events, max(_time) as last_seen",
+          'feed:="wow-prices" | stats by (item_key) min(price_copper) as lo, max(_time) as t, count() as n']
+    end = datetime(2026, 11, 18, tzinfo=UTC)
+
+    def whole(q, a=HISTORY_START):
+        return logsql.parse(q).run([r for r in _all(es) if a <= stores.parse_t(r["_time"]) <= end])
+
+    for q in qs:
+        assert es.query(0, q, HISTORY_START, end, 100) == whole(q)
+    parsed.clear()
+    for q in qs:
+        assert es.query(0, q, HISTORY_START, end, 100) == whole(q)
+    assert len(parsed) == 200  # whole() only: the store parsed none
+    es.append(0, [line(i, i - 95) for i in range(100, 110)])  # an upload, some older than the newest
+    parsed.clear()
+    for q in qs:
+        assert es.query(0, q, HISTORY_START, end, 100) == whole(q)
+    assert len(parsed) <= 2 * 10 + 2 * 110  # the store parsed the 10 new rows per query, whole() the rest
+    later = datetime(2026, 11, 17, 10, 30, tzinfo=UTC)  # another window: worked out again, rightly
+    assert es.query(0, qs[1], later, end, 100) == whole(qs[1], later)
+
+
+def test_a_read_of_one_feed_is_stale_only_after_a_write_of_that_feed(tmp_path):
+    """#752: the house's prices read past the event cache once made every
+    answer reading them stale on any upload; a read is scoped by its own
+    filter (stores.read_scope)."""
+    from wowstats import answerdeps
+
+    es, st = _store(tmp_path)
+    es.append(0, [{"_time": "2026-11-17T15:00:00Z", "feed": "wow-prices", "char": "A-B", "item_key": "7"}])
+    q = 'feed:="wow-prices" | stats by (item_key) count() as n'
+    with answerdeps.capturing() as got:
+        st.vl_raw(st.vl_url, q, HISTORY_START, NOW, 10)
+    assert list(got) == [answerdeps.events_token(st.vl_url, 0, "*", "wow-prices")]
+
+    def stale():
+        return any(eventstore.touched_after(*answerdeps.parse_events(t), int(d)) for t, d in got.items())
+
+    ingest_ = [{"_time": "2026-11-17T16:00:00Z", "feed": "wow-recorder", "char": "A-B", "kind": "xp"}]
+    es.append(0, ingest_)
+    assert not stale()  # a session's rows: the prices answer holds
+    es.append(0, [{"_time": "2026-11-17T17:00:00Z", "feed": "wow-prices", "char": "C-D", "item_key": "8"}])
+    assert stale()

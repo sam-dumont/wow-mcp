@@ -45,6 +45,7 @@ def test_the_slower_than_route_shape_says_its_band_everywhere(tmp_path, monkeypa
             # No route pace (none of the finished levels with a planned
             # time): a null verdict that says why, the page's reason.
             monkeypatch.setattr(insights, "route_pace", lambda *a, **k: {})
+            T._MISSING.clear()  # the Overview next_moves shares (#752) is worked out again
             bare = T.call(ctx, "next_moves", {"char": D.CHAR})
     finally:
         vl.close()
