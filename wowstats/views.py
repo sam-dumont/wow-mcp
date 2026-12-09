@@ -1257,6 +1257,25 @@ class Views:
         return self._minute(self._done, char, lambda: quests.history(lambda q: self.vl(f"{st} {q}"),
                                                                      f'feed:="wow-recorder" {cf}', cf))
 
+    def writ_turnins(self, char: str) -> dict[int, float]:
+        """Craftsman's Writ quest id -> the Recorder's last hand-in (unix s): since 2026-12-08 a writ handed in
+        is gone for good, one done before may be available again (wowstats.favor.writs_done)."""
+        from wowstats import favor
+        from wowstats.stores import parse_t
+
+        ids = sorted(favor.writ_quest_ids())
+        if not ids:
+            return {}
+        q = (f'{self.stream} feed:="wow-recorder" {self.char_filter(char)} kind:=turnin '
+             f'quest_id:in({", ".join(map(str, ids))}) | stats by (quest_id) max(_time) as t')
+        out = {}
+        for r in self.vl(q):
+            try:
+                out[int(float(r["quest_id"]))] = parse_t(r.get("t")).timestamp()
+            except (KeyError, TypeError, ValueError):
+                continue
+        return out
+
     def gear(self, char: str, spec: str | None = None, mode: str | None = None, pvp: bool | None = None) -> dict:
         """Gear advice (wowstats.gear): per slot what is worn, the best item
         at this level and the next one coming, and the upgrades in order.

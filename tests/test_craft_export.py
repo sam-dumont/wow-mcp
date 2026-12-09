@@ -158,8 +158,25 @@ def test_client_only_writes_the_client_tables_in_the_full_builds_order(tmp_path,
                    '"recipes": {}, "patterns": {}, "bop": [], "sell": {}, "tools": {}}', encoding="utf-8")
     monkeypatch.setattr(craft, "client", lambda build: {
         "recipes": {}, "patterns": {}, "pattern_gates": {"12": [59, 6]}, "bop": [], "sell": {}, "tools": {},
-        "_stack": {}})
+        "_stack": {}, "_buy": {}})
     assert craft.main(["--client-only", "--out", str(out)]) == 0
     doc = json.loads(out.read_text(encoding="utf-8"))
     assert list(doc) == ["schema", "source", "guides", "recipes", "patterns", "pattern_gates", "bop", "sell",
                          "tools"]
+
+
+def test_client_only_reprices_the_vendor_goods_at_the_new_build(tmp_path, monkeypatch):
+    # 1.60.1.71346 cut a rep-recipe reagent's BuyPrice 100000 -> 20000: the vendor table follows the client.
+    out = tmp_path / "craft-reference.json"
+    out.write_text(json.dumps({"schema": 1, "source": {"client_tables": {"build": "1.60.1.71139"}},
+                               "pattern_vendor": {"6057": {"skill": 190, "copper": 2000, "source": "Codex"}},
+                               "vendor": {"273127": 100000, "159": 5}, "recipes": {}}), encoding="utf-8")
+    seen = []
+    monkeypatch.setattr(craft, "client", lambda build: seen.append(build) or {
+        "recipes": {}, "patterns": {}, "pattern_gates": {}, "bop": [], "sell": {}, "tools": {}, "_stack": {},
+        "_buy": {273127: 20000, 159: 5, 6057: 1800}})
+    assert craft.main(["--client-only", "--build", "1.60.1.71346", "--out", str(out)]) == 0
+    doc = json.loads(out.read_text(encoding="utf-8"))
+    assert seen == ["1.60.1.71346"] and doc["source"]["client_tables"]["build"] == "1.60.1.71346"
+    assert doc["vendor"] == {"273127": 20000, "159": 5}
+    assert doc["pattern_vendor"]["6057"] == {"skill": 190, "copper": 1800, "source": "Codex"}

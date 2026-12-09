@@ -172,7 +172,23 @@
           "author": "Kaivax",
           "posted": "2026-12-09",
           "title": "WoW: Forever Hotfixes - December 8, 2026",
-          "note": "Expert 225 (was 125), up to 2g50s (was 1g), level 20; Artisan 300 (was 200), up to 6g (was 2g), level 35: the same post's next lines."
+          "says": "Expert writs: 225 reputation (was 125), up to 2g50s (was 1g), require level 20. Artisan writs: 300 reputation (was 200), up to 6g (was 2g), require level 35.",
+          "values": {
+            "Expert": {
+              "rep": 225,
+              "was": 125,
+              "gold_up_to_copper": 25000,
+              "was_copper": 10000,
+              "min_level": 20
+            },
+            "Artisan": {
+              "rep": 300,
+              "was": 200,
+              "gold_up_to_copper": 60000,
+              "was_copper": 20000,
+              "min_level": 35
+            }
+          }
         }
       ],
       "history": [
@@ -248,7 +264,14 @@
           "author": "Kaivax",
           "posted": "2026-12-09",
           "title": "WoW: Forever Hotfixes - December 8, 2026",
-          "note": "the post's Professions section: the new one-time quests from Dokimi and Marcy Baker"
+          "says": "New one-time quest \"You're Hired!\": requires \"Shipping Label\", asks 3 additional stocked Waylaid Crates, rewards 3000 reputation, 25 Merchant's Favor and a Sealed Journeyman Writ.",
+          "values": {
+            "needs": "Shipping Label",
+            "stocked_crates": 3,
+            "rep": 3000,
+            "favor": 25,
+            "reward": "Sealed Journeyman Writ"
+          }
         }
       ]
     },
@@ -273,7 +296,19 @@
           "author": "Kaivax",
           "posted": "2026-12-09",
           "title": "WoW: Forever Hotfixes - December 8, 2026",
-          "note": "the post's Professions section: progress counts writs fulfilled after the change"
+          "says": "New one-time quest \"Special Deliveries\": requires \"You're Hired!\", asks to fulfil 3 Craftsman's Writs, rewards 4000 reputation, 30 Merchant's Favor and a choice of Sealed Journeyman, Expert or Artisan Writ. Progress counts writs fulfilled after the change.",
+          "values": {
+            "needs": "You're Hired!",
+            "writs": 3,
+            "rep": 4000,
+            "favor": 30,
+            "reward_choice": [
+              "Sealed Journeyman Writ",
+              "Sealed Expert Writ",
+              "Sealed Artisan Writ"
+            ],
+            "retroactive_since": "2026-12-08"
+          }
         }
       ]
     },
@@ -296,6 +331,46 @@
           "posted": "2026-12-09",
           "title": "WoW: Forever Hotfixes - December 8, 2026",
           "quote": "Adjusted the distribution of Waylaid Crates and Craftsman's Writs such that writs are slightly more common than before."
+        }
+      ]
+    },
+    "rep_recipe_reagents_2026_12_09": {
+      "what": "Client build 1.60.1.71346 (2026-12-09) cut six reputation-recipe reagents' ItemSparse BuyPrice from 10g to 2g (100000 -> 20000 copper) and their sell price from 2g50s to 50s (25000 -> 5000). No vendor sells them (drops: Scholomance, Stratholme, Blackrock Depths, The Shaper's Terrace), so a craft prices them at the auction house; the vendor table is repriced from the client at the watched build (tools/craft_reference/export.py --client-only).",
+      "items": {
+        "273125": "Lich's Index Finger",
+        "273127": "Golem Heart",
+        "273128": "Maker's Spark",
+        "273129": "Essence of Anarchy",
+        "273130": "Undeath Engine",
+        "273131": "Bottled Screams"
+      },
+      "buy_copper": {
+        "was": 100000,
+        "now": 20000
+      },
+      "sell_copper": {
+        "was": 25000,
+        "now": 5000
+      },
+      "since": "2026-12-09",
+      "checked": "2026-12-09",
+      "sources": [
+        {
+          "type": "client data",
+          "via": "wago.tools",
+          "product": "wowf",
+          "table": "ItemSparse",
+          "build": "1.60.1.71346",
+          "was_build": "1.60.1.71139",
+          "fields": [
+            "BuyPrice",
+            "SellPrice"
+          ]
+        },
+        {
+          "type": "ForeverDB",
+          "url": "https://foreverdb.net/item/273127",
+          "quote": "Changed in the live client (build 71346) since beta build 70450: Sell price: 2g 50s → 50s."
         }
       ]
     }

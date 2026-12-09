@@ -181,6 +181,9 @@ class Who:
     # Quest ids the character has completed (the gear inputs' `done`); None: not read. Since 2026-12-08 a
     # Craftsman's Writ is a one-time quest, so a completed one is gone (wowstats.favor writ_chain).
     quests_done: set | None = None
+    # Writ quest id -> the Recorder's last hand-in (unix s); None: not read. Only a hand-in since the rule's
+    # date makes a writ gone for good: one done while writs were dailies may be available again.
+    writ_turnins: dict | None = None
     level: int | None = None
 
     def knows(self, line: int, spell) -> bool | None:

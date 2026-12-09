@@ -110,15 +110,22 @@ def test_the_one_time_quests_come_first_and_cut_the_writs_once_shipping_label_is
     Deliveries (3 writs, 4,000 rep, 30 Favor; writs since the change count) come before any writ; a completed
     writ quest is gone (one-time) and counts toward Special Deliveries."""
     first_writ = next(iter(writs.table()))
-    p = favorplan.plan([UPS[0], UPS[3]], who(quests_done={98247, first_writ}))
+    on_dec_8, on_dec_7 = 1796688000, 1796601600  # the Recorder's hand-in times (UTC midnight)
+    p = favorplan.plan([UPS[0], UPS[3]], who(quests_done={98247, first_writ}, writ_turnins={first_writ: on_dec_8}))
     w = p["writs"]
     assert [q["quest"] for q in w["chain"]] == ["You're Hired!", "Special Deliveries"]
     assert w["chain_rep"] == 1000 and w["writs_rep"] == 0  # Friendly's 1,000 after the first crate: the chain covers it
     assert w["chain"][1]["status"].startswith("1 of 3 writs done since 2026-12-08")
     assert any(s.startswith("You're Hired!: 3 more stocked Waylaid Crates, +3,000 rep, +25 Favor") for s in p["steps"])
     assert "cover it" in p["writs_text"]
-    assert first_writ not in {r["quest_id"] for r in writs.rows(who(quests_done={first_writ},
-                                                                     prices={1: {"price_copper": 1}}))}
+    listed = {writs.table()[first_writ]["writ"]: {"price_copper": 100}}
+    assert first_writ not in {r["quest_id"] for r in writs.rows(who(quests_done={first_writ}, prices=listed,
+                                                                     writ_turnins={first_writ: on_dec_8}))}
+    # Done on 2026-12-07, while writs were dailies (or with no dated hand-in): not counted, shown as maybe again.
+    p = favorplan.plan([UPS[0], UPS[3]], who(quests_done={98247, first_writ}, writ_turnins={first_writ: on_dec_7}))
+    assert p["writs"]["chain"][1]["status"].startswith("0 of 3 writs done since 2026-12-08")
+    row = next(r for r in writs.rows(who(quests_done={first_writ}, prices=listed)) if r["quest_id"] == first_writ)
+    assert "may be available again" in row["may_be_again"]
     p = favorplan.plan([UPS[0]], who(quests_done=set()))
     assert not p["writs"]["chain"][0]["qualifies"] and p["writs"]["writs_rep"] == 1000
     assert any(s.startswith("You're Hired! (+3,000 rep, +25 Favor, once): needs Shipping Label first")

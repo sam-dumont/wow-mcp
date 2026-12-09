@@ -77,7 +77,7 @@ guide and don't write SQL for it.
    in first, at their `turn_in`), then `cheapest_set`: its `order` grouped by turn-in continent and zone and its
    `travel`; with `one_continent_set`, set it against the cheapest with its `extra_gold` and let the player pick.
    A writ with `rep_range` has no known rank: say the range. Travel is zones and continents, never a time. Each
-   writ is a one-time quest since 2026-12-08 (`writs_done`: completed, gone); `quest_chain` first: never days. Page `writs` with `offset`.
+   writ is a one-time quest since 2026-12-08 (`writs_done`: handed in since that day, gone; `may_be_again`: done before it, may be available again); `quest_chain` first: never days. Page `writs` with `offset`.
 5. Craft or buy for several items ("these 5 items?"): one call, `items` with every name or ID, no
    `profession` needed. Each row answers one item with its mats, held counts and prices; `resolved` means
    several recipes made the name and the character's was taken (the others in `matches`). For one item

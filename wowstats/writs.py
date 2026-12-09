@@ -130,7 +130,8 @@ def rows(who: crafting.Who, log: set[int] | frozenset = frozenset()) -> list[dic
     writ the character completed is left out while writs are one-time quests (favor-rules.json `once`)."""
     out = []
     mine = measured(who)
-    gone = set(who.quests_done or ()) if favor.writ_once() else set()
+    gone, again = favor.writs_done(who)
+    gone = gone or set()
     for w in table().values():
         if w["quest"] in gone:
             continue
@@ -154,6 +155,9 @@ def rows(who: crafting.Who, log: set[int] | frozenset = frozenset()) -> list[dic
                **({k: cost[k] for k in ("spell_id", "held") if k in cost}),
                "total_copper": total,
                "turn_in": next((t for t in map(turn_in, w["ends"]) if t), None)}
+        if w["quest"] in again:
+            row["may_be_again"] = (f"done before {favor.writ_once_since()} or with no dated hand-in: "
+                                   "may be available again")
         if in_bags:
             row["have"] = "in your bags or bank"
         if in_log:
@@ -256,8 +260,11 @@ def view(who: crafting.Who, log: set[int] | frozenset = frozenset(), *, offset: 
     if chain:
         # First: the one-time quests pay more than a dozen writs (3,000 and 4,000 rep).
         out["quest_chain"] = chain
-    if who.quests_done is not None and favor.writ_once():
-        out["writs_done"] = len(set(table()) & set(who.quests_done))
+    gone, again = favor.writs_done(who)
+    if gone is not None and favor.writ_once():
+        out["writs_done"] = len(set(table()) & gone)
+        if again & set(table()):
+            out["writs_may_be_again"] = len(again & set(table()))
     if goal:
         out["standing"] = goal
         ready = [r for r in rs if r.get("have")]

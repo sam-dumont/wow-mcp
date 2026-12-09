@@ -341,12 +341,35 @@ def writ_once() -> bool:
     return bool(_rule("rep_per_writ").get("once"))
 
 
+def writ_once_since() -> str:
+    return _rule("rep_per_writ").get("since") or "the last change"
+
+
 def writ_rule_words() -> str:
     """How often a writ can be done, as the rule in force says, with its date."""
     r = _rule("rep_per_writ")
     if r.get("once"):
         return f"each writ once (one-time quests since {r.get('since') or 'the last change'})"
     return f"each writ once every {r.get('repeat_hours')} hours, different writs the same day"
+
+
+def writs_done(who) -> tuple[set[int] | None, set[int]]:
+    """(the writ quests handed in since the one-time rule's date, by the Recorder's hand-in times: gone for
+    good; the ones done otherwise, before that date or with no dated hand-in: they may be available again).
+    None first when the quest data wasn't read. Before the rule (or with `once` off) nothing is gone."""
+    from datetime import UTC, datetime
+
+    done = getattr(who, "quests_done", None)
+    if done is None:
+        return None, set()
+    ids = writ_quest_ids() & {int(q) for q in done}
+    r = _rule("rep_per_writ")
+    if not r.get("once"):
+        return set(), set()
+    since = datetime.fromisoformat(r.get("since") or "1970-01-01").replace(tzinfo=UTC).timestamp()
+    turnins = getattr(who, "writ_turnins", None) or {}
+    gone = {q for q in ids if (turnins.get(q) or turnins.get(str(q)) or 0) >= since}
+    return gone, ids - gone
 
 
 def writ_quest_ids() -> set[int]:
@@ -370,7 +393,8 @@ def writ_chain(who) -> list[dict]:
         return []
     done = getattr(who, "quests_done", None)
     label = None if done is None else any(int(q) in done for q in hired.get("needs_quests") or ())
-    writs_done = None if done is None else len(writ_quest_ids() & {int(q) for q in done})
+    gone, _maybe = writs_done(who)
+    writs_done_n = None if gone is None else len(gone)
     out = []
     if hired.get("rep"):
         status = ("quest data not read" if label is None else
@@ -386,9 +410,9 @@ def writ_chain(who) -> list[dict]:
         out.append({"quest": special["quest"], "rep": special["rep"], "favor": special.get("favor"),
                     "asks": f"{n} Craftsman's Writs", "reward": special.get("reward"),
                     "needs": special.get("needs_name"),
-                    "writs_done": writs_done, "writs_counted_since": special.get("retroactive_since"),
-                    "status": ("quest data not read" if writs_done is None else
-                               f"{min(writs_done, n)} of {n} writs done since {special.get('retroactive_since')}"
+                    "writs_done": writs_done_n, "writs_counted_since": special.get("retroactive_since"),
+                    "status": ("quest data not read" if writs_done_n is None else
+                               f"{min(writs_done_n, n)} of {n} writs done since {special.get('retroactive_since')}"
                                f"; after {special.get('needs_name')}"),
                     "qualifies": bool(label), "since": special.get("since"), **_cite(special)})
     return out
