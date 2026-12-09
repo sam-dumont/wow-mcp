@@ -2534,9 +2534,15 @@ def _quests(db, done: dict[int, dict] | None = None) -> None:
                     q.get("open_online_s"), q.get("quest_s"), q.get("done_why")))
     db.executemany("INSERT INTO quests VALUES (" + ",".join("?" * 17) + ",NULL,NULL)", out)
     # The dungeon a quest belongs to, and the trip its hand-in counted toward.
+    # Each quest's two lookups by an index for the update only: without one
+    # each scanned every record, quests x records (2.9 s of 41 for a first
+    # character_summary on the owner's history, #752). Dropped after, so the
+    # copy's schema is unchanged.
+    db.execute("CREATE INDEX quests_lookup ON records (quest_id, kind, t)")
     db.execute("UPDATE quests SET dungeon_id = (SELECT MAX(r.dungeon_quest) FROM records r WHERE r.quest_id = "
                "quests.quest_id), trip_id = (SELECT MAX(r.trip_quest_id) FROM records r WHERE r.kind = 'turnin' "
                "AND r.quest_id = quests.quest_id AND r.t = quests.closed_t)")
+    db.execute("DROP INDEX quests_lookup")
 
 
 def _trainer_prices(db, rows, cls: str | None) -> None:

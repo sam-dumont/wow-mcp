@@ -313,11 +313,41 @@ def _prefilter(where) -> tuple[list[str], list, int | None, int | None]:
     the positive top-level terms on the indexed columns (character, feed)
     and the absolute time bounds. wowstats.logsql then applies the whole
     filter to what's left."""
-    from .logsql import Term, top_terms
+    from .logsql import Not, Term, top_terms
 
     conds, args, lo, hi = [], [], None, None
     for t in top_terms(where):
+        neg = isinstance(t, Not) and isinstance(t.x, Term)
+        if neg:
+            t = t.x
         if not isinstance(t, Term):
+            continue
+        if t.field in ("char", "feed") and t.op == "any":
+            # `char:*`: the column (the prices' and the setup's rows have none).
+            conds.append(f"IFNULL({t.field}, '') {'=' if neg else '!='} ''")
+            continue
+        if t.field not in ("char", "feed", "_time") and t.op in ("eq", "in", "any") and '"' not in t.field:
+            # Any other field, from the row's JSON in SQLite's C (#752): a row
+            # the term refuses is never parsed in Python. Every stored value
+            # is text (stored), and a missing one reads "" as in Term.match.
+            # A whole-store read for one field's value (`demo:=true`, a kind,
+            # a few item keys) parsed every row of the store, 617,000 on the
+            # owner's data, to keep none or a handful.
+            v = f"IFNULL(json_extract(row, '$.\"{t.field}\"'), '')"
+            if t.op == "any":
+                conds.append(f"{v} {'=' if neg else '!='} ''")
+            else:
+                vals = t.values[:1] if t.op == "eq" else t.values
+                conds.append(f"{v} {'NOT IN' if neg else 'IN'} ({', '.join('?' * len(vals))})")
+                args += [str(x) for x in vals]
+            continue
+        if neg and t.field in ("char", "feed") and t.op in ("eq", "in"):
+            # `-feed:wow-combatlog`: a character's read skips its fights' rows unparsed.
+            vals = t.values[:1] if t.op == "eq" else t.values
+            conds.append(f"IFNULL({t.field}, '') NOT IN ({', '.join('?' * len(vals))})")
+            args += [str(x) for x in vals]
+            continue
+        if neg:
             continue
         if t.field in ("char", "feed") and t.op in ("eq", "in"):
             conds.append(f"{t.field} IN ({', '.join('?' * len(t.values))})")

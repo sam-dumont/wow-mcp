@@ -110,6 +110,27 @@ def test_the_query_range_and_limit_are_kept(tmp_path):
     assert es.query(0, "_time:>2026-11-17T15:00:04Z | fields n", HISTORY_START, NOW, 10) == [{"n": "5"}]
 
 
+@pytest.mark.parametrize("where", [
+    "demo:=true", "-demo:=true", "kind:in(zone, xp)", "-kind:in(zone, xp)", "zone:*", "-zone:*", "char:*",
+    "-char:*", "char:in(A-B) -feed:wow-prices -feed:=wow-y", "-feed:=wow-x kind:=xp", 'item_key:in("7", "8")',
+    "kind:=xp level:=3"])
+def test_filters_on_fields_are_answered_in_sqlite_exactly_as_in_python(tmp_path, where):
+    """#752: the top-level field terms are kept or refused in SQLite, unparsed;
+    the rows that remain are the ones the whole filter keeps, nothing missed
+    (a missing field reads "", numbers and booleans are stored as text)."""
+    from wowstats import logsql
+
+    es, _ = _store(tmp_path)
+    lines = [{"_time": f"2026-11-17T15:{i // 60:02d}:{i % 60:02d}Z", "feed": ("wow-x", "wow-y", "wow-prices")[i % 3],
+              **({"char": "A-B"} if i % 4 else {}), **({"kind": ("zone", "xp", "loot")[i % 5 % 3]} if i % 7 else {}),
+              **({"zone": "Elwynn"} if i % 2 else {}), **({"demo": True} if i % 11 == 0 else {}),
+              **({"item_key": i % 10} if i % 3 == 2 else {}), "level": i % 6} for i in range(240)]
+    es.append(0, lines)
+    rows = _all(es)
+    want = logsql.parse(where).run(rows)
+    assert es.query(0, where, HISTORY_START, datetime.now(UTC), 10_000) == want and want
+
+
 @pytest.mark.unanswerable_ok
 def test_outside_the_subset_the_query_box_says_so(tmp_path):
     """The full view's LogsQL box: the asker's query, so a 400 with why,

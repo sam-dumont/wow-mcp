@@ -55,3 +55,23 @@ def test_no_workers_when_set_off(monkeypatch):
     monkeypatch.setenv("WOW_BUILD_WORKERS", "0")
     workers.drop()
     assert workers.submit(workers.bis_part, {}) is None
+
+
+def test_cpus_is_the_pod_s_quota_not_the_host_s(tmp_path, monkeypatch):
+    """A 2-CPU pod on a bigger node: cpu.max says 2, the host has more (#752)."""
+    from wowstats import prebuilt
+
+    cap = tmp_path / "cpu.max"
+    monkeypatch.setattr(prebuilt, "CPU_MAX", cap)
+    monkeypatch.setattr(prebuilt.os, "sched_getaffinity", lambda _pid: set(range(16)), raising=False)
+    cap.write_text("200000 100000\n")
+    assert prebuilt.cpus() == 2
+    cap.write_text("150000 100000\n")
+    assert prebuilt.cpus() == 2  # rounded up
+    cap.write_text("max 100000\n")
+    assert prebuilt.cpus() == 16
+    monkeypatch.setattr(prebuilt.os, "sched_getaffinity", lambda _pid: {0, 1, 2}, raising=False)
+    cap.write_text("800000 100000\n")
+    assert prebuilt.cpus() == 3  # pinned to fewer CPUs than the quota
+    monkeypatch.delenv("WOW_BUILD_WORKERS", raising=False)
+    assert workers.size() == 2

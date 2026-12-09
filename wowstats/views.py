@@ -496,6 +496,7 @@ class Views:
         # The last build's gear_inputs per character, with the events'
         # write generation they were read at (build_scope, gear_inputs).
         self._built_gear: tuple[int, dict] | None = None
+        self._row_times: tuple | None = None  # a character's cached rows and their times, sorted (finished_span)
 
     def expire(self) -> None:
         """Forget what the views kept a minute (the replay, the snapshots'
@@ -595,7 +596,7 @@ class Views:
         hold: dict = {}
         tok = _BUILD.set(hold)
         try:
-            with gearmod.source_memo():
+            with gearmod.source_memo(), ahshared.build_scope(self.store):
                 yield
         finally:
             _BUILD.reset(tok)
@@ -1310,52 +1311,17 @@ class Views:
         def work():
             return gearmod.advise(gearmod.reference(), gi["sheet"], spec=spec, mode=mode, **gear_args(gi))
 
-        from wowstats import workers
-
         hold = self._hold()
         if hold is None:
             return work()
         key = (char, spec, gearmod.mode_at_level(mode, gi.get("level")), bool(gi.get("pvp")))
         memo = hold.setdefault("advice", {})
         hit = memo.get(key)
-        if hit is None:
-            ok, got = workers.taken(hold.get("advice_sent", {}).pop(key, None))
-            if ok:  # worked out in a worker (prefetch_advice): its reads recorded here
-                seen = eventcache.Seen()
-                seen.deps = got[1]
-                hit = memo[key] = (got[0], seen)
         if hit is None or not answerdeps.holds(getattr(hit[1], "deps", None)):
             hit = memo[key] = eventcache.computed(work)
             return hit[0]
         eventcache.replay(hit[1])
         return hit[0]
-
-    def prefetch_advice(self, char: str, variants: list[tuple]) -> None:
-        """The gear variants' advice (spec, mode, pvp) sent to the build's
-        worker processes (wowstats.workers), one per variant _advice can tell
-        apart; _advice takes each, or works out itself one no worker has
-        started. Nothing without workers or outside a build."""
-        from wowstats import answerdeps, workers
-
-        hold = self._hold()
-        if hold is None or workers.size() < 1:
-            return
-        gi0 = self.gear_inputs(char)
-        if not gi0.get("available"):
-            return
-        sent = hold.setdefault("advice_sent", {})
-        memo = hold.setdefault("advice", {})
-        roots = sorted(answerdeps.ROOTS)
-        for spec, mode, pvp in variants:
-            mode = gearmode.saved(self.settings.state, char) if mode is None else mode
-            gi = gi0 if pvp is None else {**gi0, "pvp": pvp}
-            key = (char, spec, gearmod.mode_at_level(mode, gi.get("level")), bool(gi.get("pvp")))
-            if key in sent or key in memo:
-                continue
-            fut = workers.submit(workers.advise, gi["sheet"], {"spec": spec, "mode": mode, **gear_args(gi)}, roots)
-            if fut is None:
-                return
-            sent[key] = fut
 
     def gear_inputs(self, char: str) -> dict:
         """_gear_inputs, once per character in a build (build_scope): every
@@ -1630,6 +1596,25 @@ class Views:
 
         return self._minute(self._snap_in, char, build)
 
+    def finished_span(self, char: str, level: int) -> tuple[str, str, int] | None:
+        """A finished level's span (its ding, the next ding) and how many of
+        the character's events fall up to the next ding's second: what its
+        snapshot reads (wowstats.frozen). None for the level in play or one
+        the timeline doesn't have."""
+        import bisect
+
+        _, wins, _, _, _ = self.snapshot_inputs(char)
+        span = wins.get(level)
+        if span is None or span[1] is None:
+            return None
+        rows = self.store.cache.rows(char) if getattr(self.store, "use_cache", False) else None
+        if rows is None:
+            return None
+        memo = self._row_times
+        if memo is None or memo[0] is not rows:
+            memo = self._row_times = (rows, sorted(parse_t(r.get("_time")).timestamp() for r in rows))
+        return (iso(span[0]) if span[0] else "", iso(span[1]), bisect.bisect_right(memo[1], span[1].timestamp()))
+
     def snapshot(self, char: str, level: int) -> dict:
         """The character as it was at `level` (the level slider)."""
         data, wins, ds, gh, skills = self.snapshot_inputs(char)
@@ -1717,7 +1702,7 @@ class Views:
                "professions": json.dumps(g.get("professions") or [])}
         return gearmod.sheet(row, hd)
 
-    def prefetch_bis(self, char: str) -> None:
+    def prefetch_bis(self, char: str, skip=None) -> None:
         """Every level snapshot's advice (_bis_at) sent to the build's worker
         processes (wowstats.workers) at once, inside a build: the build
         thread reads each when its snapshot comes, and works out meanwhile
@@ -1733,8 +1718,8 @@ class Views:
         weights = self.settings.weights.get(char)
         for level, span in wins.items():
             g = insights.snapshot_gear(span, gh)
-            if g is None or (char, level) in sent:
-                continue
+            if g is None or (char, level) in sent or (skip is not None and skip(level)):
+                continue  # `skip`: a level kept from an earlier build (wowstats.frozen)
             try:
                 sheet = self._bis_sheet(g, data)
             except (gearmod.GearError, ValueError, TypeError):

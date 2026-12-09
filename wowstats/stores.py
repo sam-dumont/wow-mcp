@@ -710,15 +710,24 @@ def paged_read(fetch, query: str, start: datetime, end: datetime, limit: int, de
     from .logsql import split_pipes
 
     parts = split_pipes(query)
-    if depth == 0 and all(p.startswith("fields ") for p in parts[1:]):
+    rows_ = all(p.startswith("fields ") for p in parts[1:])
+    # One stats pipe: its groups are at most its events, so a page of at
+    # most `limit` events never fills either, and the caller merges the
+    # pages' groups as it merged the halves. Halving re-read the dense
+    # recent days at every depth: the house's 30-day prices (200,000 groups
+    # over 20,000-row answers) were 1.8 million rows for 0.3 million, 7
+    # reads of the same scans each (#752).
+    stats_ = len(parts) == 2 and parts[1].startswith("stats ")
+    if depth == 0 and (rows_ or stats_):
+        page = VL_PAGE if rows_ else limit
         hist = {int(parse_t(r.get("_time")).timestamp()): int(num(r.get("n")))
                 for r in fetch(f"{parts[0]} | stats by (_time:1h) count() as n", start, end, 100_000)
                 if r.get("_time")}
         out: list[dict] = []
-        for lo, hi, n in hour_pages(sorted(hist), hist, HOUR, VL_PAGE):
+        for lo, hi, n in hour_pages(sorted(hist), hist, HOUR, page):
             a = max(start, datetime.fromtimestamp(lo, UTC))
             z = min(end, datetime.fromtimestamp(hi, UTC) - timedelta(microseconds=1))
-            out += paged_read(fetch, query, a, z, VL_PAGE + 1 if n <= VL_PAGE else VL_PAGE, depth + 1)
+            out += paged_read(fetch, query, a, z, page + 1 if n <= page else page, depth + 1)
         return out
     mid = start + (end - start) / 2
     return (paged_read(fetch, query, start, mid, limit, depth + 1)

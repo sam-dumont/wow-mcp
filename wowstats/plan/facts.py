@@ -93,10 +93,9 @@ def prices(store, days: int = 30, shared: str = "", *, char: str | None = None) 
     lowest buyout (copper), and the day."""
     from wowstats import storemodels
 
-    rows = ahshared.scans(store, shared, "min(price_copper) as price_copper, max(item_name) as item_name, "
-                          "max(item_id) as item_id, max(_time) as t",
-                          {"price_copper": "min", "item_name": "max", "item_id": "max", "t": "maxtime"},
-                          start=datetime.now(UTC) - timedelta(days=days))
+    # The price list's read (shared by the build's readers: ahshared.build_scope), its lowest price only.
+    rows = ahshared.as_columns(ahshared.price_rows(store, shared, start=datetime.now(UTC) - timedelta(days=days)),
+                               ("price_copper", "item_name", "item_id", "t"))
     _, rows = ahshared.for_character(store, char, rows) if char else ahshared.one_house(rows, None)
     for r in rows:  # an item whose newest scan is `days` old drops out then
         timebounds.window_edge(parse_t(r.get("t")).timestamp() + days * 86400)

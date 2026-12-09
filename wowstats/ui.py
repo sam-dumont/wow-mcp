@@ -65,6 +65,7 @@ from wowstats import (
     bar,
     dataversions,
     eventstore,
+    frozen,
     gearmode,
     guard,
     httpserve,
@@ -254,10 +255,13 @@ class Page:
     The same methods as the App's, which an App no builder lists hands out
     instead (App.page: a test, a script)."""
 
-    __slots__ = ("_shelf", "_view", "_env", "_hide", "_render_from")
+    __slots__ = ("_shelf", "_view", "_env", "_hide", "_render_from", "_variant")
 
-    def __init__(self, shelf: prebuilt.Shelf, view: str, env: dict, hide: frozenset, render_from: bool):
+    def __init__(self, shelf: prebuilt.Shelf, view: str, env: dict, hide: frozenset, render_from: bool,
+                 variant=None):
         self._shelf, self._view, self._env, self._hide, self._render_from = shelf, view, env, hide, render_from
+        # The gear page's other choices, worked out on first request (App.gear_variant), never in the request.
+        self._variant = variant
 
     def _full_only(self) -> None:
         if self._view != "full":
@@ -316,8 +320,21 @@ class Page:
         return self._shelf.read(f"news:{name or ''}:{week}")
 
     def gear(self, name: str, spec: str | None, mode: str | None = None, pvp: bool | None = None) -> dict:
+        """The saved choice's advice from the set; another spec, mode or PvP
+        toggle is worked out on its first request and kept until the next
+        data version (prebuilt.Prebuilt.variant): "Working this view out"
+        until it is in."""
         self._full_only()
-        return self._shelf.read(gear_key(name, spec, *gear_choice(self._env, name, mode, pvp)))
+        mode, pvp = gear_choice(self._env, name, mode, pvp)
+        key = gear_key(name, spec, mode, pvp)
+        try:
+            return self._shelf.read(key)
+        except (prebuilt.NotBuilt, prebuilt.Rebuilding):
+            # In no set: never made by a build (a choice just saved is, by
+            # the next one; this request doesn't wait minutes for it).
+            if self._variant is None or self._shelf.held(key) is not None or not self.known(name):
+                raise
+            return self._variant(key, name, spec, mode, pvp)
 
     def timeline(self, name: str) -> dict:
         if self._view == "full":
@@ -533,6 +550,9 @@ class App:
         if self.mcp:
             self.mcp.ctx.prepared = self.read_mcp
         self.prebuilt = prebuilt.Prebuilt(self)
+        # The level slider's finished levels, kept across builds and restarts (wowstats.frozen).
+        fp = self.prebuilt.path()
+        self.frozen = frozen.Frozen(fp.with_name(fp.name.replace("answers-", "frozen-", 1)) if fp else None)
         # Every item's price history (wowstats.pricehistory): read after a build when a new scan came in.
         self.price_history = pricehistory.Store()
         if self.analysis_env.get("ANALYSIS_STATE_DIR"):
@@ -564,7 +584,21 @@ class App:
         if not self.prebuilt.watched:
             return self
         shelf = prebuilt.Shelf(self.prebuilt, keep_while_rebuilding=True)
-        return Page(shelf, self.view, self.env, self.hidden(), bool(self.render_from))
+        return Page(shelf, self.view, self.env, self.hidden(), bool(self.render_from), self.gear_variant)
+
+    def gear_variant(self, key: str, name: str, spec: str | None, mode: str, pvp: bool) -> dict:
+        """A gear choice the set doesn't hold, worked out off the request
+        (prebuilt.Prebuilt.variant) the way the build works its answers
+        out: the same route method, its inputs recorded."""
+        def work():
+            self._building.answers, self._building.deps = {}, {}
+            try:
+                self.gear(name, spec, mode, pvp)
+                return self._building.answers[key], self._building.deps.get(key) or {}
+            finally:
+                self._building.answers = self._building.deps = None
+
+        return self.prebuilt.variant(key, work)
 
     # ------------------------------------------------------------ cache
 
@@ -583,7 +617,7 @@ class App:
                 # What it reads goes with it (wowstats.answerdeps): only a
                 # change to one of those makes it stale.
                 gen = self.generation()
-                with answerdeps.capturing() as got:
+                with answerdeps.capturing() as got, prebuilt.timed(key):
                     value = {**fn(), "generated_at": iso(datetime.now(UTC))}
                 if not any(t.startswith("ev:") for t in got):
                     # No read of the events recorded (a store that answers by
@@ -881,8 +915,43 @@ class App:
         return public_timeline(name, d)
 
     def snapshot(self, name: str, level: int) -> dict:
-        d = self.cached(f"snapshot:{name}:{level}", lambda: self.views.snapshot(name, level))
+        d = self.cached(f"snapshot:{name}:{level}", lambda: self._snapshot(name, level))
         return d if self.view == "full" else redact.public("snapshot", d)
+
+    def frozen_key(self, name: str, level: int) -> str | None:
+        """A finished level's key in the kept snapshots (wowstats.frozen), None for the level in play."""
+        span = self.views.finished_span(name, level)
+        if span is None:
+            return None
+        return frozen.key_of(self.prebuilt.version(), self.facts_mark(), span[:2], span[2])
+
+    def is_frozen(self, name: str, level: int) -> bool:
+        key = self.frozen_key(name, level)
+        return key is not None and self.frozen.get(name, level, key, count=False) is not None
+
+    def _snapshot(self, name: str, level: int) -> dict:
+        """Views.snapshot, a finished level's once (wowstats.frozen): kept
+        while nothing up to its last second moved."""
+        key = self.frozen_key(name, level)
+        if key is not None:
+            got = self.frozen.get(name, level, key)
+            if got is not None:
+                _, wins, _, _, _ = self.views.snapshot_inputs(name)
+                return {**got, "levels": sorted(wins)}
+        d = self.views.snapshot(name, level)
+        if key is not None and d.get("available"):
+            self.frozen.put(name, level, key, d)
+        return d
+
+    def facts_mark(self) -> str:
+        """The person's item facts and suffix tables, as data_mark says them."""
+        f = self.item_facts.facts()
+        facts = f"{len(f.items)}:{len(f.budget)}:{sum(int(v.get('h') or 0) for v in f.items.values())}"
+        from wowstats import itemsuffix
+
+        if suffix_build := itemsuffix.mark(self.env):
+            facts += f":suffixes-{suffix_build}"
+        return facts
 
     def talents(self, name: str) -> dict:
         """/api/talents: the talent history as the set keeps it (talents:<name>,
@@ -1194,12 +1263,7 @@ class App:
             # Battle.net's reads, and vm-wow answering again moves the mark.
             fp = before[2] if before else ""
             fp = fp if fp.endswith(":down") else fp + ":down"
-        f = self.item_facts.facts()
-        facts = f"{len(f.items)}:{len(f.budget)}:{sum(int(v.get('h') or 0) for v in f.items.values())}"
-        from wowstats import itemsuffix
-
-        if suffix_build := itemsuffix.mark(self.env):
-            facts += f":suffixes-{suffix_build}"
+        facts = self.facts_mark()
         # The day too: what is coming up (news) and the other dated parts
         # are worked out again each day, whatever the data does.
         return *events, fp, facts, datetime.now(UTC).date().isoformat()
@@ -1422,7 +1486,7 @@ class App:
         timelines = {}
         for name in names:  # the level snapshots' gear advice to the worker processes, first (views.prefetch_bis)
             try:
-                self.views.prefetch_bis(name)
+                self.views.prefetch_bis(name, skip=lambda lv, name=name: self.is_frozen(name, lv))
             except Exception as e:  # noqa: BLE001 - worked out in the build thread then
                 prebuilt.log(f"prefetch_bis: {e!r}")
         for name in names:  # each character's first tab
@@ -1442,7 +1506,6 @@ class App:
             record.stage = "first tab"  # every character's (/healthz answers_stage)
         for tool, char in mcp:
             ask(self.mcp_answer, tool, char)
-        specs: dict = {}
         for name in names:  # the other tabs, with the saved gear choice
             if full:
                 # The analysis' facts first: a run waits for them, a tab doesn't.
@@ -1450,9 +1513,9 @@ class App:
                     ask(self.facts, name)
                 for fn in (self.dungeons, self.loot, self.people, self.meta):
                     ask(fn, name)
-                g = ask(self.gear, name, None) or {}
-                specs[name] = [None] + [sp["key"] for sp in ((g.get("spec") or {}).get("choices") or [])
-                                        if isinstance(sp, dict) and SPEC_RE.match(str(sp.get("key") or ""))]
+                # The saved choice only: another spec, mode or PvP toggle is
+                # worked out when the page first asks for it (Page.gear, #752).
+                ask(self.gear, name, None)
                 if self.model3d is not None:
                     ask(self.model3d_answer, name)
             else:
@@ -1460,21 +1523,8 @@ class App:
                     ask(self.standing_advice, name, pvp)
         if record is not None:
             record.stage = "default choices"  # every tab as it opens, saved choices: the variants next
-        if full:
-            modes = sorted(set(gearmod.MODE_NAMES.values()))
-            for name in names:  # the gear variants' advice to the worker processes (views.prefetch_advice)
-                try:
-                    self.views.prefetch_advice(name, [(spec, mode, pvp) for spec in specs.get(name) or [None]
-                                                      for mode in modes for pvp in (False, True)])
-                except Exception as e:  # noqa: BLE001 - worked out in the build thread then
-                    prebuilt.log(f"prefetch_advice: {e!r}")
         for name in names:  # every other choice the page offers
             if full:
-                # Every spec, mode and PvP choice the gear page can pick.
-                for spec in specs.get(name) or [None]:
-                    for mode in sorted(set(gearmod.MODE_NAMES.values())):
-                        for pvp in (False, True):
-                            ask(self.gear, name, spec, mode, pvp)
                 # Each earlier week the digest offers a click to.
                 for who in (None, name):
                     for w in (ask(self.news, who) or {}).get("weeks") or []:

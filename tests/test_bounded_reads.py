@@ -248,6 +248,29 @@ def test_a_full_answer_is_read_again_in_pages_not_halves():
     assert len(calls) == 3 and calls[1][0].endswith("| stats by (_time:1h) count() as n")
 
 
+def test_a_full_stats_answer_is_read_again_in_pages_of_its_events_not_halves():
+    """The house's prices: a group per item and day, more groups than a page,
+    the scans all in the last days. Halving read those days again at every
+    depth (#752); pages of at most `limit` events never fill."""
+    now = datetime.now(UTC)
+    rows = [{"_time": stores.iso_us(now - timedelta(days=d % 20, minutes=i % 50)), "item_key": str(i % 3000),
+             "scan_day": str(d % 20), "price": str(i)} for i, d in enumerate(range(9000))]
+    q = "* | stats by (item_key, scan_day) min(price) as lo, count() as n"
+    read = []
+
+    def fetch(q, a, z, n):
+        got = [r for r in rows if a <= parse_t(r["_time"]) <= z]
+        read.append(len(got))
+        return logsql.parse(q).run(got)[:n]
+
+    got = stores.merge_rows(paged_read(fetch, q, HISTORY_START, now, 1000), ("item_key", "scan_day"),
+                            {"lo": "min", "n": "sum"})
+    want = logsql.parse(q).run(rows)
+    key = lambda r: (r["item_key"], r["scan_day"])  # noqa: E731
+    assert sorted(got, key=key) == sorted(want, key=key)
+    assert sum(read) <= 3 * len(rows)  # the full answer, the hourly count, the pages: each event read 3 times
+
+
 @pytest.mark.parametrize(("query", "want"), [
     # an inclusive end covers its whole second, as in VictoriaLogs v1.54
     ("_time:[2026-11-12T10:13:50Z, 2026-11-12T10:13:54Z] | fields src", [{"src": "b"}, {"src": "c"}]),

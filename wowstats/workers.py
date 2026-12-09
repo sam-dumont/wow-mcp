@@ -94,19 +94,6 @@ def taken(fut):
         return False, None
 
 
-def advise(sheet: dict, kw: dict, roots: list[str]) -> tuple[dict, dict]:
-    """gear.advise(reference, sheet, **kw) in a worker, with what it read
-    under `roots`. A GearError is raised to the caller as is."""
-    from wowstats import answerdeps
-    from wowstats import gear as gearmod
-
-    for r in roots:
-        answerdeps.add_root(r)
-    with answerdeps.capturing() as deps:
-        a = gearmod.advise(gearmod.reference(), sheet, **kw)
-    return a, dict(deps)
-
-
 def bis_at(sheet: dict, level: int, weights: str | None, roots: list[str]) -> tuple[str, dict | None, dict]:
     """Views._bis_at's advice in a worker: ("ok", the answer's part) or
     ("none", None) where it gives none, with what it read under `roots`

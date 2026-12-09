@@ -1465,7 +1465,13 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
                ctx.default_char, ahshared.latest_scan(own, loc, start, end))
 
         def whole():
-            c, h, r = _price_house(ctx, args, own, ahshared.scans(own, loc, agg, ops, start, end))
+            if end is None and not history:
+                # The price list's read, shared inside a build (ahshared.build_scope).
+                rows = ahshared.as_columns(ahshared.price_rows(own, loc, start=start), (
+                    "price_copper", "price_high_copper", "item_name", "item_id", "t"))
+            else:
+                rows = ahshared.scans(own, loc, agg, ops, start, end)
+            c, h, r = _price_house(ctx, args, own, rows)
             return c, h, bool(r), _price_items(r)
 
         char, house, has_scans, out = ahshared.cached(key, whole)
@@ -2262,18 +2268,34 @@ def current_talents(ctx: Ctx, char: str, cls) -> tuple[dict | None, str | None]:
 
 
 def _overview(ctx: Ctx, args: dict) -> tuple[str, dict]:
+    """The character's Overview, once for next_moves and sanity_check: each
+    worked the whole Overview out again (the page's data, gear, deaths, the
+    Dungeons panel), 20 to 30 s each on a real account's first call (#752).
+    Kept like the missing list (_cached: a minute, never past an upload or a
+    moved input), with the events it read replayed (as_of)."""
+    from wowstats import eventcache
     from wowstats.plan import dungeonview
 
     from .plantools import _inputs
 
     char = resolve_char(ctx, args)
-    v = _views(ctx)
-    v.chars()  # the character's aliases (Name-Realm and Name Realm are one)
-    try:
-        panel = dungeonview.build(_inputs(ctx, args))
-    except LookupError:
-        panel = {}
-    return char, v.overview(char, dungeon_panel=panel)
+
+    def overview():
+        v = _views(ctx)
+        v.chars()  # the character's aliases (Name-Realm and Name Realm are one)
+        try:
+            panel = dungeonview.build(_inputs(ctx, args))
+        except LookupError:
+            panel = {}
+        return v.overview(char, dungeon_panel=panel)
+
+    def work():
+        return eventcache.computed(overview)
+
+    key = ("overview", *_store_key(ctx), char, bnet_vm_url(ctx), json.dumps(args, sort_keys=True, default=str))
+    ov, seen = _cached(ctx, key, work)
+    eventcache.replay(seen)
+    return char, copy.deepcopy(ov)
 
 
 def _cited(cs: list[dict]) -> list[dict]:
