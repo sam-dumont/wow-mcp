@@ -2703,7 +2703,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
            spec: str | None = None, limit: int = 25, weights: str | None = None, every: bool = False,
            held: dict | None = None, market: dict | None = None, mode: str | None = None,
            pvp: bool = False, log=None, route: dict | None = None, fights: dict | None = None,
-           bank: bool = False, craft_until: int | None = None) -> dict:
+           bank: bool = False, craft_until: int | None = None, writ_turnins: dict | None = None) -> dict:
     """The gear advice for one character.
 
     sheet: the newest wow-gear event (items, class, race, faction, spec,
@@ -2726,7 +2726,8 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
     craft is also looked at up to this level (past SOON_LEVELS), for the
     professions view's target skill: such an item (`late`, its `level` the one
     to wear it) is only in `upgrades_all`, never a slot's pick or the capped
-    list (Blackfury, Blacksmithing 300, left out at 53, 2026-12-08)."""
+    list (Blackfury, Blacksmithing 300, left out at 53, 2026-12-08). writ_turnins: Views.writ_turnins, the
+    writs handed in since the one-time rule (crafting.crafter_of)."""
     cx = _context(ref, sheet, level, zone, done, spec, weights, mode, pvp, log, route, fights, bank)
     cls, level, key, how, w, scoring = cx.cls, cx.level, cx.key, cx.how, cx.w, cx.scoring
     dual, min_upgrade, who, worn = cx.dual, MIN_UPGRADE, cx.who, cx.worn
@@ -2744,8 +2745,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
     # What each craft takes, priced (wowstats.crafting): the recipe, the
     # skill-up on Polestar's route, the mats against the bags and bank, the
     # auction house the other way. Once per recipe and item.
-    crafter = crafting.who_from(sheet, held, market)
-    crafter.quests_done, crafter.level = who.done, level  # one-time writs and their chain (wowstats.favor)
+    crafter = crafting.crafter_of(sheet, held, market, done=who.done, writ_turnins=writ_turnins, level=level)
     sources = ref.data.get("sources") or {}
     personal = {i: c for i, c in crafting.gear_sources(crafter).items() if i not in sources and ref.item(i)}
     if personal:

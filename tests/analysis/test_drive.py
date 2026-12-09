@@ -68,7 +68,11 @@ def test_the_tools_drive_a_run(env):
     assert pr["kb_calls"] == 1
     # A run's tools name the character every time: no silent default.
     with pytest.raises(tools.ToolError, match="char is required"):
-        call("play_sql", {"query": "SELECT 1"}, char=None)
+        call("play_sql", {"query": "SELECT 1", "run": pr["id"]}, char=None)
+    # An ad-hoc question (no run, no lane) defaults the character like every other tool (9 Dec eval: three
+    # refused calls).
+    assert call("play_sql", {"query": "SELECT 1 AS one"}, char=None)["rows"] == 1
+    assert call("query_metric", {"metrics": ["deaths"]}, char=None)["rows"]
     old = call("analysis_submit", {"pass": "survey", "answer": {"questions": ["Only one?"]}})
     assert not old["accepted"] and old["why"] == "the run is at lanes, not survey"
     # The kept analysis is the character's own.

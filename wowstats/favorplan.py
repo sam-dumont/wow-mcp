@@ -348,7 +348,10 @@ def plan(upgrades: list[dict], who: crafting.Who) -> dict | None:
     need_rep = max(0, (milestones[-1]["rep_at"] or 0) - have) if milestones else 0
     rules = favor.rules()
     first = rules.get("first_crate") or {}
-    first_done = have >= (first.get("rep") or 0) and have > 0
+    # The Shipping Label handed in is the first crate's (favor.first_crate_done); without quest data, a standing
+    # past its reputation.
+    label = favor.first_crate_done(who)
+    first_done = label if label is not None else have >= (first.get("rep") or 0) and have > 0
     first_rep = 0 if first_done else min(need_rep, first.get("rep") or 0)
     first_favor = 0 if first_done else (first.get("favor") or 0)
     writs = _writs(need_rep - first_rep, who, c["id"])
@@ -409,7 +412,8 @@ def plan(upgrades: list[dict], who: crafting.Who) -> dict | None:
                               if own is not None else "Favor held isn't recorded: counted from 0"),
            "crate_note": crate_note(),
            "first_crate": {"rep": first_rep, "favor": first_favor, "done": first_done, "fill": first_fill,
-                           **({"why_done": "your standing is past it"} if first_done else {})},
+                           **({"why_done": "Shipping Label handed in" if label else "your standing is past it"}
+                              if first_done else {})},
            "writs": writs, "if_honored": if_honored, "held_crates": held_used,
            "routes": {"gold": {"copper": buy["copper"] + first_copper, "crates": buy["crates"], "favor": buy["favor"],
                                "fills": buy["fills"], "short_favor": buy["short_favor"],

@@ -107,3 +107,24 @@ def test_gear_says_an_item_the_character_just_sold():
     assert out["sold_recently"]["items"][0]["item_id"] == 9999001
     named = T.mark_sold({"char": CHAR, "options": [{"item": "Robes of Insight", "item_id": 9999002}]}, sold)
     assert "39g 43s" in named["options"][0]["you_sold"]
+
+
+def test_a_creature_seen_but_never_hitting_is_no_attacker_in_any_tool():
+    """The eval of 2026-12-09: deaths said 3 attackers and sanity_check 4 for one death, because sanity_check (and
+    the layer's death_attackers) took the larger of the Recorder's hostiles seen in 15 s and the combat log's
+    hitters. One rule (insights.death_attackers): the combat log's count when it has the fight."""
+    mobs = [creature(4802, 1000, level=40, damage_to_me=45), creature(4803, 1000, level=40, damage_to_me=45),
+            creature(4805, 1000, level=40, damage_to_me=0)]
+    last = {"kind": "creature", "npc": 4802, "name": "Fixture 4802"}
+    seen = [rec(110 + i, "unit", 10 + i, npc_id=n, level=40, reaction="h") for i, n in enumerate((4802, 4803, 4805,
+                                                                                                    4806))]
+    death = rec(117, "death", 100, zone="Darkshore")
+    rows = [rec(0, "session", 0, level=40, zone="Darkshore"),
+            fight(100, mobs, deaths=[{"s": 15, "last": last, "taken": [{**last, "damage": 45}]}]), *seen, death]
+    ask = pages.asker(CHAR, copies.build(rows, CHAR))
+    ds = insights.deaths(lambda query: [death] if "kind:=death" in query else seen, "", ask)
+    assert [d["attackers"] for d in ds] == [2]  # sanity_check's read: the log's two hitters, not the four seen
+    by = ask(metrics=["deaths"], group_by=["attackers"], where=[{"dimension": "kind", "op": "=", "value": "death"}])
+    assert [r["attackers"] for r in by] == [2]  # the layer's deaths by attackers: the same count
+    # No combat log for the death: the Recorder's hostiles seen are all there is.
+    assert insights.death_attackers(4, None) == 4 and insights.death_attackers(4, {"attackers": 2}) == 2

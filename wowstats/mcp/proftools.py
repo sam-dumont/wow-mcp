@@ -332,11 +332,8 @@ def who_for(ctx: T.Ctx, char: str) -> tuple[dict, crafting.Who | None, dict | No
     g = T._gear_inputs(ctx, char)
     if g["early"]:
         return g, None, None
-    who = crafting.who_from(g["sheet"], g["held"], g["market"])
-    who.quests_done = set(g["done"]) if g.get("done") is not None else None
-    if who.quests_done is not None:
-        who.writ_turnins = T._views(ctx).writ_turnins(char)
-    who.level = g.get("level")
+    who = crafting.crafter_of(g["sheet"], g["held"], g["market"], done=g.get("done"),
+                              writ_turnins=g.get("writ_turnins"), level=g.get("level"))
     rate = _gold_rate(ctx, char)
     who.gold_per_hour = rate["copper_per_hour"] if rate else None
     _flights(ctx, char, who)

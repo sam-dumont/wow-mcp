@@ -47,6 +47,17 @@ def _run_char(ctx: T.Ctx, args: dict) -> str:
     return _char(ctx, args)
 
 
+def _query_char(ctx: T.Ctx, args: dict) -> str:
+    """query_metric's and play_sql's character: a call inside a run (`run` or `lane` named, or the server's lane
+    runner) names it (_run_char); an ad-hoc question defaults it like every other tool (resolve_char). The
+    refusal outside a run cost the 9 Dec eval three failed calls."""
+    from wowstats.analysis import drive
+
+    if _run_id(args) or str(args.get("lane") or "").strip() or drive.LANE.get():
+        return _run_char(ctx, args)
+    return _char(ctx, args)
+
+
 def t_analyse(ctx: T.Ctx, args: dict) -> dict:
     from wowstats.analysis import drive, routing
 
@@ -134,7 +145,7 @@ def t_play_sql(ctx: T.Ctx, args: dict) -> dict:
     q = str(args.get("query") or "")
     if not q.strip():
         raise T.ToolError("query is required")
-    char, page = _run_char(ctx, args), int(args.get("page") or 1)
+    char, page = _query_char(ctx, args), int(args.get("page") or 1)
     with drive.lane_scope(args.get("lane")):
         out = drive.sql(_env(ctx), char, q, page, int(args.get("page_size") or 40), ctx.store, run_id=_run_id(args))
     if page == 1 and "error" not in out:  # once per query, not on every page
@@ -259,7 +270,7 @@ def t_query_metric(ctx: T.Ctx, args: dict) -> dict:
     q = {k: _obj(args[k]) if k in ("where",) else args[k] for k in
          ("metrics", "group_by", "where", "grain", "since", "until", "order_by", "limit") if k in args}
     with drive.lane_scope(args.get("lane")):
-        out = drive.metric(_env(ctx), _run_char(ctx, args), q, ctx.store, run_id=_run_id(args))
+        out = drive.metric(_env(ctx), _query_char(ctx, args), q, ctx.store, run_id=_run_id(args))
     if out.get("refused") == "lane":
         return {"error": out["error"]}
     if "error" in out:  # an unknown metric, a bad filter: the call failed, so it says so (isError)

@@ -178,3 +178,34 @@ def test_writs_tools_and_cooldown_inputs_are_never_sold():
     assert felcloth not in holdings._cooldown_inputs(dataclasses.replace(low, known={}))
     # The inventory reads the prices of the held items and of what their cooldown crafts make.
     assert holdings.cooldown_outputs([writ, felcloth]) == {mooncloth}
+
+
+def test_an_unlearned_recipe_of_a_profession_held_is_kept_to_learn():
+    """The eval of 2026-12-09: Pattern: Runecloth Shoulders (Tailoring 260) held at Tailoring 236 was in `sell`
+    ("used by no profession of yours"). A recipe item of the character's profession it doesn't know, while the
+    recipe still gives skill, is kept with the rank to learn it at; known or another profession's: sold."""
+    pattern, spell = 14504, 18449
+    held = gear.newest_bags([_ev("2026-12-09T05:00:00Z", bags=[pattern], bags_n=[[pattern, 1]])])
+    cards = {pattern: {"sell": 1500, "q": 2}}.get
+    prices = {pattern: {"median_copper": 40000, "listed": 3}}
+
+    def line(**kw):
+        who = crafting.Who(auction_faction="Alliance", prices=prices, **kw)
+        return holdings.held_value(held, who, cards)["lines"][0]
+
+    kept = line(ranks={TAILORING: 236}, known={TAILORING: set()})
+    assert kept["group"] == "keep" and kept["why"].endswith("learn it at Tailoring 260 (you are 236)")
+    assert line(ranks={TAILORING: 265})["why"].endswith("learn it now")
+    for kw in ({"ranks": {TAILORING: 270}, "known": {TAILORING: {spell}}}, {"ranks": {holdings.ENCHANTING: 225}}):
+        assert line(**kw)["group"] == "sell", kw
+
+
+def test_each_item_shows_the_house_and_a_vendor_price_side_by_side():
+    """The eval of 2026-12-09: "sell at the AH or to a vendor?" got one price per item. Both per unit where both
+    exist, whichever the line is valued at."""
+    v = holdings.held_value(HELD, _who(), CARDS.get)
+    by = {x["item_id"]: x for x in v["lines"]}
+    assert (by[SILK]["ah_unit_copper"], by[SILK]["vendor_unit_copper"]) == (950, 37)
+    assert "ah_unit_copper" not in by[LINEN]  # no house price: the vendor's alone
+    out = tools.inventory_answer(HELD, "silk", now=datetime(2026, 11, 21, tzinfo=UTC), valued=v)
+    assert out["items"][0]["unit_prices"] == {"ah": "9s 50c", "vendor": "0s 37c", "better": "ah"}
