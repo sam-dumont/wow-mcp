@@ -2351,12 +2351,25 @@ def t_play_analysis(ctx: Ctx, args: dict) -> dict:
     from wowstats.analysis import routeadvice
 
     a = analysis.answer({k: v for k, v in ctx.environ().items() if k.startswith("ANALYSIS_")}, char, "full",
-                        route_for=lambda state: routeadvice.live(ctx.store, char, state))
+                        route_for=lambda state: routeadvice.live(ctx.store, char, state),
+                        professions=professions_now(ctx, char))
     a.pop("runs", None)
     if a.get("last_analysis"):
         a["age"] = analysis_age(ctx, char)
     a["analysis_status"] = analysis_status(ctx, char)
     return a
+
+
+def professions_now(ctx: Ctx, char: str) -> dict | None:
+    """profession -> (rank, cap) on the newest sheet (the layer's profession_rank and profession_max_rank, as the
+    analysis' gold.professions fact reads them); None when it can't be read: a kept finding is then served as
+    it was."""
+    try:
+        rows = layer_ask(ctx, char)(metrics=["profession_rank", "profession_max_rank"], group_by=["profession"])
+    except Exception:  # noqa: BLE001 - the findings matter more than their recheck
+        return None
+    return {r["profession"]: (r.get("profession_rank"), r.get("profession_max_rank")) for r in rows
+            if r.get("profession")} or None
 
 
 def analysis_age(ctx: Ctx, char: str) -> dict | None:
