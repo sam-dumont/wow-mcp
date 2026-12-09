@@ -66,7 +66,7 @@ from pydantic import PrivateAttr  # noqa: E402
 
 from wowstats import __version__  # noqa: E402
 
-from . import consent, prompts, reminder, skilltools, tasks, tools, wowhead  # noqa: E402
+from . import consent, prompts, reminder, skilltools, tasks, tools  # noqa: E402
 
 log = logging.getLogger("wowstats.mcp")
 
@@ -451,7 +451,6 @@ class WowTool(Tool):
             return (ToolResult(content=[TextContent(type="text", text=f"{self.name} failed inside the server; see "
                                                                       "its log")], is_error=True), "error",
                     type(e).__name__)
-        out = wowhead.annotate(out)
         if notice and isinstance(out, dict):  # once in a while: the refresh nudge (reminder.py)
             out = {**out, "notice": notice}
         text = json.dumps(out, ensure_ascii=False, separators=(",", ":"))

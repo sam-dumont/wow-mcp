@@ -87,7 +87,11 @@ def test_gear_says_an_item_the_character_just_sold():
     rows = [rec(0, "session", 0, level=51),
             {"_time": t, "char": CHAR, "feed": "wow-gold", "kind": "auction", "source_id": "auction:1",
              "outcome": "sale", "item_id": "9999001", "item_name": "Robe of Fixtures", "qty": "1",
-             "price_copper": "394300", "cut_copper": "19715", "deposit_copper": "0"}]
+             "price_copper": "394300", "cut_copper": "19715", "deposit_copper": "0"},
+            # As the real ledger mails it: the name, no id.
+            {"_time": t, "char": CHAR, "feed": "wow-gold", "kind": "auction", "source_id": "auction:2",
+             "outcome": "sale", "item_name": "Robes of Insight", "qty": "1",
+             "price_copper": "394300", "cut_copper": "19715", "deposit_copper": "7539"}]
     cp = copies.build(rows, CHAR)
     m = T.Metrics(cp.layer, cp.ro, cp)
     import pytest
@@ -101,3 +105,5 @@ def test_gear_says_an_item_the_character_just_sold():
     assert out["slots"][0]["bis"]["you_sold"].startswith("you sold it on ") and "39g 43s" in \
         out["slots"][0]["bis"]["you_sold"]
     assert out["sold_recently"]["items"][0]["item_id"] == 9999001
+    named = T.mark_sold({"char": CHAR, "options": [{"item": "Robes of Insight", "item_id": 9999002}]}, sold)
+    assert "39g 43s" in named["options"][0]["you_sold"]

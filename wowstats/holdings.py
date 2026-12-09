@@ -104,7 +104,10 @@ def _cooldown_inputs(who: crafting.Who) -> dict[int, dict]:
     for spell, r in (crafting.reference().get("recipes") or {}).items():
         if (r.get("cd") or 0) < COOLDOWN_MS or not r.get("i") or len(r.get("r") or ()) != 1:
             continue
-        if r.get("p") not in who.ranks or (who.ranks[r["p"]] or 0) < r["y"] or who.knows(r["p"], int(spell)) is False:
+        # A recipe read as known counts at any rank (Forever: Mooncloth is made at Tailoring 236, the reference's
+        # 270 is a skill-up colour); without the list, the profession at the recipe's rank.
+        known = who.knows(r["p"], int(spell)) if r.get("p") in who.ranks else False
+        if known is False or (known is not True and (who.ranks[r["p"]] or 0) < r["y"]):
             continue
         (iid, need), = r["r"]
         sale = crafting.sale_value(int(r["i"]), who)

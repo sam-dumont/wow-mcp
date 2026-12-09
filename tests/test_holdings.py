@@ -1,9 +1,9 @@
-
 """What the bags and bank are worth (wowstats.holdings): each stack at the
 house's median after its cut, else what a vendor pays, grouped as sell,
 material, upgrade or keep; the mount goal's 'sell what you hold', the
 professions' held inputs and the inventory tool's values. Made-up stacks."""
 
+import dataclasses
 import json
 from datetime import UTC, datetime
 
@@ -170,3 +170,9 @@ def test_writs_tools_and_cooldown_inputs_are_never_sold():
     # house's 5,985.
     assert fel["copper"] == 10 * 283800 + 5985 and "Mooncloth" in fel["cooldown"]["say"]
     assert holdings.sell_option(v) is None and v["copper"]["sell"] == 0
+    # The real character makes Mooncloth at Tailoring 236 (its cooldown read from Altoholic), under the
+    # reference's 270: a recipe read as known counts at any rank; not known at that rank, it doesn't.
+    low = dataclasses.replace(who, ranks={TAILORING: 236, holdings.ENCHANTING: 225}, known={TAILORING: {18560}})
+    assert holdings._cooldown_inputs(low)[felcloth]["craft"] == "Mooncloth"
+    assert felcloth not in holdings._cooldown_inputs(dataclasses.replace(low, known={TAILORING: {1}}))
+    assert felcloth not in holdings._cooldown_inputs(dataclasses.replace(low, known={}))

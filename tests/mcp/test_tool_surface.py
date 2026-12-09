@@ -12,7 +12,7 @@ import pytest
 from tests.mcp import fakes, inmem
 from tests.mcp.test_annotations import lab  # noqa: F401 - the fixture
 from wowstats.analysis import auto, semantic
-from wowstats.mcp import analysistools, server, tools
+from wowstats.mcp import analysistools, server, tools, wowhead
 from wowstats.mcp.store import Store
 
 CHAR = fakes.CHAR
@@ -77,7 +77,7 @@ def test_upgrades_and_how_to_get_each_is_one_call(lab):  # noqa: F811
         assert s["worn_standing"] == by[s["slot"]]["worn_standing"]
         if by[s["slot"]].get("detail") != "compact":  # a compact row past the limit names no BiS
             assert (s.get("bis") or {}).get("item_id") == (by[s["slot"]].get("bis") or {}).get("item_id")
-    assert "buy_now" in g and size({k: v for k, v in g.items() if k in plantools_keys(g)}) <= tools.KB_CHARS
+    assert "buy_now" in g and size({k: v for k, v in g.items() if k in plantools_keys(g)}) <= tools.ANSWER_CHARS
     cut = max(g["slots"], key=lambda s: s.get("options_left_out", 0))
     one = tools.call(ctx, "gear", {"char": CHAR, "options": True, "slot": cut["slot"]})
     assert [s["slot"] for s in one["slots"]] == [cut["slot"]]
@@ -100,7 +100,8 @@ def test_upgrades_and_how_to_get_each_is_one_call(lab):  # noqa: F811
 # The gear answer's own part (the footnotes every advice tool carries left out: state, rules_in_force,
 # official_changes, coverage, missing, as_of) at the default limit: 67 KB before the slots past the limit
 # went compact and an item's whole record came once (27 KB on the fixture, 2026-12-08).
-GEAR_OWN_CHARS = 30_000
+# Since 2026-12-09 with the Wowhead links in, as the client gets them (they were added after this was measured).
+GEAR_OWN_CHARS = 31_000
 FOOTNOTES = ("state", "rules_in_force", "official_changes", "coverage", "missing", "as_of")
 
 
@@ -113,7 +114,7 @@ def test_gear_lists_the_limit_in_full_and_the_other_slots_in_a_line(lab):  # noq
         if s.get("detail") == "compact":
             assert "worn_fit" in s  # an off-spec worn item is said on every slot (eval off_spec_weapon)
         if s.get("detail") == "compact" and s.get("best_now"):
-            assert set(s["best_now"]) <= set(tools.SLIM_ITEM)
+            assert set(s["best_now"]) <= {*tools.SLIM_ITEM, "wowhead"}
             assert s["best_now"]["line"]
     listed = {u["item_id"] for u in g["next_upgrades"]}
     for s in full:  # an item next_upgrades holds whole is named here, never repeated
@@ -250,6 +251,9 @@ def test_every_answer_stays_under_the_cap_and_the_full_state_rides_on_the_summar
     sizes = {}
     for name, args in BIG_TOOLS:
         out = tools.call(ctx, name, {"char": CHAR, **args}) if name != "list_metrics" else tools.call(ctx, name, {})
+        # Measured as the client gets it: the links are in (the local check of 2026-12-09 found gear and
+        # professions 2-3k over the cap, the links added after the cut).
+        assert wowhead.annotate(out) == out, name
         sizes[name] = size(out)
         if name != "character_summary" and isinstance(out.get("state"), dict):
             assert out["state"] == tools.STATE_POINTER, name
