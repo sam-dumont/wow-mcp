@@ -459,10 +459,14 @@ files of that last build stay on disk until the publisher runs again.
   characters or more). Before each pass's builds and every minute between
   passes it asks each pod which build is live and sends its stored build
   again to a pod that has none, without rebuilding: a restarted static pod
-  is empty for a minute at most. Probe the static pod's readiness on
-  `/readyz`. Give the publisher's `PUBLISH_DIR` a persistent volume: on an
-  `emptyDir` a node reboot loses the stored build too, and the site stays
-  empty until a full build finishes. A shared RWX volume would work as well; a
+  is empty for a minute at most. A publisher with no stored build (its
+  `PUBLISH_DIR` on an `emptyDir`, restarted by a deploy) first takes the
+  live build back from a static pod still serving it (`GET
+  /bundle?download=1`) and hands that to the new pods, so a rolling deploy
+  never waits on the first build. Probe the static pod's readiness on
+  `/readyz`. Give the publisher's `PUBLISH_DIR` a persistent volume anyway:
+  when every pod restarts at once (a node reboot) nothing is left to take
+  back, and the site stays empty until a full build finishes. A shared RWX volume would work as well; a
   push needs no storage class and no node pinning.
 
 | Variable | Default | |

@@ -758,6 +758,36 @@ def test_push_reaches_every_pod(built, tmp_path, monkeypatch):
         up.server_close()
 
 
+def test_a_restarted_publisher_takes_the_live_build_back_for_a_new_pod(built, tmp_path, monkeypatch):
+    """0.16.0 rollout: publisher and static pods restart together, the
+    publisher's emptyDir holds nothing, and the new static pod sat empty for
+    the first build (903 s) while the old one served. The publisher now takes
+    the live build back from the old pod and gives it to the new one."""
+    env, _, _, cur = built
+    old, up_old = upload_server(tmp_path, "old-pod")
+    new, up_new = upload_server(tmp_path, "new-pod")
+    ports = [up_old.server_address[1], up_new.server_address[1]]
+    real = publish.socket.getaddrinfo
+    monkeypatch.setattr(publish.socket, "getaddrinfo", lambda host, port, *a, **k: (
+        [(2, 1, 6, "", ("127.0.0.1", p)) for p in ports] if host == "wow-site-upload.test." else real(host, port, *a, **k)))
+    env = {**env, "PUBLISH_PUSH_URL": "http://wow-site-upload.test.:8081",
+           "PUBLISH_PUSH_TOKEN_FILE": str(tmp_path / "token")}
+    with redirect_stdout(io.StringIO()):
+        publish.push({**env, "PUBLISH_PUSH_URL": f"http://127.0.0.1:{ports[0]}"}, cur.resolve())
+    assert old.live() == cur.resolve().name and new.live() == ""
+    fresh = tmp_path / "restarted"
+    out = io.StringIO()
+    with redirect_stdout(out):
+        publish.repush({**env, "PUBLISH_DIR": str(fresh)})
+    assert "took " + cur.resolve().name + " back" in out.getvalue()
+    assert new.live() == cur.resolve().name
+    assert sorted(files(tmp_path / "new-pod" / "current")) == sorted(files(cur))
+    assert (fresh / "current").resolve().name == cur.resolve().name and not (fresh / "state.json").exists()
+    for up in (up_old, up_new):
+        up.shutdown()
+        up.server_close()
+
+
 def test_push_keeps_the_name_for_https(monkeypatch):
     monkeypatch.setattr(publish.socket, "getaddrinfo", lambda *a, **k: pytest.fail("resolved an https name"))
     assert publish.push_targets("https://site.example/") == ["https://site.example"]
