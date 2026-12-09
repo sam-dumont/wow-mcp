@@ -50,7 +50,8 @@ guide and don't write SQL for it.
    - `favor_plan` (the Favor gear plan, also in next_moves and plan_session): give its `steps` in order as
      they are, then `gold_only` (every crate bought, its `buy` list) against `free_route` (what is held, the
      rest gathered); the standing is `writs`: a count of Craftsman's Writs and their gold, never days (each
-     writ once every 12 hours, different writs the same day), each writ at its own NPC. Name what each pick has no
+     writ a one-time quest since 2026-12-08), each writ at its own NPC; `writs.chain` (You're Hired!, Special
+     Deliveries: 3,000 and 4,000 rep, once) comes first, with its `status`. Name what each pick has no
      price for.
    - `train_next`: say its `say` as is, first when `hard` is true (the only trainer is inside a dungeon, past
      the character's level, or for the other side): Annora, Artisan Enchanting, stands inside Uldaman, so say
@@ -76,7 +77,7 @@ guide and don't write SQL for it.
    in first, at their `turn_in`), then `cheapest_set`: its `order` grouped by turn-in continent and zone and its
    `travel`; with `one_continent_set`, set it against the cheapest with its `extra_gold` and let the player pick.
    A writ with `rep_range` has no known rank: say the range. Travel is zones and continents, never a time. Each
-   writ once every 12 hours, different writs the same day, no daily cap: never days. Page `writs` with `offset`.
+   writ is a one-time quest since 2026-12-08 (`writs_done`: completed, gone); `quest_chain` first: never days. Page `writs` with `offset`.
 5. Craft or buy for several items ("these 5 items?"): one call, `items` with every name or ID, no
    `profession` needed. Each row answers one item with its mats, held counts and prices; `resolved` means
    several recipes made the name and the character's was taken (the others in `matches`). For one item

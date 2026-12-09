@@ -1031,15 +1031,18 @@ function renderFavorPlan(a) {
   }
   for (const c of p.held_crates) steps.push([`${c.count} × ${c.crate.replace('Waylaid Crate: ', '')} crate: ${fmtNum(c.count * c.per_crate)} ${c.material} (held)`, `+${c.favor} Favor`]);
   for (const f of r.gold.fills) steps.push([`Buy ${fmtNum(f.buy)} ${f.material} (${priceText(f.copper)}), ${f.count} × ${f.crate.replace('Waylaid Crate: ', '')} crate`, `+${f.favor} Favor`]);
-  // The writs (favorplan.py _writs): each specific writ once every 12 hours, different writs the same day (owner,
-  // measured in game 2026-12-08), so a count and its gold, never days. A writ's rank isn't in the data: a range.
+  // The writs (favorplan.py _writs): one-time quests since the 2026-12-08 hotfix, so a count and its gold, never
+  // days. You're Hired! and Special Deliveries (once each) come first; a writ's rank isn't in the data: a range.
   const w = p.writs;
-  if (w && w.rep && w.count != null) {
+  for (const q of (w && w.chain) || []) {
+    steps.push([`${q.quest}: ${q.asks}`, `+${fmtNum(q.rep)} rep, +${q.favor} Favor`, q.status]);
+  }
+  if (w && w.rep && w.count != null && w.writs_rep !== 0) {
     const range = (lo, hi) => (lo && lo !== hi ? `${lo}–${hi}` : String(hi));
     const hon = p.if_honored;
     const cost = w.ah ? `cheapest ${w.ah.writs} on the AH ${priceText(w.ah.copper)} (writ + item)` + (w.ah.short ? `, ${w.ah.short} more not listed` : '') : w.ah_why;
     steps.push([`${range(w.count_min, w.count)} Craftsman's Writs` + (hon ? ` · +${range(hon.extra_writs_min, hon.extra_writs)} if ${hon.item} needs Honored` : ''),
-      `+${fmtNum(w.rep)} rep → ${p.standing_needed}`,
+      `+${fmtNum(w.writs_rep ?? w.rep)} rep → ${p.standing_needed}`,
       [w.source === 'measured' ? `your measured ${w.per_writ} rep a writ` : w.rank_why, cost].filter(Boolean).join(' · '),
       w.travel_why]);
   }

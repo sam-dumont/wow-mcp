@@ -2703,6 +2703,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
     # skill-up on Polestar's route, the mats against the bags and bank, the
     # auction house the other way. Once per recipe and item.
     crafter = crafting.who_from(sheet, held, market)
+    crafter.quests_done, crafter.level = who.done, level  # one-time writs and their chain (wowstats.favor)
     sources = ref.data.get("sources") or {}
     personal = {i: c for i, c in crafting.gear_sources(crafter).items() if i not in sources and ref.item(i)}
     if personal:

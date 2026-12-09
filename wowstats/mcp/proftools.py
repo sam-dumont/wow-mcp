@@ -417,6 +417,8 @@ def who_for(ctx: T.Ctx, char: str) -> tuple[dict, crafting.Who | None, dict | No
     if g["early"]:
         return g, None, None
     who = crafting.who_from(g["sheet"], g["held"], g["market"])
+    who.quests_done = set(g["done"]) if g.get("done") is not None else None
+    who.level = g.get("level")
     rate = _gold_rate(ctx, char)
     who.gold_per_hour = rate["copper_per_hour"] if rate else None
     _flights(ctx, char, who)
@@ -621,8 +623,11 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
                     "(its label), not the trainer table.")}
 
 
-WRITS_SAY = ("Open with `model` as is, in one sentence. Then the standing: `standing.rep_to_go` to "
-             "`next_standing`. `held_writs`: writs already in the bags or quest log, each with its turn-in, hand "
+WRITS_SAY = ("Open with `model` as is, in one sentence. Then `quest_chain` first, each quest with its "
+             "`rep`, `favor`, `asks` and `status` as is (You're Hired! and Special Deliveries, once each, since "
+             "2026-12-08). Then the standing: `standing.rep_to_go` to "
+             "`next_standing`. Each writ is a one-time quest (`rule`): `writs_done` were completed and are "
+             "gone. `held_writs`: writs already in the bags or quest log, each with its turn-in, hand "
              "them in first. `cheapest_set`: the writs to buy, `order` grouped by turn-in continent and zone "
              "(`travel`); when `one_continent_set` is there, set it against the cheapest (its `extra_gold`) and "
              "let the player pick: the cheapest set may cross continents. A writ with `rep_range` has no known "

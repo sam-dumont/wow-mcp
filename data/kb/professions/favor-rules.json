@@ -1,11 +1,28 @@
 {
   "about": "Merchant's Favor, Forever's profession economy (wowstats.favor): each rule dated with its sources. Blizzard tunes it, so a patch is a change here, never in code. Read in this order, the first that has a value wins: a client table, ForeverDB's data (favor.json), the character's own measurement, then the rules here. Quotes are each source's own words, 15 at most. Derived and guide-sourced values say so in every answer.",
-  "updated": "2026-12-07",
+  "updated": "2026-12-09",
   "rules": {
     "price_tier": {
       "what": "The standing a camp offer asks, from its Merchant's Favor price (ForeverDB's price in favor.json): derived, never a guide's per-item table.",
-      "standing": {"30": "Neutral", "45": "Neutral", "60": "Friendly", "90": "Honored", "240": "Honored", "270": "Honored", "360": "Honored"},
-      "either": {"120": ["Friendly", "Honored"], "180": ["Friendly", "Honored"]},
+      "standing": {
+        "30": "Neutral",
+        "45": "Neutral",
+        "60": "Friendly",
+        "90": "Honored",
+        "240": "Honored",
+        "270": "Honored",
+        "360": "Honored"
+      },
+      "either": {
+        "120": [
+          "Friendly",
+          "Honored"
+        ],
+        "180": [
+          "Friendly",
+          "Honored"
+        ]
+      },
       "since": "2026-11-09",
       "checked": "2026-12-07",
       "agreement": {
@@ -20,8 +37,14 @@
         "360": "timesaver.gg 4/4 Honored; wow-professions.com 4/4 Honored"
       },
       "sources": [
-        {"url": "https://timesaver.gg/tools/wow-forever/merchants-favor/tailoring", "type": "guide"},
-        {"url": "https://www.wow-professions.com/forever/merchants-favor-durotar-supply-azeroth-commerce", "type": "guide"}
+        {
+          "url": "https://timesaver.gg/tools/wow-forever/merchants-favor/tailoring",
+          "type": "guide"
+        },
+        {
+          "url": "https://www.wow-professions.com/forever/merchants-favor-durotar-supply-azeroth-commerce",
+          "type": "guide"
+        }
       ]
     },
     "standing_widths": {
@@ -30,23 +53,62 @@
     },
     "favor_per_crate": {
       "what": "Merchant's Favor a filled Waylaid Crate gives, by its rank and kind: raw (Herbs, Ore, Textiles, Curiosities) or crafted (Fabrics, Ingots, Parts). Artisan: not confirmed by any source.",
-      "by_rank": {"Apprentice": {"raw": 5, "crafted": 10}, "Journeyman": {"raw": 10, "crafted": 20}, "Expert": {"raw": 15, "crafted": 30}, "Artisan": null},
-      "raw": ["Herbs", "Ore", "Textiles", "Curiosities"],
-      "crafted": ["Fabrics", "Ingots", "Parts"],
+      "by_rank": {
+        "Apprentice": {
+          "raw": 5,
+          "crafted": 10
+        },
+        "Journeyman": {
+          "raw": 10,
+          "crafted": 20
+        },
+        "Expert": {
+          "raw": 15,
+          "crafted": 30
+        },
+        "Artisan": null
+      },
+      "raw": [
+        "Herbs",
+        "Ore",
+        "Textiles",
+        "Curiosities"
+      ],
+      "crafted": [
+        "Fabrics",
+        "Ingots",
+        "Parts"
+      ],
       "checked": "2026-12-07",
       "agreement": "timesaver.gg's crate list and its guide give the same Apprentice to Expert values; conquestcapped.com the same pairs; both say Artisan isn't confirmed",
       "sources": [
-        {"url": "https://timesaver.gg/tools/wow-forever/merchants-favor/waylaid-crates", "type": "guide"},
-        {"url": "https://conquestcapped.com/guides/wow-forever/wow-forever-merchants-favor/", "type": "guide", "quote": "Nobody has confirmed it yet."}
+        {
+          "url": "https://timesaver.gg/tools/wow-forever/merchants-favor/waylaid-crates",
+          "type": "guide"
+        },
+        {
+          "url": "https://conquestcapped.com/guides/wow-forever/wow-forever-merchants-favor/",
+          "type": "guide",
+          "quote": "Nobody has confirmed it yet."
+        }
       ]
     },
     "first_crate": {
       "what": "The first crate starts a one-time quest at the camp.",
-      "rep": 2000, "favor": 50, "once": true,
+      "rep": 2000,
+      "favor": 50,
+      "once": true,
       "checked": "2026-12-07",
       "sources": [
-        {"url": "https://timesaver.gg/blog/wow-forever-waylaid-supplies-merchants-favor", "type": "guide", "quote": "Your first crate is worth a one-time 2,000 reputation and 50 Favor."},
-        {"url": "https://conquestcapped.com/guides/wow-forever/wow-forever-merchants-favor/", "type": "guide"}
+        {
+          "url": "https://timesaver.gg/blog/wow-forever-waylaid-supplies-merchants-favor",
+          "type": "guide",
+          "quote": "Your first crate is worth a one-time 2,000 reputation and 50 Favor."
+        },
+        {
+          "url": "https://conquestcapped.com/guides/wow-forever/wow-forever-merchants-favor/",
+          "type": "guide"
+        }
       ]
     },
     "rep_per_crate": {
@@ -54,27 +116,187 @@
       "rep": 0,
       "checked": "2026-12-07",
       "sources": [
-        {"url": "https://timesaver.gg/blog/wow-forever-waylaid-supplies-merchants-favor", "type": "guide", "quote": "The crates do not give reputation."},
-        {"url": "https://conquestcapped.com/guides/wow-forever/wow-forever-merchants-favor/", "type": "guide"}
+        {
+          "url": "https://timesaver.gg/blog/wow-forever-waylaid-supplies-merchants-favor",
+          "type": "guide",
+          "quote": "The crates do not give reputation."
+        },
+        {
+          "url": "https://conquestcapped.com/guides/wow-forever/wow-forever-merchants-favor/",
+          "type": "guide"
+        }
       ]
     },
     "rep_per_writ": {
-      "what": "Reputation a Craftsman's Writ gives by its rank. Each specific writ order once every 12 hours, as the game shows on the writ; different writs the same day, with no cap across them (seen in game by the owner, 2026-12-08), so the standing costs gold (the writ and its item) and travel (each writ turns in at its own NPC), not days. A writ's rank isn't in the client's or ForeverDB's data. A measured value (the character's own hand-ins) overrides the amounts.",
-      "by_rank": {"Journeyman": 75, "Expert": 125, "Artisan": 200},
-      "repeat_hours": 12,
+      "what": "Reputation a Craftsman's Writ gives by its rank, and the gold its quest pays at most. Since the 2026-12-08 hotfix each writ is a one-time completion quest: a writ the character has completed is gone for good, so the standing costs gold (the writ and its item) and travel (each writ turns in at its own NPC), counted once per writ. Expert writs need level 20 and Artisan writs level 35. A writ's rank isn't in the client's or ForeverDB's data. A measured value (the character's own hand-ins) overrides the amounts.",
+      "by_rank": {
+        "Journeyman": 175,
+        "Expert": 225,
+        "Artisan": 300
+      },
+      "gold_up_to_copper": {
+        "Journeyman": 10000,
+        "Expert": 25000,
+        "Artisan": 60000
+      },
+      "min_level": {
+        "Journeyman": null,
+        "Expert": 20,
+        "Artisan": 35
+      },
+      "once": true,
+      "repeat_hours": null,
       "daily_cap": null,
-      "checked": "2026-12-08",
+      "since": "2026-12-08",
+      "checked": "2026-12-09",
       "sources": [
-        {"url": "https://timesaver.gg/blog/wow-forever-waylaid-supplies-merchants-favor", "type": "guide", "quote": "75 (Journeyman), 125 (Expert) or 200 (Artisan) per writ, each writ once a day."},
-        {"url": "https://conquestcapped.com/guides/wow-forever/wow-forever-craftsmans-writs/", "type": "guide"}
+        {
+          "url": "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-december-8-2026/2403040/21",
+          "type": "blue post",
+          "author": "Kaivax",
+          "posted": "2026-12-09",
+          "title": "WoW: Forever Hotfixes - December 8, 2026",
+          "quote": "Craftsman's Writs are now one-time completion quests (were daily)."
+        },
+        {
+          "url": "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-december-8-2026/2403040/21",
+          "type": "blue post",
+          "author": "Kaivax",
+          "posted": "2026-12-09",
+          "title": "WoW: Forever Hotfixes - December 8, 2026",
+          "quote": "Journeyman writs now give 175 reputation (was 75) and up to 1 gold (was 50 silver)."
+        },
+        {
+          "url": "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-december-8-2026/2403040/21",
+          "type": "blue post",
+          "author": "Kaivax",
+          "posted": "2026-12-09",
+          "title": "WoW: Forever Hotfixes - December 8, 2026",
+          "note": "Expert 225 (was 125), up to 2g50s (was 1g), level 20; Artisan 300 (was 200), up to 6g (was 2g), level 35: the same post's next lines."
+        }
+      ],
+      "history": [
+        {
+          "until": "2026-12-08",
+          "what": "Reputation a Craftsman's Writ gives by its rank. Each specific writ order once every 12 hours, as the game shows on the writ; different writs the same day, with no cap across them (seen in game by the owner, 2026-12-08), so the standing costs gold (the writ and its item) and travel (each writ turns in at its own NPC), not days. A writ's rank isn't in the client's or ForeverDB's data. A measured value (the character's own hand-ins) overrides the amounts.",
+          "by_rank": {
+            "Journeyman": 75,
+            "Expert": 125,
+            "Artisan": 200
+          },
+          "gold_up_to_copper": {
+            "Journeyman": 5000,
+            "Expert": 10000,
+            "Artisan": 20000
+          },
+          "repeat_hours": 12,
+          "daily_cap": null,
+          "checked": "2026-12-08",
+          "sources": [
+            {
+              "url": "https://timesaver.gg/blog/wow-forever-waylaid-supplies-merchants-favor",
+              "type": "guide",
+              "quote": "75 (Journeyman), 125 (Expert) or 200 (Artisan) per writ, each writ once a day."
+            },
+            {
+              "url": "https://conquestcapped.com/guides/wow-forever/wow-forever-craftsmans-writs/",
+              "type": "guide"
+            }
+          ]
+        }
       ]
     },
     "delivery_receipt": {
       "what": "From Friendly, a Forged Delivery Receipt (bought with Favor) turns an empty crate into reputation.",
-      "rep": 50, "from": "Friendly", "single_source": true,
+      "rep": 50,
+      "from": "Friendly",
+      "single_source": true,
       "checked": "2026-12-07",
       "sources": [
-        {"url": "https://timesaver.gg/blog/wow-forever-waylaid-supplies-merchants-favor", "type": "guide", "quote": "turns any cheap empty crate into 50 reputation"}
+        {
+          "url": "https://timesaver.gg/blog/wow-forever-waylaid-supplies-merchants-favor",
+          "type": "guide",
+          "quote": "turns any cheap empty crate into 50 reputation"
+        }
+      ]
+    },
+    "youre_hired": {
+      "what": "One-time quest from Dokimi or Marcy Baker (the camp's): turn in 3 more stocked Waylaid Crates. Needs Shipping Label done. Gives 3,000 reputation, 25 Merchant's Favor and a Sealed Journeyman Writ.",
+      "quest": "You're Hired!",
+      "needs_quests": [
+        98247,
+        98248
+      ],
+      "needs_name": "Shipping Label",
+      "asks": {
+        "stocked_crates": 3
+      },
+      "rep": 3000,
+      "favor": 25,
+      "reward": "Sealed Journeyman Writ",
+      "once": true,
+      "givers": [
+        "Dokimi",
+        "Marcy Baker"
+      ],
+      "since": "2026-12-08",
+      "checked": "2026-12-09",
+      "sources": [
+        {
+          "url": "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-december-8-2026/2403040/21",
+          "type": "blue post",
+          "author": "Kaivax",
+          "posted": "2026-12-09",
+          "title": "WoW: Forever Hotfixes - December 8, 2026",
+          "note": "the post's Professions section: the new one-time quests from Dokimi and Marcy Baker"
+        }
+      ]
+    },
+    "special_deliveries": {
+      "what": "One-time quest after You're Hired!: fulfil 3 Craftsman's Writs. Gives 4,000 reputation, 30 Merchant's Favor and a choice of Sealed Journeyman, Expert or Artisan Writ. Writs fulfilled since the 2026-12-08 change count, even before the quest is taken.",
+      "quest": "Special Deliveries",
+      "needs_name": "You're Hired!",
+      "asks": {
+        "writs": 3
+      },
+      "rep": 4000,
+      "favor": 30,
+      "reward": "a Sealed Journeyman, Expert or Artisan Writ (choice)",
+      "once": true,
+      "retroactive_since": "2026-12-08",
+      "since": "2026-12-08",
+      "checked": "2026-12-09",
+      "sources": [
+        {
+          "url": "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-december-8-2026/2403040/21",
+          "type": "blue post",
+          "author": "Kaivax",
+          "posted": "2026-12-09",
+          "title": "WoW: Forever Hotfixes - December 8, 2026",
+          "note": "the post's Professions section: progress counts writs fulfilled after the change"
+        }
+      ]
+    },
+    "hotfix_2026_12_08_notes": {
+      "what": "The same post's other profession lines, kept with their date; none changes a number above.",
+      "notes": [
+        "Craftsman's Writs drop slightly more often than Waylaid Crates.",
+        "A writ's destination is marked on the map even without the writ in the bags.",
+        "Stocking a crate with Wool, Silk, Mageweave or Runecloth Cloth, or Golden Power Cores, gave a lower tier crate than intended: fixed.",
+        "Reputation recipes cost less to craft and give more reputation.",
+        "Some Engineering and Leatherworking recipes can be bought again; Mooncloth Boots unlock after the \"Sacred Cloth\" quest."
+      ],
+      "since": "2026-12-08",
+      "checked": "2026-12-09",
+      "sources": [
+        {
+          "url": "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-december-8-2026/2403040/21",
+          "type": "blue post",
+          "author": "Kaivax",
+          "posted": "2026-12-09",
+          "title": "WoW: Forever Hotfixes - December 8, 2026",
+          "quote": "Adjusted the distribution of Waylaid Crates and Craftsman's Writs such that writs are slightly more common than before."
+        }
       ]
     }
   }

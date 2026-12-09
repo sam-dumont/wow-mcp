@@ -457,7 +457,7 @@ def test_the_way_up_from_nothing_and_what_favor_costs_in_gold_come_from_the_rule
     p = favor.path(w, ACA, favor.check(w.reps, ACA, "Friendly"))
     assert ("Friendly (3,000 rep to go): your first Waylaid Crate once for 2,000 rep, if not handed in yet "
             "(Waylaid Crate: Apprentice Textiles: you hold enough); then 1,000 rep from Craftsman's Writs: "
-            "5 Artisan (200) or 8 Expert (125) or 14 Journeyman (75), each writ every 12 hours, different writs the same day"
+            "4 Artisan (300) or 5 Expert (225) or 6 Journeyman (175), each writ once (one-time quests since 2026-12-08)"
             ) in p["text"]
     gpf = p["gold_per_favor"]
     assert gpf["copper"] * gpf["crate_favor"] == pytest.approx(gpf["fill_copper"], abs=gpf["crate_favor"])

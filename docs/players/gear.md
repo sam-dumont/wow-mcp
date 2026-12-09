@@ -95,11 +95,15 @@ and the Radiant Staff (120 Favor).
 - **The steps, in order**: the first crate, the crates you can fill now, what to buy, the
   Craftsman's Writs to the standing, then each pattern with its materials priced. A material with
   no price is named.
-- **Writs are a count, not days.** Each writ can be done once every 12 hours, and different writs the same
-  day, so Friendly can be one evening. The plan says how many writs the rep left takes (a range:
-  75 to 200 rep each by rank, and a writ's rank isn't in the data) and what the cheapest that many
-  cost on your auction house, writ plus its item. Each writ turns in at its own NPC, often on
-  another continent: that travel isn't counted.
+- **Two one-time quests first.** Since the 2026-12-08 hotfix, You're Hired! (after Shipping Label:
+  3 more stocked Waylaid Crates, 3,000 rep and 25 Favor) and then Special Deliveries (3 writs,
+  4,000 rep and 30 Favor; writs done since the change count) come before any writ. The plan says
+  whether your Shipping Label is done and how many writs you have done since.
+- **Writs are a count, not days.** Each writ is a one-time quest since 2026-12-08 (before, once every
+  12 hours): one you completed is gone. The plan says how many writs the rep left takes (a range:
+  175 to 300 rep each by rank, and a writ's rank isn't in the data; Expert writs need level 20,
+  Artisan 35) and what the cheapest that many cost on your auction house, writ plus its item. Each
+  writ turns in at its own NPC, often on another continent: that travel isn't counted.
 
 Owner view only: it reads your bags, bank and gold. Your AI gets the same plan from
 `professions`, `next_moves` and `plan_session`.

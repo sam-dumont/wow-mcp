@@ -178,6 +178,10 @@ class Who:
     # {faction id: {gains, n, median, low, high}}: the reputation the character's own hand-ins gave the Merchant's
     # Favor camps (wowstats.gear turn_in_gains); None: not read.
     turn_in_rep: dict | None = None
+    # Quest ids the character has completed (the gear inputs' `done`); None: not read. Since 2026-12-08 a
+    # Craftsman's Writ is a one-time quest, so a completed one is gone (wowstats.favor writ_chain).
+    quests_done: set | None = None
+    level: int | None = None
 
     def knows(self, line: int, spell) -> bool | None:
         got = self.known.get(line)

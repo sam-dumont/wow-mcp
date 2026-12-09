@@ -85,4 +85,4 @@ def test_the_characters_own_hand_in_gives_the_writs_exact_reputation():
     got = writs._rep(writs.table()[94230], writs.measured(w))
     assert got["rep"] == 75 and got["rep_from"].startswith("measured")
     other = next(x for x in writs.table().values() if not x["rep"])
-    assert writs._rep(other, writs.measured(w))["rep_range"] == [75, 200]
+    assert writs._rep(other, writs.measured(w))["rep_range"] == [175, 300]  # by rank since 2026-12-08
