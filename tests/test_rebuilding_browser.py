@@ -1,13 +1,16 @@
 """The page while its set is being built (wowstats.prebuilt.Rebuilding, a
 decision of 2026-12-01): one placeholder with the server's line in place
 of the tabs' content, the header and the tabs kept, then the page drawn
-once the set is in, with no reload. The builder is held by the test: the
-build runs when the test says, never on a timer."""
+once the set is in, with no reload. Since #736 that is when no set holds
+the answer (the first build); new data keeps the set in hand on the page,
+marked refreshing. The builder is held by the test: the build runs when the
+test says, never on a timer."""
 
 import contextlib
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -116,30 +119,64 @@ def test_submitted_plan_stays_visible_while_its_status_rebuilds():
             b.close()
 
 
-def test_the_page_waits_for_its_rebuild_then_draws_without_a_reload():
-    """At phone width (two builds of the demo character: 25 to 50 s, so one width)."""
-    from wowstats import eventstore
+def test_the_first_build_shows_the_box_and_new_data_keeps_the_page():
+    """At phone width (two builds of the demo character: 25 to 50 s, so one width).
+
+    No set holds the answer yet (the first build): the placeholder with the
+    server's line, the header and tabs kept, then the page drawn once the set
+    is in, with no reload. Then an upload (#736): the page keeps drawing from
+    the set in hand, marked refreshing, never the placeholder; its freshness
+    check reads the held set while the build waits and the new set once it
+    lands, still with no reload."""
+    from urllib.parse import urlsplit
+
+    from wowstats import eventstore, prebuilt
 
     with demo_app() as (app, url), sync_api.sync_playwright() as p:
         try:
             b = p.chromium.launch()
         except Exception as e:  # noqa: BLE001 - browsers not installed
             pytest.skip(f"no chromium: {e}")
-        assert app.prebuilt.check() == "first build"
-        app.prebuilt.watched = True  # as the builder lists it (prebuilt.start)
-        eventstore.changed(app.store.vl_url, app.store.account_id)  # an upload: the set must wait for its build
+        app.prebuilt.watched = True  # as the builder lists it (prebuilt.start), before its first build
         pg = b.new_page(viewport={"width": 390, "height": 900})
+        pg.clock.install()  # time flows; the freshness check's 3 minutes are skipped below
+        chars = []
+        pg.on("response", lambda r: chars.append(r.status) if urlsplit(r.url).path == "/api/char" else None)
         pg.goto(url)
         box = pg.locator("#rebuilding")
         box.wait_for(timeout=30000)
         text = box.inner_text()
-        assert "New data arrived. Rebuilding the page" in text and "Started at" in text, text
+        assert prebuilt.REBUILDING_LINES["first"] in text and "Started at" in text, text
         assert pg.locator(".tabs").is_visible()  # the header and the tabs stay
         assert not pg.locator("#home").is_visible()
         pg.evaluate("window.notReloaded = true")
         assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")  # phone width: no sideways scroll
-        assert app.prebuilt.check() == "new data"  # the held build, now
+        assert app.prebuilt.check() == "first build"
         pg.locator("#home .progression h1").wait_for(timeout=30000)
         assert pg.locator("#rebuilding").count() == 0
+
+        # An upload: the build waits, the page keeps the set in hand.
+        eventstore.changed(app.store.vl_url, app.store.account_id)
+        assert app.prebuilt.why_not() == "new data"
+        polled = len(chars)
+        pg.clock.fast_forward("03:01")  # the freshness check (NEWS_EVERY_MS)
+        until = time.monotonic() + 30
+        while len(chars) == polled:
+            assert time.monotonic() < until, "no freshness check"
+            pg.wait_for_timeout(200)
+        assert chars[-1] == 200 and pg.locator("#rebuilding").count() == 0
+        assert pg.locator("#home .progression h1").is_visible() and pg.locator(".tabs").is_visible()
+        assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+        # The held build lands: the next check reads the new set, the page stays as it is.
+        assert app.prebuilt.check() == "new data"
+        polled = len(chars)
+        pg.clock.fast_forward("03:01")
+        until = time.monotonic() + 30
+        while len(chars) == polled:
+            assert time.monotonic() < until, "no freshness check"
+            pg.wait_for_timeout(200)
+        assert chars[-1] == 200 and pg.locator("#rebuilding").count() == 0
+        assert pg.locator("#home .progression h1").is_visible()
         assert pg.evaluate("window.notReloaded === true")
         b.close()
