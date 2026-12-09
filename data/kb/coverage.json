@@ -1851,6 +1851,34 @@
     }
    ]
   },
+  "us.forums.blizzard.com/2368705/1": {
+   "read": "2026-12-09",
+   "lines": 5,
+   "refused": [
+    {
+     "quote": "The warning reads:",
+     "why": "Introduces the warning text; no rule of its own."
+    },
+    {
+     "quote": "Be wary of accepting gold from unknown or suspicious sources.",
+     "why": "Wording of the planned warning message, already covered by the trade-warning statement and the known RMT enforcement rule."
+    },
+    {
+     "quote": "Thank you to every player who has provided feedback on this subject.",
+     "why": "Developer commentary with no rule."
+    }
+   ],
+   "mapped": [
+    {
+     "quote": "we have been continuously actioning accounts that were found to be botting",
+     "by": "game-rules:KB-28:28.2"
+    },
+    {
+     "quote": "We will continue to take action against RMT in both the Beta",
+     "by": "game-rules:KB-28:28.2"
+    }
+   ]
+  },
   "us.forums.blizzard.com/2375228/1": {
    "read": "2026-12-08",
    "lines": 2,
@@ -2489,6 +2517,46 @@
     }
    ]
   },
+  "us.forums.blizzard.com/2403040/21": {
+   "read": "2026-12-09",
+   "lines": 61,
+   "refused": [
+    {
+     "quote": "The following spells have been updated to reflect the impact",
+     "why": "Developers' commentary introducing the Hunter changes, no rule of its own"
+    },
+    {
+     "quote": "The following spells have been updated to reflect the impact",
+     "why": "Developers' commentary introducing the Warlock changes, no rule of its own"
+    },
+    {
+     "quote": "The following items and spells have been updated to correct for the",
+     "why": "Developers' commentary introducing the item changes, no rule of its own"
+    },
+    {
+     "quote": "Reputation gains from Craftsman’s Writs are being increased:",
+     "why": "intro line; the values follow in the next lines"
+    },
+    {
+     "quote": "The primary goal with the changes above is to alleviate the high",
+     "why": "developers' commentary with no rule"
+    },
+    {
+     "quote": "Leatherworking",
+     "why": "heading"
+    },
+    {
+     "quote": "This corrects for the impact of the previously implemented increase in player",
+     "why": "Developers' commentary explaining a change that is not itself stated on this page; it gives no rule or number."
+    }
+   ],
+   "mapped": [
+    {
+     "quote": "Fixed a bug where some Warlocks could fail to correctly learn Apprentice",
+     "by": "levelling:KB-G12:3"
+    }
+   ]
+  },
   "us.forums.blizzard.com/2403040/3": {
    "read": "2026-12-08",
    "lines": 0,
@@ -2761,6 +2829,16 @@
     {
      "quote": "Fixed the typo there. One of those changes is to Garrote.",
      "by": "balance:2026-12-07:rogue-bleeds"
+    }
+   ]
+  },
+  "us.forums.blizzard.com/2443604/16": {
+   "read": "2026-12-09",
+   "lines": 1,
+   "refused": [
+    {
+     "quote": "set to become active and available tomorrow, about two hours before the",
+     "why": "Developer reply that never says what is being enabled, so no rule can be recorded from it."
     }
    ]
   }
