@@ -323,6 +323,7 @@
     "state": "complete"
    }
   },
+  "craft_next": null,
   "deaths": {
    "by_level": {
     "22": 1,

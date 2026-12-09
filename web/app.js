@@ -962,6 +962,9 @@ function renderProfessions(d) {
     const craft = p.next_craft;
     const recipes = p.known_recipes;
     const train = p.train_next;
+    // To the next rank (App.craft_next: the MCP professions answer's route, the same prepared answer): what to
+    // craft and its cost, materials bought or crafted with the bags and bank counted first.
+    const next = (d.craft_next || []).find((c) => c.profession === p.name);
     const inferred = p.max_rank_from === 'tiers';
     return h('li', { class: 'prof' },
       h('strong', { class: 'pn', text: p.name }),
@@ -976,6 +979,16 @@ function renderProfessions(d) {
       // trainer is hard to reach (Annora inside Uldaman, a hostile town, another continent).
       train && train.hard && h('p', { class: 'prof-detail warn', text: train.say }),
       train && !goal && h('p', { class: 'prof-detail sub', text: `Next rank · ${train.name} (${train.cap}) · ${trainerAt(train.trainer)}` }),
+      next && h('details', { class: 'prof-detail' },
+        h('summary', {}, `To ${next.to}: `, h('b', { text: next.total_copper != null ? priceText(next.total_copper) : 'cost unknown' }),
+          ` · ${next.crafts.slice(0, 2).map((c) => `${c.count} × ${c.craft}`).join(', ')}${next.crafts.length > 2 ? ` +${next.crafts.length - 2} more` : ''}`),
+        h('ol', { class: 'recipe-book' }, next.crafts.map((c) => h('li', {
+          text: `${c.count} × ${c.craft} (${c.skill_from}–${c.skill_to})` + (c.materials_copper != null ? ` · ${priceText(c.materials_copper)}` : '')
+            + (c.known === false ? ' · learn it first' : '') }))),
+        h('p', { class: 'sub', text: [next.mats_copper ? `materials ${priceText(next.mats_copper)}` : null,
+          next.recipes_copper ? `recipes ${priceText(next.recipes_copper)}` : null,
+          next.training_copper ? `training ${priceText(next.training_copper)}` : null,
+          next.unpriced && next.unpriced.length ? noPrice(next.unpriced) : null, 'your bags and bank count first'].filter(Boolean).join(' · ') })),
       p.last_skill?.at && p.last_skill.rank > 0 && h('p', { class: 'prof-detail sub', text: `Last skill reading · ${p.last_skill.rank} on ${day(p.last_skill.at)}` }),
       p.recipes_unscanned && h('p', { class: 'prof-detail sub', text: 'Open this profession in game with Altoholic enabled, then /reload to save its recipes.' }),
       Array.isArray(recipes) && (recipes.length ? h('details', { class: 'prof-detail' },

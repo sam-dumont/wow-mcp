@@ -55,6 +55,8 @@ Retaken once for the gold ledger on the page (2026-12-09, the owner: "there's no
 sends ForeverDB_Helper's ledger and sells cloth on the auction house every third town visit, so the purse, the
 journal's and the levels' gold move by those sales; the char answer gains `gold_ledger`, and the price coverage
 its `scan_day`. No other number moved.
+Retaken once for the professions card's next rank (2026-12-09): the char answer gains `craft_next` (the MCP
+professions answer's route and cost). No number moved.
 
 Rewrite the snapshot only when a change of definition is decided:
 `WOW_UPDATE_SNAPSHOT=1 uv run pytest tests/test_layer_pages.py`, then read the

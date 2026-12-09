@@ -297,3 +297,23 @@ def test_the_artisan_enchanting_trainer_inside_uldaman_is_said_first_and_plainly
     assert tn["say"].startswith("Only hard to reach: Annora is inside Uldaman (dungeon, level 41-51; you are 38)")
     expert = next(r for r in p["trainer_ranks"] if r["rank"] == 3)["trainers"][0]
     assert expert["zone"] and expert["x"] is not None and not expert["reach"]["hard"]
+
+
+def test_the_page_card_carries_the_next_ranks_crafts_and_cost_from_the_stored_answer(ctx):
+    """The professions card's "to the next rank" (ui.App.craft_next): the MCP professions answer the build
+    stores, read back through App.mcp_answer, never worked out a second time."""
+    from wowstats import missing, ui
+
+    answer = tools.call(ctx, "professions", {"char": fakes.CHAR})
+    asked = []
+    app = ui.App({"VIEW": "full", "BIND": "127.0.0.1", "MODEL3D": "off"})
+    app.mcp_context = lambda: ctx
+    app.mcp_answer = lambda tool, char: asked.append((tool, char)) or {"answer": answer}
+    (c,) = app.craft_next(fakes.CHAR)
+    p = next(x for x in answer["professions"] if x["profession"] == c["profession"])
+    assert asked == [("professions", missing.norm(fakes.CHAR))]
+    assert c["to"] == p["route"]["to"] and c["total_copper"] == p["gold"]["total_copper"]
+    assert [x["craft"] for x in c["crafts"]] == [x["craft"] for x in p["route"]["crafts"]]
+    assert set(c["crafts"][0]) <= {"craft", "count", "skill_from", "skill_to", "known", "materials_copper"}
+    app.mcp_context = None
+    assert app.craft_next(fakes.CHAR) is None
