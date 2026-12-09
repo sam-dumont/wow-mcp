@@ -46,8 +46,9 @@ def test_gold_per_level_on_the_page_answer_and_the_levels_tool(tmp_path, monkeyp
     assert any(e["kind"] == "flight" and e["copper"] is None for e in spending)
     assert any(e["name"] and e["copper"] for e in spending)
     assert [e["at"] for e in activity] == sorted((e["at"] for e in activity), reverse=True)
-    # Three figures for a level with readings: training priced, income = net + spent.
-    assert page[23] == {"net_copper": 13311, "income_copper": 15811, "spent_copper": 2500, "to_level": 24,
+    # Three figures for a level with readings: training priced, income = net + spent. The demo sells
+    # its cloth at the auction house every third town visit since #737: 3420c of auction mail in it.
+    assert page[23] == {"net_copper": 16731, "income_copper": 19231, "spent_copper": 2500, "to_level": 24,
                         "why": None}
     # A reason, never 0: before the first reading, and a level a move ran through.
     assert page[22]["net_copper"] is None and page[22]["why"] == "before the first purse reading (level 23)"
