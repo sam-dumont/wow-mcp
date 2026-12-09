@@ -956,6 +956,9 @@ function trainerAt(t) {
 }
 
 function renderProfessions(d) {
+  // One line per profession (owner, 9 Dec: not a wall of lines): the next step, its cost, where to train;
+  // the hard-to-reach trainer in red; the crafts, the cost's parts and the known recipes folded under it.
+  let unscanned = false;
   const profs = (d.gear?.professions || []).map((p) => {
     const max = p.max_rank;
     const goal = p.next_rank;
@@ -966,39 +969,44 @@ function renderProfessions(d) {
     // craft and its cost, materials bought or crafted with the bags and bank counted first.
     const next = (d.craft_next || []).find((c) => c.profession === p.name);
     const inferred = p.max_rank_from === 'tiers';
+    if (p.recipes_unscanned) unscanned = true;
+    const step = next && next.crafts.length ? `${next.crafts[0].count} × ${next.crafts[0].craft}${next.crafts.length > 1 ? ` +${next.crafts.length - 1}` : ''}`
+      : craft ? `${craft.crafts} × ${craft.name}${craft.known === false ? ' (learn it first)' : ''}` : null;
+    const to = next ? next.to : craft ? craft.to : null;
+    const rank = goal ? `${inferred ? 'if this cap is current, ' : ''}${goal.name} at ${goal.need_skill}${goal.need_level ? `, level ${goal.need_level}` : ''}`
+      : train ? `${train.name} (${train.cap})` : null;
+    const line = [
+      to != null ? h('span', {}, `To ${to}: `, next ? h('b', { text: next.total_copper != null ? priceText(next.total_copper) + (next.unpriced && next.unpriced.length ? ' + unpriced' : '') : 'cost unknown' }) : null,
+        step ? `${next ? ' · ' : ''}${step}` : null) : null,
+      rank ? h('span', { class: 'sub', text: `train ${rank}${train ? ` · ${trainerAt(train.trainer)}` : ''}` }) : null,
+    ].filter(Boolean).flatMap((x, i) => (i ? [' · ', x] : [x]));
+    const fold = [
+      next && h('ol', { class: 'craft-steps' }, next.crafts.map((c) => h('li', {
+        text: `${c.count} × ${c.craft} (${c.skill_from}–${c.skill_to})` + (c.materials_copper != null ? ` · ${priceText(c.materials_copper)}` : '')
+          + (c.known === false ? ' · learn it first' : '') }))),
+      next && h('p', { class: 'sub', text: [next.mats_copper ? `materials ${priceText(next.mats_copper)}` : null,
+        next.recipes_copper ? `recipes ${priceText(next.recipes_copper)}` : null,
+        next.training_copper ? `training ${priceText(next.training_copper)}` : null,
+        next.unpriced && next.unpriced.length ? noPrice(next.unpriced) : null, 'your bags and bank count first'].filter(Boolean).join(' · ') }),
+      Array.isArray(recipes) && (recipes.length ? h('ul', { class: 'recipe-book', 'aria-label': `Known recipes (${recipes.length})` },
+        recipes.map((name) => h('li', { text: name }))) : h('p', { class: 'sub', text: 'No recipes in the saved book.' })),
+    ].filter(Boolean);
+    const seen = p.last_skill?.at && p.last_skill.rank > 0 ? `Last skill reading ${p.last_skill.rank} on ${day(p.last_skill.at)}` : null;
     return h('li', { class: 'prof' },
       h('strong', { class: 'pn', text: p.name }),
-      h('span', { class: 'pr', text: max ? `${p.rank ?? '?'} / ${max}${inferred ? ' (inferred cap)' : ''}` : String(p.rank ?? '?') }),
-      max && p.rank != null ? h('span', { class: 'track', role: 'img', 'aria-label': `${p.name} ${p.rank} of ${max}` },
+      h('span', { class: 'pr', title: seen, text: max ? `${p.rank ?? '?'} / ${max}${inferred ? ' (inferred cap)' : ''}` : String(p.rank ?? '?') }),
+      max && p.rank != null ? h('span', { class: 'track', role: 'img', title: seen, 'aria-label': `${p.name} ${p.rank} of ${max}` },
         h('i', { 'width%': Math.min(100, p.rank / max * 100) })) : null,
-      craft && h('p', { class: 'prof-detail', text: `Guide to skill ${craft.to} · about ${craft.crafts} × ${craft.name}`
-        + (craft.known === false ? ' (learn the recipe first)' : '') }),
-      goal && h('p', { class: 'prof-detail sub', text: `${inferred ? 'If this cap is current, next' : 'Next rank'} · ${goal.name} at skill ${goal.need_skill}`
-        + (goal.need_level ? `, character level ${goal.need_level}` : '') + (train ? ` · ${trainerAt(train.trainer)}` : '') }),
+      line.length ? (fold.length ? h('details', { class: 'prof-detail' }, h('summary', {}, ...line), ...fold)
+        : h('p', { class: 'prof-detail' }, ...line)) : null,
       // Where to train (wowstats.trainers.train_next, the professions tool's own): said plainly when the only
       // trainer is hard to reach (Annora inside Uldaman, a hostile town, another continent).
-      train && train.hard && h('p', { class: 'prof-detail warn', text: train.say }),
-      train && !goal && h('p', { class: 'prof-detail sub', text: `Next rank · ${train.name} (${train.cap}) · ${trainerAt(train.trainer)}` }),
-      next && h('details', { class: 'prof-detail' },
-        h('summary', {}, `To ${next.to}: `, h('b', { text: next.total_copper != null ? priceText(next.total_copper) : 'cost unknown' }),
-          ` · ${next.crafts.slice(0, 2).map((c) => `${c.count} × ${c.craft}`).join(', ')}${next.crafts.length > 2 ? ` +${next.crafts.length - 2} more` : ''}`),
-        h('ol', { class: 'recipe-book' }, next.crafts.map((c) => h('li', {
-          text: `${c.count} × ${c.craft} (${c.skill_from}–${c.skill_to})` + (c.materials_copper != null ? ` · ${priceText(c.materials_copper)}` : '')
-            + (c.known === false ? ' · learn it first' : '') }))),
-        h('p', { class: 'sub', text: [next.mats_copper ? `materials ${priceText(next.mats_copper)}` : null,
-          next.recipes_copper ? `recipes ${priceText(next.recipes_copper)}` : null,
-          next.training_copper ? `training ${priceText(next.training_copper)}` : null,
-          next.unpriced && next.unpriced.length ? noPrice(next.unpriced) : null, 'your bags and bank count first'].filter(Boolean).join(' · ') })),
-      p.last_skill?.at && p.last_skill.rank > 0 && h('p', { class: 'prof-detail sub', text: `Last skill reading · ${p.last_skill.rank} on ${day(p.last_skill.at)}` }),
-      p.recipes_unscanned && h('p', { class: 'prof-detail sub', text: 'Open this profession in game with Altoholic enabled, then /reload to save its recipes.' }),
-      Array.isArray(recipes) && (recipes.length ? h('details', { class: 'prof-detail' },
-        h('summary', { text: `Known recipes (${recipes.length})` }),
-        h('ul', { class: 'recipe-book' }, recipes.map(name => h('li', { text: name }))))
-        : h('p', { class: 'prof-detail sub', text: 'No recipes in the saved book.' })));
+      train && train.hard && h('p', { class: 'prof-detail warn', text: train.say }));
   });
   fill($('#professions'), h('h2', { class: 'rule-title', text: 'Professions' }),
     profs.length ? h('ul', { class: 'profs', 'aria-label': 'Professions' }, profs)
-      : h('p', { class: 'empty', text: 'No professions saved for this character yet.' }));
+      : h('p', { class: 'empty', text: 'No professions saved for this character yet.' }),
+    unscanned ? h('p', { class: 'cnote', text: 'Open each profession in game with Altoholic enabled, then /reload: its known recipes join the card.' }) : null);
 }
 
 // The Favor gear plan (wowstats/favorplan.py, in the gear advice): the
@@ -4335,14 +4343,18 @@ function priceHistoryChart(series, label) {
     const H = 190, m = { l: 52, r: 10, t: 10, b: 22 }, qh = 30;
     const n = series.length;
     const base = H - m.b - qh - 10;  // the price area's floor; the listed columns sit under it
-    const maxP = Math.max(...series.map((p) => (p.hi ?? p.lo)), 1);
+    // The prices' own span, padded, not from 0: a 52s-to-53s item read as a flat line at the top.
+    const top = Math.max(...series.map((p) => (p.hi ?? p.lo)), 1);
+    const bottom = Math.min(...series.map((p) => p.lo));
+    const pad = Math.max((top - bottom) * 0.15, top * 0.02, 1);
+    const minP = Math.max(0, bottom - pad), maxP = top + pad;
     const maxQ = Math.max(...series.map((p) => p.available || 0), 1);
     const x = (i) => m.l + (n === 1 ? (W - m.l - m.r) / 2 : i * (W - m.l - m.r) / (n - 1));
-    const y = (v) => base - (v / maxP) * (base - m.t);
+    const y = (v) => base - ((v - minP) / (maxP - minP)) * (base - m.t);
     const svg = svgOf(W, H, label);
     const { wrap, bind } = plot(svg, W);
-    for (const v of [0, maxP / 2, maxP]) {
-      svg.append(s('line', { class: v ? 'grid-line' : 'baseline', x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }),
+    for (const v of [minP, (minP + maxP) / 2, maxP]) {
+      svg.append(s('line', { class: v > minP ? 'grid-line' : 'baseline', x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }),
         s('text', { class: 'axis n', x: m.l - 5, y: y(v) + 4, 'text-anchor': 'end', text: priceText(Math.round(v)) }));
     }
     const lo = series.map((p, i) => `${x(i)},${y(p.lo)}`);

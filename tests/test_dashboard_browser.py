@@ -524,7 +524,8 @@ def test_economy_uses_the_recorded_purse(dashboards, browser, tier):
         else:
             check_favor_plan(plan)
         tailor = page.locator("#professions .prof").filter(has=page.get_by_text("Tailoring", exact=True))
-        assert "Guide to skill" in tailor.inner_text()
+        # One line (#737): to the next step's skill, its crafts, where to train; the rest folded under it.
+        assert tailor.locator("details > summary").inner_text().startswith("To ")
         book = tailor.locator("details")
         if not book.evaluate("e => e.open"):
             book.locator("summary").click()

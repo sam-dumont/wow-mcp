@@ -888,6 +888,11 @@ class Prebuilt:
         """Rebuild when the data moved; returns why it did, or None."""
         before = self.built_at
         why = self._check(now)
+        if self.built_at != before or why is None and getattr(self.app, "price_history", None) is not None \
+                and self.app.price_history.mark is None:
+            # A new scan is new data: it comes with a build. Before the warm-up below (15 to 68 s): its
+            # one read takes well under a second, and the page's price history waits on nothing else.
+            self.price_history()
         if self.built_at != before or (self._cold and why in (None, "market")):
             # A new set, or one read back with nothing to build: the reads it
             # doesn't serve (an MCP call with arguments, the talent history,
@@ -899,9 +904,6 @@ class Prebuilt:
                 self.app.warm()
             except Exception as e:  # noqa: BLE001 - the first request makes it then
                 log(f"warm-up: {e!r}")
-        if self.built_at != before or why is None and getattr(self.app, "price_history", None) is not None \
-                and self.app.price_history.mark is None:
-            self.price_history()  # a new scan is new data: it comes with a build
         return why
 
     def price_history(self) -> None:

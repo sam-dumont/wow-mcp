@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 import traceback
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -33,7 +35,14 @@ def shots(page, out: Path, suffix: str) -> list[str]:
 
     page.click("#cat-professions")
     page.wait_for_selector("#professions .profs, #professions .empty", timeout=60000)
-    take("professions", lambda p: section(page, "#panel-professions", p, 1400))
+
+    def professions(p: Path) -> None:
+        fold = page.locator("#professions details.prof-detail").first
+        if fold.count():
+            fold.locator(":scope > summary").click()  # one profession opened: its crafts and the cost's parts
+        section(page, "#panel-professions", p, 1400)
+
+    take("professions", professions)
     page.click("#cat-economy")
     page.wait_for_selector("#economy-evidence h2", timeout=60000)
 
@@ -42,14 +51,21 @@ def shots(page, out: Path, suffix: str) -> list[str]:
         pick = page.locator(".gledger .col.pickable").first
         if pick.count():
             pick.click()
+            page.mouse.move(0, 0)  # the bar's tooltip off the picture
         section(page, "#economy-evidence", p, 1400)
 
     take("gold-ledger", ledger)
 
     def history(p: Path) -> None:
         page.locator("#prices details.ahbox > summary").first.click()
-        page.locator("#prices .phbtn").first.click()
-        page.wait_for_selector(".phist svg", timeout=30000)
+        # The item with the most scan days (each row's title says how many): a history worth a chart.
+        rows = page.locator("#prices .ahlist li[title]")
+        days = [int(t.split(" scan day")[0]) for t in rows.evaluate_all("(ls) => ls.map((l) => l.title)")]
+        rows.nth(days.index(max(days))).locator(".phbtn").click()
+        try:
+            page.wait_for_selector(".phist svg", timeout=30000)
+        finally:
+            print("price history box:", page.locator(".phist").first.inner_text()[:300].replace("\n", " | "))
         section(page, ".phist", p)
 
     take("price-history", history)
@@ -59,11 +75,22 @@ def shots(page, out: Path, suffix: str) -> list[str]:
 
 def main(out: Path) -> int:
     out.mkdir(parents=True, exist_ok=True)
-    with full_view() as url, sync_playwright() as p:
+    with full_view(mcp=True) as url, sync_playwright() as p:
+        # The whole set first: the page draws from a partial one, the price history is read after it.
+        base = url.split("/?")[0]
+        end = time.monotonic() + 900
+        while "still being read" in urllib.request.urlopen(f"{base}/api/price-history?item=1").read().decode():
+            if time.monotonic() > end:
+                print("card shots: the price history was never read")
+                break
+            time.sleep(2)
         browser = p.chromium.launch(executable_path=os.environ.get("PW_CHROMIUM") or None)
         failed = []
         for scheme in ("light", "dark"):
             page = browser.new_page(viewport={"width": 1280, "height": 900}, color_scheme=scheme)
+            # A script error on the page is why a card is missing: said in the log, not hidden.
+            page.on("pageerror", lambda e: print(f"page error: {e}"))
+            page.on("console", lambda m: print(f"console {m.type}: {m.text}") if m.type == "error" else None)
             page.goto(url)
             # The page opens on Home, where #hero stays hidden (#ovtop draws the banner there): open the
             # Character tab first, then wait for the prebuilt set (built in the background) to draw it.

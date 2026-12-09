@@ -341,7 +341,7 @@ jobs:
         if: ${{ github.event_name == 'pull_request' }}
         continue-on-error: true
         timeout-minutes: 10
-        run: uv run --frozen --extra render --group browser python site/scripts/card_shots.py "$RUNNER_TEMP/card-shots"
+        run: uv run --frozen --extra render --extra mcp --group browser python site/scripts/card_shots.py "$RUNNER_TEMP/card-shots"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ github.event_name == 'pull_request' && !cancelled() }}
         with:

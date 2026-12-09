@@ -266,6 +266,8 @@ main { max-width: 1160px; margin: 0 auto; padding: 0 16px; }
 .prof-detail summary { cursor: pointer; }
 .recipe-book { columns: 12rem; margin-block: .5rem; padding-left: 1.4rem; }
 .recipe-book li { break-inside: avoid; }
+.craft-steps { margin: .4rem 0 .2rem; padding-left: 1.4rem; font-size: 14px; }
+.prof-detail > summary .sub { font-size: 14px; }
 .gold-activity ol { list-style: none; padding: 0; }
 .gold-activity li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem .75rem;
   padding: .5rem 0; border-bottom: 1px solid var(--rule); }
