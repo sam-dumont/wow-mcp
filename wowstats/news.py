@@ -90,8 +90,9 @@ def window_end(window: str | None) -> date | None:
 # ------------------------------------------------------------------ the digests
 
 
-def weeks() -> list[dict]:
-    """Every week's digest, newest first: {week, from, items}."""
+def weeks(today: date | None = None) -> list[dict]:
+    """Every week's digest, newest first: {week, from, items}; ahead of them the official statements dated after
+    the newest digest (official_since), when there are any."""
     from . import classmeta
 
     out = {}
@@ -99,7 +100,61 @@ def weeks() -> list[dict]:
         for d in [lane.get("digest") or {}] + list(lane.get("digests") or []):
             if d.get("items") and _day(d.get("week")):
                 out[d["week"]] = {"week": d["week"], "from": d.get("from"), "items": list(d["items"])}
-    return sorted(out.values(), key=lambda w: w["week"], reverse=True)
+    ws = sorted(out.values(), key=lambda w: w["week"], reverse=True)
+    newest = _day(ws[0]["week"]) if ws else None
+    late = official_since(newest, today) if newest else None
+    return [late, *ws] if late else ws
+
+
+OFFICIAL_WEEK_NOTE = ("Blizzard's own statements dated after the newest weekly digest, from the knowledge base's "
+                      "daily official pass: one item per post, day and class, in the statements' words.")
+
+
+def official_since(after: date, today: date | None = None) -> dict | None:
+    """The news the weekly digest hasn't folded yet (the eval of 2026-12-09: `news since=2026-12-05` gave 0
+    items while the 7 and 8 Dec hotfixes were in the knowledge base): the official fact rows (kbrows.facts,
+    source_type official) and the dated profession rules (favor-rules.json `since`) after `after`, up to today,
+    as one week of digest items. An item per (day, post, class), its text each subject's change. None when
+    there are none."""
+    from . import favor
+
+    day, upto = after.isoformat(), _today(today).isoformat()
+    groups: dict[tuple, list] = {}
+    for r in kbrows.facts():
+        when = str(r.get("valid_from") or "")[:10]
+        if r.get("source_type") != "official" or not (day < when <= upto) or not r.get("effect") \
+                or not r.get("source_url"):
+            continue
+        classes = tuple(sorted(((r.get("applies_to") or {}).get("classes")) or ()))
+        groups.setdefault((when, r.get("source_url") or "", classes), []).append(
+            f"{kbrows.subject_name(r['subject'])}: {r['effect']}")
+    items = []
+    for (when, url, classes), lines in sorted(groups.items(), reverse=True):
+        who_ = ", ".join(c.title() for c in classes)
+        items.append({"id": f"official-{when}:{len(items) + 1}", "category": "class" if classes else "hotfix",
+                      "title": f"{when} hotfixes" + (f" ({who_})" if who_ else ""),
+                      "text": "; ".join(dict.fromkeys(lines)) + ".", "date": when, "source_url": url,
+                      "source_type": "official", "confidence": "high", "scope": "forever", "last_verified": upto,
+                      "classes": list(classes), "roles": [], "author": "Blizzard staff"})
+    for key, rule in sorted((favor.rules() or {}).items()):
+        when = str((rule or {}).get("since") or "")[:10] if isinstance(rule, dict) else ""
+        if not (day < when <= upto):
+            continue
+        src = next(iter(rule.get("sources") or []), {})
+        if not src.get("url"):
+            continue  # a news item names its source
+        says = [x.get("says") or x.get("quote") for x in rule.get("sources") or [] if x.get("says") or x.get("quote")]
+        items.append({"id": f"official-{when}:{key}", "category": "economy",
+                      "title": src.get("title") or f"{when} profession hotfix",
+                      "text": " ".join(dict.fromkeys(says)) or rule.get("what"), "date": when,
+                      "source_url": src.get("url"), "source_type": "official", "confidence": "high",
+                      "scope": "forever", "last_verified": upto, "classes": [], "roles": [],
+                      "author": src.get("author") or "Blizzard staff"})
+    if not items:
+        return None
+    items.sort(key=lambda it: it["date"], reverse=True)
+    return {"week": items[0]["date"], "from": (after + timedelta(days=1)).isoformat(), "items": items,
+            "official_only": OFFICIAL_WEEK_NOTE}
 
 
 def who(char: dict | None) -> dict | None:
@@ -176,7 +231,7 @@ def digest(chars: list[dict] | None = None, since: str | None = None, week: str 
     shown: the later item is the news now."""
     if category and category not in (*CATEGORIES, "community"):
         raise ValueError(f"unknown category {category!r}")
-    ws = weeks()
+    ws = weeks(today)
     if not ws:
         said = community(since=since, week=week, chars=chars, cls=cls, today=today) \
             if category in (None, "community") else []

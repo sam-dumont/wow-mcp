@@ -92,6 +92,7 @@ def weeks(monkeypatch):
               {**BUILDS[1], "ranks": full_build("PRIEST", "Holy")}]
     monkeypatch.setattr(cm, "lanes", lambda: {"meta": {"statements": [], "builds": builds},
                                               "weekly": [OLDER, WEEK]})
+    monkeypatch.setattr(news, "official_since", lambda after, today=None: None)  # the synthetic weeks alone
     return builds
 
 
@@ -488,3 +489,23 @@ def test_a_pvp_question_keeps_the_changes_to_the_classes_it_fights(weeks):
     for cls in (None, "PRIEST"):
         got = {r["id"] for r in news.digest(week="2026-11-19", cls=cls, category="pvp", today=TODAY)["items"]}
         assert {"d:1", "d:4"} <= got and not got & {"d:2", "d:3"}
+
+
+def test_official_statements_after_the_newest_digest_are_news(monkeypatch):
+    """The eval of 2026-12-09: the newest weekly digest was 4 Dec, so `news since=2026-12-05` gave 0 items while
+    the 7 and 8 Dec hotfixes (writs one-time, the class changes) were dated official statements in the KB."""
+    from datetime import date
+
+    from wowstats import classmeta
+
+    week = {"week": "2026-12-04", "from": "2026-12-03",
+            "items": [{"id": "digest-2026-12-04:1", "category": "hotfix", "text": "Older.", "date": "2026-12-03"}]}
+    monkeypatch.setattr(classmeta, "lanes", lambda: {"meta": {"statements": [], "builds": []},
+                                                     "weekly": [{"digests": [week]}]})
+    got = news.digest(since="2026-12-05", today=date(2026, 12, 9))
+    texts = " ".join(it["text"] for it in got["items"])
+    assert "one-time completion quests" in texts  # the 8 Dec writ change, from the profession rules
+    assert any(it["date"] == "2026-12-07" and it.get("classes") == ["HUNTER"] for it in got["items"])
+    assert all(it["date"] > "2026-12-04" for it in got["items"])
+    assert news.digest(today=date(2026, 12, 9))["week"] >= "2026-12-08"  # the newest week is the officials'
+    assert news.official_since(date(2026, 12, 9), today=date(2026, 12, 9)) is None

@@ -2908,10 +2908,10 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     # attribution, with the link, wherever one shows (GPL-3.0 section 7(b)).
     if isinstance(out, dict) and "where_source" not in out and gearmod.sources_credited(out):
         out = {**out, "where_source": dict(gearmod.SOURCE_CREDIT)}
-    if isinstance(out, dict) and name not in UNCAPPED and name not in KB_TOOLS and _size(out) > ANSWER_CHARS:
+    if isinstance(out, dict) and name not in UNCAPPED and _size(out) > ANSWER_CHARS:
         # Every other tool under ANSWER_CHARS, its footnotes included (the eval of 2026-12-09: answers of
         # 57-140k characters went to a file the model read with jq).
-        out = fit_body(out, ANSWER_CHARS)
+        out = fit_body(out, ANSWER_CHARS, inner_first=name not in KB_TOOLS)
     out = strip_invisible(name, out)
     if name == "analysis_brief":
         from .analysistools import bounded_brief
@@ -2942,7 +2942,7 @@ FOOTNOTE_KEYS = ("state", "rules_in_force", "official_changes", "coverage", "mis
                  "where_source", "char")
 
 
-def fit_body(out: dict, cap: int) -> dict:
+def fit_body(out: dict, cap: int, inner_first: bool = True) -> dict:
     """An answer under `cap` with its footnotes: they are cut first only past a third of it (official changes
     on a long answer), then the answer's own part takes the rest, each entry's lists before whole entries
     (fit inner_first), a paged answer paged (next_offset)."""
@@ -2951,7 +2951,7 @@ def fit_body(out: dict, cap: int) -> dict:
         notes = fit(notes, cap // 3)
         notes.pop("trimmed", None)
     body = fit({k: v for k, v in out.items() if k not in notes and k not in FOOTNOTE_KEYS},
-               cap - _size(notes), inner_first=True)
+               cap - _size(notes), inner_first=inner_first)
     keys = [*out, *(k for k in body if k not in out)]  # the answer's order, then what the cut added (paging)
     return {k: (notes[k] if k in notes else body[k]) for k in keys if k in notes or k in body}
 

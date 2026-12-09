@@ -176,7 +176,7 @@ def test_advice_answers_carry_the_block_and_a_cut_answer_makes_room_for_it(monke
         assert [k for k in summary if k not in (tools.KB_TEXT_FIELD, tools.OUTSIDER_FIELD)][0] == "state"
         meta = tools.call(ctx, "class_meta", {"char": fakes.CHAR})
         assert meta["state"] == tools.STATE_POINTER
-        assert tools._size(meta) <= tools.KB_CHARS + tools.FOOTNOTE_CHARS
+        assert tools._size(meta) <= tools.ANSWER_CHARS
         # Not an advice answer: no block.
         assert "state" not in tools.call(ctx, "kb_topics", {})
     finally:
