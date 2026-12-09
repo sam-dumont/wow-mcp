@@ -2434,7 +2434,7 @@ def extract_altoholic(acct: Path, chars: dict[str, dict], state: dict, out: Out)
 # 0, 0, 0, 1, 0, 2, 0, 2, 0 over 9 rows (A12a). Those zeros are partial
 # snapshots (_fdb_partial): from one, no kill count is sent.
 FDB_KEYS = frozenset({"source", "at_basis", "pvp_rank", "rank_from", "renown", "highest_rank", "foreverdb_hk",
-                      "honor_points", "partial",
+                      "honor_points", "partial", "merchant_favor",
                       # kind obs and kind quest_pos (extract_foreverdb_own)
                       "obs_from", "obs_to", "obs_box", "obs_numbered", "obs_read", "obs_since", "obs_kills", "obs_looted", "obs_drops",
                       "quest_id", "spots",
@@ -2599,6 +2599,62 @@ def pvp_ranks(acct: Path, chars: dict[str, dict]) -> dict[str, dict]:
                  if k in ("highest_rank", "foreverdb_hk", "honor_points", "partial")}
         out[char] = {**d, **extra, "source": source, "at_basis": basis}
     return out
+
+
+# Currency 3402 "Merchant's Favor" (the Azeroth Commerce Authority's and Durotar Supply and Logistics' pattern
+# price), read the same way as 3473 from the same two tables and nothing else: Syndicator's currencies[3402] and
+# DataStore_Currencies' Totals[3402] (quantity in bits 0-19). A missing 3402 is "not recorded", never 0.
+FAVOR_CURRENCY = 3402
+
+
+def favor_held(acct: Path, chars: dict[str, dict]) -> dict[str, dict]:
+    """char -> {merchant_favor, at, at_basis, source}: the newest of Altoholic's and Syndicator's currency 3402
+    (a tie goes to Altoholic, whose row has its own time)."""
+    cands: dict[str, list] = {}
+    f_at, f_basis = observed(acct / "SavedVariables" / "DataStore_Currencies.lua")
+    for char, row in _ds_rows(acct, "DataStore_Currencies.lua", "DataStore_Currencies_Characters",
+                              ds_names(acct)).items():
+        packed = _currency(row.get("Totals"), FAVOR_CURRENCY)
+        if isinstance(packed, int) and not isinstance(packed, bool) and packed >= 0:
+            at = _ds_time(row)
+            cands.setdefault(char, []).append((at or f_at or 0, 1, "altoholic", packed & 0xFFFFF, at or f_at,
+                                               None if at else f_basis))
+    s_at, s_basis = observed(acct / "SavedVariables" / "Syndicator.lua")
+    synd = next(iter(read_sv_versions(acct / "SavedVariables" / "Syndicator.lua")), None) or {}
+    for c in (((synd.get("SYNDICATOR_DATA") or {}).get("Characters")) or {}).values():
+        det = (c or {}).get("details") if isinstance(c, dict) else None
+        if not isinstance(det, dict) or not det.get("character"):
+            continue
+        v = _currency(c.get("currencies"), FAVOR_CURRENCY)
+        if not isinstance(v, int) or isinstance(v, bool) or v < 0:
+            continue
+        char = char_of(str(det["character"]))
+        seen = (chars.get(char) or {}).get("seen") or None
+        at, basis = (seen, None) if seen and (s_at is None or seen <= s_at) else (s_at, s_basis)
+        cands.setdefault(char, []).append((at or 0, 0, "syndicator", v, at, basis))
+    out: dict[str, dict] = {}
+    for char, cs in cands.items():
+        _, _, source, v, at, basis = max(cs, key=lambda c: (c[0], c[1]))
+        out[char] = {"merchant_favor": v, "at": at, "at_basis": basis, "source": source}
+    return out
+
+
+def extract_favor(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> None:
+    """One wow-foreverdb event (kind favor) per character each time its Merchant's Favor changes (favor_held)."""
+    seen = state.setdefault("foreverdb", {})
+    for char, d in sorted(favor_held(acct, chars).items()):
+        if char not in chars:
+            continue
+        key = f"favor:{char}"
+        if seen.get(key) == d["merchant_favor"]:
+            continue
+        seen[key] = d["merchant_favor"]
+        at, basis = dated(d.get("at"), d.get("at_basis"))
+        ev = {"_time": iso(at), "feed": "wow-foreverdb", "kind": "favor", "char": char, "source": d["source"],
+              "at_basis": basis, "source_id": f"{d['source']}:{key}:{d['merchant_favor']}:{iso(at)}",
+              "_msg": f"{char}: {d['merchant_favor']} Merchant's Favor ({PVP_SOURCES[d['source']]})",
+              "merchant_favor": d["merchant_favor"]}
+        out.emit({k: v for k, v in ev.items() if k in EVENT_BASE or k in FDB_KEYS})
 
 
 def extract_foreverdb(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> None:
@@ -5633,6 +5689,7 @@ def extract_tree(wtf: Path, state: dict, out: Out, live: bool = True, only: froz
         run("altoholic", extract_altoholic, acct, chars, state, out)
         run("altoholic-gear", extract_altoholic_gear, acct, chars, state, out)
         run("foreverdb", extract_foreverdb, acct, chars, state, out)
+        run("favor", extract_favor, acct, chars, state, out)
         run("foreverdb-own", extract_foreverdb_own, acct, chars, state, out)
         run("foreverdb-quest-kill-pace", extract_quest_kill_pace, acct, chars, state, out)
         run("foreverdb-trainer-prices", extract_trainer_prices, acct, chars, state, out)

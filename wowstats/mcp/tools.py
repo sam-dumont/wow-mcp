@@ -168,6 +168,18 @@ def offset_arg(args: dict) -> int:
     return offset
 
 
+def call_every_page(ctx: Ctx, name: str, args: dict) -> dict:
+    """One tool's whole answer, as a client gets it page by page: the first page with each top-level list the
+    cap paged (next_offset) extended by the next pages'. For a check across tools and the eval, never a tool."""
+    out = call(ctx, name, args)
+    paged = [k for k in ((out.get("trimmed") or {}).get("cut") or {}) if "." not in k and "[" not in k] \
+        if isinstance(out, dict) else []
+    while paged and isinstance(out.get("next_offset"), int):
+        more = call(ctx, name, {**args, "offset": out["next_offset"]})
+        out = {**out, **{k: out[k] + (more.get(k) or []) for k in paged}, "next_offset": more.get("next_offset")}
+    return out
+
+
 def page_info(offset: int, returned: int, total: int | None) -> dict:
     end = offset + returned
     more = total is not None and end < total
@@ -827,10 +839,14 @@ def t_sessions(ctx: Ctx, args: dict) -> dict:
         # (wowstats.timebounds): what happened on its last record is in it.
         grouped = sorted({p.get("player") for p in met if in_span(parse_t(p.get("_time")), a, b)
                           and p.get("context") in GROUPED and p.get("player") != char})
+        secs = (b - a).total_seconds()
+        xp = int(c.get("xp_gained") or 0)
         out.append({
-            "start": iso(a), "end": iso(b), "dur": dur((b - a).total_seconds()),
+            "start": iso(a), "end": iso(b), "dur": dur(secs),
             "levels": f"{lv_from}->{lv_to}" if lv_from is not None else None,
-            "xp_gained": int(c.get("xp_gained") or 0) or None,
+            "xp_gained": xp or None,
+            "xp_per_hour": round(xp * 3600 / secs) if xp and secs >= SHORT_SESSION_S else None,
+            **({"short": SHORT_SESSION_WHY} if secs < SHORT_SESSION_S and not xp else {}),
             "quests_turned_in": int(c.get("quests_done") or 0), "quests_accepted": int(c.get("quests_accepted") or 0),
             "kill_records": int(c.get("kill_records") or 0), "paid_kills": int(c.get("paid_kills") or 0),
             "deaths": int(c.get("deaths") or 0),
@@ -849,11 +865,35 @@ def t_sessions(ctx: Ctx, args: dict) -> dict:
     kept = early[:max(0, limit - len(out))] if offset + len(out) >= len(in_range) else []
     # A cut list says so (invariants, property 7), and the rule is the one
     # the layer's sessions apply (it said 20 min, the pages and the analysis 330 s).
+    recent = recent_pace(out) if offset == 0 else None
     return {"char": char, "sessions": out + kept, "totals": _session_totals(m, in_range),
+            **({"recent_pace": recent} if recent else {}),
             **page_info(offset, len(out), len(in_range)),
             "more": len(in_range) > offset + len(out) or len(kept) < len(early),
             "gap_rule": f"more than {int(SESSION_GAP_S)} s without a Recorder record ends a session",
             **({"note": EARLY_NOTE, "tracking_from": at_utc(rec_first)} if kept else {})}
+
+
+# A login this short with no XP (a quick look at the mail, an 18-second login) is no play session: it stays in
+# the list, marked, and out of `recent_pace` (the eval of 2026-12-09 had to skip one by hand).
+SHORT_SESSION_S = 300
+SHORT_SESSION_WHY = f"under {SHORT_SESSION_S // 60} minutes with no XP: left out of recent_pace"
+RECENT_PACE_N = 3
+
+
+def recent_pace(sessions: list[dict], n: int = RECENT_PACE_N) -> dict | None:
+    """XP an hour over the `n` newest sessions that aren't short (the sessions' wall-clock time, AFK
+    included, as each session's `dur`)."""
+    real = [x for x in sessions if not x.get("short") and x.get("start") and x.get("end")]
+    if not real:
+        return None
+    use = real[:n]
+    secs = sum((parse_t(x["end"]) - parse_t(x["start"])).total_seconds() for x in use)
+    xp = sum(x.get("xp_gained") or 0 for x in use)
+    skipped = sum(1 for x in sessions[:sessions.index(use[-1]) + 1] if x.get("short"))
+    return {"sessions": len(use), "xp": xp, "dur": dur(secs),
+            "xp_per_hour": round(xp * 3600 / secs) if secs else None,
+            **({"short_left_out": skipped} if skipped else {})}
 
 
 def local_range(start: datetime | None, end: datetime | None) -> dict:
@@ -1040,6 +1080,44 @@ def local_when(t: datetime | None) -> str | None:
     return t.astimezone(prep.TZ).strftime("%Y-%m-%dT%H:%M:%S") if t else None
 
 
+def death_details(ask, rows: list[dict]) -> dict:
+    """The combat log's row per death (the layer's death_fights: killer, its level, attackers, the pack),
+    keyed by the death's time to the millisecond; {} without a matched combat log."""
+    if not rows:
+        return {}
+    try:
+        got = ask(metrics=["cl_deaths"], group_by=["death_t", "death_detail"])
+    except Exception:  # noqa: BLE001 - a layer without the log's deaths leaves the Recorder's facts alone
+        return {}
+    return {round(float(r["death_t"]), 3): json.loads(r["death_detail"]) for r in got
+            if r.get("death_t") is not None and r.get("death_detail")}
+
+
+def death_line(r: dict, at: dict, logged: dict) -> dict:
+    """One recent death decoded: when, where, the level, and from the combat log the killer (name and
+    level), how many creatures hit the character and the pack's kind. Not the Recorder's raw record."""
+    from wowstats import insights
+
+    key = round(parse_t(r.get("_time")).timestamp(), 3)
+    out = {"t": r.get("_time"), "zone": r.get("zone"), "level": opt_num(at.get(key))}
+    d = logged.get(key)
+    if not d:
+        out["killer"] = None
+        out["note"] = "no combat log for this death: killer and attackers unknown"
+        return out
+    name = d.get("last_name") or (forever.npc_name(d["last_npc_id"]) if d.get("last_npc_id") else None)
+    out["killer"] = ({"name": name or insights.unnamed_creature(None), "npc_id": d.get("last_npc_id"),
+                      "level": d.get("last_level"), "kind": d.get("last_kind")}
+                     if d.get("last_kind") or name else None)
+    out["attackers"] = d.get("attackers")
+    out["attackers_last_10s"] = d.get("attackers_10s")
+    if d.get("boss_name"):
+        out["boss"] = d["boss_name"]
+    if d.get("fight_kind"):
+        out["fight"] = d["fight_kind"]
+    return out
+
+
 def t_deaths(ctx: Ctx, args: dict) -> dict:
     from wowstats.analysis import pages
 
@@ -1067,10 +1145,9 @@ def t_deaths(ctx: Ctx, args: dict) -> dict:
     for i, r in enumerate(rows):
         newest.setdefault(r.get("zone") or "Unknown", i)
     by_zone = {(z or "Unknown"): int(c) for z, c in n["by_zone"].items()}
+    logged = death_details(ask, rows[:limit])
     return {"char": char, "total": n["total"],
-            "recent": [{"t": r.get("_time"), "zone": r.get("zone"),
-                        "level": opt_num(at.get(round(parse_t(r.get("_time")).timestamp(), 3))),
-                        "record": (r.get("_msg") or "")[:120] or None} for r in rows[:limit]],
+            "recent": [death_line(r, at, logged) for r in rows[:limit]],
             "by_zone": [{"zone": z, "n": c} for z, c in sorted(
                 by_zone.items(), key=lambda x: (-x[1], newest.get(x[0], len(newest))))][:limit],
             # Highest level first, as the newest deaths came first before.
@@ -1087,8 +1164,12 @@ def t_dungeons(ctx: Ctx, args: dict) -> dict:
         from .plantools import t_dungeon_options
 
         out = t_dungeon_options(ctx, args)
-        if "limit" in args and isinstance(out.get("dungeons"), list):
-            out["dungeons"] = out["dungeons"][:limit_arg(args, 20)]
+        if isinstance(out.get("dungeons"), list):
+            # A page of the ranked dungeons: the answer cap pages it whole dungeons at a time (next_offset),
+            # never a dungeon's own hand-ins (11 dungeons with their trips were 92k characters on a fixture).
+            every, offset = out["dungeons"], offset_arg(args)
+            got = every[offset:offset + limit_arg(args, 20)] if "limit" in args else every[offset:]
+            out = {**out, "dungeons": got, **page_info(offset, len(got), len(every))}
         return out
     char = resolve_char(ctx, args)
     start, end = time_range(args, None)
@@ -1779,7 +1860,8 @@ def _held_valued(ctx: Ctx, char: str, upgrades=(), held: dict | None = None) -> 
         return None
     row = gearmod.pick_sheet(gearmod.sheet_rows(read, cf(char))) or {}
     sheet = gearmod.sheet(row) if row else {}
-    ids = sorted(set(held.get("bags") or ()) | set(held.get("bank") or ()))
+    ids = set(held.get("bags") or ()) | set(held.get("bank") or ())
+    ids = sorted(ids | holdings.cooldown_outputs(ids))
     days = max(ahsource.HISTORY_DAYS, ahsource.WINDOW_DAYS)
     rows = ahshared.price_rows(ctx.store.events, ahshared.location(ctx.environ()),
                                start=datetime.now(UTC) - timedelta(days=days), items=ids) if ids else []
@@ -2314,12 +2396,100 @@ def t_play_analysis(ctx: Ctx, args: dict) -> dict:
     from wowstats.analysis import routeadvice
 
     a = analysis.answer({k: v for k, v in ctx.environ().items() if k.startswith("ANALYSIS_")}, char, "full",
-                        route_for=lambda state: routeadvice.live(ctx.store, char, state))
+                        route_for=lambda state: routeadvice.live(ctx.store, char, state),
+                        professions=professions_now(ctx, char))
     a.pop("runs", None)
     if a.get("last_analysis"):
         a["age"] = analysis_age(ctx, char)
     a["analysis_status"] = analysis_status(ctx, char)
     return a
+
+
+SOLD_DAYS = 14  # a sale this recent is said beside any advice to get the item again
+
+
+def recent_sales(ctx: Ctx, char: str, days: int = SOLD_DAYS) -> dict[int | str, dict]:
+    """item id, and lower-case item name -> {day, copper, n}: what the character sold on the auction house in
+    the last `days` days (ForeverDB's mail ledger, the layer's auction_* measures), the newest day per item.
+    The name too: the ledger's mails name the item, an id only when ForeverDB could tell it (the real Robes of
+    Insight sale had none). {} when not read."""
+    m = metrics(ctx, char)
+    if m is None:
+        return {}
+    since = local_range(datetime.now(UTC) - timedelta(days=days), None)["since"]
+    try:
+        rows = m.ask(metrics=["auction_mails", "auction_price_copper"], group_by=["item_id", "item_name", "time"],
+                     grain="day", where=[{"dimension": "auction_outcome", "op": "=", "value": "sale"}], since=since)
+    except Exception:  # noqa: BLE001 - the advice stands without it
+        logging.getLogger(__name__).exception("gear: no auction sales for %s", char)
+        return {}
+    out: dict[int | str, dict] = {}
+    for r in rows or []:
+        if not r.get("auction_mails"):
+            continue
+        day = str(r.get("day") or r.get("time") or "")[:10]
+        got = {"day": day, "copper": int(r.get("auction_price_copper") or 0), "n": int(r["auction_mails"])}
+        for key in (int(r["item_id"]) if r.get("item_id") is not None else None,
+                    str(r["item_name"]).lower() if r.get("item_name") else None):
+            if key is not None and (key not in out or day > out[key]["day"]):
+                out[key] = got
+    return out
+
+
+def mark_sold(out: dict, sold: dict[int | str, dict]) -> dict:
+    """Every item of a gear answer the character sold lately says so (`you_sold`), and the answer lists them
+    (`sold_recently`) with what to say: the eval of 2026-12-09 had gear name Robes of Insight the chest BiS a
+    day after the character sold it, with no word of the sale."""
+    if not sold or not isinstance(out, dict):
+        return out
+    hit: dict[int | str, dict] = {}
+
+    def walk(v):
+        if isinstance(v, dict):
+            iid, name = v.get("item_id"), v.get("item") or v.get("name")
+            got = {k: walk(x) for k, x in v.items()}
+            key = iid if isinstance(iid, int) and iid in sold else \
+                name.lower() if isinstance(name, str) and iid is not None and name.lower() in sold else None
+            if key is not None:
+                s = sold[key]
+                hit[iid] = {"item": name, "item_id": iid, **s}
+                got["you_sold"] = f"you sold it on {s['day']} for {gold(s['copper'])}"
+            return got
+        if isinstance(v, list):
+            return [walk(x) for x in v]
+        return v
+
+    got = walk(out)
+    if hit:
+        got["sold_recently"] = {"items": list(hit.values()),
+                                "say": "The character sold these on the auction house lately: never advise buying "
+                                       "one back without saying so (when, for how much) and why it is worth it now."}
+    return got
+
+
+def t_gear_sold(ctx: Ctx, args: dict) -> dict:
+    """gear, each item the character sold in the last SOLD_DAYS days marked (mark_sold)."""
+    out = t_gear(ctx, args)
+    if isinstance(out, dict) and isinstance(out.get("char"), str) and not args.get("export"):
+        out = mark_sold(out, recent_sales(ctx, out["char"]))
+    return out
+
+
+def professions_now(ctx: Ctx, char: str) -> dict | None:
+    """profession -> (rank, cap) on the newest sheet (the layer's profession_rank and profession_max_rank, as the
+    analysis' gold.professions fact reads them); None when it can't be read: a kept finding is then served as
+    it was."""
+    from wowstats import eventcache
+
+    try:
+        # Its own read set: a recheck of the findings' facts isn't the data they were built from (as_of).
+        with eventcache.reading():
+            rows = layer_ask(ctx, char)(metrics=["profession_rank", "profession_max_rank"],
+                                        group_by=["profession"])
+    except Exception:  # noqa: BLE001 - the findings matter more than their recheck
+        return None
+    return {r["profession"]: (r.get("profession_rank"), r.get("profession_max_rank")) for r in rows
+            if r.get("profession")} or None
 
 
 def analysis_age(ctx: Ctx, char: str) -> dict | None:
@@ -2437,7 +2607,9 @@ TOOLS: tuple[Tool, ...] = (
          "step to do next is next_step's.",
          schema({"char": CHAR, "guide": {"type": "string", "description": "Part of a guide name to filter on."},
                  "since": SINCE, "until": UNTIL, "limit": lim(12, 100)}), t_guide_steps),
-    Tool("deaths", "Deaths", "Deaths: the latest ones with zone and level, and counts per zone and per level.",
+    Tool("deaths", "Deaths", (
+        "Deaths: the latest ones with zone, level, the killer and its level and how many creatures hit the "
+        "character (combat log), and counts per zone and per level."),
          schema({"char": CHAR, "since": SINCE, "until": UNTIL, "limit": lim(15)}), t_deaths),
     Tool("dungeons", "Dungeons",
          "Dungeon runs, newest first: level, time, XP and XP/h inside, `trip` (quest XP, quests turned in "
@@ -2448,7 +2620,7 @@ TOOLS: tuple[Tool, ...] = (
          "pick up, kill XP), gear per clear; for ones it "
          "did, looping it (gold/h, runs for the mount). `sort` gear ranks by the gear it holds for the "
          "character; `dungeon` keeps one, with all its loot.",
-         schema({"char": CHAR, "since": SINCE, "until": UNTIL, "limit": lim(20),
+         schema({"char": CHAR, "since": SINCE, "until": UNTIL, "limit": lim(20), "offset": OFFSET,
                  "options": {"type": "boolean",
                              "description": "The dungeons worth running now, ranked, instead of past runs."},
                  "dungeon": {"type": "string",
@@ -2541,7 +2713,7 @@ TOOLS: tuple[Tool, ...] = (
                              "description": "Instead of the advice, per slot every way to an upgrade with its "
                                             "cost: quest (on the route or not), dungeon drop (trip time at the "
                                             "drop chance), world drop (luck, observed AH price), craft; "
-                                            "`in_current_zone` marks the ones in `zone`."}}), t_gear),
+                                            "`in_current_zone` marks the ones in `zone`."}}), t_gear_sold),
     Tool("next_moves", "What to do now",
          "Answers 'besides following Polestar, what should I do now?': upgrades in reach (\"70% → 91% on "
          "your chest\", where to get them), dungeons at the character's level with upgrades, "
@@ -2670,9 +2842,12 @@ KB_CHARS = 24_000
 # (the refresh PR #535 failed on it).
 FOOTNOTE_CHARS = 1_500
 TRIM_FIRST = ("open_questions", "coming_up", "upcoming", "known", "weeks")
-TRIM_LAST = ("contradictions", "conflicts", "levelling_ids", "guides")
+# A list a total is the sum of (a dungeon's hand-ins: its xp_quests; a horizon's days: its summary.days) reads
+# as wrong when cut: last too (CI on 2026-12-09: the cap left a 22-day plan with one day).
+# Gear's slots are the whole character: cut last too (CI, 2026-12-09: 17 slots cut to 10 on a fixture).
+TRIM_LAST = ("contradictions", "conflicts", "levelling_ids", "guides", "handins", "days", "slots")
 # Lists that read as the whole of something when cut (what is left to train): last too.
-TRIM_LAST_PATHS = ("train.",)
+TRIM_LAST_PATHS = ("train.", "rules_in_force.")
 KB_TEXT = 1_200  # one string, once the lists are as short as they go
 
 
@@ -2691,7 +2866,7 @@ def _lists(v, path: str = ""):
             yield from _lists(x, f"{path}[{i}]")
 
 
-def fit(out: dict, cap: int = KB_CHARS) -> dict:
+def fit(out: dict, cap: int = KB_CHARS, inner_first: bool = False) -> dict:
     """The answer under `cap` characters: the list that weighs most loses
     its last quarter until it fits (never below one entry), side lists
     (what's coming, open questions...) first, citations and contradictions
@@ -2714,13 +2889,22 @@ def fit(out: dict, cap: int = KB_CHARS) -> dict:
 
         side = [(p, x) for p, x in lists if name(p) in TRIM_FIRST]
         rest = [(p, x) for p, x in lists if name(p) not in TRIM_LAST and not p.startswith(TRIM_LAST_PATHS)]
+        if inner_first and not side:
+            # An answer that isn't a page of a list (gear's slots, a plan's blocks): each entry's own lists
+            # (its ways, its sources) before whole entries; a paged answer (offset, total) pages instead.
+            paged = isinstance(out.get("offset"), int) and isinstance(out.get("total"), int)
+            inner = [(p, x) for p, x in rest if "." in p or "[" in p]
+            rest = (rest if paged else inner) or rest
         lists = side or rest or lists
         path, big = max(lists, key=lambda px: _size(px[1]))
         keep = max(1, len(big) - max(1, len(big) // 4))
         cut[path] = cut.get(path, 0) + len(big) - keep
         del big[keep:]
-        # A clipped KB search page must resume at the first unsent source.
-        if path == "results" and "next_offset" in out:
+        # A clipped page must resume at the first unsent row: a KB search's results, or any answer's own
+        # top-level list when it says its offset and total (sessions, inventory, writs...).
+        if ("." not in path and "[" not in path and isinstance(out.get("offset"), int)
+                and isinstance(out.get("total"), int) and (path == "results" or "next_offset" in out
+                                                           or out.get("total", 0) > out["offset"] + keep)):
             out.update(page_info(out["offset"], keep, out["total"]))
 
     def clip(v):
@@ -2798,14 +2982,17 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     # The character's world and state today (wowstats.state): computed once
     # per data change, never cut (docs/design/coaching.md, decision 2). An
     # answer under the cut makes room for it: its own lists are cut first.
-    world = state_for(ctx, out["char"]) if name in RULES_TOOLS and isinstance(out, dict) \
-        and "state" not in out and isinstance(out.get("char"), str) else None
+    # The whole block rides on character_summary only (the eval of 2026-12-09: ~10k of state and rules on
+    # every advice answer took plan_session to 114k characters); elsewhere a pointer to it.
+    world = None
+    if name in RULES_TOOLS and isinstance(out, dict) and "state" not in out and isinstance(out.get("char"), str):
+        world = state_for(ctx, out["char"]) if name in FULL_STATE_TOOLS else dict(STATE_POINTER)
     # A class-filtered or char-less answer (news with class=PRIEST, whats_new) is still advice: the rules for
     # the class asked, else the character's the call resolves to (exam q8). Read before the cut, which makes
     # room for them.
     unnamed = rules_unnamed(ctx, args, RULES_TOOLS[name](args, out)) if name in RULES_TOOLS \
         and isinstance(out, dict) and "rules_in_force" not in out and not isinstance(out.get("char"), str) else None
-    if unnamed and name in KB_TOOLS:
+    if unnamed and name not in FULL_STATE_TOOLS:
         # Under the knowledge base's cap, every class's list (7 KB for a Druid) would cut the answer's own
         # contradictions: each change's effect by day, the values and sources in the rules_in_force tool.
         from wowstats.analysis.drive import lane_rules
@@ -2833,7 +3020,7 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
             and isinstance(out.get("char"), str):
         block = rules_for(ctx, out["char"], out, RULES_TOOLS[name](args, out))
         if block is not None:
-            out = {**out, "rules_in_force": block}
+            out = {**out, "rules_in_force": block if name in FULL_RULES_TOOLS else short_rules(block)}
     elif unnamed is not None and isinstance(out, dict):
         out = {**out, "rules_in_force": unnamed}
     # What Blizzard's posts changed about the quests, items, vendors and professions the advice names (the 7 Dec
@@ -2857,12 +3044,67 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     # attribution, with the link, wherever one shows (GPL-3.0 section 7(b)).
     if isinstance(out, dict) and "where_source" not in out and gearmod.sources_credited(out):
         out = {**out, "where_source": dict(gearmod.SOURCE_CREDIT)}
+    # The links first: the cap measures what the client gets (the local check of 2026-12-09: gear and
+    # professions came out 2-3k over it, the links added after the cut).
+    from . import wowhead
+
+    out = wowhead.annotate(out)
+    if isinstance(out, dict) and name not in UNCAPPED and _size(out) > ANSWER_CHARS:
+        # Every other tool under ANSWER_CHARS, its footnotes included (the eval of 2026-12-09: answers of
+        # 57-140k characters went to a file the model read with jq).
+        out = fit_body(out, ANSWER_CHARS, inner_first=name not in KB_TOOLS)
     out = strip_invisible(name, out)
     if name == "analysis_brief":
         from .analysistools import bounded_brief
 
         return bounded_brief(out, args)
     return out
+
+
+# The tools that carry the character's whole `state` and `rules_in_force` block; every other advice answer a
+# pointer to them and the rules' effects by day (short_rules).
+FULL_STATE_TOOLS = frozenset({"character_summary"})
+STATE_POINTER = {"in": "character_summary",
+                 "note": "The character's full state (calendar, pace, reputations, unlocks, professions, gold) rides "
+                         "on character_summary only, to keep answers small: read it there."}
+# News is where "what is coming" is asked: its rules block whole too, with the old and new values.
+FULL_RULES_TOOLS = FULL_STATE_TOOLS | {"news"}
+# Answers with their own bound: analysis_brief pages itself (bounded_brief); a write's receipt is small.
+UNCAPPED = frozenset({"analysis_brief"})
+
+
+# Any other tool's answer, its footnotes included: the cut the server's own analysis runner makes on a tool
+# result (wowstats.analysis.auto.RESULT_CHARS), under Claude Code's 50,000 characters past which a result goes to
+# a file (code.claude.com/docs/en/mcp, "MCP output limits and warnings"). The gear answer's own part is bounded at
+# 30,000 (tests/mcp/test_tool_surface.py), list_metrics' index at the same 40,000.
+ANSWER_CHARS = 40_000
+# What every answer carries besides its own part: kept whole as long as they take at most a third of the cap.
+FOOTNOTE_KEYS = ("state", "rules_in_force", "official_changes", "coverage", "missing", "as_of", "score_source",
+                 "where_source", "char")
+
+
+def fit_body(out: dict, cap: int, inner_first: bool = True) -> dict:
+    """An answer under `cap` with its footnotes: they are cut first only past a third of it (official changes
+    on a long answer), then the answer's own part takes the rest, each entry's lists before whole entries
+    (fit inner_first), a paged answer paged (next_offset)."""
+    notes = {k: out[k] for k in FOOTNOTE_KEYS if k in out}
+    if _size(notes) > cap // 3:
+        notes = fit(notes, cap // 3)
+        notes.pop("trimmed", None)
+    body = fit({k: v for k, v in out.items() if k not in notes and k not in FOOTNOTE_KEYS},
+               cap - _size(notes), inner_first=inner_first)
+    if isinstance(body.get("trimmed"), dict):  # the answer's cap, not its body's share (that moves with coverage)
+        body["trimmed"]["max_chars"] = cap
+    keys = [*out, *(k for k in body if k not in out)]  # the answer's order, then what the cut added (paging)
+    return {k: (notes[k] if k in notes else body[k]) for k in keys if k in notes or k in body}
+
+
+def short_rules(block: dict) -> dict:
+    """The rules in force as an answer other than character_summary carries them: each change's effect by day
+    (drive.lane_rules), the old and new values and the sources left to the rules_in_force tool."""
+    from wowstats.analysis.drive import lane_rules
+
+    return {**(lane_rules(block) or {}), "how": RULES_SHORT_HOW}
 
 
 def strip_invisible(name: str, out):

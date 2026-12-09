@@ -72,7 +72,7 @@ guide and don't write SQL for it.
    Use the dated quotes and expected craft counts for the requested stretch. Check the per-group totals,
    price gaps and `unverified_access` before calling a recipe the only option. Page with `offset` when needed.
 4. "Which writs to reach Friendly", "which Craftsman's Writs are worth it": one call, `professions` with
-   `writs: true`. Open with its `model` line as is (reputation is a one-time gate per standing, paid with writs;
+   `writs: true`. Open with its `model` line as is (reputation in order: the first crate, the one-time quests, then writs;
    Favor is each pattern's price, paid with crates). Then `held_writs` (in the bags or the quest log: hand those
    in first, at their `turn_in`), then `cheapest_set`: its `order` grouped by turn-in continent and zone and its
    `travel`; with `one_continent_set`, set it against the cheapest with its `extra_gold` and let the player pick.
@@ -106,7 +106,7 @@ question with two goals, load the wow-analyst skill too: it holds the method.
   `check_plan` in `derived`. What no tool has: say it is not in the data, never guess it.
 - A prescription: ordered actions, each with its amount, place, day, reason and cost. A multi-day ask gets
   a day by day plan. A fact with nothing to do about it is an observation: say it apart.
-- `state` first: the dated event, gate, cooldown or `cap_lands` that changes the advice, with its date and
+- `state` first (on character_summary; other answers carry a pointer to it): the dated event, gate, cooldown or `cap_lands` that changes the advice, with its date and
   days to go (`in_days`). Apply `rules_in_force`, newest first, and its `coming`: a guide's number from
   before a change is outdated by it; say which change and its date. State every change marked `yours` (it
   names a talent or spell the character has) and every `coming` one within 3 days, with its date; a

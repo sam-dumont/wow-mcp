@@ -954,3 +954,23 @@ def test_every_client_lane_missing_stops_the_run_as_on_the_server(demo):
     assert pr["run"]["pass"] == "done" and "gold broke" in pr["run"]["stopped"] and pr["last_analysis"] is None
     again = call("analysis_brief", {})
     assert again["next"]["pass"] == "lane" and not drive.current(env, D.CHAR).get("stopped")
+
+
+def test_a_finding_on_a_profession_cap_that_moved_is_kept_as_an_observation(tmp_path):
+    """The eval of 2026-12-09: play_analysis served "Enchanting blocked until the next rank" (6 Dec, 225/225) a
+    day after Artisan was trained (225/300 on the sheet): the professions tool and the analysis disagreed."""
+    env = {"ANALYSIS_STATE_DIR": str(tmp_path)}
+    row = {"profession": "Enchanting", "profession_rank": 225, "profession_max_rank": 225}
+    finding = {"key": "ench-gate", "title": "Enchanting is capped", "text": "Enchanting 225/225: train Artisan.",
+               "sql": lanes.PREFIX + lanes.PROFESSION_FACT, "row": row, "relevance": 3,
+               "action": {"do": "Train Artisan", "where": "Uldaman", "blocked_by": "the next rank", "next_step": "go"}}
+    analysis.save_state(env, D.CHAR, {"schema": analysis.SCHEMA, "char": D.CHAR, "level": 51,
+                                      "findings": {"ench-gate": finding},
+                                      "nudges": [{"text": "Train Artisan Enchanting.", "findings": ["ench-gate"]}]})
+    same = analysis.answer(env, D.CHAR, professions={"Enchanting": (225, 225)})
+    assert same["findings"][0]["action"] and [n["text"] for n in same["nudges"]] == ["Train Artisan Enchanting."]
+    got = analysis.answer(env, D.CHAR, professions={"Enchanting": (225, 300)})
+    f = got["findings"][0]
+    assert f["action"] is None and f["observation"] and f["past"].startswith("Enchanting is at 225/300 now")
+    assert got["nudges"] == [] and got["on_hold"][0]["reason"] == "facts moved"
+    assert lanes.moved("gold.professions", [row], None) is None  # nothing read now: served as it was

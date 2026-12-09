@@ -406,6 +406,10 @@ class Prebuilt:
         self.retry_spent = False
         self.fact_errors: dict[str, str] = {}  # a fact pack's key -> why its last build failed (ui.App.facts)
         self.expected: int | None = None  # how many answers the last full build made (/healthz progress)
+        # The set another release (or prepared-data version) wrote, read back at start: never served as the
+        # set, only as the answer a call gets while the first build of this release runs (Shelf.previous,
+        # marked refreshing), so a deploy doesn't refuse every stored tool for the whole first build.
+        self.carried: dict[str, dict] | None = None
         self._since: float | None = None  # when the page started waiting
 
     @property
@@ -634,6 +638,16 @@ class Prebuilt:
             if not ok:
                 if isinstance(doc, dict) and isinstance(doc.get("answers"), dict):
                     self.dropped = "version"  # the placeholder says a new version is in
+                    old = doc.get("version")
+                    # The same person's and view's set (view, stores, account, settings, gear reference) from
+                    # another release or prepared-data version, young enough and not built empty: kept for
+                    # Shelf.previous until this release's first build is in. Other settings: never.
+                    same = isinstance(old, list) and old[2:] == self.version()[2:]
+                    young = 0 <= time.time() - float(doc.get("built_at") or 0) < MAX_AGE_S
+                    mark = doc.get("mark") if isinstance(doc.get("mark"), list) else []
+                    if same and young and not (len(mark) >= 2 and str(mark[1]) in ("", "0")):
+                        self.carried = deduplicated(doc["answers"])
+                        return  # the file stays until this release's first set replaces it (save)
                 with contextlib.suppress(OSError):
                     p.unlink()
                 return
@@ -852,10 +866,22 @@ class Prebuilt:
                 and not self.replacing and self._stale(self.stamp, None, self.stamp_now()) is None)
 
     def _raise(self, r: dict) -> None:
+        raise Rebuilding(r, self.retry_s(r))
+
+    def retry_s(self, r: dict) -> int:
+        """Seconds to the next try, 2 to 10: the last build's time left, else the build under way's own pace
+        (answers made so far against the last full set's count), else 10. A flat 5 told a caller to come back
+        every 5 seconds through a 25-minute first build after a release (eval of 2026-12-09)."""
+        elapsed = time.time() - (self._since or time.time())
         left = None
         if r["expected_s"]:
-            left = r["expected_s"] - (time.time() - (self._since or time.time()))
-        raise Rebuilding(r, 5 if left is None else int(min(10, max(2, left))))
+            left = r["expected_s"] - elapsed
+        else:
+            b, total = self.build, self.expected
+            done = len(b.answers) if b is not None else 0
+            if total and done and elapsed > 0:
+                left = elapsed * max(0, total - done) / done
+        return 10 if left is None else int(min(10, max(2, left)))
 
     def wait(self) -> None:
         """Raises Rebuilding while the page as a whole waits for a build;
@@ -1032,6 +1058,7 @@ class Prebuilt:
                 # backfill kept sending: each build was overtaken by the
                 # next upload, for as long as the backfill ran.
                 self.answers = deduplicated(answers)
+                self.carried = None
                 self.deps = {k: b.deps[k] for k in self.answers if k in b.deps}
                 self.mark, self.built_at, self.gen, self.hide = mark, now, gen, hide
                 self.inputs = self._recorded()
@@ -1483,7 +1510,7 @@ class Shelf:
         in hand while its rebuild runs (Prebuilt.kept_while_rebuilding); the
         analysis' fact pack waits for its build instead."""
         self.__get, self.__miss = s.get, s.miss
-        self.__held = lambda key: (s.answers or {}).get(key)
+        self.__held = lambda key: (s.answers if s.answers is not None else s.carried or {}).get(key)
         self.__kept = s.kept_while_rebuilding if keep_while_rebuilding else (lambda key: None)
         self.__empty = s.built_empty
 

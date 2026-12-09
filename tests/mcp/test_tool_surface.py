@@ -12,7 +12,7 @@ import pytest
 from tests.mcp import fakes, inmem
 from tests.mcp.test_annotations import lab  # noqa: F401 - the fixture
 from wowstats.analysis import auto, semantic
-from wowstats.mcp import analysistools, server, tools
+from wowstats.mcp import analysistools, server, tools, wowhead
 from wowstats.mcp.store import Store
 
 CHAR = fakes.CHAR
@@ -77,7 +77,7 @@ def test_upgrades_and_how_to_get_each_is_one_call(lab):  # noqa: F811
         assert s["worn_standing"] == by[s["slot"]]["worn_standing"]
         if by[s["slot"]].get("detail") != "compact":  # a compact row past the limit names no BiS
             assert (s.get("bis") or {}).get("item_id") == (by[s["slot"]].get("bis") or {}).get("item_id")
-    assert "buy_now" in g and size({k: v for k, v in g.items() if k in plantools_keys(g)}) <= tools.KB_CHARS
+    assert "buy_now" in g and size({k: v for k, v in g.items() if k in plantools_keys(g)}) <= tools.ANSWER_CHARS
     cut = max(g["slots"], key=lambda s: s.get("options_left_out", 0))
     one = tools.call(ctx, "gear", {"char": CHAR, "options": True, "slot": cut["slot"]})
     assert [s["slot"] for s in one["slots"]] == [cut["slot"]]
@@ -100,7 +100,8 @@ def test_upgrades_and_how_to_get_each_is_one_call(lab):  # noqa: F811
 # The gear answer's own part (the footnotes every advice tool carries left out: state, rules_in_force,
 # official_changes, coverage, missing, as_of) at the default limit: 67 KB before the slots past the limit
 # went compact and an item's whole record came once (27 KB on the fixture, 2026-12-08).
-GEAR_OWN_CHARS = 30_000
+# Since 2026-12-09 with the Wowhead links in, as the client gets them (they were added after this was measured).
+GEAR_OWN_CHARS = 31_000
 FOOTNOTES = ("state", "rules_in_force", "official_changes", "coverage", "missing", "as_of")
 
 
@@ -113,7 +114,7 @@ def test_gear_lists_the_limit_in_full_and_the_other_slots_in_a_line(lab):  # noq
         if s.get("detail") == "compact":
             assert "worn_fit" in s  # an off-spec worn item is said on every slot (eval off_spec_weapon)
         if s.get("detail") == "compact" and s.get("best_now"):
-            assert set(s["best_now"]) <= set(tools.SLIM_ITEM)
+            assert set(s["best_now"]) <= {*tools.SLIM_ITEM, "wowhead"}
             assert s["best_now"]["line"]
     listed = {u["item_id"] for u in g["next_upgrades"]}
     for s in full:  # an item next_upgrades holds whole is named here, never repeated
@@ -236,3 +237,69 @@ def test_pve_asked_before_60_says_it_scores_the_set_to_keep(lab):  # noqa: F811
     pve = tools.call(ctx, "gear", {"char": CHAR, "spec": "holy", "mode": "pve"})
     assert "mode_bank" not in lvl and pve["mode_bank"] and pve["mode_from"] == "asked"
     assert pve["mode"] != lvl["mode"] and pve["weights_from"]["note"] != lvl["weights_from"]["note"]
+
+
+BIG_TOOLS = [("plan_session", {"days": 1, "hours_per_day": 2}), ("dungeons", {"options": True}),
+             ("play_analysis", {}), ("talent_changes", {}), ("professions", {}), ("list_metrics", {}),
+             ("gear", {"options": True}), ("character_summary", {})]
+
+
+def test_every_answer_stays_under_the_cap_and_the_full_state_rides_on_the_summary_only(lab):  # noqa: F811
+    """The eval of 2026-12-09: plan_session 114k characters, dungeons, play_analysis, talent_changes, professions
+    and list_metrics 57-140k, each with the ~10k state and rules block; only the knowledge-base tools were cut."""
+    ctx, _ = lab
+    sizes = {}
+    for name, args in BIG_TOOLS:
+        out = tools.call(ctx, name, {"char": CHAR, **args}) if name != "list_metrics" else tools.call(ctx, name, {})
+        # Measured as the client gets it: the links are in (the local check of 2026-12-09 found gear and
+        # professions 2-3k over the cap, the links added after the cut).
+        assert wowhead.annotate(out) == out, name
+        sizes[name] = size(out)
+        if name != "character_summary" and isinstance(out.get("state"), dict):
+            assert out["state"] == tools.STATE_POINTER, name
+    assert all(n <= tools.ANSWER_CHARS for n in sizes.values()), sizes
+
+
+def test_a_long_answer_is_cut_in_its_entries_and_a_page_pages():
+    """fit_body: the footnotes kept, each entry's own lists cut before whole entries; a paged list pages."""
+    blocks = [{"block": i, "steps": [{"say": "x" * 300} for _ in range(40)]} for i in range(10)]
+    out = tools.fit_body({"char": CHAR, "blocks": blocks, "coverage": {"recorder": "complete"}}, 40_000)
+    assert size(out) <= 40_000 and len(out["blocks"]) == 10 and out["coverage"] == {"recorder": "complete"}
+    page = {"char": CHAR, "offset": 0, "total": 300, "rows": [{"say": "y" * 400} for _ in range(300)]}
+    got = tools.fit_body(page, 40_000)
+    assert size(got) <= 40_000 and got["next_offset"] == len(got["rows"]) < 300
+
+
+def test_an_options_badge_is_on_its_slots_own_standing():
+    """The eval of 2026-12-09: one gear answer said the main hand stood at 54% of BiS and, in its options, "70% ->
+    100%": the options read the plan's advice, the slot the gear answer's, at two moments of a rebuild."""
+    from wowstats.mcp import plantools
+
+    opt = {"item": "Staff of Fixtures", "item_id": 1, "bis_pct": 100, "bis_pct_worn": 70, "delta_pct": 30,
+           "bis_tier": "bis", "bis_tier_worn": None, "line": "70% → 100% on your weapons"}
+    plain = {"slots": [{"slot": "Main hand", "worn": "Staff of Lore", "worn_standing": "54% of BiS"}]}
+    got = plantools._join_slots([{"slot": "Main hand", "options": [opt]}], plain, "", "")[0]
+    o = got["options"][0]
+    assert got["worn_standing"] == "54% of BiS" and o["bis_pct_worn"] == 54 and o["bis_pct"] == 77
+    assert o["line"] == "54% → 77% on your weapons" and o["delta_pct"] == 23
+    same = plantools._join_slots([{"slot": "Main hand", "options": [{**opt, "bis_pct_worn": 54}]}], plain, "", "")
+    assert same[0]["options"][0]["bis_pct"] == 100  # they agree: untouched
+    # A ring's option replaces one of the pair, the slot's standing may be the other's: left as it is.
+    ring = {"slots": [{"slot": "Finger", "worn": "Band of Fixtures", "worn_standing": "87% of BiS"}]}
+    got = plantools._join_slots([{"slot": "Finger", "options": [{**opt, "bis_pct_worn": 34}]}], ring, "", "")
+    assert got[0]["options"][0]["bis_pct_worn"] == 34 and got[0]["options"][0]["bis_pct"] == 100
+
+
+def test_a_login_of_seconds_is_left_out_of_the_recent_pace():
+    """The eval of 2026-12-09: the newest "session" was an 18-second login with no XP, counted in "the last 3
+    sessions" unless skipped by hand."""
+    def s(start, end, xp, short=False):
+        return {"start": start, "end": end, "xp_gained": xp, **({"short": tools.SHORT_SESSION_WHY} if short else {})}
+
+    got = tools.recent_pace([s("2026-12-09T05:14:00Z", "2026-12-09T05:14:18Z", None, short=True),
+                             s("2026-12-08T18:00:00Z", "2026-12-08T20:00:00Z", 50_000),
+                             s("2026-12-07T18:00:00Z", "2026-12-07T19:00:00Z", 20_000),
+                             s("2026-12-06T18:00:00Z", "2026-12-06T19:00:00Z", 23_000),
+                             s("2026-12-05T18:00:00Z", "2026-12-05T23:00:00Z", 1)])
+    assert got == {"sessions": 3, "xp": 93_000, "dur": tools.dur(4 * 3600), "xp_per_hour": 23_250,
+                   "short_left_out": 1}

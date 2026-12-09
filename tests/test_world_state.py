@@ -162,8 +162,9 @@ def test_a_part_that_fails_says_so_and_the_rest_goes_out(demo, monkeypatch):
 
 
 def test_advice_answers_carry_the_block_and_a_cut_answer_makes_room_for_it(monkeypatch):
-    """Every advice answer carries `state`; an answer under the KB cut is cut
-    in its own lists to make room, the block whole (decision 2)."""
+    """character_summary carries the whole `state`, first; every other advice answer a pointer to it (the eval
+    of 2026-12-09: the block on every answer took plan_session to 114k characters), and every answer stays
+    under the cap with its footnotes."""
     big = {"as_of": "2026-12-06", "how": "x" * 6000}
     monkeypatch.setattr(tools, "state_for", lambda ctx, char: dict(big))
     fake = fakes.FakeStores(logs=fakes.PREP + fakes.LOGS)
@@ -174,10 +175,8 @@ def test_advice_answers_carry_the_block_and_a_cut_answer_makes_room_for_it(monke
         # First, after the reference-data notes: a client truncating a long answer cuts its end, not the block.
         assert [k for k in summary if k not in (tools.KB_TEXT_FIELD, tools.OUTSIDER_FIELD)][0] == "state"
         meta = tools.call(ctx, "class_meta", {"char": fakes.CHAR})
-        assert meta["state"] == big
-        body = {k: v for k, v in meta.items() if k not in ("state", "rules_in_force", "coverage", "missing",
-                                                          tools.KB_TEXT_FIELD)}
-        assert tools._size(body) + tools._size({"state": big}) <= tools.KB_CHARS
+        assert meta["state"] == tools.STATE_POINTER
+        assert tools._size(meta) <= tools.ANSWER_CHARS
         # Not an advice answer: no block.
         assert "state" not in tools.call(ctx, "kb_topics", {})
     finally:

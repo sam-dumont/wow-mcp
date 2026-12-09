@@ -855,7 +855,7 @@ def held_on(line: dict, findings: dict) -> list[str]:
     return [k for k in keys if k not in findings or findings[k].get("revalidate") or findings[k].get("doubtful")]
 
 
-def standing(state: dict, route: dict | None = None) -> dict:
+def standing(state: dict, route: dict | None = None, moved: set | frozenset = frozenset()) -> dict:
     """The kept lines every reader shows, by one rule (held_on): `nudges`
     and `patterns` that stand on findings judged under today's definitions,
     and `on_hold`, the others ({kind, text, waits_on}), which come back
@@ -875,6 +875,12 @@ def standing(state: dict, route: dict | None = None) -> dict:
             waits = held_on(line, findings)
             if waits:
                 out["on_hold"].append({"kind": kind, "text": line.get("text"), "waits_on": waits})
+            elif kind == "nudge" and moved.intersection(line.get("findings") or []) \
+                    and not past.intersection(line.get("findings") or []):
+                # Its finding's facts moved since the run (a profession trained, a level left): held until the
+                # next analysis, never served as a to-do.
+                out["on_hold"].append({"kind": kind, "text": line.get("text"), "reason": "facts moved",
+                                       "waits_on": sorted(moved.intersection(line.get("findings") or []))})
             elif kind == "nudge" and (routeadvice.superseded(line, route or {})
                                       or past.intersection(line.get("findings") or [])):
                 out["on_hold"].append({"kind": kind, "text": line.get("text"),
@@ -1268,14 +1274,18 @@ def names_mark(finding: dict) -> dict:
 HELD = "From an earlier analysis: not checked again since the data changed"
 
 
-def _now_or_past(f: dict, level: int | None) -> dict:
+def _now_or_past(f: dict, level: int | None, professions: dict | None = None) -> dict:
     """A kept finding as a reader shows it: one marked to revalidate is
     held (its action waits, like its nudges: HELD); one on a fact about a
-    level the character has left is an observation (lanes.past)."""
+    level the character has left, or on a profession whose rank or cap has
+    moved since (lanes.moved), is an observation (lanes.past)."""
     from . import lanes
 
     sql = str(f.get("sql") or "")
-    gone = lanes.past(sql[len(lanes.PREFIX):], [f.get("row")], level) if sql.startswith(lanes.PREFIX) else None
+    fid = sql[len(lanes.PREFIX):] if sql.startswith(lanes.PREFIX) else None
+    gone = lanes.past(fid, [f.get("row")], level) if fid else None
+    if fid and not gone and (why := lanes.moved(fid, [f.get("row"), *(f.get("rows") or [])], professions)):
+        f = {**f, "action": None, "observation": True, "past": why, "moved": True}
     if gone:
         f = {**f, "action": None, "observation": True, "past": gone}
     if f.get("revalidate"):
@@ -1283,7 +1293,7 @@ def _now_or_past(f: dict, level: int | None) -> dict:
     return f
 
 
-def answer(env: dict, char: str, tier: str = "full", *, route_for=None) -> dict:
+def answer(env: dict, char: str, tier: str = "full", *, route_for=None, professions: dict | None = None) -> dict:
     """GET /api/analysis: one character's kept state for the full view, or
     the server-built cards and the time per level (tier "zogzog")."""
     from . import routeadvice
@@ -1298,8 +1308,11 @@ def answer(env: dict, char: str, tier: str = "full", *, route_for=None) -> dict:
         route = {"unavailable": True}
     findings = []
     past_route = False
+    moved = set()
     for f in rank((s.get("findings") or {}).values()):
-        f = _now_or_past(f, s.get("level"))
+        f = _now_or_past(f, s.get("level"), professions)
+        if f.get("moved"):
+            moved.add(f.get("key"))
         if why := routeadvice.past_finding(f, route):
             past_route = True
             f = {**f, "action": None, "observation": True, "past": why}
@@ -1312,7 +1325,7 @@ def answer(env: dict, char: str, tier: str = "full", *, route_for=None) -> dict:
     # a short gist) stops being shared without a rerun.
     # A line resting on a finding that awaits revalidation (or is doubtful,
     # or gone) is held on every tier, from the findings as they are now.
-    lines = standing(s, route)
+    lines = standing(s, route, moved)
     patterns = [{**p, "shareable": False} for p in lines["patterns"]]
     nudges = lines["nudges"]
     if tier == "zogzog":

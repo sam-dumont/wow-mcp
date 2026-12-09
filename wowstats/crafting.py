@@ -181,6 +181,8 @@ class Who:
     # Quest ids the character has completed (the gear inputs' `done`); None: not read. Since 2026-12-08 a
     # Craftsman's Writ is a one-time quest, so a completed one is gone (wowstats.favor writ_chain).
     quests_done: set | None = None
+    # Merchant's Favor held (currency 3402, wow-foreverdb kind favor: gear.favor_of); None: not recorded.
+    favor_held: int | None = None
     # Writ quest id -> the Recorder's last hand-in (unix s); None: not read. Only a hand-in since the rule's
     # date makes a writ gone for good: one done while writs were dailies may be available again.
     writ_turnins: dict | None = None
@@ -245,7 +247,7 @@ def who_from(sheet: dict, held: dict | None, market: dict | None) -> Who:
                listings=mk.get("items") or {},
                money=mk.get("money_copper"),
                goal=mk.get("mount"), auction_faction=(mk.get("scan") or {}).get("faction"), reps=sheet.get("reps"),
-               turn_in_rep=sheet.get("turn_in_rep"))
+               turn_in_rep=sheet.get("turn_in_rep"), favor_held=sheet.get("favor_held"))
 
 
 # The slot an Enchanting recipe enchants, as its own name says it ("Enchant

@@ -24,8 +24,10 @@ import math
 
 from wowstats import ahsource, crafting, favor, forever
 
-MODEL = ("Reputation is a one-time gate per standing, paid with Craftsman's Writs; Merchant's Favor is each "
-         "pattern's price, paid with Waylaid Crates.")
+# One account of where the reputation comes from, the order the plan's steps take it in (the eval of 2026-12-09:
+# "paid with writs" here while the plan's first step gave the first crate's 2,000).
+MODEL = ("Reputation, in order: the first Waylaid Crate, You're Hired!, Special Deliveries, then Craftsman's Writs "
+         "(all one-time); Merchant's Favor is each pattern's price, paid with Waylaid Crates.")
 
 
 def table() -> dict[int, dict]:

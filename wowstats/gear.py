@@ -4549,6 +4549,18 @@ def standings_of(rows: list[dict]) -> tuple[dict | None, int | None]:
     return (seen if any_reps else None), rank
 
 
+def favor_of(rows: list[dict]) -> int | None:
+    """The Merchant's Favor the character holds: the newest wow-foreverdb kind favor event (currency 3402 from
+    Altoholic's or Syndicator's save, shipper extract_favor); None when no addon recorded it."""
+    got = None
+    for r in sorted(rows, key=_when):
+        if r.get("feed") == "wow-foreverdb" and r.get("kind") == "favor":
+            v = _int_or_none(r.get("merchant_favor"))
+            if v is not None and v >= 0:
+                got = v
+    return got
+
+
 # The Merchant's Favor camps (Azeroth Commerce Authority, Durotar Supply and Logistics): the reputation a
 # hand-in gave them is measured from the character's own readings (turn_in_gains), as no source the
 # product may use gives it (#622: not the client's tables or hotfix cache, not ForeverDB, not Blizzard).
@@ -4615,6 +4627,8 @@ def standing_rows(q, cf: str) -> list[dict]:
             *q(f'feed:="wow-altoholic" kind:="stats" {cf} | fields _time, feed, kind, honorable_kills '
                f'| sort by (_time desc) | limit 1'),
             *q(f'feed:="wow-foreverdb" kind:="pvp" {cf} | fields _time, feed, kind, pvp_rank '
+               f'| sort by (_time desc) | limit 1'),
+            *q(f'feed:="wow-foreverdb" kind:="favor" {cf} | fields _time, feed, kind, merchant_favor '
                f'| sort by (_time desc) | limit 1')]
 
 
@@ -4640,6 +4654,7 @@ def newest_sheet(rows: list[dict], battlenet=None) -> tuple[dict, int, str | Non
     done = set(quests.completed(rows, battlenet=battlenet))
     out = sheet(g, who)
     out["reps"], out["pvp_rank"] = standings_of(rows)
+    out["favor_held"] = favor_of(rows)
     return out, int(_num(lv.get("level"))), (zone or {}).get("zone"), done
 
 

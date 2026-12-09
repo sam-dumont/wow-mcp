@@ -55,7 +55,9 @@ def test_the_store_reads_each_scan_day_once_then_only_the_newest_again():
     assert [(p["day"], p["lo"], p["hi"]) for p in series] == [("2026-12-01", 40, 90), ("2026-12-02", 30, 95),
                                                               ("2026-12-03", 33, 70)]
     assert [x["item"] for x in st.search("cloth")] == ["Silk Cloth", "Wool Cloth"]
-    assert st.search("4306") == [{"item_key": "4306", "item": "Silk Cloth", "item_id": 4306}]
+    silk = st.search("4306")
+    assert [(x["item_key"], x["item"], x["price"], x["day"], x["scans"]) for x in silk] == [
+        ("4306", "Silk Cloth", 120, "2026-12-02", 1)]
     assert st.history("999") is None
     sz = st.size()
     assert sz["items"] == 2 and sz["points"] == 4 and sz["bytes"] == 4 * 4 * 8
@@ -100,3 +102,17 @@ def test_an_unnamed_scan_item_takes_the_catalogs_name():
     assert pricehistory.catalog_name("10001") == forever.item_name(10001) is not None
     assert pricehistory.catalog_name("g:10001:0") == forever.item_name(10001)
     assert pricehistory.catalog_name("999999999") is None
+
+
+def test_a_search_finds_an_item_past_the_price_lists_first_3000():
+    """The owner, 9 Dec: "mooncloth" found nothing in the prices card, which filtered the 3,000 first items by
+    name of 75,783. The search runs over every scanned item and gives each the list's price, day and change."""
+    scans = {"2026-12-0" + str(d): [(str(10000 + i), f"Aaa Item {i:05d}", 100 + d, 200, 5) for i in range(3500)]
+             + [("14342", "Mooncloth", 560000 - d * 1000, 600000, 4)] for d in (1, 2)}
+    st = pricehistory.Store()
+    st.refresh(Scans(scans), "")
+    hit = st.search("mooncloth")
+    assert [(x["item"], x["price"], x["change"], x["day"]) for x in hit] == [
+        ("Mooncloth", 558000, -1000, "2026-12-02")]
+    assert [p["lo"] for p in hit[0]["series"]] == [559000, 558000]
+    assert len(st.search("aaa item")) == pricehistory.SEARCH_MAX == 60

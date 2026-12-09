@@ -44,3 +44,66 @@ def test_the_nearest_record_gets_the_log_row_and_an_outdoor_death_has_no_pack():
 def test_a_death_with_no_combat_log_has_no_match():
     db = prep.build([rec(0, "session", 0, level=30), rec(100, "death", 1, zone="Blackfathom Deeps")], CHAR)
     assert db.execute("SELECT * FROM death_fights").fetchall() == []
+
+
+def test_a_swarm_of_one_creature_kind_counts_each_attacker():
+    """The eval of 2026-12-09: an Uldaman death to 11 scorpids of two kinds read as 2 attackers, distinct ids."""
+    pack = [4802] * 6 + [4803] * 5
+    mobs = [creature(i, 1000, level=40, name=forever.npc_name(i) or "Unknown", damage_to_me=45) for i in pack]
+    mobs.append(creature(4805, 1000, level=40, name="Unknown", damage_to_me=0))  # seen, never hit the player
+    last = {"kind": "creature", "npc": 4802, "name": mobs[0]["name"]}
+    rows = [rec(0, "session", 0, level=40, zone="Darkshore"),
+            fight(100, mobs, deaths=[{"s": 15, "last": last, "taken": [{**last, "damage": 45}]}]),
+            rec(117, "death", 100, zone="Darkshore")]
+    db = prep.build(rows, CHAR)
+    assert db.execute("SELECT attackers FROM death_fights").fetchall() == [(11,)]
+
+
+def test_the_deaths_tool_decodes_each_death_from_the_combat_log():
+    """deaths.recent carried the Recorder's raw tab-separated line (`record`): no killer, level or pack size."""
+    from wowstats.mcp import tools as T
+
+    rows = dungeon_records()
+    ask = pages.asker(CHAR, copies.build(rows, CHAR))
+    deaths = [{"_time": r["_time"], "zone": r.get("zone"),
+               "_msg": "raw"} for r in rows if r.get("kind") == "death"]
+    logged = T.death_details(ask, deaths)
+    lines = [T.death_line(d, {}, logged) for d in deaths]
+    assert [x["attackers"] for x in lines] == [5, 4, 3]
+    assert lines[0]["killer"]["name"] == forever.npc_name(4802) and lines[1]["boss"] == "Ghamoo-ra"
+    assert all("record" not in x for x in lines)
+    assert T.death_line({"_time": "2026-01-01T00:00:00Z"}, {}, logged)["killer"] is None
+
+
+def test_gear_says_an_item_the_character_just_sold():
+    """The eval of 2026-12-09: gear named Robes of Insight the chest BiS ("91% -> 100%") a day after the
+    character sold it for 39g 43s (ForeverDB's mail ledger). The item now says the sale wherever it shows."""
+    from datetime import UTC, datetime, timedelta
+
+    from wowstats.mcp import tools as T
+
+    when = datetime.now(UTC) - timedelta(days=1)
+    t = when.isoformat().replace("+00:00", "Z")
+    rows = [rec(0, "session", 0, level=51),
+            {"_time": t, "char": CHAR, "feed": "wow-gold", "kind": "auction", "source_id": "auction:1",
+             "outcome": "sale", "item_id": "9999001", "item_name": "Robe of Fixtures", "qty": "1",
+             "price_copper": "394300", "cut_copper": "19715", "deposit_copper": "0"},
+            # As the real ledger mails it: the name, no id.
+            {"_time": t, "char": CHAR, "feed": "wow-gold", "kind": "auction", "source_id": "auction:2",
+             "outcome": "sale", "item_name": "Robes of Insight", "qty": "1",
+             "price_copper": "394300", "cut_copper": "19715", "deposit_copper": "7539"}]
+    cp = copies.build(rows, CHAR)
+    m = T.Metrics(cp.layer, cp.ro, cp)
+    import pytest
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(T, "metrics", lambda ctx, char: m)
+        sold = T.recent_sales(None, CHAR)
+    assert sold[9999001]["copper"] == 394300 and sold[9999001]["day"] == when.astimezone(prep.TZ).date().isoformat()
+    out = T.mark_sold({"char": CHAR, "slots": [{"slot": "Chest", "bis": {"item": "Robe of Fixtures",
+                                                                         "item_id": 9999001}}]}, sold)
+    assert out["slots"][0]["bis"]["you_sold"].startswith("you sold it on ") and "39g 43s" in \
+        out["slots"][0]["bis"]["you_sold"]
+    assert out["sold_recently"]["items"][0]["item_id"] == 9999001
+    named = T.mark_sold({"char": CHAR, "options": [{"item": "Robes of Insight", "item_id": 9999002}]}, sold)
+    assert "39g 43s" in named["options"][0]["you_sold"]

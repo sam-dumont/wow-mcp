@@ -126,22 +126,23 @@ def test_prepared_mcp_reads_no_events_and_is_scoped_to_consent(full, monkeypatch
 
         def observe(tool, char):
             if tool == "levels" and char == CHAR:
-                with monkeypatch.context() as reader, ThreadPoolExecutor(max_workers=1) as request:
-                    reader.setattr(ctx.store, "logs", lambda *a, **kw: pytest.fail("a prepared read queried events"))
+                with ThreadPoolExecutor(max_workers=1) as request:
                     for early in ("character_summary", "deaths"):
-                        during_build.append((early, request.submit(tools.call, ctx, early, {}).result(timeout=5)))
+                        during_build.append((early, request.submit(tools.call, ctx, early, {}).result(timeout=30)))
             return mcp_answer(tool, char)
 
         monkeypatch.setattr(app, "mcp_answer", observe)
         app.prebuilt.watched = True
-        with pytest.raises(tools.ToolError, match="Building"):
-            tools.call(ctx, "levels", {})
+        # No set yet (a first build, or the first after a release with nothing carried): worked out live, never
+        # "try again in 5 seconds" for the whole build (eval of 2026-12-09).
+        before = tools.call(ctx, "levels", {})
         assert app.prebuilt.check() == "first build"
         assert any(k.startswith("overview:") for k in app.prebuilt.answers) is (not mcp_only)
         assert [tool for tool, _ in during_build] == ["character_summary", "deaths"]
         for tool, answer in during_build:
             assert answer == tools.call(ctx, tool, {})
         expected = tools.call(replace(ctx, prepared=None), "levels", {"char": CHAR})
+        assert before == expected
         page_store.reads.clear()
         monkeypatch.setattr(ctx.store, "logs", lambda *a, **kw: pytest.fail("an MCP call read events"))
         assert tools.call(ctx, "levels", {}) == expected
@@ -154,13 +155,10 @@ def test_prepared_mcp_reads_no_events_and_is_scoped_to_consent(full, monkeypatch
         assert not page_store.reads
         app.prebuilt.changed()
         # #689: while the person's rebuild is due, the answer it replaces,
-        # marked, never a wait; without a set to fall back on, the wait.
+        # marked, never a wait.
         stale = tools.call(ctx, "levels", {})
         assert stale["refreshing"] is True and stale["built_at"]
         assert {k: v for k, v in stale.items() if k not in ("refreshing", "built_at")} == expected
-        app.prebuilt.answers = None
-        with pytest.raises(tools.ToolError, match="Building the page"):
-            tools.call(ctx, "levels", {})
     finally:
         upstream.close()
 

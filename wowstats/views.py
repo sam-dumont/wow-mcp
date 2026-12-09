@@ -1443,6 +1443,7 @@ class Views:
             rep_rows = standings.result()
             sheet["reps"], sheet["pvp_rank"] = gearmod.standings_of(rep_rows)
             sheet["turn_in_rep"] = gearmod.turn_in_gains(rep_rows)
+            sheet["favor_held"] = gearmod.favor_of(rep_rows)
         except SourceError:
             sheet["reps"], sheet["pvp_rank"], sheet["turn_in_rep"] = None, None, None
         done = set(quests.with_battlenet(res["done"], quests.worn_ids(worn)))

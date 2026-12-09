@@ -737,6 +737,28 @@ def past(fid: str, rows: list[dict], level: int | None) -> str | None:
             f"{level} now): kept as what the data showed, not as a to-do")
 
 
+PROFESSION_FACT = "gold.professions"
+
+
+def moved(fid: str, rows: list, now: dict | None) -> str | None:
+    """Why a finding on the professions' ranks and caps (fact gold.professions) no longer holds, or None: a
+    profession it cites has another rank or cap on the sheet now (`now`: profession -> (rank, cap)). The eval of
+    2026-12-09: "Enchanting blocked until the next rank" served a day after Artisan was trained (225/300)."""
+    if not now or PROFESSION_FACT not in fid.split("+"):
+        return None
+    pre = "" if fid == PROFESSION_FACT else alias(PROFESSION_FACT)
+    for r in rows or []:
+        if not isinstance(r, dict) or not r.get(pre + "profession"):
+            continue
+        name = r[pre + "profession"]
+        then = (r.get(pre + "profession_rank"), r.get(pre + "profession_max_rank"))
+        cur = now.get(name)
+        if cur and tuple(cur) != then and then[1] is not None:
+            return (f"{name} is at {cur[0]}/{cur[1]} now ({then[0]}/{then[1]} when the analysis ran): kept as what "
+                    f"the data showed, not as a to-do")
+    return None
+
+
 def alias(fid: str) -> str:
     """A fact's prefix in a finding that cites several: kill_speed.by_level
     gives kill_speed_by_level__ (its columns kill_speed_by_level__s_per_kill)."""

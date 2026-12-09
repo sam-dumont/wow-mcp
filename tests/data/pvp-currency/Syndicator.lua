@@ -33,6 +33,7 @@ SYNDICATOR_DATA = {
 },
 ["currencies"] = {
 [3473] = 3,
+[3402] = 190,
 [9999] = 42,
 },
 ["currencyByHeader"] = {
