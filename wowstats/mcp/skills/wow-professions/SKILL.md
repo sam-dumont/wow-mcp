@@ -106,7 +106,7 @@ question with two goals, load the wow-analyst skill too: it holds the method.
   `check_plan` in `derived`. What no tool has: say it is not in the data, never guess it.
 - A prescription: ordered actions, each with its amount, place, day, reason and cost. A multi-day ask gets
   a day by day plan. A fact with nothing to do about it is an observation: say it apart.
-- `state` first: the dated event, gate, cooldown or `cap_lands` that changes the advice, with its date and
+- `state` first (on character_summary; other answers carry a pointer to it): the dated event, gate, cooldown or `cap_lands` that changes the advice, with its date and
   days to go (`in_days`). Apply `rules_in_force`, newest first, and its `coming`: a guide's number from
   before a change is outdated by it; say which change and its date. State every change marked `yours` (it
   names a talent or spell the character has) and every `coming` one within 3 days, with its date; a

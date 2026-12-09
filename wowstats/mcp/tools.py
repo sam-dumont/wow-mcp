@@ -2711,7 +2711,7 @@ FOOTNOTE_CHARS = 1_500
 TRIM_FIRST = ("open_questions", "coming_up", "upcoming", "known", "weeks")
 TRIM_LAST = ("contradictions", "conflicts", "levelling_ids", "guides")
 # Lists that read as the whole of something when cut (what is left to train): last too.
-TRIM_LAST_PATHS = ("train.",)
+TRIM_LAST_PATHS = ("train.", "rules_in_force.")
 KB_TEXT = 1_200  # one string, once the lists are as short as they go
 
 
@@ -2730,7 +2730,7 @@ def _lists(v, path: str = ""):
             yield from _lists(x, f"{path}[{i}]")
 
 
-def fit(out: dict, cap: int = KB_CHARS) -> dict:
+def fit(out: dict, cap: int = KB_CHARS, inner_first: bool = False) -> dict:
     """The answer under `cap` characters: the list that weighs most loses
     its last quarter until it fits (never below one entry), side lists
     (what's coming, open questions...) first, citations and contradictions
@@ -2753,13 +2753,22 @@ def fit(out: dict, cap: int = KB_CHARS) -> dict:
 
         side = [(p, x) for p, x in lists if name(p) in TRIM_FIRST]
         rest = [(p, x) for p, x in lists if name(p) not in TRIM_LAST and not p.startswith(TRIM_LAST_PATHS)]
+        if inner_first and not side:
+            # An answer that isn't a page of a list (gear's slots, a plan's blocks): each entry's own lists
+            # (its ways, its sources) before whole entries; a paged answer (offset, total) pages instead.
+            paged = isinstance(out.get("offset"), int) and isinstance(out.get("total"), int)
+            inner = [(p, x) for p, x in rest if "." in p or "[" in p]
+            rest = (rest if paged else inner) or rest
         lists = side or rest or lists
         path, big = max(lists, key=lambda px: _size(px[1]))
         keep = max(1, len(big) - max(1, len(big) // 4))
         cut[path] = cut.get(path, 0) + len(big) - keep
         del big[keep:]
-        # A clipped KB search page must resume at the first unsent source.
-        if path == "results" and "next_offset" in out:
+        # A clipped page must resume at the first unsent row: a KB search's results, or any answer's own
+        # top-level list when it says its offset and total (sessions, inventory, writs...).
+        if ("." not in path and "[" not in path and isinstance(out.get("offset"), int)
+                and isinstance(out.get("total"), int) and (path == "results" or "next_offset" in out
+                                                           or out.get("total", 0) > out["offset"] + keep)):
             out.update(page_info(out["offset"], keep, out["total"]))
 
     def clip(v):
@@ -2837,14 +2846,17 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     # The character's world and state today (wowstats.state): computed once
     # per data change, never cut (docs/design/coaching.md, decision 2). An
     # answer under the cut makes room for it: its own lists are cut first.
-    world = state_for(ctx, out["char"]) if name in RULES_TOOLS and isinstance(out, dict) \
-        and "state" not in out and isinstance(out.get("char"), str) else None
+    # The whole block rides on character_summary only (the eval of 2026-12-09: ~10k of state and rules on
+    # every advice answer took plan_session to 114k characters); elsewhere a pointer to it.
+    world = None
+    if name in RULES_TOOLS and isinstance(out, dict) and "state" not in out and isinstance(out.get("char"), str):
+        world = state_for(ctx, out["char"]) if name in FULL_STATE_TOOLS else dict(STATE_POINTER)
     # A class-filtered or char-less answer (news with class=PRIEST, whats_new) is still advice: the rules for
     # the class asked, else the character's the call resolves to (exam q8). Read before the cut, which makes
     # room for them.
     unnamed = rules_unnamed(ctx, args, RULES_TOOLS[name](args, out)) if name in RULES_TOOLS \
         and isinstance(out, dict) and "rules_in_force" not in out and not isinstance(out.get("char"), str) else None
-    if unnamed and name in KB_TOOLS:
+    if unnamed and name not in FULL_STATE_TOOLS:
         # Under the knowledge base's cap, every class's list (7 KB for a Druid) would cut the answer's own
         # contradictions: each change's effect by day, the values and sources in the rules_in_force tool.
         from wowstats.analysis.drive import lane_rules
@@ -2872,7 +2884,7 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
             and isinstance(out.get("char"), str):
         block = rules_for(ctx, out["char"], out, RULES_TOOLS[name](args, out))
         if block is not None:
-            out = {**out, "rules_in_force": block}
+            out = {**out, "rules_in_force": block if name in FULL_RULES_TOOLS else short_rules(block)}
     elif unnamed is not None and isinstance(out, dict):
         out = {**out, "rules_in_force": unnamed}
     # What Blizzard's posts changed about the quests, items, vendors and professions the advice names (the 7 Dec
@@ -2896,12 +2908,60 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     # attribution, with the link, wherever one shows (GPL-3.0 section 7(b)).
     if isinstance(out, dict) and "where_source" not in out and gearmod.sources_credited(out):
         out = {**out, "where_source": dict(gearmod.SOURCE_CREDIT)}
+    if isinstance(out, dict) and name not in UNCAPPED and name not in KB_TOOLS and _size(out) > ANSWER_CHARS:
+        # Every other tool under ANSWER_CHARS, its footnotes included (the eval of 2026-12-09: answers of
+        # 57-140k characters went to a file the model read with jq).
+        out = fit_body(out, ANSWER_CHARS)
     out = strip_invisible(name, out)
     if name == "analysis_brief":
         from .analysistools import bounded_brief
 
         return bounded_brief(out, args)
     return out
+
+
+# The tools that carry the character's whole `state` and `rules_in_force` block; every other advice answer a
+# pointer to them and the rules' effects by day (short_rules).
+FULL_STATE_TOOLS = frozenset({"character_summary"})
+STATE_POINTER = {"in": "character_summary",
+                 "note": "The character's full state (calendar, pace, reputations, unlocks, professions, gold) rides "
+                         "on character_summary only, to keep answers small: read it there."}
+# News is where "what is coming" is asked: its rules block whole too, with the old and new values.
+FULL_RULES_TOOLS = FULL_STATE_TOOLS | {"news"}
+# Answers with their own bound: analysis_brief pages itself (bounded_brief); a write's receipt is small.
+UNCAPPED = frozenset({"analysis_brief"})
+
+
+# Any other tool's answer, its footnotes included: the cut the server's own analysis runner makes on a tool
+# result (wowstats.analysis.auto.RESULT_CHARS), under Claude Code's 50,000 characters past which a result goes to
+# a file (code.claude.com/docs/en/mcp, "MCP output limits and warnings"). The gear answer's own part is bounded at
+# 30,000 (tests/mcp/test_tool_surface.py), list_metrics' index at the same 40,000.
+ANSWER_CHARS = 40_000
+# What every answer carries besides its own part: kept whole as long as they take at most a third of the cap.
+FOOTNOTE_KEYS = ("state", "rules_in_force", "official_changes", "coverage", "missing", "as_of", "score_source",
+                 "where_source", "char")
+
+
+def fit_body(out: dict, cap: int) -> dict:
+    """An answer under `cap` with its footnotes: they are cut first only past a third of it (official changes
+    on a long answer), then the answer's own part takes the rest, each entry's lists before whole entries
+    (fit inner_first), a paged answer paged (next_offset)."""
+    notes = {k: out[k] for k in FOOTNOTE_KEYS if k in out}
+    if _size(notes) > cap // 3:
+        notes = fit(notes, cap // 3)
+        notes.pop("trimmed", None)
+    body = fit({k: v for k, v in out.items() if k not in notes and k not in FOOTNOTE_KEYS},
+               cap - _size(notes), inner_first=True)
+    keys = [*out, *(k for k in body if k not in out)]  # the answer's order, then what the cut added (paging)
+    return {k: (notes[k] if k in notes else body[k]) for k in keys if k in notes or k in body}
+
+
+def short_rules(block: dict) -> dict:
+    """The rules in force as an answer other than character_summary carries them: each change's effect by day
+    (drive.lane_rules), the old and new values and the sources left to the rules_in_force tool."""
+    from wowstats.analysis.drive import lane_rules
+
+    return {**(lane_rules(block) or {}), "how": RULES_SHORT_HOW}
 
 
 def strip_invisible(name: str, out):

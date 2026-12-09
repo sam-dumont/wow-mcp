@@ -236,3 +236,31 @@ def test_pve_asked_before_60_says_it_scores_the_set_to_keep(lab):  # noqa: F811
     pve = tools.call(ctx, "gear", {"char": CHAR, "spec": "holy", "mode": "pve"})
     assert "mode_bank" not in lvl and pve["mode_bank"] and pve["mode_from"] == "asked"
     assert pve["mode"] != lvl["mode"] and pve["weights_from"]["note"] != lvl["weights_from"]["note"]
+
+
+BIG_TOOLS = [("plan_session", {"days": 1, "hours_per_day": 2}), ("dungeons", {"options": True}),
+             ("play_analysis", {}), ("talent_changes", {}), ("professions", {}), ("list_metrics", {}),
+             ("gear", {"options": True}), ("character_summary", {})]
+
+
+def test_every_answer_stays_under_the_cap_and_the_full_state_rides_on_the_summary_only(lab):  # noqa: F811
+    """The eval of 2026-12-09: plan_session 114k characters, dungeons, play_analysis, talent_changes, professions
+    and list_metrics 57-140k, each with the ~10k state and rules block; only the knowledge-base tools were cut."""
+    ctx, _ = lab
+    sizes = {}
+    for name, args in BIG_TOOLS:
+        out = tools.call(ctx, name, {"char": CHAR, **args}) if name != "list_metrics" else tools.call(ctx, name, {})
+        sizes[name] = size(out)
+        if name != "character_summary" and isinstance(out.get("state"), dict):
+            assert out["state"] == tools.STATE_POINTER, name
+    assert all(n <= tools.ANSWER_CHARS for n in sizes.values()), sizes
+
+
+def test_a_long_answer_is_cut_in_its_entries_and_a_page_pages():
+    """fit_body: the footnotes kept, each entry's own lists cut before whole entries; a paged list pages."""
+    blocks = [{"block": i, "steps": [{"say": "x" * 300} for _ in range(40)]} for i in range(10)]
+    out = tools.fit_body({"char": CHAR, "blocks": blocks, "coverage": {"recorder": "complete"}}, 40_000)
+    assert size(out) <= 40_000 and len(out["blocks"]) == 10 and out["coverage"] == {"recorder": "complete"}
+    page = {"char": CHAR, "offset": 0, "total": 300, "rows": [{"say": "y" * 400} for _ in range(300)]}
+    got = tools.fit_body(page, 40_000)
+    assert size(got) <= 40_000 and got["next_offset"] == len(got["rows"]) < 300

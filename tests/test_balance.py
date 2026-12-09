@@ -58,7 +58,11 @@ def records(tmp_path, monkeypatch):
 
 
 def effects(block):
-    return [r["effect"] for r in (block or {}).get("rules") or []]
+    """The effects a rules block says: character_summary's full rows, or the effects by day every other answer
+    carries (tools.short_rules)."""
+    rows = (block or {}).get("rules") or []
+    return [e for r in rows for e in ([r["effect"]] if "effect" in r else
+                                      [x for k in ("effects", "pve_only", "pvp_only") for x in r.get(k, [])])]
 
 
 def test_the_shipped_records_pass_the_schema_and_agree_with_the_weights():

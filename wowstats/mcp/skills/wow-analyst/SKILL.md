@@ -13,7 +13,7 @@ however correct.
 1. Start from `character_summary`: its play block is one read of how the player plays (group share, XP
    by source, travel, downtime, deaths, pulls, damage, gold an hour), each with n and basis. Go to the
    topic's tools from there, not through twenty metric queries.
-2. Read `state` and `rules_in_force` before anything else: the calendar, the pace and the day the cap
+2. Read `state` and `rules_in_force` (whole on character_summary) before anything else: the calendar, the pace and the day the cap
    lands, the gates, the cooldowns, the purse. Take each number from a tool result with its source and n.
    What a tool calls unknown stays unknown: say so, and advise nothing on it.
    The brief's research facts carry the class's and the game rules' rows whole, and the other lanes'
@@ -51,7 +51,7 @@ The failures the judges marked, as checks before sending, are in this skill's fa
   `check_plan` in `derived`. What no tool has: say it is not in the data, never guess it.
 - A prescription: ordered actions, each with its amount, place, day, reason and cost. A multi-day ask gets
   a day by day plan. A fact with nothing to do about it is an observation: say it apart.
-- `state` first: the dated event, gate, cooldown or `cap_lands` that changes the advice, with its date and
+- `state` first (on character_summary; other answers carry a pointer to it): the dated event, gate, cooldown or `cap_lands` that changes the advice, with its date and
   days to go (`in_days`). Apply `rules_in_force`, newest first, and its `coming`: a guide's number from
   before a change is outdated by it; say which change and its date. State every change marked `yours` (it
   names a talent or spell the character has) and every `coming` one within 3 days, with its date; a
