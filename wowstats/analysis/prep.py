@@ -211,7 +211,8 @@ from wowstats.stores import (
 # its purse move) and auction_ledger (ForeverDB's auction mail); gold_moves
 # carries what the ledger saw in each move.
 # 44: gold_moves.mail_in_copper, the mail and auction money the gold rates leave out.
-PREP_VERSION = 44
+# 45: death_fights.attackers counts each creature that hit the player, not distinct creature ids.
+PREP_VERSION = 45
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.
@@ -1034,7 +1035,8 @@ DICTIONARY: dict[str, tuple[str, dict[str, str]]] = {
         "rec_t": "Recorder death time", "cl_t": "combat log death time", "fight_t": "fight start, if any",
         "last_kind": "source of the last hit", "last_npc_id": "last creature to hit the player",
         "last_name": "name recorded for the last hit", "last_level": "level of that creature when seen",
-        "attackers": "distinct damaging creature ids in the fight, or in the last ten seconds outside a fight",
+        "attackers": "creatures (each instance) that damaged the player in the fight, or distinct creature ids in "
+                     "the last ten seconds outside a fight",
         "attackers_10s": "distinct creature ids in the last ten seconds of incoming damage",
         "dungeon_area": "area id of the dungeon", "boss_npc_id": "attacking dungeon boss's id",
         "boss_name": "the boss's encounter name", "fight_kind": "boss, trash or unknown; NULL outside a dungeon"}),
@@ -3607,7 +3609,9 @@ def _death_fights(db) -> None:
         hit = [(i, n) for i, n, _, damage in mobs if damage and damage > 0]
         level = next((lv for i, _, lv, _ in mobs if i == npc and lv is not None), None)
         recent = {x["npc"] for x in _dicts(sources) if x.get("kind") == "creature" and x.get("npc")}
-        attackers = len({i for i, _ in hit if i}) if ft is not None else len(recent)
+        # One fight_creatures row per creature instance: ten Cleft Scorpids are ten attackers, not one id
+        # (the eval of 2026-12-09 read an Uldaman swarm of 11 as 2).
+        attackers = len(hit) if ft is not None else len(recent)
         area = forever.area_id(zone)
         dungeon = dungeons.get(str(area))
         boss_id = boss_name = fight_kind = None

@@ -1040,6 +1040,44 @@ def local_when(t: datetime | None) -> str | None:
     return t.astimezone(prep.TZ).strftime("%Y-%m-%dT%H:%M:%S") if t else None
 
 
+def death_details(ask, rows: list[dict]) -> dict:
+    """The combat log's row per death (the layer's death_fights: killer, its level, attackers, the pack),
+    keyed by the death's time to the millisecond; {} without a matched combat log."""
+    if not rows:
+        return {}
+    try:
+        got = ask(metrics=["cl_deaths"], group_by=["death_t", "death_detail"])
+    except Exception:  # noqa: BLE001 - a layer without the log's deaths leaves the Recorder's facts alone
+        return {}
+    return {round(float(r["death_t"]), 3): json.loads(r["death_detail"]) for r in got
+            if r.get("death_t") is not None and r.get("death_detail")}
+
+
+def death_line(r: dict, at: dict, logged: dict) -> dict:
+    """One recent death decoded: when, where, the level, and from the combat log the killer (name and
+    level), how many creatures hit the character and the pack's kind. Not the Recorder's raw record."""
+    from wowstats import insights
+
+    key = round(parse_t(r.get("_time")).timestamp(), 3)
+    out = {"t": r.get("_time"), "zone": r.get("zone"), "level": opt_num(at.get(key))}
+    d = logged.get(key)
+    if not d:
+        out["killer"] = None
+        out["note"] = "no combat log for this death: killer and attackers unknown"
+        return out
+    name = d.get("last_name") or (forever.npc_name(d["last_npc_id"]) if d.get("last_npc_id") else None)
+    out["killer"] = ({"name": name or insights.unnamed_creature(None), "npc_id": d.get("last_npc_id"),
+                      "level": d.get("last_level"), "kind": d.get("last_kind")}
+                     if d.get("last_kind") or name else None)
+    out["attackers"] = d.get("attackers")
+    out["attackers_last_10s"] = d.get("attackers_10s")
+    if d.get("boss_name"):
+        out["boss"] = d["boss_name"]
+    if d.get("fight_kind"):
+        out["fight"] = d["fight_kind"]
+    return out
+
+
 def t_deaths(ctx: Ctx, args: dict) -> dict:
     from wowstats.analysis import pages
 
@@ -1067,10 +1105,9 @@ def t_deaths(ctx: Ctx, args: dict) -> dict:
     for i, r in enumerate(rows):
         newest.setdefault(r.get("zone") or "Unknown", i)
     by_zone = {(z or "Unknown"): int(c) for z, c in n["by_zone"].items()}
+    logged = death_details(ask, rows[:limit])
     return {"char": char, "total": n["total"],
-            "recent": [{"t": r.get("_time"), "zone": r.get("zone"),
-                        "level": opt_num(at.get(round(parse_t(r.get("_time")).timestamp(), 3))),
-                        "record": (r.get("_msg") or "")[:120] or None} for r in rows[:limit]],
+            "recent": [death_line(r, at, logged) for r in rows[:limit]],
             "by_zone": [{"zone": z, "n": c} for z, c in sorted(
                 by_zone.items(), key=lambda x: (-x[1], newest.get(x[0], len(newest))))][:limit],
             # Highest level first, as the newest deaths came first before.
@@ -2437,7 +2474,9 @@ TOOLS: tuple[Tool, ...] = (
          "step to do next is next_step's.",
          schema({"char": CHAR, "guide": {"type": "string", "description": "Part of a guide name to filter on."},
                  "since": SINCE, "until": UNTIL, "limit": lim(12, 100)}), t_guide_steps),
-    Tool("deaths", "Deaths", "Deaths: the latest ones with zone and level, and counts per zone and per level.",
+    Tool("deaths", "Deaths", (
+        "Deaths: the latest ones with zone, level, the killer and its level and how many creatures hit the "
+        "character (combat log), and counts per zone and per level."),
          schema({"char": CHAR, "since": SINCE, "until": UNTIL, "limit": lim(15)}), t_deaths),
     Tool("dungeons", "Dungeons",
          "Dungeon runs, newest first: level, time, XP and XP/h inside, `trip` (quest XP, quests turned in "

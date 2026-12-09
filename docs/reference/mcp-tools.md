@@ -49,7 +49,7 @@ Where, at what level, what killed you.
 
 | Tool | What it answers | Arguments | Kind |
 |---|---|---|---|
-| `deaths` | Deaths: the latest ones with zone and level, and counts per zone and per level. | `since`: Start of the range: 7d, 36h, 2w, or an ISO date (UTC).; `until`: End of the range, same forms as since. Default: now.; `limit`: Max rows (default 15). | reads |
+| `deaths` | Deaths: the latest ones with zone, level, the killer and its level and how many creatures hit the character (combat log), and counts per zone and per level. | `since`: Start of the range: 7d, 36h, 2w, or an ISO date (UTC).; `until`: End of the range, same forms as since. Default: now.; `limit`: Max rows (default 15). | reads |
 
 ## Dungeons
 
