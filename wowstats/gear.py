@@ -40,6 +40,7 @@ the class rules only.
 from __future__ import annotations
 
 import contextlib
+import copy
 import contextvars
 import dataclasses
 import hashlib
@@ -1684,6 +1685,46 @@ def _source_shared(memo: dict | None, wk: str, ref: Reference, s: dict, who: Who
     return _copy(got[1])
 
 
+def _digest(v) -> str:
+    return hashlib.sha1(json.dumps(_plain(v), default=str).encode()).hexdigest()
+
+
+def _item_for_shared(memo: dict | None, wk: str, ref: Reference, item_id: int, w: dict) -> dict | None:
+    """item_for, once per item and weights within a build: the likely suffix is the costly part."""
+    if memo is None:
+        return item_for(ref, item_id, w)
+    info = ref.item(item_id)
+    if not suffix_base(ref, item_id, info):
+        return info
+    key = ("item", wk, id(ref.data.get("items")), item_id)
+    got = memo.get(key)
+    if got is None or got[0] is not info:
+        got = memo[key] = (info, with_likely_suffix(ref, info, w))
+    return got[1]
+
+
+def _usability_shared(memo: dict | None, uk: tuple, ref: Reference, info: dict, cls: str, level: int,
+                      who: Who) -> tuple[bool, str | None, int]:
+    """usability, once per item and character state (class, level, side, skill ranks) within a build."""
+    if memo is None or not info:
+        return usability(ref, info, cls, level, who)
+    key = ("use", uk, id(ref.gear), id(info))
+    got = memo.get(key)
+    if got is None or got[0] is not info:
+        got = memo[key] = (info, usability(ref, info, cls, level, who))
+    return got[1]
+
+
+def _plan_shared(memo: dict | None, ck: str, x: dict, item_id: int, crafter) -> dict | None:
+    """crafting.brief(crafting.plan(...)), once per craft source and crafter state within a build."""
+    if memo is None:
+        return crafting.brief(crafting.plan(x, item_id, crafter))
+    key = ("plan", ck, item_id, json.dumps(x, sort_keys=True, default=str))
+    if key not in memo:
+        memo[key] = crafting.brief(crafting.plan(x, item_id, crafter))
+    return copy.deepcopy(memo[key])
+
+
 def rep_check(who: Who, faction, standing) -> dict:
     """A reputation source against the character's standing: `met`,
     `your_standing` and the points still to go; `met` None when no
@@ -2714,13 +2755,18 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
     who_pvp = replace(who, pvp=True)
     memo = _SOURCE_MEMO.get()
     wk = _who_key(ref, who) if memo is not None else ""
+    # The keys the build-wide memo shares answers on (source_memo): the weights, what usability reads of the
+    # character, and the crafter's whole state.
+    wkey = _digest(w) if memo is not None else ""
+    uk = (cls, level, who.side, tuple(sorted((who.skill_ranks or {}).items()))) if memo is not None else ()
+    ck = _digest(crafter) if memo is not None else ""
     wk_pvp = _who_key(ref, who_pvp) if memo is not None and pvp_off else ""
     pvp_left: list[dict] = []
     for item_id, where in holding.items():
-        info = item_for(ref, item_id, w)
+        info = _item_for_shared(memo, wkey, ref, item_id, w)
         if not info:  # not gear, or gear the advice doesn't score
             continue
-        usable, _, min_level = usability(ref, info, cls, level, who)
+        usable, _, min_level = _usability_shared(memo, uk, ref, info, cls, level, who)
         if usable and min_level <= level + SOON_LEVELS:
             cands.append({"id": item_id, "info": info, "at": min_level, "sources": [{"kind": where}],
                           "effort": EASY, "here": False})
@@ -2729,8 +2775,8 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         base = ref.item(item_id)
         if not base or item_id in holding:
             continue
-        info = item_for(ref, item_id, w)
-        usable, _, min_level = usability(ref, info, cls, level, who)
+        info = _item_for_shared(memo, wkey, ref, item_id, w)
+        usable, _, min_level = _usability_shared(memo, uk, ref, info, cls, level, who)
         if not usable:
             continue
         # The other side's reputation and its quartermaster, and PvP rewards
@@ -2753,7 +2799,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
             if x["kind"] == "craft":
                 k = (x.get("spell_id"), item_id)
                 if k not in plans:
-                    plans[k] = crafting.brief(crafting.plan(x, item_id, crafter))
+                    plans[k] = _plan_shared(memo, ck, x, item_id, crafter)
                 if plans[k]:
                     plan = plans[k]
                     need = plan["skill"]["need"]
@@ -2804,7 +2850,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         if (not info or item_id in holding or str(item_id) in (ref.data.get("sources") or {})
                 or item_id in bind_on_pickup or not buyable(info, level)):
             continue
-        usable, _, min_level = usability(ref, info, cls, level, who)
+        usable, _, min_level = _usability_shared(memo, uk, ref, info, cls, level, who)
         if usable and min_level <= level + SOON_LEVELS:
             srcs = by_effort([_listing(s, money)])
             cands.append({"id": item_id, "info": info, "at": min_level, "sources": srcs,
@@ -2878,7 +2924,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
     for item_id, info, srcs in [(i, x, []) for i, x in unsourced(ref)] + gated:
         if item_id in holding:
             continue
-        usable, _, at = usability(ref, info, cls, level, who)
+        usable, _, at = _usability_shared(memo, uk, ref, info, cls, level, who)
         if not usable or at > level:
             continue
         if info["inv"] in WEAPON_INV:
