@@ -58,7 +58,10 @@ def test_saved_decision_and_private_review(tmp_path, monkeypatch, priest):
     assert row["status"] == "matched" and obs["entry_t"] == actual["entry_t"] and obs["exit_t"] == actual["exit_t"]
     assert obs["xp"] == actual["xp_inside"] + actual["xp_quests"] and obs["time_s"] == actual["online_s"]
     err = report["by_basis"]["modeled"]
-    assert err == {"n": 1, "mean_absolute_error_s": round(abs(actual["online_s"] - decision["time_s"]), 1),
+    # The assumed group wait is said apart, never a timing error (no record times one).
+    assert decision["group_wait_s"] > 0
+    assert err == {"n": 1, "mean_absolute_error_s": round(abs(actual["online_s"] - (decision["time_s"]
+                                                                                 - decision["group_wait_s"])), 1),
                    "mean_absolute_error_xp": abs(obs["xp"] - decision["xp"])}
     assert report["by_basis"]["personal_runs"]["n"] == 0
     assert plan.status(env, char, archive=True)["dungeon_forecasts"] == report
@@ -313,3 +316,16 @@ def test_overlapping_whole_trip_windows_cannot_establish_an_xp_order():
     assert not any(sum(o.values()) for o in r["xp_order"].values())
     trips[1]["start_t"] = trips[0]["end_t"]
     assert forecast.report([p], trips, [])["xp_order"]["modeled"]["held"] == 1
+
+
+def test_a_trip_that_ran_as_forecast_shows_no_timing_error_for_the_assumed_group_wait():
+    """External review of a763b323: the forecast's time held the assumed 20-minute group wait and the observed
+    trip has no group phase, so identical legs read as a 20-minute error."""
+    legs = {k: {"value": 600.0, "label": "seen"} for k in forecast.LEGS}
+    dungeon = {"name": "The Stockade", "gain": {"basis": "kill_model", "run_s": 5 * 600 + 1200, "xp": 1000,
+                                                "trip": {**legs, "lfg_s": {"value": 1200.0, "label": "estimate"}}}}
+    f = forecast._prediction(dungeon)
+    assert f["time_s"] == 4200 and f["group_wait_s"] == 1200  # the time offered stays what was offered
+    assert forecast.timing_error(f, {"time_s": 3000}) == 0
+    # A forecast saved before the wait was kept apart: its legs say what the rest of its time was.
+    assert forecast.timing_error({k: v for k, v in f.items() if k != "group_wait_s"}, {"time_s": 3000}) == 0
