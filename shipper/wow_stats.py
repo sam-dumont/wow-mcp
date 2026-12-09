@@ -698,7 +698,10 @@ class Out:
             self.ids.add(ev["source_id"])
         key = ev["feed"] + (":" + ev["kind"] if "kind" in ev else "")
         self.counts[key] = self.counts.get(key, 0) + 1
-        self.chars[ev.get("char") or "?"] = self.chars.get(ev.get("char") or "?", 0) + 1
+        # No char: the account's own (wow-setup, ForeverDB's quest_pos/obs/...,
+        # docs/contract.md), never a lost name; the log said "?" (2026-12-08).
+        who = ev.get("char") or "(account)"
+        self.chars[who] = self.chars.get(who, 0) + 1
         line = json.dumps(ev, ensure_ascii=False, separators=(",", ":"))
         if self.dry:
             print(line)

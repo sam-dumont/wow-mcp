@@ -230,3 +230,13 @@ def test_a_backfill_by_hand_waits_for_the_lock_then_says_it_did_nothing(shipper,
     finally:
         held.close()
     assert not any(h[0] == "POST" for h in srv.hits)
+
+
+def test_the_run_summary_names_account_events_not_a_lost_character(shipper, capsys):
+    # 2026-12-08 backfill: 631 of 1342 events under "?" were ForeverDB's quest_pos
+    # and wow-setup, account events by design (docs/contract.md): no name was lost.
+    out = shipper.Out(dry=True)
+    out.emit({"_time": "2026-12-08T22:41:12Z", "feed": "wow-foreverdb", "kind": "quest_pos", "quest_id": "1078",
+              "source_id": "quest_pos:1078:x"})
+    out.emit({"_time": "2026-12-08T22:41:12Z", "feed": "wow-gear", "char": "Demo-Player", "source_id": "g"})
+    assert '"(account)": 1' in out.summary() and '"?"' not in out.summary()
