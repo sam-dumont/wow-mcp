@@ -280,3 +280,18 @@ def test_an_options_badge_is_on_its_slots_own_standing():
     assert o["line"] == "54% → 77% on your weapons" and o["delta_pct"] == 23
     same = plantools._join_slots([{"slot": "Main hand", "options": [{**opt, "bis_pct_worn": 54}]}], plain, "", "")
     assert same[0]["options"][0]["bis_pct"] == 100  # they agree: untouched
+
+
+def test_a_login_of_seconds_is_left_out_of_the_recent_pace():
+    """The eval of 2026-12-09: the newest "session" was an 18-second login with no XP, counted in "the last 3
+    sessions" unless skipped by hand."""
+    def s(start, end, xp, short=False):
+        return {"start": start, "end": end, "xp_gained": xp, **({"short": tools.SHORT_SESSION_WHY} if short else {})}
+
+    got = tools.recent_pace([s("2026-12-09T05:14:00Z", "2026-12-09T05:14:18Z", None, short=True),
+                             s("2026-12-08T18:00:00Z", "2026-12-08T20:00:00Z", 50_000),
+                             s("2026-12-07T18:00:00Z", "2026-12-07T19:00:00Z", 20_000),
+                             s("2026-12-06T18:00:00Z", "2026-12-06T19:00:00Z", 23_000),
+                             s("2026-12-05T18:00:00Z", "2026-12-05T23:00:00Z", 1)])
+    assert got == {"sessions": 3, "xp": 93_000, "dur": tools.dur(4 * 3600), "xp_per_hour": 23_250,
+                   "short_left_out": 1}

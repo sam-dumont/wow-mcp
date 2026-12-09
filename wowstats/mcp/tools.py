@@ -827,10 +827,14 @@ def t_sessions(ctx: Ctx, args: dict) -> dict:
         # (wowstats.timebounds): what happened on its last record is in it.
         grouped = sorted({p.get("player") for p in met if in_span(parse_t(p.get("_time")), a, b)
                           and p.get("context") in GROUPED and p.get("player") != char})
+        secs = (b - a).total_seconds()
+        xp = int(c.get("xp_gained") or 0)
         out.append({
-            "start": iso(a), "end": iso(b), "dur": dur((b - a).total_seconds()),
+            "start": iso(a), "end": iso(b), "dur": dur(secs),
             "levels": f"{lv_from}->{lv_to}" if lv_from is not None else None,
-            "xp_gained": int(c.get("xp_gained") or 0) or None,
+            "xp_gained": xp or None,
+            "xp_per_hour": round(xp * 3600 / secs) if xp and secs >= SHORT_SESSION_S else None,
+            **({"short": SHORT_SESSION_WHY} if secs < SHORT_SESSION_S and not xp else {}),
             "quests_turned_in": int(c.get("quests_done") or 0), "quests_accepted": int(c.get("quests_accepted") or 0),
             "kill_records": int(c.get("kill_records") or 0), "paid_kills": int(c.get("paid_kills") or 0),
             "deaths": int(c.get("deaths") or 0),
@@ -849,11 +853,35 @@ def t_sessions(ctx: Ctx, args: dict) -> dict:
     kept = early[:max(0, limit - len(out))] if offset + len(out) >= len(in_range) else []
     # A cut list says so (invariants, property 7), and the rule is the one
     # the layer's sessions apply (it said 20 min, the pages and the analysis 330 s).
+    recent = recent_pace(out) if offset == 0 else None
     return {"char": char, "sessions": out + kept, "totals": _session_totals(m, in_range),
+            **({"recent_pace": recent} if recent else {}),
             **page_info(offset, len(out), len(in_range)),
             "more": len(in_range) > offset + len(out) or len(kept) < len(early),
             "gap_rule": f"more than {int(SESSION_GAP_S)} s without a Recorder record ends a session",
             **({"note": EARLY_NOTE, "tracking_from": at_utc(rec_first)} if kept else {})}
+
+
+# A login this short with no XP (a quick look at the mail, an 18-second login) is no play session: it stays in
+# the list, marked, and out of `recent_pace` (the eval of 2026-12-09 had to skip one by hand).
+SHORT_SESSION_S = 300
+SHORT_SESSION_WHY = f"under {SHORT_SESSION_S // 60} minutes with no XP: left out of recent_pace"
+RECENT_PACE_N = 3
+
+
+def recent_pace(sessions: list[dict], n: int = RECENT_PACE_N) -> dict | None:
+    """XP an hour over the `n` newest sessions that aren't short (the sessions' wall-clock time, AFK
+    included, as each session's `dur`)."""
+    real = [x for x in sessions if not x.get("short") and x.get("start") and x.get("end")]
+    if not real:
+        return None
+    use = real[:n]
+    secs = sum((parse_t(x["end"]) - parse_t(x["start"])).total_seconds() for x in use)
+    xp = sum(x.get("xp_gained") or 0 for x in use)
+    skipped = sum(1 for x in sessions[:sessions.index(use[-1]) + 1] if x.get("short"))
+    return {"sessions": len(use), "xp": xp, "dur": dur(secs),
+            "xp_per_hour": round(xp * 3600 / secs) if secs else None,
+            **({"short_left_out": skipped} if skipped else {})}
 
 
 def local_range(start: datetime | None, end: datetime | None) -> dict:

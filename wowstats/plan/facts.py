@@ -267,10 +267,12 @@ def recent_sessions(layer, ro, n: int = RECENT_SESSIONS) -> list[dict]:
     ids = [r["session_id"] for r in rows]
     tl = {r["session_id"]: r for r in rows_of(layer, ro, metrics=["online_s", "afk_s"], group_by=["session_id"], where=[
         {"dimension": "session_id", "op": "in", "values": ids}])} if ids else {}
-    return [{"session_id": r["session_id"], "start_t": r["start_t"],
-             "online_s": (tl.get(r["session_id"]) or {}).get("online_s") or 0,
-             "afk_s": (tl.get(r["session_id"]) or {}).get("afk_s") or 0, "xp_gained": r["session_xp"],
-             "level_start": r["level_start"], "level_end": r["level_end"]} for r in rows]
+    out = [{"session_id": r["session_id"], "start_t": r["start_t"],
+            "online_s": (tl.get(r["session_id"]) or {}).get("online_s") or 0,
+            "afk_s": (tl.get(r["session_id"]) or {}).get("afk_s") or 0, "xp_gained": r["session_xp"],
+            "level_start": r["level_start"], "level_end": r["level_end"]} for r in rows]
+    # A login under 5 minutes with no XP is no session to plan from (tools.SHORT_SESSION_S).
+    return [x for x in out if x["online_s"] >= 300 or x["xp_gained"]]
 
 
 def step_kind(guide: str, title: str | None, prev_dest: str | None, planned_s: float | None) -> str:
