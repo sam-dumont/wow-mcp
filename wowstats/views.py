@@ -719,7 +719,7 @@ class Views:
             gear["professions"] = profcaps.fill(gear["professions"], skills)
             from wowstats import crafting
 
-            crafting.describe_professions(gear, jlist(sheet.get("recipes")), skills)
+            crafting.describe_professions(gear, jlist(sheet.get("recipes")), skills, side=sheet.get("faction"))
             try:  # vm-wow down or absent: the item level computed, the silhouette
                 arm = self.store.character_armory(char)
             except Exception:  # noqa: BLE001

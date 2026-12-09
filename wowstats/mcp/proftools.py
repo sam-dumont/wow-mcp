@@ -129,95 +129,11 @@ def _route_out(rt: dict) -> dict:
                       for t in rt.get("tools") or []]}
 
 
-def _trainers(line: int, side: str | None, level: int | None = None, here: str | None = None) -> list[dict]:
-    """Each rank with who teaches it, where they stand and how hard they are to reach (trainers.where): the
-    character's side's trainers, the easy ones first and its own continent first."""
-    from wowstats import profcaps, trainers
-
-    # What a rank asks before a trainer teaches it (the KB's profession.tiers:
-    # Journeyman at skill 50 and level 10), so a rank isn't read as "at the
-    # previous cap".
-    needs = {t.get("rank"): {k: t[k] for k in ("need_skill", "need_level") if t.get(k) is not None}
-             for t in profcaps.tiers()}
-
-    def located(rows: list[dict], n: int, rank_level) -> list[dict]:
-        need = needs.get(n, {}).get("need_level") or rank_level
-        mine = trainers.side(side)
-        out = [trainers.where(t, side, level, here, need) for t in rows
-               if not mine or not t.get("side") or mine in t["side"]]
-        for t in out:
-            if t.get("npc_id"):
-                t["wowhead"] = trainers.wowhead_url("npc", t["npc_id"])
-        return sorted(out, key=lambda t: (t["reach"]["hard"], any(w.startswith("on ") for w in t["reach"]["why"])))
-
-    out = []
-    for n in range(1, 5):
-        r = trainers.rank(line, n)
-        if r:
-            note = trainers.unchecked(r)
-            out.append({"rank": n, "name": r.get("name"), "cap": r.get("max"), **needs.get(n, {}),
-                        "copper": trainers.rank_price(line, n, r),
-                        **({"price_note": note} if note else {}),
-                        "trainers": located(r.get("trainers") or [], n, r.get("level"))[:4]})
-        elif n == 4 and line in crafting.NAMES and (kbr := _artisan_from_kb(line, side)):
-            # No Artisan row in the guides' trainer table (Enchanting's Annora): the KB's rule, with its source,
-            # the place it names resolved through the client's areas (an instance: its levels and way in).
-            out.append({"rank": n, "name": "Artisan", "cap": 300, **needs.get(n, {}),
-                        "copper": trainers.rank_price(line, n, None),
-                        "trainers": located(kbr["trainers"], n, None),
-                        "from_kb": {k: v for k, v in kbr.items() if k != "trainers"}})
-        elif n == 4 and (q := crafting.quest_rank(line, side)):
-            # Artisan Cooking and First Aid are quests, not a trainer's rank (the KB's rule, with its source).
-            out.append({"rank": n, "name": q["name"], "cap": q["max"], "copper": 0,
-                        "quest": {k: q[k] for k in ("quest", "npc", "from", "needs_level", "rule", "label",
-                                                    "source_url")}})
-    return out
-
-
-def _train_next(ranks: list[dict], skill: int | None, cap: int | None) -> dict | None:
-    """The next rank to train and where: the trainer to go to (trainers.pick), how hard it is to reach, and a
-    line that says it plainly first when the only trainer is hard to reach."""
-    from wowstats import trainers
-
-    top = cap or skill or 0
-    nxt = next((r for r in ranks if (r.get("cap") or 0) > top), None)
-    if not nxt or not nxt.get("trainers"):
-        return None
-    at, warn = trainers.pick(nxt["trainers"])
-    if not at:
-        return None
-    place = ", ".join(str(x) for x in (at.get("zone"), f"{at['x']}, {at['y']}" if at.get("x") is not None else None)
-                      if x)
-    why = "; ".join(at["reach"]["why"])
-    say = (warn + " " if warn else "") + f"Train {nxt['name']} ({nxt.get('cap')}) at {at['name']}" + (
-        f", {place}" if place else "") + (f" ({why})" if not warn and why else "")
-    return {"rank": nxt["rank"], "name": nxt["name"], "cap": nxt.get("cap"), "trainer": at, "hard": bool(warn),
-            "say": say}
-
-
-ARTISAN_RULE = "prof.artisan_trainers.crafting"
-
-
-def _artisan_from_kb(line: int, side: str | None) -> dict | None:
-    """The Artisan trainers the KB's rule names for a crafting profession, the character's side first:
-    {trainers: [{name, where}], rule, label, source_url}; None when the rule doesn't name one."""
-    from wowstats.analysis import kb
-
-    r = kb.static_rule(ARTISAN_RULE) or {}
-    per = (r.get("value") or {}).get(crafting.NAMES[line])
-    if not isinstance(per, dict):
-        return None
-    mine = {"a": "Alliance", "h": "Horde"}.get(str(side or "").strip().lower()[:1])
-    sides = [mine, "both", "Neutral"] if mine else list(per)
-    names: list[str] = []
-    for k in sides:
-        v = per.get(k)
-        names += v if isinstance(v, list) else [v] if v else []
-    if not names:
-        return None
-    rows = [{"name": n.split(",")[0].strip(), "where": n.split(",", 1)[1].strip() if "," in n else None}
-            for n in names]
-    return {"trainers": rows[:4], "rule": ARTISAN_RULE, "label": r.get("label"), "source_url": r.get("source_url")}
+# The ranks, their trainers and the next to train live in wowstats.trainers: the page's Professions card shows them too.
+from wowstats.trainers import ARTISAN_RULE  # noqa: E402,F401 - tests and callers name it here
+from wowstats.trainers import artisan_from_kb as _artisan_from_kb  # noqa: E402,F401
+from wowstats.trainers import ranks_with_trainers as _trainers  # noqa: E402
+from wowstats.trainers import train_next as _train_next  # noqa: E402
 
 
 def _target(line: int, rank: int, cap: int | None, asked) -> int:

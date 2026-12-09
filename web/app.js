@@ -948,12 +948,20 @@ function gearDrawn(gear) {
   document.dispatchEvent(new CustomEvent('wow:gear', { detail: { char: state.char, gear } }));
 }
 
+// "Georgio Bolero, Stormwind City 53, 81": the trainer the next rank is trained at.
+function trainerAt(t) {
+  if (!t) return '';
+  const spot = t.x != null ? ` ${Math.round(t.x)}, ${Math.round(t.y)}` : '';
+  return `${t.name}${t.zone ? `, ${t.zone}${spot}` : ''}`;
+}
+
 function renderProfessions(d) {
   const profs = (d.gear?.professions || []).map((p) => {
     const max = p.max_rank;
     const goal = p.next_rank;
     const craft = p.next_craft;
     const recipes = p.known_recipes;
+    const train = p.train_next;
     const inferred = p.max_rank_from === 'tiers';
     return h('li', { class: 'prof' },
       h('strong', { class: 'pn', text: p.name }),
@@ -963,7 +971,11 @@ function renderProfessions(d) {
       craft && h('p', { class: 'prof-detail', text: `Guide to skill ${craft.to} · about ${craft.crafts} × ${craft.name}`
         + (craft.known === false ? ' (learn the recipe first)' : '') }),
       goal && h('p', { class: 'prof-detail sub', text: `${inferred ? 'If this cap is current, next' : 'Next rank'} · ${goal.name} at skill ${goal.need_skill}`
-        + (goal.need_level ? `, character level ${goal.need_level}` : '') }),
+        + (goal.need_level ? `, character level ${goal.need_level}` : '') + (train ? ` · ${trainerAt(train.trainer)}` : '') }),
+      // Where to train (wowstats.trainers.train_next, the professions tool's own): said plainly when the only
+      // trainer is hard to reach (Annora inside Uldaman, a hostile town, another continent).
+      train && train.hard && h('p', { class: 'prof-detail warn', text: train.say }),
+      train && !goal && h('p', { class: 'prof-detail sub', text: `Next rank · ${train.name} (${train.cap}) · ${trainerAt(train.trainer)}` }),
       p.last_skill?.at && p.last_skill.rank > 0 && h('p', { class: 'prof-detail sub', text: `Last skill reading · ${p.last_skill.rank} on ${day(p.last_skill.at)}` }),
       p.recipes_unscanned && h('p', { class: 'prof-detail sub', text: 'Open this profession in game with Altoholic enabled, then /reload to save its recipes.' }),
       Array.isArray(recipes) && (recipes.length ? h('details', { class: 'prof-detail' },

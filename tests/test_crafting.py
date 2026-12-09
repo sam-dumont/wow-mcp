@@ -554,3 +554,14 @@ def test_a_learn_step_with_trainers_is_a_trainer_recipe_even_when_it_names_an_it
     w = who(ranks={333: 1}, caps={333: 300}, known={333: set()})
     entry, = (e for e in crafting.route(333, 1, 300, w)["learn"] if e["spell"] == 7863)
     assert entry["trainer"] is True and entry["copper"] == 1400 and "pattern" not in entry
+
+
+def test_the_page_card_says_where_to_train_next_and_when_that_trainer_is_hard_to_reach():
+    """The page's Professions card carries the professions tool's train_next (0.16.0 had it in the MCP only):
+    Artisan Enchanting's only Alliance trainer is Annora, inside Uldaman."""
+    gear = {"professions": [{"skill_id": 333, "name": "Enchanting", "rank": 230, "max_rank": 225},
+                            {"skill_id": 197, "name": "Tailoring", "rank": 140, "max_rank": 150}]}
+    crafting.describe_professions(gear, [], {}, side="Alliance")
+    ench, tail = (p["train_next"] for p in gear["professions"])
+    assert ench["hard"] and ench["trainer"]["name"] == "Annora" and "Uldaman" in ench["say"]
+    assert not tail["hard"] and tail["name"] == "Expert" and tail["trainer"]["zone"]

@@ -614,8 +614,12 @@ def guide(line: int) -> dict | None:
     return (reference().get("guides") or {}).get(str(line))
 
 
-def describe_professions(gear: dict, books: list, skills: dict) -> None:
-    """Enrich the character tab from the same sheet and guide the profession planner uses."""
+def describe_professions(gear: dict, books: list, skills: dict, side: str | None = None,
+                         level: int | None = None) -> None:
+    """Enrich the character tab from the same sheet and guide the profession planner uses: the next craft
+    on the guide, the next rank and where to train it, said first when the only trainer is hard to reach
+    (trainers.train_next, the professions tool's own: Annora inside Uldaman, a hostile town, another
+    continent)."""
     from wowstats import insights, trainers
 
     who = who_from({**gear, "recipes": books}, None, None)
@@ -632,6 +636,13 @@ def describe_professions(gear: dict, books: list, skills: dict) -> None:
         tier = tiers.get(cap)
         if tier and (row := trainers.rank(line, tier[0])):
             prof["next_rank"] = {"name": tier[1], "need_skill": tier[3], "need_level": row.get("level", tier[2])}
+        if line is not None and (rank is not None or cap is not None):
+            tn = trainers.train_next(trainers.ranks_with_trainers(line, side, level), rank, cap)
+            if tn:
+                at = tn["trainer"]
+                prof["train_next"] = {"name": tn["name"], "cap": tn.get("cap"), "hard": tn["hard"], "say": tn["say"],
+                                      "trainer": {k: at[k] for k in ("name", "npc_id", "zone", "x", "y", "continent")
+                                                  if at.get(k) is not None}}
         if rank is None or not guide(line):
             continue
         target = min(rank + 5, who.caps.get(line) or 300)
