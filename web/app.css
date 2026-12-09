@@ -1710,3 +1710,26 @@ details.more, details.more > .morebody { min-width: 0; max-width: 100%; }
   .tabs:has(#tab-session) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tabs:has(#tab-session) button { min-height: 34px; }
 }
+
+/* Price history (app.js openHistory): the day's lowest buyout as the line, up to its highest as the band, the
+   most listed as muted columns under it. Opened from a price, the price list or the gold ledger. */
+.phbtn { all: unset; cursor: pointer; color: inherit; border-bottom: 1px dotted var(--gold-lo); }
+.phbtn:hover, .phbtn:focus-visible { color: var(--gold-hi); border-bottom-color: var(--gold); }
+.phbtn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ahlist .phist { column-span: all; break-inside: avoid; }
+.phist .kpis { margin: 0; }
+.phband { fill: var(--c1); opacity: .16; stroke: none; }
+.phline { fill: none; stroke: var(--c1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.phdot { fill: var(--c1); stroke: var(--panel); stroke-width: 1.5; }
+.col.on .phdot, .col:focus-visible .phdot { r: 4.5; }
+.sw.phl { height: 0; width: 14px; border-top: 2px solid var(--c1); border-radius: 0; }
+.sw.phb { background: var(--c1); opacity: .25; }
+/* The gold ledger (app.js goldLedger): in to the right, out to the left of one baseline, per source. */
+.gledger { display: grid; gap: 6px; margin: 10px 0 4px; }
+.gl-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.gl-head h3 { margin: 0; }
+.col.pickable { cursor: pointer; }
+.col.sel .hit { fill: color-mix(in srgb, var(--gold) 12%, transparent); }
+.gl-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.gl-items li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px solid var(--rule); }
+.gl-items .r { color: var(--muted); font-variant-numeric: tabular-nums; }

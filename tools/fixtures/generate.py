@@ -332,6 +332,19 @@ class Player:
         self.out.append(e)
         return e
 
+    # -------------------------------------------------------- money
+
+    ledger = False  # ForeverDB_Helper's gold ledger on (the demo's player): each change of money as it sends it
+
+    def pay(self, delta: int, where: str) -> None:
+        before, self.money = self.money, self.money + delta
+        if self.ledger and delta:
+            self._moves = getattr(self, "_moves", 0) + 1
+            self.other("wow-gold", kind="move", source="foreverdb-helper", delta_copper=delta,
+                       source_id=f"gold:foreverdb-helper:{self.char}:{int(self.t)}:{self._moves}",
+                       before_copper=before, after_copper=self.money, where=where, source_known=True,
+                       level=self.level)
+
     # -------------------------------------------------------- time
 
     def wait(self, dt: float, moving: bool = True) -> None:
@@ -492,7 +505,7 @@ class Player:
             item = self.trash_drop()
             self.rec("loot", items=f"{item}:{self.rnd.randint(1, 3)}", npc_id=npc, npc_kind="c",
                      wanted=self.wanted(), **self.here())
-            self.money += self.rnd.randint(20, 160)
+            self.pay(self.rnd.randint(20, 160), "loot")
 
     def trash_drop(self) -> int:
         return self.rnd.choice([4306, 4306, 2589, 4338, 1205, 3770, 858, 4592, 2592])
@@ -536,7 +549,7 @@ class Player:
         if npc and self.rnd.random() < 0.5:
             self.rec("gossip", gossip_id=self.rnd.randint(90000, 99999), npc_id=npc, npc_kind="c", **self.here())
         got = self.gain(q["xp"])
-        self.money += q["money"]
+        self.pay(q["money"], "quest")
         self.rec("turnin", item=reward, level=self.level, money_copper=q["money"], npc_id=npc,
                  npc_kind="c" if npc else None, quest_id=q["id"], quest_name=q["name"], xp_reward=got, **self.here())
         self.log.pop(q["id"], None)
@@ -573,7 +586,7 @@ class Player:
         self.instance = None
         self.go(to_zone, subzone)
         self.rec("land", seconds=secs, to_node=nodes[to_node], **self.here())
-        self.money -= self.rnd.randint(50, 150)
+        self.pay(-self.rnd.randint(50, 150), "flight")
 
     def boat(self, to_zone: str, subzone: str) -> None:
         """The Recorder's ride flag, on at the dock and off at the route's
@@ -605,13 +618,13 @@ class Player:
         self.rec("trainer", npc_id=npc, **self.here())
         for spell in (591, 8092, 2944)[: self.rnd.randint(1, 3)]:
             self.rec("learn", spell_id=spell, zone=self.zone)
-        self.money -= 1800
+        self.pay(-1800, "trainer")
 
     def town(self) -> None:
         npc = self.rnd.choice([4182, 1312, 3658, 5520])
         self.rec("vendor", items="159:25:5:-1;1179:125:5:-1;4592:20:1:-1;2589:13:20:-1", npc_id=npc, **self.here())
         self.rec("cast", spell_id=self.rnd.choice([1243, 2052, 17]), **self.here())
-        self.money += self.rnd.randint(150, 900)  # grey items sold
+        self.pay(self.rnd.randint(150, 900), "vendor")  # grey items sold
 
     # -------------------------------------------------------- a guide
 
@@ -1815,6 +1828,23 @@ class DemoPlayer(Player):
     at the next run after a logout, so the gear history has every outfit."""
 
     sold: set[int] = frozenset()  # sold to a vendor: out of the bags
+    ledger = True  # ForeverDB_Helper on: the gold page's ledger by source and the auction house mail
+    # What the demo sells on the auction house, one sale every AUCTION_EVERY town visits: (item, count, copper).
+    AUCTION_SALES = ((2589, "Linen Cloth", 20, 2400), (4306, "Silk Cloth", 10, 3600), (2592, "Wool Cloth", 20, 3000),
+                     (4338, "Mageweave Cloth", 10, 5200))
+    AUCTION_EVERY = 3
+
+    def town(self) -> None:
+        super().town()
+        self._towns = getattr(self, "_towns", 0) + 1
+        if self._towns % self.AUCTION_EVERY:
+            return
+        item, name, n, price = self.AUCTION_SALES[(self._towns // self.AUCTION_EVERY) % len(self.AUCTION_SALES)]
+        cut = price * 5 // 100  # the house's 5% cut
+        self.other("wow-gold", kind="auction", source="foreverdb", outcome="sale", item_id=item,
+                   item_name=name, qty=n, price_copper=price, cut_copper=cut,
+                   source_id=f"auction:foreverdb:{int(self.t)}:sale:{item}:{n}:{price}")
+        self.pay(price - cut, "mail")
 
     def snapshot(self, **extra) -> None:
         super().snapshot(realm=DEMO_REALM, **extra)

@@ -762,6 +762,8 @@ class Views:
             "levels": levels,
             "route_pace": pace or None,
             "gold_activity": layer["gold_activity"],
+            # Where the money comes from and goes, by source (ForeverDB_Helper's ledger): pages.gold_ledger.
+            "gold_ledger": layer.get("gold_ledger"),
             # Where each level's time went (wowstats.leveltime): the climb's slow levels explained.
             "time_use": leveltime.time_use(pages.asker(char, res["layer"]), levels) if res.get("layer") is not None
             else None,

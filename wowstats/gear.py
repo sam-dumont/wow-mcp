@@ -1899,10 +1899,11 @@ def item_effort_basis(srcs: list[dict], effort: int) -> str | None:
     return bases[0] if at and all(bases) else None
 
 
-def _listing(sale: dict, money: int | None) -> dict:
+def _listing(sale: dict, money: int | None, item_id: int | None = None) -> dict:
     """An auction house source as the effort reads it: whether the
-    character's gold covers it (None: the gold isn't known)."""
-    return {"kind": "ah", **sale,
+    character's gold covers it (None: the gold isn't known). `item_id`: the
+    page opens the item's price history from it."""
+    return {"kind": "ah", **sale, **({"item_id": item_id} if item_id is not None else {}),
             "affordable": None if money is None else (sale.get("price_copper") or 0) <= money}
 
 
@@ -2813,7 +2814,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
             # both: Master Sergeant's Insignia, Officer Areyn and rank 3).
             here_srcs = [x for x in here_srcs if x["kind"] != "vendor"]
         if item_id in sale and item_id not in bind_on_pickup and buyable(base, level):
-            here_srcs.append(_listing(sale[item_id], money))
+            here_srcs.append(_listing(sale[item_id], money, item_id))
         elif tradeable(base):
             # Binds when equipped and no scan priced it: the auction house is
             # still a route, said beside the drop, with no price and no effort
@@ -2852,7 +2853,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
             continue
         usable, _, min_level = _usability_shared(memo, uk, ref, info, cls, level, who)
         if usable and min_level <= level + SOON_LEVELS:
-            srcs = by_effort([_listing(s, money)])
+            srcs = by_effort([_listing(s, money, item_id)])
             cands.append({"id": item_id, "info": info, "at": min_level, "sources": srcs,
                           "effort": item_effort(srcs), "here": False})
 

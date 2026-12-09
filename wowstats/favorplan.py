@@ -242,17 +242,28 @@ def crate_options(who: crafting.Who, limit: int = 5) -> list[dict]:
     return sorted(out, key=lambda r: r["copper_per_favor"])[:limit]
 
 
-def writ_offers(who: crafting.Who) -> list[dict]:
+def writ_offers(who: crafting.Who, rows: list[dict] | None = None) -> list[dict]:
     """The writs the character's house lists, each with the item it asks (forever-db's quest objectives,
     wowstats.writs), cheapest first: the writ's auction price plus the item's cheapest cost (held, vendor,
     auction or a known recipe). A writ whose item has no price is left out."""
     out = []
-    for r in writs.rows(who):
+    for r in writs.rows(who) if rows is None else rows:
         if r.get("writ_copper") is not None and r.get("total_copper") is not None:
             out.append({"writ": r["writ"], "writ_item": r["writ_item_id"], "item": r["item"],
                         "item_id": r["item_id"], "copper": r["total_copper"],
-                        "turn_in": (r.get("turn_in") or {}).get("zone")})
+                        "turn_in": (r.get("turn_in") or {}).get("zone"),
+                        **({"rep": r["rep"]} if r.get("rep") else {}),
+                        **({"may_be_again": True} if r.get("may_be_again") else {})})
     return sorted(out, key=lambda r: r["copper"])
+
+
+def held_writs(rows: list[dict]) -> list[dict]:
+    """The writs already in the bags, bank or quest log: hand them in first, each where it turns in."""
+    return [{"writ": r["writ"], "writ_item": r["writ_item_id"], "item": r["item"], "item_id": r["item_id"],
+             "count": r["count"], "have": r["have"], "item_copper": r.get("item_copper"),
+             "turn_in": (r.get("turn_in") or {}).get("zone"), "npc": (r.get("turn_in") or {}).get("name"),
+             **({"rep": r["rep"]} if r.get("rep") else {"rep_range": r.get("rep_range")})}
+            for r in rows if r.get("have")]
 
 
 def _writs(rep: int, who: crafting.Who, camp_id: int) -> dict | None:
@@ -287,7 +298,11 @@ def _writs(rep: int, who: crafting.Who, camp_id: int) -> dict | None:
         out["rep"] = rep_all
         out["writs_rep"] = rep
     out["travel_why"] = "each writ turns in at its own NPC: travel not counted"
-    offers = writ_offers(who)
+    rows = writs.rows(who)
+    held = held_writs(rows)
+    if held:
+        out["held"] = held
+    offers = writ_offers(who, rows)
     take = offers[:out["count"]]
     if take:
         out["ah"] = {"writs": len(take), "copper": sum(o["copper"] for o in take),

@@ -268,7 +268,39 @@ def _compute(ask) -> dict:
             "in_level_s": in_level(ask),
             "avg_level_s": one("avg_level_s", done[-5:]), "avg_levels": len(done[-5:]),
             "pace": pace(ask, levels), "gold": level_gold(ask),
-            "gold_activity": recent_gold_activity(ask)}
+            "gold_activity": recent_gold_activity(ask), "gold_ledger": gold_ledger(ask)}
+
+
+def gold_ledger(ask) -> dict | None:
+    """Where the money came from and went (ForeverDB_Helper's ledger, wowstats.spending's windows, the
+    character_summary's play.gold): by source, all time and over the recent sessions, with the auction house
+    mail behind the auction lines (what sold or was bought, its price, the cut, the net). None without the
+    helper's ledger."""
+    from wowstats import spending
+
+    f = spending.flow(ask)
+
+    def window(w: dict | None) -> dict | None:
+        led = (w or {}).get("ledger")
+        if not led:
+            return None
+        return {"by_source": led["by_source"], "online_s": led["online_s"], "moved_copper": led["moved_copper"],
+                "unseen_copper": led["unseen_copper"], "from_t": w.get("from_t"), "to_t": w.get("to_t")}
+
+    every = window(f.get("all_time"))
+    if not every:
+        return None
+    mail = [{"item": r.get("item_name"), "item_id": r.get("item_id"), "outcome": r["auction_outcome"],
+             "mails": round(r.get("auction_mails") or 0), "qty": round(r.get("auction_qty") or 0),
+             "price_copper": round(r.get("auction_price_copper") or 0),
+             "cut_copper": round(r.get("auction_cut_copper") or 0),
+             "net_copper": round(r.get("auction_net_copper") or 0)}
+            for r in ask(metrics=["auction_mails", "auction_qty", "auction_price_copper", "auction_cut_copper",
+                                  "auction_net_copper"], group_by=["auction_outcome", "item_name", "item_id"])
+            if r.get("auction_outcome")]
+    mail.sort(key=lambda r: -abs(r["net_copper"]))
+    return {"all_time": every, "recent": window(f.get("recent")), "recent_rule": f.get("recent_rule"),
+            "auction_mail": mail}
 
 
 def recent_gold_activity(ask) -> list[dict]:

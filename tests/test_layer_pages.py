@@ -51,6 +51,10 @@ with every gear or data change: 45 commits rewrote the snapshot from
 2026-11-20 to 11-25, 17 of them for those parts alone, and its gzip conflicted
 on every PR. They have their own tests (tests/test_gear*.py, tests/slices).
 It is plain JSON, one key per line, so git merges two changes to it.
+Retaken once for the gold ledger on the page (2026-12-09, the owner: "there's no gold ledger"): the demo's player
+sends ForeverDB_Helper's ledger and sells cloth on the auction house every third town visit, so the purse, the
+journal's and the levels' gold move by those sales; the char answer gains `gold_ledger`, and the price coverage
+its `scan_day`. No other number moved.
 
 Rewrite the snapshot only when a change of definition is decided:
 `WOW_UPDATE_SNAPSHOT=1 uv run pytest tests/test_layer_pages.py`, then read the
