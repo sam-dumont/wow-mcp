@@ -639,6 +639,9 @@ def trip_value(mine: list[dict], every: dict, quests: list[dict], gain: dict | N
                 # One more run: the shared estimate's (the same number as the line).
                 "again_s": g.get("run_s"), "again_xp": g.get("xp"), "again_xp_per_hour": g.get("xp_per_hour"),
                 "vendor_copper": round(vendor), "ah_copper": round(sum(ah) / len(ah)) if ah else None,
+                # Each item once at its better sale (facts.sale_value): the loop's gold and the headline's.
+                "sale_copper": round(sum(x.get("sale_copper", x.get("vendor_copper") or 0) for x in loot) / n),
+                "sale_ah_copper": round(sum(x.get("sale_ah_copper") or 0 for x in loot) / n),
                 "quest_money_copper": round(mean("quest_money_copper")),
                 "boe": [{"item_id": b.get("item_id"), "name": b.get("name"), "quality": b.get("quality"),
                          "ah_copper": b.get("ah_copper")} for x in loot for b in x.get("boe") or []][:4],
@@ -1050,10 +1053,12 @@ def judge(inp, state, lo, drops, quests, gain, pace_xph, mount, trip, kb_fit=0, 
     good_xp = bool(xph and pace_xph and xph >= SLOWER * pace_xph)
     loop_gold = None
     if trip.get("measured") and trip.get("inside_s"):
-        loop_gold = max(trip.get("vendor_copper") or 0, trip.get("ah_copper") or 0) / trip["inside_s"] * 3600
-    # No measured gold rate: nothing to beat, so no "loop it for gold" (never a rate of 0).
-    rate = (mount.get("gold_rate") or {}).get("copper_per_hour")
-    gold = bool(mount.get("behind") and loop_gold and rate is not None and loop_gold > max(rate, 0) * 2)
+        loop_gold = (trip.get("sale_copper") or 0) / trip["inside_s"] * 3600
+    # Income against income (E.income_rate: what an hour of his play earns before spending): the net after
+    # spending is the savings, which the mount's time uses. No income measured: nothing to beat, so no
+    # "loop it for gold" (never a rate of 0).
+    rate = E.income_rate(mount.get("gold_rate"))
+    gold = bool(mount.get("behind") and loop_gold and rate is not None and rate > 0 and loop_gold > rate * 2)
     # A rare drop stays in the catalogue. Sending the player there for gear
     # requires an easy or moderate source they can use on this run.
     paid = {r["item_id"] for q in left for r in q["rewards"]}
@@ -1084,7 +1089,7 @@ def judge(inp, state, lo, drops, quests, gain, pace_xph, mount, trip, kb_fit=0, 
         return ("worth a run for XP", f"another run's XP per hour matches {E.pace_words(gain.get('pace_from'))}",
                 "high", goals)
     if gold:
-        return ("worth a loop for gold", "looping it earns twice your gold per hour, and the mount is behind",
+        return ("worth a loop for gold", "looping it earns twice what your play earns an hour, and the mount is behind",
                 "high", goals)
     if kb_fit:
         why = _n(kb_fit, "drop") + " made for you" + (f", and {quest_bit}" if handins else "")

@@ -3661,8 +3661,9 @@ function dungeonTrip(b) {
   const kx = killXpFact(b.gain && b.gain.kill_xp);
   if (kx) facts.push(kx);
   if (t.measured) {
-    facts.push(fact('Loot a run', coins(t.vendor_copper),
-      [t.ah_copper ? `${Math.round(t.ah_copper / 100) / 100}g at your AH prices` : null, t.quest_money_copper ? 'plus quest money' : null].filter(Boolean).join(', ')));
+    // Each item once at its better sale (wowstats/plan/facts.py sale_value), the number the loop uses too.
+    facts.push(fact('Loot a run', coins(t.sale_copper ?? t.vendor_copper),
+      [t.sale_ah_copper ? `${priceText(t.sale_ah_copper)} of it if the auctions sell` : null, t.quest_money_copper ? 'plus quest money' : null].filter(Boolean).join(', ')));
   }
   return h('div', { class: 'dgsec' },
     h('h4', { text: 'What a trip is worth' }),
