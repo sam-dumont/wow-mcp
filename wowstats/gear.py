@@ -4101,6 +4101,11 @@ class WeaponSetups:
         if worn.ids.get(OFF):
             self.kept["off"] = {"c": None, "role": "off", "score": worn.score(OFF), "adj": worn.score(OFF),
                                 "id": worn.ids[OFF]}
+        self._pools: dict = {}
+        self._ranked: dict = {}
+        self._of: dict[int, list[dict]] = {}  # each candidate's parts, in order (compare)
+        for p in self.parts:
+            self._of.setdefault(id(p["c"]), []).append(p)
 
     def _off_ok(self, info: dict, dual: bool) -> bool:
         """What the spec holds in the off hand (ForeverDB's styles): a
@@ -4115,21 +4120,43 @@ class WeaponSetups:
             return inv == 14 and info.get("subclass") == 6
         return True
 
+    def _whole_pool(self, role: str, max_at: int) -> list[dict]:
+        """_pool with nothing excluded, worked out once per (role, max_at):
+        the parts and what is worn are fixed once made (__init__), and a
+        compare() per candidate asked for the same pools tens of thousands
+        of times per gear answer (2026-12-09 profile: 126k scans, 12 s of a
+        165 s build)."""
+        k = (role, max_at)
+        got = self._pools.get(k)
+        if got is None:
+            got = [p for p in self.parts if p["role"] == role and p["c"]["at"] <= max_at
+                   and not (role == "off" and p["c"]["id"] == self.worn.ids.get(OFF))]
+            if role in self.kept:
+                got.append(self.kept[role])
+            self._pools[k] = got
+        return got
+
     def _pool(self, role: str, max_at: int, exclude: int | None = None) -> list[dict]:
-        out = [p for p in self.parts if p["role"] == role and p["c"]["at"] <= max_at and p["c"]["id"] != exclude
-               and not (role == "off" and p["c"]["id"] == self.worn.ids.get(OFF))]
-        if role in self.kept and self.kept[role]["id"] != exclude:
-            out.append(self.kept[role])
-        return out
+        whole = self._whole_pool(role, max_at)
+        return list(whole) if exclude is None else [p for p in whole if _pid(p) != exclude]
 
     def _best(self, role: str, max_at: int, exclude: int | None = None, raw: bool = False) -> dict | None:
-        pool = self._pool(role, max_at, exclude)
         # The score less its effort's penalty (effort_penalty), or the score
         # alone for the BiS (raw); ForeverDB's order on a tie: the higher
-        # item level, then the lower ID.
-        by = "score" if raw else "adj"
-        return max(pool, key=lambda p: (p[by], p["c"] is None, (p["c"] or {}).get("info", {}).get("ilvl") or 0,
-                                        -(_pid(p) or 0)), default=None)
+        # item level, then the lower ID. The pool ranked once (a stable sort:
+        # the first of equal keys first, as max() picks it), then the first
+        # part that isn't the one excluded: max() over the pool less it.
+        k = (role, max_at, raw)
+        ranked = self._ranked.get(k)
+        if ranked is None:
+            by = "score" if raw else "adj"
+            ranked = self._ranked[k] = sorted(
+                self._whole_pool(role, max_at), reverse=True,
+                key=lambda p: (p[by], p["c"] is None, (p["c"] or {}).get("info", {}).get("ilvl") or 0,
+                               -(_pid(p) or 0)))
+        if exclude is None:
+            return ranked[0] if ranked else None
+        return next((p for p in ranked if _pid(p) != exclude), None)
 
     def best_setup(self, max_at: int, raw: bool = False) -> dict | None:
         """The best whole setup with parts available by level max_at,
@@ -4240,9 +4267,7 @@ class WeaponSetups:
         """compare() for one weapon: the best setup it is part of, against
         what is worn in both hands."""
         best = None
-        for p in self.parts:
-            if p["c"] is not c:
-                continue
+        for p in self._of.get(id(c), ()):
             if p["role"] == "two":
                 total, partner = p["score"], None
             else:

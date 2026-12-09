@@ -44,6 +44,7 @@ spec:
             readOnlyRootFilesystem: true
             capabilities: {drop: [ALL]}
           resources:
+            requests: {cpu: 10m}
             limits: {memory: 512Mi}
       containers:
         - name: seed

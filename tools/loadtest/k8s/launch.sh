@@ -1,0 +1,76 @@
+#!/bin/sh
+# The staging load test's launch, runnable from a pod in the namespace
+# (tools/loadtest/README.md, "Staging"): no stdin, no uv, no openssl, no repo
+# checkout. It fetches the templates from raw.githubusercontent.com at REF
+# (or reads them from TEMPLATES, a folder: up.sh), renders them with sed,
+# makes the test-only secrets and the friends list in the cluster, applies,
+# and waits for the seeder then the driver. The driver's log ends with
+# report.md.
+#
+# IMAGE    production wow-ui-full's image (required)
+# REF      the repo ref whose tools/loadtest the pods run (default: main)
+# ACCOUNTS (50), LEVELS (5,10,15,20,30), DURATION (180 s per level)
+# TEMPLATES a local folder holding the yaml files, instead of fetching them
+#
+# The namespace must exist (an admin binding inside it can't create one).
+set -eu
+: "${IMAGE:?set IMAGE to production wow-ui-full image}"
+REF=${REF:-main}
+ACCOUNTS=${ACCOUNTS:-50}
+LEVELS=${LEVELS:-5,10,15,20,30}
+DURATION=${DURATION:-180}
+NS=wow-loadtest
+BASE=https://raw.githubusercontent.com/sam-dumont/wow-mcp/$REF/tools/loadtest/k8s
+
+fetch() {
+  if [ -n "${TEMPLATES:-}" ]; then
+    cat "$TEMPLATES/$1"
+  elif command -v curl >/dev/null 2>&1; then
+    curl -fsSL "$BASE/$1"
+  else
+    wget -qO- "$BASE/$1"
+  fi
+}
+
+render() {
+  fetch "$1" | sed -e "s|__IMAGE__|${IMAGE}|g" -e "s|__REF__|${REF}|g" -e "s|__ACCOUNTS__|${ACCOUNTS}|g" \
+    -e "s|__LEVELS__|${LEVELS}|g" -e "s|__DURATION__|${DURATION}|g"
+}
+
+hex32() { head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
+
+if ! kubectl -n "$NS" get secret wow-loadtest-auth >/dev/null 2>&1; then
+  kubectl -n "$NS" create secret generic wow-loadtest-auth \
+    --from-literal=proxy="$(hex32)" --from-literal=oidc="$(hex32)" --from-literal=signing="$(hex32)" \
+    --from-literal=zogzog="$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n')"
+fi
+
+# WOW_FRIENDS_FILE for accounts 1..ACCOUNTS, as `seed.py friends` writes it (accounts.friends).
+friends=$(mktemp)
+{
+  printf '{'
+  i=1
+  while [ "$i" -le "$ACCOUNTS" ]; do
+    [ "$i" -gt 1 ] && printf ','
+    printf '\n "loadtest-%04d": "lt%04d"' "$i" "$i"
+    i=$((i + 1))
+  done
+  printf '\n}\n'
+} > "$friends"
+kubectl -n "$NS" create configmap wow-loadtest-friends --from-file=friends.json="$friends" \
+  --dry-run=client -o yaml | kubectl apply -f -
+rm -f "$friends"
+
+fetch victorialogs.yaml | kubectl apply -f -
+kubectl -n "$NS" rollout status deployment/victorialogs --timeout=5m
+render server.yaml | kubectl apply -f -
+kubectl -n "$NS" rollout status deployment/wow-loadtest-ui --timeout=15m
+
+kubectl -n "$NS" delete job wow-loadtest-seed wow-loadtest-drive --ignore-not-found
+render seed-job.yaml | kubectl apply -f -
+kubectl -n "$NS" wait --for=condition=complete job/wow-loadtest-seed --timeout=2h
+kubectl -n "$NS" logs job/wow-loadtest-seed --tail=3
+
+render drive-job.yaml | kubectl apply -f -
+kubectl -n "$NS" wait --for=condition=complete job/wow-loadtest-drive --timeout=10h
+kubectl -n "$NS" logs job/wow-loadtest-drive

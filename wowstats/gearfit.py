@@ -205,13 +205,17 @@ def _part_weight(w: dict, part: str) -> float:
     return gm.stat_weight(w, part)
 
 
-def credit(w: dict, part: str) -> float:
-    """How much a budget point of this part is worth to the spec, against
-    its best primary stat (0..1)."""
+def _top(w: dict) -> float:
     # The spec's best primary stat per budget point, spell power and attack
     # power counted: a caster's main stat is its spell damage.
-    top = max(_part_weight(w, k) / BUDGET[k] for k in ("str", "agi", "sta", "int", "spi", "dmgheal", "ap")) or 1
-    return min(1.0, _part_weight(w, part) / BUDGET[part] / top)
+    return max(_part_weight(w, k) / BUDGET[k] for k in ("str", "agi", "sta", "int", "spi", "dmgheal", "ap")) or 1
+
+
+def credit(w: dict, part: str, top: float | None = None) -> float:
+    """How much a budget point of this part is worth to the spec, against
+    its best primary stat (0..1). `top`: _top(w), when the caller has it
+    (use: one per item, not one per stat; 17M weight reads in one build)."""
+    return min(1.0, _part_weight(w, part) / BUDGET[part] / (_top(w) if top is None else top))
 
 
 def use(w: dict, stats: dict) -> tuple[float, float, list[str], bool]:
@@ -227,8 +231,9 @@ def use(w: dict, stats: dict) -> tuple[float, float, list[str], bool]:
         return 1.0, 0.0, [], True
     core = sum(v * BUDGET[k] for k, v in ps.items() if k != "sta")
     got, lost, little, none = 0.0, 0.0, [], True
+    top = _top(w)
     for k, v in ps.items():
-        cr = credit(w, k)
+        cr = credit(w, k, top)
         if k != "sta":
             got += v * BUDGET[k] * cr
         # Stamina never "does little": the class guides weigh it low for a
@@ -274,6 +279,29 @@ def spec_weights(ref: gm.Reference, cls: str, key: str, mode: str, level: int) -
     return c[k]
 
 
+def _credits(ref: gm.Reference, cls: str, key: str, mode: str, level: int, w: dict) -> dict[str, float]:
+    """credit() of every budget part for one spec's weights (spec_weights'),
+    worked out once per process like them: _built_for asked use() for it per
+    item and spec, 17M weight reads in one person's build (2026-12-09)."""
+    c = _cache(ref)
+    k = ("credits", cls, key, gm.mode_key(mode), level)
+    if k not in c:
+        top = _top(w)
+        c[k] = {part: credit(w, part, top) for part in BUDGET}
+    return c[k]
+
+
+def _share(cr: dict[str, float], ps: dict[str, float]) -> float:
+    """use(w, stats)[0] for an item with budget parts `ps` (some besides
+    Stamina), from the spec's credits: the same sum in the same order."""
+    core = sum(v * BUDGET[k] for k, v in ps.items() if k != "sta")
+    got = 0.0
+    for k, v in ps.items():
+        if k != "sta":
+            got += v * BUDGET[k] * cr[k]
+    return got / core if core > 0 else 1.0
+
+
 def all_specs(ref: gm.Reference) -> list[tuple[str, str]]:
     return [(cls, s["key"]) for cls, meta in (ref.gear.get("CLASSES") or {}).items()
             for s in meta.get("specs") or []]
@@ -311,7 +339,7 @@ def _built_for(ref, fields, quest_supply, stats, level, armour, mode):
         w = spec_weights(ref, cls, key, mode, level)
         if not w:
             continue
-        share = use(w, info.get("stats") or {})[0]
+        share = _share(_credits(ref, cls, key, mode, level, w), ps)
         best = armor is None or best_armor((ref.gear.get("PROFICIENCY") or {}).get(cls), level) == armor
         rows.append({"cls": cls, "key": key, "role": role_of(cls, key), "share": round(share, 3), "best": best})
     pool = ([r for r in rows if r["best"]] or rows) if armour else rows

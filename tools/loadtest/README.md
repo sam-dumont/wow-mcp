@@ -59,7 +59,24 @@ IMAGE=ghcr.io/sam-dumont/wow-mcp:<tag>@sha256:<digest> tools/loadtest/k8s/up.sh
 kubectl delete namespace wow-loadtest
 ```
 
-`up.sh` makes test-only secrets in the namespace, the friends list for the
+From a shell with only `kubectl` (the lab MCP: argv only, no stdin, short
+argv, no egress from the caller), four short commands; the pod fetches
+`k8s/launch.sh` at `REF` and does the rest:
+
+```sh
+kubectl create namespace wow-loadtest
+kubectl -n wow-loadtest create serviceaccount launcher
+kubectl -n wow-loadtest create rolebinding launcher --clusterrole=admin --serviceaccount=wow-loadtest:launcher
+kubectl -n wow-loadtest run launch --image=alpine/k8s:1.31.0 --restart=Never \
+    --overrides='{"spec":{"serviceAccountName":"launcher"}}' --env=IMAGE=<image> --env=REF=main \
+    -- sh -c 'wget -qO- https://raw.githubusercontent.com/sam-dumont/wow-mcp/$REF/tools/loadtest/k8s/launch.sh | sh'
+kubectl -n wow-loadtest logs -f launch     # ends with the driver's report
+```
+
+Any image with `kubectl`, `sh` and `wget` or `curl` does. `ACCOUNTS`, `LEVELS`
+and `DURATION` go in as more `--env`. `up.sh` is the same from a laptop.
+
+`launch.sh` (and `up.sh`) makes test-only secrets in the namespace, the friends list for the
 accounts, a throwaway VictoriaLogs (`k8s/victorialogs.yaml`), the
 server (`k8s/server.yaml`: production's image, resources and tuning env,
 state on an emptyDir; the identity provider and the sampler as sidecars), then runs `k8s/seed-job.yaml` and, once it completed,

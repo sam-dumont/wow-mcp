@@ -264,6 +264,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--cooldown", type=float, default=10, help="seconds idle between levels")
     ap.add_argument("--no-warmup", action="store_true", help="skip the settle phase (every account answers once)")
     ap.add_argument("--settle-timeout", type=float, default=6 * 3600, help="seconds the settle phase may take")
+    ap.add_argument("--settle-pause", type=float, default=5,
+                    help="seconds between settle rounds (a refusal answers at once: no pause was 40-75 calls/s)")
     ap.add_argument("--mix", help='JSON {"tool": weight} replacing the default mix')
     ap.add_argument("--sampler", help="tools/loadtest/sampler.py's URL")
     ap.add_argument("--limit-gib", type=float, default=7.0, help="the server container's memory limit")
@@ -301,8 +303,11 @@ def main(argv: list[str]) -> int:
             print(report.level_line(r, sampler.samples), flush=True)
             done = {c["account"] for c in r["calls"] if c["outcome"] == "ok"}
             pending = [acc for acc in pending if acc.i not in done]
+            print(f"settle: {len(accts) - len(pending)}/{len(accts)} settled", flush=True)
             if pending and time.monotonic() > end:
                 sys.exit(f"accounts {[acc.i for acc in pending]} never answered within --settle-timeout")
+            if pending:
+                time.sleep(a.settle_pause)
         time.sleep(a.cooldown)
     for c in levels:
         r = run_level(accts, c, a.duration, mix, a.seed + c, str(c))
