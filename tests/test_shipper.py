@@ -174,10 +174,13 @@ def test_auctionator_bad_chunk_keeps_other_chunks(shipper, wow, tmp_path, monkey
 
 def test_auctionator_empty_realm_from_a_non_empty_value_is_logged(shipper, wow, tmp_path, monkeypatch):
     acct = tmp_path / "acct"
-    write_auctionator_realms(acct, {"Fixture Realm": {1: b"hello", 2: b"world"}, "Empty Realm": {}})
+    # A realm emptied by Auctionator keeps {"version": 2} alone (the 2026-12-08
+    # backfill's only warning, 5 archived versions): nothing lost, no warning.
+    write_auctionator_realms(acct, {"Fixture Realm": {1: b"hello", 2: b"world"}, "Empty Realm": {},
+                                    "Kept Realm": cbor({"version": 2})})
     logs = []
     monkeypatch.setattr(shipper, "log", logs.append)
-    assert shipper.auctionator_db(acct) == {"Fixture Realm": {}, "Empty Realm": {}}
+    assert shipper.auctionator_db(acct) == {"Fixture Realm": {}, "Empty Realm": {}, "Kept Realm": {}}
     assert [line for line in logs if "gave 0 items" in line] == [
         "auctionator: Fixture Realm gave 0 items from a non-empty value (dict)"]
 

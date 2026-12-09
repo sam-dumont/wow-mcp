@@ -3529,7 +3529,11 @@ def auctionator_db(acct: Path) -> dict[str, dict]:
             if realm == "__dbversion":
                 continue
             data = _auctionator_realm(blob, realm)
-            if blob and (not isinstance(data, dict) or not any(isinstance(v, dict) for v in data.values())):
+            # A realm Auctionator emptied keeps its bookkeeping alone
+            # ({"version": 2}, CBOR bytes): nothing to read, nothing lost
+            # (2026-12-08 backfill: the only archived content that warned).
+            kept = isinstance(data, dict) and bool(data) and all(_text(k) == "version" for k in data)
+            if blob and not kept and (not isinstance(data, dict) or not any(isinstance(v, dict) for v in data.values())):
                 log(f"auctionator: {realm} gave 0 items from a non-empty value ({type(blob).__name__})")
             if not isinstance(data, dict):
                 continue
