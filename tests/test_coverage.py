@@ -54,13 +54,22 @@ def test_every_source_from_what_arrived():
         "polestar": {"state": "complete", "as_of": "2026-11-17T17:13:18Z"},
         "gear": {"state": "unavailable", "fix": cov["gear"]["fix"]},  # wow-bags is the signal, not wow-gear
         "quests": {"state": "complete", "as_of": "2026-11-17T19:20:00Z"},
-        "prices": {"state": "complete", "as_of": "2026-11-17T17:50:00Z"},  # the account's
+        "prices": {"state": "complete", "as_of": "2026-11-17T17:50:00Z", "scan_day": "2026-11-18"},  # the account's
         "battlenet": {"state": "complete", "as_of": "2026-11-18T08:00:00Z"},
         # Optional, and none of its own records came.
         "foreverdb": {"state": "unavailable", "fix": missing.addons()["foreverdb"]["step"]},
         "foreverdb_armory": {"state": "unavailable", "fix": missing.addons()["foreverdb"]["step"]},
     }
     assert cov["gear"]["fix"] == missing.WAIT  # Altoholic installed: its data just hasn't come
+
+
+def test_prices_name_the_scan_day_not_the_midnight_before_it():
+    # 2026-12-08 23:40 CET scan: wow-prices _time is the day's local midnight, 2026-12-07T23:00Z.
+    c = "Testchar-Demo"
+    for midnight, day in (("2026-12-07T23:00:00Z", "2026-12-08"), ("2026-12-08T05:00:00Z", "2026-12-08")):
+        s = snap({c: ["wow-recorder"]}, {c: {"wow-recorder": "2026-12-08T22:40:00Z"}, "": {"wow-prices": midnight}},
+                 SETUP, acct=["wow-prices"])
+        assert coverage.build(s, c)["prices"] == {"state": "complete", "as_of": midnight, "scan_day": day}
 
 
 def test_a_missing_source_names_its_fix_and_nothing_at_all_says_so():
