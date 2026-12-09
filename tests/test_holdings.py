@@ -196,6 +196,8 @@ def test_an_unlearned_recipe_of_a_profession_held_is_kept_to_learn():
     kept = line(ranks={TAILORING: 236}, known={TAILORING: set()})
     assert kept["group"] == "keep" and kept["why"].endswith("learn it at Tailoring 260 (you are 236)")
     assert line(ranks={TAILORING: 265})["why"].endswith("learn it now")
+    v = holdings.held_value(held, crafting.Who(auction_faction="Alliance", prices=prices, ranks={TAILORING: 236}), cards)
+    assert "learn it at Tailoring 260" in tools.inventory_answer(held, valued=v)["items"][0]["why"]
     for kw in ({"ranks": {TAILORING: 270}, "known": {TAILORING: {spell}}}, {"ranks": {holdings.ENCHANTING: 225}}):
         assert line(**kw)["group"] == "sell", kw
 

@@ -1783,6 +1783,8 @@ def inventory_answer(held: dict | None, want: str = "", limit: int = 50, now: da
             r.update({"group": w["group"], "unit_copper": w["unit_copper"], "price_from": w["price_from"],
                       "value_copper": w["copper"], **({"thin_market": w["thin_market"]["say"]}
                                                       if w.get("thin_market") else {})})
+            if w.get("why"):
+                r["why"] = w["why"]  # why a kept item isn't sold ("learn it at Tailoring 260")
             if w.get("ah_unit_copper") and w.get("vendor_unit_copper"):
                 # Each unit at the house (after its cut and deposit) beside a vendor's price.
                 r["unit_prices"] = {"ah": gold(w["ah_unit_copper"]), "vendor": gold(w["vendor_unit_copper"]),
