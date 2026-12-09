@@ -1844,7 +1844,8 @@ def _held_valued(ctx: Ctx, char: str, upgrades=(), held: dict | None = None) -> 
         return None
     row = gearmod.pick_sheet(gearmod.sheet_rows(read, cf(char))) or {}
     sheet = gearmod.sheet(row) if row else {}
-    ids = sorted(set(held.get("bags") or ()) | set(held.get("bank") or ()))
+    ids = set(held.get("bags") or ()) | set(held.get("bank") or ())
+    ids = sorted(ids | holdings.cooldown_outputs(ids))
     days = max(ahsource.HISTORY_DAYS, ahsource.WINDOW_DAYS)
     rows = ahshared.price_rows(ctx.store.events, ahshared.location(ctx.environ()),
                                start=datetime.now(UTC) - timedelta(days=days), items=ids) if ids else []

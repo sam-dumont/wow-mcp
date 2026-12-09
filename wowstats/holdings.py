@@ -94,6 +94,16 @@ def _keep(who: crafting.Who) -> dict[int, str]:
     return out
 
 
+def cooldown_outputs(held_ids) -> set[int]:
+    """The items the cooldown crafts of held reagents make (Mooncloth for held Felcloth): their prices are read
+    with the held items', so the reagent is valued at them (_cooldown_inputs). A price read of the held items
+    alone (the inventory tool's) left Felcloth at its own price on the real account (2026-12-09)."""
+    held = {int(i) for i in held_ids}
+    return {int(r["i"]) for r in (crafting.reference().get("recipes") or {}).values()
+            if (r.get("cd") or 0) >= COOLDOWN_MS and r.get("i") and len(r.get("r") or ()) == 1
+            and int(r["r"][0][0]) in held}
+
+
 def _cooldown_inputs(who: crafting.Who) -> dict[int, dict]:
     """Reagent id -> the cooldown craft it feeds and what one unit is worth as that craft's output: Felcloth
     made into Mooncloth is worth half a Mooncloth each, not Felcloth's own house price. Only a craft the

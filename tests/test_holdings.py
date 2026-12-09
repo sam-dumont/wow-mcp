@@ -176,3 +176,5 @@ def test_writs_tools_and_cooldown_inputs_are_never_sold():
     assert holdings._cooldown_inputs(low)[felcloth]["craft"] == "Mooncloth"
     assert felcloth not in holdings._cooldown_inputs(dataclasses.replace(low, known={TAILORING: {1}}))
     assert felcloth not in holdings._cooldown_inputs(dataclasses.replace(low, known={}))
+    # The inventory reads the prices of the held items and of what their cooldown crafts make.
+    assert holdings.cooldown_outputs([writ, felcloth]) == {mooncloth}
