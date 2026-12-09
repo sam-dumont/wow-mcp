@@ -23,7 +23,8 @@ from wowstats import ahshared
 
 KEY = re.compile(r"(?:g:)?\d+(?::[\w-]+)*")
 NONE = -1  # an absent highest price or count in the arrays
-SEARCH_MAX = 20
+# The prices card shows 60 rows of a search (web/app.js renderPrices): a search fills them.
+SEARCH_MAX = 60
 
 
 def catalog_name(key: str, item_id: int | None = None) -> str | None:
@@ -126,8 +127,24 @@ class Store:
         with self._lock:
             hits = [(k, n, i) for k, (n, i) in self.names.items()
                     if (n and q in n.lower()) or k == q or (i is not None and str(i) == q)]
-        hits.sort(key=lambda h: ((h[1] or "").lower() != q, (h[1] or "").lower(), h[0]))
-        return [{"item_key": k, "item": n, "item_id": i} for k, n, i in hits[:limit]]
+            hits.sort(key=lambda h: ((h[1] or "").lower() != q, (h[1] or "").lower(), h[0]))
+            hits = [(k, n, i, self._lows(k)) for k, n, i in hits[:limit]]
+        return [{"item_key": k, "item": n, "item_id": i, **lows} for k, n, i, lows in hits]
+
+    def _lows(self, key: str) -> dict:
+        """One item's lowest price a day over its houses, as the price list's rows give it (views.build_prices):
+        the newest day's price, its change from the day before, the range and the days. Under the lock."""
+        per: dict[int, int] = {}
+        for a in (self.points.get(key) or {}).values():
+            for i in range(0, len(a), 4):
+                per[a[i]] = min(per.get(a[i], a[i + 1]), a[i + 1])
+        if not per:
+            return {}
+        days = sorted(per)
+        lows = [per[d] for d in days]
+        return {"price": lows[-1], "day": date.fromordinal(days[-1]).isoformat(),
+                "change": lows[-1] - lows[-2] if len(lows) > 1 else None, "min": min(lows), "max": max(lows),
+                "scans": len(days), "series": [{"day": date.fromordinal(d).isoformat(), "lo": per[d]} for d in days]}
 
     def history(self, key: str) -> dict | None:
         """One item's every scan day by house: [{day, lo, hi, available}], oldest first. None: not scanned."""

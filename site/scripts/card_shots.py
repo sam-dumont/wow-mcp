@@ -1,6 +1,6 @@
 """Pictures of the cards a pull request changes, from the demo character's
 full view (screenshots.py full_view: the demo's history over the browser
-tests' VictoriaLogs stand-in): the professions card, the Favor gear plan, the
+tests' VictoriaLogs stand-in): the news card, the professions card, the Favor gear plan, the
 gold card with its ledger, and an item's price history. For the reviewer,
 never committed: pages.yml uploads them as the `card-shots` artifact.
 
@@ -33,6 +33,17 @@ def shots(page, out: Path, suffix: str) -> list[str]:
             failed.append(name)
             traceback.print_exc()
 
+    def news(p: Path) -> None:
+        # The Session tab's news card: the week's items, official statements since the newest digest included.
+        tab(page, "Session")
+        page.wait_for_selector("#news:not([hidden])", timeout=60000)
+        more = page.locator("#news > .morebtn, #news .morebtn").first
+        if more.count():
+            more.click()  # the items past the first two
+        section(page, "#news", p, 1400)
+
+    take("news", news)
+    tab(page, "Character")
     page.click("#cat-professions")
     page.wait_for_selector("#professions .profs, #professions .empty", timeout=60000)
 
@@ -69,6 +80,19 @@ def shots(page, out: Path, suffix: str) -> list[str]:
         section(page, ".phist", p)
 
     take("price-history", history)
+
+    def search(p: Path) -> None:
+        # The prices card's search, which covers every scanned item on the server, not the list's first 3,000.
+        page.locator(".phist").evaluate_all("(els) => els.forEach((e) => e.remove())")
+        box = page.locator("#prices details.ahbox")
+        if not box.evaluate("(d) => d.open"):
+            box.locator(":scope > summary").click()
+        page.fill("#prices .psearch", "mooncloth")
+        page.wait_for_timeout(1500)  # the 250 ms debounce and the search
+        print("price search:", page.locator("#prices .ahlist").inner_text()[:300].replace("\n", " | "))
+        section(page, "#prices", p, 900)
+
+    take("price-search", search)
     print(f"card shots{suffix}: {', '.join(done) or 'none'}" + (f"; failed: {', '.join(failed)}" if failed else ""))
     return failed
 

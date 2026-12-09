@@ -509,3 +509,12 @@ def test_official_statements_after_the_newest_digest_are_news(monkeypatch):
     assert all(it["date"] > "2026-12-04" for it in got["items"])
     assert news.digest(today=date(2026, 12, 9))["week"] >= "2026-12-08"  # the newest week is the officials'
     assert news.official_since(date(2026, 12, 9), today=date(2026, 12, 9)) is None
+    # A line each, not a wall (the card's screenshots: a post of 30 changes was one 900-character line); every
+    # change still in `changes`, a class's spells under that class only.
+    off = news.official_since(date(2026, 12, 4), today=date(2026, 12, 9))["items"]
+    assert all(len(it["text"]) <= 700 for it in off), max(len(it["text"]) for it in off)
+    long = max(off, key=lambda it: len(it["changes"]))
+    assert len(long["changes"]) > news.OFFICIAL_SHOWN and long["text"].endswith("more changes.")
+    druid = [it for it in off if it["classes"] == ["DRUID"] and it["date"] == "2026-12-08"]
+    assert druid and any(c.startswith("Natural Reaction:") for c in druid[0]["changes"])
+    assert len([it for it in off if it["category"] == "economy" and it["date"] == "2026-12-08"]) == 1

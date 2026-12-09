@@ -110,12 +110,29 @@ OFFICIAL_WEEK_NOTE = ("Blizzard's own statements dated after the newest weekly d
                       "daily official pass: one item per post, day and class, in the statements' words.")
 
 
+# An official item on the page names its first few changes, then how many more: a post of 30 changes was one
+# 900-character line (the card's screenshots, 2026-12-09). The whole list rides in `changes` (MCP).
+OFFICIAL_SHOWN = 4
+
+
+def _day_name(day: str) -> str:
+    d = date.fromisoformat(day)
+    return f"{d.day} {d:%b}"
+
+
+def _summary(lines: list[str]) -> str:
+    head = "; ".join(lines[:OFFICIAL_SHOWN])
+    rest = len(lines) - OFFICIAL_SHOWN
+    return head + (f"; and {rest} more change{'s' if rest > 1 else ''}." if rest > 0 else ".")
+
+
 def official_since(after: date, today: date | None = None) -> dict | None:
     """The news the weekly digest hasn't folded yet (the eval of 2026-12-09: `news since=2026-12-05` gave 0
     items while the 7 and 8 Dec hotfixes were in the knowledge base): the official fact rows (kbrows.facts,
     source_type official) and the dated profession rules (favor-rules.json `since`) after `after`, up to today,
-    as one week of digest items. An item per (day, post, class), its text each subject's change. None when
-    there are none."""
+    as one week of digest items. An item per (day, post, class: the row's, else its spell's or talent's), its
+    text the first OFFICIAL_SHOWN changes and `changes` all of them; a post's profession rules one item. None
+    when there are none."""
     from . import favor
 
     day, upto = after.isoformat(), _today(today).isoformat()
@@ -125,18 +142,21 @@ def official_since(after: date, today: date | None = None) -> dict | None:
         if r.get("source_type") != "official" or not (day < when <= upto) or not r.get("effect") \
                 or not r.get("source_url"):
             continue
-        classes = tuple(sorted(((r.get("applies_to") or {}).get("classes")) or ()))
-        groups.setdefault((when, r.get("source_url") or "", classes), []).append(
-            f"{kbrows.subject_name(r['subject'])}: {r['effect']}")
+        own = (kbrows.subject_info(r["subject"]) or {}).get("class")
+        classes = tuple(sorted(((r.get("applies_to") or {}).get("classes")) or ([own] if own else [])))
+        line = f"{kbrows.subject_name(r['subject'])}: {str(r['effect']).strip().rstrip('.')}"
+        groups.setdefault((when, r.get("source_url") or "", classes), []).append(line)
     items = []
     for (when, url, classes), lines in sorted(groups.items(), reverse=True):
+        lines = list(dict.fromkeys(lines))
         who_ = ", ".join(c.title() for c in classes)
         items.append({"id": f"official-{when}:{len(items) + 1}", "category": "class" if classes else "hotfix",
-                      "title": f"{when} hotfixes" + (f" ({who_})" if who_ else ""),
-                      "text": "; ".join(dict.fromkeys(lines)) + ".", "date": when, "source_url": url,
+                      "title": f"Hotfixes of {_day_name(when)}" + (f": {who_}" if who_ else ""),
+                      "text": _summary(lines), "changes": lines, "date": when, "source_url": url,
                       "source_type": "official", "confidence": "high", "scope": "forever", "last_verified": upto,
                       "classes": list(classes), "roles": [], "author": "Blizzard staff"})
-    for key, rule in sorted((favor.rules() or {}).items()):
+    posts: dict[tuple, dict] = {}
+    for _key, rule in sorted((favor.rules() or {}).items()):
         when = str((rule or {}).get("since") or "")[:10] if isinstance(rule, dict) else ""
         if not (day < when <= upto):
             continue
@@ -144,12 +164,17 @@ def official_since(after: date, today: date | None = None) -> dict | None:
         if not src.get("url"):
             continue  # a news item names its source
         says = [x.get("says") or x.get("quote") for x in rule.get("sources") or [] if x.get("says") or x.get("quote")]
-        items.append({"id": f"official-{when}:{key}", "category": "economy",
-                      "title": src.get("title") or f"{when} profession hotfix",
-                      "text": " ".join(dict.fromkeys(says)) or rule.get("what"), "date": when,
-                      "source_url": src.get("url"), "source_type": "official", "confidence": "high",
-                      "scope": "forever", "last_verified": upto, "classes": [], "roles": [],
-                      "author": src.get("author") or "Blizzard staff"})
+        post = posts.setdefault((when, src["url"]), {"src": src, "says": []})
+        post["says"] += [str(x).strip() for x in says] or [str(rule.get("what") or "").strip()]
+    for (when, url), post in sorted(posts.items(), reverse=True):
+        says = [x for x in dict.fromkeys(post["says"]) if x]
+        items.append({"id": f"official-{when}:{url}", "category": "economy",
+                      "title": f"Profession hotfixes of {_day_name(when)}",
+                      "text": " ".join(says[:OFFICIAL_SHOWN]) + (f" And {len(says) - OFFICIAL_SHOWN} more."
+                                                                  if len(says) > OFFICIAL_SHOWN else ""),
+                      "changes": says, "date": when, "source_url": url, "source_type": "official",
+                      "confidence": "high", "scope": "forever", "last_verified": upto, "classes": [], "roles": [],
+                      "author": post["src"].get("author") or "Blizzard staff"})
     if not items:
         return None
     items.sort(key=lambda it: it["date"], reverse=True)

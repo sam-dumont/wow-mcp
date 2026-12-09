@@ -4408,15 +4408,34 @@ function renderPrices(p, err) {
   state.prices = p;
   const list = h('ul', { class: 'ahlist' });
   const search = h('input', { type: 'search', class: 'psearch', placeholder: 'Find an item', 'aria-label': 'Find an item' });
+  const row = (i) => h('li', {
+    title: `${i.scans} scan day${i.scans === 1 ? '' : 's'}, lowest ${fmtNum(i.min)} to ${fmtNum(i.max)} copper`,
+  }, historyButton({ item_key: i.item_key, item: i.name || `item ${i.item_key}` }, i.name || `item ${i.item_key}`),
+    h('span', { class: 'r' }, (i.series || []).length > 1 ? sparkline(i.series.map((x, k) => [k, x.lo]), 56, 16) : null, ' ', coins(i.price),
+      h('small', { text: ` ${day(i.day + 'T12:00:00')}` + (i.change ? `, ${i.change > 0 ? '+' : '−'}${fmtNum(Math.abs(i.change))}c` : '') })));
+  // The list holds the first items by name (views.build_prices): a search on the server covers every scanned
+  // item (/api/price-history?q=, wowstats/pricehistory.py search); the static page searches the list it has.
+  const partial = p.items.length < p.total;
+  const local = (q) => {
+    const items = p.items.filter((i) => !q || (i.name || i.item_key).toLowerCase().includes(q));
+    fill(list, items.length ? items.slice(0, 60).map(row) : [h('li', { class: 'more', text: `No scanned item holds “${q}”.` })]);
+    if (items.length > 60) list.append(h('li', { class: 'more', text: `${items.length - 60} more: type to narrow it down.` }));
+    if (q && partial && STATIC) list.append(h('li', { class: 'more', text: `Searching the first ${fmtNum(p.items.length)} of ${fmtNum(p.total)} items by name.` }));
+  };
+  let timer = null;
   const show = () => {
     const q = search.value.trim().toLowerCase();
-    const items = p.items.filter((i) => !q || (i.name || i.item_key).toLowerCase().includes(q));
-    fill(list, items.slice(0, 60).map((i) => h('li', {
-      title: `${i.scans} scan day${i.scans === 1 ? '' : 's'}, lowest ${fmtNum(i.min)} to ${fmtNum(i.max)} copper`,
-    }, historyButton({ item_key: i.item_key, item: i.name || `item ${i.item_key}` }, i.name || `item ${i.item_key}`),
-      h('span', { class: 'r' }, i.series.length > 1 ? sparkline(i.series.map((x, k) => [k, x.lo]), 56, 16) : null, ' ', coins(i.price),
-        h('small', { text: ` ${day(i.day + 'T12:00:00')}` + (i.change ? `, ${i.change > 0 ? '+' : '−'}${fmtNum(Math.abs(i.change))}c` : '') })))));
-    if (items.length > 60) list.append(h('li', { class: 'more', text: `${items.length - 60} more: type to narrow it down.` }));
+    clearTimeout(timer);
+    const current = latestRequest('price-search');  // a reply to an older text is dropped
+    if (!q || !partial || STATIC) { local(q); return; }
+    timer = setTimeout(async () => {
+      try {
+        const got = await getJSON(api('price-history', { q }));
+        if (!current()) return;
+        const items = (got.items || []).filter((i) => i.price != null).map((i) => ({ ...i, name: i.item }));
+        fill(list, items.length ? items.map(row) : [h('li', { class: 'more', text: `No scanned item holds “${q}”.` })]);
+      } catch (e) { if (current()) local(q); }
+    }, 250);
   };
   search.addEventListener('input', show);
   fill(el, h('details', { class: 'm ahbox' },
