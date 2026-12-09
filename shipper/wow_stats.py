@@ -8943,6 +8943,23 @@ PREFILL_LOCK_WAIT_S = 300   # a background run holds the lock for a minute or tw
 PREFILL_ROUNDS = 8           # 3D file runs (ASSETS_RUN_BYTES each) before it stops for today
 
 
+def wait_lock(path: Path, wait_s: float | None = None):
+    """A run typed by hand (--prefill, --backfill, --replay, --reextract):
+    the lock once the background run lets it go, at most wait_s later; None
+    past that. Says once that it waits, on the terminal and in the log."""
+    if (lock := take_lock(path)) is not None:
+        return lock
+    wait_s = PREFILL_LOCK_WAIT_S if wait_s is None else wait_s
+    print(f"A background run holds the lock: waiting for it (up to {int(wait_s // 60)} min)...", flush=True)
+    log("another run holds the lock; waiting for it")
+    end = time.monotonic() + wait_s
+    while (lock := take_lock(path)) is None:
+        if time.monotonic() > end:
+            return None
+        time.sleep(2)
+    return lock
+
+
 def prefill() -> int:
     """--prefill: the item facts and 3D files the server still lacks, now,
     in one pass, whatever the last run's time; then a summary and exit. The
@@ -8957,12 +8974,9 @@ def prefill() -> int:
         print(f"Not sent: [ship] url in {config_path()} isn't a wow-stats server's /ingest.")
         return 2
     ARCHIVE.mkdir(parents=True, exist_ok=True)
-    end = time.monotonic() + PREFILL_LOCK_WAIT_S
-    while (lock := take_lock(ARCHIVE / ".lock")) is None:
-        if time.monotonic() > end:
-            print("A background run is still going: try again in a few minutes.")
-            return 1
-        time.sleep(2)
+    if (lock := wait_lock(ARCHIVE / ".lock")) is None:
+        print("A background run is still going: try again in a few minutes.")
+        return 1
     try:
         state = load_state()
         tally: dict = {}
@@ -9103,9 +9117,17 @@ def main() -> int:
 
     rotate_log()
     ARCHIVE.mkdir(parents=True, exist_ok=True)
-    lock = take_lock(ARCHIVE / ".lock")
+    # The background program runs with no flag and leaves it to the run in
+    # hand. --backfill, --replay and --reextract are typed by hand: they wait
+    # for it, and say so and fail if it outlasts the wait (2026-12-08: a
+    # --backfill typed during a logout's run ended at once, silent, exit 0).
+    by_hand = a.backfill or a.replay or a.reextract
+    lock = wait_lock(ARCHIVE / ".lock") if by_hand else take_lock(ARCHIVE / ".lock")
     if lock is None:
         log("another run holds the lock")
+        if by_hand:
+            print("A background run is still going: nothing done, try again in a few minutes.", file=sys.stderr)
+            return 1
         return 0
     if a.replay:
         return replay()
