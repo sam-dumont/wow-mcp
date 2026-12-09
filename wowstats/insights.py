@@ -1633,6 +1633,17 @@ def snapshot_as_of(end: datetime | None) -> datetime:
     return end - timedelta.resolution if end else datetime.now(UTC)
 
 
+def snapshot_gear(span: tuple, gear_rows: list[dict]) -> dict | None:
+    """The wow-gear event in force at the end of a level's window `span`,
+    None when none was sent within two days before it began."""
+    t0, t1 = span
+    # The next ding and anything captured with it belong to the next level.
+    worn = gear_rows[:tb.at_or_before([parse_t(g.get("_time")) for g in gear_rows], snapshot_as_of(t1)) + 1]
+    if worn and t0 and parse_t(worn[-1].get("_time")) >= t0 - timedelta(days=2):
+        return worn[-1]
+    return None
+
+
 def snapshot(level: int, data: dict, span: tuple, gear_rows: list[dict], q: Q, cf: str, ref, who: dict,
              ds: list[dict]) -> dict:
     """The character at `level`: its gear then (the wow-gear event in force
@@ -1646,10 +1657,8 @@ def snapshot(level: int, data: dict, span: tuple, gear_rows: list[dict], q: Q, c
     if lv is None and t1 is None and hd.get("level") == level and hd.get("time_in_level_s"):
         out.update(seconds=hd["time_in_level_s"], so_far=True)  # the level in play, from the Recorder
     end = snapshot_as_of(t1)
-    # The next ding and anything captured with it belong to the next level.
-    worn = gear_rows[:tb.at_or_before([parse_t(g.get("_time")) for g in gear_rows], end) + 1]
-    if worn and t0 and parse_t(worn[-1].get("_time")) >= t0 - timedelta(days=2):
-        g = worn[-1]
+    g = snapshot_gear(span, gear_rows)
+    if g is not None:
         out.update(gear=g, gear_partial=False, gear_at=g.get("_time"))
     else:
         out.update(gear=None, gear_partial=True)

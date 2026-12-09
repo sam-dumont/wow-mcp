@@ -67,7 +67,7 @@ argv, no egress from the caller), four short commands; the pod fetches
 kubectl create namespace wow-loadtest
 kubectl -n wow-loadtest create serviceaccount launcher
 kubectl -n wow-loadtest create rolebinding launcher --clusterrole=admin --serviceaccount=wow-loadtest:launcher
-kubectl -n wow-loadtest run launch --image=alpine/k8s:1.31.0 --restart=Never \
+kubectl -n wow-loadtest run launch --image=alpine/k8s:1.31.4 --restart=Never \
     --overrides='{"spec":{"serviceAccountName":"launcher"}}' --env=IMAGE=<image> --env=REF=main \
     -- sh -c 'wget -qO- https://raw.githubusercontent.com/sam-dumont/wow-mcp/$REF/tools/loadtest/k8s/launch.sh | sh'
 kubectl -n wow-loadtest logs -f launch     # ends with the driver's report

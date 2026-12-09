@@ -1411,6 +1411,11 @@ class App:
         then every other choice the page offers. `record`: the last group's
         build record, whose stage (prebuilt.STAGES) moves with these passes."""
         timelines = {}
+        for name in names:  # the level snapshots' gear advice to the worker processes, first (views.prefetch_bis)
+            try:
+                self.views.prefetch_bis(name)
+            except Exception as e:  # noqa: BLE001 - worked out in the build thread then
+                prebuilt.log(f"prefetch_bis: {e!r}")
         for name in names:  # each character's first tab
             ask(self.api_char, name)
             if full:
@@ -1446,6 +1451,14 @@ class App:
                     ask(self.standing_advice, name, pvp)
         if record is not None:
             record.stage = "default choices"  # every tab as it opens, saved choices: the variants next
+        if full:
+            modes = sorted(set(gearmod.MODE_NAMES.values()))
+            for name in names:  # the gear variants' advice to the worker processes (views.prefetch_advice)
+                try:
+                    self.views.prefetch_advice(name, [(spec, mode, pvp) for spec in specs.get(name) or [None]
+                                                      for mode in modes for pvp in (False, True)])
+                except Exception as e:  # noqa: BLE001 - worked out in the build thread then
+                    prebuilt.log(f"prefetch_advice: {e!r}")
         for name in names:  # every other choice the page offers
             if full:
                 # Every spec, mode and PvP choice the gear page can pick.

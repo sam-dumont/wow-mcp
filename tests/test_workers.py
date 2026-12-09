@@ -1,0 +1,57 @@
+"""The build's worker processes (wowstats.workers): what a worker works out
+is what the build thread would have, and the build thread never waits
+behind a queue it could work through itself."""
+
+from __future__ import annotations
+
+import concurrent.futures as cf
+
+import pytest
+
+from tests.test_prebuilt import CountingStore
+from tests.test_public_view import CHAR
+from tests.test_stored_answers import app_on
+from wowstats import gear, insights, workers
+
+
+@pytest.fixture
+def pool(monkeypatch):
+    monkeypatch.setenv("WOW_BUILD_WORKERS", "1")
+    workers.drop()
+    yield
+    workers.drop()
+
+
+def test_a_level_s_advice_from_a_worker_is_the_build_thread_s(tmp_path, monkeypatch, pool):
+    app, _ = app_on(tmp_path, monkeypatch, CountingStore())
+    v = app.views
+    data, wins, _, gh, _ = v.snapshot_inputs(CHAR)
+    levels = [(lv, g) for lv, span in wins.items() if (g := insights.snapshot_gear(span, gh))]
+    assert levels
+    here = {lv: v._bis_at(CHAR, lv, g, data) for lv, g in levels}  # no build: worked out here
+    with v.build_scope():
+        v.prefetch_bis(CHAR)
+        sent = dict(v._hold()["bis"])
+        assert set(sent) == {(CHAR, lv) for lv, _ in levels}
+        cf.wait(sent.values())
+        got = {lv: v._bis_at(CHAR, lv, g, data) for lv, g in levels}
+    assert got == here and any(x and x["upgrades"] for x in got.values())
+
+
+def test_a_task_no_worker_started_is_the_caller_s():
+    f = cf.Future()
+    assert workers.taken(f) == (False, None) and f.cancelled()
+    done = cf.Future()
+    done.set_running_or_notify_cancel()
+    done.set_result(1)
+    assert workers.taken(done) == (True, 1)
+    failed = cf.Future()
+    failed.set_running_or_notify_cancel()
+    failed.set_exception(gear.GearError("no class"))
+    assert workers.taken(failed) == (False, None)  # worked out again where it is said
+
+
+def test_no_workers_when_set_off(monkeypatch):
+    monkeypatch.setenv("WOW_BUILD_WORKERS", "0")
+    workers.drop()
+    assert workers.submit(workers.bis_part, {}) is None

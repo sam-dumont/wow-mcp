@@ -1293,12 +1293,69 @@ class Views:
         if pvp is not None:
             gi = {**gi, "pvp": pvp}
         try:
-            advice = gearmod.advise(gearmod.reference(), gi["sheet"], spec=spec, mode=mode, **gear_args(gi))
+            advice = self._advice(char, gi, spec, mode)
         except gearmod.GearError as e:
             return {**gi["base"], "available": False, "why": str(e)}
         return {**gi["base"], "available": True, "at": gi["at"], "talents": gi["sheet"].get("talents"),
                 "worn_stats": gi["worn_stats"], **advice,
                 **({} if gi["worn_from"] == "sheet" else gearmod.unknown_worn(gi["worn_from"]))}
+
+    def _advice(self, char: str, gi: dict, spec: str | None, mode: str | None) -> dict:
+        """gear.advise for one gear variant, once per build for the variants
+        it can't tell apart: below 60 every mode scores with the Leveling
+        weights (gear.mode_at_level), so a level-30 character's PvE and PvP
+        modes are its Leveling answer (2026-12-09: 48 gear variants a build,
+        16 of them different). A reuse records the first one's reads again
+        (eventcache.computed)."""
+        def work():
+            return gearmod.advise(gearmod.reference(), gi["sheet"], spec=spec, mode=mode, **gear_args(gi))
+
+        from wowstats import workers
+
+        hold = self._hold()
+        if hold is None:
+            return work()
+        key = (char, spec, gearmod.mode_at_level(mode, gi.get("level")), bool(gi.get("pvp")))
+        memo = hold.setdefault("advice", {})
+        hit = memo.get(key)
+        if hit is None:
+            ok, got = workers.taken(hold.get("advice_sent", {}).pop(key, None))
+            if ok:  # worked out in a worker (prefetch_advice): its reads recorded here
+                seen = eventcache.Seen()
+                seen.deps = got[1]
+                hit = memo[key] = (got[0], seen)
+        if hit is None or not answerdeps.holds(getattr(hit[1], "deps", None)):
+            hit = memo[key] = eventcache.computed(work)
+            return hit[0]
+        eventcache.replay(hit[1])
+        return hit[0]
+
+    def prefetch_advice(self, char: str, variants: list[tuple]) -> None:
+        """The gear variants' advice (spec, mode, pvp) sent to the build's
+        worker processes (wowstats.workers), one per variant _advice can tell
+        apart; _advice takes each, or works out itself one no worker has
+        started. Nothing without workers or outside a build."""
+        from wowstats import answerdeps, workers
+
+        hold = self._hold()
+        if hold is None or workers.size() < 1:
+            return
+        gi0 = self.gear_inputs(char)
+        if not gi0.get("available"):
+            return
+        sent = hold.setdefault("advice_sent", {})
+        memo = hold.setdefault("advice", {})
+        roots = sorted(answerdeps.ROOTS)
+        for spec, mode, pvp in variants:
+            mode = gearmode.saved(self.settings.state, char) if mode is None else mode
+            gi = gi0 if pvp is None else {**gi0, "pvp": pvp}
+            key = (char, spec, gearmod.mode_at_level(mode, gi.get("level")), bool(gi.get("pvp")))
+            if key in sent or key in memo:
+                continue
+            fut = workers.submit(workers.advise, gi["sheet"], {"spec": spec, "mode": mode, **gear_args(gi)}, roots)
+            if fut is None:
+                return
+            sent[key] = fut
 
     def gear_inputs(self, char: str) -> dict:
         """_gear_inputs, once per character in a build (build_scope): every
@@ -1649,18 +1706,56 @@ class Views:
                         out[2][key] = nm
         return out
 
-    def _bis_at(self, char: str, level: int, g: dict, data: dict) -> dict | None:
-        """The gear advice of that time: the sheet then, at that level."""
+    def _bis_sheet(self, g: dict, data: dict) -> dict:
         hd = data.get("header") or {}
         row = {"items": json.dumps(g.get("items") or []), "class": (hd.get("class") or "").upper(),
                "race": hd.get("race"), "faction": hd.get("faction"), "spec": g.get("spec"),
                "professions": json.dumps(g.get("professions") or [])}
+        return gearmod.sheet(row, hd)
+
+    def prefetch_bis(self, char: str) -> None:
+        """Every level snapshot's advice (_bis_at) sent to the build's worker
+        processes (wowstats.workers) at once, inside a build: the build
+        thread reads each when its snapshot comes, and works out meanwhile
+        what isn't gear advice. Nothing without workers or outside a build."""
+        from wowstats import answerdeps, workers
+
+        hold = self._hold()
+        if hold is None or workers.size() < 1:
+            return
+        data, wins, _, gh, _ = self.snapshot_inputs(char)
+        sent = hold.setdefault("bis", {})
+        roots = sorted(answerdeps.ROOTS)
+        weights = self.settings.weights.get(char)
+        for level, span in wins.items():
+            g = insights.snapshot_gear(span, gh)
+            if g is None or (char, level) in sent:
+                continue
+            try:
+                sheet = self._bis_sheet(g, data)
+            except (gearmod.GearError, ValueError, TypeError):
+                continue
+            fut = workers.submit(workers.bis_at, sheet, level, weights, roots)
+            if fut is None:
+                return
+            sent[(char, level)] = fut
+
+    def _bis_at(self, char: str, level: int, g: dict, data: dict) -> dict | None:
+        """The gear advice of that time: the sheet then, at that level. The
+        worker's, when the build sent it there (prefetch_bis)."""
+        from wowstats import answerdeps, workers
+
+        hold = self._hold()
+        ok, got = workers.taken((hold or {}).get("bis", {}).pop((char, level), None))
+        if ok:
+            answerdeps.replay(got[2])
+            return got[1]
         try:
-            sheet = gearmod.sheet(row, hd)
+            sheet = self._bis_sheet(g, data)
             a = gearmod.advise(gearmod.reference(), sheet, level=level, weights=self.settings.weights.get(char))
         except (gearmod.GearError, ValueError, TypeError):
             return None
-        return {"gear_score": a.get("gear_score"), "upgrades": a.get("upgrades", [])[:5], "spec": a.get("spec")}
+        return workers.bis_part(a)
 
     def loot(self, char: str) -> dict:
         """What the character looted (Polestar_Recorder's loot records), one

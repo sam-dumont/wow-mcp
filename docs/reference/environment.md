@@ -62,6 +62,7 @@ Where the events and the Battle.net data live.
 | `VL_CONCURRENCY` | ui, publish | number | `2` | `2` | VictoriaLogs requests this process runs at once, all callers together. |
 | `VL_URL` | ui, publish | URL | `http://victorialogs:9428` | `http://victorialogs:9428` | The VictoriaLogs that holds the game events. Keep it private: only `ui` and `publish` talk to it. |
 | `VM_URL` | ui, publish, compose | URL | empty: no Battle.net data | `http://victoriametrics:8428` | The VictoriaMetrics the exporter pushes to. The public view reads only the character profile from it, never market data. |
+| `WOW_BUILD_WORKERS` | ui | number | the CPUs less one | `1` | Worker processes for the answers' builds (each level snapshot's and gear variant's advice), spawned at the first build and kept; `0`: none, all in the build thread. |
 
 ## Game data and the 3D view
 
