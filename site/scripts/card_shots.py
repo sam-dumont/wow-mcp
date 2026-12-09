@@ -31,7 +31,6 @@ def shots(page, out: Path, suffix: str) -> list[str]:
             failed.append(name)
             traceback.print_exc()
 
-    tab(page, "Character")
     page.click("#cat-professions")
     page.wait_for_selector("#professions .profs, #professions .empty", timeout=60000)
     take("professions", lambda p: section(page, "#panel-professions", p, 1400))
@@ -66,7 +65,10 @@ def main(out: Path) -> int:
         for scheme in ("light", "dark"):
             page = browser.new_page(viewport={"width": 1280, "height": 900}, color_scheme=scheme)
             page.goto(url)
-            page.wait_for_selector("#hero", timeout=120000)
+            # The page opens on Home, where #hero stays hidden (#ovtop draws the banner there): open the
+            # Character tab first, then wait for the prebuilt set (built in the background) to draw it.
+            tab(page, "Character")
+            page.wait_for_selector("#hero", timeout=300000)
             settle(page)
             failed += shots(page, out, "" if scheme == "light" else "-dark")
             page.close()
