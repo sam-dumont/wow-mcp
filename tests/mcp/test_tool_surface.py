@@ -284,6 +284,10 @@ def test_an_options_badge_is_on_its_slots_own_standing():
     assert o["line"] == "54% → 77% on your weapons" and o["delta_pct"] == 23
     same = plantools._join_slots([{"slot": "Main hand", "options": [{**opt, "bis_pct_worn": 54}]}], plain, "", "")
     assert same[0]["options"][0]["bis_pct"] == 100  # they agree: untouched
+    # A ring's option replaces one of the pair, the slot's standing may be the other's: left as it is.
+    ring = {"slots": [{"slot": "Finger", "worn": "Band of Fixtures", "worn_standing": "87% of BiS"}]}
+    got = plantools._join_slots([{"slot": "Finger", "options": [{**opt, "bis_pct_worn": 34}]}], ring, "", "")
+    assert got[0]["options"][0]["bis_pct_worn"] == 34 and got[0]["options"][0]["bis_pct"] == 100
 
 
 def test_a_login_of_seconds_is_left_out_of_the_recent_pace():

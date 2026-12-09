@@ -168,6 +168,18 @@ def offset_arg(args: dict) -> int:
     return offset
 
 
+def call_every_page(ctx: Ctx, name: str, args: dict) -> dict:
+    """One tool's whole answer, as a client gets it page by page: the first page with each top-level list the
+    cap paged (next_offset) extended by the next pages'. For a check across tools and the eval, never a tool."""
+    out = call(ctx, name, args)
+    paged = [k for k in ((out.get("trimmed") or {}).get("cut") or {}) if "." not in k and "[" not in k] \
+        if isinstance(out, dict) else []
+    while paged and isinstance(out.get("next_offset"), int):
+        more = call(ctx, name, {**args, "offset": out["next_offset"]})
+        out = {**out, **{k: out[k] + (more.get(k) or []) for k in paged}, "next_offset": more.get("next_offset")}
+    return out
+
+
 def page_info(offset: int, returned: int, total: int | None) -> dict:
     end = offset + returned
     more = total is not None and end < total
@@ -1152,8 +1164,12 @@ def t_dungeons(ctx: Ctx, args: dict) -> dict:
         from .plantools import t_dungeon_options
 
         out = t_dungeon_options(ctx, args)
-        if "limit" in args and isinstance(out.get("dungeons"), list):
-            out["dungeons"] = out["dungeons"][:limit_arg(args, 20)]
+        if isinstance(out.get("dungeons"), list):
+            # A page of the ranked dungeons: the answer cap pages it whole dungeons at a time (next_offset),
+            # never a dungeon's own hand-ins (11 dungeons with their trips were 92k characters on a fixture).
+            every, offset = out["dungeons"], offset_arg(args)
+            got = every[offset:offset + limit_arg(args, 20)] if "limit" in args else every[offset:]
+            out = {**out, "dungeons": got, **page_info(offset, len(got), len(every))}
         return out
     char = resolve_char(ctx, args)
     start, end = time_range(args, None)
@@ -2604,7 +2620,7 @@ TOOLS: tuple[Tool, ...] = (
          "pick up, kill XP), gear per clear; for ones it "
          "did, looping it (gold/h, runs for the mount). `sort` gear ranks by the gear it holds for the "
          "character; `dungeon` keeps one, with all its loot.",
-         schema({"char": CHAR, "since": SINCE, "until": UNTIL, "limit": lim(20),
+         schema({"char": CHAR, "since": SINCE, "until": UNTIL, "limit": lim(20), "offset": OFFSET,
                  "options": {"type": "boolean",
                              "description": "The dungeons worth running now, ranked, instead of past runs."},
                  "dungeon": {"type": "string",
@@ -2826,7 +2842,10 @@ KB_CHARS = 24_000
 # (the refresh PR #535 failed on it).
 FOOTNOTE_CHARS = 1_500
 TRIM_FIRST = ("open_questions", "coming_up", "upcoming", "known", "weeks")
-TRIM_LAST = ("contradictions", "conflicts", "levelling_ids", "guides")
+# A list a total is the sum of (a dungeon's hand-ins: its xp_quests; a horizon's days: its summary.days) reads
+# as wrong when cut: last too (CI on 2026-12-09: the cap left a 22-day plan with one day).
+# Gear's slots are the whole character: cut last too (CI, 2026-12-09: 17 slots cut to 10 on a fixture).
+TRIM_LAST = ("contradictions", "conflicts", "levelling_ids", "guides", "handins", "days", "slots")
 # Lists that read as the whole of something when cut (what is left to train): last too.
 TRIM_LAST_PATHS = ("train.", "rules_in_force.")
 KB_TEXT = 1_200  # one string, once the lists are as short as they go
@@ -3074,6 +3093,8 @@ def fit_body(out: dict, cap: int, inner_first: bool = True) -> dict:
         notes.pop("trimmed", None)
     body = fit({k: v for k, v in out.items() if k not in notes and k not in FOOTNOTE_KEYS},
                cap - _size(notes), inner_first=inner_first)
+    if isinstance(body.get("trimmed"), dict):  # the answer's cap, not its body's share (that moves with coverage)
+        body["trimmed"]["max_chars"] = cap
     keys = [*out, *(k for k in body if k not in out)]  # the answer's order, then what the cut added (paging)
     return {k: (notes[k] if k in notes else body[k]) for k in keys if k in notes or k in body}
 

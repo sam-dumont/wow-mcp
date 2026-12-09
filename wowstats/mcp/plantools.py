@@ -527,7 +527,13 @@ def _rebadge(o: dict, slot: str, standing: str | None) -> dict:
     standing from the gear answer, and the two can be read at different times (the eval of 2026-12-09, during a
     rebuild: "Staff of Lore 70%" in the options beside "54% of BiS" for the slot). The worn item is the same
     item in both, so its two shares give the ratio of the two BiS scores: each option's share is put on the
-    slot's scale, its words and colour with it. Nothing to do when they agree or either share is unknown."""
+    slot's scale, its words and colour with it. Nothing to do when they agree or either share is unknown, nor
+    for a ring or trinket: the slot's standing is one of the pair, an option's the one it replaces (34% beside
+    the slot's 87%: not the same item, so no ratio)."""
+    from wowstats import gear as gearmod
+
+    if slot in {gearmod.SLOT_NAMES[i] for i in gearmod.PAIRED}:
+        return o
     m = _STANDING.match(standing or "")
     worn_a = o.get("bis_pct_worn")
     if not m or not worn_a or o.get("bis_pct") is None:
@@ -535,8 +541,6 @@ def _rebadge(o: dict, slot: str, standing: str | None) -> dict:
     worn_p = int(m.group(1)) if m.group(1) else 100
     if worn_p == worn_a:
         return o
-    from wowstats import gear as gearmod
-
     pct = round(o["bis_pct"] * worn_p / worn_a)
     out = {**o, "bis_pct": pct, "bis_pct_worn": worn_p, "delta_pct": pct - worn_p,
            "bis_tier": gearmod.bis_tier(pct, pct >= 100), "bis_tier_worn": gearmod.bis_tier(worn_p, worn_p >= 100)}

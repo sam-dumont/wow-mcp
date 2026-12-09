@@ -639,9 +639,10 @@ class Prebuilt:
                 if isinstance(doc, dict) and isinstance(doc.get("answers"), dict):
                     self.dropped = "version"  # the placeholder says a new version is in
                     old = doc.get("version")
-                    # The same person's and view's set (view, stores, account) from another release, young
-                    # enough and not built empty: kept for Shelf.previous until this release's first build is in.
-                    same = isinstance(old, list) and old[2:8] == self.version()[2:8]  # view, stores, account
+                    # The same person's and view's set (view, stores, account, settings, gear reference) from
+                    # another release or prepared-data version, young enough and not built empty: kept for
+                    # Shelf.previous until this release's first build is in. Other settings: never.
+                    same = isinstance(old, list) and old[2:] == self.version()[2:]
                     young = 0 <= time.time() - float(doc.get("built_at") or 0) < MAX_AGE_S
                     mark = doc.get("mark") if isinstance(doc.get("mark"), list) else []
                     if same and young and not (len(mark) >= 2 and str(mark[1]) in ("", "0")):

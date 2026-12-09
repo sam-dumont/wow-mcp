@@ -99,8 +99,11 @@ def test_an_old_release_set_is_never_served(tmp_path, monkeypatch):
     kept.write_text(json.dumps(doc))
     again, _ = app_on(tmp_path, monkeypatch)
     assert again.prebuilt.get(f"char:{CHAR}") is None
-    assert not kept.exists()
+    # Kept on disk and in hand for Shelf.previous (marked refreshing) until this release's first set replaces
+    # it: a deploy doesn't refuse the stored tools for the whole first build (the eval of 2026-12-09).
+    assert kept.exists() and f"char:{CHAR}" in again.prebuilt.carried
     assert again.prebuilt.check() == "first build"
+    assert again.prebuilt.carried is None and json.loads(kept.read_text())["version"][0] != "0.0.1"
 
 
 def test_a_set_past_a_day_is_not_read_back(tmp_path, monkeypatch):

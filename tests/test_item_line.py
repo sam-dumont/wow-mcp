@@ -242,14 +242,22 @@ def test_nibbet_gear_options_keep_both_bad_mojo_mask_bosses(ctx):
     assert bosses == {f"{s['boss']} in {s['zone']}": s["chance_pct"] for s in page["sources"] if s["kind"] == "drop"}
 
 
+def no_links(v):
+    """An answer without the `wowhead` links tools.call adds (wowstats.mcp.wowhead.annotate)."""
+    if isinstance(v, dict):
+        return {k: no_links(x) for k, x in v.items() if not (k == "wowhead" or k.endswith("_wowhead"))}
+    return [no_links(x) for x in v] if isinstance(v, list) else v
+
+
 def test_nibbet_dungeon_handins_and_unfinished_armory_agree_across_tools(ctx):
     from wowstats import redact
 
     c, app = ctx
-    options = T.call(c, "dungeons", {"char": D.CHAR, "options": True})["dungeons"]
+    # The MCP's answers carry the Wowhead links the panel adds itself: compared without them.
+    options = no_links(T.call_every_page(c, "dungeons", {"char": D.CHAR, "options": True})["dungeons"])
     blocks = app.dungeons(D.CHAR)["dungeons"]
     overview = app.overview(D.CHAR)["next_moves"]["moves"]
-    moves = T.call(c, "next_moves", {"char": D.CHAR})["answer"]
+    moves = no_links(T.call(c, "next_moves", {"char": D.CHAR})["answer"])
     shown = 0
     # The fixture's dungeons with hand-ins, whichever of them is worth a
     # move at its pace (the numbers are the data's, not pinned: #547).
