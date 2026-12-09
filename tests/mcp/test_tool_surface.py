@@ -264,3 +264,19 @@ def test_a_long_answer_is_cut_in_its_entries_and_a_page_pages():
     page = {"char": CHAR, "offset": 0, "total": 300, "rows": [{"say": "y" * 400} for _ in range(300)]}
     got = tools.fit_body(page, 40_000)
     assert size(got) <= 40_000 and got["next_offset"] == len(got["rows"]) < 300
+
+
+def test_an_options_badge_is_on_its_slots_own_standing():
+    """The eval of 2026-12-09: one gear answer said the main hand stood at 54% of BiS and, in its options, "70% ->
+    100%": the options read the plan's advice, the slot the gear answer's, at two moments of a rebuild."""
+    from wowstats.mcp import plantools
+
+    opt = {"item": "Staff of Fixtures", "item_id": 1, "bis_pct": 100, "bis_pct_worn": 70, "delta_pct": 30,
+           "bis_tier": "bis", "bis_tier_worn": None, "line": "70% → 100% on your weapons"}
+    plain = {"slots": [{"slot": "Main hand", "worn": "Staff of Lore", "worn_standing": "54% of BiS"}]}
+    got = plantools._join_slots([{"slot": "Main hand", "options": [opt]}], plain, "", "")[0]
+    o = got["options"][0]
+    assert got["worn_standing"] == "54% of BiS" and o["bis_pct_worn"] == 54 and o["bis_pct"] == 77
+    assert o["line"] == "54% → 77% on your weapons" and o["delta_pct"] == 23
+    same = plantools._join_slots([{"slot": "Main hand", "options": [{**opt, "bis_pct_worn": 54}]}], plain, "", "")
+    assert same[0]["options"][0]["bis_pct"] == 100  # they agree: untouched
