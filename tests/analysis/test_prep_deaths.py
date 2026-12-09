@@ -73,3 +73,31 @@ def test_the_deaths_tool_decodes_each_death_from_the_combat_log():
     assert lines[0]["killer"]["name"] == forever.npc_name(4802) and lines[1]["boss"] == "Ghamoo-ra"
     assert all("record" not in x for x in lines)
     assert T.death_line({"_time": "2026-01-01T00:00:00Z"}, {}, logged)["killer"] is None
+
+
+def test_gear_says_an_item_the_character_just_sold():
+    """The eval of 2026-12-09: gear named Robes of Insight the chest BiS ("91% -> 100%") a day after the
+    character sold it for 39g 43s (ForeverDB's mail ledger). The item now says the sale wherever it shows."""
+    from datetime import UTC, datetime, timedelta
+
+    from wowstats.mcp import tools as T
+
+    when = datetime.now(UTC) - timedelta(days=1)
+    t = when.isoformat().replace("+00:00", "Z")
+    rows = [rec(0, "session", 0, level=51),
+            {"_time": t, "char": CHAR, "feed": "wow-gold", "kind": "auction", "source_id": "auction:1",
+             "outcome": "sale", "item_id": "9999001", "item_name": "Robe of Fixtures", "qty": "1",
+             "price_copper": "394300", "cut_copper": "19715", "deposit_copper": "0"}]
+    cp = copies.build(rows, CHAR)
+    m = T.Metrics(cp.layer, cp.ro, cp)
+    import pytest
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(T, "metrics", lambda ctx, char: m)
+        sold = T.recent_sales(None, CHAR)
+    assert sold[9999001]["copper"] == 394300 and sold[9999001]["day"] == when.astimezone(prep.TZ).date().isoformat()
+    out = T.mark_sold({"char": CHAR, "slots": [{"slot": "Chest", "bis": {"item": "Robe of Fixtures",
+                                                                         "item_id": 9999001}}]}, sold)
+    assert out["slots"][0]["bis"]["you_sold"].startswith("you sold it on ") and "39g 43s" in \
+        out["slots"][0]["bis"]["you_sold"]
+    assert out["sold_recently"]["items"][0]["item_id"] == 9999001

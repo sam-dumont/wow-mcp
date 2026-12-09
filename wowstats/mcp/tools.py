@@ -2360,6 +2360,71 @@ def t_play_analysis(ctx: Ctx, args: dict) -> dict:
     return a
 
 
+SOLD_DAYS = 14  # a sale this recent is said beside any advice to get the item again
+
+
+def recent_sales(ctx: Ctx, char: str, days: int = SOLD_DAYS) -> dict[int, dict]:
+    """item id -> {day, copper, n}: what the character sold on the auction house in the last `days` days
+    (ForeverDB's mail ledger, the layer's auction_* measures), the newest day per item. {} when not read."""
+    m = metrics(ctx, char)
+    if m is None:
+        return {}
+    since = local_range(datetime.now(UTC) - timedelta(days=days), None)["since"]
+    try:
+        rows = m.ask(metrics=["auction_mails", "auction_price_copper"], group_by=["item_id", "time"], grain="day",
+                     where=[{"dimension": "auction_outcome", "op": "=", "value": "sale"}], since=since)
+    except Exception:  # noqa: BLE001 - the advice stands without it
+        logging.getLogger(__name__).exception("gear: no auction sales for %s", char)
+        return {}
+    out: dict[int, dict] = {}
+    for r in rows or []:
+        if r.get("item_id") is None or not r.get("auction_mails"):
+            continue
+        day = str(r.get("day") or r.get("time") or "")[:10]
+        cur = out.get(int(r["item_id"]))
+        if cur is None or day > cur["day"]:
+            out[int(r["item_id"])] = {"day": day, "copper": int(r.get("auction_price_copper") or 0),
+                                      "n": int(r["auction_mails"])}
+    return out
+
+
+def mark_sold(out: dict, sold: dict[int, dict]) -> dict:
+    """Every item of a gear answer the character sold lately says so (`you_sold`), and the answer lists them
+    (`sold_recently`) with what to say: the eval of 2026-12-09 had gear name Robes of Insight the chest BiS a
+    day after the character sold it, with no word of the sale."""
+    if not sold or not isinstance(out, dict):
+        return out
+    hit: dict[int, dict] = {}
+
+    def walk(v):
+        if isinstance(v, dict):
+            iid = v.get("item_id")
+            got = {k: walk(x) for k, x in v.items()}
+            if isinstance(iid, int) and iid in sold:
+                s = sold[iid]
+                hit[iid] = {"item": v.get("item") or v.get("name"), "item_id": iid, **s}
+                got["you_sold"] = f"you sold it on {s['day']} for {gold(s['copper'])}"
+            return got
+        if isinstance(v, list):
+            return [walk(x) for x in v]
+        return v
+
+    got = walk(out)
+    if hit:
+        got["sold_recently"] = {"items": list(hit.values()),
+                                "say": "The character sold these on the auction house lately: never advise buying "
+                                       "one back without saying so (when, for how much) and why it is worth it now."}
+    return got
+
+
+def t_gear_sold(ctx: Ctx, args: dict) -> dict:
+    """gear, each item the character sold in the last SOLD_DAYS days marked (mark_sold)."""
+    out = t_gear(ctx, args)
+    if isinstance(out, dict) and isinstance(out.get("char"), str) and not args.get("export"):
+        out = mark_sold(out, recent_sales(ctx, out["char"]))
+    return out
+
+
 def professions_now(ctx: Ctx, char: str) -> dict | None:
     """profession -> (rank, cap) on the newest sheet (the layer's profession_rank and profession_max_rank, as the
     analysis' gold.professions fact reads them); None when it can't be read: a kept finding is then served as
@@ -2593,7 +2658,7 @@ TOOLS: tuple[Tool, ...] = (
                              "description": "Instead of the advice, per slot every way to an upgrade with its "
                                             "cost: quest (on the route or not), dungeon drop (trip time at the "
                                             "drop chance), world drop (luck, observed AH price), craft; "
-                                            "`in_current_zone` marks the ones in `zone`."}}), t_gear),
+                                            "`in_current_zone` marks the ones in `zone`."}}), t_gear_sold),
     Tool("next_moves", "What to do now",
          "Answers 'besides following Polestar, what should I do now?': upgrades in reach (\"70% → 91% on "
          "your chest\", where to get them), dungeons at the character's level with upgrades, "
