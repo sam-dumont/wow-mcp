@@ -16,7 +16,7 @@
   "client_tables": {
    "via": "wago.tools",
    "product": "wowf",
-   "build": "1.60.1.71309",
+   "build": "1.60.1.71346",
    "tables": [
     "AreaTable",
     "Map",
@@ -134319,6 +134319,7 @@
     "Halycon",
     "Highlord Omokk",
     "Lord Valthalak",
+    "Mor Grayhoof",
     "Mother Smolderweb",
     "Overlord Wyrmthalak",
     "Pyroguard Emberseer",
@@ -134367,6 +134368,7 @@
     "Ring of Law",
     "The Seven",
     "The Vault",
+    "Theldren",
     "Warder Stilgiss"
    ],
    "levels": [
@@ -134702,6 +134704,7 @@
     "Crimson Hammersmith",
     "Ezra Grimm",
     "Hearthsinger Forresten",
+    "Jarien and Sothos",
     "Magistrate Barthilas",
     "Maleki the Pallid",
     "Malor the Zealous",
@@ -135261,6 +135264,7 @@
     "Hydrospawn",
     "Illyanna Ravenoak",
     "Immol'thar",
+    "Isalien",
     "King Gordok",
     "Lethtendris",
     "Lord Hel'nurath",
@@ -135559,6 +135563,7 @@
     "Hydrospawn",
     "Illyanna Ravenoak",
     "Immol'thar",
+    "Isalien",
     "King Gordok",
     "Lethtendris",
     "Lord Hel'nurath",
@@ -138949,6 +138954,7 @@
     "Ring of Law",
     "The Seven",
     "The Vault",
+    "Theldren",
     "Warder Stilgiss"
    ],
    "levels": [
@@ -138974,6 +138980,7 @@
     "Halycon",
     "Highlord Omokk",
     "Lord Valthalak",
+    "Mor Grayhoof",
     "Mother Smolderweb",
     "Overlord Wyrmthalak",
     "Pyroguard Emberseer",
@@ -139309,6 +139316,10 @@
    "name": "Dalaran City",
    "type": "world"
   },
+  "2981": {
+   "name": "Hyjal Summit",
+   "type": "raid"
+  },
   "2991": {
    "name": "Zephras Isle",
    "type": "world"
@@ -139357,6 +139368,10 @@
    "name": "Krol'dok Stronghold",
    "type": "dungeon",
    "area": 16842
+  },
+  "3052": {
+   "name": "The Barrow Deeps",
+   "type": "raid"
   },
   "3065": {
    "name": "The Hall of Thanes",

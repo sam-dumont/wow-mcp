@@ -12,7 +12,7 @@
    ]
   },
   "client": {
-   "build": "1.60.1.71309",
+   "build": "1.60.1.71346",
    "product": "wowf",
    "tables": [
     "SpellName",
@@ -40,7 +40,7 @@
   "note": "trainers and training lists: Forever's (sniffed TrinityCore data, as Polestar ships them); costs in copper before reputation discounts; names and talents from the client build above, ranks as the client names them (Spell NameSubtext); a level the lists miss from the client's class abilities, marked from: client, no cost"
  },
  "talent_rules": {
-  "build": "1.60.1.71309",
+  "build": "1.60.1.71346",
   "points": {
    "first_level": 10,
    "last_level": 60,
@@ -5300,19 +5300,6 @@
      "icon": "ability_hunter_beastsoothe",
      "needs": null,
      "gate": 5
-    },
-    "Improved Serpent Sting": {
-     "tree": "Marksmanship",
-     "max": 5,
-     "row": 7,
-     "col": 3,
-     "spell": 19464,
-     "defs": [
-      134468
-     ],
-     "icon": "ability_hunter_quickshot",
-     "needs": null,
-     "gate": 15
     },
     "Improved Stings": {
      "tree": "Marksmanship",
