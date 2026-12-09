@@ -5,7 +5,7 @@
   "forever_db": "2026.11.2",
   "client_build": "1.60.1.70888",
   "contact_sides": {
-   "client_build": "1.60.1.71309",
+   "client_build": "1.60.1.71346",
    "table": "FactionTemplate",
    "via": "wago.tools",
    "note": "Game data © Blizzard Entertainment, used as facts"
@@ -4404,6 +4404,7 @@
     229,
     [
      "zone",
+     "boss",
      "flag"
     ]
    ]
@@ -4413,6 +4414,7 @@
     429,
     [
      "zone",
+     "boss",
      "flag"
     ]
    ]
@@ -4441,6 +4443,7 @@
     229,
     [
      "zone",
+     "boss",
      "flag"
     ]
    ]
@@ -4450,6 +4453,7 @@
     429,
     [
      "zone",
+     "boss",
      "flag"
     ]
    ]
@@ -4487,6 +4491,7 @@
     230,
     [
      "zone",
+     "boss",
      "flag"
     ]
    ]
