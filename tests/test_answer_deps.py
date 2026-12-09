@@ -156,6 +156,58 @@ def test_a_call_during_the_person_s_rebuild_is_served_the_answer_it_replaces(per
         person.read_mcp(CTX, tool, {"char": A})
 
 
+class Newcomer(Person):
+    """A person whose first build ran before their first upload: the data
+    mark's count is the store's, 0 then."""
+
+    def data_mark(self, before=None) -> tuple:
+        n = len(eventstore.get(self.store.vl_url).query(0, "*", datetime(2000, 1, 1, tzinfo=UTC),
+                                                         datetime(2100, 1, 1, tzinfo=UTC), 1000))
+        return str(self.generation()), str(n), "fp", "facts", "day"
+
+    def page_answers(self, only="", keep=None, retry=None, deps=None) -> dict:
+        b = self.prebuilt.build
+        b.answers[PREFIX + "roster"] = {"chars": [], "default": "", "generated_at": "2026-12-08T00:00:00Z"}
+        b.deps[PREFIX + "roster"] = {}  # read no row: there was none
+        b.answers[PREFIX + "character_summary:"] = {"tool_error": "No character has any events yet",
+                                                    "generated_at": "2026-12-08T00:00:00Z"}
+        b.deps[PREFIX + "character_summary:"] = {}
+        return b.answers
+
+
+def test_a_first_upload_while_the_empty_set_is_in_hand_waits_never_says_no_events(tmp_path, monkeypatch):
+    """0.16.1's load test: from a person's first upload until its build was in
+    (minutes, queued behind 49 others), character_summary answered at once
+    from the set built before any event: "No character has any events yet".
+    That set is never served once an upload is in: the call says Rebuilding,
+    before the build starts and while it runs."""
+    for name, value in (("ON_BUILD", []), ("store_views", lambda: None)):
+        monkeypatch.setattr(prebuilt, name, value)
+    monkeypatch.setattr(prebuilt.Prebuilt, "save", lambda self: None)
+    env = {"ANALYSIS_STATE_DIR": str(tmp_path / "state"), "EVENTS_STORE": f"sqlite:{tmp_path / 'events'}"}
+    (tmp_path / "state").mkdir()
+    p = Newcomer(env)
+    assert p.prebuilt.check() == "first build" and p.prebuilt.built_empty()
+    p.prebuilt.watched = True
+    with pytest.raises(tools.ToolError, match="No character"):
+        p.read_mcp(CTX, "character_summary", {})  # nothing uploaded yet: the line is right
+    upload(p, A)
+    with pytest.raises(tools.AnswerBuildingError):  # due, not started (another person's build holds the slot)
+        p.read_mcp(CTX, "character_summary", {})
+    seen = []
+    page_answers = Newcomer.page_answers
+
+    def during(self, **k):
+        with pytest.raises(tools.AnswerBuildingError):
+            self.read_mcp(CTX, "character_summary", {})
+        seen.append(1)
+        return page_answers(self, **k)
+
+    monkeypatch.setattr(Newcomer, "page_answers", during)
+    assert p.prebuilt.check() == "new data" and seen == [1]
+    assert not p.prebuilt.built_empty()
+
+
 def test_the_compiled_views_cache_is_no_answer_s_input(tmp_path, monkeypatch):
     """The views cache is named by what the compile reads: written after the
     first build (store_views), it must not make that build's answers stale."""

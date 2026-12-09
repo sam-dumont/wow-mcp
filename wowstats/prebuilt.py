@@ -61,6 +61,7 @@ import hashlib
 import json
 import math
 import os
+import secrets
 import sys
 import tempfile
 import threading
@@ -92,6 +93,7 @@ _soon: threading.Timer | None = None
 # after the set is in: a bounded sample of the process' caches.
 ON_BUILD: list = []
 _soon_lock = threading.Lock()
+_WHO_KEY = secrets.token_bytes(16)  # Prebuilt.who's key: this process only
 
 
 def soon(delay: float | None = None) -> None:
@@ -579,6 +581,11 @@ class Prebuilt:
         gen, _, hide = stamp
         if hide != now[2]:
             return "changed"
+        if gen != now[0] and stamp is self.stamp and not self.error and self.built_empty():
+            # A set built from no event, then an upload: none of its answers
+            # read a row, so none says it moved, yet every one of them is the
+            # "no events yet" line. All wait for the build (built_empty).
+            return "new data"
         if key is None:
             if gen != now[0] and not self.error:
                 return "new data"
@@ -787,9 +794,10 @@ class Prebuilt:
         saved (0.16.0 on the lab: a backfill held the owner's page on the
         placeholder through whole 8 to 12-minute builds). None when no set
         holds the key (a first build, a new release, a first upload's
-        character) or the hidden names changed (the set in hand may show a
-        name hidden since)."""
-        if not self.watched or self.answers is None or self.hide != self.hide_now():
+        character), the set in hand was built before the person had any
+        event (built_empty) or the hidden names changed (the set in hand may
+        show a name hidden since)."""
+        if not self.watched or self.answers is None or self.hide != self.hide_now() or self.built_empty():
             return None
         hit = self.answers.get(key)
         if hit is None or self.why_not(key) is None:
@@ -798,6 +806,23 @@ class Prebuilt:
         if self.error:
             out.update(stale=True, error=self.public_error or "the data store didn't answer")
         return out
+
+    def who(self) -> str:
+        """The account on the build's log line, as an opaque value (10 hex: a
+        keyed BLAKE2b of the account id under a key made at start and never
+        written, like the MCP's `caller`): one person's builds pair with their
+        event counts, and nothing leads back to the person."""
+        account = getattr(self.app.store, "account_id", 0) or 0
+        return hashlib.blake2b(str(account).encode(), key=_WHO_KEY, digest_size=5).hexdigest()
+
+    def built_empty(self) -> bool:
+        """The set in hand was built from no event at all (its data mark's
+        count is 0): its answers say "no character has any events yet". Never
+        served while a rebuild runs (kept_while_rebuilding, Shelf.previous):
+        0.16.1's load test served that line for whole first builds, in 0.0 s,
+        to people whose first upload was in. The wait says "Rebuilding"."""
+        m = tuple(self.mark or ())
+        return len(m) >= 2 and str(m[1]) in ("", "0")
 
     def rebuilding(self) -> dict | None:
         """While this App's page waits for a build: why, since when, and how
@@ -1046,11 +1071,14 @@ class Prebuilt:
                 size = None
             if size is None:
                 size = len(json.dumps(self.answers, separators=(",", ":"), default=str)) / 2**20
+            m = tuple(self.mark or ())
+            count = m[1] if len(m) > 1 else "?"  # the data mark's event count (ui.App.event_mark)
             log(f"{why}" + (f" ({', '.join(parts)})" if parts else "")
                 + f": {len(self.answers)} answers"
                 + (f" ({len(self.answers) - len(kept)} worked out, {len(kept)} kept)" if kept else "")
                 + f", {size:.1f} MiB, in {self.seconds} s"
-                + (f", {len(self.failed)} failed (retried at the next pass)" if self.failed else ""))
+                + (f", {len(self.failed)} failed (retried at the next pass)" if self.failed else "")
+                + f", account {self.who()}, {count} events")
             # What the build worked with and let go goes back to the system
             # (glibc's malloc_trim; a no-op elsewhere), the set already served.
             from wowstats.analysis import budget
@@ -1140,12 +1168,28 @@ def headroom() -> int | None:
     return None if now is None else max(total - now, 0)
 
 
+def cpus() -> int:
+    """The CPUs this process may use: the container's quota (cgroup v2
+    cpu.max, rounded up), else the CPUs it may run on."""
+    try:
+        quota, period = Path("/sys/fs/cgroup/cpu.max").read_text().split()[:2]
+        if quota != "max":
+            return max(1, math.ceil(int(quota) / int(period)))
+    except (OSError, ValueError):
+        pass
+    try:
+        return max(1, len(os.sched_getaffinity(0)))
+    except AttributeError:  # macOS
+        return max(1, os.cpu_count() or 1)
+
+
 class Memory:
     """How many people's sets are built at once (#689): one more while the
     headroom covers what each build under way and the new one may add, at
     the most one build was measured to add (`peak`: the RSS a build took the
-    process up from its start, over builds that ran alone). One at a time
-    until a build alone was measured, and wherever the RSS can't be read.
+    process up from its start, over builds that ran alone), and never more
+    than the CPUs (cpus). One at a time until a build alone was measured,
+    and wherever the RSS can't be read.
 
     Measured on the load test's demo accounts (macOS, 2026-12-08): a first
     build in a fresh process +454 MiB (the catalogs and copies it loads),
@@ -1163,6 +1207,13 @@ class Memory:
     def room(self, active: int) -> bool:
         if active == 0:
             return True
+        if active >= cpus():
+            # The builds are Python under one GIL: past the CPUs there is no
+            # more work done, only each build stretched. 0.16.1's load test
+            # let the memory alone decide: dozens at once on a 2-CPU pod, one
+            # process at 1.1-1.3 cores, and every person waited 455 to 1297 s
+            # for a build that takes about a minute alone.
+            return False
         if self.peak is None:
             return False
         room = headroom()
@@ -1425,7 +1476,7 @@ class Shelf:
     while a build is due (Rebuilding), else NotBuilt naming the key
     (Prebuilt.miss)."""
 
-    __slots__ = ("__get", "__miss", "__held", "__kept")
+    __slots__ = ("__get", "__miss", "__held", "__kept", "__empty")
 
     def __init__(self, s: Prebuilt, keep_while_rebuilding: bool = False):
         """`keep_while_rebuilding`: the page's reads, which are served the set
@@ -1434,14 +1485,16 @@ class Shelf:
         self.__get, self.__miss = s.get, s.miss
         self.__held = lambda key: (s.answers or {}).get(key)
         self.__kept = s.kept_while_rebuilding if keep_while_rebuilding else (lambda key: None)
+        self.__empty = s.built_empty
 
     def previous(self, key: str) -> dict | None:
         """The set in hand's answer while its rebuild runs (stale while
         revalidate, #689): the clock's part applied, `built_at` when it was
         worked out and `refreshing`. None when no set holds it (a first
-        build, a new character): the caller waits for the build then."""
+        build, a new character, a set built before any event:
+        Prebuilt.built_empty): the caller waits for the build then."""
         hit = self.__held(key)
-        if hit is None:
+        if hit is None or self.__empty():
             return None
         return {**on_top(key, hit), "refreshing": True, "built_at": hit.get("generated_at")}
 

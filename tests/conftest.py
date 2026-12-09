@@ -16,6 +16,9 @@ ROOT = Path(__file__).resolve().parent.parent
 # WoW folder outside a temp directory, never the real install of the machine
 # running the tests (2026-11-20).
 os.environ["NO_REAL_WOW"] = "1"
+# No build worker processes (wowstats.workers) unless a test asks: a spawned
+# worker doesn't see a test's monkeypatches. tests/test_workers.py runs them.
+os.environ.setdefault("WOW_BUILD_WORKERS", "0")
 
 # A server's shutdown() waits for serve_forever's next look at its flag,
 # every 0.5 s by default: up to half a second for each of the HTTP servers

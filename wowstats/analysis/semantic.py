@@ -1373,6 +1373,16 @@ def _metric(name: str, cat: dict | None = None) -> dict:
 _COMPILED: dict = {}
 _COMPILED_MAX = 16  # signatures kept (one per schema in practice)
 _PARTS_MAX = 4096  # parts kept per signature (one per question shape and model)
+# The compiled parts, shared across signatures: a model aggregates its own
+# table only (no join between models: each part is one model's aggregate),
+# so its SQL depends on the spec, that table's columns and the question's
+# shape, never on the other tables. A character's copy whose columns differ
+# anywhere (a column one history lacks) is a signature of its own, and its
+# every part was compiled again, 40 ms each (2026-12-09: 329 compiles, 28 s
+# of a 134 s profiled build of one person; most are shapes of their own).
+# {(store, model, table, its columns, shape): (spec, sql, floats)}; the
+# bound is the per-signature parts' over every signature kept.
+_PARTS: dict = {}
 # compile's value tokens: random per process (a caller can't write one), the
 # same for every compile in it, so a part compiled once serves the next
 # question of that shape whatever its values.
@@ -1404,7 +1414,9 @@ class Layer:
     types), built once per signature (_compiled)."""
 
     def __init__(self, con=None, *, sig: tuple | None = None, store: bool = False):
-        _, self.models, self._parts = _compiled(sig if sig is not None else signature(con), store)
+        sig = sig if sig is not None else signature(con)
+        self._src, self.models, _ = _compiled(sig, store)
+        self._store, self._cols = store, dict(sig)
         self.cat = store_catalogue() if store else None
 
     def _one(self, model: str, measures: list[str], label: str, q: dict, values: list, attrs=()) -> tuple:
@@ -1434,18 +1446,20 @@ class Layer:
             filters.append({"field": "time", "operator": op, "value": value})
         kw = {"time_grain": GRAINS[q["grain"]]} if q["grain"] else {}
         dims = q["group_by"] + [a for a in attrs if a in own]
-        key = (model, tuple(dims), tuple(measures), repr(filters), repr(kw))
-        hit = self._parts.get(key)
-        if hit is not None:
-            return hit
+        table = self._src[model]["table"]
+        key = (self._store, model, table, self._cols.get(table), tuple(dims), tuple(measures), repr(filters),
+               repr(kw))
+        hit = _PARTS.get(key)
+        if hit is not None and hit[0] is self._src:
+            return hit[1], hit[2]
         try:
             expr = sem.query(dimensions=dims or None, measures=measures,
                              filters=filters or None, **kw).to_untagged()
             sql = str(ibis.to_sql(expr, dialect="duckdb"))
             floats = frozenset(n for n, t in expr.schema().items() if t.is_floating() or t.is_decimal())
-            if len(self._parts) >= _PARTS_MAX:
-                self._parts.clear()
-            self._parts[key] = sql, floats
+            if len(_PARTS) >= _PARTS_MAX * _COMPILED_MAX:
+                _PARTS.clear()
+            _PARTS[key] = self._src, sql, floats
             return sql, floats
         except QueryError:
             raise
