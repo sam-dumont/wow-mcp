@@ -26,6 +26,17 @@ NONE = -1  # an absent highest price or count in the arrays
 SEARCH_MAX = 20
 
 
+def catalog_name(key: str, item_id: int | None = None) -> str | None:
+    """The item's name from forever-db's catalog (wowstats.forever.item_name), for a scan row that carries
+    none (Auctionator saves ids; the name comes with the item's first sight in the bags)."""
+    from wowstats import forever
+
+    if item_id is None:
+        m = re.match(r"(?:g:)?(\d+)", str(key or ""))
+        item_id = int(m.group(1)) if m else None
+    return forever.item_name(item_id) if item_id is not None else None
+
+
 def _ord(day: str) -> int:
     return date.fromisoformat(day).toordinal()
 
@@ -85,8 +96,9 @@ class Store:
                 house = f'{r.get("ruleset") or ""}/{r.get("faction") or ""}'
                 if r.get("name") or key not in self.names:
                     item_id = _num(r.get("item_id"))
-                    self.names[key] = (r.get("name") or (self.names.get(key) or (None, None))[0],
-                                       item_id if item_id != NONE else None)
+                    item_id = item_id if item_id != NONE else None
+                    self.names[key] = (r.get("name") or (self.names.get(key) or (None, None))[0]
+                                       or catalog_name(key, item_id), item_id)
                 a = self.points.setdefault(key, {}).setdefault(house, array("q"))
                 pt = (d, lo, _num(r.get("hi")), _num(r.get("av")))
                 at = _find(a, d)

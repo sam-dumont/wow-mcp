@@ -90,3 +90,13 @@ def test_the_full_page_serves_an_items_history_from_the_store(run_app):
     assert status == 200 and json.loads(body)["items"][0]["item_key"] == "2592"
     assert r.get("/api/price-history?item=x%22%29%20or%20*")[0] == 400
     assert json.loads(r.get("/api/price-history?item=1")[2])["houses"] == []
+
+
+def test_an_unnamed_scan_item_takes_the_catalogs_name():
+    """Auctionator's rows carry ids; the dialog read "Item 10001" (owner, 9 Dec). forever-db's catalog names it,
+    and only an id nowhere named stays unnamed."""
+    from wowstats import forever
+
+    assert pricehistory.catalog_name("10001") == forever.item_name(10001) is not None
+    assert pricehistory.catalog_name("g:10001:0") == forever.item_name(10001)
+    assert pricehistory.catalog_name("999999999") is None

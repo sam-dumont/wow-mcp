@@ -84,7 +84,7 @@ def test_the_writs_are_a_count_and_their_gold_never_days_and_missing_prices_are_
     p = favorplan.plan([UPS[0], UPS[3]], who())
     # From 0: Friendly is 3,000 (2,000 from the first crate, 1,000 of writs: 4 Artisan to 6 Journeyman at
     # 300/175 since 2026-12-08); Honored 9,000 (7,000 of writs: 24 to 40), so 20-34 more if the staff asks Honored.
-    assert p["writs_text"].startswith("4-6 writs to Friendly · +20-34 if item 249453 needs Honored (175-300 rep "
+    assert p["writs_text"].startswith("4-6 writs to Friendly; item 249453 may need Honored: 20-34 more writs (175-300 rep "
                                       "each by rank; a writ's rank isn't in the data; no writ with its item priced")
     assert "day" not in p["writs_text"] and not any("a day" in s for s in p["steps"])
     assert favorplan.no_price(list("ABCDEF")) == "no price: A, B, C, D +2 more"

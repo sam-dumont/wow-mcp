@@ -1079,7 +1079,10 @@ function renderFavorPlan(a) {
     const range = (lo, hi) => (lo && lo !== hi ? `${lo}–${hi}` : String(hi));
     const hon = p.if_honored;
     const cost = w.ah ? `cheapest ${w.ah.writs} on the AH ${priceText(w.ah.copper)} (writ + item)` + (w.ah.short ? `, ${w.ah.short} more not listed` : '') : w.ah_why;
-    steps.push([`${range(w.count_min, w.count)} Craftsman's Writs` + (hon ? ` · +${range(hon.extra_writs_min, hon.extra_writs)} if ${hon.item} needs Honored` : ''),
+    // Said plainly (owner, 9 Dec): how many writs, the standing and rep they reach, then the pattern whose tier
+    // may ask Honored and the writs that would add.
+    steps.push([`${range(w.count_min, w.count)} Craftsman's Writs → ${p.standing_needed} (${fmtNum(w.writs_rep ?? w.rep)} rep)`
+      + (hon ? `; ${hon.item} may need Honored: ${range(hon.extra_writs_min, hon.extra_writs)} more writs` : ''),
       `+${fmtNum(w.writs_rep ?? w.rep)} rep → ${p.standing_needed}`,
       [w.source === 'measured' ? `your measured ${w.per_writ} rep a writ` : w.rank_why, cost,
         w.ah && w.ah.cheapest && w.ah.cheapest.length ? 'cheapest: ' + w.ah.cheapest.map((o) => `${o.writ.replace(/^Craftsman's Writ - /, '')} ${priceText(o.copper)}`

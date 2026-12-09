@@ -447,8 +447,8 @@ def _count(w: dict | None) -> int | None:
 
 
 def writs_text(p: dict) -> str:
-    """'4-6 writs to Friendly · +20-34 if Radiant Staff needs Honored (175-300 rep each by rank; ...)': a count and
-    its gold, never days (each writ a one-time quest since 2026-12-08)."""
+    """'4-6 writs to Friendly; Radiant Staff may need Honored: 20-34 more writs (175-300 rep each by rank; ...)':
+    a count and its gold, never days (each writ a one-time quest since 2026-12-08)."""
     w = p.get("writs")
     if not w or not w.get("rep"):
         return f"{p['standing_needed']} reached"
@@ -462,7 +462,7 @@ def writs_text(p: dict) -> str:
     if hon and hon.get("extra_writs"):
         more = (f"{hon['extra_writs_min']}-{hon['extra_writs']}" if hon.get("extra_writs_min")
                 else str(hon["extra_writs"]))
-        head += f" · +{more} if {hon['item']} needs Honored"
+        head += f"; {hon['item']} may need Honored: {more} more writs"
     gold = w.get("ah")
     cost = ((f"cheapest {gold['writs']} on your auction house {_g(gold['copper'])} (writ + item)"
              + (f", {gold['short']} more not listed" if gold["short"] else "")) if gold else w.get("ah_why"))

@@ -33,6 +33,7 @@ from wowstats import (
     leveltime,
     missing,
     names,
+    pricehistory,
     profcaps,
     quests,
     riding,
@@ -2341,6 +2342,7 @@ def build_prices(rows: list[dict]) -> dict:
             pt["available"] = max((v for v in (pt["available"], opt_num(r.get("av"))) if v is not None), default=None)
     out = []
     for it in items.values():
+        it["name"] = it["name"] or pricehistory.catalog_name(it["item_key"], it["item_id"])
         it["series"].sort(key=lambda p: p["day"])
         last = it["series"][-1]
         prev = it["series"][-2] if len(it["series"]) > 1 else None
