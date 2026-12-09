@@ -1081,8 +1081,15 @@ class App:
         """Per crafting profession, what to craft to the next rank and what it costs: the MCP professions
         answer's own route (the materials bought or crafted, the bags and bank counted first), the one
         prepared answer the build stores for the MCP too (App.mcp_answer: worked out here, read back there).
-        None without the MCP."""
+        None without the MCP's own tools (the server installed without them, or an endpoint that isn't
+        wowstats.mcp's: the character answer never depends on them)."""
         if not self.mcp_context:
+            return None
+        try:
+            from wowstats.mcp import tools
+        except ImportError:
+            return None
+        if not isinstance(self.mcp_context(), tools.Ctx):
             return None
         from wowstats import missing
 
