@@ -145,3 +145,28 @@ def test_the_inventory_tool_lists_what_to_sell_worthiest_first():
     assert out["selection_value"]["copper"] == v["copper"]["sell"] == sum(worth)
     with pytest.raises(tools.ToolError):
         tools.inventory_answer(HELD, valued=v, sort="price")
+
+
+def test_writs_tools_and_cooldown_inputs_are_never_sold():
+    """The eval of 9 Dec: held Craftsman's Writs and the Runed Truesilver Rod Enchanting's crafts need were in
+    `sell`, and 11 Felcloth were worth their 6g 90s house price, though 2 make one ~57g Mooncloth (Tailoring's
+    cooldown). Writs and tools are kept with a reason; Felcloth is valued as the Mooncloth it makes."""
+    writ, rod, felcloth, mooncloth = 264011, 11145, 14256, 14342
+    held = gear.newest_bags([_ev("2026-12-09T05:00:00Z", bags=[writ, rod, felcloth],
+                                 bags_n=[[writ, 1], [rod, 1], [felcloth, 11]])])
+    who = crafting.Who(ranks={TAILORING: 285, holdings.ENCHANTING: 225}, auction_faction="Alliance",
+                       prices={writ: {"median_copper": 7500, "listed": 10},
+                               rod: {"median_copper": 30000, "listed": 10},
+                               felcloth: {"median_copper": 6300, "listed": 30},
+                               mooncloth: {"median_copper": 600000, "listed": 30}})
+    v = holdings.held_value(held, who, {writ: {"sell": 1, "q": 1}, rod: {"sell": 1000, "q": 2},
+                                        felcloth: {"sell": 400, "q": 1}}.get)
+    by = {x["item_id"]: x for x in v["lines"]}
+    assert by[writ]["group"] == by[rod]["group"] == "keep"
+    assert "Writ" in by[writ]["why"] and "Enchanting" in by[rod]["why"]
+    fel = by[felcloth]
+    assert fel["group"] == "material" and fel["cooldown"]["crafts"] == 5
+    # 10 as five Mooncloth at its 567,600 after the cut and deposit (283,800 a Felcloth), the eleventh at the
+    # house's 5,985.
+    assert fel["copper"] == 10 * 283800 + 5985 and "Mooncloth" in fel["cooldown"]["say"]
+    assert holdings.sell_option(v) is None and v["copper"]["sell"] == 0

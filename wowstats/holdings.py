@@ -65,6 +65,58 @@ def _materials(who: crafting.Who) -> dict[int, list[int]]:
     return out
 
 
+COOLDOWN_MS = 20 * 3600 * 1000  # a daily or longer craft cooldown (Mooncloth's is 95 h, transmutes' 23 h)
+
+
+def _keep(who: crafting.Who) -> dict[int, str]:
+    """Item id -> why the character keeps it though a vendor or the house would pay for it: a Craftsman's
+    Writ not yet handed in (wowstats.writs: the Merchant's Favor camp's reputation, a one-time quest since
+    2026-12-08) and a tool a recipe of one of the character's professions needs on it (craft-reference
+    `tools`, the client's SpellTotems: a Runed Truesilver Rod is what Enchanting's crafts need, never a reagent)."""
+    from wowstats import writs
+
+    out: dict[int, str] = {}
+    done = who.quests_done or set()
+    for q, w in writs.table().items():
+        if q not in done:
+            out[w["writ"]] = "a Craftsman's Writ: hand it in for the Merchant's Favor camp's reputation"
+    ref = crafting.reference()
+    tools = ref.get("tools") or {}
+    for r in (ref.get("recipes") or {}).values():
+        if r.get("p") not in who.ranks:
+            continue
+        name = crafting.NAMES.get(r["p"], str(r["p"]))
+        for c in r.get("tc") or ():
+            for iid in (tools.get(str(c)) or {}).get("items") or ():
+                out.setdefault(int(iid), f"a tool your {name} crafts need")
+        for iid in r.get("ti") or ():
+            out.setdefault(int(iid), f"a tool your {name} crafts need")
+    return out
+
+
+def _cooldown_inputs(who: crafting.Who) -> dict[int, dict]:
+    """Reagent id -> the cooldown craft it feeds and what one unit is worth as that craft's output: Felcloth
+    made into Mooncloth is worth half a Mooncloth each, not Felcloth's own house price. Only a craft the
+    character can make (its profession at the recipe's rank, the recipe known or the list unknown) with one
+    reagent; the output is valued as holdings values everything (crafting.sale_value: the house's median after
+    its cut)."""
+    out: dict[int, dict] = {}
+    for spell, r in (crafting.reference().get("recipes") or {}).items():
+        if (r.get("cd") or 0) < COOLDOWN_MS or not r.get("i") or len(r.get("r") or ()) != 1:
+            continue
+        if r.get("p") not in who.ranks or (who.ranks[r["p"]] or 0) < r["y"] or who.knows(r["p"], int(spell)) is False:
+            continue
+        (iid, need), = r["r"]
+        sale = crafting.sale_value(int(r["i"]), who)
+        if not sale or not sale.get("proceeds_copper"):
+            continue
+        each = sale["proceeds_copper"] * (r.get("n") or 1) // need
+        if each > out.get(int(iid), {}).get("unit_copper", 0):
+            out[int(iid)] = {"craft": r["name"], "makes": forever.item_name(int(r["i"])) or r["name"],
+                             "need": need, "unit_copper": each, "line": r["p"]}
+    return out
+
+
 def unit_values(item_id: int, who: crafting.Who, card: dict | None = None) -> dict:
     """One unit's prices: vendor (copper a vendor pays) and ah (what the house pays after its cut and the
     deposit, None without a median price or for an item that binds on pickup)."""
@@ -83,6 +135,8 @@ def held_value(held: dict | None, who: crafting.Who, cards=None, upgrades=()) ->
     unknown (a shipper before counts) is valued at one and said."""
     rows = gearmod.held_items(held)
     mats = _materials(who)
+    keep = _keep(who)
+    cool = _cooldown_inputs(who)
     ups = {int(i) for i in upgrades}
     lines, totals = [], {"sell": 0, "material": 0, "upgrade": 0, "keep": 0}
     counts_known = True
@@ -103,11 +157,11 @@ def held_value(held: dict | None, who: crafting.Who, cards=None, upgrades=()) ->
         unit = u["ah"] if ah_units else u["vendor"]
         # Keep: quest items, the hearthstone, and what the item table says no vendor buys with no house price
         # (keys, scrips). Without the table (no card) a missing price is unknown, listed in `unpriced`.
-        if card.get("b") == "Quest Item" or iid == HEARTHSTONE or (card and not unit and not ah_ok):
+        if card.get("b") == "Quest Item" or iid == HEARTHSTONE or (card and not unit and not ah_ok) or iid in keep:
             group = "keep"
         elif iid in ups:
             group = "upgrade"
-        elif iid in mats:
+        elif iid in mats or iid in cool:
             group = "material"
         else:
             group = "sell"
@@ -127,8 +181,26 @@ def held_value(held: dict | None, who: crafting.Who, cards=None, upgrades=()) ->
                             f"its price and {n - ah_units} at a vendor's" if listed is not None else
                             f"the newest scan didn't count the listings: {ah_units} valued at the house's price, "
                             f"{n - ah_units} at a vendor's")}
+        if iid in keep and group == "keep":
+            line["why"] = keep[iid]
         if group == "material":
-            line["for"] = [crafting.NAMES.get(ln, str(ln)) for ln in mats[iid]]
+            line["for"] = [crafting.NAMES.get(ln, str(ln)) for ln in mats.get(iid) or ()]
+            cd = cool.get(iid)
+            if cd and cd["unit_copper"] > (unit or 0) and n >= cd["need"]:
+                # Valued at the cooldown craft's output for the units it takes; the rest as before.
+                crafts = n // cd["need"]
+                used = crafts * cd["need"]
+                left = n - used  # the units no craft takes, at the house's price within its room, else a vendor's
+                rest = min(left, ah_units) * (u["ah"] or 0) + (left - min(left, ah_units)) * u["vendor"]
+                line["copper"] = used * cd["unit_copper"] + rest
+                line["price_from"] = "cooldown craft"
+                line["cooldown"] = {
+                    "craft": cd["craft"], "crafts": crafts, "unit_copper": cd["unit_copper"],
+                    "say": f"worth more as {cd['makes']}: {used} make {crafts} ({cd['craft']}, one per cooldown); "
+                           f"don't sell them at the house's price"}
+                name = crafting.NAMES.get(cd["line"], str(cd["line"]))
+                if name not in line["for"]:
+                    line["for"].append(name)
         totals[group] += line["copper"]
         if group != "keep" and (not unit and not ah_ok or ah_units < n and not u["vendor"]):
             # No price at all, or the units past the house's depth have no vendor price to fall back on.
