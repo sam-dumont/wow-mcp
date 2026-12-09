@@ -973,5 +973,56 @@ def shareable_action(n: dict, players: set[str], creatures: set[str]) -> tuple[b
     return True, ""
 
 
+# The friends' share (/zogzog/) never shows a model's prose: each card is
+# rebuilt by the server from structured fields (owner, 9 Dec 2026). A wording
+# screen can't keep where the character is now out of free text (review of
+# a763b323: "Leave your present location in Duskwood" passed NOW_AT). What a
+# card may name: the quests, items and dungeons its KB ids point to, and the
+# level it waits for. Never a zone, subzone, position or NPC.
+CARD_VERBS = {"quest": "Do the quest", "item": "Get", "dungeon": "Run"}
+CARD_KEYS = ("text", "verdict", "at_level", "subjects")
+
+
+def card_text(subjects: list[dict], verdict: str | None, at_level: int | None) -> str:
+    """The card's words, from its subjects and level only."""
+    said = "; ".join(f"{CARD_VERBS[s['kind']]} {s['name']}" for s in subjects)
+    return said + (f", from level {at_level}" if verdict == "at_level" and isinstance(at_level, int) else "")
+
+
+def shared_card(n: dict, title_of) -> dict | None:
+    """A nudge as the share shows it, built from its constraints' KB ids
+    (quest, item, dungeon: the KB's own title, `title_of(id)`) and its
+    verdict and level. None when nothing allowed is left: a nudge about a
+    place only doesn't reach the share."""
+    subjects, seen = [], set()
+    for c in n.get("constraints") or []:
+        for i in c.get("kb") or []:
+            kind = str(i).split(":", 1)[0]
+            name = title_of(str(i)) if kind in CARD_VERBS else None
+            if name and (kind, name) not in seen:
+                seen.add((kind, name))
+                subjects.append({"kind": kind, "name": str(name)[:80]})
+    if not subjects:
+        return None
+    subjects = subjects[:3]
+    at = n.get("at_level") if n.get("verdict") == "at_level" else None
+    return {"text": card_text(subjects, n.get("verdict"), at), "verdict": n.get("verdict"), "at_level": at,
+            "subjects": subjects}
+
+
+def recheck_card(c) -> dict | None:
+    """A card as it reaches a bundle: its words rebuilt here from its subjects
+    and level, whatever text was sent (wowstats.publish)."""
+    if not isinstance(c, dict):
+        return None
+    subs = [{"kind": s["kind"], "name": str(s["name"])[:80]} for s in c.get("subjects") or []
+            if isinstance(s, dict) and s.get("kind") in CARD_VERBS and isinstance(s.get("name"), str) and s["name"]]
+    if not subs:
+        return None
+    at = c.get("at_level") if c.get("verdict") == "at_level" and isinstance(c.get("at_level"), int) else None
+    verdict = "at_level" if at is not None else "now"
+    return {"text": card_text(subs[:3], verdict, at), "verdict": verdict, "at_level": at, "subjects": subs[:3]}
+
+
 def stamp() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")

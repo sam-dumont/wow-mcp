@@ -311,6 +311,7 @@
    },
    "prices": {
     "as_of": "2026-11-17T23:00:00.000Z",
+    "scan_day": "2026-11-18",
     "state": "complete"
    },
    "quests": {
@@ -322,6 +323,7 @@
     "state": "complete"
    }
   },
+  "craft_next": null,
   "deaths": {
    "by_level": {
     "22": 1,
@@ -1120,6 +1122,165 @@
     "ref_id": 128
    }
   ],
+  "gold_ledger": {
+   "all_time": {
+    "by_source": [
+     {
+      "changes": 1465,
+      "in_copper": 131288,
+      "net_copper": 131288,
+      "net_copper_per_hour": 2161,
+      "out_copper": 0,
+      "source": "looted coin"
+     },
+     {
+      "changes": 33,
+      "in_copper": 120275,
+      "net_copper": 120275,
+      "net_copper_per_hour": 1979,
+      "out_copper": 0,
+      "source": "quest rewards"
+     },
+     {
+      "changes": 16,
+      "in_copper": 53960,
+      "net_copper": 53960,
+      "net_copper_per_hour": 888,
+      "out_copper": 0,
+      "source": "mail in (auction sales, money sent)"
+     },
+     {
+      "changes": 48,
+      "in_copper": 26028,
+      "net_copper": 26028,
+      "net_copper_per_hour": 428,
+      "out_copper": 0,
+      "source": "vendor sales"
+     },
+     {
+      "changes": 4,
+      "in_copper": 0,
+      "net_copper": -7200,
+      "net_copper_per_hour": -118,
+      "out_copper": 7200,
+      "source": "training"
+     },
+     {
+      "changes": 32,
+      "in_copper": 0,
+      "net_copper": -2862,
+      "net_copper_per_hour": -47,
+      "out_copper": 2862,
+      "source": "flights"
+     }
+    ],
+    "from_t": 1792262444.1,
+    "moved_copper": 254259,
+    "online_s": 218737,
+    "to_t": 1795035014.9,
+    "unseen_copper": -67230
+   },
+   "auction_mail": [
+    {
+     "cut_copper": 1040,
+     "item": "Mageweave Cloth",
+     "item_id": 4338,
+     "mails": 4,
+     "net_copper": 19760,
+     "outcome": "sale",
+     "price_copper": 20800,
+     "qty": 40
+    },
+    {
+     "cut_copper": 720,
+     "item": "Silk Cloth",
+     "item_id": 4306,
+     "mails": 4,
+     "net_copper": 13680,
+     "outcome": "sale",
+     "price_copper": 14400,
+     "qty": 40
+    },
+    {
+     "cut_copper": 600,
+     "item": "Wool Cloth",
+     "item_id": 2592,
+     "mails": 4,
+     "net_copper": 11400,
+     "outcome": "sale",
+     "price_copper": 12000,
+     "qty": 80
+    },
+    {
+     "cut_copper": 480,
+     "item": "Linen Cloth",
+     "item_id": 2589,
+     "mails": 4,
+     "net_copper": 9120,
+     "outcome": "sale",
+     "price_copper": 9600,
+     "qty": 80
+    }
+   ],
+   "recent": {
+    "by_source": [
+     {
+      "changes": 4,
+      "in_copper": 42000,
+      "net_copper": 42000,
+      "net_copper_per_hour": 7332,
+      "out_copper": 0,
+      "source": "quest rewards"
+     },
+     {
+      "changes": 155,
+      "in_copper": 13898,
+      "net_copper": 13898,
+      "net_copper_per_hour": 2426,
+      "out_copper": 0,
+      "source": "looted coin"
+     },
+     {
+      "changes": 5,
+      "in_copper": 2476,
+      "net_copper": 2476,
+      "net_copper_per_hour": 432,
+      "out_copper": 0,
+      "source": "vendor sales"
+     },
+     {
+      "changes": 1,
+      "in_copper": 2280,
+      "net_copper": 2280,
+      "net_copper_per_hour": 398,
+      "out_copper": 0,
+      "source": "mail in (auction sales, money sent)"
+     },
+     {
+      "changes": 1,
+      "in_copper": 0,
+      "net_copper": -1800,
+      "net_copper_per_hour": -314,
+      "out_copper": 1800,
+      "source": "training"
+     },
+     {
+      "changes": 5,
+      "in_copper": 0,
+      "net_copper": -479,
+      "net_copper_per_hour": -84,
+      "out_copper": 479,
+      "source": "flights"
+     }
+    ],
+    "from_t": 1794776862.0,
+    "moved_copper": 8375,
+    "online_s": 20623,
+    "to_t": 1795035014.9,
+    "unseen_copper": -50000
+   },
+   "recent_rule": "the newest sessions with a purse reading that together hold 5 h online"
+  },
   "header": {
    "at_level_cap": false,
    "avg_level_s": 7107,
@@ -1159,7 +1320,7 @@
    "guild_known": false,
    "level": 46,
    "money_at": "2026-11-18T20:50:14.900Z",
-   "money_copper": 228011,
+   "money_copper": 281971,
    "name": "Nibbet",
    "pace_level": {
     "afk": 0.0,
@@ -1218,8 +1379,8 @@
    {
     "at": "2026-10-19T17:49:57.500Z",
     "gold": {
-     "income_copper": 15811,
-     "net_copper": 13311,
+     "income_copper": 19231,
+     "net_copper": 16731,
      "spent_copper": 2500,
      "to_level": 24,
      "why": null
@@ -1236,8 +1397,8 @@
    {
     "at": "2026-10-20T17:46:46.900Z",
     "gold": {
-     "income_copper": 15653,
-     "net_copper": 15653,
+     "income_copper": 23443,
+     "net_copper": 23443,
      "spent_copper": 0,
      "to_level": 26,
      "why": null
@@ -1272,8 +1433,8 @@
    {
     "at": "2026-10-21T17:58:35.700Z",
     "gold": {
-     "income_copper": 16171,
-     "net_copper": 16171,
+     "income_copper": 18451,
+     "net_copper": 18451,
      "spent_copper": 0,
      "to_level": 27,
      "why": null
@@ -1326,8 +1487,8 @@
    {
     "at": "2026-10-24T18:30:48.400Z",
     "gold": {
-     "income_copper": 13310,
-     "net_copper": 13310,
+     "income_copper": 16730,
+     "net_copper": 16730,
      "spent_copper": 0,
      "to_level": 30,
      "why": null
@@ -1344,8 +1505,8 @@
    {
     "at": "2026-10-25T17:35:23.100Z",
     "gold": {
-     "income_copper": 9075,
-     "net_copper": 9075,
+     "income_copper": 11925,
+     "net_copper": 11925,
      "spent_copper": 0,
      "to_level": 31,
      "why": null
@@ -1380,8 +1541,8 @@
    {
     "at": "2026-11-02T17:32:04.600Z",
     "gold": {
-     "income_copper": 36303,
-     "net_copper": 36303,
+     "income_copper": 46943,
+     "net_copper": 46943,
      "spent_copper": 0,
      "to_level": 33,
      "why": null
@@ -1398,8 +1559,8 @@
    {
     "at": "2026-11-04T17:04:51.600Z",
     "gold": {
-     "income_copper": 14854,
-     "net_copper": 14854,
+     "income_copper": 17704,
+     "net_copper": 17704,
      "spent_copper": 0,
      "to_level": 34,
      "why": null
@@ -1470,8 +1631,8 @@
    {
     "at": "2026-11-08T19:57:42.000Z",
     "gold": {
-     "income_copper": 11353,
-     "net_copper": 11353,
+     "income_copper": 16293,
+     "net_copper": 16293,
      "spent_copper": 0,
      "to_level": 38,
      "why": null
@@ -1524,8 +1685,8 @@
    {
     "at": "2026-11-13T15:01:56.200Z",
     "gold": {
-     "income_copper": 14780,
-     "net_copper": 14780,
+     "income_copper": 20480,
+     "net_copper": 20480,
      "spent_copper": 0,
      "to_level": 43,
      "why": null
@@ -1578,8 +1739,8 @@
    {
     "at": "2026-11-15T19:25:50.900Z",
     "gold": {
-     "income_copper": 9881,
-     "net_copper": 9881,
+     "income_copper": 17671,
+     "net_copper": 17671,
      "spent_copper": 0,
      "to_level": 45,
      "why": null
@@ -1614,8 +1775,8 @@
    {
     "at": "2026-11-17T18:51:07.700Z",
     "gold": {
-     "income_copper": -10746,
-     "net_copper": -10746,
+     "income_copper": -8466,
+     "net_copper": -8466,
      "spent_copper": 0,
      "to_level": 46,
      "why": null
@@ -3746,7 +3907,7 @@
     "dings": [],
     "dungeons": [],
     "end": "2026-11-16T20:14:11Z",
-    "gold_delta_copper": -32306,
+    "gold_delta_copper": -30026,
     "level_end": 45,
     "level_start": 45,
     "levels_gained": 0,
@@ -3833,7 +3994,7 @@
     ],
     "dungeons": [],
     "end": "2026-11-15T21:07:42Z",
-    "gold_delta_copper": 8019,
+    "gold_delta_copper": 15809,
     "level_end": 45,
     "level_start": 43,
     "levels_gained": 2,
@@ -4031,7 +4192,7 @@
     ],
     "dungeons": [],
     "end": "2026-11-13T17:27:54Z",
-    "gold_delta_copper": 13852,
+    "gold_delta_copper": 19552,
     "level_end": 43,
     "level_start": 40,
     "levels_gained": 3,
@@ -4480,7 +4641,7 @@
     ],
     "dungeons": [],
     "end": "2026-11-08T21:01:10Z",
-    "gold_delta_copper": 11353,
+    "gold_delta_copper": 16293,
     "level_end": 38,
     "level_start": 37,
     "levels_gained": 1,
@@ -4907,7 +5068,7 @@
     ],
     "dungeons": [],
     "end": "2026-11-04T18:57:17Z",
-    "gold_delta_copper": 13779,
+    "gold_delta_copper": 16629,
     "level_end": 34,
     "level_start": 33,
     "levels_gained": 1,
@@ -5095,7 +5256,7 @@
      }
     ],
     "end": "2026-11-02T18:19:04Z",
-    "gold_delta_copper": 2776,
+    "gold_delta_copper": 6196,
     "level_end": 33,
     "level_start": 32,
     "levels_gained": 1,
@@ -5199,7 +5360,7 @@
     "dings": [],
     "dungeons": [],
     "end": "2026-11-01T19:06:20Z",
-    "gold_delta_copper": 8895,
+    "gold_delta_copper": 11175,
     "level_end": 32,
     "level_start": 32,
     "levels_gained": 0,
@@ -5336,7 +5497,7 @@
     "dings": [],
     "dungeons": [],
     "end": "2026-10-29T19:00:23Z",
-    "gold_delta_copper": 5908,
+    "gold_delta_copper": 10848,
     "level_end": 32,
     "level_start": 32,
     "levels_gained": 0,
@@ -5666,7 +5827,7 @@
     ],
     "dungeons": [],
     "end": "2026-10-25T19:04:30Z",
-    "gold_delta_copper": 9075,
+    "gold_delta_copper": 11925,
     "level_end": 31,
     "level_start": 30,
     "levels_gained": 1,
@@ -5774,7 +5935,7 @@
     ],
     "dungeons": [],
     "end": "2026-10-24T20:04:38Z",
-    "gold_delta_copper": 13310,
+    "gold_delta_copper": 16730,
     "level_end": 30,
     "level_start": 29,
     "levels_gained": 1,
@@ -6297,7 +6458,7 @@
     ],
     "dungeons": [],
     "end": "2026-10-21T19:14:43Z",
-    "gold_delta_copper": 16171,
+    "gold_delta_copper": 18451,
     "level_end": 27,
     "level_start": 26,
     "levels_gained": 1,
@@ -6403,7 +6564,7 @@
     ],
     "dungeons": [],
     "end": "2026-10-20T20:05:11Z",
-    "gold_delta_copper": 15653,
+    "gold_delta_copper": 23443,
     "level_end": 26,
     "level_start": 24,
     "levels_gained": 2,
@@ -6669,7 +6830,7 @@
     "dings": [],
     "dungeons": [],
     "end": "2026-10-18T19:12:50Z",
-    "gold_delta_copper": 7915,
+    "gold_delta_copper": 11335,
     "level_end": 23,
     "level_start": 23,
     "levels_gained": 0,
@@ -7309,7 +7470,7 @@
    "guild_known": false,
    "level": 46,
    "money_at": "2026-11-18T20:50:14.900Z",
-   "money_copper": 228011,
+   "money_copper": 281971,
    "name": "Nibbet",
    "pace_level": {
     "afk": 0.0,

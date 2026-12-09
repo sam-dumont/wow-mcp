@@ -223,6 +223,26 @@ def test_a_check_without_new_data_builds_nothing(full):
     assert app.prebuilt.answers is not first
 
 
+def test_an_answer_that_fails_the_same_way_is_retried_once_not_every_pass(full, monkeypatch):
+    # 0.16.0 on the lab: the 3D answers' RecursionError failed the same calls
+    # on every pass, a few seconds each, all night with no new data.
+    app, store = full
+    calls = []
+
+    def broken(name):
+        calls.append(name)
+        raise RecursionError("maximum recursion depth exceeded")
+
+    monkeypatch.setattr(app, "timeline", broken)
+    assert app.prebuilt.check(now=1000.0) == "first build" and app.prebuilt.failed
+    assert app.prebuilt.check(now=1001.0) == "retry"
+    n = len(calls)
+    assert app.prebuilt.check(now=1002.0) is None and len(calls) == n
+    store.mark = ("2026-11-17T15:11:00Z", "13")
+    assert app.prebuilt.check(now=1003.0) == "new data" and len(calls) > n
+    assert app.prebuilt.check(now=1004.0) == "retry"
+
+
 def test_market_on_its_own_clock_and_a_daily_rebuild(full):
     app, store = full
     app.prebuilt.check(now=1000.0)

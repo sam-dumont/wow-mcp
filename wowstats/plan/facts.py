@@ -889,11 +889,25 @@ def loot_value(db, cards, scans: dict, days: float = 14, now: float | None = Non
             "ah_items": items[:8], "ah_per_hour": round(ah / hours) if hours and ah else None}
 
 
+# The auction house's cut of a sale (Classic's, Forever's: 5%). The deposit comes back with a sale, so a sale
+# loses the cut only; an item that doesn't sell loses the deposit instead: the auction part is contingent.
+AH_CUT = 0.05
+
+
+def sale_value(sell: int, price: int | None, card: dict) -> tuple[int, bool]:
+    """One item's canonical sale value: its vendor price, or its auction price less the house's cut when that
+    is more and the house takes it (on_ah). (copper, True when the auction is the choice: contingent on a sale)."""
+    net = round(price * (1 - AH_CUT)) if on_ah(card, price) else 0
+    return (net, True) if net > sell else (sell, False)
+
+
 def run_loot(trip: dict, cards, scans: dict) -> dict:
     """One dungeon run's loot inside, valued: vendor price of everything,
     and the binds-on-equip greens and blues and the tradeables at his own
-    scan prices where he has them."""
-    vendor = ah = 0
+    scan prices where he has them. `sale_copper`: each item once at its
+    better sale (sale_value), the number the loop and the headline use;
+    `sale_ah_copper` the part that needs an auction sale."""
+    vendor = ah = sale = sale_ah = 0
     boe = []
     n = 0
     for iid, cnt in trip.get("loot_inside") or []:
@@ -901,12 +915,16 @@ def run_loot(trip: dict, cards, scans: dict) -> dict:
         n += cnt
         vendor += (c.get("sell") or 0) * cnt
         price = (scans.get(iid) or {}).get("copper")
+        one, at_ah = sale_value(c.get("sell") or 0, price, c)
+        sale += one * cnt
+        sale_ah += one * cnt if at_ah else 0
         if c.get("q", 0) >= 2 and c.get("b") == "Binds when equipped":
             boe.append({"item_id": iid, "name": c.get("n"), "quality": c.get("q"), "ah_copper": price,
                         "vendor_copper": c.get("sell")})
         if on_ah(c, price):
             ah += price * cnt
-    return {"items": n, "vendor_copper": vendor, "boe": boe, "ah_copper": ah or None}
+    return {"items": n, "vendor_copper": vendor, "boe": boe, "ah_copper": ah or None, "sale_copper": sale,
+            "sale_ah_copper": sale_ah}
 
 
 def card_lookup():

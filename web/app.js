@@ -948,32 +948,65 @@ function gearDrawn(gear) {
   document.dispatchEvent(new CustomEvent('wow:gear', { detail: { char: state.char, gear } }));
 }
 
+// "Georgio Bolero, Stormwind City 53, 81": the trainer the next rank is trained at.
+function trainerAt(t) {
+  if (!t) return '';
+  const spot = t.x != null ? ` ${Math.round(t.x)}, ${Math.round(t.y)}` : '';
+  return `${t.name}${t.zone ? `, ${t.zone}${spot}` : ''}`;
+}
+
 function renderProfessions(d) {
+  // One line per profession (owner, 9 Dec: not a wall of lines): the next step, its cost, where to train;
+  // the hard-to-reach trainer in red; the crafts, the cost's parts and the known recipes folded under it.
+  let unscanned = false;
   const profs = (d.gear?.professions || []).map((p) => {
     const max = p.max_rank;
     const goal = p.next_rank;
     const craft = p.next_craft;
     const recipes = p.known_recipes;
+    const train = p.train_next;
+    // To the next rank (App.craft_next: the MCP professions answer's route, the same prepared answer): what to
+    // craft and its cost, materials bought or crafted with the bags and bank counted first.
+    const next = (d.craft_next || []).find((c) => c.profession === p.name);
     const inferred = p.max_rank_from === 'tiers';
+    if (p.recipes_unscanned) unscanned = true;
+    const step = next && next.crafts.length ? `${next.crafts[0].count} × ${next.crafts[0].craft}${next.crafts.length > 1 ? ` +${next.crafts.length - 1}` : ''}`
+      : craft ? `${craft.crafts} × ${craft.name}${craft.known === false ? ' (learn it first)' : ''}` : null;
+    const to = next ? next.to : craft ? craft.to : null;
+    const rank = goal ? `${inferred ? 'if this cap is current, ' : ''}${goal.name} at ${goal.need_skill}${goal.need_level ? `, level ${goal.need_level}` : ''}`
+      : train ? `${train.name} (${train.cap})` : null;
+    const line = [
+      to != null ? h('span', {}, `To ${to}: `, next ? h('b', { text: next.total_copper != null ? priceText(next.total_copper) + (next.unpriced && next.unpriced.length ? ' + unpriced' : '') : 'cost unknown' }) : null,
+        step ? `${next ? ' · ' : ''}${step}` : null) : null,
+      rank ? h('span', { class: 'sub', text: `train ${rank}${train ? ` · ${trainerAt(train.trainer)}` : ''}` }) : null,
+    ].filter(Boolean).flatMap((x, i) => (i ? [' · ', x] : [x]));
+    const fold = [
+      next && h('ol', { class: 'craft-steps' }, next.crafts.map((c) => h('li', {
+        text: `${c.count} × ${c.craft} (${c.skill_from}–${c.skill_to})` + (c.materials_copper != null ? ` · ${priceText(c.materials_copper)}` : '')
+          + (c.known === false ? ' · learn it first' : '') }))),
+      next && h('p', { class: 'sub', text: [next.mats_copper ? `materials ${priceText(next.mats_copper)}` : null,
+        next.recipes_copper ? `recipes ${priceText(next.recipes_copper)}` : null,
+        next.training_copper ? `training ${priceText(next.training_copper)}` : null,
+        next.unpriced && next.unpriced.length ? noPrice(next.unpriced) : null, 'your bags and bank count first'].filter(Boolean).join(' · ') }),
+      Array.isArray(recipes) && (recipes.length ? h('ul', { class: 'recipe-book', 'aria-label': `Known recipes (${recipes.length})` },
+        recipes.map((name) => h('li', { text: name }))) : h('p', { class: 'sub', text: 'No recipes in the saved book.' })),
+    ].filter(Boolean);
+    const seen = p.last_skill?.at && p.last_skill.rank > 0 ? `Last skill reading ${p.last_skill.rank} on ${day(p.last_skill.at)}` : null;
     return h('li', { class: 'prof' },
       h('strong', { class: 'pn', text: p.name }),
-      h('span', { class: 'pr', text: max ? `${p.rank ?? '?'} / ${max}${inferred ? ' (inferred cap)' : ''}` : String(p.rank ?? '?') }),
-      max && p.rank != null ? h('span', { class: 'track', role: 'img', 'aria-label': `${p.name} ${p.rank} of ${max}` },
+      h('span', { class: 'pr', title: seen, text: max ? `${p.rank ?? '?'} / ${max}${inferred ? ' (inferred cap)' : ''}` : String(p.rank ?? '?') }),
+      max && p.rank != null ? h('span', { class: 'track', role: 'img', title: seen, 'aria-label': `${p.name} ${p.rank} of ${max}` },
         h('i', { 'width%': Math.min(100, p.rank / max * 100) })) : null,
-      craft && h('p', { class: 'prof-detail', text: `Guide to skill ${craft.to} · about ${craft.crafts} × ${craft.name}`
-        + (craft.known === false ? ' (learn the recipe first)' : '') }),
-      goal && h('p', { class: 'prof-detail sub', text: `${inferred ? 'If this cap is current, next' : 'Next rank'} · ${goal.name} at skill ${goal.need_skill}`
-        + (goal.need_level ? `, character level ${goal.need_level}` : '') }),
-      p.last_skill?.at && p.last_skill.rank > 0 && h('p', { class: 'prof-detail sub', text: `Last skill reading · ${p.last_skill.rank} on ${day(p.last_skill.at)}` }),
-      p.recipes_unscanned && h('p', { class: 'prof-detail sub', text: 'Open this profession in game with Altoholic enabled, then /reload to save its recipes.' }),
-      Array.isArray(recipes) && (recipes.length ? h('details', { class: 'prof-detail' },
-        h('summary', { text: `Known recipes (${recipes.length})` }),
-        h('ul', { class: 'recipe-book' }, recipes.map(name => h('li', { text: name }))))
-        : h('p', { class: 'prof-detail sub', text: 'No recipes in the saved book.' })));
+      line.length ? (fold.length ? h('details', { class: 'prof-detail' }, h('summary', {}, ...line), ...fold)
+        : h('p', { class: 'prof-detail' }, ...line)) : null,
+      // Where to train (wowstats.trainers.train_next, the professions tool's own): said plainly when the only
+      // trainer is hard to reach (Annora inside Uldaman, a hostile town, another continent).
+      train && train.hard && h('p', { class: 'prof-detail warn', text: train.say }));
   });
   fill($('#professions'), h('h2', { class: 'rule-title', text: 'Professions' }),
     profs.length ? h('ul', { class: 'profs', 'aria-label': 'Professions' }, profs)
-      : h('p', { class: 'empty', text: 'No professions saved for this character yet.' }));
+      : h('p', { class: 'empty', text: 'No professions saved for this character yet.' }),
+    unscanned ? h('p', { class: 'cnote', text: 'Open each profession in game with Altoholic enabled, then /reload: its known recipes join the card.' }) : null);
 }
 
 // The Favor gear plan (wowstats/favorplan.py, in the gear advice): the
@@ -1031,16 +1064,29 @@ function renderFavorPlan(a) {
   }
   for (const c of p.held_crates) steps.push([`${c.count} × ${c.crate.replace('Waylaid Crate: ', '')} crate: ${fmtNum(c.count * c.per_crate)} ${c.material} (held)`, `+${c.favor} Favor`]);
   for (const f of r.gold.fills) steps.push([`Buy ${fmtNum(f.buy)} ${f.material} (${priceText(f.copper)}), ${f.count} × ${f.crate.replace('Waylaid Crate: ', '')} crate`, `+${f.favor} Favor`]);
-  // The writs (favorplan.py _writs): each specific writ once every 12 hours, different writs the same day (owner,
-  // measured in game 2026-12-08), so a count and its gold, never days. A writ's rank isn't in the data: a range.
+  // The writs (favorplan.py _writs): one-time quests since the 2026-12-08 hotfix, so a count and its gold, never
+  // days. You're Hired! and Special Deliveries (once each) come first; a writ's rank isn't in the data: a range.
   const w = p.writs;
-  if (w && w.rep && w.count != null) {
+  for (const q of (w && w.chain) || []) {
+    steps.push([`${q.quest}: ${q.asks}`, `+${fmtNum(q.rep)} rep, +${q.favor} Favor`, q.status]);
+  }
+  for (const x of (w && w.held) || []) {
+    steps.push([h('span', {}, 'Hand in ', wh('item', x.writ_item, x.writ), ` (${x.have.replace('in your ', '')})`),
+      x.rep ? `+${fmtNum(x.rep)} rep` : x.rep_range ? `+${x.rep_range[0]}–${x.rep_range[1]} rep` : '',
+      [`${x.count} × ${x.item}` + (x.item_copper ? ` (${priceText(x.item_copper)})` : ''), x.npc && x.turn_in ? `${x.npc}, ${x.turn_in}` : x.turn_in].filter(Boolean).join(' · ')]);
+  }
+  if (w && w.rep && w.count != null && w.writs_rep !== 0) {
     const range = (lo, hi) => (lo && lo !== hi ? `${lo}–${hi}` : String(hi));
     const hon = p.if_honored;
     const cost = w.ah ? `cheapest ${w.ah.writs} on the AH ${priceText(w.ah.copper)} (writ + item)` + (w.ah.short ? `, ${w.ah.short} more not listed` : '') : w.ah_why;
-    steps.push([`${range(w.count_min, w.count)} Craftsman's Writs` + (hon ? ` · +${range(hon.extra_writs_min, hon.extra_writs)} if ${hon.item} needs Honored` : ''),
-      `+${fmtNum(w.rep)} rep → ${p.standing_needed}`,
-      [w.source === 'measured' ? `your measured ${w.per_writ} rep a writ` : w.rank_why, cost].filter(Boolean).join(' · '),
+    // Said plainly (owner, 9 Dec): how many writs, the standing and rep they reach, then the pattern whose tier
+    // may ask Honored and the writs that would add.
+    steps.push([`${range(w.count_min, w.count)} Craftsman's Writs → ${p.standing_needed} (${fmtNum(w.writs_rep ?? w.rep)} rep)`
+      + (hon ? `; ${hon.item} may need Honored: ${range(hon.extra_writs_min, hon.extra_writs)} more writs` : ''),
+      `+${fmtNum(w.writs_rep ?? w.rep)} rep → ${p.standing_needed}`,
+      [w.source === 'measured' ? `your measured ${w.per_writ} rep a writ` : w.rank_why, cost,
+        w.ah && w.ah.cheapest && w.ah.cheapest.length ? 'cheapest: ' + w.ah.cheapest.map((o) => `${o.writ.replace(/^Craftsman's Writ - /, '')} ${priceText(o.copper)}`
+          + (o.rep ? ` (${priceText(Math.round(o.copper / o.rep))}/rep)` : '') + (o.turn_in ? `, ${o.turn_in}` : '') + (o.may_be_again ? ', done before: may be available again' : '')).join('; ') : null].filter(Boolean).join(' · '),
       w.travel_why]);
   }
   for (const x of p.picks) {
@@ -1829,7 +1875,8 @@ function ahEl(sr) {
   const share = sr.gold_share_pct !== null && sr.gold_share_pct !== undefined
     ? ` (${sr.gold_share_pct < 1 ? '<1' : Math.round(sr.gold_share_pct)}% of your gold)` : '';
   const mount = sr.mount_share_pct ? `${sr.mount_share_pct < 1 ? 'Under 1' : Math.round(sr.mount_share_pct)}% of the gold your riding training still needs` : null;
-  return h('span', { class: 'src' }, 'Auction House, ', h('b', { class: 'ahprice', text: priceText(sr.price_copper), title: ['Lowest unit buyout observed that day', mount].filter(Boolean).join('. ') }), share,
+  const price = h('b', { class: 'ahprice', text: priceText(sr.price_copper), title: ['Lowest unit buyout observed that day', mount].filter(Boolean).join('. ') });
+  return h('span', { class: 'src' }, 'Auction House, ', sr.item_id ? historyButton({ item_key: String(sr.item_id) }, price) : price, share,
     `, ${SEEN[ahAge(sr)] || 'seen in a scan'}${sr.seen_day ? ' (' + sr.seen_day + ')' : ''}`, sr.cheap ? h('span', { class: 'pill cheap', text: 'cheap' }) : null,
     sr.affordable === false ? h('span', { class: 'sub', text: ' (more than you have)' }) : null);
 }
@@ -3625,8 +3672,9 @@ function dungeonTrip(b) {
   const kx = killXpFact(b.gain && b.gain.kill_xp);
   if (kx) facts.push(kx);
   if (t.measured) {
-    facts.push(fact('Loot a run', coins(t.vendor_copper),
-      [t.ah_copper ? `${Math.round(t.ah_copper / 100) / 100}g at your AH prices` : null, t.quest_money_copper ? 'plus quest money' : null].filter(Boolean).join(', ')));
+    // Each item once at its better sale (wowstats/plan/facts.py sale_value), the number the loop uses too.
+    facts.push(fact('Loot a run', coins(t.sale_copper ?? t.vendor_copper),
+      [t.sale_ah_copper ? `${priceText(t.sale_ah_copper)} of it if the auctions sell` : null, t.quest_money_copper ? 'plus quest money' : null].filter(Boolean).join(', ')));
   }
   return h('div', { class: 'dgsec' },
     h('h4', { text: 'What a trip is worth' }),
@@ -3804,9 +3852,9 @@ function renderDeaths(d) {
 // ------------------------------------------------------------ analysis
 
 // The play analysis (wowstats/analysis): the live full view gets every
-// finding with its SQL and sources; /zogzog/ gets the shareable lines only
-// (no numbers, times, dates or names: verify.shareable) and the time per
-// level. The public site has neither the section nor the data.
+// finding with its SQL and sources; /zogzog/ gets server-built cards and the
+// time per level (no text a model wrote: wowstats/analysis/__init__.py docstring).
+// The public site has neither the section nor the data.
 async function loadAnalysis(name) {
   const current = latestRequest('analysis');
   const box = $('#analysis');
@@ -3981,11 +4029,12 @@ function renderAnalysis(a, name) {
     o.evidence ? h('p', { class: 'fwhy', text: o.evidence }) : null,
     o.foot);
   if (!Array.isArray(a.findings)) {
-    // /zogzog/: the nudges the analysis screened for it, whole (what,
-    // where, what blocks it, the next step), and the time per level.
-    // Descriptions (pattern lines) never reach it.
+    // /zogzog/: the nudges as cards the server built from structured fields
+    // (what to do, the quest, item or dungeon, the level; never the model's
+    // words: wowstats/analysis/verify.py shared_card), and the time per level.
     const ns = a.nudges || [];
-    fill(body, ns.length ? h('ol', { class: 'todos' }, ns.map((n) => card({ title: n.text, steps: stepList(n) })))
+    fill(body, ns.length ? h('ol', { class: 'todos' }, ns.map((n) => card({ title: n.text, steps: null,
+      marks: n.verdict === 'at_level' && n.at_level ? tag(`from level ${n.at_level}`) : null })))
       : h('p', { class: 'empty', text: 'Nothing to act on from the play analysis yet.' }),
     (a.time_budget || []).length ? more(h('h3', { text: 'Time per level' }), budgetTable(a.time_budget)) : null);
     return;
@@ -4230,6 +4279,111 @@ function renderFlights(d) {
         h('div', { class: 'r', text: dur(r.secs) })))) : null));
 }
 
+// ------------------------------------------------------------ price history (full view)
+
+// An item's every scan day (wowstats/pricehistory.py through /api/price-history; the static page has the price
+// list's own days): the day's lowest minimum buyout as the line, its highest as the top of the band, the most
+// listed as columns under it. Opened from the price list, an auction price or the gold ledger, one at a time,
+// right after what opened it.
+function historyButton(it, label) {
+  const b = h('button', { type: 'button', class: 'phbtn', title: 'Price history' }, label);
+  b.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); openHistory(it, b.closest('li') || b); });
+  return b;
+}
+function localSeries(key) {
+  const it = ((state.prices && state.prices.items) || []).find((x) => String(x.item_key) === String(key));
+  return it ? { item: it.name, houses: [{ ruleset: it.ruleset, faction: null, series: it.series }] } : null;
+}
+async function openHistory(it, anchor) {
+  document.querySelectorAll('.phist').forEach((x) => x.remove());
+  const close = h('button', { type: 'button', class: 'cmpclose', 'aria-label': 'Close the price history', text: '×' });
+  const body = h('div', { class: 'phbody' }, h('p', { class: 'sub', text: 'Reading the scans…' }));
+  const head = h('div', { class: 'cmphead' }, h('h3', { text: it.item || `Item ${it.item_key}` }), close);
+  const box = h('section', { class: 'cmp phist', 'aria-label': `Price history of ${it.item || it.item_key}`, tabindex: '-1' }, head, body);
+  close.addEventListener('click', () => box.remove());
+  if (anchor.tagName === 'LI') box.classList.add('inrow');
+  anchor.after(box);
+  box.focus({ preventScroll: true });
+  box.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+  let got = null;
+  try {
+    got = STATIC ? localSeries(it.item_key) : await getJSON(api('price-history', { item: it.item_key }));
+  } catch (e) {
+    got = localSeries(it.item_key);
+  }
+  if (!box.isConnected) return;
+  if (got && got.item) head.querySelector('h3').textContent = got.item;
+  const houses = ((got && got.houses) || []).filter((x) => x.series && x.series.length);
+  if (!houses.length) { fill(body, h('p', { class: 'sub', text: (got && got.note) || 'No scan has this item yet.' })); return; }
+  const draw = (hs) => {
+    const sr = hs.series;
+    const last = sr[sr.length - 1];
+    const lows = sr.map((x) => x.lo);
+    const where = [hs.ruleset, hs.faction].filter(Boolean).join(' ');
+    return [h('dl', { class: 'kpis small' },
+      kpi(priceText(last.lo), 'latest lowest', day(last.day + 'T12:00:00')),
+      kpi(priceText(Math.min(...lows)), 'lowest seen', null),
+      kpi(priceText(Math.max(...lows)), 'highest low', null),
+      kpi(String(sr.length), sr.length === 1 ? 'scan day' : 'scan days', where || null)),
+    chartHost('phchart', priceHistoryChart(sr, `${got.item || it.item || 'Item'}: lowest buyout per scan day`)),
+    legend([['phl', 'lowest buyout'], ['phb', 'up to the day\u2019s highest'], ['mk c0', 'most listed']])];
+  };
+  if (houses.length === 1) { fill(body, ...draw(houses[0])); return; }
+  let at = 0;
+  const pick = h('div', { class: 'order', role: 'group', 'aria-label': 'Auction house' });
+  const show = () => {
+    fill(pick, houses.map((hs, i) => {
+      const b = h('button', { type: 'button', 'aria-pressed': String(i === at), text: [hs.ruleset, hs.faction].filter(Boolean).join(' ') || 'house' });
+      b.addEventListener('click', () => { at = i; show(); });
+      return b;
+    }));
+    fill(body, pick, ...draw(houses[at]));
+  };
+  show();
+}
+function priceHistoryChart(series, label) {
+  return (W) => {
+    const H = 190, m = { l: 52, r: 10, t: 10, b: 22 }, qh = 30;
+    const n = series.length;
+    const base = H - m.b - qh - 10;  // the price area's floor; the listed columns sit under it
+    // The prices' own span, padded, not from 0: a 52s-to-53s item read as a flat line at the top.
+    const top = Math.max(...series.map((p) => (p.hi ?? p.lo)), 1);
+    const bottom = Math.min(...series.map((p) => p.lo));
+    const pad = Math.max((top - bottom) * 0.15, top * 0.02, 1);
+    const minP = Math.max(0, bottom - pad), maxP = top + pad;
+    const maxQ = Math.max(...series.map((p) => p.available || 0), 1);
+    const x = (i) => m.l + (n === 1 ? (W - m.l - m.r) / 2 : i * (W - m.l - m.r) / (n - 1));
+    const y = (v) => base - ((v - minP) / (maxP - minP)) * (base - m.t);
+    const svg = svgOf(W, H, label);
+    const { wrap, bind } = plot(svg, W);
+    for (const v of [minP, (minP + maxP) / 2, maxP]) {
+      svg.append(s('line', { class: v > minP ? 'grid-line' : 'baseline', x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }),
+        s('text', { class: 'axis n', x: m.l - 5, y: y(v) + 4, 'text-anchor': 'end', text: priceText(Math.round(v)) }));
+    }
+    const lo = series.map((p, i) => `${x(i)},${y(p.lo)}`);
+    if (n > 1) {
+      svg.append(s('polygon', { class: 'phband', points: [...series.map((p, i) => `${x(i)},${y(p.hi ?? p.lo)}`), ...lo.slice().reverse()].join(' ') }),
+        s('polyline', { class: 'phline', points: lo.join(' ') }));
+    }
+    const step = n > 1 ? (W - m.l - m.r) / (n - 1) : W - m.l - m.r;
+    const bw = Math.max(1, Math.min(10, step * 0.6));
+    const qbase = H - m.b;
+    series.forEach((p, i) => {
+      const cx = x(i);
+      const g = s('g', { class: 'col' }, s('rect', { class: 'hit', x: cx - step / 2, y: 0, width: step, height: H }));
+      if (p.available) g.append(s('path', { class: 'mk c0', d: colPath(cx - bw / 2, bw, qbase, qbase - (p.available / maxQ) * qh) }));
+      g.append(s('circle', { class: 'phdot', cx, cy: y(p.lo), r: n > 45 ? 1.5 : 3 }));
+      bind(g, [`${priceText(p.lo)} lowest`, p.hi != null && p.hi !== p.lo ? `up to ${priceText(p.hi)}` : null,
+        p.available != null ? `${fmtNum(p.available)} listed` : null, day(p.day + 'T12:00:00')], cx);
+      svg.append(g);
+    });
+    svg.append(s('text', { class: 'axis', x: x(0), y: H - 4, 'text-anchor': n > 1 ? 'start' : 'middle', text: day(series[0].day + 'T12:00:00') }));
+    if (n > 1) svg.append(s('text', { class: 'axis', x: x(n - 1), y: H - 4, 'text-anchor': 'end', text: day(series[n - 1].day + 'T12:00:00') }));
+    return [wrap, twin(label, ['Day', 'Lowest', 'Highest', 'Listed'],
+      series.map((p) => [p.day, priceText(p.lo), p.hi != null ? priceText(p.hi) : '', p.available ?? '']))];
+  };
+}
+
 // ------------------------------------------------------------ prices (full view)
 
 async function loadPrices() {
@@ -4251,6 +4405,7 @@ function renderPrices(p, err) {
     fill(el, h('p', { class: 'note', text: 'No prices yet. Scan the auction house with Auctionator, then /reload.' }));
     return;
   }
+  state.prices = p;
   const list = h('ul', { class: 'ahlist' });
   const search = h('input', { type: 'search', class: 'psearch', placeholder: 'Find an item', 'aria-label': 'Find an item' });
   const show = () => {
@@ -4258,7 +4413,7 @@ function renderPrices(p, err) {
     const items = p.items.filter((i) => !q || (i.name || i.item_key).toLowerCase().includes(q));
     fill(list, items.slice(0, 60).map((i) => h('li', {
       title: `${i.scans} scan day${i.scans === 1 ? '' : 's'}, lowest ${fmtNum(i.min)} to ${fmtNum(i.max)} copper`,
-    }, h('span', { text: i.name || `item ${i.item_key}` }),
+    }, historyButton({ item_key: i.item_key, item: i.name || `item ${i.item_key}` }, i.name || `item ${i.item_key}`),
       h('span', { class: 'r' }, i.series.length > 1 ? sparkline(i.series.map((x, k) => [k, x.lo]), 56, 16) : null, ' ', coins(i.price),
         h('small', { text: ` ${day(i.day + 'T12:00:00')}` + (i.change ? `, ${i.change > 0 ? '+' : '−'}${fmtNum(Math.abs(i.change))}c` : '') })))));
     if (items.length > 60) list.append(h('li', { class: 'more', text: `${items.length - 60} more: type to narrow it down.` }));
@@ -4977,6 +5132,78 @@ function goldNet(rows) {
     return wrap;
   };
 }
+// Where the money comes from and goes (wowstats/analysis/pages.py gold_ledger: ForeverDB_Helper's ledger by
+// source, the MCP character_summary's play.gold): per source the gold in (right) and out (left) an online hour,
+// over the recent sessions or all time. The auction lines open what the house's mail says sold or was bought,
+// each item with its price history.
+const AH_OUTCOME = { 'mail in (auction sales, money sent)': 'sale', 'auction purchases and deposits': 'buy' };
+function goldLedger(led) {
+  const box = h('div', { class: 'gledger' });
+  let view = led.recent ? 'recent' : 'all_time';
+  let open = null;
+  const mail = led.auction_mail || [];
+  const draw = () => {
+    const w = led[view];
+    const hours = (w.online_s || 0) / 3600;
+    const per = (c) => (hours > 0 ? Math.round(c / hours) : c);
+    const rows = (w.by_source || []).filter((r) => r.in_copper || r.out_copper);
+    const net = rows.reduce((a, r) => a + r.net_copper, 0);
+    const toggle = led.recent ? h('div', { class: 'order', role: 'group', 'aria-label': 'Ledger window' },
+      [['recent', 'Recent'], ['all_time', 'All time']].map(([k, t]) => {
+        const b = h('button', { type: 'button', 'aria-pressed': String(view === k), text: t });
+        b.addEventListener('click', () => { view = k; draw(); });
+        return b;
+      })) : null;
+    const sign = (c) => (c >= 0 ? '+' : '\u2212') + priceText(Math.abs(c));
+    const items = open && mail.filter((m) => m.outcome === AH_OUTCOME[open]);
+    fill(box, h('div', { class: 'gl-head' }, h('h3', { text: 'Where the gold goes' }), toggle),
+      h('p', { class: 'kline', text: hours > 0 ? `${sign(per(net))} an hour net, ${dur(w.online_s)} online` + (view === 'recent' ? ' (recent sessions)' : '')
+        : `${sign(net)} net` }),
+      rows.length ? chartHost('gledgerc', ledgerChart(rows, per, hours > 0, (src) => { open = open === src ? null : src; draw(); }, open))
+        : h('p', { class: 'sub', text: 'No money moved through a window the ledger names.' }),
+      legend([['c1', 'in'], ['mk c0', 'out'], hours > 0 ? null : ['note', 'totals: no online time measured']]),
+      items && items.length ? h('ul', { class: 'gl-items', 'aria-label': open }, items.slice(0, 12).map((m) => h('li', {},
+        m.item_id ? historyButton({ item_key: String(m.item_id), item: m.item }, m.item || `item ${m.item_id}`) : h('span', { text: m.item || 'unnamed item' }),
+        h('span', { class: 'r', text: `${m.qty ? fmtNum(m.qty) + ' × ' : ''}${priceText(m.price_copper)}` + (m.cut_copper ? `, cut ${priceText(m.cut_copper)}` : '') + `, net ${priceText(Math.abs(m.net_copper))}` })))) : null,
+      items && !items.length ? h('p', { class: 'sub', text: 'The auction house mail names no item for this line yet.' }) : null);
+  };
+  draw();
+  return box;
+}
+function ledgerChart(rows, per, hourly, onPick, open) {
+  return (W) => {
+    const rowH = 26, lab = Math.min(190, W * 0.38), m = { l: lab, r: 64, t: 4, b: 4 };
+    const H = m.t + m.b + rows.length * rowH;
+    const maxIn = Math.max(...rows.map((r) => per(r.in_copper)), 0);
+    const maxOut = Math.max(...rows.map((r) => per(r.out_copper)), 0);
+    const span = W - m.l - m.r;
+    const x0 = m.l + span * (maxIn + maxOut ? maxOut / (maxIn + maxOut) : 0.5);
+    const k = (maxIn + maxOut) ? span / (maxIn + maxOut) : 0;
+    const svg = svgOf(W, H, 'Gold in and out by source');
+    const { wrap, bind } = plot(svg, W);
+    svg.append(s('line', { class: 'baseline', x1: x0, x2: x0, y1: m.t, y2: H - m.b }));
+    rows.forEach((r, i) => {
+      const y = m.t + i * rowH, bh = 14, by = y + (rowH - bh) / 2;
+      const inV = per(r.in_copper), outV = per(r.out_copper);
+      const ah = r.source in AH_OUTCOME;
+      const g = s('g', { class: 'col' + (ah ? ' pickable' : '') + (open === r.source ? ' sel' : '') },
+        s('rect', { class: 'hit', x: 0, y, width: W, height: rowH }),
+        s('text', { class: 'axis', x: lab - 8, y: y + rowH / 2 + 4, 'text-anchor': 'end', text: (ah ? '\u25B8 ' : '') + r.source }));
+      if (inV) g.append(s('rect', { class: 'mk c1', x: x0, y: by, width: Math.max(1, inV * k), height: bh, rx: 3 }));
+      if (outV) g.append(s('rect', { class: 'mk c0', x: x0 - Math.max(1, outV * k), y: by, width: Math.max(1, outV * k), height: bh, rx: 3 }));
+      g.append(s('text', { class: 'vlabel', x: W - 4, y: y + rowH / 2 + 4, 'text-anchor': 'end',
+        text: (r.net_copper >= 0 ? '+' : '\u2212') + priceText(Math.abs(per(r.net_copper))) }));
+      bind(g, [`${r.source}: ${r.net_copper >= 0 ? '+' : '\u2212'}${priceText(Math.abs(per(r.net_copper)))} net${hourly ? ' an hour' : ''}`,
+        `in ${priceText(inV)}, out ${priceText(outV)}${hourly ? ' an hour' : ''}`, `${fmtNum(r.changes)} money changes`,
+        ah ? 'Click for the items' : null], x0);
+      if (ah) g.addEventListener('click', () => onPick(r.source));
+      svg.append(g);
+    });
+    return [wrap, twin('Gold by source', ['Source', 'In', 'Out', 'Net'],
+      rows.map((r) => [r.source, priceText(per(r.in_copper)), priceText(per(r.out_copper)), priceText(Math.abs(per(r.net_copper)))]))];
+  };
+}
+
 function goldActivity(rows) {
   const sources = { measured: 'Share of trainer visit', 'game price': 'Trainer quote', 'forever price': 'Server price',
     estimated: 'Estimated price', 'quest turn-in': 'Reward received' };
@@ -5011,6 +5238,7 @@ function goldCard(s, data) {
   const purse = hd && 'money_copper' in hd ? coins(hd.money_copper) : s && s.gold ? s.gold : null;
   kids.push(h('dl', { class: 'kpis small' }, h('div', { title: hd?.money_at ? `Purse saved ${when(hd.money_at)}` : null }, h('dt', { text: 'in your purse' }), h('dd', {}, purse || 'unknown')),
     s && s.gold_rate ? kpi(s.gold_rate, 'net', s.gold_rate_window ? `over ${s.gold_rate_window}` : null) : null));
+  if (data?.gold_ledger?.all_time) kids.push(goldLedger(data.gold_ledger));
   if (Array.isArray(data?.gold_activity)) kids.push(goldActivity(data.gold_activity));
   const t = s && s.available ? (s.tiers || []).find((x) => !x.bought) : null;
   if (t && !t.quest) {

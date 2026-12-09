@@ -83,11 +83,13 @@ def craft(page, path: Path) -> None:
 
 
 @contextlib.contextmanager
-def full_view():
+def full_view(mcp: bool = False):
     """The demo character's full view, as its player sees it: the same
     history as the docs site's demo (dev/seed.py demo_rows, last evening
     yesterday), served by `wow-stats ui` over tests/degraded.py's
-    VictoriaLogs stand-in, as the browser tests do. Yields its address."""
+    VictoriaLogs stand-in, as the browser tests do. Yields its address.
+    `mcp`: with the MCP's tools as a wow-full server has them (MCP_AUTH=none,
+    no port opened: the page's build reads them, as App.craft_next does)."""
     import threading
 
     for p in (ROOT, ROOT / "dev"):
@@ -103,7 +105,7 @@ def full_view():
     vl = D.VL([{**r, "demo": "true"} for r in seed.demo_rows()])
     env = {"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": vl.url, "VM_URL": vl.url,
            "MODEL3D": "off", "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp), "ANALYSIS_STATE_DIR": str(tmp / "a"),
-           "MODEL3D_CACHE_DIR": str(tmp / "c")}
+           "MODEL3D_CACHE_DIR": str(tmp / "c"), **({"MCP_AUTH": "none"} if mcp else {})}
     app = ui.App(env)
     app.port = 0
     srv = ui.serve(app)

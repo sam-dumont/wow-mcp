@@ -457,7 +457,7 @@ def test_the_way_up_from_nothing_and_what_favor_costs_in_gold_come_from_the_rule
     p = favor.path(w, ACA, favor.check(w.reps, ACA, "Friendly"))
     assert ("Friendly (3,000 rep to go): your first Waylaid Crate once for 2,000 rep, if not handed in yet "
             "(Waylaid Crate: Apprentice Textiles: you hold enough); then 1,000 rep from Craftsman's Writs: "
-            "5 Artisan (200) or 8 Expert (125) or 14 Journeyman (75), each writ every 12 hours, different writs the same day"
+            "4 Artisan (300) or 5 Expert (225) or 6 Journeyman (175), each writ once (one-time quests since 2026-12-08)"
             ) in p["text"]
     gpf = p["gold_per_favor"]
     assert gpf["copper"] * gpf["crate_favor"] == pytest.approx(gpf["fill_copper"], abs=gpf["crate_favor"])
@@ -554,3 +554,14 @@ def test_a_learn_step_with_trainers_is_a_trainer_recipe_even_when_it_names_an_it
     w = who(ranks={333: 1}, caps={333: 300}, known={333: set()})
     entry, = (e for e in crafting.route(333, 1, 300, w)["learn"] if e["spell"] == 7863)
     assert entry["trainer"] is True and entry["copper"] == 1400 and "pattern" not in entry
+
+
+def test_the_page_card_says_where_to_train_next_and_when_that_trainer_is_hard_to_reach():
+    """The page's Professions card carries the professions tool's train_next (0.16.0 had it in the MCP only):
+    Artisan Enchanting's only Alliance trainer is Annora, inside Uldaman."""
+    gear = {"professions": [{"skill_id": 333, "name": "Enchanting", "rank": 230, "max_rank": 225},
+                            {"skill_id": 197, "name": "Tailoring", "rank": 140, "max_rank": 150}]}
+    crafting.describe_professions(gear, [], {}, side="Alliance")
+    ench, tail = (p["train_next"] for p in gear["professions"])
+    assert ench["hard"] and ench["trainer"]["name"] == "Annora" and "Uldaman" in ench["say"]
+    assert not tail["hard"] and tail["name"] == "Expert" and tail["trainer"]["zone"]

@@ -36,14 +36,16 @@ checkout); short levelling notes in data/kb/, written by an LLM from the
 sources each names and labelled so. Forever first, Classic Era labelled
 where it is the only source; no Wowhead, Icy Veins, Reddit or armory pages.
 
-Where it shows: public, nothing. /zogzog/: the nudges, whole (what, where,
-what blocks it, the next step), that pass verify.shareable_action (no clock
-time, date, he or she, player from the records, or where the
-character is now) and time per level; pattern lines describe and stay in
-the full view,
-served by the full view on ANALYSIS_SHARE_PORT (that and nothing else) to
-the publisher (ANALYSIS_SHARE_URL), which screens them again and seals
-them. Full view: everything, /api/analysis, the "How you play" section and
+Where it shows: public, nothing. /zogzog/: the nudges as cards the server
+builds from structured fields (verify.shared_card: what to do, the quests,
+items and dungeons the nudge's KB ids name, the level it waits for), and
+time per level. No text a model wrote goes there: a wording screen can't
+promise free text never says where the character is now (review of 9 Dec
+2026: "leave your present location in Duskwood" passed it). A nudge with
+nothing allowed to name has no card; pattern lines stay in the full view.
+Served by the full view on ANALYSIS_SHARE_PORT (that and nothing else) to
+the publisher (ANALYSIS_SHARE_URL), which rebuilds each card's words
+(verify.recheck_card) and seals them. Full view: everything, /api/analysis, the "How you play" section and
 the MCP tool play_analysis.
 
 Nothing from Battle.net enters the database, so the kept file holds only
@@ -926,19 +928,34 @@ def finish(env: dict, char: str, state: dict, kept: dict, nudges: list, patterns
                 n[part] = ""
     nudges = [n for n in nudges if n["text"]]
     # Owner, 2026-11-18: everything shown is actionable. A pattern line
-    # describes; it stays in the full view and the MCP. /zogzog/ gets the
-    # nudges, whole (what, where, what blocks it, the next step), screened
-    # for the tier: places and NPCs are allowed there, players, clock
-    # times, dates and where the character is now are not.
+    # describes; it stays in the full view and the MCP. /zogzog/ gets each
+    # nudge as a card the server builds from structured fields
+    # (verify.shared_card: its quests, items and dungeons, its level), never
+    # the model's words (owner, 9 Dec 2026), and no card when nothing
+    # allowed is left. Its words are checked against this character's other
+    # players, which the share port can't do again.
     people = verify.banned_people(db, knowledge, players)
     for line in patterns:
         line["shareable"], line["why_not"] = False, "a description, not an action: full view only"
+
+    def title_of(i: str) -> str | None:
+        if i.startswith("dungeon:"):  # the dungeon list's own name (kbrows: dungeon:<area id>[:wing])
+            from wowstats.plan import dungeonview
+
+            return (dungeonview.known_areas().get(i.split(":")[1]) or {}).get("name")
+        d = (knowledge.get([i]) or [{}])[0] if knowledge is not None else {}
+        return None if d.get("missing") else d.get("title")
+
     for n in nudges:
-        n["shareable"], n["why_not"] = verify.shareable_action(n, *people)
-        # Screened against this character's other players, which
-        # the share port can't do again: a state from before (a gist
-        # screened as a line) is never shared until a run screens it so.
-        n["screen"] = "action"
+        card = verify.shared_card(n, title_of)
+        low = (card or {}).get("text", "").lower()
+        if card and any(re.search(r"(?<!\w)" + re.escape(p.strip().lower()) + r"(?!\w)", low)
+                        for p in people[0] if p.strip()):
+            card = None
+        n["share_card"] = card
+        n["shareable"], n["why_not"] = (True, "") if card else (False, "no quest, item or dungeon to name")
+        # A state from before (a nudge screened as words) is never shared until a run builds its card.
+        n["screen"] = "card"
     kept, cut = capped(kept)
     if cut:  # on the run's record, by key: never cut in silence
         info["cut"] = [*info.get("cut", []), *cut]
@@ -1268,8 +1285,8 @@ def _now_or_past(f: dict, level: int | None) -> dict:
 
 def answer(env: dict, char: str, tier: str = "full", *, route_for=None) -> dict:
     """GET /api/analysis: one character's kept state for the full view, or
-    the shareable lines only (tier "zogzog")."""
-    from . import routeadvice, verify
+    the server-built cards and the time per level (tier "zogzog")."""
+    from . import routeadvice
 
     s = load_state(env, char) if char else {}
     if not s:
@@ -1299,10 +1316,10 @@ def answer(env: dict, char: str, tier: str = "full", *, route_for=None) -> dict:
     patterns = [{**p, "shareable": False} for p in lines["patterns"]]
     nudges = lines["nudges"]
     if tier == "zogzog":
+        # No model-written text: the server-built cards (module docstring).
         return {"available": True, "char": s.get("char"),
-                "nudges": [{k: n.get(k) for k in verify.SHARED_NUDGE} for n in nudges
-                           if n.get("shareable") and n.get("screen") == "action"
-                           and verify.shareable_action(n, set(), set())[0]][:4],
+                "nudges": [n["share_card"] for n in nudges
+                           if n.get("screen") == "card" and n.get("share_card")][:4],
                 "time_budget": [{k: r.get(k) for k in ("level", "online_s", "instance_s", "taxi_s", "dead_s",
                                                        "afk_s", "planned_s")} for r in s.get("time_budget") or []]}
     explored_run = explored(runs)

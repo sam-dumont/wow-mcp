@@ -113,10 +113,12 @@ def test_the_snapshot_edges_and_the_gold_moves_equal_the_snapshots(built):
     assert close(g["gold_move_online_s"], sum(r[2] or 0 for r in snaps[1:]))
     assert g["gold_changes"] == sum(1 for a, b in zip(snaps, snaps[1:], strict=False) if a[1] != b[1])
     assert (g["gold_first_t"], g["gold_last_t"]) == (snaps[0][0], snaps[-1][0])
-    # The rate: only the moves with online time, on both sides.
+    # The rate: only the moves with online time, on both sides, less the mail and auction money no
+    # play time earned (the demo sells cloth at the auction house since #737).
     seen = [(b[1] - a[1], b[2]) for a, b in zip(snaps, snaps[1:], strict=False) if (b[2] or 0) > 0]
     hours = sum(o for _, o in seen) / 3600
-    assert near(g["gold_per_online_hour"], sum(d for d, _ in seen) / hours if hours else None)
+    mail = one(built, {"metrics": ["gold_mail_in_copper"]})["gold_mail_in_copper"] or 0
+    assert near(g["gold_per_online_hour"], (sum(d for d, _ in seen) - mail) / hours if hours else None)
 
 
 def test_the_rested_intervals_equal_the_xp_records(built):

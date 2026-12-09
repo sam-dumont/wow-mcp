@@ -37,7 +37,7 @@ def test_one_pattern_a_slot_ordered_by_standing_then_gain_per_favor():
     # From 0: Honored is 3,000 + 6,000; the first crate gives 2,000 of it, the writs the rest.
     assert p["rep_to_go"] == 9000 and p["first_crate"]["rep"] == 2000 and p["writs"]["rep"] == 7000
     # 7,000 rep of writs: 35 if all Artisan (200) to 94 if all Journeyman (75); no days (no daily cap).
-    assert p["writs"]["count_min"] == 35 and p["writs"]["count"] == 94 and p["writs"]["daily_cap"] is None
+    assert p["writs"]["count_min"] == 24 and p["writs"]["count"] == 40 and p["writs"]["daily_cap"] is None
 
 
 def test_a_pattern_above_the_skill_or_already_known_is_no_purchase():
@@ -78,13 +78,13 @@ def test_the_tool_brief_stays_within_its_budget():
 
 
 def test_the_writs_are_a_count_and_their_gold_never_days_and_missing_prices_are_named():
-    """Owner, measured in game 2026-12-08: each specific writ once every 12 hours, many different writs the same day, so
+    """Since the 2026-12-08 hotfix each writ is a one-time quest (before: once every 12 hours), so
     the standing is a count of writs, their gold (writ + item on the house) and travel, never days. A writ's
     rank isn't in the data: the count is a range. And "no price: A, B…" in place of a count."""
     p = favorplan.plan([UPS[0], UPS[3]], who())
-    # From 0: Friendly is 3,000 (2,000 from the first crate, 1,000 of writs: 5 Artisan to 14 Journeyman);
-    # Honored 9,000 (7,000 of writs: 35 to 94), so 30-80 more if the staff's 120-Favor tier asks Honored.
-    assert p["writs_text"].startswith("5-14 writs to Friendly · +30-80 if item 249453 needs Honored (75-200 rep "
+    # From 0: Friendly is 3,000 (2,000 from the first crate, 1,000 of writs: 4 Artisan to 6 Journeyman at
+    # 300/175 since 2026-12-08); Honored 9,000 (7,000 of writs: 24 to 40), so 20-34 more if the staff asks Honored.
+    assert p["writs_text"].startswith("4-6 writs to Friendly; item 249453 may need Honored: 20-34 more writs (175-300 rep "
                                       "each by rank; a writ's rank isn't in the data; no writ with its item priced")
     assert "day" not in p["writs_text"] and not any("a day" in s for s in p["steps"])
     assert favorplan.no_price(list("ABCDEF")) == "no price: A, B, C, D +2 more"
@@ -93,13 +93,40 @@ def test_the_writs_are_a_count_and_their_gold_never_days_and_missing_prices_are_
 
 
 def test_the_writs_cost_the_cheapest_writs_and_their_items_on_the_house():
-    """Two writs listed with their items priced: the plan's 14 writs take both, cheapest first, and say how many
+    """Two writs listed with their items priced: the plan's 6 writs take both, cheapest first, and say how many
     more aren't listed; a writ whose item has no price is left out."""
     (w1, i1), (w2, i2), (w3, _) = [(w["writ"], w["item"]) for w in writs.table().values()][:3]
     prices = {w1: {"price_copper": 500}, i1: {"price_copper": 1000}, w2: {"price_copper": 100},
               i2: {"price_copper": 200}, w3: {"price_copper": 1}}
     p = favorplan.plan([UPS[0]], who(prices=prices))
     ah = p["writs"]["ah"]
-    assert ah["writs"] == 2 and ah["short"] == 12 and ah["copper"] == 1800
+    assert ah["writs"] == 2 and ah["short"] == 4 and ah["copper"] == 1800
     assert [o["writ_item"] for o in ah["cheapest"]] == [w2, w1]
-    assert "cheapest 2 on your auction house ~18s (writ + item), 12 more not listed" in p["writs_text"]
+    assert "cheapest 2 on your auction house ~18s (writ + item), 4 more not listed" in p["writs_text"]
+
+
+def test_the_one_time_quests_come_first_and_cut_the_writs_once_shipping_label_is_done():
+    """2026-12-08 hotfix (blue post): You're Hired! (after Shipping Label, 3,000 rep, 25 Favor) and Special
+    Deliveries (3 writs, 4,000 rep, 30 Favor; writs since the change count) come before any writ; a completed
+    writ quest is gone (one-time) and counts toward Special Deliveries."""
+    first_writ = next(iter(writs.table()))
+    on_dec_8, on_dec_7 = 1796688000, 1796601600  # the Recorder's hand-in times (UTC midnight)
+    p = favorplan.plan([UPS[0], UPS[3]], who(quests_done={98247, first_writ}, writ_turnins={first_writ: on_dec_8}))
+    w = p["writs"]
+    assert [q["quest"] for q in w["chain"]] == ["You're Hired!", "Special Deliveries"]
+    assert w["chain_rep"] == 1000 and w["writs_rep"] == 0  # Friendly's 1,000 after the first crate: the chain covers it
+    assert w["chain"][1]["status"].startswith("1 of 3 writs done since 2026-12-08")
+    assert any(s.startswith("You're Hired!: 3 more stocked Waylaid Crates, +3,000 rep, +25 Favor") for s in p["steps"])
+    assert "cover it" in p["writs_text"]
+    listed = {writs.table()[first_writ]["writ"]: {"price_copper": 100}}
+    assert first_writ not in {r["quest_id"] for r in writs.rows(who(quests_done={first_writ}, prices=listed,
+                                                                     writ_turnins={first_writ: on_dec_8}))}
+    # Done on 2026-12-07, while writs were dailies (or with no dated hand-in): not counted, shown as maybe again.
+    p = favorplan.plan([UPS[0], UPS[3]], who(quests_done={98247, first_writ}, writ_turnins={first_writ: on_dec_7}))
+    assert p["writs"]["chain"][1]["status"].startswith("0 of 3 writs done since 2026-12-08")
+    row = next(r for r in writs.rows(who(quests_done={first_writ}, prices=listed)) if r["quest_id"] == first_writ)
+    assert "may be available again" in row["may_be_again"]
+    p = favorplan.plan([UPS[0]], who(quests_done=set()))
+    assert not p["writs"]["chain"][0]["qualifies"] and p["writs"]["writs_rep"] == 1000
+    assert any(s.startswith("You're Hired! (+3,000 rep, +25 Favor, once): needs Shipping Label first")
+               for s in p["steps"])

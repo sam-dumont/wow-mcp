@@ -30,6 +30,7 @@ from wowstats.analysis import prep
 driven, rows, knowledge = A.driven, A.rows, A.knowledge
 CHAR, finding, walk = A.CHAR, A.finding, A.walk
 NUDGE = "Keep the long sessions."  # SYNTH's shareable nudge, on sessions-online
+CARD = "Do the quest Sharptalon's Claw"  # its card on /zogzog/, built by the server from its quest
 
 
 def _texts(lines) -> list[str]:
@@ -52,6 +53,7 @@ def _readers(env, monkeypatch, knowledge, rows) -> dict:
     plan = facts.extract(db, knowledge, route.reference(), cards=False, state=analysis.load_state(env, CHAR))
     return {"full": _texts(full["nudges"]), "full_patterns": _texts(full["patterns"]),
             "mcp": _texts(mcp["nudges"]), "mcp_patterns": _texts(mcp["patterns"]),
+            # /zogzog/ and the share port: the server-built card, never the model's words.
             "zogzog": _texts(analysis.answer(env, CHAR, "zogzog")["nudges"]),
             "shared": _texts(analysis.shared(env)["chars"].get(CHAR, {}).get("nudges")),
             "whats_new": _texts(plantools.t_whats_new(ctx, {"char": CHAR})["nudges"]),
@@ -69,7 +71,8 @@ def kept(driven):
 
 
 def _standing(got: dict) -> None:
-    for k in ("full", "mcp", "zogzog", "shared", "whats_new", "plan"):
+    assert got["zogzog"] == got["shared"] == [CARD]
+    for k in ("full", "mcp", "whats_new", "plan"):
         assert NUDGE in got[k], (k, got[k])
     assert "Sessions are long and steady." in got["full_patterns"]
     assert not any("sessions-online" in x["waits_on"] for x in got["on_hold"])
@@ -77,7 +80,8 @@ def _standing(got: dict) -> None:
 
 
 def _held(got: dict) -> None:
-    for k in ("full", "mcp", "zogzog", "shared", "whats_new", "plan"):
+    assert got["zogzog"] == got["shared"] == []
+    for k in ("full", "mcp", "whats_new", "plan"):
         assert NUDGE not in got[k], (k, got[k])
     for k in ("full_patterns", "mcp_patterns"):
         assert "Sessions are long and steady." not in got[k], (k, got[k])
@@ -120,5 +124,5 @@ def test_the_readers_check_at_output_time(kept, rows, knowledge, monkeypatch, ma
     st_file.write_text(json.dumps(st))
     got = _readers(env, monkeypatch, knowledge, rows)
     for k in ("full", "mcp", "zogzog", "shared", "whats_new", "plan"):
-        assert NUDGE not in got[k], (mark, k, got[k])
+        assert NUDGE not in got[k] and CARD not in got[k], (mark, k, got[k])
     assert NUDGE in {x["text"] for x in got["on_hold"]}

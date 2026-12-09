@@ -48,6 +48,14 @@ def fdur(s) -> str:
     return dur(int(round(max(0, s or 0) / 60.0)) * 60) or "0m"
 
 
+def income_rate(gr: dict | None) -> int | None:
+    """The income an online hour in the gold rate's own window (facts.gold_rate): what play earns before
+    spending. What a loop earns compares with this; the net (after spending) only projects savings."""
+    gr = gr or {}
+    use = (gr.get("recent") if gr.get("window") == "recent" else gr.get("all_time")) or {}
+    return use.get("income_copper_per_hour")
+
+
 def fgold(c) -> str:
     if c is None:
         return "n/a"
@@ -651,7 +659,8 @@ def redo(inp: dict, mine: list[dict], entry: dict, mount: dict, quests_open: lis
     vendor = sum(x.get("vendor_copper") or 0 for x in loot) / n
     ah = [x.get("ah_copper") for x in loot if x.get("ah_copper")]
     boe = [b for x in loot for b in x.get("boe") or []]
-    gold_run = vendor + (sum(ah) / len(ah) if ah else 0)
+    # Each item once, at its better sale (facts.sale_value): vendor price or auction price less the cut.
+    gold_run = sum(x.get("sale_copper", x.get("vendor_copper") or 0) for x in loot) / n
     # A loop can't go faster than the instance limit lets it re-enter
     # (instance.entries_per_hour in the KB): five an hour means 12 minutes a run
     # at best, however fast the clear.
@@ -713,7 +722,7 @@ def mounts(inp: dict, p: dict) -> dict:
     every = gr.get("all_time") or {}
     rate_all = every.get("net_copper_per_hour", rate_c)
     use = (gr.get("recent") if gr.get("window") == "recent" else every) or {}
-    rate_inc = use.get("income_copper_per_hour")
+    rate_inc = income_rate(gr)
     no_rate = gr.get("why") or "no gold rate measured"
 
     def eta(left, rate):

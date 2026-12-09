@@ -11,9 +11,12 @@ Code computes, the model judges. Everything here is deterministic over:
   continent of its zone (forever-reference `ui_continents`, the client's UiMap);
 - the character's house (its newest scan), bags, bank, recipes and quest log.
 
-Each writ once every 12 hours, different writs the same day, no daily cap (favor-rules.json): the standing costs
-gold (the writ and its item) and travel (each writ turns in at its own NPC), never days. Travel is said as zones
-and continents, never as a time: nothing measures it.
+Since the 2026-12-08 hotfix each writ is a one-time quest (before: once every 12 hours; favor-rules.json keeps both,
+dated): a writ the character completed is left out, the standing costs gold (the writ and its item) and travel (each
+writ turns in at its own NPC), never days. Polestar's per-writ reputation is from before the change: it names the
+writ's rank, and the rank's reputation now is the rule's. The one-time quests You're Hired! and Special Deliveries
+(favor.writ_chain) come first when the character qualifies. Travel is said as zones and continents, never as a
+time: nothing measures it.
 """
 from __future__ import annotations
 
@@ -100,6 +103,12 @@ def _rep(w: dict, mine: dict[int, int] | None = None) -> dict:
     if (mine or {}).get(w["quest"]):
         return {"rep": mine[w["quest"]], "rep_from": "measured: your own hand-in (Recorder turnin + rep)"}
     if w["rep"]:
+        rank = favor.writ_rank_of(w["rep"])
+        if rank and ranks.get(rank) and ranks[rank] != w["rep"]:
+            # Polestar's value predates the change: it names the rank, the rule gives the rank's reputation now.
+            return {"rep": ranks[rank], "rank": rank,
+                    "rep_from": f"rules: {rank} (Polestar's guide gave {w['rep']}, before "
+                                f"{(favor.rules().get('rep_per_writ') or {}).get('since')})"}
         return {"rep": w["rep"], "rep_from": "Polestar's Merchant's Favor guide (Forever's quest pages)"}
     if not ranks:
         return {"rep": None, "rep_range": None}
@@ -117,10 +126,15 @@ def _profession(item: int, who: crafting.Who) -> dict:
 
 def rows(who: crafting.Who, log: set[int] | frozenset = frozenset()) -> list[dict]:
     """Every writ on the house's newest scan, in the bags or bank, or in the quest log, each with what it asks,
-    its profession, reputation, the writ's price, the item's cheapest cost, the total and the gold per rep."""
+    its profession, reputation, the writ's price, the item's cheapest cost, the total and the gold per rep. A
+    writ the character completed is left out while writs are one-time quests (favor-rules.json `once`)."""
     out = []
     mine = measured(who)
+    gone, again = favor.writs_done(who)
+    gone = gone or set()
     for w in table().values():
+        if w["quest"] in gone:
+            continue
         price = crafting.ah_price(w["writ"], who)
         in_bags = who.has(w["writ"])
         in_log = w["quest"] in log
@@ -141,6 +155,9 @@ def rows(who: crafting.Who, log: set[int] | frozenset = frozenset()) -> list[dic
                **({k: cost[k] for k in ("spell_id", "held") if k in cost}),
                "total_copper": total,
                "turn_in": next((t for t in map(turn_in, w["ends"]) if t), None)}
+        if w["quest"] in again:
+            row["may_be_again"] = (f"done before {favor.writ_once_since()} or with no dated hand-in: "
+                                   "may be available again")
         if in_bags:
             row["have"] = "in your bags or bank"
         if in_log:
@@ -239,11 +256,20 @@ def view(who: crafting.Who, log: set[int] | frozenset = frozenset(), *, offset: 
     rs = rows(who, log)
     goal = _to_go(who)
     out: dict = {"model": MODEL}
+    chain = favor.writ_chain(who)
+    if chain:
+        # First: the one-time quests pay more than a dozen writs (3,000 and 4,000 rep).
+        out["quest_chain"] = chain
+    gone, again = favor.writs_done(who)
+    if gone is not None and favor.writ_once():
+        out["writs_done"] = len(set(table()) & gone)
+        if again & set(table()):
+            out["writs_may_be_again"] = len(again & set(table()))
     if goal:
         out["standing"] = goal
         ready = [r for r in rs if r.get("have")]
         spend = [r for r in rs if not r.get("have")]
-        rep = goal["rep_to_go"] - sum(_rep_of(r) or 0 for r in ready)
+        rep = goal["rep_to_go"] - sum(_rep_of(r) or 0 for r in ready) - favor.chain_rep(chain)
         best = _pick(spend, rep) if rep > 0 else None
         out["held_writs"] = [{"writ": r["writ"], "have": r["have"], "turn_in": r["turn_in"],
                               "rep": r["rep"], **({"rep_range": r["rep_range"]} if r.get("rep_range") else {}),
@@ -265,8 +291,8 @@ def view(who: crafting.Who, log: set[int] | frozenset = frozenset(), *, offset: 
     page = rs[offset:offset + limit]
     out.update({"writs": page, "total": len(rs), "offset": offset,
                 "next_offset": offset + limit if offset + limit < len(rs) else None,
-                "rule": "each writ once every 12 hours, different writs the same day, no daily cap "
-                        "(favor-rules.json rep_per_writ); travel is zones and continents, not timed",
+                "rule": f"{favor.writ_rule_words()} (favor-rules.json rep_per_writ); travel is zones and "
+                        "continents, not timed",
                 "source": "writs: forever-db quest objectives and enders, Polestar's Merchant's Favor guide (rep); "
                           "places: route-reference places.npc; prices: your house's newest scan"})
     if not who.prices:

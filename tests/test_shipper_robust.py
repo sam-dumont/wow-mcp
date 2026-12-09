@@ -210,3 +210,33 @@ def test_blte_holds_each_block_to_its_declared_size(shipper):
         deep = b"F" + blte(deep, 3)
     with pytest.raises(shipper.CascMissing, match="nested"):
         shipper.Blte(blte(deep, 3)).read()
+
+
+def test_a_backfill_by_hand_waits_for_the_lock_then_says_it_did_nothing(shipper, setup, monkeypatch, capsys):
+    # 2026-12-08: --backfill typed while the logout's run held the lock ended
+    # at once, exit 0, a line in the log only. By hand it waits, then fails loud;
+    # the background program (no flag) keeps leaving it to the run in hand.
+    srv, arch, log = setup
+    arch.mkdir(parents=True, exist_ok=True)
+    held = shipper.take_lock(arch / ".lock")
+    monkeypatch.setattr(shipper, "PREFILL_LOCK_WAIT_S", 0)
+    monkeypatch.setattr(shipper.sys, "argv", ["wow_stats.py", "--backfill"])
+    try:
+        assert shipper.main() == 1
+        err = capsys.readouterr()
+        assert "waiting for it" in err.out and "nothing done" in err.err
+        monkeypatch.setattr(shipper.sys, "argv", ["wow_stats.py"])
+        assert shipper.main() == 0
+    finally:
+        held.close()
+    assert not any(h[0] == "POST" for h in srv.hits)
+
+
+def test_the_run_summary_names_account_events_not_a_lost_character(shipper, capsys):
+    # 2026-12-08 backfill: 631 of 1342 events under "?" were ForeverDB's quest_pos
+    # and wow-setup, account events by design (docs/contract.md): no name was lost.
+    out = shipper.Out(dry=True)
+    out.emit({"_time": "2026-12-08T22:41:12Z", "feed": "wow-foreverdb", "kind": "quest_pos", "quest_id": "1078",
+              "source_id": "quest_pos:1078:x"})
+    out.emit({"_time": "2026-12-08T22:41:12Z", "feed": "wow-gear", "char": "Demo-Player", "source_id": "g"})
+    assert '"(account)": 1' in out.summary() and '"?"' not in out.summary()

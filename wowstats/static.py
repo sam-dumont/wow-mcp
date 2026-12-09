@@ -24,7 +24,9 @@ the static one must have no route out), UPLOAD_PORT and UPLOAD_TOKEN_FILE open a
 second listener the publisher pushes each build to (`PUT /bundle`, a tar.gz,
 bearer token): it lands in SITE_DIR, an emptyDir, and `current` swaps to it.
 `GET /bundle` says which build is live, so a restarted pod gets the stored
-build again within a minute (publish.repush). Never route that port from
+build again within a minute (publish.repush); `GET /bundle?download=1` sends
+it back as a tar.gz, so a restarted publisher (nothing stored) takes it from
+a pod that still serves it and hands it to a new pod (publish.recover). Never route that port from
 outside. /readyz answers 503 while no build is live; /healthz is liveness.
 """
 
@@ -290,7 +292,29 @@ def make_upload_handler(site: Site):
             slug = self._slug()
             if slug is None:
                 return None
+            if urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("download") == ["1"]:
+                return self._download(slug)
             self._reply(200, {"build": site.live(slug)})
+
+        def _download(self, slug: str) -> None:
+            """The live build as the tar.gz a push sends: a publisher that
+            restarted (an emptyDir: it holds nothing) takes it back from
+            this pod and gives it to a new one at once, instead of after its
+            first build, a quarter of an hour on the lab (0.16.0 rollout)."""
+            build = site.live(slug)
+            if not BUILD.match(build):
+                return self._reply(404, {"error": "no build"})
+            buf = io.BytesIO()
+            with tarfile.open(fileobj=buf, mode="w:gz", compresslevel=6) as tf:
+                for p in sorted((site.root_of(slug) / build).iterdir()):
+                    tf.add(p, arcname=p.name)
+            body = buf.getvalue()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/gzip")
+            self.send_header("X-Build", build)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
 
         def do_DELETE(self):
             if urllib.parse.urlsplit(self.path).path != "/bundle":

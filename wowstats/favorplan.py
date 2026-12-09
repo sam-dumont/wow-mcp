@@ -12,7 +12,8 @@ character's bags, bank and auction house scans (wowstats.crafting.Who).
    setup's), two finger or trinket slots one slot each name.
 2. Order: by the standing each pattern asks (the milestones), then gain per Favor. A price tier that asks either of
    two standings is planned at the lower one, said "the vendor shows which".
-3. Earning: the standing from the first Waylaid Crate (once) and Craftsman's Writs (each writ once every 12 hours,
+3. Earning: the standing from the first Waylaid Crate (once), You're Hired! and Special Deliveries (once, since
+   2026-12-08) and Craftsman's Writs (one-time quests since 2026-12-08, before once every 12 hours,
    different writs the same day: a count of writs and their gold, never days; a measured hand-in overrides the
    rule); the Favor from the first crate, crates filled from what is held, then crates filled
    from materials bought on the auction house, cheapest per Favor first, never more units than the newest scan
@@ -241,25 +242,40 @@ def crate_options(who: crafting.Who, limit: int = 5) -> list[dict]:
     return sorted(out, key=lambda r: r["copper_per_favor"])[:limit]
 
 
-def writ_offers(who: crafting.Who) -> list[dict]:
+def writ_offers(who: crafting.Who, rows: list[dict] | None = None) -> list[dict]:
     """The writs the character's house lists, each with the item it asks (forever-db's quest objectives,
     wowstats.writs), cheapest first: the writ's auction price plus the item's cheapest cost (held, vendor,
     auction or a known recipe). A writ whose item has no price is left out."""
     out = []
-    for r in writs.rows(who):
+    for r in writs.rows(who) if rows is None else rows:
         if r.get("writ_copper") is not None and r.get("total_copper") is not None:
             out.append({"writ": r["writ"], "writ_item": r["writ_item_id"], "item": r["item"],
                         "item_id": r["item_id"], "copper": r["total_copper"],
-                        "turn_in": (r.get("turn_in") or {}).get("zone")})
+                        "turn_in": (r.get("turn_in") or {}).get("zone"),
+                        **({"rep": r["rep"]} if r.get("rep") else {}),
+                        **({"may_be_again": True} if r.get("may_be_again") else {})})
     return sorted(out, key=lambda r: r["copper"])
 
 
+def held_writs(rows: list[dict]) -> list[dict]:
+    """The writs already in the bags, bank or quest log: hand them in first, each where it turns in."""
+    return [{"writ": r["writ"], "writ_item": r["writ_item_id"], "item": r["item"], "item_id": r["item_id"],
+             "count": r["count"], "have": r["have"], "item_copper": r.get("item_copper"),
+             "turn_in": (r.get("turn_in") or {}).get("zone"), "npc": (r.get("turn_in") or {}).get("name"),
+             **({"rep": r["rep"]} if r.get("rep") else {"rep_range": r.get("rep_range")})}
+            for r in rows if r.get("have")]
+
+
 def _writs(rep: int, who: crafting.Who, camp_id: int) -> dict | None:
-    """The writs the reputation left asks: a count (each writ once every 12 hours, different writs the same day:
-    no daily cap in the rules, so no days), what the cheapest that many cost on the house (writ + item), and the
-    travel nothing measures (each writ turns in at its own NPC)."""
+    """The writs the reputation left asks: the one-time quests the character qualifies for first (You're Hired!,
+    Special Deliveries: favor.writ_chain), then a count of writs (one-time quests since 2026-12-08: no days),
+    what the cheapest that many cost on the house (writ + item), and the travel nothing measures (each writ turns
+    in at its own NPC)."""
     if rep <= 0:
         return None
+    chain = favor.writ_chain(who)
+    by_chain = min(rep, favor.chain_rep(chain))
+    rep_all, rep = rep, rep - by_chain
     r = favor.rules().get("rep_per_writ") or {}
     mine = (who.turn_in_rep or {}).get(int(camp_id))
     if mine and mine.get("median"):
@@ -275,8 +291,18 @@ def _writs(rep: int, who: crafting.Who, camp_id: int) -> dict | None:
                "rank_why": f"{lo}-{hi} rep each by rank; a writ's rank isn't in the data", "source": "rule",
                "checked": r.get("checked")}
     out["daily_cap"] = r.get("daily_cap")
+    out["once"] = bool(r.get("once"))
+    if chain:
+        out["chain"] = chain
+        out["chain_rep"] = by_chain
+        out["rep"] = rep_all
+        out["writs_rep"] = rep
     out["travel_why"] = "each writ turns in at its own NPC: travel not counted"
-    offers = writ_offers(who)
+    rows = writs.rows(who)
+    held = held_writs(rows)
+    if held:
+        out["held"] = held
+    offers = writ_offers(who, rows)
     take = offers[:out["count"]]
     if take:
         out["ah"] = {"writs": len(take), "copper": sum(o["copper"] for o in take),
@@ -421,11 +447,13 @@ def _count(w: dict | None) -> int | None:
 
 
 def writs_text(p: dict) -> str:
-    """'5-14 writs to Friendly · +80 if Radiant Staff needs Honored (75-200 rep each by rank; ...)': a count and
-    its gold, never days (each writ once every 12 hours, different writs the same day)."""
+    """'4-6 writs to Friendly; Radiant Staff may need Honored: 20-34 more writs (175-300 rep each by rank; ...)':
+    a count and its gold, never days (each writ a one-time quest since 2026-12-08)."""
     w = p.get("writs")
     if not w or not w.get("rep"):
         return f"{p['standing_needed']} reached"
+    if w.get("writs_rep") == 0:
+        return f"{' and '.join(q['quest'] for q in w.get('chain') or [] if q.get('qualifies'))} cover it"
     if w.get("count") is None:
         return "writs not known (no reputation per writ)"
     n = f"{w['count_min']}-{w['count']}" if w.get("count_min") and w["count_min"] != w["count"] else str(w["count"])
@@ -434,7 +462,7 @@ def writs_text(p: dict) -> str:
     if hon and hon.get("extra_writs"):
         more = (f"{hon['extra_writs_min']}-{hon['extra_writs']}" if hon.get("extra_writs_min")
                 else str(hon["extra_writs"]))
-        head += f" · +{more} if {hon['item']} needs Honored"
+        head += f"; {hon['item']} may need Honored: {more} more writs"
     gold = w.get("ah")
     cost = ((f"cheapest {gold['writs']} on your auction house {_g(gold['copper'])} (writ + item)"
              + (f", {gold['short']} more not listed" if gold["short"] else "")) if gold else w.get("ah_why"))
@@ -459,8 +487,15 @@ def steps(p: dict) -> list[str]:
         out.append(f"Buy {f['buy']} {f['material']} ({_where(f)}{_g(f['copper'])}), fill {f['count']} "
                    f"{f['crate']}, hand in: +{f['favor']} Favor")
     w = p.get("writs")
-    if w and w.get("rep"):
-        out.append(f"Craftsman's Writs: +{w['rep']:,} rep, {writs_text(p)}")
+    for q in (w or {}).get("chain") or []:
+        if q.get("needs_done") is None and q.get("writs_done") is None:
+            continue  # no quest data: nothing to say about the character's place in it (the plan keeps the chain)
+        if q.get("qualifies"):
+            out.append(f"{q['quest']}: {q['asks']}, +{q['rep']:,} rep, +{q['favor']} Favor (once; {q['status']})")
+        else:
+            out.append(f"{q['quest']} (+{q['rep']:,} rep, +{q['favor']} Favor, once): {q['status']}")
+    if w and w.get("rep") and (w.get("writs_rep") is None or w["writs_rep"] > 0):
+        out.append(f"Craftsman's Writs: +{w.get('writs_rep', w['rep']):,} rep, {writs_text(p)}")
     for x in p["picks"]:
         mats = ("materials " + ", ".join(filter(None, [
             _g(x["materials_copper"]) if x["materials_copper"] else None,

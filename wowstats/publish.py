@@ -298,11 +298,11 @@ FILES = {
 
 
 def fetch_analysis(env: dict) -> dict | None:
-    """The play analysis' shareable nudges per character from the full view
-    (its share port): actions, each with where, what blocks it and the next
-    step. Screened again here: a nudge with a time, a date, he or she or a
-    number typed by hand doesn't reach the bundle, whatever the other side
-    sent; pattern lines (descriptions) never do. None is a temporary
+    """The play analysis' cards and time per level per character from the
+    full view (its share port). No text a model wrote reaches the bundle,
+    whatever the other side sent: each card's words are rebuilt here from its
+    subjects and level (verify.recheck_card), pattern lines are dropped
+    (wowstats.analysis docstring). None is a temporary
     failure; a refusal or an explicit empty answer withdraws the content."""
     url = (env.get("ANALYSIS_SHARE_URL") or "").strip()
     if not url:
@@ -327,9 +327,10 @@ def fetch_analysis(env: dict) -> dict | None:
         return {"available": False}
     if not isinstance(a, dict) or a.get("available") is not True or not isinstance(a.get("chars"), dict):
         return None
-    keep = lambda xs: [{k: n.get(k) for k in verify.SHARED_NUDGE} for n in xs or []  # noqa: E731
-                       if isinstance(n, dict) and verify.shareable_action(n, set(), set())[0]][:4]
-    chars = {c: {**{k: v for k, v in x.items() if k != "patterns"}, "nudges": keep(x.get("nudges"))}
+    def cards(xs):
+        return [c for c in map(verify.recheck_card, xs if isinstance(xs, list) else []) if c][:4]
+
+    chars = {c: {**{k: v for k, v in x.items() if k not in ("patterns", "nudges")}, "nudges": cards(x.get("nudges"))}
              for c, x in a["chars"].items() if isinstance(x, dict) and x.get("available") and x.get("char") == c}
     return {"available": bool(chars), "chars": chars}
 
@@ -711,19 +712,64 @@ def push(env: dict, build_dir: Path, slug: str = "") -> None:
         raise errors[0]
 
 
+BUILD_NAME = re.compile(r"^b\d{1,12}$")
+
+
+def recover(env: dict, folder: Path, slug: str = "") -> str | None:
+    """The live build back from a static pod, into `folder` (its `current`
+    pointing at it), when this publisher holds none: its builds live in an
+    emptyDir, so after a deploy it had nothing to give the new static pod
+    for its whole first build (903 s for two characters, 0.16.0 rollout)
+    while the old pod still served the last one. The first pod that sends a
+    build wins; one too old to send any (before this release) is skipped.
+    The next pass still builds: no state.json comes with it."""
+    token = Path(env["PUBLISH_PUSH_TOKEN_FILE"]).read_text().strip()
+    q = urllib.parse.urlencode({k: v for k, v in (("slug", slug), ("download", "1")) if v})
+    for base in push_targets(env["PUBLISH_PUSH_URL"]):
+        req = urllib.request.Request(f"{base}/bundle?{q}", headers={"Authorization": f"Bearer {token}"})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                build = r.headers.get("X-Build") or ""
+                if r.headers.get("Content-Type") != "application/gzip" or not BUILD_NAME.match(build):
+                    continue
+                body = r.read()
+            folder.mkdir(parents=True, exist_ok=True)
+            tmp = folder / f".build-{build[1:]}"
+            shutil.rmtree(tmp, ignore_errors=True)
+            tmp.mkdir()
+            with tarfile.open(fileobj=io.BytesIO(body), mode="r:gz") as tf:
+                tf.extractall(tmp, filter="data")
+            if (folder / "current").exists():  # a build of our own landed meanwhile: it wins
+                shutil.rmtree(tmp, ignore_errors=True)
+                return None
+            os.replace(tmp, folder / build)
+            link = folder / ".current.tmp"
+            if link.is_symlink() or link.exists():
+                link.unlink()
+            link.symlink_to(build)
+            os.replace(link, folder / "current")
+            log(f"{slug or 'site'}: took {build} back from {base} ({len(body) // 1024} KiB)")
+            return build
+        except (OSError, ValueError, tarfile.TarError) as e:
+            log(f"{slug or 'site'}: no build back from {base}: {e}")
+    return None
+
+
 def repush(env: dict, keep: set[str] | None = None) -> None:
     """The stored builds again, without building, to every static server
     that has none or another (#686): a static pod that restarted comes back
     empty and served 404 on / until the next build finished, minutes later.
     `keep` None: the one site in PUBLISH_DIR. Several people: only the sites
     in `keep` (the active ones), so a removed person's page never comes
-    back. A push that fails is logged; the next look tries again."""
+    back. A site with no build here is first taken back from a pod that
+    serves one (recover). A push that fails is logged; the next look tries
+    again."""
     if not env.get("PUBLISH_PUSH_URL"):
         return
     out = Path(env.get("PUBLISH_DIR", "/data/site"))
     sites = [(out, "")] if keep is None else [(out / s, s) for s in sorted(keep)]
     for folder, slug in sites:
-        if not (folder / "current").is_dir():
+        if not (folder / "current").is_dir() and recover(env, folder, slug) is None:
             continue
         try:
             push(env, (folder / "current").resolve(), slug)

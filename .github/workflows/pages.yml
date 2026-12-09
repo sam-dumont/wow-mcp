@@ -335,6 +335,20 @@ jobs:
           MODEL3D_CACHE_DIR: ${{ github.workspace }}/.cache/pages-model3d
           WOW_DEMO_ENGINES: chromium,webkit
           WOW_TEST_START_LINES: "1"
+      # Pictures of the cards a pull request changes (site/scripts/card_shots.py: the demo character's full view),
+      # for the reviewer: an artifact, never committed. A missing picture fails no build.
+      - name: Card pictures
+        if: ${{ github.event_name == 'pull_request' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: uv run --frozen --extra render --extra mcp --group browser python site/scripts/card_shots.py "$RUNNER_TEMP/card-shots"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ github.event_name == 'pull_request' && !cancelled() }}
+        with:
+          name: card-shots
+          path: ${{ runner.temp }}/card-shots
+          if-no-files-found: warn
+          retention-days: 7
 
   # The site: the manual, the README and the demo the demo job built. It
   # waits for the demo's build, not its checks (deploy does).

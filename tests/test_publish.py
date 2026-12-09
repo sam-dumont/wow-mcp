@@ -758,6 +758,36 @@ def test_push_reaches_every_pod(built, tmp_path, monkeypatch):
         up.server_close()
 
 
+def test_a_restarted_publisher_takes_the_live_build_back_for_a_new_pod(built, tmp_path, monkeypatch):
+    """0.16.0 rollout: publisher and static pods restart together, the
+    publisher's emptyDir holds nothing, and the new static pod sat empty for
+    the first build (903 s) while the old one served. The publisher now takes
+    the live build back from the old pod and gives it to the new one."""
+    env, _, _, cur = built
+    old, up_old = upload_server(tmp_path, "old-pod")
+    new, up_new = upload_server(tmp_path, "new-pod")
+    ports = [up_old.server_address[1], up_new.server_address[1]]
+    real = publish.socket.getaddrinfo
+    monkeypatch.setattr(publish.socket, "getaddrinfo", lambda host, port, *a, **k: (
+        [(2, 1, 6, "", ("127.0.0.1", p)) for p in ports] if host == "wow-site-upload.test." else real(host, port, *a, **k)))
+    env = {**env, "PUBLISH_PUSH_URL": "http://wow-site-upload.test.:8081",
+           "PUBLISH_PUSH_TOKEN_FILE": str(tmp_path / "token")}
+    with redirect_stdout(io.StringIO()):
+        publish.push({**env, "PUBLISH_PUSH_URL": f"http://127.0.0.1:{ports[0]}"}, cur.resolve())
+    assert old.live() == cur.resolve().name and new.live() == ""
+    fresh = tmp_path / "restarted"
+    out = io.StringIO()
+    with redirect_stdout(out):
+        publish.repush({**env, "PUBLISH_DIR": str(fresh)})
+    assert "took " + cur.resolve().name + " back" in out.getvalue()
+    assert new.live() == cur.resolve().name
+    assert sorted(files(tmp_path / "new-pod" / "current")) == sorted(files(cur))
+    assert (fresh / "current").resolve().name == cur.resolve().name and not (fresh / "state.json").exists()
+    for up in (up_old, up_new):
+        up.shutdown()
+        up.server_close()
+
+
 def test_push_keeps_the_name_for_https(monkeypatch):
     monkeypatch.setattr(publish.socket, "getaddrinfo", lambda *a, **k: pytest.fail("resolved an https name"))
     assert publish.push_targets("https://site.example/") == ["https://site.example"]
@@ -1301,7 +1331,7 @@ def share_server(answer: dict):
     return srv
 
 
-def test_zogzog_gets_the_screened_analysis_actions(site):
+def test_zogzog_gets_server_built_cards_and_no_model_text(site):
     env, _, key, cur = site
     zz = opened(key, files(cur / "zogzog"))
     name = json.loads(zz["data/chars.json"])["chars"][0]["char"]
@@ -1314,10 +1344,13 @@ def test_zogzog_gets_the_screened_analysis_actions(site):
           "next_step": "Pick up its quests in Sentinel Hill", "findings": ["k"], "money": SECRET_MONEY}
     answer = {"now": {"available": True, "chars": {name: {
         "available": True, "char": name, "patterns": ["Dungeons paid well."],
-        # A description, a short gist from an older full view, one with a
-        # clock time, one with no next step: none reaches the bundle.
-        "nudges": [go, "Try a dungeon.", {**go, "next_step": "Log in at 21:30 in Westfall"},
-                   {**go, "next_step": ""}], "secret": SECRET_MONEY,
+        # Whatever words the share port sends, the bundle's card is rebuilt from its subjects and level
+        # (review of a763b323: "Leave your present location in Duskwood" passed the wording screen); a card
+        # with nothing allowed to name, or a bare string, doesn't reach it.
+        "nudges": [{**go, "text": "Leave your present location in Duskwood and visit the trainer.",
+                    "subjects": [{"kind": "dungeon", "name": "The Deadmines"}, {"kind": "zone", "name": "Duskwood"}]},
+                   {**go, "subjects": [{"kind": "zone", "name": "Duskwood"}]}, "Try a dungeon."],
+        "secret": SECRET_MONEY,
         "time_budget": [{"level": 10, "online_s": 3600, "zone": "Elwynn"}]}}}}
     srv = share_server(answer)
     try:
@@ -1326,9 +1359,9 @@ def test_zogzog_gets_the_screened_analysis_actions(site):
         assert res["built"] and res["why"] == "analysis changed"
         zz = opened(key, files(cur / "zogzog"))
         got = json.loads(zz[rel])
-        assert "patterns" not in got
-        assert got["nudges"] == [{k: go[k] for k in ("text", "where", "blocked_by", "next_step", "verdict",
-                                                      "at_level")}]
+        assert "patterns" not in got and "Duskwood" not in zz[rel].decode()
+        assert got["nudges"] == [{"text": "Run The Deadmines", "verdict": "now", "at_level": None,
+                                  "subjects": [{"kind": "dungeon", "name": "The Deadmines"}]}]
         assert got["time_budget"] == [{"level": 10, "online_s": 3600, "instance_s": None, "taxi_s": None,
                                        "dead_s": None, "afk_s": None, "planned_s": None}]
         assert SECRET_MONEY not in zz[rel].decode()

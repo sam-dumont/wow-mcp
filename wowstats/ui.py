@@ -73,6 +73,7 @@ from wowstats import (
     itemfacts,
     model3d,
     prebuilt,
+    pricehistory,
     redact,
 )
 from wowstats import gear as gearmod
@@ -532,6 +533,8 @@ class App:
         if self.mcp:
             self.mcp.ctx.prepared = self.read_mcp
         self.prebuilt = prebuilt.Prebuilt(self)
+        # Every item's price history (wowstats.pricehistory): read after a build when a new scan came in.
+        self.price_history = pricehistory.Store()
         if self.analysis_env.get("ANALYSIS_STATE_DIR"):
             # The analysis reads its fact pack from this set (App.facts).
             prebuilt.register(self.analysis_env["ANALYSIS_STATE_DIR"], self.prebuilt)
@@ -1071,7 +1074,39 @@ class App:
             return self.char(name)
         return self.cached(f"api:char:{name}", lambda: {**self.char(name), "sources": self.store.sources(),
                                                         "missing": self.missing(name),
-                                                        "coverage": self.coverage(name)})
+                                                        "coverage": self.coverage(name),
+                                                        "craft_next": self.craft_next(name)})
+
+    def craft_next(self, name: str) -> list[dict] | None:
+        """Per crafting profession, what to craft to the next rank and what it costs: the MCP professions
+        answer's own route (the materials bought or crafted, the bags and bank counted first), the one
+        prepared answer the build stores for the MCP too (App.mcp_answer: worked out here, read back there).
+        None without the MCP's own tools (the server installed without them, or an endpoint that isn't
+        wowstats.mcp's: the character answer never depends on them)."""
+        if not self.mcp_context:
+            return None
+        try:
+            from wowstats.mcp import tools
+        except ImportError:
+            return None
+        if not isinstance(self.mcp_context(), tools.Ctx):
+            return None
+        from wowstats import missing
+
+        got = (self.mcp_answer("professions", missing.norm(name)) or {}).get("answer") or {}
+        out = []
+        for p in got.get("professions") or []:
+            route, gold = p.get("route") or {}, p.get("gold") or {}
+            if not route.get("crafts"):
+                continue
+            out.append({"profession": p["profession"], "skill": p.get("skill"), "to": route.get("to"),
+                        "complete": route.get("complete"),
+                        "crafts": [{k: c[k] for k in ("craft", "count", "skill_from", "skill_to", "known",
+                                                      "materials_copper") if k in c} for c in route["crafts"]],
+                        "total_copper": gold.get("total_copper"), "mats_copper": gold.get("mats_copper"),
+                        "recipes_copper": gold.get("recipes_copper"), "training_copper": gold.get("training_copper"),
+                        "unpriced": gold.get("unpriced"), "line": gold.get("line")})
+        return out
 
     def api_journal(self, name: str) -> dict:
         self._full_only()
@@ -1975,6 +2010,20 @@ def make_handler(root: App, tenancy=None):
                     return self.json(200, app.page().market())
                 if path == "/api/prices":
                     return self.json(200, app.page().prices())
+                if path == "/api/price-history" and full:
+                    # From the store the builder keeps (wowstats.pricehistory), never read on the request.
+                    ph = app.price_history
+                    if qs.get("q"):
+                        return self.json(200, {"items": ph.search(qs["q"][0])})
+                    try:
+                        got = ph.history(qs.get("item", [""])[0])
+                    except ValueError:
+                        return self.json(400, {"error": "item must be an item key (an item id)"})
+                    if got is None:
+                        return self.json(200, {"item_key": qs.get("item", [""])[0], "houses": [],
+                                               "note": "not in the scans read so far" if ph.mark else
+                                               "the price history is still being read: try again in a minute"})
+                    return self.json(200, got)
                 if path == "/api/logsql":
                     try:
                         rows = app.views.logsql(qs.get("q", [""])[0])

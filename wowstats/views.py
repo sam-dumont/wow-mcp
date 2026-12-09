@@ -33,6 +33,7 @@ from wowstats import (
     leveltime,
     missing,
     names,
+    pricehistory,
     profcaps,
     quests,
     riding,
@@ -594,7 +595,8 @@ class Views:
         hold: dict = {}
         tok = _BUILD.set(hold)
         try:
-            yield
+            with gearmod.source_memo():
+                yield
         finally:
             _BUILD.reset(tok)
             for views, mine in hold.items():
@@ -718,7 +720,7 @@ class Views:
             gear["professions"] = profcaps.fill(gear["professions"], skills)
             from wowstats import crafting
 
-            crafting.describe_professions(gear, jlist(sheet.get("recipes")), skills)
+            crafting.describe_professions(gear, jlist(sheet.get("recipes")), skills, side=sheet.get("faction"))
             try:  # vm-wow down or absent: the item level computed, the silhouette
                 arm = self.store.character_armory(char)
             except Exception:  # noqa: BLE001
@@ -761,6 +763,8 @@ class Views:
             "levels": levels,
             "route_pace": pace or None,
             "gold_activity": layer["gold_activity"],
+            # Where the money comes from and goes, by source (ForeverDB_Helper's ledger): pages.gold_ledger.
+            "gold_ledger": layer.get("gold_ledger"),
             # Where each level's time went (wowstats.leveltime): the climb's slow levels explained.
             "time_use": leveltime.time_use(pages.asker(char, res["layer"]), levels) if res.get("layer") is not None
             else None,
@@ -1255,6 +1259,25 @@ class Views:
         cf = self.char_filter(char)
         return self._minute(self._done, char, lambda: quests.history(lambda q: self.vl(f"{st} {q}"),
                                                                      f'feed:="wow-recorder" {cf}', cf))
+
+    def writ_turnins(self, char: str) -> dict[int, float]:
+        """Craftsman's Writ quest id -> the Recorder's last hand-in (unix s): since 2026-12-08 a writ handed in
+        is gone for good, one done before may be available again (wowstats.favor.writs_done)."""
+        from wowstats import favor
+        from wowstats.stores import parse_t
+
+        ids = sorted(favor.writ_quest_ids())
+        if not ids:
+            return {}
+        q = (f'{self.stream} feed:="wow-recorder" {self.char_filter(char)} kind:=turnin '
+             f'quest_id:in({", ".join(map(str, ids))}) | stats by (quest_id) max(_time) as t')
+        out = {}
+        for r in self.vl(q):
+            try:
+                out[int(float(r["quest_id"]))] = parse_t(r.get("t")).timestamp()
+            except (KeyError, TypeError, ValueError):
+                continue
+        return out
 
     def gear(self, char: str, spec: str | None = None, mode: str | None = None, pvp: bool | None = None) -> dict:
         """Gear advice (wowstats.gear): per slot what is worn, the best item
@@ -2319,6 +2342,7 @@ def build_prices(rows: list[dict]) -> dict:
             pt["available"] = max((v for v in (pt["available"], opt_num(r.get("av"))) if v is not None), default=None)
     out = []
     for it in items.values():
+        it["name"] = it["name"] or pricehistory.catalog_name(it["item_key"], it["item_id"])
         it["series"].sort(key=lambda p: p["day"])
         last = it["series"][-1]
         prev = it["series"][-2] if len(it["series"]) > 1 else None

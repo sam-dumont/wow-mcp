@@ -11,7 +11,8 @@ Sources: `recorder` (Polestar's Recorder: sessions, zones, deaths, loot),
 `polestar` (the level splits and logout sheets), `gear` (the worn items
 of Altoholic, ForeverDB or Syndicator, and the bags: two kinds of wowstats.missing's list), `quests`
 (Altoholic, or Questie's list when there: quests done before installing),
-`prices` (Auctionator, the account's), `battlenet` (the exporter's read) and
+`prices` (Auctionator, the account's; `scan_day` too, its newest scan's
+day, since a scan's time is that day's local midnight), `battlenet` (the exporter's read) and
 `combatlog` (the game's own combat log, optional and off by default: the
 fights, so damage, dps and the combat log's kill speed; see combatlog()) and
 `foreverdb` (the ForeverDB addon's own kill and drop counts, optional; see
@@ -201,6 +202,16 @@ def build(snap: dict, char: str, gaps: list[dict] | None = None, bnet: dict | st
             continue
         at = _newest(acct if here[0].get("scope") == "account" else mine, [s for k in here for s in k["signals"]])
         out[src] = entry("partial", at, fix=gone[lacking[0]["id"]]["fix"]) if lacking else entry("complete", at)
+    pr = out.get("prices")
+    if pr and pr.get("as_of"):
+        # A price is a scan day's (shipper extract_auctionator): its _time is
+        # that day's local midnight, so as_of reads a day old an hour after
+        # tonight's scan (2026-12-08: as_of 2026-12-07T23:00:00Z for the
+        # 8th's scan). scan_day names the day itself (any UTC-12..+12 midnight
+        # plus 12 h lands on it).
+        t = _ts(pr["as_of"])
+        if t is not None:
+            pr["scan_day"] = datetime.fromtimestamp(t + 12 * 3600, tz=UTC).strftime("%Y-%m-%d")
     rec = out.get("recorder")
     if rec and rec["state"] == "complete":
         # The gaps are the past (finished levels only): nothing to do about

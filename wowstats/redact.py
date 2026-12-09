@@ -565,10 +565,10 @@ ZOGZOG: dict[str, dict] = {
              "groups": [{**_keys("kind", "name", "level", "t", "notable"), "items": [LOOT_ITEM]}]},
     "model3d": PUBLIC["model3d"],
     "items": PUBLIC["items"],
-    # The play analysis: the nudges the pipeline screened (wowstats.analysis
-    # .verify.shareable_action: actions with where, what blocks them and the
-    # next step; no player, time, date or where the character is
-    # now) and the time per level. Pattern lines describe: never here.
+    # The play analysis: the nudges as cards the server builds from
+    # structured fields (verify.shared_card: quests, items, dungeons, the
+    # level), and the time per level. No text a model wrote: a wording
+    # screen can't keep where the character is now out of free text.
     # The talent history as the full view tells it (views.talent_history):
     # the stored sources and Battle.net's readings of the last 3 weeks, read
     # from vm-wow when the bundle is built, each change with its source.
@@ -587,7 +587,7 @@ ZOGZOG: dict[str, dict] = {
                 "disagree": [{**_keys("kind", "what", "behind"), "values": [_keys("source", "value")]}],
                 "not_recorded": [None]},
     "analysis": {**_keys("available", "char"),
-                 "nudges": [_keys("text", "where", "blocked_by", "next_step", "verdict", "at_level")],
+                 "nudges": [{**_keys("text", "verdict", "at_level"), "subjects": [_keys("kind", "name")]}],
                  "time_budget": [_keys("level", "online_s", "instance_s", "taxi_s", "dead_s", "afk_s", "planned_s")]},
     "market": {**_keys("configured", "reason", "generated_at"),
                "token": {**_keys("label", "gold", "change_7d", "at"), "series": [[None]]},

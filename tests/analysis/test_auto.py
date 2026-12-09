@@ -73,7 +73,9 @@ class SimpleLab:
     def env(self, who: str = "a", **extra) -> dict:
         return {"ANALYSIS_STATE_DIR": str(self.root / who), "WOW_STATE_DIR": str(self.root),
                 "KB_GAME_TABLES": "off", "VL_URL": "http://unused", "VL_ACCOUNT_ID": self.acct(who),
-                "ANALYSIS_API_KEY_FILE": self.key, "ANALYSIS_MONTHLY_BUDGET": "50", **extra}
+                "ANALYSIS_API_KEY_FILE": self.key, "ANALYSIS_MONTHLY_BUDGET": "50",
+                # The test endpoints are fakes: no cap needed (an unpriced endpoint must say so, Config.why_off).
+                "ANALYSIS_MONTHLY_TOKENS": "unlimited", **extra}
 
     def ctx(self, env: dict) -> tools.Ctx:
         return tools.Ctx(store=FakeStore(env["VL_ACCOUNT_ID"]), default_char=CHAR, env=env)
@@ -726,11 +728,19 @@ def test_money_is_counted_from_usage(lab):
     assert b["tokens"] == sum(USAGE.values()) * r["calls"] and b["cost_known"]
 
 
-def test_openai_without_prices_counts_tokens_only(lab):
-    e = lab.env("o", ANALYSIS_PROVIDER="openai", ANALYSIS_MODEL="m", ANALYSIS_MONTHLY_BUDGET="0")
+def test_openai_without_prices_needs_a_token_cap_or_says_unlimited(lab):
+    """Review of a763b323: a paid endpoint with no prices and no token cap had no monthly cap at all. Now it
+    stays off and says what to set; a free local server says so on purpose (ANALYSIS_MONTHLY_TOKENS=unlimited)."""
+    bare = lab.env("n", ANALYSIS_PROVIDER="openai", ANALYSIS_MODEL="m", ANALYSIS_MONTHLY_BUDGET="0",
+                   ANALYSIS_MONTHLY_TOKENS="")
+    why = auto.Config.from_env(bare).why_off()
+    assert "needs a monthly cap" in why and "ANALYSIS_MONTHLY_TOKENS=unlimited" in why
+    assert not auto.Config.from_env({**bare, "ANALYSIS_MONTHLY_TOKENS": "unlimited"}).why_off()
+    e = lab.env("o", ANALYSIS_PROVIDER="openai", ANALYSIS_MODEL="m", ANALYSIS_MONTHLY_BUDGET="0",
+                ANALYSIS_MONTHLY_TOKENS="10000000")
     s = service(e, FakeOpenAI(Script()))
     r = s.run_job(e, lab.ctx(e))["runs"][0]
-    # No prices: no money cap (a 0 budget would refuse everything), the cost unknown.
+    # No prices: the token cap holds it (a 0 money budget would refuse everything), the cost unknown.
     assert r["status"] == "done" and r["usd"] is None
     b = auto.budget(e, s.spend)
     assert b["spent"] is None and b["left"] is None and not b["cost_known"] and b["tokens"] > 0

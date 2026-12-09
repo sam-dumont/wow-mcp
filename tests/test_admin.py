@@ -313,7 +313,8 @@ def analysis_on(env, tmp_path, monkeypatch):  # noqa: F811
     key.write_text("not-a-real-key\n")
     monkeypatch.setattr(auto, "sdk_installed", lambda module: True)
     e = {**env, "ANALYSIS_PROVIDER": "openai", "ANALYSIS_MODEL": "gpt-test", "ANALYSIS_API_KEY_FILE": str(key),
-         "ANALYSIS_STALE_PLAYED_HOURS": "15", "ANALYSIS_MONTHLY_BUDGET": "100"}
+         "ANALYSIS_STALE_PLAYED_HOURS": "15", "ANALYSIS_MONTHLY_BUDGET": "100",
+         "ANALYSIS_MONTHLY_TOKENS": "50000000"}
     svc = auto.Service(e, client=object())
     assert svc.cfg.on, svc.cfg.why_off()
     monkeypatch.setattr(auto, "_SERVICE", svc)

@@ -739,3 +739,28 @@ def test_the_door_level_is_foreverdbs_not_the_group_finders():
     assert vsguide.levels(zf)["text"].startswith("door from 39 (ForeverDB), Group Finder from 44")
     assert (vsguide.door(rfc), vsguide.levels(rfc)["door"]) == (10, 10)
     assert vsguide.door(a["16919"]) is None  # The Hall of Thanes: no source gives one
+
+
+def test_a_loop_for_gold_is_weighed_against_income_not_the_net_after_spending():
+    """External review of a763b323: the loop's loot (income) was set against the purse's NET change, clamped at
+    0, so a character earning 5g/h who spent more than that saw a 1 copper/hour loop as "twice your gold"."""
+    gr = {"copper_per_hour": -10000, "window": "recent",
+          "recent": {"net_copper_per_hour": -10000, "income_copper_per_hour": 50000}}
+    mount = {"behind": True, "gold_rate": gr}
+    trip = {"measured": True, "inside_s": 3600, "sale_copper": 1}
+    v = V.judge({"level": 30, "gear_score": 100}, "now", 20, [], [], _gain(None, quests=[], xp_quests=0,
+                                                                         handins=[]), None, mount, trip)
+    assert v[0] != "worth a loop for gold" and "gold" not in v[3]
+    trip["sale_copper"] = 2 * 50000 + 1  # more than twice the income an hour: a loop for gold
+    v = V.judge({"level": 30, "gear_score": 100}, "now", 20, [], [], _gain(None, quests=[], xp_quests=0,
+                                                                         handins=[]), None, mount, trip)
+    assert v[0] == "worth a loop for gold"
+
+
+def test_an_auctionable_drop_counts_once_at_its_better_sale():
+    """A drop the house buys is worth its auction price less the house's cut, or its vendor price, whichever is
+    more: never both (review of a763b323: vendor 100c + auction 1000c read as 1100c)."""
+    cards = {7: {"sell": 100, "q": 2, "b": "Binds when equipped"}, 8: {"sell": 30, "q": 1}}
+    got = facts.run_loot({"loot_inside": [(7, 1), (8, 2)]}, cards.get, {7: {"copper": 1000}})
+    assert got["sale_copper"] == 950 + 60 and got["sale_ah_copper"] == 950
+    assert got["vendor_copper"] == 160

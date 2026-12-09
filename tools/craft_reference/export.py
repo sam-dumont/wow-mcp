@@ -320,10 +320,22 @@ def client(build: str) -> dict:
             if i((sparse.get(k) or {}).get("SellPrice"))}
     # VendorStackCount: how many one vendor price buys (Codex prices are per stack); popped by main.
     stack = {i(k): i(r.get("VendorStackCount")) for k, r in sparse.items() if i(r.get("VendorStackCount")) > 1}
+    # BuyPrice over VendorStackCount: one unit's vendor price at this build, which reprices the vendor goods
+    # and patterns the guides and the Codex name (their copper is the Codex's, taken at Polestar's build):
+    # 1.60.1.71346 cut six rep-recipe reagents' BuyPrice 10g -> 2g (2026-12-09). Popped by main.
+    buy = {i(k): round(i(r["BuyPrice"]) / max(1, i(r.get("VendorStackCount")))) for k, r in sparse.items()
+           if i(r.get("BuyPrice")) > 0}
     return {"recipes": dict(sorted(recipes.items(), key=lambda kv: int(kv[0]))),
             "patterns": dict(sorted(teaches.items(), key=lambda kv: int(kv[0]))),
             "pattern_gates": dict(sorted(gates.items(), key=lambda kv: int(kv[0]))), "bop": bop, "sell": sell,
-            "tools": tools, "_stack": stack}
+            "tools": tools, "_stack": stack, "_buy": buy}
+
+
+def reprice(vendor: dict, patterns: dict, buy: dict[int, int]) -> tuple[dict, dict]:
+    """The vendor goods and patterns at the client build's own price (client()'s `_buy`), where it has one."""
+    goods = {k: buy.get(int(k), v) for k, v in vendor.items()}
+    pats = {k: {**v, "copper": buy[int(k)]} if int(k) in buy and "copper" in v else v for k, v in patterns.items()}
+    return goods, pats
 
 
 def check(path: Path) -> list[str]:
@@ -375,12 +387,19 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--notes", type=Path, help="tools/polestar_notes.py's pinned guides: the note tables' "
                                                "fallback, where the release's guides carry none")
     ap.add_argument("--client-only", action="store_true",
-                    help="refresh only the client tables of the committed file, at its own build (no Polestar)")
+                    help="refresh only the client tables of the committed file and reprice its vendor goods, at "
+                         "its own build or --build's (no Polestar)")
     a = ap.parse_args(argv)
     if a.client_only:
         doc = json.loads(a.out.read_text(encoding="utf-8"))
+        if a.build:
+            doc["source"]["client_tables"]["build"] = a.build
         tables = client(doc["source"]["client_tables"]["build"])
         tables.pop("_stack")
+        buy = tables.pop("_buy")
+        if "vendor" in doc or "pattern_vendor" in doc:
+            doc["vendor"], doc["pattern_vendor"] = reprice(doc.get("vendor") or {}, doc.get("pattern_vendor") or {},
+                                                           buy)
         # The full build writes the client tables last, in client()'s order: a new table appended by
         # doc.update() landed after "tools" and failed the daily rebuild's --check (#588).
         doc = {k: v for k, v in doc.items() if k not in tables} | tables
@@ -412,6 +431,7 @@ def main(argv: list[str]) -> int:
             teachers[k] = sorted(set(teachers.get(k, [])) | set(v))
     tables = client(build)
     stack = tables.pop("_stack")
+    buy = tables.pop("_buy")
     # The chain for the note tables: the release's own notes, then its Codex (patterns and vendor goods),
     # then the pinned notes (tools/polestar_notes.py).
     codex_src = None
@@ -448,6 +468,7 @@ def main(argv: list[str]) -> int:
                 learn[k] = {**{f: v for f, v in learn[k].items() if f != "copper"}, "source": PN.LABEL}
             for k in took["pattern_vendor"]:
                 patterns[k] = {**patterns[k], "source": PN.LABEL}
+    vendor, patterns = reprice(vendor, patterns, buy)
     doc = {
         "schema": 1,
         "source": {

@@ -1278,8 +1278,27 @@ def _price_matches(matches: set[str], index: list, house: dict, read) -> list:
     return [row for row in rows if _price_key(row) in matches]
 
 
-def _price_items(rows: list) -> list[dict]:
-    """One answer row per item over its day rows."""
+def _price_days(rows: list) -> dict:
+    """item id -> its scan days, oldest first: [{day, low, high, listed}] (the house's day rows)."""
+    by: dict = {}
+    for r in rows:
+        day, lo = r.get("scan_day"), opt_num(r.get("price_copper"))
+        if not day or lo is None:
+            continue
+        d = by.setdefault(opt_num(r.get("item_id")), {}).setdefault(day, {"day": day, "low_copper": lo,
+                                                                         "high_copper": None, "listed": None})
+        d["low_copper"] = min(d["low_copper"], lo)
+        for f, k in (("high_copper", "price_high_copper"), ("listed", "available")):
+            v = opt_num(r.get(k))
+            if v is not None:
+                d[f] = v if d[f] is None else max(d[f], v)
+    return {i: [{**d, "low": gold(d["low_copper"]), "high": gold(d["high_copper"]) if d["high_copper"] else None}
+                for _, d in sorted(days.items())] for i, days in by.items()}
+
+
+def _price_items(rows: list, history: bool = False) -> list[dict]:
+    """One answer row per item over its day rows; `history`: every scan day too (`days`)."""
+    days = _price_days(rows) if history else {}
     out = []
     scans = [{**r, "_time": r.get("t")} for r in rows]
     for key, d in storemodels.prices(scans, calendar_day=True).items():
@@ -1289,6 +1308,7 @@ def _price_items(rows: list) -> list[dict]:
                     "latest_high": gold(hi), "latest_day": d["price_latest_day"],
                     "min": gold(d["price_min_copper"]), "max": gold(d["price_max_copper"]),
                     "scan_days": d["price_scan_days"],
+                    **({"days": days.get(opt_num(d["item_id"])) or []} if history else {}),
                     # NULL with one scan day (the metric's min_evidence), as it was.
                     "change_vs_first": gold(d["price_change_copper"]) if d["price_change_copper"] is not None
                     else None})
@@ -1300,9 +1320,13 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
     day, re-sent with a higher `rev` while the day's numbers move): the
     player's own, or on a shared install anyone's scans of the character's
     ruleset and faction (wowstats.ahshared). Nothing from Blizzard's API."""
-    start, end = time_range(args, 30)
     want = (args.get("item") or "").strip().lower()
     wanted = args.get("items")
+    history = bool(args.get("history"))
+    if history and not (want or wanted):
+        raise ToolError("history needs item or items: one item's every scan day, not the whole house's.")
+    # An item's history: every scan day since the first, unless since says otherwise.
+    start, end = time_range(args, None if history else 30)
     if wanted is not None:
         if want:
             raise ToolError("Give item (a search) or items (exact names or ids), not both.")
@@ -1332,8 +1356,10 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
 
     own, loc = ctx.store.events, ahshared.location(ctx.environ())
     agg = ("min(price_copper) as price_copper, max(price_high_copper) as price_high_copper, "
-           "max(item_name) as item_name, max(item_id) as item_id, max(_time) as t")
-    ops = {"price_copper": "min", "price_high_copper": "max", "item_name": "max", "item_id": "max", "t": "maxtime"}
+           "max(item_name) as item_name, max(item_id) as item_id, max(_time) as t"
+           + (", max(available) as available" if history else ""))
+    ops = {"price_copper": "min", "price_high_copper": "max", "item_name": "max", "item_id": "max", "t": "maxtime",
+           **({"available": "max"} if history else {})}
     flight = (getattr(own, "vl_url", id(own)), getattr(own, "account_id", None), loc,
               start.replace(second=0, microsecond=0) if start else None, end)
     missing = None
@@ -1349,7 +1375,7 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
         else:
             keys = _price_search(want, rows)
         out = _price_items(_price_matches(keys, rows, house, lambda where: ahshared.scans(
-            own, loc, agg, ops, start, end, where=where)))
+            own, loc, agg, ops, start, end, where=where)), history)
         has_scans = bool(rows)
     else:
         # The whole house: read and summarized once for every call of the
@@ -1379,7 +1405,9 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
     return {"char": char, **page_info(offset, len(page), len(out) if has_scans else None),
             "items": page, "note": note, "sort": order, "house": house or None,
             **({"not_found": missing} if wanted else {}),
-            "prices": "lowest minimum buyout seen that day, per unit"}
+            "prices": "lowest minimum buyout seen that day, per unit",
+            **({"days_are": "each scan day's lowest (low) and highest (high) minimum buyout and the most listed "
+                            "(listed); Auctionator keeps no median"} if history else {})}
 
 
 def t_market(ctx: Ctx, args: dict) -> dict:
@@ -2446,7 +2474,7 @@ TOOLS: tuple[Tool, ...] = (
          "expensive matches, sort the whole search by price. Follow next_offset to inspect further variants. "
          "`item` searches: every word must appear, a one-letter word at the start of a word (\"Writ: R\": "
          "the writs for an R item). `items` prices a list of exact names or ids in one call, one row "
-         "per item, `not_found` for the rest.",
+         "per item, `not_found` for the rest. `history` adds each item's every scan day (`days`).",
          schema({"char": CHAR, "ruleset": {"type": "string", "description": "Auction ruleset for an explicit house."},
                  "faction": {"type": "string", "enum": ["Alliance", "Horde", "Neutral", "Unknown"],
                              "description": "Auction house on the selected ruleset."},
@@ -2455,6 +2483,8 @@ TOOLS: tuple[Tool, ...] = (
                            "description": "Exact item names or ids to price in one call (instead of item)."},
                  "sort": {"type": "string", "enum": ["name", "highest_price", "lowest_price"],
                           "description": "Order all matches by name or latest unit buyout before paging."},
+                 "history": {"type": "boolean", "description": "With item or items: each item's every scan day "
+                             "(`days`: low, high, listed), since the first scan unless `since` is given."},
                  "since": SINCE, "until": UNTIL,
                  "limit": {**lim(20, 100), "description": "Rows per page. Default 100 with an item filter, every "
                                                    "listed item with items, else 20."},

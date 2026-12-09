@@ -323,6 +323,114 @@ def buy_first(who, limit: int = 5) -> dict | None:
             **({} if gpf else {"why": "no crate has both a Favor value and a price at your house"})}
 
 
+def writ_ranks() -> dict[str, int]:
+    """Reputation per writ by rank, the rule in force (rep_per_writ)."""
+    return {k: v for k, v in (_rule("rep_per_writ").get("by_rank") or {}).items() if v}
+
+
+def writ_rank_of(old_rep) -> str | None:
+    """The rank a writ's reputation from before a change names (Polestar's guide gives 75: Journeyman then)."""
+    for h in _rule("rep_per_writ").get("history") or []:
+        for rank, rep in (h.get("by_rank") or {}).items():
+            if rep and old_rep == rep:
+                return rank
+    return None
+
+
+def writ_once() -> bool:
+    return bool(_rule("rep_per_writ").get("once"))
+
+
+def writ_once_since() -> str:
+    return _rule("rep_per_writ").get("since") or "the last change"
+
+
+def writ_rule_words() -> str:
+    """How often a writ can be done, as the rule in force says, with its date."""
+    r = _rule("rep_per_writ")
+    if r.get("once"):
+        return f"each writ once (one-time quests since {r.get('since') or 'the last change'})"
+    return f"each writ once every {r.get('repeat_hours')} hours, different writs the same day"
+
+
+def writs_done(who) -> tuple[set[int] | None, set[int]]:
+    """(the writ quests handed in since the one-time rule's date, by the Recorder's hand-in times: gone for
+    good; the ones done otherwise, before that date or with no dated hand-in: they may be available again).
+    None first when the quest data wasn't read. Before the rule (or with `once` off) nothing is gone."""
+    from datetime import UTC, datetime
+
+    done = getattr(who, "quests_done", None)
+    if done is None:
+        return None, set()
+    ids = writ_quest_ids() & {int(q) for q in done}
+    r = _rule("rep_per_writ")
+    if not r.get("once"):
+        return set(), set()
+    since = datetime.fromisoformat(r.get("since") or "1970-01-01").replace(tzinfo=UTC).timestamp()
+    turnins = getattr(who, "writ_turnins", None) or {}
+    gone = {q for q in ids if (turnins.get(q) or turnins.get(str(q)) or 0) >= since}
+    return gone, ids - gone
+
+
+def writ_quest_ids() -> set[int]:
+    return {int(q) for q in ((_forever().get("writs")) or {})}
+
+
+def _forever() -> dict:
+    from wowstats import forever
+
+    return forever.data() or {}
+
+
+def writ_chain(who) -> list[dict]:
+    """The one-time quests that pay most for a camp's standing since 2026-12-08 (favor-rules.json youre_hired,
+    special_deliveries), with where the character stands on them from its own quest data: Shipping Label done
+    (the first one's condition, by its quest ids), writs completed (one-time quests: each completed writ quest
+    counts toward Special Deliveries). The two quests aren't in forever-db yet, so whether one was taken or
+    handed in is said unknown, never guessed. [] without the rules."""
+    hired, special = _rule("youre_hired"), _rule("special_deliveries")
+    if not hired.get("rep") and not special.get("rep"):
+        return []
+    done = getattr(who, "quests_done", None)
+    label = None if done is None else any(int(q) in done for q in hired.get("needs_quests") or ())
+    gone, _maybe = writs_done(who)
+    writs_done_n = None if gone is None else len(gone)
+    out = []
+    if hired.get("rep"):
+        status = ("quest data not read" if label is None else
+                  f"needs {hired.get('needs_name')} first" if not label else
+                  "open to you; whether you took or handed it in isn't in our quest data yet")
+        out.append({"quest": hired["quest"], "rep": hired["rep"], "favor": hired.get("favor"),
+                    "asks": f"{hired['asks']['stocked_crates']} more stocked Waylaid Crates",
+                    "reward": hired.get("reward"), "givers": hired.get("givers"),
+                    "needs": hired.get("needs_name"), "needs_done": label, "status": status,
+                    "qualifies": bool(label), "since": hired.get("since"), **_cite(hired)})
+    if special.get("rep"):
+        n = special["asks"]["writs"]
+        out.append({"quest": special["quest"], "rep": special["rep"], "favor": special.get("favor"),
+                    "asks": f"{n} Craftsman's Writs", "reward": special.get("reward"),
+                    "needs": special.get("needs_name"),
+                    "writs_done": writs_done_n, "writs_counted_since": special.get("retroactive_since"),
+                    "status": ("quest data not read" if writs_done_n is None else
+                               f"{min(writs_done_n, n)} of {n} writs done since {special.get('retroactive_since')}"
+                               f"; after {special.get('needs_name')}"),
+                    "qualifies": bool(label), "since": special.get("since"), **_cite(special)})
+    return out
+
+
+def chain_rep(chain: list[dict]) -> int:
+    """The reputation the quests the character qualifies for still give (both once)."""
+    return sum(q["rep"] for q in chain if q.get("qualifies"))
+
+
+def chain_words(chain: list[dict]) -> str | None:
+    """The chain first, in words: what each pays, asks, and where the character stands."""
+    if not chain:
+        return None
+    return "; then ".join(f"{q['quest']} (+{q['rep']:,} rep, +{q['favor']} Favor, once: {q['asks']}; {q['status']})"
+                          for q in chain)
+
+
 def rep_ways(who, faction_id: int) -> list[dict]:
     """Every way up a camp's reputation the rules and data give, with its reputation, gold and time: the
     character's own measurement first, then the first crate, the writs, the receipt, the dungeon drops."""
@@ -339,9 +447,14 @@ def rep_ways(who, faction_id: int) -> list[dict]:
         ways.append({"way": "first Waylaid Crate (once)", "rep": first["rep"], "favor": first.get("favor"),
                      "crate": best, "gold_copper": (best or {}).get("fill", {}).get("buy_copper") if best else None,
                      **_cite(first)})
+    for q in writ_chain(who):
+        ways.append({"way": f"{q['quest']} (once)", "rep": q["rep"], "favor": q.get("favor"), "asks": q["asks"],
+                     "status": q["status"], "qualifies": q["qualifies"], "checked": q.get("checked"),
+                     "sources": q.get("sources")})
     for rank, rep in (writ.get("by_rank") or {}).items():
-        ways.append({"way": f"{rank} Craftsman's Writ", "rep": rep, "repeat_hours": writ.get("repeat_hours"),
-                     "daily_cap": writ.get("daily_cap"),
+        ways.append({"way": f"{rank} Craftsman's Writ", "rep": rep, "once": bool(writ.get("once")),
+                     "repeat_hours": writ.get("repeat_hours"), "daily_cap": writ.get("daily_cap"),
+                     "min_level": (writ.get("min_level") or {}).get(rank),
                      "gold_copper": None, "gold_why": "the writ's crafted item: varies by writ", **_cite(writ)})
     if receipt.get("rep"):
         ways.append({"way": "Forged Delivery Receipt on an empty crate", "rep": receipt["rep"],
@@ -389,11 +502,14 @@ def path(who, faction_id: int, chk: dict) -> dict:
             plan.append(f"your first Waylaid Crate once for {first['rep']:,} rep, if not handed in yet "
                         f"({c.get('name') or 'any crate'}: {how})")
             left = max(0, left - first["rep"])
+        for q in (w for w in ways if w["way"].endswith("(once)") and w.get("qualifies")):
+            plan.append(f"{q['way']} for {q['rep']:,} rep and {q['favor']} Favor ({q['asks']})")
+            left = max(0, left - q["rep"])
         writs = sorted((w for w in ways if w["way"].endswith("Craftsman's Writ")), key=lambda w: -w["rep"])
         if left and writs:
-            plan.append(f"{'then ' if first else ''}{left:,} rep from Craftsman's Writs: " + " or ".join(
+            plan.append(f"then {left:,} rep from Craftsman's Writs: " + " or ".join(
                 f"{math.ceil(left / w['rep'])} {w['way'].split()[0]} ({w['rep']})" for w in writs)
-                + ", each writ every 12 hours, different writs the same day")
+                + f", {writ_rule_words()}")
         head = (f"{target} from 0 reputation ({togo:,} rep; your standing isn't recorded, so counted from the "
                 f"start of Neutral)" if from_zero else f"{target or 'next standing'} ({togo:,} rep to go)")
         steps.append(f"{head}: " + "; ".join(plan))

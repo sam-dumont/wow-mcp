@@ -66,6 +66,7 @@ FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", 
           "favor_plan", "steps", "gold_only", "free_route", "buy", "writs",
           # writs in one call, trainers with their reach (#708): professions
           "held_writs", "cheapest_set", "order", "travel", "one_continent_set", "extra_gold", "rep_range",
+          "quest_chain", "status", "writs_done", "may_be_again",
           "train_next", "say", "hard", "why", "reach", "continent", "x", "y"}
 
 

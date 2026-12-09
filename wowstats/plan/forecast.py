@@ -15,9 +15,23 @@ LEGS = ("pickup_s", "travel_to_s", "inside_s", "travel_back_s", "handin_s")
 
 def _prediction(dungeon: dict) -> dict:
     g = dungeon["gain"]
+    # The time offered holds an assumed wait to find a group (dungeongain lfg_s); no record times one, so the
+    # check sets the trip without it against the trip observed (timing_error), the wait said apart.
+    wait = ((g["trip"].get("lfg_s") or {}).get("value") or 0) if g.get("run_s") else 0
     return {"dungeon": dungeon["name"], "basis": g["basis"], "time_s": g["run_s"],
             "xp": None if g.get("unknown_handin_xp") else g["xp"], "priority": dungeon.get("priority"),
-            "legs": {k: g["trip"][k] for k in LEGS}}
+            "legs": {k: g["trip"][k] for k in LEGS}, "group_wait_s": round(wait)}
+
+
+def timing_error(forecast: dict, actual: dict) -> float:
+    """The observed trip's online time less the forecast's without its group wait (assumed, never observed:
+    the observed trip has no group-forming phase). A forecast saved before the wait was kept apart: the wait
+    is what its time holds beyond its legs, when every leg is known."""
+    wait = forecast.get("group_wait_s")
+    if wait is None:
+        legs = [(v or {}).get("value") for v in (forecast.get("legs") or {}).values()]
+        wait = max(0, forecast["time_s"] - sum(legs)) if legs and None not in legs else 0
+    return actual["time_s"] - (forecast["time_s"] - wait)
 
 
 def decision(inp: dict, dungeon: dict, goal: str | None, kind: str, alternatives=()) -> dict:
@@ -182,9 +196,9 @@ def _compare(plan: dict, forecast: dict, kept: list, observations: list[dict], r
     if missing:
         row.update(status="incomplete", missing=missing)
         if all(reason in ("observed XP", "forecast XP") for reason in missing):
-            row["error_s"] = actual["time_s"] - forecast["time_s"]
+            row["error_s"] = timing_error(forecast, actual)
         return row
-    return {**row, "status": "matched", "error_s": actual["time_s"] - forecast["time_s"],
+    return {**row, "status": "matched", "error_s": timing_error(forecast, actual),
             "error_xp": actual["xp"] - forecast["xp"]}
 
 
@@ -268,6 +282,8 @@ def report(plans: list[dict], trips: list[dict], progress: list[dict]) -> dict:
             "mean_absolute_" + k: round(statistics.mean(abs(r[k]) for r in rows), 1) if rows else None
             for k in ("error_s", "error_xp")}}
     return {"by_basis": by_basis, "timing": timing, "xp_order": _rankings(rank_samples),
+            "group_wait": "a forecast's time holds an assumed wait to find a group (its group_wait_s); no record "
+                          "times one, so each timing error leaves it out",
             "counts": {s: sum(r["status"] == s for r in reviews)
             for s in ("pending", "abandoned", "incomplete", "ambiguous", "matched")}, "reviews": reviews}
 
@@ -279,7 +295,8 @@ def summary(report: dict) -> dict:
         f = r["forecast"]
         candidates = r["observations"]
         reviews.append({k: r[k] for k in ("made_t", "status", "missing", "error_xp", "error_s") if k in r} | {
-            "forecast": {k: f[k] for k in ("dungeon", "objective", "basis", "kind", "personal_runs", "time_s", "xp")},
+            "forecast": {k: f[k] for k in ("dungeon", "objective", "basis", "kind", "personal_runs", "time_s", "xp",
+                                           "group_wait_s") if k in f},
             "candidates": len(candidates),
             "observations": [{k: o[k] for k in ("dungeon", "entry_t", "exit_t", "time_s", "xp")}
                              for o in candidates[:2]]})
