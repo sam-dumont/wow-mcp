@@ -79,6 +79,8 @@ def test_held_crates_fill_only_what_is_needed_then_the_house_within_its_listings
     # 60 Favor: the first crate's 50 (Wool, held), then one Journeyman Textiles crate (10) of the many held.
     assert p["first_crate"]["fill"]["held"] and p["held_crates"][0]["count"] == 1
     assert p["routes"]["gold"]["copper"] == 0 and p["routes"]["free"]["gather_favor"] == 0
+    # The held crates' count never stands in for the Favor held (unrecorded here: the page says "60 to earn").
+    assert p["favor_held"] is None and "isn't recorded" in p["favor_held_why"]
     # The same Wool without the empty crates: each fill takes one bought at the house's price (80c here).
     p = favorplan.plan(UPS[:1], who(held={"bags": {WOOL: 1000}, "bank": {}}, ids={WOOL}, prices=CRATE_PRICES))
     # The first crate's 80c and the Journeyman Textiles crate's 80c.

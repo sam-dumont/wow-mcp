@@ -454,9 +454,10 @@ def plan(upgrades: list[dict], who: crafting.Who) -> dict | None:
             break
         each = h["favor"] // h["count"]
         k = min(h["count"], math.ceil(left / each))
-        own = min(h["crates_held"], k)
-        held_used.append({**h, "count": k, "favor": k * each, "crates_held": own, "crates_to_buy": k - own,
-                          "crate_copper": _boxes(k - own, h["crate_each"])})
+        # Not `own`: that is the Favor held, read again below (2026-12-10: the held crates' count stood in for it).
+        boxes = min(h["crates_held"], k)
+        held_used.append({**h, "count": k, "favor": k * each, "crates_held": boxes, "crates_to_buy": k - boxes,
+                          "crate_copper": _boxes(k - boxes, h["crate_each"])})
         from_held += k * each
     for h in held_used:  # the empty crates the held fills take (held first): the buy route has the rest
         used[-h["crate_item"]] = used.get(-h["crate_item"], 0) + min(h["count"], h["crates_held"] + h["crates_to_buy"])
