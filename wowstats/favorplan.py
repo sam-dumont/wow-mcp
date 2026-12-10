@@ -54,7 +54,7 @@ def picks(upgrades: list[dict], who: crafting.Who) -> tuple[list[dict], int]:
     a pattern a known or held one beats (2026-12-10: Gilded Waistcord planned while Black Waistcord was known
     and worn). The worn item is the gains' own baseline (an upgrade's gain is over it)."""
     best: dict[str, dict] = {}
-    own: dict[str, float] = {}  # per slot, the biggest gain a known recipe or a held pattern already makes
+    covered: dict[str, float] = {}  # per slot, the biggest gain a known recipe or a held pattern already makes
     seen = 0
     for u in upgrades:
         if not u.get("now", True) or u.get("late") or (u.get("gain") or 0) <= 0:
@@ -68,7 +68,7 @@ def picks(upgrades: list[dict], who: crafting.Who) -> tuple[list[dict], int]:
             ref = crafting.reference()
             if who.knows(line, spell) or any(who.has(int(p)) for p in ref.get("_teaches", {}).get(int(spell), [])):
                 k = _slot_key(u)
-                own[k] = max(own.get(k, 0), u["gain"])
+                covered[k] = max(covered.get(k, 0), u["gain"])
                 continue
             for p, price, skill in _favor_patterns(int(spell), who):
                 if skill is not None and skill > rank:
@@ -86,7 +86,7 @@ def picks(upgrades: list[dict], who: crafting.Who) -> tuple[list[dict], int]:
     # One pattern serves one slot: the same pattern picked for two (finger 1 and 2) is bought once.
     out, taken = [], set()
     for r in sorted(best.values(), key=lambda r: -r["gain"]):
-        if own.get(r["slot"], 0) >= r["gain"]:
+        if covered.get(r["slot"], 0) >= r["gain"]:
             continue
         if r["pattern_item_id"] not in taken:
             taken.add(r["pattern_item_id"])
@@ -158,12 +158,12 @@ def _held_fills(who: crafting.Who, led: crafting.Ledger) -> list[dict]:
                 left[int(item)] = have - k * n
                 # Each fill goes into an empty crate: the held ones first, the rest bought at the house's price
                 # (None: none listed, loot them).
-                own = min(boxes, k)
-                boxes -= own
-                buy = k - own
+                in_held = min(boxes, k)
+                boxes -= in_held
+                buy = k - in_held
                 out.append({"crate": c["name"], "crate_item": c["item"], "count": k, "favor": k * c["favor"],
                             "material": crafting.name(item), "material_item": int(item), "per_crate": n,
-                            "crates_held": own, "crates_to_buy": buy, "crate_each": crate["copper"],
+                            "crates_held": in_held, "crates_to_buy": buy, "crate_each": crate["copper"],
                             "crate_copper": _boxes(buy, crate["copper"])})
     return out
 
@@ -384,8 +384,8 @@ def plan(upgrades: list[dict], who: crafting.Who) -> dict | None:
     total = cum
     # The Favor the character holds (currency 3402: Altoholic's or Syndicator's, shipper favor_held) comes off
     # what the patterns cost before any crate is planned; None when no addon recorded it.
-    own = who.favor_held
-    to_earn = max(0, total - (own or 0))
+    favor_held = who.favor_held
+    to_earn = max(0, total - (favor_held or 0))
     top = max((favor.REACTION[p["standing"]] for p in chosen if p["standing"]), default=None)
     have, recorded = _rep_from(who, c["id"])
     milestones = []
@@ -454,9 +454,9 @@ def plan(upgrades: list[dict], who: crafting.Who) -> dict | None:
             break
         each = h["favor"] // h["count"]
         k = min(h["count"], math.ceil(left / each))
-        own = min(h["crates_held"], k)
-        held_used.append({**h, "count": k, "favor": k * each, "crates_held": own, "crates_to_buy": k - own,
-                          "crate_copper": _boxes(k - own, h["crate_each"])})
+        in_held = min(h["crates_held"], k)
+        held_used.append({**h, "count": k, "favor": k * each, "crates_held": in_held, "crates_to_buy": k - in_held,
+                          "crate_copper": _boxes(k - in_held, h["crate_each"])})
         from_held += k * each
     for h in held_used:  # the empty crates the held fills take (held first): the buy route has the rest
         used[-h["crate_item"]] = used.get(-h["crate_item"], 0) + min(h["count"], h["crates_held"] + h["crates_to_buy"])
@@ -472,9 +472,9 @@ def plan(upgrades: list[dict], who: crafting.Who) -> dict | None:
     out = {"camp": c, "picks": chosen, "favor_total": total, "other_favor_upgrades": others,
            "standing_needed": milestones[-1]["standing"] if milestones else None, "milestones": milestones,
            "rep_now": have, "rep_recorded": recorded, "rep_to_go": need_rep,
-           "favor_held": own, "favor_to_earn": to_earn,
-           "favor_held_why": (f"you hold {own} Merchant's Favor: {to_earn} left to earn of the {total}"
-                              if own is not None else "Favor held isn't recorded: counted from 0"),
+           "favor_held": favor_held, "favor_to_earn": to_earn,
+           "favor_held_why": (f"you hold {favor_held} Merchant's Favor: {to_earn} left to earn of the {total}"
+                              if favor_held is not None else "Favor held isn't recorded: counted from 0"),
            "crate_note": crate_note(),
            "first_crate": {"rep": first_rep, "favor": first_favor, "done": first_done, "fill": first_fill,
                            **({"why_done": "Shipping Label handed in" if label else "your standing is past it"}

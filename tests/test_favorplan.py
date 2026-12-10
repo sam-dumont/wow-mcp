@@ -209,3 +209,26 @@ def test_the_first_crate_reads_the_shipping_label_and_youre_hired_is_said_unknow
     todo = favorplan.plan([UPS[0]], who(quests_done=set()))
     assert not todo["first_crate"]["done"] and todo["steps"][0].startswith("Fill your first Waylaid Crate")
     assert favor.first_crate_done(who()) is None  # no quest data: the standing decides, as before
+
+
+def test_held_crates_leave_the_favor_held_and_the_slot_skip_alone():
+    """Release run of 2026-12-10: the held-fills loop reused the name of the Favor held, so with Wool and empty
+    crates in the bags but no Favor recorded the plan said "0 / 180" instead of "180 to earn"."""
+    held = {"bags": {WOOL: 1000, **{c: 2 for c in CRATES}}, "bank": {}}
+    black, gilded = up(254113, 8, 16.0, SANDALS), up(254111, 8, 15.0, 1257481)
+    w = who(held=held, ids={WOOL, *CRATES}, known={TAILORING: {SANDALS}, ENCHANTING: set()})
+    p = favorplan.plan([black, gilded, UPS[0]], w)
+    assert p["held_crates"] and p["held_crates"][0]["crates_held"] == 1
+    assert p["favor_held"] is None and p["favor_to_earn"] == p["favor_total"] == 60
+    assert "isn't recorded" in p["favor_held_why"]
+    # The known Black Sandals still keep the Feet slot out of the plan.
+    assert [x["slot"] for x in p["picks"]] == ["Shoulder"]
+    # Without the empty crates the held fill buys its crate: still no Favor held.
+    p = favorplan.plan([black, gilded, UPS[0]], who(held={"bags": {WOOL: 1000}, "bank": {}}, ids={WOOL},
+                                                     known={TAILORING: {SANDALS}, ENCHANTING: set()},
+                                                     prices=CRATE_PRICES))
+    assert p["held_crates"][0]["crates_to_buy"] == 1 and p["favor_held"] is None
+    b = favorplan.brief(p)
+    assert "held," not in b["model"] and b["favor_held"] == "Favor held isn't recorded: counted from 0"
+    p = favorplan.plan([UPS[0]], who(held=held, ids={WOOL, *CRATES}, favor_held=20))
+    assert p["favor_held"] == 20 and p["favor_to_earn"] == 40
