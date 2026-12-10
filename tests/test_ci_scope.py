@@ -526,3 +526,22 @@ def test_a_served_folder_with_no_reader_would_run_everything(monkeypatch):
     monkeypatch.setattr(change_rules, "product_readers", lambda path: ())
     for folder in ("web", "shipper", "deploy", "wowstats"):
         assert run(f"{folder}/zz-unread.conf")["full"], folder
+
+
+# ------------------------------------------------------------ the required gate
+
+def test_the_gate_needs_and_reads_every_test_job():
+    """Every ci.yml job that runs tests and isn't a required check of its own
+    is in the `test` gate's needs, its result checked by a step: #770 merged
+    with `browser (3/3)` red because the gate didn't need the browser parts."""
+    jobs = yaml.safe_load((WORKFLOWS / "ci.yml").read_text())["jobs"]
+    required = {line.strip() for line in (ROOT / ".github" / "required-checks.txt").read_text().splitlines()
+                if line.strip() and not line.startswith("#")}
+    gate = jobs["test"]
+    runs = " ".join(str(step.get("run", "")) for step in gate["steps"])
+    test_jobs = {job_id for job_id, job in jobs.items() if job_id != "test" and job_id not in required
+                 and any("pytest" in str(step.get("run", "")) for step in job.get("steps") or [])}
+    assert {"pytest", "browser", "logsql"} <= test_jobs
+    assert test_jobs <= set(gate["needs"]), f"the gate must need: {sorted(test_jobs - set(gate['needs']))}"
+    unread = [j for j in test_jobs if f"needs.{j}.result" not in runs]
+    assert not unread, f"the gate must check these results: {unread}"
