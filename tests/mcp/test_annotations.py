@@ -84,7 +84,7 @@ def lab(tmp_path, monkeypatch, derived):
         rows = [json.loads(x) for x in f]
     monkeypatch.setattr(prep, "query", lambda store, stream, char: [dict(r) for r in rows])
     priest = derived("plan-inputs.json.gz")
-    monkeypatch.setattr(plan, "inputs", lambda env, char=None, store=None, battlenet=None, gear_inputs=None, mode=None, pvp=None: {**priest, "who": {
+    monkeypatch.setattr(plan, "inputs", lambda env, char=None, store=None, battlenet=None, gear_inputs=None, mode=None, pvp=None, gear_key=None: {**priest, "who": {
         **priest["who"], "char": CHAR}})
     drive._WS.clear()
     # A cold process: views compiled by an earlier test in this worker hid a
