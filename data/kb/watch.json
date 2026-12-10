@@ -134,14 +134,14 @@
   "forever_db": {
     "repo": "fitzforge/polestar",
     "page": "https://github.com/fitzforge/polestar/tree/main/forever-db",
-    "known": "data-v2026.11.2",
+    "known": "data-v2026.12.1",
     "about": "Polestar's quest database on its own releases (data-v<YYYY.MM.N>), read in place of the copy the Polestar tag bundles (tools/kb/checkout.sh); tools/forever-db-tag holds the same tag."
   },
   "addons": [
     {
       "name": "Questie",
       "repo": "Questie/Questie",
-      "known": "bundle/v12.18.0+v1.1.10",
+      "known": "bundle/v12.19.0+v1.1.12",
       "contract": {
         "toc": "Questie_Forever.toc",
         "files": {
@@ -751,7 +751,7 @@
   "foreverdb": {
     "manifest": "https://foreverdb.net/downloads/addon-manifest.json",
     "page": "https://foreverdb.net",
-    "known": "720e8d7dfc646d19",
-    "taken": "2026-12-09"
+    "known": "3c14352ca7668bb8",
+    "taken": "2026-12-10"
   }
 }
