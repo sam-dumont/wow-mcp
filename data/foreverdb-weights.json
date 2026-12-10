@@ -9,11 +9,11 @@
   "url": "https://foreverdb.net",
   "credit": "Weights: ForeverDB.net",
   "build": "1.60.1.71346",
-  "fetched": "2026-12-09",
-  "data_version": "2026-12-09.d7b731f7",
+  "fetched": "2026-12-10",
+  "data_version": "2026-12-10.77d49d0c",
   "urls": [
-   "https://foreverdb.net/downloads/addon-data/GearFinder.lua?v=16911cddcf",
-   "https://foreverdb.net/downloads/addon-data/GearSources.lua?v=6955dfdbc5"
+   "https://foreverdb.net/downloads/addon-data/GearFinder.lua?v=425c02f44e",
+   "https://foreverdb.net/downloads/addon-data/GearSources.lua?v=9a91fd1677"
   ],
   "licence": "GPL-3.0 with an attribution term (data/foreverdb/LICENSE.txt)",
   "note": "ForeverDB's addon weights (GearFinder.lua) and set shares (GearSources.lua gfExtra); Leveling is computed by tools/foreverdb_weights/export.py from PvE by their rule."
@@ -3277,6 +3277,111 @@
   "277117": {
    "ap": 3.33,
    "critRating": 0.17
+  },
+  "280450": {
+   "hitRating": 0.17
+  },
+  "280451": {
+   "hitRating": 0.17
+  },
+  "280452": {
+   "hitRating": 0.17
+  },
+  "280453": {
+   "hitRating": 0.17
+  },
+  "280454": {
+   "hitRating": 0.17
+  },
+  "280455": {
+   "hitRating": 0.17
+  },
+  "280872": {
+   "hitRating": 0.17
+  },
+  "280875": {
+   "hitRating": 0.17
+  },
+  "280876": {
+   "hitRating": 0.17
+  },
+  "280877": {
+   "hitRating": 0.17
+  },
+  "280878": {
+   "hitRating": 0.17
+  },
+  "280879": {
+   "hitRating": 0.17
+  },
+  "280882": {
+   "hitRating": 0.17
+  },
+  "280883": {
+   "hitRating": 0.17
+  },
+  "280886": {
+   "hitRating": 0.17
+  },
+  "280887": {
+   "hitRating": 0.17
+  },
+  "280888": {
+   "hitRating": 0.17
+  },
+  "280889": {
+   "hitRating": 0.17
+  },
+  "280919": {
+   "hitRating": 0.17
+  },
+  "280921": {
+   "hitRating": 0.17
+  },
+  "280922": {
+   "hitRating": 0.17
+  },
+  "280923": {
+   "hitRating": 0.17
+  },
+  "280924": {
+   "hitRating": 0.17
+  },
+  "280958": {
+   "hitRating": 0.17
+  },
+  "280959": {
+   "hitRating": 0.17
+  },
+  "280960": {
+   "hitRating": 0.17
+  },
+  "280961": {
+   "hitRating": 0.17
+  },
+  "280962": {
+   "hitRating": 0.17
+  },
+  "280963": {
+   "hitRating": 0.17
+  },
+  "280998": {
+   "hitRating": 0.17
+  },
+  "280999": {
+   "hitRating": 0.17
+  },
+  "281000": {
+   "hitRating": 0.17
+  },
+  "281001": {
+   "hitRating": 0.17
+  },
+  "281002": {
+   "hitRating": 0.17
+  },
+  "281003": {
+   "hitRating": 0.17
   },
   "286978": {
    "int": 2.0
