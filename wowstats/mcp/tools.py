@@ -14,6 +14,7 @@ import logging
 import math
 import os
 import re
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -233,20 +234,34 @@ def known_char(ctx: Ctx, c: str) -> str:
     answer "Nothing arrived yet", as if the character existed and hadn't
     played (2026-11-23). A store that doesn't answer, or holds no character
     at all, lets it through: the tool's own read says so."""
-    from wowstats import missing
+    from wowstats import answerdeps, missing
+    from wowstats.eventcache import norm_char
     from wowstats.stores import SourceError as ViewsSourceError
 
     want = missing.norm(c)
     if ctx.default_char and missing.norm(ctx.default_char) == want:
         return c
     try:
-        snap = _snapshot(ctx)
+        # The whole account's list, read for one yes: an upload can't make a
+        # known character unknown (only a delete can, which every read's
+        # deps see), so a known one's answer doesn't wait on the others'
+        # rows. Each MCP answer of each character was stale on any upload
+        # through this read (#752).
+        with answerdeps.apart():
+            snap = _snapshot(ctx)
     except (SourceError, ViewsSourceError):
         return c
     except Exception:  # noqa: BLE001 - the answer matters more than the check; the log keeps the bug
         logging.getLogger(__name__).exception("known_char: no list to check %s against", c)
         return c
     known = set(snap["per"]) | set((snap.get("setup") or {}).get("off") or {})
+    ev = getattr(ctx.store, "events", None)
+    loc, tenant = getattr(ev, "vl_url", None), getattr(ev, "account_id", 0) or 0
+    if want in known and isinstance(loc, str):
+        answerdeps.note_events(loc, tenant, norm_char(c))
+        return c
+    if isinstance(loc, str):
+        answerdeps.note_events(loc, tenant, "*")  # unknown, or nothing on record: any row may change it
     if want in known or not known:  # nothing on record at all: unknown and not yet played look the same
         return c
     names = sorted(known)
@@ -464,7 +479,7 @@ def _every_character(ctx: Ctx) -> dict:
 
 
 def t_character_summary(ctx: Ctx, args: dict, brief: bool = False) -> dict:
-    from wowstats import dataversions, names, pvpguide
+    from wowstats import dataversions, pvpguide
     from wowstats.analysis import pages
 
     from . import playstyle
@@ -478,7 +493,6 @@ def t_character_summary(ctx: Ctx, args: dict, brief: bool = False) -> dict:
     snap = sheet_rows(one_row(st), cf(char))
     last = st.logs(f"{rec(char)} kind:in(xp, level, zone) | fields _time, kind, level, xp, xp_max, money_copper, "
                    f"zone | sort by (_time desc) | limit 1", limit=1)
-    chars = names.fold_chars(st.logs("char:* | stats by (char) max(_time) as last_seen"))
     # The pace and the counts are the layer's metrics (the page's own:
     # wowstats.analysis.pages): played_s, xp_per_hour and avg_level_s over
     # the splits, the climb's kills and quests in their populations
@@ -567,7 +581,7 @@ def t_character_summary(ctx: Ctx, args: dict, brief: bool = False) -> dict:
         # PvP open to the character on any ruleset (wowstats.pvpguide): battlegrounds, Honor, rank, gear;
         # world PvP by its ruleset.
         "pvp": pvpguide.guidance(char, level),
-        "other_characters": sorted({c["char"] for c in chars if c.get("char") and c["char"] != char}),
+        "other_characters": other_characters(ctx, char),
         # From Polestar's level splits rather than the Recorder or the sheet.
         **({"from_level_splits": estimated} if estimated else {}),
         # What the server's static data was built from (wowstats.dataversions):
@@ -1234,7 +1248,7 @@ def t_players(ctx: Ctx, args: dict) -> dict:
         from wowstats import insights
 
         v = _views(ctx)
-        v.chars()
+        v.own_aliases(char)
         # `sources` stays what named the players (_players); what each addon keeps of a group goes beside it.
         out.update({"dungeon_runs": insights.dungeon_runs(v.q, v.char_filter(char)), "rosters": insights.ROSTER_NOTE,
                     "group_sources": insights.GROUP_SOURCES})
@@ -1377,6 +1391,36 @@ def _price_days(rows: list) -> dict:
                 for _, d in sorted(days.items())] for i, days in by.items()}
 
 
+# The whole house's item list by its rows' digest, one per house: the
+# price list's two calls of a build (the account's and the character's)
+# summarized the same rows twice, and every build again though a session
+# without a scan leaves them as they were: 3.3 s of the owner's rebuild
+# (#752). The rows are one per item and scan day, so they change when a
+# scan arrives or a day leaves the window, and the digest with them.
+_HOUSE_ITEMS: dict[tuple, tuple[str, list]] = {}
+_HOUSE_LOCK = threading.Lock()
+
+
+def _house_items(house: dict, rows: list) -> list[dict]:
+    """_price_items of one house's rows, kept until they change."""
+    import hashlib
+    import pickle
+
+    h = hashlib.blake2b(digest_size=20)
+    for i in range(0, len(rows), 20_000):
+        h.update(pickle.dumps([tuple(r.items()) for r in rows[i:i + 20_000]], protocol=5))
+    digest = h.hexdigest()
+    key = tuple(sorted((str(k), str(v)) for k, v in (house or {}).items()))
+    with _HOUSE_LOCK:
+        hit = _HOUSE_ITEMS.get(key)
+    if hit is not None and hit[0] == digest:
+        return copy.deepcopy(hit[1])
+    out = _price_items(rows)
+    with _HOUSE_LOCK:
+        _HOUSE_ITEMS[key] = (digest, copy.deepcopy(out))
+    return out
+
+
 def _price_items(rows: list, history: bool = False) -> list[dict]:
     """One answer row per item over its day rows; `history`: every scan day too (`days`)."""
     days = _price_days(rows) if history else {}
@@ -1465,8 +1509,14 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
                ctx.default_char, ahshared.latest_scan(own, loc, start, end))
 
         def whole():
-            c, h, r = _price_house(ctx, args, own, ahshared.scans(own, loc, agg, ops, start, end))
-            return c, h, bool(r), _price_items(r)
+            if end is None and not history:
+                # The price list's read, shared inside a build (ahshared.build_scope).
+                rows = ahshared.as_columns(ahshared.price_rows(own, loc, start=start), (
+                    "price_copper", "price_high_copper", "item_name", "item_id", "t"))
+            else:
+                rows = ahshared.scans(own, loc, agg, ops, start, end)
+            c, h, r = _price_house(ctx, args, own, rows)
+            return c, h, bool(r), _house_items(h, r)
 
         char, house, has_scans, out = ahshared.cached(key, whole)
     out = list(out)
@@ -2262,18 +2312,34 @@ def current_talents(ctx: Ctx, char: str, cls) -> tuple[dict | None, str | None]:
 
 
 def _overview(ctx: Ctx, args: dict) -> tuple[str, dict]:
+    """The character's Overview, once for next_moves and sanity_check: each
+    worked the whole Overview out again (the page's data, gear, deaths, the
+    Dungeons panel), 20 to 30 s each on a real account's first call (#752).
+    Kept like the missing list (_cached: a minute, never past an upload or a
+    moved input), with the events it read replayed (as_of)."""
+    from wowstats import eventcache
     from wowstats.plan import dungeonview
 
     from .plantools import _inputs
 
     char = resolve_char(ctx, args)
-    v = _views(ctx)
-    v.chars()  # the character's aliases (Name-Realm and Name Realm are one)
-    try:
-        panel = dungeonview.build(_inputs(ctx, args))
-    except LookupError:
-        panel = {}
-    return char, v.overview(char, dungeon_panel=panel)
+
+    def overview():
+        v = _views(ctx)
+        v.own_aliases(char)  # the character's aliases (Name-Realm and Name Realm are one)
+        try:
+            panel = dungeonview.build(_inputs(ctx, args))
+        except LookupError:
+            panel = {}
+        return v.overview(char, dungeon_panel=panel)
+
+    def work():
+        return eventcache.computed(overview)
+
+    key = ("overview", *_store_key(ctx), char, bnet_vm_url(ctx), json.dumps(args, sort_keys=True, default=str))
+    ov, seen = _cached(ctx, key, work)
+    eventcache.replay(seen)
+    return char, copy.deepcopy(ov)
 
 
 def _cited(cs: list[dict]) -> list[dict]:
@@ -2363,7 +2429,7 @@ def t_sanity_check(ctx: Ctx, args: dict) -> dict:
     fields = ("t", "zone", "level", "killer", "attackers", "fight_s", "level_gap", "fight")
     deaths = [{k: d[k] for k in fields if k in d} for d in ov["deaths_detail"]]
     fights, kills = combatlog_rows(metrics(ctx, char))
-    log = coverage.combatlog(fights, kills, *combatlog_read(ctx, char), setup=setup_combatlog(ctx))
+    log = coverage.combatlog(fights, kills, *combatlog_read(ctx, char), setup=setup_combatlog(ctx, char))
     times = [parse_t(d["t"]).timestamp() for d in deaths if d.get("t")]
     inside = sum(any(a - coverage.KILL_BEFORE_S <= t <= b + coverage.KILL_AFTER_S for a, b, *_ in fights)
                  for t in times)
@@ -2937,9 +3003,20 @@ def stored_prefix(ctx: Ctx) -> str:
     return "mcp:" + json.dumps([ctx.bnet, ctx.who], separators=(",", ":")) + ":"
 
 
-def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TOOLS) -> dict:
+# Where an answer worked out without its account footnotes (call, bare=True) takes them (splice).
+FOOTERS = "\x00footers"
+
+
+def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TOOLS, bare: bool = False) -> dict:
     """Run a tool of `registry` (default: the MCP's TOOLS, which never hold
-    `market`); an unknown name is a KeyError."""
+    `market`); an unknown name is a KeyError.
+
+    `bare`: the answer as the build stores it (ui.App.mcp_answer), without
+    the footnotes read from the whole account (`missing`, `coverage`): a
+    FOOTERS key holds their place and says which ones it takes (footer_keys),
+    and the cut to ANSWER_CHARS is left to splice. An upload of one character
+    then reworks that character's answers and the footnotes alone (#752: 99
+    of 156 answers were stale on any upload through them)."""
     tool = BY_NAME.get(name) if registry is TOOLS else {t.name: t for t in registry}.get(name)
     if tool is None:
         raise KeyError(name)
@@ -3011,12 +3088,15 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
         note = _size({KB_TEXT_FIELD: KB_TEXT_NOTE}) if name in KB_TEXT_TOOLS else 0
         out = fit(out, KB_CHARS - FOOTNOTE_CHARS - note - (_size({"state": world}) if world else 0)
                   - (_size({"rules_in_force": unnamed}) if unnamed else 0))
-    if isinstance(out, dict) and tool.says_sources and "missing" not in out:
+    if bare and isinstance(out, dict) and tool.says_sources:
+        out = {**out, FOOTERS: footer_keys(ctx, tool, args, out)}
+    elif isinstance(out, dict) and tool.says_sources and "missing" not in out:
         gap = missing_for(ctx, tool, args, out)
         if gap is not None:
             out = {**out, "missing": gap}
     # A one-character answer (it names its `char`) says what it stood on.
-    if isinstance(out, dict) and tool.says_sources and "coverage" not in out and isinstance(out.get("char"), str):
+    if not bare and isinstance(out, dict) and tool.says_sources and "coverage" not in out \
+            and isinstance(out.get("char"), str):
         cov = coverage_for(ctx, out["char"])
         if cov is not None:
             out = {**out, "coverage": cov}
@@ -3055,6 +3135,8 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     from . import wowhead
 
     out = wowhead.annotate(out)
+    if bare and isinstance(out, dict) and FOOTERS in out:
+        return strip_invisible(name, out)
     if isinstance(out, dict) and name not in UNCAPPED and _size(out) > ANSWER_CHARS:
         # Every other tool under ANSWER_CHARS, its footnotes included (the eval of 2026-12-09: answers of
         # 57-140k characters went to a file the model read with jq).
@@ -3159,10 +3241,51 @@ def _cached(ctx: Ctx, key: tuple, fn, ttl: float = 60):
     return hit[1]
 
 
-def _snapshot(ctx: Ctx) -> dict:
+def _snapshot(ctx: Ctx, char: str | None = None) -> dict:
+    """missing.snapshot of the account (every character's rows). `char`:
+    the answer uses that character's part alone (snap_part), and depends on
+    it, not on every upload (answerdeps.note_value, #752)."""
+    from wowstats import answerdeps, missing
+
+    if char is None:
+        return _cached(ctx, _store_key(ctx), lambda: missing.snapshot(ctx.store.logs))
+    gen = answerdeps.value_mark(ctx.store)
+    with answerdeps.apart():
+        snap = _cached(ctx, _store_key(ctx), lambda: missing.snapshot(ctx.store.logs))
+    answerdeps.note_value("snap", char, snap_part(snap, char), gen)
+    return snap
+
+
+def snap_part(snap: dict, char: str) -> dict:
+    """What a character's missing list and coverage read of the snapshot:
+    its own signals and times, the account's, the setup report, the names
+    on record. "" for the account's: all of it."""
     from wowstats import missing
 
-    return _cached(ctx, _store_key(ctx), lambda: missing.snapshot(ctx.store.logs))
+    if not char:
+        return snap
+    who = missing.norm(char)
+    last = snap.get("last") or {}
+    # The account's newest times coverage reads: its account-wide kinds' (prices) and ForeverDB's own.
+    shared = {s for k in missing.kinds() if k.get("scope") == "account" for s in k.get("signals") or ()}
+    acct = {s: t for s, t in (last.get("") or {}).items() if s in shared or s == missing.FOREVERDB_OWN}
+    return {"per": snap["per"].get(who), "names": sorted(snap["per"]), "acct": snap["acct"],
+            "setup": snap["setup"], "last": last.get(who), "acct_last": acct, "obs": snap.get("foreverdb_obs")}
+
+
+def other_characters(ctx: Ctx, char: str, note: bool = True) -> list[str]:
+    """The account's other characters by name (character_summary's
+    other_characters): the answer depends on the names, not on every
+    character's newest row (#752)."""
+    from wowstats import answerdeps, names
+
+    gen = answerdeps.value_mark(ctx.store)
+    with answerdeps.apart():
+        chars = names.fold_chars(ctx.store.logs("char:* | stats by (char) max(_time) as last_seen"))
+    out = sorted({c["char"] for c in chars if c.get("char") and c["char"] != char})
+    if note:
+        answerdeps.note_value("others", char, out, gen)
+    return out
 
 
 def recorder_gaps(ctx: Ctx, char: str) -> tuple[list[tuple[float, float]], list[dict]]:
@@ -3199,11 +3322,11 @@ def combatlog_rows(m: Metrics | None) -> tuple[list[tuple], list[float]]:
     return fights, kills
 
 
-def setup_combatlog(ctx: Ctx) -> dict | None:
+def setup_combatlog(ctx: Ctx, char: str | None = None) -> dict | None:
     """The combat log on the player's PC, as the shipper's newest setup
     report says (missing.setup `combatlog`), None from a shipper that
     doesn't say."""
-    return (_snapshot(ctx).get("setup") or {}).get("combatlog")
+    return (_snapshot(ctx, char).get("setup") or {}).get("combatlog")
 
 
 def combatlog_read(ctx: Ctx, char: str) -> tuple[tuple[int, str | None], dict | None]:
@@ -3226,7 +3349,7 @@ def combatlog_read(ctx: Ctx, char: str) -> tuple[tuple[int, str | None], dict | 
                          "| stats by (char, kind) count() as n, max(_time) as last, sum(lines) as lines, "
                          "sum(unread) as unread, min(first) as first, count_uniq(log) as logs, "
                          "row_max(_time, advanced, version) as newest")
-    keys = {*(r.get("char") for r in got), *_snapshot(ctx)["per"], char}
+    keys = {*(r.get("char") for r in got), *_snapshot(ctx, char)["per"], char}
     alias = names.first_name_aliases(keys)
     mine = [r for r in got if r.get("char") and alias.get(r["char"], r["char"]) == char]
     old = [r for r in mine if not r.get("kind")]
@@ -3420,13 +3543,13 @@ def coverage_for(ctx: Ctx, char: str) -> dict | None:
     from wowstats import coverage
     from wowstats.stores import SourceError as ViewsSourceError
     def build() -> dict:
-        cov = coverage.build(_snapshot(ctx), char, recorder_gaps(ctx, char)[1],
+        cov = coverage.build(_snapshot(ctx, char), char, recorder_gaps(ctx, char)[1],
                              coverage.bnet_of(_views(ctx).store, char), splits_missing(ctx, char))
         coverage.with_parts(cov, coverage.read_parts(one_row(ctx.store), cf(char)))
         if ctx.store.vm_url and not bnet_vm_url(ctx):
             cov["battlenet"] = coverage.entry("unavailable", fix=BNET_AI_OFF)
         cov["combatlog"] = coverage.combatlog(*combatlog_rows(metrics(ctx, char)), *combatlog_read(ctx, char),
-                                              setup=setup_combatlog(ctx))
+                                              setup=setup_combatlog(ctx, char))
         return cov
 
     try:
@@ -3436,6 +3559,89 @@ def coverage_for(ctx: Ctx, char: str) -> dict | None:
     except Exception:  # noqa: BLE001 - the answer matters more than its footnote; the log keeps the bug
         logging.getLogger(__name__).exception("coverage: none for %s", char)
         return None
+
+
+def footer_keys(ctx: Ctx, tool: Tool, args: dict, out: dict) -> dict:
+    """Which footnotes a bare answer (call, bare=True) takes: `missing` for
+    a character ("char") or the account (""), `coverage` for the character
+    it names. What the account's names are is not the answer's input."""
+    from wowstats import answerdeps
+
+    keys: dict = {}
+    if "missing" not in out:
+        if "char" in tool.input_schema["properties"] and (tool.name != "prices" or out.get("char")):
+            try:
+                with answerdeps.apart():
+                    keys["missing"] = out.get("char") if isinstance(out.get("char"), str) \
+                        else resolve_char(ctx, args)
+            except Exception:  # noqa: BLE001 - as missing_for: no footnote, the answer stands
+                keys["missing"] = None
+        else:
+            keys["missing"] = ""
+    if "coverage" not in out and isinstance(out.get("char"), str):
+        keys["coverage"] = out["char"]
+    return keys
+
+
+def footer(ctx: Ctx, what: str, char: str | None):
+    """One footnote of a bare answer, as call adds it: `missing` of a
+    character (char) or the account (""), or `coverage` of a character."""
+    if char is None:
+        return None
+    if what == "coverage":
+        return coverage_for(ctx, char)
+    return missing_list(ctx, char)
+
+
+def splice(name: str, out: dict, notes: dict) -> dict:
+    """A bare answer (call, bare=True) with its footnotes `notes` ({missing,
+    coverage}: None for none) where call puts them, then cut as call cuts it:
+    the answer call works out with them."""
+    from . import wowhead
+
+    if not isinstance(out, dict) or FOOTERS not in out:
+        return out
+    add = {k: notes[k] for k in ("missing", "coverage") if notes.get(k) is not None}
+    add = strip_invisible(name, wowhead.annotate(add)) if add else add
+    got: dict = {}
+    for k, v in out.items():
+        if k == FOOTERS:
+            got.update(add)
+        else:
+            got[k] = v
+    if name not in UNCAPPED and _size(got) > ANSWER_CHARS:
+        # A stored answer holds each equal part once (prebuilt.deduplicated): the cut
+        # (fit's del) would shorten every place that part shows. Its own copy first.
+        got = fit_body(_unshared(got), ANSWER_CHARS, inner_first=name not in KB_TOOLS)
+    return got
+
+
+def _unshared(v):
+    """`v` with a container of its own at every place (copy.deepcopy keeps
+    one object shared where the input shares it)."""
+    if isinstance(v, dict):
+        return {k: _unshared(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_unshared(x) for x in v]
+    if isinstance(v, tuple):
+        return tuple(_unshared(x) for x in v)
+    return v
+
+
+def missing_list(ctx: Ctx, char: str) -> list[dict] | None:
+    """missing_for's list for a character (char) or the account ("")."""
+    from wowstats import missing
+    from wowstats.stores import SourceError as ViewsSourceError
+
+    try:
+        snap = _snapshot(ctx, char)
+        gap = missing.for_char(snap, char) if char else missing.for_account(snap)["missing"]
+    except (SourceError, ViewsSourceError, ToolError):
+        return None
+    except Exception:  # noqa: BLE001 - the answer matters more than its footnote; the log keeps the bug
+        logging.getLogger(__name__).exception("missing: no list for %s", char)
+        return None
+    return [{k: m[k] for k in ("id", "what", "fix", "line", "chars") if k in m} for m in gap]
 
 
 def missing_for(ctx: Ctx, tool: Tool, args: dict, out: dict) -> list[dict] | None:

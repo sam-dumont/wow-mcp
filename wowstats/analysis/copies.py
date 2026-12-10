@@ -46,11 +46,20 @@ import time
 import warnings
 from collections import OrderedDict
 
+from wowstats import priority
 from wowstats.stores import SemanticError
 
 # The tables gear advice is scored into (prep.build's `advice`): the rest of
 # the copy never depends on the advice.
 SCORED = ("gear", "upgrade_candidates")
+# And the auction house's (prep.build's `prices`), read with the advice: the
+# lane pack's build differs from the copy in these four tables only (`priced`).
+PRICED = (*SCORED, "ah_prices", "ah_upgrades")
+
+
+class Unlike(Exception):
+    """The advice and prices give a column another type than the copy's
+    (`priced`): the caller builds its own."""
 
 
 class Closed(SemanticError):
@@ -76,12 +85,13 @@ class Copy:
             con.close()
             raise
         self.ro = duck.ReadOnlyDuck(con)
+        self.ro.memo = {}  # the copy's rows change only in scored/priced, which keep their answers apart (_swapped)
         self.lock = threading.RLock()
         self.users = 0
         self.closed = False
         self.used = time.monotonic()
         # The copy's own rows of the scored tables, put back after each `scored`.
-        self._own = {t: con.execute(f'SELECT * FROM "{t}"').fetchall() for t in SCORED}
+        self._own = {t: con.execute(f'SELECT * FROM "{t}"').fetchall() for t in PRICED}
         self._kept: dict = {}
 
     def kept(self, key, make, keep=None):
@@ -151,18 +161,71 @@ class Copy:
                 cols = [r[0] for r in self.con.execute('DESCRIBE "gear"').fetchall()]
                 own = [dict(zip(cols, r, strict=True)) for r in self._own["gear"]]
             stage = prep.advice_db(advice or {}, char, (advice or {}).get("class"), ups, worn=own)
+            own_memo = self.ro.memo
+            self.ro.memo = {}  # the scored rows' answers, gone with them (_own's back after)
             try:
-                for t in SCORED:
-                    cols = [r[0] for r in self.con.execute(f'DESCRIBE "{t}"').fetchall()]
-                    got = stage.execute(f'SELECT {", ".join(chr(34) + c + chr(34) for c in cols)} FROM "{t}"')
-                    duck.replace(self.con, t, got.fetchall())
+                try:
+                    for t in SCORED:
+                        cols = [r[0] for r in self.con.execute(f'DESCRIBE "{t}"').fetchall()]
+                        got = stage.execute(f'SELECT {", ".join(chr(34) + c + chr(34) for c in cols)} FROM "{t}"')
+                        duck.replace(self.con, t, got.fetchall())
+                finally:
+                    stage.close()
+                try:
+                    yield self.sem
+                finally:
+                    for t in SCORED:
+                        duck.replace(self.con, t, self._own[t])
+            finally:
+                self.ro.memo = own_memo
+
+    @contextlib.contextmanager
+    def priced(self, advice: dict | None, prices: list[dict] | None, char: str, ruleset: str | None, now=None):
+        """The copy as prep.build(rows, char, advice=advice, prices=prices,
+        now=now) makes it, for the time of the block: the gear scored by the
+        advice, its upgrades, and the auction house (ah_prices, ah_upgrades)
+        from `prices`, worked out by prep's own steps on a staging database
+        that holds the copy's worn items and inventory. `ruleset`:
+        prep.ruleset_of(rows, char). The lane pack read a second prep build
+        and DuckDB mirror of the same events for these four tables (#752).
+        Raises Unlike when a column would take another type than the copy's
+        (the views are compiled for the copy's types). The copy's lock is
+        held throughout."""
+        from . import duck, prep
+
+        with self.lock:
+            self._check()
+            gcols = [r[0] for r in self.con.execute('DESCRIBE "gear"').fetchall()]
+            own = [dict(zip(gcols, r, strict=True)) for r in self._own["gear"]]
+            head = dict(self.con.execute("SELECT key, value FROM meta").fetchall())
+            ups = (advice or {}).get("upgrades_all") or []
+            stage = prep.advice_db(advice or {}, char, head.get("class"), ups, worn=own)
+            try:
+                inv = self.con.execute('SELECT * FROM "inventory"').fetchall()
+                n = len(stage.execute('PRAGMA table_info("inventory")').fetchall())
+                stage.executemany(f'INSERT INTO inventory VALUES ({",".join("?" * n)})',
+                                  [tuple(prep._scrub(v) for v in r) for r in inv])
+                prep._ah(stage, prices or [], head.get("faction"), ruleset, now)
+                staged = {}
+                for t in PRICED:
+                    info = stage.execute(f'PRAGMA table_info("{t}")').fetchall()
+                    held = duck._held(stage, t, [c[1] for c in info])
+                    types = [duck._column_type(stage, t, c[1], c[2], h) for c, h in zip(info, held, strict=True)]
+                    if types != [r[1] for r in self.con.execute(f'DESCRIBE "{t}"').fetchall()]:
+                        raise Unlike(t)
+                    staged[t] = stage.execute(f'SELECT * FROM "{t}" ORDER BY rowid').fetchall()
             finally:
                 stage.close()
+            own_memo = self.ro.memo
+            self.ro.memo = {}  # the priced rows' answers, gone with them
             try:
+                for t in PRICED:
+                    duck.replace(self.con, t, staged[t])
                 yield self.sem
             finally:
-                for t in SCORED:
+                for t in PRICED:
                     duck.replace(self.con, t, self._own[t])
+                self.ro.memo = own_memo
 
     def memory(self) -> int:
         """The bytes DuckDB's buffer manager holds for this copy
@@ -187,7 +250,9 @@ class Copy:
 
 
 _LOCK = threading.Lock()
-_BUILD = threading.Lock()  # one build at a time in the process
+# One build at a time in the process; a request someone waits on gets it
+# before a background build (wowstats.priority).
+_BUILD = priority.Lock()
 _COPIES: OrderedDict[tuple, Copy] = OrderedDict()
 _KEY_LOCKS: dict[tuple, threading.Lock] = {}
 _HELD: contextvars.ContextVar[list | None] = contextvars.ContextVar("copies_held", default=None)
@@ -329,17 +394,72 @@ def build(rows: list[dict], char: str, key: tuple | None = None, probe: tuple | 
     from . import TABLES, budget, duck, prep
 
     with _BUILD:
-        db = prep.build(rows, char, route.reference(), map_sizes=map_sizes())
+        probe = probe_of(rows) if probe is None else probe
+        path = kept_path(key, probe)
+        con = None
+        if path is not None and os.path.exists(path):
+            try:
+                con = duck.restore(path)
+            except Exception:  # noqa: BLE001 - a file another version or a crash left: built again
+                con = None
+        if con is None:
+            db = prep.build(rows, char, route.reference(), map_sizes=map_sizes())
+            from wowstats import prebuilt
+
+            if not prebuilt.building():  # a request reads a kept copy, only the builder writes one
+                path = None
+            if path is not None:
+                os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+            try:
+                con = duck.mirror(db, TABLES, keep=path)
+            except OSError:  # the state folder full or read-only: the copy without its file
+                con = duck.mirror(db, TABLES)
+            finally:
+                db.close()
+            if path is not None:
+                _prune(path)
         try:
-            con = duck.mirror(db, TABLES)
-        finally:
-            db.close()
-        try:
-            cp = Copy(key or ("built", prep.norm(char)), probe_of(rows) if probe is None else probe, con, as_of)
+            cp = Copy(key or ("built", prep.norm(char)), probe, con, as_of)
         finally:
             budget.trim()
         STATS["builds"] += 1
         return cp
+
+
+def kept_path(key: tuple | None, probe: tuple) -> str | None:
+    """Where the copy of these events is kept between runs: the state
+    folder's copies/, named by the stores, person and character (key) and
+    by the events, prep version and item catalog (probe). A restart reads
+    it back (duck.restore) instead of building it again: the owner's
+    character took 34 s to its first answer after each restart (#752).
+    None without a state folder, or for a copy outside the manager."""
+    import hashlib
+
+    from wowstats import __version__
+
+    folder = (os.environ.get("ANALYSIS_STATE_DIR") or os.environ.get("WOW_STATE_DIR") or "").strip()
+    if not folder or key is None or key[0] == "built":
+        return None
+    def digest(v) -> str:
+        return hashlib.sha256(repr(v).encode()).hexdigest()[:20]
+
+    # The release too: its prep and route data are what built the file. The
+    # item catalog apart: a first answer builds the copy before the catalog
+    # is loaded and again after, and both files stay for the next restart.
+    events, catalog = probe[:-1], probe[-1]
+    d = os.path.join(folder, "copies")
+    return os.path.join(d, f"{digest(key)}-{digest((__version__, events))}-{digest(catalog)}.duckdb")
+
+
+def _prune(path: str) -> None:
+    """The same character's copies of other events: gone once these are kept."""
+    d, name = os.path.split(path)
+    who, events = name.split("-")[:2]
+    for other in os.listdir(d):
+        parts = other.split("-")
+        if parts[0] == who and parts[1:2] != [events]:
+            with contextlib.suppress(OSError):
+                os.remove(os.path.join(d, other))
 
 
 def _build(key: tuple, probe: tuple, rows: list[dict], as_of: str | None) -> Copy:

@@ -79,6 +79,18 @@ def capturing():
                 outer.setdefault(k, v)
 
 
+@contextlib.contextmanager
+def apart():
+    """What the code inside reads is not the answer's input: recorded, so a
+    cache inside keeps its own (capturing), then dropped. The caller notes
+    what the answer does depend on."""
+    tok = _REC.set({})
+    try:
+        yield
+    finally:
+        _REC.reset(tok)
+
+
 def note(token: str, digest: str = "") -> None:
     got = _REC.get()
     if got is not None and not _QUIET.get():
@@ -321,6 +333,48 @@ def note_events(location: str, tenant: int, *parts: str) -> None:
     note(events_token(location, tenant, *parts), str(eventstore.generation(location, tenant)))
 
 
+# ---------------------------------------------------------------- values
+
+def value_digest(value) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"),
+                                     default=str).encode()).hexdigest()[:16]
+
+
+def value_mark(store) -> tuple[str, int, int]:
+    """(location, tenant, write generation) of `store`'s events, taken
+    before a read whose value an answer notes (note_value)."""
+    from wowstats import eventstore
+
+    loc = getattr(store, "vl_url", None)
+    loc = loc.rstrip("/") if isinstance(loc, str) else ""
+    tenant = int(getattr(store, "account_id", 0) or 0)
+    return loc, tenant, eventstore.generation(loc, tenant) if loc else 0
+
+
+def note_value(name: str, arg: str, value, mark: tuple[str, int, int]) -> None:
+    """An answer read `value`, the part it uses of an account-wide read (its
+    own character's aliases, its row of the missing list's snapshot, the
+    other characters' names): it is out of date when a write since `mark`
+    (value_mark, taken before the read) changed that part, not on every
+    upload (prebuilt.Prebuilt.confirm_values asks the App, ui.App.value_now).
+    The read itself is made apart (apart): its rows are every character's
+    (#752)."""
+    if _REC.get() is None or _QUIET.get():
+        return
+    loc, tenant, gen = mark
+    note(f"val:{name}|{arg}|{loc}#{tenant}", f"{int(gen)}:{value_digest(value)}")
+
+
+def parse_value(token: str, digest: str) -> tuple[str, str, str, int, int, str]:
+    """(name, arg, location, tenant, the generation it was read at, the
+    value's digest)."""
+    name, _, rest = token[4:].partition("|")
+    arg, _, where = rest.rpartition("|")
+    loc, _, tenant = where.rpartition("#")
+    gen, _, dig = (digest or "").partition(":")
+    return name, arg, loc, int(tenant or 0), int(gen or 0), dig
+
+
 def current(token: str) -> str:
     """A state-file token's digest now ("" for an events token: a cache
     keeps the write generation for those)."""
@@ -338,7 +392,7 @@ def holds(deps: dict | None) -> bool:
     """Every state-file input `deps` recorded is as it was read: a cached
     value made before a plan, a gear choice or a kept analysis is worked
     out again, not handed to the answer that reads it after (#689)."""
-    return not deps or all(current(t) == d for t, d in deps.items() if not t.startswith("ev:"))
+    return not deps or all(current(t) == d for t, d in deps.items() if not t.startswith(("ev:", "val:")))
 
 
 def parse_events(token: str) -> tuple[str, int, tuple[str, ...]]:

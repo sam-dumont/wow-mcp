@@ -65,6 +65,7 @@ from wowstats import (
     bar,
     dataversions,
     eventstore,
+    frozen,
     gearmode,
     guard,
     httpserve,
@@ -165,11 +166,11 @@ def _basic(user: str, pw: str) -> bytes:
 
 
 def plan_status(char: str, store, env: dict | None = None, battlenet: list[int] | None = None,
-                gear_inputs=None, *, archive=False) -> dict:
+                gear_inputs=None, *, archive=False, gear_key: tuple | None = None) -> dict:
     from wowstats import plan
 
     return plan.status(dict(os.environ if env is None else env), char or None, store, battlenet=battlenet,
-                       gear_inputs=gear_inputs, archive=archive)
+                       gear_inputs=gear_inputs, archive=archive, gear_key=gear_key)
 
 
 def with_as_of(name: str, fn) -> dict:
@@ -254,10 +255,13 @@ class Page:
     The same methods as the App's, which an App no builder lists hands out
     instead (App.page: a test, a script)."""
 
-    __slots__ = ("_shelf", "_view", "_env", "_hide", "_render_from")
+    __slots__ = ("_shelf", "_view", "_env", "_hide", "_render_from", "_variant")
 
-    def __init__(self, shelf: prebuilt.Shelf, view: str, env: dict, hide: frozenset, render_from: bool):
+    def __init__(self, shelf: prebuilt.Shelf, view: str, env: dict, hide: frozenset, render_from: bool,
+                 variant=None):
         self._shelf, self._view, self._env, self._hide, self._render_from = shelf, view, env, hide, render_from
+        # The gear page's other choices, worked out on first request (App.gear_variant), never in the request.
+        self._variant = variant
 
     def _full_only(self) -> None:
         if self._view != "full":
@@ -316,8 +320,24 @@ class Page:
         return self._shelf.read(f"news:{name or ''}:{week}")
 
     def gear(self, name: str, spec: str | None, mode: str | None = None, pvp: bool | None = None) -> dict:
+        """The saved choice's advice from the set; another spec, mode or PvP
+        toggle is worked out on its first request and kept until the next
+        data version (prebuilt.Prebuilt.variant): "Working this view out"
+        until it is in."""
         self._full_only()
-        return self._shelf.read(gear_key(name, spec, *gear_choice(self._env, name, mode, pvp)))
+        mode, pvp = gear_choice(self._env, name, mode, pvp)
+        key = gear_key(name, spec, mode, pvp)
+        try:
+            return self._shelf.read(key)
+        except (prebuilt.NotBuilt, prebuilt.Rebuilding):
+            # In no set: never made by a build (a choice just saved is, by
+            # the next one; this request doesn't wait minutes for it). The
+            # first build under way too: a click waited for the whole build
+            # (122 s on the demo with 20 accounts building, #752); the view
+            # is worked out ahead of it (wowstats.priority).
+            if self._variant is None or self._shelf.held(key) is not None or not self.known(name):
+                raise
+            return self._variant(key, name, spec, mode, pvp)
 
     def timeline(self, name: str) -> dict:
         if self._view == "full":
@@ -533,6 +553,9 @@ class App:
         if self.mcp:
             self.mcp.ctx.prepared = self.read_mcp
         self.prebuilt = prebuilt.Prebuilt(self)
+        # The level slider's finished levels, kept across builds and restarts (wowstats.frozen).
+        fp = self.prebuilt.path()
+        self.frozen = frozen.Frozen(fp.with_name(fp.name.replace("answers-", "frozen-", 1)) if fp else None)
         # Every item's price history (wowstats.pricehistory): read after a build when a new scan came in.
         self.price_history = pricehistory.Store()
         if self.analysis_env.get("ANALYSIS_STATE_DIR"):
@@ -564,7 +587,21 @@ class App:
         if not self.prebuilt.watched:
             return self
         shelf = prebuilt.Shelf(self.prebuilt, keep_while_rebuilding=True)
-        return Page(shelf, self.view, self.env, self.hidden(), bool(self.render_from))
+        return Page(shelf, self.view, self.env, self.hidden(), bool(self.render_from), self.gear_variant)
+
+    def gear_variant(self, key: str, name: str, spec: str | None, mode: str, pvp: bool) -> dict:
+        """A gear choice the set doesn't hold, worked out off the request
+        (prebuilt.Prebuilt.variant) the way the build works its answers
+        out: the same route method, its inputs recorded."""
+        def work():
+            self._building.answers, self._building.deps = {}, {}
+            try:
+                self.gear(name, spec, mode, pvp)
+                return self._building.answers[key], self._building.deps.get(key) or {}
+            finally:
+                self._building.answers = self._building.deps = None
+
+        return self.prebuilt.variant(key, work)
 
     # ------------------------------------------------------------ cache
 
@@ -583,9 +620,9 @@ class App:
                 # What it reads goes with it (wowstats.answerdeps): only a
                 # change to one of those makes it stale.
                 gen = self.generation()
-                with answerdeps.capturing() as got:
+                with answerdeps.capturing() as got, prebuilt.timed(key):
                     value = {**fn(), "generated_at": iso(datetime.now(UTC))}
-                if not any(t.startswith("ev:") for t in got):
+                if not any(t.startswith(("ev:", "val:")) for t in got):
                     # No read of the events recorded (a store that answers by
                     # itself, as tests' do): counted as reading all of them,
                     # so an upload never leaves it served unseen (#239).
@@ -762,6 +799,52 @@ class App:
         return bool(CHAR_RE.match(name))
 
     def known(self, name: str) -> bool:
+        """Whether `name` is one of this view's characters. An answer that
+        asks depends on that, not on every character's newest row (#752)."""
+        gen = answerdeps.value_mark(self.store)
+        with answerdeps.apart():
+            got = self._known(name)
+        answerdeps.note_value("known", name, got, gen)
+        return got
+
+    @staticmethod
+    def _other_levels(rows: list[dict], name: str | None) -> list:
+        return [c.get("level") for c in rows if c.get("char") != name]
+
+    def _missing_snapshot(self) -> dict:
+        from wowstats import missing
+
+        return missing.snapshot(lambda q: self.views.vl(f"{self.views.stream} {q}"))
+
+    def value_now(self, name: str, arg: str, memo: dict):
+        """A value an answer read (answerdeps.note_value), as the store says
+        it now: the builder's check after a write (prebuilt._moved). Each
+        account-wide read once per check (`memo`)."""
+        from wowstats import missing
+        from wowstats.mcp import tools
+
+        def once(key, fn):
+            if key not in memo:
+                memo[key] = fn()
+            return memo[key]
+
+        if name == "snap":
+            ctx = self.mcp_context()
+            return tools.snap_part(once("_mcp_snap", lambda: missing.snapshot(ctx.store.logs)), arg)
+        if name == "psnap":
+            return tools.snap_part(once("_page_snap", self._missing_snapshot), arg)
+        if name == "others":
+            return once(("_others", arg), lambda: tools.other_characters(self.mcp_context(), arg, note=False))
+        rows = once("_chars", self.views.chars)
+        if name == "aliases":
+            return sorted(self.views._aliases.get(arg) or [])
+        if name == "levels":
+            return self._other_levels(chars_out(rows, self.view, self.hidden())["chars"], arg or None)
+        if name == "known":
+            return arg not in self.hidden() and arg in {c["char"] for c in rows}
+        raise LookupError(name)
+
+    def _known(self, name: str) -> bool:
         if name in self.hidden():
             return False
         if self.prebuilt.rebuilding() is not None:
@@ -828,18 +911,26 @@ class App:
         """What name's pages can't show yet and the fix (wowstats.missing);
         full view only: the static sites leave it out (no tier lists it)."""
         from wowstats import missing
+        from wowstats.mcp import tools
 
-        snap = self.cached("missing", lambda: missing.snapshot(lambda q: self.views.vl(f"{self.views.stream} {q}")))
+        gen = answerdeps.value_mark(self.store)
+        with answerdeps.apart():  # every character's rows: the answer depends on its own part (snap_part)
+            snap = self.cached("missing", self._missing_snapshot)
+        answerdeps.note_value("psnap", name, tools.snap_part(snap, name), gen)
         return missing.for_char(snap, name)
 
     def coverage(self, name: str) -> dict:
         """What name's answers stood on (wowstats.coverage): the missing
         list's snapshot with its times, the journal's Recorder gaps and the
         Battle.net read; full view only, like `missing`."""
-        from wowstats import coverage, missing
+        from wowstats import coverage
+        from wowstats.mcp import tools
 
         try:
-            snap = self.cached("missing", lambda: missing.snapshot(lambda q: self.views.vl(f"{self.views.stream} {q}")))
+            gen = answerdeps.value_mark(self.store)
+            with answerdeps.apart():  # every character's rows: the answer depends on its own part (snap_part)
+                snap = self.cached("missing", self._missing_snapshot)
+            answerdeps.note_value("psnap", name, tools.snap_part(snap, name), gen)
         except SourceError:
             return coverage.unknown()
         try:
@@ -881,8 +972,43 @@ class App:
         return public_timeline(name, d)
 
     def snapshot(self, name: str, level: int) -> dict:
-        d = self.cached(f"snapshot:{name}:{level}", lambda: self.views.snapshot(name, level))
+        d = self.cached(f"snapshot:{name}:{level}", lambda: self._snapshot(name, level))
         return d if self.view == "full" else redact.public("snapshot", d)
+
+    def frozen_key(self, name: str, level: int) -> str | None:
+        """A finished level's key in the kept snapshots (wowstats.frozen), None for the level in play."""
+        span = self.views.finished_span(name, level)
+        if span is None:
+            return None
+        return frozen.key_of(self.prebuilt.version(), self.facts_mark(), span[:2], span[2])
+
+    def is_frozen(self, name: str, level: int) -> bool:
+        key = self.frozen_key(name, level)
+        return key is not None and self.frozen.get(name, level, key, count=False) is not None
+
+    def _snapshot(self, name: str, level: int) -> dict:
+        """Views.snapshot, a finished level's once (wowstats.frozen): kept
+        while nothing up to its last second moved."""
+        key = self.frozen_key(name, level)
+        if key is not None:
+            got = self.frozen.get(name, level, key)
+            if got is not None:
+                _, wins, _, _, _ = self.views.snapshot_inputs(name)
+                return {**got, "levels": sorted(wins)}
+        d = self.views.snapshot(name, level)
+        if key is not None and d.get("available"):
+            self.frozen.put(name, level, key, d)
+        return d
+
+    def facts_mark(self) -> str:
+        """The person's item facts and suffix tables, as data_mark says them."""
+        f = self.item_facts.facts()
+        facts = f"{len(f.items)}:{len(f.budget)}:{sum(int(v.get('h') or 0) for v in f.items.values())}"
+        from wowstats import itemsuffix
+
+        if suffix_build := itemsuffix.mark(self.env):
+            facts += f":suffixes-{suffix_build}"
+        return facts
 
     def talents(self, name: str) -> dict:
         """/api/talents: the talent history as the set keeps it (talents:<name>,
@@ -955,7 +1081,8 @@ class App:
             try:
                 # Scored from the doll's own inputs: one BiS share per slot.
                 inp = plan.inputs(self.env, name, self.store, battlenet=self.bnet_worn(name),
-                                  gear_inputs=lambda: self.views.gear_inputs(name))
+                                  gear_inputs=lambda: self.views.gear_inputs(name),
+                                  gear_key=self.views.inputs_key(name))
             except LookupError as e:
                 return {"char": name, "available": False, "why": str(e)}
             panel = insights.with_parties(dungeonview.build(inp),
@@ -1058,7 +1185,11 @@ class App:
                 # Its professions too: an official change naming one concerns it (news.official_view).
                 mine.append({**(data.get("header") or {}),
                              "professions": ((data.get("gear") or {}).get("professions")) or []})
-            mine += [{"level": c.get("level")} for c in self.chars()["chars"] if c.get("char") != name]
+            gen = answerdeps.value_mark(self.store)
+            with answerdeps.apart():  # the other characters' levels, not their newest rows (#752)
+                levels = self._other_levels(self.chars()["chars"], name)
+            answerdeps.note_value("levels", name or "", levels, gen)
+            mine += [{"level": lv} for lv in levels]
             return news.digest(chars=mine, week=week, only_mine=bool(name))
 
         return self.cached(f"news:{name or ''}:{week or ''}", build)
@@ -1126,7 +1257,8 @@ class App:
             try:
                 return plan_status(name, self.store, self.env, battlenet=self.bnet_worn(name),
                                    archive=getattr(self._building, "answers", None) is not None,
-                                   gear_inputs=lambda: self.views.gear_inputs(name))
+                                   gear_inputs=lambda: self.views.gear_inputs(name),
+                                   gear_key=self.views.inputs_key(name))
             except LookupError as e:
                 return {"available": False, "why": str(e)}
 
@@ -1194,12 +1326,7 @@ class App:
             # Battle.net's reads, and vm-wow answering again moves the mark.
             fp = before[2] if before else ""
             fp = fp if fp.endswith(":down") else fp + ":down"
-        f = self.item_facts.facts()
-        facts = f"{len(f.items)}:{len(f.budget)}:{sum(int(v.get('h') or 0) for v in f.items.values())}"
-        from wowstats import itemsuffix
-
-        if suffix_build := itemsuffix.mark(self.env):
-            facts += f":suffixes-{suffix_build}"
+        facts = self.facts_mark()
         # The day too: what is coming up (news) and the other dated parts
         # are worked out again each day, whatever the data does.
         return *events, fp, facts, datetime.now(UTC).date().isoformat()
@@ -1254,6 +1381,19 @@ class App:
         if "tool_error" in row:
             raise tools.ToolError(row["tool_error"])
         out = row["answer"]
+        if isinstance(out, dict) and tools.FOOTERS in out:
+            notes = {}
+            try:
+                for what, c in out[tools.FOOTERS].items():
+                    got = read(f"{prefix}~{what}:{c}")
+                    if got is None:
+                        return None  # computed live, as an answer the set doesn't hold
+                    notes[what] = got["value"]
+            except (prebuilt.Rebuilding, prebuilt.NotBuilt):
+                return None
+            except SourceError as exc:
+                raise tools.ToolError(str(exc)) from None
+            out = tools.splice(tool, out, notes)
         if row.get("stale"):
             out = {**out, "stale": True, "error": row["error"]}
         if old and isinstance(out, dict):
@@ -1268,15 +1408,29 @@ class App:
 
         ctx = replace(self.mcp_context(), prepared=None)
 
+        prefix = tools.stored_prefix(ctx)
+
         def compute():
             try:
-                return {"answer": tools.call(ctx, tool, {"char": char} if char else {})}
+                out = tools.call(ctx, tool, {"char": char} if char else {}, bare=True)
             except tools.ToolError as exc:
                 if isinstance(exc.__context__, (tools.SourceError, SourceError)):
                     raise SourceError(str(exc)) from exc
                 return {"tool_error": str(exc)}
+            notes(out)  # in before the answer that names them
+            return {"answer": out}
 
-        return self.cached(tools.stored_prefix(ctx) + tool + ":" + char, compute)
+        def notes(out):
+            # The footnotes, each its own answer of the set with its own inputs
+            # (tools.splice joins them when served): an upload reworks these
+            # and the uploader's own answers, not every character's (#752).
+            with answerdeps.apart():
+                for what, c in (out.get(tools.FOOTERS) or {}).items() if isinstance(out, dict) else ():
+                    self.cached(f"{prefix}~{what}:{c}", lambda what=what, c=c: {"value": tools.footer(ctx, what, c)})
+
+        row = self.cached(prefix + tool + ":" + char, compute)
+        notes(row.get("answer"))  # an answer kept from the last set: its footnotes are worked out again if they moved
+        return row
 
     def mcp_requests(self, names):
         from wowstats import missing
@@ -1422,7 +1576,7 @@ class App:
         timelines = {}
         for name in names:  # the level snapshots' gear advice to the worker processes, first (views.prefetch_bis)
             try:
-                self.views.prefetch_bis(name)
+                self.views.prefetch_bis(name, skip=lambda lv, name=name: self.is_frozen(name, lv))
             except Exception as e:  # noqa: BLE001 - worked out in the build thread then
                 prebuilt.log(f"prefetch_bis: {e!r}")
         for name in names:  # each character's first tab
@@ -1442,7 +1596,6 @@ class App:
             record.stage = "first tab"  # every character's (/healthz answers_stage)
         for tool, char in mcp:
             ask(self.mcp_answer, tool, char)
-        specs: dict = {}
         for name in names:  # the other tabs, with the saved gear choice
             if full:
                 # The analysis' facts first: a run waits for them, a tab doesn't.
@@ -1450,9 +1603,9 @@ class App:
                     ask(self.facts, name)
                 for fn in (self.dungeons, self.loot, self.people, self.meta):
                     ask(fn, name)
-                g = ask(self.gear, name, None) or {}
-                specs[name] = [None] + [sp["key"] for sp in ((g.get("spec") or {}).get("choices") or [])
-                                        if isinstance(sp, dict) and SPEC_RE.match(str(sp.get("key") or ""))]
+                # The saved choice only: another spec, mode or PvP toggle is
+                # worked out when the page first asks for it (Page.gear, #752).
+                ask(self.gear, name, None)
                 if self.model3d is not None:
                     ask(self.model3d_answer, name)
             else:
@@ -1460,21 +1613,8 @@ class App:
                     ask(self.standing_advice, name, pvp)
         if record is not None:
             record.stage = "default choices"  # every tab as it opens, saved choices: the variants next
-        if full:
-            modes = sorted(set(gearmod.MODE_NAMES.values()))
-            for name in names:  # the gear variants' advice to the worker processes (views.prefetch_advice)
-                try:
-                    self.views.prefetch_advice(name, [(spec, mode, pvp) for spec in specs.get(name) or [None]
-                                                      for mode in modes for pvp in (False, True)])
-                except Exception as e:  # noqa: BLE001 - worked out in the build thread then
-                    prebuilt.log(f"prefetch_advice: {e!r}")
         for name in names:  # every other choice the page offers
             if full:
-                # Every spec, mode and PvP choice the gear page can pick.
-                for spec in specs.get(name) or [None]:
-                    for mode in sorted(set(gearmod.MODE_NAMES.values())):
-                        for pvp in (False, True):
-                            ask(self.gear, name, spec, mode, pvp)
                 # Each earlier week the digest offers a click to.
                 for who in (None, name):
                     for w in (ask(self.news, who) or {}).get("weeks") or []:

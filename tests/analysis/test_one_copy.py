@@ -40,10 +40,10 @@ def seeded(monkeypatch, tmp_path):
     made = []
     real = duck.mirror
 
-    def counted(db, tables=None, rows=True):
+    def counted(db, tables=None, rows=True, keep=None):
         # A character's prep, rows and all (TABLES). Not semantic.read's
         # one-relation copies of a store model, made and closed per answer.
-        con = real(db, tables, rows)
+        con = real(db, tables, rows, keep)
         if rows and tables is not None:
             made.append(con)
         return con
@@ -207,3 +207,81 @@ def test_the_split_fits_the_limit(gib):
 def test_no_limit_keeps_the_old_defaults():
     b = budget.split(None)
     assert (b["copies"], b["workspaces"], b["query"], b["copy_limit"]) == (4, 6, 512 << 20, 256 << 20)
+
+
+
+def test_a_copy_is_kept_on_disk_and_read_back_after_a_restart(tmp_path, monkeypatch):
+    """#752: a restart built every character's copy again (34 s to the owner's
+    first answer). The copy is written to the state folder, named by its
+    events, and read back: the same tables and rows, no prep run. New
+    events: built again, and the older file goes."""
+    from wowstats.analysis import TABLES, prep
+
+    monkeypatch.setenv("ANALYSIS_STATE_DIR", str(tmp_path))
+    from wowstats import prebuilt
+
+    rows = seed_rows(tmp_path)
+    key = ("sqlite:x", None, "feed:wow-*", 0, prep.norm(CHAR))
+    copies.build(rows, CHAR, key).close()  # a request's build: writes nothing
+    assert not (tmp_path / "copies").exists()
+    stage = prebuilt.stages()
+    stage.__enter__()  # the builder's: kept
+    first = copies.build(rows, CHAR, key)
+    kept = list((tmp_path / "copies").iterdir())
+    assert len(kept) == 1 and kept[0].suffix == ".duckdb"
+
+    def tables(cp):
+        have = {r[0] for r in cp.con.execute("SELECT table_name FROM duckdb_tables()").fetchall()}
+        return {t: cp.con.execute(f'SELECT * FROM "{t}"').fetchall() for t in TABLES if t in have}
+
+    want = tables(first)
+    answer = first.run({"metrics": ["xp_per_hour"]})["rows"]
+    first.close()
+    real, ran = prep.build, []
+    monkeypatch.setattr(prep, "build", lambda *a, **k: ran.append(1) or real(*a, **k))
+    again = copies.build(rows, CHAR, key)
+    assert not ran and tables(again) == want and again.run({"metrics": ["xp_per_hour"]})["rows"] == answer
+    again.close()
+    # The item catalog loading between two builds of the same events (a first
+    # answer after a restart): both files stay, so the next restart restores both.
+    monkeypatch.setattr(prep, "catalog_mark", lambda: "build-1:2")
+    copies.build(rows, CHAR, key).close()
+    assert ran == [1] and len(list((tmp_path / "copies").iterdir())) == 2
+    copies.build(rows[:-1], CHAR, key).close()  # other events: built, and the older files gone
+    assert ran == [1, 1] and len(list((tmp_path / "copies").iterdir())) == 1
+    stage.__exit__(None, None, None)
+
+
+def test_a_copy_answers_a_repeated_question_once(monkeypatch):
+    """A character's copy keeps each query's answer (duck.ReadOnlyDuck.memo): a repeat runs no query, a query on
+    the clock is never kept. Copy.scored and Copy.priced keep the swapped rows' answers apart (#752)."""
+    import duckdb
+
+    from wowstats.analysis import copies, duck
+
+    con = duckdb.connect(":memory:")
+    con.execute("CREATE TABLE t (x BIGINT)")
+    con.execute("INSERT INTO t VALUES (1), (2)")
+    ro = duck.ReadOnlyDuck(con)
+    ro.memo = {}
+    ran = []
+    real = con.cursor
+
+    class Spy:
+        def __init__(self):
+            self.c = real()
+
+        def execute(self, q, *a):
+            ran.append(q)
+            return self.c.execute(q, *a)
+
+        def __getattr__(self, n):
+            return getattr(self.c, n)
+
+    monkeypatch.setattr(ro, "con", type("C", (), {"cursor": lambda self: Spy()})())
+    assert ro.run("SELECT SUM(x) FROM t")[1] == ro.run("SELECT SUM(x) FROM t")[1] == [(3,)]
+    assert ran.count("SELECT SUM(x) FROM t") == 1
+    ro.run("SELECT now() IS NOT NULL FROM t")
+    ro.run("SELECT now() IS NOT NULL FROM t")
+    assert ran.count("SELECT now() IS NOT NULL FROM t") == 2
+    assert copies.PRICED[:2] == copies.SCORED

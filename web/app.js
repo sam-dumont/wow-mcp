@@ -2411,6 +2411,7 @@ function renderAdvice(a) {
   const box = $('#advice');
   if (!box) return;
   state.advice = a;
+  box.classList.remove('working');
   if (!a.available) {
     const name = a.name || (state.data && state.data.header.name) || 'This character';
     fill(box, h('h3', { class: 'adv-h', text: 'Gear advice' }),
@@ -2787,6 +2788,19 @@ function compactList(a, list) {
   }));
 }
 
+// The pickers' choice being worked out, as the player picked it: the spec,
+// the mode, and PvP when ticked ("Discipline / Leveling / PvP").
+function workingWhat(box) {
+  const spec = box.querySelector('#gearspec');
+  const mode = box.querySelector('#gearmode');
+  const pvp = box.querySelector('#gearpvp');
+  const parts = [];
+  if (spec) parts.push(spec.selectedOptions[0]?.textContent.replace(/^Automatic: /, '') || 'Automatic');
+  if (mode) parts.push(mode.selectedOptions[0]?.textContent || '');
+  if (pvp && pvp.checked) parts.push('PvP');
+  return parts.filter(Boolean).join(' / ') || 'this view';
+}
+
 async function loadAdvice(name) {
   const current = latestRequest('gear');
   const spec = savedSpec(name);
@@ -2796,13 +2810,24 @@ async function loadAdvice(name) {
     const a = await getJSON(api('gear', STATIC ? { name } : { name, spec, mode, pvp }), {
       current, waiting: line => {
         const box = $('#advice');
-        if (box) fill(box, h('p', { role: 'status', text: line }));
+        if (!box) return;
+        const picks = box.querySelector('.specpicks');
+        // A picker click: the view on screen stays, dimmed, with a note by
+        // the pickers until the new one swaps in. A first load has no view.
+        if (!picks) { fill(box, h('p', { role: 'status', text: line })); return; }
+        box.classList.add('working');
+        let note = picks.querySelector('.workingnote');
+        if (!note) picks.append(note = h('span', { class: 'workingnote', role: 'status' }));
+        note.textContent = `Working out ${workingWhat(box)}…`;
       },
     });
     if (current()) renderAdvice(a);
   } catch (e) {
     const box = $('#advice');
-    if (box && current()) fill(box, h('p', { class: 'err', text: `Couldn’t load gear advice: ${e.message}.` }));
+    if (box && current()) {
+      box.classList.remove('working');
+      fill(box, h('p', { class: 'err', text: `Couldn’t load gear advice: ${e.message}.` }));
+    }
   }
 }
 

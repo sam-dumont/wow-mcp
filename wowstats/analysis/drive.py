@@ -860,9 +860,10 @@ class FactsPending(LookupError):
     is retried at its next pass (`failed`: why, or "not built"). A run
     opens once they are in."""
 
-    def __init__(self, why: str, failed: str = ""):
+    def __init__(self, why: str, failed: str = "", retry: int = 0):
         super().__init__(why)
         self.failed = failed
+        self.retry = retry  # seconds until the builder may have them (a build under way), else 0
 
 
 def stored_pack(env: dict, char: str) -> dict | None:
@@ -879,7 +880,7 @@ def stored_pack(env: dict, char: str) -> dict | None:
         raise FactsPending(
             f"the server is preparing {char}'s facts after new data or a changed setting"
             + (f" (the last build took about {prebuilt.about(left)})" if left else "")
-            + f": call again in about {e.retry} s") from None
+            + f": call again in about {e.retry} s", retry=int(e.retry or 0)) from None
     except prebuilt.NotBuilt as e:
         raise FactsPending(f"{char}'s facts couldn't be prepared at the last build"
                            + (f" ({e.error})" if e.error else "") + "; the server tries again at its next pass "

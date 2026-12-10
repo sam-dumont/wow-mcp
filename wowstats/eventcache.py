@@ -48,6 +48,7 @@ them goes to VictoriaLogs.
 
 from __future__ import annotations
 
+import bisect
 import contextlib
 import contextvars
 import itertools
@@ -102,6 +103,10 @@ class _Entry:
     stamp: int = 0  # which snapshot `rows` is (_STAMPS); moves only when the hourly counts did
     newest: str | None = None  # the newest event's time in `rows` (ISO UTC, seconds): the snapshot's as_of
     gen: int = -1  # the store's write generation (wowstats.eventstore) the last refresh started at
+    # (the stamp before the last refresh, its row count when that refresh only added rows after
+    # them, else -1): what a kept answer (memo) needs to fold in only the new rows.
+    prev: tuple = (0, -1)
+    memo: dict = field(default_factory=dict)  # query -> its answer at a stamp (EventCache._kept)
 
 
 class EventCache:
@@ -133,7 +138,14 @@ class EventCache:
             return None
         char, *alias = names
         self._note(q.where, names)
-        rows, index, _ = self._whole(char)
+        rows, index, stamp = self._whole(char)
+        if not logsql.relative(q.where) and not any(candidates(q.where, *self._whole(a)[:2]) for a in alias):
+            try:
+                kept = self._kept(char, query, q, rows, index, stamp)
+            except logsql.Unsupported:  # as below: outside the subset, the store answers
+                return None
+            if kept is not None:
+                return kept
         got = candidates(q.where, rows, index)
         for a in alias:
             # The first-name rows (names.first_name_aliases) are their own
@@ -147,6 +159,39 @@ class EventCache:
             return q.run(got)
         except logsql.Unsupported:  # the rows themselves are outside the subset (logsql._one_kind)
             return None
+
+    def _kept(self, char: str, text: str, q, rows: tuple, index: tuple, stamp: int) -> list[dict] | None:
+        """`q` answered from what it answered before (#752): the same
+        snapshot's answer again (several answers of a build ask the same
+        query), else, after a refresh that only added rows, its matches or
+        its running stats (logsql.Stats.fold) with only the new rows read.
+        None to answer it from every row (a filter relative to now, a
+        backfill, a stats pipe whose fields mix numbers and text)."""
+        e = self._entries.get(norm_char(char))
+        if e is None:
+            return None
+        item = e.memo.get(text)
+        now = datetime.now(UTC)
+        if item is None or item["stamp"] != stamp:
+            stats = q.pipes[0] if len(q.pipes) == 1 and isinstance(q.pipes[0], logsql.Stats) \
+                and q.pipes[0].foldable() else None
+            start, matched, state = 0, [], {}
+            if item is not None and e.stamp == stamp and e.prev == (item["stamp"], item["n"]):
+                start, matched = item["n"], list(item["matched"])
+                state = _copy_state(item["state"])
+            hits = [(i, r) for i, r in candidates_from(q.where, rows, index, start) if q.where.match(r, now)]
+            if stats is not None:
+                state = stats.fold(state, hits)
+                if state.get("mixed"):
+                    e.memo.pop(text, None)
+                    return None
+                out = stats.folded(state)
+            else:
+                matched += [r for _, r in hits]
+                out = q.run_matched(list(matched), now)
+            item = {"stamp": stamp, "n": len(rows), "matched": matched, "state": state, "out": out}
+            e.memo[text] = item
+        return [dict(r) for r in item["out"]]  # the caller may change its rows: never the kept ones
 
     # ------------------------------------------------------------ the rows
 
@@ -240,11 +285,17 @@ class EventCache:
             if not hist.get(h):  # gone (retention): nothing to read
                 e.counts.pop(h, None)
                 e.hours.pop(h, None)
+        old = (e.stamp, len(e.rows))
         todo = [h for h in changed if hist.get(h)]
         e.short = {s: n for s, n in e.short.items() if s - s % HOUR not in changed}
         for lo, hi, n in hour_pages(todo, hist, HOUR, self.page):
             self._fill(base, lo, hi, n, HOUR, e)
+        # Only hours after every row held changed (a session uploaded): the rows held keep their
+        # places and the new ones follow them, so a kept answer folds in the new rows alone.
+        first = min(changed)
+        held = sum(len(rs) for h, rs in e.hours.items() if h < first)
         self._snapshot(e)
+        e.prev = (old[0], old[1] if held == old[1] else -1)
 
     def _fill(self, base: str, lo: int, hi: int, n: int, step: int, e: _Entry) -> None:
         """Every row of [lo, hi) seconds (buckets of `step`, `n` rows when
@@ -374,6 +425,27 @@ def _exact(where, name: str) -> tuple | None:
         if isinstance(t, logsql.Term) and t.field == name and t.op in ("eq", "in"):
             return t.values
     return None
+
+
+def _copy_state(state: dict) -> dict:
+    """A Stats.fold state another reader may still hold: its groups copied."""
+    return {**state, "g": {k: [g[0], g[1], *(None if x is None else list(x) for x in g[2:])]
+                           for k, g in (state.get("g") or {}).items()}}
+
+
+def candidates_from(where, rows: tuple, index: tuple, start: int) -> list[tuple[int, dict]]:
+    """candidates' rows from place `start` on, with their places."""
+    feeds = _exact(where, "feed")
+    if feeds is None:
+        return [(i, rows[i]) for i in range(start, len(rows))]
+    by_feed, by_kind = index
+    kinds = _exact(where, "kind")
+    if kinds is None:
+        parts = [by_feed.get(f) for f in dict.fromkeys(feeds)]
+    else:
+        parts = [by_kind.get((f, k)) for f in dict.fromkeys(feeds) for k in dict.fromkeys(kinds)]
+    at = sorted(i for p in parts if p for i in p[bisect.bisect_left(p, start):])
+    return [(i, rows[i]) for i in at]
 
 
 def candidates(where, rows: tuple, index: tuple):

@@ -23,13 +23,16 @@ def counting(monkeypatch):
     build takes minutes (240 s for the owner's on 2026-12-06), the fixture's
     a second."""
     reads, worked = [], []
-    price_rows, gear_inputs = ahshared.price_rows, Views._gear_inputs
+    scans, gear_inputs = ahshared.scans, Views._gear_inputs
 
-    def read(store, *a, **k):
-        reads.append(id(store))
-        return price_rows(store, *a, **k)
+    def read(store, loc, agg, ops, start=None, end=None, where="", **k):
+        # A read of the whole house's scans, by store and window (#752: every
+        # reader of a build shares one per window, ahshared.build_scope).
+        if not where and agg == ahshared.PRICE_AGG:
+            reads.append((ahshared.store_key(store), loc, start and round(time.time() - start.timestamp(), -2)))
+        return scans(store, loc, agg, ops, start=start, end=end, where=where, **k)
 
-    monkeypatch.setattr(ahshared, "price_rows", read)
+    monkeypatch.setattr(ahshared, "scans", read)
     monkeypatch.setattr(Views, "_gear_inputs", lambda self, c: worked.append((id(self), c)) or gear_inputs(self, c))
     clock = itertools.count(time.monotonic(), FRESH_S + 1)
     monkeypatch.setattr("wowstats.views.time.monotonic", lambda: next(clock))
@@ -40,9 +43,8 @@ def test_a_publish_reads_the_scans_once_and_each_characters_gear_inputs_once(tmp
     reads, worked = counting(monkeypatch)
     env, res, _, _ = _publish(tmp_path, monkeypatch, WOW_ITEMS="off")
     assert res["built"]
-    # Once per view of the build (the public bundle's and the sealed one's
-    # each read through their own Views), never again within it.
-    assert reads and len(reads) == len(set(reads)), f"{len(reads)} reads of the scans by {len(set(reads))} views"
+    # Once per store and window in the build, whichever view or tool asks.
+    assert reads and len(reads) == len(set(reads)), f"{len(reads)} reads of the scans for {len(set(reads))} windows"
     assert worked and len(worked) == len(set(worked)), worked
     assert len({c for _, c in worked}) == res["chars"]
 

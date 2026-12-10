@@ -351,8 +351,14 @@ Three layers, all in the UI process:
   it and rebuilt each day, so never kept past the store's 23 days; the set
   is built again when vm-wow's read times of the characters' talents move
   (`App.data_mark`), and once when vm-wow stops answering and once when it
-  answers again. Every gear spec, mode and PvP choice and every news week
-  the page offers is in the set too. A set from another
+  answers again. The saved gear choice and every news week the page offers
+  are in the set too. Another gear spec, mode or PvP choice is worked out
+  on its first request, off the request ("Working this view out", a 503
+  the page retries), and kept until the next set (`Prebuilt.variant`,
+  #752). A finished level's snapshot is worked out once and kept on disk
+  (`wowstats/frozen.py`), keyed by the data version, the item facts and
+  the events up to that level's end: an upload after it never touches it,
+  a backfill inside it does. A set from another
   release, view, store, account or settings (PRICE_DAYS, WEIGHTS...), older
   than a day, or a source checkout, is never read back. With a builder, a
   request only reads stored answers (owner, 2026-12-01: "every time data

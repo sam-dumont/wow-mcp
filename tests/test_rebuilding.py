@@ -326,15 +326,23 @@ def test_a_gear_choice_serves_the_set_in_hand_until_the_answers_it_changes_are_i
     status, _, body = srv.get(f"/api/overview?name={CHAR}")
     assert status == 200 and json.loads(body)["refreshing"] is True
     # The rest waits exactly when its recorded inputs read the toggle file
-    # (#689): /api/char and the gear page's own answers read it through the
-    # gear inputs they share (which carry the saved toggle) in some builds.
-    for path, key in ((f"/api/char?name={CHAR}", f"char:{CHAR}"), (f"/api/gear?name={CHAR}", None)):
-        status, _, body = srv.get(path)
-        keys = [key] if key else [k for k in app.prebuilt.answers if k.startswith(f"gear:{CHAR}")]
-        assert status == 200, path
-        if not any(t.endswith("/gear-modes.json") for k in keys for t in app.prebuilt.deps.get(k) or {}):
-            assert "refreshing" not in json.loads(body), path
+    # (#689): /api/char reads it through the gear inputs in some builds.
+    status, _, body = srv.get(f"/api/char?name={CHAR}")
+    assert status == 200
+    if not any(t.endswith("/gear-modes.json") for t in app.prebuilt.deps.get(f"char:{CHAR}") or {}):
+        assert "refreshing" not in json.loads(body)
     assert store.reads == []
+    # The gear page under the new toggle: no set has it (the build makes the
+    # saved choice only, #752), so it is worked out off the request at once,
+    # "Working this view out" meanwhile, never the whole rebuild's wait.
+    status, _, body = srv.get(f"/api/gear?name={CHAR}")
+    assert status == 503 and json.loads(body)["line"] == "Working this view out."
+    for _ in range(600):
+        status, _, body = srv.get(f"/api/gear?name={CHAR}")
+        if status != 503:
+            break
+        time.sleep(0.05)
+    assert status == 200 and json.loads(body)["available"] is not None
     assert app.prebuilt.check() == "changed"
     status, _, body = srv.get(f"/api/overview?name={CHAR}")
     assert status == 200 and "refreshing" not in json.loads(body)

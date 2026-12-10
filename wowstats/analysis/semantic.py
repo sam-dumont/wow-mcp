@@ -1136,6 +1136,12 @@ def read(model: str, rows: list[dict], q: dict) -> dict:
     loaded into an in-memory DuckDB (locked down, as the prep's copy) for
     this call only, compiled and run as query_metric runs a question, and
     closed. No row limit but the rows given: the tool reads every key."""
+    return read_many(model, rows, [q])[0]
+
+
+def read_many(model: str, rows: list[dict], qs: list[dict]) -> list[dict]:
+    """read's answer to each of `qs` over the one relation, loaded once
+    (#752: the People tab mirrored the same rows into DuckDB five times)."""
     import sqlite3
 
     from . import duck
@@ -1154,10 +1160,14 @@ def read(model: str, rows: list[dict], q: dict) -> dict:
         con = duck.mirror(db)
         models = {model: store_spec()[model]}
         layer = _store_layer(signature(con, models))
-        c = layer.compile(q, max_limit=max(len(rows), 1))
-        out_cols, got, _ = duck.ReadOnlyDuck(con).run(c["sql"], max(len(rows), 1), c["params"])
-        return {"columns": out_cols, "rows": [dict(zip(out_cols, r, strict=True)) for r in got],
-                "definitions": c["definitions"], "query": c["query"], "sql": c["sql"], "params": c["params"]}
+        out = []
+        for q in qs:
+            c = layer.compile(q, max_limit=max(len(rows), 1))
+            out_cols, got, _ = duck.ReadOnlyDuck(con).run(c["sql"], max(len(rows), 1), c["params"])
+            out.append({"columns": out_cols, "rows": [dict(zip(out_cols, r, strict=True)) for r in got],
+                        "definitions": c["definitions"], "query": c["query"], "sql": c["sql"],
+                        "params": c["params"]})
+        return out
     finally:
         if con is not None:
             con.close()

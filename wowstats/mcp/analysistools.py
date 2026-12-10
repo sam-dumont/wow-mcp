@@ -412,6 +412,15 @@ def _guard(fn):
             # Refused whole, in the shape every driving tool's caller reads.
             return {"refused": "second_driver", "accepted": False, "stored": False, "why": str(e),
                     "driver": e.holder, "next": dict(drive.WAIT)}
+        except drive.FactsPending as e:
+            if e.retry > 0:
+                # A build under way makes them: the server waits and asks
+                # again (AnswerBuildingError), as for any answer the builder
+                # publishes; answering "none" let a client conclude there
+                # was no run (CI: the evaluation's first_pass, whenever the
+                # build was still going).
+                raise T.AnswerBuildingError(str(e), e.retry) from None
+            return {"answer": None, "why": str(e)}
         except LookupError as e:
             return {"answer": None, "why": str(e)}
     wrapped.__name__ = fn.__name__

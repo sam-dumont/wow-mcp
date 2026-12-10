@@ -143,3 +143,32 @@ def test_a_row_reads_like_the_dict_it_replaces():
     assert row.get("missing", 3) == 3 and "lo" in row and list(row) == list(d)
     with pytest.raises(KeyError):
         row["missing"]
+
+
+def test_every_whole_house_reader_shares_one_read_per_window_in_a_build(views, monkeypatch):
+    """The price list, the plan's prices, the analysis' and the MCP's `prices`
+    read the same scans: inside a build each window is read once, and each
+    reader gets what its own narrower read gave (#752)."""
+    loc, store = "", views.store
+    start30 = datetime.now(UTC) - timedelta(days=30)
+    plan_cols = ("price_copper", "item_name", "item_id", "t")
+    plan_agg = ("min(price_copper) as price_copper, max(item_name) as item_name, max(item_id) as item_id, "
+                "max(_time) as t", {"price_copper": "min", "item_name": "max", "item_id": "max", "t": "maxtime"})
+    mcp_cols = ("price_copper", "price_high_copper", "item_name", "item_id", "t")
+    mcp_agg = ("min(price_copper) as price_copper, max(price_high_copper) as price_high_copper, "
+               "max(item_name) as item_name, max(item_id) as item_id, max(_time) as t",
+               {"price_copper": "min", "price_high_copper": "max", "item_name": "max", "item_id": "max",
+                "t": "maxtime"})
+    alone = {c: [dict(r) for r in ahshared.scans(store, loc, *agg, start=start30)]
+             for c, agg in ((plan_cols, plan_agg), (mcp_cols, mcp_agg))}
+    reads = counting(monkeypatch, ahshared, "scans")
+    with views.build_scope():
+        for _ in range(3):
+            for cols in (plan_cols, mcp_cols):
+                got = ahshared.as_columns(ahshared.price_rows(store, loc, start=start30), cols)
+                assert [dict(r) for r in got] == alone[cols]
+                assert [list(r) for r in got] == [list(r) for r in alone[cols]]  # the fields' order too
+            views.price_rows()  # the page's own window (90 days): one read of its own
+    assert len(reads) == 2
+    ahshared.price_rows(store, loc, start=start30)  # outside a build: read each time, as before
+    assert len(reads) == 3

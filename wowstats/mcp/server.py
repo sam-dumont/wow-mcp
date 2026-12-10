@@ -64,7 +64,7 @@ from fastmcp.utilities.authorization import AuthContext  # noqa: E402
 from mcp.types import TextContent, ToolAnnotations  # noqa: E402
 from pydantic import PrivateAttr  # noqa: E402
 
-from wowstats import __version__  # noqa: E402
+from wowstats import __version__, priority  # noqa: E402
 
 from . import consent, prompts, reminder, skilltools, tasks, tools  # noqa: E402
 
@@ -433,7 +433,8 @@ class WowTool(Tool):
             from wowstats.analysis import drive
 
             drive.CALLER.set(caller)  # the run's "run opened" line names it (wowstats.analysis.drive)
-            out = tools.call(ctx, self.name, dict(arguments or {}), registry)
+            with priority.interactive():  # ahead of the background builds
+                out = tools.call(ctx, self.name, dict(arguments or {}), registry)
             return out, reminder.REMINDER.notice(ctx, client, self.name)
 
         try:

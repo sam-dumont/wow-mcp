@@ -61,6 +61,10 @@ GROWERS = frozenset({"repeat", "lpad", "rpad", "printf", "format", "range", "gen
 # bounds them), and unnest of a list the query made.
 TABLE_FUNCS = frozenset({"range", "generate_series", "unnest"})
 _TYPES = {"INTEGER": "BIGINT", "REAL": "DOUBLE", "TEXT": "VARCHAR"}
+# A query whose answer moves with the clock or chance: never kept (ReadOnlyDuck.memo).
+_MOVING = re.compile(r"\b(now|today|current_date|current_time|current_timestamp|localtime|localtimestamp|"
+                     r"get_current_time|get_current_timestamp|transaction_timestamp|random|setseed|uuid|"
+                     r"gen_random_uuid|current_setting)\b", re.IGNORECASE)
 
 
 def available() -> bool:
@@ -85,10 +89,21 @@ def _config() -> dict:
             "temp_directory": ""}
 
 
-def _column_type(db: sqlite3.Connection, table: str, col: str, declared: str) -> str:
+def _held(db: sqlite3.Connection, table: str, cols: list[str]) -> list[set[str]]:
+    """The SQLite types each column holds, in one pass over the table (one
+    pass per column was a second of each copy's build, #752)."""
+    if not cols:
+        return []
+    sel = ", ".join(f'group_concat(DISTINCT typeof("{c}"))' for c in cols)
+    got = db.execute(f'SELECT {sel} FROM "{table}"').fetchone() or (None,) * len(cols)  # noqa: S608
+    return [set((v or "").split(",")) - {"", "null"} for v in got]
+
+
+def _column_type(db: sqlite3.Connection, table: str, col: str, declared: str, held: set[str] | None = None) -> str:
     """BIGINT, DOUBLE or VARCHAR: what the column really holds (SQLite lets
     an INTEGER column keep a float or a string), else what it declares."""
-    held = {t for (t,) in db.execute(f'SELECT DISTINCT typeof("{col}") FROM "{table}"')} - {"null"}
+    if held is None:
+        held = _held(db, table, [col])[0]
     if "text" in held or "blob" in held:
         return "VARCHAR"
     if "real" in held:
@@ -103,41 +118,95 @@ def _finite(v):
     return None if isinstance(v, float) and not math.isfinite(v) else v
 
 
-def mirror(db: sqlite3.Connection, tables=None, rows: bool = True):
+def mirror(db: sqlite3.Connection, tables=None, rows: bool = True, keep: str | None = None):
     """An in-memory DuckDB with the prep's tables (all of them, or `tables`),
     same names, columns and order, locked down. `rows=False`: the tables
     empty, for a parent whose queries run in a child (wowstats.analysis.duckproc)
-    and which only checks and compiles them."""
+    and which only checks and compiles them. `keep`: a file the tables are
+    also written to, for restore (wowstats.analysis.copies: a restart reads
+    the copy back instead of building it again, #752)."""
     import duckdb
 
-    con = duckdb.connect(":memory:", config=_config())
+    con = duckdb.connect(":memory:", config={**_config(), "enable_external_access": keep is not None})
     names = [r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY rowid")]
     for t in names:
         if tables is not None and t not in tables:
             continue
-        cols = [(c[1], _column_type(db, t, c[1], c[2])) for c in db.execute(f'PRAGMA table_info("{t}")')]
+        info = list(db.execute(f'PRAGMA table_info("{t}")'))
+        held = _held(db, t, [c[1] for c in info])
+        cols = [(c[1], _column_type(db, t, c[1], c[2], h)) for c, h in zip(info, held, strict=True)]
         con.execute(f'CREATE TABLE "{t}" (' + ", ".join(f'"{c}" {ty}' for c, ty in cols) + ")")
         if not rows:
             continue
         cur = db.execute(f'SELECT * FROM "{t}" ORDER BY rowid' if _has_rowid(db, t) else f'SELECT * FROM "{t}"')
         _insert(con, t, [ty for _, ty in cols], iter(lambda: cur.fetchmany(CHUNK), []))
+    if keep is not None:
+        try:
+            _copy_database(con, keep, out=True)
+        finally:
+            con.execute("SET enable_external_access = false")
     con.execute("SET lock_configuration = true")
     return con
 
 
+def restore(path: str):
+    """The in-memory DuckDB mirror(keep=path) wrote, read back and locked
+    down as mirror leaves one."""
+    import duckdb
+
+    con = duckdb.connect(":memory:", config={**_config(), "enable_external_access": True})
+    try:
+        _copy_database(con, path, out=False)
+        con.execute("SET enable_external_access = false")
+        con.execute("SET lock_configuration = true")
+    except Exception:
+        con.close()
+        raise
+    return con
+
+
+def _copy_database(con, path: str, out: bool) -> None:
+    """The in-memory database into the file at `path` (out), written beside
+    it and renamed into place, or the file's tables into it."""
+    import os
+
+    target = f"{path}.{uuid.uuid4().hex}.tmp" if out else path
+    lit = "'" + target.replace("'", "''") + "'"
+    con.execute(f"ATTACH {lit} AS kept" + ("" if out else " (READ_ONLY)"))
+    try:
+        con.execute("COPY FROM DATABASE memory TO kept" if out else "COPY FROM DATABASE kept TO memory")
+    finally:
+        con.execute("DETACH kept")
+    if out:
+        os.chmod(target, 0o600)  # the person's events: theirs alone, as the state folder's other files
+        os.replace(target, path)
+
+
+_ARROW = {"BIGINT": "int64", "DOUBLE": "float64", "VARCHAR": "string"}
+
+
 def _insert(con, table: str, types: list[str], parts) -> None:
-    """Rows into a DuckDB table, a part at a time, one list parameter per
-    column (DuckDB's Python binding takes a list as is), zipped back into
-    rows by unnest. One JSON text per part, parsed by DuckDB, was the first
-    way (about 100 times faster than executemany): its parse took the
-    process up 230 MB on a 9,600-row records table and the allocator kept
-    it; the columns as lists take 50 MB, as fast (2026-11-23, DuckDB 2.0.0)."""
-    sel = ", ".join(f"unnest(CAST(? AS {ty}[]))" for ty in types)
-    ins = f'INSERT INTO "{table}" SELECT {sel}'
+    """Rows into a DuckDB table, a part at a time, as an Arrow table of the
+    part's columns (DuckDB reads it in place). One JSON text per part was
+    the first way: its parse took the process up 230 MB on a 9,600-row
+    records table (2026-11-23). Then one list parameter per column, zipped
+    back into rows by unnest: 0.3 us a cell, 2.4 s of the owner's 7.5 M-cell
+    copy, against 0.35-0.8 s as Arrow (#752)."""
+    import pyarrow as pa
+
+    cols = [f"c{i}" for i in range(len(types))]
+    kinds = [getattr(pa, _ARROW.get(ty, "string"))() for ty in types]
+    name = f"_load_{uuid.uuid4().hex}"
     for part in parts:
         if not part:
             continue
-        con.execute(ins, [_column(ty, c) for ty, c in zip(types, zip(*part, strict=True), strict=True)])
+        data = pa.table([pa.array(_column(ty, c), type=k) for ty, k, c in
+                         zip(types, kinds, zip(*part, strict=True), strict=True)], names=cols)
+        con.register(name, data)
+        try:
+            con.execute(f'INSERT INTO "{table}" SELECT * FROM "{name}"')  # noqa: S608
+        finally:
+            con.unregister(name)
 
 
 def _column(ty: str, values) -> list:
@@ -283,6 +352,15 @@ class ReadOnlyDuck:
         # own (`last_read`): queries of lanes at once run side by side.
         self._seen = threading.local()
         self._cols: dict[str, list[str]] = {}
+        # The tables each query text reads (plan_check: a pure function of the
+        # text and `tables`, a json_serialize_sql round trip each).
+        self._plans: dict[str, frozenset[str]] = {}
+        # Answers kept by query (`memo`, off unless the owner turns it on): a
+        # character's copy (wowstats.analysis.copies) is asked the same
+        # question by several tools and pages, 1.4 s of a rebuild's 4.3 s of
+        # queries on the owner's history (#752). Whoever changes the rows
+        # clears it (forget).
+        self.memo: dict | None = None
 
     @property
     def last_read(self) -> set[str]:
@@ -311,12 +389,21 @@ class ReadOnlyDuck:
         with self.lock:
             cur = self.con.cursor()
             self.last_read = set()
-            read = plan_check(cur, q, self.tables)
+            read = self._plans.get(q)
+            if read is None:
+                read = self._plans[q] = frozenset(plan_check(cur, q, self.tables))
             self.last_read = set(read)
             words = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", q))
             for t in read:
                 self.touched.update((t, c) for c in self.columns(t) if c in words)
                 self.touched.add((t, ""))
+            key, memo = None, self.memo  # the dict of the rows this query reads (Copy swaps it with them)
+            if memo is not None and self.worker is None and not _MOVING.search(q):
+                key = (q, max_rows, json.dumps(params, sort_keys=True, default=repr) if params else None)
+                hit = memo.get(key)
+                if hit is not None:
+                    cur.close()
+                    return list(hit[0]), list(hit[1]), hit[2]
             if self.worker is not None:  # a child process with a memory cap runs it (wowstats.analysis.duckproc)
                 cur.close()
                 return self.worker.run(q, max_rows, params, self.tables)
@@ -341,7 +428,16 @@ class ReadOnlyDuck:
                 timer.cancel()
                 cur.close()
         rows = [tuple(plain(v) for v in r) for r in rows]
-        return cols, rows[:max_rows], len(rows) > max_rows
+        out = cols, rows[:max_rows], len(rows) > max_rows
+        if key is not None:
+            memo[key] = (tuple(out[0]), tuple(out[1]), out[2])
+        return out
+
+    def forget(self) -> None:
+        """The kept answers go (memo): the rows changed under them."""
+        with self.lock:
+            if self.memo is not None:
+                self.memo = {}
 
     def first_row(self, sql: str, params: dict | None = None) -> dict:
         cols, rows, _ = self.run(sql, 1, params)

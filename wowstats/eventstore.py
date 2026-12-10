@@ -26,6 +26,7 @@ import contextlib
 import hashlib
 import json
 import os
+import pickle
 import sqlite3
 import threading
 import time
@@ -123,7 +124,7 @@ def changed(location: str, tenant: int, touched: set | None = None) -> None:
             t["?"] = gen
             return
         for char, feed, kind in touched:
-            t[(char,)] = t[(char, feed)] = t[(char, feed, kind)] = gen
+            t[(char,)] = t[(char, feed)] = t[(char, feed, kind)] = t[("*", feed)] = t[("*", feed, kind)] = gen
 
 
 def known_since(location: str, tenant: int, gen: int) -> bool:
@@ -159,6 +160,58 @@ def generation_of(store) -> int:
     if not isinstance(location, str):
         return 0
     return generation(location, getattr(store, "account_id", 0) or 0)
+
+
+def save_folds() -> None:
+    """Every SQLite store's kept stats answers, to disk (SQLiteEvents.save_folds):
+    called once a build is done."""
+    with _OPEN_LOCK:
+        open_ = list(_OPEN.values())
+    for s in open_:
+        if isinstance(s, SQLiteEvents):
+            with contextlib.suppress(OSError):  # a full or read-only folder: worked out again after a restart
+                s.save_folds()
+
+
+class _FoldUnpickler(pickle.Unpickler):
+    """Only the types a fold holds: a file in the events folder is the
+    process' own, and still no class of its choosing is built from it."""
+    OK = {("builtins", n) for n in ("dict", "list", "tuple", "set", "frozenset", "int", "float", "str", "bool")} \
+        | {("datetime", "datetime"), ("datetime", "timezone"), ("datetime", "timedelta")}
+
+    def find_class(self, module, name):
+        if (module, name) not in self.OK:
+            raise pickle.UnpicklingError(f"{module}.{name}")
+        return super().find_class(module, name)
+
+
+def _worth_keeping(state: dict) -> bool:
+    """A fold far smaller than the rows it sums up: the account's per
+    character counts and latest times (thousands of rows a group). The
+    house's price stats by item and day hold two rows a group: saved, they
+    made a 200 MB file that took 2.9 s to read back, about what folding
+    them again costs (measured on the owner's history, #752)."""
+    groups = state.get("g") or {}
+    return sum(g[1] for g in groups.values()) >= 100 * max(1, len(groups))
+
+
+def _save_folds(path: Path, folds: dict) -> None:
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    with open(tmp, "wb") as f:
+        os.chmod(tmp, 0o600)
+        pickle.dump({"v": 1, "folds": folds}, f, protocol=pickle.HIGHEST_PROTOCOL)
+    os.replace(tmp, path)
+
+
+def _load_folds(path: Path) -> dict:
+    try:
+        with open(path, "rb") as f:
+            got = _FoldUnpickler(f).load()
+        return got["folds"] if isinstance(got, dict) and got.get("v") == 1 else {}
+    except FileNotFoundError:
+        return {}
+    except Exception:  # noqa: BLE001 - another version's or a torn file: worked out again
+        return {}
 
 
 def get(location: str):
@@ -313,11 +366,41 @@ def _prefilter(where) -> tuple[list[str], list, int | None, int | None]:
     the positive top-level terms on the indexed columns (character, feed)
     and the absolute time bounds. wowstats.logsql then applies the whole
     filter to what's left."""
-    from .logsql import Term, top_terms
+    from .logsql import Not, Term, top_terms
 
     conds, args, lo, hi = [], [], None, None
     for t in top_terms(where):
+        neg = isinstance(t, Not) and isinstance(t.x, Term)
+        if neg:
+            t = t.x
         if not isinstance(t, Term):
+            continue
+        if t.field in ("char", "feed") and t.op == "any":
+            # `char:*`: the column (the prices' and the setup's rows have none).
+            conds.append(f"IFNULL({t.field}, '') {'=' if neg else '!='} ''")
+            continue
+        if t.field not in ("char", "feed", "_time") and t.op in ("eq", "in", "any") and '"' not in t.field:
+            # Any other field, from the row's JSON in SQLite's C (#752): a row
+            # the term refuses is never parsed in Python. Every stored value
+            # is text (stored), and a missing one reads "" as in Term.match.
+            # A whole-store read for one field's value (`demo:=true`, a kind,
+            # a few item keys) parsed every row of the store, 617,000 on the
+            # owner's data, to keep none or a handful.
+            v = f"IFNULL(json_extract(row, '$.\"{t.field}\"'), '')"
+            if t.op == "any":
+                conds.append(f"{v} {'=' if neg else '!='} ''")
+            else:
+                vals = t.values[:1] if t.op == "eq" else t.values
+                conds.append(f"{v} {'NOT IN' if neg else 'IN'} ({', '.join('?' * len(vals))})")
+                args += [str(x) for x in vals]
+            continue
+        if neg and t.field in ("char", "feed") and t.op in ("eq", "in"):
+            # `-feed:wow-combatlog`: a character's read skips its fights' rows unparsed.
+            vals = t.values[:1] if t.op == "eq" else t.values
+            conds.append(f"IFNULL({t.field}, '') NOT IN ({', '.join('?' * len(vals))})")
+            args += [str(x) for x in vals]
+            continue
+        if neg:
             continue
         if t.field in ("char", "feed") and t.op in ("eq", "in"):
             conds.append(f"{t.field} IN ({', '.join('?' * len(t.values))})")
@@ -334,6 +417,19 @@ def _prefilter(where) -> tuple[list[str], list, int | None, int | None]:
             if t.hi is not None:
                 hi = min(hi if hi is not None else 2 ** 62, _us(t.hi))
     return conds, args, lo, hi
+
+
+def _foldable(parsed) -> bool:
+    """One stats pipe that Stats.fold answers, and no time relative to now."""
+    from .logsql import Stats, Term
+
+    def rel(x) -> bool:
+        if isinstance(x, Term):
+            return x.op == "time" and x.rel_s is not None
+        return any(rel(y) for y in (getattr(x, "xs", None) or [getattr(x, "x", None)]) if y is not None)
+
+    return (len(parsed.pipes) == 1 and isinstance(parsed.pipes[0], Stats) and parsed.pipes[0].foldable()
+            and not rel(parsed.where))
 
 
 class SQLiteEvents:
@@ -416,6 +512,10 @@ class SQLiteEvents:
         hi = min(_us(end), hi) if hi is not None else _us(end)
         if hi < lo:
             lo = hi + 1  # an empty range: no row, but a stats pipe still answers (count 0)
+        if _foldable(parsed):
+            got = self._folded(tenant, q, parsed, conds, args, lo, hi)
+            if got is not None:
+                return got[:max(0, int(limit))]
         rows: list[dict] = []
         with self._conn(tenant, create=False) as con:
             if con is not None:  # None: nothing stored yet for this person, an empty store
@@ -429,9 +529,133 @@ class SQLiteEvents:
             raise Unanswerable(f"LogsQL outside what the SQLite store answers ({e}): {q[:200]}") from None
         return out[:max(0, int(limit))]
 
+    # A stats answer kept between reads (#752), per person and query text:
+    # its running groups (logsql.Stats.fold), the last row id they hold, and
+    # the stored rows its range began and ended on. A read whose range holds
+    # the same stored rows is answered from the groups; when rows arrived
+    # since and the kept answer reached past the newest row then, only the
+    # new rows are read and folded in. The same few whole-store reads (the
+    # characters, a feed's newest row, the house's prices, an hourly count)
+    # ran 2 to 14 times a build, each parsing every row: 617,000 on the
+    # owner's data, 1.5 s each; an upload's rebuild read them all again.
+    _FOLDS_LOCK = threading.Lock()
+
+    def _folded(self, tenant, q, parsed, conds, args, lo, hi) -> list[dict] | None:
+        from .logsql import lenient
+
+        st = parsed.pipes[0]
+        # The bounds are taken on the column conditions alone: every row the
+        # whole prefilter keeps is among them, so the same bounds mean the
+        # same rows.
+        cols, cargs, i = [], [], 0
+        for c in conds:
+            n = c.count("?")
+            if "json_extract" not in c:
+                cols.append(c)
+                cargs += args[i:i + n]
+            i += n
+        where = " AND ".join(["1", *cols])
+        # Per window length too: the price list reads the same stats over 90
+        # and 30 days, and one kept answer per query had each replace the
+        # other, both read whole at every build (#752). A window that moves
+        # with the clock keeps its key.
+        lock_key = (int(tenant), q, hi - lo)
+        with SQLiteEvents._FOLDS_LOCK:
+            folds = self.__dict__.setdefault("_folds", {})
+            locks = self.__dict__.setdefault("_fold_locks", {})
+            klock = locks.setdefault(lock_key, threading.Lock())
+            loaded = self.__dict__.setdefault("_folds_loaded", set())
+            if int(tenant) not in loaded:
+                loaded.add(int(tenant))
+                for k, v in _load_folds(self.folds_path(tenant)).items():
+                    folds.setdefault(k, v)
+        with klock, self._conn(tenant, create=False) as con:
+            if con is None:
+                return None
+            top = con.execute("SELECT IFNULL(MAX(id), 0) FROM events").fetchone()[0]
+            unknown = (_TOUCHED.get((self.location, int(tenant))) or {}).get("?", 0)
+
+            def bound(first: bool, upto: int):
+                order = "ASC" if first else "DESC"
+                r = con.execute(f"SELECT t_us FROM events WHERE t_us >= ? AND t_us <= ? AND id <= ? AND {where} "  # noqa: S608
+                                f"ORDER BY t_us {order} LIMIT 1", [lo, hi, upto, *cargs]).fetchone()
+                return r[0] if r else None
+
+            def past_end() -> bool:
+                # Any row at all past the range's end (one step of the time
+                # index): then an upload's rows can't be told from rows the
+                # kept answer left out, and the next read works it out again.
+                return (con.execute("SELECT MAX(t_us) FROM events").fetchone()[0] or hi) > hi
+
+            def read(after: int):
+                sql = " AND ".join(["id > ?", "id <= ?", "t_us >= ?", "t_us <= ?", *conds])
+                cur = con.execute(f"SELECT t_us, id, row FROM events WHERE {sql} ORDER BY t_us, id",  # noqa: S608
+                                  [after, top, lo, hi, *args])
+                now = datetime.now(UTC)
+                for t, i_, r in cur:
+                    row = json.loads(r)
+                    if parsed.where.match(row, now):
+                        yield (t, i_), row
+
+            e = folds.get(lock_key)
+            if e is not None and "count" in e:
+                # Read back after a restart (save_folds): the process' count
+                # of deletes starts again, so the rows the fold holds are
+                # checked by their count instead.
+                held = con.execute("SELECT COUNT(*) FROM events WHERE id <= ?", (e["top"],)).fetchone()[0]
+                e = {**e, "unknown": unknown} if held == e["count"] else None
+            state = None
+            if e is not None and e["unknown"] == unknown and top >= e["top"] \
+                    and (bound(True, e["top"]), bound(False, e["top"])) == (e["lo"], e["hi"]) \
+                    and (top == e["top"] or e["open"]):
+                state = e["state"]
+                if top > e["top"]:
+                    with lenient():
+                        st.fold(state, read(e["top"]))
+            else:
+                with lenient():
+                    state = st.fold({}, read(0))
+            if state.get("mixed"):
+                folds.pop(lock_key, None)
+                return None
+            if e is None or top != e["top"]:
+                self.__dict__.setdefault("_folds_dirty", set()).add(int(tenant))
+            folds[lock_key] = {"state": state, "top": top, "unknown": unknown, "lo": bound(True, top),
+                               "hi": bound(False, top), "open": not past_end()}
+            with lenient():
+                return st.folded(state)
+
+    def folds_path(self, tenant: int) -> Path:
+        return self.folder / f"events-{int(tenant)}.folds"
+
+    def save_folds(self) -> None:
+        """The kept stats answers (_folded) written beside their events file,
+        for the next process: after a restart, the account's first answer
+        folded the whole store again, three reads and 5 s on the owner's
+        history (#752). Only a tenant whose folds moved since the last save;
+        an entry a delete made stale stays out."""
+        with SQLiteEvents._FOLDS_LOCK:
+            dirty = self.__dict__.get("_folds_dirty") or set()
+            self.__dict__["_folds_dirty"] = set()
+            folds = dict(self.__dict__.get("_folds") or {})
+        for tenant in dirty:
+            unknown = (_TOUCHED.get((self.location, tenant)) or {}).get("?", 0)
+            with self._conn(tenant, create=False) as con:
+                if con is None:
+                    continue
+                keep = {}
+                for k, e in folds.items():
+                    if k[0] != tenant or e.get("unknown") != unknown or not _worth_keeping(e["state"]):
+                        continue
+                    n = con.execute("SELECT COUNT(*) FROM events WHERE id <= ?", (e["top"],)).fetchone()[0]
+                    keep[k] = {**{f: e[f] for f in ("state", "top", "lo", "hi", "open")}, "count": n}
+            _save_folds(self.folds_path(tenant), keep)
+
     def delete(self, tenant: int, auth_key: str = "", before: datetime | None = None) -> dict:
         """Every event of the person: their file, gone. With `before`, only
         the rows older than it."""
+        with contextlib.suppress(FileNotFoundError):
+            self.folds_path(tenant).unlink()  # kept answers of rows about to go
         if before is not None:
             with self._conn(tenant, create=False) as con:
                 if con is None:

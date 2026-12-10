@@ -12,15 +12,22 @@ requires-python = ">=3.11"
 # SQL on a locked-down in-memory copy of the prep: wowstats/analysis/duck.py)
 # and the Boring Semantic Layer (MIT, on ibis and sqlglot: it compiles the
 # metric catalogue, wowstats/analysis/semantic.yaml, to DuckDB SQL; only
-# compiled, no ibis backend, so no pandas or pyarrow:
-# docs/reference/semantic-layer.md) are core. The shipper is a standalone
+# compiled, no ibis backend, so no pandas:
+# docs/reference/semantic-layer.md) are core. PyArrow (Apache-2.0) loads the
+# prep's tables into DuckDB in one call per part: the copy's 7.5 M cells took
+# 2.4 s as list parameters and 0.35-0.8 s as an Arrow table (#752), for 28 MB
+# more resident on import. The shipper is a standalone
 # script on the standard library (shipper/wow_stats.py) and never installs
 # this package; the renderer image leaves the two out (Dockerfile). Other
 # additions are extras: `wow-stats publish` seals the full-content site with
 # AES-256-GCM, which the standard library doesn't have (pyca/cryptography,
 # well known; no hand-made crypto), and the MCP endpoint runs on FastMCP
 # (`mcp`).
-dependencies = ["duckdb==2.0.1", "boring-semantic-layer==0.3.19"]
+dependencies = [
+    "duckdb==2.0.1",
+    "boring-semantic-layer==0.3.19",
+    "pyarrow==24.0.0",
+]
 
 [project.urls]
 # wowstats.SOURCE_URL says the same (tests/test_license.py).

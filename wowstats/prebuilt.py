@@ -70,7 +70,7 @@ import weakref
 from datetime import UTC, datetime
 from pathlib import Path
 
-from wowstats import answerdeps, eventstore, timebounds
+from wowstats import answerdeps, eventstore, priority, timebounds
 from wowstats.stores import SourceError, iso, public_error
 
 CHECK_S = 60  # the builder's pass; no source written (wow-mcp 0.6.0, 3c66c106)
@@ -195,6 +195,13 @@ def facts(env: dict, char: str) -> dict | None:
         return Shelf(s).read(key)
     except NotBuilt:
         raise NotBuilt(key, s.fact_errors.get(key, "")) from None
+
+
+def revalue(token: str, digest: str) -> str:
+    """A value token's digest read back from disk: as of the events' write
+    generation now (it restarts with the process, as an events token's)."""
+    _, _, loc, tenant, _, dig = answerdeps.parse_value(token, digest)
+    return f"{eventstore.generation(loc, tenant)}:{dig}"
 
 
 def kind_of(key: str) -> str:
@@ -331,6 +338,60 @@ def deduplicated(answers: dict) -> dict:
         memo.clear()
 
 
+_VARIANT_SLOT = threading.Lock()  # Prebuilt.variant: one worked out at a time
+_STAGE: threading.local = threading.local()
+
+
+@contextlib.contextmanager
+def timed(key: str):
+    """The build's seconds per kind of answer (kind_of: gear, snapshot, mcp,
+    overview...), each answer's own time, without the answers it asked for
+    inside (they count to their own kind): the build's log line says where
+    the time went (#752). Nothing outside a build (no record)."""
+    box = getattr(_STAGE, "box", None)
+    if box is None:
+        yield
+        return
+    stack = _STAGE.stack
+    if not stack:
+        priority.build_turn()  # a request someone waits on goes first (wowstats.priority)
+    t0 = time.monotonic()
+    stack.append(0.0)
+    try:
+        yield
+    finally:
+        inner = stack.pop()
+        took = time.monotonic() - t0
+        kind = "mcp " + key.split(":")[-2] if kind_of(key) == "mcp" and key.count(":") >= 3 else kind_of(key)
+        box[kind] = box.get(kind, 0.0) + took - inner
+        if stack:
+            stack[-1] += took
+
+
+def building() -> bool:
+    """Inside a build (its thread): what only the builder writes to the
+    state folder (the kept analysis copies) is written; a request, a
+    read-only tool's, writes nothing (tests/mcp/test_annotations.py)."""
+    return getattr(_STAGE, "box", None) is not None
+
+
+@contextlib.contextmanager
+def stages():
+    """Collects timed()'s seconds per kind inside, as a dict."""
+    box: dict[str, float] = {}
+    _STAGE.box, _STAGE.stack = box, []
+    try:
+        yield box
+    finally:
+        _STAGE.box = None
+
+
+def stage_line(box: dict, top: int = 8) -> str:
+    """The slowest kinds of answers of a build, as its log line says them."""
+    got = sorted(((s, k) for k, s in box.items() if s >= 0.05), reverse=True)[:top]
+    return ", ".join(f"{k} {s:.1f} s" for s, k in got)
+
+
 def log(*a) -> None:
     print(datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "prebuilt:", *a, flush=True)
 
@@ -411,6 +472,13 @@ class Prebuilt:
         # marked refreshing), so a deploy doesn't refuse every stored tool for the whole first build.
         self.carried: dict[str, dict] | None = None
         self._since: float | None = None  # when the page started waiting
+        self.stage_s: dict[str, float] = {}  # the last full build's seconds per kind of answer (timed)
+        # The gear page's other choices (a spec, a mode or the PvP toggle
+        # other than the saved ones), worked out on first request and kept
+        # until the next set is in (variant, #752): {key: (answer, inputs)}.
+        self.variants: dict[str, tuple[dict, dict]] = {}
+        self._variants_lock = threading.Lock()
+        self._variants_busy: dict[str, str | None] = {}  # key -> None while worked out, else why it failed
 
     @property
     def watched(self) -> bool:
@@ -505,6 +573,33 @@ class Prebuilt:
             memo[token] = got
         return got
 
+    def confirm_values(self, deps: dict) -> None:
+        """The builder's check after a write, before it decides what to
+        keep: each account-wide value an answer read (answerdeps.note_value)
+        asked of the store again, once per value; one that holds is as of
+        now, so the answer stays (#752: the characters' list and the
+        missing list's snapshot made every answer stale on any upload)."""
+        memo: dict = {}
+        for d in list(deps.values()):
+            for tok, dig in list(d.items()):
+                if not tok.startswith("val:"):
+                    continue
+                name, arg, loc, tenant, was_gen, was = answerdeps.parse_value(tok, dig)
+                gen = eventstore.generation(loc, tenant)
+                if was_gen < gen and self._value_now(name, arg, memo) == was:
+                    d[tok] = f"{gen}:{was}"
+
+    def _value_now(self, name: str, arg: str, memo: dict) -> str | None:
+        """A value token's digest now (ui.App.value_now), once per `memo`;
+        None when the store doesn't answer (the answer is then stale)."""
+        key = ("val", name, arg)
+        if key not in memo:
+            try:
+                memo[key] = answerdeps.value_digest(self.app.value_now(name, arg, memo))
+            except Exception:  # noqa: BLE001 - a read that failed: worked out again, as a write it can't scope
+                memo[key] = None
+        return memo[key]
+
     def _plans_now(self, path: str) -> dict:
         """answerdeps.plans_now, read again only when the file's size or time
         moved (every check reads it)."""
@@ -527,6 +622,14 @@ class Prebuilt:
                 loc, tenant, parts = answerdeps.parse_events(tok)
                 if eventstore.touched_after(loc, tenant, parts, int(dig or 0)):
                     return "new data"
+            elif tok.startswith("val:"):
+                # The part of an account-wide read the answer used, as of a
+                # write's generation: a write since waits for the builder's
+                # check (confirm_values), which asks the store again; no
+                # request reads it.
+                _, _, loc, tenant, gen, _ = answerdeps.parse_value(tok, dig)
+                if eventstore.generation(loc, tenant) > gen:
+                    return "new data"
             elif self._now(tok, memo) != dig:
                 return "changed"
         return None
@@ -537,7 +640,7 @@ class Prebuilt:
         out: dict[str, str] = {}
         for deps in list(self.deps.values()):  # a copy: a market build adds to it meanwhile
             for tok, dig in deps.items():
-                if not tok.startswith("ev:"):
+                if not tok.startswith(("ev:", "val:")):
                     out[tok] = dig if out.get(tok, dig) == dig else "!"
         return out
 
@@ -662,7 +765,9 @@ class Prebuilt:
             # The events' write generations restart with the process: what an
             # answer read of the events is from the generation the set is
             # read back at (an upload since the save is the data mark's).
-            self.deps = {k: {t: (str(self.gen) if t.startswith("ev:") else d) for t, d in v.items()}
+            self.deps = {k: {t: (str(self.gen) if t.startswith("ev:")
+                                 else revalue(t, d) if t.startswith("val:")
+                                 else d) for t, d in v.items()}
                          for k, v in self.deps.items() if isinstance(v, dict)}
             self.inputs = self._recorded()  # over the paths as this folder spells them
             self.hide = doc.get("hide") or ""
@@ -757,6 +862,60 @@ class Prebuilt:
         if self.error:  # the detail stays in self.error, for the owner's overview (wowstats.admin)
             out.update(stale=True, error=self.public_error or "the data store didn't answer")
         return out
+
+    def variant(self, key: str, work) -> dict:
+        """An answer the build doesn't make, worked out on its first request
+        (a gear spec, mode or PvP toggle other than the saved ones, #752):
+        `work()` gives (answer, its inputs) in a thread of its own, one at a
+        time per person; meanwhile the request is answered Rebuilding with
+        a short wait (the page shows "Working this view out" and asks
+        again). Kept until the next set is in, or until an input it read
+        moves (_moved); a failure is said once (NotBuilt with why), then
+        worked out again on the next request."""
+        with self._variants_lock:
+            hit = self.variants.get(key)
+            if hit is not None and self._moved(hit[1], {}) is None:
+                return on_top(key, hit[0])
+            busy = key in self._variants_busy
+            failed = self._variants_busy.get(key) if busy else None
+            if failed is not None:
+                del self._variants_busy[key]
+                raise NotBuilt(key, failed)
+            if not busy:
+                self._variants_busy[key] = None
+                old = self.variants.pop(key, None)
+                threading.Thread(target=self._variant_run, args=(key, work, old), daemon=True,
+                                 name="variant").start()
+        raise Rebuilding({"rebuilding": True, "why": "variant", "since": iso(datetime.now(UTC)), "expected_s": None,
+                          "line": "Working this view out."}, 2)
+
+    def _variant_run(self, key: str, work, old: tuple | None = None) -> None:
+        with _VARIANT_SLOT:  # one at a time in the process: the pod's CPUs are the builds' too
+            t0 = time.monotonic()
+            try:
+                # Out of date by a write's generation only (val: tokens): the
+                # values it used asked again, as the builder does for the set
+                # (confirm_values), and kept when they hold. Without it, a
+                # store written to every few seconds had the view worked out
+                # again on every request, never served.
+                kept = None
+                if old is not None:
+                    deps = {key: dict(old[1])}
+                    self.confirm_values(deps)
+                    if self._moved(deps[key], {}) is None:
+                        kept = (old[0], deps[key])
+                with priority.interactive():
+                    answer, deps = kept or work()
+            except Exception as e:  # noqa: BLE001 - said to the request that asks next
+                log(f"variant {kind_of(key)}: {e!r}")
+                with self._variants_lock:
+                    self._variants_busy[key] = public_error(e, "this view") if isinstance(e, SourceError) \
+                        else "this view's answer failed; see the server's log"
+                return
+        with self._variants_lock:
+            self.variants[key] = (answer, deps)
+            self._variants_busy.pop(key, None)
+        log(f"variant {kind_of(key)} worked out in {time.monotonic() - t0:.1f} s, account {self.who()}")
 
     def why_not(self, key: str | None = None) -> str | None:
         """Why `key` (None: the page as a whole) waits for a build, as a
@@ -1044,13 +1203,15 @@ class Prebuilt:
                 b = Build(stamp, BUILD_LINE.get(why, "changed"), why)
                 kept = []
                 if carry:
+                    self.confirm_values(self.deps)
                     kept = [k for k in self.answers if k in self.deps and self._stale(self.stamp, k, stamp) is None]
                     b.answers.update({k: self.answers[k] for k in kept})
                     b.deps.update({k: self.deps[k] for k in kept})
                 self.build = b  # one assignment: a new record
                 until = self.until if carry else math.inf  # a kept answer's window edge stays
-                with timebounds.windows() as edge:
+                with timebounds.windows() as edge, stages() as took:
                     answers = self.app.page_answers()
+                self.stage_s = took
                 # An upload during the build: the build is still newer than
                 # the set in hand, so it goes in (served as that, marked
                 # refreshing: kept_while_rebuilding) and the next starts at
@@ -1058,6 +1219,8 @@ class Prebuilt:
                 # backfill kept sending: each build was overtaken by the
                 # next upload, for as long as the backfill ran.
                 self.answers = deduplicated(answers)
+                with self._variants_lock:
+                    self.variants = {}  # the next data version: worked out again when asked
                 self.carried = None
                 self.deps = {k: b.deps[k] for k in self.answers if k in b.deps}
                 self.mark, self.built_at, self.gen, self.hide = mark, now, gen, hide
@@ -1089,6 +1252,9 @@ class Prebuilt:
         if why not in ("market", "retry"):
             self.build_s, self.replacing = self.seconds, None
             self.save()
+            fz = getattr(self.app, "frozen", None)
+            if fz is not None:
+                fz.save()  # the finished levels this build worked out (wowstats.frozen)
             store_views()
             # The file save() just wrote is the set's size: no second serialization.
             p = self.path()
@@ -1105,12 +1271,16 @@ class Prebuilt:
                 + (f" ({len(self.answers) - len(kept)} worked out, {len(kept)} kept)" if kept else "")
                 + f", {size:.1f} MiB, in {self.seconds} s"
                 + (f", {len(self.failed)} failed (retried at the next pass)" if self.failed else "")
-                + f", account {self.who()}, {count} events")
+                + f", account {self.who()}, {count} events"
+                + (f"; slowest: {stage_line(self.stage_s)}" if self.stage_s else ""))
             # What the build worked with and let go goes back to the system
             # (glibc's malloc_trim; a no-op elsewhere), the set already served.
             from wowstats.analysis import budget
 
             budget.trim()
+            # The stores' kept stats answers to disk, for the first answers
+            # after a restart (eventstore.save_folds, #752).
+            eventstore.save_folds()
             for hook in ON_BUILD:
                 try:
                     hook(self.app)
@@ -1195,19 +1365,25 @@ def headroom() -> int | None:
     return None if now is None else max(total - now, 0)
 
 
+CPU_MAX = Path("/sys/fs/cgroup/cpu.max")
+
+
 def cpus() -> int:
-    """The CPUs this process may use: the container's quota (cgroup v2
-    cpu.max, rounded up), else the CPUs it may run on."""
+    """The CPUs this process may use: the fewer of the container's quota
+    (cgroup v2 cpu.max, rounded up) and the CPUs it may run on
+    (sched_getaffinity; the host's count where there is none, macOS). A
+    2-CPU pod on a 16-CPU node is 2, never 16 (#752)."""
     try:
-        quota, period = Path("/sys/fs/cgroup/cpu.max").read_text().split()[:2]
+        have = len(os.sched_getaffinity(0))
+    except AttributeError:  # macOS
+        have = os.cpu_count() or 1
+    try:
+        quota, period = CPU_MAX.read_text().split()[:2]
         if quota != "max":
-            return max(1, math.ceil(int(quota) / int(period)))
+            have = min(have, math.ceil(int(quota) / int(period)))
     except (OSError, ValueError):
         pass
-    try:
-        return max(1, len(os.sched_getaffinity(0)))
-    except AttributeError:  # macOS
-        return max(1, os.cpu_count() or 1)
+    return max(1, have)
 
 
 class Memory:

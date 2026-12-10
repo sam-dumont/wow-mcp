@@ -37,7 +37,7 @@ def demo(tmp_path_factory):
         mine = _mine(rows)
         db = prep.build(mine, D.CHAR, route.reference(), advice=analysis.advice_for(mine, D.CHAR, {}), prices=prices)
         layer, ro = semantic.local(db)
-        yield {"rows": rows, "prices": prices, "db": db, "layer": layer, "ro": ro,
+        yield {"rows": rows, "prices": prices, "db": db, "layer": layer, "ro": ro, "env": env,
                "ah": lanes.facts_of(lanes.pack(db, layer, ro))["gear.auction_house"]}
 
 
@@ -175,3 +175,39 @@ def test_a_weapon_listings_gain_is_only_what_the_purchase_adds_with_equipment_al
             assert priced[10033] == round(22.85 / 0.8574, 2)
         finally:
             db.close()
+
+
+def test_the_lane_pack_reads_the_copy_with_advice_and_prices_swapped_in(demo, monkeypatch):
+    """lanes.build reads the character's analysis copy with the gear advice and the prices swapped in
+    (copies.Copy.priced), not a second prep build and DuckDB mirror of the same events: the same pack as a
+    build of its own, and the copy's own rows back after (#752)."""
+    from wowstats.analysis import copies
+
+    mine = _mine(demo["rows"])
+    with D.clock():
+        ref = prep.build([dict(r) for r in mine], D.CHAR, route.reference(), map_sizes=copies.map_sizes(),
+                         advice=analysis.advice_for(mine, D.CHAR, {}), prices=demo["prices"])
+        want = lanes.pack(ref, *semantic.local(ref))
+        cp = copies.build([dict(r) for r in mine], D.CHAR)
+        try:
+            own = {t: cp.con.execute(f'SELECT * FROM "{t}"').fetchall() for t in copies.PRICED}
+            with cp.priced(analysis.advice_for(mine, D.CHAR, {}), demo["prices"], D.CHAR,
+                           prep.ruleset_of(mine, D.CHAR)) as (layer, ro):
+                assert cp.con.execute("SELECT COUNT(*) FROM ah_upgrades").fetchone()[0] == 5
+                got = lanes.pack(cp, layer, ro)
+            assert got == want
+            assert {t: cp.con.execute(f'SELECT * FROM "{t}"').fetchall() for t in copies.PRICED} == own
+        finally:
+            cp.close()
+        # lanes.build itself: no prep build of its own once the copy is there.
+        copies.clear()
+        env = {**demo["env"], "WOW_ITEMS": "off"}
+        copies.of(store_for(env), D.CHAR)
+        calls = []
+        real = prep.build
+        monkeypatch.setattr(prep, "build", lambda *a, **k: calls.append(1) or real(*a, **k))
+        try:
+            got = lanes.build(env, D.CHAR)
+        finally:
+            copies.clear()
+        assert calls == [] and got["pack"]["lanes"]

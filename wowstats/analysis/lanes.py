@@ -654,7 +654,7 @@ def build(env: dict, char: str, store=None) -> dict:
     from wowstats.mcp import route
     from wowstats.plan.facts import store_for
 
-    from . import advice_for, kb, prep, prices_for, semantic
+    from . import advice_for, copies, kb, prep, prices_for, semantic
 
     st = store_for(env, store)
     c = prep.norm(char)
@@ -662,8 +662,22 @@ def build(env: dict, char: str, store=None) -> dict:
         rows = prep.query(st, st.stream, c)
     if not rows:
         raise LookupError(f"no events for {c}")
-    db = prep.build(rows, c, route.reference(), map_sizes=kb.shared(env).meta.get("ui_map"),
-                    advice=advice_for(rows, c, env), prices=prices_for(st, env, c))
+    advice, prices = advice_for(rows, c, env), prices_for(st, env, c)
+    sizes = kb.shared(env).meta.get("ui_map")
+    # The character's analysis copy is the same build but for the advice and
+    # the prices: they are swapped in for the pack (copies.Copy.priced), no
+    # second prep build and DuckDB mirror of the same events (#752).
+    if sizes == copies.map_sizes():
+        with copies.holding():
+            cp = copies.of(st, c, rows)
+            if cp is not None:
+                try:
+                    with cp.priced(advice, prices, c, prep.ruleset_of(rows, c)) as (layer, ro):
+                        p = pack(cp, layer, ro)
+                    return {"pack": p, "hash": digest(p)}
+                except copies.Unlike:
+                    pass
+    db = prep.build(rows, c, route.reference(), map_sizes=sizes, advice=advice, prices=prices)
     layer, ro = semantic.local(db)
     try:
         p = pack(db, layer, ro)

@@ -10,6 +10,7 @@ from __future__ import annotations
 import concurrent.futures
 import contextlib
 import contextvars
+import copy
 import json
 import logging
 import threading
@@ -165,6 +166,10 @@ def card_title(cls, spec: dict | None) -> str | None:
 # the scans and its gear_inputs per character. The pool's tasks see it too
 # (ContextPool copies the context); a request in another thread never does.
 _BUILD: contextvars.ContextVar[dict | None] = contextvars.ContextVar("views_build", default=None)
+# The same build's gear_inputs shared between Views instances whose inputs are
+# equal (Views.inputs_key): the page's and the MCP's are two instances over
+# the same events, and each worked them out (#752).
+_SHARED_GEAR: contextvars.ContextVar[dict | None] = contextvars.ContextVar("views_shared_gear", default=None)
 
 
 class ContextPool(concurrent.futures.ThreadPoolExecutor):
@@ -486,6 +491,7 @@ class Views:
         # most, as every level's snapshot reads it.
         self._recon: dict[str, tuple[float, object]] = {}
         self._snap_in: dict[str, tuple[float, tuple]] = {}
+        self._chars: dict[str, tuple] = {}  # char's answer per character, kept a minute (char)
         # The quests each character's history says are done (quests_history,
         # never Battle.net's): worked out once a minute at most.
         self._done: dict[str, tuple[float, dict[int, str]]] = {}
@@ -496,6 +502,7 @@ class Views:
         # The last build's gear_inputs per character, with the events'
         # write generation they were read at (build_scope, gear_inputs).
         self._built_gear: tuple[int, dict] | None = None
+        self._row_times: tuple | None = None  # a character's cached rows and their times, sorted (finished_span)
 
     def expire(self) -> None:
         """Forget what the views kept a minute (the replay, the snapshots'
@@ -503,6 +510,7 @@ class Views:
         the next answers are worked out from the stores as they are now."""
         self._recon.clear()
         self._snap_in.clear()
+        self._chars.clear()
         self._done.clear()
         with self._prices_lock:
             self._prices = None
@@ -576,6 +584,20 @@ class Views:
         out.sort(key=lambda r: (r["char"] != dc, -parse_t(r["last_seen"]).timestamp()))
         return out
 
+    def own_aliases(self, char: str) -> list[str]:
+        """The spellings `char`'s rows carry (Name-Realm, Name Realm, the
+        first name an older shipper wrote), from the characters' list: an
+        answer reading through them (char_filter) depends on them, not on
+        every character's count (answerdeps.note_value, #752)."""
+        from wowstats import answerdeps
+
+        gen = answerdeps.value_mark(self.store)
+        with answerdeps.apart():
+            self.chars()
+        got = sorted(self._aliases.get(char) or [])
+        answerdeps.note_value("aliases", char, got, gen)
+        return got
+
     @contextlib.contextmanager
     def build_scope(self):
         """One build of the page's answers (wowstats.ui.App.page_answers):
@@ -594,10 +616,12 @@ class Views:
             return
         hold: dict = {}
         tok = _BUILD.set(hold)
+        stok = _SHARED_GEAR.set({})
         try:
-            with gearmod.source_memo():
+            with gearmod.source_memo(), ahshared.build_scope(self.store), prep.shared_first():
                 yield
         finally:
+            _SHARED_GEAR.reset(stok)
             _BUILD.reset(tok)
             for views, mine in hold.items():
                 views._built_gear = (mine["gen"], mine["gear"])
@@ -651,6 +675,20 @@ class Views:
         return "char:in(" + ", ".join(lq(n) for n in names) + ")"
 
     def char(self, char: str) -> dict:
+        """The character's page data (_char), worked out once a minute per
+        character while its reads hold (_minute): the char tab, loot, people,
+        the snapshots' inputs and class_meta each worked it out again over the
+        whole history, 5 times a build (#752). Kept while the events' write
+        generation holds too; a copy each time: callers may change what they
+        get."""
+        gen = generation_of(self.store)
+        hit = self._chars.get(char)
+        cache = {char: hit[1]} if hit and hit[0] == gen else {}
+        out = self._minute(cache, char, lambda: self._char(char))
+        self._chars[char] = (gen, cache[char])
+        return copy.deepcopy(out)
+
+    def _char(self, char: str) -> dict:
         cf = self.char_filter(char)
         st = self.stream
         rec = f'{st} feed:="wow-recorder" {cf}'
@@ -1310,52 +1348,17 @@ class Views:
         def work():
             return gearmod.advise(gearmod.reference(), gi["sheet"], spec=spec, mode=mode, **gear_args(gi))
 
-        from wowstats import workers
-
         hold = self._hold()
         if hold is None:
             return work()
         key = (char, spec, gearmod.mode_at_level(mode, gi.get("level")), bool(gi.get("pvp")))
         memo = hold.setdefault("advice", {})
         hit = memo.get(key)
-        if hit is None:
-            ok, got = workers.taken(hold.get("advice_sent", {}).pop(key, None))
-            if ok:  # worked out in a worker (prefetch_advice): its reads recorded here
-                seen = eventcache.Seen()
-                seen.deps = got[1]
-                hit = memo[key] = (got[0], seen)
         if hit is None or not answerdeps.holds(getattr(hit[1], "deps", None)):
             hit = memo[key] = eventcache.computed(work)
             return hit[0]
         eventcache.replay(hit[1])
         return hit[0]
-
-    def prefetch_advice(self, char: str, variants: list[tuple]) -> None:
-        """The gear variants' advice (spec, mode, pvp) sent to the build's
-        worker processes (wowstats.workers), one per variant _advice can tell
-        apart; _advice takes each, or works out itself one no worker has
-        started. Nothing without workers or outside a build."""
-        from wowstats import answerdeps, workers
-
-        hold = self._hold()
-        if hold is None or workers.size() < 1:
-            return
-        gi0 = self.gear_inputs(char)
-        if not gi0.get("available"):
-            return
-        sent = hold.setdefault("advice_sent", {})
-        memo = hold.setdefault("advice", {})
-        roots = sorted(answerdeps.ROOTS)
-        for spec, mode, pvp in variants:
-            mode = gearmode.saved(self.settings.state, char) if mode is None else mode
-            gi = gi0 if pvp is None else {**gi0, "pvp": pvp}
-            key = (char, spec, gearmod.mode_at_level(mode, gi.get("level")), bool(gi.get("pvp")))
-            if key in sent or key in memo:
-                continue
-            fut = workers.submit(workers.advise, gi["sheet"], {"spec": spec, "mode": mode, **gear_args(gi)}, roots)
-            if fut is None:
-                return
-            sent[key] = fut
 
     def gear_inputs(self, char: str) -> dict:
         """_gear_inputs, once per character in a build (build_scope): every
@@ -1380,10 +1383,28 @@ class Views:
             return {**gi, "weights": self.settings.weights.get(char), "pvp": gearmode.pvp(self.settings.state, char)}
         hit = hold["gear"].get(char)
         if hit is None or not answerdeps.holds(getattr(hit[1], "deps", None)):
-            hit = hold["gear"][char] = eventcache.computed(lambda: self._gear_inputs(char))
-            return hit[0]
+            shared = _SHARED_GEAR.get()
+            key = (hold["gen"], self.inputs_key(char))
+            hit = None if shared is None else shared.get(key)
+            if hit is None or not answerdeps.holds(getattr(hit[1], "deps", None)):
+                hit = hold["gear"][char] = eventcache.computed(lambda: self._gear_inputs(char))
+                if shared is not None:
+                    shared[key] = hit
+                return hit[0]
+            hold["gear"][char] = hit
         eventcache.replay(hit[1])
         return hit[0]
+
+    def inputs_key(self, char: str) -> tuple:
+        """Everything _gear_inputs reads besides the events' generation: the
+        stores it asks (the events, the archive, the person, and vm-wow's
+        profile series for Battle.net; the market's vm_url is never read
+        there) and the settings, whole. Two Views with equal keys work out
+        equal gear inputs: the page's and the MCP's share one."""
+        s = self.store
+        return (char, type(s).__name__, id(s) if not isinstance(getattr(s, "vl_url", None), str) else None,
+                *(getattr(s, a, None) for a in ("vl_url", "vl_archive_url", "stream", "logs_filter", "hot_days",
+                                                "account_id", "profile_vm_url")), repr(self.settings))
 
     def _gear_inputs(self, char: str) -> dict:
         """What the doll's advice is scored from: the newest sheet with
@@ -1630,6 +1651,28 @@ class Views:
 
         return self._minute(self._snap_in, char, build)
 
+    def finished_span(self, char: str, level: int) -> tuple[str, str, int] | None:
+        """A finished level's span (its ding, the next ding) and how many of
+        the character's events fall up to the next ding's second: what its
+        snapshot reads (wowstats.frozen). None for the level in play or one
+        the timeline doesn't have."""
+        import bisect
+
+        _, wins, _, _, _ = self.snapshot_inputs(char)
+        span = wins.get(level)
+        if span is None or span[1] is None:
+            return None
+        try:
+            rows = self.store.cache.rows(char) if getattr(self.store, "use_cache", False) else None
+        except SourceError:  # a store the snapshot doesn't read through (a publish's stand-in): not kept
+            return None
+        if rows is None:
+            return None
+        memo = self._row_times
+        if memo is None or memo[0] is not rows:
+            memo = self._row_times = (rows, sorted(parse_t(r.get("_time")).timestamp() for r in rows))
+        return (iso(span[0]) if span[0] else "", iso(span[1]), bisect.bisect_right(memo[1], span[1].timestamp()))
+
     def snapshot(self, char: str, level: int) -> dict:
         """The character as it was at `level` (the level slider)."""
         data, wins, ds, gh, skills = self.snapshot_inputs(char)
@@ -1717,7 +1760,7 @@ class Views:
                "professions": json.dumps(g.get("professions") or [])}
         return gearmod.sheet(row, hd)
 
-    def prefetch_bis(self, char: str) -> None:
+    def prefetch_bis(self, char: str, skip=None) -> None:
         """Every level snapshot's advice (_bis_at) sent to the build's worker
         processes (wowstats.workers) at once, inside a build: the build
         thread reads each when its snapshot comes, and works out meanwhile
@@ -1733,8 +1776,8 @@ class Views:
         weights = self.settings.weights.get(char)
         for level, span in wins.items():
             g = insights.snapshot_gear(span, gh)
-            if g is None or (char, level) in sent:
-                continue
+            if g is None or (char, level) in sent or (skip is not None and skip(level)):
+                continue  # `skip`: a level kept from an earlier build (wowstats.frozen)
             try:
                 sheet = self._bis_sheet(g, data)
             except (gearmod.GearError, ValueError, TypeError):

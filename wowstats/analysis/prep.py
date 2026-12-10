@@ -16,12 +16,15 @@ since 2026-11-20 they come from Battle.net's API only (no add-on).
 from __future__ import annotations
 
 import bisect
+import contextlib
 import hashlib
+import itertools
 import json
 import math
 import os
 import re
 import sqlite3
+import threading
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
@@ -1478,6 +1481,89 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     char = norm(char)
     rows = [r for r in dedupe(rows) if norm(r.get("char", "")) == char]
     mark = input_mark(rows)
+    first = _first_held(char, mark, route, map_sizes)
+    if first is None:
+        first = _first(rows, char, route, map_sizes)
+        _first_keep(char, mark, route, map_sizes, first)
+    db, rows, rec = first
+    _lockouts(db, rows, now)
+    _flight_nodes(db)
+    _achievements(db)
+    if rows:  # forever-db's chains, for a character the stores know
+        _attunements(db, _who(rows, rec).get("faction"))
+    _item_values(db, cards if cards is not None else _held_cards())
+    _inventory(db, rows)
+    _upgrades(db, (advice or {}).get("upgrades_all") or [])
+    _gear_fit(db, advice)
+    _ah(db, prices or [], _who(rows, rec).get("faction") if rows else None, _ruleset(rows), now)
+    _meta(db, char, rows, rec, now, mark)
+    from wowstats.analysis import state  # the state history (its own module: it reads prep's tables)
+
+    state.build(db, rows, char)
+    _aggregates(db)
+    _dictionary(db)
+    db.commit()
+    return db
+
+
+# Inside a page build (shared_first): each character's _first, kept for the
+# other build of the same events. The page's lane pack (lanes.build) and
+# the MCP's analysis copy (copies.build) each ran the whole prep on the same
+# rows, a build apart only in the advice and prices: 2 x 4.5 s per
+# character on the owner's data (#752).
+_FIRST: dict[tuple, tuple] = {}
+_FIRST_DEPTH = [0]
+_FIRST_LOCK = threading.Lock()
+
+
+@contextlib.contextmanager
+def shared_first():
+    """While inside, a character's _first is worked out once per input."""
+    with _FIRST_LOCK:
+        _FIRST_DEPTH[0] += 1
+    try:
+        yield
+    finally:
+        with _FIRST_LOCK:
+            _FIRST_DEPTH[0] -= 1
+            if not _FIRST_DEPTH[0]:
+                for db, *_ in _FIRST.values():
+                    db.close()
+                _FIRST.clear()
+
+
+def _first_key(char, mark, route, map_sizes) -> tuple:
+    return (char, mark, id(route), json.dumps(map_sizes, sort_keys=True, default=str))
+
+
+def _first_held(char, mark, route, map_sizes) -> tuple | None:
+    with _FIRST_LOCK:
+        held = _FIRST.get(_first_key(char, mark, route, map_sizes)) if _FIRST_DEPTH[0] else None
+        if held is None:
+            return None
+        db = sqlite3.connect(":memory:", check_same_thread=False)
+        held[0].backup(db)
+    db.execute("PRAGMA foreign_keys=OFF")
+    return db, held[1], held[2]
+
+
+def _first_keep(char, mark, route, map_sizes, first: tuple) -> None:
+    with _FIRST_LOCK:
+        if not _FIRST_DEPTH[0]:
+            return
+        first[0].commit()  # a backup waits on the source's open transaction
+        db = sqlite3.connect(":memory:", check_same_thread=False)
+        first[0].backup(db)
+        old = _FIRST.pop(_first_key(char, mark, route, map_sizes), None)
+        if old is not None:
+            old[0].close()
+        _FIRST[_first_key(char, mark, route, map_sizes)] = (db, first[1], first[2])
+
+
+def _first(rows: list[dict], char: str, route, map_sizes) -> tuple:
+    """build up to what a build's own inputs (the clock, the gear advice, the
+    prices, the item cards) change: the part a page build and the analysis
+    copy of the same events share (_first_held). (db, rows, rec)."""
     for r in rows:
         r["_t"] = parse_t(r.get("_time")).timestamp()
     rows.sort(key=lambda r: (r["_t"], *record_order(r)))
@@ -1822,24 +1908,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     _fight_pace(db)
     _kill_speed(db)
     _fight_measures(db)
-    _lockouts(db, rows, now)
-    _flight_nodes(db)
-    _achievements(db)
-    if rows:  # forever-db's chains, for a character the stores know
-        _attunements(db, _who(rows, rec).get("faction"))
-    _item_values(db, cards if cards is not None else _held_cards())
-    _inventory(db, rows)
-    _upgrades(db, (advice or {}).get("upgrades_all") or [])
-    _gear_fit(db, advice)
-    _ah(db, prices or [], _who(rows, rec).get("faction") if rows else None, _ruleset(rows), now)
-    _meta(db, char, rows, rec, now, mark)
-    from wowstats.analysis import state  # the state history (its own module: it reads prep's tables)
-
-    state.build(db, rows, char)
-    _aggregates(db)
-    _dictionary(db)
-    db.commit()
-    return db
+    return db, rows, rec
 
 
 def _schema(db: sqlite3.Connection) -> None:
@@ -2034,6 +2103,20 @@ def _schema(db: sqlite3.Connection) -> None:
 
 
 def _sessions(db: sqlite3.Connection) -> None:
+    # Each session's lookups by an index on it, for this step only: without
+    # one each walked the records in time order to the session, sessions x
+    # records (#752). Dropped after, so the copy's schema is unchanged.
+    db.execute("CREATE INDEX sessions_records ON records (session_id, t)")
+    db.execute("CREATE INDEX sessions_positions ON positions (session_id)")
+    db.execute("CREATE INDEX sessions_xp ON xp (session_id)")
+    try:
+        _sessions_rows(db)
+    finally:
+        for ix in ("sessions_records", "sessions_positions", "sessions_xp"):
+            db.execute(f"DROP INDEX {ix}")
+
+
+def _sessions_rows(db: sqlite3.Connection) -> None:
     rows = db.execute("SELECT session_id, MIN(t), MAX(t), COUNT(*) FROM (SELECT session_id, t FROM records "
                       "UNION ALL SELECT session_id, t FROM positions) GROUP BY session_id ORDER BY session_id"
                       ).fetchall()
@@ -2398,6 +2481,7 @@ SAME_SNAPSHOT_S = 120
 
 
 def _snapshots(db, rows) -> None:
+    online = _online_in(db)
     snaps = sorted((r for r in rows if r.get("feed") == "wow-character" and r.get("kind") != "played"
                     and _int(r.get("money_copper")) is not None), key=lambda r: r["_t"])
     alto = [r for r in snaps if r.get("source") == "altoholic"]
@@ -2426,7 +2510,7 @@ def _snapshots(db, rows) -> None:
         rest = _on(r.get("resting"))
         out.append((r["_t"], _iso(r["_t"], TZ), _int(r.get("level")), _int(r.get("xp")), _int(r.get("xp_max")),
                     _int(r.get("money_copper")), r.get("zone"), r.get("bind"), rest,
-                    _online(db, prev, r["_t"]) if prev is not None else None, _int(r.get("rested_xp")),
+                    online(prev, r["_t"]) if prev is not None else None, _int(r.get("rested_xp")),
                     r.get("subzone"), r.get("source")))
         prev = r["_t"]
     db.executemany("INSERT INTO snapshots VALUES (" + ",".join("?" * 13) + ")", out)
@@ -2534,9 +2618,15 @@ def _quests(db, done: dict[int, dict] | None = None) -> None:
                     q.get("open_online_s"), q.get("quest_s"), q.get("done_why")))
     db.executemany("INSERT INTO quests VALUES (" + ",".join("?" * 17) + ",NULL,NULL)", out)
     # The dungeon a quest belongs to, and the trip its hand-in counted toward.
+    # Each quest's two lookups by an index for the update only: without one
+    # each scanned every record, quests x records (2.9 s of 41 for a first
+    # character_summary on the owner's history, #752). Dropped after, so the
+    # copy's schema is unchanged.
+    db.execute("CREATE INDEX quests_lookup ON records (quest_id, kind, t)")
     db.execute("UPDATE quests SET dungeon_id = (SELECT MAX(r.dungeon_quest) FROM records r WHERE r.quest_id = "
                "quests.quest_id), trip_id = (SELECT MAX(r.trip_quest_id) FROM records r WHERE r.kind = 'turnin' "
                "AND r.quest_id = quests.quest_id AND r.t = quests.closed_t)")
+    db.execute("DROP INDEX quests_lookup")
 
 
 def _trainer_prices(db, rows, cls: str | None) -> None:
@@ -2628,6 +2718,7 @@ def _gold_moves(db) -> None:
     is never called repairs: it is loot coin, vendor and auction sales and
     mail in, less repairs, purchases, unpriced training, flights and mail
     out, and no record names any of them."""
+    online = _online_in(db)
     snaps = db.execute("SELECT t, level, money_copper, source FROM snapshots ORDER BY t").fetchall()
     out = []
     for (t0, lv0, m0, s0), (t1, lv1, m1, s1) in zip(snaps, snaps[1:], strict=False):
@@ -2640,7 +2731,7 @@ def _gold_moves(db) -> None:
         session = db.execute("SELECT session_id FROM sessions WHERE start_t <= ? ORDER BY start_t DESC LIMIT 1",
                              (t1,)).fetchone()
         out.append((t0, t1, _iso(t0, TZ), lv0, lv1, m0, m1, m1 - m0, quest, m1 - m0 - quest + spent, dings,
-                    _online(db, t0, t1), session[0] if session else None, spent, m1 - m0 + spent, unpriced, s0, s1,
+                    online(t0, t1), session[0] if session else None, spent, m1 - m0 + spent, unpriced, s0, s1,
                     None, 0, None))
     db.executemany("INSERT INTO gold_moves VALUES (" + ",".join("?" * 21) + ")", out)
 
@@ -4087,6 +4178,28 @@ def _online(db, t0: float, t1: float) -> float:
                       (t1, t0, t0, t1)).fetchone()[0]
 
 
+def _online_in(db):
+    """_online over the timeline as it stands now, for a step that asks it
+    many times: each ask walked the timeline from its first span to the
+    window's end, asks x spans (#752). The spans before the first one that
+    can reach the window (_ends: the latest end so far, which only grows)
+    are all over by its start, so the same sum is asked from there: the
+    same spans in the same order, the same total to the last bit."""
+    tl = db.execute("SELECT t0, t1 FROM timeline WHERE t0 IS NOT NULL AND t1 IS NOT NULL ORDER BY t0").fetchall()
+    starts = [r[0] for r in tl]
+    ends = list(itertools.accumulate((r[1] for r in tl), max))
+
+    def online(t0: float, t1: float) -> float:
+        if t1 <= t0:
+            return 0.0
+        lo = bisect.bisect_right(ends, t0)
+        return db.execute("SELECT COALESCE(SUM(MIN(t1, ?) - MAX(t0, ?)), 0) FROM timeline "
+                          "WHERE t1 > ? AND t0 < ? AND t0 >= ?",
+                          (t1, t0, t0, t1, starts[lo] if lo < len(starts) else t1)).fetchone()[0]
+
+    return online
+
+
 def _dungeon_trips(db, rows) -> None:
     """dungeon_trips: one row per dungeon run, widened to the Polestar lookup
     guides' pickup and hand-in steps around it. Observable facts only.
@@ -4099,6 +4212,7 @@ def _dungeon_trips(db, rows) -> None:
     the next run; a later one adds its XP only (`xp_quests_outside`). The
     records carry the trip (`trip_quest_id`) so a zone's quest XP can leave
     it out."""
+    online = _online_in(db)
     from wowstats import dungeonquests
 
     runs = db.execute("SELECT name, dungeon_id, level, start_t, COALESCE(left_t, start_t + COALESCE(seconds, 0)), "
@@ -4223,10 +4337,10 @@ def _dungeon_trips(db, rows) -> None:
         trips.append((i + 1, name, did, lvs[0] if lvs else lv, start, end,
                       _local(start).isoformat(timespec="seconds"), _local(end).isoformat(timespec="seconds"),
                       "guides" if pick_t or hand_t else "instance",
-                      _online(db, start, pick_end) if seen_out else None,
-                      _online(db, pick_end, r0) if seen_out else None, _online(db, r0, r1),
-                      _online(db, r1, back_end) if seen_back else None,
-                      _online(db, back_end, end) if seen_hand else None, _online(db, start, end),
+                      online(start, pick_end) if seen_out else None,
+                      online(pick_end, r0) if seen_out else None, online(r0, r1),
+                      online(r1, back_end) if seen_back else None,
+                      online(back_end, end) if seen_hand else None, online(start, end),
                       afk, xk, xp_kills, xp_q,
                       json.dumps(sorted(qset)), len(handed), json.dumps([list(x) for x in loot]),
                       sum(x[1] for x in loot), json.dumps(rewards),
@@ -4247,6 +4361,19 @@ def _dungeon_quest_marks(db) -> None:
     ids = [r[0] for r in db.execute("SELECT DISTINCT quest_id FROM records WHERE quest_id IS NOT NULL")]
     db.executemany("UPDATE records SET dungeon_quest = ? WHERE quest_id = ?",
                    [(ms[0], q) for q in ids for ms in [dungeonquests.dungeons_of(q)] if ms])
+
+
+def ruleset_of(rows: list[dict], char: str) -> str | None:
+    """_ruleset of what build(rows, char) reads, without sorting every row:
+    the newest character record with a realm, in build's own order (time,
+    record_order, then the later row of a tie)."""
+    char, best = norm(char), None
+    for i, r in enumerate(dedupe(rows)):
+        if r.get("feed") == "wow-character" and r.get("realm") and norm(r.get("char", "")) == char:
+            k = (parse_t(r.get("_time")).timestamp(), *record_order(r), i)
+            if best is None or k > best[0]:
+                best = (k, r)
+    return str(best[1]["realm"]) if best else None
 
 
 def _who(rows, rec) -> dict:

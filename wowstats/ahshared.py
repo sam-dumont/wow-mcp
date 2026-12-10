@@ -51,6 +51,7 @@ readers take min and max per day, so a second copy changes nothing).
 
 from __future__ import annotations
 
+import contextlib
 import json
 import sys
 import threading
@@ -401,9 +402,84 @@ PRICE_OPS = {"lo": "min", "hi": "max", "av": "max", "name": "max", "item_id": "m
 def price_rows(own, loc: str, start: datetime | None = None, items=()) -> list[dict]:
     """The scans as the price list reads them (scans() with PRICE_AGG):
     item_key, scan_day, ruleset, faction, lo, hi, av, name, item_id, t.
-    `items`: only these item ids' rows (what the bags hold), not the house."""
+    `items`: only these item ids' rows (what the bags hold), not the house.
+    The whole house inside a build (build_scope): read once per window for
+    every reader of the build (#752)."""
+    if not items and start is not None:
+        memo = _HOUSE.get(store_key(own))
+        if memo is not None:
+            # The window by its length to the hour: readers a moment apart
+            # share the first one's read, its start included.
+            key = (loc, round((time.time() - start.timestamp()) / 3600))
+            from wowstats import eventcache
+
+            hit = memo.get(key)
+            if hit is None:
+                # What the read read goes with it: each reader declares it (answerdeps).
+                hit = memo[key] = single_flight(("house", id(memo), *key), lambda: eventcache.computed(
+                    lambda: scans(own, loc, PRICE_AGG, PRICE_OPS, start=start)))
+            eventcache.replay(hit[1])
+            return hit[0]
     where = "item_key:in(" + ", ".join(f'"{int(i)}"' for i in items) + ")" if items else ""
     return scans(own, loc, PRICE_AGG, PRICE_OPS, start=start, where=where)
+
+
+# Inside a build of a person's answers (build_scope): the whole house's
+# price rows by window, read once and shared by the price list, the gear
+# advice, the plan's prices, the analysis' and the MCP's `prices`, whichever
+# thread reads them (the analysis' and the plan's pools are their own). On
+# the owner's data they were seven reads of 373,000 scan events a build, 2 s
+# each on SQLite; on VictoriaLogs the same stats query ran out of its query
+# memory when two people's builds overlapped (2026-12-09). By the person's
+# store: two people's builds side by side each have their own.
+_HOUSE: dict[tuple, dict] = {}
+_HOUSE_DEPTH: dict[tuple, int] = {}
+_HOUSE_LOCK = threading.Lock()
+
+
+def store_key(own) -> tuple:
+    """A person's event store, as both kinds of store object name it."""
+    return (getattr(own, "vl_url", None) or id(own), getattr(own, "account_id", None) or 0,
+            getattr(own, "stream", None) or getattr(own, "logs_filter", None))
+
+
+@contextlib.contextmanager
+def build_scope(own):
+    """The house's price rows read once per window inside (price_rows), for
+    `own`'s store; the rows go when the outermost scope ends."""
+    k = store_key(own)
+    with _HOUSE_LOCK:
+        _HOUSE_DEPTH[k] = _HOUSE_DEPTH.get(k, 0) + 1
+        _HOUSE.setdefault(k, {})
+    try:
+        yield
+    finally:
+        with _HOUSE_LOCK:
+            _HOUSE_DEPTH[k] -= 1
+            if not _HOUSE_DEPTH[k]:
+                del _HOUSE_DEPTH[k]
+                _HOUSE.pop(k, None)
+
+
+# A PRICE_AGG row under the names another reader's aggregate gives them.
+_AS_PRICE = {"lo": "price_copper", "hi": "price_high_copper", "av": "available", "name": "item_name",
+             "item_id": "item_id", "t": "t"}
+
+
+def as_columns(rows, cols: tuple[str, ...]) -> list[dict]:
+    """price_rows' rows read as scans() with a narrower aggregate gives
+    them: only the aggregates in `cols`, under the names _AS_PRICE gives
+    them, every other field and the order as they were (PRICE_AGG's order
+    is theirs: lo, hi, av, name, item_id, t)."""
+    out = []
+    for r in rows:
+        d = {}
+        for k, v in r.items():
+            name = _AS_PRICE.get(k, k)
+            if k not in _AS_PRICE or name in cols:
+                d[name] = v
+        out.append(d)
+    return compact(out)
 
 
 def backfill(loc: str, people: list[tuple[str, object]], out=sys.stdout) -> dict:
