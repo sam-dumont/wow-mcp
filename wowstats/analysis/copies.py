@@ -52,6 +52,14 @@ from wowstats.stores import SemanticError
 # The tables gear advice is scored into (prep.build's `advice`): the rest of
 # the copy never depends on the advice.
 SCORED = ("gear", "upgrade_candidates")
+# And the auction house's (prep.build's `prices`), read with the advice: the
+# lane pack's build differs from the copy in these four tables only (`priced`).
+PRICED = (*SCORED, "ah_prices", "ah_upgrades")
+
+
+class Unlike(Exception):
+    """The advice and prices give a column another type than the copy's
+    (`priced`): the caller builds its own."""
 
 
 class Closed(SemanticError):
@@ -82,7 +90,7 @@ class Copy:
         self.closed = False
         self.used = time.monotonic()
         # The copy's own rows of the scored tables, put back after each `scored`.
-        self._own = {t: con.execute(f'SELECT * FROM "{t}"').fetchall() for t in SCORED}
+        self._own = {t: con.execute(f'SELECT * FROM "{t}"').fetchall() for t in PRICED}
         self._kept: dict = {}
 
     def kept(self, key, make, keep=None):
@@ -163,6 +171,51 @@ class Copy:
                 yield self.sem
             finally:
                 for t in SCORED:
+                    duck.replace(self.con, t, self._own[t])
+
+    @contextlib.contextmanager
+    def priced(self, advice: dict | None, prices: list[dict] | None, char: str, ruleset: str | None, now=None):
+        """The copy as prep.build(rows, char, advice=advice, prices=prices,
+        now=now) makes it, for the time of the block: the gear scored by the
+        advice, its upgrades, and the auction house (ah_prices, ah_upgrades)
+        from `prices`, worked out by prep's own steps on a staging database
+        that holds the copy's worn items and inventory. `ruleset`:
+        prep.ruleset_of(rows, char). The lane pack read a second prep build
+        and DuckDB mirror of the same events for these four tables (#752).
+        Raises Unlike when a column would take another type than the copy's
+        (the views are compiled for the copy's types). The copy's lock is
+        held throughout."""
+        from . import duck, prep
+
+        with self.lock:
+            self._check()
+            gcols = [r[0] for r in self.con.execute('DESCRIBE "gear"').fetchall()]
+            own = [dict(zip(gcols, r, strict=True)) for r in self._own["gear"]]
+            head = dict(self.con.execute("SELECT key, value FROM meta").fetchall())
+            ups = (advice or {}).get("upgrades_all") or []
+            stage = prep.advice_db(advice or {}, char, head.get("class"), ups, worn=own)
+            try:
+                inv = self.con.execute('SELECT * FROM "inventory"').fetchall()
+                n = len(stage.execute('PRAGMA table_info("inventory")').fetchall())
+                stage.executemany(f'INSERT INTO inventory VALUES ({",".join("?" * n)})',
+                                  [tuple(prep._scrub(v) for v in r) for r in inv])
+                prep._ah(stage, prices or [], head.get("faction"), ruleset, now)
+                staged = {}
+                for t in PRICED:
+                    info = stage.execute(f'PRAGMA table_info("{t}")').fetchall()
+                    held = duck._held(stage, t, [c[1] for c in info])
+                    types = [duck._column_type(stage, t, c[1], c[2], h) for c, h in zip(info, held, strict=True)]
+                    if types != [r[1] for r in self.con.execute(f'DESCRIBE "{t}"').fetchall()]:
+                        raise Unlike(t)
+                    staged[t] = stage.execute(f'SELECT * FROM "{t}" ORDER BY rowid').fetchall()
+            finally:
+                stage.close()
+            try:
+                for t in PRICED:
+                    duck.replace(self.con, t, staged[t])
+                yield self.sem
+            finally:
+                for t in PRICED:
                     duck.replace(self.con, t, self._own[t])
 
     def memory(self) -> int:

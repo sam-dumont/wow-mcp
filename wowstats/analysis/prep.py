@@ -4363,6 +4363,19 @@ def _dungeon_quest_marks(db) -> None:
                    [(ms[0], q) for q in ids for ms in [dungeonquests.dungeons_of(q)] if ms])
 
 
+def ruleset_of(rows: list[dict], char: str) -> str | None:
+    """_ruleset of what build(rows, char) reads, without sorting every row:
+    the newest character record with a realm, in build's own order (time,
+    record_order, then the later row of a tie)."""
+    char, best = norm(char), None
+    for i, r in enumerate(dedupe(rows)):
+        if r.get("feed") == "wow-character" and r.get("realm") and norm(r.get("char", "")) == char:
+            k = (parse_t(r.get("_time")).timestamp(), *record_order(r), i)
+            if best is None or k > best[0]:
+                best = (k, r)
+    return str(best[1]["realm"]) if best else None
+
+
 def _who(rows, rec) -> dict:
     """The character's class, race and side: its latest Recorder session
     record. A character the recorder never saw (its folder, Syndicator,
