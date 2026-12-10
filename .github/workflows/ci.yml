@@ -255,11 +255,14 @@ jobs:
           if [[ $FULL == true ]]; then files=(--shard "$SHARD"); fi
           uv run --frozen pytest -v -rs -m browser --timeout 480 --durations=0 --ignore=tests/test_demo_complete_browser.py "${files[@]}"
 
-  # The required check: the parts' result and logsql's, then what needs the
-  # whole tree once. It runs when a part failed too (a skipped required check
-  # would count as passed). logsql is in it because it was not required on
-  # its own: #240 and #241 auto-merged with it red, and main served a cache
-  # that never saw an upload on a real VictoriaLogs until #242 (2026-11-24).
+  # The required check: the parts' result, the browser parts' and logsql's,
+  # then what needs the whole tree once. It runs when a part failed too (a
+  # skipped required check would count as passed). logsql is in it because it
+  # was not required on its own: #240 and #241 auto-merged with it red, and
+  # main served a cache that never saw an upload on a real VictoriaLogs until
+  # #242 (2026-11-24). The browser parts likewise: #770 merged with
+  # `browser (3/3)` red and the release failed on the same test (2026-12-10).
+  # The browser parts run on pull requests only; elsewhere they skip and pass.
   # A part or logsql skipped by the scope passes here only when the scope
   # answered and said nothing in this change reaches it. The scope comes
   # from the base commit's script, which may not write an output this file
@@ -268,7 +271,7 @@ jobs:
   # file's own matrices.
   test:
     if: ${{ !cancelled() && github.repository_id == '1464458020' }}
-    needs: [changes, pytest, logsql]
+    needs: [changes, pytest, browser, logsql]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -279,6 +282,13 @@ jobs:
           test "${{ needs.pytest.result }}" = success ||
           { test "${{ needs.pytest.result }}" = skipped && test "${{ needs.changes.outputs.pytest }}" = false &&
           test "${{ needs.changes.outputs.mcp_eval }}" = false && echo "nothing in this change reaches the suite"; }
+      - name: every browser part passed
+        run: >-
+          test "${{ needs.browser.result }}" = success ||
+          { test "${{ needs.browser.result }}" = skipped &&
+          { test "${{ github.event_name }}" != pull_request ||
+          { test "${{ needs.changes.outputs.full }}" = false && test "${{ needs.changes.outputs.browser }}" = false; }; } &&
+          echo "no browser part runs for this change"; }
       - name: the queries passed against a real VictoriaLogs
         run: >-
           test "${{ needs.logsql.result }}" = success ||
