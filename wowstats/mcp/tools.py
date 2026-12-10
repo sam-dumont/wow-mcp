@@ -14,6 +14,7 @@ import logging
 import math
 import os
 import re
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -1390,6 +1391,36 @@ def _price_days(rows: list) -> dict:
                 for _, d in sorted(days.items())] for i, days in by.items()}
 
 
+# The whole house's item list by its rows' digest, one per house: the
+# price list's two calls of a build (the account's and the character's)
+# summarized the same rows twice, and every build again though a session
+# without a scan leaves them as they were: 3.3 s of the owner's rebuild
+# (#752). The rows are one per item and scan day, so they change when a
+# scan arrives or a day leaves the window, and the digest with them.
+_HOUSE_ITEMS: dict[tuple, tuple[str, list]] = {}
+_HOUSE_LOCK = threading.Lock()
+
+
+def _house_items(house: dict, rows: list) -> list[dict]:
+    """_price_items of one house's rows, kept until they change."""
+    import hashlib
+    import pickle
+
+    h = hashlib.blake2b(digest_size=20)
+    for i in range(0, len(rows), 20_000):
+        h.update(pickle.dumps([tuple(r.items()) for r in rows[i:i + 20_000]], protocol=5))
+    digest = h.hexdigest()
+    key = tuple(sorted((str(k), str(v)) for k, v in (house or {}).items()))
+    with _HOUSE_LOCK:
+        hit = _HOUSE_ITEMS.get(key)
+    if hit is not None and hit[0] == digest:
+        return copy.deepcopy(hit[1])
+    out = _price_items(rows)
+    with _HOUSE_LOCK:
+        _HOUSE_ITEMS[key] = (digest, copy.deepcopy(out))
+    return out
+
+
 def _price_items(rows: list, history: bool = False) -> list[dict]:
     """One answer row per item over its day rows; `history`: every scan day too (`days`)."""
     days = _price_days(rows) if history else {}
@@ -1485,7 +1516,7 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
             else:
                 rows = ahshared.scans(own, loc, agg, ops, start, end)
             c, h, r = _price_house(ctx, args, own, rows)
-            return c, h, bool(r), _price_items(r)
+            return c, h, bool(r), _house_items(h, r)
 
         char, house, has_scans, out = ahshared.cached(key, whole)
     out = list(out)
