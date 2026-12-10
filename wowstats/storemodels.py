@@ -65,6 +65,13 @@ def _read(model: str, rows: list[dict], q: dict) -> list[dict]:
     return semantic.read(model, rows, q)["rows"]
 
 
+def _reads(model: str, rows: list[dict], *qs: dict) -> list[list[dict]]:
+    """_read of each question over one relation, loaded once."""
+    from wowstats.analysis import semantic
+
+    return [a["rows"] for a in semantic.read_many(model, rows, list(qs))]
+
+
 def _text(v) -> str | None:
     """A list as the relation keeps it (JSON text); a JSON string as is."""
     if v is None or isinstance(v, str):
@@ -112,8 +119,9 @@ def uncounted(cut: list[dict]) -> dict | None:
     rel = _player_rows(cut, [], lambda p: True)
     if not rel:
         return None
-    by_day = _read("players", rel, {"metrics": ["player_sightings"], "group_by": ["day"], "order_by": ["day"]})
-    total = _read("players", rel, {"metrics": ["player_sightings"]})[0]["player_sightings"]
+    by_day, whole = _reads("players", rel, {"metrics": ["player_sightings"], "group_by": ["day"], "order_by": ["day"]},
+                           {"metrics": ["player_sightings"]})
+    total = whole[0]["player_sightings"]
     return {"sightings": total or 0, "first_day": by_day[0]["day"], "last_day": by_day[-1]["day"],
             "why": "a shipper up to 0.13.5 kept first names only, and a first name is shared by several players"}
 
@@ -153,10 +161,12 @@ def player_sources(days: list[dict], keep, cut: list[dict] | None = None) -> lis
 
     rel = [r for r in _player_rows(days, [], keep) if r["source"]]
     out: dict[str, dict] = {}
-    for r in _read("players", rel, {"metrics": ["player_days"], "group_by": ["source", "player"]}):
+    per, by_day = _reads("players", rel, {"metrics": ["player_days"], "group_by": ["source", "player"]},
+                         {"metrics": ["player_sightings"], "group_by": ["source", "day"],
+                          "order_by": ["source", "day"]})
+    for r in per:
         out.setdefault(r["source"], line(r["source"]))["players"] += 1
-    for r in _read("players", rel, {"metrics": ["player_sightings"], "group_by": ["source", "day"],
-                                    "order_by": ["source", "day"]}):
+    for r in by_day:
         d = out[r["source"]]
         d["first_day"] = d["first_day"] or r["day"]
         d["last_day"] = r["day"]
@@ -178,19 +188,21 @@ def players(days: list[dict], info: list[dict], keep) -> dict[str, dict]:
     character itself, a name filter)."""
     rel = _player_rows(days, info, keep)
     out: dict[str, dict] = {}
-    for r in _read("players", rel, {"metrics": ["player_days", "player_group_days", "player_grouped_sightings",
-                                                "player_sightings", "player_last_seen", "player_level"],
-                                    "group_by": ["player", "classes", "races", "zones"]}):
+    whole, contexts, by_day = _reads(
+        "players", rel,
+        {"metrics": ["player_days", "player_group_days", "player_grouped_sightings", "player_sightings",
+                     "player_last_seen", "player_level"], "group_by": ["player", "classes", "races", "zones"]},
+        {"metrics": ["player_sightings"], "group_by": ["player", "context"], "order_by": ["player", "context"]},
+        {"metrics": ["player_grouped_sightings"], "group_by": ["player", "day"], "order_by": ["player", "day"]})
+    for r in whole:
         out[r["player"]] = {"days": r["player_days"], "group_days_n": r["player_group_days"],
                             "grouped": r["player_grouped_sightings"] or 0, "sightings": r["player_sightings"] or 0,
                             "last_seen": r["player_last_seen"], "level": r["player_level"],
                             "classes": r["classes"], "races": r["races"], "zones": r["zones"],
                             "contexts": {}, "day_list": [], "group_days": []}
-    for r in _read("players", rel, {"metrics": ["player_sightings"], "group_by": ["player", "context"],
-                                    "order_by": ["player", "context"]}):
+    for r in contexts:
         out[r["player"]]["contexts"][r["context"]] = r["player_sightings"] or 0
-    for r in _read("players", rel, {"metrics": ["player_grouped_sightings"], "group_by": ["player", "day"],
-                                    "order_by": ["player", "day"]}):
+    for r in by_day:
         d = out[r["player"]]
         d["day_list"].append(r["day"])
         if r["player_grouped_sightings"]:
@@ -527,20 +539,19 @@ def fight_builds(fights: list[dict], builds: list[dict], order: tuple[str, ...],
     metrics = ["build_fights", "build_kills", "build_active_s", "build_damage", "build_dps", "build_s_per_kill"]
     run = ["build_from", "build_until", "build", "build_spec"]
     is_known = [{"dimension": "build", "op": "is not null"}]
-    known = _read("fight_builds", rel, {"metrics": metrics, "group_by": run, "where": is_known,
-                                        "order_by": ["build_from"]})
+    known, sourced, unknown = _reads(
+        "fight_builds", rel,
+        {"metrics": metrics, "group_by": run, "where": is_known, "order_by": ["build_from"]},
+        {"metrics": ["build_fights"], "where": is_known, "group_by": [*run, "build_source", "build_basis"]},
+        {"metrics": ["build_fights", "build_kills"], "group_by": ["build_unknown_why"],
+         "where": [{"dimension": "build", "op": "is null"}], "order_by": ["-build_fights"]})
     read_by: dict[tuple, list[dict]] = {}
-    for r in _read("fight_builds", rel, {"metrics": ["build_fights"], "where": is_known,
-                                         "group_by": [*run, "build_source", "build_basis"]}):
+    for r in sourced:
         read_by.setdefault(tuple(r[k] for k in run), []).append(
             {"source": r["build_source"], "basis": r["build_basis"], "fights": r["build_fights"]})
     for rows in read_by.values():
         rows.sort(key=lambda s: (order.index(s["source"]) if s["source"] in order else len(order),
                                  BASES.index(s["basis"]) if s["basis"] in BASES else len(BASES)))
-    unknown = _read("fight_builds", rel, {"metrics": ["build_fights", "build_kills"],
-                                          "group_by": ["build_unknown_why"],
-                                          "where": [{"dimension": "build", "op": "is null"}],
-                                          "order_by": ["-build_fights"]})
     sides = fightmix.compare([by_run.get((r["build_from"], r["build_until"], r["build"]), []) for r in known],
                              seconds="active_s")
     return {"fights": len(rel),

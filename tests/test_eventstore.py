@@ -203,6 +203,12 @@ def test_a_stats_answer_is_kept_and_an_upload_only_folds_in_its_rows(tmp_path, m
     assert len(parsed) <= 2 * 10 + 2 * 110  # the store parsed the 10 new rows per query, whole() the rest
     later = datetime(2026, 11, 17, 10, 30, tzinfo=UTC)  # another window: worked out again, rightly
     assert es.query(0, qs[1], later, end, 100) == whole(qs[1], later)
+    # The two windows are kept apart (the price list's 90 and 30 days): asking
+    # each again parses nothing, though the other was asked in between.
+    parsed.clear()
+    for a in (HISTORY_START, later, HISTORY_START, later):
+        assert es.query(0, qs[1], a, end, 100) == whole(qs[1], a)
+    assert len(parsed) == 4 * 110
 
 
 def test_a_read_of_one_feed_is_stale_only_after_a_write_of_that_feed(tmp_path):

@@ -153,3 +153,51 @@ def test_a_closed_stand_in_leaves_no_cache_for_its_port(tmp_path):
     assert any(k[0] == vl.url for k in eventcache._SHARED)
     vl.close()
     assert not any(vl.url in (k[0], k[1]) for k in eventcache._SHARED)
+
+
+FOLDED = [*QUERIES,
+          f"{REC} | stats by (kind) count() as n, max(_time) as last, min(npc_id) as low",
+          f"{CF} -feed:wow-player -feed:wow-prices -feed:wow-combatlog | stats by (feed) count() as n, "
+          "max(_time) as last",
+          f"{REC} kind:=kill | stats by (npc_id) count_uniq(source_id) as n"]  # not foldable: matches kept
+
+
+def test_an_answer_kept_and_folded_after_an_upload_is_the_whole_walks():
+    """A query's answer is kept per snapshot, and after a refresh that only
+    added rows later than every row held (a session uploaded), its matches
+    or running stats take the new rows alone (#752: the same queries over a
+    character's whole history at every rebuild). A late row inside the
+    history reads everything again. Each answer equals the whole walk."""
+    import random
+
+    rnd = random.Random(7)
+    rows = list(ROWS)
+    cache = eventcache.EventCache(AnyOrderStore(rows), fresh_s=0)
+    walked = []
+    real = eventcache.candidates_from
+
+    def counting(where, rs, index, start):
+        got = real(where, rs, index, start)
+        walked.append((start, len(got)))
+        return got
+
+    eventcache.candidates_from = counting
+    try:
+        minute = 200
+        for step in range(6):
+            for q in FOLDED:
+                got = cache.answer(f"feed:wow-* {q}")
+                assert got == logsql.parse(f"feed:wow-* {q}").run(cache.rows(CHAR)), (step, q)
+                again = cache.answer(f"feed:wow-* {q}")  # the same snapshot: kept
+                assert again == got
+            if step == 3:  # a late row in an hour held: every row read again
+                rows.append(ev(31, "wow-recorder", "kill", npc_id=str(rnd.randint(1, 3))))
+                continue
+            for _ in range(rnd.randint(1, 4)):
+                minute += rnd.randint(61, 200)
+                feed, kind = rnd.choice([("wow-recorder", "kill"), ("wow-recorder", "death"), ("wow-level", None),
+                                         ("wow-gear", None)])
+                rows.append(ev(minute, feed, kind, npc_id=str(rnd.randint(1, 3)), level=str(30 + step)))
+    finally:
+        eventcache.candidates_from = real
+    assert any(start > 0 for start, _ in walked)  # folded in from the new rows

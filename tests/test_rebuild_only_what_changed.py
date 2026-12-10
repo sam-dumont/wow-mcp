@@ -165,3 +165,76 @@ def test_the_prep_s_part_before_its_own_inputs_is_worked_out_once_per_build(monk
     with prep.shared_first():
         got = [dump(prep.build(copy.deepcopy(rows), D.CHAR, ref, now=n)) for n in (one, two)]
     assert len(made) == 1 and got == want
+
+
+ALT = "Otherone-Madeup"
+
+
+@pytest.fixture
+def two(tmp_path, monkeypatch):
+    """The short demo twice: its character and a copy under another name."""
+    monkeypatch.setenv("WOW_ITEMS", "off")
+    monkeypatch.setenv("WOW_BUILD_WORKERS", "0")
+    rows = D.rows_for("full", short=True)
+    rows = rows + [{**r, "char": ALT} for r in rows if r.get("char") == D.CHAR]
+    stores, vl = D.store_env("sqlite", rows, tmp_path)
+    env = {"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", **stores, "MODEL3D": "off", "DEFAULT_CHAR": D.CHAR,
+           "HOME": str(tmp_path), "ANALYSIS_STATE_DIR": str(tmp_path / "state"), "WOW_ITEMS": "off"}
+    with time_machine.travel(D.now(), tick=False):
+        yield env, rows, stores["EVENTS_STORE"]
+    vl.close()
+
+
+def built(env):
+    from wowstats.mcp import context
+
+    app = ui.App(env)
+    ctx = context(env)
+    ctx.title, ctx.prepared = app.title, app.read_mcp
+    app.mcp_context = lambda: ctx
+    app.prebuilt.watched = True
+    app.warm = lambda: None
+    return app, ctx
+
+
+def test_one_character_s_upload_reworks_its_own_answers_and_the_account_s(two, monkeypatch):
+    """The MCP's footnotes (missing, coverage) and the characters' list were
+    read from every character's rows: an upload of one made every answer of
+    every character stale (99 of 156 on the owner's data). They are now
+    answers of their own (tools.splice joins them when served) and the
+    answers depend on their own part of the list (answerdeps.note_value):
+    the other character's answers are kept, and they are the ones a build
+    from scratch makes."""
+    from dataclasses import replace
+
+    from wowstats.mcp import tools as T
+
+    env, rows, loc = two
+    app, ctx = built(env)
+    assert app.prebuilt.check() == "first build"
+    before = dict(app.prebuilt.answers)
+    assert any(ALT in k for k in before if k.startswith("mcp:")) and any(k.startswith("mcp:") and ":~" in k
+                                                                         for k in before)
+    last = max(parse_t(r["_time"]) for r in rows if r.get("char") == D.CHAR)
+    new = {**next(r for r in rows if r.get("char") == D.CHAR and r.get("feed") == "wow-recorder"
+                  and r.get("kind") == "zone"), "_time": fmt_time(last + timedelta(minutes=30))}
+    eventstore.get(loc).append(0, [json.dumps(new).encode()])
+    worked = []
+    real = prebuilt.timed
+    monkeypatch.setattr(prebuilt, "timed", lambda key: worked.append(key) or real(key))
+    assert app.prebuilt.check() == "new data"
+    assert worked and not [k for k in worked if ALT in k], [k for k in worked if ALT in k]
+    assert [k for k in worked if D.CHAR in k]
+
+    fresh, fctx = built({**env, "ANALYSIS_STATE_DIR": env["ANALYSIS_STATE_DIR"] + "-fresh"})
+    assert fresh.prebuilt.check() == "first build"
+    mine = sorted(k for k in fresh.prebuilt.answers if ALT in k)
+    assert mine and {k: plain(app.prebuilt.answers[k]) for k in mine} == \
+        {k: plain(fresh.prebuilt.answers[k]) for k in mine}
+    # As served: each stored MCP answer with its footnotes, the answer worked out live.
+    T._MISSING.clear()
+    for k in mine:
+        if k.startswith("mcp:") and ":~" not in k:
+            tool = k.split(":")[-2]
+            live = T.call(replace(fctx, prepared=None), tool, {"char": ALT})
+            assert T.call(ctx, tool, {"char": ALT}) == live, tool

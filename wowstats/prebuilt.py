@@ -197,6 +197,13 @@ def facts(env: dict, char: str) -> dict | None:
         raise NotBuilt(key, s.fact_errors.get(key, "")) from None
 
 
+def revalue(token: str, digest: str) -> str:
+    """A value token's digest read back from disk: as of the events' write
+    generation now (it restarts with the process, as an events token's)."""
+    _, _, loc, tenant, _, dig = answerdeps.parse_value(token, digest)
+    return f"{eventstore.generation(loc, tenant)}:{dig}"
+
+
 def kind_of(key: str) -> str:
     """A key's kind: "overview" for overview:<name>, "char" for api:char:<name>."""
     return key.split(":", 2)[1] if key.startswith("api:") else key.split(":", 1)[0]
@@ -557,6 +564,33 @@ class Prebuilt:
             memo[token] = got
         return got
 
+    def confirm_values(self, deps: dict) -> None:
+        """The builder's check after a write, before it decides what to
+        keep: each account-wide value an answer read (answerdeps.note_value)
+        asked of the store again, once per value; one that holds is as of
+        now, so the answer stays (#752: the characters' list and the
+        missing list's snapshot made every answer stale on any upload)."""
+        memo: dict = {}
+        for d in list(deps.values()):
+            for tok, dig in list(d.items()):
+                if not tok.startswith("val:"):
+                    continue
+                name, arg, loc, tenant, was_gen, was = answerdeps.parse_value(tok, dig)
+                gen = eventstore.generation(loc, tenant)
+                if was_gen < gen and self._value_now(name, arg, memo) == was:
+                    d[tok] = f"{gen}:{was}"
+
+    def _value_now(self, name: str, arg: str, memo: dict) -> str | None:
+        """A value token's digest now (ui.App.value_now), once per `memo`;
+        None when the store doesn't answer (the answer is then stale)."""
+        key = ("val", name, arg)
+        if key not in memo:
+            try:
+                memo[key] = answerdeps.value_digest(self.app.value_now(name, arg, memo))
+            except Exception:  # noqa: BLE001 - a read that failed: worked out again, as a write it can't scope
+                memo[key] = None
+        return memo[key]
+
     def _plans_now(self, path: str) -> dict:
         """answerdeps.plans_now, read again only when the file's size or time
         moved (every check reads it)."""
@@ -579,6 +613,14 @@ class Prebuilt:
                 loc, tenant, parts = answerdeps.parse_events(tok)
                 if eventstore.touched_after(loc, tenant, parts, int(dig or 0)):
                     return "new data"
+            elif tok.startswith("val:"):
+                # The part of an account-wide read the answer used, as of a
+                # write's generation: a write since waits for the builder's
+                # check (confirm_values), which asks the store again; no
+                # request reads it.
+                _, _, loc, tenant, gen, _ = answerdeps.parse_value(tok, dig)
+                if eventstore.generation(loc, tenant) > gen:
+                    return "new data"
             elif self._now(tok, memo) != dig:
                 return "changed"
         return None
@@ -589,7 +631,7 @@ class Prebuilt:
         out: dict[str, str] = {}
         for deps in list(self.deps.values()):  # a copy: a market build adds to it meanwhile
             for tok, dig in deps.items():
-                if not tok.startswith("ev:"):
+                if not tok.startswith(("ev:", "val:")):
                     out[tok] = dig if out.get(tok, dig) == dig else "!"
         return out
 
@@ -714,7 +756,9 @@ class Prebuilt:
             # The events' write generations restart with the process: what an
             # answer read of the events is from the generation the set is
             # read back at (an upload since the save is the data mark's).
-            self.deps = {k: {t: (str(self.gen) if t.startswith("ev:") else d) for t, d in v.items()}
+            self.deps = {k: {t: (str(self.gen) if t.startswith("ev:")
+                                 else revalue(t, d) if t.startswith("val:")
+                                 else d) for t, d in v.items()}
                          for k, v in self.deps.items() if isinstance(v, dict)}
             self.inputs = self._recorded()  # over the paths as this folder spells them
             self.hide = doc.get("hide") or ""
@@ -1138,6 +1182,7 @@ class Prebuilt:
                 b = Build(stamp, BUILD_LINE.get(why, "changed"), why)
                 kept = []
                 if carry:
+                    self.confirm_values(self.deps)
                     kept = [k for k in self.answers if k in self.deps and self._stale(self.stamp, k, stamp) is None]
                     b.answers.update({k: self.answers[k] for k in kept})
                     b.deps.update({k: self.deps[k] for k in kept})

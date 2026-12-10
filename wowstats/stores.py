@@ -718,6 +718,8 @@ def read_scope(query: str) -> tuple[tuple[str, ...], ...]:
     if chars is None and feeds is None:
         return (("*",),)
     if chars is None:
+        if kinds is not None:  # one kind of a feed, every character's (ForeverDB's gear table, not its favor)
+            return tuple(("*", f, k) for f in sorted(feeds) for k in sorted(kinds))
         return tuple(("*", f) for f in sorted(feeds))
     if feeds is None:
         return tuple((c,) for c in sorted(chars))

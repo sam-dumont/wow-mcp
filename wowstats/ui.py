@@ -621,7 +621,7 @@ class App:
                 gen = self.generation()
                 with answerdeps.capturing() as got, prebuilt.timed(key):
                     value = {**fn(), "generated_at": iso(datetime.now(UTC))}
-                if not any(t.startswith("ev:") for t in got):
+                if not any(t.startswith(("ev:", "val:")) for t in got):
                     # No read of the events recorded (a store that answers by
                     # itself, as tests' do): counted as reading all of them,
                     # so an upload never leaves it served unseen (#239).
@@ -798,6 +798,52 @@ class App:
         return bool(CHAR_RE.match(name))
 
     def known(self, name: str) -> bool:
+        """Whether `name` is one of this view's characters. An answer that
+        asks depends on that, not on every character's newest row (#752)."""
+        gen = answerdeps.value_mark(self.store)
+        with answerdeps.apart():
+            got = self._known(name)
+        answerdeps.note_value("known", name, got, gen)
+        return got
+
+    @staticmethod
+    def _other_levels(rows: list[dict], name: str | None) -> list:
+        return [c.get("level") for c in rows if c.get("char") != name]
+
+    def _missing_snapshot(self) -> dict:
+        from wowstats import missing
+
+        return missing.snapshot(lambda q: self.views.vl(f"{self.views.stream} {q}"))
+
+    def value_now(self, name: str, arg: str, memo: dict):
+        """A value an answer read (answerdeps.note_value), as the store says
+        it now: the builder's check after a write (prebuilt._moved). Each
+        account-wide read once per check (`memo`)."""
+        from wowstats import missing
+        from wowstats.mcp import tools
+
+        def once(key, fn):
+            if key not in memo:
+                memo[key] = fn()
+            return memo[key]
+
+        if name == "snap":
+            ctx = self.mcp_context()
+            return tools.snap_part(once("_mcp_snap", lambda: missing.snapshot(ctx.store.logs)), arg)
+        if name == "psnap":
+            return tools.snap_part(once("_page_snap", self._missing_snapshot), arg)
+        if name == "others":
+            return once(("_others", arg), lambda: tools.other_characters(self.mcp_context(), arg, note=False))
+        rows = once("_chars", self.views.chars)
+        if name == "aliases":
+            return sorted(self.views._aliases.get(arg) or [])
+        if name == "levels":
+            return self._other_levels(chars_out(rows, self.view, self.hidden())["chars"], arg or None)
+        if name == "known":
+            return arg not in self.hidden() and arg in {c["char"] for c in rows}
+        raise LookupError(name)
+
+    def _known(self, name: str) -> bool:
         if name in self.hidden():
             return False
         if self.prebuilt.rebuilding() is not None:
@@ -864,18 +910,26 @@ class App:
         """What name's pages can't show yet and the fix (wowstats.missing);
         full view only: the static sites leave it out (no tier lists it)."""
         from wowstats import missing
+        from wowstats.mcp import tools
 
-        snap = self.cached("missing", lambda: missing.snapshot(lambda q: self.views.vl(f"{self.views.stream} {q}")))
+        gen = answerdeps.value_mark(self.store)
+        with answerdeps.apart():  # every character's rows: the answer depends on its own part (snap_part)
+            snap = self.cached("missing", self._missing_snapshot)
+        answerdeps.note_value("psnap", name, tools.snap_part(snap, name), gen)
         return missing.for_char(snap, name)
 
     def coverage(self, name: str) -> dict:
         """What name's answers stood on (wowstats.coverage): the missing
         list's snapshot with its times, the journal's Recorder gaps and the
         Battle.net read; full view only, like `missing`."""
-        from wowstats import coverage, missing
+        from wowstats import coverage
+        from wowstats.mcp import tools
 
         try:
-            snap = self.cached("missing", lambda: missing.snapshot(lambda q: self.views.vl(f"{self.views.stream} {q}")))
+            gen = answerdeps.value_mark(self.store)
+            with answerdeps.apart():  # every character's rows: the answer depends on its own part (snap_part)
+                snap = self.cached("missing", self._missing_snapshot)
+            answerdeps.note_value("psnap", name, tools.snap_part(snap, name), gen)
         except SourceError:
             return coverage.unknown()
         try:
@@ -1129,7 +1183,11 @@ class App:
                 # Its professions too: an official change naming one concerns it (news.official_view).
                 mine.append({**(data.get("header") or {}),
                              "professions": ((data.get("gear") or {}).get("professions")) or []})
-            mine += [{"level": c.get("level")} for c in self.chars()["chars"] if c.get("char") != name]
+            gen = answerdeps.value_mark(self.store)
+            with answerdeps.apart():  # the other characters' levels, not their newest rows (#752)
+                levels = self._other_levels(self.chars()["chars"], name)
+            answerdeps.note_value("levels", name or "", levels, gen)
+            mine += [{"level": lv} for lv in levels]
             return news.digest(chars=mine, week=week, only_mine=bool(name))
 
         return self.cached(f"news:{name or ''}:{week or ''}", build)
@@ -1320,6 +1378,19 @@ class App:
         if "tool_error" in row:
             raise tools.ToolError(row["tool_error"])
         out = row["answer"]
+        if isinstance(out, dict) and tools.FOOTERS in out:
+            notes = {}
+            try:
+                for what, c in out[tools.FOOTERS].items():
+                    got = read(f"{prefix}~{what}:{c}")
+                    if got is None:
+                        return None  # computed live, as an answer the set doesn't hold
+                    notes[what] = got["value"]
+            except (prebuilt.Rebuilding, prebuilt.NotBuilt):
+                return None
+            except SourceError as exc:
+                raise tools.ToolError(str(exc)) from None
+            out = tools.splice(tool, out, notes)
         if row.get("stale"):
             out = {**out, "stale": True, "error": row["error"]}
         if old and isinstance(out, dict):
@@ -1334,15 +1405,29 @@ class App:
 
         ctx = replace(self.mcp_context(), prepared=None)
 
+        prefix = tools.stored_prefix(ctx)
+
         def compute():
             try:
-                return {"answer": tools.call(ctx, tool, {"char": char} if char else {})}
+                out = tools.call(ctx, tool, {"char": char} if char else {}, bare=True)
             except tools.ToolError as exc:
                 if isinstance(exc.__context__, (tools.SourceError, SourceError)):
                     raise SourceError(str(exc)) from exc
                 return {"tool_error": str(exc)}
+            notes(out)  # in before the answer that names them
+            return {"answer": out}
 
-        return self.cached(tools.stored_prefix(ctx) + tool + ":" + char, compute)
+        def notes(out):
+            # The footnotes, each its own answer of the set with its own inputs
+            # (tools.splice joins them when served): an upload reworks these
+            # and the uploader's own answers, not every character's (#752).
+            with answerdeps.apart():
+                for what, c in (out.get(tools.FOOTERS) or {}).items() if isinstance(out, dict) else ():
+                    self.cached(f"{prefix}~{what}:{c}", lambda what=what, c=c: {"value": tools.footer(ctx, what, c)})
+
+        row = self.cached(prefix + tool + ":" + char, compute)
+        notes(row.get("answer"))  # an answer kept from the last set: its footnotes are worked out again if they moved
+        return row
 
     def mcp_requests(self, names):
         from wowstats import missing

@@ -40,10 +40,10 @@ def seeded(monkeypatch, tmp_path):
     made = []
     real = duck.mirror
 
-    def counted(db, tables=None, rows=True):
+    def counted(db, tables=None, rows=True, keep=None):
         # A character's prep, rows and all (TABLES). Not semantic.read's
         # one-relation copies of a store model, made and closed per answer.
-        con = real(db, tables, rows)
+        con = real(db, tables, rows, keep)
         if rows and tables is not None:
             made.append(con)
         return con
@@ -207,3 +207,39 @@ def test_the_split_fits_the_limit(gib):
 def test_no_limit_keeps_the_old_defaults():
     b = budget.split(None)
     assert (b["copies"], b["workspaces"], b["query"], b["copy_limit"]) == (4, 6, 512 << 20, 256 << 20)
+
+
+
+def test_a_copy_is_kept_on_disk_and_read_back_after_a_restart(tmp_path, monkeypatch):
+    """#752: a restart built every character's copy again (34 s to the owner's
+    first answer). The copy is written to the state folder, named by its
+    events, and read back: the same tables and rows, no prep run. New
+    events: built again, and the older file goes."""
+    from wowstats.analysis import TABLES, prep
+
+    monkeypatch.setenv("ANALYSIS_STATE_DIR", str(tmp_path))
+    rows = seed_rows(tmp_path)
+    key = ("sqlite:x", None, "feed:wow-*", 0, prep.norm(CHAR))
+    first = copies.build(rows, CHAR, key)
+    kept = list((tmp_path / "copies").iterdir())
+    assert len(kept) == 1 and kept[0].suffix == ".duckdb"
+
+    def tables(cp):
+        have = {r[0] for r in cp.con.execute("SELECT table_name FROM duckdb_tables()").fetchall()}
+        return {t: cp.con.execute(f'SELECT * FROM "{t}"').fetchall() for t in TABLES if t in have}
+
+    want = tables(first)
+    answer = first.run({"metrics": ["xp_per_hour"]})["rows"]
+    first.close()
+    real, ran = prep.build, []
+    monkeypatch.setattr(prep, "build", lambda *a, **k: ran.append(1) or real(*a, **k))
+    again = copies.build(rows, CHAR, key)
+    assert not ran and tables(again) == want and again.run({"metrics": ["xp_per_hour"]})["rows"] == answer
+    again.close()
+    # The item catalog loading between two builds of the same events (a first
+    # answer after a restart): both files stay, so the next restart restores both.
+    monkeypatch.setattr(prep, "catalog_mark", lambda: "build-1:2")
+    copies.build(rows, CHAR, key).close()
+    assert ran == [1] and len(list((tmp_path / "copies").iterdir())) == 2
+    copies.build(rows[:-1], CHAR, key).close()  # other events: built, and the older files gone
+    assert ran == [1, 1] and len(list((tmp_path / "copies").iterdir())) == 1

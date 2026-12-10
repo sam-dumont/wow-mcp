@@ -192,7 +192,7 @@ def t_class_meta(ctx: T.Ctx, args: dict) -> dict:
                 raise
     if char:
         v = T._views(ctx)
-        v.chars()  # the character's aliases (Name-Realm and Name Realm are one)
+        v.own_aliases(char)  # the character's aliases (Name-Realm and Name Realm are one)
         data = v.char(char)
         hd = dict(data.get("header") or {})
         if not hd.get("class") or not hd.get("level"):

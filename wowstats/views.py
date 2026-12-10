@@ -577,6 +577,20 @@ class Views:
         out.sort(key=lambda r: (r["char"] != dc, -parse_t(r["last_seen"]).timestamp()))
         return out
 
+    def own_aliases(self, char: str) -> list[str]:
+        """The spellings `char`'s rows carry (Name-Realm, Name Realm, the
+        first name an older shipper wrote), from the characters' list: an
+        answer reading through them (char_filter) depends on them, not on
+        every character's count (answerdeps.note_value, #752)."""
+        from wowstats import answerdeps
+
+        gen = answerdeps.value_mark(self.store)
+        with answerdeps.apart():
+            self.chars()
+        got = sorted(self._aliases.get(char) or [])
+        answerdeps.note_value("aliases", char, got, gen)
+        return got
+
     @contextlib.contextmanager
     def build_scope(self):
         """One build of the page's answers (wowstats.ui.App.page_answers):

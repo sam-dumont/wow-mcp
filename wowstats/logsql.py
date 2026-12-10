@@ -815,7 +815,10 @@ class Query:
 
     def run(self, rows, now: datetime | None = None) -> list[dict]:
         now = now or datetime.now(UTC)
-        out = [r for r in rows if self.where.match(r, now)]
+        return self.run_matched([r for r in rows if self.where.match(r, now)], now)
+
+    def run_matched(self, out: list, now: datetime) -> list[dict]:
+        """run over rows the filter already matched."""
         for p in self.pipes:
             out = p.run(out, now)
         if not any(isinstance(p, (Fields, Uniq, Stats)) for p in self.pipes):
@@ -823,6 +826,14 @@ class Query:
         # VictoriaLogs answers no line for a row left with no field (`fields
         # x` on a row without x); a pipe in between still saw it.
         return [r for r in out if r]
+
+
+def relative(where) -> bool:
+    """Whether a filter holds a time relative to now (`_time:1d`): its
+    answer moves with the clock, not only with the rows."""
+    if isinstance(where, Term):
+        return where.op == "time" and where.rel_s is not None
+    return any(relative(y) for y in (getattr(where, "xs", None) or [getattr(where, "x", None)]) if y is not None)
 
 
 def parse(q: str) -> Query:

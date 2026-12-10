@@ -123,7 +123,7 @@ def changed(location: str, tenant: int, touched: set | None = None) -> None:
             t["?"] = gen
             return
         for char, feed, kind in touched:
-            t[(char,)] = t[(char, feed)] = t[(char, feed, kind)] = t[("*", feed)] = gen
+            t[(char,)] = t[(char, feed)] = t[(char, feed, kind)] = t[("*", feed)] = t[("*", feed, kind)] = gen
 
 
 def known_since(location: str, tenant: int, gen: int) -> bool:
@@ -502,7 +502,11 @@ class SQLiteEvents:
                 cargs += args[i:i + n]
             i += n
         where = " AND ".join(["1", *cols])
-        lock_key = (int(tenant), q)
+        # Per window length too: the price list reads the same stats over 90
+        # and 30 days, and one kept answer per query had each replace the
+        # other, both read whole at every build (#752). A window that moves
+        # with the clock keeps its key.
+        lock_key = (int(tenant), q, hi - lo)
         with SQLiteEvents._FOLDS_LOCK:
             folds = self.__dict__.setdefault("_folds", {})
             locks = self.__dict__.setdefault("_fold_locks", {})

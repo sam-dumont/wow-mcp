@@ -329,17 +329,67 @@ def build(rows: list[dict], char: str, key: tuple | None = None, probe: tuple | 
     from . import TABLES, budget, duck, prep
 
     with _BUILD:
-        db = prep.build(rows, char, route.reference(), map_sizes=map_sizes())
+        probe = probe_of(rows) if probe is None else probe
+        path = kept_path(key, probe)
+        con = None
+        if path is not None and os.path.exists(path):
+            try:
+                con = duck.restore(path)
+            except Exception:  # noqa: BLE001 - a file another version or a crash left: built again
+                con = None
+        if con is None:
+            db = prep.build(rows, char, route.reference(), map_sizes=map_sizes())
+            try:
+                con = duck.mirror(db, TABLES, keep=path)
+            except OSError:  # the state folder full or read-only: the copy without its file
+                con = duck.mirror(db, TABLES)
+            finally:
+                db.close()
+            if path is not None:
+                _prune(path)
         try:
-            con = duck.mirror(db, TABLES)
-        finally:
-            db.close()
-        try:
-            cp = Copy(key or ("built", prep.norm(char)), probe_of(rows) if probe is None else probe, con, as_of)
+            cp = Copy(key or ("built", prep.norm(char)), probe, con, as_of)
         finally:
             budget.trim()
         STATS["builds"] += 1
         return cp
+
+
+def kept_path(key: tuple | None, probe: tuple) -> str | None:
+    """Where the copy of these events is kept between runs: the state
+    folder's copies/, named by the stores, person and character (key) and
+    by the events, prep version and item catalog (probe). A restart reads
+    it back (duck.restore) instead of building it again: the owner's
+    character took 34 s to its first answer after each restart (#752).
+    None without a state folder, or for a copy outside the manager."""
+    import hashlib
+
+    from wowstats import __version__
+
+    folder = (os.environ.get("ANALYSIS_STATE_DIR") or os.environ.get("WOW_STATE_DIR") or "").strip()
+    if not folder or key is None or key[0] == "built":
+        return None
+    def digest(v) -> str:
+        return hashlib.sha256(repr(v).encode()).hexdigest()[:20]
+
+    # The release too: its prep and route data are what built the file. The
+    # item catalog apart: a first answer builds the copy before the catalog
+    # is loaded and again after, and both files stay for the next restart.
+    events, catalog = probe[:-1], probe[-1]
+    d = os.path.join(folder, "copies")
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    return os.path.join(d, f"{digest(key)}-{digest((__version__, events))}-{digest(catalog)}.duckdb")
+
+
+def _prune(path: str) -> None:
+    """The same character's copies of other events: gone once these are kept."""
+    d, name = os.path.split(path)
+    who, events = name.split("-")[:2]
+    for other in os.listdir(d):
+        parts = other.split("-")
+        if parts[0] == who and parts[1:2] != [events]:
+            with contextlib.suppress(OSError):
+                os.remove(os.path.join(d, other))
 
 
 def _build(key: tuple, probe: tuple, rows: list[dict], as_of: str | None) -> Copy:

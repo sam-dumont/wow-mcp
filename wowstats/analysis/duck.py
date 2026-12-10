@@ -85,10 +85,21 @@ def _config() -> dict:
             "temp_directory": ""}
 
 
-def _column_type(db: sqlite3.Connection, table: str, col: str, declared: str) -> str:
+def _held(db: sqlite3.Connection, table: str, cols: list[str]) -> list[set[str]]:
+    """The SQLite types each column holds, in one pass over the table (one
+    pass per column was a second of each copy's build, #752)."""
+    if not cols:
+        return []
+    sel = ", ".join(f'group_concat(DISTINCT typeof("{c}"))' for c in cols)
+    got = db.execute(f'SELECT {sel} FROM "{table}"').fetchone() or (None,) * len(cols)  # noqa: S608
+    return [set((v or "").split(",")) - {"", "null"} for v in got]
+
+
+def _column_type(db: sqlite3.Connection, table: str, col: str, declared: str, held: set[str] | None = None) -> str:
     """BIGINT, DOUBLE or VARCHAR: what the column really holds (SQLite lets
     an INTEGER column keep a float or a string), else what it declares."""
-    held = {t for (t,) in db.execute(f'SELECT DISTINCT typeof("{col}") FROM "{table}"')} - {"null"}
+    if held is None:
+        held = _held(db, table, [col])[0]
     if "text" in held or "blob" in held:
         return "VARCHAR"
     if "real" in held:
@@ -103,26 +114,68 @@ def _finite(v):
     return None if isinstance(v, float) and not math.isfinite(v) else v
 
 
-def mirror(db: sqlite3.Connection, tables=None, rows: bool = True):
+def mirror(db: sqlite3.Connection, tables=None, rows: bool = True, keep: str | None = None):
     """An in-memory DuckDB with the prep's tables (all of them, or `tables`),
     same names, columns and order, locked down. `rows=False`: the tables
     empty, for a parent whose queries run in a child (wowstats.analysis.duckproc)
-    and which only checks and compiles them."""
+    and which only checks and compiles them. `keep`: a file the tables are
+    also written to, for restore (wowstats.analysis.copies: a restart reads
+    the copy back instead of building it again, #752)."""
     import duckdb
 
-    con = duckdb.connect(":memory:", config=_config())
+    con = duckdb.connect(":memory:", config={**_config(), "enable_external_access": keep is not None})
     names = [r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY rowid")]
     for t in names:
         if tables is not None and t not in tables:
             continue
-        cols = [(c[1], _column_type(db, t, c[1], c[2])) for c in db.execute(f'PRAGMA table_info("{t}")')]
+        info = list(db.execute(f'PRAGMA table_info("{t}")'))
+        held = _held(db, t, [c[1] for c in info])
+        cols = [(c[1], _column_type(db, t, c[1], c[2], h)) for c, h in zip(info, held, strict=True)]
         con.execute(f'CREATE TABLE "{t}" (' + ", ".join(f'"{c}" {ty}' for c, ty in cols) + ")")
         if not rows:
             continue
         cur = db.execute(f'SELECT * FROM "{t}" ORDER BY rowid' if _has_rowid(db, t) else f'SELECT * FROM "{t}"')
         _insert(con, t, [ty for _, ty in cols], iter(lambda: cur.fetchmany(CHUNK), []))
+    if keep is not None:
+        try:
+            _copy_database(con, keep, out=True)
+        finally:
+            con.execute("SET enable_external_access = false")
     con.execute("SET lock_configuration = true")
     return con
+
+
+def restore(path: str):
+    """The in-memory DuckDB mirror(keep=path) wrote, read back and locked
+    down as mirror leaves one."""
+    import duckdb
+
+    con = duckdb.connect(":memory:", config={**_config(), "enable_external_access": True})
+    try:
+        _copy_database(con, path, out=False)
+        con.execute("SET enable_external_access = false")
+        con.execute("SET lock_configuration = true")
+    except Exception:
+        con.close()
+        raise
+    return con
+
+
+def _copy_database(con, path: str, out: bool) -> None:
+    """The in-memory database into the file at `path` (out), written beside
+    it and renamed into place, or the file's tables into it."""
+    import os
+
+    target = f"{path}.{uuid.uuid4().hex}.tmp" if out else path
+    lit = "'" + target.replace("'", "''") + "'"
+    con.execute(f"ATTACH {lit} AS kept" + ("" if out else " (READ_ONLY)"))
+    try:
+        con.execute("COPY FROM DATABASE memory TO kept" if out else "COPY FROM DATABASE kept TO memory")
+    finally:
+        con.execute("DETACH kept")
+    if out:
+        os.chmod(target, 0o600)  # the person's events: theirs alone, as the state folder's other files
+        os.replace(target, path)
 
 
 def _insert(con, table: str, types: list[str], parts) -> None:
