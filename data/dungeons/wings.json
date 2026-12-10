@@ -11,7 +11,7 @@
   },
   "forever_db": {
    "what": "quests, objectives and item sources",
-   "version": "2026.11.2",
+   "version": "2026.12.1",
    "polestar": {
     "version": "0.4.4.2",
     "tag": "v0.4.4.2",
@@ -1593,8 +1593,8 @@
      "how": "one",
      "by": [
       [
-       "talk",
-       9563,
+       "event",
+       null,
        []
       ],
       [
@@ -2807,9 +2807,39 @@
      ]
     },
     "97179": {
-     "wings": [],
-     "how": "outside",
-     "by": []
+     "wings": [
+      "Live",
+      "Undead"
+     ],
+     "how": "any",
+     "by": [
+      [
+       "item",
+       13180,
+       [
+        "Live",
+        "Undead"
+       ]
+      ],
+      [
+       "item",
+       8836,
+       []
+      ],
+      [
+       "item",
+       14047,
+       [
+        "Live",
+        "Undead"
+       ]
+      ],
+      [
+       "item",
+       12360,
+       []
+      ]
+     ]
     }
    }
   },
@@ -4423,6 +4453,21 @@
        "item",
        22048,
        []
+      ]
+     ]
+    },
+    "84555": {
+     "wings": [
+      "West"
+     ],
+     "how": "one",
+     "by": [
+      [
+       "end",
+       null,
+       [
+        "West"
+       ]
       ]
      ]
     }
