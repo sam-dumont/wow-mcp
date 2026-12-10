@@ -4,6 +4,10 @@ finds sourced statements with their last_verified."""
 
 from __future__ import annotations
 
+import json
+import re
+from pathlib import Path
+
 import pytest
 
 from wowstats.mcp import tools
@@ -78,7 +82,12 @@ def test_recipe_sources_are_searchable_without_a_character_sheet(ctx):
     assert bag["scope"] == "forever" and bag["source_type"] == "Forever client tables"
     docs = tools.call(ctx, "kb_get", {"ids": ["item:14046", bag["id"], "recipe:1257465", "favor:254080"]})["documents"]
     assert bag["id"] in docs[0]["body"]
-    assert all(fact in docs[1]["body"] for fact in ("Yellow at 230, grey at 260", "requires Tailoring 215", "Magenta Dye"))
+    # The reagents come from the shipped table, not a pin: the 8 Dec 2026 hotfix took the dyes off this bag.
+    craft = Path(__file__).resolve().parents[2] / "data" / "craft-reference.json"
+    recipe = json.loads(craft.read_text(encoding="utf-8"))["recipes"]["18405"]
+    assert f"Yellow at {recipe['y']}, grey at {recipe['g']}" in docs[1]["body"]
+    assert "requires Tailoring 215" in docs[1]["body"]
+    assert recipe["r"] and all(re.search(rf"\b{n} × [^(]+ \({item}\)", docs[1]["body"]) for item, n in recipe["r"])
     assert docs[3]["id"] in docs[2]["body"]
     assert all(fact in docs[3]["body"] for fact in ("Mivin Shadowweave", "60 Merchant's Favor", "Jim'bek"))
     assert docs[3]["url"].startswith("https://foreverdb.net/")
