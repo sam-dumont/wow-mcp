@@ -250,3 +250,38 @@ def test_a_copy_is_kept_on_disk_and_read_back_after_a_restart(tmp_path, monkeypa
     copies.build(rows[:-1], CHAR, key).close()  # other events: built, and the older files gone
     assert ran == [1, 1] and len(list((tmp_path / "copies").iterdir())) == 1
     stage.__exit__(None, None, None)
+
+
+def test_a_copy_answers_a_repeated_question_once(monkeypatch):
+    """A character's copy keeps each query's answer (duck.ReadOnlyDuck.memo): a repeat runs no query, a query on
+    the clock is never kept. Copy.scored and Copy.priced keep the swapped rows' answers apart (#752)."""
+    import duckdb
+
+    from wowstats.analysis import copies, duck
+
+    con = duckdb.connect(":memory:")
+    con.execute("CREATE TABLE t (x BIGINT)")
+    con.execute("INSERT INTO t VALUES (1), (2)")
+    ro = duck.ReadOnlyDuck(con)
+    ro.memo = {}
+    ran = []
+    real = con.cursor
+
+    class Spy:
+        def __init__(self):
+            self.c = real()
+
+        def execute(self, q, *a):
+            ran.append(q)
+            return self.c.execute(q, *a)
+
+        def __getattr__(self, n):
+            return getattr(self.c, n)
+
+    monkeypatch.setattr(ro, "con", type("C", (), {"cursor": lambda self: Spy()})())
+    assert ro.run("SELECT SUM(x) FROM t")[1] == ro.run("SELECT SUM(x) FROM t")[1] == [(3,)]
+    assert ran.count("SELECT SUM(x) FROM t") == 1
+    ro.run("SELECT now() IS NOT NULL FROM t")
+    ro.run("SELECT now() IS NOT NULL FROM t")
+    assert ran.count("SELECT now() IS NOT NULL FROM t") == 2
+    assert copies.PRICED[:2] == copies.SCORED

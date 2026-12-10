@@ -61,6 +61,10 @@ GROWERS = frozenset({"repeat", "lpad", "rpad", "printf", "format", "range", "gen
 # bounds them), and unnest of a list the query made.
 TABLE_FUNCS = frozenset({"range", "generate_series", "unnest"})
 _TYPES = {"INTEGER": "BIGINT", "REAL": "DOUBLE", "TEXT": "VARCHAR"}
+# A query whose answer moves with the clock or chance: never kept (ReadOnlyDuck.memo).
+_MOVING = re.compile(r"\b(now|today|current_date|current_time|current_timestamp|localtime|localtimestamp|"
+                     r"get_current_time|get_current_timestamp|transaction_timestamp|random|setseed|uuid|"
+                     r"gen_random_uuid|current_setting)\b", re.IGNORECASE)
 
 
 def available() -> bool:
@@ -348,6 +352,15 @@ class ReadOnlyDuck:
         # own (`last_read`): queries of lanes at once run side by side.
         self._seen = threading.local()
         self._cols: dict[str, list[str]] = {}
+        # The tables each query text reads (plan_check: a pure function of the
+        # text and `tables`, a json_serialize_sql round trip each).
+        self._plans: dict[str, frozenset[str]] = {}
+        # Answers kept by query (`memo`, off unless the owner turns it on): a
+        # character's copy (wowstats.analysis.copies) is asked the same
+        # question by several tools and pages, 1.4 s of a rebuild's 4.3 s of
+        # queries on the owner's history (#752). Whoever changes the rows
+        # clears it (forget).
+        self.memo: dict | None = None
 
     @property
     def last_read(self) -> set[str]:
@@ -376,12 +389,21 @@ class ReadOnlyDuck:
         with self.lock:
             cur = self.con.cursor()
             self.last_read = set()
-            read = plan_check(cur, q, self.tables)
+            read = self._plans.get(q)
+            if read is None:
+                read = self._plans[q] = frozenset(plan_check(cur, q, self.tables))
             self.last_read = set(read)
             words = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", q))
             for t in read:
                 self.touched.update((t, c) for c in self.columns(t) if c in words)
                 self.touched.add((t, ""))
+            key, memo = None, self.memo  # the dict of the rows this query reads (Copy swaps it with them)
+            if memo is not None and self.worker is None and not _MOVING.search(q):
+                key = (q, max_rows, json.dumps(params, sort_keys=True, default=repr) if params else None)
+                hit = memo.get(key)
+                if hit is not None:
+                    cur.close()
+                    return list(hit[0]), list(hit[1]), hit[2]
             if self.worker is not None:  # a child process with a memory cap runs it (wowstats.analysis.duckproc)
                 cur.close()
                 return self.worker.run(q, max_rows, params, self.tables)
@@ -406,7 +428,16 @@ class ReadOnlyDuck:
                 timer.cancel()
                 cur.close()
         rows = [tuple(plain(v) for v in r) for r in rows]
-        return cols, rows[:max_rows], len(rows) > max_rows
+        out = cols, rows[:max_rows], len(rows) > max_rows
+        if key is not None:
+            memo[key] = (tuple(out[0]), tuple(out[1]), out[2])
+        return out
+
+    def forget(self) -> None:
+        """The kept answers go (memo): the rows changed under them."""
+        with self.lock:
+            if self.memo is not None:
+                self.memo = {}
 
     def first_row(self, sql: str, params: dict | None = None) -> dict:
         cols, rows, _ = self.run(sql, 1, params)

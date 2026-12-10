@@ -85,6 +85,7 @@ class Copy:
             con.close()
             raise
         self.ro = duck.ReadOnlyDuck(con)
+        self.ro.memo = {}  # the copy's rows change only in scored/priced, which keep their answers apart (_swapped)
         self.lock = threading.RLock()
         self.users = 0
         self.closed = False
@@ -160,18 +161,23 @@ class Copy:
                 cols = [r[0] for r in self.con.execute('DESCRIBE "gear"').fetchall()]
                 own = [dict(zip(cols, r, strict=True)) for r in self._own["gear"]]
             stage = prep.advice_db(advice or {}, char, (advice or {}).get("class"), ups, worn=own)
+            own_memo = self.ro.memo
+            self.ro.memo = {}  # the scored rows' answers, gone with them (_own's back after)
             try:
-                for t in SCORED:
-                    cols = [r[0] for r in self.con.execute(f'DESCRIBE "{t}"').fetchall()]
-                    got = stage.execute(f'SELECT {", ".join(chr(34) + c + chr(34) for c in cols)} FROM "{t}"')
-                    duck.replace(self.con, t, got.fetchall())
+                try:
+                    for t in SCORED:
+                        cols = [r[0] for r in self.con.execute(f'DESCRIBE "{t}"').fetchall()]
+                        got = stage.execute(f'SELECT {", ".join(chr(34) + c + chr(34) for c in cols)} FROM "{t}"')
+                        duck.replace(self.con, t, got.fetchall())
+                finally:
+                    stage.close()
+                try:
+                    yield self.sem
+                finally:
+                    for t in SCORED:
+                        duck.replace(self.con, t, self._own[t])
             finally:
-                stage.close()
-            try:
-                yield self.sem
-            finally:
-                for t in SCORED:
-                    duck.replace(self.con, t, self._own[t])
+                self.ro.memo = own_memo
 
     @contextlib.contextmanager
     def priced(self, advice: dict | None, prices: list[dict] | None, char: str, ruleset: str | None, now=None):
@@ -210,6 +216,8 @@ class Copy:
                     staged[t] = stage.execute(f'SELECT * FROM "{t}" ORDER BY rowid').fetchall()
             finally:
                 stage.close()
+            own_memo = self.ro.memo
+            self.ro.memo = {}  # the priced rows' answers, gone with them
             try:
                 for t in PRICED:
                     duck.replace(self.con, t, staged[t])
@@ -217,6 +225,7 @@ class Copy:
             finally:
                 for t in PRICED:
                     duck.replace(self.con, t, self._own[t])
+                self.ro.memo = own_memo
 
     def memory(self) -> int:
         """The bytes DuckDB's buffer manager holds for this copy
