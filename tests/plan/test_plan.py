@@ -495,3 +495,23 @@ def test_a_dungeon_item_line_says_the_wear_level_it_waits_for(priest):
             seen += 1
             assert (f"wear at {it['req_level']}" in line) == (not it["now"] and bool(it["req_level"])), line
     assert seen
+
+
+def test_no_worn_item_from_battlenet_is_one_cache_entry_with_none_asked(monkeypatch, tmp_path):
+    """The pages pass Battle.net's worn ids ([] without it), the MCP None
+    without its Battle.net: both are gathered once (#752)."""
+    from wowstats import plan as planmod
+    from wowstats.plan import facts
+
+    calls = []
+    monkeypatch.setattr(facts, "gather", lambda env, char, **k: calls.append(k["battlenet"]) or {"who": {}})
+    planmod._CACHE.clear()
+    env = {"ANALYSIS_STATE_DIR": str(tmp_path), "DEFAULT_CHAR": "Someone-Madeup"}
+    try:
+        planmod.inputs(env, "Someone-Madeup", battlenet=[], mode="leveling", pvp=False)
+        planmod.inputs(env, "Someone-Madeup", battlenet=None, mode="leveling", pvp=False)
+        assert calls == [()]
+        planmod.inputs(env, "Someone-Madeup", battlenet=[19019], mode="leveling", pvp=False)
+        assert calls == [(), (19019,)]
+    finally:
+        planmod._CACHE.clear()

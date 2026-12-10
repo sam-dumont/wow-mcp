@@ -77,8 +77,11 @@ def inputs(env: dict, char: str | None = None, store=None, battlenet=None, gear_
     # character of the same name was answered from the other store's inputs
     # for CACHE_S (#461's CI shard 1: the Dungeons panel with no rested XP).
     where = getattr(store, "vl_url", None) if store is not None else events_location(env)
+    # No worn item from Battle.net reads as none asked (quests._found): the
+    # pages' [] and the MCP's None are one entry (#752: the plan's inputs were
+    # gathered twice a rebuild, 2 to 4 s each on a long history).
     key = (where, tenant_of(env, store), (char or env.get("DEFAULT_CHAR") or "").lower(),
-           bn if battlenet is not None else None, gear_inputs is not None,
+           bn or None, gear_inputs is not None,
            scoring, mode, pvp,
            # The person's state folder: their plans and kept analysis are read
            # in here, never another folder's on the same store (#689).

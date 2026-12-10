@@ -18,6 +18,7 @@ from __future__ import annotations
 import bisect
 import contextlib
 import hashlib
+import itertools
 import json
 import math
 import os
@@ -2102,6 +2103,20 @@ def _schema(db: sqlite3.Connection) -> None:
 
 
 def _sessions(db: sqlite3.Connection) -> None:
+    # Each session's lookups by an index on it, for this step only: without
+    # one each walked the records in time order to the session, sessions x
+    # records (#752). Dropped after, so the copy's schema is unchanged.
+    db.execute("CREATE INDEX sessions_records ON records (session_id, t)")
+    db.execute("CREATE INDEX sessions_positions ON positions (session_id)")
+    db.execute("CREATE INDEX sessions_xp ON xp (session_id)")
+    try:
+        _sessions_rows(db)
+    finally:
+        for ix in ("sessions_records", "sessions_positions", "sessions_xp"):
+            db.execute(f"DROP INDEX {ix}")
+
+
+def _sessions_rows(db: sqlite3.Connection) -> None:
     rows = db.execute("SELECT session_id, MIN(t), MAX(t), COUNT(*) FROM (SELECT session_id, t FROM records "
                       "UNION ALL SELECT session_id, t FROM positions) GROUP BY session_id ORDER BY session_id"
                       ).fetchall()
@@ -2466,6 +2481,7 @@ SAME_SNAPSHOT_S = 120
 
 
 def _snapshots(db, rows) -> None:
+    online = _online_in(db)
     snaps = sorted((r for r in rows if r.get("feed") == "wow-character" and r.get("kind") != "played"
                     and _int(r.get("money_copper")) is not None), key=lambda r: r["_t"])
     alto = [r for r in snaps if r.get("source") == "altoholic"]
@@ -2494,7 +2510,7 @@ def _snapshots(db, rows) -> None:
         rest = _on(r.get("resting"))
         out.append((r["_t"], _iso(r["_t"], TZ), _int(r.get("level")), _int(r.get("xp")), _int(r.get("xp_max")),
                     _int(r.get("money_copper")), r.get("zone"), r.get("bind"), rest,
-                    _online(db, prev, r["_t"]) if prev is not None else None, _int(r.get("rested_xp")),
+                    online(prev, r["_t"]) if prev is not None else None, _int(r.get("rested_xp")),
                     r.get("subzone"), r.get("source")))
         prev = r["_t"]
     db.executemany("INSERT INTO snapshots VALUES (" + ",".join("?" * 13) + ")", out)
@@ -2702,6 +2718,7 @@ def _gold_moves(db) -> None:
     is never called repairs: it is loot coin, vendor and auction sales and
     mail in, less repairs, purchases, unpriced training, flights and mail
     out, and no record names any of them."""
+    online = _online_in(db)
     snaps = db.execute("SELECT t, level, money_copper, source FROM snapshots ORDER BY t").fetchall()
     out = []
     for (t0, lv0, m0, s0), (t1, lv1, m1, s1) in zip(snaps, snaps[1:], strict=False):
@@ -2714,7 +2731,7 @@ def _gold_moves(db) -> None:
         session = db.execute("SELECT session_id FROM sessions WHERE start_t <= ? ORDER BY start_t DESC LIMIT 1",
                              (t1,)).fetchone()
         out.append((t0, t1, _iso(t0, TZ), lv0, lv1, m0, m1, m1 - m0, quest, m1 - m0 - quest + spent, dings,
-                    _online(db, t0, t1), session[0] if session else None, spent, m1 - m0 + spent, unpriced, s0, s1,
+                    online(t0, t1), session[0] if session else None, spent, m1 - m0 + spent, unpriced, s0, s1,
                     None, 0, None))
     db.executemany("INSERT INTO gold_moves VALUES (" + ",".join("?" * 21) + ")", out)
 
@@ -4161,6 +4178,28 @@ def _online(db, t0: float, t1: float) -> float:
                       (t1, t0, t0, t1)).fetchone()[0]
 
 
+def _online_in(db):
+    """_online over the timeline as it stands now, for a step that asks it
+    many times: each ask walked the timeline from its first span to the
+    window's end, asks x spans (#752). The spans before the first one that
+    can reach the window (_ends: the latest end so far, which only grows)
+    are all over by its start, so the same sum is asked from there: the
+    same spans in the same order, the same total to the last bit."""
+    tl = db.execute("SELECT t0, t1 FROM timeline WHERE t0 IS NOT NULL AND t1 IS NOT NULL ORDER BY t0").fetchall()
+    starts = [r[0] for r in tl]
+    ends = list(itertools.accumulate((r[1] for r in tl), max))
+
+    def online(t0: float, t1: float) -> float:
+        if t1 <= t0:
+            return 0.0
+        lo = bisect.bisect_right(ends, t0)
+        return db.execute("SELECT COALESCE(SUM(MIN(t1, ?) - MAX(t0, ?)), 0) FROM timeline "
+                          "WHERE t1 > ? AND t0 < ? AND t0 >= ?",
+                          (t1, t0, t0, t1, starts[lo] if lo < len(starts) else t1)).fetchone()[0]
+
+    return online
+
+
 def _dungeon_trips(db, rows) -> None:
     """dungeon_trips: one row per dungeon run, widened to the Polestar lookup
     guides' pickup and hand-in steps around it. Observable facts only.
@@ -4173,6 +4212,7 @@ def _dungeon_trips(db, rows) -> None:
     the next run; a later one adds its XP only (`xp_quests_outside`). The
     records carry the trip (`trip_quest_id`) so a zone's quest XP can leave
     it out."""
+    online = _online_in(db)
     from wowstats import dungeonquests
 
     runs = db.execute("SELECT name, dungeon_id, level, start_t, COALESCE(left_t, start_t + COALESCE(seconds, 0)), "
@@ -4297,10 +4337,10 @@ def _dungeon_trips(db, rows) -> None:
         trips.append((i + 1, name, did, lvs[0] if lvs else lv, start, end,
                       _local(start).isoformat(timespec="seconds"), _local(end).isoformat(timespec="seconds"),
                       "guides" if pick_t or hand_t else "instance",
-                      _online(db, start, pick_end) if seen_out else None,
-                      _online(db, pick_end, r0) if seen_out else None, _online(db, r0, r1),
-                      _online(db, r1, back_end) if seen_back else None,
-                      _online(db, back_end, end) if seen_hand else None, _online(db, start, end),
+                      online(start, pick_end) if seen_out else None,
+                      online(pick_end, r0) if seen_out else None, online(r0, r1),
+                      online(r1, back_end) if seen_back else None,
+                      online(back_end, end) if seen_hand else None, online(start, end),
                       afk, xk, xp_kills, xp_q,
                       json.dumps(sorted(qset)), len(handed), json.dumps([list(x) for x in loot]),
                       sum(x[1] for x in loot), json.dumps(rewards),
