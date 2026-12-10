@@ -308,6 +308,27 @@ def test_before_the_first_build_answers_are_worked_out_when_asked(full, run_app)
     assert store.reads  # read now, as before
 
 
+def test_an_answer_built_between_the_read_and_the_check_is_served(full, monkeypatch):
+    """The builder adds an answer between a request's read (not in yet) and its check of why
+    (in, fresh: nothing to wait for). The request was refused NotBuilt, "unavailable until the
+    next rebuild", for an answer the set held (the A/B check's replay on CI, inventory)."""
+    app, _ = full
+    pb = app.prebuilt
+    pb.watched = True
+    pb.build = b = prebuilt.Build(pb.stamp_now(), "first build")
+    key, answer = "mcp:x:inventory:Somechar", {"answer": {"char": "Somechar"}, "generated_at": "2026-12-10T00:00:00Z"}
+    get = pb.get
+
+    def read_then_built(k):
+        hit = get(k)
+        if k == key and k not in b.answers:  # the builder's turn, right after this read
+            b.deps[k], b.answers[k] = {}, answer
+        return hit
+
+    monkeypatch.setattr(pb, "get", read_then_built)
+    assert prebuilt.Shelf(pb).read(key) == answer
+
+
 def test_the_public_view_builds_its_own_answers_only(run_app):
     store = CountingStore()
     app = ui.App({"VIEW": "public", "BIND": "127.0.0.1", "MODEL3D": "off"}, store=store)
