@@ -141,7 +141,7 @@
     {
       "name": "Questie",
       "repo": "Questie/Questie",
-      "known": "bundle/v12.18.0+v1.1.10",
+      "known": "bundle/v12.19.0+v1.1.12",
       "contract": {
         "toc": "Questie_Forever.toc",
         "files": {
