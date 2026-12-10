@@ -49,8 +49,12 @@ def _favor_patterns(spell: int, who: crafting.Who) -> list[tuple[int, int, int |
 
 
 def picks(upgrades: list[dict], who: crafting.Who) -> tuple[list[dict], int]:
-    """The best Favor-bought upgrade per slot and how many other Favor upgrades lost to it."""
+    """The best Favor-bought upgrade per slot and how many other Favor upgrades lost to it. A slot where a
+    recipe the character knows, or a pattern it holds, makes an upgrade as good gets no pick: the plan never buys
+    a pattern a known or held one beats (2026-12-10: Gilded Waistcord planned while Black Waistcord was known
+    and worn). The worn item is the gains' own baseline (an upgrade's gain is over it)."""
     best: dict[str, dict] = {}
+    own: dict[str, float] = {}  # per slot, the biggest gain a known recipe or a held pattern already makes
     seen = 0
     for u in upgrades:
         if not u.get("now", True) or u.get("late") or (u.get("gain") or 0) <= 0:
@@ -59,7 +63,12 @@ def picks(upgrades: list[dict], who: crafting.Who) -> tuple[list[dict], int]:
             line = crafting.line_of(s.get("profession")) if s.get("kind") == "craft" else None
             spell = s.get("spell_id") or s.get("spell")
             rank = who.ranks.get(line) if line else None
-            if rank is None or not spell or who.knows(line, spell):
+            if rank is None or not spell:
+                continue
+            ref = crafting.reference()
+            if who.knows(line, spell) or any(who.has(int(p)) for p in ref.get("_teaches", {}).get(int(spell), [])):
+                k = _slot_key(u)
+                own[k] = max(own.get(k, 0), u["gain"])
                 continue
             for p, price, skill in _favor_patterns(int(spell), who):
                 if skill is not None and skill > rank:
@@ -77,6 +86,8 @@ def picks(upgrades: list[dict], who: crafting.Who) -> tuple[list[dict], int]:
     # One pattern serves one slot: the same pattern picked for two (finger 1 and 2) is bought once.
     out, taken = [], set()
     for r in sorted(best.values(), key=lambda r: -r["gain"]):
+        if own.get(r["slot"], 0) >= r["gain"]:
+            continue
         if r["pattern_item_id"] not in taken:
             taken.add(r["pattern_item_id"])
             out.append(r)
@@ -138,14 +149,28 @@ def _held_fills(who: crafting.Who, led: crafting.Ledger) -> list[dict]:
     left: dict[int, int] = {}
     out = []
     for c in sorted(_crate_rows(), key=lambda c: -c["favor"]):
+        crate = favor.empty_crate(c["item"], who)
+        boxes = crate["held"]
         for item, n in c["bundles"]:
             have = left.setdefault(int(item), led.held_left(int(item)))
             k = have // n
             if k:
                 left[int(item)] = have - k * n
+                # Each fill goes into an empty crate: the held ones first, the rest bought at the house's price
+                # (None: none listed, loot them).
+                own = min(boxes, k)
+                boxes -= own
+                buy = k - own
                 out.append({"crate": c["name"], "crate_item": c["item"], "count": k, "favor": k * c["favor"],
-                            "material": crafting.name(item), "material_item": int(item), "per_crate": n})
+                            "material": crafting.name(item), "material_item": int(item), "per_crate": n,
+                            "crates_held": own, "crates_to_buy": buy, "crate_each": crate["copper"],
+                            "crate_copper": _boxes(buy, crate["copper"])})
     return out
+
+
+def _boxes(n: int, each: int | None) -> int | None:
+    """n empty crates at the house's price: 0 for none, None when they must be looted (no price)."""
+    return 0 if not n else None if each is None else n * each
 
 
 def _buy_route(want: int, who: crafting.Who, used: dict[int, int], crates: int | None = None) -> dict:
@@ -157,7 +182,23 @@ def _buy_route(want: int, who: crafting.Who, used: dict[int, int], crates: int |
     fills: dict[tuple, dict] = {}
     got, gold, depth_unknown = 0, 0, set()
 
+    boxes = {c["item"]: favor.empty_crate(c["item"], who) for c in crates}
+
+    def box_cost(c):
+        """The next empty crate: a held one left (0), else one more at the house's price within its listings;
+        None when neither (a crate to loot)."""
+        b = boxes[c["item"]]
+        took = used.get(-c["item"], 0)
+        if took < b["held"]:
+            return 0
+        if b["copper"] is None or b["listed"] is not None and b["listed"] - (took - b["held"]) < 1:
+            return None
+        return b["copper"]
+
     def option(c):
+        box = box_cost(c)
+        if box is None:
+            return None
         best = None
         for item, n in c["bundles"]:
             u = crafting.unit_price(int(item), who)
@@ -173,10 +214,10 @@ def _buy_route(want: int, who: crafting.Who, used: dict[int, int], crates: int |
                     depth = listed
             else:
                 depth = None
-            cost = u["copper"] * n
+            cost = u["copper"] * n + box
             if best is None or cost < best["copper"]:
                 best = {"item": int(item), "n": n, "copper": cost, "unit": u["copper"], "from": u["from"],
-                        "listed": depth}
+                        "listed": depth, "box": box}
         return best
 
     while got < want if crates_left is None else crates_left > 0:
@@ -187,11 +228,15 @@ def _buy_route(want: int, who: crafting.Who, used: dict[int, int], crates: int |
             break
         _, c, o = min(opts, key=lambda x: (x[0], -x[1]["favor"]))
         used[o["item"]] = used.get(o["item"], 0) + o["n"]
+        used[-c["item"]] = used.get(-c["item"], 0) + 1  # the empty crates taken, keyed apart from materials
         f = fills.setdefault((c["item"], o["item"]), {"crate": c["name"], "crate_item": c["item"], "count": 0,
                                                       "favor": 0, "material": crafting.name(o["item"]),
                                                       "material_item": o["item"], "buy": 0, "copper": 0,
+                                                      "crate_copper": 0, "crates_bought": 0,
                                                       "listed": o["listed"], "price_from": o["from"]})
         f["count"] += 1
+        f["crate_copper"] += o["box"]
+        f["crates_bought"] += 1 if o["box"] else 0
         f["favor"] += c["favor"]
         f["buy"] += o["n"]
         f["copper"] += o["copper"]
@@ -205,8 +250,9 @@ def _buy_route(want: int, who: crafting.Who, used: dict[int, int], crates: int |
     out = {"fills": rows, "favor": got, "copper": gold, "crates": sum(f["count"] for f in rows),
            "short_favor": max(0, want - got)}
     if out["short_favor"]:
-        out["short_why"] = ("no more crate materials priced on your auction house within what its newest scan "
-                            "listed" if who.prices else "no auction house scan: scan with Auctionator")
+        out["short_why"] = ("no more empty crates and crate materials priced on your auction house within what "
+                            "its newest scan listed (a crate not listed is looted)" if who.prices
+                            else "no auction house scan: scan with Auctionator")
     if depth_unknown:
         out["depth_unknown"] = sorted(depth_unknown)
     return out
@@ -215,8 +261,8 @@ def _buy_route(want: int, who: crafting.Who, used: dict[int, int], crates: int |
 def crate_note() -> str:
     """Where the empty crates come from (favor.json's turn-ins: the client's quest text and Blizzard's notes)."""
     dd = (favor.doc().get("turn_ins") or {}).get("dungeon_drops") or {}
-    return ("each crate is a Waylaid Crate you loot first" + (f", in dungeons too since {dd['since']}"
-                                                              if dd.get("since") else ""))
+    return ("empty Waylaid Crates: looted" + (f" (dungeons too since {dd['since']})" if dd.get("since") else "")
+            + " or bought on the house, priced in")
 
 
 def crate_options(who: crafting.Who, limit: int = 5) -> list[dict]:
@@ -224,6 +270,10 @@ def crate_options(who: crafting.Who, limit: int = 5) -> list[dict]:
     newest scan's listings fill (None: no listed count)."""
     out = []
     for c in _crate_rows():
+        crate = favor.empty_crate(c["item"], who)
+        box = 0 if crate["held"] else crate["copper"]
+        if box is None:
+            continue  # looted only: not a crate gold buys
         best = None
         for item, n in c["bundles"]:
             u = crafting.unit_price(int(item), who)
@@ -233,7 +283,8 @@ def crate_options(who: crafting.Who, limit: int = 5) -> list[dict]:
             if listed is not None and listed < n:
                 continue
             row = {"crate": c["name"], "favor": c["favor"], "material": crafting.name(item), "per_crate": n,
-                   "copper": u["copper"] * n, "copper_per_favor": round(u["copper"] * n / c["favor"]),
+                   "copper": u["copper"] * n + box, "fill_copper": u["copper"] * n, "crate_copper": box,
+                   "crate_held": crate["held"], "copper_per_favor": round((u["copper"] * n + box) / c["favor"]),
                    "crates_listed": listed // n if listed is not None else None}
             if best is None or row["copper"] < best["copper"]:
                 best = row
@@ -378,7 +429,15 @@ def plan(upgrades: list[dict], who: crafting.Who) -> dict | None:
     if not first_done:
         if held:
             h = held[0]
-            first_fill = {"material": h["material"], "per_crate": h["per_crate"], "copper": 0, "held": True}
+            box = 0
+            if h["crates_held"]:
+                h["crates_held"] -= 1
+            elif h["crates_to_buy"]:
+                h["crates_to_buy"] -= 1
+                box = h["crate_each"]
+                h["crate_copper"] = _boxes(h["crates_to_buy"], h["crate_each"])
+            first_fill = {"material": h["material"], "per_crate": h["per_crate"], "copper": box or 0, "held": True,
+                          **({"crate_copper": box} if box else {}), **({"crate_looted": True} if box is None else {})}
             h["count"] -= 1
             h["favor"] -= h["favor"] // (h["count"] + 1)
             held = [x for x in held if x["count"]]
@@ -395,14 +454,20 @@ def plan(upgrades: list[dict], who: crafting.Who) -> dict | None:
             break
         each = h["favor"] // h["count"]
         k = min(h["count"], math.ceil(left / each))
-        held_used.append({**h, "count": k, "favor": k * each})
+        own = min(h["crates_held"], k)
+        held_used.append({**h, "count": k, "favor": k * each, "crates_held": own, "crates_to_buy": k - own,
+                          "crate_copper": _boxes(k - own, h["crate_each"])})
         from_held += k * each
+    for h in held_used:  # the empty crates the held fills take (held first): the buy route has the rest
+        used[-h["crate_item"]] = used.get(-h["crate_item"], 0) + min(h["count"], h["crates_held"] + h["crates_to_buy"])
     want = max(0, to_earn - first_favor - from_held)
     # Gold alone (owner, 2026-12-08: "getting to 120 using gold from stuff bought in the AH"): every crate after
     # the first bought, the held stacks kept; its own depth, apart from the plan's.
     everything = _buy_route(max(0, to_earn - first_favor), who, dict(used))
     buy = _buy_route(want, who, used)
     first_copper = (first_fill or {}).get("copper") or 0
+    # The empty crates the held fills still need bought (favor.empty_crate): gold, though the materials are free.
+    held_crates_copper = sum(h["crate_copper"] or 0 for h in held_used)
     gpf = favor.gold_per_favor(who)
     out = {"camp": c, "picks": chosen, "favor_total": total, "other_favor_upgrades": others,
            "standing_needed": milestones[-1]["standing"] if milestones else None, "milestones": milestones,
@@ -415,7 +480,8 @@ def plan(upgrades: list[dict], who: crafting.Who) -> dict | None:
                            **({"why_done": "Shipping Label handed in" if label else "your standing is past it"}
                               if first_done else {})},
            "writs": writs, "if_honored": if_honored, "held_crates": held_used,
-           "routes": {"gold": {"copper": buy["copper"] + first_copper, "crates": buy["crates"], "favor": buy["favor"],
+           "routes": {"gold": {"copper": buy["copper"] + first_copper + held_crates_copper, "crates": buy["crates"],
+                               "favor": buy["favor"], "held_crates_copper": held_crates_copper,
                                "fills": buy["fills"], "short_favor": buy["short_favor"],
                                **{k: buy[k] for k in ("short_why", "depth_unknown") if k in buy},
                                "crate_cap": "no daily cap on crates in the rules"},
@@ -486,16 +552,23 @@ def steps(p: dict) -> list[str]:
     fc = p["first_crate"]
     if not fc["done"] and (fc["rep"] or fc["favor"]):
         f = fc.get("fill")
-        how = ("from any crate" if not f else f"with {f['per_crate']} {f['material']} you hold" if f["held"]
+        how = ("from any crate" if not f else f"with {f['per_crate']} {f['material']} you hold"
+               + (f" (empty crate {_g(f['crate_copper'])})" if f.get("crate_copper") else "") if f["held"]
                else f"with {f['per_crate']} {f['material']} bought ({_g(f['copper'])})")
         out.append(f"Fill your first Waylaid Crate {how} and hand it in: +{fc['rep']:,} rep, +{fc['favor']} Favor "
                    "(once)")
     for h in p["held_crates"]:
-        out.append(f"Fill {h['count']} {h['crate']} with {h['count'] * h['per_crate']} {h['material']} you hold: "
-                   f"+{h['favor']} Favor")
+        box = ("" if not h.get("crates_to_buy") else
+               f" (buy {h['crates_to_buy']} empty crate{'s' if h['crates_to_buy'] != 1 else ''}, "
+               f"{_g(h['crate_copper'])})" if h.get("crate_copper") is not None else
+               f" (loot {h['crates_to_buy']} empty crate{'s' if h['crates_to_buy'] != 1 else ''}: none on your house)")
+        out.append(f"Fill {h['count']} {h['crate']} with {h['count'] * h['per_crate']} {h['material']} you hold"
+                   f"{box}: +{h['favor']} Favor")
     for f in p["routes"]["gold"]["fills"]:
-        out.append(f"Buy {f['buy']} {f['material']} ({_where(f)}{_g(f['copper'])}), fill {f['count']} "
-                   f"{f['crate']}, hand in: +{f['favor']} Favor")
+        box = (f" + {f['crates_bought']} empty crate{'s' if f['crates_bought'] != 1 else ''} "
+               f"{_g(f['crate_copper'])}" if f.get("crates_bought") else "")
+        out.append(f"Buy {f['buy']} {f['material']} ({_where(f)}{_g(f['copper'] - f.get('crate_copper', 0))}){box}, "
+                   f"fill {f['count']} {f['crate']}, hand in: +{f['favor']} Favor")
     w = p.get("writs")
     for q in (w or {}).get("chain") or []:
         if q.get("needs_done") is None and q.get("writs_done") is None:
@@ -520,8 +593,10 @@ def steps(p: dict) -> list[str]:
 def route_words(r: dict) -> dict:
     """A crate route for a tool: its gold, its crates, what to buy (each line an action) and what falls short."""
     return {"copper": r["copper"], "gold": ahsource.price_text(r["copper"]), "crates": r["crates"],
-            "buy": [f"buy {f['buy']} {f['material']} ({_where(f)}{_g(f['copper'])}): {f['count']} {f['crate']}, "
-                    f"+{f['favor']} Favor" for f in r["fills"]],
+            "buy": [f"buy {f['buy']} {f['material']} ({_where(f)}{_g(f['copper'] - f.get('crate_copper', 0))})"
+                    + (f" + {f['crates_bought']} crate{'s' if f['crates_bought'] != 1 else ''} "
+                       f"{_g(f['crate_copper'])}" if f.get("crates_bought") else "")
+                    + f": {f['count']} {f['crate']}, +{f['favor']} Favor" for f in r["fills"]],
             **({"short_favor": r["short_favor"]} if r["short_favor"] else {}),
             **{k: r[k] for k in ("short_why", "depth_unknown") if k in r}}
 
@@ -548,11 +623,15 @@ def brief(p: dict | None) -> dict | None:
                                             "materials_copper", "unpriced")} for x in p["picks"]],
            # Three ways to the same Favor; the standing is the writs' (writs_text), the same for each.
            "gold_only": route_words(p["routes"]["gold_only"]),
-           "held_then_gold": route_words(gold),
+           # Nothing held to use: the same route twice says it once.
+           "held_then_gold": (route_words(gold) if route_words(gold) != route_words(p["routes"]["gold_only"])
+                              else "same as gold_only: nothing held fills a crate"),
            "free_route": {"favor": p["routes"]["free"]["favor"], "to_gather": p["routes"]["free"]["gather_favor"],
                           "why": p["routes"]["free"]["gather_why"]},
            "writs": p["writs_text"],
-           "crate_options": [f"{c['crate']}: {c['per_crate']} {c['material']} {_g(c['copper'])}, "
+           "crate_options": [f"{c['crate']}: "
+                             + ("crate held" if c["crate_held"] else f"crate {_g(c['crate_copper'])}")
+                             + f" + {c['per_crate']} {c['material']} {_g(c['fill_copper'])}, "
                              f"{_g(c['copper_per_favor'])} per Favor"
                              + (f", listed for {c['crates_listed']} crate{'s' if c['crates_listed'] != 1 else ''}"
                                 if c["crates_listed"] is not None else "")

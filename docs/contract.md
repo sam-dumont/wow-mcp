@@ -445,7 +445,10 @@ the newer time.
   Altoholic's `DataStore_Crafts.lua` (account SavedVariables), as a list of
   `{profession, known: [recipe spell IDs], seen}` (`seen`: how many recipes
   that profession's window listed). Only professions whose window the
-  character opened with Altoholic installed; missing otherwise. Gear advice
+  character opened with Altoholic installed; missing otherwise. DataStore
+  rescans a profession only when its window opens, so a recipe learned since
+  is added from ForeverDB_Helper's journal (`k = "recipe"` entries, when the
+  addon is installed) if that profession's list holds its spell. Gear advice
   says "learn the pattern first" or "find the recipe" from it, and never
   "make it now" without it.
 - `class_train_level`: the level of the last class trainer visit, from

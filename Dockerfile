@@ -50,6 +50,7 @@ COPY data/gear-reference.json ./data/gear-reference.json
 COPY data/foreverdb-weights.json ./data/foreverdb-weights.json
 COPY data/game-items.json ./data/game-items.json
 COPY data/item-sets.json ./data/item-sets.json
+COPY data/client-hotfixes.json ./data/client-hotfixes.json
 COPY data/item-effects.json ./data/item-effects.json
 COPY data/level-weights.json ./data/level-weights.json
 COPY data/foreverdb ./data/foreverdb
@@ -106,6 +107,7 @@ COPY data/gear-reference.json ./data/gear-reference.json
 COPY data/foreverdb-weights.json ./data/foreverdb-weights.json
 COPY data/game-items.json ./data/game-items.json
 COPY data/item-sets.json ./data/item-sets.json
+COPY data/client-hotfixes.json ./data/client-hotfixes.json
 COPY data/item-effects.json ./data/item-effects.json
 COPY data/level-weights.json ./data/level-weights.json
 COPY data/foreverdb ./data/foreverdb

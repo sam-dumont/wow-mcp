@@ -116,17 +116,24 @@ EXPORTS: tuple[Export, ...] = (
     # --check, in the tests, refused the PR).
     Export("spell-cooldowns", (*PY, "tools/class_reference/cooldowns.py"), ("data/spell-cooldowns.json",),
            ("client-build",), "docs/kb.md", reads=("data/class-reference.json",)),
+    # Mana costs and cast times at class-reference's build, which the client-build kind moves: daily like
+    # spell-cooldowns (2026-12-10: run by hand only, it sat at 71309 while class-reference took 71346).
+    Export("spell-costs", (*PY, "tools/class_reference/costs.py"), ("data/spell-costs.json",),
+           ("client-build",), "tools/class_reference/costs.py", reads=("data/class-reference.json",)),
     # Both read the prices and levels Polestar v0.4.4's guides dropped from the pinned notes
     # (tools/polestar_notes.py, `notes`), behind the release's own; the craft export reads the
     # release's Codex (tools/polestar_codex.py, `codex`) before them, for what the guides buy.
     Export("trainers", (*PY, "tools/trainers/export.py", "--polestar", "{polestar}", "--lua", "{lua}",
                         "--notes", "{notes}"),
            ("data/trainers-reference.json",), ("polestar",), "docs/kb.md", needs=("notes",)),
-    # Polestar's profession guides and the client tables at data/game-items.json's
-    # build (#267): it moves with Polestar here, and with the item table by hand.
+    # Polestar's profession guides and the client tables at the watched build, the hotfix cache's rows over
+    # them (data/client-hotfixes.json): it moves with Polestar and with the client build. It read
+    # data/game-items.json's build (#267), a manual export, and stayed at 71139 while the watch took 71346
+    # with the 8 December reagent cuts (2026-12-10).
     Export("craft-reference", (*PY, "tools/craft_reference/export.py", "--polestar", "{polestar}", "--lua", "{lua}",
                                "--codex", "{codex}", "--notes", "{notes}"),
-           ("data/craft-reference.json",), ("polestar",), "docs/architecture.md", needs=("codex", "notes")),
+           ("data/craft-reference.json",), ("polestar", "client-build"), "docs/architecture.md",
+           needs=("codex", "notes")),
     # The flight paths (client TaxiNodes, TaxiPath) and the profession patterns' vendors (the release's Codex):
     # docs/design/coaching.md decision 4.
     Export("travel-reference", (*PY, "tools/travel_reference/export.py", "--codex", "{codex}"),
@@ -147,10 +154,20 @@ EXPORTS: tuple[Export, ...] = (
            ("data/foreverdb/item-sources.json",), ("foreverdb",), "data/foreverdb/README.md"),
     Export("foreverdb-weights", (*PY, "-I", "tools/foreverdb_weights/export.py", "--files", "{files}"),
            ("data/foreverdb-weights.json",), ("foreverdb",), "data/foreverdb/README.md"),
+    # The three that read a game client's hotfix cache (DBCache.bin at the watched build): rerun them together
+    # when the watch takes a build, the client logged in at it. Until then they keep their build, the rest lands,
+    # and data_status and the watch's issue name them (wowstats.dataversions.lagging, tools/kb/watch.py lag_issue).
     Export("game-items", (*PY, "tools/game_items/export.py", "--dbcache", "<DBCache.bin>"),
            ("data/game-items.json",), ("client-build",), "tools/game_items/export.py",
            manual="needs a Forever client's hotfix cache (DBCache.bin, same build): without it about half of "
                   "Forever's changed items keep their old numbers"),
+    Export("item-sets", (*PY, "tools/game_items/sets.py", "--dbcache", "<DBCache.bin>"),
+           ("data/item-sets.json",), ("client-build",), "tools/game_items/sets.py",
+           manual="needs a Forever client's hotfix cache (DBCache.bin, same build): set bonuses are hotfixed"),
+    Export("client-hotfixes", (*PY, "tools/client_hotfixes/export.py", "--dbcache", "<DBCache.bin>"),
+           ("data/client-hotfixes.json",), ("client-build",), "tools/client_hotfixes/export.py",
+           manual="needs a Forever client's hotfix cache (DBCache.bin, same build): the hotfixed rows the daily "
+                  "exports lay over wago.tools' tables (recipe reagents)"),
     Export("battlenet-look", (*PY, "tools/battlenet_look/export.py", "--retail", "<build>", "--forever", "<build>"),
            ("data/battlenet-look.json",), (), "tools/battlenet_look/export.py",
            manual="pinned at a retail and a Forever build named in the file; Battle.net's look ids only move "

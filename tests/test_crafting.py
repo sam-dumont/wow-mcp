@@ -412,6 +412,7 @@ def test_a_recipe_only_a_specialisation_learns_names_it():
 # 20 Light Leather 2318).
 ACA = 2586
 BAG = 1257443
+TEXTILES_CRATE = 248684  # the empty crate: an item of its own on the house (or looted)
 
 
 def test_offers_with_no_price_still_serve_favor_in_gold_and_the_way_from_zero():
@@ -419,13 +420,21 @@ def test_offers_with_no_price_still_serve_favor_in_gold_and_the_way_from_zero():
     no standing recorded, no recipe list. The offers are served with what has no price named, Favor's gold
     price stays, and both the offer block and the pattern's plan give the climb from 0 reputation."""
     w = who(ranks={TAILORING: 200}, caps={TAILORING: 225}, known={}, reps=None, held={"bags": {}, "bank": {}},
-            ids=set(), prices={2318: {"price_copper": 12, "days_ago": 1}})
+            ids=set(), prices={2318: {"price_copper": 12, "days_ago": 1},
+                               TEXTILES_CRATE: {"price_copper": 8000, "days_ago": 0}})
     fb = favor.buy_lines(w)
     assert fb["lines"] and all("no price for " in ln for ln in fb["lines"])
     assert fb["unpriced_offers"] == fb["offers_total"] and "per Favor" in fb["gold_per_favor"]
     assert fb["standing"]["from_zero"] and fb["standing"]["needs"] == "Friendly"
     assert "Friendly from 0 reputation (3,000 rep" in fb["standing"]["path"]
-    assert "cheapest to fill" in fb["crate"]
+    # The empty crate is part of the cost: 80s + 20 Light Leather at 12c, and the line says both.
+    assert fb["crate"].endswith("cheapest to buy whole: Waylaid Crate: Apprentice Textiles ~82s 40c "
+                                "(empty crate ~80s at your house, 20 Light Leather ~2s 40c)")
+    assert "empty crate ~80s" in fb["gold_per_favor"]
+    looted = favor.buy_lines(who(ranks={TAILORING: 200}, caps={TAILORING: 225}, known={}, reps=None,
+                                 held={"bags": {}, "bank": {}}, ids=set(),
+                                 prices={2318: {"price_copper": 12, "days_ago": 1}}))
+    assert "an unlisted crate is looted" in looted["gold_per_favor"]
     p = crafting.plan({"profession": "Tailoring", "spell_id": BAG}, None, w)
     assert p["recipe"]["state"] == "unknown"
     assert crafting.standing_path(p["recipe"], w)["from_zero"]
@@ -453,14 +462,17 @@ def test_the_way_up_from_nothing_and_what_favor_costs_in_gold_come_from_the_rule
     """0 rep: the first crate's one-time 2,000, then writs by rank (the rules file), never an invented number;
     Favor's gold price is the cheapest crate's materials at the house's prices over its Favor."""
     w = who(ranks={TAILORING: 200}, caps={TAILORING: 225}, reps={ACA: (4, 0)},
-            held={"bags": {2318: 20}, "bank": {}}, ids={2318}, prices={2318: {"price_copper": 12, "days_ago": 1}})
+            held={"bags": {2318: 20}, "bank": {}}, ids={2318},
+            prices={2318: {"price_copper": 12, "days_ago": 1}, TEXTILES_CRATE: {"price_copper": 8000, "days_ago": 0}})
     p = favor.path(w, ACA, favor.check(w.reps, ACA, "Friendly"))
     assert ("Friendly (3,000 rep to go): your first Waylaid Crate once for 2,000 rep, if not handed in yet "
-            "(Waylaid Crate: Apprentice Textiles: you hold enough); then 1,000 rep from Craftsman's Writs: "
+            "(Waylaid Crate: Apprentice Textiles: you hold enough, empty crate ~80s at your house); then 1,000 rep from Craftsman's Writs: "
             "4 Artisan (300) or 5 Expert (225) or 6 Journeyman (175), each writ once (one-time quests since 2026-12-08)"
             ) in p["text"]
     gpf = p["gold_per_favor"]
-    assert gpf["copper"] * gpf["crate_favor"] == pytest.approx(gpf["fill_copper"], abs=gpf["crate_favor"])
+    assert gpf["crate_copper"] == 8000
+    assert gpf["copper"] * gpf["crate_favor"] == pytest.approx(gpf["fill_copper"] + gpf["crate_copper"],
+                                                               abs=gpf["crate_favor"])
     v = favor.offer_value(next(int(i) for i, (sp, _r) in crafting.reference()["patterns"].items()
                                if sp == BAG and favor.price_of(int(i), "Alliance")), "Alliance", w)
     assert v["favor"] == 60 and v["favor_copper"] == 60 * gpf["copper"]
@@ -535,6 +547,7 @@ def test_the_offer_to_buy_first_says_its_sale_materials_favor_in_gold_and_net():
     crate's price, the net a craft and the crafts to repay; a missing price is named, never guessed."""
     r = crafting.recipe(BAG)
     prices = {r["i"]: {"price_copper": 50000, "days_ago": 1}, 2318: {"price_copper": 12, "days_ago": 1},
+              TEXTILES_CRATE: {"price_copper": 100, "days_ago": 0},
               **{m: {"price_copper": 1000, "days_ago": 1} for m, _n in r["r"]}}
     w = who(ranks={TAILORING: 200}, caps={TAILORING: 225}, reps={ACA: (5, 3500)},
             held={"bags": {2318: 20}, "bank": {}}, ids={2318}, prices=prices)

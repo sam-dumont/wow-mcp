@@ -316,6 +316,7 @@ def test_the_server_says_what_its_data_was_built_from():
     assert v["forever_db"]["version"] == fref["forever_db"]["version"]
     assert re.fullmatch(r"v\d+(\.\d+)+", v["polestar"])
     assert set(v["client_build"]) == {"zones", "spells", "items", "crafting"}
+    assert "client_build_mixed" not in v  # tests/test_client_builds.py holds every table at the watched build
     craft = json.loads((ROOT / "data/craft-reference.json").read_text())
     assert v["client_build"]["crafting"] == craft["source"]["client_tables"]["build"]
     assert v["foreverdb"]["fingerprint"] == src["fingerprint"]
@@ -400,3 +401,23 @@ def test_an_export_whose_input_moved_runs_again(tmp_path, monkeypatch):
     picked = [e for e in rebuild.EXPORTS if e.name in ("route-reference", "dungeon-wings")]
     assert rebuild.run(picked, tmp_path, "lua5.4", tmp_path / "w") == 0
     assert ran == ["route-reference", "dungeon-wings", "route-reference"]
+
+
+def test_client_tables_at_different_builds_are_said_not_left_to_spot(tmp_path):
+    """2026-12-10: data_status listed zones and spells at 71346, items and crafting at 71139, and nothing said
+    so. Mixed builds now come with a sentence naming the ones behind the watch."""
+    from wowstats import dataversions
+
+    (tmp_path / "kb").mkdir()
+    (tmp_path / "kb" / "watch.json").write_text(json.dumps({"client_build": {"known": "1.60.1.200"}}))
+    (tmp_path / "class-reference.json").write_text(json.dumps({"source": {"client": {"build": "1.60.1.200"}}}))
+    (tmp_path / "game-items.json").write_text(json.dumps({"source": {"build": "1.60.1.100"}}))
+    v = dataversions.build(tmp_path)
+    assert v["client_build"] == {"spells": "1.60.1.200", "items": "1.60.1.100"}
+    assert v["client_build_mixed"] == ("client tables at different builds: spells 1.60.1.200, items 1.60.1.100; the "
+                                       "watch took 1.60.1.200: items predate it, so their data may miss the changes "
+                                       "since; held at their build until a person reruns them with a client at the "
+                                       "watched one: items 1.60.1.100 (tools/game_items/export.py --dbcache "
+                                       "<DBCache.bin>)")
+    (tmp_path / "game-items.json").write_text(json.dumps({"source": {"build": "1.60.1.200"}}))
+    assert "client_build_mixed" not in dataversions.build(tmp_path)

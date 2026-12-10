@@ -136,7 +136,11 @@ def test_game_items_score_like_foreverdb(ref, ladders):
     off again, with a caster weapon's DPS before the game's cut (`table_dps`),
     the rest of each item still lands on their score. So does "+X Weapon
     Damage" and an area-only line, which ForeverDB doesn't score and we do
-    (2026-12-02)."""
+    (2026-12-02).
+
+    The client wins where it moved after the ladders were saved: Wildstalker's Spaulders (273902), re-itemised in
+    1.60.1.71346's hotfix cache (agility 22, 1% crit; the ladder's is the 71139 row), is left out (2026-12-10)."""
+    newer_than_ladder = {273902}
     game = gear.game_items()["items"]
     block = gear.game_items()["source"]["shield_block"]["table"]
     same = off = missing = added = 0
@@ -147,6 +151,8 @@ def test_game_items_score_like_foreverdb(ref, ladders):
             w, _ = legacy_fixture_weights(ref, cls, key, mode, None)
             for entries in d["ladder"][mode].values():
                 for iid, _lv, sc in entries:
+                    if int(iid) in newer_than_ladder:
+                        continue
                     info = ref.item(iid)
                     if info is None:
                         missing += 1
@@ -180,7 +186,7 @@ def test_game_items_score_like_foreverdb(ref, ladders):
                     else:
                         off += 1
                         off_from.add(game[str(iid)].get("from", "file"))
-    assert same >= 36_674, (same, off, missing)  # of 36,746 on 2026-11-24
+    assert same >= 36_671, (same, off, missing)  # of 36,746 on 2026-11-24, less 273902's three ladder rows
     assert missing <= 54 and off <= 18, (missing, off)
     assert off_from <= {"era"}, off_from  # Forever's own rows are all exact
     assert added, "no ladder item carries the game's added spell power"

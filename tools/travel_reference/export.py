@@ -6,7 +6,7 @@ from Qia in Winterspring (61.2, 37.2); fly to Everlook" (wowstats.travel).
 Two sources, both in the required set (docs/design/coaching.md, decision 4):
 
 - Forever's client tables on wago.tools (`--build`, by default the build
-  data/game-items.json was made from): TaxiNodes (each node's name,
+  data/kb/watch.json took): TaxiNodes (each node's name,
   continent and side: Flags bit 1 shows it on the Alliance flight map, bit
   2 on the Horde one) and TaxiPath (each direct flight and its fare in
   copper). The tables carry no flight time: TaxiPath has the fare only, and
@@ -46,7 +46,7 @@ import polestar_codex as PC  # noqa: E402 - tools/polestar_codex.py
 import shrink_guard  # noqa: E402 - tools/shrink_guard.py
 
 OUT = ROOT / "data" / "travel-reference.json"
-GAME_ITEMS = ROOT / "data" / "game-items.json"
+WATCH = ROOT / "data" / "kb" / "watch.json"
 TABLES = ("TaxiNodes", "TaxiPath")
 GUARDED = ("taxi_nodes", "taxi_paths", "recipe_vendors", "npcs")
 TRAVEL = "Polestar/Nav/TravelData.lua"
@@ -193,7 +193,7 @@ def check(path: Path) -> list[str]:
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--codex", type=Path, help="tools/polestar_codex.py's release zip (tools/polestar-tag)")
-    ap.add_argument("--build", help="Forever's client build (default: data/game-items.json's)")
+    ap.add_argument("--build", help="Forever's client build (default: data/kb/watch.json's, the watched one)")
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--check", action="store_true", help="check the committed file, offline")
     a = ap.parse_args(argv)
@@ -205,7 +205,7 @@ def main(argv: list[str]) -> int:
         return 1 if bad else 0
     if not a.codex:
         ap.error("--codex is required")
-    build = a.build or json.loads(GAME_ITEMS.read_text(encoding="utf-8"))["source"]["build"]
+    build = a.build or json.loads(WATCH.read_text(encoding="utf-8"))["client_build"]["known"]
     tag = PC.tag()
     recipes, npcs, zones, _ = vendors(a.codex)
     nodes, legs = taxi(wago("TaxiNodes", build), wago("TaxiPath", build), placed_nodes(a.codex), zones)

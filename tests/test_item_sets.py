@@ -48,7 +48,8 @@ def test_bonus_reads_percents_as_ratings_and_leaves_out_what_the_addon_does():
 
 @pytest.mark.parametrize("iid, share", [
     ("14624", {"defense": 0.6, "expertise": 4.0}),  # Deathbone Chestplate: +3 defense, the hotfix's 2% expertise
-    ("273946", {"haste": 1.6667}),                  # Shoulders of Glory: ForeverDB had no Glory set
+    # Shoulders of Glory: ForeverDB had no Glory set; 1.60.1.71346's hotfix cache adds a 4-piece +24 attack power.
+    ("273946", {"haste": 1.6667, "ap": 4.0}),
 ])
 def test_the_pieces_of_issue_677_carry_the_clients_share(ref, iid, share):
     assert ref.data["items"][iid]["set"] == share
@@ -57,9 +58,9 @@ def test_the_pieces_of_issue_677_carry_the_clients_share(ref, iid, share):
 def test_the_share_is_scored_with_the_weights(ref):
     w, _ = gear.weights_for(ref, "WARRIOR", "arms", "lvl", 60)
     info = ref.item(273946)
-    assert w.get("haste")
+    assert w.get("haste") and w.get("ap")
     gain = gear.score_with(info, w) - gear.score_with({**info, "set": None}, w)
-    assert gain == pytest.approx(w["haste"] * 1.6667)
+    assert gain == pytest.approx(w["haste"] * 1.6667 + w["ap"] * 4.0)
 
 
 def test_foreverdb_fills_only_items_the_client_has_no_row_for(ref):

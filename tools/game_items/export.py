@@ -1039,7 +1039,9 @@ def main(argv: list[str]) -> int:
         return 1
     a.out.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(f"{a.out}: {len(items)} items ({n_hot} from the hotfix cache, {era_n} from Classic Era), build {build}")
-    return 0
+    # The gates and binding in the same run: the full build alone dropped every item's reputation and PvP rank
+    # gate and source.bind until `--gates` ran too (2026-12-10, rebuilding at 71346: 630 items lost a gate).
+    return refresh_gates(a.out, a.dbcache, build, a.era)
 
 
 if __name__ == "__main__":

@@ -185,22 +185,50 @@ def _bundle_way(bundles: list, who) -> dict | None:
     return best
 
 
+def empty_crate(item: int, who) -> dict:
+    """The empty Waylaid Crate itself, an item of its own the materials go into: {held (bags and bank), copper
+    (one at the house's latest scan; None: not on the house's scan, a crate to loot), listed}. Held or priced, it
+    is part of a crate's cost; never priced at nothing (2026-12-10: "~40c per Favor" left out the 80s crate)."""
+    from wowstats import crafting
+
+    held = sum(who.minimum(k, int(item)) for k in ("bags", "bank"))
+    p = crafting.ah_price(int(item), who)
+    return {"held": held, "copper": int(p["price_copper"]) if p else None,
+            "listed": crafting.listed_of(int(item), who) if p else None}
+
+
+def crate_words(crate: dict) -> str:
+    """'the empty crate ~80s at your house', 'an empty crate you hold', 'loot the empty crate (none on your house's
+    scan)'."""
+    if crate["held"]:
+        return f"{crate['held']} empty crate{'s' if crate['held'] != 1 else ''} held"
+    if crate["copper"] is not None:
+        return f"empty crate ~{ahsource.price_text(crate['copper'])} at your house"
+    return "loot the empty crate (none on your house's scan)"
+
+
 def crates(who) -> list[dict]:
-    """Every crate with the way to fill it: held first, then the cheapest to buy."""
+    """Every crate with the way to fill it and the empty crate's own cost: held first, then the cheapest to
+    buy whole (crate and fill); a crate neither held nor on the house's scan is looted, last."""
     from wowstats import crafting
 
     out = []
     for c in (doc().get("crates") or {}).get("items") or []:
         way = _bundle_way(c["bundles"], who)
-        out.append({"item": c["item"], "name": crafting.name(c["item"]), "level": c["level"], "fill": way})
+        crate = empty_crate(c["item"], who)
+        fill = (way or {}).get("buy_copper")
+        box = 0 if crate["held"] else crate["copper"]
+        out.append({"item": c["item"], "name": crafting.name(c["item"]), "level": c["level"], "fill": way,
+                    "crate": crate, "copper": fill + box if fill is not None and box is not None else None})
 
-    def key(c):
-        cost = (c["fill"] or {}).get("buy_copper")
-        return (cost != 0, cost is None, cost or 0)
+    def key(c):  # the materials held first (the crate is the only buy left), then the cheapest whole
+        fill = (c["fill"] or {}).get("buy_copper")
+        return (fill != 0, c["copper"] is None, c["copper"] or 0)
     return sorted(out, key=key)
 
 
 RANKS = ("Apprentice", "Journeyman", "Expert", "Artisan")
+NO_GPF = "no crate whose empty crate and materials both have a price at your house (an unlisted crate is looted)"
 
 
 def crate_favor(item: int) -> dict:
@@ -225,19 +253,24 @@ def _full_cost(bundles: list, who) -> int | None:
 
 
 def gold_per_favor(who) -> dict | None:
-    """What a Merchant's Favor costs in gold: the crate whose materials, bought whole at the character's house
-    prices, cost least per Favor. None when no crate has both a Favor value and a price."""
+    """What a Merchant's Favor costs in gold: the crate that, bought whole at the character's house prices (the
+    empty crate and the materials that fill it), costs least per Favor. A crate the house's scan doesn't list is
+    looted, not bought: left out. None when no crate has a Favor value, a crate price and a fill price."""
     best = None
     for c in (doc().get("crates") or {}).get("items") or []:
         f = crate_favor(c["item"])["favor"]
         cost = _full_cost(c["bundles"], who)
-        if f and cost is not None and (best is None or cost / f < best["copper"]):
-            best = {"copper": round(cost / f), "crate": c["item"], "crate_favor": f, "fill_copper": cost}
+        box = empty_crate(c["item"], who)["copper"]
+        if f and cost is not None and box is not None and (best is None or (cost + box) / f < best["exact"]):
+            best = {"exact": (cost + box) / f, "copper": round((cost + box) / f), "crate": c["item"],
+                    "crate_favor": f, "fill_copper": cost, "crate_copper": box}
     if best:
         from wowstats import crafting
 
+        best.pop("exact")
         best["crate_name"] = crafting.name(best["crate"])
-        best["basis"] = "the cheapest crate's materials at your house's prices over the Favor it gives"
+        best["basis"] = ("the empty crate and its cheapest materials at your house's prices, over the Favor it "
+                         "gives")
     return best
 
 
@@ -320,7 +353,7 @@ def buy_first(who, limit: int = 5) -> dict | None:
     unpriced = sum(1 for x in rows if x.get("profit_per_craft_copper") is None)
     return {"gold_per_favor": gpf, "offers": rows[:limit], "offers_total": len(rows), "unpriced": unpriced,
             "camp": c, "need": STANDINGS[need - 1] if need else None,
-            **({} if gpf else {"why": "no crate has both a Favor value and a price at your house"})}
+            **({} if gpf else {"why": NO_GPF})}
 
 
 def writ_ranks() -> dict[str, int]:
@@ -519,7 +552,8 @@ def path(who, faction_id: int, chk: dict) -> dict:
             if not done:  # done: the Shipping Label is handed in, its 2,000 already in the standing
                 plan.append(f"your first Waylaid Crate once for {first['rep']:,} rep"
                             + (", if not handed in yet" if done is None else "")
-                            + f" ({c.get('name') or 'any crate'}: {how})")
+                            + f" ({c.get('name') or 'any crate'}: {how}"
+                            + (f", {crate_words(c['crate'])}" if c.get("crate") else "") + ")")
                 left = max(0, left - first["rep"])
         for q in (w for w in ways if w["way"].endswith("(once)") and w.get("qualifies")):
             plan.append(f"{q['way']} for {q['rep']:,} rep and {q['favor']} Favor ({q['asks']})")
@@ -577,8 +611,10 @@ def buy_lines(who, limit: int = 3) -> dict | None:
     gpf = b["gold_per_favor"]
     out: dict = {"lines": [offer_line(v) for v in b["offers"]],
                  "offers_total": b["offers_total"],
-                 "gold_per_favor": (f"~{ahsource.price_text(gpf['copper'])} per Favor ({gpf['crate_name']}, "
-                                    f"{gpf['crate_favor']} Favor, materials at your house's prices)") if gpf
+                 "gold_per_favor": (f"~{ahsource.price_text(gpf['copper'])} per Favor ({gpf['crate_name']}: "
+                                    f"empty crate ~{ahsource.price_text(gpf['crate_copper'])} + materials "
+                                    f"~{ahsource.price_text(gpf['fill_copper'])} at your house's prices, "
+                                    f"{gpf['crate_favor']} Favor)") if gpf
                  else b.get("why")}
     if b["unpriced"]:
         out["unpriced_offers"] = b["unpriced"]
@@ -587,10 +623,11 @@ def buy_lines(who, limit: int = 3) -> dict | None:
     rows = crates(who)
     held = next((c for c in rows if (c["fill"] or {}).get("buy_copper") == 0), None)
     if held:
-        out["crate"] = f"{held['name']}: you hold enough to fill it now"
-    elif rows and (f := rows[0]["fill"] or {}).get("buy_copper"):
-        out["crate"] = (f"no crate fillable from your bags and bank; cheapest to fill: {rows[0]['name']} "
-                        f"({f['count']} {f['name']}, ~{ahsource.price_text(f['buy_copper'])})")
+        out["crate"] = f"{held['name']}: you hold the materials to fill it now ({crate_words(held['crate'])})"
+    elif rows and (f := rows[0]["fill"] or {}).get("buy_copper") and rows[0]["copper"] is not None:
+        out["crate"] = (f"no crate fillable from your bags and bank; cheapest to buy whole: {rows[0]['name']} "
+                        f"~{ahsource.price_text(rows[0]['copper'])} ({crate_words(rows[0]['crate'])}, "
+                        f"{f['count']} {f['name']} ~{ahsource.price_text(f['buy_copper'])})")
     need = b.get("need")
     if need:
         p = path(who, b["camp"]["id"], check(who.reps, b["camp"]["id"], need))

@@ -25,6 +25,7 @@ on:
       - tools/trainers/**
       - tools/craft_reference/**
       - tools/travel_reference/**
+      - tools/client_hotfixes/**
       - tools/polestar_codex.py
       - tools/item_effects/wowsims-forever-commit
       - tools/wowsims_talents.py
@@ -41,6 +42,8 @@ on:
       - data/forever-reference.json
       - data/class-reference.json
       - data/spell-cooldowns.json
+      - data/spell-costs.json
+      - data/client-hotfixes.json
       - data/trainers-reference.json
       - data/craft-reference.json
       - data/travel-reference.json
@@ -64,6 +67,7 @@ on:
       - tools/trainers/**
       - tools/craft_reference/**
       - tools/travel_reference/**
+      - tools/client_hotfixes/**
       - tools/polestar_codex.py
       - tools/item_effects/wowsims-forever-commit
       - tools/wowsims_talents.py
@@ -80,6 +84,8 @@ on:
       - data/forever-reference.json
       - data/class-reference.json
       - data/spell-cooldowns.json
+      - data/spell-costs.json
+      - data/client-hotfixes.json
       - data/trainers-reference.json
       - data/craft-reference.json
       - data/travel-reference.json

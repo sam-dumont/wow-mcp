@@ -256,6 +256,28 @@ def test_the_shipper_reads_known_recipes_from_datastore(shipper, tmp_path):
     assert gear.recipe_lists(s["recipes"]) == {"tailoring": {SHADOW_CIRCLET_SPELL}}
 
 
+def test_a_recipe_learned_since_the_window_last_opened_is_known(shipper, tmp_path):
+    """DataStore rescans a profession only when its window opens: a pattern learned since still reads unlearned
+    there. ForeverDB_Helper's journal logs the learned spell (k = "recipe") at once, so it counts as known, for
+    the profession whose list holds it; a spell no scanned list holds stays out (its profession is unknown)."""
+    acct = tmp_path / "acct"
+    sv = acct / "SavedVariables"
+    sv.mkdir(parents=True)
+    unlearned = (1257402 << 7) | 2
+    (sv / "DataStore.lua").write_text(
+        'DataStore_CharacterIDs = {\n["Set"] = {\n["Default.Test Realm.Caster Fixture"] = 1,\n},\n}\n')
+    (sv / "DataStore_Crafts.lua").write_text(
+        "DataStore_Crafts_Characters = {\n{\n[\"Professions\"] = {\n"
+        f'{{\n["Name"] = "Tailoring",\n["Crafts"] = {{\n[2581] = {{\n{unlearned},\n}},\n}},\n}},\n}},\n}},\n}}\n')
+    assert shipper.recipes_of(acct, "Caster-Fixture")[0]["known"] == []
+    (sv / "ForeverDB_Helper.lua").write_text(
+        'ForeverDBHelperDB = {\n["schema"] = 1,\n["journal"] = {\n["Caster-Test Realm"] = {\n["entries"] = {\n'
+        '{\n["k"] = "recipe",\n["spell"] = 1257402,\n["t"] = 1796897596,\n},\n'
+        '{\n["k"] = "recipe",\n["spell"] = 99999,\n["t"] = 1796897600,\n},\n'
+        '{\n["k"] = "session",\n["t"] = 1796897000,\n},\n},\n},\n},\n}\n')
+    assert shipper.recipes_of(acct, "Caster-Fixture") == [{"profession": "Tailoring", "known": [1257402], "seen": 1}]
+
+
 def test_the_shipper_reads_profession_caps_from_datastore(shipper, tmp_path):
     """DataStore_Crafts keeps each profession's rank and cap as one number
     (rank + cap << 16, Ranks[slot], Indices = {name: slot}), rescanned at
