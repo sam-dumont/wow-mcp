@@ -99,6 +99,18 @@ def test_a_gear_choice_off_the_saved_one_is_worked_out_on_request_then_kept(pers
     got = page.gear(D.CHAR, None, "pve", True)
     assert plain(got) == want
     assert plain(app.page().gear(D.CHAR, None, "pve", True)) == want and not worked  # kept: not worked out again
+    # Another character's upload moves the write generation: the values the
+    # view used are asked again and hold, so it is kept, not worked out again.
+    eventstore.changed(app.store.vl_url, app.store.account_id, {("Otherone-Madeup", "wow-recorder", "zone")})
+    deadline = time.monotonic() + 60
+    while True:
+        try:
+            got = app.page().gear(D.CHAR, None, "pve", True)
+            break
+        except prebuilt.Rebuilding:
+            assert time.monotonic() < deadline
+            time.sleep(0.05)
+    assert plain(got) == want and not worked
 
 
 def test_next_moves_and_sanity_check_share_one_overview(person, monkeypatch):

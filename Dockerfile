@@ -136,7 +136,7 @@ COPY docs/videos/steps.json ./docs/videos/steps.json
 # stay out (tests/test_docker_context.py checks the list against uv.lock).
 RUN mkdir -p docs/videos/media \
  && uv sync --frozen --no-dev --no-editable --extra render \
-      --no-install-package duckdb --no-install-package boring-semantic-layer --no-install-package ibis-framework \
+      --no-install-package duckdb --no-install-package pyarrow --no-install-package boring-semantic-layer --no-install-package ibis-framework \
       --no-install-package sqlglot --no-install-package atpublic --no-install-package attrs \
       --no-install-package parsy --no-install-package returns --no-install-package toolz \
       --no-install-package pyyaml --no-install-package python-dateutil \

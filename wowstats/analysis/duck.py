@@ -178,19 +178,31 @@ def _copy_database(con, path: str, out: bool) -> None:
         os.replace(target, path)
 
 
+_ARROW = {"BIGINT": "int64", "DOUBLE": "float64", "VARCHAR": "string"}
+
+
 def _insert(con, table: str, types: list[str], parts) -> None:
-    """Rows into a DuckDB table, a part at a time, one list parameter per
-    column (DuckDB's Python binding takes a list as is), zipped back into
-    rows by unnest. One JSON text per part, parsed by DuckDB, was the first
-    way (about 100 times faster than executemany): its parse took the
-    process up 230 MB on a 9,600-row records table and the allocator kept
-    it; the columns as lists take 50 MB, as fast (2026-11-23, DuckDB 2.0.0)."""
-    sel = ", ".join(f"unnest(CAST(? AS {ty}[]))" for ty in types)
-    ins = f'INSERT INTO "{table}" SELECT {sel}'
+    """Rows into a DuckDB table, a part at a time, as an Arrow table of the
+    part's columns (DuckDB reads it in place). One JSON text per part was
+    the first way: its parse took the process up 230 MB on a 9,600-row
+    records table (2026-11-23). Then one list parameter per column, zipped
+    back into rows by unnest: 0.3 us a cell, 2.4 s of the owner's 7.5 M-cell
+    copy, against 0.35-0.8 s as Arrow (#752)."""
+    import pyarrow as pa
+
+    cols = [f"c{i}" for i in range(len(types))]
+    kinds = [getattr(pa, _ARROW.get(ty, "string"))() for ty in types]
+    name = f"_load_{uuid.uuid4().hex}"
     for part in parts:
         if not part:
             continue
-        con.execute(ins, [_column(ty, c) for ty, c in zip(types, zip(*part, strict=True), strict=True)])
+        data = pa.table([pa.array(_column(ty, c), type=k) for ty, k, c in
+                         zip(types, kinds, zip(*part, strict=True), strict=True)], names=cols)
+        con.register(name, data)
+        try:
+            con.execute(f'INSERT INTO "{table}" SELECT * FROM "{name}"')  # noqa: S608
+        finally:
+            con.unregister(name)
 
 
 def _column(ty: str, values) -> list:

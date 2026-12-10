@@ -46,6 +46,7 @@ import time
 import warnings
 from collections import OrderedDict
 
+from wowstats import priority
 from wowstats.stores import SemanticError
 
 # The tables gear advice is scored into (prep.build's `advice`): the rest of
@@ -187,7 +188,9 @@ class Copy:
 
 
 _LOCK = threading.Lock()
-_BUILD = threading.Lock()  # one build at a time in the process
+# One build at a time in the process; a request someone waits on gets it
+# before a background build (wowstats.priority).
+_BUILD = priority.Lock()
 _COPIES: OrderedDict[tuple, Copy] = OrderedDict()
 _KEY_LOCKS: dict[tuple, threading.Lock] = {}
 _HELD: contextvars.ContextVar[list | None] = contextvars.ContextVar("copies_held", default=None)

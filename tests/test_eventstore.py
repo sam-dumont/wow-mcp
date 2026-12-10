@@ -232,3 +232,37 @@ def test_a_read_of_one_feed_is_stale_only_after_a_write_of_that_feed(tmp_path):
     assert not stale()  # a session's rows: the prices answer holds
     es.append(0, [{"_time": "2026-11-17T17:00:00Z", "feed": "wow-prices", "char": "C-D", "item_key": "8"}])
     assert stale()
+
+
+def test_kept_stats_answers_are_read_back_after_a_restart(tmp_path, monkeypatch):
+    """#752: after a restart the account's first answers folded the whole
+    store again. The folds are saved beside the events file and read back:
+    the same answers, only an upload's rows parsed; a delete drops them."""
+    from wowstats import logsql
+
+    es, _ = _store(tmp_path)
+
+    def line(i):
+        return {"_time": f"2026-11-17T10:{i % 60:02d}:00Z", "feed": "wow-prices", "char": "A-B", "item_key": "7",
+                "price_copper": str(100 + i % 7)}
+
+    es.append(0, [line(i) for i in range(120)])  # one group of 120 rows: worth keeping
+    q = 'feed:="wow-prices" | stats by (item_key) min(price_copper) as lo, max(_time) as t, count() as n'
+    end = datetime(2026, 11, 18, tzinfo=UTC)
+
+    def whole():
+        return logsql.parse(q).run([r for r in _all(es) if HISTORY_START <= stores.parse_t(r["_time"]) <= end])
+
+    assert es.query(0, q, HISTORY_START, end, 100) == whole()
+    eventstore.save_folds()
+    assert es.folds_path(0).exists()
+    again = eventstore.SQLiteEvents(str(es.folder))  # a new process' store
+    again.append(0, [line(i) for i in range(120, 125)])
+    parsed = []
+    real = json.loads
+    monkeypatch.setattr(eventstore.json, "loads", lambda s, *a, **k: parsed.append(1) or real(s, *a, **k))
+    got = again.query(0, q, HISTORY_START, end, 100)
+    assert len(parsed) == 5  # the 5 new rows only
+    assert got == whole()
+    again.delete(0, before=datetime(2026, 11, 17, 10, 3, tzinfo=UTC))
+    assert not again.folds_path(0).exists()

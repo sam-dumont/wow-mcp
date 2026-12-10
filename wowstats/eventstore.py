@@ -26,6 +26,7 @@ import contextlib
 import hashlib
 import json
 import os
+import pickle
 import sqlite3
 import threading
 import time
@@ -159,6 +160,58 @@ def generation_of(store) -> int:
     if not isinstance(location, str):
         return 0
     return generation(location, getattr(store, "account_id", 0) or 0)
+
+
+def save_folds() -> None:
+    """Every SQLite store's kept stats answers, to disk (SQLiteEvents.save_folds):
+    called once a build is done."""
+    with _OPEN_LOCK:
+        open_ = list(_OPEN.values())
+    for s in open_:
+        if isinstance(s, SQLiteEvents):
+            with contextlib.suppress(OSError):  # a full or read-only folder: worked out again after a restart
+                s.save_folds()
+
+
+class _FoldUnpickler(pickle.Unpickler):
+    """Only the types a fold holds: a file in the events folder is the
+    process' own, and still no class of its choosing is built from it."""
+    OK = {("builtins", n) for n in ("dict", "list", "tuple", "set", "frozenset", "int", "float", "str", "bool")} \
+        | {("datetime", "datetime"), ("datetime", "timezone"), ("datetime", "timedelta")}
+
+    def find_class(self, module, name):
+        if (module, name) not in self.OK:
+            raise pickle.UnpicklingError(f"{module}.{name}")
+        return super().find_class(module, name)
+
+
+def _worth_keeping(state: dict) -> bool:
+    """A fold far smaller than the rows it sums up: the account's per
+    character counts and latest times (thousands of rows a group). The
+    house's price stats by item and day hold two rows a group: saved, they
+    made a 200 MB file that took 2.9 s to read back, about what folding
+    them again costs (measured on the owner's history, #752)."""
+    groups = state.get("g") or {}
+    return sum(g[1] for g in groups.values()) >= 100 * max(1, len(groups))
+
+
+def _save_folds(path: Path, folds: dict) -> None:
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    with open(tmp, "wb") as f:
+        os.chmod(tmp, 0o600)
+        pickle.dump({"v": 1, "folds": folds}, f, protocol=pickle.HIGHEST_PROTOCOL)
+    os.replace(tmp, path)
+
+
+def _load_folds(path: Path) -> dict:
+    try:
+        with open(path, "rb") as f:
+            got = _FoldUnpickler(f).load()
+        return got["folds"] if isinstance(got, dict) and got.get("v") == 1 else {}
+    except FileNotFoundError:
+        return {}
+    except Exception:  # noqa: BLE001 - another version's or a torn file: worked out again
+        return {}
 
 
 def get(location: str):
@@ -511,6 +564,11 @@ class SQLiteEvents:
             folds = self.__dict__.setdefault("_folds", {})
             locks = self.__dict__.setdefault("_fold_locks", {})
             klock = locks.setdefault(lock_key, threading.Lock())
+            loaded = self.__dict__.setdefault("_folds_loaded", set())
+            if int(tenant) not in loaded:
+                loaded.add(int(tenant))
+                for k, v in _load_folds(self.folds_path(tenant)).items():
+                    folds.setdefault(k, v)
         with klock, self._conn(tenant, create=False) as con:
             if con is None:
                 return None
@@ -540,6 +598,12 @@ class SQLiteEvents:
                         yield (t, i_), row
 
             e = folds.get(lock_key)
+            if e is not None and "count" in e:
+                # Read back after a restart (save_folds): the process' count
+                # of deletes starts again, so the rows the fold holds are
+                # checked by their count instead.
+                held = con.execute("SELECT COUNT(*) FROM events WHERE id <= ?", (e["top"],)).fetchone()[0]
+                e = {**e, "unknown": unknown} if held == e["count"] else None
             state = None
             if e is not None and e["unknown"] == unknown and top >= e["top"] \
                     and (bound(True, e["top"]), bound(False, e["top"])) == (e["lo"], e["hi"]) \
@@ -554,14 +618,44 @@ class SQLiteEvents:
             if state.get("mixed"):
                 folds.pop(lock_key, None)
                 return None
+            if e is None or top != e["top"]:
+                self.__dict__.setdefault("_folds_dirty", set()).add(int(tenant))
             folds[lock_key] = {"state": state, "top": top, "unknown": unknown, "lo": bound(True, top),
                                "hi": bound(False, top), "open": not past_end()}
             with lenient():
                 return st.folded(state)
 
+    def folds_path(self, tenant: int) -> Path:
+        return self.folder / f"events-{int(tenant)}.folds"
+
+    def save_folds(self) -> None:
+        """The kept stats answers (_folded) written beside their events file,
+        for the next process: after a restart, the account's first answer
+        folded the whole store again, three reads and 5 s on the owner's
+        history (#752). Only a tenant whose folds moved since the last save;
+        an entry a delete made stale stays out."""
+        with SQLiteEvents._FOLDS_LOCK:
+            dirty = self.__dict__.get("_folds_dirty") or set()
+            self.__dict__["_folds_dirty"] = set()
+            folds = dict(self.__dict__.get("_folds") or {})
+        for tenant in dirty:
+            unknown = (_TOUCHED.get((self.location, tenant)) or {}).get("?", 0)
+            with self._conn(tenant, create=False) as con:
+                if con is None:
+                    continue
+                keep = {}
+                for k, e in folds.items():
+                    if k[0] != tenant or e.get("unknown") != unknown or not _worth_keeping(e["state"]):
+                        continue
+                    n = con.execute("SELECT COUNT(*) FROM events WHERE id <= ?", (e["top"],)).fetchone()[0]
+                    keep[k] = {**{f: e[f] for f in ("state", "top", "lo", "hi", "open")}, "count": n}
+            _save_folds(self.folds_path(tenant), keep)
+
     def delete(self, tenant: int, auth_key: str = "", before: datetime | None = None) -> dict:
         """Every event of the person: their file, gone. With `before`, only
         the rows older than it."""
+        with contextlib.suppress(FileNotFoundError):
+            self.folds_path(tenant).unlink()  # kept answers of rows about to go
         if before is not None:
             with self._conn(tenant, create=False) as con:
                 if con is None:

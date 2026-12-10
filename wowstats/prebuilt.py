@@ -70,7 +70,7 @@ import weakref
 from datetime import UTC, datetime
 from pathlib import Path
 
-from wowstats import answerdeps, eventstore, timebounds
+from wowstats import answerdeps, eventstore, priority, timebounds
 from wowstats.stores import SourceError, iso, public_error
 
 CHECK_S = 60  # the builder's pass; no source written (wow-mcp 0.6.0, 3c66c106)
@@ -353,6 +353,8 @@ def timed(key: str):
         yield
         return
     stack = _STAGE.stack
+    if not stack:
+        priority.build_turn()  # a request someone waits on goes first (wowstats.priority)
     t0 = time.monotonic()
     stack.append(0.0)
     try:
@@ -874,17 +876,29 @@ class Prebuilt:
                 raise NotBuilt(key, failed)
             if not busy:
                 self._variants_busy[key] = None
-                self.variants.pop(key, None)
-                threading.Thread(target=self._variant_run, args=(key, work), daemon=True,
+                old = self.variants.pop(key, None)
+                threading.Thread(target=self._variant_run, args=(key, work, old), daemon=True,
                                  name="variant").start()
         raise Rebuilding({"rebuilding": True, "why": "variant", "since": iso(datetime.now(UTC)), "expected_s": None,
                           "line": "Working this view out."}, 2)
 
-    def _variant_run(self, key: str, work) -> None:
+    def _variant_run(self, key: str, work, old: tuple | None = None) -> None:
         with _VARIANT_SLOT:  # one at a time in the process: the pod's CPUs are the builds' too
             t0 = time.monotonic()
             try:
-                answer, deps = work()
+                # Out of date by a write's generation only (val: tokens): the
+                # values it used asked again, as the builder does for the set
+                # (confirm_values), and kept when they hold. Without it, a
+                # store written to every few seconds had the view worked out
+                # again on every request, never served.
+                kept = None
+                if old is not None:
+                    deps = {key: dict(old[1])}
+                    self.confirm_values(deps)
+                    if self._moved(deps[key], {}) is None:
+                        kept = (old[0], deps[key])
+                with priority.interactive():
+                    answer, deps = kept or work()
             except Exception as e:  # noqa: BLE001 - said to the request that asks next
                 log(f"variant {kind_of(key)}: {e!r}")
                 with self._variants_lock:
@@ -1257,6 +1271,9 @@ class Prebuilt:
             from wowstats.analysis import budget
 
             budget.trim()
+            # The stores' kept stats answers to disk, for the first answers
+            # after a restart (eventstore.save_folds, #752).
+            eventstore.save_folds()
             for hook in ON_BUILD:
                 try:
                     hook(self.app)

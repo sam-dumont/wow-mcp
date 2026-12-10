@@ -329,12 +329,13 @@ class Page:
         key = gear_key(name, spec, mode, pvp)
         try:
             return self._shelf.read(key)
-        except (prebuilt.NotBuilt, prebuilt.Rebuilding) as e:
+        except (prebuilt.NotBuilt, prebuilt.Rebuilding):
             # In no set: never made by a build (a choice just saved is, by
-            # the next one; this request doesn't wait minutes for it). Before
-            # the first set, the placeholder: nothing is worked out beside it.
-            first = isinstance(e, prebuilt.Rebuilding) and e.body.get("why") == "first"
-            if first or self._variant is None or self._shelf.held(key) is not None or not self.known(name):
+            # the next one; this request doesn't wait minutes for it). The
+            # first build under way too: a click waited for the whole build
+            # (122 s on the demo with 20 accounts building, #752); the view
+            # is worked out ahead of it (wowstats.priority).
+            if self._variant is None or self._shelf.held(key) is not None or not self.known(name):
                 raise
             return self._variant(key, name, spec, mode, pvp)
 
