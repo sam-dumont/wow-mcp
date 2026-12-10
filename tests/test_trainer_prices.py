@@ -56,13 +56,14 @@ def test_a_price_not_seen_at_a_forever_trainer_says_it_is_classic_data(monkeypat
 
 def test_the_pinned_rank_prices_are_at_the_repos_client_build():
     """Fails at a client build bump on purpose: whoever bumps decides about the 31 pinned rank prices
-    (re-check them against a newer source, or move tools/polestar_notes.py BUILD and accept the flag)."""
+    (re-check them against a newer source, or record the build in tools/polestar_notes.py RECHECKED with what
+    was looked at, and keep the flag)."""
     build = json.loads((ROOT / "data" / "game-items.json").read_text(encoding="utf-8"))["source"]["build"]
-    assert build == PN.BUILD, (
+    assert build == PN.BUILD or build in PN.RECHECKED, (
         f"the client build moved to {build}; the rank prices pinned from Polestar {PN.TAG} were made at "
         f"{PN.BUILD} ({PN.UPSTREAM}). Every one now reads 'not re-checked since build {PN.BUILD}'. Decide: "
-        f"re-check the 31 rank prices against a newer source, or move tools/polestar_notes.py BUILD and UPSTREAM "
-        f"to {build} and accept the flag.")
+        f"re-check the 31 rank prices against a newer source, or record {build} in tools/polestar_notes.py "
+        f"RECHECKED with what was looked at, and keep the flag.")
     pin = trainers.data()["source"]["polestar_notes"]
     assert (pin["build"], pin["upstream"], pin["ranks"]) == (PN.BUILD, PN.UPSTREAM, 31)
 
@@ -76,8 +77,9 @@ def test_base_rank_price_applies_only_to_primary_professions():
 def test_a_pinned_rank_price_is_flagged_once_the_build_moves(monkeypatch):
     pinned = next(r for p in trainers.data()["professions"].values() for r in p["ranks"].values()
                   if PN.TAG in (r.get("price_scope") or ""))
-    assert trainers.unchecked(pinned) is None
     game = gear.game_items()
+    monkeypatch.setattr(gear, "game_items", lambda: {**game, "source": {**game["source"], "build": PN.BUILD}})
+    assert trainers.unchecked(pinned) is None
     monkeypatch.setattr(gear, "game_items", lambda: {**game, "source": {**game["source"], "build": "1.60.2.1"}})
     assert trainers.unchecked(pinned) == f"not re-checked since build {PN.BUILD}"
     assert trainers.unchecked({"price_copper": 500, "price_scope": "the release's own"}) is None

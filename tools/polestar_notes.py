@@ -46,6 +46,15 @@ LABEL = f"Polestar {TAG} guide notes"
 # (wowstats.trainers.unchecked), and tests/test_trainer_prices.py fails until whoever bumps the build decides.
 BUILD = "1.60.1.71139"
 UPSTREAM = "ForeverTDB forever-tdb-2026-10-14"
+# Client builds past BUILD at which the 31 rank prices were looked for in a newer source and none had them, so
+# they stay pinned at BUILD and keep reading "not re-checked since build BUILD". A build bump past the last one
+# here fails tests/test_trainer_prices.py again, for the next look.
+RECHECKED = {
+    "1.60.1.71346": "2026-12-10: Polestar v0.4.4.2 ships no rank prices (its compiled guides, Codex and "
+                    "forever-db 2026.11.2 data; only tools/lib/professions/specs.js's Classic rankCost, not "
+                    "shipped), ForeverDB's Recipes.lua (data 2026-12-10, build 71346) prices recipes only, no "
+                    "rank spell, and the client tables carry no trainer price. None verified: none moved.",
+}
 FILES = {
     "addon/Polestar_Guides/Guides.lua": "e2de421e9f11c334f085e615c1b73b5e89831266fe38656f912bd9525ee922d4",
     "addon/Polestar_Guides_Alliance/Guides.lua": "da1a849d5b87790c9d4f56ad9f86cf13cc6cde03bebfad0602c631c7626f65ed",
