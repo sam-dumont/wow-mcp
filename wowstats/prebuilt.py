@@ -1718,6 +1718,15 @@ class Shelf:
             kept = self.__kept(key)
             if kept is not None:
                 return kept  # the clock's part already applied
-            self.__miss(key)  # raises
+            try:
+                self.__miss(key)  # raises
+            except NotBuilt:
+                # The builder may have added it between the read above and
+                # miss's look (nothing to wait for: it is in). Read once more
+                # before refusing it (the A/B replay on CI, 2026-12-10).
+                hit = self.__get(key)
+                if hit is None:
+                    raise
+                return on_top(key, hit)
             raise NotBuilt(key)
         return on_top(key, hit)
