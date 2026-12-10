@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import math
 
-from wowstats import ahsource, crafting, favor, forever
+from wowstats import ahsource, crafting, favor, forever, questplaces
 
 # One account of where the reputation comes from, the order the plan's steps take it in (the eval of 2026-12-09:
 # "paid with writs" here while the plan's first step gave the first crate's 2,000).
@@ -55,6 +55,10 @@ def turn_in(npc: int | None) -> dict | None:
                    continent=forever.continent(p[0]))
     elif isinstance(p, dict) and p.get("instance"):
         out["inside"] = (forever.area(forever.area_of_map(p["instance"])) or {}).get("name") or "an instance"
+    elif (q := questplaces.npc_place(npc)) and len(q) >= 3:
+        # A turn-in the route reference doesn't place (forever-db added it after Polestar's bundle): where
+        # forever-db's own release puts it (wowstats.questplaces).
+        out.update(zone=forever.ui_map(q[0]), x=q[1], y=q[2], continent=forever.continent(q[0]))
     return out
 
 

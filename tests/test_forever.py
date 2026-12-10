@@ -310,42 +310,48 @@ def test_the_reference_is_at_its_pins():
 def test_a_quest_forever_db_lacks_is_zoned_where_its_giver_stands():
     """Saving Sunnyglade (94877) and The Saltseer Captain (95791) came after
     forever-db 2026.11.1 (Polestar v0.4.2.2's copy), and the gear page
-    grouped them under "an unknown zone". forever-db 2026.11.2 zones the
-    first in Riverglades and gives the second no zone: its boss puts it in
-    The Drowned City, not Booty Bay where ForeverDB.net places its giver."""
+    grouped them under "an unknown zone". forever-db zones the first in
+    Riverglades; the second is The Drowned City's (forever-db 2026.12.1
+    zones it there, 2026.11.2 gave it no zone and its boss put it there),
+    never Booty Bay where ForeverDB.net placed its giver."""
     r = gear.reference()
     assert r.available, r.why
     qs = r.data["quests"]
     assert qs["94877"]["zone_name"] == "Riverglades"
-    assert forever.quest(95791)["zone"] is None
     assert qs["95791"]["zone_name"] == forever.quest_zone(95791, 1434) == "The Drowned City"
 
 
-def test_a_quest_forever_db_zones_nowhere_takes_its_dungeon():
-    """The Drowned City (95775) has no zone in forever-db; Polestar's journal
-    puts it in the dungeon, so the gear page and the plan say where it is
-    done, and it counts as a dungeon quest."""
-    assert forever.quest(95775)["zone"] is None
+def test_a_quest_forever_db_zones_nowhere_takes_its_dungeon(monkeypatch):
+    """The Drowned City (95775): with no zone of forever-db's (2026.11.2
+    gave it none), Polestar's journal puts it in the dungeon, so the gear
+    page and the plan say where it is done, and it counts as a dungeon
+    quest. A quest forever-db doesn't have is zoned by its giver's map."""
     assert forever.quest_dungeon(95775) == 16550
     assert forever.quest_zone(95775) == "The Drowned City"
     assert forever.quest_zone(631) == "Wetlands", "forever-db's zone first"
+    real = forever.quest
+    monkeypatch.setattr(forever, "quest", lambda q: {**(real(q) or {}), "zone": None})
+    assert forever.quest_zone(95775) == "The Drowned City", "else its dungeon"
+    monkeypatch.setattr(forever, "quest", lambda q: None)
+    monkeypatch.setattr(forever, "quest_dungeon", lambda q: None)
     assert forever.quest_zone(94877, 2548) == "Riverglades", "else the giver's map"
     assert forever.quest_zone(9999999) is None
 
 
 def test_a_quest_that_kills_a_dungeon_boss_is_the_dungeons():
     """tools/dungeon_quests/export.py `boss`: The Saltseer Captain (95791,
-    handed in at Booty Bay, no zone) kills Captain Dreadrise (260042), and
-    The Only Good Brinescale... (95776) kills Var'Taka (258924): encounters
-    of The Drowned City in the client's DungeonEncounter, so both quests
-    are the dungeon's."""
+    handed in at Booty Bay) kills Captain Dreadrise (260042), and The Only
+    Good Brinescale... (95776) kills Var'Taka (258924): encounters of The
+    Drowned City in the client's DungeonEncounter, so both quests are the
+    dungeon's."""
     import json
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1]
     assert {"Captain Dreadrise", "Var'Taka"} <= set(forever.area(16550)["bosses"])
     got = json.loads((root / "data" / "dungeons" / "quests.json").read_text())["quests"]
-    assert got["95791"] == [[2970, ["boss"]]] and got["95776"] == [[2970, ["boss"]]]
+    for q in ("95791", "95776"):
+        assert [2970, ["boss"]] in [[m, [w for w in why if w == "boss"]] for m, why in got[q]], (q, got[q])
 
 
 def test_reviewed_drops_have_no_farming_rate_and_quest_supplies_never_prove_a_hand_in():

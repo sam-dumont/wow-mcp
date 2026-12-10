@@ -162,6 +162,7 @@ def test_the_newest_final_data_release_is_taken():
 
     assert watch.forever_db_release(GH(), "fitzforge/polestar") == "data-v2026.11.10"
     s = state()
+    s["forever_db"]["known"] = "data-v2026.11.2"  # main's pin moves on; the fake releases are from November
     now = watch.current(s, None, GH(), ["forever-db"])
     assert now["forever-db"]["release"] == "data-v2026.11.10"
     assert watch.changes(s, now)["forever_db_tag"] == "data-v2026.11.10"

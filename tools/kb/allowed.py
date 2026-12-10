@@ -75,6 +75,7 @@ DATA = (
     "data/kb/balance-history.json",
     "data/kb/coverage.json",  # every line of the official posts read, with its row or refusal (tools/kb/coverage.py)
     "data/kb/research-history.json",
+    "data/kb/quarantine.json",  # rows whose subject stopped resolving, held back (tools/kb/quarantine.py)
     "data/kb/sweep.json",
     "data/kb/digest-history.json",
     # The golden characters' snapshot (tools/kb/bump.py golden).

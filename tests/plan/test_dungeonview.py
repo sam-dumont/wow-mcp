@@ -457,7 +457,8 @@ def test_a_dungeon_without_loot_data_lists_the_notes_drops(priest, monkeypatch):
     # own stats now (a healer's sash), not the notes' words.
     assert b["kb_fit"] == 6
     assert b["verdict"].startswith(f"Group Finder from {b['min']}") and b["value"] == "some"
-    assert b["why"] == "waiting there: 6 drops made for you"
+    # forever-db 2026.12.1 zones the dungeon's quests there too ("... and 5 quests"): the drops are this test's.
+    assert b["why"].startswith("waiting there: 6 drops made for you")
     # The sealed page keeps the list (wowstats.redact).
     z = redact.zogzog("dungeons", {"dungeons": [b]})["dungeons"][0]
     assert z["kb_fit"] == 6 and z["kb_drops"][0].keys() >= {"name", "boss", "item_id", "fit", "confidence"}

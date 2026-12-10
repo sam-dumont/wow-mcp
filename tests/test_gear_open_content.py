@@ -74,7 +74,9 @@ def zone(s):
 
 
 def shut(ref, iid: int, today: str = TODAY) -> list:
-    return [gear.closed_content(s, today, zone(s)) for s in ref.data["sources"][str(iid)]]
+    """Why each of the item's sources is shut; [] when the data gives it none (forever-db 2026.12.1 removed the
+    Classic copies of Lord Valthalak's chain, so the Dungeon Set 2 rewards below have none: not offered either)."""
+    return [gear.closed_content(s, today, zone(s)) for s in ref.data["sources"].get(str(iid)) or []]
 
 
 HEROISM = 21999  # Helm of Heroism: Saving the Best for Last (9006/9013), the end of Lord Valthalak's chain
@@ -153,9 +155,12 @@ def test_only_endgame_goes(ref):
                 if ss and all(gear.closed_content(s, day, zone(s)) for s in ss)}
 
     now, later = gone(TODAY), gone(OPENING)
-    assert now >= set(ARENA) | {HEROISM, SPAULDERS, MC, KAZZAK, 21329, 22438}
-    assert later < now and HEROISM in later
-    assert 380 <= len(now) <= 480, len(now)
+    unsourced = {i for i in (HEROISM, SPAULDERS) if not ref.data["sources"].get(str(i))}
+    assert now | unsourced >= set(ARENA) | {HEROISM, SPAULDERS, MC, KAZZAK, 21329, 22438}
+    assert later < now and MC in later and HEROISM in later | unsourced
+    # 438 on forever-db 2026.11.2, 321 on 2026.12.1 (its Classic copies of the Dungeon Set 2 and raid quests
+    # left): a structure that stopped shutting, or shut everything, falls far outside.
+    assert 250 <= len(now) <= 480, len(now)
     low = {i for i in now if ((ref.item(i) or {}).get("req") or 60) < 45} - set(ARENA)
     assert not low, sorted(low)
 

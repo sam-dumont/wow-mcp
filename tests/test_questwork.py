@@ -193,9 +193,11 @@ def test_effort_rules():
 
 
 def test_a_new_dungeons_quest_is_a_dungeon_quest(ref):
-    # The Saltseer Captain: forever-db 2026.11.2 zones it in The Drowned City.
+    # The Saltseer Captain: forever-db zones it in The Drowned City. Its boss, Captain Dreadrise, is an elite
+    # since forever-db 2026.12.1 (a normal before): a hard quest then, some effort before.
     s = next(x for x in _sources(ref, 279883, _who()) if x["kind"] == "quest")  # Mutinous Cuffs
-    assert s["effort"] == "some effort" and s["work"]["dungeon"] == "The Drowned City"
+    assert s["work"]["dungeon"] == "The Drowned City" and s["work"]["foe"]["npc_id"] == 260042
+    assert s["effort"] == ("hard" if s["work"]["foe"]["elite"] else "some effort")
     assert "a dungeon quest: The Drowned City" in gear.source_text(s)
 
 

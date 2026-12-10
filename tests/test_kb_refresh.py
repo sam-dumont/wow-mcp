@@ -302,6 +302,29 @@ def test_the_cost_cap_stops_before_the_next_call(state):
     assert sorted(out["unread"] + out["read"]) == sorted(keys) and len(out["unread"]) == len(keys) - 1
 
 
+def test_a_page_the_cost_cap_left_unread_never_holds_back_the_page_read_before_it(state):
+    """9 Dec 2026 (#742): the run hit its $3 cap and left the hotfixes page unread. What it read lands (its
+    statements, its version for the accept step); the unread page keeps its old `known`, so the next run reads
+    it, and only it."""
+    first = next(p for p in state["official"] if p["key"] == "hotfixes")
+    second = {**first, "key": "hotfixes-2", "url": first["url"] + "?2", "page": first.get("page", first["url"]) + "?2"}
+    state["official"].append(second)
+    for p in (first, second):
+        p["known"] = ""
+    quote = "Fixed an issue where Hunter pets lost happiness too fast."
+    answer = {"statements": [{"topic": "pets", "text": "Hunter pets lose happiness at the normal rate again.",
+                              "confidence": "high", "supersedes": "", "quote": quote}]}
+    client = Client(answer, usage={"input_tokens": 600_000, "output_tokens": 10_000})  # $2.60 a call, cap $3
+    out = refresh.run(["hotfixes", "hotfixes-2"], client, Fetch({first["url"]: PAGE.encode(),
+                                                                  second["url"]: PAGE.encode()}),
+                      cap=3.0, state=state, day="2026-12-09")
+    assert len(out["read"]) == 1 and len(out["unread"]) == 1 and set(out["read"]) | set(out["unread"]) == {
+        "hotfixes", "hotfixes-2"}
+    assert [s["text"] for s in out["doc"]["statements"]] == [answer["statements"][0]["text"]]
+    assert list(out["versions"]) == out["read"], "only the page read is accepted; the other stays pending"
+    assert any("could cost" in s for s in out["skipped"])
+
+
 def test_a_superseded_statement_leaves_the_kb(tmp_path, monkeypatch):
     from wowstats.analysis import kb
 

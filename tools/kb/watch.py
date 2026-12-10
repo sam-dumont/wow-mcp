@@ -525,6 +525,29 @@ def run(state: dict, fetch, gh, github: bool, why: dict | None = None, kinds: li
             "staff_threads": found}
 
 
+HELD_TITLE = "KB rows held back: their subject stopped resolving"
+
+
+def quarantine_issue(gh, kb_dir: Path = ROOT / "data" / "kb", github: bool = True) -> str:
+    """The one issue that lists the KB rows held back (data/kb/quarantine.json, tools/kb/quarantine.py), for a
+    person to rewrite on the subject that replaced theirs or drop; closed when none is held. Never red: the
+    rest of the KB served on, and a held row goes back to its lane by itself when its subject resolves again."""
+    import quarantine  # tools/kb, beside this file
+
+    rows = quarantine.load(kb_dir)["rows"]
+    body = None
+    if rows:
+        body = ("An upstream release dropped the subject these KB rows are about, so the refresh moved them to "
+                "`data/kb/quarantine.json` and the MCP no longer serves them. The rest of the update landed.\n\n"
+                + "\n".join(f"- {quarantine.line(e)}" for e in rows)
+                + "\n\n## What a person decides\nFor each row: rewrite it on the subject that replaced the old one "
+                  "(the upstream release notes name it) in its lane, or drop it; then remove its entry from "
+                  "`data/kb/quarantine.json`. A row whose subject comes back returns to its lane by itself.\n")
+    if not github:
+        return "changed" if body else "none"
+    return web.keep_issue(gh, "quarantine", LABEL, HELD_TITLE, body, "No KB row is held back any more.")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--state", default=str(STATE))
@@ -574,6 +597,8 @@ def main(argv: list[str] | None = None) -> int:
     # The check step of a run (never --github, the end-of-run issues on another state file) records the staff
     # threads it found in the tree: the official pass reads them next, and the run's PR carries them.
     out = run(state, web.Fetcher(), gh, a.github, why, watched, landed, discover=not a.github)
+    if a.github and set(watched) & set(VERSIONS):
+        out["did"]["quarantine"] = quarantine_issue(gh)
     if (json.dumps(state.get("staff_threads"), sort_keys=True), len(state["official"])) != before:
         path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
         print(f"staff threads found: {', '.join(out['staff_threads']) or 'none'}", file=sys.stderr)

@@ -55,6 +55,14 @@ exports() {  # exports <kind>...: the exports of tools/kb/rebuild.py that read t
   cat "$tmp/exports.err" >&2
   return "$rc"
 }
+# Before a kind's commit: hold the KB rows whose subject its new data no longer resolves
+# (tools/kb/quarantine.py), then the data gates on that kind's change alone (tools/kb/gates.py --kind).
+# A refusal is the kind's reason in $WHY and its previous data stays pinned; the other kinds land
+# (2026-12-10, #758: forever-db's dropped quests and ForeverDB's dropped givers stopped the whole update).
+# hold runs right after the exports, before the test data and the golden characters are regenerated:
+# they read the KB as the commit will hold it.
+hold() { uvp tools/kb/quarantine.py; }
+lanegate() { uvp tools/kb/gates.py --base HEAD --kind "$1" --why "$WHY" >/dev/null; }  # lanegate <kind>
 # What the last exports said when they failed (a shrink guard's "tables lost rows", a format an exporter
 # refused), for the kind's issue: plain text, three lines at most.
 said() {
@@ -91,6 +99,7 @@ fi
 ok=$2 tag=$3 kinds=" $4 " fdb_tag=${5:-}
 command -v "$lua" >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends lua5.4; } \
   || exit 1
+start=$(git rev-parse HEAD)
 # Every run builds the checkout: the daily rebuild below reads it whatever moved.
 checkout || exit 1
 # Exported for the gates' tests that read a Polestar checkout.
@@ -106,9 +115,9 @@ back() {
 
 if [ "$ok" = 1 ]; then
   was=$(jq -r .polestar.known data/kb/watch.json)
-  if checkout && exports polestar; then
+  if checkout && exports polestar && hold; then
     if uvp tools/kb/bump.py regen --old "$was" --new "$tag" --why "$WHY" \
-      && uvp tools/kb/watch.py --accept polestar --release "$tag"; then
+      && uvp tools/kb/watch.py --accept polestar --release "$tag" && lanegate polestar; then
       commit "Polestar $tag: the tag, the exports and the test data"
     else
       back
@@ -124,10 +133,10 @@ fi
 # golden characters' moved upgrades go with it, nothing else they lose.
 if has forever-db && [ -n "$fdb_tag" ]; then
   if uvp tools/kb/bump.py forever-db "$fdb_tag" --why "$WHY" \
-    && checkout && exports forever-db \
+    && checkout && exports forever-db && hold \
     && uvp tools/kb/bump.py regen --as forever-db --why "$WHY" \
     && uvp tools/kb/bump.py golden --as forever-db --why "$WHY" \
-    && uvp tools/kb/watch.py --accept forever-db --release "$fdb_tag"; then
+    && uvp tools/kb/watch.py --accept forever-db --release "$fdb_tag" && lanegate forever-db; then
     commit "forever-db ${fdb_tag#data-v}: the quest data and the exports that read it"
   else
     back
@@ -139,8 +148,8 @@ if has client-build; then
   # The newest build, read once and accepted; the exports then read it as the known one.
   if uvp tools/class_reference/export.py --polestar "$ps" --build latest --handoff "$tmp/kb-handoff-client.json" \
     && uvp tools/kb/watch.py --accept client-build --handoff "$tmp/kb-handoff-client.json" \
-    && exports client-build \
-    && uvp tools/kb/bump.py regen --as client-build --why "$WHY"; then
+    && exports client-build && hold \
+    && uvp tools/kb/bump.py regen --as client-build --why "$WHY" && lanegate client-build; then
     commit "Client build: the exports that read the client tables rerun"
   else
     git reset -q --hard HEAD && git clean -qfd
@@ -154,10 +163,10 @@ fi
 # After the other kinds, so its regen sees their data too.
 if has foreverdb; then
   if uvp tools/kb/bump.py foreverdb --why "$WHY" --handoff "$tmp/kb-handoff-foreverdb.json" \
-      --summary "$tmp/kb-foreverdb.md" \
+      --summary "$tmp/kb-foreverdb.md" && hold \
     && uvp tools/kb/bump.py regen --as foreverdb --why "$WHY" \
     && uvp tools/kb/bump.py golden --as foreverdb --why "$WHY" \
-    && uvp tools/kb/watch.py --accept foreverdb --handoff "$tmp/kb-handoff-foreverdb.json"; then
+    && uvp tools/kb/watch.py --accept foreverdb --handoff "$tmp/kb-handoff-foreverdb.json" && lanegate foreverdb; then
     commit "ForeverDB.net data: item sources and stat weights"
   else
     git reset -q --hard HEAD && git clean -qfd
@@ -174,8 +183,8 @@ fi
 if exports; then
   moved=$(git status --porcelain -- data | sed 's/^...//' | paste -sd ' ' - | cut -c1-150)
   if [ -n "$moved" ]; then
-    if uvp tools/kb/bump.py regen --as rebuild --why "$WHY" \
-      && uvp tools/kb/bump.py golden --as rebuild --why "$WHY"; then
+    if hold && uvp tools/kb/bump.py regen --as rebuild --why "$WHY" \
+      && uvp tools/kb/bump.py golden --as rebuild --why "$WHY" && lanegate rebuild; then
       commit "Data rebuild: $moved rebuilt from the pinned sources"
     else
       git reset -q --hard HEAD && git clean -qfd
@@ -185,5 +194,16 @@ else
   git reset -q --hard HEAD && git clean -qfd
   why '.rebuild //= $w' "An export failed in the daily rebuild (tools/kb/rebuild.py, the run's \"Versions\" step log says which)."
 fi
+
+# A row held earlier whose subject resolves again on what landed goes back to its lane, and the PR says
+# what this run held or restored (the workflow's "Commit and describe" step adds it to the PR text).
+if hold && [ -n "$(git status --porcelain -- data/kb)" ]; then
+  if uvp tools/kb/bump.py golden --as rebuild --why "$WHY" && lanegate rebuild; then
+    commit "KB rows: held back or restored as their subjects resolve (tools/kb/quarantine.py)"
+  else
+    git reset -q --hard HEAD && git clean -qfd
+  fi
+fi
+uvp tools/kb/quarantine.py --summary "$tmp/kb-quarantine.md" --base "$start" || : > "$tmp/kb-quarantine.md"
 
 exit 0

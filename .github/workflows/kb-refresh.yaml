@@ -309,6 +309,8 @@ jobs:
             git log --reverse --format='- %s' "$BASE..HEAD"
             # What ForeverDB's data moved (tools/kb/bump.py foreverdb --summary).
             cat "$RUNNER_TEMP/kb-foreverdb.md" 2>/dev/null || true
+            # The KB rows this run held back or restored (tools/kb/quarantine.py --summary).
+            cat "$RUNNER_TEMP/kb-quarantine.md" 2>/dev/null || true
           } > "$RUNNER_TEMP/pr-body.md"
           echo "title=KB $MODE $(date -u +%F): $(git log --reverse --format=%s "$BASE..HEAD" | paste -sd ';' - | cut -c1-180)" >> "$GITHUB_OUTPUT"
       # One tar: the files each commit changed, a manifest, the reasons and
