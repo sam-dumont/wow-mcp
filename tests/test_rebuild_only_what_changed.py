@@ -272,3 +272,23 @@ def test_one_character_s_upload_reworks_its_own_answers_and_the_account_s(two, m
             tool = k.split(":")[-2]
             live = T.call(replace(fctx, prepared=None), tool, {"char": ALT})
             assert T.call(ctx, tool, {"char": ALT}) == live, tool
+
+
+def test_two_views_with_equal_inputs_share_one_gear_inputs_per_build(monkeypatch):
+    """The page's Views and the MCP's are two instances over the same events: inside one build their gear
+    inputs are worked out once when everything they read is equal (Views.inputs_key), and apart when a
+    setting differs (#752)."""
+    from wowstats import stores, views
+
+    made = []
+    monkeypatch.setattr(views.Views, "_gear_inputs", lambda self, c: made.append(id(self)) or {"available": False})
+
+    def one(weights=None):
+        st = stores.Store("sqlite:/nowhere", "", "", "feed:wow-*", 89, profile_vm_url="", account_id=0)
+        return views.Views(st, views.Settings(weights=weights or {}))
+
+    page, mcp, other = one(), one(), one({D.CHAR: "holy"})
+    with page.build_scope():
+        assert page.gear_inputs(D.CHAR) is mcp.gear_inputs(D.CHAR)
+        other.gear_inputs(D.CHAR)
+    assert made == [id(page), id(other)]

@@ -166,6 +166,10 @@ def card_title(cls, spec: dict | None) -> str | None:
 # the scans and its gear_inputs per character. The pool's tasks see it too
 # (ContextPool copies the context); a request in another thread never does.
 _BUILD: contextvars.ContextVar[dict | None] = contextvars.ContextVar("views_build", default=None)
+# The same build's gear_inputs shared between Views instances whose inputs are
+# equal (Views.inputs_key): the page's and the MCP's are two instances over
+# the same events, and each worked them out (#752).
+_SHARED_GEAR: contextvars.ContextVar[dict | None] = contextvars.ContextVar("views_shared_gear", default=None)
 
 
 class ContextPool(concurrent.futures.ThreadPoolExecutor):
@@ -612,10 +616,12 @@ class Views:
             return
         hold: dict = {}
         tok = _BUILD.set(hold)
+        stok = _SHARED_GEAR.set({})
         try:
             with gearmod.source_memo(), ahshared.build_scope(self.store), prep.shared_first():
                 yield
         finally:
+            _SHARED_GEAR.reset(stok)
             _BUILD.reset(tok)
             for views, mine in hold.items():
                 views._built_gear = (mine["gen"], mine["gear"])
@@ -1377,10 +1383,28 @@ class Views:
             return {**gi, "weights": self.settings.weights.get(char), "pvp": gearmode.pvp(self.settings.state, char)}
         hit = hold["gear"].get(char)
         if hit is None or not answerdeps.holds(getattr(hit[1], "deps", None)):
-            hit = hold["gear"][char] = eventcache.computed(lambda: self._gear_inputs(char))
-            return hit[0]
+            shared = _SHARED_GEAR.get()
+            key = (hold["gen"], self.inputs_key(char))
+            hit = None if shared is None else shared.get(key)
+            if hit is None or not answerdeps.holds(getattr(hit[1], "deps", None)):
+                hit = hold["gear"][char] = eventcache.computed(lambda: self._gear_inputs(char))
+                if shared is not None:
+                    shared[key] = hit
+                return hit[0]
+            hold["gear"][char] = hit
         eventcache.replay(hit[1])
         return hit[0]
+
+    def inputs_key(self, char: str) -> tuple:
+        """Everything _gear_inputs reads besides the events' generation: the
+        stores it asks (the events, the archive, the person, and vm-wow's
+        profile series for Battle.net; the market's vm_url is never read
+        there) and the settings, whole. Two Views with equal keys work out
+        equal gear inputs: the page's and the MCP's share one."""
+        s = self.store
+        return (char, type(s).__name__, id(s) if not isinstance(getattr(s, "vl_url", None), str) else None,
+                *(getattr(s, a, None) for a in ("vl_url", "vl_archive_url", "stream", "logs_filter", "hot_days",
+                                                "account_id", "profile_vm_url")), repr(self.settings))
 
     def _gear_inputs(self, char: str) -> dict:
         """What the doll's advice is scored from: the newest sheet with

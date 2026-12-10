@@ -36,7 +36,7 @@ MAX_CACHED = 64
 
 
 def inputs(env: dict, char: str | None = None, store=None, battlenet=None, gear_inputs=None,
-           mode: str | None = None, pvp: bool | None = None) -> dict:
+           mode: str | None = None, pvp: bool | None = None, gear_key: tuple | None = None) -> dict:
     """facts.gather, kept two minutes: the MCP commands of one conversation
     read the same inputs. One gather per character at a time: the full
     view's page asks for the plan's status and the Dungeons panel at once,
@@ -50,7 +50,11 @@ def inputs(env: dict, char: str | None = None, store=None, battlenet=None, gear_
     `gear_inputs`: a callable returning the doll's gear inputs
     (wowstats.views.Views.gear_inputs), called only when the cache misses;
     in the key too, so an answer scored like the doll never reaches a caller
-    that didn't ask for it. And the spec the gear is scored for (WEIGHTS):
+    that didn't ask for it. `gear_key`: what those inputs read
+    (Views.inputs_key: the stores, Battle.net's profile series among them,
+    and the settings), so a caller that turned Battle.net off never reads
+    inputs worked out with it, and the page and the MCP share one gather
+    when theirs are equal. And the spec the gear is scored for (WEIGHTS):
     the page and the MCP once shared an entry whichever of them filled it,
     each with its own spec (review-3)."""
     from wowstats.eventstore import events_location, generation, generation_of
@@ -81,7 +85,7 @@ def inputs(env: dict, char: str | None = None, store=None, battlenet=None, gear_
     # pages' [] and the MCP's None are one entry (#752: the plan's inputs were
     # gathered twice a rebuild, 2 to 4 s each on a long history).
     key = (where, tenant_of(env, store), (char or env.get("DEFAULT_CHAR") or "").lower(),
-           bn or None, gear_inputs is not None,
+           bn or None, gear_inputs is not None, gear_key,
            scoring, mode, pvp,
            # The person's state folder: their plans and kept analysis are read
            # in here, never another folder's on the same store (#689).
@@ -165,9 +169,10 @@ def rate_all(gr: dict) -> str | None:
     return rate_of(gr.get("all_time"), "net_copper_per_hour") if gr.get("window") == "recent" else None
 
 
-def status(env: dict, char: str | None = None, store=None, battlenet=None, gear_inputs=None, *, archive=False) -> dict:
+def status(env: dict, char: str | None = None, store=None, battlenet=None, gear_inputs=None, *, archive=False,
+           gear_key: tuple | None = None) -> dict:
     """For the full view: the mount goal and how the last plan went."""
-    inp = inputs(env, char, store, battlenet, gear_inputs)
+    inp = inputs(env, char, store, battlenet, gear_inputs, gear_key=gear_key)
     p = est_mod.pace(inp)
     m = est_mod.mounts(inp, p)
     revs = inp.get("plan_reviews") or []

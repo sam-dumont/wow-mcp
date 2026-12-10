@@ -166,11 +166,11 @@ def _basic(user: str, pw: str) -> bytes:
 
 
 def plan_status(char: str, store, env: dict | None = None, battlenet: list[int] | None = None,
-                gear_inputs=None, *, archive=False) -> dict:
+                gear_inputs=None, *, archive=False, gear_key: tuple | None = None) -> dict:
     from wowstats import plan
 
     return plan.status(dict(os.environ if env is None else env), char or None, store, battlenet=battlenet,
-                       gear_inputs=gear_inputs, archive=archive)
+                       gear_inputs=gear_inputs, archive=archive, gear_key=gear_key)
 
 
 def with_as_of(name: str, fn) -> dict:
@@ -1081,7 +1081,8 @@ class App:
             try:
                 # Scored from the doll's own inputs: one BiS share per slot.
                 inp = plan.inputs(self.env, name, self.store, battlenet=self.bnet_worn(name),
-                                  gear_inputs=lambda: self.views.gear_inputs(name))
+                                  gear_inputs=lambda: self.views.gear_inputs(name),
+                                  gear_key=self.views.inputs_key(name))
             except LookupError as e:
                 return {"char": name, "available": False, "why": str(e)}
             panel = insights.with_parties(dungeonview.build(inp),
@@ -1256,7 +1257,8 @@ class App:
             try:
                 return plan_status(name, self.store, self.env, battlenet=self.bnet_worn(name),
                                    archive=getattr(self._building, "answers", None) is not None,
-                                   gear_inputs=lambda: self.views.gear_inputs(name))
+                                   gear_inputs=lambda: self.views.gear_inputs(name),
+                                   gear_key=self.views.inputs_key(name))
             except LookupError as e:
                 return {"available": False, "why": str(e)}
 

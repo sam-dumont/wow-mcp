@@ -50,8 +50,10 @@ def _inputs(ctx: T.Ctx, args: dict) -> dict:
     # PvP rewards: gear's `pvp` when asked, else the saved toggle (plan.inputs).
     pvp = T.truthy(args["pvp"]) if args.get("pvp") is not None else None
     worn = T.bnet_worn(ctx, char) if T.bnet_vm_url(ctx) else None
+    views = T._views(ctx)
     return plan.inputs(_env(ctx), char, store=ctx.store, battlenet=worn,
-                       gear_inputs=lambda: T._views(ctx).gear_inputs(char), mode=mode, pvp=pvp)
+                       gear_inputs=lambda: views.gear_inputs(char), gear_key=views.inputs_key(char), mode=mode,
+                       pvp=pvp)
 
 
 def _no_data(char: str, why: str) -> dict:

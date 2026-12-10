@@ -513,5 +513,11 @@ def test_no_worn_item_from_battlenet_is_one_cache_entry_with_none_asked(monkeypa
         assert calls == [()]
         planmod.inputs(env, "Someone-Madeup", battlenet=[19019], mode="leveling", pvp=False)
         assert calls == [(), (19019,)]
+        # The doll's inputs read with Battle.net's profile and without it (its opt-out) are two entries; two
+        # callers whose inputs read the same (Views.inputs_key) are one.
+        for key in (("on",), ("off",), ("off",)):
+            planmod.inputs(env, "Someone-Madeup", battlenet=None, mode="leveling", pvp=False,
+                           gear_inputs=dict, gear_key=key)
+        assert calls == [(), (19019,), (), ()]
     finally:
         planmod._CACHE.clear()
