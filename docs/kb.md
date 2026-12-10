@@ -454,8 +454,9 @@ uv run python tools/kb/rebuild.py run --polestar /tmp/polestar --check   # what 
 | kb-embeddings | `data/kb-embeddings.bin` | polestar, forever-db | yes |
 | class-reference | `data/class-reference.json` | polestar, client-build | yes |
 | spell-cooldowns | `data/spell-cooldowns.json` | client-build | yes |
+| spell-costs | `data/spell-costs.json` | client-build | yes |
 | trainers | `data/trainers-reference.json` | polestar | yes |
-| craft-reference | `data/craft-reference.json` | polestar | yes |
+| craft-reference | `data/craft-reference.json` | polestar, client-build | yes |
 | travel-reference | `data/travel-reference.json` | polestar, client-build | yes |
 | codex-drops | `data/codex-drops.json` | polestar, foreverdb | yes |
 | dungeon-wings | `data/dungeons/wings.json` | polestar, forever-db | yes |
@@ -463,6 +464,8 @@ uv run python tools/kb/rebuild.py run --polestar /tmp/polestar --check   # what 
 | foreverdb-sources | `data/foreverdb/item-sources.json` | foreverdb | with its kind (tools/kb/bump.py foreverdb) |
 | foreverdb-weights | `data/foreverdb-weights.json` | foreverdb | with its kind (tools/kb/bump.py foreverdb) |
 | game-items | `data/game-items.json` | client-build | no: needs a Forever client's hotfix cache (DBCache.bin, same build): without it about half of Forever's changed items keep their old numbers |
+| item-sets | `data/item-sets.json` | client-build | no: needs a Forever client's hotfix cache (DBCache.bin, same build): set bonuses are hotfixed |
+| client-hotfixes | `data/client-hotfixes.json` | client-build | no: needs a Forever client's hotfix cache (DBCache.bin, same build): the hotfixed rows the daily exports lay over wago.tools' tables (recipe reagents) |
 | battlenet-look | `data/battlenet-look.json` | - | no: pinned at a retail and a Forever build named in the file; Battle.net's look ids only move with the retail game |
 | dungeon-xp | `data/dungeons/kill-xp.json`, `data/dungeons/forever-spawns/forever-spawns.json` | - | no: reads research rosters that aren't in the repository |
 | model3d-dbd | `data/dbd/` | - | no: table layouts for the 3D view, from a WoWDBDefs checkout; they only move with a new client layout, which the 3D tests catch |

@@ -24,8 +24,11 @@ Two sources, both read as they ship:
   from the pinned v0.4.3.1 notes (`--notes`, tools/polestar_notes.py),
   except a trainer recipe's price: that is ForeverDB's (data/foreverdb/
   item-sources.json `trainer_costs`), joined by wowstats.crafting.
-- Forever's client tables on wago.tools (`--build`, by default the build
-  data/game-items.json was made from): every recipe of a crafting profession
+- Forever's client tables on wago.tools (`--build`, by default the watched
+  build, data/kb/watch.json's: the client-build kind reruns this export), with
+  the hotfix cache's rows laid over them (data/client-hotfixes.json, tools/
+  client_hotfixes/export.py: the 8 December 2026 reagent cuts are hotfixes,
+  never in wago.tools' tables): every recipe of a crafting profession
   (SkillLineAbility: its skill line, yellow and grey; SpellReagents; the item
   it makes, SpellEffect 24), every recipe item and the recipe it teaches
   (ItemEffect trigger 6, through ItemXItemEffect) with the skill it asks
@@ -58,7 +61,8 @@ OUT = ROOT / "data" / "craft-reference.json"
 # The tables read from text Polestar writes for players (its notes and goals): checked for lost rows.
 GUARDED = ("guides", "trainer", "pattern_vendor", "vendor", "trainer_npcs", "recipes", "patterns")
 DUMP = ROOT / "tools" / "route_reference" / "dump.lua"
-GAME_ITEMS = ROOT / "data" / "game-items.json"
+WATCH = ROOT / "data" / "kb" / "watch.json"
+HOTFIXES = ROOT / "data" / "client-hotfixes.json"
 # The crafting skill lines (and the gathering ones whose guides craft:
 # Mining smelts). Fishing, Herbalism and Skinning make nothing.
 CRAFTING = {129: "First Aid", 164: "Blacksmithing", 165: "Leatherworking", 171: "Alchemy", 185: "Cooking",
@@ -264,11 +268,35 @@ def tool_tables(totems: list[dict], categories: list[dict], sparse: dict, recipe
     return tools
 
 
+def watched_build() -> str:
+    """The client build the KB watch took (tools/kb/watch.py): every client table follows it."""
+    return json.loads(WATCH.read_text(encoding="utf-8"))["client_build"]["known"]
+
+
+def hotfixes() -> dict:
+    """data/client-hotfixes.json ({} without it)."""
+    return json.loads(HOTFIXES.read_text(encoding="utf-8")) if HOTFIXES.exists() else {}
+
+
+def with_hotfixes(rows: list[dict], hot: dict) -> list[dict]:
+    """A file table with the hotfix cache's rows over it, by record id (None: the hotfix removed the row)."""
+    by_id = {r["ID"]: r for r in rows}
+    for rid, r in hot.items():
+        if r is None:
+            by_id.pop(rid, None)
+        else:
+            by_id[rid] = r
+    return list(by_id.values())
+
+
 def client(build: str) -> dict:
     t = {name: wago(name, build) for name in TABLES}
+    t["SpellReagents"] = with_hotfixes(t["SpellReagents"], hotfixes().get("SpellReagents") or {})
     reagents = {}
     for r in t["SpellReagents"]:
-        rs = [[i(r[f"Reagent_{k}"]), i(r[f"ReagentCount_{k}"])] for k in range(8) if i(r.get(f"Reagent_{k}"))]
+        # A count of 0 is a reagent the hotfix took out (Nethergeld Shoulders' Greater Nether Essence, 2026-12-08).
+        rs = [[i(r[f"Reagent_{k}"]), i(r[f"ReagentCount_{k}"])] for k in range(8)
+              if i(r.get(f"Reagent_{k}")) and i(r.get(f"ReagentCount_{k}"))]
         if rs:
             reagents[r["SpellID"]] = rs
     makes: dict[str, list[int]] = {}
@@ -331,6 +359,14 @@ def client(build: str) -> dict:
             "tools": tools, "_stack": stack, "_buy": buy}
 
 
+def client_source(build: str) -> dict:
+    hot = hotfixes().get("source") or {}
+    return {"via": "wago.tools", "product": "wowf", "build": build, "tables": list(TABLES),
+            **({"hotfix_cache": {"build": hot["build"], "tables": ["SpellReagents"],
+                                 "file": "data/client-hotfixes.json"}} if hot.get("build") else {}),
+            "note": "Game data (c) Blizzard Entertainment, used as facts"}
+
+
 def reprice(vendor: dict, patterns: dict, buy: dict[int, int]) -> tuple[dict, dict]:
     """The vendor goods and patterns at the client build's own price (client()'s `_buy`), where it has one."""
     goods = {k: buy.get(int(k), v) for k, v in vendor.items()}
@@ -379,7 +415,7 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--polestar", type=Path, help="a Polestar release checkout (tools/polestar-tag)")
     ap.add_argument("--lua", default="lua", help="a Lua 5.1-5.4 interpreter")
-    ap.add_argument("--build", help="Forever's client build (default: data/game-items.json's)")
+    ap.add_argument("--build", help="Forever's client build (default: data/kb/watch.json's)")
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--check", action="store_true", help="check the committed file, offline")
     ap.add_argument("--codex", type=Path, help="tools/polestar_codex.py's release zip at the same tag: the "
@@ -392,8 +428,7 @@ def main(argv: list[str]) -> int:
     a = ap.parse_args(argv)
     if a.client_only:
         doc = json.loads(a.out.read_text(encoding="utf-8"))
-        if a.build:
-            doc["source"]["client_tables"]["build"] = a.build
+        doc["source"]["client_tables"] = client_source(a.build or doc["source"]["client_tables"]["build"])
         tables = client(doc["source"]["client_tables"]["build"])
         tables.pop("_stack")
         buy = tables.pop("_buy")
@@ -415,7 +450,7 @@ def main(argv: list[str]) -> int:
         return 1 if bad else 0
     if not a.polestar:
         ap.error("--polestar is required")
-    build = a.build or json.loads(GAME_ITEMS.read_text(encoding="utf-8"))["source"]["build"]
+    build = a.build or watched_build()
     tag = (ROOT / "tools" / "polestar-tag").read_text(encoding="utf-8").strip()
     commit = subprocess.run(["git", "-C", str(a.polestar), "rev-parse", "HEAD"], capture_output=True, text=True,
                             check=False).stdout.strip() or None
@@ -477,8 +512,7 @@ def main(argv: list[str]) -> int:
                          "note": "profession guides: the route, trainer recipes and prices, vendor goods"},
             **({"polestar_codex": codex_src} if codex_src else {}),
             **({"polestar_notes": notes_src} if notes_src else {}),
-            "client_tables": {"via": "wago.tools", "product": "wowf", "build": build, "tables": list(TABLES),
-                              "note": "Game data (c) Blizzard Entertainment, used as facts"},
+            "client_tables": client_source(build),
         },
         "guides": dict(sorted(by_line.items(), key=lambda kv: int(kv[0]))),
         "trainer": {str(k): v for k, v in sorted(learn.items())},

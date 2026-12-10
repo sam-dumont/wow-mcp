@@ -59,6 +59,7 @@ DATA = (
     "data/kb-embeddings.bin",  # kb_search's vectors (tools/kb/embed.py), rebuilt with the KB
     "data/class-reference.json",
     "data/spell-cooldowns.json",
+    "data/spell-costs.json",  # mana costs at class-reference's build: daily since 2026-12-10
     "data/trainers-reference.json",
     "data/craft-reference.json",
     "data/travel-reference.json",

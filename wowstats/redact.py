@@ -178,7 +178,7 @@ DATA_VERSIONS = PresentFields({
     "foreverdb": {}, "forever_db": {}, "polestar": None, "client_build": {},
     "wowsims": {}, "checked_addons": {}, "checked": None, "watched_client_build": None,
     "spell_hotfix_push": None, "kb_digest_week": {}, "kb_statement_reviews": {}, "observations": {},
-    "profession_file_versions": {}})
+    "profession_file_versions": {}, "client_build_mixed": None})
 
 LEVEL_SPLIT = {k: None for k in ("level", "seconds", "partial", "route_s")}
 

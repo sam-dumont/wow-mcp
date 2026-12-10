@@ -87,7 +87,9 @@ NOT_SCORED = {4: "a scripted effect", 42: "a proc", 107: "a spell modifier", 108
               22: "resistance", 23: "a periodic effect", 109: "a proc", 112: "a spell modifier"}
 CHECKS = {  # (set, piece, the share it must carry): the two of issue #677, one ForeverDB already had right.
     ("124", "14624"): {"defense": 0.6, "expertise": 4.0},  # Deathbone Chestplate: +3 defense, 2% expertise (hotfix)
-    ("2102", "273946"): {"haste": 1.6667},                 # Shoulders of Glory: 1% attack and casting speed / 6
+    # Shoulders of Glory: 1% attack and casting speed / 6, and since 1.60.1.71346's hotfix cache (ItemSetSpell
+    # 8481, spell 1335843) a 4-piece +24 attack power on top of the one against Humanoids: 24 / 6.
+    ("2102", "273946"): {"haste": 1.6667, "ap": 4.0},
     ("2134", "286989"): {"spi": 2.0},                       # Violet Sorcerer's Vestments: 10 Spirit / 5
 }
 

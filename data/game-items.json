@@ -3,7 +3,7 @@
  "source": {
   "via": "wago.tools",
   "product": "wowf",
-  "build": "1.60.1.71139",
+  "build": "1.60.1.71346",
   "tables": [
    "ItemSparse",
    "Item",
@@ -29,21 +29,21 @@
    "Spell"
   ],
   "hotfix_cache": {
-   "build": 71139,
-   "items": 6420,
+   "build": 71346,
+   "items": 6669,
    "effect_rows": {
     "ItemXItemEffect": 44,
     "ItemEffect": 71,
-    "SpellEffect": 1234,
-    "SpellCastingRequirements": 79,
-    "SpellAuraRestrictions": 15
+    "SpellEffect": 1750,
+    "SpellCastingRequirements": 119,
+    "SpellAuraRestrictions": 18
    },
    "note": "ItemSparse, Item, ItemLimitCategory and the equip spells (ItemXItemEffect, ItemEffect, SpellEffect) from a same-build Forever DBCache.bin"
   },
   "era": {
    "product": "wow_classic_era",
    "build": "1.15.9.70576",
-   "items": 4867,
+   "items": 4858,
    "tables": [
     "ItemSparse",
     "Item",
@@ -60,7 +60,7 @@
    "path": "gametables/shieldblockregular.txt",
    "product": "wow_classic_era",
    "build": "1.15.9.70576",
-   "shields": 472,
+   "shields": 475,
    "table": {
     "1": [
      1,
@@ -970,13 +970,15 @@
     "against a creature type, not scored (as the Forever Leveling BiS addon)": 38,
     "against a creature type, on top of plain attack power": 2,
     "in Forest and Grassland areas, half scored (as the Forever Leveling BiS addon)": 1,
-    "on top of an always-on line of the same kind": 22,
+    "on top of an always-on line of the same kind": 28,
     "only in Cavernous or Underground areas, not a scored stat": 1,
     "only in Desert areas, not a scored stat": 1,
-    "only in Forest and Grassland areas, not a scored stat": 3,
-    "only in some areas, not a scored stat": 34,
+    "only in Forest and Grassland areas, not a scored stat": 5,
+    "only in Snowy areas, not a scored stat": 1,
+    "only in Swamp areas, not a scored stat": 1,
+    "only in some areas, not a scored stat": 35,
     "skill, skill line 162": 2,
-    "skill, skill line 3014": 3,
+    "skill, skill line 3014": 4,
     "skill, skill line 633": 2
    },
    "note": "equip spell lines no stat key names (left out, never guessed)"
@@ -988,14 +990,14 @@
     "MinReputation",
     "RequiredPVPRank"
    ],
-   "build": "1.60.1.71309",
+   "build": "1.60.1.71346",
    "items": 848
   },
   "bind": {
    "column": "Bonding",
-   "build": "1.60.1.71309",
+   "build": "1.60.1.71346",
    "era_build": "1.15.9.70576",
-   "items": 15928
+   "items": 16167
   }
  },
  "items": {
@@ -78942,10 +78944,11 @@
    "bind": "pickup",
    "stats": {
     "armor": 78,
+    "critRating": 28,
     "int": 20,
-    "sta": 17
+    "sta": 21
    },
-   "from": "era"
+   "from": "hotfix"
   },
   "12754": {
    "name": "Monster - Axe, 2H War Green - Mulgore Protector",
@@ -78993,12 +78996,12 @@
    "bind": "pickup",
    "stats": {
     "armor": 166,
-    "heal": 18,
+    "heal": 27,
     "int": 20,
-    "sp": 18,
-    "spi": 30
+    "sp": 27,
+    "spi": 26
    },
-   "from": "era"
+   "from": "hotfix"
   },
   "12757": {
    "name": "Breastplate of Bloodthirst",
@@ -79010,13 +79013,13 @@
    "subclass": 2,
    "bind": "pickup",
    "stats": {
+    "agi": 29,
     "armor": 190,
-    "critRating": 28,
-    "dodgeRating": 12,
+    "hitRating": 10,
     "sta": 20,
-    "str": 13
+    "str": 17
    },
-   "from": "era"
+   "from": "hotfix"
   },
   "12764": {
    "name": "Thorium Greatsword",
@@ -123073,20 +123076,21 @@
   "17078": {
    "name": "Sapphiron Drape",
    "inv": 16,
-   "ilvl": 72,
+   "ilvl": 65,
    "req": 60,
    "quality": 4,
    "class": 4,
    "subclass": 1,
    "bind": "pickup",
    "stats": {
-    "armor": 55,
-    "heal": 14,
-    "int": 17,
-    "sp": 14,
-    "sta": 10
+    "armor": 50,
+    "critRating": 7,
+    "heal": 16,
+    "int": 11,
+    "sp": 16,
+    "sta": 9
    },
-   "from": "era"
+   "from": "hotfix"
   },
   "17082": {
    "name": "Shard of the Flame",
@@ -126685,44 +126689,42 @@
   "18202": {
    "name": "Eskhandar's Left Claw",
    "inv": 22,
-   "ilvl": 66,
+   "ilvl": 65,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 13,
    "speed": 1500,
    "dmg": [
-    50,
-    94
+    49,
+    92
    ],
-   "unique": true,
    "bind": "pickup",
    "stats": {
-    "agi": 4,
-    "dps": 48.0
+    "agi": 8,
+    "dps": 47.0,
+    "str": 7
    },
-   "from": "era"
+   "from": "hotfix"
   },
   "18203": {
    "name": "Eskhandar's Right Claw",
    "inv": 21,
-   "ilvl": 66,
+   "ilvl": 65,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 13,
    "speed": 1500,
    "dmg": [
-    50,
-    94
+    49,
+    92
    ],
-   "unique": true,
    "bind": "pickup",
    "stats": {
-    "agi": 4,
-    "dps": 48.0
+    "dps": 47.0
    },
-   "from": "era"
+   "from": "hotfix"
   },
   "18204": {
    "name": "Eskhandar's Pelt",
@@ -204612,24 +204614,24 @@
   },
   "228162": {
    "name": "Deceit",
-   "inv": 13,
-   "ilvl": 74,
+   "inv": 21,
+   "ilvl": 65,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 15,
-   "speed": 1400,
+   "speed": 1600,
    "dmg": [
-    54,
-    101
+    53,
+    98
    ],
    "bind": "pickup",
    "stats": {
-    "defense": 7,
-    "dps": 55.35714285714286,
-    "sta": 19
+    "dodgeRating": 12,
+    "dps": 47.1875,
+    "sta": 7
    },
-   "from": "era"
+   "from": "hotfix"
   },
   "228163": {
    "name": "Broodmother's Brooch",
@@ -204648,50 +204650,54 @@
   "228165": {
    "name": "Dragonslayer's Javelin",
    "inv": 25,
-   "ilvl": 74,
+   "ilvl": 65,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 16,
-   "speed": 3000,
+   "speed": 2600,
    "dmg": [
-    104,
-    195
+    77,
+    144
    ],
-   "allow": 1,
    "bind": "pickup",
    "stats": {
-    "critRating": 14,
-    "dps": 49.833333333333336,
-    "str": 7
+    "ap": 12,
+    "critRating": 7,
+    "dps": 42.5,
+    "sta": 8
    },
-   "from": "era"
+   "from": "hotfix"
   },
   "228166": {
-   "name": "Key to the City",
+   "name": "Key to the Kingdom",
    "inv": 17,
-   "ilvl": 75,
+   "ilvl": 65,
    "req": 60,
    "quality": 4,
    "class": 2,
    "subclass": 10,
    "speed": 3300,
    "dmg": [
-    194,
-    291
+    120,
+    181
    ],
    "bind": "pickup",
    "stats": {
-    "critRating": 14,
-    "dps": 73.48484848484848,
-    "heal": 60,
-    "hitRating": 10,
+    "dps": 45.60606060606061,
+    "heal": 94,
     "int": 20,
-    "sp": 60,
-    "spi": 21,
-    "sta": 31
+    "sp": 94,
+    "spellPen": 5,
+    "spi": 17,
+    "sta": 27
    },
-   "from": "era"
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 94,
+    "sp": 94
+   },
+   "table_dps": 61.515151515151516
   },
   "228168": {
    "name": "Goblin Gear Grinder",
@@ -265846,7 +265852,8 @@
     "dps": 21.029411764705884,
     "int": 7,
     "sta": 7
-   }
+   },
+   "from": "hotfix"
   },
   "268829": {
    "name": "Chef's Hat",
@@ -283135,11 +283142,11 @@
    "allow": 4,
    "bind": "equip",
    "stats": {
-    "agi": 17,
+    "agi": 22,
     "armor": 290,
-    "int": 11,
-    "spi": 9,
-    "sta": 17
+    "critRating": 14,
+    "int": 6,
+    "sta": 10
    },
    "from": "hotfix"
   },
@@ -295060,6 +295067,1822 @@
    },
    "from": "hotfix"
   },
+  "278202": {
+   "name": "Dreampiercer",
+   "inv": 17,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 6,
+   "speed": 3000,
+   "dmg": [
+    147,
+    222
+   ],
+   "bind": "pickup",
+   "stats": {
+    "dps": 61.5,
+    "spi": 14,
+    "sta": 18,
+    "str": 21
+   },
+   "from": "hotfix"
+  },
+  "278203": {
+   "name": "Moonwoven Leggings",
+   "inv": 7,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 88,
+    "heal": 22,
+    "int": 15,
+    "mp5": 12,
+    "sp": 7,
+    "sta": 22
+   },
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 22,
+    "sp": 7
+   }
+  },
+  "278204": {
+   "name": "Wildkeeper's Cord",
+   "inv": 6,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 111,
+    "hitRating": 15,
+    "int": 14,
+    "mp5": 5,
+    "sta": 18
+   },
+   "from": "hotfix"
+  },
+  "278205": {
+   "name": "Longwatch Handguards",
+   "inv": 10,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "agi": 27,
+    "armor": 260,
+    "critRating": 14,
+    "int": 13
+   },
+   "from": "hotfix"
+  },
+  "278206": {
+   "name": "Dreamcaller's Visage",
+   "inv": 1,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 338,
+    "heal": 40,
+    "int": 13,
+    "mp5": 8,
+    "sp": 13,
+    "sta": 27
+   },
+   "from": "hotfix"
+  },
+  "278207": {
+   "name": "Ironoak Breastplate",
+   "inv": 5,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 938,
+    "defense": 11,
+    "sta": 32,
+    "str": 10
+   },
+   "from": "hotfix"
+  },
+  "278209": {
+   "name": "Bandalar's Grasp",
+   "inv": 13,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 13,
+   "speed": 2600,
+   "dmg": [
+    57,
+    107
+   ],
+   "bind": "pickup",
+   "stats": {
+    "dps": 31.538461538461537,
+    "heal": 94,
+    "sp": 94,
+    "spi": 10,
+    "sta": 11
+   },
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 94,
+    "sp": 94
+   },
+   "table_dps": 47.30769230769231
+  },
+  "278210": {
+   "name": "Moonwake Bands",
+   "inv": 9,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 44,
+    "heal": 15,
+    "int": 10,
+    "sp": 15,
+    "spi": 12,
+    "sta": 10
+   },
+   "from": "hotfix"
+  },
+  "278211": {
+   "name": "Grovewalker Treads",
+   "inv": 8,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "agi": 20,
+    "armor": 136,
+    "str": 15
+   },
+   "from": "hotfix"
+  },
+  "278212": {
+   "name": "Mantle of the Greatstag",
+   "inv": 3,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "agi": 11,
+    "armor": 148,
+    "defense": 7,
+    "spi": 16,
+    "sta": 24
+   },
+   "from": "hotfix"
+  },
+  "278213": {
+   "name": "Stormroot Bindings",
+   "inv": 9,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 182,
+    "heal": 21,
+    "sp": 21,
+    "spi": 10,
+    "sta": 10
+   },
+   "from": "hotfix"
+  },
+  "278214": {
+   "name": "Rootbreaker Boots",
+   "inv": 8,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "agi": 13,
+    "armor": 507,
+    "sta": 14,
+    "str": 18
+   },
+   "from": "hotfix"
+  },
+  "278215": {
+   "name": "Drape of the Black Thorn",
+   "inv": 16,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "ap": 14,
+    "armor": 50,
+    "critRating": 14,
+    "sta": 18
+   },
+   "from": "hotfix"
+  },
+  "278216": {
+   "name": "Bulwark of Lost Seasons",
+   "inv": 14,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 6,
+   "bind": "pickup",
+   "stats": {
+    "armor": 2468,
+    "defense": 12,
+    "blockValue": 44
+   },
+   "from": "hotfix"
+  },
+  "278217": {
+   "name": "Wyr'raendor, the Rotcleaver",
+   "inv": 17,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 1,
+   "speed": 3400,
+   "dmg": [
+    167,
+    251
+   ],
+   "bind": "pickup",
+   "stats": {
+    "dps": 61.470588235294116,
+    "sta": 23,
+    "str": 27
+   },
+   "from": "hotfix"
+  },
+  "278218": {
+   "name": "Rumination",
+   "inv": 13,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 7,
+   "speed": 2500,
+   "dmg": [
+    82,
+    154
+   ],
+   "bind": "pickup",
+   "stats": {
+    "ap": 20,
+    "dps": 47.2
+   },
+   "from": "hotfix"
+  },
+  "278219": {
+   "name": "Featherstorm Longbow",
+   "inv": 15,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 2,
+   "speed": 2900,
+   "dmg": [
+    74,
+    139
+   ],
+   "bind": "pickup",
+   "stats": {
+    "dps": 36.724137931034484
+   },
+   "from": "hotfix"
+  },
+  "278220": {
+   "name": "Stormwraith's Talon",
+   "inv": 13,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 13,
+   "speed": 2100,
+   "dmg": [
+    69,
+    129
+   ],
+   "bind": "pickup",
+   "stats": {
+    "agi": 6,
+    "critRating": 7,
+    "dps": 47.14285714285714,
+    "sta": 15
+   },
+   "from": "hotfix"
+  },
+  "278221": {
+   "name": "Eventide Blade",
+   "inv": 21,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 7,
+   "speed": 2200,
+   "dmg": [
+    48,
+    90
+   ],
+   "bind": "pickup",
+   "stats": {
+    "critRating": 14,
+    "dps": 31.36363636363636,
+    "heal": 94,
+    "sp": 94,
+    "sta": 10
+   },
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 94,
+    "sp": 94
+   },
+   "table_dps": 47.04545454545454
+  },
+  "278222": {
+   "name": "Beastbreaker",
+   "inv": 13,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 4,
+   "speed": 1900,
+   "dmg": [
+    62,
+    117
+   ],
+   "bind": "pickup",
+   "stats": {
+    "ap": 18,
+    "dps": 47.10526315789474,
+    "sta": 7
+   },
+   "from": "hotfix"
+  },
+  "278223": {
+   "name": "Fang of the Forlorn",
+   "inv": 21,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 15,
+   "speed": 1700,
+   "dmg": [
+    37,
+    70
+   ],
+   "bind": "pickup",
+   "stats": {
+    "dps": 31.47058823529412,
+    "heal": 176,
+    "sp": 58,
+    "spi": 12,
+    "sta": 13
+   },
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 176,
+    "sp": 58
+   },
+   "table_dps": 47.35294117647059
+  },
+  "278224": {
+   "name": "Yjn'raathma, Sword of the Still Wind",
+   "inv": 13,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 7,
+   "speed": 2600,
+   "dmg": [
+    86,
+    160
+   ],
+   "bind": "pickup",
+   "stats": {
+    "agi": 10,
+    "dps": 47.30769230769231,
+    "sta": 8
+   },
+   "from": "hotfix"
+  },
+  "278226": {
+   "name": "Wand of Forgotten Wails",
+   "inv": 26,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 19,
+   "speed": 2000,
+   "dmg": [
+    107,
+    199
+   ],
+   "bind": "pickup",
+   "stats": {
+    "dps": 76.5,
+    "heal": 13,
+    "int": 7,
+    "sp": 13,
+    "sta": 5
+   },
+   "from": "hotfix"
+  },
+  "278227": {
+   "name": "Dreadmire Hatchet",
+   "inv": 13,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 0,
+   "speed": 2700,
+   "dmg": [
+    89,
+    166
+   ],
+   "bind": "pickup",
+   "stats": {
+    "dps": 47.22222222222222,
+    "sta": 13,
+    "str": 11
+   },
+   "from": "hotfix"
+  },
+  "278229": {
+   "name": "Soulrip Staff",
+   "inv": 17,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 10,
+   "speed": 3100,
+   "dmg": [
+    113,
+    170
+   ],
+   "bind": "pickup",
+   "stats": {
+    "dps": 45.64516129032258,
+    "heal": 94,
+    "int": 15,
+    "sp": 94,
+    "spi": 31,
+    "sta": 21
+   },
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 94,
+    "sp": 94
+   },
+   "table_dps": 61.45161290322581
+  },
+  "278236": {
+   "name": "Robe of Withered Boughs",
+   "inv": 20,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 100,
+    "heal": 30,
+    "int": 17,
+    "sp": 30,
+    "sta": 20
+   },
+   "from": "hotfix"
+  },
+  "278237": {
+   "name": "Mask of Festering Madness",
+   "inv": 1,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "agi": 27,
+    "armor": 160,
+    "hitRating": 12,
+    "sta": 22
+   },
+   "from": "hotfix"
+  },
+  "278238": {
+   "name": "Thornrot Treads",
+   "inv": 8,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 366,
+    "heal": 18,
+    "sp": 6,
+    "sta": 18
+   },
+   "from": "hotfix"
+  },
+  "278239": {
+   "name": "Grips of Fading Life",
+   "inv": 10,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 461,
+    "critRating": 21,
+    "hp5": 9,
+    "sta": -20,
+    "str": 26
+   },
+   "from": "hotfix"
+  },
+  "278247": {
+   "name": "Hood of Twisted Renewal",
+   "inv": 1,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 81,
+    "critRating": 28,
+    "int": 21,
+    "spi": 21
+   },
+   "from": "hotfix"
+  },
+  "278248": {
+   "name": "Leggings of Forgotten Duty",
+   "inv": 7,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 173,
+    "defense": 14,
+    "expertise": 5,
+    "sta": 37
+   },
+   "from": "hotfix"
+  },
+  "278250": {
+   "name": "Sporebloom Bracers",
+   "inv": 9,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 86,
+    "heal": 26,
+    "sp": 9,
+    "sta": 13
+   },
+   "from": "hotfix"
+  },
+  "278251": {
+   "name": "Blightbark Hauberk",
+   "inv": 5,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 416,
+    "heal": 27,
+    "sp": 27,
+    "spi": 21,
+    "sta": 24
+   },
+   "from": "hotfix"
+  },
+  "278253": {
+   "name": "Fallen Grove Sabatons",
+   "inv": 8,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 507,
+    "heal": 29,
+    "mp5": 10,
+    "sp": 10,
+    "spi": 13,
+    "sta": 21
+   },
+   "from": "hotfix",
+   "conditional": [
+    {
+     "stats": {
+      "mp5": 10
+     },
+     "scored": {
+      "mp5": 10
+     },
+     "when": "in Wasteland areas"
+    }
+   ]
+  },
+  "278254": {
+   "name": "Footwraps of the Fallen Watch",
+   "inv": 8,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 69,
+    "heal": 19,
+    "sp": 19,
+    "spi": 14,
+    "sta": 20
+   },
+   "from": "hotfix"
+  },
+  "278255": {
+   "name": "Echoesworn Brigandine",
+   "inv": 5,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 197,
+    "heal": 37,
+    "int": 20,
+    "sp": 12,
+    "spi": 18,
+    "sta": 26
+   },
+   "from": "hotfix"
+  },
+  "278256": {
+   "name": "Belt of Endless Marches",
+   "inv": 6,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "agi": 26,
+    "armor": 234,
+    "int": 8,
+    "spi": 8,
+    "sta": 15
+   },
+   "from": "hotfix"
+  },
+  "278257": {
+   "name": "Spiritbound Wristguards",
+   "inv": 9,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 182,
+    "heal": 29,
+    "sp": 10,
+    "spi": 18,
+    "sta": 10
+   },
+   "from": "hotfix"
+  },
+  "278258": {
+   "name": "Greathelm of the Colossus",
+   "inv": 1,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 829,
+    "hitRating": 10,
+    "str": 32
+   },
+   "from": "hotfix"
+  },
+  "278259": {
+   "name": "Phantom Commander Cloak",
+   "inv": 16,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "agi": 22,
+    "ap": 10,
+    "armor": 50
+   },
+   "from": "hotfix"
+  },
+  "278260": {
+   "name": "Wraithfang Knives",
+   "inv": 25,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 16,
+   "speed": 1800,
+   "dmg": [
+    53,
+    100
+   ],
+   "bind": "pickup",
+   "stats": {
+    "ap": 10,
+    "dps": 42.5,
+    "hitRating": 10,
+    "sta": 7
+   },
+   "from": "hotfix"
+  },
+  "278263": {
+   "name": "Spritewing Mantle",
+   "inv": 3,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 75,
+    "critRating": 14,
+    "heal": 24,
+    "int": 14,
+    "sp": 8,
+    "sta": 25
+   },
+   "from": "hotfix"
+  },
+  "278264": {
+   "name": "Vaelorian's Clutches",
+   "inv": 10,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "agi": 17,
+    "armor": 123,
+    "hitRating": 20,
+    "sta": 16
+   },
+   "from": "hotfix"
+  },
+  "278266": {
+   "name": "Legionstriders",
+   "inv": 8,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "ap": 32,
+    "armor": 286,
+    "int": 10,
+    "sta": 24
+   },
+   "from": "hotfix"
+  },
+  "278269": {
+   "name": "Basaltus' Seal",
+   "inv": 11,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "blockValue": 21,
+    "defense": 6,
+    "sta": 18
+   },
+   "from": "hotfix"
+  },
+  "278270": {
+   "name": "Decayer's Drape",
+   "inv": 16,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 50,
+    "hitRating": 10,
+    "spellPen": 7,
+    "sta": 8
+   },
+   "from": "hotfix"
+  },
+  "278271": {
+   "name": "Seed of Unreason",
+   "inv": 2,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "ap": 36,
+    "critRating": 14,
+    "spi": 9
+   },
+   "from": "hotfix"
+  },
+  "278272": {
+   "name": "Belt of Restorative Gales",
+   "inv": 6,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 56,
+    "heal": 57,
+    "int": 14,
+    "sp": 19,
+    "spi": 14
+   },
+   "from": "hotfix"
+  },
+  "278274": {
+   "name": "Summitrider Footpads",
+   "inv": 8,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 136,
+    "hitRating": 18,
+    "int": 14,
+    "spi": 10,
+    "sta": 22
+   },
+   "from": "hotfix"
+  },
+  "278275": {
+   "name": "Cuirass of the Broken Oath",
+   "inv": 5,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "agi": 26,
+    "armor": 416,
+    "critRating": 14,
+    "int": 16,
+    "sta": 24
+   },
+   "from": "hotfix"
+  },
+  "278277": {
+   "name": "Huntmaster's Gauntlets",
+   "inv": 10,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "agi": 10,
+    "armor": 461,
+    "heal": 12,
+    "int": 11,
+    "sp": 12,
+    "sta": 15,
+    "str": 22
+   },
+   "from": "hotfix"
+  },
+  "278278": {
+   "name": "Libram of the Wild Sky",
+   "inv": 28,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 7,
+   "bind": "pickup",
+   "stats": {},
+   "from": "hotfix"
+  },
+  "278280": {
+   "name": "Tempestwing Circlet",
+   "inv": 1,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 81,
+    "critRating": 21,
+    "heal": 9,
+    "int": 27,
+    "sp": 9,
+    "sta": 20
+   },
+   "from": "hotfix"
+  },
+  "278294": {
+   "name": "Dusksong Dungarees",
+   "inv": 7,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "agi": 26,
+    "armor": 173,
+    "critRating": 14,
+    "sta": 20
+   },
+   "from": "hotfix"
+  },
+  "278295": {
+   "name": "Girdle of Soothing Winds",
+   "inv": 6,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 234,
+    "critRating": 14,
+    "heal": 15,
+    "int": 24,
+    "sp": 5,
+    "sta": 15
+   },
+   "from": "hotfix"
+  },
+  "278296": {
+   "name": "Aerieguard Breastplate",
+   "inv": 5,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 738,
+    "heal": 22,
+    "int": 31,
+    "sp": 7,
+    "spi": 17,
+    "sta": 22
+   },
+   "from": "hotfix"
+  },
+  "278297": {
+   "name": "Thundercrest Pauldrons",
+   "inv": 3,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "agi": 10,
+    "armor": 553,
+    "defense": 7,
+    "hitRating": 10,
+    "sta": 16,
+    "str": 24
+   },
+   "from": "hotfix"
+  },
+  "278298": {
+   "name": "Skywarden Pendant",
+   "inv": 2,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "agi": 13,
+    "hitRating": 10,
+    "sta": 10
+   },
+   "from": "hotfix"
+  },
+  "278299": {
+   "name": "Robe of Veiled Stars",
+   "inv": 20,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 100,
+    "heal": 37,
+    "int": 13,
+    "sp": 12,
+    "sta": 21
+   },
+   "from": "hotfix"
+  },
+  "278300": {
+   "name": "Astral Bindings",
+   "inv": 9,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "ap": 20,
+    "armor": 86,
+    "defense": 6,
+    "expertise": 9,
+    "sta": 18
+   },
+   "from": "hotfix"
+  },
+  "278301": {
+   "name": "Phasewalkers",
+   "inv": 8,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 286,
+    "heal": 28,
+    "int": 17,
+    "sp": 28,
+    "spellPen": 5
+   },
+   "from": "hotfix"
+  },
+  "278302": {
+   "name": "Crown of the Crescent Hunt",
+   "inv": 1,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "agi": 32,
+    "armor": 338,
+    "int": 14,
+    "spi": 13,
+    "sta": 20
+   },
+   "from": "hotfix"
+  },
+  "278304": {
+   "name": "Prism of Duality",
+   "inv": 12,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "hitRating": 12
+   },
+   "from": "hotfix"
+  },
+  "278305": {
+   "name": "Wand of Pale Light",
+   "inv": 26,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 19,
+   "speed": 1700,
+   "dmg": [
+    91,
+    170
+   ],
+   "bind": "pickup",
+   "stats": {
+    "dps": 76.76470588235294,
+    "heal": 22,
+    "sp": 7,
+    "sta": 10
+   },
+   "from": "hotfix"
+  },
+  "278306": {
+   "name": "Moonstep Slippers",
+   "inv": 8,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 69,
+    "heal": 31,
+    "mp5": 7,
+    "sp": 10,
+    "sta": 24
+   },
+   "from": "hotfix"
+  },
+  "278307": {
+   "name": "Starshaper Vestments",
+   "inv": 5,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 197,
+    "critRating": 14,
+    "heal": 18,
+    "int": 31,
+    "sp": 18,
+    "sta": 21
+   },
+   "from": "hotfix"
+  },
+  "278308": {
+   "name": "Moonsplitter Cord",
+   "inv": 6,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "agi": 24,
+    "armor": 111,
+    "critRating": 14,
+    "spellPen": 6
+   },
+   "from": "hotfix"
+  },
+  "278309": {
+   "name": "Starfall Leggings",
+   "inv": 7,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 364,
+    "heal": 40,
+    "sp": 13,
+    "spi": 22,
+    "sta": 21
+   },
+   "from": "hotfix"
+  },
+  "278310": {
+   "name": "Gauntlets of Lunar Resolve",
+   "inv": 10,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 461,
+    "heal": 35,
+    "int": 11,
+    "sp": 12,
+    "spi": 15,
+    "sta": 16
+   },
+   "from": "hotfix"
+  },
+  "278311": {
+   "name": "Ring of Last Light",
+   "inv": 11,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "critRating": 14,
+    "sta": 10,
+    "str": 15
+   },
+   "from": "hotfix"
+  },
+  "278312": {
+   "name": "Frozen Shoulderpads",
+   "inv": 3,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 75,
+    "int": 12,
+    "spFrost": 26,
+    "sta": 17
+   },
+   "from": "hotfix"
+  },
+  "278314": {
+   "name": "Chain of the Dark Elder",
+   "inv": 5,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "agi": 19,
+    "armor": 416,
+    "heal": 19,
+    "int": 17,
+    "sp": 19,
+    "str": 27
+   },
+   "from": "hotfix"
+  },
+  "278315": {
+   "name": "Helm of the Unbreakable",
+   "inv": 1,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 599,
+    "defense": 8,
+    "expertise": 15,
+    "sta": 28,
+    "str": 18
+   },
+   "from": "hotfix"
+  },
+  "278316": {
+   "name": "Froststride Sabatons",
+   "inv": 8,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 507,
+    "heal": 29,
+    "int": 15,
+    "sp": 10,
+    "sta": 21
+   },
+   "from": "hotfix"
+  },
+  "278317": {
+   "name": "Shroud of Vitality",
+   "inv": 16,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 50,
+    "heal": 35,
+    "int": 7,
+    "sp": 12,
+    "spi": 14,
+    "sta": 8
+   },
+   "from": "hotfix"
+  },
+  "278319": {
+   "name": "Leggings of the White Summit",
+   "inv": 7,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 173,
+    "critRating": 14,
+    "sta": 27,
+    "str": 22
+   },
+   "from": "hotfix"
+  },
+  "278320": {
+   "name": "Waistband of Ala'ro",
+   "inv": 6,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 234,
+    "heal": 20,
+    "hitRating": 10,
+    "int": 14,
+    "sp": 20,
+    "sta": 18
+   },
+   "from": "hotfix"
+  },
+  "278321": {
+   "name": "Snowdrift Bindings",
+   "inv": 9,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 182,
+    "critRating": 7,
+    "heal": 18,
+    "int": 12,
+    "sp": 6,
+    "sta": 18
+   },
+   "from": "hotfix"
+  },
+  "278322": {
+   "name": "Bearclaw Bracers",
+   "inv": 9,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 323,
+    "critRating": 14,
+    "sta": 14,
+    "str": 13
+   },
+   "from": "hotfix"
+  },
+  "278323": {
+   "name": "Great Bear's Mark",
+   "inv": 2,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "defense": 5,
+    "expertise": 10,
+    "sta": 15,
+    "str": 12
+   },
+   "from": "hotfix"
+  },
+  "278390": {
+   "name": "Godhunter Grips",
+   "inv": 10,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "agi": 14,
+    "armor": 123,
+    "int": 8,
+    "sta": 18,
+    "str": 17
+   },
+   "from": "hotfix"
+  },
+  "278392": {
+   "name": "Grovemender's Cinch",
+   "inv": 6,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 234,
+    "critRating": 14,
+    "heal": 40,
+    "int": 18,
+    "sp": 13,
+    "sta": 10
+   },
+   "from": "hotfix"
+  },
+  "278394": {
+   "name": "Drake Root Pauldrons",
+   "inv": 3,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "agi": 15,
+    "armor": 553,
+    "parryRating": 12,
+    "sta": 15,
+    "str": 18
+   },
+   "from": "hotfix"
+  },
+  "278395": {
+   "name": "Band of the Bound Wyrm",
+   "inv": 11,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "heal": 14,
+    "hitRating": 12,
+    "sp": 14,
+    "sta": 15
+   },
+   "from": "hotfix"
+  },
+  "278405": {
+   "name": "Despair's End",
+   "inv": 23,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "heal": 33,
+    "int": 13,
+    "sp": 11,
+    "sta": 14
+   },
+   "from": "hotfix"
+  },
+  "278408": {
+   "name": "Chaps of Faded Reverie",
+   "inv": 7,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 173,
+    "heal": 62,
+    "int": 19,
+    "mp5": 10,
+    "sp": 21
+   },
+   "from": "hotfix"
+  },
+  "278409": {
+   "name": "Ashleaf Treads",
+   "inv": 8,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 136,
+    "defense": 7,
+    "hitRating": 11,
+    "sta": 25,
+    "str": 15
+   },
+   "from": "hotfix"
+  },
+  "278410": {
+   "name": "Spaulders of the King's Hunt",
+   "inv": 3,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "agi": 14,
+    "armor": 312,
+    "hitRating": 10,
+    "int": 14,
+    "spi": 9,
+    "sta": 18
+   },
+   "from": "hotfix"
+  },
+  "278412": {
+   "name": "Cloak of the Unerring",
+   "inv": 16,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "agi": 7,
+    "armor": 50,
+    "hitRating": 10,
+    "sta": 12,
+    "str": 15
+   },
+   "from": "hotfix"
+  },
+  "278413": {
+   "name": "Mirewoven Mitts",
+   "inv": 10,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 63,
+    "int": 12,
+    "spShadow": 26,
+    "spi": 12,
+    "sta": 18
+   },
+   "from": "hotfix"
+  },
+  "278414": {
+   "name": "Miststalker Leggings",
+   "inv": 7,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 173,
+    "critRating": 14,
+    "heal": 36,
+    "int": 26,
+    "sp": 36
+   },
+   "from": "hotfix"
+  },
+  "278416": {
+   "name": "Belt of Faded Steps",
+   "inv": 6,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 234,
+    "critRating": 14,
+    "int": 14,
+    "sta": 18,
+    "str": 14
+   },
+   "from": "hotfix"
+  },
+  "278417": {
+   "name": "Helm of the Murkwatch",
+   "inv": 1,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 338,
+    "heal": 23,
+    "hitRating": 10,
+    "int": 17,
+    "sp": 23,
+    "spi": 12,
+    "sta": 23
+   },
+   "from": "hotfix"
+  },
+  "278418": {
+   "name": "Suffocating Gauntlets",
+   "inv": 10,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 461,
+    "blockRating": 10,
+    "defense": 7,
+    "sta": 24,
+    "str": 16
+   },
+   "from": "hotfix"
+  },
+  "278420": {
+   "name": "Robe of Unseen Whispers",
+   "inv": 20,
+   "ilvl": 65,
+   "req": 55,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 100,
+    "heal": 40,
+    "int": 18,
+    "sp": 13,
+    "spi": 19,
+    "sta": 23
+   },
+   "from": "hotfix"
+  },
+  "278421": {
+   "name": "Spaulders of Lost Paths",
+   "inv": 3,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "agi": 18,
+    "armor": 148,
+    "dodgeRating": 12,
+    "hitRating": 10,
+    "sta": 16
+   },
+   "from": "hotfix"
+  },
+  "278422": {
+   "name": "Gloomhide Chestguard",
+   "inv": 5,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 416,
+    "critRating": 14,
+    "heal": 46,
+    "int": 15,
+    "sp": 15,
+    "spi": 31
+   },
+   "from": "hotfix"
+  },
   "278423": {
    "name": "Monster - Mining Pick",
    "inv": 13,
@@ -295076,6 +296899,580 @@
    "stats": {
     "dps": 1.0
    }
+  },
+  "278424": {
+   "name": "Girdle of the Drowned",
+   "inv": 6,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 415,
+    "heal": 14,
+    "hitRating": 10,
+    "int": 13,
+    "sp": 14,
+    "sta": 14,
+    "str": 16
+   },
+   "from": "hotfix"
+  },
+  "278426": {
+   "name": "Gloomrunner's Ring",
+   "inv": 11,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "agi": 13,
+    "hitRating": 15,
+    "sta": 13
+   },
+   "from": "hotfix"
+  },
+  "278428": {
+   "name": "Cincture of Possession",
+   "inv": 6,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 56,
+    "heal": 7,
+    "int": 13,
+    "sp": 7,
+    "spellPen": 5,
+    "sta": 16
+   },
+   "from": "hotfix"
+  },
+  "278429": {
+   "name": "Dreambound Husk",
+   "inv": 5,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 197,
+    "defense": 11,
+    "sta": 25,
+    "str": 31
+   },
+   "from": "hotfix"
+  },
+  "278430": {
+   "name": "Rothide Handguards",
+   "inv": 10,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 123,
+    "heal": 37,
+    "int": 14,
+    "sp": 12,
+    "sta": 18
+   },
+   "from": "hotfix"
+  },
+  "278431": {
+   "name": "Pauldrons of the Hollow God",
+   "inv": 3,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 312,
+    "heal": 12,
+    "hitRating": 15,
+    "int": 21,
+    "sp": 12,
+    "sta": 15
+   },
+   "from": "hotfix"
+  },
+  "278432": {
+   "name": "Helm of the Empty Vessel",
+   "inv": 1,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "agi": 12,
+    "armor": 599,
+    "heal": 14,
+    "int": 18,
+    "sp": 14,
+    "sta": 22,
+    "str": 20
+   },
+   "from": "hotfix"
+  },
+  "278433": {
+   "name": "Loop of Lingering Echoes",
+   "inv": 11,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "ap": 36,
+    "critRating": 14,
+    "int": 8
+   },
+   "from": "hotfix"
+  },
+  "278434": {
+   "name": "Specterskin Bracers",
+   "inv": 9,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 44,
+    "heal": 26,
+    "sp": 9,
+    "spi": 13,
+    "sta": 10
+   },
+   "from": "hotfix"
+  },
+  "278435": {
+   "name": "Bands of the Abyss",
+   "inv": 9,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "agi": 16,
+    "ap": 16,
+    "armor": 86,
+    "sta": 13
+   },
+   "from": "hotfix"
+  },
+  "278436": {
+   "name": "Leggings of Borrowed Flesh",
+   "inv": 7,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "agi": 31,
+    "armor": 364,
+    "critRating": 14,
+    "int": 21,
+    "spi": 10
+   },
+   "from": "hotfix"
+  },
+  "278438": {
+   "name": "Soulwake Gauntlets",
+   "inv": 10,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 260,
+    "critRating": 14,
+    "heal": 24,
+    "sp": 8,
+    "spi": 18,
+    "sta": 18
+   },
+   "from": "hotfix"
+  },
+  "278439": {
+   "name": "Monolith Sabatons",
+   "inv": 8,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 507,
+    "defense": 10,
+    "sta": 15,
+    "str": 21
+   },
+   "from": "hotfix"
+  },
+  "278440": {
+   "name": "Totem of The Undergrove",
+   "inv": 28,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 9,
+   "bind": "pickup",
+   "stats": {},
+   "from": "hotfix"
+  },
+  "278441": {
+   "name": "Dreamless Sky Epaulets",
+   "inv": 3,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 75,
+    "heal": 20,
+    "hitRating": 10,
+    "int": 18,
+    "sp": 20,
+    "sta": 13
+   },
+   "from": "hotfix"
+  },
+  "278442": {
+   "name": "Sunken Spaulders",
+   "inv": 3,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 148,
+    "critRating": 14,
+    "heal": 24,
+    "sp": 8,
+    "spi": 21,
+    "sta": 15
+   },
+   "from": "hotfix"
+  },
+  "278443": {
+   "name": "Leggings of Ancient Council",
+   "inv": 7,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 364,
+    "critRating": 21,
+    "heal": 23,
+    "int": 14,
+    "sp": 23,
+    "sta": 24
+   },
+   "from": "hotfix"
+  },
+  "278444": {
+   "name": "Boots of Emerald Lightning",
+   "inv": 8,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "agi": 21,
+    "armor": 286,
+    "hitRating": 10,
+    "int": 15,
+    "sta": 15
+   },
+   "from": "hotfix"
+  },
+  "278445": {
+   "name": "Vambraces of Bound Spirit",
+   "inv": 9,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 323,
+    "defense": 4,
+    "parryRating": 12,
+    "sta": 18,
+    "str": 9
+   },
+   "from": "hotfix"
+  },
+  "278447": {
+   "name": "Sacred Glade Talwar",
+   "inv": 13,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 7,
+   "speed": 2200,
+   "dmg": [
+    72,
+    135
+   ],
+   "bind": "pickup",
+   "stats": {
+    "agi": 9,
+    "dps": 47.04545454545454,
+    "sta": 5,
+    "str": 8
+   },
+   "from": "hotfix"
+  },
+  "278448": {
+   "name": "Lucid Slumber Leggings",
+   "inv": 7,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 88,
+    "heal": 35,
+    "int": 17,
+    "sp": 12,
+    "spi": 27,
+    "sta": 19
+   },
+   "from": "hotfix"
+  },
+  "278449": {
+   "name": "Tunic of the Restless",
+   "inv": 5,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "agi": 30,
+    "armor": 197,
+    "hitRating": 10,
+    "sta": 22
+   },
+   "from": "hotfix"
+  },
+  "278450": {
+   "name": "Phantomspeaker Mask",
+   "inv": 1,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 338,
+    "heal": 31,
+    "int": 23,
+    "sp": 10,
+    "spi": 21,
+    "sta": 18
+   },
+   "from": "hotfix"
+  },
+  "278451": {
+   "name": "Crown of Vigilance",
+   "inv": 1,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 599,
+    "heal": 35,
+    "int": 27,
+    "sp": 12,
+    "spi": 17,
+    "sta": 19
+   },
+   "from": "hotfix"
+  },
+  "278452": {
+   "name": "Warplate of Burden",
+   "inv": 5,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "agi": 20,
+    "armor": 738,
+    "critRating": 14,
+    "spi": 15,
+    "str": 30
+   },
+   "from": "hotfix"
+  },
+  "278453": {
+   "name": "Whisperchain Amulet",
+   "inv": 2,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "critRating": 14,
+    "heal": 20,
+    "sp": 7,
+    "sta": 10
+   },
+   "from": "hotfix"
+  },
+  "278456": {
+   "name": "Rootbinder's Boots",
+   "inv": 8,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 136,
+    "int": 10,
+    "spi": 10,
+    "sta": 20
+   },
+   "from": "hotfix"
+  },
+  "278458": {
+   "name": "Bracers of Natural Order",
+   "inv": 9,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "agi": 8,
+    "armor": 182,
+    "int": 11,
+    "sta": 12,
+    "str": 15
+   },
+   "from": "hotfix"
+  },
+  "278460": {
+   "name": "Idol of the Wild Court",
+   "inv": 28,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 8,
+   "bind": "pickup",
+   "stats": {},
+   "from": "hotfix"
+  },
+  "278461": {
+   "name": "Secare'alas, Edge of Shattering Skies",
+   "inv": 13,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 15,
+   "speed": 1600,
+   "dmg": [
+    53,
+    98
+   ],
+   "bind": "pickup",
+   "stats": {
+    "dps": 47.1875,
+    "hitRating": 10,
+    "sta": 8
+   },
+   "from": "hotfix"
+  },
+  "278463": {
+   "name": "Shriekstep Slippers",
+   "inv": 8,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 69,
+    "hitRating": 12,
+    "spShadow": 34,
+    "spi": 18
+   },
+   "from": "hotfix"
+  },
+  "278464": {
+   "name": "Gloves of Bitter Service",
+   "inv": 10,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 123,
+    "defense": 9,
+    "hitRating": 10,
+    "spi": 8,
+    "sta": 14,
+    "str": 18
+   },
+   "from": "hotfix"
   },
   "278468": {
    "name": "Premier Grand Marshal's Barricade",
@@ -295113,6 +297510,677 @@
     "blockValue": 44
    }
   },
+  "278473": {
+   "name": "Sky-Shorn Bracers",
+   "inv": 9,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "agi": 14,
+    "armor": 182,
+    "int": 12,
+    "sta": 13
+   },
+   "from": "hotfix"
+  },
+  "278474": {
+   "name": "Legplates of Mourning",
+   "inv": 7,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 646,
+    "heal": 31,
+    "int": 25,
+    "mp5": 8,
+    "sp": 10,
+    "sta": 19
+   },
+   "from": "hotfix"
+  },
+  "278475": {
+   "name": "Gorget of Remorse",
+   "inv": 2,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "expertise": 5,
+    "hitRating": 5,
+    "spi": 5,
+    "sta": 13,
+    "str": 16
+   },
+   "from": "hotfix"
+  },
+  "278476": {
+   "name": "Bark of the Scale",
+   "inv": 12,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "hp5": 15
+   },
+   "from": "hotfix"
+  },
+  "278477": {
+   "name": "Sorlandris, Branch of a Thousand Shapes",
+   "inv": 17,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 10,
+   "speed": 2700,
+   "dmg": [
+    132,
+    199
+   ],
+   "bind": "pickup",
+   "stats": {
+    "agi": 24,
+    "dps": 61.29629629629629,
+    "int": 15,
+    "sta": 18,
+    "str": 15
+   },
+   "from": "hotfix"
+  },
+  "278480": {
+   "name": "Foreststalker Treads",
+   "inv": 8,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "agi": 18,
+    "armor": 136,
+    "critRating": 14,
+    "sta": 20
+   },
+   "from": "hotfix"
+  },
+  "278481": {
+   "name": "Final Bloom Spaulders",
+   "inv": 3,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 312,
+    "heal": 53,
+    "mp5": 4,
+    "sp": 18,
+    "sta": 19
+   },
+   "from": "hotfix"
+  },
+  "278487": {
+   "name": "Wild God's Favor",
+   "inv": 12,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {},
+   "from": "hotfix",
+   "unique_group": 721
+  },
+  "278496": {
+   "name": "Starbreaker Gauntlets",
+   "inv": 10,
+   "ilvl": 75,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 298,
+    "critRating": 14,
+    "spNature": 19,
+    "sta": 19,
+    "str": 23
+   },
+   "from": "hotfix"
+  },
+  "278500": {
+   "name": "Convergence Plate",
+   "inv": 5,
+   "ilvl": 75,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "agi": 12,
+    "armor": 846,
+    "int": 16,
+    "spHoly": 24,
+    "sta": 23,
+    "str": 26
+   },
+   "from": "hotfix"
+  },
+  "278503": {
+   "name": "Boots of Hidden Tracks",
+   "inv": 8,
+   "ilvl": 75,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "agi": 20,
+    "armor": 153,
+    "sta": 26
+   },
+   "from": "hotfix"
+  },
+  "278504": {
+   "name": "Gharalis' Nightmare",
+   "inv": 2,
+   "ilvl": 75,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {},
+   "from": "hotfix"
+  },
+  "278505": {
+   "name": "Shackles of Lost Sisters",
+   "inv": 9,
+   "ilvl": 75,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 50,
+    "heal": 42,
+    "sp": 14,
+    "spi": 13,
+    "sta": 15
+   },
+   "from": "hotfix"
+  },
+  "278506": {
+   "name": "Ring of Root and Star",
+   "inv": 11,
+   "ilvl": 75,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "agi": 7,
+    "defense": 4,
+    "sta": 15,
+    "str": 11
+   },
+   "from": "hotfix"
+  },
+  "278508": {
+   "name": "Last Seer's Handwraps",
+   "inv": 10,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 63,
+    "heal": 33,
+    "int": 21,
+    "sp": 11,
+    "spi": 10,
+    "sta": 15
+   },
+   "from": "hotfix"
+  },
+  "278509": {
+   "name": "Vest of the Lightless Sky",
+   "inv": 5,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "agi": 18,
+    "armor": 197,
+    "critRating": 14,
+    "sta": 23,
+    "str": 23
+   },
+   "from": "hotfix"
+  },
+  "278510": {
+   "name": "Thunderwake Handguards",
+   "inv": 10,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 260,
+    "heal": 20,
+    "hitRating": 10,
+    "int": 14,
+    "sp": 20,
+    "sta": 18
+   },
+   "from": "hotfix"
+  },
+  "278511": {
+   "name": "Kaldorei Resistance Leggings",
+   "inv": 7,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "agi": 12,
+    "armor": 364,
+    "int": 16,
+    "sta": 24,
+    "str": 23
+   },
+   "from": "hotfix"
+  },
+  "278513": {
+   "name": "Belt of Fallen Kingdoms",
+   "inv": 6,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 415,
+    "defense": 7,
+    "parryRating": 15,
+    "sta": 21,
+    "str": 14
+   },
+   "from": "hotfix"
+  },
+  "278514": {
+   "name": "Shroud of Bygone Thrones",
+   "inv": 16,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "agi": 11,
+    "armor": 50,
+    "int": 11,
+    "sta": 12,
+    "str": 11
+   },
+   "from": "hotfix"
+  },
+  "278519": {
+   "name": "Votive Ring",
+   "inv": 11,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "heal": 33,
+    "int": 10,
+    "sp": 11,
+    "spi": 11,
+    "sta": 10
+   },
+   "from": "hotfix"
+  },
+  "278520": {
+   "name": "Moonscribe Trousers",
+   "inv": 7,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 88,
+    "heal": 26,
+    "int": 31,
+    "sp": 26,
+    "spi": 10,
+    "sta": 17
+   },
+   "from": "hotfix"
+  },
+  "278522": {
+   "name": "Footpads of the Sisterhood",
+   "inv": 8,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 136,
+    "heal": 33,
+    "int": 11,
+    "sp": 11,
+    "spi": 21,
+    "sta": 15
+   },
+   "from": "hotfix"
+  },
+  "278524": {
+   "name": "Moon Guard Warhelm",
+   "inv": 1,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "ap": 58,
+    "armor": 338,
+    "critRating": 21,
+    "sta": 20
+   },
+   "from": "hotfix"
+  },
+  "278526": {
+   "name": "Pauldrons of Zin-Azshari",
+   "inv": 3,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 553,
+    "heal": 18,
+    "int": 13,
+    "sp": 18,
+    "sta": 13,
+    "str": 21
+   },
+   "from": "hotfix"
+  },
+  "278537": {
+   "name": "Great-Horn Gauntlets",
+   "inv": 10,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 461,
+    "hitRating": 10,
+    "sta": 21,
+    "str": 21
+   },
+   "from": "hotfix"
+  },
+  "278538": {
+   "name": "Oath of Elune",
+   "inv": 2,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "defense": 5,
+    "dodgeRating": 12,
+    "sta": 18,
+    "str": 8
+   },
+   "from": "hotfix"
+  },
+  "278539": {
+   "name": "Astral Veil",
+   "inv": 16,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 50,
+    "heal": 18,
+    "hitRating": 11,
+    "int": 10,
+    "sp": 18,
+    "sta": 10
+   },
+   "from": "hotfix"
+  },
+  "278540": {
+   "name": "Starlight Throwing Knives",
+   "inv": 25,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 16,
+   "speed": 1600,
+   "dmg": [
+    47,
+    89
+   ],
+   "bind": "pickup",
+   "stats": {
+    "defense": 4,
+    "dps": 42.5,
+    "str": 9
+   },
+   "from": "hotfix"
+  },
+  "278541": {
+   "name": "Vest of Unshackled Beasts",
+   "inv": 5,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 100,
+    "heal": 18,
+    "int": 25,
+    "sp": 18,
+    "spellPen": 5,
+    "sta": 23
+   },
+   "from": "hotfix"
+  },
+  "278542": {
+   "name": "Dreamsap Wristguards",
+   "inv": 9,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 86,
+    "heal": 12,
+    "hitRating": 10,
+    "int": 10,
+    "sp": 12,
+    "spi": 11,
+    "sta": 7
+   },
+   "from": "hotfix"
+  },
+  "278544": {
+   "name": "Wildfang Chainmail",
+   "inv": 5,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "agi": 23,
+    "armor": 416,
+    "hitRating": 10,
+    "int": 22,
+    "sta": 20
+   },
+   "from": "hotfix"
+  },
+  "278545": {
+   "name": "Dawnbloom Bracers",
+   "inv": 9,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 323,
+    "heal": 18,
+    "int": 16,
+    "sp": 6,
+    "sta": 12
+   },
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 18,
+    "sp": 6
+   }
+  },
+  "278546": {
+   "name": "Shockseed Amulet",
+   "inv": 2,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "critRating": 14,
+    "int": 10,
+    "spellPen": 3,
+    "sta": 13
+   },
+   "from": "hotfix"
+  },
+  "278547": {
+   "name": "Nighthunt Signet",
+   "inv": 11,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "agi": 9,
+    "heal": 6,
+    "int": 12,
+    "sp": 6,
+    "spellPen": 2,
+    "sta": 10,
+    "str": 9
+   },
+   "from": "hotfix"
+  },
+  "278548": {
+   "name": "Sash of the Broodmother",
+   "inv": 6,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 56,
+    "heal": 42,
+    "sp": 14,
+    "spi": 15,
+    "sta": 16
+   },
+   "from": "hotfix"
+  },
+  "278555": {
+   "name": "Deepscar Knucklebreaker",
+   "inv": 13,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 4,
+   "speed": 2700,
+   "dmg": [
+    89,
+    166
+   ],
+   "bind": "pickup",
+   "stats": {
+    "ap": 18,
+    "critRating": 7,
+    "dps": 47.22222222222222,
+    "sta": 13
+   },
+   "from": "hotfix"
+  },
   "278567": {
    "name": "Stromgarde Hood",
    "inv": 1,
@@ -295142,6 +298210,744 @@
     "armor": 39,
     "int": 10,
     "spHoly": 15,
+    "sta": 10
+   },
+   "from": "hotfix"
+  },
+  "278607": {
+   "name": "Auroral Epaulets",
+   "inv": 3,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 148,
+    "heal": 26,
+    "hitRating": 10,
+    "int": 21,
+    "sp": 26
+   },
+   "from": "hotfix"
+  },
+  "278611": {
+   "name": "Legguards of Bitter Cold",
+   "inv": 7,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 364,
+    "critRating": 14,
+    "int": 17,
+    "sta": 18,
+    "str": 26
+   },
+   "from": "hotfix"
+  },
+  "278614": {
+   "name": "Strataspike",
+   "inv": 17,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 6,
+   "speed": 3600,
+   "dmg": [
+    177,
+    266
+   ],
+   "bind": "pickup",
+   "stats": {
+    "agi": 24,
+    "critRating": 14,
+    "dps": 61.52777777777778,
+    "int": 23,
+    "sta": 16
+   },
+   "from": "hotfix"
+  },
+  "278615": {
+   "name": "Crown of the Hollow Queen",
+   "inv": 1,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 81,
+    "heal": 29,
+    "int": 18,
+    "sp": 29,
+    "spellPen": 3,
+    "sta": 23
+   },
+   "from": "hotfix"
+  },
+  "278616": {
+   "name": "Winterhide Cinch",
+   "inv": 6,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "agi": 13,
+    "armor": 111,
+    "expertise": 9,
+    "int": 13,
+    "sta": 14,
+    "str": 14
+   },
+   "from": "hotfix"
+  },
+  "278657": {
+   "name": "Deepwell Armguards",
+   "inv": 9,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 323,
+    "heal": 26,
+    "int": 10,
+    "mp5": 4,
+    "sp": 9,
+    "sta": 13
+   },
+   "from": "hotfix"
+  },
+  "278658": {
+   "name": "Crystalline Rampart",
+   "inv": 14,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 6,
+   "bind": "pickup",
+   "stats": {
+    "armor": 2468,
+    "heal": 18,
+    "hitRating": 5,
+    "int": 11,
+    "sp": 18,
+    "sta": 14,
+    "blockValue": 44
+   },
+   "from": "hotfix"
+  },
+  "278661": {
+   "name": "Hexcalibur",
+   "inv": 17,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 8,
+   "speed": 3200,
+   "dmg": [
+    157,
+    236
+   ],
+   "bind": "pickup",
+   "stats": {
+    "dps": 61.40625,
+    "int": 19,
+    "sta": 19,
+    "str": 27
+   },
+   "from": "hotfix"
+  },
+  "278662": {
+   "name": "Garb of Endless Gleam",
+   "inv": 20,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 100,
+    "critRating": 14,
+    "heal": 29,
+    "sp": 10,
+    "spi": 18,
+    "sta": 26
+   },
+   "from": "hotfix"
+  },
+  "278663": {
+   "name": "Cabochon-Stitched Leggings",
+   "inv": 7,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 173,
+    "critRating": 14,
+    "heal": 15,
+    "int": 24,
+    "sp": 15,
+    "sta": 23
+   },
+   "from": "hotfix"
+  },
+  "278664": {
+   "name": "Gallowsbough",
+   "inv": 17,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 10,
+   "speed": 3300,
+   "dmg": [
+    120,
+    181
+   ],
+   "bind": "pickup",
+   "stats": {
+    "dps": 45.60606060606061,
+    "heal": 176,
+    "int": 31,
+    "sp": 58,
+    "spi": 21,
+    "sta": 22
+   },
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 176,
+    "sp": 58
+   },
+   "table_dps": 61.515151515151516
+  },
+  "278666": {
+   "name": "Crystalstring Hornbow",
+   "inv": 15,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 2,
+   "speed": 2700,
+   "dmg": [
+    69,
+    130
+   ],
+   "bind": "pickup",
+   "stats": {
+    "ap": 14,
+    "dps": 36.85185185185185,
+    "hitRating": 10,
+    "sta": 6
+   },
+   "from": "hotfix"
+  },
+  "278667": {
+   "name": "Sorrow's Reflection",
+   "inv": 26,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 19,
+   "speed": 1800,
+   "dmg": [
+    96,
+    180
+   ],
+   "bind": "pickup",
+   "stats": {
+    "critRating": 7,
+    "dps": 76.66666666666667,
+    "heal": 22,
+    "sp": 7,
+    "sta": 4
+   },
+   "from": "hotfix"
+  },
+  "278668": {
+   "name": "The Tangleclaw",
+   "inv": 21,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 13,
+   "speed": 2400,
+   "dmg": [
+    53,
+    98
+   ],
+   "bind": "pickup",
+   "stats": {
+    "dps": 31.458333333333336,
+    "heal": 94,
+    "int": 8,
+    "sp": 94,
+    "spellPen": 3,
+    "sta": 10
+   },
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 94,
+    "sp": 94
+   },
+   "table_dps": 47.29166666666667
+  },
+  "278669": {
+   "name": "Blackmaw Chopper",
+   "inv": 17,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 1,
+   "speed": 3200,
+   "dmg": [
+    157,
+    236
+   ],
+   "bind": "pickup",
+   "stats": {
+    "agi": 31,
+    "dps": 61.40625,
+    "hitRating": 14,
+    "int": 14,
+    "sta": 22
+   },
+   "from": "hotfix"
+  },
+  "278914": {
+   "name": "Crystalheart Skullcap",
+   "inv": 1,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 338,
+    "heal": 55,
+    "int": 24,
+    "sp": 18,
+    "spi": 23
+   },
+   "from": "hotfix"
+  },
+  "278918": {
+   "name": "Gemcutter's Grips",
+   "inv": 10,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 260,
+    "critRating": 14,
+    "sta": 14,
+    "str": 21
+   },
+   "from": "hotfix"
+  },
+  "278919": {
+   "name": "Pulsewalker Boots",
+   "inv": 8,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "agi": 24,
+    "armor": 286,
+    "critRating": 14,
+    "sta": 16
+   },
+   "from": "hotfix"
+  },
+  "278920": {
+   "name": "Talusguard Legplates",
+   "inv": 7,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 726,
+    "defense": 9,
+    "sta": 27,
+    "str": 25
+   },
+   "from": "hotfix"
+  },
+  "278921": {
+   "name": "Ring of Violet Diamonds",
+   "inv": 11,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "expertise": 10,
+    "heal": 19,
+    "sp": 19,
+    "str": 16
+   },
+   "from": "hotfix"
+  },
+  "278928": {
+   "name": "Manaflow Bracers",
+   "inv": 9,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 44,
+    "int": 9,
+    "mp5": 5,
+    "spFrost": 17,
+    "sta": 11
+   },
+   "from": "hotfix"
+  },
+  "278930": {
+   "name": "Stillwater Striders",
+   "inv": 8,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "agi": 24,
+    "armor": 136,
+    "sta": 16
+   },
+   "from": "hotfix"
+  },
+  "278931": {
+   "name": "Breastplate of the Drowned Moon",
+   "inv": 5,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 416,
+    "critRating": 7,
+    "heal": 27,
+    "int": 23,
+    "sp": 27,
+    "sta": 23
+   },
+   "from": "hotfix"
+  },
+  "278932": {
+   "name": "Undertow Legplates",
+   "inv": 7,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 646,
+    "critRating": 21,
+    "int": 12,
+    "spHoly": 26,
+    "str": 27
+   },
+   "from": "hotfix"
+  },
+  "278933": {
+   "name": "Riptide Pendant",
+   "inv": 2,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "critRating": 14,
+    "sta": 10,
+    "str": 13
+   },
+   "from": "hotfix"
+  },
+  "278935": {
+   "name": "Scarletfang Vest",
+   "inv": 5,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "agi": 33,
+    "armor": 197,
+    "hitRating": 20,
+    "spellPen": 6
+   },
+   "from": "hotfix"
+  },
+  "278936": {
+   "name": "Mask of the Dreadmother",
+   "inv": 1,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "agi": 14,
+    "armor": 160,
+    "defense": 10,
+    "sta": 27,
+    "str": 19
+   },
+   "from": "hotfix"
+  },
+  "278938": {
+   "name": "Venomclasp Gauntlets",
+   "inv": 10,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 461,
+    "critRating": 14,
+    "heal": 31,
+    "sp": 10,
+    "sta": 18
+   },
+   "from": "hotfix"
+  },
+  "278939": {
+   "name": "The Hanging Thread",
+   "inv": 12,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "ap": 30
+   },
+   "from": "hotfix"
+  },
+  "278942": {
+   "name": "Gravesilk Mantle",
+   "inv": 3,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 312,
+    "heal": 33,
+    "int": 15,
+    "mp5": 4,
+    "sp": 11,
+    "sta": 20
+   },
+   "from": "hotfix"
+  },
+  "278947": {
+   "name": "Hands of the Ancestors",
+   "inv": 10,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 123,
+    "heal": 53,
+    "int": 16,
+    "sp": 18,
+    "spi": 16
+   },
+   "from": "hotfix"
+  },
+  "278959": {
+   "name": "Skyhowl Spaulder",
+   "inv": 3,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 312,
+    "heal": 28,
+    "int": 16,
+    "sp": 28,
+    "spellPen": 5
+   },
+   "from": "hotfix"
+  },
+  "278960": {
+   "name": "Crown of the Blackmaw",
+   "inv": 1,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 599,
+    "critRating": 14,
+    "parryRating": 15,
+    "sta": 23,
+    "str": 21
+   },
+   "from": "hotfix"
+  },
+  "278961": {
+   "name": "Earthshaker Sabatons",
+   "inv": 8,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 507,
+    "expertise": 10,
+    "sta": 19,
+    "str": 18
+   },
+   "from": "hotfix"
+  },
+  "278962": {
+   "name": "Omenfur Pelt",
+   "inv": 16,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "agi": 18,
+    "armor": 50,
+    "hitRating": 5,
+    "sta": 16
+   },
+   "from": "hotfix"
+  },
+  "278963": {
+   "name": "Totem of Elders",
+   "inv": 28,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 9,
+   "bind": "pickup",
+   "stats": {},
+   "from": "hotfix"
+  },
+  "278991": {
+   "name": "Ancient Verdict",
+   "inv": 17,
+   "ilvl": 62,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 5,
+   "speed": 3400,
+   "dmg": [
+    159,
+    239
+   ],
+   "bind": "equip",
+   "stats": {
+    "defense": 7,
+    "dps": 58.529411764705884,
+    "sta": 30,
+    "str": 20
+   },
+   "from": "hotfix"
+  },
+  "278992": {
+   "name": "Barrow Bastion",
+   "inv": 14,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 6,
+   "bind": "pickup",
+   "stats": {
+    "armor": 2468,
+    "defense": 6,
+    "dodgeRating": 12,
+    "sta": 15,
+    "blockValue": 44
+   },
+   "from": "hotfix"
+  },
+  "279047": {
+   "name": "Black Court Bindings",
+   "inv": 9,
+   "ilvl": 75,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 50,
+    "hitRating": 10,
+    "spFire": 33,
     "sta": 10
    },
    "from": "hotfix"
@@ -295892,6 +299698,226 @@
    },
    "from": "hotfix"
   },
+  "279484": {
+   "name": "Shawl of the Seventh Vision",
+   "inv": 1,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 81,
+    "hitRating": 10,
+    "spShadow": 37,
+    "spi": 15,
+    "sta": 26
+   },
+   "from": "hotfix"
+  },
+  "279485": {
+   "name": "Gloves of Unbound Thought",
+   "inv": 10,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 123,
+    "critRating": 7,
+    "heal": 12,
+    "int": 26,
+    "sp": 12,
+    "sta": 14
+   },
+   "from": "hotfix"
+  },
+  "279486": {
+   "name": "Dynastic Breastplate",
+   "inv": 5,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 738,
+    "critRating": 21,
+    "sta": 27,
+    "str": 24
+   },
+   "from": "hotfix"
+  },
+  "279487": {
+   "name": "Shoulders of the First Priestess",
+   "inv": 3,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 75,
+    "heal": 35,
+    "sp": 12,
+    "spi": 24,
+    "sta": 16
+   },
+   "from": "hotfix"
+  },
+  "279488": {
+   "name": "Nightsaber Leggings",
+   "inv": 7,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "agi": 27,
+    "armor": 173,
+    "hitRating": 10,
+    "sta": 28
+   },
+   "from": "hotfix"
+  },
+  "279489": {
+   "name": "Starcaller Cord",
+   "inv": 6,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 234,
+    "heal": 18,
+    "int": 20,
+    "sp": 18,
+    "spellPen": 3,
+    "sta": 17
+   },
+   "from": "hotfix"
+  },
+  "279491": {
+   "name": "Stagspeaker Sash",
+   "inv": 6,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 56,
+    "heal": 29,
+    "int": 12,
+    "sp": 10,
+    "spi": 21,
+    "sta": 15
+   },
+   "from": "hotfix"
+  },
+  "279492": {
+   "name": "Boots of Gentle Rain",
+   "inv": 8,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 286,
+    "heal": 33,
+    "int": 16,
+    "mp5": 6,
+    "sp": 11,
+    "sta": 15
+   },
+   "from": "hotfix"
+  },
+  "279493": {
+   "name": "Chillhowl's Dominion",
+   "inv": 10,
+   "ilvl": 75,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 529,
+    "defense": 6,
+    "sta": 12,
+    "str": 24
+   },
+   "from": "hotfix"
+  },
+  "279494": {
+   "name": "Vambraces of Echoing Stone",
+   "inv": 9,
+   "ilvl": 75,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 208,
+    "critRating": 14,
+    "heal": 16,
+    "int": 12,
+    "sp": 16,
+    "sta": 11
+   },
+   "from": "hotfix"
+  },
+  "279496": {
+   "name": "Broodweaver's Sabatons",
+   "inv": 8,
+   "ilvl": 75,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 581,
+    "heal": 66,
+    "int": 14,
+    "sp": 22,
+    "sta": 15
+   },
+   "from": "hotfix"
+  },
+  "279497": {
+   "name": "Warbelt of the Wildlord",
+   "inv": 6,
+   "ilvl": 75,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "agi": 12,
+    "armor": 268,
+    "heal": 9,
+    "int": 8,
+    "sp": 9,
+    "sta": 18,
+    "str": 26
+   },
+   "from": "hotfix"
+  },
   "279505": {
    "name": "Jagged Orcish Sword",
    "inv": 21,
@@ -295927,6 +299953,159 @@
    "stats": {
     "dps": 10.0
    }
+  },
+  "279511": {
+   "name": "Rootsilk Cuffs",
+   "inv": 9,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 154,
+    "heal": 22,
+    "int": 12,
+    "sp": 7,
+    "sta": 13
+   },
+   "from": "hotfix"
+  },
+  "279512": {
+   "name": "Ring of Feral Hunger",
+   "inv": 11,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "heal": 13,
+    "int": 10,
+    "sp": 13,
+    "sta": 12,
+    "str": 13
+   },
+   "from": "hotfix"
+  },
+  "279513": {
+   "name": "Dream's Divide",
+   "inv": 21,
+   "ilvl": 62,
+   "req": 57,
+   "quality": 4,
+   "class": 2,
+   "subclass": 15,
+   "speed": 1800,
+   "dmg": [
+    37,
+    70
+   ],
+   "bind": "equip",
+   "stats": {
+    "dps": 29.72222222222222,
+    "heal": 90,
+    "hitRating": 10,
+    "int": 7,
+    "sp": 90,
+    "sta": 11
+   },
+   "from": "hotfix",
+   "spell_power": {
+    "heal": 90,
+    "sp": 90
+   },
+   "table_dps": 44.72222222222222
+  },
+  "279514": {
+   "name": "Springtide Sash",
+   "inv": 6,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "bind": "pickup",
+   "stats": {
+    "armor": 111,
+    "heal": 24,
+    "int": 24,
+    "mp5": 4,
+    "sp": 8,
+    "sta": 16
+   },
+   "from": "hotfix"
+  },
+  "279515": {
+   "name": "Howling Peak Helm",
+   "inv": 1,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "agi": 27,
+    "armor": 338,
+    "int": 21,
+    "sta": 19
+   },
+   "from": "hotfix"
+  },
+  "279516": {
+   "name": "Overgrowth Leggings",
+   "inv": 7,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "armor": 364,
+    "heal": 27,
+    "hitRating": 10,
+    "int": 21,
+    "sp": 27,
+    "sta": 24
+   },
+   "from": "hotfix"
+  },
+  "279517": {
+   "name": "Frost Giant Belt",
+   "inv": 6,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "bind": "pickup",
+   "stats": {
+    "armor": 415,
+    "sta": 10,
+    "str": 24
+   },
+   "from": "hotfix"
+  },
+  "279518": {
+   "name": "Nordrassil's Ward",
+   "inv": 11,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "armor": 80,
+    "defense": 8,
+    "sta": 18,
+    "str": 8
+   },
+   "from": "hotfix"
   },
   "279824": {
    "name": "Kor'kron Battle Gauntlets",
@@ -298327,6 +302506,63 @@
    },
    "from": "hotfix"
   },
+  "280206": {
+   "name": "Abysswalker Greathammer",
+   "inv": 17,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 2,
+   "subclass": 5,
+   "speed": 3600,
+   "dmg": [
+    177,
+    266
+   ],
+   "bind": "pickup",
+   "stats": {
+    "dps": 61.52777777777778,
+    "sta": 24,
+    "str": 26
+   },
+   "from": "hotfix"
+  },
+  "280210": {
+   "name": "Ritualforged Breastplate",
+   "inv": 5,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "bind": "pickup",
+   "stats": {
+    "agi": 19,
+    "armor": 416,
+    "heal": 22,
+    "sp": 22,
+    "sta": 20,
+    "str": 20
+   },
+   "from": "hotfix"
+  },
+  "280213": {
+   "name": "Darkened Apotheosis Signet",
+   "inv": 11,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {
+    "heal": 37,
+    "int": 8,
+    "sp": 12,
+    "sta": 9
+   },
+   "from": "hotfix"
+  },
   "280304": {
    "name": "Invisible Dagger",
    "inv": 13,
@@ -298538,6 +302774,27 @@
     "dps": 0.9375
    }
   },
+  "280450": {
+   "name": "Manaflare Robes",
+   "inv": 20,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "allow": 128,
+   "bind": "pickup",
+   "stats": {
+    "armor": 100,
+    "critRating": 14,
+    "heal": 20,
+    "hitRating": 11,
+    "int": 15,
+    "sp": 20,
+    "sta": 21
+   },
+   "from": "hotfix"
+  },
   "280505": {
    "name": "Old Leather Jacket",
    "inv": 5,
@@ -298687,6 +302944,164 @@
     "agi": 3,
     "ap": 6,
     "dps": 17.1875
+   },
+   "from": "hotfix"
+  },
+  "280879": {
+   "name": "Grimstitch Chestpiece",
+   "inv": 5,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 2,
+   "allow": 8,
+   "bind": "pickup",
+   "stats": {
+    "agi": 27,
+    "armor": 197,
+    "critRating": 14,
+    "hitRating": 15,
+    "sta": 20
+   },
+   "from": "hotfix"
+  },
+  "280883": {
+   "name": "Demonheart Robes",
+   "inv": 20,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "allow": 256,
+   "bind": "pickup",
+   "stats": {
+    "armor": 100,
+    "heal": 20,
+    "hitRating": 20,
+    "int": 16,
+    "sp": 20,
+    "sta": 21
+   },
+   "from": "hotfix"
+  },
+  "280887": {
+   "name": "Demonheart Skullcap",
+   "inv": 1,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "allow": 256,
+   "bind": "pickup",
+   "stats": {
+    "armor": 81,
+    "heal": 21,
+    "hitRating": 11,
+    "int": 17,
+    "sp": 21,
+    "spellPen": 4,
+    "sta": 20
+   },
+   "from": "hotfix"
+  },
+  "280896": {
+   "name": "Wildstalker's Breastplate",
+   "inv": 5,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "allow": 4,
+   "bind": "pickup",
+   "stats": {
+    "agi": 27,
+    "armor": 416,
+    "critRating": 14,
+    "int": 15,
+    "sta": 20
+   },
+   "from": "hotfix"
+  },
+  "280897": {
+   "name": "Wildstalker's Spaulders",
+   "inv": 3,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "allow": 4,
+   "bind": "pickup",
+   "stats": {
+    "agi": 24,
+    "armor": 312,
+    "critRating": 14,
+    "int": 8,
+    "sta": 11
+   },
+   "from": "hotfix"
+  },
+  "280904": {
+   "name": "Helm of Glory",
+   "inv": 1,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 4,
+   "allow": 1,
+   "bind": "pickup",
+   "stats": {
+    "armor": 599,
+    "critRating": 14,
+    "haste": 10,
+    "sta": 20,
+    "str": 29
+   },
+   "from": "hotfix"
+  },
+  "280924": {
+   "name": "Crown of Conviction",
+   "inv": 1,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 1,
+   "allow": 16,
+   "bind": "pickup",
+   "stats": {
+    "armor": 81,
+    "heal": 27,
+    "hitRating": 12,
+    "int": 17,
+    "sp": 27,
+    "sta": 20
+   },
+   "from": "hotfix"
+  },
+  "280963": {
+   "name": "Spiritcaller Headdress",
+   "inv": 1,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 3,
+   "allow": 64,
+   "bind": "pickup",
+   "stats": {
+    "armor": 338,
+    "heal": 23,
+    "hitRating": 10,
+    "int": 12,
+    "sp": 23,
+    "spellPen": 5,
+    "sta": 21
    },
    "from": "hotfix"
   },
@@ -302366,6 +306781,27 @@
    "stats": {
     "defense": 4,
     "sta": 10
+   },
+   "from": "hotfix"
+  },
+  "284042": {
+   "name": "Eluvi'tor",
+   "inv": 21,
+   "ilvl": 52,
+   "req": 55,
+   "quality": 4,
+   "class": 2,
+   "subclass": 7,
+   "speed": 1500,
+   "dmg": [
+    40,
+    75
+   ],
+   "unique": true,
+   "bind": "pickup",
+   "stats": {
+    "dps": 38.333333333333336,
+    "spi": 8
    },
    "from": "hotfix"
   },
@@ -308232,6 +312668,19 @@
     "str": 6
    },
    "from": "hotfix"
+  },
+  "291869": {
+   "name": "Wild God's Blessing",
+   "inv": 12,
+   "ilvl": 65,
+   "req": 60,
+   "quality": 4,
+   "class": 4,
+   "subclass": 0,
+   "bind": "pickup",
+   "stats": {},
+   "from": "hotfix",
+   "unique_group": 721
   }
  }
 }

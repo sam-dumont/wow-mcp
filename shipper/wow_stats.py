@@ -1513,20 +1513,49 @@ def recipes_of(acct: Path, char: str) -> list[dict]:
     Its characters are keyed "Default.<realm>.<Name>" (DataStore.lua)."""
     c = datastore_crafts(acct, char)
     profs = (c or {}).get("Professions") or {}
+    learned = journal_recipes(acct, char)
     out = []
     for p in (profs.values() if isinstance(profs, dict) else profs):
         if not isinstance(p, dict) or not isinstance(p.get("Name"), str):
             continue
-        known, seen = set(), 0
+        known, seen, listed = set(), 0, set()
         for cat in (p.get("Crafts") or {}).values():
             for v in (cat.values() if isinstance(cat, dict) else cat if isinstance(cat, list) else []):
                 if isinstance(v, int) and v > 0:
                     seen += 1
+                    listed.add(v >> 7)
                     if v >> 2 & 1:
                         known.add(v >> 7)
+        # DataStore rescans a profession only when its window opens (TRADE_SKILL_SHOW): a pattern learned
+        # since stays "unlearned" there until then (2026-12-10: three patterns learned at 11:13, still
+        # unlearned at 11:14). ForeverDB_Helper's journal logs each learned recipe as it happens; a spell
+        # this profession's list holds is learned.
+        known |= learned & listed
         if seen:
             out.append({"profession": p["Name"], "known": sorted(known), "seen": seen})
     return sorted(out, key=lambda r: r["profession"])
+
+
+def journal_recipes(acct: Path, char: str) -> set[int]:
+    """The recipe spells ForeverDB_Helper's journal saw the character learn
+    (journal["<first name>-<realm>"].entries, `k = "recipe"`, `spell`): its
+    Journal.lua logs one on each recipe learned, whether or not a profession
+    window opens. Every journal of the character's first name is read, as the
+    gold ledger reads them (one character can hold a second, realm-less key,
+    seen 2026-12-10). Empty without the addon or with a layout this reader
+    doesn't know."""
+    first = char.split("-")[0]
+    for db in read_sv_versions(acct / "SavedVariables" / "ForeverDB_Helper.lua")[:1]:
+        db = db.get("ForeverDBHelperDB")
+        lay, _ = foreverdb_layout(db) if isinstance(db, dict) else (None, None)
+        if not lay:
+            return set()
+        books = [b for k, b in db[lay["journal"]].items()
+                 if isinstance(b, dict) and char_of(str(k).split("-")[0]) == first]
+        return {int(r["spell"]) for b in books for r in _lua_list(b.get(lay["entries"]))
+                if isinstance(r, dict) and r.get(lay["kind"]) == "recipe" and isinstance(r.get("spell"), int)
+                and not isinstance(r.get("spell"), bool) and r["spell"] > 0}
+    return set()
 
 
 # ---------------------------------------------------------------------------

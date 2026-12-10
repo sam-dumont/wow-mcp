@@ -15,7 +15,11 @@ change is accepted. It cannot establish when an upstream last changed.
 - `client_build`: the Forever client build each set of client tables was
   read at (`zones`: zones, dungeons and factions; `spells`: spells, trainers
   and talents; `items`: the item table, rebuilt by hand with a client's
-  hotfix cache; `crafting`: recipes, patterns and bindings);
+  hotfix cache; `crafting`: recipes, patterns and bindings, with the hotfix
+  cache's reagents); `client_build_mixed`: said in words when those builds
+  or the watched one differ, never left for the reader to spot
+  (tests/test_client_builds.py fails on it; 2026-12-10, items and crafting
+  at 71139 beside 71346);
 - `wowsims`: the exporter and sim revisions in the bundled talent order;
 - `checked_addons`: the client addon releases the watch last accepted;
 - `checked`: the day the refresh job last landed a watch change.
@@ -116,6 +120,13 @@ def build(data: Path) -> dict:
         out["checked"] = watch["checked"]
     if _get(watch, "client_build", "known"):
         out["watched_client_build"] = watch["client_build"]["known"]
+    if builds and len(set(builds.values()) | {out.get("watched_client_build") or next(iter(builds.values()))}) > 1:
+        want = out.get("watched_client_build")
+        behind = sorted(k for k, v in builds.items() if want and v != want)
+        out["client_build_mixed"] = (
+            "client tables at different builds: " + ", ".join(f"{k} {v}" for k, v in builds.items())
+            + (f"; the watch took {want}: " + ", ".join(behind) + " predate it, so their data may miss the "
+               "changes since" if want and behind else ""))
     if _get(cref, "client", "hotfix", "push"):
         out["spell_hotfix_push"] = cref["client"]["hotfix"]["push"]
     weeks = {}

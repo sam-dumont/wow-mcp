@@ -11,6 +11,9 @@ TAILORING, ENCHANTING = 197, 333
 # (90 Favor, Honored, 235), Radiant Staff (120 Favor, Friendly or Honored, 220).
 SHOULDERS, CUFFS, SANDALS, STAFF = 1257453, 1257459, 1257482, 1249061
 LINEN, WOOL, COPPER_TUBE = 2589, 2592, 4361
+# The empty Waylaid Crates (favor.json's crates): an item of their own, bought on the house or looted.
+CRATES = [c["item"] for c in favor.doc()["crates"]["items"]]
+CRATE_PRICES = {c: {"price_copper": 80, "listed": 50} for c in CRATES}
 
 
 def who(**kw) -> crafting.Who:
@@ -49,6 +52,21 @@ def test_a_pattern_above_the_skill_or_already_known_is_no_purchase():
     assert favorplan.plan(UPS[:1], w) is None
 
 
+def test_no_pattern_is_bought_for_a_slot_a_known_or_held_one_already_serves_as_well():
+    """2026-12-10: Gilded Waistcord and Gilded Sandals planned while Black Waistcord and Black Sandals were known.
+    A known recipe (or a pattern in the bags) that makes an upgrade at least as good keeps the slot out of the
+    plan; a bigger gain from a Favor pattern is still worth its Favor."""
+    black, gilded = up(254113, 8, 16.0, SANDALS), up(254111, 8, 15.0, 1257481)
+    p = favorplan.plan([black, gilded, UPS[0]], who(known={TAILORING: {SANDALS}, ENCHANTING: set()}))
+    assert [x["slot"] for x in p["picks"]] == ["Shoulder"]
+    pattern = next(int(i) for i, (sp, _r) in crafting.reference()["patterns"].items() if sp == SANDALS)
+    p = favorplan.plan([black, gilded, UPS[0]], who(held={"bags": {pattern: 1}, "bank": {}}, ids={pattern}))
+    assert [x["slot"] for x in p["picks"]] == ["Shoulder"]
+    better = up(254111, 8, 20.0, 1257481)
+    p = favorplan.plan([black, better], who(known={TAILORING: {SANDALS}, ENCHANTING: set()}))
+    assert [x["item_id"] for x in p["picks"]] == [254111]
+
+
 def test_main_hand_and_off_hand_are_one_setup():
     off = up(249453, 17, 30.0, STAFF, "Enchanting")
     p = favorplan.plan([UPS[3], {**off, "item_id": 1}], who())
@@ -56,13 +74,18 @@ def test_main_hand_and_off_hand_are_one_setup():
 
 
 def test_held_crates_fill_only_what_is_needed_then_the_house_within_its_listings():
-    held = {"bags": {WOOL: 1000}, "bank": {}}
-    p = favorplan.plan(UPS[:1], who(held=held, ids={WOOL}))
+    held = {"bags": {WOOL: 1000, **{c: 2 for c in CRATES}}, "bank": {}}
+    p = favorplan.plan(UPS[:1], who(held=held, ids={WOOL, *CRATES}))
     # 60 Favor: the first crate's 50 (Wool, held), then one Journeyman Textiles crate (10) of the many held.
     assert p["first_crate"]["fill"]["held"] and p["held_crates"][0]["count"] == 1
     assert p["routes"]["gold"]["copper"] == 0 and p["routes"]["free"]["gather_favor"] == 0
+    # The same Wool without the empty crates: each fill takes one bought at the house's price (80c here).
+    p = favorplan.plan(UPS[:1], who(held={"bags": {WOOL: 1000}, "bank": {}}, ids={WOOL}, prices=CRATE_PRICES))
+    # The first crate's 80c and the Journeyman Textiles crate's 80c.
+    assert p["first_crate"]["fill"]["copper"] == 80 and p["routes"]["gold"]["copper"] == 160
+    assert any("buy 1 empty crate, ~80c" in s for s in p["steps"])
     # No holdings, Linen listed for two crates only: the house's depth caps it, the vendor's tubes take the rest.
-    prices = {LINEN: {"price_copper": 10, "listed": 80}}
+    prices = {LINEN: {"price_copper": 10, "listed": 80}, **CRATE_PRICES}
     p = favorplan.plan(UPS[:1], who(prices=prices))
     linen = [f for f in p["routes"]["gold_only"]["fills"] if f["material_item"] == LINEN]
     assert sum(f["buy"] for f in linen) + (p["first_crate"]["fill"]["per_crate"]
@@ -74,7 +97,7 @@ def test_held_crates_fill_only_what_is_needed_then_the_house_within_its_listings
 def test_the_tool_brief_stays_within_its_budget():
     """The block next_moves, plan_session and professions carry: every pick and every route, under 5,000
     characters (the demo's is about 3,000)."""
-    b = favorplan.brief(favorplan.plan(UPS, who(prices={LINEN: {"price_copper": 10, "listed": 80}})))
+    b = favorplan.brief(favorplan.plan(UPS, who(prices={LINEN: {"price_copper": 10, "listed": 80}, **CRATE_PRICES})))
     assert len(json.dumps(b)) < 5000
     assert b["steps"] and b["gold_only"]["buy"] and b["free_route"]["why"]
 
@@ -140,8 +163,8 @@ def test_the_favor_held_comes_off_the_plan_and_the_model_names_the_crate_first()
     """The eval of 2026-12-09: 195 Merchant's Favor held (currency 3402) but the plan said "Favor held isn't
     recorded: counted from 0", and its model said reputation was "paid with Craftsman's Writs" while its first
     step gave the first crate's 2,000."""
-    none = favorplan.plan(UPS, who())
-    held = favorplan.plan(UPS, who(favor_held=195))
+    none = favorplan.plan(UPS, who(prices=CRATE_PRICES))
+    held = favorplan.plan(UPS, who(favor_held=195, prices=CRATE_PRICES))
     assert none["favor_held"] is None and "isn't recorded" in none["favor_held_why"]
     assert held["favor_held"] == 195 and held["favor_to_earn"] == held["favor_total"] - 195
     assert held["routes"]["gold_only"]["favor"] < none["routes"]["gold_only"]["favor"]
