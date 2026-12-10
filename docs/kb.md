@@ -595,6 +595,30 @@ Every one of these is retried from main on the next watch run, so fixing the
 cause on main (or upstream fixing it) is all a person does; nobody closes or
 merges the job's PR by hand.
 
+Since 2026-12-10 (#758) one kind's refusal never stops the others. In
+`tools/kb/versions.sh` each kind runs its exports, then:
+
+- `tools/kb/quarantine.py`: a research fact or note, or a balance rule,
+  whose subject the new data no longer resolves (forever-db 2026.12.1
+  removed Attunement to the Core, 7848, and the Classic copies of Lord
+  Valthalak's chain) moves whole, with its group, to
+  `data/kb/quarantine.json`. Nothing serves that file. A held row whose
+  subject resolves again goes back to its lane on the next run. One issue
+  ("KB rows held back") lists the held rows for a person to rewrite on the
+  replacing subject or drop; the PR text says what the run held or restored.
+- `tools/kb/gates.py --kind <kind>`: the data gates (paths, schema, the held
+  rows, instruction-shaped text, ForeverDB's shrink guards, the churn) on
+  that kind's change alone, before its commit. A refusal keeps the kind's
+  previous data pinned and puts its reason in the kind's issue; the other
+  kinds land.
+
+The exporters check the upstream shape before they write (a ForeverDB quest
+source has 6 or 10 fields, nothing else). A field the readers only fall
+back on may go: ForeverDB.net stopped shipping the quest giver's place on
+2026-12-10, and the gate says so in the PR instead of refusing
+(`tools/foreverdb_sources/export.py` FALLBACK). A held row's gate checks it
+was on main as it is (moved, never written there) and still doesn't resolve.
+
 The knowledge base has no size budget since #493: the byte caps were one
 day's sizes plus a margin, set by earlier agent work, with no reader's limit
 behind them. What keeps it small is the lifecycle below: superseded and

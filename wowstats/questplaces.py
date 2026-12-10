@@ -146,6 +146,27 @@ def _indexed() -> dict[str, tuple]:
     return idx
 
 
+_npcs: dict | None = None
+
+
+def npc_place(npc) -> tuple | None:
+    """(UiMap, x, y) where an NPC that gives or takes a quest stands (its first spawn), None when no quest
+    places it. The route reference's places come from the forever-db Polestar's addon bundles; this file
+    follows forever-db's own release, so a turn-in NPC it added is placed here first (2026-12-10: forever-db
+    2026.12.1 gave the Merchant's Favor writs 36 more turn-ins, Gibbert among them)."""
+    global _npcs
+    if _npcs is None:
+        idx: dict = {}
+        for q in (data().get("quests") or {}).values():
+            for k, i, place in [*(q.get("g") or []), *(q.get("e") or [])]:
+                pts = (place or {}).get("p") if k == "n" and isinstance(place, dict) else None
+                if pts and str(i) not in idx:
+                    idx[str(i)] = tuple(pts[0])
+        with _lock:
+            _npcs = idx
+    return _npcs.get(str(npc))
+
+
 def world_points(qid) -> tuple:
     return (_indexed().get(str(qid)) or ((), frozenset()))[0]
 

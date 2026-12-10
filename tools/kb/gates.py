@@ -101,6 +101,7 @@ CHURN_SHARE = 0.10
 CHURN_FLOOR = 5  # a small lane may always lose this many
 TEXT_KEYS = ("statements", "contradictions", "builds", "records", "facts", "notes")
 FDB = "data/foreverdb/item-sources.json"
+QUARANTINE = "data/kb/quarantine.json"
 FDB_PICKS = ROOT / "tests" / "data" / "foreverdb-picks.json"
 FDB_LOST_SHARE = 0.05
 FDB_SOURCES_DROP = 0.10
@@ -123,7 +124,8 @@ def base_files(base: str) -> dict[str, dict]:
                                                                                    "data/kb/endgame.json",
                                                                                    "data/kb/balance.json",
                                                                                    "data/kb/balance-history.json",
-                                                                                   "data/kb/research-history.json")):
+                                                                                   "data/kb/research-history.json",
+                                                                                   QUARANTINE)):
             text = git_show(base, rel)
             if text is not None:
                 out[rel[len("data/kb/"):]] = json.loads(text)
@@ -134,7 +136,7 @@ def head_files(kb_dir: Path = KB) -> dict[str, dict]:
     out = {f"research/{p.name}": json.loads(p.read_text(encoding="utf-8"))
            for p in sorted((kb_dir / "research").glob("*.json"))}
     for name in ("rules.json", "news.json", "endgame.json", "balance.json", "balance-history.json",
-                 "research-history.json"):
+                 "research-history.json", "quarantine.json"):
         if (kb_dir / name).exists():
             out[name] = json.loads((kb_dir / name).read_text(encoding="utf-8"))
     return out
@@ -145,6 +147,11 @@ def records(files: dict[str, dict]):
     contradictions, builds, a class's paths, and digest lines."""
     for name, doc in files.items():
         if not isinstance(doc, dict):
+            continue
+        if name == "quarantine.json":  # a held row is still its lane's: known on base, never new text
+            for e in doc.get("rows") or []:
+                if isinstance(e, dict) and isinstance(e.get("row"), dict):
+                    yield str(e.get("file")), str(e.get("key")), e["row"]
             continue
         for key in TEXT_KEYS:
             for r in doc.get(key) or []:
@@ -174,8 +181,33 @@ def text_of(r: dict) -> str:
 def schema_gate(files: dict[str, dict], allow: dict) -> list[str]:
     out = []
     for name, doc in sorted(files.items()):
+        if name == "quarantine.json":  # quarantine_gate
+            continue
         out += [f"schema: `{name}`: {e}" for e in kbschema.check_file(doc, allow, strict_type=name != "rules.json")]
     return out
+
+
+def quarantine_gate(base: dict[str, dict], head: dict[str, dict]) -> tuple[list[str], int]:
+    """data/kb/quarantine.json (tools/kb/quarantine.py): a held row was on base as it is (moved there, never
+    written there: it goes back to its lane unchecked once it resolves), and its subject still doesn't resolve
+    (else it belongs back in its lane). (refusals, rows held)."""
+    import quarantine  # tools/kb, beside this file
+
+    was = {(name, key, json.dumps(r, sort_keys=True)) for name, key, r in records(base)}
+    rows = (head.get("quarantine.json") or {}).get("rows") or []
+    out = []
+    for e in rows:
+        if not isinstance(e, dict) or not isinstance(e.get("row"), dict) or e.get("key") not in quarantine.KEYS:
+            out.append("quarantine: an entry that isn't {file, key, row}")
+            continue
+        rid = e["row"].get("id")
+        if (str(e.get("file")), e["key"], json.dumps(e["row"], sort_keys=True)) not in was:
+            out.append(f"quarantine: `{e.get('file')}` {rid}: not a row of main as it is (only tools/kb/quarantine.py "
+                       "moves rows there)")
+        elif not quarantine.unresolved(str(e.get("file")), e["row"]):
+            out.append(f"quarantine: `{e.get('file')}` {rid}: its subject resolves again; run tools/kb/quarantine.py "
+                       "to put it back")
+    return out, len(rows)
 
 
 def licence_of(t: str, r: dict, sources: dict[str, str]) -> list[str]:
@@ -507,8 +539,25 @@ def fdb_emptied(was: dict, doc: dict) -> list[str]:
            for t in ("items", "npcs", "instances", "labels") if was.get(t) and not doc.get(t)]
     f0, f1 = filled(was), filled(doc)
     out += [f"foreverdb: {kind} sources with `{k}` went from {n} to 0"
-            for (kind, k), n in sorted(f0.items(), key=str) if not f1.get((kind, k))]
+            for (kind, k), n in sorted(f0.items(), key=str) if not f1.get((kind, k)) and (kind, k) not in fallback()]
     return out
+
+
+def fallback() -> frozenset:
+    """(source kind, field) pairs the readers only fall back on (tools/foreverdb_sources/export.py FALLBACK):
+    upstream dropping one is said in the PR, not refused."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import watch
+
+    return frozenset(getattr(watch.foreverdb(), "FALLBACK", ()))
+
+
+def fdb_fields_gone(was: dict, doc: dict) -> list[str]:
+    """The fallback fields (fallback()) that were filled somewhere and now are nowhere, as "kind.field"."""
+    def has(d: dict, kind: str, k: str) -> bool:
+        return any(x.get("kind") == kind and x.get(k) not in (None, "", 0, [], {})
+                   for e in (d.get("items") or {}).values() for x in e.get("sources") or [])
+    return [f"{kind}.{k}" for kind, k in sorted(fallback()) if has(was, kind, k) and not has(doc, kind, k)]
 
 
 def foreverdb_gate(base_ref: str, root: Path = ROOT) -> tuple[list[str], dict]:
@@ -556,6 +605,9 @@ def foreverdb_gate(base_ref: str, root: Path = ROOT) -> tuple[list[str], dict]:
         if s1 < (1 - FDB_SOURCES_DROP) * s0:
             out.append(f"foreverdb: {s0 - s1} fewer sources (more than {FDB_SOURCES_DROP:.0%} of {s0})")
         out += fdb_emptied(was, doc)
+        gone_fields = fdb_fields_gone(was, doc)
+        if gone_fields:
+            counts["fields_gone"] = gone_fields
         had, _ = picks_covered(was)
         counts["picks_covered_before"] = had
         if n and (had - have) / n > FDB_COVERAGE_DROP:
@@ -611,6 +663,8 @@ def run(base_ref: str, sources_path: str | None, tests: bool, kb_dir: Path = KB,
     # First, so it heads the list: a file outside tools/kb/allowed.py is a person's call whatever else passes.
     refused = allowed.problems(base_ref) if kb_dir == KB else []
     refused += schema_gate(head, allow)
+    held, n_held = quarantine_gate(base, head)
+    refused += held
     lic, checked = licence_gate(base, head, sources)
     refused += lic
     refused += multi_source_gate(base, head, allow)
@@ -635,7 +689,40 @@ def run(base_ref: str, sources_path: str | None, tests: bool, kb_dir: Path = KB,
         refused += test_gate()
     return {"ok": not refused, "refused": refused,
             "counts": {"new_texts_checked": checked, "statements_removed": removed, "sources_read": len(sources),
-                       "tests": tests, "behaviour": seen, "foreverdb": fdb_counts}, "coverage": table}
+                       "tests": tests, "behaviour": seen, "foreverdb": fdb_counts, "held": n_held},
+            "coverage": table}
+
+
+def kind_run(base_ref: str, kb_dir: Path = KB) -> dict:
+    """The data gates on one kind of the watch's versions lane (tools/kb/versions.sh), before its commit:
+    the work tree against `base_ref`, the commit the kind starts from. The paths, the schema (after
+    tools/kb/quarantine.py held what stopped resolving), the held rows, instruction-shaped text, ForeverDB's
+    shrink guards and the churn. A refusal leaves that kind out (its previous data stays pinned) and the
+    rest of the update lands: one upstream release whose data a gate refuses never stops the others (#758,
+    2026-12-10). No model text is written in this lane: the licence, label and coverage gates are the PR's."""
+    today = datetime.now(UTC).date()
+    allow = kbschema.load_allow(kb_dir / "sources.json")
+    base, head = base_files(base_ref), head_files(kb_dir)
+    refused = allowed.problems(base_ref) if kb_dir == KB else []
+    refused += schema_gate(head, allow)
+    refused += quarantine_gate(base, head)[0]
+    refused += instructions_gate(head)
+    fdb, fdb_counts = foreverdb_gate(base_ref) if kb_dir == KB else ([], {})
+    refused += fdb
+    ch, removed = churn_gate(base, head, today)
+    refused += ch
+    return {"ok": not refused, "refused": refused, "counts": {"statements_removed": removed, "foreverdb": fdb_counts}}
+
+
+def note_why(path: str, kind: str, refused: list[str]) -> None:
+    """The kind's reason in the run's $WHY file (its issue says it; the rest of the run lands)."""
+    p = Path(path)
+    why = json.loads(p.read_text(encoding="utf-8")) if p.exists() and p.read_text(encoding="utf-8").strip() else {}
+    shown = "; ".join(refused[:5]) + (f"; and {len(refused) - 5} more" if len(refused) > 5 else "")
+    shrink = any(w in r for r in refused for w in ("went from", "lost", "fewer sources", "no source left"))
+    why.setdefault(kind, ("A shrink guard: " if shrink else "") + f"the gates refused the new data ({shown}). Its "
+                   "previous data stays pinned and the rest of the update lands.")
+    p.write_text(json.dumps(why, indent=1) + "\n", encoding="utf-8")
 
 
 def markdown(result: dict) -> str:
@@ -650,7 +737,9 @@ def markdown(result: dict) -> str:
     if f:
         head += (f" ForeverDB: {f['items']} items with a source, {f['picks_covered']} of its {f['picks']} picks"
                  + (f" (was {f['picks_covered_before']}), {f['items_lost']} items lost every source"
-                    if "picks_covered_before" in f else "") + ".")
+                    if "picks_covered_before" in f else "") + "."
+                 + (f" Fields ForeverDB no longer ships (readers fall back): {', '.join(f['fields_gone'])}."
+                    if f.get("fields_gone") else ""))
     cov = coverage.markdown(result.get("coverage") or {})
     cov = f"\n{cov}" if cov else ""
     if result["ok"]:
@@ -665,7 +754,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-tests", action="store_true", help="the KB gates only (the behaviour gate included)")
     ap.add_argument("--out", help="write the result here (JSON)")
     ap.add_argument("--markdown", help="write the result here (Markdown, for the PR and the issue)")
+    ap.add_argument("--kind", help="the data gates on one kind of the versions lane only (kind_run)")
+    ap.add_argument("--why", help="--kind: the run's reasons file; a refusal writes the kind's reason there")
     a = ap.parse_args(argv)
+    if a.kind:
+        result = kind_run(a.base)
+        print(json.dumps(result, indent=1))
+        if not result["ok"] and a.why:
+            note_why(a.why, a.kind, result["refused"])
+        return 0 if result["ok"] else 1
     result = run(a.base, a.sources, not a.no_tests)
     print(json.dumps(result, indent=1))
     if a.out:

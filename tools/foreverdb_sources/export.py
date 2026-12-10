@@ -82,6 +82,12 @@ LABELS = {"s": "seen in Forever", "c": "clue (unconfirmed)", "f": "Forever clien
 # (GetFactionInfo, wowstats.gear.STANDING_IDS) count from 1. Read as 1-based, every vendor
 # item came out one standing low (Talisman of Arathor at Neutral, Wowhead: Friendly).
 STANDINGS = {3: "Neutral", 4: "Friendly", 5: "Honored", 6: "Revered", 7: "Exalted"}
+# (source kind, field) pairs no reader needs: wowstats.gear zones a quest forever-db lacks by its giver's map
+# only as a last resort (forever.quest_zone). ForeverDB.net's 2026-12-10.98c919b9 build stopped shipping the
+# giver's place in GearSources.lua (a quest source went from 10 fields to 6, its format comments unchanged):
+# the refresh says so and lands the rest (tools/kb/gates.py fdb_emptied), where a needed field gone still
+# keeps the previous data.
+FALLBACK = (("quest", "giver"),)
 KINDS = ("quest", "vendor", "drop", "creature", "rare", "craft", "reputation", "pvp", "world", "object", "container")
 
 
@@ -234,9 +240,13 @@ def source_of(p: list[str], item: int, loot: dict) -> dict:
     """One ForeverDB source (GearFinder.lua GF.item's fields) in plain keys."""
     k = p[0]
     if k == "q":
+        # 6 fields since 2026-12-10.98c919b9, 10 with the giver's place before (FALLBACK): any other count is a
+        # format this export doesn't know.
+        if len(p) not in (6, 10):
+            raise Refused(f"item {item}: a quest source with {len(p)} fields, not 6 or 10")
         s = {"kind": "quest", "quest": int(p[1]), "name": p[2], "min_level": num(p[3]), "side": side(p[4]),
              "label": label(p[5])}
-        if len(p) >= 10 and num(p[6]):
+        if len(p) == 10 and num(p[6]):
             s["giver"] = {"map": int(p[6]), "x": num(p[7]), "y": num(p[8]), "label": label(p[9])}
         return s
     if k == "V":
