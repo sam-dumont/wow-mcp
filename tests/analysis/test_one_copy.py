@@ -218,8 +218,14 @@ def test_a_copy_is_kept_on_disk_and_read_back_after_a_restart(tmp_path, monkeypa
     from wowstats.analysis import TABLES, prep
 
     monkeypatch.setenv("ANALYSIS_STATE_DIR", str(tmp_path))
+    from wowstats import prebuilt
+
     rows = seed_rows(tmp_path)
     key = ("sqlite:x", None, "feed:wow-*", 0, prep.norm(CHAR))
+    copies.build(rows, CHAR, key).close()  # a request's build: writes nothing
+    assert not (tmp_path / "copies").exists()
+    stage = prebuilt.stages()
+    stage.__enter__()  # the builder's: kept
     first = copies.build(rows, CHAR, key)
     kept = list((tmp_path / "copies").iterdir())
     assert len(kept) == 1 and kept[0].suffix == ".duckdb"
@@ -243,3 +249,4 @@ def test_a_copy_is_kept_on_disk_and_read_back_after_a_restart(tmp_path, monkeypa
     assert ran == [1] and len(list((tmp_path / "copies").iterdir())) == 2
     copies.build(rows[:-1], CHAR, key).close()  # other events: built, and the older files gone
     assert ran == [1, 1] and len(list((tmp_path / "copies").iterdir())) == 1
+    stage.__exit__(None, None, None)

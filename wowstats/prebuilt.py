@@ -368,6 +368,13 @@ def timed(key: str):
             stack[-1] += took
 
 
+def building() -> bool:
+    """Inside a build (its thread): what only the builder writes to the
+    state folder (the kept analysis copies) is written; a request, a
+    read-only tool's, writes nothing (tests/mcp/test_annotations.py)."""
+    return getattr(_STAGE, "box", None) is not None
+
+
 @contextlib.contextmanager
 def stages():
     """Collects timed()'s seconds per kind inside, as a dict."""

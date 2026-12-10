@@ -75,3 +75,34 @@ def test_a_request_gets_the_copy_lock_before_waiting_builds():
     for t in [*waiting, req]:
         t.join(5)
     assert order[0] == "request" and len(order) == 6
+
+
+def test_a_stream_of_requests_never_holds_a_build_forever():
+    """A build waits for the requests running when it reached its turn, not
+    for the ones after: the evaluation's MCP calls back to back starved the
+    page build that their answers waited for."""
+    stop = threading.Event()
+
+    def stream():
+        while not stop.is_set():
+            with priority.interactive():
+                time.sleep(0.01)
+
+    callers = [threading.Thread(target=stream, daemon=True) for _ in range(4)]
+    for c in callers:
+        c.start()
+    time.sleep(0.05)
+    done = threading.Event()
+
+    def build():
+        with prebuilt.stages():
+            for i in range(5):
+                with prebuilt.timed(f"overview:y{i}"):
+                    pass
+        done.set()
+
+    threading.Thread(target=build, daemon=True).start()
+    assert done.wait(5)
+    stop.set()
+    for c in callers:
+        c.join(5)

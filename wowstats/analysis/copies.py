@@ -342,6 +342,12 @@ def build(rows: list[dict], char: str, key: tuple | None = None, probe: tuple | 
                 con = None
         if con is None:
             db = prep.build(rows, char, route.reference(), map_sizes=map_sizes())
+            from wowstats import prebuilt
+
+            if not prebuilt.building():  # a request reads a kept copy, only the builder writes one
+                path = None
+            if path is not None:
+                os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
             try:
                 con = duck.mirror(db, TABLES, keep=path)
             except OSError:  # the state folder full or read-only: the copy without its file
@@ -380,7 +386,6 @@ def kept_path(key: tuple | None, probe: tuple) -> str | None:
     # is loaded and again after, and both files stay for the next restart.
     events, catalog = probe[:-1], probe[-1]
     d = os.path.join(folder, "copies")
-    os.makedirs(d, mode=0o700, exist_ok=True)
     return os.path.join(d, f"{digest(key)}-{digest((__version__, events))}-{digest(catalog)}.duckdb")
 
 

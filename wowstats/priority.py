@@ -7,35 +7,39 @@ copy build at a time behind them (#752). Now the builds wait between two
 answers while a request runs (build_turn, called by prebuilt.timed), and a
 request takes the copy build's lock before any build waiting for it
 (Lock). A build's answer already running finishes first: a request waits
-for at most that, not for the builds.
+for at most that, not for the builds. A build waits for the requests
+running when it reached its turn, never for later ones: a steady stream of
+MCP calls (the evaluation's, 50 people's) would otherwise hold it forever.
 """
 
 from __future__ import annotations
 
 import contextlib
+import itertools
 import threading
 
 _COND = threading.Condition()
-_RUNNING = 0  # requests running now, in any thread
+_RUNNING: set[int] = set()  # the requests running now, in any thread
+_NEXT = itertools.count(1)
 _LOCAL = threading.local()
 
 
 @contextlib.contextmanager
 def interactive():
     """Marks the work inside as a request someone waits on."""
-    global _RUNNING
     if getattr(_LOCAL, "on", False):  # nested: already counted
         yield
         return
     _LOCAL.on = True
+    me = next(_NEXT)
     with _COND:
-        _RUNNING += 1
+        _RUNNING.add(me)
     try:
         yield
     finally:
         _LOCAL.on = False
         with _COND:
-            _RUNNING -= 1
+            _RUNNING.discard(me)
             _COND.notify_all()
 
 
@@ -44,21 +48,23 @@ def is_interactive() -> bool:
 
 
 def running() -> int:
-    return _RUNNING
+    return len(_RUNNING)
 
 
 def build_turn() -> None:
-    """A build's next answer: it waits while a request runs (never inside
-    a request's own thread)."""
+    """A build's next answer: it waits for the requests running now (never
+    inside a request's own thread, nor for requests that start later)."""
     if is_interactive():
         return
     with _COND:
-        _COND.wait_for(lambda: _RUNNING == 0)
+        ahead = set(_RUNNING)
+        _COND.wait_for(lambda: not (ahead & _RUNNING))
 
 
 class Lock:
     """A lock that a request (interactive) gets before any build waiting
-    for it: the analysis copy's one build at a time (copies._BUILD)."""
+    for it: the analysis copy's one build at a time (copies._BUILD). Each
+    request holds it for one copy's build, kept after: no stream of them."""
 
     def __init__(self) -> None:
         self._cond = threading.Condition()
