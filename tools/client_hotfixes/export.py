@@ -18,8 +18,8 @@ shape, one row per record id, null for a row the hotfix removed):
 
 The cache is a game client's file, so this export is manual
 (tools/kb/rebuild.py): rerun it with the client logged in at the watched
-build, then the daily exports. tests/test_client_builds.py fails while the
-file's build isn't data/kb/watch.json's.
+build, then the daily exports. Until then the file keeps its build, the rest of the
+update lands, and data_status and the watch's issue name it (tools/kb/watch.py lag_issue).
 
     uv run python tools/client_hotfixes/export.py \\
         --dbcache "/Applications/World of Warcraft/_forever_/Cache/ADB/enUS/DBCache.bin"

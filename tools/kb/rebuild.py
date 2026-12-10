@@ -155,7 +155,8 @@ EXPORTS: tuple[Export, ...] = (
     Export("foreverdb-weights", (*PY, "-I", "tools/foreverdb_weights/export.py", "--files", "{files}"),
            ("data/foreverdb-weights.json",), ("foreverdb",), "data/foreverdb/README.md"),
     # The three that read a game client's hotfix cache (DBCache.bin at the watched build): rerun them together
-    # when the watch takes a build, the client logged in at it; tests/test_client_builds.py fails until then.
+    # when the watch takes a build, the client logged in at it. Until then they keep their build, the rest lands,
+    # and data_status and the watch's issue name them (wowstats.dataversions.lagging, tools/kb/watch.py lag_issue).
     Export("game-items", (*PY, "tools/game_items/export.py", "--dbcache", "<DBCache.bin>"),
            ("data/game-items.json",), ("client-build",), "tools/game_items/export.py",
            manual="needs a Forever client's hotfix cache (DBCache.bin, same build): without it about half of "

@@ -416,6 +416,8 @@ def test_client_tables_at_different_builds_are_said_not_left_to_spot(tmp_path):
     assert v["client_build"] == {"spells": "1.60.1.200", "items": "1.60.1.100"}
     assert v["client_build_mixed"] == ("client tables at different builds: spells 1.60.1.200, items 1.60.1.100; the "
                                        "watch took 1.60.1.200: items predate it, so their data may miss the changes "
-                                       "since")
+                                       "since; held at their build until a person reruns them with a client at the "
+                                       "watched one: items 1.60.1.100 (tools/game_items/export.py --dbcache "
+                                       "<DBCache.bin>)")
     (tmp_path / "game-items.json").write_text(json.dumps({"source": {"build": "1.60.1.200"}}))
     assert "client_build_mixed" not in dataversions.build(tmp_path)

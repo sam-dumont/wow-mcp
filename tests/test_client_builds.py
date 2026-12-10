@@ -1,32 +1,39 @@
-"""Every bundled set of Forever client tables is at the build the KB watch took (data/kb/watch.json).
+"""Every bundled set of Forever client tables follows the build the KB watch took (data/kb/watch.json), and one
+that can't is held back and said, never a red PR.
 
 2026-12-10: data_status said zones and spells 1.60.1.71346, items and crafting 1.60.1.71139. The crafting export
 read data/game-items.json's build (a manual export) instead of the watched one, so the client-build kind reran it
-at the old build; the 8 December reagent cuts, hotfixes wago.tools never shows, were in neither. A file that
-falls behind now fails here, whichever export it comes from: the daily ones move with the watch's client-build
-kind (tools/kb/rebuild.py), the ones that read a game client's hotfix cache (game-items, item-sets,
-client-hotfixes) are rerun by hand with the client logged in at that build.
+at the old build; the 8 December reagent cuts, hotfixes wago.tools never shows, were in neither. The daily exports
+now move with the watch's client-build kind (tools/kb/rebuild.py) and must be at its build. The tables only a game
+client's hotfix cache rebuilds (wowstats.dataversions.HOTFIX_CACHE_TABLES) keep their data at their own build
+until a person reruns them: the rest of the update lands (#761), data_status names them in `client_build_mixed`
+and the watch keeps one issue naming the export to rerun (tools/kb/watch.py lag_issue).
 """
 import json
 import re
+import shutil
+import sys
 from pathlib import Path
+
+from wowstats import dataversions
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools" / "kb"))
+import watch  # noqa: E402 - tools/kb/watch.py
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 WATCHED = json.loads((DATA / "kb" / "watch.json").read_text(encoding="utf-8"))["client_build"]["known"]
 
-# file -> where its client tables' builds are (a hotfix cache's as a bare number)
-CLIENT = {
+# The daily exports' files -> where their client tables' builds are (a hotfix cache's as a bare number).
+DAILY = {
     "class-reference.json": [("source", "client", "build")],
     "spell-cooldowns.json": [("source", "client", "build")],
     "spell-costs.json": [("source", "client", "build")],
     "forever-reference.json": [("source", "client_tables", "build")],
-    "craft-reference.json": [("source", "client_tables", "build"), ("source", "client_tables", "hotfix_cache", "build")],
+    "craft-reference.json": [("source", "client_tables", "build")],
     "travel-reference.json": [("source", "client_tables", "build")],
-    "game-items.json": [("source", "build"), ("source", "hotfix_cache", "build"), ("source", "gates", "build"),
-                        ("source", "bind", "build")],
-    "item-sets.json": [("source", "build"), ("source", "hotfix_cache", "build")],
-    "client-hotfixes.json": [("source", "build")],
 }
+CACHE = {file for file, _path, _rerun in dataversions.HOTFIX_CACHE_TABLES.values()}
 # Files naming a build that are not the watched client's tables, and why.
 OTHER = {
     "battlenet-look.json": "Battle.net's look ids, pinned at a retail and a Forever build (manual)",
@@ -48,23 +55,68 @@ def _get(doc, path):
     return doc
 
 
-def test_every_client_table_is_at_the_watched_build():
+def test_every_daily_client_table_is_at_the_watched_build():
     wrong = []
-    for name, paths in CLIENT.items():
+    for name, paths in DAILY.items():
         doc = json.loads((DATA / name).read_text(encoding="utf-8"))
         for path in paths:
             got = _get(doc, path)
             want = WATCHED if not isinstance(got, int) else int(WATCHED.rsplit(".", 1)[-1])
             if got != want:
                 wrong.append(f"{name} {'.'.join(path)}: {got}")
-    assert not wrong, f"not at the watched build {WATCHED} (tools/kb/rebuild.py list says how to rerun): {wrong}"
+    assert not wrong, f"not at the watched build {WATCHED} (the client-build kind reruns them): {wrong}"
+
+
+def test_a_hotfix_cache_table_behind_the_watch_is_held_back_and_said(tmp_path):
+    """The watch takes a newer build: the daily exports move, game-items and the recipe hotfixes can't without
+    a client. Nothing fails; data_status and the watch's issue name what lags and the export to rerun, and the
+    issue closes once they are rerun."""
+    data = tmp_path / "data"
+    for f in ["kb/watch.json", *CACHE, "game-items.json"]:
+        (data / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(DATA / f, data / f)
+    newer = WATCHED.rsplit(".", 1)[0] + "." + str(int(WATCHED.rsplit(".", 1)[1]) + 1)
+    w = json.loads((data / "kb/watch.json").read_text())
+    w["client_build"]["known"] = newer
+    (data / "kb/watch.json").write_text(json.dumps(w))
+    lag = dataversions.lagging(data)
+    assert {x["table"] for x in lag} == set(dataversions.HOTFIX_CACHE_TABLES)
+    assert all(x["build"] == WATCHED and x["watched"] == newer for x in lag)
+    mixed = dataversions.build(data)["client_build_mixed"]
+    assert "held at their build until a person reruns them" in mixed
+    assert "tools/client_hotfixes/export.py --dbcache <DBCache.bin>" in mixed
+
+    class GH:
+        def __init__(self):
+            self.issues = {}
+
+        def find_issue(self, marker, label):
+            return next((n for n, i in self.issues.items() if i["open"] and marker in i["body"]), None)
+
+        def create_issue(self, title, body, labels):
+            self.issues[len(self.issues) + 1] = {"title": title, "body": body, "open": True}
+
+        def edit_issue(self, n, title, body):
+            self.issues[n].update(title=title, body=body)
+
+        def close_issue(self, n, comment):
+            self.issues[n]["open"] = False
+
+    gh = GH()
+    assert watch.lag_issue(gh, data) == "opened"
+    body = gh.issues[1]["body"]
+    assert newer in body and all(x["rerun"] in body for x in lag) and "What a person does" in body
+    # Rerun at the watched build: nothing lags, the issue closes.
+    w["client_build"]["known"] = WATCHED
+    (data / "kb/watch.json").write_text(json.dumps(w))
+    assert dataversions.lagging(data) == [] and watch.lag_issue(gh, data) == "closed"
 
 
 def test_every_file_naming_a_build_is_classified():
     """A new file with client tables joins CLIENT (or OTHER, with its reason): none slips past the check."""
     named = {str(p.relative_to(DATA)) for p in DATA.rglob("*.json") if p.relative_to(DATA).parts[0] != "kb"
              and re.search(r'"wowf"|\b1\.60\.1\.\d{5}\b', p.read_text(encoding="utf-8", errors="replace"))}
-    assert named - CLIENT.keys() - OTHER.keys() == set()
+    assert named - DAILY.keys() - CACHE - OTHER.keys() == set()
 
 
 def test_the_crafting_tables_carry_the_reagent_hotfix_of_8_december():

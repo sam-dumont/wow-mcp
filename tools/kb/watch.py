@@ -548,6 +548,33 @@ def quarantine_issue(gh, kb_dir: Path = ROOT / "data" / "kb", github: bool = Tru
     return web.keep_issue(gh, "quarantine", LABEL, HELD_TITLE, body, "No KB row is held back any more.")
 
 
+LAG_TITLE = "Client tables held at an older build: rerun with a game client"
+
+
+def lag_issue(gh, data_dir: Path = ROOT / "data", github: bool = True) -> str:
+    """The one issue that names the hotfix-cache tables held at an older build than the watched one
+    (wowstats.dataversions.lagging) and the export to rerun for each; closed when none lags. Never red: the
+    client-build kind landed every daily export, these kept their previous data (#761: the bot lands what
+    passes and holds back what can't, per kind)."""
+    sys.path.insert(0, str(ROOT))
+    from wowstats import dataversions
+
+    lag = dataversions.lagging(data_dir)
+    body = None
+    if lag:
+        body = (f"The watch took client build {lag[0]['watched']}. Every daily export moved to it; these tables "
+                "need a game client's hotfix cache (DBCache.bin), so they kept their data at their own build "
+                "(data_status says so in `client_build_mixed`):\n\n"
+                + "\n".join(f"- {x['table']} (`{x['file']}`): {x['build']}" for x in lag)
+                + "\n\n## What a person does\nLog in with the client at the watched build, then rerun on that "
+                  "machine, and open a PR with the files:\n\n"
+                + "\n".join(f"    uv run python {x['rerun']}" for x in lag)
+                + "\n\nthen `tools/craft_reference/export.py --client-only` (its recipes read the hotfix rows).\n")
+    if not github:
+        return "changed" if body else "none"
+    return web.keep_issue(gh, "client-lag", LABEL, LAG_TITLE, body, "Every client table is at the watched build.")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--state", default=str(STATE))
@@ -599,6 +626,7 @@ def main(argv: list[str] | None = None) -> int:
     out = run(state, web.Fetcher(), gh, a.github, why, watched, landed, discover=not a.github)
     if a.github and set(watched) & set(VERSIONS):
         out["did"]["quarantine"] = quarantine_issue(gh)
+        out["did"]["client-lag"] = lag_issue(gh)
     if (json.dumps(state.get("staff_threads"), sort_keys=True), len(state["official"])) != before:
         path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
         print(f"staff threads found: {', '.join(out['staff_threads']) or 'none'}", file=sys.stderr)

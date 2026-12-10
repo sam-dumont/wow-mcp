@@ -17,9 +17,9 @@ change is accepted. It cannot establish when an upstream last changed.
   and talents; `items`: the item table, rebuilt by hand with a client's
   hotfix cache; `crafting`: recipes, patterns and bindings, with the hotfix
   cache's reagents); `client_build_mixed`: said in words when those builds
-  or the watched one differ, never left for the reader to spot
-  (tests/test_client_builds.py fails on it; 2026-12-10, items and crafting
-  at 71139 beside 71346);
+  or the watched one differ, never left for the reader to spot (2026-12-10,
+  items and crafting at 71139 beside 71346), naming the tables held at an
+  older build (`lagging`) and the export a person reruns for each;
 - `wowsims`: the exporter and sim revisions in the bundled talent order;
 - `checked_addons`: the client addon releases the watch last accepted;
 - `checked`: the day the refresh job last landed a watch change.
@@ -72,6 +72,29 @@ def _research_files(data: Path) -> list[Path]:
     return sorted((data / "kb/research").glob("*.json"))
 
 
+# The client tables only a game client's hotfix cache (DBCache.bin at the watched build) rebuilds, so a person
+# reruns them: when the watch takes a build they stay at theirs, held back while every daily export moves
+# (the KB bot lands what passes, per kind: #761). name -> (file, where its build is, the export to rerun).
+HOTFIX_CACHE_TABLES = {
+    "items": ("game-items.json", ("source", "build"), "tools/game_items/export.py --dbcache <DBCache.bin>"),
+    "item sets": ("item-sets.json", ("source", "build"), "tools/game_items/sets.py --dbcache <DBCache.bin>"),
+    "recipe hotfixes": ("client-hotfixes.json", ("source", "build"),
+                        "tools/client_hotfixes/export.py --dbcache <DBCache.bin>"),
+}
+
+
+def lagging(data: Path) -> list[dict]:
+    """The hotfix-cache tables at a build other than the watched one: [{table, file, build, watched, rerun}]
+    ([] when the watch or a file says nothing)."""
+    want = _get(_read(data / "kb" / "watch.json"), "client_build", "known")
+    out = []
+    for name, (file, path, rerun) in HOTFIX_CACHE_TABLES.items():
+        got = _get(_read(data / file), *path)
+        if want and got and got != want:
+            out.append({"table": name, "file": f"data/{file}", "build": got, "watched": want, "rerun": rerun})
+    return out
+
+
 def build(data: Path) -> dict:
     """The versions from the files in `data` (see the module's doc)."""
     src = _read(data / "foreverdb" / "item-sources.json").get("source") or {}
@@ -120,13 +143,17 @@ def build(data: Path) -> dict:
         out["checked"] = watch["checked"]
     if _get(watch, "client_build", "known"):
         out["watched_client_build"] = watch["client_build"]["known"]
-    if builds and len(set(builds.values()) | {out.get("watched_client_build") or next(iter(builds.values()))}) > 1:
+    lag = lagging(data)
+    seen = set(builds.values()) | ({out["watched_client_build"]} if out.get("watched_client_build") else set())
+    if lag or len(seen) > 1:
         want = out.get("watched_client_build")
         behind = sorted(k for k, v in builds.items() if want and v != want)
         out["client_build_mixed"] = (
             "client tables at different builds: " + ", ".join(f"{k} {v}" for k, v in builds.items())
             + (f"; the watch took {want}: " + ", ".join(behind) + " predate it, so their data may miss the "
-               "changes since" if want and behind else ""))
+               "changes since" if want and behind else "")
+            + ("; held at their build until a person reruns them with a client at the watched one: "
+               + ", ".join(f"{x['table']} {x['build']} ({x['rerun']})" for x in lag) if lag else ""))
     if _get(cref, "client", "hotfix", "push"):
         out["spell_hotfix_push"] = cref["client"]["hotfix"]["push"]
     weeks = {}
