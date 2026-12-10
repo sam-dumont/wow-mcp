@@ -132,6 +132,28 @@ def test_next_moves_and_sanity_check_share_one_overview(person, monkeypatch):
     assert shared == alone
 
 
+def test_a_character_s_page_data_is_worked_out_once_until_its_rows_change(person, monkeypatch):
+    from wowstats.views import Views
+
+    env, rows, loc = person
+    app = ui.App(env)
+    calls = []
+    real = Views._char
+    monkeypatch.setattr(Views, "_char", lambda self, c: calls.append(c) or real(self, c))
+    first = app.views.char(D.CHAR)
+    first["header"]["level"] = -1  # a caller's change stays its own
+    for fn in (app.views.loot, app.views.people):
+        fn(D.CHAR)
+    assert calls == [D.CHAR]
+    assert app.views.char(D.CHAR)["header"]["level"] != -1
+    last = max(parse_t(r["_time"]) for r in rows if r.get("char") == D.CHAR)
+    new = {**next(r for r in rows if r.get("char") == D.CHAR and r.get("feed") == "wow-recorder"
+                  and r.get("kind") == "zone"), "_time": fmt_time(last + timedelta(minutes=30))}
+    eventstore.get(loc).append(0, [json.dumps(new).encode()])
+    app.views.char(D.CHAR)
+    assert calls == [D.CHAR, D.CHAR]  # its rows moved: worked out again
+
+
 def test_a_known_character_s_check_waits_on_its_own_rows_only(person):
     """The account's whole list is read to say yes: noted as the store's
     every row, each MCP answer of each character went stale on any upload."""

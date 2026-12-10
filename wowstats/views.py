@@ -10,6 +10,7 @@ from __future__ import annotations
 import concurrent.futures
 import contextlib
 import contextvars
+import copy
 import json
 import logging
 import threading
@@ -486,6 +487,7 @@ class Views:
         # most, as every level's snapshot reads it.
         self._recon: dict[str, tuple[float, object]] = {}
         self._snap_in: dict[str, tuple[float, tuple]] = {}
+        self._chars: dict[str, tuple] = {}  # char's answer per character, kept a minute (char)
         # The quests each character's history says are done (quests_history,
         # never Battle.net's): worked out once a minute at most.
         self._done: dict[str, tuple[float, dict[int, str]]] = {}
@@ -504,6 +506,7 @@ class Views:
         the next answers are worked out from the stores as they are now."""
         self._recon.clear()
         self._snap_in.clear()
+        self._chars.clear()
         self._done.clear()
         with self._prices_lock:
             self._prices = None
@@ -666,6 +669,20 @@ class Views:
         return "char:in(" + ", ".join(lq(n) for n in names) + ")"
 
     def char(self, char: str) -> dict:
+        """The character's page data (_char), worked out once a minute per
+        character while its reads hold (_minute): the char tab, loot, people,
+        the snapshots' inputs and class_meta each worked it out again over the
+        whole history, 5 times a build (#752). Kept while the events' write
+        generation holds too; a copy each time: callers may change what they
+        get."""
+        gen = generation_of(self.store)
+        hit = self._chars.get(char)
+        cache = {char: hit[1]} if hit and hit[0] == gen else {}
+        out = self._minute(cache, char, lambda: self._char(char))
+        self._chars[char] = (gen, cache[char])
+        return copy.deepcopy(out)
+
+    def _char(self, char: str) -> dict:
         cf = self.char_filter(char)
         st = self.stream
         rec = f'{st} feed:="wow-recorder" {cf}'
