@@ -1,6 +1,6 @@
 {
   "about": "What the knowledge base was last checked against (tools/kb/watch.py). A value here that no longer matches today's opens one issue per kind (label kb-watch). The refresh job moves it in the PR that brings the KB up to date (`tools/kb/watch.py --accept <kind>`); an addon's `contract` is what tools/kb/bump.py checks is unchanged before taking a release.",
-  "checked": "2026-12-09",
+  "checked": "2026-12-10",
   "client_build": {
     "url": "https://wago.tools/api/builds/wowf/latest",
     "page": "https://wago.tools/builds",
@@ -11,7 +11,7 @@
       "key": "hotfixes",
       "kind": "page",
       "url": "https://worldofwarcraft.blizzard.com/en-us/news/24315281",
-      "known": "3fdbc6451bdb2de3fc94d8e0c4ed9dfd62e28458db5a12f2c9c7974d2cf28c10"
+      "known": "995e946a844bc26ddfd8d74390468b47fb699188cfc83f7fe718e77eb90d27c1"
     },
     {
       "key": "hotfixes-forum",
@@ -82,6 +82,41 @@
       "url": "https://us.forums.blizzard.com/en/wow/t/2443604.json",
       "page": "https://us.forums.blizzard.com/en/wow/t/2443604",
       "known": "16 posts, staff"
+    },
+    {
+      "key": "forum-2406595",
+      "kind": "discourse",
+      "url": "https://us.forums.blizzard.com/en/wow/t/2406595.json",
+      "page": "https://us.forums.blizzard.com/en/wow/t/2406595",
+      "known": "1 posts, staff"
+    },
+    {
+      "key": "forum-2408781",
+      "kind": "discourse",
+      "url": "https://us.forums.blizzard.com/en/wow/t/2408781.json",
+      "page": "https://us.forums.blizzard.com/en/wow/t/2408781",
+      "known": "158 posts, staff"
+    },
+    {
+      "key": "forum-2419757",
+      "kind": "discourse",
+      "url": "https://us.forums.blizzard.com/en/wow/t/2419757.json",
+      "page": "https://us.forums.blizzard.com/en/wow/t/2419757",
+      "known": "1 posts, staff"
+    },
+    {
+      "key": "forum-2422535",
+      "kind": "discourse",
+      "url": "https://us.forums.blizzard.com/en/wow/t/2422535.json",
+      "page": "https://us.forums.blizzard.com/en/wow/t/2422535",
+      "known": "1 posts, staff"
+    },
+    {
+      "key": "forum-2443444",
+      "kind": "discourse",
+      "url": "https://us.forums.blizzard.com/en/wow/t/2443444.json",
+      "page": "https://us.forums.blizzard.com/en/wow/t/2443444",
+      "known": "53 posts, staff"
     }
   ],
   "staff_threads": {
@@ -90,7 +125,7 @@
     "category": "wow-forever/346",
     "foreverdb": "https://foreverdb.net/feed.xml",
     "max_pages": 48,
-    "known": "2026-12-09T08:27:23Z"
+    "known": "2026-12-10T05:41:06Z"
   },
   "polestar": {
     "repo": "fitzforge/polestar",

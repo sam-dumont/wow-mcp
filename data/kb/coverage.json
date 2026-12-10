@@ -2760,6 +2760,65 @@
    "lines": 1,
    "refused": []
   },
+  "us.forums.blizzard.com/2406595/1": {
+   "read": "2026-12-10",
+   "lines": 2,
+   "refused": [
+    {
+     "quote": "Happy dungeon crawling, and good luck with those Deviate Hides!",
+     "why": "Sign-off from the developers; it states no rule."
+    }
+   ]
+  },
+  "us.forums.blizzard.com/2408781/1": {
+   "read": "2026-12-10",
+   "lines": 4,
+   "refused": [
+    {
+     "quote": "PvP is at its best when the Alliance and Horde are on",
+     "why": "Developer commentary with no rule"
+    }
+   ],
+   "mapped": [
+    {
+     "quote": "even the most extreme case in a region is currently at roughly",
+     "by": "pvp:KB-PVP-01:7"
+    }
+   ]
+  },
+  "us.forums.blizzard.com/2408781/158": {
+   "read": "2026-12-10",
+   "lines": 2,
+   "refused": [
+    {
+     "quote": "there is no evidence that trial characters had any impact at all",
+     "why": "Developer investigation result; states no rule or change"
+    }
+   ]
+  },
+  "us.forums.blizzard.com/2419757/1": {
+   "read": "2026-12-10",
+   "lines": 6,
+   "refused": [
+    {
+     "quote": "we are closely monitoring the game economy",
+     "why": "Developer commentary about economy monitoring; it states no rule or change."
+    },
+    {
+     "quote": "we advise all players to refrain from abusing game mechanics",
+     "why": "General policy reminder with no new rule or change."
+    },
+    {
+     "quote": "Thank you very much for your feedback!",
+     "why": "Closing courtesy line."
+    }
+   ]
+  },
+  "us.forums.blizzard.com/2422535/1": {
+   "read": "2026-12-10",
+   "lines": 0,
+   "refused": []
+  },
   "us.forums.blizzard.com/2437758/1": {
    "read": "2026-12-08",
    "lines": 0,
@@ -2829,6 +2888,20 @@
     {
      "quote": "Fixed the typo there. One of those changes is to Garrote.",
      "by": "balance:2026-12-07:rogue-bleeds"
+    }
+   ]
+  },
+  "us.forums.blizzard.com/2443444/53": {
+   "read": "2026-12-10",
+   "lines": 2,
+   "refused": [
+    {
+     "quote": "WoW: Forever should be back up and running in this region.",
+     "why": "Service status update about a temporary outage; it states no game rule or change."
+    },
+    {
+     "quote": "if you experienced this issue with missing characters",
+     "why": "A request for player feedback on a temporary outage; it states no rule or change."
     }
    ]
   },
