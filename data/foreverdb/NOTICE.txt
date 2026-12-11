@@ -247,4 +247,9 @@ keep the notices in the files, and credit "Data from ForeverDB.net
      lists the disagreements for review (reports/). No row of it is shipped in this addon.
      If one is ever, its file will name VMaNGOS and carry the source letter v.
 
+13. Item stats from the ACHIEVED addon
+   Some item stats were read from the game server by the ACHIEVED addon
+   (https://github.com/EmberCatz) and shared with ForeverDB by its developer.
+   Used with permission. Thank you.
+
 Questions about reusing ForeverDB's data: https://foreverdb.net/contact
