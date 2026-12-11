@@ -87823,17 +87823,6 @@
     "placement": "foreverdb"
    }
   ],
-  "6318": [
-   {
-    "kind": "drop",
-    "npc": 4279,
-    "npc_name": "Odo the Blindwatcher",
-    "zone": 209,
-    "pct": null,
-    "voters": 32,
-    "via": "polestar-recording"
-   }
-  ],
   "6582": [
    {
     "kind": "drop",
@@ -87844,17 +87833,6 @@
     "voters": 5,
     "via": "polestar-recording",
     "placement": "foreverdb"
-   }
-  ],
-  "6693": [
-   {
-    "kind": "drop",
-    "npc": 4421,
-    "npc_name": "Charlga Razorflank",
-    "zone": 491,
-    "pct": null,
-    "voters": 35,
-    "via": "polestar-recording"
    }
   ],
   "6904": [
@@ -88014,6 +87992,17 @@
     "placement": "foreverdb"
    }
   ],
+  "9640": [
+   {
+    "kind": "drop",
+    "npc": 8127,
+    "npc_name": "Antu'sul",
+    "zone": 1176,
+    "pct": null,
+    "voters": 10,
+    "via": "polestar-recording"
+   }
+  ],
   "9819": [
    {
     "kind": "drop",
@@ -88123,17 +88112,6 @@
     "zone": 1584,
     "pct": null,
     "voters": 4,
-    "via": "polestar-recording"
-   }
-  ],
-  "13161": [
-   {
-    "kind": "drop",
-    "npc": 9568,
-    "npc_name": "Overlord Wyrmthalak",
-    "zone": 1583,
-    "pct": null,
-    "voters": 3,
     "via": "polestar-recording"
    }
   ],
@@ -88933,16 +88911,6 @@
     "pct": null
    }
   ],
-  "1933": [
-   {
-    "kind": "drop",
-    "npc": 619,
-    "npc_name": "Defias Conjurer",
-    "via": "polestar-recording",
-    "voters": 4,
-    "pct": null
-   }
-  ],
   "1997": [
    {
     "kind": "drop",
@@ -89131,6 +89099,16 @@
     "pct": null
    }
   ],
+  "4437": [
+   {
+    "kind": "drop",
+    "npc": 1920,
+    "npc_name": "Dalaran Spellscribe",
+    "via": "polestar-recording",
+    "voters": 3,
+    "pct": null
+   }
+  ],
   "6593": [
    {
     "kind": "drop",
@@ -89260,6 +89238,17 @@
     "npc": 258799,
     "npc_name": "Brinescale Explorer",
     "zone": 16550,
+    "via": "polestar-recording",
+    "voters": 3,
+    "pct": null
+   }
+  ],
+  "7447": [
+   {
+    "kind": "drop",
+    "npc": 4540,
+    "npc_name": "Scarlet Monk",
+    "zone": 796,
     "via": "polestar-recording",
     "voters": 3,
     "pct": null
@@ -89620,6 +89609,17 @@
     "via": "polestar-recording",
     "voters": 3,
     "pct": null
+   }
+  ],
+  "12582": [
+   {
+    "kind": "drop",
+    "via": "foreverdb",
+    "npc": 9237,
+    "zone": 1583,
+    "label": "s",
+    "reviewed": true,
+    "npc_name": "War Master Voone"
    }
   ],
   "13051": [
@@ -89998,17 +89998,6 @@
     "npc": 4107,
     "zone": 400,
     "npc_name": "Highperch Wyvern"
-   }
-  ],
-  "14833": [
-   {
-    "kind": "drop",
-    "via": "foreverdb",
-    "npc": 5649,
-    "zone": 1176,
-    "label": "s",
-    "reviewed": true,
-    "npc_name": "Sandfury Blood Drinker"
    }
   ],
   "14919": [
@@ -108610,6 +108599,11 @@
    144,
    16
   ],
+  "84172": [
+   2,
+   8589934754,
+   4
+  ],
   "84332": [
    0,
    21,
@@ -118645,6 +118639,12 @@
    [],
    0
   ],
+  "84172": [
+   0,
+   9237,
+   [],
+   2
+  ],
   "84332": [
    0,
    null,
@@ -120820,13 +120820,6 @@
    0,
    "Westfall"
   ],
-  "462": [
-   "Vultros",
-   26,
-   26,
-   4,
-   "Westfall"
-  ],
   "471": [
    "Mother Fang",
    7,
@@ -121349,13 +121342,6 @@
    "Young Panther",
    30,
    31,
-   0,
-   "Stranglethorn Vale"
-  ],
-  "684": [
-   "Shadowmaw Panther",
-   37,
-   38,
    0,
    "Stranglethorn Vale"
   ],
@@ -121954,13 +121940,6 @@
    0,
    "Dun Morogh"
   ],
-  "1116": [
-   "Rockjaw Ambusher",
-   9,
-   10,
-   0,
-   "Dun Morogh"
-  ],
   "1117": [
    "Rockjaw Bonesnapper",
    9,
@@ -122290,6 +122269,13 @@
    4,
    null
   ],
+  "1488": [
+   "Zanzil Zombie",
+   43,
+   44,
+   0,
+   "Stranglethorn Vale"
+  ],
   "1489": [
    "Zanzil Hunter",
    43,
@@ -122430,6 +122416,13 @@
    0,
    null
   ],
+  "1553": [
+   "Greater Duskbat",
+   6,
+   7,
+   0,
+   "Tirisfal Glades"
+  ],
   "1555": [
    "Vicious Night Web Spider",
    9,
@@ -122462,6 +122455,13 @@
    "Bloodsail Raider",
    39,
    41,
+   0,
+   "Stranglethorn Vale"
+  ],
+  "1563": [
+   "Bloodsail Swashbuckler",
+   41,
+   43,
    0,
    "Stranglethorn Vale"
   ],
@@ -122668,6 +122668,13 @@
    0,
    "Silverpine Forest"
   ],
+  "1782": [
+   "Moonrage Darksoul",
+   13,
+   14,
+   0,
+   "Silverpine Forest"
+  ],
   "1783": [
    "Skeletal Flayer",
    50,
@@ -122822,6 +122829,13 @@
    4,
    "Tirisfal Glades"
   ],
+  "1920": [
+   "Dalaran Spellscribe",
+   21,
+   21,
+   4,
+   null
+  ],
   "1934": [
    "Tirisfal Farmer",
    6,
@@ -122903,6 +122917,13 @@
    "Bloodfeather Wind Witch",
    9,
    10,
+   0,
+   "Teldrassil"
+  ],
+  "2027": [
+   "Timberling Trampler",
+   8,
+   9,
    0,
    "Teldrassil"
   ],
@@ -123134,13 +123155,6 @@
    "Crushridge Mauler",
    35,
    37,
-   1,
-   null
-  ],
-  "2255": [
-   "Crushridge Mage",
-   37,
-   38,
    1,
    null
   ],
@@ -123443,7 +123457,7 @@
    39,
    40,
    1,
-   "Arathi Highlands"
+   null
   ],
   "2572": [
    "Drywhisker Kobold",
@@ -123457,6 +123471,13 @@
    36,
    37,
    0,
+   null
+  ],
+  "2584": [
+   "Stromgarde Defender",
+   38,
+   39,
+   1,
    null
   ],
   "2586": [
@@ -123654,6 +123675,13 @@
    45,
    0,
    null
+  ],
+  "2692": [
+   "Highvale Scout",
+   44,
+   45,
+   0,
+   "The Hinterlands"
   ],
   "2693": [
    "Highvale Marksman",
@@ -123956,13 +123984,6 @@
    0,
    null
   ],
-  "3115": [
-   "Dustwind Harpy",
-   7,
-   8,
-   0,
-   null
-  ],
   "3117": [
    "Dustwind Savage",
    9,
@@ -124180,6 +124201,13 @@
    0,
    "The Barrens"
   ],
+  "3276": [
+   "Witchwing Harpy",
+   14,
+   15,
+   0,
+   null
+  ],
   "3295": [
    "Sludge Beast",
    19,
@@ -124362,6 +124390,13 @@
    1,
    null
   ],
+  "3633": [
+   "Deviate Slayer",
+   16,
+   17,
+   1,
+   null
+  ],
   "3636": [
    "Deviate Ravager",
    18,
@@ -124451,13 +124486,6 @@
    22,
    22,
    4,
-   null
-  ],
-  "3743": [
-   "Foulweald Warrior",
-   23,
-   24,
-   0,
    null
   ],
   "3746": [
@@ -124796,6 +124824,13 @@
    0,
    null
   ],
+  "4094": [
+   "Galak Scout",
+   24,
+   25,
+   0,
+   null
+  ],
   "4101": [
    "Screeching Roguefeather",
    29,
@@ -125090,13 +125125,6 @@
    1,
    null
   ],
-  "4306": [
-   "Scarlet Torturer",
-   30,
-   31,
-   1,
-   null
-  ],
   "4308": [
    "Unfettered Spirit",
    31,
@@ -125370,13 +125398,6 @@
    1,
    null
   ],
-  "4522": [
-   "Razorfen Dustweaver",
-   28,
-   29,
-   1,
-   null
-  ],
   "4523": [
    "Razorfen Groundshaker",
    27,
@@ -125516,6 +125537,13 @@
    40,
    0,
    null
+  ],
+  "4692": [
+   "Dread Swoop",
+   32,
+   33,
+   0,
+   "Desolace"
   ],
   "4700": [
    "Aged Kodo",
@@ -125769,12 +125797,26 @@
    0,
    "Feralas"
   ],
+  "5245": [
+   "Zukk'ash Wasp",
+   44,
+   45,
+   0,
+   "Feralas"
+  ],
   "5247": [
    "Zukk'ash Tunneler",
    45,
    46,
    0,
    "Feralas"
+  ],
+  "5251": [
+   "Woodpaw Trapper",
+   41,
+   42,
+   0,
+   null
   ],
   "5253": [
    "Woodpaw Brute",
@@ -125892,13 +125934,6 @@
    "Hatecrest Screamer",
    41,
    42,
-   0,
-   "Feralas"
-  ],
-  "5336": [
-   "Hatecrest Sorceress",
-   43,
-   44,
    0,
    "Feralas"
   ],
@@ -126035,6 +126070,13 @@
    0,
    "Tanaris"
   ],
+  "5481": [
+   "Thistleshrub Dew Collector",
+   47,
+   48,
+   0,
+   "Tanaris"
+  ],
   "5485": [
    "Thistleshrub Rootshaper",
    49,
@@ -126158,13 +126200,6 @@
    "Weaver",
    51,
    51,
-   1,
-   null
-  ],
-  "5721": [
-   "Dreamscythe",
-   53,
-   53,
    1,
    null
   ],
@@ -126497,6 +126532,13 @@
    4,
    null
   ],
+  "5991": [
+   "Redstone Crystalhide",
+   51,
+   52,
+   0,
+   null
+  ],
   "5992": [
    "Ashmane Boar",
    48,
@@ -126655,6 +126697,13 @@
    "Crowd Pummeler 9-60",
    32,
    32,
+   1,
+   null
+  ],
+  "6230": [
+   "Peacekeeper Security Suit",
+   30,
+   30,
    1,
    null
   ],
@@ -127106,13 +127155,6 @@
    1,
    null
   ],
-  "7247": [
-   "Sandfury Soul Eater",
-   45,
-   46,
-   1,
-   null
-  ],
   "7267": [
    "Chief Ukorz Sandscalp",
    48,
@@ -127344,6 +127386,13 @@
    0,
    "Winterspring"
   ],
+  "7434": [
+   "Frostsaber Pride Watcher",
+   59,
+   60,
+   0,
+   "Winterspring"
+  ],
   "7437": [
    "Cobalt Mageweaver",
    57,
@@ -127379,12 +127428,26 @@
    0,
    null
   ],
+  "7443": [
+   "Shardtooth Mauler",
+   54,
+   56,
+   0,
+   "Winterspring"
+  ],
   "7445": [
    "Elder Shardtooth",
    57,
    58,
    0,
    "Winterspring"
+  ],
+  "7446": [
+   "Rabid Shardtooth",
+   59,
+   60,
+   0,
+   null
   ],
   "7447": [
    "Fledgling Chillwind",
@@ -127416,6 +127479,13 @@
   ],
   "7451": [
    "Raging Owlbeast",
+   54,
+   56,
+   0,
+   "Winterspring"
+  ],
+  "7455": [
+   "Winterspring Owl",
    54,
    56,
    0,
@@ -127672,13 +127742,6 @@
    48,
    4,
    "Searing Gorge"
-  ],
-  "8281": [
-   "Scald",
-   49,
-   49,
-   4,
-   null
   ],
   "8311": [
    "Slime Maggot",
@@ -127995,6 +128058,13 @@
    0,
    null
   ],
+  "8920": [
+   "Weapon Technician",
+   55,
+   56,
+   0,
+   null
+  ],
   "8921": [
    "Bloodhound",
    49,
@@ -128240,13 +128310,6 @@
    1,
    null
   ],
-  "9198": [
-   "Spirestone Mystic",
-   55,
-   56,
-   1,
-   null
-  ],
   "9199": [
    "Spirestone Enforcer",
    54,
@@ -128331,13 +128394,6 @@
    1,
    null
   ],
-  "9269": [
-   "Smolderthorn Seer",
-   56,
-   57,
-   1,
-   null
-  ],
   "9318": [
    "Incendosaur",
    47,
@@ -128372,6 +128428,13 @@
    57,
    1,
    null
+  ],
+  "9449": [
+   "Scarlet Cleric",
+   54,
+   55,
+   1,
+   "Eastern Plaguelands"
   ],
   "9476": [
    "Watchman Doomgrip",
@@ -128534,6 +128597,13 @@
    1,
    null
   ],
+  "10077": [
+   "Deathmaw",
+   53,
+   53,
+   4,
+   null
+  ],
   "10078": [
    "Terrorspark",
    55,
@@ -128608,6 +128678,13 @@
    "Gizrul the Slavener",
    60,
    60,
+   1,
+   null
+  ],
+  "10317": [
+   "Blackhand Elite",
+   60,
+   61,
    1,
    null
   ],
@@ -128772,6 +128849,20 @@
    1,
    null
   ],
+  "10419": [
+   "Crimson Conjuror",
+   57,
+   58,
+   1,
+   null
+  ],
+  "10421": [
+   "Crimson Defender",
+   58,
+   59,
+   1,
+   null
+  ],
   "10423": [
    "Crimson Priest",
    58,
@@ -128856,6 +128947,13 @@
    0,
    null
   ],
+  "10447": [
+   "Chromatic Dragonspawn",
+   59,
+   60,
+   1,
+   null
+  ],
   "10469": [
    "Scholomance Adept",
    58,
@@ -128870,10 +128968,24 @@
    1,
    null
   ],
+  "10472": [
+   "Scholomance Occultist",
+   58,
+   59,
+   1,
+   null
+  ],
   "10477": [
    "Scholomance Necromancer",
    58,
    59,
+   1,
+   null
+  ],
+  "10478": [
+   "Splintered Skeleton",
+   59,
+   60,
    1,
    null
   ],
@@ -128884,10 +128996,24 @@
    0,
    null
   ],
+  "10489": [
+   "Risen Guard",
+   57,
+   59,
+   1,
+   null
+  ],
   "10495": [
    "Diseased Ghoul",
    58,
    59,
+   1,
+   null
+  ],
+  "10498": [
+   "Spectral Tutor",
+   58,
+   60,
    1,
    null
   ],
@@ -129241,6 +129367,13 @@
    1,
    null
   ],
+  "11445": [
+   "Gordok Captain",
+   59,
+   60,
+   1,
+   null
+  ],
   "11447": [
    "Mushgog",
    60,
@@ -129259,13 +129392,6 @@
    "Gordok Reaver",
    58,
    59,
-   1,
-   null
-  ],
-  "11455": [
-   "Wildspawn Felsworn",
-   55,
-   56,
    1,
    null
   ],
@@ -129399,13 +129525,6 @@
    "Taragaman the Hungerer",
    16,
    16,
-   1,
-   null
-  ],
-  "11551": [
-   "Necrofiend",
-   58,
-   60,
    1,
    null
   ],
@@ -129570,10 +129689,10 @@
    1,
    "Silithus"
   ],
-  "11736": [
-   "Stonelash Pincer",
-   56,
-   56,
+  "11735": [
+   "Stonelash Scorpid",
+   54,
+   55,
    0,
    "Silithus"
   ],
@@ -129605,6 +129724,13 @@
    1,
    "Desolace"
   ],
+  "11783": [
+   "Theradrim Shardling",
+   46,
+   46,
+   0,
+   null
+  ],
   "11784": [
    "Theradrim Guardian",
    47,
@@ -129630,6 +129756,13 @@
    "Putridus Shadowstalker",
    42,
    43,
+   1,
+   null
+  ],
+  "11793": [
+   "Celebrian Dryad",
+   45,
+   46,
    1,
    null
   ],
@@ -129934,6 +130067,13 @@
    0,
    null
   ],
+  "13019": [
+   "Burning Blade Seer",
+   33,
+   33,
+   0,
+   null
+  ],
   "13021": [
    "Warpwood Crusher",
    56,
@@ -129955,6 +130095,13 @@
    0,
    null
   ],
+  "13136": [
+   "Hive'Ashi Drone",
+   57,
+   58,
+   0,
+   null
+  ],
   "13256": [
    "Lokholar the Ice Lord",
    63,
@@ -129972,13 +130119,6 @@
   "13282": [
    "Noxxion",
    48,
-   48,
-   1,
-   null
-  ],
-  "13323": [
-   "Subterranean Diemetradon",
-   46,
    48,
    1,
    null
@@ -130739,13 +130879,6 @@
    0,
    null
   ],
-  "249221": [
-   "Wormwing Windwitch",
-   57,
-   59,
-   0,
-   null
-  ],
   "249226": [
    "Death Wailer",
    61,
@@ -131103,13 +131236,6 @@
    0,
    "Riverglades"
   ],
-  "255772": [
-   "Redridge Trapper",
-   35,
-   37,
-   0,
-   "Riverglades"
-  ],
   "255887": [
    "Slydris",
    6,
@@ -131235,6 +131361,13 @@
    58,
    0,
    null
+  ],
+  "256892": [
+   "Kargra the Blind",
+   46,
+   46,
+   4,
+   "Riverglades"
   ],
   "256952": [
    "Twilight Raider",
@@ -131488,6 +131621,13 @@
    4,
    null
   ],
+  "259388": [
+   "Mystmane",
+   13,
+   13,
+   4,
+   null
+  ],
   "259394": [
    "Snapbeak the Quick",
    9,
@@ -131691,13 +131831,6 @@
    1,
    null
   ],
-  "261934": [
-   "Ravasaur Stalker",
-   0,
-   0,
-   1,
-   null
-  ],
   "261974": [
    "Cinder",
    0,
@@ -131777,6 +131910,13 @@
   ],
   "263390": [
    "Tormented Soul",
+   0,
+   0,
+   1,
+   null
+  ],
+  "263396": [
+   "Dark Iron Looter",
    0,
    0,
    1,
@@ -132053,6 +132193,13 @@
    12,
    12,
    4,
+   null
+  ],
+  "279811": [
+   "Young Diemetradon",
+   0,
+   0,
+   0,
    null
   ]
  },
