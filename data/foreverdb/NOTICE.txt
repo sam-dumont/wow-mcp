@@ -135,7 +135,7 @@ keep the notices in the files, and credit "Data from ForeverDB.net
    https://foreverdb.net/contact.
 
 9. Other players' drop counts from Drop Tables (CC BY-SA 4.0)
-   Upstream: https://github.com/valcheffnet/DropTables. Credit: "Drop Tables contributors,
+   Upstream: https://github.com/valcheffnet/DropTables. Credit: "Forever Drop Tables contributors,
    https://github.com/valcheffnet/DropTables". The drop counts are licensed under the
    Creative Commons Attribution-ShareAlike 4.0 International license (CC BY-SA 4.0,
    https://creativecommons.org/licenses/by-sa/4.0/).
@@ -145,7 +145,7 @@ keep the notices in the files, and credit "Data from ForeverDB.net
      creature, and works the chance out with its own formula
      (looted share of kills x drops / corpses opened). It is shown only for creatures
      ForeverDB players have fewer than 30 kills of, labeled "Other players' counts
-     (Drop Tables contributors, CC BY-SA 4.0)", and never added to ForeverDB's own counts.
+     (Forever Drop Tables contributors, CC BY-SA 4.0)", and never added to ForeverDB's own counts.
      As CC BY-SA 4.0 section 3(b) allows, ForeverDB.net shares these adapted counts under
      GPL-3.0, a BY-SA compatible license.
    - Part of the counts were not sent in by Drop Tables players:
