@@ -1923,6 +1923,20 @@
     }
    ]
   },
+  "us.forums.blizzard.com/2401777/15": {
+   "read": "2026-12-11",
+   "lines": 4,
+   "refused": [
+    {
+     "quote": "Hi There,",
+     "why": "greeting"
+    },
+    {
+     "quote": "Hope this helps. Thank you!",
+     "why": "closing remark with no rule"
+    }
+   ]
+  },
   "us.forums.blizzard.com/2403040/1": {
    "read": "2026-12-08",
    "lines": 564,
@@ -2912,6 +2926,49 @@
     {
      "quote": "set to become active and available tomorrow, about two hours before the",
      "why": "Developer reply that never says what is being enabled, so no rule can be recorded from it."
+    }
+   ]
+  },
+  "us.forums.blizzard.com/2446059/1": {
+   "read": "2026-12-11",
+   "lines": 0,
+   "refused": []
+  },
+  "us.forums.blizzard.com/2446356/1": {
+   "read": "2026-12-11",
+   "lines": 52,
+   "refused": [
+    {
+     "quote": "We want WoW Forever raids to have a steady and satisfying difficulty",
+     "why": "developers' commentary with no rule"
+    },
+    {
+     "quote": "Our conclusion today has been: a lot of the early bosses",
+     "why": "developers' commentary introducing the hotfix list"
+    },
+    {
+     "quote": "Starfall now has a spell visual indicating its impact location.",
+     "why": "visual-only change"
+    },
+    {
+     "quote": "We have a known issue affecting those who complete Hyjal Summit.",
+     "why": "intro to the known issue stated in the next sentences"
+    },
+    {
+     "quote": "We will get this bug fixed as quickly as possible next week.",
+     "why": "developer commentary on fix timing, no rule"
+    },
+    {
+     "quote": "As you can see, this round of changes is aimed primarily at",
+     "why": "developer commentary"
+    },
+    {
+     "quote": "As we said before, we want raids to both be approachable",
+     "why": "developer commentary"
+    },
+    {
+     "quote": "Thank you very much for all of your feedback!",
+     "why": "closing remark"
     }
    ]
   }

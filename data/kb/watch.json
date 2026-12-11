@@ -117,6 +117,27 @@
       "url": "https://us.forums.blizzard.com/en/wow/t/2443444.json",
       "page": "https://us.forums.blizzard.com/en/wow/t/2443444",
       "known": "53 posts, staff"
+    },
+    {
+      "key": "forum-2401777",
+      "kind": "discourse",
+      "url": "https://us.forums.blizzard.com/en/wow/t/2401777.json",
+      "page": "https://us.forums.blizzard.com/en/wow/t/2401777",
+      "known": "15 posts, staff"
+    },
+    {
+      "key": "forum-2446059",
+      "kind": "discourse",
+      "url": "https://us.forums.blizzard.com/en/wow/t/2446059.json",
+      "page": "https://us.forums.blizzard.com/en/wow/t/2446059",
+      "known": "1 posts, staff"
+    },
+    {
+      "key": "forum-2446356",
+      "kind": "discourse",
+      "url": "https://us.forums.blizzard.com/en/wow/t/2446356.json",
+      "page": "https://us.forums.blizzard.com/en/wow/t/2446356",
+      "known": "1 posts, staff"
     }
   ],
   "staff_threads": {
@@ -125,7 +146,7 @@
     "category": "wow-forever/346",
     "foreverdb": "https://foreverdb.net/feed.xml",
     "max_pages": 48,
-    "known": "2026-12-10T08:13:59Z"
+    "known": "2026-12-11T05:41:07Z"
   },
   "polestar": {
     "repo": "fitzforge/polestar",
