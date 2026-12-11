@@ -269,6 +269,40 @@ def test_a_hotfix_line_is_its_class_change_whatever_its_topic_says():
     assert not balancechange.promote(doc, s) and doc["records"] == [hawk]
 
 
+def test_a_class_change_the_topic_words_or_the_model_name_is_that_class():
+    """11 Dec 2026: "Instant Poison hits harder" (topic "Rogue poisons", fact subject "spell:Instant Poison",
+    which didn't resolve: the client lists Instant Poison II) and "Revelation now lets Holy Shock and Light's
+    Vigil crit" (topic "items:revelation", no spell fact) went into every class's rules in force."""
+    def line(sid, topic, text, quote):
+        return statement(id=f"refresh-2026-12-08:{sid}", topic=topic, text=text,
+                         sources=[{"url": SOURCE, "date": "2026-12-08", "quote": quote}])
+
+    poison = line("hotfixes-forum-18", "Rogue poisons", "Instant Poison deals 20% more damage.",
+                  "Instant Poison damage increased by 20%.")
+    assert balancechange.statement_class(poison) == "ROGUE"
+    poison["topic"] = "game-rules:realm-rules"  # the fact alone: the spell's base name resolves now
+    poison["facts"] = [{"subject_type": "spell", "subject_name": "Instant Poison", "attribute": "damage"}]
+    assert balancechange.statement_class(poison) == "ROGUE"
+    from wowstats import kbrows
+
+    assert kbrows.subject_info(kbrows.resolve("spell", "Instant Poison"))["class"] == "ROGUE"
+    revelation = line("hotfixes-forum-13", "items:revelation", "Holy Shock and Light's Vigil can now crit from "
+                      "Revelation.", "no longer incorrectly consumed by the initial cast of Holy Shock")
+    assert balancechange.statement_class(revelation) is None
+    # The model names the class with the balance change; code keeps only a class the game has.
+    rec_ = {"source_type": "official", "confidence": "high", "last_verified": "2026-12-09"}
+    b = {"mechanic": "crit", "modes": ["pve"], "level_min": 0, "level_max": 0, "old": "", "new": "",
+         "effective": "2026-12-08", "effect": "Holy Shock and Light's Vigil can crit from the enchant"}
+    assert balancechange.attach(rec_, {"balance": {**b, "class": "Paladin"}}, "Revelation crit text") == ""
+    assert balancechange.statement_class({**revelation, "balance": rec_["balance"]}) == "PALADIN"
+    assert balancechange.attach(rec_, {"balance": {**b, "class": "Elf"}}, "Revelation crit text") == ""
+    assert "class" not in rec_["balance"]
+    # The rows the 8-9 Dec passes wrote are corrected in the data.
+    rows = {r["id"]: r for r in json.loads((ROOT / "data" / "kb" / "balance.json").read_text())["records"]}
+    assert rows["balance:2026-12-07:refresh-2026-12-08-hotfixes-forum-18"]["applies_to"]["classes"] == ["ROGUE"]
+    assert rows["balance:2026-12-08:refresh-2026-12-09-hotfixes-forum-13"]["applies_to"]["classes"] == ["PALADIN"]
+
+
 def test_a_pass_repeating_hand_records_in_its_own_words_adds_nothing():
     # 7 Dec 2026: the passes re-read the tuning post and the hotfix list and added 29 records the hand ones
     # already said (another mechanic, a spec where the hand record has the class, one note of a grouped line,
