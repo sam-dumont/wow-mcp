@@ -123690,6 +123690,13 @@
    0,
    "The Hinterlands"
   ],
+  "2729": [
+   "Elder Crag Coyote",
+   38,
+   40,
+   0,
+   null
+  ],
   "2733": [
    "Apothecary Jorell",
    36,
@@ -125944,13 +125951,6 @@
    0,
    "Feralas"
   ],
-  "5345": [
-   "Diamond Head",
-   45,
-   45,
-   4,
-   "Feralas"
-  ],
   "5346": [
    "Bloodroar the Stalker",
    48,
@@ -127253,6 +127253,13 @@
    1,
    null
   ],
+  "7332": [
+   "Withered Spearhide",
+   34,
+   35,
+   1,
+   null
+  ],
   "7335": [
    "Death's Head Geomancer",
    35,
@@ -127658,6 +127665,13 @@
    45,
    0,
    "Tanaris"
+  ],
+  "7895": [
+   "Ambassador Bloodrage",
+   36,
+   36,
+   2,
+   null
   ],
   "7995": [
    "Vile Priestess Hexx",
@@ -128646,6 +128660,13 @@
    3,
    null
   ],
+  "10198": [
+   "Kashoch the Reaver",
+   60,
+   60,
+   2,
+   null
+  ],
   "10200": [
    "Rak'shiri",
    57,
@@ -129548,13 +129569,6 @@
    45,
    0,
    null
-  ],
-  "11562": [
-   "Drysnap Crawler",
-   33,
-   34,
-   0,
-   "Desolace"
   ],
   "11583": [
    "Nefarian",
@@ -131474,13 +131488,6 @@
    1,
    null
   ],
-  "258152": [
-   "Blackmaw Spearfisher",
-   0,
-   0,
-   1,
-   null
-  ],
   "258516": [
    "Blackmaw Druid",
    0,
@@ -131786,13 +131793,6 @@
    "Twilight Brute",
    39,
    40,
-   0,
-   "Riverglades"
-  ],
-  "261711": [
-   "Empowered Brute",
-   38,
-   39,
    0,
    "Riverglades"
   ],
