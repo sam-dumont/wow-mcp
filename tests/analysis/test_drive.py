@@ -35,6 +35,12 @@ def call(name, args, char=CHAR):
     return tools.call(tools.Ctx(store=FakeStore(), default_char=CHAR), name, {"char": char, **args} if char else args)
 
 
+def measured(metric: str) -> float:
+    """The fixture's value of `metric` as query_metric says it: it moves when the fixture is rebuilt from
+    new Polestar data, so a test reads it rather than pinning it."""
+    return float(call("query_metric", {"metrics": [metric]})["result"].split("\n")[1])
+
+
 def test_the_tools_drive_a_run(env):
     a = call("analyse", {"goals": "Gear for dungeons."})
     assert "analysis_brief" in a["instructions"] and "Gear for dungeons." in a["instructions"]

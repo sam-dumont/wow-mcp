@@ -81,12 +81,18 @@ def test_only_the_troll_mage_creation_loadout_is_a_source_for_starting_gear():
 
 def test_outfit_archive_covers_saved_and_reconstructed_gear():
     outfits = demo3d.roster_outfits()
-    for cls, old_item in (("PRIEST", 4113), ("MAGE", 4944), ("ROGUE", 281322)):
-        # The recorded acquisitions put these items into the replay between exact sheets.
-        # The priest's is 4113 since the replay scores each level with that level's weights.
-        sheets = next(sheets for profile, sheets in outfits.items() if profile.cls == cls)
-        assert any(len(s) > 1 and any(it["item_id"] == old_item for it in s) for s in sheets)
-        assert any(len(s) == 1 and s[0]["item_id"] == old_item for s in sheets)
+    saved: dict[str, set[int]] = {}
+    for r in generate.demo_roster("2026-01-31"):
+        if r["feed"] == "wow-gear":
+            saved.setdefault(r["char"], set()).update(it["item_id"] for it in json.loads(r["items"]))
+    for cls in ("PRIEST", "MAGE", "ROGUE"):
+        # The recorded acquisitions put items no saved sheet has into the replay between exact sheets:
+        # each is worn in an outfit and on its own. Which items they are moves with Polestar's quest
+        # rewards (on v0.4.5.2's data the priest's replay no longer wears 4113), so they are read, not pinned.
+        profile, sheets = next((p, sheets) for p, sheets in outfits.items() if p.cls == cls)
+        worn = {it["item_id"] for s in sheets if len(s) > 1 for it in s}
+        alone = {s[0]["item_id"] for s in sheets if len(s) == 1}
+        assert (worn & alone) - saved[profile.name], cls
     # Slot toggles can also isolate the very same weapon with another enchant.
     staff = {"slot": 16, "item_id": 35}
     ring = {"slot": 11, "item_id": 5001}

@@ -364,13 +364,19 @@ def with_game_items(polestar: dict, game: dict, fdb: dict) -> dict:
             else:
                 del sources[iid]
     # All gear sources share one quest record. Fill the requirements even
-    # when Polestar or a ForeverDB source installed a record first.
+    # when Polestar or a ForeverDB source installed a record first. A quest
+    # done in a dungeon is that dungeon's, whoever made the record: Polestar
+    # zones a quest by its giver and never flags a dungeon (Polestar v0.4.5.2
+    # took over The Saltseer Captain, 95791, as Stranglethorn Vale, not a
+    # dungeon quest, where forever-db puts it in The Drowned City).
     for qid in quests:
         side, races, classes = forever.quest_gates(qid)
         q = quests[qid]
+        dungeon = (forever.area(forever.quest_dungeon(qid)) or {}).get("name")
         quests[qid] = {**q, "side": side if side in (1, 2) else q.get("side", 3),
                        "race": races or q.get("race", 0), "class": classes or q.get("class", 0),
-                       "req": (forever.quest(qid) or {}).get("min_level") or q.get("req", 0)}
+                       "req": (forever.quest(qid) or {}).get("min_level") or q.get("req", 0),
+                       **({"zone_name": dungeon, "dungeon": True} if dungeon else {})}
     return {**polestar, "items": items, "names": names, "sources": sources, "quests": quests,
             "era_only": era_only, "item_stats": {k: v for k, v in (game.get("source") or {}).items() if k != "tables"},
             "foreverdb": fdb_meta}

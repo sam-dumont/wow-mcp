@@ -60,11 +60,14 @@ def test_four_points_on_polestars_route_with_the_bolts_first():
     led = crafting.Ledger(w)
     rt = crafting.route(TAILORING, 121, 125, w, led)
     (step,) = rt["steps"]
-    # Polestar 0.4.4's route: Azure Silk Hoods from 121 (0.4.3.1 made Stylish Red Shirts there).
-    assert (step["spell"], step["from"], step["to"], step["step"]) == (8760, 121, 125, 22)
+    # Polestar 0.4.4's route: Azure Silk Hoods from 121 (0.4.3.1 made Stylish Red Shirts there), at the
+    # guide's own step for them (the step numbers move between Polestar releases).
+    hoods = next(st["n"] for st in crafting.guide(TAILORING)["steps"]
+                 if any(x["t"] == "craft" and x.get("until") and x["spell"] == 8760 for x in st.get("goals") or []))
+    assert (step["spell"], step["from"], step["to"], step["step"]) == (8760, 121, 125, hoods)
     assert step["crafts"] == 4
-    # 4 hoods take 8 Bolts of Silk Cloth, made from 32 Silk Cloth: the guide's bolts are their own step ahead
-    # (step 20); then 8 Blue Dye and 4 Fine Thread (3 in the bags) from a vendor.
+    # 4 hoods take 8 Bolts of Silk Cloth, made from 32 Silk Cloth: the guide's bolts are a step of their own
+    # before it; then 8 Blue Dye and 4 Fine Thread (3 in the bags) from a vendor.
     assert step["also"] == [{"spell": 3839, "item": 4305, "count": 8, "name": "Bolt of Silk Cloth"}]
     rows = {r["item_id"]: r for r in led.rows()}
     assert rows[4306]["need"] == 32 and 4305 not in rows

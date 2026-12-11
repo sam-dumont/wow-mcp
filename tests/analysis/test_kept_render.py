@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import copy
 
-from tests.analysis.test_drive import CHAR, call, env  # noqa: F401  (env: the fixture)
+from tests.analysis.test_drive import CHAR, call, env, measured  # noqa: F401  (env: the fixture)
 from wowstats import analysis
 from wowstats.analysis import load_state, prep, save_state, standing, verify
 
@@ -41,7 +41,7 @@ def _good(env) -> dict:  # noqa: F811
         "key": "combat-share", "title": "Combat {combat_share:pct}",
         "claim": "You spent {combat_share:pct} of your time in combat, even in 5-player groups.",
         "constants": [{"value": 5, "label": "group-size"}],
-        "expect": {"combat_share": 0.209}, "relevance": 1, "action": None, "sql": ""},
+        "expect": {"combat_share": measured("combat_share")}, "relevance": 1, "action": None, "sql": ""},
         "metric_query": {"metrics": ["combat_share"]}})
     assert got["stored"], got
     return got
@@ -49,7 +49,8 @@ def _good(env) -> dict:  # noqa: F811
 
 def test_a_proposal_with_a_percent_and_a_constant_is_judged_not_raised(env):  # noqa: F811
     got = _good(env)
-    assert got["finding"]["text"] == "You spent 21% of your time in combat, even in 5-player groups."
+    share = measured("combat_share")
+    assert got["finding"]["text"] == f"You spent {share * 100:.0f}% of your time in combat, even in 5-player groups."
 
 
 def test_a_kept_percent_with_no_unit_is_marked_and_the_rest_still_reads(env):  # noqa: F811
