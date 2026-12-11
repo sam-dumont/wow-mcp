@@ -487,3 +487,30 @@ def test_publisher_verifies_added_staff_replies_and_preserves_existing_ones(repo
     assert allowed.staff_problems(path, old, None)
     monkeypatch.setattr(web.Fetcher, "get", lambda self, url: (503, b""))
     assert apply.content_problems(path, old.encode(), new.encode())
+
+
+def test_foreverdbs_licence_files_are_checked_only_where_the_candidate_changes_them(monkeypatch):
+    """11 Dec 2026: ForeverDB.net reworded a credit in NOTICE.txt while the watch ran; the candidate kept main's
+    copy, and the whole update was refused. A file the candidate keeps is the next run's to take."""
+    import watch
+
+    served = {n: (apply.ROOT / "data" / "foreverdb" / n).read_bytes() for n in ("LICENSE.txt", "COPYING.txt")}
+    notice = (apply.ROOT / "data" / "foreverdb" / "NOTICE.txt").read_bytes()
+    served["NOTICE.txt"] = notice + b"\n14. Another credit.\n"
+
+    class Fdb:
+        def download(self, into):
+            return {}
+
+        def read_files(self, src):
+            return {}, {}, dict(served)
+
+    monkeypatch.setattr(watch, "foreverdb", lambda: Fdb())
+    sources = {"data/foreverdb/item-sources.json": b"{}"}
+    assert apply.licence_problems("HEAD", sources) == []
+    # Changed by the candidate: it must be what ForeverDB.net serves, and GPL-3.0 must carry it.
+    assert apply.licence_problems("HEAD", {**sources, "data/foreverdb/NOTICE.txt": notice + b"x\n"})
+    assert apply.licence_problems("HEAD", {**sources, "data/foreverdb/NOTICE.txt": served["NOTICE.txt"]}) == []
+    served["NOTICE.txt"] = notice + b"\nNon-commercial use only.\n"
+    why = apply.licence_problems("HEAD", {**sources, "data/foreverdb/NOTICE.txt": served["NOTICE.txt"]})
+    assert why and "GPL-3.0" in why[0]
