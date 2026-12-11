@@ -40,7 +40,7 @@ It takes under 5 seconds and gives the same file byte for byte on every run (it 
 WorldMapOverlay and UiMapXMapArt, and UiMap, from wago.tools at the pinned build: Places, below). To redo it after a Polestar release:
 
 ```sh
-git clone --depth 1 --branch v0.4.4.2 https://github.com/fitzforge/polestar /tmp/polestar
+git clone --depth 1 --branch v0.4.5.2 https://github.com/fitzforge/polestar /tmp/polestar
 node tools/route_reference/export.mjs --polestar /tmp/polestar
 ```
 
