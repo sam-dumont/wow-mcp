@@ -635,6 +635,20 @@ def _by_name() -> dict[str, dict[str, str]]:
     return out
 
 
+@lru_cache(maxsize=1)
+def _one_class_spell() -> dict[str, str]:
+    """{name: typed id} of the class spells whose name only one class has, with a ranked spell's base name
+    ("Instant Poison" for Instant Poison II: the client tables list the ranks, a hotfix names the spell; 11 Dec
+    2026, "spell:Instant Poison" didn't resolve and the change went into every class's rules in force)."""
+    seen: dict[str, set[str]] = {}
+    ids: dict[str, str] = {}
+    for token in classguide.CLASSES:
+        for k, v in balance._class_names(token).items():
+            seen.setdefault(_norm(k), set()).add(token)
+            ids.setdefault(_norm(k), v)
+    return {k: ids[k] for k, who in seen.items() if len(who) == 1}
+
+
 def resolve(kind: str, name: str, hint: str = "", classes=()) -> str | None:
     """A subject the KB bot's model names ({type, name, id}) as a typed id, by code: the hint when it resolves
     and names the same thing, else the name in the tables (a class's own spells and talents first, a place
@@ -660,6 +674,8 @@ def resolve(kind: str, name: str, hint: str = "", classes=()) -> str | None:
             names = {_norm(k): v for k, v in balance._class_names(token).items()} if token else {}
             if n in names:
                 return names[n]
+        if not classes and kind == "spell" and (got := _one_class_spell().get(n)):
+            return got
     if kind == "profession":
         m = next((r for r in RANKS if n.startswith(_norm(r) + " ")), None)
         if m and (pid := _by_name().get("profession", {}).get(n[len(_norm(m)):].strip())):

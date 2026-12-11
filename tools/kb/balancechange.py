@@ -53,16 +53,19 @@ PROMPT = (" For a statement about an official balance change (a number or behavi
           "(pve, pvp or both: pvp alone when the notes put it under Player versus Player or it only matters "
           "there), `level_min`/`level_max` (0 and 0 for every level), `old` and `new` as the notes state them "
           "(\"\" when they don't), `effective` (YYYY-MM-DD, the day it took effect) and `effect` (one short line "
-          "in your own words). For a bug fix with no balance effect, a quest, loot or text fix, and anything "
-          "unofficial: `mechanic` \"\" and the rest empty.")
+          "in your own words), `class` (the one class whose spells, talents, poisons, pets or class mechanic "
+          "it changes, as the game names the class, even when the page doesn't say it: Instant Poison is a "
+          "Rogue's, Holy Shock a Paladin's; \"\" when it reaches players of every class: an item or enchant "
+          "anyone uses, a race, enemies, consumables, a zone). For a bug fix with no balance effect, a quest, "
+          "loot or text fix, and anything unofficial: `mechanic` \"\" and the rest empty.")
 PROPERTIES = {"balance": {
     "type": "object",
     "properties": {"mechanic": {"type": "string", "enum": ["", *balance.MECHANICS]},
                    "modes": {"type": "array", "items": {"type": "string", "enum": list(balance.MODES)}},
                    "level_min": {"type": "integer"}, "level_max": {"type": "integer"},
                    "old": {"type": "string"}, "new": {"type": "string"}, "effective": {"type": "string"},
-                   "effect": {"type": "string"}},
-    "required": ["mechanic", "modes", "level_min", "level_max", "old", "new", "effective", "effect"],
+                   "effect": {"type": "string"}, "class": {"type": "string"}},
+    "required": ["mechanic", "modes", "level_min", "level_max", "old", "new", "effective", "effect", "class"],
     "additionalProperties": False}}
 
 
@@ -122,8 +125,10 @@ def attach(rec: dict, proposal: dict, evidence: str) -> str:
         return "balance: the effect copies its source"
     lo, hi = b.get("level_min") or 0, b.get("level_max") or 0
     levels = [lo, hi] if isinstance(lo, int) and isinstance(hi, int) and 0 < lo <= hi <= 60 else None
+    cls = balance.who(str(b.get("class") or "").strip() or None)["class"]  # a class the game has, or none
     rec["balance"] = {"mechanic": b["mechanic"], "modes": modes, "levels": levels, "old": old or None,
-                      "new": new or None, "effective": effective.isoformat(), "effect": effect}
+                      "new": new or None, "effective": effective.isoformat(), "effect": effect,
+                      **({"class": cls} if cls else {})}
     return ""
 
 
@@ -132,7 +137,10 @@ def _topic_class(topic) -> str | None:
     "classes:hunter" the refresh pass writes), or None."""
     from wowstats import classguide
 
-    return next((t for p in str(topic or "").split(":") if p.strip() and (t := classguide.token(p.strip()))), None)
+    # A part, or its first word: "Rogue poisons" is the rogue's (11 Dec 2026: Instant Poison's +20% went into
+    # every class's rules in force under that topic).
+    return next((t for p in str(topic or "").split(":") if p.strip()
+                 and (t := classguide.token(p.strip()) or classguide.token(p.split()[0]))), None)
 
 
 def _subject_class(s: dict) -> str | None:
@@ -152,11 +160,14 @@ def _subject_class(s: dict) -> str | None:
 def statement_class(s: dict, spells: bool = True) -> str | None:
     """The class a statement is for, by code: its `class`, else the class a part of its topic names, else (with
     `spells`: a balance change, not about one dungeon, whose bosses cast class spells) the class of the spells its
-    facts are about. None: everyone's. Before this, a hotfix line under the topic "classes:hunter" (Arcane Shot's
+    facts are about, else the class the model named for the balance change (`balance.class`, a class the game
+    has: "Revelation now lets Holy Shock crit" names no class and no spell fact, 11 Dec 2026). None: everyone's.
+    Before this, a hotfix line under the topic "classes:hunter" (Arcane Shot's
     damage) went into every class's rules in force (#638). A research lane's guide text passes spells=False: a
     boss's Drain Life is not a warlock's."""
     return (balance.who(s.get("class"))["class"] if s.get("class") else None) or _topic_class(s.get("topic")) \
-        or (_subject_class(s) if spells and not _dungeon_levels(s) else None)
+        or (_subject_class(s) if spells and not _dungeon_levels(s) else None) \
+        or (s.get("balance") or {}).get("class")
 
 
 def _letters(name: str) -> str:
