@@ -1851,6 +1851,32 @@
     }
    ]
   },
+  "us.forums.blizzard.com/2361993/1": {
+   "read": "2026-12-11",
+   "lines": 5,
+   "refused": [
+    {
+     "quote": "Greetings!",
+     "why": "Greeting, no rule."
+    },
+    {
+     "quote": "super excited about the reception to our first episode",
+     "why": "Podcast commentary with no game rule."
+    },
+    {
+     "quote": "This next episode is going to focus heavily Class Design",
+     "why": "Podcast episode announcement, no game rule."
+    },
+    {
+     "quote": "any other topics that you would like developer insights on",
+     "why": "Request for podcast topic suggestions, no game rule."
+    },
+    {
+     "quote": "feel free to post and let us know what topics",
+     "why": "Invitation to post feedback, no game rule."
+    }
+   ]
+  },
   "us.forums.blizzard.com/2368705/1": {
    "read": "2026-12-09",
    "lines": 5,
