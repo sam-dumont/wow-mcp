@@ -966,23 +966,25 @@ def lane_brief(run: dict | None, lid: str | None, data: dict | None = None, rule
 
 
 # The balance mechanics (wowstats.balance.MECHANICS) each lane's question turns on. A lane carries the
-# changes on these; the synthesis carries every one. `other` is in each: its changes say no mechanic.
-# Before this, each lane carried every change for the class, and everyone's on any mechanic (Alterac
-# Valley's Honor in kill_speed): with 8 more rows for everyone on 7 Dec 2026, a druid's kill_speed lane
-# went to 8,298 bytes against LANE_MAX 8,000.
+# changes on these; the synthesis carries every one. A change with no mechanic (`other`) goes by its
+# subject: on a class's own kit (a talent, a spell) to the lanes on the character's fights (`other`), on
+# the world (a boss, a dungeon's loot, a world buff: balance.row's `world`) to the world's lanes (`world`).
+# Before the mechanics, each lane carried every change for the class (Alterac Valley's Honor in
+# kill_speed: a druid's lane at 8,298 bytes on 7 Dec 2026, against LANE_MAX 8,000); before the subject,
+# each hotfix to a boss or a dungeon went to every lane (a hunter's kill_speed at 8,049 on 11 Dec 2026).
 _FIGHT = ("damage", "crit", "procs", "cooldowns", "talents", "pets", "mana", "enemy_health", "other")
 _RISK = ("health", "healing", "armor", "enemy_damage", "enemy_health", "crowd_control", "pets", "other")
 LANE_MECHANICS = {
     "kill_speed": _FIGHT,
     "pulls": tuple(dict.fromkeys(_FIGHT + _RISK)),
     "deaths": _RISK,
-    "gear": ("damage", "crit", "procs", "armor", "health", "healing", "mana", "other"),
+    "gear": ("damage", "crit", "procs", "armor", "health", "healing", "mana", "other", "world"),
     "talents": _FIGHT + ("healing", "armor"),
-    "route": ("enemy_damage", "enemy_health", "health", "healing", "mana", "reputation", "lockouts", "other"),
-    "zones": ("enemy_damage", "enemy_health", "reputation", "other"),
-    "dungeons": ("enemy_damage", "enemy_health", "lockouts", "reputation", "honor", "other"),
-    "sessions": ("lockouts", "honor", "reputation", "other"),
-    "gold": ("mana", "healing", "health", "reputation", "honor", "other"),
+    "route": ("enemy_damage", "enemy_health", "health", "healing", "mana", "reputation", "lockouts", "world"),
+    "zones": ("enemy_damage", "enemy_health", "reputation", "world"),
+    "dungeons": ("enemy_damage", "enemy_health", "lockouts", "reputation", "honor", "world"),
+    "sessions": ("lockouts", "honor", "reputation", "world"),
+    "gold": ("mana", "healing", "health", "reputation", "honor", "world"),
 }
 
 
@@ -1003,9 +1005,10 @@ def lane_rules(rules: dict | None, lid: str | None = None) -> dict | None:
     left: dict[str, int] = {}
 
     def mine(r: dict) -> bool:
-        if keep is None or r.get("mechanic") in keep:
+        on = "world" if r.get("world") else r.get("mechanic")
+        if keep is None or on in keep:
             return True
-        left[r["mechanic"]] = left.get(r["mechanic"], 0) + 1
+        left[on] = left.get(on, 0) + 1
         return False
 
     def by_day(rows: list[dict]) -> list[dict]:
