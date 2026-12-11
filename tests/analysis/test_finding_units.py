@@ -9,7 +9,7 @@ neither format."""
 
 from __future__ import annotations
 
-from tests.analysis.test_drive import call, env  # noqa: F401  (env: the fixture)
+from tests.analysis.test_drive import call, env, measured  # noqa: F401  (env: the fixture)
 
 
 def propose(f, **kw):
@@ -25,10 +25,11 @@ def test_pct_on_a_count_metric_is_refused(env):  # noqa: F811
 
 
 def test_pct_on_a_share_metric_stands(env):  # noqa: F811
+    share = measured("combat_share")
     got = propose({"claim": "You spent {combat_share:pct} of your time in combat.", "sql": "",
-                   "expect": {"combat_share": 0.209}}, metric_query={"metrics": ["combat_share"]})
+                   "expect": {"combat_share": share}}, metric_query={"metrics": ["combat_share"]})
     assert got["stored"], got
-    assert "21%" in got["finding"]["text"]
+    assert f"{share * 100:.0f}%" in got["finding"]["text"]
 
 
 def test_dur_on_seconds_stands_and_on_a_count_is_refused(env):  # noqa: F811

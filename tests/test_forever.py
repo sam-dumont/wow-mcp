@@ -318,7 +318,10 @@ def test_a_quest_forever_db_lacks_is_zoned_where_its_giver_stands():
     assert r.available, r.why
     qs = r.data["quests"]
     assert qs["94877"]["zone_name"] == "Riverglades"
+    # Polestar v0.4.5.2 has the second in its own quest table, zoned by its giver (Stranglethorn Vale):
+    # the dungeon still names it, and it stays a dungeon quest.
     assert qs["95791"]["zone_name"] == forever.quest_zone(95791, 1434) == "The Drowned City"
+    assert qs["95791"]["dungeon"]
 
 
 def test_a_quest_forever_db_zones_nowhere_takes_its_dungeon(monkeypatch):

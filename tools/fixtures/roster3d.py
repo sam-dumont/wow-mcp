@@ -55,7 +55,7 @@ def weapon_parts(kind):
                 box((-.07, -.02, -.37), (.012, .02, -.18)), box((-.077, -.005, -.37), (-.069, .005, .37))]
     if kind == "axe":
         return [box((-.022, -.024, -.17), (.022, .024, .61)), box((-.13, -.033, .40), (.13, .033, .59))]
-    length = .28 if kind == "dagger" else .61
+    length = {"dagger": .28, "thrown": .16}.get(kind, .61)
     return [box((-.019, -.017, -.12), (.019, .017, .02)), box((-.10, -.02, .02), (.10, .02, .047)),
             box((-.034, -.012, .047), (.034, .012, length))]
 
@@ -63,8 +63,11 @@ def weapon_parts(kind):
 def item_looks():
     by_slot = {1: "helm", 2: "jewelry", 3: "shoulders", 5: "chest", 6: "belt", 7: "trousers", 8: "boots",
                9: "wrists", 10: "gloves", 11: "jewelry", 12: "jewelry", 13: "jewelry", 14: "jewelry", 15: "cloak"}
-    by_weapon = {1: "axe", 2: "bow", 3: "gun", 4: "mace", 5: "mace", 7: "blade", 8: "blade", 10: "staff",
-                 15: "dagger", 19: "wand"}
+    # Every weapon subclass (ItemSubClass 2): a piece the gear history picks can be any of them (11 Dec 2026:
+    # Polestar v0.4.5.2's quest 224 gave a rogue Cheese Knife, a thrown weapon, and the build stopped on it).
+    by_weapon = {0: "axe", 1: "axe", 2: "bow", 3: "gun", 4: "mace", 5: "mace", 6: "staff", 7: "blade",
+                 8: "blade", 10: "staff", 13: "dagger", 14: "blade", 15: "dagger", 16: "thrown", 18: "bow",
+                 19: "wand", 20: "staff"}
     out = {}
     colors_by_class = {c.cls: colors for c, colors in zip(roster.CHARACTERS, DYES, strict=True)}
     colors_by_class["PRIEST"] = ((96, 112, 150), (214, 214, 230))
@@ -157,7 +160,7 @@ def add_creatures(golden):
 
 def write_store(root: Path):
     """Write an isolated fixture in the test FileDataID range."""
-    shapes = {kind: weapon_parts(kind) for kind in ("bow", "gun", "blade", "axe", "dagger")}
+    shapes = {kind: weapon_parts(kind) for kind in ("bow", "gun", "blade", "axe", "dagger", "thrown")}
     golden = g.build(item_looks(), shapes)
     golden["files"].update(g.character(gestures=gestures("PRIEST")))
     for index, c in enumerate(roster.CHARACTERS, 1):

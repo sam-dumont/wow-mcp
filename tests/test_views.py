@@ -220,6 +220,7 @@ def test_owner_overview_uses_the_planner_anchor_and_the_last_recorded_session(
     import json
 
     from wowstats import eventstore, ui
+    from wowstats.mcp import route as mroute
 
     name = "Hero-Test"
     guide = "forever/alliance/40-50/01b-riverglades"
@@ -236,7 +237,9 @@ def test_owner_overview_uses_the_planner_anchor_and_the_last_recorded_session(
     status, _, body = owner.get(f"/api/overview?name={name}")
     assert status == 200
     overview = json.loads(body)
-    route = ({"guide": guide, "guide_title": "Riverglades", "anchor_step": expected_step, "anchor_title": "Gronok's Key"}
+    # The step's title is the route reference's (Polestar renumbers its steps between releases).
+    title = next((st[2] for st in mroute.reference().guides[guide]["steps"] if st[0] == expected_step), None)
+    route = ({"guide": guide, "guide_title": "Riverglades", "anchor_step": expected_step, "anchor_title": title}
              if expected_step else None)
     assert overview["current_route"] == route
     expected_end = rows[-1]["_time"]

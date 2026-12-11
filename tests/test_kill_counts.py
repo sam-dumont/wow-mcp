@@ -35,7 +35,9 @@ def layer(rows):
 
 @pytest.fixture(scope="module")
 def both():
-    rows = [r for r in D.rows_for("full") if r.get("char") in (D.CHAR, None)]
+    # The combat log from the switch-on day only: before it, kill_speed reads the Recorder (its fallback). On
+    # the whole demo every level with kills has fights since Polestar v0.4.5.2's route, and no row fell back.
+    rows = [r for r in D.rows_for("combatlog-later") if r.get("char") in (D.CHAR, None)]
     kills = [r for r in rows if r.get("feed") == "wow-recorder" and r.get("kind") == "kill"]
     # One kill record in three again, paying nothing: tapped by another player, as the game writes it.
     unpaid = [{**{k: v for k, v in r.items() if k != "xp_reward"}, "source_id": r["source_id"] + ":unpaid",
@@ -69,10 +71,13 @@ def test_every_kill_rate_reads_the_kills_that_paid(both):
 
 def test_the_fallback_kill_speed_counts_the_kills_that_paid(both):
     db, more = both[1]
+    # Outside instances, as every kill rate (the RATES test above): a dungeon's kills stay out.
     got = db.execute("""SELECT ks.kills, COUNT(r.rec_id) FILTER (WHERE r.xp_reward > 0) FROM kill_speed ks
         LEFT JOIN records r ON r.kind = 'kill' AND r.session_id = ks.session_id AND r.level IS ks.level
+        AND (SELECT CASE WHEN r.t <= tl.t1 THEN tl.instance END FROM timeline tl WHERE tl.t0 < r.t
+             ORDER BY tl.t0 DESC LIMIT 1) IS NULL
         WHERE ks.basis = 'recorder' GROUP BY ks.session_id, ks.level, ks.kills""").fetchall()
-    assert got and all(k == paid for k, paid in got)
+    assert got and all(k == paid for k, paid in got), [g for g in got if g[0] != g[1]]
     assert {r["kill_speed_basis"] for r in more(metrics=["kill_speed_combat_s"], group_by=["kill_speed_basis"])} >= {
         "recorder"}
 

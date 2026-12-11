@@ -62,8 +62,10 @@ def test_wolfsbane_keeps_its_confirmed_quest_and_drops_the_unidentified_chain():
 
 def test_placeholder_and_withdrawn_quests_offer_no_gear_or_completion_credit():
     ref = gear.reference()
-    withdrawn = ref.data["quests"]["88758"]  # The historical Codex record keeps its Alliance race mask.
-    assert (withdrawn["side"], withdrawn["race"]) == (1, 4294967373)
+    # Sentiments of the Lost (88758): the historical Codex record kept its Alliance race mask; Polestar
+    # v0.4.5.2's Codex drops the quest. Either way it gives nothing and credits nothing.
+    withdrawn = ref.data["quests"].get("88758")
+    assert withdrawn is None or (withdrawn["side"], withdrawn["race"]) == (1, 4294967373)
     assert ref.data["quests"]["5532"]["name"].startswith("<NYI>")
     for iid, qid in ((13812, 5532), (281258, 88758)):
         assert all(s.get("quest") != qid for s in ref.data["sources"].get(str(iid), []))

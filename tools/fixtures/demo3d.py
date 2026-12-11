@@ -407,8 +407,20 @@ def read_icons(root: Path, build: str) -> None:
         raise ValueError(f"demo3d: {root} is missing icon files {gone[:20]}; rerun build-icons")
 
 
-def require_equipment(assembled: list[dict]) -> None:
-    missing = {(m["item_id"], m["why"]) for a in assembled for m in a.get("missing", ())}
+@cache
+def hotfix_items() -> frozenset[int]:
+    """Items only the client's hotfix rows carry (data/game-items.json `from` "hotfix"): the store's Item table
+    is the DB2's, so none of them ever resolves there."""
+    items = json.loads((ROOT / "data" / "game-items.json").read_text(encoding="utf-8"))["items"]
+    return frozenset(int(i) for i, it in items.items() if it.get("from") == "hotfix")
+
+
+def require_equipment(assembled: list[dict], hotfix: frozenset[int] | None = None) -> None:
+    """Every item the roster wears resolves in the store, but one the server can't draw for anyone either: an
+    item only the hotfix rows carry (11 Dec 2026: Polestar v0.4.5.2 credited quest 224 with Cheese Knife, a
+    hotfix item, the gear history put it on a demo character, and the demo build stopped)."""
+    hotfix = hotfix_items() if hotfix is None else hotfix
+    missing = {(m["item_id"], m["why"]) for a in assembled for m in a.get("missing", ()) if m["item_id"] not in hotfix}
     if missing:
         raise ValueError(f"demo3d: unresolved roster equipment: {sorted(missing)}")
 

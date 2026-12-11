@@ -292,20 +292,18 @@
     - {tool: gear, path: "slots[slot=Waist].best_now.item"}
     - {tool: gear, args: {mode: lvl}, path: "slots[slot=Waist].best_now.item"}
 
-- id: zone_quest_upgrade
+- id: dungeon_quest_upgrade
   group: gear
   persona: gearer
   difficulty: hard
   question: >-
-    Among the gear upgrades that come from a quest in the zone the character is in now, take the
-    one with the biggest jump in standing (the second percentage minus the first). How does the
-    gear advice put that upgrade's standing, in the form "NN% → NN%"?
-  answer: zone_quest_upgrade_line
+    Among the gear upgrades that come from a quest done inside a dungeon, take the one with the
+    biggest jump in standing (the second percentage minus the first). How does the gear advice put
+    that upgrade's standing, in the form "NN% → NN%"?
+  answer: dungeon_quest_upgrade_line
   match: pct_line
   tools: [gear]
   probes:
-    # The demo's (Stormwind at 46) is an off hand, which gear's shortlist leaves to its options.
-    - {tool: gear, args: {limit: 40}, path: "next_upgrades[*].line", holds: some}
     - {tool: gear, args: {options: true, limit: 20}, path: "slots[*].options[*].line", holds: any}
 
 # Bloodmage Mantle (an easy 43% drop, +2.4) since 2026-11-24, not Green Silken

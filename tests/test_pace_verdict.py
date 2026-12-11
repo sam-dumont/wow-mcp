@@ -1,7 +1,7 @@
 """The pace verdict on the owner's shape (1 Dec 2026): the last 5 levels at
 1.4× Polestar's route time, inside the Overview's old 1.5× band, read "On
 track" beside "1.4×". On the demo with its last 5 finished levels' splits
-doubled (0.7× to 1.4×), the Overview, /api/char and the MCP's next_moves
+set to 1.4× the route, the Overview, /api/char and the MCP's next_moves
 say one verdict, the server's: slower than the route, amber. Without a
 pace, next_moves says why, as the page does.
 About 10 s, most of it the demo's build (shared with the other demo tests
@@ -13,6 +13,7 @@ import json
 
 from tests import degraded as D
 from wowstats import insights, ui
+from wowstats.mcp import route
 from wowstats.mcp import tools as T
 from wowstats.mcp.store import Store as MStore
 
@@ -20,12 +21,15 @@ SAID = "slower than Polestar's route"
 
 
 def slower_rows() -> list[dict]:
-    """The demo, its last 5 finished levels twice as long: 1.4× the route."""
+    """The demo, its last 5 finished levels 1.4× the route's time for them (wowstats.mcp.route's level
+    time, the layer's planned_s): the owner's shape whatever route the demo was built from."""
     rows = D.rows_for("full")
+    who = next(r for r in rows if r["feed"] == "wow-character" and r.get("class"))
     done = sorted((r for r in rows if r["feed"] == "wow-level" and r["partial"] == "false"),
                   key=lambda r: int(r["level"]))
     for r in done[-5:]:
-        r["seconds"] = str(int(r["seconds"]) * 2)
+        planned = route.reference().level(int(r["level"]), who["faction"], who["class"])["expected_s"]
+        r["seconds"] = str(round(planned * 1.4))
     return rows
 
 

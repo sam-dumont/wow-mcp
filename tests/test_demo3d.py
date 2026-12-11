@@ -229,3 +229,14 @@ def test_oversized_roster_is_refused_before_extraction(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="exceeds the 1024-byte limit"):
         roster_asset.fetch(cache)
     assert not list(cache.iterdir())
+
+
+def test_a_hotfix_only_item_never_stops_the_roster_build():
+    """11 Dec 2026: Polestar v0.4.5.2 credits quest 224 with Cheese Knife (287061), an item only the client's
+    hotfix rows carry; the gear history dressed a demo character in it and the build stopped. Such an item
+    can't be in the store's Item table; any other unresolved item still stops it."""
+    assert 287061 in demo3d.hotfix_items()
+    knife = {"missing": [{"slot": 16, "item_id": 287061, "why": "not in Forever's item tables"}]}
+    demo3d.require_equipment([knife])
+    with pytest.raises(ValueError, match="unresolved roster equipment"):
+        demo3d.require_equipment([knife, {"missing": [{"slot": 1, "item_id": 2576, "why": "x"}]}])

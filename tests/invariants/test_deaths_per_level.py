@@ -50,20 +50,31 @@ def test_a_hand_counted_case():
     assert views.deaths_per_level({"15": 1}, climb, [(views.parse_t(_t(9, 19)).timestamp(),) * 2], []) is None
 
 
-@pytest.mark.parametrize("scenario, want", [
+def _deaths_in(rows: list[dict], levels: list[int]) -> int:
+    """The Recorder's deaths between its ding into each level and its ding out of it, counted from the rows
+    (the demo's deaths move with the Polestar route it is generated from)."""
+    rec = [r for r in rows if r["feed"] == "wow-recorder"]
+    ding = {int(r["level"]): views.parse_t(r["_time"]) for r in rec if r.get("kind") == "level"}
+    return sum(1 for r in rec if r.get("kind") == "death"
+               for lv in levels if ding[lv] <= views.parse_t(r["_time"]) < ding[lv + 1])
+
+
+@pytest.mark.parametrize("scenario, levels", [
     # Dings into 23 to 46 seen, first record before the ding into 23 (level 22
-    # is partial, 46 in play): 23..45, 23 levels, 22 deaths in them.
-    ("full", {"value": 22 / 23, "deaths": 22, "levels": list(range(23, 46))}),
-    # The Recorder from 11-12 on: 40 began on 11-10, 46 is in play. Levels 41
-    # to 45, four deaths (three in Stranglethorn, one in Feralas).
-    ("recorder-later", {"value": 0.8, "deaths": 4, "levels": [41, 42, 43, 44, 45]}),
+    # is partial, 46 in play): 23..45, 23 levels.
+    ("full", list(range(23, 46))),
+    # The Recorder from 11-12 on: 40 began on 11-10, 46 is in play. Levels 41 to 45.
+    ("recorder-later", [41, 42, 43, 44, 45]),
     # An hour off in level 28 (its split is longer than the Recorder saw):
-    # 28 and its death leave both sides. 21 deaths over 22 levels.
-    ("recorder-gap", {"value": 21 / 22, "deaths": 21, "levels": [lv for lv in range(23, 46) if lv != 28]}),
+    # 28 and its deaths leave both sides.
+    ("recorder-gap", [lv for lv in range(23, 46) if lv != 28]),
     ("no-recorder", None),
 ])
-def test_the_page_reads_deaths_and_levels_over_the_same_levels(tmp_path, scenario, want):
-    vl = D.VL(D.rows_for(scenario))
+def test_the_page_reads_deaths_and_levels_over_the_same_levels(tmp_path, scenario, levels):
+    rows = D.rows_for(scenario)
+    want = levels and {"value": _deaths_in(rows, levels) / len(levels), "deaths": _deaths_in(rows, levels),
+                       "levels": levels}
+    vl = D.VL(rows)
     try:
         with D.clock():
             app = ui.App({"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": vl.url, "MODEL3D": "off",

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from tests.analysis.test_drive import CHAR, call, env  # noqa: F401  (env: the fixture)
+from tests.analysis.test_drive import CHAR, call, env, measured  # noqa: F401  (env: the fixture)
 from wowstats import analysis
 from wowstats.analysis import _duck_runner, load_state, prep, recheck, verify
 from wowstats.analysis.sql import ReadOnly
@@ -92,13 +92,14 @@ def test_the_lorekeepers_ring_finding_says_1_5_percent(lorekeeper):
 
 
 def test_a_share_finding_is_multiplied_once(env):  # noqa: F811
+    share = measured("combat_share")
     got = call("propose_finding", {"finding": {
         "key": "combat-share", "title": "Combat {combat_share:pct}",
         "claim": "You spent {combat_share:pct} of your time in combat.",
-        "expect": {"combat_share": 0.209}, "relevance": 1, "action": None, "sql": ""},
+        "expect": {"combat_share": share}, "relevance": 1, "action": None, "sql": ""},
         "metric_query": {"metrics": ["combat_share"]}})
     assert got["stored"], got
-    assert got["finding"]["text"] == "You spent 21% of your time in combat."
+    assert got["finding"]["text"] == f"You spent {share * 100:.0f}% of your time in combat."
 
 
 def test_a_kept_finding_whose_pct_column_lost_its_unit_is_not_rendered(env):  # noqa: F811
