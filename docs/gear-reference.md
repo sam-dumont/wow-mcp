@@ -442,7 +442,7 @@ required level, if higher).
 Under 3 seconds, the same file byte for byte on every run:
 
 ```sh
-git clone --depth 1 --branch v0.4.4.2 https://github.com/fitzforge/polestar /tmp/polestar
+git clone --depth 1 --branch v0.4.5.2 https://github.com/fitzforge/polestar /tmp/polestar
 node tools/gear_reference/export.mjs --polestar /tmp/polestar
 ```
 
