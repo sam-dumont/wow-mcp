@@ -10,10 +10,10 @@
   "credit": "Weights: ForeverDB.net",
   "build": "1.60.1.71346",
   "fetched": "2026-12-11",
-  "data_version": "2026-12-11.60554f52",
+  "data_version": "2026-12-11.51f93453",
   "urls": [
-   "https://foreverdb.net/downloads/addon-data/GearFinder.lua?v=969f065bb3",
-   "https://foreverdb.net/downloads/addon-data/GearSources.lua?v=a6cfa5ece6"
+   "https://foreverdb.net/downloads/addon-data/GearFinder.lua?v=53d89fdae9",
+   "https://foreverdb.net/downloads/addon-data/GearSources.lua?v=ec6ad457db"
   ],
   "licence": "GPL-3.0 with an attribution term (data/foreverdb/LICENSE.txt)",
   "note": "ForeverDB's addon weights (GearFinder.lua) and set shares (GearSources.lua gfExtra); Leveling is computed by tools/foreverdb_weights/export.py from PvE by their rule."
