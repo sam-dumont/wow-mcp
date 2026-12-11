@@ -292,7 +292,13 @@ def test_a_polestar_licence_change_is_refused():
     repo = FakeRepo(files, {"v1.0": same, "v1.1": {**same, "addon/x.lua": "d"}})
     assert bump.check_polestar(repo, "fitzforge/polestar", "v1.0", "v1.1") == []
     repo.trees["v1.1"] = {**same, "forever-db/NOTICE.md": "e"}
+    repo.files |= {("forever-db/NOTICE.md", "v1.0"): "Data under CC BY 4.0.\n",
+                   ("forever-db/NOTICE.md", "v1.1"): "Data under CC BY-NC 4.0, non-commercial use only.\n"}
     assert "forever-db/NOTICE.md" in bump.check_polestar(repo, "fitzforge/polestar", "v1.0", "v1.1")[0]
+    repo.files[("forever-db/NOTICE.md", "v1.1")] = "Data under CC BY 4.0. Thanks to a new contributor.\n"
+    assert bump.check_polestar(repo, "fitzforge/polestar", "v1.0", "v1.1") == []
+    del repo.files[("forever-db/NOTICE.md", "v1.1")]  # listed but unreadable: can't tell, so no
+    assert "couldn't be read" in bump.check_polestar(repo, "fitzforge/polestar", "v1.0", "v1.1")[0]
     repo.trees["v1.1"] = None  # GitHub cut the listing short: can't tell, so no
     assert "couldn't be listed" in bump.check_polestar(repo, "fitzforge/polestar", "v1.0", "v1.1")[0]
 
@@ -308,7 +314,8 @@ def test_the_codex_notice_from_the_release_zips_is_checked_like_the_trees():
 
     # Revisions and counts moved with the data: no licence change.
     assert check(NOTICE_OLD.replace("737cdd4a253f21d6", "6d7e0731b046937b").replace("542 NPCs", "543 NPCs")) == []
-    for new in (NOTICE_OLD.replace("License: MIT", "License: GPL-3.0"), None):  # terms moved, or the file is gone
+    assert check(NOTICE_OLD.replace("License: MIT", "License: GPL-3.0")) == []  # still GPL-compatible
+    for new in (NOTICE_OLD.replace("License: MIT", "License: CC BY-NC 4.0"), None):  # incompatible, or gone
         why = check(new)
         assert len(why) == 1 and "Polestar_Codex/LICENSE-DATA.txt" in why[0]
 
@@ -337,23 +344,32 @@ NOTICE_OLD = ("Polestar recordings\n-------------------\nRevision: 737cdd4a253f2
     # name counts moved with the data, the terms didn't. The watch refused it.
     (NOTICE_OLD.replace("737cdd4a253f21d6", "6d7e0731b046937b").replace(
         "542 NPCs", "543 NPCs").replace("1 quest objective.", "5 quest objectives."), False),
-    (NOTICE_OLD.replace("License: MIT", "License: GPL-3.0"), True),
-    (NOTICE_OLD.replace("2017-2021", "2017-2026"), True),
+    # Owner, 2026-12-11 (the project is GPL-3.0): only a change GPL-3.0 can't carry stops. A move between
+    # GPL-compatible licences, a year, a removed credit or a new credit line lands (Polestar v0.4.5, #759).
+    (NOTICE_OLD.replace("License: MIT", "License: GPL-3.0"), False),
+    (NOTICE_OLD.replace("2017-2021", "2017-2026"), False),
+    (NOTICE_OLD.replace("pfQuest\n", ""), False),
+    (NOTICE_OLD + "Stat weights simulated with PoleSim (polesim.example), derived from wowsims\n", False),
     (NOTICE_OLD.replace("License: Polestar original work", "License: Polestar original work, all rights reserved"),
      True),
     (NOTICE_OLD + "New source\nLicense: CC BY-NC 4.0\n", True),
-    (NOTICE_OLD.replace("pfQuest\n", ""), True),
+    (NOTICE_OLD + "These names may not be redistributed.\n", True),
+    (NOTICE_OLD.replace("License: MIT", "License: GPL-2.0-only"), True),
+    (None, True),  # the notice is gone
 ])
 def test_a_data_notice_whose_revisions_and_counts_moved_is_not_a_licence_change(new, refused):
     toc = "## SavedVariables: PolestarDB\n"
     path = "addon/Polestar_Guides/LICENSE-DATA.txt"
     repo = FakeRepo({(bump.POLESTAR_TOC, "v1.0"): toc, (bump.POLESTAR_TOC, "v1.1"): toc,
                      (path, "v1.0"): NOTICE_OLD, (path, "v1.1"): new},
-                    {"v1.0": {path: "a"}, "v1.1": {path: "b"}})
-    why = bump.check_polestar(repo, "fitzforge/polestar", "v1.0", "v1.1")
+                    {"v1.0": {path: "a"}, "v1.1": {path: "b"} if new is not None else {}})
+    notes = []
+    why = bump.check_polestar(repo, "fitzforge/polestar", "v1.0", "v1.1", notes=notes)
     assert bool(why) is refused, why
     if refused:
-        assert path in why[0]
+        assert path in why[0] and "GPL-3.0" in why[0] and "owner decides" in why[0]
+    else:  # it lands, and the PR names what changed
+        assert len(notes) == (new != NOTICE_OLD) and (not notes or path in notes[0])
 
 
 def test_the_tag_moves_in_the_tag_file_and_the_clone_lines(tmp_path):
@@ -559,3 +575,29 @@ def test_a_row_only_closed_into_its_history_isnt_checked_again():
     # A history row that says anything else than main's row did is checked as before.
     head["research-history.json"]["facts"][0]["quote"] = "Lowered the population of players in every zone."
     assert gates.label_gate(base, head, allow, {})
+
+
+def test_only_a_licence_change_gpl3_cant_carry_stops():
+    """Owner, 2026-12-11: the project is GPL-3.0; a licence change stops only when bundling becomes
+    incompatible with it, quoted for the owner. #775: ForeverDB.net's NOTICE.txt gained a credit."""
+    import licence
+
+    notice = (ROOT / "data" / "foreverdb" / "NOTICE.txt").read_text(encoding="utf-8")
+    credit = notice + ("\n13. Item stats from the ACHIEVED addon\n   Some item stats were read from the game server "
+                       "by the ACHIEVED addon\n   and shared with ForeverDB by its developer.\n   Used with "
+                       "permission. Thank you.\n")
+    assert licence.blockers(notice, credit) == []
+    assert "+ 13. Item stats from the ACHIEVED addon" in licence.changes(notice, credit)
+    gpl = (ROOT / "data" / "foreverdb" / "COPYING.txt").read_text(encoding="utf-8")
+    assert licence.standard(gpl) == "GPL-3.0" and licence.blockers(None, gpl) == []  # it says "proprietary"
+    for term in ("For non-commercial use only.", "Licensed CC BY-NC-SA 4.0.", "You may not redistribute these files.",
+                 "No derivatives.", "Copyright 2027 Someone. All rights reserved.",
+                 "Not to be shared without prior written permission.", "Now under the SSPL.", "GPL-2.0-only"):
+        why = licence.blockers(notice, notice + term + "\n")
+        assert why and term.split()[0] in why[0], term
+    # A term the approved text already held was read then: it doesn't stop again.
+    held = notice + "Blizzard: all rights reserved.\n"
+    assert licence.blockers(held, held.replace("Blizzard", "Blizzard Entertainment")) == []
+    assert licence.blockers(notice, None) and licence.blockers(None, None) == []
+    # Quoted lines carry no markup or mentions into an issue.
+    assert "@" not in licence.blockers("", "[x](http://a) @someone: all rights reserved\n")[0]

@@ -463,8 +463,8 @@ def test_the_cached_prefix_is_the_same_across_pages_and_runs(state):
     assert prefix.startswith("<known_statements>") and "<page" not in prefix
     assert days[0] not in prefix and days[1] not in prefix
     # Sorted, so file order can't move it; the system prompt is constant too.
-    listed = json.loads(prefix.split("\n")[1])
-    assert [k["id"] for k in listed] == sorted(k["id"] for k in listed)
+    heads = [ln for ln in prefix.split("\n") if ln.startswith("## ")]
+    assert heads == sorted(heads) and len(heads) == len(set(heads))
     assert {r["system"] for r in calls} == {refresh.SYSTEM}
     assert len({r["messages"][0]["content"][1]["text"] for r in page_calls(first)}) == len(keys)
 
@@ -795,6 +795,28 @@ def test_staff_threads_are_read_before_other_pages(state):
     got = refresh.by_priority(keys, watched)
     kinds = [watched[k]["kind"] for k in got]
     assert sorted(got) == sorted(keys) and kinds == sorted(kinds, key=lambda k: k != "discourse")
+
+
+def test_a_page_that_cannot_fit_the_cap_whole_is_not_started(state):
+    """11 Dec 2026 (#777): the cap stopped the hotfixes page after two of its pieces ($0.50 for nothing). A page
+    starts only when every piece fits what is left; it stays unread, named, for the next run."""
+    url = next(p["url"] for p in state["official"] if p["key"] == "hotfixes")
+    page = ("<html><body><article><h1>Hotfixes</h1>" + "".join(f"<p>{ln}</p>" for ln in LINES)
+            + "</article></body></html>")
+    client = Client({"statements": [], "skipped": []})
+    out = refresh.run(["hotfixes"], client, Fetch({url: page.encode()}), cap=1.0, state=state)
+    assert client.requests == [] and out["unread"] == ["hotfixes"] and out["spent_usd"] == 0
+    assert any("not started" in s and "could cost" in s for s in out["skipped"])
+
+
+def test_the_known_statements_prefix_is_lines_not_json():
+    """One line per statement under its source page: the JSON list was 194,475 tokens on 11 Dec 2026."""
+    known = [{"id": "b:1", "text": "Two\n words.", "source_url": "https://x/2"},
+             {"id": "a:1", "text": "One.", "source_url": "https://x/1"}]
+    assert refresh.known_block(known) == ("<known_statements>\n## https://x/1\na:1: One.\n## https://x/2\n"
+                                          "b:1: Two words.\n</known_statements>\n\n")
+    real = refresh.known_block(refresh.official_statements())
+    assert len(real) < 0.75 * len(json.dumps(refresh.official_statements(), ensure_ascii=False, sort_keys=True))
 
 
 def test_the_estimate_pays_the_cached_prefix_once_and_every_output_token():

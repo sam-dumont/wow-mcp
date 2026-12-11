@@ -88,7 +88,7 @@ if [ "${1:-check}" = check ]; then
       "$tmp/kb-handoff-addons.json")"
   fi
   ok=0
-  if has polestar && [ -n "$tag" ] && uvp tools/kb/bump.py polestar "$tag" --why "$WHY"; then
+  if has polestar && [ -n "$tag" ] && uvp tools/kb/bump.py polestar "$tag" --why "$WHY" --summary "$tmp/kb-licence.md"; then
     ok=1
   fi
   exec env -u GH_TOKEN -u GITHUB_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL \
@@ -132,7 +132,7 @@ fi
 # (tools/kb/checkout.py). Its data is taken as it is, like Polestar's; the
 # golden characters' moved upgrades go with it, nothing else they lose.
 if has forever-db && [ -n "$fdb_tag" ]; then
-  if uvp tools/kb/bump.py forever-db "$fdb_tag" --why "$WHY" \
+  if uvp tools/kb/bump.py forever-db "$fdb_tag" --why "$WHY" --summary "$tmp/kb-licence.md" \
     && checkout && exports forever-db && hold \
     && uvp tools/kb/bump.py regen --as forever-db --why "$WHY" \
     && uvp tools/kb/bump.py golden --as forever-db --why "$WHY" \

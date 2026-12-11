@@ -254,11 +254,39 @@ def test_a_forever_db_release_needs_a_person_when_its_terms_move(tmp_path):
     assert bump.check_forever_db(old, new, idx, idx, tp) == []
     (new / "NOTICE.md").write_text(approved + "\nAll rights reserved by a new source.\n")
     assert "NOTICE.md" in " ".join(bump.check_forever_db(old, new, idx, idx, tp))
+    # A new credit GPL-3.0 can carry lands, noted for the PR (owner, 2026-12-11).
+    notes = []
+    (new / "NOTICE.md").write_text(approved + "\n- **A new source** (https://example.org), MIT.\n")
+    assert bump.check_forever_db(old, new, idx, idx, tp, notes) == [] and "A new source" in notes[0]
     (new / "NOTICE.md").write_text(approved)
     (new / "LICENSE").write_text("Proprietary\n")
     assert "LICENSE" in " ".join(bump.check_forever_db(old, new, idx, idx, tp))
     (new / "LICENSE").write_text((old / "LICENSE").read_text())
     assert "schema" in " ".join(bump.check_forever_db(old, new, idx, {"schemaVersion": 2}, tp))
+
+
+def test_a_compatible_notice_change_rewrites_third_partys_copy(tmp_path, monkeypatch):
+    """The copy moves with the release, and allowed.py lets only that section and the version lines move."""
+    import allowed
+
+    tp_text = (ROOT / "THIRD_PARTY.md").read_text(encoding="utf-8")
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "THIRD_PARTY.md").write_text(tp_text)
+    notice = "# NOTICE\n\n" + bump.approved_notice(tp_text).replace("### ", "## ") + \
+        "\n- **A new source** (https://example.org), MIT.\n"
+
+    def fake(tag, dest):
+        (dest).mkdir(parents=True)
+        (dest / "NOTICE.md").write_text(notice)
+        return {"version": tag.removeprefix("data-v"), "clientBuild": "1.60.1.71091", "schemaVersion": 1}
+
+    monkeypatch.setattr(bump.checkout, "forever_db", fake)
+    monkeypatch.setattr(bump, "check_forever_db", lambda *a: [])
+    assert bump.forever_db("data-v2026.11.3", None, "data-v2026.11.2", root=tmp_path) == 0
+    after = (tmp_path / "THIRD_PARTY.md").read_text()
+    assert "A new source" in bump.approved_notice(after)
+    assert allowed.line_problems("THIRD_PARTY.md", tp_text, after) == []
+    assert allowed.line_problems("THIRD_PARTY.md", tp_text, after.replace("## QuestieDB", "## QuestieDB\nx"))
 
 
 def test_the_bump_moves_the_pin_and_the_credit(tmp_path, monkeypatch):

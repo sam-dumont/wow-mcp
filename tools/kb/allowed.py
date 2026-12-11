@@ -67,6 +67,11 @@ DATA = (
     "data/dungeons/wings.json",
     "data/wowsims-talents.json",
     "data/foreverdb/item-sources.json",
+    # ForeverDB.net's licence files, which its export copies byte for byte: tools/kb/apply.py checks them
+    # against what ForeverDB.net serves and refuses a change that conflicts with GPL-3.0 (tools/kb/licence.py).
+    "data/foreverdb/LICENSE.txt",
+    "data/foreverdb/NOTICE.txt",
+    "data/foreverdb/COPYING.txt",
     "data/foreverdb-weights.json",
     # The weekly review's and the sweep's files (data/kb/watch.json: JSON_KEYS).
     "data/kb/news.json",
@@ -155,6 +160,12 @@ def line_problems(path: str, old: str | None, new: str | None) -> list[str]:
     """Why a change to a line-pinned file isn't a version move, or []."""
     if old is None or new is None:
         return [f"`{path}` was {'added' if old is None else 'deleted'}: only its version line may change"]
+    if path == "THIRD_PARTY.md":
+        # Its copy of forever-db's NOTICE.md moves with a release whose notice moved and still lets us bundle it
+        # under GPL-3.0: tools/kb/apply.py checks the copy against that release's own NOTICE.md.
+        from tools.kb import licence  # noqa: PLC0415
+
+        old, new = licence.without_notice(old), licence.without_notice(new)
     a, b = old.splitlines(), new.splitlines()
     same = (lambda x, y: _same_but(LINES[path], x, y)) if path in LINES else _versions_only
     out = []
