@@ -20,7 +20,7 @@ CODEX = {
                                    r'\n503\t1;;9003;77;5;165;250;v903,5000,,q", 500, 503)',
     "Polestar_Codex/Npcs1.lua": r'C.Register("npc", "\n900\t\tNeutral Seller\n901\t\tAlly Seller\n902\t\tHorde '
                                 r'Seller\n903\t\tRep Seller", "\n900\t51;;;;;vendor;;1452,,612,372;z724;tTrade%20Goods'
-                                r'\n901\t30;;A;;;vendor;;1453,,500,500,510,510\n902\t30;;H;;;vendor;;1454,,100,100'
+                                r'\n901\t30;;A;;;vendor;;1453,,417.3,500,510,510\n902\t30;;H;;;vendor;;1454,,100,100'
                                 r'\n903\t40;;AH;;;vendor;;1452,,100,900", 900, 903)',
     "Polestar_Codex/Zones1.lua": r'C.Register("zone", "\n1452\t\tSnowland\n1453\t\tAlly City\n1454\t\tHorde City",'
                                  r' nil, 1452, 1454)',
@@ -68,6 +68,7 @@ def test_the_export_reads_vendors_their_spots_and_the_taxi_tables(ref):
     assert rv["503"]["rep"] == {"faction": 77, "name": "Fixture Kin", "standing": 5}
     assert ref["npcs"]["900"] == {"name": "Neutral Seller", "title": "Trade Goods", "map": 1452, "zone": "Snowland",
                                   "x": 61.2, "y": 37.2}
+    assert (ref["npcs"]["901"]["x"], ref["npcs"]["901"]["y"]) == (41.73, 50.0)  # v0.4.5.2: decimal spots
     assert ref["npcs"]["901"]["side"] == "Alliance" and ref["npcs"]["903"]["side"] == "both"
     # Flags bits 1 and 2 give the side; Polestar's map spot where it places the node, the name's zone else.
     n = ref["taxi_nodes"]

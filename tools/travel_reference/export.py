@@ -163,7 +163,8 @@ def vendors(zip_path: Path) -> tuple[dict, dict, dict, dict]:
         spawn = next((f.split(",") for f in rec[7:] if f[:1].isdigit()), None)
         if spawn and len(spawn) >= 4 and spawn[0].isdigit():
             m = int(spawn[0])
-            row.update(map=m, zone=zones.get(m), x=int(spawn[2]) / 10, y=int(spawn[3]) / 10)
+            # Tenths of a percent; Polestar v0.4.5.2 gives some a decimal ("417.3": 41.73).
+            row.update(map=m, zone=zones.get(m), x=round(float(spawn[2]) / 10, 2), y=round(float(spawn[3]) / 10, 2))
         npcs[str(n)] = row
     return out, npcs, zones, factions
 
