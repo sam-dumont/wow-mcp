@@ -127188,13 +127188,6 @@
    2,
    null
   ],
-  "5860": [
-   "Twilight Dark Shaman",
-   47,
-   48,
-   1,
-   null
-  ],
   "5863": [
    "Geopriest Gukk'rok",
    19,
@@ -127299,6 +127292,13 @@
    11,
    0,
    "Dun Morogh"
+  ],
+  "6148": [
+   "Cliff Walker",
+   52,
+   53,
+   1,
+   "Azshara"
   ],
   "6168": [
    "Roogug",
