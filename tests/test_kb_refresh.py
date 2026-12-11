@@ -257,8 +257,27 @@ class Client:
 
     def create(self, **kw):
         self.requests.append(kw)
+        answer = self.answer
+        if "statements" in answer and "skipped" not in answer:
+            # A model accounts for every line it reads (the coverage gate): an answer recorded without its
+            # `skipped` list skips every line it was shown that no statement quotes.
+            answer = {**answer, "skipped": skip_all(kw, answer["statements"])}
         return SimpleNamespace(stop_reason="end_turn", usage=self.usage,
-                               content=[SimpleNamespace(type="text", text=json.dumps(self.answer))])
+                               content=[SimpleNamespace(type="text", text=json.dumps(answer))])
+
+
+def skip_all(kw: dict, statements: list[dict]) -> list[dict]:
+    content = kw["messages"][0]["content"]
+    text = content[-1]["text"] if isinstance(content, list) else content
+    m = re.search(r"<page [^>]*>\n(.*)\n</page>", text, re.S)
+    out, post = [], 0
+    for ln in (m.group(1) if m else "").split("\n"):
+        if re.fullmatch(r"Post \d+", ln.strip()):
+            post = int(ln.split()[1])
+        elif ln.strip() and not ln.startswith(refresh.KNOWN) and not any(
+                str(st.get("quote") or "") in ln for st in statements if st.get("quote")):
+            out.append({"post_number": post, "quote": ln.strip()[:80], "known": "", "why": "no rule (fake)"})
+    return out
 
 
 def test_a_recorded_patch_makes_a_schema_valid_lane(state):
@@ -795,6 +814,20 @@ def test_staff_threads_are_read_before_other_pages(state):
     got = refresh.by_priority(keys, watched)
     kinds = [watched[k]["kind"] for k in got]
     assert sorted(got) == sorted(keys) and kinds == sorted(kinds, key=lambda k: k != "discourse")
+
+
+def test_a_line_the_answer_leaves_out_is_asked_again_then_the_post_stays_pending(state):
+    """11 Dec 2026 (#785): a staff post's line in neither list failed the coverage gate and held back the whole
+    official PR. It is asked once more on its own; still missing, the thread stays pending, not in the PR."""
+    thread = next(p for p in state["official"] if p["kind"] == "discourse")
+    thread["known"] = ""
+    blind = Client({"statements": [], "skipped": []})
+    out = refresh.run([thread["key"]], blind, Fetch({thread["url"]: forum(POSTS)}), cap=3.0, state=state)
+    assert len(blind.requests) == 2 and out["unread"] == [thread["key"]]
+    assert any("neither list twice" in s for s in out["skipped"])
+    fine = Client({"statements": []})  # accounts for every line
+    out = refresh.run([thread["key"]], fine, Fetch({thread["url"]: forum(POSTS)}), cap=3.0, state=state)
+    assert len(fine.requests) == 1 and out["read"] == [thread["key"]]
 
 
 def test_a_page_that_cannot_fit_the_cap_whole_is_not_started(state):

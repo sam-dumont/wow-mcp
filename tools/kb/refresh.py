@@ -522,6 +522,26 @@ def post_coverage(posts_lines: dict[int, list[str]], page_url: str, day: str, ke
         coverage.record(doc, f"{page_url}/{n}", day, lines, why, mapped)
 
 
+def uncovered(posts_lines: dict[int, list[str]], props: list[dict], skipped: list[dict], quotes: dict[str, str],
+              prior: dict, page_url: str) -> dict[int, list[str]]:
+    """The post lines the coverage gate would find unaccounted for (coverage.cover): no KB quote, no proposal's
+    quote, no line the model skipped with a reason or a known id, none the post's earlier entry covers."""
+    mine = dict(quotes) | {coverage.norm(str(p.get("quote") or "")): "proposal" for p in props
+                           if str(p.get("quote") or "").strip()}
+    out: dict[int, list[str]] = {}
+    for n, ls in posts_lines.items():
+        was = prior.get(coverage.post_key(f"{page_url}/{n}") or "") or {}
+        here = [x for x in skipped if (x.get("post_number") or n) == n or len(posts_lines) == 1]
+        refused = [{"quote": x.get("quote"), "why": x.get("why") or "known"} for x in here] + list(
+            was.get("refused") or [])
+        left = [r["line"] for r in coverage.cover([ln.removeprefix(KNOWN) for ln in ls], mine, refused,
+                                                  was.get("mapped"))
+                if "by" not in r and "refused" not in r]
+        if left:
+            out[n] = left
+    return out
+
+
 def reword(client, meter: Meter, copies: list[dict], source: str | list[str]) -> list[str]:
     """One call for the proposals refused as copies of `source` (one text for
     all, or one per proposal, as tools/kb/meta.py has them): each one's text
@@ -669,6 +689,7 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
         props: list[dict] | None = []
         unanswered: list[dict] = []  # the lines the model accounts for without a statement
         queue = list(queue)
+        retried = False
         try:
             while queue and props is not None:
                 piece = queue.pop(0)
@@ -691,6 +712,18 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
                     props = None
                     break
                 props += got_props
+                if not queue and posts and not retried:
+                    # A line the answer left in neither list fails the coverage gate and, with it, the whole PR
+                    # (11 Dec 2026, #785). It is asked once more on its own; still missing, the page stays pending.
+                    retried = True
+                    if missing := uncovered(lines, props, unanswered, quotes, done.get("posts") or {}, page_url):
+                        print(f"{key}: {sum(map(len, missing.values()))} lines in neither list; asking again",
+                              file=sys.stderr)
+                        queue.append(missing)
+            if props is not None and posts and uncovered(lines, props, unanswered, quotes,
+                                                         done.get("posts") or {}, page_url):
+                skipped.append(f"{key}: the model left lines in neither list twice; left pending")
+                props = None
         except OverBudget as e:  # a piece cut in halves asked more calls than the page planned
             skipped.append(f"{key}: {e}")
             unread.append(key)

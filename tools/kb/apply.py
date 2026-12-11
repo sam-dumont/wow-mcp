@@ -352,8 +352,13 @@ def licence_problems(base: str, final: dict[str, bytes]) -> list[str]:
                 return out + [f"foreverdb: ForeverDB.net's files couldn't be read again ({type(e).__name__})"]
         for n, b in lic.items():
             path = f"{FDB_LICENCES}/{n}"
-            was, mine = _show(base, path), final.get(path, _show(base, path))
-            if mine != b:
+            was = _show(base, path)
+            if path not in final:
+                # The candidate keeps main's copy. A file ForeverDB.net changed since the build downloaded it is
+                # the next run's to take, checked by its bump; not a reason to hold back what this run built
+                # (11 Dec 2026: NOTICE.txt reworded a credit mid-run and the whole watch candidate was refused).
+                continue
+            if final[path] != b:
                 out.append(f"foreverdb: `{path}` isn't what ForeverDB.net serves")
             elif was != b:
                 out += [f"foreverdb: `{path}` makes bundling it incompatible with GPL-3.0, the owner decides: {w}"
