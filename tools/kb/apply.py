@@ -324,9 +324,23 @@ def licence_problems(base: str, final: dict[str, bytes]) -> list[str]:
                     third = (_show(base, "THIRD_PARTY.md") or b"").decode("utf-8")
                     out += [f"forever-db: {r}" for r in bump.check_forever_db(Path(tmp) / "old", Path(tmp) / "new",
                                                                               a, b, third)]
+                    notice = Path(tmp) / "new" / "NOTICE.md"
+                    if "THIRD_PARTY.md" in final and notice.is_file():
+                        mine = bump.approved_notice(final["THIRD_PARTY.md"].decode("utf-8"))
+                        if bump._prose(mine) != bump._prose(notice.read_text(encoding="utf-8")) and \
+                                bump._prose(mine) != bump._prose(bump.approved_notice(third)):
+                            out.append("forever-db: THIRD_PARTY.md's notice copy is neither main's nor the release's")
                 except Exception as e:  # noqa: BLE001 - an unusable release is a refusal
                     out.append(f"forever-db: the release couldn't be read again ({type(e).__name__})")
-    if "data/foreverdb/item-sources.json" in final:
+    if "THIRD_PARTY.md" in final and FDB_TAG not in final:
+        import licence  # noqa: PLC0415 - tools/kb/licence.py
+
+        if licence.notice_span(final["THIRD_PARTY.md"].decode("utf-8")) is None or \
+                bump.approved_notice(final["THIRD_PARTY.md"].decode("utf-8")) != \
+                bump.approved_notice((_show(base, "THIRD_PARTY.md") or b"").decode("utf-8")):
+            out.append("THIRD_PARTY.md: its forever-db notice copy moved without a forever-db release")
+    fdb_files = [f"{FDB_LICENCES}/{n}" for n in ("LICENSE.txt", "NOTICE.txt", "COPYING.txt")]
+    if "data/foreverdb/item-sources.json" in final or any(f in final for f in fdb_files):
         import watch  # noqa: PLC0415
 
         fdb = watch.foreverdb()
@@ -336,8 +350,15 @@ def licence_problems(base: str, final: dict[str, bytes]) -> list[str]:
                 _, _, lic = fdb.read_files(Path(tmp))
             except Exception as e:  # noqa: BLE001
                 return out + [f"foreverdb: ForeverDB.net's files couldn't be read again ({type(e).__name__})"]
-        out += [f"foreverdb: `{n}` isn't the committed {FDB_LICENCES}/{n}: the licence needs a person"
-                for n, b in lic.items() if _show(base, f"{FDB_LICENCES}/{n}") != b]
+        for n, b in lic.items():
+            path = f"{FDB_LICENCES}/{n}"
+            was, mine = _show(base, path), final.get(path, _show(base, path))
+            if mine != b:
+                out.append(f"foreverdb: `{path}` isn't what ForeverDB.net serves")
+            elif was != b:
+                out += [f"foreverdb: `{path}` makes bundling it incompatible with GPL-3.0, the owner decides: {w}"
+                        for w in bump.licence.blockers(None if was is None else was.decode("utf-8", "replace"),
+                                                       b.decode("utf-8", "replace"))]
     return out
 
 

@@ -32,10 +32,11 @@ page is read whole or not at all.
 
 Cost cap: KB_REFRESH_MAX_USD (default 3), checked before each call against
 what the calls so far cost plus that call's own worst case (Meter.estimate: its
-input, the cached prefix written or read, every output token it may use): the
-run stops before a call that could cross it, and names every page it didn't
-read; the workflow ends red on them. Credentials: Anthropic Workload Identity Federation
-from the workflow's OIDC token (the ANTHROPIC_* variables), no API key.
+input, the cached prefix written or read, every output token it may use): a
+page starts only when all its pieces fit what is left, a call that could cross
+it is never made, and the run names every page it didn't read; the workflow
+ends red on them. Credentials: Anthropic Workload Identity Federation from
+the workflow's OIDC token (the ANTHROPIC_* variables), no API key.
 """
 
 from __future__ import annotations
@@ -74,7 +75,7 @@ CHUNK_LINES = 30
 # Characters per token, for the estimate before a call (measured 8 Dec 2026: the known statements' JSON, 420,643
 # characters, was 184,820 tokens; prose pages run about 4). The low end, so an estimate errs high.
 CHARS_PER_TOKEN = 2.2
-# The known statements (about 50K tokens) are the same for every page of a
+# The known statements (about 120K tokens, 11 Dec 2026) are the same for every page of a
 # run, so they go first, cached for an hour (a run's page calls, each a few
 # minutes with its reword, outlast 5 minutes). An hour's write costs 2x
 # input and each read 0.05x: on 50K tokens one page pays $0.40 instead of
@@ -201,6 +202,15 @@ class Meter:
         rate = (cr if self.cached else 2 * i) if cache else i
         return (len(content) / CHARS_PER_TOKEN * i + pre * rate + MAX_TOKENS * o) / 1e6
 
+    def page(self, contents: list[str], prefix: str = "", cache: bool = False) -> float:
+        """A page's worst case, every piece of it: the prefix written once (when it isn't yet), then read."""
+        cached, total = self.cached, 0.0
+        for c in contents:
+            total += self.estimate(c, prefix, cache)
+            self.cached = self.cached or (cache and bool(prefix))
+        self.cached = cached
+        return total
+
     def check(self, estimate: float | None = None) -> None:
         # Without an estimate, the next call is assumed to cost what the last one did (the first: a guess).
         need = estimate if estimate is not None else (self.last or 0.5)
@@ -270,9 +280,18 @@ def official_statements() -> list[dict]:
 
 def known_block(known: list[dict]) -> str:
     """The prefix every page call of a run shares, byte for byte: nothing
-    from the page, the day or the run in it."""
-    return (f"<known_statements>\n{json.dumps(known, ensure_ascii=False, sort_keys=True)}\n"
-            "</known_statements>\n\n")
+    from the page, the day or the run in it. One "id: text" line per statement under a heading per source
+    page, not JSON: 11 Dec 2026, the JSON list (453,198 characters, 194,475 tokens) cost $1.58 to write to the
+    cache, more than half the $3 cap, and the hotfixes page went unread (#777); its keys and the source URL on
+    every row were a third of it."""
+    by: dict[str, list[dict]] = {}
+    for k in known:
+        by.setdefault(k["source_url"], []).append(k)
+    rows = []
+    for url in sorted(by):
+        rows.append(f"## {url}")
+        rows += [f"{k['id']}: {' '.join(k['text'].split())}" for k in sorted(by[url], key=lambda k: k["id"])]
+    return "<known_statements>\n" + "\n".join(rows) + "\n</known_statements>\n\n"
 
 
 def page_block(page_url: str, text: str) -> str:
@@ -631,12 +650,18 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
                      if lines else [{0: [got["text"][:MAX_PAGE]]}]))
     # The known statements are one prefix for every call: cached when three calls or more share it.
     cache = sum(len(t[3]) for t in todo) >= CACHE_MIN_PAGES
-    capped = False
     for key, p, got, queue in todo:
-        if capped:  # the cap stopped the run: every page after it is unread too
+        page_url = p.get("page") or p["url"]
+        # A page is read whole or not at all, so it starts only when every piece of it fits what the cap
+        # leaves: 11 Dec 2026 (#777) the cap stopped the hotfixes page after two of its pieces, $0.50 spent
+        # for nothing. A page that doesn't fit is left for the next run; a smaller one after it may still fit.
+        need = meter.page([SYSTEM + page_block(page_url, post_text(pc, quotes)) for pc in queue],
+                          known_block(known), cache)
+        if meter.spent + need > meter.cap:
+            skipped.append(f"{key}: not started at ${meter.spent:.2f}: its {len(queue)} calls could cost "
+                           f"${need:.2f} and cross ${meter.cap:.2f}")
             unread.append(key)
             continue
-        page_url = p.get("page") or p["url"]
         posts = got.get("posts")
         lines = got.get("lines") or {}
         # What the quotes are checked against: a thread's posts as the model reads them, a page's whole text.
@@ -666,10 +691,9 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
                     props = None
                     break
                 props += got_props
-        except OverBudget as e:
+        except OverBudget as e:  # a piece cut in halves asked more calls than the page planned
             skipped.append(f"{key}: {e}")
             unread.append(key)
-            capped = True
             continue
         if props is None:
             unread.append(key)

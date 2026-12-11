@@ -309,6 +309,8 @@ jobs:
             git log --reverse --format='- %s' "$BASE..HEAD"
             # What ForeverDB's data moved (tools/kb/bump.py foreverdb --summary).
             cat "$RUNNER_TEMP/kb-foreverdb.md" 2>/dev/null || true
+            # Licence changes that land, still GPL-3.0 compatible (tools/kb/bump.py polestar/forever-db --summary).
+            cat "$RUNNER_TEMP/kb-licence.md" 2>/dev/null || true
             # The KB rows this run held back or restored (tools/kb/quarantine.py --summary).
             cat "$RUNNER_TEMP/kb-quarantine.md" 2>/dev/null || true
           } > "$RUNNER_TEMP/pr-body.md"

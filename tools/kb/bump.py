@@ -15,17 +15,19 @@ from the repository at both tags (GitHub's API through `gh`):
   table breaks the import);
 - for an addon with a `contract` in data/kb/watch.json, the source lines the
   shipper relies on (Questie: `Questie.db.char.complete = `);
-- for Polestar, every LICENSE, NOTICE and COPYING file (THIRD_PARTY.md copies
-  its notices: a licence change needs a person). Its data notices
-  (LICENSE-DATA.txt) carry each source's revision and the counts of names
-  taken, which move with every data build: a line that changed only there
-  (a `Revision:` line, or numbers and plurals on a line naming no licence
-  term) is not a licence change. v0.4.2.1 (2026-11-21) was refused for
-  exactly that, and the watch never took it. The Codex's notice
-  (`Polestar_Codex/LICENSE-DATA.txt`) ships only in the release zip, not
-  the git tree: it is read from both releases' zips, each checked against
-  its SHA256SUMS (tools/polestar_codex.py), and compared the same way
-  (owner, 2026-12-01).
+- for Polestar, every LICENSE, NOTICE and COPYING file, and the Codex's
+  notice (`Polestar_Codex/LICENSE-DATA.txt`), which ships only in the
+  release zip, not the git tree: it is read from both releases' zips, each
+  checked against its SHA256SUMS (tools/polestar_codex.py), owner
+  2026-12-01.
+
+A licence or notice change stops a bump only when it makes bundling the
+source incompatible with GPL-3.0, the project's licence (tools/kb/licence.py,
+owner 2026-12-11): the lines that say so go to the owner. Credits, dates,
+builds, counts, a new attribution or a move between GPL-compatible licences
+land, and the PR lists them (Polestar v0.4.2.1 on 2026-11-21, Polestar
+v0.4.5 (#759) and ForeverDB.net's NOTICE.txt (#775) each waited on a
+person for a credit or a count).
 
 Release notes are never read: a release's text is untrusted, and nothing in
 it is run or followed. The tag itself goes through watch.TAG (a plain
@@ -49,9 +51,9 @@ refuses test data that moved: that's a game build, not Polestar's word.
 `foreverdb` is ForeverDB.net's addon data (tools/foreverdb_sources/export.py,
 owner 2026-11-24): the only place the refresh fetches it. It downloads the
 manifest's files (each SHA-256 checked), then refuses when a file's format
-comments (the export's contract) or one of the licence files
-(data/foreverdb/LICENSE.txt, NOTICE.txt, COPYING.txt) isn't byte for byte
-what is committed: both need a person. Otherwise it reruns both exports
+comments (the export's contract) changed, or one of the licence files
+(data/foreverdb/LICENSE.txt, NOTICE.txt, COPYING.txt) changed in a way
+GPL-3.0 can't carry: both need a person. Otherwise it reruns both exports
 (item sources and the stat weights) from that download, writes the
 fingerprint it took to `--handoff` and what moved to `--summary` (for the
 PR). Like Polestar, its data is taken as it is: `regen --as foreverdb`
@@ -70,10 +72,10 @@ the behaviour gate.
 tracks each source's newest release, and an addon release can lag
 forever-db's by weeks. Both releases are downloaded and checked against
 their own checksums; the bump is refused when the new one's schema version
-isn't the known one's, its LICENSE or LICENSE-CC-BY-4.0.txt differ from the
-known release's, or its NOTICE.md differs from the copy THIRD_PARTY.md
-carries (what a person read), each beyond bookkeeping lines. Otherwise it
-writes tools/forever-db-tag and THIRD_PARTY.md's version line; the exports
+isn't the known one's, or its LICENSE, LICENSE-CC-BY-4.0.txt or NOTICE.md
+(against the copy THIRD_PARTY.md carries) moved in a way GPL-3.0 can't
+carry. Otherwise it writes tools/forever-db-tag, THIRD_PARTY.md's version
+line and, when the notice moved, THIRD_PARTY.md's copy of it; the exports
 then rerun on it (tools/kb/rebuild.py), and like Polestar's its data is
 taken as it is.
 """
@@ -82,7 +84,6 @@ from __future__ import annotations
 
 import argparse
 import collections
-import difflib
 import gzip
 import io
 import json
@@ -99,6 +100,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import checkout  # noqa: E402
+import licence  # noqa: E402
 import rebuild  # noqa: E402
 import watch  # noqa: E402
 
@@ -109,9 +111,6 @@ LICENCE = re.compile(r"(^|/)(LICEN[CS]E|NOTICE|COPYING)[^/]*$", re.I)
 NAME = re.compile(r"[A-Za-z0-9_]+")
 SAFE = re.compile(r"[^\w./+ -]")
 PLAIN = re.compile(r"[^\w./+ :,=-]")  # a tool's last line in an issue: no markup
-# A line that names one of these is about the terms: any change to it needs a person.
-LICENCE_TERMS = re.compile(r"licen[cs]|copyright|\(c\)|©|\bgpl|\bmit\b|\bbsd|apache|\bmpl|\bcc\b|cc[ -]by|"
-                           r"creative commons|public domain|rights|permission|warrant|trademark", re.I)
 # Files that name the Polestar tag in a clone line, and THIRD_PARTY.md's "Polestar <tag>".
 CLONE = re.compile(r"(--branch )(v[\d.]+)( https://github\.com/fitzforge/polestar)")
 
@@ -178,35 +177,6 @@ def check_addon(repo_api, addon: dict, old: str, new: str) -> list[str]:
     return why
 
 
-def _shape(line: str) -> str:
-    """A line with its numbers and revision ids as one token, plurals as singulars."""
-    s = re.sub(r"[0-9a-f]*\d[0-9a-f.,-]*", "#", line.strip().lower())
-    return re.sub(r"(\w)s\b", r"\1", s)
-
-
-def _bookkeeping(a: str, b: str) -> bool:
-    """Whether a changed line only moved a source's revision or a count."""
-    key_a, key_b = (x.split(":", 1)[0].strip().lower() if ":" in x else "" for x in (a, b))
-    if key_a == key_b == "revision":
-        return True
-    return not LICENCE_TERMS.search(a + " " + b) and _shape(a) == _shape(b)
-
-
-def terms_changed(old: str, new: str) -> bool:
-    """Whether two versions of a licence or notice file differ beyond
-    bookkeeping lines (revisions, counts): a line added, removed or reworded
-    is a change."""
-    a, b = old.splitlines(), new.splitlines()
-    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_opcodes():
-        if op == "equal":
-            continue
-        if op != "replace" or i2 - i1 != j2 - j1:
-            return True
-        if not all(_bookkeeping(x, y) for x, y in zip(a[i1:i2], b[j1:j2], strict=True)):
-            return True
-    return False
-
-
 CODEX_NOTICE = "Polestar_Codex/LICENSE-DATA.txt"
 
 
@@ -223,8 +193,23 @@ def codex_notice(release: str, work: Path) -> str | None:
             return None
 
 
-def check_polestar(repo_api, repo: str, old: str, new: str, codex=None) -> list[str]:
-    """`codex`: release -> its zip's Codex notice (codex_notice), compared like the git tree's notices."""
+def licence_change(name: str, ta: str | None, tb: str | None, why: list[str], notes: list[str] | None) -> None:
+    """One licence or notice file at the known and the new release: a GPL-3.0 conflict stops (licence.blockers,
+    quoted for the owner), any other change is noted for the PR and lands."""
+    if ta == tb:
+        return
+    stop = licence.blockers(ta, tb)
+    if stop:
+        why.append(f"`{SAFE.sub('', name)}` makes bundling it incompatible with GPL-3.0, the owner decides: "
+                   + " | ".join(stop))
+    elif notes is not None:
+        notes.append(f"`{SAFE.sub('', name)}` changed, still GPL-3.0 compatible: "
+                     + " / ".join(licence.changes(ta, tb)))
+
+
+def check_polestar(repo_api, repo: str, old: str, new: str, codex=None, notes: list[str] | None = None) -> list[str]:
+    """`codex`: release -> its zip's Codex notice (codex_notice), compared like the git tree's notices. `notes`
+    gets the licence changes that land (licence_change)."""
     why = []
     w = toc_change(repo_api, repo, POLESTAR_TOC, old, new)
     why += [w] if w else []
@@ -233,24 +218,20 @@ def check_polestar(repo_api, repo: str, old: str, new: str, codex=None) -> list[
         return why + ["the licence files couldn't be listed (GitHub's tree was cut short or unreadable)"]
     la = {p: s for p, s in a.items() if LICENCE.search(p)}
     lb = {p: s for p, s in b.items() if LICENCE.search(p)}
-    changed = []
     for p in sorted(set(la) | set(lb)):
         if la.get(p) == lb.get(p):
             continue
         ta, tb = (repo_api.file(repo, p, ref) if p in tree else None for ref, tree in ((old, la), (new, lb)))
-        if ta is None or tb is None or terms_changed(ta, tb):
-            changed.append(p)
+        if (p in la and ta is None) or (p in lb and tb is None):
+            why.append(f"`{SAFE.sub('', p)}` couldn't be read at {'the known' if ta is None else 'the new'} tag")
+            continue
+        licence_change(p, ta, tb, why, notes)
     if codex is not None:
         try:
             ta, tb = codex(old), codex(new)
         except (SystemExit, OSError, ValueError, zipfile.BadZipFile) as e:
             return why + [f"`{CODEX_NOTICE}` couldn't be read from the release zips ({SAFE.sub('', str(e))[:120]})"]
-        if ta is None or tb is None or terms_changed(ta, tb):
-            changed.append(CODEX_NOTICE)
-    if changed:
-        why.append("licence or notice files changed beyond source revisions and counts (THIRD_PARTY.md copies "
-                   "them): "
-                   + ", ".join(f"`{SAFE.sub('', p)}`" for p in changed[:20]))
+        licence_change(CODEX_NOTICE, ta, tb, why, notes)
     return why
 
 
@@ -398,6 +379,17 @@ def _tally(doc: dict) -> tuple[collections.Counter, collections.Counter]:
     return kinds, labels
 
 
+def licence_notes(path: str | None, kind: str, notes: list[str]) -> None:
+    """Append the licence changes a kind's check let through to `path`, for the PR (the owner's rule: they land
+    and the PR says what changed)."""
+    for n in notes:
+        print(f"{kind}: {n}", file=sys.stderr)
+    if path and notes:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(f"\n## Licence changes that land ({kind}, still GPL-3.0 compatible)\n"
+                    + "".join(f"\n- {PLAIN.sub('', n)[:1500]}" for n in notes) + "\n")
+
+
 def foreverdb_summary(was: dict, now: dict, size: int) -> str:
     """What moved, for the PR: items, sources by kind and by label, size."""
     a, b = was.get("items") or {}, now.get("items") or {}
@@ -432,8 +424,12 @@ def foreverdb(why: str | None, handoff: str | None, summary: str | None, known: 
         reasons = [f"`{p}`: its format comments changed (the export's contract): read them against "
                    "tools/foreverdb_sources/export.py" for p, h in contract.items()
                    if (committed.get("source") or {}).get("contract", {}).get(p) != h]
-        reasons += [f"`{n}` isn't the committed data/foreverdb/{n}: the licence needs a person" for n, b in lic.items()
-                    if not (fdb.OUT_DIR / n).exists() or (fdb.OUT_DIR / n).read_bytes() != b]
+        notes: list[str] = []
+        for n, b in lic.items():
+            was = (fdb.OUT_DIR / n).read_bytes() if (fdb.OUT_DIR / n).exists() else None
+            if was != b:
+                licence_change(f"data/foreverdb/{n}", None if was is None else was.decode("utf-8", "replace"),
+                               b.decode("utf-8", "replace"), reasons, notes)
         if reasons:
             refuse(why, "foreverdb", reasons)
             return 3
@@ -447,6 +443,7 @@ def foreverdb(why: str | None, handoff: str | None, summary: str | None, known: 
     now = json.loads(fdb.OUT.read_text(encoding="utf-8"))
     if summary:
         Path(summary).write_text(foreverdb_summary(committed, now, fdb.OUT.stat().st_size), encoding="utf-8")
+    licence_notes(summary, "foreverdb", notes)  # the export copied the new files beside item-sources.json
     if handoff:
         Path(handoff).write_text(json.dumps({"foreverdb": {"data": fp}}, indent=1) + "\n", encoding="utf-8")
     print(f"foreverdb: took {fp} (data {now['source']['data_version']})")
@@ -454,10 +451,7 @@ def foreverdb(why: str | None, handoff: str | None, summary: str | None, known: 
 
 
 FDB_TAG_FILE = ROOT / "tools" / "forever-db-tag"
-# THIRD_PARTY.md's copy of forever-db's NOTICE.md: from the line after this
-# one to the end of its level-two Markdown section.
-NOTICE_START = re.compile(r"^forever-db's `NOTICE\.md`")
-NOTICE_END = re.compile(r"^#{1,2}\s")
+NOTICE_START, NOTICE_END = licence.NOTICE_START, licence.NOTICE_END
 # THIRD_PARTY.md's line naming the release read: "(here 2026.11.1, client build 1.60.1.70532"
 FDB_LINE = re.compile(r"(`tools/forever-db-tag` \()(\d{4}\.\d{1,2}\.\d{1,3})(, client build )([\d.]+)")
 
@@ -482,27 +476,32 @@ def _prose(text: str) -> str:
     return "\n".join(line.rstrip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#"))
 
 
-def check_forever_db(old_dir: Path, new_dir: Path, old_idx: dict, new_idx: dict, third_party: str) -> list[str]:
-    """Why forever-db's new release can't be taken without a person (see the module's doc)."""
+def check_forever_db(old_dir: Path, new_dir: Path, old_idx: dict, new_idx: dict, third_party: str,
+                     notes: list[str] | None = None) -> list[str]:
+    """Why forever-db's new release can't be taken without a person (see the module's doc): a schema move, or
+    a licence or notice change that makes bundling it incompatible with GPL-3.0 (licence.blockers). `notes`
+    gets the licence and notice changes that land."""
     why = []
     if new_idx.get("schemaVersion") != old_idx.get("schemaVersion"):
         why.append(f"its schema version moved ({old_idx.get('schemaVersion')} -> {new_idx.get('schemaVersion')}): "
                    "check the exports against forever-db/schema/")
     for name in ("LICENSE", "LICENSE-CC-BY-4.0.txt"):
-        a, b = (d / name for d in (old_dir, new_dir))
-        if not b.is_file() or (a.is_file() and terms_changed(a.read_text(encoding="utf-8"),
-                                                             b.read_text(encoding="utf-8"))):
-            why.append(f"`forever-db/{name}` changed: the licence needs a person")
+        a, b = ((d / name).read_text(encoding="utf-8") if (d / name).is_file() else None for d in (old_dir, new_dir))
+        licence_change(f"forever-db/{name}", a, b, why, notes)
     notice = new_dir / "NOTICE.md"
     approved = approved_notice(third_party)
-    if not notice.is_file() or not approved or terms_changed(_prose(approved),
-                                                             _prose(notice.read_text(encoding="utf-8"))):
-        why.append("`forever-db/NOTICE.md` isn't the notice THIRD_PARTY.md copies beyond counts and revisions: "
-                   "read it, then update THIRD_PARTY.md's copy")
+    if not approved:
+        why.append("THIRD_PARTY.md has no copy of forever-db's NOTICE.md to compare with")
+    elif not notice.is_file():
+        why.append("`forever-db/NOTICE.md` is gone: nothing left to bundle it under")
+    else:
+        a, b = _prose(approved), _prose(notice.read_text(encoding="utf-8"))
+        if a != b:
+            licence_change("forever-db/NOTICE.md (THIRD_PARTY.md's copy)", a, b, why, notes)
     return why
 
 
-def forever_db(new: str, why: str | None, known: str, root: Path = ROOT) -> int:
+def forever_db(new: str, why: str | None, known: str, root: Path = ROOT, summary: str | None = None) -> int:
     """Check forever-db's release `new` against `known`, then move the pin. 0 moved, 3 refused."""
     if not (watch.DATA_TAG.match(new or "") and watch.DATA_TAG.match(known or "")):
         refuse(why, "forever-db", [f"not a forever-db release tag: {SAFE.sub('', new or '')[:40]!r}"])
@@ -515,15 +514,21 @@ def forever_db(new: str, why: str | None, known: str, root: Path = ROOT) -> int:
             refuse(why, "forever-db", [f"the release wasn't usable ({PLAIN.sub('', str(e))[:200]})"])
             return 3
         tp = root / "THIRD_PARTY.md"
+        notes: list[str] = []
         reasons = check_forever_db(Path(tmp) / "old", Path(tmp) / "new", old_idx, new_idx,
-                                   tp.read_text(encoding="utf-8"))
+                                   tp.read_text(encoding="utf-8"), notes)
+        notice = Path(tmp) / "new" / "NOTICE.md"
+        notice_md = notice.read_text(encoding="utf-8") if notice.is_file() else None
     if reasons:
         refuse(why, "forever-db", reasons)
         return 3
     (root / "tools" / "forever-db-tag").write_text(new + "\n", encoding="utf-8")
     text = tp.read_text(encoding="utf-8")
+    if notice_md is not None and _prose(approved_notice(text)) != _prose(notice_md):
+        text = licence.with_notice(text, notice_md)  # a compatible notice change: the copy moves with it
     tp.write_text(FDB_LINE.sub(lambda m: f"{m.group(1)}{new_idx['version']}{m.group(3)}{new_idx['clientBuild']}",
                                text), encoding="utf-8")
+    licence_notes(summary, "forever-db", notes)
     print(f"forever-db: {known} -> {new} (client {new_idx.get('clientBuild')})")
     return 0
 
@@ -567,13 +572,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--why", help="append a refusal here ({kind: reason})")
     ap.add_argument("--state", default=str(watch.STATE))
     ap.add_argument("--handoff", help="addons, foreverdb: write what was checked and taken, for watch.py --accept")
-    ap.add_argument("--summary", help="foreverdb: write what moved here (Markdown, for the PR)")
+    ap.add_argument("--summary", help="foreverdb: write what moved here; polestar, forever-db: append the licence "
+                    "changes that land (Markdown, for the PR)")
     a = ap.parse_args(argv)
     state = json.loads(Path(a.state).read_text(encoding="utf-8"))
     if a.kind == "foreverdb":
         return foreverdb(a.why, a.handoff, a.summary, state["foreverdb"]["known"])
     if a.kind == "forever-db":
-        return forever_db(a.tag or "", a.why, state["forever_db"]["known"])
+        return forever_db(a.tag or "", a.why, state["forever_db"]["known"], summary=a.summary)
     if a.kind == "golden":
         return golden(a.why, a.as_kind)
     if a.kind == "regen":
@@ -592,12 +598,14 @@ def main(argv: list[str] | None = None) -> int:
         if not watch.TAG.match(new) or not watch.TAG.match(old):
             refuse(a.why, "polestar", [f"not a plain release tag: {SAFE.sub('', new)[:40]!r}"])
             return 3
+        notes: list[str] = []
         with tempfile.TemporaryDirectory(prefix="polestar-zips-") as zips:
             reasons = check_polestar(api, state["polestar"]["repo"], old, new,
-                                     codex=lambda rel: codex_notice(rel, Path(zips)))
+                                     codex=lambda rel: codex_notice(rel, Path(zips)), notes=notes)
         if reasons:
             refuse(a.why, "polestar", reasons)
             return 3
+        licence_notes(a.summary, "polestar", notes)
         print(json.dumps({"polestar": new, "changed": move_tag(old, new)}))
         return 0
     reasons, checked, unread = [], {}, []
