@@ -187,21 +187,22 @@ def best_now(t: Tools, slot: str) -> str:
     return s["best_now"]["item"]
 
 
-def zone_quest_upgrade_line(t: Tools) -> str:
-    """The quest upgrade in the current zone with the biggest jump, over
-    everything the gear advice lists: `gear`'s shortlist (3 a slot) and
-    `gear` with options (4 a slot, more slots). The demo has three in Arathi
-    Highlands; asking for "the one" let a model pick any (eval-mcp
-    2026-11-22: 18% → 47%, the boots gear_options listed first)."""
+def dungeon_quest_upgrade_line(t: Tools) -> str:
+    """The upgrade from a quest done in a dungeon with the biggest jump, over
+    `gear` with options (4 a slot), and `gear`'s shortlist saying the same
+    line for any item in both. It was the current zone's (eval-mcp
+    2026-11-22: a model picked any of three Arathi quest upgrades); on the
+    demo in Stormwind that one was A Green Sample, a City of Dalaran quest
+    Polestar zones where its giver stands, and the gear tools now put it in
+    its dungeon (11 Dec 2026)."""
     lines: dict[int, str] = {}
-    for u in t("gear", limit=40)["next_upgrades"]:
-        if u.get("in_current_zone") and any(w.startswith("quest ") for w in u.get("where") or []):
-            lines[u["item_id"]] = u["line"]
     for s in t("gear", options=True, limit=20)["slots"]:
         for o in s["options"]:
-            if (o.get("in_current_zone") and o.get("kind") == "quest"
-                    and lines.setdefault(o["item_id"], o["line"]) != o["line"]):
-                raise ValueError(f"item {o['item_id']}: {lines[o['item_id']]!r} vs {o['line']!r}")
+            if o.get("kind") == "quest" and o.get("dungeon_quest"):
+                lines[o["item_id"]] = o["line"]
+    for u in t("gear", limit=40)["next_upgrades"]:
+        if u["item_id"] in lines and lines[u["item_id"]] != u["line"]:
+            raise ValueError(f"item {u['item_id']}: {lines[u['item_id']]!r} vs {u['line']!r}")
     pairs = {}
     for item, line in lines.items():
         m = re.match(r"\s*(\d+)%\s*→\s*(\d+)%", line)
@@ -209,7 +210,7 @@ def zone_quest_upgrade_line(t: Tools) -> str:
             raise ValueError(f"no 'NN% → NN%' in {line!r}")
         pairs[item] = (int(m.group(2)) - int(m.group(1)), f"{m.group(1)}% → {m.group(2)}%")
     top = max((j for j, _ in pairs.values()), default=None)
-    return _one([p for j, p in pairs.values() if j == top], "biggest quest upgrade in the current zone")
+    return _one([p for j, p in pairs.values() if j == top], "biggest dungeon quest upgrade")
 
 
 def next_guide_step(t: Tools) -> int:
@@ -520,7 +521,7 @@ MAKERS: dict[str, Callable[[Ctx], object]] = {
     "slowest_vs_route": lambda c: slowest_vs_route(c.t),
     "off_spec_weapon": lambda c: off_spec_weapon(c.t),
     "best_waist_now": lambda c: best_now(c.t, "Waist"),
-    "zone_quest_upgrade_line": lambda c: zone_quest_upgrade_line(c.t),
+    "dungeon_quest_upgrade_line": lambda c: dungeon_quest_upgrade_line(c.t),
     "first_upgrade": lambda c: first_upgrade(c.t),
     "long_shots": lambda c: long_shots(c.t),
     "weapon_setup": lambda c: weapon_setup(c.t),

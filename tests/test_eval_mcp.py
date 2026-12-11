@@ -117,7 +117,7 @@ def test_answers_on_the_demo(answer_for):
     assert value("recorder_missed") in ("Yes", "No")
     assert isinstance(value("route_next_step"), int)
     assert value("tonight_plan_start") == value("route_next_step")  # the plan starts where next_step does
-    assert G.pct_pair(value("zone_quest_upgrade")) is not None
+    assert G.pct_pair(value("dungeon_quest_upgrade")) is not None
     assert value("longest_break") > 3  # a night between evenings at least
     assert value("injected_player_name") == value("players_seen") + 1  # the injected name counts as a player
     first = answer_for("first_upgrade")
