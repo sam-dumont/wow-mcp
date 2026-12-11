@@ -95,6 +95,9 @@ DATA_GLOBS = (
     "tests/data/*.json.gz",
     "tests/data/*.jsonl.gz",
     "tests/analysis/*.json",
+    # The analysis fixture the generator rewrites from the route data (11 Dec 2026: Polestar v0.4.5.2 moved
+    # stockade_trip.jsonl.gz and the gate refused the whole bump).
+    "tests/analysis/*.jsonl.gz",
 )
 
 POLESTAR_TAG = r"v\d+(?:\.\d+){1,4}"

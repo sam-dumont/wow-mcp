@@ -125,6 +125,18 @@ def test_every_export_the_job_runs_writes_on_the_list():
     assert written and not [o for o in written if not allowed.is_data(o)]
 
 
+def test_every_fixture_the_regen_can_move_is_on_the_list():
+    """11 Dec 2026: Polestar v0.4.5.2's regen moved tests/analysis/stockade_trip.jsonl.gz, which wasn't listed,
+    and the gate refused the bump. Every tracked data fixture under bump.py's DERIVED folders is listed; code
+    (.py, .lua) and the hand-written quest truth are not."""
+    import bump
+
+    files = subprocess.run(["git", "ls-files", *bump.DERIVED], capture_output=True, text=True, check=True,
+                           cwd=allowed.ROOT).stdout.split()
+    left = [f for f in files if not allowed.is_data(f) and not f.endswith((".py", ".lua"))]
+    assert "tests/analysis/stockade_trip.jsonl.gz" in files and left == ["tests/data/quests-forever/truth.txt"]
+
+
 def test_every_file_a_model_mode_writes_is_on_the_list(tmp_path):
     """2026-12-04: the official run's candidate was refused before its push, `data/kb/forum-staff.json` "not on
     the list the job may merge alone", while that mode writes it. Each writer of the official, review, refresh
