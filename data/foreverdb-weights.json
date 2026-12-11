@@ -9,11 +9,11 @@
   "url": "https://foreverdb.net",
   "credit": "Weights: ForeverDB.net",
   "build": "1.60.1.71346",
-  "fetched": "2026-12-10",
-  "data_version": "2026-12-10.77d49d0c",
+  "fetched": "2026-12-11",
+  "data_version": "2026-12-11.bce60488",
   "urls": [
-   "https://foreverdb.net/downloads/addon-data/GearFinder.lua?v=425c02f44e",
-   "https://foreverdb.net/downloads/addon-data/GearSources.lua?v=9a91fd1677"
+   "https://foreverdb.net/downloads/addon-data/GearFinder.lua?v=5388f6df92",
+   "https://foreverdb.net/downloads/addon-data/GearSources.lua?v=51fd28d01b"
   ],
   "licence": "GPL-3.0 with an attribution term (data/foreverdb/LICENSE.txt)",
   "note": "ForeverDB's addon weights (GearFinder.lua) and set shares (GearSources.lua gfExtra); Leveling is computed by tools/foreverdb_weights/export.py from PvE by their rule."
@@ -3279,108 +3279,195 @@
    "critRating": 0.17
   },
   "280450": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
   "280451": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
   "280452": {
-   "hitRating": 0.17
-  },
-  "280453": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
   "280454": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
   "280455": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
   "280872": {
+   "ap": 4.0,
    "hitRating": 0.17
   },
   "280875": {
+   "ap": 4.0,
    "hitRating": 0.17
   },
   "280876": {
+   "ap": 4.0,
    "hitRating": 0.17
   },
   "280877": {
+   "ap": 4.0,
    "hitRating": 0.17
   },
   "280878": {
+   "ap": 4.0,
    "hitRating": 0.17
   },
   "280879": {
+   "ap": 4.0,
    "hitRating": 0.17
   },
   "280882": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
   "280883": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
   "280886": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
   "280887": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
   "280888": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
   "280889": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
+  "280893": {
+   "ap": 4.0
+  },
+  "280895": {
+   "ap": 4.0
+  },
+  "280896": {
+   "ap": 4.0
+  },
+  "280897": {
+   "ap": 4.0
+  },
+  "280898": {
+   "ap": 4.0
+  },
+  "280899": {
+   "ap": 4.0
+  },
+  "280900": {
+   "ap": 4.0
+  },
+  "280901": {
+   "ap": 4.0
+  },
+  "280902": {
+   "ap": 4.0
+  },
+  "280903": {
+   "ap": 4.0
+  },
+  "280904": {
+   "ap": 4.0
+  },
   "280919": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
   "280921": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
   "280922": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
   "280923": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
   "280924": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
+  "280925": {
+   "ap": 4.0
+  },
+  "280926": {
+   "ap": 4.0
+  },
+  "280927": {
+   "ap": 4.0
+  },
+  "280928": {
+   "ap": 4.0
+  },
+  "280929": {
+   "ap": 4.0
+  },
+  "280954": {
+   "ap": 4.0
+  },
+  "280956": {
+   "ap": 4.0
+  },
+  "280957": {
+   "ap": 4.0
+  },
   "280958": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
   "280959": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
   "280960": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
   "280961": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
   "280962": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
   "280963": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
+  },
+  "280997": {
+   "ap": 4.0
   },
   "280998": {
-   "hitRating": 0.17
-  },
-  "280999": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
   "281000": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
   "281001": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
   "281002": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
   "281003": {
+   "dmgheal": 2.33,
    "hitRating": 0.17
   },
   "286978": {
