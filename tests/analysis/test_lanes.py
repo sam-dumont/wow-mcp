@@ -329,7 +329,8 @@ def test_a_lane_of_its_own_fits_the_budget_with_the_rules_for_every_class(demo):
     subagent) carries the rules in force and those coming, in their short
     form: with the shipped balance changes at the demo's clock, every lane's
     brief stays under LANE_MAX for every class (kill_speed was 9,425 bytes
-    for a priest, 10,541 for a druid on 6 Dec 2026)."""
+    for a priest, 10,541 for a druid on 6 Dec 2026; 8,049 for a hunter on
+    11 Dec, with every boss's hotfix in it)."""
     from wowstats import balance, classguide
 
     with D.clock():
@@ -362,6 +363,19 @@ def test_a_lane_carries_the_changes_on_its_own_mechanics():
         "not_here": {"honor": 1}}
     assert drive.lane_rules(block, "dungeons")["coming"] == [{"when": "in 2 days", "pvp_only": ["AV gives less Honor."]}]
     assert set(drive.LANE_MECHANICS) == set(lanes.LANE_IDS)
+    # A change with no mechanic goes by its subject: a boss's hotfix is the dungeons lane's, not
+    # kill_speed's (a hunter's kill_speed lane at 8,049 bytes on 11 Dec 2026); a talent's is kill_speed's.
+    from wowstats import balance
+
+    rec = {"date": "2026-12-11", "effect": "", "modes": ["pve"], "source_url": "s", "mechanic": "other"}
+    boss = balance.row({**rec, "effect": "Drakkisath's guards respawn with him.", "subject": "game:realm_rules"})
+    kit = balance.row({**rec, "effect": "Righteous Fury adds 80% threat.", "subject": "spell:25780"})
+    other = {"rules": [boss, kit]}
+    assert boss["world"] and "world" not in kit
+    assert drive.lane_rules(other, "kill_speed") == {
+        "rules": [{"date": "2026-12-11", "pve_only": ["Righteous Fury adds 80% threat."]}], "not_here": {"world": 1}}
+    assert drive.lane_rules(other, "dungeons") == {
+        "rules": [{"date": "2026-12-11", "pve_only": ["Drakkisath's guards respawn with him."]}], "not_here": {"other": 1}}
 
 
 @pytest.mark.parametrize("scenario", sorted(D.SHORT_SCENARIOS))

@@ -94,6 +94,8 @@ _RACES = ("Human", "Dwarf", "Night Elf", "Gnome", "Orc", "Undead", "Tauren", "Tr
 _SYSTEM_WORDS = (("world_buffs", re.compile(r"\b(?:buffs?|Darkmoon|Tribute)\b")),
                  ("items", re.compile(r"\b(?:\d+-piece|set bonus)\b", re.I)),
                  ("dungeon_mobs", re.compile(r"\bdungeons?\b", re.I)))
+# The subjects that are a class's own kit (the others are the world's: game:, dungeon:, battleground:).
+KIT = ("talent:", "spell:", "class:")
 QUOTE_WORDS = 15  # the licence rule's longest quote (wowstats.analysis.kbschema.QUOTE_WORDS)
 
 _lock = threading.Lock()
@@ -558,6 +560,10 @@ def row(r: dict, today: date | None = None, w: dict | None = None, build: dict |
     words (`when`). With the character (`w`): `do`, what the change asks of it."""
     # Its mechanic (MECHANICS): a lane of the analysis keeps the changes on the mechanics its question turns on.
     out = {"date": r["date"], "effect": r["effect"], "mechanic": r["mechanic"]}
+    if r["mechanic"] == "other" and not r["subject"].startswith(KIT):
+        # No mechanic, on the world (a boss, a dungeon's loot, a world buff), not a class's own kit: the
+        # lanes on the character's fights leave it to the world's lanes and the synthesis.
+        out["world"] = True
     if r["date"] > _today(today):
         out["when"] = when(r["date"], today)
     if r.get("old") and r.get("new"):
