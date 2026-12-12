@@ -91056,16 +91056,6 @@
     "voters": 3,
     "pct": null
    }
-  ],
-  "284859": [
-   {
-    "kind": "drop",
-    "npc": 5350,
-    "npc_name": "Qirot",
-    "via": "polestar-recording",
-    "voters": 3,
-    "pct": null
-   }
   ]
  },
  "gear_quests": {
@@ -109059,6 +109049,11 @@
    4294967373,
    0
   ],
+  "90854": [
+   2,
+   8589934770,
+   0
+  ],
   "91531": [
    2,
    8589934770,
@@ -119367,6 +119362,14 @@
    [],
    0
   ],
+  "90854": [
+   0,
+   null,
+   [
+    15407
+   ],
+   2
+  ],
   "91285": [
    0,
    250283,
@@ -121988,6 +121991,13 @@
    0,
    "Stranglethorn Vale"
   ],
+  "672": [
+   "Skullsplitter Spiritchaser",
+   44,
+   44,
+   0,
+   "Stranglethorn Vale"
+  ],
   "674": [
    "Venture Co. Strip Miner",
    40,
@@ -122730,13 +122740,6 @@
    0,
    "Stranglethorn Vale"
   ],
-  "1144": [
-   "Mosh'Ogg Witch Doctor",
-   35,
-   37,
-   0,
-   "Stranglethorn Vale"
-  ],
   "1150": [
    "River Crocolisk",
    30,
@@ -123367,13 +123370,6 @@
    1,
    null
   ],
-  "1778": [
-   "Ferocious Grizzled Bear",
-   11,
-   12,
-   0,
-   "Silverpine Forest"
-  ],
   "1782": [
    "Moonrage Darksoul",
    13,
@@ -123463,6 +123459,13 @@
    52,
    53,
    0,
+   "Western Plaguelands"
+  ],
+  "1834": [
+   "Scarlet Paladin",
+   55,
+   56,
+   1,
    "Western Plaguelands"
   ],
   "1839": [
@@ -125467,6 +125470,13 @@
    4,
    null
   ],
+  "4022": [
+   "Bloodfury Harpy",
+   23,
+   24,
+   0,
+   null
+  ],
   "4023": [
    "Bloodfury Roguefeather",
    25,
@@ -125662,13 +125672,6 @@
    27,
    0,
    null
-  ],
-  "4248": [
-   "Pesterhide Hyena",
-   26,
-   27,
-   0,
-   "Thousand Needles"
   ],
   "4274": [
    "Fenrus the Devourer",
@@ -126237,6 +126240,13 @@
    0,
    "Desolace"
   ],
+  "4693": [
+   "Dread Flyer",
+   36,
+   37,
+   0,
+   "Desolace"
+  ],
   "4700": [
    "Aged Kodo",
    34,
@@ -126486,13 +126496,6 @@
    "Gordunni Mage-Lord",
    45,
    46,
-   0,
-   "Feralas"
-  ],
-  "5245": [
-   "Zukk'ash Wasp",
-   44,
-   45,
    0,
    "Feralas"
   ],
@@ -126787,6 +126790,13 @@
    "Wastewander Shadow Mage",
    41,
    43,
+   0,
+   "Tanaris"
+  ],
+  "5623": [
+   "Wastewander Assassin",
+   44,
+   45,
    0,
    "Tanaris"
   ],
@@ -128113,13 +128123,6 @@
    0,
    null
   ],
-  "7443": [
-   "Shardtooth Mauler",
-   54,
-   56,
-   0,
-   "Winterspring"
-  ],
   "7445": [
    "Elder Shardtooth",
    57,
@@ -128533,6 +128536,13 @@
    0,
    "Eastern Plaguelands"
   ],
+  "8534": [
+   "Putrid Gargoyle",
+   54,
+   56,
+   0,
+   "Eastern Plaguelands"
+  ],
   "8535": [
    "Putrid Shrieker",
    56,
@@ -128747,13 +128757,6 @@
    "Quarry Slave",
    46,
    48,
-   0,
-   null
-  ],
-  "8920": [
-   "Weapon Technician",
-   55,
-   56,
    0,
    null
   ],
@@ -129454,13 +129457,6 @@
    "Rage Talon Captain",
    62,
    62,
-   1,
-   null
-  ],
-  "10374": [
-   "Spire Spider",
-   57,
-   58,
    1,
    null
   ],
@@ -130388,19 +130384,12 @@
    0,
    "Silithus"
   ],
-  "11738": [
-   "Sand Skitterer",
-   55,
-   56,
-   0,
-   "Silithus"
-  ],
   "11739": [
    "Rock Stalker",
    57,
    59,
    0,
-   null
+   "Silithus"
   ],
   "11777": [
    "Shadowshard Rumbler",
@@ -131088,6 +131077,13 @@
    1,
    null
   ],
+  "14519": [
+   "Aspect of Corruption",
+   59,
+   60,
+   1,
+   null
+  ],
   "14530": [
    "Solenor the Slayer",
    60,
@@ -131431,13 +131427,6 @@
    0,
    null
   ],
-  "244530": [
-   "Tainted Hyjal Bear",
-   56,
-   57,
-   0,
-   null
-  ],
   "246016": [
    "Arcanic Enigma",
    0,
@@ -131562,13 +131551,6 @@
    56,
    56,
    1,
-   null
-  ],
-  "249053": [
-   "Hyjal Owl",
-   56,
-   57,
-   0,
    null
   ],
   "249226": [
