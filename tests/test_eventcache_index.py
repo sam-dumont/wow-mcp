@@ -293,3 +293,49 @@ def test_unrelated_append_reuses_the_projected_answer(monkeypatch):
         assert cache.answer(query) == expected
     rows.append(ev(75, "wow-recorder", "kill", npc_id="9"))
     assert cache.answer(query) == logsql.parse(query).run(in_write_order(rows))
+
+def test_borrowing_a_history_leaves_ordinary_answers_private():
+    cache = eventcache.EventCache(AnyOrderStore(ROWS[::-1]))
+    q = f'feed:wow-* {CF} -feed:wow-prices -feed:wow-combatlog'
+    with eventcache.borrow_raw_rows():
+        borrowed = cache.answer(q)
+        assert borrowed[0] is cache.rows(CHAR)[0]
+        borrowed.reverse()
+    private = cache.answer(q)
+    private[0]["char"] = "changed"
+    assert cache.answer(q)[0]["char"] == CHAR
+    assert cache.rows(CHAR)[0]["char"] == CHAR
+
+
+def test_a_large_projection_is_fresh_each_time():
+    cache = eventcache.EventCache(AnyOrderStore([ev(0, "wow-recorder", "pos", sample=str(i)) for i in range(4100)]))
+    q = f"feed:wow-* {REC} kind:=pos | fields sample"
+    first = cache.answer(q)
+    assert len(first) == 4100
+    first[0]["sample"] = "changed"
+    assert cache.answer(q)[0]["sample"] != "changed"
+
+def test_time_buckets_keep_the_last_running_group_across_blocks_and_appends():
+    stats = logsql.parse("* | stats by (_time:1m) count() as n, min(_time) as lo, max(_time) as hi").pipes[0]
+    rows = [ev(i // 3000, "wow-recorder") for i in range(6100)]
+    previous, state = eventcache._time_buckets(stats, iter(enumerate(rows[:5000])), {}, [])
+    assert state["tail"][1] == 2000
+    assert previous == stats.run(rows[:5000], T0)
+    out, state = eventcache._time_buckets(stats, iter(enumerate(rows[5000:], 5000)),
+                                         eventcache._copy_state(state), previous)
+    assert out == stats.run(rows, T0)
+    assert previous == stats.run(rows[:5000], T0)
+    assert state["tail"][1] == 100
+
+
+def test_chronological_time_buckets_preserve_ties_across_appends():
+    clocks = ["2026-11-12T11:00:00+01:00", "2026-11-12T10:00:00Z", "2026-11-12T10:00:59Z",
+              "2026-11-12T11:00:59+01:00", "2026-11-12T10:01:00Z"]
+    rows = [{"_time": c} for c in clocks]
+    for funcs in ("count() as n", "min(_time) as start, max(_time) as end"):
+        stats = logsql.parse(f"* | stats by (_time:1m) {funcs}").pipes[0]
+        out, state = eventcache._time_buckets(stats, enumerate(rows[:3]), {}, [])
+        combined, _ = eventcache._time_buckets(stats, enumerate(rows[3:], 3), state, out)
+        assert combined == stats.run(rows, T0)
+        assert out == stats.run(rows[:3], T0)
+        assert eventcache._time_buckets(stats, enumerate([{}]), state, out) is None

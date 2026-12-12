@@ -704,6 +704,43 @@ def decimals_of(m: dict) -> int | None:
 _AGG_CALL = re.compile(r"\.(sum|count|nunique|mean|median|min|max|argmax|argmin)\(")
 
 
+def _guide_intervals(con) -> None:
+    """Coalesce adjacent (t0, t1] intervals with the same guide, step and instance.
+
+    The record and XP views need only these three values from the immutable
+    timeline. A position update can add an interval without changing any of them.
+    Preserve gaps and the strict left boundary of the original ASOF join.
+    """
+    from . import duck
+
+    con.execute("CREATE TABLE _guide_intervals AS SELECT t0,t1,guide,step,instance FROM timeline LIMIT 0")
+    types = [r[1] for r in con.execute("DESCRIBE _guide_intervals").fetchall()]
+
+    def batches(cur):
+        pending = []
+        last_start = last_end = last = None
+        while part := cur.fetchmany(4096):
+            for start, end, guide, step, instance in part:
+                state = (guide, step, instance)
+                if last is not None and start == last_end and state == last:
+                    last_end = end
+                    continue
+                if last is not None:
+                    pending.append((last_start, last_end, *last))
+                last_start, last_end, last = start, end, state
+            if len(pending) >= 4096:
+                yield pending
+                pending = []
+        if last is not None:
+            pending.append((last_start, last_end, *last))
+        if pending:
+            yield pending
+
+    with con.cursor() as cur:
+        cur.execute("SELECT t0,t1,guide,step,instance FROM timeline ORDER BY t0")
+        duck._insert(con, "_guide_intervals", types, batches(cur))
+
+
 def prepare(con, tz: str | None = None, views: dict[str, str] | None = None) -> dict[str, str]:
     """Add the model's views to a DuckDB copy of the prep (before any query),
     then the views per grain compiled from them (view_sql), and return those.
@@ -714,7 +751,11 @@ def prepare(con, tz: str | None = None, views: dict[str, str] | None = None) -> 
     from . import prep
 
     zone = (tz or prep.TZ_NAME).replace("'", "''")
+    _guide_intervals(con)
     for name, body in VIEWS.items():
+        # Keep the canonical definitions and evidence dependencies on timeline.
+        if name in ("sem_records", "sem_xp"):
+            body = body.replace("ASOF LEFT JOIN timeline tl", "ASOF LEFT JOIN _guide_intervals tl")
         sql = re.sub(r"\{ts:([a-z_.0-9]+)\}", lambda m: f"timezone('{zone}', to_timestamp({m.group(1)}))", body)
         con.execute(f"CREATE VIEW {name} AS {sql.replace('{who}', _WHO)}")
     per = view_sql(con) if views is None else views

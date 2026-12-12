@@ -96,6 +96,7 @@ class Copy:
         self.ro.memo = {}  # the copy's rows change only in scored/priced, which keep their answers apart (_swapped)
         self.lock = threading.RLock()
         self.users = 0
+        self.scratch = None
         self.closed = False
         self.used = time.monotonic()
         gear = con.execute("SELECT * FROM gear")
@@ -274,7 +275,11 @@ class Copy:
             if not self.closed:
                 self.closed = True
                 self.fight_image = None
-                self.con.close()
+                try:
+                    self.con.close()
+                finally:
+                    if self.scratch is not None:
+                        self.scratch.close()
 
 
 _LOCK = threading.Lock()
@@ -330,9 +335,9 @@ def probe_of(rows: list[dict]) -> tuple:
 @functools.cache
 def map_sizes() -> dict:
     """The KB's map frames (kb.packaged's ui_map), as the analysis builds with."""
-    from . import kb
+    from wowstats import forever
 
-    return kb.packaged()[1].get("ui_map") or {}
+    return forever.game_lookups().map_sizes
 
 
 def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
@@ -362,7 +367,7 @@ def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
                 if _COPIES.get(key) is cp and not cp.closed:
                     return _hand_out(key, cp)
         with eventcache.reading() as seen, eventcache.marking() as marks:
-            rows = prep.query(store, store.stream, key[-1])
+            rows = prep.source_events(store, store.stream, key[-1])
         eventcache.replay(seen)
         as_of = eventcache.as_of(seen, key[-1])
         # The number of the very snapshot these rows are, when a cache
@@ -385,7 +390,13 @@ def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
 
         # The container's headroom now: past the cap or short of room, the
         # same way out (budget's docstring).
-        lack = budget.to_close(budget.copy_cost())
+        large = len(rows) >= prep.DISK_HISTORY_ROWS
+        need = budget.copy_cost()
+        if large:
+            # SQLite preparation and the new DuckDB can both be live during the mirror.
+            need += budget.current()["copy_limit"]
+        lack = budget.to_close(need)
+        closed_idle = False
         with _LOCK:
             cp = _COPIES.get(key)
             if cp is not None and cp.probe == probe and not cp.closed:
@@ -394,13 +405,17 @@ def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
             old = _COPIES.get(key)
             # Room for the new one beside the old one? Else the old one goes first.
             if old is not None and (len(_COPIES) + 1 > cap() or lack):
+                closed_idle = not old.users
                 _evict(key)
                 old = None
                 lack -= 1
             # Short of headroom still: the least recently used close, as past the cap.
             for k in [k for k in _COPIES if k != key][:max(0, lack)]:
+                closed_idle |= not _COPIES[k].users
                 _evict(k)
-        new = _build(key, probe, rows, as_of)
+        if large and closed_idle:
+            budget.trim()
+        new = _build(key, probe, rows, as_of, (store.cache, snap[0]) if snap else None)
         new.snap = snap
         with _LOCK:
             if key in _COPIES:
@@ -414,20 +429,29 @@ def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
 
 
 def build(rows: list[dict], char: str, key: tuple | None = None, probe: tuple | None = None,
-          as_of: str | None = None) -> Copy:
+          as_of: str | None = None, *, snapshot=None) -> Copy:
     """A copy of these events, as `of` builds one (one build at a time in the
     process), outside the manager when called directly (tests)."""
     from wowstats.mcp import route
 
     from . import TABLES, budget, duck, prep
 
-    with _BUILD:
+    with _BUILD, contextlib.ExitStack() as cleanup:
+        # A file-backed database can evict its checkpointed blocks under a
+        # tight copy budget. Scratch lives as long as the last held reader.
+        scratch = None
+        if len(rows) >= prep.DISK_HISTORY_ROWS:
+            scratch = cleanup.enter_context(duck.scratch("wow-analysis-"))
+
+        def work(name):
+            return {"database": os.path.join(scratch, name)} if scratch else {}
+
         probe = probe_of(rows) if probe is None else probe
         path = kept_path(key, probe)
         con = None
         if path is not None and os.path.exists(path):
             try:
-                con = duck.restore(path)
+                con = duck.restore(path, **work("restored.duckdb"))
             except Exception:  # noqa: BLE001 - a file another version or a crash left: built again
                 con = None
         stage = None
@@ -437,7 +461,7 @@ def build(rows: list[dict], char: str, key: tuple | None = None, probe: tuple | 
                     prior = _COPIES.get(key)
                     previous = prior.fight_image if prior and not prior.closed else None
                 stage = prep.FightStage(budget.current()["copy_limit"] // 16, previous)
-            db = prep.build(rows, char, route.reference(), map_sizes=map_sizes(), fight_stage=stage)
+            db = prep.build(rows, char, route.reference(), map_sizes=map_sizes(), fight_stage=stage, snapshot=snapshot)
             from wowstats import prebuilt
 
             if not prebuilt.building():  # a request reads a kept copy, only the builder writes one
@@ -445,9 +469,10 @@ def build(rows: list[dict], char: str, key: tuple | None = None, probe: tuple | 
             if path is not None:
                 os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
             try:
-                con = duck.mirror(db, TABLES, keep=path)
+                con = duck.mirror(db, TABLES, keep=path, **work("built.duckdb"))
             except OSError:  # the state folder full or read-only: the copy without its file
-                con = duck.mirror(db, TABLES)
+                con = duck.mirror(db, TABLES, **work("uncached.duckdb"))
+                path = None
             finally:
                 db.close()
             if path is not None:
@@ -458,6 +483,8 @@ def build(rows: list[dict], char: str, key: tuple | None = None, probe: tuple | 
                 cp.fight_image = stage.image
         finally:
             budget.trim()
+        if scratch:
+            cp.scratch = cleanup.pop_all()
         STATS["builds"] += 1
         return cp
 
@@ -498,8 +525,8 @@ def _prune(path: str) -> None:
                 os.remove(os.path.join(d, other))
 
 
-def _build(key: tuple, probe: tuple, rows: list[dict], as_of: str | None) -> Copy:
-    return build(rows, key[-1], key, probe, as_of)
+def _build(key: tuple, probe: tuple, rows: list[dict], as_of: str | None, snapshot=None) -> Copy:
+    return build(rows, key[-1], key, probe, as_of, snapshot=snapshot)
 
 
 def _hand_out(key: tuple, cp: Copy) -> Copy:

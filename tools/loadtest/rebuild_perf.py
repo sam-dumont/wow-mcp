@@ -21,6 +21,8 @@ from unittest.mock import patch
 import time_machine
 
 from tests import degraded
+from tools.answer_review.stack import peak_rss_mb
+from tools.loadtest import sampler
 from wowstats import ahshared, eventstore, ingest, ui
 from wowstats.analysis import copies
 from wowstats.logsql import fmt_time
@@ -54,7 +56,8 @@ def uploads(histories: int = 1, updates: int = 4) -> None:
     now = degraded.now()
     template = next(r for r in reversed(rows) if r.get("char") == degraded.CHAR and
                     r.get("feed") == "wow-recorder" and r.get("kind") == "pos")
-    with tempfile.TemporaryDirectory() as tmp, time_machine.travel(now, tick=False):
+    with (tempfile.TemporaryDirectory() as tmp, time_machine.travel(now, tick=False),
+          patch.dict(os.environ, ANALYSIS_STATE_DIR=f"{tmp}/state", WOW_STATE_DIR=f"{tmp}/state")):
         loc = f"sqlite:{tmp}/events"
         store = eventstore.get(loc)
         seed(store, rows, histories)
@@ -71,6 +74,13 @@ def uploads(histories: int = 1, updates: int = 4) -> None:
             if not why or not app.prebuilt.answers or app.prebuilt.failed:
                 raise RuntimeError(f"incomplete build: {why}, {app.prebuilt.failed}")
             report(f"{i} {why}", elapsed, app.prebuilt.answers)
+            group_peak = sampler.read(os.getpid()).get("cgroup_peak") if sampler.PROC.is_dir() else None
+            group = f", cgroup peak {group_peak / 2**20:.0f} MiB" if group_peak is not None else ""
+            print(f"Process peak {peak_rss_mb()} MiB{group}", flush=True)
+            pack = app.prebuilt.answers[f"facts:{degraded.CHAR}"]["pack"]
+            errors = {lane["id"]: lane["error"] for lane in pack["lanes"] if lane.get("error")}
+            if errors:
+                raise RuntimeError(f"incomplete analysis lanes: {errors}")
 
 
 def dungeons(histories: int) -> None:

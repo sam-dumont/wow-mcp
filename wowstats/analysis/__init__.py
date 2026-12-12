@@ -1063,7 +1063,7 @@ def run(env: dict | None = None, char: str | None = None, rows: list[dict] | Non
         from wowstats import eventcache
 
         with eventcache.reading() as seen:
-            rows = prep.query(store, store.stream, char)
+            rows = prep.source_events(store, store.stream, char)
         as_of = eventcache.as_of(seen, char)
     if players is None:
         players = other_players(store, store.stream, char)

@@ -196,6 +196,8 @@ COPY --from=builder --chown=10001:10001 /empty/data /data
 # The same for the SQLite event store's folder (EVENTS_STORE=sqlite:/events,
 # deploy/compose/compose.sqlite.yaml): its volume is shared by ui and publish.
 COPY --from=builder --chown=10001:10001 /empty/data /events
+# SQLite can evict long-history prep pages onto the data volume. Compose mounts /tmp in RAM.
+ENV SQLITE_TMPDIR=/data
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \

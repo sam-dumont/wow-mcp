@@ -313,7 +313,7 @@ def zone_levels(docs: list[dict]) -> dict[str, str]:
 
 
 class KB:
-    """The index: one in-memory SQLite database with an FTS5 table."""
+    """The document and FTS5 tables in one SQLite database."""
 
     def __init__(self, docs: list[dict], meta: dict | None = None, db: sqlite3.Connection | None = None):
         self.meta = meta or {}
@@ -322,7 +322,9 @@ class KB:
         if db is not None:  # an index saved by save(), opened read-only
             self.db = db
             return
-        self.db = sqlite3.connect(":memory:", check_same_thread=False)
+        # The packaged index has over 60,000 documents. Its FTS pages can
+        # be reclaimed while the character's history occupies memory.
+        self.db = sqlite3.connect("" if len(docs) >= 10_000 else ":memory:", check_same_thread=False)
         # `fact`: a sourced record's corroboration and dated periods
         # (wowstats.analysis.kbfacts), as JSON; served with each hit, the
         # periods evaluated on the day of the request.
@@ -331,18 +333,19 @@ class KB:
                         "last_verified TEXT, fact TEXT)")
         self.db.execute("CREATE VIRTUAL TABLE fts USING fts5(title, body, kind UNINDEXED, content='docs', "
                         "content_rowid='rowid', tokenize='unicode61 remove_diacritics 2')")
-        seen = set()
-        rows = []
-        for d in docs:
-            if d["id"] in seen:
-                continue
-            seen.add(d["id"])
-            prov = provenance(d)
-            rows.append((d["id"], d["kind"], d["title"], d["body"], d.get("source", ""), d.get("date", ""),
-                         d.get("label", ""), prov["url"], prov["source_type"], prov["confidence"], prov["scope"],
-                         prov.get("last_verified") or "",
-                         json.dumps(d["fact"], ensure_ascii=False) if d.get("fact") else ""))
-        self.db.executemany("INSERT INTO docs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+        def records():
+            seen = set()
+            for d in docs:
+                if d["id"] in seen:
+                    continue
+                seen.add(d["id"])
+                prov = provenance(d)
+                yield (d["id"], d["kind"], d["title"], d["body"], d.get("source", ""), d.get("date", ""),
+                       d.get("label", ""), prov["url"], prov["source_type"], prov["confidence"], prov["scope"],
+                       prov.get("last_verified") or "",
+                       json.dumps(d["fact"], ensure_ascii=False) if d.get("fact") else "")
+
+        self.db.executemany("INSERT INTO docs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", records())
         self.db.execute("INSERT INTO fts(rowid, title, body, kind) SELECT rowid, title, body, kind FROM docs")
         self.db.execute("CREATE TABLE meta (value TEXT)")
         self.db.execute("INSERT INTO meta VALUES (?)", (json.dumps(self.meta, default=list),))
@@ -1080,7 +1083,10 @@ def shared(env: dict | None = None) -> KB:
 
 def build(env: dict | None = None, game: GameTables | None = None) -> KB:
     env = dict(os.environ if env is None else env)
+    from wowstats import forever
+
     docs, meta = packaged()
+    forever.game_lookups(docs, meta)
     rules, bad = load_rules(rules_paths())
     research, refused = research_records()
     meta["rules"], meta["rules_refused"] = rules, bad + refused

@@ -23,6 +23,7 @@ every value a string, empty values left out, `_time` in RFC 3339 UTC.
 from __future__ import annotations
 
 import contextlib
+import functools
 import hashlib
 import json
 import os
@@ -432,6 +433,30 @@ def _foldable(parsed) -> bool:
             and not rel(parsed.where))
 
 
+def _header_filter(where, now):
+    """For a character/feed filter, test each distinct pair once per read."""
+    from .logsql import Not, Term, top_terms
+
+    for term in top_terms(where):
+        term = term.x if isinstance(term, Not) else term
+        if not isinstance(term, Term) or term.field not in ("char", "feed"):
+            return None
+
+    @functools.lru_cache(maxsize=256)
+    def matches(char, feed):
+        return where.match({"char": char, "feed": feed}, now)
+
+    return matches
+
+
+def _header_stats(parsed) -> bool:
+    stats = parsed.pipes[0]
+    fields = {name for name, _ in stats.by}
+    for _, fn in stats.funcs:
+        fields.update(fn.args)
+    return fields <= {"char", "feed", "source_id", "_time"}
+
+
 class SQLiteEvents:
     """One SQLite file per person in `folder` (events-<account id>.sqlite),
     in WAL mode. The same line sent twice is stored once (the shipper
@@ -503,6 +528,7 @@ class SQLiteEvents:
     def query(self, tenant: int, q: str, start: datetime, end: datetime, limit: int) -> list[dict]:
         from . import logsql
 
+        limit = max(0, int(limit))
         try:
             parsed = logsql.parse(q)
         except logsql.Unsupported as e:
@@ -515,19 +541,42 @@ class SQLiteEvents:
         if _foldable(parsed):
             got = self._folded(tenant, q, parsed, conds, args, lo, hi)
             if got is not None:
-                return got[:max(0, int(limit))]
+                return got[:limit]
         rows: list[dict] = []
         with self._conn(tenant, create=False) as con:
             if con is not None:  # None: nothing stored yet for this person, an empty store
                 sql = " AND ".join(["t_us >= ?", "t_us <= ?", *conds])
                 cur = con.execute(f"SELECT row FROM events WHERE {sql} ORDER BY t_us, id", [lo, hi, *args])  # noqa: S608
+                # The event cache fills its hours with unaggregated rows, usually
+                # removing only VictoriaLogs' two stream fields. These decoded
+                # dictionaries belong to this call. Filter and strip them once.
+                strip = (parsed.pipes[0].names if len(parsed.pipes) == 1
+                         and isinstance(parsed.pipes[0], logsql.Fields) and parsed.pipes[0].remove else ())
+                direct = (not parsed.pipes or bool(strip)) and not logsql.relative(parsed.where)
+                if direct:
+                    if limit <= 0:
+                        return []
+                    now = datetime.now(UTC)
+                    matches = _header_filter(parsed.where, now)
+                    for (data,) in cur:
+                        row = json.loads(data)
+                        keep = (matches(row.get("char"), row.get("feed")) if matches is not None
+                                else parsed.where.match(row, now))
+                        if keep:
+                            for key in strip:
+                                row.pop(key, None)
+                            if row:
+                                rows.append(row)
+                                if len(rows) >= limit:
+                                    break
+                    return rows
                 rows = [json.loads(r) for (r,) in cur]
         try:
             with logsql.lenient():
                 out = parsed.run(rows)
         except logsql.Unsupported as e:
             raise Unanswerable(f"LogsQL outside what the SQLite store answers ({e}): {q[:200]}") from None
-        return out[:max(0, int(limit))]
+        return out[:limit]
 
     # A stats answer kept between reads (#752), per person and query text:
     # its running groups (logsql.Stats.fold), the last row id they hold, and
@@ -589,9 +638,18 @@ class SQLiteEvents:
 
             def read(after: int):
                 sql = " AND ".join(["id > ?", "id <= ?", "t_us >= ?", "t_us <= ?", *conds])
+                now = datetime.now(UTC)
+                matches = _header_filter(parsed.where, now)
+                if matches is not None and _header_stats(parsed):
+                    # Keep the original timestamp text, including fractional seconds.
+                    cur = con.execute(f"SELECT t_us, id, char, feed, source_id, json_extract(row, '$._time') "
+                                      f"FROM events WHERE {sql} ORDER BY t_us, id", [after, top, lo, hi, *args])
+                    for t, i_, char, feed, sid, stamp in cur:
+                        if matches(char, feed):
+                            yield (t, i_), {"char": char, "feed": feed, "source_id": sid, "_time": stamp}
+                    return
                 cur = con.execute(f"SELECT t_us, id, row FROM events WHERE {sql} ORDER BY t_us, id",  # noqa: S608
                                   [after, top, lo, hi, *args])
-                now = datetime.now(UTC)
                 for t, i_, r in cur:
                     row = json.loads(r)
                     if parsed.where.match(row, now):

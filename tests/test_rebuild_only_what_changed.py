@@ -213,6 +213,44 @@ def test_a_large_prep_skips_the_speculative_backup(monkeypatch):
         db.close()
 
 
+def test_live_prep_handoff_requires_the_same_open_store_and_event_snapshot(monkeypatch):
+    from wowstats.analysis import budget, prep
+
+    rows = D.rows_for("full", short=True)
+    monkeypatch.setattr(prep, "DISK_HISTORY_ROWS", 1)
+    monkeypatch.setattr(budget, "current", lambda: {"copy_limit": 4096})
+    cache, other = object(), object()
+    made = []
+    real = prep._first
+    monkeypatch.setattr(prep, "_first", lambda *args: made.append(1) or real(*args))
+
+    def build(cache, stamp, offer=False, prices=None):
+        return prep.build(rows, D.CHAR, snapshot=(cache, stamp), offer_first=offer, prices=prices)
+
+    prices = [{"item_id": 10, "item_key": "10", "scan_day": "2026-11-18", "lo": 27}]
+    with prep.shared_first(cache), prep.shared_first(other):
+        live = build(cache, 7, offer=True, prices=prices)
+        assert live.execute("SELECT COUNT(*) FROM ah_prices").fetchone() == (1,)
+        live.close()
+        build(other, 7).close()
+        build(cache, 8).close()
+        assert len(made) == 3
+        dashboard = build(cache, 7)
+        assert dashboard.execute("SELECT COUNT(*) FROM ah_prices").fetchone() == (0,)
+        assert dashboard.execute("SELECT COUNT(*) FROM records").fetchone()[0] > 0
+        dashboard.close()
+        assert len(made) == 3
+        build(cache, 7).close()  # the previous reader took sole ownership
+        assert len(made) == 4
+        build(cache, 9, offer=True).close()
+        abandoned = prep._PAGE_BUILDS[cache].stage[0]
+
+    import sqlite3
+
+    with pytest.raises(sqlite3.ProgrammingError):
+        abandoned.execute("SELECT 1")
+
+
 ALT = "Otherone-Madeup"
 
 

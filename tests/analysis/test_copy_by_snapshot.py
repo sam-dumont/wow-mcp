@@ -30,7 +30,7 @@ class CachedStore(AnyOrderStore):
 class Built:
     """What copies.of keeps of a copy, without the DuckDB behind it."""
 
-    def __init__(self, key, probe, rows, as_of):
+    def __init__(self, key, probe, rows, as_of, snapshot=None):
         self.key, self.probe, self.as_of, self.n = key, probe, as_of, len(rows)
         self.snap, self.closed, self.users, self.used = None, False, 0, 0.0
 
@@ -161,3 +161,29 @@ def test_a_copy_built_before_the_item_catalog_is_built_again_with_it(monkeypatch
         assert copies.of(st, CHAR) is after  # and it stands while the catalog does
     finally:
         copies.clear()
+
+
+@pytest.mark.parametrize("held", [False, True])
+def test_large_rebuild_releases_an_idle_copy_before_preparation(read, monkeypatch, held):
+    import contextlib
+
+    from wowstats.analysis import budget
+
+    rows = rows3()
+    st = CachedStore(rows)
+    monkeypatch.setattr(prep, "DISK_HISTORY_ROWS", len(rows))
+    monkeypatch.setattr(budget, "headroom", lambda: budget.copy_cost() + 1)
+    trimmed = []
+    monkeypatch.setattr(budget, "trim", lambda: trimmed.append(True))
+    with copies.holding() if held else contextlib.nullcontext():
+        old = copies.of(st, CHAR)
+
+        def build(*args):
+            assert old.closed == (not held)
+            assert bool(trimmed) == (not held)
+            return Built(*args)
+
+        monkeypatch.setattr(copies, "_build", build)
+        rows.append(rec("2026-11-12T10:12:00Z", 4, "death"))
+        assert copies.of(st, CHAR) is not old
+    assert old.closed

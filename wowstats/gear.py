@@ -4649,7 +4649,8 @@ def standings_of(rows: list[dict]) -> tuple[dict | None, int | None]:
     any_reps = False
     hk = None
     rank = None
-    for r in sorted(rows, key=_when):
+    candidates = (r for r in rows if r.get("kind") in ("rep", "reps", "stats", "pvp"))
+    for r in sorted(candidates, key=_when):
         if r.get("feed") == "wow-recorder" and r.get("kind") == "rep":
             any_reps = True
             fid, reaction = _int_or_none(r.get("faction_id")), _int_or_none(r.get("reaction"))
@@ -4678,12 +4679,13 @@ def standings_of(rows: list[dict]) -> tuple[dict | None, int | None]:
 def favor_of(rows: list[dict]) -> int | None:
     """The Merchant's Favor the character holds: the newest wow-foreverdb kind favor event (currency 3402 from
     Altoholic's or Syndicator's save, shipper extract_favor); None when no addon recorded it."""
-    got = None
-    for r in sorted(rows, key=_when):
+    got = latest = None
+    for r in rows:
         if r.get("feed") == "wow-foreverdb" and r.get("kind") == "favor":
             v = _int_or_none(r.get("merchant_favor"))
-            if v is not None and v >= 0:
-                got = v
+            when = _when(r)
+            if v is not None and v >= 0 and (latest is None or when >= latest):
+                got, latest = v, when
     return got
 
 
@@ -4704,9 +4706,8 @@ def turn_in_gains(rows: list[dict], factions=CAMP_FACTIONS) -> dict[int, dict]:
     want = {int(f) for f in factions}
     reads: dict[int, list[tuple[str, int | None, int | None]]] = {}
     turnins: list[tuple[str, int | None]] = []
-    for r in sorted(rows, key=_when):
-        if r.get("feed") != "wow-recorder":
-            continue
+    samples = (r for r in rows if r.get("feed") == "wow-recorder" and r.get("kind") in ("rep", "turnin"))
+    for r in sorted(samples, key=_when):
         if r.get("kind") == "rep" and _int_or_none(r.get("faction_id")) in want:
             reads.setdefault(_int_or_none(r["faction_id"]), []).append(
                 (_when(r), _int_or_none(r.get("standing")), _int_or_none(r.get("rep_gained"))))
@@ -4771,8 +4772,8 @@ def newest_sheet(rows: list[dict], battlenet=None) -> tuple[dict, int, str | Non
     # record. Any Recorder event's `level` once put the advice at a guard's
     # 55 for a level-33 character (a kill's is the creature's): BiS from 20
     # levels up, every badge on the Dungeons panel a third of the doll's.
-    lv = newest(lambda r: _num(r.get("level")) and (r.get("feed") == "wow-character" or (
-        r.get("feed") == "wow-recorder" and r.get("kind") in PLAYER_LEVEL_KINDS)))
+    lv = newest(lambda r: (r.get("feed") == "wow-character" or (
+        r.get("feed") == "wow-recorder" and r.get("kind") in PLAYER_LEVEL_KINDS)) and _num(r.get("level")))
     if g is None or lv is None:
         return None
     zone = newest(lambda r: r.get("feed") in ("wow-recorder", "wow-character") and r.get("zone"))

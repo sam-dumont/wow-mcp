@@ -84,3 +84,222 @@ state on an emptyDir; the identity provider and the sampler as sidecars), then r
 `tools/loadtest` from the repo at `REF` (default `main`), so the namespace
 needs egress to codeload.github.com. `ACCOUNTS`, `LEVELS` and `DURATION`
 (seconds per level, 180) change the run.
+
+## Replaying a single upload
+
+Run this from a checkout with the test dependencies installed. It builds the
+full dashboard over 15 copies of the Recorder and fight history, then adds a
+single position event before each subsequent rebuild.
+
+```sh
+uv run python -m tools.loadtest.rebuild_perf uploads --histories 15 --updates 2
+```
+
+With the v0.16.7 fixture the first build reads 703,150 events and produces
+53 answers. Each line reports wall time and the SHA-256 of the entire answer
+set. Compare the same upload number across revisions. The replay also checks
+each analysis lane for errors. In v0.16.7 the route lane could hit DuckDB's
+query limit inside a successful top-level answer.
+
+Use a fresh process for each revision. The memory readings are high-water
+marks since process start, including fixture seeding. To test a Linux hard
+cap, run the replay in a container with equal `--memory` and `--memory-swap`
+limits and a fixed CPU count. Use disk-backed storage for the fixture, state
+folder and SQLite scratch files. The process RSS and the cgroup's memory
+peak are separate readings.
+
+The first memory pass (`fb0693e5`) ran single-character SQLite replays with two Linux container
+CPUs, swap disabled and a 400 MiB tmpfs at `/tmp`. Times cover the dashboard
+rebuild after the event was appended. Fixture setup and HTTP transfer are
+outside the timer.
+
+| Events before upload | Container limit | First build | Next uploads | Complete answers |
+| ---: | ---: | ---: | ---: | --- |
+| 703,150 | 1.25 GiB | 69.69 s | 37.28 s, 35.74 s | 53 on each build |
+| 703,150 | 1.125 GiB | 79.69 s | — | 50 on first build |
+| 235,850 | 1 GiB | 29.25 s | 11.85 s | 53 on each build |
+
+At 1.125 GiB the long replay lost overview, plan and dungeons. At 1 GiB an
+experimental configuration finished the long first build, then the kernel
+killed the process on the next upload. For parity we compared each long
+build with the same build on v0.16.7 with extra DuckDB query memory so the
+reference route calculation could finish. These measurements cover one
+character and one upload at a time.
+
+A separate back-to-back run used the same 703,150-event fixture, a 2 GiB
+limit and two one-event uploads. Peak RSS covers all three builds.
+
+| Revision | First build | Next uploads | Peak process RSS | Route calculation |
+| --- | ---: | ---: | ---: | --- |
+| v0.16.7 | 69.30 s | 36.88 s, 36.86 s | 2,096 MiB | Failed all three times |
+| `fb0693e5` | 59.88 s | 31.92 s, 32.39 s | 1,203 MiB | Matched reference all three times |
+
+Both cgroups reached 2,048 MiB including file cache. On the changed code,
+refreshing the event cache took 0.25 s per subsequent upload. Rebuilding
+the analytical copy took 18.1–18.5 s, including 9.3–9.6 s of preparation
+and 6.2–6.3 s to populate DuckDB.
+
+## Live MCP questions and dashboard reads
+
+Run a private SQLite fixture with the MCP and test extras installed. Both HTTP
+listeners bind to loopback. The run writes its own plans and temporary state.
+
+```sh
+uv run python -m tools.loadtest.live_perf --histories 15 --rounds 3 --overlap
+```
+
+The replay times the first live metric before the dashboard exists, then builds
+the dashboard with MCP enabled. Each round calls eleven MCP tools, reads
+five dashboard endpoints, then asks for head-slot gear options. With `--overlap` it appends a position and issues
+three requests during the rebuild. Each row reports elapsed seconds, CPU seconds
+in the parent process, process peak RSS and, for answers, a payload hash. Wall
+time includes HTTP and child work. Parent CPU excludes the SQL worker. Compare
+corresponding calls across fresh processes (plans and runs write state).
+
+On the 703,150-event fixture with two CPUs, a 2 GiB limit and swap disabled:
+
+| Operation | Baseline `fb0693e5` | With live-query and planner changes |
+| --- | ---: | ---: |
+| First live guide metric in a fresh service | Memory error after 34.6 s | Answer in 42.67 s |
+| Repeated live guide metric | Memory error on all 3 calls | 40–41 ms on the last 2 calls |
+| SQL grouped by level immediately after that metric | 6.56–6.59 s on repeats | 4.8–4.9 ms on repeats |
+| Second and third two-hour session plans | 3.04–3.16 s | 109–116 ms |
+| Parent CPU for the second and third plans | 3.84–4.02 s | 0.109–0.117 s |
+| Highest parent RSS in the HTTP sweep | 1,653 MiB | 1,252 MiB |
+
+All 45 HTTP/MCP payloads that succeeded on both versions had identical hashes.
+Full gear advice took 129–133 ms and head-slot acquisition options took
+165–191 ms on the changed code. The guide metric exercises active time and
+skill-ups grouped by guide. During a separate overlapping upload at 2 GiB,
+the stored summary took 13 ms and KB search took 5 ms. The SQL question needed the new character workspace and
+took 33 s. The rebuild completed with all 82 dashboard and MCP answers.
+
+The repository's separate Chromium demo (`tests/test_page_speed_browser.py`)
+reached the settled Overview in 21.00 s from an empty server and 0.095 s warm.
+Its last response arrived at 20.69 s cold and 0.045 s warm. The warm page read
+four API paths and triggered zero storage reads, analytical copies or semantic
+queries.
+
+### Rebuilds and the memory floor
+
+In a separate paired 2 GiB replay with MCP disabled, all 53 dashboard answers
+matched on the cold build and both one-event updates. The times below are
+single runs. CPU is for the parent process.
+
+| Operation | Baseline wall | Changed wall | Baseline CPU | Changed CPU |
+| --- | ---: | ---: | ---: | ---: |
+| Cold rebuild | 69.34 s | 67.92 s | 73.81 s | 70.70 s |
+| First one-position update | 35.54 s | 35.52 s | 39.00 s | 38.03 s |
+| Second one-position update | 36.53 s | 34.92 s | 40.28 s | 36.16 s |
+
+Rebuild-only peak parent RSS was 1,196 MiB before and 1,206 MiB after. Both
+updates recomputed 49 of 53 answers. The character page took 21.6–21.8 s,
+including its analytical copy. Both the page and live queries still need
+the full character history to prepare a new snapshot.
+
+Ride detection now walks adjacent positions as it reads them. On the fixture's
+665,895 Recorder events, its extra peak process RSS in isolation fell from
+142 MiB to 4 MiB. CPU fell from 0.498 s to 0.415 s. Both runs found 270 rides.
+
+Use disk-backed scratch for long histories (the image sets `SQLITE_TMPDIR=/data`).
+At 1,152 MiB, the final cold build and two updates took 66.14 s, 36.03 s and
+37.19 s. All 159 answer hashes matched the 2 GiB control. At 1 GiB, an early
+replay completed all three rebuilds, but repeat runs got OOM-killed. Streaming ride detection allowed the first update to finish in the
+last run. The second update still hit the cap. Sorting the input fingerprint
+on disk and limiting glibc's arenas to two also failed to make the three
+builds reliable. The mixed live workload above ran at 2 GiB.
+
+### Sharing work between a fresh SQL question and a dashboard rebuild
+
+This pass uses the same 703,150-event fixture and compares against
+`5d3479db`. The mixed run starts two local HTTP listeners, asks a fresh
+guide metric, builds all 82 dashboard and MCP answers, appends one Recorder
+position and asks three questions while the dashboard rebuilds. The clock
+and event stream are fixed. The HTTP client hashes each answer, and the
+dashboard replay hashes the entire answer set at each revision.
+
+* The live workspace can hand the ongoing page build one disk-backed SQLite
+  copy of the prepared events. A reader must match the store, tenant,
+  character, event-cache revision, route and map frames. It still applies
+  its own clock, gear and prices. A page that gets no live question creates
+  no extra disk copy for this handoff. In the overlap trace the dashboard's
+  preparation fell from 11.82 to 2.37 seconds once it could take the live
+  reader's work.
+* The live SQL validator and worker share the SQLite column types from their
+  snapshot. SQLite permits several types in a column, so the first pass
+  still checks the values. Both DuckDB connections get the same types.
+* The session calculation walks chronological Recorder events once. An
+  isolated before/after on 665,895 events produced the same 55,935 minute
+  buckets in 4.45 and 0.30 CPU seconds. Splitting those buckets into 510
+  sessions took 61 and 42 ms. The character and journal views each reuse
+  their session boundaries.
+* A cold dashboard previously decoded the bundled knowledge file five times
+  (1.47 MB compressed, 13.54 MB of JSON per read). Map frames, NPC names, NPC ranks and item-started quests
+  now share compact indexes. The search builder supplies its own decoded
+  documents when it runs first. With map frames requested first, search
+  reads the bundle a second time.
+* At 1 GiB, a diagnostic build initially had 139 MiB of headroom while an
+  obsolete DuckDB copy sat idle. Closing it and trimming the allocator
+  raised this to 231 MiB. On the next update those figures were 112 and
+  199 MiB. Large rebuilds now budget for the new DuckDB while SQLite is
+  still open. Requests already using the previous copy keep it until they
+  finish.
+
+| 2 GiB mixed workload | Previous wall | Changed wall | Previous parent CPU | Changed parent CPU |
+| --- | ---: | ---: | ---: | ---: |
+| First live guide metric | 41.11 s | 41.73 s | 38.08 s | 38.69 s |
+| Cold dashboard after the first metric | 54.53 s | 53.70 s | 59.13 s | 58.37 s |
+| Dashboard rebuilding during live questions | 64.34 s | 54.18 s | 65.46 s | 54.98 s |
+| Fresh SQL during that rebuild | 23.40 s | 24.51 s | 20.94 s | 21.55 s |
+
+These are single observations on two CPUs. The table uses the repeated
+control taken after the test suite finished. The first control took 66.52 s
+for the overlapping rebuild and 25.28 s for SQL. The CPU figures are
+process-wide. The overlapping rows include some of the same work and cannot
+be added. The stored summary and KB search took 8 and 4 ms on the changed
+code. Peak parent RSS was 1,348 MiB in the repeated control and 1,355 MiB
+after the change. Both 82-answer dashboard snapshots and all four live MCP
+bodies matched both controls. A single position caused 72 answers to be
+recomputed. Only 30 response bodies changed. Character-wide dependencies
+account for much of the remaining invalidation.
+
+At 1 GiB with swap disabled, two independent dashboard-only containers
+completed the cold build and both one-event updates. Each returned 53
+answers every time with all analysis lanes present. All 318 individual
+hashes matched the 2 GiB reference. The quieter repeat took 63.59, 35.83
+and 38.29 seconds. The first run overlapped the host test suite and took
+106.51, 60.80 and 57.14 seconds. A separate 1,152 MiB container also
+matched the reference on all three builds.
+
+A small live query worker gets a 128 MiB allowance above its startup
+address space. On the isolated snapshot the guide metric failed on
+three of three fresh workers with glibc's default arenas. With two arenas
+it passed three of three, under the same query limits and with the same
+SQL. This also avoided keeping a second, hourly guide index, which passed
+the isolated query but still occasionally lost coverage on the MCP replay.
+The full 1 GiB service returned the same guide metric, including coverage,
+as the 2 GiB control in 41.88 s.
+
+The cold metric alone and a full mixed service have different limits. The
+1 GiB service was OOM-killed during its next 82-answer dashboard, before
+the upload. Sampling found 939–991 MiB of anonymous memory while generating
+the character summary, Overview and fights. Evicting a whole idle live
+workspace in a diagnostic run recovered just 17 MiB and the process still
+died. The 1.5 GiB mixed replay completed both 82-answer snapshots and the
+four live questions with the 2 GiB hashes.
+
+At 1.25 GiB the dashboard and the stored live answers were complete, but
+fresh SQL during the upload hit worker admission: 183 MiB available,
+276 MiB required. The MCP returned a JSON error in a successful transport
+response. The load test now checks for that error as well as hashing the
+dashboard and tool bodies. A separate prototype closed the matching obsolete
+copy before the worker tried again. That left 254 MiB free, still short of
+the same 276 MiB reservation. The prototype was dropped. The final 1.5 GiB
+replay had 412 MiB available against a 324 MiB reservation and matched all
+164 dashboard answer hashes and all four live responses.
+
+Two alternatives made the SQLite-to-DuckDB copy quicker in isolation.
+Committing each whole table at once exhausted DuckDB's memory allowance on
+the 1,152 MiB replay, leaving 11 of 53 answers. Increasing the Arrow batch
+from 2,000 to 32,000 saved about 0.2 s and added 187 MiB of peak process
+RSS in the isolated conversion. The service keeps the smaller batches.

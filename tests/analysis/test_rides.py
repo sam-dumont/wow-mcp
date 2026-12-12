@@ -86,3 +86,11 @@ def test_unflagged_ride_at_reach_across_a_negative_stripe_uses_first_matching_ro
     assert prep._rides(rows, [1, 1], trips) == ({0: "first"}, {1})
     rows[0]["y"] = 50.1  # 101 yards from the first dock
     assert prep._rides(rows, [1, 1], trips) == ({0: "second"}, {1})
+
+
+def test_unmapped_position_breaks_dock_adjacency_but_missing_position_does_not():
+    rows = _play((60, "pos", TRAM_IF), (90, "pos", (999999, 50, 50)), (155, "pos", TRAM_SW))
+    trips = route.reference().trips
+    assert prep._rides(rows, [1] * len(rows), trips) == ({}, set())
+    del rows[3]["x"]
+    assert prep._rides(rows, [1] * len(rows), trips) == ({2: "tram-stormwind-ironforge"}, {4})
