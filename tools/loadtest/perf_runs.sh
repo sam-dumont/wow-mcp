@@ -20,6 +20,7 @@ SERVER_LAST=${CPUS##*-}
 CLIENT_CPUS="$(( SERVER_LAST + 1 ))-$LAST"
 [ "$SERVER_LAST" -lt "$LAST" ] || CLIENT_CPUS="0-$LAST"
 export SQLITE_TMPDIR=$RUNNER_TEMP  # disk, like the image's /data
+failed=0
 refs=(head)
 [ -d base ] && refs=(base head)
 for i in $(seq 1 "$RUNS"); do
@@ -52,5 +53,7 @@ for i in $(seq 1 "$RUNS"); do
     cat "$dir/run.json"
     tail -n 5 "$dir/stdout.log"
     sudo rmdir "$group" || true
+    [ "$status" -eq 0 ] || failed=1
   done
 done
+exit "$failed"  # every run is kept and summarized; a failed one fails the job

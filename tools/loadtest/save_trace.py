@@ -512,10 +512,10 @@ def run(a) -> int:
         for acc in accts:
             acc.login()
             acc.open_session()
-        settle = time.monotonic() + a.settle_timeout
+        settle_by = time.monotonic() + a.settle_timeout
         for acc in accts:
             while acc.answer("character_summary", {})[0] != "ok":
-                if time.monotonic() > settle:
+                if time.monotonic() > settle_by:
                     sys.exit(f"account {acc.i} never answered")
                 time.sleep(2)
         print("accounts 1 and 2 answer", flush=True)
