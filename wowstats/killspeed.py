@@ -67,11 +67,9 @@ def history_reader(cp):
         return cp.run, PAGE
 
     def unique_starts():
-        cursor = cp.execute("SELECT COUNT(*) = COUNT(DISTINCT t) FROM fights")
-        try:
-            return cursor.fetchone()[0]
-        finally:
-            cursor.close()
+        got = cp.run({"metrics": ["fights"], "group_by": ["fight_t"],
+                      "order_by": [{"name": "fights", "dir": "desc"}], "limit": 1})
+        return not got["rows"] or got["rows"][0][got["columns"].index("fights")] == 1
 
     if cp.kept(("unique_fight_starts",), unique_starts):
         size = 8 * PAGE
