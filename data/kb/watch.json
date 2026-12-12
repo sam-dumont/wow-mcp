@@ -11,7 +11,7 @@
       "key": "hotfixes",
       "kind": "page",
       "url": "https://worldofwarcraft.blizzard.com/en-us/news/24315281",
-      "known": "6ce1e62840837a736e9e8afb2e4732ccb15fcd7b9d1186d1cf719782c5abfd62"
+      "known": "e3e01cdb6c000b4867da0773018d12ecd98740a827ea07c88e9ae3a9993d74f7"
     },
     {
       "key": "hotfixes-forum",
@@ -152,6 +152,27 @@
       "url": "https://us.forums.blizzard.com/en/wow/t/2447585.json",
       "page": "https://us.forums.blizzard.com/en/wow/t/2447585",
       "known": "1 posts, staff"
+    },
+    {
+      "key": "forum-2383164",
+      "kind": "discourse",
+      "url": "https://us.forums.blizzard.com/en/wow/t/2383164.json",
+      "page": "https://us.forums.blizzard.com/en/wow/t/2383164",
+      "known": "1 posts, staff"
+    },
+    {
+      "key": "forum-2447823",
+      "kind": "discourse",
+      "url": "https://us.forums.blizzard.com/en/wow/t/2447823.json",
+      "page": "https://us.forums.blizzard.com/en/wow/t/2447823",
+      "known": "1 posts, staff"
+    },
+    {
+      "key": "forum-2447984",
+      "kind": "discourse",
+      "url": "https://us.forums.blizzard.com/en/wow/t/2447984.json",
+      "page": "https://us.forums.blizzard.com/en/wow/t/2447984",
+      "known": "2 posts, staff"
     }
   ],
   "staff_threads": {
@@ -160,7 +181,7 @@
     "category": "wow-forever/346",
     "foreverdb": "https://foreverdb.net/feed.xml",
     "max_pages": 48,
-    "known": "2026-12-12T01:12:51Z"
+    "known": "2026-12-12T09:46:49Z"
   },
   "polestar": {
     "repo": "fitzforge/polestar",
