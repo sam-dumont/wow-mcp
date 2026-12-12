@@ -286,6 +286,14 @@ def run(exports: list[Export], polestar: Path, lua: str, work: Path, check: bool
                 dest = tree / name
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, dest)
+        # The copy has no .git, so it cannot build the KB from data/kb.lock's git pin: build it here and hand
+        # the copy the file (same pin and changes, so the copy keeps it as is).
+        kb = ROOT / "wowstats" / "kb" / "kb.sqlite"
+        if (ROOT / "data" / "kb.lock").is_file():
+            subprocess.run([*PY, "-m", "wowstats.kb", "materialize"], cwd=ROOT, check=True)
+            if kb.is_file():
+                (tree / kb.relative_to(ROOT)).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(kb, tree / kb.relative_to(ROOT))
         return _build(exports, polestar.resolve(), lua, work.resolve(), tree, compare=ROOT)
 
 
