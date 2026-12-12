@@ -620,11 +620,28 @@ def relevant(known: list[dict], text: str, n: int = KNOWN_PER_CALL) -> list[dict
     return [known[i] for s, i in sorted(score, key=lambda x: (-x[0], x[1]))[:n] if s > 0]
 
 
+def official(it: dict) -> bool:
+    """Blizzard's own words: a staff post, or a page sources.json types official."""
+    return it.get("author") == BLUE_AUTHOR or it.get("source_type") == "official"
+
+
 def batches(items: list[dict]) -> list[list[dict]]:
-    """News and blue posts packed up to MAX_BATCH characters, oldest first; each guide alone."""
+    """Official sources first, in batches of their own, then the other news, then each guide alone: the cost
+    cap stops the pass at the first batch that doesn't fit, so it falls on a community page, never on an
+    official one that came after it (owner, 2026-12-12: the official sources are read first, what is left
+    goes to the rest). A source counts as official when every item of it is, so `advance` never moves a
+    feed's `known` past an item of it left unread. News and posts are packed up to MAX_BATCH characters,
+    oldest first."""
+    news = [i for i in items if i["source"] != "guides"]
+    mixed = {i["source"] for i in news if not official(i)}
+    first = [i for i in news if i["source"] not in mixed]
+    return (_packed(first) + _packed([i for i in news if i["source"] in mixed])
+            + [[i] for i in items if i["source"] == "guides"])
+
+
+def _packed(items: list[dict]) -> list[list[dict]]:
     out, cur, size = [], [], 0
-    for _, group in itertools.groupby((i for i in items if i["source"] != "guides"),
-                                      key=lambda i: (i["source"], i["id"])):
+    for _, group in itertools.groupby(items, key=lambda i: (i["source"], i["id"])):
         # A tracker timestamp can cover multiple staff replies. Read them in
         # one batch so the budget cannot advance the timestamp past a sibling.
         posts = list(group)
@@ -634,8 +651,7 @@ def batches(items: list[dict]) -> list[list[dict]]:
             cur, size = [], 0
         cur.extend(posts)
         size += length
-    out += [cur] if cur else []
-    return out + [[i] for i in items if i["source"] == "guides"]
+    return out + ([cur] if cur else [])
 
 
 def safe(text: str) -> str:

@@ -568,6 +568,15 @@ official run on the six pages #694 flagged came to 3 calls, about $1.90
 expected and $2.60 at worst; $1.48 of it is the hour's cache write of the
 known statements (185K tokens).
 
+Official sources are read first in every pass that shares a cap with other
+sources (owner, 2026-12-12): `tools/kb/meta.py batches` puts Blizzard staff
+posts and pages typed official in calls of their own before any news, and
+the guides last, so when the cap runs out the page it skips is a community
+one, never an official one. `tools/kb/refresh.py` reads only official pages
+(the watched hotfix and patch-note pages and staff threads), each pass with
+its own cap: an official page it skips was left over by other official
+pages, and the next run reads it.
+
 Before a pass's records are folded (`refresh-<date>.json` in review and
 refresh mode, `meta-<date>.json` in review mode), `tools/kb/vet.py` folds a
 copy of the KB the same way and runs the gates' per-record checks

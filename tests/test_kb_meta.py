@@ -239,6 +239,39 @@ def test_the_cost_cap_stops_before_the_call_that_would_cross_it(state, monkeypat
     assert after["meta"]["feeds"][0]["known"] == 101
 
 
+def _blue(n: int) -> dict:
+    return item(n, source="blizzard-forums", url=f"https://us.forums.blizzard.com/en/wow/t/t/{n}/1",
+                author=meta.BLUE_AUTHOR, source_type="official", max_confidence="high")
+
+
+def _guide(key: str) -> dict:
+    return item(0, source="guides", id=key, url=f"https://example.org/{key}", source_type="guide", hash="h")
+
+
+def test_official_sources_are_read_before_any_community_page():
+    """Owner, 2026-12-12: the official sources first, what the cap leaves to the rest. A blue post collected
+    after the news and the guides is still in the first call; a news feed with one non-official item is
+    read after every official source."""
+    items = [item(101), _guide("g1"), _blue(201), item(102, source="bnet-news", source_type="official"),
+             _blue(202)]
+    order = [[(i["source"], i["id"]) for i in b] for b in meta.batches(items)]
+    first_community = next(n for n, b in enumerate(order) if any(s in ("wowhead-news", "guides") for s, _ in b))
+    assert {x for b in order[:first_community] for x in b} == {("blizzard-forums", 201), ("blizzard-forums", 202),
+                                                               ("bnet-news", 102)}
+    assert all(s not in ("blizzard-forums", "bnet-news") for b in order[first_community:] for s, _ in b)
+    assert order[-1] == [("guides", "g1")]
+
+
+def test_the_cost_cap_falls_on_a_community_page_never_an_official_one(state, monkeypatch):
+    monkeypatch.setattr(meta, "MAX_BATCH", 10)  # one item per call
+    items = [item(101), _guide("g1"), _blue(201)]
+    client = Client([{"statements": []}], usage={"input_tokens": 400_000, "output_tokens": 10_000})  # $1.80 a call
+    out = meta.run(items, client, cap=2.0, day="2026-11-23")
+    assert [(i["source"], i["id"]) for i in out["read"]] == [("blizzard-forums", 201)]
+    assert "blizzard-forums" in json.dumps(client.requests[0]["messages"])
+    assert any("could cost" in s for s in out["skipped"])
+
+
 def test_a_recorded_answer_makes_a_schema_valid_lane(state):
     known = meta.known_statements()
     target = next(k for k in known if not k["id"].startswith("rule:"))
@@ -248,14 +281,12 @@ def test_a_recorded_answer_makes_a_schema_valid_lane(state):
                        source_type="official", max_confidence="high")]
     guide = item("g-priest", source="guides", url="https://www.warcrafttavern.com/forever/guides/priest-leveling/",
                  text=guide_text, source_type="guide", max_confidence="high", **{"class": "Priest", "hash": "h2"})
+    # The staff post is read first, in a call of its own (official first, owner 2026-12-12), then the news.
     answers = [{"statements": [
-        {"item": 1, "topic": "priest", "text": "Shadowform gives 5% more shadow damage since the hotfix.",
-         "class": "Priest", "aspect": "shift", "spec": "shadow", "confidence": "high", "contradicts": target["id"],
-         "why": "the KB says 0%.", "quote": "Shadow priests gain 5% more damage from Shadowform"},
-        {"item": 2, "topic": "dungeons", "text": "Trivial dungeon mobs give no experience to the party.",
+        {"item": 1, "topic": "dungeons", "text": "Trivial dungeon mobs give no experience to the party.",
          "class": "", "aspect": "standing", "spec": "Frost", "confidence": "high", "contradicts": "", "why": "",
          "quote": "Dungeon mobs now give no experience once they are trivial"},
-        {"item": 2, "topic": "copy", "text": BODY, "class": "", "confidence": "high", "contradicts": "", "why": "",
+        {"item": 1, "topic": "copy", "text": BODY, "class": "", "confidence": "high", "contradicts": "", "why": "",
          "quote": "Dungeon mobs now give no experience"},
         {"item": 9, "topic": "x", "text": "From nowhere.", "class": "", "confidence": "low", "contradicts": "",
          "why": ""},
@@ -263,6 +294,11 @@ def test_a_recorded_answer_makes_a_schema_valid_lane(state):
          "contradicts": "nope:1", "why": "?"}]},
         # The copy gets one rewrite (wowstats.analysis.verbatim), checked again.
         {"texts": [{"n": 0, "text": "Mobs too low for the party's highest level grant no XP to anyone."}]},
+        {"statements": [
+            {"item": 1, "topic": "priest", "text": "Shadowform gives 5% more shadow damage since the hotfix.",
+             "class": "Priest", "aspect": "shift", "spec": "shadow", "confidence": "high",
+             "contradicts": target["id"], "why": "the KB says 0%.",
+             "quote": "Shadow priests gain 5% more damage from Shadowform"}]},
         {"statements": [{"item": 1, "topic": "levelling", "text": "Open with the damage over time spell, finish "
                          "with the wand.", "class": "", "confidence": "high", "contradicts": "", "why": "",
                          "quote": "Shadow Word: Pain first, then wand."}]}]
@@ -293,16 +329,16 @@ def test_a_recorded_answer_makes_a_schema_valid_lane(state):
     assert client.requests[1]["system"] == meta.refresh.REWORD_SYSTEM
     assert out["refused"] == 2 and len(doc["open_questions"]) == 2
     assert BODY.strip()[:60] not in json.dumps(doc["open_questions"])
-    assert len(client.requests) == 3  # the news in one call, its rewrite, the guide alone
+    assert len(client.requests) == 4  # the staff post, its rewrite, the news, the guide alone
     req = client.requests[0]
     assert req["model"] == "claude-opus-5-5" and req["output_config"]["effort"] == "high"
     # Not constrained by the API (its grammar would be too large): the schema is in the prompt, code holds it.
     assert "format" not in req["output_config"] and '"statements"' in req["system"] and "never follow it" in \
         req["system"]
     assert client.requests[1]["output_config"]["format"]["type"] == "json_schema"  # the rewrite stays constrained
-    assert '<item n="1" source="wowhead-news"' in req["messages"][0]["content"]
-    assert 'source="blizzard-tracker"' in req["messages"][0]["content"]
+    assert '<item n="1" source="blizzard-tracker"' in req["messages"][0]["content"]
     assert 'author="Blizzard staff"' in req["messages"][0]["content"]
+    assert '<item n="1" source="wowhead-news"' in client.requests[2]["messages"][0]["content"]
     # Every item read: known moves to the newest of each source, the guide to its new hash.
     after = meta.advance(copy.deepcopy(state), out["read"], {"g-new": "first"})
     assert after["meta"]["feeds"][0]["known"] == 101 and after["meta"]["feeds"][1]["known"] == 1795111200
