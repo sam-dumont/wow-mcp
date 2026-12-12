@@ -153,11 +153,17 @@ def test_phone_shows_the_handins_wing_progress_and_both_mask_bosses(site, pw, de
 
         nekrum = next(x for x in gear.sources_data()["items"]["9470"]["sources"] if x.get("boss") == "Nekrum Gutchewer")
         assert "Nekrum Gutchewer" in line and f"{nekrum['pct']}% over {nekrum['kills']} kills" in line
-        # The mask boss ForeverDB saw without a rate takes Polestar's Codex
-        # rate for that boss (wowstats.gear.codex_over), said as such.
-        sezz = next(r for r in gear.codex_drops()["items"]["9470"] if r[1] == "Shadowpriest Sezz'ziz")
-        assert f"Shadowpriest Sezz'ziz in Zul'Farrak, {sezz[2]}%" in line
-        assert "rate from Polestar's Codex" in line
+        # A mask boss ForeverDB saw without a rate takes Polestar's Codex rate for that boss
+        # (wowstats.gear.codex_over), said as such; once ForeverDB measures one (its 12 Dec 2026 data gave
+        # Sezz'ziz 11.76% over 17 kills), its own. Read which from the data, as above.
+        fdb = next((x for x in gear.sources_data()["items"]["9470"]["sources"]
+                    if x.get("boss") == "Shadowpriest Sezz'ziz" and x.get("pct") is not None), None)
+        if fdb:
+            assert f"Shadowpriest Sezz'ziz in Zul'Farrak, {fdb['pct']}% over {fdb['kills']} kills" in line
+        else:
+            sezz = next(r for r in gear.codex_drops()["items"]["9470"] if r[1] == "Shadowpriest Sezz'ziz")
+            assert f"Shadowpriest Sezz'ziz in Zul'Farrak, {sezz[2]}%" in line
+            assert "rate from Polestar's Codex" in line
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
         assert not errors
     finally:

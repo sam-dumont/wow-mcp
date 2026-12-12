@@ -457,6 +457,11 @@ def test_whole_house_lists_asked_together_read_the_house_once(lab, monkeypatch):
         return rows
 
     monkeypatch.setattr(Store, "vl_direct", counted)
+    # The range's start to the minute is in the key (calls a moment apart): three calls that straddle a minute
+    # read twice (CI, 12 Dec 2026: 40 reads, not 20). One start for the burst, as a moment apart has.
+    real_range, fixed = tools.time_range, {}
+    monkeypatch.setattr(tools, "time_range", lambda args, days: fixed.setdefault(
+        (json.dumps(args, sort_keys=True), days), real_range(args, days)))
     ctx = tools.Ctx(store=SimpleNamespace(events=people[ADA]), default_char=ADA, env={"AH_SHARED_STORE": loc})
     first = [tools.t_prices(ctx, {}) for _ in range(3)]
     assert first[0] == first[2] and first[0]["total"] == 10
