@@ -106,3 +106,46 @@ def test_a_build_says_which_parts_of_the_mark_moved():
     # Names only: no value of either mark in what it says.
     said = " ".join(prebuilt.moved(before, tuple(v + "x" for v in before)))
     assert not any(v in said for v in before)
+
+
+class Slow(Person):
+    """A person whose check takes a while and finds nothing to build."""
+
+    def __init__(self, env: dict, n: int):
+        super().__init__(env, n)
+        self.checks = 0
+        real = self.prebuilt.check
+
+        def check(now=None):
+            self.checks += 1
+            time.sleep(0.07 * (n + 1))  # unequal: they end one after another
+            return real(now)
+
+        self.prebuilt.check = check
+
+
+def test_one_wake_checks_each_person_a_bounded_number_of_times(tables, monkeypatch):
+    """A wake during a person's check checks that person again, once; it
+    used to wake the whole pass, which marked the others still checking,
+    whose ends woke it again: checks back to back for good (#824)."""
+    monkeypatch.setattr(prebuilt, "BUILDER", False)
+    monkeypatch.setattr(prebuilt, "ON_BUILD", [])
+    monkeypatch.setattr(prebuilt, "store_views", lambda: None)
+    people = [Slow(tables, n) for n in range(4)]
+    real, stop, hold = prebuilt.WAKE.wait, threading.Event(), threading.Event()
+
+    def wait(t=None):
+        if stop.is_set():
+            hold.wait()  # the builder thread outlives the test: parked here for good
+        return real(t)
+
+    monkeypatch.setattr(prebuilt.WAKE, "wait", wait)
+    prebuilt.start(lambda: people, every=3600)
+    time.sleep(0.05)
+    prebuilt.WAKE.set()  # an upload while the first checks run
+    time.sleep(3.0)
+    stop.set()
+    prebuilt.WAKE.set()
+    time.sleep(0.5)
+    assert all(p.checks <= 3 for p in people), [p.checks for p in people]
+    assert all(p.checks >= 2 for p in people), [p.checks for p in people]  # the first pass and the one woken for
