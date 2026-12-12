@@ -133,7 +133,7 @@ def scratch(prefix: str) -> tempfile.TemporaryDirectory:
 
 
 def mirror(db: sqlite3.Connection, tables=None, rows: bool = True, keep: str | None = None, *,
-           database: str | None = None):
+           database: str | None = None, schema=None):
     """A private DuckDB with the prep's tables (all of them, or `tables`),
     same names, columns and order, locked down. `rows=False`: the tables
     empty, for a parent whose queries run in a child (wowstats.analysis.duckproc)
@@ -145,7 +145,11 @@ def mirror(db: sqlite3.Connection, tables=None, rows: bool = True, keep: str | N
     config = {**_config(), "enable_external_access": keep is not None and database is None}
     con = duckdb.connect(database or ":memory:", config=config)
     try:
-        _load(con, db, tables, rows)
+        if schema is None:
+            schema = mirror_schema(db, tables)
+        elif tables is not None:
+            schema = {t: cols for t, cols in schema.items() if t in tables}
+        _load(con, db, schema, rows)
         if keep is not None:
             if database is None:
                 _copy_database(con, keep, out=True)
@@ -160,14 +164,21 @@ def mirror(db: sqlite3.Connection, tables=None, rows: bool = True, keep: str | N
     return con
 
 
-def _load(con, db, tables, rows):
+def mirror_schema(db, tables=None) -> dict:
+    """The DuckDB column types actually present in this SQLite snapshot, in source order."""
+    schema = {}
     names = [r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY rowid")]
     for t in names:
         if tables is not None and t not in tables:
             continue
         info = list(db.execute(f'PRAGMA table_info("{t}")'))
         held = _held(db, t, [c[1] for c in info])
-        cols = [(c[1], _column_type(db, t, c[1], c[2], h)) for c, h in zip(info, held, strict=True)]
+        schema[t] = [(c[1], _column_type(db, t, c[1], c[2], h)) for c, h in zip(info, held, strict=True)]
+    return schema
+
+
+def _load(con, db, schema, rows):
+    for t, cols in schema.items():
         con.execute(f'CREATE TABLE "{t}" (' + ", ".join(f'"{c}" {ty}' for c, ty in cols) + ")")
         if not rows:
             continue

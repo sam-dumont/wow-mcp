@@ -335,9 +335,9 @@ def probe_of(rows: list[dict]) -> tuple:
 @functools.cache
 def map_sizes() -> dict:
     """The KB's map frames (kb.packaged's ui_map), as the analysis builds with."""
-    from . import kb
+    from wowstats import forever
 
-    return kb.packaged()[1].get("ui_map") or {}
+    return forever.game_lookups().map_sizes
 
 
 def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
@@ -390,7 +390,13 @@ def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
 
         # The container's headroom now: past the cap or short of room, the
         # same way out (budget's docstring).
-        lack = budget.to_close(budget.copy_cost())
+        large = len(rows) >= prep.DISK_HISTORY_ROWS
+        need = budget.copy_cost()
+        if large:
+            # SQLite preparation and the new DuckDB can both be live during the mirror.
+            need += budget.current()["copy_limit"]
+        lack = budget.to_close(need)
+        closed_idle = False
         with _LOCK:
             cp = _COPIES.get(key)
             if cp is not None and cp.probe == probe and not cp.closed:
@@ -399,13 +405,17 @@ def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
             old = _COPIES.get(key)
             # Room for the new one beside the old one? Else the old one goes first.
             if old is not None and (len(_COPIES) + 1 > cap() or lack):
+                closed_idle = not old.users
                 _evict(key)
                 old = None
                 lack -= 1
             # Short of headroom still: the least recently used close, as past the cap.
             for k in [k for k in _COPIES if k != key][:max(0, lack)]:
+                closed_idle |= not _COPIES[k].users
                 _evict(k)
-        new = _build(key, probe, rows, as_of)
+        if large and closed_idle:
+            budget.trim()
+        new = _build(key, probe, rows, as_of, (store.cache, snap[0]) if snap else None)
         new.snap = snap
         with _LOCK:
             if key in _COPIES:
@@ -419,7 +429,7 @@ def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
 
 
 def build(rows: list[dict], char: str, key: tuple | None = None, probe: tuple | None = None,
-          as_of: str | None = None) -> Copy:
+          as_of: str | None = None, *, snapshot=None) -> Copy:
     """A copy of these events, as `of` builds one (one build at a time in the
     process), outside the manager when called directly (tests)."""
     from wowstats.mcp import route
@@ -451,7 +461,7 @@ def build(rows: list[dict], char: str, key: tuple | None = None, probe: tuple | 
                     prior = _COPIES.get(key)
                     previous = prior.fight_image if prior and not prior.closed else None
                 stage = prep.FightStage(budget.current()["copy_limit"] // 16, previous)
-            db = prep.build(rows, char, route.reference(), map_sizes=map_sizes(), fight_stage=stage)
+            db = prep.build(rows, char, route.reference(), map_sizes=map_sizes(), fight_stage=stage, snapshot=snapshot)
             from wowstats import prebuilt
 
             if not prebuilt.building():  # a request reads a kept copy, only the builder writes one
@@ -515,8 +525,8 @@ def _prune(path: str) -> None:
                 os.remove(os.path.join(d, other))
 
 
-def _build(key: tuple, probe: tuple, rows: list[dict], as_of: str | None) -> Copy:
-    return build(rows, key[-1], key, probe, as_of)
+def _build(key: tuple, probe: tuple, rows: list[dict], as_of: str | None, snapshot=None) -> Copy:
+    return build(rows, key[-1], key, probe, as_of, snapshot=snapshot)
 
 
 def _hand_out(key: tuple, cp: Copy) -> Copy:

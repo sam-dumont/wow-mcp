@@ -170,7 +170,7 @@ def child() -> None:
         db = sqlite3.connect(":memory:")
         db.deserialize(data)
         del data
-        con = duck.mirror(db, head.get("tables"))
+        con = duck.mirror(db, head.get("tables"), schema=head.get("schema"))
         db.close()
         if head.get("semantic"):
             semantic.prepare(con, head.get("tz"), head.get("views"))
@@ -236,11 +236,12 @@ class Worker:
 
     def __init__(self, db: sqlite3.Connection, tables=None, seconds: float | None = None,
                  memory: int | None = None, semantic: bool = True, views: dict[str, str] | None = None,
-                 *, keep_snapshot: bool = False):
+                 *, keep_snapshot: bool = False, schema=None):
         from . import duck, prep
 
         self.db = db
         self.keep_snapshot = keep_snapshot
+        self.schema = schema
         self._snapshot: Path | None = None
         self._files = contextlib.ExitStack()
         self.tables = None if tables is None else sorted(tables)
@@ -261,6 +262,10 @@ class Worker:
     def _env(self) -> dict:
         root = str(Path(__file__).resolve().parents[2])
         env = {"PATH": os.defpath, "PYTHONPATH": root, "LANG": "C.UTF-8", "WOW_TIMEZONE": self.tz}
+        if self.memory <= budget.QUERY_MIN or budget.current()["threads"] == 1:
+            # glibc arenas reserve virtual address space against the query's RLIMIT_AS,
+            # even when those pages are empty. Two keep the guide query within 128 MiB.
+            env["MALLOC_ARENA_MAX"] = "2"
         if "SYSTEMROOT" in os.environ:  # Windows can't start Python without it
             env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
         return env
@@ -273,7 +278,8 @@ class Worker:
             with contextlib.ExitStack() as pending:
                 folder = pending.enter_context(duck.scratch("wow-query-"))
                 path = Path(folder) / "query.duckdb"
-                with contextlib.closing(duck.mirror(self.db, self.tables, database=str(path))) as con:
+                mirror = duck.mirror(self.db, self.tables, database=str(path), schema=self.schema)
+                with contextlib.closing(mirror) as con:
                     if self.semantic:
                         semantic.prepare(con, self.tz, self.views)
                 self._files.enter_context(pending.pop_all())
@@ -303,7 +309,7 @@ class Worker:
         try:
             _send(proc.stdin, json.dumps({"tables": self.tables, "tz": self.tz, "seconds": self.seconds,
                                           "memory": self.memory, "semantic": self.semantic,
-                                          "views": self.views,
+                                          "views": self.views, "schema": None if snapshot else self.schema,
                                           "snapshot": str(snapshot) if snapshot else None}).encode())
             if snapshot is None:
                 _send(proc.stdin, self.db.serialize())

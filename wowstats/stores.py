@@ -201,8 +201,13 @@ SESSION_BUCKET_OPS = {"n": "sum", "t0": "mintime", "t1": "maxtime"}
 def split_sessions(rows: list[dict], gap: float = SESSION_GAP_S) -> list[tuple[float, float]]:
     """(start, end) unix seconds of each session, from SESSION_BUCKETS rows:
     a silence over `gap` between two records ends one."""
-    spans = sorted((parse_t(r.get("t0")).timestamp(), parse_t(r.get("t1")).timestamp()) for r in rows
-                   if num(r.get("n")) > 0 and parse_t(r.get("t0")).year > 1 and parse_t(r.get("t1")).year > 1)
+    spans = []
+    for r in rows:
+        if num(r.get("n")) > 0:
+            start, end = parse_t(r.get("t0")), parse_t(r.get("t1"))
+            if start.year > 1 and end.year > 1:
+                spans.append((start.timestamp(), end.timestamp()))
+    spans.sort()
     out: list[tuple[float, float]] = []
     for a, b in spans:
         if out and a - out[-1][1] <= gap:

@@ -319,10 +319,23 @@ def test_time_buckets_keep_the_last_running_group_across_blocks_and_appends():
     stats = logsql.parse("* | stats by (_time:1m) count() as n, min(_time) as lo, max(_time) as hi").pipes[0]
     rows = [ev(i // 3000, "wow-recorder") for i in range(6100)]
     previous, state = eventcache._time_buckets(stats, iter(enumerate(rows[:5000])), {}, [])
-    assert len(state["g"]) == 1
+    assert state["tail"][1] == 2000
     assert previous == stats.run(rows[:5000], T0)
     out, state = eventcache._time_buckets(stats, iter(enumerate(rows[5000:], 5000)),
                                          eventcache._copy_state(state), previous)
     assert out == stats.run(rows, T0)
     assert previous == stats.run(rows[:5000], T0)
-    assert len(state["g"]) == 1
+    assert state["tail"][1] == 100
+
+
+def test_chronological_time_buckets_preserve_ties_across_appends():
+    clocks = ["2026-11-12T11:00:00+01:00", "2026-11-12T10:00:00Z", "2026-11-12T10:00:59Z",
+              "2026-11-12T11:00:59+01:00", "2026-11-12T10:01:00Z"]
+    rows = [{"_time": c} for c in clocks]
+    for funcs in ("count() as n", "min(_time) as start, max(_time) as end"):
+        stats = logsql.parse(f"* | stats by (_time:1m) {funcs}").pipes[0]
+        out, state = eventcache._time_buckets(stats, enumerate(rows[:3]), {}, [])
+        combined, _ = eventcache._time_buckets(stats, enumerate(rows[3:], 3), state, out)
+        assert combined == stats.run(rows, T0)
+        assert out == stats.run(rows[:3], T0)
+        assert eventcache._time_buckets(stats, enumerate([{}]), state, out) is None

@@ -62,6 +62,7 @@ def build(app, label):
         if any(lane.get("error") for lane in pack["lanes"]):
             raise RuntimeError("incomplete analysis lanes")
         result["answers"] = len(app.prebuilt.answers)
+        result["sha256"] = digest(app.prebuilt.answers)
 
 
 async def calls(app, mcp_url, api_url, rounds, upload):
@@ -69,7 +70,10 @@ async def calls(app, mcp_url, api_url, rounds, upload):
         async def ask(label, name, args):
             with measure(label) as result:
                 reply = await client.call_tool(name, args)
-                result["sha256"] = digest(json.loads(reply.content[0].text))
+                body = json.loads(reply.content[0].text)
+                if isinstance(body, dict) and body.get("error"):
+                    raise RuntimeError(f"{name} returned an error: {body['error']}")
+                result["sha256"] = digest(body)
 
         await ask("first live metric", "query_metric", GUIDE)
         build(app, "dashboard build")

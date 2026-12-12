@@ -18,6 +18,7 @@ import json
 import re
 import sys
 import threading
+from dataclasses import dataclass
 from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
@@ -328,87 +329,77 @@ def starter_sources(body: str) -> list[dict]:
     return [{"kind": kind.lower(), "id": int(i), "name": name.strip()} for kind, i, name in sources]
 
 
-_starters: dict | None = None
+@dataclass
+class _GameLookups:
+    map_sizes: dict
+    starters: dict
+    names: dict[int, str]
+    ranks: dict[int, tuple[str, str]]
+
+
+_game_lookups: _GameLookups | None = None
+_RANK = re.compile(r"\bLevel ([\d?-]+), ([a-z ]+)\.")
+
+
+def game_lookups(docs=None, meta=None) -> _GameLookups:
+    """Small indexes over the bundled game documents. The search builder
+    supplies the documents it already decoded; other readers load them once."""
+    global _game_lookups
+    if _game_lookups is not None:
+        return _game_lookups
+    with _lock:
+        if _game_lookups is None:
+            if docs is None:
+                from wowstats.analysis.kb import packaged
+
+                docs, meta = packaged()
+            items = {d["id"]: d["body"] for d in docs if d.get("kind") == "item"}
+            starters, names, ranks = {}, {}, {}
+            for d in docs:
+                if d.get("kind") == "quest":
+                    starts = quest_who(d.get("body") or "", "Starts")
+                    if starts and all(w["kind"] == "item" for w in starts):
+                        starters[int(d["id"][6:])] = [
+                            {**w, "sources": starter_sources(items.get(f"item:{w['id']}", ""))} for w in starts]
+                elif d.get("kind") == "npc" and d.get("id", "")[4:].isdigit():
+                    nid = int(d["id"][4:])
+                    if d.get("title"):
+                        names[nid] = d["title"]
+                    if m := _RANK.search(d.get("body") or ""):
+                        ranks[nid] = (m.group(1), m.group(2))
+            _game_lookups = _GameLookups(meta.get("ui_map") or {}, starters, names, ranks)
+        return _game_lookups
 
 
 def item_starters(qid: int) -> list[dict]:
     """Quests started exclusively by items, with the objects or creatures supplying them."""
-    global _starters
-    with _lock:
-        if _starters is None:
-            from wowstats.analysis.kb import packaged
-
-            docs, _ = packaged()
-            items = {d["id"]: d["body"] for d in docs if d.get("kind") == "item"}
-            result = {}
-            for d in docs:
-                if d.get("kind") != "quest":
-                    continue
-                starts = quest_who(d.get("body") or "", "Starts")
-                if starts and all(w["kind"] == "item" for w in starts):
-                    result[int(d["id"][6:])] = [
-                        {**w, "sources": starter_sources(items.get(f"item:{w['id']}", ""))} for w in starts]
-            _starters = result
-    return _starters.get(qid, [])
-
-
-_npcs: dict[int, str] | None = None
+    return game_lookups().starters.get(qid, [])
 
 
 def npc_name(npc_id) -> str | None:
-    """forever-db's name for a creature (the knowledge base's game data,
-    data/kb-reference.json.gz, read once): the recorder logs a creature's
-    id, and its name only when the unit was targeted or moused over."""
-    global _npcs
+    """The bundled creature name for a Recorder or combat-log id, when known."""
     try:
         nid = int(npc_id)
     except (TypeError, ValueError):
         return None
-    with _lock:
-        if _npcs is None:
-            from wowstats.analysis.kb import packaged
-
-            docs, _ = packaged()
-            _npcs = {int(d["id"][4:]): d["title"] for d in docs
-                     if d.get("kind") == "npc" and d.get("title") and d.get("id", "")[4:].isdigit()}
-    return _npcs.get(nid)
+    return game_lookups().names.get(nid)
 
 
 def npc_id(name: str | None) -> int | None:
     """The creature id of an NPC name, when exactly one creature carries it (Annora: 11073); None else."""
     if not name:
         return None
-    npc_name(0)
-    hits = [k for k, v in (_npcs or {}).items() if v == name]
+    hits = [k for k, v in game_lookups().names.items() if v == name]
     return hits[0] if len(hits) == 1 else None
 
 
-_ranks: dict[int, tuple[str, str]] | None = None
-_RANK = re.compile(r"\bLevel ([\d?-]+), ([a-z ]+)\.")
-
-
 def npc_rank(npc_id) -> tuple[str, str] | None:
-    """(level, rank) of a creature as forever-db gives it ("63", "boss";
-    "58-60", "elite"), from the same game data as npc_name; None when unknown.
-    wowstats.endgame tells world bosses by it."""
-    global _ranks
+    """(level, rank) as forever-db gives it ("63", "boss"; "58-60", "elite")."""
     try:
         nid = int(npc_id)
     except (TypeError, ValueError):
         return None
-    with _lock:
-        if _ranks is None:
-            from wowstats.analysis.kb import packaged
-
-            docs, _ = packaged()
-            out = {}
-            for d in docs:
-                if d.get("kind") == "npc" and d.get("id", "")[4:].isdigit():
-                    m = _RANK.search(d.get("body") or "")
-                    if m:
-                        out[int(d["id"][4:])] = (m.group(1), m.group(2))
-            _ranks = out
-    return _ranks.get(nid)
+    return game_lookups().ranks.get(nid)
 
 
 def log_unknown(what: str, ids) -> None:

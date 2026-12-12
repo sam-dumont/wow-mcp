@@ -27,6 +27,7 @@ import os
 import re
 import sqlite3
 import threading
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
@@ -1508,7 +1509,8 @@ def xp_gains(rows: list[dict]) -> list[tuple[dict, int]]:
 
 def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None,
           now: datetime | None = None, advice: dict | None = None, cards=None,
-          prices: list[dict] | None = None, fight_stage: FightStage | None = None) -> sqlite3.Connection:
+          prices: list[dict] | None = None, fight_stage: FightStage | None = None, *,
+          snapshot=None, offer_first: bool = False) -> sqlite3.Connection:
     """The database for one character. `route` is wowstats.mcp.route's
     Reference (or None); `map_sizes` {uiMapID: (width_yd, height_yd)} from
     the KB when the records lack a map's frame; `advice` the gear advice
@@ -1520,12 +1522,19 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     price_rows: one row per item, house and scan day, no scanner) for
     ah_prices and ah_upgrades."""
     char = norm(char)
-    rows = [r for r in dedupe(rows) if norm(r.get("char", "")) == char]
-    mark = input_mark(rows)
-    first = _first_held(char, mark, route, map_sizes)
-    if first is None:
-        first = _first(rows, char, route, map_sizes, fight_stage)
-        _first_keep(char, mark, route, map_sizes, first)
+    saved = _take_first(snapshot, char, route, map_sizes) if snapshot and not offer_first else None
+    if saved is not None:
+        mark, first = saved
+    else:
+        rows = [r for r in dedupe(rows) if norm(r.get("char", "")) == char]
+        mark = input_mark(rows)
+        shared_mark = (snapshot, mark) if snapshot else mark
+        first = _first_held(char, shared_mark, route, map_sizes)
+        if first is None:
+            first = _first(rows, char, route, map_sizes, fight_stage)
+            _first_keep(char, shared_mark, route, map_sizes, first)
+        if snapshot and offer_first and len(rows) >= DISK_HISTORY_ROWS:
+            _offer_first(snapshot, char, route, map_sizes, mark, first)
     db, rows, rec = first
     _lockouts(db, rows, now)
     _flight_nodes(db)
@@ -1552,22 +1561,37 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
 # the MCP's analysis copy (copies.build) each ran the whole prep on the same
 # rows, a build apart only in the advice and prices: 2 x 4.5 s per
 # character on the owner's data (#752).
+@dataclass
+class _PageBuilds:
+    users: int = 0
+    key: tuple | None = None
+    mark: str = ""
+    stage: tuple | None = None
+
+
 _FIRST: dict[tuple, tuple] = {}
-_FIRST_DEPTH = [0]
+# Per event cache (store and tenant), one live reader can leave its immutable
+# first stage for a dashboard build already running. A claim takes ownership.
+_PAGE_BUILDS: dict[object, _PageBuilds] = {}
 _FIRST_LOCK = threading.Lock()
 
 
 @contextlib.contextmanager
-def shared_first():
+def shared_first(cache=None):
     """Share a character's first prep stage while it fits the copy budget."""
     with _FIRST_LOCK:
-        _FIRST_DEPTH[0] += 1
+        page = _PAGE_BUILDS.setdefault(cache, _PageBuilds())
+        page.users += 1
     try:
         yield
     finally:
         with _FIRST_LOCK:
-            _FIRST_DEPTH[0] -= 1
-            if not _FIRST_DEPTH[0]:
+            page.users -= 1
+            if not page.users:
+                del _PAGE_BUILDS[cache]
+                if page.stage is not None:
+                    page.stage[0].close()
+            if not _PAGE_BUILDS:
                 for db, *_ in _FIRST.values():
                     db.close()
                 _FIRST.clear()
@@ -1577,9 +1601,43 @@ def _first_key(char, mark, route, map_sizes) -> tuple:
     return (char, mark, id(route), json.dumps(map_sizes, sort_keys=True, default=str))
 
 
+def _take_first(snapshot, char, route, map_sizes):
+    cache, stamp = snapshot
+    with _FIRST_LOCK:
+        page = _PAGE_BUILDS.get(cache)
+        if page is None or page.stage is None or page.key != _first_key(char, stamp, route, map_sizes):
+            return None
+        stage, page.stage = page.stage, None
+        return page.mark, stage
+
+
+def _offer_first(snapshot, char, route, map_sizes, mark, first):
+    cache, stamp = snapshot
+    with _FIRST_LOCK:
+        page = _PAGE_BUILDS.get(cache)
+        if page is None or page.stage is not None:
+            return
+
+    # Backup a disk-backed database outside the process-wide cache lock.
+    # Only a still-open build of the same store can take ownership.
+    first[0].commit()
+    with contextlib.ExitStack() as cleanup:
+        try:
+            db = cleanup.enter_context(contextlib.closing(sqlite3.connect("", check_same_thread=False)))
+            first[0].backup(db)
+        except sqlite3.Error:
+            return  # The optional backup failed. Both readers can still finish.
+        with _FIRST_LOCK:
+            if _PAGE_BUILDS.get(cache) is page and page.stage is None:
+                page.key = _first_key(char, stamp, route, map_sizes)
+                page.mark = mark
+                page.stage = (db, first[1], first[2])
+                cleanup.pop_all()
+
+
 def _first_held(char, mark, route, map_sizes) -> tuple | None:
     with _FIRST_LOCK:
-        held = _FIRST.get(_first_key(char, mark, route, map_sizes)) if _FIRST_DEPTH[0] else None
+        held = _FIRST.get(_first_key(char, mark, route, map_sizes)) if _PAGE_BUILDS else None
         if held is None:
             return None
         db = sqlite3.connect(":memory:", check_same_thread=False)
@@ -1590,7 +1648,7 @@ def _first_held(char, mark, route, map_sizes) -> tuple | None:
 
 def _first_keep(char, mark, route, map_sizes, first: tuple) -> None:
     with _FIRST_LOCK:
-        if not _FIRST_DEPTH[0]:
+        if not _PAGE_BUILDS:
             return
         # Lanes normally reuse the DuckDB copy. A speculative backup of a
         # large SQLite prep keeps the database and all its event dicts alive

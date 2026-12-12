@@ -1070,7 +1070,10 @@ def shared(env: dict | None = None) -> KB:
 
 def build(env: dict | None = None, game: GameTables | None = None) -> KB:
     env = dict(os.environ if env is None else env)
+    from wowstats import forever
+
     docs, meta = packaged()
+    forever.game_lookups(docs, meta)
     rules, bad = load_rules(rules_paths())
     research, refused = research_records()
     meta["rules"], meta["rules_refused"] = rules, bad + refused

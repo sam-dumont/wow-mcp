@@ -29,7 +29,12 @@ def build(minutes: list[dict], xp: list[dict], events: list[dict], dungeons: lis
     """Newest session first. `minutes`: the Recorder's SESSION_BUCKETS rows.
     `players` and gold are kept here; the public view drops them
     (wowstats.redact)."""
-    spans = split_sessions(minutes)
+    return from_spans(split_sessions(minutes), xp, events, dungeons, players, snaps, own)
+
+
+def from_spans(spans: list[tuple[float, float]], xp: list[dict], events: list[dict], dungeons: list[dict],
+               players: list[dict], snaps: list[dict], own: str = "") -> list[dict]:
+    """Build the journal from the same session boundaries used for gap coverage."""
     if not spans:
         return []
     sessions = [{"start": a, "end": b, "xp": 0, "levels": [], "level_start": None, "level_end": None,

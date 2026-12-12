@@ -173,7 +173,7 @@ class Workspace:
             self.mark = None
         from wowstats import eventcache
 
-        with eventcache.reading() as seen:
+        with eventcache.reading() as seen, eventcache.marking() as marks:
             rows = prep.source_events(st, st.stream, self.char)
         if not rows:
             raise LookupError(f"no events for {self.char}")
@@ -184,8 +184,10 @@ class Workspace:
         ref = route.reference()
         advice = advice_for(rows, self.char, env)
         self.catalog = prep.catalog_mark()  # read before the build: a catalog loaded meanwhile builds it once more
+        stamp = marks.get(eventcache.norm_char(self.char))
+        snapshot = (st.cache, stamp) if stamp and getattr(st, "use_cache", False) else None
         self.db = prep.build(rows, self.char, ref, map_sizes=self.kb.meta.get("ui_map"),
-                             advice=advice, prices=prices_for(st, env, self.char))
+                             advice=advice, prices=prices_for(st, env, self.char), snapshot=snapshot, offer_first=True)
         # What this build was computed with: each finding judged here keeps its id.
         self.manifest = manifest.build(self.db, rows, self.kb, ref, scoring=scoring_for(advice))
         # play_sql, the judge and the semantic layer read a locked-down DuckDB
@@ -195,12 +197,13 @@ class Workspace:
         # so a query that builds a huge value takes down only that child; this
         # process keeps the empty tables to check and compile queries.
         from . import semantic
-        from .duck import ReadOnlyDuck, mirror
+        from .duck import ReadOnlyDuck, mirror, mirror_schema
         from .duckproc import Worker
 
-        self.duck = mirror(self.db, TABLES, rows=False)
+        schema = mirror_schema(self.db, TABLES)
+        self.duck = mirror(self.db, rows=False, schema=schema)
         self.worker = Worker(self.db, TABLES, views=semantic.prepare(self.duck),
-                             keep_snapshot=len(rows) >= prep.DISK_HISTORY_ROWS)
+                             keep_snapshot=len(rows) >= prep.DISK_HISTORY_ROWS, schema=schema)
         # play_sql and the judge read the views per grain (per_level...) and
         # the prep's tables; the model views (sem_*) stay query_metric's.
         readable = {*TABLES, *semantic.views()}

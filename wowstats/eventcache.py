@@ -513,22 +513,40 @@ def _exact(where, name: str) -> tuple | None:
 
 
 def _time_buckets(stats, hits, state, previous):
-    """Fold chronological hits. Only the last time bucket can grow on append."""
+    """Fold chronological records, keeping only the unfinished bucket between appends."""
+    step = stats.by[0][1]
+    funcs = [(name, fn.name) for name, fn in stats.funcs]
     out = previous[:-1]
-    while part := list(itertools.islice(hits, 4096)):
-        stats.fold(state, part)
-        groups = state["g"]
-        if ("",) in groups:
-            return None  # missing clocks: use the general query engine
-        out.extend(stats.folded(state)[:-1])
-        last = next(reversed(groups))
-        state = {"g": {last: groups[last]}}
-    out.extend(stats.folded(state))
-    return out, state
+    bucket, count, first, last, latest = state.get("tail", (None, 0, None, None, None))
+
+    def emit():
+        row = {"_time": logsql._bucket_text(bucket)}
+        values = {"count": str(count), "min": first, "max": last}
+        row.update((alias, values[op]) for alias, op in funcs)
+        out.append(row)
+
+    for _, row in hits:
+        raw = row.get("_time")
+        if raw in (None, ""):
+            return None
+        clock = parse_t(raw)
+        start = (clock.timestamp() // step) * step
+        if start != bucket:
+            if count:
+                emit()
+            bucket, count, first, last, latest = start, 0, str(raw), str(raw), clock
+        elif clock > latest:  # Equal instants keep the first spelling, as Stats.fold does.
+            last, latest = str(raw), clock
+        count += 1
+    if count:
+        emit()
+    return out, {"tail": (bucket, count, first, last, latest)}
 
 
 def _copy_state(state: dict) -> dict:
     """A Stats.fold state another reader may still hold: its groups copied."""
+    if "g" not in state:
+        return state  # the chronological tail is immutable
     return {**state, "g": {k: [g[0], g[1], *(None if x is None else list(x) for x in g[2:])]
                            for k, g in (state.get("g") or {}).items()}}
 

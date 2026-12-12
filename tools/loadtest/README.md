@@ -208,3 +208,94 @@ replay completed all three rebuilds, but repeat runs got OOM-killed. Streaming r
 last run. The second update still hit the cap. Sorting the input fingerprint
 on disk and limiting glibc's arenas to two also failed to make the three
 builds reliable. The mixed live workload above ran at 2 GiB.
+
+### Sharing work between a fresh SQL question and a dashboard rebuild
+
+This pass uses the same 703,150-event fixture and compares against
+`5d3479db`. The mixed run starts two local HTTP listeners, asks a fresh
+guide metric, builds all 82 dashboard and MCP answers, appends one Recorder
+position and asks three questions while the dashboard rebuilds. The clock
+and event stream are fixed. The HTTP client hashes each answer, and the
+dashboard replay hashes the entire answer set at each revision.
+
+* The live workspace can hand the ongoing page build one disk-backed SQLite
+  copy of the prepared events. A reader must match the store, tenant,
+  character, event-cache revision, route and map frames. It still applies
+  its own clock, gear and prices. A page that gets no live question creates
+  no extra disk copy for this handoff. In the overlap trace the dashboard's
+  preparation fell from 11.82 to 2.37 seconds once it could take the live
+  reader's work.
+* The live SQL validator and worker share the SQLite column types from their
+  snapshot. SQLite permits several types in a column, so the first pass
+  still checks the values. Both DuckDB connections get the same types.
+* The session calculation walks chronological Recorder events once. An
+  isolated before/after on 665,895 events produced the same 55,935 minute
+  buckets in 4.45 and 0.30 CPU seconds. Splitting those buckets into 510
+  sessions took 61 and 42 ms. The character and journal views each reuse
+  their session boundaries.
+* A cold dashboard previously decoded the bundled knowledge file five times
+  (1.47 MB compressed, 13.54 MB of JSON per read). Map frames, NPC names, NPC ranks and item-started quests
+  now share compact indexes. The search builder supplies its own decoded
+  documents when it runs first. With map frames requested first, search
+  reads the bundle a second time.
+* At 1 GiB, a diagnostic build initially had 139 MiB of headroom while an
+  obsolete DuckDB copy sat idle. Closing it and trimming the allocator
+  raised this to 231 MiB. On the next update those figures were 112 and
+  199 MiB. Large rebuilds now budget for the new DuckDB while SQLite is
+  still open. Requests already using the previous copy keep it until they
+  finish.
+
+| 2 GiB mixed workload | Previous wall | Changed wall | Previous parent CPU | Changed parent CPU |
+| --- | ---: | ---: | ---: | ---: |
+| First live guide metric | 41.11 s | 41.73 s | 38.08 s | 38.69 s |
+| Cold dashboard after the first metric | 54.53 s | 53.70 s | 59.13 s | 58.37 s |
+| Dashboard rebuilding during live questions | 64.34 s | 54.18 s | 65.46 s | 54.98 s |
+| Fresh SQL during that rebuild | 23.40 s | 24.51 s | 20.94 s | 21.55 s |
+
+These are single observations on two CPUs. The table uses the repeated
+control taken after the test suite finished. The first control took 66.52 s
+for the overlapping rebuild and 25.28 s for SQL. The CPU figures are
+process-wide. The overlapping rows include some of the same work and cannot
+be added. The stored summary and KB search took 8 and 4 ms on the changed
+code. Peak parent RSS was 1,348 MiB in the repeated control and 1,355 MiB
+after the change. Both 82-answer dashboard snapshots and all four live MCP
+bodies matched both controls. A single position caused 72 answers to be
+recomputed. Only 30 response bodies changed. Character-wide dependencies
+account for much of the remaining invalidation.
+
+At 1 GiB with swap disabled, two independent dashboard-only containers
+completed the cold build and both one-event updates. Each returned 53
+answers every time with all analysis lanes present. All 318 individual
+hashes matched the 2 GiB reference. The quieter repeat took 63.59, 35.83
+and 38.29 seconds. The first run overlapped the host test suite and took
+106.51, 60.80 and 57.14 seconds. A separate 1,152 MiB container also
+matched the reference on all three builds.
+
+A small live query worker gets a 128 MiB allowance above its startup
+address space. On the isolated snapshot the guide metric failed on
+three of three fresh workers with glibc's default arenas. With two arenas
+it passed three of three, under the same query limits and with the same
+SQL. This also avoided keeping a second, hourly guide index, which passed
+the isolated query but still occasionally lost coverage on the MCP replay.
+The full 1 GiB service returned the same guide metric, including coverage,
+as the 2 GiB control in 41.88 s.
+
+The cold metric alone and a full mixed service have different limits. The
+1 GiB service was OOM-killed during its next 82-answer dashboard, before
+the upload. Sampling found 939–991 MiB of anonymous memory while generating
+the character summary, Overview and fights. Evicting a whole idle live
+workspace in a diagnostic run recovered just 17 MiB and the process still
+died. The 1.5 GiB mixed replay completed both 82-answer snapshots and the
+four live questions with the 2 GiB hashes.
+
+At 1.25 GiB the dashboard and the stored live answers were complete, but
+fresh SQL during the upload hit worker admission: 183 MiB available,
+276 MiB required. The MCP returned a JSON error in a successful transport
+response. The load test now checks for that error as well as hashing the
+dashboard and tool bodies.
+
+Two alternatives made the SQLite-to-DuckDB copy quicker in isolation.
+Committing each whole table at once exhausted DuckDB's memory allowance on
+the 1,152 MiB replay, leaving 11 of 53 answers. Increasing the Arrow batch
+from 2,000 to 32,000 saved about 0.2 s and added 187 MiB of peak process
+RSS in the isolated conversion. The service keeps the smaller batches.
