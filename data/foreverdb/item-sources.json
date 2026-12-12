@@ -9,15 +9,15 @@
   "name": "ForeverDB.net",
   "url": "https://foreverdb.net",
   "build": "1.60.1.71346",
-  "data_version": "2026-12-12.3e321c7f",
+  "data_version": "2026-12-12.23334634",
   "addon_version": "0.91.0",
   "manifest": "https://foreverdb.net/downloads/addon-manifest.json",
-  "fingerprint": "5466ca50250569d0",
+  "fingerprint": "8beb7f92b0ed342d",
   "files": {
    "Data/GearSources.lua": {
-    "url": "https://foreverdb.net/downloads/addon-data/GearSources.lua?v=2c33db62da",
-    "sha256": "2c33db62da5c16c9f8196b109d3b2d560964ea7453fd66efd0068bf47b2cdaf0",
-    "bytes": 613995
+    "url": "https://foreverdb.net/downloads/addon-data/GearSources.lua?v=3b6278dd43",
+    "sha256": "3b6278dd437d4d31111054831ed0ec380db62c35491ff422775780450a7541a3",
+    "bytes": 614028
    },
    "Data/Loot.lua": {
     "url": "https://foreverdb.net/downloads/addon-data/Loot.lua?v=eb381230dc",
@@ -25,18 +25,18 @@
     "bytes": 161815
    },
    "Data/GearFinder.lua": {
-    "url": "https://foreverdb.net/downloads/addon-data/GearFinder.lua?v=f6008fd128",
-    "sha256": "f6008fd12825ad8a6937affe51c082ca72d01b3870200cea00843b58613d6c54",
-    "bytes": 220577
+    "url": "https://foreverdb.net/downloads/addon-data/GearFinder.lua?v=80a4d4314a",
+    "sha256": "80a4d4314aba4ee7a113449d79d0b1db4b15d73649f0bfff3869ef2710217bae",
+    "bytes": 220612
    },
    "Data/Recipes.lua": {
-    "url": "https://foreverdb.net/downloads/addon-data/Recipes.lua?v=0e7e9cfa84",
-    "sha256": "0e7e9cfa844b6b4641a2ffe44b36bc149bb7722333c25bfd45321d0c926ddb98",
-    "bytes": 531773
+    "url": "https://foreverdb.net/downloads/addon-data/Recipes.lua?v=5ecb303456",
+    "sha256": "5ecb30345634abca026a88293ac8224ddc3916c85f62ea14f8a0097cbf67d320",
+    "bytes": 531786
    },
    "Data/Meta.lua": {
-    "url": "https://foreverdb.net/downloads/addon-data/Meta.lua?v=106d87ea0e",
-    "sha256": "106d87ea0eb4b887d54ac5c285ae3097c33b7769899a5ad3ab0fa1d6049ef2eb",
+    "url": "https://foreverdb.net/downloads/addon-data/Meta.lua?v=5ee6dea16a",
+    "sha256": "5ee6dea16a4b6ee497bb21c6bd80cd83739aca50ae42b4d42c3cd60d3c9e01eb",
     "bytes": 284
    }
   },
@@ -2226,7 +2226,7 @@
   "8245": {"name":"Imperial Red Tunic","sources":[{"kind":"drop","instance":230,"boss":"General Angerforge","pct":10,"raid":false,"label":"s","npc":9033,"kills":10},{"kind":"creature","npc":8907,"name":"Wrath Hammer Construct","label":"s"}]},
   "8246": {"name":"Imperial Red Boots","sources":[{"kind":"drop","instance":230,"boss":"","raid":false,"label":"s"},{"kind":"creature","npc":8892,"name":"Anvilrage Footman","label":"s"}]},
   "8247": {"name":"Imperial Red Bracers","sources":[{"kind":"creature","npc":2648,"name":"Vilebranch Aman'zasi Guard","label":"s"},{"kind":"creature","npc":5280,"name":"Nightmare Wyrmkin","label":"s"}]},
-  "8248": {"name":"Imperial Red Cloak","sources":[{"kind":"creature","npc":4468,"name":"Jade Sludge","label":"s"},{"kind":"creature","npc":5259,"name":"Atal'ai Witch Doctor","label":"s"}]},
+  "8248": {"name":"Imperial Red Cloak","sources":[{"kind":"creature","npc":2646,"name":"Vilebranch Blood Drinker","label":"s"},{"kind":"creature","npc":4468,"name":"Jade Sludge","label":"s"}]},
   "8249": {"name":"Imperial Red Gloves","sources":[{"kind":"creature","npc":2648,"name":"Vilebranch Aman'zasi Guard","label":"s"},{"kind":"creature","npc":5271,"name":"Atal'ai Deathwalker","label":"s"}]},
   "8250": {"name":"Imperial Red Mantle","sources":[{"kind":"drop","instance":230,"boss":"Lord Roccor","pct":11.11,"raid":false,"label":"s","npc":9025,"kills":9},{"kind":"creature","npc":2644,"name":"Vilebranch Hideskinner","label":"s"}]},
   "8251": {"name":"Imperial Red Pants","sources":[{"kind":"drop","instance":329,"boss":"","raid":false,"label":"s"},{"kind":"creature","npc":4474,"name":"Rotting Cadaver","label":"s"}]},
@@ -2427,10 +2427,10 @@
   "9634": {"name":"Skilled Handling Gloves","sources":[{"kind":"quest","quest":864,"name":"Return to Apothecary Zinge","min_level":41,"side":"Horde","label":"s","giver":{"map":1446,"x":52.4,"y":28.5,"label":"k"}}],"side":"Horde"},
   "9636": {"name":"Swashbuckler Sash","sources":[{"kind":"quest","quest":2874,"name":"Deliver to MacKinley","min_level":40,"label":"s"}]},
   "9637": {"name":"Shinkicker Boots","sources":[{"kind":"quest","quest":2874,"name":"Deliver to MacKinley","min_level":40,"label":"s"}]},
-  "9638": {"name":"Chelonian Cuffs","sources":[{"kind":"quest","quest":1560,"name":"Tooga's Quest","min_level":45,"label":"s","giver":{"map":1446,"x":29.8,"y":69.1,"label":"k"}}]},
+  "9638": {"name":"Chelonian Cuffs","sources":[{"kind":"quest","quest":1560,"name":"Tooga's Quest","min_level":45,"label":"s","giver":{"map":1446,"x":29.7,"y":67.5,"label":"k"}}]},
   "9639": {"name":"The Hand of Antu'sul","sources":[{"kind":"drop","instance":209,"boss":"Antu'sul","pct":45.71,"raid":false,"label":"s","npc":8127,"kills":35}]},
   "9641": {"name":"Lifeblood Amulet","sources":[{"kind":"drop","instance":209,"boss":"Antu'sul","pct":20,"raid":false,"label":"s","npc":8127,"kills":35}]},
-  "9642": {"name":"Band of the Great Tortoise","sources":[{"kind":"quest","quest":1560,"name":"Tooga's Quest","min_level":45,"label":"s","giver":{"map":1446,"x":29.8,"y":69.1,"label":"k"}}]},
+  "9642": {"name":"Band of the Great Tortoise","sources":[{"kind":"quest","quest":1560,"name":"Tooga's Quest","min_level":45,"label":"s","giver":{"map":1446,"x":29.7,"y":67.5,"label":"k"}}]},
   "9643": {"name":"Optomatic Deflector","sources":[{"kind":"quest","quest":648,"name":"Rescue OOX-17/TN!","min_level":43,"label":"s","giver":{"map":1446,"x":60.2,"y":64.7,"label":"k"}}]},
   "9644": {"name":"Thermotastic Egg Timer","sources":[{"kind":"quest","quest":648,"name":"Rescue OOX-17/TN!","min_level":43,"label":"s","giver":{"map":1446,"x":60.2,"y":64.7,"label":"k"}}]},
   "9645": {"name":"Gnomish Inventor Boots","sources":[{"kind":"quest","quest":836,"name":"Rescue OOX-09/HL!","min_level":43,"label":"s","giver":{"map":1425,"x":49.4,"y":37.8,"label":"k"}}]},
@@ -3421,7 +3421,7 @@
   "14094": {"name":"Beaded Wraps","sources":[{"kind":"creature","npc":2960,"name":"Prairie Wolf Alpha","label":"s"},{"kind":"creature","npc":2070,"name":"Moonstalker Runt","label":"s"}]},
   "14095": {"name":"Native Bands","sources":[{"kind":"creature","npc":256092,"name":"Shadowgale Shriekling","label":"s"},{"kind":"creature","npc":3244,"name":"Greater Plainstrider","label":"s"}]},
   "14096": {"name":"Native Vest","sources":[{"kind":"drop","instance":43,"boss":"","raid":false,"label":"s"},{"kind":"creature","npc":3273,"name":"Kolkar Stormer","label":"s"}]},
-  "14097": {"name":"Native Pants","sources":[{"kind":"drop","instance":389,"boss":"Jergosh the Invoker","pct":12.5,"raid":false,"label":"s","npc":11518,"kills":32},{"kind":"creature","npc":11323,"name":"Searing Blade Enforcer","label":"s"}]},
+  "14097": {"name":"Native Pants","sources":[{"kind":"drop","instance":389,"boss":"Jergosh the Invoker","pct":12.5,"raid":false,"label":"s","npc":11518,"kills":32},{"kind":"creature","npc":11322,"name":"Searing Blade Cultist","label":"s"}]},
   "14098": {"name":"Native Cloak","sources":[{"kind":"creature","npc":3197,"name":"Burning Blade Fanatic","label":"s"},{"kind":"creature","npc":2189,"name":"Vile Sprite","label":"s"}]},
   "14099": {"name":"Native Sash","sources":[{"kind":"drop","instance":389,"boss":"","raid":false,"label":"s"},{"kind":"creature","npc":3415,"name":"Savannah Huntress","label":"s"}]},
   "14100": {"name":"Brightcloth Robe","sources":[{"kind":"craft","profession":"Tailoring","skill":225,"spell":18414,"label":"f"}]},
@@ -3803,7 +3803,7 @@
   "15003": {"name":"Primal Belt","sources":[{"kind":"creature","npc":3207,"name":"Hexed Troll","label":"s"},{"kind":"creature","npc":3206,"name":"Voodoo Troll","label":"s"}]},
   "15004": {"name":"Primal Boots","sources":[{"kind":"creature","npc":2231,"name":"Pygmy Tide Crawler","label":"s"},{"kind":"creature","npc":2960,"name":"Prairie Wolf Alpha","label":"s"}]},
   "15005": {"name":"Primal Bands","sources":[{"kind":"creature","npc":2960,"name":"Prairie Wolf Alpha","label":"s"},{"kind":"creature","npc":3114,"name":"Razormane Battleguard","label":"s"}]},
-  "15006": {"name":"Primal Buckler","sources":[{"kind":"creature","npc":3197,"name":"Burning Blade Fanatic","label":"s"},{"kind":"creature","npc":2189,"name":"Vile Sprite","label":"s"}]},
+  "15006": {"name":"Primal Buckler","sources":[{"kind":"creature","npc":3197,"name":"Burning Blade Fanatic","label":"s"},{"kind":"creature","npc":3566,"name":"Flatland Prowler","label":"s"}]},
   "15009": {"name":"Primal Leggings","sources":[{"kind":"creature","npc":3267,"name":"Razormane Water Seeker","label":"s"},{"kind":"creature","npc":2167,"name":"Blackwood Pathfinder","label":"s"}]},
   "15010": {"name":"Primal Wraps","sources":[{"kind":"creature","npc":2163,"name":"Thistle Bear","label":"s"},{"kind":"creature","npc":2960,"name":"Prairie Wolf Alpha","label":"s"}]},
   "15011": {"name":"Lupine Cord","sources":[{"kind":"drop","instance":389,"boss":"","raid":false,"label":"s"},{"kind":"creature","npc":11323,"name":"Searing Blade Enforcer","label":"s"}]},
@@ -7550,6 +7550,7 @@
   "278656": {"name":"Snowrunners","sources":[{"kind":"creature","npc":259867,"name":"NPC 259867","label":"s"}]},
   "278666": {"name":"Crystalstring Hornbow","sources":[{"kind":"creature","npc":259867,"name":"NPC 259867","label":"s"}]},
   "278942": {"name":"Gravesilk Mantle","sources":[{"kind":"creature","npc":259902,"name":"NPC 259902","label":"s"}]},
+  "278992": {"name":"Barrow Bastion","sources":[{"kind":"creature","npc":260152,"name":"NPC 260152","label":"s"}]},
   "279246": {"name":"Torch of Light","sources":[{"kind":"craft","profession":"Enchanting","skill":300,"spell":1306520,"label":"f"}]},
   "279252": {"name":"Elderwild Waistcord","sources":[{"kind":"craft","profession":"Leatherworking","skill":300,"spell":1306526,"label":"f"}]},
   "279253": {"name":"Outlaw's Collar","sources":[{"kind":"craft","profession":"Leatherworking","skill":300,"spell":1306527,"label":"f"}]},
@@ -7942,7 +7943,7 @@
   "287013": {"name":"Krol'dok Warplate Legplates","sources":[{"kind":"creature","npc":258687,"name":"NPC 258687","label":"s"},{"kind":"creature","npc":258042,"name":"NPC 258042","label":"s"}]},
   "287014": {"name":"Krol'dok Warplate Pauldrons","sources":[{"kind":"creature","npc":258687,"name":"NPC 258687","label":"s"},{"kind":"creature","npc":258042,"name":"NPC 258042","label":"s"}]},
   "287015": {"name":"Supreme Smasher","sources":[{"kind":"creature","npc":258100,"name":"NPC 258100","label":"s"},{"kind":"creature","npc":258104,"name":"NPC 258104","label":"s"}]},
-  "287016": {"name":"Shadow-Seer Orb","sources":[{"kind":"creature","npc":258040,"name":"NPC 258040","label":"s"},{"kind":"creature","npc":258102,"name":"NPC 258102","label":"s"}]},
+  "287016": {"name":"Shadow-Seer Orb","sources":[{"kind":"creature","npc":258040,"name":"NPC 258040","label":"s"},{"kind":"creature","npc":258042,"name":"NPC 258042","label":"s"}]},
   "287017": {"name":"Chaplain's Mitre","sources":[{"kind":"creature","npc":255276,"name":"NPC 255276","label":"s"}]},
   "287019": {"name":"Defias Enforcer's Mask","sources":[{"kind":"creature","npc":255995,"name":"NPC 255995","label":"s"},{"kind":"creature","npc":255377,"name":"NPC 255377","label":"s"}]},
   "287020": {"name":"Defias Enforcer's Chest","sources":[{"kind":"creature","npc":255262,"name":"NPC 255262","label":"s"},{"kind":"creature","npc":255271,"name":"NPC 255271","label":"s"}]},
