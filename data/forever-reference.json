@@ -37,7 +37,7 @@
   "guide_quests": "Polestar guides/forever/miscellaneous/library-books.guide (milestone reward choices)",
   "levels_exceptions": "Polestar data/codex/levels.json (max, floor)",
   "can_enter": "GroupFinderActivity MinLevel",
-  "curated_levels": "data/kb/rules.json dungeon.forever_new (Forever's new dungeons' recommended range, levels_from kb; else the Group Finder's MinLevel to MaxLevelSuggestion, client)",
+  "curated_levels": "the KB's rules.json dungeon.forever_new (Forever's new dungeons' recommended range, levels_from kb; else the Group Finder's MinLevel to MaxLevelSuggestion, client)",
   "dungeon_drops": "Polestar trusted loot recordings and forever-db item_source (table rates), matched to kill-xp.json or observed NPC IDs and client dungeon encounters",
   "encounter_placement": "ForeverDB.net observed NPC IDs and maps, checked against DungeonEncounter",
   "recorded_loot": "Polestar trusted NPC and object loot windows, named by the released forever-db",
