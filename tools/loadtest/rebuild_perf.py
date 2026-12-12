@@ -1,11 +1,17 @@
-"""Local replay: uv run python -m tools.loadtest.rebuild_perf [uploads|prices|dungeons].
+"""Local replay: uv run python -m tools.loadtest.rebuild_perf [uploads|answers|prices|dungeons].
 
 Uploads time Prebuilt.check after seeding the full fixture, then after each
 of four one-position uploads. Prices time the planner starting from an
 already-read auction house (5,000 items x 30 days). Run each case in a fresh
 process per revision. Dungeons adds 14 older copies of the Recorder and
 fight history and times the cold panel under the normal DuckDB budget.
-Compare the output hashes as well as the wall times.
+Compare the output hashes as well as the wall times. Answers (#821) builds
+the dashboard with the MCP's answers too, then makes one write of each
+kind (a position, a fight, a gear change, a late position, a delete, a
+write whose rows aren't known) and says, per answer, whether the build
+worked it out again or kept it, its own wall and CPU seconds, whether its
+body changed and which of its recorded inputs moved; at the end it checks
+every answer against a forced full rebuild in a fresh App.
 """
 
 import argparse
@@ -83,6 +89,123 @@ def uploads(histories: int = 1, updates: int = 4) -> None:
                 raise RuntimeError(f"incomplete analysis lanes: {errors}")
 
 
+class PerAnswer:
+    """Each answer a build works out (App.cached on the builder's thread):
+    its own wall and thread CPU seconds, the answers it asked for inside
+    counted to themselves."""
+
+    def __init__(self, app):
+        self.app, self.real, self.took, self.stack = app, app.cached, {}, []
+        app.cached = self.cached
+
+    def cached(self, key, fn):
+        building = getattr(self.app._building, "answers", None)
+        if building is None or key in building:
+            return self.real(key, fn)
+        t0, c0 = time.perf_counter(), time.thread_time()
+        self.stack.append([0.0, 0.0])
+        try:
+            return self.real(key, fn)
+        finally:
+            inner = self.stack.pop()
+            wall, cpu = time.perf_counter() - t0, time.thread_time() - c0
+            self.took[key] = (round(wall - inner[0], 4), round(cpu - inner[1], 4))
+            if self.stack:
+                self.stack[-1][0] += wall
+                self.stack[-1][1] += cpu
+
+
+def digest(value) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def moved_inputs(pb, key: str) -> list[str]:
+    """The recorded inputs of `key` a write since its build moved (Prebuilt._moved, one token at a time)."""
+    return [tok for tok, dig in (pb.deps.get(key) or {}).items() if pb._moved({tok: dig}, {})]
+
+
+def build_report(app, label: str, before: dict | None, why: dict | None = None) -> dict:
+    """One Prebuilt.check, timed per answer, as JSON lines: one per answer
+    (`answer`), then the build's (`call`, the summary perf_summary reads)."""
+    per = PerAnswer(app)
+    start, cpu = time.perf_counter(), time.process_time()
+    try:
+        reason = app.prebuilt.check()
+    finally:
+        app.cached = per.real
+    wall, cpu = time.perf_counter() - start, time.process_time() - cpu
+    answers = app.prebuilt.answers or {}
+    if not reason or not answers or app.prebuilt.failed:
+        raise RuntimeError(f"incomplete build: {reason}, {app.prebuilt.failed}")
+    hashes = {k: digest(v) for k, v in answers.items()}
+    changed = {k for k in hashes if before is None or before.get(k) != hashes[k]}
+    for k in sorted(hashes):
+        w, c = per.took.get(k, (None, None))
+        print(json.dumps({"answer": k, "update": label, "recomputed": k in per.took, "changed": k in changed,
+                          "wall_s": w, "cpu_s": c, "moved": (why or {}).get(k, [])[:6]}), flush=True)
+    wasted = [per.took[k] for k in per.took if k not in changed]
+    print(json.dumps({"call": f"{label} rebuild", "wall_s": round(wall, 4), "parent_cpu_s": round(cpu, 4),
+                      "why": reason, "answers": len(answers), "recomputed": len(per.took),
+                      "reused": len(answers) - len(per.took), "changed": len(changed),
+                      "recomputed_unchanged": len(wasted),
+                      "recomputed_unchanged_wall_s": round(sum(w for w, _ in wasted), 4),
+                      "recomputed_unchanged_cpu_s": round(sum(c for _, c in wasted), 4),
+                      "peak_rss_mib": peak_rss_mb(), "sha256": digest(answers)}), flush=True)
+    return hashes
+
+
+def answers_case(histories: int, kinds: list[str]) -> None:
+    from wowstats.analysis import copies
+
+    rows = degraded.rows_for("full")
+    now = degraded.now()
+    last = {}
+    for r in rows:
+        if r.get("char") == degraded.CHAR:
+            last[(r["feed"], r.get("kind"))] = r
+    with (tempfile.TemporaryDirectory() as tmp, time_machine.travel(now, tick=False),
+          patch.dict(os.environ, ANALYSIS_STATE_DIR=f"{tmp}/state", WOW_STATE_DIR=f"{tmp}/state")):
+        loc = f"sqlite:{tmp}/events"
+        store = eventstore.get(loc)
+        seed(store, rows, histories)
+        oldest = min(parse_t(r["_time"]) for r in rows) - timedelta(days=(histories - 1) * 90)
+        del rows
+        app = mcp_app(tmp, loc, f"{tmp}/state")
+        hashes = build_report(app, "cold", None)
+        for i, kind in enumerate(kinds, 1):
+            at = fmt_time(now - timedelta(minutes=30 - i))
+            if kind == "delete":
+                store.delete(0, before=oldest + timedelta(days=1))  # the oldest day of the history
+            elif kind == "unknown":
+                eventstore.changed(loc, 0, None)
+            else:
+                feed, k, when = {"position": ("wow-recorder", "pos", at), "fight": ("wow-fight", None, at),
+                                 "gear": ("wow-gear", None, at),
+                                 "late": ("wow-recorder", "pos", fmt_time(now - timedelta(days=40)))}[kind]
+                event = dict(last[(feed, k)], source_id=f"perf:{kind}:{i}", _time=when)
+                lines, bad = ingest.parse(json.dumps(event).encode())
+                if bad or store.append(0, lines) != 1:
+                    raise RuntimeError(f"fixture write {kind} failed")
+            why = {k: moved_inputs(app.prebuilt, k) for k in (app.prebuilt.answers or {})}
+            hashes = build_report(app, f"{i} {kind}", hashes, why)
+        # The reference: every answer worked out again from nothing, its own state folder.
+        copies.clear()
+        full = mcp_app(tmp, loc, f"{tmp}/full")
+        ref = build_report(full, "forced full rebuild", None)
+        off = sorted(k for k in set(ref) | set(hashes) if ref.get(k) != hashes.get(k))
+        print(json.dumps({"call": "parity with the forced full rebuild", "wall_s": 0, "answers": len(ref),
+                          "mismatched": off, "sha256": digest(sorted(off))}), flush=True)
+        if off:
+            raise RuntimeError(f"{len(off)} answers differ from a forced full rebuild: {off}")
+
+
+def mcp_app(tmp: str, loc: str, state: str) -> ui.App:
+    """The dashboard with the MCP's stored answers (live_perf's App, no listener)."""
+    return ui.App({"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "PORT": "0", "EVENTS_STORE": loc,
+                   "DEFAULT_CHAR": degraded.CHAR, "MCP_AUTH": "none", "MCP_PORT": "0", "MODEL3D": "off",
+                   "ANALYSIS_STATE_DIR": state, "HOME": tmp, "VM_URL": "", "WOW_ITEMS": "off"})
+
+
 def dungeons(histories: int) -> None:
     rows = degraded.rows_for("full")
     with tempfile.TemporaryDirectory() as tmp, time_machine.travel(degraded.now(), tick=False):
@@ -118,7 +241,9 @@ def prices() -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("case", choices=["uploads", "prices", "dungeons"], default="uploads", nargs="?")
+    parser.add_argument("case", choices=["uploads", "answers", "prices", "dungeons"], default="uploads", nargs="?")
+    parser.add_argument("--kinds", default="position,fight,gear,late,delete,unknown",
+                        help="answers: the writes, in order (position, fight, gear, late, delete, unknown)")
     parser.add_argument("--histories", type=int, help="Recorder histories (uploads defaults to 1, dungeons to 15)")
     parser.add_argument("--updates", type=int, default=4, choices=range(5), help="one-event updates after seeding")
     args = parser.parse_args()
@@ -128,6 +253,8 @@ if __name__ == "__main__":
     threading.current_thread().name = "prebuilt"
     if args.case == "uploads":
         uploads(args.histories or 1, args.updates)
+    elif args.case == "answers":
+        answers_case(args.histories or 1, [k for k in args.kinds.split(",") if k])
     elif args.case == "dungeons":
         dungeons(args.histories or 15)
     else:
