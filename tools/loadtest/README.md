@@ -292,7 +292,11 @@ At 1.25 GiB the dashboard and the stored live answers were complete, but
 fresh SQL during the upload hit worker admission: 183 MiB available,
 276 MiB required. The MCP returned a JSON error in a successful transport
 response. The load test now checks for that error as well as hashing the
-dashboard and tool bodies.
+dashboard and tool bodies. A separate prototype closed the matching obsolete
+copy before the worker tried again. That left 254 MiB free, still short of
+the same 276 MiB reservation. The prototype was dropped. The final 1.5 GiB
+replay had 412 MiB available against a 324 MiB reservation and matched all
+164 dashboard answer hashes and all four live responses.
 
 Two alternatives made the SQLite-to-DuckDB copy quicker in isolation.
 Committing each whole table at once exhausted DuckDB's memory allowance on
