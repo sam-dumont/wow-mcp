@@ -13,7 +13,7 @@ unreachable". Targets go in this order: those with such a dead source, then
 "official, unquoted", then "no source agrees", then the weakest label first.
 For each, in kbfacts.AUTHORITY order:
 
-1. client: Forever's own tables on wago.tools at the build data/kb/watch.json
+1. client: Forever's own tables on wago.tools at the build the KB's watch.json
    knows (no model, no cost). A talent's max ranks (TraitNodeEntry.MaxRanks,
    its TraitDefinition and the Talent row of its class) and a class spell's
    level (SpellLevels, the spell on a class skill line in SkillLineAbility;
@@ -81,7 +81,6 @@ from wowstats import upstream  # noqa: E402
 from wowstats.analysis import kbfacts, kbschema  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-KB = ROOT / "data" / "kb"
 RETRY_DAYS = lifecycle.STALE_DAYS
 TABLES = ("SpellName", "SpellLevels", "SkillLine", "SkillLineAbility", "TraitDefinition", "TraitNodeEntry",
           "Talent", "TalentTab")
@@ -629,8 +628,10 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     start = time.monotonic()
     today = date.fromisoformat(a.today) if a.today else datetime.now(UTC).date()
-    allow = kbschema.load_allow(KB / "sources.json")
-    build = json.loads((KB / "watch.json").read_text(encoding="utf-8"))["client_build"]["known"]
+    from wowstats.kb import api  # noqa: PLC0415
+
+    allow = kbschema.load_allow()
+    build = api.document("watch.json")["client_build"]["known"]
     tree = lifecycle.load()
     if a.dry_run:
         for _, rid, r in targets(tree, allow, today, build)[: a.limit]:

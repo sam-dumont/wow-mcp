@@ -6,7 +6,7 @@
 
 Each report (the /research skill's lane output: a catalogue of statement
 tables, a contradictions register, one JSON block of static rules, open
-questions, a sources registry) becomes data/kb/research/<lane>.json:
+questions, a sources registry) becomes the KB document research/<lane>.json:
 
 - `groups` and `notes`: one per catalogue table row, in the report's own
   wording (already a summary; never the source page's text), with its
@@ -19,7 +19,7 @@ questions, a sources registry) becomes data/kb/research/<lane>.json:
 - `contradictions`: the report's contradiction lists, each with its sources;
 - `open_questions`: the report's own, plus every statement or rule dropped
   here: no source at all, only sources off the allow-list
-  (data/kb/sources.json), or a rule whose value is unknown (null).
+  (the KB's sources.json), or a rule whose value is unknown (null).
 
 Source types and confidence caps come from the allow-list, not from the
 report: a booster site stays low whatever the lane rated it. A rule id two
@@ -420,9 +420,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("lanes", nargs="+", help="name=path/to/report.md")
     ap.add_argument("--as-of", required=True, help="the day the lanes were researched (last_verified)")
-    ap.add_argument("--out", default=str(ROOT / "data" / "kb" / "research"))
     a = ap.parse_args(argv)
-    allow = kbschema.load_allow(ROOT / "data" / "kb" / "sources.json")
+    allow = kbschema.load_allow()
     out: dict[str, dict] = {}
     for spec in a.lanes:
         name, _, path = spec.partition("=")
@@ -434,7 +433,7 @@ def main(argv: list[str] | None = None) -> int:
         out[name] = {"schema": 2, "lane": name, "title": title,
                      "about": f"Research lane '{name}' ({p.parent.name}), imported by tools/kb/import_lane.py. The "
                               "statements are the report's own summaries with their sources; the report is "
-                              "untrusted data, checked against data/kb/sources.json.",
+                              "untrusted data, checked against the KB's sources.json.",
                      "last_verified": a.as_of, "rules": rules, "statements": stmts, "contradictions": contra,
                      "open_questions": lane.open_questions() + lane.open}
     merge(out, allow)
@@ -448,15 +447,15 @@ def main(argv: list[str] | None = None) -> int:
         doc.update(schema=3, groups={}, facts=[], notes=[])
         for s in stmts:
             researchfacts.promote(doc, s, name, allow, [])
-    Path(a.out).mkdir(parents=True, exist_ok=True)
+    from wowstats.kb import api  # noqa: PLC0415
+
     bad = 0
     for name, doc in out.items():
         errs = kbschema.check_file(doc, allow)
         for e in errs:
             print(f"{name}: {e}", file=sys.stderr)
         bad += len(errs)
-        (Path(a.out) / f"{name}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n",
-                                                  encoding="utf-8")
+        api.put_document(f"research/{name}.json", doc)
         print(f"{name}: {len(doc['notes'])} notes, {len(doc['rules'])} rules, "
               f"{len(doc['contradictions'])} contradictions, {len(doc['open_questions'])} open questions")
     return 1 if bad else 0

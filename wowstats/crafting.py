@@ -36,7 +36,7 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from wowstats import ahsource, favor, forever, profcaps, travel
+from wowstats import ahsource, favor, forever, kbcache, profcaps, travel
 
 _HERE = Path(__file__).resolve().parent
 BUNDLED = (_HERE / "data" / "craft-reference.json", _HERE.parent / "data" / "craft-reference.json")
@@ -50,6 +50,15 @@ _lock = threading.Lock()
 _ref: dict | None = None
 
 
+def _drop_reference() -> None:
+    global _ref
+    with _lock:
+        _ref = None
+
+
+kbcache.register(_drop_reference)
+
+
 def reference() -> dict:
     """The craft data, or {} when the file isn't there (every answer then
     says it can't price a craft)."""
@@ -61,12 +70,12 @@ def reference() -> dict:
             pats: dict[int, list[int]] = {}
             for item, (spell, _req) in (_ref.get("patterns") or {}).items():
                 pats.setdefault(int(spell), []).append(int(item))
-            obs = p.parent / "kb" / "professions" / "learning.json" if p else None
-            _ref["_observations"] = json.loads(obs.read_text()) if obs and obs.exists() else {}
-            favor = obs.with_name("favor.json") if obs else None
+            from wowstats.kb import api
+
+            _ref["_observations"] = api.document("professions/learning.json") or {}
             merchants, offers = {}, {}
-            if favor and favor.exists():
-                offers = json.loads(favor.read_text())
+            if isinstance(fav := api.document("professions/favor.json"), dict):
+                offers = fav
                 for vendor in offers["vendors"]:
                     for item, cost in vendor["offers"].items():
                         merchants[int(item), vendor["side"]] = {

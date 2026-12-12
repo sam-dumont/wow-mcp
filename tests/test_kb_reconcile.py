@@ -36,7 +36,7 @@ REQUIRED = {"test", "windows", "image"}
 
 @pytest.fixture
 def state():
-    return json.loads((ROOT / "data" / "kb" / "watch.json").read_text())
+    return watch.load_state()
 
 
 def later(tag: str, n: int = 1) -> str:

@@ -425,10 +425,7 @@ def check(path: Path = OUT) -> list[str]:
     return bad
 
 
-KB_RULES = ROOT / "data" / "kb" / "rules.json"
-
-
-def ruleset_check(stored: dict | None, ruleset: dict, kb_path: Path = KB_RULES) -> list[str]:
+def ruleset_check(stored: dict | None, ruleset: dict) -> list[str]:
     """The ruleset the tables were built with against the one in the judgments file, and each fact
     against the knowledge base's rule for it once the KB carries one, and against the rules in force
     that name it (data/kb/balance.json `ruleset`): a refresh that brings a new patch fails here until
@@ -437,10 +434,10 @@ def ruleset_check(stored: dict | None, ruleset: dict, kb_path: Path = KB_RULES) 
     if stored != ruleset:
         bad.append("The ruleset in data/level-weights-judgments.json changed since the tables were built: "
                    "build them again (tools/level_weights/export.py --wago DIR --sod DIR).")
-    kb = (json.loads(kb_path.read_text(encoding="utf-8")).get("rules") or {}) if kb_path.exists() else {}
-    official = kb_path.parent / "research" / "game-rules.json"
-    if official.exists():
-        kb.update(json.loads(official.read_text(encoding="utf-8")).get("rules") or {})
+    from wowstats.kb import api
+
+    kb = dict((api.document("rules.json") or {}).get("rules") or {})
+    kb.update((api.document("research/game-rules.json") or {}).get("rules") or {})
     for name, fact in ruleset.items():
         link = fact.get("kb") if isinstance(fact, dict) else None
         rule = kb.get(link["rule"]) if link else None
@@ -454,12 +451,10 @@ def ruleset_check(stored: dict | None, ruleset: dict, kb_path: Path = KB_RULES) 
                        f"and build the tables again.")
     # The rules in force (data/kb/balance.json, wowstats.balance): a balance change that names a ruleset
     # value (D-369: the values live in one block with source and date, and a check fails on a disagreement).
-    balance_path = kb_path.parent / "balance.json"
-    if balance_path.exists():
+    if isinstance(doc := api.document("balance.json"), dict):
         from wowstats import balance
 
-        rows = json.loads(balance_path.read_text(encoding="utf-8")).get("records") or []
-        bad += balance.ruleset_disagreements(ruleset, rows)
+        bad += balance.ruleset_disagreements(ruleset, doc.get("records") or [])
     return bad
 
 

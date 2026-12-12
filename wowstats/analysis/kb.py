@@ -54,6 +54,7 @@ import time
 from pathlib import Path
 
 from wowstats import talent_hotfixes, upstream
+from wowstats.kb import api
 
 from . import kbfacts, kbschema
 
@@ -646,18 +647,28 @@ def with_craft_docs(items: list[dict]) -> list[dict]:
 
 
 def notes() -> list[dict]:
-    d = data_file("kb")
-    if d is None or not d.is_dir():
-        return []
-    return [parse_md(p.read_text(encoding="utf-8"), p.stem) for p in sorted(d.glob("*.md"))]
+    """The KB's Markdown notes (riding.md, professions.md...), top level only."""
+    return [parse_md(api.document(n), Path(n).stem) for n in api.names() if n.endswith(".md") and "/" not in n]
+
+
+def lanes() -> list[tuple[str, dict]]:
+    """[(document name, document)] of the research lanes (research/*.json), in name order."""
+    out = []
+    for n in api.names("research/"):
+        if n.endswith(".json") and n.count("/") == 1:
+            d = api.document(n)
+            if isinstance(d, dict):
+                out.append((n, d))
+    return out
 
 
 RULE_FIELDS = ("source_url", "source_type", "date", "confidence", "scope", "last_verified")
 SCOPES = ("forever", "classic_fallback")
 
 
-def load_rules(paths: list[Path], allow: dict | None = None) -> tuple[dict, list[str]]:
-    """Rules files in order (later ones win): {name: rule}; a rule that fails
+def load_rules(paths: list, allow: dict | None = None) -> tuple[dict, list[str]]:
+    """Rules documents in order (later ones win; each a document name, or a (name, document) pair): {name: rule};
+    a rule that fails
     the schema (wowstats.analysis.kbschema: a source field missing, an
     unknown scope or confidence, a domain off data/kb/sources.json) is left
     out, and said so."""
@@ -666,18 +677,18 @@ def load_rules(paths: list[Path], allow: dict | None = None) -> tuple[dict, list
     allow = kbschema.load_allow() if allow is None else allow
     out, bad = {}, []
     for p in paths:
-        try:
-            d = json.loads(p.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as e:
-            bad.append(f"{p.name}: {e}")
+        name_of, d = (p, api.document(p)) if isinstance(p, str) else p
+        fname = Path(name_of).name
+        if not isinstance(d, dict):
+            bad.append(f"{fname}: not in the KB")
             continue
-        strict = p.parent.name == "research"
-        for name, r in ((d.get("rules") if isinstance(d, dict) else None) or {}).items():
+        strict = name_of.startswith("research/")
+        for name, r in (d.get("rules") or {}).items():
             errs = kbschema.check(r, allow, strict_type=strict) if isinstance(r, dict) else ["not an object"]
             if errs:
-                bad.append(f"{p.name}: {name}: {'; '.join(errs)}")
+                bad.append(f"{fname}: {name}: {'; '.join(errs)}")
                 continue
-            out[name] = {**r, "name": name, "file": p.name}
+            out[name] = {**r, "name": name, "file": fname}
     return out, bad
 
 
@@ -688,17 +699,11 @@ def research_records(allow: dict | None = None) -> tuple[list[dict], list[str]]:
     left out, and said so."""
     from . import kbschema
 
-    d = data_file("kb")
-    root = (d / "research") if d else None
-    if root is None or not root.is_dir():
+    files = [(Path(n), d) for n, d in lanes()]
+    if not files:
         return [], []
     allow = kbschema.load_allow() if allow is None else allow
-    docs, bad, files = [], [], []
-    for p in sorted(root.glob("*.json")):
-        try:
-            files.append((p, json.loads(p.read_text(encoding="utf-8"))))
-        except (OSError, ValueError) as e:
-            bad.append(f"{p.name}: {e}")
+    docs, bad = [], []
     # A refresh (tools/kb/refresh.py) replaces a statement by naming it in
     # `supersedes`, or the old one names its replacement in `superseded_by`;
     # past its `expires` a statement is out. The weekly job
@@ -914,13 +919,12 @@ def research_docs() -> list[dict]:
     statement that names its source (a line or bullet with a URL; its
     `type:`, `date:`, `confidence:` and `scope:` read from the same line
     when written there, else from the file's front matter)."""
-    d = data_file("kb")
-    root = (d / "research") if d else None
-    if root is None or not root.is_dir():
-        return []
     out = []
-    for p in sorted(root.glob("*.md")):
-        doc = parse_md(p.read_text(encoding="utf-8"), p.stem)
+    for n in api.names("research/"):
+        if not n.endswith(".md"):
+            continue
+        p = Path(n)
+        doc = parse_md(api.document(n), p.stem)
         doc.update(id=f"research:{p.stem}", kind="research")
         front = {k: doc.get(k) for k in ("source_type", "confidence", "scope")}
         out.append(doc)
@@ -940,23 +944,18 @@ def research_docs() -> list[dict]:
     return out
 
 
-def rules_paths() -> list[Path]:
-    d = data_file("kb")
-    if d is None:
-        return []
-    return [p for p in [d / "rules.json"] + sorted((d / "research").glob("*.json") if (d / "research").is_dir()
-                                                  else []) if p.exists()]
+def rules_paths() -> list[str]:
+    """The documents that hold rules, in load order: rules.json, then the research lanes."""
+    return [n for n in ["rules.json"] + [n for n, _ in lanes()] if api.exists(n)]
 
 
 def research_summary() -> dict:
     """Per research lane: its title, last_verified and counts (the MCP's
     kb_topics and the analysis brief list them)."""
-    d = data_file("kb")
-    root = (d / "research") if d else None
     out = {}
-    for p in sorted(root.glob("*.json")) if root and root.is_dir() else []:
+    for n, f in lanes():
+        p = Path(n)
         with contextlib.suppress(OSError, ValueError):
-            f = json.loads(p.read_text(encoding="utf-8"))
             # A lane's research documents, by id. Statements folded in from
             # another lane or written by a model pass carry no document: they
             # count as statements, never as a nameless "" document.
@@ -1057,6 +1056,20 @@ def static_rule(name: str) -> dict | None:
 _SHARED: dict = {}
 
 
+def reset_shared() -> None:
+    """The KB changed (wowstats.kb.api's write side, or another file in use): every cache built from it goes."""
+    with _SHARED_LOCK:
+        _SHARED.clear()
+    with _STATIC_LOCK:
+        _RULES.pop("rules", None)
+        _RULES.pop("lanes", None)
+    with _ALLOW_LOCK:
+        _RULES.pop("allow", None)
+    from wowstats import kbcache  # noqa: PLC0415
+
+    kbcache.clear()
+
+
 def shared(env: dict | None = None) -> KB:
     """One KB per process, rebuilt once a day at most: the MCP tools, the
     planner and the MCP tools read this one; the nightly analysis builds its own."""
@@ -1106,6 +1119,6 @@ def build(env: dict | None = None, game: GameTables | None = None) -> KB:
     from . import embed
 
     enc = embed.encoder(env)
-    if enc is not None and (p := data_file(embed.VECTORS)) is not None:
-        meta["embedded"] = index.attach_vectors(enc, embed.read_vectors(p))
+    if enc is not None:
+        meta["embedded"] = index.attach_vectors(enc, api.vectors())
     return index

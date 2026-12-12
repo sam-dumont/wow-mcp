@@ -41,6 +41,10 @@ MODULES = {
     "wowstats/eventstore.py": "the SQLite event store: the raw events as they arrived (a store like "
                               "VictoriaLogs, read with LogsQL), never the prep or a number",
     "wowstats/analysis/kb.py": "the knowledge base's own store (documents, full-text search), not play data",
+    "wowstats/kb/api.py": "the knowledge base's one door: reads and writes its SQLite file, not play data",
+    "wowstats/kb/store.py": "the knowledge base file's schema, rows and change logs, not play data",
+    "wowstats/kb/publish.py": "builds and folds the knowledge base file from its pin, not play data",
+    "wowstats/kb/__main__.py": "the knowledge base file's command line (materialize, apply, hash), not play data",
     "wowstats/analysis/copies.py": "the one DuckDB copy per character every reader shares: opens it, keeps "
                                    "its gear rows and swaps an advice's in and out (plumbing, no metric)",
 }

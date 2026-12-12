@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools" / "kb"))
 import meta  # noqa: E402
 
-ALLOW = kbschema.load_allow(ROOT / "data" / "kb" / "sources.json")
+ALLOW = kbschema.load_allow()
 TODAY = date(2026, 11, 20)
 SRC = {"source_url": "https://worldofwarcraft.blizzard.com/en-us/news/1", "source_type": "official",
        "confidence": "high", "scope": "forever", "last_verified": "2026-11-20"}

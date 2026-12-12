@@ -30,12 +30,11 @@ reopens content by itself on that day, with no code change.
 
 from __future__ import annotations
 
-import json
 import re
 import threading
 from collections import defaultdict
 
-from wowstats import forever
+from wowstats import forever, kbcache
 
 KINDS = ("raid", "dungeon", "chain", "world-boss", "event")
 STATUSES = ("open", "announced", "not-open")
@@ -49,13 +48,9 @@ def section() -> dict:
     """The section's entries by key ({} when the file is missing), read once."""
     with _lock:
         if "doc" not in _cache:
-            from wowstats.analysis import kb
+            from wowstats.kb import api
 
-            d = kb.data_file("kb")
-            try:
-                doc = json.loads((d / "endgame.json").read_text(encoding="utf-8")) if d else {}
-            except (OSError, ValueError):
-                doc = {}
+            doc = api.document("endgame.json")
             _cache["doc"] = doc if isinstance(doc, dict) else {}
         return _cache["doc"].get("entries") or {}
 
@@ -64,6 +59,9 @@ def reset() -> None:
     """Forget what was read (tests that swap the file or the data)."""
     with _lock:
         _cache.clear()
+
+
+kbcache.register(reset)
 
 
 def is_open(entry: dict, today: str) -> bool:

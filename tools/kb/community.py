@@ -1,7 +1,7 @@
 """What players are saying this week: the weekly meta pass's Community
 corner, from the official forums' Forever discussion and r/wowforever.
 
-    uv run python tools/kb/community.py                 # writes data/kb/community.json
+    uv run python tools/kb/community.py                 # writes the KB's community.json
     uv run python tools/kb/community.py --dry-run       # the forum threads and searches, no model
 
 Two sources, both read without an account:
@@ -30,7 +30,7 @@ Without the model's credentials (a fork, a self-hoster) the forum threads are
 kept with their titles only and Reddit is skipped. The KB ships in the image:
 nobody running the app needs any of this.
 
-Never a fact: data/kb/community.json is outside data/kb/research, so the
+Never a fact: the KB's community.json is outside its research lanes, so the
 statements, the events, their dates and prep never see it, and
 wowstats/news.py shows it apart as what players are saying.
 """
@@ -52,9 +52,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import refresh  # noqa: E402, I001 (tools/kb, beside this file)
 import web  # noqa: E402
 from wowstats.analysis import verbatim  # noqa: E402
+from wowstats.kb import api  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "data" / "kb" / "community.json"
+OUT = "community.json"  # the KB document (wowstats.kb.api)
 FORUMS = (
     {"key": "forums-us", "base": "https://us.forums.blizzard.com/en/wow",
      "url": "https://us.forums.blizzard.com/en/wow/c/wow-forever/world-of-warcraft-forever-general-discussion/347/l/"
@@ -406,7 +407,6 @@ def has_model(env=os.environ) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--out", default=str(OUT))
     ap.add_argument("--summary", help="append the PR body's Community section here")
     ap.add_argument("--dry-run", action="store_true", help="the forum threads and searches, no model, no write")
     a = ap.parse_args(argv)
@@ -423,24 +423,20 @@ def main(argv: list[str] | None = None) -> int:
 
         client = anthropic.Anthropic()
     cap = float(os.environ.get("COMMUNITY_MAX_USD") or 1)
-    path = Path(a.out)
-    try:
-        before = path.read_text(encoding="utf-8")
-        doc = json.loads(before)
-    except (OSError, ValueError):
-        before, doc = "", {}
+    before = api.document(OUT)
+    doc = json.loads(json.dumps(before)) if isinstance(before, dict) else {}
     items, out = run(web.Fetcher(), client, cap, today, seen=shown(doc), last=doc.get("searched"))
-    after = json.dumps(update(doc, items, today, out.get("searched")), indent=1, ensure_ascii=False) + "\n"
+    after = update(doc, items, today, out.get("searched"))
     changed = after != before
     if changed:
-        path.write_text(after, encoding="utf-8")
+        api.put_document(OUT, after)
     print(json.dumps({"kept": len(items), "changed": changed, **out}))
     if a.summary:
         by = {s: sum(1 for i in items if i["source"].startswith(s)) for s in ("forums", "reddit")}
         with open(a.summary, "a", encoding="utf-8") as f:
             f.write(f"\n## Community\n{len(items)} threads ({by['forums']} from the official forums, {by['reddit']} "
                     f"from r/wowforever via web search): titles, links, counts and one line in our own words, in "
-                    f"`data/kb/community.json`. Opinions, never facts. "
+                    f"the KB's `community.json`. Opinions, never facts. "
                     + (f"Model: ${out['spent_usd']:.2f} ({len(out['searches']) + 1} searches at most).\n"
                        if "spent_usd" in out else f"{out['model']}.\n"))
     gh_out = os.environ.get("GITHUB_OUTPUT")

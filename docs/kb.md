@@ -12,29 +12,85 @@ The pages show values and actions only. Sources, confidence and
 `last_verified` live in the files below, the MCP (`kb_rule`, `kb_search`,
 `kb_topics`, the analysis brief's `kb` section) and this doc, never on a page.
 
-## Files
+## Where the KB lives
 
-| File | What |
+Since 12 Dec 2026 (owner's decision D-595) the KB is one SQLite file, not
+JSON files in git. Git kept every version of every file: 87 commits on
+`data/kb` in three weeks, an 18.8 MB tree, a 9.7 MB vectors file rewritten
+whole on every KB pull request, deletes that never really deleted, and KB
+pull requests that collided on the same shared files.
+
+What git holds now:
+
+| Path | What |
 |---|---|
-| `data/kb/rules.json` | The rules the code reads by name (`riding.apprentice`, `profession.tiers`, `talents.points`, `instance.entries_per_hour`, `dungeon.forever_new`, `xp.kill_formula`...) |
-| `data/kb/research/<lane>.json` | One research lane: `rules`, `facts` (dated fact rows), `notes`, `groups`, `contradictions`, `open_questions` (see [Research lanes as facts](#research-lanes-as-facts)) |
-| `data/kb/research-history.json` | The research fact rows a newer one closed by naming it in `supersedes`, and the statements the conversion of 7 Dec 2026 retired (`retired`, each with why). Read only by `whats_new` |
-| `data/kb/research-subjects.json` | Names of the subjects only the client's own tables list (SpellName, ItemSet at build 1.60.1.70959): typed id to name |
-| `data/kb/research/classes.json` | The class guides: statements per class with `class`, `topic` and `levels`, and `paths`, one talent pick per level from 10 to 60 per class (each path sourced like a rule, checked against Forever's current trees by `tests/test_classguide.py`). Read by `wowstats/classguide.py` |
-| `data/kb/research/class-meta.json` | The state of the meta per class and spec: statements with `class`, `spec` (a talent tree, "" for the whole class) and `aspect` (summary, standing, stats, gear, enchants with `slot` and `spell_id`, consumables, professions, shift), and `builds`: the tank and healer specs' level-60 talent builds (`ranks` per talent, sourced like a statement, checked against Forever's trees by `tests/test_news.py`). Read by `wowstats/classmeta.py` (the card's paragraph, the full view's adherence, the MCP's `class_meta`) together with the weekly lanes' class statements |
-| `data/kb/sources.json` | The domain allow-list: each domain's type and the highest confidence it can carry |
-| `data/kb/community.json` | What players are saying (`tools/kb/community.py`): per week, the busiest threads of the official forums' Forever discussion and r/wowforever, each a title, link, day, counts and one line in our own words. Opinions only: read by `wowstats/news.py` as `community`, never a statement, event or date |
-| `data/kb/watch.json` | What the KB was last checked against (client build, official pages, addon releases), and in `meta` the news feeds and guide pages the meta pass reads, with the last item read. `staff_threads`: the scan that adds every Forever forum thread a Blizzard poster writes in to `official` as `forum-<topic id>` |
-| `data/kb/coverage.json` | Every line of the official posts read (`tools/kb/coverage.py`): per post (keyed host/topic/post number, the same for its bare and slugged URL), how many lines it has, the ones a record states in other words (`mapped`: a short quote and the record's id) and the ones refused with why (`refused`). Short quotes only, never the post's text |
-| `data/kb/sweep.json` | The last monthly sweep: each cited URL's status and text hash |
-| `data/kb/endgame.json` | The meta's endgame section: per raid, level-60 dungeon, the Dungeon Set 2 chain, world bosses and world events, its `status` (open, announced with its `opens` day, not-open), its source and its `match`. The gear advice counts endgame only when this opens it (`wowstats/endgame.py`) |
-| `data/kb/balance.json` | Rules in force as dated fact rows, one per balance change Blizzard published (patch notes, hotfixes): its subject (a typed id resolved against the client tables: `spell:`, `talent:`, `class:`, `dungeon:`, `battleground:`, `game:`), attribute (a fixed vocabulary), old and new value, who it applies to (classes, specs, levels, PvE or PvP), `valid_from`/`valid_until`, the source's own words (`quote`), a one-line effect and its source. Open rows only, one per subject, attribute and applies_to. Every advice answer of the MCP and the analysis brief carry the rows that are their character's own: its class and spec, the spells its trainer has taught by its level, the talents it has points in, and those for everyone (`wowstats/balance.py`); `ruleset` links a row to the gear weights' ruleset, and `tools/level_weights/export.py --check` fails when they disagree |
-| `data/kb/balance-history.json` | The balance rows a newer one closed by naming it in `supersedes` (`valid_until`: the day it was replaced). Read only by `whats_new` (`rules_ended`), never by a brief or an answer's `rules_in_force` |
-| `data/kb/news.json` | The weekly news digests (`digests`), newest first: 8 weeks in full, older weeks only for an event still to come |
-| `data/kb/digest-history.json` | One line per week older than that, 52 at most |
+| `wowstats/kb/store.py` | The schema and its migrations (`MIGRATIONS`, `PRAGMA user_version`), the document-to-rows codec, changesets |
+| `wowstats/kb/api.py` | The one door: every reader and writer goes through it (`tests/test_kb_door.py` fails on any other) |
+| `data/kb.lock` | The pin: the base file (a GHCR manifest digest, or the migration's git commit) and its content hash |
+| `data/kb-changes/*.jsonl` | The changes landed since the base, one file per KB pull request: rows put and deleted, readable in review |
+| `data/kb-export/` | A weekly readable snapshot, one document per file, one row per line. Nothing reads it |
+| `tests/fixtures/kbdb/` | A few rows of each document, for the api's own tests |
 
-One current file per lane: no dated copies in `data/kb`. Git history is the
-archive of what was retired.
+The file holds what the files held, as rows: a document's own fields (its
+"head"), and one row per fact, note, group, balance change, rule, coverage
+post, sweep URL. Each row keeps its subject, attribute and validity days as
+columns, so `api.by_subject` reads a character's rows without loading a
+lane. kb_search's vectors are a table in the same file (float16, keyed by
+the SHA-1 of the text embedded). Not sqlite-vec: at 12,000 vectors a NumPy
+dot product takes 0.5 ms (7.6 ms at ten times that), which is what
+sqlite-vec's `vec0` does too, and the image's Python would have to allow
+loadable extensions for nothing measured.
+
+`python -m wowstats.kb materialize` builds `wowstats/kb/kb.sqlite`
+(gitignored) from the pin and the pending changes; a checkout does it by
+itself on the first read, and keeps the file while nothing moved. The
+image's build materializes it first (ci.yml, release.yml) and the wheel
+carries it (an `artifacts` entry in pyproject.toml): the KB is pinned
+through the image digest, the same way as before. `kb-publish.yml` pushes
+the file to `ghcr.io/sam-dumont/wow-mcp-kb` whenever the lock or the
+changes move on main, tagged `content-<hash>` and the day. The weekly
+`export` run of the refresh job folds the changes into a new pin
+(`python -m wowstats.kb compact`): the lock names the published file by
+digest, the change files go, the export is rewritten. A KB pull request
+never conflicts with another: each adds its own changes file.
+
+The api: `document`/`names` (a whole document, for the code that reads one
+by name), `search`/`get` (kb_search, kb_get), `by_subject`, `history`,
+`rules_in_force`, `related` (retrieval for a model prompt: BM25 on the
+text's rarest words fused with vectors, under a budget in characters), and
+the write side (`put_document`, `delete_document`, `upsert_row`,
+`close_row`, `delete_row`, `put_vectors`, `changeset`). Everything takes and
+returns plain JSON values, so an HTTP layer could wrap it later; nothing
+needs one yet (the server and the bot each open the file themselves).
+
+## Documents
+
+Each document keeps the name its file had under `data/kb/` (the readable
+export in `data/kb-export/` uses the same names); read one with
+`api.document(name)`.
+
+| Document | What |
+|---|---|
+| `rules.json` | The rules the code reads by name (`riding.apprentice`, `profession.tiers`, `talents.points`, `instance.entries_per_hour`, `dungeon.forever_new`, `xp.kill_formula`...) |
+| `research/<lane>.json` | One research lane: `rules`, `facts` (dated fact rows), `notes`, `groups`, `contradictions`, `open_questions` (see [Research lanes as facts](#research-lanes-as-facts)) |
+| `research-history.json` | The research fact rows a newer one closed by naming it in `supersedes`, and the statements the conversion of 7 Dec 2026 retired (`retired`, each with why). Read only by `whats_new` |
+| `research-subjects.json` | Names of the subjects only the client's own tables list (SpellName, ItemSet at build 1.60.1.70959): typed id to name |
+| `research/classes.json` | The class guides: statements per class with `class`, `topic` and `levels`, and `paths`, one talent pick per level from 10 to 60 per class (each path sourced like a rule, checked against Forever's current trees by `tests/test_classguide.py`). Read by `wowstats/classguide.py` |
+| `research/class-meta.json` | The state of the meta per class and spec: statements with `class`, `spec` (a talent tree, "" for the whole class) and `aspect` (summary, standing, stats, gear, enchants with `slot` and `spell_id`, consumables, professions, shift), and `builds`: the tank and healer specs' level-60 talent builds (`ranks` per talent, sourced like a statement, checked against Forever's trees by `tests/test_news.py`). Read by `wowstats/classmeta.py` (the card's paragraph, the full view's adherence, the MCP's `class_meta`) together with the weekly lanes' class statements |
+| `sources.json` | The domain allow-list: each domain's type and the highest confidence it can carry |
+| `community.json` | What players are saying (`tools/kb/community.py`): per week, the busiest threads of the official forums' Forever discussion and r/wowforever, each a title, link, day, counts and one line in our own words. Opinions only: read by `wowstats/news.py` as `community`, never a statement, event or date |
+| `watch.json` | What the KB was last checked against (client build, official pages, addon releases), and in `meta` the news feeds and guide pages the meta pass reads, with the last item read. `staff_threads`: the scan that adds every Forever forum thread a Blizzard poster writes in to `official` as `forum-<topic id>` |
+| `coverage.json` | Every line of the official posts read (`tools/kb/coverage.py`): per post (keyed host/topic/post number, the same for its bare and slugged URL), how many lines it has, the ones a record states in other words (`mapped`: a short quote and the record's id) and the ones refused with why (`refused`). Short quotes only, never the post's text |
+| `sweep.json` | The last monthly sweep: each cited URL's status and text hash |
+| `endgame.json` | The meta's endgame section: per raid, level-60 dungeon, the Dungeon Set 2 chain, world bosses and world events, its `status` (open, announced with its `opens` day, not-open), its source and its `match`. The gear advice counts endgame only when this opens it (`wowstats/endgame.py`) |
+| `balance.json` | Rules in force as dated fact rows, one per balance change Blizzard published (patch notes, hotfixes): its subject (a typed id resolved against the client tables: `spell:`, `talent:`, `class:`, `dungeon:`, `battleground:`, `game:`), attribute (a fixed vocabulary), old and new value, who it applies to (classes, specs, levels, PvE or PvP), `valid_from`/`valid_until`, the source's own words (`quote`), a one-line effect and its source. Open rows only, one per subject, attribute and applies_to. Every advice answer of the MCP and the analysis brief carry the rows that are their character's own: its class and spec, the spells its trainer has taught by its level, the talents it has points in, and those for everyone (`wowstats/balance.py`); `ruleset` links a row to the gear weights' ruleset, and `tools/level_weights/export.py --check` fails when they disagree |
+| `balance-history.json` | The balance rows a newer one closed by naming it in `supersedes` (`valid_until`: the day it was replaced). Read only by `whats_new` (`rules_ended`), never by a brief or an answer's `rules_in_force` |
+| `news.json` | The weekly news digests (`digests`), newest first: 8 weeks in full, older weeks only for an event still to come |
+| `digest-history.json` | One line per week older than that, 52 at most |
+
+One current document per lane: no dated copies. The history documents
+(`research-history.json`, `balance-history.json`) and the weekly export are
+the archive of what was retired.
 
 ### Every record
 
@@ -42,7 +98,7 @@ A rule, statement or contradiction carries:
 
 - `source_url` (https, an allow-listed domain), and `sources` for more;
 - `source_type`: client, official, datamined, guide, press, community or commercial,
-  the one `data/kb/sources.json` gives its `source_url` (a domain's type, or a
+  the one `sources.json` gives its `source_url` (a domain's type, or a
   `paths` rule for part of it: Wowhead's news is press, its item, spell, NPC and
   quest pages datamined, its guides guide). The KB jobs write it from the URL,
   never from the model, and a record whose type differs is refused;
@@ -173,7 +229,7 @@ model's, checked by code) and links the page it came from, so the author
 gets the credit and you can check the claim.
 
 A Blizzard forum citation counts as official when Discourse marks the
-cited post as staff. `data/kb/forum-staff.json` holds the verified post
+cited post as staff. `forum-staff.json` holds the verified post
 numbers for each host and topic. The refresh records those numbers from
 the public post JSON and cites the numbered reply. Before merging an addition, the publishing job
 looks up that numbered reply on Blizzard again and checks its staff flag, topic and post number.
@@ -255,19 +311,34 @@ red_kinds`; 2026-12-06: one ForeverDB.net download that didn't match its
 manifest turned the run red although #548 landed). The issue closes itself on
 the run that finds main matching upstream again.
 
+**The hand-over is one KB file per run.** The KB isn't in git: every tool
+reads and writes it through `wowstats.kb.api`. Right before each `git add -A`
+(the workflow's commit steps, `versions.sh` `commit()`), `python -m
+wowstats.kb checkpoint` writes what the run changed in it so far as the run's
+own file, `data/kb-changes/<day>-<mode>-<run id>-<attempt>.jsonl`
+(`KB_CHANGES_NAME`, set by the job). One run never writes another run's
+file, so two runs never conflict in git. The KB's search vectors travel in
+the same file (`vec` lines).
+
 The modes of one run land one after the other, each built on the same main.
-`data/kb/watch.json` is the one file they all move: the second mode's copy is
-made again on main's (`apply.py rebase_state`, value by value) and judged
-there like any other file; it is refused only when both moved one value
-differently. `data/kb-embeddings.bin` is made from the KB text, so it is
-never judged as a change of its own: after the candidate's commits, and again
-after `land.py`'s rebase on a main that moved (where it is never a conflict),
-it is made again on the branch's KB by `tools/kb/embed.py --also` with main's
-vectors kept next to the candidate's, so only a text neither side has is
-embedded (`apply.py DERIVED`; 2026-12-11: every official candidate was refused
-on it once the same run's watch PR, #796, merged). Any other file main changed
-since the build started is still refused (2026-12-06: the official candidate
-was refused on `watch.json` after the watch's #548 merged).
+When main's KB moved since a run was built (its pin or its changes files),
+the run's changes are made again on main's KB (`apply.py rebase_changes`, in
+`apply` and again in `land.py`'s rebase): each document the run changed is
+merged with what main did to it, value by value and row by row, and the
+changes that turn main's KB into that replace the file. Both moving one value
+differently is refused, as `watch.json` was before (2026-12-06: the official
+candidate was refused on it after the watch's #548 merged). Any other file
+main changed since the build started is still refused.
+
+**The weekly export** (mode `export`, no model) folds the changes files. It
+materializes main's KB, hashes it, and looks up the file `kb-publish.yml`
+published for that content (tag `content-<hash16>`). When it is there,
+`python -m wowstats.kb compact` pins it in `data/kb.lock`, removes the changes
+files it holds and writes the readable export (`data/kb-export/`, which
+nothing reads) again; the PR lands through `pack`, `apply` and `land` like
+the others, and `apply.py` checks that the new pin and the changes left give
+main's KB back, and that the export is what that KB exports. Not published
+yet: a notice, no PR.
 
 **Every run starts by reconciling what earlier runs left open**, whatever
 its mode, before its own work (the `reconcile` job, `tools/kb/reconcile.py`,
@@ -365,7 +436,7 @@ fit the $3 cap. Two changes:
 - a call carries only the known statements that share the most rare words
   with its piece (`refresh.py relevant`, 120 at most, a few thousand
   tokens), uncached;
-- a page is read as a diff: `data/kb/coverage.json` `pages` keeps the
+- a page is read as a diff: `coverage.json` `pages` keeps the
   hashes of the lines each official page had when it was last read, and the
   next read sends only the new lines, each under its headings
   (`refresh.py changed_part`). Measured on the hotfixes page's December 11
@@ -401,8 +472,8 @@ Those are marked `## ` in the lines the model and the gates read. The model gets
 record that says it, or `why`: a heading, developers' commentary, a cosmetic fix). A line ends in one of:
 
 - a KB record that quotes it (any fact row, note, balance change or rule, wherever it came from);
-- a `mapped` entry in `data/kb/coverage.json`: the record that states it in other words;
-- a `refused` entry in `data/kb/coverage.json` with its reason (the model's, or the code's when it
+- a `mapped` entry in `coverage.json`: the record that states it in other words;
+- a `refused` entry in `coverage.json` with its reason (the model's, or the code's when it
   refused the proposal).
 
 The official pass marks the posts it read line by line (`web.remember(..., lines=True)`, only once the
@@ -471,7 +542,6 @@ uv run python tools/kb/rebuild.py run --polestar /tmp/polestar --check   # what 
 | quest-places | `data/quest-places.json.gz` | polestar, forever-db, client-build | yes |
 | gear-reference | `data/gear-reference.json` | polestar | yes |
 | kb-reference | `data/kb-reference.json.gz` | polestar, forever-db | yes |
-| kb-embeddings | `data/kb-embeddings.bin` | polestar, forever-db | yes |
 | class-reference | `data/class-reference.json` | polestar, client-build | yes |
 | spell-cooldowns | `data/spell-cooldowns.json` | client-build | yes |
 | spell-costs | `data/spell-costs.json` | client-build | yes |
@@ -625,7 +695,7 @@ Since 2026-12-10 (#758) one kind's refusal never stops the others. In
   whose subject the new data no longer resolves (forever-db 2026.12.1
   removed Attunement to the Core, 7848, and the Classic copies of Lord
   Valthalak's chain) moves whole, with its group, to
-  `data/kb/quarantine.json`. Nothing serves that file. A held row whose
+  `quarantine.json`. Nothing serves that file. A held row whose
   subject resolves again goes back to its lane on the next run. One issue
   ("KB rows held back") lists the held rows for a person to rewrite on the
   replacing subject or drop; the PR text says what the run held or restored.
@@ -716,7 +786,9 @@ build job's log is the attacker's to write, so read it as such.
 ### The gates
 
 `tools/kb/gates.py`, against the main the run started from, on the
-committed branch, in a step that holds no token:
+committed branch, in a step that holds no token. The base is the KB as that
+commit's pin and changes files make it (`python -m wowstats.kb materialize
+--at`), the head is the KB in use:
 
 | Gate | Refuses |
 |---|---|
@@ -725,11 +797,11 @@ committed branch, in a step that holds no token:
 | multi-source | a new or changed list item (a class-meta enchant, consumable or stat order) or build with one source, unless it says `single_source` at low confidence or cites an official Blizzard page (`kbschema.multi_source`; the meta pass marks its one-item list statements so) |
 | labels | a new or changed statement whose label its sources don't back: a source without the page's own words (`quote`, found on the page read in this run), a client-table source without `query` and `result`, a record resting on an official or client page that quotes none of them, a stored `label`, or a stored `agree` that isn't its sources' count (`gates.label_gate`, `kbfacts.label_problems`). The refresh and the meta pass ask the model for that quote and drop a proposal whose quote is not on the page. |
 | instructions | any text in the KB files (and `community.json`) shaped like an instruction to a model: "ignore the previous instructions", "you are now an assistant", "system prompt", a chat role at the start of a line, tool-call markup or JSON (`INSTRUCTION_PATTERNS`, tests in `tests/test_kb_gates.py`). The KB auto-merges and the MCP hands its text to friends' AI clients: a page that carries a prompt injection stops here, not in someone's chat. |
-| sweep | `data/kb/sweep.json` holding anything but a date and, per https URL, a status and a sha256 or null (`sweep.problems`) |
+| sweep | the KB's `sweep.json` holding anything but a date and, per https URL, a status and a sha256 or null (`sweep.problems`) |
 | foreverdb | only when `data/foreverdb/item-sources.json` changed: its notice, schema and licence files (`export.problems`), more than 5% of its items losing every source, a source kind or label dropping out, 10% fewer sources, ForeverDB's picks with a source (`tests/data/foreverdb-picks.json`) 2 points down, and an instruction-shaped name |
 | churn | more than 30 statements (`KB_CHURN_MAX`) leaving what the loader serves in one run, more than 10% of a lane (5 always allowed), or a whole lane: a broken fetch or a bad answer can't wipe a lane |
 | behaviour | a move, a raid prep, a class effect, a coming event or a spec's standing that the golden characters had (`tests/slices/golden.json`) and no longer get, served from the branch through the same path as a player's data (`tests/slices/golden.py`): a change that drops one on purpose updates the snapshot in the same PR (`uv run python -m tests.slices.golden --write`). The 2026-11-23 digest took the Onyxia attunement from every level 60 and passed every other gate. A recommendation that moves with the data is not lost behaviour (`golden.py` `moved`): an upgrade, or a dungeon pick that swapped to another dungeon while the one it left is still in the character's dungeon list (the snapshot's `dungeons` part: every dungeon the dungeons tool ranks for it). The refresh's `bump.py golden` writes those into the snapshot on its own, at most 40, so the gate sees none. A dungeon gone from that list is a dungeon gone from the data and still refuses, as does any other key. ForeverDB.net's 2026-11-25 data moved the bare golden character's pick from Maraudon: Orange to Uldaman and was refused; it is taken now (owner, 2026-11-25). |
-| paths | a file outside `tools/kb/allowed.py`'s list: data files (read as data), and a few pins and docs where only a version line may move (`tools/polestar-tag`, `tools/forever-db-tag`, the Polestar clone lines in three exporters' docstrings and two docs, the version mentions in `THIRD_PARTY.md`), and `data/kb/watch.json`, where only the accepted values (`known`, `taken`, `checked`) may move, never a repository, URL or contract it fetches by. Anything else (a workflow, the server's code, the Recorder's version and checksum in `shipper/`, a `.py` or `.lua` under `tests/data`) is a person's call. `land.py` checks the list again on the PR's head right before it merges. |
+| paths | a file outside `tools/kb/allowed.py`'s list: data files (read as data), and a few pins and docs where only a version line may move (`tools/polestar-tag`, `tools/forever-db-tag`, the Polestar clone lines in three exporters' docstrings and two docs, the version mentions in `THIRD_PARTY.md`), and a new KB changes file (`data/kb-changes/*.jsonl`), checked as data: its size, known ops only, the documents a run may write (the lanes, the digests, `community.json`, `coverage.json`, `sweep.json`, `quarantine.json` and the histories; never `sources.json`, `rules.json` or the professions data), and `watch.json` and `forum-staff.json` judged before and after on a copy of main's KB: in `watch.json` only the accepted values (`known`, `taken`, `checked`) may move, never a repository, URL or contract it fetches by. A run never changes or deletes another run's changes file. Only the export mode may change `data/kb.lock`, delete changes files and write `data/kb-export/`. Anything else (a workflow, the server's code, the Recorder's version and checksum in `shipper/`, a `.py` or `.lua` under `tests/data`) is a person's call. `land.py` checks the list again on the PR's head right before it merges. |
 | tests | not here since 2026-12-01 (`--no-tests`): the PR's own CI runs the same suite in about ten minutes, and `land.py` merges only when every check on the PR is green. Here it took one to two hours per run (the suite in one job, then again after a rebase), during which main moved under the PR: #430 and #455 opened already conflicting and got no CI at all. `gates.py` without `--no-tests` still runs ruff, the whole suite and the fixtures check for a run by hand. |
 
 Then `tools/kb/land.py` pushes the branch (`kb-<mode>`, one per mode),
@@ -802,7 +874,7 @@ a release candidate series is open it releases nothing: the KB rides the
 next candidate or the final. docs/development.md, "Knowledge base releases",
 has the detail.
 
-A watch issue closes itself once `data/kb/watch.json` on main matches what
+A watch issue closes itself once `watch.json` on main matches what
 the watcher sees, or, at the start of any run, once main knows each value in
 its table (`reconcile`). A run that stops early (a failed step) leaves the issue
 with the run's link; the model pass failing alone still lands the other
@@ -913,7 +985,7 @@ client's data has and that statement or the item names. `effects` (what the
 event changes for a class or role) and `blocker`/`next` on a prep step are
 written by hand when the digest is reviewed.
 
-`wowstats/news.py` reads the digests in `data/kb/news.json` (the lifecycle
+`wowstats/news.py` reads the digests in `news.json` (the lifecycle
 keeps 8 weeks there, below): the full view's "This week on Forever" panel and `/api/news`, the
 MCP's `news`, the upcoming events (`class_meta`'s `coming_up`, the card's
 one line within two weeks, `plan_session`'s `coming_up`), and the prep gaps
@@ -925,7 +997,7 @@ come from the weekly pass.
 
 ### The endgame section
 
-`data/kb/endgame.json`, kept by the same model call as the digest. Forever opens endgame in
+`endgame.json`, kept by the same model call as the digest. Forever opens endgame in
 phases while Classic's data lists all of it, so the gear advice treats endgame as shut unless
 this section opens it (`docs/gear-reference.md`, "What never counts").
 
@@ -946,7 +1018,7 @@ news that says so as `source_url`, `date` and `statement`.
 
 ### Rules in force
 
-`data/kb/balance.json`, fed by both passes. On a statement about an official balance change
+`balance.json`, fed by both passes. On a statement about an official balance change
 the model fills `balance`: the mechanic, the modes (pve, pvp), the levels, the old and new
 value as the notes state them, the day it took effect and a one-line effect. Code
 (`tools/kb/balancechange.py`) keeps it only for an official, high-confidence statement, a day
@@ -958,7 +1030,7 @@ its spec or class, else a dungeon or a game system) and takes its quote from the
 page's words the pass checked). The same change read from two pages (a hotfix post and the
 announcement it confirms, or a row written by hand) is one row when its day, class, spec and
 numbers match. A row closes only when the statement of a newer one `supersedes` the statement it
-came from: it gets `valid_until` and moves to `data/kb/balance-history.json`. Nothing else closes
+came from: it gets `valid_until` and moves to `balance-history.json`. Nothing else closes
 a row (the KB-as-facts pilot's inferred closing made 7 of its 10 errors); a new row on the key of an
 open one that names none is refused and listed in the PR body. The gates check both files like the
 lanes: the subject resolves, the attribute is in the vocabulary, the quote is there (15 words at
@@ -975,9 +1047,9 @@ whose quote is still on its page holds with no model call.
 
 ### What players are saying (Community)
 
-The same run writes `data/kb/community.json` (`tools/kb/community.py`): the
+The same run writes `community.json` (`tools/kb/community.py`): the
 week's busiest threads, kept apart from the news as what players are saying,
-never as a fact. It sits outside `data/kb/research`, so no statement, event,
+never as a fact. It sits outside `research`, so no statement, event,
 date or prep step ever comes from it.
 
 | Source | How | Read |
@@ -998,7 +1070,7 @@ them in `community`, or alone with `category=community`.
 
 The PR (`kb-review`) holds that week's statements, folded into their
 lanes by the lifecycle (below), its digest in `news.json`,
-`data/kb/community.json` and `watch.json` moved past what was read, and
+`community.json` and `watch.json` moved past what was read, and
 merges when the gates pass. When the cost cap stops the pass,
 `known` stays before the unread items, so they come back next week; so do
 the items of a refused PR (the next review run reads them again and replaces that PR).
@@ -1103,14 +1175,12 @@ document the KB loads is embedded except the rows that only name a thing
 `kb.UNEMBEDDED_KINDS`), so a new kind of statement is covered as it lands.
 A research lane's facts and notes are indexed one document each (`kb-fact`,
 `kb-note`), ranked with the statements.
-The vectors are computed once per KB rebuild (`tools/kb/embed.py`, the
-`kb-embeddings` export, daily) into `data/kb-embeddings.bin`, about 3 MB,
-keyed by the text embedded (about 9 MB since the lanes became facts): a text already there keeps its vector and only
-new ones are embedded, so the file is the same bytes on any machine. The
-refresh job's model modes (official, review, refresh, sweep: its `run` job)
-write KB text the daily export's inputs don't list, so that job runs the same
-`embed.py` on the pinned model before its commit; a watch run gets it from the
-daily rebuild. A search embeds the query alone (about 2 ms) and fuses BM25's first 50 with the
+The vectors live in the KB, keyed by the text embedded (float16).
+`tools/kb/embed.py` keeps the stored ones, embeds only new texts and writes
+them with `api.put_vectors(keep_only=True)`, so a day where nothing moved
+changes nothing. The watch runs it after the daily exports, and the model
+modes (official, review, refresh, sweep: the `run` job) before their commit,
+on the pinned model; the vectors reach the PR in the run's changes file. A search embeds the query alone (about 2 ms) and fuses BM25's first 50 with the
 50 closest documents by reciprocal rank (k=60); the exact-title row first and
 the kind tier stay as they were. A document edited since the last rebuild,
 a `kind` filter on a name-only kind, or a server without the model
@@ -1122,6 +1192,11 @@ On the gold set of 2026-12-07 (the 43 in-KB facts of
 fact lost; `tests/test_kb_hybrid.py` keeps hybrid at or above BM25.
 After the lanes became fact rows (same day, the gold rows mapped to the rows
 of their statements): BM25 64, hybrid 72 of 88; the exam set (`kb_recall.yaml`) 41 of 43 by BM25.
+On 12 Dec 2026, when the KB moved into its SQLite file: BM25 64, hybrid 70
+of 88, the same answers before and after the move. Tried then and not
+taken: fusing 100 rows instead of 50 and keeping one row per statement in
+the first page gives 74; the pilot's 77 was on prose statements, before the
+lanes became rows.
 
 ### What the MCP sends
 
@@ -1157,7 +1232,7 @@ friend's AI client.
 ```bash
 uv run python tools/kb/watch.py                 # what changed, no issue
 uv run python tools/kb/refresh.py --dry-run hotfixes   # the prompt, no model
-uv run python tools/kb/sweep.py --pause 1       # writes data/kb/sweep.json
+uv run python tools/kb/sweep.py --pause 1       # writes the KB's sweep.json
 uv run python tools/kb/meta.py collect --items /tmp/meta.json            # what's new, no model
 uv run python tools/kb/meta.py propose --items /tmp/meta.json --dry-run  # the first prompt
 uv run python tools/kb/community.py --dry-run    # the forum threads and searches, no model
@@ -1165,7 +1240,14 @@ uv run python tools/kb/lifecycle.py --dry-run --no-fetch                  # what
 uv run python tools/kb/vet.py --dropped /tmp/dropped.md         # drop a pass's failing records before the fold (KB_SOURCES)
 uv run python tools/kb/gates.py --base origin/main --no-tests   # the KB gates on your tree (add the suite: drop --no-tests)
 uv run python tools/kb/bump.py addons                            # would the new addon releases pass? (gh auth)
+uv run python -m wowstats.kb checkpoint          # what you changed in the KB, as data/kb-changes/$KB_CHANGES_NAME.jsonl
+uv run python -m wowstats.kb materialize --force # back to the committed KB (the pin and the changes files)
 ```
+
+The tools write the KB file `wowstats.kb.api` points at (`KB_DB`, else
+`wowstats/kb/kb.sqlite`, built from `data/kb.lock` and `data/kb-changes/`).
+Nothing reaches git until `checkpoint` writes the changes file; set
+`KB_CHANGES_NAME` first (the job uses `<day>-<mode>-<run id>-<attempt>`).
 
 ## Running the refresh job in your own repository (optional)
 

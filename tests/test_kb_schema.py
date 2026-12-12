@@ -6,39 +6,43 @@ with another shape)."""
 
 from __future__ import annotations
 
-import json
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pytest
 
 from wowstats import kbrows
 from wowstats.analysis import kb, kbschema
+from wowstats.kb import api
 
-DATA = Path(__file__).resolve().parent.parent / "data" / "kb"
-RESEARCH = sorted((DATA / "research").glob("*.json"))
+# The research lanes, by name (research/<lane>.json in the KB, one level).
+RESEARCH = sorted(n.removeprefix("research/").removesuffix(".json") for n in api.names("research/")
+                  if n.count("/") == 1 and n.endswith(".json"))
+
+
+def lane(name: str) -> dict:
+    return api.document(f"research/{name}.json")
 
 
 @pytest.fixture(scope="module")
 def allow():
-    return kbschema.load_allow(DATA / "sources.json")
+    return kbschema.load_allow()
 
 
 def test_allow_list_is_well_formed(allow):
-    types = set(json.loads((DATA / "sources.json").read_text())["types"])
+    types = set(api.document("sources.json")["types"])
     assert allow and all(v["type"] in types and v["max_confidence"] in kbschema.CONFIDENCE for v in allow.values())
     assert all(d == d.lower() and "/" not in d for d in allow)
 
 
 def test_rules_json_is_fully_sourced(allow):
-    doc = json.loads((DATA / "rules.json").read_text())
+    doc = api.document("rules.json")
     assert kbschema.check_file(doc, allow, strict_type=False) == []
 
 
-@pytest.mark.parametrize("path", RESEARCH, ids=lambda p: p.stem)
-def test_research_lane_is_fully_sourced(path, allow):
-    doc = json.loads(path.read_text())
-    assert doc["schema"] == 3 and doc["lane"] == path.stem and doc["last_verified"]
+@pytest.mark.parametrize("name", RESEARCH)
+def test_research_lane_is_fully_sourced(name, allow):
+    doc = lane(name)
+    assert doc["schema"] == 3 and doc["lane"] == name and doc["last_verified"]
     assert doc["facts"] or doc["notes"], "a lane with no row was converted wrong"
     assert "statements" not in doc, "a research lane holds fact rows and notes since 2026-12-07"
     assert kbschema.check_file(doc, allow) == []
@@ -47,14 +51,14 @@ def test_research_lane_is_fully_sourced(path, allow):
 
 
 def test_the_six_lanes_are_there():
-    assert {p.stem for p in RESEARCH} >= {"dungeons", "economy-professions", "game-rules", "levelling", "pvp",
+    assert set(RESEARCH) >= {"dungeons", "economy-professions", "game-rules", "levelling", "pvp",
                                           "raids-endgame"}
 
 
 def test_code_rules_never_share_a_name_with_a_lane():
-    mine = set(json.loads((DATA / "rules.json").read_text())["rules"])
-    for p in RESEARCH:
-        assert not mine & set(json.loads(p.read_text())["rules"]), p.stem
+    mine = set(api.document("rules.json")["rules"])
+    for name in RESEARCH:
+        assert not mine & set(lane(name)["rules"]), name
 
 
 def test_the_loader_refuses_nothing_shipped():
@@ -63,7 +67,7 @@ def test_the_loader_refuses_nothing_shipped():
     # A superseded or expired statement is left out by design until the weekly
     # job removes it (2026-11-20: a refresh's 6 `supersedes` failed this count
     # and the run died before its PR, #105).
-    docs = [json.loads(p.read_text()) for p in RESEARCH]
+    docs = [lane(name) for name in RESEARCH]
     today = datetime.now(UTC).date()
     for kind, key in (("kb-fact", "facts"), ("kb-note", "notes")):
         rows = [r for d in docs for r in d[key] if not kbschema.expired(d["groups"].get(r["statement"]) or {}, today)]
@@ -73,12 +77,12 @@ def test_the_loader_refuses_nothing_shipped():
 
 def test_lists_and_builds_have_two_sources_or_say_single_source(allow):
     bad = []
-    for p in RESEARCH:
-        doc = json.loads(p.read_text())
+    for name in RESEARCH:
+        doc = lane(name)
         paths = doc.get("paths") or {}
         for key, recs in (("statements", kbrows.statements(doc)), ("builds", doc.get("builds") or []),
                           ("paths", list(paths.values()) if isinstance(paths, dict) else paths)):
-            bad += [f"{p.stem}: {r.get('id') or r.get('spec')}: {why}" for r in recs
+            bad += [f"{name}: {r.get('id') or r.get('spec')}: {why}" for r in recs
                     if kbschema.is_list_or_build(r, key) and (why := kbschema.multi_source(r, allow))]
     assert bad == []
 
@@ -191,9 +195,9 @@ def test_a_relay_and_what_it_relays_are_one_origin(allow):
 def test_the_raid_tier_statements_left_with_their_only_source():
     # The JudgeHype seeding pass (2026-11-20) read Wowhead's lists alone, JudgeHype's French copy beside them.
     # No Wowhead data (#596): the conversion to fact rows (2026-12-07) retired them, each with why.
-    doc = json.loads((DATA / "research" / "class-meta.json").read_text())
+    doc = lane("class-meta")
     assert not [g for g in doc["groups"] if g.endswith(":raid-tier")]
-    gone = json.loads((DATA / "research-history.json").read_text())["retired"]
+    gone = api.document("research-history.json")["retired"]
     tiers = [r for r in gone if r["statement"].endswith(":raid-tier")]
     assert len(tiers) == 9 and all("#596" in r["why"] for r in tiers)
 
@@ -253,7 +257,7 @@ def test_a_source_type_its_url_doesnt_give_is_refused(allow):
 def test_every_path_rule_is_well_formed(allow):
     import re
 
-    types = set(json.loads((DATA / "sources.json").read_text())["types"])
+    types = set(api.document("sources.json")["types"])
     for d, v in allow.items():
         for p in v.get("paths") or []:
             assert p["type"] in types and re.compile(p["match"]), d

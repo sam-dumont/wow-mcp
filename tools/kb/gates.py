@@ -33,7 +33,7 @@ started from) and checks:
   assistants, so model-written text that merges on its own is a stored
   prompt-injection path (security review 2026-11-20, finding 7); the MCP also
   labels it as data (wowstats.mcp.tools KB_TEXT_TOOLS);
-- sweep: data/kb/sweep.json holds only what tools/kb/sweep.py writes, a
+- sweep: the KB's sweep.json holds only what tools/kb/sweep.py writes, a
   status and a hash per URL (sweep.problems);
 - no byte or count cap on a file's size (#493): the caps were one day's size
   plus a margin, with no reader's limit behind them;
@@ -92,16 +92,19 @@ import sweep  # noqa: E402, I001
 import web  # noqa: E402
 
 from wowstats.analysis import kbfacts, kbschema, verbatim  # noqa: E402
+from wowstats.kb import api  # noqa: E402
 from wowstats.text import invisible  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-KB = ROOT / "data" / "kb"
 CHURN_MAX = int(os.environ.get("KB_CHURN_MAX") or 30)
 CHURN_SHARE = 0.10
 CHURN_FLOOR = 5  # a small lane may always lose this many
 TEXT_KEYS = ("statements", "contradictions", "builds", "records", "facts", "notes")
 FDB = "data/foreverdb/item-sources.json"
-QUARANTINE = "data/kb/quarantine.json"
+QUARANTINE = "quarantine.json"
+# The KB documents the gates read beside the research lanes.
+DOCS = ("rules.json", "news.json", "endgame.json", "balance.json", "balance-history.json", "research-history.json",
+        QUARANTINE)
 FDB_PICKS = ROOT / "tests" / "data" / "foreverdb-picks.json"
 FDB_LOST_SHARE = 0.05
 FDB_SOURCES_DROP = 0.10
@@ -114,32 +117,29 @@ def git_show(base: str, rel: str) -> str | None:
 
 
 def base_files(base: str) -> dict[str, dict]:
-    """{data/kb relative path: parsed JSON} of the research files, rules.json and news.json at `base`."""
-    r = subprocess.run(["git", "-C", str(ROOT), "ls-tree", "-r", "--name-only", base, "data/kb"],
-                       capture_output=True, text=True, check=True)
-    out = {}
-    for rel in r.stdout.split():
-        if rel.endswith(".json") and (rel.startswith("data/kb/research/") or rel in ("data/kb/rules.json",
-                                                                                   "data/kb/news.json",
-                                                                                   "data/kb/endgame.json",
-                                                                                   "data/kb/balance.json",
-                                                                                   "data/kb/balance-history.json",
-                                                                                   "data/kb/research-history.json",
-                                                                                   QUARANTINE)):
-            text = git_show(base, rel)
-            if text is not None:
-                out[rel[len("data/kb/"):]] = json.loads(text)
+    """{KB document: its JSON} of the research lanes, rules.json, news.json... as the KB was at the git ref `base`
+    (its data/kb.lock and data/kb-changes/, wowstats.kb.publish.materialize_at)."""
+    with web.kb_at(base):
+        return head_files()
+
+
+def head_files() -> dict[str, dict]:
+    """{KB document: its JSON} of the research lanes and DOCS, from the KB in use (wowstats.kb.api)."""
+    out = {name: api.document(name) for name in api.names("research/")
+           if name.endswith(".json") and name.count("/") == 1}
+    for name in DOCS:
+        doc = api.document(name)
+        if doc is not None:
+            out[name] = doc
     return out
 
 
-def head_files(kb_dir: Path = KB) -> dict[str, dict]:
-    out = {f"research/{p.name}": json.loads(p.read_text(encoding="utf-8"))
-           for p in sorted((kb_dir / "research").glob("*.json"))}
-    for name in ("rules.json", "news.json", "endgame.json", "balance.json", "balance-history.json",
-                 "research-history.json", "quarantine.json"):
-        if (kb_dir / name).exists():
-            out[name] = json.loads((kb_dir / name).read_text(encoding="utf-8"))
-    return out
+def repo_kb() -> bool:
+    """Whether the KB in use is the repository's own (the gates on a test's KB skip what reads the work tree:
+    the paths, ForeverDB, the golden characters)."""
+    p = api.path()
+    own = [api.default_path(), *([Path(e)] if (e := (os.environ.get("KB_DB") or "").strip()) else [])]
+    return p is not None and any(p.resolve() == o.resolve() for o in own)
 
 
 def records(files: dict[str, dict]):
@@ -161,7 +161,7 @@ def records(files: dict[str, dict]):
         for r in (paths.values() if isinstance(paths, dict) else paths or []):
             if isinstance(r, dict):
                 yield name, "paths", r
-        # The meta's endgame section: data/kb/endgame.json's entries, a pass's `endgame` changes.
+        # The meta's endgame section: the KB's endgame.json's entries, a pass's `endgame` changes.
         ends = doc.get("entries")
         for r in [*(ends.values() if isinstance(ends, dict) else []),
                   *(doc.get("endgame") if isinstance(doc.get("endgame"), list) else [])]:
@@ -188,7 +188,7 @@ def schema_gate(files: dict[str, dict], allow: dict) -> list[str]:
 
 
 def quarantine_gate(base: dict[str, dict], head: dict[str, dict]) -> tuple[list[str], int]:
-    """data/kb/quarantine.json (tools/kb/quarantine.py): a held row was on base as it is (moved there, never
+    """the KB's quarantine.json (tools/kb/quarantine.py): a held row was on base as it is (moved there, never
     written there: it goes back to its lane unchecked once it resolves), and its subject still doesn't resolve
     (else it belongs back in its lane). (refusals, rows held)."""
     import quarantine  # tools/kb, beside this file
@@ -303,14 +303,10 @@ def instructions_gate(head: dict[str, dict]) -> list[str]:
     return out
 
 
-def sweep_gate(kb_dir: Path = KB) -> list[str]:
-    p = kb_dir / "sweep.json"
-    if not p.exists():
+def sweep_gate() -> list[str]:
+    doc = api.document("sweep.json")
+    if doc is None:
         return []
-    try:
-        doc = json.loads(p.read_text(encoding="utf-8"))
-    except ValueError as e:
-        return [f"sweep: `sweep.json`: {e}"]
     return [f"sweep: `sweep.json`: {e}" for e in sweep.problems(doc)[:20]]
 
 
@@ -405,7 +401,7 @@ def schema_of(doc: dict, key: str, r: dict, allow: dict, strict_type: bool = Tru
                 **({} if doc.get("closed") else {"groups": {gid: groups[gid]} if gid in groups else {}})}
     elif key == "builds":
         mini = {"builds": [r]}
-    elif key == "records":  # data/kb/balance.json, the rules in force (balance-history.json: closed rows)
+    elif key == "records":  # the KB's balance.json, the rules in force (balance-history.json: closed rows)
         mini = {"records": [r], **({"closed": True} if doc.get("closed") else {})}
     elif key == "digest":
         mini = {"digest": {"items": [r]}}
@@ -615,11 +611,11 @@ def foreverdb_gate(base_ref: str, root: Path = ROOT) -> tuple[list[str], dict]:
     return out, counts
 
 
-def coverage_gate(line_reads: dict[str, str], kb_dir: Path = KB) -> tuple[list[str], dict]:
+def coverage_gate(line_reads: dict[str, str]) -> tuple[list[str], dict]:
     """Every line of every official post the official pass read line by line in this run (web.line_reads: its
     own reads, never a cited page another pass re-read) maps to a row, a mapping or a reasoned refusal
     (tools/kb/coverage.py); the table for the PR."""
-    return coverage.check(line_reads, kb_dir)
+    return coverage.check(line_reads)
 
 
 def suite_env() -> dict[str, str]:
@@ -655,13 +651,14 @@ def test_gate() -> list[str]:
     return out
 
 
-def run(base_ref: str, sources_path: str | None, tests: bool, kb_dir: Path = KB, behaviour: bool = True) -> dict:
+def run(base_ref: str, sources_path: str | None, tests: bool, behaviour: bool = True) -> dict:
     today = datetime.now(UTC).date()
-    allow = kbschema.load_allow(kb_dir / "sources.json")
-    base, head = base_files(base_ref), head_files(kb_dir)
+    repo = repo_kb()
+    allow = kbschema.load_allow()
+    base, head = base_files(base_ref), head_files()
     sources = web.remembered(sources_path)
     # First, so it heads the list: a file outside tools/kb/allowed.py is a person's call whatever else passes.
-    refused = allowed.problems(base_ref) if kb_dir == KB else []
+    refused = allowed.problems(base_ref) if repo else []
     refused += schema_gate(head, allow)
     held, n_held = quarantine_gate(base, head)
     refused += held
@@ -670,20 +667,19 @@ def run(base_ref: str, sources_path: str | None, tests: bool, kb_dir: Path = KB,
     refused += multi_source_gate(base, head, allow)
     refused += label_gate(base, head, allow, sources)
     # community.json too: the meta pass writes its one-line summaries.
-    community = {"community.json": json.loads((kb_dir / "community.json").read_text(encoding="utf-8"))} \
-        if (kb_dir / "community.json").exists() else {}
+    community = {"community.json": doc} if (doc := api.document("community.json")) is not None else {}
     refused += instructions_gate({**head, **community})
-    cov, table = coverage_gate(web.line_reads(sources_path), kb_dir)
+    cov, table = coverage_gate(web.line_reads(sources_path))
     refused += cov
     # Every post's mappings, read in this run or not: a record the run closed or removed leaves none behind.
-    refused += coverage.dangling(coverage.load(kb_dir / "coverage.json"), coverage.kb_ids(kb_dir))
-    refused += sweep_gate(kb_dir)
-    fdb, fdb_counts = foreverdb_gate(base_ref) if kb_dir == KB else ([], {})
+    refused += coverage.dangling(coverage.load(), coverage.kb_ids())
+    refused += sweep_gate()
+    fdb, fdb_counts = foreverdb_gate(base_ref) if repo else ([], {})
     refused += fdb
     ch, removed = churn_gate(base, head, today)
     refused += ch
     # The golden characters read the repository's own KB: only when that is the one checked.
-    beh, seen = behaviour_gate(base_ref) if behaviour and kb_dir == KB else ([], {})
+    beh, seen = behaviour_gate(base_ref) if behaviour and repo else ([], {})
     refused += beh
     if tests:
         refused += test_gate()
@@ -693,7 +689,7 @@ def run(base_ref: str, sources_path: str | None, tests: bool, kb_dir: Path = KB,
             "coverage": table}
 
 
-def kind_run(base_ref: str, kb_dir: Path = KB) -> dict:
+def kind_run(base_ref: str) -> dict:
     """The data gates on one kind of the watch's versions lane (tools/kb/versions.sh), before its commit:
     the work tree against `base_ref`, the commit the kind starts from. The paths, the schema (after
     tools/kb/quarantine.py held what stopped resolving), the held rows, instruction-shaped text, ForeverDB's
@@ -701,13 +697,14 @@ def kind_run(base_ref: str, kb_dir: Path = KB) -> dict:
     rest of the update lands: one upstream release whose data a gate refuses never stops the others (#758,
     2026-12-10). No model text is written in this lane: the licence, label and coverage gates are the PR's."""
     today = datetime.now(UTC).date()
-    allow = kbschema.load_allow(kb_dir / "sources.json")
-    base, head = base_files(base_ref), head_files(kb_dir)
-    refused = allowed.problems(base_ref) if kb_dir == KB else []
+    repo = repo_kb()
+    allow = kbschema.load_allow()
+    base, head = base_files(base_ref), head_files()
+    refused = allowed.problems(base_ref) if repo else []
     refused += schema_gate(head, allow)
     refused += quarantine_gate(base, head)[0]
     refused += instructions_gate(head)
-    fdb, fdb_counts = foreverdb_gate(base_ref) if kb_dir == KB else ([], {})
+    fdb, fdb_counts = foreverdb_gate(base_ref) if repo else ([], {})
     refused += fdb
     ch, removed = churn_gate(base, head, today)
     refused += ch

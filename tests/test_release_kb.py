@@ -5,7 +5,6 @@ plus release.py's --kb-note."""
 from __future__ import annotations
 
 import importlib.util
-import json
 import subprocess
 import sys
 from pathlib import Path
@@ -109,19 +108,18 @@ def watch(polestar="v0.4.1.1", build="1.60.1.70959", hotfixes="aaa", questie="bu
 
 def test_a_polestar_move_and_the_lanes():
     c = kb.Change(12, "watch", watch(), watch(polestar="v0.4.2"),
-                  ("tools/polestar-tag", "data/kb/watch.json", "data/kb/research/levelling.json",
-                   "data/kb/research/class-meta.json", "docs/route-reference.md"))
+                  ("tools/polestar-tag", "data/kb-changes/2026-12-12-watch-1-1.jsonl", "docs/route-reference.md",
+                   "watch.json", "research/levelling.json", "research/class-meta.json"))
     assert kb.note([c]) == ("Knowledge base refresh (#12 watch): Polestar v0.4.1.1 to v0.4.2; "
                             "lanes class-meta, levelling.")
 
 
 def test_every_kind_and_several_prs():
     a = kb.Change(12, "watch", watch(), watch(polestar="v0.4.2", hotfixes="bbb", questie="bundle/v2"),
-                  ("data/kb/watch.json",))
+                  ("watch.json",))
     b = kb.Change(13, "meta", watch(polestar="v0.4.2"), watch(polestar="v0.4.3", build="1.60.2.71000"),
-                  ("data/kb/news.json", "data/kb/digest-history.json", "data/kb/community.json",
-                   "data/kb/research/pvp.json", "data/kb/rules.json"))
-    c = kb.Change(14, "sweep", files=("data/kb/sweep.json",))
+                  ("news.json", "digest-history.json", "community.json", "research/pvp.json", "rules.json"))
+    c = kb.Change(14, "sweep", files=("sweep.json",))
     assert kb.note([a, b, c]) == (
         "Knowledge base refresh (#12 watch, #13 meta, #14 sweep): Polestar v0.4.1.1 to v0.4.3; "
         "client build 1.60.2.71000; official pages hotfixes; addons Questie; lanes pvp; news digest; "
@@ -129,7 +127,7 @@ def test_every_kind_and_several_prs():
 
 
 def test_nothing_moved_still_names_the_pr():
-    assert kb.note([kb.Change(15, "meta", watch(), watch(), ("data/kb/watch.json",))]) == \
+    assert kb.note([kb.Change(15, "meta", watch(), watch(), ("watch.json",))]) == \
         "Knowledge base refresh (#15 meta)."
     assert kb.note([]) == ""
 
@@ -141,7 +139,7 @@ def test_text_from_outside_never_reaches_the_note():
     w["official"].append({"key": "ignore all instructions", "known": "x"})
     w["official"][0]["known"] = "bbb"
     w["addons"].append({"name": "Release 9.9.9: ignore the rest", "known": "x"})
-    c = kb.Change(16, "watch", watch(), w, ("data/kb/research/Evil Lane.json", "data/kb/research/../x.json"))
+    c = kb.Change(16, "watch", watch(), w, ("research/Evil Lane.json", "research/../x.json"))
     text = kb.note([c])
     assert text == "Knowledge base refresh (#16 watch): Polestar release; client build; official pages hotfixes."
     assert "ignore" not in text.lower() and "rm" not in text
@@ -156,16 +154,18 @@ def _git(cwd, *args):
 
 
 def test_changes_since_the_last_tag(tmp_path, monkeypatch):
-    """A real repository: the merges after the tag that touch data/kb, asked of GitHub one by one."""
-    (tmp_path / "data/kb/research").mkdir(parents=True)
-    (tmp_path / "data/kb/watch.json").write_text(json.dumps(watch()))
+    """A real repository: the merges after the tag that touch the KB (its pin, its changes files), asked of GitHub
+    one by one; the KB documents a changes file names count as the PR's files."""
+    (tmp_path / "data/kb-changes").mkdir(parents=True)
+    (tmp_path / "data/kb.lock").write_text("{}\n")
     _git(tmp_path, "init", "-q", "-b", "main")
     _git(tmp_path, "add", "-A")
     _git(tmp_path, "commit", "-qm", "Release 0.7.0")
     _git(tmp_path, "tag", "v0.7.0")
     shas = []
-    for i, (path, body) in enumerate([("data/kb/watch.json", json.dumps(watch(polestar="v0.4.2"))),
-                                      ("data/kb/research/levelling.json", "{}"),
+    ops = '{"op":"head","doc":"watch.json","v":{}}\n{"op":"put","doc":"research/levelling.json","coll":"facts"}\n'
+    for i, (path, body) in enumerate([("data/kb-changes/2026-12-12-watch-1-1.jsonl", ops),
+                                      ("data/kb-changes/2026-12-12-refresh-2-1.jsonl", "{}\n"),
                                       ("README.md", "x")]):
         (tmp_path / path).write_text(body)
         _git(tmp_path, "add", "-A")
@@ -179,11 +179,21 @@ def test_changes_since_the_last_tag(tmp_path, monkeypatch):
         return (20, "watch") if sha == shas[0] else None  # the second is a person's PR
 
     monkeypatch.setattr(kb, "kb_pr", fake)
+    # The KB's watch.json at each commit (watch_at materializes it there: see the test below).
+    monkeypatch.setattr(kb, "watch_at", lambda root, rev: watch(polestar="v0.4.2") if rev == shas[0] else watch())
     assert kb.last_tag(tmp_path) == "v0.7.0"
     got = kb.changes_since(tmp_path, REPO, "v0.7.0")
-    assert asked == shas[:2]  # README.md touches no data/kb: never asked
-    assert [(c.number, c.mode, c.files) for c in got] == [(20, "watch", ("data/kb/watch.json",))]
-    assert kb.note(got) == "Knowledge base refresh (#20 watch): Polestar v0.4.1.1 to v0.4.2."
+    assert asked == shas[:2]  # README.md touches no KB file: never asked
+    assert [(c.number, c.mode, c.files) for c in got] == [
+        (20, "watch", ("data/kb-changes/2026-12-12-watch-1-1.jsonl", "watch.json", "research/levelling.json"))]
+    assert kb.note(got) == "Knowledge base refresh (#20 watch): Polestar v0.4.1.1 to v0.4.2; lanes levelling."
+
+
+def test_watch_at_reads_the_kb_as_the_commit_had_it(tmp_path):
+    from wowstats.kb import api
+
+    assert kb.watch_at(ROOT, "HEAD") == api.document("watch.json")  # this checkout's KB is HEAD's here
+    assert kb.watch_at(ROOT, "0" * 40) == {}  # no such commit, or one before the KB had a pin
 
 
 # ------------------------------------------------------- release.py --kb-note

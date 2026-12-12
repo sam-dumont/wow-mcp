@@ -13,7 +13,7 @@ from the repository at both tags (GitHub's API through `gh`):
 
 - the SavedVariables lines of the addon's .toc (a renamed or dropped saved
   table breaks the import);
-- for an addon with a `contract` in data/kb/watch.json, the source lines the
+- for an addon with a `contract` in the KB's watch.json, the source lines the
   shipper relies on (Questie: `Questie.db.char.complete = `);
 - for Polestar, every LICENSE, NOTICE and COPYING file, and the Codex's
   notice (`Polestar_Codex/LICENSE-DATA.txt`), which ships only in the
@@ -570,12 +570,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--new", default="", help="regen: the Polestar tag after it")
     ap.add_argument("--as", dest="as_kind", default="polestar", help="regen: the kind a refusal is filed under")
     ap.add_argument("--why", help="append a refusal here ({kind: reason})")
-    ap.add_argument("--state", default=str(watch.STATE))
+    ap.add_argument("--state", help="a watch.json file instead of the KB's")
     ap.add_argument("--handoff", help="addons, foreverdb: write what was checked and taken, for watch.py --accept")
     ap.add_argument("--summary", help="foreverdb: write what moved here; polestar, forever-db: append the licence "
                     "changes that land (Markdown, for the PR)")
     a = ap.parse_args(argv)
-    state = json.loads(Path(a.state).read_text(encoding="utf-8"))
+    state = watch.load_state(a.state)
     if a.kind == "foreverdb":
         return foreverdb(a.why, a.handoff, a.summary, state["foreverdb"]["known"])
     if a.kind == "forever-db":

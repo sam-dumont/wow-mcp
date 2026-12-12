@@ -27,7 +27,9 @@ import re
 import threading
 from pathlib import Path
 
+from . import kbcache
 from .ahsource import price_text
+from .kb import api
 from .links import wowhead_url
 
 _HERE = Path(__file__).resolve().parent
@@ -62,6 +64,9 @@ def _data_file(name: str) -> Path | None:
         if p.exists():
             return p
     return None
+
+
+kbcache.register(_cache.clear)
 
 
 def _load(key: str, name: str) -> dict:
@@ -118,7 +123,8 @@ def lane() -> dict:
     with _lock:
         view = _cache.get("lane_view")
     if view is None:
-        view = kbrows.with_statements(_load("lane", "kb/research/classes.json"))
+        doc = api.document("research/classes.json")
+        view = kbrows.with_statements(doc if isinstance(doc, dict) else {})
         with _lock:
             _cache["lane_view"] = view
     return view
@@ -587,15 +593,12 @@ def guide(cls, level: int, race=None, faction=None, tal: dict | None = None, boo
 
 def _levelling(c: str) -> list[dict]:
     """The levelling lane's per-class documents (KB-C-<CLS>), for kb_get."""
-    p = _data_file("kb/research/levelling.json")
-    if not p:
-        return []
-    try:
-        from . import kbrows
+    from . import kbrows
 
-        st = kbrows.with_statements(json.loads(p.read_text(encoding="utf-8"))).get("statements") or []
-    except (OSError, ValueError):
+    doc = api.document("research/levelling.json")
+    if not isinstance(doc, dict):
         return []
+    st = kbrows.with_statements(doc).get("statements") or []
     code = {"WARRIOR": "WAR", "PALADIN": "PAL", "HUNTER": "HUN", "ROGUE": "ROG", "PRIEST": "PRI", "SHAMAN": "SHA",
             "MAGE": "MAG", "WARLOCK": "WLK", "DRUID": "DRU"}[c]
     return [s for s in st if re.match(rf"KB-C-{code}(-CF)?$", s.get("doc") or "")]

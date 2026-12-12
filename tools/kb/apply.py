@@ -28,9 +28,16 @@ candidate, with one reason per problem, when:
 - the manifest is malformed, names a base that is not a commit of main, a
   kind that is not a plain word, or a path that tools/kb/allowed.py (main's
   copy) doesn't list; a member the manifest doesn't name;
-- a pinned file (a tag file, a clone line, THIRD_PARTY.md, watch.json)
-  changes beyond its version or its accepted values (allowed.line_problems,
-  json_problems); a .json file that isn't JSON, a .gz that isn't gzip;
+- a pinned file (a tag file, a clone line, THIRD_PARTY.md) changes beyond
+  its version (allowed.line_problems); a .json file that isn't JSON, a .gz
+  that isn't gzip;
+- the run's KB changes file (data/kb-changes/<day>-<mode>-<run id>.jsonl)
+  isn't a new file of changeset ops on the KB documents the job may change,
+  or watch.json or forum-staff.json move beyond their rules, judged on the
+  documents before and after the changes applied to main's KB
+  (allowed.changes_problems); in the weekly `export` mode, the new pin and
+  the remaining changes don't give main's KB back, or the readable export
+  isn't what main's KB exports (export_problems);
 - the shrink guard (tools/shrink_guard.py, against main's committed file)
   finds a table emptied or more than a fifth shorter;
 - a Polestar or forever-db tag moves and that release's licence or notice
@@ -40,6 +47,10 @@ candidate, with one reason per problem, when:
 
 The checkout never leaves main's head: the base the manifest names is data
 only (a file main changed since then is refused, the next run rebuilds it).
+A KB change is rows, not a file: when main's KB moved since the build
+started, the run's changes are made again on main's (rebase_changes: a
+document both changed is merged value by value, merge3; one value both moved
+differently is refused).
 Otherwise it makes the branch on main's head, one commit per manifest
 commit, writing only those files, as plain files (mode 644), and checks the
 result once more with allowed.problems. Every text it hands on to GitHub
@@ -49,12 +60,13 @@ and `stopped.json` says why; tools/kb/land.py --stopped turns it into the
 one stop issue. So does any exception in the checks themselves. Outputs (GITHUB_OUTPUT): base, title, kinds, committed,
 stopped.
 
-Stdlib, plus main's own tools for the licence checks.
+Stdlib, plus main's own tools for the licence checks and the KB's api (wowstats.kb.api).
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import gzip
 import importlib.util
 import io
@@ -89,7 +101,7 @@ MENTION = re.compile(r"@(?=[A-Za-z0-9_-])")
 NAME = re.compile(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")
 KIND = re.compile(r"[a-z][a-z-]{0,30}")
 SHA = re.compile(r"[0-9a-f]{40}")
-MODES = ("watch", "official", "review", "refresh", "sweep")
+MODES = ("watch", "official", "review", "refresh", "sweep", "export")
 TEXT = re.compile(r"[^\w .,:;()'/#+=-]")  # a subject or a title: no markup, no backticks, no newlines
 ISSUE_KINDS = ("sweep", "budget")  # the issues a build job may keep (web.keep_issue, KB_ISSUES_OUT)
 LABEL = "kb-watch"
@@ -226,11 +238,16 @@ def manifest(blobs: dict[str, bytes], mode: str, main: str) -> dict:
             raise Refused(f"commit {i} of the manifest is malformed")
         for p in c["files"] + c["deleted"]:
             p = safe_path(p)
-            if not allowed.may_change(p):
+            if not allowed.may_change(p, mode):
                 raise Refused(f"`{allowed.SAFE.sub('', p)}`: not on the list the job may merge alone "
                               "(tools/kb/allowed.py)")
+            if mode == allowed.EXPORT_MODE and not allowed.is_export(p) and not (allowed.is_changes(p)
+                                                                                 and p in c["deleted"]):
+                raise Refused(f"`{p}`: the export only moves the KB's pin, folds its changes files and "
+                              "rewrites the readable export")
         for p in c["deleted"]:
-            if not allowed.is_data(p):
+            if not (allowed.is_data(p) or (mode == allowed.EXPORT_MODE and (allowed.is_changes(p)
+                                                                             or allowed.is_export(p)))):
                 raise Refused(f"`{p}`: only a data file may be deleted")
         for p in c["files"]:
             if f"blobs/{i}/{p}" not in blobs:
@@ -244,13 +261,21 @@ def manifest(blobs: dict[str, bytes], mode: str, main: str) -> dict:
 
 def content_problems(path: str, old: bytes | None, new: bytes) -> list[str]:
     """What's wrong with one file's new bytes, against main's code's rules."""
-    if path in allowed.JSON_RULES or path in allowed.LINES or path in allowed.VERSION_LINES:
+    if allowed.is_changes(path):
+        try:
+            text_ = new.decode("utf-8")
+        except UnicodeDecodeError:
+            return [f"`{path}` isn't UTF-8 text"]
+        if old is not None:
+            return [f"`{path}`: a run never changes another run's KB changes file"]
+        # Judged on main's KB, the one in use in this checkout (wowstats.kb.api).
+        return allowed.changes_problems(path, text_)
+    if path in allowed.LINES or path in allowed.VERSION_LINES:
         try:
             a, b = (x.decode("utf-8") if x is not None else None for x in (old, new))
         except UnicodeDecodeError:
             return [f"`{path}` isn't UTF-8 text"]
-        rule = allowed.JSON_RULES.get(path, allowed.line_problems)
-        return rule(path, a, b)
+        return allowed.line_problems(path, a, b)
     if path.endswith(".gz"):
         try:
             with gzip.GzipFile(fileobj=io.BytesIO(new)) as z:
@@ -307,7 +332,9 @@ def licence_problems(base: str, final: dict[str, bytes]) -> list[str]:
 
     if POLESTAR_TAG in final:
         old, new = tag(POLESTAR_TAG, _show(base, POLESTAR_TAG)), tag(POLESTAR_TAG, final[POLESTAR_TAG])
-        repo = json.loads(_show(base, "data/kb/watch.json") or b"{}").get("polestar", {}).get("repo", "")
+        from wowstats.kb import api  # noqa: PLC0415 - main's KB, the checkout's
+
+        repo = (api.document("watch.json") or {}).get("polestar", {}).get("repo", "")
         if old != new:
             with tempfile.TemporaryDirectory(prefix="polestar-zips-") as zips:
                 out += [f"polestar: {r}" for r in bump.check_polestar(
@@ -434,83 +461,153 @@ def side_files(blobs: dict[str, bytes], out: Path, mode: str = "watch") -> dict[
     return got
 
 
-# The state every mode moves (watch: the versions; official, review: the pages and posts read). The land jobs of
-# one run go one after the other, so the second's build saw the main before the first merged (2026-12-06: the
-# watch's #548 moved `client_build`, then the official candidate was refused on this file alone). Its moves are
-# put onto main's copy instead, value by value; only a value both moved differently is refused.
-SHARED_STATE = ("data/kb/watch.json",)
-
-
-# Made from the KB text, never a change of its own: main moving it while the build ran is no refusal
-# (2026-12-11: every official candidate was refused on it once the same run's watch PR, #796, merged a KB
-# export). It is made again on the branch's own KB (tools/kb/embed.py) with main's vectors next to the
-# candidate's, so a text either side embedded keeps its vector and only a text neither has is embedded.
-DERIVED = ("data/kb-embeddings.bin",)
-
-
-def remake_derived(main_ref: str) -> list[str]:
-    """DERIVED made again in the checkout on the KB it holds, main's vectors (at `main_ref`) kept next to the
-    checkout's; the paths whose bytes changed."""
-    import embed  # noqa: PLC0415 - tools/kb/embed.py, main's copy
-
-    model = os.environ.get("KB_MODEL_DIR") or str(Path(os.environ.get("RUNNER_TEMP") or tempfile.gettempdir())
-                                                  / "kb-model")
-    with tempfile.TemporaryDirectory() as d:
-        also = []
-        for p in DERIVED:
-            if (b := _show(main_ref, p)) is not None:
-                (f := Path(d) / Path(p).name).write_bytes(b)
-                also += ["--also", str(f)]
-        embed.main(["--model", model, "--out", str(ROOT / DERIVED[0]), *also])
-    return [p for p in DERIVED if git("status", "--porcelain", "--", p).strip()]
-
-
 class _Conflict(Exception):
     pass
 
 
+_MISSING = object()
+
+
+def _by_key(v) -> str | None:
+    """The field a list's rows are keyed by (`id`, else `key`) when every row is an object with a distinct one."""
+    if not isinstance(v, list) or not v or not all(isinstance(x, dict) for x in v):
+        return None
+    for k in ("id", "key"):
+        ids = [x.get(k) for x in v]
+        if all(isinstance(i, str) and i for i in ids) and len(set(ids)) == len(ids):
+            return k
+    return None
+
+
 def merge3(base, head, new):
     """`new`'s changes from `base`, onto `head`: a value only the build moved takes the build's, one only main
-    moved keeps main's, one both moved to the same is that; both moved differently is _Conflict."""
+    moved keeps main's, one both moved to the same is that; both moved differently is _Conflict. An object's keys
+    and a list of rows with ids merge one by one (main's order, then what the build added); _MISSING is a value
+    one side doesn't have."""
     if new == base or head == new:
         return head
     if head == base:
         return new
-    if all(isinstance(x, dict) for x in (base, head, new)) and set(base) == set(head) == set(new):
-        return {k: merge3(base[k], head[k], new[k]) for k in new}
-    if all(isinstance(x, list) for x in (base, head, new)) and len(base) == len(head) == len(new):
-        return [merge3(b, h, n) for b, h, n in zip(base, head, new, strict=True)]
+    sides = [x for x in (base, head, new) if x is not _MISSING]
+    if all(isinstance(x, dict) for x in sides):
+        b, h, n = ({} if x is _MISSING else x for x in (base, head, new))
+        out = {}
+        for k in [*h, *(k for k in n if k not in h)]:
+            v = merge3(b.get(k, _MISSING), h.get(k, _MISSING), n.get(k, _MISSING))
+            if v is not _MISSING:
+                out[k] = v
+        return out
+    if all(isinstance(x, list) for x in sides):
+        if base is not _MISSING and len(base) == len(head) == len(new) and _by_key(head) is None:
+            return [merge3(b, h, n) for b, h, n in zip(base, head, new, strict=True)]
+        key = _by_key(head) or _by_key(new)
+        if key and all(_by_key(x) == key or x == [] for x in sides):
+            as_dict = [None if x is _MISSING else {r[key]: r for r in x} for x in (base, head, new)]
+            merged = merge3(*(_MISSING if d is None else d for d in as_dict))
+            return list(merged.values()) if isinstance(merged, dict) else merged
     raise _Conflict
 
 
-def rebase_state(path: str, built_on: str, head: str, man: dict, blobs: dict[str, bytes]) -> None:
-    """Each commit's copy of a SHARED_STATE file, made again on main's head (in place in `blobs`); Refused on a
-    value both moved differently."""
-    prev, mine = json.loads(_show(built_on, path) or b"null"), json.loads(_show(head, path) or b"null")
-    for i, c in enumerate(man["commits"]):
-        if path not in c["files"]:
-            continue
-        new = json.loads(blobs[f"blobs/{i}/{path}"])
+def _changes_text(ops: list[dict]) -> str:
+    return "".join(json.dumps(op, ensure_ascii=False, separators=(",", ":")) + "\n" for op in ops)
+
+
+def rebase_changes(ops: list[dict], built_on: str, onto: str | None = None) -> list[dict]:
+    """A run's KB changes (built on the KB at git ref `built_on`) made again on the KB at `onto` (None: the KB in
+    use, main's in this checkout): each document the run changed, merged with what main did to it since
+    (merge3, Refused when both moved one value differently), and its vectors; the changes that turn main's KB
+    into that. Unchanged when main didn't touch those documents. Each run hands over its own changes file, so
+    two never conflict in git: the conflict is here, value by value, as it was for watch.json's state
+    (2026-12-06: the watch's #548 moved `client_build`, then the official candidate rewrote the whole file)."""
+    import shutil  # noqa: PLC0415
+
+    import web  # noqa: PLC0415 - tools/kb/web.py, main's copy
+    from wowstats.kb import api  # noqa: PLC0415
+
+    docs = sorted({op["doc"] for op in ops if "doc" in op})
+    with tempfile.TemporaryDirectory(prefix="kb-rebase-") as t:
+        t = Path(t)
+        new, main_db, merged, changes = t / "new.db", t / "main.db", t / "merged.db", t / "changes.jsonl"
+        with web.kb_at(built_on) as p:
+            shutil.copy(p, new)
+            b = {d: api.document(d) for d in docs}
+        with web.kb_at(onto) if onto else contextlib.nullcontext(api.path()) as p:
+            shutil.copy(p, main_db)
+            shutil.copy(p, merged)
+            m = {d: api.document(d) for d in docs}
+        if b == m:
+            return ops
+        changes.write_text(_changes_text(ops), encoding="utf-8")
+        web.kb_cli("apply", str(changes), "--db", str(new))
+        with api.use(new):
+            n = {d: api.document(d) for d in docs}
+        with api.use(merged):
+            for d in docs:
+                try:
+                    got = merge3(*(_MISSING if x is None else x for x in (b[d], m[d], n[d])))
+                except _Conflict:
+                    raise Refused(f"`{d}`: main moved a value this build moved too, differently (built on "
+                                  f"{built_on[:12]}); the next run makes it from main") from None
+                if got is _MISSING:
+                    if api.exists(d):
+                        api.delete_document(d)
+                elif got != m[d]:
+                    api.put_document(d, got)
+        vecs = [op for op in ops if op["op"] in ("vec", "unvec")]
+        if vecs:
+            changes.write_text(_changes_text(vecs), encoding="utf-8")
+            web.kb_cli("apply", str(changes), "--db", str(merged))
+        web.kb_cli("diff", str(main_db), "--out", str(changes), "--db", str(merged))
+        return [json.loads(line) for line in changes.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def kb_moved(built_on: str, head: str) -> bool:
+    """Whether main's KB (its pin and its changes files) moved between two commits."""
+    def files(ref: str) -> str:
+        return git("ls-tree", "-r", ref, "--", allowed.KB_LOCK, allowed.KB_CHANGES, check=False)
+    return files(built_on) != files(head)
+
+
+def export_problems(head: str, final: dict[str, bytes], deleted: list[str], content: str) -> list[str]:
+    """The weekly export's fold, checked in the checkout once its commits are made: the new pin and the changes
+    files left give main's KB back (its content hash, `content`: the pinned file pulled from GHCR and checked
+    against its digest by `python -m wowstats.kb materialize`), and every readable export file it writes is what
+    main's KB exports, byte for byte."""
+    import web  # noqa: PLC0415 - tools/kb/web.py, main's copy
+
+    out = []
+    with tempfile.TemporaryDirectory(prefix="kb-export-") as t:
+        t = Path(t)
         try:
-            mine = merge3(prev, mine, new)
-        except _Conflict:
-            raise Refused(f"`{path}`: main moved a value this build moved too, differently (built on "
-                          f"{built_on[:12]}, main is {head[:12]}); the next run makes it from main") from None
-        prev = new
-        blobs[f"blobs/{i}/{path}"] = (json.dumps(mine, indent=2) + "\n").encode()
+            web.kb_cli("materialize", "--out", str(t / "folded.db"), "--force")
+            got = web.kb_cli("hash", "--db", str(t / "folded.db")).strip()
+        except RuntimeError as e:
+            return [f"export: the new pin can't be read ({allowed.SAFE.sub(' ', str(e))[:200]})"]
+        if got != content:
+            return [f"export: the new pin and the changes left give KB content {got[:16]}, main's is {content[:16]}"]
+        web.kb_cli("export", "--out", str(t / "export"), "--db", str(t / "folded.db"))
+        for p, data in final.items():
+            if not p.startswith(allowed.KB_EXPORT):
+                continue
+            rel = p[len(allowed.KB_EXPORT):]
+            want = (t / "export" / rel).read_bytes() if (t / "export" / rel).is_file() else _show(head, p)
+            if data != want:
+                out.append(f"export: `{p}` isn't what main's KB exports")
+        out += [f"export: `{p}` was removed but main's KB still exports it" for p in deleted
+                if p.startswith(allowed.KB_EXPORT) and (t / "export" / p[len(allowed.KB_EXPORT):]).is_file()]
+    return out
 
 
 def apply(candidate: Path, mode: str, branch: str, out: Path, main: str = "origin/main",
-          licences=licence_problems, tables=_guarded_tables, remake=remake_derived) -> dict:
+          licences=licence_problems, tables=_guarded_tables) -> dict:
     """{'base', 'title', 'kinds', 'committed', 'stopped': [reasons]}; the branch made in the checkout.
 
     The checkout stays at main's head for the whole job: the code that judges (this file, allowed.py, the
     shrink guard, bump.py, and every later step: the gates, the rebase, land.py) is main's head, never a
     tree the candidate names. The candidate's base is data only: a file main changed since the build
     started can't be judged against what the build saw, so it is refused and the next watch run rebuilds
-    from main, except the state all modes move (SHARED_STATE), whose moves go onto main's copy (rebase_state)
-    and are judged there like any other, and the files made from the KB (DERIVED), made again on the branch's
-    KB after its commits (remake_derived); every other file is whole and goes onto main's head as it is.
+    from main, except the run's KB changes file, made again on main's KB when it moved (rebase_changes) and
+    judged there like any other; every other file is whole and goes onto main's head as it is.
     `base` in the result is that head. Any exception is a stop too, with its one-line message: a broken
     check is never silent."""
     out.mkdir(parents=True, exist_ok=True)
@@ -527,9 +624,13 @@ def apply(candidate: Path, mode: str, branch: str, out: Path, main: str = "origi
         side_files(blobs, out, mode)
         touched = sorted({p for c in man["commits"] for p in c["files"] + c["deleted"]})
         moved = [p for p in touched if _show(built_on, p) != _show(head, p)]
-        for p in [p for p in moved if p in SHARED_STATE]:
-            rebase_state(p, built_on, head, man, blobs)
-        moved = [p for p in moved if p not in SHARED_STATE and p not in DERIVED]
+        if mode != allowed.EXPORT_MODE and kb_moved(built_on, head):
+            for i, c in enumerate(man["commits"]):
+                for p in [p for p in c["files"] if allowed.is_changes(p)]:
+                    ops, why = allowed.read_changes(p, blobs[f"blobs/{i}/{p}"].decode("utf-8", "replace"))
+                    if why:
+                        raise Refused(*why)
+                    blobs[f"blobs/{i}/{p}"] = _changes_text(rebase_changes(ops, built_on)).encode()
         if moved:
             raise Refused(*(f"`{p}`: main changed it after the build started (built on {built_on[:12]}, main is "
                             f"{head[:12]}); the next watch run rebuilds the update from main" for p in moved))
@@ -539,12 +640,20 @@ def apply(candidate: Path, mode: str, branch: str, out: Path, main: str = "origi
         for i, c in enumerate(man["commits"]):
             for p in c["files"]:
                 new = blobs[f"blobs/{i}/{p}"]
-                problems += content_problems(p, final[p] if p in final else _show(head, p), new)
+                if not allowed.is_changes(p):  # the run's own changes file grows commit by commit: judged whole
+                    problems += content_problems(p, final[p] if p in final else _show(head, p), new)
                 final[p] = new
+        for p in [p for p in final if allowed.is_changes(p)]:
+            problems += content_problems(p, _show(head, p), final[p])
         for p, new in final.items():
             problems += shrink_problems(p, _show(head, p), new, tables)
         if problems:
             raise Refused(*dict.fromkeys(problems))
+        if mode == allowed.EXPORT_MODE:
+            import web  # noqa: PLC0415 - tools/kb/web.py, main's copy
+            from wowstats.kb import api  # noqa: PLC0415
+
+            content = web.kb_cli("hash", "--db", str(api.path())).strip()  # main's KB, before the commits
         lic = licences(head, final)
         if lic:
             raise Refused(*lic)
@@ -559,13 +668,12 @@ def apply(candidate: Path, mode: str, branch: str, out: Path, main: str = "origi
                 git("add", "-A", "--", *paths)
             if git("diff", "--cached", "--name-only").strip():
                 git("commit", "-q", "-m", text(c.get("subject"), 200) or f"kb-refresh {mode}")
-        if any(p in DERIVED for p in final):
-            changed = remake(head)
-            if changed:
-                written += changed
-                git("add", "--", *changed)
-                git("commit", "-q", "-m", "kb_search's vectors made again on main's KB (tools/kb/embed.py)")
-        left = allowed.problems(head, "HEAD")
+        if mode == allowed.EXPORT_MODE:
+            gone = [p for c in man["commits"] for p in c["deleted"]]
+            exp = export_problems(head, final, gone, content)
+            if exp:
+                raise Refused(*exp)
+        left = allowed.problems(head, "HEAD", mode)
         if left:
             raise Refused(*left)
         res["committed"] = int(bool(git("rev-list", f"{head}..HEAD").strip()))

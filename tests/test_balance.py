@@ -13,9 +13,11 @@ from pathlib import Path
 
 import pytest
 
+from tests import kbtest
 from tests.mcp import fakes
 from wowstats import balance, pvpguide
 from wowstats.analysis import kb, kbschema
+from wowstats.kb import api
 from wowstats.mcp import tools
 from wowstats.mcp.store import Store
 
@@ -45,16 +47,13 @@ def rec(key, classes=(), specs=(), modes=("pve", "pvp"), levels=None, day="2026-
 
 
 @pytest.fixture
-def records(tmp_path, monkeypatch):
-    """Point wowstats.balance at a fixture file; returns a writer."""
-    p = tmp_path / "balance.json"
-    monkeypatch.setattr(balance, "path", lambda: p)
+def records(tmp_path):
+    """The real KB with a fixture balance.json, in use for the test; returns a writer."""
+    with kbtest.over_real(tmp_path, {"balance.json": {"records": []}}):
+        def write(*rows):
+            api.put_document("balance.json", {"records": list(rows)})
 
-    def write(*rows):
-        p.write_text(json.dumps({"records": list(rows)}), encoding="utf-8")
-        balance._cache.clear()
-
-    return write
+        yield write
 
 
 def effects(block):
@@ -66,7 +65,7 @@ def effects(block):
 
 
 def test_the_shipped_records_pass_the_schema_and_agree_with_the_weights():
-    doc = json.loads((ROOT / "data" / "kb" / "balance.json").read_text(encoding="utf-8"))
+    doc = api.document("balance.json")
     assert kbschema.check_file(doc, ALLOW) == []
     assert len(balance.records()) == len(doc["records"])  # none refused at load
     judgments = json.loads((ROOT / "data" / "level-weights-judgments.json").read_text(encoding="utf-8"))
@@ -298,7 +297,7 @@ def test_a_class_change_the_topic_words_or_the_model_name_is_that_class():
     assert balancechange.attach(rec_, {"balance": {**b, "class": "Elf"}}, "Revelation crit text") == ""
     assert "class" not in rec_["balance"]
     # The rows the 8-9 Dec passes wrote are corrected in the data.
-    rows = {r["id"]: r for r in json.loads((ROOT / "data" / "kb" / "balance.json").read_text())["records"]}
+    rows = {r["id"]: r for r in api.document("balance.json")["records"]}
     assert rows["balance:2026-12-07:refresh-2026-12-08-hotfixes-forum-18"]["applies_to"]["classes"] == ["ROGUE"]
     assert rows["balance:2026-12-08:refresh-2026-12-09-hotfixes-forum-13"]["applies_to"]["classes"] == ["PALADIN"]
 
@@ -636,11 +635,9 @@ def test_a_row_closes_only_by_a_newer_rows_supersedes_and_moves_to_the_history()
     assert kbschema.check_file(doc, ALLOW) == [] and kbschema.check_file(hist, ALLOW) == []
 
 
-def test_the_history_never_reaches_an_answer(records, tmp_path, monkeypatch):
+def test_the_history_never_reaches_an_answer(records):
     old = {**rec("old", ["PRIEST"], effect="The old rule."), "valid_until": "2026-12-05"}
-    hp = tmp_path / "balance-history.json"
-    hp.write_text(json.dumps({"closed": True, "records": [old]}), encoding="utf-8")
-    monkeypatch.setattr(balance, "history_path", lambda: hp)
+    api.put_document("balance-history.json", {"closed": True, "records": [old]})
     records(rec("new", ["PRIEST"], day="2026-12-05", effect="The new rule.", supersedes=old["id"]))
     assert effects(balance.block("PRIEST", None, 30)) == ["The new rule."]
     assert [r["effect"] for r in balance.listing("PRIEST")["rules"]] == ["The new rule."]

@@ -40,7 +40,13 @@ sys.path.insert(0, str(ROOT / "tools" / "game_items"))
 import export as gi  # noqa: E402 - tools/game_items/export.py: the cache reader
 
 OUT = ROOT / "data" / "client-hotfixes.json"
-WATCH = ROOT / "data" / "kb" / "watch.json"
+def watched_build() -> str:
+    """The client build the KB watch took (watch.json in the KB, tools/kb/watch.py)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from wowstats.kb import api  # noqa: PLC0415
+
+    return api.document("watch.json")["client_build"]["known"]
+
 # WoWDBDefs' table hash and Forever 1.60's layout of each table (SpellReagents 1A6A7F6E: the spell, eight
 # reagents, their counts, recraft counts and sources; checked on the cache's rows against the files', 2026-12-10).
 TABLES = {
@@ -56,7 +62,7 @@ def build_of(path: Path) -> str:
     if data[:4] != b"XFTH":
         raise SystemExit(f"{path}: not a hotfix cache")
     n = struct.unpack_from("<I", data, 8)[0]
-    known = json.loads(WATCH.read_text(encoding="utf-8"))["client_build"]["known"]
+    known = watched_build()
     return f"{known.rsplit('.', 1)[0]}.{n}"
 
 

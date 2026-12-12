@@ -56,8 +56,6 @@ COPY data/level-weights.json ./data/level-weights.json
 COPY data/foreverdb ./data/foreverdb
 COPY data/codex-drops.json ./data/codex-drops.json
 COPY data/kb-reference.json.gz ./data/kb-reference.json.gz
-COPY data/kb ./data/kb
-COPY data/kb-embeddings.bin ./data/kb-embeddings.bin
 COPY data/forever-reference.json ./data/forever-reference.json
 COPY data/quest-places.json.gz ./data/quest-places.json.gz
 COPY data/trainers-reference.json ./data/trainers-reference.json
@@ -113,8 +111,6 @@ COPY data/level-weights.json ./data/level-weights.json
 COPY data/foreverdb ./data/foreverdb
 COPY data/codex-drops.json ./data/codex-drops.json
 COPY data/kb-reference.json.gz ./data/kb-reference.json.gz
-COPY data/kb ./data/kb
-COPY data/kb-embeddings.bin ./data/kb-embeddings.bin
 COPY data/forever-reference.json ./data/forever-reference.json
 COPY data/quest-places.json.gz ./data/quest-places.json.gz
 COPY data/trainers-reference.json ./data/trainers-reference.json
@@ -217,8 +213,8 @@ USER 10001:10001
 # Checked on the runtime base itself, as the runtime user, in exec form (the
 # base has no shell): fail the build, not the first nightly run. The Python
 # minor, SQLite's FTS5 for the knowledge base, the IANA zones for
-# WOW_TIMEZONE, DuckDB, the MCP server's imports and kb_search's model.
-RUN ["python", "-c", "import sys, sqlite3, zoneinfo, duckdb, wowstats.mcp.server; from wowstats.analysis import embed; assert embed.encoder() is not None; assert sys.version_info[:2] == (3, 14), sys.version; sqlite3.connect(':memory:').execute('CREATE VIRTUAL TABLE t USING fts5(a)'); zoneinfo.ZoneInfo('Europe/Brussels')"]
+# WOW_TIMEZONE, DuckDB, the MCP server's imports, kb_search's model and the KB file (wowstats/kb/kb.sqlite).
+RUN ["python", "-c", "import sys, sqlite3, zoneinfo, duckdb, wowstats.mcp.server; from wowstats.analysis import embed; assert embed.encoder() is not None; from wowstats.kb import api; assert api.exists('balance.json') and api.vectors() is not None, 'no KB file'; assert sys.version_info[:2] == (3, 14), sys.version; sqlite3.connect(':memory:').execute('CREATE VIRTUAL TABLE t USING fts5(a)'); zoneinfo.ZoneInfo('Europe/Brussels')"]
 # 8090: the MCP endpoint (FastMCP), only when MCP_PUBLIC_URL is set.
 EXPOSE 8080 8090 9464
 # docker ps and compose read this; Kubernetes uses its own probes. The mode

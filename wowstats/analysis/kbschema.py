@@ -44,7 +44,6 @@ from __future__ import annotations
 import json
 import re
 import urllib.parse
-from pathlib import Path
 
 FIELDS = ("source_url", "source_type", "date", "confidence", "scope", "last_verified")
 SCOPES = ("forever", "classic_fallback")
@@ -56,20 +55,20 @@ GRACE_DAYS = 7
 LIST_ASPECTS = ("enchants", "consumables", "stats")
 
 
-def load_allow(path: Path | None = None) -> dict:
-    """{domain: {type, max_confidence}} from data/kb/sources.json."""
-    if path is None:
-        from .kb import data_file
+def load_allow(sources: dict | None = None, staff: dict | None = None) -> dict:
+    """{domain: {type, max_confidence}} from the KB's sources.json (or the `sources` document given, with
+    its `staff` posts), each forum's Blizzard posts (forum-staff.json) under `staff_posts`."""
+    from wowstats.kb import api
 
-        path = data_file("kb/sources.json")
-    if path is None:
+    if sources is None:
+        sources = api.document("sources.json")
+        staff = api.document("forum-staff.json") if staff is None else staff
+    if not isinstance(sources, dict):
         return {}
-    allow = json.loads(path.read_text(encoding="utf-8")).get("domains") or {}
-    staff = path.with_name("forum-staff.json")
-    if staff.is_file():
-        for host, topics in json.loads(staff.read_text(encoding="utf-8")).items():
-            if host in allow:
-                allow[host]["staff_posts"] = topics
+    allow = json.loads(json.dumps(sources.get("domains") or {}))
+    for host, topics in (staff or {}).items():
+        if host in allow:
+            allow[host]["staff_posts"] = topics
     return allow
 
 
@@ -99,12 +98,14 @@ def add_staff_posts(allow: dict, urls) -> None:
                 numbers.sort()
 
 
-def save_staff_posts(sources: Path, urls) -> None:
-    allow = load_allow(sources)
+def save_staff_posts(urls) -> None:
+    """The Blizzard posts among `urls` added to the KB's forum-staff.json."""
+    from wowstats.kb import api
+
+    allow = load_allow()
     add_staff_posts(allow, urls)
     entries = {h: allow[h]["staff_posts"] for h in FORUMS if allow.get(h, {}).get("staff_posts")}
-    sources.with_name("forum-staff.json").write_text(json.dumps(entries, indent=1, sort_keys=True) + "\n",
-                                                   encoding="utf-8")
+    api.put_document("forum-staff.json", json.loads(json.dumps(entries, sort_keys=True)))
 
 
 def source_type(url: str, allow: dict) -> str | None:

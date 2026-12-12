@@ -42,3 +42,7 @@ roster-3d.tar.gz.sha256
 tests/data/plan-inputs.json.gz
 tests/data/plan-inputs-level1.json.gz
 tests/data/gear-priest.json.gz
+
+# The knowledge base file: built from data/kb.lock and data/kb-changes/ (python -m wowstats.kb materialize)
+wowstats/kb/kb.sqlite
+wowstats/kb/.kb.sqlite.*

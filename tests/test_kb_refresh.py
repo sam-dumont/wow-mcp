@@ -75,7 +75,7 @@ class GH:
 
 @pytest.fixture
 def state():
-    return json.loads((ROOT / "data" / "kb" / "watch.json").read_text())
+    return watch.load_state()
 
 
 def later(tag: str, n: int = 1) -> str:
@@ -292,7 +292,7 @@ def test_a_recorded_patch_makes_a_schema_valid_lane(state):
     out = refresh.run(["hotfixes"], client, Fetch({state["official"][0]["url"]: PAGE.encode()}), cap=3.0,
                       day="2026-11-20")
     doc = out["doc"]
-    allow = kbschema.load_allow(ROOT / "data" / "kb" / "sources.json")
+    allow = kbschema.load_allow()
     assert kbschema.check_file(doc, allow) == []
     assert [s["text"] for s in doc["statements"]] == [a["text"] for a in answer["statements"][:2]]
     s = doc["statements"][0]
@@ -346,19 +346,17 @@ def test_a_page_the_cost_cap_left_unread_never_holds_back_the_page_read_before_i
 
 
 def test_a_superseded_statement_leaves_the_kb(tmp_path, monkeypatch):
+    from tests import kbtest
     from wowstats.analysis import kb
+    from wowstats.kb import api
 
-    research = tmp_path / "kb" / "research"
-    research.mkdir(parents=True)
-    for f in ("sources.json", "rules.json"):
-        (tmp_path / "kb" / f).write_text((ROOT / "data" / "kb" / f).read_text())
     rec = {"source_url": "https://news.blizzard.com/en-us/article/1", "source_type": "official", "date": "2026-11-10",
            "confidence": "high", "scope": "forever", "last_verified": "2026-11-18"}
-    (research / "a.json").write_text(json.dumps({"lane": "a", "statements": [{"id": "a:1", "text": "old", **rec}]}))
-    (research / "b.json").write_text(json.dumps({"lane": "b", "statements": [
-        {"id": "b:1", "text": "new", "supersedes": "a:1", **rec}]}))
-    monkeypatch.setattr(kb, "data_file", lambda rel: tmp_path / rel)
-    docs, bad = kb.research_records()
+    with kbtest.use(tmp_path, {
+            "sources.json": api.document("sources.json"), "rules.json": api.document("rules.json"),
+            "research/a.json": {"lane": "a", "statements": [{"id": "a:1", "text": "old", **rec}]},
+            "research/b.json": {"lane": "b", "statements": [{"id": "b:1", "text": "new", "supersedes": "a:1", **rec}]}}):
+        docs, bad = kb.research_records()
     assert [d["id"] for d in docs] == ["b:1"] and bad == []
 
 
@@ -459,14 +457,15 @@ def test_watched_forum_cites_only_the_staff_reply(state):
 
 def test_a_call_carries_only_the_known_statements_its_piece_is_about(state):
     """2026-12-12: the whole list (131,669 tokens) went with every call, $1.32 to cache for one 36-line staff
-    post. A call now carries the KNOWN_PER_CALL statements sharing the piece's rarest words, uncached."""
+    post. A call now carries the statements its piece is about, under KNOWN_CHARS, uncached."""
     client = Client({"statements": []})
     refresh.run(["hotfixes"], client, Fetch(all_pages(state)), cap=3.0, state=state)
     call, = page_calls(client)
     prefix = call["messages"][0]["content"][0]
     assert "cache_control" not in prefix and prefix["text"].startswith("<known_statements>")
     rows = [ln for ln in prefix["text"].split("\n") if ": " in ln and not ln.startswith("## ")]
-    assert 0 < len(rows) <= refresh.KNOWN_PER_CALL < len(refresh.official_statements())
+    assert 0 < len(rows) < len(refresh.official_statements())
+    assert sum(len(ln) for ln in rows) <= refresh.KNOWN_CHARS + 4 * len(rows)
     assert len(prefix["text"]) < 0.1 * len(refresh.known_block(refresh.official_statements()))
 
 
@@ -1112,7 +1111,7 @@ def test_a_written_record_takes_its_type_from_its_url():
     """The refresh and the lane import set source_type from the page's URL
     (kbschema.source_type), never from the domain alone or the model: a
     Wowhead guide page is a guide, its item pages are datamined."""
-    allow = kbschema.load_allow(ROOT / "data" / "kb" / "sources.json")
+    allow = kbschema.load_allow()
     guide = "https://www.wowhead.com/forever/guide/classes/warrior/fury/overview-pve-dps"
     kept, _ = refresh.to_records([{"text": "Fury warriors open with Bloodthirst.", "confidence": "high",
                                    "quote": "open with Bloodthirst"}], guide, "wh-fury", allow, "2026-11-23", set(),

@@ -70,7 +70,13 @@ def _tool(name: str, path: Path):
 
 zone_names = _tool("trainers_export", ROOT / "tools" / "trainers" / "export.py").zone_names
 
-WATCH = Path(__file__).resolve().parents[2] / "data" / "kb" / "watch.json"
+def watched_build() -> str:
+    """The client build the KB watch took (watch.json in the KB, tools/kb/watch.py)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from wowstats.kb import api  # noqa: PLC0415
+
+    return api.document("watch.json")["client_build"]["known"]
+
 OUT = ROOT / "data" / "class-reference.json"
 CLASSES = ("WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID")
 TRAINER = re.compile(r'\{ npc = (\d+), npcName = "((?:[^"\\]|\\.)*)", map = (\d+), x = ([\d.]+), y = ([\d.]+)'
@@ -305,7 +311,7 @@ def main(argv: list[str]) -> int:
         cat = cat_obj.get()
         build = cat_obj.build
     else:
-        build = a.build or json.loads(WATCH.read_text(encoding="utf-8"))["client_build"]["known"]
+        build = a.build or watched_build()
         cat = talents.catalog_from(lambda name: wago_rows(name, build), build)
     if not cat:
         raise SystemExit("no talent catalog: wago.tools unreachable?")

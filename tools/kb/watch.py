@@ -6,7 +6,7 @@
     uv run python tools/kb/watch.py --accept official --handoff read.json  # what a step processed
     uv run python tools/kb/watch.py --github --why why.json   # the issues, at the end of a run
 
-Compares what data/kb/watch.json knows (the values the KB was last checked
+Compares what the KB's watch.json knows (the values the KB was last checked
 against) with today's:
 
 - client-build: Forever's current client build on wago.tools;
@@ -69,11 +69,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import web  # noqa: E402
+from wowstats.kb import api  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-STATE = ROOT / "data" / "kb" / "watch.json"
+STATE = "watch.json"  # the KB document (wowstats.kb.api)
 LABEL = "kb-watch"
 TAG = re.compile(r"^v\d+(\.\d+){1,4}$")
 # forever-db's own releases in Polestar's repository: data-v2026.11.2.
@@ -426,13 +428,13 @@ def report(state: dict, now: dict, was: dict, why: dict | None = None,
                    "failed step. The next run tries again.")
         reason = why.get(kind) or (MOVED if kind in (landed or []) else stopped)
         body = (f"Checked {day} by `tools/kb/watch.py` (workflow kb-refresh). What the KB was last checked "
-                f"against (`data/kb/watch.json`) changed:\n\n| What | Known | Now | Link |\n|---|---|---|---|\n{rows}\n"
+                f"against (its `watch.json`) changed:\n\n| What | Known | Now | Link |\n|---|---|---|---|\n{rows}\n"
                 + (f"\nCouldn't read: {', '.join(unread)} (not counted as a change).\n" if unread else "")
                 + f"\n## Why it isn't merged\n{reason}\n"
                 + (f"\n## What a person decides\n{decision(reason)}\n" if decision(reason) else "")
                 + f"\n## Next\n- [ ] {NEXT[kind]}\n"
                   "\nThe refresh job lands a change itself when its gates pass (docs/kb.md, \"The refresh job\"). "
-                  "This issue closes itself once `data/kb/watch.json` on main matches again.\n")
+                  "This issue closes itself once the KB's `watch.json` on main matches again.\n")
         out[kind] = body
     return out
 
@@ -512,7 +514,7 @@ def run(state: dict, fetch, gh, github: bool, why: dict | None = None, kinds: li
     bodies = report(state, now, known(state), why, kinds, landed)
     did, held = {}, []
     for kind, body in bodies.items():
-        closing = "Landed: `data/kb/watch.json` on main matches again."
+        closing = "Landed: the KB's `watch.json` on main matches again."
         if body and (why or {}).get(kind, "").startswith(PR_STOP):
             # Held back by the PR's own stop: one issue for that cause
             # (tools/kb/land.py STOP_TITLE), none copied into this kind's.
@@ -525,24 +527,41 @@ def run(state: dict, fetch, gh, github: bool, why: dict | None = None, kinds: li
             "staff_threads": found}
 
 
+def load_state(path: str | Path | None = None) -> dict:
+    """watch.json: the KB's, or a file's (`--state FILE`: the end-of-run issues read main's copy)."""
+    if path:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    doc = api.document(STATE)
+    if not isinstance(doc, dict):
+        raise FileNotFoundError(f"the KB has no {STATE}")
+    return doc
+
+
+def save_state(doc: dict, path: str | Path | None = None) -> None:
+    if path:
+        Path(path).write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+    else:
+        api.put_document(STATE, doc)
+
+
 HELD_TITLE = "KB rows held back: their subject stopped resolving"
 
 
-def quarantine_issue(gh, kb_dir: Path = ROOT / "data" / "kb", github: bool = True) -> str:
-    """The one issue that lists the KB rows held back (data/kb/quarantine.json, tools/kb/quarantine.py), for a
+def quarantine_issue(gh, github: bool = True) -> str:
+    """The one issue that lists the KB rows held back (the KB's quarantine.json, tools/kb/quarantine.py), for a
     person to rewrite on the subject that replaced theirs or drop; closed when none is held. Never red: the
     rest of the KB served on, and a held row goes back to its lane by itself when its subject resolves again."""
     import quarantine  # tools/kb, beside this file
 
-    rows = quarantine.load(kb_dir)["rows"]
+    rows = quarantine.load()["rows"]
     body = None
     if rows:
         body = ("An upstream release dropped the subject these KB rows are about, so the refresh moved them to "
-                "`data/kb/quarantine.json` and the MCP no longer serves them. The rest of the update landed.\n\n"
+                "the KB's `quarantine.json` and the MCP no longer serves them. The rest of the update landed.\n\n"
                 + "\n".join(f"- {quarantine.line(e)}" for e in rows)
                 + "\n\n## What a person decides\nFor each row: rewrite it on the subject that replaced the old one "
                   "(the upstream release notes name it) in its lane, or drop it; then remove its entry from "
-                  "`data/kb/quarantine.json`. A row whose subject comes back returns to its lane by itself.\n")
+                  "the KB's `quarantine.json`. A row whose subject comes back returns to its lane by itself.\n")
     if not github:
         return "changed" if body else "none"
     return web.keep_issue(gh, "quarantine", LABEL, HELD_TITLE, body, "No KB row is held back any more.")
@@ -577,7 +596,7 @@ def lag_issue(gh, data_dir: Path = ROOT / "data", github: bool = True) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--state", default=str(STATE))
+    ap.add_argument("--state", help="a watch.json file to read and write instead of the KB's (default: the KB)")
     ap.add_argument("--github", action="store_true", help="open, edit or close the issues (GH_TOKEN)")
     ap.add_argument("--why", help="--github: a JSON file {kind: why the run didn't land it}")
     ap.add_argument("--landed", help="--github: a JSON file [kind] of the kinds this run's PR merged "
@@ -590,8 +609,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="only these kinds (`versions`: client-build, polestar, forever-db, addons, foreverdb); "
                     "default all")
     a = ap.parse_args(argv)
-    path = Path(a.state)
-    state = json.loads(path.read_text(encoding="utf-8"))
+    state = load_state(a.state)
     gh = web.GitHub(web.repo())
     watched = kinds_of(a.kinds)
     if a.accept is not None:
@@ -616,7 +634,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"no processed value for: {', '.join(unread)}; nothing accepted", file=sys.stderr)
             return 3
         new = accept(state, now, kinds)
-        path.write_text(json.dumps(new, indent=2) + "\n", encoding="utf-8")
+        save_state(new, a.state)
         return 0
     why = json.loads(Path(a.why).read_text(encoding="utf-8")) if a.why and Path(a.why).exists() else {}
     landed = json.loads(Path(a.landed).read_text(encoding="utf-8")) if a.landed and Path(a.landed).exists() else []
@@ -628,7 +646,7 @@ def main(argv: list[str] | None = None) -> int:
         out["did"]["quarantine"] = quarantine_issue(gh)
         out["did"]["client-lag"] = lag_issue(gh)
     if (json.dumps(state.get("staff_threads"), sort_keys=True), len(state["official"])) != before:
-        path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+        save_state(state, a.state)
         print(f"staff threads found: {', '.join(out['staff_threads']) or 'none'}", file=sys.stderr)
     print(json.dumps({"did": out["did"], "red": out["red"], "kinds": out["kinds"],
                       "changed_official": out["changed_official"], "polestar_tag": out["polestar_tag"],

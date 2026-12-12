@@ -299,15 +299,15 @@ def test_extract_on_recorded_events():
 # ---------------------------------------------------------------- the KB's rules
 
 
-def test_rules_need_a_full_source(tmp_path):
+def test_rules_need_a_full_source():
     good = {"statement": "x", "value": 1, "source_url": "https://www.warcrafttavern.com/forever/guides/x/",
             "source_type": "t", "date": "2026-11-18", "confidence": "low", "scope": "forever",
             "last_verified": "2026-11-18"}
-    (tmp_path / "rules.json").write_text(json.dumps({"rules": {
+    doc = {"rules": {
         "a.good": good, "b.no_url": {**good, "source_url": ""}, "c.bad_scope": {**good, "scope": "retail"},
         "d.off_list": {**good, "source_url": "https://example.org/a"}, "e.unverified": {**good, "last_verified": ""},
-        "f.too_sure": {**good, "source_url": "https://conquestcapped.com/x", "confidence": "high"}}}))
-    rules, bad = kb.load_rules([tmp_path / "rules.json"])
+        "f.too_sure": {**good, "source_url": "https://conquestcapped.com/x", "confidence": "high"}}}
+    rules, bad = kb.load_rules([("rules.json", doc)])
     assert list(rules) == ["a.good"] and len(bad) == 5
     k = kb.build({"KB_GAME_TABLES": "off"})
     assert k.rule("riding.apprentice")["value"]["level"] == 40

@@ -23,11 +23,12 @@ import meta  # noqa: E402
 import refresh  # noqa: E402
 import researchfacts  # noqa: E402
 
+from tests import kbtest  # noqa: E402
 from wowstats import kbrows  # noqa: E402
 from wowstats.analysis import kbschema  # noqa: E402
+from wowstats.kb import api  # noqa: E402
 
-DATA = ROOT / "data" / "kb"
-ALLOW = kbschema.load_allow(DATA / "sources.json")
+ALLOW = kbschema.load_allow()
 TODAY = date(2026, 11, 20)
 OFFICIAL = "https://us.forums.blizzard.com/en/wow/t/2403040/12"
 PRESS = "https://www.wowhead.com/news=1/x"
@@ -320,32 +321,32 @@ def test_without_a_model_stale_rows_are_kept_and_listed():
 
 
 def test_one_record_per_line_reads_back_the_same():
-    for p in sorted(DATA.rglob("*.json")):
-        doc = json.loads(p.read_text(encoding="utf-8"))
-        assert json.loads(lifecycle.dumps(doc)) == doc, p.name
-    doc = json.loads((DATA / "research" / "dungeons.json").read_text(encoding="utf-8"))
+    for name in api.names():
+        doc = api.document(name)
+        if not isinstance(doc, str):
+            assert json.loads(lifecycle.dumps(doc)) == doc, name
+    doc = api.document("research/dungeons.json")
     text = lifecycle.dumps(doc)
     assert sum(1 for line in text.splitlines() if line.lstrip().startswith('{"id":')) == \
         len(doc["facts"]) + len(doc["notes"]) + len(doc["contradictions"]) + len(doc["open_questions"])
 
 
 def test_the_shipped_kb_is_what_the_weekly_job_makes_of_it(tmp_path):
-    """No dated file, no duplicate, nothing expired or dangling, every file
-    in the job's format: running it changes nothing."""
-    assert not [p.name for p in (DATA / "research").glob("*.json") if lifecycle.DATED.match(p.stem)]
-    t = lifecycle.load(DATA)
-    before = copy.deepcopy(t)
-    r = lifecycle.run(t, TODAY)
-    assert {k: v for k, v in r.items() if v} == {}
-    assert t["lanes"] == before["lanes"] and t["news"] == before["news"]
-    assert t["research_history"] == before["research_history"]
-    for name, doc in t["lanes"].items():
-        assert (DATA / "research" / f"{name}.json").read_text(encoding="utf-8") == lifecycle.dumps(doc) + "\n"
-    assert (DATA / "news.json").read_text(encoding="utf-8") == lifecycle.dumps(t["news"]) + "\n"
+    """No dated document, no duplicate, nothing expired or dangling: running it changes nothing, and writing what it
+    made back writes no document."""
+    assert not [n for n in api.names("research/") if lifecycle.DATED.match(Path(n).stem)]
+    with kbtest.over_real(tmp_path, {}):
+        t = lifecycle.load()
+        before = copy.deepcopy(t)
+        r = lifecycle.run(t, TODAY)
+        assert {k: v for k, v in r.items() if v} == {}
+        assert t["lanes"] == before["lanes"] and t["news"] == before["news"]
+        assert t["research_history"] == before["research_history"]
+        assert lifecycle.write(t) == []
 
 
 def test_news_json_is_sourced_like_a_lane():
-    doc = json.loads((DATA / "news.json").read_text(encoding="utf-8"))
+    doc = api.document("news.json")
     assert doc["digests"] and len(doc["digests"]) <= lifecycle.DIGEST_WEEKS
     assert kbschema.check_file(doc, ALLOW) == []
 
@@ -421,12 +422,12 @@ def test_a_page_that_failed_to_load_moves_no_hash_and_no_date():
 
 
 def test_the_endgame_section_folds_in_and_reopens_by_date():
-    """A pass's endgame changes land in data/kb/endgame.json; an older item
+    """A pass's endgame changes land in the KB's endgame.json; an older item
     never overrides a newer one; a new raid gets an entry matched by its
-    name; the shipped section is schema-valid and in the job's format."""
-    shipped = json.loads((DATA / "endgame.json").read_text(encoding="utf-8"))
+    name; the shipped section is schema-valid and reads back the same in the job's format."""
+    shipped = api.document("endgame.json")
     assert kbschema.check_file(shipped, ALLOW) == []
-    assert (DATA / "endgame.json").read_text(encoding="utf-8") == lifecycle.dumps(shipped) + "\n"
+    assert json.loads(lifecycle.dumps(shipped)) == shipped
     t = tree()
     t["endgame"] = copy.deepcopy(shipped)
     src = {"source_url": PRESS, "source_type": "press", "confidence": "medium", "scope": "forever",

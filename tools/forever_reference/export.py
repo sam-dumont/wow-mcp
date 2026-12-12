@@ -83,7 +83,14 @@ import upstream  # noqa: E402
 
 WAGO = "https://wago.tools/db2/{table}/csv?build={build}"
 OUT = Path(__file__).resolve().parents[2] / "data" / "forever-reference.json"
-RULES = Path(__file__).resolve().parents[2] / "data" / "kb" / "rules.json"
+
+
+def kb_rules() -> dict:
+    """The KB's rules.json (wowstats.kb.api)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from wowstats.kb import api  # noqa: PLC0415
+
+    return api.document("rules.json")
 INSTANCE = {"1": "dungeon", "2": "raid"}
 # Map.InstanceType, for the maps table.
 MAP_TYPE = {"0": "world", "1": "dungeon", "2": "raid", "3": "battleground", "4": "arena", "5": "scenario"}
@@ -736,7 +743,7 @@ def main(argv: list[str]) -> int:
     overrides = {r["key"]: r for r in json.loads((a.polestar / "data" / "codex" / "levels.json").read_text())["levels"]}
     observations = json.loads((a.polestar / "data" / "codex" / "recorded.json").read_text())
     recorded = observations.get("dungeons") or {}
-    curated = curated_ranges(json.loads(RULES.read_text()))
+    curated = curated_ranges(kb_rules())
 
     def levels(map_id: str, kind: str) -> list[int] | None:
         rows = [r for r in gfa if r["MapID"] == map_id and i(r["MinLevel"])]
@@ -877,7 +884,7 @@ def main(argv: list[str]) -> int:
             "guide_quests": "Polestar guides/forever/miscellaneous/library-books.guide (milestone reward choices)",
             "levels_exceptions": "Polestar data/codex/levels.json (max, floor)",
             "can_enter": "GroupFinderActivity MinLevel",
-            "curated_levels": "data/kb/rules.json dungeon.forever_new (Forever's new dungeons' recommended range, "
+            "curated_levels": "the KB's rules.json dungeon.forever_new (Forever's new dungeons' recommended range, "
                               "levels_from kb; else the Group Finder's MinLevel to MaxLevelSuggestion, client)",
             "dungeon_drops": "Polestar trusted loot recordings and forever-db item_source (table rates), "
                              "matched to kill-xp.json or observed NPC IDs and client dungeon encounters",

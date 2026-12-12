@@ -55,7 +55,7 @@ The same list, generated from the server's registry with every argument:
 | `price_options` | Prices up to 4 options for the next `hours`, each a list of parts run in order (the route, a dungeon by its legs, other): per part and option the seconds, XP and level reached, each with its basis, whether it fits, the route's XP over the same seconds (`vs_default`) and what can't be priced (`cant_price`). Without `options`: the route and the best dungeon trip. Stores nothing |
 | `how_did_my_plan_go` | Planned and actual online time per checkpoint, plus the calibration factor for the next plan. For dungeon forecasts saved before entry, it reports the number of matched trips and mean absolute error in seconds and XP, separately for modeled and personal-run forecasts. The XP ranking counts pairs of eligible dungeons you actually played. The three latest decisions show what happened to the first pick. |
 | `next_step` | The next 30 to 45 minutes: the first block of a short plan, the town errands, what to drop |
-| `mount_goal` | Each riding tier (from `data/kb/rules.json`): gold needed, gold left, net gold per hour over the recent sessions and all-time (`rates`, each window with spent, income and the unexplained part), three ETAs in played time (the recent rate, the all-time rate, the income rate: the time if nothing more is spent) and in levels, `purse_fell` when the purse fell over the window (no time at that net rate), priced options to speed it up; what isn't known (the time to a level past the route's clock) is listed under `unknown` |
+| `mount_goal` | Each riding tier (from the KB's `rules.json`): gold needed, gold left, net gold per hour over the recent sessions and all-time (`rates`, each window with spent, income and the unexplained part), three ETAs in played time (the recent rate, the all-time rate, the income rate: the time if nothing more is spent) and in levels, `purse_fell` when the purse fell over the window (no time at that net rate), priced options to speed it up; what isn't known (the time to a level past the route's clock) is listed under `unknown` |
 | `whats_new` | Analysis findings new, held again on newer play or dropped in the last `days` (7 by default), and the nudges |
 | `kb_search` | The knowledge base, full text, each hit with its source URL, type, confidence and scope (`forever` or `classic_fallback`); `scope` filters; `full`: each hit's text in the same call, no `kb_get` after |
 | `kb_rule` | One static rule (`riding.apprentice`, `rested.accrual`...) with its value, source and `last_verified`, plus any other lane's differing version under `conflicts`, or "unknown" |
@@ -563,8 +563,9 @@ One KB (`wowstats/analysis/kb.py`, `kb.shared()`) serves the analysis, the
 planner and the MCP. Every document carries its source:
 Forever's client tables (wago.tools, high), Polestar's data (GitHub at the
 commit, medium), research notes (per statement), and the static rules in
-`data/kb/rules.json`, and the six research lanes under `data/kb/research/`
-(statements, contradictions, open questions). Every rule, statement and
+the KB's `rules.json`, and the research lanes `research/<lane>.json`
+(statements, contradictions, open questions), all in one SQLite file read
+through `wowstats/kb/api.py` (`docs/kb.md`, "Where the KB lives"). Every rule, statement and
 contradiction needs `source_url`, `source_type`, `date`, `confidence`,
 `scope` and `last_verified`, cites only allow-listed domains, and is never
 surer than its sources, or it is refused (`docs/kb.md`). Commands cite a KB

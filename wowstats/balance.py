@@ -52,7 +52,8 @@ from datetime import UTC, date, datetime
 from functools import lru_cache
 from pathlib import Path
 
-from . import classguide
+from . import classguide, kbcache
+from .kb import api
 
 DATA_DIRS = (Path(__file__).resolve().parent / "data", Path(__file__).resolve().parents[1] / "data")
 MODES = ("pve", "pvp")
@@ -102,48 +103,34 @@ _lock = threading.Lock()
 _cache: dict = {}
 
 
-def path(name: str = "balance.json") -> Path | None:
-    return next((d / "kb" / name for d in DATA_DIRS if (d / "kb" / name).exists()), None)
-
-
-def history_path() -> Path | None:
-    return path("balance-history.json")
-
-
-def records(p: Path | None = None) -> list[dict]:
+def records(name: str = "balance.json") -> list[dict]:
     """Every open row that passes the schema, newest first, in the shape
-    the answers read (view). A file that can't be read gives none (the
+    the answers read (view). A document the KB lacks gives none (the
     answers then carry no block, never a guess)."""
-    return _rows(p or path())
+    return _rows(name)
 
 
 def history() -> list[dict]:
-    """The closed rows (data/kb/balance-history.json), newest closing first,
+    """The closed rows (balance-history.json), newest closing first,
     as records() shapes them: for the "what changed" readers only, never a
     brief or an answer's block."""
-    return sorted(_rows(history_path()), key=lambda r: (str(r.get("valid_until")), r["id"]), reverse=True)
+    return sorted(_rows("balance-history.json"), key=lambda r: (str(r.get("valid_until")), r["id"]), reverse=True)
 
 
-def _rows(p: Path | None) -> list[dict]:
-    if p is None:
-        return []
-    try:
-        mtime = p.stat().st_mtime
-    except OSError:
-        return []
-    key = (str(p), mtime)
+def _rows(name: str) -> list[dict]:
     with _lock:
-        if _cache.get(str(p), {}).get("key") != key:
-            _cache[str(p)] = {"key": key, "rows": _load(p)}
-        return list(_cache[str(p)]["rows"])
+        if name not in _cache:
+            _cache[name] = _load(api.document(name))
+        return list(_cache[name])
 
 
-def _load(p: Path) -> list[dict]:
+kbcache.register(_cache.clear)
+
+
+def _load(doc) -> list[dict]:
     from wowstats.analysis import kbschema
 
-    try:
-        doc = json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    if not isinstance(doc, dict):
         return []
     allow = kbschema.load_allow()
     out = [view(r) for r in doc.get("records") or [] if isinstance(r, dict) and valid(r, allow)]
@@ -241,7 +228,7 @@ def file_problems(doc: dict) -> list[str]:
     for r in rows:
         if r.get("valid_until"):
             out.append(f"balance {r.get('id')}: closed (valid_until) but still among the open rows; it belongs in "
-                       "data/kb/balance-history.json")
+                       "balance-history.json")
         k = key_of(r)
         if k in seen:
             out.append(f"balance {r.get('id')}: a second open row for {k[0]} {k[1]} (with {seen[k]}); a newer row "

@@ -66,7 +66,7 @@ def test_an_unknown_path_runs_everything():
     assert run("somewhere/new.txt")["full"]
 
 
-@pytest.mark.parametrize("path", ["data/kb/news.json", "data/forever-reference.json", "tests/data/x.json",
+@pytest.mark.parametrize("path", ["data/kb-changes/2026-12-12-watch-1.jsonl", "data/forever-reference.json", "tests/data/x.json",
                                   "tools/polestar-tag", "THIRD_PARTY.md", "tests/slices/golden.json"])
 def test_the_knowledge_base_self_merge_gets_every_check(path):
     """tools/kb/land.py merges its PR only once every check on the head

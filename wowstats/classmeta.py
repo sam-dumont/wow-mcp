@@ -26,13 +26,13 @@ date and confidence.
 
 from __future__ import annotations
 
-import json
 import re
 import threading
 from datetime import UTC, date, datetime
 from pathlib import Path
 
-from . import classguide, kbrows
+from . import classguide, kbcache, kbrows
+from .kb import api
 from .links import wowhead_url
 
 _HERE = Path(__file__).resolve().parent
@@ -70,15 +70,13 @@ _lock = threading.Lock()
 _cache: dict = {}
 
 
-def _data_dir() -> Path | None:
-    return next((d for d in DATA_DIRS if (d / "kb" / "research").is_dir()), None)
+kbcache.register(_cache.clear)
 
 
-def _read(p: Path) -> dict:
-    try:
-        return json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+def _read(name: str) -> dict:
+    """A KB document by name (wowstats.kb.api); {} when the KB lacks it."""
+    doc = api.document(name)
+    return doc if isinstance(doc, dict) else {}
 
 
 def lanes() -> dict:
@@ -86,14 +84,11 @@ def lanes() -> dict:
     digests), and any meta-<date> lane the weekly job hasn't folded yet]}."""
     with _lock:
         if "lanes" not in _cache:
-            d = _data_dir()
-            root = d / "kb" / "research" if d else None
-            digests = d / "kb" / "news.json" if d else None
+            meta = _read("research/class-meta.json")
             _cache["lanes"] = {
-                "meta": kbrows.with_statements(_read(root / "class-meta.json"))
-                if root and (root / "class-meta.json").exists() else {},
-                "weekly": ([_read(digests)] if digests and digests.exists() else [])
-                + ([_read(p) for p in sorted(root.glob("meta-*.json"))] if root else []),
+                "meta": kbrows.with_statements(meta) if meta else {},
+                "weekly": ([_read("news.json")] if api.exists("news.json") else [])
+                + [_read(n) for n in api.names("research/meta-") if n.endswith(".json")],
             }
         return _cache["lanes"]
 

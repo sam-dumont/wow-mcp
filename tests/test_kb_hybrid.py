@@ -3,8 +3,8 @@ bge-small-en-v1.5's ranking must find at least what bm25 alone finds at k=8, on 
 exam set in tools/answer_review/kb_recall.yaml and the demo-validation questions in tests/data/kb_hybrid_gold.json).
 
 The model's pinned files (134 MB) are fetched once into .cache/kb-model (CI caches the folder); the documents'
-vectors are the committed data/kb-embeddings.bin; the encoder is checked against sentence-transformers'
-own vectors (tests/data/kb_embed_reference.json)."""
+vectors are the KB's stored ones (wowstats.kb.api.vectors, written by tools/kb/embed.py); the encoder is checked
+against sentence-transformers' own vectors (tests/data/kb_embed_reference.json)."""
 
 from __future__ import annotations
 

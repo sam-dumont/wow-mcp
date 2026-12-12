@@ -14,13 +14,11 @@ The character's standings are the Recorder's and Altoholic's (wowstats.gear stan
 """
 from __future__ import annotations
 
-import json
 import math
 import re
 from functools import cache
-from pathlib import Path
 
-from wowstats import ahsource
+from wowstats import ahsource, kbcache
 
 STANDINGS = ("Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted")
 REACTION = {n: i + 1 for i, n in enumerate(STANDINGS)}  # the game's reaction: 1 Hated .. 8 Exalted
@@ -31,13 +29,14 @@ TIER_SOURCE_NAME = "derived from the Merchant's Favor price tier"
 
 @cache
 def rules() -> dict:
-    """The rules file's `rules` ({} without one: every rule then unknown)."""
-    here = Path(__file__).resolve().parent
-    for base in (here / "data", here.parent / "data"):
-        p = base / "kb" / "professions" / RULES[0]
-        if p.exists():
-            return json.loads(p.read_text(encoding="utf-8")).get("rules") or {}
-    return {}
+    """The rules document's `rules` ({} without one: every rule then unknown)."""
+    from wowstats.kb import api
+
+    doc = api.document("professions/" + RULES[0])
+    return (doc.get("rules") or {}) if isinstance(doc, dict) else {}
+
+
+kbcache.register(rules.cache_clear)
 
 
 def _rule(name: str) -> dict:

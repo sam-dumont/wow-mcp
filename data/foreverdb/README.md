@@ -39,7 +39,7 @@ on anything else.
 
 The daily KB watch (`tools/kb/watch.py --kinds versions`, every day since
 2026-11-25) compares a hash of the data files' SHA-256s (all but `Meta.lua`) with the one in
-`data/kb/watch.json`: ForeverDB moves its data version every few hours, a
+the KB's `watch.json`: ForeverDB moves its data version every few hours, a
 change to a file we don't read is no change. When one moved,
 `tools/kb/bump.py foreverdb` downloads them, refuses them if a file's format
 comments or a licence file changed, reruns both exports (the

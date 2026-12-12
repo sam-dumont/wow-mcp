@@ -43,7 +43,8 @@ from datetime import UTC, date, datetime
 from functools import cache, lru_cache
 from pathlib import Path
 
-from . import balance, classguide
+from . import balance, classguide, kbcache
+from .kb import api
 
 DATA_DIRS = balance.DATA_DIRS
 ATTRIBUTES = balance.ATTRIBUTES
@@ -89,37 +90,21 @@ _cache: dict = {}
 # ------------------------------------------------------------------ files
 
 
-def research_dir() -> Path | None:
-    return next((d / "kb" / "research" for d in DATA_DIRS if (d / "kb" / "research").is_dir()), None)
-
-
-def history_path() -> Path | None:
-    return next((d / "kb" / "research-history.json" for d in DATA_DIRS
-                 if (d / "kb" / "research-history.json").exists()), None)
-
-
-def _read(p: Path | None) -> dict:
-    if p is None:
-        return {}
-    try:
-        mtime = p.stat().st_mtime
-    except OSError:
-        return {}
-    key = (str(p), mtime)
+def _read(name: str) -> dict:
+    """A KB document by name (wowstats.kb.api), read once until the KB changes."""
     with _lock:
-        if _cache.get(str(p), {}).get("key") != key:
-            try:
-                doc = json.loads(p.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                doc = {}
-            _cache[str(p)] = {"key": key, "doc": doc if isinstance(doc, dict) else {}}
-        return _cache[str(p)]["doc"]
+        if name not in _cache:
+            doc = api.document(name)
+            _cache[name] = doc if isinstance(doc, dict) else {}
+        return _cache[name]
+
+
+kbcache.register(_cache.clear)
 
 
 def lanes() -> dict[str, dict]:
     """{lane: its file} for every research lane."""
-    d = research_dir()
-    return {p.stem: _read(p) for p in sorted(d.glob("*.json"))} if d else {}
+    return {Path(n).stem: _read(n) for n in api.names("research/") if n.endswith(".json") and n.count("/") == 1}
 
 
 def facts(lane: str | None = None) -> list[dict]:
@@ -135,7 +120,7 @@ def notes(lane: str | None = None) -> list[dict]:
 
 def history() -> list[dict]:
     """The closed rows (data/kb/research-history.json), newest closing first: for whats_new only."""
-    rows = [r for r in _read(history_path()).get("facts") or [] if isinstance(r, dict)]
+    rows = [r for r in _read("research-history.json").get("facts") or [] if isinstance(r, dict)]
     return sorted(rows, key=lambda r: (str(r.get("valid_until")), str(r.get("id"))), reverse=True)
 
 
@@ -233,11 +218,14 @@ def _names() -> dict[str, str]:
     for sid, rc in (_data("craft-reference.json").get("recipes") or {}).items():
         if rc.get("name"):
             out.setdefault(f"spell:{sid}", rc["name"])
-    for slug, e in (_data("kb/endgame.json").get("entries") or {}).items():
+    for slug, e in (_read("endgame.json").get("entries") or {}).items():
         if e.get("kind") in ("raid", "dungeon"):
             out[f"{e['kind']}:announced:{slug}"] = e.get("name") or slug
-    out.update(_data("kb/research-subjects.json").get("subjects") or {})
+    out.update(_read("research-subjects.json").get("subjects") or {})
     return out
+
+
+kbcache.register(_names.cache_clear)
 
 
 @lru_cache(maxsize=1)
@@ -380,7 +368,7 @@ def file_problems(doc: dict, allow: dict) -> list[str]:
     for r in rows:
         if r.get("valid_until"):
             out.append(f"fact {r.get('id')}: closed (valid_until) but still among the open rows; it belongs in "
-                       "data/kb/research-history.json")
+                       "research-history.json")
         k = key_of(r)
         if k in seen:
             out.append(f"fact {r.get('id')}: a second open row for {k[0]} {k[1]} (with {seen[k]}); a newer row "

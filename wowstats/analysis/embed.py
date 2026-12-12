@@ -6,10 +6,10 @@ pinned by revision and SHA-256 (MODEL); `fetch` downloads and checks them. CLS p
 model card says. ONNX Runtime has wheels up to CPython 3.14, so the image runs 3.14.
 
 Prep once, serve static: the documents' vectors are computed by tools/kb/embed.py, once per KB rebuild, into
-data/kb-embeddings.bin (VECTORS), keyed by the SHA-1 of the text embedded, so a document whose text changed has
-no vector until the next rebuild and is ranked by BM25 alone. At query time only the query is embedded
-(a few ms on a CPU). The model is used only where KB_EMBED_MODEL_DIR names a folder holding it (the image sets
-it); anywhere else kb_search is BM25 as before, with no download.
+the KB file's `vec` table (wowstats.kb.api.put_vectors), keyed by the SHA-1 of the text embedded, so a
+document whose text changed has no vector until the next rebuild and is ranked by BM25 alone. At query time only
+the query is embedded (a few ms on a CPU). The model is used only where KB_EMBED_MODEL_DIR names a folder holding
+it (the image sets it); anywhere else kb_search is BM25 as before, with no download.
 
     python -m wowstats.analysis.embed fetch DIR     # the pinned files into DIR, checked
 """
@@ -17,9 +17,7 @@ it); anywhere else kb_search is BM25 as before, with no download.
 from __future__ import annotations
 
 import hashlib
-import json
 import os
-import struct
 import sys
 import threading
 import urllib.request
@@ -35,8 +33,6 @@ URL = "https://huggingface.co/{repo}/resolve/{revision}/{name}"
 DIMS = 384
 MAX_TOKENS = 512
 TEXT_CHARS = 2000  # what of a document is embedded: its title and body, cut here (the model reads 512 tokens)
-MAGIC = b"WOWKBVEC1\n"
-VECTORS = "kb-embeddings.bin"  # under data/, tools/kb/embed.py's
 
 
 def fetch(dest: Path) -> Path:
@@ -81,38 +77,6 @@ def text_of(doc: dict) -> str:
 
 def key_of(text: str) -> str:
     return hashlib.sha1(text.encode("utf-8")).hexdigest()
-
-
-# --- the stored vectors -------------------------------------------------------------------------------------------
-
-def write_vectors(path: Path, vecs: dict[str, list[float]] | dict) -> None:
-    """{text key: vector} as one file: a header line (JSON: model, revision, dims, the keys in order), then the
-    vectors as little-endian float16. Sorted by key: the same vectors give the same bytes."""
-    import numpy as np
-
-    keys = sorted(vecs)
-    head = json.dumps({"model": REPO, "revision": REVISION, "dims": DIMS, "keys": keys}, separators=(",", ":"))
-    mat = np.array([vecs[k] for k in keys], dtype="<f2").reshape(len(keys), DIMS)
-    path.write_bytes(MAGIC + struct.pack("<I", len(head)) + head.encode() + mat.tobytes())
-
-
-def read_vectors(path: Path) -> tuple[list[str], object] | None:
-    """(keys, float32 matrix) from write_vectors' file; None when it is missing or for another model."""
-    import numpy as np
-
-    try:
-        raw = path.read_bytes()
-    except OSError:
-        return None
-    if not raw.startswith(MAGIC):
-        return None
-    n = struct.unpack_from("<I", raw, len(MAGIC))[0]
-    start = len(MAGIC) + 4
-    head = json.loads(raw[start:start + n])
-    if head.get("model") != REPO or head.get("revision") != REVISION or head.get("dims") != DIMS:
-        return None
-    mat = np.frombuffer(raw, dtype="<f2", offset=start + n).reshape(len(head["keys"]), DIMS).astype(np.float32)
-    return head["keys"], mat
 
 
 # --- the model: ONNX Runtime on the official ONNX export, the HF tokenizer ------------------------------------------

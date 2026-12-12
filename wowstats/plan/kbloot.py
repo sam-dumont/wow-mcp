@@ -25,18 +25,16 @@ from."""
 from __future__ import annotations
 
 import functools
-import json
 import logging
 import re
 
-from wowstats import gearfit, itemfacts
-from wowstats.analysis import kb
+from wowstats import gearfit, itemfacts, kbcache
 
 log = logging.getLogger(__name__)
 # Found through kb.data_file: the checkout's data/ or the installed package's
 # wowstats/data/ (the image has no checkout; a parents[2] path here once gave
 # an empty drops list there, silently).
-LANE = "kb/research/dungeons.json"
+LANE = "research/dungeons.json"
 LEADS = ("Drops", "Bosses and drops", "Notable drops")
 ARMOUR = {"cloth": 1, "leather": 2, "mail": 3, "plate": 4}
 # Words next to an item that say whom it's for: the roles of gearfit.ROLES.
@@ -70,17 +68,14 @@ NOT_A_BOSS = re.compile(r"/|\b(?:neck|ring|trinket|cloak|shield|off-hand|wand|st
 
 @functools.cache
 def _statements() -> tuple[dict, ...]:
-    path = kb.data_file(LANE)
-    if path is None:
-        log.warning("kbloot: %s is not in any data directory, dungeon drops will be empty", LANE)
-        return ()
-    try:
-        from wowstats import kbrows
+    from wowstats import kbrows
+    from wowstats.kb import api
 
-        return tuple(kbrows.with_statements(json.loads(path.read_text(encoding="utf-8"))).get("statements") or ())
-    except (OSError, ValueError):
-        log.warning("kbloot: %s is unreadable, dungeon drops will be empty", path, exc_info=True)
+    doc = api.document(LANE)
+    if not isinstance(doc, dict):
+        log.warning("kbloot: the KB has no %s, dungeon drops will be empty", LANE)
         return ()
+    return tuple(kbrows.with_statements(doc).get("statements") or ())
 
 
 def _split(text: str) -> list[str]:
@@ -286,3 +281,7 @@ def for_block(dungeon: str, cls: str | None, spec: str | None, level: int) -> li
     rank = {True: 0, None: 1, False: 2}
     out.sort(key=lambda x: rank[x["fit"]])
     return out
+
+
+for _fn in (_statements, drops, _ids):
+    kbcache.register(_fn.cache_clear)

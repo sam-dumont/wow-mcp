@@ -12,13 +12,24 @@ job runs writes only into it. Two kinds of entry:
   Any content change is allowed; the other gates (schema, licence, churn,
   the ForeverDB shrink guard, the golden characters, instruction-shaped
   text) judge the content, and the PR's CI runs the whole suite on it.
-- JSON_KEYS: data/kb/watch.json, where only the values the job accepted
-  (`known`, `taken`, `checked`) may move, never where it fetches from; its
-  `official` list may gain a Blizzard forum thread the watch found a staff
-  post in, of one exact shape (THREAD: a topic id on the forum the
-  `staff_threads` scan names, nothing else).
-- data/kb/forum-staff.json: new post numbers only, verified directly against
-  the numbered post on the Blizzard forum.
+- KB changes: the knowledge base lives in one SQLite file (wowstats/kb),
+  and a run hands its changes over as one new file of its own,
+  data/kb-changes/<day>-<mode>-<run id>.jsonl (`python -m wowstats.kb
+  checkpoint`): never another run's file, never one changed or deleted.
+  The file is read as data (changes_problems): every line one changeset
+  op on a KB document the job may change (KB_DATA, the research lanes, and
+  the two below), each checked on the documents before and after the
+  changes, applied to a copy of the base's KB:
+  - JSON_KEYS: watch.json, where only the values the job accepted
+    (`known`, `taken`, `checked`) may move, never where it fetches from; its
+    `official` list may gain a Blizzard forum thread the watch found a staff
+    post in, of one exact shape (THREAD: a topic id on the forum the
+    `staff_threads` scan names, nothing else).
+  - forum-staff.json: new post numbers only, verified directly against
+    the numbered post on the Blizzard forum.
+  Only the weekly `export` mode folds the changes into a new pin: it may
+  change data/kb.lock, delete change files and rewrite the readable export
+  (data/kb-export/); tools/kb/apply.py checks that the fold changes nothing.
 - LINES: files that are code, docs or pins, where the job only moves a
   version. Each changed line must match the file's pattern before and
   after, and differ only in the pattern's version group(s); a line added,
@@ -30,15 +41,17 @@ other code is on the list.
 
     uv run python tools/kb/allowed.py --base origin/main     # print what the tree changes outside the list
 
-Stdlib only.
+Stdlib only, and the KB's api (wowstats.kb.api) for the changes files.
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 import difflib
 import fnmatch
 import json
+import os
 import re
 import subprocess
 import sys
@@ -56,7 +69,6 @@ DATA = (
     "data/route-reference.json",
     "data/gear-reference.json",
     "data/kb-reference.json.gz",
-    "data/kb-embeddings.bin",  # kb_search's vectors (tools/kb/embed.py), rebuilt with the KB
     "data/class-reference.json",
     "data/spell-cooldowns.json",
     "data/spell-costs.json",  # mana costs at class-reference's build: daily since 2026-12-10
@@ -73,22 +85,10 @@ DATA = (
     "data/foreverdb/NOTICE.txt",
     "data/foreverdb/COPYING.txt",
     "data/foreverdb-weights.json",
-    # The weekly review's and the sweep's files (data/kb/watch.json: JSON_KEYS).
-    "data/kb/news.json",
-    "data/kb/community.json",
-    "data/kb/endgame.json",
-    "data/kb/balance.json",
-    "data/kb/balance-history.json",
-    "data/kb/coverage.json",  # every line of the official posts read, with its row or refusal (tools/kb/coverage.py)
-    "data/kb/research-history.json",
-    "data/kb/quarantine.json",  # rows whose subject stopped resolving, held back (tools/kb/quarantine.py)
-    "data/kb/sweep.json",
-    "data/kb/digest-history.json",
     # The golden characters' snapshot (tools/kb/bump.py golden).
     "tests/slices/golden.json",
 )
 DATA_GLOBS = (
-    "data/kb/research/*.json",
     # Test data the generators rewrite (tools/kb/bump.py regen): JSON only.
     # tests/data also holds .py and .lua files, which are not on the list.
     "tests/data/*.json",
@@ -118,11 +118,44 @@ LINES = {
 }
 # Files where a changed line may differ only in its version mentions (VERSION).
 VERSION_LINES = ("THIRD_PARTY.md",)
-# JSON files whose shape is fixed: only the values of these keys may change.
-# data/kb/watch.json also says what the watch fetches (each addon's repo and
+# KB documents whose shape is fixed: only the values of these keys may change.
+# watch.json also says what the watch fetches (each addon's repo and
 # contract, the manifest and page URLs): only the job's accept writes it, and
 # it writes the values it took, never where they come from.
-JSON_KEYS = {"data/kb/watch.json": frozenset({"known", "taken", "checked"})}
+JSON_KEYS = {"watch.json": frozenset({"known", "taken", "checked"})}
+
+# The knowledge base (wowstats/kb): its documents by name (wowstats.kb.api), a run's changes in a file of its own.
+# The KB documents a run may change, read as data (the other gates judge the content): the weekly review's,
+# the lifecycle's and the sweep's. watch.json and forum-staff.json have their own rules (JSON_RULES); every
+# other document (sources.json, rules.json, the professions...) waits for a person.
+KB_DATA = (
+    "news.json",
+    "community.json",
+    "endgame.json",
+    "balance.json",
+    "balance-history.json",
+    "coverage.json",  # every line of the official posts read, with its row or refusal (tools/kb/coverage.py)
+    "research-history.json",
+    "quarantine.json",  # rows whose subject stopped resolving, held back (tools/kb/quarantine.py)
+    "sweep.json",
+    "digest-history.json",
+)
+# A research lane, or a pass's dated document (meta-<day>, refresh-<day>), which the lifecycle folds.
+KB_LANE = re.compile(r"research/[a-z0-9][a-z0-9-]{0,39}\.json")
+KB_CHANGES = "data/kb-changes/"
+# A run's own changes file: data/kb-changes/<day>-<mode>-<run id>.jsonl (wowstats.kb.publish.run_changes_path).
+KB_CHANGES_FILE = re.compile(r"data/kb-changes/[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.jsonl")
+KB_LOCK = "data/kb.lock"
+KB_EXPORT = "data/kb-export/"  # the readable snapshot the weekly export rewrites (nothing reads it)
+EXPORT_MODE = "export"
+CHANGES_CAP = 16 << 20  # bytes of one changes file (tools/kb/apply.py FILE_CAP)
+VECTOR_KEY = re.compile(r"[0-9a-f]{40}")  # wowstats.analysis.embed.key_of: the SHA-1 of the text embedded
+VECTOR_BYTES = 384 * 2  # bge-small-en-v1.5's 384 values as float16 (wowstats/kb/store.py)
+# Each changeset op (wowstats/kb/store.py apply) and its fields, exactly.
+OPS = {"put": {"op", "doc", "coll", "key", "row"}, "del": {"op", "doc", "coll", "key"}, "head": {"op", "doc", "head"},
+       "drop": {"op", "doc"}, "order": {"op", "doc", "coll", "keys"}, "vec": {"op", "key", "v"},
+       "unvec": {"op", "key"}}
+PLAIN_KEY = re.compile(r"[A-Za-z0-9_.:@/+-]{1,200}")  # a row collection's name or a row's key
 SAFE = re.compile(r"[^\w./+-]")  # a path in an issue: no markup
 
 
@@ -132,10 +165,26 @@ def is_data(path: str) -> bool:
                                for g in DATA_GLOBS)
 
 
-def may_change(path: str) -> bool:
+def is_changes(path: str) -> bool:
+    """A KB changes file (data/kb-changes/<plain name>.jsonl)."""
+    return bool(KB_CHANGES_FILE.fullmatch(path))
+
+
+def is_export(path: str) -> bool:
+    """What only the weekly export mode writes: the pin, and the readable snapshot."""
+    return path == KB_LOCK or (path.startswith(KB_EXPORT) and ".." not in path.split("/"))
+
+
+def kb_document(name: str) -> bool:
+    """A KB document a run may change: KB_DATA, a research lane, or one with its own rule (JSON_RULES)."""
+    return isinstance(name, str) and (name in KB_DATA or bool(KB_LANE.fullmatch(name)) or name in JSON_RULES)
+
+
+def may_change(path: str, mode: str | None = None) -> bool:
     """Whether the job may change `path` at all (its content rules apply after): every file any mode writes
     is here (tests/test_kb_watch_stops.py checks each mode's writers)."""
-    return is_data(path) or path in LINES or path in VERSION_LINES or path in JSON_RULES
+    return (is_data(path) or path in LINES or path in VERSION_LINES or is_changes(path)
+            or (mode == EXPORT_MODE and is_export(path)))
 
 
 def _same_but(pattern: str, a: str, b: str) -> bool:
@@ -226,7 +275,7 @@ def json_problems(path: str, old: str | None, new: str | None) -> list[str]:
         a, b = json.loads(old or ""), json.loads(new or "")
     except ValueError:
         return [f"`{path}` was added, deleted or isn't JSON"]
-    if path == "data/kb/watch.json" and (why := _new_threads(a, b)):
+    if path == "watch.json" and (why := _new_threads(a, b)):
         return [f"`{path}`: {why}"]
 
     def walk(x, y, at: str) -> str | None:
@@ -245,7 +294,7 @@ def json_problems(path: str, old: str | None, new: str | None) -> list[str]:
     return [f"`{path}`: {SAFE.sub('', where)[:120]} (only {', '.join(sorted(keys))} may move)"] if where else []
 
 
-STAFF_REGISTRY = "data/kb/forum-staff.json"
+STAFF_REGISTRY = "forum-staff.json"
 
 
 def _staff_entries(registry: dict) -> set[tuple[str, str, int]]:
@@ -295,6 +344,96 @@ def staff_problems(path: str, old: str | None, new: str | None) -> list[str]:
 JSON_RULES = {**dict.fromkeys(JSON_KEYS, json_problems), STAFF_REGISTRY: staff_problems}
 
 
+def op_problem(op) -> str | None:
+    """Why one line of a changes file isn't a changeset op the job may apply, or None."""
+    if not isinstance(op, dict) or op.get("op") not in OPS or set(op) != OPS[op["op"]]:
+        return "not a changeset op (wowstats/kb/store.py: put, del, head, drop, order, vec, unvec, their fields only)"
+    kind = op["op"]
+    if kind in ("vec", "unvec"):
+        if not isinstance(op["key"], str) or not VECTOR_KEY.fullmatch(op["key"]):
+            return "a vector's key isn't a text's SHA-1"
+        if kind == "vec":
+            try:
+                raw = base64.b64decode(op["v"], validate=True) if isinstance(op["v"], str) else b""
+            except ValueError:
+                raw = b""
+            if len(raw) != VECTOR_BYTES:
+                return f"a vector that isn't {VECTOR_BYTES} bytes of float16"
+        return None
+    doc = op["doc"]
+    if not kb_document(doc):
+        return f"`{SAFE.sub('', str(doc))[:80]}` isn't a KB document the job may change"
+    if kind == "drop" and doc in JSON_RULES:
+        return f"`{doc}` can't be deleted"
+    if kind in ("put", "del", "order") and not (isinstance(op["coll"], str) and PLAIN_KEY.fullmatch(op["coll"])):
+        return "a row collection that isn't a plain name"
+    if kind in ("put", "del") and not (isinstance(op["key"], str) and 0 < len(op["key"]) <= 300):
+        return "a row key that isn't a short string"
+    if kind == "put" and not isinstance(op["row"], dict):
+        return "a row that isn't an object"
+    if kind == "head" and not isinstance(op["head"], dict):
+        return "a head that isn't an object"
+    if kind == "order" and not (isinstance(op["keys"], list) and all(isinstance(k, str) for k in op["keys"])):
+        return "an order that isn't a list of keys"
+    return None
+
+
+def read_changes(path: str, text: str) -> tuple[list[dict], list[str]]:
+    """(the ops, why the file isn't a changes file the job may apply: [] when it is)."""
+    if len(text.encode("utf-8")) > CHANGES_CAP:
+        return [], [f"`{path}` is over {CHANGES_CAP >> 20} MB"]
+    ops = []
+    for n, line in enumerate(text.splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            op = json.loads(line)
+        except ValueError:
+            return [], [f"`{path}` line {n} isn't JSON"]
+        why = op_problem(op)
+        if why:
+            return [], [f"`{path}` line {n}: {why}"]
+        ops.append(op)
+    return ops, []
+
+
+def _dump(doc) -> str | None:
+    return None if doc is None else json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+
+
+def changes_problems(path: str, text: str | None, base: str | None = None) -> list[str]:
+    """Why a run's KB changes file isn't the job's to merge alone, or []: its ops (read_changes), then each
+    document with a rule (JSON_RULES) as the KB holds it before and after the changes, applied to a copy of the
+    KB at git ref `base` (None: the KB in use, wowstats.kb.api)."""
+    if text is None:
+        return [f"`{path}` was deleted: a run never deletes a KB changes file (the weekly export folds them)"]
+    ops, out = read_changes(path, text)
+    if out:
+        return out
+    ruled = sorted({op["doc"] for op in ops if op.get("doc") in JSON_RULES})
+    if not ruled:
+        return []
+    import contextlib  # noqa: PLC0415
+    import shutil  # noqa: PLC0415
+    import tempfile  # noqa: PLC0415
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import web  # noqa: PLC0415 - tools/kb/web.py
+    from wowstats.kb import api  # noqa: PLC0415
+
+    with (web.kb_at(base) if base else contextlib.nullcontext()), tempfile.TemporaryDirectory() as t:
+        before = {d: api.document(d) for d in ruled}
+        copy, changes = Path(t) / "after.db", Path(t) / "changes.jsonl"
+        shutil.copy(api.path(), copy)
+        changes.write_text("".join(json.dumps(op, ensure_ascii=False) + "\n" for op in ops), encoding="utf-8")
+        web.kb_cli("apply", str(changes), "--db", str(copy))
+        with api.use(copy):
+            after = {d: api.document(d) for d in ruled}
+    for d in ruled:
+        out += JSON_RULES[d](d, _dump(before[d]), _dump(after[d]))
+    return out
+
+
 def _git(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True)
 
@@ -338,9 +477,10 @@ def _text(ref: str | None, p: str) -> str | None:
     return r.stdout if r.returncode == 0 else None
 
 
-def problems(base: str, head: str | None = None) -> list[str]:
+def problems(base: str, head: str | None = None, mode: str | None = None) -> list[str]:
     """Why the change from `base` to `head` (default: the work tree) isn't the job's to merge alone: [] when
-    every path is allowed."""
+    every path is allowed. `mode`: the refresh job's (default: $MODE); only `export` may move the KB's pin."""
+    mode = mode if mode is not None else os.environ.get("MODE")
     out, outside = [], []
     modes = bad_modes(base, head)
     if modes:
@@ -351,8 +491,18 @@ def problems(base: str, head: str | None = None) -> list[str]:
             continue
         if is_data(p):
             continue
-        if p in JSON_RULES:
-            out += JSON_RULES[p](p, _text(base, p), _text(head, p))
+        if is_changes(p):
+            was, now = _text(base, p), _text(head, p)
+            if now is None and mode == EXPORT_MODE and was is not None:
+                continue  # the weekly export folded it into the pin
+            # The run's own file (KB_CHANGES_NAME, set by the refresh job) grows with each of its commits.
+            own = p == f"{KB_CHANGES}{os.environ.get('KB_CHANGES_NAME') or '-'}.jsonl"
+            if was is not None and now is not None and not own:
+                out.append(f"`{SAFE.sub('', p)}`: a run never changes another run's KB changes file")
+                continue
+            out += changes_problems(p, now, base)
+            continue
+        if mode == EXPORT_MODE and is_export(p):
             continue
         if p in LINES or p in VERSION_LINES:
             out += line_problems(p, _text(base, p), _text(head, p))
@@ -370,8 +520,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--base", required=True)
     ap.add_argument("--head", help="a commit to check instead of the work tree")
+    ap.add_argument("--mode", help="the refresh job's mode (default: $MODE)")
     a = ap.parse_args(argv)
-    got = problems(a.base, a.head)
+    got = problems(a.base, a.head, a.mode)
     print("\n".join(got) or "every changed path is on the list")
     return 1 if got else 0
 

@@ -32,6 +32,9 @@ from pathlib import Path
 
 import pytest
 
+from tests import kbtest
+from wowstats.kb import api
+
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools" / "kb"
 
@@ -91,12 +94,12 @@ def test_third_party_may_move_its_version_mentions_only():
 
 
 def test_watch_json_may_move_what_it_accepted_never_where_it_fetches_from():
-    old = (ROOT / "data/kb/watch.json").read_text()
-    d = json.loads(old)
+    d = api.document("watch.json")
+    old = json.dumps(d)
     moved = json.loads(old)
     moved["polestar"]["known"], moved["checked"] = "v9.9.9", "2026-12-02"
     moved["foreverdb"]["known"], moved["addons"][0]["known"] = "0d0c1bb878495dbc", "bundle/v99"
-    assert allowed.json_problems("data/kb/watch.json", old, json.dumps(moved)) == []
+    assert allowed.json_problems("watch.json", old, json.dumps(moved)) == []
     for change in (lambda x: x["polestar"].update(repo="someone/polestar"),
                    lambda x: x["foreverdb"].update(manifest="https://example.org/m.json"),
                    lambda x: x["addons"].append({"name": "x", "repo": "a/b", "known": "v1"}),
@@ -104,18 +107,33 @@ def test_watch_json_may_move_what_it_accepted_never_where_it_fetches_from():
                    lambda x: x["polestar"].update(extra=1)):
         bad = json.loads(json.dumps(d))
         change(bad)
-        assert allowed.json_problems("data/kb/watch.json", old, json.dumps(bad)), bad
-    assert allowed.json_problems("data/kb/watch.json", old, "not json")
+        assert allowed.json_problems("watch.json", old, json.dumps(bad)), bad
+    assert allowed.json_problems("watch.json", old, "not json")
 
 
 @pytest.mark.parametrize("path", [
     "shipper/wow_stats.py",  # the Recorder's version and checksum, downloaded by players' machines
     ".github/workflows/ci.yml", "wowstats/gear.py", "web/app.js", "site/package.json", "uv.lock",
     "tests/data/fake_client.py", "tests/data/Polestar.lua", "tests/test_gear.py",
-    "data/kb/sources.json", "data/kb/budget.json", "data/kb/rules.json", "tools/kb/allowed.py",
+    "data/kb.lock", "data/kb-export/rules.json", "data/kb/news.json", "tools/kb/allowed.py",
     "tools/craft_reference/export.py", "data/game-items.json"])
 def test_anything_else_is_not_the_jobs_to_merge(path):
     assert not allowed.is_data(path) and path not in allowed.LINES and path not in allowed.VERSION_LINES
+    assert not allowed.may_change(path)  # the pin and the export: the weekly export mode's alone
+
+
+def test_the_kb_documents_a_run_may_change_are_the_data_ones():
+    """The KB documents a changes file may name: the data the modes write, the lanes, watch.json and
+    forum-staff.json under their own rules; never the allow list, the code's rules or the professions data."""
+    for name in ("news.json", "sweep.json", "research/classes.json", "research/refresh-2026-12-12.json",
+                 "watch.json", "forum-staff.json", "quarantine.json"):
+        assert allowed.kb_document(name), name
+    for name in ("sources.json", "rules.json", "budget.json", "riding.md", "professions/favor.json",
+                 "research/a/b.json", "research/../rules.json", "research/X.json"):
+        assert not allowed.kb_document(name), name
+    assert allowed.may_change("data/kb-changes/2026-12-12-watch-1-1.jsonl")
+    assert not allowed.may_change("data/kb-changes/../kb.lock") and not allowed.may_change("data/kb-changes/x.json")
+    assert allowed.may_change("data/kb.lock", "export") and allowed.may_change("data/kb-export/rules.json", "export")
 
 
 def test_every_export_the_job_runs_writes_on_the_list():
@@ -140,26 +158,23 @@ def test_every_fixture_the_regen_can_move_is_on_the_list():
 def test_every_file_a_model_mode_writes_is_on_the_list(tmp_path):
     """2026-12-04: the official run's candidate was refused before its push, `data/kb/forum-staff.json` "not on
     the list the job may merge alone", while that mode writes it. Each writer of the official, review, refresh
-    and sweep modes is run into an empty folder here, and every path it writes must be one the job may change."""
+    and sweep modes is run into an empty KB here, and every document it writes must be one a run's changes file
+    may name (tools/kb/allowed.py kb_document)."""
     from wowstats.analysis import kbschema
 
     lifecycle, community, sweep = load("lifecycle"), load("community"), load("sweep")
-    kb = ROOT / "data" / "kb"
-    tree = lifecycle.load(kb)
+    tree = lifecycle.load()
     tree["history"]["weeks"] = tree["history"].get("weeks") or [{"week": "2026-01-05", "titles": ["x"]}]
     tree["community"] = tree["community"] or {"weeks": []}
     tree["endgame"] = tree["endgame"] or {"sections": []}
-    out = tmp_path / "kb"
-    (out / "research").mkdir(parents=True)
-    written = {f"data/kb/{p}" for p in lifecycle.write(tree, out)}  # official, review: the lanes and digests
-    assert {"data/kb/news.json", "data/kb/endgame.json", "data/kb/community.json"} <= written
-    (out / "sources.json").write_text((kb / "sources.json").read_text())
-    kbschema.save_staff_posts(out / "sources.json", ["https://us.forums.blizzard.com/en/wow/t/2403040/18"])
-    assert (out / "forum-staff.json").is_file()  # official and refresh: a staff post the model cited
-    written |= {"data/kb/forum-staff.json"}
-    for writer in (community.OUT, sweep.KB / "sweep.json", lifecycle.STATE, watch.STATE):  # review, sweep, all
-        written.add(writer.relative_to(ROOT).as_posix())
-    assert [p for p in sorted(written) if not allowed.may_change(p)] == []
+    with kbtest.use(tmp_path, {"sources.json": api.document("sources.json")}):
+        written = set(lifecycle.write(tree))  # official, review: the lanes and digests
+        assert {"news.json", "endgame.json", "community.json"} <= written
+        kbschema.save_staff_posts(["https://us.forums.blizzard.com/en/wow/t/2403040/18"])
+        assert api.exists("forum-staff.json")  # official and refresh: a staff post the model cited
+        written |= {"forum-staff.json"}
+    written |= {community.OUT, sweep.NAME, lifecycle.STATE, watch.STATE}  # review, sweep, all
+    assert [p for p in sorted(written) if not allowed.kb_document(p)] == []
 
 
 def test_every_file_whose_clone_line_the_bump_moves_is_line_pinned():
@@ -436,7 +451,7 @@ def test_no_run_waits_for_an_earlier_pr():
 
 @pytest.fixture
 def state():
-    return json.loads((ROOT / "data" / "kb" / "watch.json").read_text())
+    return api.document("watch.json")
 
 
 class Fetch:
@@ -495,15 +510,15 @@ def test_a_licence_refusal_says_what_a_person_decides_once_and_the_next_run_edit
 
 def test_a_symlink_or_an_executable_at_a_data_path_is_not_the_jobs(repo):
     base = _git(repo, "rev-parse", "HEAD")
-    (repo / "data/kb").mkdir(parents=True)
-    (repo / "data/kb/news.json").symlink_to("../../shipper/wow_stats.py")
+    (repo / "data/kb-changes").mkdir(parents=True)
+    (repo / "data/kb-changes/2026-12-12-watch-1-1.jsonl").symlink_to("../../shipper/wow_stats.py")
     (repo / "data/route-reference.json").chmod(0o755)
     got = allowed.problems(base)
-    assert len(got) == 1 and "news.json" in got[0] and "route-reference.json" in got[0], got
+    assert len(got) == 1 and "2026-12-12-watch-1-1.jsonl" in got[0] and "route-reference.json" in got[0], got
     _git(repo, "add", "-A")
     _git(repo, "commit", "-qm", "a link and an executable")
     got = allowed.problems(base, "HEAD")
-    assert len(got) == 1 and "news.json" in got[0] and "route-reference.json" in got[0], got
+    assert len(got) == 1 and "2026-12-12-watch-1-1.jsonl" in got[0] and "route-reference.json" in got[0], got
 
 
 def test_a_data_glob_stays_inside_its_folder(repo):

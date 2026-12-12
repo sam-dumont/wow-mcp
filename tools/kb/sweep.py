@@ -1,11 +1,11 @@
 """The knowledge base's monthly sweep: every cited URL fetched once, no model.
 
-    uv run python tools/kb/sweep.py              # write data/kb/sweep.json, print the summary
+    uv run python tools/kb/sweep.py              # write the KB's sweep.json, print the summary
     uv run python tools/kb/sweep.py --github     # and keep the one sweep issue (label kb-watch)
 
-For each URL a rule, statement or contradiction cites (data/kb/rules.json,
-data/kb/research/*.json), records its HTTP status and the hash of its text
-in data/kb/sweep.json, and compares with the last sweep:
+For each URL a rule, statement or contradiction cites (the KB's rules.json,
+the KB's research/*.json), records its HTTP status and the hash of its text
+in the KB's sweep.json, and compares with the last sweep:
 
 - gone: 404 or 410 (a 403, 429 or network error is "unreadable": many
   sites refuse robots, which says nothing about the page);
@@ -36,16 +36,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import web  # noqa: E402
 from wowstats.analysis import kbschema  # noqa: E402
+from wowstats.kb import api  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-KB = ROOT / "data" / "kb"
+NAME = "sweep.json"  # the KB document (wowstats.kb.api)
 STALE_DAYS = 120
 LABEL = "kb-watch"
 HASH = re.compile(r"[0-9a-f]{64}")  # web.digest: sha256 hex
 
 
-def cited(kb_dir: Path = KB) -> dict[str, list[str]]:
-    """{url: [the ids that cite it]} over every KB file."""
+def _lanes():
+    for name in api.names("research/"):
+        if name.endswith(".json") and name.count("/") == 1:
+            yield api.document(name)
+
+
+def cited() -> dict[str, list[str]]:
+    """{url: [the ids that cite it]} over every KB document."""
     out: dict[str, list[str]] = defaultdict(list)
 
     def add(rec: dict, rid: str) -> None:
@@ -53,10 +60,9 @@ def cited(kb_dir: Path = KB) -> dict[str, list[str]]:
             if isinstance(u, str) and u.startswith("https://") and rid not in out[u]:
                 out[u].append(rid)
 
-    for name, r in json.loads((kb_dir / "rules.json").read_text(encoding="utf-8"))["rules"].items():
+    for name, r in (api.document("rules.json") or {"rules": {}})["rules"].items():
         add(r, f"rule:{name}")
-    for p in sorted((kb_dir / "research").glob("*.json")):
-        d = json.loads(p.read_text(encoding="utf-8"))
+    for d in _lanes():
         for name, r in (d.get("rules") or {}).items():
             add(r, f"rule:{name}")
         for k in ("statements", "contradictions", "facts", "notes"):
@@ -65,11 +71,10 @@ def cited(kb_dir: Path = KB) -> dict[str, list[str]]:
     return dict(out)
 
 
-def stale(kb_dir: Path = KB, today: date | None = None) -> list[str]:
+def stale(today: date | None = None) -> list[str]:
     today = today or datetime.now(UTC).date()
     old = []
-    for p in sorted((kb_dir / "research").glob("*.json")):
-        d = json.loads(p.read_text(encoding="utf-8"))
+    for d in _lanes():
         for r in list(d.get("statements") or []) + list(d.get("facts") or []) + list(d.get("notes") or []):
             try:
                 if (today - date.fromisoformat(r["last_verified"])).days > STALE_DAYS:
@@ -143,12 +148,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--github", action="store_true", help="open, edit or close the sweep issue (GH_TOKEN)")
     ap.add_argument("--pause", type=float, default=0.5, help="seconds between two fetches")
     a = ap.parse_args(argv)
-    path = KB / "sweep.json"
-    was = json.loads(path.read_text(encoding="utf-8")).get("urls", {}) if path.exists() else {}
+    was = (api.document(NAME) or {}).get("urls", {})
     urls = cited()
     now, look = sweep(urls, web.Fetcher(a.pause), was)
     day = datetime.now(UTC).date().isoformat()
-    path.write_text(json.dumps({"swept": day, "urls": now}, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    api.put_document(NAME, json.loads(json.dumps({"swept": day, "urls": now}, sort_keys=True)))
     old = stale()
     body = body_of(look, urls, old, day)
     did = web.keep_issue(web.GitHub(web.repo()), "sweep", LABEL,

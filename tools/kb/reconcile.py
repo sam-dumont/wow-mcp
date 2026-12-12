@@ -59,10 +59,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import land  # noqa: E402
 import watch  # noqa: E402
 
+import web  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 LABEL = "kb-watch"
 REMAKE = "kb-watch"  # the only branch whose change is deterministic (the versions lane)
-STATE = "data/kb/watch.json"
+STATE = "watch.json"  # the KB document (wowstats.kb.api)
 ROW = re.compile(r"^\| (.+?) \| `(.*)` \| `(.*)` \| .*\|$", re.M)
 # Kinds whose values are release numbers: a later one on main settles the issue.
 VERSIONED = {"client-build", "polestar", "addons"}
@@ -73,7 +75,11 @@ def git(*args: str) -> str:
 
 
 def state_at(ref: str) -> dict:
-    return json.loads(git("show", f"{ref}:{STATE}"))
+    """watch.json as the KB held it at a git ref (web.kb_at)."""
+    from wowstats.kb import api  # noqa: PLC0415
+
+    with web.kb_at(ref):
+        return api.document(STATE)
 
 
 # ------------------------------------------------------------------ 1. the open PRs

@@ -15,7 +15,7 @@ from wowstats import spending
 from wowstats.analysis import kbschema
 
 DATA = Path(__file__).resolve().parent.parent / "data"
-ALLOW = kbschema.load_allow(DATA / "kb" / "sources.json")
+ALLOW = kbschema.load_allow()
 # What every class's guide answers (the owner's list, 2026-11-19).
 NEEDED = {"spec", "talents", "stats", "spells", "solo", "dungeon", "quests", "mistakes", "respec", "habit"}
 ALLIANCE_MAPS = {1453, 1455, 1457}

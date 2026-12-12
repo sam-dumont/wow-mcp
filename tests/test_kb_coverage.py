@@ -16,6 +16,7 @@ import refresh  # noqa: E402
 import watch  # noqa: E402
 
 import web  # noqa: E402
+from tests import kbtest  # noqa: E402
 
 FORUM = "https://us.forums.blizzard.com/en/wow"
 # The 7 Dec post's shape: a class under a list item, its lines in a nested list (made-up wording).
@@ -48,23 +49,20 @@ def test_a_post_splits_into_its_lines_headings_apart_and_quotes_left_out():
 
 
 def _kb(tmp_path, posts):
-    kb = tmp_path / "kb"
-    (kb / "research").mkdir(parents=True)
-    (kb / "balance.json").write_text(json.dumps({"records": [
-        {"id": "balance:x:lacerate", "quote": "Lacerate weapon damage per stack increased"}]}))
-    (kb / "rules.json").write_text(json.dumps({"rules": {"bear.threat": {"statement": "s"}}}))
-    (kb / "coverage.json").write_text(json.dumps({"posts": posts}))
-    return kb
+    return kbtest.use(tmp_path, {
+        "balance.json": {"records": [{"id": "balance:x:lacerate", "quote": "Lacerate weapon damage per stack increased"}]},
+        "rules.json": {"rules": {"bear.threat": {"statement": "s"}}},
+        "coverage.json": {"posts": posts}})
 
 
 def test_each_line_needs_a_quote_a_mapping_to_a_record_the_kb_holds_or_a_reason(tmp_path):
     url = f"{FORUM}/t/1/2"
     text = "\n".join(coverage.lines_of(COOKED))
-    kb = _kb(tmp_path, {url: {"lines": 4, "refused": [{"quote": "Developers’ notes: we will", "why": "commentary"}],
+    with _kb(tmp_path, {url: {"lines": 4, "refused": [{"quote": "Developers’ notes: we will", "why": "commentary"}],
                               "mapped": [{"quote": "Maul threat is now", "by": "rule:bear.threat"},
-                                         {"quote": "Boss loot now goes", "by": "balance:gone"}]}})
-    # The same post under its slugged URL is the same post (2026-12-08: counted twice).
-    problems, table = coverage.check({url: text, f"{FORUM}/t/some-thread/1/2": text, f"{FORUM}/t/1/3": "x"}, kb)
+                                         {"quote": "Boss loot now goes", "by": "balance:gone"}]}}):
+        # The same post under its slugged URL is the same post (2026-12-08: counted twice).
+        problems, table = coverage.check({url: text, f"{FORUM}/t/some-thread/1/2": text, f"{FORUM}/t/1/3": "x"})
     assert list(table) == [url]
     by = {r["line"][:4]: r.get("by") or r.get("refused") for r in table[url]}
     assert by == {"Maul": "rule:bear.threat", "Lace": "balance:x:lacerate", "Boss": None, "Deve": "commentary"}
@@ -97,11 +95,9 @@ def test_the_gate_checks_the_official_passs_line_reads_only(tmp_path, monkeypatc
 
 
 def test_an_entry_under_a_url_is_read_under_its_post_key(tmp_path):
-    path = tmp_path / "coverage.json"
-    path.write_text(json.dumps({"posts": {
+    doc = coverage.load({"posts": {
         f"{FORUM}/t/5/6": {"lines": 3, "refused": [{"quote": "a b", "why": "x"}]},
-        f"{FORUM}/t/hotfixes/5/6": {"lines": 3, "mapped": [{"quote": "c d", "by": "rule:a"}]}}}))
-    doc = coverage.load(path)
+        f"{FORUM}/t/hotfixes/5/6": {"lines": 3, "mapped": [{"quote": "c d", "by": "rule:a"}]}}})
     assert list(doc["posts"]) == ["us.forums.blizzard.com/5/6"]
     assert doc["posts"]["us.forums.blizzard.com/5/6"]["mapped"] == [{"quote": "c d", "by": "rule:a"}]
     assert coverage.post_key(f"{FORUM}/t/slug/5/6") == coverage.post_key(f"{FORUM}/t/5/6/")
@@ -153,10 +149,9 @@ def test_the_model_sees_known_lines_marked_and_its_skips_become_refusals_or_mapp
 
 def test_a_line_the_model_calls_known_by_its_group_id_is_a_mapping(tmp_path):
     # 8 Dec 2026 (#733): the model is shown group ids; three lines answered `known` with one fell through.
-    (tmp_path / "research").mkdir()
-    (tmp_path / "research" / "pvp.json").write_text(json.dumps(
-        {"groups": {"pvp:G:1": {}}, "notes": [{"id": "pvp:G:1:n1", "statement": "pvp:G:1", "text": "x"}]}))
-    ids = coverage.kb_ids(tmp_path)
+    with kbtest.use(tmp_path, {"research/pvp.json": {
+            "groups": {"pvp:G:1": {}}, "notes": [{"id": "pvp:G:1:n1", "statement": "pvp:G:1", "text": "x"}]}}):
+        ids = coverage.kb_ids()
     assert {"pvp:G:1", "pvp:G:1:n1"} <= ids
     doc = {"posts": {}}
     refresh.post_coverage({1: ["A new 15v15 battleground opens."]}, f"{FORUM}/t/2", "d", [], [],
@@ -227,8 +222,8 @@ def test_a_found_thread_is_unread_in_the_format_every_reader_parses_and_read_fir
     assert watch.changes(state, now)["changed_official"] == ["forum-7", "hotfixes"]
     a = {"official": [], "staff_threads": {"forum": FORUM}}
     b = {**a, "official": [{**entry, "known": ""}]}
-    assert allowed.json_problems("data/kb/watch.json", json.dumps(a), json.dumps(b))
-    assert allowed.json_problems("data/kb/watch.json", json.dumps(a), json.dumps({**a, "official": [entry]})) == []
+    assert allowed.json_problems("watch.json", json.dumps(a), json.dumps(b))
+    assert allowed.json_problems("watch.json", json.dumps(a), json.dumps({**a, "official": [entry]})) == []
 
 
 def test_a_short_line_counts_and_only_the_markup_makes_a_heading():
@@ -251,14 +246,14 @@ def test_the_merge_list_takes_a_new_staff_thread_and_nothing_else():
     a = {"official": [{"key": "x", "kind": "page", "url": "u", "known": "1"}], "staff_threads": {"forum": FORUM}}
     new = json.loads(json.dumps(a))
     new["official"].append({**watch.thread_entry(FORUM, 2438971), "known": "537 posts, staff"})
-    path = "data/kb/watch.json"
+    path = "watch.json"
     assert allowed.json_problems(path, json.dumps(a), json.dumps(new)) == []
     for bad in ({**watch.thread_entry(FORUM, 1), "url": "https://evil.example/t/1.json"},
                 {**watch.thread_entry(FORUM, 1), "extra": 1}, {**watch.thread_entry(FORUM, 1), "key": "x"}):
         b = json.loads(json.dumps(a))
         b["official"].append(bad)
         assert allowed.json_problems(path, json.dumps(a), json.dumps(b)), bad
-    assert allowed.may_change("data/kb/coverage.json")
+    assert allowed.kb_document("coverage.json")
 
 
 def test_the_7_dec_fixes_reach_the_answers_that_name_their_subjects():

@@ -1,4 +1,4 @@
-"""Balance changes from the weekly passes, into data/kb/balance.json (wowstats.balance).
+"""Balance changes from the weekly passes, into the KB's balance.json (wowstats.balance).
 
 The meta pass (meta.py) and the refresh pass (refresh.py) read new patch notes and staff posts; on
 a statement about an official balance change the model fills `balance`: the mechanic, the modes
@@ -13,12 +13,12 @@ a one-line effect. Code keeps it only when (attach):
 - every number in `old` and `new` is in the source text the model read (no number of its own);
 - the effect is short and doesn't copy the source (wowstats.analysis.verbatim).
 
-lifecycle.py folds it into data/kb/balance.json (promote) as a dated fact row (wowstats.balance): its
+lifecycle.py folds it into the KB's balance.json (promote) as a dated fact row (wowstats.balance): its
 subject resolved by code from the change's own fields (balance.resolve: the talent or spell its effect names,
 else its spec or class, else a dungeon or a system), its attribute from the mechanic and whether the notes give
 a value, valid_from the day it took effect, its quote the statement's (the page's own words the pass already
 checked). A row is closed only by a newer one: when the statement `supersedes` the statement an open row was
-written from, that row gets valid_until and moves to data/kb/balance-history.json; nothing else closes one (the
+written from, that row gets valid_until and moves to the KB's balance-history.json; nothing else closes one (the
 KB-as-facts pilot's inferred closing made 7 of its 10 errors). A new row on the subject, attribute and
 applies_to of an open one, naming none, is refused and listed: one open row per key. One row per change, its classes and
 spec the statement's (or, for a statement with no class, the class its topic names: "Hunter: Volley";
@@ -205,7 +205,7 @@ def _quote(s: dict) -> str | None:
 
 
 def record(s: dict) -> dict | None:
-    """A statement carrying `balance` as a data/kb/balance.json fact row."""
+    """A statement carrying `balance` as a balance.json fact row."""
     b = s.get("balance")
     if not isinstance(b, dict):
         return None
@@ -259,11 +259,11 @@ def same_change(a: dict, b: dict) -> bool:
 
 def promote(doc: dict, s: dict, history: dict | None = None, closed: list | None = None,
             refused: list | None = None) -> bool:
-    """Fold a statement's balance change into data/kb/balance.json's open
+    """Fold a statement's balance change into the KB's balance.json's open
     rows, newest first; the same change twice (same_change) is one row. When
     the statement `supersedes` the statement an open row came from, that row
     closes (valid_until: the new row's valid_from) and moves to `history`
-    (data/kb/balance-history.json), its id in `closed`. A row with no quote,
+    (the KB's balance-history.json), its id in `closed`. A row with no quote,
     or on the key of an open row it doesn't supersede, is not added (the
     second listed in `refused`)."""
     r = record(s)

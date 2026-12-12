@@ -61,7 +61,16 @@ OUT = ROOT / "data" / "craft-reference.json"
 # The tables read from text Polestar writes for players (its notes and goals): checked for lost rows.
 GUARDED = ("guides", "trainer", "pattern_vendor", "vendor", "trainer_npcs", "recipes", "patterns")
 DUMP = ROOT / "tools" / "route_reference" / "dump.lua"
-WATCH = ROOT / "data" / "kb" / "watch.json"
+
+
+def watched_build() -> str:
+    """The client build the KB watch took (watch.json in the KB, tools/kb/watch.py): every client table
+    follows it."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from wowstats.kb import api  # noqa: PLC0415
+
+    return api.document("watch.json")["client_build"]["known"]
+
 HOTFIXES = ROOT / "data" / "client-hotfixes.json"
 # The crafting skill lines (and the gathering ones whose guides craft:
 # Mining smelts). Fishing, Herbalism and Skinning make nothing.
@@ -268,9 +277,6 @@ def tool_tables(totems: list[dict], categories: list[dict], sparse: dict, recipe
     return tools
 
 
-def watched_build() -> str:
-    """The client build the KB watch took (tools/kb/watch.py): every client table follows it."""
-    return json.loads(WATCH.read_text(encoding="utf-8"))["client_build"]["known"]
 
 
 def hotfixes() -> dict:

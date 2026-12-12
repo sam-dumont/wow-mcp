@@ -445,6 +445,9 @@ jobs:
           registry: dhi.io
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
+      # The knowledge base file the image carries (wowstats/kb/kb.sqlite, not in git): built from the pin
+      # in data/kb.lock and the pending data/kb-changes/ (docs/kb.md, "Where the KB lives").
+      - run: python3 -m wowstats.kb materialize
       - run: docker build -t wow-stats:ci .
       - name: The renderer image starts Chromium (read-only root, uid 10001)
         run: |
