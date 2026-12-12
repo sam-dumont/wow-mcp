@@ -53,7 +53,8 @@ ABOUT = ("Every line of the Blizzard staff posts the official pass read (tools/k
          "other words (the line's words and the record's id), `refused` the ones no KB record states, each with "
          "its quote and why. "
          "A line whose words a KB record quotes is covered by that record; tools/kb/gates.py fails a run that "
-         "leaves a line with neither.")
+         "leaves a line with neither. `pages`: each official page as last read, the hashes of its lines "
+         "(tools/kb/refresh.py line_key), so the next read sends the model only the lines that are new.")
 _BLOCK = re.compile(r"(</?(?:p|li|ul|ol|h[1-6]|div|blockquote|tr)\b[^>]*>|<(?:br|hr)\b[^>]*>)", re.I)
 _HEADING = re.compile(r"<h[1-6]\b", re.I)
 _LIST = re.compile(r"<(?:ul|ol)\b", re.I)
@@ -281,7 +282,7 @@ def load(path: Path = FILE) -> dict:
             was["read"] = max(str(was.get("read") or ""), str(e.get("read") or ""))
         else:
             posts[key] = dict(e)
-    return {"about": ABOUT, "posts": posts}
+    return {"about": ABOUT, "posts": posts, "pages": dict(doc.get("pages") or {})}
 
 
 QUOTE_KEEP = 12  # words of a refusal's or mapping's quote kept: the post's text stays the post's
@@ -311,7 +312,8 @@ def record(doc: dict, url: str, day: str, lines: list[str], refused: list[dict],
 
 
 def save(doc: dict, path: Path = FILE) -> None:
-    doc = {"about": ABOUT, "posts": dict(sorted(doc["posts"].items()))}
+    doc = {"about": ABOUT, "posts": dict(sorted(doc["posts"].items())),
+           **({"pages": dict(sorted(doc["pages"].items()))} if doc.get("pages") else {})}
     path.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 

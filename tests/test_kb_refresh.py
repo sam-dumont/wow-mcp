@@ -311,7 +311,8 @@ def test_a_recorded_patch_makes_a_schema_valid_lane(state):
 
 
 def test_the_cost_cap_stops_before_the_next_call(state):
-    client = Client({"statements": []}, usage={"input_tokens": 400_000, "output_tokens": 10_000})  # $1.80 a call
+    # $2.80 a call: any next call's worst case (its output reserve alone, $0.32) crosses $3.
+    client = Client({"statements": []}, usage={"input_tokens": 650_000, "output_tokens": 10_000})
     for p in state["official"]:
         p["known"] = ""
     keys = [p["key"] for p in state["official"]]
@@ -333,7 +334,7 @@ def test_a_page_the_cost_cap_left_unread_never_holds_back_the_page_read_before_i
     quote = "Fixed an issue where Hunter pets lost happiness too fast."
     answer = {"statements": [{"topic": "pets", "text": "Hunter pets lose happiness at the normal rate again.",
                               "confidence": "high", "supersedes": "", "quote": quote}]}
-    client = Client(answer, usage={"input_tokens": 600_000, "output_tokens": 10_000})  # $2.60 a call, cap $3
+    client = Client(answer, usage={"input_tokens": 650_000, "output_tokens": 10_000})  # $2.80 a call, cap $3
     out = refresh.run(["hotfixes", "hotfixes-2"], client, Fetch({first["url"]: PAGE.encode(),
                                                                   second["url"]: PAGE.encode()}),
                       cap=3.0, state=state, day="2026-12-09")
@@ -456,43 +457,75 @@ def test_watched_forum_cites_only_the_staff_reply(state):
     assert "player report" not in str(client.requests[0]["messages"])
 
 
-def test_the_cached_prefix_is_the_same_across_pages_and_runs(state):
-    """Two runs a week apart, every official page each: the known statements
-    are the same first block, byte for byte, marked for the 1h cache; only
-    the page block after it varies."""
-    keys = [p["key"] for p in state["official"]]
-    assert len(keys) >= refresh.CACHE_MIN_PAGES
-    for p in state["official"]:
-        p["known"] = ""  # every post of every thread is new
-    # Days no KB record can carry: the known statements come from the real data/kb, whose ids and dates
-    # name the weeks the job ran (2026-11-23's review put "meta-2026-11-23:..." in it and broke a
-    # check that used that day), so only a day before the KB existed tells the run's day leaking apart.
-    days = ("2000-01-03", "2000-01-10")
-    kb = "".join(f.read_text(encoding="utf-8") for f in (ROOT / "data" / "kb").rglob("*") if f.is_file())
-    assert not [d for d in days if d in kb]
-    first, second = Client({"statements": []}), Client({"statements": []})
-    refresh.run(keys, first, Fetch(all_pages(state)), cap=30.0, day=days[0], state=state)
-    refresh.run(keys, second, Fetch(all_pages(state)), cap=30.0, day=days[1], state=state)
-    calls = page_calls(first) + page_calls(second)
-    assert len(calls) == 2 * len(keys)
-    prefixes = {r["messages"][0]["content"][0]["text"] for r in calls}
-    assert len(prefixes) == 1
-    prefix = prefixes.pop()
-    assert all(r["messages"][0]["content"][0]["cache_control"] == {"type": "ephemeral", "ttl": "1h"} for r in calls)
-    assert prefix.startswith("<known_statements>") and "<page" not in prefix
-    assert days[0] not in prefix and days[1] not in prefix
-    # Sorted, so file order can't move it; the system prompt is constant too.
-    heads = [ln for ln in prefix.split("\n") if ln.startswith("## ")]
-    assert heads == sorted(heads) and len(heads) == len(set(heads))
-    assert {r["system"] for r in calls} == {refresh.SYSTEM}
-    assert len({r["messages"][0]["content"][1]["text"] for r in page_calls(first)}) == len(keys)
-
-
-def test_one_or_two_pages_skip_the_cache_write(state):
-    """An hour's cache write costs 2x input: under three pages it costs more than it saves."""
+def test_a_call_carries_only_the_known_statements_its_piece_is_about(state):
+    """2026-12-12: the whole list (131,669 tokens) went with every call, $1.32 to cache for one 36-line staff
+    post. A call now carries the KNOWN_PER_CALL statements sharing the piece's rarest words, uncached."""
     client = Client({"statements": []})
-    refresh.run(["hotfixes"], client, Fetch(all_pages(state)), cap=3.0)
-    assert "cache_control" not in page_calls(client)[0]["messages"][0]["content"][0]
+    refresh.run(["hotfixes"], client, Fetch(all_pages(state)), cap=3.0, state=state)
+    call, = page_calls(client)
+    prefix = call["messages"][0]["content"][0]
+    assert "cache_control" not in prefix and prefix["text"].startswith("<known_statements>")
+    rows = [ln for ln in prefix["text"].split("\n") if ": " in ln and not ln.startswith("## ")]
+    assert 0 < len(rows) <= refresh.KNOWN_PER_CALL < len(refresh.official_statements())
+    assert len(prefix["text"]) < 0.1 * len(refresh.known_block(refresh.official_statements()))
+
+
+DAY1 = ["Fixed an issue where Explosive Trap was not hitting consistently on targets.",
+        "Chromatic Elite Guards now respawn with General Drakkisath.",
+        "Flask of the Titans now requires 20 Gromsblood (was 30) and 6 Stonescale Oil (was 10)."]
+DAY2 = ["Rend Blackhand is now classified as Elite and drops a second Tier 0.5 token."]
+
+
+def hotfixes(days: list[tuple[str, list[str]]]) -> bytes:
+    body = "".join(f"<h2>{d}</h2><ul>" + "".join(f"<li>{t}</li>" for t in ts) + "</ul>" for d, ts in days)
+    return f"<html><body><article><h1>WoW: Forever Hotfixes</h1>{body}</article></body></html>".encode()
+
+
+def test_a_changed_page_sends_only_its_new_lines_under_their_headings(state, monkeypatch):
+    """The hotfixes page only grows: before 2026-12-12 a new day's entry sent the whole page again (566 lines,
+    4 calls, $1.59 at worst). The coverage file keeps the page's lines as read; the next read sends the new
+    ones only, each under its headings, and remembers the page as it now is."""
+    p = next(p for p in state["official"] if p["key"] == "hotfixes")
+    url = p.get("page") or p["url"]
+    first = refresh.run(["hotfixes"], Client({"statements": []}), Fetch({p["url"]: hotfixes([("December 11", DAY1)])}),
+                        cap=3.0, state=state, day="2026-12-11")
+    seen = first["coverage"]["pages"][url]
+    assert seen["read"] == "2026-12-11" and len(seen["seen"]) == len(DAY1)
+    monkeypatch.setattr(refresh.coverage, "load", lambda: {"posts": {}, "pages": first["coverage"]["pages"]})
+    client = Client({"statements": []})
+    out = refresh.run(["hotfixes"], client, Fetch({p["url"]: hotfixes([("December 12", DAY2), ("December 11", DAY1)])}),
+                      cap=3.0, state=state, day="2026-12-12")
+    call, = page_calls(client)
+    sent = call["messages"][0]["content"][1]["text"]
+    assert DAY2[0] in sent and "December 12" in sent
+    assert not any(t in sent for t in DAY1) and "December 11" not in sent
+    assert out["read"] == ["hotfixes"] and len(out["coverage"]["pages"][url]["seen"]) == len(DAY1) + 1
+    # Nothing new on the page: no call, still read.
+    monkeypatch.setattr(refresh.coverage, "load", lambda: {"posts": {}, "pages": out["coverage"]["pages"]})
+    quiet = Client({"statements": []})
+    again = refresh.run(["hotfixes"], quiet, Fetch({p["url"]: hotfixes([("December 12", DAY2), ("December 11", DAY1)])}),
+                        cap=3.0, state=state, day="2026-12-13")
+    assert page_calls(quiet) == [] and again["read"] == ["hotfixes"]
+
+
+def test_one_new_hotfix_entry_costs_cents_not_dollars(state, monkeypatch):
+    """The target the owner set on 2026-12-12: a daily run with one new hotfix entry costs a few cents, well
+    under the $3 cap. The meter's worst case (every output token of the call) stays under $0.50, its input under
+    $0.10."""
+    p = next(p for p in state["official"] if p["key"] == "hotfixes")
+    url = p.get("page") or p["url"]
+    old = [("December 11", DAY1 * 1)]
+    page = hotfixes(old)
+    first = refresh.run(["hotfixes"], Client({"statements": []}), Fetch({p["url"]: page}), cap=3.0, state=state)
+    monkeypatch.setattr(refresh.coverage, "load", lambda: {"posts": {}, "pages": first["coverage"]["pages"]})
+    m = refresh.Meter(3.0)
+    client = Client({"statements": []})
+    refresh.run(["hotfixes"], client, Fetch({p["url"]: hotfixes([("December 12", DAY2)] + old)}), cap=3.0,
+                state=state)
+    call, = page_calls(client)
+    text = call["system"] + "".join(b["text"] for b in call["messages"][0]["content"])
+    assert m.estimate(text) < 0.50 and len(text) / refresh.CHARS_PER_TOKEN * 4.0 / 1e6 < 0.10
+    assert url in first["coverage"]["pages"]
 
 
 def test_the_meter_prices_the_hour_cache_and_logs_each_call(monkeypatch, tmp_path):

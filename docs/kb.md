@@ -354,11 +354,25 @@ Every step of the three scheduled modes, and which side it is on:
 | gates, PR, merge, issues | all | `gates.py`, `land.py`, `watch.py --github` | deterministic |
 
 The model's calls are listed in each run's job summary, one row a call
-with `cache_creation_input_tokens` and `cache_read_input_tokens`. The
-official pass sends the known statements as its first block, sorted and
-the same bytes on every page and every run, cached for an hour when it
-reads three pages or more (an hour's write costs twice the input; under
-three pages it costs more than it saves).
+with `cache_creation_input_tokens` and `cache_read_input_tokens`.
+
+**A daily official read costs cents, not dollars** (owner, 2026-12-12).
+On 12 Dec the run paid $1.44 for one 36-line staff post, $1.32 of it to
+cache the whole list of known statements (131,669 tokens), and the hotfixes
+page that changed after it (3 to 4 calls, $1.59 to $2.34 at worst) didn't
+fit the $3 cap. Two changes:
+
+- a call carries only the known statements that share the most rare words
+  with its piece (`refresh.py relevant`, 120 at most, a few thousand
+  tokens), uncached;
+- a page is read as a diff: `data/kb/coverage.json` `pages` keeps the
+  hashes of the lines each official page had when it was last read, and the
+  next read sends only the new lines, each under its headings
+  (`refresh.py changed_part`). Measured on the hotfixes page's December 11
+  entry: 1 call instead of 3, about 10K input tokens instead of 261K, $0.40
+  at worst instead of $2.34 (the output reserve, $0.32, is most of that).
+  The first read after this change has no `pages` entry yet: the whole page
+  minus the lines the KB quotes, 3 calls, $1.21 at worst.
 
 What a watch run does with each change kind, before the PR (`official` is
 the review's):
@@ -561,7 +575,7 @@ or maps, is marked known and needs none; a heading needs none either); an
 answer cut at max_tokens is asked again in two halves. Staff threads are
 read before other pages. Spend is capped per run (`KB_REFRESH_MAX_USD`,
 $3), checked before each call against that call's worst case (its input,
-the cached known statements written or read, all 16,000 output tokens):
+the known statements it carries, all 16,000 output tokens):
 the run stops before a call that could cross it, and a page it didn't read
 lands nothing and turns the run red by name (#696). On 8 Dec 2026 an
 official run on the six pages #694 flagged came to 3 calls, about $1.90

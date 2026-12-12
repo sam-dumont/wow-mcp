@@ -23,8 +23,10 @@ fetched for this pass (web.official_version), and `watch.py --accept official
 --handoff` records exactly that, so the checkpoint can't move past a post
 the model never saw (Codex review, 2026-11-22).
 
-A page goes to the model in pieces (CHUNK_LINES lines that need an answer at
-most; a line the KB already quotes is marked known): one answer for a whole
+A page goes to the model as what changed since its last read (changed_part:
+the lines coverage.json `pages` doesn't hold, under their headings), with
+the known statements that piece is about (relevant), in pieces (CHUNK_LINES
+lines that need an answer at most; a line the KB already quotes is marked known): one answer for a whole
 page ran out of output tokens (8 Dec 2026, #696: the hotfixes page, 566 lines,
 16,000 tokens, no answer). An answer cut at max_tokens is asked again in two
 halves. Staff threads are read before other pages (run, by_priority), and a
@@ -42,6 +44,7 @@ the workflow's OIDC token (the ANTHROPIC_* variables), no API key.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -75,15 +78,14 @@ CHUNK_LINES = 30
 # Characters per token, for the estimate before a call (measured 8 Dec 2026: the known statements' JSON, 420,643
 # characters, was 184,820 tokens; prose pages run about 4). The low end, so an estimate errs high.
 CHARS_PER_TOKEN = 2.2
-# The known statements (about 120K tokens, 11 Dec 2026) are the same for every page of a
-# run, so they go first, cached for an hour (a run's page calls, each a few
-# minutes with its reword, outlast 5 minutes). An hour's write costs 2x
-# input and each read 0.05x: on 50K tokens one page pays $0.40 instead of
-# $0.20, two about the same, three $0.42 instead of $0.60. So the marker is
-# set from three pages on (2026-11-22: nine runs a week sent ~1.4M uncached
-# tokens of that list, about 7 euros).
+# Until 2026-12-12 every call carried all the known statements (about 130K tokens), cached for an hour (CACHE,
+# 2x input to write) from three pages on.
 CACHE = {"type": "ephemeral", "ttl": "1h"}
-CACHE_MIN_PAGES = 3
+# Since 2026-12-12 a call carries only the known statements that share the most rare words with its piece
+# (KNOWN_PER_CALL, relevant), a few thousand tokens, not the whole list: the 12 Dec daily run paid $1.32 to
+# write the whole list (131,669 tokens) to the cache for one 36-line staff post, and the hotfixes page that
+# changed after it didn't fit the $3 cap. A prefix that differs per call isn't worth caching.
+KNOWN_PER_CALL = 120
 
 SYSTEM = """You maintain a knowledge base of game rules for World of Warcraft: Forever (Blizzard's Classic-era \
 re-release with its own changes). You receive one official Blizzard page (hotfixes, patch notes, known issues) \
@@ -294,6 +296,37 @@ def known_block(known: list[dict]) -> str:
     return "<known_statements>\n" + "\n".join(rows) + "\n</known_statements>\n\n"
 
 
+def relevant(known: list[dict], text: str, n: int = KNOWN_PER_CALL) -> list[dict]:
+    """The known statements a piece of a page can add to or replace: the n sharing its rarest words
+    (tools/kb/meta.py relevant, idf-weighted), in id order so the block reads the same for the same piece."""
+    import meta  # noqa: PLC0415 - tools/kb/meta.py imports this file
+
+    return sorted(meta.relevant(known, text, n), key=lambda k: k["id"])
+
+
+def line_key(line: str) -> str:
+    """A page line as the coverage file remembers it (coverage.json `pages`): its normalised text's hash."""
+    return hashlib.sha1(coverage.norm(line).encode("utf-8")).hexdigest()[:12]
+
+
+def changed_part(lines: list[str], seen: set[str], quotes: dict[str, str]) -> list[str]:
+    """What of an official page the model reads: the lines that need an answer and weren't on the page when
+    it was last read (`seen`: their line_key), each after the headings it sits under. The hotfixes page only
+    grows: a new day's entry changed its hash, and before 2026-12-12 the pass read all of it again (566 lines,
+    4 calls, $1.59 at worst, 12 Dec: over what the cap had left)."""
+    out, heads, sent = [], [], set()
+    for ln in lines:
+        if ln.startswith(coverage.STRUCTURAL):
+            heads = [h for h in heads if h != ln][-2:] + [ln]  # the nearest three headings above
+            continue
+        if line_key(ln) in seen or not _fresh(ln, quotes):
+            continue
+        out += [h for h in heads if h not in sent]
+        sent.update(heads)
+        out.append(ln)
+    return out
+
+
 def page_block(page_url: str, text: str) -> str:
     return (f"<page url=\"{page_url}\">\n{text}\n</page>\n\n"
             "Propose the statements this page adds or changes, as the schema says.")
@@ -435,7 +468,8 @@ def post_text(posts_lines: dict[int, list[str]], quotes: dict[str, str]) -> str:
         if n:  # 0: a page, not a post
             out.append(f"Post {n}")
         for ln in lines:
-            out.append(ln if ln.startswith(KNOWN) or _fresh(ln, quotes) else f"{KNOWN}{ln}")
+            out.append(ln if ln.startswith((KNOWN, coverage.STRUCTURAL)) or _fresh(ln, quotes)
+                       else f"{KNOWN}{ln}")
         out.append("")
     return "\n".join(out).strip()
 
@@ -664,19 +698,21 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
         lines = got.get("lines") or {}
         if got.get("posts"):
             lines = mark_done(lines, p.get("page") or p["url"], done)
+        elif lines:  # a page: only what changed since it was last read
+            seen = set(((done.get("pages") or {}).get(p.get("page") or p["url"]) or {}).get("seen") or [])
+            lines = {0: changed_part(lines[0], seen, quotes)}
         # A piece whose every line the KB already quotes needs no call.
         todo.append((key, p, got, [pc for pc in pieces(lines, quotes)
                                    if answers([ln for ls in pc.values() for ln in ls], quotes)]
                      if lines else [{0: [got["text"][:MAX_PAGE]]}]))
-    # The known statements are one prefix for every call: cached when three calls or more share it.
-    cache = sum(len(t[3]) for t in todo) >= CACHE_MIN_PAGES
+    cache = False  # each call's own known statements (relevant): nothing shared to cache
     for key, p, got, queue in todo:
         page_url = p.get("page") or p["url"]
         # A page is read whole or not at all, so it starts only when every piece of it fits what the cap
         # leaves: 11 Dec 2026 (#777) the cap stopped the hotfixes page after two of its pieces, $0.50 spent
         # for nothing. A page that doesn't fit is left for the next run; a smaller one after it may still fit.
-        need = meter.page([SYSTEM + page_block(page_url, post_text(pc, quotes)) for pc in queue],
-                          known_block(known), cache)
+        need = sum(meter.estimate(SYSTEM + page_block(page_url, post_text(pc, quotes)),
+                                  known_block(relevant(known, post_text(pc, quotes))), cache) for pc in queue)
         if meter.spent + need > meter.cap:
             skipped.append(f"{key}: not started at ${meter.spent:.2f}: its {len(queue)} calls could cost "
                            f"${need:.2f} and cross ${meter.cap:.2f}")
@@ -695,7 +731,7 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
                 piece = queue.pop(0)
                 part = post_text(piece, quotes)
                 try:
-                    got_props = ask(client, meter, page_url, part, known, cache, unanswered)
+                    got_props = ask(client, meter, page_url, part, relevant(known, part), cache, unanswered)
                 except Cut:
                     smaller = halves(piece, quotes)
                     if not smaller:
@@ -744,6 +780,9 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
                              lines=bool(lines.get(n)))
         else:
             web.remember(page_url, text)
+            if got.get("lines"):  # the page as read: the next read sends only what is new (changed_part)
+                cov.setdefault("pages", {})[page_url] = {
+                    "read": day, "seen": sorted({line_key(ln) for ln in coverage.post_lines(got["lines"][0])})}
         kept, bad = to_records(props, page_url, key, allow, day, known_ids, source=text, posts=posts)
         # A copy gets one rewrite in the model's own words; a second copy is dropped.
         copies = [b for b in bad if b.get("copy")]
@@ -787,9 +826,10 @@ def read_page(fetch, p: dict) -> dict:
         html = body.decode("utf-8", "replace")
         arts = re.findall(r"<article\b[^>]*>(.*?)</article>", html, re.S | re.I)
         main = max(arts, key=lambda a: len(web.visible(web._plain(a)))) if arts else html
-        lines = coverage.post_lines(coverage.lines_of(main))
+        # Headings kept (coverage.STRUCTURAL): a changed line is read under them (changed_part).
+        lines = coverage.lines_of(main)
         return {"ok": True, "text": web.text_of(body, p.get("page") or p["url"]), "version": version,
-                **({"lines": {0: lines}} if lines else {})}
+                **({"lines": {0: lines}} if coverage.post_lines(lines) else {})}
     lines: dict[int, list[str]] = {}
     posts, failed = thread_posts(fetch, p["url"], body, read_posts(p.get("known")), lines)
     if failed:
@@ -880,7 +920,7 @@ def main(argv: list[str] | None = None) -> int:
             print(result["why"], file=sys.stderr)
             return 1
         text = result["text"]
-        print(SYSTEM, "\n\n", prompt(p.get("page") or p["url"], text, official_statements())[:4000])
+        print(SYSTEM, "\n\n", prompt(p.get("page") or p["url"], text, relevant(official_statements(), text))[:4000])
         return 0
     import anthropic
 
@@ -891,10 +931,12 @@ def main(argv: list[str] | None = None) -> int:
         Path(a.handoff).write_text(json.dumps({"official": out["versions"]}, indent=1) + "\n", encoding="utf-8")
     print(json.dumps({k: v for k, v in out.items() if k not in ("doc", "meter", "versions")}
                      | {"statements": len(doc["statements"])}))
-    if out["coverage"]["posts"]:
-        # Every post read, with or without a statement: the gates check its lines (tools/kb/coverage.py).
+    if out["coverage"]["posts"] or out["coverage"].get("pages"):
+        # Every post read, with or without a statement: the gates check its lines (tools/kb/coverage.py);
+        # every page read, as the lines it had (changed_part).
         cov = coverage.load()
         cov["posts"].update(out["coverage"]["posts"])
+        cov["pages"].update(out["coverage"].get("pages") or {})
         coverage.save(cov)
         print(f"wrote {coverage.FILE}")
     if doc["statements"]:
