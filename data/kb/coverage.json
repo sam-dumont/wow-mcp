@@ -2997,6 +2997,28 @@
      "why": "closing remark"
     }
    ]
+  },
+  "us.forums.blizzard.com/2447585/1": {
+   "read": "2026-12-12",
+   "lines": 36,
+   "refused": [
+    {
+     "quote": "Over the first 48 hours of raids and the adjustments",
+     "why": "developers' intro commentary with no rule"
+    },
+    {
+     "quote": "Combined with shorter, smoother boss encounters reducing wipe re-buffs",
+     "why": "developers' summary of the changes that follow; no rule of its own"
+    },
+    {
+     "quote": "Our goal with this round of changes is to relieve pressure",
+     "why": "developers' commentary explaining intent, no rule stated"
+    },
+    {
+     "quote": "We’ll continue keeping a close eye on consumable pricing",
+     "why": "developers' commentary, no rule"
+    }
+   ]
   }
  }
 }
