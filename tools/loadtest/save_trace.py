@@ -92,7 +92,7 @@ def tenant_of(pb) -> int:
 
 def ui_main(trace_path: str) -> int:
     """`wow-stats ui` with its upload path and builder traced."""
-    from wowstats import cli, eventstore, ingest, prebuilt
+    from wowstats import cli, eventstore, ingest, prebuilt, ui
 
     tr = Trace(trace_path)
 
@@ -116,6 +116,17 @@ def ui_main(trace_path: str) -> int:
         return r
 
     prebuilt.Prebuilt._build_now = build_now
+    warm = ui.App.warm
+
+    def warmed(self):
+        tr.mark("warm_start", tenant=getattr(self.store, "account_id", 0) or 0)
+        t0 = time.time()
+        try:
+            return warm(self)
+        finally:
+            tr.mark("warm", start=t0, tenant=getattr(self.store, "account_id", 0) or 0)
+
+    ui.App.warm = warmed
     tr.mark("ui_start", pid=os.getpid())
     return cli.main(["ui"])
 
@@ -284,8 +295,38 @@ def read_trace(path: Path, since: float) -> list[dict]:
     return out
 
 
+def busy(path: Path) -> bool:
+    """A build or a warm-up began in the server trace and hasn't ended."""
+    rows = read_trace(path, 0)
+    n = {ev: sum(1 for r in rows if r["ev"] == ev) for ev in ("build_start", "build", "warm_start", "warm")}
+    return n["build_start"] > n["build"] or n["warm_start"] > n["warm"]
+
+
+def settle(path: Path, quiet: float = 3.0, timeout: float = 1800) -> None:
+    """Until the server has built and warmed everything it was asked to and
+    stayed so for `quiet` seconds: an idle trial starts on an idle server."""
+    end, since = time.time() + timeout, None
+    while time.time() < end:
+        last = max((r["t"] for r in read_trace(path, time.time() - quiet)), default=0)
+        if busy(path) or time.time() - last < quiet:
+            since = None
+        elif since is None:
+            since = time.time()
+        elif time.time() - since >= quiet:
+            return
+        time.sleep(0.5)
+    raise RuntimeError("the server never went idle")
+
+
 def first(rows, pred, after: float = 0.0):
     return next((r for r in rows if pred(r) and r["t"] >= after), None)
+
+
+def build_done(srv: list[dict], marker: str) -> bool:
+    """A build of the marker's tenant that started after its rows were stored has ended."""
+    app = first(srv, lambda r: r["ev"] == "append" and marker in r.get("sids", []))
+    return bool(app and first(srv, lambda r: r["ev"] == "build" and r.get("tenant") == app["tenant"]
+                              and r["start"] >= app["t"]))
 
 
 def stages(tr: dict) -> dict:
@@ -328,19 +369,26 @@ def stages(tr: dict) -> dict:
 
 SEGMENTS = [("trigger", "save", "launch"), ("quiet wait", "launch", "quiet_end"),
             ("archive+extract+spool", "quiet_end", "extracted"), ("to upload", "extracted", "upload_start"),
-            ("upload to ack", "upload_start", "ack"), ("ack to queued", "ack", "queued"),
-            ("queued to build start", "queued", "build_start"), ("build", "build_start", "build_end")]
+            ("upload to ack", "upload_start", "ack"), ("ack to build start", "ack", "build_start"),
+            ("build start to visible", "build_start", "visible")]
+NAMES = [n for n, _, _ in SEGMENTS] + ["ack to visible (live read)", "unaccounted"]
 
 
 def segments(s: dict, client: str) -> dict[str, float]:
-    s = {"save": 0.0, **s}
+    """Save to visible for one client as consecutive stages. An answer seen
+    before the build started was worked out live (the read found its rows
+    moved): that client's last stage is ack to visible instead."""
+    vis = s.get(f"visible_{client}")
+    s = {"save": 0.0, **s, "visible": vis}
+    live = vis is not None and (s.get("build_start") is None or vis < s["build_start"])
     out = {}
     for name, a, b in SEGMENTS:
+        if live and b in ("build_start", "visible"):
+            continue
         if s.get(a) is not None and s.get(b) is not None:
             out[name] = round(s[b] - s[a], 3)
-    vis = s.get(f"visible_{client}")
-    if vis is not None and s.get("build_end") is not None:
-        out["build end to visible"] = round(vis - s["build_end"], 3)
+    if live and s.get("ack") is not None:
+        out["ack to visible (live read)"] = round(vis - s["ack"], 3)
     if vis is not None:
         out["unaccounted"] = round(vis - sum(out.values()), 3)
     return out
@@ -371,17 +419,20 @@ def summarize(trials: list[dict]) -> str:
             f = lambda x: "n/a" if x is None else f"{x:.2f} s"  # noqa: E731
             lines.append(f"| {scen} | {c} | {len(vis)}/{len(ts)} | {f(statistics.median(vis) if vis else None)} | "
                          f"{f(pct(vis, 95))} | {f(max(vis) if vis else None)} | {dom} ({f(med.get(dom))}) |")
-    lines += ["", "Stage medians (seconds; per scenario, MCP warm client for the last two):", "",
-              "| Scenario | " + " | ".join(n for n, _, _ in SEGMENTS) + " | build end to visible | unaccounted |",
-              "| --- |" + " ---: |" * (len(SEGMENTS) + 2)]
-    for scen in sorted({t["scenario"] for t in trials}):
+    lines += ["", "Stage medians, seconds (n: trials with the stage):", "",
+              "| Scenario | Client | " + " | ".join(NAMES) + " | whole build |",
+              "| --- | --- |" + " ---: |" * (len(NAMES) + 1)]
+    for scen in sorted({t["scenario"] for t in trials if t["scenario"] != "duplicate"}):
         ts = [t for t in trials if t["scenario"] == scen]
-        row = []
-        for name in [n for n, _, _ in SEGMENTS] + ["build end to visible", "unaccounted"]:
-            v = [segments(t["stages"], "mcp_warm").get(name) for t in ts]
-            v = [x for x in v if x is not None]
-            row.append(f"{statistics.median(v):.2f}" if v else "n/a")
-        lines.append(f"| {scen} | " + " | ".join(row) + " |")
+        for c in clients:
+            row = []
+            for name in NAMES:
+                v = [x for x in (segments(t["stages"], c).get(name) for t in ts) if x is not None]
+                row.append(f"{statistics.median(v):.2f} ({len(v)})" if v else "n/a")
+            b = [t["stages"]["build_end"] - t["stages"]["build_start"] for t in ts
+                 if t["stages"].get("build_end") is not None and t["stages"].get("build_start") is not None]
+            row.append(f"{statistics.median(b):.2f} ({len(b)})" if b else "n/a")
+            lines.append(f"| {scen} | {c} | " + " | ".join(row) + " |")
     other = [x for t in trials for x in t.get("other_account", [])]
     if other:
         lat = [x["end"] - x["start"] for x in other]
@@ -468,6 +519,7 @@ def run(a) -> int:
                     sys.exit(f"account {acc.i} never answered")
                 time.sleep(2)
         print("accounts 1 and 2 answer", flush=True)
+        settle(server_trace)
 
         wow = out / "wow"
         wtf = wow / "WTF"
@@ -535,6 +587,10 @@ def run(a) -> int:
             for th in pubs:
                 th.join()
             marker = f"character:{char}:{int(t_save)}" if scenario != "duplicate" else None
+            if marker:  # the build that serves the save, to its end
+                while time.time() < deadline and not build_done(read_trace(server_trace, t_save), marker):
+                    time.sleep(0.5)
+            settle(server_trace)
             tr = {"scenario": scenario, "n": k, "save": t_save, "launch": t_launch, "shipper_exit": t_exit,
                   "expected": copper, "marker": marker,
                   "tenant": trials[-1]["tenant"] if trials else None,

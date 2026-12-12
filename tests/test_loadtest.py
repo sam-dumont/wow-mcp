@@ -76,8 +76,11 @@ def test_the_trace_splits_save_to_visible_into_stages():
     assert (s["quiet_end"], s["ack"], s["durable"], s["build_start"], s["build_end"], s["visible_mcp_warm"]) == (
         5.0, 5.5, 5.45, 8.5, 12.0, 12.2)
     seg = save_trace.segments(s, "mcp_warm")
-    assert seg["quiet wait"] == 4.99 and seg["build"] == 3.5 and seg["build end to visible"] == 0.2
+    assert seg["quiet wait"] == 4.99 and seg["ack to build start"] == 3.0 and seg["build start to visible"] == 3.7
     assert seg["unaccounted"] == 0.0
+    early = save_trace.segments({**s, "visible_mcp_warm": 7.0}, "mcp_warm")  # worked out live, before the build
+    assert early["ack to visible (live read)"] == 1.5 and "ack to build start" not in early
+    assert early["unaccounted"] == 0.0
     assert save_trace.pct([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 95) == 10
     trial = {"scenario": "idle", "stages": s, "other_account": []}
     assert "| idle | mcp_warm | 1/1 | 12.20 s |" in save_trace.summarize([trial])
