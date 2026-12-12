@@ -5,6 +5,7 @@ as VictoriaLogs returns them) and on the generated fixtures, each table
 empty without its source, and the prep version that says the tables moved."""
 
 import gzip
+import hashlib
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -321,3 +322,30 @@ def test_the_fixtures_fill_the_tables(fixture_db):
     for q, picked in fixture_db.execute("SELECT quest_id, SUM(chosen) FROM quest_rewards WHERE kind = 'choice' "
                                         "AND chosen IS NOT NULL GROUP BY 1"):
         assert picked == 1, q
+
+def test_input_mark_keeps_the_existing_json_format_across_hash_blocks():
+    ids = ['quoted"id', 'line\nfeed', 'Séraphine', '🧊']
+    rows = [{"source_id": ids[i % len(ids)], "_time": str(i // 2), "rev": i % 3} for i in range(4101)]
+    lines = sorted(json.dumps([prep.record_id(r), r["_time"], str(r["rev"] or "")]) for r in rows)
+    expected = hashlib.sha256("\n".join(lines).encode()).hexdigest()[:16]
+    assert prep.input_mark(rows[::-1]) == expected
+
+def test_a_revision_without_a_realm_can_retract_it():
+    common = {"feed": "wow-character", "char": "A-B", "_time": "2026-01-01T12:00:00Z"}
+    rows = [dict(common, source_id="sheet:1", realm="earlier"),
+            dict(common, source_id="sheet:2", realm="retracted", rev="1"),
+            dict(common, source_id="sheet:2", rev="2")]
+    assert prep.ruleset_of(rows, "A-B") == "earlier"
+
+def test_build_keeps_source_rows_and_uses_the_recorded_clock():
+    base = {"feed": "wow-recorder", "char": CHAR, "_time": "2026-01-02T03:04:05Z"}
+    rows = [dict(base, kind="session", level="30", source_id="rec:a:1:1"),
+            dict(base, kind="pos", x="0.5", y="0.1", map_id="1", source_id="rec:a:1:2", _t=0)]
+    original = [r.copy() for r in rows]
+    db = prep.build(rows, CHAR)
+    try:
+        expected = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC).timestamp()
+        assert db.execute("SELECT t FROM positions").fetchone() == (expected,)
+        assert rows == original
+    finally:
+        db.close()

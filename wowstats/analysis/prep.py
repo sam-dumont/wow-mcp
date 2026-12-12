@@ -7,8 +7,8 @@ No record is grouped into a category that would answer a question before
 it is asked (owner, 2026-11-18: "raw and aggregate data", the conclusions
 are the model's). Every table and column is described in `dictionary`.
 
-The database lives in memory and is rebuilt on every run from the stores:
-nothing here is ever written to disk. Battle.net data (vm-wow, 30 days at
+The temporary database is rebuilt from the stores. Small histories fit in
+memory and large ones can spill to a SQLite file removed on close. Battle.net data (vm-wow, 30 days at
 most by Blizzard's terms) stays out of it entirely, so it has no talents:
 since 2026-11-20 they come from Battle.net's API only (no add-on).
 """
@@ -38,6 +38,7 @@ from wowstats.stores import (
     SESSION_GAP_S,
     VL_PAGE,
     dedupe,
+    event_seconds,
     parse_t,
     pick_splits,
     prepared_travel,
@@ -45,6 +46,9 @@ from wowstats.stores import (
     record_order,
     truthy,
 )
+
+# At this size the SQLite prep and the DuckDB copy overlap during a rebuild.
+DISK_HISTORY_ROWS = 100_000
 
 # What the tables mean. Bump it in the same change as anything that makes a
 # query give another answer on the same events: a table, column or unit, a
@@ -1193,6 +1197,8 @@ INT_COLS = {"quest_id", "npc_id", "npc_level", "item_id", "spell_id", "xp_reward
 
 
 def _int(v):
+    if v is None:
+        return None
     try:
         f = float(v)
     except (TypeError, ValueError):
@@ -1201,6 +1207,8 @@ def _int(v):
 
 
 def _flt(v):
+    if v is None:
+        return None
     try:
         f = float(v)
     except (TypeError, ValueError):
@@ -1209,6 +1217,8 @@ def _flt(v):
 
 
 def _on(v):
+    if v is None:
+        return None
     s = str(v).lower()
     return 1 if s in ("true", "1") else 0 if s in ("false", "0") else None
 
@@ -1237,6 +1247,14 @@ def query(store, stream: str, char: str) -> list[dict]:
     names = sorted({char, char.replace("-", " ")})
     cf = "char:in(" + ", ".join(json.dumps(n) for n in names) + ")"
     return store.vl(f"{stream} {cf} -feed:wow-player -feed:wow-prices -feed:wow-combatlog", limit=VL_PAGE)
+
+
+def source_events(store, stream: str, char: str) -> list[dict]:
+    """The same analysis input, borrowing the cache's immutable row dictionaries."""
+    from wowstats import eventcache
+
+    with eventcache.borrow_raw_rows():
+        return query(store, stream, char)
 
 
 def _rides(rec: list[dict], sess_of: list[int], trips: dict) -> tuple[dict[int, str], set[int]]:
@@ -1392,12 +1410,19 @@ def input_mark(rows: list[dict]) -> str:
     same input. analysis.data_mark reads it (review 6: the old mark counted
     the prepared tables' rows, and a WEIGHTS change that moved the upgrade
     candidates read as new play)."""
+    quote = json.encoder.encode_basestring_ascii
     one = []
     for r in rows:
         identity = r if r.get("source_id") else {k: v for k, v in r.items() if k not in _STORE_FIELDS}
-        one.append(json.dumps([record_id(identity), str(r.get("_time")), str(r.get("rev") or "")]))
+        # The same ASCII JSON array as previous marks, with three known strings.
+        one.append(f'[{quote(record_id(identity))}, {quote(str(r.get("_time")))}, {quote(str(r.get("rev") or ""))}]')
     one.sort()
-    return hashlib.sha256("\n".join(one).encode()).hexdigest()[:16]
+    digest = hashlib.sha256()
+    for i in range(0, len(one), 4096):
+        if i:
+            digest.update(b"\n")
+        digest.update("\n".join(one[i:i + 4096]).encode())
+    return digest.hexdigest()[:16]
 
 
 def xp_step(bar: tuple[int, int] | None, xp: int | None, xp_max: int | None):
@@ -1589,11 +1614,29 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None) -> t
     """build up to what a build's own inputs (the clock, the gear advice, the
     prices, the item cards) change: the part a page build and the analysis
     copy of the same events share (_first_held). (db, rows, rec)."""
-    for r in rows:
-        r["_t"] = parse_t(r.get("_time")).timestamp()
-    rows.sort(key=lambda r: (r["_t"], *record_order(r)))
-    rec = [r for r in rows if r.get("feed") == "wow-recorder"]
-    db = sqlite3.connect(":memory:", check_same_thread=False)
+    # The cache normally delivers chronological rows. Parse each clock once,
+    # and decode chunk/index identifiers only where two event times tie.
+    clocks = [event_seconds(r) for r in rows]
+    if any(b < a for a, b in itertools.pairwise(clocks)):
+        order = sorted(range(len(rows)), key=clocks.__getitem__)
+        rows[:] = [rows[i] for i in order]
+        clocks = [clocks[i] for i in order]
+        del order
+    first = 0
+    for end in range(1, len(rows) + 1):
+        if end == len(rows) or clocks[end] != clocks[first]:
+            if end - first > 1:
+                rows[first:end] = sorted(rows[first:end], key=record_order)
+            first = end
+    rec, times = [], []
+    for r, t in zip(rows, clocks, strict=True):
+        if r.get("feed") == "wow-recorder":
+            rec.append(r)
+            times.append(t)
+    del clocks
+    # SQLite removes its unnamed temporary database on close. A long history
+    # can evict its pages while the next analytical copy is built.
+    db = sqlite3.connect("" if len(rows) >= DISK_HISTORY_ROWS else ":memory:", check_same_thread=False)
     db.execute("PRAGMA foreign_keys=OFF")
     _schema(db)
 
@@ -1611,10 +1654,10 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None) -> t
     # the ding to L + 1, so a record before the Recorder's first mark of its
     # own still reads the level it was at. The Recorder's ding wins for a
     # level both have (to the second).
-    marks = [(r["_t"], lv, r.get("kind")) for r in rec if r.get("kind") in ("level", "session")
+    marks = [(event_seconds(r), lv, r.get("kind")) for r in rec if r.get("kind") in ("level", "session")
              and (lv := _int(r.get("level")))]
     dinged = {lv for _t, lv, k in marks if k == "level"}
-    marks += [(r["_t"], lv + 1, "level") for r in rows if r.get("feed") == "wow-level"
+    marks += [(event_seconds(r), lv + 1, "level") for r in rows if r.get("feed") == "wow-level"
               and (lv := _int(r.get("level"))) is not None and lv + 1 not in dinged]
     marks.sort()
     mark_t = [m[0] for m in marks]
@@ -1633,19 +1676,21 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None) -> t
     # Sessions: split at silences over OFFLINE_S.
     sess_of: list[int] = []
     sid, prev = 0, None
-    for r in rec:
-        if tb.ends_session(prev, r["_t"], OFFLINE_S):
+    for t in times:
+        if tb.ends_session(prev, t, OFFLINE_S):
             sid += 1
         sess_of.append(sid)
-        prev = r["_t"]
+        prev = t
 
     # A zone record's time: to the next zone record of its session, else the
     # session's last record (stores.zone_time, the pages' rule), never the
     # shipper's duration_s, which depended on how the chunks arrived.
     bounds: dict[int, list[float]] = {}
-    for r, s_id in zip(rec, sess_of, strict=True):
-        b = bounds.setdefault(s_id, [r["_t"], r["_t"]])
-        b[1] = r["_t"]
+    for t, s_id in zip(times, sess_of, strict=True):
+        if s_id in bounds:
+            bounds[s_id][1] = t
+        else:
+            bounds[s_id] = [t, t]
     # The flights go in too: the time in the air is cut out, and a zone a
     # flight only crossed, or the game's text flickering, is no visit. Every
     # record goes in (whole): a flight whose landing was lost ends where the
@@ -1664,7 +1709,7 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None) -> t
     runs = []
     for r in rows:
         if r.get("feed") == "wow-dungeon":
-            t0 = r["_t"]
+            t0 = event_seconds(r)
             left = parse_t(r.get("left")).timestamp() if r.get("left") else None
             secs = _flt(r.get("seconds"))
             t1 = left if left and left > t0 else (t0 + secs if secs else None)
@@ -1730,10 +1775,10 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None) -> t
     for i, r in enumerate(rec):
         if i and i % 8192 == 0:
             flush_records()
-        t, k, s_id = r["_t"], r.get("kind") or "", sess_of[i]
+        t, k, s_id = times[i], r.get("kind") or "", sess_of[i]
         if i and s_id != sess_of[i - 1]:
             # Logged out: what doesn't survive a logout ends at the last record.
-            tlast = rec[i - 1]["_t"]
+            tlast = times[i - 1]
             for kk in list(open_spans):
                 if kk != "dead":
                     close(kk, tlast, sess_of[i - 1])
@@ -1897,7 +1942,7 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None) -> t
                     span_rows.append(("rest", t - d, t, d, s_id, r.get("rest_kind")))
         # The interval from this record to the next, inside the session.
         if i + 1 < len(rec) and sess_of[i + 1] == s_id:
-            t1 = rec[i + 1]["_t"]
+            t1 = times[i + 1]
             if t1 > t:
                 tl_rows.append((s_id, t, t1, t1 - t, local_text, lt.hour, lv,
                                 st["zone"], st["subzone"], st["map_id"], st["guide"], st["step"], instance_at(t),
@@ -1908,7 +1953,7 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None) -> t
                 ride_began = 0
     if rec:
         for kk in list(open_spans):
-            close(kk, rec[-1]["_t"], sess_of[-1])
+            close(kk, times[-1], sess_of[-1])
     for t0, t1, name, *_ in runs:
         if t1:
             span_rows.append(("instance", t0, t1, t1 - t0, None, name))
@@ -1920,7 +1965,7 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None) -> t
                    [(t0, s_, lv_, c, activity.BUCKET_S, _local(t0).isoformat(timespec="seconds"), _local(t0).hour)
                     for t0, s_, lv_, c in activity.minutes(
                         rec, level_at, sess_of,
-                        lambda r: (flights.get((r.get("source_id"), r.get("_time"))) or {}).get("end"))])
+                        lambda r: (flights.get((r.get("source_id"), r.get("_time"))) or {}).get("end"), times=times)])
     db.execute("UPDATE spans SET session_id = (SELECT r.session_id FROM records r WHERE r.t <= spans.t0 "
                "ORDER BY r.t DESC LIMIT 1) WHERE session_id IS NULL")
 
@@ -2224,7 +2269,8 @@ def _level_starts(rows, rec, dings: dict[int, float]) -> dict[int, tuple[float, 
     for r in rec:
         if r.get("kind") == "level" and (lv := _int(r.get("level"))) and (p := _flt(r.get("played_s"))):
             starts.setdefault(lv, (p, "recorder"))
-    snaps = sorted(((r["_t"], _int(r.get("level")), _flt(r.get("played_total_s")), _flt(r.get("played_level_s")))
+    snaps = sorted(((event_seconds(r), _int(r.get("level")), _flt(r.get("played_total_s")),
+                     _flt(r.get("played_level_s")))
                     for r in rows if r.get("feed") == "wow-character" and r.get("kind") == "played"),
                    key=lambda x: x[0])
     cands: dict[int, list[tuple[float, float, float | None]]] = {}
@@ -2260,14 +2306,14 @@ def _levels(db, rows, rec, route) -> None:
     dings = {}
     for r in rec:
         if r.get("kind") == "level" and (lv := _int(r.get("level"))):
-            dings.setdefault(lv - 1, r["_t"])
+            dings.setdefault(lv - 1, event_seconds(r))
     # A level with no split, or a partial one (a crash lost the end of a
     # Polestar save, tracking began mid-level), still has its whole time when
     # the game's /played is known at both ends (_level_starts): the owner's
     # level 33 read 1,901 s of a 12,260 s level and 27,158 XP/h (2026-11-24).
     # Its XP is then the whole level's, the bar's size at it (the Recorder's
     # xp_max), never the partial split's.
-    starts = _level_starts(rows, rec, {**dings, **{lv: s["_t"] for lv, s in splits.items()
+    starts = _level_starts(rows, rec, {**dings, **{lv: event_seconds(s) for lv, s in splits.items()
                                                    if not truthy(s.get("partial"))}})
     bar = {}
     for lv, xm, _n in db.execute("SELECT level, xp_max, COUNT(*) FROM xp WHERE level IS NOT NULL AND xp_max > 0 "
@@ -2311,7 +2357,7 @@ def _levels(db, rows, rec, route) -> None:
             plan = exp.get("expected_s") if exp else None
             med_row = route.level(lv, side)
             med, guide = (med_row.get("expected_s"), med_row.get("guide")) if med_row else (None, None)
-        ding = dings.get(lv) or (s.get("_t") if s else None)
+        ding = dings.get(lv) or (event_seconds(s) if s else None)
         if s:
             ck, cq = _int(s.get("kills")), _int(s.get("quests"))
         else:
@@ -2463,7 +2509,7 @@ def _slots_of(sheet: dict) -> dict:
 
 
 def _gear(db, rows) -> None:
-    sheets = sorted(gear.worn_rows(rows), key=lambda r: r["_t"])
+    sheets = sorted(gear.worn_rows(rows), key=event_seconds)
     if not sheets:
         return
     # The shipper can send the same sheet twice (same time): one each. Two
@@ -2473,18 +2519,19 @@ def _gear(db, rows) -> None:
     kept: list[dict] = []
     for sh in sheets:
         prev = kept[-1] if kept else None
-        if prev and (sh["_t"] == prev["_t"] or (
-                gear.worn_source(sh) != gear.worn_source(prev) and sh["_t"] - prev["_t"] <= OFFLINE_S
+        if prev and (event_seconds(sh) == event_seconds(prev) or (
+                gear.worn_source(sh) != gear.worn_source(prev) and event_seconds(sh) - event_seconds(prev) <= OFFLINE_S
                 and _slots_of(sh) == _slots_of(prev))):
             continue
         kept.append(sh)
     sheets = kept
     hist = []
     for sh in sheets:
+        t = event_seconds(sh)
         lv = db.execute("SELECT level FROM records WHERE t <= ? AND level IS NOT NULL ORDER BY t DESC LIMIT 1",
-                        (sh["_t"],)).fetchone()
+                        (t,)).fetchone()
         for it in _items(sh):
-            hist.append((sh["_t"], _local(sh["_t"]).isoformat(timespec="seconds"), lv[0] if lv else None,
+            hist.append((t, _local(t).isoformat(timespec="seconds"), lv[0] if lv else None,
                          _int(it.get("slot")), it.get("slot_name"), _int(it.get("item_id")), it.get("name"),
                          _int(it.get("quality")), _int(it.get("item_level")), _int(it.get("req_level"))))
     db.executemany("INSERT INTO gear_sheets VALUES (?,?,?,?,?,?,?,?,?,?)", hist)
@@ -2510,7 +2557,7 @@ def _gear(db, rows) -> None:
                            (ft,)).fetchone()
             fl = r[0] if r else None
         out.append((_int(it.get("slot")), it.get("slot_name"), iid, it.get("name"), _int(it.get("quality")),
-                    _int(it.get("item_level")), _int(it.get("req_level")), g["_t"], ti[0], ti[1], lt, ct,
+                    _int(it.get("item_level")), _int(it.get("req_level")), event_seconds(g), ti[0], ti[1], lt, ct,
                     1 if vs else 0, ft, fl))
     db.executemany("INSERT INTO gear VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,NULL)", out)
     profs = g.get("professions")
@@ -2518,8 +2565,7 @@ def _gear(db, rows) -> None:
         profs = json.loads(profs) if isinstance(profs, str) else (profs or [])
     except ValueError:
         profs = []
-    skills = profcaps.newest_skills([r for r in rows if r.get("feed") == "wow-recorder" and r.get("kind") == "skill"],
-                                    "_t")
+    skills = profcaps.newest_skills([r for r in rows if r.get("feed") == "wow-recorder" and r.get("kind") == "skill"])
     db.executemany("INSERT INTO professions VALUES (?,?,?,?,?)",
                    [(_int(p.get("skill_id")), p.get("name"), _int(p.get("rank")), _int(p.get("max_rank")),
                      p.get("max_rank_from"))
@@ -2537,16 +2583,17 @@ SAME_SNAPSHOT_S = 120
 def _snapshots(db, rows) -> None:
     online = _online_in(db)
     snaps = sorted((r for r in rows if r.get("feed") == "wow-character" and r.get("kind") != "played"
-                    and _int(r.get("money_copper")) is not None), key=lambda r: r["_t"])
+                    and _int(r.get("money_copper")) is not None), key=event_seconds)
     alto = [r for r in snaps if r.get("source") == "altoholic"]
     snaps = [r for r in snaps if r.get("source") != "altoholic"]
     kept: list[dict] = []
     for r in snaps:
-        if kept and r["_t"] == kept[-1]["_t"]:
+        if kept and event_seconds(r) == event_seconds(kept[-1]):
             continue
         kept.append({**r, "source": r.get("source") or "polestar"})
     for a in alto:
-        twin = next((k for k in kept if abs(k["_t"] - a["_t"]) <= SAME_SNAPSHOT_S and k.get("source") != "altoholic"
+        t = event_seconds(a)
+        twin = next((k for k in kept if abs(event_seconds(k) - t) <= SAME_SNAPSHOT_S and k.get("source") != "altoholic"
                      and _int(k.get("money_copper")) == _int(a.get("money_copper"))
                      and _int(k.get("level")) == _int(a.get("level"))), None)
         if twin is None:
@@ -2556,17 +2603,18 @@ def _snapshots(db, rows) -> None:
             if twin.get(f) in (None, "") and a.get(f) not in (None, ""):
                 twin[f] = a[f]
         twin["source"] = f"{twin['source']},altoholic"
-    kept.sort(key=lambda r: r["_t"])
+    kept.sort(key=event_seconds)
     out, prev = [], None
     for r in kept:
-        if prev is not None and r["_t"] == prev:
+        if prev is not None and event_seconds(r) == prev:
             continue
         rest = _on(r.get("resting"))
-        out.append((r["_t"], _iso(r["_t"], TZ), _int(r.get("level")), _int(r.get("xp")), _int(r.get("xp_max")),
+        t = event_seconds(r)
+        out.append((t, _iso(t, TZ), _int(r.get("level")), _int(r.get("xp")), _int(r.get("xp_max")),
                     _int(r.get("money_copper")), r.get("zone"), r.get("bind"), rest,
-                    online(prev, r["_t"]) if prev is not None else None, _int(r.get("rested_xp")),
+                    online(prev, event_seconds(r)) if prev is not None else None, _int(r.get("rested_xp")),
                     r.get("subzone"), r.get("source")))
-        prev = r["_t"]
+        prev = event_seconds(r)
     db.executemany("INSERT INTO snapshots VALUES (" + ",".join("?" * 13) + ")", out)
 
 
@@ -2707,10 +2755,10 @@ def _trainer_prices(db, rows, cls: str | None) -> None:
     for r in rows:
         if (r.get("feed") == "wow-foreverdb" and r.get("kind") == "trainer_prices" and cls
                 and str(r.get("price_class") or "").upper() == str(cls).upper()):
-            own = any((before is None or v > before) and v <= r["_t"] for v in visits)
-            before = r["_t"]
+            own = any((before is None or v > before) and v <= event_seconds(r) for v in visits)
+            before = event_seconds(r)
             if own:
-                seen += [(r["_t"], _int(e[0]), _int(e[1]), "foreverdb") for e in _json_list(r.get("prices"))
+                seen += [(event_seconds(r), _int(e[0]), _int(e[1]), "foreverdb") for e in _json_list(r.get("prices"))
                          if isinstance(e, list) and len(e) == 2]
     for t, x in db.execute("SELECT t, extra FROM records WHERE kind = 'trainer' ORDER BY t"):
         for part in _ids(_extra(x).get("services")):
@@ -2824,16 +2872,16 @@ def _gold_ledger(db, rows) -> None:
     moves = [r for r in rows if r.get("feed") == "wow-gold" and r.get("kind") == "move"
              and _int(r.get("delta_copper")) is not None]
     seen, ledger = set(), []
-    for r in sorted(moves, key=lambda r: r["_t"]):
-        key = r.get("source_id") or (r["_t"], r.get("delta_copper"), r.get("after_copper"))
+    for r in sorted(moves, key=event_seconds):
+        key = r.get("source_id") or (event_seconds(r), r.get("delta_copper"), r.get("after_copper"))
         if key not in seen:
             seen.add(key)
             ledger.append(r)
     spans = db.execute("SELECT t0, t1, session_id FROM gold_moves ORDER BY t0").fetchall()
-    first = ledger[0]["_t"] if ledger else None
+    first = event_seconds(ledger[0]) if ledger else None
     out, per, mail = [], {}, {}
     for r in ledger:
-        t, d = r["_t"], _int(r["delta_copper"])
+        t, d = event_seconds(r), _int(r["delta_copper"])
         span = next(((t0, s) for t0, t1, s in spans if t0 < t <= t1), None)
         covered = int(span is not None and first is not None and first <= span[0])
         known = r.get("source_known") in (True, "true", 1)
@@ -2851,14 +2899,15 @@ def _gold_ledger(db, rows) -> None:
                        [(per.get(t0, 0), int(first <= t0), mail.get(t0, 0), t0) for t0, _t1, _s in spans])
     auctions, seen = [], set()
     for r in sorted((r for r in rows if r.get("feed") == "wow-gold" and r.get("kind") == "auction"),
-                    key=lambda r: r["_t"]):
+                    key=event_seconds):
         if r.get("source_id") in seen:
             continue
         seen.add(r.get("source_id"))
         price, cut, dep = (_int(r.get(k)) or 0 for k in ("price_copper", "cut_copper", "deposit_copper"))
         outcome = r.get("outcome")
         net = price - cut if outcome == "sale" else -price if outcome == "buy" else 0
-        auctions.append((r["_t"], _iso(r["_t"], TZ), _level_then(db, r["_t"]), outcome, _int(r.get("item_id")),
+        t = event_seconds(r)
+        auctions.append((t, _iso(t, TZ), _level_then(db, t), outcome, _int(r.get("item_id")),
                          r.get("item_name"), _int(r.get("qty")), price, dep, cut, net))
     db.executemany("INSERT INTO auction_ledger VALUES (" + ",".join("?" * 11) + ")", auctions)
 
@@ -3055,7 +3104,8 @@ def _spells_known(db, rows=()) -> None:
             sp, lvl = _int(pair[0]), _int(pair[1])
             if sp is None or lvl is None or sp in out:
                 continue
-            out[sp] = (sp, r["_t"], _iso(r["_t"], TZ), None, None, "altoholic", 1 if lvl == 0 else 0, lvl or None)
+            t = event_seconds(r)
+            out[sp] = (sp, t, _iso(t, TZ), None, None, "altoholic", 1 if lvl == 0 else 0, lvl or None)
     db.executemany("INSERT INTO spells_known VALUES (?,?,?,?,?,?,?,?)", list(out.values()))
 
 
@@ -3087,7 +3137,7 @@ def _altoholic_reps(db, rows) -> None:
     last: dict[int, tuple] = {}
     out = []
     for r in _alto(rows, "reps"):
-        t = r["_t"]
+        t = event_seconds(r)
         for f in _json_list(r.get("factions")):
             if not isinstance(f, list) or len(f) != 3:
                 continue
@@ -3123,7 +3173,8 @@ def _char_stats(db, rows) -> None:
     out = []
     for r in _alto(rows, "stats"):
         vals = [(_flt(r.get(k)) if k in _REAL_STATS else _int(r.get(k))) for k in CHAR_STATS]
-        out.append((r["_t"], _iso(r["_t"], TZ), _level_then(db, r["_t"]), *vals, "altoholic"))
+        t = event_seconds(r)
+        out.append((t, _iso(t, TZ), _level_then(db, t), *vals, "altoholic"))
     db.executemany(f"INSERT INTO char_stats VALUES ({','.join('?' * (len(CHAR_STATS) + 4))})", out)
 
 
@@ -3163,7 +3214,7 @@ def _quest_kill_pace(db, rows) -> None:
             if not (kill or item or obj):
                 continue
             free = [x for x in kill if x < PACE_CAP_S]
-            out.append((r["_t"], _iso(r["_t"], TZ), level, band, band * 5, band * 5 + 4,
+            out.append((event_seconds(r), _iso(event_seconds(r), TZ), level, band, band * 5, band * 5 + 4,
                         None if level is None else int(band * 5 <= level <= band * 5 + 4), len(kill),
                         len(kill) - len(free), _median(free), _median(free),
                         (sum(free) / len(free)) if free else None, kill[-1] if kill else None,
@@ -3239,15 +3290,16 @@ def superseded(rows: list[dict]) -> list[dict]:
     for r in fights:
         dur = _flt(r.get("duration_s"))
         if dur is not None:
-            spans.setdefault((_int(r.get("rev")) or 0) // 1_000_000, []).append((r["_t"], r["_t"] + dur))
+            t = event_seconds(r)
+            spans.setdefault((_int(r.get("rev")) or 0) // 1_000_000, []).append((t, t + dur))
     for held in spans.values():
         held.sort()
 
     def inside(r) -> bool:
         reader = (_int(r.get("rev")) or 0) // 1_000_000
         for newer, held in spans.items():
-            i = bisect.bisect_left(held, (r["_t"],)) - 1
-            if newer > reader and i >= 0 and held[i][1] + 0.0005 >= r["_t"]:
+            i = bisect.bisect_left(held, (event_seconds(r),)) - 1
+            if newer > reader and i >= 0 and held[i][1] + 0.0005 >= event_seconds(r):
                 return True
         return False
 
@@ -3368,7 +3420,7 @@ class FightStage:
         # The complete combat payloads in input order (including ties), plus
         # every input _fights reads from SQLite. A session ending later than
         # the last fight cannot change _session_at for any of these fights.
-        last = max(r["_t"] for r in fights)
+        last = max(event_seconds(r) for r in fights)
         digest = hashlib.sha256()
         for row in fights:
             digest.update(marshal.dumps(row, 2))
@@ -3441,15 +3493,15 @@ def _fights(db, rows) -> None:
     def add_deaths(fight_t, r) -> None:
         for d in _dicts(r.get("deaths")):
             last, taken = _json_dict(d.get("last")), _dicts(d.get("taken"))
-            dt = r["_t"] + (_flt(d.get("s")) or 0.0)
+            dt = event_seconds(r) + (_flt(d.get("s")) or 0.0)
             deaths.append((fight_t, dt, _iso(dt, TZ), last.get("kind"), _int(last.get("npc")), last.get("name"),
                            last.get("player"), _int(last.get("spell")), last.get("spell_name"),
                            _int(last.get("amount")), sum(_int(x.get("damage")) or 0 for x in taken),
                            json.dumps(taken)))
 
     late: set[float] = set()  # the logs that didn't list the player's auras when they began
-    for r in sorted(fights, key=lambda r: r["_t"]):
-        t, dur = r["_t"], _flt(r.get("duration_s"))
+    for r in sorted(fights, key=event_seconds):
+        t, dur = event_seconds(r), _flt(r.get("duration_s"))
         npcs = [e for e in _json_list(r.get("kill_npcs")) if isinstance(e, list) and len(e) == 2]
         damage = _int(r.get("damage"))
         # Without damage (lines that didn't read: unparsed), every damage column is NULL, never 0.
@@ -3528,7 +3580,7 @@ def _fights(db, rows) -> None:
         add_deaths(t, r)
     # A death no fight carries (shipper death_send): no fight open, or one the player dealt no damage in.
     for r in sorted((r for r in rows if truthy(r.get("lone_death"))),
-                    key=lambda r: r["_t"]):
+                    key=event_seconds):
         add_deaths(None, r)
     # A log that didn't begin by listing the player's auras: any of its fights may miss one.
     for f in out:
@@ -3976,7 +4028,7 @@ def _lockouts(db, rows, now: datetime | None) -> None:
                 continue
             bosses = [b for b in (lo.get("bosses") or []) if isinstance(b, list) and len(b) == 2]
             seen[(iid, lo.get("instance"), exp)] = (
-                lo.get("instance"), iid, _int(lo.get("raid")), _int(lo.get("extended")), r["_t"], exp,
+                lo.get("instance"), iid, _int(lo.get("raid")), _int(lo.get("extended")), event_seconds(r), exp,
                 _iso(exp, TZ), 1 if exp > now_t else 0, sum(1 for b in bosses if _int(b[1]) == 1), len(bosses),
                 json.dumps(bosses, ensure_ascii=False), day, hour, "altoholic")
     if not seen:
@@ -4370,7 +4422,7 @@ def _dungeon_trips(db, rows) -> None:
                       "FROM records WHERE kind IN ('step', 'accept', 'progress', 'complete', 'objectives', 'turnin') "
                       "ORDER BY t, rec_id").fetchall()
     steps = [(r[1], r[3], r[4], r[9]) for r in recs if r[2] == "step" and r[3]]
-    snaps = sorted((r["_t"], _int(r.get("money_copper"))) for r in rows
+    snaps = sorted((event_seconds(r), _int(r.get("money_copper"))) for r in rows
                    if r.get("feed") == "wow-character" and _int(r.get("money_copper")) is not None)
     worn = {r[0] for r in db.execute("SELECT item_id FROM gear WHERE item_id IS NOT NULL")}
     accepts: dict[int, list[float]] = {}
@@ -4515,7 +4567,13 @@ def ruleset_of(rows: list[dict], char: str) -> str | None:
     the newest character record with a realm, in build's own order (time,
     record_order, then the later row of a tie)."""
     char, best = norm(char), None
-    for i, r in enumerate(dedupe(rows)):
+    # A newer revision can remove a realm. Include every revision of the
+    # candidate identities, even if its own row no longer has the field.
+    ids = {record_id(r) for r in rows if r.get("feed") == "wow-character" and r.get("realm")
+           and norm(r.get("char", "")) == char}
+    if not ids:
+        return None
+    for i, r in enumerate(dedupe([r for r in rows if record_id(r) in ids])):
         if r.get("feed") == "wow-character" and r.get("realm") and norm(r.get("char", "")) == char:
             k = (parse_t(r.get("_time")).timestamp(), *record_order(r), i)
             if best is None or k > best[0]:
@@ -4542,7 +4600,8 @@ def _meta(db, char, rows, rec, now, mark: str | None = None) -> None:
     who = _who(rows, rec)
     now = now or datetime.now(UTC)
     meta = {"char": char, "class": who.get("class"), "race": who.get("race"), "faction": who.get("faction"),
-            "first_record": _iso(rec[0]["_t"]) if rec else None, "last_record": _iso(rec[-1]["_t"]) if rec else None,
+            "first_record": _iso(event_seconds(rec[0])) if rec else None,
+            "last_record": _iso(event_seconds(rec[-1])) if rec else None,
             "built_at": now.isoformat(timespec="seconds"), "timezone": TZ_NAME,
             "polestar_version": who.get("polestar_version"), "game_build": who.get("build"), "input_mark": mark}
     db.executemany("INSERT INTO meta VALUES (?,?)", [(k, None if v is None else str(v)) for k, v in meta.items()])

@@ -174,7 +174,7 @@ class Workspace:
         from wowstats import eventcache
 
         with eventcache.reading() as seen:
-            rows = prep.query(st, st.stream, self.char)
+            rows = prep.source_events(st, st.stream, self.char)
         if not rows:
             raise LookupError(f"no events for {self.char}")
         # The newest event this build stands on: every answer read from it

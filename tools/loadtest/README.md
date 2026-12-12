@@ -84,3 +84,57 @@ state on an emptyDir; the identity provider and the sampler as sidecars), then r
 `tools/loadtest` from the repo at `REF` (default `main`), so the namespace
 needs egress to codeload.github.com. `ACCOUNTS`, `LEVELS` and `DURATION`
 (seconds per level, 180) change the run.
+
+## Replaying a single upload
+
+Run this from a checkout with the test dependencies installed. It builds the
+full dashboard over 15 copies of the Recorder and fight history, then adds a
+single position event before each subsequent rebuild.
+
+```sh
+uv run python -m tools.loadtest.rebuild_perf uploads --histories 15 --updates 2
+```
+
+With the v0.16.7 fixture the first build reads 703,150 events and produces
+53 answers. Each line reports wall time and the SHA-256 of the entire answer
+set. Compare the same upload number across revisions. The replay also checks
+each analysis lane for errors. In v0.16.7 the route lane could hit DuckDB's
+query limit inside a successful top-level answer.
+
+Use a fresh process for each revision. The memory readings are high-water
+marks since process start, including fixture seeding. To test a Linux hard
+cap, run the replay in a container with equal `--memory` and `--memory-swap`
+limits and a fixed CPU count. Use disk-backed storage for the fixture, state
+folder and SQLite scratch files. The process RSS and the cgroup's memory
+peak are separate readings.
+
+The following single-character SQLite replays ran with two Linux container
+CPUs, swap disabled and a 400 MiB tmpfs at `/tmp`. Times cover the dashboard
+rebuild after the event was appended. Fixture setup and HTTP transfer are
+outside the timer.
+
+| Events before upload | Container limit | First build | Next uploads | Complete answers |
+| ---: | ---: | ---: | ---: | --- |
+| 703,150 | 1.25 GiB | 69.69 s | 37.28 s, 35.74 s | 53 on each build |
+| 703,150 | 1.125 GiB | 79.69 s | — | 50 on first build |
+| 235,850 | 1 GiB | 29.25 s | 11.85 s | 53 on each build |
+
+At 1.125 GiB the long replay lost overview, plan and dungeons. At 1 GiB an
+experimental configuration finished the long first build, then the kernel
+killed the process on the next upload. For parity we compared each long
+build with the same build on v0.16.7 with extra DuckDB query memory so the
+reference route calculation could finish. These measurements cover one
+character and one upload at a time.
+
+A separate back-to-back run used the same 703,150-event fixture, a 2 GiB
+limit and two one-event uploads. Peak RSS covers all three builds.
+
+| Revision | First build | Next uploads | Peak process RSS | Route calculation |
+| --- | ---: | ---: | ---: | --- |
+| v0.16.7 | 69.30 s | 36.88 s, 36.86 s | 2,096 MiB | Failed all three times |
+| With these changes | 59.88 s | 31.92 s, 32.39 s | 1,203 MiB | Matched reference all three times |
+
+Both cgroups reached 2,048 MiB including file cache. On the changed code,
+refreshing the event cache took 0.25 s per subsequent upload. Rebuilding
+the analytical copy took 18.1–18.5 s, including 9.3–9.6 s of preparation
+and 6.2–6.3 s to populate DuckDB.

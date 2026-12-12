@@ -41,6 +41,7 @@ import contextvars
 import copy
 import functools
 import os
+import tempfile
 import threading
 import time
 import uuid
@@ -96,6 +97,7 @@ class Copy:
         self.ro.memo = {}  # the copy's rows change only in scored/priced, which keep their answers apart (_swapped)
         self.lock = threading.RLock()
         self.users = 0
+        self.scratch = None
         self.closed = False
         self.used = time.monotonic()
         gear = con.execute("SELECT * FROM gear")
@@ -274,7 +276,11 @@ class Copy:
             if not self.closed:
                 self.closed = True
                 self.fight_image = None
-                self.con.close()
+                try:
+                    self.con.close()
+                finally:
+                    if self.scratch is not None:
+                        self.scratch.close()
 
 
 _LOCK = threading.Lock()
@@ -362,7 +368,7 @@ def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
                 if _COPIES.get(key) is cp and not cp.closed:
                     return _hand_out(key, cp)
         with eventcache.reading() as seen, eventcache.marking() as marks:
-            rows = prep.query(store, store.stream, key[-1])
+            rows = prep.source_events(store, store.stream, key[-1])
         eventcache.replay(seen)
         as_of = eventcache.as_of(seen, key[-1])
         # The number of the very snapshot these rows are, when a cache
@@ -421,13 +427,22 @@ def build(rows: list[dict], char: str, key: tuple | None = None, probe: tuple | 
 
     from . import TABLES, budget, duck, prep
 
-    with _BUILD:
+    with _BUILD, contextlib.ExitStack() as cleanup:
+        # A file-backed database can evict its checkpointed blocks under a
+        # tight copy budget. Scratch lives as long as the last held reader.
+        scratch = None
+        if len(rows) >= prep.DISK_HISTORY_ROWS:
+            scratch = cleanup.enter_context(tempfile.TemporaryDirectory(prefix="wow-analysis-"))
+
+        def work(name):
+            return {"database": os.path.join(scratch, name)} if scratch else {}
+
         probe = probe_of(rows) if probe is None else probe
         path = kept_path(key, probe)
         con = None
         if path is not None and os.path.exists(path):
             try:
-                con = duck.restore(path)
+                con = duck.restore(path, **work("restored.duckdb"))
             except Exception:  # noqa: BLE001 - a file another version or a crash left: built again
                 con = None
         stage = None
@@ -445,9 +460,10 @@ def build(rows: list[dict], char: str, key: tuple | None = None, probe: tuple | 
             if path is not None:
                 os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
             try:
-                con = duck.mirror(db, TABLES, keep=path)
+                con = duck.mirror(db, TABLES, keep=path, **work("built.duckdb"))
             except OSError:  # the state folder full or read-only: the copy without its file
-                con = duck.mirror(db, TABLES)
+                con = duck.mirror(db, TABLES, **work("uncached.duckdb"))
+                path = None
             finally:
                 db.close()
             if path is not None:
@@ -458,6 +474,8 @@ def build(rows: list[dict], char: str, key: tuple | None = None, probe: tuple | 
                 cp.fight_image = stage.image
         finally:
             budget.trim()
+        if scratch:
+            cp.scratch = cleanup.pop_all()
         STATS["builds"] += 1
         return cp
 

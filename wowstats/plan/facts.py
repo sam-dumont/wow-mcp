@@ -131,7 +131,7 @@ def gather(env: dict, char: str | None = None, now: float | None = None, store=N
 
     store = store_for(env, store)
     char = prep.norm(char or env.get("DEFAULT_CHAR", "") or last_seen(store))
-    rows = prep.query(store, store.stream, char)
+    rows = prep.source_events(store, store.stream, char)
     if not rows:
         raise LookupError(f"no events for {char}")
     knowledge = kb.shared(env)

@@ -27,6 +27,8 @@ here and /played is `unrecorded`.
 """
 from __future__ import annotations
 
+from wowstats.stores import event_seconds
+
 BUCKET_S = 60
 
 # The profession skill lines (SkillLine ids): Alchemy, Blacksmithing,
@@ -66,7 +68,7 @@ def _secs(v) -> float | None:
 def _shipped_end(r: dict) -> float | None:
     # Without the prep's flights: the take-off plus the shipper's duration_s.
     d = _secs(r.get("duration_s"))
-    return r["_t"] + d if d else None
+    return event_seconds(r) + d if d else None
 
 
 def _class(rs: list[dict], t: float, flying_until: float) -> str:
@@ -91,10 +93,10 @@ def _class(rs: list[dict], t: float, flying_until: float) -> str:
 
 
 def minutes(rec: list[dict], level_at, session_of: list[int],
-            flight_end=None) -> list[tuple[float, int, int | None, str]]:
+            flight_end=None, *, times=None) -> list[tuple[float, int, int | None, str]]:
     """(minute start, session, level, class) for every minute of the clock
     holding a Recorder record. `rec`: the character's Recorder records in
-    time order, each with `_t`; `level_at(t)`: the level at a time;
+    time order, optionally with aligned `times` in unix seconds; `level_at(t)`: the level at a time;
     `session_of[i]`: the login span of rec[i]; `flight_end(taxi record)`:
     when that flight lands, unix seconds (the prep's stores.taxi_time: its
     land record, never the shipper's duration_s, which it sets only when the
@@ -103,10 +105,12 @@ def minutes(rec: list[dict], level_at, session_of: list[int],
     out: list[tuple[float, int, int | None, str]] = []
     afk, flying_until = False, 0.0
     i, n = 0, len(rec)
+    if times is None:
+        times = [event_seconds(r) for r in rec]
     while i < n:
-        b = int(rec[i]["_t"] // BUCKET_S)
+        b = int(times[i] // BUCKET_S)
         j = i
-        while j < n and int(rec[j]["_t"] // BUCKET_S) == b:
+        while j < n and int(times[j] // BUCKET_S) == b:
             j += 1
         rs, t = rec[i:j], b * BUCKET_S
         for r in rs:

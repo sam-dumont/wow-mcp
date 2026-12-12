@@ -1201,6 +1201,9 @@ def publish_with(tmp_path, monkeypatch, armory_answer):
 
     def store(vl, archive="", vm="", *a, profile_vm_url=None, **k):
         s = PoisonStore()
+        # VL is synthetic here. A cache shared with an earlier store using
+        # vl.invalid would call that store's real HTTP reader.
+        s.use_cache = False
         s.vm_url = vm
         s.profile_vm_url = (vm if profile_vm_url is None else profile_vm_url).rstrip("/")
         s._http_profile = True  # the real reader, over the faked HTTP

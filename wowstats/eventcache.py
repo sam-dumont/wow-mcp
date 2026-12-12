@@ -56,9 +56,11 @@ import itertools
 import sys
 import threading
 import time
-from collections import OrderedDict
+from array import array
+from collections import OrderedDict, defaultdict
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from functools import partial
 
 from . import answerdeps, logsql
 from .eventstore import generation_of
@@ -80,6 +82,30 @@ _NO_INTERN = frozenset({"_time", "_msg", "source_id", "items", "item_names", "ta
 # Each snapshot's number, unique in the process: a character's entry dropped
 # and read again never hands back a number an older snapshot had.
 _STAMPS = itertools.count(1)
+
+
+_BORROW = contextvars.ContextVar("borrow_raw_event_rows", default=False)
+
+
+@contextlib.contextmanager
+def borrow_raw_rows():
+    """For read-only analysis consumers. The caller owns the list, the cache owns its rows."""
+    token = _BORROW.set(True)
+    try:
+        yield
+    finally:
+        _BORROW.reset(token)
+
+
+def _deliver(item, query, now):
+    rows = item["out"]
+    if rows is None:
+        # A large projection owns fresh dictionaries. Recreate it from the
+        # matches on demand instead of retaining a second event history.
+        return query.run_matched(item["matched"], now, copy_rows=False)
+    if not query.pipes and _BORROW.get():
+        return list(rows)
+    return [r.copy() for r in rows]
 
 
 def norm_char(c: str) -> str:
@@ -108,6 +134,14 @@ class _Entry:
     # them, else -1): what a kept answer (memo) needs to fold in only the new rows.
     prev: tuple = (0, -1)
     memo: dict = field(default_factory=dict)  # query -> its answer at a stamp (EventCache._kept)
+
+
+# Each recurring event shape gets its own class so its ordinary dictionaries
+# share a key table in CPython. Unknown shapes use plain dictionaries.
+_ROW_TYPES = {("wow-recorder", k): type(f"Recorder_{k}", (), {})
+              for k in ("pos", "combat", "spawn", "kill", "loot", "unit", "xp", "session", "zone", "step")}
+_ROW_TYPES["wow-fight", None] = type("FightRow", (), {})
+_ROW_TYPES["wow-gold", "move"] = type("GoldMoveRow", (), {})
 
 
 class EventCache:
@@ -189,26 +223,38 @@ class EventCache:
                     # No new match: the old sorted/projected rows or stats
                     # are already the answer. Only advance their provenance.
                     e.memo[text] = {**item, "stamp": stamp, "n": len(rows)}
-                    return [dict(r) for r in item["out"]]
+                    return _deliver(item, q, now)
                 hits = itertools.chain((first,), hits)
                 matched = list(item["matched"])
                 state = _copy_state(item["state"])
             if stats is not None:
-                state = stats.fold(state, hits)
-                if state.get("mixed"):
-                    e.memo.pop(text, None)
-                    return None
-                out = stats.folded(state)
+                if (len(stats.by) == 1 and stats.by[0][0] == "_time" and stats.by[0][1]
+                        and all(not f.args or list(f.args) == ["_time"] for _, f in stats.funcs)):
+                    folded = _time_buckets(stats, hits, state, item["out"] if append else [])
+                    if folded is None:
+                        return None
+                    out, state = folded
+                else:
+                    state = stats.fold(state, hits)
+                    if state.get("mixed"):
+                        e.memo.pop(text, None)
+                        return None
+                    out = stats.folded(state)
             else:
                 # A leading limit applies before any other pipe. Later appends
                 # cannot displace an earlier match; a backfill resets matched.
                 if q.pipes and isinstance(q.pipes[0], logsql.Limit):
                     hits = itertools.islice(hits, min(q.pipes[0].n - len(matched), len(rows)))
                 matched.extend(r for _, r in hits)
-                out = q.run_matched(matched, now, copy_rows=False)
+                if not q.pipes:
+                    out = matched
+                elif len(matched) >= 4096 and len(q.pipes) == 1 and isinstance(q.pipes[0], logsql.Fields):
+                    out = None
+                else:
+                    out = q.run_matched(matched, now, copy_rows=False)
             item = {"stamp": stamp, "n": len(rows), "matched": matched, "state": state, "out": out}
             e.memo[text] = item
-        return [dict(r) for r in item["out"]]  # the caller may change its rows: never the kept ones
+        return _deliver(item, q, now)  # the caller may change its rows: never the kept ones
 
     # ------------------------------------------------------------ the rows
 
@@ -370,8 +416,11 @@ class EventCache:
             return False
         fresh: dict[int, list] = {h: [] for h in range(lo - lo % HOUR, hi, HOUR)}
         for raw in got:
-            r = {sys.intern(k): (sys.intern(v) if k not in _NO_INTERN and isinstance(v, str) and len(v) <= _INTERN_MAX
-                                 else v) for k, v in raw.items()}
+            shape = _ROW_TYPES.get((raw.get("feed"), raw.get("kind")))
+            r = vars(shape()) if shape else {}
+            for k, v in raw.items():
+                r[sys.intern(k)] = (sys.intern(v) if k not in _NO_INTERN and isinstance(v, str)
+                                    and len(v) <= _INTERN_MAX else v)
             t = int(parse_t(r.get("_time")).timestamp())
             fresh.setdefault(t - t % HOUR, []).append(r)
         for h, rs in fresh.items():
@@ -410,8 +459,8 @@ class EventCache:
             # for a feed or kind in this upload need a new list.
             feeds, kinds = _index(extra, len(e.rows))
             old_feeds, old_kinds = e.index
-            e.index = (old_feeds | {k: old_feeds.get(k, []) + v for k, v in feeds.items()},
-                       old_kinds | {k: old_kinds.get(k, []) + v for k, v in kinds.items()})
+            e.index = (old_feeds | {k: old_feeds[k] + v if k in old_feeds else v for k, v in feeds.items()},
+                       old_kinds | {k: old_kinds[k] + v if k in old_kinds else v for k, v in kinds.items()})
             e.rows += extra
         e.stamp = next(_STAMPS)
         last = e.hours[max(e.hours)] if e.hours else ()
@@ -445,13 +494,13 @@ def _text(v) -> str:
 def _index(rows: tuple, start: int = 0) -> tuple[dict, dict]:
     """Where the rows of each feed, and of each (feed, kind), stand in
     `rows`: ascending positions."""
-    by_feed: dict[str, list[int]] = {}
-    by_kind: dict[tuple[str, str], list[int]] = {}
+    by_feed = defaultdict(partial(array, "Q"))
+    by_kind = defaultdict(partial(array, "Q"))
     for i, r in enumerate(rows, start):
         f, k = _text(r.get("feed")), _text(r.get("kind"))
-        by_feed.setdefault(f, []).append(i)
-        by_kind.setdefault((f, k), []).append(i)
-    return by_feed, by_kind
+        by_feed[f].append(i)
+        by_kind[f, k].append(i)
+    return dict(by_feed), dict(by_kind)
 
 
 def _exact(where, name: str) -> tuple | None:
@@ -461,6 +510,21 @@ def _exact(where, name: str) -> tuple | None:
         if isinstance(t, logsql.Term) and t.field == name and t.op in ("eq", "in"):
             return t.values
     return None
+
+
+def _time_buckets(stats, hits, state, previous):
+    """Fold chronological hits. Only the last time bucket can grow on append."""
+    out = previous[:-1]
+    while part := list(itertools.islice(hits, 4096)):
+        stats.fold(state, part)
+        groups = state["g"]
+        if ("",) in groups:
+            return None  # missing clocks: use the general query engine
+        out.extend(stats.folded(state)[:-1])
+        last = next(reversed(groups))
+        state = {"g": {last: groups[last]}}
+    out.extend(stats.folded(state))
+    return out, state
 
 
 def _copy_state(state: dict) -> dict:

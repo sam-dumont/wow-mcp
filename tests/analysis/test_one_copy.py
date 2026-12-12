@@ -13,6 +13,7 @@ from __future__ import annotations
 import threading
 import time
 import warnings
+from pathlib import Path
 
 import pytest
 
@@ -210,13 +211,15 @@ def test_no_limit_keeps_the_old_defaults():
 
 
 
-def test_a_copy_is_kept_on_disk_and_read_back_after_a_restart(tmp_path, monkeypatch):
+@pytest.mark.parametrize("file_backed", [False, True])
+def test_a_copy_is_kept_on_disk_and_read_back_after_a_restart(tmp_path, monkeypatch, file_backed):
     """#752: a restart built every character's copy again (34 s to the owner's
     first answer). The copy is written to the state folder, named by its
     events, and read back: the same tables and rows, no prep run. New
     events: built again, and the older file goes."""
     from wowstats.analysis import TABLES, prep
 
+    monkeypatch.setattr(prep, "DISK_HISTORY_ROWS", 1 if file_backed else 100_000)
     monkeypatch.setenv("ANALYSIS_STATE_DIR", str(tmp_path))
     from wowstats import prebuilt
 
@@ -227,6 +230,10 @@ def test_a_copy_is_kept_on_disk_and_read_back_after_a_restart(tmp_path, monkeypa
     stage = prebuilt.stages()
     stage.__enter__()  # the builder's: kept
     first = copies.build(rows, CHAR, key)
+    if file_backed:
+        path = first.con.execute("SELECT path FROM duckdb_databases() WHERE NOT internal").fetchone()[0]
+        working_file = Path(path)
+        assert working_file.is_file()
     kept = list((tmp_path / "copies").iterdir())
     assert len(kept) == 1 and kept[0].suffix == ".duckdb"
 
@@ -236,10 +243,16 @@ def test_a_copy_is_kept_on_disk_and_read_back_after_a_restart(tmp_path, monkeypa
 
     want = tables(first)
     answer = first.run({"metrics": ["xp_per_hour"]})["rows"]
+    if file_backed:
+        first.con.execute("CREATE TABLE live_only AS SELECT 1 AS n")
+        first.con.execute("CHECKPOINT")
     first.close()
+    if file_backed:
+        assert not working_file.parent.exists()
     real, ran = prep.build, []
     monkeypatch.setattr(prep, "build", lambda *a, **k: ran.append(1) or real(*a, **k))
     again = copies.build(rows, CHAR, key)
+    assert not again.con.execute("SELECT 1 FROM duckdb_tables() WHERE table_name = 'live_only'").fetchall()
     assert not ran and tables(again) == want and again.run({"metrics": ["xp_per_hour"]})["rows"] == answer
     again.close()
     # The item catalog loading between two builds of the same events (a first

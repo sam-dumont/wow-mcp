@@ -218,10 +218,11 @@ def test_play_time_in_a_window_is_the_whole_timelines_sum():
                      "CREATE TABLE timeline (t0 REAL, t1 REAL, dur_s REAL);")
     db.executemany("INSERT INTO timeline VALUES (?, ?, ?)", [(a, b, b - a) for a, b in spans[::-1]])
     ctx = state._Context(db)
+    ordered = list(db.execute("SELECT t0, t1 FROM timeline ORDER BY t0, rowid"))
     edges = sorted({x + d for span in spans for x in span for d in (-0.1, 0.0, 0.1)} | {-50.0, 2000.0})
     for a in edges:
         for b in edges:
-            whole = float(sum(min(t1, b) - max(t0, a) for t0, t1, _ in ctx.tl if t1 > a and t0 < b)) if b > a else 0.0
+            whole = float(sum(min(t1, b) - max(t0, a) for t0, t1 in ordered if t1 > a and t0 < b)) if b > a else 0.0
             assert ctx.online(a, b) == whole, (a, b)
     assert ctx.online(26.0, 29.0) == 3.0  # inside the long span only: the short ones around it are over or not begun
     assert ctx.online(310.0, 399.0) == 0.0 and ctx.online(1000.7, 2000.0) == 0.0

@@ -51,8 +51,8 @@ from __future__ import annotations
 
 import bisect
 import functools
-import itertools
 import json
+from array import array
 from pathlib import Path
 
 from wowstats import forever, wowsims
@@ -426,7 +426,8 @@ def reads(rows: list[dict]) -> list[dict]:
             continue
         for kind, source, part, complete, atoms in fn(r):
             out.append({"kind": kind, "source": source, "part": part, "complete": complete, "atoms": atoms,
-                        "t": r["_t"], "exact": not r.get("at_basis"), "sid": str(r.get("source_id") or ""),
+                        "t": prep.event_seconds(r), "exact": not r.get("at_basis"),
+                        "sid": str(r.get("source_id") or ""),
                         "counted": not any(a[1] == UNCOUNTED for a in atoms.values())})
     exact: dict[tuple, list[float]] = {}
     for x in out:
@@ -503,24 +504,30 @@ class _Context:
     from the prep's own tables (records, sessions, timeline)."""
 
     def __init__(self, db):
-        self.lv = db.execute("SELECT t, level FROM records WHERE level IS NOT NULL ORDER BY t").fetchall()
-        self.lv_t = [r[0] for r in self.lv]
-        self.zn = db.execute("SELECT t, zone, session_id FROM records WHERE zone IS NOT NULL ORDER BY t").fetchall()
-        self.zn_t = [r[0] for r in self.zn]
+        # Most consecutive records have the same level and zone. Keep only the
+        # instants at which each answer changes, including session boundaries.
+        self.lv_t, self.lv = [], []
+        self.zn_t, self.zn = [], []
+        for t, level, zone, sid in db.execute("SELECT t, level, zone, session_id FROM records ORDER BY t, rowid"):
+            if level is not None and (not self.lv or level != self.lv[-1]):
+                self.lv_t.append(t)
+                self.lv.append(level)
+            if zone is not None and (not self.zn or (zone, sid) != self.zn[-1]):
+                self.zn_t.append(t)
+                self.zn.append((zone, sid))
         self.ss = db.execute("SELECT session_id, start_t, end_t FROM sessions ORDER BY start_t").fetchall()
         self.ss_t = [r[1] for r in self.ss]
-        tl = db.execute("SELECT t0, t1, dur_s FROM timeline ORDER BY t0").fetchall()
-        self.tl = tl
-        # online(): the spans that can touch a window stand between two
-        # places in `tl`. Those before the first are all over by its start
-        # (_tl_end: the latest end so far, which only grows); those after
-        # the last begin at or after its end (_tl_t0).
-        self._tl_t0 = [r[0] for r in tl]
-        self._tl_end = list(itertools.accumulate((r[1] for r in tl), max))
+        self._tl_t0, self._tl_t1, self._tl_end = array("d"), array("d"), array("d")
+        latest = float("-inf")
+        for t0, t1 in db.execute("SELECT t0, t1 FROM timeline ORDER BY t0, rowid"):
+            self._tl_t0.append(t0)
+            self._tl_t1.append(t1)
+            latest = max(latest, t1)
+            self._tl_end.append(latest)
 
     def level(self, t):
         i = bisect.bisect_right(self.lv_t, t)
-        return self.lv[i - 1][1] if i else None  # before the first record: unknown
+        return self.lv[i - 1] if i else None
 
     def session(self, t):
         i = bisect.bisect_right(self.ss_t, t)
@@ -531,7 +538,7 @@ class _Context:
 
     def zone(self, t, sid):
         i = bisect.bisect_right(self.zn_t, t)
-        return self.zn[i - 1][1] if i and sid is not None and self.zn[i - 1][2] == sid else None
+        return self.zn[i - 1][0] if i and sid is not None and self.zn[i - 1][1] == sid else None
 
     def online(self, a, b) -> float:
         """Play time inside [a, b]: the timeline's spans cut to the window.
@@ -543,7 +550,8 @@ class _Context:
             return 0.0
         lo = bisect.bisect_right(self._tl_end, a)
         hi = bisect.bisect_left(self._tl_t0, b)
-        return float(sum(min(t1, b) - max(t0, a) for t0, t1, _ in self.tl[lo:hi] if t1 > a and t0 < b))
+        return float(sum(min(self._tl_t1[i], b) - max(self._tl_t0[i], a)
+                         for i in range(lo, hi) if self._tl_t1[i] > a))
 
     def sessions_in(self, a, b) -> int:
         return sum(1 for _sid, t0, t1 in self.ss if t0 <= b and t1 >= a)

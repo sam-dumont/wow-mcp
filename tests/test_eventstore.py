@@ -266,3 +266,19 @@ def test_kept_stats_answers_are_read_back_after_a_restart(tmp_path, monkeypatch)
     assert got == whole()
     again.delete(0, before=datetime(2026, 11, 17, 10, 3, tzinfo=UTC))
     assert not again.folds_path(0).exists()
+
+def test_header_filters_and_stream_removal_match_logs_ql(tmp_path):
+    from wowstats import logsql
+
+    es, _ = _store(tmp_path)
+    es.append(0, [
+        {"_time": "2026-01-02T03:04:05.001Z", "char": "A", "feed": "wow-recorder", "_stream": "gone"},
+        {"_time": "2026-01-02T03:04:05.002Z", "char": "A", "source_id": "missing-feed"},
+        {"_time": "2026-01-02T03:04:05.1Z", "char": "B", "feed": "wow-player"},
+    ])
+    all_rows = _all(es)
+    for query in ("char:in(A,B) -feed:wow-player | rm _stream, _stream_id",
+                  "char:in(A,B) -feed:wow-player | stats by (feed) min(_time) as first, max(source_id) as last"):
+        want = logsql.parse(query).run(all_rows)
+        for limit in (0, 1, 10):
+            assert es.query(0, query, HISTORY_START, datetime.now(UTC), limit) == want[:limit]
