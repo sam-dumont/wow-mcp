@@ -961,8 +961,43 @@ def lane_brief(run: dict | None, lid: str | None, data: dict | None = None, rule
     in a conversation of its own carries the rules in force; the lanes of
     one chat don't (`rules` False): its start section gave them once. `task_said`: the chat already read the
     task with its first lane (analysis_submit's next lane), so it is named, not re-sent."""
-    return {**(lane_data(run, lid, rules) if data is None else data),
-            "task": TASK_SAID if task_said else passes.LANE_TASK}
+    return fit_rules({**(lane_data(run, lid, rules) if data is None else data),
+                      "task": TASK_SAID if task_said else passes.LANE_TASK})
+
+
+# Bytes of one lane's brief as JSON, the text one lane sends a model: the owner's decision of 2026-12-02
+# (tests/analysis/test_lanes.py checks it on the demo for every class).
+LANE_MAX = 8000
+
+
+def _bytes(x) -> int:
+    return len(json.dumps(x, ensure_ascii=False, separators=(",", ":"), default=str))
+
+
+def fit_rules(brief: dict, most: int = LANE_MAX) -> dict:
+    """The brief under `most` bytes by its rules in force: the oldest effects leave first, counted under
+    `not_here.older` (the synthesis' full block applies them). The list grows with every hotfix, and each
+    lane that crossed the budget was patched by hand (7 Dec: by mechanic; 11 Dec: by subject; 12 Dec: three
+    raid-loot notes put a shaman's gear lane at 8,027 bytes). Nothing else in the brief is cut."""
+    r = brief.get("rules_in_force")
+    if not r or _bytes(brief) <= most:
+        return brief
+    days = [dict(d) for d in r.get("rules") or []]
+    dropped = 0
+    while days and _bytes({**brief, "rules_in_force": {**r, "rules": days}}) > most:
+        d = days[-1]  # the oldest day (balance.block: newest first)
+        key = next((k for k in ("effects", "pve_only", "pvp_only") if d.get(k)), None)
+        if key is None:
+            days.pop()
+            continue
+        d[key] = d[key][:-1]
+        dropped += 1
+        if not d[key]:
+            del d[key]
+        if not any(d.get(k) for k in ("effects", "pve_only", "pvp_only")):
+            days.pop()
+    left = {**(r.get("not_here") or {}), "older": (r.get("not_here") or {}).get("older", 0) + dropped}
+    return {**brief, "rules_in_force": {**r, "rules": days, "not_here": left}}
 
 
 # The balance mechanics (wowstats.balance.MECHANICS) each lane's question turns on. A lane carries the
