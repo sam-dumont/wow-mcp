@@ -201,6 +201,18 @@ def test_the_prep_s_part_before_its_own_inputs_is_worked_out_once_per_build(monk
     assert len(made) == 1 and got == want
 
 
+def test_a_large_prep_skips_the_speculative_backup(monkeypatch):
+    from wowstats.analysis import budget, prep
+
+    monkeypatch.setattr(budget, "current", lambda: {"copy_limit": 4096})
+    rows = D.rows_for("full", short=True)
+    with prep.shared_first():
+        db = prep.build([dict(r) for r in rows], D.CHAR)
+        assert not prep._FIRST
+        assert db.execute("SELECT COUNT(*) FROM records").fetchone()[0] > 0
+        db.close()
+
+
 ALT = "Otherone-Madeup"
 
 

@@ -74,3 +74,63 @@ def test_foreverdb_fills_only_items_the_client_has_no_row_for(ref):
             assert game[iid].get("from") == "era" and e["set"] == gear.fdb_share(fdb[iid])
     # Defiler's Lamellar Girdle: in ForeverDB's sets, in none in the client.
     assert "20177" in fdb and not ref.data["items"]["20177"].get("set")
+
+
+def test_dreadmist_third_piece_gained_kept_and_lost(ref):
+    from wowstats.mcp.tools import _gear_item
+
+    w = {"dmgheal": 1.0}
+    belt, bracers, wraps, dreamweave = 16702, 16703, 16705, 10019
+
+    def wearing(*items):
+        return gear.worn_from(ref, [{"slot": gear.SLOTS_OF[ref.item(i)["inv"]][0], "item_id": i} for i in items], w)
+
+    two = wearing(belt, bracers, dreamweave)
+    three = wearing(belt, bracers, wraps)
+    before = gear.compare(ref.item(wraps), wraps, two, w, False)
+    after = gear.compare(ref.item(dreamweave), dreamweave, three, w, False)
+    assert before["delta"] == after["delta"] == 0  # Dreamweave's own +18, Wraps' third-piece +18
+    gain, = before["set_changes"]
+    loss, = after["set_changes"]
+    assert (gain["set"], gain["from_pieces"], gain["to_pieces"], gain["stats"]) == (
+        "Dreadmist Raiment", 2, 3, {"dmgheal": 18})
+    assert gain["change"] == "gained" and loss["change"] == "lost"
+    assert _gear_item({"item_id": wraps, **before})["set_changes"] == [gain]
+    for slot in (6, 9, 10):
+        lost, = three.changes((slot,))["set_changes"]
+        assert (lost["change"], lost["stats"]) == ("lost", {"dmgheal": 18})
+    assert three.sets.value(tuple(three.ids), *three.ids.values()) == 18
+    assert not gear.compare(ref.item(wraps), wraps, three, w, False).get("set_changes")
+    assert not gear.compare(ref.item(wraps), wraps, wearing(belt), w, False)["new"]
+    # Two distinct rings can complete a set; moving the same piece to the other slot cannot.
+    rings = wearing(19893)
+    assert not rings.bonus((12,), 19893)
+    assert rings.changes((12,), 19905)["set_changes"][0]["to_pieces"] == 2
+
+
+def test_weapon_set_pair_compares_the_whole_setup(ref):
+    w = {"ap": 1.0}
+    cands = [{"id": i, "info": ref.item(i), "at": 1} for i in (12939, 12940)]
+    worn = gear.worn_from(ref, [], w)
+    setups = gear.WeaponSetups(cands, worn, w, True, 60)
+    best = setups.best_setup(60, raw=True)
+    stats = next(b["stats"] for b in gear.item_sets()["sets"]["41"]["bonuses"] if b.get("stats"))
+    assert best["total"] == sum(p["score"] for p in (best["main"], best["off"])) + stats["ap"]
+    equipped = gear.worn_from(ref, [{"slot": 16, "item_id": 12940}, {"slot": 17, "item_id": 12939}], w)
+    assert equipped.hands() == best["total"]
+    assert equipped.changes((16, 17), 1317)["set_changes"][0]["change"] == "lost"
+
+
+
+def test_upcoming_wraps_in_the_shadow_priests_advice(ref):
+    from wowstats.mcp.tools import _gear_item
+
+    sheet = {"class": "PRIEST", "spec": "Shadow", "race": "Gnome", "faction": "Alliance",
+             "items": [{"slot": 6, "item_id": 16702}, {"slot": 9, "item_id": 16703}, {"slot": 10, "item_id": 10019}]}
+    advice = gear.advise(ref, sheet, level=53, every=True, held={"bags": {16705: 1}})
+    group, = advice["equipped_sets"]
+    assert group["equipped_count"] == 2
+    assert {b["pieces"] for b in group["bonuses"] if b["active"]} == {2}
+    wraps = _gear_item(next(u for u in advice["upgrades_all"] if u["item_id"] == 16705))
+    assert wraps["level"] == 54 and wraps["gain_points"] > 0
+    assert wraps["set_changes"][0]["stats"] == {"dmgheal": 18}

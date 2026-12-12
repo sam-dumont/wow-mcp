@@ -157,7 +157,7 @@ class Scorer:
     def score(self, item_id: int | None, level: int, slot: int) -> float:
         info = self.ref.item(item_id) if item_id else None
         w = self.weights(level)
-        return gm.score_with(info, w, slot == gm.OFF) if info and w else 0.0
+        return gm.score_with(info, w, slot == gm.OFF, standalone=False) if info and w else 0.0
 
 
 def wearable_from(ref: gm.Reference, cls: str, info: dict, since: datetime, dings: list,
@@ -192,10 +192,18 @@ def replay(ref: gm.Reference, scorer: Scorer, acqs: list[Acq], dings: list[tuple
         info = ref.item(a.item_id)
         lvl = level_at(t)
         slots = gm.SLOTS_OF.get(info["inv"]) or ()
+        sets = gm.gearsets.EquippedSets(ref.data.get("set_definitions", {}), ref.data.get("set_membership", {}),
+                                       worn, scorer.weights(lvl) or {})
+
+        def gain(slot):
+            other = (gm.MAIN, gm.OFF) if info["inv"] == TWO_HAND or (
+                slot == gm.MAIN and (ref.item(worn.get(gm.MAIN)) or {}).get("inv") == TWO_HAND) else (slot,)
+            old = sum(scorer.score(worn.get(s), lvl, s) for s in other)
+            return (scorer.score(a.item_id, lvl, slot) + sets.value(other, a.item_id)
+                    - old - sets.value(other, *(worn.get(s) for s in other)))
+
         if info["inv"] == TWO_HAND:
-            new = scorer.score(a.item_id, lvl, gm.MAIN)
-            old = scorer.score(worn.get(gm.MAIN), lvl, gm.MAIN) + scorer.score(worn.get(gm.OFF), lvl, gm.OFF)
-            if force or new > old:
+            if force or gain(gm.MAIN) > 0:
                 worn[gm.MAIN] = a.item_id
                 rp.put(gm.MAIN, Span(t, a.item_id, a.source()))
                 if worn.pop(gm.OFF, None):
@@ -209,12 +217,12 @@ def replay(ref: gm.Reference, scorer: Scorer, acqs: list[Acq], dings: list[tuple
         if slots == (gm.OFF,) and main.get("inv") == TWO_HAND:
             return  # the off-hand alone cannot replace a two-hander
         if len(slots) == 2:  # a legal pair of slots: the empty or weaker one
-            slot = min(slots, key=lambda s: (s in worn, scorer.score(worn.get(s), lvl, s)))
+            slot = max(slots, key=lambda s: (s not in worn, gain(s)))
         else:
             slot = slots[0]
         if a.item_id in worn.values() and not force:
             return
-        if force or scorer.score(a.item_id, lvl, slot) > scorer.score(worn.get(slot), lvl, slot):
+        if force or gain(slot) > 0:
             if force and a.item_id in worn.values():
                 return
             worn[slot] = a.item_id

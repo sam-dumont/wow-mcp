@@ -51,6 +51,7 @@ from __future__ import annotations
 import bisect
 import contextlib
 import contextvars
+import heapq
 import itertools
 import sys
 import threading
@@ -139,7 +140,8 @@ class EventCache:
         char, *alias = names
         self._note(q.where, names)
         rows, index, stamp = self._whole(char)
-        if not logsql.relative(q.where) and not any(candidates(q.where, *self._whole(a)[:2]) for a in alias):
+        if not logsql.relative(q.where) and not any(
+                next(iter(_places(q.where, *self._whole(a)[:2], 0)), None) is not None for a in alias):
             try:
                 kept = self._kept(char, query, q, rows, index, stamp)
             except logsql.Unsupported:  # as below: outside the subset, the store answers
@@ -175,11 +177,22 @@ class EventCache:
         if item is None or item["stamp"] != stamp:
             stats = q.pipes[0] if len(q.pipes) == 1 and isinstance(q.pipes[0], logsql.Stats) \
                 and q.pipes[0].foldable() else None
-            start, matched, state = 0, [], {}
-            if item is not None and e.stamp == stamp and e.prev == (item["stamp"], item["n"]):
-                start, matched = item["n"], list(item["matched"])
+            append = item is not None and e.stamp == stamp and e.prev == (item["stamp"], item["n"])
+            start = item["n"] if append else 0
+            hits = ((i, r) for i, r in candidates_from(q.where, rows, index, start) if q.where.match(r, now))
+            matched, state = [], {}
+            if append:
+                full = (q.pipes and isinstance(q.pipes[0], logsql.Limit)
+                        and len(item["matched"]) >= q.pipes[0].n)
+                first = None if full else next(hits, None)
+                if first is None:
+                    # No new match: the old sorted/projected rows or stats
+                    # are already the answer. Only advance their provenance.
+                    e.memo[text] = {**item, "stamp": stamp, "n": len(rows)}
+                    return [dict(r) for r in item["out"]]
+                hits = itertools.chain((first,), hits)
+                matched = list(item["matched"])
                 state = _copy_state(item["state"])
-            hits = [(i, r) for i, r in candidates_from(q.where, rows, index, start) if q.where.match(r, now)]
             if stats is not None:
                 state = stats.fold(state, hits)
                 if state.get("mixed"):
@@ -187,8 +200,12 @@ class EventCache:
                     return None
                 out = stats.folded(state)
             else:
-                matched += [r for _, r in hits]
-                out = q.run_matched(list(matched), now)
+                # A leading limit applies before any other pipe. Later appends
+                # cannot displace an earlier match; a backfill resets matched.
+                if q.pipes and isinstance(q.pipes[0], logsql.Limit):
+                    hits = itertools.islice(hits, min(q.pipes[0].n - len(matched), len(rows)))
+                matched.extend(r for _, r in hits)
+                out = q.run_matched(matched, now, copy_rows=False)
             item = {"stamp": stamp, "n": len(rows), "matched": matched, "state": state, "out": out}
             e.memo[text] = item
         return [dict(r) for r in item["out"]]  # the caller may change its rows: never the kept ones
@@ -281,21 +298,31 @@ class EventCache:
         changed = sorted(h for h in set(hist) | set(e.counts) if hist.get(h, 0) != e.counts.get(h, 0))
         if not changed:
             return
+        # Only the previous last hour can overlap a chronological append.
+        # Save its ordered rows before the store replaces the bucket.
+        last = max(e.hours, default=None)
+        tail = e.hours[last] if last is not None else []
+        # _fill replaces bucket lists. Stage the dictionaries so a failed
+        # multi-page read leaves the next retry on the published snapshot.
+        pending = _Entry(hours=e.hours.copy(), counts=e.counts.copy(), rows=e.rows, index=e.index)
         for h in changed:
-            if not hist.get(h):  # gone (retention): nothing to read
-                e.counts.pop(h, None)
-                e.hours.pop(h, None)
-        old = (e.stamp, len(e.rows))
+            if not hist.get(h):
+                pending.counts.pop(h, None)
+                pending.hours.pop(h, None)
         todo = [h for h in changed if hist.get(h)]
-        e.short = {s: n for s, n in e.short.items() if s - s % HOUR not in changed}
+        pending.short = {s: n for s, n in e.short.items() if s - s % HOUR not in changed}
         for lo, hi, n in hour_pages(todo, hist, HOUR, self.page):
-            self._fill(base, lo, hi, n, HOUR, e)
-        # Only hours after every row held changed (a session uploaded): the rows held keep their
-        # places and the new ones follow them, so a kept answer folds in the new rows alone.
-        first = min(changed)
-        held = sum(len(rs) for h, rs in e.hours.items() if h < first)
-        self._snapshot(e)
-        e.prev = (old[0], old[1] if held == old[1] else -1)
+            self._fill(base, lo, hi, n, HOUR, pending)
+        extra = None
+        if last is not None and changed[0] >= last:
+            current = pending.hours.get(last, [])
+            if changed[0] > last or (len(current) >= len(tail) and current[:len(tail)] == tail):
+                extra = tuple(itertools.chain(itertools.islice(current, len(tail), None),
+                                              *(pending.hours.get(h, ()) for h in todo if h > last)))
+        self._snapshot(pending, extra)
+        e.prev = (e.stamp, len(e.rows) if extra is not None else -1)
+        e.hours, e.counts, e.short = pending.hours, pending.counts, pending.short
+        e.rows, e.index, e.newest, e.stamp = pending.rows, pending.index, pending.newest, pending.stamp
 
     def _fill(self, base: str, lo: int, hi: int, n: int, step: int, e: _Entry) -> None:
         """Every row of [lo, hi) seconds (buckets of `step`, `n` rows when
@@ -374,9 +401,18 @@ class EventCache:
                 e.hours[h] = [r for r in e.hours[h] if not lo <= parse_t(r.get("_time")).timestamp() < hi]
 
     @staticmethod
-    def _snapshot(e: _Entry) -> None:
-        e.rows = tuple(r for h in sorted(e.hours) for r in e.hours[h])
-        e.index = _index(e.rows)
+    def _snapshot(e: _Entry, extra: tuple | None = None) -> None:
+        if extra is None:
+            e.rows = tuple(r for h in sorted(e.hours) for r in e.hours[h])
+            e.index = _index(e.rows)
+        else:
+            # Readers may still hold the previous index. Only the postings
+            # for a feed or kind in this upload need a new list.
+            feeds, kinds = _index(extra, len(e.rows))
+            old_feeds, old_kinds = e.index
+            e.index = (old_feeds | {k: old_feeds.get(k, []) + v for k, v in feeds.items()},
+                       old_kinds | {k: old_kinds.get(k, []) + v for k, v in kinds.items()})
+            e.rows += extra
         e.stamp = next(_STAMPS)
         last = e.hours[max(e.hours)] if e.hours else ()
         e.newest = max((parse_t(r["_time"]) for r in last if r.get("_time")), default=None)
@@ -406,12 +442,12 @@ def _text(v) -> str:
     return "" if v is None else str(v)  # as logsql.Term.match reads a field
 
 
-def _index(rows: tuple) -> tuple[dict, dict]:
+def _index(rows: tuple, start: int = 0) -> tuple[dict, dict]:
     """Where the rows of each feed, and of each (feed, kind), stand in
     `rows`: ascending positions."""
     by_feed: dict[str, list[int]] = {}
     by_kind: dict[tuple[str, str], list[int]] = {}
-    for i, r in enumerate(rows):
+    for i, r in enumerate(rows, start):
         f, k = _text(r.get("feed")), _text(r.get("kind"))
         by_feed.setdefault(f, []).append(i)
         by_kind.setdefault((f, k), []).append(i)
@@ -433,40 +469,53 @@ def _copy_state(state: dict) -> dict:
                            for k, g in (state.get("g") or {}).items()}}
 
 
-def candidates_from(where, rows: tuple, index: tuple, start: int) -> list[tuple[int, dict]]:
-    """candidates' rows from place `start` on, with their places."""
+def _places(where, rows: tuple, index: tuple, start: int):
+    """Candidate row indices in write order, from the append point onwards."""
+    stop = len(rows)
+    # A snapshot is sorted by parsed event time, including ties. Only a
+    # positive, top-level time term bounds every match (not OR or NOT).
+    def when(r):
+        return parse_t(r.get("_time"))
+
+    for term in logsql.top_terms(where):
+        if not isinstance(term, logsql.Term) or term.op != "time":
+            continue
+        if term.lo is not None:
+            lower = bisect.bisect_right if term.lo_open else bisect.bisect_left
+            start = lower(rows, term.lo, start, stop, key=when)
+        if term.hi is not None:
+            upper = bisect.bisect_left if term.hi_open else bisect.bisect_right
+            stop = upper(rows, term.hi, start, stop, key=when)
     feeds = _exact(where, "feed")
     if feeds is None:
-        return [(i, rows[i]) for i in range(start, len(rows))]
+        return range(start, stop)
     by_feed, by_kind = index
     kinds = _exact(where, "kind")
     if kinds is None:
         parts = [by_feed.get(f) for f in dict.fromkeys(feeds)]
     else:
         parts = [by_kind.get((f, k)) for f in dict.fromkeys(feeds) for k in dict.fromkeys(kinds)]
-    at = sorted(i for p in parts if p for i in p[bisect.bisect_left(p, start):])
-    return [(i, rows[i]) for i in at]
+    streams = []
+    for part in parts:
+        if part:
+            lo = bisect.bisect_left(part, start)
+            hi = bisect.bisect_left(part, stop, lo)
+            if lo < hi:
+                streams.append(map(part.__getitem__, range(lo, hi)))
+    return streams[0] if len(streams) == 1 else heapq.merge(*streams)
+
+
+def candidates_from(where, rows: tuple, index: tuple, start: int):
+    """Candidate rows with their snapshot indices; a limit can stop early."""
+    return ((i, rows[i]) for i in _places(where, rows, index, start))
 
 
 def candidates(where, rows: tuple, index: tuple):
-    """The rows of `rows` the filter `where` can match, in their order: all
-    of them, or only those of the feeds (and kinds) its top-level terms
-    name exactly. Never fewer than it matches, so the answer is the one a
-    walk of every row gives; the caller still applies the whole filter."""
-    feeds = _exact(where, "feed")
-    if feeds is None:
-        return rows
-    by_feed, by_kind = index
-    kinds = _exact(where, "kind")
-    if kinds is None:
-        parts = [by_feed.get(f) for f in dict.fromkeys(feeds)]
-    else:
-        parts = [by_kind.get((f, k)) for f in dict.fromkeys(feeds) for k in dict.fromkeys(kinds)]
-    parts = [p for p in parts if p]
-    if not parts:
-        return ()
-    at = parts[0] if len(parts) == 1 else sorted(itertools.chain.from_iterable(parts))
-    return [rows[i] for i in at]
+    """Rows the filter can match, in snapshot order. The caller applies the full filter."""
+    places = _places(where, rows, index, 0)
+    if isinstance(places, range):
+        return rows[places.start:places.stop]
+    return [rows[i] for i in places]
 
 
 # ------------------------------------------------------------ as_of

@@ -502,7 +502,6 @@ class Views:
         # The last build's gear_inputs per character, with the events'
         # write generation they were read at (build_scope, gear_inputs).
         self._built_gear: tuple[int, dict] | None = None
-        self._row_times: tuple | None = None  # a character's cached rows and their times, sorted (finished_span)
 
     def expire(self) -> None:
         """Forget what the views kept a minute (the replay, the snapshots'
@@ -1153,25 +1152,17 @@ class Views:
         fights, kills, active_s, damage, dps, s_per_kill, mix, like_for_like}), "unknown": [{why,
         means, fights, kills}], "sources": the build sources in the order
         tried}."""
-        from wowstats import storemodels, talentgen
-        from wowstats.analysis import semantic
+        from wowstats import killspeed, storemodels, talentgen
 
-        cp, fights, last = self.layer_copy(char), [], None
-        while cp is not None:  # every fight, a page at a time: the layer hands out MAX_LIMIT rows a question
-            got = cp.run({"metrics": ["damage", "fight_s", "fight_active_s", "fight_kills"],
-                          "group_by": ["fight_t", "level", "zone", "fight_context"], "order_by": ["fight_t"],
-                          "limit": semantic.MAX_LIMIT,
-                          "where": [] if last is None else [{"dimension": "fight_t", "op": ">", "value": last}]})
-            rows = [dict(zip(got["columns"], r, strict=True)) for r in got["rows"]]
-            # Each fight with its context (fightmix): what its build row's mix and like_for_like read.
-            fights += [{**json.loads(r["fight_context"] or "{}"), "fight_t": r["fight_t"],
-                        "t_end": float(r["fight_t"]) + float(r["fight_s"] or 0),
-                        "level": r["level"], "zone": r["zone"], "damage": r["damage"],
-                        "active_s": r["fight_active_s"], "kills": r["fight_kills"]}
-                       for r in rows if r["fight_t"] is not None]
-            if not got["more"] or not rows:
-                break
-            last = rows[-1]["fight_t"]
+        run, size = killspeed.history_reader(self.layer_copy(char))
+        rows = killspeed.history_rows(run, "fight_t", page_size=size,
+                                      metrics=["damage", "fight_s", "fight_active_s", "fight_kills"],
+                                      group_by=["fight_t", "level", "zone", "fight_context"])
+        fights = [{**json.loads(r["fight_context"] or "{}"), "fight_t": r["fight_t"],
+                   "t_end": float(r["fight_t"]) + float(r["fight_s"] or 0),
+                   "level": r["level"], "zone": r["zone"], "damage": r["damage"],
+                   "active_s": r["fight_active_s"], "kills": r["fight_kills"]}
+                  for r in rows if r["fight_t"] is not None]
         order = (*BUILD_SOURCES, "battlenet")
         # What the stored sources saw of the talents changing, as (earliest, seen): what ends a
         # build in force after Battle.net's newest read (storemodels.build_at).
@@ -1217,7 +1208,8 @@ class Views:
             setup = (missing.setup(self.q) or {}).get("combatlog")
         except Exception:  # noqa: BLE001 - the setup report is a detail: without it, today's line
             setup = None
-        return {"char": char, **killspeed.answer(cp.run if cp is not None else None, builds, setup)}
+        run, size = killspeed.history_reader(cp)
+        return {"char": char, **killspeed.answer(run, builds, setup, page_size=size)}
 
     def bnet_profile(self, char: str) -> dict:
         """Battle.net's profile (stores.character_profile), {} when vm-wow
@@ -1668,10 +1660,9 @@ class Views:
             return None
         if rows is None:
             return None
-        memo = self._row_times
-        if memo is None or memo[0] is not rows:
-            memo = self._row_times = (rows, sorted(parse_t(r.get("_time")).timestamp() for r in rows))
-        return (iso(span[0]) if span[0] else "", iso(span[1]), bisect.bisect_right(memo[1], span[1].timestamp()))
+        # EventCache stores rows in parsed-time order, including ties.
+        n = bisect.bisect_right(rows, span[1].timestamp(), key=lambda r: parse_t(r.get("_time")).timestamp())
+        return (iso(span[0]) if span[0] else "", iso(span[1]), n)
 
     def snapshot(self, char: str, level: int) -> dict:
         """The character as it was at `level` (the level slider)."""

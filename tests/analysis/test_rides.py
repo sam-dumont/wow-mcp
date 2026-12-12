@@ -76,3 +76,13 @@ def test_the_tram_raises_no_flag_and_is_read_from_the_positions_at_its_stations(
                                          (260, "pos", (1453, 60.0, 40.0), {"speed": 7})))
     assert spans == [("tram-stormwind-ironforge", 95.0)] and flags == 0
     assert timeline == [("tram-stormwind-ironforge", 1, 95.0)]
+
+
+def test_unflagged_ride_at_reach_across_a_negative_stripe_uses_first_matching_route():
+    trips = {"frames": {"1": [0, 0, 1000, -500, 500]}, "graph": {"transports": [
+        ["first", "", [0, -100, 0], [0, 400, 0]], ["second", "", [0, 0, 0], [0, 400, 0]]
+    ]}}
+    rows = [{"kind": "pos", "map_id": 1, "x": 0, "y": y} for y in (50, 90)]
+    assert prep._rides(rows, [1, 1], trips) == ({0: "first"}, {1})
+    rows[0]["y"] = 50.1  # 101 yards from the first dock
+    assert prep._rides(rows, [1, 1], trips) == ({0: "second"}, {1})

@@ -1645,6 +1645,8 @@ def _gear_item(u: dict | None, up: dict | None = None) -> dict | None:
            "gain_share_of_gear_pct": u.get("gain_share_pct"), "gain_pct_over_replaced": u.get("gain_pct"),
            "fills_empty_slot": u.get("fills_empty") or None, "in_current_zone": u.get("here"),
            "where": [_src_text(s) for s in u.get("sources") or []]}
+    if u.get("set_changes"):
+        out["set_changes"] = u["set_changes"]
     if u.get("bis_pct") is not None:
         # The page's badge (gear.bis_badge): this item's share of the best
         # the slot can hold now (100 = BiS), the worn one's (null: the slot
@@ -2074,6 +2076,7 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
         "spec": sp["label"], "spec_from": sp.get("why"),
         # No source of the worn items: every slot counted empty, so the score is unknown, never 0.
         "gear_score": a.get("gear_score") if worn_from is not None else None,
+        **({"equipped_sets": a["equipped_sets"]} if a.get("equipped_sets") else {}),
         # Whether Battle.net's read of the worn items' real stats stood behind
         # the scores (wowstats.coverage states): without it a worn
         # random-suffix item can lack the stats needed to rank it.
@@ -2127,9 +2130,9 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
                "Each stat times its weight, % hit and "
                "crit lines as ratings (10 and 14 a percent), school "
                "damage on top of spell power, weapon DPS (ranged for hunters), a wand's DPS in Leveling for "
-               "priests, mages and warlocks, armour, set bonuses shared over the set's pieces; a proc or on-use "
-               "effect as the stats wowstats.itemeffects prices it at (WoWSims Forever's level-60 value at "
-               "every level, or arithmetic on the game's facts and the character's own fights), its item's "
+               "priests, mages and warlocks, armour, set bonuses gained or lost by equipping the proposed swap; "
+               "a proc or on-use effect at its stat value (WoWSims Forever's level-60 value "
+               "at every level, or arithmetic on the game's facts and the character's own fights), its item's "
                "`effect` line saying what it counts as or why it is not counted. "
                f"So a slot whose best item is worth under {gearmod.NEGLIGIBLE_SHARE:.0%} of the worn "
                "gear (most levelling trinkets) carries negligible: true and negligible_why, and no BiS, pick or "

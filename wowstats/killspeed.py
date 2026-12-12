@@ -36,6 +36,7 @@ context answers without them, and the page says the bare speed alone."""
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from functools import partial
 
 from wowstats import coverage, fightmix
 
@@ -56,42 +57,65 @@ def _int(x):
     return None if x is None else int(x)
 
 
-def _every(run, key: str, **q) -> list[dict]:
-    """Every row of a question grouped by the numeric dimension `key`, page by
-    page (tools.Metrics.every, on the copy's own `run`)."""
-    out: list[dict] = []
+def history_reader(cp):
+    """The dashboard reads the complete fight history. A unique start time
+    allows larger pages with exactly the same timestamp cursor. Keep the
+    original boundaries if two fights started together."""
+    if cp is None:
+        return None, PAGE
+    if not hasattr(cp, "kept"):
+        return cp.run, PAGE
+
+    def unique_starts():
+        got = cp.run({"metrics": ["fights"], "group_by": ["fight_t"],
+                      "order_by": [{"name": "fights", "dir": "desc"}], "limit": 1})
+        return not got["rows"] or got["rows"][0][got["columns"].index("fights")] == 1
+
+    if cp.kept(("unique_fight_starts",), unique_starts):
+        size = 8 * PAGE
+        return partial(cp.run, max_rows=size), size
+    return cp.run, PAGE
+
+
+def history_rows(run, key: str, *, page_size: int = PAGE, **q):
+    """Yield the ordered history one page at a time, advancing by its numeric key."""
     where = list(q.pop("where", None) or [])
-    while True:
-        after = [{"dimension": key, "op": ">", "value": out[-1][key]}] if out else []
-        got = run({**q, "where": where + after, "order_by": [key], "limit": PAGE})
-        out += [dict(zip(got["columns"], r, strict=True)) for r in got["rows"]]
+    after = []
+    while run is not None:
+        got = run({**q, "where": where + after, "order_by": [key], "limit": page_size})
+        for row in got["rows"]:
+            yield dict(zip(got["columns"], row, strict=True))
         if not got["more"] or not got["rows"]:
-            return out
+            return
+        last = got["rows"][-1][got["columns"].index(key)]
+        after = [{"dimension": key, "op": ">", "value": last}]
 
 
-def log_coverage(run, setup: dict | None = None) -> dict:
+def log_coverage(run, setup: dict | None = None, *, page_size: int = PAGE) -> dict:
     """coverage.combatlog over the fights and the Recorder's kill records, as
     tools.combatlog_rows reads them (what the shipper says it read is the
     MCP's alone: here a log that never made a fight reads `unavailable`).
     `setup`: the setup report's `combatlog` (coverage.combatlog_setup)."""
-    got = _every(run, "fight_t", metrics=["fight_s", "fight_lines_unread"], group_by=["fight_t", "log_layout"])
+    got = history_rows(run, "fight_t", page_size=page_size, metrics=["fight_s", "fight_lines_unread"],
+                 group_by=["fight_t", "log_layout"])
     fights = [(r["fight_t"], r["fight_t"] + (r["fight_s"] or 0), r["fight_lines_unread"] or 0, r["log_layout"])
               for r in got]
-    kills = [r["record_t"] for r in _every(run, "record_t", metrics=["kill_records"], group_by=["record_t"],
-                                          where=[{"dimension": "kind", "op": "=", "value": "kill"}])
-             if r["kill_records"]]
+    records = history_rows(run, "record_t", page_size=page_size, metrics=["kill_records"], group_by=["record_t"],
+                           where=[{"dimension": "kind", "op": "=", "value": "kill"}])
+    kills = [r["record_t"] for r in records if r["kill_records"]]
     return coverage.combatlog(fights, kills, setup=setup)
 
 
-def fight_mix(run) -> dict | None:
+def fight_mix(run, *, page_size: int = PAGE) -> dict | None:
     """The mix of every fight, as wowstats.fightmix.mix reads it (the fights'
     context, read like Views.fight_builds); None when this layer has no
     fight context."""
     import json
 
     try:
-        rows = _every(run, "fight_t", metrics=["damage", "fight_s", "fight_active_s", "fight_kills"],
-                      group_by=["fight_t", "fight_context"])
+        rows = list(history_rows(run, "fight_t", page_size=page_size,
+                                 metrics=["damage", "fight_s", "fight_active_s", "fight_kills"],
+                                 group_by=["fight_t", "fight_context"]))
     except Exception:  # noqa: BLE001 - a layer without fight_context
         return None
     fights = [{**json.loads(r["fight_context"] or "{}"), "dur_s": r["fight_s"], "damage": r["damage"],
@@ -185,7 +209,7 @@ def pull_rows(rows: list[dict], tail: list[dict]) -> list[dict]:
     return out
 
 
-def answer(run, builds: dict | None = None, setup: dict | None = None) -> dict:
+def answer(run, builds: dict | None = None, setup: dict | None = None, *, page_size: int = PAGE) -> dict:
     """The Fights block's answer for one character's copy (`run`: the copy's
     run(query) -> {columns, rows, more}; None: no events). `builds`:
     Views.fight_builds' answer (the build in force at each fight), or None.
@@ -205,7 +229,7 @@ def answer(run, builds: dict | None = None, setup: dict | None = None) -> dict:
         got = run({"limit": PAGE, **q})
         return [dict(zip(got["columns"], r, strict=True)) for r in got["rows"]]
 
-    cov = log_coverage(run, setup)
+    cov = log_coverage(run, setup, page_size=page_size)
     out["coverage"] = {k: cov[k] for k in ("state", "as_of", "fix", "setup") if cov.get(k)}
     if cov.get("gaps"):
         out["coverage"]["gaps"] = len(cov["gaps"])
@@ -253,7 +277,7 @@ def answer(run, builds: dict | None = None, setup: dict | None = None) -> dict:
                         **{k: b[k] for k in ("mix", "like_for_like") if b.get(k) is not None}}
                        for b in (builds or {}).get("builds") or [] if b.get("fights")],
         })
-        if (fm := fight_mix(run)) is not None:
+        if (fm := fight_mix(run, page_size=page_size)) is not None:
             out["mix"] = fm
         return out
     # No fight: the Recorder's combat seconds per paid kill and its pulls, that basis said.

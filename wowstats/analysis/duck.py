@@ -4,9 +4,9 @@ only, for play_sql, the judge and the semantic layer (wowstats.analysis.semantic
 The prep itself still builds in SQLite (the standard library; the plan and
 the dashboard read it there). `mirror` copies its tables into DuckDB once per
 workspace, column types from SQLite's declared types and the values actually
-stored. The rows go over a part at a time, one list parameter per column:
-about as fast as DuckDB parsing JSON text, a fifth of the memory, and
-nothing touches a file.
+stored. Arrow transfers a batch of rows at a time into the destination
+table. A character copy can checkpoint those rows in memory before serving
+queries.
 
 DuckDB has no authorizer, so a query is checked before it runs, on DuckDB's own
 parse tree (`json_serialize_sql`):
@@ -196,17 +196,12 @@ def _insert(con, table: str, types: list[str], parts) -> None:
 
     cols = [f"c{i}" for i in range(len(types))]
     kinds = [getattr(pa, _ARROW.get(ty, "string"))() for ty in types]
-    name = f"_load_{uuid.uuid4().hex}"
     for part in parts:
         if not part:
             continue
         data = pa.table([pa.array(_column(ty, c), type=k) for ty, k, c in
                          zip(types, kinds, zip(*part, strict=True), strict=True)], names=cols)
-        con.register(name, data)
-        try:
-            con.execute(f'INSERT INTO "{table}" SELECT * FROM "{name}"')  # noqa: S608
-        finally:
-            con.unregister(name)
+        con.from_arrow(data).insert_into(f'"{table}"')
 
 
 def _column(ty: str, values) -> list:
@@ -226,21 +221,6 @@ def _text(v) -> str:
     if isinstance(v, bytes):
         return v.decode("utf-8", "replace")
     return str(v)
-
-
-def replace(con, table: str, rows: list) -> None:
-    """A table's rows replaced by `rows` (tuples in its column order), in
-    one transaction: wowstats.analysis.copies scores the gear advice in a
-    character's copy this way, and puts the copy's own rows back after."""
-    types = [r[1] for r in con.execute(f'DESCRIBE "{table}"').fetchall()]
-    con.execute("BEGIN TRANSACTION")
-    try:
-        con.execute(f'DELETE FROM "{table}"')
-        _insert(con, table, types, [rows[i:i + CHUNK] for i in range(0, len(rows), CHUNK)])
-        con.execute("COMMIT")
-    except Exception:
-        con.execute("ROLLBACK")
-        raise
 
 
 def _has_rowid(db, t: str) -> bool:

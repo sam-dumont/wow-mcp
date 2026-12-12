@@ -10,6 +10,23 @@ from wowstats.views import talent_rows
 N = killspeed.MIN_FIGHTS
 
 
+def test_history_pages_keep_the_previous_boundary_for_tied_fight_starts():
+    from contextlib import closing
+
+    from wowstats.analysis import TABLES, copies, duck, prep
+
+    with closing(prep.build([], "Testchar-Demo")) as db:
+        db.executemany("INSERT INTO fights(t) VALUES (?)", [(i,) for i in range(killspeed.PAGE)])
+        with closing(copies.Copy((), (), duck.mirror(db, TABLES), None)) as cp:
+            run, size = killspeed.history_reader(cp)
+            assert size > killspeed.PAGE
+            assert run({"metrics": ["fights"]})["rows"] == [[killspeed.PAGE]]
+        db.execute("INSERT INTO fights(t) VALUES (?)", (killspeed.PAGE - 1,))
+        with closing(copies.Copy((), (), duck.mirror(db, TABLES), None)) as cp:
+            run, size = killspeed.history_reader(cp)
+            assert size == killspeed.PAGE and run == cp.run
+
+
 def side(fights, s_per_kill, deaths=0):
     return {"fights": fights, "kills": fights, "s_per_kill": s_per_kill, "deaths": deaths}
 

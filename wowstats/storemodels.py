@@ -231,11 +231,15 @@ def prices(rows: list[dict], *, calendar_day: bool = False) -> dict[str, dict]:
                     "scan_day": r.get("scan_day") or observed.astimezone(UTC).date().isoformat(),
                     "t": observed.timestamp(), "price_copper": p,
                     "price_high_copper": opt_num(r.get("price_high_copper"))})
-    return {r["item_key"]: r for r in _read("prices", rel, {
-        "metrics": ["price_item", "price_scan_days", "price_latest_copper", "price_latest_high_copper",
-                    "price_latest_day" if calendar_day else "price_latest_t", "price_min_copper",
-                    "price_max_copper", "price_change_copper"],
-        "group_by": ["item_key", "item_id"]})}
+    metrics = ["price_item", "price_scan_days", "price_latest_copper", "price_latest_high_copper",
+               "price_latest_day" if calendar_day else "price_latest_t", "price_min_copper",
+               "price_max_copper", "price_change_copper"]
+    return {r["item_key"]: r for r in price_metrics(rel, metrics)}
+
+
+def price_metrics(rel: list[dict], metrics: list[str]) -> list[dict]:
+    """The requested per-item measures over rows in the prices model's columns."""
+    return _read("prices", rel, {"metrics": metrics, "group_by": ["item_key", "item_id"]})
 
 
 # ---------------------------------------------------------------- talents

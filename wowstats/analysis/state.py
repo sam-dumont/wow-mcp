@@ -593,6 +593,8 @@ def build(db, rows: list[dict], char: str) -> None:
         if s["value"] is not None and s["key_label"]:
             names.setdefault((s["kind"], s["key"]), s["key_label"])
     ctx = _Context(db)
+    # Items from the same two bag or gear snapshots share a play-time window.
+    online = functools.cache(ctx.online)
     state_rows, change_rows = [], []
     for s in sp:
         if s["value"] is None:
@@ -613,7 +615,7 @@ def build(db, rows: list[dict], char: str) -> None:
         delta = (s["num"] - s["old_num"]) if s["num"] is not None and s["old_num"] is not None else None
         change_rows.append((s["kind"], s["key"], s["key_label"], s["old"], s["old_label"], s["value"],
                             s["value_label"], delta, op, s["source"], after, s["from_t"], start,
-                            s["from_t"] - start, ctx.online(start, s["from_t"]), ctx.sessions_in(start, s["from_t"]),
+                            s["from_t"] - start, online(start, s["from_t"]), ctx.sessions_in(start, s["from_t"]),
                             s["basis"], s["read_id"], s["level"], sid, s["zone"], _loc(s["from_t"]), _loc(after)))
     db.executemany(f"INSERT INTO state VALUES ({','.join('?' * 18)})", state_rows)
     db.executemany(f"INSERT INTO state_changes VALUES ({','.join('?' * 23)})", change_rows)
