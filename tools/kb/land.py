@@ -82,6 +82,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import apply  # noqa: E402 - tools/kb/apply.py (DERIVED)
+
 import web  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -164,9 +166,19 @@ def rebase(base: str) -> dict:
     if main_now == git("rev-parse", base):
         return {"state": "same", "main": main_now}
     r = sh("git", "rebase", "origin/main", check=False)
-    if r.returncode:
-        sh("git", "rebase", "--abort", check=False)
-        return {"state": "conflict", "main": main_now}
+    while r.returncode:  # a file made from the KB (apply.DERIVED) is made again below, never a conflict
+        clash = git("diff", "--name-only", "--diff-filter=U").split()
+        if not clash or set(clash) - set(apply.DERIVED):
+            sh("git", "rebase", "--abort", check=False)
+            return {"state": "conflict", "main": main_now}
+        sh("git", "checkout", "--theirs", "--", *clash)
+        sh("git", "add", "--", *clash)
+        r = sh("git", "-c", "core.editor=true", "rebase", "--continue", check=False)
+    if git("diff", "--name-only", f"{main_now}..HEAD", "--", *apply.DERIVED):
+        changed = apply.remake_derived(main_now)
+        if changed:
+            sh("git", "add", "--", *changed)
+            sh("git", "commit", "-q", "-m", "kb_search's vectors made again on main's KB (tools/kb/embed.py)")
     out = os.environ.get("RUNNER_TEMP", "/tmp") + "/gates-rebased.json"
     md = out.replace(".json", ".md")
     regate(main_now, out, md)

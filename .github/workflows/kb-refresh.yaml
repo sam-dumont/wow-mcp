@@ -728,8 +728,13 @@ jobs:
         with:
           # No cache: a build job could have written one.
           enable-cache: false
-      # The gates' dependencies, as CI's.
-      - run: uv sync --frozen --group kb --extra publish --extra mcp --extra analysis --extra analysis-openai
+      # The gates' dependencies, as CI's, and the embeddings extra: the land
+      # step makes data/kb-embeddings.bin again on main's KB (tools/kb/apply.py
+      # DERIVED), and embeds a text neither side has (the pinned model,
+      # downloaded and checked against its SHA-256, no cache).
+      - run: >-
+          uv sync --frozen --group kb --extra publish --extra mcp --extra analysis --extra analysis-openai
+          --extra embeddings
       # Into its own folder outside the checkout; nothing in it is run.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true

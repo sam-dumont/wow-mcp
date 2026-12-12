@@ -259,9 +259,15 @@ The modes of one run land one after the other, each built on the same main.
 `data/kb/watch.json` is the one file they all move: the second mode's copy is
 made again on main's (`apply.py rebase_state`, value by value) and judged
 there like any other file; it is refused only when both moved one value
-differently. Any other file main changed since the build started is still
-refused (2026-12-06: the official candidate was refused on `watch.json`
-after the watch's #548 merged).
+differently. `data/kb-embeddings.bin` is made from the KB text, so it is
+never judged as a change of its own: after the candidate's commits, and again
+after `land.py`'s rebase on a main that moved (where it is never a conflict),
+it is made again on the branch's KB by `tools/kb/embed.py --also` with main's
+vectors kept next to the candidate's, so only a text neither side has is
+embedded (`apply.py DERIVED`; 2026-12-11: every official candidate was refused
+on it once the same run's watch PR, #796, merged). Any other file main changed
+since the build started is still refused (2026-12-06: the official candidate
+was refused on `watch.json` after the watch's #548 merged).
 
 **Every run starts by reconciling what earlier runs left open**, whatever
 its mode, before its own work (the `reconcile` job, `tools/kb/reconcile.py`,
@@ -609,6 +615,11 @@ Since 2026-12-10 (#758) one kind's refusal never stops the others. In
   subject resolves again goes back to its lane on the next run. One issue
   ("KB rows held back") lists the held rows for a person to rewrite on the
   replacing subject or drop; the PR text says what the run held or restored.
+  The seven rows of #758 were settled on 2026-12-12: the Valthalak rows now
+  name Forever's own copies with the same objectives (84195 and 84147, the
+  Alliance druid's; 84204, the Horde hunter's), and the four on Attunement
+  to the Core were dropped (the quest is gone from Forever's data, and
+  `raid:2717`'s own rows say Molten Core isn't open).
 - `tools/kb/gates.py --kind <kind>`: the data gates (paths, schema, the held
   rows, instruction-shaped text, ForeverDB's shrink guards, the churn) on
   that kind's change alone, before its commit. A refusal keeps the kind's

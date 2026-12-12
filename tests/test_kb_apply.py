@@ -514,3 +514,108 @@ def test_foreverdbs_licence_files_are_checked_only_where_the_candidate_changes_t
     served["NOTICE.txt"] = notice + b"\nNon-commercial use only.\n"
     why = apply.licence_problems("HEAD", {**sources, "data/foreverdb/NOTICE.txt": served["NOTICE.txt"]})
     assert why and "GPL-3.0" in why[0]
+
+
+# ---------------------------------------------------------------- a file made from the KB is made again, never refused
+
+
+VEC = "data/kb-embeddings.bin"
+
+
+def test_main_moving_the_kb_vectors_is_no_refusal_they_are_made_again_on_mains_kb(repo, tmp_path):
+    """2026-12-11: the official candidate was refused on data/kb-embeddings.bin after the same run's watch PR
+    (#796) merged a new KB export. The vectors are made from the KB text, so they are made again on the
+    branch's KB, main's vectors kept next to the candidate's (tools/kb/embed.py --also)."""
+    (repo / VEC).write_bytes(b"main-0")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "vectors")
+    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    cand = candidate(repo, tmp_path, [("official", {VEC: "candidate", "data/route-reference.json": '{"steps": 1}\n'})])
+    (repo / VEC).write_bytes(b"main-1")
+    _git(repo, "commit", "-qam", "the watch's PR merged a KB export")
+    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    head = _git(repo, "rev-parse", "HEAD")
+    seen = []
+
+    def remake(main_ref):
+        seen.append((main_ref, (repo / VEC).read_bytes()))
+        (repo / VEC).write_bytes(b"both")
+        return [VEC]
+
+    res = run(repo, tmp_path, cand, remake=remake)
+    assert res["stopped"] == [] and res["committed"] == 1, res
+    assert seen == [(head, b"candidate")]  # made from the candidate's tree, main's head named for its vectors
+    assert (repo / VEC).read_bytes() == b"both"
+    assert (repo / "data/route-reference.json").read_text() == '{"steps": 1}\n'
+    assert _git(repo, "status", "--porcelain") == ""
+
+
+def test_a_candidate_without_the_kb_vectors_does_not_make_them(repo, tmp_path):
+    cand = candidate(repo, tmp_path, [("x", {"data/route-reference.json": '{"steps": 1}\n'})])
+    res = run(repo, tmp_path, cand, remake=lambda main_ref: pytest.fail("made without a reason"))
+    assert res["stopped"] == [] and res["committed"] == 1
+
+
+def test_lands_rebase_makes_the_kb_vectors_again_instead_of_a_conflict(repo, monkeypatch):
+    """The same race one step later: main moved the vectors between apply and land (tools/kb/land.py rebase)."""
+    (repo / VEC).write_bytes(b"main-0")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "vectors")
+    base = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "switch", "-q", "-c", "kb-official")
+    (repo / VEC).write_bytes(b"candidate")
+    (repo / "data/route-reference.json").write_text('{"steps": 1}\n')
+    _git(repo, "commit", "-qam", "official")
+    _git(repo, "switch", "-q", "main")
+    (repo / VEC).write_bytes(b"main-1")
+    _git(repo, "commit", "-qam", "another KB PR merged")
+    main_now = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "switch", "-q", "kb-official")
+    monkeypatch.setattr(land, "ROOT", repo)
+    real = land.git
+    monkeypatch.setattr(land, "git", lambda *a, **k: "" if a[:1] == ("fetch",) else real(*a, **k))
+    _git(repo, "update-ref", "refs/remotes/origin/main", main_now)
+    monkeypatch.setattr(land, "regate", lambda base, out, md: {})
+
+    def remake(main_ref):
+        assert main_ref == main_now and (repo / VEC).read_bytes() == b"candidate"
+        (repo / VEC).write_bytes(b"both")
+        return [VEC]
+
+    monkeypatch.setattr(land.apply, "remake_derived", remake)
+    got = land.rebase(base)
+    assert got["state"] == "rebased", got
+    assert _git(repo, "merge-base", "HEAD", main_now) == main_now
+    assert (repo / VEC).read_bytes() == b"both"
+    assert (repo / "data/route-reference.json").read_text() == '{"steps": 1}\n'
+
+
+def test_lands_rebase_still_stops_on_a_conflict_in_any_other_file(repo, monkeypatch):
+    base = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "switch", "-q", "-c", "kb-official")
+    (repo / "data/route-reference.json").write_text('{"steps": 1}\n')
+    _git(repo, "commit", "-qam", "official")
+    _git(repo, "switch", "-q", "main")
+    (repo / "data/route-reference.json").write_text('{"steps": 2}\n')
+    _git(repo, "commit", "-qam", "main")
+    main_now = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "switch", "-q", "kb-official")
+    _git(repo, "update-ref", "refs/remotes/origin/main", main_now)
+    monkeypatch.setattr(land, "ROOT", repo)
+    real = land.git
+    monkeypatch.setattr(land, "git", lambda *a, **k: "" if a[:1] == ("fetch",) else real(*a, **k))
+    assert land.rebase(base)["state"] == "conflict"
+    assert (repo / "data/route-reference.json").read_text() == '{"steps": 1}\n'
+
+
+def test_embed_keeps_the_vectors_of_every_file_it_is_given_and_embeds_nothing_known(tmp_path, monkeypatch):
+    np = pytest.importorskip("numpy")
+    emb = load("embed")
+    v = {k: np.full(emb.embed.DIMS, i, dtype=np.float32) for i, k in enumerate(("a", "b", "c"))}
+    emb.embed.write_vectors(tmp_path / "branch.bin", {"a": v["a"], "c": v["c"]})
+    emb.embed.write_vectors(tmp_path / "main.bin", {"b": v["b"]})
+    monkeypatch.setattr(emb, "documents", lambda: {"a": "A", "b": "B"})
+    monkeypatch.setattr(emb.embed, "Encoder", lambda d: pytest.fail("a known text was embedded again"))
+    assert emb.main(["--out", str(tmp_path / "branch.bin"), "--also", str(tmp_path / "main.bin")]) == 0
+    keys, mat = emb.embed.read_vectors(tmp_path / "branch.bin")
+    assert keys == ["a", "b"] and mat[1][0] == 1

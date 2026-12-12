@@ -40,10 +40,15 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--model", type=Path, default=Path("/tmp/wow-mcp-rebuild/kb-model"))
     ap.add_argument("--out", type=Path, default=ROOT / "data" / embed.VECTORS)
+    ap.add_argument("--also", type=Path, action="append", default=[],
+                    help="another vectors file whose vectors are kept too (the refresh job's land: main's, when "
+                         "main moved it while the build ran; tools/kb/apply.py DERIVED)")
     a = ap.parse_args(argv)
     want = documents()
-    have = embed.read_vectors(a.out)
-    vecs = dict(zip(have[0], have[1], strict=True)) if have else {}
+    vecs = {}
+    for f in [*a.also, a.out]:  # the same text gives the same vector: which file it comes from doesn't matter
+        have = embed.read_vectors(f)
+        vecs.update(zip(have[0], have[1], strict=True) if have else ())
     vecs = {k: v for k, v in vecs.items() if k in want}
     new = [k for k in want if k not in vecs]
     if new:
