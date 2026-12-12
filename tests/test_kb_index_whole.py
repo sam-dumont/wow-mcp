@@ -5,8 +5,8 @@ expired, kbschema.retired_ids) and a record the schema refuses (listed in meta r
 
 from __future__ import annotations
 
-import json
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 
@@ -19,8 +19,7 @@ def index():
 
 
 def lane_files():
-    root = kb.data_file("kb") / "research"
-    return [(p, json.loads(p.read_text(encoding="utf-8"))) for p in sorted(root.glob("*.json"))]
+    return [(Path(n), d) for n, d in kb.lanes()]
 
 
 def test_every_record_collection_in_the_research_files_is_indexed():

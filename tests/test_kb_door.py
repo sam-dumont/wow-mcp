@@ -26,6 +26,7 @@ ALLOWED = {
     "tests/kbtest.py": "builds the tests' KB files with the storage module",
     "tests/test_kb_api.py": "the storage module's own tests",
     "tools/kb/allowed.py": "lists the readable export's path as one only the weekly export mode may write",
+    "tests/test_client_builds.py": "leaves the readable export out when it scans data/ for files naming a build",
     "tests/test_kb_watch_stops.py": "names the old tree's and the export's paths to check a run may not write them",
 }
 

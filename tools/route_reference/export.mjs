@@ -150,7 +150,7 @@ function referenceData(db) {
 //
 // WorldMapOverlay (the pieces of a zone map discovery reveals, pixels on the
 // client's 1002x668 map canvas) through UiMapXMapArt, from wago.tools at the
-// client build data/kb/watch.json pins (the build every other client table
+// client build the KB's watch.json pins (the build every other client table
 // here is read at). Polestar reads the same tables for its exploration
 // guides (tools/lib/exploration/areas.js): an empty hit rect falls back to
 // its texture. -> {rects: Map(uiMap -> [[x0, x1, y0, y1] in map percent]),
@@ -158,9 +158,14 @@ function referenceData(db) {
 
 async function overlayRects() {
 	// The pinned build goes into a URL: only a dotted build number is accepted (CodeQL: file data in a request).
-	const pinned = String(JSON.parse(fs.readFileSync(path.join(HERE, '..', '..', 'data', 'kb', 'watch.json'), 'utf8')).client_build.known);
+	// The KB is one SQLite file behind wowstats.kb.api: ask it, never a file path.
+	const r = spawnSync('uv', ['run', '--frozen', 'python', '-c',
+		'from wowstats.kb import api; print(api.document("watch.json")["client_build"]["known"])'],
+	{ cwd: path.join(HERE, '..', '..'), encoding: 'utf8' });
+	if (r.status !== 0) throw new Error(`the KB's watch.json: ${r.stderr || r.error}`);
+	const pinned = r.stdout.trim();
 	const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,7})$/.exec(pinned);
-	if (!m) throw new Error(`data/kb/watch.json client_build.known is not a build number: ${JSON.stringify(pinned)}`);
+	if (!m) throw new Error(`the KB's watch.json client_build.known is not a build number: ${JSON.stringify(pinned)}`);
 	const build = m.slice(1).map(Number).join('.');
 	const TABLES = new Set(['UiMap', 'UiMapXMapArt', 'WorldMapOverlay']);
 	const table = async (name) => {

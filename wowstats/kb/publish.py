@@ -67,8 +67,37 @@ def _meta(db, key: str) -> str | None:
     return r[0] if r else None
 
 
+class _held:
+    """An exclusive lock on a file next to what it guards, across processes (wowstats.tenancy's flock or its
+    Windows twin): the server and the seeder of a fresh checkout both build the KB on first read, and two
+    `git fetch` in one repository fail on its shallow.lock (local-demo-check, 2026-12-12)."""
+
+    def __init__(self, p: Path):
+        self.p = p
+
+    def __enter__(self):
+        from wowstats.tenancy import _lock_fd  # noqa: PLC0415
+
+        self.p.parent.mkdir(parents=True, exist_ok=True)
+        self.fd = os.open(self.p, os.O_RDWR | os.O_CREAT, 0o644)
+        _lock_fd(self.fd, True)
+        return self
+
+    def __exit__(self, *a):
+        from wowstats.tenancy import _lock_fd  # noqa: PLC0415
+
+        _lock_fd(self.fd, False)
+        os.close(self.fd)
+
+
 def materialize(out: Path, lock_path: Path = LOCK, changes_dir: Path = CHANGES, force: bool = False) -> dict:
-    """The KB file at `out` from the pin and the pending changes; an `out` already built from the same is kept."""
+    """The KB file at `out` from the pin and the pending changes; an `out` already built from the same is kept.
+    One builder per `out` at a time: a second waits, then keeps the first's file."""
+    with _held(out.with_name(f".{out.name}.lock")):
+        return _materialize(out, lock_path, changes_dir, force)
+
+
+def _materialize(out: Path, lock_path: Path, changes_dir: Path, force: bool) -> dict:
     lk = lock(lock_path)
     changes = change_files(changes_dir)
     want = stamp(lk, changes)
@@ -198,9 +227,11 @@ class _quiet_connect:
 
 def from_git(db, commit: str, kb_dir: str, vectors: str) -> None:
     """The migration's base: data/kb and data/kb-embeddings.bin as they were at `commit`."""
-    if subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", f"{commit}^{{commit}}"],
-                      capture_output=True).returncode != 0:
-        subprocess.run(["git", "-C", str(ROOT), "fetch", "--quiet", "--depth", "1", "origin", commit], check=True)
+    with _held(Path(__file__).resolve().parent / ".kb.sqlite.fetch.lock"):  # one fetch per checkout at a time
+        if subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", f"{commit}^{{commit}}"],
+                          capture_output=True).returncode != 0:
+            subprocess.run(["git", "-C", str(ROOT), "fetch", "--quiet", "--depth", "1", "origin", commit],
+                           check=True)
     with tempfile.TemporaryDirectory() as t:
         tree = Path(t)
         files = subprocess.run(["git", "-C", str(ROOT), "ls-tree", "-r", "--name-only", commit, kb_dir],

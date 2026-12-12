@@ -43,7 +43,9 @@ NAME = re.compile(r"^[A-Z][A-Z0-9_]{2,}$")
 # Set by the OS or by the code for a library, never by an operator.
 NOT_SETTINGS = frozenset({"APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME", "HOME", "USERPROFILE", "USERNAME",
                           "USERDOMAIN", "PYTHONIOENCODING", "FASTMCP_CHECK_FOR_UPDATES", "LASTEXITCODE",
-                          "SYSTEMROOT"})
+                          "SYSTEMROOT",
+                          # CI's credentials for `python -m wowstats.kb publish`: the release pipeline's, no setting
+                          "GHCR_TOKEN", "GHCR_USER"})
 SHELL_VAR = re.compile(r"\$(?:\{|env:)?(WOW_STATS_[A-Z0-9_]+)")
 
 
