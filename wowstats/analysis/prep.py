@@ -1917,8 +1917,12 @@ def _first(rows: list[dict], char: str, route, map_sizes) -> tuple:
     _death_fights(db)
     _spells_cast(db)
     _fight_ranks(db)
+    # Both passes update by timestamp once per fight. Keep duplicate
+    # timestamps eligible and avoid scanning the whole table for each one.
+    db.execute("CREATE INDEX fights_lookup ON fights (t)")
     _fight_context(db)
     _fight_pace(db)
+    db.execute("DROP INDEX fights_lookup")
     _kill_speed(db)
     _fight_measures(db)
     return db, rows, rec
@@ -2881,17 +2885,20 @@ def _loot_wanted(db) -> None:
             return None
         return listed[int(oi) - 1]
 
-    progress = [(t, s, f"{q}:{_int(_extra(e).get('objective'))}")
-                for _r, t, _tl, s, _lv, _z, _sz, _n, q, _i, _sp, _k, e in _of(db, "progress") if q is not None]
+    progress: dict[int, list[tuple[float, str]]] = {}
+    for _r, t, _tl, sid, _lv, _z, _sz, _n, q, _i, _sp, _k, extra in _of(db, "progress"):
+        if q is not None:
+            key = f"{q}:{_int(_extra(extra).get('objective'))}"
+            progress.setdefault(sid, []).append((t, key))
     item_quests: dict[int, set[int]] = {}
-    loots: list[tuple[int, set[int]]] = []
+    loots: dict[int, set[int]] = {}
     for rec_id, t, _tl, s, *_, extra in _of(db, "loot"):
         e = _extra(extra)
         wanted = {w for w in _ids(e.get("wanted")) if objective(w)}
         items = {int(a) for a, _, _ in (p.partition(":") for p in _ids(e.get("items"))) if a.isdigit()}
         if not wanted or not items:
             continue
-        loots.append((rec_id, {int(w.partition(":")[0]) for w in wanted}))
+        loots[rec_id] = {int(w.partition(":")[0]) for w in wanted}
         names = _extra(e.get("item_names")) if isinstance(e.get("item_names"), str) else {}
         for w in wanted:
             name = objective(w)[1].strip()
@@ -2899,16 +2906,18 @@ def _loot_wanted(db) -> None:
                 if name and name == (names.get(str(iid)) or forever.item_name(iid) or "").strip():
                     item_quests.setdefault(iid, set()).add(int(w.partition(":")[0]))
         if len(items) == 1:
-            for pt, ps, key in progress:
-                if ps == s and t <= pt <= t + WANTED_PROGRESS_S and key in wanted:
+            for pt, key in progress.get(s, ()):
+                if t <= pt <= t + WANTED_PROGRESS_S and key in wanted:
                     item_quests.setdefault(next(iter(items)), set()).add(int(key.partition(":")[0]))
+    if not item_quests:
+        return
     upd = []
-    for rec_id, quests in loots:
-        for (iid,) in db.execute("SELECT item_id FROM loot_items WHERE rec_id = ?", (rec_id,)).fetchall():
-            fit = item_quests.get(iid, set()) & quests
+    for rowid, rec_id, iid in db.execute("SELECT rowid, rec_id, item_id FROM loot_items"):
+        if iid in item_quests and rec_id in loots:
+            fit = item_quests[iid] & loots[rec_id]
             if len(fit) == 1:
-                upd.append((next(iter(fit)), rec_id, iid))
-    db.executemany("UPDATE loot_items SET wanted_quest_id = ? WHERE rec_id = ? AND item_id = ?", upd)
+                upd.append((next(iter(fit)), rowid))
+    db.executemany("UPDATE loot_items SET wanted_quest_id = ? WHERE rowid = ?", upd)
 
 
 def _reps(db) -> None:

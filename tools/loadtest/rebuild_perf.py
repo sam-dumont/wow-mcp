@@ -1,9 +1,11 @@
-"""Local replay: uv run python -m tools.loadtest.rebuild_perf [uploads|prices].
+"""Local replay: uv run python -m tools.loadtest.rebuild_perf [uploads|prices|dungeons].
 
 Uploads time Prebuilt.check after seeding the full fixture, then after each
 of four one-position uploads. Prices time the planner starting from an
 already-read auction house (5,000 items x 30 days). Run each case in a fresh
-process per revision. Compare the output hashes as well as the wall times.
+process per revision. Dungeons adds 14 older copies of the Recorder and
+fight history and times the cold panel under the normal DuckDB budget.
+Compare the output hashes as well as the wall times.
 """
 
 import argparse
@@ -20,8 +22,10 @@ import time_machine
 
 from tests import degraded
 from wowstats import ahshared, eventstore, ingest, ui
+from wowstats.analysis import copies
 from wowstats.logsql import fmt_time
 from wowstats.plan import facts
+from wowstats.stores import parse_t
 
 
 def report(label: str, elapsed: float, answer: dict) -> None:
@@ -29,9 +33,23 @@ def report(label: str, elapsed: float, answer: dict) -> None:
     print(f"{label}: {elapsed:.3f}s, {len(answer)} results, sha256 {digest}", flush=True)
 
 
-def uploads() -> None:
-    os.environ.update(WOW_BUILD_WORKERS="0", WOW_ITEMS="off")
-    threading.current_thread().name = "prebuilt"
+def app_for(tmp: str, loc: str) -> ui.App:
+    return ui.App({"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "EVENTS_STORE": loc,
+                   "VM_URL": "", "MODEL3D": "off", "DEFAULT_CHAR": degraded.CHAR, "HOME": tmp,
+                   "ANALYSIS_STATE_DIR": f"{tmp}/state", "WOW_ITEMS": "off"})
+
+
+def seed(store, rows: list[dict], histories: int) -> int:
+    n = store.append(0, rows)
+    for i in range(1, histories):
+        offset = timedelta(days=i * 90)
+        extra = [dict(r, _time=(parse_t(r["_time"]) - offset).isoformat(), source_id=f"{r['source_id']}:history{i}")
+                 for r in rows if r.get("source_id") and r.get("feed") in ("wow-fight", "wow-recorder")]
+        n += store.append(0, extra)
+    return n
+
+
+def uploads(histories: int = 1, updates: int = 4) -> None:
     rows = degraded.rows_for("full")
     now = degraded.now()
     template = next(r for r in reversed(rows) if r.get("char") == degraded.CHAR and
@@ -39,11 +57,9 @@ def uploads() -> None:
     with tempfile.TemporaryDirectory() as tmp, time_machine.travel(now, tick=False):
         loc = f"sqlite:{tmp}/events"
         store = eventstore.get(loc)
-        store.append(0, rows)
-        app = ui.App({"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "EVENTS_STORE": loc,
-                      "VM_URL": "", "MODEL3D": "off", "DEFAULT_CHAR": degraded.CHAR, "HOME": tmp,
-                      "ANALYSIS_STATE_DIR": f"{tmp}/state", "WOW_ITEMS": "off"})
-        for i in range(5):
+        seed(store, rows, histories)
+        app = app_for(tmp, loc)
+        for i in range(updates + 1):
             if i:
                 event = dict(template, source_id=f"rec:study:9000:{i}", _time=fmt_time(now - timedelta(minutes=4 - i)))
                 lines, bad = ingest.parse(json.dumps(event).encode())
@@ -55,6 +71,22 @@ def uploads() -> None:
             if not why or not app.prebuilt.answers or app.prebuilt.failed:
                 raise RuntimeError(f"incomplete build: {why}, {app.prebuilt.failed}")
             report(f"{i} {why}", elapsed, app.prebuilt.answers)
+
+
+def dungeons(histories: int) -> None:
+    rows = degraded.rows_for("full")
+    with tempfile.TemporaryDirectory() as tmp, time_machine.travel(degraded.now(), tick=False):
+        loc = f"sqlite:{tmp}/events"
+        store = eventstore.get(loc)
+        n = seed(store, rows, histories)
+        app = app_for(tmp, loc)
+        start = time.perf_counter()
+        answer = app.dungeons(degraded.CHAR)
+        elapsed = time.perf_counter() - start
+        if not answer.get("available"):
+            raise RuntimeError("dungeon panel unavailable")
+        report(f"dungeons over {n} events", elapsed, answer)
+        print(f"Resident DuckDB copies after the panel: {sum(cp.memory() for cp in copies.live()) / 2**20:.1f} MiB")
 
 
 def prices() -> None:
@@ -76,8 +108,17 @@ def prices() -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("case", choices=["uploads", "prices"], default="uploads", nargs="?")
-    if parser.parse_args().case == "uploads":
-        uploads()
+    parser.add_argument("case", choices=["uploads", "prices", "dungeons"], default="uploads", nargs="?")
+    parser.add_argument("--histories", type=int, help="Recorder histories (uploads defaults to 1, dungeons to 15)")
+    parser.add_argument("--updates", type=int, default=4, choices=range(5), help="one-event updates after seeding")
+    args = parser.parse_args()
+    if args.histories is not None and args.histories < 1:
+        parser.error("--histories must be positive")
+    os.environ.update(WOW_BUILD_WORKERS="0", WOW_ITEMS="off")
+    threading.current_thread().name = "prebuilt"
+    if args.case == "uploads":
+        uploads(args.histories or 1, args.updates)
+    elif args.case == "dungeons":
+        dungeons(args.histories or 15)
     else:
         prices()

@@ -43,6 +43,7 @@ import functools
 import os
 import threading
 import time
+import uuid
 import warnings
 from collections import OrderedDict
 
@@ -70,13 +71,19 @@ class Copy:
     """One character's DuckDB copy and its semantic layer."""
 
     def __init__(self, key: tuple, probe: tuple, con, as_of: str | None):
-        from . import duck, semantic
+        from . import budget, duck, semantic
 
         self.key, self.probe, self.con, self.as_of = key, probe, con, as_of
         # The event cache's snapshot its rows were read from, or it was last
         # found unchanged at: (number, prep version). None: rows from elsewhere.
         self.snap: tuple | None = None
         try:
+            # A large uncompressed mirror competes with each query for the same
+            # memory. Pack it once, before readers, if it exceeds the resident
+            # share budget.split assumes for one copy.
+            held = con.execute("SELECT SUM(memory_usage_bytes) FROM duckdb_memory()").fetchone()[0]
+            if held > budget.current()["copy_limit"] // 4:
+                con.execute("CHECKPOINT")
             semantic.prepare(con)
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")  # BSL's own deprecation notes
@@ -90,8 +97,9 @@ class Copy:
         self.users = 0
         self.closed = False
         self.used = time.monotonic()
-        # The copy's own rows of the scored tables, put back after each `scored`.
-        self._own = {t: con.execute(f'SELECT * FROM "{t}"').fetchall() for t in PRICED}
+        gear = con.execute("SELECT * FROM gear")
+        cols = [d[0] for d in gear.description]
+        self._worn = [dict(zip(cols, r, strict=True)) for r in gear.fetchall()]
         self._kept: dict = {}
 
     def kept(self, key, make, keep=None):
@@ -143,6 +151,44 @@ class Copy:
             return self.con.cursor().execute(sql)
 
     @contextlib.contextmanager
+    def _swapped(self, staged: dict):
+        """Install the staged rows together, with the original tables held by
+        DuckDB until the caller leaves. The caller holds the copy lock."""
+        from . import duck
+
+        suffix = uuid.uuid4().hex
+        # Readers use their own cursors, so they need a committed swap. A
+        # private cursor rolls its entire transaction back on close if an
+        # insert fails, including when DuckDB itself already aborted it.
+        with self.con.cursor() as cur:
+            cur.execute("BEGIN")
+            for table, rows in staged.items():
+                original = f"{table}_{suffix}"
+                types = [r[1] for r in cur.execute(f'DESCRIBE "{table}"').fetchall()]
+                cur.execute(f'ALTER TABLE "{table}" RENAME TO "{original}"')
+                cur.execute(f'CREATE TABLE "{table}" AS SELECT * FROM "{original}" LIMIT 0')
+                duck._insert(cur, table, types, (rows[i:i + duck.CHUNK] for i in range(0, len(rows), duck.CHUNK)))
+            cur.execute("COMMIT")
+
+        previous = self.ro.memo
+        self.ro.memo = {}
+        try:
+            yield self.sem
+        finally:
+            try:
+                with self.con.cursor() as cur:
+                    cur.execute("BEGIN")
+                    for table in staged:
+                        cur.execute(f'DROP TABLE "{table}"')
+                        cur.execute(f'ALTER TABLE "{table}_{suffix}" RENAME TO "{table}"')
+                    cur.execute("COMMIT")
+            except Exception:
+                self.close()  # a later reader must rebuild a copy whose restore failed
+                raise
+            finally:
+                self.ro.memo = previous
+
+    @contextlib.contextmanager
     def scored(self, advice: dict | None, char: str, upgrades: list[dict] | None = None, worn: str = "own"):
         """The copy with this gear advice scored in, for the time of the
         block: `upgrades` (the advice's `upgrades_all` when None) as
@@ -151,33 +197,23 @@ class Copy:
         prep.build scores them), "advice" takes the advice's (the MCP's gear
         answer: the live sheet, Battle.net's items). The copy's lock is held
         throughout: no other reader sees the advice."""
-        from . import duck, prep
+        from . import prep
 
         ups = (advice or {}).get("upgrades_all") or [] if upgrades is None else upgrades
         with self.lock:
             self._check()
-            own = None
-            if worn == "own":
-                cols = [r[0] for r in self.con.execute('DESCRIBE "gear"').fetchall()]
-                own = [dict(zip(cols, r, strict=True)) for r in self._own["gear"]]
-            stage = prep.advice_db(advice or {}, char, (advice or {}).get("class"), ups, worn=own)
-            own_memo = self.ro.memo
-            self.ro.memo = {}  # the scored rows' answers, gone with them (_own's back after)
+            stage = prep.advice_db(advice or {}, char, (advice or {}).get("class"), ups,
+                                   worn=self._worn if worn == "own" else None)
             try:
-                try:
-                    for t in SCORED:
-                        cols = [r[0] for r in self.con.execute(f'DESCRIBE "{t}"').fetchall()]
-                        got = stage.execute(f'SELECT {", ".join(chr(34) + c + chr(34) for c in cols)} FROM "{t}"')
-                        duck.replace(self.con, t, got.fetchall())
-                finally:
-                    stage.close()
-                try:
-                    yield self.sem
-                finally:
-                    for t in SCORED:
-                        duck.replace(self.con, t, self._own[t])
+                staged = {}
+                for t in SCORED:
+                    cols = [r[0] for r in self.con.execute(f'DESCRIBE "{t}"').fetchall()]
+                    got = stage.execute(f'SELECT {", ".join(chr(34) + c + chr(34) for c in cols)} FROM "{t}"')
+                    staged[t] = got.fetchall()
             finally:
-                self.ro.memo = own_memo
+                stage.close()
+            with self._swapped(staged) as sem:
+                yield sem
 
     @contextlib.contextmanager
     def priced(self, advice: dict | None, prices: list[dict] | None, char: str, ruleset: str | None, now=None):
@@ -195,11 +231,9 @@ class Copy:
 
         with self.lock:
             self._check()
-            gcols = [r[0] for r in self.con.execute('DESCRIBE "gear"').fetchall()]
-            own = [dict(zip(gcols, r, strict=True)) for r in self._own["gear"]]
             head = dict(self.con.execute("SELECT key, value FROM meta").fetchall())
             ups = (advice or {}).get("upgrades_all") or []
-            stage = prep.advice_db(advice or {}, char, head.get("class"), ups, worn=own)
+            stage = prep.advice_db(advice or {}, char, head.get("class"), ups, worn=self._worn)
             try:
                 inv = self.con.execute('SELECT * FROM "inventory"').fetchall()
                 n = len(stage.execute('PRAGMA table_info("inventory")').fetchall())
@@ -216,16 +250,8 @@ class Copy:
                     staged[t] = stage.execute(f'SELECT * FROM "{t}" ORDER BY rowid').fetchall()
             finally:
                 stage.close()
-            own_memo = self.ro.memo
-            self.ro.memo = {}  # the priced rows' answers, gone with them
-            try:
-                for t in PRICED:
-                    duck.replace(self.con, t, staged[t])
-                yield self.sem
-            finally:
-                for t in PRICED:
-                    duck.replace(self.con, t, self._own[t])
-                self.ro.memo = own_memo
+            with self._swapped(staged) as sem:
+                yield sem
 
     def memory(self) -> int:
         """The bytes DuckDB's buffer manager holds for this copy

@@ -285,3 +285,48 @@ def test_a_copy_answers_a_repeated_question_once(monkeypatch):
     ro.run("SELECT now() IS NOT NULL FROM t")
     assert ran.count("SELECT now() IS NOT NULL FROM t") == 2
     assert copies.PRICED[:2] == copies.SCORED
+
+
+def test_scored_swap_is_atomic_if_the_second_table_fails(seeded, monkeypatch):
+    cp = copies.of(mstore(), CHAR)
+    before = {t: cp.con.execute(f'SELECT * FROM "{t}"').fetchall() for t in copies.SCORED}
+    memo = cp.ro.memo
+    insert = duck._insert
+
+    def abort_second(cur, table, types, parts):
+        if table == copies.SCORED[1]:
+            cur.execute("ROLLBACK")  # the engine has already discarded this transaction
+            raise RuntimeError("original insert failure")
+        insert(cur, table, types, parts)
+
+    monkeypatch.setattr(duck, "_insert", abort_second)
+    with pytest.raises(RuntimeError, match="original insert failure"), cp.scored(None, CHAR, worn="advice"):
+        pytest.fail("partial staging reached a reader")
+
+    assert cp.ro.memo is memo
+    assert {t: cp.con.execute(f'SELECT * FROM "{t}"').fetchall() for t in copies.SCORED} == before
+
+
+def test_nested_scoring_restores_the_callers_rows_after_a_reader_fails(seeded):
+    cp = copies.of(mstore(), CHAR)
+    original = cp.con.execute("SELECT item_id FROM gear").fetchall()
+    cap = {"slots": [{"slot": 1, "slot_name": "Head", "current": {"item_id": 4321}}]}
+    with cp.scored(cap, CHAR, worn="advice"):
+        assert cp.con.cursor().execute("SELECT item_id FROM gear").fetchall() == [(4321,)]
+        outer_memo = cp.ro.memo
+        with pytest.raises(ValueError, match="reader failure"), cp.scored(None, CHAR, worn="advice"):
+            assert cp.con.cursor().execute("SELECT item_id FROM gear").fetchall() == []
+            raise ValueError("reader failure")
+        assert cp.ro.memo is outer_memo
+        assert cp.con.cursor().execute("SELECT item_id FROM gear").fetchall() == [(4321,)]
+    assert cp.con.cursor().execute("SELECT item_id FROM gear").fetchall() == original
+
+
+def test_copy_checkpoints_before_readers_when_it_exceeds_its_resident_budget(seeded, monkeypatch):
+    # Exercise the large-history path on the small fixture. Keep the engine's
+    # actual query limit; the resident share alone is small for this test.
+    monkeypatch.setattr(budget, "current", lambda: dict(budget.split(None), copy_limit=1024))
+    cp = copies.of(mstore(), CHAR)
+    assert cp.con.execute("SELECT COUNT(*) FROM records").fetchone()[0] > 0
+    assert cp.con.execute("SELECT bool_and(persistent) FROM pragma_storage_info('records')").fetchone() == (True,)
+    assert cp.con.execute("SELECT current_setting('enable_external_access')").fetchone() == (False,)
