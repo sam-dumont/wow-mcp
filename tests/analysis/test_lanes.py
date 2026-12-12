@@ -988,3 +988,22 @@ def test_a_finding_on_a_profession_cap_that_moved_is_kept_as_an_observation(tmp_
     assert f["action"] is None and f["observation"] and f["past"].startswith("Enchanting is at 225/300 now")
     assert got["nudges"] == [] and got["on_hold"][0]["reason"] == "facts moved"
     assert lanes.moved("gold.professions", [row], None) is None  # nothing read now: served as it was
+
+
+def test_a_lane_over_budget_drops_its_oldest_rules_first_and_counts_them():
+    """The rules list grows with every hotfix (12 Dec 2026: three raid-loot notes put a shaman's gear lane at
+    8,027 bytes): past LANE_MAX the oldest effects leave, counted under not_here.older; the newest stay."""
+    assert drive.LANE_MAX == LANE_MAX
+    days = [{"date": f"2026-12-{d:02d}", "effects": [f"effect {d}-{i} " + "x" * 80 for i in range(5)]}
+            for d in range(20, 0, -1)]
+    brief = {"lane": "gear", "facts": [], "task": "t", "rules_in_force": {"rules": days, "not_here": {"honor": 2}}}
+    assert size(brief) > 4000
+    got = drive.fit_rules(brief, 4000)
+    assert size(got) <= 4000
+    kept = got["rules_in_force"]["rules"]
+    assert kept[0] == days[0] and kept[-1]["date"] >= days[len(kept) - 1]["date"]
+    n = sum(len(d["effects"]) for d in kept)
+    assert got["rules_in_force"]["not_here"] == {"honor": 2, "older": 100 - n}
+    assert drive.fit_rules(got, 4000) == got or size(drive.fit_rules(got, 4000)) <= 4000
+    small = {**brief, "rules_in_force": {"rules": days[:1]}}
+    assert drive.fit_rules(small) is small
