@@ -441,6 +441,30 @@ def side_files(blobs: dict[str, bytes], out: Path, mode: str = "watch") -> dict[
 SHARED_STATE = ("data/kb/watch.json",)
 
 
+# Made from the KB text, never a change of its own: main moving it while the build ran is no refusal
+# (2026-12-11: every official candidate was refused on it once the same run's watch PR, #796, merged a KB
+# export). It is made again on the branch's own KB (tools/kb/embed.py) with main's vectors next to the
+# candidate's, so a text either side embedded keeps its vector and only a text neither has is embedded.
+DERIVED = ("data/kb-embeddings.bin",)
+
+
+def remake_derived(main_ref: str) -> list[str]:
+    """DERIVED made again in the checkout on the KB it holds, main's vectors (at `main_ref`) kept next to the
+    checkout's; the paths whose bytes changed."""
+    import embed  # noqa: PLC0415 - tools/kb/embed.py, main's copy
+
+    model = os.environ.get("KB_MODEL_DIR") or str(Path(os.environ.get("RUNNER_TEMP") or tempfile.gettempdir())
+                                                  / "kb-model")
+    with tempfile.TemporaryDirectory() as d:
+        also = []
+        for p in DERIVED:
+            if (b := _show(main_ref, p)) is not None:
+                (f := Path(d) / Path(p).name).write_bytes(b)
+                also += ["--also", str(f)]
+        embed.main(["--model", model, "--out", str(ROOT / DERIVED[0]), *also])
+    return [p for p in DERIVED if git("status", "--porcelain", "--", p).strip()]
+
+
 class _Conflict(Exception):
     pass
 
@@ -477,7 +501,7 @@ def rebase_state(path: str, built_on: str, head: str, man: dict, blobs: dict[str
 
 
 def apply(candidate: Path, mode: str, branch: str, out: Path, main: str = "origin/main",
-          licences=licence_problems, tables=_guarded_tables) -> dict:
+          licences=licence_problems, tables=_guarded_tables, remake=remake_derived) -> dict:
     """{'base', 'title', 'kinds', 'committed', 'stopped': [reasons]}; the branch made in the checkout.
 
     The checkout stays at main's head for the whole job: the code that judges (this file, allowed.py, the
@@ -485,7 +509,8 @@ def apply(candidate: Path, mode: str, branch: str, out: Path, main: str = "origi
     tree the candidate names. The candidate's base is data only: a file main changed since the build
     started can't be judged against what the build saw, so it is refused and the next watch run rebuilds
     from main, except the state all modes move (SHARED_STATE), whose moves go onto main's copy (rebase_state)
-    and are judged there like any other; every other file is whole and goes onto main's head as it is.
+    and are judged there like any other, and the files made from the KB (DERIVED), made again on the branch's
+    KB after its commits (remake_derived); every other file is whole and goes onto main's head as it is.
     `base` in the result is that head. Any exception is a stop too, with its one-line message: a broken
     check is never silent."""
     out.mkdir(parents=True, exist_ok=True)
@@ -504,7 +529,7 @@ def apply(candidate: Path, mode: str, branch: str, out: Path, main: str = "origi
         moved = [p for p in touched if _show(built_on, p) != _show(head, p)]
         for p in [p for p in moved if p in SHARED_STATE]:
             rebase_state(p, built_on, head, man, blobs)
-        moved = [p for p in moved if p not in SHARED_STATE]
+        moved = [p for p in moved if p not in SHARED_STATE and p not in DERIVED]
         if moved:
             raise Refused(*(f"`{p}`: main changed it after the build started (built on {built_on[:12]}, main is "
                             f"{head[:12]}); the next watch run rebuilds the update from main" for p in moved))
@@ -534,6 +559,12 @@ def apply(candidate: Path, mode: str, branch: str, out: Path, main: str = "origi
                 git("add", "-A", "--", *paths)
             if git("diff", "--cached", "--name-only").strip():
                 git("commit", "-q", "-m", text(c.get("subject"), 200) or f"kb-refresh {mode}")
+        if any(p in DERIVED for p in final):
+            changed = remake(head)
+            if changed:
+                written += changed
+                git("add", "--", *changed)
+                git("commit", "-q", "-m", "kb_search's vectors made again on main's KB (tools/kb/embed.py)")
         left = allowed.problems(head, "HEAD")
         if left:
             raise Refused(*left)

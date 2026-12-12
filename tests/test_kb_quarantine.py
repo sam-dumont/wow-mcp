@@ -44,17 +44,24 @@ def back(monkeypatch, gone: set[str]) -> None:
     monkeypatch.setattr(kbrows, "subject_info", lambda s: {"kind": "quest", "name": s} if str(s) in gone else real(s))
 
 
+# The rows the refresh held on 2026-12-10, as they were (data/kb/quarantine.json then). Since #797's fix
+# the shipped quarantine is empty: the Valthalak rows were rewritten on Forever's own quests and the four
+# on Attunement to the Core dropped, so the replay uses this copy.
+HELD_758 = ROOT / "tests" / "data" / "kb-quarantine-758.json"
+
+
 def kb_copy(tmp_path: Path) -> Path:
-    """data/kb as it was before anything was held: the shipped lanes with the shipped held rows put back
-    (after the refresh holds #758's rows, main's lanes no longer have them)."""
+    """data/kb as it was before anything was held: the shipped lanes with #758's held rows put back as they
+    were (a rewritten row of the same id leaves the lane first)."""
     kb = tmp_path / "kb"
     shutil.copytree(ROOT / "data" / "kb" / "research", kb / "research")
     for n in ("research-history.json", "balance.json", "balance-history.json", "sources.json"):
         shutil.copy(ROOT / "data" / "kb" / n, kb / n)
-    for e in quarantine.load(ROOT / "data" / "kb")["rows"]:
+    for e in quarantine.load(ROOT / "data" / "kb")["rows"] + json.loads(
+            HELD_758.read_text())["rows"]:
         p = kb / e["file"]
         doc = json.loads(p.read_text())
-        doc.setdefault(e["key"], []).append(e["row"])
+        doc[e["key"]] = [r for r in doc.get(e["key"]) or [] if r.get("id") != e["id"]] + [e["row"]]
         if e.get("group") and isinstance(doc.get("groups"), dict):
             doc["groups"].setdefault(e["row"].get("statement"), e["group"])
         p.write_text(quarantine.dumps(doc))
