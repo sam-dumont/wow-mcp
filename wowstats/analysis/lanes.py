@@ -659,7 +659,7 @@ def build(env: dict, char: str, store=None) -> dict:
     st = store_for(env, store)
     c = prep.norm(char)
     with eventcache.reading():
-        rows = prep.query(st, st.stream, c)
+        rows = prep.source_events(st, st.stream, c)
     if not rows:
         raise LookupError(f"no events for {c}")
     advice, prices = advice_for(rows, c, env), prices_for(st, env, c)

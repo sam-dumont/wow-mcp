@@ -617,7 +617,8 @@ class Views:
         tok = _BUILD.set(hold)
         stok = _SHARED_GEAR.set({})
         try:
-            with gearmod.source_memo(), ahshared.build_scope(self.store), prep.shared_first():
+            cache = self.store.cache if getattr(self.store, "use_cache", False) else None
+            with gearmod.source_memo(), ahshared.build_scope(self.store), prep.shared_first(cache):
                 yield
         finally:
             _SHARED_GEAR.reset(stok)
@@ -807,7 +808,7 @@ class Views:
             else None,
             "route_source": ref.source if ref and ref.available else None,
             "climb": climb,
-            "zones": zone_totals(zone_time(res["zones"], split_sessions(res["minutes"]))),
+            "zones": zone_totals(zone_time(res["zones"], spans)),
             "steps": build_steps(dedupe(res["steps"]), ref, (layer or {}).get("step_s")),
             "dungeons": dungeons,
             "deaths": deaths,
@@ -1892,8 +1893,9 @@ class Views:
         }
         res = {k: f.result() for k, f in jobs.items()}
         xp = [{"_time": r.get("_time"), "xp": gained} for r, gained in prep.xp_gains(res["xp"])]
-        sessions = journal.build(
-            minutes=res["minutes"], xp=xp, events=dedupe(res["events"]),
+        spans = split_sessions(res["minutes"])
+        sessions = journal.from_spans(
+            spans=spans, xp=xp, events=dedupe(res["events"]),
             dungeons=dedupe(res["dungeons"]), players=storemodels.fold_names(dedupe(res["players"])),
             snaps=dedupe(res["snaps"]), own=char)
         # Before the Recorder's first record (or without it): one entry per
@@ -1902,7 +1904,6 @@ class Views:
         sessions = journal.with_history(sessions, dedupe(res["snaps"]), levels, dedupe(res["dungeons"]))
         # Play the Recorder missed (wowstats.coverage): the session it cuts
         # into says so, or its 0 deaths reads as none.
-        spans = split_sessions(res["minutes"])
         gaps = coverage.recorder_gaps(spans, levels)
         journal.mark_gaps(sessions, gaps, spans)
         quests = [q for s in sessions for q in s["quests"]]

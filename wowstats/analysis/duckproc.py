@@ -158,16 +158,22 @@ def child() -> None:
     os.dup2(2, 1)  # nothing but frames on the parent's pipe
     inp = sys.stdin.buffer
     head = json.loads(_recv_blocking(inp) or b"{}")
-    data = _recv_blocking(inp)
-    if data is None:
-        return
-    db = sqlite3.connect(":memory:")
-    db.deserialize(data)
-    del data
-    con = duck.mirror(db, head.get("tables"))
-    db.close()
-    if head.get("semantic"):
-        semantic.prepare(con, head.get("tz"), head.get("views"))
+    if snapshot := head.get("snapshot"):
+        import duckdb
+
+        con = duckdb.connect(snapshot, read_only=True, config=duck._config())
+        con.execute("SET lock_configuration = true")
+    else:
+        data = _recv_blocking(inp)
+        if data is None:
+            return
+        db = sqlite3.connect(":memory:")
+        db.deserialize(data)
+        del data
+        con = duck.mirror(db, head.get("tables"), schema=head.get("schema"))
+        db.close()
+        if head.get("semantic"):
+            semantic.prepare(con, head.get("tz"), head.get("views"))
     ro = {}
     seconds = float(head.get("seconds") or duck.QUERY_SECONDS)
     memory = int(head.get("memory") or QUERY_MEMORY)
@@ -229,10 +235,15 @@ class Worker:
     execution part (the parent has checked the query)."""
 
     def __init__(self, db: sqlite3.Connection, tables=None, seconds: float | None = None,
-                 memory: int | None = None, semantic: bool = True, views: dict[str, str] | None = None):
+                 memory: int | None = None, semantic: bool = True, views: dict[str, str] | None = None,
+                 *, keep_snapshot: bool = False, schema=None):
         from . import duck, prep
 
-        self.db = db  # serialized again at each start: no second copy held between them
+        self.db = db
+        self.keep_snapshot = keep_snapshot
+        self.schema = schema
+        self._snapshot: Path | None = None
+        self._files = contextlib.ExitStack()
         self.tables = None if tables is None else sorted(tables)
         self.seconds = duck.QUERY_SECONDS if seconds is None else seconds
         self.memory, self.semantic = QUERY_MEMORY if memory is None else memory, semantic
@@ -244,14 +255,36 @@ class Worker:
         self.lock = threading.Lock()
         self.starts = 0
         self._cell: list = [None]
+        # Finalizers run newest first. Stop the file's reader before unlinking it.
+        weakref.finalize(self, self._files.close)
         weakref.finalize(self, _stop, self._cell)
 
     def _env(self) -> dict:
         root = str(Path(__file__).resolve().parents[2])
         env = {"PATH": os.defpath, "PYTHONPATH": root, "LANG": "C.UTF-8", "WOW_TIMEZONE": self.tz}
+        if self.memory <= budget.QUERY_MIN or budget.current()["threads"] == 1:
+            # glibc arenas reserve virtual address space against the query's RLIMIT_AS,
+            # even when those pages are empty. Two keep the guide query within 128 MiB.
+            env["MALLOC_ARENA_MAX"] = "2"
         if "SYSTEMROOT" in os.environ:  # Windows can't start Python without it
             env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
         return env
+
+    def _snapshot_file(self) -> Path:
+        """One private, immutable database for every query process of this workspace."""
+        from . import duck, semantic
+
+        if self._snapshot is None:
+            with contextlib.ExitStack() as pending:
+                folder = pending.enter_context(duck.scratch("wow-query-"))
+                path = Path(folder) / "query.duckdb"
+                mirror = duck.mirror(self.db, self.tables, database=str(path), schema=self.schema)
+                with contextlib.closing(mirror) as con:
+                    if self.semantic:
+                        semantic.prepare(con, self.tz, self.views)
+                self._files.enter_context(pending.pop_all())
+                self._snapshot = path
+        return self._snapshot
 
     def _proc(self):
         proc = self._cell[0]
@@ -262,6 +295,13 @@ class Worker:
             # The container hasn't the headroom for one more query process
             # (wowstats.analysis.budget): refused as a start that failed.
             raise QueryError(NOT_STARTED)
+        snapshot = None
+        if self.keep_snapshot:
+            import duckdb
+
+            # A full or read-only scratch volume still has the pipe path.
+            with contextlib.suppress(OSError, duckdb.IOException):
+                snapshot = self._snapshot_file()
         proc = subprocess.Popen([sys.executable, "-m", "wowstats.analysis.duckproc"], stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, env=self._env(), cwd="/")
         self._cell[0] = proc
@@ -269,8 +309,10 @@ class Worker:
         try:
             _send(proc.stdin, json.dumps({"tables": self.tables, "tz": self.tz, "seconds": self.seconds,
                                           "memory": self.memory, "semantic": self.semantic,
-                                          "views": self.views}).encode())
-            _send(proc.stdin, self.db.serialize())
+                                          "views": self.views, "schema": None if snapshot else self.schema,
+                                          "snapshot": str(snapshot) if snapshot else None}).encode())
+            if snapshot is None:
+                _send(proc.stdin, self.db.serialize())
             if json.loads(_recv(proc.stdout, time.monotonic() + START_SECONDS, 1024)) != {"ready": True}:
                 raise EOFError
         except (OSError, EOFError, TimeoutError, ValueError):
@@ -302,6 +344,8 @@ class Worker:
     def close(self) -> None:
         with self.lock:
             _stop(self._cell)
+            self._files.close()
+            self._snapshot = None
 
 
 if __name__ == "__main__":

@@ -92,8 +92,8 @@ def in_log(rows: Iterable[dict], done: Iterable[int] = ()) -> set[int]:
     kind, t})."""
     last: dict[int, dict[str, str]] = {}
     for r in rows:
-        q, k = _int(r.get("quest_id")), r.get("kind")
-        if q and k in ("accept", "abandon", "turnin", "fail"):
+        k = r.get("kind")
+        if k in ("accept", "abandon", "turnin", "fail") and (q := _int(r.get("quest_id"))):
             t = str(r.get("t") or r.get("_time") or "")
             if t > last.setdefault(q, {}).get(k, ""):
                 last[q][k] = t
@@ -247,8 +247,10 @@ def _found(rows: Iterable[dict], held: Iterable[int] | None,
             add(src, q, f"{name} ({item}) {where}{day(t, by)}: a reward only this quest gives", t, by)
 
     for r in rows:
-        kind, feed, t = r.get("kind"), r.get("feed"), when(r)
-        by = r.get("at_basis") == "commit"
+        kind, feed = r.get("kind"), r.get("feed")
+        if kind not in ("turnin", "offer", "completed") and (held is not None or feed not in ("wow-gear", "wow-bags")):
+            continue
+        t, by = when(r), r.get("at_basis") == "commit"
         if kind == "turnin":
             if (q := _int(r.get("quest_id"))) is not None:
                 add("turnin", q, "handed in (the Recorder saw it)", t)

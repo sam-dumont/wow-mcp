@@ -183,7 +183,7 @@ def review(plan: dict, progress: list[dict]) -> dict | None:
 
 
 def reviews(env: dict, char: str, progress: list[dict]) -> list[dict]:
-    plans = (load(env).get("plans") or {}).get(char) or []
+    plans = load(env)["plans"].get(char) or []
     out = []
     for i, p in enumerate(plans):
         nxt = plans[i + 1]["made_t"] if i + 1 < len(plans) else None
@@ -195,6 +195,10 @@ def reviews(env: dict, char: str, progress: list[dict]) -> list[dict]:
 
 
 def calibration(env: dict, char: str, progress: list[dict] | None = None) -> dict:
+    return review_calibration(reviews(env, char, progress or []))
+
+
+def review_calibration(reviewed: list[dict]) -> dict:
     """The median, over reviewed plans this estimator's version made
     (estimate.ESTIMATOR), of time needed over the time the plan would have
     given uncalibrated: the review's ratio times the factor the plan was
@@ -207,7 +211,7 @@ def calibration(env: dict, char: str, progress: list[dict] | None = None) -> dic
     factor was kept) is reviewed and shown, never learned from."""
     from .estimate import ESTIMATOR
 
-    rs = [round(r["ratio"] * r["calibration"], 2) for r in reviews(env, char, progress or [])
+    rs = [round(r["ratio"] * r["calibration"], 2) for r in reviewed
           if r.get("ratio") and r.get("estimator") == ESTIMATOR and r.get("calibration")]
     if not rs:
         return {"factor": 1.0, "n": 0}

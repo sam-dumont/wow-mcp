@@ -23,6 +23,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import UTC, datetime, timedelta
+from operator import itemgetter
 
 from wowstats import timebounds as _timebounds
 
@@ -164,6 +165,13 @@ def parse_t(s) -> datetime:
         return datetime.min.replace(tzinfo=UTC)
 
 
+def event_seconds(row: dict) -> float:
+    """The event clock in unix seconds, or the clock of an already timed record."""
+    if "_time" in row or "_t" not in row:
+        return parse_t(row.get("_time")).timestamp()
+    return row["_t"]
+
+
 def jlist(s) -> list:
     if isinstance(s, list):
         return s
@@ -193,8 +201,13 @@ SESSION_BUCKET_OPS = {"n": "sum", "t0": "mintime", "t1": "maxtime"}
 def split_sessions(rows: list[dict], gap: float = SESSION_GAP_S) -> list[tuple[float, float]]:
     """(start, end) unix seconds of each session, from SESSION_BUCKETS rows:
     a silence over `gap` between two records ends one."""
-    spans = sorted((parse_t(r.get("t0")).timestamp(), parse_t(r.get("t1")).timestamp()) for r in rows
-                   if num(r.get("n")) > 0 and parse_t(r.get("t0")).year > 1 and parse_t(r.get("t1")).year > 1)
+    spans = []
+    for r in rows:
+        if num(r.get("n")) > 0:
+            start, end = parse_t(r.get("t0")), parse_t(r.get("t1"))
+            if start.year > 1 and end.year > 1:
+                spans.append((start.timestamp(), end.timestamp()))
+    spans.sort()
     out: list[tuple[float, float]] = []
     for a, b in spans:
         if out and a - out[-1][1] <= gap:
@@ -235,13 +248,26 @@ def in_write_order(rows: list[dict]) -> list[dict]:
     still level (no id, or two copies under one id) by their content. Every
     shipper since 0.5.0 writes `source_id` on every row; a row without one
     is placed by its content, so the order never depends on the input's."""
-    keyed = sorted(((*write_order(r), num(r.get("rev"))), i) for i, r in enumerate(rows))
-    out: list[dict] = []
-    for _key, same in itertools.groupby(keyed, key=lambda k: k[0]):
-        group = [rows[i] for _k, i in same]
-        if len(group) > 1:
-            group.sort(key=lambda r: json.dumps(r, sort_keys=True, default=str))
-        out += group
+    timed = [(parse_t(r.get("_time")), r) for r in rows]
+    timed.sort(key=itemgetter(0))
+    out = []
+    end = 0
+    while end < len(timed):
+        start = end
+        stamp, first = timed[start]
+        end += 1
+        while end < len(timed) and timed[end][0] == stamp:
+            end += 1
+        if end == start + 1:
+            out.append(first)
+            continue
+        keyed = [((*record_order(r), num(r.get("rev"))), r) for _, r in timed[start:end]]
+        keyed.sort(key=itemgetter(0))
+        for _, same in itertools.groupby(keyed, key=itemgetter(0)):
+            copies = [r for _, r in same]
+            if len(copies) > 1:
+                copies.sort(key=lambda r: json.dumps(r, sort_keys=True, default=str))
+            out.extend(copies)
     return out
 
 
@@ -387,12 +413,12 @@ def prepared_travel(rec: list[dict], spans: list[tuple]) -> tuple[list[dict], li
     for r in rec:
         kind = r.get("kind")
         if kind == "zone":
-            zones.append(dict(r))
+            zones.append(dict(r, _t=event_seconds(r)))
         if kind in ("taxi", "land"):
-            flight_rows.append(r)
+            flight_rows.append(dict(r, _t=event_seconds(r)))
             awaiting_ground = kind == "taxi"
         elif awaiting_ground and _grounded(r):
-            flight_rows.append(r)
+            flight_rows.append(dict(r, _t=event_seconds(r)))
             awaiting_ground = False
     flights = _flights(flight_rows, spans)
     return _zone_visits(zones, spans, flights), flights
@@ -507,7 +533,7 @@ def _content_id(sid: str) -> bool:
     observations of a real history read as 5)."""
     if sid.startswith(("bags:", "quests:", "altoholic:", "quest_kill_pace:", "kill_speed:", "trainer_prices:")):
         return True
-    if sid.split(":", 2)[1:2] == ["pvp"]:
+    if ":pvp" in sid and sid.split(":", 2)[1:2] == ["pvp"]:
         return True
     if sid.startswith("character:"):
         return not sid.rpartition(":")[2].isdigit()

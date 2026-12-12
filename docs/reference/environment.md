@@ -150,6 +150,7 @@ Kept per character, judged by the server.
 | `ANALYSIS_WORKSPACES_MAX` | ui | number, 1 or more | from `ui`'s memory limit (1 at 1 GiB); `6` without a limit | `10` | How many characters' analysis workspaces stay open at once (the prep database your AI's SQL reads, with its query process: about 200 MB each, plus what one query may add). Past it the one used least recently closes; one a request is using never does. A closed one is rebuilt on the next call, a few seconds slower, with the same answers. The default comes from the container's memory limit ([Memory](../install.md#memory)). `/healthz` says `analysis_workspaces`. |
 | `ANALYSIS_WORKSPACE_IDLE_S` | ui | seconds | `900` | `300` | An analysis workspace nobody used for this long closes and gives its memory back. `0`: only `ANALYSIS_WORKSPACES_MAX` closes them. |
 | `OPERATOR_NAME` | ui | text, 40 characters | empty: "the host" | `Sam` | Your name in the refresh nudge: "In about 5h of play the server refreshes it on Sam's credit. Be nice to Sam". You see "your own credit" on your own page. |
+| `SQLITE_TMPDIR` | ui | directory path | `/data` in the container image, system temporary directory otherwise | `/data` | Directory for SQLite scratch pages and private DuckDB files during large builds and live queries. Use writable disk storage on memory-limited installs. |
 
 ## The static sites (`wow-stats publish`, `wow-stats static`)
 

@@ -57,6 +57,13 @@ def inputs(env: dict, char: str | None = None, store=None, battlenet=None, gear_
     when theirs are equal. And the spec the gear is scored for (WEIGHTS):
     the page and the MCP once shared an entry whichever of them filled it,
     each with its own spec (review-3)."""
+    base = _event_inputs(env, char, store, battlenet, gear_inputs, mode, pvp, gear_key)
+    return facts.with_reviews(env, char, base)
+
+
+def _event_inputs(env, char, store, battlenet, gear_inputs, mode, pvp, gear_key):
+    # A saved plan changes its reviews immediately. The store events and gear
+    # used to build the input tables depend on their own generations and settings.
     from wowstats.eventstore import events_location, generation, generation_of
     from wowstats.stores import tenant_of
     from wowstats.views import parse_weights
@@ -104,7 +111,7 @@ def inputs(env: dict, char: str | None = None, store=None, battlenet=None, gear_
                 return hit[1]
         inp, seen = eventcache.computed(lambda: facts.gather(
             env, char, store=store, battlenet=bn, gear_inputs=gear_inputs() if gear_inputs is not None else None,
-            mode=mode, pvp=pvp))
+            mode=mode, pvp=pvp, include_reviews=False))
         with _LOCK:
             now = time.time()
             # Expired entries go as soon as anything is kept: a plan's inputs

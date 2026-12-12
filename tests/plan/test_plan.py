@@ -521,3 +521,21 @@ def test_no_worn_item_from_battlenet_is_one_cache_entry_with_none_asked(monkeypa
         assert calls == [(), (19019,), (), ()]
     finally:
         planmod._CACHE.clear()
+
+def test_saving_a_plan_refreshes_reviews_without_gathering_the_history_again(tmp_path, monkeypatch):
+    from wowstats import answerdeps, plan
+    from wowstats.plan import store
+
+    char = "Someone-Madeup"
+    env = {"ANALYSIS_STATE_DIR": str(tmp_path)}
+    calls = []
+    monkeypatch.setattr(plan, "_CACHE", {})
+    monkeypatch.setattr(plan.facts, "gather", lambda *a, **kw: calls.append(char) or {"who": {"char": char}})
+    monkeypatch.setattr(store, "review", lambda p, _progress: p)
+    with answerdeps.capturing() as deps:
+        first = plan.inputs(env, char)
+    assert first["plan_reviews"] == []
+    store._save(env, {"schema": store.SCHEMA, "plans": {char: [{"made_t": 123}]}})
+    assert not answerdeps.holds(deps)
+    assert plan.inputs(env, char)["plan_reviews"] == [{"made_t": 123}]
+    assert first["plan_reviews"] == [] and calls == [char]
