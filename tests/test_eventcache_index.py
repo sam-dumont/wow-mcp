@@ -234,3 +234,62 @@ def test_unprojected_query_shares_private_rows_and_returns_independent_dicts():
     memo = cache._entries[eventcache.norm_char(CHAR)].memo[query]
     assert memo["out"][0] is memo["matched"][0]
     assert cache.answer(query)[0] == saved
+
+
+def test_same_hour_tail_folds_only_if_the_old_rows_survive(monkeypatch):
+    rows = list(ROWS)
+    cache = eventcache.EventCache(AnyOrderStore(rows), fresh_s=0)
+    query = f"feed:wow-* {REC} kind:=kill | stats by (npc_id) count() as n"
+    visited = []
+    original = eventcache.candidates_from
+
+    def track(where, snapshot, index, start):
+        visited.append(start)
+        yield from original(where, snapshot, index, start)
+
+    monkeypatch.setattr(eventcache, "candidates_from", track)
+    cache.answer(query)
+    old_rows, old_index, _ = cache._whole(CHAR)
+    rows.append(ev(74, "wow-recorder", "kill", npc_id="7"))
+    assert cache.answer(query) == logsql.parse(query).run(in_write_order(rows))
+    assert visited[-1] == len(old_rows)
+    assert old_index == eventcache._index(old_rows)
+    # A revision in the reread hour and an append change its count together.
+    rows[-1] = {**rows[-1], "npc_id": "8"}
+    rows.append(ev(75, "wow-recorder", "kill", npc_id="9"))
+    assert cache.answer(query) == logsql.parse(query).run(in_write_order(rows))
+    assert visited[-1] == 0
+
+
+def test_failed_reread_keeps_the_published_prefix_for_retry(monkeypatch):
+    rows = list(ROWS)
+    cache = eventcache.EventCache(AnyOrderStore(rows), fresh_s=0)
+    query = f"feed:wow-* {REC} kind:=kill | stats by (npc_id) count() as n"
+    cache.answer(query)
+    rows.append(ev(74, "wow-recorder", "kill", npc_id="7"))
+    fill = cache._fill
+
+    def fail_after_read(*args):
+        fill(*args)
+        raise OSError("read interrupted")
+
+    with monkeypatch.context() as m:
+        m.setattr(cache, "_fill", fail_after_read)
+        with pytest.raises(OSError):
+            cache.answer(query)
+    assert cache.answer(query) == logsql.parse(query).run(in_write_order(rows))
+
+
+def test_unrelated_append_reuses_the_projected_answer(monkeypatch):
+    rows = list(ROWS)
+    cache = eventcache.EventCache(AnyOrderStore(rows), fresh_s=0)
+    query = f"feed:wow-* {REC} kind:=kill | sort by (_time desc) | fields npc_id"
+    expected = cache.answer(query)
+    rows.append(ev(74, "wow-recorder", "pos"))
+    with monkeypatch.context() as m:
+        def unexpected(*args, **kwargs):
+            pytest.fail("the append contains no kill; sorting the old kills again is redundant")
+        m.setattr(logsql.Sort, "run", unexpected)
+        assert cache.answer(query) == expected
+    rows.append(ev(75, "wow-recorder", "kill", npc_id="9"))
+    assert cache.answer(query) == logsql.parse(query).run(in_write_order(rows))

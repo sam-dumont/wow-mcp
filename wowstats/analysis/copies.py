@@ -76,6 +76,7 @@ class Copy:
         self.key, self.probe, self.con, self.as_of = key, probe, con, as_of
         # The event cache's snapshot its rows were read from, or it was last
         # found unchanged at: (number, prep version). None: rows from elsewhere.
+        self.fight_image: tuple | None = None
         self.snap: tuple | None = None
         try:
             # A large uncompressed mirror competes with each query for the same
@@ -272,6 +273,7 @@ class Copy:
         with self.lock:
             if not self.closed:
                 self.closed = True
+                self.fight_image = None
                 self.con.close()
 
 
@@ -428,8 +430,14 @@ def build(rows: list[dict], char: str, key: tuple | None = None, probe: tuple | 
                 con = duck.restore(path)
             except Exception:  # noqa: BLE001 - a file another version or a crash left: built again
                 con = None
+        stage = None
         if con is None:
-            db = prep.build(rows, char, route.reference(), map_sizes=map_sizes())
+            if key is not None and not budget.short(budget.copy_cost()):
+                with _LOCK:
+                    prior = _COPIES.get(key)
+                    previous = prior.fight_image if prior and not prior.closed else None
+                stage = prep.FightStage(budget.current()["copy_limit"] // 16, previous)
+            db = prep.build(rows, char, route.reference(), map_sizes=map_sizes(), fight_stage=stage)
             from wowstats import prebuilt
 
             if not prebuilt.building():  # a request reads a kept copy, only the builder writes one
@@ -446,6 +454,8 @@ def build(rows: list[dict], char: str, key: tuple | None = None, probe: tuple | 
                 _prune(path)
         try:
             cp = Copy(key or ("built", prep.norm(char)), probe, con, as_of)
+            if stage:
+                cp.fight_image = stage.image
         finally:
             budget.trim()
         STATS["builds"] += 1

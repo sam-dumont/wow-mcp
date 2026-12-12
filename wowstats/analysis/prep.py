@@ -21,6 +21,7 @@ import contextlib
 import hashlib
 import itertools
 import json
+import marshal
 import math
 import os
 import re
@@ -1481,7 +1482,7 @@ def xp_gains(rows: list[dict]) -> list[tuple[dict, int]]:
 
 def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None,
           now: datetime | None = None, advice: dict | None = None, cards=None,
-          prices: list[dict] | None = None) -> sqlite3.Connection:
+          prices: list[dict] | None = None, fight_stage: FightStage | None = None) -> sqlite3.Connection:
     """The database for one character. `route` is wowstats.mcp.route's
     Reference (or None); `map_sizes` {uiMapID: (width_yd, height_yd)} from
     the KB when the records lack a map's frame; `advice` the gear advice
@@ -1497,7 +1498,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     mark = input_mark(rows)
     first = _first_held(char, mark, route, map_sizes)
     if first is None:
-        first = _first(rows, char, route, map_sizes)
+        first = _first(rows, char, route, map_sizes, fight_stage)
         _first_keep(char, mark, route, map_sizes, first)
     db, rows, rec = first
     _lockouts(db, rows, now)
@@ -1583,7 +1584,7 @@ def _first_keep(char, mark, route, map_sizes, first: tuple) -> None:
         _FIRST[_first_key(char, mark, route, map_sizes)] = (db, first[1], first[2])
 
 
-def _first(rows: list[dict], char: str, route, map_sizes) -> tuple:
+def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None) -> tuple:
     """build up to what a build's own inputs (the clock, the gear advice, the
     prices, the item cards) change: the part a page build and the analysis
     copy of the same events share (_first_held). (db, rows, rec)."""
@@ -1944,7 +1945,10 @@ def _first(rows: list[dict], char: str, route, map_sizes) -> tuple:
     _char_stats(db, rows)
     _quest_kill_pace(db, rows)
     db.execute("CREATE INDEX sessions_start ON sessions(start_t)")
-    _fights(db, rows)
+    if fight_stage is None:
+        _fights(db, rows)
+    else:
+        fight_stage.fill(db, rows)
     db.execute("DROP INDEX sessions_start")
     _death_fights(db)
     _spells_cast(db)
@@ -3345,6 +3349,78 @@ def _creature_state(c: dict, newer: bool) -> list:
     return [hp, _ratio(hp * 100, top, 1) if hp is not None and top else None, kind, pw, pw_max, why]
 
 
+class FightStage:
+    """The seven tables written by _fights, before the later annotations.
+    The manager carries one immutable image from the same character's copy.
+    Backfills and revisions go through the same dependency check as appends.
+    """
+
+    tables = ("fights", "fight_spells", "fight_damage_sources", "fight_creatures",
+              "fight_players", "fight_auras", "fight_deaths")
+
+    def __init__(self, limit: int, previous=None):
+        self.limit = limit
+        self.image = previous
+
+    @staticmethod
+    def signature(db, fights):
+        # The complete combat payloads in input order (including ties), plus
+        # every input _fights reads from SQLite. A session ending later than
+        # the last fight cannot change _session_at for any of these fights.
+        last = max(r["_t"] for r in fights)
+        digest = hashlib.sha256()
+        for row in fights:
+            digest.update(marshal.dumps(row, 2))
+        for sql, args in (
+            ("SELECT session_id,start_t,min(end_t,?) FROM sessions WHERE start_t<=? ORDER BY start_t,session_id",
+             (last, last)),
+            ("SELECT t,level FROM records WHERE level IS NOT NULL AND t<=? ORDER BY t,rec_id", (last,)),
+            ("SELECT t,level FROM snapshots WHERE level IS NOT NULL AND t<=? ORDER BY t,rowid", (last,)),
+            ("SELECT rec_id,t,npc_id,xp_reward FROM records WHERE kind='kill' AND npc_id IS NOT NULL "
+             "ORDER BY t,rec_id", ()),
+        ):
+            digest.update(sql.encode())
+            for values in db.execute(sql, args):
+                digest.update(marshal.dumps(values, 2))
+        return digest.digest()
+
+    def fill(self, db, rows):
+        fights = [r for r in rows if r.get("feed") == "wow-fight"]
+        if not fights or not hasattr(db, "serialize") or not hasattr(db, "deserialize"):
+            self.image = None
+            _fights(db, fights)
+            return
+        key = self.signature(db, fights)
+        hit = self.image and self.image[0] == key and len(self.image[1]) <= self.limit
+        if not hit:
+            self.image = None
+            _fights(db, fights)
+            # dbstat counts the source b-tree pages before allocating a
+            # second database. Some SQLite builds omit this optional table.
+            try:
+                size = db.execute("SELECT SUM(pgsize) FROM dbstat WHERE name IN (?,?,?,?,?,?,?)",
+                                  self.tables).fetchone()[0]
+            except sqlite3.OperationalError:
+                return
+            if not size or size > self.limit:
+                return
+        db.execute("ATTACH ':memory:' AS combat_stage")
+        if hit:
+            db.deserialize(self.image[1], name="combat_stage")
+            for table in self.tables:
+                db.execute(f'INSERT INTO main.{table} SELECT * FROM combat_stage.{table} ORDER BY rowid')
+        else:
+            for table in self.tables:
+                db.execute(f'CREATE TABLE combat_stage.{table} AS SELECT * FROM main.{table} ORDER BY rowid')
+            image = db.serialize(name="combat_stage")
+            if len(image) <= self.limit:
+                self.image = (key, image)
+        # This build's private DB has no readers yet. Release the temporary
+        # pages before annotating fights or constructing the DuckDB mirror.
+        db.commit()
+        db.execute("DETACH combat_stage")
+
+
 def _fights(db, rows) -> None:
     """The player's own fights from the combat log (shipper fight_send,
     feed wow-fight): one row per fight, and its detail's rows (fight_spells,
@@ -3464,8 +3540,21 @@ def _fights(db, rows) -> None:
     for rec_id, kt, npc, xp in db.execute("SELECT rec_id, t, npc_id, xp_reward FROM records WHERE kind = 'kill' "
                                           "AND npc_id IS NOT NULL ORDER BY t").fetchall():
         kills.setdefault(npc, []).append((kt, rec_id, xp))
-    pairs = [(k[0] - (c[0] + c[8]), i, k) for i, c in enumerate(creatures) if c[8] is not None
-             for k in kills.get(c[2], ()) if abs(k[0] - (c[0] + c[8])) <= KILL_JOIN_S]
+    # The kill records for each NPC are in time order. Only those in the
+    # five-second join window are candidates, even for a frequently farmed NPC.
+    pairs = []
+    for i, creature in enumerate(creatures):
+        if creature[8] is None:
+            continue
+        died = creature[0] + creature[8]
+        candidates = kills.get(creature[2], ())
+        # Compare the same difference as the matching rule, including ties
+        # at both ends and fractional combat-log times.
+        def difference(kill):
+            return kill[0] - died
+        lo = bisect.bisect_left(candidates, -KILL_JOIN_S, key=difference)
+        hi = bisect.bisect_right(candidates, KILL_JOIN_S, lo, key=difference)
+        pairs.extend((difference(k), i, k) for k in candidates[lo:hi])
     nearest: dict[int, float] = {}
     for d, i, _k in pairs:
         if i not in nearest or abs(d) < abs(nearest[i]):

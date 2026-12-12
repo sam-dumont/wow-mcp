@@ -1094,3 +1094,49 @@ def test_end_to_end_a_short_log_to_the_prepared_tables(shipper, logs, tmp_path):
                   "fight_deaths"):
         cols = {r[1] for r in q(f"PRAGMA table_info({table})")}
         assert {(table, c) for c in cols} <= described, table
+
+
+def test_incremental_fight_stage_matches_full_rebuild_after_appends_and_revisions(monkeypatch):
+    stage = prep.FightStage(4 << 20)
+    base = [rec(0, "session", 1, level=32), rec(110, "kill", 2, npc_id=501, xp_reward=100),
+            fight(100, [creature(501, 1000)])]
+    later = base + [rec(4000, "pos", 3, x=1, y=2)]
+    backfill = later + [rec(98, "level", 4, level=33)]
+    revised = backfill + [{**base[2], "rev": base[2]["rev"] + 1, "damage": 150}]
+    matched_kill = revised + [{**base[1], "rev": 2, "xp_reward": "123"}]
+    original = prep._fights
+    calls = []
+
+    def counted(db, rows):
+        calls.append(True)
+        return original(db, rows)
+
+    monkeypatch.setattr(prep, "_fights", counted)
+
+    def tables(rows, cached):
+        db = prep.build([dict(r) for r in rows], CHAR, now=datetime.fromtimestamp(T0 + 4200, UTC), fight_stage=cached)
+        try:
+            return {t: db.execute(f'SELECT * FROM "{t}" ORDER BY rowid').fetchall()
+                    for (t,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        finally:
+            db.close()
+
+    for rows, should_build in [(base, True), (later, False), (backfill, True), (revised, True), (matched_kill, True)]:
+        calls.clear()
+        actual = tables(rows, stage)
+        assert bool(calls) == should_build
+        assert actual == tables(rows, None)
+    tiny = prep.FightStage(1, stage.image)
+    assert tables(base, tiny) == tables(base, None)
+    assert tiny.image is None
+
+
+def test_position_backfill_can_change_a_fights_session():
+    stage = prep.FightStage(4 << 20)
+    events = [rec(0, "session", 1, level=32), fight(prep.OFFLINE_S + 10, [])]
+    for rows, expected in ((events, None), (events + [rec(prep.OFFLINE_S - 1, "pos", 3)], 0)):
+        db = prep.build([dict(r) for r in rows], CHAR, fight_stage=stage)
+        try:
+            assert db.execute("SELECT session_id FROM fights").fetchone() == (expected,)
+        finally:
+            db.close()
