@@ -3019,6 +3019,52 @@
      "why": "developers' commentary, no rule"
     }
    ]
+  },
+  "us.forums.blizzard.com/2447823/1": {
+   "read": "2026-12-12",
+   "lines": 11,
+   "refused": [
+    {
+     "quote": "As soon as players began finishing the encounters",
+     "why": "intro"
+    },
+    {
+     "quote": "This caused us to work to see where we can make improvements",
+     "why": "developers' commentary with no rule"
+    },
+    {
+     "quote": "image (1) 286×177 5.63 KB",
+     "why": "image, no text"
+    },
+    {
+     "quote": "image (2) 245×209 65.3 KB",
+     "why": "image, no text"
+    },
+    {
+     "quote": "image (3) 286×212 5.03 KB",
+     "why": "image, no text"
+    },
+    {
+     "quote": "image (4) 247×188 59.5 KB",
+     "why": "image, no text"
+    },
+    {
+     "quote": "image (9) 288×178 4.05 KB",
+     "why": "image, no text"
+    },
+    {
+     "quote": "image (10) 248×189 60.3 KB",
+     "why": "image, no text"
+    },
+    {
+     "quote": "We’re being very careful with these changes we’re making to items",
+     "why": "developers' commentary with no rule"
+    },
+    {
+     "quote": "Thank you very much for your feedback",
+     "why": "closing remark"
+    }
+   ]
   }
  }
 }
