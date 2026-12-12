@@ -468,3 +468,22 @@ def test_whole_house_lists_asked_together_read_the_house_once(lab, monkeypatch):
     assert len(reads) == 20  # one read (own store and shared space, 10 rows each), not three
     upload(ADA, price(ADA, "Normal", 200, 900, "Alliance"))
     assert tools.t_prices(ctx, {})["total"] == 11
+
+
+def test_planner_latest_price_matches_full_model_on_sparse_and_revised_scans(monkeypatch):
+    from wowstats import storemodels
+    from wowstats.plan import facts
+
+    rows = [
+        {"item_key": "7", "item_id": "7", "t": "2026-11-02T12:00:00Z", "lo": "20"},
+        {"item_key": "7", "item_id": "7", "t": "2026-11-01T12:00:00Z", "lo": "10", "name": "Ore"},
+        {"item_key": "7", "item_id": "7", "t": "2026-11-03T12:00:00Z", "lo": "NaN", "name": "Ignored"},
+        {"item_key": "8", "item_id": "8", "t": "2026-11-01T12:00:00Z", "lo": "0", "name": "Dust"},
+        {"item_key": "no-id", "t": "2026-11-01T12:00:00Z", "lo": "100"},
+    ]
+    monkeypatch.setattr(ahshared, "price_rows", lambda *a, **kw: ahshared.compact(rows))
+    full = storemodels.prices([{**r, "_time": r["t"], "price_copper": r["lo"], "item_name": r.get("name")}
+                               for r in rows])
+    assert facts.prices(None) == {r["item_id"]: {"t": r["price_latest_t"], "name": r["price_item"],
+                                                  "copper": r["price_latest_copper"]}
+                                  for r in full.values() if r["item_id"] is not None}

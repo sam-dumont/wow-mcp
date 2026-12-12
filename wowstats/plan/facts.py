@@ -26,7 +26,7 @@ from datetime import UTC, datetime, timedelta
 from wowstats import ahshared, quests, timebounds, trainers
 from wowstats.analysis.prep import TRAVEL  # the route position's rule, one copy
 from wowstats.gear import BADGE
-from wowstats.stores import parse_t
+from wowstats.stores import opt_num, parse_t
 
 LEVELING = re.compile(r"^forever/(alliance|horde)/")
 TRAVEL_DEST = re.compile(r"^(?:fly|boat|tram|zeppelin|portal) to (.+)$", re.I)
@@ -94,14 +94,20 @@ def prices(store, days: int = 30, shared: str = "", *, char: str | None = None) 
     from wowstats import storemodels
 
     # The price list's read (shared by the build's readers: ahshared.build_scope), its lowest price only.
-    rows = ahshared.as_columns(ahshared.price_rows(store, shared, start=datetime.now(UTC) - timedelta(days=days)),
-                               ("price_copper", "item_name", "item_id", "t"))
+    rows = ahshared.price_rows(store, shared, start=datetime.now(UTC) - timedelta(days=days))
     _, rows = ahshared.for_character(store, char, rows) if char else ahshared.one_house(rows, None)
-    for r in rows:  # an item whose newest scan is `days` old drops out then
-        timebounds.window_edge(parse_t(r.get("t")).timestamp() + days * 86400)
-    got = storemodels.prices([{**r, "_time": r.get("t")} for r in rows if _i(r.get("item_id")) is not None])
+    rel = []
+    for r in rows:
+        t = parse_t(r.get("t")).timestamp()
+        timebounds.window_edge(t + days * 86400)
+        raw_id = r.get("item_id")
+        item_id, copper = opt_num(raw_id), opt_num(r.get("lo"))
+        key = str(raw_id or r.get("item_key") or "")
+        if item_id is not None and copper is not None and key:
+            rel.append({"item_key": key, "item_id": item_id, "item": r.get("name"), "t": t, "price_copper": copper})
+    got = storemodels.price_metrics(rel, ["price_latest_t", "price_latest_copper", "price_item"])
     return {_i(d["item_id"]): {"t": d["price_latest_t"], "copper": _i(d["price_latest_copper"]),
-                               "name": d["price_item"]} for d in got.values()}
+                               "name": d["price_item"]} for d in got}
 
 
 def gather(env: dict, char: str | None = None, now: float | None = None, store=None, battlenet=None,

@@ -16,6 +16,7 @@ since 2026-11-20 they come from Battle.net's API only (no add-on).
 from __future__ import annotations
 
 import bisect
+import calendar
 import contextlib
 import hashlib
 import itertools
@@ -1334,13 +1335,24 @@ def _rides(rec: list[dict], sess_of: list[int], trips: dict) -> tuple[dict[int, 
             on = None
     if on is not None:
         flag(on, None, len(rec) - 1)
+    # Any boarding within reach is in the dock's x stripe or a neighbour.
+    # Preserve route order for overlapping docks. The distance test still decides.
+    docks: dict[tuple, list] = {}
+    for leg in legs:
+        continent, x, _ = leg[1]
+        stripe = math.floor(x / reach)
+        for k in (stripe - 1, stripe, stripe + 1):
+            docks.setdefault((continent, k), []).append(leg)
     for a, b in zip(placed, placed[1:], strict=False):
-        if a not in at or b not in at or sess_of[a] != sess_of[b] or any(x <= a < y for x, y in taken):
+        if a not in at or b not in at or sess_of[a] != sess_of[b]:
             continue
-        tid = next((tid for tid, s, e in legs
-                    if tripcost.yards(at[a], s) <= reach and tripcost.yards(at[b], e) <= reach), None)
-        if tid:
-            ride(a, b, tid)
+        continent, x, _ = at[a]
+        candidates = docks.get((continent, math.floor(x / reach)))
+        if candidates:
+            tid = next((tid for tid, s, e in candidates
+                        if tripcost.yards(at[a], s) <= reach and tripcost.yards(at[b], e) <= reach), None)
+            if tid and not any(lo <= a < hi for lo, hi in taken):
+                ride(a, b, tid)
     return starts, stops
 
 
@@ -1572,6 +1584,7 @@ def _first(rows: list[dict], char: str, route, map_sizes) -> tuple:
     db.execute("PRAGMA foreign_keys=OFF")
     _schema(db)
 
+    weekdays = tuple(calendar.day_abbr)
     frames = _Frames(map_sizes)
     zone_maps = set()  # the maps the Recorder wrote as a zone's (type 3 and up; a continent's is 2)
     for r in rec:
@@ -1778,7 +1791,7 @@ def _first(rows: list[dict], char: str, route, map_sizes) -> tuple:
                 taxi_secs.get((r.get("source_id"), r.get("_time"))) if k == "taxi" else (
                 _flt(r.get("duration_s")) if r.get("duration_s") not in (None, "") else _flt(r.get("seconds")))
             lt = _local(t)
-            rec_rows.append((i, t, _iso(t), lt.isoformat(timespec="seconds"), lt.hour, lt.strftime("%a"), s_id, lv,
+            rec_rows.append((i, t, _iso(t), lt.isoformat(timespec="seconds"), lt.hour, weekdays[lt.weekday()], s_id, lv,
                              k, *(own or (st["zone"], st["subzone"])), cols["map_id"], cols["x"], cols["y"],
                              cols["quest_id"], cols["quest_name"], cols["npc_id"], cols["npc_kind"],
                              cols["npc_level"], cols["item_id"], cols["spell_id"], cols["xp_reward"],
