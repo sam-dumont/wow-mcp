@@ -378,6 +378,9 @@ def _words(text: str) -> list[str]:
     return [w for w in _WORD.findall(text.lower()) if len(w) > 2 and w not in STOP]
 
 
+_EMBEDDED: dict[str, object] = {}
+
+
 def related(text: str, candidates: list[dict], budget_chars: int, field: str = "text", terms: int = 32,
             encoder=None) -> list[dict]:
     """The candidates (dicts with `id` and `field`) a model call about `text` needs, best first, under
@@ -404,9 +407,16 @@ def related(text: str, candidates: list[dict], budget_chars: int, field: str = "
                                                 "LIMIT 200", (q,))])
     db.close()
     if encoder is not None:
-        with contextlib.suppress(Exception):
+        with contextlib.suppress(Exception):  # the vector half is a bonus: any failure there is BM25 alone
+            import numpy as np
+
+            texts = [str(x.get(field) or "")[:2000] for x in candidates]
+            new = [t for t in dict.fromkeys(texts) if t not in _EMBEDDED]
+            if new:  # each text embedded once per process: a run asks about many pieces with the same candidates
+                for t, v in zip(new, encoder.embed(new), strict=True):
+                    _EMBEDDED[t] = v
             qv = encoder.embed([text[:2000]])[0]
-            mat = encoder.embed([str(x.get(field) or "")[:2000] for x in candidates])
+            mat = np.stack([_EMBEDDED[t] for t in texts])
             ranked.append([int(i) for i in (-(mat @ qv)).argsort(kind="stable")[:200]])
     score: dict[int, float] = {}
     for lst in ranked:

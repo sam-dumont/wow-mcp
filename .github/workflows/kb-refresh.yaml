@@ -403,7 +403,19 @@ jobs:
       # The kb group (anthropic, by hash from uv.lock), and what the test
       # suite needs, as CI's test job installs it (the analysis extras too:
       # without openai the gates failed a test CI passes, 2026-11-22).
-      - run: uv sync --frozen --group kb --extra publish --extra mcp --extra analysis --extra analysis-openai
+      - run: uv sync --frozen --group kb --extra publish --extra mcp --extra analysis --extra analysis-openai --extra embeddings
+      # The pinned embedding model (wowstats/analysis/embed.py: revision and SHA-256s, checked on fetch): the model
+      # passes pick the KB statements a call carries with it (wowstats.kb.api.related, BM25 fused with vectors under
+      # a character budget), and tools/kb/embed.py stores the new texts' vectors before the commit.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/kb-model
+          key: kb-model-${{ hashFiles('wowstats/analysis/embed.py') }}
+      - name: The embedding model
+        run: |
+          set -eu
+          uv run --frozen python -m wowstats.analysis.embed fetch .cache/kb-model
+          echo "KB_EMBED_MODEL_DIR=$GITHUB_WORKSPACE/.cache/kb-model" >> "$GITHUB_ENV"
       - name: Where the run starts
         id: base
         run: |
@@ -625,10 +637,6 @@ jobs:
       # (wowstats/analysis/embed.py: revision and SHA-256), stored in the KB. A text already embedded keeps its
       # vector: an unchanged KB, no vector in the changes file. Not after a failed step: a half-built tree is
       # never committed.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .cache/kb-model
-          key: kb-model-${{ hashFiles('wowstats/analysis/embed.py') }}
       - name: The KB's search vectors
         run: >-
           uv run --frozen --group kb --extra publish --extra mcp --extra analysis --extra analysis-openai

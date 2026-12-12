@@ -15,6 +15,7 @@ import shutil
 import sys
 from pathlib import Path
 
+from tests import kbtest
 from wowstats import dataversions
 from wowstats.kb import api
 
@@ -73,13 +74,14 @@ def test_a_hotfix_cache_table_behind_the_watch_is_held_back_and_said(tmp_path):
     a client. Nothing fails; data_status and the watch's issue name what lags and the export to rerun, and the
     issue closes once they are rerun."""
     data = tmp_path / "data"
-    for f in ["kb/watch.json", *CACHE, "game-items.json"]:
+    for f in [*CACHE, "game-items.json"]:
         (data / f).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(DATA / f, data / f)
     newer = WATCHED.rsplit(".", 1)[0] + "." + str(int(WATCHED.rsplit(".", 1)[1]) + 1)
-    w = json.loads((data / "kb/watch.json").read_text())
+    w = api.document("watch.json")
     w["client_build"]["known"] = newer
-    (data / "kb/watch.json").write_text(json.dumps(w))
+    kb = kbtest.over_real(tmp_path, {"watch.json": w})
+    kb.__enter__()
     lag = dataversions.lagging(data)
     assert {x["table"] for x in lag} == set(dataversions.HOTFIX_CACHE_TABLES)
     assert all(x["build"] == WATCHED and x["watched"] == newer for x in lag)
@@ -109,13 +111,14 @@ def test_a_hotfix_cache_table_behind_the_watch_is_held_back_and_said(tmp_path):
     assert newer in body and all(x["rerun"] in body for x in lag) and "What a person does" in body
     # Rerun at the watched build: nothing lags, the issue closes.
     w["client_build"]["known"] = WATCHED
-    (data / "kb/watch.json").write_text(json.dumps(w))
+    api.put_document("watch.json", w)
     assert dataversions.lagging(data) == [] and watch.lag_issue(gh, data) == "closed"
+    kb.__exit__(None, None, None)
 
 
 def test_every_file_naming_a_build_is_classified():
     """A new file with client tables joins CLIENT (or OTHER, with its reason): none slips past the check."""
-    named = {str(p.relative_to(DATA)) for p in DATA.rglob("*.json") if p.relative_to(DATA).parts[0] != "kb"
+    named = {str(p.relative_to(DATA)) for p in DATA.rglob("*.json") if p.relative_to(DATA).parts[0] not in ("kb", "kb-export")
              and re.search(r'"wowf"|\b1\.60\.1\.\d{5}\b', p.read_text(encoding="utf-8", errors="replace"))}
     assert named - DAILY.keys() - CACHE - OTHER.keys() == set()
 

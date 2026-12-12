@@ -49,7 +49,7 @@ SELF = "tests/test_public_scan.py"
 # Binary files with nothing to read as text.
 BINARY = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".webp", ".woff", ".woff2", ".ttf", ".otf", ".mp4", ".webm",
           ".glb", ".blp", ".m2", ".skin", ".pdf",
-          ".bin"}  # .bin: kb_search's vectors (data/kb-embeddings.bin), hex keys and float16
+          ".bin"}  # .bin: kb_search vectors (hex keys and float16)
 
 # --------------------------------------------------------------- allowlists
 

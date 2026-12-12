@@ -62,7 +62,6 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
-import math
 import os
 import re
 import sys
@@ -90,7 +89,7 @@ ASPECTS = ("summary", "standing", "stats", "gear", "enchants", "consumables", "p
 MAX_ITEM = 12_000  # characters of one news item or blue post
 MAX_GUIDE = refresh.MAX_PAGE  # characters of one guide page
 MAX_BATCH = 40_000  # characters of items in one call
-KNOWN_PER_CALL = 120  # KB statements handed with each call, the ones sharing the most words
+KNOWN_CHARS = 12_000  # characters of KB statements handed with each call (relevant): measured in refresh.py
 BLUE_POSTS = 3  # staff posts read in one topic at most, the newest
 STAFF_KINDS = ("blue-tracker", "blue-posts")  # the feeds of Blizzard staff posts (--staff-only)
 BLUE_AUTHOR = "Blizzard staff"  # who wrote a blue post, by role: never a name
@@ -610,16 +609,14 @@ def known_statements() -> list[dict]:
     return out
 
 
-def relevant(known: list[dict], text: str, n: int = KNOWN_PER_CALL) -> list[dict]:
-    """The n statements sharing the rarest words with the text (idf-weighted overlap)."""
-    vocab = [{w for w in words(k["text"]) if len(w) > 2 and w not in STOP} for k in known]
-    df: dict[str, int] = {}
-    for v in vocab:
-        for w in v:
-            df[w] = df.get(w, 0) + 1
-    mine = {w for w in words(text) if len(w) > 2 and w not in STOP}
-    score = [(sum(math.log(len(known) / df[w]) for w in v & mine), i) for i, v in enumerate(vocab)]
-    return [known[i] for s, i in sorted(score, key=lambda x: (-x[0], x[1]))[:n] if s > 0]
+def relevant(known: list[dict], text: str, budget: int = KNOWN_CHARS) -> list[dict]:
+    """The statements a call about `text` carries, best first, under `budget` characters of their text: the KB
+    api's retrieval (BM25 on the text's rarest words, fused with the embedding model's ranking when
+    KB_EMBED_MODEL_DIR holds it). On the 85 lines the coverage maps to a statement: 56 found (54 by the 120
+    sharing the most rare words), the block at most 15,572 characters (35,757)."""
+    from wowstats.analysis import embed
+
+    return api.related(text, known, budget, encoder=embed.encoder())
 
 
 def batches(items: list[dict]) -> list[list[dict]]:

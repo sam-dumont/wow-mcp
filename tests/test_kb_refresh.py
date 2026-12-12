@@ -457,14 +457,15 @@ def test_watched_forum_cites_only_the_staff_reply(state):
 
 def test_a_call_carries_only_the_known_statements_its_piece_is_about(state):
     """2026-12-12: the whole list (131,669 tokens) went with every call, $1.32 to cache for one 36-line staff
-    post. A call now carries the KNOWN_PER_CALL statements sharing the piece's rarest words, uncached."""
+    post. A call now carries the statements its piece is about, under KNOWN_CHARS, uncached."""
     client = Client({"statements": []})
     refresh.run(["hotfixes"], client, Fetch(all_pages(state)), cap=3.0, state=state)
     call, = page_calls(client)
     prefix = call["messages"][0]["content"][0]
     assert "cache_control" not in prefix and prefix["text"].startswith("<known_statements>")
     rows = [ln for ln in prefix["text"].split("\n") if ": " in ln and not ln.startswith("## ")]
-    assert 0 < len(rows) <= refresh.KNOWN_PER_CALL < len(refresh.official_statements())
+    assert 0 < len(rows) < len(refresh.official_statements())
+    assert sum(len(ln) for ln in rows) <= refresh.KNOWN_CHARS + 4 * len(rows)
     assert len(prefix["text"]) < 0.1 * len(refresh.known_block(refresh.official_statements()))
 
 

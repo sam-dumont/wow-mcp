@@ -81,11 +81,15 @@ CHARS_PER_TOKEN = 2.2
 # Until 2026-12-12 every call carried all the known statements (about 130K tokens), cached for an hour (CACHE,
 # 2x input to write) from three pages on.
 CACHE = {"type": "ephemeral", "ttl": "1h"}
-# Since 2026-12-12 a call carries only the known statements that share the most rare words with its piece
-# (KNOWN_PER_CALL, relevant), a few thousand tokens, not the whole list: the 12 Dec daily run paid $1.32 to
-# write the whole list (131,669 tokens) to the cache for one 36-line staff post, and the hotfixes page that
-# changed after it didn't fit the $3 cap. A prefix that differs per call isn't worth caching.
-KNOWN_PER_CALL = 120
+# Since 2026-12-12 a call carries only the known statements its piece is about, not the whole list: the 12 Dec
+# daily run paid $1.32 to write the whole list (131,669 tokens) to the cache for one 36-line staff post, and the
+# hotfixes page that changed after it didn't fit the $3 cap. A prefix that differs per call isn't worth caching.
+# Which ones: wowstats.kb.api.related, BM25 on the piece's rarest words fused with the embedding model's ranking
+# (the run job loads it, KB_EMBED_MODEL_DIR), under KNOWN_CHARS of statement text: the prompt's size is the
+# budget's, whatever the KB's. Measured on the 77 lines the coverage maps to an official statement: the right
+# statement in the block 50 times (the 120 sharing the most rare words: 49), the block at most 14,757 characters
+# (it was 32,004).
+KNOWN_CHARS = 12_000
 
 SYSTEM = """You maintain a knowledge base of game rules for World of Warcraft: Forever (Blizzard's Classic-era \
 re-release with its own changes). You receive one official Blizzard page (hotfixes, patch notes, known issues) \
@@ -298,12 +302,12 @@ def known_block(known: list[dict]) -> str:
     return "<known_statements>\n" + "\n".join(rows) + "\n</known_statements>\n\n"
 
 
-def relevant(known: list[dict], text: str, n: int = KNOWN_PER_CALL) -> list[dict]:
-    """The known statements a piece of a page can add to or replace: the n sharing its rarest words
-    (tools/kb/meta.py relevant, idf-weighted), in id order so the block reads the same for the same piece."""
+def relevant(known: list[dict], text: str, budget: int = KNOWN_CHARS) -> list[dict]:
+    """The known statements a piece of a page can add to or replace (tools/kb/meta.py relevant: the KB api's
+    retrieval under a budget), in id order so the block reads the same for the same piece."""
     import meta  # noqa: PLC0415 - tools/kb/meta.py imports this file
 
-    return sorted(meta.relevant(known, text, n), key=lambda k: k["id"])
+    return sorted(meta.relevant(known, text, budget), key=lambda k: k["id"])
 
 
 def line_key(line: str) -> str:

@@ -179,7 +179,8 @@ def _matches(path: str, patterns: tuple[str, ...]) -> bool:
 
 
 def _kb_merges(path: str) -> bool:
-    return allowed.is_data(path) or path in allowed.LINES or path in allowed.JSON_KEYS or path in allowed.VERSION_LINES
+    return (allowed.is_data(path) or allowed.is_changes(path) or path in allowed.LINES or path in allowed.JSON_KEYS
+            or path in allowed.VERSION_LINES)
 
 
 def everything(why: str) -> dict:
