@@ -66,9 +66,10 @@ jobs:
             IN_BENCH=$(field Perf-Bench); IN_BASE=$(field Perf-Base); IN_RUNS=$(field Perf-Runs)
             IN_MEMORY=$(field Perf-Memory); IN_CPUS=$(field Perf-Cpus)
           fi
+          if [ -z "$IN_BENCH" ]; then echo "no bench"; exit 1; fi
           # Arguments only: letters, digits and a few separators, never shell.
           for v in "$IN_BENCH" "$IN_BASE" "$IN_RUNS" "$IN_MEMORY" "$IN_CPUS"; do
-            if ! printf '%s' "$v" | grep -Eq '^[A-Za-z0-9_ ./,=:-]*$'; then echo "refused: $v"; exit 1; fi
+            if [ -n "$v" ] && ! printf '%s\n' "$v" | grep -Eq '^[A-Za-z0-9_ ./,=:-]*$'; then echo "refused: $v"; exit 1; fi
           done
           {
             echo "bench=$IN_BENCH"; echo "base=$IN_BASE"; echo "runs=${IN_RUNS:-3}"
@@ -98,6 +99,7 @@ jobs:
           uv run --frozen playwright install-deps chromium
           uv run --frozen playwright install chromium
       - name: Runs
+        id: runs
         env:
           BENCH: ${{ steps.req.outputs.bench }}
           RUNS: ${{ steps.req.outputs.runs }}
@@ -105,10 +107,10 @@ jobs:
           CPUS: ${{ steps.req.outputs.cpus }}
         run: bash head/tools/loadtest/perf_runs.sh
       - name: Summary
-        if: always()
+        if: always() && steps.runs.outcome != 'skipped'
         run: uv run --project head --frozen python head/tools/loadtest/perf_summary.py perf-out >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: always() && steps.runs.outcome != 'skipped'
         with:
           name: perf-${{ github.run_id }}
           path: perf-out
