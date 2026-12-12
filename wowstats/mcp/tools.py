@@ -3169,6 +3169,9 @@ ANSWER_CHARS = 40_000
 # What every answer carries besides its own part: kept whole as long as they take at most a third of the cap.
 FOOTNOTE_KEYS = ("state", "rules_in_force", "official_changes", "coverage", "missing", "as_of", "score_source",
                  "where_source", "char")
+# The coverage block's share of an answer (fit_body): 1,706 characters at most on the full demo, every source
+# present (12 Dec 2026).
+COVERAGE_CHARS = 2_500
 
 
 def fit_body(out: dict, cap: int, inner_first: bool = True) -> dict:
@@ -3176,11 +3179,18 @@ def fit_body(out: dict, cap: int, inner_first: bool = True) -> dict:
     on a long answer), then the answer's own part takes the rest, each entry's lists before whole entries
     (fit inner_first), a paged answer paged (next_offset)."""
     notes = {k: out[k] for k in FOOTNOTE_KEYS if k in out}
+    if isinstance(notes.get("coverage"), dict) and _size(notes["coverage"]) > COVERAGE_CHARS:
+        notes["coverage"] = fit(notes["coverage"], COVERAGE_CHARS)
+        notes["coverage"].pop("trimmed", None)
     if _size(notes) > cap // 3:
         notes = fit(notes, cap // 3)
         notes.pop("trimmed", None)
+    # The coverage takes its fixed share, whatever its size: the body's cut never moves with what the sources
+    # said (12 Dec 2026: an unreadable ForeverDB's shorter coverage let the professions answer keep one more
+    # trainer rank than with the required addons alone).
+    reserve = _size({**notes, "coverage": ""}) + COVERAGE_CHARS if "coverage" in notes else _size(notes)
     body = fit({k: v for k, v in out.items() if k not in notes and k not in FOOTNOTE_KEYS},
-               cap - _size(notes), inner_first=inner_first)
+               cap - reserve, inner_first=inner_first)
     if isinstance(body.get("trimmed"), dict):  # the answer's cap, not its body's share (that moves with coverage)
         body["trimmed"]["max_chars"] = cap
     keys = [*out, *(k for k in body if k not in out)]  # the answer's order, then what the cut added (paging)
