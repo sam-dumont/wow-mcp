@@ -6,7 +6,7 @@ into proposed statements in a PR that is never merged on its own.
     uv run --group kb python tools/kb/meta.py propose --items /tmp/items.json
     uv run python tools/kb/meta.py propose --items /tmp/items.json --dry-run   # the first prompt
 
-Sources (data/kb/watch.json `meta`), feeds and APIs only, never an HTML
+Sources (the KB's watch.json `meta`), feeds and APIs only, never an HTML
 listing:
 
 - `rss`: Wowhead's Forever news feed. An item counts when its <category>
@@ -42,11 +42,11 @@ source (the item), type, date, last_verified and caps its confidence
 (wowstats.analysis.verbatim: 12 words in a row, or over a fifth of its
 8-word phrases; the model gets one go at restating it, then it is dropped),
 and refuses what wowstats.analysis.kbschema refuses. The lane
-is data/kb/research/meta-<date>.json, folded into the KB's lanes by
+is the KB's research/meta-<date>.json, folded into the KB's lanes by
 tools/kb/lifecycle.py in the same run; `known` moves only past what the model
 read, so items a spent budget left unread come back next week.
 
-The same call keeps the meta's endgame section (data/kb/endgame.json,
+The same call keeps the meta's endgame section (the KB's endgame.json,
 wowstats.endgame): what endgame content Forever has opened, what is announced
 with its day. The model says which entry an item opens, announces or delays;
 code keeps a day only when the item states it, and lifecycle.py folds the
@@ -76,13 +76,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import refresh  # noqa: E402, I001 (both tools/kb, beside this file)
+import watch  # noqa: E402
 import web  # noqa: E402
 from wowstats import classmeta, endgame, kbrows  # noqa: E402
 from wowstats.analysis import kbfacts, kbschema, verbatim  # noqa: E402
+from wowstats.kb import api  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-KB = ROOT / "data" / "kb"
-STATE = KB / "watch.json"
 CLASSES = ("Druid", "Hunter", "Mage", "Paladin", "Priest", "Rogue", "Shaman", "Warlock", "Warrior")
 # The parts of a class's state of the meta (wowstats.classmeta, the
 # class-meta lane): a class statement may name the one it speaks to.
@@ -552,8 +552,8 @@ def collect(state: dict, fetch, today: str | None = None, *, staff_only: bool = 
     today = today or datetime.now(UTC).date().isoformat()
     meta = state["meta"]
     items, notes = [], []
-    allow = kbschema.load_allow(KB / "sources.json")
-    # A thread the watch follows (data/kb/watch.json `official`, staff threads included) is the official
+    allow = kbschema.load_allow()
+    # A thread the watch follows (the KB's watch.json `official`, staff threads included) is the official
     # pass's, read line by line (tools/kb/refresh.py, tools/kb/coverage.py): its posts aren't read twice.
     watched = {m.group(1) for p in state.get("official") or []
                for m in [re.search(r"/t/(?:[^/]+/)?(\d+)(?:\.json)?$", str(p.get("url") or ""))] if m}
@@ -600,10 +600,12 @@ def words(text: str) -> list[str]:
 def known_statements() -> list[dict]:
     """Every research statement and code rule, compact: what the model compares the items with."""
     out = []
-    for path in sorted((KB / "research").glob("*.json")):
-        for s in kbrows.statements(json.loads(path.read_text(encoding="utf-8"))):  # the groups
+    for name in api.names("research/"):
+        if not name.endswith(".json") or name.count("/") != 1:
+            continue
+        for s in kbrows.statements(api.document(name)):  # the groups
             out.append({"id": s["id"], "text": s["text"][:300], "source_url": s["source_url"]})
-    for name, r in json.loads((KB / "rules.json").read_text(encoding="utf-8"))["rules"].items():
+    for name, r in (api.document("rules.json") or {"rules": {}})["rules"].items():
         out.append({"id": f"rule:{name}", "text": str(r.get("statement") or "")[:300], "source_url": r["source_url"]})
     return out
 
@@ -833,7 +835,7 @@ def to_endgame(props: list[dict], batch: list[dict], allow: dict, day: str,
     by code: (records, refused). An `opens` day the item doesn't state is
     dropped (the entry says "announced, no date"); a key the section doesn't
     hold is a new entry only for a raid, a dungeon or an event, named by the
-    item. tools/kb/lifecycle.py folds them into data/kb/endgame.json."""
+    item. tools/kb/lifecycle.py folds them into the KB's endgame.json."""
     known = section if section is not None else endgame.section()
     kept, refused = [], []
     for p in props:
@@ -897,7 +899,7 @@ def known_text(sid: str) -> str:
 def run(items: list[dict], client, cap: float, day: str | None = None) -> dict:
     """The model pass over the collected items; no item, no call."""
     day = day or datetime.now(UTC).date().isoformat()
-    allow = kbschema.load_allow(KB / "sources.json")
+    allow = kbschema.load_allow()
     kbschema.add_staff_posts(allow, [it["url"] for it in items if it.get("author") == BLUE_AUTHOR])
     known = known_statements()
     known_src = {k["id"]: k["source_url"] for k in known}
@@ -953,7 +955,7 @@ def run(items: list[dict], client, cap: float, day: str | None = None) -> dict:
            "digest": {"week": day, "from": min([i["date"] for i in read if i.get("date")] or [day]),
                       "items": digest},
            # The meta's endgame section's changes this week: folded into
-           # data/kb/endgame.json (wowstats.endgame), which the gear reads.
+           # the KB's endgame.json (wowstats.endgame), which the gear reads.
            "endgame": ends}
     return {"doc": doc, "spent_usd": round(meter.spent, 4), "read": read, "skipped": skipped,
             "refused": len(refused), "meter": meter}
@@ -986,7 +988,7 @@ def summary(out: dict, notes: list[str], cap: float) -> str:
             f"{len(doc['contradictions'])} contradictions with existing ones, {out['refused']} refused (listed as "
             "open questions in the file).\n\nEvery statement cites its item and is summarised, never copied; check "
             "each against its source before merging. Statements with a `class` are about that class. "
-            "`data/kb/watch.json` records what was read, so next week starts after it.\n\n"
+            "the KB's `watch.json` records what was read, so next week starts after it.\n\n"
             f"## Read ({len(out['read'])})\n{rows or '- nothing'}\n"
             + ("\n## Not read\n" + "\n".join(f"- {s}" for s in out["skipped"] + notes) + "\n"
                if out["skipped"] or notes else ""))
@@ -996,15 +998,14 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("step", choices=["collect", "propose"])
     ap.add_argument("--items", required=True, help="the collected items (third-party text: a temp path)")
-    ap.add_argument("--state", default=str(STATE))
-    ap.add_argument("--out", default=str(KB / "research"))
+    ap.add_argument("--state", help="a watch.json file instead of the KB's")
     ap.add_argument("--summary", help="propose: write the PR body here")
     ap.add_argument("--staff-only", action="store_true", help="collect official staff posts only")
     ap.add_argument("--dry-run", action="store_true", help="propose: print the first prompt, call no model")
     a = ap.parse_args(argv)
     gh_out = os.environ.get("GITHUB_OUTPUT")
     if a.step == "collect":
-        got = collect(json.loads(Path(a.state).read_text(encoding="utf-8")), web.Fetcher(), staff_only=a.staff_only)
+        got = collect(watch.load_state(a.state), web.Fetcher(), staff_only=a.staff_only)
         Path(a.items).write_text(json.dumps(got, ensure_ascii=False), encoding="utf-8")
         by: dict[str, int] = {}
         for it in got["items"]:
@@ -1029,7 +1030,7 @@ def main(argv: list[str] | None = None) -> int:
     out = run(got["items"], anthropic.Anthropic(), cap, got.get("day"))
     staff = [it["url"] for it in got["items"] if it.get("author") == BLUE_AUTHOR]
     if staff:
-        kbschema.save_staff_posts(KB / "sources.json", staff)
+        kbschema.save_staff_posts(staff)
     refresh.step_summary(out["meter"], "News, blue posts and guides, model pass (tools/kb/meta.py)")
     doc = out["doc"]
     print(json.dumps({"statements": len(doc["statements"]), "digest": len(doc["digest"]["items"]),
@@ -1038,12 +1039,11 @@ def main(argv: list[str] | None = None) -> int:
                       "refused": out["refused"], "read": len(out["read"]), "spent_usd": out["spent_usd"],
                       "skipped": out["skipped"]}))
     if doc["statements"] or doc["digest"]["items"] or doc["endgame"]:
-        path = Path(a.out) / f"{doc['lane']}.json"
-        path.write_text(json.dumps(doc, indent=1, ) + "\n", encoding="utf-8")
-        print(f"wrote {path}")
-    state_path = Path(a.state)
-    state = advance(json.loads(state_path.read_text(encoding="utf-8")), out["read"], got.get("baseline") or {})
-    state_path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+        name = f"research/{doc['lane']}.json"
+        api.put_document(name, doc)
+        print(f"wrote {name}")
+    state = advance(watch.load_state(a.state), out["read"], got.get("baseline") or {})
+    watch.save_state(state, a.state)
     if a.summary:
         Path(a.summary).write_text(summary(out, got.get("notes") or [], cap), encoding="utf-8")
     if gh_out:

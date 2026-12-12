@@ -7,7 +7,6 @@ in test_the_shipped_lane_*."""
 
 from __future__ import annotations
 
-import json
 from datetime import date
 from pathlib import Path
 
@@ -17,9 +16,10 @@ from wowstats import classguide as cg
 from wowstats import classmeta as cm
 from wowstats import redact
 from wowstats.analysis import kbschema
+from wowstats.kb import api
 
 DATA = Path(__file__).resolve().parent.parent / "data"
-ALLOW = kbschema.load_allow(DATA / "kb" / "sources.json")
+ALLOW = kbschema.load_allow()
 TODAY = date(2026, 11, 20)
 SRC = {"source_url": "https://www.method.gg/wow-forever/x", "source_type": "guide", "confidence": "medium",
        "scope": "forever", "last_verified": "2026-11-20"}
@@ -285,14 +285,14 @@ def test_answer_without_a_class_in_the_kb(monkeypatch):
 
 # ---------------------------------------------------------------- the shipped lane
 
-LANE_FILE = DATA / "kb" / "research" / "class-meta.json"
+SHIPPED_LANE = "research/class-meta.json"
 
 
 def shipped() -> dict:
     """The lane as the guides read it: its statements the groups of its rows (wowstats.kbrows)."""
     from wowstats import kbrows
 
-    return kbrows.with_statements(json.loads(LANE_FILE.read_text(encoding="utf-8")))
+    return kbrows.with_statements(api.document(SHIPPED_LANE))
 
 
 def test_the_shipped_lane_is_sourced():

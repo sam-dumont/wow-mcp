@@ -1,14 +1,14 @@
 """The refresh lands what passes and holds back what fails (2026-12-10, #757/#758): a KB row whose subject an
-upstream release dropped is held in data/kb/quarantine.json (tools/kb/quarantine.py), a ForeverDB field the
+upstream release dropped is held in the KB's quarantine.json (tools/kb/quarantine.py), a ForeverDB field the
 readers only fall back on may go, an unknown format keeps the previous data of that kind alone
 (tools/kb/gates.py kind_run), and the bot stops only for a person's decision."""
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import json
 import re
-import shutil
 import sys
 from pathlib import Path
 
@@ -21,8 +21,10 @@ import gates  # noqa: E402
 import quarantine  # noqa: E402
 import watch  # noqa: E402
 
+from tests import kbtest  # noqa: E402
 from wowstats import kbrows  # noqa: E402
 from wowstats.analysis import kbschema  # noqa: E402
+from wowstats.kb import api  # noqa: E402
 
 # What forever-db 2026.12.1 removed (its corrections/quests.json: `remove`), and the rows #758 named.
 GONE = {"quest:7848", "quest:9008", "quest:8999", "quest:8905"}
@@ -44,92 +46,91 @@ def back(monkeypatch, gone: set[str]) -> None:
     monkeypatch.setattr(kbrows, "subject_info", lambda s: {"kind": "quest", "name": s} if str(s) in gone else real(s))
 
 
-# The rows the refresh held on 2026-12-10, as they were (data/kb/quarantine.json then). Since #797's fix
+# The rows the refresh held on 2026-12-10, as they were (the KB's quarantine.json then). Since #797's fix
 # the shipped quarantine is empty: the Valthalak rows were rewritten on Forever's own quests and the four
 # on Attunement to the Core dropped, so the replay uses this copy.
 HELD_758 = ROOT / "tests" / "data" / "kb-quarantine-758.json"
 
 
-def kb_copy(tmp_path: Path) -> Path:
-    """data/kb as it was before anything was held: the shipped lanes with #758's held rows put back as they
-    were (a rewritten row of the same id leaves the lane first)."""
-    kb = tmp_path / "kb"
-    shutil.copytree(ROOT / "data" / "kb" / "research", kb / "research")
-    for n in ("research-history.json", "balance.json", "balance-history.json", "sources.json"):
-        shutil.copy(ROOT / "data" / "kb" / n, kb / n)
-    for e in quarantine.load(ROOT / "data" / "kb")["rows"] + json.loads(
-            HELD_758.read_text())["rows"]:
-        p = kb / e["file"]
-        doc = json.loads(p.read_text())
+@contextlib.contextmanager
+def kb_copy(tmp_path: Path):
+    """The KB as it was before anything was held, in use for the block: the shipped lanes with #758's held rows
+    put back as they were (a rewritten row of the same id leaves the lane first), and no quarantine document."""
+    docs: dict = {"quarantine.json": None}
+    for e in quarantine.load()["rows"] + json.loads(HELD_758.read_text())["rows"]:
+        doc = docs.get(e["file"]) or copy.deepcopy(api.document(e["file"]))
         doc[e["key"]] = [r for r in doc.get(e["key"]) or [] if r.get("id") != e["id"]] + [e["row"]]
         if e.get("group") and isinstance(doc.get("groups"), dict):
             doc["groups"].setdefault(e["row"].get("statement"), e["group"])
-        p.write_text(quarantine.dumps(doc))
-    return kb
+        docs[e["file"]] = doc
+    with kbtest.over_real(tmp_path, docs):
+        yield
+
+
+def lanes() -> dict:
+    return {n: api.document(n) for n in api.names("research/") if n.count("/") == 1 and n.endswith(".json")}
 
 
 def test_the_quests_forever_db_dropped_hold_their_rows_and_the_lanes_pass(tmp_path, monkeypatch):
     """#758 replayed on main's KB: the seven rows on Attunement to the Core and the Classic copies of Lord
     Valthalak's chain move out whole; every lane passes its schema again; nothing else moves."""
-    kb = kb_copy(tmp_path)
-    before = {p.name: json.loads(p.read_text()) for p in (kb / "research").glob("*.json")}
-    without(monkeypatch, GONE)
-    got = quarantine.run(kb, today="2026-12-10")
-    assert {e["id"] for e in got["held"]} >= NAMED and got["restored"] == []
-    allow = kbschema.load_allow(ROOT / "data" / "kb" / "sources.json")
-    for p in (kb / "research").glob("*.json"):
-        assert kbschema.check_file(json.loads(p.read_text()), allow) == [], p.name
-    held = json.loads((kb / "quarantine.json").read_text())["rows"]
-    assert {e["id"] for e in held} >= NAMED and all(e["since"] == "2026-12-10" and e["group"] for e in held)
-    # Moved whole: the lane's rows minus the held ones, the held ones byte for byte.
-    for e in held:
-        lane = before[Path(e["file"]).name]
-        assert e["row"] in lane[e["key"]]
-    left = sum(len(json.loads(p.read_text()).get(k) or []) for p in (kb / "research").glob("*.json")
-               for k in ("facts", "notes"))
-    assert left == sum(len(d.get(k) or []) for d in before.values() for k in ("facts", "notes")) - len(
-        [e for e in held if e["file"].startswith("research/") and e["file"] != "research/research-history.json"])
-    # A second run on the same data moves nothing.
-    again = quarantine.run(kb, today="2026-12-11")
-    assert again["held"] == [] and len(again["kept"]) == len(held)
-    assert {e["since"] for e in json.loads((kb / "quarantine.json").read_text())["rows"]} == {"2026-12-10"}
+    with kb_copy(tmp_path):
+        before = lanes()
+        without(monkeypatch, GONE)
+        got = quarantine.run(today="2026-12-10")
+        assert {e["id"] for e in got["held"]} >= NAMED and got["restored"] == []
+        allow = kbschema.load_allow()
+        after = lanes()
+        for name, doc in after.items():
+            assert kbschema.check_file(doc, allow) == [], name
+        held = api.document("quarantine.json")["rows"]
+        assert {e["id"] for e in held} >= NAMED and all(e["since"] == "2026-12-10" and e["group"] for e in held)
+        # Moved whole: the lane's rows minus the held ones, the held ones byte for byte.
+        for e in held:
+            assert e["row"] in before[e["file"]][e["key"]]
+        left = sum(len(d.get(k) or []) for d in after.values() for k in ("facts", "notes"))
+        assert left == sum(len(d.get(k) or []) for d in before.values() for k in ("facts", "notes")) - len(
+            [e for e in held if e["file"].startswith("research/") and e["file"] != "research/research-history.json"])
+        # A second run on the same data moves nothing.
+        again = quarantine.run(today="2026-12-11")
+        assert again["held"] == [] and len(again["kept"]) == len(held)
+        assert {e["since"] for e in api.document("quarantine.json")["rows"]} == {"2026-12-10"}
 
 
 def test_a_held_row_goes_back_when_its_subject_resolves_again(tmp_path, monkeypatch):
-    kb = kb_copy(tmp_path)
-    lane = kb / "research" / "raids-endgame.json"
-    was = lane.read_text()
-    without(monkeypatch, GONE)
-    held = quarantine.run(kb)["held"]
-    back(monkeypatch, GONE)
-    got = quarantine.run(kb)
-    assert {e["id"] for e in got["restored"]} == NAMED
-    assert {e["id"] for e in json.loads((kb / "quarantine.json").read_text())["rows"]} == {
-        e["id"] for e in held if e["id"] not in NAMED}
-    doc, old = json.loads(lane.read_text()), json.loads(was)
+    with kb_copy(tmp_path):
+        old = api.document("research/raids-endgame.json")
+        without(monkeypatch, GONE)
+        held = quarantine.run()["held"]
+        back(monkeypatch, GONE)
+        got = quarantine.run()
+        assert {e["id"] for e in got["restored"]} == NAMED
+        assert {e["id"] for e in api.document("quarantine.json")["rows"]} == {
+            e["id"] for e in held if e["id"] not in NAMED}
+        doc = api.document("research/raids-endgame.json")
     for k in ("facts", "notes"):
         assert sorted(json.dumps(r, sort_keys=True) for r in doc[k]) == sorted(json.dumps(r, sort_keys=True)
                                                                               for r in old[k])
 
 
-def files_of(kb: Path) -> dict:
-    out = {f"research/{p.name}": json.loads(p.read_text()) for p in (kb / "research").glob("*.json")}
-    if (kb / "quarantine.json").exists():
-        out["quarantine.json"] = json.loads((kb / "quarantine.json").read_text())
+def files_of() -> dict:
+    out = lanes()
+    if api.exists("quarantine.json"):
+        out["quarantine.json"] = api.document("quarantine.json")
     return out
 
 
 def test_the_gates_take_a_held_row_as_known_and_refuse_one_written_there(tmp_path, monkeypatch):
-    kb = kb_copy(tmp_path)
-    base = files_of(kb)
-    without(monkeypatch, GONE)
-    quarantine.run(kb)
-    head = files_of(kb)
+    with kb_copy(tmp_path):
+        base = files_of()
+        without(monkeypatch, GONE)
+        quarantine.run()
+        head = files_of()
     refused, n = gates.quarantine_gate(base, head)
     assert refused == [] and n >= len(NAMED)
     # A held row is its lane's on main: no new text for the licence or label gates.
     assert gates.licence_gate(base, head, {}) == ([], 0)
-    allow = kbschema.load_allow(ROOT / "data" / "kb" / "sources.json")
+    allow = kbschema.load_allow()
     assert gates.label_gate(base, head, allow, {}) == [] and gates.schema_gate(head, allow) == []
     # Written there, not moved: refused (it would go back to its lane unchecked).
     forged = copy.deepcopy(head)
@@ -159,19 +160,19 @@ def test_the_held_rows_keep_one_issue_that_closes_when_none_is_left(tmp_path, mo
         def close_issue(self, n, comment):
             self.issues[n]["open"] = False
 
-    kb = kb_copy(tmp_path)
     gh = GH()
     monkeypatch.delenv("KB_ISSUES_OUT", raising=False)
-    assert watch.quarantine_issue(gh, kb) == "none"
-    without(monkeypatch, GONE)
-    quarantine.run(kb)
-    assert watch.quarantine_issue(gh, kb) == "opened"
-    body = gh.issues[1]["body"]
-    assert all(i in body for i in NAMED) and "What a person decides" in body
-    back(monkeypatch, GONE)
-    if quarantine.run(kb)["kept"]:
-        pytest.skip("rows the shipped data still holds back")
-    assert watch.quarantine_issue(gh, kb) == "closed" and not gh.issues[1]["open"]
+    with kb_copy(tmp_path):
+        assert watch.quarantine_issue(gh) == "none"
+        without(monkeypatch, GONE)
+        quarantine.run()
+        assert watch.quarantine_issue(gh) == "opened"
+        body = gh.issues[1]["body"]
+        assert all(i in body for i in NAMED) and "What a person decides" in body
+        back(monkeypatch, GONE)
+        if quarantine.run()["kept"]:
+            pytest.skip("rows the shipped data still holds back")
+        assert watch.quarantine_issue(gh) == "closed" and not gh.issues[1]["open"]
 
 
 # ---------------------------------------------------------------- ForeverDB.net's format

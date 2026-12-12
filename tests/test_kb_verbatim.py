@@ -11,9 +11,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from wowstats.analysis import kbschema, verbatim
+from wowstats.kb import api
 
 ROOT = Path(__file__).resolve().parents[1]
-KB = ROOT / "data" / "kb"
 sys.path.insert(0, str(ROOT / "tools" / "kb"))
 _spec = importlib.util.spec_from_file_location("kb_refresh_v", ROOT / "tools" / "kb" / "refresh.py")
 refresh = importlib.util.module_from_spec(_spec)
@@ -68,17 +68,15 @@ def _texts(node, path="$"):
 
 def test_no_kb_text_quotes_more_than_fifteen_words():
     long = []
-    for f in sorted(KB.rglob("*")):
-        if f.suffix == ".json":
-            found = _texts(json.loads(f.read_text(encoding="utf-8")))
-        elif f.suffix == ".md":
-            found = [("$", f.read_text(encoding="utf-8"))]
-        else:
-            continue
+    names = api.names()
+    assert names, "no KB documents"
+    for name in names:
+        doc = api.document(name)
+        found = [("$", doc)] if isinstance(doc, str) else _texts(doc)
         for path, text in found:
             for q in verbatim.quoted_runs(text):
                 if len(verbatim.words(q)) > verbatim.QUOTE_MAX:
-                    long.append(f"{f.relative_to(ROOT)} {path}: {len(verbatim.words(q))} words quoted")
+                    long.append(f"{name} {path}: {len(verbatim.words(q))} words quoted")
     assert long == []
 
 
@@ -103,7 +101,7 @@ class Fetch:
 
 
 def test_the_refresh_pass_rewrites_a_copy_once_then_drops_it():
-    state = json.loads((KB / "watch.json").read_text(encoding="utf-8"))
+    state = api.document("watch.json")
     # Over 200 characters of text: a shorter body is an error page to the
     # watcher and the pass (web.official_version), never read.
     page = (f"<html><body><article><p>{SOURCE}</p><p>Hotfixes, November 19, 2026. More notes follow "
@@ -121,7 +119,7 @@ def test_the_refresh_pass_rewrites_a_copy_once_then_drops_it():
     out = refresh.run([state["official"][0]["key"]], client, Fetch(page), cap=3.0, day="2026-11-20")
     doc = out["doc"]
     assert [s["text"] for s in doc["statements"]] == ["A grey mob for the party's top level gives no XP to anyone."]
-    assert kbschema.check_file(doc, kbschema.load_allow(KB / "sources.json")) == []
+    assert kbschema.check_file(doc, kbschema.load_allow()) == []
     assert len(client.requests) == 2 and client.requests[1]["system"] == refresh.REWORD_SYSTEM
     # The dropped copy is an open question with its link and reason, never its words.
     [q] = doc["open_questions"]

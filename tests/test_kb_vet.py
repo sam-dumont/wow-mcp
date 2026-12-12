@@ -7,11 +7,12 @@ records, the PR opened red and sat there for hours."""
 from __future__ import annotations
 
 import importlib.util
-import json
-import shutil
 import sys
 from datetime import date
 from pathlib import Path
+
+from tests import kbtest
+from wowstats.kb import api
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools" / "kb"
@@ -41,10 +42,8 @@ def proposal(i: int, text: str, quote: str, **kw) -> dict:
 
 
 def test_a_record_the_gates_refuse_is_dropped_and_the_rest_folds(tmp_path):
-    kb = tmp_path / "kb"
-    shutil.copytree(ROOT / "data" / "kb", kb)
     sources = {PAGE: PAGE_TEXT}
-    shipped = json.loads((kb / "research" / "classes.json").read_text())
+    shipped = api.document("research/classes.json")
     shaman = [r for k in ("facts", "notes") for r in shipped[k] if r["statement"] == "classes:shaman:3"]
     assert shaman
     flat = proposal(1, "Since 10 Nov Stormstrike hits for all of the weapon's damage every eight seconds.",
@@ -53,22 +52,21 @@ def test_a_record_the_gates_refuse_is_dropped_and_the_rest_folds(tmp_path):
                     "Hunter pets no longer lose happiness while the hunter is dead.")
     doc = {"schema": 2, "lane": f"refresh-{DAY}", "rules": {}, "statements": [flat, good], "contradictions": [],
            "open_questions": []}
-    (kb / "research" / f"refresh-{DAY}.json").write_text(json.dumps(doc))
+    with kbtest.over_real(tmp_path, {f"research/refresh-{DAY}.json": doc}):
+        dropped = vet.vet(sources, date(2026, 11, 22))
 
-    dropped = vet.vet(kb, sources, date(2026, 11, 22))
-
-    assert [d["id"] for d in dropped] == [flat["id"]]
-    assert "class" in dropped[0]["why"]
-    kept = json.loads((kb / "research" / f"refresh-{DAY}.json").read_text())
-    assert [s["id"] for s in kept["statements"]] == [good["id"]]
-    # What the job then folds and gates: the guide's record untouched, the good one in.
-    before = gates.head_files(kb)
-    before.pop(f"research/refresh-{DAY}.json")
-    tree = lifecycle.load(kb)
-    lifecycle.run(tree, date(2026, 11, 22))
-    lifecycle.write(tree, kb)
-    after = gates.head_files(kb)
-    assert gates.record_problems(before, after, sources, gates.kbschema.load_allow(kb / "sources.json")) == []
+        assert [d["id"] for d in dropped] == [flat["id"]]
+        assert "class" in dropped[0]["why"]
+        kept = api.document(f"research/refresh-{DAY}.json")
+        assert [s["id"] for s in kept["statements"]] == [good["id"]]
+        # What the job then folds and gates: the guide's record untouched, the good one in.
+        before = gates.head_files()
+        before.pop(f"research/refresh-{DAY}.json")
+        tree = lifecycle.load()
+        lifecycle.run(tree, date(2026, 11, 22))
+        lifecycle.write(tree)
+        after = gates.head_files()
+    assert gates.record_problems(before, after, sources, gates.kbschema.load_allow()) == []
     lane = after["research/classes.json"]
     assert "classes:shaman:3" in lane["groups"] and all(r in lane["facts"] + lane["notes"] for r in shaman)
     assert any(good["id"] in (d.get("groups") or {}) for d in after.values())
@@ -82,6 +80,7 @@ def test_the_dropped_section_names_each_record_and_why(tmp_path):
 
 
 def test_no_model_pass_nothing_to_vet(tmp_path):
-    kb = tmp_path / "kb"
-    shutil.copytree(ROOT / "data" / "kb", kb)
-    assert vet.vet(kb, {}, date(2026, 11, 22)) == []
+    with kbtest.over_real(tmp_path, {}) as p:
+        before = p.read_bytes()
+        assert vet.vet({}, date(2026, 11, 22)) == []
+        assert p.read_bytes() == before

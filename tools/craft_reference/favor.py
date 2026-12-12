@@ -77,5 +77,7 @@ def export(addon: Path) -> dict:
 
 
 if __name__ == "__main__":
-    path = ROOT / "data/kb/professions/favor.json"
-    path.write_text(json.dumps(export(Path(sys.argv[1])), indent=2, ensure_ascii=False) + "\n")
+    sys.path.insert(0, str(ROOT))
+    from wowstats.kb import api
+
+    api.put_document("professions/favor.json", export(Path(sys.argv[1])))

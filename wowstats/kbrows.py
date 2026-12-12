@@ -368,7 +368,7 @@ def file_problems(doc: dict, allow: dict) -> list[str]:
     for r in rows:
         if r.get("valid_until"):
             out.append(f"fact {r.get('id')}: closed (valid_until) but still among the open rows; it belongs in "
-                       "data/kb/research-history.json")
+                       "research-history.json")
         k = key_of(r)
         if k in seen:
             out.append(f"fact {r.get('id')}: a second open row for {k[0]} {k[1]} (with {seen[k]}); a newer row "

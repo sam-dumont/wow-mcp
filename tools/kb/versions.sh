@@ -39,10 +39,19 @@ has() { case " $kinds " in *" $1 "*) return 0 ;; esac; return 1; }
 why() {  # why <jq filter> <reason>
   jq --arg w "$2" "$1" "$WHY" > "$WHY.new" && mv "$WHY.new" "$WHY"
 }
+# The KB lives in one SQLite file (wowstats/kb, not in git): what this run changed in it goes into the run's own
+# changes file, data/kb-changes/$KB_CHANGES_NAME.jsonl (the workflow names it), before each commit.
+checkpoint() { uvp -m wowstats.kb checkpoint >/dev/null; }
 # Commit what the tree holds now, when it holds anything: `commit <subject>`.
 commit() {
+  checkpoint || return 1
   git add -A
   git diff --cached --quiet || git commit -qm "$1"
+}
+# Back to the last commit: the tree, and the KB file made again from its pin and the committed changes.
+rollback() {
+  git reset -q --hard HEAD && git clean -qfd
+  uvp -m wowstats.kb materialize --force >/dev/null
 }
 # The checkout every export reads: Polestar at tools/polestar-tag, forever-db
 # at tools/forever-db-tag (tools/kb/checkout.py). --keep reuses the clone
@@ -62,7 +71,7 @@ exports() {  # exports <kind>...: the exports of tools/kb/rebuild.py that read t
 # hold runs right after the exports, before the test data and the golden characters are regenerated:
 # they read the KB as the commit will hold it.
 hold() { uvp tools/kb/quarantine.py; }
-lanegate() { uvp tools/kb/gates.py --base HEAD --kind "$1" --why "$WHY" >/dev/null; }  # lanegate <kind>
+lanegate() { checkpoint && uvp tools/kb/gates.py --base HEAD --kind "$1" --why "$WHY" >/dev/null; }  # lanegate <kind>
 # What the last exports said when they failed (a shrink guard's "tables lost rows", a format an exporter
 # refused), for the kind's issue: plain text, three lines at most.
 said() {
@@ -84,8 +93,8 @@ if [ "${1:-check}" = check ]; then
   # Each accept records what its step processed (a handoff), never a fresh read.
   if has addons && uvp tools/kb/bump.py addons --why "$WHY" --handoff "$tmp/kb-handoff-addons.json"; then
     uvp tools/kb/watch.py --accept addons --handoff "$tmp/kb-handoff-addons.json" || exit 1
-    git add -A && git commit -qm "$(jq -r '.message // "Addon releases: what the shipper reads is unchanged"' \
-      "$tmp/kb-handoff-addons.json")"
+    commit "$(jq -r '.message // "Addon releases: what the shipper reads is unchanged"' \
+      "$tmp/kb-handoff-addons.json")" || exit 1
   fi
   ok=0
   if has polestar && [ -n "$tag" ] && uvp tools/kb/bump.py polestar "$tag" --why "$WHY" --summary "$tmp/kb-licence.md"; then
@@ -109,12 +118,12 @@ checkout || exit 1
 # with it: the gates read POLESTAR_CHECKOUT, and a checkout left at a
 # refused tag failed them (2026-11-22), which would refuse every other kind.
 back() {
-  git reset -q --hard HEAD && git clean -qfd
+  rollback
   checkout
 }
 
 if [ "$ok" = 1 ]; then
-  was=$(jq -r .polestar.known data/kb/watch.json)
+  was=$(uvp -c 'from wowstats.kb import api; print(api.document("watch.json")["polestar"]["known"])')
   if checkout && exports polestar && hold; then
     if uvp tools/kb/bump.py regen --old "$was" --new "$tag" --why "$WHY" \
       && uvp tools/kb/watch.py --accept polestar --release "$tag" && lanegate polestar; then
@@ -152,7 +161,7 @@ if has client-build; then
     && uvp tools/kb/bump.py regen --as client-build --why "$WHY" && lanegate client-build; then
     commit "Client build: the exports that read the client tables rerun"
   else
-    git reset -q --hard HEAD && git clean -qfd
+    rollback
     # bump.py regen wrote its own reason; this one only when it didn't.
     why '."client-build" //= $w' "An export that reads the client tables failed against the new build (tools/kb/versions.sh)."
   fi
@@ -169,7 +178,7 @@ if has foreverdb; then
     && uvp tools/kb/watch.py --accept foreverdb --handoff "$tmp/kb-handoff-foreverdb.json" && lanegate foreverdb; then
     commit "ForeverDB.net data: item sources and stat weights"
   else
-    git reset -q --hard HEAD && git clean -qfd
+    rollback
     : > "$tmp/kb-foreverdb.md"
     why '.foreverdb //= $w' "The ForeverDB export failed on the new data (tools/kb/versions.sh)."
   fi
@@ -187,22 +196,32 @@ if exports; then
       && uvp tools/kb/bump.py golden --as rebuild --why "$WHY" && lanegate rebuild; then
       commit "Data rebuild: $moved rebuilt from the pinned sources"
     else
-      git reset -q --hard HEAD && git clean -qfd
+      rollback
     fi
   fi
 else
-  git reset -q --hard HEAD && git clean -qfd
+  rollback
   why '.rebuild //= $w' "An export failed in the daily rebuild (tools/kb/rebuild.py, the run's \"Versions\" step log says which)."
 fi
 
 # A row held earlier whose subject resolves again on what landed goes back to its lane, and the PR says
 # what this run held or restored (the workflow's "Commit and describe" step adds it to the PR text).
-if hold && [ -n "$(git status --porcelain -- data/kb)" ]; then
+if hold && checkpoint && [ -n "$(git status --porcelain -- data/kb-changes)" ]; then
   if uvp tools/kb/bump.py golden --as rebuild --why "$WHY" && lanegate rebuild; then
     commit "KB rows: held back or restored as their subjects resolve (tools/kb/quarantine.py)"
   else
-    git reset -q --hard HEAD && git clean -qfd
+    rollback
   fi
+fi
+
+# kb_search's vectors follow the KB's text and the index's data files the exports above moved
+# (data/kb-reference.json.gz, data/craft-reference.json): tools/kb/embed.py stores them in the KB, a text
+# already embedded keeping its vector, so a day where nothing moved changes nothing.
+if uv run --frozen --extra embeddings python tools/kb/embed.py --model "$tmp/rebuild/kb-model"; then
+  commit "KB search vectors: the texts the KB and its data files hold now (tools/kb/embed.py)"
+else
+  rollback
+  why '.rebuild //= $w' "The KB's search vectors couldn't be made (tools/kb/embed.py, the run's \"Versions\" step log)."
 fi
 uvp tools/kb/quarantine.py --summary "$tmp/kb-quarantine.md" --base "$start" || : > "$tmp/kb-quarantine.md"
 

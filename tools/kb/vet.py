@@ -40,8 +40,8 @@ import lifecycle  # noqa: E402
 import web  # noqa: E402
 
 from wowstats.analysis import kbschema  # noqa: E402
+from wowstats.kb import api  # noqa: E402
 
-KB = gates.KB
 ROUNDS = 10  # a drop can only uncover a record that leans on it; never more rounds than that
 
 
@@ -58,34 +58,34 @@ def _drop(doc: dict, ids: set[str]) -> None:
             w["items"] = [it for it in w["items"] if not (isinstance(it, dict) and str(it.get("id")) in ids)]
 
 
-def _folded(kb_dir: Path, dated: dict[str, dict], today: date) -> dict[str, dict]:
-    """The KB files as the lifecycle's fold would leave them, from a copy."""
+def _folded(dated: dict[str, dict], today: date) -> dict[str, dict]:
+    """The KB documents as the lifecycle's fold would leave them, from a copy of the KB file."""
     with tempfile.TemporaryDirectory() as td:
-        tmp = Path(td) / "kb"
-        shutil.copytree(kb_dir, tmp)
-        for name, doc in dated.items():
-            (tmp / "research" / f"{name}.json").write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
-        tree = lifecycle.load(tmp)
-        lifecycle.run(tree, today)
-        lifecycle.write(tree, tmp)
-        return gates.head_files(tmp)
+        tmp = Path(td) / "folded.db"
+        shutil.copy(api.path(), tmp)
+        with api.use(tmp):
+            for name, doc in dated.items():
+                api.put_document(f"research/{name}.json", doc)
+            tree = lifecycle.load()
+            lifecycle.run(tree, today)
+            lifecycle.write(tree)
+            return gates.head_files()
 
 
-def vet(kb_dir: Path, sources: dict[str, str], today: date) -> list[dict]:
-    """Drop the pass's failing records from its dated files in `kb_dir`;
+def vet(sources: dict[str, str], today: date) -> list[dict]:
+    """Drop the pass's failing records from its dated documents in the KB;
     [{"id", "file", "why"}] of what went."""
-    research = kb_dir / "research"
-    dated = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted(research.glob("*.json"))
-             if lifecycle.DATED.match(p.stem)}
+    dated = {Path(n).stem: api.document(n) for n in api.names("research/")
+             if n.endswith(".json") and n.count("/") == 1 and lifecycle.DATED.match(Path(n).stem)}
     if not dated:
         return []
-    allow = kbschema.load_allow(kb_dir / "sources.json")
-    before = {k: v for k, v in gates.head_files(kb_dir).items() if Path(k).stem not in dated}
+    allow = kbschema.load_allow()
+    before = {k: v for k, v in gates.head_files().items() if Path(k).stem not in dated}
     dropped: list[dict] = []
     for _ in range(ROUNDS):
         ours = set().union(*(_ids(d) for d in dated.values()))
         bad: dict[str, tuple[str, str]] = {}
-        for name, rid, why in gates.record_problems(before, _folded(kb_dir, dated, today), sources, allow):
+        for name, rid, why in gates.record_problems(before, _folded(dated, today), sources, allow):
             # A fact row or note the fold made of a pass's statement: "<lane>:<statement id>:<n>".
             rid = rid if rid in ours else rid.partition(":")[2].rpartition(":")[0] or rid
             if rid in ours:
@@ -98,8 +98,8 @@ def vet(kb_dir: Path, sources: dict[str, str], today: date) -> list[dict]:
             _drop(doc, set(bad))
         dropped += [{"id": rid, "file": name, "why": why} for rid, (name, why) in bad.items()]
     for name, doc in dated.items():
-        (research / f"{name}.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n",
-                                                encoding="utf-8")
+        if api.document(f"research/{name}.json") != doc:
+            api.put_document(f"research/{name}.json", doc)
     return dropped
 
 
@@ -123,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--today", help="YYYY-MM-DD (default: today, UTC)")
     a = ap.parse_args(argv)
     today = date.fromisoformat(a.today) if a.today else datetime.now(UTC).date()
-    dropped = vet(KB, web.remembered(a.sources), today)
+    dropped = vet(web.remembered(a.sources), today)
     print(json.dumps({"dropped": dropped}, indent=1, ensure_ascii=False))
     if a.dropped and dropped:
         with open(a.dropped, "a", encoding="utf-8") as f:

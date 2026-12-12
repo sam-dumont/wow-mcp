@@ -16,13 +16,14 @@ import sys
 from pathlib import Path
 
 from wowstats import dataversions
+from wowstats.kb import api
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "kb"))
 import watch  # noqa: E402 - tools/kb/watch.py
 
 DATA = Path(__file__).resolve().parents[1] / "data"
-WATCHED = json.loads((DATA / "kb" / "watch.json").read_text(encoding="utf-8"))["client_build"]["known"]
+WATCHED = api.document("watch.json")["client_build"]["known"]
 
 # The daily exports' files -> where their client tables' builds are (a hotfix cache's as a bare number).
 DAILY = {

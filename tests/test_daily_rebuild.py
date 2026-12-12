@@ -25,9 +25,12 @@ import checkout  # noqa: E402
 import rebuild  # noqa: E402
 import watch  # noqa: E402
 
+from tests import kbtest  # noqa: E402
+from wowstats.kb import api  # noqa: E402
+
 
 def state() -> dict:
-    return json.loads(watch.STATE.read_text(encoding="utf-8"))
+    return watch.load_state()
 
 
 # ------------------------------------------------------------------ the one list
@@ -87,18 +90,40 @@ def test_the_lane_runs_the_list_not_its_own():
     assert "steps.watch.outputs.kinds != ''" not in step.split("run:")[0]
 
 
-def test_the_model_modes_rebuild_the_search_vectors_with_the_daily_exports_command():
-    # The run job (official, review, refresh, sweep) writes KB text that the daily export's inputs don't
-    # list: it rebuilds data/kb-embeddings.bin itself, before its commit, as rebuild.py does (2026-12-08:
-    # review PR #636 failed route-reference.yml's check without it).
+def test_the_model_modes_and_the_watch_store_the_search_vectors_before_their_commit():
+    # The run job (official, review, refresh, sweep) writes KB text, and the watch's exports move the data files
+    # the index reads: both store the KB's vectors (tools/kb/embed.py, into the KB) before the commit that writes
+    # the run's changes file (2026-12-08: review PR #636 failed route-reference.yml's check without them).
     yaml = pytest.importorskip("yaml")
     steps = yaml.safe_load((ROOT / ".github" / "workflows" / "kb-refresh.yaml").read_text())["jobs"]["run"]["steps"]
     names = [s.get("name") for s in steps]
     vectors = steps[names.index("The KB's search vectors")]
     assert names.index("The KB's search vectors") < names.index("Commit and describe")
-    export = next(e for e in rebuild.EXPORTS if e.name == "kb-embeddings")
     assert "tools/kb/embed.py" in vectors["run"] and "--extra embeddings" in vectors["run"]
-    assert export.cmd[export.cmd.index("python") + 1] == "tools/kb/embed.py"
+    commit = steps[names.index("Commit and describe")]["run"]
+    assert commit.index("python -m wowstats.kb checkpoint") < commit.index("git add -A")
+    lane = (ROOT / "tools" / "kb" / "versions.sh").read_text(encoding="utf-8")
+    assert "tools/kb/embed.py" in lane and lane.index("tools/kb/embed.py") > lane.rindex("tools/kb/rebuild.py run")
+    assert "kb-embeddings" not in {e.name for e in rebuild.EXPORTS}  # no file: the vectors live in the KB
+
+
+def test_every_commit_of_a_refresh_run_writes_its_changes_file_first():
+    """The KB isn't in git: what a run changed in it reaches its PR only as data/kb-changes/<run>.jsonl, written
+    by `python -m wowstats.kb checkpoint`. Every `git add -A` of the workflow and of versions.sh follows one."""
+    wf = (ROOT / ".github" / "workflows" / "kb-refresh.yaml").read_text(encoding="utf-8")
+    adds = [m.start() for m in re.finditer(r"git add -A", wf)]
+    assert adds
+    for at in adds:
+        step = wf[:at][wf[:at].rindex("- name:"):]
+        if "wowstats.kb compact" in step:  # the weekly export writes the pin and removes changes files itself
+            continue
+        assert "python -m wowstats.kb checkpoint" in step, step[:80]
+    assert wf.count("KB_CHANGES_NAME=") >= 2  # the build and the run job name their file
+    lane = (ROOT / "tools" / "kb" / "versions.sh").read_text(encoding="utf-8")
+    body = lane[lane.index("commit() {"):]
+    body = body[:body.index("\n}\n")]
+    assert body.index("checkpoint") < body.index("git add -A")
+    assert lane.count("git add -A") == 1  # every commit goes through commit()
 
 
 def test_the_docs_table_is_the_list():
@@ -303,10 +328,14 @@ def test_the_bump_moves_the_pin_and_the_credit(tmp_path, monkeypatch):
 
 def test_a_moved_forever_db_is_accepted_at_the_checked_tag(tmp_path):
     p = tmp_path / "watch.json"
-    p.write_text(watch.STATE.read_text(encoding="utf-8"))
+    p.write_text(json.dumps(state()))
     assert watch.main(["--state", str(p), "--accept", "forever-db", "--release", "data-v2026.11.2"]) == 0
     assert json.loads(p.read_text())["forever_db"]["known"] == "data-v2026.11.2"
     assert watch.main(["--state", str(p), "--accept", "forever-db", "--release", "v0.4.2.2"]) == 3
+    # Without --state: the KB's own watch.json.
+    with kbtest.over_real(tmp_path, {}):
+        assert watch.main(["--accept", "forever-db", "--release", "data-v2026.11.2"]) == 0
+        assert api.document("watch.json")["forever_db"]["known"] == "data-v2026.11.2"
 
 
 # ------------------------------------------------------------------ ForeverDB.net, daily
@@ -355,7 +384,7 @@ def test_the_server_says_what_its_data_was_built_from():
     assert v["checked_addons"] == checked
     assert {"Questie", "WoWSims Exporter"} <= set(checked)
     assert v["checked"] == state()["checked"]
-    learning = json.loads((ROOT / "data/kb/professions/learning.json").read_text())
+    learning = api.document("professions/learning.json")
     assert v["profession_file_versions"] == {name: row["version"] for name, row in learning["foreverdb"]["files"].items()}
     assert v["observations"]["profession_latest_capture_build"] == learning["eg_link"]["latest_build"]
     assert v["observations"]["gear_eg_link_commit"] == fref["reviewed_loot"]["eg_link_commit"]
@@ -367,7 +396,7 @@ def test_the_server_says_what_its_data_was_built_from():
     assert v.get("spell_hotfix_push") == (classes["client"].get("hotfix") or {}).get("push")
     assert v["foreverdb"]["weights_fetched"] == weights["fetched"]
     for name, group in (("news", "digests"), ("community", "weeks")):
-        digests = json.loads((ROOT / f"data/kb/{name}.json").read_text())[group]
+        digests = api.document(f"{name}.json")[group]
         assert v["kb_digest_week"][name] == max(row["week"] for row in digests)
     pub = redact.public("config", {"view": "public", "debug": True, "data_versions": v})
     assert pub["data_versions"] == v and "debug" not in pub
@@ -378,16 +407,15 @@ def test_data_status_reads_dates_from_the_bundle_without_a_character(tmp_path, m
     from wowstats import __version__, cli, dataversions
 
     monkeypatch.setattr(dataversions, "DATA_DIRS", (tmp_path,))
-    assert cli.main(["data-status"]) == 0
+    with kbtest.use(tmp_path, {}, name="empty.db"):
+        assert cli.main(["data-status"]) == 0
     assert json.loads(capsys.readouterr().out) == {"version": __version__, "data_versions": {}}
-    research = tmp_path / "kb/research"
-    research.mkdir(parents=True)
-    (research / "dungeons.json").write_text(json.dumps({"statements": [
-        {"last_verified": "2026-10-01"}, {}, {"last_verified": "2026-11-01"}]}))
-    first = dataversions.versions()["kb_statement_reviews"]
-    assert first == {"oldest": "2026-10-01", "newest": "2026-11-01"}
-    (research / "new.json").write_text('{"statements":[{"last_verified":"2026-11-26"}]}')
-    assert dataversions.versions()["kb_statement_reviews"]["newest"] == "2026-11-26"
+    with kbtest.use(tmp_path, {"research/dungeons.json": {"statements": [
+            {"last_verified": "2026-10-01"}, {}, {"last_verified": "2026-11-01"}]}}):
+        first = dataversions.versions()["kb_statement_reviews"]
+        assert first == {"oldest": "2026-10-01", "newest": "2026-11-01"}
+        api.put_document("research/new.json", {"statements": [{"last_verified": "2026-11-26"}]})
+        assert dataversions.versions()["kb_statement_reviews"]["newest"] == "2026-11-26"
 
 
 def test_the_release_note_names_forever_db_and_the_rebuild():
@@ -436,16 +464,16 @@ def test_client_tables_at_different_builds_are_said_not_left_to_spot(tmp_path):
     so. Mixed builds now come with a sentence naming the ones behind the watch."""
     from wowstats import dataversions
 
-    (tmp_path / "kb").mkdir()
-    (tmp_path / "kb" / "watch.json").write_text(json.dumps({"client_build": {"known": "1.60.1.200"}}))
     (tmp_path / "class-reference.json").write_text(json.dumps({"source": {"client": {"build": "1.60.1.200"}}}))
     (tmp_path / "game-items.json").write_text(json.dumps({"source": {"build": "1.60.1.100"}}))
-    v = dataversions.build(tmp_path)
+    with kbtest.use(tmp_path, {"watch.json": {"client_build": {"known": "1.60.1.200"}}}):
+        v = dataversions.build(tmp_path)
+        (tmp_path / "game-items.json").write_text(json.dumps({"source": {"build": "1.60.1.200"}}))
+        assert "client_build_mixed" not in dataversions.build(tmp_path)
     assert v["client_build"] == {"spells": "1.60.1.200", "items": "1.60.1.100"}
     assert v["client_build_mixed"] == ("client tables at different builds: spells 1.60.1.200, items 1.60.1.100; the "
                                        "watch took 1.60.1.200: items predate it, so their data may miss the changes "
                                        "since; held at their build until a person reruns them with a client at the "
                                        "watched one: items 1.60.1.100 (tools/game_items/export.py --dbcache "
                                        "<DBCache.bin>)")
-    (tmp_path / "game-items.json").write_text(json.dumps({"source": {"build": "1.60.1.200"}}))
-    assert "client_build_mixed" not in dataversions.build(tmp_path)
+

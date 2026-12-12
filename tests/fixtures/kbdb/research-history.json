@@ -1,0 +1,12 @@
+{
+  "about": "The research lanes' closed fact rows: a row a newer one closed by naming it in `supersedes` (valid_until: the day it was replaced). Read only by whats_new, never by a brief or an answer. `retired`: the statements the conversion to fact rows (2026-12-07) retired, each with why.",
+  "closed": true,
+  "facts": [
+    {"id":"game-rules:KB-03:03.8:3","subject":"raid:2159","attribute":"group_size","applies_to":{"classes":[],"specs":[],"levels":null,"modes":["pve"]},"valid_from":"2026-11-04","valid_until":"2026-12-11","old":null,"new":"40","unit":"players","effect":"Onyxia's Lair is a 40-player raid in Forever","quote":"Onyxia's Lair returns as a 40-player raid in Forever,","quote_from":"page","source_url":"https://www.method.gg/wow-forever/wow-forever-raids-a-look-at-barrow-deeps-hyjal-summit-and-onyxias-lair","source_type":"guide","confidence":"high","scope":"forever","last_verified":"2026-12-07","date":"2026-11-04","valid_from_basis":"source_date","statement":"game-rules:KB-03:03.8"},
+    {"id":"game-rules:KB-03:03.8:2","subject":"raid:announced:hyjal-summit","attribute":"group_size","applies_to":{"classes":[],"specs":[],"levels":null,"modes":["pve"]},"valid_from":"2026-11-04","valid_until":"2026-12-11","old":null,"new":"20","unit":"players","effect":"Hyjal Summit is a 20-player raid","quote":"Hyjal Summit is the 20-person raid of the two new raids.","quote_from":"page","source_url":"https://www.method.gg/wow-forever/wow-forever-raids-a-look-at-barrow-deeps-hyjal-summit-and-onyxias-lair","source_type":"guide","confidence":"high","scope":"forever","last_verified":"2026-12-07","date":"2026-11-04","valid_from_basis":"source_date","statement":"game-rules:KB-03:03.8"}
+  ],
+  "retired": [
+    {"lane":"class-meta","statement":"class-meta:warrior:arms:enchants:12","text":"The 40+ boot pick.","retired":"2026-12-07","why":"Wowhead was its only source; no allowed source found"},
+    {"lane":"class-meta","statement":"class-meta:warrior:arms:enchants:3","text":"New Forever two-hander Strength enchant, the 40+ pick.","retired":"2026-12-07","why":"Wowhead was its only source; no allowed source found"}
+  ]
+}

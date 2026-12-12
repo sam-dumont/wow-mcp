@@ -21,7 +21,7 @@ One open row per (subject, attribute, applies_to) (kbrows.key_of): the same valu
 (`also_from` names the other statement); another value on an open row's key is refused, listed in
 the PR body and kept as a note. A row closes only when the statement `supersedes` the group the
 open row came from: every fact of that group gets valid_until (the new statement's day) and moves
-to data/kb/research-history.json, its notes and group leave. Nothing else closes a row (the
+to the KB's research-history.json, its notes and group leave. Nothing else closes a row (the
 KB-as-facts pilot's inferred closing made 7 of its 10 errors).
 """
 from __future__ import annotations

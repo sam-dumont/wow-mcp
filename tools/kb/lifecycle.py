@@ -1,4 +1,4 @@
-"""The knowledge base's lifecycle: what keeps data/kb from growing week after week.
+"""The knowledge base's lifecycle: what keeps the KB from growing week after week.
 
     uv run python tools/kb/lifecycle.py --dry-run        # the report, nothing written
     uv run python tools/kb/lifecycle.py --no-fetch       # apply, without reading sources
@@ -15,17 +15,17 @@ PR. In order:
    states whose subject resolves; one open row per subject, attribute and
    applies_to); one with `supersedes` replaces the group it names, in that
    group's lane: the group's facts close (valid_until) into
-   data/kb/research-history.json, its notes leave; a
+   the KB's research-history.json, its notes leave; a
    contradiction goes to the lane of the statement it contradicts; the
-   week's digest to data/kb/news.json; its endgame section changes to
-   data/kb/endgame.json (fold_endgame); a balance change to data/kb/balance.json
+   week's digest to the KB's news.json; its endgame section changes to
+   the KB's endgame.json (fold_endgame); a balance change to the KB's balance.json
    as a dated fact row, and the row its statement's `supersedes` names
-   closes and moves to data/kb/balance-history.json (balancechange.promote:
+   closes and moves to the KB's balance-history.json (balancechange.promote:
    a row closes only that way, never by a guess); refused proposals only to the PR
    body. One current file per lane: git keeps the history, never a dated
    copy in data/.
 2. supersede: a fact row another names in `supersedes` (a row written by
-   hand) closes into data/kb/research-history.json. Nothing else closes a
+   hand) closes into the KB's research-history.json. Nothing else closes a
    row: never a guess from dates or names.
 3. expire: a group and its rows leave GRACE_DAYS after its `expires`. A known
    issue without one expires KNOWN_ISSUE_DAYS after its date (re-proposed if
@@ -44,7 +44,7 @@ PR. In order:
 7. re-verify: fact rows and notes not checked for STALE_DAYS, oldest first.
    Every source gone (404/410): retired. A fact whose quote is still the
    page's own words holds, no model call. A page whose text hash is the one the
-   model last confirmed a statement against (data/kb/watch.json
+   model last confirmed a statement against (the KB's watch.json
    `verified`) still holds it: last_verified moves to today with no model
    call (2026-11-22: a quiet week makes none). Otherwise the model reads the
    page (cost-capped, KB_LIFECYCLE_MAX_USD, default 1): holds, last_verified
@@ -54,7 +54,7 @@ PR. In order:
 8. compact: `sources` dropped when it only repeats source_url; one record
    per line.
 
-No size budget (#493): the byte caps of data/kb/budget.json were the
+No size budget (#493): the byte caps of the KB's budget.json were the
 sizes of one day plus a margin, set by earlier agent work, with no reader's
 limit behind them. What keeps the base small is the steps above: superseded
 and expired statements leave, folded passes merge into their lanes. The PR
@@ -84,10 +84,10 @@ import researchfacts  # noqa: E402
 import web  # noqa: E402
 from wowstats import kbrows, news  # noqa: E402
 from wowstats.analysis import kbschema  # noqa: E402
+from wowstats.kb import api  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-KB = ROOT / "data" / "kb"
-STATE = KB / "watch.json"  # the watchers' state; `verified` is the re-verification's
+STATE = "watch.json"  # the watchers' state; `verified` is the re-verification's
 LABEL = "kb-watch"
 DATED = re.compile(r"^(meta|refresh)-(\d{4}-\d{2}-\d{2})$")
 GRACE_DAYS = kbschema.GRACE_DAYS
@@ -141,21 +141,22 @@ VERIFY_SCHEMA = {
 # ------------------------------------------------------------------ reading and writing
 
 
-def load(kb_dir: Path = KB) -> dict:
+def load() -> dict:
     """The tree as {"lanes": {name: doc}, "dated": {name: doc}, "news": doc,
-    "history": doc, "community": doc or None}."""
+    "history": doc, "community": doc or None}, from the KB (wowstats.kb.api)."""
     lanes, dated = {}, {}
-    for p in sorted((kb_dir / "research").glob("*.json")):
-        d = json.loads(p.read_text(encoding="utf-8"))
-        (dated if DATED.match(p.stem) else lanes)[p.stem] = d
+    for name in api.names("research/"):
+        stem = Path(name).stem
+        if name.endswith(".json") and name.count("/") == 1:
+            (dated if DATED.match(stem) else lanes)[stem] = api.document(name)
     return {"lanes": lanes, "dated": dated,
-            "news": _read(kb_dir / "news.json") or {"about": NEWS_ABOUT, "digests": []},
-            "history": _read(kb_dir / "digest-history.json") or {"about": HISTORY_ABOUT, "weeks": []},
-            "community": _read(kb_dir / "community.json"),
-            "endgame": _read(kb_dir / "endgame.json"),
-            "balance": _read(kb_dir / "balance.json"),
-            "balance_history": _read(kb_dir / "balance-history.json"),
-            "research_history": _read(kb_dir / "research-history.json")}
+            "news": _read("news.json") or {"about": NEWS_ABOUT, "digests": []},
+            "history": _read("digest-history.json") or {"about": HISTORY_ABOUT, "weeks": []},
+            "community": _read("community.json"),
+            "endgame": _read("endgame.json"),
+            "balance": _read("balance.json"),
+            "balance_history": _read("balance-history.json"),
+            "research_history": _read("research-history.json")}
 
 
 NEWS_ABOUT = ("The weekly pass's news digests (tools/kb/meta.py, read by wowstats.news), newest first: the "
@@ -170,15 +171,13 @@ BALANCE_HISTORY_ABOUT = ("Balance changes no longer in force: each row a newer o
 RESEARCH_HISTORY_ABOUT = ("The research lanes' closed fact rows: a row a newer one closed by naming it in "
                           "`supersedes` (valid_until: the day it was replaced). Read only by whats_new, never by a "
                           "brief or an answer.")
-HISTORY_ABOUT = ("One line per week that left data/kb/news.json, newest first, 52 at most: the titles of its "
+HISTORY_ABOUT = ("One line per week that left the KB's news.json, newest first, 52 at most: the titles of its "
                  "lasting items (tools/kb/lifecycle.py). Git keeps the full digests.")
 
 
-def _read(p: Path) -> dict | None:
-    try:
-        return json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
+def _read(name: str) -> dict | None:
+    doc = api.document(name)
+    return doc if isinstance(doc, dict) else None
 
 
 def _record(v) -> bool:
@@ -208,37 +207,35 @@ def dumps(v, ind: int = 0) -> str:
                                for k, x in v.items()) + "\n" + " " * ind + "}")
 
 
-def write(tree: dict, kb_dir: Path = KB) -> list[str]:
-    """Write every lane, news.json and digest-history.json; remove the
-    folded dated files. The paths written or removed."""
+def write(tree: dict) -> list[str]:
+    """Write every lane, news.json and digest-history.json to the KB; remove the
+    folded dated documents. The documents written or removed."""
     out = []
 
-    def put(p: Path, doc: dict) -> None:
-        text = dumps(doc) + "\n"
-        if not p.exists() or p.read_text(encoding="utf-8") != text:
-            p.write_text(text, encoding="utf-8")
-            out.append(str(p.relative_to(kb_dir)))
+    def put(name: str, doc: dict) -> None:
+        if api.document(name) != doc:
+            api.put_document(name, doc)
+            out.append(name)
 
     for name, doc in tree["lanes"].items():
-        put(kb_dir / "research" / f"{name}.json", doc)
+        put(f"research/{name}.json", doc)
     for name in tree.get("folded") or []:
-        p = kb_dir / "research" / f"{name}.json"
-        if p.exists():
-            p.unlink()
-            out.append(f"{p.relative_to(kb_dir)} (folded)")
-    put(kb_dir / "news.json", tree["news"])
+        if api.exists(f"research/{name}.json"):
+            api.delete_document(f"research/{name}.json")
+            out.append(f"research/{name}.json (folded)")
+    put("news.json", tree["news"])
     if tree["history"].get("weeks"):
-        put(kb_dir / "digest-history.json", tree["history"])
+        put("digest-history.json", tree["history"])
     if tree.get("community") is not None:
-        put(kb_dir / "community.json", tree["community"])
+        put("community.json", tree["community"])
     if tree.get("endgame") is not None:
-        put(kb_dir / "endgame.json", tree["endgame"])
+        put("endgame.json", tree["endgame"])
     if tree.get("balance") is not None:
-        put(kb_dir / "balance.json", tree["balance"])
+        put("balance.json", tree["balance"])
     if tree.get("balance_history") is not None:
-        put(kb_dir / "balance-history.json", tree["balance_history"])
+        put("balance-history.json", tree["balance_history"])
     if tree.get("research_history") is not None:
-        put(kb_dir / "research-history.json", tree["research_history"])
+        put("research-history.json", tree["research_history"])
     return out
 
 
@@ -334,7 +331,7 @@ def fold(tree: dict, day: str, report: dict) -> None:
                 mechanics.promote(_lane_doc(tree, CATCH_ALL, day)["rules"], s)
                 s.pop("mechanic")
             if s.get("balance"):
-                # A balance change becomes a rule in force (data/kb/balance.json, wowstats.balance).
+                # A balance change becomes a rule in force (the KB's balance.json, wowstats.balance).
                 if tree.get("balance") is None:
                     tree["balance"] = {"about": BALANCE_ABOUT, "schema": 2, "records": []}
                 if tree.get("balance_history") is None:
@@ -379,7 +376,7 @@ ENDGAME_FIELDS = ("id", "status", "opens", "statement", "source_url", "source_ty
 
 
 def fold_endgame(tree: dict, changes: list[dict], day: str, report: dict) -> None:
-    """The meta pass's endgame section changes into data/kb/endgame.json
+    """The meta pass's endgame section changes into the KB's endgame.json
     (wowstats.endgame): an entry takes a change whose source is as new as
     its own or newer; a new raid, dungeon or event gets an entry matched by
     its name (`places`). `match` is never the model's to change."""
@@ -636,9 +633,13 @@ def compact(tree: dict) -> None:
 # ------------------------------------------------------------------ sizes (the PR body's table)
 
 
-def sizes(kb_dir: Path = KB) -> dict[str, int]:
-    return {str(p.relative_to(kb_dir)): p.stat().st_size for p in sorted(kb_dir.rglob("*"))
-            if p.is_file() and p.suffix in (".json", ".md")}
+def sizes() -> dict[str, int]:
+    """{document: its size as the readable export writes it (one record per line)}."""
+    out = {}
+    for name in api.names():
+        doc = api.document(name)
+        out[name] = len((doc if isinstance(doc, str) else dumps(doc) + "\n").encode("utf-8"))
+    return out
 
 
 # ------------------------------------------------------------------ the run
@@ -675,15 +676,15 @@ def summary(report: dict, before: dict[str, int], after: dict[str, int]) -> str:
     if rows:
         parts.append("| File | Before | After |\n|---|---:|---:|\n" + "\n".join(rows))
     for key, what in (("folded", "Folded into their lanes"),
-                      ("endgame", "Endgame section changes (data/kb/endgame.json: the gear advice counts what it "
+                      ("endgame", "Endgame section changes (endgame.json: the gear advice counts what it "
                                   "opens)"),
-                      ("balance", "Balance changes now in force (data/kb/balance.json: every advice answer "
+                      ("balance", "Balance changes now in force (balance.json: every advice answer "
                                   "carries the ones for its character)"),
                       ("balance_closed", "Balance changes no longer in force (closed by a newer row's "
-                                         "`supersedes`, moved to data/kb/balance-history.json)"),
+                                         "`supersedes`, moved to balance-history.json)"),
                       ("research_facts", "Research fact rows added (wowstats.kbrows)"),
                       ("research_closed", "Research fact rows closed (a `supersedes`, moved to "
-                                          "data/kb/research-history.json)"),
+                                          "research-history.json)"),
                       ("superseded", "Superseded"),
                       ("expired", "Expired"),
                       ("resolved_contradictions", "Contradictions with nothing left to contradict"),
@@ -718,14 +719,14 @@ def main(argv: list[str] | None = None) -> int:
         import refresh
 
         client, meter = anthropic.Anthropic(), refresh.Meter(float(os.environ.get("KB_LIFECYCLE_MAX_USD") or 1))
-    state = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
+    state = api.document(STATE) or {}
     memo = json.loads(json.dumps(state.get("verified") or {}))
     report = run(tree, today, None if a.no_fetch else web.Fetcher(), client, meter, memo)
     written = [] if a.dry_run else write(tree)
     if written:
         # The coverage file follows what this run closed or removed (coverage.follow), in the same run.
         cov = coverage.load()
-        moved = coverage.follow(cov, dict(report["alias"]), coverage.kb_ids(KB), coverage.kb_groups(KB),
+        moved = coverage.follow(cov, dict(report["alias"]), coverage.kb_ids(), coverage.kb_groups(),
                                 today.isoformat())
         if moved:
             coverage.save(cov)
@@ -733,7 +734,7 @@ def main(argv: list[str] | None = None) -> int:
             print("\n".join(moved), file=sys.stderr)
     if state and not a.dry_run and not a.no_fetch and memo != (state.get("verified") or {}):
         state["verified"] = dict(sorted(memo.items()))
-        STATE.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+        api.put_document(STATE, state)
         written.append("watch.json (verified)")
     if meter is not None:
         refresh.step_summary(meter, "Re-verification (tools/kb/lifecycle.py)")

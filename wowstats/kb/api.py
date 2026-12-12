@@ -318,11 +318,12 @@ def vector_keys() -> set[str]:
 
 def put_vectors(vecs: dict, keep_only: bool = False) -> None:
     """{text key: vector (floats)} stored as float16; keep_only drops the vectors of texts no longer in vecs."""
-    import numpy as np
+    import struct
 
     c = writable()
     with _LOCK:
-        store.put_vectors(c, {k: np.asarray(v, dtype="<f2").tobytes() for k, v in vecs.items()}, keep_only)
+        store.put_vectors(c, {k: struct.pack(f"<{len(v)}e", *(float(x) for x in v)) for k, v in vecs.items()},
+                          keep_only)
         c.execute("DELETE FROM meta WHERE key = 'content'")
         c.commit()
     _changed()

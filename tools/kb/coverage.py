@@ -13,14 +13,14 @@ gates read.
 Each post line must end in one of:
 
 - a KB record whose quote is in the line: a fact row, a note, a balance change, a rule (any record of
-  data/kb with a `quote` of 4 words or more, wherever it came from: a line an earlier post already gave is
+  the KB with a `quote` of 4 words or more, wherever it came from: a line an earlier post already gave is
   known);
-- a KB record named for it in data/kb/coverage.json (`mapped`: the line's words and the record's id), when the
+- a KB record named for it in the KB's coverage.json (`mapped`: the line's words and the record's id), when the
   record states the line in other words (one row for two lines of the post, a rule written before);
-- a refusal with its reason, kept in data/kb/coverage.json under the post's URL (the model's `skipped`, or a
+- a refusal with its reason, kept in the KB's coverage.json under the post's URL (the model's `skipped`, or a
   proposal the code refused, with why).
 
-refresh.py writes each post's refusals and mappings into data/kb/coverage.json (short quotes only, never the
+refresh.py writes each post's refusals and mappings into the KB's coverage.json (short quotes only, never the
 post's text: the KB's 15-word rule) and hands the post's lines, one per row, to the gates with the texts it read
 (web.remember); gates.py (coverage_gate) fails the run when a line of a post read in that run has none of the
 three, and lists every line with what covers it in the PR.
@@ -41,10 +41,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from wowstats.text import invisible  # noqa: E402 - stdlib only
+from wowstats.kb import api  # noqa: E402
+from wowstats.text import invisible  # noqa: E402
 
-KB = ROOT / "data" / "kb"
-FILE = KB / "coverage.json"
+FILE = "coverage.json"  # the KB document (wowstats.kb.api)
 STRUCTURAL = "## "  # in front of a line that is a heading or a list's intro (lines_of): no line to account for
 MAX_MD = 30_000  # characters of the PR body's table before it lists only what no row covers
 QUOTE_MIN_WORDS = 4  # a shorter quote ("increased by 50%") would cover lines it isn't about
@@ -110,16 +110,26 @@ def quotes_in(obj, out: dict[str, str] | None = None, at: str = "") -> dict[str,
     return out
 
 
-def kb_quotes(kb_dir: Path = KB) -> dict[str, str]:
+SKIP = ("coverage.json", "watch.json", "sweep.json", "sources.json")
+
+
+def _record_docs():
+    """(name, document) of the KB's research lanes and its top-level JSON documents, the bookkeeping ones left
+    out."""
+    for name in api.names():
+        top = "/" not in name
+        lane = name.startswith("research/") and name.count("/") == 1
+        if name.endswith(".json") and (top or lane) and name not in SKIP:
+            doc = api.document(name)
+            if isinstance(doc, dict):
+                yield name, doc
+
+
+def kb_quotes() -> dict[str, str]:
     """Every quote of the KB's records (research lanes, balance, rules, news, endgame), by normalised text."""
     out: dict[str, str] = {}
-    for p in sorted([*(kb_dir / "research").glob("*.json"), *kb_dir.glob("*.json")]):
-        if p.name in ("coverage.json", "watch.json", "sweep.json", "sources.json"):
-            continue
-        try:
-            quotes_in(json.loads(p.read_text(encoding="utf-8")), out, p.stem)
-        except ValueError:
-            continue
+    for name, doc in _record_docs():
+        quotes_in(doc, out, Path(name).stem)
     return out
 
 
@@ -136,33 +146,28 @@ def ids_in(obj, out: set[str] | None = None) -> set[str]:
     return out
 
 
-def kb_ids(kb_dir: Path = KB) -> set[str]:
-    """Every record id of the KB, "rule:<name>" for data/kb/rules.json's rules, and a research lane's group ids
+def kb_ids() -> set[str]:
+    """Every record id of the KB, "rule:<name>" for the KB's rules.json's rules, and a research lane's group ids
     (a row's `statement`, the id the official pass shows the model: refresh.official_statements): what `mapped`
     may name. 8 Dec 2026 (#733): the model answered three lines `known` with a group id, which wasn't here, so
     post_coverage dropped them as neither mapping nor refusal and the gates refused the run."""
     out: set[str] = set()
-    for p in sorted([*(kb_dir / "research").glob("*.json"), *kb_dir.glob("*.json")]):
-        if p.name in ("coverage.json", "watch.json", "sweep.json", "sources.json"):
-            continue
-        try:
-            doc = json.loads(p.read_text(encoding="utf-8"))
-        except ValueError:
-            continue
+    for name, doc in _record_docs():
         ids_in(doc, out)
-        if p.parent.name == "research":
+        if name.startswith("research/"):
             out |= {str(r["statement"]) for key in ("notes", "facts") for r in doc.get(key) or []
                     if isinstance(r, dict) and r.get("statement")}
-        if p.name == "rules.json":
+        if name == "rules.json":
             out |= {f"rule:{k}" for k in doc.get("rules") or {}}
     return out
 
 
-def kb_groups(kb_dir: Path = KB) -> dict[str, list[str]]:
+def kb_groups() -> dict[str, list[str]]:
     """The research lanes' rows by the group (`statement`) they belong to: {group id: [row id]}."""
     out: dict[str, list[str]] = {}
-    for p in sorted((kb_dir / "research").glob("*.json")):
-        doc = json.loads(p.read_text(encoding="utf-8"))
+    for name, doc in _record_docs():
+        if not name.startswith("research/"):
+            continue
         for key in ("notes", "facts"):
             for r in doc.get(key) or []:
                 if isinstance(r, dict) and r.get("statement") and r.get("id"):
@@ -262,12 +267,12 @@ def post_url(key: str) -> str:
     return f"https://{host}/en/wow/t/{topic}/{n}"
 
 
-def load(path: Path = FILE) -> dict:
-    """The coverage file, its posts by post_key (an entry stored under a URL is read under its key; two for one
-    post merge, their refusals and mappings together)."""
-    try:
-        doc = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+def load(doc: dict | None = None) -> dict:
+    """The coverage document (the KB's, or `doc`), its posts by post_key (an entry stored under a URL is read under
+    its key; two for one post merge, their refusals and mappings together)."""
+    if doc is None:
+        doc = api.document(FILE)
+    if not isinstance(doc, dict):
         doc = {}
     posts: dict[str, dict] = {}
     for k, e in (doc.get("posts") or {}).items():
@@ -311,17 +316,17 @@ def record(doc: dict, url: str, day: str, lines: list[str], refused: list[dict],
     doc["posts"][post_key(url) or url] = entry
 
 
-def save(doc: dict, path: Path = FILE) -> None:
+def save(doc: dict) -> None:
     doc = {"about": ABOUT, "posts": dict(sorted(doc["posts"].items())),
            **({"pages": dict(sorted(doc["pages"].items()))} if doc.get("pages") else {})}
-    path.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    api.put_document(FILE, doc)
 
 
-def check(sources: dict[str, str], kb_dir: Path = KB) -> tuple[list[str], dict[str, list[dict]]]:
+def check(sources: dict[str, str]) -> tuple[list[str], dict[str, list[dict]]]:
     """The coverage of the posts the official pass read line by line in a run ({url: its text, one line per
-    row}) as data/kb/coverage.json and the KB hold them: (problems, {post URL: cover()}). One post read under
+    row}) as the KB's coverage.json and the KB hold them: (problems, {post URL: cover()}). One post read under
     two URLs is one post. A read post with no entry is a problem, as is each line nothing covers."""
-    doc, quotes, ids = load(kb_dir / "coverage.json"), kb_quotes(kb_dir), kb_ids(kb_dir)
+    doc, quotes, ids = load(), kb_quotes(), kb_ids()
     problems, table = [], {}
     read: dict[str, str] = {}
     for u, text in sources.items():
@@ -331,7 +336,7 @@ def check(sources: dict[str, str], kb_dir: Path = KB) -> tuple[list[str], dict[s
     for key in sorted(read):
         url, post = post_url(key), doc["posts"].get(key)
         if post is None:
-            problems.append(f"coverage: {url} was read but has no entry in data/kb/coverage.json")
+            problems.append(f"coverage: {url} was read but has no entry in the KB's coverage.json")
             continue
         for m in post.get("mapped") or []:
             if m.get("by") not in ids:

@@ -6,14 +6,14 @@ pages the watcher saw change. Its output goes through the refresh job's gates
     uv run python tools/kb/refresh.py --dry-run hotfixes     # the prompt, no model call
     uv run --group kb python tools/kb/refresh.py --handoff read.json hotfixes  # then watch.py --accept official
 
-For each changed page (a key of data/kb/watch.json's `official`), the page's
+For each changed page (a key of the KB's watch.json's `official`), the page's
 text and the KB statements that already cite an official source go to Claude
 as data, never instructions; the answer is a JSON list of statements, new or
 replacing one (`supersedes`). Code, not the model, sets every statement's
 source (the page itself), source_type, date and last_verified, caps its
-confidence at the domain's (data/kb/sources.json), and refuses what
+confidence at the domain's (the KB's sources.json), and refuses what
 wowstats.analysis.kbschema refuses. The result is written to
-data/kb/research/refresh-<date>.json, a lane like the imported ones; the
+the KB's research/refresh-<date>.json, a lane like the imported ones; the
 workflow opens the PR with it.
 
 A page counts as read only once every fetch it needs came back and the model
@@ -63,9 +63,9 @@ import researchfacts  # noqa: E402
 import web  # noqa: E402
 from wowstats import kbrows  # noqa: E402
 from wowstats.analysis import kbfacts, kbschema, verbatim  # noqa: E402
+from wowstats.kb import api  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-KB = ROOT / "data" / "kb"
 MODEL = "claude-opus-5-5"
 # $ per million tokens: input, output, cache read; a cache write is 1.25x
 # input for 5 minutes, 2x for an hour.
@@ -265,14 +265,16 @@ def step_summary(meter: Meter, title: str) -> None:
 def official_statements() -> list[dict]:
     """The statements and rules that cite an official domain, compact (id, text, source): what the model
     compares the page with."""
-    allow = kbschema.load_allow(KB / "sources.json")
+    allow = kbschema.load_allow()
     out = []
-    for path in sorted((KB / "research").glob("*.json")):
-        doc = json.loads(path.read_text(encoding="utf-8"))
+    for name in api.names("research/"):
+        if not name.endswith(".json") or name.count("/") != 1:
+            continue
+        doc = api.document(name)
         for s in kbrows.statements(doc):  # the groups, as the guides read them
             if any(kbschema.source_type(u, allow) == "official" for u in kbschema.urls(s)):
                 out.append({"id": s["id"], "text": s["text"][:400], "source_url": s["source_url"]})
-    rules = json.loads((KB / "rules.json").read_text(encoding="utf-8"))["rules"]
+    rules = (api.document("rules.json") or {"rules": {}})["rules"]
     for name, r in rules.items():
         if any(kbschema.source_type(u, allow) == "official" for u in kbschema.urls(r)):
             out.append({"id": f"rule:{name}", "text": r["statement"][:400], "source_url": r["source_url"]})
@@ -668,11 +670,11 @@ def to_records(props: list[dict], page_url: str, page_key: str, allow: dict, day
 
 def run(keys: list[str], client, fetch, cap: float, day: str | None = None, state: dict | None = None) -> dict:
     day = day or datetime.now(UTC).date().isoformat()
-    state = state or json.loads((KB / "watch.json").read_text(encoding="utf-8"))
-    allow = kbschema.load_allow(KB / "sources.json")
+    state = state or api.document("watch.json")
+    allow = kbschema.load_allow()
     known = official_statements()
     known_ids = {k["id"] for k in known}
-    quotes, ids, done = coverage.kb_quotes(KB), coverage.kb_ids(KB), coverage.load()
+    quotes, ids, done = coverage.kb_quotes(), coverage.kb_ids(), coverage.load()
     cov = {"posts": {}}
     meter = Meter(cap)
     watched = {p["key"]: p for p in state["official"]}
@@ -903,9 +905,8 @@ def thread_posts(fetch, url: str, body: bytes, after: int,
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("keys", nargs="*", help="watched page keys (data/kb/watch.json); the watcher's changed_official")
+    ap.add_argument("keys", nargs="*", help="watched page keys (the KB's watch.json); the watcher's changed_official")
     ap.add_argument("--dry-run", action="store_true", help="print the first prompt, call no model")
-    ap.add_argument("--out", default=str(KB / "research"))
     ap.add_argument("--handoff", help="write the pages read, each at the version read, for watch.py --accept official")
     a = ap.parse_args(argv)
     keys = [w for k in a.keys for w in k.replace(",", " ").split()]
@@ -913,7 +914,7 @@ def main(argv: list[str] | None = None) -> int:
         print("no changed page: nothing to do")
         return 0
     if a.dry_run:
-        state = json.loads((KB / "watch.json").read_text(encoding="utf-8"))
+        state = api.document("watch.json")
         p = next(p for p in state["official"] if p["key"] == keys[0])
         result = read_page(web.Fetcher(), p)
         if not result["ok"]:
@@ -941,10 +942,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"wrote {coverage.FILE}")
     if doc["statements"]:
         if out["staff_posts"]:
-            kbschema.save_staff_posts(KB / "sources.json", out["staff_posts"])
-        path = Path(a.out) / f"{doc['lane']}.json"
-        path.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-        print(f"wrote {path}")
+            kbschema.save_staff_posts(out["staff_posts"])
+        name = f"research/{doc['lane']}.json"
+        api.put_document(name, doc)
+        print(f"wrote {name}")
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
             # `read`: the pages the model went through (the cost cap can stop it

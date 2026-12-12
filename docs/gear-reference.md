@@ -156,7 +156,7 @@ Two filters run before the effort (`gear._source`):
   2026-11-25: "we're still very early: no raid yet, no high level content still, so it should
   be explicit for end game, not 'we don't know so we count as opened'". Classic's data lists
   every raid, world boss and event, so endgame is shut by default and counts only when the
-  meta's endgame section (`data/kb/endgame.json`) opens it, or when ForeverDB.net saw the source
+  meta's endgame section (the KB's `endgame.json`) opens it, or when ForeverDB.net saw the source
   in Forever (`s`).
 
   What is endgame comes from the data's structure, not an item list: a drop in a raid
@@ -574,7 +574,7 @@ its 31-point talent by 40 without a respec ("Shadowform at 40 = full respec into
 An upgrade is an upgrade, especially while levelling, but the page says when
 it's made for someone else. `wowstats/gearfit.py` holds
 the model, one entry per class and spec; the KB lane
-`data/kb/research/gear-fit.json` holds the facts behind it, each with two
+the KB's `research/gear-fit.json` holds the facts behind it, each with two
 sources.
 
 **Stats.** Who an item is built for reads the same profile the scorer selected for each spec at this level:

@@ -82,7 +82,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import apply  # noqa: E402 - tools/kb/apply.py (DERIVED)
+import allowed  # noqa: E402 - tools/kb/allowed.py
+import apply  # noqa: E402 - tools/kb/apply.py (rebase_changes)
 
 import web  # noqa: E402
 
@@ -165,20 +166,31 @@ def rebase(base: str) -> dict:
     main_now = git("rev-parse", "origin/main")
     if main_now == git("rev-parse", base):
         return {"state": "same", "main": main_now}
+    was = git("rev-parse", "HEAD")
     r = sh("git", "rebase", "origin/main", check=False)
-    while r.returncode:  # a file made from the KB (apply.DERIVED) is made again below, never a conflict
-        clash = git("diff", "--name-only", "--diff-filter=U").split()
-        if not clash or set(clash) - set(apply.DERIVED):
-            sh("git", "rebase", "--abort", check=False)
-            return {"state": "conflict", "main": main_now}
-        sh("git", "checkout", "--theirs", "--", *clash)
-        sh("git", "add", "--", *clash)
-        r = sh("git", "-c", "core.editor=true", "rebase", "--continue", check=False)
-    if git("diff", "--name-only", f"{main_now}..HEAD", "--", *apply.DERIVED):
-        changed = apply.remake_derived(main_now)
-        if changed:
-            sh("git", "add", "--", *changed)
-            sh("git", "commit", "-q", "-m", "kb_search's vectors made again on main's KB (tools/kb/embed.py)")
+    if r.returncode:
+        sh("git", "rebase", "--abort", check=False)
+        return {"state": "conflict", "main": main_now}
+    # The run's KB changes file never conflicts in git (each run its own); what main's KB did meanwhile is
+    # merged into it here, value by value (apply.rebase_changes), and a value both moved differently is a conflict.
+    if apply.kb_moved(base, main_now):
+        mine = [p for p in git("diff", "--name-only", "--diff-filter=A", f"{main_now}..HEAD").split()
+                if allowed.is_changes(p)]
+        for p in mine:
+            path = ROOT / p
+            ops, why = allowed.read_changes(p, path.read_text(encoding="utf-8"))
+            try:
+                if why:
+                    raise apply.Refused(*why)
+                again = apply.rebase_changes(ops, base, main_now)
+            except apply.Refused:
+                sh("git", "reset", "-q", "--hard", was, check=False)  # the branch as it was, never main's head
+                return {"state": "conflict", "main": main_now}
+            if again != ops:
+                path.write_text(apply._changes_text(again), encoding="utf-8")
+                sh("git", "add", "--", p)
+        if git("diff", "--cached", "--name-only"):
+            sh("git", "commit", "-q", "-m", "KB changes made again on main's KB (tools/kb/apply.py rebase_changes)")
     out = os.environ.get("RUNNER_TEMP", "/tmp") + "/gates-rebased.json"
     md = out.replace(".json", ".md")
     regate(main_now, out, md)
@@ -603,7 +615,6 @@ def _main(argv: list[str] | None = None) -> int:
         return 0
 
     kinds = a.kinds.split()
-    state_rel = "data/kb/watch.json"
     seen = {"main": a.base}  # main as last fetched: what an issue compares with when nothing merged
     notes = {"held": "", "replaced": ""}  # what the mode's issue says besides the outcome
 
@@ -615,8 +626,11 @@ def _main(argv: list[str] | None = None) -> int:
             git("fetch", "-q", "origin", "main", check=False)
             seen["main"] = git("rev-parse", "origin/main")
         if a.state_out:
-            text = git("show", f"{seen['main']}:{state_rel}")
-            Path(a.state_out).write_text(text + ("" if text.endswith("\n") else "\n"), encoding="utf-8")
+            from wowstats.kb import api  # noqa: PLC0415
+
+            with web.kb_at(seen["main"]):
+                Path(a.state_out).write_text(json.dumps(api.document("watch.json"), indent=2) + "\n",
+                                             encoding="utf-8")
         # Nothing to say when it landed, or when main moved and it's made again.
         reason = "" if not code else why_text(outcome, n, detail, gates_md) + notes["replaced"] + notes["held"]
         if a.why_out and reason:

@@ -49,7 +49,7 @@ def test_one_open_row_per_key_and_only_supersedes_closes_one():
     two = lane([fact("a"), fact("b", new="42")])
     assert any("second open row" in e for e in kbrows.file_problems(two, ALLOW))
     closed = lane([fact("a", valid_until="2026-12-01")])
-    assert any("belongs in data/kb/research-history.json" in e for e in kbrows.file_problems(closed, ALLOW))
+    assert any("belongs in research-history.json" in e for e in kbrows.file_problems(closed, ALLOW))
     # Another applies_to is another key; a row naming an open one in supersedes is refused until it moves.
     pvp = fact("c", applies_to={**EVERYONE, "modes": ["pvp"]}, supersedes="a")
     assert any("still open" in e for e in kbrows.file_problems(lane([fact("a"), pvp]), ALLOW))

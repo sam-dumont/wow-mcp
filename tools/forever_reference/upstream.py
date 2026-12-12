@@ -28,7 +28,13 @@ RELEASES = f"https://api.github.com/repos/{REPO}/releases?per_page=100"
 TAG = re.compile(r"^data-v(\d{4}\.\d{1,2}\.\d+)$")
 ROOT = Path(__file__).resolve().parents[2]
 FOREVER_DB_TAG = ROOT / "tools" / "forever-db-tag"
-WATCH = ROOT / "data" / "kb" / "watch.json"
+def watched_build() -> str:
+    """The client build the KB watch took (watch.json in the KB, tools/kb/watch.py)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from wowstats.kb import api  # noqa: PLC0415
+
+    return api.document("watch.json")["client_build"]["known"]
+
 
 
 def _get(url: str, timeout: int = 120) -> bytes:
@@ -61,7 +67,7 @@ def pinned() -> dict:
     m = TAG.match(tag)
     if not m:
         raise SystemExit(f"{FOREVER_DB_TAG}: {tag!r} isn't a forever-db release tag (data-vYYYY.M.N)")
-    build = json.loads(WATCH.read_text(encoding="utf-8"))["client_build"]["known"]
+    build = watched_build()
     return {"forever_db": m.group(1), "client_build": build}
 
 

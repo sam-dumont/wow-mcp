@@ -13,7 +13,7 @@ The checkouts are tools/kb/checkout.py's: Polestar at tools/polestar-tag
 forever-db its addon carries) and the same with forever-db's own release at
 tools/forever-db-tag (`{latest}`: every other export that reads forever-db).
 Other pinned inputs (the cMaNGOS dump,
-the WoWSims Exporter addon at the release data/kb/watch.json knows) are
+the WoWSims Exporter addon at the release the KB's watch.json knows) are
 fetched into `--work` when an export needs them.
 
 The daily watch (tools/kb/versions.sh, kb-refresh.yaml) reruns every
@@ -33,14 +33,13 @@ two exports have no pinned version to rerun at (its manifest only serves
 the newest data): tools/kb/bump.py foreverdb runs them from its checked
 download (`{files}`), never `run`.
 
-Stdlib only.
+Stdlib only (the KB's api, wowstats.kb.api, for the WoWSims Exporter's release).
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import os
 import shutil
 import subprocess
@@ -103,12 +102,6 @@ EXPORTS: tuple[Export, ...] = (
            ("data/gear-reference.json",), ("polestar",), "docs/route-reference.md"),
     Export("kb-reference", (*PY, "tools/kb/export.py", "--polestar", "{latest}"),
            ("data/kb-reference.json.gz",), ("polestar", "forever-db"), "docs/kb.md"),
-    # kb_search's vectors (wowstats/analysis/embed.py): every document the KB loads, after the exports that make
-    # them; a text already embedded keeps its vector, so the same KB gives the same bytes.
-    Export("kb-embeddings", ("uv", "run", "--frozen", "--extra", "embeddings", "python", "tools/kb/embed.py",
-                             "--model", "{work}/kb-model"),
-           ("data/kb-embeddings.bin",), ("polestar", "forever-db"), "docs/kb.md",
-           reads=("data/kb-reference.json.gz", "data/craft-reference.json")),
     Export("class-reference", (*PY, "tools/class_reference/export.py", "--polestar", "{polestar}"),
            ("data/class-reference.json",), ("polestar", "client-build"), "docs/kb.md"),
     # The same wago.tools tables at the build class-reference read: daily, so a client build that moves
@@ -182,7 +175,6 @@ EXPORTS: tuple[Export, ...] = (
 
 CMANGOS = "https://github.com/cmangos/classic-db/raw/{commit}/{file}"
 WOWSIMS = "https://github.com/{repo}"
-WATCH = ROOT / "data" / "kb" / "watch.json"
 
 
 def select(inputs: list[str] | None = None) -> list[Export]:
@@ -219,8 +211,11 @@ def fetch_cmangos(work: Path) -> Path:
 
 
 def fetch_wowsims(work: Path) -> Path:
-    """WoWSims Exporter at the release data/kb/watch.json knows (the addons kind moves it)."""
-    addon = next(a for a in json.loads(WATCH.read_text(encoding="utf-8"))["addons"] if a["name"] == "WoWSims Exporter")
+    """WoWSims Exporter at the release the KB's watch.json knows (the addons kind moves it)."""
+    sys.path.insert(0, str(ROOT))
+    from wowstats.kb import api  # noqa: PLC0415
+
+    addon = next(a for a in api.document("watch.json")["addons"] if a["name"] == "WoWSims Exporter")
     out = work / f"wowsims-{addon['known']}"
     if not out.exists():
         subprocess.run(["git", "clone", "-q", "--depth", "1", "--branch", addon["known"],

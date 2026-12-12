@@ -244,7 +244,7 @@ patch of 1 December 2026 ([notes](https://news.blizzard.com/en-us/article/243152
   as before. The damage change is not read by the tables (stamina is judged).
 
 `export.py --check` fails with a sentence when the stored tables were built with another ruleset, or when
-`data/kb/rules.json` carries one of these facts (`kb` names the rule) with another value: a knowledge base
+the KB's `rules.json` carries one of these facts (`kb` names the rule) with another value: a knowledge base
 refresh that brings a new patch forces the tables to be built again.
 
 Limits: the 40 s kill is Polestar's route prior and was not re-derived for any creature change; the rest of

@@ -15,7 +15,9 @@ from types import SimpleNamespace
 
 import pytest
 
+from tests import kbtest
 from wowstats.analysis import kbschema
+from wowstats.kb import api
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools" / "kb"
@@ -30,7 +32,7 @@ def load(name: str):
 
 
 meta, web = load("meta"), load("web")
-ALLOW = kbschema.load_allow(ROOT / "data" / "kb" / "sources.json")
+ALLOW = kbschema.load_allow()
 BODY = "Dungeon mobs now give no experience once they are trivial to the highest level player in the party. "
 
 
@@ -110,7 +112,7 @@ class NoClient:
 
 @pytest.fixture
 def state():
-    s = json.loads((ROOT / "data" / "kb" / "watch.json").read_text())
+    s = api.document("watch.json")
     # The feed kinds the pass reads (rss, blue-tracker), on a fake fetcher: the
     # committed state has no feed (Wowhead's were removed, tools/kb/web.py REFUSED_HOSTS).
     s["meta"]["feeds"] = [
@@ -216,8 +218,11 @@ def test_nothing_new_calls_no_model(state, tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "anthropic", None)
     st = tmp_path / "watch.json"
     st.write_text(json.dumps(state))
-    assert meta.main(["propose", "--items", str(path), "--state", str(st), "--out", str(tmp_path)]) == 0
-    assert json.loads(st.read_text()) == state and not list(tmp_path.glob("meta-*.json"))
+    with kbtest.over_real(tmp_path, {}):
+        before = api.names()
+        assert meta.main(["propose", "--items", str(path), "--state", str(st)]) == 0
+        assert api.names() == before and not [n for n in before if n.startswith("research/meta-")]
+    assert json.loads(st.read_text()) == state
 
 
 def item(n: int, source: str = "wowhead-news", text: str = BODY, **kw) -> dict:
@@ -316,8 +321,8 @@ def test_an_item_cannot_close_its_own_tag_in_the_prompt():
 
 
 def test_every_meta_source_is_allow_listed():
-    s = json.loads((ROOT / "data" / "kb" / "watch.json").read_text())["meta"]
-    types = set(json.loads((ROOT / "data" / "kb" / "sources.json").read_text())["types"])
+    s = api.document("watch.json")["meta"]
+    types = set(api.document("sources.json")["types"])
     for f in s["feeds"]:
         for u in (f.get("url"), f.get("forum"), f.get("foreverdb")):
             assert u is None or kbschema.domain(u) in ALLOW
@@ -438,7 +443,7 @@ def test_no_kb_job_fetches_wowhead(monkeypatch):
     for u in ("https://www.wowhead.com/forever/item=1", "https://nether.wowhead.com/forever/tooltip/item/1"):
         assert web.Fetcher(pause=0).get(u) == (0, b"")
     assert not web.refused("https://foreverdb.net/item/1") and not web.refused("https://wago.tools/db2/Item")
-    s = json.loads((ROOT / "data" / "kb" / "watch.json").read_text())["meta"]
+    s = api.document("watch.json")["meta"]
     assert not [f for f in s["feeds"] if any(web.refused(f.get(k) or "") for k in ("url", "forum", "foreverdb"))]
     assert not [g for g in s["guides"] if web.refused(g["url"])]
 
@@ -522,17 +527,13 @@ def test_a_blue_post_list_that_failed_holds_or_says_so(blue_posts):
 def test_the_0_15_7_validation_facts():
     """#667: the shaman question the hotfix answered is narrowed, the twink bracket has its dedicated source,
     class_meta ranks the class's specs from a dated source, and the mail rule is there."""
-    import json as _json
-    from pathlib import Path as _Path
-
     from wowstats import classmeta as _cm
     from wowstats.analysis import kb as _kb
 
-    root = _Path(__file__).resolve().parents[1] / "data" / "kb" / "research"
-    cls = _json.loads((root / "classes.json").read_text())
+    cls = api.document("research/classes.json")
     q = next(x for x in cls["open_questions"] if x["id"] == "classes:shaman:open:1")
     assert "final stats" not in q["text"] and "16 Strength" in q["why"]
-    pvp = _json.loads((root / "pvp.json").read_text())
+    pvp = api.document("research/pvp.json")
     twink = next(n for n in pvp["notes"] if n["id"] == "pvp:KB-PVP-13:5:n2")
     assert twink["source_url"].startswith("https://forevertwinking.com/") and twink["applies_to"]["levels"] == [10, 19]
     dr = _cm.describe("WARRIOR", "Arms", 53)["dps_ranking"]

@@ -84,6 +84,19 @@
 # - refresh: the model pass alone, on the pages named in `pages`.
 # - sweep (monthly, no model): every cited URL fetched once; gone and changed
 #   sources and stale statements go to one issue, the new sweep.json to the PR.
+# - export (weekly, no model): the weekly fold. Main's KB is materialized,
+#   its content hash looked up among the files kb-publish.yml published
+#   (tag content-<hash16>); when it is there, `python -m wowstats.kb compact`
+#   pins it in data/kb.lock, removes the change files it holds and rewrites
+#   the readable export (data/kb-export/), and the PR lands like the others
+#   (tools/kb/apply.py checks that the new pin and the changes left give
+#   main's KB back). Not published yet: a notice, no PR.
+#
+# The KB is one SQLite file (wowstats/kb), not files in git. Every tool
+# reads and writes it through wowstats.kb.api; right before each commit,
+# `python -m wowstats.kb checkpoint` writes what the run changed in it so far
+# as the run's own file, data/kb-changes/<day>-<mode>-<run id>.jsonl
+# (KB_CHANGES_NAME): one KB file per run, never another run's.
 #
 # Before a model pass's records are folded, tools/kb/vet.py folds a copy and
 # drops each of the pass's records a gate below would refuse (the schema with
@@ -139,9 +152,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: watch (versions, no model), review (the weekly model pass), refresh, sweep; meta = review
+        description: watch (versions, no model), review (the weekly model pass), refresh, sweep, export (the weekly fold); meta = review
         type: choice
-        options: [watch, review, refresh, sweep, meta]
+        options: [watch, review, refresh, sweep, export, meta]
         default: watch
       pages:
         description: "refresh mode: page keys from data/kb/watch.json (space-separated)"
@@ -269,6 +282,8 @@ jobs:
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "WHY=$RUNNER_TEMP/kb-why.json" >> "$GITHUB_ENV"
           echo '{}' > "$RUNNER_TEMP/kb-why.json"
+          # The run's own KB changes file (python -m wowstats.kb checkpoint): data/kb-changes/<this>.jsonl.
+          echo "KB_CHANGES_NAME=$(date -u +%F)-$MODE-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
           git config user.name "github-actions[bot]"
           git config user.email "41898+github-actions[bot]@users.noreply.github.com"
           git switch -c "$BRANCH"
@@ -302,6 +317,7 @@ jobs:
           BASE: ${{ steps.base.outputs.sha }}
         run: |
           set -eu
+          uv run --frozen python -m wowstats.kb checkpoint
           git add -A
           git diff --cached --quiet || git commit -qm "kb-refresh $MODE"
           {
@@ -341,7 +357,7 @@ jobs:
   run:
     needs: reconcile
     # After reconcile, red or not: what this run does is its own.
-    if: always() && github.repository_id == '1465633168' && (github.ref == 'refs/heads/main') && needs.reconcile.result != 'cancelled'
+    if: always() && github.repository_id == '1465633168' && (github.ref == 'refs/heads/main') && needs.reconcile.result != 'cancelled' && inputs.mode != 'export'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -401,6 +417,8 @@ jobs:
           # The issues the tools would keep (tools/kb/web.py keep_issue),
           # for `land` to write.
           echo "KB_ISSUES_OUT=$RUNNER_TEMP/kb-issues.jsonl" >> "$GITHUB_ENV"
+          # The run's own KB changes file (python -m wowstats.kb checkpoint): data/kb-changes/<this>.jsonl.
+          echo "KB_CHANGES_NAME=$(date -u +%F)-$MODE-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
           git config user.name "github-actions[bot]"
           git config user.email "41898+github-actions[bot]@users.noreply.github.com"
           git switch -c "$BRANCH"
@@ -477,7 +495,10 @@ jobs:
       - name: The model pass failed
         if: steps.refresh.outcome == 'failure'
         run: |
+          # The tree and the KB file back to the last commit (the KB isn't in git: made again from the pin and
+          # the committed changes).
           git reset -q --hard HEAD && git clean -qfd
+          uv run --frozen python -m wowstats.kb materialize --force >/dev/null
           jq --arg w "The model pass failed (this run's step \"Model pass\": the token exchange, the API or its answer); nothing from the pages is in the PR." \
             '.official = $w' "$WHY" > "$WHY.new" && mv "$WHY.new" "$WHY"
       # The pages the pass read are accepted (none past a cost-cap stop or a
@@ -497,6 +518,7 @@ jobs:
           if [ -n "$READ" ]; then
             uv run --frozen python tools/kb/watch.py --accept official --handoff "$RUNNER_TEMP/kb-refresh-read.json"
           fi
+          uv run --frozen python -m wowstats.kb checkpoint
           git add -A
           git diff --cached --quiet || git commit -qm "Official pages: statements from the model pass"
           unread=""
@@ -599,10 +621,10 @@ jobs:
         run: uv run --frozen python tools/kb/sweep.py --github
 
       # kb_search's vectors follow the KB text every mode here writes (the passes, the lifecycle, the sweep):
-      # the same tools/kb/embed.py as the daily export (tools/kb/rebuild.py kb-embeddings), on the pinned
-      # model (wowstats/analysis/embed.py: revision and SHA-256), so both give the same bytes and route-
-      # reference.yml's check holds. A text already embedded keeps its vector: an unchanged KB, an unchanged
-      # file. Not after a failed step: a half-built tree is never committed.
+      # the same tools/kb/embed.py as the watch's (tools/kb/versions.sh), on the pinned model
+      # (wowstats/analysis/embed.py: revision and SHA-256), stored in the KB. A text already embedded keeps its
+      # vector: an unchanged KB, no vector in the changes file. Not after a failed step: a half-built tree is
+      # never committed.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/kb-model
@@ -621,6 +643,7 @@ jobs:
           READ: ${{ steps.refresh.outputs.read }}
         run: |
           set -eu
+          uv run --frozen python -m wowstats.kb checkpoint
           git add -A
           git diff --cached --quiet || git commit -qm "kb-refresh $MODE"
           # Nothing committed (a quiet day): no gates, land has nothing to do.
@@ -645,7 +668,7 @@ jobs:
               } > "$body" ;;
             sweep)
               title="KB sweep $day: cited sources"
-              echo "The monthly sweep's record of every cited URL (data/kb/sweep.json), so next month compares with this one. What to look at is in the open kb-watch sweep issue." > "$body" ;;
+              echo "The monthly sweep's record of every cited URL (the KB's sweep.json), so next month compares with this one. What to look at is in the open kb-watch sweep issue." > "$body" ;;
             *)
               title="KB $MODE $day: $(git log --reverse --format=%s "$BASE..HEAD" | paste -sd ';' - | cut -c1-180)"
               {
@@ -683,6 +706,93 @@ jobs:
           retention-days: 1
           if-no-files-found: ignore
 
+  # The weekly fold (mode `export`, no model, no token, no upstream code): main's KB, materialized from its pin and
+  # its change files, is pinned to the file kb-publish.yml published for the same content (tag content-<hash16>),
+  # the change files it holds are removed and the readable export (data/kb-export/) is written again from it.
+  # Not published yet: a notice, nothing handed over, no PR. `land` checks the fold as data like any candidate
+  # (tools/kb/apply.py export_problems: the new pin and the changes left must give main's KB back).
+  export:
+    needs: reconcile
+    if: always() && github.repository_id == '1465633168' && (github.ref == 'refs/heads/main') && needs.reconcile.result != 'cancelled' && inputs.mode == 'export'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      MODE: export
+      BRANCH: kb-export
+      KB_REPO: sam-dumont/wow-mcp
+      GH_REPO: sam-dumont/wow-mcp
+    steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sam-dumont/wow-mcp
+          ref: main
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+      - run: uv sync --frozen
+      - name: Where the run starts
+        id: base
+        run: |
+          set -eu
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "WHY=$RUNNER_TEMP/kb-why.json" >> "$GITHUB_ENV"
+          echo '{}' > "$RUNNER_TEMP/kb-why.json"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+      - name: The published file of main's KB
+        id: published
+        run: |
+          set -eu
+          uv run --frozen python -m wowstats.kb materialize --force >/dev/null
+          content=$(uv run --frozen python -m wowstats.kb hash)
+          tag="content-${content:0:16}"
+          digest=$(uv run --frozen python -m wowstats.kb resolve --tag "$tag")
+          if [ -z "$digest" ]; then
+            echo "::notice::Main's KB (content ${content:0:16}) isn't published yet (kb-publish.yml pushes tag $tag): nothing to fold this week."
+            echo "found=0" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          { echo "found=1"; echo "tag=$tag"; echo "digest=$digest"; } >> "$GITHUB_OUTPUT"
+      - name: Fold the changes into the pin, the readable export again
+        id: pr
+        if: steps.published.outputs.found == '1'
+        env:
+          TAG: ${{ steps.published.outputs.tag }}
+          DIGEST: ${{ steps.published.outputs.digest }}
+        run: |
+          set -eu
+          uv run --frozen python -m wowstats.kb compact --tag "$TAG" --digest "$DIGEST"
+          git add -A
+          git diff --cached --quiet || git commit -qm "KB export: pin $TAG, fold the pending changes, the readable export"
+          echo "title=KB export $(date -u +%F): pin $TAG" >> "$GITHUB_OUTPUT"
+          {
+            echo "The weekly fold: data/kb.lock now pins the KB file published as \`$TAG\` ($DIGEST), which holds every"
+            echo "change file it removes; data/kb-export/ is written again from it (a readable snapshot, nothing reads it)."
+          } > "$RUNNER_TEMP/pr-body.md"
+      - name: Hand over to land
+        if: steps.published.outputs.found == '1'
+        env:
+          BASE: ${{ steps.base.outputs.sha }}
+          TITLE: ${{ steps.pr.outputs.title }}
+        run: >-
+          uv run --frozen python tools/kb/apply.py pack --base "$BASE" --mode "$MODE" --out "$RUNNER_TEMP/candidate"
+          --title "$TITLE" --why "$WHY" --body "$RUNNER_TEMP/pr-body.md"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.published.outputs.found == '1'
+        with:
+          name: kb-candidate-export
+          path: ${{ runner.temp }}/candidate/
+          retention-days: 1
+          if-no-files-found: ignore
+
   # The writes, with the App's token: the PR (merged when the gates and the
   # public repository's checks pass), the issues. The App's key lives in the
   # environment main-only. This job runs only main's code, from its own fresh
@@ -690,8 +800,8 @@ jobs:
   # commits it itself, runs the gates on it, and only then mints a token. No
   # upstream code, no model, no page, no cache.
   land:
-    needs: [run, build]
-    if: github.repository_id == '1465633168' && (always() && github.ref == 'refs/heads/main' && !contains(needs.*.result, 'cancelled') && (needs.run.result != 'skipped' || needs.build.result != 'skipped'))
+    needs: [run, build, export]
+    if: github.repository_id == '1465633168' && (always() && github.ref == 'refs/heads/main' && !contains(needs.*.result, 'cancelled') && (needs.run.result != 'skipped' || needs.build.result != 'skipped' || needs.export.result != 'skipped'))
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -710,8 +820,8 @@ jobs:
       BRANCH: kb-${{ matrix.mode }}
       KB_REPO: sam-dumont/wow-mcp
       GH_REPO: sam-dumont/wow-mcp
-      # The build job of this mode: `build` for watch, `run` for the others.
-      BUILT: ${{ matrix.mode == 'watch' && needs.build.result || needs.run.result }}
+      # The build job of this mode: `build` for watch, `export` for the weekly fold, `run` for the others.
+      BUILT: ${{ matrix.mode == 'watch' && needs.build.result || matrix.mode == 'export' && needs.export.result || needs.run.result }}
     steps:
       - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
         with:
@@ -728,13 +838,9 @@ jobs:
         with:
           # No cache: a build job could have written one.
           enable-cache: false
-      # The gates' dependencies, as CI's, and the embeddings extra: the land
-      # step makes data/kb-embeddings.bin again on main's KB (tools/kb/apply.py
-      # DERIVED), and embeds a text neither side has (the pinned model,
-      # downloaded and checked against its SHA-256, no cache).
-      - run: >-
-          uv sync --frozen --group kb --extra publish --extra mcp --extra analysis --extra analysis-openai
-          --extra embeddings
+      # The gates' dependencies, as CI's. The KB's vectors travel in the run's
+      # changes file like its rows: nothing is embedded here.
+      - run: uv sync --frozen --group kb --extra publish --extra mcp --extra analysis --extra analysis-openai
       # Into its own folder outside the checkout; nothing in it is run.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
@@ -862,7 +968,12 @@ jobs:
         run: |
           set -euo pipefail
           state="$RUNNER_TEMP/watch-state.json"
-          [ -s "$state" ] || git show "${BASE:-origin/main}:data/kb/watch.json" > "$state"
+          if [ ! -s "$state" ]; then
+            # Main's KB as the run started (land.py --state-out writes the merged one): its watch.json.
+            uv run --frozen python -m wowstats.kb materialize --at "${BASE:-origin/main}" --out "$RUNNER_TEMP/main-kb.db" >/dev/null
+            KB_DB="$RUNNER_TEMP/main-kb.db" uv run --frozen python -c \
+              'import json; from wowstats.kb import api; print(json.dumps(api.document("watch.json"), indent=2))' > "$state"
+          fi
           [ -f "${WHY:-}" ] || { WHY="$RUNNER_TEMP/kb-why-none.json"; echo '{}' > "$WHY"; }
           uv run --frozen python tools/kb/watch.py --github --kinds "$WATCH" --state "$state" --why "$WHY" \
             --landed "$RUNNER_TEMP/kb-landed.json" \
@@ -887,7 +998,7 @@ jobs:
             exit 1
           fi
       - name: The run failed before landing
-        if: needs.run.result == 'failure' && env.MODE != 'watch'
+        if: (needs.run.result == 'failure' || needs.export.result == 'failure') && env.MODE != 'watch'
         env:
           GH_TOKEN: ${{ steps.token_issues.outputs.token }}
         run: uv run --frozen python tools/kb/land.py --failed --mode "$MODE" --branch "$BRANCH"

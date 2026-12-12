@@ -80,7 +80,7 @@ not a zone. A continent's frame (UiMap type 2) never counts, and of several
 zones the one whose explored areas hold the spot wins: the client's
 WorldMapOverlay hit rects, the pieces of a zone map discovery reveals (the
 tables Polestar's exploration guides read), fetched from wago.tools at the
-client build `data/kb/watch.json` pins. A spot no rule settles gets no place
+client build the KB's `watch.json` pins. A spot no rule settles gets no place
 at all. Before #708 a continent's frame counted as a second zone, so 485 quest
 NPCs and 147 objects had no place, among them the writ turn-ins Bullets
 Bigblast (Swamp of Sorrows) and Rizzle Brassbolts (Thousand Needles). An NPC

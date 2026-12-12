@@ -46,7 +46,13 @@ import polestar_codex as PC  # noqa: E402 - tools/polestar_codex.py
 import shrink_guard  # noqa: E402 - tools/shrink_guard.py
 
 OUT = ROOT / "data" / "travel-reference.json"
-WATCH = ROOT / "data" / "kb" / "watch.json"
+def watched_build() -> str:
+    """The client build the KB watch took (watch.json in the KB, tools/kb/watch.py)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from wowstats.kb import api  # noqa: PLC0415
+
+    return api.document("watch.json")["client_build"]["known"]
+
 TABLES = ("TaxiNodes", "TaxiPath")
 GUARDED = ("taxi_nodes", "taxi_paths", "recipe_vendors", "npcs")
 TRAVEL = "Polestar/Nav/TravelData.lua"
@@ -206,7 +212,7 @@ def main(argv: list[str]) -> int:
         return 1 if bad else 0
     if not a.codex:
         ap.error("--codex is required")
-    build = a.build or json.loads(WATCH.read_text(encoding="utf-8"))["client_build"]["known"]
+    build = a.build or watched_build()
     tag = PC.tag()
     recipes, npcs, zones, _ = vendors(a.codex)
     nodes, legs = taxi(wago("TaxiNodes", build), wago("TaxiPath", build), placed_nodes(a.codex), zones)

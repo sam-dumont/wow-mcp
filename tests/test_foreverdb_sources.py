@@ -169,7 +169,7 @@ class Fetch:
 
 
 def test_watch_reads_the_fingerprint():
-    state = json.loads(watch.STATE.read_text(encoding="utf-8"))
+    state = watch.load_state()
     state["foreverdb"].pop("taken", None)  # a week since the last bump (test_obtainability: the week)
     files = [{"path": p, "sha256": "a" * 64, "url": "downloads/addon-data/x.lua?v=1"} for p in fdb.READ]
     man = {"data": {"version": "v", "files": files}}

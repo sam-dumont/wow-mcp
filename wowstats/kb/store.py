@@ -134,7 +134,8 @@ def decode(head: dict, rows: Iterable[tuple[str, str, str]]):
 
 
 def put(db: sqlite3.Connection, name: str, doc) -> int:
-    """Write one document, only what changed: rows it no longer has are deleted. Returns rows written + deleted."""
+    """Write one document, only what changed: rows it no longer has are deleted, rows that only moved get their
+    new place. Returns the rows written (new or changed) plus those deleted."""
     head, rows = encode(name, doc)
     db.execute("INSERT INTO doc VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET head = excluded.head "
                "WHERE head != excluded.head", (name, dumps(head)))
@@ -143,8 +144,11 @@ def put(db: sqlite3.Connection, name: str, doc) -> int:
     want = {(r[0], r[1]): r for r in rows}
     gone = [(name, c, k) for (c, k) in have if (c, k) not in want]
     db.executemany("DELETE FROM row WHERE doc = ? AND coll = ? AND key = ?", gone)
-    new = [(name, *r) for key, r in want.items() if have.get(key) != (r[2], r[7])]
+    new = [(name, *r) for key, r in want.items() if key not in have or have[key][1] != r[7]]
     db.executemany("INSERT OR REPLACE INTO row VALUES (?,?,?,?,?,?,?,?,?)", new)
+    moved = [(r[2], name, r[0], r[1]) for key, r in want.items() if key in have and have[key] == (have[key][0], r[7])
+             and have[key][0] != r[2]]
+    db.executemany("UPDATE row SET pos = ? WHERE doc = ? AND coll = ? AND key = ?", moved)
     return len(new) + len(gone)
 
 

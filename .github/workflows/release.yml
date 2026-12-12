@@ -506,6 +506,10 @@ jobs:
       # The leg's index holds its image and the attestation manifest
       # (provenance, SBOM); imagetools create keeps both in the merged index.
       # The index annotations GHCR shows are set there, not here.
+      # The knowledge base file the image carries (wowstats/kb/kb.sqlite, not in git), built from the pin
+      # in data/kb.lock and the pending data/kb-changes/ at this commit (docs/kb.md, "Where the KB lives").
+      - name: The knowledge base file
+        run: python3 -m wowstats.kb materialize
       - name: Build and push by digest
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7

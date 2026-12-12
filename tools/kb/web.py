@@ -107,7 +107,7 @@ GONE = (404, 410)
 
 
 def official_version(kind: str, body: bytes) -> str | None:
-    """What data/kb/watch.json records of an official page, from one fetched
+    """What the KB's watch.json records of an official page, from one fetched
     body (HTTP 200): a forum thread's post count and last post (Discourse's
     topic JSON), another page's normalised text hash. None when the body
     can't be read that way. The watcher compares it with `known`; the model
@@ -267,7 +267,7 @@ class GitHub:
 
 
 def keep_issue(gh, kind: str, label: str, title: str, body: str | None,
-               closing: str = "Back to what the KB knows (data/kb/watch.json): nothing to review.") -> str:
+               closing: str = "Back to what the KB knows (the KB's watch.json): nothing to review.") -> str:
     """Open, edit or close the one issue of a change kind: body None means
     nothing changed (close it if open). Returns what it did.
 
@@ -293,6 +293,45 @@ def keep_issue(gh, kind: str, label: str, title: str, body: str | None,
         return "edited"
     gh.create_issue(title, body, [label])
     return "opened"
+
+
+def kb_cli(*args: str) -> str:
+    """`python -m wowstats.kb ARGS` (the commands that move the KB file itself: the tools reach the file only
+    through wowstats.kb.api); its standard output."""
+    root = Path(__file__).resolve().parents[2]
+    r = subprocess.run([sys.executable, "-m", "wowstats.kb", *args], cwd=root, capture_output=True, text=True)
+    if r.returncode:
+        raise RuntimeError(f"python -m wowstats.kb {args[0]}: {(r.stderr or r.stdout).strip()[-300:]}")
+    return r.stdout
+
+
+class kb_at:  # noqa: N801 - a context manager, used like a function
+    """The KB as it was at a git ref (its data/kb.lock and data/kb-changes/), in use for the block
+    (wowstats.kb.api.use): the gates' and the summaries' base.
+
+        with web.kb_at("origin/main"):
+            api.document("watch.json")   # main's
+    """
+
+    def __init__(self, ref: str):
+        self.ref = ref
+
+    def __enter__(self) -> Path:
+        import tempfile
+
+        from wowstats.kb import api
+
+        self._tmp = tempfile.TemporaryDirectory(prefix="kb-at-")
+        p = Path(self._tmp.name) / "base.db"
+        kb_cli("materialize", "--at", self.ref, "--out", str(p))
+        self._use = api.use(p)
+        return self._use.__enter__()
+
+    def __exit__(self, *exc) -> None:
+        try:
+            self._use.__exit__(*exc)
+        finally:
+            self._tmp.cleanup()
 
 
 def replay_issues(path: str, gh) -> list[str]:

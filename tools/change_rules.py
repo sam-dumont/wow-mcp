@@ -48,7 +48,7 @@ RULES: list[tuple[str, list[str]]] = [
     (r"^wowstats/mcp/helppage\.(css|js|py)$", ["tests/test_help_full_browser.py", "tests/mcp/test_helppage.py", OWN]),
     (r"^site/", ["tests/test_browser.py", "tests/test_links.py"]),
     # The knowledge base: its tests only.
-    (r"^(data/kb/|data/kb-reference|tools/kb/)",
+    (r"^(data/kb\.lock|data/kb-changes/|data/kb-reference|tools/kb/|wowstats/kb/)",
      ["tests/test_kb_*.py", "tests/mcp/test_kb_*.py", "tests/analysis/test_kb_offline.py"]),
     # The shipper (the Windows end-to-end test runs in CI only: ci.yml's windows job).
     (r"^shipper/", ["tests/test_shipper*.py", "tests/test_recorder_install.py", "tests/test_windows_e2e.py"]),

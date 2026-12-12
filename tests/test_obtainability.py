@@ -199,7 +199,7 @@ class Fetch:
 
 def test_foreverdb_is_read_every_day(monkeypatch):
     """No weekly hold since 2026-11-25: taken yesterday, read again today."""
-    state = json.loads(watch.STATE.read_text(encoding="utf-8"))
+    state = watch.load_state()
     known = state["foreverdb"]["known"]
     today = date(2026, 12, 1)
     monkeypatch.setattr(watch, "today", lambda: today)

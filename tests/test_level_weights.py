@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from tests import kbtest
 from wowstats import gear, leveleasy, levelspecs, levelweights
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -292,17 +293,16 @@ def test_a_source_written_after_the_change_is_not_scaled():
 
 def test_check_says_when_the_knowledge_base_disagrees(doc, tmp_path):
     rs = leveleasy.load_judgments()["ruleset"]
-    kb = tmp_path / "rules.json"
-    kb.write_text(json.dumps({"rules": {"stats.health_per_stamina": {
-        "value": {"health_per_point": 20}, "source_url": "https://example.org/patch"}}}), encoding="utf-8")
-    bad = ex.ruleset_check(doc["shared"]["ruleset"], rs, kb)
+    rule = {"value": {"health_per_point": 20}, "source_url": "https://example.org/patch"}
+    with kbtest.use(tmp_path, {"rules.json": {"rules": {"stats.health_per_stamina": rule}}}):
+        bad = ex.ruleset_check(doc["shared"]["ruleset"], rs)
     assert bad == ["The knowledge base's stats.health_per_stamina says health_per_point is 20; the weights' "
                    "ruleset (health_per_stamina) has 15: update the ruleset from https://example.org/patch and "
                    "build the tables again."]
-    kb.write_text(json.dumps({"rules": {"stats.health_per_stamina": {"value": {"health_per_point": 15}}}}),
-                  encoding="utf-8")
-    assert ex.ruleset_check(doc["shared"]["ruleset"], rs, kb) == []
-    assert "changed since the tables were built" in ex.ruleset_check({}, rs, kb)[0]
+    with kbtest.use(tmp_path, {"rules.json": {"rules": {"stats.health_per_stamina": {
+            "value": {"health_per_point": 15}}}}}):
+        assert ex.ruleset_check(doc["shared"]["ruleset"], rs) == []
+        assert "changed since the tables were built" in ex.ruleset_check({}, rs)[0]
 
 
 def test_the_history_replay_ranks_a_pair_as_the_page_does():

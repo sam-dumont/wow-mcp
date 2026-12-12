@@ -6,6 +6,7 @@ data/kb.lock names the base, the way an image is pinned:
 - {"oci": "ghcr.io/sam-dumont/wow-mcp-kb", "tag": ..., "digest": "sha256:...", "content": ...}: a file
   published by .github/workflows/kb-publish.yml, pulled by its manifest digest (anonymous: the package is
   public), its layer checked against the manifest and its content against `content` (store.content_hash);
+- {"file": "<path>", "content": ...}: a KB file on disk (offline work, a fork's own base);
 - {"git": "<commit>", "content": ...}: the migration's starting point, the last commit whose data/kb was
   still JSON files (with data/kb-embeddings.bin), read with `git show`, until the first published file is
   pinned.
@@ -81,6 +82,9 @@ def materialize(out: Path, lock_path: Path = LOCK, changes_dir: Path = CHANGES, 
     base = lk["base"]
     if "oci" in base:
         pull(base["oci"], base["digest"], tmp)
+        db = store.connect(tmp)
+    elif "file" in base:  # a KB file on disk (offline work, a fork's own base)
+        shutil.copy(base["file"], tmp)
         db = store.connect(tmp)
     else:
         db = store.connect(tmp)
@@ -234,6 +238,7 @@ def read_vector_file(raw: bytes) -> dict[str, bytes]:
 def _token(repo: str, scope: str, secret: str | None = None) -> str:
     req = urllib.request.Request(f"https://{REGISTRY}/token?service={REGISTRY}&scope=repository:{repo}:{scope}",
                                  headers=dict(UA))
+    secret = secret or os.environ.get("GHCR_TOKEN")  # CI's GITHUB_TOKEN; without it, anonymous (a public package)
     if secret:
         user = os.environ.get("GHCR_USER") or "github-actions"
         req.add_header("Authorization", "Basic " + base64.b64encode(f"{user}:{secret}".encode()).decode())
@@ -343,9 +348,12 @@ def compact(db_path: Path, ref: str, tag: str, digest: str, content: str, lock_p
         if store.content_hash(db) != content:
             raise ValueError(f"{db_path} doesn't hold content {content}")
         if export is not None:
+            readme = (export / "README.md").read_bytes() if (export / "README.md").is_file() else None
             if export.exists():
                 shutil.rmtree(export)
             store.to_tree(db, export)
+            if readme is not None:
+                (export / "README.md").write_bytes(readme)
     finally:
         db.close()
     lk = lock(lock_path)

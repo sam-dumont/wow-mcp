@@ -5,6 +5,8 @@ and nothing is committed; a clean one lands byte for byte."""
 
 from __future__ import annotations
 
+import base64
+import contextlib
 import importlib.util
 import io
 import json
@@ -30,6 +32,9 @@ def load(name: str):
 
 apply, land = load("apply"), load("land")
 allowed = apply.allowed
+import web as kbweb  # noqa: E402 - tools/kb/web.py, the module apply.py and allowed.py import
+from tests import kbtest  # noqa: E402
+from wowstats.kb import api  # noqa: E402
 
 CLONE = "    git clone --depth 1 --branch {} https://github.com/fitzforge/polestar /tmp/polestar"
 
@@ -298,7 +303,7 @@ def test_no_release_moved_means_no_licence_read():
 def test_a_refusal_after_the_files_are_written_leaves_nothing_behind(repo, tmp_path, monkeypatch):
     """The last net (allowed.problems on the commits) refuses: the checkout is main again, new files gone."""
     cand = candidate(repo, tmp_path, [("x", {"data/route-reference.json": "{}\n", "tests/data/new.json": "{}\n"})])
-    monkeypatch.setattr(allowed, "problems", lambda base, head=None: ["paths: a last-net refusal"])
+    monkeypatch.setattr(allowed, "problems", lambda base, head=None, mode=None: ["paths: a last-net refusal"])
     refused(repo, run(repo, tmp_path, cand), "a last-net refusal")
     assert not (repo / "tests/data/new.json").exists()
 
@@ -336,62 +341,131 @@ def test_a_file_main_changed_since_the_build_started_is_refused_never_overwritte
     assert (repo / "data/route-reference.json").read_text() == '{"steps": 2}\n'
 
 
-WATCH = "data/kb/watch.json"
+# ---------------------------------------------------------------- the KB: each run its own changes file
 
 
-def _state(**known) -> str:
+WATCH = "watch.json"  # the KB document both modes move
+OWN = "data/kb-changes/2026-12-12-official-1-1.jsonl"
+
+
+def _state(**known) -> dict:
     st = {"client_build": {"url": "u", "known": "1.0"}, "official": [{"url": "p", "known": "a"}, {"url": "q", "known": "b"}]}
     for k, v in known.items():
         if k == "build":
             st["client_build"]["known"] = v
         else:
             st["official"][int(k[1:])]["known"] = v
-    return json.dumps(st, indent=2) + "\n"
+    return st
 
 
-def _two_modes(repo, tmp_path, watch_moves: dict, official_moves: dict) -> dict:
-    """One run: both modes built on the same main; the watch landed first, then the official mode applies."""
-    (repo / WATCH).parent.mkdir(parents=True, exist_ok=True)
-    (repo / WATCH).write_text(_state())
-    _git(repo, "add", "-A")
-    _git(repo, "commit", "-qm", "state")
-    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
-    cand = candidate(repo, tmp_path, [("official", {WATCH: _state(**official_moves),
+def ops_between(tmp: Path, before: dict, after: dict) -> list[dict]:
+    """The changes that turn a KB of `before`'s documents into one of `after`'s (python -m wowstats.kb diff)."""
+    a, b = kbtest.build(tmp / "ops-a.db", before), kbtest.build(tmp / "ops-b.db", after)
+    out = tmp / "ops.jsonl"
+    kbweb.kb_cli("diff", str(a), "--out", str(out), "--db", str(b))
+    return [json.loads(line) for line in out.read_text().splitlines() if line.strip()]
+
+
+def docs_after(tmp: Path, docs: dict, ops: list[dict]) -> dict:
+    """`docs` as a KB with `ops` applied (python -m wowstats.kb apply), document by document."""
+    db = kbtest.build(tmp / "after.db", docs)
+    (tmp / "after.jsonl").write_text(apply._changes_text(ops))
+    kbweb.kb_cli("apply", str(tmp / "after.jsonl"), "--db", str(db))
+    with api.use(db):
+        return {n: api.document(n) for n in api.names()}
+
+
+@pytest.fixture
+def kbs(tmp_path, monkeypatch):
+    """Main's KB in use (this checkout's), and the KB at the refs a test names (web.kb_at, which reads the real
+    repository's pin otherwise): {ref: documents}."""
+    at: dict[str, Path] = {}
+
+    @contextlib.contextmanager
+    def kb_at(ref):
+        with api.use(at[ref]) if ref in at else contextlib.nullcontext(api.path()) as p:
+            yield p
+
+    monkeypatch.setattr(kbweb, "kb_at", kb_at)
+    made = [0]
+
+    with contextlib.ExitStack() as stack:
+        def make(main: dict, refs: dict[str, dict] | None = None) -> None:
+            made[0] += 1
+            for i, (ref, docs) in enumerate((refs or {}).items()):
+                at[ref] = kbtest.build(tmp_path / f"at-{made[0]}-{i}.db", docs)
+            stack.enter_context(api.use(kbtest.build(tmp_path / f"main-{made[0]}.db", main)))
+
+        yield make
+
+
+def _two_runs(repo, tmp_path, kbs, main_moves: dict, own_moves: dict, own_state: dict | None = None) -> dict:
+    """One run: both modes built on the same main; the watch's changes landed first (another changes file on
+    main), then the official mode's candidate, built before it, applies."""
+    built_on = _git(repo, "rev-parse", "HEAD")
+    ops = ops_between(tmp_path, {WATCH: _state()}, {WATCH: own_state or _state(**own_moves)})
+    cand = candidate(repo, tmp_path, [("official", {OWN: apply._changes_text(ops),
                                                    "data/route-reference.json": '{"steps": 1}\n'})])
-    (repo / WATCH).write_text(_state(**watch_moves))
-    _git(repo, "commit", "-qam", "the watch's PR merged")
+    (repo / "data/kb-changes").mkdir(parents=True, exist_ok=True)
+    (repo / "data/kb-changes/2026-12-12-watch-1-1.jsonl").write_text("{}\n")  # main's KB moved: its bytes unread
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "the watch's PR merged")
     _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    kbs({WATCH: _state(**main_moves)}, {built_on: {WATCH: _state()}})
     return run(repo, tmp_path, cand)
 
 
-def test_two_modes_of_one_run_both_land_their_moves_of_the_shared_state(repo, tmp_path):
+def test_two_modes_of_one_run_both_land_their_moves_of_the_shared_state(repo, tmp_path, kbs):
     """2026-12-06: the watch's #548 moved `client_build` in watch.json; the official candidate, built on the
-    main before it, was refused on that file alone. Each mode's moves now go onto main's copy."""
-    res = _two_modes(repo, tmp_path, {"build": "2.0"}, {"o0": "a2"})
-    assert res["stopped"] == [] and res["committed"] == 1
-    assert json.loads((repo / WATCH).read_text()) == json.loads(_state(build="2.0", o0="a2"))
+    main before it, was refused on that file alone. Each run hands over its own changes file, made again on
+    main's KB when main's moved (apply.rebase_changes): both runs' moves land."""
+    res = _two_runs(repo, tmp_path, kbs, {"build": "2.0"}, {"o0": "a2"})
+    assert res["stopped"] == [] and res["committed"] == 1, res
+    landed = [json.loads(x) for x in (repo / OWN).read_text().splitlines()]
+    assert docs_after(tmp_path, {WATCH: _state(build="2.0")}, landed)[WATCH] == _state(build="2.0", o0="a2")
     assert (repo / "data/route-reference.json").read_text() == '{"steps": 1}\n'
 
 
-def test_both_modes_moving_one_value_differently_is_refused(repo, tmp_path):
-    res = _two_modes(repo, tmp_path, {"o0": "a3"}, {"o0": "a2"})
+def test_both_modes_moving_one_value_differently_is_refused(repo, tmp_path, kbs):
+    res = _two_runs(repo, tmp_path, kbs, {"o0": "a3"}, {"o0": "a2"})
     refused(repo, res, f"`{WATCH}`: main moved a value this build moved too")
-    assert json.loads((repo / WATCH).read_text())["official"][0]["known"] == "a3"
+    assert not (repo / OWN).exists()
 
 
-def test_the_shared_state_is_still_judged_after_the_merge(repo, tmp_path):
-    """The merged file goes through the same checks: a key the job may not move is refused."""
-    (repo / WATCH).parent.mkdir(parents=True, exist_ok=True)
-    (repo / WATCH).write_text(_state())
-    _git(repo, "add", "-A")
-    _git(repo, "commit", "-qm", "state")
-    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
-    cand = candidate(repo, tmp_path, [("official", {WATCH: _state().replace('"url": "p"', '"url": "evil"')})])
-    (repo / WATCH).write_text(_state(build="2.0"))
-    _git(repo, "commit", "-qam", "the watch's PR merged")
-    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
-    res = run(repo, tmp_path, cand)
+def test_the_shared_state_is_still_judged_after_the_merge(repo, tmp_path, kbs):
+    """The merged document goes through the same checks: a key the job may not move is refused."""
+    evil = _state()
+    evil["official"][0]["url"] = "evil"
+    res = _two_runs(repo, tmp_path, kbs, {"build": "2.0"}, {}, own_state=evil)
     refused(repo, res, "url")
+
+
+def test_a_changes_file_is_data_its_ops_and_its_documents_checked(repo, tmp_path, kbs):
+    kbs({WATCH: _state()})
+    good = apply._changes_text(ops_between(tmp_path, {WATCH: _state()}, {WATCH: _state(o0="a2")}))
+    assert apply.content_problems(OWN, None, good.encode()) == []
+    assert apply.content_problems(OWN, b"{}\n", good.encode())  # another run's file, changed
+    other = json.dumps({**json.loads(good.splitlines()[0]), "doc": "sources.json"})  # the allow list: a person's
+    for line, words in ((other, "sources.json"),
+                        ('{"op": "exec", "doc": "watch.json"}', "not a changeset op"),
+                        ("not json", "JSON"),
+                        ('{"op": "vec", "key": "zz", "v": "AA=="}', "SHA-1")):
+        got = apply.content_problems(OWN, None, (line + "\n").encode())
+        assert got and any(words in g for g in got), (line, got)
+    assert any("isn't UTF-8" in g for g in apply.content_problems(OWN, None, b"\xff\xfe"))
+
+
+def test_merge3_takes_each_sides_moves_and_refuses_one_value_moved_twice():
+    base = {"a": 1, "rows": [{"id": "x", "v": 1}, {"id": "y", "v": 1}], "pos": [1, 2]}
+    main = {"a": 2, "rows": [{"id": "x", "v": 1}, {"id": "y", "v": 1}, {"id": "m", "v": 0}], "pos": [1, 3]}
+    new = {"a": 1, "rows": [{"id": "x", "v": 2}], "pos": [9, 2], "b": 1}
+    assert apply.merge3(base, main, new) == {"a": 2, "rows": [{"id": "x", "v": 2}, {"id": "m", "v": 0}],
+                                             "pos": [9, 3], "b": 1}
+    with pytest.raises(apply._Conflict):
+        apply.merge3(base, {**main, "a": 3}, {**new, "a": 4})
+    with pytest.raises(apply._Conflict):  # main changed a row the build removed
+        apply.merge3(base, {**main, "rows": [{"id": "x", "v": 1}, {"id": "y", "v": 5}]}, new)
+    assert apply.merge3(apply._MISSING, apply._MISSING, {"new": 1}) == {"new": 1}
 
 
 # ---------------------------------------------------------------- the build job's texts, made inert
@@ -453,19 +527,18 @@ def test_a_land_step_that_crashes_keeps_the_one_stop_issue(monkeypatch, capsys):
     assert "OSError: gh: not found" in calls[0][2] and "::error::" in capsys.readouterr().out
 
 
-def test_publisher_verifies_added_staff_replies_and_preserves_existing_ones(repo, tmp_path, monkeypatch):
+def test_publisher_verifies_added_staff_replies_and_preserves_existing_ones(repo, tmp_path, monkeypatch, kbs):
     from tools.kb import web
 
     host = "us.forums.blizzard.com"
-    path = "data/kb/forum-staff.json"
-    old = json.dumps({host: {"2403040": [17]}})
-    new = json.dumps({host: {"2403040": [17, 18]}})
-    (repo / path).parent.mkdir(parents=True, exist_ok=True)
-    (repo / path).write_text(old)
-    _git(repo, "add", path)
-    _git(repo, "commit", "-qm", "known staff post")
-    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
-    cand = candidate(repo, tmp_path, [("new verified reply", {path: new})])
+    path = "forum-staff.json"  # the KB document
+    old, new = {host: {"2403040": [17]}}, {host: {"2403040": [17, 18]}}
+    kbs({path: old})
+
+    def changes(doc: dict) -> bytes:
+        return apply._changes_text(ops_between(tmp_path, {path: old}, {path: doc})).encode()
+
+    cand = candidate(repo, tmp_path, [("new verified reply", {OWN: changes(new).decode()})])
     post = {"topic_id": 2403040, "post_number": 18, "staff": True}
     urls = []
 
@@ -475,18 +548,19 @@ def test_publisher_verifies_added_staff_replies_and_preserves_existing_ones(repo
 
     monkeypatch.setattr(web.Fetcher, "get", fetch)
     assert not run(repo, tmp_path, cand)["stopped"]
-    assert (repo / path).read_text() == new
+    landed = [json.loads(x) for x in (repo / OWN).read_text().splitlines()]
+    assert docs_after(tmp_path, {path: old}, landed)[path] == new
     assert set(urls) == {f"https://{host}/en/wow/posts/by_number/2403040/18.json"}
     for changed in ({"staff": False}, {"topic_id": 7}, {"post_number": 17}):
         with monkeypatch.context() as ctx:
             for k, v in changed.items():
                 ctx.setitem(post, k, v)
-            assert apply.content_problems(path, old.encode(), new.encode())
+            assert apply.content_problems(OWN, None, changes(new))
     for bad in ({"example.com": {"1": [2]}}, {host: {"2403040": [True]}}, {host: {"2403040": [18]}}):
-        assert apply.content_problems(path, old.encode(), json.dumps(bad).encode())
-    assert allowed.staff_problems(path, old, None)
+        assert apply.content_problems(OWN, None, changes(bad))
+    assert allowed.staff_problems(path, json.dumps(old), None)
     monkeypatch.setattr(web.Fetcher, "get", lambda self, url: (503, b""))
-    assert apply.content_problems(path, old.encode(), new.encode())
+    assert apply.content_problems(OWN, None, changes(new))
 
 
 def test_foreverdbs_licence_files_are_checked_only_where_the_candidate_changes_them(monkeypatch):
@@ -516,59 +590,43 @@ def test_foreverdbs_licence_files_are_checked_only_where_the_candidate_changes_t
     assert why and "GPL-3.0" in why[0]
 
 
-# ---------------------------------------------------------------- a file made from the KB is made again, never refused
+# ---------------------------------------------------------------- the KB's vectors ride the changes file
 
 
-VEC = "data/kb-embeddings.bin"
+KEY = "a" * 40
+VECTOR = base64.b64encode(bytes(allowed.VECTOR_BYTES)).decode()
 
 
-def test_main_moving_the_kb_vectors_is_no_refusal_they_are_made_again_on_mains_kb(repo, tmp_path):
+def test_a_runs_vectors_are_carried_onto_mains_kb(tmp_path, kbs):
     """2026-12-11: the official candidate was refused on data/kb-embeddings.bin after the same run's watch PR
-    (#796) merged a new KB export. The vectors are made from the KB text, so they are made again on the
-    branch's KB, main's vectors kept next to the candidate's (tools/kb/embed.py --also)."""
-    (repo / VEC).write_bytes(b"main-0")
-    _git(repo, "add", "-A")
-    _git(repo, "commit", "-qm", "vectors")
-    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
-    cand = candidate(repo, tmp_path, [("official", {VEC: "candidate", "data/route-reference.json": '{"steps": 1}\n'})])
-    (repo / VEC).write_bytes(b"main-1")
-    _git(repo, "commit", "-qam", "the watch's PR merged a KB export")
-    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
-    head = _git(repo, "rev-parse", "HEAD")
-    seen = []
-
-    def remake(main_ref):
-        seen.append((main_ref, (repo / VEC).read_bytes()))
-        (repo / VEC).write_bytes(b"both")
-        return [VEC]
-
-    res = run(repo, tmp_path, cand, remake=remake)
-    assert res["stopped"] == [] and res["committed"] == 1, res
-    assert seen == [(head, b"candidate")]  # made from the candidate's tree, main's head named for its vectors
-    assert (repo / VEC).read_bytes() == b"both"
-    assert (repo / "data/route-reference.json").read_text() == '{"steps": 1}\n'
-    assert _git(repo, "status", "--porcelain") == ""
+    (#796) merged a new KB export. The vectors now live in the KB: a run's `vec` ops are carried onto main's
+    KB with its documents, whatever main embedded meanwhile."""
+    ops = ops_between(tmp_path, {WATCH: _state()}, {WATCH: _state(o0="a2")})
+    ops.append({"op": "vec", "key": KEY, "v": VECTOR})
+    kbs({WATCH: _state(build="2.0")}, {"built": {WATCH: _state()}})
+    again = apply.rebase_changes(ops, "built")
+    assert {"op": "vec", "key": KEY, "v": VECTOR} in again
+    assert docs_after(tmp_path, {WATCH: _state(build="2.0")}, again)[WATCH] == _state(build="2.0", o0="a2")
+    # Main's KB as the run's was built on: the changes go as they are.
+    kbs({WATCH: _state()}, {"built": {WATCH: _state()}})
+    assert apply.rebase_changes(ops, "built") == ops
 
 
-def test_a_candidate_without_the_kb_vectors_does_not_make_them(repo, tmp_path):
-    cand = candidate(repo, tmp_path, [("x", {"data/route-reference.json": '{"steps": 1}\n'})])
-    res = run(repo, tmp_path, cand, remake=lambda main_ref: pytest.fail("made without a reason"))
-    assert res["stopped"] == [] and res["committed"] == 1
-
-
-def test_lands_rebase_makes_the_kb_vectors_again_instead_of_a_conflict(repo, monkeypatch):
-    """The same race one step later: main moved the vectors between apply and land (tools/kb/land.py rebase)."""
-    (repo / VEC).write_bytes(b"main-0")
-    _git(repo, "add", "-A")
-    _git(repo, "commit", "-qm", "vectors")
+def test_lands_rebase_makes_the_changes_again_on_mains_kb_instead_of_a_conflict(repo, tmp_path, kbs, monkeypatch):
+    """The same race one step later: main's KB moved between apply and land (tools/kb/land.py rebase)."""
     base = _git(repo, "rev-parse", "HEAD")
     _git(repo, "switch", "-q", "-c", "kb-official")
-    (repo / VEC).write_bytes(b"candidate")
+    ops = ops_between(tmp_path, {WATCH: _state()}, {WATCH: _state(o0="a2")})
+    (repo / "data/kb-changes").mkdir(parents=True)
+    (repo / OWN).write_text(apply._changes_text(ops))
     (repo / "data/route-reference.json").write_text('{"steps": 1}\n')
-    _git(repo, "commit", "-qam", "official")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "official")
     _git(repo, "switch", "-q", "main")
-    (repo / VEC).write_bytes(b"main-1")
-    _git(repo, "commit", "-qam", "another KB PR merged")
+    (repo / "data/kb-changes").mkdir(parents=True, exist_ok=True)
+    (repo / "data/kb-changes/2026-12-12-watch-1-1.jsonl").write_text("{}\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "another KB PR merged")
     main_now = _git(repo, "rev-parse", "HEAD")
     _git(repo, "switch", "-q", "kb-official")
     monkeypatch.setattr(land, "ROOT", repo)
@@ -576,18 +634,23 @@ def test_lands_rebase_makes_the_kb_vectors_again_instead_of_a_conflict(repo, mon
     monkeypatch.setattr(land, "git", lambda *a, **k: "" if a[:1] == ("fetch",) else real(*a, **k))
     _git(repo, "update-ref", "refs/remotes/origin/main", main_now)
     monkeypatch.setattr(land, "regate", lambda base, out, md: {})
-
-    def remake(main_ref):
-        assert main_ref == main_now and (repo / VEC).read_bytes() == b"candidate"
-        (repo / VEC).write_bytes(b"both")
-        return [VEC]
-
-    monkeypatch.setattr(land.apply, "remake_derived", remake)
+    monkeypatch.setattr(land.apply, "ROOT", repo)  # land's own copy of apply.py, as the job imports it
+    calls = []
+    real_rebase = land.apply.rebase_changes
+    monkeypatch.setattr(land.apply, "rebase_changes", lambda *a: calls.append(a[1:]) or real_rebase(*a))
+    kbs({}, {base: {WATCH: _state()}, main_now: {WATCH: _state(build="2.0")}})
     got = land.rebase(base)
     assert got["state"] == "rebased", got
+    assert calls == [(base, main_now)]
     assert _git(repo, "merge-base", "HEAD", main_now) == main_now
-    assert (repo / VEC).read_bytes() == b"both"
+    landed = [json.loads(x) for x in (repo / OWN).read_text().splitlines()]
+    assert docs_after(tmp_path, {WATCH: _state(build="2.0")}, landed)[WATCH] == _state(build="2.0", o0="a2")
     assert (repo / "data/route-reference.json").read_text() == '{"steps": 1}\n'
+    # Main moved the same value differently: a conflict, the branch as it was.
+    before = _git(repo, "rev-parse", "HEAD")
+    kbs({}, {base: {WATCH: _state()}, main_now: {WATCH: _state(o0="a3")}})
+    assert land.rebase(base)["state"] == "conflict"
+    assert _git(repo, "rev-parse", "HEAD") == before
 
 
 def test_lands_rebase_still_stops_on_a_conflict_in_any_other_file(repo, monkeypatch):
@@ -608,14 +671,13 @@ def test_lands_rebase_still_stops_on_a_conflict_in_any_other_file(repo, monkeypa
     assert (repo / "data/route-reference.json").read_text() == '{"steps": 1}\n'
 
 
-def test_embed_keeps_the_vectors_of_every_file_it_is_given_and_embeds_nothing_known(tmp_path, monkeypatch):
+def test_embed_keeps_the_vectors_it_has_and_embeds_nothing_known(tmp_path, monkeypatch):
     np = pytest.importorskip("numpy")
     emb = load("embed")
     v = {k: np.full(emb.embed.DIMS, i, dtype=np.float32) for i, k in enumerate(("a", "b", "c"))}
-    emb.embed.write_vectors(tmp_path / "branch.bin", {"a": v["a"], "c": v["c"]})
-    emb.embed.write_vectors(tmp_path / "main.bin", {"b": v["b"]})
-    monkeypatch.setattr(emb, "documents", lambda: {"a": "A", "b": "B"})
-    monkeypatch.setattr(emb.embed, "Encoder", lambda d: pytest.fail("a known text was embedded again"))
-    assert emb.main(["--out", str(tmp_path / "branch.bin"), "--also", str(tmp_path / "main.bin")]) == 0
-    keys, mat = emb.embed.read_vectors(tmp_path / "branch.bin")
-    assert keys == ["a", "b"] and mat[1][0] == 1
+    with kbtest.use(tmp_path, {}):
+        api.put_vectors(v)
+        monkeypatch.setattr(emb, "documents", lambda: {"a": "A", "b": "B"})
+        monkeypatch.setattr(emb.embed, "Encoder", lambda d: pytest.fail("a known text was embedded again"))
+        assert emb.main([]) == 0
+        assert sorted(api.vector_keys()) == ["a", "b"]  # c's text is gone: its vector too

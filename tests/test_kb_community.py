@@ -17,6 +17,7 @@ import pytest
 
 from wowstats import classmeta as cm
 from wowstats import news
+from wowstats.kb import api
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools" / "kb"))
@@ -267,11 +268,11 @@ def test_no_username_in_any_output(monkeypatch, no_digest, tmp_path):
 
 
 def test_the_shipped_file_if_any_holds_the_stored_fields_only():
-    p = ROOT / "data" / "kb" / "community.json"
-    if not p.exists():
+    doc = api.document("community.json")
+    if doc is None:
         pytest.skip("no community week shipped yet")
     allowed = {"id", "source", "title", "url", "date", "replies", "likes", "text", "classes"}
-    for w in json.loads(p.read_text())["weeks"]:
+    for w in doc["weeks"]:
         for it in w["items"]:
             assert set(it) <= allowed and it["url"].startswith("https://")
 

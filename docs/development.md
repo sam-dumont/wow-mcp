@@ -435,7 +435,7 @@ release.yml's skipped job `test` passed the gate before ci.yml's own
   and its Dependabot secrets; Dependabot reads the digests with them too).
 - **Moved by kb-refresh**, every day: the Polestar tag (`tools/polestar-tag`)
   and forever-db's (`tools/forever-db-tag`) with their exports, when a
-  release passes the job's checks, the client build in `data/kb/watch.json`,
+  release passes the job's checks, the client build in the KB's `watch.json`,
   ForeverDB.net's data (`data/foreverdb/`, `data/foreverdb-weights.json`)
   when its files change, and any export of `tools/kb/rebuild.py` that no
   longer matches its committed file (docs/kb.md, "The daily rebuild").
@@ -577,7 +577,7 @@ waits for that run and goes red when it fails.
 
 - Only the refresh job's merges count (`tools/release/kb.py guard`: branch
   `kb-<mode>` of this repository, opened by a bot, label `kb-watch`). A
-  person's PR that touches `data/kb` rides the next release like any other.
+  person's PR that touches the KB (`data/kb.lock`, `data/kb-changes/`) rides the next release like any other.
 - **No release while a candidate series is open** (a `v*-rc.N` tag newer
   than the last final, or a candidate on main). The KB rides the next
   candidate or the final; the kb-release run's summary says so.
@@ -585,7 +585,7 @@ waits for that run and goes red when it fails.
   press the button as above, the KB goes with it.
 - The notes get a "Knowledge base" section, one line: `Knowledge base
   refresh (#12 watch): Polestar <old tag> to <new tag>; lanes levelling.`
-  `kb.py note` builds it from the repository (`data/kb/watch.json` before
+  `kb.py note` builds it from the repository (the KB's `watch.json` before
   and after, the changed lane files, a Polestar tag that is a plain
   version), never from a PR's title or body or a page's text. Whatever else
   merged since the last release goes out in the same patch release.

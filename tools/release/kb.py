@@ -1,6 +1,7 @@
 """A knowledge base refresh merged on main becomes a stable patch release
-(owner, 2026-11-21): the KB is baked into the image (Dockerfile, `COPY
-data/kb`), and Renovate or Dependabot only see a new version. Not a
+(owner, 2026-11-21): the KB is baked into the image (its SQLite file,
+materialized from data/kb.lock and data/kb-changes/), and Renovate or
+Dependabot only see a new version. Not a
 `-kb.<date>` prerelease (it sorts below the release) nor `+build` metadata
 (ignored, and not a valid Docker tag).
 
@@ -9,7 +10,7 @@ plan asks `note`. All three read git and GitHub's API (gh, GH_TOKEN):
 
   guard SHA   Is SHA the merge of a kb-refresh PR? Prints kb=1|0 (and pr,
               mode). Only a PR the refresh job opened counts (`is_kb_pr`), not
-              any push that touches data/kb.
+              any push that touches the KB (data/kb.lock, data/kb-changes/).
   check       On the checked-out main: release=true|false, version, reason,
               note. No release while a candidate series is open (the KB rides
               the next candidate or the final), nor on an untagged version
@@ -18,8 +19,9 @@ plan asks `note`. All three read git and GitHub's API (gh, GH_TOKEN):
               since the last v* tag, by PR number and mode, and what moved.
 
 The note is made from what the repository holds after the gates passed
-(data/kb/watch.json, the changed file names, a Polestar tag that is a plain
-version), never from a PR's title or body, a page or a release note.
+(the KB's watch.json at each merge, the KB documents its changes file names,
+the changed file names, a Polestar tag that is a plain version), never from a
+PR's title or body, a page or a release note.
 """
 
 from __future__ import annotations
@@ -44,15 +46,19 @@ DATA_TAG_RE = re.compile(r"^data-v\d{4}\.\d{1,2}\.\d{1,3}$")  # forever-db's: da
 BUILD_RE = re.compile(r"^\d+(?:\.\d+){1,4}$")
 KEY_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")  # an official page's key
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 .-]{0,29}$")  # an addon's name: "WoWSims Exporter"
-WATCH = "data/kb/watch.json"
-LANES = re.compile(r"^data/kb/research/([a-z0-9][a-z0-9-]{0,39})\.json$")
+# The KB: one SQLite file built from a pin and the change files each refresh run adds (wowstats/kb).
+KB_LOCK = "data/kb.lock"
+KB_CHANGES = "data/kb-changes/"
+WATCH = "watch.json"  # the KB document
+LANES = re.compile(r"^research/([a-z0-9][a-z0-9-]{0,39})\.json$")
 FILES = {
-    "data/kb/rules.json": "rules",
-    "data/kb/news.json": "news digest",
-    "data/kb/digest-history.json": "news digest",
-    "data/kb/community.json": "community corner",
-    "data/kb/sweep.json": "source sweep",
+    "rules.json": "rules",
+    "news.json": "news digest",
+    "digest-history.json": "news digest",
+    "community.json": "community corner",
+    "sweep.json": "source sweep",
 }
+DOC = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,120}$")  # a KB document's name as a changes file holds it
 
 
 @dataclass(frozen=True)
@@ -212,12 +218,49 @@ def git(root: Path, *args: str, check: bool = True) -> str:
     return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=check).stdout.strip()
 
 
+# watch.json as the KB held it at a revision: the KB materialized there (python -m wowstats.kb materialize --at),
+# in the project's environment (this module runs with --no-project; the KB's code needs the project's).
+_WATCH_AT = """
+import json, subprocess, sys, tempfile
+from pathlib import Path
+with tempfile.TemporaryDirectory() as t:
+    p = Path(t) / "at.db"
+    subprocess.run([sys.executable, "-m", "wowstats.kb", "materialize", "--at", sys.argv[1], "--out", str(p)],
+                   check=True, capture_output=True)
+    from wowstats.kb import api
+    with api.use(p):
+        print(json.dumps(api.document("watch.json") or {}))
+"""
+
+
 def watch_at(root: Path, rev: str) -> dict:
-    text = git(root, "show", f"{rev}:{WATCH}", check=False)
+    """The KB's watch.json at `rev`; {} when it can't be read (a revision before the KB had a pin)."""
+    if not git(root, "ls-tree", "--name-only", rev, "--", KB_LOCK, check=False):
+        return {}
+    r = subprocess.run(["uv", "run", "--frozen", "python", "-c", _WATCH_AT, rev], cwd=root, capture_output=True,
+                       text=True)
     try:
-        return json.loads(text) if text else {}
+        got = json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else {}
     except json.JSONDecodeError:
         return {}
+    return got if isinstance(got, dict) else {}
+
+
+def kb_documents(root: Path, sha: str, files: tuple[str, ...]) -> tuple[str, ...]:
+    """The KB documents the changes files a commit added or changed name (each line's `doc`)."""
+    docs: list[str] = []
+    for f in files:
+        if not (f.startswith(KB_CHANGES) and f.endswith(".jsonl")):
+            continue
+        for line in git(root, "show", f"{sha}:{f}", check=False).splitlines():
+            try:
+                op = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            d = op.get("doc") if isinstance(op, dict) else None
+            if isinstance(d, str) and DOC.match(d) and d not in docs:
+                docs.append(d)
+    return tuple(docs)
 
 
 def pulls(repo: str, sha: str) -> list[dict]:
@@ -242,10 +285,11 @@ def changes_since(root: Path, repo: str, since: str) -> list[Change]:
     """The kb-refresh merges on main's first-parent line after `since`, oldest first."""
     span = f"{since}..HEAD" if since else "HEAD"
     found = []
-    for sha in git(root, "rev-list", "--reverse", "--first-parent", span, "--", "data/kb").split():
+    for sha in git(root, "rev-list", "--reverse", "--first-parent", span, "--", KB_LOCK, KB_CHANGES).split():
         pr = kb_pr(repo, sha)
         if pr:
             files = tuple(git(root, "diff-tree", "--no-commit-id", "--name-only", "-r", f"{sha}^", sha).split("\n"))
+            files += kb_documents(root, sha, files)
             found.append(Change(pr[0], pr[1], watch_at(root, f"{sha}^"), watch_at(root, sha), files))
     return found
 

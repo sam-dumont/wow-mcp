@@ -1,6 +1,6 @@
 # A knowledge base refresh merged on main goes out as a stable patch release
-# by itself (owner, 2026-11-21): the KB is baked into the image (Dockerfile,
-# `COPY data/kb`), and the people who run it (Renovate, Dependabot) only move
+# by itself (owner, 2026-11-21): the KB is baked into the image (its SQLite
+# file, materialized from data/kb.lock and data/kb-changes/), and the people who run it (Renovate, Dependabot) only move
 # on a new version. The same for the daily watch's static data (owner,
 # 2026-11-25): ForeverDB.net's and forever-db's data, the Polestar exports and
 # whatever else tools/kb/rebuild.py rebuilds live under data/ (the Dockerfile
@@ -15,7 +15,7 @@
 # this runs on it. `paths` keeps it off most pushes; the guard step keeps it
 # to a kb-refresh merge (tools/release/kb.py guard: a merged PR from branch
 # kb-<mode> of this repository, opened by a bot, labelled kb-watch). A
-# person's PR that touches data/kb releases nothing.
+# person's PR that touches the KB (data/kb.lock, data/kb-changes/) releases nothing.
 #
 # It then presses the release button (release.yml, channel stable, bump
 # patch, kb on, not a dry run) and waits for that run: one release pipeline,
@@ -36,7 +36,8 @@ name: kb-release
 on:
   push:
     branches: [main]
-    # Every file a kb-refresh PR writes: the KB, the static data the daily
+    # Every file a kb-refresh PR writes: the KB (data/kb.lock, its pin, and
+    # data/kb-changes/, each run's changes file), the static data the daily
     # rebuild makes (tools/kb/rebuild.py EXPORTS, all under data/), the pins.
     paths: ["data/**", "tools/polestar-tag", "tools/forever-db-tag"]
 
