@@ -1487,16 +1487,22 @@ def start(apps, every: float = CHECK_S, chore=None) -> threading.Thread:
     again: set[int] = set()  # woken while their check ran: checked again when it ends
 
     def one(app) -> None:
-        try:
-            app.prebuilt.check()
-        except Exception as e:  # noqa: BLE001 - one person's bug doesn't stop the others
-            log(f"build failed: {e!r}")
-        finally:
+        # Woken during its check: checked again here, in its own thread. It
+        # used to set WAKE instead, and that wake marked every other person
+        # whose check was under way for another check, whose end woke the
+        # pass again: on an idle server with a few people the checks ran back
+        # to back for good, over a core of CPU with nothing to build
+        # (tools/loadtest/save_trace.py, #824: 14 checks a second, 5 people).
+        while True:
+            try:
+                app.prebuilt.check()
+            except Exception as e:  # noqa: BLE001 - one person's bug doesn't stop the others
+                log(f"build failed: {e!r}")
             with _RUNNING_LOCK:
-                _RUNNING.pop(id(app), None)
-                if id(app) in again:
-                    again.discard(id(app))
-                    WAKE.set()
+                if id(app) not in again:
+                    _RUNNING.pop(id(app), None)
+                    return
+                again.discard(id(app))
 
     def loop():
         woken = True  # the first pass, or one WAKE started: a check under way is run again after it
