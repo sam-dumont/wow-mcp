@@ -637,6 +637,44 @@ def test_the_query_process_answers_like_in_process(demo):
         w.close()
 
 
+def test_query_snapshot_survives_worker_restart_and_goes_on_close(demo, tmp_path, monkeypatch):
+    from wowstats.analysis import duckproc
+
+    monkeypatch.setenv("SQLITE_TMPDIR", str(tmp_path))
+    w = duckproc.Worker(demo["db"], TABLES, keep_snapshot=True)
+    try:
+        play = duck.ReadOnlyDuck(demo["con"], tables=TABLES, worker=w)
+        sql = "SELECT level, played_s FROM levels ORDER BY level"
+        assert play.run(sql) == demo["play"].run(sql)
+        snapshot = w._snapshot
+        stat = snapshot.stat()
+        w._cell[0].kill()
+        w._cell[0].wait(timeout=5)
+        assert play.run(sql) == demo["play"].run(sql)
+        assert w.starts == 2 and snapshot.stat().st_mtime_ns == stat.st_mtime_ns
+    finally:
+        w.close()
+    assert not list(tmp_path.iterdir())
+
+
+def test_guide_intervals_preserve_edges_gaps_and_unknown_places():
+    import duckdb
+
+    with duckdb.connect() as con:
+        con.execute("CREATE TABLE timeline(t0 DOUBLE,t1 DOUBLE,guide VARCHAR,step BIGINT,instance VARCHAR)")
+        con.executemany("INSERT INTO timeline VALUES (?,?,?,?,?)", [
+            (3, 5, "a", 1, None), (0, 3, "a", 1, None), (5, 6, "a", 2, None),
+            (9, 10, "a", 2, None), (10, 11, None, None, None), (11, 12, None, None, "dungeon"),
+        ])
+        semantic._guide_intervals(con)
+        assert con.execute("SELECT COUNT(*) FROM _guide_intervals").fetchone() == (5,)
+        query = ("SELECT t, CASE WHEN t <= tl.t1 THEN guide END, CASE WHEN t <= tl.t1 THEN step END, "
+                 "CASE WHEN t <= tl.t1 THEN instance END FROM range(0,14) q(t) ASOF LEFT JOIN {} tl "
+                 "ON t > tl.t0 ORDER BY t")
+        expected = con.execute(query.format("timeline")).fetchall()
+        assert con.execute(query.format("_guide_intervals")).fetchall() == expected
+
+
 def test_a_compiled_shape_serves_any_values_and_any_layer_at_its_signature(demo):
     """A question's parts are compiled once per shape (semantic._compiled):
     the next question of that shape, with other values or on another Layer

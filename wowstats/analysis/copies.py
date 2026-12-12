@@ -41,7 +41,6 @@ import contextvars
 import copy
 import functools
 import os
-import tempfile
 import threading
 import time
 import uuid
@@ -432,7 +431,7 @@ def build(rows: list[dict], char: str, key: tuple | None = None, probe: tuple | 
         # tight copy budget. Scratch lives as long as the last held reader.
         scratch = None
         if len(rows) >= prep.DISK_HISTORY_ROWS:
-            scratch = cleanup.enter_context(tempfile.TemporaryDirectory(prefix="wow-analysis-"))
+            scratch = cleanup.enter_context(duck.scratch("wow-analysis-"))
 
         def work(name):
             return {"database": os.path.join(scratch, name)} if scratch else {}

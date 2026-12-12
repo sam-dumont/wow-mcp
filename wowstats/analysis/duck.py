@@ -121,6 +121,17 @@ def _finite(v):
     return None if isinstance(v, float) and not math.isfinite(v) else v
 
 
+def scratch(prefix: str) -> tempfile.TemporaryDirectory:
+    """Use the disk scratch volume beside SQLite when the service has one."""
+    folder = os.environ.get("SQLITE_TMPDIR")
+    if folder:
+        try:
+            return tempfile.TemporaryDirectory(prefix=prefix, dir=folder)
+        except OSError:
+            pass
+    return tempfile.TemporaryDirectory(prefix=prefix)
+
+
 def mirror(db: sqlite3.Connection, tables=None, rows: bool = True, keep: str | None = None, *,
            database: str | None = None):
     """A private DuckDB with the prep's tables (all of them, or `tables`),

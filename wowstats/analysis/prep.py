@@ -1287,6 +1287,8 @@ def _rides(rec: list[dict], sess_of: list[int], trips: dict) -> tuple[dict[int, 
     from wowstats.plan import tripcost  # wowstats.plan reads this module's TRAVEL
 
     legs = tripcost.transport_legs(trips)
+    if not legs:
+        return {}, set()
     frames = trips.get("frames") or {}
     reach, far = tripcost.DOCK_REACH_YD, tripcost.ARRIVAL_REACH_YD
     # The maps an end can be seen from (its frame, the arrival reach wider): most records are on none.
@@ -1294,17 +1296,17 @@ def _rides(rec: list[dict], sess_of: list[int], trips: dict) -> tuple[dict[int, 
     maps = {int(m) for m, (c, left, right, top, bottom) in frames.items()
             if any(pt[0] == c and min(top, bottom) - far <= pt[1] <= max(top, bottom) + far
                    and min(left, right) - far <= pt[2] <= max(left, right) + far for pt in ends)}
-    at: dict[int, tuple] = {}  # record index -> its world point, for a record with a position near a route
-    placed: list[int] = []  # every record with a position, in order
-    for i, r in enumerate(rec):
-        m = _int(r.get("map_id")) if r.get("kind") not in ("map", "poi") else None
-        x, y = (_flt(r.get("x")), _flt(r.get("y"))) if m is not None else (None, None)
-        if x is None or y is None:
-            continue
-        placed.append(i)
-        pt = tripcost.to_world(trips, m, x, y) if m in maps else None
-        if pt:
-            at[i] = pt
+    def positions(start, stop):
+        # A valid position on an unrelated map still breaks dock adjacency.
+        for i in range(start, stop):
+            r = rec[i]
+            m = _int(r.get("map_id")) if r.get("kind") not in ("map", "poi") else None
+            if m is None:
+                continue
+            x, y = _flt(r.get("x")), _flt(r.get("y"))
+            if x is not None and y is not None:
+                yield i, tripcost.to_world(trips, m, x, y) if m in maps else None
+
     starts: dict[int, str] = {}
     stops: set[int] = set()
     taken: list[tuple[int, int]] = []
@@ -1315,30 +1317,28 @@ def _rides(rec: list[dict], sess_of: list[int], trips: dict) -> tuple[dict[int, 
         taken.append((a, b))
 
     def flag(on: int, off: int | None, last: int) -> None:
+        boarding = next((pt for _, pt in positions(on, on + 1)), None)
+        arrival = next((pt for _, pt in positions(off, off + 1)), None) if off is not None else None
         best = None
         for tid, s, e in legs:
-            if tripcost.yards(at.get(on), s) > reach:
+            if tripcost.yards(boarding, s) > reach:
                 continue
-            if off is not None and tripcost.yards(at.get(off), e) <= far:
-                end = off
-            else:
-                run = []
-                for k in range(on + 1, (off if off is not None else last) + 1):
-                    if rec[k].get("kind") == "taxi":
-                        break
-                    if k not in at_all:
-                        continue
-                    if tripcost.yards(at.get(k), e) <= far:
-                        run.append(k)
-                    elif run:
+            end, distance = off, tripcost.yards(arrival, e)
+            if distance > far:
+                end = None
+                stop = off + 1 if off is not None else last + 1
+                stop = next((k for k in range(on + 1, stop) if rec[k].get("kind") == "taxi"), stop)
+                for k, pt in positions(on + 1, stop):
+                    d = tripcost.yards(pt, e)
+                    if d <= far:
+                        end, distance = k, d
+                    elif end is not None:
                         break  # left the far end: a hearth, a walk away
-                end = run[-1] if run else None
-            if end is not None and (best is None or tripcost.yards(at.get(end), e) < best[0]):
-                best = (tripcost.yards(at.get(end), e), end, tid)
+            if end is not None and (best is None or distance < best[0]):
+                best = (distance, end, tid)
         if best:
             ride(on, best[1], best[2])
 
-    at_all = set(placed)
     on = None
     for i, r in enumerate(rec):
         if i and sess_of[i] != sess_of[i - 1]:
@@ -1362,14 +1362,14 @@ def _rides(rec: list[dict], sess_of: list[int], trips: dict) -> tuple[dict[int, 
         stripe = math.floor(x / reach)
         for k in (stripe - 1, stripe, stripe + 1):
             docks.setdefault((continent, k), []).append(leg)
-    for a, b in zip(placed, placed[1:], strict=False):
-        if a not in at or b not in at or sess_of[a] != sess_of[b]:
+    for (a, pa), (b, pb) in itertools.pairwise(positions(0, len(rec))):
+        if pa is None or pb is None or sess_of[a] != sess_of[b]:
             continue
-        continent, x, _ = at[a]
+        continent, x, _ = pa
         candidates = docks.get((continent, math.floor(x / reach)))
         if candidates:
             tid = next((tid for tid, s, e in candidates
-                        if tripcost.yards(at[a], s) <= reach and tripcost.yards(at[b], e) <= reach), None)
+                        if tripcost.yards(pa, s) <= reach and tripcost.yards(pb, e) <= reach), None)
             if tid and not any(lo <= a < hi for lo, hi in taken):
                 ride(a, b, tid)
     return starts, stops
@@ -1629,10 +1629,16 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None) -> t
                 rows[first:end] = sorted(rows[first:end], key=record_order)
             first = end
     rec, times = [], []
+    # The character, gear and addon readers below consume neither Recorder
+    # nor fight events. On a long history those two feeds dominate the input.
+    other_feeds = []
     for r, t in zip(rows, clocks, strict=True):
-        if r.get("feed") == "wow-recorder":
+        feed = r.get("feed")
+        if feed == "wow-recorder":
             rec.append(r)
             times.append(t)
+        elif feed != "wow-fight":
+            other_feeds.append(r)
     del clocks
     # SQLite removes its unnamed temporary database on close. A long history
     # can evict its pages while the next analytical copy is built.
@@ -1657,7 +1663,7 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None) -> t
     marks = [(event_seconds(r), lv, r.get("kind")) for r in rec if r.get("kind") in ("level", "session")
              and (lv := _int(r.get("level")))]
     dinged = {lv for _t, lv, k in marks if k == "level"}
-    marks += [(event_seconds(r), lv + 1, "level") for r in rows if r.get("feed") == "wow-level"
+    marks += [(event_seconds(r), lv + 1, "level") for r in other_feeds if r.get("feed") == "wow-level"
               and (lv := _int(r.get("level"))) is not None and lv + 1 not in dinged]
     marks.sort()
     mark_t = [m[0] for m in marks]
@@ -1707,7 +1713,7 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None) -> t
 
     # Dungeon runs (Polestar's instanceRuns).
     runs = []
-    for r in rows:
+    for r in other_feeds:
         if r.get("feed") == "wow-dungeon":
             t0 = event_seconds(r)
             left = parse_t(r.get("left")).timestamp() if r.get("left") else None
@@ -1970,26 +1976,27 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None) -> t
                "ORDER BY r.t DESC LIMIT 1) WHERE session_id IS NULL")
 
     _sessions(db)
-    _levels(db, rows, rec, route)
+    _levels(db, other_feeds, rec, route)
     _route_steps(db, route)
     _gear(db, rows)
-    _dungeon_trips(db, rows)
-    _snapshots(db, rows)
+    _dungeon_trips(db, other_feeds)
+    _snapshots(db, other_feeds)
     _route_position(db)
     _quests(db, questsmod.explain(rows))
-    _trainer_prices(db, rows, _who(rows, rec).get("class"))
-    _gold_spend(db, _who(rows, rec).get("class"))
+    cls = _who(other_feeds, rec).get("class")
+    _trainer_prices(db, other_feeds, cls)
+    _gold_spend(db, cls)
     _gold_moves(db)
-    _gold_ledger(db, rows)
+    _gold_ledger(db, other_feeds)
     _loot_wanted(db)
     _reps(db)
     _offers(db)
     _quest_text(db)
     _quest_rewards(db)
-    _spells_known(db, rows)
-    _altoholic_reps(db, rows)
-    _char_stats(db, rows)
-    _quest_kill_pace(db, rows)
+    _spells_known(db, other_feeds)
+    _altoholic_reps(db, other_feeds)
+    _char_stats(db, other_feeds)
+    _quest_kill_pace(db, other_feeds)
     db.execute("CREATE INDEX sessions_start ON sessions(start_t)")
     if fight_stage is None:
         _fights(db, rows)
@@ -2509,7 +2516,8 @@ def _slots_of(sheet: dict) -> dict:
 
 
 def _gear(db, rows) -> None:
-    sheets = sorted(gear.worn_rows(rows), key=event_seconds)
+    worn = gear.worn_rows(rows)
+    sheets = sorted(worn, key=event_seconds)
     if not sheets:
         return
     # The shipper can send the same sheet twice (same time): one each. Two
@@ -2538,7 +2546,7 @@ def _gear(db, rows) -> None:
     # The sheet in force, as the page and the MCP pick it (gear.pick_sheet):
     # an exact one before one dated by a commit or the run, and the items
     # of the newest sheet that has any when the newest has none to say.
-    g = gear.pick_sheet(gear.worn_rows(rows))
+    g = gear.pick_sheet(worn)
     out = []
     for it in _items(g):
         iid = _int(it.get("item_id"))
@@ -4588,6 +4596,8 @@ def _who(rows, rec) -> dict:
     without them the dungeons list mixed both sides' cities, and the route
     planner's time per level fell back to the median over classes."""
     who = next((r for r in reversed(rec) if r.get("kind") == "session"), {})
+    if all(who.get(k) for k in ("class", "race", "faction")):
+        return who
     known = sorted((r for r in rows if r.get("feed") in ("wow-character", "wow-gear") and r.get("kind") != "played"),
                    key=lambda r: str(r.get("_time") or ""))
     for k in ("class", "race", "faction"):

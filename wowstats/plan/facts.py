@@ -111,7 +111,7 @@ def prices(store, days: int = 30, shared: str = "", *, char: str | None = None) 
 
 
 def gather(env: dict, char: str | None = None, now: float | None = None, store=None, battlenet=None,
-           gear_inputs=None, mode: str | None = None, pvp: bool | None = None) -> dict:
+           gear_inputs=None, mode: str | None = None, pvp: bool | None = None, *, include_reviews=True) -> dict:
     """Read the stores and the KB; return extract()'s inputs. `battlenet`:
     the item ids Battle.net says the character wears now, read live by the
     caller (this store never reads vm-wow): they add the quests their
@@ -126,8 +126,6 @@ def gather(env: dict, char: str | None = None, now: float | None = None, store=N
     from wowstats import analysis
     from wowstats.analysis import kb, prep
     from wowstats.mcp import route
-
-    from . import store as plan_store
 
     store = store_for(env, store)
     char = prep.norm(char or env.get("DEFAULT_CHAR", "") or last_seen(store))
@@ -190,9 +188,15 @@ def gather(env: dict, char: str | None = None, now: float | None = None, store=N
     if visit is not None:
         inp["trainer"] = {**inp["trainer"], "last_level": visit, "from": "Polestar's classTrainVisit"}
     inp["recorder"] = recorder_state(store, rows)
-    inp["calibration"] = plan_store.calibration(env, char, inp["progress"])
-    inp["plan_reviews"] = plan_store.reviews(env, char, inp["progress"])[-3:]
-    return inp
+    return with_reviews(env, char, inp) if include_reviews else inp
+
+
+def with_reviews(env: dict, char: str | None, inp: dict) -> dict:
+    from . import store as plan_store
+
+    character = inp.get("who", {}).get("char") or char or env.get("DEFAULT_CHAR", "")
+    reviewed = plan_store.reviews(env, character, inp.get("progress") or [])
+    return {**inp, "plan_reviews": reviewed[-3:], "calibration": plan_store.review_calibration(reviewed)}
 
 
 def recorder_state(store, rows: list[dict]) -> str | None:

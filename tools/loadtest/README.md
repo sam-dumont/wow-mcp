@@ -108,7 +108,7 @@ limits and a fixed CPU count. Use disk-backed storage for the fixture, state
 folder and SQLite scratch files. The process RSS and the cgroup's memory
 peak are separate readings.
 
-The following single-character SQLite replays ran with two Linux container
+The first memory pass (`fb0693e5`) ran single-character SQLite replays with two Linux container
 CPUs, swap disabled and a 400 MiB tmpfs at `/tmp`. Times cover the dashboard
 rebuild after the event was appended. Fixture setup and HTTP transfer are
 outside the timer.
@@ -132,9 +132,79 @@ limit and two one-event uploads. Peak RSS covers all three builds.
 | Revision | First build | Next uploads | Peak process RSS | Route calculation |
 | --- | ---: | ---: | ---: | --- |
 | v0.16.7 | 69.30 s | 36.88 s, 36.86 s | 2,096 MiB | Failed all three times |
-| With these changes | 59.88 s | 31.92 s, 32.39 s | 1,203 MiB | Matched reference all three times |
+| `fb0693e5` | 59.88 s | 31.92 s, 32.39 s | 1,203 MiB | Matched reference all three times |
 
 Both cgroups reached 2,048 MiB including file cache. On the changed code,
 refreshing the event cache took 0.25 s per subsequent upload. Rebuilding
 the analytical copy took 18.1–18.5 s, including 9.3–9.6 s of preparation
 and 6.2–6.3 s to populate DuckDB.
+
+## Live MCP questions and dashboard reads
+
+Run a private SQLite fixture with the MCP and test extras installed. Both HTTP
+listeners bind to loopback. The run writes its own plans and temporary state.
+
+```sh
+uv run python -m tools.loadtest.live_perf --histories 15 --rounds 3 --overlap
+```
+
+The replay times the first live metric before the dashboard exists, then builds
+the dashboard with MCP enabled. Each round calls eleven MCP tools, reads
+five dashboard endpoints, then asks for head-slot gear options. With `--overlap` it appends a position and issues
+three requests during the rebuild. Each row reports elapsed seconds, CPU seconds
+in the parent process, process peak RSS and, for answers, a payload hash. Wall
+time includes HTTP and child work. Parent CPU excludes the SQL worker. Compare
+corresponding calls across fresh processes (plans and runs write state).
+
+On the 703,150-event fixture with two CPUs, a 2 GiB limit and swap disabled:
+
+| Operation | Baseline `fb0693e5` | With live-query and planner changes |
+| --- | ---: | ---: |
+| First live guide metric in a fresh service | Memory error after 34.6 s | Answer in 42.67 s |
+| Repeated live guide metric | Memory error on all 3 calls | 40–41 ms on the last 2 calls |
+| SQL grouped by level immediately after that metric | 6.56–6.59 s on repeats | 4.8–4.9 ms on repeats |
+| Second and third two-hour session plans | 3.04–3.16 s | 109–116 ms |
+| Parent CPU for the second and third plans | 3.84–4.02 s | 0.109–0.117 s |
+| Highest parent RSS in the HTTP sweep | 1,653 MiB | 1,252 MiB |
+
+All 45 HTTP/MCP payloads that succeeded on both versions had identical hashes.
+Full gear advice took 129–133 ms and head-slot acquisition options took
+165–191 ms on the changed code. The guide metric exercises active time and
+skill-ups grouped by guide. During a separate overlapping upload at 2 GiB,
+the stored summary took 13 ms and KB search took 5 ms. The SQL question needed the new character workspace and
+took 33 s. The rebuild completed with all 82 dashboard and MCP answers.
+
+The repository's separate Chromium demo (`tests/test_page_speed_browser.py`)
+reached the settled Overview in 21.00 s from an empty server and 0.095 s warm.
+Its last response arrived at 20.69 s cold and 0.045 s warm. The warm page read
+four API paths and triggered zero storage reads, analytical copies or semantic
+queries.
+
+### Rebuilds and the memory floor
+
+In a separate paired 2 GiB replay with MCP disabled, all 53 dashboard answers
+matched on the cold build and both one-event updates. The times below are
+single runs. CPU is for the parent process.
+
+| Operation | Baseline wall | Changed wall | Baseline CPU | Changed CPU |
+| --- | ---: | ---: | ---: | ---: |
+| Cold rebuild | 69.34 s | 67.92 s | 73.81 s | 70.70 s |
+| First one-position update | 35.54 s | 35.52 s | 39.00 s | 38.03 s |
+| Second one-position update | 36.53 s | 34.92 s | 40.28 s | 36.16 s |
+
+Rebuild-only peak parent RSS was 1,196 MiB before and 1,206 MiB after. Both
+updates recomputed 49 of 53 answers. The character page took 21.6–21.8 s,
+including its analytical copy. Both the page and live queries still need
+the full character history to prepare a new snapshot.
+
+Ride detection now walks adjacent positions as it reads them. On the fixture's
+665,895 Recorder events, its extra peak process RSS in isolation fell from
+142 MiB to 4 MiB. CPU fell from 0.498 s to 0.415 s. Both runs found 270 rides.
+
+Use disk-backed scratch for long histories (the image sets `SQLITE_TMPDIR=/data`).
+At 1,152 MiB, the final cold build and two updates took 66.14 s, 36.03 s and
+37.19 s. All 159 answer hashes matched the 2 GiB control. At 1 GiB, an early
+replay completed all three rebuilds, but repeat runs got OOM-killed. Streaming ride detection allowed the first update to finish in the
+last run. The second update still hit the cap. Sorting the input fingerprint
+on disk and limiting glibc's arenas to two also failed to make the three
+builds reliable. The mixed live workload above ran at 2 GiB.

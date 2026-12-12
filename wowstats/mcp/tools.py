@@ -3301,13 +3301,27 @@ def other_characters(ctx: Ctx, char: str, note: bool = True) -> list[str]:
     return out
 
 
+def _coverage_metrics(ctx: Ctx, char: str) -> Metrics | None:
+    # Live SQL and metric calls already pinned a workspace. The coverage
+    # footer reads only events (sessions, levels, fights and kills).
+    from wowstats import answerdeps, eventcache
+    from wowstats.analysis import drive
+
+    workspace = drive.held_workspace(ctx.environ(), char, ctx.store)
+    if workspace is None:
+        return metrics(ctx, char)
+    answerdeps.note_events(workspace.store.vl_url, workspace.store.account_id, char)
+    eventcache.note(char, workspace.as_of)
+    return Metrics(workspace.layer(), workspace.metrics)
+
+
 def recorder_gaps(ctx: Ctx, char: str) -> tuple[list[tuple[float, float]], list[dict]]:
     """(the Recorder's sessions over the whole history, its gaps: the
     wowstats.coverage.recorder_gaps shape), from the layer: the sessions'
     spans and each level's recorder_missed_s between its two dings."""
 
     def read() -> tuple[list, list]:
-        m = metrics(ctx, char)
+        m = _coverage_metrics(ctx, char)
         spans = [(r["start_t"], r["end_t"]) for r in session_spans(m)]
         if not spans:
             return [], []
@@ -3390,7 +3404,7 @@ def splits_missing(ctx: Ctx, char: str) -> list[dict]:
     the lowest known to the one in play, split_levels 0 where none came."""
 
     def read() -> list[dict]:
-        m = metrics(ctx, char)
+        m = _coverage_metrics(ctx, char)
         if m is None:
             return []
         # A level timed from the game's /played (played_from altoholic or
@@ -3561,7 +3575,7 @@ def coverage_for(ctx: Ctx, char: str) -> dict | None:
         coverage.with_parts(cov, coverage.read_parts(one_row(ctx.store), cf(char)))
         if ctx.store.vm_url and not bnet_vm_url(ctx):
             cov["battlenet"] = coverage.entry("unavailable", fix=BNET_AI_OFF)
-        cov["combatlog"] = coverage.combatlog(*combatlog_rows(metrics(ctx, char)), *combatlog_read(ctx, char),
+        cov["combatlog"] = coverage.combatlog(*combatlog_rows(_coverage_metrics(ctx, char)), *combatlog_read(ctx, char),
                                               setup=setup_combatlog(ctx, char))
         return cov
 

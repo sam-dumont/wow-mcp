@@ -199,7 +199,8 @@ class Workspace:
         from .duckproc import Worker
 
         self.duck = mirror(self.db, TABLES, rows=False)
-        self.worker = Worker(self.db, TABLES, views=semantic.prepare(self.duck))
+        self.worker = Worker(self.db, TABLES, views=semantic.prepare(self.duck),
+                             keep_snapshot=len(rows) >= prep.DISK_HISTORY_ROWS)
         # play_sql and the judge read the views per grain (per_level...) and
         # the prep's tables; the model views (sem_*) stay query_metric's.
         readable = {*TABLES, *semantic.views()}
@@ -279,6 +280,16 @@ def _ws_key(env: dict, char: str, store=None) -> tuple:
 
     where = tuple(getattr(store, k, None) for k in ("vl_url", "vl_archive_url", "logs_filter"))
     return (tenant_of(env, store), where, char.lower())
+
+
+def held_workspace(env: dict, char: str, store) -> Workspace | None:
+    """The matching workspace already pinned by this request, without opening one."""
+    held = _HELD.get()
+    if not held:
+        return None
+    with _LOCK:
+        current = _WS.get(_ws_key(env, char, store))
+        return current if any(w is current for w in held) else None
 
 
 def workspace(env: dict, char: str, store=None) -> Workspace:
