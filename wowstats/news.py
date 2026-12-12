@@ -40,7 +40,8 @@ from __future__ import annotations
 import re
 from datetime import UTC, date, datetime, timedelta
 
-from . import classguide, kbrows
+from . import classguide, kbcache, kbrows
+from .kb import api
 from .links import wowhead_url
 
 CATEGORIES = ("opening", "phase", "event", "patch", "hotfix", "class", "meta", "known-issue", "pvp", "economy",
@@ -375,8 +376,7 @@ def community_weeks() -> list[dict]:
     """Every stored week of what players said, newest first: {week, from, items}."""
     from . import classmeta
 
-    d = classmeta._data_dir()
-    doc = classmeta._read(d / "kb" / "community.json") if d and (d / "kb" / "community.json").exists() else {}
+    doc = classmeta._read("community.json")
     out = [w for w in doc.get("weeks") or [] if _day(w.get("week")) and w.get("items")]
     return sorted(out, key=lambda w: w["week"], reverse=True)
 
@@ -627,6 +627,7 @@ def prep_gaps(char: dict, spec=None, today: date | None = None, n: int = 3) -> l
 
 
 _index: dict[str, dict] = {}
+kbcache.register(_index.clear)
 
 
 def statement(sid: str) -> dict | None:
@@ -634,9 +635,10 @@ def statement(sid: str) -> dict | None:
     from . import classmeta
 
     if not _index:
-        d = classmeta._data_dir()
-        for p in sorted((d / "kb" / "research").glob("*.json")) if d else []:
-            for s in kbrows.with_statements(classmeta._read(p)).get("statements") or []:
+        for n in api.names("research/"):
+            if not n.endswith(".json"):
+                continue
+            for s in kbrows.with_statements(classmeta._read(n)).get("statements") or []:
                 if s.get("id"):
                     _index[s["id"]] = s
     return _index.get(sid)

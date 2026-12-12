@@ -37,10 +37,14 @@ from pathlib import Path
 
 from wowstats import __version__
 
+from . import kbcache
+from .kb import api
+
 _HERE = Path(__file__).resolve().parent
 DATA_DIRS = (_HERE / "data", _HERE.parent / "data")
 _LOCK = threading.Lock()
 _CACHE: dict[tuple, dict] = {}
+kbcache.register(_CACHE.clear)
 
 
 def _dir() -> Path | None:
@@ -64,12 +68,17 @@ def _get(d: dict, *keys: str):
 
 FILES = ("level-weights.json", "foreverdb/item-sources.json", "foreverdb-weights.json", "forever-reference.json",
          "route-reference.json", "class-reference.json", "game-items.json", "craft-reference.json",
-         "wowsims-talents.json", "kb/watch.json", "kb/news.json", "kb/community.json", "kb/professions/learning.json",
-         "dungeons/kill-xp.json")
+         "wowsims-talents.json", "dungeons/kill-xp.json")
 
 
-def _research_files(data: Path) -> list[Path]:
-    return sorted((data / "kb/research").glob("*.json"))
+def _kb(name: str) -> dict:
+    """A KB document (wowstats.kb.api); {} when the KB lacks it."""
+    doc = api.document(name)
+    return doc if isinstance(doc, dict) else {}
+
+
+def _research() -> list[dict]:
+    return [_kb(n) for n in api.names("research/") if n.endswith(".json")]
 
 
 # The client tables only a game client's hotfix cache (DBCache.bin at the watched build) rebuilds, so a person
@@ -86,7 +95,7 @@ HOTFIX_CACHE_TABLES = {
 def lagging(data: Path) -> list[dict]:
     """The hotfix-cache tables at a build other than the watched one: [{table, file, build, watched, rerun}]
     ([] when the watch or a file says nothing)."""
-    want = _get(_read(data / "kb" / "watch.json"), "client_build", "known")
+    want = _get(_kb("watch.json"), "client_build", "known")
     out = []
     for name, (file, path, rerun) in HOTFIX_CACHE_TABLES.items():
         got = _get(_read(data / file), *path)
@@ -105,7 +114,7 @@ def build(data: Path) -> dict:
     items = _read(data / "game-items.json").get("source") or {}
     craft = _read(data / "craft-reference.json").get("source") or {}
     wowsims = _read(data / "wowsims-talents.json")
-    watch = _read(data / "kb" / "watch.json")
+    watch = _kb("watch.json")
     out: dict = {}
     model = _read(data / "level-weights.json")
     if model.get("specs"):
@@ -158,13 +167,13 @@ def build(data: Path) -> dict:
         out["spell_hotfix_push"] = cref["client"]["hotfix"]["push"]
     weeks = {}
     for source, key in (("news", "digests"), ("community", "weeks")):
-        rows = _read(data / "kb" / f"{source}.json").get(key) or []
+        rows = _kb(f"{source}.json").get(key) or []
         dates = [row["week"] for row in rows if isinstance(_get(row, "week"), str)]
         if dates:
             weeks[source] = max(dates)
     if weeks:
         out["kb_digest_week"] = weeks
-    learning = _read(data / "kb/professions/learning.json")
+    learning = _kb("professions/learning.json")
     dungeons = _read(data / "dungeons/kill-xp.json")
     recipe_files = (learning.get("foreverdb") or {}).get("files") or {}
     recipe_versions = {name: r["version"] for name, r in recipe_files.items() if _get(r, "version")}
@@ -181,8 +190,8 @@ def build(data: Path) -> dict:
     }
     if known := {key: value for key, value in observations.items() if value}:
         out["observations"] = known
-    reviews = [date for path in _research_files(data) for key in ("statements", "facts", "notes")
-               for row in _read(path).get(key) or [] if isinstance(date := _get(row, "last_verified"), str) and date]
+    reviews = [date for doc in _research() for key in ("statements", "facts", "notes")
+               for row in doc.get(key) or [] if isinstance(date := _get(row, "last_verified"), str) and date]
     if reviews:
         out["kb_statement_reviews"] = {"oldest": min(reviews), "newest": max(reviews)}
     return out
@@ -198,7 +207,7 @@ def versions() -> dict:
     data = _dir()
     if data is None:
         return {}
-    key = (str(data), *(_mtime(data / f) for f in FILES), *((f.name, _mtime(f)) for f in _research_files(data)))
+    key = (str(data), *(_mtime(data / f) for f in FILES))
     with _LOCK:
         hit = _CACHE.get(key)
         if hit is None:
