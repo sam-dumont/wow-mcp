@@ -123465,13 +123465,6 @@
    0,
    "Western Plaguelands"
   ],
-  "1834": [
-   "Scarlet Paladin",
-   55,
-   56,
-   1,
-   "Western Plaguelands"
-  ],
   "1839": [
    "Scarlet High Clerist",
    63,
@@ -125096,13 +125089,6 @@
    2,
    null
   ],
-  "3632": [
-   "Deviate Creeper",
-   15,
-   16,
-   1,
-   null
-  ],
   "3633": [
    "Deviate Slayer",
    16,
@@ -125669,13 +125655,6 @@
    32,
    0,
    "Thousand Needles"
-  ],
-  "4158": [
-   "Salt Flats Vulture",
-   32,
-   34,
-   0,
-   null
   ],
   "4202": [
    "Gerenzo Wrenchwhistle",
@@ -127361,13 +127340,6 @@
    "Dark Iron Agent",
    32,
    33,
-   1,
-   null
-  ],
-  "6223": [
-   "Leprous Defender",
-   28,
-   29,
    1,
    null
   ],
@@ -129499,6 +129471,13 @@
    0,
    null
   ],
+  "10381": [
+   "Ravaged Cadaver",
+   56,
+   57,
+   1,
+   null
+  ],
   "10382": [
    "Mangled Cadaver",
    55,
@@ -129672,13 +129651,6 @@
    57,
    58,
    0,
-   null
-  ],
-  "10447": [
-   "Chromatic Dragonspawn",
-   59,
-   60,
-   1,
    null
   ],
   "10469": [
@@ -132821,6 +132793,13 @@
    "Vitrix",
    0,
    0,
+   1,
+   null
+  ],
+  "274259": [
+   "Deepscar Yeti",
+   62,
+   62,
    1,
    null
   ],
