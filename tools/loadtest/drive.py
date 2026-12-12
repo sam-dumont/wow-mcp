@@ -169,6 +169,11 @@ class Account:
 
     def call(self, tool: str, arguments: dict) -> tuple[str, int]:
         """(outcome, answer bytes): ok, tool_error, rpc_error, http_<code> or transport."""
+        outcome, size, _ = self.answer(tool, arguments)
+        return outcome, size
+
+    def answer(self, tool: str, arguments: dict) -> tuple[str, int, dict | None]:
+        """call's outcome and size, and the JSON-RPC result when there is one."""
         with self.lock:
             rid = self.next_id
             self.next_id += 1
@@ -180,23 +185,23 @@ class Account:
                 self.open_session()
                 r = self.net.post(self.mcp_url, headers=self._headers(), json=body)
         except Exception as e:  # noqa: BLE001 - a reset, a timeout: the call failed
-            return f"transport:{type(e).__name__}", 0
+            return f"transport:{type(e).__name__}", 0, None
         if r.status_code != 200:
-            return f"http_{r.status_code}", len(r.content)
+            return f"http_{r.status_code}", len(r.content), None
         try:
             m = message(r, rid)
         except ValueError:
-            return "rpc_error", len(r.content)
+            return "rpc_error", len(r.content), None
         if "error" in m or "result" not in m:
-            return "rpc_error", len(r.content)
+            return "rpc_error", len(r.content), None
         res = m["result"]
         if res.get("isError"):
             # The server's own "answer still building, retry" (AnswerBuildingError, after its 55 s wait):
             # the person got no answer, so it counts as failed, unlike a tool's refusal.
             if "retry_after_seconds" in (res.get("_meta") or {}) or "Try again in" in json.dumps(res.get("content")):
-                return "building", len(r.content)
-            return "tool_error", len(r.content)
-        return "ok", len(r.content)
+                return "building", len(r.content), res
+            return "tool_error", len(r.content), res
+        return "ok", len(r.content), res
 
 
 class Sampler(threading.Thread):

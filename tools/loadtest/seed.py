@@ -42,9 +42,8 @@ def wait_ready(http, ui: str, headers: dict, timeout: float = 600) -> None:
         time.sleep(2)
 
 
-def seed_one(http, ui: str, host: dict, secret: str, i: int, alts: int, end_day: str | None,
-             offset: int = 0) -> tuple[int, int]:
-    """Account i: provision, install code, password, upload. Returns (events, bytes)."""
+def provision(http, ui: str, host: dict, secret: str, i: int) -> tuple[str, str]:
+    """Account i's upload login, as its installer carries it: (user, password)."""
     who = {**host, "X-Forwarded-User": accounts.sub(i), "X-Proxy-Auth": secret}
     r = http.get(f"{ui}/api/me", headers=who)
     r.raise_for_status()
@@ -57,7 +56,13 @@ def seed_one(http, ui: str, host: dict, secret: str, i: int, alts: int, end_day:
     m = re.search(r'^user = "([^"]+)"\npassword = "([^"]+)"$', r.text, re.M)
     if not m:
         raise RuntimeError(f"account {i}: no upload password in the installer")
-    user, password = m.groups()
+    return m.group(1), m.group(2)
+
+
+def seed_one(http, ui: str, host: dict, secret: str, i: int, alts: int, end_day: str | None,
+             offset: int = 0) -> tuple[int, int]:
+    """Account i: provision, install code, password, upload. Returns (events, bytes)."""
+    user, password = provision(http, ui, host, secret, i)
     lines = accounts.account_lines(i, alts, end_day, offset)
     sent = 0
     for k in range(0, len(lines), CHUNK):

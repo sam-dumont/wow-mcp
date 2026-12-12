@@ -41,6 +41,34 @@ def wait(url: str, timeout: float = 300) -> None:
     sys.exit(f"{url} never answered")
 
 
+def server_env(out: Path, n_accounts: int) -> tuple[dict, Path]:
+    """Test-only secrets in out/secrets, the friends list for accounts 1..n,
+    and `wow-stats ui`'s environment on loopback: multi-user behind the
+    login proxy, the SQLite store, the MCP with OAuth through idp.py.
+    Returns (env, secrets folder)."""
+    sec = out / "secrets"
+    sec.mkdir(exist_ok=True)
+    for name, value in (("proxy", secrets.token_urlsafe(32)), ("oidc", secrets.token_urlsafe(32)),
+                        ("signing", secrets.token_hex(32)),
+                        ("zogzog", base64.urlsafe_b64encode(secrets.token_bytes(32)).rstrip(b"=").decode())):
+        (sec / name).write_text(value)
+        (sec / name).chmod(0o600)
+    (out / "friends.json").write_text(subprocess.run(
+        [PY, HERE / "seed.py", "friends", "--accounts", str(n_accounts)], check=True, capture_output=True,
+        text=True).stdout)
+    env = {**os.environ, "BIND": "127.0.0.1", "PORT": str(UI), "VIEW": "full", "AUTH": "proxy",
+           "PROXY_SECRET_FILE": str(sec / "proxy"), "WOW_STATE_DIR": str(out / "state"),
+           "WOW_OWNER_SUB": "loadtest-owner", "WOW_OWNER_SLUG": "ltowner",
+           "WOW_FRIENDS_FILE": str(out / "friends.json"),
+           "PUBLIC_URL": f"http://127.0.0.1:{UI}", "ZOGZOG_MASTER_KEY_FILE": str(sec / "zogzog"),
+           "EVENTS_STORE": f"sqlite:{out / 'events'}", "ANALYSIS_STATE_DIR": str(out / "analysis"),
+           "MCP_PUBLIC_URL": f"http://127.0.0.1:{MCP}/mcp", "MCP_PORT": str(MCP), "MCP_AUTH": "oauth",
+           "OIDC_ISSUER": f"http://127.0.0.1:{IDP}", "OIDC_CLIENT_ID": "wow-loadtest",
+           "OIDC_CLIENT_SECRET_FILE": str(sec / "oidc"), "MCP_SIGNING_KEY_FILE": str(sec / "signing"),
+           "MCP_STATE_DIR": str(out / "mcp-state"), "MODEL3D": "off", "WOW_ITEMS": "off", "INGEST_DAILY_MB": "0"}
+    return env, sec
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description="Run the MCP load test locally on loopback.")
     ap.add_argument("--accounts", type=int, default=5)
@@ -54,26 +82,7 @@ def main(argv: list[str]) -> int:
     a = ap.parse_args(argv)
     out = Path(a.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    sec = out / "secrets"
-    sec.mkdir(exist_ok=True)
-    for name, value in (("proxy", secrets.token_urlsafe(32)), ("oidc", secrets.token_urlsafe(32)),
-                        ("signing", secrets.token_hex(32)),
-                        ("zogzog", base64.urlsafe_b64encode(secrets.token_bytes(32)).rstrip(b"=").decode())):
-        (sec / name).write_text(value)
-        (sec / name).chmod(0o600)
-    (out / "friends.json").write_text(subprocess.run(
-        [PY, HERE / "seed.py", "friends", "--accounts", str(a.accounts)], check=True, capture_output=True,
-        text=True).stdout)
-    env = {**os.environ, "BIND": "127.0.0.1", "PORT": str(UI), "VIEW": "full", "AUTH": "proxy",
-           "PROXY_SECRET_FILE": str(sec / "proxy"), "WOW_STATE_DIR": str(out / "state"),
-           "WOW_OWNER_SUB": "loadtest-owner", "WOW_OWNER_SLUG": "ltowner",
-           "WOW_FRIENDS_FILE": str(out / "friends.json"),
-           "PUBLIC_URL": f"http://127.0.0.1:{UI}", "ZOGZOG_MASTER_KEY_FILE": str(sec / "zogzog"),
-           "EVENTS_STORE": f"sqlite:{out / 'events'}", "ANALYSIS_STATE_DIR": str(out / "analysis"),
-           "MCP_PUBLIC_URL": f"http://127.0.0.1:{MCP}/mcp", "MCP_PORT": str(MCP), "MCP_AUTH": "oauth",
-           "OIDC_ISSUER": f"http://127.0.0.1:{IDP}", "OIDC_CLIENT_ID": "wow-loadtest",
-           "OIDC_CLIENT_SECRET_FILE": str(sec / "oidc"), "MCP_SIGNING_KEY_FILE": str(sec / "signing"),
-           "MCP_STATE_DIR": str(out / "mcp-state"), "MODEL3D": "off", "WOW_ITEMS": "off", "INGEST_DAILY_MB": "0"}
+    env, sec = server_env(out, a.accounts)
     procs = []
     try:
         procs.append(subprocess.Popen([PY, HERE / "idp.py", "--issuer", env["OIDC_ISSUER"], "--port", str(IDP),
