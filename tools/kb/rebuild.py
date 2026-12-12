@@ -336,8 +336,25 @@ def _build(exports: list[Export], polestar: Path, lua: str, work: Path, root: Pa
             if _digest(root, (path,)) != _digest(compare, (path,)):
                 print(f"::error::{path} is not what {export.name} builds from these inputs: "
                       f"rerun it ({export.doc}) and commit the result")
+                sys.stdout.writelines(_diff_head(compare / path, root / path))
                 differ = True
     return int(differ)
+
+
+def _diff_head(old: Path, new: Path, n: int = 80) -> list[str]:
+    """The first lines of what moved, so a red check says what without a rerun."""
+    import difflib
+    import gzip
+
+    def lines(p: Path) -> list[str]:
+        if not p.is_file():
+            return []
+        raw = p.read_bytes()
+        raw = gzip.decompress(raw) if p.suffix == ".gz" else raw
+        return raw.decode("utf-8", errors="replace").splitlines(keepends=True)
+
+    out = list(difflib.unified_diff(lines(old), lines(new), "committed", "rebuilt", n=1))
+    return [ln[:300] + ("\n" if len(ln) > 300 else "") for ln in out[:n]]
 
 
 def table() -> str:
