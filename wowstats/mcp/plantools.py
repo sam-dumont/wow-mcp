@@ -647,6 +647,7 @@ def t_gear_options(ctx: T.Ctx, args: dict, plain: dict | None = None) -> dict:
            "mode": gearmod.modes_out(mode, inp["level"]), "mode_from": mode_from,
            "pvp_rewards": {"counted": bool(args.get("pvp")) or mode == "pvp",
                            "from": "the PvP mode" if mode == "pvp" else args.get("pvp_from") or "the default (off)"},
+           **({"equipped_sets": plain["equipped_sets"]} if plain and plain.get("equipped_sets") else {}),
            **({"slot": slot} if slot else {}), **({"item": item} if item else {}),
            "slots": slots,
            **({"why": "no slot or upgrade matches " + " and ".join(repr(x) for x in (slot, item) if x)}

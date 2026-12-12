@@ -84,8 +84,10 @@ Shade: +21 Shadow damage in Classic, 37 in Forever) and no row at all for
   hotfix; Battlegear of Glory; Black Dragonscale's 2% crit; Partners in
   Crime's +22 Strength) and now only fills an item the client has no row
   for. A percent bonus is rating, as on items (haste and expertise 10 a
-  percent, WoWSims Forever's constants); a piece carries the scored total
-  over the set's size. Attack power against a creature type, procs,
+  percent, WoWSims Forever's constants); gear swaps count the thresholds gained and lost against the other
+  equipped pieces. A third Dreadmist piece adds 18 spell power. Replacing
+  it with a non-set piece removes those 18 points. The equipped total adds
+  the active bonuses once to the individual item scores. Attack power against a creature type, procs,
   cooldowns and resistances aren't scored, and the file says which. The
   active spec profile prices each set stat.
 - **Class masks**: the client's, else Polestar's. The client leaves about
@@ -340,8 +342,7 @@ PvP mode includes honor and battleground reputation rewards automatically and us
 - weapon DPS ((min + max) / 2 / speed) times the `dps` weight: the ranged
   weapon's for hunters, the melee weapon's for the rest; a wand's DPS times
   the `wand` weight (Leveling casters only);
-- armour times its weight; a set's bonus stats shared across its pieces
-  (bonus / set size on each);
+- armour times its weight; each active client set bonus once in the outfit;
 - "+X Weapon Damage" at each hand's `dps` weight over 2.4 s plus the
   ranged one's over 2.8 s (the Forever Leveling BiS addon's rule; ForeverDB
   has no weight for it);

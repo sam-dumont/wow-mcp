@@ -216,7 +216,8 @@ from wowstats.stores import (
 # carries what the ledger saw in each move.
 # 44: gold_moves.mail_in_copper, the mail and auction money the gold rates leave out.
 # 45: death_fights.attackers counts each creature that hit the player, not distinct creature ids.
-PREP_VERSION = 45
+# 46: prepared gear gains price set thresholds against the actual equipped items.
+PREP_VERSION = 46
 
 # A step that is the trip somewhere ("Fly to ...", "Hearth to ..."): the
 # route position starts past it when the character already stands there.

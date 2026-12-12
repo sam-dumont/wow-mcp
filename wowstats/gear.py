@@ -21,7 +21,8 @@ GEAR_REFERENCE_FILE points at another gear file; `off` turns gear advice off.
 The score (score_with) sums each stat times its weight, "% hit"
 and "% crit" lines as ratings (PCT_RATING), school damage on top of spell
 power, weapon DPS for the hands (ranged for hunters), a wand's DPS where the
-mode weighs it, armour, the set share; a proc or on-use effect as the stat
+mode weighs it and armour. Equipped comparisons add the set thresholds
+crossed by the swap. A proc or on-use effect counts as the stat
 wowstats.itemeffects prices it (WoWSims Forever's level-60 value, or the
 client tables' facts), never a guess: one it can't value counts zero and
 says so.
@@ -59,6 +60,7 @@ from wowstats import (
     crafting,
     endgame,
     forever,
+    gearsets,
     itemeffects,
     itemsuffix,
     levelweights,
@@ -285,15 +287,15 @@ def with_game_items(polestar: dict, game: dict, fdb: dict) -> dict:
     drops with their measured chance, crafts, reputation, PvP); for an item
     it has nothing for, Polestar's sources (quest, drop, craft) and
     forever-db's quest rewards (data/forever-reference.json `gear_quests`).
-    Polestar still says who wears what (`gear`). Each set piece carries its share of the
-    set's scored bonuses (the bonus total over the set's size, on every piece
-    whether the others are worn or not): the client's (item_sets(), #677), or
-    ForeverDB's for an item the client has no row for (`from: era`), its
-    percent lines made ratings as the client's are (fdb_share)."""
+    Polestar still says who wears what (`gear`). Client set membership and
+    thresholds drive equipped comparisons. Standalone ladders keep the per-piece
+    estimate (including ForeverDB's share for items only known from Era)."""
     items: dict[str, dict] = {}
     names: dict[str, str] = dict(polestar.get("names") or {})
     sets = fdb.get("sets") or {}
-    client_sets = (item_sets() or {}).get("items") or {}
+    catalog = item_sets() or {}
+    client_sets = catalog.get("items") or {}
+    definitions = catalog.get("sets") or {}
     era_only: list[str] = []
     old = polestar.get("items") or {}
     quest_supplies = forever.data().get("quest_supplies") or {}
@@ -379,7 +381,7 @@ def with_game_items(polestar: dict, game: dict, fdb: dict) -> dict:
                        **({"zone_name": dungeon, "dungeon": True} if dungeon else {})}
     return {**polestar, "items": items, "names": names, "sources": sources, "quests": quests,
             "era_only": era_only, "item_stats": {k: v for k, v in (game.get("source") or {}).items() if k != "tables"},
-            "foreverdb": fdb_meta}
+            "foreverdb": fdb_meta, "set_definitions": definitions, "set_membership": gearsets.membership(definitions)}
 
 
 # Warsong Gulch's reputation by side. The client gates its gear with
@@ -989,7 +991,7 @@ def weapon_damage_weight(w: dict) -> float:
             + (w.get("rdps") or 0) / WEAPON_DAMAGE_RANGED_SPEED)
 
 
-def score_with(info: dict, w: dict, as_offhand: bool = False) -> float:
+def score_with(info: dict, w: dict, as_offhand: bool = False, *, standalone: bool = True) -> float:
     """Score each stat with the selected profile. Weapon DPS on the
     weapons the weights say (ranged for hunters, `rdps`; melee for the
     rest, `dps`), an off-hand weapon's at half; a wand's DPS times the wand
@@ -999,8 +1001,8 @@ def score_with(info: dict, w: dict, as_offhand: bool = False) -> float:
     that works only in some areas or against one creature type counts as
     the Forever Leveling BiS addon counts it, already in the item's stats
     (tools/game_items/export.py condition_share; the item names the
-    condition: `conditional`). The set share
-    (reference()) counts on every piece. A shield's own block
+    condition: `conditional`). A standalone item ranking uses the archived
+    set share. Outfit comparisons price the thresholds separately. A shield's own block
     value is in its blockValue (tools/game_items/export.py, Classic Era's
     shieldblockregular table). A proc or on-use effect counts as the stats
     wowstats.itemeffects.value gives for the spec (w["_spec"]) and hand,
@@ -1026,8 +1028,9 @@ def score_with(info: dict, w: dict, as_offhand: bool = False) -> float:
             s += stat_weight(w, k) * v
     if sp and sp == heal:
         s += (w.get("dmgheal") or 0) * sp
-    for k, v in (info.get("set") or {}).items():
-        s += (w.get(k) or 0) * v
+    if standalone:  # standalone item ladders use the archived per-piece estimate
+        for k, v in (info.get("set") or {}).items():
+            s += (w.get(k) or 0) * v
     if info.get("effect"):
         v = itemeffects.value(info["effect"], w.get("_spec"), as_offhand, w.get("_fights"), w.get("_level"))
         for k, x in v["stats"].items():
@@ -1147,8 +1150,27 @@ class Worn:
     # see: Polestar reads them from the client, the server can't.
     unknown: set = field(default_factory=set)
 
+    sets: gearsets.EquippedSets | None = None
+
+    def bonus(self, slots: tuple, *items) -> float:
+        if self.sets and any(i in self.sets.by_item for i in items):
+            return self.sets.value(slots, *items)
+        return 0.0
+
     def score(self, slot: int) -> float:
-        return self.scores.get(slot, 0)
+        item = self.ids.get(slot)
+        return self.scores.get(slot, 0) + (self.bonus((slot,), item) if item else 0.0)
+
+    def hands(self) -> float:
+        slots = (MAIN, OFF)
+        return sum(self.scores.get(s, 0) for s in slots) + self.bonus(slots, *(self.ids.get(s) for s in slots))
+
+    def changes(self, slots: tuple, *items) -> dict:
+        if not self.sets or not (any(s in self.sets.equipped for s in slots)
+                                 or any(i in self.sets.by_item for i in items)):
+            return {}
+        changes = self.sets.changes(slots, *items)
+        return {"set_changes": changes} if changes else {}
 
     def unranked(self, slot: int) -> bool:
         # Weapon upgrades compare the two hands as one setup.
@@ -1180,7 +1202,9 @@ def worn_from(ref: Reference, items: list[dict], w: dict, real: dict | None = No
         worn.ids[slot] = int(it["item_id"])
         worn.infos[slot] = info
         if slot not in worn.unknown:
-            worn.scores[slot] = score_with(info, w, slot == OFF) if info else 0
+            worn.scores[slot] = score_with(info, w, slot == OFF, standalone=False) if info else 0
+    if membership := ref.data.get("set_membership"):
+        worn.sets = gearsets.EquippedSets(ref.data["set_definitions"], membership, worn.ids, w)
     return worn
 
 
@@ -1372,11 +1396,15 @@ def options(info: dict, item_id: int, worn: Worn, w: dict, dual: bool, every_slo
     inv = info["inv"]
     slots = SLOTS_OF[inv]
     as_off = inv in OFFHAND_INV
-    score = score_with(info, w, as_off)
+    score = score_with(info, w, as_off, standalone=False)
     out = []
 
     def opt(slot, old, new, empty):
-        out.append({"slot": slot, "old": old, "new": new, "empty": bool(empty), "score": score})
+        clears_hands = inv == 17 or (slot in (MAIN, OFF) and (worn.infos.get(MAIN) or {}).get("inv") == 17)
+        removed = (MAIN, OFF) if clears_hands else (slot,)
+        new += worn.bonus(removed, item_id)
+        out.append({"slot": slot, "old": worn.hands() if clears_hands else old, "new": new,
+                    "empty": bool(empty), "score": new, **worn.changes(removed, item_id)})
 
     if inv in (11, 12):
         a, b = slots
@@ -1385,17 +1413,11 @@ def options(info: dict, item_id: int, worn: Worn, w: dict, dual: bool, every_slo
                          or (info.get("unique") and worn.ids.get(s) == item_id)), None)
         if occupied is not None:
             opt(occupied, worn.score(occupied), score, False)
-        elif every_slot:
+        else:
             opt(a, worn.score(a), score, a not in worn.ids)
             opt(b, worn.score(b), score, b not in worn.ids)
-        else:
-            if a not in worn.ids:
-                slot = a
-            elif b not in worn.ids:
-                slot = b
-            else:
-                slot = min(slots, key=lambda s: (s in worn.unknown, worn.score(s)))
-            opt(slot, worn.score(slot), score, slot not in worn.ids)
+            if not every_slot:
+                out = [max(out, key=lambda o: (o["empty"], o["slot"] not in worn.unknown, o["new"] - o["old"]))]
     elif inv == 17:
         opt(MAIN, worn.score(MAIN) + worn.score(OFF), score, MAIN not in worn.ids and OFF not in worn.ids)
     elif inv in (13, 21) or inv in OFFHAND_INV:
@@ -1407,7 +1429,7 @@ def options(info: dict, item_id: int, worn: Worn, w: dict, dual: bool, every_slo
             else:
                 opt(MAIN, worn.score(MAIN), score, MAIN not in worn.ids)
         if inv in OFFHAND_INV or (inv == 13 and dual):
-            as_off_score = score if inv in OFFHAND_INV else score_with(info, w, True)
+            as_off_score = score if inv in OFFHAND_INV else score_with(info, w, True, standalone=False)
             if two_hander:
                 opt(OFF, worn.score(MAIN), as_off_score, False)
             else:
@@ -1428,7 +1450,7 @@ def compare(info: dict, item_id: int, worn: Worn, w: dict, dual: bool) -> dict:
     if worn_at:
         s = worn_at[-1]
         return {"slot": s, "old": worn.score(s), "new": worn.score(s), "delta": 0, "pct": 0,
-                "equipped": True, "empty": False, "score": score_with(info, w, info["inv"] in OFFHAND_INV)}
+                "equipped": True, "empty": False, "score": worn.score(s)}
     best = None
     for o in options(info, item_id, worn, w, dual):
         if best is None or o["delta"] > best["delta"]:
@@ -2866,7 +2888,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
             cands.append({"id": item_id, "info": info, "at": min_level, "sources": srcs,
                           "effort": item_effort(srcs), "here": False})
 
-    gear_score = sum(worn.scores.values())
+    gear_score = sum(worn.scores.values()) + worn.bonus(tuple(worn.ids), *worn.ids.values())
     from wowstats import gearfit
 
     fits: dict[int, dict] = {}
@@ -2889,7 +2911,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         vs = {r["slot"]} | ({OFF} if c["info"]["inv"] == 17 else set())
         unknown = bool(vs & worn.unknown)
         return {**_item_out(ref, c["id"], c["info"], w=w, as_offhand=r["slot"] == OFF), "level": c["at"],
-                "slot": r["slot"],
+                "slot": r["slot"], **({"set_changes": r["set_changes"]} if r.get("set_changes") else {}),
                 "bis": None if unknown else bis_gain(stand.get(r["slot"]), r),
                 **(dict(NO_BADGE) if unknown else bis_badge(stand.get(r["slot"]), r)),
                 "slot_name": SLOT_NAMES.get(r["slot"]), "score": _r(r["new"], 2), "gain": _r(r["delta"], 2),
@@ -2939,7 +2961,8 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
             continue
         if info["inv"] in WEAPON_INV:
             if info["inv"] in (13, 17, 21):  # a two-hander, or a main hand with the best off hand there is
-                unknown_hands.append((score_with(info, w), item_id, info, at, srcs))
+                unknown_hands.append((score_with(info, w, standalone=False) + worn.bonus((MAIN, OFF), item_id),
+                                      item_id, info, at, srcs))
             continue
         c = {"id": item_id, "info": info, "at": at, "sources": srcs, "here": False}
         for o in options(info, item_id, worn, w, dual, every_slot=True):
@@ -3038,7 +3061,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         rows = {x: {t[2]["id"]: t for bucket in ("now", "unknown") for t in (per_slot.get(x) or {}).get(bucket) or ()
                     if t[2]["sources"] and t[2]["id"] not in on} for x in (a, b)}
         candidates = {**rows[a], **rows[b]}
-        scores = {iid: t[3]["new"] for iid, t in candidates.items()}
+        scores = {iid: t[3]["new"] - worn.bonus((t[3]["slot"],), iid) for iid, t in candidates.items()}
         groups = {iid: t[2]["info"].get("unique_group") for iid, t in candidates.items()}
         # The raw BiS breaks equal scores by item level and ID, as top_of does for a single slot.
         ranked = sorted(candidates, key=lambda i: (scores[i], candidates[i][2]["info"].get("ilvl") or 0, -i),
@@ -3289,6 +3312,7 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         # Each setup's best on its own, wearable now: what a BiS list per
         # setup shows next to the one best setup the upgrades rank.
         "weapon_setups": weapon_setups,
+        **({"equipped_sets": worn.sets.summary()} if worn.sets and worn.sets.equipped else {}),
         "gear_score": None if worn.unknown and not worn.scores else _r(gear_score, 2),
         # What each slot's BiS scores, for rows scored elsewhere
         # (instance_loot): the same badge as the advice's.
@@ -3488,10 +3512,15 @@ def _unknown_hands(ref: Reference, hands: list, setups: WeaponSetups, level: int
     and the best setup with a source. Its score is the whole setup's."""
     kinds = setups.by_kind(level)
     pair = kinds.get("pair")
-    off = pair[2]["score"] if pair and pair[2] else 0.0
+    off = pair[2] if pair else None
     best = None
     for sc, item_id, info, at, srcs in hands:
-        total = sc if info["inv"] == 17 else sc + off
+        part = {"id": item_id, "score": sc}
+        total = sc
+        if info["inv"] != 17:
+            total = setups._pair_score(part, off if not off or _pid(off) != item_id else None)
+            for mate in setups._mates(part, "off", level):
+                total = max(total, setups._pair_score(part, mate))
         if best is None or (total, info.get("ilvl") or 0, -item_id) > (best[0], best[2].get("ilvl") or 0, -best[1]):
             best = (total, item_id, info, at, srcs)
     known = max([setups.current, *(k[0] for k in kinds.values())])
@@ -3565,12 +3594,15 @@ def reach_words(pvp_on: bool, forced: bool = False) -> dict:
 
 def _paired_slots(a: int, b: int, scores: dict, groups: dict, worn: Worn) -> dict[int, int]:
     """Place the highest-scoring legal pair. A category upgrade replaces the worn item in that group."""
-    current = {worn.ids[s]: worn.score(s) for s in (a, b) if s in worn.ids}
+    current = {worn.ids[s]: worn.scores.get(s, 0) for s in (a, b) if s in worn.ids}
     worn_groups = {s: (worn.infos.get(s) or {}).get("unique_group") for s in (a, b)}
     groups = {**groups, **{worn.ids[s]: g for s, g in worn_groups.items() if g}}
     scores = {**current, **scores}
+    slots = (a, b)
+    solo = {i: base + worn.bonus(slots, i) for i, base in scores.items()}
+    ranked = sorted(scores, key=solo.get, reverse=True)
     chosen, taken = [], set()
-    for iid in sorted(scores, key=scores.get, reverse=True):
+    for iid in ranked:
         group = groups.get(iid)
         if group and group in taken:
             continue
@@ -3578,6 +3610,27 @@ def _paired_slots(a: int, b: int, scores: dict, groups: dict, worn: Worn) -> dic
         taken.add(group)
         if len(chosen) == 2:
             break
+    if len(chosen) == 2 and worn.sets:
+        members = worn.sets.by_item
+        def total(i, j):
+            return scores[i] + scores[j] + worn.bonus(slots, i, j)
+        best = total(*chosen)
+        # Only a shared set changes a pair's value beyond the two solo
+        # scores. For each set piece check its mates and its best outsider.
+        for i in ranked:
+            if i not in members:
+                continue
+            outsider = False
+            for j in ranked:
+                if i == j or (groups.get(i) and groups[i] == groups.get(j)):
+                    continue
+                if not any(g in members.get(j, ()) for g in members[i]):
+                    if outsider:
+                        continue
+                    outsider = True
+                points = total(i, j)
+                if points > best:
+                    chosen, best = [i, j], points
     result = {}
     free = chosen.copy()
     for s in (a, b):
@@ -3602,7 +3655,7 @@ def _pair(a: int, b: int, per_slot: dict, worn: Worn) -> dict[int, dict | None]:
     groups = {}
     for slot in (a, b):
         for _d, _i, c, o in _bis_pool(per_slot.get(slot)):
-            pool[c["id"]] = max(pool.get(c["id"], 0.0), o["new"])
+            pool[c["id"]] = o["new"] - worn.bonus((slot,), c["id"])
             groups[c["id"]] = (c.get("info") or {}).get("unique_group")
     pool = {i: v for i, v in pool.items() if i not in (worn.ids.get(a), worn.ids.get(b))}
     if not pool:
@@ -3612,14 +3665,14 @@ def _pair(a: int, b: int, per_slot: dict, worn: Worn) -> dict[int, dict | None]:
         if iid == worn.ids.get(slot):
             out[slot] = {"rank": 1, "pct": 100, "target": worn.score(slot)}
             continue
-        target = pool[iid]
+        target = pool[iid] + worn.bonus((slot,), iid)
         if target <= 0:
             out[slot] = None
         elif slot not in worn.ids:
             out[slot] = {"rank": None, "pct": 0, "target": target}
         else:
             cur = worn.score(slot)
-            above = sum(1 for i, v in pool.items() if i != worn.ids[slot] and v > cur + EPS)
+            above = sum(1 for i, v in pool.items() if i != worn.ids[slot] and v + worn.bonus((slot,), i) > cur + EPS)
             # No "2nd" for a pair: the runner-up to the best two reads "2nd"
             # next to a low percent (17% of BiS, 2nd), so a pair says the percent.
             out[slot] = _rank(max(above, 2), cur, target)
@@ -3645,7 +3698,7 @@ def _weapons(setups: WeaponSetups, worn: Worn, level: int) -> dict | None:
         if above >= 2:
             break
         for o in [None, *setups._pool("off", level, exclude=_pid(m))]:
-            if m["score"] + (o["score"] if o else 0) > cur + EPS:
+            if setups._pair_score(m, o) > cur + EPS:
                 above += 1
                 if above >= 2:
                     break
@@ -4086,35 +4139,82 @@ class WeaponSetups:
         self.worn, self.level, self.names, self.style = worn, level, names or {}, style
         main = worn.infos.get(MAIN)
         self.worn_two = bool(main and main["inv"] == 17)
-        self.current = worn.score(MAIN) + worn.score(OFF)
+        self.current = worn.hands()
         self.parts: list[dict] = []  # {c, role, score, at}
         for c in cands:
             inv = c["info"]["inv"]
             keep = 1 - effort_penalty(c.get("effort", EASY), level)
             if inv == 17:
-                sc = score_with(c["info"], w, False)
+                sc = score_with(c["info"], w, False, standalone=False) + worn.bonus((MAIN, OFF), c["id"])
                 self.parts.append({"c": c, "role": "two", "score": sc, "adj": sc * keep})
             if inv in MAIN_INV:
-                sc = score_with(c["info"], w, False)
+                sc = score_with(c["info"], w, False, standalone=False) + worn.bonus((MAIN, OFF), c["id"])
                 self.parts.append({"c": c, "role": "main", "score": sc, "adj": sc * keep})
             if self._off_ok(c["info"], dual):
-                sc = score_with(c["info"], w, True)
+                sc = score_with(c["info"], w, True, standalone=False) + worn.bonus((MAIN, OFF), c["id"])
                 self.parts.append({"c": c, "role": "off", "score": sc, "adj": sc * keep})
         # What is worn can stay.
         if worn.ids.get(MAIN):
             role = "two" if self.worn_two else "main"
-            self.kept = {role: {"c": None, "role": role, "score": worn.score(MAIN), "adj": worn.score(MAIN),
+            sc = worn.scores.get(MAIN, 0) + worn.bonus((MAIN, OFF), worn.ids[MAIN])
+            self.kept = {role: {"c": None, "role": role, "score": sc, "adj": sc,
                                 "id": worn.ids[MAIN]}}
         else:
             self.kept = {}
         if worn.ids.get(OFF):
-            self.kept["off"] = {"c": None, "role": "off", "score": worn.score(OFF), "adj": worn.score(OFF),
+            sc = worn.scores.get(OFF, 0) + worn.bonus((MAIN, OFF), worn.ids[OFF])
+            self.kept["off"] = {"c": None, "role": "off", "score": sc, "adj": sc,
                                 "id": worn.ids[OFF]}
         self._pools: dict = {}
         self._ranked: dict = {}
         self._of: dict[int, list[dict]] = {}  # each candidate's parts, in order (compare)
         for p in self.parts:
             self._of.setdefault(id(p["c"]), []).append(p)
+
+        # Only partners in the same set can change a pair's score beyond
+        # the two individual contributions against the untouched slots.
+        self._set_parts = {}
+        if worn.sets:
+            for p in [*self.parts, *self.kept.values()]:
+                for group in worn.sets.by_item.get(_pid(p), ()):
+                    self._set_parts.setdefault((p["role"], group), []).append(p)
+
+    def _mates(self, part, role, level):
+        if self._set_parts:
+            for group in self.worn.sets.by_item.get(_pid(part), ()):
+                for mate in self._set_parts.get((role, group), ()):
+                    if role == "off" and mate["c"] and _pid(mate) == self.worn.ids.get(OFF):
+                        continue
+                    if _pid(mate) != _pid(part) and (mate["c"] is None or mate["c"]["at"] <= level):
+                        yield mate
+
+    def _joint(self, part, mate):
+        if not (part and mate and self._set_parts):
+            return 0.0
+        a, b = _pid(part), _pid(mate)
+        groups = self.worn.sets.by_item
+        if not any(g in groups.get(b, ()) for g in groups.get(a, ())):
+            return 0.0
+        bonus = self.worn.bonus
+        hands = (MAIN, OFF)
+        return bonus(hands, a, b) - bonus(hands, a) - bonus(hands, b)
+
+    def _pair_score(self, part, mate, by="score"):
+        return part[by] + (mate[by] if mate else 0) + self._joint(part, mate)
+
+    def _best_partner(self, part, role, max_at, raw=False):
+        best = self._best(role, max_at, exclude=_pid(part), raw=raw)
+        # When both solo scores include the same threshold the best
+        # independent partner can lose to an unrelated one.
+        if self._joint(part, best) < 0:
+            candidates = self._pool(role, max_at, exclude=_pid(part))
+        else:
+            candidates = self._mates(part, role, max_at)
+        by = "score" if raw else "adj"
+        for mate in candidates:
+            if self._pair_score(part, mate, by) > self._pair_score(part, best, by):
+                best = mate
+        return best
 
     def _off_ok(self, info: dict, dual: bool) -> bool:
         """What the spec holds in the off hand (ForeverDB's styles): a
@@ -4177,9 +4277,23 @@ class WeaponSetups:
         two = {"total": two["score"], "adj": two["adj"], "main": two, "off": None} if two else None
         # The best main hand, then the best off hand that isn't that item.
         m = self._best("main", max_at, raw=raw)
-        o = self._best("off", max_at, exclude=_pid(m), raw=raw) if m else None
-        pair = {"total": m["score"] + (o["score"] if o else 0), "adj": m["adj"] + (o["adj"] if o else 0),
-                "main": m, "off": o} if m else None
+        by = "score" if raw else "adj"
+        pair = None
+        if m:
+            independent = self._best("off", max_at, exclude=_pid(m), raw=raw)
+            o = self._best_partner(m, "off", max_at, raw)
+            best = self._pair_score(m, o, by)
+            if self._joint(m, independent) < 0:
+                mains = self._whole_pool("main", max_at)
+            else:
+                mains = (p for (role, _), parts in self._set_parts.items() if role == "main"
+                         for p in parts if not p["c"] or p["c"]["at"] <= max_at)
+            for part in mains:
+                mate = self._best_partner(part, "off", max_at, raw)
+                value = self._pair_score(part, mate, by)
+                if value > best:
+                    m, o, best = part, mate, value
+            pair = {"total": self._pair_score(m, o), "adj": best, "main": m, "off": o}
         if raw:
             for x in (two, pair):
                 if x:
@@ -4202,8 +4316,8 @@ class WeaponSetups:
         if two:
             out["two"] = (two["score"], two)
         for m in self._pool("main", max_at):
-            o = self._best("off", max_at, exclude=_pid(m))
-            total = m["score"] + (o["score"] if o else 0)
+            o = self._best_partner(m, "off", max_at)
+            total = self._pair_score(m, o)
             if "pair" not in out or total > out["pair"][0]:
                 out["pair"] = (total, m, o)
         return out
@@ -4252,6 +4366,7 @@ class WeaponSetups:
             row["with"] = self._with(m, out)
         else:
             return None
+        row.update(self.worn.changes((MAIN, OFF), _pid(m), _pid(o) if o else None))
         row["setup_score"] = _r(best["total"], 2)
         return row
 
@@ -4269,8 +4384,8 @@ class WeaponSetups:
             return kept if kept and kept["id"] != p["c"]["id"] else None
         if owned_only:
             held = (w for w in self._pool(other, self.level, exclude=p["c"]["id"]) if _held_part(w))
-            return max(held, key=lambda w: w["score"], default=None)
-        return self._best(other, self.level, exclude=p["c"]["id"])
+            return max(held, key=lambda w: self._pair_score(p, w), default=None)
+        return self._best_partner(p, other, self.level)
 
     def compare(self, c: dict, *, owned_partner: bool = False) -> dict | None:
         """compare() for one weapon: the best setup it is part of, against
@@ -4283,7 +4398,7 @@ class WeaponSetups:
                 partner = self._partner(p, owned_partner)
                 if self.worn_two and p["role"] == "off" and partner is None:
                     continue
-                total = p["score"] + (partner["score"] if partner else 0)
+                total = self._pair_score(p, partner)
             if best is None or total > best[0]:
                 best = (total, p, partner)
         if best is None:
@@ -4291,6 +4406,7 @@ class WeaponSetups:
         total, p, partner = best
         lead, other = _lead(p, partner)
         r = self._r(OFF if lead["role"] == "off" else MAIN, lead, total)
+        r.update(self.worn.changes((MAIN, OFF), _pid(p), _pid(partner) if partner else None))
         r["lead"] = lead["c"]
         if lead["role"] != "two":
             r["with_part"] = other
@@ -4490,6 +4606,7 @@ def instance_loot(ref: Reference, sheet: dict, *, level: int, spec: str | None =
                "gain": None if unknown else _r(r["delta"], 2),
                "gain_pct": None if unknown else _r(r.get("pct")), "fills_empty": bool(r["empty"]),
                "equipped": bool(r.get("equipped")), "fit": f,
+               **({"set_changes": r["set_changes"]} if r.get("set_changes") else {}),
                "value": None if unknown else _r(r["delta"] * f["factor"], 2)}
         for area_id, d in by_area.items():
             d["drops"].sort(key=lambda x: -(x["chance_pct"] or 0))
