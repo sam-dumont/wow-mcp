@@ -177,7 +177,7 @@ def test_an_answer_kept_and_folded_after_an_upload_is_the_whole_walks():
     real = eventcache.candidates_from
 
     def counting(where, rs, index, start):
-        got = real(where, rs, index, start)
+        got = list(real(where, rs, index, start))
         walked.append((start, len(got)))
         return got
 
@@ -201,3 +201,36 @@ def test_an_answer_kept_and_folded_after_an_upload_is_the_whole_walks():
     finally:
         eventcache.candidates_from = real
     assert any(start > 0 for start, _ in walked)  # folded in from the new rows
+
+
+def test_time_window_candidates_use_parsed_time_and_keep_both_rows_at_a_boundary():
+    rows = (ev(0, "wow-recorder", "kill"), ev(1, "wow-recorder", "loot"),
+            {**ev(1, "wow-recorder", "kill"), "_time": "2026-11-12T11:01:00+01:00"},
+            ev(2, "wow-recorder", "death"))
+    index = eventcache._index(rows)
+    for left, right, want in [("[", "]", [1, 2, 3]), ("(", "]", [3]), ("[", ")", [1, 2]), ("(", ")", [])]:
+        q = logsql.parse(f"{REC} _time:{left}2026-11-12T10:01:00Z, 2026-11-12T10:02:00Z{right}")
+        got = list(eventcache.candidates_from(q.where, rows, index, 0))
+        assert [i for i, _ in got] == want
+        assert [r for _, r in got] == q.run(rows)
+
+
+def test_leading_limit_keeps_only_the_prefix_across_append_and_backfill():
+    rows = [ev(0, "wow-recorder", "kill"), ev(62, "wow-recorder", "kill")]
+    cache = eventcache.EventCache(AnyOrderStore(rows), fresh_s=0)
+    query = f"feed:wow-* {REC} kind:=kill | limit 2 | sort by (_time desc)"
+    for extra in ([], [ev(125, "wow-recorder", "kill")], [ev(15, "wow-recorder", "kill")]):
+        rows.extend(extra)
+        assert cache.answer(query) == logsql.parse(query).run(in_write_order(rows))
+        assert len(cache._entries[eventcache.norm_char(CHAR)].memo[query]["matched"]) == 2
+
+
+def test_unprojected_query_shares_private_rows_and_returns_independent_dicts():
+    cache = eventcache.EventCache(AnyOrderStore(ROWS))
+    query = f"feed:wow-* {REC} kind:=kill"
+    first = cache.answer(query)
+    saved = dict(first[0])
+    first[0].clear()
+    memo = cache._entries[eventcache.norm_char(CHAR)].memo[query]
+    assert memo["out"][0] is memo["matched"][0]
+    assert cache.answer(query)[0] == saved

@@ -817,11 +817,11 @@ class Query:
         now = now or datetime.now(UTC)
         return self.run_matched([r for r in rows if self.where.match(r, now)], now)
 
-    def run_matched(self, out: list, now: datetime) -> list[dict]:
-        """run over rows the filter already matched."""
+    def run_matched(self, out: list, now: datetime, *, copy_rows: bool = True) -> list[dict]:
+        """Run on matching rows. A cache that copies rows on delivery can keep references."""
         for p in self.pipes:
             out = p.run(out, now)
-        if not any(isinstance(p, (Fields, Uniq, Stats)) for p in self.pipes):
+        if copy_rows and not any(isinstance(p, (Fields, Uniq, Stats)) for p in self.pipes):
             out = [dict(r) for r in out]  # the caller may change its rows: never the cache's
         # VictoriaLogs answers no line for a row left with no field (`fields
         # x` on a row without x); a pipe in between still saw it.

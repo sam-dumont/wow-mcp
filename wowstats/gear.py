@@ -2777,10 +2777,13 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
         if usable and min_level <= level + SOON_LEVELS:
             cands.append({"id": item_id, "info": info, "at": min_level, "sources": [{"kind": where}],
                           "effort": EASY, "here": False})
+    # Even a long-shot BiS must be wearable now. Only profession planning
+    # asks for crafts beyond the usual look-ahead.
+    horizon = max(level + SOON_LEVELS, craft_until or 0)
     for sid, srcs in (ref.data.get("sources") or {}).items():
         item_id = int(sid)
         base = ref.item(item_id)
-        if not base or item_id in holding:
+        if not base or item_id in holding or available_level(base) > horizon:
             continue
         info = _item_for_shared(memo, wkey, ref, item_id, w)
         usable, _, min_level = _usability_shared(memo, uk, ref, info, cls, level, who)

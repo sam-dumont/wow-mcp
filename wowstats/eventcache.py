@@ -51,6 +51,7 @@ from __future__ import annotations
 import bisect
 import contextlib
 import contextvars
+import heapq
 import itertools
 import sys
 import threading
@@ -139,7 +140,8 @@ class EventCache:
         char, *alias = names
         self._note(q.where, names)
         rows, index, stamp = self._whole(char)
-        if not logsql.relative(q.where) and not any(candidates(q.where, *self._whole(a)[:2]) for a in alias):
+        if not logsql.relative(q.where) and not any(
+                next(iter(_places(q.where, *self._whole(a)[:2], 0)), None) is not None for a in alias):
             try:
                 kept = self._kept(char, query, q, rows, index, stamp)
             except logsql.Unsupported:  # as below: outside the subset, the store answers
@@ -179,7 +181,7 @@ class EventCache:
             if item is not None and e.stamp == stamp and e.prev == (item["stamp"], item["n"]):
                 start, matched = item["n"], list(item["matched"])
                 state = _copy_state(item["state"])
-            hits = [(i, r) for i, r in candidates_from(q.where, rows, index, start) if q.where.match(r, now)]
+            hits = ((i, r) for i, r in candidates_from(q.where, rows, index, start) if q.where.match(r, now))
             if stats is not None:
                 state = stats.fold(state, hits)
                 if state.get("mixed"):
@@ -187,8 +189,12 @@ class EventCache:
                     return None
                 out = stats.folded(state)
             else:
-                matched += [r for _, r in hits]
-                out = q.run_matched(list(matched), now)
+                # A leading limit applies before any other pipe. Later appends
+                # cannot displace an earlier match; a backfill resets matched.
+                if q.pipes and isinstance(q.pipes[0], logsql.Limit):
+                    hits = itertools.islice(hits, min(q.pipes[0].n - len(matched), len(rows)))
+                matched.extend(r for _, r in hits)
+                out = q.run_matched(matched, now, copy_rows=False)
             item = {"stamp": stamp, "n": len(rows), "matched": matched, "state": state, "out": out}
             e.memo[text] = item
         return [dict(r) for r in item["out"]]  # the caller may change its rows: never the kept ones
@@ -433,40 +439,53 @@ def _copy_state(state: dict) -> dict:
                            for k, g in (state.get("g") or {}).items()}}
 
 
-def candidates_from(where, rows: tuple, index: tuple, start: int) -> list[tuple[int, dict]]:
-    """candidates' rows from place `start` on, with their places."""
+def _places(where, rows: tuple, index: tuple, start: int):
+    """Candidate row indices in write order, from the append point onwards."""
+    stop = len(rows)
+    # A snapshot is sorted by parsed event time, including ties. Only a
+    # positive, top-level time term bounds every match (not OR or NOT).
+    def when(r):
+        return parse_t(r.get("_time"))
+
+    for term in logsql.top_terms(where):
+        if not isinstance(term, logsql.Term) or term.op != "time":
+            continue
+        if term.lo is not None:
+            lower = bisect.bisect_right if term.lo_open else bisect.bisect_left
+            start = lower(rows, term.lo, start, stop, key=when)
+        if term.hi is not None:
+            upper = bisect.bisect_left if term.hi_open else bisect.bisect_right
+            stop = upper(rows, term.hi, start, stop, key=when)
     feeds = _exact(where, "feed")
     if feeds is None:
-        return [(i, rows[i]) for i in range(start, len(rows))]
+        return range(start, stop)
     by_feed, by_kind = index
     kinds = _exact(where, "kind")
     if kinds is None:
         parts = [by_feed.get(f) for f in dict.fromkeys(feeds)]
     else:
         parts = [by_kind.get((f, k)) for f in dict.fromkeys(feeds) for k in dict.fromkeys(kinds)]
-    at = sorted(i for p in parts if p for i in p[bisect.bisect_left(p, start):])
-    return [(i, rows[i]) for i in at]
+    streams = []
+    for part in parts:
+        if part:
+            lo = bisect.bisect_left(part, start)
+            hi = bisect.bisect_left(part, stop, lo)
+            if lo < hi:
+                streams.append(map(part.__getitem__, range(lo, hi)))
+    return streams[0] if len(streams) == 1 else heapq.merge(*streams)
+
+
+def candidates_from(where, rows: tuple, index: tuple, start: int):
+    """Candidate rows with their snapshot indices; a limit can stop early."""
+    return ((i, rows[i]) for i in _places(where, rows, index, start))
 
 
 def candidates(where, rows: tuple, index: tuple):
-    """The rows of `rows` the filter `where` can match, in their order: all
-    of them, or only those of the feeds (and kinds) its top-level terms
-    name exactly. Never fewer than it matches, so the answer is the one a
-    walk of every row gives; the caller still applies the whole filter."""
-    feeds = _exact(where, "feed")
-    if feeds is None:
-        return rows
-    by_feed, by_kind = index
-    kinds = _exact(where, "kind")
-    if kinds is None:
-        parts = [by_feed.get(f) for f in dict.fromkeys(feeds)]
-    else:
-        parts = [by_kind.get((f, k)) for f in dict.fromkeys(feeds) for k in dict.fromkeys(kinds)]
-    parts = [p for p in parts if p]
-    if not parts:
-        return ()
-    at = parts[0] if len(parts) == 1 else sorted(itertools.chain.from_iterable(parts))
-    return [rows[i] for i in at]
+    """Rows the filter can match, in snapshot order. The caller applies the full filter."""
+    places = _places(where, rows, index, 0)
+    if isinstance(places, range):
+        return rows[places.start:places.stop]
+    return [rows[i] for i in places]
 
 
 # ------------------------------------------------------------ as_of

@@ -282,12 +282,14 @@ def zone_time(zones: list[dict], spans: list[tuple[float, float]], whole: bool =
     first go's 5 s where one read gave 306 s (external review 3). Nothing of
     it is stored: an old store with the short values reads right as it is."""
     rows = dedupe(zones)
-    air = []
-    for f in taxi_time(rows, spans) if whole else taxi_time([r for r in rows if r.get("kind") in ("taxi", "land")]):
-        if f["end"] is not None:  # a flight nothing ended yet: its end unknown
-            air.append((parse_t(f.get("_time")).timestamp(), f["end"]))
-    rows = sorted(({**r, "_t": parse_t(r.get("_time")).timestamp()} for r in rows
-                   if r.get("kind") in (None, "", "zone")), key=lambda r: (r["_t"], *record_order(r)))
+    flights = taxi_time(rows, spans) if whole else taxi_time([r for r in rows if r.get("kind") in ("taxi", "land")])
+    visits = sorted(({**r, "_t": parse_t(r.get("_time")).timestamp()} for r in rows
+                     if r.get("kind") in (None, "", "zone")), key=lambda r: (r["_t"], *record_order(r)))
+    return _zone_visits(visits, spans, flights)
+
+
+def _zone_visits(rows, spans, flights):
+    air = [(parse_t(f.get("_time")).timestamp(), f["end"]) for f in flights if f["end"] is not None]
     spans = sorted(spans)
     span_of, j = [], 0
     for r in rows:
@@ -306,6 +308,7 @@ def zone_time(zones: list[dict], spans: list[tuple[float, float]], whole: bool =
                 and (rows[i + 1].get("zone") or "") == (rows[i - 1].get("zone") or "")):
             flicker.add(i)
     out = []
+    first_air = 0
     for i, r in enumerate(rows):
         t = r.pop("_t")
         r["flicker"] = i in flicker
@@ -321,7 +324,12 @@ def zone_time(zones: list[dict], spans: list[tuple[float, float]], whole: bool =
         nxt = rows[k]["_t"] if k < len(rows) else end
         b = min(nxt, end) if i not in flicker else t
         whole = max(0.0, b - t)
-        flown = sum(max(0.0, min(b, f1) - max(t, f0)) for f0, f1 in air)
+        while first_air < len(air) and air[first_air][1] <= t:
+            first_air += 1
+        last_air = first_air
+        while last_air < len(air) and air[last_air][0] < b:
+            last_air += 1
+        flown = sum(max(0.0, min(b, f1) - max(t, f0)) for f0, f1 in air[first_air:last_air])
         r["secs"] = round(max(0.0, whole - flown), 1)
         r["visit"] = i not in flicker and i - 1 not in flicker and not (whole > 0 and flown >= whole)
         out.append(r)
@@ -362,12 +370,36 @@ def taxi_time(rows: list[dict], sessions: list[tuple[float, float]] | None = Non
     chunk roll read in two runs had none (pipeline invariants, #86)."""
     whole = sessions is not None
 
-    def grounded(r: dict) -> bool:
-        return r.get("kind") in GROUNDED or (r.get("kind") == "combat" and str(r.get("on")).lower() in ("true", "1"))
-
     recs = sorted(({**r, "_t": parse_t(r.get("_time")).timestamp()} for r in dedupe(rows)
-                   if r.get("kind") in ("taxi", "land") or (whole and grounded(r))),
+                   if r.get("kind") in ("taxi", "land") or (whole and _grounded(r))),
                   key=lambda r: (r["_t"], *record_order(r)))
+    return _flights(recs, sessions)
+
+
+def _grounded(r: dict) -> bool:
+    return r.get("kind") in GROUNDED or (r.get("kind") == "combat" and str(r.get("on")).lower() in ("true", "1"))
+
+
+def prepared_travel(rec: list[dict], spans: list[tuple]) -> tuple[list[dict], list[dict]]:
+    """Visits and flights from prep's unique Recorder rows in (_t, record_order) order."""
+    zones, flight_rows = [], []
+    awaiting_ground = False
+    for r in rec:
+        kind = r.get("kind")
+        if kind == "zone":
+            zones.append(dict(r))
+        if kind in ("taxi", "land"):
+            flight_rows.append(r)
+            awaiting_ground = kind == "taxi"
+        elif awaiting_ground and _grounded(r):
+            flight_rows.append(r)
+            awaiting_ground = False
+    flights = _flights(flight_rows, spans)
+    return _zone_visits(zones, spans, flights), flights
+
+
+def _flights(recs, sessions):
+    whole = sessions is not None
     ends = sorted(sessions or [])
 
     def session_end(t: float) -> float | None:
@@ -389,13 +421,13 @@ def taxi_time(rows: list[dict], sessions: list[tuple[float, float]] | None = Non
     out: list[dict] = []
     flying: dict | None = None  # the flight in the air
     for i, r in enumerate(recs):
-        t = r.pop("_t")
+        t = r["_t"]
         if flying is not None and whole and t > flying["_last"]:
             flying["end"], flying = flying["_last"], None  # logged out in the air
         if flying is not None and (r["kind"] == "land" or whole and not flying["_landed"]):
             if r["kind"] == "land":
                 secs = num(r.get("seconds"))
-                flying["land"] = r
+                flying["land"] = {k: v for k, v in r.items() if k != "_t"}
                 flying["secs"] = round(secs if secs and secs > 0 else max(0.0, t - flying["_t"]), 1)
             flying["end"], flying = t, None
         if r["kind"] == "taxi":

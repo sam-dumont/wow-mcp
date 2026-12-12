@@ -39,11 +39,10 @@ from wowstats.stores import (
     dedupe,
     parse_t,
     pick_splits,
+    prepared_travel,
     record_id,
     record_order,
-    taxi_time,
     truthy,
-    zone_time,
 )
 
 # What the tables mean. Bump it in the same change as anything that makes a
@@ -1391,8 +1390,11 @@ def input_mark(rows: list[dict]) -> str:
     same input. analysis.data_mark reads it (review 6: the old mark counted
     the prepared tables' rows, and a WEIGHTS change that moved the upgrade
     candidates read as new play)."""
-    one = sorted(json.dumps([record_id({k: v for k, v in r.items() if k not in _STORE_FIELDS}),
-                             str(r.get("_time")), str(r.get("rev") or "")]) for r in rows)
+    one = []
+    for r in rows:
+        identity = r if r.get("source_id") else {k: v for k, v in r.items() if k not in _STORE_FIELDS}
+        one.append(json.dumps([record_id(identity), str(r.get("_time")), str(r.get("rev") or "")]))
+    one.sort()
     return hashlib.sha256("\n".join(one).encode()).hexdigest()[:16]
 
 
@@ -1530,7 +1532,7 @@ _FIRST_LOCK = threading.Lock()
 
 @contextlib.contextmanager
 def shared_first():
-    """While inside, a character's _first is worked out once per input."""
+    """Share a character's first prep stage while it fits the copy budget."""
     with _FIRST_LOCK:
         _FIRST_DEPTH[0] += 1
     try:
@@ -1562,6 +1564,15 @@ def _first_held(char, mark, route, map_sizes) -> tuple | None:
 def _first_keep(char, mark, route, map_sizes, first: tuple) -> None:
     with _FIRST_LOCK:
         if not _FIRST_DEPTH[0]:
+            return
+        # Lanes normally reuse the DuckDB copy. A speculative backup of a
+        # large SQLite prep keeps the database and all its event dicts alive
+        # for the whole build. Use the resident share budget allows one copy.
+        from . import budget
+
+        pages = first[0].execute("PRAGMA page_count").fetchone()[0]
+        page_size = first[0].execute("PRAGMA page_size").fetchone()[0]
+        if pages * page_size > budget.current()["copy_limit"] // 4:
             return
         first[0].commit()  # a backup waits on the source's open transaction
         db = sqlite3.connect(":memory:", check_same_thread=False)
@@ -1638,13 +1649,13 @@ def _first(rows: list[dict], char: str, route, map_sizes) -> tuple:
     # record goes in (whole): a flight whose landing was lost ends where the
     # walk below ends it, stores.taxi_time's one rule.
     sess_spans = [tuple(b) for b in bounds.values()]
-    zone_of = {(z.get("source_id"), z.get("_time")): z for z in zone_time(
-        [r for r in rec if r.get("kind")], sess_spans, whole=True)}
+    visits, flight_rows = prepared_travel(rec, sess_spans)
+    zone_of = {(z.get("source_id"), z.get("_time")): z for z in visits}
     zone_secs = {k: z["secs"] for k, z in zone_of.items()}
     # A taxi record's time: from its land record (stores.taxi_time, the
     # page's flights), never the shipper's duration_s, which it set only when
     # the land record came in the same run. And where its flight ends.
-    flights = {(f.get("source_id"), f.get("_time")): f for f in taxi_time(rec, sess_spans)}
+    flights = {(f.get("source_id"), f.get("_time")): f for f in flight_rows}
     taxi_secs = {k: f["secs"] for k, f in flights.items()}
 
     # Dungeon runs (Polestar's instanceRuns).
@@ -1661,11 +1672,16 @@ def _first(rows: list[dict], char: str, route, map_sizes) -> tuple:
     db.executemany("INSERT INTO dungeon_runs VALUES (?,?,?,?,?,?,?)",
                    [(n, d, lv, t0, t1, s, xp) for t0, t1, n, d, lv, s, xp in runs])
 
+    # Timeline intervals arrive in time order. Once a run ends it cannot
+    # cover a later interval. For overlapping runs the earliest still wins.
+    valid_runs = iter(run for run in runs if run[1])
+    run = next(valid_runs, None)
+
     def instance_at(t: float):
-        for t0, t1, name, *_ in runs:
-            if t1 and tb.within(t, t0, t1):
-                return name
-        return None
+        nonlocal run
+        while run is not None and run[1] <= t:
+            run = next(valid_runs, None)
+        return run[2] if run is not None and run[0] <= t else None
 
     # Walk the records once: state, tables.
     st = {"zone": None, "subzone": None, "map_id": None, "guide": None, "step": None, "afk": 0, "combat": 0,
@@ -1682,6 +1698,24 @@ def _first(rows: list[dict], char: str, route, map_sizes) -> tuple:
     xp_prev: dict[int, int] = {}  # rec_id -> the part of its XP that filled the level before (xp_split)
     rec_rows, pos_rows, loot_rows, xp_rows, tl_rows, span_rows = [], [], [], [], [], []
 
+    # rec_id and session state follow the whole walk. Only the tuples
+    # waiting for SQLite need buffering; preserve insertion order per table.
+    inserts = [
+        ("INSERT INTO records VALUES (" + ",".join("?" * 30) + ",NULL,?,NULL,NULL,NULL)", rec_rows),
+        ("INSERT INTO positions VALUES (" + ",".join("?" * 13) + ")", pos_rows),
+        ("INSERT INTO loot_items VALUES (?,?,?,?,?)", loot_rows),
+        ("INSERT INTO xp VALUES (?,?,?,?,?,?,?,?,?,?)", xp_rows),
+        ("INSERT INTO timeline (session_id,t0,t1,dur_s,time_local,hour_local,level,zone,subzone,map_id,"
+         "guide,step,instance,afk,combat,dead,taxi,ride,mounted,speed,since_pos_s,opened_by,group_size,"
+         "in_raid,swimming,ghost,indoors,ride_route,ride_began) VALUES (" + ",".join("?" * 29) + ")", tl_rows),
+        ("INSERT INTO spans VALUES (?,?,?,?,?,?)", span_rows),
+    ]
+
+    def flush_records():
+        for sql, pending in inserts:
+            db.executemany(sql, pending)
+            pending.clear()
+
     def close(kind: str, t: float, sid_: int):
         o = open_spans.pop(kind, None)
         if o:
@@ -1692,6 +1726,8 @@ def _first(rows: list[dict], char: str, route, map_sizes) -> tuple:
             open_spans[kind] = (t, detail, sid_)
 
     for i, r in enumerate(rec):
+        if i and i % 8192 == 0:
+            flush_records()
         t, k, s_id = r["_t"], r.get("kind") or "", sess_of[i]
         if i and s_id != sess_of[i - 1]:
             # Logged out: what doesn't survive a logout ends at the last record.
@@ -1758,6 +1794,8 @@ def _first(rows: list[dict], char: str, route, map_sizes) -> tuple:
         if m is not None and k not in ("map", "poi"):
             st["map_id"] = m
         lv = level_at(t)
+        lt = _local(t)
+        local_text = lt.isoformat(timespec="seconds")
         if k == "pos":
             x, y, spd = _flt(r.get("x")), _flt(r.get("y")), _flt(r.get("speed"))
             flags = _int(r.get("flags")) or 0
@@ -1766,7 +1804,7 @@ def _first(rows: list[dict], char: str, route, map_sizes) -> tuple:
                 dt = t - last_pos["t"]
                 if last_pos["m"] == m and m is not None:
                     dist = frames.dist(m, (x, y), (last_pos["x"], last_pos["y"]))
-            pos_rows.append((i, t, _iso(t, TZ), s_id, lv, m, st["zone"], x, y, spd, flags, dt, dist))
+            pos_rows.append((i, t, local_text, s_id, lv, m, st["zone"], x, y, spd, flags, dt, dist))
             last_pos = {"t": t, "m": m, "x": x, "y": y}
             st["speed"], st["mounted"], st["pos_t"] = spd, flags & 1, t
             st["swimming"], st["indoors"], st["ghost"] = (1 if flags & b else 0 for b in (2, 4, 32))
@@ -1790,8 +1828,7 @@ def _first(rows: list[dict], char: str, route, map_sizes) -> tuple:
             secs = zone_secs.get((r.get("source_id"), r.get("_time"))) if k == "zone" else \
                 taxi_secs.get((r.get("source_id"), r.get("_time"))) if k == "taxi" else (
                 _flt(r.get("duration_s")) if r.get("duration_s") not in (None, "") else _flt(r.get("seconds")))
-            lt = _local(t)
-            rec_rows.append((i, t, _iso(t), lt.isoformat(timespec="seconds"), lt.hour, weekdays[lt.weekday()], s_id, lv,
+            rec_rows.append((i, t, _iso(t), local_text, lt.hour, weekdays[lt.weekday()], s_id, lv,
                              k, *(own or (st["zone"], st["subzone"])), cols["map_id"], cols["x"], cols["y"],
                              cols["quest_id"], cols["quest_name"], cols["npc_id"], cols["npc_kind"],
                              cols["npc_level"], cols["item_id"], cols["spell_id"], cols["xp_reward"],
@@ -1860,7 +1897,7 @@ def _first(rows: list[dict], char: str, route, map_sizes) -> tuple:
         if i + 1 < len(rec) and sess_of[i + 1] == s_id:
             t1 = rec[i + 1]["_t"]
             if t1 > t:
-                tl_rows.append((s_id, t, t1, t1 - t, _local(t).isoformat(timespec="seconds"), _local(t).hour, lv,
+                tl_rows.append((s_id, t, t1, t1 - t, local_text, lt.hour, lv,
                                 st["zone"], st["subzone"], st["map_id"], st["guide"], st["step"], instance_at(t),
                                 st["afk"], st["combat"], st["dead"], st["taxi"], st["ride"], st["mounted"],
                                 st["speed"], (t - st["pos_t"]) if st["pos_t"] is not None else None, k,
@@ -1874,15 +1911,8 @@ def _first(rows: list[dict], char: str, route, map_sizes) -> tuple:
         if t1:
             span_rows.append(("instance", t0, t1, t1 - t0, None, name))
 
-    db.executemany("INSERT INTO records VALUES (" + ",".join("?" * 30) + ",NULL,?,NULL,NULL,NULL)", rec_rows)
+    flush_records()
     db.executemany("UPDATE records SET xp_prev_level = ? WHERE rec_id = ?", [(x, i) for i, x in xp_prev.items()])
-    db.executemany("INSERT INTO positions VALUES (" + ",".join("?" * 13) + ")", pos_rows)
-    db.executemany("INSERT INTO loot_items VALUES (?,?,?,?,?)", loot_rows)
-    db.executemany("INSERT INTO xp VALUES (?,?,?,?,?,?,?,?,?,?)", xp_rows)
-    db.executemany("INSERT INTO timeline (session_id,t0,t1,dur_s,time_local,hour_local,level,zone,subzone,map_id,"
-                   "guide,step,instance,afk,combat,dead,taxi,ride,mounted,speed,since_pos_s,opened_by,group_size,"
-                   "in_raid,swimming,ghost,indoors,ride_route,ride_began) VALUES (" + ",".join("?" * 29) + ")", tl_rows)
-    db.executemany("INSERT INTO spans VALUES (?,?,?,?,?,?)", span_rows)
     # What each recorded minute was spent on (activity): the leveling pace's clock.
     db.executemany("INSERT INTO activity VALUES (?,?,?,?,?,?,?)",
                    [(t0, s_, lv_, c, activity.BUCKET_S, _local(t0).isoformat(timespec="seconds"), _local(t0).hour)
@@ -1913,7 +1943,9 @@ def _first(rows: list[dict], char: str, route, map_sizes) -> tuple:
     _altoholic_reps(db, rows)
     _char_stats(db, rows)
     _quest_kill_pace(db, rows)
+    db.execute("CREATE INDEX sessions_start ON sessions(start_t)")
     _fights(db, rows)
+    db.execute("DROP INDEX sessions_start")
     _death_fights(db)
     _spells_cast(db)
     _fight_ranks(db)
@@ -4242,8 +4274,11 @@ def _dungeon_trips(db, rows) -> None:
     _dungeon_quest_marks(db)
     if not runs:
         return
+    # Only guide steps and quest activity contribute below. A dungeon can
+    # own a later hand-in, so select by kind across the whole history.
     recs = db.execute("SELECT rec_id, t, kind, guide, step, quest_id, xp_reward, item_id, money_copper, reason "
-                      "FROM records ORDER BY t, rec_id").fetchall()
+                      "FROM records WHERE kind IN ('step', 'accept', 'progress', 'complete', 'objectives', 'turnin') "
+                      "ORDER BY t, rec_id").fetchall()
     steps = [(r[1], r[3], r[4], r[9]) for r in recs if r[2] == "step" and r[3]]
     snaps = sorted((r["_t"], _int(r.get("money_copper"))) for r in rows
                    if r.get("feed") == "wow-character" and _int(r.get("money_copper")) is not None)
