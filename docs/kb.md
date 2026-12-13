@@ -652,6 +652,15 @@ official run on the six pages #694 flagged came to 3 calls, about $1.90
 expected and $2.60 at worst; $1.48 of it is the hour's cache write of the
 known statements (185K tokens).
 
+A run never pays twice for the same question: every pass's answers are kept
+in the run job's cache (`KB_ANSWER_CACHE`), keyed by the hash of everything
+the call sends, and a later run asking the same gets the kept answer for $0.
+A daily cap across runs and passes (`KB_REFRESH_DAILY_MAX_USD`, $6, the
+day's spend in the same cache) stops any call that could cross it and names
+the pages left unread. The cost audit of 13 Dec 2026: $98.50 in a month, 56
+of 74 runs red, one staff post read four times on 12 Dec because each run's
+PR failed after its pass.
+
 Before a pass's records are folded (`refresh-<date>.json` in review and
 refresh mode, `meta-<date>.json` in review mode), `tools/kb/vet.py` folds a
 copy of the KB the same way and runs the gates' per-record checks
