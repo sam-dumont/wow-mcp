@@ -102,16 +102,21 @@ def _event_inputs(env, char, store, battlenet, gear_inputs, mode, pvp, gear_key)
     # The events' write generation (wowstats.eventstore): inputs gathered
     # before an upload this process took are out of date however young.
     gen = generation_of(store) if store is not None else generation(events_location(env), tenant_of(env))
-    with lock:
+    from wowstats import calltrace
+
+    with calltrace.held(lock, "plan_inputs_lock"):
         with _LOCK:
             hit = _CACHE.get(key)
             if hit and time.time() - hit[0] < CACHE_S and hit[3] == gen \
                     and answerdeps.holds(getattr(hit[2], "deps", None)):  # a plan or gear choice since: again
                 eventcache.replay(hit[2])  # the answer says the data it was gathered from (as_of)
+                calltrace.count("plan_inputs_hit")
                 return hit[1]
-        inp, seen = eventcache.computed(lambda: facts.gather(
-            env, char, store=store, battlenet=bn, gear_inputs=gear_inputs() if gear_inputs is not None else None,
-            mode=mode, pvp=pvp, include_reviews=False))
+        calltrace.count("plan_inputs_miss")
+        with calltrace.stage("plan_gather"):
+            inp, seen = eventcache.computed(lambda: facts.gather(
+                env, char, store=store, battlenet=bn, gear_inputs=gear_inputs() if gear_inputs is not None else None,
+                mode=mode, pvp=pvp, include_reviews=False))
         with _LOCK:
             now = time.time()
             # Expired entries go as soon as anything is kept: a plan's inputs

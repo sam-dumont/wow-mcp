@@ -64,7 +64,7 @@ from fastmcp.utilities.authorization import AuthContext  # noqa: E402
 from mcp.types import TextContent, ToolAnnotations  # noqa: E402
 from pydantic import PrivateAttr  # noqa: E402
 
-from wowstats import __version__, priority  # noqa: E402
+from wowstats import __version__, calltrace, priority  # noqa: E402
 
 from . import consent, prompts, reminder, skilltools, tasks, tools  # noqa: E402
 
@@ -270,9 +270,10 @@ def caller_of(client: str, key: bytes | None = None) -> str:
 
 
 def note_call(tool: str, result: str, seconds: float, size: int, error: str | None = None,
-              message: str | None = None, caller: str | None = None) -> None:
+              message: str | None = None, caller: str | None = None, stages: dict | None = None) -> None:
     """Count one call (health) and log it. `tool` is a registry name: the
-    counters' labels stay the registry's and the three results."""
+    counters' labels stay the registry's and the three results. `stages`:
+    wowstats.calltrace's, as {stage: [seconds, times]} on the line."""
     with _STATS_LOCK:
         by = _CALLS.setdefault(tool, dict.fromkeys(RESULTS, 0))
         by[result] += 1
@@ -284,7 +285,8 @@ def note_call(tool: str, result: str, seconds: float, size: int, error: str | No
         h["sum"] += seconds
     emit("call", logging.ERROR if result == "error" else logging.INFO, tool=tool, result=result, caller=caller,
          seconds=round(seconds, 1), bytes=size, error=error,
-         message=message[:MESSAGE_CHARS] if message is not None else None)
+         message=message[:MESSAGE_CHARS] if message is not None else None,
+         stages={k: [round(v[0], 3), v[1]] for k, v in sorted(stages.items())} if stages else None)
 
 
 def health() -> dict:
@@ -391,9 +393,10 @@ class WowTool(Tool):
         try:
             tok = get_access_token()
             caller = caller_of(f"{_sub()}|{getattr(tok, 'client_id', '')}" if tok is not None else CALLER_LOCAL)
-            r, result, error = await self._call(arguments, caller)
+            with calltrace.tracing() as stages:  # where the time went (#823); the worker thread shares it
+                r, result, error = await self._call(arguments, caller)
             note_call(self.name, result, time.monotonic() - t0, _size(r), error,
-                      r.content[0].text if r.is_error and r.content else None, caller)
+                      r.content[0].text if r.is_error and r.content else None, caller, stages)
             return r
         finally:
             if self._live is not None:  # a task's run ends: its caller may start another

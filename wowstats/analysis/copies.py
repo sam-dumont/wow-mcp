@@ -385,7 +385,9 @@ def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
             cp.snap = snap or cp.snap
             return _hand_out(key, cp)
         klock = _KEY_LOCKS.setdefault(key, threading.Lock())
-    with klock:  # one build per character: the page's parallel requests wait for it
+    from wowstats import calltrace
+
+    with calltrace.held(klock, "copy_key_lock"):  # one build per character: the page's parallel requests wait for it
         from . import budget
 
         # The container's headroom now: past the cap or short of room, the
@@ -415,7 +417,8 @@ def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
                 _evict(k)
         if large and closed_idle:
             budget.trim()
-        new = _build(key, probe, rows, as_of, (store.cache, snap[0]) if snap else None)
+        with calltrace.stage("copy_build"):
+            new = _build(key, probe, rows, as_of, (store.cache, snap[0]) if snap else None)
         new.snap = snap
         with _LOCK:
             if key in _COPIES:
@@ -432,11 +435,12 @@ def build(rows: list[dict], char: str, key: tuple | None = None, probe: tuple | 
           as_of: str | None = None, *, snapshot=None) -> Copy:
     """A copy of these events, as `of` builds one (one build at a time in the
     process), outside the manager when called directly (tests)."""
+    from wowstats import calltrace
     from wowstats.mcp import route
 
     from . import TABLES, budget, duck, prep
 
-    with _BUILD, contextlib.ExitStack() as cleanup:
+    with calltrace.held(_BUILD, "copy_build_lock"), contextlib.ExitStack() as cleanup:
         # A file-backed database can evict its checkpointed blocks under a
         # tight copy budget. Scratch lives as long as the last held reader.
         scratch = None

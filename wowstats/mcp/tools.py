@@ -3030,6 +3030,8 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     extra = sorted(set(args) - allowed)
     if extra:
         raise ToolError(f"unknown argument(s): {', '.join(extra)}; {name} takes: {', '.join(sorted(allowed))}")
+    from wowstats import calltrace
+
     if args.get("alt") is not None:
         from . import alttools
 
@@ -3039,6 +3041,7 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     if ctx.prepared and name in STORED and args.keys() <= {"char"}:
         saved = ctx.prepared(ctx, name, args)
         if saved is not None:
+            calltrace.count("stored")
             return saved
     if name in ("data_status", "skills"):  # No account data or character-store dependency.
         return tool.fn(ctx, args)

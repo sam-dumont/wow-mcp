@@ -78,6 +78,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--duration", type=float, default=30)
     ap.add_argument("--cooldown", type=float, default=5)
     ap.add_argument("--limit-gib", type=float, default=7.0)
+    ap.add_argument("--repeat", type=int, default=1,
+                    help="drive the same server this many times: pass 1 cold, the others warm (OUT/pass-N)")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     out = Path(a.out).resolve()
@@ -99,10 +101,13 @@ def main(argv: list[str]) -> int:
                         str(a.accounts), "--alts", str(a.alts), "--roster-offset", str(a.roster_offset),
                         "--proxy-secret-file", sec / "proxy"], check=True)
         print(f"seed: {time.monotonic() - t:.0f} s", flush=True)
-        subprocess.run([PY, HERE / "drive.py", "--mcp-url", env["MCP_PUBLIC_URL"], "--issuer", env["OIDC_ISSUER"],
-                        "--accounts", str(a.accounts), "--levels", a.levels, "--duration", str(a.duration),
-                        "--cooldown", str(a.cooldown), "--limit-gib", str(a.limit_gib),
-                        "--sampler", f"http://127.0.0.1:{SAMPLER}", "--out", out], check=True)
+        passes = [out] if a.repeat <= 1 else [out / f"pass-{i}" for i in range(1, a.repeat + 1)]
+        for dest in passes:
+            dest.mkdir(exist_ok=True)
+            subprocess.run([PY, HERE / "drive.py", "--mcp-url", env["MCP_PUBLIC_URL"], "--issuer", env["OIDC_ISSUER"],
+                            "--accounts", str(a.accounts), "--levels", a.levels, "--duration", str(a.duration),
+                            "--cooldown", str(a.cooldown), "--limit-gib", str(a.limit_gib),
+                            "--sampler", f"http://127.0.0.1:{SAMPLER}", "--out", dest], check=True)
     finally:
         for p in reversed(procs):
             p.terminate()
@@ -111,6 +116,10 @@ def main(argv: list[str]) -> int:
                 p.wait(timeout=20)
             except subprocess.TimeoutExpired:
                 p.kill()
+    for i, dest in enumerate(passes, 1):
+        head = "cold" if i == 1 else "warm"
+        tail = subprocess.run([PY, HERE / "tail_report.py", dest], capture_output=True, text=True)
+        print(f"## Pass {i} ({head})\n\n{tail.stdout or tail.stderr}", flush=True)
     print(json.dumps({"report": str(out / "report.md")}))
     return 0
 

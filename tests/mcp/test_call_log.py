@@ -39,7 +39,10 @@ def test_a_call_logs_one_line_with_time_and_size_and_no_argument(ctx, capsys):
     [line] = calls(out.out)
     assert line["level"] == "info" and line["tool"] == "levels" and line["result"] == "ok"
     assert isinstance(line["seconds"], float) and line["bytes"] == len(r.content[0].text.encode())
-    assert set(line) == {"ts", "level", "event", "msg", "tool", "result", "caller", "seconds", "bytes"}
+    assert set(line) - {"stages"} == {"ts", "level", "event", "msg", "tool", "result", "caller", "seconds", "bytes"}
+    # Where the time went (wowstats.calltrace): stage names, seconds and counts only.
+    stages = line.get("stages") or {}
+    assert all(isinstance(s, float | int) and isinstance(n, int) for s, n in stages.values())
     assert SECRET not in out.out + out.err
     h = server.health()
     assert h["mcp_calls"]["levels"]["ok"] == before + 1
