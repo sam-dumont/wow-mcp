@@ -46,7 +46,7 @@ def world(tmp_path, monkeypatch):
 
 
 def _read(store, sql: str = "SELECT sum(dmg) FROM sem_fights") -> dict:
-    with answerdeps.capturing() as got, copies.by_tables(store):
+    with copies.by_tables(store), answerdeps.capturing() as got:
         copies.of(store, CHAR).ro.run(sql)
     return got
 
@@ -72,17 +72,17 @@ def test_the_digest_holds_when_other_tables_move_and_moves_with_the_tables_read(
 def test_a_direct_read_another_thread_s_query_or_no_copy_count_as_the_whole_character(world):
     whole = answerdeps.events_token(world.loc, 0, CHAR)
     cp = world.held["cp"]
-    with answerdeps.capturing() as got, copies.by_tables(world.store):
+    with copies.by_tables(world.store), answerdeps.capturing() as got:
         copies.of(world.store, CHAR).execute("SELECT * FROM fights").fetchall()
     assert set(got) == {whole}
-    with answerdeps.capturing() as got, copies.by_tables(world.store):
+    with copies.by_tables(world.store), answerdeps.capturing() as got:
         copies.of(world.store, CHAR).ro.run("SELECT 1 FROM fights")
         other = threading.Thread(target=cp.ro.run, args=("SELECT 1 FROM positions",))  # its reads unseen here
         other.start()
         other.join()
     assert set(got) == {whole}
     world.held["cp"] = None
-    with answerdeps.capturing() as got, copies.by_tables(world.store):
+    with copies.by_tables(world.store), answerdeps.capturing() as got:
         assert copies.of(world.store, CHAR) is None
     assert got == {whole: str(eventstore.generation(world.loc, 0))}
 
@@ -90,7 +90,7 @@ def test_a_direct_read_another_thread_s_query_or_no_copy_count_as_the_whole_char
 def test_a_kept_result_replays_the_tables_it_was_made_from(world):
     cp = world.held["cp"]
     cp.kept(("n",), lambda: cp.ro.run("SELECT count(*) FROM positions"))  # made by an earlier answer
-    with answerdeps.capturing() as got, copies.by_tables(world.store):
+    with copies.by_tables(world.store), answerdeps.capturing() as got:
         c = copies.of(world.store, CHAR)
         c.kept(("n",), lambda: pytest.fail("made again"))
         c.ro.run("SELECT 1 FROM fights")
@@ -99,9 +99,26 @@ def test_a_kept_result_replays_the_tables_it_was_made_from(world):
 
 
 def test_an_inner_answer_keeps_its_own_tables_and_the_outer_one_reads_them_too(world):
-    with answerdeps.capturing() as outer, copies.by_tables(world.store):
+    with copies.by_tables(world.store), answerdeps.capturing() as outer:
         copies.of(world.store, CHAR).ro.run("SELECT 1 FROM positions")
-        with answerdeps.capturing() as inner, copies.by_tables(world.store):
+        with copies.by_tables(world.store), answerdeps.capturing() as inner:
             copies.of(world.store, CHAR).ro.run("SELECT 1 FROM fights")
     assert [t.split("|")[2] for t in inner] == ["fights"]
     assert sorted(t.split("|")[2] for t in outer) == ["fights", "fights,positions"]
+
+
+def test_a_cache_inside_the_answer_keeps_the_tables_read_through_a_copy_handed_out_around_it(world):
+    """eventcache.computed's capture (views.gear_inputs' reuse) holds what
+    it read of a copy the answer had taken before: a later answer that
+    reuses the value stands on those tables too, never on nothing (a gear
+    answer kept after a write that moved its tables)."""
+    from wowstats import eventcache
+
+    with copies.by_tables(world.store), answerdeps.capturing() as got:
+        cp = copies.of(world.store, CHAR)
+        _value, seen = eventcache.computed(lambda: cp.ro.run("SELECT 1 FROM fights"))
+        with answerdeps.capturing() as quiet:  # took the copy, read nothing of it
+            pass
+    assert [t.split("|")[2] for t in seen.deps] == ["fights"]
+    assert [t.split("|")[2] for t in got] == ["fights"]
+    assert quiet == {}

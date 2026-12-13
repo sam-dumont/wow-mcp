@@ -622,7 +622,7 @@ class App:
                 from wowstats.analysis import copies
 
                 gen = self.generation()
-                with answerdeps.capturing() as got, prebuilt.timed(key), copies.by_tables(self.store):
+                with copies.by_tables(self.store), answerdeps.capturing() as got, prebuilt.timed(key):
                     value = {**fn(), "generated_at": iso(datetime.now(UTC))}
                 if not any(t.startswith(("ev:", "val:")) for t in got):
                     # No read of the events recorded (a store that answers by

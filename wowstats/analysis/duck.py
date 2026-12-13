@@ -374,26 +374,29 @@ _READS: contextvars.ContextVar[dict | None] = contextvars.ContextVar("duck_reads
 
 @contextlib.contextmanager
 def reads():
-    """{id(runner): [queries run, the tables they read]} for the queries run
-    inside, in this context. A reads() around it gets them too."""
+    """{id(runner): [queries run, the tables they read, a read past it]} for
+    the queries run inside, in this context. A reads() around it gets them
+    too."""
     got: dict[int, list] = {}
     tok = _READS.set(got)
     try:
         yield got
     finally:
         _READS.reset(tok)
-        for rid, (n, tables) in got.items():
-            note_reads(rid, tables, n)
+        for rid, (n, tables, past) in got.items():
+            note_reads(rid, tables, n, past)
 
 
-def note_reads(runner: int, tables, runs: int = 0) -> None:
+def note_reads(runner: int, tables, runs: int = 0, past: bool = False) -> None:
     """Count `runs` queries of `runner` that read `tables` in the reads()
-    around (a kept result replays its tables with runs=0)."""
+    around (a kept result replays its tables with runs=0). `past`: a read
+    of its connection past the runner, of tables no one knows."""
     got = _READS.get()
     if got is not None:
-        entry = got.setdefault(runner, [0, set()])
+        entry = got.setdefault(runner, [0, set(), False])
         entry[0] += runs
         entry[1].update(tables)
+        entry[2] = entry[2] or past
 
 
 class ReadOnlyDuck:

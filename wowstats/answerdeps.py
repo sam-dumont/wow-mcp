@@ -62,6 +62,18 @@ def add_root(folder: str) -> None:
     _install()
 
 
+# Context managers entered around every capture, with its recording current:
+# a reader that can say what was read only once the code is done
+# (copies.by_tables) notes it there, so each cache that keeps a capture
+# (eventcache.computed, an answer) holds it, not only the answer around it.
+_AROUND: list = []
+
+
+def around_captures(scope) -> None:
+    if scope not in _AROUND:
+        _AROUND.append(scope)
+
+
 @contextlib.contextmanager
 def capturing():
     """{token: digest} of what the code inside read; merged into the
@@ -70,7 +82,10 @@ def capturing():
     got: dict[str, str] = {}
     tok = _REC.set(got)
     try:
-        yield got
+        with contextlib.ExitStack() as stack:
+            for scope in _AROUND:
+                stack.enter_context(scope())
+            yield got
     finally:
         _REC.reset(tok)
         outer = _REC.get()

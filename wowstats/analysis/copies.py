@@ -130,9 +130,12 @@ class Copy:
 
     def _direct(self) -> None:
         """A read of the connection past the runner (by_tables can't tell
-        which tables it read): counted as a query reads() didn't see."""
+        which tables it read): counted, and marked for reads()."""
+        from . import duck
+
         with self.ro.lock:
             self.ro.runs += 1
+        duck.note_reads(id(self.ro), (), 1, True)
 
     def bases(self, names) -> frozenset[str]:
         """The tables `names` (tables and the semantic layer's views) read,
@@ -405,8 +408,12 @@ def map_sizes() -> dict:
     return forever.game_lookups().map_sizes
 
 
-# The copies an answer read inside by_tables: {key: [write mark before the
-# read, the copy or None, its runner's query count at the hand-out]}.
+# Inside by_tables: the store whose copies an answer may name by tables
+# (its own App's: value_now asks that one again).
+_HERE: contextvars.ContextVar[tuple | None] = contextvars.ContextVar("copies_here", default=None)
+# The copies the capture (answerdeps.capturing) read: {key: [write mark
+# before the read, the copy or None, its runner's query count then, handed
+# out in this capture]}.
 _NARROW: contextvars.ContextVar[dict | None] = contextvars.ContextVar("copies_narrow", default=None)
 
 
@@ -417,30 +424,51 @@ def by_tables(store):
     they hold (answerdeps.note_value "tables": ui.App.value_now builds the
     copy again and compares), not of every event of the character. One
     position made the fights and dungeons pages, 9 s of a rebuild, work
-    out again what came out the same (#821). Falls back to the whole
-    character's events when it can't tell what was read: no copy, a read
-    of the connection past the runner (scored, priced, execute), another
-    thread's query meanwhile, the read failing."""
-    from wowstats import answerdeps
+    out again what came out the same (#821). Each capture inside (an
+    answer, eventcache.computed's cache) notes its own reads when it ends,
+    so a kept value replays them. Falls back to the whole character's
+    events when it can't tell what was read: no copy, a read of the
+    connection past the runner (scored, priced, execute), another thread's
+    query meanwhile, the read failing. Enter it around the capture."""
+    tok = _HERE.set(key_of(store, "")[:-1])
+    try:
+        yield
+    finally:
+        _HERE.reset(tok)
 
-    if not answerdeps.active():
+
+@contextlib.contextmanager
+def _capture_scope():
+    """Around each answerdeps capture inside by_tables (answerdeps.around_captures)."""
+    here = _HERE.get()
+    if here is None:
         yield
         return
     from . import duck
 
     got: dict = {}
+    for key, (mark, cp, _runs, _own) in (_NARROW.get() or {}).items():
+        if cp is not None:  # handed out around: read here through it
+            got[key] = [mark, cp, cp.ro.runs, False]
     tok = _NARROW.set(got)
     try:
         with duck.reads() as read:
             yield
     finally:
         _NARROW.reset(tok)
-    here = key_of(store, "")[:-1]
-    for key, (mark, cp, runs) in got.items():
+    _note_reads(got, read, here)
+
+
+def _note_reads(got: dict, read: dict, here: tuple) -> None:
+    from wowstats import answerdeps
+
+    for key, (mark, cp, runs, own) in got.items():
         seen = read.get(id(cp.ro)) if cp is not None else None
+        if seen is None and not own:
+            continue  # a copy from around, not read in this capture
         tables = None
-        if cp is not None and key[:-1] == here and seen is not None and not cp.closed \
-                and cp.ro.runs - runs == seen[0]:
+        if cp is not None and key[:-1] == here and seen is not None and not seen[2] \
+                and not cp.closed and cp.ro.runs - runs == seen[0]:
             try:
                 tables = sorted(seen[1])
                 value = cp.digest(tables)
@@ -480,11 +508,13 @@ def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
             cp = _of(store, char, rows)
     finally:
         prior = narrow.get(key)
-        if cp is None or (prior is not None and prior[1] is not cp):
-            narrow[key] = [mark if prior is None else prior[0], None, 0]  # the whole character's
+        if cp is None or (prior is not None and prior[1] is not None and prior[1] is not cp):
+            narrow[key] = [mark if prior is None else prior[0], None, 0, True]  # the whole character's
         elif prior is None:
             with cp.ro.lock:
-                narrow[key] = [mark, cp, cp.ro.runs]
+                narrow[key] = [mark, cp, cp.ro.runs, True]
+        elif prior[1] is cp:
+            prior[3] = True
     return cp
 
 
@@ -779,3 +809,12 @@ def temporary(db):
         yield cp
     finally:
         cp.close()
+
+
+def _register() -> None:
+    from wowstats import answerdeps
+
+    answerdeps.around_captures(_capture_scope)
+
+
+_register()
