@@ -138,6 +138,9 @@ def message(r, want_id: int) -> dict:
     return r.json()
 
 
+CLIENT_LOCK = threading.Lock()
+
+
 class Account:
     def __init__(self, i: int, mcp_url: str, issuer: str, maps: dict[str, str], timeout: float):
         self.i, self.sub, self.mcp_url, self.issuer = i, accounts.sub(i), mcp_url, issuer.rstrip("/")
@@ -161,13 +164,20 @@ class Account:
         self.upload_auth: tuple[str, str] | None = None
         self.parts_sent = 0
 
+    CLIENTS: dict[str, str] = {}  # one registered client per server, as one connector serves many people
+
     def login(self) -> None:
-        r = self.net.post(f"{self.base}/register", json={
-            "redirect_uris": [REDIRECT], "token_endpoint_auth_method": "none", "client_name": "wow-loadtest",
-            "grant_types": ["authorization_code", "refresh_token"], "response_types": ["code"]})
-        if r.status_code not in (200, 201):
-            raise RuntimeError(f"{self.sub}: register {r.status_code} {r.text[:200]}")
-        client_id = r.json()["client_id"]
+        # Registering per account (and again per lost session) filled the server's 100-client cap in the
+        # staging run of #825: production's connectors are a few clients shared by everyone.
+        with CLIENT_LOCK:
+            client_id = Account.CLIENTS.get(self.base)
+            if client_id is None:
+                r = self.net.post(f"{self.base}/register", json={
+                    "redirect_uris": [REDIRECT], "token_endpoint_auth_method": "none", "client_name": "wow-loadtest",
+                    "grant_types": ["authorization_code", "refresh_token"], "response_types": ["code"]})
+                if r.status_code not in (200, 201):
+                    raise RuntimeError(f"{self.sub}: register {r.status_code} {r.text[:200]}")
+                client_id = Account.CLIENTS[self.base] = r.json()["client_id"]
         verifier = secrets.token_urlsafe(48)
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
         q = {"response_type": "code", "client_id": client_id, "redirect_uri": REDIRECT, "code_challenge": challenge,
