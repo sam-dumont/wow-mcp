@@ -154,8 +154,9 @@ spec:
             - {name: friends, mountPath: /run/friends, readOnly: true}
           securityContext: *locked
           resources:
-            # Production wow-ui-full's.
-            requests: {cpu: 250m, memory: 2Gi}
+            # Production wow-ui-full's limits, enforced. The memory request is
+            # the limit, so the node keeps the whole 7 GiB for the run.
+            requests: {cpu: 250m, memory: 7Gi}
             limits: {cpu: "2", memory: 7Gi}
       volumes:
         - {name: work, emptyDir: {}}

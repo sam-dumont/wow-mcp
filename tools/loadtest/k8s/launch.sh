@@ -71,7 +71,7 @@ kubectl -n "$NS" create configmap wow-loadtest-friends --from-file=friends.json=
   --dry-run=client -o yaml | kubectl apply -f -
 rm -f "$friends"
 
-fetch victorialogs.yaml | kubectl apply -f -
+render victorialogs.yaml | kubectl apply -f -
 kubectl -n "$NS" rollout status deployment/victorialogs --timeout=5m
 render server.yaml | kubectl apply -f -
 kubectl -n "$NS" rollout status deployment/wow-loadtest-ui --timeout=15m
