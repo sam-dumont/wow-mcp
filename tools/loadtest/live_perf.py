@@ -43,7 +43,12 @@ def work_done() -> dict:
     """The process's preparations and mirrors so far (prep.STATS, duck.STATS)."""
     from wowstats.analysis import duck, prep
 
-    return {**{f"prep_{k}": v for k, v in prep.STATS.items()}, **duck.STATS, "left_held": len(prep._LEFT)}
+    def size(db) -> int:
+        return db.execute("PRAGMA page_count").fetchone()[0] * db.execute("PRAGMA page_size").fetchone()[0]
+
+    held = sum(size(left[2][0]) for left in list(prep._LEFT.values()))
+    return {**{f"prep_{k}": v for k, v in prep.STATS.items()}, **duck.STATS, "left_held": len(prep._LEFT),
+            "left_bytes": held}
 
 
 @contextmanager
@@ -53,7 +58,7 @@ def measure(label):
     yield result
     elapsed, parent_cpu = time.perf_counter() - start, time.process_time() - cpu
     now = work_done()
-    work = {k: round(v - done[k], 3) if k != "left_held" else v for k, v in now.items()}
+    work = {k: round(v - done[k], 3) if k not in ("left_held", "left_bytes") else v for k, v in now.items()}
     print(json.dumps({"call": label, "wall_s": round(elapsed, 4), "parent_cpu_s": round(parent_cpu, 4),
                       "peak_rss_mib": peak_rss_mb(), **result, "work": work}), flush=True)
 
