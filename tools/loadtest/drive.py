@@ -108,7 +108,7 @@ class Net:
     def __init__(self, maps: dict[str, str], timeout: float):
         import httpx2
 
-        self.maps = maps
+        self.maps, self.timeout = maps, timeout
         self.http = httpx2.Client(follow_redirects=False, timeout=timeout)
 
     def _to(self, url: str) -> tuple[str, dict]:
@@ -138,6 +138,9 @@ def message(r, want_id: int) -> dict:
     return r.json()
 
 
+CLIENT_LOCK = threading.Lock()
+
+
 class Account:
     def __init__(self, i: int, mcp_url: str, issuer: str, maps: dict[str, str], timeout: float):
         self.i, self.sub, self.mcp_url, self.issuer = i, accounts.sub(i), mcp_url, issuer.rstrip("/")
@@ -161,13 +164,20 @@ class Account:
         self.upload_auth: tuple[str, str] | None = None
         self.parts_sent = 0
 
+    CLIENTS: dict[str, str] = {}  # one registered client per server, as one connector serves many people
+
     def login(self) -> None:
-        r = self.net.post(f"{self.base}/register", json={
-            "redirect_uris": [REDIRECT], "token_endpoint_auth_method": "none", "client_name": "wow-loadtest",
-            "grant_types": ["authorization_code", "refresh_token"], "response_types": ["code"]})
-        if r.status_code not in (200, 201):
-            raise RuntimeError(f"{self.sub}: register {r.status_code} {r.text[:200]}")
-        client_id = r.json()["client_id"]
+        # Registering per account (and again per lost session) filled the server's 100-client cap in the
+        # staging run of #825: production's connectors are a few clients shared by everyone.
+        with CLIENT_LOCK:
+            client_id = Account.CLIENTS.get(self.base)
+            if client_id is None:
+                r = self.net.post(f"{self.base}/register", json={
+                    "redirect_uris": [REDIRECT], "token_endpoint_auth_method": "none", "client_name": "wow-loadtest",
+                    "grant_types": ["authorization_code", "refresh_token"], "response_types": ["code"]})
+                if r.status_code not in (200, 201):
+                    raise RuntimeError(f"{self.sub}: register {r.status_code} {r.text[:200]}")
+                client_id = Account.CLIENTS[self.base] = r.json()["client_id"]
         verifier = secrets.token_urlsafe(48)
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
         q = {"response_type": "code", "client_id": client_id, "redirect_uri": REDIRECT, "code_challenge": challenge,
@@ -475,6 +485,10 @@ def run_level(accts: list[Account], workload: str, duration: float, seed: int, l
             outcome, size, res = a.answer(tool, sent(args))
             tick(-1)
             verdict, detail = judge(a, tool, args, outcome, res, s)
+            if verdict == "ok" and time.time() - s > a.net.timeout:
+                # httpx's timeout is per read: a stream that keeps sending can outlast it. The person's client
+                # gives up on the whole call.
+                verdict, detail = "timeout", f"answered after {time.time() - s:.0f} s"
             with lock:
                 out.append({"level": label, "worker": w, "account": a.i, "tool": tool, "start": s,
                             "seconds": time.time() - s, "outcome": verdict, "detail": detail, "bytes": size,
@@ -558,6 +572,27 @@ def settle(accts: list[Account], conc: int, timeout: float, pause: float, sample
         sys.exit(f"accounts {wrong} answered with another account's character")
 
 
+def _s(x: float | None) -> str:
+    return "never (timeout)" if x is None else f"{x:.0f} s"
+
+
+def quiet(sampler: Sampler, below: float, hold: float = 30, timeout: float = 1800) -> float | None:
+    """Seconds until the server's CPU stayed under `below` cores for `hold`
+    seconds (rebuilds after a seed or an upload done: every level starts
+    from the same state); None past `timeout` or without CPU readings."""
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < timeout:
+        now = time.time()
+        xs = [x for x in sampler.samples if x.get("t", 0) >= now - hold and "cpu_seconds" in x]
+        if len(xs) >= hold / 2 and xs[0].get("pid") == xs[-1].get("pid") and xs[-1]["t"] > xs[0]["t"]:
+            if (xs[-1]["cpu_seconds"] - xs[0]["cpu_seconds"]) / (xs[-1]["t"] - xs[0]["t"]) < below:
+                return time.monotonic() - t0
+        elif not sampler.url:
+            return None
+        time.sleep(5)
+    return None
+
+
 def drain(accts: list[Account], timeout: float = 600, every: float = 5) -> float | None:
     """After an uploads level: seconds until every upload shows in its
     account's character_summary (the rebuild queue drained), None past
@@ -595,6 +630,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--limit-gib", type=float, default=7.0,
                     help="the server container's memory limit, when the sampler can't read memory.max")
     ap.add_argument("--timeout", type=float, default=180, help="seconds a call may take before it counts as failed")
+    ap.add_argument("--exclude", default="", help="accounts kept out of every level (e.g. the long history: a "
+                                                 "typical-only sweep); still logged in and settled")
     ap.add_argument("--large", default="", help="accounts seeded with the long history (report's per-history split)")
     # The uploads workload: where to post, and the held-back events (the seed's --hold, --alts, ...).
     ap.add_argument("--ui", help="the ui's base URL (uploads)")
@@ -606,6 +643,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--alts", type=int, default=0)
     ap.add_argument("--roster-offset", type=int, default=0)
     ap.add_argument("--end-day", help="the seed's --end-day (the held lines must be the same)")
+    ap.add_argument("--quiet-cpu", type=float, default=0.3,
+                    help="before each level, wait until the server used under this many cores for 30 s (0: off)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--print-report", action="store_true", help="also print report.md at the end")
     ap.add_argument("--out", required=True)
@@ -640,7 +679,11 @@ def main(argv: list[str]) -> int:
     uploads = Uploads(a, maps) if "uploads" in workloads else None
     limit = int(a.limit_gib * 2**30)
     # analytics: account 1 (the long history, when it has it) and accounts no analytics call touched yet.
-    fresh = iter(accts[1:])
+    out_ = {int(x) for x in a.exclude.split(",") if x}
+    pool = [x for x in accts if x.i not in out_]
+    if max(levels) > len(pool):
+        sys.exit(f"level {max(levels)} needs that many accounts; {len(pool)} left after --exclude")
+    fresh = iter(pool[1:])
     sweep = {}
     for wl in workloads:
         sweep[wl] = {"passed": [], "failed": None, "stopped": False}
@@ -648,17 +691,21 @@ def main(argv: list[str]) -> int:
             ok_all = True
             for rep in range(1, a.repeats + 1):
                 if wl == "analytics":
-                    group = [accts[0]]
+                    group = [pool[0]]
                     while len(group) < n and (x := next(fresh, None)) is not None:
                         group.append(x)
                     # Out of untouched accounts: warm ones (each call's `cold` says which).
-                    group += [x for x in accts if x.touched and x not in group][:n - len(group)]
+                    group += [x for x in pool if x.touched and x not in group][:n - len(group)]
                 else:
-                    group = accts[:n]
+                    group = pool[:n]
                 label = f"{wl}:{n}" + (f"#{rep}" if a.repeats > 1 else "")
+                waited = quiet(sampler, a.quiet_cpu) if a.quiet_cpu and a.sampler else None
+                if a.quiet_cpu and a.sampler:
+                    print(f"{label}: server quiet after {_s(waited)}", flush=True)
                 r = run_level(group, wl, a.duration, a.seed + 100 * n + rep, label, a.think,
                               uploads=uploads if wl == "uploads" else None, upload_every=a.upload_every)
                 r["large"] = [int(x) for x in a.large.split(",") if x]
+                r["quiet_wait_s"] = waited
                 if wl == "uploads":
                     r["drain_s"] = drain(group)
                     r["uploads"] = [u for u in uploads.log if u["level"] == label]
@@ -681,7 +728,8 @@ def main(argv: list[str]) -> int:
             "repeats": a.repeats, "think": a.think, "mixes": {w: WORKLOADS[w] for w in workloads},
             "mix": WORKLOADS["browse"], "limit_bytes": report.limit_of(sampler.samples, limit),
             "mcp_url": a.mcp_url, "sampler": bool(a.sampler), "timeout": a.timeout,
-            "large": [int(x) for x in a.large.split(",") if x], "upload_every": a.upload_every,
+            "large": [int(x) for x in a.large.split(",") if x], "excluded": sorted(out_),
+            "upload_every": a.upload_every,
             "relogins": sum(x.relogins for x in accts), "sweep": sweep}
     (out / "results.json").write_text(json.dumps({"meta": meta, "runs": runs, "samples": sampler.samples}))
     (out / "report.md").write_text(report.render(meta, runs, sampler.samples))
