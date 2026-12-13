@@ -54,12 +54,14 @@ def test_each_source_has_its_class():
 
 
 def test_an_easier_item_wins_a_near_tie():
-    # At 35 Star Belt (a Tailoring craft) scores 0.84 over Belt of Arugal (easy).
+    # At 35 Star Belt (a Tailoring craft) scores 0.84 over Belt of Arugal, an easier drop (its class
+    # follows ForeverDB's measured rate, not pinned: #547).
     a = advise(caster(), level=35)
     waist = next(s for s in a["slots"] if s["slot_name"] == "Waist")
     craft_belt = next(u for u in a["upgrades_all"] if u["item_id"] == STAR_BELT)
     belt = next(u for u in a["upgrades_all"] if u["item_id"] == BELT_OF_ARUGAL)
-    assert belt["effort"] == "easy" and waist["best"]["value"] >= belt["value"]
+    assert gear.EFFORT.index(belt["effort"]) < gear.EFFORT.index(craft_belt["effort"])
+    assert waist["best"]["value"] >= belt["value"]
     assert 0 < craft_belt["score"] - belt["score"] < 1 and craft_belt["value"] < belt["value"]
     # The fixture has neither the pattern nor a recipe list, and no trainer offer is recorded.
     craft = next(s for s in craft_belt["sources"] if s["kind"] == "craft")
