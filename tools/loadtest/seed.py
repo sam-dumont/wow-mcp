@@ -60,13 +60,14 @@ def provision(http, ui: str, host: dict, secret: str, i: int) -> tuple[str, str]
 
 
 def seed_one(http, ui: str, host: dict, secret: str, i: int, alts: int, end_day: str | None,
-             offset: int = 0, hold: int = 0, part: tuple[int, int] | None = None) -> tuple[int, int]:
+             offset: int = 0, hold: int = 0, part: tuple[int, int] | None = None,
+             histories: int = 1) -> tuple[int, int]:
     """Account i: provision, install code, password, upload. Returns (events,
     bytes). `hold`: all but its last `hold` lines; with `part` (k, parts),
     only the k-th of `parts` slices of those held lines (a later upload
     that makes the server rebuild while callers ask)."""
     user, password = provision(http, ui, host, secret, i)
-    lines = accounts.account_lines(i, alts, end_day, offset)
+    lines = accounts.account_lines(i, alts, end_day, offset, histories)
     if hold and part is None:
         lines = lines[:-hold]
     elif hold:
@@ -99,6 +100,9 @@ def main(argv: list[str]) -> int:
                    help="shift which roster history is each account's main (4 with --alts 0: the shortest ones)")
     s.add_argument("--hold", type=int, default=0, help="keep back each account's last N events (`rest` sends them)")
     s.add_argument("--part", help="K/PARTS: send only the K-th slice (from 0) of the held events, of --first")
+    s.add_argument("--large", default="", help="comma-separated account numbers that get --histories")
+    s.add_argument("--histories", type=int, default=15,
+                   help="Recorder and fight histories of a --large account (15 on account 1: 703,150 events)")
     a = ap.parse_args(argv)
     if a.cmd == "friends":
         print(json.dumps(accounts.friends(a.accounts), indent=1))
@@ -114,7 +118,9 @@ def main(argv: list[str]) -> int:
         for i in range(a.first, a.accounts + 1):
             t = time.monotonic()
             part = tuple(int(x) for x in a.part.split("/")) if a.part else None
-            n, size = seed_one(http, ui, host, secret, i, a.alts, a.end_day, a.roster_offset, a.hold, part)
+            large = str(i) in a.large.split(",")
+            n, size = seed_one(http, ui, host, secret, i, a.alts, a.end_day, a.roster_offset, a.hold, part,
+                               a.histories if large else 1)
             print(f"account {i:>3} ({accounts.slug(i)}): {n} events, {size / 2**20:.1f} MiB, "
                   f"{time.monotonic() - t:.1f} s", flush=True)
     print(f"seeded {a.accounts - a.first + 1} accounts in {time.monotonic() - t0:.0f} s", flush=True)

@@ -9,16 +9,24 @@
 #
 # IMAGE    production wow-ui-full's image (required)
 # REF      the repo ref whose tools/loadtest the pods run (default: main)
-# ACCOUNTS (50), LEVELS (5,10,15,20,30), DURATION (180 s per level)
+# NODE     the node (kubernetes.io/hostname) for the server: one with memory headroom (required)
+# ACCOUNTS (64), LEVELS (1,2,4,8,15 accounts active), DURATION (180 s per level)
+# WORKLOADS (browse,analytics,uploads), REPEATS (2), LARGE (1: the 703,150-event account)
+# END_DAY  the histories' last day (default yesterday, UTC; seed and driver share it)
 # TEMPLATES a local folder holding the yaml files, instead of fetching them
 #
 # The namespace must exist (an admin binding inside it can't create one).
 set -eu
 : "${IMAGE:?set IMAGE to production wow-ui-full image}"
+: "${NODE:?set NODE to a node with memory headroom}"
 REF=${REF:-main}
-ACCOUNTS=${ACCOUNTS:-50}
-LEVELS=${LEVELS:-5,10,15,20,30}
+ACCOUNTS=${ACCOUNTS:-64}
+LEVELS=${LEVELS:-1,2,4,8,15}
 DURATION=${DURATION:-180}
+WORKLOADS=${WORKLOADS:-browse,analytics,uploads}
+REPEATS=${REPEATS:-2}
+LARGE=${LARGE:-1}
+END_DAY=${END_DAY:-$(date -u -d "@$(($(date +%s) - 86400))" +%Y-%m-%d)}
 NS=wow-loadtest
 BASE=https://raw.githubusercontent.com/sam-dumont/wow-mcp/$REF/tools/loadtest/k8s
 
@@ -34,7 +42,9 @@ fetch() {
 
 render() {
   fetch "$1" | sed -e "s|__IMAGE__|${IMAGE}|g" -e "s|__REF__|${REF}|g" -e "s|__ACCOUNTS__|${ACCOUNTS}|g" \
-    -e "s|__LEVELS__|${LEVELS}|g" -e "s|__DURATION__|${DURATION}|g"
+    -e "s|__LEVELS__|${LEVELS}|g" -e "s|__DURATION__|${DURATION}|g" \
+    -e "s|__NODE__|${NODE}|g" -e "s|__WORKLOADS__|${WORKLOADS}|g" -e "s|__REPEATS__|${REPEATS}|g" \
+    -e "s|__LARGE__|${LARGE}|g" -e "s|__END_DAY__|${END_DAY}|g"
 }
 
 hex32() { head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
@@ -61,16 +71,16 @@ kubectl -n "$NS" create configmap wow-loadtest-friends --from-file=friends.json=
   --dry-run=client -o yaml | kubectl apply -f -
 rm -f "$friends"
 
-fetch victorialogs.yaml | kubectl apply -f -
+render victorialogs.yaml | kubectl apply -f -
 kubectl -n "$NS" rollout status deployment/victorialogs --timeout=5m
 render server.yaml | kubectl apply -f -
 kubectl -n "$NS" rollout status deployment/wow-loadtest-ui --timeout=15m
 
 kubectl -n "$NS" delete job wow-loadtest-seed wow-loadtest-drive --ignore-not-found
 render seed-job.yaml | kubectl apply -f -
-kubectl -n "$NS" wait --for=condition=complete job/wow-loadtest-seed --timeout=2h
+kubectl -n "$NS" wait --for=condition=complete job/wow-loadtest-seed --timeout=3h
 kubectl -n "$NS" logs job/wow-loadtest-seed --tail=3
 
 render drive-job.yaml | kubectl apply -f -
-kubectl -n "$NS" wait --for=condition=complete job/wow-loadtest-drive --timeout=10h
+kubectl -n "$NS" wait --for=condition=complete job/wow-loadtest-drive --timeout=10h || true
 kubectl -n "$NS" logs job/wow-loadtest-drive

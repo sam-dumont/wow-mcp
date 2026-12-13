@@ -9,7 +9,9 @@ with shareProcessNamespace, locally a process given the server's pid.
 Fields: rss and rss_peak (VmRSS, VmHWM, bytes), cpu_seconds (user+system
 since the process started), threads, and when the process' cgroup is
 readable: cgroup_current, cgroup_peak and working_set (current minus
-inactive file pages, what the kubelet and the OOM decision count), bytes.
+inactive file pages, what the kubelet and the OOM decision count), bytes;
+memory_max, oom_kills (memory.events), cpu_nr_throttled and
+cpu_throttled_usec (cpu.stat), io_read_bytes and io_write_bytes (io.stat).
 On macOS (local runs) ps gives rss and cpu_seconds only.
 """
 
@@ -61,8 +63,38 @@ def _cgroup(pid: int) -> dict:
             out["working_set"] = max(0, cur - int(stat.get("inactive_file", 0)))
         except (OSError, ValueError):
             pass
+        out.update(_cgroup_more(base))
         return out
     return {}
+
+
+def _kv(path: Path) -> dict[str, int]:
+    try:
+        return {k: int(v) for k, v in (ln.split() for ln in path.read_text().splitlines() if ln.count(" ") == 1)}
+    except (OSError, ValueError):
+        return {}
+
+
+def _cgroup_more(base: Path) -> dict:
+    """Throttling, OOM kills, I/O and the limit, from the same cgroup (#825)."""
+    out = {}
+    cpu = _kv(base / "cpu.stat")
+    for k in ("usage_usec", "nr_periods", "nr_throttled", "throttled_usec"):
+        if k in cpu:
+            out[f"cpu_{k}"] = cpu[k]
+    events = _kv(base / "memory.events")
+    if "oom_kill" in events:
+        out["oom_kills"] = events["oom_kill"]
+    with contextlib.suppress(OSError, ValueError):
+        raw = (base / "memory.max").read_text().strip()
+        out["memory_max"] = None if raw == "max" else int(raw)
+    with contextlib.suppress(OSError, ValueError):
+        rb = wb = 0
+        for ln in (base / "io.stat").read_text().splitlines():
+            f = dict(x.split("=", 1) for x in ln.split()[1:] if "=" in x)
+            rb, wb = rb + int(f.get("rbytes", 0)), wb + int(f.get("wbytes", 0))
+        out["io_read_bytes"], out["io_write_bytes"] = rb, wb
+    return out
 
 
 def read(pid: int) -> dict:

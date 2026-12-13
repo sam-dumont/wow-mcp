@@ -17,7 +17,8 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from report import pct  # noqa: E402 - run as a script from tools/loadtest
+import report  # noqa: E402 - run as a script from tools/loadtest
+from report import pct  # noqa: E402
 
 
 def server_calls(log: Path) -> list[dict]:
@@ -54,7 +55,7 @@ def main(dirs: list[str]) -> str:
         by[(c["tool"], str(c["level"]))].append(c)
     for (tool, level), cs in sorted(by.items()):
         s = [c["seconds"] for c in cs]
-        bad = sum(c["outcome"] not in ("ok", "tool_error") for c in cs)
+        bad = sum(report.failed(c) for c in cs)
         lines.append(f"| {tool} | {level} | {len(s)} | {f(pct(s, 50))} | {f(pct(s, 95))} | {f(pct(s, 99))} | "
                      f"{f(max(s))} | {bad} |")
     lines += ["", "Server side, per tool: each stage's median and p95 seconds over the calls that ran it "

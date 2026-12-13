@@ -15,27 +15,56 @@ number of tool calls in flight while it reads the server's memory and CPU.
 | `run_local.py` | all of it on loopback, for a laptop |
 | `k8s/` | the staging run in a throwaway `wow-loadtest` namespace |
 
-## The tool mix
+## The workloads
 
-`drive.py` MIX: character_summary 20, next_moves 15, gear 12, kb_search 12,
-plan_session 10, professions 10, prices 8, dungeons 8, analysis_brief 5. An
-estimate: the live counts are in the `mcp_call` log lines
-([Monitoring](../../docs/self-host/monitoring.md)), e.g.
-`_time:30d event:mcp_call | stats by (tool) count()`. Pass them with
-`--mix '{"character_summary": 120, ...}'`.
+A level is N distinct accounts active at once, each with its own session and
+one call in flight, `--think` seconds between calls (0 by default: the worst
+case). `drive.py --workloads`:
+
+| Workload | Accounts at level N | Mix |
+|---|---|---|
+| `browse` | 1..N, warm | character_summary 20, next_moves 15, gear 12, kb_search 12, plan_session 10, professions 10, prices 8, dungeons 8 |
+| `analytics` | 1 and N - 1 no analytics call touched yet: cold | query_metric 45, play_sql 45, analysis_brief 10 |
+| `uploads` | 1..N, browse's mix while they upload | one account uploads every `--upload-every` s (20, the publish interval), all of them at once halfway |
+
+`query_metric` and `play_sql` are fresh: the limit and a probe literal change
+every call, so no answer is the cache of the same text. Account 1 carries the
+703,150-event history (`seed.py --large 1 --histories 15`); the report splits
+its calls from the typical ones. The browse weights are an estimate: the live
+counts are in the `mcp_call` log lines ([Monitoring](../../docs/self-host/monitoring.md)),
+pass them with `--mix`.
 
 ## What counts
 
-A call fails on a transport error, a non-200, a JSON-RPC error, or the
-server's "answer still building, try again" after its 55 s wait. A tool's
-own refusal (`isError`, say a second analysis driver) is an answer. Before
-the sweep every account must answer one `character_summary`: after an upload
-the server rebuilds each person's prepared answers, and the sweep measures
-the steady state.
+Every answer is judged (`drive.judge`). A call fails on a transport error, a
+timeout (`--timeout`, 180 s), a non-200, a JSON-RPC error, an `isError`
+answer (a refusal of this valid workload too, and the server's "answer still
+building" after its 55 s wait), an `error` or `refused` in a successful
+payload, an `error` inside it (a partial answer), a character of another
+account, a value that disagrees with the same question's first answer on the
+same data (`play_sql` must also return its own probe), and a
+`character_summary` still on the old data 180 s after an upload was
+acknowledged. Before the sweep every account answers one
+`character_summary`; that answer is its baseline.
 
-A level holds with no failed call, no restart (an OOM kill restarts the
-container) and peak memory under the limit. The safe concurrency is the
-highest level that held with every level below it holding.
+The report flags missing telemetry: sampler gaps, no cgroup working set,
+peak, throttling, OOM or I/O readings, answers without `as_of`.
+
+## Budgets
+
+Set before the staging run (#825) in `report.BUDGETS`, not moved after it:
+
+| Workload | p95 | p99 | max | other |
+|---|---|---|---|---|
+| browse (reads) | 2 s | 5 s | 30 s | |
+| plan_session, in browse and uploads | 20 s | | 45 s | a compute call: 10-17 s at one account in the smoke |
+| analytics | 30 s | | 90 s | a cold call included |
+| uploads (reads) | 5 s | 15 s | 55 s | ingest ack p95 10 s; every upload shows in 180 s |
+
+A level passes with no failed call, every budget of its workload held, the
+cgroup working set under 85% of the limit (1.05 GiB free of 7 GiB), no
+restart and no OOM kill, in every one of its `--repeats` runs. A workload
+stops rising at its first level that doesn't pass.
 
 ## On a laptop
 
@@ -44,7 +73,8 @@ uv run python tools/loadtest/run_local.py --accounts 5 --alts 0 --roster-offset 
     --levels 2,3,5 --duration 30 --out /tmp/lt
 ```
 
-About five minutes: the five shortest histories, no alts. It checks the tool,
+About five minutes: the five shortest histories, no alts, the browse
+workload. It checks the tool,
 not the capacity: a laptop is not the 7 GiB pod. With the longest history
 (Nibbet's, `--roster-offset 0`) one person's prepared answers took 337 s to
 rebuild after the upload on a laptop, at about one core, while the other
@@ -55,9 +85,12 @@ expect it to take a while (`--settle-timeout`, 6 h).
 ## Staging (Kubernetes)
 
 ```sh
-IMAGE=ghcr.io/sam-dumont/wow-mcp:<tag>@sha256:<digest> tools/loadtest/k8s/up.sh
+IMAGE=ghcr.io/sam-dumont/wow-mcp:<tag>@sha256:<digest> NODE=<node> tools/loadtest/k8s/up.sh
 kubectl delete namespace wow-loadtest
 ```
+
+`NODE` pins the server to one node with memory headroom. The server gets
+production's image, resources (2 CPU, 7 GiB, enforced) and tuning env.
 
 From a shell with only `kubectl` (argv only, no stdin, short
 argv, no egress from the caller), four short commands; the pod fetches
@@ -68,13 +101,14 @@ kubectl create namespace wow-loadtest
 kubectl -n wow-loadtest create serviceaccount launcher
 kubectl -n wow-loadtest create rolebinding launcher --clusterrole=admin --serviceaccount=wow-loadtest:launcher
 kubectl -n wow-loadtest run launch --image=alpine/k8s:1.31.4 --restart=Never \
-    --overrides='{"spec":{"serviceAccountName":"launcher"}}' --env=IMAGE=<image> --env=REF=main \
+    --overrides='{"spec":{"serviceAccountName":"launcher"}}' --env=IMAGE=<image> --env=NODE=<node> --env=REF=main \
     -- sh -c 'wget -qO- https://raw.githubusercontent.com/sam-dumont/wow-mcp/$REF/tools/loadtest/k8s/launch.sh | sh'
 kubectl -n wow-loadtest logs -f launch     # ends with the driver's report
 ```
 
-Any image with `kubectl`, `sh` and `wget` or `curl` does. `ACCOUNTS`, `LEVELS`
-and `DURATION` go in as more `--env`. `up.sh` is the same from a laptop.
+Any image with `kubectl`, `sh` and `wget` or `curl` does. `ACCOUNTS` (64),
+`LEVELS` (1,2,4,8,15), `DURATION` (180), `WORKLOADS`, `REPEATS` (2) and
+`LARGE` go in as more `--env`. `up.sh` is the same from a laptop.
 
 `launch.sh` (and `up.sh`) makes test-only secrets in the namespace, the friends list for the
 accounts, a throwaway VictoriaLogs (`k8s/victorialogs.yaml`), the
@@ -82,8 +116,7 @@ server (`k8s/server.yaml`: production's image, resources and tuning env,
 state on an emptyDir; the identity provider and the sampler as sidecars), then runs `k8s/seed-job.yaml` and, once it completed,
 `k8s/drive-job.yaml`, whose log ends with the report. The pods fetch
 `tools/loadtest` from the repo at `REF` (default `main`), so the namespace
-needs egress to codeload.github.com. `ACCOUNTS`, `LEVELS` and `DURATION`
-(seconds per level, 180) change the run.
+needs egress to codeload.github.com.
 
 ## Replaying a single upload
 

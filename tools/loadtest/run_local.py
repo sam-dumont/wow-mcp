@@ -30,6 +30,7 @@ UI, MCP, IDP, SAMPLER = 18080, 18090, 19000, 19465
 # --rebuild-during: account 1's last events kept back from the seed and sent
 # a share per pass once the callers settled (a rebuild under their calls).
 HOLD = 600
+UPLOAD_HOLD = 1200  # the uploads workload's held-back events (drive.py --hold)
 
 
 def wait(url: str, timeout: float = 300) -> None:
@@ -86,6 +87,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--rebuild-during", action="store_true",
                     help="hold back account 1's last events and send a share of them once each pass "
                          "settled: the server rebuilds while the callers ask")
+    ap.add_argument("--workloads", default="browse", help="drive.py's: browse, analytics, uploads")
+    ap.add_argument("--repeats", type=int, default=1, help="drive.py's runs per level")
     ap.add_argument("--repeat", type=int, default=1,
                     help="drive the same server this many times: pass 1 cold, the others warm (OUT/pass-N)")
     ap.add_argument("--out", required=True)
@@ -104,10 +107,12 @@ def main(argv: list[str]) -> int:
         procs.append(subprocess.Popen([PY, HERE / "sampler.py", "--pid", str(ui.pid), "--port", str(SAMPLER)]))
         wait(f"http://127.0.0.1:{UI}/healthz")
         wait(f"http://127.0.0.1:{MCP}/.well-known/oauth-authorization-server")
+        uploads = "uploads" in a.workloads.split(",")
+        hold = UPLOAD_HOLD if uploads else HOLD if a.rebuild_during else 0
         t = time.monotonic()
         subprocess.run([PY, HERE / "seed.py", "seed", "--ui", f"http://127.0.0.1:{UI}", "--accounts",
                         str(a.accounts), "--alts", str(a.alts), "--roster-offset", str(a.roster_offset),
-                        "--proxy-secret-file", sec / "proxy", "--hold", str(HOLD if a.rebuild_during else 0)],
+                        "--proxy-secret-file", sec / "proxy", "--hold", str(hold)],
                        check=True)
         print(f"seed: {time.monotonic() - t:.0f} s", flush=True)
         passes = [out] if a.repeat <= 1 else [out / f"pass-{i}" for i in range(1, a.repeat + 1)]
@@ -118,6 +123,10 @@ def main(argv: list[str]) -> int:
                                       env["OIDC_ISSUER"], "--accounts", str(a.accounts), "--levels", a.levels,
                                       "--duration", str(a.duration), "--cooldown", str(a.cooldown),
                                       "--limit-gib", str(a.limit_gib), "--sampler", f"http://127.0.0.1:{SAMPLER}",
+                                      "--workloads", a.workloads, "--repeats", str(a.repeats),
+                                      *(["--ui", f"http://127.0.0.1:{UI}", "--proxy-secret-file", sec / "proxy",
+                                         "--hold", str(hold), "--alts", str(a.alts), "--roster-offset",
+                                         str(a.roster_offset)] if uploads else []),
                                       "--out", dest], stdout=subprocess.PIPE, text=True)
             for line in drive.stdout:
                 print(line, end="", flush=True)

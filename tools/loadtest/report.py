@@ -1,9 +1,14 @@
 """The load test's numbers and its short report (drive.py writes both;
 `uv run python tools/loadtest/report.py results.json` renders it again).
 
-A level holds when no call failed (a tool's own refusal, `tool_error`, is
-an answer), the server didn't restart and its peak memory stayed under the
-limit. The safe concurrency is the highest level that held with every
+A level passes (judge_level, #825) when no call failed (anything but "ok":
+drive.judge says why, a refusal of the valid workload included), every
+budget of its workload held (BUDGETS, set before the staging run), the
+working set kept HEADROOM of the limit free, and the server neither
+restarted nor had an OOM kill. The older verdict below (one workload, the
+first bottleneck) still reads the levels the same way for failures.
+
+In verdict, the safe concurrency is the highest level that held with every
 level below it holding too. The bottleneck is read from the first level
 that didn't hold, else the last one:
 - memory: a restart (an OOM kill restarts the container) or a peak at 90%
@@ -33,8 +38,37 @@ def pct(xs: list[float], p: float) -> float:
     return s[min(len(s) - 1, max(0, round(p / 100 * len(s) + 0.5) - 1))]
 
 
+# Per workload, set before the staging run of #825 and not moved after it.
+# Seconds per call, over every call of the level (a cold analytics call
+# included), and for uploads the acknowledgement and how long until the
+# upload shows in the person's character_summary. Why these numbers:
+# - browse reads prepared answers: the 5-caller laptop replay had p95
+#   1.8-2.5 s, and an assistant waits on each call in a conversation;
+# - analytics builds a character's workspace on its first call: 42-69 s on
+#   the 703,150-event history at 2 CPUs (README), so a cold call may take
+#   90 s, under the 120 s many MCP clients wait before they give up;
+# - uploads: readers keep browse's p95 within 2.5x while rebuilds run, and
+#   no call reaches the server's own 55 s wait on a rebuild; the ingest
+#   acknowledges within INGEST_WAIT_S (10 s); an upload shows within 180 s
+#   (the save trace's concurrent publish was 59 s at most on 5 accounts).
+# - plan_session computes and stores a new plan (it rebuilds the person's
+#   answers): 10-17 s at one account in the hosted-runner smoke, so it has
+#   its own class (PLAN_TOOLS) inside browse and uploads, judged on its own.
+BUDGETS = {
+    "browse": {"p95": 2.0, "p99": 5.0, "max": 30.0},
+    "plan": {"p95": 20.0, "max": 45.0},
+    "analytics": {"p95": 30.0, "max": 90.0},
+    "uploads": {"p95": 5.0, "p99": 15.0, "max": 55.0, "ack_p95": 10.0, "fresh_max": 180.0},
+}
+# The working set's peak leaves this share of the container's limit free
+# (1.05 GiB of production's 7 GiB): one more cold workspace on the long
+# history (~1.2 GiB parent RSS, README) must not be an OOM kill.
+HEADROOM = 0.15
+PLAN_TOOLS = ("plan_session",)
+
+
 def failed(c: dict) -> bool:
-    return c["outcome"] not in ("ok", "tool_error")
+    return c["outcome"] != "ok"
 
 
 def window(samples: list[dict], start: float, end: float) -> list[dict]:
@@ -66,7 +100,62 @@ def level_stats(run: dict, samples: list[dict]) -> dict:
     tools = {}
     for c in calls:
         tools.setdefault(c["tool"], []).append(c)
+    first, last = (good[0], good[-1]) if good else ({}, {})
+
+    def grew(k):
+        return (last[k] - first[k]) if k in first and k in last and first.get("pid") == last.get("pid") else None
+
+    thr = grew("cpu_throttled_usec")
+    ok = [c for c in calls if not failed(c)]
+    ups = run.get("uploads") or []
+    acks = [u["ack_s"] for u in ups if u.get("status") == 200]
+    vis = [u["visible_s"] for u in ups if "visible_s" in u]
+    expected = max(1, int(span))  # one reading a second
+    gaps = [b["t"] - a["t"] for a, b in zip(ws, ws[1:], strict=False)]
+    missing = []
+    if not ws:
+        missing.append("no sampler readings")
+    else:
+        if len(good) < 0.8 * expected:
+            missing.append(f"{len(good)} sampler readings for {span:.0f} s")
+        if gaps and max(gaps) > 5:
+            missing.append(f"sampler gap {max(gaps):.0f} s")
+        for k in ("working_set", "cgroup_peak", "cpu_throttled_usec", "oom_kills", "io_read_bytes"):
+            if good and not any(k in x for x in good):
+                missing.append(f"no {k}")
+    no_as_of = sum(1 for c in calls if c.get("detail") == "no as_of")
+    if no_as_of:
+        missing.append(f"{no_as_of} answers without as_of")
+    large = set(run.get("large") or ())
+    by_hist = {}
+    for name, sel in (("large", [c for c in calls if c["account"] in large]),
+                      ("typical", [c for c in calls if c["account"] not in large])):
+        if sel:
+            xs = [c["seconds"] for c in sel]
+            by_hist[name] = {"n": len(sel), "p95": pct(xs, 95), "max": max(xs), "failed": sum(map(failed, sel))}
+    cold = [c["seconds"] for c in calls if c.get("cold")]
+    classes = {}
+    for name, sel in (("plan", [c["seconds"] for c in calls if c["tool"] in PLAN_TOOLS]),
+                      ("read", [c["seconds"] for c in calls if c["tool"] not in PLAN_TOOLS])):
+        if sel:
+            classes[name] = {"n": len(sel), "p95": pct(sel, 95), "p99": pct(sel, 99), "max": max(sel)}
     return {
+        "classes": classes,
+        "workload": run.get("workload"), "accounts": len(run.get("accounts") or ()), "think": run.get("think", 0),
+        "inflight_max": run.get("inflight_max"), "inflight_avg": run.get("inflight_avg"),
+        "correct_per_second": len(ok) / span, "p99": pct(secs, 99),
+        "cold": {"n": len(cold), "p95": pct(cold, 95), "max": max(cold, default=0.0)} if cold else None,
+        "by_history": by_hist, "throttled_s": thr / 1e6 if thr is not None else None,
+        "throttled_periods": grew("cpu_nr_throttled"), "oom_kills": grew("oom_kills"),
+        "io_read": grew("io_read_bytes"), "io_write": grew("io_write_bytes"),
+        "limit": next((x["memory_max"] for x in good if x.get("memory_max")), None),
+        "uploads": len(ups), "uploads_failed": sum(1 for u in ups if u.get("status") != 200),
+        "ack_p95": pct(acks, 95) if acks else None, "fresh_p50": pct(vis, 50) if vis else None,
+        "fresh_max": max(vis) if vis else None,
+        "not_visible": sum(1 for u in ups if u.get("status") == 200 and "visible_s" not in u),
+        "drain_s": run.get("drain_s"), "drained": "drain_s" not in run or run.get("drain_s") is not None,
+        "missing": missing, "details": sorted({f"{c['outcome']}: {c['detail']}" for c in calls
+                                               if failed(c) and c.get("detail")})[:8],
         "label": run["label"], "concurrency": run["concurrency"], "calls": len(calls),
         "per_second": len(calls) / span, "failed": sum(1 for c in calls if failed(c)),
         "tool_errors": sum(1 for c in calls if c["outcome"] == "tool_error"),
@@ -80,6 +169,43 @@ def level_stats(run: dict, samples: list[dict]) -> dict:
                       "p95": pct([c["seconds"] for c in cs], 95), "max": max(c["seconds"] for c in cs),
                       "failed": sum(1 for c in cs if failed(c))} for t, cs in sorted(tools.items())},
     }
+
+
+def limit_of(samples: list[dict], default: int) -> int:
+    """The container's memory limit as its cgroup says, else `default`."""
+    return next((s["memory_max"] for s in samples if s.get("memory_max")), default)
+
+
+def judge_level(lv: dict, workload: str, limit: int) -> dict:
+    """Pass or fail, and every reason it failed (BUDGETS, HEADROOM)."""
+    b, why = BUDGETS.get(workload, BUDGETS["browse"]), []
+    if lv["failed"]:
+        why.append(f"{lv['failed']} failed calls " + str({k: n for k, n in lv["outcomes"].items() if k != "ok"}))
+    # browse and uploads: the reads against the workload's budget, plan_session against "plan".
+    split = workload in ("browse", "uploads") and lv.get("classes")
+    checks = [("", lv, b)] if not split else [
+        (f"{name} ", lv["classes"][name], BUDGETS["plan"] if name == "plan" else b)
+        for name in ("read", "plan") if name in lv["classes"]]
+    for tag, st, bud in checks:
+        for k in ("p95", "p99", "max"):
+            if k in bud and st[k] > bud[k]:
+                why.append(f"{tag}{k} {st[k]:.2f} s > {bud[k]:.0f} s")
+    if "ack_p95" in b and lv["ack_p95"] is not None and lv["ack_p95"] > b["ack_p95"]:
+        why.append(f"ingest ack p95 {lv['ack_p95']:.1f} s > {b['ack_p95']:.0f} s")
+    if "fresh_max" in b:
+        if lv["fresh_max"] is not None and lv["fresh_max"] > b["fresh_max"]:
+            why.append(f"an upload took {lv['fresh_max']:.0f} s to show > {b['fresh_max']:.0f} s")
+        if lv["uploads_failed"]:
+            why.append(f"{lv['uploads_failed']} uploads failed")
+        if not lv["drained"]:
+            why.append("uploads still not visible 600 s after the level")
+    if lv["restarts"]:
+        why.append(f"{lv['restarts']} restart(s)")
+    if lv["oom_kills"]:
+        why.append(f"{lv['oom_kills']} OOM kill(s)")
+    if lv["mem_peak"] and lv["mem_peak"] > (1 - HEADROOM) * limit:
+        why.append(f"working set {gib(lv['mem_peak'])} GiB > {1 - HEADROOM:.0%} of {gib(limit)} GiB")
+    return {"pass": not why, "why": why}
 
 
 def gib(b) -> str:
@@ -183,54 +309,79 @@ CHANGES = {
 }
 
 
+def _n(x, f="{:.2f}") -> str:
+    return "n/a" if x is None else f.format(x)
+
+
 def render(meta: dict, runs: list[dict], samples: list[dict]) -> str:
     limit = meta["limit_bytes"]
     all_levels = [level_stats(r, samples) for r in runs]
     levels = [lv for lv in all_levels if lv["label"] != "warmup"]
-    v = verdict(levels, limit)
+    sweep = meta.get("sweep") or {}
     lines = [
         "# MCP load test",
         "",
-        f"{meta['accounts']} synthetic accounts, one OAuth login and one MCP session each; levels "
-        f"{', '.join(map(str, meta['levels']))} calls at once, {meta['duration']:.0f} s each; memory limit "
-        f"{gib(limit)} GiB. Tool mix: " + ", ".join(f"{t} {w}" for t, w in meta["mix"].items()) + ".",
+        f"{meta['accounts']} accounts logged in (one OAuth login and one MCP session each); levels "
+        f"{', '.join(map(str, meta['levels']))} accounts active at once, one call in flight each, think "
+        f"{meta.get('think', 0):g} s; {meta['duration']:.0f} s a level, {meta.get('repeats', 1)} run(s) each; call "
+        f"timeout {meta.get('timeout', 180):.0f} s; memory limit {gib(limit)} GiB; long history on accounts "
+        f"{meta.get('large') or 'none'}; staggered upload every {meta.get('upload_every', 0):g} s.",
         "",
-        "## Verdict",
+        "Mixes: " + "; ".join(f"{w}: " + ", ".join(f"{t} {n}" for t, n in m.items())
+                              for w, m in (meta.get("mixes") or {"browse": meta["mix"]}).items()) + ".",
         "",
-        f"- **Safe concurrency at the {gib(limit)} GiB limit: {v['safe'] or 'none of the levels'}**"
-        + (f" (the first level that didn't hold: {v['top']})" if v["top"] and v["safe"] != levels[-1]["concurrency"]
-           else " (every level held: the real limit is higher)"),
-        f"- **First bottleneck: {v['bottleneck']}**" + (f": {v['why']}" if v["why"] else ""),
+        "Budgets (set before the run): " + "; ".join(
+            f"{w} " + ", ".join(f"{k} {v:g} s" for k, v in b.items()) for w, b in BUDGETS.items())
+        + f"; working set under {1 - HEADROOM:.0%} of the limit; no restart, no OOM kill, no failed call.",
+        "",
+        "## Result",
+        "",
+        "| Workload | Highest passing level (accounts) | First failing level |",
+        "|---|---|---|",
     ]
-    if "mem_at_target" in v:
-        lines.append(f"- Memory grows {v['mem_per_caller'] / 2**20:.0f} MiB per caller; projected peak at "
-                     f"{TARGET} at once: {gib(v['mem_at_target'])} GiB"
-                     + (f"; the limit is reached near {v['callers_at_limit']:.0f} at once"
-                        if v.get("callers_at_limit") else ""))
+    for wl, sw in sweep.items():
+        top = max(sw["passed"], default=None)
+        fail = sw["failed"]
+        note = "" if fail is not None else " (not reached: a lower bound)"
+        lines.append(f"| {wl} | {top if top is not None else 'none'}{note} | {fail if fail is not None else '-'} |")
     if not meta.get("sampler"):
-        lines.append("- No sampler: no memory or CPU readings, the verdict rests on failed calls only.")
-    lines += ["", f"## What to change for {TARGET}", ""]
-    lines += [f"- {c}" for c in CHANGES.get(v["bottleneck"], ["Nothing measured stops it yet: run higher levels "
-                                                              "(--levels) or longer (--duration)."])]
+        lines.append("\nNo sampler: no memory or CPU readings, the verdict rests on failed calls only.")
     lines += ["", "## Levels", "",
-              "| at once | calls | calls/s | failed | tool errors | p50 s | p95 s | max s | peak mem GiB | "
-              "CPU avg | CPU peak | restarts |",
-              "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+              "| level | active | in flight max/avg | calls | correct/s | failed | p50 | p95 | p99 | max "
+              "| cold p95/max | long history p95/max | CPU avg/peak | throttled s | peak working set GiB "
+              "| cgroup peak GiB | I/O r/w MiB | restarts/OOM | uploads (ack p95, visible p50/max, drain) | verdict |",
+              "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for lv in all_levels:
-        cpu = "n/a" if lv["cpu_avg"] is None else f"{lv['cpu_avg']:.2f}"
-        cpk = "n/a" if lv["cpu_peak"] is None else f"{lv['cpu_peak']:.2f}"
-        lines.append(f"| {lv['label']} | {lv['calls']} | {lv['per_second']:.2f} | {lv['failed']} | "
-                     f"{lv['tool_errors']} | {lv['p50']:.2f} | {lv['p95']:.2f} | {lv['max']:.2f} | "
-                     f"{gib(lv['mem_peak'])} | {cpu} | {cpk} | {lv['restarts']} |")
-    lines += ["", "## Per tool", "", "| at once | tool | calls | p50 s | p95 s | max s | failed |",
+        v = judge_level(lv, lv.get("workload") or "browse", limit) if lv["label"] != "warmup" else None
+        cold = lv.get("cold")
+        lh = (lv.get("by_history") or {}).get("large")
+        up = (f"{lv['uploads']} ({_n(lv['ack_p95'], '{:.1f}')} s, {_n(lv['fresh_p50'], '{:.0f}')}/"
+              f"{_n(lv['fresh_max'], '{:.0f}')} s, {_n(lv['drain_s'], '{:.0f}')} s)") if lv.get("uploads") else "-"
+        io = (f"{_n(lv['io_read'] and lv['io_read'] / 2**20, '{:.0f}')}/"
+              f"{_n(lv['io_write'] and lv['io_write'] / 2**20, '{:.0f}')}") if lv.get("io_read") is not None else "n/a"
+        bad = ", ".join(f"{k} {n}" for k, n in lv["outcomes"].items() if k != "ok") or "0"
+        lines.append(
+            f"| {lv['label']} | {lv.get('accounts') or '-'} | {lv.get('inflight_max') or 0}/"
+            f"{_n(lv.get('inflight_avg'), '{:.1f}')} | {lv['calls']} | {lv['correct_per_second']:.2f} | {bad} | "
+            f"{lv['p50']:.2f} | {lv['p95']:.2f} | {lv['p99']:.2f} | {lv['max']:.2f} | "
+            f"{_n(cold and cold['p95'])}/{_n(cold and cold['max'])} | {_n(lh and lh['p95'])}/{_n(lh and lh['max'])} | "
+            f"{_n(lv['cpu_avg'])}/{_n(lv['cpu_peak'])} | {_n(lv['throttled_s'], '{:.0f}')} | {gib(lv['mem_peak'])} | "
+            f"{gib(lv['cgroup_peak'])} | {io} | {lv['restarts']}/{lv['oom_kills'] or 0} | {up} | "
+            f"{'-' if v is None else 'pass' if v['pass'] else 'FAIL: ' + '; '.join(v['why'])} |")
+    lines += ["", "## Per tool", "", "| level | tool | calls | p50 s | p95 s | max s | failed |",
               "|---|---|---|---|---|---|---|"]
-    for lv in all_levels:
-        for t, s in lv["tools"].items():
-            lines.append(f"| {lv['label']} | {t} | {s['n']} | {s['p50']:.2f} | {s['p95']:.2f} | {s['max']:.2f} | "
-                         f"{s['failed']} |")
-    fails = {o: n for lv in all_levels for o, n in lv["outcomes"].items() if o not in ("ok", "tool_error")}
-    if fails:
-        lines += ["", "Failed calls by kind: " + ", ".join(f"{o} {n}" for o, n in sorted(fails.items())) + "."]
+    for lv in levels:
+        for t, st in lv["tools"].items():
+            lines.append(f"| {lv['label']} | {t} | {st['n']} | {st['p50']:.2f} | {st['p95']:.2f} | {st['max']:.2f} | "
+                         f"{st['failed']} |")
+    gaps = [f"- {lv['label']}: " + "; ".join(lv["missing"]) for lv in all_levels if lv.get("missing")]
+    if gaps:
+        lines += ["", "## Missing telemetry", "", *gaps]
+    det = [f"- {lv['label']}: " + "; ".join(lv["details"]) for lv in levels if lv.get("details")]
+    if det:
+        lines += ["", "## Failed calls, first reasons", "", *det]
+    if meta.get("relogins"):
+        lines += ["", f"Sessions lost and logged in again: {meta['relogins']}."]
     return "\n".join(lines) + "\n"
 
 
