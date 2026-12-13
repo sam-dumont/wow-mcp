@@ -22,6 +22,7 @@ import os
 import socket
 import sys
 import tempfile
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import UTC, datetime, timedelta
@@ -45,8 +46,14 @@ def demo_rows(end_day: str | None = None) -> list[dict]:
 
 def post(url: str, body: bytes, headers: dict) -> None:
     req = urllib.request.Request(url, data=body, method="POST", headers=headers)
-    with urllib.request.urlopen(req, timeout=120) as r:  # noqa: S310 - the store or ui the caller named
-        r.read()
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:  # noqa: S310 - the store or ui the caller named
+            r.read()
+    except urllib.error.HTTPError as e:
+        # The store says why it refused in the body (VictoriaMetrics: the line
+        # it could not parse or the limit it hit); a bare "400" says nothing.
+        reason = e.read().decode("utf-8", "replace").strip()
+        sys.exit(f"POST {url.split('?')[0]}: HTTP {e.code} {e.reason}: {reason or '(empty body)'}")
 
 
 def to_ingest(url: str, rows: list[dict]) -> None:

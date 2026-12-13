@@ -531,7 +531,8 @@ jobs:
           UI_PUBLISH: 127.0.0.1:18180
         run: |
           set -euo pipefail
-          trap 'docker compose --profile demo down -v' EXIT
+          # Any failure, the seed's included, leaves the services' own logs behind.
+          trap 'rc=$?; [ "$rc" = 0 ] || docker compose --profile demo logs ui victoriametrics; docker compose --profile demo down -v' EXIT
           docker compose up -d --no-build --wait ui
           docker compose run --rm demo
           names=$(PYTHONPATH=../.. python3 -c '
@@ -550,7 +551,6 @@ jobs:
             sleep 1
           done
           cat "$RUNNER_TEMP/demo-chars.json" || true
-          docker compose --profile demo logs ui victoriametrics
           exit 1
       - name: Smoke test (several people, FastMCP on 8090 behind the tests' OIDC stand-in)
         run: |
