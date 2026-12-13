@@ -108,7 +108,7 @@ class Net:
     def __init__(self, maps: dict[str, str], timeout: float):
         import httpx2
 
-        self.maps = maps
+        self.maps, self.timeout = maps, timeout
         self.http = httpx2.Client(follow_redirects=False, timeout=timeout)
 
     def _to(self, url: str) -> tuple[str, dict]:
@@ -475,6 +475,10 @@ def run_level(accts: list[Account], workload: str, duration: float, seed: int, l
             outcome, size, res = a.answer(tool, sent(args))
             tick(-1)
             verdict, detail = judge(a, tool, args, outcome, res, s)
+            if verdict == "ok" and time.time() - s > a.net.timeout:
+                # httpx's timeout is per read: a stream that keeps sending can outlast it. The person's client
+                # gives up on the whole call.
+                verdict, detail = "timeout", f"answered after {time.time() - s:.0f} s"
             with lock:
                 out.append({"level": label, "worker": w, "account": a.i, "tool": tool, "start": s,
                             "seconds": time.time() - s, "outcome": verdict, "detail": detail, "bytes": size,
