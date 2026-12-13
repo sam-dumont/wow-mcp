@@ -122054,6 +122054,13 @@
    0,
    "Stranglethorn Vale"
   ],
+  "684": [
+   "Shadowmaw Panther",
+   37,
+   38,
+   0,
+   "Stranglethorn Vale"
+  ],
   "686": [
    "Lashtail Raptor",
    35,
@@ -123157,6 +123164,13 @@
    "Bloodsail Warlock",
    41,
    43,
+   0,
+   "Stranglethorn Vale"
+  ],
+  "1565": [
+   "Bloodsail Sea Dog",
+   43,
+   45,
    0,
    "Stranglethorn Vale"
   ],
@@ -125546,6 +125560,13 @@
    28,
    0,
    "Thousand Needles"
+  ],
+  "4119": [
+   "Elder Cloud Serpent",
+   27,
+   29,
+   0,
+   null
   ],
   "4124": [
    "Needles Cougar",
@@ -128123,13 +128144,6 @@
    0,
    "Winterspring"
   ],
-  "7446": [
-   "Rabid Shardtooth",
-   59,
-   60,
-   0,
-   null
-  ],
   "7447": [
    "Fledgling Chillwind",
    53,
@@ -128183,13 +128197,6 @@
    "Ice Thistle Yeti",
    55,
    56,
-   0,
-   "Winterspring"
-  ],
-  "7459": [
-   "Ice Thistle Matriarch",
-   56,
-   57,
    0,
    "Winterspring"
   ],
@@ -128620,13 +128627,6 @@
    0,
    "Eastern Plaguelands"
   ],
-  "8600": [
-   "Plaguebat",
-   53,
-   55,
-   0,
-   "Eastern Plaguelands"
-  ],
   "8603": [
    "Carrion Grub",
    54,
@@ -128942,6 +128942,13 @@
    1,
    null
   ],
+  "9045": [
+   "Scarshield Acolyte",
+   54,
+   55,
+   1,
+   null
+  ],
   "9056": [
    "Fineous Darkvire",
    54,
@@ -129026,24 +129033,10 @@
    1,
    null
   ],
-  "9200": [
-   "Spirestone Reaver",
-   54,
-   56,
-   1,
-   null
-  ],
   "9201": [
    "Spirestone Ogre Magus",
    54,
    55,
-   1,
-   null
-  ],
-  "9216": [
-   "Spirestone Warlord",
-   57,
-   58,
    1,
    null
   ],
@@ -129248,6 +129241,13 @@
    56,
    57,
    0,
+   null
+  ],
+  "9716": [
+   "Bloodaxe Warmonger",
+   57,
+   58,
+   1,
    null
   ],
   "9736": [
@@ -129560,13 +129560,6 @@
   ],
   "10418": [
    "Crimson Guardsman",
-   57,
-   58,
-   1,
-   null
-  ],
-  "10419": [
-   "Crimson Conjuror",
    57,
    58,
    1,
@@ -130101,13 +130094,6 @@
    "Wildspawn Satyr",
    55,
    56,
-   1,
-   null
-  ],
-  "11459": [
-   "Ironbark Protector",
-   57,
-   59,
    1,
    null
   ],
@@ -132021,13 +132007,6 @@
    39,
    0,
    null
-  ],
-  "256795": [
-   "Twilight Fanatic",
-   42,
-   43,
-   0,
-   "Riverglades"
   ],
   "256797": [
    "Twilight Corrupter",
