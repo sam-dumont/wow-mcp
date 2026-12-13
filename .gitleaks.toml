@@ -1,4 +1,4 @@
-# Secrets scan (CI's audit job, gitleaks): the default rules, minus three
+# Secrets scan (CI's audit job, gitleaks): the default rules, minus four
 # proven false positives, matched on the value's exact shape. Add an entry
 # only with its reason. No `paths` allowlists: gitleaks skips a listed file
 # whole, whatever `condition` says (checked with a canary token, 8.30.1).
@@ -24,3 +24,8 @@ regexTarget = "secret"
 description = "docs/self-host/reverse-proxy.md: the doc's placeholder login in a curl example (me:'your password'), not a credential; it stays in the history of #81"
 regexes = ['''^me:'your password'$''']
 regexTarget = "secret"
+
+[[allowlists]]
+description = "data/kb-changes/*.jsonl vec ops: the key is the fact's SHA-1 content hash and v its base64 embedding (wowstats/kb/store.py), not an API key; matches only a full vec op (the diff line framing varies, so no anchors)"
+regexes = ['''\{"op":"vec","key":"[0-9a-f]{40}","v":"[A-Za-z0-9+/]+=*"\}''']
+regexTarget = "line"
