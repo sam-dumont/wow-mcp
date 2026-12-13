@@ -541,6 +541,32 @@ def test_a_billing_refusal_asks_openai_once_with_the_same_input(err, monkeypatch
     assert primary.calls == 1 and len(oa.requests) == 2
 
 
+def test_openai_gets_room_to_reason_on_top_of_the_answer_and_the_meter_counts_it(monkeypatch, tmp_path):
+    """13 Dec 2026: OpenAI's max_output_tokens counts the reasoning; at the answer's 16,000 the reasoning took
+    all of it and the dungeons guide page came back incomplete, with no answer."""
+    provider = load("provider")
+    openai_env(monkeypatch, tmp_path)
+    oa = FakeOpenAI({"statements": [], "skipped": []})
+    meter = refresh.Meter(3.0)
+    client = provider.OpenAIResponses(sdk=oa)
+    estimate = meter.estimate("the system" + "the page")
+    refresh.call(client, meter, "the system", refresh.SCHEMA, "the page", "p", whole=True)
+    cap = oa.requests[0]["max_output_tokens"]
+    assert cap == provider.OPENAI_OUTPUT_FACTOR * refresh.MAX_TOKENS > refresh.MAX_TOKENS
+    # The worst case before the call covers every token the cap lets OpenAI bill.
+    assert estimate * 1e6 >= cap * refresh.PRICES[provider.OPENAI_MODEL][1]
+    # Reasoning that still runs out: no answer, a cut (asked again in halves), its tokens billed as output.
+    oa.create = lambda **kw: SimpleNamespace(
+        status="incomplete", incomplete_details=SimpleNamespace(reason="max_output_tokens"),
+        output=[SimpleNamespace(type="reasoning", content=[])],
+        usage=SimpleNamespace(input_tokens=12_440, output_tokens=cap, input_tokens_details=None))
+    oa.responses = SimpleNamespace(create=oa.create)
+    spent = meter.spent
+    with pytest.raises(refresh.Cut):
+        refresh.call(client, meter, "the system", refresh.SCHEMA, "another page", "p", whole=True, cut=True)
+    assert meter.spent - spent == pytest.approx((12_440 * 2 + cap * 10) / 1e6)
+
+
 @pytest.mark.parametrize("err", [(429, "rate_limit_error", "Number of request tokens has exceeded your limit."),
                                  (529, "overloaded_error", "Overloaded"), (500, "api_error", "Internal error"),
                                  (400, "invalid_request_error", "messages: field required")])
