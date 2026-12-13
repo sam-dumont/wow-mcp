@@ -19,7 +19,7 @@ from wowstats.analysis import auto
 from wowstats.mcp import reminder
 
 lab, rows = A.lab, A.rows  # the server analysis tests' fixtures
-LAB = {"ANALYSIS_STALE_PLAYED_HOURS": "15", "OPERATOR_NAME": "Sam"}  # the lab's 57-wow/wow.tf, plus the name
+LAB = {"ANALYSIS_STALE_PLAYED_HOURS": "15", "OPERATOR_NAME": "Sam"}  # a deployment's values, plus the name
 
 
 def svc(env: dict, played: float, chars=(CHAR,)) -> auto.Service:

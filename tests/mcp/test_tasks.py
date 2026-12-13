@@ -196,7 +196,7 @@ def test_client_without_the_extension(ctx, cold, monkeypatch):  # noqa: F811
 
 @pytest.fixture
 def lab_env(tmp_path):
-    """Two people may use the lab's server, the analysis on."""
+    """Two people may use the server, the analysis on."""
     return {"OIDC_ALLOWED_SUBS": "owner-sub,friend-sub", "ANALYSIS_STATE_DIR": str(tmp_path / "lab-state"),
             "KB_GAME_TABLES": "off"}
 

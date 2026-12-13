@@ -17,7 +17,7 @@ is its play since its own last refresh: the last finished analysis on its
 record (analysis.last_refresh: a client's run or the server's, who and
 via what in the run). A character with none counts all its play on
 record, so an alt logged into once to reserve a name stays far from due
-(the lab's first server run, 2026-11-21, analysed every character with no
+(the first production server run, 2026-11-21, analysed every character with no
 refresh on record, that alt included, for nothing). Played time is the
 app's own session definition (stores.split_sessions over the Recorder's
 records, the journal's sessions). Once a character has
@@ -177,7 +177,7 @@ OFF_WORDS = ("off", "0", "false", "no")
 # The nudge (Service.nudge): how long before the server's own refresh the
 # player is asked to run it from their own assistant, which costs the host
 # nothing (owner, 2026-11-22: "be nice to me"). Hours of play, on the same
-# timer as the server's refresh: 5 with the lab's 15 asks from 10 h on.
+# timer as the server's refresh: 5 with a stale threshold of 15 asks from 10 h on.
 NUDGE_LEAD_H = 5.0
 ASK = "Using the wow connector, run the analyse prompt for {char}."  # web/app.js askText(), the same words
 
@@ -1406,7 +1406,7 @@ class Service:
     `_queued` (their key -> the job, in queue order) and `_running`. The
     worker moves a job from one to the other. A player whose job waits behind
     someone else's is told it's queued and where, never "already running"
-    (the lab's first live runs, 2026-11-21, said that to a player whose job
+    (the first live production runs, 2026-11-21, said that to a player whose job
     hadn't started)."""
 
     def __init__(self, env: dict, client=None, played=None, chars=None, clock=time.time):

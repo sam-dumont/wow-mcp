@@ -1629,7 +1629,7 @@ def test_public_url_is_https_off_loopback(env, url, ok):
 
 
 def test_the_privacy_page_says_what_this_install_does():
-    """Review L12: the page stated this lab's own operations (Plausible
+    """Review L12: the page stated one deployment's own operations (Plausible
     counts, backups that expire 30 days later) on every install. Those
     sentences now come from the install's settings; without them the page
     says to ask the owner rather than state something untrue."""

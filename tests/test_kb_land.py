@@ -5,7 +5,7 @@ pinned to that commit, never through GitHub's auto-merge (which waits for
 the required checks only: 2026-12-01 a merge with the non-required `build`
 pending broke main). The branch is rebased on main whenever main moves (main's
 ruleset wants it up to date), and the run ends red when any check fails or
-the PR doesn't merge, so the lab's scheduler reports it. 2026-11-22: #99 sat
+the PR doesn't merge, so the scheduler reports it. 2026-11-22: #99 sat
 red for hours with nobody watching."""
 
 from __future__ import annotations
