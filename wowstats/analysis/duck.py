@@ -52,7 +52,7 @@ import uuid
 from .sql import MAX_ROWS, MAX_SQL, NOT_ALLOWED, QueryError, first_word
 
 # This process's mirrors with rows and their seconds (the load tests' report).
-STATS = {"mirrors": 0, "mirror_s": 0.0}
+STATS = {"mirrors": 0, "mirror_s": 0.0, "mirrors_since": 0}
 TOO_BIG = "the query needs more memory than a query may use: aggregate or narrow it"
 
 QUERY_SECONDS = 5.0
@@ -95,13 +95,15 @@ def _config() -> dict:
             "temp_directory": ""}
 
 
-def _held(db: sqlite3.Connection, table: str, cols: list[str]) -> list[set[str]]:
+def _held(db: sqlite3.Connection, table: str, cols: list[str], after: int | None = None) -> list[set[str]]:
     """The SQLite types each column holds, in one pass over the table (one
-    pass per column was a second of each copy's build, #752)."""
+    pass per column was a second of each copy's build, #752); `after`: in
+    its rows past that rowid only."""
     if not cols:
         return []
     sel = ", ".join(f'group_concat(DISTINCT typeof("{c}"))' for c in cols)
-    got = db.execute(f'SELECT {sel} FROM "{table}"').fetchone() or (None,) * len(cols)  # noqa: S608
+    where = "" if after is None else f" WHERE rowid > {int(after)}"
+    got = db.execute(f'SELECT {sel} FROM "{table}"{where}').fetchone() or (None,) * len(cols)  # noqa: S608
     return [set((v or "").split(",")) - {"", "null"} for v in got]
 
 
@@ -173,15 +175,107 @@ def mirror(db: sqlite3.Connection, tables=None, rows: bool = True, keep: str | N
 
 def mirror_schema(db, tables=None) -> dict:
     """The DuckDB column types actually present in this SQLite snapshot, in source order."""
-    schema = {}
-    names = [r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY rowid")]
-    for t in names:
-        if tables is not None and t not in tables:
-            continue
-        info = list(db.execute(f'PRAGMA table_info("{t}")'))
-        held = _held(db, t, [c[1] for c in info])
-        schema[t] = [(c[1], _column_type(db, t, c[1], c[2], h)) for c, h in zip(info, held, strict=True)]
-    return schema
+    return schema_of(held_schema(db, tables))
+
+
+def _names(db, tables=None) -> list[str]:
+    return [r[0] for r in db.execute("SELECT name FROM main.sqlite_master WHERE type='table' ORDER BY rowid")
+            if tables is None or r[0] in tables]
+
+
+def _columns(db, t: str) -> list[tuple[str, str]]:
+    return [(c[1], c[2]) for c in db.execute(f'PRAGMA main.table_info("{t}")')]
+
+
+def held_schema(db, tables=None) -> dict:
+    """{table: (its (column, declared type) pairs, the SQLite types each
+    column holds)}, in source order: what mirror_schema's types come from,
+    and what a later mirror_since starts from."""
+    out = {}
+    for t in _names(db, tables):
+        cols = _columns(db, t)
+        out[t] = (cols, _held(db, t, [c for c, _ in cols]))
+    return out
+
+
+def schema_of(held: dict) -> dict:
+    """held_schema's tables as mirror's schema: {table: [(column, DuckDB type)]}."""
+    return {t: [(c, _column_type(None, t, c, d, h)) for (c, d), h in zip(cols, hs, strict=True)]
+            for t, (cols, hs) in held.items()}
+
+
+def _same_rows(db, t: str, cols: list[str], n: int, top: int) -> bool:
+    """main.t's rows up to rowid `top` are prior.t's n rows: the same rowids,
+    each value the same with the same SQLite type."""
+    if db.execute(f'SELECT count(*) FROM main."{t}" WHERE rowid <= ?', (top,)).fetchone()[0] != n:  # noqa: S608
+        return False
+    same = " AND ".join(f'a."{c}" IS b."{c}" AND typeof(a."{c}") = typeof(b."{c}")' for c in cols)
+    return db.execute(f'SELECT count(*) FROM main."{t}" a JOIN prior."{t}" b ON a.rowid = b.rowid '  # noqa: S608
+                      f'WHERE {same or "1"}').fetchone()[0] == n
+
+
+def mirror_since(db: sqlite3.Connection, prior: tuple, tables=None, keep: str | None = None, *,
+                 database: str):
+    """mirror(db, tables, keep=keep, database=database) from an earlier
+    mirror of the same character's database (#765): `prior` is that
+    database's SQLite file, the DuckDB file its mirror was right after it
+    was made, and its held_schema. A table whose rows up to the prior's last
+    are the prior's (value and SQLite type) gets only the rows after them;
+    another is loaded again whole. A rebuild after one upload loaded every
+    table again (703,150 events: 10 s of the copy's 33 s), where a few
+    hundred rows were new. Returns (the DuckDB, its held_schema), or None
+    when a table came or went or a column's DuckDB type would change: then
+    the caller mirrors in full."""
+    t0 = time.monotonic()
+    prior_db, prior_duck, prior_held = prior
+    names = _names(db, tables)
+    if names != list(prior_held):
+        return None
+    plan, held = {}, {}
+    db.commit()  # ATTACH waits for no open transaction
+    db.execute("ATTACH ? AS prior", (prior_db,))
+    try:
+        for t in names:
+            cols, (old_cols, old_held) = _columns(db, t), prior_held[t]
+            if cols != old_cols or not _has_rowid(db, t):
+                return None
+            names_t = [c for c, _ in cols]
+            n, top = db.execute(f'SELECT count(*), max(rowid) FROM prior."{t}"').fetchone()  # noqa: S608
+            if not n or _same_rows(db, t, names_t, n, top):
+                tail = _held(db, t, names_t, after=top)
+                hs = [a | b for a, b in zip(old_held, tail, strict=True)]
+                plan[t] = top
+            else:
+                hs = _held(db, t, names_t)
+                plan[t] = "whole"
+            if schema_of({t: (cols, hs)}) != schema_of({t: (old_cols, old_held)}):
+                return None
+            held[t] = (cols, hs)
+    finally:
+        db.commit()
+        db.execute("DETACH prior")
+    con = restore(prior_duck, database=database)
+    try:
+        for t, since in plan.items():
+            types = [ty for _, ty in schema_of({t: held[t]})[t]]
+            if since == "whole":
+                con.execute(f'DELETE FROM "{t}"')
+                cur = db.execute(f'SELECT * FROM "{t}" ORDER BY rowid')  # noqa: S608
+            elif since is None:
+                cur = db.execute(f'SELECT * FROM "{t}" ORDER BY rowid')  # noqa: S608
+            else:
+                cur = db.execute(f'SELECT * FROM "{t}" WHERE rowid > ? ORDER BY rowid', (since,))  # noqa: S608
+            _insert(con, t, types, iter(lambda c=cur: c.fetchmany(CHUNK), []))
+        if keep is not None:
+            con.execute("CHECKPOINT")
+            _save_file(database, keep)
+    except BaseException:
+        con.close()
+        raise
+    STATS["mirrors"] += 1
+    STATS["mirrors_since"] += 1
+    STATS["mirror_s"] += time.monotonic() - t0
+    return con, held
 
 
 def _load(con, db, schema, rows):

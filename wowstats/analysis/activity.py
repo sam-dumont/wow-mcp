@@ -102,11 +102,21 @@ def minutes(rec: list[dict], level_at, session_of: list[int],
     land record, never the shipper's duration_s, which it sets only when the
     landing came in the same upload, so a flight cut by a chunk boundary
     read as moving)."""
-    out: list[tuple[float, int, int | None, str]] = []
-    afk, flying_until = False, 0.0
-    i, n = 0, len(rec)
     if times is None:
         times = [event_seconds(r) for r in rec]
+    return minutes_span(rec, level_at, session_of, flight_end, times, 0, len(rec))[0]
+
+
+def minutes_span(rec: list[dict], level_at, session_of: list[int], flight_end, times: list[float],
+                 start: int, stop: int, state: tuple[bool, float] = (False, 0.0)) -> tuple[list, tuple[bool, float]]:
+    """minutes for rec[start:stop], from the AFK flag and the flight end the
+    records before `start` left (`state`), and the state it leaves: the
+    prep's walk resumes after its finished sessions (#765). `start` and
+    `stop` fall where a session begins, so no minute holds records of both
+    sides (sessions end at silences longer than a minute)."""
+    out: list[tuple[float, int, int | None, str]] = []
+    afk, flying_until = state
+    i, n = start, stop
     while i < n:
         b = int(times[i] // BUCKET_S)
         j = i
@@ -123,4 +133,4 @@ def minutes(rec: list[dict], level_at, session_of: list[int],
                 afk = False
         out.append((t, session_of[i], level_at(t), "afk" if afk else _class(rs, t, flying_until)))
         i = j
-    return out
+    return out, (afk, flying_until)
