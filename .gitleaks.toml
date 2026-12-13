@@ -24,3 +24,8 @@ regexTarget = "secret"
 description = "docs/self-host/reverse-proxy.md: the doc's placeholder login in a curl example (me:'your password'), not a credential; it stays in the history of #81"
 regexes = ['''^me:'your password'$''']
 regexTarget = "secret"
+
+[[allowlists]]
+description = "data/kb-changes/*.jsonl vector rows: `key` is the SHA-1 of the text the vector was made from (wowstats.kb, op vec), not an API key; every official run since the KB moved to SQLite (#827) writes them"
+regexes = ['''\{"op":"vec","key":"[0-9a-f]{40}","v":"''']
+regexTarget = "line"
