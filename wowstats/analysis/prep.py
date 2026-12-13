@@ -27,6 +27,7 @@ import os
 import re
 import sqlite3
 import threading
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
@@ -1510,7 +1511,7 @@ def xp_gains(rows: list[dict]) -> list[tuple[dict, int]]:
 def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None,
           now: datetime | None = None, advice: dict | None = None, cards=None,
           prices: list[dict] | None = None, fight_stage: FightStage | None = None, *,
-          snapshot=None, offer_first: bool = False) -> sqlite3.Connection:
+          snapshot=None, offer_first: bool = False, offer_s: float = 0) -> sqlite3.Connection:
     """The database for one character. `route` is wowstats.mcp.route's
     Reference (or None); `map_sizes` {uiMapID: (width_yd, height_yd)} from
     the KB when the records lack a map's frame; `advice` the gear advice
@@ -1520,7 +1521,10 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     catalog this process already holds (never fetched here); `prices` the
     Auctionator scans as the price list reads them (wowstats.ahshared.
     price_rows: one row per item, house and scan day, no scanner) for
-    ah_prices and ah_upgrades."""
+    ah_prices and ah_upgrades. `snapshot`: (the event cache, its snapshot's
+    number) the rows are; `offer_first`: a live reader's build, which leaves
+    its first stage for the page build of the same snapshot, the one under
+    way or, for `offer_s` seconds, the next (_offer_first)."""
     char = norm(char)
     saved = _take_first(snapshot, char, route, map_sizes) if snapshot and not offer_first else None
     if saved is not None:
@@ -1531,10 +1535,13 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
         shared_mark = (snapshot, mark) if snapshot else mark
         first = _first_held(char, shared_mark, route, map_sizes)
         if first is None:
+            t0 = time.monotonic()
             first = _first(rows, char, route, map_sizes, fight_stage)
+            STATS["first"] += 1
+            STATS["first_s"] += time.monotonic() - t0
             _first_keep(char, shared_mark, route, map_sizes, first)
         if snapshot and offer_first and len(rows) >= DISK_HISTORY_ROWS:
-            _offer_first(snapshot, char, route, map_sizes, mark, first)
+            _offer_first(snapshot, char, route, map_sizes, mark, first, offer_s)
     db, rows, rec = first
     _lockouts(db, rows, now)
     _flight_nodes(db)
@@ -1569,7 +1576,16 @@ class _PageBuilds:
     stage: tuple | None = None
 
 
+# The process's first stages: built (and their seconds), taken from a live
+# reader during a page build, left for the next one, taken from there.
+STATS = {"first": 0, "first_s": 0.0, "taken": 0, "left": 0, "left_taken": 0}
 _FIRST: dict[tuple, tuple] = {}
+# A live reader's first stage that no page build was running to take: the
+# next page build of the same event cache starts with it (shared_first),
+# until its time is up (#822: a live question and then the dashboard on the
+# same snapshot each ran the whole prep, 12 s apiece on 703,150 events).
+# One per cache: {cache: (key, mark, stage, monotonic deadline)}.
+_LEFT: dict[object, tuple] = {}
 # Per event cache (store and tenant), one live reader can leave its immutable
 # first stage for a dashboard build already running. A claim takes ownership.
 _PAGE_BUILDS: dict[object, _PageBuilds] = {}
@@ -1582,6 +1598,13 @@ def shared_first(cache=None):
     with _FIRST_LOCK:
         page = _PAGE_BUILDS.setdefault(cache, _PageBuilds())
         page.users += 1
+        left = _LEFT.pop(cache, None)
+        if left is not None and page.stage is None and left[3] > time.monotonic():
+            page.key, page.mark, page.stage = left[0], left[1], left[2]
+            STATS["left_taken"] += 1
+            left = None
+    if left is not None:
+        left[2][0].close()
     try:
         yield
     finally:
@@ -1608,14 +1631,17 @@ def _take_first(snapshot, char, route, map_sizes):
         if page is None or page.stage is None or page.key != _first_key(char, stamp, route, map_sizes):
             return None
         stage, page.stage = page.stage, None
+        STATS["taken"] += 1
         return page.mark, stage
 
 
-def _offer_first(snapshot, char, route, map_sizes, mark, first):
+def _offer_first(snapshot, char, route, map_sizes, mark, first, keep_s: float = 0):
+    """The first stage, backed up for the page build under way that has
+    none, else kept `keep_s` seconds for the next one (_LEFT)."""
     cache, stamp = snapshot
     with _FIRST_LOCK:
         page = _PAGE_BUILDS.get(cache)
-        if page is None or page.stage is not None:
+        if page is not None and page.stage is not None or page is None and keep_s <= 0:
             return
 
     # Backup a disk-backed database outside the process-wide cache lock.
@@ -1627,12 +1653,31 @@ def _offer_first(snapshot, char, route, map_sizes, mark, first):
             first[0].backup(db)
         except sqlite3.Error:
             return  # The optional backup failed. Both readers can still finish.
+        key, stage, old = _first_key(char, stamp, route, map_sizes), (db, first[1], first[2]), None
         with _FIRST_LOCK:
-            if _PAGE_BUILDS.get(cache) is page and page.stage is None:
-                page.key = _first_key(char, stamp, route, map_sizes)
-                page.mark = mark
-                page.stage = (db, first[1], first[2])
+            page = _PAGE_BUILDS.get(cache)
+            if page is not None:
+                if page.stage is None:
+                    page.key, page.mark, page.stage = key, mark, stage
+                    cleanup.pop_all()
+            elif keep_s > 0:
+                old = _LEFT.pop(cache, None)
+                _LEFT[cache] = (key, mark, stage, time.monotonic() + keep_s)
+                STATS["left"] += 1
                 cleanup.pop_all()
+        if old is not None:
+            old[2][0].close()
+
+
+def drop_left(now: float | None = None) -> int:
+    """Close the left first stages whose time is up (the analysis sweep);
+    all of them with now=inf. Returns how many."""
+    now = time.monotonic() if now is None else now
+    with _FIRST_LOCK:
+        gone = [_LEFT.pop(c) for c, v in list(_LEFT.items()) if v[3] <= now]
+    for left in gone:
+        left[2][0].close()
+    return len(gone)
 
 
 def _first_held(char, mark, route, map_sizes) -> tuple | None:

@@ -39,14 +39,28 @@ QUESTIONS = {
 }
 
 
+def work_done() -> dict:
+    """The process's preparations and mirrors so far (prep.STATS, duck.STATS)."""
+    from wowstats.analysis import duck, prep
+
+    def size(db) -> int:
+        return db.execute("PRAGMA page_count").fetchone()[0] * db.execute("PRAGMA page_size").fetchone()[0]
+
+    held = sum(size(left[2][0]) for left in list(prep._LEFT.values()))
+    return {**{f"prep_{k}": v for k, v in prep.STATS.items()}, **duck.STATS, "left_held": len(prep._LEFT),
+            "left_bytes": held}
+
+
 @contextmanager
 def measure(label):
-    start, cpu = time.perf_counter(), time.process_time()
+    start, cpu, done = time.perf_counter(), time.process_time(), work_done()
     result = {}
     yield result
     elapsed, parent_cpu = time.perf_counter() - start, time.process_time() - cpu
+    now = work_done()
+    work = {k: round(v - done[k], 3) if k not in ("left_held", "left_bytes") else v for k, v in now.items()}
     print(json.dumps({"call": label, "wall_s": round(elapsed, 4), "parent_cpu_s": round(parent_cpu, 4),
-                      "peak_rss_mib": peak_rss_mb(), **result}), flush=True)
+                      "peak_rss_mib": peak_rss_mb(), **result, "work": work}), flush=True)
 
 
 def digest(value):
@@ -65,7 +79,7 @@ def build(app, label):
         result["sha256"] = digest(app.prebuilt.answers)
 
 
-async def calls(app, mcp_url, api_url, rounds, upload):
+async def calls(app, mcp_url, api_url, rounds, upload, order="metric-first"):
     async with Client(mcp_url, timeout=180) as client:
         async def ask(label, name, args):
             with measure(label) as result:
@@ -75,8 +89,13 @@ async def calls(app, mcp_url, api_url, rounds, upload):
                     raise RuntimeError(f"{name} returned an error: {body['error']}")
                 result["sha256"] = digest(body)
 
-        await ask("first live metric", "query_metric", GUIDE)
+        # metric-first: a live question, then the dashboard on the same events;
+        # dashboard-first the other way round; quiet: the dashboard alone.
+        if order == "metric-first":
+            await ask("first live metric", "query_metric", GUIDE)
         build(app, "dashboard build")
+        if order == "dashboard-first":
+            await ask("first live metric", "query_metric", GUIDE)
         app.prebuilt.watched = True
         for n in range(rounds):
             for name, args in QUESTIONS.items():
@@ -102,7 +121,7 @@ async def calls(app, mcp_url, api_url, rounds, upload):
                 await rebuilding
 
 
-def run(histories, rounds, overlap):
+def run(histories, rounds, overlap, order="metric-first"):
     with ExitStack() as stack:
         tmp = stack.enter_context(tempfile.TemporaryDirectory())
         stack.enter_context(time_machine.travel(degraded.now(), tick=False))
@@ -135,7 +154,7 @@ def run(histories, rounds, overlap):
             listener = app.mcp.start()
             stack.callback(listener.stop)
         url = f"http://127.0.0.1:{server.server_port}"
-        asyncio.run(calls(app, listener.url, url, rounds, upload if overlap else None))
+        asyncio.run(calls(app, listener.url, url, rounds, upload if overlap else None, order))
 
 
 if __name__ == "__main__":
@@ -143,7 +162,9 @@ if __name__ == "__main__":
     parser.add_argument("--histories", type=int, default=1)
     parser.add_argument("--rounds", type=int, default=3)
     parser.add_argument("--overlap", action="store_true", help="read from the service during a one-event rebuild")
+    parser.add_argument("--order", choices=["metric-first", "dashboard-first", "quiet"], default="metric-first",
+                        help="the first live metric before the dashboard build, after it, or none")
     args = parser.parse_args()
     if min(args.histories, args.rounds) < 1:
         parser.error("histories and rounds must be positive")
-    run(args.histories, args.rounds, args.overlap)
+    run(args.histories, args.rounds, args.overlap, args.order)

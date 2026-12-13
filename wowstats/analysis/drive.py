@@ -187,7 +187,9 @@ class Workspace:
         stamp = marks.get(eventcache.norm_char(self.char))
         snapshot = (st.cache, stamp) if stamp and getattr(st, "use_cache", False) else None
         self.db = prep.build(rows, self.char, ref, map_sizes=self.kb.meta.get("ui_map"),
-                             advice=advice, prices=prices_for(st, env, self.char), snapshot=snapshot, offer_first=True)
+                             advice=advice, prices=prices_for(st, env, self.char), snapshot=snapshot, offer_first=True,
+                             # Left for the next page build as long as this workspace may idle.
+                             offer_s=_limits[1] or WORKSPACE_IDLE_S)
         # What this build was computed with: each finding judged here keeps its id.
         self.manifest = manifest.build(self.db, rows, self.kb, ref, scoring=scoring_for(advice))
         # play_sql, the judge and the semantic layer read a locked-down DuckDB
@@ -428,6 +430,9 @@ def sweep(now: float | None = None, keep=None, more: int = 0) -> int:
         closing = [(_WS.pop(k), "idle" if k in idled else "cap") for k in gone]
     for w, why in closing:  # outside the lock: a query running on it finishes first
         _close(w, why)
+    from . import prep
+
+    prep.drop_left(now)
     return len(closing)
 
 
