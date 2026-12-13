@@ -33,7 +33,7 @@
   ],
   "moves": [
    "dungeon|Blackrock Depths",
-   "dungeon|Sunken Temple",
+   "dungeon|Dire Maul: East",
    "riding|Riding at level # if not trained yet",
    "upgrade|2529",
    "upgrade|4788",
@@ -157,6 +157,7 @@
   ],
   "effects": [],
   "moves": [
+   "dungeon|Razorfen Downs",
    "dungeon|Uldaman",
    "riding|Riding at level # if not trained yet",
    "slow_steps|# guide steps took over # their plan",
