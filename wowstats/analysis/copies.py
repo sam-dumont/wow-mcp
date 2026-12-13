@@ -41,6 +41,7 @@ import contextvars
 import copy
 import functools
 import os
+import sqlite3
 import threading
 import time
 import uuid
@@ -296,6 +297,57 @@ _GONE: dict[tuple, str] = {}  # evicted while held: closed when the last holder 
 STATS = {"builds": 0, "closed": 0}
 
 
+class _Frozen:
+    """What a character's next copy build starts from (#765), kept apart
+    from its copy (a copy closed for room is built again from it): the
+    walk's finished sessions (prep.WalkStage's piece), and the last build's
+    SQLite database, its DuckDB tables right after the mirror and their
+    held_schema (duck.mirror_since's `prior`). Files in a scratch folder of
+    its own, a large history only (prep.DISK_HISTORY_ROWS): a small one
+    builds in about a second."""
+
+    def __init__(self):
+        from . import duck
+
+        self.scratch = duck.scratch("wow-frozen-")
+        self.folder = self.scratch.name
+        self.walk = None
+        self.prior: tuple | None = None
+
+    def files(self) -> set[str]:
+        return {f for f in (self.walk.path if self.walk else None, *(self.prior[:2] if self.prior else ()))
+                if f}
+
+    def tidy(self, *also: str) -> None:
+        """Remove what no build starts from any more (`also` stays: the build under way's)."""
+        keep = self.files() | set(also)
+        for name in os.listdir(self.folder):
+            path = os.path.join(self.folder, name)
+            if path not in keep:
+                with contextlib.suppress(OSError):
+                    os.remove(path)
+
+    def close(self) -> None:
+        self.walk = self.prior = None
+        with contextlib.suppress(OSError):
+            self.scratch.cleanup()
+
+
+# One per character whose copy a build made, the least recently built
+# dropped past cap(): only the builder (_BUILD) changes them.
+_FROZEN: OrderedDict[tuple, _Frozen] = OrderedDict()
+
+
+def _frozen(key: tuple) -> _Frozen:
+    with _LOCK:
+        fz = _FROZEN.pop(key, None) or _Frozen()
+        _FROZEN[key] = fz
+        gone = [_FROZEN.pop(k) for k in list(_FROZEN)[:max(0, len(_FROZEN) - cap())]]
+    for old in gone:
+        old.close()
+    return fz
+
+
 def cap(env: dict | None = None) -> int:
     """How many copies stay open: ANALYSIS_COPIES_MAX, else the budget's."""
     from .budget import current
@@ -448,7 +500,7 @@ def build(rows: list[dict], char: str, key: tuple | None = None, probe: tuple | 
     from wowstats import calltrace
     from wowstats.mcp import route
 
-    from . import TABLES, budget, duck, prep
+    from . import budget, duck, prep
 
     with calltrace.held(_BUILD, "copy_build_lock"), contextlib.ExitStack() as cleanup:
         # A file-backed database can evict its checkpointed blocks under a
@@ -475,20 +527,21 @@ def build(rows: list[dict], char: str, key: tuple | None = None, probe: tuple | 
                     prior = _COPIES.get(key)
                     previous = prior.fight_image if prior and not prior.closed else None
                 stage = prep.FightStage(budget.current()["copy_limit"] // 16, previous)
-            db = prep.build(rows, char, route.reference(), map_sizes=map_sizes(), fight_stage=stage, snapshot=snapshot)
-            from wowstats import prebuilt
-
-            if not prebuilt.building():  # a request reads a kept copy, only the builder writes one
-                path = None
-            if path is not None:
-                os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+            fz = _frozen(key) if key is not None and scratch else None
+            walk = prep.WalkStage(fz.folder, fz.walk) if fz else None
             try:
-                con = duck.mirror(db, TABLES, keep=path, **work("built.duckdb"))
-            except OSError:  # the state folder full or read-only: the copy without its file
-                con = duck.mirror(db, TABLES, **work("uncached.duckdb"))
-                path = None
+                db = prep.build(rows, char, route.reference(), map_sizes=map_sizes(), fight_stage=stage,
+                                snapshot=snapshot, walk_stage=walk)
+                from wowstats import prebuilt
+
+                if not prebuilt.building():  # a request reads a kept copy, only the builder writes one
+                    path = None
+                if path is not None:
+                    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+                con, path = _mirror(db, path, fz, walk, work)
             finally:
-                db.close()
+                if fz:
+                    fz.tidy()
             if path is not None:
                 _prune(path)
         try:
@@ -501,6 +554,62 @@ def build(rows: list[dict], char: str, key: tuple | None = None, probe: tuple | 
             cp.scratch = cleanup.pop_all()
         STATS["builds"] += 1
         return cp
+
+
+def _mirror(db, path: str | None, fz: _Frozen | None, walk, work) -> tuple:
+    """The DuckDB copy of a prep build (closed after) and the kept file's
+    path it wrote (None for none): from the character's last build's mirror
+    when there is one (duck.mirror_since), and that build's files replaced
+    by this one's for the next (`fz`)."""
+    from . import TABLES, duck
+
+    con = held = None
+    where = work("built.duckdb")
+    try:
+        if fz is not None and fz.prior is not None:
+            try:
+                got = duck.mirror_since(db, fz.prior, TABLES, keep=path, **where)
+            except OSError:
+                where, path = work("uncached.duckdb"), None
+                got = duck.mirror_since(db, fz.prior, TABLES, **where)
+            if got is not None:
+                con, held = got
+        if con is None:
+            held = duck.held_schema(db, TABLES) if fz is not None else None
+            schema = {"schema": duck.schema_of(held)} if held is not None else {}
+            try:
+                con = duck.mirror(db, TABLES, keep=path, **schema, **where)
+            except OSError:  # the state folder full or read-only: the copy without its file
+                where, path = work("uncached.duckdb"), None
+                con = duck.mirror(db, TABLES, **schema, **where)
+        if fz is not None:
+            _freeze(db, con, where["database"], fz, walk, held)
+    except BaseException:
+        if con is not None:
+            con.close()
+        raise
+    finally:
+        db.close()
+    return con, path
+
+
+def _freeze(db, con, duck_file: str, fz: _Frozen, walk, held: dict) -> None:
+    """This build's database and mirror as the next build's start (_Frozen)."""
+    import shutil
+
+    if walk.ran:
+        fz.walk = walk.piece
+    else:  # a first stage another reader built: the database is in its own file, and the walk wasn't run
+        db.commit()
+        out = sqlite3.connect(walk.path)
+        try:
+            db.backup(out)
+        finally:
+            out.close()
+    con.execute("CHECKPOINT")
+    mirrored = os.path.join(fz.folder, f"mirror-{uuid.uuid4().hex}.duckdb")
+    shutil.copyfile(duck_file, mirrored)
+    fz.prior = (walk.path, mirrored, held)
 
 
 def kept_path(key: tuple | None, probe: tuple) -> str | None:
@@ -609,8 +718,12 @@ def clear() -> None:
         gone = [*_COPIES.values(), *_RETIRED]
         _COPIES.clear()
         _RETIRED.clear()
+        frozen = list(_FROZEN.values())
+        _FROZEN.clear()
     for cp in gone:
         cp.close()
+    for fz in frozen:
+        fz.close()
 
 
 _EMPTY: list[Copy] = []

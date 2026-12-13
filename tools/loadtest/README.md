@@ -459,3 +459,60 @@ at 1.25 GiB, no OOM kill.
 The 1.5 GiB mixed replay (`live_perf --histories 15 --rounds 1
 --overlap`, swap off) gave the same 82 dashboard hashes at both revisions
 and the same four live responses as main.
+
+### A rebuild after one upload (#765)
+
+`rebuild_perf answers` builds the dashboard with the MCP's answers over
+15 histories (703,150 events), then makes one write of each kind
+(`--kinds`, default position, fight, gear, late, delete, unknown) and
+reports each rebuild: per answer, whether it was worked out again and its
+own wall and CPU seconds, then the build's line with the copy builds,
+walks taken and mirrors started from the last one. It ends with a forced
+full rebuild in a fresh App and lists the answers that differ from it.
+
+Before #765 the character's analysis copy was a third of every rebuild
+after one save, and almost all of it was the same work again: the prep
+walked every Recorder record (about 10 s) and DuckDB loaded every table
+(about 10 s), where only the last session had new rows. Now:
+
+* The walk keeps its finished sessions (`prep.WalkStage`): their rows in
+  a SQLite file and the walk's state where the last session begins. The
+  next build takes them while everything the walk read for them is the
+  same (those records, map frames, zone maps, level marks and dungeon
+  runs up to them, the route, and a session still starting after them),
+  and walks the rest.
+* The mirror starts from the last build's DuckDB file
+  (`duck.mirror_since`). Per table, rows up to the last build's are
+  compared with that build's SQLite file, value and storage type; equal,
+  only the rows after are loaded, else the table is loaded again whole.
+  A column whose DuckDB type would change means a full mirror.
+
+Both are large histories only (`prep.DISK_HISTORY_ROWS`), kept per
+character apart from its copy, up to the copy cap.
+
+`rebuild_perf answers --histories 15 --kinds position,fight`, GitHub-hosted
+runner, server in a 2 GiB cgroup on 2 CPUs, swap off, base and head
+alternated, 3 runs each, medians:
+
+| | Base | Head |
+| --- | ---: | ---: |
+| First build | 117.8 s | 120.0 s |
+| Rebuild after one position | 63.2 s | 50.3 s |
+| its parent CPU | 70.8 s | 57.0 s |
+| its analysis copy (`character_summary`) | 35.6 s | 21.6 s |
+| Rebuild after one fight | 63.4 s | 50.2 s |
+| Peak RSS | 1,234 MiB | 1,184 MiB |
+
+Every step gave the same answer set hash at both revisions. The forced
+full rebuild differs from the incremental one in the same three MCP
+answers at both revisions (inventory, players, route_reference): not this
+change. The cgroup peak, page cache included, reached the 2 GiB cap on
+head (2.01-2.08 GB on base); no OOM kill. Disk: per character, the
+kept walk, the last build's SQLite file and a DuckDB file, in
+`SQLITE_TMPDIR`.
+
+`live_perf --histories 15 --rounds 1 --overlap`, same setup: all 23 hashed
+calls (82 dashboard answers, live responses) equal in all six runs. The
+overlap rebuild's parent CPU went from 128.2 s to 118.4 s; its wall stays
+at about 129 s, since the live SQL question it overlaps builds its own
+workspace prep.

@@ -1511,7 +1511,7 @@ def xp_gains(rows: list[dict]) -> list[tuple[dict, int]]:
 def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None,
           now: datetime | None = None, advice: dict | None = None, cards=None,
           prices: list[dict] | None = None, fight_stage: FightStage | None = None, *,
-          snapshot=None, offer_first: bool = False, offer_s: float = 0) -> sqlite3.Connection:
+          snapshot=None, offer_first: bool = False, offer_s: float = 0, walk_stage=None) -> sqlite3.Connection:
     """The database for one character. `route` is wowstats.mcp.route's
     Reference (or None); `map_sizes` {uiMapID: (width_yd, height_yd)} from
     the KB when the records lack a map's frame; `advice` the gear advice
@@ -1524,7 +1524,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     ah_prices and ah_upgrades. `snapshot`: (the event cache, its snapshot's
     number) the rows are; `offer_first`: a live reader's build, which leaves
     its first stage for the page build of the same snapshot, the one under
-    way or, for `offer_s` seconds, the next (_offer_first)."""
+    way or, for `offer_s` seconds, the next (_offer_first). `walk_stage`: _first's."""
     char = norm(char)
     saved = _take_first(snapshot, char, route, map_sizes) if snapshot and not offer_first else None
     if saved is not None:
@@ -1536,7 +1536,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
         first = _first_held(char, shared_mark, route, map_sizes)
         if first is None:
             t0 = time.monotonic()
-            first = _first(rows, char, route, map_sizes, fight_stage)
+            first = _first(rows, char, route, map_sizes, fight_stage, walk_stage)
             STATS["first"] += 1
             STATS["first_s"] += time.monotonic() - t0
             _first_keep(char, shared_mark, route, map_sizes, first)
@@ -1578,7 +1578,7 @@ class _PageBuilds:
 
 # The process's first stages: built (and their seconds), taken from a live
 # reader during a page build, left for the next one, taken from there.
-STATS = {"first": 0, "first_s": 0.0, "taken": 0, "left": 0, "left_taken": 0}
+STATS = {"first": 0, "first_s": 0.0, "taken": 0, "left": 0, "left_taken": 0, "walk_taken": 0, "walk_kept": 0}
 _FIRST: dict[tuple, tuple] = {}
 # A live reader's first stage that no page build was running to take: the
 # next page build of the same event cache starts with it (shared_first),
@@ -1713,10 +1713,129 @@ def _first_keep(char, mark, route, map_sizes, first: tuple) -> None:
         _FIRST[_first_key(char, mark, route, map_sizes)] = (db, first[1], first[2])
 
 
-def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None) -> tuple:
+# The tables _first's walk over the Recorder records writes.
+WALK_TABLES = ("records", "positions", "loot_items", "xp", "timeline", "spans", "activity")
+_WALK_FILES = itertools.count()
+
+
+def _walk_state(state: tuple) -> tuple:
+    """The walk's state (_first: st, open_spans, ride_began, air_end,
+    last_pos, bar, bar_lv, paid, xp_prev, the activity's), its mutable parts
+    copied: one kept for later builds is never the one a walk changes."""
+    st, spans, began, air, last_pos, bar, bar_lv, paid, xp_prev, act = state
+    return (dict(st), dict(spans), began, air, dict(last_pos) if last_pos is not None else None, bar, bar_lv,
+            list(paid), dict(xp_prev), act)
+
+
+def _marks_upto(mark_t: list[float], t: float) -> int:
+    # The level marks level_at reads up to t: those at or before it, and the
+    # first, which says the level before any mark.
+    return max(1, bisect.bisect_right(mark_t, t))
+
+
+@dataclass
+class _WalkPiece:
+    """_first's walk over rec[:n], every session in it finished (rec[n]
+    begins a session): its rows, a SQLite file of WALK_TABLES, and the
+    walk's state at rec[n]. A later build takes it while everything the walk
+    read for those records is unchanged: the records themselves, the map
+    frames and zone maps (read over the whole history), the level marks and
+    the dungeon runs up to the last of them, the route, and a session still
+    beginning at rec[n] (a late record less than OFFLINE_S after them would
+    lengthen the last one). Each session's zone times, flights and rides
+    are its own records' (stores.prepared_travel, _rides)."""
+
+    path: str
+    n: int
+    rec: list
+    frames: dict
+    zone_maps: set
+    marks: list
+    runs: list
+    route: object
+    state: tuple
+
+    def fits(self, rec, times, sess_of, frames, zone_maps, marks, mark_t, runs, route) -> bool:
+        n = self.n
+        if not 0 < n < len(rec) or sess_of[n] == sess_of[n - 1]:
+            return False
+        if route is not self.route or frames != self.frames or zone_maps != self.zone_maps:
+            return False
+        last = times[n - 1]
+        if marks[:_marks_upto(mark_t, last)] != self.marks or [x for x in runs if x[0] <= last] != self.runs:
+            return False
+        return rec[:n] == self.rec
+
+
+class WalkStage:
+    """One analysis copy build's walk (copies.build, #765): the character's
+    previous piece (_WalkPiece) to start from, the file this build's
+    database is written to, and the piece this build leaves for the next
+    (`piece`). Its files go in `folder`, which the caller owns: a rebuild
+    after one upload walked the whole history again (703,150 events: 10 s
+    of the copy's 33 s), where only the last session had anything new."""
+
+    def __init__(self, folder: str, previous: _WalkPiece | None = None):
+        self.folder, self.previous, self.piece = folder, previous, None
+        self.path = self._name("prep")
+        self.ran = False  # _first walked (else its first stage came from another reader)
+
+    def _name(self, what: str) -> str:
+        return os.path.join(self.folder, f"{what}-{next(_WALK_FILES)}.sqlite")
+
+    def connect(self) -> sqlite3.Connection:
+        """This build's database, in its own file: the next build compares
+        its tables with it (duck.mirror_since). Scratch, like SQLite's own
+        temporary database: no journal, no sync."""
+        self.ran = True
+        db = sqlite3.connect(self.path, check_same_thread=False)
+        db.execute("PRAGMA journal_mode=OFF")
+        db.execute("PRAGMA synchronous=OFF")
+        return db
+
+    def take(self, db, rec, times, sess_of, frames, zone_maps, marks, mark_t, runs, route) -> _WalkPiece | None:
+        """The previous piece's rows in `db` when it fits these inputs, else None."""
+        p = self.previous
+        if p is None or not p.fits(rec, times, sess_of, frames, zone_maps, marks, mark_t, runs, route):
+            return None
+        db.commit()  # ATTACH waits for no open transaction
+        db.execute("ATTACH ? AS walk_piece", (p.path,))
+        try:
+            for t in WALK_TABLES:
+                db.execute(f"INSERT INTO main.{t} SELECT * FROM walk_piece.{t} ORDER BY rowid")  # noqa: S608
+            db.commit()
+        finally:
+            db.execute("DETACH walk_piece")
+        p.rec = rec[:p.n]  # the same records; this build's dictionaries, so an older history isn't held
+        self.piece = p
+        STATS["walk_taken"] += 1
+        return p
+
+    def keep(self, db, n, rec, times, frames, zone_maps, marks, mark_t, runs, route, state) -> None:
+        """The walk's rows so far (rec[:n], finished sessions) and its state, for the next build."""
+        path = self._name("walk")
+        db.commit()
+        db.execute("ATTACH ? AS walk_piece", (path,))
+        try:
+            db.execute("PRAGMA walk_piece.journal_mode=OFF")
+            db.execute("PRAGMA walk_piece.synchronous=OFF")
+            for t in WALK_TABLES:
+                db.execute(f"CREATE TABLE walk_piece.{t} AS SELECT * FROM main.{t} ORDER BY rowid")  # noqa: S608
+            db.commit()
+        finally:
+            db.execute("DETACH walk_piece")
+        last = times[n - 1]
+        self.piece = _WalkPiece(path, n, rec[:n], dict(frames), set(zone_maps), marks[:_marks_upto(mark_t, last)],
+                                [x for x in runs if x[0] <= last], route, _walk_state(state))
+        STATS["walk_kept"] += 1
+
+
+def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None, walk_stage=None) -> tuple:
     """build up to what a build's own inputs (the clock, the gear advice, the
     prices, the item cards) change: the part a page build and the analysis
-    copy of the same events share (_first_held). (db, rows, rec)."""
+    copy of the same events share (_first_held). (db, rows, rec).
+    `walk_stage` (WalkStage): the walk's finished sessions from the
+    character's previous build, and where this build's database goes."""
     # The cache normally delivers chronological rows. Parse each clock once,
     # and decode chunk/index identifiers only where two event times tie.
     clocks = [event_seconds(r) for r in rows]
@@ -1745,7 +1864,8 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None) -> t
     del clocks
     # SQLite removes its unnamed temporary database on close. A long history
     # can evict its pages while the next analytical copy is built.
-    db = sqlite3.connect("" if len(rows) >= DISK_HISTORY_ROWS else ":memory:", check_same_thread=False)
+    db = walk_stage.connect() if walk_stage is not None else sqlite3.connect(
+        "" if len(rows) >= DISK_HISTORY_ROWS else ":memory:", check_same_thread=False)
     db.execute("PRAGMA foreign_keys=OFF")
     _schema(db)
 
@@ -1844,7 +1964,6 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None) -> t
           "dead": 0, "taxi": 0, "ride": 0, "mounted": 0, "speed": None, "pos_t": None, "group_size": None,
           "in_raid": None, "swimming": 0, "ghost": 0, "indoors": 0, "ride_route": None}
     open_spans: dict[str, tuple[float, str | None]] = {}
-    rides, ride_ends = _rides(rec, sess_of, getattr(route, "trips", None) or {})
     ride_began = 0  # 1 until the ride's first interval is written
     air_end = math.inf  # when the flight in the air ends (flights)
     last_pos: dict | None = None
@@ -1852,7 +1971,36 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None) -> t
     bar_lv: int | None = None  # the level that reading was at
     paid: list[tuple[int, int | None, int]] = []  # (rec_id, level, xp_reward) of the records since that reading
     xp_prev: dict[int, int] = {}  # rec_id -> the part of its XP that filled the level before (xp_split)
+    afk_flight = (False, 0.0)  # activity.minutes_span's state
+    # The finished sessions (all but the last: a session ends at a silence)
+    # the previous build walked come back as its rows and its state at the
+    # end of them (WalkStage), and the walk starts after them. `last_start`: where
+    # the last session begins, kept for the next build.
+    last_start = bisect.bisect_left(sess_of, sess_of[-1]) if rec else 0
+    piece = walk_stage.take(db, rec, times, sess_of, frames.size, zone_maps, marks, mark_t, runs,
+                            route) if walk_stage is not None else None
+    start = 0
+    if piece is not None:
+        start = piece.n
+        (st, open_spans, ride_began, air_end, last_pos, bar, bar_lv, paid, xp_prev,
+         afk_flight) = _walk_state(piece.state)
+    # A ride begins and ends in one session (_rides): the finished ones' are in the rows taken.
+    rides, ride_ends = _rides(rec[start:], sess_of[start:], getattr(route, "trips", None) or {})
+    if start:
+        rides, ride_ends = {i + start: v for i, v in rides.items()}, {i + start for i in ride_ends}
     rec_rows, pos_rows, loot_rows, xp_rows, tl_rows, span_rows = [], [], [], [], [], []
+    act_from = start  # the first record activity has no rows for yet
+
+    def flight_end(r):
+        return (flights.get((r.get("source_id"), r.get("_time"))) or {}).get("end")
+
+    def add_activity(stop: int):
+        nonlocal act_from, afk_flight
+        got, afk_flight = activity.minutes_span(rec, level_at, sess_of, flight_end, times, act_from, stop, afk_flight)
+        db.executemany("INSERT INTO activity VALUES (?,?,?,?,?,?,?)",
+                       [(t0, s_, lv_, c, activity.BUCKET_S, _local(t0).isoformat(timespec="seconds"),
+                         _local(t0).hour) for t0, s_, lv_, c in got])
+        act_from = stop
 
     # rec_id and session state follow the whole walk. Only the tuples
     # waiting for SQLite need buffering; preserve insertion order per table.
@@ -1881,7 +2029,15 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None) -> t
         if kind not in open_spans:
             open_spans[kind] = (t, detail, sid_)
 
-    for i, r in enumerate(rec):
+    for i in range(start, len(rec)):
+        r = rec[i]
+        if i == last_start and start < last_start and walk_stage is not None:
+            # Every session before this one is finished: its rows and the
+            # walk's state here are what the next build starts from.
+            flush_records()
+            add_activity(last_start)
+            walk_stage.keep(db, last_start, rec, times, frames.size, zone_maps, marks, mark_t, runs, route,
+                            (st, open_spans, ride_began, air_end, last_pos, bar, bar_lv, paid, xp_prev, afk_flight))
         if i and i % 8192 == 0:
             flush_records()
         t, k, s_id = times[i], r.get("kind") or "", sess_of[i]
@@ -2070,11 +2226,7 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None) -> t
     flush_records()
     db.executemany("UPDATE records SET xp_prev_level = ? WHERE rec_id = ?", [(x, i) for i, x in xp_prev.items()])
     # What each recorded minute was spent on (activity): the leveling pace's clock.
-    db.executemany("INSERT INTO activity VALUES (?,?,?,?,?,?,?)",
-                   [(t0, s_, lv_, c, activity.BUCKET_S, _local(t0).isoformat(timespec="seconds"), _local(t0).hour)
-                    for t0, s_, lv_, c in activity.minutes(
-                        rec, level_at, sess_of,
-                        lambda r: (flights.get((r.get("source_id"), r.get("_time"))) or {}).get("end"), times=times)])
+    add_activity(len(rec))
     db.execute("UPDATE spans SET session_id = (SELECT r.session_id FROM records r WHERE r.t <= spans.t0 "
                "ORDER BY r.t DESC LIMIT 1) WHERE session_id IS NULL")
 
