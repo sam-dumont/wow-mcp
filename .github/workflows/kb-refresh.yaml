@@ -385,6 +385,11 @@ jobs:
       KB_ANSWER_CACHE: .cache/kb-answers
       # Every pass of every run of a UTC day together, in USD: past it no model call starts that day.
       KB_REFRESH_DAILY_MAX_USD: "6"
+      # The fallback when Anthropic refuses for billing (tools/kb/provider.py): OpenAI through its Workload
+      # Identity Provider for GitHub; tools/kb/oidc-mint.sh writes the ID token to $RUNNER_TEMP/openai-oidc.
+      # Unset: no fallback, and the run says so.
+      OPENAI_WIF_PROVIDER_ID: ${{ vars.OPENAI_WIF_PROVIDER_ID }}
+      OPENAI_WIF_SERVICE_ACCOUNT_ID: ${{ vars.OPENAI_WIF_SERVICE_ACCOUNT_ID }}
       # `meta`, the weekly review's old name, runs as `review`.
       MODE: ${{ inputs.mode == 'watch' && 'official' || inputs.mode == 'meta' && 'review' || inputs.mode }}
       BRANCH: kb-${{ inputs.mode == 'watch' && 'official' || inputs.mode == 'meta' && 'review' || inputs.mode }}
@@ -440,6 +445,8 @@ jobs:
           echo "KB_SOURCES=$RUNNER_TEMP/kb-sources.jsonl" >> "$GITHUB_ENV"
           # {kind: why it isn't landed}, for the watch issues.
           echo "WHY=$RUNNER_TEMP/kb-why.json" >> "$GITHUB_ENV"
+          # Each model pass's calls, who answered them and their cost, for the PR body (refresh.step_summary).
+          echo "KB_PASSES_MD=$RUNNER_TEMP/kb-passes.md" >> "$GITHUB_ENV"
           echo '{}' > "$RUNNER_TEMP/kb-why.json"
           # The issues the tools would keep (tools/kb/web.py keep_issue),
           # for `land` to write.
@@ -643,7 +650,7 @@ jobs:
       - name: Remove the token and the collected text
         if: always()
         run: |
-          rm -f "$RUNNER_TEMP/anthropic-oidc" "$RUNNER_TEMP/anthropic-oidc.new" "$RUNNER_TEMP/meta-items.json" "$RUNNER_TEMP/kb-refresh-read.json" \
+          rm -f "$RUNNER_TEMP/anthropic-oidc" "$RUNNER_TEMP/anthropic-oidc.new" "$RUNNER_TEMP/openai-oidc" "$RUNNER_TEMP/openai-oidc.new" "$RUNNER_TEMP/meta-items.json" "$RUNNER_TEMP/kb-refresh-read.json" \
             "$RUNNER_TEMP/kb-handoff-addons.json" "$RUNNER_TEMP/kb-handoff-client.json" \
             "$RUNNER_TEMP/kb-handoff-foreverdb.json"
 
@@ -712,6 +719,8 @@ jobs:
           esac
           # The model's records tools/kb/vet.py kept out of the PR, and why.
           cat "$RUNNER_TEMP/kb-dropped.md" >> "$body" 2>/dev/null || true
+          # Who answered each model pass (Anthropic, or OpenAI after a billing refusal) and what it cost.
+          if [ -s "$RUNNER_TEMP/kb-passes.md" ]; then { echo; echo "## Model passes"; cat "$RUNNER_TEMP/kb-passes.md"; } >> "$body"; fi
           echo "title=$title" >> "$GITHUB_OUTPUT"
       # One tar: the files each commit changed, a manifest, the reasons, the
       # PR text, the texts the model read (the licence gate's) and the issues

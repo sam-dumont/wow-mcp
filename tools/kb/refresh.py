@@ -79,7 +79,10 @@ ROOT = Path(__file__).resolve().parents[2]
 MODEL = "claude-opus-5-5"
 # $ per million tokens: input, output, cache read; a cache write is 1.25x
 # input for 5 minutes, 2x for an hour.
-PRICES = {"claude-opus-5-5": (4.0, 20.0, 0.20)}
+PRICES = {"claude-opus-5-5": (4.0, 20.0, 0.20),
+          # OpenAI's standard tier (developers.openai.com/api/docs/pricing, 13 Dec 2026): the fallback's
+          # (tools/kb/provider.py). It writes no cache: cached input is read only.
+          "gpt-6.2-sol": (2.0, 10.0, 0.10)}
 MAX_PAGE = 60_000  # characters of one piece of a page handed to the model
 MAX_TOKENS = 16_000  # output tokens of one call
 # Lines that need an answer in one call: a statement with its mechanics, balance and fact fields is about
@@ -243,8 +246,8 @@ class Meter:
                              f"${need:.2f} and cross KB_REFRESH_DAILY_MAX_USD ${daily:.2f}; no more model calls "
                              "today")
 
-    def add(self, usage, what: str = "") -> float:
-        i, o, cr = PRICES[self.model]
+    def add(self, usage, what: str = "", model: str | None = None, provider: str = "anthropic") -> float:
+        i, o, cr = PRICES[model if model in PRICES else self.model]
 
         def get(obj, k):
             v = obj.get(k) if isinstance(obj, dict) else getattr(obj, k, 0)
@@ -261,7 +264,7 @@ class Meter:
         self.last = cost
         add_spent_today(cost)
         self.cached = self.cached or bool(written or row["cache_read"])
-        self.calls.append(row | {"usd": round(cost, 4)})
+        self.calls.append(row | {"usd": round(cost, 4), "provider": provider})
         print(f"model call {what[:80]}: input {row['input']}, cache_creation_input_tokens {written}, "
               f"cache_read_input_tokens {row['cache_read']}, output {row['output']}, ${cost:.4f}", file=sys.stderr)
         return cost
@@ -275,10 +278,16 @@ class Meter:
         if not self.calls:
             return f"### {title}\n\nNo model call.{reused}\n"
         rows = "\n".join(f"| {c['what'][:70].replace('|', '/')} | {c['input']:,} | {c['cache_write']:,} | "
-                         f"{c['cache_read']:,} | {c['output']:,} | ${c['usd']:.4f} |" for c in self.calls)
+                         f"{c['cache_read']:,} | {c['output']:,} | ${c['usd']:.4f} | {c.get('provider', 'anthropic')} |"
+                         for c in self.calls)
+        by: dict[str, list] = {}
+        for c in self.calls:
+            n, usd = by.get(c.get("provider", "anthropic"), (0, 0.0))
+            by[c.get("provider", "anthropic")] = (n + 1, usd + c["usd"])
+        who = "; ".join(f"{p}: {n} calls, ${usd:.2f}" for p, (n, usd) in by.items())
         return (f"### {title}\n\n| Call | Input | cache_creation_input_tokens | cache_read_input_tokens | Output "
-                f"| Cost |\n|---|---:|---:|---:|---:|---:|\n{rows}\n\n{len(self.calls)} calls, "
-                f"${self.spent:.2f}.{reused}\n")
+                f"| Cost | By |\n|---|---:|---:|---:|---:|---:|---|\n{rows}\n\n{len(self.calls)} calls, "
+                f"${self.spent:.2f} ({who}).{reused}\n")
 
 
 def answer_dir() -> Path | None:
@@ -359,11 +368,11 @@ def keep_answer(key: str, r) -> None:
 
 
 def step_summary(meter: Meter, title: str) -> None:
-    """The meter's table in the job summary, when there is one."""
-    path = os.environ.get("GITHUB_STEP_SUMMARY")
-    if path:
-        with open(path, "a", encoding="utf-8") as f:
-            f.write(meter.markdown(title) + "\n")
+    """The meter's table in the job summary and in the PR body (KB_PASSES_MD), when there are."""
+    for path in (os.environ.get("GITHUB_STEP_SUMMARY"), os.environ.get("KB_PASSES_MD")):
+        if path:
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(meter.markdown(title) + "\n")
 
 
 def official_statements() -> list[dict]:
@@ -539,7 +548,8 @@ def call(client, meter: Meter, system: str, schema: dict, content: str, what: st
                                                 if constrained else {})},
             messages=[{"role": "user",
                        "content": [*blocks, {"type": "text", "text": content}] if blocks else content}])
-        meter.add(r.usage, what)
+        meter.add(r.usage, what, model=getattr(r, "model", None),
+                  provider=getattr(client, "provider", "anthropic"))
         keep_answer(key, r)
     if cut and r.stop_reason == "max_tokens":
         raise Cut(what)

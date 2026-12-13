@@ -664,7 +664,14 @@ Which model answers is one switch, `KB_MODEL_PROVIDER` (`tools/kb/provider.py`):
 default, is the API through the workflow's OIDC federation; `claude-cli` shells out to `claude -p
 --output-format json` (the pass's system prompt and JSON schema, no tools, no MCP server, an empty working
 folder) locally, on a Claude subscription, for runs outside the workflow. Its
-answers take the same parsing, vet and gates; the meter counts them at $0 and the summary says so.
+answers take the same parsing, vet and gates; the meter counts them at $0 and the summary says so. `openai`
+is OpenAI's Responses API (`gpt-6.2-sol`, strict JSON schema), through OpenAI's Workload Identity Provider for
+GitHub: the job's ID token (audience `https://api.openai.com/v1`, minted by `tools/kb/oidc-mint.sh`) and the
+repository variables `OPENAI_WIF_PROVIDER_ID` and `OPENAI_WIF_SERVICE_ACCOUNT_ID`. With `anthropic`, a refusal
+for billing (a 402 `billing_error`, a 429 whose `error_code` is `enforced_spend_limit_reached`, a 400 about the
+credit balance) moves that call and the rest of the run to `openai`; a plain 429, a 529 or a 5xx never does. The
+job summary and the PR body ("Model passes") say who answered each call and what it cost, at that provider's
+prices. Without the OpenAI variables the fallback is skipped and the summary says so.
 
 Before a pass's records are folded (`refresh-<date>.json` in review and
 refresh mode, `meta-<date>.json` in review mode), `tools/kb/vet.py` folds a
