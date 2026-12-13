@@ -95,8 +95,9 @@ def level_stats(run: dict, samples: list[dict]) -> dict:
     # Peak CPU over ~5 s windows: one-second readings are noisy.
     peak5 = max((sum(cores[i:i + 5]) / len(cores[i:i + 5]) for i in range(len(cores))), default=None)
     # An OOM kill restarts the container: the ui comes back with another pid.
-    # Seconds with no reading (the process gone) count too.
-    restarts = max(0, len(pids) - 1) + (1 if len(pids) <= 1 and sum("error" in s for s in ws) >= 5 else 0)
+    # Only a new pid is a restart. Sampler errors alone are missing telemetry: the staging run of #825 had
+    # 5 failed readings and no restart (the container's restartCount stayed 0).
+    restarts = max(0, len(pids) - 1)
     tools = {}
     for c in calls:
         tools.setdefault(c["tool"], []).append(c)
@@ -115,6 +116,8 @@ def level_stats(run: dict, samples: list[dict]) -> dict:
     missing = []
     if not ws:
         missing.append("no sampler readings")
+    elif (errs := sum("error" in x for x in ws)):
+        missing.append(f"{errs} sampler errors")
     else:
         if len(good) < 0.8 * expected:
             missing.append(f"{len(good)} sampler readings for {span:.0f} s")
