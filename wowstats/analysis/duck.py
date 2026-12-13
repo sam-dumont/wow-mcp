@@ -46,10 +46,13 @@ import shutil
 import sqlite3
 import tempfile
 import threading
+import time
 import uuid
 
 from .sql import MAX_ROWS, MAX_SQL, NOT_ALLOWED, QueryError, first_word
 
+# This process's mirrors with rows and their seconds (the load tests' report).
+STATS = {"mirrors": 0, "mirror_s": 0.0}
 TOO_BIG = "the query needs more memory than a query may use: aggregate or narrow it"
 
 QUERY_SECONDS = 5.0
@@ -142,6 +145,7 @@ def mirror(db: sqlite3.Connection, tables=None, rows: bool = True, keep: str | N
     checkpointed pages the buffer manager can evict under a small limit."""
     import duckdb
 
+    t0 = time.monotonic()
     config = {**_config(), "enable_external_access": keep is not None and database is None}
     con = duckdb.connect(database or ":memory:", config=config)
     try:
@@ -161,6 +165,9 @@ def mirror(db: sqlite3.Connection, tables=None, rows: bool = True, keep: str | N
     except BaseException:
         con.close()
         raise
+    if rows:
+        STATS["mirrors"] += 1
+        STATS["mirror_s"] += time.monotonic() - t0
     return con
 
 

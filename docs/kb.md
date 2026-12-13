@@ -657,9 +657,21 @@ in the run job's cache (`KB_ANSWER_CACHE`), keyed by the hash of everything
 the call sends, and a later run asking the same gets the kept answer for $0.
 A daily cap across runs and passes (`KB_REFRESH_DAILY_MAX_USD`, $6, the
 day's spend in the same cache) stops any call that could cross it and names
-the pages left unread. The cost audit of 13 Dec 2026: 56
-of 74 runs red in a month, one staff post read four times on 12 Dec because each run's
-PR failed after its pass.
+the pages left unread. On 12 Dec 2026 one staff post was read four times
+because each run's PR failed after its pass.
+
+Which model answers is one switch, `KB_MODEL_PROVIDER` (`tools/kb/provider.py`): `anthropic`, the
+default, is the API through the workflow's OIDC federation; `claude-cli` shells out to `claude -p
+--output-format json` (the pass's system prompt and JSON schema, no tools, no MCP server, an empty working
+folder) locally, on a Claude subscription, for runs outside the workflow. Its
+answers take the same parsing, vet and gates; the meter counts them at $0 and the summary says so. `openai`
+is OpenAI's Responses API (`gpt-6.2-sol`, strict JSON schema), through OpenAI's Workload Identity Provider for
+GitHub: the job's ID token (audience `https://api.openai.com/v1`, minted by `tools/kb/oidc-mint.sh`) and the
+repository variables `OPENAI_WIF_PROVIDER_ID` and `OPENAI_WIF_SERVICE_ACCOUNT_ID`. With `anthropic`, a refusal
+for billing (a 402 `billing_error`, a 429 whose `error_code` is `enforced_spend_limit_reached`, a 400 about the
+credit balance) moves that call and the rest of the run to `openai`; a plain 429, a 529 or a 5xx never does. The
+job summary and the PR body ("Model passes") say who answered each call and what it cost, at that provider's
+prices. Without the OpenAI variables the fallback is skipped and the summary says so.
 
 Before a pass's records are folded (`refresh-<date>.json` in review and
 refresh mode, `meta-<date>.json` in review mode), `tools/kb/vet.py` folds a
@@ -867,7 +879,8 @@ issue, and that issue alone reached nobody (a Polestar release, 2026-11-22).
 A refused Polestar bump puts the tree and the Polestar checkout back at the
 known tag, so the other kinds in the PR are gated against what main has. The owner's
 scheduler waits for each run it starts and fails when the run does, which
-raises the owner's usual alert (two red runs in a row). A PR left open by a red run is picked up by the
+raises the lab's usual alert (two red runs in a row: `CronJobNotSucceeding`
+on Slack and the phone). A PR left open by a red run is picked up by the
 next run's `reconcile`, whatever its mode: rebased when BEHIND, merged
 when green, and replaced by the next run of its mode when refused, red or
 conflicting.

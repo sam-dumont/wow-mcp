@@ -304,6 +304,52 @@ the 1,152 MiB replay, leaving 11 of 53 answers. Increasing the Arrow batch
 from 2,000 to 32,000 saved about 0.2 s and added 187 MiB of peak process
 RSS in the isolated conversion. The service keeps the smaller batches.
 
+### A live question, then the dashboard (#822)
+
+The handoff above only worked when the dashboard build was already running.
+With a live question first and the dashboard after it, each did the whole
+preparation of the same snapshot, 14.7 to 15.3 s apiece at 2 GiB. A live
+workspace now leaves its first stage for the next page build of the same
+event cache when no build is running, for as long as the workspace may idle
+(900 s). The key is the same as the handoff's: store, tenant, character,
+snapshot number, route and map frames. A later write or delete makes a new
+snapshot, so the dashboard works its own out and the left stage is closed.
+Clock, gear and prices are still applied per consumer.
+
+`live_perf --histories 15 --rounds 1 --overlap`, GitHub runner, 2 CPUs,
+swap off, base and head alternated, 3 runs each:
+
+| | Base | Head |
+| --- | ---: | ---: |
+| 2 GiB: first live metric | 66.7 s (66.1-69.0) | 68.8 s (65.7-69.8) |
+| 2 GiB: dashboard after it | 95.2 s (93.9-95.9) | 78.0 s (76.1-78.4) |
+| 2 GiB: dashboard parent CPU | 107.4 s | 90.1 s |
+| 2 GiB: overlap rebuild | 94.7 s | 93.9 s |
+| 1.5 GiB: first live metric | 106.5 s | 109.1 s |
+| 1.5 GiB: dashboard after it | 152.1 s (151.1-155.9) | 122.2 s (121.7-122.4) |
+| 1.5 GiB: dashboard parent CPU | 169.4 s | 139.8 s |
+| 1.5 GiB: overlap rebuild | 147.7 s | 145.5 s |
+
+Medians, ranges in brackets. The dashboard's preparation count went from 1
+to 0 in every head run: it took the left stage. Its 17 DuckDB mirrors
+stayed. Every run, base and head, gave the same 82 dashboard hashes at
+both revisions and the same four live responses (one set at 2 GiB, one at
+1.5 GiB). Peak RSS was unchanged: 1,272-1,288 MiB for the 2 GiB
+dashboard, 1,336-1,355 MiB at 1.5 GiB, no OOM kill.
+
+The other orders, head only, one run each at 2 GiB:
+
+* Dashboard first: the dashboard prepares (20.4 s) and the live metric
+  after it prepares again (20.2 s), then leaves its stage, which expires
+  unused. No change from before.
+* A quiet dashboard with no live reader: one preparation (16.2 s), nothing
+  left, nothing held. No extra work.
+
+The trade-off is disk: a left stage is a temporary SQLite file, 226 MiB on
+this fixture, one per store and tenant, held until the next page build
+takes it or the workspace's idle time is up. A new left stage replaces and
+closes the previous one.
+
 ## From a game save to a fresh answer
 
 `save_trace.py` times one save end to end: it writes a Polestar.lua with a

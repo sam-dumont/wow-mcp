@@ -646,9 +646,9 @@ def main(argv: list[str] | None = None) -> int:
         def judge(url, text, items):  # noqa: ARG001 - the page was read; the verdicts were made on it
             return given.get(url)
     elif not a.no_model and os.environ.get("ANTHROPIC_IDENTITY_TOKEN_FILE"):
-        import anthropic
+        import provider
 
-        client, meter = anthropic.Anthropic(), refresh.Meter(float(os.environ.get("KB_REFRESH_MAX_USD") or 3))
+        client, meter = provider.client(), refresh.Meter(float(os.environ.get("KB_REFRESH_MAX_USD") or 3))
     elif not a.no_model:
         print("hunt: no model credentials; client tables and quote re-checks only", file=sys.stderr)
     texts: dict[str, str | None] = {}

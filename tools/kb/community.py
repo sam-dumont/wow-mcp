@@ -419,9 +419,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     client = None
     if has_model():
-        import anthropic
+        import provider
 
-        client = anthropic.Anthropic()
+        client = provider.client()
     cap = float(os.environ.get("COMMUNITY_MAX_USD") or 1)
     before = api.document(OUT)
     doc = json.loads(json.dumps(before)) if isinstance(before, dict) else {}
