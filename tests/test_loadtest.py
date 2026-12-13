@@ -189,6 +189,9 @@ def test_judge_level_holds_the_budgets_and_the_headroom():
     assert lv["throttled_s"] == 0.01 and not lv["missing"]
     slow = report.level_stats({**run, "calls": run["calls"] + [{**run["calls"][0], "seconds": 40.0}]}, samples)
     assert not report.judge_level(slow, "browse", 7 * g)["pass"]
+    plan = report.level_stats({**run, "calls": run["calls"] + [{**run["calls"][0], "tool": "plan_session",
+                                                                "seconds": 12.0}]}, samples)
+    assert report.judge_level(plan, "browse", 7 * g)["pass"]  # plan_session is judged on its own budget
     full = [{**s, "working_set": 6.5 * g} for s in samples]
     assert "of 7.00 GiB" in report.judge_level(report.level_stats(run, full), "browse", 7 * g)["why"][0]
     blind = report.level_stats(run, [])

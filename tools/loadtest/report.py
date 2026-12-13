@@ -51,8 +51,12 @@ def pct(xs: list[float], p: float) -> float:
 #   no call reaches the server's own 55 s wait on a rebuild; the ingest
 #   acknowledges within INGEST_WAIT_S (10 s); an upload shows within 180 s
 #   (the save trace's concurrent publish was 59 s at most on 5 accounts).
+# - plan_session computes and stores a new plan (it rebuilds the person's
+#   answers): 10-17 s at one account in the hosted-runner smoke, so it has
+#   its own class (PLAN_TOOLS) inside browse and uploads, judged on its own.
 BUDGETS = {
     "browse": {"p95": 2.0, "p99": 5.0, "max": 30.0},
+    "plan": {"p95": 20.0, "max": 45.0},
     "analytics": {"p95": 30.0, "max": 90.0},
     "uploads": {"p95": 5.0, "p99": 15.0, "max": 55.0, "ack_p95": 10.0, "fresh_max": 180.0},
 }
@@ -60,6 +64,7 @@ BUDGETS = {
 # (1.05 GiB of production's 7 GiB): one more cold workspace on the long
 # history (~1.2 GiB parent RSS, README) must not be an OOM kill.
 HEADROOM = 0.15
+PLAN_TOOLS = ("plan_session",)
 
 
 def failed(c: dict) -> bool:
@@ -129,7 +134,13 @@ def level_stats(run: dict, samples: list[dict]) -> dict:
             xs = [c["seconds"] for c in sel]
             by_hist[name] = {"n": len(sel), "p95": pct(xs, 95), "max": max(xs), "failed": sum(map(failed, sel))}
     cold = [c["seconds"] for c in calls if c.get("cold")]
+    classes = {}
+    for name, sel in (("plan", [c["seconds"] for c in calls if c["tool"] in PLAN_TOOLS]),
+                      ("read", [c["seconds"] for c in calls if c["tool"] not in PLAN_TOOLS])):
+        if sel:
+            classes[name] = {"n": len(sel), "p95": pct(sel, 95), "p99": pct(sel, 99), "max": max(sel)}
     return {
+        "classes": classes,
         "workload": run.get("workload"), "accounts": len(run.get("accounts") or ()), "think": run.get("think", 0),
         "inflight_max": run.get("inflight_max"), "inflight_avg": run.get("inflight_avg"),
         "correct_per_second": len(ok) / span, "p99": pct(secs, 99),
@@ -170,9 +181,15 @@ def judge_level(lv: dict, workload: str, limit: int) -> dict:
     b, why = BUDGETS.get(workload, BUDGETS["browse"]), []
     if lv["failed"]:
         why.append(f"{lv['failed']} failed calls " + str({k: n for k, n in lv["outcomes"].items() if k != "ok"}))
-    for k in ("p95", "p99", "max"):
-        if k in b and lv[k] > b[k]:
-            why.append(f"{k} {lv[k]:.2f} s > {b[k]:.0f} s")
+    # browse and uploads: the reads against the workload's budget, plan_session against "plan".
+    split = workload in ("browse", "uploads") and lv.get("classes")
+    checks = [("", lv, b)] if not split else [
+        (f"{name} ", lv["classes"][name], BUDGETS["plan"] if name == "plan" else b)
+        for name in ("read", "plan") if name in lv["classes"]]
+    for tag, st, bud in checks:
+        for k in ("p95", "p99", "max"):
+            if k in bud and st[k] > bud[k]:
+                why.append(f"{tag}{k} {st[k]:.2f} s > {bud[k]:.0f} s")
     if "ack_p95" in b and lv["ack_p95"] is not None and lv["ack_p95"] > b["ack_p95"]:
         why.append(f"ingest ack p95 {lv['ack_p95']:.1f} s > {b['ack_p95']:.0f} s")
     if "fresh_max" in b:

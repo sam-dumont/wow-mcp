@@ -56,9 +56,10 @@ Set before the staging run (#825) in `report.BUDGETS`, not moved after it:
 
 | Workload | p95 | p99 | max | other |
 |---|---|---|---|---|
-| browse | 2 s | 5 s | 30 s | |
+| browse (reads) | 2 s | 5 s | 30 s | |
+| plan_session, in browse and uploads | 20 s | | 45 s | a compute call: 10-17 s at one account in the smoke |
 | analytics | 30 s | | 90 s | a cold call included |
-| uploads (readers) | 5 s | 15 s | 55 s | ingest ack p95 10 s; every upload shows in 180 s |
+| uploads (reads) | 5 s | 15 s | 55 s | ingest ack p95 10 s; every upload shows in 180 s |
 
 A level passes with no failed call, every budget of its workload held, the
 cgroup working set under 85% of the limit (1.05 GiB free of 7 GiB), no
