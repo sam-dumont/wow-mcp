@@ -60,7 +60,7 @@ spec:
                     "--map", "http://127.0.0.1:9000=http://wow-loadtest-ui:9000",
                     "--sampler", "http://wow-loadtest-ui:9465",
                     "--accounts", "__ACCOUNTS__", "--levels", "__LEVELS__", "--duration", "__DURATION__",
-                    "--workloads", "__WORKLOADS__", "--repeats", "__REPEATS__", "--large", "__LARGE__",
+                    "--workloads", "__WORKLOADS__", "--repeats", "__REPEATS__", "--large", "__LARGE__", "--exclude", "__EXCLUDE__",
                     "--ui", "http://wow-loadtest-ui:8080", "--ui-host", "127.0.0.1:8080",
                     "--proxy-secret-file", "/run/loadtest/proxy", "--hold", "1200", "--alts", "0",
                     "--end-day", "__END_DAY__", "--limit-gib", "7", "--out", "/tmp/out", "--print-report"]

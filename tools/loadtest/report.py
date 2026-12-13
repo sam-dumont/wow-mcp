@@ -325,7 +325,9 @@ def render(meta: dict, runs: list[dict], samples: list[dict]) -> str:
         f"{', '.join(map(str, meta['levels']))} accounts active at once, one call in flight each, think "
         f"{meta.get('think', 0):g} s; {meta['duration']:.0f} s a level, {meta.get('repeats', 1)} run(s) each; call "
         f"timeout {meta.get('timeout', 180):.0f} s; memory limit {gib(limit)} GiB; long history on accounts "
-        f"{meta.get('large') or 'none'}; staggered upload every {meta.get('upload_every', 0):g} s.",
+        f"{meta.get('large') or 'none'}"
+        + (f", kept out of the levels: {meta['excluded']}" if meta.get("excluded") else "")
+        + f"; staggered upload every {meta.get('upload_every', 0):g} s.",
         "",
         "Mixes: " + "; ".join(f"{w}: " + ", ".join(f"{t} {n}" for t, n in m.items())
                               for w, m in (meta.get("mixes") or {"browse": meta["mix"]}).items()) + ".",
