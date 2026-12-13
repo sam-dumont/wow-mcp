@@ -657,8 +657,8 @@ in the run job's cache (`KB_ANSWER_CACHE`), keyed by the hash of everything
 the call sends, and a later run asking the same gets the kept answer for $0.
 A daily cap across runs and passes (`KB_REFRESH_DAILY_MAX_USD`, $6, the
 day's spend in the same cache) stops any call that could cross it and names
-the pages left unread. The cost audit of 13 Dec 2026: $98.50 in a month, 56
-of 74 runs red, one staff post read four times on 12 Dec because each run's
+the pages left unread. The cost audit of 13 Dec 2026: 56
+of 74 runs red in a month, one staff post read four times on 12 Dec because each run's
 PR failed after its pass.
 
 Before a pass's records are folded (`refresh-<date>.json` in review and
@@ -867,8 +867,7 @@ issue, and that issue alone reached nobody (a Polestar release, 2026-11-22).
 A refused Polestar bump puts the tree and the Polestar checkout back at the
 known tag, so the other kinds in the PR are gated against what main has. The owner's
 scheduler waits for each run it starts and fails when the run does, which
-raises the lab's usual alert (two red runs in a row: `CronJobNotSucceeding`
-on Slack and the phone). A PR left open by a red run is picked up by the
+raises the owner's usual alert (two red runs in a row). A PR left open by a red run is picked up by the
 next run's `reconcile`, whatever its mode: rebased when BEHIND, merged
 when green, and replaced by the next run of its mode when refused, red or
 conflicting.

@@ -8,7 +8,7 @@ recipe with a clock the test sets, and the test reads the canvas back at
 points of the model projected to the screen (debug.project), so every check
 is "this colour at this point of the model", not a screenshot diff.
 
-Heavy: run through ~/.local/bin/wow-heavy, one browser suite at a time.
+Heavy: run on a machine with headroom, one browser suite at a time.
 """
 
 import base64

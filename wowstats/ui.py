@@ -1868,7 +1868,7 @@ def make_handler(root: App, tenancy=None):
                     # answers up, marked stale, so each is a field to alert
                     # on, not a reason to restart the pod.
                     # The open analysis workspaces and the upload gate: counts for
-                    # the lab's monitoring, no names.
+                    # the deployment's monitoring, no names.
                     from wowstats.analysis import copies, drive, pages
 
                     try:

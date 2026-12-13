@@ -49,7 +49,7 @@ checks each attack is refused. Setup recipes: [deploy.md](deploy.md),
 | Info 6 "scoped" LogsQL | the docstring now says what it is: a filter, not a boundary. The tenant header is the boundary |
 | Info 7 no release attestation | done: provenance, SBOMs, and attestations plus cosign in a public repository |
 | Info 9 other players' names reach the AI provider | said on the privacy page |
-| Info 10 docs drift and lab names in comments | `WOW_OWNER_SLUG` documented as empty by default; the lab's store name, its identity provider and the owner's phone are out of the comments (and the compose file's "prints the link" comment) |
+| Info 10 docs drift and deployment names in comments | `WOW_OWNER_SLUG` documented as empty by default; the deployment's store name, its identity provider and the owner's phone are out of the comments (and the compose file's "prints the link" comment) |
 | Info 11 the owner's first zogzog key wasn't length-checked | refused unless it is 256 bits, as the publisher does |
 | Info 12 friends trust the operator with code execution | said on the privacy page |
 

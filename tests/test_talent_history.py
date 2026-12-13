@@ -590,7 +590,7 @@ def test_an_addons_newest_build_yields_to_a_later_battlenet_read():
 
 
 def lagging(bnet_readings, extra=()):
-    """The lab's case of 2026-11-30, with placeholder names and days:
+    """A production case of 2026-11-30, with placeholder names and days:
     ForeverDB captured 2/0/31 on the 8th and the 9th (10:39:35), then
     4/0/31 on the 10th at 11:51:14 (two points in Discipline). The Recorder
     went on recording after that capture (a weapon skill-up, nothing about
@@ -670,7 +670,7 @@ def dings(*levels):
 
 
 def test_fights_between_two_captures_are_placed_by_the_level_they_were_fought_at(cat):
-    """The lab's shape: 33 points on the 9th, 35 on the 10th, and most of the
+    """A production shape: 33 points on the 9th, 35 on the 10th, and most of the
     fights between the two captures. Another stored source has the build
     there: the level at the fight, since a level gives its talent points
     (42: 33, 43: 34, 44: 35). At 42 the fight has the old build (it cannot

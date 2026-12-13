@@ -346,7 +346,7 @@ def test_a_page_the_cost_cap_left_unread_never_holds_back_the_page_read_before_i
 
 
 # ---------------------------------------------------------------- never pay twice (cost audit, 13 Dec 2026)
-# $98.50 over a month, 56 of 74 runs red: forum-2447823 was read four times on 12 Dec at about $1.10 each, every
+# 56 of 74 runs red over a month: forum-2447823 was read four times on 12 Dec at about $1.10 each, every
 # run's PR failing after its model pass and the next run asking the same question again.
 
 HUNTER = {"statements": [{"topic": "pets", "text": "Hunter pets lose happiness at the normal rate again.",

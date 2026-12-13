@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run only the tests a change can break (`make test-changed`).
 
-A full run was 20-40 minutes on the owner's Mac, mostly the browser suites
+A full run was 20-40 minutes locally, mostly the browser suites
 (2026-11-20). This diffs against the merge-base with origin/main (committed,
 staged, unstaged and untracked files) and maps each path to test files with
 the RULES table below. A path no rule knows, or one that can change every

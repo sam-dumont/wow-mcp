@@ -6,7 +6,7 @@ of the model projected to the screen.
 
 Colours are checked by family, not value: the viewer lights the model
 (front, top and right, with a specular term), so a violet robe stays violet
-but not one RGB. Heavy: run through ~/.local/bin/wow-heavy."""
+but not one RGB. Heavy: run on a machine with headroom."""
 
 from __future__ import annotations
 

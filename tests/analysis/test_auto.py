@@ -847,7 +847,7 @@ T0 = 1_790_000_000.0  # 2026-09: long before any refresh in these tests
 
 
 def test_a_never_refreshed_alt_with_10_minutes_played_isnt_due(lab):
-    """The lab's first server run (2026-11-21) analysed every character
+    """The first production server run (2026-11-21) analysed every character
     with no refresh on record, an alt logged into once to reserve a name
     included. A character with none counts all its play on record."""
     e, ctx = played(lab, "a", {ALT: [(T0, 10 * 60)]})
