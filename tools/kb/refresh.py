@@ -43,8 +43,8 @@ the workflow's OIDC token (the ANTHROPIC_* variables), no API key.
 A run never pays twice for the same question. Every answer is kept under
 KB_ANSWER_CACHE (a directory the workflow carries from run to run), keyed by
 the hash of everything the call sends; the same call later is answered from
-there, no model, no cost. On 12 Dec 2026 forum-2447823 was read four times at
-about $1.10 each because the PR of each run failed after its pass and the
+there, no model, no cost. On 12 Dec 2026 forum-2447823 was read four times
+because the PR of each run failed after its pass and the
 next run asked the same question again. A daily cap across runs and passes,
 KB_REFRESH_DAILY_MAX_USD, is checked before each call against the day's spend
 (KB_ANSWER_CACHE/spend.json, by UTC day) plus that call's worst case.
@@ -79,7 +79,10 @@ ROOT = Path(__file__).resolve().parents[2]
 MODEL = "claude-opus-5-5"
 # $ per million tokens: input, output, cache read; a cache write is 1.25x
 # input for 5 minutes, 2x for an hour.
-PRICES = {"claude-opus-5-5": (4.0, 20.0, 0.20)}
+PRICES = {"claude-opus-5-5": (4.0, 20.0, 0.20),
+          # OpenAI's standard tier (developers.openai.com/api/docs/pricing, 13 Dec 2026): the fallback's
+          # (tools/kb/provider.py). It writes no cache: cached input is read only.
+          "gpt-6.2-sol": (2.0, 10.0, 0.10)}
 MAX_PAGE = 60_000  # characters of one piece of a page handed to the model
 MAX_TOKENS = 16_000  # output tokens of one call
 # Lines that need an answer in one call: a statement with its mechanics, balance and fact fields is about
@@ -210,10 +213,13 @@ class Meter:
         self.calls: list[dict] = []  # one row per call, for the job summary
         self.cached = False  # a cached prefix was written this run: later calls read it
         self.reused = 0  # calls answered from an earlier run (KB_ANSWER_CACHE)
+        self.free = False  # answered on a subscription (tools/kb/provider.py claude-cli): no API money
 
     def estimate(self, content: str, prefix: str = "", cache: bool = False) -> float:
         """One call's worst case: its input, its prefix (an hour's cache write the first time, a cache read
         after, plain input uncached) and MAX_TOKENS of output."""
+        if self.free:
+            return 0.0
         i, o, cr = PRICES[self.model]
         pre = len(prefix) / CHARS_PER_TOKEN
         rate = (cr if self.cached else 2 * i) if cache else i
@@ -240,8 +246,8 @@ class Meter:
                              f"${need:.2f} and cross KB_REFRESH_DAILY_MAX_USD ${daily:.2f}; no more model calls "
                              "today")
 
-    def add(self, usage, what: str = "") -> float:
-        i, o, cr = PRICES[self.model]
+    def add(self, usage, what: str = "", model: str | None = None, provider: str = "anthropic") -> float:
+        i, o, cr = PRICES[model if model in PRICES else self.model]
 
         def get(obj, k):
             v = obj.get(k) if isinstance(obj, dict) else getattr(obj, k, 0)
@@ -252,13 +258,13 @@ class Meter:
         hour = min(get(split, "ephemeral_1h_input_tokens"), written) if split else 0
         row = {"what": what, "input": get(usage, "input_tokens"), "cache_write": written,
                "cache_read": get(usage, "cache_read_input_tokens"), "output": get(usage, "output_tokens")}
-        cost = (row["input"] * i + row["output"] * o + row["cache_read"] * cr
-                + hour * i * 2 + (written - hour) * i * 1.25) / 1e6
+        cost = 0.0 if self.free else (row["input"] * i + row["output"] * o + row["cache_read"] * cr
+                                      + hour * i * 2 + (written - hour) * i * 1.25) / 1e6
         self.spent += cost
         self.last = cost
         add_spent_today(cost)
         self.cached = self.cached or bool(written or row["cache_read"])
-        self.calls.append(row | {"usd": round(cost, 4)})
+        self.calls.append(row | {"usd": round(cost, 4), "provider": provider})
         print(f"model call {what[:80]}: input {row['input']}, cache_creation_input_tokens {written}, "
               f"cache_read_input_tokens {row['cache_read']}, output {row['output']}, ${cost:.4f}", file=sys.stderr)
         return cost
@@ -267,13 +273,21 @@ class Meter:
         """The calls as a table, for $GITHUB_STEP_SUMMARY: what each read and
         what the cache saved."""
         reused = f" {self.reused} more answered from an earlier run, $0." if self.reused else ""
+        if self.free:
+            title += " (claude -p on a subscription: no API money)"
         if not self.calls:
             return f"### {title}\n\nNo model call.{reused}\n"
         rows = "\n".join(f"| {c['what'][:70].replace('|', '/')} | {c['input']:,} | {c['cache_write']:,} | "
-                         f"{c['cache_read']:,} | {c['output']:,} | ${c['usd']:.4f} |" for c in self.calls)
+                         f"{c['cache_read']:,} | {c['output']:,} | ${c['usd']:.4f} | {c.get('provider', 'anthropic')} |"
+                         for c in self.calls)
+        by: dict[str, list] = {}
+        for c in self.calls:
+            n, usd = by.get(c.get("provider", "anthropic"), (0, 0.0))
+            by[c.get("provider", "anthropic")] = (n + 1, usd + c["usd"])
+        who = "; ".join(f"{p}: {n} calls, ${usd:.2f}" for p, (n, usd) in by.items())
         return (f"### {title}\n\n| Call | Input | cache_creation_input_tokens | cache_read_input_tokens | Output "
-                f"| Cost |\n|---|---:|---:|---:|---:|---:|\n{rows}\n\n{len(self.calls)} calls, "
-                f"${self.spent:.2f}.{reused}\n")
+                f"| Cost | By |\n|---|---:|---:|---:|---:|---:|---|\n{rows}\n\n{len(self.calls)} calls, "
+                f"${self.spent:.2f} ({who}).{reused}\n")
 
 
 def answer_dir() -> Path | None:
@@ -354,11 +368,11 @@ def keep_answer(key: str, r) -> None:
 
 
 def step_summary(meter: Meter, title: str) -> None:
-    """The meter's table in the job summary, when there is one."""
-    path = os.environ.get("GITHUB_STEP_SUMMARY")
-    if path:
-        with open(path, "a", encoding="utf-8") as f:
-            f.write(meter.markdown(title) + "\n")
+    """The meter's table in the job summary and in the PR body (KB_PASSES_MD), when there are."""
+    for path in (os.environ.get("GITHUB_STEP_SUMMARY"), os.environ.get("KB_PASSES_MD")):
+        if path:
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(meter.markdown(title) + "\n")
 
 
 def official_statements() -> list[dict]:
@@ -515,6 +529,7 @@ def call(client, meter: Meter, system: str, schema: dict, content: str, what: st
     answer to it (conform): the meta pass's schema is past what the API compiles ("The compiled grammar is
     too large", 8 Dec 2026), and tools/kb/schema_check.py checks the constrained ones at the start of a run.
     `cut`: an answer stopped at max_tokens raises Cut (the caller asks again in smaller pieces)."""
+    meter.free = meter.free or bool(getattr(client, "subscription", False))
     key = answer_key(meter.model, system, schema, prefix, content, constrained)
     r = kept_answer(key)
     if r is not None:
@@ -533,7 +548,8 @@ def call(client, meter: Meter, system: str, schema: dict, content: str, what: st
                                                 if constrained else {})},
             messages=[{"role": "user",
                        "content": [*blocks, {"type": "text", "text": content}] if blocks else content}])
-        meter.add(r.usage, what)
+        meter.add(r.usage, what, model=getattr(r, "model", None),
+                  provider=getattr(client, "provider", "anthropic"))
         keep_answer(key, r)
     if cut and r.stop_reason == "max_tokens":
         raise Cut(what)
@@ -1045,9 +1061,9 @@ def main(argv: list[str] | None = None) -> int:
         text = result["text"]
         print(SYSTEM, "\n\n", prompt(p.get("page") or p["url"], text, relevant(official_statements(), text))[:4000])
         return 0
-    import anthropic
+    import provider
 
-    out = run(keys, anthropic.Anthropic(), web.Fetcher(), float(os.environ.get("KB_REFRESH_MAX_USD") or 3))
+    out = run(keys, provider.client(), web.Fetcher(), float(os.environ.get("KB_REFRESH_MAX_USD") or 3))
     step_summary(out["meter"], "Official pages, model pass (tools/kb/refresh.py)")
     doc = out["doc"]
     if a.handoff:

@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import hunt  # noqa: E402
 import lifecycle  # noqa: E402
+import provider  # noqa: E402
 import refresh  # noqa: E402
 
 SCHEMAS = {"refresh": refresh.SCHEMA, "reword": refresh.REWORD_SCHEMA, "hunt": hunt.SCHEMA,
@@ -36,7 +37,16 @@ def check(client, schemas: dict[str, dict] = SCHEMAS, model: str = refresh.MODEL
                                    output_config={"format": {"type": "json_schema", "schema": schema}},
                                    messages=[{"role": "user", "content": "Answer as the schema says."}])
         except anthropic.BadRequestError as e:
+            if provider.is_billing_error(e):
+                # Not the schema: the account. The passes fall back to OpenAI (tools/kb/provider.py).
+                print(f"::notice::Schemas not checked: Anthropic refused for billing ({e.status_code}).")
+                return []
             out.append(f"{name}: {getattr(e, 'message', e)}")
+        except anthropic.APIStatusError as e:
+            if not provider.is_billing_error(e):
+                raise
+            print(f"::notice::Schemas not checked: Anthropic refused for billing ({e.status_code}).")
+            return []
     return out
 
 

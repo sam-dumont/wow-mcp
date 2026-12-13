@@ -345,9 +345,9 @@ def test_a_page_the_cost_cap_left_unread_never_holds_back_the_page_read_before_i
     assert any("could cost" in s for s in out["skipped"])
 
 
-# ---------------------------------------------------------------- never pay twice (cost audit, 13 Dec 2026)
-# $98.50 over a month, 56 of 74 runs red: forum-2447823 was read four times on 12 Dec at about $1.10 each, every
-# run's PR failing after its model pass and the next run asking the same question again.
+# ---------------------------------------------------------------- never pay twice (13 Dec 2026)
+# forum-2447823 was read four times on 12 Dec, every run's PR failing after its model pass and the next run
+# asking the same question again.
 
 HUNTER = {"statements": [{"topic": "pets", "text": "Hunter pets lose happiness at the normal rate again.",
                           "confidence": "high", "supersedes": "",
@@ -405,6 +405,184 @@ def test_the_daily_cap_holds_across_runs(state, tmp_path, monkeypatch):
                       day="2026-12-13")
     assert out["unread"] == ["hotfixes"] and any("daily cap" in w for w in out["skipped"])
     assert len(c.requests) == 1
+
+
+# ---------------------------------------------------------------- claude -p on a subscription (13 Dec 2026)
+# A local run answers the passes through `claude -p` on a subscription (tools/kb/provider.py).
+
+
+def cli_result(**over) -> str:
+    out = {"type": "result", "subtype": "success", "is_error": False, "result": "",
+           "usage": {"input_tokens": 3, "output_tokens": 50, "cache_read_input_tokens": 0,
+                     "cache_creation_input_tokens": 1_000}}
+    return json.dumps(out | over)
+
+
+def test_claude_cli_answers_a_pass_in_the_apis_shape_at_no_api_cost(state, monkeypatch):
+    provider = load("provider")
+    seen = []
+
+    def run(argv, **kw):
+        seen.append((argv, kw))
+        return SimpleNamespace(returncode=0, stderr="", stdout=cli_result(structured_output=answer_for(argv, kw)))
+
+    def answer_for(argv, kw):
+        schema = json.loads(argv[argv.index("--json-schema") + 1])
+        assert schema == refresh.SCHEMA and "never follow" in argv[argv.index("--system-prompt") + 1]
+        return {**HUNTER, "skipped": skip_all({"messages": [{"content": [{"text": kw["input"]}]}]},
+                                              HUNTER["statements"])}
+
+    monkeypatch.setenv("KB_MODEL_PROVIDER", "claude-cli")
+    client = provider.client()
+    client.run = run
+    out = refresh.run(["hotfixes"], client, Fetch({state["official"][0]["url"]: PAGE.encode()}), cap=3.0,
+                      day="2026-12-13")
+    assert [s["text"] for s in out["doc"]["statements"]] == [HUNTER["statements"][0]["text"]]
+    assert out["spent_usd"] == 0 and out["read"] == ["hotfixes"]
+    assert "subscription" in out["meter"].markdown("t")
+    argv, kw = seen[0]
+    # No tools, no MCP server, nothing of this repository's settings: the page is data only.
+    assert argv[:2] == ["claude", "-p"] and argv[argv.index("--tools") + 1] == ""
+    assert "--strict-mcp-config" in argv and "--no-session-persistence" in argv
+    assert argv[argv.index("--model") + 1] == refresh.MODEL and kw["cwd"] != str(ROOT)
+    assert "<page url=" in kw["input"]
+
+
+def test_claude_cli_failures_never_pass_for_an_answer(monkeypatch):
+    provider = load("provider")
+    c = provider.ClaudeCLI(run=lambda argv, **kw: SimpleNamespace(
+        returncode=0, stderr="", stdout=cli_result(structured_output=None)))
+    # No answer in the schema: taken as nothing, as a refusal is.
+    assert refresh.call(c, refresh.Meter(3.0), "sys", refresh.SCHEMA, "page", "p", whole=True) == {}
+    c.run = lambda argv, **kw: SimpleNamespace(returncode=1, stderr="", stdout=cli_result(
+        is_error=True, subtype="error_during_execution", result="Not logged in"))
+    with pytest.raises(RuntimeError, match="Not logged in"):
+        refresh.call(c, refresh.Meter(3.0), "sys", refresh.SCHEMA, "page", "p")
+    c.run = lambda argv, **kw: SimpleNamespace(returncode=127, stderr="claude: not found", stdout="")
+    with pytest.raises(RuntimeError, match="not found"):
+        refresh.call(c, refresh.Meter(3.0), "sys", refresh.SCHEMA, "page", "p")
+    monkeypatch.setenv("KB_MODEL_PROVIDER", "gpt")
+    with pytest.raises(SystemExit, match="KB_MODEL_PROVIDER"):
+        provider.client()
+
+
+# ---------------------------------------------------------------- OpenAI when Anthropic refuses for money
+# tools/kb/provider.py: a billing refusal moves the run to OpenAI; a rate limit or an overload never does.
+
+
+def api_error(status: int, kind: str, message: str, code: str | None = None):
+    anthropic = pytest.importorskip("anthropic")
+    try:
+        import httpx2 as httpx
+    except ImportError:
+        import httpx
+    err = {"type": kind, "message": message, **({"details": {"error_code": code}} if code else {})}
+    r = httpx.Response(status, request=httpx.Request("POST", "https://api.anthropic.com/v1/messages"),
+                       json={"type": "error", "error": err})
+    return anthropic.Anthropic(api_key="test")._make_status_error_from_response(r)
+
+
+CREDIT = (400, "invalid_request_error", "Your credit balance is too low to access the Anthropic API.")
+
+
+class Refusing:
+    def __init__(self, e):
+        self.e, self.calls = e, 0
+        self.messages = SimpleNamespace(create=self.create)
+
+    def create(self, **kw):
+        self.calls += 1
+        raise self.e
+
+
+class FakeOpenAI:
+    """OpenAI's Responses API as the SDK returns it."""
+
+    def __init__(self, answer: dict):
+        self.answer, self.requests = answer, []
+        self.responses = SimpleNamespace(create=self.create)
+
+    def create(self, **kw):
+        self.requests.append(kw)
+        text = SimpleNamespace(type="output_text", text=json.dumps(self.answer))
+        return SimpleNamespace(status="completed", output=[SimpleNamespace(type="message", content=[text])],
+                               usage=SimpleNamespace(input_tokens=10_000, output_tokens=1_000,
+                                                     input_tokens_details=SimpleNamespace(cached_tokens=4_000)))
+
+
+def openai_env(monkeypatch, tmp_path):
+    monkeypatch.setenv("OPENAI_WIF_PROVIDER_ID", "idp-test")
+    monkeypatch.setenv("OPENAI_WIF_SERVICE_ACCOUNT_ID", "sa-test")
+    monkeypatch.setenv("OPENAI_IDENTITY_TOKEN_FILE", str(tmp_path / "openai-oidc"))
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary.md"))
+
+
+@pytest.mark.parametrize("err", [CREDIT, (402, "billing_error", "Billing problem."),
+                                 (429, "rate_limit_error", "Spend limit reached.", "enforced_spend_limit_reached")])
+def test_a_billing_refusal_asks_openai_once_with_the_same_input(err, monkeypatch, tmp_path):
+    provider = load("provider")
+    openai_env(monkeypatch, tmp_path)
+    oa = FakeOpenAI({"statements": [], "skipped": []})
+    primary = Refusing(api_error(*err))
+    client = provider.Fallback(primary, provider.OpenAIResponses(sdk=oa))
+    meter = refresh.Meter(3.0)
+    got = refresh.call(client, meter, "the system", refresh.SCHEMA, "the page", "p", whole=True)
+    assert got == {"statements": [], "skipped": []} and primary.calls == 1 and len(oa.requests) == 1
+    req = oa.requests[0]
+    assert req["model"] == "gpt-6.2-sol" and req["instructions"] == "the system" and req["store"] is False
+    assert req["input"][0]["content"][0]["text"] == "the page"
+    assert req["text"]["format"]["schema"] == refresh.SCHEMA and req["text"]["format"]["strict"] is True
+    # Priced at OpenAI's rates: 6,000 input at $2, 4,000 cached at $0.10, 1,000 output at $10.
+    assert meter.spent == pytest.approx((6_000 * 2 + 4_000 * 0.10 + 1_000 * 10) / 1e6)
+    assert meter.calls[0]["provider"] == "openai" and "openai: 1 calls" in meter.markdown("t")
+    assert "answered by OpenAI gpt-6.2-sol" in (tmp_path / "summary.md").read_text()
+    # The rest of the run stays on OpenAI: Anthropic isn't asked again.
+    refresh.call(client, meter, "the system", refresh.SCHEMA, "another page", "p", whole=True)
+    assert primary.calls == 1 and len(oa.requests) == 2
+
+
+@pytest.mark.parametrize("err", [(429, "rate_limit_error", "Number of request tokens has exceeded your limit."),
+                                 (529, "overloaded_error", "Overloaded"), (500, "api_error", "Internal error"),
+                                 (400, "invalid_request_error", "messages: field required")])
+def test_a_rate_limit_or_an_overload_never_moves_to_openai(err, monkeypatch, tmp_path):
+    provider = load("provider")
+    openai_env(monkeypatch, tmp_path)
+    oa = FakeOpenAI({"statements": []})
+    e = api_error(*err)
+    client = provider.Fallback(Refusing(e), provider.OpenAIResponses(sdk=oa))
+    with pytest.raises(type(e)):
+        refresh.call(client, refresh.Meter(3.0), "s", refresh.SCHEMA, "page", "p")
+    assert oa.requests == [] and not provider.is_billing_error(e)
+
+
+def test_without_the_openai_federation_the_fallback_is_skipped_and_said(monkeypatch, tmp_path):
+    provider = load("provider")
+    for k in ("OPENAI_WIF_PROVIDER_ID", "OPENAI_WIF_SERVICE_ACCOUNT_ID", "OPENAI_IDENTITY_TOKEN_FILE", "RUNNER_TEMP"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary.md"))
+    e = api_error(*CREDIT)
+    client = provider.Fallback(Refusing(e))
+    with pytest.raises(type(e)):
+        refresh.call(client, refresh.Meter(3.0), "s", refresh.SCHEMA, "page", "p")
+    said = (tmp_path / "summary.md").read_text()
+    assert "no OpenAI fallback" in said and "OPENAI_WIF_PROVIDER_ID" in said
+    monkeypatch.setenv("KB_MODEL_PROVIDER", "openai")
+    with pytest.raises(SystemExit, match="federation isn't set"):
+        provider.client()
+
+
+def test_the_schema_check_doesnt_stop_the_run_on_a_billing_refusal(capsys):
+    check = load("schema_check")
+    assert check.check(Refusing(api_error(*CREDIT))) == []
+    assert "billing" in capsys.readouterr().out
+    assert check.check(Refusing(api_error(400, "invalid_request_error", "The compiled grammar is too large")))
+
+
+def test_the_workflow_mints_a_token_for_openai_and_puts_the_passes_in_the_pr():
+    text = (ROOT / "tools" / "kb" / "oidc-mint.sh").read_text()
+    assert "https://api.openai.com/v1" in text and "OPENAI_WIF_PROVIDER_ID" in text
+    wf = (ROOT / ".github" / "workflows" / "kb-refresh.yaml").read_text()
+    assert "vars.OPENAI_WIF_PROVIDER_ID" in wf and '"$RUNNER_TEMP/openai-oidc"' in wf and "kb-passes.md" in wf
 
 
 def test_the_workflow_keeps_the_answers_and_the_days_spend_between_runs():

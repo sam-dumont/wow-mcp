@@ -13,16 +13,24 @@ set -o pipefail
 # the failed curl fed jq nothing, an empty token file was written and the
 # community step died with "Identity token file is empty". Retry, and fail here
 # if no token came back.
-token=""
-for attempt in 1 2 3 4 5; do
-  token=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-    "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" | jq -r '.value // empty') || token=""
-  [ -n "$token" ] && break
-  echo "oidc-mint: attempt $attempt got no token" >&2
-  sleep $((attempt * 5))
-done
-[ -n "$token" ] || { echo "oidc-mint: no ID token after 5 attempts" >&2; exit 1; }
-echo "::add-mask::$token"
-umask 077
-printf '%s' "$token" > "$RUNNER_TEMP/anthropic-oidc.new"
-mv "$RUNNER_TEMP/anthropic-oidc.new" "$RUNNER_TEMP/anthropic-oidc"
+# One token per audience: Anthropic's always, OpenAI's when its federation is
+# set (OPENAI_WIF_PROVIDER_ID; the fallback in tools/kb/provider.py).
+mint() {
+  local audience=$1 out=$2 token="" attempt
+  for attempt in 1 2 3 4 5; do
+    token=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+      "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$audience" | jq -r '.value // empty') || token=""
+    [ -n "$token" ] && break
+    echo "oidc-mint: attempt $attempt got no token for $audience" >&2
+    sleep $((attempt * 5))
+  done
+  [ -n "$token" ] || { echo "oidc-mint: no ID token for $audience after 5 attempts" >&2; return 1; }
+  echo "::add-mask::$token"
+  umask 077
+  printf '%s' "$token" > "$out.new"
+  mv "$out.new" "$out"
+}
+mint https://api.anthropic.com "$RUNNER_TEMP/anthropic-oidc"
+if [ -n "${OPENAI_WIF_PROVIDER_ID:-}" ]; then
+  mint https://api.openai.com/v1 "${OPENAI_IDENTITY_TOKEN_FILE:-$RUNNER_TEMP/openai-oidc}"
+fi
