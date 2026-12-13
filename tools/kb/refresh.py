@@ -43,8 +43,8 @@ the workflow's OIDC token (the ANTHROPIC_* variables), no API key.
 A run never pays twice for the same question. Every answer is kept under
 KB_ANSWER_CACHE (a directory the workflow carries from run to run), keyed by
 the hash of everything the call sends; the same call later is answered from
-there, no model, no cost. On 12 Dec 2026 forum-2447823 was read four times at
-about $1.10 each because the PR of each run failed after its pass and the
+there, no model, no cost. On 12 Dec 2026 forum-2447823 was read four times
+because the PR of each run failed after its pass and the
 next run asked the same question again. A daily cap across runs and passes,
 KB_REFRESH_DAILY_MAX_USD, is checked before each call against the day's spend
 (KB_ANSWER_CACHE/spend.json, by UTC day) plus that call's worst case.

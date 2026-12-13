@@ -380,7 +380,7 @@ jobs:
       # The model pass's spend cap per run, in USD (tools/kb/refresh.py).
       KB_REFRESH_MAX_USD: "3"
       # Every model pass's answers, kept from run to run by the hash of what was asked, and the day's spend
-      # across runs (tools/kb/refresh.py; restored and saved below). Cost audit 2026-12-13: $98.50 in a month,
+      # across runs (tools/kb/refresh.py; restored and saved below). On 12 Dec 2026
       # one staff post read four times on 12 Dec because each run's PR failed after its pass.
       KB_ANSWER_CACHE: .cache/kb-answers
       # Every pass of every run of a UTC day together, in USD: past it no model call starts that day.
