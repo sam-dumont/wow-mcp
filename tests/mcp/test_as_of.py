@@ -190,3 +190,30 @@ def test_sort_and_limit_read_as_before(lab):
     assert [(r["_time"], str(r["xp"])) for r in last] == [(fakes.LAST_REC[0]["_time"], str(fakes.LAST_REC[0]["xp"]))]
     assert len(st.logs(f"{rec} | fields _time", limit=3)) == 3
     assert st.logs(f"{rec} | limit 1 | fields _time", _t("2030-01-01T00:00:00Z"), limit=1) == []
+
+
+# ---------------------------------------------------------------- a stored answer kept across an upload
+
+
+def stored(ctx, name: str, bare: dict) -> dict:
+    """A bare answer served as the build's set serves it (ui.App.read_mcp): its footnotes worked out now."""
+    notes = {what: tools.footer(ctx, what, c) for what, c in (bare.get(tools.FOOTERS) or {}).items()}
+    return tools.splice(name, bare, notes)
+
+
+@pytest.mark.parametrize("name", ["inventory", "players", "route_reference"])
+def test_an_answer_kept_across_an_upload_says_the_data_a_new_one_would(lab, name):
+    """An upload the answer didn't read keeps its stored body (prebuilt: its inputs didn't move), but
+    the snapshot moved: a rebuild that kept it said the last snapshot's as_of, a build from nothing the
+    new one (the parity check of tools/loadtest/rebuild_perf.py, after #854)."""
+    ctx, raw, *_ = lab
+    kept = tools.call(ctx, name, {"char": CHAR}, bare=True)
+    assert stored(ctx, name, kept) == call(ctx, name, {})
+    later = "2026-11-17T22:10:07Z"
+    raw.append({"_time": later, "feed": "wow-recorder", "char": CHAR, "kind": "pos", "zone": "The Barrens",
+                "x": 51.2, "y": 30.1, "_msg": "pos", "source_id": "rec:1:3:2"})
+    eventcache.shared(ctx.store.events).expire()
+    assert tools.call(ctx, name, {"char": CHAR}, bare=True) == kept  # what the build keeps
+    fresh = call(ctx, name, {})
+    assert fresh["as_of"] == later
+    assert stored(ctx, name, kept) == fresh

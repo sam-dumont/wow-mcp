@@ -3008,6 +3008,8 @@ def stored_prefix(ctx: Ctx) -> str:
 
 # Where an answer worked out without its account footnotes (call, bare=True) takes them (splice).
 FOOTERS = "\x00footers"
+# Where a bare answer's as_of goes (splice): its place in the answer call gives.
+AS_OF = "\x00as_of"
 
 
 def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TOOLS, bare: bool = False) -> dict:
@@ -3066,8 +3068,17 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     # plan or analysis run was built from (check_plan, play_analysis,
     # whats_new), which read no events now.
     at = eventcache.as_of(seen, out.get("char") if isinstance(out, dict) else None)
+    read_of = None
     if at and isinstance(out, dict) and "as_of" not in out:
-        out = {"as_of": at, **out}
+        if bare:
+            # Stored, it is a footnote of its own (footer): the snapshot moves with every event of the
+            # character, the answer only with what it read. Kept in the answer, a rebuild that kept the
+            # answer kept the last snapshot's time too, which a build from nothing doesn't say.
+            c = eventcache.norm_char(out["char"]) if isinstance(out.get("char"), str) else None
+            read_of = c if c in seen else ",".join(sorted(seen))
+            out = {AS_OF: None, **out}
+        else:
+            out = {"as_of": at, **out}
     # The character's world and state today (wowstats.state): computed once
     # per data change, never cut (docs/design/coaching.md, decision 2). An
     # answer under the cut makes room for it: its own lists are cut first.
@@ -3094,8 +3105,9 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
         note = _size({KB_TEXT_FIELD: KB_TEXT_NOTE}) if name in KB_TEXT_TOOLS else 0
         out = fit(out, KB_CHARS - FOOTNOTE_CHARS - note - (_size({"state": world}) if world else 0)
                   - (_size({"rules_in_force": unnamed}) if unnamed else 0))
-    if bare and isinstance(out, dict) and tool.says_sources:
-        out = {**out, FOOTERS: footer_keys(ctx, tool, args, out)}
+    if bare and isinstance(out, dict) and (tool.says_sources or read_of):
+        keys = footer_keys(ctx, tool, args, out) if tool.says_sources else {}
+        out = {**out, FOOTERS: keys | ({"as_of": read_of} if read_of else {})}
     elif isinstance(out, dict) and tool.says_sources and "missing" not in out:
         gap = missing_for(ctx, tool, args, out)
         if gap is not None:
@@ -3615,9 +3627,21 @@ def footer_keys(ctx: Ctx, tool: Tool, args: dict, out: dict) -> dict:
 
 def footer(ctx: Ctx, what: str, char: str | None):
     """One footnote of a bare answer, as call adds it: `missing` of a
-    character (char) or the account (""), or `coverage` of a character."""
+    character (char) or the account (""), `coverage` of a character, or
+    `as_of`: the newest event of the snapshots of the characters the answer
+    read ("Name-Realm,Other-Realm"), as they stand now."""
     if char is None:
         return None
+    if what == "as_of":
+        from wowstats import eventcache
+
+        ev = getattr(ctx.store, "events", None)
+        if ev is None or not getattr(ev, "use_cache", False):
+            return None
+        with eventcache.reading() as seen:
+            for c in char.split(","):
+                ev.cache.read_mark(c)
+        return eventcache.as_of(seen)
     if what == "coverage":
         return coverage_for(ctx, char)
     return missing_list(ctx, char)
@@ -3625,7 +3649,7 @@ def footer(ctx: Ctx, what: str, char: str | None):
 
 def splice(name: str, out: dict, notes: dict) -> dict:
     """A bare answer (call, bare=True) with its footnotes `notes` ({missing,
-    coverage}: None for none) where call puts them, then cut as call cuts it:
+    coverage, as_of}: None for none) where call puts them, then cut as call cuts it:
     the answer call works out with them."""
     from . import wowhead
 
@@ -3635,7 +3659,10 @@ def splice(name: str, out: dict, notes: dict) -> dict:
     add = strip_invisible(name, wowhead.annotate(add)) if add else add
     got: dict = {}
     for k, v in out.items():
-        if k == FOOTERS:
+        if k == AS_OF:
+            if notes.get("as_of") is not None:
+                got["as_of"] = notes["as_of"]
+        elif k == FOOTERS:
             got.update(add)
         else:
             got[k] = v
