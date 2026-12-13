@@ -55,6 +55,9 @@ spec:
       containers:
         - name: seed
           image: __IMAGE__
+          # The image's own KB file: /work is a checkout, and the fixture generator would otherwise build
+          # the KB from git, which the image doesn't have.
+          env: [{name: KB_DB, value: /app/wowstats/kb/kb.sqlite}]
           command: ["python", "/work/tools/loadtest/seed.py", "seed", "--ui", "http://wow-loadtest-ui:8080",
                     "--host", "127.0.0.1:8080", "--proxy-secret-file", "/run/loadtest/proxy",
                     "--accounts", "__ACCOUNTS__", "--alts", "0", "--large", "__LARGE__", "--histories", "15",

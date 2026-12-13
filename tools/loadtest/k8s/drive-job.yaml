@@ -54,6 +54,9 @@ spec:
       containers:
         - name: drive
           image: __IMAGE__
+          # The image's own KB file: /work is a checkout, and the fixture generator would otherwise build
+          # the KB from git, which the image doesn't have.
+          env: [{name: KB_DB, value: /app/wowstats/kb/kb.sqlite}]
           command: ["python", "/work/tools/loadtest/drive.py",
                     "--mcp-url", "http://127.0.0.1:8090/mcp", "--issuer", "http://127.0.0.1:9000",
                     "--map", "http://127.0.0.1:8090=http://wow-loadtest-ui:8090",
