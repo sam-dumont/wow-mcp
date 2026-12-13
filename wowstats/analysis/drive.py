@@ -328,9 +328,12 @@ def workspace(env: dict, char: str, store=None) -> Workspace:
         with _LOCK:
             return hold(current) if _WS.get(key) is current else None
 
+    from wowstats import calltrace
+
     w = cached()
+    calltrace.count("workspace_hit" if w is not None else "workspace_miss")
     if w is None:
-        with _BUILD_LOCK:
+        with calltrace.held(_BUILD_LOCK, "workspace_build_lock"):
             # Another caller may have finished this same workspace while we waited.
             w = cached()
             if w is None:
@@ -342,7 +345,8 @@ def workspace(env: dict, char: str, store=None) -> Workspace:
                 if lack:
                     sweep(more=lack)
                 t0 = time.monotonic()
-                w = Workspace(env, char, store)
+                with calltrace.stage("workspace_build"):
+                    w = Workspace(env, char, store)
                 with _LOCK:
                     old = _WS.get(key)
                     _WS[key] = hold(w)

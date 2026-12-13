@@ -16,15 +16,20 @@ import argparse
 import base64
 import json
 import os
+import re
 import secrets
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 PY = sys.executable
 UI, MCP, IDP, SAMPLER = 18080, 18090, 19000, 19465
+# --rebuild-during: account 1's last events kept back from the seed and sent
+# a share per pass once the callers settled (a rebuild under their calls).
+HOLD = 600
 
 
 def wait(url: str, timeout: float = 300) -> None:
@@ -78,6 +83,11 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--duration", type=float, default=30)
     ap.add_argument("--cooldown", type=float, default=5)
     ap.add_argument("--limit-gib", type=float, default=7.0)
+    ap.add_argument("--rebuild-during", action="store_true",
+                    help="hold back account 1's last events and send a share of them once each pass "
+                         "settled: the server rebuilds while the callers ask")
+    ap.add_argument("--repeat", type=int, default=1,
+                    help="drive the same server this many times: pass 1 cold, the others warm (OUT/pass-N)")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     out = Path(a.out).resolve()
@@ -97,12 +107,33 @@ def main(argv: list[str]) -> int:
         t = time.monotonic()
         subprocess.run([PY, HERE / "seed.py", "seed", "--ui", f"http://127.0.0.1:{UI}", "--accounts",
                         str(a.accounts), "--alts", str(a.alts), "--roster-offset", str(a.roster_offset),
-                        "--proxy-secret-file", sec / "proxy"], check=True)
+                        "--proxy-secret-file", sec / "proxy", "--hold", str(HOLD if a.rebuild_during else 0)],
+                       check=True)
         print(f"seed: {time.monotonic() - t:.0f} s", flush=True)
-        subprocess.run([PY, HERE / "drive.py", "--mcp-url", env["MCP_PUBLIC_URL"], "--issuer", env["OIDC_ISSUER"],
-                        "--accounts", str(a.accounts), "--levels", a.levels, "--duration", str(a.duration),
-                        "--cooldown", str(a.cooldown), "--limit-gib", str(a.limit_gib),
-                        "--sampler", f"http://127.0.0.1:{SAMPLER}", "--out", out], check=True)
+        passes = [out] if a.repeat <= 1 else [out / f"pass-{i}" for i in range(1, a.repeat + 1)]
+        for k, dest in enumerate(passes):
+            dest.mkdir(exist_ok=True)
+            late = None
+            drive = subprocess.Popen([PY, HERE / "drive.py", "--mcp-url", env["MCP_PUBLIC_URL"], "--issuer",
+                                      env["OIDC_ISSUER"], "--accounts", str(a.accounts), "--levels", a.levels,
+                                      "--duration", str(a.duration), "--cooldown", str(a.cooldown),
+                                      "--limit-gib", str(a.limit_gib), "--sampler", f"http://127.0.0.1:{SAMPLER}",
+                                      "--out", dest], stdout=subprocess.PIPE, text=True)
+            for line in drive.stdout:
+                print(line, end="", flush=True)
+                settled = re.match(r"settle: (\d+)/(\d+) settled", line)
+                if a.rebuild_during and late is None and settled and settled[1] == settled[2]:
+                    # Everyone answered: the sweep starts after the cooldown, the upload lands in it.
+                    late = threading.Thread(target=subprocess.run, args=([
+                        PY, HERE / "seed.py", "seed", "--ui", f"http://127.0.0.1:{UI}", "--accounts", "1",
+                        "--alts", str(a.alts), "--roster-offset", str(a.roster_offset), "--proxy-secret-file",
+                        sec / "proxy", "--hold", str(HOLD), "--part", f"{k}/{len(passes)}"],),
+                        kwargs={"check": True})
+                    late.start()
+            if drive.wait():
+                raise subprocess.CalledProcessError(drive.returncode, "drive.py")
+            if late is not None:
+                late.join()
     finally:
         for p in reversed(procs):
             p.terminate()
@@ -111,6 +142,10 @@ def main(argv: list[str]) -> int:
                 p.wait(timeout=20)
             except subprocess.TimeoutExpired:
                 p.kill()
+    for i, dest in enumerate(passes, 1):
+        head = "cold" if i == 1 else "warm"
+        tail = subprocess.run([PY, HERE / "tail_report.py", dest], capture_output=True, text=True)
+        print(f"## Pass {i} ({head})\n\n{tail.stdout or tail.stderr}", flush=True)
     print(json.dumps({"report": str(out / "report.md")}))
     return 0
 

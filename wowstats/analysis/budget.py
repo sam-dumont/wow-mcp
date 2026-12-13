@@ -6,8 +6,8 @@ limit, split between the process, the characters' analytical copies
 The limit is the cgroup's (`/sys/fs/cgroup/memory.max`, cgroup v1's
 `memory.limit_in_bytes`): the compose kit's `UI_MEM_LIMIT`, a Kubernetes
 pod's limit. Without one (a laptop, `wow-stats ui` outside a container)
-the defaults are the ones the code had before it read a limit: 4 copies,
-6 workspaces, 512 MiB a query.
+the defaults are the ones the code had before it read a limit, 6
+workspaces and 512 MiB a query, with the split's most copies (8).
 
 The split, for a limit L (docs/install.md, "Memory"):
 
@@ -61,10 +61,29 @@ COPY_OVERHEAD = 16 * MiB
 COPIES_MIN, COPIES_MAX = 2, 8
 WORKSPACE_BASE = 120 * MiB  # a query process before its query: the interpreter, DuckDB and the copy
 QUERY_MIN, QUERY_MAX = 128 * MiB, 512 * MiB
-# Without a limit: what the code did before it read one.
-UNLIMITED = {"copies": 4, "copy_limit": COPY_LIMIT_MAX, "threads": 2, "workspaces": 6, "query": QUERY_MAX}
+# Without a limit: what the code did before it read one, except the copies:
+# the split's own most (any limit from 4 GiB up). Four made five people's
+# characters take turns closing each other's copy: a third of plan_session's
+# calls at five callers built one again, its slowest 4.7 to 9.6 s (#823).
+UNLIMITED = {"copies": COPIES_MAX, "copy_limit": COPY_LIMIT_MAX, "threads": 2, "workspaces": 6, "query": QUERY_MAX}
 
-CGROUP_FILES = ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes")
+def own_cgroup(proc: str = "/proc/self/cgroup", fs: str = "/sys/fs/cgroup") -> str:
+    """This process' cgroup v2 folder: the root in a container (its
+    namespace shows "/"), the service's or the slice's outside one (a
+    systemd MemoryMax, a cgroup a benchmark moves the server into: the CI
+    perf job's 2 GiB went unseen and every run took the unlimited split)."""
+    try:
+        for line in Path(proc).read_text().splitlines():
+            hier, _, path = line.partition("::")
+            if hier == "0" and path.startswith("/") and path != "/" and (Path(fs + path) / "memory.max").exists():
+                return fs + path
+    except OSError:
+        pass
+    return fs
+
+
+CGROUP = own_cgroup()
+CGROUP_FILES = (f"{CGROUP}/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes")
 
 
 def cgroup_limit(files=CGROUP_FILES) -> int | None:
@@ -107,7 +126,6 @@ def current() -> dict:
     return split(cgroup_limit())
 
 
-CGROUP = "/sys/fs/cgroup"
 # (limit, usage, stat file, the stat's inactive file line) for cgroup v2,
 # then v1: the working set is usage less inactive file pages, as the
 # kubelet counts it for an eviction or the OOM killer's view.

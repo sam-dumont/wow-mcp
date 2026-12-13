@@ -39,8 +39,10 @@ for i in $(seq 1 "$RUNS"); do
       (cd "$ref" && taskset -c "$CLIENT_CPUS" uv run --frozen python tools/loadtest/save_trace.py run \
         --out "$dir/run" --server-cgroup "$group" --seed "$i" "${ARGS[@]}") > "$dir/stdout.log" 2>&1 || status=$?
     else
+      extra=()
+      [ "$MODULE" = run_local ] && extra=(--out "$dir/run")
       (cd "$ref" && bash -c 'echo $$ | sudo tee "$0/cgroup.procs" > /dev/null; exec "$@"' "$group" \
-        uv run --frozen python -m "tools.loadtest.$MODULE" "${ARGS[@]}") > "$dir/stdout.log" 2>&1 || status=$?
+        uv run --frozen python -m "tools.loadtest.$MODULE" "${ARGS[@]}" "${extra[@]}") > "$dir/stdout.log" 2>&1 || status=$?
     fi
     end=$(date +%s.%N)
     usage=$(sed -n 's/^usage_usec //p' "$group/cpu.stat")

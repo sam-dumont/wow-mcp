@@ -325,12 +325,15 @@ class EventCache:
             self._entries.move_to_end(char)
             while len(self._entries) > self.max_chars:
                 self._entries.popitem(last=False)
-        with e.lock:  # single-flight: the others wait for this read
+        from wowstats import calltrace
+
+        with calltrace.held(e.lock, "event_refresh_lock"):  # single-flight: the others wait for this read
             # Read before the refresh: a write landing during it moves the
             # generation again, and the next read asks once more.
             gen = generation_of(self.store)
             if not (e.at and time.monotonic() - e.at < self.fresh_s and e.gen == gen):
-                self._refresh(char, e)
+                with calltrace.stage("event_refresh"):
+                    self._refresh(char, e)
                 e.at, e.gen = time.monotonic(), gen
             return e.rows, dict(e.short), e.stamp, e.newest, e.index
 
