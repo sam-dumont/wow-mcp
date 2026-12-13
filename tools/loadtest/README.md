@@ -61,6 +61,13 @@ Set before the staging run (#825) in `report.BUDGETS`, not moved after it:
 | analytics | 30 s | | 90 s | a cold call included |
 | uploads (reads) | 5 s | 15 s | 55 s | ingest ack p95 10 s; every upload shows in 180 s |
 
+Before each level the driver waits until the server has used under
+`--quiet-cpu` cores (0.3) for 30 s: the rebuilds after the seed or the last
+level's uploads are done, so every level starts from the same state. The
+first staging run without this wait failed browse at one account while 64
+accounts' answers were still rebuilding (p95 10.8 s, max 44 s); its second
+repeat, on a quiet server, passed (p95 1.8 s).
+
 A level passes with no failed call, every budget of its workload held, the
 cgroup working set under 85% of the limit (1.05 GiB free of 7 GiB), no
 restart and no OOM kill, in every one of its `--repeats` runs. A workload

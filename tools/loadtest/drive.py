@@ -558,6 +558,27 @@ def settle(accts: list[Account], conc: int, timeout: float, pause: float, sample
         sys.exit(f"accounts {wrong} answered with another account's character")
 
 
+def _s(x: float | None) -> str:
+    return "never (timeout)" if x is None else f"{x:.0f} s"
+
+
+def quiet(sampler: Sampler, below: float, hold: float = 30, timeout: float = 1800) -> float | None:
+    """Seconds until the server's CPU stayed under `below` cores for `hold`
+    seconds (rebuilds after a seed or an upload done: every level starts
+    from the same state); None past `timeout` or without CPU readings."""
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < timeout:
+        now = time.time()
+        xs = [x for x in sampler.samples if x.get("t", 0) >= now - hold and "cpu_seconds" in x]
+        if len(xs) >= hold / 2 and xs[0].get("pid") == xs[-1].get("pid") and xs[-1]["t"] > xs[0]["t"]:
+            if (xs[-1]["cpu_seconds"] - xs[0]["cpu_seconds"]) / (xs[-1]["t"] - xs[0]["t"]) < below:
+                return time.monotonic() - t0
+        elif not sampler.url:
+            return None
+        time.sleep(5)
+    return None
+
+
 def drain(accts: list[Account], timeout: float = 600, every: float = 5) -> float | None:
     """After an uploads level: seconds until every upload shows in its
     account's character_summary (the rebuild queue drained), None past
@@ -606,6 +627,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--alts", type=int, default=0)
     ap.add_argument("--roster-offset", type=int, default=0)
     ap.add_argument("--end-day", help="the seed's --end-day (the held lines must be the same)")
+    ap.add_argument("--quiet-cpu", type=float, default=0.3,
+                    help="before each level, wait until the server used under this many cores for 30 s (0: off)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--print-report", action="store_true", help="also print report.md at the end")
     ap.add_argument("--out", required=True)
@@ -656,9 +679,13 @@ def main(argv: list[str]) -> int:
                 else:
                     group = accts[:n]
                 label = f"{wl}:{n}" + (f"#{rep}" if a.repeats > 1 else "")
+                waited = quiet(sampler, a.quiet_cpu) if a.quiet_cpu and a.sampler else None
+                if a.quiet_cpu and a.sampler:
+                    print(f"{label}: server quiet after {_s(waited)}", flush=True)
                 r = run_level(group, wl, a.duration, a.seed + 100 * n + rep, label, a.think,
                               uploads=uploads if wl == "uploads" else None, upload_every=a.upload_every)
                 r["large"] = [int(x) for x in a.large.split(",") if x]
+                r["quiet_wait_s"] = waited
                 if wl == "uploads":
                     r["drain_s"] = drain(group)
                     r["uploads"] = [u for u in uploads.log if u["level"] == label]
