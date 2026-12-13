@@ -1045,7 +1045,11 @@ def gear_sheet(p: Player) -> None:
     items = []
     # Drops and crafts only, besides the quest rewards the script hands in:
     # an item only a quest gives would mark that quest done (wowstats.quests).
-    base = {2: 273457, 3: 4315, 5: 6264, 6: 7000, 9: 3647, 11: 6463, 12: 1156, 13: 273298, 15: 4311}
+    # The chest is his own tailoring, Lesser Wizard's Robe (spell 6690, a
+    # trainer's recipe): live by its client recipe whatever ForeverDB lists.
+    # Greater Adept's Robe (6264) had only ForeverDB's craft list, which
+    # dropped it on 2026-12-13 (KB watch #816).
+    base = {2: 273457, 3: 4315, 5: 5766, 6: 7000, 9: 3647, 11: 6463, 12: 1156, 13: 273298, 15: 4311}
     worn = {**base, **p.worn}
     slot_names = {1: "Head", 2: "Neck", 3: "Shoulder", 4: "Shirt", 5: "Chest", 6: "Waist", 7: "Legs", 8: "Feet",
                   9: "Wrist", 10: "Hands", 11: "Finger", 12: "Finger", 13: "Trinket", 14: "Trinket", 15: "Back",
