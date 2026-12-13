@@ -1082,7 +1082,8 @@ def judge(inp, state, lo, drops, quests, gain, pace_xph, mount, trip, kb_fit=0, 
     if good_gear and worth_quests:
         return ("worth a run", f"{quest_bit}, and {ups}", "high", goals)
     if good_gear:
-        return ("worth a loop for gear", ups, "high", goals)
+        # The hand-ins too slow to be a reason on their own are still paid by the first run: said, never dropped.
+        return ("worth a loop for gear", ups + (f", and {quest_bit}" if handins else ""), "high", goals)
     if worth_quests:
         return ("worth a run for its quests", quest_bit + (", one pays an upgrade" if q_up else ""), "high", goals)
     if good_xp:
