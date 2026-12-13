@@ -177,7 +177,8 @@ class OpenAIResponses:
             reasoning={"effort": (output_config or {}).get("effort") or "high"},
             **({"text": text_cfg} if text_cfg else {}),
             # Reasoning shares this cap with the answer, as thinking does on Anthropic.
-            max_output_tokens=max_tokens, store=False)
+            # OpenAI's floor is 16 (the schema check asks for 1).
+            max_output_tokens=max(max_tokens, 16) if max_tokens else max_tokens, store=False)
         u = r.usage
         cached = getattr(getattr(u, "input_tokens_details", None), "cached_tokens", 0) or 0
         usage = {"input_tokens": (u.input_tokens or 0) - cached, "cache_read_input_tokens": cached,
