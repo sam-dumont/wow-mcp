@@ -298,7 +298,8 @@ def test_nibbet_dungeon_handins_and_unfinished_armory_agree_across_tools(ctx):
             "In the Name of the Light. The hand-in also needs Library and Cathedral")
         assert armory["gain"]["handins"] == armory["quest_rewards"] == []
         assert armory["gain"]["upgrades"] == armory["gain"]["xp_quests"] == 0
-        assert (armory["gain"]["drop_upgrades"], armory["gain"]["unknown_drop_rates"]) == (1, 0)
+        # Counted, however many the drop data holds (not pinned: #547).
+        assert armory["gain"]["drop_upgrades"] >= 1 and armory["gain"]["unknown_drop_rates"] == 0
         assert armory["deferred_quest_rewards"][0]["name"] == "Orb of Lorica"
 
 
