@@ -134,3 +134,17 @@ def test_every_worn_item_comes_from_something_live_in_forever():
         generate.in_forever([arena])
     # The shirt and the tabard are worn for the look: no source asked.
     generate.in_forever([{"feed": "wow-gear", "items": [{"item_id": 5976, "slot": 19}]}])
+
+
+def test_the_demo_stays_live_when_ForeverDB_drops_the_crafts_it_dropped_on_2026_12_13(monkeypatch):
+    """KB watch #816: ForeverDB.net's 2026-12-13 data no longer lists three
+    tailoring crafts (Hillman's Leather Vest, Greater Adept's Robe, White
+    Woolen Dress). The demo wore Greater Adept's Robe with no other source, so
+    the watch refused the data; his chest is now a craft with a learn route
+    of its own (crafting.gear_sources)."""
+    from wowstats import gear
+
+    data = gear.sources_data()
+    dropped = {k: v for k, v in data["items"].items() if k not in ("4244", "6264", "6787")}
+    monkeypatch.setattr(gear, "sources_data", lambda: {**data, "items": dropped})
+    generate.in_forever(generate.build_demo(END))

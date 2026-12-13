@@ -361,7 +361,7 @@ def glow_model() -> bytes:
 # boots, wrists, gloves, shirt, tabard, cloak (body and cape textures); shoulders, staff,
 # mace, rod, wand, helm, shield (models).
 ITEMS: dict[int, tuple[str, tuple]] = {
-    6264: ("robe", ((96, 112, 150), (214, 214, 230))),   # Greater Adept's Robe: slate blue, white trim
+    5766: ("robe", ((96, 112, 150), (214, 214, 230))),   # Lesser Wizard's Robe: slate blue, white trim
     273044: ("robe", ((110, 52, 150), (228, 184, 70))),  # Violet Sorcerer's Robes: violet, gold trim
     270036: ("trousers", ((52, 60, 96), None)),
     7000: ("belt", ((116, 76, 40), (220, 190, 80))),
