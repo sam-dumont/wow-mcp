@@ -251,6 +251,52 @@ def test_live_prep_handoff_requires_the_same_open_store_and_event_snapshot(monke
         abandoned.execute("SELECT 1")
 
 
+def test_a_live_prep_before_the_page_build_is_left_for_it_until_its_time_is_up(monkeypatch):
+    """#822: a live question, then the dashboard on the same snapshot: the
+    dashboard starts from the live reader's first stage, with its own
+    prices; another snapshot, a page build after the time is up and a
+    quiet build never take one."""
+    from wowstats.analysis import budget, prep
+
+    rows = D.rows_for("full", short=True)
+    monkeypatch.setattr(prep, "DISK_HISTORY_ROWS", 1)
+    monkeypatch.setattr(budget, "current", lambda: {"copy_limit": 4096})
+    cache = object()
+    made = []
+    real = prep._first
+    monkeypatch.setattr(prep, "_first", lambda *args: made.append(1) or real(*args))
+
+    def build(stamp, offer=False, prices=None, keep_s=60):
+        return prep.build(rows, D.CHAR, snapshot=(cache, stamp), offer_first=offer, prices=prices, offer_s=keep_s)
+
+    prices = [{"item_id": 10, "item_key": "10", "scan_day": "2026-11-18", "lo": 27}]
+    build(7, offer=True, prices=prices).close()  # no page build under way: left
+    assert len(made) == 1 and len(prep._LEFT) == 1
+    with prep.shared_first(cache):
+        assert not prep._LEFT
+        dashboard = build(7)
+        assert dashboard.execute("SELECT COUNT(*) FROM ah_prices").fetchone() == (0,)
+        assert dashboard.execute("SELECT COUNT(*) FROM records").fetchone()[0] > 0
+        dashboard.close()
+    assert len(made) == 1
+    with prep.shared_first(cache):  # quiet: nothing left, nothing kept after
+        build(7).close()
+    assert len(made) == 2 and not prep._LEFT
+    build(7, offer=True).close()
+    with prep.shared_first(cache):  # another snapshot: worked out, the left one closed with the build
+        build(8).close()
+    assert len(made) == 4 and not prep._LEFT
+    build(7, offer=True, keep_s=0).close()  # a workspace that keeps nothing leaves nothing
+    assert not prep._LEFT
+    build(7, offer=True).close()
+    stage = prep._LEFT[cache][2][0]
+    assert prep.drop_left(prep._LEFT[cache][3]) == 1 and not prep._LEFT
+    import sqlite3
+
+    with pytest.raises(sqlite3.ProgrammingError):
+        stage.execute("SELECT 1")
+
+
 ALT = "Otherone-Madeup"
 
 
