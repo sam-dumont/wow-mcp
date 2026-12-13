@@ -66,11 +66,33 @@ def names(i: int, chars: tuple[str, ...]) -> dict[str, str]:
     return out
 
 
-def account_lines(i: int, alts: int = 1, end_day: str | None = None, offset: int = 0) -> list[bytes]:
+def first_names(i: int, n: int = 9) -> set[str]:
+    """The invented first names account i's characters can have (names):
+    an answer naming any other character is another account's."""
+    return {HEADS[k % len(HEADS)] + TAILS[(k // len(HEADS)) % len(TAILS)] for k in range((i - 1) * n, i * n)}
+
+
+# A long history (#825): the Recorder and fight rows again, each copy 90 days
+# older with its own source_id, as rebuild_perf.seed makes its fixture. The
+# longest roster main (Nibbet, 48,929 events) with 15 histories is 703,150.
+HISTORY_FEEDS = ("wow-fight", "wow-recorder")
+
+
+def _older(t: str, days: int) -> str:
+    from datetime import datetime, timedelta
+
+    out = (datetime.fromisoformat(t.replace("Z", "+00:00")) - timedelta(days=days)).isoformat()
+    return out.replace("+00:00", "Z") if t.endswith("Z") else out
+
+
+def account_lines(i: int, alts: int = 1, end_day: str | None = None, offset: int = 0,
+                  histories: int = 1) -> list[bytes]:
     """Account i's events as NDJSON lines: its main (roster character
     i - 1 + offset, mod 9, by history size, longest first) and `alts` more,
     renamed, plus the rows that belong to no character (setup). offset 4
-    with alts 0 gives five accounts the five shortest histories (a quick run)."""
+    with alts 0 gives five accounts the five shortest histories (a quick run).
+    histories > 1 puts histories - 1 older copies of the Recorder and fight
+    rows first (HISTORY_FEEDS), so the last lines stay the newest."""
     if not 1 <= i <= MAX_ACCOUNTS:
         raise ValueError(f"account {i}: 1..{MAX_ACCOUNTS}")
     rows, chars = roster(end_day)
@@ -86,4 +108,18 @@ def account_lines(i: int, alts: int = 1, end_day: str | None = None, offset: int
             if old in line:
                 line = line.replace(old, new)
         out.append(line.encode())
-    return out
+    if histories <= 1:
+        return out
+    older = []
+    for k in range(histories - 1, 0, -1):
+        for r in rows:
+            c = r.get("char")
+            if not c or c not in pick or r.get("feed") not in HISTORY_FEEDS or not r.get("source_id"):
+                continue
+            line = json.dumps(dict(r, _time=_older(r["_time"], k * 90), source_id=f"{r['source_id']}:history{k}"),
+                              separators=(",", ":"))
+            for old, new in rename.items():
+                if old in line:
+                    line = line.replace(old, new)
+            older.append(line.encode())
+    return older + out

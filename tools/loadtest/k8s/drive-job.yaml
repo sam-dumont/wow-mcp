@@ -12,6 +12,7 @@ spec:
     spec:
       restartPolicy: Never
       automountServiceAccountToken: false
+      nodeSelector: {topology.kubernetes.io/region: dedibox}
       securityContext:
         runAsUser: 10001
         runAsGroup: 10001
@@ -54,10 +55,14 @@ spec:
                     "--map", "http://127.0.0.1:9000=http://wow-loadtest-ui:9000",
                     "--sampler", "http://wow-loadtest-ui:9465",
                     "--accounts", "__ACCOUNTS__", "--levels", "__LEVELS__", "--duration", "__DURATION__",
-                    "--limit-gib", "7", "--out", "/tmp/out", "--print-report"]
+                    "--workloads", "__WORKLOADS__", "--repeats", "__REPEATS__", "--large", "__LARGE__",
+                    "--ui", "http://wow-loadtest-ui:8080", "--ui-host", "127.0.0.1:8080",
+                    "--proxy-secret-file", "/run/loadtest/proxy", "--hold", "1200", "--alts", "0",
+                    "--end-day", "__END_DAY__", "--limit-gib", "7", "--out", "/tmp/out", "--print-report"]
           volumeMounts:
             - {name: work, mountPath: /work}
             - {name: tmp, mountPath: /tmp}
+            - {name: auth, mountPath: /run/loadtest, readOnly: true}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -68,3 +73,5 @@ spec:
       volumes:
         - {name: work, emptyDir: {}}
         - {name: tmp, emptyDir: {}}
+        - name: auth
+          secret: {secretName: wow-loadtest-auth, defaultMode: 0440}

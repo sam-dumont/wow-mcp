@@ -13,6 +13,7 @@ spec:
     spec:
       restartPolicy: Never
       automountServiceAccountToken: false
+      nodeSelector: {topology.kubernetes.io/region: dedibox}
       securityContext:
         runAsUser: 10001
         runAsGroup: 10001
@@ -51,7 +52,8 @@ spec:
           image: __IMAGE__
           command: ["python", "/work/tools/loadtest/seed.py", "seed", "--ui", "http://wow-loadtest-ui:8080",
                     "--host", "127.0.0.1:8080", "--proxy-secret-file", "/run/loadtest/proxy",
-                    "--accounts", "__ACCOUNTS__", "--alts", "1"]
+                    "--accounts", "__ACCOUNTS__", "--alts", "0", "--large", "__LARGE__", "--histories", "15",
+                    "--hold", "1200", "--end-day", "__END_DAY__"]
           volumeMounts:
             - {name: work, mountPath: /work}
             - {name: tmp, mountPath: /tmp}

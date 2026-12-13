@@ -42,6 +42,13 @@ spec:
     spec:
       shareProcessNamespace: true
       automountServiceAccountToken: false
+      # Production's placement; NODE (launch.sh) pins one node with memory headroom.
+      nodeSelector: {topology.kubernetes.io/region: dedibox}
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions: [{key: kubernetes.io/hostname, operator: In, values: [__NODE__]}]
       securityContext:
         runAsUser: 10001
         runAsGroup: 10001
@@ -127,8 +134,11 @@ spec:
             - {name: FRIENDS_VL_URL, value: "http://victorialogs:9428"}
             # Production's tuning.
             - {name: INGEST_CONCURRENCY, value: "4"}
+            - {name: INGEST_WAIT_S, value: "10"}
             - {name: VL_CONCURRENCY, value: "2"}
             - {name: MALLOC_ARENA_MAX, value: "2"}
+            - {name: ANALYSIS_WORKSPACES_MAX, value: "6"}
+            - {name: ANALYSIS_WORKSPACE_IDLE_S, value: "900"}
             - {name: WOW_OWNER_SUB, value: loadtest-owner}
             - {name: WOW_OWNER_SLUG, value: ltowner}
             - {name: WOW_FRIENDS_FILE, value: /run/friends/friends.json}
