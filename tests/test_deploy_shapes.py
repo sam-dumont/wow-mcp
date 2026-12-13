@@ -1,7 +1,7 @@
 """The web server on the ways people self-host it, each with the attack the
 pre-publication review described (M1, M3, M4, L6), and the refusal.
 
-The owner's lab has a network policy on every port and a Traefik that
+The owner's deployment has a network policy on every port and a Traefik that
 strips client identity headers; most self-hosters have neither (owner,
 2026-11-19: "make sure it does fix this also for people who self host
 differently"). So every case here runs the app with no help from outside:

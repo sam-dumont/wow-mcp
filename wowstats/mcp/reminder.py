@@ -4,7 +4,7 @@ pays for: wowstats.analysis.auto, Service.nudge), an answer gets a short
 `notice` for the assistant to relay, with the one action that costs the host
 nothing (the assistant runs the analysis itself).
 
-The cadence copies the notes vault's inbox reminder: per client, the first
+The cadence: per client, the first
 call checks, then the client hears nothing for EVERY_CALLS calls or EVERY_S
 seconds, whichever comes first, before the next check. Never on every call,
 and never on the analysis' own tools (QUIET): a client that calls them is

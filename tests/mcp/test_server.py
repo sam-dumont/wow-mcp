@@ -137,7 +137,7 @@ def test_the_ui_reports_the_endpoint_and_checks_it_at_start():
 
 @pytest.fixture
 def lab_env():
-    """Settings a test adds to the lab's (parametrize it by this name)."""
+    """Settings a test adds to the base ones (parametrize it by this name)."""
     return {}
 
 

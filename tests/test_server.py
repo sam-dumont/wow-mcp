@@ -90,8 +90,8 @@ def test_ingest_forwards_to_victorialogs(run_app, fake_vl):
     assert code == 200 and json.loads(resp) == {"accepted": 2}
     path, ctype, sent = FakeVL.got[0]
     assert path.startswith("/insert/jsonline?")
-    # component=wow as a stream field, as the lab's receiver stores it: the
-    # lab's LOGS_FILTER {component="wow"} reads both paths alike.
+    # component=wow as a stream field, as a receiver stores it: a
+    # LOGS_FILTER {component="wow"} reads both paths alike.
     assert "_stream_fields=component%2Cfeed" in path and "_time_field=_time" in path and "_msg_field=_msg" in path
     assert ctype == "application/stream+json"  # anything else: VictoriaLogs answers 200 and stores nothing
     assert [json.loads(x) for x in sent.splitlines()] == [{**x, "component": "wow"} for x in lines]
