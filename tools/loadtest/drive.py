@@ -616,6 +616,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--limit-gib", type=float, default=7.0,
                     help="the server container's memory limit, when the sampler can't read memory.max")
     ap.add_argument("--timeout", type=float, default=180, help="seconds a call may take before it counts as failed")
+    ap.add_argument("--exclude", default="", help="accounts kept out of every level (e.g. the long history: a "
+                                                 "typical-only sweep); still logged in and settled")
     ap.add_argument("--large", default="", help="accounts seeded with the long history (report's per-history split)")
     # The uploads workload: where to post, and the held-back events (the seed's --hold, --alts, ...).
     ap.add_argument("--ui", help="the ui's base URL (uploads)")
@@ -663,7 +665,11 @@ def main(argv: list[str]) -> int:
     uploads = Uploads(a, maps) if "uploads" in workloads else None
     limit = int(a.limit_gib * 2**30)
     # analytics: account 1 (the long history, when it has it) and accounts no analytics call touched yet.
-    fresh = iter(accts[1:])
+    out_ = {int(x) for x in a.exclude.split(",") if x}
+    pool = [x for x in accts if x.i not in out_]
+    if max(levels) > len(pool):
+        sys.exit(f"level {max(levels)} needs that many accounts; {len(pool)} left after --exclude")
+    fresh = iter(pool[1:])
     sweep = {}
     for wl in workloads:
         sweep[wl] = {"passed": [], "failed": None, "stopped": False}
@@ -671,13 +677,13 @@ def main(argv: list[str]) -> int:
             ok_all = True
             for rep in range(1, a.repeats + 1):
                 if wl == "analytics":
-                    group = [accts[0]]
+                    group = [pool[0]]
                     while len(group) < n and (x := next(fresh, None)) is not None:
                         group.append(x)
                     # Out of untouched accounts: warm ones (each call's `cold` says which).
-                    group += [x for x in accts if x.touched and x not in group][:n - len(group)]
+                    group += [x for x in pool if x.touched and x not in group][:n - len(group)]
                 else:
-                    group = accts[:n]
+                    group = pool[:n]
                 label = f"{wl}:{n}" + (f"#{rep}" if a.repeats > 1 else "")
                 waited = quiet(sampler, a.quiet_cpu) if a.quiet_cpu and a.sampler else None
                 if a.quiet_cpu and a.sampler:
@@ -708,7 +714,8 @@ def main(argv: list[str]) -> int:
             "repeats": a.repeats, "think": a.think, "mixes": {w: WORKLOADS[w] for w in workloads},
             "mix": WORKLOADS["browse"], "limit_bytes": report.limit_of(sampler.samples, limit),
             "mcp_url": a.mcp_url, "sampler": bool(a.sampler), "timeout": a.timeout,
-            "large": [int(x) for x in a.large.split(",") if x], "upload_every": a.upload_every,
+            "large": [int(x) for x in a.large.split(",") if x], "excluded": sorted(out_),
+            "upload_every": a.upload_every,
             "relogins": sum(x.relogins for x in accts), "sweep": sweep}
     (out / "results.json").write_text(json.dumps({"meta": meta, "runs": runs, "samples": sampler.samples}))
     (out / "report.md").write_text(report.render(meta, runs, sampler.samples))
