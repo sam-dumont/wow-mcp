@@ -8,6 +8,10 @@ after a dollar of calls. Token counting doesn't compile the grammar, so it can't
 The meta pass (tools/kb/meta.py) isn't here: its schema goes in its system prompt and code holds the answer
 to it (refresh.call, constrained=False).
 
+It goes through the passes' provider seam (tools/kb/provider.py): on a billing refusal from Anthropic the
+check moves to OpenAI like the passes do, so every run exercises the token exchange of the provider that
+will answer it, and says which one did.
+
     uv run python tools/kb/schema_check.py      # in the run job, with the ANTHROPIC_* federation set up
 """
 from __future__ import annotations
@@ -26,38 +30,44 @@ SCHEMAS = {"refresh": refresh.SCHEMA, "reword": refresh.REWORD_SCHEMA, "hunt": h
            "verify": lifecycle.VERIFY_SCHEMA}
 
 
-def check(client, schemas: dict[str, dict] = SCHEMAS, model: str = refresh.MODEL) -> list[str]:
-    """Why each schema the API refuses was refused, `name: message`; [] when it compiles them all."""
-    import anthropic
+PROMPT = "Answer as the schema says."
 
+
+def check(client, schemas: dict[str, dict] = SCHEMAS, model: str = refresh.MODEL) -> list[str]:
+    """Why each schema the provider refuses was refused, `name: message`; [] when it compiles them all.
+
+    `client` is the passes' own (provider.client()): on a billing refusal from Anthropic it moves to OpenAI
+    as they do, so the check runs on the provider that answers this run's passes."""
     out = []
     for name, schema in schemas.items():
         try:
-            client.messages.create(model=model, max_tokens=1,
+            client.messages.create(model=model, max_tokens=1, system=PROMPT,
                                    output_config={"format": {"type": "json_schema", "schema": schema}},
-                                   messages=[{"role": "user", "content": "Answer as the schema says."}])
-        except anthropic.BadRequestError as e:
+                                   messages=[{"role": "user", "content": PROMPT}])
+        except Exception as e:
             if provider.is_billing_error(e):
-                # Not the schema: the account. The passes fall back to OpenAI (tools/kb/provider.py).
-                print(f"::notice::Schemas not checked: Anthropic refused for billing ({e.status_code}).")
+                # Refused for billing with no fallback to take it (provider.Fallback said why): the passes
+                # will meet the same refusal, and it isn't the schema's.
+                print(f"::notice::Schemas not checked: refused for billing ({e.status_code}).")
                 return []
-            out.append(f"{name}: {getattr(e, 'message', e)}")
-        except anthropic.APIStatusError as e:
-            if not provider.is_billing_error(e):
+            if getattr(e, "status_code", None) != 400:
                 raise
-            print(f"::notice::Schemas not checked: Anthropic refused for billing ({e.status_code}).")
-            return []
+            out.append(f"{name}: {getattr(e, 'message', e)}")
     return out
 
 
-def main() -> int:
-    import anthropic
+def answered_by(client) -> str:
+    return getattr(client, "provider", "anthropic")
 
-    bad = check(anthropic.Anthropic())
+
+def main() -> int:
+    client = provider.client()
+    bad = check(client)
     for b in bad:
         print(f"::error::The API refuses the {b}", file=sys.stderr)
     if not bad:
         print(f"The API compiles the output schemas of {', '.join(SCHEMAS)}.")
+    print(f"Schema check answered by {answered_by(client)}.")
     return 1 if bad else 0
 
 

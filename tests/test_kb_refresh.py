@@ -578,6 +578,19 @@ def test_the_schema_check_doesnt_stop_the_run_on_a_billing_refusal(capsys):
     assert check.check(Refusing(api_error(400, "invalid_request_error", "The compiled grammar is too large")))
 
 
+def test_the_schema_check_moves_to_openai_on_a_billing_refusal_like_the_passes(monkeypatch, tmp_path):
+    provider, check = load("provider"), load("schema_check")
+    openai_env(monkeypatch, tmp_path)
+    oa = FakeOpenAI({})
+    primary = Refusing(api_error(*CREDIT))
+    client = provider.Fallback(primary, provider.OpenAIResponses(sdk=oa))
+    assert check.check(client) == [] and check.answered_by(client) == "openai"
+    # One refusal from Anthropic, then every schema once on OpenAI, strict, at OpenAI's smallest output cap.
+    assert primary.calls == 1 and len(oa.requests) == len(check.SCHEMAS)
+    assert [r["text"]["format"]["schema"] for r in oa.requests] == list(check.SCHEMAS.values())
+    assert all(r["max_output_tokens"] == 16 and r["text"]["format"]["strict"] for r in oa.requests)
+
+
 def test_the_workflow_mints_a_token_for_openai_and_puts_the_passes_in_the_pr():
     text = (ROOT / "tools" / "kb" / "oidc-mint.sh").read_text()
     assert "https://api.openai.com/v1" in text and "OPENAI_WIF_PROVIDER_ID" in text
