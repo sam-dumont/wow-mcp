@@ -5,7 +5,8 @@ on:
   push:
     branches: [main]
   pull_request:
-  # release.yml runs this whole workflow before it builds an image.
+  # release.yml runs this whole workflow before it signs a release, unless a
+  # full run of it already passed on that commit (tools/release/ci_reuse.py).
   workflow_call:
     secrets:
       DOCKERHUB_USERNAME:
@@ -81,6 +82,12 @@ jobs:
             EVENT=no-scope-at-base
           fi
           WOW_SCOPE_ROOT=$GITHUB_WORKSPACE python3 -I "$tools/ci_scope.py" --event "$EVENT" --base "$BASE" --head "$HEAD"
+      # The mark a release reads to reuse this run instead of running ci.yml
+      # again on the same commit (tools/release/ci_reuse.py, FULL_STEP): only
+      # a run that tests everything stands in for the release's own.
+      - name: the whole suite runs
+        if: steps.scope.outputs.full == 'true'
+        run: echo "full run"
 
   # The suite in four parts side by side, whole test files each, split by
   # their measured time (tests/conftest.py --shard, tests/shard_times.json):

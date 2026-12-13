@@ -158,6 +158,7 @@ def test_changes_since_the_last_tag(tmp_path, monkeypatch):
     one by one; the KB documents a changes file names count as the PR's files."""
     (tmp_path / "data/kb-changes").mkdir(parents=True)
     (tmp_path / "data/kb.lock").write_text("{}\n")
+    (tmp_path / "pyproject.toml").write_text('version = "0.7.0"\n')
     _git(tmp_path, "init", "-q", "-b", "main")
     _git(tmp_path, "add", "-A")
     _git(tmp_path, "commit", "-qm", "Release 0.7.0")
@@ -187,6 +188,36 @@ def test_changes_since_the_last_tag(tmp_path, monkeypatch):
     assert [(c.number, c.mode, c.files) for c in got] == [
         (20, "watch", ("data/kb-changes/2026-12-12-watch-1-1.jsonl", "watch.json", "research/levelling.json"))]
     assert kb.note(got) == "Knowledge base refresh (#20 watch): Polestar v0.4.1.1 to v0.4.2; lanes levelling."
+
+
+def test_a_release_tagged_off_main_counts_as_the_last_tag(tmp_path, monkeypatch):
+    """main moved while a release ran: release.yml tags the commit it checked, off main's line (#751). The KB
+    merge that landed meanwhile was not in it: it is the next release's, and the one before it is not again."""
+    rev = lambda: subprocess.run(["git", "rev-parse", "HEAD"], cwd=tmp_path, capture_output=True, text=True,  # noqa: E731
+                                 check=True).stdout.strip()
+
+    def commit(path, body, subject):
+        (tmp_path / path).write_text(body)
+        _git(tmp_path, "add", "-A")
+        _git(tmp_path, "commit", "-qm", subject)
+        return rev()
+
+    (tmp_path / "data/kb-changes").mkdir(parents=True)
+    _git(tmp_path, "init", "-q", "-b", "main")
+    commit("pyproject.toml", 'version = "0.7.0"\n', "Release 0.7.0")
+    _git(tmp_path, "tag", "v0.7.0")
+    checked = commit("data/kb-changes/a.jsonl", "{}\n", "kb a")
+    _git(tmp_path, "checkout", "-q", "-b", "release/v0.7.1")
+    commit("pyproject.toml", 'version = "0.7.1"\n', "Release 0.7.1")
+    _git(tmp_path, "tag", "v0.7.1")
+    _git(tmp_path, "checkout", "-q", "main")
+    moved = commit("data/kb-changes/b.jsonl", "{}\n", "kb b")
+    commit("pyproject.toml", 'version = "0.7.1"\n', "Release 0.7.1 (#9)")
+    assert kb.last_tag(tmp_path) == "v0.7.1"
+    asked = []
+    monkeypatch.setattr(kb, "kb_pr", lambda repo, sha: asked.append(sha))
+    kb.changes_since(tmp_path, REPO, kb.last_tag(tmp_path))
+    assert asked == [moved] and checked not in asked
 
 
 def test_watch_at_reads_the_kb_as_the_commit_had_it(tmp_path):

@@ -495,7 +495,11 @@ A real run (`.github/workflows/release.yml`, its header has the detail):
    no sense, saying what to press instead: nothing merged since the last version, a
    `bump` while a candidate series is open, a `channel` that doesn't match a
    version already prepared.
-2. `ci.yml` runs in full, and next to it the whole browser suite
+2. `ci.yml` runs in full, unless a full run of it already passed on that
+   commit (main's push run when its scope ran everything, as a knowledge
+   base merge's does, or a manual run): then the release reuses it
+   (`tools/release/ci_reuse.py`, which waits for one still going and stops
+   the release when one failed). Next to it, the whole browser suite
    (Chromium and WebKit) on the release commit's tree, on GitHub's hosted
    runners. A browser that can't start fails it there (`WOW_BROWSER_GATE`),
    never a skip. A pull request runs them in `ci.yml`'s `browser` job, scoped to
@@ -518,14 +522,23 @@ A real run (`.github/workflows/release.yml`, its header has the detail):
    release signed with the old key that pins the new one. The commit goes
    through a pull request,
    `Release X.Y.Z`, opened by the CI GitHub App so its checks run, and
-   auto-merge squashes it when they pass. Its body is short: the version,
+   auto-merge squashes it when they pass. Its checks are only what a
+   version bump can reach (`tools/ci_scope.py`, `release_bump`: every file is
+   one the release writes, each changed on its version line alone): the
+   version and signature tests, the required gate, the audit, CodeQL; no
+   image, no Windows, no browsers, all run on that tree in step 2. The PR
+   starts from the commit the run checked, even when main moved since: if the
+   merged tree is not that commit's, the release is the checked commit,
+   tagged off main's line, and what merged meanwhile goes out next time. Its body is short: the version,
    never the notes (0.7.0's were 108 kB; GitHub refuses a PR body over
    65,536 characters). A `release/vX.Y.Z` branch left by an interrupted run is
    replaced when it holds only that run's `Release X.Y.Z` commit; anything
    else on it stops the run. A red check stops the run: fix main, press again.
-4. Both images for linux/amd64 and linux/arm64, from the merged commit:
-   `ghcr.io/<owner>/wow-mcp:<version>` and `ghcr.io/<owner>/wow-mcp-render:<version>`,
-   checked, attested and signed (below). No `latest` tag.
+4. Both images for linux/amd64 and linux/arm64, built once from the release
+   commit while the PR's checks run and pushed by digest, then promoted when
+   it merges: `ghcr.io/<owner>/wow-mcp:<version>` and
+   `ghcr.io/<owner>/wow-mcp-render:<version>`, checked, attested and signed
+   (below). No `latest` tag.
 5. The `v<version>` tag on that commit and the GitHub release: the notes
    (`release.py notes`, below; a final also carries its candidates' notes,
    newest first; past 120,000 bytes they stop at a paragraph and link the

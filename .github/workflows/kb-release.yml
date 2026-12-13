@@ -29,8 +29,8 @@
 # one waiting run, the newest). A waiting run decides on main as it is when it
 # starts, after the previous release is tagged, so a merge that run already
 # released makes nothing twice (tools/release/kb.py check). A merge that
-# lands while a release runs fails that release's "main moved" check; the
-# waiting run then releases both.
+# lands while a release runs is not in it: that release ships the commit it
+# checked, and the waiting run releases the merge.
 name: kb-release
 
 on:
@@ -52,8 +52,8 @@ jobs:
   release:
     if: github.repository_id == '1464458020'
     runs-on: ubuntu-24.04
-    # The release run: its tests (~20 min), the release PR's checks (~20),
-    # the images (~10).
+    # The release run: its tests (~25 min), the release PR's checks (~5),
+    # the images (~5).
     timeout-minutes: 180
     permissions:
       contents: read

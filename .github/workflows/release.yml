@@ -8,9 +8,12 @@
 #    the commits since the one that set it and the v* tags, and writes the
 #    notes: the "Release note" and "Upgrading" sections of the pull requests
 #    merged since the previous tag (.github/pull_request_template.md).
-# 2. ci: ci.yml in full, on the commit the run started from.
+# 2. ci: ci.yml in full, on the commit the run started from, unless a full
+#    run of it already passed on that commit (reuse: main's push run when
+#    its scope ran everything, or a manual run; tools/release/ci_reuse.py
+#    waits for one still going). Nothing is run twice on the same tree (#751).
 #    browser: the full browser suite (Chromium and WebKit) on the release
-#    commit's tree. Only here: ci.yml and pull requests never run it.
+#    commit's tree, with the published demo's check.
 # 3. sign: the shipper files of the release commit, signed with the
 #    project's Ed25519 key (tools/release/shipper_sign.py; the secret
 #    SHIPPER_SIGNING_KEY of environment shipper-signing, limited to main,
@@ -20,15 +23,25 @@
 #    it, the signature) goes through a pull request
 #    like any change: main's ruleset takes nothing else. The PR is opened
 #    with the CI GitHub App's token, so its checks run (a GITHUB_TOKEN PR
-#    starts none), and auto-merge squashes it once they pass. A tree that
+#    starts none), and auto-merge squashes it once they pass. Its checks
+#    are what a version bump can break (tools/ci_scope.py, release_bump):
+#    the tests of the version lines and the signature, the required gate,
+#    the audit, CodeQL. A tree that
 #    already carries an untagged version (an interrupted run, a release PR
 #    merged by hand) skips this step and releases that version as it is.
-# 4. build and merge: both images, both platforms, from the merged commit,
-#    pushed as ghcr.io/<owner>/$IMAGE_NAME:<version> and
+#    The PR is the commit the run checked plus the release commit, even
+#    when main moved since the run started: land waits for the merge, and
+#    when the merged tree is not the checked one (main moved) the release is
+#    the checked commit, tagged off main's line; what moved goes out next.
+# 4. build, while the PR's checks run: both images, both platforms, from
+#    the release commit, pushed by digest, untagged. merge, once land saw
+#    the PR merge: the promotion, each image's index tagged
+#    ghcr.io/<owner>/$IMAGE_NAME:<version> and
 #    $RENDER_IMAGE_NAME:<version> (the env block below, the one place the
 #    names live; a fork pushes to its own namespace), checked, attested and
-#    signed. No `latest` tag: deployments pin a version and its digest.
-# 5. publish: the v<version> tag on that commit, then the GitHub release with
+#    signed. No `latest` tag: deployments pin a version and its digest. One
+#    build per release: the PR's checks build no image.
+# 5. publish: the v<version> tag on the released commit, then the GitHub release with
 #    the pull requests' notes and each image's tag@digest; a candidate is a
 #    prerelease and never "Latest". GITHUB_TOKEN writes both; a tag it
 #    pushes starts no workflow, so nothing builds twice.
@@ -41,7 +54,7 @@
 # notes carry it under "### Knowledge base". The rest is
 # this run as it is: tests, signature, release PR, images, tag.
 #
-# dry_run does 1, 2 (browser included) and 4 against a registry on the runner: the plan, the
+# dry_run does 1, 2 (browser and reuse included) and 4 against a registry on the runner: the plan, the
 # notes and the image tags are in the run summary, nothing is committed,
 # pushed, tagged or published. Its images are built from the commit the run
 # started on, labelled with the planned version.
@@ -211,8 +224,36 @@ jobs:
             echo "- \`ghcr.io/$owner/$RENDER_IMAGE_NAME:$VERSION\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # A full green run of ci.yml on this commit stands in for the call below
+  # (tools/release/ci_reuse.py): green=true skips it; a full run that failed
+  # stops the release here.
+  reuse:
+    if: github.repository_id == '1464458020' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    # A full run takes about 15 minutes; ci_reuse waits up to 40 for one.
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      green: ${{ steps.find.outputs.green }}
+    steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: A full green ci.yml run on this commit?
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --no-project python tools/release/ci_reuse.py --sha "$GITHUB_SHA"
+
   ci:
-    if: github.repository_id == '1464458020' && github.event_name != 'pull_request'
+    needs: reuse
+    if: github.repository_id == '1464458020' && github.event_name != 'pull_request' && needs.reuse.outputs.green != 'true'
     uses: ./.github/workflows/ci.yml
     # ci.yml's image job logs in to dhi.io with these, and needs no other.
     secrets:
@@ -306,8 +347,9 @@ jobs:
   # this job's environment and only its signing step reads it. The output
   # (the statement and the signature, public) goes into the release commit.
   sign:
-    needs: [plan, ci, browser]
-    if: github.repository_id == '1464458020' && needs.plan.outputs.mode == 'prepare' && github.event_name == 'workflow_dispatch' && !inputs.dry_run
+    needs: [plan, reuse, ci, browser]
+    # ci skipped counts only when reuse found ci.yml green in full on this commit.
+    if: ${{ github.repository_id == '1464458020' && !cancelled() && needs.plan.result == 'success' && needs.browser.result == 'success' && (needs.ci.result == 'success' || (needs.ci.result == 'skipped' && needs.reuse.outputs.green == 'true')) && needs.plan.outputs.mode == 'prepare' && github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     environment: shipper-signing
@@ -343,16 +385,18 @@ jobs:
   # The release commit, through main's ruleset like any change. The CI
   # GitHub App (variable CI_APP_CLIENT_ID, secret CI_APP_PRIVATE_KEY in the
   # environment main-only, which only main can deploy to) opens the PR so its
-  # checks run, and auto-merge squashes it when they pass.
+  # checks run, and auto-merge squashes it when they pass. sha: the release
+  # commit, on top of the commit this run checked; build makes the images
+  # from it while land waits for the merge.
   prepare:
     needs: [plan, ci, browser, sign]
-    if: github.repository_id == '1464458020' && needs.plan.outputs.mode == 'prepare' && github.event_name == 'workflow_dispatch' && !inputs.dry_run
+    if: ${{ github.repository_id == '1464458020' && !cancelled() && needs.sign.result == 'success' }}
     runs-on: ubuntu-24.04
     environment: main-only
-    # The PR's checks take about 20 minutes (the Windows job, the image).
-    timeout-minutes: 60
+    timeout-minutes: 10
     outputs:
       sha: ${{ steps.pr.outputs.sha }}
+      pr: ${{ steps.pr.outputs.pr }}
     env:
       VERSION: ${{ needs.plan.outputs.version }}
     steps:
@@ -378,10 +422,10 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
           SIGNATURE: ${{ needs.sign.outputs.signature }}
+        # On the commit this run checked, wherever main is now: land
+        # releases that commit if main moved (the header, step 3).
         run: |
           set -euo pipefail
-          [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA" ] \
-            || { echo "::error::main moved since this run started: run it again."; exit 1; }
           release() { uv run --no-project python tools/release/release.py "$@"; }
           release apply "$VERSION"
           base64 -d <<<"$SIGNATURE" > shipper/update-signature.json
@@ -419,29 +463,69 @@ jobs:
           fi
           echo "Release PR: #$pr"
           gh pr merge "$pr" --auto --squash --match-head-commit "$(git rev-parse HEAD)"
+          printf 'sha=%s\npr=%s\n' "$(git rev-parse HEAD)" "$pr" >> "$GITHUB_OUTPUT"
+
+  # The release PR's merge. sha: the commit to tag, the squash commit when
+  # its tree is the release commit's, else (main moved during the run) the
+  # release commit itself, the tree this run checked and build built.
+  land:
+    needs: [plan, prepare]
+    if: ${{ github.repository_id == '1464458020' && !cancelled() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-24.04
+    # The PR's checks take about 5 minutes (CodeQL, the gate's lint).
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      statuses: read
+    outputs:
+      sha: ${{ steps.merged.outputs.sha }}
+    steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+        with:
+          egress-policy: audit
+      - name: Wait for the release PR to merge
+        id: merged
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ needs.prepare.outputs.pr }}
+          RELEASE: ${{ needs.prepare.outputs.sha }}
+        run: |
+          set -euo pipefail
+          tree() { gh api "repos/$GH_REPO/commits/$1" --jq .commit.tree.sha; }
           for _ in $(seq 100); do
             sleep 30
-            read -r state sha < <(gh pr view "$pr" --json state,mergeCommit --jq '"\(.state) \(.mergeCommit.oid // "")"')
+            read -r state sha < <(gh pr view "$PR" --json state,mergeCommit --jq '"\(.state) \(.mergeCommit.oid // "")"')
             case "$state" in
-              MERGED) echo "sha=$sha" >> "$GITHUB_OUTPUT"; echo "Merged as $sha"; exit 0 ;;
-              CLOSED) echo "::error::#$pr was closed without merging."; exit 1 ;;
+              MERGED)
+                echo "Merged as $sha"
+                if [ "$(tree "$sha")" = "$(tree "$RELEASE")" ]; then
+                  echo "sha=$sha" >> "$GITHUB_OUTPUT"
+                else
+                  echo "::notice::main moved during the run: releasing the checked commit ${RELEASE:0:12}; what merged after ${GITHUB_SHA:0:12} goes out with the next release."
+                  echo "sha=$RELEASE" >> "$GITHUB_OUTPUT"
+                fi
+                exit 0 ;;
+              CLOSED) echo "::error::#$PR was closed without merging."; exit 1 ;;
             esac
-            failed=$(gh pr view "$pr" --json statusCheckRollup \
+            failed=$(gh pr view "$PR" --json statusCheckRollup \
               --jq '[.statusCheckRollup[] | select(.conclusion == "FAILURE" or .conclusion == "CANCELLED" or .conclusion == "TIMED_OUT" or .conclusion == "ACTION_REQUIRED" or .state == "FAILURE" or .state == "ERROR")] | map(.name // .context) | join(", ")')
-            [ -z "$failed" ] || { echo "::error::#$pr: $failed failed. Fix main, then run the release again."; exit 1; }
+            [ -z "$failed" ] || { echo "::error::#$PR: $failed failed. Fix main, then run the release again."; exit 1; }
           done
-          echo "::error::#$pr not merged after 50 minutes"; exit 1
+          echo "::error::#$PR not merged after 50 minutes"; exit 1
 
   # One leg per image and platform, each on a runner of that architecture.
   build:
-    needs: [plan, ci, browser, sign, prepare]
+    needs: [plan, reuse, ci, browser, sign, prepare]
     # The tests skip on a pull request (ci.yml runs there on its own; the
-    # browser suite never runs there), and
+    # browser suite never runs there) and when reuse found them green, and
     # prepare when there's no release commit to make (a dry run, a tree that
     # already carries its version). A fork's pull request can't read the
     # dhi.io credentials the main image's base needs (ci.yml's image-fork job
     # says so on that run): no dry run there.
-    if: ${{ github.repository_id == '1464458020' && !cancelled() && needs.plan.result == 'success' && (needs.ci.result == 'success' || needs.ci.result == 'skipped') && (needs.browser.result == 'success' || github.event_name == 'pull_request') && (needs.sign.result == 'success' || needs.sign.result == 'skipped') && (needs.prepare.result == 'success' || needs.prepare.result == 'skipped') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    if: ${{ github.repository_id == '1464458020' && !cancelled() && needs.plan.result == 'success' && (needs.ci.result == 'success' || (needs.ci.result == 'skipped' && (github.event_name == 'pull_request' || needs.reuse.outputs.green == 'true'))) && (needs.browser.result == 'success' || github.event_name == 'pull_request') && (needs.sign.result == 'success' || needs.sign.result == 'skipped') && (needs.prepare.result == 'success' || needs.prepare.result == 'skipped') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     name: build (${{ matrix.target }}, ${{ matrix.arch }})
     strategy:
       fail-fast: true
@@ -462,7 +546,8 @@ jobs:
       packages: write
     env:
       IMAGE: ${{ matrix.target == 'runtime' && needs.plan.outputs.image || needs.plan.outputs.render-image }}
-      # The merged release commit, else the commit the run started on.
+      # The release commit (the PR's head; merged, its tree is main's), else
+      # the commit the run started on.
       SHA: ${{ needs.prepare.outputs.sha || needs.plan.outputs.sha }}
     steps:
       - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
@@ -558,9 +643,12 @@ jobs:
           path: ${{ runner.temp }}/registry/
           retention-days: 1
 
+  # The promotion: the built digests, tagged, checked, attested and signed,
+  # once the release PR merged (land), or at once with no PR (a dry run, a
+  # tree that already carries its version).
   merge:
-    needs: [plan, prepare, build]
-    if: ${{ github.repository_id == '1464458020' && !cancelled() && needs.build.result == 'success' }}
+    needs: [plan, prepare, land, build]
+    if: ${{ github.repository_id == '1464458020' && !cancelled() && needs.build.result == 'success' && (needs.land.result == 'success' || (needs.prepare.result == 'skipped' && (needs.plan.outputs.mode == 'tag' || github.event_name != 'workflow_dispatch' || inputs.dry_run))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -759,7 +847,7 @@ jobs:
 
   # The point of no return, once both images are pushed, checked and signed.
   publish:
-    needs: [plan, prepare, merge]
+    needs: [plan, land, merge]
     if: ${{ github.repository_id == '1464458020' && !cancelled() && needs.merge.result == 'success' && github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
     runs-on: ubuntu-24.04
     # The tag is made with the CI App's token: the `release tags` ruleset
@@ -775,7 +863,7 @@ jobs:
       TAG: ${{ needs.plan.outputs.tag }}
       KB_NOTE: ${{ needs.plan.outputs.kb-note }}
       PRERELEASE: ${{ needs.plan.outputs.prerelease }}
-      SHA: ${{ needs.prepare.outputs.sha || needs.plan.outputs.sha }}
+      SHA: ${{ needs.land.outputs.sha || needs.plan.outputs.sha }}
       MAIN: ${{ needs.plan.outputs.image }}:${{ needs.plan.outputs.version }}@${{ needs.merge.outputs.main }}
       RENDER: ${{ needs.plan.outputs.render-image }}:${{ needs.plan.outputs.version }}@${{ needs.merge.outputs.render }}
     steps:

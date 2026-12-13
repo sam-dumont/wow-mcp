@@ -115,6 +115,25 @@ def test_plan_reads_the_commits_and_the_tags(tree):
         "mode=prepare", "version=1.2.0-rc.4", "tag=v1.2.0-rc.4", "prerelease=true"]
 
 
+def test_a_release_tagged_off_main_leaves_what_merged_meanwhile_pending(tree):
+    """main moved while a release ran: release.yml tags the commit it checked, off main's line, and the squash
+    of its PR lands on main after the change that moved it (#751). That change is the next release's."""
+    checked = _commit(tree, "A page (#3)")
+    _git(tree, "checkout", "-q", "-b", "release/v1.2.0-rc.3")
+    release.apply(tree, V("1.2.0-rc.3"))
+    _commit(tree, "Release 1.2.0-rc.3")
+    _git(tree, "tag", "v1.2.0-rc.3")
+    _git(tree, "checkout", "-q", checked)
+    _commit(tree, "A fix (#4)")
+    release.apply(tree, V("1.2.0-rc.3"))
+    _commit(tree, "Release 1.2.0-rc.3 (#5)")
+    assert release.last_tag(tree) == "v1.2.0-rc.3"
+    assert "v1.2.0-rc.3" in release.released_tags(tree)
+    assert [s for _, s in release.commits(tree, release.last_tag(tree))] == ["A fix (#4)"]
+    assert release.plan(tree, "rc", "auto") == release.Plan("prepare", V("1.2.0-rc.4"))
+    assert release.ranges(release.released_tags(tree), V("1.2.0-rc.4")) == [("1.2.0-rc.4", "v1.2.0-rc.3")]
+
+
 def test_the_server_announces_a_candidate_shipper(tree):
     """The server reads the shipper's VERSION line to announce updates
     (wowstats/account.py): a candidate's must read too, or every install
