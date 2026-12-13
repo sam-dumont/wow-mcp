@@ -60,10 +60,10 @@ def count(name: str) -> None:
 
 @contextlib.contextmanager
 def held(lock, name: str):
-    """`lock` held for the block, the wait for it timed as `wait:<name>`."""
-    with stage("wait:" + name):
-        lock.acquire()
-    try:
+    """`lock` held for the block, the wait for it timed as `wait:<name>`.
+    Entered as a context manager, as `with lock:` would: any lock-like
+    object works, not only one with acquire/release."""
+    with contextlib.ExitStack() as stack:
+        with stage("wait:" + name):
+            stack.enter_context(lock)
         yield
-    finally:
-        lock.release()
