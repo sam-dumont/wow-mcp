@@ -1,0 +1,117 @@
+# The benchmarks of tools/loadtest on a Linux runner, on demand: never on a
+# pull request, never on the owner's Mac (it shares the machine with the
+# game). The server under test runs in its own cgroup v2 folder with a CPU
+# set and a memory cap, swap off; the clients and this job stay outside it,
+# on the other CPUs. Each run is timed with the cgroup's CPU and memory
+# peak; with `base`, base and head runs alternate on the same runner, so a
+# before/after pair shares the machine. Everything lands in one artifact
+# and the job summary (tools/loadtest/perf_summary.py).
+#
+#   gh workflow run perf.yml --ref <branch> -f bench="live_perf --histories 15 --rounds 1 --overlap" \
+#       -f base=main -f runs=3
+#
+# A push to a perf/* branch whose head commit message has a line
+# `Perf-Bench: <bench>` (and optionally `Perf-Base: <ref>`, `Perf-Runs: <n>`,
+# `Perf-Memory: <bytes>`) runs it too: how a branch measures itself before
+# this file is on main.
+name: perf
+on:
+  workflow_dispatch:
+    inputs:
+      bench:
+        description: "tools/loadtest module and its arguments, e.g. live_perf --histories 15 --rounds 1 --overlap"
+        required: true
+      base:
+        description: "ref to compare against (empty: this ref alone)"
+        default: ""
+      runs:
+        description: "runs per ref"
+        default: "3"
+      memory:
+        description: "the server's memory cap (cgroup memory.max)"
+        default: "2G"
+      cpus:
+        description: "the server's CPU set (the clients get the others)"
+        default: "0-1"
+  push:
+    branches: ["perf/**"]
+permissions:
+  contents: read
+concurrency:
+  group: perf-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  bench:
+    if: github.repository_id == '1464458020' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'Perf-Bench:'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+        with:
+          egress-policy: audit
+      - name: Request
+        id: req
+        env:
+          EVENT: ${{ github.event_name }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+          IN_BENCH: ${{ inputs.bench }}
+          IN_BASE: ${{ inputs.base }}
+          IN_RUNS: ${{ inputs.runs }}
+          IN_MEMORY: ${{ inputs.memory }}
+          IN_CPUS: ${{ inputs.cpus }}
+        run: |
+          if [ "$EVENT" = push ]; then
+            field() { printf '%s\n' "$MESSAGE" | sed -n "s/^$1: *//p" | head -n1; }
+            IN_BENCH=$(field Perf-Bench); IN_BASE=$(field Perf-Base); IN_RUNS=$(field Perf-Runs)
+            IN_MEMORY=$(field Perf-Memory); IN_CPUS=$(field Perf-Cpus)
+          fi
+          if [ -z "$IN_BENCH" ]; then echo "no bench"; exit 1; fi
+          # Arguments only: letters, digits and a few separators, never shell.
+          for v in "$IN_BENCH" "$IN_BASE" "$IN_RUNS" "$IN_MEMORY" "$IN_CPUS"; do
+            if [ -n "$v" ] && ! printf '%s\n' "$v" | grep -Eq '^[A-Za-z0-9_ ./,=:-]*$'; then echo "refused: $v"; exit 1; fi
+          done
+          {
+            echo "bench=$IN_BENCH"; echo "base=$IN_BASE"; echo "runs=${IN_RUNS:-3}"
+            echo "memory=${IN_MEMORY:-2G}"; echo "cpus=${IN_CPUS:-0-1}"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: head
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.req.outputs.base != ''
+        with:
+          persist-credentials: false
+          ref: ${{ steps.req.outputs.base }}
+          path: base
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Dependencies
+        run: |
+          for d in head base; do
+            [ -d "$d" ] || continue
+            (cd "$d" && uv sync --frozen --extra publish --extra mcp --extra analysis --group browser)
+          done
+      - name: Browser
+        if: startsWith(steps.req.outputs.bench, 'save_trace')
+        working-directory: head
+        run: |
+          uv run --frozen playwright install-deps chromium
+          uv run --frozen playwright install chromium
+      - name: Runs
+        id: runs
+        env:
+          BENCH: ${{ steps.req.outputs.bench }}
+          RUNS: ${{ steps.req.outputs.runs }}
+          MEMORY: ${{ steps.req.outputs.memory }}
+          CPUS: ${{ steps.req.outputs.cpus }}
+        run: bash head/tools/loadtest/perf_runs.sh
+      - name: Summary
+        if: always() && steps.runs.outcome != 'skipped'
+        run: uv run --project head --frozen python head/tools/loadtest/perf_summary.py perf-out >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.runs.outcome != 'skipped'
+        with:
+          name: perf-${{ github.run_id }}
+          path: perf-out
+          retention-days: 30
