@@ -468,7 +468,8 @@ and the same four live responses as main.
 reports each rebuild: per answer, whether it was worked out again and its
 own wall and CPU seconds, then the build's line with the copy builds,
 walks taken and mirrors started from the last one. It ends with a forced
-full rebuild in a fresh App and lists the answers that differ from it.
+full rebuild in a fresh App and lists the answers that differ from it,
+each with the first JSON paths where it differs and both values.
 
 Before #765 the character's analysis copy was a third of every rebuild
 after one save, and almost all of it was the same work again: the prep
@@ -506,7 +507,11 @@ alternated, 3 runs each, medians:
 Every step gave the same answer set hash at both revisions. The forced
 full rebuild differs from the incremental one in the same three MCP
 answers at both revisions (inventory, players, route_reference): not this
-change. The cgroup peak, page cache included, reached the 2 GiB cap on
+change. It was their `as_of`, the newest event of the character's
+snapshot. A position or fight write moved it, but not what these three
+read, so the rebuild kept them with the old time. A stored answer now
+takes `as_of` as a footnote of its own, worked out again on every write
+to the character (`tools.footer`). The cgroup peak, page cache included, reached the 2 GiB cap on
 head (2.01-2.08 GB on base); no OOM kill. Disk: per character, the
 kept walk, the last build's SQLite file and a DuckDB file, in
 `SQLITE_TMPDIR`.

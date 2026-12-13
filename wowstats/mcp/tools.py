@@ -3017,7 +3017,8 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     `market`); an unknown name is a KeyError.
 
     `bare`: the answer as the build stores it (ui.App.mcp_answer), without
-    the footnotes read from the whole account (`missing`, `coverage`): a
+    the footnotes read from the whole account (`missing`, `coverage`) or
+    the character's whole snapshot (`as_of`, its place held by AS_OF): a
     FOOTERS key holds their place and says which ones it takes (footer_keys),
     and the cut to ANSWER_CHARS is left to splice. An upload of one character
     then reworks that character's answers and the footnotes alone (#752: 99
