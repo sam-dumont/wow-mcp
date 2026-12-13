@@ -64,7 +64,23 @@ QUERY_MIN, QUERY_MAX = 128 * MiB, 512 * MiB
 # Without a limit: what the code did before it read one.
 UNLIMITED = {"copies": 4, "copy_limit": COPY_LIMIT_MAX, "threads": 2, "workspaces": 6, "query": QUERY_MAX}
 
-CGROUP_FILES = ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes")
+def own_cgroup(proc: str = "/proc/self/cgroup", fs: str = "/sys/fs/cgroup") -> str:
+    """This process' cgroup v2 folder: the root in a container (its
+    namespace shows "/"), the service's or the slice's outside one (a
+    systemd MemoryMax, a cgroup a benchmark moves the server into: the CI
+    perf job's 2 GiB went unseen and every run took the unlimited split)."""
+    try:
+        for line in Path(proc).read_text().splitlines():
+            hier, _, path = line.partition("::")
+            if hier == "0" and path.startswith("/") and path != "/" and (Path(fs + path) / "memory.max").exists():
+                return fs + path
+    except OSError:
+        pass
+    return fs
+
+
+CGROUP = own_cgroup()
+CGROUP_FILES = (f"{CGROUP}/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes")
 
 
 def cgroup_limit(files=CGROUP_FILES) -> int | None:
@@ -107,7 +123,6 @@ def current() -> dict:
     return split(cgroup_limit())
 
 
-CGROUP = "/sys/fs/cgroup"
 # (limit, usage, stat file, the stat's inactive file line) for cgroup v2,
 # then v1: the working set is usage less inactive file pages, as the
 # kubelet counts it for an eviction or the OOM killer's view.

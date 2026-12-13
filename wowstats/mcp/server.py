@@ -415,7 +415,8 @@ class WowTool(Tool):
                                        meta={"retry_after_seconds": exc.retry}),
                             "tool_error", type(exc).__name__)
                 # Release the worker while the builder runs. Resolve the caller's consent again on retry.
-                await anyio.sleep(exc.retry)
+                with calltrace.stage("wait:rebuild"):
+                    await anyio.sleep(exc.retry)
 
     async def _call_once(self, arguments: dict[str, Any], caller: str) -> tuple[ToolResult, str, str | None]:
         sub = _sub()
@@ -432,9 +433,12 @@ class WowTool(Tool):
         tok = get_access_token()
         client = f"{sub}|{getattr(tok, 'client_id', '')}" if tok is not None else "local"
 
+        queued = time.monotonic()
+
         def go():
             from wowstats.analysis import drive
 
+            calltrace.add("wait:thread", time.monotonic() - queued)  # a worker thread free to run it
             drive.CALLER.set(caller)  # the run's "run opened" line names it (wowstats.analysis.drive)
             with priority.interactive():  # ahead of the background builds
                 out = tools.call(ctx, self.name, dict(arguments or {}), registry)

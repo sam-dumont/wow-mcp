@@ -289,7 +289,10 @@ _BUILD = priority.Lock()
 _COPIES: OrderedDict[tuple, Copy] = OrderedDict()
 _KEY_LOCKS: dict[tuple, threading.Lock] = {}
 _HELD: contextvars.ContextVar[list | None] = contextvars.ContextVar("copies_held", default=None)
-_RETIRED: list[Copy] = []  # evicted while held: closed when the last holder lets go
+_RETIRED: list[Copy] = []
+# The keys closed to make room, and why ("cap", "headroom"): a call that
+# builds one again says so (calltrace). Dropped when built again.
+_GONE: dict[tuple, str] = {}  # evicted while held: closed when the last holder lets go
 STATS = {"builds": 0, "closed": 0}
 
 
@@ -405,6 +408,11 @@ def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
                 cp.snap = snap or cp.snap
                 return _hand_out(key, cp)
             old = _COPIES.get(key)
+            # Why this one is built (wowstats.calltrace): its events moved, it
+            # was closed for room or past the cap, or it is the first.
+            why = "new_data" if old is not None else _GONE.pop(key, "first")
+            calltrace.count(f"copy_build_{why}")
+            calltrace.count(f"copies_cap_{cap()}")
             # Room for the new one beside the old one? Else the old one goes first.
             if old is not None and (len(_COPIES) + 1 > cap() or lack):
                 closed_idle = not old.users
@@ -415,6 +423,7 @@ def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
             for k in [k for k in _COPIES if k != key][:max(0, lack)]:
                 closed_idle |= not _COPIES[k].users
                 _evict(k)
+                _GONE[k] = "headroom"
         if large and closed_idle:
             budget.trim()
         with calltrace.stage("copy_build"):
@@ -428,6 +437,7 @@ def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
             over = [k for k in _COPIES if k != key][:max(0, len(_COPIES) - cap())]
             for k in over:
                 _evict(k)
+                _GONE[k] = "cap"
         return out
 
 

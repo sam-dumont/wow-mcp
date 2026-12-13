@@ -42,6 +42,15 @@ def stage(name: str):
         entry[1] += 1
 
 
+def add(name: str, seconds: float) -> None:
+    """A stage timed by the caller."""
+    got = _CUR.get()
+    if got is not None:
+        entry = got.setdefault(name, [0.0, 0])
+        entry[0] += seconds
+        entry[1] += 1
+
+
 def count(name: str) -> None:
     """A stage that takes no time of its own: a cache hit or miss."""
     got = _CUR.get()

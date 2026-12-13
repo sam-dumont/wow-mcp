@@ -87,3 +87,17 @@ def test_a_query_process_short_of_headroom_is_not_started(monkeypatch):
     with pytest.raises(ZeroDivisionError):
         w._proc()
     assert len(started) == 1
+
+
+def test_the_limit_is_the_process_own_cgroup_s(tmp_path):
+    """Outside a container's namespace the process sits in a cgroup below
+    the root (a systemd service, the CI perf job's): its limit is that one's."""
+    fs = tmp_path / "cgroup"
+    (fs / "wow-perf-head-1").mkdir(parents=True)
+    (fs / "wow-perf-head-1" / "memory.max").write_text("2147483648\n")
+    proc = tmp_path / "cgroup.txt"
+    proc.write_text("0::/wow-perf-head-1\n")
+    assert budget.own_cgroup(str(proc), str(fs)) == f"{fs}/wow-perf-head-1"
+    proc.write_text("0::/\n")  # a container: its own root
+    assert budget.own_cgroup(str(proc), str(fs)) == str(fs)
+    assert budget.own_cgroup(str(tmp_path / "none"), str(fs)) == str(fs)
