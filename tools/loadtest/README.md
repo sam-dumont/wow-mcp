@@ -399,3 +399,63 @@ unchanged. Account 2 made 1,777 `character_summary` calls during the
 trials: median 0.039 s, p95 0.244 s, max 0.798 s, none failed and none
 showed account 1's character. The server cgroup peaked at 1,196-1,288 MiB
 and used 624-686 CPU seconds per 10-minute run, with no OOM kill.
+
+## The slowest calls at five callers (#823)
+
+`run_local --accounts 5 --alts 0 --roster-offset 4 --levels 2,3,5
+--duration 30` on a GitHub runner (2 CPUs for the server), 3 runs per
+revision, base and head alternated. Each `mcp_call` log line now carries
+`stages`: seconds and counts for the waits and builds a call went
+through (thread queue, the workspace and copy build locks, workspace and
+copy builds and why, plan inputs, event refresh, waiting on the rebuild).
+`tail_report.py` turns a run's server log into per-tool percentiles,
+stage medians and the 15 slowest calls with their stages.
+
+Two findings changed the code:
+
+* The CI server never saw its 2 GiB cgroup: the budget read
+  `/sys/fs/cgroup/memory.max`, which is the root's outside a container.
+  It now reads the process's own cgroup from `/proc/self/cgroup`. Inside
+  a container the two are the same, so a deployed server is unchanged.
+* With no limit the budget kept 4 analytical copies. Five people's
+  characters took turns closing each other's copy, and a third of
+  `plan_session`'s calls at five callers built one again (up to 7.3 s).
+  With no limit it now keeps the split's most, 8.
+
+No memory limit (the laptop case of the issue):
+
+| | Base | Head |
+| --- | ---: | ---: |
+| Calls in the 3 levels | 316-468 | 403-495 |
+| All calls p95 | 3.3-6.3 s | 2.7-3.7 s |
+| All calls p99 | 17.4-21.0 s | 17.0-17.6 s |
+| `plan_session` p95 | 7.2-20.9 s | 4.8-5.4 s |
+| `plan_session` max | 21.0-25.3 s | 15.9-16.2 s |
+| Server CPU | 277-304 s | 273-285 s |
+| Failed calls | 0 | 0 |
+
+The same-account control (`--accounts 1`, one copy) did not move: p95
+3.4-4.0 s against 3.6-4.0 s, `plan_session` max 11.2-12.7 s against
+11.1-12.6 s. The gain is the copies no longer closing each other.
+
+What is left in the tail is `analysis_brief`, 24-35 s at most: 8.6-19.4 s
+waiting for the process-wide workspace build lock, and 10-30 s waiting
+for the rebuild's facts (`wait:rebuild`). The lock keeps one workspace
+build in memory at a time. It is unchanged here.
+
+With a rebuild under the callers (`--rebuild-during`: 600 of account 1's
+events sent once each pass settled, no limit, two passes per server, 3
+runs): 2,179-2,605 calls, p95 1.1-1.2 s, p99 2.5-3.1 s, max 21.2-24.2 s,
+none failed, peak 1,304-1,436 MiB.
+
+At 1.5 GiB and 1.25 GiB (two passes, cold then warm, 3 runs each) the
+split allows 3 copies for 5 people. 52-76 copies were built again past
+that cap per run, `plan_session` peaked at 10.1-11.8 s (1.5 GiB) and
+8.8-11.3 s (1.25 GiB), and no call failed: this workload's tools sent no
+fresh SQL during an upload, so the worker admission refusal of the mixed
+replay did not come up. Peak 1,261-1,378 MiB at 1.5 GiB, 1,216-1,280 MiB
+at 1.25 GiB, no OOM kill.
+
+The 1.5 GiB mixed replay (`live_perf --histories 15 --rounds 1
+--overlap`, swap off) gave the same 82 dashboard hashes at both revisions
+and the same four live responses as main.
