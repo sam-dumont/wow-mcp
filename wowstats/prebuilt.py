@@ -1203,7 +1203,8 @@ class Prebuilt:
                 b = Build(stamp, BUILD_LINE.get(why, "changed"), why)
                 kept = []
                 if carry:
-                    self.confirm_values(self.deps)
+                    with stages():  # a copy it builds again (tables: copies.value_now) is the build's, kept on disk
+                        self.confirm_values(self.deps)
                     kept = [k for k in self.answers if k in self.deps and self._stale(self.stamp, k, stamp) is None]
                     b.answers.update({k: self.answers[k] for k in kept})
                     b.deps.update({k: self.deps[k] for k in kept})

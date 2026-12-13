@@ -36,6 +36,8 @@ is integer division), strftime takes the time first
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import datetime as _dt
 import decimal
 import json
@@ -365,6 +367,35 @@ def plain(v):
     return v
 
 
+# The tables the queries run in this context read, per runner
+# (`reads`): wowstats.analysis.copies.by_tables.
+_READS: contextvars.ContextVar[dict | None] = contextvars.ContextVar("duck_reads", default=None)
+
+
+@contextlib.contextmanager
+def reads():
+    """{id(runner): [queries run, the tables they read]} for the queries run
+    inside, in this context. A reads() around it gets them too."""
+    got: dict[int, list] = {}
+    tok = _READS.set(got)
+    try:
+        yield got
+    finally:
+        _READS.reset(tok)
+        for rid, (n, tables) in got.items():
+            note_reads(rid, tables, n)
+
+
+def note_reads(runner: int, tables, runs: int = 0) -> None:
+    """Count `runs` queries of `runner` that read `tables` in the reads()
+    around (a kept result replays its tables with runs=0)."""
+    got = _READS.get()
+    if got is not None:
+        entry = got.setdefault(runner, [0, set()])
+        entry[0] += runs
+        entry[1].update(tables)
+
+
 class ReadOnlyDuck:
     """play_sql's and the judge's runner on the DuckDB mirror; the same
     interface as sql.ReadOnly (run, first_row, touched)."""
@@ -390,6 +421,10 @@ class ReadOnlyDuck:
         # queries on the owner's history (#752). Whoever changes the rows
         # clears it (forget).
         self.memo: dict | None = None
+        # Every query run on it, any thread's, and any direct read of its
+        # connection (copies.Copy._direct): reads() counts the queries of
+        # one context, and a difference means reads it didn't see.
+        self.runs = 0
 
     @property
     def last_read(self) -> set[str]:
@@ -422,6 +457,8 @@ class ReadOnlyDuck:
             if read is None:
                 read = self._plans[q] = frozenset(plan_check(cur, q, self.tables))
             self.last_read = set(read)
+            self.runs += 1
+            note_reads(id(self), read, 1)
             words = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", q))
             for t in read:
                 self.touched.update((t, c) for c in self.columns(t) if c in words)

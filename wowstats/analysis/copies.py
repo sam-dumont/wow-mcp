@@ -41,6 +41,7 @@ import contextvars
 import copy
 import functools
 import os
+import re
 import threading
 import time
 import uuid
@@ -103,6 +104,8 @@ class Copy:
         cols = [d[0] for d in gear.description]
         self._worn = [dict(zip(cols, r, strict=True)) for r in gear.fetchall()]
         self._kept: dict = {}
+        self._digests: dict[str, str] = {}
+        self._bases: dict[str, frozenset[str]] | None = None
 
     def kept(self, key, make, keep=None):
         """What `make()` computes from this copy (and from what `key` names
@@ -111,14 +114,73 @@ class Copy:
         tables: a key may name a Battle.net read (the owner, 30 Nov 2026).
         Each caller gets its own copy of the result. `keep(result)` False:
         handed out this once and not kept (a source that didn't answer)."""
+        from . import duck
+
         with self.lock:
             if key in self._kept:
-                return copy.deepcopy(self._kept[key])  # an answer's own, to shape as it likes
-            got = make()
+                got, read = self._kept[key]
+                duck.note_reads(id(self.ro), read)  # what it was made from, for by_tables
+                return copy.deepcopy(got)  # an answer's own, to shape as it likes
+            with duck.reads() as reads:
+                got = make()
             if keep is None or keep(got):
-                self._kept[key] = got
+                self._kept[key] = (got, frozenset((reads.get(id(self.ro)) or (0, ()))[1]))
                 return copy.deepcopy(got)
             return got
+
+    def _direct(self) -> None:
+        """A read of the connection past the runner (by_tables can't tell
+        which tables it read): counted as a query reads() didn't see."""
+        with self.ro.lock:
+            self.ro.runs += 1
+
+    def bases(self, names) -> frozenset[str]:
+        """The tables `names` (tables and the semantic layer's views) read,
+        views followed to their tables. A name that is a word of a view's
+        text counts as read: more tables than the view reads, never fewer."""
+        with self.lock:
+            self._check()
+            if self._bases is None:
+                cur = self.con.cursor()
+                tables = {r[0] for r in cur.execute("SELECT table_name FROM duckdb_tables()").fetchall()}
+                views = dict(cur.execute("SELECT view_name, sql FROM duckdb_views() WHERE NOT internal").fetchall())
+                known = tables | set(views)
+                words = {v: {w for w in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", sql or "") if w in known} - {v}
+                         for v, sql in views.items()}
+                out: dict[str, frozenset[str]] = {t: frozenset((t,)) for t in tables}
+                for v in views:
+                    seen, todo, base = {v}, [v], set()
+                    while todo:
+                        for w in words.get(todo.pop(), ()):
+                            if w in tables:
+                                base.add(w)
+                            elif w not in seen:
+                                seen.add(w)
+                                todo.append(w)
+                    out[v] = frozenset(base)
+                self._bases = out
+            got: set[str] = set()
+            for n in names:
+                if n not in self._bases:
+                    raise KeyError(n)
+                got |= self._bases[n]
+            return frozenset(got)
+
+    def digest(self, names) -> str:
+        """What the tables `names` (and the views' tables) hold, as one
+        digest: each table's row count and the sum of its rows' hashes,
+        worked out once per copy. Rows in another order hash alike."""
+        import hashlib
+
+        with self.lock:
+            self._check()
+            parts = []
+            for t in sorted(self.bases(names)):
+                if t not in self._digests:
+                    n, h = self.con.cursor().execute(f'SELECT count(*), sum(hash(t)) FROM "{t}" AS t').fetchone()
+                    self._digests[t] = f"{n}:{h or 0}"
+                parts.append(f"{t}={self._digests[t]}")
+            return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:32]
 
     @property
     def sem(self) -> tuple:
@@ -150,6 +212,7 @@ class Copy:
         sqlite3's execute: a cursor to fetch from."""
         with self.lock:
             self._check()
+            self._direct()
             return self.con.cursor().execute(sql)
 
     @contextlib.contextmanager
@@ -204,6 +267,7 @@ class Copy:
         ups = (advice or {}).get("upgrades_all") or [] if upgrades is None else upgrades
         with self.lock:
             self._check()
+            self._direct()  # the swapped tables are the advice's, not the copy's
             stage = prep.advice_db(advice or {}, char, (advice or {}).get("class"), ups,
                                    worn=self._worn if worn == "own" else None)
             try:
@@ -233,6 +297,7 @@ class Copy:
 
         with self.lock:
             self._check()
+            self._direct()  # the swapped tables are the advice's and prices', not the copy's
             head = dict(self.con.execute("SELECT key, value FROM meta").fetchall())
             ups = (advice or {}).get("upgrades_all") or []
             stage = prep.advice_db(advice or {}, char, head.get("class"), ups, worn=self._worn)
@@ -340,7 +405,90 @@ def map_sizes() -> dict:
     return forever.game_lookups().map_sizes
 
 
+# The copies an answer read inside by_tables: {key: [write mark before the
+# read, the copy or None, its runner's query count at the hand-out]}.
+_NARROW: contextvars.ContextVar[dict | None] = contextvars.ContextVar("copies_narrow", default=None)
+
+
+@contextlib.contextmanager
+def by_tables(store):
+    """What the code inside reads of a character's copy (`of`, this store's)
+    counts as a read of the copy's tables its queries touched, with what
+    they hold (answerdeps.note_value "tables": ui.App.value_now builds the
+    copy again and compares), not of every event of the character. One
+    position made the fights and dungeons pages, 9 s of a rebuild, work
+    out again what came out the same (#821). Falls back to the whole
+    character's events when it can't tell what was read: no copy, a read
+    of the connection past the runner (scored, priced, execute), another
+    thread's query meanwhile, the read failing."""
+    from wowstats import answerdeps
+
+    if not answerdeps.active():
+        yield
+        return
+    from . import duck
+
+    got: dict = {}
+    tok = _NARROW.set(got)
+    try:
+        with duck.reads() as read:
+            yield
+    finally:
+        _NARROW.reset(tok)
+    here = key_of(store, "")[:-1]
+    for key, (mark, cp, runs) in got.items():
+        seen = read.get(id(cp.ro)) if cp is not None else None
+        tables = None
+        if cp is not None and key[:-1] == here and seen is not None and not cp.closed \
+                and cp.ro.runs - runs == seen[0]:
+            try:
+                tables = sorted(seen[1])
+                value = cp.digest(tables)
+            except (KeyError, Closed):
+                tables = None
+        if tables:
+            answerdeps.note_value("tables", f"{key[-1]}|{','.join(tables)}", value, mark)
+        else:
+            from wowstats import eventcache
+
+            # As rows() records it, at the write mark taken before the read.
+            answerdeps.note(answerdeps.events_token(mark[0], mark[1], eventcache.norm_char(key[-1])), str(mark[2]))
+
+
+def value_now(store, arg: str) -> str | None:
+    """A "tables" value (by_tables) as the character's copy holds it now:
+    the copy built again when the events moved. None: no copy."""
+    char, _, names = arg.rpartition("|")
+    with holding():
+        cp = of(store, char)
+        return None if cp is None else cp.digest(names.split(","))
+
+
 def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
+    """The character's copy (_of). Inside by_tables, the read is recorded
+    there, not as a read of the character's events."""
+    narrow = _NARROW.get() if rows is None else None
+    if narrow is None:
+        return _of(store, char, rows)
+    from wowstats import answerdeps
+
+    key = key_of(store, char)
+    mark = answerdeps.value_mark(store)
+    cp = None
+    try:
+        with answerdeps.apart():
+            cp = _of(store, char, rows)
+    finally:
+        prior = narrow.get(key)
+        if cp is None or (prior is not None and prior[1] is not cp):
+            narrow[key] = [mark if prior is None else prior[0], None, 0]  # the whole character's
+        elif prior is None:
+            with cp.ro.lock:
+                narrow[key] = [mark, cp, cp.ro.runs]
+    return cp
+
+
+def _of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
     """The character's copy, built when there is none or its events changed
     (None when the character has no events). `rows`: prep.query's answer,
     when the caller already read it.

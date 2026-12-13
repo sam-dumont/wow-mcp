@@ -619,8 +619,10 @@ class App:
             if key not in building:
                 # What it reads goes with it (wowstats.answerdeps): only a
                 # change to one of those makes it stale.
+                from wowstats.analysis import copies
+
                 gen = self.generation()
-                with answerdeps.capturing() as got, prebuilt.timed(key):
+                with answerdeps.capturing() as got, prebuilt.timed(key), copies.by_tables(self.store):
                     value = {**fn(), "generated_at": iso(datetime.now(UTC))}
                 if not any(t.startswith(("ev:", "val:")) for t in got):
                     # No read of the events recorded (a store that answers by
@@ -835,6 +837,10 @@ class App:
             return tools.snap_part(once("_page_snap", self._missing_snapshot), arg)
         if name == "others":
             return once(("_others", arg), lambda: tools.other_characters(self.mcp_context(), arg, note=False))
+        if name == "tables":
+            from wowstats.analysis import copies
+
+            return copies.value_now(self.store, arg)
         rows = once("_chars", self.views.chars)
         if name == "aliases":
             return sorted(self.views._aliases.get(arg) or [])
