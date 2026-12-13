@@ -48,8 +48,10 @@ def friends(n: int) -> dict[str, str]:
 def roster(end_day: str | None) -> tuple[list[dict], tuple[str, ...]]:
     """The demo roster's events and its nine character names, main first
     (the longest history)."""
-    import wowstats  # noqa: F401 - the installed one, before generate puts the checkout first on sys.path
+    import importlib
 
+    # The installed wowstats, bound before generate puts the checkout first on sys.path.
+    importlib.import_module("wowstats")
     import generate
 
     rows = generate.demo_roster(end_day)
