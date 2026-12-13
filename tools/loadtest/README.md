@@ -303,3 +303,53 @@ Committing each whole table at once exhausted DuckDB's memory allowance on
 the 1,152 MiB replay, leaving 11 of 53 answers. Increasing the Arrow batch
 from 2,000 to 32,000 saved about 0.2 s and added 187 MiB of peak process
 RSS in the isolated conversion. The service keeps the smaller batches.
+
+## From a game save to a fresh answer
+
+`save_trace.py` times one save end to end: it writes a Polestar.lua with a
+gold amount no earlier trial used, runs the real shipper the way launchd's
+WatchPaths does (5 s quiet wait, archive, extract, spool, POST /ingest), lets
+the server's scheduled rebuild pick it up, and polls four clients until they
+show that gold: an MCP session held open, a new MCP session per poll, a
+Chromium page reloaded in one context and a new context per poll. Account 2
+calls `character_summary` the whole time. Shipper and server stamp the same
+host clock, so there is no skew to correct. It runs in CI, not on a laptop:
+
+    git commit --allow-empty -m "Trace saves" -m "Perf-Bench: save_trace --accounts 5 --idle 8 --concurrent 4" -m "Perf-Runs: 3"
+    git push origin HEAD:perf/<name>
+
+`perf.yml` puts the server in a 2 GiB cgroup on CPUs 0-1 with swap off, and
+the clients on CPUs 2-3. Each run writes `results.json` (every sample and
+trace line) and `summary.md`.
+
+Run 49027996720 (3 runs, `ubuntu-latest`, 4 CPUs, loopback, SQLite store,
+5 seeded accounts) pooled 24 idle and 12 concurrent trials per client:
+
+| Trial | Client | n | Median save to visible | p95 | Max |
+| --- | --- | ---: | ---: | ---: | ---: |
+| idle | browser, warm | 24 | 11.32 s | 12.57 s | 12.74 s |
+| idle | browser, cold | 24 | 11.49 s | 12.64 s | 12.76 s |
+| idle | MCP, warm | 24 | 20.70 s | 21.93 s | 23.10 s |
+| idle | MCP, cold | 24 | 20.77 s | 22.07 s | 23.20 s |
+| concurrent publish | browser, warm | 12 | 30.16 s | 49.44 s | 49.44 s |
+| concurrent publish | browser, cold | 12 | 30.44 s | 49.60 s | 49.60 s |
+| concurrent publish | MCP, warm | 12 | 38.75 s | 58.99 s | 58.99 s |
+| concurrent publish | MCP, cold | 12 | 38.86 s | 59.28 s | 59.28 s |
+
+Where an idle save's time goes (medians): 5.20 s is the shipper's own quiet
+wait, 0.05 s is archive, spool, upload and acknowledgement, 0.71 s from the
+acknowledgement to the build starting, and the rebuild is the rest. The
+browser shows the new gold 5.34 s into a 15.31 s build, when the overview
+page is written; MCP answers only once the whole build is done (14.62 s in).
+So the rebuild dominates for MCP and is half of the browser's wait. With
+three other accounts publishing their whole history at the save, the build
+waits 16.82 s for the builder before it starts, which becomes the largest
+stage. Time not covered by a traced stage was 0.00 s at the median in every
+row. Warm and cold clients differ by under 0.3 s.
+
+A duplicate replay of everything account 1 had sent was acknowledged in
+0.46-0.55 s, stored 0 new events, started no rebuild and left the answers
+unchanged. Account 2 made 1,777 `character_summary` calls during the
+trials: median 0.039 s, p95 0.244 s, max 0.798 s, none failed and none
+showed account 1's character. The server cgroup peaked at 1,196-1,288 MiB
+and used 624-686 CPU seconds per 10-minute run, with no OOM kill.
