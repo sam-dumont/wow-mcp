@@ -136,6 +136,25 @@ def digest(value) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, default=str).encode()).hexdigest()
 
 
+def differences(a, b, path: str = "", out: list | None = None, cap: int = 12) -> list[dict]:
+    """Where two answers differ: up to `cap` JSON paths, each with both values cut to 160 characters."""
+    out = [] if out is None else out
+    if len(out) >= cap:
+        return out
+    if isinstance(a, dict) and isinstance(b, dict):
+        for k in sorted(set(a) | set(b), key=str):
+            if a.get(k, ...) != b.get(k, ...):
+                differences(a.get(k, "<missing>"), b.get(k, "<missing>"), f"{path}.{k}", out, cap)
+    elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+        for i, (x, y) in enumerate(zip(a, b, strict=True)):
+            if x != y:
+                differences(x, y, f"{path}[{i}]", out, cap)
+    elif a != b:
+        cut = lambda v: json.dumps(v, sort_keys=True, default=str)[:160]  # noqa: E731
+        out.append({"path": path or ".", "kept": cut(a), "full": cut(b)})
+    return out
+
+
 def moved_inputs(pb, key: str) -> list[str]:
     """The recorded inputs of `key` a write since its build moved (Prebuilt._moved, one token at a time)."""
     return [tok for tok, dig in (pb.deps.get(key) or {}).items() if pb._moved({tok: dig}, {})]
@@ -226,6 +245,9 @@ def answers_case(histories: int, kinds: list[str], profile: tuple[str, ...] = ()
         full = mcp_app(tmp, loc, f"{tmp}/full")
         ref = build_report(full, "forced full rebuild", None)
         off = sorted(k for k in set(ref) | set(hashes) if ref.get(k) != hashes.get(k))
+        for k in off:
+            a, b = (app.prebuilt.answers or {}).get(k), (full.prebuilt.answers or {}).get(k)
+            print(json.dumps({"mismatch": k, "differences": differences(a, b)}, default=str), flush=True)
         print(json.dumps({"call": "parity with the forced full rebuild", "wall_s": 0, "answers": len(ref),
                           "mismatched": off, "sha256": digest(sorted(off))}), flush=True)
 
