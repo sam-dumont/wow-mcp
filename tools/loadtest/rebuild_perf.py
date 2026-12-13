@@ -94,8 +94,9 @@ class PerAnswer:
     its own wall and thread CPU seconds, the answers it asked for inside
     counted to themselves."""
 
-    def __init__(self, app):
+    def __init__(self, app, profile: tuple[str, ...] = ()):
         self.app, self.real, self.took, self.stack = app, app.cached, {}, []
+        self.profile = profile
         app.cached = self.cached
 
     def cached(self, key, fn):
@@ -104,9 +105,23 @@ class PerAnswer:
             return self.real(key, fn)
         t0, c0 = time.perf_counter(), time.thread_time()
         self.stack.append([0.0, 0.0])
+        prof = None
+        if self.profile and key.startswith(self.profile):
+            import cProfile
+
+            prof = cProfile.Profile()
+            prof.enable()
         try:
             return self.real(key, fn)
         finally:
+            if prof is not None:
+                import io
+                import pstats
+
+                prof.disable()
+                out = io.StringIO()
+                pstats.Stats(prof, stream=out).sort_stats("cumulative").print_stats(40)
+                print(f"profile {key}:\n{out.getvalue()}", flush=True)
             inner = self.stack.pop()
             wall, cpu = time.perf_counter() - t0, time.thread_time() - c0
             self.took[key] = (round(wall - inner[0], 4), round(cpu - inner[1], 4))
@@ -124,10 +139,13 @@ def moved_inputs(pb, key: str) -> list[str]:
     return [tok for tok, dig in (pb.deps.get(key) or {}).items() if pb._moved({tok: dig}, {})]
 
 
-def build_report(app, label: str, before: dict | None, why: dict | None = None) -> dict:
+def build_report(app, label: str, before: dict | None, why: dict | None = None,
+                 profile: tuple[str, ...] = ()) -> dict:
     """One Prebuilt.check, timed per answer, as JSON lines: one per answer
-    (`answer`), then the build's (`call`, the summary perf_summary reads)."""
-    per = PerAnswer(app)
+    (`answer`), then the build's (`call`, the summary perf_summary reads).
+    `profile`: answer key prefixes to run under cProfile (their top 40
+    functions by cumulative time, and every input they recorded)."""
+    per = PerAnswer(app, profile)
     start, cpu = time.perf_counter(), time.process_time()
     try:
         reason = app.prebuilt.check()
@@ -143,6 +161,9 @@ def build_report(app, label: str, before: dict | None, why: dict | None = None) 
         w, c = per.took.get(k, (None, None))
         print(json.dumps({"answer": k, "update": label, "recomputed": k in per.took, "changed": k in changed,
                           "wall_s": w, "cpu_s": c, "moved": (why or {}).get(k, [])[:6]}), flush=True)
+    for k in sorted(hashes):
+        if profile and k.startswith(profile):
+            print(json.dumps({"deps": k, "update": label, "tokens": app.prebuilt.deps.get(k)}), flush=True)
     wasted = [per.took[k] for k in per.took if k not in changed]
     print(json.dumps({"call": f"{label} rebuild", "wall_s": round(wall, 4), "parent_cpu_s": round(cpu, 4),
                       "why": reason, "answers": len(answers), "recomputed": len(per.took),
@@ -154,7 +175,7 @@ def build_report(app, label: str, before: dict | None, why: dict | None = None) 
     return hashes
 
 
-def answers_case(histories: int, kinds: list[str]) -> None:
+def answers_case(histories: int, kinds: list[str], profile: tuple[str, ...] = ()) -> None:
     from wowstats.analysis import copies
 
     rows = degraded.rows_for("full")
@@ -187,7 +208,7 @@ def answers_case(histories: int, kinds: list[str]) -> None:
                 if bad or store.append(0, lines) != 1:
                     raise RuntimeError(f"fixture write {kind} failed")
             why = {k: moved_inputs(app.prebuilt, k) for k in (app.prebuilt.answers or {})}
-            hashes = build_report(app, f"{i} {kind}", hashes, why)
+            hashes = build_report(app, f"{i} {kind}", hashes, why, profile if i == 1 else ())
         # The reference: every answer worked out again from nothing, its own state folder.
         copies.clear()
         full = mcp_app(tmp, loc, f"{tmp}/full")
@@ -244,6 +265,8 @@ if __name__ == "__main__":
     parser.add_argument("case", choices=["uploads", "answers", "prices", "dungeons"], default="uploads", nargs="?")
     parser.add_argument("--kinds", default="position,fight,gear,late,delete,unknown",
                         help="answers: the writes, in order (position, fight, gear, late, delete, unknown)")
+    parser.add_argument("--profile", default="",
+                        help="answers: comma-separated answer key prefixes to profile in the first write's build")
     parser.add_argument("--histories", type=int, help="Recorder histories (uploads defaults to 1, dungeons to 15)")
     parser.add_argument("--updates", type=int, default=4, choices=range(5), help="one-event updates after seeding")
     args = parser.parse_args()
@@ -254,7 +277,8 @@ if __name__ == "__main__":
     if args.case == "uploads":
         uploads(args.histories or 1, args.updates)
     elif args.case == "answers":
-        answers_case(args.histories or 1, [k for k in args.kinds.split(",") if k])
+        answers_case(args.histories or 1, [k for k in args.kinds.split(",") if k],
+                     tuple(p for p in args.profile.split(",") if p))
     elif args.case == "dungeons":
         dungeons(args.histories or 15)
     else:
