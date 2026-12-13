@@ -84,3 +84,27 @@ def test_no_model_pass_nothing_to_vet(tmp_path):
         before = p.read_bytes()
         assert vet.vet({}, date(2026, 11, 22)) == []
         assert p.read_bytes() == before
+
+
+def test_a_dropped_statement_leaves_its_post_lines_refused_with_the_reason(tmp_path):
+    """13 Dec 2026: the class-change post's statements had no class, the check dropped them, and the
+    coverage gate then refused the whole PR for the lines they had covered. Each quote of a dropped
+    statement becomes a refusal of its post line, with the check's reason."""
+    coverage = load("coverage")
+    post = "https://us.forums.blizzard.com/en/wow/t/2447984/1"
+    line = "Stormstrike now deals 100% weapon damage and its cooldown is 8 seconds."
+    flat = proposal(1, "Since 13 Dec Stormstrike hits for all of the weapon's damage every eight seconds.",
+                    "Stormstrike now deals 100% weapon damage", topic="shaman", supersedes="classes:shaman:3",
+                    source_url=post)
+    flat["sources"] = [{"url": post, "date": DAY, "quote": "Stormstrike now deals 100% weapon damage"}]
+    doc = {"schema": 2, "lane": f"refresh-{DAY}", "rules": {}, "statements": [flat], "contradictions": [],
+           "open_questions": []}
+    cov = {**api.document("coverage.json")}
+    cov["posts"] = {**cov.get("posts", {}), coverage.post_key(post): {"read": DAY, "lines": 1, "refused": []}}
+    with kbtest.over_real(tmp_path, {f"research/refresh-{DAY}.json": doc, "coverage.json": cov}):
+        dropped = vet.vet({post: line}, date(2026, 11, 22))
+        assert [d["id"] for d in dropped] == [flat["id"]] and "record" not in dropped[0]
+        problems, table = coverage.check({post: line})
+    assert not [p for p in problems if "Stormstrike" in p]
+    row = table[post][0]
+    assert "refused by the checks" in row["refused"] and "class" in row["refused"]
