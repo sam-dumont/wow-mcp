@@ -15,9 +15,12 @@ from functools import cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+# Appended, never first: an installed wowstats wins over the checkout's. In
+# the staging pods the checkout is a /work tarball whose KB would have to be
+# built from git (#825); the image's package carries its own KB file.
 for p in (ROOT, ROOT / "tools" / "fixtures"):
     if str(p) not in sys.path:
-        sys.path.insert(0, str(p))
+        sys.path.append(str(p))
 
 # Made-up syllables: 24 x 24 = 576 first names, enough for 64 accounts of
 # nine characters each, all distinct.
@@ -45,6 +48,10 @@ def friends(n: int) -> dict[str, str]:
 def roster(end_day: str | None) -> tuple[list[dict], tuple[str, ...]]:
     """The demo roster's events and its nine character names, main first
     (the longest history)."""
+    import importlib
+
+    # The installed wowstats, bound before generate puts the checkout first on sys.path.
+    importlib.import_module("wowstats")
     import generate
 
     rows = generate.demo_roster(end_day)
