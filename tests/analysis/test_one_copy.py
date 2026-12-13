@@ -205,9 +205,9 @@ def test_the_split_fits_the_limit(gib):
     assert worst <= limit and b["copies"] >= budget.COPIES_MIN and b["workspaces"] >= 1
 
 
-def test_no_limit_keeps_the_old_defaults():
+def test_no_limit_keeps_the_old_defaults_but_the_most_copies():
     b = budget.split(None)
-    assert (b["copies"], b["workspaces"], b["query"], b["copy_limit"]) == (4, 6, 512 << 20, 256 << 20)
+    assert (b["copies"], b["workspaces"], b["query"], b["copy_limit"]) == (budget.COPIES_MAX, 6, 512 << 20, 256 << 20)
 
 
 
