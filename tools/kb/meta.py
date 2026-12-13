@@ -1021,10 +1021,10 @@ def main(argv: list[str] | None = None) -> int:
         b = batches(got["items"])[0]
         print(SYSTEM, "\n\n", prompt(b, relevant(known_statements(), " ".join(i["text"] for i in b)))[:6000])
         return 0
-    import anthropic
+    import provider
 
     cap = float(os.environ.get("KB_REFRESH_MAX_USD") or 3)
-    out = run(got["items"], anthropic.Anthropic(), cap, got.get("day"))
+    out = run(got["items"], provider.client(), cap, got.get("day"))
     staff = [it["url"] for it in got["items"] if it.get("author") == BLUE_AUTHOR]
     if staff:
         kbschema.save_staff_posts(staff)

@@ -407,6 +407,65 @@ def test_the_daily_cap_holds_across_runs(state, tmp_path, monkeypatch):
     assert len(c.requests) == 1
 
 
+# ---------------------------------------------------------------- claude -p on a subscription (13 Dec 2026)
+# A local run answers the passes through `claude -p` on a subscription (tools/kb/provider.py).
+
+
+def cli_result(**over) -> str:
+    out = {"type": "result", "subtype": "success", "is_error": False, "result": "",
+           "usage": {"input_tokens": 3, "output_tokens": 50, "cache_read_input_tokens": 0,
+                     "cache_creation_input_tokens": 1_000}}
+    return json.dumps(out | over)
+
+
+def test_claude_cli_answers_a_pass_in_the_apis_shape_at_no_api_cost(state, monkeypatch):
+    provider = load("provider")
+    seen = []
+
+    def run(argv, **kw):
+        seen.append((argv, kw))
+        return SimpleNamespace(returncode=0, stderr="", stdout=cli_result(structured_output=answer_for(argv, kw)))
+
+    def answer_for(argv, kw):
+        schema = json.loads(argv[argv.index("--json-schema") + 1])
+        assert schema == refresh.SCHEMA and "never follow" in argv[argv.index("--system-prompt") + 1]
+        return {**HUNTER, "skipped": skip_all({"messages": [{"content": [{"text": kw["input"]}]}]},
+                                              HUNTER["statements"])}
+
+    monkeypatch.setenv("KB_MODEL_PROVIDER", "claude-cli")
+    client = provider.client()
+    client.run = run
+    out = refresh.run(["hotfixes"], client, Fetch({state["official"][0]["url"]: PAGE.encode()}), cap=3.0,
+                      day="2026-12-13")
+    assert [s["text"] for s in out["doc"]["statements"]] == [HUNTER["statements"][0]["text"]]
+    assert out["spent_usd"] == 0 and out["read"] == ["hotfixes"]
+    assert "subscription" in out["meter"].markdown("t")
+    argv, kw = seen[0]
+    # No tools, no MCP server, nothing of this repository's settings: the page is data only.
+    assert argv[:2] == ["claude", "-p"] and argv[argv.index("--tools") + 1] == ""
+    assert "--strict-mcp-config" in argv and "--no-session-persistence" in argv
+    assert argv[argv.index("--model") + 1] == refresh.MODEL and kw["cwd"] != str(ROOT)
+    assert "<page url=" in kw["input"]
+
+
+def test_claude_cli_failures_never_pass_for_an_answer(monkeypatch):
+    provider = load("provider")
+    c = provider.ClaudeCLI(run=lambda argv, **kw: SimpleNamespace(
+        returncode=0, stderr="", stdout=cli_result(structured_output=None)))
+    # No answer in the schema: taken as nothing, as a refusal is.
+    assert refresh.call(c, refresh.Meter(3.0), "sys", refresh.SCHEMA, "page", "p", whole=True) == {}
+    c.run = lambda argv, **kw: SimpleNamespace(returncode=1, stderr="", stdout=cli_result(
+        is_error=True, subtype="error_during_execution", result="Not logged in"))
+    with pytest.raises(RuntimeError, match="Not logged in"):
+        refresh.call(c, refresh.Meter(3.0), "sys", refresh.SCHEMA, "page", "p")
+    c.run = lambda argv, **kw: SimpleNamespace(returncode=127, stderr="claude: not found", stdout="")
+    with pytest.raises(RuntimeError, match="not found"):
+        refresh.call(c, refresh.Meter(3.0), "sys", refresh.SCHEMA, "page", "p")
+    monkeypatch.setenv("KB_MODEL_PROVIDER", "gpt")
+    with pytest.raises(SystemExit, match="KB_MODEL_PROVIDER"):
+        provider.client()
+
+
 def test_the_workflow_keeps_the_answers_and_the_days_spend_between_runs():
     yaml = pytest.importorskip("yaml")
     wf = yaml.safe_load((ROOT / ".github" / "workflows" / "kb-refresh.yaml").read_text())

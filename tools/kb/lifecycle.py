@@ -715,10 +715,10 @@ def main(argv: list[str] | None = None) -> int:
     tree = load()
     client = meter = None
     if not a.no_fetch and os.environ.get("ANTHROPIC_IDENTITY_TOKEN_FILE"):
-        import anthropic
+        import provider
         import refresh
 
-        client, meter = anthropic.Anthropic(), refresh.Meter(float(os.environ.get("KB_LIFECYCLE_MAX_USD") or 1))
+        client, meter = provider.client(), refresh.Meter(float(os.environ.get("KB_LIFECYCLE_MAX_USD") or 1))
     state = api.document(STATE) or {}
     memo = json.loads(json.dumps(state.get("verified") or {}))
     report = run(tree, today, None if a.no_fetch else web.Fetcher(), client, meter, memo)

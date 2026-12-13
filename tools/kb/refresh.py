@@ -210,10 +210,13 @@ class Meter:
         self.calls: list[dict] = []  # one row per call, for the job summary
         self.cached = False  # a cached prefix was written this run: later calls read it
         self.reused = 0  # calls answered from an earlier run (KB_ANSWER_CACHE)
+        self.free = False  # answered on a subscription (tools/kb/provider.py claude-cli): no API money
 
     def estimate(self, content: str, prefix: str = "", cache: bool = False) -> float:
         """One call's worst case: its input, its prefix (an hour's cache write the first time, a cache read
         after, plain input uncached) and MAX_TOKENS of output."""
+        if self.free:
+            return 0.0
         i, o, cr = PRICES[self.model]
         pre = len(prefix) / CHARS_PER_TOKEN
         rate = (cr if self.cached else 2 * i) if cache else i
@@ -252,8 +255,8 @@ class Meter:
         hour = min(get(split, "ephemeral_1h_input_tokens"), written) if split else 0
         row = {"what": what, "input": get(usage, "input_tokens"), "cache_write": written,
                "cache_read": get(usage, "cache_read_input_tokens"), "output": get(usage, "output_tokens")}
-        cost = (row["input"] * i + row["output"] * o + row["cache_read"] * cr
-                + hour * i * 2 + (written - hour) * i * 1.25) / 1e6
+        cost = 0.0 if self.free else (row["input"] * i + row["output"] * o + row["cache_read"] * cr
+                                      + hour * i * 2 + (written - hour) * i * 1.25) / 1e6
         self.spent += cost
         self.last = cost
         add_spent_today(cost)
@@ -267,6 +270,8 @@ class Meter:
         """The calls as a table, for $GITHUB_STEP_SUMMARY: what each read and
         what the cache saved."""
         reused = f" {self.reused} more answered from an earlier run, $0." if self.reused else ""
+        if self.free:
+            title += " (claude -p on a subscription: no API money)"
         if not self.calls:
             return f"### {title}\n\nNo model call.{reused}\n"
         rows = "\n".join(f"| {c['what'][:70].replace('|', '/')} | {c['input']:,} | {c['cache_write']:,} | "
@@ -515,6 +520,7 @@ def call(client, meter: Meter, system: str, schema: dict, content: str, what: st
     answer to it (conform): the meta pass's schema is past what the API compiles ("The compiled grammar is
     too large", 8 Dec 2026), and tools/kb/schema_check.py checks the constrained ones at the start of a run.
     `cut`: an answer stopped at max_tokens raises Cut (the caller asks again in smaller pieces)."""
+    meter.free = meter.free or bool(getattr(client, "subscription", False))
     key = answer_key(meter.model, system, schema, prefix, content, constrained)
     r = kept_answer(key)
     if r is not None:
@@ -1045,9 +1051,9 @@ def main(argv: list[str] | None = None) -> int:
         text = result["text"]
         print(SYSTEM, "\n\n", prompt(p.get("page") or p["url"], text, relevant(official_statements(), text))[:4000])
         return 0
-    import anthropic
+    import provider
 
-    out = run(keys, anthropic.Anthropic(), web.Fetcher(), float(os.environ.get("KB_REFRESH_MAX_USD") or 3))
+    out = run(keys, provider.client(), web.Fetcher(), float(os.environ.get("KB_REFRESH_MAX_USD") or 3))
     step_summary(out["meter"], "Official pages, model pass (tools/kb/refresh.py)")
     doc = out["doc"]
     if a.handoff:
