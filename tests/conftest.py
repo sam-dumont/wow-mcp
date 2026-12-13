@@ -201,7 +201,7 @@ def demo_clock():
 def one_browser_per_module():
     """Tests launch browsers as they like (one per test, closed on their last
     line, which an assertion before it skips: 71 Chromium and dozens of WebKit
-    left open on the owner's Mac, 2026-11-20). Behind it, each Playwright
+    left open on a local machine, 2026-11-20). Behind it, each Playwright
     instance (one per module) launches each engine once, and every module
     closes what it opened, failed tests included."""
     try:

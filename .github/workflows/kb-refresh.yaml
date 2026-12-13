@@ -125,9 +125,9 @@
 # change that conflicts with a main that moved is made again by the next
 # watch run, never in `land`: making it again runs Polestar's code.
 # The run ends red unless its PR merged: a refusal, a failed required check,
-# a conflict, or no merge within 45 minutes. The lab's
-# scheduler waits for the run and fails its CronJob on red
-# (CronJobNotSucceeding), so a stuck PR reaches the owner. A PR an earlier
+# a conflict, or no merge within 45 minutes. The
+# scheduler waits for the run and alerts on red,
+# so a stuck PR reaches the owner. A PR an earlier
 # run left open never holds a run back: every run does its work from main,
 # closes the earlier PR of its mode (a comment names the new one) and opens
 # its own; a PR a person pushed to stays open for them and the run pushes to
@@ -945,7 +945,7 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
         run: uv run --frozen python tools/kb/web.py --replay-issues "$HANDOFF/kb-issues.jsonl"
-      # Red unless the PR merged (tools/kb/land.py): the lab's scheduler
+      # Red unless the PR merged (tools/kb/land.py): the scheduler
       # reports a red run. The issues below run anyway. In watch mode a
       # conflict with a main that moved is outcome `moved`, red here; the next
       # watch run makes it again from main.
@@ -1021,7 +1021,7 @@ jobs:
       # Red when a kind's refusal repeats: an issue an earlier run opened that
       # this run still couldn't close (a refused Polestar bump, an addon whose
       # contract moved) waits for a person, and only a red run reaches the
-      # owner (the lab's scheduler waits for it). 2026-11-22: Polestar v0.4.2.1
+      # owner (the scheduler waits for it). 2026-11-22: Polestar v0.4.2.1
       # sat in an issue nobody read. A first refusal is green: the rest of the
       # mode landed, its issue says why and the next run tries again
       # (2026-12-06: one ForeverDB.net download that didn't match its manifest).

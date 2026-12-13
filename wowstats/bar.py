@@ -21,7 +21,7 @@ FONTS = tuple(f"fonts/{n}.woff2" for n in (
     "cinzel", "alegreya", "alegreya-italic", "alegreya-sans-400", "alegreya-sans-500", "alegreya-sans-700"))
 FILES = ("base.css", "theme.js", "favicon.svg", *FONTS)
 # The tab icon on the full view: under /privacy/, the one prefix a login
-# proxy lets through before the login (the lab's Traefik did answer 401 to
+# proxy lets through before the login (a Traefik login proxy did answer 401 to
 # /favicon.ico on every page, 2026-11-20). The app also answers /favicon.ico
 # and /favicon.svg before any login (wowstats.ui), for the browsers that ask
 # anyway.

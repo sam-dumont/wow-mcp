@@ -1,5 +1,5 @@
 # The benchmarks of tools/loadtest on a Linux runner, on demand: never on a
-# pull request, never on the owner's Mac (it shares the machine with the
+# pull request, never on a local machine (it shares the machine with the
 # game). The server under test runs in its own cgroup v2 folder with a CPU
 # set and a memory cap, swap off; the clients and this job stay outside it,
 # on the other CPUs. Each run is timed with the cgroup's CPU and memory

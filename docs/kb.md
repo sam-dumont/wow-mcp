@@ -879,8 +879,7 @@ issue, and that issue alone reached nobody (a Polestar release, 2026-11-22).
 A refused Polestar bump puts the tree and the Polestar checkout back at the
 known tag, so the other kinds in the PR are gated against what main has. The owner's
 scheduler waits for each run it starts and fails when the run does, which
-raises the lab's usual alert (two red runs in a row: `CronJobNotSucceeding`
-on Slack and the phone). A PR left open by a red run is picked up by the
+raises the owner's usual alert (two red runs in a row). A PR left open by a red run is picked up by the
 next run's `reconcile`, whatever its mode: rebased when BEHIND, merged
 when green, and replaced by the next run of its mode when refused, red or
 conflicting.

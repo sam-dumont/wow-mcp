@@ -56,8 +56,8 @@ and reads no page. In order:
    an expired token.
 5. The step ends red unless the PR merged (or there was nothing to land): a
    refusal, a failed check, a conflict, or no merge within
-   SHEPHERD_S. The lab's scheduler waits for the run and reports a red one
-   (its CronJob fails: CronJobNotSucceeding). Before 2026-11-22 a red PR
+   SHEPHERD_S. The scheduler waits for the run and reports a red one.
+   Before 2026-11-22 a red PR
    left the run green and nobody saw it (#99).
 6. Nothing committed and an earlier run's PR still open: nothing to land
    here, the PR is left as it is (the next run that commits replaces it).
@@ -659,7 +659,7 @@ def _main(argv: list[str] | None = None) -> int:
             done = json.loads(p.read_text(encoding="utf-8")) if p.exists() else []
             p.write_text(json.dumps(done + [k for k in kinds if k not in done]) + "\n", encoding="utf-8")
         output(outcome=outcome, pr=n or "", landed=1 if landed else 0)
-        if code:  # red: the lab's scheduler waits for this run and reports it
+        if code:  # red: the scheduler waits for this run and reports it
             print(f"::error::{' '.join((detail or reason).split())[:400]}")
         elif outcome == "moved":
             print(f"main moved and the change conflicts with it ({detail}): the workflow makes it again on main")

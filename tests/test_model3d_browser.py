@@ -5,7 +5,7 @@ frame drawing with our viewer, the Updated/Classic switch, and the
 fallback to the picture when there is nothing to draw. No game file, no
 network: the browser may only reach the local server.
 
-Heavy: run through ~/.local/bin/wow-heavy, one browser suite at a time.
+Heavy: run on a machine with headroom, one browser suite at a time.
 """
 
 from __future__ import annotations

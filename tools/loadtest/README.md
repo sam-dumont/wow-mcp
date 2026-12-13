@@ -59,7 +59,7 @@ IMAGE=ghcr.io/sam-dumont/wow-mcp:<tag>@sha256:<digest> tools/loadtest/k8s/up.sh
 kubectl delete namespace wow-loadtest
 ```
 
-From a shell with only `kubectl` (the lab MCP: argv only, no stdin, short
+From a shell with only `kubectl` (argv only, no stdin, short
 argv, no egress from the caller), four short commands; the pod fetches
 `k8s/launch.sh` at `REF` and does the rest:
 

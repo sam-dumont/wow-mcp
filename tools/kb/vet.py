@@ -18,6 +18,13 @@ sat there for hours.
 
 A record the pass didn't write (a merge's result, say) isn't dropped here:
 the gates refuse it over the whole tree, as before.
+
+A dropped statement no longer covers the staff-post lines it quoted, so each
+of its quotes goes into the KB's coverage.json as a refusal with the check's
+reason (tools/kb/coverage.py: "a proposal the code refused, with why"). On
+13 Dec 2026 the class-change post's statements were dropped for having no
+class, and the coverage gate then refused the whole PR for the lines they had
+covered.
 """
 
 from __future__ import annotations
@@ -35,7 +42,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-import gates  # noqa: E402, I001 (tools/kb, beside this file)
+import coverage  # noqa: E402, I001 (tools/kb, beside this file)
+import gates  # noqa: E402
 import lifecycle  # noqa: E402
 import web  # noqa: E402
 
@@ -94,13 +102,38 @@ def vet(sources: dict[str, str], today: date) -> list[dict]:
                 print(f"not the pass's record, left to the gates: {name} {rid}: {why}", file=sys.stderr)
         if not bad:
             break
+        by_id = {str(r.get("id")): r for d in dated.values() for _, _, r in gates.records({"x": d})}
         for doc in dated.values():
             _drop(doc, set(bad))
-        dropped += [{"id": rid, "file": name, "why": why} for rid, (name, why) in bad.items()]
+        dropped += [{"id": rid, "file": name, "why": why, "record": by_id.get(rid) or {}}
+                    for rid, (name, why) in bad.items()]
     for name, doc in dated.items():
         if api.document(f"research/{name}.json") != doc:
             api.put_document(f"research/{name}.json", doc)
-    return dropped
+    refuse_in_coverage(dropped)
+    return [{k: v for k, v in d.items() if k != "record"} for d in dropped]
+
+
+def refuse_in_coverage(dropped: list[dict]) -> None:
+    """Each dropped statement's quotes of a staff post, as refusals of that post's lines in coverage.json."""
+    cov = coverage.load()
+    changed = False
+    for d in dropped:
+        r = d.get("record") or {}
+        cites = [(s.get("url"), s.get("quote")) for s in r.get("sources") or [] if isinstance(s, dict)]
+        cites.append((r.get("source_url"), r.get("quote")))
+        why = f"proposed, then refused by the checks (tools/kb/vet.py): {_safe(d['why'])}"
+        for url, quote in cites:
+            post = cov["posts"].get(coverage.post_key(url) or "")
+            q = " ".join(str(quote or "").split()[:coverage.QUOTE_KEEP])
+            if post is None or len(q.split()) < 2:
+                continue
+            refused = post.setdefault("refused", [])
+            if not any(x.get("quote") == q for x in refused):
+                refused.append({"quote": q, "why": why[:300]})
+                changed = True
+    if changed:
+        coverage.save(cov)
 
 
 def _safe(t: str) -> str:  # a reason can carry a model's words: no link syntax, no @mention
