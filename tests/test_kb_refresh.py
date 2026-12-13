@@ -345,6 +345,84 @@ def test_a_page_the_cost_cap_left_unread_never_holds_back_the_page_read_before_i
     assert any("could cost" in s for s in out["skipped"])
 
 
+# ---------------------------------------------------------------- never pay twice (cost audit, 13 Dec 2026)
+# $98.50 over a month, 56 of 74 runs red: forum-2447823 was read four times on 12 Dec at about $1.10 each, every
+# run's PR failing after its model pass and the next run asking the same question again.
+
+HUNTER = {"statements": [{"topic": "pets", "text": "Hunter pets lose happiness at the normal rate again.",
+                          "confidence": "high", "supersedes": "",
+                          "quote": "Fixed an issue where Hunter pets lost happiness too fast."}]}
+
+
+def test_a_run_after_a_failed_one_takes_the_kept_answer_and_pays_nothing(state, tmp_path, monkeypatch):
+    monkeypatch.setenv("KB_ANSWER_CACHE", str(tmp_path))
+    page = {state["official"][0]["url"]: PAGE.encode()}
+    first = Client(HUNTER)
+    out1 = refresh.run(["hotfixes"], first, Fetch(page), cap=3.0, day="2026-12-12")
+    assert len(first.requests) == 1 and out1["spent_usd"] > 0
+    # The run's PR failed; main didn't move, the next run reads the same page.
+    again = Client({"statements": []})
+    out2 = refresh.run(["hotfixes"], again, Fetch(page), cap=3.0, day="2026-12-12")
+    assert again.requests == [] and out2["spent_usd"] == 0 and out2["meter"].reused == 1
+    assert out2["read"] == ["hotfixes"] and out2["doc"]["statements"] == out1["doc"]["statements"]
+    assert "answered from an earlier run" in out2["meter"].markdown("t")
+    # A page that changed is a new question: the model reads it.
+    changed = {state["official"][0]["url"]: PAGE.replace("Hunter", "Hunter's").encode()}
+    third = Client(HUNTER)
+    refresh.run(["hotfixes"], third, Fetch(changed), cap=3.0, day="2026-12-12")
+    assert len(third.requests) == 1
+
+
+def test_no_kept_answer_without_the_cache_and_no_kept_refusal(tmp_path, monkeypatch):
+    monkeypatch.delenv("KB_ANSWER_CACHE", raising=False)
+    c = Client({"statements": []})
+    for _ in range(2):
+        refresh.call(c, refresh.Meter(3.0), "sys", refresh.SCHEMA, "page", "p")
+    assert len(c.requests) == 2
+    monkeypatch.setenv("KB_ANSWER_CACHE", str(tmp_path))
+    c.messages.create = lambda **kw: (c.requests.append(kw) or SimpleNamespace(stop_reason="refusal", usage=c.usage,
+                                                                               content=[]))
+    for _ in range(2):
+        refresh.call(c, refresh.Meter(3.0), "sys", refresh.SCHEMA, "page", "p")
+    assert len(c.requests) == 4, "a refusal is asked again"
+
+
+def test_the_daily_cap_holds_across_runs(state, tmp_path, monkeypatch):
+    monkeypatch.setenv("KB_ANSWER_CACHE", str(tmp_path))
+    monkeypatch.setenv("KB_REFRESH_DAILY_MAX_USD", "0.5")
+    c = Client({"statements": []}, usage={"input_tokens": 50_000, "output_tokens": 1_000})  # $0.22 a call
+    refresh.call(c, refresh.Meter(3.0), "sys", refresh.SCHEMA, "one", "p")
+    assert refresh.spent_today() == pytest.approx(0.22)
+    # Another run, a new meter: the day's spend is what counts.
+    with pytest.raises(refresh.OverBudget, match="daily cap"):
+        refresh.call(c, refresh.Meter(3.0), "sys", refresh.SCHEMA, "two", "p")
+    assert len(c.requests) == 1
+    # A kept answer still costs nothing and goes through.
+    refresh.call(c, refresh.Meter(3.0), "sys", refresh.SCHEMA, "one", "p")
+    assert len(c.requests) == 1
+    # A page is left unread, named, never half read.
+    out = refresh.run(["hotfixes"], c, Fetch({state["official"][0]["url"]: PAGE.encode()}), cap=3.0,
+                      day="2026-12-13")
+    assert out["unread"] == ["hotfixes"] and any("daily cap" in w for w in out["skipped"])
+    assert len(c.requests) == 1
+
+
+def test_the_workflow_keeps_the_answers_and_the_days_spend_between_runs():
+    yaml = pytest.importorskip("yaml")
+    wf = yaml.safe_load((ROOT / ".github" / "workflows" / "kb-refresh.yaml").read_text())
+    # One run at a time: a second dispatch queues, then finds its answers kept.
+    assert wf["concurrency"] == {"group": "kb-refresh", "cancel-in-progress": False}
+    job = wf["jobs"]["run"]
+    assert job["env"]["KB_ANSWER_CACHE"] and float(job["env"]["KB_REFRESH_DAILY_MAX_USD"]) > 0
+    uses = [str(s.get("uses", "")) for s in job["steps"]]
+    restore = next(i for i, u in enumerate(uses) if u.startswith("actions/cache/restore@"))
+    save = next(i for i, u in enumerate(uses) if u.startswith("actions/cache/save@"))
+    model = [i for i, s in enumerate(job["steps"]) if "model pass" in s.get("name", "").lower()]
+    assert restore < min(model) and save > max(model)
+    # Saved whatever the passes did: a failed run's answers are what the next run reuses.
+    assert job["steps"][save]["if"].startswith("always()")
+
+
 def test_a_superseded_statement_leaves_the_kb(tmp_path, monkeypatch):
     from tests import kbtest
     from wowstats.analysis import kb

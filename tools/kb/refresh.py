@@ -39,6 +39,15 @@ page starts only when all its pieces fit what is left, a call that could cross
 it is never made, and the run names every page it didn't read; the workflow
 ends red on them. Credentials: Anthropic Workload Identity Federation from
 the workflow's OIDC token (the ANTHROPIC_* variables), no API key.
+
+A run never pays twice for the same question. Every answer is kept under
+KB_ANSWER_CACHE (a directory the workflow carries from run to run), keyed by
+the hash of everything the call sends; the same call later is answered from
+there, no model, no cost. On 12 Dec 2026 forum-2447823 was read four times at
+about $1.10 each because the PR of each run failed after its pass and the
+next run asked the same question again. A daily cap across runs and passes,
+KB_REFRESH_DAILY_MAX_USD, is checked before each call against the day's spend
+(KB_ANSWER_CACHE/spend.json, by UTC day) plus that call's worst case.
 """
 
 from __future__ import annotations
@@ -51,6 +60,7 @@ import re
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -199,6 +209,7 @@ class Meter:
         self.cap, self.model, self.spent, self.last = cap, model, 0.0, 0.0
         self.calls: list[dict] = []  # one row per call, for the job summary
         self.cached = False  # a cached prefix was written this run: later calls read it
+        self.reused = 0  # calls answered from an earlier run (KB_ANSWER_CACHE)
 
     def estimate(self, content: str, prefix: str = "", cache: bool = False) -> float:
         """One call's worst case: its input, its prefix (an hour's cache write the first time, a cache read
@@ -223,6 +234,11 @@ class Meter:
         if self.spent + need > self.cap:
             raise OverBudget(f"stopped at ${self.spent:.2f}: the next call could cost ${need:.2f} and cross "
                              f"${self.cap:.2f}")
+        daily, today = daily_cap(), spent_today()
+        if daily is not None and today + need > daily:
+            raise OverBudget(f"daily cap: ${today:.2f} spent today (UTC) across runs, the next call could cost "
+                             f"${need:.2f} and cross KB_REFRESH_DAILY_MAX_USD ${daily:.2f}; no more model calls "
+                             "today")
 
     def add(self, usage, what: str = "") -> float:
         i, o, cr = PRICES[self.model]
@@ -240,6 +256,7 @@ class Meter:
                 + hour * i * 2 + (written - hour) * i * 1.25) / 1e6
         self.spent += cost
         self.last = cost
+        add_spent_today(cost)
         self.cached = self.cached or bool(written or row["cache_read"])
         self.calls.append(row | {"usd": round(cost, 4)})
         print(f"model call {what[:80]}: input {row['input']}, cache_creation_input_tokens {written}, "
@@ -249,13 +266,91 @@ class Meter:
     def markdown(self, title: str) -> str:
         """The calls as a table, for $GITHUB_STEP_SUMMARY: what each read and
         what the cache saved."""
+        reused = f" {self.reused} more answered from an earlier run, $0." if self.reused else ""
         if not self.calls:
-            return f"### {title}\n\nNo model call.\n"
+            return f"### {title}\n\nNo model call.{reused}\n"
         rows = "\n".join(f"| {c['what'][:70].replace('|', '/')} | {c['input']:,} | {c['cache_write']:,} | "
                          f"{c['cache_read']:,} | {c['output']:,} | ${c['usd']:.4f} |" for c in self.calls)
         return (f"### {title}\n\n| Call | Input | cache_creation_input_tokens | cache_read_input_tokens | Output "
                 f"| Cost |\n|---|---:|---:|---:|---:|---:|\n{rows}\n\n{len(self.calls)} calls, "
-                f"${self.spent:.2f}.\n")
+                f"${self.spent:.2f}.{reused}\n")
+
+
+def answer_dir() -> Path | None:
+    """Where answers and the day's spend are kept between runs (KB_ANSWER_CACHE); None: nowhere."""
+    d = os.environ.get("KB_ANSWER_CACHE")
+    return Path(d) if d else None
+
+
+def daily_cap() -> float | None:
+    v = os.environ.get("KB_REFRESH_DAILY_MAX_USD")
+    return float(v) if v else None
+
+
+def _spend_file() -> Path | None:
+    d = answer_dir()
+    return d / "spend.json" if d else None
+
+
+def _today() -> str:
+    return datetime.now(UTC).date().isoformat()
+
+
+def spent_today() -> float:
+    """What the model passes spent today (UTC), every run and pass that kept KB_ANSWER_CACHE."""
+    f = _spend_file()
+    if not f or not f.is_file():
+        return 0.0
+    try:
+        return float(json.loads(f.read_text(encoding="utf-8")).get(_today()) or 0)
+    except (ValueError, AttributeError):
+        return 0.0
+
+
+def add_spent_today(usd: float) -> None:
+    f = _spend_file()
+    if not f:
+        return
+    try:
+        days = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
+    except ValueError:
+        days = {}
+    days = {k: v for k, v in days.items() if k >= _today()[:8]}  # this month's days only
+    days[_today()] = round(float(days.get(_today()) or 0) + usd, 6)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(days, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def answer_key(model: str, system: str, schema: dict, prefix: str, content: str, constrained: bool) -> str:
+    """The hash of everything a call sends: the same key is the same question."""
+    blob = json.dumps([model, MAX_TOKENS, system, schema, prefix, content, constrained], sort_keys=True,
+                      ensure_ascii=False)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+
+def kept_answer(key: str):
+    """A kept answer for this question, as a response (stop_reason, content), or None."""
+    d = answer_dir()
+    f = d / "answers" / f"{key}.json" if d else None
+    if not f or not f.is_file():
+        return None
+    try:
+        got = json.loads(f.read_text(encoding="utf-8"))
+        return SimpleNamespace(stop_reason=got["stop_reason"],
+                               content=[SimpleNamespace(type="text", text=got["text"])])
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
+def keep_answer(key: str, r) -> None:
+    """The answer, kept for a later run asking the same; not a refusal (the model may answer next time)."""
+    d = answer_dir()
+    if not d or r.stop_reason == "refusal":
+        return
+    body = next((b.text for b in r.content if getattr(b, "type", "") == "text"), "")
+    (d / "answers").mkdir(parents=True, exist_ok=True)
+    (d / "answers" / f"{key}.json").write_text(json.dumps({"stop_reason": r.stop_reason, "text": body}),
+                                               encoding="utf-8")
 
 
 def step_summary(meter: Meter, title: str) -> None:
@@ -420,17 +515,26 @@ def call(client, meter: Meter, system: str, schema: dict, content: str, what: st
     answer to it (conform): the meta pass's schema is past what the API compiles ("The compiled grammar is
     too large", 8 Dec 2026), and tools/kb/schema_check.py checks the constrained ones at the start of a run.
     `cut`: an answer stopped at max_tokens raises Cut (the caller asks again in smaller pieces)."""
-    meter.check(meter.estimate(system + content, prefix, cache))
-    blocks = ([{"type": "text", "text": prefix, **({"cache_control": CACHE} if cache else {})}] if prefix else [])
-    if not constrained:
-        system = (f"{system}\n\nAnswer with one JSON object and nothing else, as this JSON schema says (every "
-                  f"property it lists, in its types and words):\n{json.dumps(schema, separators=(',', ':'))}")
-    r = client.messages.create(
-        model=meter.model, max_tokens=MAX_TOKENS, system=system,
-        output_config={"effort": "high", **({"format": {"type": "json_schema", "schema": schema}}
-                                            if constrained else {})},
-        messages=[{"role": "user", "content": [*blocks, {"type": "text", "text": content}] if blocks else content}])
-    meter.add(r.usage, what)
+    key = answer_key(meter.model, system, schema, prefix, content, constrained)
+    r = kept_answer(key)
+    if r is not None:
+        meter.reused += 1
+        print(f"model call {what[:80]}: answered from an earlier run (KB_ANSWER_CACHE), $0", file=sys.stderr)
+    else:
+        meter.check(meter.estimate(system + content, prefix, cache))
+        blocks = ([{"type": "text", "text": prefix, **({"cache_control": CACHE} if cache else {})}]
+                  if prefix else [])
+        if not constrained:
+            system = (f"{system}\n\nAnswer with one JSON object and nothing else, as this JSON schema says (every "
+                      f"property it lists, in its types and words):\n{json.dumps(schema, separators=(',', ':'))}")
+        r = client.messages.create(
+            model=meter.model, max_tokens=MAX_TOKENS, system=system,
+            output_config={"effort": "high", **({"format": {"type": "json_schema", "schema": schema}}
+                                                if constrained else {})},
+            messages=[{"role": "user",
+                       "content": [*blocks, {"type": "text", "text": content}] if blocks else content}])
+        meter.add(r.usage, what)
+        keep_answer(key, r)
     if cut and r.stop_reason == "max_tokens":
         raise Cut(what)
     if r.stop_reason in ("refusal", "max_tokens"):
@@ -464,6 +568,14 @@ def ask(client, meter: Meter, page_url: str, text: str, known: list[dict], cache
     if skipped is not None:
         skipped.extend(x for x in got.get("skipped") or [] if isinstance(x, dict))
     return got.get("statements") or [] if "statements" in got else None
+
+
+def piece_cost(meter: Meter, page_url: str, text: str, known: list[dict], cache: bool) -> float:
+    """One piece's worst case as ask() sends it; 0 when an earlier run's answer is kept."""
+    content, prefix = page_block(page_url, text), known_block(relevant(known, text))
+    if kept_answer(answer_key(meter.model, SYSTEM, SCHEMA, prefix, content, True)) is not None:
+        return 0.0
+    return meter.estimate(SYSTEM + content, prefix, cache)
 
 
 def post_text(posts_lines: dict[int, list[str]], quotes: dict[str, str]) -> str:
@@ -717,11 +829,17 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
         # A page is read whole or not at all, so it starts only when every piece of it fits what the cap
         # leaves: 11 Dec 2026 (#777) the cap stopped the hotfixes page after two of its pieces, $0.50 spent
         # for nothing. A page that doesn't fit is left for the next run; a smaller one after it may still fit.
-        need = sum(meter.estimate(SYSTEM + page_block(page_url, post_text(pc, quotes)),
-                                  known_block(relevant(known, post_text(pc, quotes))), cache) for pc in queue)
+        # A piece an earlier run already asked costs nothing (KB_ANSWER_CACHE).
+        need = sum(piece_cost(meter, page_url, post_text(pc, quotes), known, cache) for pc in queue)
         if meter.spent + need > meter.cap:
             skipped.append(f"{key}: not started at ${meter.spent:.2f}: its {len(queue)} calls could cost "
                            f"${need:.2f} and cross ${meter.cap:.2f}")
+            unread.append(key)
+            continue
+        if (daily := daily_cap()) is not None and need and spent_today() + need > daily:
+            skipped.append(f"{key}: not started, daily cap: ${spent_today():.2f} spent today (UTC), its "
+                           f"{len(queue)} calls could cost ${need:.2f} and cross KB_REFRESH_DAILY_MAX_USD "
+                           f"${daily:.2f}")
             unread.append(key)
             continue
         posts = got.get("posts")

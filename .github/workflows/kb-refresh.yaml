@@ -25,8 +25,10 @@
 # 2026-12-01, after the review of #464). The build jobs run what an upstream
 # controls: `build` (watch) runs Polestar's planner and Lua and the exporters
 # on its release; `run` (the model's modes) hands web pages to the model.
-# Neither has an environment, a secret, the App's token or a cache it writes;
-# `build` has no OIDC either. Each hands over one artifact (tools/kb/apply.py
+# Neither has an environment, a secret or the App's token; `build` writes no
+# cache, `run` only the pinned embedding model and the model's own answers
+# (KB_ANSWER_CACHE, taken back only for the very same question, then through
+# the same vet and gates); `build` has no OIDC either. Each hands over one artifact (tools/kb/apply.py
 # pack), assumed written by an attacker. `land` (environment main-only) runs
 # only main's code from its own checkout, reads that artifact as data
 # (tools/kb/apply.py apply: every path and line against tools/kb/allowed.py,
@@ -377,6 +379,12 @@ jobs:
     env:
       # The model pass's spend cap per run, in USD (tools/kb/refresh.py).
       KB_REFRESH_MAX_USD: "3"
+      # Every model pass's answers, kept from run to run by the hash of what was asked, and the day's spend
+      # across runs (tools/kb/refresh.py; restored and saved below). Cost audit 2026-12-13: $98.50 in a month,
+      # one staff post read four times on 12 Dec because each run's PR failed after its pass.
+      KB_ANSWER_CACHE: .cache/kb-answers
+      # Every pass of every run of a UTC day together, in USD: past it no model call starts that day.
+      KB_REFRESH_DAILY_MAX_USD: "6"
       # `meta`, the weekly review's old name, runs as `review`.
       MODE: ${{ inputs.mode == 'watch' && 'official' || inputs.mode == 'meta' && 'review' || inputs.mode }}
       BRANCH: kb-${{ inputs.mode == 'watch' && 'official' || inputs.mode == 'meta' && 'review' || inputs.mode }}
@@ -416,6 +424,13 @@ jobs:
           set -eu
           uv run --frozen python -m wowstats.analysis.embed fetch .cache/kb-model
           echo "KB_EMBED_MODEL_DIR=$GITHUB_WORKSPACE/.cache/kb-model" >> "$GITHUB_ENV"
+      # The answers earlier runs kept and the day's spend (KB_ANSWER_CACHE): the newest run's. Only answers to
+      # the very same question are taken, and they go through the same vet and gates as a fresh one.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/kb-answers
+          key: kb-answers-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: kb-answers-
       - name: Where the run starts
         id: base
         run: |
@@ -619,6 +634,12 @@ jobs:
           ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
           ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
         run: tools/kb/with-oidc.sh uv run --frozen python tools/kb/hunt.py --summary "$RUNNER_TEMP/meta-summary.md"
+      # Saved whatever the passes did: a run whose PR fails after its pass leaves its answers to the next run.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: always() && hashFiles('.cache/kb-answers/**') != ''
+        with:
+          path: .cache/kb-answers
+          key: kb-answers-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Remove the token and the collected text
         if: always()
         run: |
