@@ -27,6 +27,13 @@ Everything runs (`full=true`), never a silent skip, when:
 - a selected test file whose name is not a plain path (it goes into a shell
   command).
 
+A release commit (release.yml's pull request, and its push to main) runs only
+the tests of what it moves: when every changed file is one `release.py apply`
+writes or the shipper's signature, and each of those differs from the base on
+its version line alone (release_bump), the version and signature tests run
+and nothing else. release.yml ran the whole suite and the browsers on the
+same tree before it opened the pull request (#751).
+
 A push to main is scoped by the merged commit's own diff (`before`..`after`):
 main's ruleset takes only an up-to-date branch, so it is the diff its pull
 request was scoped by. immich-memories runs everything on main instead.
@@ -54,9 +61,11 @@ HERE = Path(__file__).resolve().parent
 # `python3 -I` (ci.yml's changes job), and the pull request's tree is only read.
 sys.path.append(str(HERE))
 sys.path.append(str(HERE / "kb"))
+sys.path.append(str(HERE / "release"))
 
 import allowed  # noqa: E402  tools/kb/allowed.py: what the KB job may merge by itself
 from change_rules import ROOT, all_tests, direct_imports, is_browser, select, text_of  # noqa: E402, F401
+from release import TARGETS as RELEASE_LINES  # noqa: E402  the files and lines a release commit rewrites
 
 EVAL = "tests/test_eval_mcp.py"  # ci.yml runs it on its own ("MCP answers and probes")
 WINDOWS = "tests/test_windows_e2e.py"
@@ -152,6 +161,12 @@ IMAGE = (
     "tools/image_layout_check.py",
     "tests/mcp/oidc_standin.py",
 )
+# A release commit: the files `release.py apply` writes, and the signature
+# release.yml's sign job makes. The tests that read them (the version lines
+# agree, the server announces the shipper, the signature checks).
+SIGNATURE = "shipper/update-signature.json"
+RELEASE_FILES = frozenset({*(rel for rel, *_ in RELEASE_LINES), SIGNATURE})
+RELEASE_TESTS = ("tests/test_release.py", "tests/test_shipper_signing.py", "tests/test_shipper_update.py")
 SAFE = re.compile(r"^[A-Za-z0-9_./-]+$")
 SHARD_TIMES = ROOT / "tests" / "shard_times.json"
 PARTS = 4  # ci.yml's pytest parts for the whole suite
@@ -167,7 +182,7 @@ ALWAYS_ON = {
     "codeql.yml": {"analyze"},
     "dependency-review.yml": {"review"},
     # A pull request runs these only when its path filter names the change.
-    "release.yml": {"plan", "ci", "browser", "sign", "prepare", "build", "merge", "publish", "pages"},
+    "release.yml": {"plan", "reuse", "ci", "browser", "sign", "prepare", "land", "build", "merge", "publish", "pages"},
     "route-reference.yml": {"check"},
     # Deletes a closed pull request's own caches: nothing to scope.
     "pr-cache-cleanup.yml": {"delete"},
@@ -227,15 +242,20 @@ def pytest_parts(files: list[str], with_eval: bool) -> list[list[str]]:
     return [p for i, p in enumerate(parts) if p or (i == 0 and with_eval)]
 
 
-def scope(paths: list[str], event: str, deleted: frozenset[str] = frozenset()) -> dict:
+def scope(paths: list[str], event: str, deleted: frozenset[str] = frozenset(), release: bool = False) -> dict:
     """{full, one bool per job in JOBS, pytest_parts, browser_parts, why}:
     the parts' test files, empty lists on a full run (each part then takes
     its share of the whole suite with --shard). A test file or a job is left
-    out only when the rules show the change can't reach it."""
+    out only when the rules show the change can't reach it. `release`: the
+    diff is a release commit's (release_bump)."""
     if event not in ("pull_request", "push"):
         return everything(f"{event}: everything runs")
     if not paths:
         return everything("no diff to read: everything runs")
+    if release and set(paths) <= RELEASE_FILES and not deleted:
+        found = {"full": False, **dict.fromkeys(JOBS, False), "browser_parts": []}
+        return {**found, "pytest": True, "pytest_parts": pytest_parts(list(RELEASE_TESTS), False),
+                "why": ["a release commit (version lines and the shipper's signature): their tests only"]}
     for p in paths:
         if _matches(p, EVERY_JOB):
             return everything(f"{p}: every job reads it, everything runs")
@@ -309,6 +329,40 @@ def changed(base: str, head: str, event: str) -> tuple[list[str], frozenset[str]
     return sorted({p for _, p in rows}), frozenset(p for st, p in rows if st.startswith("D"))
 
 
+def _show(rev: str, path: str) -> str | None:
+    r = subprocess.run(["git", "show", f"{rev}:{path}"], cwd=ROOT, capture_output=True, text=True)
+    return None if r.returncode else r.stdout
+
+
+def _unversioned(path: str, text: str) -> str | None:
+    """TEXT with its version line blanked, None if it hasn't exactly one."""
+    pattern = next(p for rel, p, _ in RELEASE_LINES if rel == path)
+    out, n = re.subn(pattern, lambda m: f"{m.group(1)}{m.group(2)}", text, count=1, flags=re.M)
+    return out if n == 1 else None
+
+
+def release_bump(base: str, head: str, event: str, paths: list[str]) -> bool:
+    """Whether base..head is a release commit: it moves the version in
+    pyproject.toml, touches no file but RELEASE_FILES, and each versioned file
+    differs from the base on its version line only (the signature is checked
+    by its own tests, and by every shipper that reads it)."""
+    if not paths or "pyproject.toml" not in paths or not set(paths) <= RELEASE_FILES:
+        return False
+    if event == "pull_request":
+        r = subprocess.run(["git", "merge-base", base, head], cwd=ROOT, capture_output=True, text=True)
+        if r.returncode:
+            return False
+        base = r.stdout.strip()
+    for path in sorted(set(paths) - {SIGNATURE}):
+        old, new = _show(base, path), _show(head, path)
+        if old is None or new is None or old == new:
+            return False
+        a, b = _unversioned(path, old), _unversioned(path, new)
+        if a is None or a != b:
+            return False
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--event", required=True)
@@ -323,7 +377,8 @@ def main(argv: list[str] | None = None) -> int:
         paths, deleted = changed(args.base, args.head, args.event)
     else:
         paths, deleted = [], frozenset()
-    found = scope(paths, args.event, deleted)
+    bump = args.paths is None and release_bump(args.base, args.head, args.event, paths)
+    found = scope(paths, args.event, deleted, release=bump)
     print("\n".join(found["why"]))
     lines = [f"{k}={v}" for k, v in outputs(found).items()]
     print("\n".join(lines))

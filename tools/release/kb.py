@@ -37,7 +37,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from release import ROOT, VERSION_RE, Version, current_version, git_tags  # noqa: E402
+from release import ROOT, VERSION_RE, Version, current_version, git_tags, last_tag  # noqa: E402
 
 BRANCH_RE = re.compile(r"^kb-(watch|refresh|sweep|meta)$")
 LABEL = "kb-watch"  # tools/kb/land.py puts it on every PR it opens
@@ -275,10 +275,6 @@ def kb_pr(repo: str, sha: str) -> tuple[int, str] | None:
         if mode:
             return int(pr["number"]), mode
     return None
-
-
-def last_tag(root: Path) -> str:
-    return git(root, "describe", "--tags", "--abbrev=0", "--match", "v[0-9]*", "HEAD", check=False)
 
 
 def changes_since(root: Path, repo: str, since: str) -> list[Change]:

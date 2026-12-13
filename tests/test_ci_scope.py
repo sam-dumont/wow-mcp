@@ -545,3 +545,73 @@ def test_the_gate_needs_and_reads_every_test_job():
     assert test_jobs <= set(gate["needs"]), f"the gate must need: {sorted(test_jobs - set(gate['needs']))}"
     unread = [j for j in test_jobs if f"needs.{j}.result" not in runs]
     assert not unread, f"the gate must check these results: {unread}"
+
+
+# ------------------------------------------------------- a release commit (#751)
+
+
+@pytest.fixture
+def bump(tmp_path, monkeypatch):
+    """A repository with the files a release commit writes, at the base; release(version) commits the bump."""
+    release = __import__("sys").modules["release"]  # tools/release/release.py, as the scope imported it
+    import shutil
+    import subprocess
+
+    def git(*args):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.org", *args], cwd=tmp_path,
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    for rel in tool.RELEASE_FILES:
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / rel, tmp_path / rel)
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-qm", "base")
+    monkeypatch.setattr(tool, "ROOT", tmp_path)
+
+    def commit(version=None, extra=None):
+        if version:
+            release.apply(tmp_path, release.Version.parse(version))
+            (tmp_path / tool.SIGNATURE).write_text('{"statement": "' + version + '"}\n')
+        for path, line in (extra or {}).items():
+            with (tmp_path / path).open("a") as f:
+                f.write(line)
+        git("add", "-A")
+        git("commit", "-qm", "release")
+        paths = git("diff", "--name-only", "HEAD~1", "HEAD").split()
+        return tool.release_bump("HEAD~1", "HEAD", "push", paths), paths
+    return commit
+
+
+def test_a_release_commit_runs_only_its_version_tests(bump):
+    ok, paths = bump("99.0.0")
+    assert ok and set(paths) == tool.RELEASE_FILES
+    found = tool.scope(paths, "pull_request", release=True)
+    assert not found["full"] and ran(found) == {"pytest"}
+    assert files(found) == set(tool.RELEASE_TESTS) and all((ROOT / t).is_file() for t in tool.RELEASE_TESTS)
+    out = tool.outputs(found)
+    assert out["windows"] == out["image"] == out["browser"] == out["logsql"] == "false"
+
+
+@pytest.mark.parametrize("extra", [
+    {"pyproject.toml": "\n[tool.x]\ny = 1\n"},  # beside the version line, in a file it writes
+    {"uv.lock": "\n# x\n"},
+])
+def test_anything_beside_the_version_line_is_no_release_commit(bump, extra):
+    ok, paths = bump("99.0.0", extra)
+    assert not ok
+    assert tool.scope(paths, "pull_request", release=ok)["full"]
+
+
+def test_a_file_a_release_never_writes_is_no_release_commit(bump, tmp_path):
+    (tmp_path / "wowstats").mkdir(exist_ok=True)
+    (tmp_path / "wowstats" / "x.py").write_text("x = 1\n")
+    ok, paths = bump("99.0.0")
+    assert not ok and "wowstats/x.py" in paths
+    # And the scope never takes the flag for more than the release's files.
+    assert tool.scope([*paths], "pull_request", release=True)["full"]
+
+
+def test_the_signature_alone_is_no_release_commit(bump):
+    ok, _ = bump(extra={tool.SIGNATURE: "\n"})
+    assert not ok

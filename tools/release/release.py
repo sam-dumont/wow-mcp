@@ -154,8 +154,13 @@ def commits(root: Path, since: str | None, head: str = "HEAD") -> list[tuple[str
 
 
 def pending(root: Path, current: Version) -> str:
-    """The changes landed since the commit that set the tree's version (its release commit)."""
-    base = git(root, "log", "-1", "--format=%H", "-S", f'version = "{current}"', "--", "pyproject.toml").strip()
+    """The changes landed since the tree's version was released (its tag), or
+    since the commit that set it (its release commit) while it has none. The
+    tag, when there is one: a release whose main moved during its run is
+    tagged on the commit it checked, and what merged after that is pending."""
+    tag = f"v{current}"
+    base = tag if tag in git_tags(root) else git(
+        root, "log", "-1", "--format=%H", "-S", f'version = "{current}"', "--", "pyproject.toml").strip()
     return "\n".join(f"{sha[:12]} {subject}" for sha, subject in commits(root, base or None))
 
 
@@ -325,8 +330,21 @@ def ranges(tags: Iterable[str], version: Version) -> list[tuple[str, str | None]
     return out
 
 
-def merged_tags(root: Path, head: str) -> list[str]:
-    return git(root, "tag", "--merged", head, "--list", "v*").split()
+def released_tags(root: Path, head: str = "HEAD") -> list[str]:
+    """The v* tags HEAD contains, and those at or below the tree's version:
+    a release whose main moved during its run is tagged on the commit it
+    checked, off main's line (release.yml, land), where `git tag --merged`
+    misses it."""
+    merged = set(git(root, "tag", "--merged", head, "--list", "v*").split())
+    current = current_version(root)
+    return sorted(t for t in git_tags(root) if t in merged or (
+        VERSION_RE.match(t[1:]) and Version.parse(t[1:]).order() <= current.order()))
+
+
+def last_tag(root: Path) -> str:
+    """The newest release's tag (released_tags), "" if none."""
+    tags = [t for t in released_tags(root) if VERSION_RE.match(t[1:])]
+    return max(tags, key=lambda t: Version.parse(t[1:]).order()) if tags else ""
 
 
 def fetch_prs(repo: str, shas: list[str]) -> dict[str, PR | None]:
@@ -375,7 +393,7 @@ def notes(root: Path, version: Version, *, kb_note: str = "", more_url: str = ""
         if not repo:
             raise Refused("notes need --repo OWNER/NAME to read the pull requests")
         prs = lambda shas: fetch_prs(repo, shas)  # noqa: E731
-    parts_of = ranges(merged_tags(root, head), version)
+    parts_of = ranges(released_tags(root, head), version)
     bounds = [head] + [f"v{name}" for name, _ in parts_of[1:]]
     spans = [(name, since, commits(root, since, end)) for (name, since), end in zip(parts_of, bounds, strict=True)]
     found = prs([sha for *_, cs in spans for sha, _ in cs])
