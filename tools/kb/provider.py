@@ -36,6 +36,16 @@ OPENAI_MODEL = "gpt-6.2-sol"
 OPENAI_AUDIENCE = "https://api.openai.com/v1"
 BILLING_CODES = ("enforced_spend_limit_reached",)
 CREDIT_WORDS = ("credit balance", "billing", "spend limit", "purchase credits")
+# OpenAI's max_output_tokens counts the reasoning tokens with the answer: at "high" the reasoning alone used a
+# whole 16,000-token call (13 Dec 2026, a 12,440-token dungeons guide page: status incomplete, no answer). The
+# call gets the answer's budget again for its reasoning. The meter's worst case counts it (refresh.Meter).
+OPENAI_OUTPUT_FACTOR = 2
+
+
+def openai_output_cap(max_tokens: int | None) -> int | None:
+    """max_output_tokens for a call asked for `max_tokens` of answer: room for the reasoning on top. OpenAI's
+    floor is 16 (the schema check asks for 1)."""
+    return max(max_tokens * OPENAI_OUTPUT_FACTOR, 16) if max_tokens else max_tokens
 
 
 def name() -> str:
@@ -176,10 +186,8 @@ class OpenAIResponses:
             input=[{"role": "user", "content": [{"type": "input_text", "text": prompt}]}],
             reasoning={"effort": (output_config or {}).get("effort") or "high"},
             **({"text": text_cfg} if text_cfg else {}),
-            # Reasoning shares this cap with the answer, as thinking does on Anthropic.
-            # OpenAI's floor is 16 (the schema check asks for 1).
-            max_output_tokens=max(max_tokens, 16) if max_tokens else max_tokens, store=False)
-        u = r.usage
+            max_output_tokens=openai_output_cap(max_tokens), store=False)
+        u = r.usage  # output_tokens includes the reasoning tokens, billed as output
         cached = getattr(getattr(u, "input_tokens_details", None), "cached_tokens", 0) or 0
         usage = {"input_tokens": (u.input_tokens or 0) - cached, "cache_read_input_tokens": cached,
                  "cache_creation_input_tokens": 0, "output_tokens": u.output_tokens or 0}

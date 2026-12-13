@@ -68,6 +68,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import balancechange  # noqa: E402
 import coverage  # noqa: E402
 import mechanics  # noqa: E402
+import provider  # noqa: E402
 import researchfacts  # noqa: E402
 
 import web  # noqa: E402
@@ -217,13 +218,16 @@ class Meter:
 
     def estimate(self, content: str, prefix: str = "", cache: bool = False) -> float:
         """One call's worst case: its input, its prefix (an hour's cache write the first time, a cache read
-        after, plain input uncached) and MAX_TOKENS of output."""
+        after, plain input uncached) and every output token it may use: MAX_TOKENS, or on the OpenAI fallback
+        its cap with the reasoning (provider.openai_output_cap) at OpenAI's price, whichever costs more, as a
+        billing refusal can move any call there."""
         if self.free:
             return 0.0
         i, o, cr = PRICES[self.model]
         pre = len(prefix) / CHARS_PER_TOKEN
         rate = (cr if self.cached else 2 * i) if cache else i
-        return (len(content) / CHARS_PER_TOKEN * i + pre * rate + MAX_TOKENS * o) / 1e6
+        out = max(MAX_TOKENS * o, provider.openai_output_cap(MAX_TOKENS) * PRICES[provider.OPENAI_MODEL][1])
+        return (len(content) / CHARS_PER_TOKEN * i + pre * rate + out) / 1e6
 
     def page(self, contents: list[str], prefix: str = "", cache: bool = False) -> float:
         """A page's worst case, every piece of it: the prefix written once (when it isn't yet), then read."""
