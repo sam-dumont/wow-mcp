@@ -8,6 +8,7 @@ beside the builder; what is per request answers as before."""
 
 from __future__ import annotations
 
+import copy
 import json
 import threading
 import time
@@ -17,7 +18,7 @@ import pytest
 from tests.conftest import build_whole
 from tests.test_prebuilt import CHAR, CountingStore
 from tests.test_stored_answers import app_on
-from wowstats import eventstore, prebuilt
+from wowstats import answertable, eventstore, prebuilt
 from wowstats.stores import SourceError
 
 # A module fixture here builds a whole set (31.5 s on CI's runner for the
@@ -47,7 +48,7 @@ def kept(tmp_path_factory):
                 store.account_id = account
                 app, _ = app_on(tmp_path_factory.mktemp("kept"), mp, store)
                 assert build_whole(app) == "first build"  # a failure names the stage and /healthz
-                sets[account] = app.prebuilt.path().read_bytes()
+                sets[account] = answertable.Table(app.prebuilt.path()).document()
         return sets[account]
 
     return get
@@ -60,10 +61,9 @@ def built(kept):
         listing it as ui.main runs it."""
         store = store or CountingStore()
         app, store = app_on(tmp_path, monkeypatch, store)
-        app.prebuilt.path().parent.mkdir(parents=True, exist_ok=True)
         # Its settings' digest holds the state folder: the copy says this one.
-        doc = {**json.loads(kept(getattr(store, "account_id", 0) or 0)), "version": app.prebuilt.version()}
-        app.prebuilt.path().write_text(json.dumps(doc))
+        doc = {**copy.deepcopy(kept(getattr(store, "account_id", 0) or 0)), "version": app.prebuilt.version()}
+        answertable.Table(app.prebuilt.path()).write_document(doc)
         assert app.prebuilt.get(f"char:{CHAR}") is not None
         app.prebuilt.watched = True
         return app, store
@@ -213,9 +213,10 @@ def test_a_start_with_no_set_and_after_a_release_waits_for_the_set(tmp_path, mon
     assert fresh.prebuilt.check() == "first build"
     assert srv.get(f"/api/char?name={CHAR}")[0] == 200
     app, _ = built(tmp_path, monkeypatch)
-    doc = json.loads(app.prebuilt.path().read_text())
+    table = answertable.Table(app.prebuilt.path())
+    doc = table.document()
     doc["version"][0] = "0.0.0-old"
-    app.prebuilt.path().write_text(json.dumps(doc))
+    table.write_document(doc)
     again, store = app_on(tmp_path, monkeypatch)
     again.prebuilt.watched = True
     status, _, body = run_app(again).get(f"/api/char?name={CHAR}")

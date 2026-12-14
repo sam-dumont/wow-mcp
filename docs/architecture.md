@@ -333,8 +333,8 @@ Three layers, all in the UI process:
   several people each person has their own set, from their own stores,
   behind the same login checks, and the owner's comes first. Each build
   also writes the set to the person's state folder
-  (`answers-<view>-<account>.json`, 0600, one kept, never on the share
-  port); a restart of the same release serves it at once and builds it
+  (`answers-<view>-<account>.sqlite`, 0600, one row per answer as it is
+  built, never on the share port); a restart of the same release serves it at once and builds it
   again only when something moved while the process was down: the data, or
   what the answers read from the state folder (gear modes and the PvP
   toggle, plans, kept analyses: a digest of those files is kept with the
