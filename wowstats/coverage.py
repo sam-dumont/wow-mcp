@@ -23,7 +23,8 @@ States:
 - complete: it arrived, and no hole was found in it (only the Recorder's
   play and Battle.net's read are looked at for one);
 - partial: it arrived with a hole: play the Recorder missed (`gaps`), the
-  Recorder switched off now, Battle.net shown from an older complete read,
+  Recorder switched off now, Polestar in Lite Mode (its dungeon runs and
+  character sheets stop, `fix` says how to turn it back), Battle.net shown from an older complete read,
   one of a source's kinds without the other (the gear sheet before the
   bags), or a snapshot part with no kind's signal yet (a character sheet
   before the first level split);
@@ -77,6 +78,11 @@ def a_gap(off_s: float, of_s: float | None = None) -> bool:
     the level), GAP_SHARE of it too."""
     return off_s >= GAP_MIN_S and (of_s is None or off_s >= GAP_SHARE * of_s)
 RECORDER_OFF_FIX = "Type /psrec on once in game, then /reload."
+# Polestar v0.5.0's Lite Mode stops its character sheets (money, zone,
+# profession ranks) and dungeon runs; the level splits go on. A notice on
+# the polestar source, never a failure: the rest of its data still stands.
+POLESTAR_LITE_FIX = ("Polestar is in Lite Mode, which stops its dungeon runs and character sheets (money, zone, "
+                     "professions): type /polestar full in game for them, then /reload.")
 BNET_NEVER = "Battle.net reads a new character within about 10 minutes of its first upload, then every 2 hours."
 BNET_DOWN = "Battle.net's store didn't answer: this is its last read. It comes back on its own."
 
@@ -222,8 +228,9 @@ def build(snap: dict, char: str, gaps: list[dict] | None = None, bnet: dict | st
         if gaps or off_now:
             out["recorder"] = entry("partial", rec.get("as_of"), gaps, RECORDER_OFF_FIX if off_now else None)
     pol = out.get("polestar")
-    if pol and pol["state"] == "complete" and splits_missing:
-        out["polestar"] = entry("partial", pol.get("as_of"), splits_missing)
+    lite = bool(rep and rep.get("polestar_lite") is True)
+    if pol and pol["state"] == "complete" and (splits_missing or lite):
+        out["polestar"] = entry("partial", pol.get("as_of"), splits_missing, POLESTAR_LITE_FIX if lite else None)
     out["battlenet"] = battlenet(bnet)
     out["foreverdb"] = foreverdb(acct.get(missing.FOREVERDB_OWN), snap.get("foreverdb_obs") or {})
     out["foreverdb_armory"] = foreverdb_armory(mine.get(missing.FOREVERDB_ARMORY), foreverdb_unread(mine))

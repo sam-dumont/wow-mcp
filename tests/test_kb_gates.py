@@ -309,6 +309,26 @@ def test_a_polestar_licence_change_is_refused():
     assert "couldn't be listed" in bump.check_polestar(repo, "fitzforge/polestar", "v1.0", "v1.1")[0]
 
 
+def test_a_licence_gone_with_every_file_it_covered_is_no_licence_change():
+    # Polestar v0.5.0: Polestar_Arcade left the repository, LICENSE included; Gear/LICENSE-DATA.txt went
+    # with SpecData.lua, the only file it names, while Gear.lua stayed under the root LICENSE.
+    toc = "## SavedVariables: PolestarDB\n"
+    old = {"LICENSE": "a", "addon/Arcade/LICENSE": "b", "addon/Arcade/game.lua": "c",
+           "addon/Gear/LICENSE-DATA.txt": "d", "addon/Gear/SpecData.lua": "e", "addon/Gear/Gear.lua": "f"}
+    new = {"LICENSE": "a", "addon/Gear/Gear.lua": "g"}
+    files = {(bump.POLESTAR_TOC, "v1.0"): toc, (bump.POLESTAR_TOC, "v1.1"): toc,
+             ("addon/Arcade/LICENSE", "v1.0"): "MIT License\n",
+             ("addon/Gear/LICENSE-DATA.txt", "v1.0"): "SpecData.lua: weights simulated with PoleSim.\n"}
+    notes: list[str] = []
+    repo = FakeRepo(files, {"v1.0": old, "v1.1": new})
+    assert bump.check_polestar(repo, "fitzforge/polestar", "v1.0", "v1.1", notes=notes) == []
+    assert len(notes) == 2 and all("gone with every file it covered" in n for n in notes)
+    # A notice gone while a file it names stays: that file has nothing left to ship under.
+    repo.trees["v1.1"] = {**new, "addon/Gear/SpecData.lua": "e"}
+    why = bump.check_polestar(repo, "fitzforge/polestar", "v1.0", "v1.1")
+    assert len(why) == 1 and "LICENSE-DATA.txt" in why[0]
+
+
 def test_the_codex_notice_from_the_release_zips_is_checked_like_the_trees():
     toc = "## SavedVariables: PolestarDB\n"
     repo = FakeRepo({(bump.POLESTAR_TOC, "v1.0"): toc, (bump.POLESTAR_TOC, "v1.1"): toc},
@@ -368,7 +388,10 @@ def test_a_data_notice_whose_revisions_and_counts_moved_is_not_a_licence_change(
     path = "addon/Polestar_Guides/LICENSE-DATA.txt"
     repo = FakeRepo({(bump.POLESTAR_TOC, "v1.0"): toc, (bump.POLESTAR_TOC, "v1.1"): toc,
                      (path, "v1.0"): NOTICE_OLD, (path, "v1.1"): new},
-                    {"v1.0": {path: "a"}, "v1.1": {path: "b"} if new is not None else {}})
+                    # The data the notice covers stays: a notice gone with its data isn't a change
+                    # (test_a_licence_gone_with_every_file_it_covered_is_no_licence_change).
+                    {"v1.0": {path: "a", "addon/Polestar_Guides/Guides.lua": "g"},
+                     "v1.1": {**({path: "b"} if new is not None else {}), "addon/Polestar_Guides/Guides.lua": "g"}})
     notes = []
     why = bump.check_polestar(repo, "fitzforge/polestar", "v1.0", "v1.1", notes=notes)
     assert bool(why) is refused, why

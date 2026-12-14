@@ -878,6 +878,10 @@ deleting them loses the record.
 addons of `docs/videos/steps.json` found in `Interface/AddOns`, id to its
 .toc version), `recorder_on` (Polestar Recorder's switch,
 `PolestarRecorderDB.enabled`; `unknown` when no account saved it yet),
+`polestar_lite` (Polestar's Lite Mode, `PolestarDB.settings.ui.mode` =
+`lite` on any account, since Polestar v0.5.0: its dungeon runs and character
+sheets stop, `coverage.polestar` turns partial with the fix; `unknown` when
+no account saved Polestar's settings yet),
 `saved_chars` (how many characters have Polestar's saved data), `off` (per
 character, the installed addons it doesn't load: unticked at character select,
 or off by default), `update_refused` (why the last auto-update was refused,

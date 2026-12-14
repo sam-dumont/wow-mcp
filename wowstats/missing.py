@@ -85,8 +85,8 @@ def signals_of(r: dict) -> list[str]:
     elif feed == "wow-foreverdb" and kind in ("talents_format", "gear_format") and r.get("source") in ("unread", "ok"):
         out.append(f"foreverdb:{kind}:{r['source']}")  # coverage.foreverdb_unread
     return out
-SETUP_Q = (f'feed:="{SETUP_FEED}" | fields _time, addons, recorder_on, saved_chars, off, combatlog, shipper '
-           '| sort by (_time desc) | limit 1')
+SETUP_Q = (f'feed:="{SETUP_FEED}" | fields _time, addons, recorder_on, polestar_lite, saved_chars, off, combatlog, '
+           'shipper | sort by (_time desc) | limit 1')
 
 
 def _steps() -> dict:
@@ -149,8 +149,9 @@ def _json(v) -> object:
 
 def setup(q: Query) -> dict | None:
     """The shipper's newest setup report: {at, addons: {id: version},
-    recorder_on, saved_chars, off: {char: [addon ids it doesn't load]},
-    shipper: its version}. `off` is None from a shipper that doesn't say
+    recorder_on, polestar_lite (Polestar v0.5.0's Lite Mode; None from an
+    older shipper or before Polestar saved its settings), saved_chars,
+    off: {char: [addon ids it doesn't load]}, shipper: its version}. `off` is None from a shipper that doesn't say
     (older than 0.5), `shipper` from one that can't update itself.
     `combatlog`: the combat log on that PC (the shipper's combatlog_report:
     folder, files, newest, version, advanced, readable; a fact not seen is
@@ -167,7 +168,9 @@ def setup(q: Query) -> dict | None:
     saved = opt_num(r.get("saved_chars"))
     cl = _json(r.get("combatlog")) if r.get("combatlog") not in (None, "") else None
     return {"at": r.get("_time"), "addons": {str(k): str(v) for k, v in got.items()} if isinstance(got, dict) else {},
-            "recorder_on": {"true": True, "false": False}.get(str(on).lower()), "saved_chars": saved,
+            "recorder_on": {"true": True, "false": False}.get(str(on).lower()),
+            "polestar_lite": {"true": True, "false": False}.get(str(r.get("polestar_lite")).lower()),
+            "saved_chars": saved,
             "off": off, "combatlog": cl if isinstance(cl, dict) else None,
             "shipper": str(r.get("shipper") or "") or None}
 

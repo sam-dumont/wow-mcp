@@ -1,10 +1,10 @@
 {
  "schema": 1,
- "source": "Polestar 0.4.5.2 gear data (addon/Polestar/Gear, addon/Polestar_ItemDB), read by its own ItemDB.lua",
+ "source": "Polestar 0.5.0 gear data (addon/Polestar/Gear, addon/Polestar_ItemDB), read by its own ItemDB.lua",
  "polestar": {
-  "version": "0.4.5.2",
-  "tag": "v0.4.5.2",
-  "commit": "116a0c44d88cf9e3c9c701c5fe97f3617d4000bd",
+  "version": "0.5.0",
+  "tag": "v0.5.0",
+  "commit": "73521ad84053ac10805cee8a1348e2fedf5b1f87",
   "license": "GPL-3.0-only"
  },
  "item_stats": {
@@ -16,7 +16,7 @@
   "source": "Codex",
   "author": null,
   "version": "1.60.1.70888",
-  "generated": "2026-12-09",
+  "generated": "2026-12-14",
   "licence": null,
   "items": 2151,
   "quests": 1230
@@ -25,255 +25,158 @@
   "CLASSES": {
    "DRUID": {
     "bit": 1024,
-    "canHeal": true,
-    "default": "feral",
     "specs": [
      {
       "key": "balance",
-      "label": "Balance",
-      "names": [
-       "balance"
-      ]
+      "label": "Balance"
      },
      {
       "key": "feral",
-      "label": "Feral",
-      "names": [
-       "feral",
-       "feralcombat"
-      ]
+      "label": "Feral"
      },
      {
       "key": "restoration",
-      "label": "Restoration (healer)",
-      "names": [
-       "restoration"
-      ]
+      "label": "Restoration (healer)"
      },
      {
       "key": "feral_tank",
-      "label": "Feral (Bear)",
-      "names": {}
+      "label": "Feral (Bear)"
      }
-    ],
-    "trees": 3
+    ]
    },
    "HUNTER": {
     "bit": 4,
-    "default": "beastmastery",
     "specs": [
      {
       "key": "beastmastery",
-      "label": "Beast Mastery",
-      "names": [
-       "beastmastery"
-      ]
+      "label": "Beast Mastery"
      },
      {
       "key": "marksmanship",
-      "label": "Marksmanship",
-      "names": [
-       "marksmanship"
-      ]
+      "label": "Marksmanship"
      },
      {
       "key": "survival",
-      "label": "Survival",
-      "names": [
-       "survival"
-      ]
+      "label": "Survival"
      }
     ]
    },
    "MAGE": {
     "bit": 128,
-    "default": "frost",
     "specs": [
      {
       "key": "arcane",
-      "label": "Arcane",
-      "names": [
-       "arcane"
-      ]
+      "label": "Arcane"
      },
      {
       "key": "fire",
-      "label": "Fire",
-      "names": [
-       "fire"
-      ]
+      "label": "Fire"
      },
      {
       "key": "frost",
-      "label": "Frost",
-      "names": [
-       "frost"
-      ]
+      "label": "Frost"
      }
     ]
    },
    "PALADIN": {
     "bit": 2,
-    "canHeal": true,
-    "default": "retribution",
     "specs": [
      {
       "key": "holy",
-      "label": "Holy (healer)",
-      "names": [
-       "holy"
-      ]
+      "label": "Holy (healer)"
      },
      {
       "key": "protection",
-      "label": "Protection (tank)",
-      "names": [
-       "protection"
-      ]
+      "label": "Protection (tank)"
      },
      {
       "key": "retribution",
-      "label": "Retribution",
-      "names": [
-       "retribution"
-      ]
+      "label": "Retribution"
      }
     ]
    },
    "PRIEST": {
     "bit": 16,
-    "canHeal": true,
-    "default": "shadow",
     "specs": [
      {
       "key": "discipline",
-      "label": "Discipline",
-      "names": [
-       "discipline"
-      ]
+      "label": "Discipline"
      },
      {
       "key": "holy",
-      "label": "Holy (healer)",
-      "names": [
-       "holy"
-      ]
+      "label": "Holy (healer)"
      },
      {
       "key": "shadow",
-      "label": "Shadow",
-      "names": [
-       "shadow"
-      ]
+      "label": "Shadow"
      }
     ]
    },
    "ROGUE": {
     "bit": 8,
-    "default": "combat",
     "specs": [
      {
       "key": "assassination",
-      "label": "Assassination",
-      "names": [
-       "assassination"
-      ]
+      "label": "Assassination"
      },
      {
       "key": "combat",
-      "label": "Combat",
-      "names": [
-       "combat"
-      ]
+      "label": "Combat"
      },
      {
       "key": "subtlety",
-      "label": "Subtlety",
-      "names": [
-       "subtlety"
-      ]
+      "label": "Subtlety"
      }
     ]
    },
    "SHAMAN": {
     "bit": 64,
-    "canHeal": true,
-    "default": "enhancement",
     "specs": [
      {
       "key": "elemental",
-      "label": "Elemental",
-      "names": [
-       "elemental"
-      ]
+      "label": "Elemental"
      },
      {
       "key": "enhancement",
-      "label": "Enhancement",
-      "names": [
-       "enhancement"
-      ]
+      "label": "Enhancement"
      },
      {
       "key": "restoration",
-      "label": "Restoration (healer)",
-      "names": [
-       "restoration"
-      ]
+      "label": "Restoration (healer)"
      }
     ]
    },
    "WARLOCK": {
     "bit": 256,
-    "default": "affliction",
     "specs": [
      {
       "key": "affliction",
-      "label": "Affliction",
-      "names": [
-       "affliction"
-      ]
+      "label": "Affliction"
      },
      {
       "key": "demonology",
-      "label": "Demonology",
-      "names": [
-       "demonology"
-      ]
+      "label": "Demonology"
      },
      {
       "key": "destruction",
-      "label": "Destruction",
-      "names": [
-       "destruction"
-      ]
+      "label": "Destruction"
      }
     ]
    },
    "WARRIOR": {
     "bit": 1,
-    "default": "arms",
     "specs": [
      {
       "key": "arms",
-      "label": "Arms",
-      "names": [
-       "arms"
-      ]
+      "label": "Arms"
      },
      {
       "key": "fury",
-      "label": "Fury",
-      "names": [
-       "fury"
-      ]
+      "label": "Fury"
      },
      {
       "key": "protection",
-      "label": "Protection (tank)",
-      "names": [
-       "protection"
-      ]
+      "label": "Protection (tank)"
      }
     ]
    }

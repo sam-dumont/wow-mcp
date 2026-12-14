@@ -1,7 +1,7 @@
 {
  "about": "Which dungeon (instance map) each quest belongs to, so its hand-in counts toward the run it came from (wowstats.dungeonquests). quests: {quest id: [[map, [sources]]]}; sources: zone (forever-db zones it in the dungeon), boss (it kills one of the dungeon's bosses), drop (a dungeon quest with no zone whose items drop only from one dungeon's bosses), journal (Polestar's cited journal-quests.json), route (Polestar's dungeon runs), flag (forever-db's dungeon type, beside one of the others). dungeons: {map: {name, area, quests, none?}}: `none` says why a dungeon has no quest. contact_sides: NPC faction bits (1 Alliance, 2 Horde). sole: quest-specific contacts known only from its single recorded endpoint. Written by tools/dungeon_quests/export.py.",
  "source": {
-  "polestar": "v0.4.5.2",
+  "polestar": "v0.5.0",
   "forever_db": "2026.12.1",
   "client_build": "1.60.1.71346",
   "contact_sides": {
@@ -48,7 +48,7 @@
   },
   "70": {
    "name": "Uldaman",
-   "quests": 30,
+   "quests": 29,
    "area": 1337
   },
   "90": {
@@ -113,7 +113,7 @@
   },
   "2959": {
    "name": "City of Dalaran",
-   "quests": 9,
+   "quests": 8,
    "area": 16544
   },
   "2970": {
@@ -1273,16 +1273,6 @@
    4294967373,
    0
   ],
-  "96602": [
-   1,
-   4294967373,
-   0
-  ],
-  "96603": [
-   1,
-   4294967373,
-   0
-  ],
   "96770": [
    1,
    4294967373,
@@ -1719,7 +1709,6 @@
    "248840": 2,
    "250686": 2,
    "251001": 2,
-   "252085": 1,
    "259118": 2,
    "259119": 2,
    "259611": 2,
@@ -2951,14 +2940,6 @@
     [
      "zone",
      "flag"
-    ]
-   ]
-  ],
-  "3375": [
-   [
-    70,
-    [
-     "zone"
     ]
    ]
   ],
@@ -5646,14 +5627,6 @@
      "zone",
      "route",
      "flag"
-    ]
-   ]
-  ],
-  "96602": [
-   [
-    2959,
-    [
-     "zone"
     ]
    ]
   ],

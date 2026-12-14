@@ -187,7 +187,7 @@
   "climb": [
    {
     "level": 23,
-    "t": "2026-10-17T17:35:26.600Z"
+    "t": "2026-10-17T17:35:34.700Z"
    },
    {
     "level": 24,
@@ -195,31 +195,31 @@
    },
    {
     "level": 25,
-    "t": "2026-10-20T17:46:46.900Z"
+    "t": "2026-10-20T17:47:02.300Z"
    },
    {
     "level": 26,
-    "t": "2026-10-20T19:19:05.800Z"
+    "t": "2026-10-20T19:19:05.900Z"
    },
    {
     "level": 27,
-    "t": "2026-10-21T17:58:35.700Z"
+    "t": "2026-10-21T18:12:26.900Z"
    },
    {
     "level": 28,
-    "t": "2026-10-22T14:35:23.400Z"
+    "t": "2026-10-22T14:59:37.600Z"
    },
    {
     "level": 29,
-    "t": "2026-10-23T18:36:42.400Z"
+    "t": "2026-10-23T18:39:06.900Z"
    },
    {
     "level": 30,
-    "t": "2026-10-24T18:30:48.400Z"
+    "t": "2026-10-24T18:24:31.300Z"
    },
    {
     "level": 31,
-    "t": "2026-10-25T17:40:29.300Z"
+    "t": "2026-10-25T17:47:24.200Z"
    },
    {
     "level": 32,
@@ -227,59 +227,59 @@
    },
    {
     "level": 33,
-    "t": "2026-11-02T17:32:04.600Z"
+    "t": "2026-11-02T17:29:38.600Z"
    },
    {
     "level": 34,
-    "t": "2026-11-04T17:04:51.600Z"
+    "t": "2026-11-04T16:59:56.600Z"
    },
    {
     "level": 35,
-    "t": "2026-11-05T18:46:12.100Z"
+    "t": "2026-11-05T18:48:20.100Z"
    },
    {
     "level": 36,
-    "t": "2026-11-07T18:41:33.600Z"
+    "t": "2026-11-07T19:00:47.400Z"
    },
    {
     "level": 37,
-    "t": "2026-11-07T19:52:34.300Z"
+    "t": "2026-11-07T20:02:34.600Z"
    },
    {
     "level": 38,
-    "t": "2026-11-08T19:57:54.900Z"
+    "t": "2026-11-08T20:27:04.100Z"
    },
    {
     "level": 39,
-    "t": "2026-11-10T18:48:24.500Z"
+    "t": "2026-11-10T18:46:17.800Z"
    },
    {
     "level": 40,
-    "t": "2026-11-10T20:23:43.500Z"
+    "t": "2026-11-10T20:26:01.200Z"
    },
    {
     "level": 41,
-    "t": "2026-11-13T14:37:06.100Z"
+    "t": "2026-11-13T15:01:31.900Z"
    },
    {
     "level": 42,
-    "t": "2026-11-13T16:01:57.400Z"
+    "t": "2026-11-13T16:06:31.400Z"
    },
    {
     "level": 43,
-    "t": "2026-11-13T17:13:23.100Z"
+    "t": "2026-11-13T17:14:48.100Z"
    },
    {
     "level": 44,
-    "t": "2026-11-15T19:25:50.900Z"
+    "t": "2026-11-15T19:25:13.900Z"
    },
    {
     "level": 45,
-    "t": "2026-11-15T20:56:36.500Z"
+    "t": "2026-11-15T20:55:11.500Z"
    },
    {
     "level": 46,
-    "t": "2026-11-17T18:51:07.700Z"
+    "t": "2026-11-17T18:46:11.500Z"
    }
   ],
   "coverage": {
@@ -303,7 +303,7 @@
     "state": "complete"
    },
    "polestar": {
-    "as_of": "2026-11-17T18:51:07.700Z",
+    "as_of": "2026-11-17T18:46:11.500Z",
     "parts": {
      "money_copper": "2026-11-18T20:50:14Z"
     },
@@ -329,7 +329,7 @@
     "22": 1,
     "23": 3,
     "24": 1,
-    "27": 1,
+    "26": 1,
     "28": 1,
     "29": 1,
     "32": 2,
@@ -337,7 +337,8 @@
     "34": 1,
     "35": 1,
     "36": 1,
-    "38": 2,
+    "37": 1,
+    "38": 1,
     "39": 1,
     "40": 1,
     "41": 2,
@@ -452,7 +453,7 @@
    "recent": [
     {
      "level": null,
-     "t": "2026-11-18T19:13:08.300Z",
+     "t": "2026-11-18T19:32:12.600Z",
      "zone": "Tanaris"
     },
     {
@@ -462,7 +463,7 @@
     },
     {
      "level": null,
-     "t": "2026-11-15T19:11:09.300Z",
+     "t": "2026-11-15T18:43:13.100Z",
      "zone": "Feralas"
     },
     {
@@ -472,17 +473,17 @@
     },
     {
      "level": null,
-     "t": "2026-11-13T16:48:36.600Z",
+     "t": "2026-11-13T16:55:06.800Z",
      "zone": "Stranglethorn Vale"
     },
     {
      "level": null,
-     "t": "2026-11-13T15:25:42.200Z",
+     "t": "2026-11-13T15:58:43.700Z",
      "zone": "Stranglethorn Vale"
     },
     {
      "level": null,
-     "t": "2026-11-13T15:08:28.500Z",
+     "t": "2026-11-13T15:23:34.600Z",
      "zone": "Stranglethorn Vale"
     },
     {
@@ -492,7 +493,7 @@
     },
     {
      "level": null,
-     "t": "2026-11-10T19:19:59.400Z",
+     "t": "2026-11-10T19:50:49.200Z",
      "zone": "Dustwallow Marsh"
     },
     {
@@ -502,12 +503,12 @@
     },
     {
      "level": null,
-     "t": "2026-11-08T20:06:36.400Z",
+     "t": "2026-11-08T19:38:00.100Z",
      "zone": "Stranglethorn Vale"
     },
     {
      "level": null,
-     "t": "2026-11-07T19:08:15.900Z",
+     "t": "2026-11-07T19:11:43.100Z",
      "zone": "Badlands"
     },
     {
@@ -517,7 +518,7 @@
     },
     {
      "level": null,
-     "t": "2026-11-04T17:56:50.800Z",
+     "t": "2026-11-04T17:29:37.900Z",
      "zone": "Arathi Highlands"
     },
     {
@@ -534,8 +535,8 @@
     "name": "Zul'Farrak",
     "seconds": 2770,
     "t": "2026-11-17T18:12:12.500Z",
-    "xp": 17450,
-    "xp_per_hour": 22679
+    "xp": 17366,
+    "xp_per_hour": 22570
    },
    {
     "level": 43,
@@ -718,7 +719,7 @@
      "to_zone": "Wetlands"
     }
    ],
-   "total_s": 5270
+   "total_s": 5174
   },
   "gold_activity": [
    {
@@ -746,12 +747,44 @@
     "ref_id": null
    },
    {
-    "at": "2026-11-18T18:56:13Z",
+    "at": "2026-11-18T20:00:53Z",
     "basis": "quest turn-in",
-    "copper": 13000,
+    "copper": 6000,
     "kind": "quest reward",
-    "name": "Ship Schedules",
-    "ref_id": 2876
+    "name": "Wastewander Justice",
+    "ref_id": 1690
+   },
+   {
+    "at": "2026-11-18T19:35:14Z",
+    "basis": "quest turn-in",
+    "copper": 7000,
+    "kind": "quest reward",
+    "name": "Insect Part Analysis",
+    "ref_id": 113
+   },
+   {
+    "at": "2026-11-18T19:24:42Z",
+    "basis": "quest turn-in",
+    "copper": 5000,
+    "kind": "quest reward",
+    "name": "Stoley's Shipment",
+    "ref_id": 2873
+   },
+   {
+    "at": "2026-11-18T18:59:54Z",
+    "basis": "quest turn-in",
+    "copper": 5000,
+    "kind": "quest reward",
+    "name": "Noxious Lair Investigation",
+    "ref_id": 82
+   },
+   {
+    "at": "2026-11-18T18:55:46Z",
+    "basis": "quest turn-in",
+    "copper": 7000,
+    "kind": "quest reward",
+    "name": "The Thirsty Goblin",
+    "ref_id": 2605
    },
    {
     "at": "2026-11-17T18:58:22Z",
@@ -762,20 +795,20 @@
     "ref_id": 3042
    },
    {
-    "at": "2026-11-16T19:59:53Z",
+    "at": "2026-11-16T18:51:49Z",
     "basis": "quest turn-in",
-    "copper": 3500,
+    "copper": 6500,
     "kind": "quest reward",
-    "name": "Gadgetzan Water Survey",
-    "ref_id": 992
+    "name": "Southsea Shakedown",
+    "ref_id": 8366
    },
    {
-    "at": "2026-11-16T18:45:46Z",
+    "at": "2026-11-16T18:16:07Z",
     "basis": "quest turn-in",
-    "copper": 6000,
+    "copper": 6500,
     "kind": "quest reward",
-    "name": "Wastewander Justice",
-    "ref_id": 1690
+    "name": "More Wastewander Justice",
+    "ref_id": 1691
    },
    {
     "at": "2026-11-16T17:55:58Z",
@@ -808,6 +841,14 @@
     "kind": "flight",
     "name": null,
     "ref_id": null
+   },
+   {
+    "at": "2026-11-15T20:55:11Z",
+    "basis": "quest turn-in",
+    "copper": 6500,
+    "kind": "quest reward",
+    "name": "The High Wilderness",
+    "ref_id": 2982
    },
    {
     "at": "2026-11-15T18:05:18Z",
@@ -850,12 +891,20 @@
     "ref_id": null
    },
    {
-    "at": "2026-11-13T16:41:22Z",
+    "at": "2026-11-13T16:46:26Z",
     "basis": "quest turn-in",
     "copper": 4000,
     "kind": "quest reward",
     "name": "The Bloodsail Buccaneers",
     "ref_id": 595
+   },
+   {
+    "at": "2026-11-13T16:02:47Z",
+    "basis": "quest turn-in",
+    "copper": 6000,
+    "kind": "quest reward",
+    "name": "Akiris by the Bundle",
+    "ref_id": 617
    },
    {
     "at": "2026-11-13T14:00:00Z",
@@ -906,6 +955,14 @@
     "ref_id": 1203
    },
    {
+    "at": "2026-11-10T20:11:12Z",
+    "basis": "quest turn-in",
+    "copper": 3500,
+    "kind": "quest reward",
+    "name": "Jarl Needs a Blade",
+    "ref_id": 1203
+   },
+   {
     "at": "2026-11-10T18:00:00Z",
     "basis": "none",
     "copper": null,
@@ -922,14 +979,6 @@
     "ref_id": null
    },
    {
-    "at": "2026-11-08T19:19:14Z",
-    "basis": "quest turn-in",
-    "copper": 4000,
-    "kind": "quest reward",
-    "name": "Water Elementals",
-    "ref_id": 601
-   },
-   {
     "at": "2026-11-08T18:15:00Z",
     "basis": "none",
     "copper": null,
@@ -938,7 +987,7 @@
     "ref_id": null
    },
    {
-    "at": "2026-11-07T18:50:20Z",
+    "at": "2026-11-07T18:55:16Z",
     "basis": "quest turn-in",
     "copper": 400,
     "kind": "quest reward",
@@ -986,7 +1035,7 @@
     "ref_id": null
    },
    {
-    "at": "2026-11-04T17:25:32Z",
+    "at": "2026-11-04T16:33:26Z",
     "basis": "quest turn-in",
     "copper": 7500,
     "kind": "quest reward",
@@ -994,28 +1043,20 @@
     "ref_id": 691
    },
    {
-    "at": "2026-11-01T17:09:54Z",
+    "at": "2026-11-02T17:31:52Z",
     "basis": "quest turn-in",
-    "copper": 3000,
+    "copper": 7500,
     "kind": "quest reward",
-    "name": "Soothing Turtle Bisque",
-    "ref_id": 555
+    "name": "Crushridge Bounty",
+    "ref_id": 500
    },
    {
-    "at": "2026-10-29T17:38:04Z",
+    "at": "2026-10-29T18:30:43Z",
     "basis": "quest turn-in",
     "copper": 1900,
     "kind": "quest reward",
     "name": "The Cursed Crew",
     "ref_id": 289
-   },
-   {
-    "at": "2026-10-28T17:03:07Z",
-    "basis": "quest turn-in",
-    "copper": 5500,
-    "kind": "quest reward",
-    "name": "MacKreel's Moonshine",
-    "ref_id": 647
    },
    {
     "at": "2026-10-26T17:38:13Z",
@@ -1042,31 +1083,15 @@
     "ref_id": 391
    },
    {
-    "at": "2026-10-25T17:33:34Z",
+    "at": "2026-10-25T17:03:07Z",
     "basis": "quest turn-in",
-    "copper": 2200,
-    "kind": "quest reward",
-    "name": "Ghoulish Effigy",
-    "ref_id": 133
-   },
-   {
-    "at": "2026-10-25T17:03:24Z",
-    "basis": "quest turn-in",
-    "copper": 1900,
+    "copper": 1800,
     "kind": "quest reward",
     "name": "Worgen in the Woods",
-    "ref_id": 221
+    "ref_id": 173
    },
    {
-    "at": "2026-10-24T19:50:25Z",
-    "basis": "quest turn-in",
-    "copper": 2500,
-    "kind": "quest reward",
-    "name": "A Noble Brew",
-    "ref_id": 336
-   },
-   {
-    "at": "2026-10-24T18:39:06Z",
+    "at": "2026-10-24T18:57:00Z",
     "basis": "quest turn-in",
     "copper": 2500,
     "kind": "quest reward",
@@ -1074,7 +1099,7 @@
     "ref_id": 1022
    },
    {
-    "at": "2026-10-24T17:17:09Z",
+    "at": "2026-10-24T17:28:10Z",
     "basis": "quest turn-in",
     "copper": 1800,
     "kind": "quest reward",
@@ -1082,78 +1107,54 @@
     "ref_id": 1054
    },
    {
-    "at": "2026-10-23T18:55:30Z",
+    "at": "2026-10-24T17:23:22Z",
     "basis": "quest turn-in",
-    "copper": 2500,
+    "copper": 3000,
     "kind": "quest reward",
-    "name": "The Dark Iron War",
-    "ref_id": 303
+    "name": "Satyr Slaying!",
+    "ref_id": 1032
    },
    {
-    "at": "2026-10-23T18:34:02Z",
+    "at": "2026-10-22T14:37:27Z",
     "basis": "quest turn-in",
-    "copper": 2500,
-    "kind": "quest reward",
-    "name": "War Banners",
-    "ref_id": 464
-   },
-   {
-    "at": "2026-10-22T14:44:43Z",
-    "basis": "quest turn-in",
-    "copper": 2200,
-    "kind": "quest reward",
-    "name": "Worgen in the Woods",
-    "ref_id": 222
-   },
-   {
-    "at": "2026-10-22T14:35:23Z",
-    "basis": "quest turn-in",
-    "copper": 2500,
+    "copper": 1700,
     "kind": "quest reward",
     "name": "The Night Watch",
-    "ref_id": 58
-   },
-   {
-    "at": "2026-10-22T13:58:26Z",
-    "basis": "quest turn-in",
-    "copper": 1800,
-    "kind": "quest reward",
-    "name": "Worgen in the Woods",
-    "ref_id": 173
+    "ref_id": 56
    }
   ],
   "gold_ledger": {
    "all_time": {
     "by_source": [
      {
-      "changes": 1490,
-      "in_copper": 134013,
-      "net_copper": 134013,
-      "net_copper_per_hour": 2206,
-      "out_copper": 0,
-      "source": "looted coin"
-     },
-     {
-      "changes": 37,
-      "in_copper": 129675,
-      "net_copper": 129675,
-      "net_copper_per_hour": 2134,
+      "changes": 33,
+      "in_copper": 144900,
+      "net_copper": 144900,
+      "net_copper_per_hour": 2385,
       "out_copper": 0,
       "source": "quest rewards"
      },
      {
-      "changes": 16,
-      "in_copper": 53960,
-      "net_copper": 53960,
-      "net_copper_per_hour": 888,
+      "changes": 1521,
+      "in_copper": 137568,
+      "net_copper": 137568,
+      "net_copper_per_hour": 2264,
+      "out_copper": 0,
+      "source": "looted coin"
+     },
+     {
+      "changes": 15,
+      "in_copper": 51680,
+      "net_copper": 51680,
+      "net_copper_per_hour": 851,
       "out_copper": 0,
       "source": "mail in (auction sales, money sent)"
      },
      {
-      "changes": 47,
-      "in_copper": 25601,
-      "net_copper": 25601,
-      "net_copper_per_hour": 421,
+      "changes": 43,
+      "in_copper": 22086,
+      "net_copper": 22086,
+      "net_copper_per_hour": 363,
       "out_copper": 0,
       "source": "vendor sales"
      },
@@ -1168,14 +1169,14 @@
      {
       "changes": 32,
       "in_copper": 0,
-      "net_copper": -2862,
-      "net_copper_per_hour": -47,
-      "out_copper": 2862,
+      "net_copper": -2888,
+      "net_copper_per_hour": -48,
+      "out_copper": 2888,
       "source": "flights"
      }
     ],
     "from_t": 1792262444.1,
-    "moved_copper": 265957,
+    "moved_copper": 278916,
     "online_s": 218737,
     "to_t": 1795035014.9,
     "unseen_copper": -67230
@@ -1212,47 +1213,47 @@
      "qty": 80
     },
     {
-     "cut_copper": 480,
+     "cut_copper": 360,
      "item": "Linen Cloth",
      "item_id": 2589,
-     "mails": 4,
-     "net_copper": 9120,
+     "mails": 3,
+     "net_copper": 6840,
      "outcome": "sale",
-     "price_copper": 9600,
-     "qty": 80
+     "price_copper": 7200,
+     "qty": 60
     }
    ],
    "recent": {
     "by_source": [
      {
-      "changes": 4,
-      "in_copper": 42000,
-      "net_copper": 42000,
-      "net_copper_per_hour": 7332,
+      "changes": 8,
+      "in_copper": 62500,
+      "net_copper": 62500,
+      "net_copper_per_hour": 10910,
       "out_copper": 0,
       "source": "quest rewards"
      },
      {
-      "changes": 155,
-      "in_copper": 13898,
-      "net_copper": 13898,
-      "net_copper_per_hour": 2426,
+      "changes": 154,
+      "in_copper": 13759,
+      "net_copper": 13759,
+      "net_copper_per_hour": 2402,
       "out_copper": 0,
       "source": "looted coin"
      },
      {
       "changes": 2,
-      "in_copper": 7220,
-      "net_copper": 7220,
-      "net_copper_per_hour": 1260,
+      "in_copper": 7790,
+      "net_copper": 7790,
+      "net_copper_per_hour": 1360,
       "out_copper": 0,
       "source": "mail in (auction sales, money sent)"
      },
      {
-      "changes": 5,
-      "in_copper": 2476,
-      "net_copper": 2476,
-      "net_copper_per_hour": 432,
+      "changes": 4,
+      "in_copper": 2506,
+      "net_copper": 2506,
+      "net_copper_per_hour": 437,
       "out_copper": 0,
       "source": "vendor sales"
      },
@@ -1274,7 +1275,7 @@
      }
     ],
     "from_t": 1794776862.0,
-    "moved_copper": 13315,
+    "moved_copper": 34276,
     "online_s": 20623,
     "to_t": 1795035014.9,
     "unseen_copper": -50000
@@ -1283,35 +1284,35 @@
   },
   "header": {
    "at_level_cap": false,
-   "avg_level_s": 7405,
+   "avg_level_s": 7052,
    "avg_levels": 5,
    "char": "Nibbet-Gearholt",
    "class": "Priest",
    "counts": {
     "completed_levels": {
      "from_level": 22,
-     "kills": 2228,
-     "quests": 166,
+     "kills": 2263,
+     "quests": 148,
      "to_level": 45
     },
     "current_level": {
-     "kills": 109,
+     "kills": 101,
      "level": 46,
-     "quests": 5
+     "quests": 7
     },
     "including_current_level": {
-     "kills": 2337,
-     "quests": 171
+     "kills": 2364,
+     "quests": 155
     }
    },
-   "eta_s": 5983,
+   "eta_s": 5941,
    "faction": "Alliance",
    "first_level": 22,
    "first_partial": true,
    "full_name": "Nibbet Gearholt",
    "gold_in_level": {
-    "income_copper": 16941,
-    "net_copper": 16841,
+    "income_copper": 38289,
+    "net_copper": 38189,
     "spent_copper": 100,
     "to_level": null,
     "why": null
@@ -1320,33 +1321,33 @@
    "guild_known": false,
    "level": 46,
    "money_at": "2026-11-18T20:50:14.900Z",
-   "money_copper": 294362,
+   "money_copper": 307321,
    "name": "Nibbet",
    "pace_level": {
     "afk": 0.0,
-    "leveling_s": 8560,
+    "leveling_s": 8500,
     "levels": 3,
-    "played_s": 9216,
+    "played_s": 9089,
     "profession": 0.1,
-    "town": 0.1,
+    "town": 0.0,
     "unrecorded": 0.1
    },
-   "played_s": 226461,
+   "played_s": 226462,
    "polestar": true,
    "race": "Gnome",
    "rested_seen_level": null,
    "rested_state": "read",
-   "rested_xp": 5306,
+   "rested_xp": 7032,
    "resting": true,
    "seen": "2026-11-18T20:50:14.900Z",
    "sex": null,
    "sources": [],
    "spec": "Shadow",
-   "time_in_level_s": 8903,
+   "time_in_level_s": 9199,
    "title": "Priest · Shadow 0/0/37",
    "xp": 45000,
    "xp_max": 123200,
-   "xp_per_hour": 47047,
+   "xp_per_hour": 47379,
    "zone": "Stormwind City"
   },
   "legacy": {
@@ -1359,7 +1360,7 @@
   },
   "levels": [
    {
-    "at": "2026-10-17T17:35:26.600Z",
+    "at": "2026-10-17T17:35:34.700Z",
     "gold": {
      "income_copper": null,
      "net_copper": null,
@@ -1371,10 +1372,10 @@
     "level": 22,
     "partial": true,
     "quests": 3,
-    "route_s": 3298,
-    "seconds": 3807,
+    "route_s": 3606,
+    "seconds": 3815,
     "xp": 11745,
-    "xp_per_hour": 11106
+    "xp_per_hour": 11083
    },
    {
     "at": "2026-10-19T17:49:57.500Z",
@@ -1389,16 +1390,16 @@
     "level": 23,
     "partial": false,
     "quests": 9,
-    "route_s": 4761,
-    "seconds": 13385,
+    "route_s": 4808,
+    "seconds": 13377,
     "xp": 29400,
-    "xp_per_hour": 7907
+    "xp_per_hour": 7912
    },
    {
-    "at": "2026-10-20T17:46:46.900Z",
+    "at": "2026-10-20T17:47:02.300Z",
     "gold": {
-     "income_copper": 23443,
-     "net_copper": 23443,
+     "income_copper": 21708,
+     "net_copper": 21708,
      "spent_copper": 0,
      "to_level": 26,
      "why": null
@@ -1407,13 +1408,13 @@
     "level": 24,
     "partial": false,
     "quests": 5,
-    "route_s": 5464,
-    "seconds": 6384,
+    "route_s": 5702,
+    "seconds": 6399,
     "xp": 31700,
-    "xp_per_hour": 17876
+    "xp_per_hour": 17834
    },
    {
-    "at": "2026-10-20T19:19:05.800Z",
+    "at": "2026-10-20T19:19:05.900Z",
     "gold": {
      "income_copper": null,
      "net_copper": null,
@@ -1424,194 +1425,194 @@
     "kills": 53,
     "level": 25,
     "partial": false,
-    "quests": 8,
-    "route_s": 2630,
-    "seconds": 5539,
+    "quests": 6,
+    "route_s": 3456,
+    "seconds": 5524,
     "xp": 34000,
-    "xp_per_hour": 22098
+    "xp_per_hour": 22158
    },
    {
-    "at": "2026-10-21T17:58:35.700Z",
+    "at": "2026-10-21T18:12:26.900Z",
     "gold": {
-     "income_copper": 18451,
-     "net_copper": 18451,
+     "income_copper": 16072,
+     "net_copper": 16072,
      "spent_copper": 0,
      "to_level": 27,
      "why": null
     },
-    "kills": 82,
+    "kills": 83,
     "level": 26,
     "partial": false,
-    "quests": 7,
-    "route_s": 4613,
-    "seconds": 6881,
+    "quests": 8,
+    "route_s": 3727,
+    "seconds": 7712,
     "xp": 36400,
-    "xp_per_hour": 19044
+    "xp_per_hour": 16992
    },
    {
-    "at": "2026-10-22T14:35:23.400Z",
+    "at": "2026-10-22T14:59:37.600Z",
     "gold": {
-     "income_copper": 16416,
-     "net_copper": 13916,
+     "income_copper": 10840,
+     "net_copper": 8340,
      "spent_copper": 2500,
      "to_level": 28,
      "why": null
     },
-    "kills": 108,
+    "kills": 123,
     "level": 27,
     "partial": false,
-    "quests": 12,
-    "route_s": 3786,
-    "seconds": 9692,
+    "quests": 8,
+    "route_s": 4551,
+    "seconds": 10315,
     "xp": 38900,
-    "xp_per_hour": 14449
+    "xp_per_hour": 13576
    },
    {
-    "at": "2026-10-23T18:36:42.400Z",
+    "at": "2026-10-23T18:39:06.900Z",
     "gold": {
-     "income_copper": 11037,
-     "net_copper": 11037,
+     "income_copper": 6589,
+     "net_copper": 6589,
      "spent_copper": 0,
      "to_level": 29,
      "why": null
     },
-    "kills": 95,
+    "kills": 81,
     "level": 28,
     "partial": false,
-    "quests": 10,
-    "route_s": 5374,
-    "seconds": 9479,
+    "quests": 9,
+    "route_s": 5834,
+    "seconds": 8170,
     "xp": 41400,
-    "xp_per_hour": 15723
+    "xp_per_hour": 18242
    },
    {
-    "at": "2026-10-24T18:30:48.400Z",
+    "at": "2026-10-24T18:24:31.300Z",
     "gold": {
-     "income_copper": 16730,
-     "net_copper": 16730,
+     "income_copper": 18166,
+     "net_copper": 18166,
      "spent_copper": 0,
      "to_level": 30,
      "why": null
     },
-    "kills": 78,
+    "kills": 77,
     "level": 29,
     "partial": false,
-    "quests": 16,
-    "route_s": 5056,
-    "seconds": 7441,
+    "quests": 10,
+    "route_s": 5725,
+    "seconds": 6920,
     "xp": 44300,
-    "xp_per_hour": 21433
+    "xp_per_hour": 23046
    },
    {
-    "at": "2026-10-25T17:40:29.300Z",
+    "at": "2026-10-25T17:47:24.200Z",
     "gold": {
-     "income_copper": 14138,
-     "net_copper": 14138,
+     "income_copper": 12137,
+     "net_copper": 12137,
      "spent_copper": 0,
      "to_level": 31,
      "why": null
     },
-    "kills": 102,
+    "kills": 117,
     "level": 30,
     "partial": false,
-    "quests": 14,
-    "route_s": 4587,
-    "seconds": 9259,
+    "quests": 13,
+    "route_s": 4407,
+    "seconds": 10051,
     "xp": 47400,
-    "xp_per_hour": 18430
+    "xp_per_hour": 16977
    },
    {
     "at": "2026-10-26T17:43:39.200Z",
     "gold": {
-     "income_copper": 13360,
-     "net_copper": 13360,
+     "income_copper": 13302,
+     "net_copper": 13302,
      "spent_copper": 0,
      "to_level": 32,
      "why": null
     },
-    "kills": 107,
+    "kills": 100,
     "level": 31,
     "partial": false,
     "quests": 9,
-    "route_s": 7205,
-    "seconds": 10061,
+    "route_s": 6770,
+    "seconds": 9646,
     "xp": 50800,
-    "xp_per_hour": 18177
+    "xp_per_hour": 18959
    },
    {
-    "at": "2026-11-02T17:32:04.600Z",
+    "at": "2026-11-02T17:29:38.600Z",
     "gold": {
-     "income_copper": 46817,
-     "net_copper": 46817,
+     "income_copper": 42673,
+     "net_copper": 42673,
      "spent_copper": 0,
      "to_level": 33,
      "why": null
     },
-    "kills": 312,
+    "kills": 385,
     "level": 32,
     "partial": false,
-    "quests": 15,
-    "route_s": 9126,
-    "seconds": 32598,
+    "quests": 10,
+    "route_s": 8133,
+    "seconds": 32452,
     "xp": 54500,
-    "xp_per_hour": 6019
+    "xp_per_hour": 6046
    },
    {
-    "at": "2026-11-04T17:04:51.600Z",
+    "at": "2026-11-04T16:59:56.600Z",
     "gold": {
-     "income_copper": 17704,
-     "net_copper": 17704,
+     "income_copper": 15417,
+     "net_copper": 15417,
      "spent_copper": 0,
      "to_level": 34,
      "why": null
     },
-    "kills": 69,
+    "kills": 62,
     "level": 33,
     "partial": false,
-    "quests": 5,
-    "route_s": 6799,
-    "seconds": 7156,
+    "quests": 6,
+    "route_s": 9508,
+    "seconds": 7007,
     "xp": 58600,
-    "xp_per_hour": 29480
+    "xp_per_hour": 30107
    },
    {
-    "at": "2026-11-05T18:46:12.100Z",
+    "at": "2026-11-05T18:48:20.100Z",
     "gold": {
-     "income_copper": 1234,
-     "net_copper": 1234,
+     "income_copper": 5052,
+     "net_copper": 5052,
      "spent_copper": 0,
      "to_level": 35,
      "why": null
     },
-    "kills": 170,
+    "kills": 176,
     "level": 34,
     "partial": false,
-    "quests": 8,
-    "route_s": 7661,
-    "seconds": 13459,
+    "quests": 6,
+    "route_s": 10300,
+    "seconds": 13882,
     "xp": 62800,
-    "xp_per_hour": 16798
+    "xp_per_hour": 16286
    },
    {
-    "at": "2026-11-07T18:41:33.600Z",
+    "at": "2026-11-07T19:00:47.400Z",
     "gold": {
-     "income_copper": -1087,
-     "net_copper": -1087,
+     "income_copper": -2027,
+     "net_copper": -2027,
      "spent_copper": 0,
      "to_level": 37,
      "why": null
     },
-    "kills": 106,
+    "kills": 105,
     "level": 35,
     "partial": false,
-    "quests": 5,
-    "route_s": 7058,
-    "seconds": 9458,
+    "quests": 2,
+    "route_s": 7837,
+    "seconds": 10484,
     "xp": 67100,
-    "xp_per_hour": 25540
+    "xp_per_hour": 23041
    },
    {
-    "at": "2026-11-07T19:52:34.300Z",
+    "at": "2026-11-07T20:02:34.600Z",
     "gold": {
      "income_copper": null,
      "net_copper": null,
@@ -1619,20 +1620,20 @@
      "to_level": null,
      "why": "counted in level 35: the purse was read at level 35 and next at level 37"
     },
-    "kills": 59,
+    "kills": 49,
     "level": 36,
     "partial": false,
-    "quests": 7,
-    "route_s": 7354,
-    "seconds": 4261,
+    "quests": 5,
+    "route_s": 6506,
+    "seconds": 3707,
     "xp": 71600,
-    "xp_per_hour": 60493
+    "xp_per_hour": 69533
    },
    {
-    "at": "2026-11-08T19:57:54.900Z",
+    "at": "2026-11-08T20:27:04.100Z",
     "gold": {
-     "income_copper": 16932,
-     "net_copper": 16932,
+     "income_copper": 9448,
+     "net_copper": 9448,
      "spent_copper": 0,
      "to_level": 38,
      "why": null
@@ -1640,32 +1641,32 @@
     "kills": 83,
     "level": 37,
     "partial": false,
-    "quests": 4,
-    "route_s": 5145,
-    "seconds": 8461,
+    "quests": 6,
+    "route_s": 6620,
+    "seconds": 9610,
     "xp": 76100,
-    "xp_per_hour": 32379
+    "xp_per_hour": 28508
    },
    {
-    "at": "2026-11-10T18:48:24.500Z",
+    "at": "2026-11-10T18:46:17.800Z",
     "gold": {
-     "income_copper": 10837,
-     "net_copper": 10737,
+     "income_copper": 14645,
+     "net_copper": 14545,
      "spent_copper": 100,
      "to_level": 40,
      "why": null
     },
-    "kills": 109,
+    "kills": 87,
     "level": 38,
     "partial": false,
-    "quests": 5,
-    "route_s": 8450,
-    "seconds": 10371,
+    "quests": 2,
+    "route_s": 10236,
+    "seconds": 8495,
     "xp": 80800,
-    "xp_per_hour": 28047
+    "xp_per_hour": 34241
    },
    {
-    "at": "2026-11-10T20:23:43.500Z",
+    "at": "2026-11-10T20:26:01.200Z",
     "gold": {
      "income_copper": null,
      "net_copper": null,
@@ -1673,35 +1674,35 @@
      "to_level": null,
      "why": "counted in level 38: the purse was read at level 38 and next at level 40"
     },
-    "kills": 64,
+    "kills": 76,
     "level": 39,
     "partial": false,
-    "quests": 3,
-    "route_s": 6688,
-    "seconds": 5719,
+    "quests": 2,
+    "route_s": 5711,
+    "seconds": 5983,
     "xp": 85700,
-    "xp_per_hour": 53946
+    "xp_per_hour": 51566
    },
    {
-    "at": "2026-11-13T14:37:06.100Z",
+    "at": "2026-11-13T15:01:31.900Z",
     "gold": {
-     "income_copper": 21595,
-     "net_copper": 21595,
+     "income_copper": 27624,
+     "net_copper": 27624,
      "spent_copper": 0,
      "to_level": 43,
      "why": null
     },
-    "kills": 72,
+    "kills": 61,
     "level": 40,
     "partial": false,
-    "quests": 2,
-    "route_s": 6822,
-    "seconds": 7122,
+    "quests": 5,
+    "route_s": 8032,
+    "seconds": 8450,
     "xp": 90700,
-    "xp_per_hour": 45847
+    "xp_per_hour": 38641
    },
    {
-    "at": "2026-11-13T16:01:57.400Z",
+    "at": "2026-11-13T16:06:31.400Z",
     "gold": {
      "income_copper": null,
      "net_copper": null,
@@ -1709,17 +1710,17 @@
      "to_level": null,
      "why": "counted in level 40: the purse was read at level 40 and next at level 43"
     },
-    "kills": 47,
+    "kills": 44,
     "level": 41,
     "partial": false,
-    "quests": 4,
-    "route_s": 4685,
-    "seconds": 5091,
+    "quests": 5,
+    "route_s": 5822,
+    "seconds": 3900,
     "xp": 95800,
-    "xp_per_hour": 67743
+    "xp_per_hour": 88431
    },
    {
-    "at": "2026-11-13T17:13:23.100Z",
+    "at": "2026-11-13T17:14:48.100Z",
     "gold": {
      "income_copper": null,
      "net_copper": null,
@@ -1727,35 +1728,35 @@
      "to_level": null,
      "why": "counted in level 40: the purse was read at level 40 and next at level 43"
     },
-    "kills": 54,
+    "kills": 52,
     "level": 42,
     "partial": false,
-    "quests": 7,
-    "route_s": 14440,
-    "seconds": 4286,
+    "quests": 6,
+    "route_s": 4449,
+    "seconds": 4097,
     "xp": 101000,
-    "xp_per_hour": 84834
+    "xp_per_hour": 88748
    },
    {
-    "at": "2026-11-15T19:25:50.900Z",
+    "at": "2026-11-15T19:25:13.900Z",
     "gold": {
-     "income_copper": 12731,
-     "net_copper": 12731,
+     "income_copper": 20690,
+     "net_copper": 20690,
      "spent_copper": 0,
      "to_level": 45,
      "why": null
     },
-    "kills": 81,
+    "kills": 79,
     "level": 43,
     "partial": false,
-    "quests": 4,
-    "route_s": 15100,
-    "seconds": 9817,
+    "quests": 3,
+    "route_s": 6450,
+    "seconds": 9695,
     "xp": 106300,
-    "xp_per_hour": 38981
+    "xp_per_hour": 39472
    },
    {
-    "at": "2026-11-15T20:56:36.500Z",
+    "at": "2026-11-15T20:55:11.500Z",
     "gold": {
      "income_copper": null,
      "net_copper": null,
@@ -1763,32 +1764,32 @@
      "to_level": null,
      "why": "counted in level 43: the purse was read at level 43 and next at level 45"
     },
-    "kills": 56,
+    "kills": 57,
     "level": 44,
     "partial": false,
-    "quests": 1,
-    "route_s": 5237,
-    "seconds": 5446,
+    "quests": 2,
+    "route_s": 11682,
+    "seconds": 5398,
     "xp": 111800,
-    "xp_per_hour": 73904
+    "xp_per_hour": 74561
    },
    {
-    "at": "2026-11-17T18:51:07.700Z",
+    "at": "2026-11-17T18:46:11.500Z",
     "gold": {
-     "income_copper": -3526,
-     "net_copper": -3526,
+     "income_copper": -3913,
+     "net_copper": -3913,
      "spent_copper": 0,
      "to_level": 46,
      "why": null
     },
-    "kills": 141,
+    "kills": 133,
     "level": 45,
     "partial": false,
-    "quests": 3,
-    "route_s": 10011,
-    "seconds": 12385,
+    "quests": 8,
+    "route_s": 12681,
+    "seconds": 12174,
     "xp": 117500,
-    "xp_per_hour": 34154
+    "xp_per_hour": 34746
    }
   ],
   "missing": [],
@@ -2301,7 +2302,7 @@
    "total": 15
   },
   "route_pace": {
-   "played_s": 37025,
+   "played_s": 35264,
    "route_levels": [
     41,
     42,
@@ -2309,13 +2310,13 @@
     44,
     45
    ],
-   "route_ratio": 0.75,
-   "route_s": 49473,
+   "route_ratio": 0.86,
+   "route_s": 41084,
    "verdict": "at or ahead of Polestar's route",
    "verdict_tone": "good",
    "verdict_why": null
   },
-  "route_source": "Polestar 0.4.5.2 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
+  "route_source": "Polestar 0.5.0 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
   "sources": {
    "archive": "off",
    "archive_after_days": 89
@@ -2367,7 +2368,7 @@
     "lookup/pickup/stormwind-stockade"
    ],
    "jumped_total": 57,
-   "median_s": 238,
+   "median_s": 248,
    "picks": [
     {
      "guide": "forever/professions/tailoring",
@@ -2446,7 +2447,7 @@
    "skipped": [
     {
      "guide": "forever/alliance/40-50/04-tanaris",
-     "guide_title": "Tanaris",
+     "guide_title": "Tanaris & South-west Azshara",
      "how": "jumped",
      "steps": [
       16,
@@ -2544,8 +2545,8 @@
      "guide": "forever/alliance/30-40/01-hillsbrad-foothills",
      "guide_title": "Wetlands & Hillsbrad Foothills",
      "n": 1,
-     "secs": 5515,
-     "step": 30,
+     "secs": 4998,
+     "step": 32,
      "title": "Dragonmaw Retreat",
      "zone": null
     },
@@ -2553,106 +2554,106 @@
      "guide": "forever/alliance/30-40/01-hillsbrad-foothills",
      "guide_title": "Wetlands & Hillsbrad Foothills",
      "n": 1,
-     "secs": 4897,
-     "step": 17,
+     "secs": 4914,
+     "step": 19,
      "title": "The Dark Iron War",
-     "zone": null
-    },
-    {
-     "guide": "forever/alliance/40-50/04-tanaris",
-     "guide_title": "Tanaris",
-     "n": 1,
-     "secs": 4327,
-     "step": 27,
-     "title": "Tooga's escort",
-     "zone": null
-    },
-    {
-     "guide": "forever/alliance/30-40/01-hillsbrad-foothills",
-     "guide_title": "Wetlands & Hillsbrad Foothills",
-     "n": 1,
-     "secs": 4028,
-     "step": 35,
-     "title": "Menethil Harbor",
-     "zone": null
-    },
-    {
-     "guide": "forever/alliance/40-50/04-tanaris",
-     "guide_title": "Tanaris",
-     "n": 1,
-     "secs": 3156,
-     "step": 10,
-     "title": "Lost Rigger Cove: kill these as you meet them",
      "zone": null
     },
     {
      "guide": "forever/alliance/30-40/05-arathi-highlands",
      "guide_title": "Swamp of Sorrows, Hillsbrad Foothills, Alterac Mountains & Arathi Highlands",
      "n": 1,
-     "secs": 2650,
-     "step": 51,
-     "title": "The Drowned Reef: kill these as you meet them",
-     "zone": null
-    },
-    {
-     "guide": "forever/alliance/40-50/01-stranglethorn-vale",
-     "guide_title": "Dustwallow Marsh, Stranglethorn Vale & Swamp of Sorrows",
-     "n": 1,
-     "secs": 2591,
-     "step": 31,
-     "title": "Duskwood",
-     "zone": null
-    },
-    {
-     "guide": "forever/alliance/40-50/01-stranglethorn-vale",
-     "guide_title": "Dustwallow Marsh, Stranglethorn Vale & Swamp of Sorrows",
-     "n": 1,
-     "secs": 2481,
-     "step": 15,
-     "title": "Foothold Citadel",
+     "secs": 3614,
+     "step": 40,
+     "title": "City of Dalaran",
      "zone": null
     },
     {
      "guide": "forever/alliance/30-40/04-stranglethorn-vale",
      "guide_title": "Stranglethorn Vale",
      "n": 1,
-     "secs": 2332,
+     "secs": 3276,
      "step": 20,
-     "title": "The Savage Coast",
+     "title": "Stranglethorn Vale: kill these as you meet them",
      "zone": null
     },
     {
-     "guide": "forever/alliance/30-40/01-hillsbrad-foothills",
-     "guide_title": "Wetlands & Hillsbrad Foothills",
+     "guide": "forever/alliance/40-50/04-tanaris",
+     "guide_title": "Tanaris & South-west Azshara",
      "n": 1,
-     "secs": 2202,
-     "step": 44,
-     "title": "Southshore",
+     "secs": 3005,
+     "step": 12,
+     "title": "Lost Rigger Cove: kill these as you meet them",
      "zone": null
     },
     {
      "guide": "forever/alliance/40-50/03-feralas",
      "guide_title": "Feralas",
      "n": 1,
-     "secs": 2157,
-     "step": 20,
-     "title": "Grimtotem tauren",
+     "secs": 2344,
+     "step": 13,
+     "title": "Gordunni ogres",
+     "zone": null
+    },
+    {
+     "guide": "forever/alliance/30-40/01-hillsbrad-foothills",
+     "guide_title": "Wetlands & Hillsbrad Foothills",
+     "n": 1,
+     "secs": 2271,
+     "step": 29,
+     "title": "Rethiel the Greenwarden",
      "zone": null
     },
     {
      "guide": "forever/alliance/30-40/05-arathi-highlands",
      "guide_title": "Swamp of Sorrows, Hillsbrad Foothills, Alterac Mountains & Arathi Highlands",
      "n": 1,
-     "secs": 2071,
-     "step": 24,
+     "secs": 2167,
+     "step": 23,
      "title": "Fly to Southshore",
+     "zone": null
+    },
+    {
+     "guide": "forever/alliance/40-50/04-tanaris",
+     "guide_title": "Tanaris & South-west Azshara",
+     "n": 1,
+     "secs": 2154,
+     "step": 28,
+     "title": "Thistleshrub Dew Collectors",
+     "zone": null
+    },
+    {
+     "guide": "forever/alliance/40-50/03-feralas",
+     "guide_title": "Feralas",
+     "n": 1,
+     "secs": 2094,
+     "step": 20,
+     "title": "Grimtotem tauren",
+     "zone": null
+    },
+    {
+     "guide": "forever/alliance/40-50/01-stranglethorn-vale",
+     "guide_title": "Dustwallow Marsh, Stranglethorn Vale & Swamp of Sorrows",
+     "n": 1,
+     "secs": 2026,
+     "step": 15,
+     "title": "Mudcrush Durtfeet",
+     "zone": null
+    },
+    {
+     "guide": "forever/alliance/30-40/05-arathi-highlands",
+     "guide_title": "Swamp of Sorrows, Hillsbrad Foothills, Alterac Mountains & Arathi Highlands",
+     "n": 1,
+     "secs": 2020,
+     "step": 46,
+     "title": "Arathi Highlands",
      "zone": null
     }
    ],
    "total": 478
   },
   "talents": {
-   "at": "2026-11-17T18:51:37Z",
+   "at": "2026-11-17T18:46:41Z",
    "available": true,
    "learned_since": [],
    "level": null,
@@ -3177,11 +3178,11 @@
       "dungeon_s": 1577,
       "fighting_s": 2899,
       "flying_s": 0,
-      "rest_s": 8285,
+      "rest_s": 8277,
       "unrecorded_s": 0
      },
-     "played_s": 13385,
-     "ratio": 2.81,
+     "played_s": 13377,
+     "ratio": 2.78,
      "tone": "bad",
      "verdict": "behind Polestar's route"
     },
@@ -3192,11 +3193,11 @@
       "dungeon_s": 3402,
       "fighting_s": 491,
       "flying_s": 378,
-      "rest_s": 2021,
+      "rest_s": 2036,
       "unrecorded_s": 0
      },
-     "played_s": 6384,
-     "ratio": 1.17,
+     "played_s": 6399,
+     "ratio": 1.12,
      "tone": "mid",
      "verdict": "slower than Polestar's route"
     },
@@ -3205,43 +3206,43 @@
       "afk_s": 0,
       "dead_s": 0,
       "dungeon_s": 0,
-      "fighting_s": 1369,
+      "fighting_s": 1358,
       "flying_s": 410,
-      "rest_s": 3760,
+      "rest_s": 3756,
       "unrecorded_s": 0
      },
-     "played_s": 5539,
-     "ratio": 2.11,
+     "played_s": 5524,
+     "ratio": 1.6,
      "tone": "bad",
      "verdict": "behind Polestar's route"
     },
     "26": {
      "parts": {
       "afk_s": 0,
-      "dead_s": 0,
+      "dead_s": 116,
       "dungeon_s": 0,
-      "fighting_s": 2020,
+      "fighting_s": 2063,
       "flying_s": 0,
-      "rest_s": 4861,
+      "rest_s": 5533,
       "unrecorded_s": 0
      },
-     "played_s": 6881,
-     "ratio": 1.49,
-     "tone": "mid",
-     "verdict": "slower than Polestar's route"
+     "played_s": 7712,
+     "ratio": 2.07,
+     "tone": "bad",
+     "verdict": "behind Polestar's route"
     },
     "27": {
      "parts": {
       "afk_s": 0,
-      "dead_s": 121,
+      "dead_s": 0,
       "dungeon_s": 0,
-      "fighting_s": 2668,
+      "fighting_s": 3018,
       "flying_s": 168,
-      "rest_s": 6735,
+      "rest_s": 7129,
       "unrecorded_s": 0
      },
-     "played_s": 9692,
-     "ratio": 2.56,
+     "played_s": 10315,
+     "ratio": 2.27,
      "tone": "bad",
      "verdict": "behind Polestar's route"
     },
@@ -3250,28 +3251,28 @@
       "afk_s": 0,
       "dead_s": 70,
       "dungeon_s": 0,
-      "fighting_s": 2389,
+      "fighting_s": 1982,
       "flying_s": 129,
-      "rest_s": 6891,
+      "rest_s": 5989,
       "unrecorded_s": 0
      },
-     "played_s": 9479,
-     "ratio": 1.76,
-     "tone": "bad",
-     "verdict": "behind Polestar's route"
+     "played_s": 8170,
+     "ratio": 1.4,
+     "tone": "mid",
+     "verdict": "slower than Polestar's route"
     },
     "29": {
      "parts": {
       "afk_s": 0,
-      "dead_s": 69,
+      "dead_s": 120,
       "dungeon_s": 0,
-      "fighting_s": 1995,
-      "flying_s": 283,
-      "rest_s": 5094,
+      "fighting_s": 1962,
+      "flying_s": 196,
+      "rest_s": 4642,
       "unrecorded_s": 0
      },
-     "played_s": 7441,
-     "ratio": 1.47,
+     "played_s": 6920,
+     "ratio": 1.21,
      "tone": "mid",
      "verdict": "slower than Polestar's route"
     },
@@ -3280,13 +3281,13 @@
       "afk_s": 0,
       "dead_s": 0,
       "dungeon_s": 0,
-      "fighting_s": 2400,
-      "flying_s": 545,
-      "rest_s": 6314,
+      "fighting_s": 2890,
+      "flying_s": 473,
+      "rest_s": 6688,
       "unrecorded_s": 0
      },
-     "played_s": 9259,
-     "ratio": 2.02,
+     "played_s": 10051,
+     "ratio": 2.28,
      "tone": "bad",
      "verdict": "behind Polestar's route"
     },
@@ -3295,28 +3296,28 @@
       "afk_s": 0,
       "dead_s": 0,
       "dungeon_s": 1376,
-      "fighting_s": 2136,
+      "fighting_s": 1964,
       "flying_s": 503,
-      "rest_s": 6046,
+      "rest_s": 5803,
       "unrecorded_s": 0
      },
-     "played_s": 10061,
-     "ratio": 1.4,
+     "played_s": 9646,
+     "ratio": 1.42,
      "tone": "mid",
      "verdict": "slower than Polestar's route"
     },
     "32": {
      "parts": {
       "afk_s": 0,
-      "dead_s": 173,
+      "dead_s": 197,
       "dungeon_s": 0,
-      "fighting_s": 7780,
+      "fighting_s": 9549,
       "flying_s": 182,
-      "rest_s": 24463,
+      "rest_s": 22524,
       "unrecorded_s": 0
      },
-     "played_s": 32598,
-     "ratio": 3.57,
+     "played_s": 32452,
+     "ratio": 3.99,
      "tone": "bad",
      "verdict": "well behind Polestar's route"
     },
@@ -3325,42 +3326,42 @@
       "afk_s": 0,
       "dead_s": 0,
       "dungeon_s": 3792,
-      "fighting_s": 798,
+      "fighting_s": 640,
       "flying_s": 241,
-      "rest_s": 2325,
+      "rest_s": 2334,
       "unrecorded_s": 0
      },
-     "played_s": 7156,
-     "ratio": 1.05,
-     "tone": "mid",
-     "verdict": "slower than Polestar's route"
+     "played_s": 7007,
+     "ratio": 0.74,
+     "tone": "good",
+     "verdict": "at or ahead of Polestar's route"
     },
     "34": {
      "parts": {
       "afk_s": 0,
-      "dead_s": 121,
+      "dead_s": 110,
       "dungeon_s": 0,
-      "fighting_s": 4269,
+      "fighting_s": 4461,
       "flying_s": 0,
-      "rest_s": 9069,
+      "rest_s": 9311,
       "unrecorded_s": 0
      },
-     "played_s": 13459,
-     "ratio": 1.76,
-     "tone": "bad",
-     "verdict": "behind Polestar's route"
+     "played_s": 13882,
+     "ratio": 1.35,
+     "tone": "mid",
+     "verdict": "slower than Polestar's route"
     },
     "35": {
      "parts": {
       "afk_s": 0,
       "dead_s": 0,
       "dungeon_s": 2963,
-      "fighting_s": 1865,
+      "fighting_s": 1792,
       "flying_s": 461,
-      "rest_s": 4169,
+      "rest_s": 5268,
       "unrecorded_s": 0
      },
-     "played_s": 9458,
+     "played_s": 10484,
      "ratio": 1.34,
      "tone": "mid",
      "verdict": "slower than Polestar's route"
@@ -3368,135 +3369,135 @@
     "36": {
      "parts": {
       "afk_s": 0,
-      "dead_s": 70,
+      "dead_s": 66,
       "dungeon_s": 0,
-      "fighting_s": 1482,
+      "fighting_s": 1181,
       "flying_s": 0,
-      "rest_s": 2709,
+      "rest_s": 2460,
       "unrecorded_s": 0
      },
-     "played_s": 4261,
-     "ratio": 0.58,
+     "played_s": 3707,
+     "ratio": 0.57,
      "tone": "good",
      "verdict": "at or ahead of Polestar's route"
     },
     "37": {
      "parts": {
       "afk_s": 0,
-      "dead_s": 0,
+      "dead_s": 120,
       "dungeon_s": 0,
-      "fighting_s": 2030,
+      "fighting_s": 2058,
       "flying_s": 210,
-      "rest_s": 6221,
+      "rest_s": 7222,
       "unrecorded_s": 0
      },
-     "played_s": 8461,
-     "ratio": 1.64,
-     "tone": "bad",
-     "verdict": "behind Polestar's route"
+     "played_s": 9610,
+     "ratio": 1.45,
+     "tone": "mid",
+     "verdict": "slower than Polestar's route"
     },
     "38": {
      "parts": {
       "afk_s": 0,
-      "dead_s": 120,
+      "dead_s": 0,
       "dungeon_s": 2975,
-      "fighting_s": 1910,
+      "fighting_s": 1404,
       "flying_s": 469,
-      "rest_s": 4897,
+      "rest_s": 3647,
       "unrecorded_s": 0
      },
-     "played_s": 10371,
-     "ratio": 1.23,
-     "tone": "mid",
-     "verdict": "slower than Polestar's route"
+     "played_s": 8495,
+     "ratio": 0.83,
+     "tone": "good",
+     "verdict": "at or ahead of Polestar's route"
     },
     "39": {
      "parts": {
       "afk_s": 0,
-      "dead_s": 80,
+      "dead_s": 75,
       "dungeon_s": 0,
-      "fighting_s": 1658,
+      "fighting_s": 1952,
       "flying_s": 0,
-      "rest_s": 3981,
+      "rest_s": 3956,
       "unrecorded_s": 0
      },
-     "played_s": 5719,
-     "ratio": 0.86,
-     "tone": "good",
-     "verdict": "at or ahead of Polestar's route"
+     "played_s": 5983,
+     "ratio": 1.05,
+     "tone": "mid",
+     "verdict": "slower than Polestar's route"
     },
     "40": {
      "parts": {
       "afk_s": 0,
       "dead_s": 0,
       "dungeon_s": 1976,
-      "fighting_s": 1293,
+      "fighting_s": 992,
       "flying_s": 937,
-      "rest_s": 2916,
+      "rest_s": 4545,
       "unrecorded_s": 0
      },
-     "played_s": 7122,
-     "ratio": 1.04,
-     "tone": "good",
-     "verdict": "at or ahead of Polestar's route"
+     "played_s": 8450,
+     "ratio": 1.05,
+     "tone": "mid",
+     "verdict": "slower than Polestar's route"
     },
     "41": {
      "parts": {
       "afk_s": 0,
-      "dead_s": 175,
+      "dead_s": 172,
       "dungeon_s": 0,
-      "fighting_s": 1153,
+      "fighting_s": 1146,
       "flying_s": 0,
-      "rest_s": 3763,
+      "rest_s": 2582,
       "unrecorded_s": 0
      },
-     "played_s": 5091,
-     "ratio": 1.09,
-     "tone": "mid",
-     "verdict": "slower than Polestar's route"
+     "played_s": 3900,
+     "ratio": 0.67,
+     "tone": "good",
+     "verdict": "at or ahead of Polestar's route"
     },
     "42": {
      "parts": {
       "afk_s": 0,
-      "dead_s": 134,
+      "dead_s": 90,
       "dungeon_s": 0,
-      "fighting_s": 1304,
+      "fighting_s": 1308,
       "flying_s": 0,
-      "rest_s": 2848,
+      "rest_s": 2699,
       "unrecorded_s": 0
      },
-     "played_s": 4286,
-     "ratio": 0.3,
+     "played_s": 4097,
+     "ratio": 0.92,
      "tone": "good",
      "verdict": "at or ahead of Polestar's route"
     },
     "43": {
      "parts": {
       "afk_s": 0,
-      "dead_s": 138,
+      "dead_s": 110,
       "dungeon_s": 2862,
-      "fighting_s": 1365,
+      "fighting_s": 1328,
       "flying_s": 873,
-      "rest_s": 4579,
+      "rest_s": 4522,
       "unrecorded_s": 0
      },
-     "played_s": 9817,
-     "ratio": 0.65,
-     "tone": "good",
-     "verdict": "at or ahead of Polestar's route"
+     "played_s": 9695,
+     "ratio": 1.5,
+     "tone": "mid",
+     "verdict": "slower than Polestar's route"
     },
     "44": {
      "parts": {
       "afk_s": 0,
       "dead_s": 0,
       "dungeon_s": 0,
-      "fighting_s": 1385,
+      "fighting_s": 1400,
       "flying_s": 0,
-      "rest_s": 4061,
+      "rest_s": 3998,
       "unrecorded_s": 0
      },
-     "played_s": 5446,
-     "ratio": 1.04,
+     "played_s": 5398,
+     "ratio": 0.46,
      "tone": "good",
      "verdict": "at or ahead of Polestar's route"
     },
@@ -3504,16 +3505,16 @@
      "parts": {
       "afk_s": 0,
       "dead_s": 0,
-      "dungeon_s": 2335,
-      "fighting_s": 2863,
+      "dungeon_s": 2039,
+      "fighting_s": 2745,
       "flying_s": 729,
-      "rest_s": 6458,
+      "rest_s": 6661,
       "unrecorded_s": 0
      },
-     "played_s": 12385,
-     "ratio": 1.24,
-     "tone": "mid",
-     "verdict": "slower than Polestar's route"
+     "played_s": 12174,
+     "ratio": 0.96,
+     "tone": "good",
+     "verdict": "at or ahead of Polestar's route"
     }
    },
    "names": {
@@ -3530,9 +3531,9 @@
     "afk_s": 0,
     "dead_s": 70,
     "dungeon_s": 0,
-    "fighting_s": 1910,
-    "flying_s": 210,
-    "rest_s": 4861,
+    "fighting_s": 1952,
+    "flying_s": 196,
+    "rest_s": 4642,
     "unrecorded_s": 0
    },
    "typical_n": 23,
@@ -3543,7 +3544,7 @@
   },
   "zones": [
    {
-    "secs": 35390,
+    "secs": 34164,
     "visits": 24,
     "zone": "Wetlands"
    },
@@ -3558,7 +3559,7 @@
     "zone": "Arathi Highlands"
    },
    {
-    "secs": 18853,
+    "secs": 17974,
     "visits": 11,
     "zone": "Duskwood"
    },
@@ -3568,7 +3569,7 @@
     "zone": "Tanaris"
    },
    {
-    "secs": 11380,
+    "secs": 11268,
     "visits": 11,
     "zone": "Ashenvale"
    },
@@ -3578,19 +3579,19 @@
     "zone": "Feralas"
    },
    {
+    "secs": 10562,
+    "visits": 9,
+    "zone": "Darkshore"
+   },
+   {
     "secs": 10348,
     "visits": 14,
     "zone": "Dustwallow Marsh"
    },
    {
-    "secs": 10204,
+    "secs": 10215,
     "visits": 13,
     "zone": "Hillsbrad Foothills"
-   },
-   {
-    "secs": 9146,
-    "visits": 9,
-    "zone": "Darkshore"
    },
    {
     "secs": 8683,
@@ -3598,7 +3599,7 @@
     "zone": "Redridge Mountains"
    },
    {
-    "secs": 7410,
+    "secs": 7724,
     "visits": 5,
     "zone": "Badlands"
    },
@@ -3613,12 +3614,12 @@
     "zone": "Blackfathom Deeps"
    },
    {
-    "secs": 4850,
+    "secs": 4973,
     "visits": 17,
     "zone": "Stormwind City"
    },
    {
-    "secs": 4565,
+    "secs": 4583,
     "visits": 6,
     "zone": "Ironforge"
    },
@@ -3633,7 +3634,7 @@
     "zone": "Zul'Farrak"
    },
    {
-    "secs": 2627,
+    "secs": 2626,
     "visits": 1,
     "zone": "Stonetalon Mountains"
    },
@@ -3653,9 +3654,9 @@
     "zone": "Razorfen Kraul"
    },
    {
-    "secs": 1467,
-    "visits": 4,
-    "zone": "Loch Modan"
+    "secs": 1487,
+    "visits": 2,
+    "zone": "Westfall"
    },
    {
     "secs": 1376,
@@ -3663,19 +3664,19 @@
     "zone": "Stormwind Stockade"
    },
    {
-    "secs": 1305,
+    "secs": 1294,
     "visits": 5,
     "zone": "Alterac Mountains"
    },
    {
-    "secs": 1011,
+    "secs": 1252,
     "visits": 2,
     "zone": "Elwynn Forest"
    },
    {
-    "secs": 973,
-    "visits": 2,
-    "zone": "Westfall"
+    "secs": 1153,
+    "visits": 4,
+    "zone": "Loch Modan"
    },
    {
     "secs": 895,
@@ -3712,7 +3713,7 @@
     "dings": [],
     "dungeons": [],
     "end": "2026-11-18T20:50:14Z",
-    "gold_delta_copper": 16841,
+    "gold_delta_copper": 38189,
     "level_end": 46,
     "level_start": 46,
     "levels_gained": 0,
@@ -3731,40 +3732,58 @@
     ],
     "quests": [
      {
-      "level": 48,
-      "name": "The Scrimshank Redemption",
-      "quest_id": 10,
-      "t": "2026-11-18T18:30:20.000Z",
+      "level": 49,
+      "name": "The Thirsty Goblin",
+      "quest_id": 2605,
+      "t": "2026-11-18T18:55:46.800Z",
       "zone": "Tanaris"
      },
      {
-      "level": 44,
-      "name": "Screecher Spirits",
-      "quest_id": 3520,
-      "t": "2026-11-18T18:54:34.100Z",
+      "level": 47,
+      "name": "Noxious Lair Investigation",
+      "quest_id": 82,
+      "t": "2026-11-18T18:59:54.800Z",
       "zone": "Tanaris"
      },
      {
       "level": 45,
-      "name": "Ship Schedules",
-      "quest_id": 2876,
-      "t": "2026-11-18T18:56:13.100Z",
+      "name": "Stoley's Shipment",
+      "quest_id": 2873,
+      "t": "2026-11-18T19:24:42.600Z",
       "zone": "Tanaris"
      },
      {
       "level": 48,
       "name": "Insect Part Analysis",
       "part": [
-       1,
+       2,
        2
       ],
-      "quest_id": 110,
-      "t": "2026-11-18T19:23:45.400Z",
+      "quest_id": 113,
+      "t": "2026-11-18T19:35:14.900Z",
+      "zone": "Tanaris"
+     },
+     {
+      "level": 43,
+      "name": "Wastewander Justice",
+      "quest_id": 1690,
+      "t": "2026-11-18T20:00:53.600Z",
+      "zone": "Tanaris"
+     },
+     {
+      "level": 44,
+      "name": "Water Pouch Bounty",
+      "part": [
+       2,
+       2
+      ],
+      "quest_id": 1878,
+      "t": "2026-11-18T20:14:04.100Z",
       "zone": "Tanaris"
      }
     ],
     "start": "2026-11-18T18:30:00Z",
-    "xp": 39150,
+    "xp": 37951,
     "zones": [
      {
       "secs": 7920,
@@ -3797,7 +3816,7 @@
     "dings": [
      {
       "level": 46,
-      "t": "2026-11-17T18:51:07.700Z"
+      "t": "2026-11-17T18:46:11.500Z"
      }
     ],
     "dungeons": [
@@ -3806,7 +3825,7 @@
       "name": "Zul'Farrak",
       "seconds": 2770,
       "t": "2026-11-17T18:12:12.500Z",
-      "xp": 17450
+      "xp": 17366
      }
     ],
     "end": "2026-11-17T18:59:16Z",
@@ -3857,7 +3876,7 @@
      }
     ],
     "start": "2026-11-17T18:10:00Z",
-    "xp": 21350,
+    "xp": 21266,
     "zones": [
      {
       "secs": 2770,
@@ -3877,7 +3896,7 @@
     "dings": [],
     "dungeons": [],
     "end": "2026-11-16T20:14:11Z",
-    "gold_delta_copper": -25086,
+    "gold_delta_copper": -25473,
     "level_end": 45,
     "level_start": 45,
     "levels_gained": 0,
@@ -3896,29 +3915,54 @@
     ],
     "quests": [
      {
+      "level": 48,
+      "name": "The Scrimshank Redemption",
+      "quest_id": 10,
+      "t": "2026-11-16T18:06:14.100Z",
+      "zone": "Tanaris"
+     },
+     {
+      "level": 44,
+      "name": "More Wastewander Justice",
+      "quest_id": 1691,
+      "t": "2026-11-16T18:16:07.500Z",
+      "zone": "Tanaris"
+     },
+     {
+      "level": 44,
+      "name": "Screecher Spirits",
+      "quest_id": 3520,
+      "t": "2026-11-16T18:21:31.400Z",
+      "zone": "Tanaris"
+     },
+     {
+      "level": 45,
+      "name": "Southsea Shakedown",
+      "quest_id": 8366,
+      "t": "2026-11-16T18:51:49.200Z",
+      "zone": "Tanaris"
+     },
+     {
       "level": 45,
       "name": "Stoley's Debt",
       "quest_id": 2872,
-      "t": "2026-11-16T18:09:09.500Z",
+      "t": "2026-11-16T19:12:24.900Z",
       "zone": "Tanaris"
      },
      {
-      "level": 43,
-      "name": "Wastewander Justice",
-      "quest_id": 1690,
-      "t": "2026-11-16T18:45:46.200Z",
-      "zone": "Tanaris"
-     },
-     {
-      "level": 46,
-      "name": "Gadgetzan Water Survey",
-      "quest_id": 992,
-      "t": "2026-11-16T19:59:53.300Z",
+      "level": 44,
+      "name": "Water Pouch Bounty",
+      "part": [
+       1,
+       2
+      ],
+      "quest_id": 1707,
+      "t": "2026-11-16T20:02:37.700Z",
       "zone": "Tanaris"
      }
     ],
     "start": "2026-11-16T17:40:00Z",
-    "xp": 96000,
+    "xp": 97283,
     "zones": [
      {
       "secs": 7966,
@@ -3955,16 +3999,16 @@
     "dings": [
      {
       "level": 44,
-      "t": "2026-11-15T19:25:50.900Z"
+      "t": "2026-11-15T19:25:13.900Z"
      },
      {
       "level": 45,
-      "t": "2026-11-15T20:56:36.500Z"
+      "t": "2026-11-15T20:55:11.500Z"
      }
     ],
     "dungeons": [],
     "end": "2026-11-15T21:07:42Z",
-    "gold_delta_copper": 10869,
+    "gold_delta_copper": 18828,
     "level_end": 45,
     "level_start": 43,
     "levels_gained": 2,
@@ -3986,37 +4030,40 @@
       "level": 45,
       "name": "Find OOX-22/FE!",
       "quest_id": 2766,
-      "t": "2026-11-15T18:30:47.400Z",
+      "t": "2026-11-15T18:29:41.600Z",
       "zone": "Feralas"
      },
      {
-      "level": 45,
-      "name": "Rescue OOX-22/FE!",
-      "quest_id": 2767,
-      "t": "2026-11-15T18:44:55.700Z",
+      "level": 46,
+      "name": "The Writhing Deep",
+      "quest_id": 4135,
+      "t": "2026-11-15T19:28:08.100Z",
       "zone": "Feralas"
      },
      {
-      "level": 43,
-      "name": "Against the Hatecrest",
-      "part": [
-       1,
-       2
-      ],
-      "quest_id": 3130,
-      "t": "2026-11-15T19:15:10.000Z",
+      "level": 47,
+      "name": "Feralas: A History",
+      "quest_id": 2940,
+      "t": "2026-11-15T20:14:31.100Z",
       "zone": "Feralas"
      },
      {
       "level": 44,
-      "name": "The Knife Revealed",
-      "quest_id": 4129,
-      "t": "2026-11-15T19:59:11.800Z",
+      "name": "The High Wilderness",
+      "quest_id": 2982,
+      "t": "2026-11-15T20:55:11.500Z",
+      "zone": "Feralas"
+     },
+     {
+      "level": 43,
+      "name": "The Ruins of Solarsal ",
+      "quest_id": 2866,
+      "t": "2026-11-15T20:57:58.600Z",
       "zone": "Feralas"
      }
     ],
     "start": "2026-11-15T18:00:00Z",
-    "xp": 199530,
+    "xp": 196417,
     "zones": [
      {
       "secs": 10820,
@@ -4149,20 +4196,20 @@
     "dings": [
      {
       "level": 41,
-      "t": "2026-11-13T14:37:06.100Z"
+      "t": "2026-11-13T15:01:31.900Z"
      },
      {
       "level": 42,
-      "t": "2026-11-13T16:01:57.400Z"
+      "t": "2026-11-13T16:06:31.400Z"
      },
      {
       "level": 43,
-      "t": "2026-11-13T17:13:23.100Z"
+      "t": "2026-11-13T17:14:48.100Z"
      }
     ],
     "dungeons": [],
     "end": "2026-11-13T17:27:54Z",
-    "gold_delta_copper": 20667,
+    "gold_delta_copper": 26696,
     "level_end": 43,
     "level_start": 40,
     "levels_gained": 3,
@@ -4181,6 +4228,13 @@
     ],
     "quests": [
      {
+      "level": 41,
+      "name": "Scaring Shaky",
+      "quest_id": 606,
+      "t": "2026-11-13T14:38:59.500Z",
+      "zone": "Stranglethorn Vale"
+     },
+     {
       "level": 37,
       "name": "Tiger Mastery",
       "part": [
@@ -4188,7 +4242,18 @@
        4
       ],
       "quest_id": 188,
-      "t": "2026-11-13T14:52:18.400Z",
+      "t": "2026-11-13T15:23:34.600Z",
+      "zone": "Stranglethorn Vale"
+     },
+     {
+      "level": 41,
+      "name": "Raptor Mastery",
+      "part": [
+       3,
+       4
+      ],
+      "quest_id": 196,
+      "t": "2026-11-13T15:30:59.200Z",
       "zone": "Stranglethorn Vale"
      },
      {
@@ -4199,83 +4264,25 @@
        4
       ],
       "quest_id": 192,
-      "t": "2026-11-13T15:13:42.800Z",
+      "t": "2026-11-13T15:33:30.000Z",
+      "zone": "Stranglethorn Vale"
+     },
+     {
+      "level": 38,
+      "name": "The Cook in the Cage",
+      "quest_id": 97047,
+      "t": "2026-11-13T15:35:22.700Z",
       "zone": "Stranglethorn Vale"
      },
      {
       "level": 43,
-      "name": "Cortello's Riddle",
+      "name": "Akiris by the Bundle",
       "part": [
        1,
-       3
+       2
       ],
-      "quest_id": 624,
-      "t": "2026-11-13T15:17:20.400Z",
-      "zone": "Stranglethorn Vale"
-     },
-     {
-      "level": 40,
-      "name": "Panther Mastery",
-      "part": [
-       4,
-       4
-      ],
-      "quest_id": 193,
-      "t": "2026-11-13T15:18:50.100Z",
-      "zone": "Stranglethorn Vale"
-     },
-     {
-      "level": 43,
-      "name": "Big Game Hunter",
-      "quest_id": 208,
-      "t": "2026-11-13T16:01:57.400Z",
-      "zone": "Stranglethorn Vale"
-     },
-     {
-      "level": 41,
-      "name": "Up to Snuff",
-      "quest_id": 587,
-      "t": "2026-11-13T16:16:27.100Z",
-      "zone": "Stranglethorn Vale"
-     },
-     {
-      "level": 41,
-      "name": "Venture Company Mining",
-      "quest_id": 600,
-      "t": "2026-11-13T16:24:22.500Z",
-      "zone": "Stranglethorn Vale"
-     },
-     {
-      "level": 41,
-      "name": "The Bloodsail Buccaneers",
-      "part": [
-       3,
-       5
-      ],
-      "quest_id": 599,
-      "t": "2026-11-13T16:31:10.700Z",
-      "zone": "Stranglethorn Vale"
-     },
-     {
-      "level": 41,
-      "name": "The Bloodsail Buccaneers",
-      "part": [
-       2,
-       5
-      ],
-      "quest_id": 597,
-      "t": "2026-11-13T16:36:34.700Z",
-      "zone": "Stranglethorn Vale"
-     },
-     {
-      "level": 41,
-      "name": "The Bloodsail Buccaneers",
-      "part": [
-       1,
-       5
-      ],
-      "quest_id": 595,
-      "t": "2026-11-13T16:41:22.600Z",
+      "quest_id": 617,
+      "t": "2026-11-13T16:02:47.900Z",
       "zone": "Stranglethorn Vale"
      },
      {
@@ -4286,12 +4293,58 @@
        5
       ],
       "quest_id": 608,
-      "t": "2026-11-13T16:56:03.600Z",
+      "t": "2026-11-13T16:30:46.800Z",
+      "zone": "Stranglethorn Vale"
+     },
+     {
+      "level": 41,
+      "name": "Venture Company Mining",
+      "quest_id": 600,
+      "t": "2026-11-13T16:35:46.600Z",
+      "zone": "Stranglethorn Vale"
+     },
+     {
+      "level": 38,
+      "name": "Special Forces",
+      "quest_id": 574,
+      "t": "2026-11-13T16:44:37.300Z",
+      "zone": "Stranglethorn Vale"
+     },
+     {
+      "level": 41,
+      "name": "The Bloodsail Buccaneers",
+      "part": [
+       1,
+       5
+      ],
+      "quest_id": 595,
+      "t": "2026-11-13T16:46:26.100Z",
+      "zone": "Stranglethorn Vale"
+     },
+     {
+      "level": 41,
+      "name": "Up to Snuff",
+      "quest_id": 587,
+      "t": "2026-11-13T16:50:47.200Z",
+      "zone": "Stranglethorn Vale"
+     },
+     {
+      "level": 40,
+      "name": "Chapter II",
+      "quest_id": 340,
+      "t": "2026-11-13T17:07:54.600Z",
+      "zone": "Stranglethorn Vale"
+     },
+     {
+      "level": 46,
+      "name": "Mai'Zoth",
+      "quest_id": 206,
+      "t": "2026-11-13T17:20:28.400Z",
       "zone": "Stranglethorn Vale"
      }
     ],
     "start": "2026-11-13T14:00:00Z",
-    "xp": 255688,
+    "xp": 258801,
     "zones": [
      {
       "secs": 12260,
@@ -4411,16 +4464,16 @@
     "dings": [
      {
       "level": 39,
-      "t": "2026-11-10T18:48:24.500Z"
+      "t": "2026-11-10T18:46:17.800Z"
      },
      {
       "level": 40,
-      "t": "2026-11-10T20:23:43.500Z"
+      "t": "2026-11-10T20:26:01.200Z"
      }
     ],
     "dungeons": [],
     "end": "2026-11-10T20:55:21Z",
-    "gold_delta_copper": 9267,
+    "gold_delta_copper": 13075,
     "level_end": 40,
     "level_start": 38,
     "levels_gained": 2,
@@ -4446,24 +4499,6 @@
       "zone": "Dustwallow Marsh"
      },
      {
-      "level": 40,
-      "name": "Lieutenant Paval Reethe",
-      "part": [
-       2,
-       2
-      ],
-      "quest_id": 1259,
-      "t": "2026-11-10T18:19:45.500Z",
-      "zone": "Dustwallow Marsh"
-     },
-     {
-      "level": 40,
-      "name": "... and Bugs",
-      "quest_id": 1258,
-      "t": "2026-11-10T19:11:21.000Z",
-      "zone": "Dustwallow Marsh"
-     },
-     {
       "level": 35,
       "name": "The Black Shield",
       "part": [
@@ -4471,14 +4506,43 @@
        3
       ],
       "quest_id": 1320,
-      "t": "2026-11-10T19:24:58.500Z",
+      "t": "2026-11-10T18:35:25.800Z",
       "zone": "Dustwallow Marsh"
      },
      {
-      "level": 38,
-      "name": "Morgan Stern",
-      "quest_id": 1260,
-      "t": "2026-11-10T20:01:28.300Z",
+      "level": 35,
+      "name": "Soothing Spices",
+      "quest_id": 1218,
+      "t": "2026-11-10T19:00:24.800Z",
+      "zone": "Dustwallow Marsh"
+     },
+     {
+      "level": 35,
+      "name": "Jarl Needs a Blade",
+      "quest_id": 1203,
+      "t": "2026-11-10T20:11:12.800Z",
+      "zone": "Dustwallow Marsh"
+     },
+     {
+      "level": 35,
+      "name": "The Black Shield",
+      "part": [
+       2,
+       3
+      ],
+      "quest_id": 1319,
+      "t": "2026-11-10T20:26:28.600Z",
+      "zone": "Dustwallow Marsh"
+     },
+     {
+      "level": 40,
+      "name": "Lieutenant Paval Reethe",
+      "part": [
+       2,
+       2
+      ],
+      "quest_id": 1259,
+      "t": "2026-11-10T20:34:32.100Z",
       "zone": "Dustwallow Marsh"
      },
      {
@@ -4490,7 +4554,7 @@
      }
     ],
     "start": "2026-11-10T18:00:00Z",
-    "xp": 149384,
+    "xp": 149588,
     "zones": [
      {
       "secs": 9956,
@@ -4614,12 +4678,12 @@
     "dings": [
      {
       "level": 38,
-      "t": "2026-11-08T19:57:54.900Z"
+      "t": "2026-11-08T20:27:04.100Z"
      }
     ],
     "dungeons": [],
     "end": "2026-11-08T21:01:10Z",
-    "gold_delta_copper": 16932,
+    "gold_delta_copper": 9448,
     "level_end": 38,
     "level_start": 37,
     "levels_gained": 1,
@@ -4638,61 +4702,54 @@
     ],
     "quests": [
      {
-      "level": 37,
-      "name": "Water Elementals",
-      "quest_id": 601,
-      "t": "2026-11-08T19:19:14.000Z",
-      "zone": "Stranglethorn Vale"
-     },
-     {
-      "level": 38,
-      "name": "Special Forces",
-      "quest_id": 574,
-      "t": "2026-11-08T19:28:33.200Z",
+      "level": 36,
+      "name": "Reduce, Reuse, Reconcile",
+      "quest_id": 97420,
+      "t": "2026-11-08T18:21:44.100Z",
       "zone": "Stranglethorn Vale"
      },
      {
       "level": 40,
-      "name": "Chapter I",
-      "quest_id": 339,
-      "t": "2026-11-08T19:30:42.000Z",
-      "zone": "Stranglethorn Vale"
-     },
-     {
-      "level": 40,
-      "name": "The Curse of the Tides",
-      "quest_id": 611,
-      "t": "2026-11-08T19:50:59.900Z",
-      "zone": "Stranglethorn Vale"
-     },
-     {
-      "level": 40,
-      "name": "Chapter II",
-      "quest_id": 340,
-      "t": "2026-11-08T19:57:54.900Z",
+      "name": "Panther Mastery",
+      "part": [
+       4,
+       4
+      ],
+      "quest_id": 193,
+      "t": "2026-11-08T19:08:53.500Z",
       "zone": "Stranglethorn Vale"
      },
      {
       "level": 37,
-      "name": "Patrol Schedules",
-      "quest_id": 330,
-      "t": "2026-11-08T20:35:13.100Z",
+      "name": "The Hidden Key",
+      "quest_id": 328,
+      "t": "2026-11-08T19:12:58.400Z",
       "zone": "Stranglethorn Vale"
      },
      {
       "level": 35,
-      "name": "Tiger Mastery",
-      "part": [
-       3,
-       4
-      ],
-      "quest_id": 187,
-      "t": "2026-11-08T20:43:44.200Z",
+      "name": "Bookie Herod",
+      "quest_id": 200,
+      "t": "2026-11-08T19:28:53.800Z",
+      "zone": "Stranglethorn Vale"
+     },
+     {
+      "level": 37,
+      "name": "Ansirem's Key",
+      "quest_id": 603,
+      "t": "2026-11-08T19:35:52.300Z",
+      "zone": "Stranglethorn Vale"
+     },
+     {
+      "level": 40,
+      "name": "Chapter III",
+      "quest_id": 341,
+      "t": "2026-11-08T19:44:12.400Z",
       "zone": "Stranglethorn Vale"
      }
     ],
     "start": "2026-11-08T18:15:00Z",
-    "xp": 86304,
+    "xp": 86100,
     "zones": [
      {
       "secs": 9760,
@@ -4721,16 +4778,16 @@
     "dings": [
      {
       "level": 36,
-      "t": "2026-11-07T18:41:33.600Z"
+      "t": "2026-11-07T19:00:47.400Z"
      },
      {
       "level": 37,
-      "t": "2026-11-07T19:52:34.300Z"
+      "t": "2026-11-07T20:02:34.600Z"
      }
     ],
     "dungeons": [],
     "end": "2026-11-07T20:30:40Z",
-    "gold_delta_copper": -2896,
+    "gold_delta_copper": -3836,
     "level_end": 37,
     "level_start": 35,
     "levels_gained": 2,
@@ -4749,85 +4806,45 @@
     ],
     "quests": [
      {
-      "level": 37,
-      "name": "Pearl Diving",
-      "quest_id": 705,
-      "t": "2026-11-07T18:08:26.800Z",
-      "zone": "Badlands"
-     },
-     {
-      "level": 38,
-      "name": "Mirages",
-      "quest_id": 718,
-      "t": "2026-11-07T18:13:45.600Z",
-      "zone": "Badlands"
-     },
-     {
-      "level": 37,
-      "name": "Liquid Stone",
-      "quest_id": 715,
-      "t": "2026-11-07T18:23:55.200Z",
-      "zone": "Badlands"
-     },
-     {
-      "level": 35,
-      "name": "A Dwarf and His Tools",
-      "quest_id": 719,
-      "t": "2026-11-07T18:45:22.200Z",
-      "zone": "Badlands"
-     },
-     {
       "level": 38,
       "name": "Find Agmond",
       "quest_id": 738,
-      "t": "2026-11-07T18:50:20.200Z",
-      "zone": "Badlands"
-     },
-     {
-      "level": 37,
-      "name": "Gyro... What?",
-      "quest_id": 714,
-      "t": "2026-11-07T19:13:55.700Z",
-      "zone": "Badlands"
-     },
-     {
-      "level": 35,
-      "name": "A Sign of Hope",
-      "part": [
-       1,
-       2
-      ],
-      "quest_id": 720,
-      "t": "2026-11-07T19:17:03.800Z",
-      "zone": "Badlands"
-     },
-     {
-      "level": 37,
-      "name": "Study of the Elements: Rock",
-      "part": [
-       1,
-       3
-      ],
-      "quest_id": 710,
-      "t": "2026-11-07T19:21:42.600Z",
+      "t": "2026-11-07T18:55:16.200Z",
       "zone": "Badlands"
      },
      {
       "level": 37,
       "name": "Coolant Heads Prevail",
       "quest_id": 713,
-      "t": "2026-11-07T19:47:53.100Z",
+      "t": "2026-11-07T19:01:21.700Z",
       "zone": "Badlands"
      },
      {
-      "level": 39,
-      "name": "Study of the Elements: Rock",
-      "part": [
-       2,
-       3
-      ],
-      "quest_id": 711,
-      "t": "2026-11-07T19:49:36.300Z",
+      "level": 35,
+      "name": "A Dwarf and His Tools",
+      "quest_id": 719,
+      "t": "2026-11-07T19:03:46.900Z",
+      "zone": "Badlands"
+     },
+     {
+      "level": 37,
+      "name": "Gyro... What?",
+      "quest_id": 714,
+      "t": "2026-11-07T19:11:43.100Z",
+      "zone": "Badlands"
+     },
+     {
+      "level": 37,
+      "name": "Liquid Stone",
+      "quest_id": 715,
+      "t": "2026-11-07T19:22:43.500Z",
+      "zone": "Badlands"
+     },
+     {
+      "level": 37,
+      "name": "Pearl Diving",
+      "quest_id": 705,
+      "t": "2026-11-07T19:57:15.400Z",
       "zone": "Badlands"
      }
     ],
@@ -4835,11 +4852,11 @@
     "xp": 124758,
     "zones": [
      {
-      "secs": 7288,
+      "secs": 7602,
       "zone": "Badlands"
      },
      {
-      "secs": 1467,
+      "secs": 1153,
       "zone": "Loch Modan"
      },
      {
@@ -4951,12 +4968,12 @@
     "dings": [
      {
       "level": 35,
-      "t": "2026-11-05T18:46:12.100Z"
+      "t": "2026-11-05T18:48:20.100Z"
      }
     ],
     "dungeons": [],
     "end": "2026-11-05T19:44:16Z",
-    "gold_delta_copper": 1033,
+    "gold_delta_copper": 1431,
     "level_end": 35,
     "level_start": 34,
     "levels_gained": 1,
@@ -4971,20 +4988,6 @@
       "zone": "Arathi Highlands"
      },
      {
-      "level": 35,
-      "name": "Legends of the Earth",
-      "quest_id": 636,
-      "t": "2026-11-05T18:15:36.900Z",
-      "zone": "Arathi Highlands"
-     },
-     {
-      "level": 38,
-      "name": "Dutiful Steps",
-      "quest_id": 92872,
-      "t": "2026-11-05T19:21:24.200Z",
-      "zone": "Arathi Highlands"
-     },
-     {
       "level": 44,
       "name": "Death From Below",
       "quest_id": 667,
@@ -4993,7 +4996,7 @@
      }
     ],
     "start": "2026-11-05T17:20:00Z",
-    "xp": 49012,
+    "xp": 49096,
     "zones": [
      {
       "secs": 8656,
@@ -5009,7 +5012,7 @@
     "dings": [],
     "dungeons": [],
     "end": "2026-11-05T09:05:41Z",
-    "gold_delta_copper": 201,
+    "gold_delta_copper": 3621,
     "level_end": 34,
     "level_start": 34,
     "levels_gained": 0,
@@ -5052,12 +5055,12 @@
     "dings": [
      {
       "level": 34,
-      "t": "2026-11-04T17:04:51.600Z"
+      "t": "2026-11-04T16:59:56.600Z"
      }
     ],
     "dungeons": [],
     "end": "2026-11-04T18:57:17Z",
-    "gold_delta_copper": 16629,
+    "gold_delta_copper": 14342,
     "level_end": 34,
     "level_start": 33,
     "levels_gained": 1,
@@ -5079,40 +5082,40 @@
       "level": 36,
       "name": "Worth Its Weight in Gold",
       "quest_id": 691,
-      "t": "2026-11-04T17:25:32.600Z",
-      "zone": "Arathi Highlands"
-     },
-     {
-      "level": 31,
-      "name": "Northfold Manor",
-      "quest_id": 681,
-      "t": "2026-11-04T17:48:46.300Z",
-      "zone": "Arathi Highlands"
-     },
-     {
-      "level": 37,
-      "name": "The Princess Trapped",
-      "quest_id": 642,
-      "t": "2026-11-04T17:50:33.300Z",
-      "zone": "Arathi Highlands"
-     },
-     {
-      "level": 37,
-      "name": "Stromgarde Badges",
-      "quest_id": 682,
-      "t": "2026-11-04T18:01:53.900Z",
+      "t": "2026-11-04T16:33:26.100Z",
       "zone": "Arathi Highlands"
      },
      {
       "level": 35,
       "name": "Crystal in the Mountains",
       "quest_id": 635,
-      "t": "2026-11-04T18:16:43.800Z",
+      "t": "2026-11-04T17:00:29.300Z",
+      "zone": "Arathi Highlands"
+     },
+     {
+      "level": 35,
+      "name": "Legends of the Earth",
+      "quest_id": 636,
+      "t": "2026-11-04T17:16:51.500Z",
+      "zone": "Arathi Highlands"
+     },
+     {
+      "level": 31,
+      "name": "Northfold Manor",
+      "quest_id": 681,
+      "t": "2026-11-04T17:29:05.900Z",
+      "zone": "Arathi Highlands"
+     },
+     {
+      "level": 37,
+      "name": "The Princess Trapped",
+      "quest_id": 642,
+      "t": "2026-11-04T17:37:21.400Z",
       "zone": "Arathi Highlands"
      }
     ],
     "start": "2026-11-04T16:30:00Z",
-    "xp": 41418,
+    "xp": 41334,
     "zones": [
      {
       "secs": 8755,
@@ -5232,7 +5235,7 @@
     "dings": [
      {
       "level": 33,
-      "t": "2026-11-02T17:32:04.600Z"
+      "t": "2026-11-02T17:29:38.600Z"
      }
     ],
     "dungeons": [
@@ -5245,7 +5248,7 @@
      }
     ],
     "end": "2026-11-02T18:19:04Z",
-    "gold_delta_copper": 6196,
+    "gold_delta_copper": 12017,
     "level_end": 33,
     "level_start": 32,
     "levels_gained": 1,
@@ -5284,17 +5287,10 @@
     ],
     "quests": [
      {
-      "level": 33,
-      "name": "Syndicate Assassins",
-      "quest_id": 505,
-      "t": "2026-11-02T17:25:37.300Z",
-      "zone": "Alterac Mountains"
-     },
-     {
-      "level": 33,
-      "name": "Friend of the Kirin Tor",
-      "quest_id": 92459,
-      "t": "2026-11-02T17:33:37.700Z",
+      "level": 36,
+      "name": "Crushridge Bounty",
+      "quest_id": 500,
+      "t": "2026-11-02T17:31:52.500Z",
       "zone": "Alterac Mountains"
      },
      {
@@ -5320,10 +5316,10 @@
      }
     ],
     "start": "2026-11-02T16:45:00Z",
-    "xp": 44016,
+    "xp": 43879,
     "zones": [
      {
-      "secs": 2417,
+      "secs": 2428,
       "zone": "Hillsbrad Foothills"
      },
      {
@@ -5331,7 +5327,7 @@
       "zone": "City of Dalaran"
      },
      {
-      "secs": 1305,
+      "secs": 1294,
       "zone": "Alterac Mountains"
      }
     ]
@@ -5349,7 +5345,7 @@
     "dings": [],
     "dungeons": [],
     "end": "2026-11-01T19:06:20Z",
-    "gold_delta_copper": 11049,
+    "gold_delta_copper": 5043,
     "level_end": 32,
     "level_start": 32,
     "levels_gained": 0,
@@ -5368,10 +5364,21 @@
     ],
     "quests": [
      {
-      "level": 31,
-      "name": "Soothing Turtle Bisque",
-      "quest_id": 555,
-      "t": "2026-11-01T17:09:54.000Z",
+      "level": 32,
+      "name": "Farren's Proof",
+      "part": [
+       2,
+       3
+      ],
+      "quest_id": 560,
+      "t": "2026-11-01T17:34:54.000Z",
+      "zone": "Hillsbrad Foothills"
+     },
+     {
+      "level": 34,
+      "name": "Bartolo's Yeti Fur Cloak",
+      "quest_id": 565,
+      "t": "2026-11-01T17:36:43.400Z",
       "zone": "Hillsbrad Foothills"
      },
      {
@@ -5382,23 +5389,12 @@
        3
       ],
       "quest_id": 561,
-      "t": "2026-11-01T17:52:33.200Z",
-      "zone": "Hillsbrad Foothills"
-     },
-     {
-      "level": 32,
-      "name": "Farren's Proof",
-      "part": [
-       2,
-       3
-      ],
-      "quest_id": 560,
-      "t": "2026-11-01T17:54:46.200Z",
+      "t": "2026-11-01T17:39:39.800Z",
       "zone": "Hillsbrad Foothills"
      }
     ],
     "start": "2026-11-01T17:05:00Z",
-    "xp": 5074,
+    "xp": 4816,
     "zones": [
      {
       "secs": 7280,
@@ -5462,7 +5458,7 @@
     "dings": [],
     "dungeons": [],
     "end": "2026-10-30T15:34:17Z",
-    "gold_delta_copper": 498,
+    "gold_delta_copper": 5438,
     "level_end": 32,
     "level_start": 32,
     "levels_gained": 0,
@@ -5501,7 +5497,7 @@
     "dings": [],
     "dungeons": [],
     "end": "2026-10-29T19:00:23Z",
-    "gold_delta_copper": 10848,
+    "gold_delta_copper": 7605,
     "level_end": 32,
     "level_start": 32,
     "levels_gained": 0,
@@ -5520,29 +5516,15 @@
     ],
     "quests": [
      {
-      "level": 34,
-      "name": "Stopping the Cycle",
-      "quest_id": 98297,
-      "t": "2026-10-29T17:29:13.800Z",
-      "zone": "Wetlands"
-     },
-     {
       "level": 29,
       "name": "The Cursed Crew",
       "quest_id": 289,
-      "t": "2026-10-29T17:38:04.700Z",
-      "zone": "Wetlands"
-     },
-     {
-      "level": 30,
-      "name": "The Eye of Paleth",
-      "quest_id": 292,
-      "t": "2026-10-29T18:45:12.900Z",
+      "t": "2026-10-29T18:30:43.700Z",
       "zone": "Wetlands"
      }
     ],
     "start": "2026-10-29T17:00:00Z",
-    "xp": 10000,
+    "xp": 10395,
     "zones": [
      {
       "secs": 7223,
@@ -5558,7 +5540,7 @@
     "dings": [],
     "dungeons": [],
     "end": "2026-10-28T19:00:36Z",
-    "gold_delta_copper": 11954,
+    "gold_delta_copper": 5620,
     "level_end": 32,
     "level_start": 32,
     "levels_gained": 0,
@@ -5575,42 +5557,9 @@
       "sightings": 1
      }
     ],
-    "quests": [
-     {
-      "level": 30,
-      "name": "MacKreel's Moonshine",
-      "quest_id": 647,
-      "t": "2026-10-28T17:03:07.900Z",
-      "zone": "Wetlands"
-     },
-     {
-      "level": 30,
-      "name": "Lifting the Curse",
-      "quest_id": 290,
-      "t": "2026-10-28T17:07:53.000Z",
-      "zone": "Wetlands"
-     },
-     {
-      "level": 35,
-      "name": "James Hyal",
-      "part": [
-       2,
-       2
-      ],
-      "quest_id": 1302,
-      "t": "2026-10-28T17:13:30.200Z",
-      "zone": "Wetlands"
-     },
-     {
-      "level": 34,
-      "name": "A Grim Task",
-      "quest_id": 304,
-      "t": "2026-10-28T17:17:13.200Z",
-      "zone": "Wetlands"
-     }
-    ],
+    "quests": [],
     "start": "2026-10-28T17:00:00Z",
-    "xp": 10000,
+    "xp": 9813,
     "zones": [
      {
       "secs": 7236,
@@ -5631,7 +5580,7 @@
     "dings": [],
     "dungeons": [],
     "end": "2026-10-27T19:00:32Z",
-    "gold_delta_copper": 6272,
+    "gold_delta_copper": 6950,
     "level_end": 32,
     "level_start": 32,
     "levels_gained": 0,
@@ -5650,26 +5599,43 @@
     ],
     "quests": [
      {
-      "level": 31,
-      "name": "The Thandol Span",
-      "part": [
-       3,
-       3
-      ],
-      "quest_id": 633,
-      "t": "2026-10-27T17:21:34.000Z",
+      "level": 30,
+      "name": "Carnage",
+      "quest_id": 98283,
+      "t": "2026-10-27T17:04:56.600Z",
       "zone": "Wetlands"
      },
      {
-      "level": 30,
-      "name": "Cleansing the Eye",
-      "quest_id": 293,
-      "t": "2026-10-27T17:23:03.800Z",
+      "level": 31,
+      "name": "The Thandol Span",
+      "part": [
+       2,
+       3
+      ],
+      "quest_id": 632,
+      "t": "2026-10-27T17:06:49.000Z",
+      "zone": "Wetlands"
+     },
+     {
+      "level": 35,
+      "name": "James Hyal",
+      "part": [
+       2,
+       2
+      ],
+      "quest_id": 1302,
+      "t": "2026-10-27T17:14:50.100Z",
+      "zone": "Wetlands"
+     },
+     {
+      "name": "Accessories of the Lost",
+      "quest_id": 88757,
+      "t": "2026-10-27T17:26:13.000Z",
       "zone": "Wetlands"
      }
     ],
     "start": "2026-10-27T17:00:00Z",
-    "xp": 11040,
+    "xp": 11844,
     "zones": [
      {
       "secs": 7232,
@@ -5698,7 +5664,7 @@
      }
     ],
     "end": "2026-10-26T17:46:34Z",
-    "gold_delta_copper": 13360,
+    "gold_delta_copper": 13302,
     "level_end": 32,
     "level_start": 31,
     "levels_gained": 1,
@@ -5738,16 +5704,20 @@
     "quests": [
      {
       "level": 29,
-      "name": "This Land Was Their Land",
-      "quest_id": 98230,
-      "t": "2026-10-26T16:36:28.100Z",
+      "name": "Bloom of the Heavens",
+      "part": [
+       2,
+       2
+      ],
+      "quest_id": 98209,
+      "t": "2026-10-26T16:37:15.700Z",
       "zone": "Wetlands"
      },
      {
-      "level": 32,
-      "name": "Defeat Nek'rosh",
-      "quest_id": 474,
-      "t": "2026-10-26T16:53:10.400Z",
+      "level": 30,
+      "name": "The Eye of Paleth",
+      "quest_id": 292,
+      "t": "2026-10-26T16:53:34.200Z",
       "zone": "Wetlands"
      },
      {
@@ -5794,7 +5764,7 @@
      }
     ],
     "start": "2026-10-26T16:20:00Z",
-    "xp": 44760,
+    "xp": 44143,
     "zones": [
      {
       "secs": 2595,
@@ -5826,12 +5796,12 @@
     "dings": [
      {
       "level": 31,
-      "t": "2026-10-25T17:40:29.300Z"
+      "t": "2026-10-25T17:47:24.200Z"
      }
     ],
     "dungeons": [],
     "end": "2026-10-25T19:04:30Z",
-    "gold_delta_copper": 14138,
+    "gold_delta_copper": 12137,
     "level_end": 31,
     "level_start": 30,
     "levels_gained": 1,
@@ -5850,73 +5820,73 @@
     ],
     "quests": [
      {
-      "level": 29,
+      "level": 28,
       "name": "Worgen in the Woods",
       "part": [
-       2,
+       1,
        4
       ],
-      "quest_id": 221,
-      "t": "2026-10-25T17:03:24.400Z",
-      "zone": "Duskwood"
-     },
-     {
-      "level": 31,
-      "name": "Worgen in the Woods",
-      "part": [
-       4,
-       4
-      ],
-      "quest_id": 223,
-      "t": "2026-10-25T17:07:33.900Z",
-      "zone": "Duskwood"
-     },
-     {
-      "level": 28,
-      "name": "The Legend of Stalvan",
-      "part": [
-       10,
-       13
-      ],
-      "quest_id": 79,
-      "t": "2026-10-25T17:19:29.400Z",
-      "zone": "Duskwood"
-     },
-     {
-      "level": 27,
-      "name": "Ghoulish Effigy",
-      "quest_id": 133,
-      "t": "2026-10-25T17:33:34.000Z",
-      "zone": "Duskwood"
-     },
-     {
-      "level": 28,
-      "name": "The Legend of Stalvan",
-      "part": [
-       11,
-       13
-      ],
-      "quest_id": 80,
-      "t": "2026-10-25T18:07:12.900Z",
-      "zone": "Duskwood"
-     },
-     {
-      "level": 29,
-      "name": "Lightforge Iron",
-      "quest_id": 321,
-      "t": "2026-10-25T18:23:55.500Z",
+      "quest_id": 173,
+      "t": "2026-10-25T17:03:07.700Z",
       "zone": "Duskwood"
      },
      {
       "level": 30,
-      "name": "Translate Abercrombie's Note",
-      "quest_id": 251,
-      "t": "2026-10-25T18:26:52.700Z",
+      "name": "Look to the Stars",
+      "part": [
+       4,
+       4
+      ],
+      "quest_id": 181,
+      "t": "2026-10-25T17:07:17.100Z",
+      "zone": "Duskwood"
+     },
+     {
+      "level": 29,
+      "name": "Armed and Ready",
+      "quest_id": 325,
+      "t": "2026-10-25T17:19:21.500Z",
+      "zone": "Duskwood"
+     },
+     {
+      "level": 28,
+      "name": "The Legend of Stalvan",
+      "part": [
+       9,
+       13
+      ],
+      "quest_id": 78,
+      "t": "2026-10-25T17:33:36.300Z",
+      "zone": "Duskwood"
+     },
+     {
+      "level": 28,
+      "name": "The Legend of Stalvan",
+      "part": [
+       8,
+       13
+      ],
+      "quest_id": 75,
+      "t": "2026-10-25T18:07:35.600Z",
+      "zone": "Duskwood"
+     },
+     {
+      "level": 30,
+      "name": "Wait for Sirra to Finish",
+      "quest_id": 401,
+      "t": "2026-10-25T18:24:13.000Z",
+      "zone": "Duskwood"
+     },
+     {
+      "level": 29,
+      "name": "Blessed Arm",
+      "quest_id": 322,
+      "t": "2026-10-25T18:44:06.300Z",
       "zone": "Duskwood"
      }
     ],
     "start": "2026-10-25T16:40:00Z",
-    "xp": 36775,
+    "xp": 37400,
     "zones": [
      {
       "secs": 8670,
@@ -5941,12 +5911,12 @@
     "dings": [
      {
       "level": 30,
-      "t": "2026-10-24T18:30:48.400Z"
+      "t": "2026-10-24T18:24:31.300Z"
      }
     ],
     "dungeons": [],
     "end": "2026-10-24T20:04:38Z",
-    "gold_delta_copper": 16730,
+    "gold_delta_copper": 18166,
     "level_end": 30,
     "level_start": 29,
     "levels_gained": 1,
@@ -5965,81 +5935,35 @@
     ],
     "quests": [
      {
+      "level": 32,
+      "name": "Satyr Slaying!",
+      "quest_id": 1032,
+      "t": "2026-10-24T17:23:22.000Z",
+      "zone": "Ashenvale"
+     },
+     {
       "level": 25,
       "name": "Culling the Threat",
       "quest_id": 1054,
-      "t": "2026-10-24T17:17:09.400Z",
-      "zone": "Ashenvale"
-     },
-     {
-      "level": 30,
-      "name": "Velinde's Effects",
-      "quest_id": 1038,
-      "t": "2026-10-24T17:22:45.000Z",
-      "zone": "Ashenvale"
-     },
-     {
-      "level": 28,
-      "name": "Raene's Cleansing",
-      "part": [
-       7,
-       11
-      ],
-      "quest_id": 1055,
-      "t": "2026-10-24T17:26:41.900Z",
+      "t": "2026-10-24T17:28:10.400Z",
       "zone": "Ashenvale"
      },
      {
       "level": 30,
       "name": "The Caravan Road",
       "quest_id": 1041,
-      "t": "2026-10-24T17:28:14.000Z",
+      "t": "2026-10-24T17:29:42.500Z",
       "zone": "Ashenvale"
      },
      {
-      "level": 26,
-      "name": "Gleaming Crescent Necklace",
-      "quest_id": 98027,
-      "t": "2026-10-24T17:31:38.200Z",
-      "zone": "Ashenvale"
-     },
-     {
-      "level": 28,
+      "level": 27,
       "name": "Raene's Cleansing",
       "part": [
-       5,
+       4,
        11
       ],
-      "quest_id": 1027,
-      "t": "2026-10-24T17:41:19.800Z",
-      "zone": "Ashenvale"
-     },
-     {
-      "level": 25,
-      "name": "Ruuzel",
-      "quest_id": 1009,
-      "t": "2026-10-24T17:48:36.300Z",
-      "zone": "Ashenvale"
-     },
-     {
-      "level": 29,
-      "name": "Kayneth Stillwind",
-      "quest_id": 4581,
-      "t": "2026-10-24T17:51:58.500Z",
-      "zone": "Ashenvale"
-     },
-     {
-      "level": 29,
-      "name": "Forsaken Diseases",
-      "quest_id": 1011,
-      "t": "2026-10-24T18:16:11.900Z",
-      "zone": "Ashenvale"
-     },
-     {
-      "level": 30,
-      "name": "Passage to Booty Bay",
-      "quest_id": 1040,
-      "t": "2026-10-24T18:20:07.500Z",
+      "quest_id": 1026,
+      "t": "2026-10-24T17:32:49.200Z",
       "zone": "Ashenvale"
      },
      {
@@ -6050,105 +5974,108 @@
        11
       ],
       "quest_id": 1028,
-      "t": "2026-10-24T18:25:24.900Z",
+      "t": "2026-10-24T18:15:10.500Z",
+      "zone": "Ashenvale"
+     },
+     {
+      "level": 25,
+      "name": "Mage Summoner",
+      "quest_id": 1017,
+      "t": "2026-10-24T18:16:33.200Z",
+      "zone": "Ashenvale"
+     },
+     {
+      "level": 32,
+      "name": "Vile Satyr! Dryads in Danger!",
+      "quest_id": 1021,
+      "t": "2026-10-24T18:24:11.300Z",
+      "zone": "Ashenvale"
+     },
+     {
+      "level": 25,
+      "name": "Ruuzel",
+      "quest_id": 1009,
+      "t": "2026-10-24T18:24:31.300Z",
       "zone": "Ashenvale"
      },
      {
       "level": 30,
-      "name": "The Carevin Family",
-      "quest_id": 1042,
-      "t": "2026-10-24T18:36:09.700Z",
+      "name": "The Barrens Port",
+      "quest_id": 1039,
+      "t": "2026-10-24T18:32:36.100Z",
+      "zone": "Ashenvale"
+     },
+     {
+      "level": 26,
+      "name": "Gleaming Crescent Necklace",
+      "quest_id": 98027,
+      "t": "2026-10-24T18:36:49.700Z",
+      "zone": "Ashenvale"
+     },
+     {
+      "level": 28,
+      "name": "Raene's Cleansing",
+      "part": [
+       5,
+       11
+      ],
+      "quest_id": 1027,
+      "t": "2026-10-24T18:50:38.200Z",
       "zone": "Ashenvale"
      },
      {
       "level": 30,
       "name": "The Howling Vale",
       "quest_id": 1022,
-      "t": "2026-10-24T18:39:06.100Z",
+      "t": "2026-10-24T18:57:00.100Z",
       "zone": "Ashenvale"
      },
      {
-      "level": 30,
-      "name": "Raene's Cleansing",
-      "part": [
-       10,
-       11
-      ],
-      "quest_id": 1045,
-      "t": "2026-10-24T18:44:39.400Z",
-      "zone": "Ashenvale"
-     },
-     {
-      "level": 30,
-      "name": "Velinde Starsong",
-      "quest_id": 1037,
-      "t": "2026-10-24T18:54:18.200Z",
-      "zone": "Ashenvale"
-     },
-     {
-      "level": 31,
-      "name": "The Tower of Althalaxx",
-      "part": [
-       9,
-       9
-      ],
-      "quest_id": 981,
-      "t": "2026-10-24T19:00:59.100Z",
-      "zone": "Darkshore"
-     },
-     {
-      "level": 30,
-      "name": "Fiora Longears",
-      "quest_id": 1132,
-      "t": "2026-10-24T19:09:56.500Z",
+      "level": 27,
+      "name": "The Third Fleet",
+      "quest_id": 288,
+      "t": "2026-10-24T19:08:04.800Z",
       "zone": "Wetlands"
+     },
+     {
+      "level": 30,
+      "name": "The Missing Diplomat",
+      "part": [
+       5,
+       17
+      ],
+      "quest_id": 1244,
+      "t": "2026-10-24T19:47:30.700Z",
+      "zone": "Stormwind City"
+     },
+     {
+      "level": 29,
+      "name": "The Curious Visitor",
+      "quest_id": 392,
+      "t": "2026-10-24T19:53:29.600Z",
+      "zone": "Stormwind City"
      },
      {
       "level": 28,
       "name": "The Missing Diplomat",
       "part": [
-       3,
+       2,
        17
       ],
-      "quest_id": 1242,
-      "t": "2026-10-24T19:49:02.500Z",
-      "zone": "Stormwind City"
-     },
-     {
-      "level": 30,
-      "name": "A Noble Brew",
-      "part": [
-       2,
-       2
-      ],
-      "quest_id": 336,
-      "t": "2026-10-24T19:50:25.700Z",
-      "zone": "Stormwind City"
-     },
-     {
-      "level": 31,
-      "name": "Look to an Old Friend",
-      "quest_id": 350,
-      "t": "2026-10-24T19:50:58.700Z",
-      "zone": "Stormwind City"
-     },
-     {
-      "level": 31,
-      "name": "Brotherhood's End",
-      "quest_id": 395,
-      "t": "2026-10-24T19:58:44.500Z",
+      "quest_id": 1241,
+      "t": "2026-10-24T19:55:11.400Z",
       "zone": "Stormwind City"
      }
     ],
     "start": "2026-10-24T17:15:00Z",
-    "xp": 59444,
+    "xp": 59213,
     "zones": [
      {
-      "secs": 6099,
+      "secs": 6120,
       "zone": "Ashenvale"
      },
      {
-      "secs": 1615,
+      "secs": 1650,
       "zone": "Ironforge"
      },
      {
@@ -6156,11 +6083,11 @@
       "zone": "Stormwind City"
      },
      {
-      "secs": 442,
+      "secs": 555,
       "zone": "Wetlands"
      },
      {
-      "secs": 203,
+      "secs": 71,
       "zone": "Darkshore"
      }
     ]
@@ -6178,12 +6105,12 @@
     "dings": [
      {
       "level": 29,
-      "t": "2026-10-23T18:36:42.400Z"
+      "t": "2026-10-23T18:39:06.900Z"
      }
     ],
     "dungeons": [],
     "end": "2026-10-23T19:24:55Z",
-    "gold_delta_copper": 11037,
+    "gold_delta_copper": 6589,
     "level_end": 29,
     "level_start": 28,
     "levels_gained": 1,
@@ -6209,100 +6136,108 @@
        2
       ],
       "quest_id": 305,
-      "t": "2026-10-23T17:26:35.400Z",
+      "t": "2026-10-23T17:21:21.900Z",
       "zone": "Wetlands"
      },
      {
       "level": 29,
       "name": "Razormaw Needling",
       "quest_id": 98245,
-      "t": "2026-10-23T17:28:29.600Z",
+      "t": "2026-10-23T17:23:16.100Z",
       "zone": "Wetlands"
      },
      {
       "level": 31,
       "name": "Understanding Our Present",
       "quest_id": 98216,
-      "t": "2026-10-23T17:30:27.200Z",
+      "t": "2026-10-23T17:24:58.000Z",
       "zone": "Wetlands"
      },
      {
       "level": 30,
       "name": "Forced Disarmament",
       "quest_id": 98293,
-      "t": "2026-10-23T17:34:16.400Z",
+      "t": "2026-10-23T17:28:47.300Z",
       "zone": "Wetlands"
      },
      {
       "level": 29,
       "name": "Crimson Crate Delivery",
       "quest_id": 98240,
-      "t": "2026-10-23T17:38:43.200Z",
+      "t": "2026-10-23T17:33:14.000Z",
       "zone": "Wetlands"
      },
      {
       "level": 31,
       "name": "Old Habits",
       "quest_id": 98223,
-      "t": "2026-10-23T17:42:40.200Z",
+      "t": "2026-10-23T17:37:08.500Z",
       "zone": "Wetlands"
      },
      {
       "level": 28,
-      "name": "War Banners",
-      "quest_id": 464,
-      "t": "2026-10-23T18:34:02.600Z",
-      "zone": "Wetlands"
-     },
-     {
-      "level": 28,
-      "name": "From the Ashes",
-      "quest_id": 98221,
-      "t": "2026-10-23T18:36:42.400Z",
+      "name": "Report to Captain Stoutfist",
+      "quest_id": 473,
+      "t": "2026-10-23T18:10:05.200Z",
       "zone": "Wetlands"
      },
      {
       "level": 25,
       "name": "Search More Hovels",
       "quest_id": 285,
-      "t": "2026-10-23T18:37:54.800Z",
-      "zone": "Wetlands"
-     },
-     {
-      "level": 26,
-      "name": "Apprentice's Duties",
-      "quest_id": 471,
-      "t": "2026-10-23T18:45:18.600Z",
-      "zone": "Wetlands"
-     },
-     {
-      "level": 30,
-      "name": "The Dark Iron War",
-      "quest_id": 303,
-      "t": "2026-10-23T18:55:30.700Z",
+      "t": "2026-10-23T18:15:27.300Z",
       "zone": "Wetlands"
      },
      {
       "level": 25,
       "name": "Reclaiming Goods",
       "quest_id": 281,
-      "t": "2026-10-23T18:58:59.700Z",
-      "zone": "Wetlands"
-     }
-    ],
-    "start": "2026-10-23T17:00:00Z",
-    "xp": 46881,
-    "zones": [
-     {
-      "secs": 7254,
+      "t": "2026-10-23T18:26:18.000Z",
       "zone": "Wetlands"
      },
      {
-      "secs": 622,
+      "level": 30,
+      "name": "Death to the Dragonmaw",
+      "quest_id": 98291,
+      "t": "2026-10-23T18:39:06.900Z",
+      "zone": "Wetlands"
+     },
+     {
+      "level": 31,
+      "name": "The Tower of Althalaxx",
+      "part": [
+       9,
+       9
+      ],
+      "quest_id": 981,
+      "t": "2026-10-23T18:41:58.000Z",
       "zone": "Darkshore"
      },
      {
-      "secs": 514,
+      "level": 28,
+      "name": "The Tower of Althalaxx",
+      "part": [
+       7,
+       9
+      ],
+      "quest_id": 1167,
+      "t": "2026-10-23T19:08:55.800Z",
+      "zone": "Darkshore"
+     }
+    ],
+    "start": "2026-10-23T17:00:00Z",
+    "xp": 46487,
+    "zones": [
+     {
+      "secs": 5899,
+      "zone": "Wetlands"
+     },
+     {
+      "secs": 2170,
+      "zone": "Darkshore"
+     },
+     {
+      "secs": 381,
       "zone": "Ashenvale"
      },
      {
@@ -6319,12 +6254,12 @@
     "dings": [
      {
       "level": 28,
-      "t": "2026-10-22T14:35:23.400Z"
+      "t": "2026-10-22T14:59:37.600Z"
      }
     ],
     "dungeons": [],
     "end": "2026-10-22T15:36:40Z",
-    "gold_delta_copper": 13916,
+    "gold_delta_copper": 8340,
     "level_end": 28,
     "level_start": 27,
     "levels_gained": 1,
@@ -6343,60 +6278,17 @@
     ],
     "quests": [
      {
-      "level": 29,
-      "name": "Armed and Ready",
-      "quest_id": 325,
-      "t": "2026-10-22T13:14:48.400Z",
-      "zone": "Duskwood"
-     },
-     {
-      "level": 30,
-      "name": "Ogre Thieves",
-      "quest_id": 134,
-      "t": "2026-10-22T13:17:56.900Z",
-      "zone": "Duskwood"
-     },
-     {
-      "level": 25,
-      "name": "Sven's Camp",
-      "quest_id": 230,
-      "t": "2026-10-22T13:19:34.600Z",
-      "zone": "Duskwood"
-     },
-     {
       "level": 28,
       "name": "Proving Your Worth",
       "quest_id": 323,
-      "t": "2026-10-22T13:27:43.800Z",
+      "t": "2026-10-22T13:20:44.500Z",
       "zone": "Duskwood"
      },
      {
-      "level": 28,
-      "name": "The Legend of Stalvan",
-      "part": [
-       2,
-       13
-      ],
-      "quest_id": 67,
-      "t": "2026-10-22T13:52:27.600Z",
-      "zone": "Duskwood"
-     },
-     {
-      "level": 28,
-      "name": "Worgen in the Woods",
-      "part": [
-       1,
-       4
-      ],
-      "quest_id": 173,
-      "t": "2026-10-22T13:58:26.800Z",
-      "zone": "Duskwood"
-     },
-     {
-      "level": 30,
-      "name": "Bride of the Embalmer",
-      "quest_id": 253,
-      "t": "2026-10-22T14:03:48.300Z",
+      "level": 23,
+      "name": "Deliveries to Sven",
+      "quest_id": 164,
+      "t": "2026-10-22T13:23:00.500Z",
       "zone": "Duskwood"
      },
      {
@@ -6407,67 +6299,56 @@
        13
       ],
       "quest_id": 97,
-      "t": "2026-10-22T14:28:49.100Z",
-      "zone": "Duskwood"
-     },
-     {
-      "level": 25,
-      "name": "Finding the Shadowy Figure",
-      "quest_id": 453,
-      "t": "2026-10-22T14:30:13.700Z",
-      "zone": "Duskwood"
-     },
-     {
-      "level": 30,
-      "name": "The Night Watch",
-      "part": [
-       3,
-       3
-      ],
-      "quest_id": 58,
-      "t": "2026-10-22T14:35:23.400Z",
-      "zone": "Duskwood"
-     },
-     {
-      "level": 31,
-      "name": "Worgen in the Woods",
-      "part": [
-       3,
-       4
-      ],
-      "quest_id": 222,
-      "t": "2026-10-22T14:44:43.300Z",
+      "t": "2026-10-22T13:29:04.600Z",
       "zone": "Duskwood"
      },
      {
       "level": 28,
-      "name": "The Missing Diplomat",
+      "name": "The Legend of Stalvan",
       "part": [
-       2,
-       17
+       10,
+       13
       ],
-      "quest_id": 1241,
-      "t": "2026-10-22T15:11:29.600Z",
-      "zone": "Stormwind City"
+      "quest_id": 79,
+      "t": "2026-10-22T13:56:52.300Z",
+      "zone": "Duskwood"
+     },
+     {
+      "level": 29,
+      "name": "Lightforge Iron",
+      "quest_id": 321,
+      "t": "2026-10-22T14:29:04.300Z",
+      "zone": "Duskwood"
+     },
+     {
+      "level": 24,
+      "name": "The Night Watch",
+      "part": [
+       1,
+       3
+      ],
+      "quest_id": 56,
+      "t": "2026-10-22T14:37:27.300Z",
+      "zone": "Duskwood"
      }
     ],
     "start": "2026-10-22T13:10:00Z",
     "xp": 28900,
     "zones": [
      {
-      "secs": 5537,
+      "secs": 5079,
       "zone": "Duskwood"
      },
      {
-      "secs": 1757,
+      "secs": 1653,
       "zone": "Stormwind City"
      },
      {
-      "secs": 913,
+      "secs": 1467,
       "zone": "Westfall"
      },
      {
-      "secs": 423,
+      "secs": 431,
       "zone": "Elwynn Forest"
      },
      {
@@ -6489,12 +6370,12 @@
     "dings": [
      {
       "level": 27,
-      "t": "2026-10-21T17:58:35.700Z"
+      "t": "2026-10-21T18:12:26.900Z"
      }
     ],
     "dungeons": [],
     "end": "2026-10-21T19:14:43Z",
-    "gold_delta_copper": 18451,
+    "gold_delta_copper": 16072,
     "level_end": 27,
     "level_start": 26,
     "levels_gained": 1,
@@ -6530,47 +6411,33 @@
       "level": 23,
       "name": "Theocritus' Retrieval",
       "quest_id": 178,
-      "t": "2026-10-21T17:25:04.800Z",
+      "t": "2026-10-21T17:26:47.700Z",
       "zone": "Redridge Mountains"
      },
      {
       "level": 25,
       "name": "Missing In Action",
       "quest_id": 219,
-      "t": "2026-10-21T17:29:07.700Z",
+      "t": "2026-10-21T17:30:54.200Z",
+      "zone": "Redridge Mountains"
+     },
+     {
+      "level": 26,
+      "name": "WANTED: Lieutenant Fangore",
+      "quest_id": 180,
+      "t": "2026-10-21T18:27:02.000Z",
       "zone": "Redridge Mountains"
      },
      {
       "level": 24,
       "name": "An Unwelcome Guest",
       "quest_id": 34,
-      "t": "2026-10-21T17:29:27.700Z",
-      "zone": "Redridge Mountains"
-     },
-     {
-      "level": 25,
-      "name": "Blackrock Bounty",
-      "quest_id": 128,
-      "t": "2026-10-21T18:07:08.300Z",
-      "zone": "Redridge Mountains"
-     },
-     {
-      "level": 23,
-      "name": "Shadow Magic",
-      "quest_id": 115,
-      "t": "2026-10-21T18:14:57.600Z",
-      "zone": "Redridge Mountains"
-     },
-     {
-      "level": 23,
-      "name": "Solomon's Law",
-      "quest_id": 91,
-      "t": "2026-10-21T18:32:54.600Z",
+      "t": "2026-10-21T18:40:48.100Z",
       "zone": "Redridge Mountains"
      }
     ],
     "start": "2026-10-21T16:50:00Z",
-    "xp": 40860,
+    "xp": 41400,
     "zones": [
      {
       "secs": 8683,
@@ -6591,16 +6458,16 @@
     "dings": [
      {
       "level": 25,
-      "t": "2026-10-20T17:46:46.900Z"
+      "t": "2026-10-20T17:47:02.300Z"
      },
      {
       "level": 26,
-      "t": "2026-10-20T19:19:05.800Z"
+      "t": "2026-10-20T19:19:05.900Z"
      }
     ],
     "dungeons": [],
     "end": "2026-10-20T20:05:11Z",
-    "gold_delta_copper": 23443,
+    "gold_delta_copper": 21708,
     "level_end": 26,
     "level_start": 24,
     "levels_gained": 2,
@@ -6622,14 +6489,14 @@
       "level": 22,
       "name": "Spoils of War",
       "quest_id": 98197,
-      "t": "2026-10-20T17:19:36.800Z",
+      "t": "2026-10-20T17:19:48.400Z",
       "zone": "Wetlands"
      },
      {
       "level": 26,
       "name": "Blisters on the Land",
       "quest_id": 275,
-      "t": "2026-10-20T17:28:33.600Z",
+      "t": "2026-10-20T17:28:46.700Z",
       "zone": "Wetlands"
      },
      {
@@ -6640,21 +6507,21 @@
        2
       ],
       "quest_id": 286,
-      "t": "2026-10-20T17:34:45.300Z",
+      "t": "2026-10-20T17:34:59.100Z",
       "zone": "Wetlands"
      },
      {
       "level": 27,
       "name": "Uncovering the Past",
       "quest_id": 299,
-      "t": "2026-10-20T17:46:46.900Z",
+      "t": "2026-10-20T17:47:02.300Z",
       "zone": "Wetlands"
      },
      {
       "level": 21,
       "name": "A Lack of Virtue",
       "quest_id": 98459,
-      "t": "2026-10-20T17:52:09.300Z",
+      "t": "2026-10-20T17:52:25.500Z",
       "zone": "Wetlands"
      },
      {
@@ -6675,70 +6542,74 @@
       "level": 24,
       "name": "Rethban Ore",
       "quest_id": 347,
-      "t": "2026-10-20T18:35:15.900Z",
+      "t": "2026-10-20T18:39:02.100Z",
       "zone": "Stormwind City"
      },
      {
-      "level": 24,
-      "name": "The Night Watch",
-      "part": [
-       1,
-       3
-      ],
-      "quest_id": 56,
-      "t": "2026-10-20T18:56:55.400Z",
-      "zone": "Duskwood"
-     },
-     {
-      "level": 24,
-      "name": "Supplies from Darkshire",
-      "quest_id": 148,
-      "t": "2026-10-20T19:03:12.500Z",
-      "zone": "Duskwood"
-     },
-     {
-      "level": 24,
-      "name": "Return the Comb",
-      "quest_id": 154,
-      "t": "2026-10-20T19:05:20.500Z",
+      "level": 25,
+      "name": "Finding the Shadowy Figure",
+      "quest_id": 453,
+      "t": "2026-10-20T19:09:56.900Z",
       "zone": "Duskwood"
      },
      {
       "level": 25,
-      "name": "Inquire at the Inn",
-      "quest_id": 266,
-      "t": "2026-10-20T19:51:11.900Z",
+      "name": "Ira's Dagger",
+      "quest_id": 96137,
+      "t": "2026-10-20T19:19:05.900Z",
       "zone": "Duskwood"
      },
      {
-      "level": 24,
-      "name": "Juice Delivery",
-      "quest_id": 159,
-      "t": "2026-10-20T19:55:58.300Z",
+      "level": 25,
+      "name": "Seasoned Wolf Kabobs",
+      "quest_id": 90,
+      "t": "2026-10-20T19:22:35.300Z",
+      "zone": "Duskwood"
+     },
+     {
+      "level": 25,
+      "name": "Look to the Stars",
+      "part": [
+       1,
+       4
+      ],
+      "quest_id": 174,
+      "t": "2026-10-20T19:28:15.800Z",
+      "zone": "Duskwood"
+     },
+     {
+      "level": 28,
+      "name": "The Legend of Stalvan",
+      "part": [
+       11,
+       13
+      ],
+      "quest_id": 80,
+      "t": "2026-10-20T19:55:32.500Z",
       "zone": "Duskwood"
      }
     ],
     "start": "2026-10-20T17:00:00Z",
-    "xp": 61314,
+    "xp": 60774,
     "zones": [
      {
-      "secs": 4600,
+      "secs": 4179,
       "zone": "Duskwood"
      },
      {
-      "secs": 2942,
+      "secs": 2959,
       "zone": "Wetlands"
      },
      {
-      "secs": 1926,
+      "secs": 1909,
       "zone": "Ironforge"
      },
      {
-      "secs": 587,
+      "secs": 821,
       "zone": "Elwynn Forest"
      },
      {
-      "secs": 392,
+      "secs": 618,
       "zone": "Stormwind City"
      },
      {
@@ -6746,7 +6617,7 @@
       "zone": "Darkshore"
      },
      {
-      "secs": 59,
+      "secs": 20,
       "zone": "Westfall"
      },
      {
@@ -6892,14 +6763,14 @@
        11
       ],
       "quest_id": 1024,
-      "t": "2026-10-18T17:43:16.000Z",
+      "t": "2026-10-18T17:43:17.000Z",
       "zone": "Ashenvale"
      },
      {
       "level": 21,
       "name": "A Scroll from Mauren",
       "quest_id": 1075,
-      "t": "2026-10-18T18:10:12.300Z",
+      "t": "2026-10-18T18:10:13.000Z",
       "zone": "Stonetalon Mountains"
      },
      {
@@ -6910,7 +6781,7 @@
        11
       ],
       "quest_id": 1023,
-      "t": "2026-10-18T18:34:15.800Z",
+      "t": "2026-10-18T18:34:16.200Z",
       "zone": "Ashenvale"
      },
      {
@@ -6921,7 +6792,7 @@
        2
       ],
       "quest_id": 1070,
-      "t": "2026-10-18T18:42:05.900Z",
+      "t": "2026-10-18T18:42:06.200Z",
       "zone": "Ashenvale"
      }
     ],
@@ -6933,11 +6804,11 @@
       "zone": "Ashenvale"
      },
      {
-      "secs": 2627,
+      "secs": 2626,
       "zone": "Stonetalon Mountains"
      },
      {
-      "secs": 497,
+      "secs": 496,
       "zone": "Darkshore"
      }
     ]
@@ -6955,7 +6826,7 @@
     "dings": [
      {
       "level": 23,
-      "t": "2026-10-17T17:35:26.600Z"
+      "t": "2026-10-17T17:35:34.700Z"
      }
     ],
     "dungeons": [],
@@ -6986,7 +6857,7 @@
        9
       ],
       "quest_id": 966,
-      "t": "2026-10-17T17:06:28.700Z",
+      "t": "2026-10-17T17:06:33.800Z",
       "zone": "Darkshore"
      },
      {
@@ -6997,7 +6868,7 @@
        9
       ],
       "quest_id": 973,
-      "t": "2026-10-17T17:23:15.500Z",
+      "t": "2026-10-17T17:23:21.400Z",
       "zone": "Darkshore"
      },
      {
@@ -7008,7 +6879,7 @@
        5
       ],
       "quest_id": 729,
-      "t": "2026-10-17T17:23:49.500Z",
+      "t": "2026-10-17T17:23:55.400Z",
       "zone": "Darkshore"
      },
      {
@@ -7019,7 +6890,7 @@
        5
       ],
       "quest_id": 731,
-      "t": "2026-10-17T17:35:26.600Z",
+      "t": "2026-10-17T17:35:34.700Z",
       "zone": "Darkshore"
      },
      {
@@ -7030,21 +6901,21 @@
        2
       ],
       "quest_id": 986,
-      "t": "2026-10-17T17:36:45.900Z",
+      "t": "2026-10-17T17:36:53.900Z",
       "zone": "Darkshore"
      },
      {
       "level": 19,
       "name": "Beached Sea Creature",
       "quest_id": 4733,
-      "t": "2026-10-17T17:52:47.700Z",
+      "t": "2026-10-17T17:52:41.000Z",
       "zone": "Darkshore"
      },
      {
       "level": 19,
       "name": "Beached Sea Turtle",
       "quest_id": 4732,
-      "t": "2026-10-17T17:58:11.200Z",
+      "t": "2026-10-17T17:58:05.200Z",
       "zone": "Darkshore"
      }
     ],
@@ -7108,9 +6979,9 @@
   ],
   "current_route": {
    "anchor_step": 29,
-   "anchor_title": "Caliph Scorpidsting",
+   "anchor_title": "Tooga",
    "guide": "forever/alliance/40-50/04-tanaris",
-   "guide_title": "Tanaris"
+   "guide_title": "Tanaris & South-west Azshara"
   },
   "deaths": [
    {
@@ -7122,7 +6993,7 @@
   "deaths_detail": [
    {
     "attackers": 1,
-    "fight_s": 23,
+    "fight_s": 32,
     "in_dungeon": false,
     "killed_in_fight": 1,
     "killer": {
@@ -7135,7 +7006,7 @@
     },
     "level": 46,
     "level_gap": 1,
-    "t": "2026-11-18T19:13:08.300Z",
+    "t": "2026-11-18T19:32:12.600Z",
     "zone": "Tanaris"
    },
    {
@@ -7158,7 +7029,7 @@
    },
    {
     "attackers": 1,
-    "fight_s": 26,
+    "fight_s": 30,
     "in_dungeon": false,
     "killed_in_fight": 1,
     "killer": {
@@ -7171,7 +7042,7 @@
     },
     "level": 43,
     "level_gap": -2,
-    "t": "2026-11-15T19:11:09.300Z",
+    "t": "2026-11-15T18:43:13.100Z",
     "zone": "Feralas"
    },
    {
@@ -7194,7 +7065,7 @@
    },
    {
     "attackers": 1,
-    "fight_s": null,
+    "fight_s": 26,
     "in_dungeon": false,
     "killed_in_fight": 1,
     "killer": {
@@ -7207,7 +7078,25 @@
     },
     "level": 42,
     "level_gap": 0,
-    "t": "2026-11-13T16:48:36.600Z",
+    "t": "2026-11-13T16:55:06.800Z",
+    "zone": "Stranglethorn Vale"
+   },
+   {
+    "attackers": 1,
+    "fight_s": 30,
+    "in_dungeon": false,
+    "killed_in_fight": 1,
+    "killer": {
+     "how": "the recorder's own pick: the last hostile creature that targeted you within 10 s",
+     "level": 42,
+     "likely": true,
+     "name": "Skullsplitter Hunter",
+     "named": true,
+     "npc_id": 669
+    },
+    "level": 41,
+    "level_gap": 1,
+    "t": "2026-11-13T15:58:43.700Z",
     "zone": "Stranglethorn Vale"
    },
    {
@@ -7225,25 +7114,7 @@
     },
     "level": 41,
     "level_gap": 1,
-    "t": "2026-11-13T15:25:42.200Z",
-    "zone": "Stranglethorn Vale"
-   },
-   {
-    "attackers": 1,
-    "fight_s": 21,
-    "in_dungeon": false,
-    "killed_in_fight": 1,
-    "killer": {
-     "how": "the recorder's own pick: the last hostile creature that targeted you within 10 s",
-     "level": 42,
-     "likely": true,
-     "name": "Skullsplitter Hunter",
-     "named": true,
-     "npc_id": 669
-    },
-    "level": 41,
-    "level_gap": 1,
-    "t": "2026-11-13T15:08:28.500Z",
+    "t": "2026-11-13T15:23:34.600Z",
     "zone": "Stranglethorn Vale"
    },
    {
@@ -7266,7 +7137,7 @@
    },
    {
     "attackers": 1,
-    "fight_s": null,
+    "fight_s": 16,
     "in_dungeon": false,
     "killed_in_fight": 1,
     "killer": {
@@ -7279,7 +7150,7 @@
     },
     "level": 39,
     "level_gap": -3,
-    "t": "2026-11-10T19:19:59.400Z",
+    "t": "2026-11-10T19:50:49.200Z",
     "zone": "Dustwallow Marsh"
    },
    {
@@ -7302,25 +7173,25 @@
    },
    {
     "attackers": 1,
-    "fight_s": 34,
+    "fight_s": 16,
     "in_dungeon": false,
     "killed_in_fight": 1,
     "killer": {
      "how": "the recorder's own pick: the last hostile creature that targeted you within 10 s",
-     "level": 33,
+     "level": 31,
      "likely": true,
-     "name": "Stranglethorn Tiger",
+     "name": "Young Stranglethorn Tiger",
      "named": true,
-     "npc_id": 682
+     "npc_id": 681
     },
-    "level": 38,
-    "level_gap": -5,
-    "t": "2026-11-08T20:06:36.400Z",
+    "level": 37,
+    "level_gap": -6,
+    "t": "2026-11-08T19:38:00.100Z",
     "zone": "Stranglethorn Vale"
    },
    {
     "attackers": 1,
-    "fight_s": 22,
+    "fight_s": null,
     "in_dungeon": false,
     "killed_in_fight": 1,
     "killer": {
@@ -7333,7 +7204,7 @@
     },
     "level": 36,
     "level_gap": 4,
-    "t": "2026-11-07T19:08:15.900Z",
+    "t": "2026-11-07T19:11:43.100Z",
     "zone": "Badlands"
    },
    {
@@ -7356,9 +7227,9 @@
    },
    {
     "attackers": 1,
-    "fight_s": 24,
+    "fight_s": null,
     "in_dungeon": false,
-    "killed_in_fight": 1,
+    "killed_in_fight": 0,
     "killer": {
      "how": "the recorder's own pick: the last hostile creature that targeted you within 10 s",
      "level": 33,
@@ -7369,7 +7240,7 @@
     },
     "level": 34,
     "level_gap": -1,
-    "t": "2026-11-04T17:56:50.800Z",
+    "t": "2026-11-04T17:29:37.900Z",
     "zone": "Arathi Highlands"
    },
    {
@@ -7403,12 +7274,12 @@
     {
      "action": "Once a step runs past 3× its plan, look at what holds it up: skip it only if no later step needs it.",
      "cite": "step durations vs the route's per-step plan",
-     "detail": "5h 49m more than planned in all. The worst: step 30 (Dragonmaw Retreat) of Wetlands & Hillsbrad Foothills, 1h 32m against 23m.",
+     "detail": "3h 36m more than planned in all. The worst: step 32 (Dragonmaw Retreat) of Wetlands & Hillsbrad Foothills, 1h 23m against 23m.",
      "kind": "slow_steps",
      "link": "#guide",
-     "over_s": 20959,
-     "text": "8 steps took over 3× their planned time, 5h 49m more than planned. The worst: step 30 (Dragonmaw Retreat) of Wetlands & Hillsbrad Foothills, 1h 32m against 23m.",
-     "title": "8 guide steps took over 3× their plan",
+     "over_s": 12982,
+     "text": "6 steps took over 3× their planned time, 3h 36m more than planned. The worst: step 32 (Dragonmaw Retreat) of Wetlands & Hillsbrad Foothills, 1h 23m against 23m.",
+     "title": "6 guide steps took over 3× their plan",
      "zone": null
     }
    ],
@@ -7427,88 +7298,88 @@
      "guide": "forever/alliance/30-40/01-hillsbrad-foothills",
      "guide_title": "Wetlands & Hillsbrad Foothills",
      "n": 1,
-     "route_s": 1401,
-     "secs": 5515,
-     "step": 30,
+     "route_s": 1353,
+     "secs": 4998,
+     "step": 32,
      "title": "Dragonmaw Retreat",
-     "zone": null
-    },
-    {
-     "guide": "forever/alliance/40-50/04-tanaris",
-     "guide_title": "Tanaris",
-     "n": 1,
-     "route_s": 614,
-     "secs": 4327,
-     "step": 27,
-     "title": "Tooga's escort",
      "zone": null
     },
     {
      "guide": "forever/alliance/30-40/01-hillsbrad-foothills",
      "guide_title": "Wetlands & Hillsbrad Foothills",
      "n": 1,
-     "route_s": 238,
-     "secs": 4028,
-     "step": 35,
-     "title": "Menethil Harbor",
+     "route_s": 134,
+     "secs": 2271,
+     "step": 29,
+     "title": "Rethiel the Greenwarden",
      "zone": null
     },
     {
      "guide": "forever/alliance/30-40/05-arathi-highlands",
      "guide_title": "Swamp of Sorrows, Hillsbrad Foothills, Alterac Mountains & Arathi Highlands",
      "n": 1,
-     "route_s": 608,
-     "secs": 2650,
-     "step": 51,
-     "title": "The Drowned Reef: kill these as you meet them",
+     "route_s": 436,
+     "secs": 2167,
+     "step": 23,
+     "title": "Fly to Southshore",
+     "zone": null
+    },
+    {
+     "guide": "forever/alliance/40-50/04-tanaris",
+     "guide_title": "Tanaris & South-west Azshara",
+     "n": 1,
+     "route_s": 115,
+     "secs": 2154,
+     "step": 28,
+     "title": "Thistleshrub Dew Collectors",
      "zone": null
     },
     {
      "guide": "forever/alliance/40-50/01-stranglethorn-vale",
      "guide_title": "Dustwallow Marsh, Stranglethorn Vale & Swamp of Sorrows",
      "n": 1,
-     "route_s": 321,
-     "secs": 2481,
+     "route_s": 219,
+     "secs": 2026,
      "step": 15,
-     "title": "Foothold Citadel",
+     "title": "Mudcrush Durtfeet",
      "zone": null
     }
    ],
-   "over_plan_s": 20959,
+   "over_plan_s": 12982,
    "skipped": 0,
    "total": 478
   },
   "header": {
    "at_level_cap": false,
-   "avg_level_s": 7405,
+   "avg_level_s": 7052,
    "avg_levels": 5,
    "char": "Nibbet-Gearholt",
    "class": "Priest",
    "counts": {
     "completed_levels": {
      "from_level": 22,
-     "kills": 2228,
-     "quests": 166,
+     "kills": 2263,
+     "quests": 148,
      "to_level": 45
     },
     "current_level": {
-     "kills": 109,
+     "kills": 101,
      "level": 46,
-     "quests": 5
+     "quests": 7
     },
     "including_current_level": {
-     "kills": 2337,
-     "quests": 171
+     "kills": 2364,
+     "quests": 155
     }
    },
-   "eta_s": 5983,
+   "eta_s": 5941,
    "faction": "Alliance",
    "first_level": 22,
    "first_partial": true,
    "full_name": "Nibbet Gearholt",
    "gold_in_level": {
-    "income_copper": 16941,
-    "net_copper": 16841,
+    "income_copper": 38289,
+    "net_copper": 38189,
     "spent_copper": 100,
     "to_level": null,
     "why": null
@@ -7517,33 +7388,33 @@
    "guild_known": false,
    "level": 46,
    "money_at": "2026-11-18T20:50:14.900Z",
-   "money_copper": 294362,
+   "money_copper": 307321,
    "name": "Nibbet",
    "pace_level": {
     "afk": 0.0,
-    "leveling_s": 8560,
+    "leveling_s": 8500,
     "levels": 3,
-    "played_s": 9216,
+    "played_s": 9089,
     "profession": 0.1,
-    "town": 0.1,
+    "town": 0.0,
     "unrecorded": 0.1
    },
-   "played_s": 226461,
+   "played_s": 226462,
    "polestar": true,
    "race": "Gnome",
    "rested_seen_level": null,
    "rested_state": "read",
-   "rested_xp": 5306,
+   "rested_xp": 7032,
    "resting": true,
    "seen": "2026-11-18T20:50:14.900Z",
    "sex": null,
    "sources": [],
    "spec": "Shadow",
-   "time_in_level_s": 8903,
+   "time_in_level_s": 9199,
    "title": "Priest · Shadow 0/0/37",
    "xp": 45000,
    "xp_max": 123200,
-   "xp_per_hour": 47047,
+   "xp_per_hour": 47379,
    "zone": "Stormwind City"
   },
   "last_session": {
@@ -7578,117 +7449,117 @@
     {
      "cite": "wow-level splits vs data/route-reference.json",
      "link": "#levels",
-     "text": "The last 5 levels (levels 41-45) took 10h 17m; Polestar's route plans 13h 45m for them (0.8×)."
+     "text": "The last 5 levels (levels 41-45) took 9h 48m; Polestar's route plans 11h 25m for them (0.9×)."
     },
     {
      "cite": "wow-level splits",
-     "detail": "3h 26m, against a median of 1h 31m over the 5 levels before.",
+     "detail": "3h 23m, against a median of 1h 30m over the 5 levels before.",
      "kind": "slow_level",
      "link": "#levels",
-     "text": "Level 45 took 3h 26m, slower than your median of the 5 before (1h 31m).",
+     "text": "Level 45 took 3h 23m, slower than your median of the 5 before (1h 30m).",
      "title": "Level 45 went slower than your own pace"
     },
     {
      "cite": "XP left / XP an hour of leveling, last 3 levels",
      "kind": "eta",
      "link": "#levels",
-     "text": "Level 47 in about 1h 40m of leveling at your leveling pace (47,047 XP an hour, flights in)."
+     "text": "Level 47 in about 1h 39m of leveling at your leveling pace (47,379 XP an hour, flights in)."
     },
     {
      "cite": "Polestar_Recorder logged-in time since the ding",
      "link": "#levels",
-     "text": "2h 28m played at level 46 so far, 37% of the way; the route plans 2h 27m for the whole level."
+     "text": "2h 33m played at level 46 so far, 37% of the way; the route plans 1h 44m for the whole level."
     }
    ],
-   "eta_s": 5983,
+   "eta_s": 5941,
    "last_level": 45,
-   "last_s": 12385,
-   "level_played_s": 8903,
-   "own_median_s": 5446,
-   "own_ratio": 2.27,
+   "last_s": 12174,
+   "level_played_s": 9199,
+   "own_median_s": 5398,
+   "own_ratio": 2.26,
    "per_level": [
     {
      "level": 36,
-     "ratio": 0.58,
-     "route_s": 7354,
-     "seconds": 4261,
+     "ratio": 0.57,
+     "route_s": 6506,
+     "seconds": 3707,
      "tone": "good",
      "verdict": "at or ahead of Polestar's route"
     },
     {
      "level": 37,
-     "ratio": 1.64,
-     "route_s": 5145,
-     "seconds": 8461,
-     "tone": "bad",
-     "verdict": "behind Polestar's route"
+     "ratio": 1.45,
+     "route_s": 6620,
+     "seconds": 9610,
+     "tone": "mid",
+     "verdict": "slower than Polestar's route"
     },
     {
      "level": 38,
-     "ratio": 1.23,
-     "route_s": 8450,
-     "seconds": 10371,
-     "tone": "mid",
-     "verdict": "slower than Polestar's route"
+     "ratio": 0.83,
+     "route_s": 10236,
+     "seconds": 8495,
+     "tone": "good",
+     "verdict": "at or ahead of Polestar's route"
     },
     {
      "level": 39,
-     "ratio": 0.86,
-     "route_s": 6688,
-     "seconds": 5719,
-     "tone": "good",
-     "verdict": "at or ahead of Polestar's route"
-    },
-    {
-     "level": 40,
-     "ratio": 1.04,
-     "route_s": 6822,
-     "seconds": 7122,
-     "tone": "good",
-     "verdict": "at or ahead of Polestar's route"
-    },
-    {
-     "level": 41,
-     "ratio": 1.09,
-     "route_s": 4685,
-     "seconds": 5091,
+     "ratio": 1.05,
+     "route_s": 5711,
+     "seconds": 5983,
      "tone": "mid",
      "verdict": "slower than Polestar's route"
     },
     {
+     "level": 40,
+     "ratio": 1.05,
+     "route_s": 8032,
+     "seconds": 8450,
+     "tone": "mid",
+     "verdict": "slower than Polestar's route"
+    },
+    {
+     "level": 41,
+     "ratio": 0.67,
+     "route_s": 5822,
+     "seconds": 3900,
+     "tone": "good",
+     "verdict": "at or ahead of Polestar's route"
+    },
+    {
      "level": 42,
-     "ratio": 0.3,
-     "route_s": 14440,
-     "seconds": 4286,
+     "ratio": 0.92,
+     "route_s": 4449,
+     "seconds": 4097,
      "tone": "good",
      "verdict": "at or ahead of Polestar's route"
     },
     {
      "level": 43,
-     "ratio": 0.65,
-     "route_s": 15100,
-     "seconds": 9817,
-     "tone": "good",
-     "verdict": "at or ahead of Polestar's route"
+     "ratio": 1.5,
+     "route_s": 6450,
+     "seconds": 9695,
+     "tone": "mid",
+     "verdict": "slower than Polestar's route"
     },
     {
      "level": 44,
-     "ratio": 1.04,
-     "route_s": 5237,
-     "seconds": 5446,
+     "ratio": 0.46,
+     "route_s": 11682,
+     "seconds": 5398,
      "tone": "good",
      "verdict": "at or ahead of Polestar's route"
     },
     {
      "level": 45,
-     "ratio": 1.24,
-     "route_s": 10011,
-     "seconds": 12385,
-     "tone": "mid",
-     "verdict": "slower than Polestar's route"
+     "ratio": 0.96,
+     "route_s": 12681,
+     "seconds": 12174,
+     "tone": "good",
+     "verdict": "at or ahead of Polestar's route"
     }
    ],
-   "played_s": 37025,
+   "played_s": 35264,
    "route_levels": [
     41,
     42,
@@ -7696,14 +7567,14 @@
     44,
     45
    ],
-   "route_ratio": 0.75,
-   "route_s": 49473,
+   "route_ratio": 0.86,
+   "route_s": 41084,
    "verdict": "at or ahead of Polestar's route",
    "verdict_tone": "good",
    "verdict_why": null
   },
   "roster_note": "Who was in the group comes from ForeverDB_Helper (optional, from ForeverDB.net), whose journal names each groupmate once a day, and from the combat log when it was on. Without either, no addon the kit reads saves names: Polestar_Recorder keeps the party size, Polestar's instance runs the dungeon and the time. \"N of M names known\": the Recorder counted more players than were named. A groupmate's level, class, race, role and `guildmate` come from ForeverDB_Helper alone: null when only the combat log named them, a level null when the game hadn't loaded the unit, `guildmate` null when the journal doesn't give both guilds.",
-  "route_source": "Polestar 0.4.5.2 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
+  "route_source": "Polestar 0.5.0 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
   "runs": [
    {
     "bosses": 7,
@@ -7753,7 +7624,7 @@
     "seconds": 2770,
     "t": "2026-11-17T18:12:12.500Z",
     "wipes": 0,
-    "xp": 17450
+    "xp": 17366
    },
    {
     "bosses": 7,
@@ -8295,12 +8166,12 @@
     {
      "action": "Once a step runs past 3× its plan, look at what holds it up: skip it only if no later step needs it.",
      "cite": "step durations vs the route's per-step plan",
-     "detail": "5h 49m more than planned in all. The worst: step 30 (Dragonmaw Retreat) of Wetlands & Hillsbrad Foothills, 1h 32m against 23m.",
+     "detail": "3h 36m more than planned in all. The worst: step 32 (Dragonmaw Retreat) of Wetlands & Hillsbrad Foothills, 1h 23m against 23m.",
      "kind": "slow_steps",
      "link": "#guide",
-     "over_s": 20959,
-     "text": "8 steps took over 3× their planned time, 5h 49m more than planned. The worst: step 30 (Dragonmaw Retreat) of Wetlands & Hillsbrad Foothills, 1h 32m against 23m.",
-     "title": "8 guide steps took over 3× their plan",
+     "over_s": 12982,
+     "text": "6 steps took over 3× their planned time, 3h 36m more than planned. The worst: step 32 (Dragonmaw Retreat) of Wetlands & Hillsbrad Foothills, 1h 23m against 23m.",
+     "title": "6 guide steps took over 3× their plan",
      "weight": 2,
      "zone": null
     },
@@ -8314,10 +8185,10 @@
     },
     {
      "cite": "wow-level splits",
-     "detail": "3h 26m, against a median of 1h 31m over the 5 levels before.",
+     "detail": "3h 23m, against a median of 1h 30m over the 5 levels before.",
      "kind": "slow_level",
      "link": "#levels",
-     "text": "Level 45 took 3h 26m, slower than your median of the 5 before (1h 31m).",
+     "text": "Level 45 took 3h 23m, slower than your median of the 5 before (1h 30m).",
      "title": "Level 45 went slower than your own pace",
      "weight": 1
     }
@@ -8352,7 +8223,7 @@
     },
     "level": 22,
     "level_gap": -3,
-    "t": "2026-10-17T17:09:10.200Z",
+    "t": "2026-10-17T17:09:15.300Z",
     "zone": "Darkshore"
    }
   ],
@@ -8379,7 +8250,7 @@
   },
   "gear_partial": true,
   "gear_reconstructed": true,
-  "gear_records_from": "2026-10-17T16:42:50Z",
+  "gear_records_from": "2026-10-17T16:42:52Z",
   "level": 22,
   "levels": [
    22,
@@ -8410,12 +8281,12 @@
   ],
   "looted_gear": [],
   "partial_time": true,
-  "route_s": 3298,
-  "seconds": 3807,
-  "to": "2026-10-17T17:35:26Z",
+  "route_s": 3606,
+  "seconds": 3815,
+  "to": "2026-10-17T17:35:34Z",
   "zones": [
    {
-    "secs": 3806,
+    "secs": 3814,
     "zone": "Darkshore"
    }
   ]
@@ -8444,7 +8315,7 @@
     },
     "level": 23,
     "level_gap": -4,
-    "t": "2026-10-17T17:58:11.200Z",
+    "t": "2026-10-17T17:58:05.200Z",
     "zone": "Darkshore"
    },
    {
@@ -8462,7 +8333,7 @@
     },
     "level": 23,
     "level_gap": -6,
-    "t": "2026-10-18T18:10:12.300Z",
+    "t": "2026-10-18T18:10:13.000Z",
     "zone": "Stonetalon Mountains"
    },
    {
@@ -8484,7 +8355,7 @@
     "zone": "Blackfathom Deeps"
    }
   ],
-  "from": "2026-10-17T17:35:26Z",
+  "from": "2026-10-17T17:35:34Z",
   "gear_at": "2026-10-17T18:40:44.100Z",
   "gear_partial": false,
   "level": 23,
@@ -8516,8 +8387,8 @@
    46
   ],
   "partial_time": false,
-  "route_s": 4761,
-  "seconds": 13385,
+  "route_s": 4808,
+  "seconds": 13377,
   "to": "2026-10-19T17:49:57Z",
   "zones": [
    {
@@ -8525,7 +8396,7 @@
     "zone": "Ashenvale"
    },
    {
-    "secs": 2627,
+    "secs": 2626,
     "zone": "Stonetalon Mountains"
    },
    {
@@ -8533,7 +8404,7 @@
     "zone": "Blackfathom Deeps"
    },
    {
-    "secs": 497,
+    "secs": 496,
     "zone": "Darkshore"
    }
   ]
@@ -8562,7 +8433,7 @@
     },
     "level": 24,
     "level_gap": -3,
-    "t": "2026-10-20T17:34:45.300Z",
+    "t": "2026-10-20T17:34:59.100Z",
     "zone": "Wetlands"
    }
   ],
@@ -8598,12 +8469,12 @@
    46
   ],
   "partial_time": false,
-  "route_s": 5464,
-  "seconds": 6384,
-  "to": "2026-10-20T17:46:46Z",
+  "route_s": 5702,
+  "seconds": 6399,
+  "to": "2026-10-20T17:47:02Z",
   "zones": [
    {
-    "secs": 2519,
+    "secs": 2534,
     "zone": "Wetlands"
    },
    {
@@ -8621,11 +8492,11 @@
   "char": "Nibbet-Gearholt",
   "counts": {
    "kill": 53,
-   "loot": 36,
-   "turnin": 8
+   "loot": 39,
+   "turnin": 6
   },
   "deaths": [],
-  "from": "2026-10-20T17:46:46Z",
+  "from": "2026-10-20T17:47:02Z",
   "gear_at": "2026-10-19T18:49:34.100Z",
   "gear_partial": false,
   "level": 25,
@@ -8657,24 +8528,24 @@
    46
   ],
   "partial_time": false,
-  "route_s": 2630,
-  "seconds": 5539,
+  "route_s": 3456,
+  "seconds": 5524,
   "to": "2026-10-20T19:19:05Z",
   "zones": [
    {
-    "secs": 1926,
+    "secs": 1909,
     "zone": "Ironforge"
    },
    {
-    "secs": 1835,
+    "secs": 1414,
     "zone": "Duskwood"
    },
    {
-    "secs": 587,
+    "secs": 821,
     "zone": "Elwynn Forest"
    },
    {
-    "secs": 392,
+    "secs": 618,
     "zone": "Stormwind City"
    },
    {
@@ -8682,7 +8553,7 @@
     "zone": "Wetlands"
    },
    {
-    "secs": 59,
+    "secs": 20,
     "zone": "Westfall"
    }
   ]
@@ -8691,11 +8562,30 @@
   "available": true,
   "char": "Nibbet-Gearholt",
   "counts": {
-   "kill": 82,
-   "loot": 54,
-   "turnin": 7
+   "kill": 83,
+   "loot": 53,
+   "turnin": 8
   },
-  "deaths": [],
+  "deaths": [
+   {
+    "attackers": 1,
+    "fight_s": 20,
+    "in_dungeon": false,
+    "killed_in_fight": 1,
+    "killer": {
+     "how": "the recorder's own pick: the last hostile creature that targeted you within 10 s",
+     "level": 25,
+     "likely": true,
+     "name": "Blackrock Champion",
+     "named": true,
+     "npc_id": 435
+    },
+    "level": 26,
+    "level_gap": -1,
+    "t": "2026-10-21T18:07:09.200Z",
+    "zone": "Redridge Mountains"
+   }
+  ],
   "from": "2026-10-20T19:19:05Z",
   "gear_at": "2026-10-19T18:49:34.100Z",
   "gear_partial": false,
@@ -8728,16 +8618,16 @@
    46
   ],
   "partial_time": false,
-  "route_s": 4613,
-  "seconds": 6881,
-  "to": "2026-10-21T17:58:35Z",
+  "route_s": 3727,
+  "seconds": 7712,
+  "to": "2026-10-21T18:12:26Z",
   "zones": [
    {
-    "secs": 4115,
+    "secs": 4946,
     "zone": "Redridge Mountains"
    },
    {
-    "secs": 789,
+    "secs": 740,
     "zone": "Duskwood"
    }
   ]
@@ -8746,31 +8636,12 @@
   "available": true,
   "char": "Nibbet-Gearholt",
   "counts": {
-   "kill": 108,
-   "loot": 70,
-   "turnin": 12
+   "kill": 123,
+   "loot": 85,
+   "turnin": 8
   },
-  "deaths": [
-   {
-    "attackers": 1,
-    "fight_s": null,
-    "in_dungeon": false,
-    "killed_in_fight": 0,
-    "killer": {
-     "how": "the recorder's own pick: the last hostile creature that targeted you within 10 s",
-     "level": 25,
-     "likely": true,
-     "name": "Blackrock Champion",
-     "named": true,
-     "npc_id": 435
-    },
-    "level": 27,
-    "level_gap": -2,
-    "t": "2026-10-21T18:07:22.300Z",
-    "zone": "Redridge Mountains"
-   }
-  ],
-  "from": "2026-10-21T17:58:35Z",
+  "deaths": [],
+  "from": "2026-10-21T18:12:26Z",
   "gear_at": "2026-10-19T18:49:34.100Z",
   "gear_partial": false,
   "level": 27,
@@ -8802,13 +8673,17 @@
    46
   ],
   "partial_time": false,
-  "route_s": 3786,
-  "seconds": 9692,
-  "to": "2026-10-22T14:35:23Z",
+  "route_s": 4551,
+  "seconds": 10315,
+  "to": "2026-10-22T14:59:37Z",
   "zones": [
    {
-    "secs": 4955,
+    "secs": 5079,
     "zone": "Duskwood"
+   },
+   {
+    "secs": 1330,
+    "zone": "Westfall"
    }
   ]
  },
@@ -8816,9 +8691,9 @@
   "available": true,
   "char": "Nibbet-Gearholt",
   "counts": {
-   "kill": 95,
-   "loot": 72,
-   "turnin": 10
+   "kill": 81,
+   "loot": 54,
+   "turnin": 9
   },
   "deaths": [
    {
@@ -8836,11 +8711,11 @@
     },
     "level": 28,
     "level_gap": -6,
-    "t": "2026-10-23T17:34:16.400Z",
+    "t": "2026-10-23T17:28:47.300Z",
     "zone": "Wetlands"
    }
   ],
-  "from": "2026-10-22T14:35:23Z",
+  "from": "2026-10-22T14:59:37Z",
   "gear_at": "2026-10-22T15:36:40.100Z",
   "gear_partial": false,
   "level": 28,
@@ -8872,24 +8747,20 @@
    46
   ],
   "partial_time": false,
-  "route_s": 5374,
-  "seconds": 9479,
-  "to": "2026-10-23T18:36:42Z",
+  "route_s": 5834,
+  "seconds": 8170,
+  "to": "2026-10-23T18:39:06Z",
   "zones": [
    {
-    "secs": 5673,
+    "secs": 5817,
     "zone": "Wetlands"
    },
    {
-    "secs": 1757,
+    "secs": 1653,
     "zone": "Stormwind City"
    },
    {
-    "secs": 913,
-    "zone": "Westfall"
-   },
-   {
-    "secs": 423,
+    "secs": 431,
     "zone": "Elwynn Forest"
    }
   ]
@@ -8898,9 +8769,9 @@
   "available": true,
   "char": "Nibbet-Gearholt",
   "counts": {
-   "kill": 78,
-   "loot": 46,
-   "turnin": 16
+   "kill": 77,
+   "loot": 58,
+   "turnin": 10
   },
   "deaths": [
    {
@@ -8918,11 +8789,11 @@
     },
     "level": 29,
     "level_gap": -5,
-    "t": "2026-10-24T18:06:43.300Z",
+    "t": "2026-10-24T17:58:21.000Z",
     "zone": "Ashenvale"
    }
   ],
-  "from": "2026-10-23T18:36:42Z",
+  "from": "2026-10-23T18:39:06Z",
   "gear_at": "2026-10-22T15:36:40.100Z",
   "gear_partial": false,
   "level": 29,
@@ -8954,16 +8825,16 @@
    46
   ],
   "partial_time": false,
-  "route_s": 5056,
-  "seconds": 7441,
-  "to": "2026-10-24T18:30:48Z",
+  "route_s": 5725,
+  "seconds": 6920,
+  "to": "2026-10-24T18:24:31Z",
   "zones": [
    {
-    "secs": 5062,
+    "secs": 4553,
     "zone": "Ashenvale"
    },
    {
-    "secs": 622,
+    "secs": 2170,
     "zone": "Darkshore"
    },
    {
@@ -8976,12 +8847,12 @@
   "available": true,
   "char": "Nibbet-Gearholt",
   "counts": {
-   "kill": 102,
-   "loot": 64,
-   "turnin": 14
+   "kill": 117,
+   "loot": 66,
+   "turnin": 13
   },
   "deaths": [],
-  "from": "2026-10-24T18:30:48Z",
+  "from": "2026-10-24T18:24:31Z",
   "gear_at": "2026-10-24T20:04:38.100Z",
   "gear_partial": false,
   "level": 30,
@@ -9013,16 +8884,20 @@
    46
   ],
   "partial_time": false,
-  "route_s": 4587,
-  "seconds": 9259,
-  "to": "2026-10-25T17:40:29Z",
+  "route_s": 4407,
+  "seconds": 10051,
+  "to": "2026-10-25T17:47:24Z",
   "zones": [
    {
-    "secs": 3629,
+    "secs": 4044,
     "zone": "Duskwood"
    },
    {
-    "secs": 1615,
+    "secs": 1948,
+    "zone": "Ashenvale"
+   },
+   {
+    "secs": 1650,
     "zone": "Ironforge"
    },
    {
@@ -9030,11 +8905,11 @@
     "zone": "Stormwind City"
    },
    {
-    "secs": 442,
+    "secs": 555,
     "zone": "Wetlands"
    },
    {
-    "secs": 203,
+    "secs": 71,
     "zone": "Darkshore"
    }
   ]
@@ -9043,12 +8918,12 @@
   "available": true,
   "char": "Nibbet-Gearholt",
   "counts": {
-   "kill": 107,
-   "loot": 80,
+   "kill": 100,
+   "loot": 76,
    "turnin": 9
   },
   "deaths": [],
-  "from": "2026-10-25T17:40:29Z",
+  "from": "2026-10-25T17:47:24Z",
   "gear_at": "2026-10-24T20:04:38.100Z",
   "gear_partial": false,
   "level": 31,
@@ -9080,8 +8955,8 @@
    46
   ],
   "partial_time": false,
-  "route_s": 7205,
-  "seconds": 10061,
+  "route_s": 6770,
+  "seconds": 9646,
   "to": "2026-10-26T17:43:39Z",
   "zones": [
    {
@@ -9089,7 +8964,7 @@
     "zone": "Wetlands"
    },
    {
-    "secs": 2554,
+    "secs": 2536,
     "zone": "Duskwood"
    },
    {
@@ -9110,16 +8985,16 @@
   "available": true,
   "char": "Nibbet-Gearholt",
   "counts": {
-   "kill": 312,
-   "loot": 204,
-   "turnin": 15
+   "kill": 385,
+   "loot": 245,
+   "turnin": 10
   },
   "deaths": [
    {
     "attackers": 1,
-    "fight_s": 26,
+    "fight_s": null,
     "in_dungeon": false,
-    "killed_in_fight": 1,
+    "killed_in_fight": 0,
     "killer": {
      "how": "the recorder's own pick: the last hostile creature that targeted you within 10 s",
      "level": 26,
@@ -9130,14 +9005,14 @@
     },
     "level": 32,
     "level_gap": -6,
-    "t": "2026-10-27T18:47:44.500Z",
+    "t": "2026-10-27T17:26:26.000Z",
     "zone": "Wetlands"
    },
    {
     "attackers": 1,
-    "fight_s": 34,
+    "fight_s": null,
     "in_dungeon": false,
-    "killed_in_fight": 1,
+    "killed_in_fight": 0,
     "killer": {
      "how": "the recorder's own pick: the last hostile creature that targeted you within 10 s",
      "level": 27,
@@ -9148,7 +9023,7 @@
     },
     "level": 32,
     "level_gap": -5,
-    "t": "2026-11-01T18:12:25.200Z",
+    "t": "2026-11-01T17:40:02.800Z",
     "zone": "Hillsbrad Foothills"
    }
   ],
@@ -9184,20 +9059,20 @@
    46
   ],
   "partial_time": false,
-  "route_s": 9126,
-  "seconds": 32598,
-  "to": "2026-11-02T17:32:04Z",
+  "route_s": 8133,
+  "seconds": 32452,
+  "to": "2026-11-02T17:29:38Z",
   "zones": [
    {
     "secs": 21935,
     "zone": "Wetlands"
    },
    {
-    "secs": 10115,
+    "secs": 10126,
     "zone": "Hillsbrad Foothills"
    },
    {
-    "secs": 407,
+    "secs": 250,
     "zone": "Alterac Mountains"
    },
    {
@@ -9210,9 +9085,9 @@
   "available": true,
   "char": "Nibbet-Gearholt",
   "counts": {
-   "kill": 69,
-   "loot": 43,
-   "turnin": 5
+   "kill": 62,
+   "loot": 39,
+   "turnin": 6
   },
   "deaths": [
    {
@@ -9234,7 +9109,7 @@
     "zone": "City of Dalaran"
    }
   ],
-  "from": "2026-11-02T17:32:04Z",
+  "from": "2026-11-02T17:29:38Z",
   "gear_at": "2026-11-03T17:46:50.400Z",
   "gear_partial": false,
   "level": 33,
@@ -9266,14 +9141,10 @@
    46
   ],
   "partial_time": false,
-  "route_s": 6799,
-  "seconds": 7156,
-  "to": "2026-11-04T17:04:51Z",
+  "route_s": 9508,
+  "seconds": 7007,
+  "to": "2026-11-04T16:59:56Z",
   "zones": [
-   {
-    "secs": 2010,
-    "zone": "Arathi Highlands"
-   },
    {
     "secs": 1922,
     "zone": "City of Dalaran"
@@ -9283,7 +9154,11 @@
     "zone": "Razorfen Kraul"
    },
    {
-    "secs": 482,
+    "secs": 1715,
+    "zone": "Arathi Highlands"
+   },
+   {
+    "secs": 929,
     "zone": "Alterac Mountains"
    },
    {
@@ -9300,16 +9175,16 @@
   "available": true,
   "char": "Nibbet-Gearholt",
   "counts": {
-   "kill": 170,
-   "loot": 110,
-   "turnin": 8
+   "kill": 176,
+   "loot": 119,
+   "turnin": 6
   },
   "deaths": [
    {
     "attackers": 1,
-    "fight_s": 24,
+    "fight_s": null,
     "in_dungeon": false,
-    "killed_in_fight": 1,
+    "killed_in_fight": 0,
     "killer": {
      "how": "the recorder's own pick: the last hostile creature that targeted you within 10 s",
      "level": 33,
@@ -9320,11 +9195,11 @@
     },
     "level": 34,
     "level_gap": -1,
-    "t": "2026-11-04T17:56:50.800Z",
+    "t": "2026-11-04T17:29:37.900Z",
     "zone": "Arathi Highlands"
    }
   ],
-  "from": "2026-11-04T17:04:51Z",
+  "from": "2026-11-04T16:59:56Z",
   "gear_at": "2026-11-05T09:05:20.000Z",
   "gear_partial": false,
   "level": 34,
@@ -9356,12 +9231,12 @@
    46
   ],
   "partial_time": false,
-  "route_s": 7661,
-  "seconds": 13459,
-  "to": "2026-11-05T18:46:12Z",
+  "route_s": 10300,
+  "seconds": 13882,
+  "to": "2026-11-05T18:48:20Z",
   "zones": [
    {
-    "secs": 10717,
+    "secs": 12113,
     "zone": "Arathi Highlands"
    }
   ]
@@ -9370,9 +9245,9 @@
   "available": true,
   "char": "Nibbet-Gearholt",
   "counts": {
-   "kill": 106,
-   "loot": 78,
-   "turnin": 5
+   "kill": 105,
+   "loot": 77,
+   "turnin": 2
   },
   "deaths": [
    {
@@ -9394,7 +9269,7 @@
     "zone": "Scarlet Monastery"
    }
   ],
-  "from": "2026-11-05T18:46:12Z",
+  "from": "2026-11-05T18:48:20Z",
   "gear_at": "2026-11-06T14:08:00.600Z",
   "gear_partial": false,
   "level": 35,
@@ -9426,17 +9301,21 @@
    46
   ],
   "partial_time": false,
-  "route_s": 7058,
-  "seconds": 9458,
-  "to": "2026-11-07T18:41:33Z",
+  "route_s": 7837,
+  "seconds": 10484,
+  "to": "2026-11-07T19:00:47Z",
   "zones": [
+   {
+    "secs": 3363,
+    "zone": "Badlands"
+   },
+   {
+    "secs": 3039,
+    "zone": "Arathi Highlands"
+   },
    {
     "secs": 2963,
     "zone": "Scarlet Monastery"
-   },
-   {
-    "secs": 2209,
-    "zone": "Badlands"
    },
    {
     "secs": 340,
@@ -9456,14 +9335,14 @@
   "available": true,
   "char": "Nibbet-Gearholt",
   "counts": {
-   "kill": 59,
-   "loot": 38,
-   "turnin": 7
+   "kill": 49,
+   "loot": 33,
+   "turnin": 5
   },
   "deaths": [
    {
     "attackers": 1,
-    "fight_s": 22,
+    "fight_s": null,
     "in_dungeon": false,
     "killed_in_fight": 1,
     "killer": {
@@ -9476,11 +9355,11 @@
     },
     "level": 36,
     "level_gap": 4,
-    "t": "2026-11-07T19:08:15.900Z",
+    "t": "2026-11-07T19:11:43.100Z",
     "zone": "Badlands"
    }
   ],
-  "from": "2026-11-07T18:41:33Z",
+  "from": "2026-11-07T19:00:47Z",
   "gear_at": "2026-11-06T14:08:00.600Z",
   "gear_partial": false,
   "level": 36,
@@ -9512,12 +9391,12 @@
    46
   ],
   "partial_time": false,
-  "route_s": 7354,
-  "seconds": 4261,
-  "to": "2026-11-07T19:52:34Z",
+  "route_s": 6506,
+  "seconds": 3707,
+  "to": "2026-11-07T20:02:34Z",
   "zones": [
    {
-    "secs": 4168,
+    "secs": 3672,
     "zone": "Badlands"
    }
   ]
@@ -9527,11 +9406,30 @@
   "char": "Nibbet-Gearholt",
   "counts": {
    "kill": 83,
-   "loot": 60,
-   "turnin": 4
+   "loot": 56,
+   "turnin": 6
   },
-  "deaths": [],
-  "from": "2026-11-07T19:52:34Z",
+  "deaths": [
+   {
+    "attackers": 1,
+    "fight_s": 16,
+    "in_dungeon": false,
+    "killed_in_fight": 1,
+    "killer": {
+     "how": "the recorder's own pick: the last hostile creature that targeted you within 10 s",
+     "level": 31,
+     "likely": true,
+     "name": "Young Stranglethorn Tiger",
+     "named": true,
+     "npc_id": 681
+    },
+    "level": 37,
+    "level_gap": -6,
+    "t": "2026-11-08T19:38:00.100Z",
+    "zone": "Stranglethorn Vale"
+   }
+  ],
+  "from": "2026-11-07T20:02:34Z",
   "gear_at": "2026-11-07T20:30:40.100Z",
   "gear_partial": false,
   "level": 37,
@@ -9563,16 +9461,16 @@
    46
   ],
   "partial_time": false,
-  "route_s": 5145,
-  "seconds": 8461,
-  "to": "2026-11-08T19:57:54Z",
+  "route_s": 6620,
+  "seconds": 9610,
+  "to": "2026-11-08T20:27:04Z",
   "zones": [
    {
-    "secs": 5964,
+    "secs": 7714,
     "zone": "Stranglethorn Vale"
    },
    {
-    "secs": 1467,
+    "secs": 1153,
     "zone": "Loch Modan"
    },
    {
@@ -9585,29 +9483,11 @@
   "available": true,
   "char": "Nibbet-Gearholt",
   "counts": {
-   "kill": 109,
-   "loot": 75,
-   "turnin": 5
+   "kill": 87,
+   "loot": 62,
+   "turnin": 2
   },
   "deaths": [
-   {
-    "attackers": 1,
-    "fight_s": 34,
-    "in_dungeon": false,
-    "killed_in_fight": 1,
-    "killer": {
-     "how": "the recorder's own pick: the last hostile creature that targeted you within 10 s",
-     "level": 33,
-     "likely": true,
-     "name": "Stranglethorn Tiger",
-     "named": true,
-     "npc_id": 682
-    },
-    "level": 38,
-    "level_gap": -5,
-    "t": "2026-11-08T20:06:36.400Z",
-    "zone": "Stranglethorn Vale"
-   },
    {
     "attackers": 1,
     "fight_s": 18,
@@ -9627,7 +9507,7 @@
     "zone": "Scarlet Monastery"
    }
   ],
-  "from": "2026-11-08T19:57:54Z",
+  "from": "2026-11-08T20:27:04Z",
   "gear_at": "2026-11-07T20:30:40.100Z",
   "gear_partial": false,
   "level": 38,
@@ -9659,25 +9539,25 @@
    46
   ],
   "partial_time": false,
-  "route_s": 8450,
-  "seconds": 10371,
-  "to": "2026-11-10T18:48:24Z",
+  "route_s": 10236,
+  "seconds": 8495,
+  "to": "2026-11-10T18:46:17Z",
   "zones": [
    {
     "secs": 2975,
     "zone": "Scarlet Monastery"
    },
    {
-    "secs": 2575,
+    "secs": 2449,
     "zone": "Dustwallow Marsh"
-   },
-   {
-    "secs": 1307,
-    "zone": "Stranglethorn Vale"
    },
    {
     "secs": 554,
     "zone": "Tirisfal Glades"
+   },
+   {
+    "secs": 400,
+    "zone": "Stranglethorn Vale"
    },
    {
     "secs": 92,
@@ -9693,14 +9573,14 @@
   "available": true,
   "char": "Nibbet-Gearholt",
   "counts": {
-   "kill": 64,
-   "loot": 40,
-   "turnin": 3
+   "kill": 76,
+   "loot": 50,
+   "turnin": 2
   },
   "deaths": [
    {
     "attackers": 1,
-    "fight_s": null,
+    "fight_s": 16,
     "in_dungeon": false,
     "killed_in_fight": 1,
     "killer": {
@@ -9713,11 +9593,11 @@
     },
     "level": 39,
     "level_gap": -3,
-    "t": "2026-11-10T19:19:59.400Z",
+    "t": "2026-11-10T19:50:49.200Z",
     "zone": "Dustwallow Marsh"
    }
   ],
-  "from": "2026-11-10T18:48:24Z",
+  "from": "2026-11-10T18:46:17Z",
   "gear_check": {
    "agree": 0,
    "differs": 0,
@@ -9740,7 +9620,7 @@
   },
   "gear_partial": true,
   "gear_reconstructed": true,
-  "gear_records_from": "2026-10-17T16:42:50Z",
+  "gear_records_from": "2026-10-17T16:42:52Z",
   "level": 39,
   "levels": [
    22,
@@ -9771,12 +9651,12 @@
   ],
   "looted_gear": [],
   "partial_time": false,
-  "route_s": 6688,
-  "seconds": 5719,
-  "to": "2026-11-10T20:23:43Z",
+  "route_s": 5711,
+  "seconds": 5983,
+  "to": "2026-11-10T20:26:01Z",
   "zones": [
    {
-    "secs": 4422,
+    "secs": 5300,
     "zone": "Dustwallow Marsh"
    }
   ]
@@ -9785,9 +9665,9 @@
   "available": true,
   "char": "Nibbet-Gearholt",
   "counts": {
-   "kill": 72,
-   "loot": 48,
-   "turnin": 2
+   "kill": 61,
+   "loot": 40,
+   "turnin": 5
   },
   "deaths": [
    {
@@ -9809,7 +9689,7 @@
     "zone": "Razorfen Downs"
    }
   ],
-  "from": "2026-11-10T20:23:43Z",
+  "from": "2026-11-10T20:26:01Z",
   "gear_at": "2026-11-12T14:19:57.800Z",
   "gear_partial": false,
   "level": 40,
@@ -9841,12 +9721,12 @@
    46
   ],
   "partial_time": false,
-  "route_s": 6822,
-  "seconds": 7122,
-  "to": "2026-11-13T14:37:06Z",
+  "route_s": 8032,
+  "seconds": 8450,
+  "to": "2026-11-13T15:01:31Z",
   "zones": [
    {
-    "secs": 2012,
+    "secs": 3477,
     "zone": "Stranglethorn Vale"
    },
    {
@@ -9854,7 +9734,7 @@
     "zone": "Razorfen Downs"
    },
    {
-    "secs": 1665,
+    "secs": 1210,
     "zone": "Dustwallow Marsh"
    },
    {
@@ -9875,29 +9755,11 @@
   "available": true,
   "char": "Nibbet-Gearholt",
   "counts": {
-   "kill": 47,
-   "loot": 35,
-   "turnin": 4
+   "kill": 44,
+   "loot": 28,
+   "turnin": 5
   },
   "deaths": [
-   {
-    "attackers": 1,
-    "fight_s": 21,
-    "in_dungeon": false,
-    "killed_in_fight": 1,
-    "killer": {
-     "how": "the recorder's own pick: the last hostile creature that targeted you within 10 s",
-     "level": 42,
-     "likely": true,
-     "name": "Skullsplitter Hunter",
-     "named": true,
-     "npc_id": 669
-    },
-    "level": 41,
-    "level_gap": 1,
-    "t": "2026-11-13T15:08:28.500Z",
-    "zone": "Stranglethorn Vale"
-   },
    {
     "attackers": 1,
     "fight_s": null,
@@ -9913,11 +9775,29 @@
     },
     "level": 41,
     "level_gap": 1,
-    "t": "2026-11-13T15:25:42.200Z",
+    "t": "2026-11-13T15:23:34.600Z",
+    "zone": "Stranglethorn Vale"
+   },
+   {
+    "attackers": 1,
+    "fight_s": 30,
+    "in_dungeon": false,
+    "killed_in_fight": 1,
+    "killer": {
+     "how": "the recorder's own pick: the last hostile creature that targeted you within 10 s",
+     "level": 42,
+     "likely": true,
+     "name": "Skullsplitter Hunter",
+     "named": true,
+     "npc_id": 669
+    },
+    "level": 41,
+    "level_gap": 1,
+    "t": "2026-11-13T15:58:43.700Z",
     "zone": "Stranglethorn Vale"
    }
   ],
-  "from": "2026-11-13T14:37:06Z",
+  "from": "2026-11-13T15:01:31Z",
   "gear_at": "2026-11-12T14:19:57.800Z",
   "gear_partial": false,
   "level": 41,
@@ -9949,12 +9829,12 @@
    46
   ],
   "partial_time": false,
-  "route_s": 4685,
-  "seconds": 5091,
-  "to": "2026-11-13T16:01:57Z",
+  "route_s": 5822,
+  "seconds": 3900,
+  "to": "2026-11-13T16:06:31Z",
   "zones": [
    {
-    "secs": 3458,
+    "secs": 3591,
     "zone": "Stranglethorn Vale"
    }
   ]
@@ -9963,14 +9843,14 @@
   "available": true,
   "char": "Nibbet-Gearholt",
   "counts": {
-   "kill": 54,
-   "loot": 35,
-   "turnin": 7
+   "kill": 52,
+   "loot": 33,
+   "turnin": 6
   },
   "deaths": [
    {
     "attackers": 1,
-    "fight_s": null,
+    "fight_s": 26,
     "in_dungeon": false,
     "killed_in_fight": 1,
     "killer": {
@@ -9983,11 +9863,11 @@
     },
     "level": 42,
     "level_gap": 0,
-    "t": "2026-11-13T16:48:36.600Z",
+    "t": "2026-11-13T16:55:06.800Z",
     "zone": "Stranglethorn Vale"
    }
   ],
-  "from": "2026-11-13T16:01:57Z",
+  "from": "2026-11-13T16:06:31Z",
   "gear_at": "2026-11-12T14:19:57.800Z",
   "gear_partial": false,
   "level": 42,
@@ -10019,12 +9899,12 @@
    46
   ],
   "partial_time": false,
-  "route_s": 14440,
-  "seconds": 4286,
-  "to": "2026-11-13T17:13:23Z",
+  "route_s": 4449,
+  "seconds": 4097,
+  "to": "2026-11-13T17:14:48Z",
   "zones": [
    {
-    "secs": 3581,
+    "secs": 3504,
     "zone": "Stranglethorn Vale"
    }
   ]
@@ -10033,9 +9913,9 @@
   "available": true,
   "char": "Nibbet-Gearholt",
   "counts": {
-   "kill": 81,
-   "loot": 52,
-   "turnin": 4
+   "kill": 79,
+   "loot": 55,
+   "turnin": 3
   },
   "deaths": [
    {
@@ -10058,7 +9938,7 @@
    },
    {
     "attackers": 1,
-    "fight_s": 26,
+    "fight_s": 30,
     "in_dungeon": false,
     "killed_in_fight": 1,
     "killer": {
@@ -10071,11 +9951,11 @@
     },
     "level": 43,
     "level_gap": -2,
-    "t": "2026-11-15T19:11:09.300Z",
+    "t": "2026-11-15T18:43:13.100Z",
     "zone": "Feralas"
    }
   ],
-  "from": "2026-11-13T17:13:23Z",
+  "from": "2026-11-13T17:14:48Z",
   "gear_at": "2026-11-14T18:53:14.900Z",
   "gear_partial": false,
   "level": 43,
@@ -10107,12 +9987,12 @@
    46
   ],
   "partial_time": false,
-  "route_s": 15100,
-  "seconds": 9817,
-  "to": "2026-11-15T19:25:50Z",
+  "route_s": 6450,
+  "seconds": 9695,
+  "to": "2026-11-15T19:25:13Z",
   "zones": [
    {
-    "secs": 4709,
+    "secs": 4672,
     "zone": "Feralas"
    },
    {
@@ -10120,7 +10000,7 @@
     "zone": "Uldaman"
    },
    {
-    "secs": 653,
+    "secs": 602,
     "zone": "Stranglethorn Vale"
    },
    {
@@ -10141,12 +10021,12 @@
   "available": true,
   "char": "Nibbet-Gearholt",
   "counts": {
-   "kill": 56,
-   "loot": 39,
-   "turnin": 1
+   "kill": 57,
+   "loot": 44,
+   "turnin": 2
   },
   "deaths": [],
-  "from": "2026-11-15T19:25:50Z",
+  "from": "2026-11-15T19:25:13Z",
   "gear_at": "2026-11-14T18:53:14.900Z",
   "gear_partial": false,
   "level": 44,
@@ -10178,12 +10058,12 @@
    46
   ],
   "partial_time": false,
-  "route_s": 5237,
-  "seconds": 5446,
-  "to": "2026-11-15T20:56:36Z",
+  "route_s": 11682,
+  "seconds": 5398,
+  "to": "2026-11-15T20:55:11Z",
   "zones": [
    {
-    "secs": 5394,
+    "secs": 5223,
     "zone": "Feralas"
    }
   ]
@@ -10192,12 +10072,12 @@
   "available": true,
   "char": "Nibbet-Gearholt",
   "counts": {
-   "kill": 141,
-   "loot": 92,
-   "turnin": 3
+   "kill": 133,
+   "loot": 99,
+   "turnin": 8
   },
   "deaths": [],
-  "from": "2026-11-15T20:56:36Z",
+  "from": "2026-11-15T20:55:11Z",
   "gear_at": "2026-11-16T20:14:11.600Z",
   "gear_partial": false,
   "level": 45,
@@ -10229,17 +10109,21 @@
    46
   ],
   "partial_time": false,
-  "route_s": 10011,
-  "seconds": 12385,
-  "to": "2026-11-17T18:51:07Z",
+  "route_s": 12681,
+  "seconds": 12174,
+  "to": "2026-11-17T18:46:11Z",
   "zones": [
    {
     "secs": 8099,
     "zone": "Tanaris"
    },
    {
-    "secs": 2335,
+    "secs": 2039,
     "zone": "Zul'Farrak"
+   },
+   {
+    "secs": 750,
+    "zone": "Feralas"
    },
    {
     "secs": 555,
@@ -10252,10 +10136,6 @@
    {
     "secs": 88,
     "zone": "Dustwallow Marsh"
-   },
-   {
-    "secs": 0,
-    "zone": "Feralas"
    }
   ]
  },
@@ -10263,9 +10143,9 @@
   "available": true,
   "char": "Nibbet-Gearholt",
   "counts": {
-   "kill": 109,
-   "loot": 67,
-   "turnin": 5
+   "kill": 101,
+   "loot": 58,
+   "turnin": 7
   },
   "deaths": [
    {
@@ -10288,7 +10168,7 @@
    },
    {
     "attackers": 1,
-    "fight_s": 23,
+    "fight_s": 32,
     "in_dungeon": false,
     "killed_in_fight": 1,
     "killer": {
@@ -10301,11 +10181,11 @@
     },
     "level": 46,
     "level_gap": 1,
-    "t": "2026-11-18T19:13:08.300Z",
+    "t": "2026-11-18T19:32:12.600Z",
     "zone": "Tanaris"
    }
   ],
-  "from": "2026-11-17T18:51:07Z",
+  "from": "2026-11-17T18:46:11Z",
   "gear_at": "2026-11-18T20:49:35.100Z",
   "gear_partial": false,
   "level": 46,
@@ -10337,8 +10217,8 @@
    46
   ],
   "partial_time": false,
-  "route_s": 8818,
-  "seconds": 8903,
+  "route_s": 6268,
+  "seconds": 9199,
   "so_far": true,
   "to": null,
   "zones": [
@@ -10361,7 +10241,7 @@
   "events": [
    {
     "link": "#deaths",
-    "t": "2026-11-18T19:13:08.300Z",
+    "t": "2026-11-18T19:32:12.600Z",
     "text": "Died in Tanaris, likely to Dunemaul Enforcer",
     "type": "death"
    },
@@ -10380,7 +10260,7 @@
    },
    {
     "link": "#levels",
-    "t": "2026-11-17T18:51:07.700Z",
+    "t": "2026-11-17T18:46:11.500Z",
     "text": "Level 46",
     "type": "level"
    },
@@ -10406,7 +10286,7 @@
    {
     "link": "#guide",
     "t": "2026-11-16T18:01:24.800Z",
-    "text": "Started Tanaris",
+    "text": "Started Tanaris & South-west Azshara",
     "type": "guide"
    },
    {
@@ -10430,19 +10310,19 @@
    },
    {
     "link": "#levels",
-    "t": "2026-11-15T20:56:36.500Z",
+    "t": "2026-11-15T20:55:11.500Z",
     "text": "Level 45",
     "type": "level"
    },
    {
     "link": "#levels",
-    "t": "2026-11-15T19:25:50.900Z",
+    "t": "2026-11-15T19:25:13.900Z",
     "text": "Level 44",
     "type": "level"
    },
    {
     "link": "#deaths",
-    "t": "2026-11-15T19:11:09.300Z",
+    "t": "2026-11-15T18:43:13.100Z",
     "text": "Died in Feralas, likely to Gordunni Ogre",
     "type": "death"
    },
@@ -10492,37 +10372,37 @@
    },
    {
     "link": "#levels",
-    "t": "2026-11-13T17:13:23.100Z",
+    "t": "2026-11-13T17:14:48.100Z",
     "text": "Level 43",
     "type": "level"
    },
    {
     "link": "#deaths",
-    "t": "2026-11-13T16:48:36.600Z",
+    "t": "2026-11-13T16:55:06.800Z",
     "text": "Died in Stranglethorn Vale, likely to Skullsplitter Hunter",
     "type": "death"
    },
    {
     "link": "#levels",
-    "t": "2026-11-13T16:01:57.400Z",
+    "t": "2026-11-13T16:06:31.400Z",
     "text": "Level 42",
     "type": "level"
    },
    {
     "link": "#deaths",
-    "t": "2026-11-13T15:25:42.200Z",
+    "t": "2026-11-13T15:58:43.700Z",
     "text": "Died in Stranglethorn Vale, likely to Skullsplitter Hunter",
     "type": "death"
    },
    {
     "link": "#deaths",
-    "t": "2026-11-13T15:08:28.500Z",
+    "t": "2026-11-13T15:23:34.600Z",
     "text": "Died in Stranglethorn Vale, likely to Skullsplitter Hunter",
     "type": "death"
    },
    {
     "link": "#levels",
-    "t": "2026-11-13T14:37:06.100Z",
+    "t": "2026-11-13T15:01:31.900Z",
     "text": "Level 41",
     "type": "level"
    },
@@ -10572,19 +10452,19 @@
    },
    {
     "link": "#levels",
-    "t": "2026-11-10T20:23:43.500Z",
+    "t": "2026-11-10T20:26:01.200Z",
     "text": "Level 40",
     "type": "level"
    },
    {
     "link": "#deaths",
-    "t": "2026-11-10T19:19:59.400Z",
+    "t": "2026-11-10T19:50:49.200Z",
     "text": "Died in Dustwallow Marsh, likely to Theramore Infiltrator",
     "type": "death"
    },
    {
     "link": "#levels",
-    "t": "2026-11-10T18:48:24.500Z",
+    "t": "2026-11-10T18:46:17.800Z",
     "text": "Level 39",
     "type": "level"
    },
@@ -10627,16 +10507,16 @@
     "type": "session"
    },
    {
-    "link": "#deaths",
-    "t": "2026-11-08T20:06:36.400Z",
-    "text": "Died in Stranglethorn Vale, likely to Stranglethorn Tiger",
-    "type": "death"
-   },
-   {
     "link": "#levels",
-    "t": "2026-11-08T19:57:54.900Z",
+    "t": "2026-11-08T20:27:04.100Z",
     "text": "Level 38",
     "type": "level"
+   },
+   {
+    "link": "#deaths",
+    "t": "2026-11-08T19:38:00.100Z",
+    "text": "Died in Stranglethorn Vale, likely to Young Stranglethorn Tiger",
+    "type": "death"
    },
    {
     "link": "#guide",
@@ -10659,19 +10539,19 @@
    },
    {
     "link": "#levels",
-    "t": "2026-11-07T19:52:34.300Z",
+    "t": "2026-11-07T20:02:34.600Z",
     "text": "Level 37",
     "type": "level"
    },
    {
     "link": "#deaths",
-    "t": "2026-11-07T19:08:15.900Z",
+    "t": "2026-11-07T19:11:43.100Z",
     "text": "Died in Badlands, likely to Stonevault Bonesnapper",
     "type": "death"
    },
    {
     "link": "#levels",
-    "t": "2026-11-07T18:41:33.600Z",
+    "t": "2026-11-07T19:00:47.400Z",
     "text": "Level 36",
     "type": "level"
    },
@@ -10727,7 +10607,7 @@
    },
    {
     "link": "#levels",
-    "t": "2026-11-05T18:46:12.100Z",
+    "t": "2026-11-05T18:48:20.100Z",
     "text": "Level 35",
     "type": "level"
    },
@@ -10759,13 +10639,13 @@
    },
    {
     "link": "#deaths",
-    "t": "2026-11-04T17:56:50.800Z",
+    "t": "2026-11-04T17:29:37.900Z",
     "text": "Died in Arathi Highlands, likely to Witherbark Axe Thrower",
     "type": "death"
    },
    {
     "link": "#levels",
-    "t": "2026-11-04T17:04:51.600Z",
+    "t": "2026-11-04T16:59:56.600Z",
     "text": "Level 34",
     "type": "level"
    },
@@ -10815,7 +10695,7 @@
    },
    {
     "link": "#levels",
-    "t": "2026-11-02T17:32:04.600Z",
+    "t": "2026-11-02T17:29:38.600Z",
     "text": "Level 33",
     "type": "level"
    },
@@ -10834,7 +10714,7 @@
    },
    {
     "link": "#deaths",
-    "t": "2026-11-01T18:12:25.200Z",
+    "t": "2026-11-01T17:40:02.800Z",
     "text": "Died in Hillsbrad Foothills, likely to Hillsbrad Miner",
     "type": "death"
    },
@@ -10882,7 +10762,7 @@
    },
    {
     "link": "#deaths",
-    "t": "2026-10-27T18:47:44.500Z",
+    "t": "2026-10-27T17:26:26.000Z",
     "text": "Died in Wetlands, likely to Mottled Scytheclaw",
     "type": "death"
    },
@@ -10926,7 +10806,7 @@
    },
    {
     "link": "#levels",
-    "t": "2026-10-25T17:40:29.300Z",
+    "t": "2026-10-25T17:47:24.200Z",
     "text": "Level 31",
     "type": "level"
    },
@@ -10945,13 +10825,13 @@
    },
    {
     "link": "#levels",
-    "t": "2026-10-24T18:30:48.400Z",
+    "t": "2026-10-24T18:24:31.300Z",
     "text": "Level 30",
     "type": "level"
    },
    {
     "link": "#deaths",
-    "t": "2026-10-24T18:06:43.300Z",
+    "t": "2026-10-24T17:58:21.000Z",
     "text": "Died in Ashenvale, likely to Foulweald Warrior",
     "type": "death"
    },
@@ -10964,13 +10844,13 @@
    },
    {
     "link": "#levels",
-    "t": "2026-10-23T18:36:42.400Z",
+    "t": "2026-10-23T18:39:06.900Z",
     "text": "Level 29",
     "type": "level"
    },
    {
     "link": "#deaths",
-    "t": "2026-10-23T17:34:16.400Z",
+    "t": "2026-10-23T17:28:47.300Z",
     "text": "Died in Wetlands, likely to Mosshide Mongrel",
     "type": "death"
    },
@@ -10983,7 +10863,7 @@
    },
    {
     "link": "#levels",
-    "t": "2026-10-22T14:35:23.400Z",
+    "t": "2026-10-22T14:59:37.600Z",
     "text": "Level 28",
     "type": "level"
    },
@@ -10995,16 +10875,16 @@
     "type": "session"
    },
    {
-    "link": "#deaths",
-    "t": "2026-10-21T18:07:22.300Z",
-    "text": "Died in Redridge Mountains, likely to Blackrock Champion",
-    "type": "death"
-   },
-   {
     "link": "#levels",
-    "t": "2026-10-21T17:58:35.700Z",
+    "t": "2026-10-21T18:12:26.900Z",
     "text": "Level 27",
     "type": "level"
+   },
+   {
+    "link": "#deaths",
+    "t": "2026-10-21T18:07:09.200Z",
+    "text": "Died in Redridge Mountains, likely to Blackrock Champion",
+    "type": "death"
    },
    {
     "link": "#timeline",
@@ -11015,19 +10895,19 @@
    },
    {
     "link": "#levels",
-    "t": "2026-10-20T19:19:05.800Z",
+    "t": "2026-10-20T19:19:05.900Z",
     "text": "Level 26",
     "type": "level"
    },
    {
     "link": "#levels",
-    "t": "2026-10-20T17:46:46.900Z",
+    "t": "2026-10-20T17:47:02.300Z",
     "text": "Level 25",
     "type": "level"
    },
    {
     "link": "#deaths",
-    "t": "2026-10-20T17:34:45.300Z",
+    "t": "2026-10-20T17:34:59.100Z",
     "text": "Died in Wetlands, likely to Mosshide Gnoll",
     "type": "death"
    },
@@ -11071,7 +10951,7 @@
    },
    {
     "link": "#deaths",
-    "t": "2026-10-18T18:10:12.300Z",
+    "t": "2026-10-18T18:10:13.000Z",
     "text": "Died in Stonetalon Mountains, likely to Deepmoss Creeper",
     "type": "death"
    },
@@ -11084,19 +10964,19 @@
    },
    {
     "link": "#deaths",
-    "t": "2026-10-17T17:58:11.200Z",
+    "t": "2026-10-17T17:58:05.200Z",
     "text": "Died in Darkshore, likely to Stormscale Myrmidon",
     "type": "death"
    },
    {
     "link": "#levels",
-    "t": "2026-10-17T17:35:26.600Z",
+    "t": "2026-10-17T17:35:34.700Z",
     "text": "Level 23",
     "type": "level"
    },
    {
     "link": "#deaths",
-    "t": "2026-10-17T17:09:10.200Z",
+    "t": "2026-10-17T17:09:15.300Z",
     "text": "Died in Darkshore, likely to Stormscale Myrmidon",
     "type": "death"
    },
@@ -11397,11 +11277,11 @@
    "first_partial": true,
    "level": 46,
    "name": "Nibbet",
-   "played_s": 226461,
+   "played_s": 226462,
    "played_total_s": null,
    "polestar": true,
    "race": "Gnome",
-   "time_in_level_s": 8903,
+   "time_in_level_s": 9199,
    "title": "Priest · Shadow 0/0/37",
    "xp": 45000,
    "xp_max": 123200
@@ -11418,149 +11298,149 @@
    {
     "level": 22,
     "partial": true,
-    "route_s": 3298,
-    "seconds": 3807
+    "route_s": 3606,
+    "seconds": 3815
    },
    {
     "level": 23,
     "partial": false,
-    "route_s": 4761,
-    "seconds": 13385
+    "route_s": 4808,
+    "seconds": 13377
    },
    {
     "level": 24,
     "partial": false,
-    "route_s": 5464,
-    "seconds": 6384
+    "route_s": 5702,
+    "seconds": 6399
    },
    {
     "level": 25,
     "partial": false,
-    "route_s": 2630,
-    "seconds": 5539
+    "route_s": 3456,
+    "seconds": 5524
    },
    {
     "level": 26,
     "partial": false,
-    "route_s": 4613,
-    "seconds": 6881
+    "route_s": 3727,
+    "seconds": 7712
    },
    {
     "level": 27,
     "partial": false,
-    "route_s": 3786,
-    "seconds": 9692
+    "route_s": 4551,
+    "seconds": 10315
    },
    {
     "level": 28,
     "partial": false,
-    "route_s": 5374,
-    "seconds": 9479
+    "route_s": 5834,
+    "seconds": 8170
    },
    {
     "level": 29,
     "partial": false,
-    "route_s": 5056,
-    "seconds": 7441
+    "route_s": 5725,
+    "seconds": 6920
    },
    {
     "level": 30,
     "partial": false,
-    "route_s": 4587,
-    "seconds": 9259
+    "route_s": 4407,
+    "seconds": 10051
    },
    {
     "level": 31,
     "partial": false,
-    "route_s": 7205,
-    "seconds": 10061
+    "route_s": 6770,
+    "seconds": 9646
    },
    {
     "level": 32,
     "partial": false,
-    "route_s": 9126,
-    "seconds": 32598
+    "route_s": 8133,
+    "seconds": 32452
    },
    {
     "level": 33,
     "partial": false,
-    "route_s": 6799,
-    "seconds": 7156
+    "route_s": 9508,
+    "seconds": 7007
    },
    {
     "level": 34,
     "partial": false,
-    "route_s": 7661,
-    "seconds": 13459
+    "route_s": 10300,
+    "seconds": 13882
    },
    {
     "level": 35,
     "partial": false,
-    "route_s": 7058,
-    "seconds": 9458
+    "route_s": 7837,
+    "seconds": 10484
    },
    {
     "level": 36,
     "partial": false,
-    "route_s": 7354,
-    "seconds": 4261
+    "route_s": 6506,
+    "seconds": 3707
    },
    {
     "level": 37,
     "partial": false,
-    "route_s": 5145,
-    "seconds": 8461
+    "route_s": 6620,
+    "seconds": 9610
    },
    {
     "level": 38,
     "partial": false,
-    "route_s": 8450,
-    "seconds": 10371
+    "route_s": 10236,
+    "seconds": 8495
    },
    {
     "level": 39,
     "partial": false,
-    "route_s": 6688,
-    "seconds": 5719
+    "route_s": 5711,
+    "seconds": 5983
    },
    {
     "level": 40,
     "partial": false,
-    "route_s": 6822,
-    "seconds": 7122
+    "route_s": 8032,
+    "seconds": 8450
    },
    {
     "level": 41,
     "partial": false,
-    "route_s": 4685,
-    "seconds": 5091
+    "route_s": 5822,
+    "seconds": 3900
    },
    {
     "level": 42,
     "partial": false,
-    "route_s": 14440,
-    "seconds": 4286
+    "route_s": 4449,
+    "seconds": 4097
    },
    {
     "level": 43,
     "partial": false,
-    "route_s": 15100,
-    "seconds": 9817
+    "route_s": 6450,
+    "seconds": 9695
    },
    {
     "level": 44,
     "partial": false,
-    "route_s": 5237,
-    "seconds": 5446
+    "route_s": 11682,
+    "seconds": 5398
    },
    {
     "level": 45,
     "partial": false,
-    "route_s": 10011,
-    "seconds": 12385
+    "route_s": 12681,
+    "seconds": 12174
    }
   ],
-  "route_source": "Polestar 0.4.5.2 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
+  "route_source": "Polestar 0.5.0 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
   "spec": {
    "name": "Shadow",
    "points": [
@@ -11586,7 +11466,7 @@
    "split": "0/0/37"
   },
   "talents": {
-   "at": "2026-11-17T18:51:37Z",
+   "at": "2026-11-17T18:46:41Z",
    "available": true,
    "learned_since": [],
    "level": null,
