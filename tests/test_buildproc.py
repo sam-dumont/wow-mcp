@@ -68,7 +68,15 @@ def test_an_upload_goes_before_the_backlog(memory):
     # Two uploads: both run, the older first; past the CPUs nothing more starts.
     assert lanes(memory, {5: FRESH, 6: FRESH}, []) == {5: True, 6: False}
     assert lanes(memory, {6: FRESH}, [FRESH]) == {6: True}
-    assert lanes(memory, {6: FRESH}, [FRESH, BACKLOG]) == {6: False}
+    # An upload starts one past the CPUs, beside two long builds; never two past.
+    assert lanes(memory, {6: FRESH}, [FRESH, BACKLOG]) == {6: True}
+    assert lanes(memory, {6: FRESH}, [FRESH, FIRST, BACKLOG]) == {6: False}
+    assert lanes(memory, {1: BACKLOG}, [FRESH, FRESH]) == {1: False}
+
+
+def test_the_shorter_upload_goes_first(memory):
+    memory._costs = {5: 230.0, 6: 12.5}  # the long history's last build, a typical one's
+    assert lanes(memory, {5: FRESH, 6: FRESH}, []) == {5: False, 6: True}
 
 
 def test_a_waiting_build_moves_up_when_an_upload_comes(memory):
