@@ -56,7 +56,10 @@ def test_priest_plan_fills_the_hours_from_his_pace(priest, hours):
     # The pace is his: per kind, with the sample size.
     assert e["pace"]["questing"]["n"] >= 5 and e["pace"]["questing"]["from"] == "your steps"
     assert e["start"]["position"]["anchor_step"] > e["start"]["position"]["shown_step"]  # Polestar fell back
-    assert any("Dark Iron War" in s["what"] for s in e["skip"])
+    # The steps Polestar still shows behind him are offered as skips (on v0.4.5.2's route that was Dark Iron
+    # War; the route moves with Polestar's releases, so the steps are read from his position).
+    behind = priest["position"]["shown_behind"]
+    assert behind and all(any(f"step {b['step']} ({b['title']})" == s["what"] for s in e["skip"]) for b in behind)
     numbers_from_facts(e)
 
 

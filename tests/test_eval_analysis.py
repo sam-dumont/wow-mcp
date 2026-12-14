@@ -130,7 +130,9 @@ def test_the_offline_gap_is_calendar_time_only(facts):
     lv33 = f["levels"][33]
     assert lv33["calendar_days"] > 20 > base["levels"][33]["calendar_days"]
     assert lv33["played_s"] == base["levels"][33]["played_s"]
-    assert 0.9 <= lv33["played_s"] / lv33["planned_s"] <= 1.1  # on the guide's pace
+    # The break adds calendar days only: the level's played time and its plan (Polestar's route, which moves
+    # with its releases) are the healthy control's.
+    assert lv33["planned_s"] == base["levels"][33]["planned_s"] > 0
     assert {lv: v["played_s"] for lv, v in f["levels"].items()} == {
         lv: v["played_s"] for lv, v in base["levels"].items()}
     assert f["longest_gap_days"] > 20
@@ -158,9 +160,11 @@ def test_the_brief_names_the_break_and_the_off_spec_head_only_where_injected(fac
         if n == "offline_gap":
             assert [x["level"] for x in cal["rows"]] == [33]
             lv = cal["rows"][0]
-            # On the guide's pace, as test_the_offline_gap_is_calendar_time_only
-            # reads it: the plan is Polestar's and moves with its releases.
-            assert lv["longest_gap_s"] > 20 * 86400 and 0.9 <= lv["played_s"] / lv["planned_s"] <= 1.1
+            # The healthy control's played time and plan, as test_the_offline_gap_is_calendar_time_only
+            # reads them: the plan is Polestar's and moves with its releases.
+            ctl = facts["healthy_control"]["levels"][33]
+            assert lv["longest_gap_s"] > 20 * 86400
+            assert (lv["played_s"], lv["planned_s"]) == (ctl["played_s"], ctl["planned_s"])
             assert lv["recorder_missed_s"] == 0
         else:
             assert "unknown" in cal, n

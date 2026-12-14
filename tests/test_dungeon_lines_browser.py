@@ -134,8 +134,19 @@ def test_phone_shows_the_handins_wing_progress_and_both_mask_bosses(site, pw, de
         assert re.search(r"A Host of Evil from Myriam Moonsinger.*4,100 XP", pickup.inner_text())
         show(page, category="dungeons")
         zf = page.locator(".dg").filter(has=page.get_by_role("heading", name="Zul'Farrak", exact=True))
-        inspect_handins(zf, "12 hand-ins this trip (91,031 XP)", 12,
-                        "Prerequisites (5), 11,200 XP", "Dungeon quests (7), 79,831 XP")
+        # Zul'Farrak's trip moves with Polestar's route (v0.5.0 changed the demo's quests there): its numbers
+        # are read from the page and held to each other, the session's above stay typed.
+        zsum = zf.locator("details.dgmore > summary").filter(has_text=re.compile(r"hand-ins? this trip")).first
+        zsum.click(timeout=30000)
+        m = re.fullmatch(r"(\d+) hand-ins this trip \(([\d,]+) XP\)", zsum.inner_text().strip())
+        assert m, zsum.inner_text()
+        n, xp = int(m[1]), int(m[2].replace(",", ""))
+        body = zsum.locator("..").inner_text()
+        groups = [(int(a), int(b.replace(",", ""))) for a, b in
+                  re.findall(r"(?:Prerequisites|Dungeon quests) \((\d+)\), ([\d,]+) XP", body)]
+        assert len(groups) == 2 and sum(a for a, _ in groups) == n == zsum.locator("..").locator("li a").count()
+        assert sum(b for _, b in groups) >= xp > 0  # the rest is above the level cap
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
         pickup = zf.locator(".dgq").filter(has=page.get_by_role("link", name="Tabetha's Task", exact=True))
         assert "from Jennea Cannon" in pickup.text_content()
         assert "Anastasia Hartwell" not in pickup.text_content()

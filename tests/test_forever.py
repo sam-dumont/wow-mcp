@@ -15,8 +15,10 @@ def test_quests_forever_only_ids_included():
 
 def test_shared_quest_lookup_keeps_the_library_guides_faction_requirements():
     assert forever.quest_gates(78150) == (0, 0, 0)
+    # Polestar v0.5.0's Library Books guide documents both Greater Friend quests for both sides ("neutral in
+    # data/forever", one hand-in line per librarian, each `only` its side); v0.4.5.2 had Alliance only.
     for quest_id in (79536, 82208):
-        assert forever.quest_gates(quest_id) == (1, 0, 0)
+        assert forever.quest_gates(quest_id) == (0, 0, 0)
 
 
 def test_spyglass_has_a_recorded_dungeon_source_without_a_measured_percentage():
