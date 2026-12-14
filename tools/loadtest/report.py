@@ -92,7 +92,9 @@ def health_stats(probes: list[dict] | None) -> dict:
     ok = [p["s"] for p in probes if p.get("s") is not None]
     return {"healthz_n": len(probes), "healthz_failed": len(probes) - len(ok),
             "healthz_p50": pct(ok, 50) if ok else None, "healthz_p95": pct(ok, 95) if ok else None,
-            "healthz_max": max(ok) if ok else None}
+            "healthz_max": max(ok) if ok else None,
+            "livez_p50": pct(live, 50) if (live := [p["live_s"] for p in probes if p.get("live_s") is not None])
+            else None, "livez_p95": pct(live, 95) if live else None}
 
 
 def level_stats(run: dict, samples: list[dict]) -> dict:
@@ -246,7 +248,8 @@ def level_line(run: dict, samples: list[dict]) -> str:
             + (f", uploads visible p50/p95/max {_n(s['fresh_p50'], '{:.0f}')}/{_n(s['fresh_p95'], '{:.0f}')}/"
                f"{_n(s['fresh_max'], '{:.0f}')} s ({s['not_visible']} never)" if s.get("uploads") else "")
             + (f", /healthz p50/p95/max {_ms(s['healthz_p50'])}/{_ms(s['healthz_p95'])}/{_ms(s['healthz_max'])} ms, "
-               f"{s['healthz_failed']} of {s['healthz_n']} failed" if s.get("healthz_n") else ""))
+               f"{s['healthz_failed']} of {s['healthz_n']} failed" if s.get("healthz_n") else "")
+            + (f", /livez p50/p95 {_ms(s['livez_p50'])}/{_ms(s['livez_p95'])} ms" if s.get("livez_p50") else ""))
 
 
 def _ms(x: float | None) -> str:
