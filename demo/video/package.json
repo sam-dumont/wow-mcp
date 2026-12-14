@@ -9,11 +9,11 @@
     "lint": "tsc"
   },
   "dependencies": {
-    "@remotion/cli": "4.0.547",
-    "@remotion/fonts": "4.0.547",
+    "@remotion/cli": "4.0.549",
+    "@remotion/fonts": "4.0.549",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "remotion": "4.0.547"
+    "remotion": "4.0.549"
   },
   "devDependencies": {
     "@types/react": "19.3.3",
