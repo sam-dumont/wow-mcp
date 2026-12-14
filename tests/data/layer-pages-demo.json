@@ -1791,36 +1791,6 @@
     "xp_per_hour": 34154
    }
   ],
-  "meta": {
-   "checked": "2026-12-07",
-   "class": "Priest",
-   "evidence": [
-    {
-     "confidence": "medium",
-     "date": "2026-11-14",
-     "id": "class-meta:priest:shadow:summary",
-     "last_verified": "2026-12-07",
-     "scope": "forever",
-     "source_type": "guide",
-     "source_url": "https://mein-mmo.de/en/wow-forever-class-tier-list-our-expert-gives-insight-into-the-best-tanks-healers-and-damage-dealers,1594198/",
-     "sources": [
-      {
-       "quote": "Shadow priests land in a solid middle ground.",
-       "url": "https://mein-mmo.de/en/wow-forever-class-tier-list-our-expert-gives-insight-into-the-best-tanks-healers-and-damage-dealers,1594198/"
-      },
-      {
-       "quote": "Vampiric Embrace healing is now based on 10% of the Shadow damage done",
-       "url": "https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-november-17-2026/2403040/11"
-      }
-     ],
-     "text": "Shadow is a comfortable solo spec and a solid group DPS that also gives the party mana through Dark Inspiration and healing through Vampiric Embrace. Shadow is not a top damage spec at 60. Ranking sites put it in the middle of the DPS field. Stat priority: get hit to the 17% cap first, then crit and shadow damage, then Intellect.",
-     "title": "Shadow in short"
-    }
-   ],
-   "soon": null,
-   "spec": "Shadow",
-   "text": "Shadow is a comfortable solo spec and a solid group DPS that also gives the party mana through Dark Inspiration and healing through Vampiric Embrace. Shadow is not a top damage spec at 60. Ranking sites put it in the middle of the DPS field. Stat priority: get hit to the 17% cap first, then crit and shadow damage, then Intellect."
-  },
   "missing": [],
   "players": {
    "last_day": "2026-11-18",
