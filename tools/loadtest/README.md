@@ -561,3 +561,41 @@ calls (82 dashboard answers, live responses) equal in all six runs. The
 overlap rebuild's parent CPU went from 128.2 s to 118.4 s; its wall stays
 at about 129 s, since the live SQL question it overlaps builds its own
 workspace prep.
+
+### A typical account's upload, next to the large one
+
+`rebuild_perf answers --account N` seeds the load test's account N instead
+of the demo character: its main and one alt of the demo roster, renamed,
+as #825's typical accounts (`accounts.account_lines`). Account 5's main has
+the median history of the nine (23,818 events with its alt). A kind of
+write the account has no row of stops the run (the roster's alts carry no
+`wow-fight` rows: use `position,gear`).
+
+`perf.yml`, GitHub-hosted runner, the run in a 4 GiB cgroup on 2 CPUs,
+swap off, 3 runs each, medians (the three runs within 3% of each other):
+
+| | Typical (`--account 5`) | Large (`--histories 15`) |
+| --- | ---: | ---: |
+| Events | 23,818 | 703,150 |
+| Answers in the set | 120 | 83 |
+| First build, cold process | 51.1 s (52.1 CPU-s) | 179.7 s (193.4 CPU-s) |
+| Rebuild after one position | 9.9 s, 10.4 CPU-s | 71.5 s, 83.5 CPU-s |
+| its answers worked out again | 56 of 120 | 73 of 83 |
+| Rebuild after one gear write | 9.1 s, 9.5 CPU-s | 69.0 s, 81.2 CPU-s |
+| Forced full rebuild, warm process | 22.5 s, 23.2 CPU-s | 51.7 s, 63.5 CPU-s |
+| Peak RSS | 794 MiB | 1,180 MiB |
+
+CPU-s is the parent process' CPU time (DuckDB's threads included; no
+worker process: `WOW_BUILD_WORKERS=0`). Parity with the forced full
+rebuild held in all six runs (0 mismatched).
+
+At one upload every 300 s (the shipper's interval), an online player costs
+0.035 of a core on the typical account and 0.28 on the large one. Ten
+typical players online is about 0.35 of a core of rebuilds, not the 1.3
+the restart builds (17 to 69 s per full build) suggested: an upload's
+rebuild works out about half the answers of a typical set, and the cold
+first build includes the process loading its catalogs.
+
+```sh
+uv run python -m tools.loadtest.rebuild_perf answers --account 5 --kinds position,gear
+```
