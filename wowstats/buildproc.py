@@ -418,6 +418,9 @@ def main() -> int:
         return 2
     with contextlib.suppress(OSError):
         os.nice(NICE)
+    if not (os.environ.get("WOW_BUILD_WORKERS") or "").strip():
+        # The gear advice's worker processes (wowstats.workers): the CPUs less one, shared by the builders.
+        os.environ["WOW_BUILD_WORKERS"] = str(max(1, (prebuilt.cpus() - 1) // max(1, of)))
     b = bus.attach(folder)
     work = Work(env, shard, of)
     Serve(str(folder / SOCKET.format(shard)), key, {"tool": work.tool, "app": work.call_app}).start()
