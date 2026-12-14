@@ -26,6 +26,7 @@ import contextlib
 import functools
 import hashlib
 import json
+import math
 import os
 import pickle
 import sqlite3
@@ -124,7 +125,7 @@ def changed(location: str, tenant: int, touched: set | None = None) -> None:
         if _SHARED is not None:
             _SHARED.write(key[0], key[1], touched)
             _SHARED.mine()
-            _pull()
+            _pull(force=True)
             return
         _note(key, _GEN.get(key, 0) + 1, touched)
 
@@ -155,14 +156,29 @@ def share(bus) -> None:
         _TOUCHED.clear()
         if bus is not None:
             bus.mine()
-            _pull()
+            _pull(force=True)
 
 
-def _pull() -> None:
+# How often a read looks at the bus for another process' writes. A page's
+# staleness check reads every answer's inputs, about 13 event tokens each:
+# one look per token was half of a /healthz over 20 people's sets (#825's
+# probe at 300 ms). This process' own writes are folded in at once
+# (changed); another's (the page's uploads, seen by a builder) within this.
+PULL_S = 0.05
+_PULLED_AT = -math.inf
+
+
+def _pull(force: bool = False) -> None:
     """The bus' writes this process has not folded in yet. Under _GEN_LOCK."""
-    if _SHARED is not None:
-        for loc, tenant, gen, touched in _SHARED.new_writes():
-            _note((loc, int(tenant)), gen, touched)
+    global _PULLED_AT
+    if _SHARED is None:
+        return
+    now = time.monotonic()
+    if not force and now - _PULLED_AT < PULL_S:
+        return
+    _PULLED_AT = now
+    for loc, tenant, gen, touched in _SHARED.new_writes():
+        _note((loc, int(tenant)), gen, touched)
 
 
 def _unknown(location: str, tenant: int) -> int:
