@@ -116,6 +116,13 @@ def released() -> bool:
     return not (Path(__file__).resolve().parent.parent / ".git").exists()
 
 
+def read_once(app):
+    """The app's store reusing each distinct VictoriaMetrics read for one
+    build (stores.Store.read_once); nothing for a store without it."""
+    st = getattr(app, "store", None)
+    return st.read_once() if hasattr(st, "read_once") else contextlib.nullcontext()
+
+
 class Rebuilding(Exception):  # noqa: N818 - a state, not a failure
     """Raised for a request while this App's set is being built and none
     can be served (no set yet, another release, new events, a choice
@@ -1191,12 +1198,14 @@ class Prebuilt:
             self.replacing = "new data"
         try:
             if why == "market":
-                self.answers = deduplicated(self.app.page_answers(only="market:", keep=self.answers,
-                                                                  deps=self.deps))
+                with read_once(self.app):
+                    self.answers = deduplicated(self.app.page_answers(only="market:", keep=self.answers,
+                                                                      deps=self.deps))
             elif why == "retry":
                 tried = list(self.failed)
-                self.answers = deduplicated(self.app.page_answers(retry=self.failed, keep=self.answers,
-                                                                  deps=self.deps))
+                with read_once(self.app):
+                    self.answers = deduplicated(self.app.page_answers(retry=self.failed, keep=self.answers,
+                                                                      deps=self.deps))
                 self.retry_spent = self.failed == tried
             else:
                 self.retry_spent = False
@@ -1209,7 +1218,7 @@ class Prebuilt:
                     b.deps.update({k: self.deps[k] for k in kept})
                 self.build = b  # one assignment: a new record
                 until = self.until if carry else math.inf  # a kept answer's window edge stays
-                with timebounds.windows() as edge, stages() as took:
+                with timebounds.windows() as edge, stages() as took, read_once(self.app):
                     answers = self.app.page_answers()
                 self.stage_s = took
                 # An upload during the build: the build is still newer than

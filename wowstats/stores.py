@@ -11,6 +11,7 @@ import bisect
 import copy
 import functools
 import hashlib
+import http.client
 import itertools
 import json
 import math
@@ -19,9 +20,8 @@ import secrets
 import sys
 import threading
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from operator import itemgetter
 
@@ -734,17 +734,101 @@ def tenant_of(env: dict, store=None) -> int:
     return env_account(env)
 
 
+class Pool:
+    """Keep-alive HTTP connections, one idle stack per origin, shared by every
+    thread: each VictoriaMetrics and VictoriaLogs read borrows one, sends its
+    GET and gives it back once the body is read. urlopen opened a connection
+    and resolved the host name for every query: a build's ~350 queries a
+    second were as many new connections and DNS lookups, and under that load
+    the resolver flooded (2026-12-12). A reused connection resolves nothing.
+
+    A server may close an idle connection at any time (VictoriaMetrics after
+    a minute idle, its -http.idleConnTimeout): a borrowed connection that
+    fails before any answer came back is dropped and the GET is sent once more
+    on a new one. GETs only, so sending one twice is safe."""
+
+    STALE = (http.client.RemoteDisconnected, http.client.BadStatusLine, ConnectionResetError,
+             ConnectionAbortedError, BrokenPipeError)
+
+    def __init__(self):
+        self._idle: dict[tuple[str, str], list[http.client.HTTPConnection]] = {}
+        self._lock = threading.Lock()
+        self.opened = 0  # connections made, for the tests and the log
+
+    def _new(self, scheme: str, netloc: str, timeout: float) -> http.client.HTTPConnection:
+        cls = http.client.HTTPSConnection if scheme == "https" else http.client.HTTPConnection
+        with self._lock:
+            self.opened += 1
+        return cls(netloc, timeout=timeout)
+
+    def _take(self, key: tuple[str, str]) -> http.client.HTTPConnection | None:
+        with self._lock:
+            idle = self._idle.get(key)
+            return idle.pop() if idle else None
+
+    def _give(self, key: tuple[str, str], conn: http.client.HTTPConnection) -> None:
+        with self._lock:
+            self._idle.setdefault(key, []).append(conn)
+
+    def get(self, url: str, timeout: float, headers: dict) -> tuple[int, bytes]:
+        """(status, body) of a GET to `url`. Raises OSError (or
+        http.client.HTTPException) when no answer came."""
+        u = urllib.parse.urlsplit(url)
+        if u.scheme not in ("http", "https") or not u.netloc:
+            raise ValueError(f"not an http(s) address: {url!r}")
+        key = (u.scheme, u.netloc)
+        path = (u.path or "/") + (f"?{u.query}" if u.query else "")
+        hdrs = {"Host": u.netloc, "Connection": "keep-alive", **headers}
+        reused = self._take(key)
+        for conn in ([reused] if reused else []) + [None]:
+            fresh = conn is None
+            conn = conn or self._new(u.scheme, u.netloc, timeout)
+            conn.timeout = timeout
+            if conn.sock is not None:
+                conn.sock.settimeout(timeout)
+            try:
+                conn.request("GET", path, headers=hdrs)
+                r = conn.getresponse()
+                body = r.read()
+            except self.STALE:
+                conn.close()
+                if fresh:
+                    raise
+                continue  # the server closed it while idle: once more on a new one
+            except BaseException:
+                conn.close()
+                raise
+            if r.will_close:
+                conn.close()
+            else:
+                self._give(key, conn)
+            return r.status, body
+        raise AssertionError("unreachable")
+
+    def close(self) -> None:
+        with self._lock:
+            idle, self._idle = self._idle, {}
+        for conns in idle.values():
+            for c in conns:
+                c.close()
+
+
+# The process' one pool: every store read goes through it (http_get).
+POOL = Pool()
+_ONCE_LOCK = threading.Lock()  # Store.read_once's depth count
+
+
 def http_get(url: str, params: dict, timeout: int = QUERY_TIMEOUT, headers: dict | None = None) -> bytes:
     full = f"{url}?{urllib.parse.urlencode(params)}"
-    req = urllib.request.Request(full, headers={"Accept": "application/json", **(headers or {})})
+    host = urllib.parse.urlsplit(url).hostname
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return r.read()
-    except urllib.error.HTTPError as e:
-        detail = e.read(300).decode("utf-8", "replace").strip()
-        raise SourceError(f"{e.code} from {urllib.parse.urlsplit(url).hostname}: {detail}") from None
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
-        raise SourceError(f"{urllib.parse.urlsplit(url).hostname}: {e}") from None
+        status, body = POOL.get(full, timeout, {"Accept": "application/json", **(headers or {})})
+    except (OSError, http.client.HTTPException, ValueError) as e:
+        raise SourceError(f"{host}: {e}") from None
+    if status >= 400:
+        detail = body[:300].decode("utf-8", "replace").strip()
+        raise SourceError(f"{status} from {host}: {detail}")
+    return body
 
 
 @functools.lru_cache(maxsize=4096)
@@ -888,6 +972,9 @@ class Store:
         # saw vm-wow answer (bnet_read_at): a time, no Battle.net data. When
         # vm-wow then fails, the answer is "as of" that read, never "not read".
         self._bnet_seen: dict[str, float] = {}
+        # read_once's reuse of instant queries: None outside one.
+        self._once: dict | None = None
+        self._once_depth = 0
 
     # ------------------------------------------------------------ logs
 
@@ -1006,14 +1093,42 @@ class Store:
 
     # ------------------------------------------------------------ metrics
 
+    @contextmanager
+    def read_once(self):
+        """Inside it, each distinct instant query is sent to VictoriaMetrics
+        once and its rows reused: a build of every answer (wowstats.prebuilt)
+        asks the same few things per answer (the character's snapshot marker,
+        its read time), so the set it makes sees one Battle.net read, and
+        vm-wow gets one query per distinct read instead of one per answer.
+        Nests; the reuse ends when the outermost one does."""
+        with _ONCE_LOCK:
+            self._once_depth = getattr(self, "_once_depth", 0) + 1
+            if getattr(self, "_once", None) is None:
+                self._once = {}
+        try:
+            yield self
+        finally:
+            with _ONCE_LOCK:
+                self._once_depth -= 1
+                if not self._once_depth:
+                    self._once = None
+
+    def _instant(self, base: str, q: str) -> list[dict]:
+        memo = getattr(self, "_once", None)
+        if memo is not None and (base, q) in memo:
+            return copy.deepcopy(memo[(base, q)])
+        body = json.loads(http_get(f"{base}/api/v1/query", {"query": q}))
+        rows = body.get("data", {}).get("result", [])
+        if memo is not None:
+            memo[(base, q)] = copy.deepcopy(rows)
+        return rows
+
     def vm_query(self, q: str) -> list[dict]:
-        body = json.loads(http_get(f"{self.vm_url}/api/v1/query", {"query": q}))
-        return body.get("data", {}).get("result", [])
+        return self._instant(self.vm_url, q)
 
     def profile_query(self, q: str) -> list[dict]:
         """vm-wow for the character profile series (profile_vm_url)."""
-        body = json.loads(http_get(f"{self.profile_vm_url}/api/v1/query", {"query": q}))
-        return body.get("data", {}).get("result", [])
+        return self._instant(self.profile_vm_url, q)
 
     def vm_range(self, q: str, start: datetime, end: datetime, step: str) -> list[dict]:
         body = json.loads(http_get(f"{self.vm_url}/api/v1/query_range",
