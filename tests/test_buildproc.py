@@ -12,6 +12,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
@@ -212,8 +213,21 @@ def test_the_server_serves_while_its_builder_builds():
         assert max(took) < 1.0, took
         assert "first build:" in log_text and "builder 0 of 1 running" in log_text
         assert Path(tmp, "wow-run").is_dir() and not any(ro.iterdir())
-        with urllib.request.urlopen(f"{url}/api/char?name={degraded.CHAR}", timeout=30) as r:
-            assert r.status == 200 and isinstance(json.load(r), dict)
+        # The full view's answer is worked out by the builder on its first
+        # request (prebuilt.Prebuilt.lazy): the page's loading state (503,
+        # Retry-After) while it takes longer than the request waits, then it.
+        end = time.monotonic() + 120
+        while True:
+            try:
+                with urllib.request.urlopen(f"{url}/api/char?name={degraded.CHAR}", timeout=30) as r:
+                    assert r.status == 200 and isinstance(json.load(r), dict)
+                    break
+            except urllib.error.HTTPError as e:
+                body = json.load(e)
+                assert e.code == 503 and body.get("why") == "working" and time.monotonic() < end, body
+                time.sleep(float(e.headers.get("Retry-After") or 2))
+        health = json.load(urllib.request.urlopen(url + "/healthz", timeout=5))
+        assert health.get("answers") == "ready"
     finally:
         p.terminate()
         p.wait(30)
