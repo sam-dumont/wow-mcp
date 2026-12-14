@@ -109,6 +109,52 @@ def soon(delay: float | None = None) -> None:
         _soon.start()
 
 
+def forward_wakes(bus, stop: threading.Event | None = None) -> threading.Thread:
+    """In a process that serves the page but builds nothing (the builders
+    run in their own, wowstats.bus): every WAKE here (a burst of uploads
+    ended, a plan or a gear choice saved, a stale answer read) wakes them."""
+    halt = stop or threading.Event()
+
+    def run():
+        while not halt.is_set():
+            if not WAKE.wait(1.0):
+                continue
+            WAKE.clear()
+            try:
+                bus.wake()
+            except Exception as e:  # noqa: BLE001 - the builders' own pass (CHECK_S) still comes
+                log(f"wake not passed on: {e!r}")
+
+    t = threading.Thread(target=run, name="prebuilt-wake-out", daemon=True)
+    t.start()
+    return t
+
+
+def watch_wakes(bus, every: float | None = None, stop: threading.Event | None = None) -> threading.Thread:
+    """In a builder's process: another process' wake (forward_wakes) sets
+    WAKE here, within `every` seconds (bus.WATCH_S)."""
+    from wowstats import bus as busmod
+
+    every = busmod.WATCH_S if every is None else every
+    halt = stop or threading.Event()
+
+    def run():
+        last = bus.last_wake()
+        while not halt.wait(every):
+            try:
+                now = bus.last_wake()
+            except Exception as e:  # noqa: BLE001 - looked at again next time
+                log(f"wakes unreadable: {e!r}")
+                continue
+            if now != last:
+                last = now
+                WAKE.set()
+
+    t = threading.Thread(target=run, name="prebuilt-wake-in", daemon=True)
+    t.start()
+    return t
+
+
 def released() -> bool:
     """Running a released build, not a source checkout: a checkout keeps its
     release number across code changes, so a set it wrote may have another
