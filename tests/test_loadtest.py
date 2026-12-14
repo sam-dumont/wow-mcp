@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "loadtest"))
@@ -208,3 +209,54 @@ def test_a_long_history_puts_older_copies_first():
     extra = [json.loads(x) for x in long[:-len(short)]]
     assert extra and {e["feed"] for e in extra} <= set(accounts.HISTORY_FEEDS)
     assert len({e["source_id"] for e in extra}) == len(extra) and extra[0]["_time"] < json.loads(short[0])["_time"]
+
+
+def test_a_session_uploads_asks_and_opens_the_page_then_waits_on_freshness():
+    """The think-time profile (drive.run_sessions): per online account an
+    upload each interval, calls of the mix, the page once, and probes of
+    character_summary until the upload shows; judged on the plan's three
+    criteria (report.BUDGETS["sessions"])."""
+    import drive
+
+    a = _acct()
+    sent, seen = [], []
+
+    class Ups:
+        def send(self, acct, label, kind):
+            rec = {"level": label, "account": acct.i, "kind": kind, "start": time.time(), "ack_s": 0.0,
+                   "status": 200, "newest": "2026-11-06T21:00:00Z"}
+            sent.append(rec)
+            acct.pending = (time.time(), acct.as_of, [rec])
+
+    def answer(tool, args):
+        seen.append(tool)
+        shown = len(seen) > 1 and tool == "character_summary"  # the second summary sees the upload
+        return "ok", 1, _res({"char": a.char, "level": 30,
+                              "as_of": "2026-11-06T21:00:00Z" if shown else a.as_of})
+
+    a.answer = answer
+    a.net = type("Net", (), {"timeout": 5})()
+    pages = []
+    real_page, drive.open_page = drive.open_page, lambda acct, ups: pages.append(acct.i) or ("ok", "")
+    real_probe, drive.PROBE_S = drive.PROBE_S, 0.05
+    try:
+        run = drive.run_sessions([a], 0.6, 1, "sessions:1", Ups(), upload_s=0.25, call_s=0.2,
+                                 mix={"character_summary": 1})
+    finally:
+        drive.open_page, drive.PROBE_S = real_page, real_probe
+    assert pages == [1] and 2 <= len(sent) <= 3 and "visible_s" in sent[0]
+    assert {c["tool"] for c in run["calls"]} >= {"dashboard", "character_summary"}
+    assert all(c["outcome"] == "ok" for c in run["calls"])
+
+    g = report.GIB
+    run["uploads"] = sent
+    samples = [{"t": run["start"] + t, "pid": 1, "cpu_seconds": t * 1.2, "working_set": g, "memory_max": 7 * g}
+               for t in range(3)]
+    lv = report.level_stats({**run, "end": run["start"] + 2}, samples)
+    assert report.judge_level(lv, "sessions", 7 * g) == {"pass": True, "why": []}
+    hot = [{**s, "cpu_seconds": s["cpu_seconds"] * 1.5} for s in samples]
+    assert "cores on average" in report.judge_level(report.level_stats({**run, "end": run["start"] + 2}, hot),
+                                                    "sessions", 7 * g)["why"][0]
+    slow_plan = [{**run["calls"][0], "tool": "plan_session", "seconds": 25.0, "outcome": "ok"}]
+    lv = report.level_stats({**run, "calls": slow_plan, "end": run["start"] + 2}, samples)
+    assert report.judge_level(lv, "sessions", 7 * g)["why"] == ["plan_session p95 25.00 s > 20 s"]

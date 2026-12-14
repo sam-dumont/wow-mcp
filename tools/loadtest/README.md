@@ -26,6 +26,7 @@ case). `drive.py --workloads`:
 | `browse` | 1..N, warm | character_summary 20, next_moves 15, gear 12, kb_search 12, plan_session 10, professions 10, prices 8, dungeons 8 |
 | `analytics` | 1 and N - 1 no analytics call touched yet: cold | query_metric 45, play_sql 45, analysis_brief 10 |
 | `uploads` | 1..N, browse's mix while they upload | one account uploads every `--upload-every` s (20, the publish interval), all of them at once halfway |
+| `sessions` | 1..N online, the rest idle | per online account: an upload every `--session-upload-s` (300, the shipper's), one call of browse's mix every ~`--session-call-s` (1,000, random), the private page once |
 
 `query_metric` and `play_sql` are fresh: the limit and a probe literal change
 every call, so no answer is the cache of the same text. Account 1 carries the
@@ -33,6 +34,38 @@ every call, so no answer is the cache of the same text. Account 1 carries the
 its calls from the typical ones. The browse weights are an estimate: the live
 counts are in the `mcp_call` log lines ([Monitoring](../../docs/self-host/monitoring.md)),
 pass them with `--mix`.
+
+### People playing: the think-time profile
+
+`browse`, `uploads` and `analytics` sweep how many callers the server holds
+with no pause between calls. `sessions` asks the capacity question instead:
+can one server carry 50 registered players with 10 of them online? It runs
+one level (`--levels 10`) for `--duration` seconds, the length of a session.
+Each online account starts at a random point in its first upload interval,
+then:
+
+- uploads its next held-back part every 300 s, as the shipper does;
+- makes one MCP call of the browse mix after a random wait of 1,000 s on
+  average (6.8 calls a day per account over a 2 h session, the live count
+  in the capacity plan);
+- opens the private page once in its first 300 s: `/`, then the first tab's
+  answers for its character (`drive.PAGE`, `drive.PAGE_CHAR`), recorded as
+  one `dashboard` call;
+- while an upload isn't in its `character_summary` yet, asks for it every
+  15 s (`(probe)` in the per-tool table), which times when the upload shows.
+
+The other 40 accounts are logged in and settled, then left alone: the
+server's market pass and daily rebuild are their only load.
+
+    uv run python tools/loadtest/drive.py ... --accounts 50 --workloads sessions --levels 10 \
+        --duration 3600 --hold 1200 --parts 100 --ui ... --proxy-secret-file ...
+
+It passes with no failed call and the plan's three criteria
+(`report.BUDGETS["sessions"]`): every upload shows within 180 s,
+plan_session's p95 is under 20 s, and the server uses under 1.6 of its 2
+cores on average over the session. An hour gives each online account 12
+uploads and about 4 calls: about 4 plan_session calls in all, so their p95
+is near their max. Run 2 h for more.
 
 ## What counts
 
@@ -60,6 +93,7 @@ Set before the staging run (#825) in `report.BUDGETS`, not moved after it:
 | plan_session, in browse and uploads | 20 s | | 45 s | a compute call: 10-17 s at one account in the smoke |
 | analytics | 30 s | | 90 s | a cold call included |
 | uploads (reads) | 5 s | 15 s | 55 s | ingest ack p95 10 s; every upload shows in 180 s |
+| sessions | | | | plan_session p95 20 s; every upload shows in 180 s; CPU under 1.6 cores on average |
 
 Before each level the driver waits until the server has used under
 `--quiet-cpu` cores (0.3) for 30 s: the rebuilds after the seed or the last

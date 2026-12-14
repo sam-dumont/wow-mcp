@@ -59,6 +59,10 @@ BUDGETS = {
     "plan": {"p95": 20.0, "max": 45.0},
     "analytics": {"p95": 30.0, "max": 90.0},
     "uploads": {"p95": 5.0, "p99": 15.0, "max": 55.0, "ack_p95": 10.0, "fresh_max": 180.0},
+    # The capacity plan's pass criteria for 50 accounts, 10 online (2026-12-14): every upload shows
+    # within 180 s, plan_session's p95 stays under 20 s, the server uses under 1.6 of its 2 cores on
+    # average over the session. No call fails, as everywhere.
+    "sessions": {"plan_p95": 20.0, "fresh_max": 180.0, "cpu_avg": 1.6},
 }
 # The working set's peak leaves this share of the container's limit free
 # (1.05 GiB of production's 7 GiB): one more cold workspace on the long
@@ -99,8 +103,8 @@ def level_stats(run: dict, samples: list[dict]) -> dict:
     # 5 failed readings and no restart (the container's restartCount stayed 0).
     restarts = max(0, len(pids) - 1)
     tools = {}
-    for c in calls:
-        tools.setdefault(c["tool"], []).append(c)
+    for c in calls:  # sessions' freshness probes apart from the person's own calls
+        tools.setdefault(c["tool"] + (" (probe)" if c.get("probe") else ""), []).append(c)
     first, last = (good[0], good[-1]) if good else ({}, {})
 
     def grew(k):
@@ -185,8 +189,15 @@ def judge_level(lv: dict, workload: str, limit: int) -> dict:
     if lv["failed"]:
         why.append(f"{lv['failed']} failed calls " + str({k: n for k, n in lv["outcomes"].items() if k != "ok"}))
     # browse and uploads: the reads against the workload's budget, plan_session against "plan".
+    if "plan_p95" in b and (plan := (lv.get("classes") or {}).get("plan")) and plan["p95"] > b["plan_p95"]:
+        why.append(f"plan_session p95 {plan['p95']:.2f} s > {b['plan_p95']:.0f} s")
+    if "cpu_avg" in b:
+        if lv["cpu_avg"] is None:
+            why.append("no CPU reading")
+        elif lv["cpu_avg"] > b["cpu_avg"]:
+            why.append(f"CPU {lv['cpu_avg']:.2f} cores on average > {b['cpu_avg']:g}")
     split = workload in ("browse", "uploads") and lv.get("classes")
-    checks = [("", lv, b)] if not split else [
+    checks = [] if workload == "sessions" else [("", lv, b)] if not split else [
         (f"{name} ", lv["classes"][name], BUDGETS["plan"] if name == "plan" else b)
         for name in ("read", "plan") if name in lv["classes"]]
     for tag, st, bud in checks:
