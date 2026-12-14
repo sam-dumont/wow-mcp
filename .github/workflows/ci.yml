@@ -55,7 +55,7 @@ jobs:
       image: ${{ steps.scope.outputs.image }}
       compose: ${{ steps.scope.outputs.compose }}
     steps:
-      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -112,7 +112,7 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.changes.outputs.full == 'true' && '[1, 2, 3, 4]' || needs.changes.outputs.pytest_shards) }}
     steps:
-      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -121,7 +121,7 @@ jobs:
           # shipper against this tree's server.
           fetch-depth: 0
           persist-credentials: false
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       # The publish extra: the static bundles' allow-list tests need it. The
       # mcp extra: FastMCP, which tests/mcp drives in memory and over HTTP. The
       # browser group: tests/test_browser.py drives the static sites in
@@ -197,13 +197,13 @@ jobs:
       # (tests/conftest.py): a gate that skips proves nothing.
       WOW_BROWSER_GATE: "1"
     steps:
-      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --frozen --extra publish --extra mcp --extra analysis --extra analysis-openai --group browser
       - name: Playwright version
         id: pw
@@ -301,13 +301,13 @@ jobs:
           test "${{ needs.logsql.result }}" = success ||
           { test "${{ needs.logsql.result }}" = skipped && test "${{ needs.changes.outputs.logsql }}" = false &&
           echo "nothing in this change reaches the LogsQL engine"; }
-      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --frozen --extra publish --extra mcp --extra analysis --extra analysis-openai
       - run: uv run ruff check .
       # The committed fixtures (the played events, the addon saves) are
@@ -328,7 +328,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -344,7 +344,7 @@ jobs:
           docker run -d --name vl -p 127.0.0.1:9428:9428 "$image" -retentionPeriod=100y "${flags[@]}"
           for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:9428/health >/dev/null 2>&1 && break; sleep 1; done
           curl -fsS http://127.0.0.1:9428/health || { docker logs vl; exit 1; }
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       # The mcp extra: tests/test_ingest_fresh.py asks the MCP's tools too.
       - run: uv sync --frozen --extra mcp
       # WOW_TEST_VL_REQUIRED: an unreachable VictoriaLogs fails here, never skips.
@@ -365,7 +365,7 @@ jobs:
       GITLEAKS_VERSION: 8.30.1
       GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
     steps:
-      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -391,7 +391,7 @@ jobs:
           gitleaks git --no-banner --redact --config .gitleaks.toml .
       - name: Workflows
         run: actionlint -color
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: uv.lock matches pyproject.toml
         run: uv lock --check
       - name: Known vulnerabilities in the locked dependencies
@@ -413,7 +413,7 @@ jobs:
           # The release tags: the 0.6.1 shipper's update to this tree runs here too.
           fetch-depth: 0
           persist-credentials: false
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --frozen --extra publish --extra mcp --extra analysis --extra analysis-openai
       - run: uv run pytest -v -rs -m ci_only tests/test_windows_e2e.py
         env:
@@ -437,7 +437,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
