@@ -206,14 +206,33 @@ def build_report(app, label: str, before: dict | None, why: dict | None = None,
     return hashes
 
 
-def answers_case(histories: int, kinds: list[str], profile: tuple[str, ...] = ()) -> None:
+def account_fixture(i: int) -> tuple[list[dict], str, datetime]:
+    """Load-test account i (tools/loadtest/accounts.py): its main and one alt
+    of the demo roster, renamed, as #825's typical accounts are. Returns the
+    rows, the main's name and "now", an hour after the newest row."""
+    from tools.loadtest import accounts
+
+    rows = [json.loads(line) for line in accounts.account_lines(i, alts=1)]
+    _, chars = accounts.roster(None)
+    main = accounts.names(i, chars)[chars[(i - 1) % len(chars)]]
+    return rows, main, max(parse_t(r["_time"]) for r in rows) + timedelta(hours=1)
+
+
+def answers_case(histories: int, kinds: list[str], profile: tuple[str, ...] = (),
+                 account: int | None = None) -> None:
     from wowstats.analysis import copies
 
-    rows = degraded.rows_for("full")
-    now = degraded.now()
+    if account is None:
+        rows, char, now = degraded.rows_for("full"), degraded.CHAR, degraded.now()
+    else:
+        rows, char, now = account_fixture(account)
+    print(json.dumps({"fixture": f"account {account}" if account else "demo", "char": char,
+                      "events": len(rows) + (histories - 1) * sum(
+                          1 for r in rows if r.get("source_id") and r.get("feed") in ("wow-fight", "wow-recorder"))}),
+          flush=True)
     last = {}
     for r in rows:
-        if r.get("char") == degraded.CHAR:
+        if r.get("char") == char:
             last[(r["feed"], r.get("kind"))] = r
     with (tempfile.TemporaryDirectory() as tmp, time_machine.travel(now, tick=False),
           patch.dict(os.environ, ANALYSIS_STATE_DIR=f"{tmp}/state", WOW_STATE_DIR=f"{tmp}/state")):
@@ -222,7 +241,7 @@ def answers_case(histories: int, kinds: list[str], profile: tuple[str, ...] = ()
         seed(store, rows, histories)
         oldest = min(parse_t(r["_time"]) for r in rows) - timedelta(days=(histories - 1) * 90)
         del rows
-        app = mcp_app(tmp, loc, f"{tmp}/state")
+        app = mcp_app(tmp, loc, f"{tmp}/state", char)
         hashes = build_report(app, "cold", None)
         for i, kind in enumerate(kinds, 1):
             at = fmt_time(now - timedelta(minutes=30 - i))
@@ -234,6 +253,8 @@ def answers_case(histories: int, kinds: list[str], profile: tuple[str, ...] = ()
                 feed, k, when = {"position": ("wow-recorder", "pos", at), "fight": ("wow-fight", None, at),
                                  "gear": ("wow-gear", None, at),
                                  "late": ("wow-recorder", "pos", fmt_time(now - timedelta(days=40)))}[kind]
+                if (feed, k) not in last:
+                    raise SystemExit(f"--kinds {kind}: {char} has no {feed} row to copy")
                 event = dict(last[(feed, k)], source_id=f"perf:{kind}:{i}", _time=when)
                 lines, bad = ingest.parse(json.dumps(event).encode())
                 if bad or store.append(0, lines) != 1:
@@ -242,7 +263,7 @@ def answers_case(histories: int, kinds: list[str], profile: tuple[str, ...] = ()
             hashes = build_report(app, f"{i} {kind}", hashes, why, profile if i == 1 else ())
         # The reference: every answer worked out again from nothing, its own state folder.
         copies.clear()
-        full = mcp_app(tmp, loc, f"{tmp}/full")
+        full = mcp_app(tmp, loc, f"{tmp}/full", char)
         ref = build_report(full, "forced full rebuild", None)
         off = sorted(k for k in set(ref) | set(hashes) if ref.get(k) != hashes.get(k))
         for k in off:
@@ -252,10 +273,10 @@ def answers_case(histories: int, kinds: list[str], profile: tuple[str, ...] = ()
                           "mismatched": off, "sha256": digest(sorted(off))}), flush=True)
 
 
-def mcp_app(tmp: str, loc: str, state: str) -> ui.App:
+def mcp_app(tmp: str, loc: str, state: str, char: str = degraded.CHAR) -> ui.App:
     """The dashboard with the MCP's stored answers (live_perf's App, no listener)."""
     return ui.App({"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "PORT": "0", "EVENTS_STORE": loc,
-                   "DEFAULT_CHAR": degraded.CHAR, "MCP_AUTH": "none", "MCP_PORT": "0", "MODEL3D": "off",
+                   "DEFAULT_CHAR": char, "MCP_AUTH": "none", "MCP_PORT": "0", "MODEL3D": "off",
                    "ANALYSIS_STATE_DIR": state, "HOME": tmp, "VM_URL": "", "WOW_ITEMS": "off"})
 
 
@@ -300,6 +321,9 @@ if __name__ == "__main__":
     parser.add_argument("--profile", default="",
                         help="answers: comma-separated answer key prefixes to profile in the first write's build")
     parser.add_argument("--histories", type=int, help="Recorder histories (uploads defaults to 1, dungeons to 15)")
+    parser.add_argument("--account", type=int,
+                        help="answers: seed load-test account N (its main and one alt of the demo roster, as "
+                             "#825's typical accounts) instead of the demo character; 5 is the median main")
     parser.add_argument("--updates", type=int, default=4, choices=range(5), help="one-event updates after seeding")
     args = parser.parse_args()
     if args.histories is not None and args.histories < 1:
@@ -310,7 +334,7 @@ if __name__ == "__main__":
         uploads(args.histories or 1, args.updates)
     elif args.case == "answers":
         answers_case(args.histories or 1, [k for k in args.kinds.split(",") if k],
-                     tuple(p for p in args.profile.split(",") if p))
+                     tuple(p for p in args.profile.split(",") if p), args.account)
     elif args.case == "dungeons":
         dungeons(args.histories or 15)
     else:
