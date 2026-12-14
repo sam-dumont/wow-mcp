@@ -38,5 +38,5 @@ cp "$out/roster-3d.tar.gz.sha256" site/demo3d-roster.sha256
 for f in tools/fixtures/roster_asset.py tools/manual/env.toml THIRD_PARTY.md docs/development.md; do
   sed -i.bak "s/$previous/$tag/g" "$f" && rm -f "$f.bak"
 done
-uv run python tools/manual/generate.py
+uv run --extra mcp python tools/manual/generate.py
 echo "demo3d-build.sh: released $tag; commit the pin, roster_asset.py and the docs"
