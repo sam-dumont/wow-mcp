@@ -358,10 +358,17 @@ def render(meta: dict, runs: list[dict], samples: list[dict]) -> str:
     for wl, sw in sweep.items():
         top = max(sw["passed"], default=None)
         fail = sw["failed"]
-        note = "" if fail is not None else " (not reached: a lower bound)"
+        note = ("" if fail is not None else " (cut by the run's deadline: a lower bound)" if sw.get("deadline")
+                else " (not reached: a lower bound)")
         lines.append(f"| {wl} | {top if top is not None else 'none'}{note} | {fail if fail is not None else '-'} |")
     if not meta.get("sampler"):
         lines.append("\nNo sampler: no memory or CPU readings, the verdict rests on failed calls only.")
+    if meta.get("wall_s") is not None:
+        lines.append(f"\nWall time {meta['wall_s']:.0f} s of a {meta.get('deadline', 0):.0f} s deadline.")
+    busy = [r for r in runs if r.get("label") != "warmup" and "quiet_wait_s" in r and r["quiet_wait_s"] is None]
+    if busy:
+        lines.append(f"\nStarted before the server was quiet (the wait's {meta.get('quiet_max', 0):.0f} s cap): "
+                     + ", ".join(f"{r['label']} at {_n(r.get('backlog_cores'))} cores" for r in busy) + ".")
     lines += ["", "## Levels", "",
               "| level | active | in flight max/avg | calls | correct/s | failed | p50 | p95 | p99 | max "
               "| cold p95/max | long history p95/max | CPU avg/peak | throttled s | peak working set GiB "

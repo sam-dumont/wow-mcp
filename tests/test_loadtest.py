@@ -285,3 +285,18 @@ def test_open_page_asks_by_the_parameter_each_answer_reads():
     ups = type("Ups", (), {"host": {}, "secret": "s", "ui": "http://ui", "http": Http()})()
     assert drive.open_page(a, ups) == ("ok", "")
     assert len(got) == 1 + len(drive.PAGE) + len(drive.PAGE_CHAR)
+
+
+def test_the_quiet_wait_is_capped_and_reports_the_backlog():
+    """A busy server doesn't hold a level back past --quiet-max: quiet()
+    gives up, and cores() is the backlog the level starts with."""
+    import drive
+
+    s = drive.Sampler("http://127.0.0.1:1")
+    now = time.time()
+    s.samples = [{"t": now - 29 + i, "pid": 7, "cpu_seconds": 1.5 * i} for i in range(30)]
+    t0 = time.monotonic()
+    assert drive.quiet(s, 0.3, timeout=0.05) is None and time.monotonic() - t0 < 1
+    assert abs(drive.cores(s) - 1.5) < 1e-9
+    assert drive.quiet(s, 2.0, timeout=0.05) is not None
+    assert drive.plan_seconds(["sessions"], [10], 1, 1800) == 1800

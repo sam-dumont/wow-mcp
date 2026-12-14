@@ -96,8 +96,10 @@ Set before the staging run (#825) in `report.BUDGETS`, not moved after it:
 | sessions | | | | plan_session p95 20 s; every upload shows in 180 s; CPU under 1.6 cores on average |
 
 Before each level the driver waits until the server has used under
-`--quiet-cpu` cores (0.3) for 30 s: the rebuilds after the seed or the last
-level's uploads are done, so every level starts from the same state. The
+`--quiet-cpu` cores (0.3) for 30 s, at most `--quiet-max` seconds (120): the
+rebuilds after the seed or the last level's uploads are done, so every level
+starts from the same state. A level that starts before that reports the
+backlog it started with (`backlog_cores`). The
 first staging run without this wait failed browse at one account while 64
 accounts' answers were still rebuilding (p95 10.8 s, max 44 s); its second
 repeat, on a quiet server, passed (p95 1.8 s).
@@ -133,23 +135,54 @@ kubectl delete namespace wow-loadtest
 `NODE` pins the server to one node with memory headroom. The server gets
 production's image, resources (2 CPU, 7 GiB, enforced) and tuning env.
 
-From a shell with only `kubectl` (argv only, no stdin, short
-argv, no egress from the caller), four short commands; the pod fetches
-`k8s/launch.sh` at `REF` and does the rest:
+From a shell with only `kubectl`, the launch runs in the namespace as a Job
+(`k8s/launch-job.yaml`), so every test pod has a controller and can be
+rescheduled. The Job fetches `k8s/launch.sh` at `REF` and does the rest,
+with its settings from a ConfigMap:
 
 ```sh
 kubectl create namespace wow-loadtest
 kubectl -n wow-loadtest create serviceaccount launcher
 kubectl -n wow-loadtest create rolebinding launcher --clusterrole=admin --serviceaccount=wow-loadtest:launcher
-kubectl -n wow-loadtest run launch --image=alpine/k8s:1.31.4 --restart=Never \
-    --overrides='{"spec":{"serviceAccountName":"launcher"}}' --env=IMAGE=<image> --env=NODE=<node> --env=REF=main \
-    -- sh -c 'wget -qO- https://raw.githubusercontent.com/sam-dumont/wow-mcp/$REF/tools/loadtest/k8s/launch.sh | sh'
-kubectl -n wow-loadtest logs -f launch     # ends with the driver's report
+kubectl -n wow-loadtest create configmap wow-loadtest-launch --from-literal=IMAGE=<image> \
+    --from-literal=NODE=<node> --from-literal=REF=main
+kubectl create -f https://raw.githubusercontent.com/sam-dumont/wow-mcp/main/tools/loadtest/k8s/launch-job.yaml
+kubectl -n wow-loadtest logs -f job/wow-loadtest-launch     # ends with the driver's report
 ```
 
-Any image with `kubectl`, `sh` and `wget` or `curl` does. `ACCOUNTS` (64),
-`LEVELS` (1,2,4,8,15), `DURATION` (180), `WORKLOADS`, `REPEATS` (2) and
-`LARGE` go in as more `--env`. `up.sh` is the same from a laptop.
+`ACCOUNTS` (64), `LEVELS` (1,2,4,8,15), `DURATION` (180, whole seconds),
+`WORKLOADS`, `REPEATS` (2), `LARGE`, `EXCLUDE`, `END_DAY` and `DEADLINE` go
+in as more `--from-literal`. To run again, delete the Job and the ConfigMap
+first. `up.sh` is the same from a laptop.
+
+### A short run
+
+The capacity question with 30 minutes of load (`sessions`, see "People
+playing" above), with a 30-minute session:
+
+```sh
+kubectl -n wow-loadtest create configmap wow-loadtest-launch --from-literal=IMAGE=<image> \
+    --from-literal=NODE=<node> --from-literal=ACCOUNTS=50 --from-literal=WORKLOADS=sessions \
+    --from-literal=LEVELS=10 --from-literal=REPEATS=1 --from-literal=DURATION=1800
+```
+
+The launcher's log starts with the planned load and the driver's cap; the
+driver's log starts with its plan and the time it will end by:
+
+    load 1800 s; driver capped at 5400 s, its Job at 6000 s; the seed comes first (up to 3 h)
+    plan: 1800 s of load (1 workload(s) x 1 level(s) x 1 x 1800 s); at most 5400 s wall (1.5 h), ending by 15:42 UTC
+
+Two caps keep any run short:
+
+- Before each level the driver waits at most `--quiet-max` (120 s) for the
+  server to go quiet. Past it the level starts anyway, and the report lists
+  the CPU backlog (cores over the last 30 s) it started with.
+- `--deadline` (`DEADLINE`) caps the driver's wall time, logins and settle
+  included, at the requested load (workloads x levels x repeats x
+  `DURATION`) plus an hour. A level that would end past it is skipped, the
+  report still gets written and marks the result a lower bound. The drive
+  Job's `activeDeadlineSeconds` is that cap plus 600 s, for the fetch and
+  the report.
 
 `launch.sh` (and `up.sh`) makes test-only secrets in the namespace, the friends list for the
 accounts, a throwaway VictoriaLogs (`k8s/victorialogs.yaml`), the
