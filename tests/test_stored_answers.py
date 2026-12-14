@@ -15,7 +15,7 @@ import time_machine
 
 from tests.test_prebuilt import CHAR, CountingStore, before_a_rested_step, body_of, page_open, without_clock
 from tests.test_tenancy import FRIEND, OWNER, env, friend_ready, server, vl  # noqa: F401
-from wowstats import prebuilt, tenancy, ui
+from wowstats import answertable, prebuilt, tenancy, ui
 
 
 @pytest.fixture(autouse=True)
@@ -38,7 +38,7 @@ def test_a_restart_serves_the_set_from_disk_without_rebuilding(tmp_path, monkeyp
     assert first.prebuilt.check() == "first build"
     kept = first.prebuilt.path()
     assert kept.is_file() and stat.S_IMODE(os.stat(kept).st_mode) == 0o600
-    assert not [p for p in kept.parent.iterdir() if p.name.startswith(".answers-")]  # no temp file left
+    assert answertable.Table(kept).document()["answers"] == first.prebuilt.answers
     built = run_app(first)
 
     again, store = app_on(tmp_path, monkeypatch)
@@ -93,28 +93,43 @@ def test_each_build_leaves_the_characters_copies_open_the_default_last(tmp_path,
 def test_an_old_release_set_is_never_served(tmp_path, monkeypatch):
     first, _ = app_on(tmp_path, monkeypatch)
     first.prebuilt.check()
-    kept = first.prebuilt.path()
-    doc = json.loads(kept.read_text())
+    kept = answertable.Table(first.prebuilt.path())
+    doc = kept.document()
     doc["version"][0] = "0.0.1"
-    kept.write_text(json.dumps(doc))
+    kept.write_document(doc)
     again, _ = app_on(tmp_path, monkeypatch)
     assert again.prebuilt.get(f"char:{CHAR}") is None
     # Kept on disk and in hand for Shelf.previous (marked refreshing) until this release's first set replaces
     # it: a deploy doesn't refuse the stored tools for the whole first build (the eval of 2026-12-09).
-    assert kept.exists() and f"char:{CHAR}" in again.prebuilt.carried
+    assert kept.document() is not None and f"char:{CHAR}" in again.prebuilt.carried
     assert again.prebuilt.check() == "first build"
-    assert again.prebuilt.carried is None and json.loads(kept.read_text())["version"][0] != "0.0.1"
+    assert again.prebuilt.carried is None and kept.document()["version"][0] != "0.0.1"
+
+
+def test_the_json_file_of_0_16_12_is_moved_into_the_table_once(tmp_path, monkeypatch):
+    """The upgrade keeps serving the set the last release wrote as one JSON
+    file: read back once, moved into the table, the file gone."""
+    first, _ = app_on(tmp_path, monkeypatch)
+    first.prebuilt.check()
+    table = answertable.Table(first.prebuilt.path())
+    doc = table.document()
+    table.forget()
+    legacy = first.prebuilt.path(".json")
+    legacy.write_text(json.dumps(doc))
+    again, _ = app_on(tmp_path, monkeypatch)
+    assert again.prebuilt.get(f"char:{CHAR}") is not None
+    assert not legacy.exists() and table.document()["answers"] == doc["answers"]
 
 
 def test_a_set_past_a_day_is_not_read_back(tmp_path, monkeypatch):
     first, _ = app_on(tmp_path, monkeypatch)
     first.prebuilt.check()
-    kept = first.prebuilt.path()
-    doc = json.loads(kept.read_text())
+    kept = answertable.Table(first.prebuilt.path())
+    doc = kept.document()
     doc["built_at"] -= prebuilt.MAX_AGE_S
-    kept.write_text(json.dumps(doc))
+    kept.write_document(doc)
     again, _ = app_on(tmp_path, monkeypatch)
-    assert again.prebuilt.get(f"char:{CHAR}") is None and not kept.exists()
+    assert again.prebuilt.get(f"char:{CHAR}") is None and kept.document() is None
 
 
 def test_new_data_after_a_restart_serves_the_old_set_until_the_new_one(tmp_path, monkeypatch):
@@ -133,10 +148,10 @@ def test_a_set_built_under_other_settings_is_never_served(tmp_path, monkeypatch)
     works its answers out until its own first build."""
     first, _ = app_on(tmp_path, monkeypatch)
     first.prebuilt.check()
-    kept = first.prebuilt.path()
+    kept = answertable.Table(first.prebuilt.path())
     store = CountingStore()
     again = ui.App({**first.env, "PRICE_DAYS": "7", "WEIGHTS": f"{CHAR}:holy"}, store=store)
-    assert again.prebuilt.get(f"char:{CHAR}") is None and not kept.exists()
+    assert again.prebuilt.get(f"char:{CHAR}") is None and kept.document() is None
 
 
 def test_a_change_before_a_restart_is_built_at_the_first_check(tmp_path, monkeypatch):
@@ -171,9 +186,10 @@ def test_one_account_never_reads_another_s_set(tmp_path, monkeypatch):
     assert second.prebuilt.path() != first.prebuilt.path()
     assert second.prebuilt.get(f"char:{CHAR}") is None
     # Even under its name, another account's file is refused, and goes.
-    second.prebuilt.path().write_bytes(first.prebuilt.path().read_bytes())
+    theirs = answertable.Table(second.prebuilt.path())
+    theirs.write_document(answertable.Table(first.prebuilt.path()).document())
     third, _ = app_on(tmp_path, monkeypatch, other)
-    assert third.prebuilt.get(f"char:{CHAR}") is None and not third.prebuilt.path().exists()
+    assert third.prebuilt.get(f"char:{CHAR}") is None and theirs.document() is None
     # The clock's part and the unknown-name memo are per process and account:
     # an hour on, the second still has no set to move on, and a name the
     # first account's store lacks costs the second its own read.
