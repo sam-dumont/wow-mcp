@@ -107,7 +107,7 @@ later line stopped mid-way; the next run's start says `run left`. The `mcp_call`
 between say which tools it called, how long each took and which ones failed.
 
 `/healthz` counts the same since the process started, without names: `mcp_calls` (per tool,
-per result), `mcp_call_seconds` (per tool: cumulative buckets `le` from 0.1 s to 60 s and
+per result), `mcp_call_seconds` (per tool: cumulative buckets `le` from 0.1 s to 300 s and
 `+Inf`, with `sum` and `count`), `analysis_findings_accepted` and `analysis_findings_refused`.
 
 ## Disk and memory

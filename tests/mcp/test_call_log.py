@@ -47,7 +47,7 @@ def test_a_call_logs_one_line_with_time_and_size_and_no_argument(ctx, capsys):
     h = server.health()
     assert h["mcp_calls"]["levels"]["ok"] == before + 1
     sec = h["mcp_call_seconds"]["levels"]
-    assert list(sec["le"])[-2:] == ["60.0", "+Inf"] and sec["le"]["+Inf"] == sec["count"] >= 1
+    assert list(sec["le"])[-3:] == ["120.0", "300.0", "+Inf"] and sec["le"]["+Inf"] == sec["count"] >= 1
 
 
 def test_a_tool_error_logs_its_class_and_message(ctx, capsys):
