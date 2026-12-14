@@ -186,7 +186,7 @@ jobs:
       KB_REPO: sam-dumont/wow-mcp
       GH_REPO: sam-dumont/wow-mcp
     steps:
-      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -195,7 +195,7 @@ jobs:
           ref: main
           persist-credentials: false
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           # No cache: a build job (upstream code) could have written one.
           enable-cache: false
@@ -263,7 +263,7 @@ jobs:
       KB_REPO: sam-dumont/wow-mcp
       GH_REPO: sam-dumont/wow-mcp
     steps:
-      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -272,7 +272,7 @@ jobs:
           ref: main
           persist-credentials: false
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           # No cache, read or written: upstream code runs in this job.
           enable-cache: false
@@ -301,7 +301,7 @@ jobs:
       # exported. One commit per kind; a refused kind gets its reason in $WHY.
       # Then every daily export of tools/kb/rebuild.py, one more commit when
       # a file came out different. Every watch run, a version moved or not.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # route-reference.yml's: Math.hypot and friends may round differently elsewhere.
           node-version: 24.5.0
@@ -398,7 +398,7 @@ jobs:
       KB_REPO: sam-dumont/wow-mcp
       GH_REPO: sam-dumont/wow-mcp
     steps:
-      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
         with:
           egress-policy: audit
       # The public repository's main as `reconcile` left it (the mirror's copy
@@ -409,7 +409,7 @@ jobs:
           ref: main
           persist-credentials: false
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           # No cache, read or written: the model reads web pages in this job.
           enable-cache: false
@@ -764,7 +764,7 @@ jobs:
       KB_REPO: sam-dumont/wow-mcp
       GH_REPO: sam-dumont/wow-mcp
     steps:
-      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -773,7 +773,7 @@ jobs:
           ref: main
           persist-credentials: false
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       - run: uv sync --frozen
@@ -863,7 +863,7 @@ jobs:
       # The build job of this mode: `build` for watch, `export` for the weekly fold, `run` for the others.
       BUILT: ${{ matrix.mode == 'watch' && needs.build.result || matrix.mode == 'export' && needs.export.result || needs.run.result }}
     steps:
-      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
         with:
           egress-policy: audit
       # Main as it is now, never the build job's tree: every script below is
@@ -874,7 +874,7 @@ jobs:
           ref: main
           persist-credentials: false
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           # No cache: a build job could have written one.
           enable-cache: false
