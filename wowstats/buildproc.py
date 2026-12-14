@@ -194,7 +194,7 @@ def workers(env: dict) -> int:
             raise ValueError(f"WOW_BUILDERS must be a whole number, not {raw!r}") from None
     from wowstats import prebuilt
 
-    return max(1, prebuilt.cpus() - 1)
+    return max(1, prebuilt.cpus())
 
 
 def owner(account: int, of: int) -> int:
