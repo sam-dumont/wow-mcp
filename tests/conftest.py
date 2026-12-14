@@ -109,6 +109,19 @@ def sqlite_answers_every_query(request):
 
 
 @pytest.fixture(autouse=True)
+def whole_builds_unless_marked_lazy(request, monkeypatch):
+    """The full view's set is lazy in a server (prebuilt.Prebuilt.lazy,
+    2026-12-14). The tests written for the whole build's mechanics (stages,
+    swaps, waits, kept sets: the public view's build) build it whole; a test
+    marked `lazy` gets the server's set."""
+    if not request.node.get_closest_marker("lazy"):
+        from wowstats import prebuilt
+
+        monkeypatch.setattr(prebuilt, "LAZY", False)
+    yield
+
+
+@pytest.fixture(autouse=True)
 def no_price_list_from_another_test():
     """The whole-house price lists kept for a minute (wowstats.ahshared.cached):
     a fake store's port comes back in a later test with other rows."""

@@ -42,9 +42,11 @@ def report(label: str, elapsed: float, answer: dict) -> None:
 
 
 def app_for(tmp: str, loc: str) -> ui.App:
-    return ui.App({"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "EVENTS_STORE": loc,
-                   "VM_URL": "", "MODEL3D": "off", "DEFAULT_CHAR": degraded.CHAR, "HOME": tmp,
-                   "ANALYSIS_STATE_DIR": f"{tmp}/state", "WOW_ITEMS": "off"})
+    app = ui.App({"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "EVENTS_STORE": loc,
+                  "VM_URL": "", "MODEL3D": "off", "DEFAULT_CHAR": degraded.CHAR, "HOME": tmp,
+                  "ANALYSIS_STATE_DIR": f"{tmp}/state", "WOW_ITEMS": "off"})
+    app.prebuilt.lazy = False  # the whole set's build is what this measures
+    return app
 
 
 def seed(store, rows: list[dict], histories: int) -> int:
@@ -271,6 +273,7 @@ def answers_case(histories: int, kinds: list[str], profile: tuple[str, ...] = ()
             print(json.dumps({"mismatch": k, "differences": differences(a, b)}, default=str), flush=True)
         print(json.dumps({"call": "parity with the forced full rebuild", "wall_s": 0, "answers": len(ref),
                           "mismatched": off, "sha256": digest(sorted(off))}), flush=True)
+        lazy_parity(tmp, loc, char, full)
         # What a serving process reads when the builds run in their own (prebuilt.Mirror): the set's
         # file, written answer by answer through the uploads above, against the same reference.
         from wowstats import answertable
@@ -282,11 +285,45 @@ def answers_case(histories: int, kinds: list[str], profile: tuple[str, ...] = ()
                           "mismatched": off, "sha256": digest(sorted(off))}), flush=True)
 
 
-def mcp_app(tmp: str, loc: str, state: str, char: str = degraded.CHAR) -> ui.App:
-    """The dashboard with the MCP's stored answers (live_perf's App, no listener)."""
-    return ui.App({"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "PORT": "0", "EVENTS_STORE": loc,
-                   "DEFAULT_CHAR": char, "MCP_AUTH": "none", "MCP_PORT": "0", "MODEL3D": "off",
-                   "ANALYSIS_STATE_DIR": state, "HOME": tmp, "VM_URL": "", "WOW_ITEMS": "off"})
+def mcp_app(tmp: str, loc: str, state: str, char: str = degraded.CHAR, lazy: bool = False) -> ui.App:
+    """The dashboard with the MCP's stored answers (live_perf's App, no listener); `lazy`: the
+    set as the server keeps it (prebuilt.Prebuilt.lazy), else built whole."""
+    app = ui.App({"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "PORT": "0", "EVENTS_STORE": loc,
+                  "DEFAULT_CHAR": char, "MCP_AUTH": "none", "MCP_PORT": "0", "MODEL3D": "off",
+                  "ANALYSIS_STATE_DIR": state, "HOME": tmp, "VM_URL": "", "WOW_ITEMS": "off"})
+    app.prebuilt.lazy = lazy
+    return app
+
+
+def lazy_parity(tmp: str, loc: str, char: str, full) -> None:
+    """Every answer of the forced full rebuild `full`, worked out one by one
+    on request in a lazy set (Prebuilt.work_out, by ui.call_of), compared:
+    the lazy set must say exactly what the whole build says. Each first
+    request's seconds too."""
+    app = mcp_app(tmp, loc, f"{tmp}/lazy", char, lazy=True)
+    start = time.perf_counter()
+    app.prebuilt.check()
+    check_s = time.perf_counter() - start
+    took = []
+    ref = {k: digest(v) for k, v in (full.prebuilt.answers or {}).items()}
+    for k in sorted(ref):
+        call = ui.call_of(k)
+        if call is None or k in (app.prebuilt.answers or {}):
+            continue
+        t0 = time.perf_counter()
+        app.prebuilt.work_out(k, call, None)
+        took.append(time.perf_counter() - t0)
+    got = {k: digest(v) for k, v in (app.prebuilt.answers or {}).items()}
+    off = sorted(k for k in ref if ref.get(k) != got.get(k))
+    for k in off:
+        a, b = (app.prebuilt.answers or {}).get(k), full.prebuilt.answers.get(k)
+        print(json.dumps({"mismatch": k, "differences": differences(a, b)}, default=str), flush=True)
+    took.sort()
+    q = (lambda f: round(took[min(len(took) - 1, int(f * len(took)))], 4)) if took else (lambda f: None)  # noqa: E731
+    print(json.dumps({"call": "parity of the lazy set with the forced full rebuild", "wall_s": round(check_s, 4),
+                      "answers": len(ref), "asked": len(took), "first_request_p50_s": q(0.5),
+                      "first_request_p95_s": q(0.95), "first_request_max_s": round(took[-1], 4) if took else None,
+                      "mismatched": off, "sha256": digest(sorted(off))}), flush=True)
 
 
 def dungeons(histories: int) -> None:

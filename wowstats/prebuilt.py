@@ -98,12 +98,15 @@ MAX_AGE_S = 86400
 # A request that asks for an answer the lazy set doesn't hold (Prebuilt.lazy)
 # waits this long for it, then the page shows its loading state and asks
 # again (Rebuilding, "working"); an MCP call waits for it whole.
+# The full view's set is lazy (Prebuilt.lazy). Off in the tests of the
+# whole build's mechanics (tests/conftest.py: those not marked `lazy`).
+LAZY = True
 LAZY_WAIT_S = 15.0
 # What a request may ask to be worked out (Prebuilt.work_out): the App
 # methods the page and the MCP read their answers through, nothing else.
-LAZY_CALLS = frozenset({"chars", "api_chars", "char", "api_char", "api_journal", "journal", "news", "gear", "standing_advice",
-                        "timeline", "snapshot", "talents", "fights", "overview", "loot", "dungeons", "meta",
-                        "people", "plan", "market", "prices", "facts", "mcp_roster", "mcp_answer"})
+LAZY_CALLS = frozenset({"chars", "api_chars", "char", "api_char", "api_journal", "journal", "news", "gear",
+                        "standing_advice", "timeline", "snapshot", "talents", "fights", "overview", "loot",
+                        "dungeons", "meta", "people", "plan", "market", "prices", "facts", "mcp_roster", "mcp_answer"})
 
 # Wakes the builder early: a plan was made, the next build shouldn't wait.
 WAKE = threading.Event()
@@ -662,7 +665,7 @@ class Prebuilt:
         asked). A test sets it to build a full view's set whole."""
         if self._lazy is not None:
             return self._lazy
-        return getattr(self.app, "view", "") == "full"
+        return LAZY and getattr(self.app, "view", "") == "full"
 
     @lazy.setter
     def lazy(self, on: bool) -> None:
@@ -1572,7 +1575,7 @@ class Prebuilt:
                 gone |= {k for k in keys if kind_of(k) in CHOICE}
             if due.get("market"):
                 gone |= {k for k in keys if k.startswith("market:")}
-            if "Battle.net" in parts:
+            if MARK_PARTS[2] in parts:  # Battle.net's fingerprint
                 vm: dict = {}
                 gone |= {k for k in keys if k not in gone and self._vm_moved(self.deps.get(k), vm)}
         with self._variants_lock:

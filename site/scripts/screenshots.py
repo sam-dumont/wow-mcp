@@ -112,6 +112,7 @@ def full_view(mcp: bool = False):
     # As a server does (prebuilt.start): the placeholder until the set is
     # built in the background, then every answer read from it.
     app.prebuilt.watched = True
+    app.prebuilt.lazy = False  # every answer in before a shot: never the loading box of a first request
     threading.Thread(target=app.prebuilt.check, name="prebuilt", daemon=True).start()  # as prebuilt.start names it
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:

@@ -119,6 +119,7 @@ def test_submitted_plan_stays_visible_while_its_status_rebuilds():
             b.close()
 
 
+@pytest.mark.lazy
 def test_a_lazy_answer_shows_the_loading_box_then_the_page():
     """At phone width. The full view's answers are worked out on their first
     request (prebuilt.Prebuilt.lazy, 2026-12-14): while one takes longer

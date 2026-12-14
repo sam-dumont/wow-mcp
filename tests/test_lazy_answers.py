@@ -18,6 +18,8 @@ from wowstats import answerdeps, eventstore, prebuilt, ui
 from wowstats.logsql import fmt_time
 from wowstats.stores import parse_t
 
+pytestmark = pytest.mark.lazy
+
 
 @pytest.fixture
 def person(tmp_path, monkeypatch):
@@ -217,3 +219,31 @@ def test_an_mcp_read_is_worked_out_once_then_served(person, monkeypatch):
     monkeypatch.setattr(app, "mcp_answer", lambda *a: calls.append(a))
     again = tools.call(ctx, "character_summary", {"char": D.CHAR})
     assert not calls and again.get("level") == first.get("level")
+
+
+def test_the_serving_process_asks_the_builder_and_serves_from_the_file(person, tmp_path, monkeypatch):
+    from wowstats import buildproc, bus
+
+    env, _, _ = person
+    monkeypatch.setattr(prebuilt, "released", lambda: True)
+    run = bus.attach(tmp_path / "run")
+    try:
+        builder = watched(env)
+        builder.prebuilt.check()
+        reader = ui.App(env)
+        reader.prebuilt = prebuilt.Mirror(reader, run)
+        asked = []
+
+        class Builder:
+            def call(self, op, account, method, args, timeout=None):
+                asked.append((op, method, args))
+                return getattr(builder, method)(*args)
+
+        monkeypatch.setattr(buildproc, "builder", lambda account=0: Builder())
+        got = reader.page().loot(D.CHAR)
+        assert got["char"] == D.CHAR
+        assert ("app", "lazy_answer", [f"loot:{D.CHAR}", "loot", [D.CHAR]]) in asked
+        n = len(asked)
+        assert plain(reader.page().loot(D.CHAR)) == plain(got) and len(asked) == n  # read from the file now
+    finally:
+        bus.detach()
