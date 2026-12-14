@@ -260,3 +260,28 @@ def test_a_session_uploads_asks_and_opens_the_page_then_waits_on_freshness():
     slow_plan = [{**run["calls"][0], "tool": "plan_session", "seconds": 25.0, "outcome": "ok"}]
     lv = report.level_stats({**run, "calls": slow_plan, "end": run["start"] + 2}, samples)
     assert report.judge_level(lv, "sessions", 7 * g)["why"] == ["plan_session p95 25.00 s > 20 s"]
+
+
+def test_open_page_asks_by_the_parameter_each_answer_reads():
+    """The sessions run of #825 had every page open fail with a 400: it
+    asked /api/char?char=, and the server reads `name` there (ui.py), as
+    web/app.js sends it. Only the plan panel reads `char`."""
+    import urllib.parse
+
+    import drive
+
+    a, got = _acct(), []
+    a.sub = "loadtest-0001"
+
+    class Http:
+        def get(self, url, headers):
+            got.append(url)
+            u = urllib.parse.urlsplit(url)
+            q = urllib.parse.parse_qs(u.query)
+            want = "char" if u.path == "/api/plan" else "name"
+            ok = u.path in ("/", *drive.PAGE) or q == {want: [a.char]}
+            return type("R", (), {"status_code": 200 if ok else 400})()
+
+    ups = type("Ups", (), {"host": {}, "secret": "s", "ui": "http://ui", "http": Http()})()
+    assert drive.open_page(a, ups) == ("ok", "")
+    assert len(got) == 1 + len(drive.PAGE) + len(drive.PAGE_CHAR)

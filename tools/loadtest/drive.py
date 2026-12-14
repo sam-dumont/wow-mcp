@@ -545,8 +545,9 @@ def run_level(accts: list[Account], workload: str, duration: float, seed: int, l
 # What the private page asks for when it opens (web/app.js): the page, then
 # the first tab's answers for the character it shows.
 PAGE = ("/api/config", "/api/chars")
-PAGE_CHAR = ("/api/char", "/api/overview", "/api/fights", "/api/talents", "/api/timeline", "/api/journal",
-             "/api/news", "/api/plan")
+# The character's tab as web/app.js asks it: every answer by `name`, the plan panel by `char` (ui.py).
+PAGE_CHAR = (("/api/char", "name"), ("/api/overview", "name"), ("/api/fights", "name"), ("/api/talents", "name"),
+             ("/api/timeline", "name"), ("/api/journal", "name"), ("/api/news", "name"), ("/api/plan", "char"))
 PROBE_S = 15.0  # sessions: how often an account with an upload not yet seen asks character_summary
 
 
@@ -554,8 +555,8 @@ def open_page(acct: Account, uploads: Uploads) -> tuple[str, str]:
     """(outcome, detail) of opening the private page as the account's login
     proxy sends it: every request 200, else the first that wasn't."""
     who = {**uploads.host, "X-Forwarded-User": acct.sub, "X-Proxy-Auth": uploads.secret}
-    q = "?" + urllib.parse.urlencode({"char": acct.char}) if acct.char else ""
-    paths = [("/", {"Accept": "text/html"}), *((p, {}) for p in PAGE), *((p + q, {}) for p in PAGE_CHAR)]
+    paths = [("/", {"Accept": "text/html"}), *((p, {}) for p in PAGE),
+             *((p + ("?" + urllib.parse.urlencode({k: acct.char}) if acct.char else ""), {}) for p, k in PAGE_CHAR)]
     for path, extra in paths:
         try:
             r = uploads.http.get(uploads.ui + path, headers={**who, **extra})
