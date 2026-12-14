@@ -108,6 +108,29 @@ def sqlite_answers_every_query(request):
         assert not got, f"the SQLite event store couldn't answer {len(got)} queries: {got[:3]}"
 
 
+@pytest.fixture(scope="session", autouse=True)
+def whole_builds():
+    """The full view's set is lazy in a server (prebuilt.Prebuilt.lazy,
+    2026-12-14). The tests written for the whole build's mechanics (stages,
+    swaps, waits, kept sets: the public view's build) build it whole, a
+    module's shared App too (set for the session, before any module
+    fixture); a test marked `lazy` gets the server's set."""
+    from wowstats import prebuilt
+
+    prebuilt.LAZY = False
+    yield
+    prebuilt.LAZY = True
+
+
+@pytest.fixture(autouse=True)
+def lazy_when_marked(request, monkeypatch):
+    if request.node.get_closest_marker("lazy"):
+        from wowstats import prebuilt
+
+        monkeypatch.setattr(prebuilt, "LAZY", True)
+    yield
+
+
 @pytest.fixture(autouse=True)
 def no_price_list_from_another_test():
     """The whole-house price lists kept for a minute (wowstats.ahshared.cached):

@@ -1,10 +1,10 @@
 """The page while its set is being built (wowstats.prebuilt.Rebuilding, a
 decision of 2026-12-01): one placeholder with the server's line in place
 of the tabs' content, the header and the tabs kept, then the page drawn
-once the set is in, with no reload. Since #736 that is when no set holds
-the answer (the first build); new data keeps the set in hand on the page,
-marked refreshing. The builder is held by the test: the build runs when the
-test says, never on a timer."""
+once the set is in, with no reload. Since 2026-12-14 the full view's
+answers are worked out on their first request: the box says "Loading"
+while one takes longer than the request waits. The builder is held by the
+test: its check runs when the test says, never on a timer."""
 
 import contextlib
 import sys
@@ -119,15 +119,15 @@ def test_submitted_plan_stays_visible_while_its_status_rebuilds():
             b.close()
 
 
-def test_the_first_build_shows_the_box_and_new_data_keeps_the_page():
-    """At phone width (two builds of the demo character: 25 to 50 s, so one width).
-
-    No set holds the answer yet (the first build): the placeholder with the
-    server's line, the header and tabs kept, then the page drawn once the set
-    is in, with no reload. Then an upload (#736): the page keeps drawing from
-    the set in hand, marked refreshing, never the placeholder; its freshness
-    check reads the held set while the build waits and the new set once it
-    lands, still with no reload."""
+@pytest.mark.lazy
+def test_a_lazy_answer_shows_the_loading_box_then_the_page():
+    """At phone width. The full view's answers are worked out on their first
+    request (prebuilt.Prebuilt.lazy, 2026-12-14): while one takes longer
+    than the request waits, the page shows its loading box with the server's
+    line, the header and tabs kept, then draws the answers once they are in,
+    with no reload. Then an upload: the answers it made stale are worked out
+    again on the page's next read, and it never goes blank."""
+    import os
     from urllib.parse import urlsplit
 
     from wowstats import eventstore, prebuilt
@@ -137,46 +137,48 @@ def test_the_first_build_shows_the_box_and_new_data_keeps_the_page():
             b = p.chromium.launch()
         except Exception as e:  # noqa: BLE001 - browsers not installed
             pytest.skip(f"no chromium: {e}")
-        app.prebuilt.watched = True  # as the builder lists it (prebuilt.start), before its first build
-        pg = b.new_page(viewport={"width": 390, "height": 900})
-        pg.clock.install()  # time flows; the freshness check's 3 minutes are skipped below
-        chars = []
-        pg.on("response", lambda r: chars.append(r.status) if urlsplit(r.url).path == "/api/char" else None)
-        pg.goto(url)
-        box = pg.locator("#rebuilding")
-        box.wait_for(timeout=30000)
-        text = box.inner_text()
-        assert prebuilt.REBUILDING_LINES["first"] in text and "Started at" in text, text
-        assert pg.locator(".tabs").is_visible()  # the header and the tabs stay
-        assert not pg.locator("#home").is_visible()
-        pg.evaluate("window.notReloaded = true")
-        assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")  # phone width: no sideways scroll
-        assert app.prebuilt.check() == "first build"
-        pg.locator("#home .progression h1").wait_for(timeout=30000)
-        assert pg.locator("#rebuilding").count() == 0
+        app.prebuilt.watched = True  # as the builder lists it (prebuilt.start)
+        assert app.prebuilt.lazy and app.prebuilt.check() == "first build" and app.prebuilt.answers == {}
+        gate = threading.Event()
+        real = app.views.char
+        app.views.char = lambda name: gate.wait(60) and real(name)  # the character's answer, held by the test
+        waits = prebuilt.LAZY_WAIT_S
+        prebuilt.LAZY_WAIT_S = 1.0
+        try:
+            pg = b.new_page(viewport={"width": 390, "height": 900})
+            pg.clock.install()
+            chars = []
+            pg.on("response", lambda r: chars.append(r.status) if urlsplit(r.url).path == "/api/char" else None)
+            pg.goto(url)
+            box = pg.locator("#rebuilding")
+            box.wait_for(timeout=30000)
+            text = box.inner_text()
+            assert "Loading" in text and "Working this out." in text, text
+            assert pg.locator(".tabs").is_visible()  # the header and the tabs stay
+            pg.evaluate("window.notReloaded = true")
+            assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+            shots = os.environ.get("WOW_SHOTS")
+            if shots:
+                Path(shots).mkdir(parents=True, exist_ok=True)
+                pg.screenshot(path=str(Path(shots) / "lazy-loading.png"))
+            gate.set()
+            pg.locator("#home .progression h1").wait_for(timeout=60000)
+            assert pg.locator("#rebuilding").count() == 0
+            if shots:
+                pg.screenshot(path=str(Path(shots) / "lazy-loaded.png"))
 
-        # An upload: the build waits, the page keeps the set in hand.
-        eventstore.changed(app.store.vl_url, app.store.account_id)
-        assert app.prebuilt.why_not() == "new data"
-        polled = len(chars)
-        pg.clock.fast_forward("03:01")  # the freshness check (NEWS_EVERY_MS)
-        until = time.monotonic() + 30
-        while len(chars) == polled:
-            assert time.monotonic() < until, "no freshness check"
-            pg.wait_for_timeout(200)
-        assert chars[-1] == 200 and pg.locator("#rebuilding").count() == 0
-        assert pg.locator("#home .progression h1").is_visible() and pg.locator(".tabs").is_visible()
-        assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-
-        # The held build lands: the next check reads the new set, the page stays as it is.
-        assert app.prebuilt.check() == "new data"
-        polled = len(chars)
-        pg.clock.fast_forward("03:01")
-        until = time.monotonic() + 30
-        while len(chars) == polled:
-            assert time.monotonic() < until, "no freshness check"
-            pg.wait_for_timeout(200)
-        assert chars[-1] == 200 and pg.locator("#rebuilding").count() == 0
-        assert pg.locator("#home .progression h1").is_visible()
-        assert pg.evaluate("window.notReloaded === true")
-        b.close()
+            # An upload: the check drops what it made stale, the next read works it out again.
+            eventstore.changed(app.store.vl_url, app.store.account_id)
+            assert app.prebuilt.check() == "new data"
+            polled = len(chars)
+            pg.clock.fast_forward("03:01")  # the freshness check (NEWS_EVERY_MS)
+            until = time.monotonic() + 60
+            while len(chars) == polled or chars[-1] != 200:
+                assert time.monotonic() < until, f"no fresh answer: {chars[polled:]}"
+                pg.wait_for_timeout(200)
+            assert pg.locator("#home .progression h1").is_visible() and pg.locator(".tabs").is_visible()
+            assert pg.evaluate("window.notReloaded === true")
+        finally:
+            prebuilt.LAZY_WAIT_S = waits
+            gate.set()
+            b.close()

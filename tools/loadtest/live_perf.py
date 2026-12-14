@@ -148,6 +148,7 @@ def run(histories, rounds, overlap, order="metric-first"):
             app = ui.App({"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "PORT": "0", "EVENTS_STORE": loc,
                           "DEFAULT_CHAR": degraded.CHAR, "MCP_AUTH": "none", "MCP_PORT": "0", "MODEL3D": "off",
                           "ANALYSIS_STATE_DIR": state, "HOME": tmp, "VM_URL": "", "WOW_ITEMS": "off"})
+            app.prebuilt.lazy = False  # the whole set's build is what this measures (run_local runs the lazy one)
             server = stack.enter_context(ui.serve(app))
             threading.Thread(target=server.serve_forever, daemon=True).start()
             stack.callback(server.shutdown)

@@ -19,6 +19,15 @@ keep in step with the code: the reads are caught where they happen.
   query names them ("ev:<store>|<char>[|<feed>[|<kind>]]"); "ev:<store>|*"
   for a read the cache can't scope (the character list). The upload side
   is wowstats.eventstore.touched_after.
+- Battle.net's data in vm-wow (wowstats.stores.Store._instant): each
+  instant query ("vm:<base>|<query>", digest its rows' labels and values,
+  never their evaluation time), and any range read ("vmr:<base>", the
+  talent history's three weeks): asked again only when the data mark's
+  Battle.net fingerprint moves (prebuilt.Prebuilt._vm_moved), so a gear
+  refresh makes stale the answers that read the gear, not the prices.
+- The clock: the next instant a moving window drops a row the answer
+  counted ("until:", wowstats.timebounds.window_edge): the answer alone is
+  out of date then, not the whole set.
 
 Caches that hand one answer's work to another (eventcache.computed and
 replay, the MCP's _cached, the build's own answers) record what they read
@@ -75,8 +84,7 @@ def capturing():
         _REC.reset(tok)
         outer = _REC.get()
         if outer is not None:
-            for k, v in got.items():
-                outer.setdefault(k, v)
+            _merge(outer, got)
 
 
 @contextlib.contextmanager
@@ -101,8 +109,18 @@ def replay(got: dict | None) -> None:
     """Record again what a cached value read (`capturing`)."""
     rec = _REC.get()
     if rec is not None and got:
-        for k, v in got.items():
-            rec.setdefault(k, v)
+        _merge(rec, got)
+
+
+def _merge(into: dict, got: dict) -> None:
+    """`got`'s tokens into `into`: the first digest read wins, the clock's
+    earliest edge."""
+    for k, v in got.items():
+        if k == "until:" and k in into:
+            if float(v) < float(into[k]):
+                into[k] = v
+        else:
+            into.setdefault(k, v)
 
 
 def active() -> bool:
@@ -391,11 +409,47 @@ def current(token: str) -> str:
     return ""
 
 
+# Tokens no state file stands behind: the events' write generations, the
+# account-wide values, vm-wow's reads and the clock, each checked its own way.
+NOT_FILES = ("ev:", "val:", "vm:", "vmr:", "until:")
+
+
 def holds(deps: dict | None) -> bool:
     """Every state-file input `deps` recorded is as it was read: a cached
     value made before a plan, a gear choice or a kept analysis is worked
     out again, not handed to the answer that reads it after (#689)."""
-    return not deps or all(current(t) == d for t, d in deps.items() if not t.startswith(("ev:", "val:")))
+    return not deps or all(current(t) == d for t, d in deps.items() if not t.startswith(NOT_FILES))
+
+
+# ---------------------------------------------------------------- vm-wow and the clock
+
+def vm_digest(rows) -> str:
+    """An instant query's rows as their labels and values: the evaluation
+    time each value carries moves with every read and says nothing."""
+    out = sorted(json.dumps([sorted((r.get("metric") or {}).items()), (r.get("value") or [None, None])[1]],
+                            default=str) for r in rows or () if isinstance(r, dict))
+    return hashlib.sha256("\n".join(out).encode()).hexdigest()[:16]
+
+
+def note_vm(base: str, query: str, rows) -> None:
+    """An instant read of vm-wow (wowstats.stores.Store._instant)."""
+    if _REC.get() is not None and not _QUIET.get() and base:
+        note(f"vm:{base}|{query}", vm_digest(rows))
+
+
+def note_vm_range(base: str) -> None:
+    """A range read of vm-wow: stale whenever Battle.net's data moves."""
+    if _REC.get() is not None and not _QUIET.get() and base:
+        note(f"vmr:{base}", "")
+
+
+def note_until(t: float) -> None:
+    """The answer counts a row that leaves its window at `t` (Unix seconds)."""
+    got = _REC.get()
+    if got is not None and t != float("inf"):
+        key = "until:"
+        if key not in got or float(got[key]) > t:
+            got[key] = repr(float(t))
 
 
 def parse_events(token: str) -> tuple[str, int, tuple[str, ...]]:
