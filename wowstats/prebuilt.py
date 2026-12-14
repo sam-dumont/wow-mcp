@@ -1,5 +1,17 @@
 """The page's answers, built once per new data and served as they are.
 
+Since 2026-12-14 (owner: "the public dashboard is static by design...
+every other answer is computed on its first request after a change, then
+cached until its own data changes"), only the public view's set is built
+whole on every change. The full view's set, the private tabs and the MCP's
+stored reads, is lazy (Prebuilt.lazy): the builder's check drops the
+answers what moved makes stale (each by what it read, wowstats.answerdeps)
+and works nothing out; the first request for one has the builder work it
+out (Prebuilt.work_out, once however many ask) and it is kept until what it
+read moves. A page that waits longer than LAZY_WAIT_S shows its loading
+state and asks again. What follows describes the whole build, which the
+public view and a lazy set's parity check still run.
+
 A plain open of the page asks for a dozen answers (the character, its
 gear, overview, dungeons, loot, people, plan, the market...). Each used to
 be worked out when asked, from the stores, and kept CACHE_TTL seconds, so
@@ -2639,12 +2651,13 @@ CLOCKED = {"dungeons": _panel, "overview": _overview, "gear": _gear, "meta": _me
 
 
 class Shelf:
-    """What a request may do with one App's set: read an answer, never make
-    one (the owner, 2026-12-01: "every time data is sent: we recompute, AND
-    ONLY SERVE STATIC DATA"). It holds the set's read and miss and nothing
-    else: no App, no store, no compute function. A miss is the placeholder
-    while a build is due (Rebuilding), else NotBuilt naming the key
-    (Prebuilt.miss)."""
+    """What a request may do with one App's set: read an answer. A built set
+    is never made here (the owner, 2026-12-01: "every time data is sent: we
+    recompute, AND ONLY SERVE STATIC DATA"): a miss is the placeholder while
+    a build is due (Rebuilding), else NotBuilt naming the key
+    (Prebuilt.miss). A lazy set's answer (2026-12-14) is asked of the builder
+    by the call that makes it (read's `call`, Prebuilt.work_out). It holds no
+    App, no store and no compute function."""
 
     __slots__ = ("__get", "__miss", "__held", "__kept", "__empty", "__work", "__lazy")
 
@@ -2687,14 +2700,15 @@ class Shelf:
         is due or under way): for a reader that needs the set being built."""
         self.__miss(key)
 
-    def read(self, key: str, call: tuple | None = None, wait: float | None = LAZY_WAIT_S) -> dict:
+    def read(self, key: str, call: tuple | None = None, wait: float | None | str = "page") -> dict:
         """The answer, the clock's part applied at this request's time. In a
         lazy set, `call` (the App method that makes it and its arguments,
         LAZY_CALLS) works it out when the set doesn't hold it fresh, waiting
-        `wait` seconds (None: until it is in) before Rebuilding."""
+        `wait` seconds (None: until it is in; "page": LAZY_WAIT_S) before
+        Rebuilding."""
         hit = self.__get(key)
         if hit is None and call is not None and self.__lazy():
-            return on_top(key, self.__work(key, call, wait))
+            return on_top(key, self.__work(key, call, LAZY_WAIT_S if wait == "page" else wait))
         if hit is None:
             kept = self.__kept(key)
             if kept is not None:
