@@ -35,12 +35,14 @@ def test_the_builders_are_the_cpus_less_one(monkeypatch):
         buildproc.workers({"WOW_BUILDERS": "two"})
 
 
-def test_the_run_folder_is_in_the_temp_folder_not_sqlite_tmpdir(tmp_path):
+def test_the_run_folder_is_in_the_temp_folder_not_sqlite_tmpdir(tmp_path, monkeypatch):
     """The image's root is read-only and /data is writable only with a
     volume: the run's folder goes where /tmp is (0.16.14's smoke test)."""
     ro = tmp_path / "data"
     ro.mkdir(mode=0o555)
-    d = buildproc.run_dir({"SQLITE_TMPDIR": str(ro), "TMPDIR": str(tmp_path / "tmp")})
+    (tmp_path / "tmp").mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "tmp"))  # what TMPDIR sets
+    d = buildproc.run_dir({"SQLITE_TMPDIR": str(ro)})
     assert d == tmp_path / "tmp" / "wow-run" / f"run-{os.getpid()}" and d.is_dir()
     assert not any(ro.iterdir())
 
@@ -200,6 +202,12 @@ def test_the_server_serves_while_its_builder_builds():
             time.sleep(0.5)
         log_text = Path(f"{tmp}/server.log").read_text()
         assert health and health.get("answers") == "ready", log_text[-3000:]
+        # The set is served the moment it's in; its log line comes after the
+        # set's size is measured, a moment later on a slow runner.
+        end = time.monotonic() + 30
+        while "first build:" not in log_text and time.monotonic() < end:
+            time.sleep(0.5)
+            log_text = Path(f"{tmp}/server.log").read_text()
         assert health["builders"] == health["builders_running"] == 1
         assert max(took) < 1.0, took
         assert "first build:" in log_text and "builder 0 of 1 running" in log_text

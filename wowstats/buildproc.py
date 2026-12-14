@@ -69,8 +69,8 @@ def log(*a) -> None:
 
 
 def run_dir(env: dict) -> Path:
-    """A fresh folder for this run, in the system's temp folder (TMPDIR in
-    `env`, else /tmp). Its name is the process id's, so two servers sharing
+    """A fresh folder for this run, in the system's temp folder (TMPDIR,
+    else /tmp). Its name is the process id's, so two servers sharing
     one temp folder never share one.
 
     Never under SQLITE_TMPDIR (the image's /data): the image runs on a
@@ -79,8 +79,7 @@ def run_dir(env: dict) -> Path:
     mkdir). Nothing in the folder outlives the run and it is small (the bus'
     rows, a socket and a key per builder), so memory-backed /tmp suits it,
     and a UNIX socket wants a local folder anyway."""
-    base = (env.get("TMPDIR") or "").strip() or tempfile.gettempdir()
-    root = Path(base) / "wow-run"
+    root = Path(tempfile.gettempdir()) / "wow-run"
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     for old in root.glob("run-*"):  # the last runs' folders: nothing in them outlives a run
         with contextlib.suppress(OSError):
