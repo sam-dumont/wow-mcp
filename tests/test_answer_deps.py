@@ -127,6 +127,19 @@ def test_an_upload_makes_stale_only_the_answers_that_read_its_rows(person):
     assert person.prebuilt.check() == "new data" and not stale(person)
 
 
+def test_an_upload_with_the_market_due_keeps_what_it_left_good(person):
+    """The market is due every MARKET_S, the shipper's interval: with it, an
+    upload rebuilt every answer (#825's sessions: 2 of 38 uploads kept any)."""
+    before = dict(person.prebuilt.answers)
+    person.prebuilt.market_at -= prebuilt.MARKET_S
+    upload(person, B)
+    assert person.prebuilt.check() == "new data" and not stale(person)
+    after = person.prebuilt.answers
+    assert after[PREFIX + "static_tool:" + A] is before[PREFIX + "static_tool:" + A]
+    assert after[PREFIX + "events_tool:" + B] is not before[PREFIX + "events_tool:" + B]
+    assert person.prebuilt.check() is None  # the market's pass came with it
+
+
 def test_every_answer_whose_output_moved_declared_the_input(person):
     """The completeness check: write each input, work every answer out again,
     and every answer that came out different must be one its recorded

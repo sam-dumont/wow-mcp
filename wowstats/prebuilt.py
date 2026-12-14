@@ -1461,11 +1461,15 @@ class Prebuilt:
         or events this process took, whose characters, feeds and kinds it
         knows): then the build works out the others alone (#652, #689: a
         plan is the answers that read that character's plans, not 3 minutes
-        of everyone's). Anything else due with it (the day, Battle.net, item
-        facts, a window's edge, the market, a write from elsewhere) builds it
-        all."""
+        of everyone's). The market due with it works its own answers out
+        again, as its pass does (the kept ones leave them out): it is due
+        every MARKET_S, the shipper's interval, so it came with nearly every
+        upload and made each one a whole rebuild (#825's sessions, 2 of 38
+        uploads kept anything). Anything else due with it (the day,
+        Battle.net, item facts, a window's edge, a write from elsewhere)
+        builds it all."""
         if why not in ("changed", "new data") or self.dirty or hide != self.hide or self.answers is None \
-                or self.error or any(due.get(r) for r in ("daily rebuild", "window", "market")):
+                or self.error or any(due.get(r) for r in ("daily rebuild", "window")):
             return False
         if why == "changed":
             return True
@@ -1514,7 +1518,8 @@ class Prebuilt:
                 kept = []
                 if carry:
                     self.confirm_values(self.deps)
-                    kept = [k for k in self.answers if k in self.deps and self._stale(self.stamp, k, stamp) is None]
+                    kept = [k for k in self.answers if k in self.deps and not (due.get("market") and k.startswith(
+                        "market:")) and self._stale(self.stamp, k, stamp) is None]
                     b.answers.update({k: self.answers[k] for k in kept})  # dict.update: not written again
                     b.deps.update({k: self.deps[k] for k in kept})
                 self.build = b  # one assignment: a new record
