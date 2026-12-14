@@ -297,6 +297,11 @@ def one_row(st: Store):
 # (wowstats.analysis.copies).
 
 
+# The rows one read of Metrics.every takes before it goes on from the last
+# key: semantic.rows' bound for the app's own readers.
+EVERY_ROWS = 100_000
+
+
 class Metrics:
     """One character's semantic layer over a DuckDB copy of its prep: the
     character's shared copy (`copy`), or a (layer, ro) pair of a test's own."""
@@ -304,12 +309,13 @@ class Metrics:
     def __init__(self, layer, ro, copy=None):
         self.layer, self.ro, self.copy = layer, ro, copy
 
-    def _run(self, q: dict) -> dict:
+    def _run(self, q: dict, max_rows: int | None = None) -> dict:
         from wowstats.analysis import semantic
 
+        rows = () if max_rows is None else (max_rows,)
         if self.copy is not None:
-            return self.copy.run(q)
-        return semantic.run(self.layer, self.ro, q)
+            return self.copy.run(q, *rows)
+        return semantic.run(self.layer, self.ro, q, *rows)
 
     def ask(self, **q) -> list[dict]:
         """One query_metric question's rows as dicts. Never cut unless it
@@ -324,15 +330,16 @@ class Metrics:
 
     def every(self, key: str, **q) -> list[dict]:
         """Every row of a question grouped by the numeric dimension `key`, in
-        its order, page by page (a long history has more sessions than one
-        answer holds)."""
-        from wowstats.analysis import semantic
-
+        its order. One read: a reader of the app's own lifts query_metric's
+        page limit (semantic.run's max_rows). It read MAX_LIMIT rows a page,
+        and each page ran the whole grouped query again: 70 pages of the
+        same 35,000 fights, twice, on the 703,150-event history, 7 of a
+        rebuild's 52 s (#825). Past EVERY_ROWS it goes on from the last key."""
         out: list[dict] = []
         where = list(q.pop("where", None) or [])
         while True:
             after = [{"dimension": key, "op": ">", "value": out[-1][key]}] if out else []
-            got = self._run({**q, "where": where + after, "order_by": [key], "limit": semantic.MAX_LIMIT})
+            got = self._run({**q, "where": where + after, "order_by": [key], "limit": EVERY_ROWS}, EVERY_ROWS)
             out += [dict(zip(got["columns"], r, strict=True)) for r in got["rows"]]
             if not got["more"]:
                 return out
