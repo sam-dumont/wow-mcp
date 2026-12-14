@@ -152,3 +152,44 @@ def test_a_catalog_holder_is_one_entry(monkeypatch):
     monkeypatch.setattr(itemcard, "_shared", held)
     got = memreport._holders()["itemcard._shared"]
     assert got["entries"] == 1 and got["bytes"] > 0.9 * exact(held.rows)
+
+
+def test_every_cache_the_line_reports_is_read_without_error(monkeypatch):
+    """Each holder the caches block names exists, and an open analysis copy
+    is sized: on 0.16.11 a copy's sizing read an attribute #819 had removed,
+    and every report said `"error":"AttributeError"` in place of its caches
+    (#825)."""
+    import importlib
+
+    from wowstats.analysis import copies, drive  # noqa: F401 - the workspaces part reads it when loaded
+
+    for mod, attr in memreport.HOLDERS:
+        assert hasattr(importlib.import_module(mod), attr), f"{mod}.{attr}"
+    cp = copies.build([{"_time": "2026-11-01T10:00:00Z", "feed": "wow-level", "char": "A-B", "level": 2}], "A-B")
+    try:
+        cp.kept("k", lambda: {"rows": list(range(1_000))})
+        monkeypatch.setattr(copies, "live", lambda: [cp])
+        caches = memreport.build()["caches"]
+    finally:
+        cp.close()
+
+    def errors(o, path=""):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                yield from (["/".join([path, k])] if k == "error" else errors(v, f"{path}/{k}"))
+        elif isinstance(o, list):
+            for i, v in enumerate(o):
+                yield from errors(v, f"{path}/{i}")
+
+    assert list(errors(caches)) == []
+    assert caches["copies"]["open"] == 1 and caches["copies"]["bytes"] > 0
+    assert "workspaces" in caches
+    loaded = {f"{m.removeprefix('wowstats.')}.{a}" for m, a in memreport.HOLDERS
+              if getattr(sys.modules[m], a) is not None}
+    assert loaded <= set(caches)
+
+
+def test_a_failing_spread_part_keeps_its_name(monkeypatch):
+    monkeypatch.setattr(memreport, "_holders", lambda: 1 / 0)
+    caches = memreport.build()["caches"]
+    assert caches["holders"] == {"error": "ZeroDivisionError"} and "error" not in caches

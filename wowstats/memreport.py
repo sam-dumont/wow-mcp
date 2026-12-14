@@ -244,7 +244,7 @@ def _analysis() -> dict:
         from wowstats.analysis import copies
 
         live = copies.live()
-        out["copies"] = {"open": len(live), "bytes": sum(deep_size(cp._kept) + deep_size(cp._own) for cp in live),
+        out["copies"] = {"open": len(live), "bytes": sum(deep_size(cp.held()) for cp in live),
                          "duckdb": sum(cp.memory() for cp in live)}
     if "wowstats.analysis.drive" in sys.modules:
         from wowstats.analysis import drive
@@ -273,14 +273,21 @@ def _part(fn, *a):
         return {"error": type(e).__name__}
 
 
+def _spread(name: str, fn) -> dict:
+    """A part whose keys join the caches block: a failure keeps its own name
+    (a bare "error" there said nothing of which part, #825)."""
+    got = _part(fn)
+    return {name: got} if "error" in got else got
+
+
 def build(apps=()) -> dict:
     """The report: numbers and counts only."""
     from wowstats.analysis import budget
 
     t0 = time.monotonic()
     out = {"process": _part(process), "container": _part(budget.container), "allocator": _part(allocator),
-           "caches": {"events": _part(_events), "answers": _part(_answers, list(apps)), **_part(_analysis),
-                      **_part(_holders)}}
+           "caches": {"events": _part(_events), "answers": _part(_answers, list(apps)),
+                      **_spread("analysis", _analysis), **_spread("holders", _holders)}}
     out["seconds"] = round(time.monotonic() - t0, 3)
     return out
 
