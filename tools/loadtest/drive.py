@@ -700,21 +700,36 @@ def _s(x: float | None) -> str:
     return "never (timeout)" if x is None else f"{x:.0f} s"
 
 
-def quiet(sampler: Sampler, below: float, hold: float = 30, timeout: float = 1800) -> float | None:
+def cores(sampler: Sampler, hold: float = 30) -> float | None:
+    """The server's CPU, in cores, over the last `hold` seconds; None
+    without two readings of the same process."""
+    now = time.time()
+    xs = [x for x in sampler.samples if x.get("t", 0) >= now - hold and "cpu_seconds" in x]
+    if len(xs) >= hold / 2 and xs[0].get("pid") == xs[-1].get("pid") and xs[-1]["t"] > xs[0]["t"]:
+        return (xs[-1]["cpu_seconds"] - xs[0]["cpu_seconds"]) / (xs[-1]["t"] - xs[0]["t"])
+    return None
+
+
+def quiet(sampler: Sampler, below: float, hold: float = 30, timeout: float = 120) -> float | None:
     """Seconds until the server's CPU stayed under `below` cores for `hold`
     seconds (rebuilds after a seed or an upload done: every level starts
-    from the same state); None past `timeout` or without CPU readings."""
+    from the same state); None past `timeout` or without CPU readings. The
+    cap is short on purpose: past it the level starts anyway and records the
+    backlog it started with (cores()), instead of waiting a long rebuild out."""
     t0 = time.monotonic()
     while time.monotonic() - t0 < timeout:
-        now = time.time()
-        xs = [x for x in sampler.samples if x.get("t", 0) >= now - hold and "cpu_seconds" in x]
-        if len(xs) >= hold / 2 and xs[0].get("pid") == xs[-1].get("pid") and xs[-1]["t"] > xs[0]["t"]:
-            if (xs[-1]["cpu_seconds"] - xs[0]["cpu_seconds"]) / (xs[-1]["t"] - xs[0]["t"]) < below:
-                return time.monotonic() - t0
-        elif not sampler.url:
+        c = cores(sampler, hold)
+        if c is not None and c < below:
+            return time.monotonic() - t0
+        if c is None and not sampler.url:
             return None
-        time.sleep(5)
+        time.sleep(min(5.0, max(0.0, timeout - (time.monotonic() - t0))))
     return None
+
+
+def plan_seconds(workloads: list[str], levels: list[int], repeats: int, duration: float) -> float:
+    """The requested load: every level of every workload, each repeat."""
+    return len(workloads) * len(levels) * repeats * duration
 
 
 def drain(accts: list[Account], timeout: float = 600, every: float = 5) -> float | None:
@@ -773,6 +788,12 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--end-day", help="the seed's --end-day (the held lines must be the same)")
     ap.add_argument("--quiet-cpu", type=float, default=0.3,
                     help="before each level, wait until the server used under this many cores for 30 s (0: off)")
+    ap.add_argument("--quiet-max", type=float, default=120,
+                    help="seconds that wait may take; past it the level starts and reports the backlog (cores)")
+    ap.add_argument("--deadline", type=float,
+                    help="seconds the whole run may take, logins and settle included (default: the requested "
+                         "load, workloads x levels x repeats x duration, plus 3,600); levels that would end "
+                         "past it are skipped and the report is written")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--print-report", action="store_true", help="also print report.md at the end")
     ap.add_argument("--out", required=True)
@@ -792,6 +813,12 @@ def main(argv: list[str]) -> int:
     out.mkdir(parents=True, exist_ok=True)
 
     t = time.monotonic()
+    load = plan_seconds(workloads, levels, a.repeats, a.duration)
+    deadline = a.deadline if a.deadline is not None else load + 3600
+    stop_at = t + deadline
+    print(f"plan: {load:.0f} s of load ({len(workloads)} workload(s) x {len(levels)} level(s) x {a.repeats} "
+          f"x {a.duration:.0f} s); at most {deadline:.0f} s wall ({deadline / 3600:.1f} h), ending by "
+          f"{time.strftime('%H:%M UTC', time.gmtime(time.time() + deadline))}", flush=True)
     accts = [Account(i, a.mcp_url, a.issuer, maps, a.timeout) for i in range(1, a.accounts + 1)]
     for acc in accts:
         acc.login()
@@ -802,7 +829,8 @@ def main(argv: list[str]) -> int:
     sampler.start()
     runs: list[dict] = []
     if not a.no_warmup:
-        settle(accts, min(4, len(accts)), a.settle_timeout, a.settle_pause, sampler, runs)
+        settle(accts, min(4, len(accts)), min(a.settle_timeout, max(0.0, stop_at - time.monotonic())),
+               a.settle_pause, sampler, runs)
         time.sleep(a.cooldown)
     uploads = Uploads(a, maps) if {"uploads", "sessions"} & set(workloads) else None
     limit = int(a.limit_gib * 2**30)
@@ -816,8 +844,10 @@ def main(argv: list[str]) -> int:
     for wl in workloads:
         sweep[wl] = {"passed": [], "failed": None, "stopped": False}
         for n in levels:
-            ok_all = True
+            ok_all, ran = True, 0
             for rep in range(1, a.repeats + 1):
+                if time.monotonic() + a.duration > stop_at:
+                    break  # this run would end past --deadline
                 if wl == "analytics":
                     group = [pool[0]]
                     while len(group) < n and (x := next(fresh, None)) is not None:
@@ -827,9 +857,13 @@ def main(argv: list[str]) -> int:
                 else:
                     group = pool[:n]
                 label = f"{wl}:{n}" + (f"#{rep}" if a.repeats > 1 else "")
-                waited = quiet(sampler, a.quiet_cpu) if a.quiet_cpu and a.sampler else None
+                cap = min(a.quiet_max, max(0.0, stop_at - a.duration - time.monotonic()))
+                waited = quiet(sampler, a.quiet_cpu, timeout=cap) if a.quiet_cpu and a.sampler else None
+                backlog = cores(sampler) if a.sampler else None
                 if a.quiet_cpu and a.sampler:
-                    print(f"{label}: server quiet after {_s(waited)}", flush=True)
+                    print(f"{label}: " + (f"server quiet after {_s(waited)}" if waited is not None else
+                                          f"not quiet after {cap:.0f} s, starting with a backlog of "
+                                          f"{'n/a' if backlog is None else f'{backlog:.2f}'} cores"), flush=True)
                 if wl == "sessions":
                     r = run_sessions(group, a.duration, a.seed + 100 * n + rep, label, uploads,
                                      a.session_upload_s, a.session_call_s)
@@ -837,23 +871,27 @@ def main(argv: list[str]) -> int:
                     r = run_level(group, wl, a.duration, a.seed + 100 * n + rep, label, a.think,
                                   uploads=uploads if wl == "uploads" else None, upload_every=a.upload_every)
                 r["large"] = [int(x) for x in a.large.split(",") if x]
-                r["quiet_wait_s"] = waited
+                r["backlog_cores"] = backlog
+                if a.quiet_cpu and a.sampler:
+                    r["quiet_wait_s"] = waited  # None: the cap ran out, backlog_cores says how busy
                 if wl in ("uploads", "sessions"):
-                    r["drain_s"] = drain(group)
+                    r["drain_s"] = drain(group, timeout=min(600.0, max(0.0, stop_at - time.monotonic())))
                     r["uploads"] = [u for u in uploads.log if u["level"] == label]
                 runs.append(r)
                 lv = report.level_stats(r, sampler.samples)
                 verdict = report.judge_level(lv, wl, report.limit_of(sampler.samples, limit))
                 print(report.level_line(r, sampler.samples) + f" -> {'pass' if verdict['pass'] else 'FAIL'} "
                       + "; ".join(verdict["why"]), flush=True)
-                ok_all = ok_all and verdict["pass"]
+                ok_all, ran = ok_all and verdict["pass"], ran + 1
                 time.sleep(a.cooldown)
-            if ok_all:
-                sweep[wl]["passed"].append(n)
-            else:
+            if not ok_all:
                 # Stop raising this workload's load: the first level that failed is its ceiling.
                 sweep[wl]["failed"], sweep[wl]["stopped"] = n, True
                 break
+            if ran < a.repeats:  # --deadline cut this level short: no verdict for it
+                sweep[wl]["stopped"] = sweep[wl]["deadline"] = True
+                break
+            sweep[wl]["passed"].append(n)
     sampler.stop_.set()
     sampler.join(timeout=5)
     meta = {"accounts": len(accts), "levels": levels, "duration": a.duration, "workloads": workloads,
@@ -863,7 +901,8 @@ def main(argv: list[str]) -> int:
             "large": [int(x) for x in a.large.split(",") if x], "excluded": sorted(out_),
             "upload_every": a.upload_every, "session_upload_s": a.session_upload_s,
             "session_call_s": a.session_call_s,
-            "relogins": sum(x.relogins for x in accts), "sweep": sweep}
+            "relogins": sum(x.relogins for x in accts), "sweep": sweep, "deadline": deadline,
+            "quiet_max": a.quiet_max, "wall_s": time.monotonic() - t}
     (out / "results.json").write_text(json.dumps({"meta": meta, "runs": runs, "samples": sampler.samples}))
     (out / "report.md").write_text(report.render(meta, runs, sampler.samples))
     print(f"wrote {out / 'results.json'} and {out / 'report.md'}", flush=True)

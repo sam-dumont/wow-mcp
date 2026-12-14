@@ -1,6 +1,8 @@
 # The driver, run by up.sh once the seeder has completed (tools/loadtest/drive.py).
 # It runs the repo's tools/loadtest at __REF__ on the server's image, fetched by
 # the `fetch` init container. Its log ends with report.md.
+# __DEADLINE__ (launch.sh): the requested load plus an hour; the driver skips
+# the levels that would end past it and still writes its report.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -8,6 +10,9 @@ metadata:
   namespace: wow-loadtest
 spec:
   backoffLimit: 0
+  # The driver's own --deadline plus 600 s for the fetch, the logins and the
+  # report (launch.sh computes both): a stuck run ends here at the latest.
+  activeDeadlineSeconds: __JOB_DEADLINE__
   template:
     spec:
       restartPolicy: Never
@@ -49,7 +54,7 @@ spec:
             readOnlyRootFilesystem: true
             capabilities: {drop: [ALL]}
           resources:
-            requests: {cpu: 10m}
+            requests: {cpu: 10m, memory: 256Mi}  # the repo's tarball is read into memory
             limits: {memory: 512Mi}
       containers:
         - name: drive
@@ -63,7 +68,7 @@ spec:
                     "--workloads", "__WORKLOADS__", "--repeats", "__REPEATS__", "--large", "__LARGE__", "--exclude", "__EXCLUDE__",
                     "--ui", "http://wow-loadtest-ui:8080", "--ui-host", "127.0.0.1:8080",
                     "--proxy-secret-file", "/run/loadtest/proxy", "--hold", "1200", "--alts", "0",
-                    "--end-day", "__END_DAY__", "--limit-gib", "7", "--out", "/tmp/out", "--print-report"]
+                    "--end-day", "__END_DAY__", "--deadline", "__DEADLINE__", "--limit-gib", "7", "--out", "/tmp/out", "--print-report"]
           volumeMounts:
             - {name: work, mountPath: /work}
             - {name: tmp, mountPath: /tmp}

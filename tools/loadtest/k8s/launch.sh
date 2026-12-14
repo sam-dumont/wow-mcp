@@ -11,6 +11,8 @@
 # REF      the repo ref whose tools/loadtest the pods run (default: main)
 # NODE     the node (kubernetes.io/hostname) for the server: one with memory headroom (required)
 # ACCOUNTS (64), LEVELS (1,2,4,8,15 accounts active), DURATION (180 s per level)
+# DEADLINE the driver's wall time cap (default: the requested load, workloads x
+#          levels x repeats x DURATION, plus 3,600 s); its Job gets 600 s more
 # WORKLOADS (browse,analytics,uploads), REPEATS (2), LARGE (1: the 703,150-event account)
 # EXCLUDE  accounts kept out of the levels (LARGE's: a typical-only sweep)
 # END_DAY  the histories' last day (default yesterday, UTC; seed and driver share it)
@@ -29,7 +31,12 @@ REPEATS=${REPEATS:-2}
 LARGE=${LARGE:-1}
 EXCLUDE=${EXCLUDE:-}
 END_DAY=${END_DAY:-$(date -u -d "@$(($(date +%s) - 86400))" +%Y-%m-%d)}
+count() { echo "$1" | tr ',' '\n' | grep -c .; }
+LOAD=$(( $(count "$WORKLOADS") * $(count "$LEVELS") * REPEATS * DURATION ))
+DEADLINE=${DEADLINE:-$((LOAD + 3600))}
+JOB_DEADLINE=$((DEADLINE + 600))
 NS=wow-loadtest
+echo "load ${LOAD} s; driver capped at ${DEADLINE} s, its Job at ${JOB_DEADLINE} s; the seed comes first (up to 3 h)"
 BASE=https://raw.githubusercontent.com/sam-dumont/wow-mcp/$REF/tools/loadtest/k8s
 
 fetch() {
@@ -46,7 +53,8 @@ render() {
   fetch "$1" | sed -e "s|__IMAGE__|${IMAGE}|g" -e "s|__REF__|${REF}|g" -e "s|__ACCOUNTS__|${ACCOUNTS}|g" \
     -e "s|__LEVELS__|${LEVELS}|g" -e "s|__DURATION__|${DURATION}|g" \
     -e "s|__NODE__|${NODE}|g" -e "s|__WORKLOADS__|${WORKLOADS}|g" -e "s|__REPEATS__|${REPEATS}|g" \
-    -e "s|__LARGE__|${LARGE}|g" -e "s|__EXCLUDE__|${EXCLUDE}|g" -e "s|__END_DAY__|${END_DAY}|g"
+    -e "s|__LARGE__|${LARGE}|g" -e "s|__EXCLUDE__|${EXCLUDE}|g" -e "s|__END_DAY__|${END_DAY}|g" \
+    -e "s|__JOB_DEADLINE__|${JOB_DEADLINE}|g" -e "s|__DEADLINE__|${DEADLINE}|g"
 }
 
 hex32() { head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
@@ -84,5 +92,5 @@ kubectl -n "$NS" wait --for=condition=complete job/wow-loadtest-seed --timeout=3
 kubectl -n "$NS" logs job/wow-loadtest-seed --tail=3
 
 render drive-job.yaml | kubectl apply -f -
-kubectl -n "$NS" wait --for=condition=complete job/wow-loadtest-drive --timeout=10h || true
+kubectl -n "$NS" wait --for=condition=complete job/wow-loadtest-drive --timeout=$((JOB_DEADLINE + 60))s || true
 kubectl -n "$NS" logs job/wow-loadtest-drive

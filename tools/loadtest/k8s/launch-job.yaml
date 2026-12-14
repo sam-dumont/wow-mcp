@@ -1,0 +1,43 @@
+# The staging load test's launcher (tools/loadtest/README.md, "Staging"): a
+# Job, so its pod has a controller and can be rescheduled like the test's
+# other pods. It fetches k8s/launch.sh at REF and runs it as the `launcher`
+# serviceaccount (admin in the namespace). Its settings come from the
+# wow-loadtest-launch ConfigMap: IMAGE and NODE (required), REF, ACCOUNTS,
+# LEVELS, DURATION, WORKLOADS, REPEATS, LARGE, EXCLUDE, END_DAY, DEADLINE
+# (launch.sh says what each does). Its log ends with the driver's report.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: wow-loadtest-launch
+  namespace: wow-loadtest
+spec:
+  backoffLimit: 0
+  # The seed (up to 3 h), the server's rollout and the driver (its own
+  # deadline) all run inside this one: 12 h is a backstop, not a budget.
+  activeDeadlineSeconds: 43200
+  ttlSecondsAfterFinished: 86400  # the log stays readable for a day
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: launcher
+      securityContext:
+        runAsUser: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: launch
+          image: alpine/k8s:1.31.4
+          command: ["sh", "-c"]
+          args:
+            - >-
+              wget -qO /tmp/launch.sh "https://raw.githubusercontent.com/sam-dumont/wow-mcp/${REF:-main}/tools/loadtest/k8s/launch.sh"
+              && exec sh /tmp/launch.sh
+          env: [{name: HOME, value: /tmp}]
+          envFrom: [{configMapRef: {name: wow-loadtest-launch}}]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}

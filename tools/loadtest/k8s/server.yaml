@@ -80,7 +80,7 @@ spec:
             readOnlyRootFilesystem: true
             capabilities: {drop: [ALL]}
           resources:
-            requests: {cpu: 10m}
+            requests: {cpu: 10m, memory: 256Mi}  # the repo's tarball is read into memory
             limits: {memory: 512Mi}
         - name: idp
           image: __IMAGE__

@@ -6,7 +6,7 @@
 #
 # IMAGE   production wow-ui-full's image (required)
 # REF     the repo ref whose tools/loadtest the pods run (default: main)
-# NODE (required), ACCOUNTS, LEVELS, DURATION, WORKLOADS, REPEATS, LARGE, END_DAY: launch.sh
+# NODE (required), ACCOUNTS, LEVELS, DURATION, WORKLOADS, REPEATS, LARGE, END_DAY, DEADLINE: launch.sh
 #
 # Secrets are made here, for this namespace only: nothing comes from
 # production. The driver's log ends with report.md.

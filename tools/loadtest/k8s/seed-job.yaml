@@ -9,6 +9,7 @@ metadata:
   namespace: wow-loadtest
 spec:
   backoffLimit: 0
+  activeDeadlineSeconds: 10800  # launch.sh waits 3 h for it
   template:
     spec:
       restartPolicy: Never
@@ -50,7 +51,7 @@ spec:
             readOnlyRootFilesystem: true
             capabilities: {drop: [ALL]}
           resources:
-            requests: {cpu: 10m}
+            requests: {cpu: 10m, memory: 256Mi}  # the repo's tarball is read into memory
             limits: {memory: 512Mi}
       containers:
         - name: seed
