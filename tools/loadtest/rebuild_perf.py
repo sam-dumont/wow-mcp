@@ -1,4 +1,4 @@
-"""Local replay: uv run python -m tools.loadtest.rebuild_perf [uploads|answers|prices|dungeons].
+"""Local replay: uv run python -m tools.loadtest.rebuild_perf [uploads|answers|prices|house_prices|dungeons].
 
 Uploads time Prebuilt.check after seeding the full fixture, then after each
 of four one-position uploads. Prices time the planner starting from an
@@ -11,17 +11,25 @@ kind (a position, a fight, a gear change, a late position, a delete, a
 write whose rows aren't known) and says, per answer, whether the build
 worked it out again or kept it, its own wall and CPU seconds, whether its
 body changed and which of its recorded inputs moved; at the end it checks
-every answer against a forced full rebuild in a fresh App.
+every answer against a forced full rebuild in a fresh App. House prices
+times the MCP's stored `prices` answers (no item: the whole house, one per
+character and one for the account) over a house the size of production's
+(55,000 items, about 385,000 item-days), for several accounts in a row,
+each with its own read of the same scans (one per build); --profile prints
+the run's top functions by cumulative time.
 """
 
 import argparse
+import cProfile
 import hashlib
 import json
 import os
+import pstats
 import tempfile
 import threading
 import time
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import time_machine
@@ -322,17 +330,82 @@ def prices() -> None:
             report(f"price read {i}", time.perf_counter() - start, answer)
 
 
+def house_rows(items: int, sides: tuple[str, ...] = ("Alliance", "Horde")) -> list[dict]:
+    """price_rows' rows (ahshared.PRICE_AGG) of one ruleset's houses: `items`
+    items on the first side, 1 to 13 scan days each (7 on average), a tenth
+    as many on the others."""
+    words = ("Copper", "Linen", "Iron", "Mageweave", "Elixir", "Silk", "Thorium", "Wool", "Potion", "Scroll",
+             "Leather", "Gem", "Ore", "Bar", "Cloth", "Dust", "Essence")
+    now = datetime(2026, 12, 14, 12, tzinfo=UTC)
+    rows = []
+    for n, faction in enumerate(sides):
+        for i in range(1, (items if not n else items // 10) + 1):
+            for day in range(i % 13 + 1):
+                t = now - timedelta(days=day * 2, hours=i % 7)
+                rows.append({"item_key": str(i), "scan_day": t.date().isoformat(), "ruleset": "PvE",
+                             "faction": faction, "lo": str(100 + (i * 37 + day * 11) % 90_000),
+                             "hi": str(200 + (i * 53 + day * 7) % 120_000), "av": str(1 + (i + day) % 40),
+                             "name": f"{words[i % len(words)]} {words[(i // 17) % len(words)]} {i}",
+                             "item_id": str(i), "t": t.isoformat().replace("+00:00", "Z")})
+    return rows
+
+
+def house_prices(accounts: int, chars: int, items: int, profile: bool) -> None:
+    """The MCP's stored `prices` answers of `accounts` accounts in a row,
+    each a fresh read of the same house (a build's price_rows), `chars`
+    characters each plus the account's answer (char "")."""
+    from wowstats.mcp import tools
+
+    raw = house_rows(items)
+    print(f"house: {len({r['item_key'] for r in raw if r['faction'] == 'Alliance'})} items, {len(raw)} item-days",
+          flush=True)
+    read = {}
+    prof = cProfile.Profile() if profile else None
+    answers, total = [], 0.0
+    with (time_machine.travel(datetime(2026, 12, 14, 18, tzinfo=UTC), tick=False),
+          patch.object(ahshared, "price_rows", lambda *a, **k: read["rows"]),
+          patch.object(ahshared, "latest_scan", lambda *a, **k: "2026-12-14T12:00:00Z/1"),
+          patch.object(ahshared, "character_house", lambda own, char: ("PvE", "Alliance")),
+          patch.object(tools, "resolve_char", lambda ctx, args: (args.get("char") or "").strip() or ctx.default_char)):
+        for n in range(accounts):
+            read["rows"] = ahshared.compact(raw)  # each build reads the scans again
+            names = [f"Char{n}x{c}" for c in range(chars)]
+            ctx = tools.Ctx(store=SimpleNamespace(events=SimpleNamespace(vl_url="bench", account_id=n + 1,
+                                                                          stream=f"account:{n + 1}")),
+                            default_char=names[0], env={ahshared.ENV: "sqlite:/bench"})
+            start = time.perf_counter()
+            if prof:
+                prof.enable()
+            for c in ["", *names]:
+                answers.append(tools.t_prices(ctx, {"char": c} if c else {}))
+            if prof:
+                prof.disable()
+            took = time.perf_counter() - start
+            total += took
+            print(json.dumps({"call": f"account {n + 1}: {chars + 1} prices calls", "wall_s": round(took, 3),
+                              "sha256": digest(answers[-chars - 1:])}), flush=True)
+    print(json.dumps({"call": "house prices, every account", "wall_s": round(total, 3), "answers": len(answers),
+                      "peak_rss_mb": peak_rss_mb(), "sha256": digest(answers)}), flush=True)
+    if prof:
+        pstats.Stats(prof).sort_stats("cumulative").print_stats(30)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("case", choices=["uploads", "answers", "prices", "dungeons"], default="uploads", nargs="?")
+    parser.add_argument("case", choices=["uploads", "answers", "prices", "house_prices", "dungeons"],
+                        default="uploads", nargs="?")
     parser.add_argument("--kinds", default="position,fight,gear,late,delete,unknown",
                         help="answers: the writes, in order (position, fight, gear, late, delete, unknown)")
     parser.add_argument("--profile", default="",
-                        help="answers: comma-separated answer key prefixes to profile in the first write's build")
+                        help="answers: comma-separated answer key prefixes to profile in the first write's build; "
+                             "house_prices: any value profiles the run")
     parser.add_argument("--histories", type=int, help="Recorder histories (uploads defaults to 1, dungeons to 15)")
     parser.add_argument("--account", type=int,
                         help="answers: seed load-test account N (its main and one alt of the demo roster, as "
                              "#825's typical accounts) instead of the demo character; 5 is the median main")
+    parser.add_argument("--accounts", type=int, default=3, help="house_prices: accounts built in a row")
+    parser.add_argument("--chars", type=int, default=7, help="house_prices: characters per account")
+    parser.add_argument("--items", type=int, default=55_000, help="house_prices: items in the house")
     parser.add_argument("--updates", type=int, default=4, choices=range(5), help="one-event updates after seeding")
     args = parser.parse_args()
     if args.histories is not None and args.histories < 1:
@@ -344,6 +417,8 @@ if __name__ == "__main__":
     elif args.case == "answers":
         answers_case(args.histories or 1, [k for k in args.kinds.split(",") if k],
                      tuple(p for p in args.profile.split(",") if p), args.account)
+    elif args.case == "house_prices":
+        house_prices(args.accounts, args.chars, args.items, bool(args.profile))
     elif args.case == "dungeons":
         dungeons(args.histories or 15)
     else:
