@@ -148,7 +148,8 @@ def test_phone_shows_the_handins_wing_progress_and_both_mask_bosses(site, pw, de
         assert sum(b for _, b in groups) >= xp > 0  # the rest is above the level cap
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
         pickup = zf.locator(".dgq").filter(has=page.get_by_role("link", name="Tabetha's Task", exact=True))
-        assert "from Jennea Cannon" in pickup.text_content()
+        # Its givers (v0.5.0 adds Bink in Ironforge before Jennea Cannon): Jennea is one, Anastasia never.
+        assert re.search(r"from .*Jennea Cannon", pickup.text_content())
         assert "Anastasia Hartwell" not in pickup.text_content()
         armory = page.locator(".dg").filter(has=page.get_by_role("heading", name="Scarlet Monastery: Armory"))
         assert "kill Herod" in armory.locator(".dgverdict").inner_text()
