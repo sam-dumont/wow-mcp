@@ -89,6 +89,9 @@ def _mats_out(rows: list[dict]) -> list[dict]:
 
 
 VENDOR_KEYS = ("vendor", "npc_id", "zone", "x", "y", "seen", "needs", "other_vendors")
+# A pattern bought on the auction house: the scan day it was seen, whether today's scan still lists it, the units
+# its newest scan listed and the thin-market words (crafting.ah_pattern).
+AH_KEYS = ("seen_day", "days_ago", "on_sale_now", "listed", "thin_market")
 
 
 def _route_out(rt: dict) -> dict:
@@ -114,8 +117,10 @@ def _route_out(rt: dict) -> dict:
                        "pattern_held": e.get("held"), "needs_skill": e.get("skill"), "copper": e.get("copper"),
                        **{k: e[k] for k in VENDOR_KEYS if e.get(k) is not None},
                        **({"for_tool": e["for_tool"]} if e.get("for_tool") else {}),
-                       **({"copper_source": e["copper_source"]} if e.get("copper_source") else {})}
+                       **({"copper_source": e["copper_source"]} if e.get("copper_source") else {}),
+                       **{k: e[k] for k in AH_KEYS + ("pays_off",) if e.get(k) is not None}}
                       for e in rt["learn"]],
+            **({"runner_up": rt["runner_up"]} if rt.get("runner_up") else {}),
             "train": [{"rank": t["rank"], "cap": t["max"], "from_skill": t["from"], "polestar_step": t["step"],
                        "copper": t["copper"], **({"price_note": t["price_note"]} if t.get("price_note") else {}),
                        **({"quest": t["quest"]} if t.get("quest") else {})}
@@ -533,6 +538,11 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
                     "cooldown; a cooldown pick's demand_from says the sales seen. `cooldowns`: when each cooldown "
                     "craft is ready again. route.train with a `quest`: a rank a quest teaches; route.tools: the "
                     "tools the crafts need, in the gold; route.learn names the vendor of a vendor recipe. "
+                    "A pattern with buy_at ah: say its price, its seen_day and thin_market as given (on_sale_now "
+                    "false: the scan is older than today's, it may be gone). A bought recipe's `pays_off`: say its "
+                    "price, break_even_crafts and the formula as given. route.runner_up: patterns the route left "
+                    "out because their price beat what they save; say each with pays_off_below_copper and its "
+                    "formula. "
                     "A mat's `farm`: where it drops, from the knowledge "
                     "base with its label. A trainer rank with `from_kb`: the trainer comes from the knowledge base "
                     "(its label), not the trainer table.")}

@@ -214,3 +214,55 @@ def test_money_picks_sell_what_leaves_the_house_and_the_purse_can_buy():
     assert picks(4, 1, 10**7)[1]["demand_from"] == "from 2 days of scans"  # one pair is enough, and said
     sparse, none, _w = picks(None, 0, 10**7)
     assert none is None and sparse["dropped_sparse"] >= 1
+
+
+SHOULDERS, TURBAN, TURBAN_PATTERN = 18449, 18450, 14505  # same thresholds (275 yellow, 305 grey)
+
+
+def turban_who(pattern_copper: int) -> crafting.Who:
+    """At 275 with Runecloth Shoulders known; Pattern: Wizardweave Turban only in a scan two days old (not on
+    sale now, so not in `listings`), one listed. The turban's reagents cost less than the shoulders'."""
+    prices = {14047: {"price_copper": 500}, 14227: {"price_copper": 9000}, 8170: {"price_copper": 1000},
+              11176: {"price_copper": 2000}, 7910: {"price_copper": 5000},
+              TURBAN_PATTERN: {"price_copper": pattern_copper, "seen_day": "2026-12-12", "days_ago": 2,
+                               "listed": 1, "listed_day": "2026-12-12"}}
+    return crafting.Who(ranks={TAILORING: 275}, caps={TAILORING: 300}, known={TAILORING: {SHOULDERS, 18401}},
+                        side="Alliance", held={"bags": {}, "bank": {}}, auction_faction="Alliance", prices=prices,
+                        money=10**8)
+
+
+def test_a_pattern_seen_in_an_older_scan_is_an_auction_house_source():
+    """The pattern isn't on sale today (no listing), but the character's scans priced it: the recipe's source is
+    the auction house with that price and day, not unknown."""
+    rs = crafting.recipe_state(TAILORING, TURBAN, turban_who(540000), codex=False)
+    ah = next(w for w in rs["where"] if w["kind"] == "ah")
+    assert (ah["copper"], ah["seen_day"], ah["on_sale_now"], ah["listed"]) == (540000, "2026-12-12", False, 1)
+    assert "thin market" in ah["thin_market"]
+    assert rs["selected"]["kind"] == "ah"
+    # Without any price it stays without a source.
+    none = crafting.Who(**{**turban_who(540000).__dict__, "prices": {}})
+    assert not [w for w in crafting.recipe_state(TAILORING, TURBAN, none, codex=False)["where"] if w["kind"] == "ah"]
+
+
+def test_the_route_buys_the_pattern_when_its_price_is_paid_back_in_its_window():
+    rt = crafting.cheapest_route(TAILORING, 275, 300, turban_who(540000))
+    assert [s["name"] for s in rt["steps"]] == ["Wizardweave Turban"]
+    (e,) = rt["learn"]
+    assert (e["kind"], e["copper"], e["seen_day"]) == ("ah", 540000, "2026-12-12")
+    po = e["pays_off"]
+    assert po["price_copper"] == 540000 and po["crafts"] == rt["steps"][0]["crafts"]
+    assert po["saving_before_price_copper"] > 540000
+    assert po["break_even_crafts"] == -(-540000 // po["saving_per_craft_copper"])
+    assert "540000" in po["formula"]
+    assert "runner_up" not in rt
+
+
+def test_a_pattern_that_costs_more_than_it_saves_is_the_runner_up_with_its_payoff_price():
+    cheap = crafting.cheapest_route(TAILORING, 275, 300, turban_who(540000))
+    saving = cheap["learn"][0]["pays_off"]["saving_before_price_copper"]
+    rt = crafting.cheapest_route(TAILORING, 275, 300, turban_who(saving + 10000))
+    assert [s["name"] for s in rt["steps"]] == ["Runecloth Shoulders"] and rt["learn"] == []
+    (ru,) = rt["runner_up"]
+    assert (ru["spell"], ru["kind"], ru["price_copper"]) == (TURBAN, "ah", saving + 10000)
+    assert ru["pays_off_below_copper"] == saving
+    assert ru["pattern_item_id"] == TURBAN_PATTERN and ru["thin_market"]

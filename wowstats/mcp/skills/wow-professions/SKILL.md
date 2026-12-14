@@ -37,7 +37,12 @@ guide and don't write SQL for it.
      first sale). Show every pick; `dropped_sparse` items had no two scans a day apart.
    - `cooldowns`: each cooldown craft and when it is `ready` again (the last craft plus the cooldown).
    - `route.learn`: every recipe to buy or train on the way, with where (`buy_at` vendor or ah, the `vendor`
-     and its `zone`) and its price. `route.train` with a `quest` is a rank a quest teaches (Artisan Cooking):
+     and its `zone`) and its price. A pattern bought on the auction house (`buy_at` ah) carries its
+     `seen_day` and `thin_market` (one listed, or no count): say both; `on_sale_now` false means the scan is
+     older than today's, so it may be gone. `pays_off` on a bought recipe: its price, the crafts the route
+     makes with it and `break_even_crafts`, with its `formula`: quote it. `route.runner_up`: patterns left out
+     because their price is more than they save over their skill window, each with `pays_off_below_copper`
+     (the price at which it would be picked) and its `formula`: name the best one as the runner-up. `route.train` with a `quest` is a rank a quest teaches (Artisan Cooking):
      name the quest, its giver and level. `route.tools`: the tools the crafts need (an Enchanting rod), made
      or bought once, already in the gold. A step's `days_at_least`: a cooldown craft, one per cooldown.
    - `mats`: per material what is held (bags, bank), what to buy, and where the price comes from.
