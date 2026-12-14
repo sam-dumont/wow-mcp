@@ -256,6 +256,12 @@ class Copy:
             with self._swapped(staged) as sem:
                 yield sem
 
+    def held(self) -> tuple:
+        """What this copy holds on the Python side, for the memory report:
+        the answers kept with it, its memo of read-only queries and the worn
+        gear rows."""
+        return self._kept, getattr(self.ro, "memo", None), self._worn
+
     def memory(self) -> int:
         """The bytes DuckDB's buffer manager holds for this copy
         (duckdb_memory()), for the memory report; 0 while a reader holds it:
