@@ -271,6 +271,15 @@ def answers_case(histories: int, kinds: list[str], profile: tuple[str, ...] = ()
             print(json.dumps({"mismatch": k, "differences": differences(a, b)}, default=str), flush=True)
         print(json.dumps({"call": "parity with the forced full rebuild", "wall_s": 0, "answers": len(ref),
                           "mismatched": off, "sha256": digest(sorted(off))}), flush=True)
+        # What a serving process reads when the builds run in their own (prebuilt.Mirror): the set's
+        # file, written answer by answer through the uploads above, against the same reference.
+        from wowstats import answertable
+
+        served = answertable.Table(app.prebuilt.table().path).document() or {}
+        kept = {k: digest(v) for k, v in (served.get("answers") or {}).items()}
+        off = sorted(k for k in set(ref) | set(kept) if ref.get(k) != kept.get(k))
+        print(json.dumps({"call": "parity of the served set's file", "wall_s": 0, "answers": len(kept),
+                          "mismatched": off, "sha256": digest(sorted(off))}), flush=True)
 
 
 def mcp_app(tmp: str, loc: str, state: str, char: str = degraded.CHAR) -> ui.App:

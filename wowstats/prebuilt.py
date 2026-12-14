@@ -75,7 +75,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from wowstats import answerdeps, answertable, eventstore, priority, timebounds
-from wowstats.answertable import BUILD, SET
+from wowstats.answertable import BUILD, SET, VARIANT
 from wowstats.stores import SourceError, iso, public_error
 
 CHECK_S = 60  # the builder's pass; no source written (wow-mcp 0.6.0, 3c66c106)
@@ -186,6 +186,9 @@ class Rebuilding(Exception):  # noqa: N818 - a state, not a failure
         super().__init__(body.get("line"))
         self.body, self.retry = body, retry
 
+    def __reduce__(self):  # raised in the builder process, raised again in the serving one (buildproc)
+        return Rebuilding, (self.body, self.retry)
+
 
 class NotBuilt(Exception):  # noqa: N818 - a state the route reports
     """Raised for a request whose answer a finished set doesn't hold: a
@@ -195,6 +198,20 @@ class NotBuilt(Exception):  # noqa: N818 - a state the route reports
     def __init__(self, key: str, error: str = ""):
         super().__init__(f"not in the page's answers: {key}")
         self.key, self.error = key, error  # error: why its build failed, when the builder said (fact_errors)
+
+    def __reduce__(self):
+        return NotBuilt, (self.key, self.error)
+
+
+# The run's bus (wowstats.bus) when this process serves and another builds
+# (wowstats.buildproc): every App's set is then read from its file (Mirror).
+READER = None
+
+
+def for_app(app) -> Prebuilt:
+    """An App's set: built here (Prebuilt), or read from the file a builder
+    in another process writes (Mirror, when READER is set)."""
+    return Prebuilt(app) if READER is None else Mirror(app, READER)
 
 
 # A builder runs in this process (start): every App's requests read its set
@@ -597,10 +614,18 @@ class Prebuilt:
         return Path(d) / f"answers-{view}-{account}{suffix}" if d else None
 
     def table(self) -> answertable.Table | None:
-        """The set's file, or None where the install keeps no state."""
+        """The set's file, or None where the install keeps no state. With the
+        builds in other processes (wowstats.bus) and no state folder, the
+        run's folder holds it: kept for the run only, as the set in memory was."""
         p = self.path()
         if p is None:
-            return None
+            from wowstats import bus
+
+            run = bus.current()
+            if run is None:
+                return None
+            view = "mcp" if getattr(self.app, "mcp_only", False) else self.app.view
+            p = run.path.parent / f"answers-{view}-{getattr(self.app.store, 'account_id', 0) or 0}.sqlite"
         t = self._table
         if t is None or t.path != p:
             t = self._table = answertable.Table(p)
@@ -991,6 +1016,7 @@ class Prebuilt:
                     t.drop(BUILD)
                 if promote:
                     t.promote(BUILD, SET, keep=list(self.answers or ()))
+                    t.drop(VARIANT)  # the next data version: worked out again when asked
                 if upsert:
                     t.put_many(SET, [(k, self.answers[k], self._out(self.deps.get(k))) for k in upsert])
                 if drop:
@@ -1097,7 +1123,7 @@ class Prebuilt:
             out.update(stale=True, error=self.public_error or "the data store didn't answer")
         return out
 
-    def variant(self, key: str, work) -> dict:
+    def variant(self, key: str, work, call: tuple | None = None) -> dict:
         """An answer the build doesn't make, worked out on its first request
         (a gear spec, mode or PvP toggle other than the saved ones, #752):
         `work()` gives (answer, its inputs) in a thread of its own, one at a
@@ -1105,7 +1131,10 @@ class Prebuilt:
         a short wait (the page shows "Working this view out" and asks
         again). Kept until the next set is in, or until an input it read
         moves (_moved); a failure is said once (NotBuilt with why), then
-        worked out again on the next request."""
+        worked out again on the next request. Kept in the set's file too
+        (its "variant" slot), where a process that serves without building
+        reads it (Mirror.variant); `call` is how that process asks for it:
+        (App method, its arguments)."""
         with self._variants_lock:
             hit = self.variants.get(key)
             if hit is not None and self._moved(hit[1], {}) is None:
@@ -1149,6 +1178,12 @@ class Prebuilt:
         with self._variants_lock:
             self.variants[key] = (answer, deps)
             self._variants_busy.pop(key, None)
+        t = self.table()
+        if t is not None:
+            try:
+                t.put(VARIANT, key, answer, self._out(deps))
+            except (sqlite3.Error, TypeError, ValueError) as e:
+                log(f"a variant wasn't written to the set's file: {e!r}")
         log(f"variant {kind_of(key)} worked out in {time.monotonic() - t0:.1f} s, account {self.who()}")
 
     def why_not(self, key: str | None = None) -> str | None:
@@ -1399,11 +1434,25 @@ class Prebuilt:
                 if (self.checked_at[:16], self.error) != was:
                     self._publish()  # "as of" moves by the minute: the readers' copy with it
                 return None
-            slot = MEMORY.acquire()  # several people build at once, within the memory headroom
+            # Several people build at once, within the memory headroom; fresh data first (Memory).
+            slot = MEMORY.acquire(lambda: self.lane(why))
             try:
                 return self._build_now(now, why, due, mark, gen, inputs, hide)
             finally:
                 MEMORY.release(slot)
+
+    def lane(self, why: str) -> int:
+        """Which builds go first (Memory.acquire): an upload of this run or a
+        choice on a person whose set is in hand (FRESH, the build that keeps
+        what still holds), then one on a person with none yet (FIRST: the
+        seed's, a new release's with an upload since), then the rest
+        (BACKLOG: a new release's or the day's rebuild of everyone, the
+        market, a window's edge). Read again while the build waits: an
+        upload during the wait moves it up."""
+        fresh = why == "changed" or self.dirty or self.app.generation() != max(self.gen, 0)
+        if not fresh:
+            return BACKLOG
+        return FRESH if self.answers is not None else FIRST
 
     def carries(self, why: str, due: dict, mark, gen: int, hide: str) -> bool:
         """Whether a build for `why` starts with the set in hand's answers
@@ -1653,6 +1702,9 @@ def cpus() -> int:
     return max(1, have)
 
 
+FRESH, FIRST, BACKLOG = 0, 1, 2  # a build's lane (Prebuilt.lane, Memory)
+
+
 class Memory:
     """How many people's sets are built at once (#689): one more while the
     headroom covers what each build under way and the new one may add, at
@@ -1663,7 +1715,14 @@ class Memory:
 
     Measured on the load test's demo accounts (macOS, 2026-12-08): a first
     build in a fresh process +454 MiB (the catalogs and copies it loads),
-    the later ones +11 to +57 MiB."""
+    the later ones +11 to +57 MiB.
+
+    Which build goes next (#825: after a restart or a seed, every person's
+    whole-history rebuild queued ahead of the uploads of the people
+    playing, and an upload took up to 1,114 s to show): the lane of each
+    (Prebuilt.lane), FRESH before FIRST, the older wait first within one.
+    The BACKLOG lane runs while no other build waits, one build of it at a
+    time below the CPUs: the other slot stays free for an upload."""
 
     SAMPLE_S = 0.25
 
@@ -1673,6 +1732,8 @@ class Memory:
         self._active: dict[int, list] = {}  # slot -> [RSS at its start, the highest RSS seen, overlapped]
         self._next = 0
         self._sampler: threading.Thread | None = None
+        self._waiting: dict[int, object] = {}  # ticket -> its lane (a function: read again while it waits)
+        self._tickets = 0
 
     def room(self, active: int) -> bool:
         if active == 0:
@@ -1689,17 +1750,50 @@ class Memory:
         room = headroom()
         return room is not None and room >= self.peak * (active + 1)
 
-    def acquire(self) -> int:
+    def _lanes(self) -> dict[int, int]:
+        out = {}
+        for ticket, lane in self._waiting.items():
+            try:
+                out[ticket] = lane()
+            except Exception:  # noqa: BLE001 - a lane unreadable now: last, like a rebuild
+                out[ticket] = BACKLOG
+        return out
+
+    def _admits(self, ticket: int) -> bool:
+        active = len(self._active)
+        if not self.room(active):
+            return False
+        lanes = self._lanes()
+        mine = lanes[ticket]
+        if mine == BACKLOG:
+            # Behind every other lane, the older first, and never in the slot an upload may need.
+            backlog = sum(1 for rec in self._active.values() if rec[3] == BACKLOG)
+            return (all(lane == BACKLOG and t >= ticket for t, lane in lanes.items())
+                    and backlog < max(1, cpus() - 1))
+        return all((lane, t) >= (mine, ticket) for t, lane in lanes.items())
+
+    def acquire(self, lane=None) -> int:
+        """A build's slot, in its turn (the class' docstring). `lane`: a
+        function giving the build's lane now (Prebuilt.lane); none: FRESH."""
+        lane = lane or (lambda: FRESH)
         with self._cond:
-            while not self.room(len(self._active)):
-                self._cond.wait(timeout=5)  # a build ends, or the headroom moves
+            self._tickets += 1
+            ticket = self._tickets
+            self._waiting[ticket] = lane
+            try:
+                while not self._admits(ticket):
+                    self._cond.wait(timeout=5)  # a build ends, or the headroom moves
+                got = self._lanes()[ticket]
+            finally:
+                del self._waiting[ticket]
+                self._cond.notify_all()  # the next in line looks again
             now = rss()
             alone = not self._active
             for rec in self._active.values():
                 rec[2] = True
             self._next += 1
             slot = self._next
-            self._active[slot] = [now, now, not alone]
+            self._active[slot] = [now, now, not alone, got]
             if now is not None and (self._sampler is None or not self._sampler.is_alive()):
                 self._sampler = threading.Thread(target=self._sample, name="prebuilt-memory", daemon=True)
                 self._sampler.start()
@@ -1708,7 +1802,7 @@ class Memory:
     def release(self, slot: int) -> None:
         now = rss()
         with self._cond:
-            start, high, overlapped = self._active.pop(slot)
+            start, high, overlapped, _ = self._active.pop(slot)
             if start is not None and now is not None and not overlapped:
                 rise = max(high or now, now) - start
                 self.peak = max(self.peak or 0, rise, 1)
@@ -2013,6 +2107,32 @@ class Mirror(Prebuilt):
     def ready(self) -> bool:
         self.sync()
         return super().ready()
+
+    def variant(self, key: str, work, call: tuple | None = None) -> dict:
+        """A choice the set doesn't make: from the set's file once the builder
+        worked it out (its "variant" slot) while what it read holds; else
+        asked of the builder (`call` there: it starts it and answers
+        Rebuilding meanwhile, or NotBuilt once for a failure)."""
+        from wowstats import buildproc
+
+        self.sync()
+        t = self.table()
+        if t is not None:
+            try:
+                body = t.body(VARIANT, key)
+                found, dj = t.deps(VARIANT, key)
+            except sqlite3.Error:
+                body = None
+            if body is not None and found and self._moved(self._in(json.loads(dj)) if dj else {}, {}) is None:
+                return on_top(key, json.loads(body))
+        account = getattr(self.app.store, "account_id", 0) or 0
+        b = buildproc.builder(account)
+        if b is None or call is None:
+            raise NotBuilt(key, "no builder to work this view out")
+        try:
+            return b.call("app", account, call[0], list(call[1]))
+        except buildproc.Unavailable as e:
+            raise NotBuilt(key, str(e)) from None
 
     def kept_while_rebuilding(self, key: str) -> dict | None:
         self.sync()

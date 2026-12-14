@@ -51,6 +51,17 @@ def add(name: str, seconds: float) -> None:
         entry[1] += 1
 
 
+def merge(stages: dict) -> None:
+    """Another trace's stages ({stage: [seconds, times]}), added to this one: the
+    builder's part of a call it worked out for the serving process (wowstats.buildproc)."""
+    got = _CUR.get()
+    if got is not None:
+        for name, (seconds, times) in stages.items():
+            entry = got.setdefault(name, [0.0, 0])
+            entry[0] += seconds
+            entry[1] += times
+
+
 def count(name: str) -> None:
     """A stage that takes no time of its own: a cache hit or miss."""
     got = _CUR.get()

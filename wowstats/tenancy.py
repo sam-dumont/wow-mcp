@@ -798,7 +798,10 @@ class Tenancy:
         # Read live too: a first login gives the slug after the context was made.
         slug = (live.slug if live else "") or u.slug
         app = self._apps.get(u.sub)
-        return replace(ctx, prepared=app.read_mcp if app else None, title=app.title if app else ctx.title,
+        from wowstats import buildproc
+
+        return replace(ctx, prepared=app.read_mcp if app else None, remote=buildproc.remote(u.sub, u.account_id),
+                       title=app.title if app else ctx.title,
                        bnet=live.bnet_to_model if live else False,
                        who=slug or f"an account with no name yet (tenant {u.account_id})")
 

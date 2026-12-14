@@ -63,6 +63,7 @@ from pathlib import Path
 from wowstats import (
     answerdeps,
     bar,
+    buildproc,
     dataversions,
     eventstore,
     frozen,
@@ -552,7 +553,9 @@ class App:
         self.mcp_context = (lambda: self.mcp.ctx) if self.mcp else None
         if self.mcp:
             self.mcp.ctx.prepared = self.read_mcp
-        self.prebuilt = prebuilt.Prebuilt(self)
+            # None unless the builders run in other processes (wowstats.buildproc).
+            self.mcp.ctx.remote = buildproc.remote(None, getattr(self.store, "account_id", 0) or 0)
+        self.prebuilt = prebuilt.for_app(self)
         # The level slider's finished levels, kept across builds and restarts (wowstats.frozen).
         fp = self.prebuilt.path()
         self.frozen = frozen.Frozen(fp.with_name(fp.name.replace("answers-", "frozen-", 1)) if fp else None)
@@ -601,7 +604,19 @@ class App:
             finally:
                 self._building.answers = self._building.deps = None
 
-        return self.prebuilt.variant(key, work)
+        return self.prebuilt.variant(key, work, ("gear_variant", (key, name, spec, mode, pvp)))
+
+    def price_history_answer(self, q: str, item: str) -> dict:
+        """/api/price-history's answer from the price history this process keeps (where the set is built):
+        a search for `q`, else `item`'s history. ValueError: not an item key."""
+        ph = self.price_history
+        if q:
+            return {"items": ph.search(q)}
+        got = ph.history(item)
+        if got is None:
+            return {"item_key": item, "houses": [], "note": "not in the scans read so far" if ph.mark else
+                    "the price history is still being read: try again in a minute"}
+        return got
 
     # ------------------------------------------------------------ cache
 
@@ -1875,7 +1890,8 @@ def make_handler(root: App, tenancy=None):
                         apps = prebuilt_apps(root, tenancy)
                     except Exception:  # noqa: BLE001 - the friends list unreadable: the owner's alone
                         apps = [root]
-                    body = json.dumps({"status": "ok", **pages.health(), **prebuilt.health(apps), **drive.health(),
+                    body = json.dumps({"status": "ok", **pages.health(), **prebuilt.health(apps),
+                                       **buildproc.health(), **drive.health(),
                                        **copies.stats(), **root.uploads.health(),
                                        **(root.mcp.health() if root.mcp is not None else {})}).encode() + b"\n"
                     return self.send(200, body, "application/json")
@@ -2174,17 +2190,17 @@ def make_handler(root: App, tenancy=None):
                     return self.json(200, app.page().prices())
                 if path == "/api/price-history" and full:
                     # From the store the builder keeps (wowstats.pricehistory), never read on the request.
-                    ph = app.price_history
-                    if qs.get("q"):
-                        return self.json(200, {"items": ph.search(qs["q"][0])})
+                    q, item = (qs.get("q") or [""])[0], qs.get("item", [""])[0]
+                    b = buildproc.builder(getattr(app.store, "account_id", 0) or 0)
                     try:
-                        got = ph.history(qs.get("item", [""])[0])
+                        got = (app.price_history_answer(q, item) if b is None
+                               else b.call("app", getattr(app.store, "account_id", 0) or 0, "price_history_answer",
+                                           [q, item], timeout=30))
                     except ValueError:
                         return self.json(400, {"error": "item must be an item key (an item id)"})
-                    if got is None:
-                        return self.json(200, {"item_key": qs.get("item", [""])[0], "houses": [],
-                                               "note": "not in the scans read so far" if ph.mark else
-                                               "the price history is still being read: try again in a minute"})
+                    except buildproc.Unavailable:
+                        got = {"item_key": item, "houses": [],
+                               "note": "the price history is still being read: try again in a minute"}
                     return self.json(200, got)
                 if path == "/api/logsql":
                     try:
@@ -2384,23 +2400,11 @@ def recheck_targets(app: App, tenancy=None) -> list[tuple[dict, object]]:
     return [(a.env, lambda a=a: _newest(a)) for a in prebuilt_apps(app, tenancy)]
 
 
-def main() -> int:
-    env = dict(os.environ)
-    try:
-        app = App(env)
-        tenancy = tenancy_of(env, app)
-    except ConfigError as e:
-        print(e.code, file=sys.stderr)
-        return 2
-    srv = serve(app, tenancy)
-    if tenancy is not None:
-        from wowstats import tenancy as T
-
-        if T.start_reconcile(tenancy, on_change=prebuilt.WAKE.set) is not None:
-            print(f"friends: the list in {tenancy.friends_file}, watched every {T.WATCH_S} s (a full pass every "
-                  f"{env.get('FRIENDS_RECONCILE_S') or '120'} s)", flush=True)
-    # The answers a plain open asks for, built in the background once per new
-    # data (wowstats.prebuilt): each person's, the owner first.
+def build_hooks(env: dict, app: App, tenancy=None):
+    """What runs with the builds, in the process that builds (this one, or
+    each builder: wowstats.buildproc): the memory line and the server's own
+    analysis after each rebuild (prebuilt.ON_BUILD). Returns the builder's
+    chore, run before each pass (one builder runs it)."""
     from wowstats import ahshared, itemsuffix
     from wowstats import plan as planner
 
@@ -2417,7 +2421,49 @@ def main() -> int:
     from wowstats import memreport
 
     prebuilt.ON_BUILD.append(lambda a: memreport.after_build(lambda: prebuilt_apps(app, tenancy)))
-    prebuilt.start(lambda: prebuilt_apps(app, tenancy), chore=chore)
+    if app.view == "full":
+        from wowstats.analysis import auto
+
+        # The server's own analysis (a model the host configured): each
+        # person's rebuild checks their played-time timer, the run goes on
+        # in the background (wowstats.analysis.auto).
+        cfg = auto.service().cfg
+        if cfg.on and cfg.auto:
+            prebuilt.ON_BUILD.append(
+                lambda a: a.analysis_env.get("ANALYSIS_STATE_DIR") and auto.service().on_rebuild(a.env))
+    return chore
+
+
+def main() -> int:
+    env = dict(os.environ)
+    try:
+        workers = buildproc.workers(env)
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return 2
+    if workers:
+        # The builds run in their own processes (wowstats.buildproc): this
+        # one serves, every set read from its file as they write it.
+        buildproc.attach_front(env)
+    try:
+        app = App(env)
+        tenancy = tenancy_of(env, app)
+    except ConfigError as e:
+        print(e.code, file=sys.stderr)
+        return 2
+    srv = serve(app, tenancy)
+    if tenancy is not None:
+        from wowstats import tenancy as T
+
+        if T.start_reconcile(tenancy, on_change=prebuilt.WAKE.set) is not None:
+            print(f"friends: the list in {tenancy.friends_file}, watched every {T.WATCH_S} s (a full pass every "
+                  f"{env.get('FRIENDS_RECONCILE_S') or '120'} s)", flush=True)
+    # The answers a plain open asks for, built in the background once per new
+    # data (wowstats.prebuilt): each person's, the owner first.
+    if workers:
+        buildproc.start_front(env, workers)
+    else:
+        prebuilt.start(lambda: prebuilt_apps(app, tenancy), chore=build_hooks(env, app, tenancy))
     if app.mcp is not None:
         # FastMCP on its own port (wowstats.mcp): a bad OIDC issuer stops the
         # start here, like a bad setting.
@@ -2440,14 +2486,9 @@ def main() -> int:
             print("analysis: nightly recheck on, for every person, one at a time", flush=True)
         from wowstats.analysis import auto
 
-        # The server's own analysis (a model the host configured): each
-        # person's rebuild checks their played-time timer, the run goes on
-        # in the background (wowstats.analysis.auto).
+        # The server's own analysis after a rebuild: build_hooks, where the builds run.
         cfg = auto.service().cfg
         if cfg.on:
-            if cfg.auto:
-                prebuilt.ON_BUILD.append(
-                    lambda a: a.analysis_env.get("ANALYSIS_STATE_DIR") and auto.service().on_rebuild(a.env))
             print(f"analysis: the server's own runs on {cfg.provider}:{cfg.model} ({cfg.auth}), "
                   + (f"after {auto.hours(cfg.stale_s)} of play" if cfg.auto else "off (ANALYSIS_AUTO)")
                   + (f", budget ${cfg.budget:g} a month" if cfg.priced else ", cost unknown (no prices)")
@@ -2465,6 +2506,8 @@ def main() -> int:
           f"hosts {', '.join(sorted(app.hosts.names)) or 'loopback and IP addresses only'}, "
           f"ingest {'on' if app.ingest_expected else 'off'}, events {eventstore.describe(app.store.vl_url)} "
           f"(archive {app.store.vl_archive_url or 'off'}), metrics {app.store.vm_url or 'off'}"
-          + (f", with {', '.join(extras)}" if extras else ""), flush=True)
+          + (f", with {', '.join(extras)}" if extras else "")
+          + (f", {workers} builder process{'es' if workers != 1 else ''}" if workers else ", builds in this process"),
+          flush=True)
     srv.serve_forever()
     return 0

@@ -7,7 +7,9 @@ of the server reads it, each answer as soon as it is in.
 * `answers`: (slot, key) -> the answer as JSON, and what it read
   (wowstats.answerdeps, the state folder's paths written from it: "@state/").
   Slots: "set" is the set in hand, "build" the build under way's answers so
-  far (the ones it kept from the set included).
+  far (the ones it kept from the set included), "variant" the answers the
+  builder worked out on a first request (a gear choice the set doesn't
+  make), until the next set is in.
 * `state`: two JSON documents. "set" says what the "set" slot was built
   from (release, data mark, built_at...: prebuilt.Prebuilt.save, read back
   by load at a start). "live" is the builder's state now (the build under
@@ -30,7 +32,7 @@ import sqlite3
 import threading
 from pathlib import Path
 
-SET, BUILD = "set", "build"
+SET, BUILD, VARIANT = "set", "build", "variant"
 
 
 def dumps(value) -> str:
