@@ -207,6 +207,21 @@ def licence_change(name: str, ta: str | None, tb: str | None, why: list[str], no
                      + " / ".join(licence.changes(ta, tb)))
 
 
+def went_with_its_files(path: str, text: str | None, a: dict, b: dict) -> bool:
+    """A licence or notice file the new release dropped together with what it covered: its folder holds
+    no file at the new tag (Polestar v0.5.0 moved Polestar_Arcade out of the repository, LICENSE and
+    games alike), or every file of its folder it names by name is gone too (v0.5.0's
+    Gear/LICENSE-DATA.txt covered SpecData.lua, removed with the built-in weights). Nothing it
+    covered is left to bundle, so its removal is no licence change."""
+    folder = path.rpartition("/")[0]
+    pre = folder + "/" if folder else ""
+    if folder and not any(p.startswith(pre) for p in b):
+        return True
+    named = {f"{pre}{m}" for m in re.findall(r"[\w.-]+\.(?:lua|json|txt|xml)\b", text or "")} - {path}
+    named = {p for p in named if p in a}
+    return bool(named) and not named & set(b)
+
+
 def check_polestar(repo_api, repo: str, old: str, new: str, codex=None, notes: list[str] | None = None) -> list[str]:
     """`codex`: release -> its zip's Codex notice (codex_notice), compared like the git tree's notices. `notes`
     gets the licence changes that land (licence_change)."""
@@ -224,6 +239,10 @@ def check_polestar(repo_api, repo: str, old: str, new: str, codex=None, notes: l
         ta, tb = (repo_api.file(repo, p, ref) if p in tree else None for ref, tree in ((old, la), (new, lb)))
         if (p in la and ta is None) or (p in lb and tb is None):
             why.append(f"`{SAFE.sub('', p)}` couldn't be read at {'the known' if ta is None else 'the new'} tag")
+            continue
+        if tb is None and went_with_its_files(p, ta, a, b):
+            if notes is not None:
+                notes.append(f"`{SAFE.sub('', p)}` is gone with every file it covered")
             continue
         licence_change(p, ta, tb, why, notes)
     if codex is not None:

@@ -282,8 +282,8 @@ def test_the_setup_report_goes_with_a_send_and_holds_nothing_personal(shipper, t
     assert ev["feed"] == "wow-setup" and "char" not in ev
     assert ev["addons"] == {"polestar": "1.0.8", "recorder": "1.0.17", "altoholic": "1.0.9"}
     assert ev["recorder_on"] is False and ev["saved_chars"] == 1 and ev["off"] == {}
-    assert set(ev) == {"_time", "feed", "_msg", "source_id", "addons", "recorder_on", "saved_chars", "off", "shipper",
-                       "versions", "combatlog"}  # how many file versions this PC keeps: a count, no name
+    assert set(ev) == {"_time", "feed", "_msg", "source_id", "addons", "recorder_on", "polestar_lite", "saved_chars",
+                       "off", "shipper", "versions", "combatlog"}  # how many file versions this PC keeps: a count, no name
     assert ev["shipper"] == shipper.VERSION  # /start asks a shipper without it to update once
     assert str(tmp_path) not in lines[0] and "Living Flame" not in lines[0]
     # Unchanged and nothing else to send: not again. Something to send, or a change: again.
@@ -444,3 +444,52 @@ def test_a_recorder_never_run_is_reported_unknown_not_dropped(shipper, tmp_path,
     monkeypatch.setattr("builtins.print", lambda s, *a, **k: lines.append(s))
     shipper.setup_event({}, shipper.Out(dry=True), force=True)
     assert json.loads(lines[0])["recorder_on"] == "unknown"
+
+
+# Polestar v0.5.0's account file with Lite Mode on, as the client writes it
+# (Core/Init.lua: the mode lives in PolestarDB.settings.ui.mode; the alts
+# table stays as the last Full Mode session left it).
+POLESTAR_050_LITE = """PolestarDB = {
+\t["schema"] = 1,
+\t["settings"] = {
+\t\t["ui"] = {
+\t\t\t["mode"] = "lite",
+\t\t},
+\t\t["qol"] = {
+\t\t\t["xpTracker"] = true,
+\t\t},
+\t},
+\t["alts"] = {
+\t\t["chars"] = {
+\t\t\t["Hero-Living Flame"] = {
+\t\t\t\t["name"] = "Hero",
+\t\t\t\t["level"] = 24,
+\t\t\t\t["seen"] = 1765700000,
+\t\t\t\t["splits"] = {
+\t\t\t\t\t[23] = {
+\t\t\t\t\t\t["seconds"] = 4210,
+\t\t\t\t\t\t["kills"] = 61,
+\t\t\t\t\t\t["quests"] = 9,
+\t\t\t\t\t},
+\t\t\t\t},
+\t\t\t},
+\t\t},
+\t},
+}
+"""
+
+
+def test_the_setup_report_says_when_polestar_is_in_lite_mode(shipper, tmp_path, monkeypatch):
+    """Lite Mode (Polestar v0.5.0) stops the character sheets and dungeon runs: the report says so, so
+    coverage can turn it into a notice. Full Mode saved: False; Polestar's settings never saved: unknown."""
+    wow = make_wow(tmp_path, addons=("Polestar", "Polestar_Recorder"))
+    sv = wow / "WTF" / "Account" / "123456789#1" / "SavedVariables" / "Polestar.lua"
+    monkeypatch.setattr(shipper, "WOW", wow)
+    lines: list[str] = []
+    monkeypatch.setattr("builtins.print", lambda s, *a, **k: lines.append(s))
+    shipper.setup_event({}, shipper.Out(dry=True), force=True)
+    sv.write_text(POLESTAR_050_LITE)
+    shipper.setup_event({}, shipper.Out(dry=True), force=True)
+    sv.write_text(POLESTAR_050_LITE.replace('"lite"', '"full"'))
+    shipper.setup_event({}, shipper.Out(dry=True), force=True)
+    assert [json.loads(x)["polestar_lite"] for x in lines] == ["unknown", True, False]

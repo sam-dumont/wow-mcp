@@ -13,11 +13,11 @@
    "what": "quests, objectives and item sources",
    "version": "2026.12.1",
    "polestar": {
-    "version": "0.4.5.2",
-    "tag": "v0.4.5.2",
-    "commit": "116a0c44d88cf9e3c9c701c5fe97f3617d4000bd",
+    "version": "0.5.0",
+    "tag": "v0.5.0",
+    "commit": "73521ad84053ac10805cee8a1348e2fedf5b1f87",
     "license": "GPL-3.0-only",
-    "forever_db": "2026.11.2"
+    "forever_db": "2026.12.1"
    }
   }
  },

@@ -286,9 +286,15 @@ def library_rewards(polestar: Path, items: dict, gates: dict, gear_quests: dict)
         for group in groups:
             if all(items.get(i) and items[i] in tips for i in group):
                 side, races, classes = gates[q]
-                # The two Greater Friend steps document Alliance. The guide leaves Horde unconfirmed.
-                if re.search(r"^  only Alliance$", step, re.M):
+                # The side the guide documents: the step's own `only`, else each hand-in line's (v0.5.0
+                # documents Greater Friend of the Library for both sides, one librarian each; v0.4.5.2 had
+                # Alliance only on the step).
+                sides = set(re.findall(r"^  only (Alliance|Horde)$", step, re.M)) or {
+                    m or "both" for m in re.findall(rf"^  turnin {q}\b.*?(?: only (Alliance|Horde))?$", step, re.M)}
+                if sides == {"Alliance"}:
                     side = 1
+                elif sides == {"Horde"}:
+                    side = 2
                 out[q] = [side, races, classes, [], [int(i) for i in group]]
     return out
 

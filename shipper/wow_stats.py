@@ -6904,8 +6904,8 @@ def load_client(state: dict) -> None:
 # with the version): set both from https://github.com/fitzforge/polestar/releases
 # (the Polestar_Recorder-<v>.zip line of SHA256SUMS), then run
 # tests/test_recorder_install.py.
-RECORDER_VERSION = "0.4.4.1"
-RECORDER_SHA256 = "789bf31b7666e7c93179143978187e67bd036ae7381cadb30057a58904d73e8a"
+RECORDER_VERSION = "0.5.0"
+RECORDER_SHA256 = "e8043a23a0ba88b9e629cfa91031333b6a376375d0aa399e7ff8c2ae497bed9f"
 RECORDER_URL = ("https://github.com/fitzforge/polestar/releases/download/"
                 f"v{RECORDER_VERSION}/Polestar_Recorder-{RECORDER_VERSION}.zip")
 RECORDER_DIR = "Polestar_Recorder"
@@ -7042,6 +7042,27 @@ def recorder_on(wow: Path) -> bool | None:
     return seen
 
 
+def polestar_lite(wow: Path) -> bool | None:
+    """Polestar's Lite Mode (v0.5.0: PolestarDB.settings.ui.mode "lite",
+    saved per WoW account; /polestar lite and /polestar full switch it).
+    Lite Mode stops the character sheets (PolestarDB.alts: level, money,
+    zone, profession ranks) and the dungeon runs (instanceRuns); the level
+    splits go on. True when any account is in it, False when an account
+    saved Polestar's settings without it, None when none saved them yet."""
+    seen = None
+    for acct in accounts(wow / "WTF"):
+        db = next(iter(read_sv_versions(acct / "SavedVariables" / "Polestar.lua")), None) or {}
+        pdb = db.get("PolestarDB")
+        settings = pdb.get("settings") if isinstance(pdb, dict) else None
+        if not isinstance(settings, dict):
+            continue
+        ui = settings.get("ui")
+        if isinstance(ui, dict) and ui.get("mode") == "lite":
+            return True
+        seen = False
+    return seen
+
+
 def saved_chars(wow: Path) -> int:
     """Characters with Polestar's saved data: played and logged out since
     the addons went in."""
@@ -7124,9 +7145,11 @@ def setup_report(wow: Path) -> dict:
     folder or path; the character names are the ones every event carries."""
     have = installed_addons(wow)
     on = recorder_on(wow)
+    lite = polestar_lite(wow)
     # "unknown", not None: emit drops None, and the pages read a missing field
     # as an older shipper's report rather than "never switched on".
-    return {"addons": have, "recorder_on": "unknown" if on is None else on, "saved_chars": saved_chars(wow),
+    return {"addons": have, "recorder_on": "unknown" if on is None else on,
+            "polestar_lite": "unknown" if lite is None else lite, "saved_chars": saved_chars(wow),
             "off": addons_off(wow, have), "combatlog": combatlog_report(wow), "shipper": VERSION,
             **versions_report()}
 

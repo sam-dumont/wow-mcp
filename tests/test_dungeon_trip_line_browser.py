@@ -54,7 +54,9 @@ def test_the_trip_line(site, pw, engine, width):  # noqa: F811
         # Word for word: the move's line is the panel's.
         assert any(card["line"] == text for card in panel), (text, panel)
         trips = [card for card in panel if " trip for " in card["line"]]
-        assert len(trips) >= 3 and {card["missingXP"] for card in trips} == {False, True}, trips
+        # Whether a trip has a quest of unknown XP moves with Polestar's route (none on v0.5.0's for the
+        # demo); each card's line must say "known XP" exactly when it has one.
+        assert len(trips) >= 3, trips
         for card in trips:
             match = LINE.fullmatch(card["line"])
             assert match, card

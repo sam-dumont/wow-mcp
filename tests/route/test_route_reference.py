@@ -36,7 +36,8 @@ class BundledFileTest(unittest.TestCase):
         self.assertEqual(ref.polestar.get("license"), "GPL-3.0-only")
         for side in route.SIDES:
             self.assertEqual(sorted(int(k) for k in ref.levels[side])[:1], [1])
-            self.assertIn("59", ref.levels[side])
+        # One side's routes reach 60 at least: on the planner's priors Polestar v0.5.0's Horde routes end at 58.
+        self.assertTrue(any("59" in ref.levels[side] for side in route.SIDES))
 
     def test_every_level_and_guide_has_a_clock(self):
         ref = bundled()
@@ -124,7 +125,9 @@ class ToolsTest(unittest.TestCase):
         out = self.call("route_reference", char=fakes.CHAR, level=28)
         self.assertEqual(out["for"], {"faction": "Alliance", "class": "PRIEST"})
         self.assertEqual(out["level"]["basis"], "Alliance Priest, median over the starting races")
-        g = self.call("route_reference", char=fakes.CHAR, guide=HILLSBRAD, step=7)
+        # A step the route times (a step can take 0 s on the planner: v0.5.0's step 7 here does).
+        step = next(n for n, secs, _ in bundled().guide(HILLSBRAD)[1]["steps"] if secs > 0)
+        g = self.call("route_reference", char=fakes.CHAR, guide=HILLSBRAD, step=step)
         self.assertEqual(g["guide"]["guide"], HILLSBRAD)
         self.assertGreater(g["guide"]["step"]["expected_s"], 0)
         listing = self.call("route_reference", char=fakes.CHAR)
@@ -135,8 +138,12 @@ class ToolsTest(unittest.TestCase):
         out = self.call("guide_steps", char=fakes.CHAR)
         g = next(g for g in out["guides"] if g["guide"] == HILLSBRAD)
         self.assertIn("expected", g)
-        step = next(s for s in out["slowest_steps"] if s["guide"] == HILLSBRAD)
-        self.assertIn("expected", step)
+        # A slow step shows the route's time when the route times it (more than 0 s).
+        ref = bundled()
+        steps = [s for s in out["slowest_steps"] if s["guide"] == HILLSBRAD]
+        self.assertTrue(steps)
+        for s in steps:
+            self.assertEqual("expected" in s, bool(ref.step_seconds(HILLSBRAD, s["step"])), s)
 
 
 if __name__ == "__main__":

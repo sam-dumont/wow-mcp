@@ -151,7 +151,9 @@ def test_library_ring_names_the_guide_and_checks_the_documented_side(ref):
     assert ring["via"] == raw["via"] and ring["basis"] == gear._basis(raw)["basis"]
     assert ring["basis"] in ("Polestar's Library Books guide", gear.BASIS.get(raw.get("label") or ""))
     assert ring["work"]["chain"]["next"]["quest_id"] == 78150
-    assert not _sources(ref, 281635, replace(ally, side=2, pos=replace(ally.pos, side="Horde")))
+    # The guide documents it for both sides since Polestar v0.5.0 (Owen Thadd for the Horde).
+    horde = _sources(ref, 281635, replace(ally, side=2, pos=replace(ally.pos, side="Horde")))
+    assert [s["quest_id"] for s in horde] == [79536]
 
 
 def test_a_quest_source_carries_its_work(ref):

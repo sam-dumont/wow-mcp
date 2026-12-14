@@ -109,7 +109,9 @@ NO_WORN = (("page:gear", "estimated", True), ("page:gear", "unlock", says("Altoh
            ("gear", "unlock", TICK_ALTOHOLIC))
 NO_PRICES = (("prices", "items", NOTHING), ("prices", "house", UNKNOWN), ("prices", "total", UNKNOWN),
              ("prices", "note", says("No scan available", "selected house and time range")), ("gear", "buy_now", NOTHING),
-             ("mount_goal", "gold_options", HELD_AT_VENDOR), ("next_step", "town_errands", NOTHING))
+             ("mount_goal", "gold_options", HELD_AT_VENDOR))
+# next_step's auction house errand left this list with Polestar v0.5.0: it shows only when the plan's next
+# hours pass a town with an auction house, and the rebuilt route no longer does at the demo's position.
 # What only the Recorder gives: deaths, zones, guide steps, sessions, the time in the level.
 # The gear score's part the combat log gives: an effect priced from your own fights (wowstats.itemeffects;
 # the demo priest's Talisman of Arathor, a 308 absorb on use, is 11.1 stamina from them, 8.86 points).

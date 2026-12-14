@@ -1,5 +1,5 @@
 -- Runs Polestar's own gear files (ItemDB.lua with the Polestar_ItemDB data
--- addon, Weights.lua for the class rules) and prints what they hold as one JSON
+-- addon, Gear.lua for the class rules) and prints what they hold as one JSON
 -- object, for tools/gear_reference/export.mjs:
 --
 --   lua dump.lua <addon dir>
@@ -62,9 +62,29 @@ ns.Gear = {}
 run(gear .. "ItemDB.lua")
 local DB = assert(ns.ItemDB, "ItemDB.lua registered no ItemDB")
 
+-- Since v0.5.0 the data addon registers packed text chunks (ItemDB.lua
+-- RegisterChunks, RegisterLevelingChunks): a flat { lo1, hi1, text1, ... },
+-- each text "\n<id>\t<entry>\n" lines. Each id and its entry text, from a
+-- chunk array or a plain table alike.
+local function chunked(t)
+	return type(t) == "table" and type(t[1]) == "number" and type(t[3]) == "string"
+end
+local function entries(t)
+	local out = {}
+	if chunked(t) then
+		for i = 3, #t, 3 do
+			for id, v in t[i]:gmatch("\n(%d+)\t([^\n]*)") do out[tonumber(id)] = v end
+		end
+	elseif type(t) == "table" then
+		for id, v in pairs(t) do out[id] = v end
+	end
+	return out
+end
+
 -- Keep the ids and the meta the data addon registers (ItemDB keeps them local).
 local ids, metas, levMeta, lev = {}, {}, nil, nil
 local register, registerLeveling = DB.Register, DB.RegisterLeveling
+local registerChunks, registerLevelingChunks = DB.RegisterChunks, DB.RegisterLevelingChunks
 DB.Register = function(m, items)
 	if type(m) == "table" then metas[#metas + 1] = m end
 	for id in pairs(items) do ids[id] = true end
@@ -73,6 +93,15 @@ end
 DB.RegisterLeveling = function(m, data)
 	levMeta, lev = m, data
 	return registerLeveling(m, data)
+end
+DB.RegisterChunks = registerChunks and function(m, list)
+	if type(m) == "table" then metas[#metas + 1] = m end
+	for id in pairs(entries(list)) do ids[id] = true end
+	return registerChunks(m, list)
+end
+DB.RegisterLevelingChunks = registerLevelingChunks and function(m, data)
+	levMeta, lev = m, data
+	return registerLevelingChunks(m, data)
 end
 -- The order of Polestar_ItemDB.toc: Forever's stats overlay the Era table.
 run(addon .. "/Polestar_ItemDB/Items.lua")
@@ -87,25 +116,29 @@ for id in pairs(ids) do
 			subclass = r.subclass, allow = r.allow, unique = r.unique, speed = r.speed, stats = r.stats }
 	end
 end
-for id in pairs(lev and lev.src or {}) do
+for id in pairs(entries(lev and lev.src)) do
 	out.sources[tostring(id)] = DB.Sources(id)
 end
-for id in pairs(lev and lev.quests or {}) do
+for id in pairs(entries(lev and lev.quests)) do
 	local q = DB.Quest(id)
 	if q then
 		out.quests[tostring(id)] = { name = q.name, level = q.level, req = q.req, side = q.side, zone = q.zone,
 			race = q.reqRace, class = q.reqClass, dungeon = q.dungeon, choices = q.choices, items = q.items }
 	end
 end
-for id, name in pairs(lev and lev.names or {}) do out.names[tostring(id)] = name end
-for id, name in pairs(lev and lev.npcs or {}) do out.npcs[tostring(id)] = name end
-for id, name in pairs(lev and lev.zones or {}) do out.zones[tostring(id)] = name end
+for id, name in pairs(entries(lev and lev.names)) do out.names[tostring(id)] = name end
+for id, name in pairs(entries(lev and lev.npcs)) do out.npcs[tostring(id)] = name end
+for id, name in pairs(entries(lev and lev.zones)) do out.zones[tostring(id)] = name end
 out.professions = lev and lev.professions or {}
 
 -- Only the class rules (who wears what): the stat weights are ForeverDB.net's
 -- (tools/foreverdb_weights/), so Polestar's weights, level bands, racials and
--- formula tables stay out of the file (owner, 2026-11-24).
-run(gear .. "Weights.lua")
+-- formula tables stay out of the file (owner, 2026-11-24). Since v0.5.0 the
+-- class rules are in Gear.lua (Weights.lua went with the built-in weights).
+-- Gear.lua also wires settings and events as it loads: past the item data,
+-- anything else it asks of the namespace is a no-op.
+setmetatable(ns, { __index = function() return deep end })
+run(gear .. "Gear.lua")
 local G = ns.Gear
 out.gear = { CLASSES = G.CLASSES, PROFICIENCY = G.PROFICIENCY }
 

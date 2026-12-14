@@ -798,6 +798,18 @@ def weights_data() -> dict | None:
 
 # --- class and spec ----------------------------------------------------------
 
+# Each class's usual leveling spec, scored before the player picks one or
+# spends a talent point, and the talent column names that aren't a spec's
+# key or label. Polestar carried both in Gear/Weights.lua's CLASSES
+# (`default`, `names`) up to v0.4.5.2; v0.5.0 dropped them with its built-in
+# weights (its gear advice now asks ForeverLevelingBiS for the spec), so the
+# values it last shipped are kept here.
+LEVELING_SPEC = {"WARRIOR": "arms", "PALADIN": "retribution", "HUNTER": "beastmastery", "ROGUE": "combat",
+                 "PRIEST": "shadow", "SHAMAN": "enhancement", "MAGE": "frost", "WARLOCK": "affliction",
+                 "DRUID": "feral"}
+# Forever Leveling BiS calls Feral's bear "bear"; Battle.net's tree is "Feral Combat".
+SPEC_ALIASES = {"DRUID": {"bear": "feral", "feralcombat": "feral"}}
+
 
 def class_token(v) -> str | None:
     t = str(v or "").strip().upper().replace(" ", "")
@@ -807,13 +819,12 @@ def class_token(v) -> str | None:
 def spec_key(ref: Reference, cls: str, name) -> str | None:
     """A spec key of this class from a key, a label or a talent column name
     (Gear.lua specKeyOf: lower case, letters only, against each spec's
-    names). Forever Leveling BiS calls Feral's bear "bear"."""
+    names, SPEC_ALIASES)."""
     meta = (ref.gear.get("CLASSES") or {}).get(cls)
     if not meta or not isinstance(name, str):
         return None
     n = "".join(c for c in name.lower() if c.isalpha())
-    if n == "bear" and cls == "DRUID":
-        n = "feral"
+    n = SPEC_ALIASES.get(cls, {}).get(n, n)
     for spec in meta.get("specs") or []:
         if n == spec["key"] or n in (spec.get("names") or []) or n == "".join(
                 c for c in spec["label"].lower() if c.isalpha()):
@@ -839,7 +850,8 @@ def most_points(ref: Reference, cls: str, talents) -> str | None:
         if not isinstance(pts, (int, float)) or pts <= top:
             continue
         n = "".join(c for c in str(t.get("tree") or "").lower() if c.isalpha())
-        key = next((sp["key"] for sp in specs if n and n in (sp.get("names") or [])), None)
+        n = SPEC_ALIASES.get(cls, {}).get(n, n)
+        key = next((sp["key"] for sp in specs if n and (n == sp["key"] or n in (sp.get("names") or []))), None)
         key = key or (specs[i]["key"] if i < len(specs) else None)
         if key:
             best, top = key, pts
@@ -878,8 +890,7 @@ def resolve_spec(ref: Reference, cls: str, sheet: dict, override: str | None = N
     k = most_points(ref, cls, sheet.get("talents"))
     if k:
         return k, "talents"
-    meta = (ref.gear.get("CLASSES") or {}).get(cls) or {}
-    return meta.get("default"), "default"
+    return LEVELING_SPEC.get(cls), "default"
 
 
 # --- level-aware weights ---------------------------------------------------

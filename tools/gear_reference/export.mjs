@@ -15,7 +15,7 @@
 //     client stats and the Codex's release-safe quest and item sources).
 //     Items are parsed by ItemDB.Get,
 //     sources by ItemDB.Sources, quests by ItemDB.Quest.
-//   - addon/Polestar/Gear/Weights.lua, for its class rules only (CLASSES,
+//   - addon/Polestar/Gear/Gear.lua (Weights.lua up to v0.4.5.2), for its class rules only (CLASSES,
 //     PROFICIENCY).
 //
 // docs/gear-reference.md says what the file holds and whose it is.

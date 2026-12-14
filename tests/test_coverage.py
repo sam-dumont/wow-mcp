@@ -93,6 +93,21 @@ def test_the_recorder_is_partial_with_a_gap_or_switched_off():
     assert off["recorder"]["state"] == "partial" and "gaps" not in off["recorder"]
 
 
+def test_polestar_in_lite_mode_is_a_notice_on_its_source():
+    """Polestar v0.5.0's Lite Mode stops its dungeon runs and character sheets, the level splits go on:
+    the source stays, partial, with the way back; nothing else moves."""
+    c = "Testchar-Demo"
+    base = snap({c: ["wow-recorder", "wow-level"]},
+                {c: {"wow-recorder": "2026-12-14T09:05:00Z", "wow-level": "2026-12-14T08:00:00Z"}}, SETUP)
+    assert coverage.build(base, c, [])["polestar"] == {"state": "complete", "as_of": "2026-12-14T08:00:00Z"}
+    lite = coverage.build({**base, "setup": {**SETUP, "polestar_lite": True}}, c, [])
+    assert lite["polestar"] == {"state": "partial", "as_of": "2026-12-14T08:00:00Z", "fix": coverage.POLESTAR_LITE_FIX}
+    assert "/polestar full" in lite["polestar"]["fix"] and lite["recorder"]["state"] == "complete"
+    gaps = [{"level": 20}]
+    both = coverage.build({**base, "setup": {**SETUP, "polestar_lite": True}}, c, [], splits_missing=gaps)
+    assert both["polestar"]["gaps"] == gaps and both["polestar"]["fix"] == coverage.POLESTAR_LITE_FIX
+
+
 def test_battlenet_states():
     assert coverage.battlenet(None) == {"state": "unavailable"}  # no exporter on this server
     assert coverage.battlenet({}) == {"state": "unavailable", "fix": coverage.BNET_NEVER}

@@ -30,7 +30,7 @@ advice (`addon/Polestar/Gear/`, `addon/Polestar_ItemDB/`) is built from:
 | Part | From | Licence |
 | --- | --- | --- |
 | Quest rewards and item sources in `Polestar_ItemDB/Forever.lua` | Polestar's Codex. Its release uses Blizzard client facts, QuestieDB facts, pfQuest, web database facts, player recordings and Polestar's guides | Polestar GPL-3.0-only, pfQuest MIT, upstream source notices in `THIRD_PARTY.md` |
-| Who wears what: armour and weapon types per class and the level each is learned, the class masks, the specs and each class's levelling default (`Weights.lua` `CLASSES`, `PROFICIENCY`) | Polestar | GPL-3.0-only |
+| Who wears what: armour and weapon types per class and the level each is learned, the class masks and the specs (`Gear.lua` `CLASSES`, `PROFICIENCY`; `Weights.lua` up to v0.4.5.2) | Polestar | GPL-3.0-only |
 
 None of Polestar's weights or gear settings reach the file or the scores
 (owner, 2026-11-24): the items, their sources and the class rules are all
@@ -433,7 +433,7 @@ required level, if higher).
    its watcher sees a new Polestar release: docs/kb.md).
 2. `tools/gear_reference/dump.lua` loads `Gear/ItemDB.lua`, then the data
    addon's `Items.lua` and `Forever.lua` in the order of its `.toc`, then
-   `Weights.lua` for the class rules, each in an empty environment (no `io`,
+   `Gear.lua` for the class rules, each in an empty environment (no `io`,
    `os` or `load`). Items are parsed by `ItemDB.Get`, sources by
    `ItemDB.Sources`, quests by `ItemDB.Quest`, so the file reads the data the
    way the addon does.
@@ -443,7 +443,7 @@ required level, if higher).
 Under 3 seconds, the same file byte for byte on every run:
 
 ```sh
-git clone --depth 1 --branch v0.4.5.2 https://github.com/fitzforge/polestar /tmp/polestar
+git clone --depth 1 --branch v0.5.0 https://github.com/fitzforge/polestar /tmp/polestar
 node tools/gear_reference/export.mjs --polestar /tmp/polestar
 ```
 
@@ -460,7 +460,7 @@ files; kb-refresh does it on its own when the release passes its checks.
 | `names.<id>` | Item names, for the items with a source |
 | `sources.<id>[]` | `{kind: "quest", quest}`, `{kind: "drop", npc, npc_name, pct, zone, zone_name}` (npc 0 is trash) or `{kind: "craft", spell, profession, skill}` |
 | `quests.<id>` | `name`, `level`, `req`, `side` (1 Alliance, 2 Horde, 3 both), `zone_name`, `race` and `class` masks, `dungeon`, `choices[]` and `items[]` |
-| `gear` | Polestar's class rules: `CLASSES` (specs, class bit, levelling default) and `PROFICIENCY` (armour, weapons, shields, relics, dual wield) |
+| `gear` | Polestar's class rules: `CLASSES` (specs, class bit) and `PROFICIENCY` (armour, weapons, shields, relics, dual wield) |
 
 10,621 items, 3,529 of them with a source, 1,088 quests; 1.7 MB (about
 220 KB gzipped on the wire). `GEAR_REFERENCE_FILE` points at another file,
@@ -550,7 +550,7 @@ data has no recipe price or reputation gate, so none is shown).
    Exporter's save) when Battle.net has none or that read is the newer one. A hint,
    not a choice; the line says who read the talents. A character no source
    has a whole build for skips it.
-5. The class's levelling default in Polestar's class rules (Shadow for a Priest).
+5. The class's levelling default (Shadow for a Priest): `wowstats/gear.py` `LEVELING_SPEC`, the values Polestar's class rules carried up to v0.4.5.2 (v0.5.0 dropped them with its built-in weights).
 
 The page and the `gear` tool say which one won, in words: "Scored for Shadow
 because you picked Shadow in ForeverLevelingBiS." The shipper sends which

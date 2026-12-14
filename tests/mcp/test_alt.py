@@ -47,8 +47,11 @@ def test_pace_is_polestars_route_for_the_side_and_class_with_its_n(answers):
     ref = route.reference()
     routes = [r for r in ref.routes if r["faction"] == "Horde" and r["class"] == "WARRIOR"]
     assert p["n_routes"] == len(routes) > 0
-    per = [ref.level(lv, "Horde", "WARRIOR")["expected_s"] for lv in range(1, 60)]
-    assert p["hours_to_cap"] == round(sum(per) / 3600, 1)
+    # A level the side's routes never reach has no time (Polestar v0.5.0's Horde routes end at 58 on the
+    # planner's priors): summed without it, and named.
+    per = {lv: (ref.level(lv, "Horde", "WARRIOR") or {}).get("expected_s") for lv in range(1, 60)}
+    assert p["hours_to_cap"] == round(sum(s for s in per.values() if s) / 3600, 1)
+    assert p.get("levels_untimed", []) == [lv for lv, s in per.items() if not s]
     assert str(p["xp_per_hour"]).startswith("unknown")
 
 

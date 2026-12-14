@@ -188,7 +188,8 @@ def test_the_start_page_gets_the_setup_and_each_gap_once():
     q = store({HERO: ["wow-level", "wow-recorder"], ALT: ["wow-level", "wow-recorder", "wow-bags", "wow-gear:items"]}, setup=rep)
     out = missing.for_account(missing.snapshot(q))
     assert out["setup"] == {"at": "2026-11-19T10:00:00Z", "addons": rep["addons"], "recorder_on": True,
-                            "saved_chars": 1, "off": None, "combatlog": None, "shipper": None}
+                            "polestar_lite": None, "saved_chars": 1, "off": None, "combatlog": None,
+                            "shipper": None}
     by = {m["id"]: m for m in out["missing"]}
     assert by["gear"]["chars"] == [HERO] and by["quests"]["chars"] == [ALT]
     # The account page names whose gap it is, except the account's own.
