@@ -15,6 +15,15 @@ time. Per workload (WORKLOADS, #825):
   uploads    browse's readers while accounts 1..N upload their held-back
              events: one every --upload-every seconds (the publish
              interval) and all of them at once halfway (the burst)
+  sessions   people playing, not a sweep (the capacity plan's think-time
+             profile): N accounts online out of --accounts, each one
+             uploading every --session-upload-s (the shipper's 300 s),
+             making one MCP call of the browse mix every ~--session-call-s
+             (random, 1,000 s by default: 6.8 calls a day over a 2 h
+             session) and opening the private page once (run_sessions).
+             The others are logged in and idle: the server's own market
+             pass and daily rebuild are their only load. --duration is
+             the session's length.
 
 Every answer is judged (judge): a transport error, a timeout, a non-200, a
 JSON-RPC error, an isError answer (a refusal of this valid workload
@@ -64,7 +73,7 @@ import report  # noqa: E402
 BROWSE = {"character_summary": 20, "next_moves": 15, "gear": 12, "kb_search": 12, "plan_session": 10,
           "professions": 10, "prices": 8, "dungeons": 8}
 ANALYTICS = {"query_metric": 45, "play_sql": 45, "analysis_brief": 10}
-WORKLOADS = {"browse": BROWSE, "analytics": ANALYTICS, "uploads": BROWSE}
+WORKLOADS = {"browse": BROWSE, "analytics": ANALYTICS, "uploads": BROWSE, "sessions": BROWSE}
 MIX = BROWSE
 GROUPS = ("zone", "level", "hour")
 KB_QUERIES = ("best zone to level at 30", "where to train mining", "Scarlet Monastery quests",
@@ -533,6 +542,120 @@ def run_level(accts: list[Account], workload: str, duration: float, seed: int, l
             "inflight_avg": inflight["area"] / max(1e-9, t1 - t0)}
 
 
+# What the private page asks for when it opens (web/app.js): the page, then
+# the first tab's answers for the character it shows.
+PAGE = ("/api/config", "/api/chars")
+PAGE_CHAR = ("/api/char", "/api/overview", "/api/fights", "/api/talents", "/api/timeline", "/api/journal",
+             "/api/news", "/api/plan")
+PROBE_S = 15.0  # sessions: how often an account with an upload not yet seen asks character_summary
+
+
+def open_page(acct: Account, uploads: Uploads) -> tuple[str, str]:
+    """(outcome, detail) of opening the private page as the account's login
+    proxy sends it: every request 200, else the first that wasn't."""
+    who = {**uploads.host, "X-Forwarded-User": acct.sub, "X-Proxy-Auth": uploads.secret}
+    q = "?" + urllib.parse.urlencode({"char": acct.char}) if acct.char else ""
+    paths = [("/", {"Accept": "text/html"}), *((p, {}) for p in PAGE), *((p + q, {}) for p in PAGE_CHAR)]
+    for path, extra in paths:
+        try:
+            r = uploads.http.get(uploads.ui + path, headers={**who, **extra})
+        except Exception as e:  # noqa: BLE001 - a reset, a timeout: the open failed
+            return ("timeout" if "Timeout" in type(e).__name__ else f"transport:{type(e).__name__}"), path
+        if r.status_code != 200:
+            return ("building" if r.status_code == 503 else f"http_{r.status_code}"), path
+    return "ok", ""
+
+
+def run_sessions(accts: list[Account], duration: float, seed: int, label: str, uploads: Uploads,
+                 upload_s: float, call_s: float, mix: dict[str, int] | None = None) -> dict:
+    """The think-time profile: each account in `accts` online for
+    `duration`. Per account, from a random start in its first upload
+    interval: an upload every `upload_s`, one MCP call of the mix after an
+    exponential wait of mean `call_s` (then again), the private page once
+    in the session's first `upload_s`, and while an upload isn't seen yet
+    a character_summary every PROBE_S (`probe`: when the upload showed,
+    report's fresh_max). Each account's work is one thread, one thing at a
+    time, as one person's shipper and assistant."""
+    mix = mix or WORKLOADS["sessions"]
+    tools_, weights = list(mix), list(mix.values())
+    out: list[dict] = []
+    lock = threading.Lock()
+    inflight = {"now": 0, "max": 0, "area": 0.0, "t": time.monotonic()}
+    t0, start = time.time(), time.monotonic()
+    end = start + duration
+    stop = threading.Event()
+
+    def tick(delta: int):
+        with lock:
+            now = time.monotonic()
+            inflight["area"] += inflight["now"] * (now - inflight["t"])
+            inflight["t"], inflight["now"] = now, inflight["now"] + delta
+            inflight["max"] = max(inflight["max"], inflight["now"])
+
+    def record(a: Account, tool: str, s: float, verdict: str, detail: str, size: int = 0, probe: bool = False):
+        with lock:
+            out.append({"level": label, "worker": a.i, "account": a.i, "tool": tool, "start": s,
+                        "seconds": time.time() - s, "outcome": verdict, "detail": detail, "bytes": size,
+                        "cold": False, "probe": probe})
+
+    def ask(a: Account, tool: str, args: dict, probe: bool = False):
+        s = time.time()
+        tick(1)
+        outcome, size, res = a.answer(tool, sent(args))
+        tick(-1)
+        verdict, detail = judge(a, tool, args, outcome, res, s)
+        if verdict == "ok" and time.time() - s > a.net.timeout:
+            verdict, detail = "timeout", f"answered after {time.time() - s:.0f} s"
+        record(a, tool, s, verdict, detail, size, probe)
+
+    def person(w: int):
+        rng = random.Random(seed * 1000 + w)
+        a = accts[w]
+        now = time.monotonic()
+        nxt_up = now + rng.uniform(0, upload_s)
+        nxt_call = now + rng.expovariate(1 / call_s)
+        page_at = now + rng.uniform(0, upload_s)
+        nxt_probe = None
+        while True:
+            now = time.monotonic()
+            if now >= end:
+                return
+            if page_at is not None and now >= page_at:
+                page_at, s = None, time.time()
+                tick(1)
+                verdict, detail = open_page(a, uploads)
+                tick(-1)
+                record(a, "dashboard", s, verdict, detail)
+            elif now >= nxt_up:
+                uploads.send(a, label, "session")
+                nxt_up += upload_s
+                nxt_probe = time.monotonic() + PROBE_S
+            elif now >= nxt_call:
+                tool = rng.choices(tools_, weights)[0]
+                ask(a, tool, args_for(tool, rng, a.char))
+                nxt_call = time.monotonic() + rng.expovariate(1 / call_s)
+            elif nxt_probe is not None and now >= nxt_probe:
+                if a.pending:
+                    ask(a, "character_summary", {}, probe=True)
+                    nxt_probe = time.monotonic() + PROBE_S
+                else:
+                    nxt_probe = None
+            else:
+                due = [t for t in (page_at, nxt_up, nxt_call, nxt_probe, end) if t is not None]
+                stop.wait(max(0.05, min(due) - now))
+
+    threads = [threading.Thread(target=person, args=(w,), daemon=True) for w in range(len(accts))]
+    for th in threads:
+        th.start()
+    for th in threads:
+        th.join()
+    t1 = time.time()
+    tick(0)
+    return {"label": label, "workload": "sessions", "concurrency": len(accts), "accounts": [a.i for a in accts],
+            "think": call_s, "start": t0, "end": t1, "calls": out, "inflight_max": inflight["max"],
+            "inflight_avg": inflight["area"] / max(1e-9, t1 - t0), "upload_s": upload_s}
+
+
 def settle(accts: list[Account], conc: int, timeout: float, pause: float, sampler: Sampler, runs: list) -> None:
     """Every account answers character_summary once before the sweep (after
     an upload the server rebuilds each person's prepared answers; the sweep
@@ -640,6 +763,10 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--hold", type=int, default=1200, help="events each account held back at the seed")
     ap.add_argument("--parts", type=int, default=100, help="the held events go in this many uploads")
     ap.add_argument("--upload-every", type=float, default=20, help="seconds between staggered uploads")
+    ap.add_argument("--session-upload-s", type=float, default=300,
+                    help="sessions: seconds between one online account's uploads (the shipper's interval)")
+    ap.add_argument("--session-call-s", type=float, default=1000,
+                    help="sessions: mean seconds between one online account's MCP calls")
     ap.add_argument("--alts", type=int, default=0)
     ap.add_argument("--roster-offset", type=int, default=0)
     ap.add_argument("--end-day", help="the seed's --end-day (the held lines must be the same)")
@@ -651,15 +778,15 @@ def main(argv: list[str]) -> int:
     a = ap.parse_args(argv)
     maps = dict(m.split("=", 1) for m in a.map)
     if a.mix:
-        WORKLOADS["browse"] = WORKLOADS["uploads"] = json.loads(a.mix)
+        WORKLOADS["browse"] = WORKLOADS["uploads"] = WORKLOADS["sessions"] = json.loads(a.mix)
     levels = [int(x) for x in a.levels.split(",") if x.strip()]
     workloads = [w for w in a.workloads.split(",") if w]
     if unknown := set(workloads) - set(WORKLOADS):
         sys.exit(f"unknown workloads {sorted(unknown)}")
     if max(levels) > a.accounts:
         sys.exit(f"level {max(levels)} needs that many accounts; --accounts {a.accounts}")
-    if "uploads" in workloads and not (a.ui and a.proxy_secret_file):
-        sys.exit("the uploads workload needs --ui and --proxy-secret-file")
+    if {"uploads", "sessions"} & set(workloads) and not (a.ui and a.proxy_secret_file):
+        sys.exit("the uploads and sessions workloads need --ui and --proxy-secret-file")
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
 
@@ -676,7 +803,7 @@ def main(argv: list[str]) -> int:
     if not a.no_warmup:
         settle(accts, min(4, len(accts)), a.settle_timeout, a.settle_pause, sampler, runs)
         time.sleep(a.cooldown)
-    uploads = Uploads(a, maps) if "uploads" in workloads else None
+    uploads = Uploads(a, maps) if {"uploads", "sessions"} & set(workloads) else None
     limit = int(a.limit_gib * 2**30)
     # analytics: account 1 (the long history, when it has it) and accounts no analytics call touched yet.
     out_ = {int(x) for x in a.exclude.split(",") if x}
@@ -702,11 +829,15 @@ def main(argv: list[str]) -> int:
                 waited = quiet(sampler, a.quiet_cpu) if a.quiet_cpu and a.sampler else None
                 if a.quiet_cpu and a.sampler:
                     print(f"{label}: server quiet after {_s(waited)}", flush=True)
-                r = run_level(group, wl, a.duration, a.seed + 100 * n + rep, label, a.think,
-                              uploads=uploads if wl == "uploads" else None, upload_every=a.upload_every)
+                if wl == "sessions":
+                    r = run_sessions(group, a.duration, a.seed + 100 * n + rep, label, uploads,
+                                     a.session_upload_s, a.session_call_s)
+                else:
+                    r = run_level(group, wl, a.duration, a.seed + 100 * n + rep, label, a.think,
+                                  uploads=uploads if wl == "uploads" else None, upload_every=a.upload_every)
                 r["large"] = [int(x) for x in a.large.split(",") if x]
                 r["quiet_wait_s"] = waited
-                if wl == "uploads":
+                if wl in ("uploads", "sessions"):
                     r["drain_s"] = drain(group)
                     r["uploads"] = [u for u in uploads.log if u["level"] == label]
                 runs.append(r)
@@ -729,7 +860,8 @@ def main(argv: list[str]) -> int:
             "mix": WORKLOADS["browse"], "limit_bytes": report.limit_of(sampler.samples, limit),
             "mcp_url": a.mcp_url, "sampler": bool(a.sampler), "timeout": a.timeout,
             "large": [int(x) for x in a.large.split(",") if x], "excluded": sorted(out_),
-            "upload_every": a.upload_every,
+            "upload_every": a.upload_every, "session_upload_s": a.session_upload_s,
+            "session_call_s": a.session_call_s,
             "relogins": sum(x.relogins for x in accts), "sweep": sweep}
     (out / "results.json").write_text(json.dumps({"meta": meta, "runs": runs, "samples": sampler.samples}))
     (out / "report.md").write_text(report.render(meta, runs, sampler.samples))
