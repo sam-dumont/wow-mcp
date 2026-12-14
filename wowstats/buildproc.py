@@ -56,7 +56,6 @@ from pathlib import Path
 ENV_FD = "WOW_PARENT_FD"
 ENV_KEY = "WOW_BUILD_KEY_FILE"
 ENV_SHARD = "WOW_BUILD_SHARD"  # "i/n": this builder is number i of n
-ENV_WORKERS = "WOW_BUILDERS"
 SOCKET = "builder-{}.sock"
 KEY = "builder.key"
 RESTART_S = 1.0
@@ -187,12 +186,12 @@ _BUILDERS: list[Builder] = []
 def workers(env: dict) -> int:
     """How many builder processes `ui` starts (WOW_BUILDERS; the module's
     docstring says why the CPUs less one); 0: it builds in its own."""
-    raw = (env.get(ENV_WORKERS) or "").strip()
+    raw = (env.get("WOW_BUILDERS") or "").strip()
     if raw:
         try:
             return max(0, int(raw))
         except ValueError:
-            raise ValueError(f"{ENV_WORKERS} must be a whole number, not {raw!r}") from None
+            raise ValueError(f"WOW_BUILDERS must be a whole number, not {raw!r}") from None
     from wowstats import prebuilt
 
     return max(1, prebuilt.cpus() - 1)
