@@ -313,14 +313,34 @@ def test_the_shipped_lane_covers_every_class(cls):
     assert cm.paragraph(cls, None, 30, TODAY)["text"]
 
 
-def test_a_newer_reviewed_weekly_summary_takes_over(monkeypatch):
+def _curated(cls, spec):
+    return next(s for s in LANE["statements"] if s["class"] == cls and s["spec"] == spec and s["aspect"] == "summary")
+
+
+def test_a_newer_weekly_summary_of_higher_authority_takes_over(monkeypatch):
     newer = {**SRC, "id": "w:9", "class": "Mage", "aspect": "summary", "spec": "Frost", "date": "2026-11-26",
-             "last_verified": "2026-11-27", "text": "Frost is still first. Ice Lance carries it."}
+             "source_type": "official", "last_verified": "2026-11-27", "text": "Frost is still first."}
     monkeypatch.setattr(cm, "lanes", lambda: {"meta": LANE, "weekly": [*WEEKLY, {"statements": [newer]}]})
-    p = cm.paragraph("Mage", "Frost", 30, date(2026, 11, 28))
-    assert p["text"] == "Frost is still first. Ice Lance carries it." and p["checked"] == "2026-11-27"
+    p = cm.paragraph("Mage", "Frost", 30, date(2026, 11, 28), cite=True)
+    assert p["evidence"][0]["id"] == "w:9" and p["checked"] == "2026-11-27"
     # An aspect statement is the meta's own part, not a "what changed" line.
     assert all(s["id"] != "w:9" for s in cm.shifts("MAGE", "Frost"))
+
+
+def test_a_newer_one_line_guide_summary_never_replaces_the_curated_paragraph(monkeypatch):
+    """#875: a weekly guide row of one sentence, newer and even rated higher,
+    took the place of Shadow's curated three sentences on the page."""
+    cur = _curated("MAGE", "Frost")
+    one = {**SRC, "id": "w:10", "class": "Mage", "aspect": "summary", "spec": "Frost", "date": "2026-11-26",
+           "confidence": "high", "text": "Frost mages freeze things."}
+    monkeypatch.setattr(cm, "lanes", lambda: {"meta": LANE, "weekly": [*WEEKLY, {"statements": [one]}]})
+    p = cm.paragraph("Mage", "Frost", 30, date(2026, 11, 28), cite=True)
+    assert p["evidence"][0]["id"] == cur["id"]
+    assert p["text"].startswith(" ".join(cur["text"].split()))
+    # Among weekly rows of one authority, the more complete wins over the newer.
+    long_ = {**one, "id": "w:11", "date": "2026-11-20", "text": "Frost levels safely. Blizzard for packs. Nova."}
+    monkeypatch.setattr(cm, "lanes", lambda: {"meta": {}, "weekly": [{"statements": [one, long_]}]})
+    assert cm.paragraph("Mage", "Frost", 30, date(2026, 11, 28), cite=True)["evidence"][0]["id"] == "w:11"
 
 
 def test_one_patch_note_from_two_sources_is_one_shift(monkeypatch):

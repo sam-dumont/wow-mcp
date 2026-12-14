@@ -177,8 +177,9 @@ def _item(s: dict, cite: bool, **extra) -> dict:
 
 def _pool() -> list[dict]:
     """The class-meta lane's statements, and the weekly pass's that name an
-    aspect (merged after review): a newer summary or standing replaces the
-    lane's in what is shown first."""
+    aspect (merged after review): a newer standing replaces the lane's in
+    what is shown first; the paragraph's summary is chosen by authority and
+    substance (_best_summary)."""
     from .analysis import kbschema
 
     weekly = [s for lane in lanes()["weekly"] for s in lane.get("statements") or [] if s.get("aspect") in ASPECTS]
@@ -254,6 +255,32 @@ def meta_spec(cls: str, spec: str | None) -> str | None:
 # ------------------------------------------------------------------ the paragraph
 
 
+def _sentences(text) -> int:
+    return len(re.findall(r"[.!?](\s|$)", " ".join(str(text or "").split())))
+
+
+def _best_summary(sums: list[dict], spec: str | None) -> dict:
+    """The summary the paragraph tells, by authority and substance, never by
+    date alone: the spec's own before the class-wide, Forever's before a
+    Classic fallback, then the higher source authority (the KB's label order,
+    kbfacts.AUTHORITY), then the curated class-meta lane's over a weekly
+    pass's, then the most complete (sentences, then words). Only among equals
+    does the newer win (`sums` comes newest first). A newer one-line guide
+    summary so never replaces a curated paragraph (#875 turned Shadow's three
+    sentences into "Shadow Priests provide passive healing...")."""
+    from .analysis.kbfacts import AUTHORITY
+
+    curated = {s.get("id") for s in lanes()["meta"].get("statements") or [] if s.get("id")}
+
+    def key(s: dict) -> tuple:
+        t = s.get("source_type")
+        return (not (spec and s.get("spec") == spec), s.get("scope") != "forever",
+                AUTHORITY.index(t) if t in AUTHORITY else len(AUTHORITY), s.get("id") not in curated,
+                -_sentences(s.get("text")), -len(str(s.get("text") or "").split()))
+
+    return min(sums, key=key)
+
+
 def paragraph(cls_raw, spec_raw=None, level: int | None = None, today: date | None = None, *,
               cite: bool = False) -> dict | None:
     """The character page's "state of the meta": three or four sentences for
@@ -269,12 +296,12 @@ def paragraph(cls_raw, spec_raw=None, level: int | None = None, today: date | No
         or statements(cls, "summary", None, level)
     if not sums:
         return None
-    base = sums[0]
+    base = _best_summary(sums, told)
     text = " ".join(str(base.get("text") or "").split())
     used = [base]
     news = shifts(cls, told, 1)
     if news and (_day(news[0].get("date")) or "") > (_day(base.get("date")) or "") \
-            and len(re.findall(r"[.!?](\s|$)", text)) < 4:
+            and _sentences(text) < 4:
         text += f" Since {_month_day(news[0]['date'])}: {_first_sentence(news[0].get('text'))}"
         used.append(news[0])
     from . import news
