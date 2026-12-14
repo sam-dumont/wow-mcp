@@ -1114,14 +1114,27 @@ class Store:
                     self._once = None
 
     def _instant(self, base: str, q: str) -> list[dict]:
+        from . import answerdeps
+
         memo = getattr(self, "_once", None)
         if memo is not None and (base, q) in memo:
-            return copy.deepcopy(memo[(base, q)])
-        body = json.loads(http_get(f"{base}/api/v1/query", {"query": q}))
-        rows = body.get("data", {}).get("result", [])
-        if memo is not None:
-            memo[(base, q)] = copy.deepcopy(rows)
+            rows = copy.deepcopy(memo[(base, q)])
+        else:
+            body = json.loads(http_get(f"{base}/api/v1/query", {"query": q}))
+            rows = body.get("data", {}).get("result", [])
+            if memo is not None:
+                memo[(base, q)] = copy.deepcopy(rows)
+        # The answer being worked out read this: stale when it reads otherwise (prebuilt._vm_moved).
+        answerdeps.note_vm(base, q, rows)
         return rows
+
+    def vm_again(self, token: str) -> str:
+        """A "vm:" token's digest now: its query asked again, past read_once."""
+        from . import answerdeps
+
+        base, _, q = token[3:].partition("|")
+        body = json.loads(http_get(f"{base}/api/v1/query", {"query": q}))
+        return answerdeps.vm_digest(body.get("data", {}).get("result", []))
 
     def vm_query(self, q: str) -> list[dict]:
         return self._instant(self.vm_url, q)
@@ -1131,6 +1144,9 @@ class Store:
         return self._instant(self.profile_vm_url, q)
 
     def vm_range(self, q: str, start: datetime, end: datetime, step: str) -> list[dict]:
+        from . import answerdeps
+
+        answerdeps.note_vm_range(self.vm_url)
         body = json.loads(http_get(f"{self.vm_url}/api/v1/query_range",
                                    {"query": q, "start": str(int(start.timestamp())),
                                     "end": str(int(end.timestamp())), "step": step}))
@@ -1326,6 +1342,9 @@ class Store:
 
     def profile_range(self, q: str, start: datetime, end: datetime, step: str) -> list[dict]:
         """vm-wow over time (query_range) for the character profile series."""
+        from . import answerdeps
+
+        answerdeps.note_vm_range(self.profile_vm_url)
         body = json.loads(http_get(f"{self.profile_vm_url}/api/v1/query_range",
                                    {"query": q, "start": str(int(start.timestamp())),
                                     "end": str(int(end.timestamp())), "step": step}))
@@ -1417,6 +1436,9 @@ class Store:
         stamp = (self.talent_read_at(name), end.strftime("%Y-%m-%d")) if now is None else (None, "")
         have = _TALENT_READINGS.get(memo)
         if stamp[0] is not None and have is not None and have[0] == stamp:
+            from . import answerdeps
+
+            answerdeps.note_vm_range(self.profile_vm_url)  # the reads it stands for, as when read
             return copy.deepcopy(have[1])
         pts = self.profile_range(f"last_over_time(wow_character_talent_points{sel}[3m])", start, end, "1h")
         if not pts:

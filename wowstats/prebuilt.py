@@ -71,6 +71,8 @@ import threading
 import time
 import weakref
 from collections.abc import Mapping
+from concurrent.futures import Future
+from concurrent.futures import TimeoutError as FutureTimeout
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -81,6 +83,15 @@ from wowstats.stores import SourceError, iso, public_error
 CHECK_S = 60  # the builder's pass; no source written (wow-mcp 0.6.0, 3c66c106)
 MARKET_S = 300
 MAX_AGE_S = 86400
+# A request that asks for an answer the lazy set doesn't hold (Prebuilt.lazy)
+# waits this long for it, then the page shows its loading state and asks
+# again (Rebuilding, "working"); an MCP call waits for it whole.
+LAZY_WAIT_S = 15.0
+# What a request may ask to be worked out (Prebuilt.work_out): the App
+# methods the page and the MCP read their answers through, nothing else.
+LAZY_CALLS = frozenset({"chars", "api_chars", "char", "api_char", "api_journal", "journal", "news", "gear", "standing_advice",
+                        "timeline", "snapshot", "talents", "fights", "overview", "loot", "dungeons", "meta",
+                        "people", "plan", "market", "prices", "facts", "mcp_roster", "mcp_answer"})
 
 # Wakes the builder early: a plan was made, the next build shouldn't wait.
 WAKE = threading.Event()
@@ -267,7 +278,7 @@ def facts(env: dict, char: str) -> dict | None:
     s = max(watched, key=lambda x: x.built_at)  # two on one folder: the one built last
     key = facts_key(char)
     try:
-        return Shelf(s).read(key)
+        return Shelf(s).read(key, ("facts", ((char or "").strip().replace(" ", "-"),)), None)
     except NotBuilt:
         raise NotBuilt(key, s.fact_errors.get(key, "")) from None
 
@@ -517,6 +528,35 @@ class Build:
             self.on_stage()
 
 
+class _Working(dict):
+    """A lazy answer's work (Prebuilt.work_out), as ui.App.cached's build
+    path reads it: an answer the set holds while what it read holds is
+    taken from it, with its inputs; one worked out goes into the set as
+    soon as it is made (Prebuilt._put), its inputs with it."""
+
+    __slots__ = ("s", "now", "deps", "made")
+
+    def __init__(self, s: Prebuilt, now: tuple):
+        super().__init__()
+        self.s, self.now, self.made = s, now, set()
+        self.deps: dict = {}
+
+    def __contains__(self, key) -> bool:
+        if dict.__contains__(self, key):
+            return True
+        hit = self.s._fresh(key, self.now)
+        if hit is None:
+            return False
+        dict.__setitem__(self, key, hit)
+        self.deps[key] = self.s.deps.get(key)
+        return True
+
+    def __setitem__(self, key, value) -> None:
+        dict.__setitem__(self, key, value)
+        self.made.add(key)
+        self.s._put(key, value, self.deps.get(key))
+
+
 class Prebuilt:
     """One App's set of answers (None until the first build)."""
 
@@ -590,6 +630,31 @@ class Prebuilt:
         self.dirty_seen = 0
         self._dirty_ask = 0
         self._wrote_error: str | None = None  # the last failed write of the set's file, said once
+        # The lazy set (lazy): one answer worked out at a time per person,
+        # each asked for once however many requests wait on it (_flight).
+        self._lazy: bool | None = None
+        self._work_lock = threading.Lock()
+        self._flights: dict[str, Future] = {}
+        self._flights_lock = threading.Lock()
+        self._expired: tuple | None = None  # the (write generation, data mark) the views were last expired at
+
+    @property
+    def lazy(self) -> bool:
+        """The answers are worked out on their first request after a change
+        and kept until what they read moves (owner, 2026-12-14: "every other
+        answer is computed on its first request after a change, then cached
+        until its own data changes"): the full view's, the MCP's stored reads
+        with it. A check only says which answers what moved makes stale
+        (_invalidate). The public view's set stays built whole on each
+        change (the public dashboard is precomputed, never computed when
+        asked). A test sets it to build a full view's set whole."""
+        if self._lazy is not None:
+            return self._lazy
+        return getattr(self.app, "view", "") == "full"
+
+    @lazy.setter
+    def lazy(self, on: bool) -> None:
+        self._lazy = on
 
     @property
     def watched(self) -> bool:
@@ -765,6 +830,13 @@ class Prebuilt:
                 _, _, loc, tenant, gen, _ = answerdeps.parse_value(tok, dig)
                 if eventstore.generation(loc, tenant) > gen:
                     return "new data"
+            elif tok.startswith(("vm:", "vmr:")):
+                continue  # asked again when Battle.net's fingerprint moves (_vm_moved), never per read
+            elif tok == "until:":
+                # A row it counted left its window: the lazy set's answer alone is
+                # out of date (a built set has the whole set's edge: due's "window").
+                if self.lazy and time.time() >= float(dig or "inf"):
+                    return "changed"
             elif self._now(tok, memo) != dig:
                 return "changed"
         return None
@@ -774,8 +846,8 @@ class Prebuilt:
         they read ("!" where two answers read it at different digests)."""
         out: dict[str, str] = {}
         for deps in list(self.deps.values()):  # a copy: a market build adds to it meanwhile
-            for tok, dig in deps.items():
-                if not tok.startswith(("ev:", "val:")):
+            for tok, dig in list(deps.items()):
+                if not tok.startswith(answerdeps.NOT_FILES):
                     out[tok] = dig if out.get(tok, dig) == dig else "!"
         return out
 
@@ -994,7 +1066,8 @@ class Prebuilt:
                                                  "stage": b.stage}}
 
     def _commit(self, *, promote: bool = False, start: list | None = None, upsert=(), drop=(),
-                deps: list | None = None, end_build: bool = False, set_doc: bool = False) -> None:
+                deps: list | None = None, end_build: bool = False, set_doc: bool = False,
+                clear: bool = False) -> None:
         """One change of the set's file, whole: `start`, a build's start with
         the answers it keeps from the set (their inputs as now); `promote`,
         the build's answers become the set; `upsert`/`drop`, set answers
@@ -1008,6 +1081,9 @@ class Prebuilt:
             return
         try:
             with t.writing():
+                if clear:  # the lazy set's start: nothing kept from another release or the last run's build
+                    for slot in (SET, BUILD, VARIANT):
+                        t.drop(slot)
                 if start is not None:
                     t.drop(BUILD)
                     t.copy(SET, BUILD, start)
@@ -1023,7 +1099,7 @@ class Prebuilt:
                     t.drop(SET, list(drop))
                 if deps:
                     t.set_deps(SET, {k: self._out(self.deps.get(k)) for k in deps})
-                if self.answers is not None and (set_doc or promote or upsert or drop or deps):
+                if self.answers is not None and (set_doc or promote or upsert or drop or deps or clear):
                     t.put_state("set", self._set_doc())
                 t.put_state("live", self._live_doc())
             self._wrote_error = None
@@ -1115,9 +1191,14 @@ class Prebuilt:
         if hit is None:
             return None
         if self._stale(stamp, key, now) is not None:
-            if self.watched:
+            if self.watched and not self.lazy:
                 WAKE.set()  # built from inputs that moved: the builder catches up now
             return None
+        return self._served(hit)
+
+    def _served(self, hit: dict) -> dict:
+        """An answer of the set as a reader gets it: "as of" the last check
+        that found nothing new, and marked stale while the stores don't answer."""
         out = {**hit, "generated_at": self.checked_at or hit.get("generated_at")}
         if self.error:  # the detail stays in self.error, for the owner's overview (wowstats.admin)
             out.update(stale=True, error=self.public_error or "the data store didn't answer")
@@ -1380,6 +1461,14 @@ class Prebuilt:
         """Rebuild when the data moved; returns why it did, or None."""
         before = self.built_at
         why = self._check(now)
+        if self.lazy:
+            # Nothing is built here: the scans' count is read once per check that found something,
+            # and the copies of the events are made by the first answer that reads them.
+            if why is not None or getattr(self.app, "price_history", None) is not None \
+                    and self.app.price_history.mark is None:
+                self.price_history()
+            self._cold = False
+            return why
         if self.built_at != before or why is None and getattr(self.app, "price_history", None) is not None \
                 and self.app.price_history.mark is None:
             # A new scan is new data: it comes with a build. Before the warm-up below (15 to 68 s): its
@@ -1434,12 +1523,232 @@ class Prebuilt:
                 if (self.checked_at[:16], self.error) != was:
                     self._publish()  # "as of" moves by the minute: the readers' copy with it
                 return None
+            if self.lazy:
+                return self._invalidate(now, why, due, mark, gen, hide)
             # Several people build at once, within the memory headroom; fresh data first (Memory).
             slot = MEMORY.acquire(lambda: self.lane(why), self.build_s)
             try:
                 return self._build_now(now, why, due, mark, gen, inputs, hide)
             finally:
                 MEMORY.release(slot)
+
+    # ------------------------------------------------------------ the lazy set
+
+    def _invalidate(self, now: float, why: str, due: dict, mark, gen: int, hide: str) -> str:
+        """The lazy set's check (lazy), under _lock: the answers what moved
+        makes stale leave the set, nothing is worked out. Each answer goes
+        by what it read (wowstats.answerdeps): an upload, the rows it read;
+        a plan or a gear choice, its file; Battle.net's daily refresh, the
+        vm-wow reads it made, asked again (_vm_moved); a window's edge, its
+        own. The market every MARKET_S, as its pass did. Everything goes at
+        a first check, a new day or new item facts (dated parts and names in
+        every answer), the daily rebuild and a change of the hidden names."""
+        t0 = time.monotonic()
+        first = self.answers is None or self.mark is None
+        parts = moved(self.mark, mark, gen != self.gen) if why == "new data" and not first else []
+        every = (first or hide != self.hide or bool(due.get("daily rebuild"))
+                 or bool({"item facts", "suffix tables", "day", "mark shape"} & set(parts)))
+        answers = self.answers if self.answers is not None else {}
+        keys = list(answers)
+        if every:
+            gone = set(keys)
+        else:
+            self.confirm_values(self.deps)
+            memo: dict = {}
+            gone = {k for k in keys if self.deps.get(k) is None or self._moved(self.deps[k], memo) is not None}
+            if self.dirty:
+                gone |= {k for k in keys if kind_of(k) in CHOICE}
+            if due.get("market"):
+                gone |= {k for k in keys if k.startswith("market:")}
+            if "Battle.net" in parts:
+                vm: dict = {}
+                gone |= {k for k in keys if k not in gone and self._vm_moved(self.deps.get(k), vm)}
+        with self._variants_lock:
+            if every:
+                self.variants = {}
+        if first:
+            self.answers, self.deps = {}, {}
+        else:
+            for k in gone:
+                answers.pop(k, None)
+                self.deps.pop(k, None)
+        self.mark, self.gen, self.hide = mark, gen, hide
+        self.carried, self.replacing, self.build, self.failed = None, None, None, []
+        if every:
+            self.built_at = now
+        if first or due.get("market"):
+            self.market_at = now
+        self.until = math.inf  # each answer has its own window edge ("until:")
+        self.dirty = False
+        self.dirty_seen = max(self.dirty_seen, self._dirty_ask)
+        self.inputs = self._recorded()
+        self.stamp = (gen, self.inputs, hide)
+        self.expected = len(self.answers)
+        self.checked_at, self.error = iso(datetime.now(UTC)), None
+        self._since = None
+        self._commit(drop=sorted(gone), clear=first, set_doc=True)
+        self.seconds = round(time.monotonic() - t0, 1)
+        log(f"{why}" + (f" ({', '.join(parts)})" if parts else "")
+            + f": {len(gone)} answers stale, {len(self.answers)} kept, worked out when asked; "
+            + f"account {self.who()}, {(tuple(mark) + ('?', '?'))[1]} events")
+        if why != "market":
+            for hook in ON_BUILD:
+                try:
+                    hook(self.app)
+                except Exception as e:  # noqa: BLE001 - a hook's bug never fails the check
+                    log(f"after the check: {e!r}")
+        return why
+
+    def _vm_moved(self, deps: dict | None, memo: dict) -> bool:
+        """Whether a vm-wow read the answer made reads otherwise now: each
+        instant query asked again once per check (memo), any range read
+        stale (the talent history: Battle.net's refresh moves it)."""
+        for tok, dig in (deps or {}).items():
+            if tok.startswith("vmr:"):
+                return True
+            if not tok.startswith("vm:"):
+                continue
+            if tok not in memo:
+                try:
+                    memo[tok] = self.app.store.vm_again(tok)
+                except Exception:  # noqa: BLE001 - vm-wow down: worked out again when asked
+                    memo[tok] = None
+            if memo[tok] != dig:
+                return True
+        return False
+
+    def _fresh(self, key: str, now: tuple) -> dict | None:
+        """The set's answer for `key` while what it read holds, else None."""
+        answers = self.answers
+        hit = answers.get(key) if answers is not None else None
+        if hit is None or self._stale(self.stamp, key, now) is not None:
+            return None
+        return hit
+
+    def _put(self, key: str, value: dict, deps: dict | None) -> None:
+        """An answer worked out on request, into the set and its file at once."""
+        with self._lock:
+            new = self.answers is None
+            if new:
+                self.answers = {}
+            self.answers[key] = value
+            self.deps[key] = dict(deps or {})
+            self.expected = len(self.answers)
+        t = self.table()
+        if t is None:
+            return
+        try:
+            t.put(SET, key, value, self._out(self.deps[key]))
+            if new:
+                self._publish()
+        except (sqlite3.Error, OSError, TypeError, ValueError) as e:
+            if repr(e) != self._wrote_error:
+                log(f"an answer wasn't written to the set's file: {e!r}")
+            self._wrote_error = repr(e)
+
+    def _flight(self, key: str, fn, wait: float | None) -> dict:
+        """fn()'s answer for `key`, worked out once however many ask at once:
+        the others wait on the first. `wait` None: until it is in; else that
+        many seconds, then Rebuilding ("working"): the page shows its loading
+        state and asks again, the work goes on."""
+        with self._flights_lock:
+            fut = self._flights.get(key)
+            lead = fut is None
+            if lead:
+                fut = self._flights[key] = Future()
+
+        def run():
+            try:
+                fut.set_result(fn())
+            except BaseException as e:  # noqa: BLE001 - every waiter gets it
+                fut.set_exception(e)
+            finally:
+                with self._flights_lock:
+                    if self._flights.get(key) is fut:
+                        del self._flights[key]
+
+        if lead:
+            if wait is None:
+                run()
+            else:
+                threading.Thread(target=run, name="lazy-answer", daemon=True).start()
+        try:
+            return fut.result(timeout=wait)
+        except FutureTimeout:
+            raise Rebuilding({"rebuilding": True, "why": "working", "since": iso(datetime.now(UTC)),
+                              "expected_s": None, "line": "Working this out."}, 2) from None
+
+    def work_out(self, key: str, call: tuple, wait: float | None = None) -> dict:
+        """The answer `key` of the lazy set (lazy), worked out now when the
+        set doesn't hold it or what it read moved: `call` is the App method
+        that makes it and its arguments (LAZY_CALLS), run as a build runs it,
+        each answer it makes going into the set as it is made, with what it
+        read. Once per key however many ask (_flight); one at a time per
+        person. Raises NotBuilt when the call doesn't make `key`."""
+        method, args = call[0], tuple(call[1])
+        if method not in LAZY_CALLS:
+            raise NotBuilt(key, "not an answer of the page")
+        return self._flight(key, lambda: self._worked(key, method, args), wait)
+
+    def _worked(self, key: str, method: str, args: tuple) -> dict:
+        self.load()
+        with self._work_lock:
+            self._catch_up()
+            now = self.stamp_now()
+            hit = self._fresh(key, now)
+            if hit is None:
+                slot = MEMORY.acquire(lambda: FRESH, None)
+                try:
+                    hit = self._work(key, method, args, now)
+                finally:
+                    MEMORY.release(slot)
+        if hit is None:
+            raise NotBuilt(key, "this answer wasn't made by the call that names it")
+        return self._served(hit)
+
+    def _catch_up(self) -> None:
+        """A choice saved in another process since the last check (Mirror's
+        ask): the answers it shapes leave the set before one is worked out."""
+        self._asks()
+        if not self.dirty:
+            return
+        with self._lock:
+            if not self.dirty or self.answers is None:
+                return
+            gone = [k for k in self.answers if kind_of(k) in CHOICE]
+            for k in gone:
+                self.answers.pop(k, None)
+                self.deps.pop(k, None)
+            self.dirty = False
+            self.dirty_seen = max(self.dirty_seen, self._dirty_ask)
+            self._commit(drop=gone, set_doc=True)
+
+    def _work(self, key: str, method: str, args: tuple, now: tuple) -> dict | None:
+        """`method(*args)` run on the App as the build runs its answers
+        (ui.App.cached's build path): what the set holds fresh is read, the
+        rest worked out and put in (_Working). Returns `key`'s answer."""
+        app = self.app
+        t0 = time.monotonic()
+        at = (app.generation(), tuple(self.mark or ()))
+        if self._expired != at:
+            app.views.expire()  # nothing read before this data version is reused
+            self._expired = at
+        working = _Working(self, now)
+        local = app._building
+        local.answers, local.deps = working, working.deps
+        try:
+            with stages() as took, read_once(app), app.views.build_scope(), priority.interactive():
+                getattr(app, method)(*args)
+        finally:
+            local.answers = local.deps = None
+        made = working.made
+        fz = getattr(app, "frozen", None)
+        if fz is not None:
+            fz.save()
+        store_views()
+        log(f"worked out {kind_of(key)} when asked: {len(made)} answers in {time.monotonic() - t0:.1f} s, "
+            f"account {self.who()}" + (f"; slowest: {stage_line(took)}" if took else ""))
+        return dict.get(working, key)
 
     def lane(self, why: str) -> int:
         """Which builds go first (Memory.acquire): an upload of this run or a
@@ -2159,6 +2468,30 @@ class Mirror(Prebuilt):
         except buildproc.Unavailable as e:
             raise NotBuilt(key, str(e)) from None
 
+    def work_out(self, key: str, call: tuple, wait: float | None = None) -> dict:
+        """The lazy set's answer worked out by the person's builder (its
+        work_out there, over the socket): the heavy work never runs in the
+        serving process, and this process' requests for one key send one
+        call (_flight). The answer comes back and is in the set's file."""
+        from wowstats import buildproc
+
+        method, args = call[0], list(call[1])
+        if method not in LAZY_CALLS:
+            raise NotBuilt(key, "not an answer of the page")
+        account = getattr(self.app.store, "account_id", 0) or 0
+        b = buildproc.builder(account)
+        if b is None:
+            raise NotBuilt(key, "no builder to work this answer out")
+
+        def ask():
+            try:
+                return b.call("app", account, "lazy_answer", [key, method, args])
+            except buildproc.Unavailable as e:
+                raise Rebuilding({"rebuilding": True, "why": "working", "since": iso(datetime.now(UTC)),
+                                  "expected_s": None, "line": str(e)}, 5) from None
+
+        return self._flight(key, ask, wait)
+
     def kept_while_rebuilding(self, key: str) -> dict | None:
         self.sync()
         return super().kept_while_rebuilding(key)
@@ -2313,7 +2646,7 @@ class Shelf:
     while a build is due (Rebuilding), else NotBuilt naming the key
     (Prebuilt.miss)."""
 
-    __slots__ = ("__get", "__miss", "__held", "__kept", "__empty")
+    __slots__ = ("__get", "__miss", "__held", "__kept", "__empty", "__work", "__lazy")
 
     def __init__(self, s: Prebuilt, keep_while_rebuilding: bool = False):
         """`keep_while_rebuilding`: the page's reads, which are served the set
@@ -2323,6 +2656,15 @@ class Shelf:
         self.__held = lambda key: (s.answers if s.answers is not None else s.carried or {}).get(key)
         self.__kept = s.kept_while_rebuilding if keep_while_rebuilding else (lambda key: None)
         self.__empty = s.built_empty
+        # The lazy set (Prebuilt.lazy, decision of 2026-12-14): an answer it
+        # doesn't hold fresh is worked out on this request, by the builder.
+        self.__lazy = lambda: s.watched and s.lazy
+        self.__work = s.work_out
+
+    @property
+    def lazy(self) -> bool:
+        """Answers are worked out when first asked for (Prebuilt.lazy)."""
+        return self.__lazy()
 
     def previous(self, key: str) -> dict | None:
         """The set in hand's answer while its rebuild runs (stale while
@@ -2345,9 +2687,14 @@ class Shelf:
         is due or under way): for a reader that needs the set being built."""
         self.__miss(key)
 
-    def read(self, key: str) -> dict:
-        """The answer, the clock's part applied at this request's time."""
+    def read(self, key: str, call: tuple | None = None, wait: float | None = LAZY_WAIT_S) -> dict:
+        """The answer, the clock's part applied at this request's time. In a
+        lazy set, `call` (the App method that makes it and its arguments,
+        LAZY_CALLS) works it out when the set doesn't hold it fresh, waiting
+        `wait` seconds (None: until it is in) before Rebuilding."""
         hit = self.__get(key)
+        if hit is None and call is not None and self.__lazy():
+            return on_top(key, self.__work(key, call, wait))
         if hit is None:
             kept = self.__kept(key)
             if kept is not None:

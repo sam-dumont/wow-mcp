@@ -364,7 +364,8 @@ function rebuilding(body, r, url) {
   }
   document.body.classList.add('rebuilding');
   const since = body.since ? ` Started at ${timeFmt.format(new Date(body.since))}.` : '';
-  fill(rebuild.el, h('h1', { text: 'Rebuilding' }), h('p', { text: body.line + since }));
+  // "working": an answer worked out on this first request (the server's lazy answers), not a rebuild.
+  fill(rebuild.el, h('h1', { text: body.why === 'working' ? 'Loading' : 'Rebuilding' }), h('p', { text: body.line + since }));
   const wait = Math.max(1, Number(r.headers.get('Retry-After')) || 5);
   if (rebuild.timer === null) rebuild.timer = setTimeout(rebuildCheck, wait * 1000);
 }

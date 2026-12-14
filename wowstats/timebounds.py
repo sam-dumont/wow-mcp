@@ -148,6 +148,11 @@ def windows():
 def window_edge(t: float | None) -> None:
     """A row at `t` (Unix seconds plus its window's length) leaves its window
     then; only a future instant counts, and only inside windows()."""
+    if t is None or t <= _time.time():
+        return
     box = getattr(_window, "box", None)
-    if box is not None and t is not None and t > _time.time():
+    if box is not None:
         box[0] = min(box[0], t)
+    from wowstats import answerdeps
+
+    answerdeps.note_until(t)  # the answer being worked out is out of date then, alone (prebuilt's lazy set)

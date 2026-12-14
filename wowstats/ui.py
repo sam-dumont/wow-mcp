@@ -246,6 +246,45 @@ def fights_key(name: str, history: dict) -> str:
     return f"fights:{name}:{digest}"
 
 
+# The roster's call (prebuilt.LAZY_CALLS): what makes the set's "chars".
+CHARS = ("chars", ())
+
+
+def call_of(key: str) -> tuple | None:
+    """The App call that makes a set's key (prebuilt.LAZY_CALLS), as the
+    page and the MCP name it when they ask: the parity check works every
+    answer of a built set out lazily with it. None for an answer only
+    another makes (the missing list's snapshot, an MCP footnote)."""
+    if key in ("chars", "api:chars", "prices", "market:api"):
+        return {"chars": CHARS, "api:chars": ("api_chars", ()), "prices": ("prices", ()),
+                "market:api": ("market", ())}[key]
+    if key.startswith("mcp:"):
+        rest = key[key.index("]:") + 2:]
+        if rest == "roster":
+            return ("mcp_roster", ())
+        tool, _, char = rest.partition(":")
+        return None if tool.startswith("~") else ("mcp_answer", (tool, char))
+    kind, _, rest = key.partition(":")
+    if kind == "api":
+        sub, _, name = rest.partition(":")
+        return (f"api_{sub}", (name,)) if sub in ("char", "journal") else None
+    if kind in ("char", "journal", "overview", "timeline", "talents", "loot", "dungeons", "people", "meta", "plan",
+                "facts"):
+        return (kind, (rest,))
+    if kind == "fights":
+        return ("fights", (rest.rsplit(":", 1)[0],))
+    if kind == "snapshot":
+        name, _, level = rest.rpartition(":")
+        return ("snapshot", (name, int(level)))
+    if kind == "news":
+        name, _, week = rest.rpartition(":")
+        return ("news", (name or None, week or None))
+    if kind == "gear":
+        name, spec, mode, pvp = rest.rsplit(":", 3)
+        return ("gear", (name, spec or None, mode, pvp == "True"))
+    return None
+
+
 class Page:
     """The page's answers as a request has them when a builder makes them
     (prebuilt.BUILDER): each read from the set through a Shelf, shaped for
@@ -275,7 +314,7 @@ class Page:
         hand meanwhile), another waits for the new set."""
         if name in self._hide:
             return False
-        got = self._shelf.read("chars")
+        got = self._shelf.read("chars", CHARS)
         if name in {c.get("char") for c in got["chars"]}:
             return True
         if not got.get("refreshing"):
@@ -283,42 +322,45 @@ class Page:
         try:
             self._shelf.wait("chars")  # the set being built may have it (a first upload's character, #240)
         except prebuilt.NotBuilt:  # the new set came in meanwhile: its roster says
-            return name in {c.get("char") for c in self._shelf.read("chars")["chars"]}
+            return name in {c.get("char") for c in self._shelf.read("chars", CHARS)["chars"]}
         return False
 
     def chars(self) -> dict:
-        return chars_out(self._shelf.read("chars")["chars"], self._view, self._hide)
+        return chars_out(self._shelf.read("chars", CHARS)["chars"], self._view, self._hide)
 
     def api_chars(self) -> dict:
-        return self._shelf.read("api:chars") if self._view == "full" else self.chars()
+        return self._shelf.read("api:chars", ("api_chars", ())) if self._view == "full" else self.chars()
 
     def char(self, name: str) -> dict:
         def advice():
             try:
                 pvp = gearmode.pvp(self._env, name)
-                return self._shelf.read(gear_key(name, None, gearmode.saved(self._env, name), pvp))
+                return self._shelf.read(gear_key(name, None, gearmode.saved(self._env, name), pvp),
+                                        ("standing_advice", (name, pvp)))
             except SourceError:
                 return None
 
-        return char_out(self._shelf.read(f"char:{name}"), self._view, self._render_from, advice)
+        return char_out(self._shelf.read(f"char:{name}", ("char", (name,))), self._view, self._render_from, advice)
 
     def api_char(self, name: str) -> dict:
-        return self._shelf.read(f"api:char:{name}") if self._view == "full" else self.char(name)
+        if self._view != "full":
+            return self.char(name)
+        return self._shelf.read(f"api:char:{name}", ("api_char", (name,)))
 
     def api_journal(self, name: str) -> dict:
         self._full_only()
-        return self._shelf.read(f"api:journal:{name}")
+        return self._shelf.read(f"api:journal:{name}", ("api_journal", (name,)))
 
     def news(self, name: str | None, week: str | None = None) -> dict:
         """The set holds this week and every week the digest offers; a week
         it doesn't offer is answered as main did (news.digest falls back to
         the newest week): this week's."""
         self._full_only()
-        now = self._shelf.read(f"news:{name or ''}:")
+        now = self._shelf.read(f"news:{name or ''}:", ("news", (name or None, None)))
         offered = {w.get("week") for w in now.get("weeks") or [] if isinstance(w, dict)}
         if not week or week not in offered:
             return now
-        return self._shelf.read(f"news:{name or ''}:{week}")
+        return self._shelf.read(f"news:{name or ''}:{week}", ("news", (name or None, week)))
 
     def gear(self, name: str, spec: str | None, mode: str | None = None, pvp: bool | None = None) -> dict:
         """The saved choice's advice from the set; another spec, mode or PvP
@@ -329,8 +371,10 @@ class Page:
         mode, pvp = gear_choice(self._env, name, mode, pvp)
         key = gear_key(name, spec, mode, pvp)
         try:
-            return self._shelf.read(key)
+            return self._shelf.read(key, ("gear", (name, spec, mode, pvp)))
         except (prebuilt.NotBuilt, prebuilt.Rebuilding):
+            if self._shelf.lazy:
+                raise  # worked out as any answer of a lazy set: no variant beside it
             # In no set: never made by a build (a choice just saved is, by
             # the next one; this request doesn't wait minutes for it). The
             # first build under way too: a click waited for the whole build
@@ -342,8 +386,8 @@ class Page:
 
     def timeline(self, name: str) -> dict:
         if self._view == "full":
-            return self._shelf.read(f"timeline:{name}")
-        return public_timeline(name, self._shelf.read(f"char:{name}"))
+            return self._shelf.read(f"timeline:{name}", ("timeline", (name,)))
+        return public_timeline(name, self._shelf.read(f"char:{name}", ("char", (name,))))
 
     def snapshot(self, name: str, level: int) -> dict:
         """Built for each level of the timeline; another has no record."""
@@ -351,20 +395,20 @@ class Page:
         if level not in (tl.get("levels") or []):
             d = {**no_level(name, level), "generated_at": tl.get("generated_at")}
         else:
-            d = self._shelf.read(f"snapshot:{name}:{level}")
+            d = self._shelf.read(f"snapshot:{name}:{level}", ("snapshot", (name, level)))
         return d if self._view == "full" else redact.public("snapshot", d)
 
     def talents(self, name: str) -> dict:
-        return self._shelf.read(f"talents:{name}")
+        return self._shelf.read(f"talents:{name}", ("talents", (name,)))
 
     def fights(self, name: str) -> dict:
         """Read with the talent history the set was built with (App.fights)."""
         self._full_only()
-        return self._shelf.read(fights_key(name, self._shelf.read(f"talents:{name}")))
+        return self._shelf.read(fights_key(name, self.talents(name)), ("fights", (name,)))
 
     def _full(self, kind: str, name: str) -> dict:
         self._full_only()
-        return self._shelf.read(f"{kind}:{name}")
+        return self._shelf.read(f"{kind}:{name}", (kind, (name,)))
 
     def overview(self, name: str) -> dict:
         return self._full("overview", name)
@@ -386,11 +430,11 @@ class Page:
 
     def market(self) -> dict:
         self._full_only()
-        return self._shelf.read("market:api")
+        return self._shelf.read("market:api", ("market", ()))
 
     def prices(self) -> dict:
         self._full_only()
-        return self._shelf.read("prices")
+        return self._shelf.read("prices", ("prices", ()))
 
 
 class App:
@@ -1356,7 +1400,14 @@ class App:
         prefix = tools.stored_prefix(ctx)
         old: list = []  # when served from the set the rebuild replaces: when it was worked out
 
-        def read(key: str) -> dict | None:
+        lazy = shelf.lazy
+
+        def read(key: str, call: tuple) -> dict | None:
+            # A lazy set (prebuilt.Prebuilt.lazy, 2026-12-14): an answer it
+            # doesn't hold fresh is worked out now, by the builder, and kept;
+            # the call waits for it, never for anything else.
+            if lazy:
+                return shelf.read(key, call, None)
             # While the person's rebuild runs, the answer it replaces, marked
             # (#689): their calls never wait on their own plan or upload.
             # No set holds one (the first build after a release or a restart, a
@@ -1373,7 +1424,7 @@ class App:
                 return prev
 
         try:
-            roster = read(prefix + "roster")
+            roster = read(prefix + "roster", ("mcp_roster", ()))
             if roster is None:
                 return None  # computed live (read)
             char = missing.norm(args.get("char") or "")
@@ -1382,7 +1433,7 @@ class App:
                 raise tools.ToolError(f"unknown character {char!r}: yours are {known}")
             if not char and tool not in ("news", "prices"):
                 char = roster["default"]
-            row = read(prefix + tool + ":" + char)
+            row = read(prefix + tool + ":" + char, ("mcp_answer", (tool, char)))
             if row is None:
                 return None
         except prebuilt.Rebuilding as exc:
@@ -1400,7 +1451,7 @@ class App:
             notes = {}
             try:
                 for what, c in out[tools.FOOTERS].items():
-                    got = read(f"{prefix}~{what}:{c}")
+                    got = read(f"{prefix}~{what}:{c}", ("mcp_answer", (tool, char)))
                     if got is None:
                         return None  # computed live, as an answer the set doesn't hold
                     notes[what] = got["value"]
@@ -1446,6 +1497,23 @@ class App:
         row = self.cached(prefix + tool + ":" + char, compute)
         notes(row.get("answer"))  # an answer kept from the last set: its footnotes are worked out again if they moved
         return row
+
+    def mcp_roster(self) -> dict:
+        """The stored MCP reads' roster (mcp_requests), as page_answers makes it."""
+        from wowstats.mcp import tools
+
+        rows = self.cached("chars", lambda: {"chars": self.views.chars()})["chars"]
+        names = [c.get("char") for c in rows]
+        names = [n for n in names if isinstance(n, str) and self.valid_char(n) and n not in self.hidden()]
+        first = self.settings.default_char
+        names.sort(key=lambda n: n != first)
+        self.mcp_requests(names)
+        return self.cached(tools.stored_prefix(self.mcp_context()) + "roster", dict)
+
+    def lazy_answer(self, key: str, method: str, args: list) -> dict:
+        """The builder's side of a lazy answer asked from the serving process
+        (prebuilt.Mirror.work_out): worked out here, kept in the set's file."""
+        return self.prebuilt.work_out(key, (method, tuple(args)), None)
 
     def mcp_requests(self, names):
         from wowstats import missing

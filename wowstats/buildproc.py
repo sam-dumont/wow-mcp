@@ -344,7 +344,7 @@ def _end_with_parent(fd: int) -> None:
 
 
 # What `ui` may ask of a builder's App (the "app" call), and nothing else.
-APP_CALLS = frozenset({"gear_variant", "price_history_answer"})
+APP_CALLS = frozenset({"gear_variant", "price_history_answer", "lazy_answer"})
 
 
 class Work:
