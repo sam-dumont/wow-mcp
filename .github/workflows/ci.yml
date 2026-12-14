@@ -494,6 +494,8 @@ jobs:
         run: |
           set -eu
           docker run --rm wow-stats:ci --version
+          # A container that exits or answers wrong: its own words, before the step fails.
+          trap 'for c in ui-public ui-full; do echo "--- $c"; docker logs "$c" 2>&1 || true; done' ERR
           # The deployment shapes the app accepts (wowstats/guard.py): the
           # public view open to all on purpose (ALLOW_OPEN=1), the full view
           # behind a login proxy it knows by a shared secret (PROXY_SECRET_FILE).

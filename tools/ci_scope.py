@@ -161,6 +161,22 @@ IMAGE = (
     "tools/image_layout_check.py",
     "tests/mcp/oidc_standin.py",
 )
+# What the image carries (.dockerignore's `!` lines; data/ and the lock run
+# everything already). A push to main that changes one builds the image and
+# runs its smoke test (read-only root, uid 10001, /tmp the one place to
+# write): 0.16.14's release found that #883's builder processes couldn't
+# start there, after main's merge had skipped the image. Pull requests still
+# build it for IMAGE alone; their package changes run their tests.
+IMAGE_CONTENT = (
+    "wowstats/*",
+    "web/*",
+    "shipper/*",
+    "README.md",
+    "THIRD_PARTY.md",
+    "LICENSE",
+    "docs/videos/steps.json",
+    "docs/videos/media/*",
+)
 # A release commit: the files `release.py apply` writes, and the signature
 # release.yml's sign job makes. The tests that read them (the version lines
 # agree, the server announces the shipper, the signature checks).
@@ -280,7 +296,7 @@ def scope(paths: list[str], event: str, deleted: frozenset[str] = frozenset(), r
         "browser_parts": [p for p in split(browser, max(1, min(BROWSER_PARTS, len(browser)))) if p],
         "logsql": any(t in fast for t in LOGSQL) or "deploy/compose/compose.yaml" in paths,
         "windows": WINDOWS in fast,
-        "image": any(_matches(p, IMAGE) for p in paths),
+        "image": any(_matches(p, IMAGE) or (event == "push" and _matches(p, IMAGE_CONTENT)) for p in paths),
         "compose": any(_matches(p, COMPOSE) for p in paths),
         "demo": any(_matches(p, DEMO) for p in paths),
         "why": why,
