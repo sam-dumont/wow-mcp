@@ -168,6 +168,24 @@ def test_package_code_runs_its_tests_not_the_demo_or_the_image():
     assert not ({"image", "compose", "demo"} & ran(found))
 
 
+@pytest.mark.parametrize("path", ["wowstats/buildproc.py", "web/app.js", "shipper/wow_stats.py", "README.md"])
+def test_a_push_to_main_that_changes_what_the_image_carries_builds_and_smoke_tests_it(path):
+    """0.16.14: #883's builder processes couldn't start on the image's
+    read-only root, and main's merge had skipped the image job."""
+    assert run(path, event="push")["image"]
+    assert not run("tests/test_gear.py", event="push")["image"]
+
+
+def test_every_path_the_image_carries_builds_it_on_main():
+    """.dockerignore's `!` lines are what the image holds: each one, changed
+    on main, builds the image (data/ and the lock by running everything)."""
+    kept = [ln[1:].rstrip("/") for ln in (ROOT / ".dockerignore").read_text().splitlines() if ln.startswith("!")]
+    assert kept
+    for entry in kept:
+        path = entry if (ROOT / entry).is_file() else f"{entry}/x.py"
+        assert run(path, event="push")["image"], entry
+
+
 def test_a_gear_rule_change_alone_runs_the_demo_check():
     """#476 changed the badge rules in wowstats/gear.py and the demo check's
     failures showed only on a later push (#483)."""

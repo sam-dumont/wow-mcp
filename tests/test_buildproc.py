@@ -35,6 +35,16 @@ def test_the_builders_are_the_cpus_less_one(monkeypatch):
         buildproc.workers({"WOW_BUILDERS": "two"})
 
 
+def test_the_run_folder_is_in_the_temp_folder_not_sqlite_tmpdir(tmp_path):
+    """The image's root is read-only and /data is writable only with a
+    volume: the run's folder goes where /tmp is (0.16.14's smoke test)."""
+    ro = tmp_path / "data"
+    ro.mkdir(mode=0o555)
+    d = buildproc.run_dir({"SQLITE_TMPDIR": str(ro), "TMPDIR": str(tmp_path / "tmp")})
+    assert d == tmp_path / "tmp" / "wow-run" / f"run-{os.getpid()}" and d.is_dir()
+    assert not any(ro.iterdir())
+
+
 def test_one_person_has_one_builder():
     assert {buildproc.owner(a, 3) for a in (4, 4, 4)} == {1}
     assert [buildproc.owner(a, 2) for a in range(1, 7)] == [1, 0, 1, 0, 1, 0]
@@ -155,17 +165,22 @@ def test_a_call_comes_back_with_its_answer_or_its_error():
 def test_the_server_serves_while_its_builder_builds():
     """`wow-stats ui` with one builder process on the demo's events: the
     builder makes the set, `ui` serves it from the set's file, and /healthz
-    answers within the readiness probe's second throughout."""
+    answers within the readiness probe's second throughout. SQLITE_TMPDIR
+    is read-only, as the image's /data is with no volume mounted there
+    (its smoke test): the run's folder goes to the temp folder (TMPDIR)."""
     from tests import degraded
     from wowstats import eventstore
 
     tmp = tempfile.mkdtemp(prefix="wowsplit", dir="/tmp")
+    ro = Path(tmp, "read-only")
+    ro.mkdir(mode=0o555)
     loc = f"sqlite:{tmp}/events"
     eventstore.get(loc).append(0, degraded.rows_for("full"))
     port = 18000 + os.getpid() % 1000
     env = {**os.environ, "VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "PORT": str(port),
            "EVENTS_STORE": loc, "VM_URL": "", "MODEL3D": "off", "DEFAULT_CHAR": degraded.CHAR, "HOME": tmp,
-           "ANALYSIS_STATE_DIR": f"{tmp}/state", "WOW_ITEMS": "off", "SQLITE_TMPDIR": tmp, "WOW_BUILDERS": "1"}
+           "ANALYSIS_STATE_DIR": f"{tmp}/state", "WOW_ITEMS": "off", "SQLITE_TMPDIR": str(ro), "TMPDIR": tmp,
+           "WOW_BUILDERS": "1"}
     with open(f"{tmp}/server.log", "w") as log:
         p = subprocess.Popen([sys.executable, "-m", "wowstats", "ui"], env=env, stdout=log, stderr=subprocess.STDOUT)
     url = f"http://127.0.0.1:{port}"
@@ -188,6 +203,7 @@ def test_the_server_serves_while_its_builder_builds():
         assert health["builders"] == health["builders_running"] == 1
         assert max(took) < 1.0, took
         assert "first build:" in log_text and "builder 0 of 1 running" in log_text
+        assert Path(tmp, "wow-run").is_dir() and not any(ro.iterdir())
         with urllib.request.urlopen(f"{url}/api/char?name={degraded.CHAR}", timeout=30) as r:
             assert r.status == 200 and isinstance(json.load(r), dict)
     finally:

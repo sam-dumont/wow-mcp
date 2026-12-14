@@ -29,8 +29,8 @@ take every core would get the pod throttled as a whole, `ui` with it, and a
 1 s /healthz probe missed: the core left over is the one `ui` answers on.
 0 builds in the serving process, as before 0.17 (a test, a script).
 * Both share the run's folder (WOW_RUN_DIR, made fresh by `ui` at each
-  start): the events' write generations and the wakes (wowstats.bus), the
-  builder's socket and key.
+  start in the temp folder: run_dir): the events' write generations and
+  the wakes (wowstats.bus), the builder's socket and key.
 
 The builder ends with `ui` (it watches a pipe `ui` holds open), and `ui`
 starts it again when it ends on its own (a crash, an out-of-memory kill),
@@ -69,10 +69,17 @@ def log(*a) -> None:
 
 
 def run_dir(env: dict) -> Path:
-    """A fresh folder for this run: under SQLITE_TMPDIR (the image's /data,
-    on disk), else the system's temp folder. Its name is the process id's,
-    so two servers on one volume never share one."""
-    base = (env.get("SQLITE_TMPDIR") or "").strip() or tempfile.gettempdir()
+    """A fresh folder for this run, in the system's temp folder (TMPDIR in
+    `env`, else /tmp). Its name is the process id's, so two servers sharing
+    one temp folder never share one.
+
+    Never under SQLITE_TMPDIR (the image's /data): the image runs on a
+    read-only root with /tmp the one place it may write, /data only when a
+    volume is mounted there (0.16.14's smoke test: `ui` exited on its first
+    mkdir). Nothing in the folder outlives the run and it is small (the bus'
+    rows, a socket and a key per builder), so memory-backed /tmp suits it,
+    and a UNIX socket wants a local folder anyway."""
+    base = (env.get("TMPDIR") or "").strip() or tempfile.gettempdir()
     root = Path(base) / "wow-run"
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     for old in root.glob("run-*"):  # the last runs' folders: nothing in them outlives a run
