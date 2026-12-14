@@ -26,6 +26,6 @@ regexes = ['''^me:'your password'$''']
 regexTarget = "secret"
 
 [[allowlists]]
-description = "data/kb-changes/*.jsonl vec ops: the key is the fact's SHA-1 content hash and v its base64 embedding (wowstats/kb/store.py), not an API key; matches only a full vec op (the diff line framing varies, so no anchors)"
-regexes = ['''\{"op":"vec","key":"[0-9a-f]{40}","v":"[A-Za-z0-9+/]+=*"\}''']
+description = "data/kb-changes/*.jsonl vec ops: the key is the fact's SHA-1 content hash and v its base64 embedding (wowstats/kb/store.py), not an API key. Matches the op name and key, or the key and the start of v: gitleaks scans a large file in fragments that can split a line anywhere, and a pattern needing the whole op missed vec ops of #875 (the diff line framing varies, so no other anchors)"
+regexes = ['''"op":"vec","key":"[0-9a-f]{40}"|key":"[0-9a-f]{40}","v":"[A-Za-z0-9+/]{16}''']
 regexTarget = "line"

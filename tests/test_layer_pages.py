@@ -50,6 +50,8 @@ plan's picks (the Overview's `moves`, `next_moves`, `upgrades`). Those moved
 with every gear or data change: 45 commits rewrote the snapshot from
 2026-11-20 to 11-25, 17 of them for those parts alone, and its gzip conflicted
 on every PR. They have their own tests (tests/test_gear*.py, tests/slices).
+The character's `meta` (the class meta paragraph) is the KB's text, not the layer's:
+it moved with every KB review (#875) and has its own tests (tests/test_classmeta.py).
 It is plain JSON, one key per line, so git merges two changes to it.
 Retaken once for the gold ledger on the page (2026-12-09, the owner: "there's no gold ledger"): the demo's player
 sends ForeverDB_Helper's ledger and sells cloth on the auction house every third town visit, so the purse, the
@@ -82,7 +84,7 @@ warnings.filterwarnings("ignore", module="boring_semantic_layer")
 # Moments, not numbers: when an answer was built, and the cache's freshness.
 VOLATILE = {"generated_at", "stale"}
 # Not the layer's numbers, per answer kind (the module's doc): left out of the snapshot.
-NOT_LAYER = {"snapshot": {"bis", "gear"}, "char": {"gear"}, "overview": {"moves", "next_moves", "upgrades"}}
+NOT_LAYER = {"snapshot": {"bis", "gear"}, "char": {"gear", "meta"}, "overview": {"moves", "next_moves", "upgrades"}}
 
 
 # The single-character history used for the snapshot, before dev/seed.py adds the rest of the roster.
