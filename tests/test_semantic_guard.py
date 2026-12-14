@@ -40,6 +40,8 @@ MODULES = {
     "wowstats/analysis/sql.py": "play_sql's checks and its SQLite runner",
     "wowstats/eventstore.py": "the SQLite event store: the raw events as they arrived (a store like "
                               "VictoriaLogs, read with LogsQL), never the prep or a number",
+    "wowstats/answertable.py": "the page's prepared answers, one row per answer, not play data",
+    "wowstats/bus.py": "the server's processes' shared write counters and wakes, not play data",
     "wowstats/analysis/kb.py": "the knowledge base's own store (documents, full-text search), not play data",
     "wowstats/kb/api.py": "the knowledge base's one door: reads and writes its SQLite file, not play data",
     "wowstats/kb/store.py": "the knowledge base file's schema, rows and change logs, not play data",
