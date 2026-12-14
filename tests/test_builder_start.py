@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import os
 import threading
-import time
 from types import SimpleNamespace
 
 import pytest
@@ -60,7 +59,8 @@ def tables(tmp_path, monkeypatch):
 
 
 def passes(monkeypatch, apps, chore, n: int) -> None:
-    """Run the builder for `n` passes, then hold it."""
+    """Run the builder for `n` passes, then hold it and wait for the checks
+    those passes started."""
     monkeypatch.setattr(prebuilt, "BUILDER", False)
     monkeypatch.setattr(prebuilt, "ON_BUILD", [])
     monkeypatch.setattr(prebuilt, "store_views", lambda: None)
@@ -76,9 +76,14 @@ def passes(monkeypatch, apps, chore, n: int) -> None:
     monkeypatch.setattr(prebuilt.WAKE, "wait", wait)
     prebuilt.start(lambda: apps, chore=chore)
     assert done.wait(30)
-    deadline = time.monotonic() + 30
-    while prebuilt.busy() and time.monotonic() < deadline:  # each person's check runs in its own thread
-        time.sleep(0.05)
+    # The builder is held: no pass starts another check. Each person's check
+    # runs in its own thread, and it is the one that would check again.
+    ours = {id(a) for a in apps}
+    with prebuilt._RUNNING_LOCK:
+        running = [t for k, t in prebuilt._RUNNING.items() if k in ours]
+    for t in running:
+        t.join(30)
+        assert not t.is_alive()
 
 
 def test_a_start_builds_each_person_once_with_the_tables_the_chore_fetches(tables, monkeypatch):
@@ -109,17 +114,27 @@ def test_a_build_says_which_parts_of_the_mark_moved():
 
 
 class Slow(Person):
-    """A person whose check takes a while and finds nothing to build."""
+    """A person whose check finds nothing to build, and whose first check
+    lasts until the test lets it end (`gate`)."""
 
-    def __init__(self, env: dict, n: int):
+    def __init__(self, env: dict, n: int, gate: threading.Event, seen: threading.Condition):
         super().__init__(env, n)
-        self.checks = 0
+        self.checks, self.ended = 0, 0
         real = self.prebuilt.check
 
         def check(now=None):
-            self.checks += 1
-            time.sleep(0.07 * (n + 1))  # unequal: they end one after another
-            return real(now)
+            with seen:
+                self.checks += 1
+                first = self.checks == 1
+                seen.notify_all()
+            if first:
+                assert gate.wait(30)
+            try:
+                return real(now)
+            finally:
+                with seen:
+                    self.ended += 1
+                    seen.notify_all()
 
         self.prebuilt.check = check
 
@@ -131,21 +146,39 @@ def test_one_wake_checks_each_person_a_bounded_number_of_times(tables, monkeypat
     monkeypatch.setattr(prebuilt, "BUILDER", False)
     monkeypatch.setattr(prebuilt, "ON_BUILD", [])
     monkeypatch.setattr(prebuilt, "store_views", lambda: None)
-    people = [Slow(tables, n) for n in range(4)]
+    gate, seen = threading.Event(), threading.Condition()
+    people = [Slow(tables, n, gate, seen) for n in range(4)]
     real, stop, hold = prebuilt.WAKE.wait, threading.Event(), threading.Event()
+    waits = threading.Semaphore(0)  # one release each time a pass ends
 
     def wait(t=None):
         if stop.is_set():
             hold.wait()  # the builder thread outlives the test: parked here for good
-        return real(t)
+        waits.release()
+        return real()  # no timed pass: only a wake starts one
+
+    def till(cond) -> None:
+        with seen:
+            assert seen.wait_for(cond, 30), [(p.checks, p.ended) for p in people]
 
     monkeypatch.setattr(prebuilt.WAKE, "wait", wait)
-    prebuilt.start(lambda: people, every=3600)
-    time.sleep(0.05)
-    prebuilt.WAKE.set()  # an upload while the first checks run
-    time.sleep(3.0)
-    stop.set()
-    prebuilt.WAKE.set()
-    time.sleep(0.5)
-    assert all(p.checks <= 3 for p in people), [p.checks for p in people]
-    assert all(p.checks >= 2 for p in people), [p.checks for p in people]  # the first pass and the one woken for
+    prebuilt.start(lambda: [] if stop.is_set() else people, every=3600)
+    try:
+        assert waits.acquire(timeout=30)  # the first pass is over
+        till(lambda: all(p.checks == 1 for p in people))  # and every first check is under way
+        prebuilt.WAKE.set()  # an upload while the first checks run
+        assert waits.acquire(timeout=30)  # the pass it woke found them all still checking
+        gate.set()
+        till(lambda: all(p.ended == 2 for p in people))  # the first check and the one woken for
+        with prebuilt._RUNNING_LOCK:
+            running = [t for k, t in prebuilt._RUNNING.items() if k in {id(p) for p in people}]
+        for t in running:
+            t.join(30)
+        # Then nothing: no wake left behind, no pass since, no check running.
+        assert not prebuilt.WAKE.is_set()
+        assert not waits.acquire(blocking=False)
+        assert [p.checks for p in people] == [2, 2, 2, 2]
+    finally:
+        gate.set()
+        stop.set()
+        prebuilt.WAKE.set()
