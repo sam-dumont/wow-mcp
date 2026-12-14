@@ -1435,7 +1435,7 @@ class Prebuilt:
                     self._publish()  # "as of" moves by the minute: the readers' copy with it
                 return None
             # Several people build at once, within the memory headroom; fresh data first (Memory).
-            slot = MEMORY.acquire(lambda: self.lane(why))
+            slot = MEMORY.acquire(lambda: self.lane(why), self.build_s)
             try:
                 return self._build_now(now, why, due, mark, gen, inputs, hide)
             finally:
@@ -1727,7 +1727,11 @@ class Memory:
     playing, and an upload took up to 1,114 s to show): the lane of each
     (Prebuilt.lane), FRESH before FIRST, the older wait first within one.
     The BACKLOG lane runs while no other build waits, one build of it at a
-    time below the CPUs: the other slot stays free for an upload."""
+    time below the CPUs: the other slot stays free for an upload. An upload
+    may start one build past the CPUs, the person whose last build was the
+    shortest first: on the load test's sessions a typical upload's build
+    took 12.5 s (median) and waited minutes behind the long history's
+    (230 s) and the first builds."""
 
     SAMPLE_S = 0.25
 
@@ -1738,6 +1742,7 @@ class Memory:
         self._next = 0
         self._sampler: threading.Thread | None = None
         self._waiting: dict[int, object] = {}  # ticket -> its lane (a function: read again while it waits)
+        self._costs: dict[int, float] = {}  # ticket -> its person's last build's seconds
         self._tickets = 0
 
     def room(self, active: int) -> bool:
@@ -1766,10 +1771,17 @@ class Memory:
 
     def _admits(self, ticket: int) -> bool:
         active = len(self._active)
-        if not self.room(active):
-            return False
         lanes = self._lanes()
         mine = lanes[ticket]
+        if mine == FRESH:
+            # One more than the CPUs: an upload starts beside two long builds (a first build, the long
+            # history's upload) instead of waiting minutes for one to end. The shorter first (`cost`).
+            if active > cpus() or (active and not self._memory(active)):
+                return False
+            order = {t: (lane, self._costs.get(t, 0.0) if lane == FRESH else 0.0, t) for t, lane in lanes.items()}
+            return all(o >= order[ticket] for o in order.values())
+        if not self.room(active):
+            return False
         if mine == BACKLOG:
             # Behind every other lane, the older first, and never in the slot an upload may need.
             backlog = sum(1 for rec in self._active.values() if rec[3] == BACKLOG)
@@ -1777,20 +1789,28 @@ class Memory:
                     and backlog < max(1, cpus() - 1))
         return all((lane, t) >= (mine, ticket) for t, lane in lanes.items())
 
-    def acquire(self, lane=None) -> int:
+    def _memory(self, active: int) -> bool:
+        room = headroom()
+        return self.peak is not None and room is not None and room >= self.peak * (active + 1)
+
+    def acquire(self, lane=None, cost: float | None = None) -> int:
         """A build's slot, in its turn (the class' docstring). `lane`: a
-        function giving the build's lane now (Prebuilt.lane); none: FRESH."""
+        function giving the build's lane now (Prebuilt.lane); none: FRESH.
+        `cost`: the seconds the person's last build took, for the order of
+        the uploads."""
         lane = lane or (lambda: FRESH)
         with self._cond:
             self._tickets += 1
             ticket = self._tickets
             self._waiting[ticket] = lane
+            self._costs[ticket] = cost or 0.0
             try:
                 while not self._admits(ticket):
                     self._cond.wait(timeout=5)  # a build ends, or the headroom moves
                 got = self._lanes()[ticket]
             finally:
                 del self._waiting[ticket]
+                self._costs.pop(ticket, None)
                 self._cond.notify_all()  # the next in line looks again
             now = rss()
             alone = not self._active
