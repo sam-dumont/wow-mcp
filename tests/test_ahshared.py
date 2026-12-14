@@ -487,3 +487,42 @@ def test_planner_latest_price_matches_full_model_on_sparse_and_revised_scans(mon
     assert facts.prices(None) == {r["item_id"]: {"t": r["price_latest_t"], "name": r["price_item"],
                                                   "copper": r["price_latest_copper"]}
                                   for r in full.values() if r["item_id"] is not None}
+
+
+def test_whole_house_prices_are_summarized_once_per_scan_not_per_character(monkeypatch):
+    """Every character of every account asked `prices` of the whole house:
+    each split the house's rows, hashed them, deep-copied and sorted the
+    whole list for its page (40-57 s of an account's build, 2026-12-14).
+    The house is summarized once per scan data, a fresh read of the same
+    scans (another build, another account) reuses it, and the answer's rows
+    are copies: changing one leaves the next answer as it was."""
+    from types import SimpleNamespace
+
+    from wowstats.mcp import tools
+
+    t = datetime.now(UTC) - timedelta(days=1)
+    raw = [{"item_key": str(i), "scan_day": t.date().isoformat(), "ruleset": "PvE", "faction": f,
+            "lo": str(100 + i), "hi": str(200 + i), "av": "3", "name": f"Item {i}", "item_id": str(i),
+            "t": t.isoformat()} for f in ("Alliance", "Horde") for i in range(1, 40)]
+    read = {}
+    monkeypatch.setattr(ahshared, "price_rows", lambda *a, **k: read["rows"])
+    monkeypatch.setattr(ahshared, "latest_scan", lambda *a, **k: "scan")
+    monkeypatch.setattr(ahshared, "character_house", lambda own, char: ("PvE", "Alliance"))
+    monkeypatch.setattr(tools, "resolve_char", lambda ctx, args: args.get("char") or ctx.default_char)
+    summaries = []
+    real = tools._price_items
+    monkeypatch.setattr(tools, "_price_items", lambda rows, *a: summaries.append(len(rows)) or real(rows, *a))
+    answers = []
+    for account in (1, 2):
+        read["rows"] = ahshared.compact(raw)
+        ctx = tools.Ctx(store=SimpleNamespace(events=SimpleNamespace(vl_url="t", account_id=account, stream="s")),
+                        default_char="Ada", env={ahshared.ENV: "sqlite:/x"})
+        for char in ("", "Ada", "Bram"):
+            answers.append(tools.t_prices(ctx, {"char": char} if char else {"sort": "highest_price"}))
+            assert answers[-1]["items"][0]["item"] != "changed by a caller"
+            answers[-1]["items"][0]["item"] = "changed by a caller"
+    assert summaries == [39]
+    assert [a["total"] for a in answers] == [39] * 6
+    assert answers[1]["items"][1]["item"] == "Item 10"  # by name: Item 1, Item 10, ...
+    assert answers[3]["items"][1]["latest_copper"] == 138  # highest first
+    assert answers[2]["items"][1:] == answers[4]["items"][1:]
