@@ -49,16 +49,16 @@ mcp = ["fastmcp==4.2.0", "fastmcp-tasks==4.2.0", "cryptography>=46"]
 # 3D view's own viewer in a headless Chromium. Its own image target
 # (Dockerfile `renderer`), never in the main image. Pinned like the browser
 # group: each Playwright release wants its own Chromium build.
-render = ["playwright==1.65.2"]
+render = ["playwright==1.65.3"]
 # The server's own play analysis (wowstats.analysis.auto): the full view
 # plays the MCP client itself, through the provider the host configures
 # (ANALYSIS_PROVIDER). One extra per provider; only the configured one is
 # imported. Without it, or without credentials, the feature is off.
 # analysis: Anthropic's official SDK (pinned like the kb group's).
-analysis = ["anthropic==2.14.0"]
+analysis = ["anthropic==2.17.0"]
 # analysis-openai: OpenAI's official SDK, for any OpenAI-compatible Chat
 # Completions endpoint (OpenAI, OpenRouter, Ollama, vLLM, LM Studio...).
-analysis-openai = ["openai==3.60.0"]
+analysis-openai = ["openai==3.65.0"]
 # kb_search's vector half (wowstats/analysis/embed.py): bge-small-en-v1.5's
 # ONNX export on ONNX Runtime (CPU) and its Hugging Face tokenizer. ONNX
 # Runtime 1.32 has wheels for CPython 3.11 to 3.14 only, hence the marker:
@@ -81,7 +81,7 @@ dev = [
 # tests/test_browser.py: the static sites in Chromium. Pinned: each
 # Playwright release wants its own browser build.
 browser = [
-    "playwright==1.65.2",
+    "playwright==1.65.3",
 ]
 # tools/audit_deps.py: known vulnerabilities in the locked dependencies (CI's
 # audit job). Its own group, so `uv sync` never installs it.
@@ -91,7 +91,7 @@ audit = [
 # tools/kb/refresh.py and meta.py's model pass (.github/workflows/kb-refresh.yaml):
 # locked with hashes like everything else, never resolved at run time.
 kb = [
-    "anthropic==2.14.0",
+    "anthropic==2.17.0",
 ]
 
 [build-system]
