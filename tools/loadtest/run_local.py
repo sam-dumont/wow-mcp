@@ -91,11 +91,20 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--repeats", type=int, default=1, help="drive.py's runs per level")
     ap.add_argument("--repeat", type=int, default=1,
                     help="drive the same server this many times: pass 1 cold, the others warm (OUT/pass-N)")
+    ap.add_argument("--quiet-cpu", type=float, default=0.3, help="drive.py's: wait for a quiet server first (0: off)")
+    ap.add_argument("--settle-first", type=int, default=0, help="drive.py's: settle only the first N accounts")
+    ap.add_argument("--session-upload-s", type=float, default=300, help="drive.py's, for sessions")
+    ap.add_argument("--session-call-s", type=float, default=1000, help="drive.py's, for sessions")
+    ap.add_argument("--large", type=int, default=0, help="seed.py's: accounts 1..N get the long history")
+    ap.add_argument("--histories", type=int, default=0, help="seed.py's: the long history's copies")
+    ap.add_argument("--server-env", action="append", default=[], metavar="NAME=VALUE",
+                    help="one more variable of the server's environment (e.g. WOW_BUILDERS=2)")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     out = Path(a.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     env, sec = server_env(out, a.accounts)
+    env.update(dict(x.split("=", 1) for x in a.server_env))
     procs = []
     try:
         procs.append(subprocess.Popen([PY, HERE / "idp.py", "--issuer", env["OIDC_ISSUER"], "--port", str(IDP),
@@ -107,12 +116,14 @@ def main(argv: list[str]) -> int:
         procs.append(subprocess.Popen([PY, HERE / "sampler.py", "--pid", str(ui.pid), "--port", str(SAMPLER)]))
         wait(f"http://127.0.0.1:{UI}/healthz")
         wait(f"http://127.0.0.1:{MCP}/.well-known/oauth-authorization-server")
-        uploads = "uploads" in a.workloads.split(",")
+        uploads = bool({"uploads", "sessions"} & set(a.workloads.split(",")))
         hold = UPLOAD_HOLD if uploads else HOLD if a.rebuild_during else 0
         t = time.monotonic()
         subprocess.run([PY, HERE / "seed.py", "seed", "--ui", f"http://127.0.0.1:{UI}", "--accounts",
                         str(a.accounts), "--alts", str(a.alts), "--roster-offset", str(a.roster_offset),
-                        "--proxy-secret-file", sec / "proxy", "--hold", str(hold)],
+                        "--proxy-secret-file", sec / "proxy", "--hold", str(hold),
+                        *(["--large", ",".join(str(i) for i in range(1, a.large + 1)),
+                           "--histories", str(a.histories or 15)] if a.large else [])],
                        check=True)
         print(f"seed: {time.monotonic() - t:.0f} s", flush=True)
         passes = [out] if a.repeat <= 1 else [out / f"pass-{i}" for i in range(1, a.repeat + 1)]
@@ -124,6 +135,11 @@ def main(argv: list[str]) -> int:
                                       "--duration", str(a.duration), "--cooldown", str(a.cooldown),
                                       "--limit-gib", str(a.limit_gib), "--sampler", f"http://127.0.0.1:{SAMPLER}",
                                       "--workloads", a.workloads, "--repeats", str(a.repeats),
+                                      "--quiet-cpu", str(a.quiet_cpu), "--settle-first", str(a.settle_first),
+                                      "--session-upload-s", str(a.session_upload_s),
+                                      "--session-call-s", str(a.session_call_s),
+                                      *(["--large", ",".join(str(i) for i in range(1, a.large + 1))]
+                                        if a.large else []),
                                       *(["--ui", f"http://127.0.0.1:{UI}", "--proxy-secret-file", sec / "proxy",
                                          "--hold", str(hold), "--alts", str(a.alts), "--roster-offset",
                                          str(a.roster_offset)] if uploads else []),
