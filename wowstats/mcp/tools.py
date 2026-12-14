@@ -1411,33 +1411,53 @@ def _price_days(rows: list) -> dict:
                 for _, d in sorted(days.items())] for i, days in by.items()}
 
 
+def _price_sorted(out: list[dict], want: str, order: str) -> list[dict]:
+    """The answer's order: an exact name match first, then by name and id; by price for a price sort."""
+    out = sorted(out, key=lambda d: (d["item"].lower() != want, d["item"].lower(), d["item_id"] or 0))
+    if order != "name":
+        out.sort(key=lambda d: d["latest_copper"], reverse=order == "highest_price")
+    return out
+
+
+class _HouseItems:
+    """_price_items of one house's rows, by the rows' digest, and its orders (sorted on first use)."""
+
+    def __init__(self, digest: str, items: list[dict]):
+        self.digest, self.items, self.orders = digest, items, {}
+
+    def ordered(self, order: str) -> list[dict]:
+        hit = self.orders.get(order)
+        if hit is None:
+            hit = self.orders.setdefault(order, _price_sorted(self.items, "", order))
+        return hit
+
+
 # The whole house's item list by its rows' digest, one per house: the
 # price list's two calls of a build (the account's and the character's)
 # summarized the same rows twice, and every build again though a session
 # without a scan leaves them as they were: 3.3 s of the owner's rebuild
 # (#752). The rows are one per item and scan day, so they change when a
-# scan arrives or a day leaves the window, and the digest with them.
-_HOUSE_ITEMS: dict[tuple, tuple[str, list]] = {}
+# scan arrives or a day leaves the window, and the digest with them. Each
+# order of the list is sorted once and shared, read-only: every character
+# of every account of the house deep-copied, then sorted, the whole list
+# (55,000 items in production), for the 20 rows of its page (2026-12-14).
+_HOUSE_ITEMS: dict[tuple, _HouseItems] = {}
 _HOUSE_LOCK = threading.Lock()
 
 
-def _house_items(house: dict, rows: list) -> list[dict]:
-    """_price_items of one house's rows, kept until they change."""
-    import hashlib
-    import pickle
+def _house_items(house: dict, rows: list, cols: tuple[str, ...] | None = None) -> _HouseItems:
+    """_price_items of one house's rows (as_columns(rows, cols) with `cols`), kept until they change."""
+    from wowstats import ahshared
 
-    h = hashlib.blake2b(digest_size=20)
-    for i in range(0, len(rows), 20_000):
-        h.update(pickle.dumps([tuple(r.items()) for r in rows[i:i + 20_000]], protocol=5))
-    digest = h.hexdigest()
-    key = tuple(sorted((str(k), str(v)) for k, v in (house or {}).items()))
+    digest = ahshared.fingerprint(rows)
+    key = (tuple(sorted((str(k), str(v)) for k, v in (house or {}).items())), cols)
     with _HOUSE_LOCK:
         hit = _HOUSE_ITEMS.get(key)
-    if hit is not None and hit[0] == digest:
-        return copy.deepcopy(hit[1])
-    out = _price_items(rows)
+    if hit is not None and hit.digest == digest:
+        return hit
+    out = _HouseItems(digest, _price_items(ahshared.as_columns(rows, cols) if cols else rows))
     with _HOUSE_LOCK:
-        _HOUSE_ITEMS[key] = (digest, copy.deepcopy(out))
+        _HOUSE_ITEMS[key] = out
     return out
 
 
@@ -1529,20 +1549,21 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
                ctx.default_char, ahshared.latest_scan(own, loc, start, end))
 
         def whole():
+            cols = None
             if end is None and not history:
-                # The price list's read, shared inside a build (ahshared.build_scope).
-                rows = ahshared.as_columns(ahshared.price_rows(own, loc, start=start), (
-                    "price_copper", "price_high_copper", "item_name", "item_id", "t"))
+                # The price list's read, shared inside a build (ahshared.build_scope), split by
+                # house and hashed once per read: its columns as `agg` names them on a new digest only.
+                rows = ahshared.price_rows(own, loc, start=start)
+                cols = ("price_copper", "price_high_copper", "item_name", "item_id", "t")
             else:
                 rows = ahshared.scans(own, loc, agg, ops, start, end)
             c, h, r = _price_house(ctx, args, own, rows)
-            return c, h, bool(r), _house_items(h, r)
+            return c, h, bool(r), _house_items(h, r, cols)
 
-        char, house, has_scans, out = ahshared.cached(key, whole)
-    out = list(out)
-    out.sort(key=lambda d: (d["item"].lower() != want, d["item"].lower(), d["item_id"] or 0))
-    if order != "name":
-        out.sort(key=lambda d: d["latest_copper"], reverse=order == "highest_price")
+        char, house, has_scans, items = ahshared.cached(key, whole)
+        out = items.ordered(order)
+    if want or wanted:
+        out = _price_sorted(out, want, order)
     note = None
     if not has_scans:
         note = "No scan available for the selected house and time range. Check the house or widen the dates."
@@ -1552,7 +1573,8 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
         note = (f"{len(missing)} listed item(s) are in no scan of the house under that exact name or id "
                 "(not_found): search one with item to find its spelling.")
     # No scan of the house at all: the count is unknown, never 0 (a scan with nothing matching is 0).
-    page = out[offset:offset + limit]
+    # The whole house's list is shared: only the page's rows are copied.
+    page = copy.deepcopy(out[offset:offset + limit])
     return {"char": char, **page_info(offset, len(page), len(out) if has_scans else None),
             "items": page, "note": note, "sort": order, "house": house or None,
             **({"not_found": missing} if wanted else {}),

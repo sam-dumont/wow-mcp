@@ -52,7 +52,9 @@ readers take min and max per day, so a second copy changes nothing).
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
+import pickle
 import sys
 import threading
 import time
@@ -188,12 +190,23 @@ def homes(own) -> set[tuple[str, str]]:
     return out
 
 
-def one_house(rows: list[dict], home: tuple[str, str | None] | None, *, exact: bool = False) -> tuple[dict, list[dict]]:
-    """Keep every day of one house together for trends and loot valuations."""
-    houses: dict[tuple[str, str], list[dict]] = {}
+def _houses(rows) -> dict[tuple[str, str], Rows]:
+    """`rows` by house (ruleset, faction), each house's rows in their order."""
+    houses: dict[tuple[str, str], Rows] = {}
     for row in rows:
         key = (ahsource.ruleset_key(row.get("ruleset")), str(row.get("faction") or "").title())
-        houses.setdefault(key, []).append(row)
+        house = houses.get(key)
+        if house is None:
+            house = houses[key] = Rows()
+        house.append(row)
+    return houses
+
+
+def one_house(rows: list[dict], home: tuple[str, str | None] | None, *, exact: bool = False) -> tuple[dict, list[dict]]:
+    """Keep every day of one house together for trends and loot valuations.
+    A read's rows (Rows) are split once, however many characters ask: the
+    house's rows come back shared, read-only like the read's."""
+    houses = derived(rows, "houses", _houses)
     if home is None:
         # Without a character, retain the single private, unlabelled history
         # older single-player callers read.
@@ -374,12 +387,67 @@ class Row(Mapping):
 _SHAPES: dict[tuple, dict] = {}
 
 
-def compact(rows: list[dict]) -> list[Row]:
+class Rows(list):
+    """compact's rows, read-only once made like each Row, with what was
+    worked out from them kept beside them (derived) for as long as the rows
+    live: inside a build every character's `prices` reads the same house
+    rows, and each split them by house and hashed them again (40-57 s of
+    an account's build in production, 2026-12-14)."""
+
+    __slots__ = ("_derived",)
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        self._derived = {}
+
+    def __reduce__(self):
+        return Rows, (list(self),)
+
+
+def derived(rows, name: str, work):
+    """work(rows), kept on `rows` when they are Rows (worked out once per
+    read), else worked out at each call."""
+    memo = getattr(rows, "_derived", None)
+    if memo is None:
+        return work(rows)
+    hit = memo.get(name)
+    if hit is None:
+        hit = memo.setdefault(name, work(rows))
+    return hit
+
+
+def _fingerprint(rows) -> str:
+    h = hashlib.blake2b(digest_size=20)
+    shapes: dict[int, int] = {}
+    names = []
+    for i in range(0, len(rows), 20_000):
+        chunk = []
+        for r in rows[i:i + 20_000]:
+            if type(r) is Row:
+                at = shapes.get(id(r._at))
+                if at is None:
+                    at = shapes[id(r._at)] = len(names)
+                    names.append(tuple(r._at))
+                chunk.append((at, r._values))
+            else:
+                chunk.append(tuple(r.items()))
+        h.update(pickle.dumps(chunk, protocol=5))
+    h.update(pickle.dumps(names, protocol=5))
+    return h.hexdigest()
+
+
+def fingerprint(rows) -> str:
+    """A digest of `rows`' fields and values in order: equal for the same
+    rows read again (another build, another person of the same house)."""
+    return derived(rows, "fingerprint", _fingerprint)
+
+
+def compact(rows: list[dict]) -> Rows:
     """`rows` as Rows: one field index per shape, and each text value kept
     once however many rows repeat it (scan days, houses, times, prices).
     The dicts are let go: nothing keeps them past the call."""
     texts: dict[str, str] = {}
-    out = []
+    out = Rows()
     for r in rows:
         keys = tuple(r)
         at = _SHAPES.get(keys)
@@ -466,7 +534,7 @@ _AS_PRICE = {"lo": "price_copper", "hi": "price_high_copper", "av": "available",
              "item_id": "item_id", "t": "t"}
 
 
-def as_columns(rows, cols: tuple[str, ...]) -> list[dict]:
+def as_columns(rows, cols: tuple[str, ...]) -> Rows:
     """price_rows' rows read as scans() with a narrower aggregate gives
     them: only the aggregates in `cols`, under the names _AS_PRICE gives
     them, every other field and the order as they were (PRICE_AGG's order
