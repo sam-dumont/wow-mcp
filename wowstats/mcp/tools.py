@@ -53,6 +53,16 @@ class AnswerBuildingError(ToolError):
         super().__init__(f"{message.rstrip('.')}. Try again in {retry} seconds.")
         self.retry = retry
 
+    def __reduce__(self):  # raised in the builder process, raised again in the serving one (buildproc)
+        return _building_again, (str(self), self.retry)
+
+
+def _building_again(text: str, retry: int) -> AnswerBuildingError:
+    e = AnswerBuildingError.__new__(AnswerBuildingError)
+    Exception.__init__(e, text)
+    e.retry = retry
+    return e
+
 
 @dataclass
 class Ctx:
@@ -75,6 +85,9 @@ class Ctx:
     # sending?" (2026-11-21).
     who: str = ""
     prepared: Callable | None = None  # bound only to the full view of this account
+    # In the process that serves (wowstats.buildproc): remote(name, args) works a call the set
+    # doesn't answer out in the builder's process, where the analysis copies are. None: here.
+    remote: Callable | None = None
 
     def environ(self) -> dict:
         return dict(os.environ) if self.env is None else dict(self.env)
@@ -3042,12 +3055,6 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
         raise ToolError(f"unknown argument(s): {', '.join(extra)}; {name} takes: {', '.join(sorted(allowed))}")
     from wowstats import calltrace
 
-    if args.get("alt") is not None:
-        from . import alttools
-
-        if name not in alttools.TOOLS:
-            raise ToolError(f"alt works with {', '.join(sorted(alttools.TOOLS))}")
-        return strip_invisible(name, alttools.answer(ctx, name, args))
     if ctx.prepared and name in STORED and args.keys() <= {"char"}:
         saved = ctx.prepared(ctx, name, args)
         if saved is not None:
@@ -3055,6 +3062,14 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
             return saved
     if name in ("data_status", "skills"):  # No account data or character-store dependency.
         return tool.fn(ctx, args)
+    if ctx.remote is not None:
+        return ctx.remote(name, args)
+    if args.get("alt") is not None:
+        from . import alttools
+
+        if name not in alttools.TOOLS:
+            raise ToolError(f"alt works with {', '.join(sorted(alttools.TOOLS))}")
+        return strip_invisible(name, alttools.answer(ctx, name, args))
     from wowstats import eventcache, itemfacts
     from wowstats.analysis import copies, drive
     from wowstats.stores import SourceError as ViewsSourceError
