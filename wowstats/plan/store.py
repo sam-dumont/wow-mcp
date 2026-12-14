@@ -57,12 +57,16 @@ def load(env: dict) -> dict:
 
 
 def _save(env: dict, s: dict) -> None:
+    from wowstats import answerdeps
+
     p = path(env)
     if p is None:
         return
     p.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=p.parent, prefix=".plans-")
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
+    # Writing every character's plans is no read of them: the answer being
+    # built keeps depending on its own character's only.
+    with os.fdopen(fd, "w", encoding="utf-8") as f, answerdeps.quiet():
         json.dump(s, f, ensure_ascii=False, indent=1)
     os.replace(tmp, p)
 

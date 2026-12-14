@@ -231,7 +231,10 @@ class Plans(dict):
 
     def _all(self) -> None:
         if _REC.get() is not None:
-            note(f"plan:{self._path}|*", plans_hash(dict(self)))
+            # dict(self) would call self.keys() back (a subclass that
+            # overrides __iter__ takes the slow path), and so on until
+            # RecursionError: the items as stored, read past the overrides.
+            note(f"plan:{self._path}|*", plans_hash(dict(dict.items(self))))
 
     def __getitem__(self, k):
         self._one(k)

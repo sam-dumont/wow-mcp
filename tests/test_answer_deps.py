@@ -288,3 +288,21 @@ def test_a_set_another_release_wrote_is_served_marked_while_this_release_s_first
     p.prebuilt.path().write_text(json.dumps({**doc, "version": ["0.16.2", 44, *rest[:3], 7, *rest[4:]]}))
     q.prebuilt.load()
     assert q.prebuilt.carried is None
+
+
+def test_saving_kept_plans_while_an_answer_records_its_reads_does_not_recurse(tmp_path):
+    """0.16.12: the plan answer of a character whose kept plan's review moved
+    failed on every pass with RecursionError. The background build saves the
+    review back (dungeon_review, archive) while it records what the answer
+    read; json.dump asked the plans for their items, whose recording took
+    dict(plans), which asked for the keys again."""
+    env = {"ANALYSIS_STATE_DIR": str(tmp_path)}
+    plans._save(env, {"schema": plans.SCHEMA, "plans": {"A": [{"made_t": 1.0}], "B": [{"made_t": 2.0}]}})
+    with answerdeps.capturing() as got:
+        s = plans.load(env)
+        assert len(s["plans"]) == 2 and dict(s["plans"].items())["A"] == [{"made_t": 1.0}]
+        s["plans"]["A"][0]["budget_end_t"] = 3.0
+        plans._save(env, s)
+    assert plans.load(env)["plans"]["A"] == [{"made_t": 1.0, "budget_end_t": 3.0}]
+    star = f"plan:{plans.path(env)}|*"
+    assert got[star] == answerdeps.plans_hash({"A": [{"made_t": 1.0}], "B": [{"made_t": 2.0}]})
