@@ -30,11 +30,14 @@ Per person: with several people (wowstats.tenancy) each App holds its own
 set, built from its own stores, and the routes answer it only after their
 usual login checks; never on the share port.
 
-On disk (2026-11-30): each full build writes the set to the person's state
-folder (ANALYSIS_STATE_DIR, else WOW_STATE_DIR: answers-<view>-<account>.json,
-0600, written to a temp file then renamed, one set kept), so a restart serves
-it at once instead of working every answer out again (119 s on the owner's
-data). It is read back only by a released build (released: a source checkout
+On disk (2026-11-30): the set is kept in the person's state folder
+(ANALYSIS_STATE_DIR, else WOW_STATE_DIR: answers-<view>-<account>.sqlite,
+0600, wowstats.answertable; a JSON file up to 0.16.12, moved in once), so a
+restart serves it at once instead of working every answer out again (119 s
+on the owner's data). Each answer goes in as the build makes it, and the
+build's end swaps the build's rows in as the set in one transaction: a
+reader in another process (Mirror) serves from that file exactly what this
+one serves from memory. It is read back only by a released build (released: a source checkout
 keeps its number across code changes), from the same release and
 prepared-data version, view, stores and account, and only while younger than
 MAX_AGE_S: Battle.net's part stays far inside the store's 23 days. It goes
@@ -62,15 +65,17 @@ import json
 import math
 import os
 import secrets
+import sqlite3
 import sys
-import tempfile
 import threading
 import time
 import weakref
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 
-from wowstats import answerdeps, eventstore, priority, timebounds
+from wowstats import answerdeps, answertable, eventstore, priority, timebounds
+from wowstats.answertable import BUILD, SET, VARIANT
 from wowstats.stores import SourceError, iso, public_error
 
 CHECK_S = 60  # the builder's pass; no source written (wow-mcp 0.6.0, 3c66c106)
@@ -109,6 +114,52 @@ def soon(delay: float | None = None) -> None:
         _soon.start()
 
 
+def forward_wakes(bus, stop: threading.Event | None = None) -> threading.Thread:
+    """In a process that serves the page but builds nothing (the builders
+    run in their own, wowstats.bus): every WAKE here (a burst of uploads
+    ended, a plan or a gear choice saved, a stale answer read) wakes them."""
+    halt = stop or threading.Event()
+
+    def run():
+        while not halt.is_set():
+            if not WAKE.wait(1.0):
+                continue
+            WAKE.clear()
+            try:
+                bus.wake()
+            except Exception as e:  # noqa: BLE001 - the builders' own pass (CHECK_S) still comes
+                log(f"wake not passed on: {e!r}")
+
+    t = threading.Thread(target=run, name="prebuilt-wake-out", daemon=True)
+    t.start()
+    return t
+
+
+def watch_wakes(bus, every: float | None = None, stop: threading.Event | None = None) -> threading.Thread:
+    """In a builder's process: another process' wake (forward_wakes) sets
+    WAKE here, within `every` seconds (bus.WATCH_S)."""
+    from wowstats import bus as busmod
+
+    every = busmod.WATCH_S if every is None else every
+    halt = stop or threading.Event()
+
+    def run():
+        last = bus.last_wake()
+        while not halt.wait(every):
+            try:
+                now = bus.last_wake()
+            except Exception as e:  # noqa: BLE001 - looked at again next time
+                log(f"wakes unreadable: {e!r}")
+                continue
+            if now != last:
+                last = now
+                WAKE.set()
+
+    t = threading.Thread(target=run, name="prebuilt-wake-in", daemon=True)
+    t.start()
+    return t
+
+
 def released() -> bool:
     """Running a released build, not a source checkout: a checkout keeps its
     release number across code changes, so a set it wrote may have another
@@ -135,6 +186,9 @@ class Rebuilding(Exception):  # noqa: N818 - a state, not a failure
         super().__init__(body.get("line"))
         self.body, self.retry = body, retry
 
+    def __reduce__(self):  # raised in the builder process, raised again in the serving one (buildproc)
+        return Rebuilding, (self.body, self.retry)
+
 
 class NotBuilt(Exception):  # noqa: N818 - a state the route reports
     """Raised for a request whose answer a finished set doesn't hold: a
@@ -144,6 +198,20 @@ class NotBuilt(Exception):  # noqa: N818 - a state the route reports
     def __init__(self, key: str, error: str = ""):
         super().__init__(f"not in the page's answers: {key}")
         self.key, self.error = key, error  # error: why its build failed, when the builder said (fact_errors)
+
+    def __reduce__(self):
+        return NotBuilt, (self.key, self.error)
+
+
+# The run's bus (wowstats.bus) when this process serves and another builds
+# (wowstats.buildproc): every App's set is then read from its file (Mirror).
+READER = None
+
+
+def for_app(app) -> Prebuilt:
+    """An App's set: built here (Prebuilt), or read from the file a builder
+    in another process writes (Mirror, when READER is set)."""
+    return Prebuilt(app) if READER is None else Mirror(app, READER)
 
 
 # A builder runs in this process (start): every App's requests read its set
@@ -403,20 +471,50 @@ def log(*a) -> None:
     print(datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "prebuilt:", *a, flush=True)
 
 
+class _Recorded(dict):
+    """A build's answers, or their inputs: each one also goes to the set's
+    file as it is put in (`sink(key, value)`: answertable's "build" slot),
+    where the page's process reads it (Mirror)."""
+
+    __slots__ = ("sink",)
+
+    def __init__(self):
+        super().__init__()
+        self.sink = None
+
+    def __setitem__(self, key, value):
+        super().__setitem__(key, value)
+        if self.sink is not None:
+            self.sink(key, value)
+
+
 class Build:
     """One build under way, as one record swapped in one assignment: its
     answers so far (each served as soon as it is in, ui.App.page_answers),
     what it is built from (the stamp read at its start), why it runs (a
     REBUILDING_LINES key) and its last whole stage (STAGES). Nothing of it
-    outlives it: the next build is a new record."""
+    outlives it: the next build is a new record. `on_stage()`: the set's
+    file is told (Prebuilt._publish); its answers and inputs are written as
+    they go in once Prebuilt sets their sinks (Prebuilt._record)."""
 
-    __slots__ = ("answers", "deps", "stamp", "why", "trigger", "stage")
+    __slots__ = ("answers", "deps", "stamp", "why", "trigger", "_stage", "on_stage")
 
-    def __init__(self, stamp: tuple, why: str, trigger: str = ""):
-        self.answers: dict = {}
-        self.deps: dict[str, dict] = {}  # each answer's inputs (wowstats.answerdeps), as it read them
+    def __init__(self, stamp: tuple, why: str, trigger: str = "", on_stage=None):
+        self.answers: dict = _Recorded()
+        self.deps: dict[str, dict] = _Recorded()  # each answer's inputs (wowstats.answerdeps), as it read them
         self.stamp, self.why, self.trigger = stamp, why, trigger  # trigger: Prebuilt.due's key
-        self.stage: str | None = None
+        self._stage: str | None = None
+        self.on_stage = on_stage
+
+    @property
+    def stage(self) -> str | None:
+        return self._stage
+
+    @stage.setter
+    def stage(self, value: str | None) -> None:
+        self._stage = value
+        if self.on_stage is not None:
+            self.on_stage()
 
 
 class Prebuilt:
@@ -486,6 +584,12 @@ class Prebuilt:
         self.variants: dict[str, tuple[dict, dict]] = {}
         self._variants_lock = threading.Lock()
         self._variants_busy: dict[str, str | None] = {}  # key -> None while worked out, else why it failed
+        self._table: answertable.Table | None = None
+        # The readers' asks for a rebuild of what a choice shapes (Mirror.changed), as the
+        # set's file counts them: the last one a build started after.
+        self.dirty_seen = 0
+        self._dirty_ask = 0
+        self._wrote_error: str | None = None  # the last failed write of the set's file, said once
 
     @property
     def watched(self) -> bool:
@@ -498,25 +602,45 @@ class Prebuilt:
     def watched(self, on: bool) -> None:
         self._watched = on
 
-    def path(self) -> Path | None:
-        """Where this App's set is kept: the person's state folder, the view
-        and the account in the name; None: the install keeps no state."""
+    def path(self, suffix: str = ".sqlite") -> Path | None:
+        """Where this App's set is kept (wowstats.answertable): the person's
+        state folder, the view and the account in the name; None: the
+        install keeps no state. `suffix` ".json": the one file 0.16.12 and
+        older wrote, read back once (load)."""
         env = self.app.env
         d = (env.get("ANALYSIS_STATE_DIR") or env.get("WOW_STATE_DIR") or "").strip()
         account = getattr(self.app.store, "account_id", 0) or 0
         view = "mcp" if getattr(self.app, "mcp_only", False) else self.app.view
-        return Path(d) / f"answers-{view}-{account}.json" if d else None
+        return Path(d) / f"answers-{view}-{account}{suffix}" if d else None
+
+    def table(self) -> answertable.Table | None:
+        """The set's file, or None where the install keeps no state. With the
+        builds in other processes (wowstats.bus) and no state folder, the
+        run's folder holds it: kept for the run only, as the set in memory was."""
+        p = self.path()
+        if p is None:
+            from wowstats import bus
+
+            run = bus.current()
+            if run is None:
+                return None
+            view = "mcp" if getattr(self.app, "mcp_only", False) else self.app.view
+            p = run.path.parent / f"answers-{view}-{getattr(self.app.store, 'account_id', 0) or 0}.sqlite"
+        t = self._table
+        if t is None or t.path != p:
+            t = self._table = answertable.Table(p)
+        return t
 
     def _folder(self) -> str:
         return (self.app.env.get("ANALYSIS_STATE_DIR") or self.app.env.get("WOW_STATE_DIR") or "").strip()
 
-    def _deps_out(self) -> dict:
-        """deps with the state folder's paths written from it ("@state/..."):
-        a set read back from a folder mounted elsewhere still watches its
-        own files."""
+    def _out(self, deps: dict | None) -> dict | None:
+        """One answer's inputs with the state folder's paths written from it
+        ("@state/..."): a set read back from a folder mounted elsewhere still
+        watches its own files."""
         d = self._folder()
-        if not d:
-            return self.deps
+        if not d or deps is None:
+            return deps
         roots = sorted({os.path.join(os.path.abspath(d), ""), os.path.join(os.path.realpath(d), "")}, key=len,
                        reverse=True)
 
@@ -527,9 +651,10 @@ class Prebuilt:
                     if rest.startswith(r) or rest + os.sep == r:
                         return f"{kind}:@state/{rest[len(r):]}"
             return t
-        return {k: {rel(t): v for t, v in deps.items()} for k, deps in self.deps.items()}
+        return {rel(t): v for t, v in deps.items()}
 
-    def _deps_in(self, deps: dict) -> dict:
+    def _in(self, deps: dict) -> dict:
+        """_out read back: the paths in this folder."""
         root = os.path.join(os.path.abspath(self._folder() or "."), "")
 
         def back(t: str) -> str:
@@ -538,7 +663,10 @@ class Prebuilt:
                 full = root + rest[len("@state/"):]
                 return f"{kind}:{full.rstrip(os.sep) if kind == 'dir' else full}"
             return t
-        return {k: {back(t): v for t, v in deps.items()} for k, deps in deps.items() if isinstance(deps, dict)}
+        return {back(t): v for t, v in deps.items()}
+
+    def _deps_in(self, deps: dict) -> dict:
+        return {k: self._in(d) for k, d in deps.items() if isinstance(d, dict)}
 
     def version(self) -> list:
         """What a set read back must have been built with: the release, the
@@ -724,22 +852,60 @@ class Prebuilt:
             return None
         return why
 
+    def _stored(self) -> tuple[dict | None, bool]:
+        """The set the last build kept, as one document (answertable.Table.
+        document), and whether it came from 0.16.12's JSON file (read once,
+        then moved into the table)."""
+        t = self.table()
+        try:
+            doc = t.document() if t is not None else None
+        except (sqlite3.Error, ValueError) as e:
+            log(f"the kept set is unreadable: {e!r}")
+            return None, False
+        if doc is not None:
+            return doc, False
+        legacy = self.path(".json")
+        try:
+            got = json.loads(legacy.read_text(encoding="utf-8")) if legacy is not None else None
+        except (OSError, ValueError):
+            return None, False
+        return (got, True) if isinstance(got, dict) else (None, False)
+
+    def _forget_stored(self, legacy: bool) -> None:
+        """The kept set, gone (another person's, too old, other settings)."""
+        if legacy:
+            with contextlib.suppress(OSError):
+                self.path(".json").unlink()
+            return
+        try:
+            self.table().forget()
+        except sqlite3.Error as e:
+            log(f"the kept set wasn't cleared: {e!r}")
+
+    def _move_in(self, doc: dict) -> None:
+        """0.16.12's JSON file into the table, as it is, then gone."""
+        try:
+            self.table().write_document(doc)
+        except (sqlite3.Error, TypeError, ValueError) as e:
+            log(f"the kept set wasn't moved into its table: {e!r}")
+            return
+        with contextlib.suppress(OSError):
+            self.path(".json").unlink()
+
     def load(self) -> None:
         """The set the last build wrote, once per App, when it is still good
         (same release and prepared-data version, younger than MAX_AGE_S);
-        else the file goes."""
+        else it goes."""
         if self._read:
             return
         with self._lock:
             if self._read:
                 return
             self._read = True
-            p = self.path()
-            if p is None or self.answers is not None or not released():
+            if self.path() is None or self.answers is not None or not released():
                 return
-            try:
-                doc = json.loads(p.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
+            doc, legacy = self._stored()
+            if doc is None:
                 return
             ok = (isinstance(doc, dict) and doc.get("version") == self.version()
                   and isinstance(doc.get("answers"), dict) and isinstance(doc.get("mark"), list)
@@ -757,10 +923,14 @@ class Prebuilt:
                     mark = doc.get("mark") if isinstance(doc.get("mark"), list) else []
                     if same and young and not (len(mark) >= 2 and str(mark[1]) in ("", "0")):
                         self.carried = deduplicated(doc["answers"])
-                        return  # the file stays until this release's first set replaces it (save)
-                with contextlib.suppress(OSError):
-                    p.unlink()
+                        if legacy:
+                            self._move_in(doc)
+                        self._publish()
+                        return  # kept until this release's first set replaces it (_build_now)
+                self._forget_stored(legacy)
                 return
+            if legacy:
+                self._move_in(doc)
             self.answers = deduplicated(doc["answers"])
             self.deps = self._deps_in(doc["deps"])
             self.mark = tuple(doc["mark"])
@@ -785,35 +955,118 @@ class Prebuilt:
             # folder (inputs_now: a PvP toggle, a plan made while the process
             # was down), a change this process had not built yet (dirty).
             self.dirty = bool(doc.get("dirty"))
+            self.dirty_seen = int(doc.get("dirty_seen") or 0)
             self._cold = True
             if isinstance(doc.get("build_s"), (int, float)):
                 self.build_s = float(doc["build_s"])  # what the page is told to expect
             # A choice made while the process was down: the stamp says which
             # answers it shapes (get), and the first check builds them again.
+            # The inputs as of now go back to the table: another process reads them there (Mirror).
+            self._commit(deps=list(self.answers))
+
+    # ------------------------------------------------------------ the set's file
+
+    def _set_doc(self) -> dict:
+        """What the "set" slot was built from (answertable): load's document, less the answers."""
+        from wowstats import bus
+
+        run = bus.current()
+        return {"version": self.version(), "mark": list(self.mark or ()), "built_at": self.built_at,
+                "checked_at": self.checked_at, "until": None if self.until == math.inf else self.until,
+                "inputs": self.inputs, "hide": self.hide, "dirty": self.dirty, "dirty_seen": self.dirty_seen,
+                "build_s": self.build_s, "run": run.run_id if run is not None else None}
+
+    def _live_doc(self) -> dict:
+        """The builder's state now, for a reader in another process (Mirror)."""
+        from wowstats import bus
+
+        run = bus.current()
+        b = self.build
+        return {"run": run.run_id if run is not None else None,
+                "set": self.answers is not None, "carried": self.carried is not None, "dropped": self.dropped,
+                "mark": list(self.mark) if self.mark is not None else None, "gen": self.gen,
+                "built_at": self.built_at, "checked_at": self.checked_at, "hide": self.hide,
+                "stamp": list(self.stamp) if self.stamp is not None else None, "replacing": self.replacing,
+                "dirty": self.dirty, "dirty_seen": self.dirty_seen, "error": self.error,
+                "public_error": self.public_error, "failed_at": self.failed_at, "failed": self.failed,
+                "expected": self.expected, "build_s": self.build_s, "fact_errors": dict(self.fact_errors),
+                "build": None if b is None else {"stamp": list(b.stamp), "why": b.why, "trigger": b.trigger,
+                                                 "stage": b.stage}}
+
+    def _commit(self, *, promote: bool = False, start: list | None = None, upsert=(), drop=(),
+                deps: list | None = None, end_build: bool = False, set_doc: bool = False) -> None:
+        """One change of the set's file, whole: `start`, a build's start with
+        the answers it keeps from the set (their inputs as now); `promote`,
+        the build's answers become the set; `upsert`/`drop`, set answers
+        worked out again or gone (market, retry); `deps`, set answers' inputs
+        as now; `end_build`, a failed build's answers gone. Then the set's
+        document (`set_doc`, or with any change of the set's rows) and the
+        live state. A failure is
+        said once in the log: the set in memory still serves this process."""
+        t = self.table()
+        if t is None:
+            return
+        try:
+            with t.writing():
+                if start is not None:
+                    t.drop(BUILD)
+                    t.copy(SET, BUILD, start)
+                    t.set_deps(BUILD, {k: self._out(self.build.deps.get(k)) for k in start})
+                if end_build:
+                    t.drop(BUILD)
+                if promote:
+                    t.promote(BUILD, SET, keep=list(self.answers or ()))
+                    t.drop(VARIANT)  # the next data version: worked out again when asked
+                if upsert:
+                    t.put_many(SET, [(k, self.answers[k], self._out(self.deps.get(k))) for k in upsert])
+                if drop:
+                    t.drop(SET, list(drop))
+                if deps:
+                    t.set_deps(SET, {k: self._out(self.deps.get(k)) for k in deps})
+                if self.answers is not None and (set_doc or promote or upsert or drop or deps):
+                    t.put_state("set", self._set_doc())
+                t.put_state("live", self._live_doc())
+            self._wrote_error = None
+        except (sqlite3.Error, OSError, TypeError, ValueError) as e:
+            if repr(e) != self._wrote_error:
+                log(f"the set's file wasn't written: {e!r}")
+            self._wrote_error = repr(e)
+
+    def _publish(self) -> None:
+        """The live state alone (a check, a stage, an error)."""
+        self._commit()
+
+    def _record(self, b: Build, key: str, answer) -> None:
+        """A build's answer, into the set's file as it goes in (Build.sink)."""
+        t = self.table()
+        if t is None:
+            return
+        try:
+            t.put(BUILD, key, answer, self._out(b.deps.get(key)))
+        except (sqlite3.Error, OSError, TypeError, ValueError) as e:
+            if repr(e) != self._wrote_error:
+                log(f"an answer wasn't written to the set's file: {e!r}")
+            self._wrote_error = repr(e)
+
+    def _record_deps(self, b: Build, key: str, deps: dict) -> None:
+        """An answer's inputs put in after it (Build.deps' sink): its row says them."""
+        t = self.table()
+        if t is None or key not in b.answers:
+            return
+        try:
+            t.set_deps(BUILD, {key: self._out(deps)})
+        except sqlite3.Error as e:
+            if repr(e) != self._wrote_error:
+                log(f"an answer's inputs weren't written to the set's file: {e!r}")
+            self._wrote_error = repr(e)
 
     def save(self) -> None:
-        """The set, for the next start (load); its market answers are built
-        again at the first check (market_at is 0 then). A write that fails
-        leaves the old file or none, never half of one."""
-        p = self.path()
-        if p is None or self.answers is None:
+        """The set's document and the live state, for the next start (load)
+        and the readers of other processes (Mirror); the answers' rows are
+        written as they are built (_record, _commit)."""
+        if self.answers is None:
             return
-        doc = {"version": self.version(), "mark": list(self.mark or ()), "built_at": self.built_at,
-               "checked_at": self.checked_at, "until": None if self.until == math.inf else self.until,
-               "inputs": self.inputs, "hide": self.hide, "dirty": self.dirty, "build_s": self.build_s,
-               "deps": self._deps_out(), "answers": self.answers}
-        try:
-            p.parent.mkdir(parents=True, exist_ok=True)
-            fd, tmp = tempfile.mkstemp(dir=p.parent, prefix=".answers-", suffix=".tmp")
-            try:
-                with os.fdopen(fd, "w", encoding="utf-8") as f:
-                    json.dump(doc, f, separators=(",", ":"))
-                os.replace(tmp, p)
-            finally:
-                with contextlib.suppress(OSError):
-                    os.unlink(tmp)
-        except OSError as e:
-            log(f"the set wasn't written: {e!r}")
+        self._commit(set_doc=True)
 
     @property
     def partial(self) -> dict | None:
@@ -870,7 +1123,7 @@ class Prebuilt:
             out.update(stale=True, error=self.public_error or "the data store didn't answer")
         return out
 
-    def variant(self, key: str, work) -> dict:
+    def variant(self, key: str, work, call: tuple | None = None) -> dict:
         """An answer the build doesn't make, worked out on its first request
         (a gear spec, mode or PvP toggle other than the saved ones, #752):
         `work()` gives (answer, its inputs) in a thread of its own, one at a
@@ -878,7 +1131,10 @@ class Prebuilt:
         a short wait (the page shows "Working this view out" and asks
         again). Kept until the next set is in, or until an input it read
         moves (_moved); a failure is said once (NotBuilt with why), then
-        worked out again on the next request."""
+        worked out again on the next request. Kept in the set's file too
+        (its "variant" slot), where a process that serves without building
+        reads it (Mirror.variant); `call` is how that process asks for it:
+        (App method, its arguments)."""
         with self._variants_lock:
             hit = self.variants.get(key)
             if hit is not None and self._moved(hit[1], {}) is None:
@@ -922,6 +1178,12 @@ class Prebuilt:
         with self._variants_lock:
             self.variants[key] = (answer, deps)
             self._variants_busy.pop(key, None)
+        t = self.table()
+        if t is not None:
+            try:
+                t.put(VARIANT, key, answer, self._out(deps))
+            except (sqlite3.Error, TypeError, ValueError) as e:
+                log(f"a variant wasn't written to the set's file: {e!r}")
         log(f"variant {kind_of(key)} worked out in {time.monotonic() - t0:.1f} s, account {self.who()}")
 
     def why_not(self, key: str | None = None) -> str | None:
@@ -1072,6 +1334,19 @@ class Prebuilt:
             raise SourceError(self.public_error or "the data store didn't answer")
         raise NotBuilt(key)
 
+    def _asks(self) -> None:
+        """A reader in another process saved a choice since the last build
+        started (Mirror.changed): the answers it shapes are built again."""
+        t = self.table()
+        if t is None or not t.exists():
+            return
+        try:
+            asked = t.asked("dirty")
+        except sqlite3.Error:
+            return
+        if asked > self.dirty_seen:
+            self.dirty, self._dirty_ask = True, asked
+
     def changed(self, prefix: str = "") -> None:
         """Something the answers read besides the events changed (a plan was
         made, a gear choice saved): the answers it shapes are no longer
@@ -1084,8 +1359,8 @@ class Prebuilt:
             WAKE.set()
             return
         self.dirty = True
-        if self.answers is not None:
-            self.save()  # a restart before the rebuild never serves what it shapes
+        # A restart before the rebuild never serves what it shapes; a reader elsewhere waits for it.
+        self._commit(set_doc=True)
         WAKE.set()
 
     def due(self, now: float, mark, gen: int, inputs: str, hide: str) -> dict[str, bool]:
@@ -1142,23 +1417,42 @@ class Prebuilt:
         self.load()
         with self._lock:
             gen = self.app.generation()  # before the build's reads, like the cache's (ui.App._build)
+            self._asks()
             try:
                 mark = self.app.data_mark(self.mark)
             except SourceError as e:
                 self.error, self.public_error = str(e), public_error(e, "the answers' check")
                 self.failed_at = now
+                self._publish()
                 return None
             inputs, hide = self.inputs_now(), self.hide_now()
             due = self.due(now, mark, gen, inputs, hide)
             why = next((r for r, yes in due.items() if yes), None)
             if why is None:
+                was = (self.checked_at[:16], self.error)
                 self.checked_at, self.error = iso(datetime.now(UTC)), None
+                if (self.checked_at[:16], self.error) != was:
+                    self._publish()  # "as of" moves by the minute: the readers' copy with it
                 return None
-            slot = MEMORY.acquire()  # several people build at once, within the memory headroom
+            # Several people build at once, within the memory headroom; fresh data first (Memory).
+            slot = MEMORY.acquire(lambda: self.lane(why), self.build_s)
             try:
                 return self._build_now(now, why, due, mark, gen, inputs, hide)
             finally:
                 MEMORY.release(slot)
+
+    def lane(self, why: str) -> int:
+        """Which builds go first (Memory.acquire): an upload of this run or a
+        choice on a person whose set is in hand (FRESH, the build that keeps
+        what still holds), then one on a person with none yet (FIRST: the
+        seed's, a new release's with an upload since), then the rest
+        (BACKLOG: a new release's or the day's rebuild of everyone, the
+        market, a window's edge). Read again while the build waits: an
+        upload during the wait moves it up."""
+        fresh = why == "changed" or self.dirty or self.app.generation() != max(self.gen, 0)
+        if not fresh:
+            return BACKLOG
+        return FRESH if self.answers is not None else FIRST
 
     def carries(self, why: str, due: dict, mark, gen: int, hide: str) -> bool:
         """Whether a build for `why` starts with the set in hand's answers
@@ -1167,11 +1461,15 @@ class Prebuilt:
         or events this process took, whose characters, feeds and kinds it
         knows): then the build works out the others alone (#652, #689: a
         plan is the answers that read that character's plans, not 3 minutes
-        of everyone's). Anything else due with it (the day, Battle.net, item
-        facts, a window's edge, the market, a write from elsewhere) builds it
-        all."""
+        of everyone's). The market due with it works its own answers out
+        again, as its pass does (the kept ones leave them out): it is due
+        every MARKET_S, the shipper's interval, so it came with nearly every
+        upload and made each one a whole rebuild (#825's sessions, 2 of 38
+        uploads kept anything). Anything else due with it (the day,
+        Battle.net, item facts, a window's edge, a write from elsewhere)
+        builds it all."""
         if why not in ("changed", "new data") or self.dirty or hide != self.hide or self.answers is None \
-                or self.error or any(due.get(r) for r in ("daily rebuild", "window", "market")):
+                or self.error or any(due.get(r) for r in ("daily rebuild", "window")):
             return False
         if why == "changed":
             return True
@@ -1187,6 +1485,7 @@ class Prebuilt:
         stamp = (gen, inputs, hide)
         carry = self.carries(why, due, mark, gen, hide)
         self.dirty = False
+        self.dirty_seen = max(self.dirty_seen, self._dirty_ask)  # the asks this build covers
         # Which parts of the mark moved, by name: the build's log line says it.
         parts = moved(self.mark, mark, gen != self.gen) if why == "new data" else []
         if why == "new data" and (gen != self.gen or events_of(mark) != events_of(self.mark)):
@@ -1198,25 +1497,35 @@ class Prebuilt:
             self.replacing = "new data"
         try:
             if why == "market":
+                old = self.answers or {}
                 with read_once(self.app):
                     self.answers = deduplicated(self.app.page_answers(only="market:", keep=self.answers,
                                                                       deps=self.deps))
+                self._commit(upsert=[k for k in self.answers if self.answers[k] is not old.get(k)],
+                             drop=[k for k in old if k not in self.answers])
             elif why == "retry":
                 tried = list(self.failed)
+                old = self.answers or {}
                 with read_once(self.app):
                     self.answers = deduplicated(self.app.page_answers(retry=self.failed, keep=self.answers,
                                                                       deps=self.deps))
                 self.retry_spent = self.failed == tried
+                self._commit(upsert=[k for k in self.answers if self.answers[k] is not old.get(k)],
+                             drop=[k for k in old if k not in self.answers])
             else:
                 self.retry_spent = False
-                b = Build(stamp, BUILD_LINE.get(why, "changed"), why)
+                b = Build(stamp, BUILD_LINE.get(why, "changed"), why, on_stage=self._publish)
                 kept = []
                 if carry:
                     self.confirm_values(self.deps)
-                    kept = [k for k in self.answers if k in self.deps and self._stale(self.stamp, k, stamp) is None]
-                    b.answers.update({k: self.answers[k] for k in kept})
+                    kept = [k for k in self.answers if k in self.deps and not (due.get("market") and k.startswith(
+                        "market:")) and self._stale(self.stamp, k, stamp) is None]
+                    b.answers.update({k: self.answers[k] for k in kept})  # dict.update: not written again
                     b.deps.update({k: self.deps[k] for k in kept})
                 self.build = b  # one assignment: a new record
+                self._commit(start=kept)  # the readers elsewhere: the build, with what it keeps
+                b.answers.sink = lambda key, answer, b=b: self._record(b, key, answer)
+                b.deps.sink = lambda key, deps, b=b: self._record_deps(b, key, deps)
                 until = self.until if carry else math.inf  # a kept answer's window edge stays
                 with timebounds.windows() as edge, stages() as took, read_once(self.app):
                     answers = self.app.page_answers()
@@ -1249,6 +1558,7 @@ class Prebuilt:
             self.failed_at = now
             self.dirty = self.dirty or why == "changed"
             self.replacing, self.build = None, None
+            self._commit(end_build=True)
             log(f"{why}: kept the last answers: {e!r}")
             if not isinstance(e, SourceError):
                 raise
@@ -1258,18 +1568,20 @@ class Prebuilt:
         if gen != self.app.generation():
             WAKE.set()  # uploads came in during it: the next build starts now
         self.seconds = round(time.monotonic() - t0, 1)
-        if why not in ("market", "retry"):
+        if why in ("market", "retry"):
+            self._publish()
+        else:
             self.build_s, self.replacing = self.seconds, None
-            self.save()
+            self._commit(promote=True)  # the set in, for the next start and the readers elsewhere
             fz = getattr(self.app, "frozen", None)
             if fz is not None:
                 fz.save()  # the finished levels this build worked out (wowstats.frozen)
             store_views()
-            # The file save() just wrote is the set's size: no second serialization.
-            p = self.path()
+            # The rows _commit just wrote are the set's size: no second serialization.
+            t = self.table()
             try:
-                size = p.stat().st_size / 2**20 if p is not None else None
-            except OSError:
+                size = t.bytes(SET) / 2**20 if t is not None else None
+            except sqlite3.Error:
                 size = None
             if size is None:
                 size = len(json.dumps(self.answers, separators=(",", ":"), default=str)) / 2**20
@@ -1395,6 +1707,9 @@ def cpus() -> int:
     return max(1, have)
 
 
+FRESH, FIRST, BACKLOG = 0, 1, 2  # a build's lane (Prebuilt.lane, Memory)
+
+
 class Memory:
     """How many people's sets are built at once (#689): one more while the
     headroom covers what each build under way and the new one may add, at
@@ -1405,7 +1720,18 @@ class Memory:
 
     Measured on the load test's demo accounts (macOS, 2026-12-08): a first
     build in a fresh process +454 MiB (the catalogs and copies it loads),
-    the later ones +11 to +57 MiB."""
+    the later ones +11 to +57 MiB.
+
+    Which build goes next (#825: after a restart or a seed, every person's
+    whole-history rebuild queued ahead of the uploads of the people
+    playing, and an upload took up to 1,114 s to show): the lane of each
+    (Prebuilt.lane), FRESH before FIRST, the older wait first within one.
+    The BACKLOG lane runs while no other build waits, one build of it at a
+    time below the CPUs: the other slot stays free for an upload. An upload
+    may start one build past the CPUs, the person whose last build was the
+    shortest first: on the load test's sessions a typical upload's build
+    took 12.5 s (median) and waited minutes behind the long history's
+    (230 s) and the first builds."""
 
     SAMPLE_S = 0.25
 
@@ -1415,6 +1741,9 @@ class Memory:
         self._active: dict[int, list] = {}  # slot -> [RSS at its start, the highest RSS seen, overlapped]
         self._next = 0
         self._sampler: threading.Thread | None = None
+        self._waiting: dict[int, object] = {}  # ticket -> its lane (a function: read again while it waits)
+        self._costs: dict[int, float] = {}  # ticket -> its person's last build's seconds
+        self._tickets = 0
 
     def room(self, active: int) -> bool:
         if active == 0:
@@ -1431,17 +1760,65 @@ class Memory:
         room = headroom()
         return room is not None and room >= self.peak * (active + 1)
 
-    def acquire(self) -> int:
+    def _lanes(self) -> dict[int, int]:
+        out = {}
+        for ticket, lane in self._waiting.items():
+            try:
+                out[ticket] = lane()
+            except Exception:  # noqa: BLE001 - a lane unreadable now: last, like a rebuild
+                out[ticket] = BACKLOG
+        return out
+
+    def _admits(self, ticket: int) -> bool:
+        active = len(self._active)
+        lanes = self._lanes()
+        mine = lanes[ticket]
+        if mine == FRESH:
+            # One more than the CPUs: an upload starts beside two long builds (a first build, the long
+            # history's upload) instead of waiting minutes for one to end. The shorter first (`cost`).
+            if active > cpus() or (active and not self._memory(active)):
+                return False
+            order = {t: (lane, self._costs.get(t, 0.0) if lane == FRESH else 0.0, t) for t, lane in lanes.items()}
+            return all(o >= order[ticket] for o in order.values())
+        if not self.room(active):
+            return False
+        if mine == BACKLOG:
+            # Behind every other lane, the older first, and never in the slot an upload may need.
+            backlog = sum(1 for rec in self._active.values() if rec[3] == BACKLOG)
+            return (all(lane == BACKLOG and t >= ticket for t, lane in lanes.items())
+                    and backlog < max(1, cpus() - 1))
+        return all((lane, t) >= (mine, ticket) for t, lane in lanes.items())
+
+    def _memory(self, active: int) -> bool:
+        room = headroom()
+        return self.peak is not None and room is not None and room >= self.peak * (active + 1)
+
+    def acquire(self, lane=None, cost: float | None = None) -> int:
+        """A build's slot, in its turn (the class' docstring). `lane`: a
+        function giving the build's lane now (Prebuilt.lane); none: FRESH.
+        `cost`: the seconds the person's last build took, for the order of
+        the uploads."""
+        lane = lane or (lambda: FRESH)
         with self._cond:
-            while not self.room(len(self._active)):
-                self._cond.wait(timeout=5)  # a build ends, or the headroom moves
+            self._tickets += 1
+            ticket = self._tickets
+            self._waiting[ticket] = lane
+            self._costs[ticket] = cost or 0.0
+            try:
+                while not self._admits(ticket):
+                    self._cond.wait(timeout=5)  # a build ends, or the headroom moves
+                got = self._lanes()[ticket]
+            finally:
+                del self._waiting[ticket]
+                self._costs.pop(ticket, None)
+                self._cond.notify_all()  # the next in line looks again
             now = rss()
             alone = not self._active
             for rec in self._active.values():
                 rec[2] = True
             self._next += 1
             slot = self._next
-            self._active[slot] = [now, now, not alone]
+            self._active[slot] = [now, now, not alone, got]
             if now is not None and (self._sampler is None or not self._sampler.is_alive()):
                 self._sampler = threading.Thread(target=self._sample, name="prebuilt-memory", daemon=True)
                 self._sampler.start()
@@ -1450,7 +1827,7 @@ class Memory:
     def release(self, slot: int) -> None:
         now = rss()
         with self._cond:
-            start, high, overlapped = self._active.pop(slot)
+            start, high, overlapped, _ = self._active.pop(slot)
             if start is not None and now is not None and not overlapped:
                 rise = max(high or now, now) - start
                 self.peak = max(self.peak or 0, rise, 1)
@@ -1547,6 +1924,248 @@ def start(apps, every: float = CHECK_S, chore=None) -> threading.Thread:
     t = threading.Thread(target=loop, name="prebuilt", daemon=True)
     t.start()
     return t
+
+
+# ------------------------------------------------------------ a set built in another process
+
+_NONE = object()
+
+
+class _Rows(Mapping):
+    """A slot of a set's file (answertable) as a dict of answers, each one
+    decoded when first asked, for as long as the file doesn't move (Mirror)."""
+
+    def __init__(self, table: answertable.Table, slot: str):
+        self._t, self._slot, self._got = table, slot, {}
+
+    def get(self, key, default=None):
+        hit = self._got.get(key, _NONE)
+        if hit is _NONE:
+            body = self._t.body(self._slot, key)
+            hit = self._got[key] = None if body is None else json.loads(body)
+        return default if hit is None else hit
+
+    def __getitem__(self, key):
+        hit = self.get(key)
+        if hit is None:
+            raise KeyError(key)
+        return hit
+
+    def __contains__(self, key) -> bool:
+        return self.get(key) is not None
+
+    def __iter__(self):
+        return iter(self._t.keys(self._slot))
+
+    def __len__(self) -> int:
+        return self._t.count(self._slot)
+
+
+class _Deps(Mapping):
+    """A slot's answers' inputs (wowstats.answerdeps), in this process'
+    paths (Prebuilt._in); a row kept with none reads as missing, as a key
+    the builder's dict lacks."""
+
+    def __init__(self, table: answertable.Table, slot: str, back):
+        self._t, self._slot, self._back, self._got = table, slot, back, {}
+        self._all: list | None = None
+
+    def get(self, key, default=None):
+        hit = self._got.get(key, _NONE)
+        if hit is _NONE:
+            _, dj = self._t.deps(self._slot, key)
+            hit = self._got[key] = None if dj is None else self._back(json.loads(dj))
+        return default if hit is None else hit
+
+    def __getitem__(self, key):
+        hit = self.get(key)
+        if hit is None:
+            raise KeyError(key)
+        return hit
+
+    def __contains__(self, key) -> bool:
+        return self.get(key) is not None
+
+    def __iter__(self):
+        return iter(k for k, d in self._t.all_deps(self._slot).items() if d is not None)
+
+    def __len__(self) -> int:
+        return sum(1 for _ in self)
+
+    def values(self) -> list[dict]:
+        """Every answer's inputs at once (one read: _stale's whole-page look)."""
+        if self._all is None:
+            self._all = [self._back(json.loads(d)) for d in self._t.all_deps(self._slot).values() if d is not None]
+        return self._all
+
+
+class Mirror(Prebuilt):
+    """The set of an App whose builder runs in another process of the
+    server (wowstats.bus): read from the set's file (wowstats.answertable)
+    as that builder writes it, each answer as soon as it is in, and served
+    by the same rules as a set held in memory (get, why_not,
+    kept_while_rebuilding, Shelf). Builds nothing: a choice saved here is
+    asked of the builder (the "dirty" ask, read at its next check), and a
+    stale answer wakes it (WAKE, passed on by forward_wakes).
+
+    The file is read again only when another process wrote to it (PRAGMA
+    data_version), and whole state in one go: a request never sees half of
+    the builder's change (answertable: one transaction per change). Before
+    the builder wrote in this run (its start reads the set back), the set is
+    read as its load would: same release, younger than a day, the events'
+    inputs as of now."""
+
+    def __init__(self, app, bus):
+        super().__init__(app)
+        self.bus = bus
+        self._watched = True
+        self._seen: object = _NONE
+        self._sync_lock = threading.Lock()
+
+    # Never built here.
+    def check(self, now: float | None = None) -> str | None:
+        raise RuntimeError("a Mirror is built by its builder's process")
+
+    def _commit(self, **_) -> None:
+        return None
+
+    def load(self) -> None:
+        self.sync()
+
+    def sync(self) -> None:
+        """The builder's state and set as its file says now."""
+        t = self.table()
+        if t is None:
+            return
+        try:
+            v = t.version()
+            if v is not None and v == self._seen:
+                return
+            with self._sync_lock:
+                v = t.version()
+                if v is not None and v == self._seen:
+                    return
+                new = self._state(t)
+                self.__dict__.update(new)  # one C call: a request reads the old state or the new
+                self._seen = v
+        except (sqlite3.Error, ValueError) as e:
+            log(f"the set's file is unreadable: {e!r}")
+
+    def _state(self, t: answertable.Table) -> dict:
+        live = t.state("live")
+        asked = t.asked("dirty")
+        empty = {"answers": None, "carried": None, "deps": {}, "build": None, "mark": None, "gen": -1,
+                 "built_at": 0.0, "checked_at": "", "hide": "", "stamp": None, "replacing": None, "dirty": False,
+                 "dirty_seen": 0, "error": None, "public_error": None, "failed_at": None, "failed": [],
+                 "expected": None, "build_s": None, "fact_errors": {}, "dropped": None}
+        if live is None or live.get("run") != self.bus.run_id:
+            return {**empty, **self._as_loaded(t, asked)}
+        b = live.get("build")
+        build = None
+        if b:
+            build = Build(tuple(b["stamp"]), b.get("why") or "changed", b.get("trigger") or "")
+            build.answers, build.deps, build._stage = _Rows(t, BUILD), _Deps(t, BUILD, self._in), b.get("stage")
+        stamp = live.get("stamp")
+        return {**empty, "answers": _Rows(t, SET) if live.get("set") else None,
+                "carried": _Rows(t, SET) if live.get("carried") and not live.get("set") else None,
+                "deps": _Deps(t, SET, self._in), "build": build,
+                "mark": tuple(live["mark"]) if live.get("mark") is not None else None,
+                "gen": live.get("gen", -1), "built_at": float(live.get("built_at") or 0.0),
+                "checked_at": live.get("checked_at") or "", "hide": live.get("hide") or "",
+                "stamp": tuple(stamp) if stamp is not None else None, "replacing": live.get("replacing"),
+                "dirty": bool(live.get("dirty")) or asked > int(live.get("dirty_seen") or 0),
+                "dirty_seen": int(live.get("dirty_seen") or 0), "error": live.get("error"),
+                "public_error": live.get("public_error"), "failed_at": live.get("failed_at"),
+                "failed": [tuple(f) if isinstance(f, list) else f for f in live.get("failed") or []],
+                "expected": live.get("expected"), "build_s": live.get("build_s"),
+                "fact_errors": dict(live.get("fact_errors") or {}), "dropped": live.get("dropped")}
+
+    def _as_loaded(self, t: answertable.Table, asked: int) -> dict:
+        """The kept set as Prebuilt.load reads it back at a start (its builder hasn't yet, in this run)."""
+        doc = t.state(SET)
+        if doc is None or not released():
+            return {}
+        version = self.version()
+        built_at = float(doc.get("built_at") or 0)
+        young = 0 <= time.time() - built_at < MAX_AGE_S
+        mark = doc.get("mark") if isinstance(doc.get("mark"), list) else []
+        if doc.get("version") != version or not young or not isinstance(doc.get("mark"), list):
+            old = doc.get("version")
+            same = isinstance(old, list) and old[2:] == version[2:]
+            if same and young and not (len(mark) >= 2 and str(mark[1]) in ("", "0")):
+                return {"carried": _Rows(t, SET), "dropped": "version"}
+            return {"dropped": "version"}
+        gen = self.app.generation()  # the events' inputs as of now, as load's
+        deps = {}
+        for k, dj in t.all_deps(SET).items():
+            if dj is None:
+                continue
+            deps[k] = {tok: (str(gen) if tok.startswith("ev:") else revalue(tok, d) if tok.startswith("val:") else d)
+                       for tok, d in self._in(json.loads(dj)).items()}
+        hide = doc.get("hide") or ""
+        return {"answers": _Rows(t, SET), "deps": deps, "mark": tuple(mark), "gen": gen, "built_at": built_at,
+                "checked_at": doc.get("checked_at") or "", "hide": hide, "stamp": (gen, "", hide),
+                "dirty": bool(doc.get("dirty")) or asked > int(doc.get("dirty_seen") or 0),
+                "expected": t.count(SET),
+                "build_s": float(doc["build_s"]) if isinstance(doc.get("build_s"), (int, float)) else None}
+
+    def changed(self, prefix: str = "") -> None:
+        """A choice saved in this process: the builder rebuilds what it
+        shapes (Prebuilt.changed); a plan wakes it alone, the answers that
+        read it say so themselves."""
+        if prefix != "plan:":
+            t = self.table()
+            if t is not None:
+                try:
+                    t.ask("dirty")
+                except sqlite3.Error as e:
+                    log(f"a change wasn't passed on to the builder: {e!r}")
+                self._seen = _NONE  # this process' own write doesn't move PRAGMA data_version
+        WAKE.set()
+
+    @property
+    def partial(self) -> dict | None:
+        self.sync()
+        b = self.build
+        return None if b is None else b.answers
+
+    def ready(self) -> bool:
+        self.sync()
+        return super().ready()
+
+    def variant(self, key: str, work, call: tuple | None = None) -> dict:
+        """A choice the set doesn't make: from the set's file once the builder
+        worked it out (its "variant" slot) while what it read holds; else
+        asked of the builder (`call` there: it starts it and answers
+        Rebuilding meanwhile, or NotBuilt once for a failure)."""
+        from wowstats import buildproc
+
+        self.sync()
+        t = self.table()
+        if t is not None:
+            try:
+                body = t.body(VARIANT, key)
+                found, dj = t.deps(VARIANT, key)
+            except sqlite3.Error:
+                body = None
+            if body is not None and found and self._moved(self._in(json.loads(dj)) if dj else {}, {}) is None:
+                return on_top(key, json.loads(body))
+        account = getattr(self.app.store, "account_id", 0) or 0
+        b = buildproc.builder(account)
+        if b is None or call is None:
+            raise NotBuilt(key, "no builder to work this view out")
+        try:
+            return b.call("app", account, call[0], list(call[1]))
+        except buildproc.Unavailable as e:
+            raise NotBuilt(key, str(e)) from None
+
+    def kept_while_rebuilding(self, key: str) -> dict | None:
+        self.sync()
+        return super().kept_while_rebuilding(key)
+
+    def built_empty(self) -> bool:
+        self.sync()
+        return super().built_empty()
 
 
 # ------------------------------------------------------------ the clock, on top

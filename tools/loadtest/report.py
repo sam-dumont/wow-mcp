@@ -85,6 +85,18 @@ def mem_of(s: dict) -> int:
     return s.get("working_set") or s.get("rss") or 0
 
 
+def health_stats(probes: list[dict] | None) -> dict:
+    """drive.Health's probes in a level: /healthz latency, and the probes that failed (1 s timeout)."""
+    if not probes:
+        return {}
+    ok = [p["s"] for p in probes if p.get("s") is not None]
+    return {"healthz_n": len(probes), "healthz_failed": len(probes) - len(ok),
+            "healthz_p50": pct(ok, 50) if ok else None, "healthz_p95": pct(ok, 95) if ok else None,
+            "healthz_max": max(ok) if ok else None,
+            "livez_p50": pct(live, 50) if (live := [p["live_s"] for p in probes if p.get("live_s") is not None])
+            else None, "livez_p95": pct(live, 95) if live else None}
+
+
 def level_stats(run: dict, samples: list[dict]) -> dict:
     calls = run["calls"]
     secs = [c["seconds"] for c in calls]
@@ -158,7 +170,8 @@ def level_stats(run: dict, samples: list[dict]) -> dict:
         "limit": next((x["memory_max"] for x in good if x.get("memory_max")), None),
         "uploads": len(ups), "uploads_failed": sum(1 for u in ups if u.get("status") != 200),
         "ack_p95": pct(acks, 95) if acks else None, "fresh_p50": pct(vis, 50) if vis else None,
-        "fresh_max": max(vis) if vis else None,
+        "fresh_p95": pct(vis, 95) if vis else None, "fresh_max": max(vis) if vis else None,
+        **health_stats(run.get("healthz")),
         "not_visible": sum(1 for u in ups if u.get("status") == 200 and "visible_s" not in u),
         "drain_s": run.get("drain_s"), "drained": "drain_s" not in run or run.get("drain_s") is not None,
         "missing": missing, "details": sorted({f"{c['outcome']}: {c['detail']}" for c in calls
@@ -231,7 +244,16 @@ def level_line(run: dict, samples: list[dict]) -> str:
     cpu = "n/a" if s["cpu_avg"] is None else f"{s['cpu_avg']:.2f}"
     return (f"level {s['label']:>6}: {s['calls']} calls, {s['per_second']:.2f}/s, failed {s['failed']}, "
             f"p50 {s['p50']:.2f} s, p95 {s['p95']:.2f} s, max {s['max']:.2f} s, "
-            f"peak mem {gib(s['mem_peak'])} GiB, CPU {cpu} cores, restarts {s['restarts']}")
+            f"peak mem {gib(s['mem_peak'])} GiB, CPU {cpu} cores, restarts {s['restarts']}"
+            + (f", uploads visible p50/p95/max {_n(s['fresh_p50'], '{:.0f}')}/{_n(s['fresh_p95'], '{:.0f}')}/"
+               f"{_n(s['fresh_max'], '{:.0f}')} s ({s['not_visible']} never)" if s.get("uploads") else "")
+            + (f", /healthz p50/p95/max {_ms(s['healthz_p50'])}/{_ms(s['healthz_p95'])}/{_ms(s['healthz_max'])} ms, "
+               f"{s['healthz_failed']} of {s['healthz_n']} failed" if s.get("healthz_n") else "")
+            + (f", /livez p50/p95 {_ms(s['livez_p50'])}/{_ms(s['livez_p95'])} ms" if s.get("livez_p50") else ""))
+
+
+def _ms(x: float | None) -> str:
+    return "n/a" if x is None else f"{x * 1000:.0f}"
 
 
 def verdict(levels: list[dict], limit: int) -> dict:

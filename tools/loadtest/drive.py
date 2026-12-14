@@ -407,6 +407,37 @@ class Sampler(threading.Thread):
                 self.stop_.wait(self.every)
 
 
+class Health(threading.Thread):
+    """/healthz every second with a 1 s timeout, the way the deployment's
+    readiness probe asks it (#825: it timed out while the builder ran, and
+    each timeout took the pod out of the Service). `samples`: {"t", "s"}, s
+    None for a timeout or a failed probe."""
+
+    def __init__(self, ui: str | None, host: dict, every: float = 1.0, timeout: float = 1.0):
+        super().__init__(daemon=True)
+        self.url, self.host, self.every, self.timeout = (ui or "").rstrip("/"), host, every, timeout
+        self.samples: list[dict] = []
+        self.stop_ = threading.Event()
+
+    def run(self):
+        if not self.url:
+            return
+        import httpx2
+
+        with httpx2.Client(timeout=self.timeout) as c:
+            while not self.stop_.is_set():
+                got = {"t": time.time()}
+                for key, path in (("s", "/healthz"), ("live_s", "/livez")):  # /livez: no work, the process' own wait
+                    t0 = time.monotonic()
+                    try:
+                        ok = c.get(self.url + path, headers=self.host).status_code == 200
+                    except Exception:  # noqa: BLE001 - a timeout or a refused connection: a failed probe
+                        ok = False
+                    got[key] = time.monotonic() - t0 if ok else None
+                self.samples.append(got)
+                self.stop_.wait(max(0.0, self.every - (time.time() - got["t"])))
+
+
 class Uploads:
     """The held-back events (seed.py --hold), sent a part at a time the way a
     friend's install posts them (seed.provision once, then POST /ingest)."""
@@ -761,6 +792,9 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--think", type=float, default=0, help="seconds an account waits between its calls")
     ap.add_argument("--cooldown", type=float, default=10, help="seconds idle between levels")
     ap.add_argument("--no-warmup", action="store_true", help="skip the settle phase (every account answers once)")
+    ap.add_argument("--settle-first", type=int, default=0,
+                    help="settle only the first N accounts (the online ones: the others' first builds still "
+                         "queue when the level starts, as after a seed or a release)")
     ap.add_argument("--settle-timeout", type=float, default=6 * 3600, help="seconds the settle phase may take")
     ap.add_argument("--settle-pause", type=float, default=5,
                     help="seconds between settle rounds (a refusal answers at once: no pause was 40-75 calls/s)")
@@ -827,9 +861,12 @@ def main(argv: list[str]) -> int:
 
     sampler = Sampler(a.sampler)
     sampler.start()
+    health = Health(a.ui, {"Host": a.ui_host} if a.ui_host else {})
+    health.start()
     runs: list[dict] = []
     if not a.no_warmup:
-        settle(accts, min(4, len(accts)), min(a.settle_timeout, max(0.0, stop_at - time.monotonic())),
+        settle(accts[:a.settle_first] if a.settle_first else accts, min(4, len(accts)),
+               min(a.settle_timeout, max(0.0, stop_at - time.monotonic())),
                a.settle_pause, sampler, runs)
         time.sleep(a.cooldown)
     uploads = Uploads(a, maps) if {"uploads", "sessions"} & set(workloads) else None
@@ -874,6 +911,7 @@ def main(argv: list[str]) -> int:
                 r["backlog_cores"] = backlog
                 if a.quiet_cpu and a.sampler:
                     r["quiet_wait_s"] = waited  # None: the cap ran out, backlog_cores says how busy
+                r["healthz"] = [h for h in health.samples if r["start"] <= h["t"] <= r["end"]]
                 if wl in ("uploads", "sessions"):
                     r["drain_s"] = drain(group, timeout=min(600.0, max(0.0, stop_at - time.monotonic())))
                     r["uploads"] = [u for u in uploads.log if u["level"] == label]
@@ -894,6 +932,7 @@ def main(argv: list[str]) -> int:
             sweep[wl]["passed"].append(n)
     sampler.stop_.set()
     sampler.join(timeout=5)
+    health.stop_.set()
     meta = {"accounts": len(accts), "levels": levels, "duration": a.duration, "workloads": workloads,
             "repeats": a.repeats, "think": a.think, "mixes": {w: WORKLOADS[w] for w in workloads},
             "mix": WORKLOADS["browse"], "limit_bytes": report.limit_of(sampler.samples, limit),

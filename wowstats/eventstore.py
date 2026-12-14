@@ -26,6 +26,7 @@ import contextlib
 import functools
 import hashlib
 import json
+import math
 import os
 import pickle
 import sqlite3
@@ -116,22 +117,80 @@ def touched_of(lines) -> set[tuple[str, str, str]] | None:
 
 def changed(location: str, tenant: int, touched: set | None = None) -> None:
     """Invalidate local readers after a write or an observed external change.
-    `touched`: what the write's rows were (touched_of); None: not known."""
+    `touched`: what the write's rows were (touched_of); None: not known.
+    With the run's bus (share): the write's generation is the run's, the
+    same in every process of the server."""
     key = (location.rstrip("/"), int(tenant))
     with _GEN_LOCK:
-        gen = _GEN[key] = _GEN.get(key, 0) + 1
-        t = _TOUCHED.setdefault(key, {})
-        if touched is None:
-            t["?"] = gen
+        if _SHARED is not None:
+            _SHARED.write(key[0], key[1], touched)
+            _SHARED.mine()
+            _pull(force=True)
             return
-        for char, feed, kind in touched:
-            t[(char,)] = t[(char, feed)] = t[(char, feed, kind)] = t[("*", feed)] = t[("*", feed, kind)] = gen
+        _note(key, _GEN.get(key, 0) + 1, touched)
+
+
+def _note(key: tuple[str, int], gen: int, touched: set | None) -> None:
+    """Generation `gen` of `key` took a write of `touched` (None: not known). Under _GEN_LOCK."""
+    _GEN[key] = max(_GEN.get(key, 0), gen)
+    t = _TOUCHED.setdefault(key, {})
+    if touched is None:
+        t["?"] = gen
+        return
+    for char, feed, kind in touched:
+        t[(char,)] = t[(char, feed)] = t[(char, feed, kind)] = t[("*", feed)] = t[("*", feed, kind)] = gen
+
+
+# The run's bus (wowstats.bus) when the server runs as several processes:
+# the writes any of them made, folded in before each read here.
+_SHARED = None
+
+
+def share(bus) -> None:
+    """Take the write generations from `bus` (wowstats.bus.Bus) from now on;
+    None: this process' own again (the counters start over)."""
+    global _SHARED
+    with _GEN_LOCK:
+        _SHARED = bus
+        _GEN.clear()
+        _TOUCHED.clear()
+        if bus is not None:
+            bus.mine()
+            _pull(force=True)
+
+
+# How often a read looks at the bus for another process' writes. A page's
+# staleness check reads every answer's inputs, about 13 event tokens each:
+# one look per token was half of a /healthz over 20 people's sets (#825's
+# probe at 300 ms). This process' own writes are folded in at once
+# (changed); another's (the page's uploads, seen by a builder) within this.
+PULL_S = 0.05
+_PULLED_AT = -math.inf
+
+
+def _pull(force: bool = False) -> None:
+    """The bus' writes this process has not folded in yet. Under _GEN_LOCK."""
+    global _PULLED_AT
+    if _SHARED is None:
+        return
+    now = time.monotonic()
+    if not force and now - _PULLED_AT < PULL_S:
+        return
+    _PULLED_AT = now
+    for loc, tenant, gen, touched in _SHARED.new_writes():
+        _note((loc, int(tenant)), gen, touched)
+
+
+def _unknown(location: str, tenant: int) -> int:
+    """The last generation whose write didn't say its rows."""
+    with _GEN_LOCK:
+        _pull()
+        return (_TOUCHED.get((location.rstrip("/"), int(tenant))) or {}).get("?", 0)
 
 
 def known_since(location: str, tenant: int, gen: int) -> bool:
     """Every write since generation `gen` says which rows it touched."""
-    with _GEN_LOCK:
-        return (_TOUCHED.get((location.rstrip("/"), int(tenant))) or {}).get("?", 0) <= gen
+    return _unknown(location, tenant) <= gen
 
 
 def touched_after(location: str, tenant: int, parts: tuple[str, ...], gen: int) -> bool:
@@ -140,6 +199,7 @@ def touched_after(location: str, tenant: int, parts: tuple[str, ...], gen: int) 
     "*" for any row) returns."""
     key = (location.rstrip("/"), int(tenant))
     with _GEN_LOCK:
+        _pull()
         if _GEN.get(key, 0) <= gen:
             return False
         t = _TOUCHED.get(key) or {}
@@ -149,8 +209,14 @@ def touched_after(location: str, tenant: int, parts: tuple[str, ...], gen: int) 
 
 
 def generation(location: str, tenant: int) -> int:
-    """How many writes this process made to `location` for `tenant`."""
-    return _GEN.get((location.rstrip("/"), int(tenant)), 0)
+    """How many writes this process (with the run's bus: the server's
+    processes) made to `location` for `tenant`."""
+    key = (location.rstrip("/"), int(tenant))
+    if _SHARED is None:
+        return _GEN.get(key, 0)
+    with _GEN_LOCK:
+        _pull()
+        return _GEN.get(key, 0)
 
 
 def generation_of(store) -> int:
@@ -622,7 +688,7 @@ class SQLiteEvents:
             if con is None:
                 return None
             top = con.execute("SELECT IFNULL(MAX(id), 0) FROM events").fetchone()[0]
-            unknown = (_TOUCHED.get((self.location, int(tenant))) or {}).get("?", 0)
+            unknown = _unknown(self.location, tenant)
 
             def bound(first: bool, upto: int):
                 order = "ASC" if first else "DESC"
@@ -697,7 +763,7 @@ class SQLiteEvents:
             self.__dict__["_folds_dirty"] = set()
             folds = dict(self.__dict__.get("_folds") or {})
         for tenant in dirty:
-            unknown = (_TOUCHED.get((self.location, tenant)) or {}).get("?", 0)
+            unknown = _unknown(self.location, tenant)
             with self._conn(tenant, create=False) as con:
                 if con is None:
                     continue

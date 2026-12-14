@@ -13,6 +13,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="mode", required=True)
     sub.add_parser("data-status", help="print this install's app version, data sources and freshness as JSON")
     sub.add_parser("ui", help="the web UI, its JSON API and the optional ingest endpoint (env: see README)")
+    sub.add_parser("build", help="one builder of `wow-stats ui`'s answers: `ui` starts it (wowstats.buildproc)")
     sub.add_parser("exporter", help="the Battle.net API exporter, pushing to the 30-day VictoriaMetrics")
     pub = sub.add_parser("publish", help="write the static sites (public, and the sealed full content)")
     pub.add_argument("--loop", action="store_true", help="every PUBLISH_INTERVAL seconds, when events arrived")
@@ -68,6 +69,10 @@ def main(argv: list[str] | None = None) -> int:
         from wowstats import ui
 
         return ui.main()
+    if a.mode == "build":
+        from wowstats import buildproc
+
+        return buildproc.main()
     from wowstats import exporter
 
     return exporter.main()

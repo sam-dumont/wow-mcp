@@ -42,7 +42,9 @@ the semantic layer.
 | Path | What |
 |---|---|
 | `shipper/wow_stats.py` | The player's script (a uv inline script, stdlib only): archive, extract, ship. It cuts other players down to a name, when, where and how you met them before anything leaves the PC, and reads the game's hotfix cache for the item facts the server asks for. Its own installers for macOS (launchd) and Windows (Task Scheduler). `docs/contract.md` lists what it sends, `docs/shipper.md` how it runs. |
-| `wowstats/cli.py` | `wow-stats ui` and `wow-stats exporter`. |
+| `wowstats/cli.py` | `wow-stats ui`, `wow-stats build` (started by `ui`) and `wow-stats exporter`. |
+| `wowstats/buildproc.py` | `ui` as one serving process and `WOW_BUILDERS` builder processes: each person's builds and live MCP calls in their builder, asked over a socket in the run's folder; `ui` reads every set from its file. |
+| `wowstats/bus.py`, `wowstats/answertable.py` | What the processes share: the events' write generations and the builders' wakes (one SQLite file per run), and each person's set, one row per answer (`prebuilt.Mirror` reads it). |
 | `wowstats/ui.py` | The HTTP server: config checks, logins, routing, the in-memory cache, `/ingest`. |
 | `wowstats/prebuilt.py` | The page's answers, built in the background once per new data and served as they are ("Caching" below). |
 | `wowstats/stores.py` | Reads from VictoriaLogs (LogsQL) and VictoriaMetrics (PromQL), plus the helpers that merge and dedupe rows (newest `_time` per `source_id`, then highest `rev`). Every VictoriaLogs request goes through one gate (`VL_GATE`). |
@@ -315,13 +317,19 @@ addon's earlier capture has grown out of is marked `behind` and is never in forc
 
 ## Caching
 
-Three layers, all in the UI process:
+Three layers. The builds run in `WOW_BUILDERS` builder processes
+(`wowstats/buildproc.py`, the CPUs less one by default); `ui` serves the
+sets they write and sends them the calls a set doesn't answer:
 
 - **The page's answers** (`wowstats/prebuilt.py`): everything a plain open
   of the page asks for (the character, gear for each spec, overview,
   dungeons, loot, people, plan, journal, talents, news, the timeline and
-  each level's snapshot, the market and prices) is built by one background thread, with
-  the routes' own code, and served as it is. Opening the page reads no
+  each level's snapshot, the market and prices) is built in the person's
+  builder, with the routes' own code, and served as it is from the set's
+  file (`prebuilt.Mirror`). A builder takes an upload or a choice of a
+  person with a set first, then a first build, then the rest (a
+  release's or the day's rebuild of everyone, the market), one of those at
+  a time below the CPUs (`prebuilt.Memory`). Opening the page reads no
   store. The thread checks each minute, and 3 seconds after an upload to
   `/ingest` ends, whether anything moved: one stats
   query (the newest event's time and the number of events, so a session
@@ -333,8 +341,8 @@ Three layers, all in the UI process:
   several people each person has their own set, from their own stores,
   behind the same login checks, and the owner's comes first. Each build
   also writes the set to the person's state folder
-  (`answers-<view>-<account>.json`, 0600, one kept, never on the share
-  port); a restart of the same release serves it at once and builds it
+  (`answers-<view>-<account>.sqlite`, 0600, one row per answer as it is
+  built, never on the share port); a restart of the same release serves it at once and builds it
   again only when something moved while the process was down: the data, or
   what the answers read from the state folder (gear modes and the PvP
   toggle, plans, kept analyses: a digest of those files is kept with the

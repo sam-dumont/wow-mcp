@@ -7,7 +7,9 @@ with shareProcessNamespace, locally a process given the server's pid.
     uv run python tools/loadtest/sampler.py [--pid N] [--bind 0.0.0.0] [--port 9465]
 
 Fields: rss and rss_peak (VmRSS, VmHWM, bytes), cpu_seconds (user+system
-since the process started), threads, and when the process' cgroup is
+since the process started, its children's included: the builder processes,
+the query processes, live or ended), rss_tree (the live children's RSS
+added), threads, and when the process' cgroup is
 readable: cgroup_current, cgroup_peak and working_set (current minus
 inactive file pages, what the kubelet and the OOM decision count), bytes;
 memory_max, oom_kills (memory.events), cpu_nr_throttled and
@@ -97,17 +99,37 @@ def _cgroup_more(base: Path) -> dict:
     return out
 
 
+def _tree(pid: int) -> list[int]:
+    """`pid` and its live descendants (/proc/<pid>/task/*/children)."""
+    out, todo = [], [pid]
+    while todo:
+        p = todo.pop()
+        out.append(p)
+        for t in (PROC / str(p) / "task").glob("*/children"):
+            with contextlib.suppress(OSError, ValueError):
+                todo.extend(int(x) for x in t.read_text().split())
+    return out
+
+
+def _cpu_and_rss(pid: int) -> tuple[float, int]:
+    """User+system seconds of the process with its ended children (cutime, cstime), and its RSS."""
+    fields = (PROC / str(pid) / "stat").read_text().rsplit(")", 1)[1].split()
+    return sum(int(x) for x in fields[11:15]) / os.sysconf("SC_CLK_TCK"), int(fields[21]) * os.sysconf("SC_PAGE_SIZE")
+
+
 def read(pid: int) -> dict:
     now = time.time()
     if PROC.is_dir():
         status = dict(line.split(":", 1) for line in (PROC / str(pid) / "status").read_text().splitlines()
                       if ":" in line)
         kib = {k: int(status[k].split()[0]) * 1024 for k in ("VmRSS", "VmHWM") if k in status}
-        fields = (PROC / str(pid) / "stat").read_text().rsplit(")", 1)[1].split()
-        tick = os.sysconf("SC_CLK_TCK")
-        return {"t": now, "pid": pid, "rss": kib.get("VmRSS"), "rss_peak": kib.get("VmHWM"),
-                "cpu_seconds": (int(fields[11]) + int(fields[12])) / tick,
-                "threads": int(status.get("Threads", "0").strip() or 0), **_cgroup(pid)}
+        cpu, rss = 0.0, 0
+        for p in _tree(pid):
+            with contextlib.suppress(OSError, ValueError, IndexError):  # a child that just ended
+                c, r = _cpu_and_rss(p)
+                cpu, rss = cpu + c, rss + r
+        return {"t": now, "pid": pid, "rss": kib.get("VmRSS"), "rss_peak": kib.get("VmHWM"), "rss_tree": rss,
+                "cpu_seconds": cpu, "threads": int(status.get("Threads", "0").strip() or 0), **_cgroup(pid)}
     out = subprocess.run(["ps", "-o", "rss=,time=", "-p", str(pid)], capture_output=True, text=True,
                          check=True).stdout.split()
     parts = [float(x) for x in out[1].replace("-", ":").split(":")]

@@ -18,7 +18,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from wowstats import analysis, answerdeps, eventstore, gearmode, prebuilt, ui
+from wowstats import analysis, answerdeps, answertable, eventstore, gearmode, prebuilt, ui
 from wowstats.mcp import tools
 from wowstats.plan import store as plans
 
@@ -87,7 +87,7 @@ class Person:
 def person(tmp_path, monkeypatch):
     for name, value in (("ON_BUILD", []), ("store_views", lambda: None)):
         monkeypatch.setattr(prebuilt, name, value)
-    monkeypatch.setattr(prebuilt.Prebuilt, "save", lambda self: None)
+    monkeypatch.setattr(prebuilt.Prebuilt, "version", lambda self: ["test"])
     env = {"ANALYSIS_STATE_DIR": str(tmp_path / "state"), "EVENTS_STORE": f"sqlite:{tmp_path / 'events'}"}
     (tmp_path / "state").mkdir()
     p = Person(env)
@@ -125,6 +125,19 @@ def test_an_upload_makes_stale_only_the_answers_that_read_its_rows(person):
     upload(person, B)
     assert stale(person) == {PREFIX + "events_tool:" + B}
     assert person.prebuilt.check() == "new data" and not stale(person)
+
+
+def test_an_upload_with_the_market_due_keeps_what_it_left_good(person):
+    """The market is due every MARKET_S, the shipper's interval: with it, an
+    upload rebuilt every answer (#825's sessions: 2 of 38 uploads kept any)."""
+    before = dict(person.prebuilt.answers)
+    person.prebuilt.market_at -= prebuilt.MARKET_S
+    upload(person, B)
+    assert person.prebuilt.check() == "new data" and not stale(person)
+    after = person.prebuilt.answers
+    assert after[PREFIX + "static_tool:" + A] is before[PREFIX + "static_tool:" + A]
+    assert after[PREFIX + "events_tool:" + B] is not before[PREFIX + "events_tool:" + B]
+    assert person.prebuilt.check() is None  # the market's pass came with it
 
 
 def test_every_answer_whose_output_moved_declared_the_input(person):
@@ -186,7 +199,7 @@ def test_a_first_upload_while_the_empty_set_is_in_hand_waits_never_says_no_event
     live, before the build starts and while it runs."""
     for name, value in (("ON_BUILD", []), ("store_views", lambda: None)):
         monkeypatch.setattr(prebuilt, name, value)
-    monkeypatch.setattr(prebuilt.Prebuilt, "save", lambda self: None)
+    monkeypatch.setattr(prebuilt.Prebuilt, "version", lambda self: ["test"])
     env = {"ANALYSIS_STATE_DIR": str(tmp_path / "state"), "EVENTS_STORE": f"sqlite:{tmp_path / 'events'}"}
     (tmp_path / "state").mkdir()
     p = Newcomer(env)
@@ -276,7 +289,7 @@ def test_a_set_another_release_wrote_is_served_marked_while_this_release_s_first
     doc = {"version": ["0.16.2", 44, *rest], "mark": ["1", "3"], "built_at": time.time() - 600, "deps": {},
            "answers": {PREFIX + "roster": {"chars": [A], "default": A, "generated_at": "2026-12-08T00:00:00Z"},
                        PREFIX + "static_tool:" + A: answer}}
-    p.prebuilt.path().write_text(json.dumps(doc))
+    answertable.Table(p.prebuilt.path()).write_document(doc)
     p.prebuilt.load()
     assert p.prebuilt.answers is None and p.prebuilt.carried
     p.prebuilt.watched = True
@@ -285,7 +298,7 @@ def test_a_set_another_release_wrote_is_served_marked_while_this_release_s_first
     assert p.read_mcp(CTX, "events_tool", {"char": A}) is None  # not in the carried set: worked out live
     # Another person's file (account 7) is never carried.
     q = Person(env)
-    p.prebuilt.path().write_text(json.dumps({**doc, "version": ["0.16.2", 44, *rest[:3], 7, *rest[4:]]}))
+    answertable.Table(p.prebuilt.path()).write_document({**doc, "version": ["0.16.2", 44, *rest[:3], 7, *rest[4:]]})
     q.prebuilt.load()
     assert q.prebuilt.carried is None
 

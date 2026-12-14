@@ -113,7 +113,7 @@ def test_prepared_mcp_reads_no_events_and_is_scoped_to_consent(full, monkeypatch
     app.mcp_only = mcp_only
     with monkeypatch.context() as patch:
         patch.setitem(app.env, "ANALYSIS_STATE_DIR", str(tmp_path))
-        assert app.prebuilt.path().name == ("answers-mcp-0.json" if mcp_only else "answers-full-0.json")
+        assert app.prebuilt.path().name == ("answers-mcp-0.sqlite" if mcp_only else "answers-full-0.sqlite")
     monkeypatch.setattr(facts, "store_for", lambda _env, like=None: page_store)
     upstream = fakes.FakeStores()
     try:
