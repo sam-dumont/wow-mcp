@@ -60,6 +60,8 @@ FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", 
           # what the bags and bank hold, valued (wowstats.holdings): inventory, mount_goal, professions
           "value", "value_copper", "price_from", "holdings", "sell_now", "materials", "copper_now", "held_inputs",
           "best_use", "mostly", "sometimes", "thin_market",
+          # route.learn of an auction house pattern and route.runner_up (wowstats.crafting ah_pattern, _payoffs)
+          "seen_day", "on_sale_now", "pays_off", "break_even_crafts", "formula", "pays_off_below_copper",
           # Merchant's Favor (wowstats.favor.buy_lines): professions, next_moves
           "favor_buy", "lines", "gold_per_favor", "crate",
           # the Favor gear plan (wowstats.favorplan.brief): professions, next_moves, plan_session

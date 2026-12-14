@@ -1363,8 +1363,75 @@ def cheapest_route(line: int, rank: int, target: int, who: Who, led: Ledger | No
             out["cash_fit"] = dropped
         else:
             out["cash_short_copper"] = out["cash_peak_copper"] - who.money
-    return {**_build(assign, line, rank, target, who, led, base),
-            **{k: out[k] for k in ("cash_fit", "cash_short_copper") if k in out}}
+    final = _build(assign, line, rank, target, who, led, base)
+    _payoffs(final, cands, assign, rank, target, who, banned)
+    return {**final, **{k: out[k] for k in ("cash_fit", "cash_short_copper") if k in out}}
+
+
+def _crafts_of(assign: list[_Cand], rank: int, spell: int) -> int:
+    """The crafts a route makes of one recipe over the points it holds (crafts_to_buy per run)."""
+    n, k = 0, 0
+    while k < len(assign):
+        j = k
+        while j < len(assign) and assign[j].spell == assign[k].spell:
+            j += 1
+        if assign[k].spell == spell:
+            r = assign[k].r
+            n += crafts_to_buy(rank + k, rank + j, r["y"], r["g"]) or 0
+        k = j
+    return n
+
+
+def _payoffs(rt: dict, cands: list[_Cand], assign: list[_Cand], rank: int, target: int, who: Who,
+             banned: set) -> None:
+    """What each bought recipe saves over its skill window, against the cheapest route without it (both at
+    _evaluate's expected cost: materials, cast time and bad luck, net of vendor value, every fee counted).
+    A recipe on the route gets `pays_off`: the saving before its price over the crafts it makes, and the crafts
+    its price takes to pay back. A recipe dropped because its price beat its saving goes to `runner_up` with
+    `pays_off_below_copper`, the price under which it would be picked. Only recipes bought with gold."""
+    with_total = _evaluate(assign, rank, who)
+    picked = {c.spell: c for c in assign if c.learn and c.fee}
+    for e in rt["learn"]:
+        c = picked.get(e["spell"])
+        trial = _greedy(cands, rank, target, who, banned | {e["spell"]}) if c else None
+        if not trial:
+            continue
+        without = _evaluate(_smooth(trial, rank, who), rank, who)
+        saving = without - (with_total - c.fee)
+        n = _crafts_of(assign, rank, c.spell)
+        if saving <= 0 or not n:
+            continue
+        per = saving / n
+        e["pays_off"] = {"price_copper": c.fee, "saving_before_price_copper": round(saving), "crafts": n,
+                         "saving_per_craft_copper": round(per), "break_even_crafts": math.ceil(c.fee / per),
+                         "formula": f"route without it {round(without)} - (route with it {round(with_total)} - "
+                                    f"price {c.fee}) = {round(saving)} copper saved over {n} crafts; "
+                                    f"{c.fee} / {round(per)} a craft = {math.ceil(c.fee / per)} crafts to pay back"}
+    runners = []
+    by_spell = {c.spell: c for c in cands}
+    for sp in sorted(banned):
+        c = by_spell.get(sp)
+        if c is None or not c.learn or not c.fee:
+            continue
+        trial = _greedy(cands, rank, target, who, banned - {sp})
+        if not trial or sp not in {t.spell for t in trial}:
+            continue
+        trial = _smooth(trial, rank, who)
+        alt = _evaluate(trial, rank, who)
+        saving = with_total - (alt - c.fee)
+        n = _crafts_of(trial, rank, sp)
+        if saving <= 0 or not n:
+            continue
+        runners.append({"spell": sp, "name": c.r.get("name"), "kind": c.learn.get("kind"), "price_copper": c.fee,
+                        **{k: c.learn[k] for k in ("pattern_item_id", "pattern", "seen_day", "days_ago",
+                                                     "on_sale_now", "listed", "thin_market") if k in c.learn},
+                        "crafts": n, "saving_before_price_copper": round(saving),
+                        "pays_off_below_copper": round(saving),
+                        "formula": f"route without it {round(with_total)} - (route with it {round(alt)} - price "
+                                   f"{c.fee}) = {round(saving)} copper saved over {n} crafts: it pays at a price "
+                                   f"below {round(saving)}"})
+    if runners:
+        rt["runner_up"] = sorted(runners, key=lambda x: x["price_copper"] - x["pays_off_below_copper"])
 
 
 def _fit_cash(cands, assign, line, rank, target, who: Who, banned: set, base: dict):
@@ -1434,8 +1501,9 @@ def _build(assign: list[_Cand], line: int, rank: int, target: int, who: Who, led
              "copper": c.fee if c.guide_from is None else c.learn.get("copper"), "kind": c.learn.get("kind")}
         if c.learn.get("pattern_item_id"):
             e.update(pattern_item_id=c.learn["pattern_item_id"], pattern=c.learn.get("pattern"),
-                     held=c.learn.get("kind") == "held", **({"seen_day": c.learn["seen_day"]}
-                                                            if c.learn.get("seen_day") else {}),
+                     held=c.learn.get("kind") == "held",
+                     **{k: c.learn[k] for k in ("seen_day", "days_ago", "on_sale_now", "listed", "thin_market")
+                        if k in c.learn},
                      **_vendor_of(c.learn, who))
         else:
             e.update(trainer=True, **({"copper_source": c.learn["copper_source"]}
@@ -1611,12 +1679,38 @@ def _pattern_entry(item: int, who: Who) -> dict:
     skill = pv.get("skill") or ((reference().get("patterns") or {}).get(str(item)) or [None, None])[1]
     out = {"pattern_item_id": item, "pattern": name(item), "held": who.has(item), "copper": pv.get("copper"),
            "skill": skill, "kind": "vendor" if pv.get("copper") is not None else None}
-    listing = who.listings.get(int(item)) or {}
-    if out["copper"] is None and listing.get("price_copper") and int(item) not in reference()["_bop"]:
-        out.update(copper=listing["price_copper"], kind="ah", seen_day=listing.get("seen_day"))
+    ah = ah_pattern(item, who)
+    if out["copper"] is None and ah:
+        out.update(kind="ah", **ah)
     if out["held"]:
         out["kind"] = "held"
     return {**out, **_vendor_of(out, who)}
+
+
+def ah_pattern(item: int, who: Who) -> dict | None:
+    """A pattern's auction house price: today's listing (ahsource.on_sale) when it is on sale now, else its
+    newest price in the character's own scans at any age (ahsource.latest), with the day it was seen. A pattern
+    only seen in an older scan was once left "source unknown" (a Tailoring answer, Dec 2026: Pattern: Wizardweave
+    Turban at 54g and six more were in a scan two days old, out of the on-sale window, so the route never
+    weighed them). `thin_market`: the newest scan listed one or didn't count them, so the next buyer may find
+    none. None for a pattern that binds when picked up or was never seen."""
+    item = int(item)
+    if item in reference()["_bop"]:
+        return None
+    now = who.listings.get(item) or {}
+    old = ah_price(item, who) or {}
+    src = now if now.get("price_copper") else old
+    if not src.get("price_copper"):
+        return None
+    listed = now.get("listed") if now.get("price_copper") else (
+        old.get("listed") if old.get("listed_day") in (None, src.get("seen_day")) else None)
+    out = {"copper": int(src["price_copper"]), "seen_day": src.get("seen_day"),
+           "days_ago": now.get("seen_days_ago") if now.get("price_copper") else old.get("days_ago"),
+           "on_sale_now": bool(now.get("price_copper")), "listed": listed}
+    if listed is None or listed <= 1:
+        out["thin_market"] = (f"thin market: the scan of {src.get('seen_day')} listed one, so it may be gone"
+                              if listed == 1 else f"the scan of {src.get('seen_day')} didn't count the listings")
+    return out
 
 
 def gold_words(copper: int, who: Who) -> str:
@@ -1699,9 +1793,9 @@ def recipe_state(line: int, spell: int, who: Who, codex: bool = True) -> dict:
             source = (vendor or {}).get("source") or (None if vendor else travel.SRC_VENDOR)
             paths.append({**pattern, "kind": "vendor", "copper": copper, **({"source": source} if source else {}),
                           **({"vendors": sellers} if sellers else {})})
-        listing = who.listings.get(p)
-        if not bop and listing and listing.get("price_copper"):
-            paths.append({**pattern, "kind": "ah", "copper": listing["price_copper"], "seen_day": listing["seen_day"]})
+        ah = ah_pattern(p, who)
+        if ah:
+            paths.append({**pattern, "kind": "ah", **ah})
         drop = (observed.get("pattern_drop") or {}).get(str(p))
         if drop:
             paths.append({**pattern, "kind": "drop", **drop})
@@ -1912,7 +2006,8 @@ def _recipe_words(rs: dict) -> str:
             out.append(f"{gate['name'] or 'A faction'}'s quartermaster sells {name(w['pattern_item_id'])} "
                        f"at {gate['standing']}{need} (Forever client).")
         elif k == "ah":
-            out.append(f"{name(w['pattern_item_id'])} was listed{price} on {w['seen_day']}.")
+            thin = f" ({w['thin_market']})" if w.get("thin_market") else ""
+            out.append(f"{name(w['pattern_item_id'])} was listed{price} on {w['seen_day']}{thin}.")
         elif k == "trainer":
             classic = (w.get("copper_source") or {}).get("label") == "k" and price
             out.append(f"A trainer teaches it{' from ' + str(w['skill']) if w.get('skill') else ''}{price}"
