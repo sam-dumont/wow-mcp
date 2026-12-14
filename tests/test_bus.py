@@ -50,7 +50,9 @@ def test_a_write_in_another_process_is_this_process_generation_and_rows(run_dir)
     seen = other_process(run_dir, (0, ["nibbet-gearholt", "wow-fight", ""]), (1, None))
     # The other process numbered after this one's write, and saw it.
     assert seen == {"gen0": 2, "gen1": 1, "pos_after_1": False, "known_since_0": True}
-    # Here, its writes are in before the next read: generation 2 touched the fights, not the positions.
+    # Here, its writes are in at the next read past eventstore.PULL_S: generation 2 touched the fights, not
+    # the positions.
+    time.sleep(eventstore.PULL_S)
     assert eventstore.generation(LOC, 0) == 2
     assert eventstore.generation(LOC, 1) == 1
     assert not eventstore.touched_after(LOC, 0, POS, 1)
