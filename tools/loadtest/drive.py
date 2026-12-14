@@ -426,14 +426,16 @@ class Health(threading.Thread):
 
         with httpx2.Client(timeout=self.timeout) as c:
             while not self.stop_.is_set():
-                t0 = time.monotonic()
-                try:
-                    ok = c.get(self.url + "/healthz", headers=self.host).status_code == 200
-                except Exception:  # noqa: BLE001 - a timeout or a refused connection: a failed probe
-                    ok = False
-                took = time.monotonic() - t0
-                self.samples.append({"t": time.time(), "s": took if ok else None})
-                self.stop_.wait(max(0.0, self.every - took))
+                got = {"t": time.time()}
+                for key, path in (("s", "/healthz"), ("live_s", "/livez")):  # /livez: no work, the process' own wait
+                    t0 = time.monotonic()
+                    try:
+                        ok = c.get(self.url + path, headers=self.host).status_code == 200
+                    except Exception:  # noqa: BLE001 - a timeout or a refused connection: a failed probe
+                        ok = False
+                    got[key] = time.monotonic() - t0 if ok else None
+                self.samples.append(got)
+                self.stop_.wait(max(0.0, self.every - (time.time() - got["t"])))
 
 
 class Uploads:
