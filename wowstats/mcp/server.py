@@ -248,7 +248,7 @@ def emit(event: str, level: int = logging.INFO, **fields: object) -> None:
 MESSAGE_CHARS = 200
 # The call-time histogram's upper bounds, in seconds: past a minute, since
 # the proxy's stopped at 5 s and hid two calls of about 15 s.
-CALL_BUCKETS = (0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 15.0, 30.0, 60.0)
+CALL_BUCKETS = (0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0)
 RESULTS = ("ok", "tool_error", "error")
 # `caller` on each line: who called, as a value only this process can
 # compute. A keyed BLAKE2b of the token's `sub|client_id` under a key made at
