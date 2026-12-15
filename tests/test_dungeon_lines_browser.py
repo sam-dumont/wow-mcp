@@ -109,7 +109,7 @@ def test_dungeon_item_lines_match_the_session(site, pw, engine, width):
         b.close()
 
 
-def test_phone_shows_the_handins_wing_progress_and_both_mask_bosses(site, pw, demo_clock):
+def test_phone_shows_the_handins_wing_progress_and_a_drops_measured_rate(site, pw, demo_clock):
     browser, page, errors = open_page(pw, "chromium", site, 390)
     try:
         def inspect_handins(parent, total, n, pre, dq):
@@ -122,17 +122,14 @@ def test_phone_shows_the_handins_wing_progress_and_both_mask_bosses(site, pw, de
             assert details.locator("li a").count() == n
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
 
-        session = page.locator("#session")
-        open_moves(page)
-        # Session suggests the dungeons worth a run now (Razorfen Downs
-        # and Uldaman for this character); Zul'Farrak is in the panel.
-        inspect_handins(session, "14 hand-ins this trip (47,160 XP)", 14,
-                        "Prerequisites (9), 24,020 XP", "Dungeon quests (5), 23,140 XP")
-        pickup = session.locator(".mquests li").filter(has_text="A Host of Evil")
-        if not pickup.is_visible():
-            pickup.locator("xpath=ancestor::details").locator("summary").click()
-        assert re.search(r"A Host of Evil from Myriam Moonsinger.*4,100 XP", pickup.inner_text())
         show(page, category="dungeons")
+        # Razorfen Downs, in the panel: whether the session also suggests it moves with the levelling weights
+        # (the drops it would bring), its quests don't.
+        rfd = page.locator(".dg").filter(has=page.get_by_role("heading", name="Razorfen Downs", exact=True))
+        inspect_handins(rfd, "14 hand-ins this trip (47,160 XP)", 14,
+                        "Prerequisites (9), 24,020 XP", "Dungeon quests (5), 23,140 XP")
+        pickup = rfd.locator(".dgq").filter(has=page.get_by_role("link", name="A Host of Evil", exact=True))
+        assert re.search(r"from .*Myriam Moonsinger", pickup.text_content())
         zf = page.locator(".dg").filter(has=page.get_by_role("heading", name="Zul'Farrak", exact=True))
         # Zul'Farrak's trip moves with Polestar's route (v0.5.0 changed the demo's quests there): its numbers
         # are read from the page and held to each other, the session's above stay typed.
@@ -157,25 +154,24 @@ def test_phone_shows_the_handins_wing_progress_and_both_mask_bosses(site, pw, de
         show(page, "overview", category="upgrades")
         page.get_by_role("button", name="By where you get it").click()
         unfold(page)
-        mask = page.locator("#advice .srcgroup .cand[data-up='1-9470']").first
-        mask.locator("xpath=ancestor::details").evaluate_all("els => els.forEach(e => e.open = true)")
-        line = mask.locator(".srcline").inner_text()
-        # The measured chance is ForeverDB's, which moves with its data: read it, don't type it.
+        # A drop's line says ForeverDB's measured rate for its boss, read from the data (it moves with it). The
+        # item is the first upgrade on the page with one: which upgrades show moves with the levelling weights
+        # (the Bad Mojo Mask's two bosses are checked on the API, tests/test_item_line.py).
         from wowstats import gear
 
-        nekrum = next(x for x in gear.sources_data()["items"]["9470"]["sources"] if x.get("boss") == "Nekrum Gutchewer")
-        assert "Nekrum Gutchewer" in line and f"{nekrum['pct']}% over {nekrum['kills']} kills" in line
-        # A mask boss ForeverDB saw without a rate takes Polestar's Codex rate for that boss
-        # (wowstats.gear.codex_over), said as such; once ForeverDB measures one (its 12 Dec 2026 data gave
-        # Sezz'ziz 11.76% over 17 kills), its own. Read which from the data, as above.
-        fdb = next((x for x in gear.sources_data()["items"]["9470"]["sources"]
-                    if x.get("boss") == "Shadowpriest Sezz'ziz" and x.get("pct") is not None), None)
-        if fdb:
-            assert f"Shadowpriest Sezz'ziz in Zul'Farrak, {fdb['pct']}% over {fdb['kills']} kills" in line
-        else:
-            sezz = next(r for r in gear.codex_drops()["items"]["9470"] if r[1] == "Shadowpriest Sezz'ziz")
-            assert f"Shadowpriest Sezz'ziz in Zul'Farrak, {sezz[2]}%" in line
-            assert "rate from Polestar's Codex" in line
+        sd = gear.sources_data()["items"]
+        drop = None
+        for up in page.locator("#advice .srcgroup .cand[data-up]").evaluate_all("els => els.map(e => e.dataset.up)"):
+            srcs = (sd.get(up.split("-", 1)[1]) or {}).get("sources", [])
+            boss = next((x for x in srcs if x.get("boss") and x.get("pct") is not None), None)
+            if boss:
+                drop = (up, boss)
+                break
+        assert drop, "no upgrade on the page drops from a boss with a measured rate"
+        cand = page.locator(f"#advice .srcgroup .cand[data-up='{drop[0]}']").first
+        cand.locator("xpath=ancestor::details").evaluate_all("els => els.forEach(e => e.open = true)")
+        line = cand.locator(".srcline").inner_text()
+        assert drop[1]["boss"] in line and f"{drop[1]['pct']}% over {drop[1]['kills']} kills" in line
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
         assert not errors
     finally:
