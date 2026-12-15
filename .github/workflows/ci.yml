@@ -385,6 +385,8 @@ jobs:
           tar -xzf actionlint.tgz -C bin actionlint
           tar -xzf gitleaks.tgz -C bin gitleaks
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Secrets config still flags a fake key
+        run: tools/gitleaks_canary.sh
       - name: Secrets (tree and history)
         run: |
           gitleaks dir --no-banner --redact --config .gitleaks.toml .
