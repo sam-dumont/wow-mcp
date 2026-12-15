@@ -81,8 +81,8 @@ def test_school_damage_counts_for_the_schools_a_spec_casts(ref):
 
 def test_the_advice_uses_one_score_in_each_mode(ref):
     a = gear.advise(ref, sheet(), level=32)
-    # Our levelling table at 31-40: shadow stamina from the guides' majority, times 1.5 for 15 health a point.
-    assert a["mode"]["key"] == "lvl" and a["weights"]["sta"] == 0.4953
+    # Our levelling table at 31-40 (data/level-weights.json), read rather than typed: it moves with the model.
+    assert a["mode"]["key"] == "lvl" and a["weights"]["sta"] == gear.weights_for(ref, "PRIEST", "shadow", "lvl", 32)[0]["sta"]
     pve = gear.advise(ref, sheet(), level=32, mode="pve")
     assert pve["mode"]["key"] == "lvl" and pve["weights"] == a["weights"]
     assert pve["gear_score"] == a["gear_score"]
