@@ -2187,6 +2187,7 @@ def build_gear(row: dict) -> dict | None:
 
     for i in items:
         i["enchant"] = itemcard.shared().enchant(i["enchant_id"]) if i.get("enchant_id") else None
+    fill_item_levels(items)
     # The rank, and the cap DataStore_Crafts read in game (`cap`, `cap_at`);
     # preserve an older shipper's dated cap for reconciliation in profcaps.
     profs = [{**clean(p, ("skill_id", "rank"), ("name",)),
@@ -2202,7 +2203,7 @@ def build_gear(row: dict) -> dict | None:
     return {"at": row.get("_time"), "items": sorted(items, key=lambda i: i["slot"] or 0),
             **({"known_enchants": sorted(known)} if known is not None else {}),
             **({"ammo_item_id": ammo} if isinstance(ammo, int) and ammo > 0 else {}),
-            "item_level": opt_num(row.get("item_level")), "professions": profs, "wanted": wanted,
+            "item_level": average_item_level(items), "professions": profs, "wanted": wanted,
             "spec": row.get("spec") or None,
             "class": row.get("class") or None, "race": row.get("race") or None,
             "faction": row.get("faction") or None,
@@ -2213,6 +2214,34 @@ def build_gear(row: dict) -> dict | None:
                               "values": [{"source": v["source"], "name": v["name"], "item_id": v["item_id"],
                                           "item": forever.item_name(v["item_id"]) if v["item_id"] else None}
                                          for v in d["values"]]} for d in row.get("items_differ") or []]}
+
+
+# Shirt and tabard: cosmetic, left out of the average (the shipper's
+# NO_ITEM_LEVEL, Blizzard's sheet).
+NO_ITEM_LEVEL = (4, 19)
+
+
+def fill_item_levels(items: list[dict]) -> None:
+    """Each item's level and required level from the item tables where the
+    sheet has none. The shipper reads them from an addon's data file, whose
+    layout can change under it (Polestar 0.5.0.2's chunked tables left every
+    upload of 15 Dec without them); the server's own tables always have them."""
+    ref = gearmod.reference()
+    for i in items:
+        if i.get("item_id") and (i.get("item_level") is None or i.get("req_level") is None):
+            info = ref.item(int(i["item_id"])) or {}
+            if i.get("item_level") is None:
+                i["item_level"] = info.get("ilvl")
+            if i.get("req_level") is None:
+                i["req_level"] = info.get("req") or None
+
+
+def average_item_level(items: list[dict]) -> float | None:
+    """The sheet's item level: the mean of the worn items' levels, shirt and
+    tabard left out, from the items the page shows (never a figure sent
+    beside them, which can lag or lack them)."""
+    rated = [i["item_level"] for i in items if i.get("slot") not in NO_ITEM_LEVEL and i.get("item_level")]
+    return round(sum(rated) / len(rated), 1) if rated else None
 
 
 # What the page takes from Battle.net only when the addons sent nothing for
@@ -2246,7 +2275,7 @@ def with_battlenet_items(gear: dict | None, worn: dict, exporter_on: bool) -> di
     gear = gear or {"at": None, "items": [], "item_level": None, "professions": [], "wanted": [], "spec": None,
                     "class": None, "race": None, "faction": None}
     if items:
-        return {**gear, "items": items, "items_from": "battle.net",
+        return {**gear, "items": items, "item_level": average_item_level(items), "items_from": "battle.net",
                 "items_note": "Gear from Battle.net, read every 2 hours. Altoholic shows it right away: turn it "
                               "on in AddOns, log in, then /reload."}
     when = ("Battle.net's copy comes within about 10 minutes of a character's first upload, and within 2 "

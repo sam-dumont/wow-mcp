@@ -1,7 +1,9 @@
 """Pictures of the cards a pull request changes, from the demo character's
 full view (screenshots.py full_view: the demo's history over the browser
 tests' VictoriaLogs stand-in): the news card, the professions card, the Favor gear plan, the
-gold card with its ledger, and an item's price history. For the reviewer,
+gold card with its ledger, an item's price history, and the public
+page's card and Equipment from sheets sent without item levels (the
+server fills them from the item tables). For the reviewer,
 never committed: pages.yml uploads them as the `card-shots` artifact.
 
     uv run --extra render python site/scripts/card_shots.py OUT_DIR
@@ -9,6 +11,7 @@ never committed: pages.yml uploads them as the `card-shots` artifact.
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import time
@@ -97,6 +100,44 @@ def shots(page, out: Path, suffix: str) -> list[str]:
     return failed
 
 
+def without_item_levels(rows: list[dict]) -> list[dict]:
+    """The demo's equipment sheets as a shipper that read no item level sends
+    them (Polestar 0.5.0.2 chunked the file it read them from)."""
+    def strip(r: dict) -> dict:
+        if r.get("feed") != "wow-gear" or not r.get("items"):
+            return r
+        items = json.loads(r["items"]) if isinstance(r["items"], str) else r["items"]
+        items = [{k: v for k, v in i.items() if k not in ("item_level", "req_level")} for i in items]
+        return {**r, "items": json.dumps(items) if isinstance(r["items"], str) else items, "item_level": None}
+    return [strip(r) for r in rows]
+
+
+def public_equipment(browser, out: Path) -> list[str]:
+    """The public page's card (item level) and its Equipment, light and dark."""
+    failed = []
+    with full_view(view="public", rows=without_item_levels) as url:
+        for scheme in ("light", "dark"):
+            suffix = "" if scheme == "light" else "-dark"
+            page = browser.new_page(viewport={"width": 1280, "height": 900}, color_scheme=scheme)
+            page.on("pageerror", lambda e: print(f"page error: {e}"))
+            try:
+                page.goto(url)
+                tab = page.locator(".tabs button", has_text="Character")
+                if tab.count():
+                    tab.first.click()
+                page.wait_for_selector("#hero .facts", timeout=300000)
+                page.locator(".slotitm").first.wait_for(state="visible", timeout=120000)
+                settle(page)
+                print("public card:", page.locator("#hero .facts").inner_text().replace("\n", " | "))
+                section(page, "#hero", out / f"public-card{suffix}.png")
+                section(page, "#gear", out / f"public-equipment{suffix}.png")
+            except Exception:  # noqa: BLE001 - a missing picture fails no build
+                failed.append(f"public{suffix}")
+                traceback.print_exc()
+            page.close()
+    return failed
+
+
 def main(out: Path) -> int:
     out.mkdir(parents=True, exist_ok=True)
     with full_view(mcp=True) as url, sync_playwright() as p:
@@ -123,6 +164,7 @@ def main(out: Path) -> int:
             settle(page)
             failed += shots(page, out, "" if scheme == "light" else "-dark")
             page.close()
+        failed += public_equipment(browser, out)
         browser.close()
     return 1 if failed else 0
 

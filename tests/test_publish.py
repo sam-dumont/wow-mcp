@@ -1672,3 +1672,31 @@ def test_zogzog_keeps_the_pace_cards_per_level_ratio_and_the_moves_figure():
                                     "moves": [{"kind": "upgrade", "figure": {"value": "30% → 63%", "label": "of"}}]})
     assert ov["on_track"]["per_level"] == [row]
     assert ov["moves"][0]["figure"] == {"value": "30% → 63%", "label": "of"}
+
+
+def test_public_build_carries_item_level_whenever_equipment_is_saved(tmp_path, monkeypatch):
+    """The card's item level and each slot's come with the equipment: from
+    the sheet when it has them, from the item tables when it doesn't (a
+    shipper that read none: Polestar 0.5.0.2 chunked the file it read them
+    from). The expected figures are the item tables' own, never pinned."""
+    from tests import test_public_view as pv
+    from wowstats import gear
+
+    worn = [{"slot": 3, "slot_name": "Shoulder", "item_id": 5820, "name": "Faerie Mantle", "quality": 2},
+            {"slot": 13, "slot_name": "Trinket", "item_id": 17759, "name": "Mark of Resolution", "quality": 2},
+            {"slot": 4, "slot_name": "Shirt", "item_id": 53, "name": "Neophyte's Shirt", "quality": 1}]
+    plain = pv.poison_row
+
+    def no_levels(i, kind):
+        return {**plain(i, kind), "items": json.dumps(worn), "item_level": None}
+
+    monkeypatch.setattr(pv, "poison_row", no_levels)
+    _, _, _, cur = _publish(tmp_path, monkeypatch)
+    g = json.loads(files(cur / "public")[f"data/char/{pv.CHAR}.json"])["gear"]
+    ref = gear.reference()
+    by = {i["slot"]: i for i in g["items"]}
+    assert set(by) == {w["slot"] for w in worn}
+    for w in worn:
+        assert by[w["slot"]]["item_level"] == (ref.item(w["item_id"]) or {}).get("ilvl"), w["name"]
+    rated = [ref.item(w["item_id"])["ilvl"] for w in worn if w["slot"] != 4]
+    assert g["item_level"] == round(sum(rated) / len(rated), 1)

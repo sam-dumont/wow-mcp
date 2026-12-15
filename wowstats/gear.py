@@ -1198,7 +1198,7 @@ def worn_from(ref: Reference, items: list[dict], w: dict, real: dict | None = No
         if slot not in EQUIPPED_SLOTS or not it.get("item_id"):
             continue
         info = ref.item(int(it["item_id"]))
-        if random_suffix(it.get("name"), info) or suffix_base(ref, int(it["item_id"]), info):
+        if random_suffix(ref, int(it["item_id"]), it.get("name"), info) or suffix_base(ref, int(it["item_id"]), info):
             got = (real or {}).get(slot) or {}
             if got.get("item_id") == int(it["item_id"]) and set(got.get("stats") or {}) - _FIXED:
                 extra = {k: v for k, v in got["stats"].items() if k not in _FIXED}
@@ -1240,6 +1240,12 @@ def suffix_base(ref: Reference, item_id: int, info: dict | None) -> bool:
     stat is one of them)."""
     if not info or info.get("quality") != 2 or set(info.get("stats") or {}) - _FIXED:
         return False
+    return only_drops(ref, item_id)
+
+
+def only_drops(ref: Reference, item_id: int) -> bool:
+    """No quest, craft or vendor gives the item: those give fixed items,
+    so only an item that drops (or has no known source) can roll a suffix."""
     return all(s.get("kind") == "drop" for s in (ref.data.get("sources") or {}).get(str(item_id)) or [])
 
 
@@ -1388,12 +1394,14 @@ def worn_stats(rows: dict) -> dict:
     return out
 
 
-def random_suffix(name, info: dict | None) -> bool:
+def random_suffix(ref: Reference, item_id: int, name, info: dict | None) -> bool:
     """An item worn with a random suffix ("Elder's Cloak of the Elder"):
     its item table entry holds no stat beyond armor or weapon damage, the
-    suffix's stats are in the item link only."""
+    suffix's stats are in the item link only. A name that only looks like
+    one ("Mark of Resolution", a quest's trinket) is a fixed item when a
+    quest, craft or vendor gives it (only_drops, as suffix_base)."""
     return bool(isinstance(name, str) and _SUFFIX.search(name) and info is not None
-                and not (set(info["stats"]) - _FIXED))
+                and not (set(info["stats"]) - _FIXED) and only_drops(ref, item_id))
 
 
 def options(info: dict, item_id: int, worn: Worn, w: dict, dual: bool, every_slot: bool = False) -> list[dict]:
