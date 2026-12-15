@@ -630,3 +630,20 @@ def test_only_a_licence_change_gpl3_cant_carry_stops():
     assert licence.blockers(notice, None) and licence.blockers(None, None) == []
     # Quoted lines carry no markup or mentions into an issue.
     assert "@" not in licence.blockers("", "[x](http://a) @someone: all rights reserved\n")[0]
+
+
+def test_a_quote_already_on_base_isnt_checked_again_when_its_row_changes_elsewhere():
+    # #896 (15 Dec 2026): the source hunt added client `sources` to 8 notes citing forum posts 2360696/6 and /9,
+    # pages it couldn't read that day; their unchanged quotes refused the whole run. #875: `also_from` on a fact.
+    allow = kbschema.load_allow()
+    note = {"id": "game-rules:x:n1", "subject": "talent:18459", "aspect": "meta", "text": "Incineration has 5 ranks.",
+            "source_url": "https://us.forums.blizzard.com/en/wow/t/2360696/9", "source_type": "official",
+            "quote": "up to 5 talent points for 10% critical chance"}
+    base = {"research/game-rules.json": {"notes": [note]}}
+    hunted = {**note, "hunt": {"date": "2026-12-15", "found": ["client"]}}
+    head = {"research/game-rules.json": {"notes": [hunted]}}
+    assert gates.label_gate(base, head, allow, {}) == []
+    assert not [w for w in gates.record_problems(base, head, {}, allow) if "wasn't read" in w[2]]
+    # A new quote on the same row is checked as before.
+    head["research/game-rules.json"]["notes"][0] = {**hunted, "quote": "up to 3 talent points for 6% chance"}
+    assert any("wasn't read" in w for w in gates.label_gate(base, head, allow, {}))

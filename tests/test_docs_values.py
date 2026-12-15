@@ -41,8 +41,10 @@ def public_pages() -> dict[str, str]:
 
 
 PAGES = public_pages()
-# "Polestar 0.4.2.2", "Polestar v0.4.2.2", a clone line's `--branch v0.4.2.2 .../polestar`.
-POLESTAR = re.compile(r"\bPolestar\s+v?(\d+(?:\.\d+){2,3})\b|--branch\s+v?(\d+(?:\.\d+){2,3})\s+\S*fitzforge/polestar")
+# "Polestar 0.4.2.2", "Polestar v0.4.2.2", a clone line's `--branch v0.4.2.2 .../polestar`. Not "since Polestar
+# v0.5.0": the release a feature came in never moves (#893 took v0.5.0.1 and docs/contract.md's Lite Mode line,
+# "since Polestar v0.5.0", turned the suite red).
+POLESTAR = re.compile(r"(?<!\bsince )\bPolestar\s+v?(\d+(?:\.\d+){2,3})\b|--branch\s+v?(\d+(?:\.\d+){2,3})\s+\S*fitzforge/polestar")
 # A route to 60 in hours: the totals sit between 60 and 150 h, nothing else the pages say does.
 ROUTE_HOURS = re.compile(r"\b(?:[6-9]\d|1[0-4]\d)(?:\.\d)?\s?(?:h|hours)\b")
 # A released image by its version, which every release moves.
@@ -53,6 +55,11 @@ IMAGE = re.compile(r"\bwow-mcp(?:-render)?:\d")
 def test_polestar_version_is_the_tag(name):
     stale = [m[0] for m in POLESTAR.finditer(PAGES[name]) if (m[1] or m[2]) != VALUES["polestar_version"]]
     assert not stale, f"{name} names another Polestar than {VALUES['polestar_tag']}: {stale}; write {{{{polestar_version}}}}"
+
+
+def test_the_release_a_feature_came_in_isnt_the_tag():
+    assert [m[0] for m in POLESTAR.finditer("Lite Mode, since Polestar v0.5.0; run Polestar v0.5.0.1")] == [
+        "Polestar v0.5.0.1"]
 
 
 @pytest.mark.parametrize("name", list(PAGES))
