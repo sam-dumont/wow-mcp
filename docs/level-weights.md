@@ -42,10 +42,18 @@ damage for casters, attack power for melee, ranged attack power for hunters = 1)
      level's base attack power, no gear).
    - Agility's crit part by crit per point at L against 60 (the client's tables' shape, anchored on the
      simulator's 60 value); the rest of agility (attack power) as at 60.
-   - Hit counts at every level, linearly: a same-level creature misses 4% of spells (5% of melee), above the
-     1% floor. A linear weight cannot stop at the cap; it does not need to while levelling: 76 of the 8,956
-     armour and weapon items usable below level 50 carry hit at all, most +1%, so the chance that the next
-     point of hit is wasted is about 0.
+   - Hit counts only below the cap against the creature a levelling kill is: one of the player's level. The
+     simulator fights a raid boss three levels up (17% spell miss, 8% melee), where every point of hit
+     lands. A same-level creature misses 4% of spells over a 1% floor (3% of hit counts at all) and 5% of
+     melee (no floor). The hit the levelling build's talents give at L fills that room first: the class's
+     consensus talent path in the knowledge base (`research/classes.json`, `paths`) says when each rank is
+     taken, and the client says what a rank gives (the talent's rank curve). What is left, at most the whole
+     1%, is what the next point of gear hit buys (`leveleasy.useful_hit`). Shadow Focus is 1% a rank for
+     Mind Blast and Mind Flay, taken at 21, 36 and 45-47: from 45 a shadow priest's spells sit on the floor
+     against a same-level creature and gear hit is worth 0. The same rule zeroes frost mage hit from 15
+     (Precision 2/4/6%), affliction warlock hit from 12 (Suppression) and enhancement shaman hit from 36
+     (Tidal Focus, against a two-hander's 5%). Gear hit already worn is not counted: 76 of the 8,956 armour
+     and weapon items usable below level 50 carry hit at all, most +1%.
 3. **Sourced rules** for what a raid fight at 60 never does (below).
 4. **Judgments** from the guides' rankings for what no formula gives (below).
 5. A bracket is the mean of its levels' computed weights; the judgments then read the bracket's values.
@@ -62,6 +70,7 @@ damage for casters, attack power for melee, ranged attack power for hunters = 1)
 | Hit when the preset caps it | Beast mastery, marksmanship and ranged survival wear enough hit to cap; hit's weight comes from a second run of the preset less its gear's hit rating (37 rating each) | `sim60.py --nohit` |
 | Base attack power by level | Class base strength and agility at 25/40/50/60, linear between, through the class's formula and its attack power per point | wowsims/sod `base_stats.go`; hunters 2 ranged attack power per agility (WoWSims Forever `hunter.go`) |
 | Levelling build | Protection warrior levels as arms, protection paladin as retribution; survival as the simulator's ranged Survival build (`sv.siml`) | `wowstats/levelspecs.py`; Warcraft Tavern's Forever guides for tanks; the owner for ranged survival |
+| Talent hit | A talent's hit by rank: SpellEffect aura 54 (melee and ranged), 55 (spell), or a hit-chance spell modifier (aura 107, misc 16) for the spells its class mask names; ranks through TraitDefinitionEffectPoints and CurvePoint. Shadow Focus (15260): aura 107 on Mind Blast's and Mind Flay's mask, not Smite's, curve 1/2/3/4/5% | Forever client tables at 1.60.1.71139; the levels from the knowledge base's consensus levelling paths (one spec a class: shadow, frost, affliction, enhancement, combat, feral, beast mastery, arms, retribution). Other specs count no talent hit |
 | Low-level penalty | A rank below 20 loses 3.75% of its coefficient a level under 20 | cMaNGOS CalculateLevelPenalty |
 
 **Assumptions, once.** Mana is what sets the rest (the cycle drinks back what it spends; health is eaten at
@@ -170,8 +179,8 @@ spirit). Wand per wand DPS.
 | 11-20 | 0.79 | 0.53 (0.23-0.84) | 0.40 | 0.98 | 1.2 | 1.0 | 2.62 |
 | 21-30 | 0.80 | 0.55 (0.23-0.86) | 0.41 | 1.00 | 2.0 | 1.7 | 2.62 |
 | 31-40 | 0.88 | 0.66 (0.28-1.04) | 0.50 | 1.21 | 3.2 | 2.7 | 2.62 |
-| 41-50 | 0.92 | 0.72 (0.31-1.13) | 0.54 | 1.32 | 5.0 | 4.2 | 1.22 |
-| 51-59 | 0.91 | 0.72 (0.31-1.13) | 0.54 | 1.32 | 7.0 | 6.0 | 0.87 |
+| 41-50 | 0.92 | 0.72 (0.31-1.13) | 0.54 | 1.32 | 5.0 | 1.5 | 1.22 |
+| 51-59 | 0.91 | 0.72 (0.31-1.13) | 0.54 | 1.32 | 7.0 | 0 | 0.87 |
 
 Staff of Lore (+40 spell damage, +5 intellect, +18 spirit) against Staff of the Shade (+15 stamina, +37 shadow
 damage) at level 45: **57.6 against 45.1**; Lore wins at 15, 25, 35, 45 and 55.
@@ -183,12 +192,12 @@ damage) at level 45: **57.6 against 45.1**; Lore wins at 15, 25, 35, 45 and 55.
 | PRIEST/shadow | Spell dmg | 1% crit 3.23, 1% hit 2.74, Wand DPS 2.62, mp5 1.21, Spell dmg 1.00 | 0.50 |
 | MAGE/arcane | Spell dmg | 1% hit 2.18, 1% crit 1.46, Int 1.16, Spell dmg 1.00, Arcane dmg 0.90 | 0.15 |
 | MAGE/fire | Spell dmg | 1% hit 2.33, 1% crit 1.63, Spell dmg 1.00, Fire dmg 0.88, mp5 0.47 | 0.11 |
-| MAGE/frost | Spell dmg | 1% hit 2.44, 1% crit 1.30, Spell dmg 1.00, Frost dmg 1.00, mp5 0.49 | 0.12 |
-| WARLOCK/affliction | Spell dmg | Wand DPS 2.63, 1% crit 1.10, Spell dmg 1.00, 1% hit 0.98, Shadow dmg 0.91 | 0.49 |
+| MAGE/frost | Spell dmg | 1% crit 1.30, Spell dmg 1.00, Frost dmg 1.00, mp5 0.49, Int 0.48 | 0.12 |
+| WARLOCK/affliction | Spell dmg | Wand DPS 2.63, 1% crit 1.10, Spell dmg 1.00, Shadow dmg 0.91, mp5 0.29 | 0.49 |
 | WARLOCK/demonology | Spell dmg | Wand DPS 2.63, 1% hit 1.34, Spell dmg 1.00, 1% crit 0.87, Fire dmg 0.75 | 0.47 |
 | WARLOCK/destruction | Spell dmg | Wand DPS 2.63, 1% hit 1.13, 1% crit 1.02, Spell dmg 1.00, Fire dmg 0.65 | 0.44 |
 | SHAMAN/elemental | Spell dmg | 1% hit 2.72, 1% crit 1.91, Spell dmg 1.00, Nature dmg 0.88, mp5 0.60 | 0.14 |
-| SHAMAN/enhancement | AP | 1% hit 18.11, Weapon DPS 14.17, 1% crit 10.42, Str 2.20, Int 1.89 | 1.10 |
+| SHAMAN/enhancement | AP | Weapon DPS 14.17, 1% crit 10.42, 1% hit 8.22, Str 2.20, Int 1.89 | 1.10 |
 | PALADIN/retribution | AP | 1% hit 22.13, Weapon DPS 14.14, 1% crit 11.27, mp5 2.84, Str 2.40 | 1.92 |
 | PALADIN/protection | AP | 1% hit 22.13, Weapon DPS 14.14, 1% crit 11.27, mp5 2.84, Str 2.40 | 1.92 |
 | DRUID/balance | Spell dmg | 1% hit 1.11, Spell dmg 1.00, 1% crit 0.97, Arcane dmg 0.62, Nature dmg 0.38 | 0.11 |
@@ -224,7 +233,9 @@ point. Failures:
 - Everything else passes: shadow, fire, frost, elemental, enhancement, feral, arms, protection warrior, the
   hunters.
 - **Gaps** (a weight under the check's threshold where ForeverDB and the addon have one): caster crit and
-  hit below 30, beast mastery and early hunter stamina, hunter and elemental intellect at 15-25.
+  hit below 30, beast mastery and early hunter stamina, hunter and elemental intellect at 15-25; hit where
+  the levelling build's talents already cap it against a same-level creature (enhancement from 36:
+  ForeverDB's table has one value for every level).
 
 ## The ruleset
 

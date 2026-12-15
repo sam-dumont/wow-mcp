@@ -179,13 +179,16 @@ jobs:
   # 2026-11-29: "yeah after the cull"). Until then only release.yml ran
   # them: two batches merged without them and a release failed on one. As
   # release.yml's browser job runs them, without its demo part (pages.yml
-  # exercises the published demo). Pull requests only: release.yml calls
-  # this workflow and runs its own browser job on the release commit. Every
+  # exercises the published demo). Pull requests and pushes to main, scoped
+  # alike (web/ and the served answers' code reach every browser test): a
+  # timing a pull request passed close to its bound failed at release, the
+  # first run after its merge (#890, 2026-12-15). release.yml calls this
+  # workflow and runs its own browser job on the release commit. Every
   # step that can hang has its own timeout. Not in `test`'s needs yet: it
   # becomes a required check once it has passed on a few pull requests.
   browser:
     needs: changes
-    if: github.repository_id == '1464458020' && github.event_name == 'pull_request' && (needs.changes.outputs.full == 'true' || needs.changes.outputs.browser == 'true')
+    if: github.repository_id == '1464458020' && (github.event_name == 'pull_request' || github.event_name == 'push') && (needs.changes.outputs.full == 'true' || needs.changes.outputs.browser == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -293,7 +296,7 @@ jobs:
         run: >-
           test "${{ needs.browser.result }}" = success ||
           { test "${{ needs.browser.result }}" = skipped &&
-          { test "${{ github.event_name }}" != pull_request ||
+          { { test "${{ github.event_name }}" != pull_request && test "${{ github.event_name }}" != push; } ||
           { test "${{ needs.changes.outputs.full }}" = false && test "${{ needs.changes.outputs.browser }}" = false; }; } &&
           echo "no browser part runs for this change"; }
       - name: the queries passed against a real VictoriaLogs
@@ -385,6 +388,8 @@ jobs:
           tar -xzf actionlint.tgz -C bin actionlint
           tar -xzf gitleaks.tgz -C bin gitleaks
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Secrets config still flags a fake key
+        run: tools/gitleaks_canary.sh
       - name: Secrets (tree and history)
         run: |
           gitleaks dir --no-banner --redact --config .gitleaks.toml .

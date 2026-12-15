@@ -8,8 +8,10 @@ the three things no formula gives. No per-spec code, no player data.
   EP over the reference stat), carried to level L:
   - crit and hit per 1% scaled by the character's damage at L over the
     simulator's at 60, both with the character's stats (`damage_scale`);
-    a same-level creature's miss is above the floor at every level; a
-    preset whose gear caps hit takes hit from the run without its hit gear;
+    hit counts only below the cap against a same-level creature (4% spell
+    miss over a 1% floor, 5% melee), less the hit the levelling build's
+    talents already give at L (`useful_hit`); a preset whose gear caps hit
+    takes hit from the run without its hit gear;
   - agility's crit part by crit per agility at L against 60 (the client
     tables' shape, anchored on the simulator's own 60 value).
 - Regeneration is drinking time saved (`mana_value`): in steady state what
@@ -139,6 +141,22 @@ def spirit_factor(inp: dict, outside: float, kill: float = KILL_S) -> float:
     return (1 - f) * outside + f * during
 
 
+def useful_hit(inp: dict, rules: dict, L: int) -> float:
+    """The share of the next 1% of hit that lands below the cap at L. The
+    simulator prices hit against a raid boss three levels up (17% spell
+    miss, 8% melee), where every point counts; a levelling kill is a
+    same-level creature: 4% spell miss over a 1% floor, 5% melee, so 3% and
+    5% of hit count at all. The hit the levelling build's talents give at L
+    (`talent_hit`, Shadow Focus 1% a rank for Mind Blast) fills that room
+    first; what is left, at most the whole 1%, is what the next point buys."""
+    th = inp.get("talent_hit") or {}
+    kind = th.get("kind") or ("spell" if inp["kind"] == "caster" else "melee")
+    pre = "" if kind == "spell" else "melee_"
+    room = rules[f"{pre}miss_same_level_pct"] - rules[f"{pre}miss_floor_pct"]
+    room -= (th.get("by_level") or {}).get(str(L), 0.0)
+    return max(0.0, min(1.0, room))
+
+
 def weights_at(inp: dict, shared: dict, rules: dict, L: int, outside: float = OUTSIDE_5SR) -> dict:
     """Per point at L (crit and hit per 1%), the reference stat 1."""
     ep = inp["ep"]
@@ -149,7 +167,7 @@ def weights_at(inp: dict, shared: dict, rules: dict, L: int, outside: float = OU
                                       "rdps")}
     hit1 = (inp.get("ep_nohit") or ep).get("hitRating", 0) * 10 * scale
     w["crit"] = crit1
-    w["hit"] = hit1 if rules["miss_same_level_pct"] > rules["miss_floor_pct"] else 0.0
+    w["hit"] = hit1 * useful_hit(inp, rules, L)
     melee, spell = shared["crit"]["melee"][cls], shared["crit"]["spell"][cls]
     a60 = shared["crit"]["per_agi_60"][cls] * ep.get("critRating", 0) * 14  # agility's crit part at 60
     if ep.get("agi", 0) > a60 > 0:  # the rest (attack power) as at 60, the crit part at L

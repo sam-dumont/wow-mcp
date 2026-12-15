@@ -20,7 +20,7 @@ started from) and checks:
   `single_source` at low confidence, or an official page;
 - labels: a new or changed statement states its fact from its sources
   (wowstats.analysis.kbfacts): every source carries the page's own words
-  (`quote`, found on the page read in this run) or, for a client table,
+  (`quote`; one new to the KB found on the page read in this run) or, for a client table,
   `query` and `result`; one resting on an official or client page quotes
   it, so the "official" label is backed; no stored `label`, and a stored
   `agree` is its sources' count (owner, 2026-12-06: "the goal is to cross
@@ -342,33 +342,28 @@ def only_closed(name: str, r: dict, closed: set[tuple[str, str]]) -> bool:
     return name in HISTORY_FILES and (str(r.get("id")), _bare(r)) in closed
 
 
-def label_of(r: dict, allow: dict, sources: dict[str, str]) -> list[str]:
-    """Why a new or changed statement's label isn't backed by its sources."""
-    out = kbfacts.label_problems(r, allow)
-    for e in kbfacts.entries(r, allow):
-        if not e.get("quote"):
-            continue
-        if e["url"] not in sources:
-            out.append(f"{e['url']}: its quote can't be checked, the page wasn't read in this run")
-        elif not quoted_in(e["quote"], sources[e["url"]]):
-            out.append(f"{e['url']}: its quote is not on the page")
-    return out
+def quote_pairs(r: dict, allow: dict, key: str) -> list[tuple[str, str]]:
+    """(url, quote) of every quote a statement (`key` "statements") or a fact row or note carries."""
+    if key == "statements":
+        return [(e["url"], e["quote"]) for e in kbfacts.entries(r, allow) if e.get("quote")]
+    pairs = [(r.get("source_url"), r.get("quote"))] + [(q.get("url"), q.get("quote")) for q in r.get("quotes") or []
+                                                       if isinstance(q, dict)]
+    return [(str(u), str(q)) for u, q in pairs if q]
 
 
-def quoted_in(quote: str, page: str) -> bool:
-    import refresh  # tools/kb, beside this file (loads the model's client only when it runs)
+def known_quotes(base: dict[str, dict], allow: dict) -> set[tuple[str, str]]:
+    """(url, quote) of every quote on `base`: it was checked against its page when it landed. A record the run
+    changes elsewhere (the hunt's client `sources`, the lifecycle's `also_from`, a closing date) keeps its old
+    quotes, and a page the run didn't read (a forum post unreadable today) can't refuse them again (#875,
+    #896: 8 unchanged quotes of 2360696/6 and /9 refused a whole day's run)."""
+    return {p for name, key, r in records(base) if key in ("statements", "facts", "notes")
+            for p in quote_pairs(r, allow, key)}
 
-    return refresh.quoted_in(quote, page)
 
-
-def quote_of(r: dict, sources: dict[str, str]) -> list[str]:
-    """Why a new research fact's or note's quote isn't backed: the page it cites must have been read in this
-    run and carry the quote word for word (wowstats.kbrows)."""
-    quotes = [(r.get("source_url"), r.get("quote"))] + [(q.get("url"), q.get("quote")) for q in r.get("quotes") or []
-                                                        if isinstance(q, dict)]
+def _quote_problems(pairs: list[tuple[str, str]], sources: dict[str, str], known: set) -> list[str]:
     out = []
-    for url, q in quotes:
-        if not q:
+    for url, q in pairs:
+        if (url, q) in known:
             continue
         if url not in sources:
             out.append(f"{url}: its quote can't be checked, the page wasn't read in this run")
@@ -377,15 +372,34 @@ def quote_of(r: dict, sources: dict[str, str]) -> list[str]:
     return out
 
 
+def label_of(r: dict, allow: dict, sources: dict[str, str], known: set = frozenset()) -> list[str]:
+    """Why a new or changed statement's label isn't backed by its sources: a quote not in `known` (on the base)
+    must be on the page this run read."""
+    return kbfacts.label_problems(r, allow) + _quote_problems(quote_pairs(r, allow, "statements"), sources, known)
+
+
+def quoted_in(quote: str, page: str) -> bool:
+    import refresh  # tools/kb, beside this file (loads the model's client only when it runs)
+
+    return refresh.quoted_in(quote, page)
+
+
+def quote_of(r: dict, sources: dict[str, str], known: set = frozenset()) -> list[str]:
+    """Why a new research fact's or note's quote isn't backed: a quote not in `known` (on the base) must be on
+    the page this run read, word for word (wowstats.kbrows)."""
+    return _quote_problems(quote_pairs(r, {}, "facts"), sources, known)
+
+
 def label_gate(base: dict[str, dict], head: dict[str, dict], allow: dict, sources: dict[str, str]) -> list[str]:
     was = {(name, key, json.dumps(r, sort_keys=True)) for name, key, r in records(base)}
     closed = closed_rows(base)
+    known = known_quotes(base, allow)
     out = []
     for name, key, r in records(head):
         if key not in ("statements", "facts", "notes") or (name, key, json.dumps(r, sort_keys=True)) in was \
                 or only_closed(name, r, closed):
             continue
-        whys = label_of(r, allow, sources) if key == "statements" else quote_of(r, sources)
+        whys = label_of(r, allow, sources, known) if key == "statements" else quote_of(r, sources, known)
         out += [f"labels: `{name}` {r.get('id')}: {w}" for w in whys]
     return out
 
@@ -422,6 +436,7 @@ def record_problems(base: dict[str, dict], head: dict[str, dict], sources: dict[
     was = {(name, key, json.dumps(r, sort_keys=True)) for name, key, r in records(base)}
     known = {text_of(r) for _, _, r in records(base)}
     closed = closed_rows(base)
+    quoted = known_quotes(base, allow)
     out = []
     for name, key, r in records(head):
         if (name, key, json.dumps(r, sort_keys=True)) in was or only_closed(name, r, closed):
@@ -435,9 +450,9 @@ def record_problems(base: dict[str, dict], head: dict[str, dict], sources: dict[
             m = kbschema.multi_source(r, allow)
             whys += [f"multi-source: {m}"] if m else []
         if key == "statements":
-            whys += [f"labels: {w}" for w in label_of(r, allow, sources)]
+            whys += [f"labels: {w}" for w in label_of(r, allow, sources, quoted)]
         elif key in ("facts", "notes"):
-            whys += [f"labels: {w}" for w in quote_of(r, sources)]
+            whys += [f"labels: {w}" for w in quote_of(r, sources, quoted)]
         hit = next((h for _, x in strings(r) if (h := instruction_shaped(x))), "")
         whys += [f"instructions: reads like an instruction to an assistant ({hit[:60]!r})"] if hit else []
         out += [(name, rid, w) for w in whys]
