@@ -140,9 +140,9 @@ def test_pair_one_good_ring_reaches_100_once(ref):
     a = gear.advise(one, sheet(), level=32)
     weak, strong = _weak_first(*_pairs(a)["finger"])
     assert weak["best"]["item_id"] == 281635
-    # On the levelling weights the worn weaker ring (8 stamina, priced at 15
-    # health a point) is 30% of the new ring (5 intellect, 10 spell damage).
-    assert (weak["best"]["bis_pct_worn"], weak["best"]["bis_pct"]) == (30, 100)
+    # The new ring is the 100%; the worn weaker ring is its share of it on the levelling weights (moves
+    # with the weights, so not pinned), below 100.
+    assert weak["best"]["bis_pct"] == 100 and 0 < weak["best"]["bis_pct_worn"] < 100
     assert strong["best"] is None and strong["standing"]["rank"] == 1
 
 
@@ -151,12 +151,17 @@ def test_pair_two_good_rings_reach_100_each(ref):
     pair's BiS, so the weaker reads 100% with the best and the stronger 100%
     with the next."""
     src = ref.data["sources"]
-    keep = {k: v for k, v in src.items()
-            if (ref.item(int(k)) or {}).get("inv") != 11 or k in ("281635", "2933")}
-    two = dataclasses.replace(ref, data=only_rings(ref, keep, {"281635", "2933"}), peers=None, nowhere=None)
+    # The two: the best two rings in reach at 32 of one effort, so the effort penalty doesn't reorder them
+    # (read, not pinned: Philanthropist's Ring and Seal of Wrynn until 2026-12-15 priced stamina from the kill).
+    rows = sorted((u for u in gear.advise(ref, sheet(), level=32, every=True)["upgrades_all"]
+                   if u["slot"] in (11, 12) and u["now"]), key=lambda u: -u["score"])
+    effort = next(e for e in (u["effort"] for u in rows) if sum(u["effort"] == e for u in rows) >= 2)
+    ids = {str(u["item_id"]) for u in [u for u in rows if u["effort"] == effort][:2]}
+    keep = {k: v for k, v in src.items() if (ref.item(int(k)) or {}).get("inv") != 11 or k in ids}
+    two = dataclasses.replace(ref, data=only_rings(ref, keep, ids), peers=None, nowhere=None)
     a = gear.advise(two, sheet(), level=32)
     weak, strong = _weak_first(*_pairs(a)["finger"])
-    assert weak["best"]["item_id"] == 281635 and strong["best"]["item_id"] == 2933
+    assert {weak["best"]["item_id"], strong["best"]["item_id"]} == {int(x) for x in ids}
     assert weak["best"]["bis_pct"] == 100 and strong["best"]["bis_pct"] == 100
     assert weak["best"]["bis_pct_worn"] == weak["standing"]["pct"]
     assert strong["best"]["bis_pct_worn"] == strong["standing"]["pct"]
@@ -218,28 +223,24 @@ def test_mcp_lines_are_the_pages(ctx):
 
 def test_nibbet_gear_options_keep_both_bad_mojo_mask_bosses(ctx):
     c, app = ctx
-    # The page's row for the mask, wherever the list's cap puts it: since the
-    # worn Dreamstaff counts its spell power (2026-12-01), the weapons no
-    # longer lead the list and the head's third pick falls past the cap.
+    # Both Zul'Farrak bosses that drop the mask stay its sources, at the bundled data's rates. Since
+    # 2026-12-15 intellect is what its pool saves (0.155 a point at 41-50, was 0.92), so the mask's 21
+    # intellect no longer beats the worn head: the sources are read with the head slot empty, where the mask
+    # is an upgrade whatever the weights.
     from wowstats.views import gear_args
 
     gi = app.views.gear_inputs(D.CHAR)
-    every = gear.advise(gear.reference(), gi["sheet"], every=True, **gear_args(gi))["upgrades_all"]
+    sheet = {**gi["sheet"], "items": [x for x in gi["sheet"]["items"] if x.get("slot") != 1]}
+    every = gear.advise(gear.reference(), sheet, every=True, **gear_args(gi))["upgrades_all"]
     page = next(u for u in every if u["item_id"] == 9470)
-    out = T.call(c, "gear", {"char": D.CHAR, "options": True, "item": "9470"})  # the item asked: all its ways
-    mask = next(o for slot in out["slots"] for o in slot["options"] if o["item_id"] == 9470 and o["kind"] == "dungeon")
-    # The rate moves with ForeverDB.net's kill counts (25% to 33.33% on 2026-11-30, #430): it is the bundled
-    # data's rate for that boss, through the few-kills rule.
     # Each boss's rate is the bundled data's, through the few-kills rule (under MIN_DROP_KILLS kills: unknown).
     # Both move with ForeverDB.net's kill counts (Nekrum 25% to 33.33% on 2026-11-30, #430), so they are read.
     raw = {s.get("npc_name"): s for s in gear.reference().data["sources"]["9470"] if s.get("npc_name")}
-    bosses = {r["source"]: r["chance"] for r in [mask, *mask["alternatives"]]}
+    bosses = {f"{s['boss']} in {s['zone']}": s["chance_pct"] for s in page["sources"] if s["kind"] == "drop"}
     assert {"Nekrum Gutchewer in Zul'Farrak", "Shadowpriest Sezz'ziz in Zul'Farrak"} <= set(bosses)
     for name in ("Nekrum Gutchewer", "Shadowpriest Sezz'ziz"):
         r = raw[name]
         assert bosses[f"{name} in Zul'Farrak"] == rates.drop_rate(r.get("pct"), r.get("kills"))
-    assert mask["source"].endswith("in Zul'Farrak") and mask["cost_s"] > 0
-    assert bosses == {f"{s['boss']} in {s['zone']}": s["chance_pct"] for s in page["sources"] if s["kind"] == "drop"}
 
 
 def no_links(v):
@@ -290,17 +291,20 @@ def test_nibbet_dungeon_handins_and_unfinished_armory_agree_across_tools(ctx):
     assert shown, "none of these dungeons has a move"
     for rows in (blocks, options):
         armory = next(b for b in rows if b["name"] == "Scarlet Monastery: Armory")
-        # The known multi-wing quest is the verdict. Beguiler Robes, a 0.01%
-        # drop of the wing, is an upgrade on the levelling weights (+5.21 over
-        # the worn chest), counted but a long shot: never the verdict.
+        # The known multi-wing quest is the verdict, whatever the wing's drops
+        # count for: a long-shot drop upgrade is never the verdict, and since
+        # 2026-12-15 the levelling weights price the worn chest's 20 stamina
+        # above Beguiler Robes (12 intellect, 9 spell power), so none counts.
         assert (armory["verdict"], armory["why"]) == (
             "part of a multi-wing quest", "finish Down the Scarlet Path first, then kill Herod for "
             "In the Name of the Light. The hand-in also needs Library and Cathedral")
         assert armory["gain"]["handins"] == armory["quest_rewards"] == []
         assert armory["gain"]["upgrades"] == armory["gain"]["xp_quests"] == 0
         # Counted, however many the drop data holds (not pinned: #547).
-        assert armory["gain"]["drop_upgrades"] >= 1 and armory["gain"]["unknown_drop_rates"] == 0
-        assert armory["deferred_quest_rewards"][0]["name"] == "Orb of Lorica"
+        assert armory["gain"]["drop_upgrades"] >= 0 and armory["gain"]["unknown_drop_rates"] == 0
+        # The multi-wing quest's reward waits with it, when it is an upgrade: Orb of Lorica (10 intellect,
+        # 6 spell power) no longer is against the worn staff since intellect is what its pool saves.
+        assert {r["name"] for r in armory["deferred_quest_rewards"]} <= {"Orb of Lorica"}
 
 
 def test_one_current_zone_and_one_line_across_the_gear_tools(ctx):

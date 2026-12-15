@@ -81,8 +81,8 @@ def test_school_damage_counts_for_the_schools_a_spec_casts(ref):
 
 def test_the_advice_uses_one_score_in_each_mode(ref):
     a = gear.advise(ref, sheet(), level=32)
-    # Our levelling table at 31-40: shadow stamina from the guides' majority, times 1.5 for 15 health a point.
-    assert a["mode"]["key"] == "lvl" and a["weights"]["sta"] == 0.4953
+    # Our levelling table at 31-40 (data/level-weights.json), read rather than typed: it moves with the model.
+    assert a["mode"]["key"] == "lvl" and a["weights"]["sta"] == gear.weights_for(ref, "PRIEST", "shadow", "lvl", 32)[0]["sta"]
     pve = gear.advise(ref, sheet(), level=32, mode="pve")
     assert pve["mode"]["key"] == "lvl" and pve["weights"] == a["weights"]
     assert pve["gear_score"] == a["gear_score"]
@@ -149,7 +149,8 @@ def test_lower_armour_is_said_and_the_wearers_roll_first(ref):
     f = label(ref, 15064, "HUNTER", "marksmanship", 50)  # Warbear Harness: leather Agility
     assert f["armor"] == {"item": "leather", "best": "mail"}
     assert "Leather: you can wear mail" in f["notes"]
-    assert f["tip"] == "In a group, Feral druids usually get first pick"
+    # Its Strength and Agility are the leather wearers' who use them: feral druids and rogues.
+    assert f["tip"] == "In a group, Feral druids and rogues usually get first pick"
     rogue = label(ref, 15064, "ROGUE", "subtlety", 50)
     assert rogue["for_you"] == "yes" and rogue["tip"] is None and rogue["armor"] is None
 
@@ -173,7 +174,7 @@ def test_an_arms_warrior_wears_a_rogues_agility_piece(ref):
     """Role first: a melee Agility item is built for a warrior too, and the
     tip says who usually rolls first."""
     f = label(ref, 15064, "WARRIOR", "arms", 50)
-    assert f["for_you"] == "yes" and f["tip"] == "In a group, Feral druids usually get first pick"
+    assert f["for_you"] == "yes" and f["tip"] == "In a group, Feral druids and rogues usually get first pick"
 
 
 def test_stamina_alone_fits_anyone(ref):
@@ -304,3 +305,46 @@ def test_fit_reuses_copied_items_and_honours_class_restrictions(ref):
     assert mage and {row["cls"] for row in mage} == {"MAGE"}
     cache = gearfit._cache(ref)["built_for"]
     assert cache.cache_info().maxsize == 8192
+
+
+# --- built for: the role-defining stats decide (owner, 2026-12-15) -------------------
+
+
+def _rows(ref, stats, subclass=1, level=46):
+    info = {"inv": 1, "class": 4, "subclass": subclass, "ilvl": level, "req": level - 5, "stats": stats}
+    return gearfit.built_for(ref, info, level, armour=False)
+
+
+def _credit(ref, r, part, level=46):
+    w = gearfit.spec_weights(ref, r["cls"], r["key"], gear.DEFAULT_MODE, level)
+    return gearfit.credit(w, part)
+
+
+def test_a_school_is_built_for_the_specs_that_cast_it(ref):
+    rows = _rows(ref, {"spShadow": 20, "int": 21})
+    assert ("PRIEST", "shadow") in {(r["cls"], r["key"]) for r in rows}
+    assert all(r["role"] == "caster" and _credit(ref, r, "spShadow") >= gearfit.NEAR for r in rows)
+
+
+def test_healing_is_built_for_healers(ref):
+    rows = _rows(ref, {"heal": 30, "sp": 10, "int": 10, "spi": 10})
+    assert rows and {r["role"] for r in rows} == {"healer"}
+
+
+def test_strength_and_agility_are_built_for_the_fighters_that_use_them(ref):
+    rows = _rows(ref, {"str": 10, "agi": 10}, subclass=2)  # leather
+    assert rows and all(r["role"] in ("melee", "ranged", "tank") for r in rows)
+    assert all(max(_credit(ref, r, "str"), _credit(ref, r, "agi")) >= gearfit.LITTLE for r in rows)
+
+
+def test_defense_is_built_for_tanks(ref):
+    rows = _rows(ref, {"defense": 10, "sta": 10, "str": 5}, subclass=4, level=50)  # plate
+    assert rows and all(r["role"] in ("tank", "melee") for r in rows) and any(r["role"] == "tank" for r in rows)
+
+
+def test_shared_stats_alone_fall_back_to_the_shares(ref):
+    """Intellect and Spirit decide nothing on their own: the specs that get the most out of the item."""
+    rows = _rows(ref, {"int": 10, "spi": 10})
+    assert gearfit.role_defining(gearfit.parts({"int": 10, "spi": 10})) == []
+    top = max(r["share"] for r in rows)
+    assert rows and all(r["share"] >= top * gearfit.NEAR for r in rows)

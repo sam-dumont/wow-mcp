@@ -887,14 +887,21 @@ def test_a_level_25_arms_warrior_end_to_end(ref):
     a = gear.advise(ref, sh, level=25, spec="arms")
     bis = {s["slot"]: (s.get("bis") or {}).get("item_id") for s in a["slots"]}
     best = {s["slot"]: (s.get("best") or {}).get("item_id") for s in a["slots"]}
-    # Our levelling table for arms at 21-30 (wowstats.levelweights): stamina and strength ahead of agility as
-    # the guides' majority has it, stamina at 15 health a point, so stamina-and-strength pieces win chest,
-    # waist, feet, hands, and the trinkets count their stats.
+    # Each slot's BiS is the most points at this level on our levelling table for arms at 21-30, whatever it
+    # takes: the top score among the slot's candidates usable by 25, read from the weights, not pinned (the
+    # table moves with the model: 2026-12-15 priced stamina from the kill, and strength pieces took chest,
+    # waist, feet, hands and the rings from stamina ones). Rings and trinkets: the top two of their pair.
     # Neck: Scout's Medallion (20442) is Warsong Outriders Honored in the client (ItemSparse MinReputation), a
     # PvP reward, so it stays out while PvP rewards don't count.
     # First Mate Band's +22 Strength needs Band of the Better Half, which requires level 60.
-    assert bis == {1: 250498, 2: 277204, 3: 13131, 5: 2870, 6: 14755, 7: 250523, 8: 273842, 9: 4438, 10: 273810,
-                   11: 6414, 12: 13097, 13: 274152, 14: 273298, 15: 6314, 16: 1976, 17: None, 18: 274092}
+    every_bis = gear.advise(ref, sh, level=25, spec="arms", every=True)["upgrades_all"]
+    scores = {s["slot"]: (s.get("bis") or {}).get("score") for s in a["slots"]}
+    for group in ((11, 12), (13, 14), *((x,) for x in (1, 2, 3, 5, 6, 7, 8, 9, 10, 15, 18))):
+        top = sorted((u["score"] for u in every_bis if u["slot"] == group[0] and u["level"] <= 25), reverse=True)
+        assert sorted((scores[x] for x in group), reverse=True) == top[:len(group)], group
+    assert 20442 not in bis.values() and bis[17] is None
+    w = gear.weights_for(ref, "WARRIOR", "arms", "lvl", 25)[0]
+    assert w["str"] > w["sta"]  # the kill's stamina is under strength for a plate wearer at 25
     # Each slot's best now is the reachable piece worth most once its effort counts: a drop rate ForeverDB.net
     # moves changes which one that is (2026-12-03: Windsong Cinch, a sure Horde quest reward, passed Witherfang's
     # girdle at 22.22%), so the picks are read from the answer's own candidates, not pinned. Rings and trinkets

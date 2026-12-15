@@ -11,7 +11,7 @@
    "source": "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-1-2026",
    "patch": "WoW: Forever Hotfixes - December 1, 2026",
    "says": "Stamina now provides 15 health per point (was 10 health per point) of Stamina above 20 points of Stamina.",
-   "used_by": "judged stamina, scaled by this value over the value its sources were written under; item effects' health to stamina (wowstats.itemeffects)",
+   "used_by": "the health pool stamina adds to (leveleasy.pools); item effects' health to stamina (wowstats.itemeffects)",
    "kb": {
     "rule": "stats.health_per_stamina",
     "key": "health_per_point"
@@ -39,7 +39,7 @@
    "source": "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-1-2026",
    "patch": "WoW: Forever Hotfixes - December 1, 2026",
    "says": "Damage done by all outdoor world enemies increased by 20%. Damage done by enemies in high-level (50+) dungeons increased by 10%. Enemies in lower-level dungeons have not been adjusted.",
-   "used_by": "nothing yet: stamina is judged, not computed from damage taken",
+   "used_by": "the health a same-level open-world creature takes from the character a fight (leveleasy.rest_cycle): stamina's sits and deaths",
    "kb": {
     "rule": "creature.damage",
     "key": "open_world"

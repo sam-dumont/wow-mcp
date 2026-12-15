@@ -1007,3 +1007,21 @@ def test_a_lane_over_budget_drops_its_oldest_rules_first_and_counts_them():
     assert drive.fit_rules(got, 4000) == got or size(drive.fit_rules(got, 4000)) <= 4000
     small = {**brief, "rules_in_force": {"rules": days[:1]}}
     assert drive.fit_rules(small) is small
+
+
+def test_an_item_worn_for_another_spec_gets_one_upgrade_row(demo):
+    """The gear lane: an item worn for another spec yields exactly one row, its best upgrade, the runner-up
+    in that row's line; a weak slot of the spec's own keeps up to two (owner, 2026-12-15)."""
+    with D.clock():
+        env, call = demo()
+        call("analysis_brief", {})
+        run = drive._load_run(env, prep.norm(D.CHAR))
+        lane = drive.lane_brief(run, "gear")
+    fact = next(f for f in lane["facts"] if f["id"] == "gear.weak_slots")
+    cols = fact["columns"]
+    rows = [dict(zip(cols, r, strict=False)) for r in fact["rows"]]
+    off = {r["worn"] for r in rows if r["worn_built_for"] and r["upgrade"]}
+    counts = {w: sum(r["worn"] == w for r in rows) for w in off}
+    assert off and all(n == 1 for n in counts.values()), counts
+    for r in rows:
+        assert r["worn"] not in off or r["line"].count("runner-up") <= 1

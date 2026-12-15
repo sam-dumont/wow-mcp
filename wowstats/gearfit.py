@@ -118,6 +118,39 @@ BUDGET = {"str": 1, "agi": 1, "sta": 1, "int": 1, "spi": 1, "ap": 0.5, "rap": 0.
           "rangedHit": 1,
           "spellPen": 0.8}
 SCHOOLS = ("spArcane", "spFire", "spFrost", "spHoly", "spNature", "spShadow")
+# The stats that say whose item it is (owner, 2026-12-15): a school's spell damage the specs that cast it,
+# healing power healers, spell damage alone damage casters, damage-and-healing power on its own both
+# spellcasting roles, Strength, Agility and attack power the weapon fighters that use them, defense and
+# block tanks. Intellect, Spirit, Stamina, mp5 and the ratings every caster or fighter shares never decide
+# it: once both value Intellect, a share of the total can't tell a Shadow piece from a healer's. Only an
+# item with none of these falls back to the shares.
+PHYSICAL = ("str", "agi", "ap", "rap")
+TANKING = ("defense", "dodge", "parry", "block", "blockValue", "dodgeRating", "parryRating", "blockRating")
+
+
+def role_defining(ps: dict[str, float]) -> list[str]:
+    """The item's budget parts that say whose it is (see above), in BUDGET's order. Damage-and-healing power
+    says it only on its own: beside healing beyond it (a healer's piece carries about a third as damage), spell
+    damage beyond it or a school's, those say it."""
+    out = [k for k in BUDGET if k in ps and (k in SCHOOLS or k in PHYSICAL or k in TANKING
+                                              or k in ("healonly", "dmgonly"))]
+    spell = any(k in SCHOOLS or k in ("healonly", "dmgonly") for k in out)
+    return out + ["dmgheal"] if "dmgheal" in ps and not spell else out
+
+
+def defined_by(part: str, role: str | None, cr: dict[str, float]) -> bool:
+    """Whether a spec (its role, its credits) is one a role-defining part is built for."""
+    if part in SCHOOLS:
+        return role == "caster" and cr.get(part, 0) >= NEAR
+    if part == "healonly":
+        return role == "healer"
+    if part == "dmgonly":
+        return role == "caster"
+    if part == "dmgheal":
+        return role in ("caster", "healer")
+    if part in PHYSICAL:
+        return role in ("melee", "ranged", "tank") and cr.get(part, 0) >= LITTLE
+    return role == "tank"
 # A stat "does little" for a spec when its weight per budget point is under
 # this share of the spec's best primary stat weight.
 LITTLE = 0.1
@@ -331,6 +364,7 @@ def _built_for(ref, fields, quest_supply, stats, level, armour, mode):
     if not ps or set(ps) <= {"sta"}:
         return []
     armor = armor_of(info)
+    defining = role_defining(ps)
     rows = []
     for cls, key in all_specs(ref):
         usable, _, min_level = gm.usability(ref, info, cls, level)
@@ -339,9 +373,20 @@ def _built_for(ref, fields, quest_supply, stats, level, armour, mode):
         w = spec_weights(ref, cls, key, mode, level)
         if not w:
             continue
-        share = _share(_credits(ref, cls, key, mode, level, w), ps)
+        cr = _credits(ref, cls, key, mode, level, w)
+        share = _share(cr, ps)
         best = armor is None or best_armor((ref.gear.get("PROFICIENCY") or {}).get(cls), level) == armor
-        rows.append({"cls": cls, "key": key, "role": role_of(cls, key), "share": round(share, 3), "best": best})
+        role = role_of(cls, key)
+        rows.append({"cls": cls, "key": key, "role": role, "share": round(share, 3), "best": best,
+                     "defined": any(defined_by(k, role, cr) for k in defining)})
+    pool = ([r for r in rows if r["best"]] or rows) if armour else rows
+    if defining:
+        # Built for the specs its role-defining stats are for, whatever share of the total they get.
+        out = [r for r in pool if r["defined"]] or [r for r in rows if r["defined"]]
+        out = [{k: v for k, v in r.items() if k != "defined"} for r in out]
+        out.sort(key=lambda r: (-r["share"], r["cls"], r["key"]))
+        return [] if out and {r["role"] for r in out} >= set(ROLE_WORDS) else out
+    rows = [{k: v for k, v in r.items() if k != "defined"} for r in rows]
     pool = ([r for r in rows if r["best"]] or rows) if armour else rows
     # A healer item: its healing line at least twice its damage (Forever's
     # healing gear carries about a third as damage, KB gear-fit:

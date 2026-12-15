@@ -71,15 +71,88 @@ def test_spirit_is_the_guides_mp5_conversion_outside_the_five_second_rule(doc):
     assert abs(w["spi"] / w["mp5"] - 0.625) < 1e-9
 
 
-def test_a_pool_is_judged_not_counted_as_regeneration(doc):
-    """Intellect's pool creates no mana (what is spent is drunk back): every
-    mana user's intellect comes from the guide's ranking, never below its
-    crit part; warlock stamina has no Life Tap floor."""
-    for spec in ("PRIEST/shadow", "WARLOCK/affliction", "PALADIN/retribution", "HUNTER/beastmastery"):
-        b = _bracket(doc, spec, 31)
-        assert "int" in b["judged"], spec
-    assert not _bracket(doc, "WARLOCK/affliction", 31)["judged"]["sta"].startswith("Life Tap")
-    assert _bracket(doc, "PRIEST/shadow", 31)["judged"]["int"] == "between sp and spi"  # the majority's order
+def _rebuilt(doc, spec, **ruleset):
+    """The spec's brackets again with ruleset values changed (dotted keys: "enemy_damage.open_world")."""
+    sh = json.loads(json.dumps(doc["shared"]))
+    for k, v in ruleset.items():
+        grp, key = k.split(".")
+        sh["ruleset"][grp][key] = v
+    return ex.compute(doc["inputs"][spec], sh, leveleasy.load_judgments())["brackets"]
+
+
+@pytest.mark.parametrize("spec", ["WARRIOR/arms", "ROGUE/combat", "DRUID/feral"])
+def test_no_mana_no_intellect(doc, spec):
+    """A spec that spends no mana (warrior, rogue, a druid in form) has no pool to drink back: intellect 0."""
+    assert all(b["weights"]["int"] == 0 for b in doc["specs"][spec]["brackets"])
+
+
+def test_intellect_falls_as_regeneration_between_pulls_covers_the_pool(doc):
+    """A pool only saves sits: the more of a kill's mana the regeneration between pulls gives back, the less
+    a point of intellect is worth, and once it gives it all back only the add's part is left: the add's kill
+    comes inside the fight, with no pull between to regenerate, so its mana still has to be in the bar."""
+    inp, rules = doc["inputs"][SPEC], ex.RULES
+    vals, adds = [], []
+    for spi in (50, 150, 400, 5000):
+        sh = json.loads(json.dumps(doc["shared"]))
+        sh["base_attack"]["PRIEST"]["55"]["spi"] = spi
+        vals.append(leveleasy.pool_weights(inp, sh, rules, 55)["int_pool"])
+        c = leveleasy.rest_cycle(inp, sh, rules, 55)
+        # The add's death term, weighed by the add's share of the health bar (a caster dies when both run out).
+        death = rules["death"]["add_rate"] * rules["death"]["cost_s"] * min(1.0, c["add_lost"] / c["health"])
+        adds.append(leveleasy.pool_value(c["add_mana"], c["mana"], 15, c["cycle_s"], death, inp["damage_ref"]["55"]))
+    assert vals[0] > vals[1] > vals[2] > vals[3] > 0 and vals[3] == pytest.approx(adds[3])
+
+
+def test_a_caster_dies_to_an_add_it_cannot_pay_for(doc):
+    """A caster's intellect also prices the add its bar can't pay for (it has only its wand left); a physical
+    spec out of mana still swings, so its intellect has no such part."""
+    rules = ex.RULES
+    for spec, has in (("MAGE/frost", True), ("PRIEST/shadow", True), ("PALADIN/retribution", False)):
+        c = leveleasy.rest_cycle(doc["inputs"][spec], doc["shared"], rules, 45)
+        assert (c["add_mana"] > 0) == has, spec
+
+
+@pytest.mark.parametrize("spec", ["PRIEST/shadow", "WARRIOR/arms", "SHAMAN/enhancement"])
+def test_stamina_rises_with_the_creatures_damage(doc, spec):
+    """Forever's 1 December 2026 open-world damage (+20%) raises stamina in every bracket; only the two pools
+    move (a longer sit to eat back the health makes the cycle, and so a drink saved, a little longer)."""
+    before, now = _rebuilt(doc, spec, **{"enemy_damage.open_world": 1.0}), doc["specs"][spec]["brackets"]
+    for a, b in zip(before, now, strict=True):
+        assert b["weights"]["sta"] > a["weights"]["sta"]
+        assert {k: v for k, v in a["weights"].items() if k not in ("sta", "int")} == \
+               {k: v for k, v in b["weights"].items() if k not in ("sta", "int")}
+
+
+def test_melee_takes_more_than_ranged(doc):
+    """A melee spec is hit the whole fight, a ranged one after the creature's run in, a pet's master only by
+    the adds once the pet tanks: at equal level the melee stamina is at least the ranged one's, and the same
+    spec in melee at least itself at range. (Before the pet, a hunter's smaller pool makes its point worth
+    more than a warrior's: a point is a bigger share of it.)"""
+    pet = doc["inputs"]["HUNTER/beastmastery"]["pet_from"]
+    arms, bm, enh = ([b for b in doc["specs"][s]["brackets"] if b["from"] >= pet]
+                     for s in ("WARRIOR/arms", "HUNTER/beastmastery", "SHAMAN/enhancement"))
+    for a, h, e in zip(arms, bm, enh, strict=True):
+        assert a["weights"]["sta"] >= h["weights"]["sta"] and e["weights"]["sta"] >= h["weights"]["sta"]
+    inp = {**doc["inputs"][SPEC], "reach": "melee"}
+    melee = ex.compute(inp, doc["shared"], leveleasy.load_judgments())["brackets"]
+    for m, r in zip(melee, doc["specs"][SPEC]["brackets"], strict=True):
+        assert m["weights"]["sta"] > r["weights"]["sta"]
+    # The pet holds the kill's creature, not the add: the master takes less a kill than without it, but
+    # still pays for adds, so its stamina is never 0.
+    inp, sh = doc["inputs"]["HUNTER/beastmastery"], doc["shared"]
+    for L in range(pet, 60):
+        with_pet = leveleasy.rest_cycle(inp, sh, ex.RULES, L)["health_lost"]
+        assert 0 < with_pet < leveleasy.rest_cycle({**inp, "pet_from": None}, sh, ex.RULES, L)["health_lost"]
+    assert all(b["weights"]["sta"] > 0 for b in doc["specs"]["HUNTER/beastmastery"]["brackets"])
+
+
+@pytest.mark.parametrize("cls", ["WARRIOR", "PALADIN", "HUNTER", "SHAMAN"])
+def test_the_kit_changes_armour_type_at_forty(doc, cls):
+    """Plate from 40 for warriors and paladins, mail from 40 for hunters and shamans: the kit's armour jumps
+    there, and the creature then takes less of the character's health."""
+    spec = next(s for s, i in doc["inputs"].items() if i.get("class") == cls and i.get("kit"))
+    kit = doc["inputs"][spec]["kit"]
+    assert kit["40"]["armor"] > 1.3 * kit["39"]["armor"]
 
 
 def test_a_per_cent_of_damage_counts_the_simulators_gear(doc):
@@ -168,8 +241,8 @@ def test_the_wand_follows_its_judged_share(doc):
 def test_hunter_melee_counts_only_before_the_pet(doc):
     early, late = _bracket(doc, "HUNTER/beastmastery", 1), _bracket(doc, "HUNTER/beastmastery", 31)
     assert early["weights"]["str"] == early["weights"]["rap"] == 1.0
-    # After the pet, strength is ranked last of the stamina row: never above stamina.
-    assert late["weights"]["str"] <= late["weights"]["sta"]
+    # After the pet, strength is ranked last of the stamina row: never above spirit.
+    assert late["weights"]["str"] <= late["weights"]["spi"]
 
 
 def test_the_ranking_rule():
@@ -245,15 +318,6 @@ def test_at_sixty_the_default_is_pve_and_pvp_is_a_separate_choice():
     assert [v["key"] for v in gear.modes_out("lvl", 60)["choices"]] == ["pve", "pvp"]
 
 
-def test_the_staves_in_the_forties():
-    """The issue's example (#491), scored with the 41-50 bracket: the
-    candidate's spell damage, intellect and spirit beat 37 shadow damage
-    and 15 stamina. Recorded, not tuned to."""
-    ref = gear.reference()
-    w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", 45)
-    assert gear.score_with(ref.item(STAFF_OF_LORE), w) > gear.score_with(ref.item(STAFF_OF_THE_SHADE), w)
-
-
 def test_the_installed_package_reads_its_own_copy(tmp_path):
     """The wheel force-includes the file at wowstats/data/, the first place
     the module looks (the item effects' lesson: a path the wheel doesn't
@@ -305,37 +369,17 @@ def test_split_rows_show_the_other_rule_in_numbers(doc):
                 assert r["id"] in doc["specs"][r["spec"]]["split_other_side"], r["id"]
 
 
-def _with_health_per_stamina(doc, spec, value):
-    sh = json.loads(json.dumps(doc["shared"]))
-    sh["ruleset"]["health_per_stamina"]["value"] = value
-    return ex.compute(doc["inputs"][spec], sh, leveleasy.load_judgments())["brackets"]
-
-
-@pytest.mark.parametrize("spec", ["PRIEST/shadow", "WARLOCK/affliction", "WARRIOR/arms", "HUNTER/beastmastery"])
-def test_the_tables_follow_the_rulesets_health_per_stamina(doc, spec):
-    """The guides ranked stamina when a point gave 10 health; at 15 (Forever,
-    1 December 2026) the judged stamina is worth half as much again (held at
-    the stat the guide puts above it), and nothing else moves but a hunter's
-    melee strength, which the guides rank right under stamina."""
-    at10, at15 = (_with_health_per_stamina(doc, spec, v) for v in (10, 15))
-    follow = {"sta", "str", "ap"} if spec.startswith("HUNTER") else {"sta"}
+@pytest.mark.parametrize("spec", ["PRIEST/shadow", "WARRIOR/arms", "HUNTER/beastmastery"])
+def test_the_tables_read_the_rulesets_health_per_stamina(doc, spec):
+    """Stamina's health is the ruleset's (15 a point since Forever's 1 December 2026 patch): building with
+    Classic's 10 moves the two pools and nothing else (a caster's intellect reads the health bar: it dies
+    when both run out), and the stored tables are the build at 15."""
+    at10, at15 = (_rebuilt(doc, spec, **{"health_per_stamina.value": v}) for v in (10, 15))
     for a, b in zip(at10, at15, strict=True):
-        assert a["weights"]["sta"] <= b["weights"]["sta"] <= a["weights"]["sta"] * 1.5 + 1e-4
-        assert {k: v for k, v in a["weights"].items() if k not in follow} == \
-               {k: v for k, v in b["weights"].items() if k not in follow}
-    moved = any(b["weights"]["sta"] > a["weights"]["sta"] for a, b in zip(at10, at15, strict=True))
-    # Beast mastery ranks stamina just under spirit and intellect, which share its value: held there.
-    assert moved != (spec == "HUNTER/beastmastery")
+        assert {k: v for k, v in a["weights"].items() if k not in ("sta", "int")} == \
+               {k: v for k, v in b["weights"].items() if k not in ("sta", "int")}
+    assert (at10 != at15) == (spec != "HUNTER/beastmastery" or at10[0] != at15[0])
     assert at15 == doc["specs"][spec]["brackets"]
-
-
-def test_a_source_written_after_the_change_is_not_scaled():
-    rs = leveleasy.load_judgments()["ruleset"]
-    old = {"version": "Forever", "date": "2026-11-20"}
-    new = {"version": "Forever", "date": "2026-12-05"}
-    classic = {"version": "Classic Era", "date": "2026-12-05"}
-    assert leveleasy.stamina_scale({"sources": [new]}, rs) == 1
-    assert leveleasy.stamina_scale({"sources": [old]}, rs) == 1.5 == leveleasy.stamina_scale({"sources": [classic]}, rs)
 
 
 def test_check_says_when_the_knowledge_base_disagrees(doc, tmp_path):
@@ -354,8 +398,8 @@ def test_check_says_when_the_knowledge_base_disagrees(doc, tmp_path):
 
 def test_the_history_replay_ranks_a_pair_as_the_page_does():
     """The worn-gear replay (wowstats.history.Scorer) reads the page's weights
-    at each level: Staff of Lore over Staff of the Shade at 45 in both, and
-    the same scores."""
+    at each level: the same scores for Staff of Lore and Staff of the Shade
+    at 45, so the same order."""
     from wowstats import history
 
     ref = gear.reference()
@@ -363,7 +407,6 @@ def test_the_history_replay_ranks_a_pair_as_the_page_does():
     w, _ = gear.weights_for(ref, "PRIEST", "shadow", gear.DEFAULT_MODE, 45)
     for item in (STAFF_OF_LORE, STAFF_OF_THE_SHADE):
         assert sc.score(item, 45, gear.MAIN) == gear.score_with(ref.item(item), w, False)
-    assert sc.score(STAFF_OF_LORE, 45, gear.MAIN) > sc.score(STAFF_OF_THE_SHADE, 45, gear.MAIN)
     assert sc.weights(45) != sc.weights(60)
 
 

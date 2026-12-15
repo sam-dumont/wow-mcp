@@ -402,9 +402,12 @@ def test_plan_and_dungeon_drops_use_gears_values(priest, derived):
     from wowstats.plan import dungeonview
 
     gear = derived("gear-priest.json.gz")
-    # Two dungeon drops in Gear's top list (Death Speaker Scepter until the
-    # game's spell power on caster weapons put Swinetusk Shank's +40 above it).
-    pair = {"Swinetusk Shank", "Raptor's Gaze"}
+    # Two dungeon drops in Gear's top list, read from both lists (which ones moves with the levelling
+    # weights: Swinetusk Shank and Raptor's Gaze, weapon setups with an unowned mate, until 2026-12-15).
+    views = dungeonview.build(priest)["dungeons"]
+    in_dungeons = {d["name"] for b in views for d in b["drops"]}
+    planned = {u["name"] for u in priest["upgrades"]}
+    pair = set([u["name"] for u in gear["upgrades"] if u["name"] in planned and u["name"] in in_dungeons][:2])
     # Same candidates from Gear through facts.extract and the regular estimate.
     rows = [u for u in priest["upgrades"] if u["name"] in pair]
     originals = {u["name"]: u for u in gear["upgrades"] if u["name"] in pair}
@@ -413,14 +416,13 @@ def test_plan_and_dungeon_drops_use_gears_values(priest, derived):
         assert (u["gain"], u["value"], u["fit"]) == tuple(originals[u["name"]][k] for k in ("gain", "value", "fit"))
     e = E.estimate({**priest, "upgrades": rows}, 2)
     assert e["gear_mode"] == gear["mode"] and e["gear_spec"] == gear["spec"]["label"]
-    # Both gains are weapon setups with an unowned mate. They stay dungeon targets,
-    # and are absent from immediate gear until the character can make the swap.
-    assert all(E.partner_to_get(u) for u in rows)
-    assert e["gear_now"] == []
-    drops = [d for b in dungeonview.build(priest)["dungeons"] for d in b["drops"] if d["name"] in pair]
+    # A weapon setup with an unowned mate stays a dungeon target, absent from immediate gear until the
+    # character can make the swap.
+    later = {u["name"] for u in rows if E.partner_to_get(u)}
+    assert not later & {g.get("name") for g in e["gear_now"]}
+    drops = [d for b in views for d in b["drops"] if d["name"] in pair]
     assert {d["name"] for d in drops} == pair
     assert all(d["value"] == originals[d["name"]]["value"] for d in drops)
-
 
 def test_group_schedules_only_whole_trips(priest):
     inp = {**priest, "sessions": [], "rested_xp": 0}

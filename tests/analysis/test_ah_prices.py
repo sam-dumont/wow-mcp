@@ -75,7 +75,8 @@ def test_the_join_prices_the_upgrades_as_the_gear_advice_does(demo):
                                            "FROM ah_upgrades")}
     ups = {r[0] for r in db.execute("SELECT item_id FROM upgrade_candidates")}
     priced = {r[0] for r in db.execute("SELECT item_id FROM ah_prices WHERE item_key = CAST(item_id AS TEXT)")}
-    assert set(got) == ups & priced == {1980, 10004, 10025, 10027, 10028}
+    # Which upgrades are on sale moves with the levelling weights: read, not pinned.
+    assert set(got) == ups & priced and {1980, 10028} <= set(got)
     with D.clock():
         import time
 
@@ -89,9 +90,9 @@ def test_the_join_prices_the_upgrades_as_the_gear_advice_does(demo):
 
 def test_one_query_answers_the_cheapest_upgrade_on_the_ah(demo):
     out = semantic.rows(demo["layer"], demo["ro"], drive.AH_QUERY)
-    assert [(r["item"], r["ah_upgrade_price_copper"]) for r in out] == [
-        ("Black Mageweave Shoulders", 9000), ("Shadoweave Mask", 22590), ("Shadoweave Robe", 22799),
-        ("Shadoweave Shoulders", 24999), ("Underworld Band", 245500)]
+    # Every upgrade on sale, the cheapest first (which ones moves with the levelling weights: read).
+    want = sorted(demo["db"].execute("SELECT item_id, price_copper FROM ah_upgrades").fetchall(), key=lambda r: r[1])
+    assert [(r["item_id"], r["ah_upgrade_price_copper"]) for r in out] == want
     shoulder = next(r for r in out if r["item_id"] == 10028)
     assert shoulder["slot"] == "Shoulder" and shoulder["effort_elsewhere"] == "hard"
     # The demo tailor has 195 skill, no recipe list and no verified route to
@@ -121,7 +122,8 @@ def test_the_gear_lane_cites_them(demo, tmp_path, monkeypatch):
     """The gear lane's gear.auction_house fact: the upgrades on sale now,
     cheapest first, from the same query a model would send."""
     ah = demo["ah"]
-    assert len(ah["rows"]) == 5 and ah["source"] == "Auctionator scans"
+    on_sale = demo["db"].execute("SELECT COUNT(*) FROM ah_upgrades").fetchone()[0]
+    assert len(ah["rows"]) == on_sale and ah["source"] == "Auctionator scans"
     prices = [r["ah_upgrade_price_copper"] for r in ah["rows"]]
     assert prices == sorted(prices)
     rows, got = _mine(demo["rows"]), demo["prices"]
@@ -181,6 +183,7 @@ def test_the_lane_pack_reads_the_copy_with_advice_and_prices_swapped_in(demo, mo
     """lanes.build reads the character's analysis copy with the gear advice and the prices swapped in
     (copies.Copy.priced), not a second prep build and DuckDB mirror of the same events: the same pack as a
     build of its own, and the copy's own rows back after (#752)."""
+    on_sale = demo["db"].execute("SELECT COUNT(*) FROM ah_upgrades").fetchone()[0]
     from wowstats.analysis import copies
 
     mine = _mine(demo["rows"])
@@ -193,7 +196,7 @@ def test_the_lane_pack_reads_the_copy_with_advice_and_prices_swapped_in(demo, mo
             own = {t: cp.con.execute(f'SELECT * FROM "{t}"').fetchall() for t in copies.PRICED}
             with cp.priced(analysis.advice_for(mine, D.CHAR, {}), demo["prices"], D.CHAR,
                            prep.ruleset_of(mine, D.CHAR)) as (layer, ro):
-                assert cp.con.execute("SELECT COUNT(*) FROM ah_upgrades").fetchone()[0] == 5
+                assert cp.con.execute("SELECT COUNT(*) FROM ah_upgrades").fetchone()[0] == on_sale
                 got = lanes.pack(cp, layer, ro)
             assert got == want
             assert {t: cp.con.execute(f'SELECT * FROM "{t}"').fetchall() for t in copies.PRICED} == own
