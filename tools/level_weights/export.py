@@ -10,7 +10,11 @@ offline and fails when one doesn't follow:
 - Forever's client tables (wago.tools CSV exports at CLIENT_BUILD): each
   mana user's spender by rank (SpellEffect base points, points per level,
   coefficient; SpellLevels; SpellMisc / SpellCastTimes; SpellPower mana or
-  per cent of base mana), Spirit Tap's aura (15271), Life Tap's conversion.
+  per cent of base mana), Spirit Tap's aura (15271), Life Tap's conversion,
+  and the hit a talent gives by rank (SpellEffect, TraitDefinition,
+  TraitDefinitionEffectPoints, CurvePoint, SpellClassOptions).
+- The class's consensus levelling talent path (the knowledge base's
+  research/classes.json `paths`): the levels its hit talents are taken at.
 - The client's crit per agility and per intellect by level and base mana by
   class, as wowsims/sod ships them (MIT, SOD_COMMIT): their shape by level;
   the 60 anchor is WoWSims Forever's own (FOREVER_60).
@@ -19,8 +23,10 @@ offline and fails when one doesn't follow:
     uv run python tools/level_weights/export.py --wago DIR --sod DIR
     uv run python tools/level_weights/export.py --check     # offline, a second
 
-`--wago DIR` holds SpellEffect, SpellLevels, SpellMisc, SpellCastTimes and
-SpellPower as `<Table>.csv`; `--sod DIR` chancetomeleecrit.txt,
+`--wago DIR` holds SpellEffect, SpellLevels, SpellMisc, SpellCastTimes,
+SpellDuration, SpellPower, ItemSparse, ItemEffect, ItemXItemEffect,
+TraitDefinition, TraitDefinitionEffectPoints, CurvePoint and SpellClassOptions
+as `<Table>.csv`; `--sod DIR` chancetomeleecrit.txt,
 chancetospellcrit.txt and octbasempbyclass.txt at SOD_COMMIT.
 """
 
@@ -52,6 +58,8 @@ RULES = {
     "gcd_s": 1.5,
     "miss_same_level_pct": 4.0,
     "miss_floor_pct": 1.0,
+    "melee_miss_same_level_pct": 5.0,
+    "melee_miss_floor_pct": 0.0,
     "low_level_penalty": {"below": 20, "per_level": 0.0375},
     "kill_s": le.KILL_S,
     "outside_5sr": le.OUTSIDE_5SR,
@@ -61,6 +69,8 @@ SOURCES = {
     "gcd_s": "client: SpellCooldowns.StartRecoveryTime 1500 on the spenders",
     "miss_same_level_pct": "Classic rule: 4% spell miss (5% melee) against a same-level target, 1% floor "
                            "(warcraft.wiki.gg 'Hit'; cMaNGOS Unit::MagicSpellHitResult)",
+    "melee_miss_same_level_pct": "Classic rule: 5% melee and ranged miss against a same-level target (a "
+                                 "two-hander's swings and every special attack), no floor (warcraft.wiki.gg 'Hit')",
     "low_level_penalty": "Classic rule: a rank below level 20 loses 3.75% of its coefficient a level under 20 "
                          "(cMaNGOS Unit::CalculateLevelPenalty; wowpedia 'Spell power coefficient')",
     "kill_s": "a kill's whole time in the route model: Polestar's KILL_SECONDS "
@@ -106,6 +116,16 @@ HEALS = {"PRIEST": (["Lesser Heal", "Heal", "Greater Heal"], [2050]),
          "PALADIN": (["Holy Light"], [635]), "SHAMAN": (["Healing Wave"], [331]),
          "DRUID": (["Healing Touch"], [5185])}
 HEALERS = {"PRIEST/discipline", "PRIEST/holy", "PALADIN/holy", "SHAMAN/restoration", "DRUID/restoration"}
+
+# Talents that add hit, read from the client: SpellEffect aura 54 (melee and ranged hit), 55 (spell hit), or a
+# spell modifier on hit chance (aura 107/108, misc 16) for the spells its class mask names, counted when it names
+# the spec's spender (Shadow Focus: Mind Blast, not Smite). Its value by rank is the talent's curve
+# (TraitDefinitionEffectPoints -> CurvePoint), taken at the levels of the class's consensus levelling path.
+HIT_AURAS = {"54": "melee", "55": "spell"}
+SPELL_MOD_AURAS = {"107", "108"}
+SPELLMOD_HIT = "16"
+CASTER = "1"  # ImplicitTarget 1: the caster
+HIT_PATHS = "research/classes.json"
 
 FALLBACK = "stats outside this model add zero"
 
@@ -169,7 +189,89 @@ def client_inputs(wago: Path) -> dict:
     spirit_tap = {"chance_pct": 100.0, "ranks": st_talent["max"], "spirit_pct": _n(tap["0"]["EffectBasePointsF"]),
                   "casting_pct": _n(tap["1"]["EffectBasePointsF"]),
                   "duration_s": dur[misc[str(SPIRIT_TAP["aura_spell"])]["DurationIndex"]] / 1000}
-    return {"spenders": spenders, "heals": heals, "spirit_tap": spirit_tap, "drinks": drinks(wago, eff, misc, dur)}
+    return {"spenders": spenders, "heals": heals, "spirit_tap": spirit_tap, "drinks": drinks(wago, eff, misc, dur),
+            "hit_talents": hit_talents(wago, eff, ref)}
+
+
+def hit_talents(wago: Path, eff: dict, ref: dict) -> dict:
+    """Every class talent that adds hit: {class: {talent: {"spell", "parts": [{"kind", "by_rank", "mask"}]}}},
+    `by_rank` the value at ranks 1..max from the talent's curve, `mask` the class mask a spell modifier names."""
+    trait = {r["SpellID"]: r["ID"] for r in _csv(wago, "TraitDefinition")}
+    points = {(r["TraitDefinitionID"], r["EffectIndex"]): r["CurveID"] for r in _csv(wago, "TraitDefinitionEffectPoints")}
+    curves: dict[str, list] = {}
+    for r in _csv(wago, "CurvePoint"):
+        curves.setdefault(r["CurveID"], []).append((int(r["OrderIndex"]), _n(r["Pos_0"]), _n(r["Pos_1"])))
+    out: dict = {}
+    for cls, c in ref.items():
+        for name, t in c.get("talents", {}).items():
+            sid = str(t["spell"])
+            parts = []
+            for e in sorted(eff.get(sid, []), key=lambda e: int(e["EffectIndex"])):
+                aura = e["EffectAura"]
+                if e["Effect"] != "6" or e["ImplicitTarget_0"] != CASTER or _n(e["EffectBasePointsF"]) <= 0 or not (
+                        aura in HIT_AURAS or (aura in SPELL_MOD_AURAS and e["EffectMiscValue_0"] == SPELLMOD_HIT)):
+                    continue  # the caster's own hit (Insect Swarm's is a debuff on the target)
+                curve = points.get((trait.get(sid, ""), e["EffectIndex"]))
+                if not curve:
+                    raise SystemExit(f"{cls} {name}: a hit effect without a rank curve: read the tables again")
+                by_rank = [v for _, _, v in sorted(curves[curve])]
+                if len(by_rank) != t["max"]:
+                    raise SystemExit(f"{cls} {name}: {len(by_rank)} curve points for {t['max']} ranks")
+                mask = ([int(e[f"EffectSpellClassMask_{i}"] or 0) for i in range(4)]
+                        if aura in SPELL_MOD_AURAS else None)
+                parts.append({"kind": HIT_AURAS.get(aura, "spell"), "by_rank": by_rank, "mask": mask})
+            if parts:
+                out.setdefault(cls, {})[name] = {"spell": t["spell"], "parts": parts}
+    masks = {r["SpellID"]: [int(r[f"SpellClassMask_{i}"] or 0) for i in range(4)]
+             for r in _csv(wago, "SpellClassOptions")}
+    return {"talents": out, "spell_masks": masks}
+
+
+def _path_for(spec: str) -> dict | None:
+    """The class's consensus levelling path when it is this spec's (the KB has one path a class)."""
+    from wowstats.kb import api
+
+    cls, tail = spec.split("/")
+    path = ((api.document(HIT_PATHS) or {}).get("paths") or {}).get(cls)
+    if not path or not path.get("spec", "").lower().replace(" ", "").startswith(tail.split("_")[0]):
+        return None
+    return path
+
+
+def talent_hit(inp: dict, client: dict) -> dict | None:
+    """The hit of the spec's kind (spell for a caster, else melee) its levelling build's talents give at each
+    level: the ranks the consensus path has taken by L through each talent's curve; a spell modifier counts
+    when its mask names the spender at L. None without a path or a hit talent on it."""
+    path = _path_for(inp["build"])
+    known = client["hit_talents"]["talents"].get(inp["class"], {})
+    if not path or not any(p["talent"] in known for p in path["picks"]):
+        return None
+    kind = "spell" if inp["kind"] == "caster" else "melee"
+    masks = client["hit_talents"]["spell_masks"]
+    by_level, used = {}, {}
+    for L in LEVELS:
+        pct = 0.0
+        for name, t in known.items():
+            ranks = sum(1 for p in path["picks"] if p["talent"] == name and p["level"] <= L)
+            if not ranks:
+                continue
+            for part in t["parts"]:
+                if part["kind"] != kind:
+                    continue
+                if part["mask"] is not None:
+                    r = le._rank(inp["spender"] or [], L)
+                    sm = masks.get(str(r["spell"])) if r else None
+                    if not sm or not any(a & b for a, b in zip(part["mask"], sm, strict=True)):
+                        continue
+                pct += part["by_rank"][min(ranks, len(part["by_rank"])) - 1]
+                used[name] = part["by_rank"]
+        by_level[str(L)] = round(pct, 4)
+    if not used:
+        return None
+    return {"kind": kind, "by_level": by_level,
+            "talents": {n: {"by_rank": v, "taken_at": [p["level"] for p in path["picks"] if p["talent"] == n]}
+                        for n, v in used.items()},
+            "path": f"{HIT_PATHS} paths/{inp['class']} ({path.get('method')}, {path.get('spec')})"}
 
 
 def drinks(wago: Path, eff: dict, misc: dict, dur: dict) -> list:
@@ -229,6 +331,8 @@ def spec_inputs(spec: str, client: dict, sim: dict, shared: dict) -> dict:
            "ep_nohit": nohit if capped else None,
            "spender": _by(build, client["spenders"]) if kind != "none" else None}
     inp["damage_scale"] = damage_scale(inp, s, client, shared)
+    if th := talent_hit(inp, client):
+        inp["talent_hit"] = th
     if build == SPIRIT_TAP["spec"]:
         inp["spirit_tap"] = client["spirit_tap"]
     if cls in WAND:

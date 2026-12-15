@@ -106,6 +106,53 @@ def test_capped_hit_comes_from_the_run_without_hit_gear(doc):
     assert doc["inputs"]["WARRIOR/arms"]["ep_nohit"] is None
 
 
+def _hit(inp, sh, L, **over):
+    return leveleasy.weights_at({**inp, **over}, sh, ex.RULES, L)["hit"]
+
+
+def test_hit_against_a_same_level_creature_is_worth_less_than_against_the_simulators_boss(doc):
+    """The simulator's boss is three levels up, where every point of hit lands; a same-level creature leaves
+    room for 3% of spell hit (5% melee), so no level's hit is above the boss's value at that level's damage."""
+    sh = doc["shared"]
+    for spec, inp in doc["inputs"].items():
+        if inp["kind"] == "healer":
+            continue
+        for L in (15, 35, 55):
+            boss = (inp.get("ep_nohit") or inp["ep"]).get("hitRating", 0) * 10 * leveleasy.damage_scale(inp, L)
+            assert 0 <= _hit(inp, sh, L) <= boss + 1e-12, (spec, L)
+    shadow = doc["inputs"][SPEC]
+    boss55 = shadow["ep"]["hitRating"] * 10 * leveleasy.damage_scale(shadow, 55)
+    assert _hit(shadow, sh, 55) < boss55
+
+
+def test_talent_hit_fills_the_room_before_gear_hit(doc):
+    """More hit from talents never raises gear hit's value; talent hit at or past the room zeroes it, and
+    a spell's room (miss over its floor) is smaller than melee's."""
+    sh, inp = doc["shared"], doc["inputs"][SPEC]
+    room = ex.RULES["miss_same_level_pct"] - ex.RULES["miss_floor_pct"]
+    assert room < ex.RULES["melee_miss_same_level_pct"] - ex.RULES["melee_miss_floor_pct"]
+    vals = [_hit(inp, sh, 55, talent_hit={"kind": "spell", "by_level": {"55": t}}) for t in (0, 1, room - 0.5, room, 5)]
+    assert vals == sorted(vals, reverse=True) and vals[0] > 0 and vals[-2] == vals[-1] == 0
+
+
+def test_the_levelling_builds_talent_hit_grows_with_level(doc):
+    """Where a class's levelling path takes a hit talent, its hit by level never falls, and the spec's hit
+    weight is lower once the talent is in than before it."""
+    found = 0
+    for spec, inp in doc["inputs"].items():
+        th = inp.get("talent_hit")
+        if not th:
+            continue
+        found += 1
+        by = [th["by_level"][str(L)] for L in range(1, 61)]
+        assert by == sorted(by) and by[-1] > 0, spec
+        first = next(L for L in range(1, 61) if by[L - 1] > 0)
+        assert _hit(inp, doc["shared"], first) <= _hit({**inp, "talent_hit": None}, doc["shared"], first), spec
+    assert found and doc["inputs"][SPEC].get("talent_hit"), "shadow's path takes Shadow Focus"
+    late = _bracket(doc, SPEC, 51)["weights"]
+    assert late["hitRating"] * 10 < late["critRating"] * 14  # capped hit below crit, per 1%
+
+
 def test_tanks_level_in_their_damage_build(doc):
     assert doc["specs"]["WARRIOR/protection"]["brackets"] == doc["specs"]["WARRIOR/arms"]["brackets"]
     assert doc["specs"]["PALADIN/protection"]["brackets"] == doc["specs"]["PALADIN/retribution"]["brackets"]
