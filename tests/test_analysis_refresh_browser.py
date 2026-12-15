@@ -54,6 +54,12 @@ def site(tmp_path_factory):
            "ANALYSIS_STALE_PLAYED_HOURS": "15", "WOW_ITEMS": "off", "MODEL3D_CACHE_DIR": str(tmp / "c"),
            "MCP_AUTH": "none"}
     app = ui.App(env)
+    # The plan the page asks first, made before the first case: the server
+    # serves it from its set (wowstats.prebuilt, kind "plan"), built before a
+    # player gets the page. Made by the first request instead, it compiled
+    # the semantic layer in that request (26 s on a laptop, 30 to 36 s on a
+    # CI runner) and the first case's 30 s wait for the Session tab timed out.
+    app.page().plan(D.CHAR)
     app.port = 0
     srv = ui.serve(app)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
