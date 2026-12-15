@@ -157,3 +157,23 @@ def test_two_spans_of_one_value_in_a_session_are_two_rows_told_apart():
     n, distinct = db.execute("SELECT (SELECT COUNT(*) FROM state_by_session), (SELECT COUNT(*) FROM "
                              "(SELECT DISTINCT * FROM state_by_session))").fetchone()
     assert n == distinct
+
+
+def test_the_level_and_session_lookups_read_what_one_read_per_time_reads():
+    """prep._at_lookups (the level and login span of each fight, searched
+    in one read of each table) against _level_then and _session_at's own
+    read per time: equal at every record's time, just before and after it,
+    on ties, before the first record and past a session's end."""
+    db = prep.build([
+        rec(0, "session", level=20),
+        rec(5, "kill", npc_id=1, level=20),
+        rec(5, "kill", npc_id=2, level=21),  # a tie: the last one wins, as the index walks them
+        rec(60, "level", level=22),
+        rec(4000, "session", level=22),  # a new login after a silence
+        rec(4100, "kill", npc_id=3),
+    ], CHAR)
+    level_then, session_at = prep._at_lookups(db)
+    times = sorted({T0 + s + d for s in (-50, 0, 5, 60, 2000, 4000, 4100, 9000) for d in (-0.5, 0, 0.5)})
+    assert [level_then(t) for t in times] == [prep._level_then(db, t) for t in times]
+    assert [session_at(t) for t in times] == [prep._session_at(db, t) for t in times]
+    assert {session_at(t) for t in times} - {None}  # the spans were found
