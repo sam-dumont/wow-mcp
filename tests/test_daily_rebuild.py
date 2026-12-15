@@ -373,7 +373,9 @@ def test_the_server_says_what_its_data_was_built_from():
     assert v["forever_db"]["version"] == fref["forever_db"]["version"]
     assert re.fullmatch(r"v\d+(\.\d+)+", v["polestar"])
     assert set(v["client_build"]) == {"zones", "spells", "items", "crafting"}
-    assert "client_build_mixed" not in v  # tests/test_client_builds.py holds every table at the watched build
+    # Said exactly when a hotfix-cache table waits for a person's rerun: tests/test_client_builds.py holds the
+    # daily ones at the watched build, and the watch lands while those three lag (#761).
+    assert ("client_build_mixed" in v) == bool(dataversions.lagging(ROOT / "data"))
     craft = json.loads((ROOT / "data/craft-reference.json").read_text())
     assert v["client_build"]["crafting"] == craft["source"]["client_tables"]["build"]
     assert v["foreverdb"]["fingerprint"] == src["fingerprint"]
