@@ -122690,6 +122690,13 @@
    0,
    "Dun Morogh"
   ],
+  "1116": [
+   "Rockjaw Ambusher",
+   9,
+   10,
+   0,
+   "Dun Morogh"
+  ],
   "1117": [
    "Rockjaw Bonesnapper",
    9,
@@ -122759,13 +122766,6 @@
    9,
    4,
    "Dun Morogh"
-  ],
-  "1140": [
-   "Razormaw Matriarch",
-   31,
-   31,
-   4,
-   "Wetlands"
   ],
   "1142": [
    "Mosh'Ogg Brute",
@@ -123439,13 +123439,6 @@
    0,
    "Western Plaguelands"
   ],
-  "1788": [
-   "Skeletal Warlord",
-   56,
-   57,
-   1,
-   "Western Plaguelands"
-  ],
   "1789": [
    "Skeletal Acolyte",
    55,
@@ -123464,6 +123457,20 @@
    "Searing Ghoul",
    55,
    56,
+   0,
+   "Western Plaguelands"
+  ],
+  "1796": [
+   "Freezing Ghoul",
+   55,
+   56,
+   0,
+   "Western Plaguelands"
+  ],
+  "1802": [
+   "Hungering Wraith",
+   56,
+   58,
    0,
    "Western Plaguelands"
   ],
@@ -124937,13 +124944,6 @@
    0,
    "The Barrens"
   ],
-  "3382": [
-   "Southsea Cannoneer",
-   13,
-   14,
-   0,
-   "The Barrens"
-  ],
   "3385": [
    "Theramore Marine",
    15,
@@ -125180,6 +125180,13 @@
    20,
    20,
    1,
+   null
+  ],
+  "3672": [
+   "Boahn",
+   20,
+   20,
+   2,
    null
   ],
   "3673": [
@@ -126554,6 +126561,13 @@
    0,
    "Feralas"
   ],
+  "5249": [
+   "Woodpaw Mongrel",
+   40,
+   41,
+   0,
+   null
+  ],
   "5251": [
    "Woodpaw Trapper",
    41,
@@ -126691,6 +126705,13 @@
    "Hatecrest Screamer",
    41,
    42,
+   0,
+   "Feralas"
+  ],
+  "5336": [
+   "Hatecrest Sorceress",
+   43,
+   44,
    0,
    "Feralas"
   ],
@@ -128178,6 +128199,13 @@
    0,
    null
   ],
+  "7442": [
+   "Winterfall Pathfinder",
+   53,
+   54,
+   0,
+   null
+  ],
   "7443": [
    "Shardtooth Mauler",
    54,
@@ -128252,6 +128280,13 @@
    "Ice Thistle Yeti",
    55,
    56,
+   0,
+   "Winterspring"
+  ],
+  "7459": [
+   "Ice Thistle Matriarch",
+   56,
+   57,
    0,
    "Winterspring"
   ],
@@ -128773,6 +128808,13 @@
    0,
    null
   ],
+  "8906": [
+   "Ragereaver Golem",
+   54,
+   55,
+   1,
+   null
+  ],
   "8907": [
    "Wrath Hammer Construct",
    55,
@@ -129186,13 +129228,6 @@
    1,
    "Eastern Plaguelands"
   ],
-  "9476": [
-   "Watchman Doomgrip",
-   55,
-   55,
-   1,
-   null
-  ],
   "9477": [
    "Cloned Ooze",
    50,
@@ -129529,6 +129564,13 @@
    1,
    null
   ],
+  "10390": [
+   "Skeletal Guardian",
+   55,
+   56,
+   0,
+   null
+  ],
   "10391": [
    "Skeletal Berserker",
    56,
@@ -129785,13 +129827,6 @@
    "Diseased Ghoul",
    58,
    59,
-   1,
-   null
-  ],
-  "10498": [
-   "Spectral Tutor",
-   58,
-   60,
    1,
    null
   ],
@@ -130488,13 +130523,6 @@
    0,
    "Silithus"
   ],
-  "11777": [
-   "Shadowshard Rumbler",
-   40,
-   41,
-   1,
-   "Desolace"
-  ],
   "11781": [
    "Ambershard Crusher",
    40,
@@ -130640,6 +130668,13 @@
    48,
    49,
    1,
+   null
+  ],
+  "12216": [
+   "Poison Sprite",
+   42,
+   43,
+   0,
    null
   ],
   "12217": [
@@ -132324,13 +132359,6 @@
   ],
   "258804": [
    "Brinescale Sorceress",
-   0,
-   0,
-   1,
-   null
-  ],
-  "258818": [
-   "Chasm Crawler",
    0,
    0,
    1,
