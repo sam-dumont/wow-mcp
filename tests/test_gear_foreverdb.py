@@ -139,11 +139,13 @@ def test_game_items_score_like_foreverdb(ref, ladders):
     (2026-12-02).
 
     The client wins where it moved after the ladders were saved: Wildstalker's Spaulders (273902), re-itemised in
-    1.60.1.71346's hotfix cache (agility 22, 1% crit; the ladder's is the 71139 row), is left out (2026-12-10)."""
-    newer_than_ladder = {273902}
+    1.60.1.71346's hotfix cache (agility 22, 1% crit; the ladder's is the 71139 row), is left out (2026-12-10), and so
+    is Quel'Serrar (18348), raised in 1.60.1.71427's (item level 65 to 70, 75-114 to 82-124 damage, stamina 11 to 13;
+    2026-12-15). The floor drops by their ladder rows."""
+    newer_than_ladder = {273902, 18348}
     game = gear.game_items()["items"]
     block = gear.game_items()["source"]["shield_block"]["table"]
-    same = off = missing = added = 0
+    same = off = missing = added = skipped = 0
     off_from = set()
     for slug, (cls, key) in SPECS.items():
         d = ladders[slug]
@@ -152,6 +154,7 @@ def test_game_items_score_like_foreverdb(ref, ladders):
             for entries in d["ladder"][mode].values():
                 for iid, _lv, sc in entries:
                     if int(iid) in newer_than_ladder:
+                        skipped += 1
                         continue
                     info = ref.item(iid)
                     if info is None:
@@ -186,7 +189,7 @@ def test_game_items_score_like_foreverdb(ref, ladders):
                     else:
                         off += 1
                         off_from.add(game[str(iid)].get("from", "file"))
-    assert same >= 36_671, (same, off, missing)  # of 36,746 on 2026-11-24, less 273902's three ladder rows
+    assert same >= 36_674 - skipped, (same, off, missing, skipped)  # of 36,746 on 2026-11-24
     assert missing <= 54 and off <= 18, (missing, off)
     assert off_from <= {"era"}, off_from  # Forever's own rows are all exact
     assert added, "no ladder item carries the game's added spell power"

@@ -54,6 +54,14 @@ RECHECKED = {
                     "forever-db 2026.11.2 data; only tools/lib/professions/specs.js's Classic rankCost, not "
                     "shipped), ForeverDB's Recipes.lua (data 2026-12-10, build 71346) prices recipes only, no "
                     "rank spell, and the client tables carry no trainer price. None verified: none moved.",
+    "1.60.1.71427": "2026-12-15: Polestar v0.5.0.2 ships no rank prices: its Codex profession record holds each "
+                    "rank's minSkill, cap and trainers only, and its compiled Guides.lua has no rank price; only "
+                    "the source-tree headers of seven .guide files (not shipped) say 'Expert from level 20 "
+                    "(50s)' for Alchemy, Blacksmithing, Leatherworking and Tailoring, the pinned price. "
+                    "ForeverDB's Recipes.lua (data 2026-12-15.5390b00d, build 71346) has none of the 48 rank "
+                    "spells in recipes or recipeInfo (475 trainer costs, recipes only). The 71427 client tables "
+                    "have no Trainer or TrainerSpell table (wago.tools) and SkillLineAbility no cost column. "
+                    "None verified: none moved.",
 }
 FILES = {
     "addon/Polestar_Guides/Guides.lua": "e2de421e9f11c334f085e615c1b73b5e89831266fe38656f912bd9525ee922d4",
