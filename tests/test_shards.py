@@ -52,14 +52,32 @@ def test_the_table_lists_real_files():
 
 def test_a_file_run_alone_before_a_part_starts_its_load(tmp_path, monkeypatch):
     """ci.yml runs test_eval_mcp.py on one process before part 2's run: its
-    wall time counts part 2's load once per worker, so part 2 gets less of
-    the rest."""
+    wall time starts each of part 2's workers, so part 2 gets less of the
+    rest."""
     table = tmp_path / "shard_times.json"
     table.write_text(json.dumps({"tests/test_eval_mcp.py": 100, "tests/a.py": 400, "tests/b.py": 400,
                                  "tests/c.py": 300, "tests/d.py": 300}))
     monkeypatch.setattr(conftest, "SHARD_TIMES", table)
+    monkeypatch.setattr(conftest, "RUNNER_WORKERS", 2)
     part = conftest._shards({"tests/a.py", "tests/b.py", "tests/c.py", "tests/d.py"}, 2)
-    assert part == {"tests/a.py": 1, "tests/b.py": 1, "tests/c.py": 2, "tests/d.py": 2}  # 800 s, 400 + 600 s
+    # Two workers each: a | b (400 s) against 100 + c | 100 + d (400 s).
+    assert part == {"tests/a.py": 1, "tests/b.py": 1, "tests/c.py": 2, "tests/d.py": 2}
     # Collected (a run without the --ignore), it's a file like the others.
     assert conftest._shards({"tests/test_eval_mcp.py", "tests/a.py"}, 2)["tests/test_eval_mcp.py"] == 2
 
+
+
+
+def test_a_part_is_balanced_per_worker(tmp_path, monkeypatch):
+    """A part runs its files on RUNNER_WORKERS workers, one file per worker
+    (--dist loadfile): its wall is its slowest worker's, not its sum over
+    the workers (#929: part 4 ran 10 minutes against 6 to 8 for the others)."""
+    table = tmp_path / "shard_times.json"
+    table.write_text(json.dumps({"tests/a.py": 300, "tests/b.py": 400, "tests/c.py": 600,
+                                 "tests/d.py": 400, "tests/e.py": 300}))
+    monkeypatch.setattr(conftest, "SHARD_TIMES", table)
+    monkeypatch.setattr(conftest, "RUNNER_WORKERS", 2)
+    part = conftest._shards({"tests/a.py", "tests/b.py", "tests/c.py", "tests/d.py", "tests/e.py"}, 2)
+    # c | a + e (600 s) against b | d (400 s). By sums, c + a (900 s) against
+    # b + d + e (1,100 s): b | d + e, 700 s.
+    assert part == {"tests/c.py": 1, "tests/a.py": 1, "tests/e.py": 1, "tests/b.py": 2, "tests/d.py": 2}

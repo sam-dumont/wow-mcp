@@ -354,7 +354,16 @@ def _shards(paths: set[str], n: int) -> dict[str, int]:
     split went by count: browser (2/3) got the local kit and the next
     heaviest files, 672 to 1,113 s against 427 to 776 s for the others,
     and ran past its 20 minutes on #703). RUN_ALONE's files start their
-    part's load."""
+    part's load.
+
+    A part of the fast pool is its RUNNER_WORKERS workers, each file on one
+    of them (--dist loadfile): the file goes where its part's wall grows
+    least. Each part's sum balanced alone, on a table a week old, put the
+    three heaviest files (455, 302 and 295 s) in part 4: 10 minutes on a
+    fast runner against 6 to 8 for the others, and past the 20-minute limit
+    on a runner 1.7 times slower (#929). Replayed on main's times, a fresh
+    table with sums gives 7.4 to 8.3 minutes a part; per worker, 7.5 to 7.6,
+    the heaviest file's own time."""
     import json
     import statistics
 
@@ -364,13 +373,24 @@ def _shards(paths: set[str], n: int) -> dict[str, int]:
         pool = sorted(p for p in paths if ("browser" in Path(p).name) == browser)
         known = [float(t) for p, t in times.items() if ("browser" in Path(p).name) == browser]
         default = statistics.median(known) if known else 1.0
-        load = [0.0] * n
+        # The browser parts run on one process (ci.yml), the others on every core.
+        workers = 1 if browser else RUNNER_WORKERS
+        load = [[0.0] * workers for _ in range(n)]
         for path, k in ({} if browser else RUN_ALONE).items():
             if path not in paths and k <= n:
-                load[k - 1] += float(times.get(path, 0)) * RUNNER_WORKERS
+                # Run before the part, on one process: every worker waits for it.
+                load[k - 1] = [w + float(times.get(path, 0)) for w in load[k - 1]]
+
+        def after(k: int, w: int, t: float) -> tuple:
+            # The part's wall with the file on worker w: that worker's load or
+            # the part's mean, whichever is longer; then the lighter part.
+            total = sum(load[k]) + t
+            return max(load[k][w] + t, total / workers), total, k, w
+
         for path in sorted(pool, key=lambda p: -float(times.get(p, default))):
-            k = min(range(n), key=lambda i: load[i])
-            load[k] += float(times.get(path, default))
+            t = float(times.get(path, default))
+            _, _, k, w = min(after(k, w, t) for k in range(n) for w in range(workers))
+            load[k][w] += t
             out[path] = k + 1
     return out
 
