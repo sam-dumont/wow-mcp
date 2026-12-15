@@ -325,7 +325,11 @@ def _gear(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
                          "worn_built_for": w["built_for"], "upgrade": None, "gain": None, "line": None,
                          "source": "none wearable now in the gear advice", "effort": None, "caveat": None})
             continue
-        for u in ups[:2]:
+        # An item worn for another spec gets its best upgrade alone, the runner-up named in its line: the
+        # finding is the slot, and two rows a slot for each such item ran the lane past its budget (a Shadow
+        # priest in three healer pieces, 2026-12-15). A slot of the spec's own keeps its two.
+        off = w.get("fit") in ("spec", "class")
+        for u in ups[:1] if off else ups[:2]:
             src = easiest.get(u["item_id"]) or {}
             kind, inst, lo, hi, npc, chance, kills, text = (src.get(k) for k in (
                 "source_kind", "instance", "instance_min_level", "instance_max_level", "npc_id", "drop_chance_pct",
@@ -352,7 +356,9 @@ def _gear(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
                                   + (": past its range" if level > hi else ""))
             rows.append({"slot": w["slot"], "worn": w["item"], "worn_bis_pct": w["bis_pct"],
                          "worn_built_for": w["built_for"], "upgrade": u["item"], "gain": u["gain_points"],
-                         "line": u["line"], "source": text or (u["where"] or [None])[0], "effort": u.get("effort"),
+                         "line": u["line"] + (f"; runner-up {ups[1]['item']} +{ups[1]['gain_points']}"
+                                              if off and len(ups) > 1 else ""),
+                         "source": text or (u["where"] or [None])[0], "effort": u.get("effort"),
                          **odds, "caveat": "; ".join(caveat) or None})
     units = {"worn_bis_pct": "percent", "gain": "points", "drop_chance_pct": "percent", "drop_kills_seen": "kills",
              "runs_on_average": "runs", "none_after_those_runs_pct": "percent"}
