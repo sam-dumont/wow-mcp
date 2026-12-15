@@ -63,7 +63,10 @@ damage for casters, attack power for melee, ranged attack power for hunters = 1)
 | Rule | What it does | Source |
 |---|---|---|
 | Regeneration is drinking time saved (casters' spirit and mp5) | In steady state a kill-and-rest cycle drinks back what it spends, so a mana regenerated is a mana not drunk: one mana a second saves 1/D seconds of rest a second (D: the drink's mana a second at L). A point of spell damage cuts the casts, and so both the casting and the mana to drink back, by coefficient / nuke damage. One mana a second = nuke damage / (coefficient x D) spell damage, whatever the cycle's length. Spirit: 1/8 mana a second outside the five-second rule. mp5: a fifth of a mana a second | Drinks: the Forever client's items with a vendor price whose use is a mana regeneration aura (SpellEffect 6, aura 85: points per 5 s), the usual drink of each required level (Refreshing Spring Water 8.4 mana a second at 1, Moonberry Juice 66.4 at 35, Morning Glory Dew 97.8 at 45, 140 at 55). Spells: Forever client tables at 1.60.1.71139. Spirit's rate: WoWSims Forever `sim/core/mana.go` (6.25 + Spirit/8 a second, every class) |
-| A pool is not a rate | Intellect's mana (and stamina's health) is a pool: in steady state everything spent is drunk or eaten back, so a bigger pool only delays the next drink. Intellect is priced by the guide's ranking, never below its crit part; Life Tap gives stamina nothing (the health it converts is eaten back). A spender on a cooldown (ret, enhancement, hunters) gets no extra casts from more mana, so their spirit and mp5 are ranked too | the steady-state argument |
+| A pool is not a rate (intellect and stamina) | Everything spent is drunk or eaten back, so a bigger pool only means fewer sits. A kill takes `drain` from a pool of size `P`: `drain / P` sits a kill. A sit's fixed cost is one regeneration tick (half a tick before the first, half wasted on the last), so a point adding `p` to the pool saves `tick x drain x p / P^2` seconds a kill, a share of the cycle (the kill's 40 s plus the longer of eating and drinking it back) worth that share of the damage at L in the reference stat. Intellect adds its crit part. No mana spent, no intellect: warriors, rogues, a druid in form | the steady-state argument; tick: cMaNGOS `Player::RegenerateAll` (2 s; food and drink auras 84 and 85 add on it) |
+| The kill | One same-level open-world creature: the client's expected health, melee DPS and armour constant at L (`ExpectedStat`), the ruleset's open-world damage. Fight length: Polestar's kill-time priors (11 s at 1 to 30 s at 60) times its class factor. Mana: a caster's spells carry the damage the wand doesn't (creature health x spell share / the nuke's damage per mana); a physical spec casts its spender each cooldown (ret: Judgement and the seal it puts back; hunters: Arcane Shot, and Serpent Sting once a kill); less the spirit regeneration of the kill. Health: the creature's DPS for the part of the fight it reaches the character (melee all of it; ranged after its run in from the spender's range at 7 yards a second; none once a hunter's or warlock's pet tanks, from level 10), less what the kit's armour stops | client `ExpectedStat`, `SpellCooldowns`, `SpellRange`, `SpellLevels` (Tame Beast, Summon Voidwalker) at 1.60.1.71139; Polestar `params.rs` and `params.js` at the pinned tag |
+| The kit | The pools and armour count the character's gear: per slot, the mean uncommon item of its armour type usable from L-5 to L (like the weapons). Plate from 40 for warriors and paladins (mail before), mail from 40 for hunters and shamans (leather before). Base health below 25 follows the client's expected player health curve, anchored on the class's 25 | `data/game-items.json`; wowsims/sod `base_stats.go`; client `ExpectedStat.PlayerHealth` |
+| Deaths (stamina) | An incidental creature joins a kill at Polestar's rate (0.043 a kill) and kills the character when the bar can't take another fight's loss: first order, the share of the bar a fight costs. A death costs Polestar's 300 s. A stamina point saves `0.043 x 300 x drain x 15 / P^2` seconds a kill on top of the sits | Polestar `params.js`: `extraKill`, `deathRisk` |
 | The nuke | Priest: Smite, Mind Blast from 10. Mage: Fireball, then Frostbolt (frost, arcane) or Fireball (fire). Warlock: Shadow Bolt. Balance: Wrath. Elemental: Lightning Bolt | the guides' levelling rotations; ranks and trainer levels from `data/class-reference.json` |
 | Spirit Tap (shadow) | For 15 s after a kill spirit counts double and half the regeneration goes on while casting | Forever client: talent 15270, aura 15271 (+100% spirit, aura 134 at 50%), 5 ranks at 20% each; 15 s over a 40 s kill (Polestar's route prior) |
 | Expertise at 60 | The simulator weighs expertise rating like hit (10 a percent) for every melee spec; Arms gets about half a strength point a rating (1.04 ± 0.17 against 2.2), because its rotation casts Overpower (11585, "Only useable after the target dodges") on the dodges expertise removes: the same run without the Overpower actions gives expertise 4.09 ± 0.21 against hit 4.15 (2026-12-08). ForeverDB's hand weights (expertise 1.0, hit 1.4 a strength point) don't model that, and that is the whole gap on Shoulders of Glory against Truestrike Shoulders: of our 9.25-point swing, hit is 6.72 and expertise 4.76. Each weight carries `se`, the simulator's per-iteration spread (`stdev`) over the square root of its paired samples: Arms hit's 14.65 spread is 4.07 ± 0.19 | `sim60.py` |
@@ -73,8 +76,9 @@ damage for casters, attack power for melee, ranged attack power for hunters = 1)
 | Talent hit | A talent's hit by rank: SpellEffect aura 54 (melee and ranged), 55 (spell), or a hit-chance spell modifier (aura 107, misc 16) for the spells its class mask names; ranks through TraitDefinitionEffectPoints and CurvePoint. Shadow Focus (15260): aura 107 on Mind Blast's and Mind Flay's mask, not Smite's, curve 1/2/3/4/5% | Forever client tables at 1.60.1.71139; the levels from the knowledge base's consensus levelling paths (one spec a class: shadow, frost, affliction, enhancement, combat, feral, beast mastery, arms, retribution). Other specs count no talent hit |
 | Low-level penalty | A rank below 20 loses 3.75% of its coefficient a level under 20 | cMaNGOS CalculateLevelPenalty |
 
-**Assumptions, once.** Mana is what sets the rest (the cycle drinks back what it spends; health is eaten at
-the same time); the trade above is first order (small changes, no other downtime); Spirit Tap's 15 s over a
+**Assumptions, once.** Mana is what sets the rest for spirit and mp5 (the cycle drinks back what it spends;
+health is eaten at the same time); each pool's sits are counted on their own (a shared sit makes the
+smaller of the two worth less); no crowd control, shield or kiting beyond the creature's run in; the trade above is first order (small changes, no other downtime); Spirit Tap's 15 s over a
 40 s kill (Polestar's route prior). **The one free number**: the share of a kill's time spent outside the five-second rule (drinking, running,
 looting, wanding). No public source; 0.5. Each bracket stores the range of spirit (and of what depends on it)
 over 0 to 1 (`outside_5sr_range`).
@@ -90,8 +94,8 @@ versions; a Forever-specific guide (Warcraft Tavern's Forever levelling guides) 
 breaks a tie; an even split with no Forever guide takes the middle position (a level, a share). Hardcore-only
 advice is left out.
 
-- **Judged stats**: stamina and armour for every spec, intellect for every mana user, spirit and mp5 for a
-  spender on a cooldown, spirit for a class without mana. A stat the guide leaves off its list ranks last.
+- **Judged stats**: armour for every spec, spirit and mp5 for a spender on a cooldown, spirit for a class
+  without mana. Intellect and stamina are computed (above) and leave the rankings. A stat the guide leaves off its list ranks last.
 - **Armour and spirit's health regeneration stay rankings.** Each has a one-line formula for what it saves
   (armour's damage reduction against a same-level creature; spirit's health a second), but the saved health
   then needs a conversion into damage (eating time saved, against kill time) that is not one line and has no
@@ -120,9 +124,8 @@ advice is left out.
 
 Each SPLIT row also stores what Warcraft Tavern's Forever guide alone would give (`other_side`; the
 weights in `split_other_side` of `data/level-weights.json`). At 31-40, per point, majority against Forever
-guide alone: shadow intellect 0.98 against 1.29, stamina 0.41 against 0.83; warlock stamina 0.33-0.37
-against 0.06; retribution spirit 1.96 against 0.28; feral intellect 0.22 against 0.89; shadow's wand 2.62
-against 0.87. The wand rows and arms and fury give the same numbers either way.
+guide alone: retribution spirit 1.96 against 0.28; shadow's wand 2.62 against 0.87. Intellect and stamina
+no longer read the rankings, so their sides give the same numbers.
 
 36 rows: 10 STRONG, 21 SPLIT, 5 THIN. Four rest on one source or none: elemental's ranking (Warcraft
 Tavern's Forever guide), the finisher share (one Reddit thread), main and filler shares (none).
@@ -169,48 +172,48 @@ Tavern's Forever guide), the finisher share (one Reddit thread), main and filler
 ## Shadow priest
 
 Per point, spell damage = 1; spirit's range is 0 to 1 of the time outside the five-second rule. Intellect
-and stamina come from the majority's order, spell damage > intellect > spirit > stamina (Wowhead, Icy
-Veins; Warcraft Tavern's Forever guide against: it ties intellect with spell damage and stamina with
-spirit). Wand per wand DPS.
+and stamina are computed from the kill (the rules above). Wand per wand DPS.
 
 | Bracket | Int | Spi | Sta | mp5 | 1% crit | 1% hit | Wand DPS |
 |---|---|---|---|---|---|---|---|
-| 1-10 | 0.96 | 0.80 (0.34-1.25) | 0.60 | 1.46 | 0.8 | 0.7 | 1.57 |
-| 11-20 | 0.79 | 0.53 (0.23-0.84) | 0.40 | 0.98 | 1.2 | 1.0 | 2.62 |
-| 21-30 | 0.80 | 0.55 (0.23-0.86) | 0.41 | 1.00 | 2.0 | 1.7 | 2.62 |
-| 31-40 | 0.88 | 0.66 (0.28-1.04) | 0.50 | 1.21 | 3.2 | 2.7 | 2.62 |
-| 41-50 | 0.92 | 0.72 (0.31-1.13) | 0.54 | 1.32 | 5.0 | 1.5 | 1.22 |
-| 51-59 | 0.91 | 0.72 (0.31-1.13) | 0.54 | 1.32 | 7.0 | 0 | 0.87 |
+| 1-10 | 0.13 | 0.80 (0.34-1.25) | 2.24 | 1.46 | 0.8 | 0.7 | 1.57 |
+| 11-20 | 0.10 | 0.53 (0.23-0.84) | 0.78 | 0.98 | 1.2 | 1.0 | 2.62 |
+| 21-30 | 0.09 | 0.55 (0.23-0.86) | 0.70 | 1.00 | 2.0 | 1.7 | 2.62 |
+| 31-40 | 0.10 | 0.66 (0.28-1.04) | 0.89 | 1.21 | 3.2 | 2.7 | 2.62 |
+| 41-50 | 0.16 | 0.72 (0.31-1.13) | 1.20 | 1.32 | 5.0 | 1.5 | 1.22 |
+| 51-59 | 0.20 | 0.72 (0.31-1.13) | 1.21 | 1.32 | 7.0 | 0 | 0.87 |
 
-Staff of Lore (+40 spell damage, +5 intellect, +18 spirit) against Staff of the Shade (+15 stamina, +37 shadow
-damage) at level 45: **57.6 against 45.1**; Lore wins at 15, 25, 35, 45 and 55.
+Intellect is mostly its crit part: at 55 a kill spends about 2,090 mana of a 3,220 pool, and a sit costs one
+tick. Stamina is mostly deaths: a 55 creature takes about 1,530 of a 2,200 health bar a fight. Staff of Lore
+(+40 spell damage, +5 intellect, +18 spirit) against Staff of the Shade (+15 stamina, +37 shadow damage) at
+level 45: **53.8 against 55.0**; the Shade now wins on its stamina.
 
 ## Every computed spec at 31-40
 
 | Spec | Reference = 1 | Top five at 31-40 per point (crit and hit per 1%, weapon and wand per DPS) | Stamina |
 |---|---|---|---|
-| PRIEST/shadow | Spell dmg | 1% crit 3.23, 1% hit 2.74, Wand DPS 2.62, mp5 1.21, Spell dmg 1.00 | 0.50 |
-| MAGE/arcane | Spell dmg | 1% hit 2.18, 1% crit 1.46, Int 1.16, Spell dmg 1.00, Arcane dmg 0.90 | 0.15 |
-| MAGE/fire | Spell dmg | 1% hit 2.33, 1% crit 1.63, Spell dmg 1.00, Fire dmg 0.88, mp5 0.47 | 0.11 |
-| MAGE/frost | Spell dmg | 1% crit 1.30, Spell dmg 1.00, Frost dmg 1.00, mp5 0.49, Int 0.48 | 0.12 |
-| WARLOCK/affliction | Spell dmg | Wand DPS 2.63, 1% crit 1.10, Spell dmg 1.00, Shadow dmg 0.91, mp5 0.29 | 0.49 |
-| WARLOCK/demonology | Spell dmg | Wand DPS 2.63, 1% hit 1.34, Spell dmg 1.00, 1% crit 0.87, Fire dmg 0.75 | 0.47 |
-| WARLOCK/destruction | Spell dmg | Wand DPS 2.63, 1% hit 1.13, 1% crit 1.02, Spell dmg 1.00, Fire dmg 0.65 | 0.44 |
-| SHAMAN/elemental | Spell dmg | 1% hit 2.72, 1% crit 1.91, Spell dmg 1.00, Nature dmg 0.88, mp5 0.60 | 0.14 |
-| SHAMAN/enhancement | AP | Weapon DPS 14.17, 1% crit 10.42, 1% hit 8.22, Str 2.20, Int 1.89 | 1.10 |
-| PALADIN/retribution | AP | 1% hit 22.13, Weapon DPS 14.14, 1% crit 11.27, mp5 2.84, Str 2.40 | 1.92 |
-| PALADIN/protection | AP | 1% hit 22.13, Weapon DPS 14.14, 1% crit 11.27, mp5 2.84, Str 2.40 | 1.92 |
-| DRUID/balance | Spell dmg | 1% hit 1.11, Spell dmg 1.00, 1% crit 0.97, Arcane dmg 0.62, Nature dmg 0.38 | 0.11 |
-| DRUID/feral | AP | Weapon DPS 8.64, 1% crit 6.17, 1% hit 4.17, Str 2.40, mp5 2.22 | 0.89 |
-| WARRIOR/arms | AP | Weapon DPS 16.61, 1% hit 12.25, 1% crit 10.07, Str 2.20, Sta 2.00 | 2.00 |
-| WARRIOR/fury | AP | 1% crit 11.11, 1% hit 10.09, Weapon DPS 8.88, Str 2.20, Sta 2.00 | 2.00 |
-| WARRIOR/protection | AP | Weapon DPS 16.61, 1% hit 12.25, 1% crit 10.07, Str 2.20, Sta 2.00 | 2.00 |
-| ROGUE/assassination | AP | Weapon DPS 7.33, 1% crit 6.92, 1% hit 5.13, Agi 1.55, Str 1.10 | 0.82 |
-| ROGUE/combat | AP | Weapon DPS 10.09, 1% crit 5.37, 1% hit 4.76, Agi 1.47, Str 1.10 | 0.82 |
-| ROGUE/subtlety | AP | Weapon DPS 8.24, 1% crit 5.34, 1% hit 4.09, Agi 1.46, Str 1.10 | 0.82 |
-| HUNTER/beastmastery | RAP | 1% crit 10.80, 1% hit 10.49, Weapon DPS 8.47, mp5 3.12, Agi 2.63 | 1.25 |
-| HUNTER/marksmanship | RAP | Weapon DPS 9.80, 1% crit 9.64, 1% hit 8.79, mp5 3.12, Agi 2.59 | 1.25 |
-| HUNTER/survival | RAP | 1% crit 10.32, Weapon DPS 9.46, 1% hit 8.04, mp5 3.12, Agi 3.02 | 1.25 |
+| PRIEST/shadow | Spell dmg | 1% crit 3.23, 1% hit 2.74, Wand DPS 2.62, mp5 1.21, Spell dmg 1.00 | 0.89 |
+| MAGE/arcane | Spell dmg | 1% hit 2.18, 1% crit 1.46, Spell dmg 1.00, Arcane dmg 0.90, mp5 0.49 | 0.32 |
+| MAGE/fire | Spell dmg | 1% hit 2.33, 1% crit 1.63, Spell dmg 1.00, Fire dmg 0.88, mp5 0.47 | 0.27 |
+| MAGE/frost | Spell dmg | 1% crit 1.30, Spell dmg 1.00, Frost dmg 1.00, mp5 0.49, Sta 0.32 | 0.32 |
+| WARLOCK/affliction | Spell dmg | Wand DPS 2.63, 1% crit 1.10, Spell dmg 1.00, Shadow dmg 0.91, mp5 0.29 | 0.00 |
+| WARLOCK/demonology | Spell dmg | Wand DPS 2.63, 1% hit 1.34, Spell dmg 1.00, 1% crit 0.87, Fire dmg 0.75 | 0.00 |
+| WARLOCK/destruction | Spell dmg | Wand DPS 2.63, 1% hit 1.13, 1% crit 1.02, Spell dmg 1.00, Fire dmg 0.65 | 0.00 |
+| SHAMAN/elemental | Spell dmg | 1% hit 2.72, 1% crit 1.91, Spell dmg 1.00, Nature dmg 0.88, mp5 0.60 | 0.21 |
+| SHAMAN/enhancement | AP | Weapon DPS 14.17, 1% crit 10.42, 1% hit 8.22, Str 2.20, mp5 1.84 | 0.58 |
+| PALADIN/retribution | AP | 1% hit 22.13, Weapon DPS 14.14, 1% crit 11.27, mp5 2.84, Str 2.40 | 0.57 |
+| PALADIN/protection | AP | 1% hit 22.13, Weapon DPS 14.14, 1% crit 11.27, mp5 2.84, Str 2.40 | 0.57 |
+| DRUID/balance | Spell dmg | 1% hit 1.11, Spell dmg 1.00, 1% crit 0.97, Arcane dmg 0.62, Nature dmg 0.38 | 0.07 |
+| DRUID/feral | AP | Weapon DPS 8.64, 1% crit 6.17, 1% hit 4.17, Str 2.40, mp5 2.22 | 0.65 |
+| WARRIOR/arms | AP | Weapon DPS 16.61, 1% hit 12.25, 1% crit 10.07, Str 2.20, AP 1.00 | 0.54 |
+| WARRIOR/fury | AP | 1% crit 11.11, 1% hit 10.09, Weapon DPS 8.88, Str 2.20, Agi 1.11 | 0.46 |
+| WARRIOR/protection | AP | Weapon DPS 16.61, 1% hit 12.25, 1% crit 10.07, Str 2.20, AP 1.00 | 0.54 |
+| ROGUE/assassination | AP | Weapon DPS 7.33, 1% crit 6.92, 1% hit 5.13, Agi 1.55, Str 1.10 | 0.55 |
+| ROGUE/combat | AP | Weapon DPS 10.09, 1% crit 5.37, 1% hit 4.76, Agi 1.47, Str 1.10 | 0.55 |
+| ROGUE/subtlety | AP | Weapon DPS 8.24, 1% crit 5.34, 1% hit 4.09, Agi 1.46, Str 1.10 | 0.55 |
+| HUNTER/beastmastery | RAP | 1% crit 10.80, 1% hit 10.49, Weapon DPS 8.47, mp5 3.12, Agi 2.63 | 0.00 |
+| HUNTER/marksmanship | RAP | Weapon DPS 9.80, 1% crit 9.64, 1% hit 8.79, mp5 3.12, Agi 2.59 | 0.00 |
+| HUNTER/survival | RAP | 1% crit 10.32, Weapon DPS 9.46, 1% hit 8.04, mp5 3.12, Agi 3.02 | 0.00 |
 
 ## What the checks say
 
@@ -230,6 +233,9 @@ point. Failures:
 - **Fury warrior at 15**: stamina, held under strength, falls just below agility.
 - **Warlocks and balance from 25** (the tenth): the computed spirit, the drinking time it saves, is under a
   tenth of spell damage per point.
+- **Intellect and stamina** are computed, not read from the guides: where the kill says otherwise
+  (stamina above spirit for shadow, a hunter's stamina 0 once the pet tanks, low intellect for every mana
+  user), the guides' order fails.
 - Everything else passes: shadow, fire, frost, elemental, enhancement, feral, arms, protection warrior, the
   hunters.
 - **Gaps** (a weight under the check's threshold where ForeverDB and the addon have one): caster crit and
@@ -243,16 +249,14 @@ The game's rules the tables pass through live in one place, the `ruleset` block 
 `data/level-weights-judgments.json`, each with its source, the patch date and Classic's value. Forever's
 patch of 1 December 2026 ([notes](https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-1-2026)):
 
-- **Health per stamina 15** (was 10, above 20 stamina). The guides ranked stamina when a point gave 10
-  health, so a judged stamina scales by 15 / 10, never above the stat the guide ranks over it (shadow
-  priest at 31-40: 0.41 to 0.50; arms 1.39 to 2.0, held at the tier above). A source dated on or after the
-  patch is not scaled. Item effects turn health into stamina at the same value.
+- **Health per stamina 15** (was 10, above 20 stamina): the health pool and what a point adds to it. Item
+  effects turn health into stamina at the same value.
 - **Drinks give 25% more mana.** The client tables hold the drinks before the patch, so D is theirs x 1.25:
   casters' spirit and mp5 are worth a fifth less.
 - **Enemies hit harder; they do not have more health.** The notes raise the damage of every open-world
   enemy by 20% and of enemies in dungeons of level 50 and up by 10%, and leave lower dungeons alone. They
   say nothing about creature health, so the creature health multiplier stays 1.0 and a kill takes as long
-  as before. The damage change is not read by the tables (stamina is judged).
+  as before. The kill's health loss reads the open-world value: stamina rises with it.
 
 `export.py --check` fails with a sentence when the stored tables were built with another ruleset, or when
 the KB's `rules.json` carries one of these facts (`kb` names the rule) with another value: a knowledge base

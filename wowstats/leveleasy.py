@@ -21,10 +21,14 @@ the three things no formula gives. No per-spec code, no player data.
   (Forever's rate, every class) x the share of time outside the five-second
   rule (OUTSIDE_5SR, the one assumption), Spirit Tap included; mp5 a fifth
   of a mana a second.
-- A pool is not a rate: everything spent is drunk or eaten back, so
-  intellect (and stamina, Life Tap or not) is judged, intellect never below
-  its crit part. A spender on a cooldown gets no extra casts from mana, so
-  its spirit and mp5 are judged too.
+- A pool is not a rate (`rest_cycle`, `pool_value`): everything spent is
+  drunk or eaten back, so a bigger pool only means fewer sits, each costing
+  one regeneration tick. Intellect's pool part and stamina are that saving,
+  from one kill of the client's expected same-level creature: its health
+  over the nuke's damage per mana, its DPS (the ruleset's open-world damage)
+  for the part of the fight it reaches the character. Intellect adds its
+  crit part. A spender on a cooldown gets no extra casts from mana, so its
+  spirit and mp5 are judged.
 - Judgments (data/level-weights-judgments.json): the guides' ranking prices
   every stat not computed (`judged_stats`), plus the wanded share and
   hunter melee; one rule turns a ranking into a number (`judge`).
@@ -97,28 +101,6 @@ def kill_s(shared: dict) -> float:
     return KILL_S * shared["ruleset"]["creature_health"]["open_world"]
 
 
-def source_health_per_stamina(src: dict, rs: dict) -> float:
-    """The health a point of stamina gave under the ruleset a source was
-    written for: the current value for a Forever source dated on or after the
-    change, else the value before it (Classic's)."""
-    h = rs["health_per_stamina"]
-    since, date = h.get("since"), src.get("date")
-    if src.get("version") == "Forever" and since and date and date >= since:
-        return h["value"]
-    return h["classic"]
-
-
-def stamina_scale(row: dict, rs: dict) -> float:
-    """A guide ranked stamina for its own ruleset's health per point: the
-    judged value scales by the health a point gives now over what it gave the
-    row's sources (their mean), a source written for this ruleset by 1."""
-    srcs = row.get("sources") or []
-    if not srcs:
-        return 1.0
-    was = sum(source_health_per_stamina(s, rs) for s in srcs) / len(srcs)
-    return rs["health_per_stamina"]["value"] / was
-
-
 def damage_scale(inp: dict, L: int) -> float:
     """What a per cent of damage is worth at L against the simulator's 60,
     in the reference stat: 1% crit or hit adds a per cent of the damage,
@@ -157,7 +139,116 @@ def useful_hit(inp: dict, rules: dict, L: int) -> float:
     return max(0.0, min(1.0, room))
 
 
-def weights_at(inp: dict, shared: dict, rules: dict, L: int, outside: float = OUTSIDE_5SR) -> dict:
+def fight_s(inp: dict, rules: dict, shared: dict, L: int) -> float:
+    """A fight's length at L: Polestar's kill-time prior (11 s at 1 to 30 s at 60, linear) times its class
+    factor, times the ruleset's open-world creature health (a kill at equal damage lasts that much longer)."""
+    k = rules["kill_time"]
+    base = k["at_1"] + (k["at_60"] - k["at_1"]) * (L - 1) / 59
+    return base * k["class_factor"][inp["class"]] * shared["ruleset"]["creature_health"]["open_world"]
+
+
+def exposure(inp: dict, rules: dict, shared: dict, L: int) -> float:
+    """The share of a fight the creature hits the character. Melee: all of it. Ranged: all but its run in
+    from the opener's range (the spender's, at the creature's run speed). A tanking pet (`pet_from`):
+    none, from the level the pet comes."""
+    reach = inp.get("reach", "melee")
+    if reach == "melee":
+        return 1.0
+    if inp.get("pet_from") and inp["pet_from"] <= L:
+        return 0.0
+    r = _rank(inp["spender"], L) if inp.get("spender") else None
+    rng = (r or {}).get("range_yd") or 0.0
+    return max(0.0, 1 - rng / rules["run_speed_yd_s"] / fight_s(inp, rules, shared, L))
+
+
+def pools(inp: dict, shared: dict, L: int) -> tuple[float, float]:
+    """Mana and health at L: base mana and health plus the class's base intellect and stamina and the
+    kit's (`kit`: the mean uncommon item of each slot at L); 1 mana a point of intellect for the first 20,
+    then 15; 1 health a point of stamina for the first 20, then the ruleset's."""
+    b, k = shared["base_attack"][inp["class"]][str(L)], (inp.get("kit") or {}).get(str(L), {})
+    hp_per = shared["ruleset"]["health_per_stamina"]["value"]
+    mana, i, s = shared["base_mana"][inp["class"]][str(L)], b["int"] + k.get("int", 0), b["sta"] + k.get("sta", 0)
+    mana = mana + min(i, 20) + 15 * max(0.0, i - 20) if mana else 0.0
+    health = b["hp"] + min(s, 20) + hp_per * max(0.0, s - 20)
+    return mana, health
+
+
+def rest_cycle(inp: dict, shared: dict, rules: dict, L: int, outside: float = OUTSIDE_5SR,
+               wand_share: float = 0.0) -> dict:
+    """One kill of a same-level open-world creature (the client's expected creature health and melee DPS
+    at L, the ruleset's open-world damage), and what it takes from the two pools:
+    - health: the creature's DPS for the part of the fight it reaches the character (`exposure`), less
+      what the kit's armour stops (armour / (armour + the client's armour constant at L));
+    - mana: a caster's spells carry the kill's damage the wand doesn't (creature health x the spell share
+      / the nuke's damage per mana), a spender on a cooldown casts it each cooldown of the fight; less the
+      spirit regeneration outside the five-second rule in the kill's whole time (Spirit Tap included).
+    Each pool is refilled by eating or drinking (F, D) in a sit; the cycle is the kill plus the longer sit."""
+    cr = shared["creature"][str(L)]
+    t = fight_s(inp, rules, shared, L)
+    armor = (inp.get("kit") or {}).get(str(L), {}).get("armor", 0.0)
+    took = (cr["dps"] * shared["ruleset"]["enemy_damage"]["open_world"] * exposure(inp, rules, shared, L) * t
+            * cr["armor_constant"] / (armor + cr["armor_constant"]))
+    spent = 0.0
+    r = _rank(inp["spender"], L) if inp.get("spender") else None
+    if r:
+        cost = _mana(r, L, shared["base_mana"][inp["class"]])
+        if inp["kind"] == "caster":
+            spent = cr["health"] * (1 - wand_share) * cost / _damage(r, L)
+        else:
+            spent = _loop_mana(inp, shared, rules, L, t)
+        spi = shared["base_attack"][inp["class"]][str(L)]["spi"]
+        k = kill_s(shared)
+        spent = max(0.0, spent - k * (outside * 6.25 + spirit_factor(inp, outside, k) * spi * SPIRIT_MANA_S))
+    mana, health = pools(inp, shared, L)
+    sit = max(spent / drink_rate(shared, L), took / shared["food_hp_s"][str(L)])
+    return {"mana_spent": spent, "mana": mana, "health_lost": took, "health": health,
+            "cycle_s": kill_s(shared) + sit}
+
+
+def _loop_mana(inp: dict, shared: dict, rules: dict, L: int, t: float) -> float:
+    """A physical spec's mana a fight of t seconds: its spender (and what goes with it) each cooldown, and
+    what it casts once a kill."""
+    loop, base = inp.get("mana_loop") or {"each": inp["spender"]}, shared["base_mana"][inp["class"]]
+
+    def cost(ranks):
+        r = _rank(ranks or [], L)
+        return _mana(r, L, base) if r else 0.0
+
+    each = _rank(loop["each"], L)
+    out = sum(cost(rr) for rr in loop.get("kill", []))
+    if each:
+        n = t / max(rules["gcd_s"], each.get("cd_s") or 0.0, each.get("cast_s") or 0.0)
+        out += n * (_mana(each, L, base) + sum(cost(rr) for rr in loop.get("with", [])))
+    return out
+
+
+def pool_value(drain: float, pool: float, per_point: float, cycle: float, tick: float, ref: float) -> float:
+    """What a pool's point saves, in the reference stat: everything spent is drunk or eaten back (a pool is
+    not a rate), so a bigger pool only means fewer sits, and a sit's fixed cost is one regeneration tick
+    (half a tick waiting for the first, half wasted on the last). Sits a kill: drain / pool; a point
+    saves tick x drain x per_point / pool^2 seconds a kill, a share of the cycle worth `ref` (a cycle's
+    damage in the reference stat: what 100% more damage is worth)."""
+    if drain <= 0 or pool <= 0:
+        return 0.0
+    return tick * drain * per_point / pool ** 2 / cycle * ref
+
+
+def pool_weights(inp: dict, shared: dict, rules: dict, L: int, outside: float = OUTSIDE_5SR,
+                 wand_share: float = 0.0) -> dict:
+    """Intellect's pool part and stamina at L (`rest_cycle`, `pool_value`). Health also decides deaths: an
+    incidental creature joins a kill at the route model's add rate, and the character dies to it when the
+    bar can't take another fight's loss: first order, the share of the bar a fight costs (health lost /
+    health). A point then saves add rate x a death's cost x the same drain / pool^2, on top of the sits."""
+    c = rest_cycle(inp, shared, rules, L, outside, wand_share)
+    tick, ref = rules["regen_tick_s"], inp["damage_ref"][str(L)]
+    hp_per = shared["ruleset"]["health_per_stamina"]["value"]
+    death = rules["death"]["add_rate"] * rules["death"]["cost_s"]
+    return {"int_pool": pool_value(c["mana_spent"], c["mana"], 15, c["cycle_s"], tick, ref),
+            "sta": pool_value(c["health_lost"], c["health"], hp_per, c["cycle_s"], tick + death, ref)}
+
+
+def weights_at(inp: dict, shared: dict, rules: dict, L: int, outside: float = OUTSIDE_5SR,
+               wand_share: float = 0.0) -> dict:
     """Per point at L (crit and hit per 1%), the reference stat 1."""
     ep = inp["ep"]
     cls = inp["class"]
@@ -173,10 +264,11 @@ def weights_at(inp: dict, shared: dict, rules: dict, L: int, outside: float = OU
     if ep.get("agi", 0) > a60 > 0:  # the rest (attack power) as at 60, the crit part at L
         w["agi"] = ep["agi"] - a60 + shared["crit"]["per_agi_60"][cls] * melee[str(L)] / melee["60"] * crit1
     w["wand"] = 0.0
-    w["int"] = 0.0  # a bigger pool creates no mana: what is spent is drunk back (judged by ranking)
+    pw = pool_weights(inp, shared, rules, L, outside, wand_share)
+    w["sta"], w["int"] = pw["sta"], pw["int_pool"]
     if inp["kind"] == "caster":
         v = mana_value(inp, shared, rules, L)
-        w["int_crit"] = shared["crit"]["per_int_60"][cls] * crit1 * spell[str(L)] / spell["60"]
+        w["int"] += shared["crit"]["per_int_60"][cls] * crit1 * spell[str(L)] / spell["60"]
         w["spi"] = SPIRIT_MANA_S * spirit_factor(inp, outside, kill_s(shared)) * v
         w["mp5"] = v / 5
         if inp.get("wand"):
@@ -251,15 +343,14 @@ def _covers(row: dict, lo: int, hi: int) -> bool:
     return row["levels"][0] <= lo and hi <= row["levels"][1]
 
 
-# Judged from the guides' ranking when the spec has them: intellect for every mana user (its pool), spirit and
-# mp5 for a spender on a cooldown, spirit for a class without mana, stamina and armour for everyone.
+# Judged from the guides' ranking when the spec has them: spirit and mp5 for a spender on a cooldown, spirit
+# for a class without mana, armour for everyone. Intellect and stamina are computed (`pool_weights`).
 MANA = {"PRIEST", "MAGE", "WARLOCK", "SHAMAN", "PALADIN", "HUNTER", "DRUID"}
+COMPUTED_POOLS = ("sta", "int")
 
 
 def judged_stats(inp: dict) -> list:
-    out = ["sta", "armor"]
-    if inp["class"] in MANA:
-        out.append("int")
+    out = ["armor"]
     if inp["kind"] != "caster":
         out += ["spi"] + (["mp5"] if inp["class"] in MANA else [])
     return out
@@ -268,12 +359,10 @@ def judged_stats(inp: dict) -> list:
 def apply_judgments(w: dict, inp: dict, rows: list, lo: int, hi: int, rs: dict) -> tuple[dict, dict]:
     """This spec's judgment rows that cover the bracket: the ranking row
     gives the judged stats (`judged_stats`) top-down, a stat the guide
-    leaves off ranked last; intellect never below its crit part. Then the
-    wanded share and hunter melee (1 strength = 1 melee attack power for
-    hunters, cMaNGOS StatSystem; the scorer's `ap` is melee and ranged).
-    Stamina then scales by the health a point gives now over what it gave
-    the row's sources (`stamina_scale`), never above the tier the guide puts
-    over it."""
+    leaves off ranked last; the computed intellect and stamina leave the
+    ranking (their place in it no longer prices anything). Then the wanded share and hunter melee (1 strength =
+    1 melee attack power for hunters, cMaNGOS StatSystem; the scorer's `ap`
+    is melee and ranged)."""
     out, how = dict(w), {}
     for row in rows:
         if row["judgment"] == "stamina" and _covers(row, lo, hi):
@@ -281,13 +370,10 @@ def apply_judgments(w: dict, inp: dict, rows: list, lo: int, hi: int, rs: dict) 
             ranked = [s for tier in row["ranking"] for s in tier]
             ranking = [list(t) for t in row["ranking"]] + [[s for s in todo if s not in ranked]]
             ranking = [t for t in ranking if t]
+            ranking = [t for t in ([s for s in t if s not in COMPUTED_POOLS] for t in ranking) if t]
             for s in sorted(todo, key=lambda s: next(i for i, t in enumerate(ranking) if s in t)):
                 v, h = judge(out, ranking, s, inp, {k: out[k] for k in how})
-                if s == "int" and out.get("int_crit", 0) > v:
-                    v, h = out["int_crit"], f"its crit part (above the ranking's {v:.2f}, {h})"
                 out[s], how[s] = v, h + ("" if s in ranked else "; left off the guide's list: last")
-            if "sta" in how:
-                _scale_stamina(out, how, inp, ranking, stamina_scale(row, rs))
         elif row["judgment"] == "wand":
             share = sum(_share(row, L) for L in range(lo, hi + 1)) / (hi - lo + 1)
             out["wand"], how["wand"] = share * out.get("wand_per_share", 0.0), f"wanded share {share:.2f}"
@@ -301,29 +387,12 @@ def apply_judgments(w: dict, inp: dict, rows: list, lo: int, hi: int, rs: dict) 
             tiers = st["ranking"] if st else []
             t = next((i for i, tier in enumerate(tiers) if "str" in tier), None)
             above = [out[s] / COST[s] for tier in tiers[:t] for s in tier
-                     if t is not None and s in COST and s not in ("crit", "hit") and out.get(s, 0) > 0]
+                     if t is not None and s in COST and s not in ("crit", "hit", *COMPUTED_POOLS) and out.get(s, 0) > 0]
             if above and melee > min(above) * COST["str"]:
                 melee, h = min(above) * COST["str"], h + "; held under what the stamina row ranks above strength"
             out["str"], out["ap"], how["str"] = melee, out["rap"] + melee, h
-    for k in ("int_crit", "wand_per_share"):
-        out.pop(k, None)
+    out.pop("wand_per_share", None)
     return out, how
-
-
-def _scale_stamina(out: dict, how: dict, inp: dict, ranking: list, f: float) -> None:
-    if f == 1:
-        return
-    def val(s):
-        return out[s] / COST[s] if s in how else _anchor(out, s, inp)
-
-    t = next(i for i, tier in enumerate(ranking) if "sta" in tier)
-    above = next(([val(s) for s in tier if val(s) > 0] for tier in reversed(ranking[:t])
-                  if any(val(s) > 0 for s in tier)), None)
-    cap = min(above) * COST["sta"] if above else math.inf
-    v = min(out["sta"] * f, max(cap, out["sta"]))
-    held = " (held at the tier above)" if v < out["sta"] * f else ""
-    how["sta"] += f"; x{f:g} for the health a point gives now{held}"
-    out["sta"] = v
 
 
 def _share(row: dict, L: int) -> float:
@@ -347,7 +416,9 @@ def brackets(inp: dict, shared: dict, rules: dict, rows: list, outside: float = 
     judgments (which read the bracket's values), in scorer keys."""
     out = []
     for lo, hi in BRACKETS:
-        ws = [weights_at(inp, shared, rules, L, outside) for L in range(lo, hi + 1)]
+        wand = next((r for r in rows if r["judgment"] == "wand"), None)
+        ws = [weights_at(inp, shared, rules, L, outside, _share(wand, L) if wand else 0.0)
+              for L in range(lo, hi + 1)]
         m = {k: sum(w.get(k, 0.0) for w in ws) / len(ws) for k in ws[0]}
         j, how = apply_judgments(m, inp, rows, lo, hi, shared["ruleset"])
         out.append({"from": lo, "to": hi, "weights": scorer_keys(j, inp), "judged": how})

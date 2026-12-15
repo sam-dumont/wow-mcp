@@ -24,7 +24,8 @@ offline and fails when one doesn't follow:
     uv run python tools/level_weights/export.py --check     # offline, a second
 
 `--wago DIR` holds SpellEffect, SpellLevels, SpellMisc, SpellCastTimes,
-SpellDuration, SpellPower, ItemSparse, ItemEffect, ItemXItemEffect,
+SpellDuration, SpellPower, SpellCooldowns, SpellRange,
+ExpectedStat, ItemSparse, ItemEffect, ItemXItemEffect,
 TraitDefinition, TraitDefinitionEffectPoints, CurvePoint and SpellClassOptions
 as `<Table>.csv`; `--sod DIR` chancetomeleecrit.txt,
 chancetospellcrit.txt and octbasempbyclass.txt at SOD_COMMIT.
@@ -64,6 +65,12 @@ RULES = {
     "kill_s": le.KILL_S,
     "outside_5sr": le.OUTSIDE_5SR,
     "spirit_mana_s": le.SPIRIT_MANA_S,
+    "regen_tick_s": 2.0,
+    "run_speed_yd_s": 7.0,
+    "death": {"add_rate": 0.043, "cost_s": 300.0},
+    "kill_time": {"at_1": 11.0, "at_60": 30.0,
+                  "class_factor": {"WARRIOR": 1.15, "PALADIN": 1.1, "HUNTER": 0.8, "ROGUE": 1.0, "PRIEST": 1.05,
+                                   "SHAMAN": 1.0, "MAGE": 0.9, "WARLOCK": 0.85, "DRUID": 1.0}},
 }
 SOURCES = {
     "gcd_s": "client: SpellCooldowns.StartRecoveryTime 1500 on the spenders",
@@ -78,6 +85,15 @@ SOURCES = {
               "an uncalibrated prior: Spirit Tap's 15 s over a kill",
     "outside_5sr": "the one assumption: share of a kill's time outside the five-second rule; no public source",
     "spirit_mana_s": "Forever: 6.25 + Spirit/8 mana a second for every class (WoWSims Forever sim/core/mana.go)",
+    "regen_tick_s": "Classic rule: health and mana (food and drink included: their auras 84 and 85 add to it) "
+                    "regenerate on a 2 s tick (cMaNGOS Player::RegenerateAll, REGEN_TIME_FULL 2000)",
+    "run_speed_yd_s": "Classic rule: base run speed 7 yards a second (warcraft.wiki.gg 'Movement speed'), the "
+                      "creature's run in from the opener's range",
+    "death": "Polestar's priors (tools/lib/sim/params.js at the pinned tag): extraKill 0.043 incidental kills "
+             "per objective kill (mobs in the way, fitted to level checkpoints), deathRisk 300 s lost to a deadly "
+             "crossing (deaths, corpse runs, detours)",
+    "kill_time": "a fight's length: Polestar's kill-time priors killSec1 11 s, killSec60 30 s, linear, times its "
+                 "CLASS_FACTOR (fitzforge/polestar rust/crates/forge-sim/src/params.rs at the pinned tag)",
 }
 # Forever's crit per agility and per intellect at 60, in per cent a point (WoWSims Forever
 # base_stats_auto_gen.go CritPerAgiMaxLevel / CritPerIntMaxLevel, from the game files).
@@ -100,6 +116,10 @@ SPENDERS = {
     "PALADIN": (["Holy Strike"], []),
     "HUNTER": (["Arcane Shot"], []),
 }
+# A physical spec's mana: its spender each cooldown (`each`; a paladin's Judgement, which spends the seal it
+# then puts back: `with`), and what it casts once a kill (`kill`: a hunter's Serpent Sting).
+MANA_LOOP = {"PALADIN": {"each": "Judgement", "with": ["Seal of Righteousness"]},
+             "HUNTER": {"kill": ["Serpent Sting"]}}
 KIND = {"PRIEST": "caster", "MAGE": "caster", "WARLOCK": "caster", "DRUID/balance": "caster",
         "SHAMAN/elemental": "caster", "SHAMAN/enhancement": "physical", "PALADIN": "physical", "HUNTER": "physical"}
 SIM_BUILD = {"HUNTER/survival": "HUNTER/survival_ranged"}  # Survival levels at range (the simulator's sv.siml)
@@ -126,6 +146,11 @@ SPELL_MOD_AURAS = {"107", "108"}
 SPELLMOD_HIT = "16"
 CASTER = "1"  # ImplicitTarget 1: the caster
 HIT_PATHS = "research/classes.json"
+# Who the creature hits: melee specs the whole fight; ranged specs after its run in from the spender's range;
+# a pet that tanks from the level its summon is learned (client SpellLevels): Tame Beast, Summon Voidwalker.
+RANGED = {"PRIEST", "MAGE", "WARLOCK", "DRUID/balance", "SHAMAN/elemental", "HUNTER"}
+PET_TANK = {"HUNTER": 1515, "WARLOCK": 697}
+EXPANSION = "-2"  # ExpectedStat's rows for this client (the only expansion it carries)
 
 FALLBACK = "stats outside this model add zero"
 
@@ -152,6 +177,9 @@ def client_inputs(wago: Path) -> dict:
     cast = {r["ID"]: _n(r["Base"]) for r in _csv(wago, "SpellCastTimes")}
     dur = {r["ID"]: _n(r["Duration"]) for r in _csv(wago, "SpellDuration")}
     power = {r["SpellID"]: r for r in _csv(wago, "SpellPower") if r["OrderIndex"] == "0"}
+    cds = {r["SpellID"]: max(_n(r["RecoveryTime"]), _n(r["CategoryRecoveryTime"])) / 1000
+           for r in _csv(wago, "SpellCooldowns") if r["DifficultyID"] == "0"}
+    ranges = {r["ID"]: _n(r["RangeMax_0"]) for r in _csv(wago, "SpellRange")}
     ref = json.loads(CLASSREF.read_text(encoding="utf-8"))["classes"]
 
     def spell_effect(sid: str, kinds: tuple) -> dict:
@@ -177,7 +205,8 @@ def client_inputs(wago: Path) -> dict:
                         "max_level": int(lv["MaxLevel"]), "spell_level": int(lv["SpellLevel"]),
                         "coef": round(_n(e["EffectBonusCoefficient"]), 4),
                         "cast_s": max(0.0, cast.get(m["CastingTimeIndex"], 0)) / 1000,
-                        "mana": _n(p.get("ManaCost")), "mana_pct": _n(p.get("PowerCostPct"))})
+                        "mana": _n(p.get("ManaCost")), "mana_pct": _n(p.get("PowerCostPct")),
+                        "cd_s": cds.get(str(sid), 0.0), "range_yd": ranges.get(m["RangeIndex"], 0.0)})
         if key.endswith("/heal"):
             heals[cls] = out
         else:
@@ -189,8 +218,29 @@ def client_inputs(wago: Path) -> dict:
     spirit_tap = {"chance_pct": 100.0, "ranks": st_talent["max"], "spirit_pct": _n(tap["0"]["EffectBasePointsF"]),
                   "casting_pct": _n(tap["1"]["EffectBasePointsF"]),
                   "duration_s": dur[misc[str(SPIRIT_TAP["aura_spell"])]["DurationIndex"]] / 1000}
-    return {"spenders": spenders, "heals": heals, "spirit_tap": spirit_tap, "drinks": drinks(wago, eff, misc, dur),
-            "hit_talents": hit_talents(wago, eff, ref)}
+    def mana_ranks(name: str) -> list:
+        rows = sorted((int(lvl), s["id"]) for lvl, rr in ref[cls]["spells"].items() for s in rr if s["name"] == name)
+        return [{"spell": sid, "name": name, "avail": avail, "mana": _n(power.get(str(sid), {}).get("ManaCost")),
+                 "mana_pct": _n(power.get(str(sid), {}).get("PowerCostPct")), "cd_s": cds.get(str(sid), 0.0)}
+                for avail, sid in rows]
+
+    loops = {}
+    for cls, loop in MANA_LOOP.items():
+        loops[cls] = {"each": mana_ranks(loop["each"]) if "each" in loop else None,
+                      "with": [mana_ranks(n) for n in loop.get("with", [])],
+                      "kill": [mana_ranks(n) for n in loop.get("kill", [])]}
+    return {"spenders": spenders, "heals": heals, "mana_loops": loops, "spirit_tap": spirit_tap,
+            "drinks": drinks(wago, eff, misc, dur),
+            "foods": drinks(wago, eff, misc, dur, aura="84"), "hit_talents": hit_talents(wago, eff, ref),
+            "creature": creature(wago),
+            "pet_from": {c: int(levels[str(s)]["SpellLevel"]) for c, s in PET_TANK.items()}}
+
+
+def creature(wago: Path) -> dict:
+    """The client's expected same-level creature: its health and melee DPS by level (ExpectedStat)."""
+    return {r["Lvl"]: {"health": _n(r["CreatureHealth"]), "dps": round(_n(r["CreatureAutoAttackDps"]), 3),
+                       "armor_constant": _n(r["ArmorConstant"]), "player_health": _n(r["PlayerHealth"])}
+            for r in _csv(wago, "ExpectedStat") if r["ExpansionID"] == EXPANSION and int(r["Lvl"]) in LEVELS}
 
 
 def hit_talents(wago: Path, eff: dict, ref: dict) -> dict:
@@ -275,16 +325,17 @@ def talent_hit(inp: dict, client: dict) -> dict | None:
             "path": f"{HIT_PATHS} paths/{inp['class']} ({path.get('method')}, {path.get('spec')})"}
 
 
-def drinks(wago: Path, eff: dict, misc: dict, dur: dict) -> list:
+def drinks(wago: Path, eff: dict, misc: dict, dur: dict, aura: str = "85") -> list:
     """The water a character can buy: common items with a vendor price whose use is a mana regeneration aura
-    (SpellEffect 6, aura 85 on mana: points per 5 s), by required level."""
+    (SpellEffect 6, aura 85 on mana: points per 5 s), by required level; with aura 84 (health regeneration)
+    the food. `mana_s`/`mana` are then health."""
     items = {r["ID"]: r for r in _csv(wago, "ItemSparse")
              if _n(r["BuyPrice"]) > 0 and r.get("OverallQualityID") == "1"}
     spell = {r["ID"]: r["SpellID"] for r in _csv(wago, "ItemEffect")}
     out = []
     for r in _csv(wago, "ItemXItemEffect"):
         it, sid = items.get(r["ItemID"]), spell.get(r["ItemEffectID"])
-        es = [e for e in eff.get(sid or "", []) if e["Effect"] == "6" and e["EffectAura"] == "85"
+        es = [e for e in eff.get(sid or "", []) if e["Effect"] == "6" and e["EffectAura"] == aura
               and e["EffectMiscValue_0"] == "0"]
         if it and es and sid in misc and not it["Display_lang"].startswith("Deprecated") and int(r["ItemID"]) < 200000:
             per5, secs = _n(es[0]["EffectBasePointsF"]), dur.get(misc[sid]["DurationIndex"], 0) / 1000
@@ -331,7 +382,17 @@ def spec_inputs(spec: str, client: dict, sim: dict, shared: dict) -> dict:
     inp = {"spec": spec, "build": build, "sim": key, "class": cls, "kind": kind, "ep": ep,
            "ep_nohit": nohit if capped else None,
            "spender": _by(build, client["spenders"]) if kind != "none" else None}
-    inp["damage_scale"] = damage_scale(inp, s, client, shared)
+    ref, at60 = damage_ref(inp, s, client, shared)
+    inp["damage_scale"] = {L: round(v / at60, 4) for L, v in ref.items()}
+    inp["damage_ref"] = {L: round(v, 2) for L, v in ref.items()}
+    inp["kit"] = kit(cls)
+    if kind == "physical":
+        loop = client["mana_loops"].get(cls, {})
+        inp["mana_loop"] = {"each": loop.get("each") or inp["spender"], "with": loop.get("with", []),
+                            "kill": loop.get("kill", [])}
+    inp["reach"] = "ranged" if _by(build, {k: True for k in RANGED}, False) else "melee"
+    if cls in PET_TANK:
+        inp["pet_from"] = client["pet_from"][cls]
     if th := talent_hit(inp, client):
         inp["talent_hit"] = th
     if build == SPIRIT_TAP["spec"]:
@@ -349,6 +410,40 @@ def _weapons(kind: set) -> list:
             if v.get("class") == 2 and v.get("quality") == 2 and v.get("inv") in kind and v["stats"].get("dps")]
 
 
+# The kit a character wears at L, for its pools and armour: per slot the mean of the uncommon items of its
+# armour type usable from L-5 to L (data/game-items.json, as the weapons). Armour types by level: plate from
+# 40 for warriors and paladins (mail before), mail from 40 for hunters and shamans (leather before).
+KIT_SLOTS = {"head": ({1}, None), "shoulder": ({3}, None), "chest": ({5, 20}, None), "waist": ({6}, None),
+             "legs": ({7}, None), "feet": ({8}, None), "wrist": ({9}, None), "hands": ({10}, None),
+             "back": ({16}, 1), "neck": ({2}, 0), "finger": ({11}, 0)}
+KIT_COUNT = {"finger": 2}
+ARMOR_TYPE = {"WARRIOR": (3, 4), "PALADIN": (3, 4), "HUNTER": (2, 3), "SHAMAN": (2, 3), "ROGUE": (2, 2),
+              "DRUID": (2, 2), "PRIEST": (1, 1), "MAGE": (1, 1), "WARLOCK": (1, 1)}
+ARMOR_TYPE_FROM = 40
+
+
+def kit(cls: str) -> dict:
+    """{L: {"armor", "sta", "int"}}: the mean uncommon item of each slot (KIT_SLOTS) the class wears at L."""
+    from wowstats import gear
+
+    items = [v for v in json.loads((ROOT / "data" / "game-items.json").read_text(encoding="utf-8"))["items"].values()
+             if v.get("class") == 4 and v.get("quality") == 2]
+    by_slot = {k: [(gear.available_level(v), v) for v in items if v.get("inv") in invs] for k, (invs, _) in
+               KIT_SLOTS.items()}
+    out = {}
+    for L in LEVELS:
+        sub = ARMOR_TYPE[cls][L >= ARMOR_TYPE_FROM]
+        tot = dict.fromkeys(("armor", "sta", "int"), 0.0)
+        for k, (_, fixed) in KIT_SLOTS.items():
+            want = sub if fixed is None else fixed
+            near = [v for lv, v in by_slot[k] if L - WEAPON_WINDOW <= lv <= L and v.get("subclass") == want]
+            for stat in tot:
+                if near:
+                    tot[stat] += KIT_COUNT.get(k, 1) * sum(v["stats"].get(stat, 0) for v in near) / len(near)
+        out[str(L)] = {k: round(v, 1) for k, v in tot.items()}
+    return out
+
+
 def weapon_dps(spec: str) -> dict:
     """The median uncommon weapon of the spec's kind usable from L-5 to L, L = 1..59."""
     import statistics
@@ -360,8 +455,11 @@ def weapon_dps(spec: str) -> dict:
     return {L: m[L] or first for L in LEVELS}
 
 
-def damage_scale(inp: dict, s: dict, client: dict, shared: dict) -> dict:
-    """A per cent of damage at L over at the simulator's 60, in the reference stat (leveleasy.damage_scale).
+def damage_ref(inp: dict, s: dict, client: dict, shared: dict) -> dict:
+    """The damage at L with no gear (and the simulator's at 60) in the reference stat: what doubling it is
+    worth, so a per
+    cent of damage at L over at 60 is its ratio (leveleasy.damage_scale), and a share of the cycle saved is
+    that share of it (leveleasy.pool_value).
     Caster: the nuke's (base damage / coefficient + spell damage); at 60 the preset's final spell damage and
     the nuke's school, at L none. Physical: 14 x weapon DPS + attack power (ranged for hunters); at 60 the
     preset's weapon and final attack power, at L the median uncommon weapon and the level's base attack
@@ -378,14 +476,24 @@ def damage_scale(inp: dict, s: dict, client: dict, shared: dict) -> dict:
 
         school = le._school(inp)
         at60 = per_coef(60) + st["sp"] + (st.get(school, 0) if school else 0)
-        return {str(L): round(per_coef(L) / at60, 4) for L in LEVELS}
+        return {str(L): per_coef(L) for L in LEVELS}, at60
     items = json.loads((ROOT / "data" / "game-items.json").read_text(encoding="utf-8"))["items"]
     hunter = inp["class"] == "HUNTER"
     w60 = s["weapons60"][2 if hunter else 0]
     d60 = 14 * items[str(w60)]["stats"]["dps"] + st["rap" if hunter else "ap"]
     wl = weapon_dps(inp["build"])
     base = shared["base_attack"][inp["class"]]
-    return {str(L): round((14 * wl[L] + base[str(L)]["rap" if hunter else "ap"]) / d60, 4) for L in LEVELS}
+    return {str(L): 14 * wl[L] + base[str(L)]["rap" if hunter else "ap"] for L in LEVELS}, d60
+
+
+def health_below(shared: dict, first: int = 25) -> None:
+    """Base health below the first level wowsims/sod tabulates (25): the client's expected player health
+    curve (ExpectedStat PlayerHealth) anchored on the class's 25, not a line run back from 25-40."""
+    ph = {L: shared["creature"][str(L)]["player_health"] for L in LEVELS}
+    for rows in shared["base_attack"].values():
+        at = rows[str(first)]["hp"]
+        for L in range(1, first):
+            rows[str(L)]["hp"] = round(at * ph[L] / ph[first], 1)
 
 
 def base_attack(sod: Path) -> dict:
@@ -406,6 +514,7 @@ def base_attack(sod: Path) -> dict:
         for lv, b in re.findall(r"(\d+): \{(.*?)\n\t\t\}", blk, re.S):
             got = {k: v.strip() for k, v in re.findall(r"stats\.(\w+):\s*([^,]+),", b)}
             pts[int(lv)] = {"str": float(got["Strength"]), "agi": float(got["Agility"]),
+                            "hp": float(got["Health"]), "sta": float(got["Stamina"]),
                             "int": float(got["Intellect"]), "spi": float(got["Spirit"]),
                             "ap": got["AttackPower"], "rap": got.get("RangedAttackPower", got["AttackPower"])}
         lvls = sorted(pts)
@@ -420,6 +529,7 @@ def base_attack(sod: Path) -> dict:
             return max(0.0, int(m.group(2)) * L - int(m.group(3)) if m else float(pts[lvls[0]][k]))
 
         out[c] = {str(L): {"int": round(lin("int", L), 1), "spi": round(lin("spi", L), 1),
+                           "hp": round(lin("hp", L), 1), "sta": round(lin("sta", L), 1),
                            "ap": round(formula("ap", L) + per_str.get(c, 1) * lin("str", L)
                                      + per_agi.get(c, 0) * lin("agi", L), 1),
                            "rap": round(formula("rap", L) + (2 if c == "HUNTER" else 1) * lin("agi", L), 1)}
@@ -464,6 +574,10 @@ def build(wago: Path, sod: Path) -> dict:
     shared = sod_inputs(sod)
     shared["drink_mana_s"] = drink_rate(client["drinks"])
     shared["drinks"] = client["drinks"]
+    shared["food_hp_s"] = drink_rate(client["foods"])
+    shared["foods"] = client["foods"]
+    shared["creature"] = client["creature"]
+    health_below(shared)
     judgments = le.load_judgments()
     shared["ruleset"] = judgments["ruleset"]
     inputs, specs = {}, {}
@@ -485,8 +599,9 @@ def build(wago: Path, sod: Path) -> dict:
     return {
         "schema": SCHEMA,
         "about": "Levelling stat weights per spec and level bracket: WoWSims Forever's level-60 weights carried "
-                 "down by the game's tables, sourced rules for mana and hit, declared judgments for stamina, the "
-                 "wand and hunter melee (wowstats/leveleasy.py; docs/level-weights.md). Built by "
+                 "down by the game's tables, sourced rules for mana, hit and the pools (a kill of the client's "
+                 "expected creature), declared judgments for armour, the wand and hunter melee "
+                 "(wowstats/leveleasy.py; docs/level-weights.md). Built by "
                  "tools/level_weights/export.py; do not edit. A spec with status 'modelled' scores gear below 60; "
                  "healing brackets use trained direct heals.",
         "rules": RULES, "rule_sources": SOURCES,
