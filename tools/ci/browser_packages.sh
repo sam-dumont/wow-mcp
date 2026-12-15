@@ -45,6 +45,12 @@ mkdir -p "$dir"
 # back into the cache depends on it, so it is said here and not assumed.
 echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99-keep-downloaded >/dev/null
 
+# The runner image lists Microsoft's package repository, which the browsers
+# don't need. When it answers 403 (2026-12-15: "InRelease 403 Forbidden ...
+# is no longer signed"), apt-get update fails and with it the whole install,
+# though every package comes from Ubuntu. So apt is not asked about it.
+sudo find /etc/apt/sources.list.d -maxdepth 1 -name '*microsoft*' -delete
+
 had=$(debs "$dir" | wc -l)
 sudo find "$dir" -maxdepth 1 -name '*.deb' -exec cp -t "$archives" {} +
 before=$(debs "$archives")
