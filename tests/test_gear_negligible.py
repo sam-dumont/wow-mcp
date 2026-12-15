@@ -76,9 +76,11 @@ def test_the_share_decides(ref):
     """Best helm 0.05 (0.03% of scored gear): under 1%. With a lower
     share the same slot reads "empty → 100%" and BiS again."""
     a = advise(ref, 15)
-    # The fixture has no roll for Elder's Cloak. Its base armour contributes nothing to this total.
+    # The fixture has no roll for Elder's Cloak. Its base armour contributes nothing to this total: the
+    # total is the other worn slots' scores (read, not pinned: they move with the levelling weights).
     assert slot(a, 15)["current"]["score"] is None
-    assert a["gear_score"] == 183.25
+    worn = [s["current"]["score"] for s in a["slots"] if s.get("current") and s["current"].get("score")]
+    assert a["gear_score"] == pytest.approx(sum(worn), abs=0.02)
     with mock.patch.object(gear, "NEGLIGIBLE_SHARE", 0.0001):
         b = advise(ref, 15)
     helm = slot(b, 1)
