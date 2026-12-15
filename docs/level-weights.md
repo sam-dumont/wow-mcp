@@ -62,9 +62,9 @@ damage for casters, attack power for melee, ranged attack power for hunters = 1)
 
 | Rule | What it does | Source |
 |---|---|---|
-| Regeneration is drinking time saved (casters' spirit and mp5) | In steady state a kill-and-rest cycle drinks back what it spends, so a mana regenerated is a mana not drunk: one mana a second saves 1/D seconds of rest a second (D: the drink's mana a second at L). A point of spell damage cuts the casts, and so both the casting and the mana to drink back, by coefficient / nuke damage. One mana a second = nuke damage / (coefficient x D) spell damage, whatever the cycle's length. Spirit: 1/8 mana a second outside the five-second rule. mp5: a fifth of a mana a second | Drinks: the Forever client's items with a vendor price whose use is a mana regeneration aura (SpellEffect 6, aura 85: points per 5 s), the usual drink of each required level (Refreshing Spring Water 8.4 mana a second at 1, Moonberry Juice 66.4 at 35, Morning Glory Dew 97.8 at 45, 140 at 55). Spells: Forever client tables at 1.60.1.71139. Spirit's rate: WoWSims Forever `sim/core/mana.go` (6.25 + Spirit/8 a second, every class) |
+| Regeneration is drinking time saved (casters' spirit and mp5) | In steady state a kill-and-rest cycle drinks back what it spends, so a mana regenerated is a mana not drunk: one mana a second saves 1/D seconds of rest a second (D: the drink's mana a second at L). A point of spell damage cuts the casts, and so both the casting and the mana to drink back, by coefficient / nuke damage. One mana a second = nuke damage / (coefficient x D) spell damage, whatever the cycle's length. Spirit: 1/8 mana a second outside the five-second rule. mp5: a fifth of a mana a second | Drinks: the Forever client's items with a vendor price whose use is a mana regeneration aura (SpellEffect 6, aura 85: points per 5 s), the usual drink of each required level (Refreshing Spring Water 10.6 mana a second at 1, Moonberry Juice 83.0 at 35, Morning Glory Dew 122.2 at 45, 147 at 55, the 1 December patch included; the lower of the two drinks at 55 on a tie). Spells: Forever client tables at 1.60.1.71427. Spirit's rate: WoWSims Forever `sim/core/mana.go` (6.25 + Spirit/8 a second, every class) |
 | A pool is not a rate (intellect and stamina) | Everything spent is drunk or eaten back, so a bigger pool only means fewer sits. A kill takes `drain` from a pool of size `P`: `drain / P` sits a kill. A sit's fixed cost is one regeneration tick (half a tick before the first, half wasted on the last), so a point adding `p` to the pool saves `tick x drain x p / P^2` seconds a kill, a share of the cycle (the kill's 40 s plus the longer of eating and drinking it back) worth that share of the damage at L in the reference stat. A caster's intellect also gets the deaths term below on an add's mana (an add's kill comes inside the fight, with no pull between to regenerate; out of mana a caster has only its wand). Intellect adds its crit part. No mana spent, no intellect: warriors, rogues, a druid in form | the steady-state argument; tick: cMaNGOS `Player::RegenerateAll` (2 s; food and drink auras 84 and 85 add on it) |
-| The kill | One same-level open-world creature: the client's expected health, melee DPS and armour constant at L (`ExpectedStat`), the ruleset's open-world damage. Fight length: Polestar's kill-time priors (11 s at 1 to 30 s at 60) times its class factor. Mana: a caster's spells carry the damage the wand doesn't (creature health x spell share / the nuke's damage per mana); a physical spec casts its spender each cooldown (ret: Judgement and the seal it puts back; hunters: Arcane Shot, and Serpent Sting once a kill); less the spirit regeneration of the kill. Health: the creature's DPS for the part of the fight it reaches the character (melee all of it; ranged after its run in from the spender's range at 7 yards a second; once a hunter's or warlock's pet tanks, from level 10, only the adds: the pet holds the kill's creature, not an incidental one), less what the kit's armour stops | client `ExpectedStat`, `SpellCooldowns`, `SpellRange`, `SpellLevels` (Tame Beast, Summon Voidwalker) at 1.60.1.71139; Polestar `params.rs` and `params.js` at the pinned tag |
+| The kill | One same-level open-world creature: the client's expected health, melee DPS and armour constant at L (`ExpectedStat`), the ruleset's open-world damage. Fight length: Polestar's kill-time priors (11 s at 1 to 30 s at 60) times its class factor. Mana: a caster's spells carry the damage the wand doesn't (creature health x spell share / the nuke's damage per mana); a physical spec casts its spender each cooldown (ret: Judgement and the seal it puts back; hunters: Arcane Shot, and Serpent Sting once a kill); less the spirit regeneration of the kill. Health: the creature's DPS for the part of the fight it reaches the character (melee all of it; ranged after its run in from the spender's range at 7 yards a second; once a hunter's or warlock's pet tanks, from level 10, only the adds: the pet holds the kill's creature, not an incidental one), less what the kit's armour stops | client `ExpectedStat`, `SpellCooldowns`, `SpellRange`, `SpellLevels` (Tame Beast, Summon Voidwalker) at 1.60.1.71427; Polestar `params.rs` and `params.js` at the pinned tag |
 | The kit | The pools and armour count the character's gear: per slot, the mean uncommon item of its armour type usable from L-5 to L (like the weapons). Plate from 40 for warriors and paladins (mail before), mail from 40 for hunters and shamans (leather before). Base health below 25 follows the client's expected player health curve, anchored on the class's 25 | `data/game-items.json`; wowsims/sod `base_stats.go`; client `ExpectedStat.PlayerHealth` |
 | Deaths (stamina) | An incidental creature joins a kill at Polestar's rate (0.043 a kill) and kills the character when the bar can't take its fight on top: first order, the share of the bar the add's fight costs (an add reaches a pet's master too). A death costs Polestar's 300 s. A stamina point saves `0.043 x 300 x add loss x 15 / P^2` seconds a kill on top of the sits; a caster's intellect the same on the add's mana. A caster dies only when both bars run out (out of mana alone it wands and fears, low on health alone it heals or kills first), so each term is weighed by the add's share of the other bar | Polestar `params.js`: `extraKill`, `deathRisk`; both bars: recorded solo same-level add fights of a mana class (combat log, 30 Nov to 15 Dec 2026): 0 deaths in 6 that ran out of mana only, 0 in 7 under 10% health only, 9 in 9 where both ran out |
 | The nuke | Priest: Smite, Mind Blast from 10. Mage: Fireball, then Frostbolt (frost, arcane) or Fireball (fire). Warlock: Shadow Bolt. Balance: Wrath. Elemental: Lightning Bolt | the guides' levelling rotations; ranks and trainer levels from `data/class-reference.json` |
@@ -73,7 +73,7 @@ damage for casters, attack power for melee, ranged attack power for hunters = 1)
 | Hit when the preset caps it | Beast mastery, marksmanship and ranged survival wear enough hit to cap; hit's weight comes from a second run of the preset less its gear's hit rating (37 rating each) | `sim60.py --nohit` |
 | Base attack power by level | Class base strength and agility at 25/40/50/60, linear between, through the class's formula and its attack power per point | wowsims/sod `base_stats.go`; hunters 2 ranged attack power per agility (WoWSims Forever `hunter.go`) |
 | Levelling build | Protection warrior levels as arms, protection paladin as retribution; survival as the simulator's ranged Survival build (`sv.siml`) | `wowstats/levelspecs.py`; Warcraft Tavern's Forever guides for tanks; the owner for ranged survival |
-| Talent hit | A talent's hit by rank: SpellEffect aura 54 (melee and ranged), 55 (spell), or a hit-chance spell modifier (aura 107, misc 16) for the spells its class mask names; ranks through TraitDefinitionEffectPoints and CurvePoint. Shadow Focus (15260): aura 107 on Mind Blast's and Mind Flay's mask, not Smite's, curve 1/2/3/4/5% | Forever client tables at 1.60.1.71139; the levels from the knowledge base's consensus levelling paths (one spec a class: shadow, frost, affliction, enhancement, combat, feral, beast mastery, arms, retribution). Other specs count no talent hit |
+| Talent hit | A talent's hit by rank: SpellEffect aura 54 (melee and ranged), 55 (spell), or a hit-chance spell modifier (aura 107, misc 16) for the spells its class mask names; ranks through TraitDefinitionEffectPoints and CurvePoint. Shadow Focus (15260): aura 107 on Mind Blast's and Mind Flay's mask, not Smite's, curve 1/2/3/4/5% | Forever client tables at 1.60.1.71427; the levels from the knowledge base's consensus levelling paths (one spec a class: shadow, frost, affliction, enhancement, combat, feral, beast mastery, arms, retribution). Other specs count no talent hit |
 | Low-level penalty | A rank below 20 loses 3.75% of its coefficient a level under 20 | cMaNGOS CalculateLevelPenalty |
 
 **Assumptions, once.** Mana is what sets the rest for spirit and mp5 (the cycle drinks back what it spends;
@@ -176,23 +176,23 @@ and stamina are computed from the kill (the rules above). Wand per wand DPS.
 
 | Bracket | Int | Spi | Sta | mp5 | 1% crit | 1% hit | Wand DPS |
 |---|---|---|---|---|---|---|---|
-| 1-10 | 0.43 | 0.80 (0.34-1.25) | 1.09 | 1.46 | 0.8 | 0.7 | 1.57 |
-| 11-20 | 0.17 | 0.53 (0.23-0.84) | 0.23 | 0.98 | 1.2 | 1.0 | 2.62 |
-| 21-30 | 0.15 | 0.55 (0.23-0.86) | 0.21 | 1.00 | 2.0 | 1.7 | 2.62 |
-| 31-40 | 0.18 | 0.66 (0.28-1.04) | 0.27 | 1.21 | 3.2 | 2.7 | 2.62 |
-| 41-50 | 0.46 | 0.72 (0.31-1.13) | 0.69 | 1.32 | 5.0 | 1.5 | 1.22 |
-| 51-59 | 0.63 | 0.72 (0.31-1.13) | 0.82 | 1.32 | 7.0 | 0 | 0.87 |
+| 1-10 | 0.43 | 0.79 (0.34-1.24) | 1.11 | 1.45 | 0.8 | 0.7 | 1.57 |
+| 11-20 | 0.17 | 0.53 (0.23-0.84) | 0.24 | 0.98 | 1.2 | 1.0 | 2.62 |
+| 21-30 | 0.15 | 0.55 (0.23-0.86) | 0.22 | 1.00 | 2.0 | 1.7 | 2.62 |
+| 31-40 | 0.19 | 0.66 (0.28-1.04) | 0.29 | 1.21 | 3.2 | 2.7 | 2.62 |
+| 41-50 | 0.48 | 0.72 (0.31-1.13) | 0.73 | 1.32 | 5.0 | 1.5 | 1.22 |
+| 51-59 | 0.67 | 0.79 (0.34-1.24) | 0.89 | 1.44 | 7.0 | 0 | 0.87 |
 
 At 55 a kill spends about 2,090 mana of a 3,220 pool and a 55 creature takes about 1,530 of a 2,200 health
 bar, so an add empties both: intellect and stamina are mostly that add, each weighed by the other bar's
 share. Staff of Lore (+40 spell damage, +5 intellect, +18 spirit) against Staff of the Shade (+15 stamina,
-+37 shadow damage) at level 45: **55.3 against 47.3**.
++37 shadow damage) at level 45: **55.4 against 48.0**.
 
 ## Every computed spec at 31-40
 
 | Spec | Reference = 1 | Top five at 31-40 per point (crit and hit per 1%, weapon and wand per DPS) | Stamina |
 |---|---|---|---|
-| PRIEST/shadow | Spell dmg | 1% crit 3.23, 1% hit 2.74, Wand DPS 2.62, mp5 1.21, Spell dmg 1.00 | 0.27 |
+| PRIEST/shadow | Spell dmg | 1% crit 3.23, 1% hit 2.74, Wand DPS 2.62, mp5 1.21, Spell dmg 1.00 | 0.29 |
 | MAGE/arcane | Spell dmg | 1% hit 2.18, 1% crit 1.46, Spell dmg 1.00, Arcane dmg 0.90, mp5 0.49 | 0.25 |
 | MAGE/fire | Spell dmg | 1% hit 2.33, 1% crit 1.63, Spell dmg 1.00, Fire dmg 0.88, mp5 0.47 | 0.25 |
 | MAGE/frost | Spell dmg | 1% crit 1.30, Spell dmg 1.00, Frost dmg 1.00, mp5 0.49, Sta 0.25 | 0.25 |
@@ -200,17 +200,17 @@ share. Staff of Lore (+40 spell damage, +5 intellect, +18 spirit) against Staff 
 | WARLOCK/demonology | Spell dmg | Wand DPS 2.63, 1% hit 1.34, Spell dmg 1.00, 1% crit 0.87, Fire dmg 0.75 | 0.06 |
 | WARLOCK/destruction | Spell dmg | Wand DPS 2.63, 1% hit 1.13, 1% crit 1.02, Spell dmg 1.00, Fire dmg 0.65 | 0.06 |
 | SHAMAN/elemental | Spell dmg | 1% hit 2.72, 1% crit 1.91, Spell dmg 1.00, Nature dmg 0.88, mp5 0.60 | 0.16 |
-| SHAMAN/enhancement | AP | Weapon DPS 14.17, 1% crit 10.42, 1% hit 8.22, Str 2.20, mp5 1.84 | 0.58 |
-| PALADIN/retribution | AP | 1% hit 22.13, Weapon DPS 14.14, 1% crit 11.27, mp5 2.84, Str 2.40 | 0.57 |
-| PALADIN/protection | AP | 1% hit 22.13, Weapon DPS 14.14, 1% crit 11.27, mp5 2.84, Str 2.40 | 0.57 |
+| SHAMAN/enhancement | AP | Weapon DPS 14.17, 1% crit 10.42, 1% hit 8.22, Str 2.20, mp5 1.84 | 0.61 |
+| PALADIN/retribution | AP | 1% hit 22.13, Weapon DPS 14.14, 1% crit 11.27, mp5 2.84, Str 2.40 | 0.60 |
+| PALADIN/protection | AP | 1% hit 22.13, Weapon DPS 14.14, 1% crit 11.27, mp5 2.84, Str 2.40 | 0.60 |
 | DRUID/balance | Spell dmg | 1% hit 1.11, Spell dmg 1.00, 1% crit 0.97, Arcane dmg 0.62, Nature dmg 0.38 | 0.08 |
-| DRUID/feral | AP | Weapon DPS 8.64, 1% crit 6.17, 1% hit 4.17, Str 2.40, mp5 2.22 | 0.64 |
-| WARRIOR/arms | AP | Weapon DPS 16.61, 1% hit 12.25, 1% crit 10.07, Str 2.20, AP 1.00 | 0.54 |
-| WARRIOR/fury | AP | 1% crit 11.11, 1% hit 10.09, Weapon DPS 8.88, Str 2.20, Agi 1.11 | 0.46 |
-| WARRIOR/protection | AP | Weapon DPS 16.61, 1% hit 12.25, 1% crit 10.07, Str 2.20, AP 1.00 | 0.54 |
-| ROGUE/assassination | AP | Weapon DPS 7.33, 1% crit 6.92, 1% hit 5.13, Agi 1.55, Str 1.10 | 0.55 |
-| ROGUE/combat | AP | Weapon DPS 10.09, 1% crit 5.37, 1% hit 4.76, Agi 1.47, Str 1.10 | 0.55 |
-| ROGUE/subtlety | AP | Weapon DPS 8.24, 1% crit 5.34, 1% hit 4.09, Agi 1.46, Str 1.10 | 0.55 |
+| DRUID/feral | AP | Weapon DPS 8.64, 1% crit 6.17, 1% hit 4.17, Str 2.40, mp5 2.22 | 0.68 |
+| WARRIOR/arms | AP | Weapon DPS 16.61, 1% hit 12.25, 1% crit 10.07, Str 2.20, AP 1.00 | 0.57 |
+| WARRIOR/fury | AP | 1% crit 11.11, 1% hit 10.09, Weapon DPS 8.88, Str 2.20, Agi 1.11 | 0.49 |
+| WARRIOR/protection | AP | Weapon DPS 16.61, 1% hit 12.25, 1% crit 10.07, Str 2.20, AP 1.00 | 0.57 |
+| ROGUE/assassination | AP | Weapon DPS 7.33, 1% crit 6.92, 1% hit 5.13, Agi 1.55, Str 1.10 | 0.59 |
+| ROGUE/combat | AP | Weapon DPS 10.09, 1% crit 5.37, 1% hit 4.76, Agi 1.47, Str 1.10 | 0.59 |
+| ROGUE/subtlety | AP | Weapon DPS 8.24, 1% crit 5.34, 1% hit 4.09, Agi 1.46, Str 1.10 | 0.59 |
 | HUNTER/beastmastery | RAP | 1% crit 10.80, 1% hit 10.49, Weapon DPS 8.47, mp5 3.12, Agi 2.63 | 0.38 |
 | HUNTER/marksmanship | RAP | Weapon DPS 9.80, 1% crit 9.64, 1% hit 8.79, mp5 3.12, Agi 2.59 | 0.38 |
 | HUNTER/survival | RAP | 1% crit 10.32, Weapon DPS 9.46, 1% hit 8.04, mp5 3.12, Agi 3.02 | 0.38 |
@@ -251,12 +251,26 @@ patch of 1 December 2026 ([notes](https://news.blizzard.com/en-us/article/243152
 
 - **Health per stamina 15** (was 10, above 20 stamina): the health pool and what a point adds to it. Item
   effects turn health into stamina at the same value.
-- **Drinks give 25% more mana.** The client tables hold the drinks before the patch, so D is theirs x 1.25:
-  casters' spirit and mp5 are worth a fifth less.
+- **Drinks give 25% more mana**, and food heals 25% more (the same notes: bandages, food and healing
+  potions). Casters' spirit and mp5 are worth a fifth less.
 - **Enemies hit harder; they do not have more health.** The notes raise the damage of every open-world
   enemy by 20% and of enemies in dungeons of level 50 and up by 10%, and leave lower dungeons alone. They
   say nothing about creature health, so the creature health multiplier stays 1.0 and a kill takes as long
   as before. The kill's health loss reads the open-world value: stamina rises with it.
+
+**A rule is counted once.** Blizzard ships a hotfix in the client tables too, so a build published after
+a patch already holds it: the tables at 1.60.1.71427 have the vendor waters at 1.25 times their 71139 values
+and the expected creature's melee DPS at 1.2 times. A rule that multiplies a client value names its table
+and field (`in_client`) and that field's values at a build before the rule (`baseline`). The export dates
+each build (`CLIENT_BUILDS`, the day wago.tools published it) and applies the rule only to a build dated
+before the rule's `since`; on a later build the factor is 1 (`shared.rules_in_build`). It also measures the
+tables against the baseline and stops unless they moved by the rule's factor (in the build) or by nothing
+(not yet): a hotfix the ruleset doesn't date can't be counted twice, or not at all, without a sentence.
+Health per stamina reads no table, so it always applies. Food has no rule: 71139 predates the patch and its
+food was counted at the old rate; from 71427 the tables carry it. Two drinks the patch left alone in the tables
+(Blessed Sunfruit Juice, Bottled Alterac Spring Water, 147 mana a second) stay at 147: at 55 they now tie
+with Hyjal Nectar's 175, and the lower of a tie is the usual drink, so D at 55-60 went from 175 (140 x 1.25)
+to 147.
 
 `export.py --check` fails with a sentence when the stored tables were built with another ruleset, or when
 the KB's `rules.json` carries one of these facts (`kb` names the rule) with another value: a knowledge base

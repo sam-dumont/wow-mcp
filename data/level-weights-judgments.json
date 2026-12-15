@@ -2,7 +2,7 @@
  "about": "Declared judgments for the levelling weights (docs/level-weights.md): what no formula gives, from what levelling guides agree on. A ranking row (judgment 'stamina', the guide's whole stat order) prices every stat the model does not compute: stamina and armour for every spec, intellect for every mana user (a bigger pool creates no mana), spirit and mp5 for a spender on a cooldown, spirit for a class without mana; a stat the guide leaves off ranks last. Then the wanded share by role (wand_role rows) and hunter melee. Strength: STRONG = three or more independent sources agree and none disagrees; SPLIT = sources disagree (the Forever-specific source wins, else the majority); THIN = fewer than three, none against. Hardcore-only advice is left out. Web pages are summarised in our words.",
  "rule": "A ranking becomes a number one way for every row (wowstats.leveleasy.judge): per item-budget point, a judged stat tied with computed stats takes their value; between two, the geometric mean of the nearest above and below; never more than the one above; ranked below the last computed stat, half of the lowest computed stat above, the same for every stat there (never more than a judged stat above it); ranked first, the one below (the least the order allows). Crit and hit never anchor (a rating). Judged top-down. Then times its own budget cost.",
  "ruleset": {
-  "about": "The game's rules the weights pass through, each with its source, the patch date it took effect and Classic's value. The one place they live: tools/level_weights/export.py reads them into data/level-weights.json, wowstats reads them from there. `kb` names the data/kb/rules.json rule that, once the knowledge base carries the same fact, export.py --check compares.",
+  "about": "The game's rules the weights pass through, each with its source, the patch date it took effect and Classic's value. The one place they live: tools/level_weights/export.py reads them into data/level-weights.json, wowstats reads them from there. `kb` names the data/kb/rules.json rule that, once the knowledge base carries the same fact, export.py --check compares. `in_client` names the client table and field a rule multiplies and that field's values at a build before the rule (`baseline`): tools/level_weights/export.py applies the rule only to tables built before its `since`, and stops when the tables' values against the baseline don't move by the rule's factor (in the build) or stay put (not yet in it).",
   "health_per_stamina": {
    "value": 15,
    "above_stamina": 20,
@@ -24,10 +24,29 @@
    "source": "https://news.blizzard.com/en-us/article/24315281/wow-forever-hotfixes-december-1-2026",
    "patch": "WoW: Forever Hotfixes - December 1, 2026",
    "says": "Mana gained from drinks increased by 25%.",
-   "used_by": "the drink rate D (the client tables at the recorded build hold the drinks' values before the patch: Refreshing Spring Water 8.4 mana a second)",
+   "used_by": "the drink rate D (leveleasy.drink_rate): times the factor only when the client tables predate the patch; from build 1.60.1.71427 the drinks' own values carry it (Refreshing Spring Water 8.4 mana a second at 71139, 10.6 at 71427)",
    "kb": {
     "rule": "regen.drink_mana",
     "key": "multiplier"
+   },
+   "in_client": {
+    "table": "SpellEffect",
+    "field": "EffectBasePointsF",
+    "rows": "the vendor drinks' aura 85 (mana regeneration) effect, via ItemXItemEffect and ItemEffect",
+    "probe": "drinks",
+    "key": "value",
+    "baseline": {
+     "build": "1.60.1.71139",
+     "values": {
+      "159": 8.4,
+      "1179": 20.8,
+      "1205": 34.8,
+      "1708": 49.8,
+      "1645": 66.4,
+      "8766": 97.8,
+      "18300": 140.0
+     }
+    }
    }
   },
   "enemy_damage": {
@@ -43,6 +62,24 @@
    "kb": {
     "rule": "creature.damage",
     "key": "open_world"
+   },
+   "in_client": {
+    "table": "ExpectedStat",
+    "field": "CreatureAutoAttackDps",
+    "rows": "the expected same-level creature (ExpansionID -2) by level",
+    "probe": "creature_dps",
+    "key": "open_world",
+    "baseline": {
+     "build": "1.60.1.71139",
+     "values": {
+      "10": 7.62,
+      "20": 17.103,
+      "30": 24.694,
+      "40": 32.586,
+      "50": 49.202,
+      "60": 60.453
+     }
+    }
    }
   },
   "creature_health": {

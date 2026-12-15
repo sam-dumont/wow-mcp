@@ -44,6 +44,7 @@ OTHER = {
     "item-effects.json": "a WoWSims simulation at game-items' build of its day: hours to rerun, its --check says "
                          "what moved since",
     "level-weights.json": "a weights fit, at the client build of its day",
+    "level-weights-judgments.json": "the ruleset's pre-patch baseline values, at the build before each rule",
     "trainers-reference.json": "Polestar's pinned v0.4.3.1 notes and the build they name",
     "gear-reference.json": "the Codex's version string",
     "dungeons/quests.json": "forever-db's client build, as the release names it",

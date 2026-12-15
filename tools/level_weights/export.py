@@ -48,7 +48,10 @@ from wowstats import leveleasy as le  # noqa: E402
 OUT = ROOT / "data" / "level-weights.json"
 CLASSREF = ROOT / "data" / "class-reference.json"
 SCHEMA = 1
-CLIENT_BUILD = "1.60.1.71139"
+CLIENT_BUILD = "1.60.1.71427"
+# Each client build's date: the day wago.tools published its tables (wago.tools/api/builds/wowf, UTC). A rule in
+# force dated after a build's day multiplies that build's values; one dated on or before it is in its tables.
+CLIENT_BUILDS = {"1.60.1.71139": "2026-11-25", "1.60.1.71427": "2026-12-14"}
 SOD_COMMIT = "0e3f6eff5fa3ad356664a1c2abbd02903d4cc97e"
 FOREVER_SIM = "https://github.com/wowsims/forever (sim/core/base_stats_auto_gen.go, sim/core/mana.go)"
 LEVELS = range(1, 61)
@@ -359,6 +362,45 @@ def drink_rate(drinks: list) -> dict:
     return {str(L): max(r for lv, r in tier.items() if lv <= L) for L in LEVELS}
 
 
+# What a rule's `in_client.probe` reads from the client inputs: the values its table and field give, by row.
+PROBES = {
+    "drinks": lambda client: {str(d["item"]): d["mana_s"] for d in client["drinks"]},
+    "creature_dps": lambda client: {lv: c["dps"] for lv, c in client["creature"].items()},
+}
+PROBE_TOLERANCE = 0.02  # the tables round: Refreshing Spring Water 8.4 -> 10.6 mana a second is 1.262 for 1.25
+
+
+def rules_in_build(ruleset: dict, build: str, client: dict) -> dict:
+    """The rules in force the build's tables already hold, {name: {"since", "key", "factor", "measured"}}: a rule
+    that names its table (`in_client`) and is dated on or before the build's day. The tables must agree: the
+    probe's rows against their values at the baseline build (dated before the rule) move by the rule's factor
+    when it is in the build, and stay put when it isn't. Anything else stops the export, a hotfix the tables
+    carry that the dates don't know of (it would be counted twice) or one they don't (counted not at all)."""
+    from statistics import median
+
+    day = CLIENT_BUILDS[build]
+    out = {}
+    for name, fact in ruleset.items():
+        ic = fact.get("in_client") if isinstance(fact, dict) else None
+        if not ic:
+            continue
+        base = ic["baseline"]
+        if not fact.get("since") or CLIENT_BUILDS[base["build"]] >= fact["since"]:
+            raise SystemExit(f"{name}: its baseline build {base['build']} must predate the rule ({fact.get('since')})")
+        factor = fact[ic["key"]]
+        has = day >= fact["since"]
+        now = PROBES[ic["probe"]](client)
+        measured = median(now[k] / v for k, v in base["values"].items())
+        want = factor if has else 1.0
+        if abs(measured - want) > PROBE_TOLERANCE * want:
+            raise SystemExit(f"{name}: {ic['table']}.{ic['field']} at {build} ({day}) is {measured:.3f}x its values at "
+                             f"{base['build']}; the rule ({fact['since']}, x{factor}) says x{want}: a change the "
+                             f"ruleset doesn't date, or a date that is wrong. Read the patch notes and the tables.")
+        if has:
+            out[name] = {"since": fact["since"], "key": ic["key"], "factor": factor, "measured": round(measured, 3)}
+    return out
+
+
 def sod_inputs(sod: Path) -> dict:
     def table(name: str) -> dict:
         with open(sod / name, encoding="utf-8") as fh:
@@ -568,7 +610,7 @@ def compute(inp: dict, shared: dict, judgments: dict) -> dict:
     return {"brackets": br, "judgments": [r["id"] for r in rows], "split_other_side": other}
 
 
-def build(wago: Path, sod: Path) -> dict:
+def build(wago: Path, sod: Path, client_build: str = CLIENT_BUILD) -> dict:
     from wowstats import levelspecs
 
     sim = json.loads(le.SIM60.read_text(encoding="utf-8"))["specs"]
@@ -582,6 +624,7 @@ def build(wago: Path, sod: Path) -> dict:
     health_below(shared)
     judgments = le.load_judgments()
     shared["ruleset"] = judgments["ruleset"]
+    shared["rules_in_build"] = rules_in_build(judgments["ruleset"], client_build, client)
     inputs, specs = {}, {}
     for spec, decl in levelspecs.DECLARED.items():
         if spec in HEALERS:
@@ -607,7 +650,8 @@ def build(wago: Path, sod: Path) -> dict:
                  "tools/level_weights/export.py; do not edit. A spec with status 'modelled' scores gear below 60; "
                  "healing brackets use trained direct heals.",
         "rules": RULES, "rule_sources": SOURCES,
-        "source": {"client": {"via": "wago.tools", "product": "wowf", "build": CLIENT_BUILD},
+        "source": {"client": {"via": "wago.tools", "product": "wowf", "build": client_build,
+                              "date": CLIENT_BUILDS[client_build]},
                    "wowsims_forever": {"repo": FOREVER_SIM, "use": "level-60 stat weights, crit per point at 60, "
                                                                    "spirit regeneration"},
                    "wowsims_sod": {"repo": "https://github.com/wowsims/sod", "commit": SOD_COMMIT, "licence": "MIT",
@@ -640,11 +684,26 @@ def check(path: Path = OUT) -> list[str]:
             bad.append(f"{spec}: cap profiles differ from the measurements and priorities")
     judgments = le.load_judgments()
     bad += ruleset_check(doc.get("shared", {}).get("ruleset"), judgments["ruleset"])
+    bad += dated_check(doc)
     for spec, inp in (doc.get("inputs") or {}).items():
         again = json.loads(json.dumps(compute(inp, doc["shared"], judgments)))
         if again["brackets"] != doc["specs"][spec]["brackets"]:
             bad.append(f"{spec}: the brackets don't follow from the stored inputs and judgments")
     return bad
+
+
+def dated_check(doc: dict) -> list[str]:
+    """The rules the stored tables hold against their dates: a rule that names its table is in the build when
+    dated on or before the build's day (the export measured it in the tables then; this redoes the dating)."""
+    build = ((doc.get("source") or {}).get("client") or {}).get("build")
+    day = CLIENT_BUILDS.get(build)
+    if not day:
+        return [f"client build {build} has no date in CLIENT_BUILDS"]
+    shared = doc.get("shared") or {}
+    held = set(shared.get("rules_in_build") or {})
+    want = {n for n, f in (shared.get("ruleset") or {}).items()
+            if isinstance(f, dict) and f.get("in_client") and f.get("since") and day >= f["since"]}
+    return [] if held == want else [f"rules in build {sorted(held)} but the dates say {sorted(want)}: build again"]
 
 
 def ruleset_check(stored: dict | None, ruleset: dict) -> list[str]:
@@ -684,6 +743,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--wago", type=Path, help="a folder of the client tables as CSV")
     ap.add_argument("--sod", type=Path, help="a folder with wowsims/sod's base stat tables")
+    ap.add_argument("--build", default=CLIENT_BUILD, choices=sorted(CLIENT_BUILDS),
+                    help="the client build the --wago tables were exported at")
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--check", action="store_true", help="check the committed file, offline")
     a = ap.parse_args(argv)
@@ -694,7 +755,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if bad else 0
     if not (a.wago and a.sod):
         ap.error("--wago and --sod, or --check")
-    a.out.write_text(dump(build(a.wago, a.sod)), encoding="utf-8")
+    a.out.write_text(dump(build(a.wago, a.sod, a.build)), encoding="utf-8")
     print(f"wrote {a.out}")
     return 0
 
