@@ -197,7 +197,8 @@ def hit_talents(wago: Path, eff: dict, ref: dict) -> dict:
     """Every class talent that adds hit: {class: {talent: {"spell", "parts": [{"kind", "by_rank", "mask"}]}}},
     `by_rank` the value at ranks 1..max from the talent's curve, `mask` the class mask a spell modifier names."""
     trait = {r["SpellID"]: r["ID"] for r in _csv(wago, "TraitDefinition")}
-    points = {(r["TraitDefinitionID"], r["EffectIndex"]): r["CurveID"] for r in _csv(wago, "TraitDefinitionEffectPoints")}
+    points = {(r["TraitDefinitionID"], r["EffectIndex"]): r["CurveID"]
+              for r in _csv(wago, "TraitDefinitionEffectPoints")}
     curves: dict[str, list] = {}
     for r in _csv(wago, "CurvePoint"):
         curves.setdefault(r["CurveID"], []).append((int(r["OrderIndex"]), _n(r["Pos_0"]), _n(r["Pos_1"])))
