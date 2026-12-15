@@ -1295,9 +1295,11 @@ NO_ITEM_LEVEL = {4, 19}  # shirt and tabard: cosmetic, left out of the average
 PROFESSIONS = {129: "First Aid", 164: "Blacksmithing", 165: "Leatherworking", 171: "Alchemy", 182: "Herbalism",
                185: "Cooking", 186: "Mining", 197: "Tailoring", 202: "Engineering", 333: "Enchanting",
                356: "Fishing", 393: "Skinning"}
-_ITEMDB_STATS = re.compile(r'^\[(\d+)\]="(\d+) (\d+) (\d+) (\d+) ', re.M)
+# A line is `[id]="..."` (Polestar before 0.5.0.2) or `id<TAB>...` (its
+# chunked tables, DB.RegisterChunks, from 0.5.0.2 on).
+_ITEMDB_STATS = re.compile(r'^\[?(\d+)(?:\]="|\t)(\d+) (\d+) (\d+) (\d+) ', re.M)
 # Names: not a stats line, a quest line ("44 40 1 ...") or a source ("q1031").
-_ITEMDB_NAME = re.compile(r'^\[(\d+)\]="((?!\d+ \d+ |[qdc]\d)[^"]*)"', re.M)
+_ITEMDB_NAME = re.compile(r'^\[?(\d+)(?:\]="|\t)((?!\d+ \d+ |[qdc]\d)[^"\t\n]+)', re.M)
 _LINK_NAME = re.compile(r"\|h\[([^\]]*)\]\|h")
 # item:<id>:<enchantId>:<gem1>...: the enchant is the link's second field.
 _LINK_ITEM = re.compile(r"(?:\|H|(?<![A-Za-z]))item:(\d+):(-?\d*)")
@@ -1345,9 +1347,12 @@ def item_db() -> dict[str, dict]:
                 text = (WOW / "Interface" / "AddOns" / rel).read_text(encoding="utf-8", errors="replace")
             except OSError:
                 continue
-            # Only DB.Register's table holds item stats; RegisterLeveling's
-            # quest table has lines of the same shape keyed by quest id.
+            # Only DB.Register's table (DB.RegisterChunks' from Polestar
+            # 0.5.0.2 on) holds item stats; RegisterLeveling's quest table
+            # has lines of the same shape keyed by quest id.
             start = text.find("DB.Register(")
+            if start < 0:
+                start = text.find("DB.RegisterChunks(")
             end = text.find("\n})", start)
             block = text[start:end] if start >= 0 else ""
             for m in _ITEMDB_STATS.finditer(block):

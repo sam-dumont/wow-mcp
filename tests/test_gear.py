@@ -392,6 +392,29 @@ def test_worn_random_suffix_scored_on_battlenet_stats(ref):
     assert 15 in other.unknown
 
 
+def test_worn_suffix_lookalike_from_a_quest_is_scored(ref):
+    """A worn item whose name ends like a random suffix ("Mark of
+    Resolution") but that a quest, craft or vendor gives is a fixed item:
+    scored and ranked like any other, never left without a standing. One
+    that only drops still waits for its roll."""
+    srcs = ref.data["sources"]
+    names = ref.data["names"]
+
+    def lookalike(fixed):
+        return next(int(k) for k, v in ref.data["items"].items()
+                    if gear._SUFFIX.search(names.get(k) or "") and not set(v["stats"]) - gear._FIXED
+                    and v.get("inv") and bool([s for s in srcs.get(k, []) if s["kind"] != "drop"]) == fixed
+                    and (not fixed or v["quality"] != 2 or not gear.suffix_base(ref, int(k), v)))
+
+    w, _ = gear.weights_for(ref, "PRIEST", "shadow", "lvl", None)
+    for iid, rolls in ((lookalike(True), False), (lookalike(False), True)):
+        info = ref.item(iid)
+        slot = next(iter(gear.SLOTS_OF[info["inv"]]))
+        worn = gear.worn_from(ref, [{"slot": slot, "item_id": iid, "name": names[str(iid)]}], w)
+        assert (slot in worn.unknown) is rolls, names[str(iid)]
+        assert (slot in worn.scores) is not rolls
+
+
 def test_candidate_random_suffix_only_for_drops(ref):
     """An uncommon with only armor or damage that only drops rolls a suffix
     (scored on the likely one); a quest or crafted one is a fixed item

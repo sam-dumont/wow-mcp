@@ -313,6 +313,35 @@ def test_syndicator_worn_bonus_ids(shipper, wow, tmp_path):
     assert shipper.link_bonuses(link.replace("1:12746", "2:12746:12747")) == {"bonus_ids": [12746, 12747]}
 
 
+@pytest.mark.parametrize("layout", ["register", "chunks"])
+def test_item_levels_from_either_itemdb_layout(shipper, wow, monkeypatch, layout):
+    """Polestar_ItemDB's item and required levels and Forever's names, from
+    its `[id]="..."` tables or, from Polestar 0.5.0.2 on, its chunked ones
+    (DB.RegisterChunks, `id<TAB>...` lines): the same answers either way.
+    A quest line or an item source never reads as an item."""
+    monkeypatch.setattr(shipper, "ITEMDB", {})
+    db = wow / "Interface" / "AddOns" / "Polestar_ItemDB"
+    db.mkdir(parents=True)
+    if layout == "register":
+        forever = ('DB.Register(nil, {\n[5820]="3 32 0 2 4 1 int6",\n})\n'
+                   'DB.RegisterLeveling({}, {\n[53]="44 40 1 40 0 0 0||744|A Quest",\n}, {\n[12998]="Magician\'s Mantle",\n'
+                   '}, {\n[12998]="q1031",\n})\n')
+        items = 'DB.Register({}, {\n[1317]="17 27 0 2 2 10 spi9",\n[53]="4 1 1 1 4 0",\n})\n'
+    else:
+        forever = ('if not (DB and DB.RegisterChunks and DB.RegisterLevelingChunks) then return end\n\n'
+                   'DB.RegisterChunks(nil, {\n5820, 5820, [[\n\n5820\t3 32 0 2 4 1 int6\n]],\n})\n'
+                   'DB.RegisterLevelingChunks({ items = 1, quests = 1 }, {\nquests = {\n53, 53, [[\n'
+                   '53\t44 40 1 40 0 0 0||744|A Quest\n]],\n},\nnames = {\n12998, 12998, [[\n'
+                   '12998\tMagician\'s Mantle\n]],\n},\nsources = {\n12998, 12998, [[\n12998\tq1031\n]],\n},\n})\n')
+        items = ('if not (DB and DB.RegisterChunks) then return end\n\n'
+                 'DB.RegisterChunks({ schema = 1 }, {\n53, 1317, [[\n\n1317\t17 27 0 2 2 10 spi9\n53\t4 1 1 1 4 0\n]],\n})\n')
+    (db / "Forever.lua").write_text(forever)
+    (db / "Items.lua").write_text(items)
+    assert shipper.item_db()["stats"] == {5820: (32, 0), 1317: (27, 0), 53: (1, 1)}
+    assert shipper.item_info(12998)["name"] == "Magician's Mantle"
+    assert shipper.item_info(53)["item_level"] == 1
+
+
 def test_gear_snapshot_on_change(shipper, wow, tmp_path, monkeypatch):
     """wow-gear: equipped items from Syndicator (index = slot + 1), item
     levels from Polestar_ItemDB, skill ranks from Polestar, tracked upgrades
