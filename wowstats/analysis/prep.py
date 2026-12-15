@@ -3537,6 +3537,32 @@ def _quest_kill_pace(db, rows) -> None:
     db.executemany(f"INSERT INTO quest_kill_pace VALUES ({','.join('?' * 17)})", out)
 
 
+def _at_lookups(db):
+    """(_level_then, _session_at) for many times over tables that don't
+    change meanwhile: each read once, in the order their index walks them
+    (time, then rowid), and searched; the same rows the two reads pick
+    (the newest at or before t, the last of a tie). _fights asked both once
+    per fight: fights x 2 reads, 1.4 s on a 703,150-event history."""
+    lv = db.execute("SELECT t, level FROM records WHERE level IS NOT NULL AND t IS NOT NULL "
+                    "ORDER BY t, rec_id").fetchall()
+    lv_t = [r[0] for r in lv]
+    ss = db.execute("SELECT start_t, session_id, end_t FROM sessions WHERE start_t IS NOT NULL "
+                    "ORDER BY start_t, session_id").fetchall()
+    ss_t = [r[0] for r in ss]
+
+    def level_then(t: float):
+        i = bisect.bisect_right(lv_t, t) - 1
+        return lv[i][1] if i >= 0 else _level_then(db, t)  # none: the snapshots, as _level_then reads them
+
+    def session_at(t: float):
+        i = bisect.bisect_right(ss_t, t) - 1
+        if i < 0:
+            return None
+        return ss[i][1] if t <= ss[i][2] + SESSION_GAP_S else None
+
+    return level_then, session_at
+
+
 def _session_at(db, t: float):
     """The login span around t: the newest one started at or before it that
     hadn't ended more than the session gap before (a fight's first hit can
@@ -3815,6 +3841,7 @@ def _fights(db, rows) -> None:
                            json.dumps(taken)))
 
     late: set[float] = set()  # the logs that didn't list the player's auras when they began
+    level_then, session_at = _at_lookups(db)
     for r in sorted(fights, key=event_seconds):
         t, dur = event_seconds(r), _flt(r.get("duration_s"))
         npcs = [e for e in _json_list(r.get("kill_npcs")) if isinstance(e, list) and len(e) == 2]
@@ -3823,7 +3850,7 @@ def _fights(db, rows) -> None:
         part = (lambda k: _int(r.get(k)) or 0) if damage is not None else (lambda k: None)
         has = damage is not None and r.get("absorbed") is not None
         num = (lambda k: _int(r.get(k)) or 0) if has else (lambda k: None)
-        level = _level_then(db, t)
+        level = level_then(t)
         crs, pls, sps = _dicts(r.get("creatures")), _dicts(r.get("players")), _dicts(r.get("spells"))
         opener, hp_t = _json_dict(r.get("opener")), r.get("hp_low_time")
         active, others = _flt(r.get("active_s")), _int(r.get("damage_others")) or 0
@@ -3836,7 +3863,7 @@ def _fights(db, rows) -> None:
         pvp = truthy(r.get("pvp")) if has else None
         newer = _state_reader(r)
         foes = sum(1 for p in pls if p.get("side") == "opponent")
-        out.append([t, round(t + dur, 3), _iso(t, TZ), _session_at(db, t), level, r.get("zone") or None, dur,
+        out.append([t, round(t + dur, 3), _iso(t, TZ), session_at(t), level, r.get("zone") or None, dur,
                     active, damage, part("damage_pet"), part("overkill"), part("damage_taken"),
                     _int(r.get("hits")) or 0, _int(r.get("kills")) or 0, json.dumps(npcs),
                     _ratio(damage, active, 1), _ratio(damage, dur, 1),
