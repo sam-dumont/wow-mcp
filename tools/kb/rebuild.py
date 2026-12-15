@@ -55,6 +55,11 @@ import checkout  # noqa: E402 - tools/kb/checkout.py
 
 ROOT = Path(__file__).resolve().parents[2]
 PY = ("uv", "run", "--frozen", "python")
+# Polestar's planner, run for every race and class, holds every run's timeline until it sums them: about 1.9 GB
+# of heap at v0.5.0.1, at Node's default ceiling on the runners (about 2 GB); 4 GB fits their 7 GB. On 15 Dec
+# 2026 the watch's daily rebuild and the v0.5.0.2 export both ran out of memory there, so the rebuild left
+# forever-reference behind the new ForeverDB data and the watch PR failed its own check.
+NODE = ("node", "--max-old-space-size=4096")
 
 
 @dataclass(frozen=True)
@@ -90,7 +95,7 @@ EXPORTS: tuple[Export, ...] = (
            ("data/dungeons/quests.json",), ("polestar", "forever-db", "client-build"), "docs/dungeon-xp.md",
            reads=("data/forever-reference.json",)),
     Export("route-reference",
-           ("node", "tools/route_reference/export.mjs", "--polestar", "{polestar}", "--lua", "{lua}"),
+           (*NODE, "tools/route_reference/export.mjs", "--polestar", "{polestar}", "--lua", "{lua}"),
            ("data/route-reference.json",), ("polestar", "client-build"), "docs/route-reference.md",
            reads=("data/forever-reference.json", "data/dungeons/quests.json", "data/dungeons/wings.json")),
     # Where each quest starts, ends and is worked, for the `quests` tool: the route reference's giver points
@@ -99,7 +104,7 @@ EXPORTS: tuple[Export, ...] = (
                             "--forever-db-cache", "{fdb}"),
            ("data/quest-places.json.gz",), ("polestar", "forever-db", "client-build"), "docs/kb.md",
            reads=("data/route-reference.json", "data/forever-reference.json")),
-    Export("gear-reference", ("node", "tools/gear_reference/export.mjs", "--polestar", "{polestar}", "--lua", "{lua}"),
+    Export("gear-reference", (*NODE, "tools/gear_reference/export.mjs", "--polestar", "{polestar}", "--lua", "{lua}"),
            ("data/gear-reference.json",), ("polestar",), "docs/route-reference.md"),
     Export("kb-reference", (*PY, "tools/kb/export.py", "--polestar", "{latest}"),
            ("data/kb-reference.json.gz",), ("polestar", "forever-db"), "docs/kb.md"),
