@@ -182,7 +182,9 @@ def rest_cycle(inp: dict, shared: dict, rules: dict, L: int, outside: float = OU
       what the kit's armour stops (armour / (armour + the client's armour constant at L));
     - mana: a caster's spells carry the kill's damage the wand doesn't (creature health x the spell share
       / the nuke's damage per mana), a spender on a cooldown casts it each cooldown of the fight; less the
-      spirit regeneration outside the five-second rule in the kill's whole time (Spirit Tap included).
+      spirit regeneration outside the five-second rule in the kill's whole time (Spirit Tap included);
+    - an add's mana (`add_mana`, a caster's only): the same kill's spells again, with no time to regenerate
+      between the two fights. A physical spec out of mana still swings; a caster out of mana has its wand.
     Each pool is refilled by eating or drinking (F, D) in a sit; the cycle is the kill plus the longer sit."""
     cr = shared["creature"][str(L)]
     t = fight_s(inp, rules, shared, L)
@@ -191,12 +193,12 @@ def rest_cycle(inp: dict, shared: dict, rules: dict, L: int, outside: float = OU
         armor + cr["armor_constant"])
     main, add = hit * exposure(inp, rules, shared, L), hit * exposure(inp, rules, shared, L, add=True)
     took = main + rules["death"]["add_rate"] * add
-    spent = 0.0
+    spent = add_mana = 0.0
     r = _rank(inp["spender"], L) if inp.get("spender") else None
     if r:
         cost = _mana(r, L, shared["base_mana"][inp["class"]])
         if inp["kind"] == "caster":
-            spent = cr["health"] * (1 - wand_share) * cost / _damage(r, L)
+            spent = add_mana = cr["health"] * (1 - wand_share) * cost / _damage(r, L)
         else:
             spent = _loop_mana(inp, shared, rules, L, t)
         spi = shared["base_attack"][inp["class"]][str(L)]["spi"]
@@ -205,7 +207,7 @@ def rest_cycle(inp: dict, shared: dict, rules: dict, L: int, outside: float = OU
     mana, health = pools(inp, shared, L)
     sit = max(spent / drink_rate(shared, L), took / shared["food_hp_s"][str(L)])
     return {"mana_spent": spent, "mana": mana, "health_lost": took, "add_lost": add, "health": health,
-            "cycle_s": kill_s(shared) + sit}
+            "add_mana": add_mana, "cycle_s": kill_s(shared) + sit}
 
 
 def _loop_mana(inp: dict, shared: dict, rules: dict, L: int, t: float) -> float:
@@ -242,12 +244,15 @@ def pool_weights(inp: dict, shared: dict, rules: dict, L: int, outside: float = 
     incidental creature joins a kill at the route model's add rate, and the character dies to it when the
     bar can't take another fight's loss: first order, the share of the bar the add's fight costs (the add
     reaches the character even where a pet holds the kill's creature). A point then saves add rate x a
-    death's cost x the add's loss x the health a point gives / pool^2, on top of the sits."""
+    death's cost x the add's loss x the health a point gives / pool^2, on top of the sits. A caster dies to
+    the add the same way when its mana bar can't pay for the add's kill: intellect gets the same term on the
+    add's mana."""
     c = rest_cycle(inp, shared, rules, L, outside, wand_share)
     tick, ref = rules["regen_tick_s"], inp["damage_ref"][str(L)]
     hp_per = shared["ruleset"]["health_per_stamina"]["value"]
     death = rules["death"]["add_rate"] * rules["death"]["cost_s"]
-    return {"int_pool": pool_value(c["mana_spent"], c["mana"], 15, c["cycle_s"], tick, ref),
+    return {"int_pool": pool_value(c["mana_spent"], c["mana"], 15, c["cycle_s"], tick, ref)
+            + pool_value(c["add_mana"], c["mana"], 15, c["cycle_s"], death, ref),
             "sta": pool_value(c["health_lost"], c["health"], hp_per, c["cycle_s"], tick, ref)
             + pool_value(c["add_lost"], c["health"], hp_per, c["cycle_s"], death, ref)}
 

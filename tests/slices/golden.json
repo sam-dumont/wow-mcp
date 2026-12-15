@@ -76,19 +76,17 @@
   "effects": [],
   "moves": [
    "deaths_level_gap|# deaths to creatures #+ levels above you",
-   "dungeon|Razorfen Downs",
    "dungeon|Uldaman",
    "riding|Riding at level # if not trained yet",
    "slow_steps|# guide steps took over # their plan",
    "upgrade|10028",
-   "upgrade|274655",
    "upgrade|279883"
   ],
   "next_moves": [
    "#dungeons",
    "#gear",
    "#levels",
-   "#up-18",
+   "#up-15",
    "#up-3",
    "#up-9"
   ],
@@ -121,14 +119,14 @@
    "dungeon|Uldaman",
    "riding|Riding at level # if not trained yet",
    "upgrade|10002",
-   "upgrade|10004",
+   "upgrade|10025",
    "upgrade|4828"
   ],
   "next_moves": [
    "#dungeons",
    "#gear",
    "#levels",
-   "#up-5",
+   "#up-1",
    "#up-6",
    "#up-7"
   ],
@@ -157,19 +155,18 @@
   ],
   "effects": [],
   "moves": [
-   "dungeon|Razorfen Downs",
+   "dungeon|Uldaman",
    "dungeon|Zul'Farrak",
    "riding|Riding at level # if not trained yet",
    "slow_steps|# guide steps took over # their plan",
    "upgrade|10028",
-   "upgrade|274655",
    "upgrade|279883"
   ],
   "next_moves": [
    "#dungeons",
    "#gear",
    "#levels",
-   "#up-18",
+   "#up-15",
    "#up-3",
    "#up-9"
   ],

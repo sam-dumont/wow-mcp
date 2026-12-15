@@ -88,14 +88,27 @@ def test_no_mana_no_intellect(doc, spec):
 
 def test_intellect_falls_as_regeneration_between_pulls_covers_the_pool(doc):
     """A pool only saves sits: the more of a kill's mana the regeneration between pulls gives back, the less
-    a point of intellect is worth, and once it gives it all back intellect's pool part is 0."""
+    a point of intellect is worth, and once it gives it all back only the add's part is left: the add's kill
+    comes inside the fight, with no pull between to regenerate, so its mana still has to be in the bar."""
     inp, rules = doc["inputs"][SPEC], ex.RULES
-    vals = []
+    vals, adds = [], []
     for spi in (50, 150, 400, 5000):
         sh = json.loads(json.dumps(doc["shared"]))
         sh["base_attack"]["PRIEST"]["55"]["spi"] = spi
         vals.append(leveleasy.pool_weights(inp, sh, rules, 55)["int_pool"])
-    assert vals[0] > vals[1] > vals[2] > 0 == vals[3]
+        c = leveleasy.rest_cycle(inp, sh, rules, 55)
+        death = rules["death"]["add_rate"] * rules["death"]["cost_s"]
+        adds.append(leveleasy.pool_value(c["add_mana"], c["mana"], 15, c["cycle_s"], death, inp["damage_ref"]["55"]))
+    assert vals[0] > vals[1] > vals[2] > vals[3] > 0 and vals[3] == pytest.approx(adds[3])
+
+
+def test_a_caster_dies_to_an_add_it_cannot_pay_for(doc):
+    """A caster's intellect also prices the add its bar can't pay for (it has only its wand left); a physical
+    spec out of mana still swings, so its intellect has no such part."""
+    rules = ex.RULES
+    for spec, has in (("MAGE/frost", True), ("PRIEST/shadow", True), ("PALADIN/retribution", False)):
+        c = leveleasy.rest_cycle(doc["inputs"][spec], doc["shared"], rules, 45)
+        assert (c["add_mana"] > 0) == has, spec
 
 
 @pytest.mark.parametrize("spec", ["PRIEST/shadow", "WARRIOR/arms", "SHAMAN/enhancement"])

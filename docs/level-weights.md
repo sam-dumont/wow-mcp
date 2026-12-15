@@ -63,10 +63,10 @@ damage for casters, attack power for melee, ranged attack power for hunters = 1)
 | Rule | What it does | Source |
 |---|---|---|
 | Regeneration is drinking time saved (casters' spirit and mp5) | In steady state a kill-and-rest cycle drinks back what it spends, so a mana regenerated is a mana not drunk: one mana a second saves 1/D seconds of rest a second (D: the drink's mana a second at L). A point of spell damage cuts the casts, and so both the casting and the mana to drink back, by coefficient / nuke damage. One mana a second = nuke damage / (coefficient x D) spell damage, whatever the cycle's length. Spirit: 1/8 mana a second outside the five-second rule. mp5: a fifth of a mana a second | Drinks: the Forever client's items with a vendor price whose use is a mana regeneration aura (SpellEffect 6, aura 85: points per 5 s), the usual drink of each required level (Refreshing Spring Water 8.4 mana a second at 1, Moonberry Juice 66.4 at 35, Morning Glory Dew 97.8 at 45, 140 at 55). Spells: Forever client tables at 1.60.1.71139. Spirit's rate: WoWSims Forever `sim/core/mana.go` (6.25 + Spirit/8 a second, every class) |
-| A pool is not a rate (intellect and stamina) | Everything spent is drunk or eaten back, so a bigger pool only means fewer sits. A kill takes `drain` from a pool of size `P`: `drain / P` sits a kill. A sit's fixed cost is one regeneration tick (half a tick before the first, half wasted on the last), so a point adding `p` to the pool saves `tick x drain x p / P^2` seconds a kill, a share of the cycle (the kill's 40 s plus the longer of eating and drinking it back) worth that share of the damage at L in the reference stat. Intellect adds its crit part. No mana spent, no intellect: warriors, rogues, a druid in form | the steady-state argument; tick: cMaNGOS `Player::RegenerateAll` (2 s; food and drink auras 84 and 85 add on it) |
+| A pool is not a rate (intellect and stamina) | Everything spent is drunk or eaten back, so a bigger pool only means fewer sits. A kill takes `drain` from a pool of size `P`: `drain / P` sits a kill. A sit's fixed cost is one regeneration tick (half a tick before the first, half wasted on the last), so a point adding `p` to the pool saves `tick x drain x p / P^2` seconds a kill, a share of the cycle (the kill's 40 s plus the longer of eating and drinking it back) worth that share of the damage at L in the reference stat. A caster's intellect also gets the deaths term below on an add's mana (an add's kill comes inside the fight, with no pull between to regenerate; out of mana a caster has only its wand). Intellect adds its crit part. No mana spent, no intellect: warriors, rogues, a druid in form | the steady-state argument; tick: cMaNGOS `Player::RegenerateAll` (2 s; food and drink auras 84 and 85 add on it) |
 | The kill | One same-level open-world creature: the client's expected health, melee DPS and armour constant at L (`ExpectedStat`), the ruleset's open-world damage. Fight length: Polestar's kill-time priors (11 s at 1 to 30 s at 60) times its class factor. Mana: a caster's spells carry the damage the wand doesn't (creature health x spell share / the nuke's damage per mana); a physical spec casts its spender each cooldown (ret: Judgement and the seal it puts back; hunters: Arcane Shot, and Serpent Sting once a kill); less the spirit regeneration of the kill. Health: the creature's DPS for the part of the fight it reaches the character (melee all of it; ranged after its run in from the spender's range at 7 yards a second; once a hunter's or warlock's pet tanks, from level 10, only the adds: the pet holds the kill's creature, not an incidental one), less what the kit's armour stops | client `ExpectedStat`, `SpellCooldowns`, `SpellRange`, `SpellLevels` (Tame Beast, Summon Voidwalker) at 1.60.1.71139; Polestar `params.rs` and `params.js` at the pinned tag |
 | The kit | The pools and armour count the character's gear: per slot, the mean uncommon item of its armour type usable from L-5 to L (like the weapons). Plate from 40 for warriors and paladins (mail before), mail from 40 for hunters and shamans (leather before). Base health below 25 follows the client's expected player health curve, anchored on the class's 25 | `data/game-items.json`; wowsims/sod `base_stats.go`; client `ExpectedStat.PlayerHealth` |
-| Deaths (stamina) | An incidental creature joins a kill at Polestar's rate (0.043 a kill) and kills the character when the bar can't take its fight on top: first order, the share of the bar the add's fight costs (an add reaches a pet's master too). A death costs Polestar's 300 s. A stamina point saves `0.043 x 300 x add loss x 15 / P^2` seconds a kill on top of the sits | Polestar `params.js`: `extraKill`, `deathRisk` |
+| Deaths (stamina) | An incidental creature joins a kill at Polestar's rate (0.043 a kill) and kills the character when the bar can't take its fight on top: first order, the share of the bar the add's fight costs (an add reaches a pet's master too). A death costs Polestar's 300 s. A stamina point saves `0.043 x 300 x add loss x 15 / P^2` seconds a kill on top of the sits; a caster's intellect the same on the add's mana (its bar has to pay for the add's kill too) | Polestar `params.js`: `extraKill`, `deathRisk` |
 | The nuke | Priest: Smite, Mind Blast from 10. Mage: Fireball, then Frostbolt (frost, arcane) or Fireball (fire). Warlock: Shadow Bolt. Balance: Wrath. Elemental: Lightning Bolt | the guides' levelling rotations; ranks and trainer levels from `data/class-reference.json` |
 | Spirit Tap (shadow) | For 15 s after a kill spirit counts double and half the regeneration goes on while casting | Forever client: talent 15270, aura 15271 (+100% spirit, aura 134 at 50%), 5 ranks at 20% each; 15 s over a 40 s kill (Polestar's route prior) |
 | Expertise at 60 | The simulator weighs expertise rating like hit (10 a percent) for every melee spec; Arms gets about half a strength point a rating (1.04 ± 0.17 against 2.2), because its rotation casts Overpower (11585, "Only useable after the target dodges") on the dodges expertise removes: the same run without the Overpower actions gives expertise 4.09 ± 0.21 against hit 4.15 (2026-12-08). ForeverDB's hand weights (expertise 1.0, hit 1.4 a strength point) don't model that, and that is the whole gap on Shoulders of Glory against Truestrike Shoulders: of our 9.25-point swing, hit is 6.72 and expertise 4.76. Each weight carries `se`, the simulator's per-iteration spread (`stdev`) over the square root of its paired samples: Arms hit's 14.65 spread is 4.07 ± 0.19 | `sim60.py` |
@@ -176,17 +176,17 @@ and stamina are computed from the kill (the rules above). Wand per wand DPS.
 
 | Bracket | Int | Spi | Sta | mp5 | 1% crit | 1% hit | Wand DPS |
 |---|---|---|---|---|---|---|---|
-| 1-10 | 0.13 | 0.80 (0.34-1.25) | 2.25 | 1.46 | 0.8 | 0.7 | 1.57 |
-| 11-20 | 0.10 | 0.53 (0.23-0.84) | 0.78 | 0.98 | 1.2 | 1.0 | 2.62 |
-| 21-30 | 0.09 | 0.55 (0.23-0.86) | 0.70 | 1.00 | 2.0 | 1.7 | 2.62 |
-| 31-40 | 0.10 | 0.66 (0.28-1.04) | 0.89 | 1.21 | 3.2 | 2.7 | 2.62 |
-| 41-50 | 0.15 | 0.72 (0.31-1.13) | 1.19 | 1.32 | 5.0 | 1.5 | 1.22 |
-| 51-59 | 0.20 | 0.72 (0.31-1.13) | 1.20 | 1.32 | 7.0 | 0 | 0.87 |
+| 1-10 | 1.21 | 0.80 (0.34-1.25) | 2.25 | 1.46 | 0.8 | 0.7 | 1.57 |
+| 11-20 | 0.27 | 0.53 (0.23-0.84) | 0.78 | 0.98 | 1.2 | 1.0 | 2.62 |
+| 21-30 | 0.22 | 0.55 (0.23-0.86) | 0.70 | 1.00 | 2.0 | 1.7 | 2.62 |
+| 31-40 | 0.25 | 0.66 (0.28-1.04) | 0.89 | 1.21 | 3.2 | 2.7 | 2.62 |
+| 41-50 | 0.58 | 0.72 (0.31-1.13) | 1.19 | 1.32 | 5.0 | 1.5 | 1.22 |
+| 51-59 | 0.80 | 0.72 (0.31-1.13) | 1.20 | 1.32 | 7.0 | 0 | 0.87 |
 
-Intellect is mostly its crit part: at 55 a kill spends about 2,090 mana of a 3,220 pool, and a sit costs one
-tick. Stamina is mostly deaths: a 55 creature takes about 1,530 of a 2,200 health bar a fight. Staff of Lore
-(+40 spell damage, +5 intellect, +18 spirit) against Staff of the Shade (+15 stamina, +37 shadow damage) at
-level 45: **53.8 against 54.8**; the Shade now wins on its stamina.
+At 55 a kill spends about 2,090 mana of a 3,220 pool, so intellect is mostly the add the bar has to pay
+for: a sit costs one tick, a death 300 s. Stamina is mostly deaths too: a 55 creature takes about 1,530 of a
+2,200 health bar a fight. Staff of Lore (+40 spell damage, +5 intellect, +18 spirit) against Staff of the
+Shade (+15 stamina, +37 shadow damage) at level 45: **55.9 against 54.8**; Lore wins by a point.
 
 ## Every computed spec at 31-40
 
@@ -234,7 +234,7 @@ point. Failures:
 - **Warlocks and balance from 25** (the tenth): the computed spirit, the drinking time it saves, is under a
   tenth of spell damage per point.
 - **Intellect and stamina** are computed, not read from the guides: where the kill says otherwise
-  (stamina above spirit for shadow, a hunter's stamina well under its spirit once the pet tanks, low intellect for every mana
+  (stamina above spirit for shadow, a hunter's stamina well under its spirit once the pet tanks, low intellect for every physical mana
   user), the guides' order fails.
 - Everything else passes: shadow, fire, frost, elemental, enhancement, feral, arms, protection warrior, the
   hunters.
