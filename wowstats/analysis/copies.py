@@ -320,9 +320,10 @@ class _Frozen:
         self.folder = self.scratch.name
         self.walk = None
         self.prior: tuple | None = None
+        self.fights: tuple | None = None  # prep.FightStage's image: (keys, its file)
 
     def files(self) -> set[str]:
-        return {f for f in (self.walk.path if self.walk else None,
+        return {f for f in (self.walk.path if self.walk else None, self.fights[1] if self.fights else None,
                             *((self.prior[0], self.prior[1], self.prior[3]) if self.prior else ())) if f}
 
     def tidy(self, *also: str) -> None:
@@ -335,7 +336,7 @@ class _Frozen:
                     os.remove(path)
 
     def close(self) -> None:
-        self.walk = self.prior = None
+        self.walk = self.prior = self.fights = None
         with contextlib.suppress(OSError):
             self.scratch.cleanup()
 
@@ -529,16 +530,23 @@ def build(rows: list[dict], char: str, key: tuple | None = None, probe: tuple | 
                 con = None
         stage = None
         if con is None:
-            if key is not None and not budget.short(budget.copy_cost()):
+            fz = _frozen(key) if key is not None and scratch else None
+            if fz is not None:
+                # A long history's fights from its last build, on disk whatever their size.
+                stage = prep.FightStage(0, fz.fights, folder=fz.folder)
+            elif key is not None and not budget.short(budget.copy_cost()):
                 with _LOCK:
                     prior = _COPIES.get(key)
                     previous = prior.fight_image if prior and not prior.closed else None
                 stage = prep.FightStage(budget.current()["copy_limit"] // 16, previous)
-            fz = _frozen(key) if key is not None and scratch else None
             walk = prep.WalkStage(fz.folder, fz.walk) if fz else None
             try:
-                db = prep.build(rows, char, route.reference(), map_sizes=map_sizes(), fight_stage=stage,
-                                snapshot=snapshot, walk_stage=walk)
+                try:
+                    db = prep.build(rows, char, route.reference(), map_sizes=map_sizes(), fight_stage=stage,
+                                    snapshot=snapshot, walk_stage=walk)
+                finally:
+                    if fz is not None:
+                        fz.fights = stage.image
                 from wowstats import prebuilt
 
                 if not prebuilt.building():  # a request reads a kept copy, only the builder writes one
@@ -553,7 +561,7 @@ def build(rows: list[dict], char: str, key: tuple | None = None, probe: tuple | 
                 _prune(path)
         try:
             cp = Copy(key or ("built", prep.norm(char)), probe, con, as_of)
-            if stage:
+            if stage and stage.folder is None:
                 cp.fight_image = stage.image
         finally:
             budget.trim()

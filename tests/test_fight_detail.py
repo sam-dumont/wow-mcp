@@ -14,6 +14,7 @@ import contextlib
 import gzip
 import io
 import json
+import os
 from datetime import UTC, datetime
 
 import pytest
@@ -1096,39 +1097,77 @@ def test_end_to_end_a_short_log_to_the_prepared_tables(shipper, logs, tmp_path):
         assert {(table, c) for c in cols} <= described, table
 
 
-def test_incremental_fight_stage_matches_full_rebuild_after_appends_and_revisions(monkeypatch):
-    stage = prep.FightStage(4 << 20)
+def _tables(rows, stage, now=None):
+    db = prep.build([dict(r) for r in rows], CHAR, now=now or datetime.fromtimestamp(T0 + 4200, UTC),
+                    fight_stage=stage)
+    try:
+        return {t: db.execute(f'SELECT * FROM "{t}" ORDER BY rowid').fetchall()
+                for (t,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    finally:
+        db.close()
+
+
+@pytest.fixture
+def kept(monkeypatch):
+    """How many fights each build took from the previous one (prep._kept_prefix)."""
+    got = []
+    original = prep._kept_prefix
+
+    def counted(keys, prior):
+        got.append(original(keys, prior))
+        return got[-1]
+
+    monkeypatch.setattr(prep, "_kept_prefix", counted)
+    return got
+
+
+@pytest.mark.parametrize("on_disk", [False, True])
+def test_incremental_fight_stage_matches_full_rebuild_after_appends_and_revisions(kept, tmp_path, on_disk):
+    """Each build equals a whole one; the fights its inputs leave as they were
+    come from the previous build, the ones a level or a revision moved don't."""
+    stage = prep.FightStage(4 << 20, folder=str(tmp_path) if on_disk else None)
     base = [rec(0, "session", 1, level=32), rec(110, "kill", 2, npc_id=501, xp_reward=100),
             fight(100, [creature(501, 1000)])]
     later = base + [rec(4000, "pos", 3, x=1, y=2)]
     backfill = later + [rec(98, "level", 4, level=33)]
     revised = backfill + [{**base[2], "rev": base[2]["rev"] + 1, "damage": 150}]
     matched_kill = revised + [{**base[1], "rev": 2, "xp_reward": "123"}]
-    original = prep._fights
-    calls = []
+    for rows, taken in [(base, []), (later, [1]), (backfill, [0]), (revised, [0]), (matched_kill, [1])]:
+        kept.clear()
+        assert _tables(rows, stage) == _tables(rows, None)
+        assert kept == taken
+    if not on_disk:
+        tiny = prep.FightStage(1, stage.image)
+        assert _tables(base, tiny) == _tables(base, None)
+        assert tiny.image is None
 
-    def counted(db, rows):
-        calls.append(True)
-        return original(db, rows)
 
-    monkeypatch.setattr(prep, "_fights", counted)
-
-    def tables(rows, cached):
-        db = prep.build([dict(r) for r in rows], CHAR, now=datetime.fromtimestamp(T0 + 4200, UTC), fight_stage=cached)
-        try:
-            return {t: db.execute(f'SELECT * FROM "{t}" ORDER BY rowid').fetchall()
-                    for (t,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        finally:
-            db.close()
-
-    for rows, should_build in [(base, True), (later, False), (backfill, True), (revised, True), (matched_kill, True)]:
-        calls.clear()
-        actual = tables(rows, stage)
-        assert bool(calls) == should_build
-        assert actual == tables(rows, None)
-    tiny = prep.FightStage(1, stage.image)
-    assert tables(base, tiny) == tables(base, None)
-    assert tiny.image is None
+def test_a_new_fight_moves_what_the_kept_ones_share_with_it(kept, tmp_path):
+    """A fight after the kept ones can move their kill matches (the clock
+    offset is every pair's median) and their auras flag (a log that didn't
+    list the auras): the kept rows are matched and flagged again with it."""
+    stage = prep.FightStage(0, folder=str(tmp_path))
+    log = datetime.fromtimestamp(T0 + 50, UTC).isoformat()
+    # Two creatures of one npc each 2 s from two kill records: the offset decides which record each gets.
+    first = [rec(0, "session", 1, level=32), rec(111, "kill", 2, npc_id=501, xp_reward=100),
+             rec(113, "kill", 3, npc_id=501, xp_reward=200),
+             fight(100, [creature(501, 1000, died_s=11.0)], log_start=log, auras_listed=True),
+             fight(200, [creature(502, 1000, died_s=10.0)], log_start=log, auras_listed=True)]
+    # Later fights whose kills all sit 3 s after the deaths: the median offset moves to 3 s.
+    more = first + [rec(300 + 10 * i + 13, "kill", 10 + i, npc_id=600 + i, xp_reward=50) for i in range(3)] + [
+        fight(300 + 10 * i, [creature(600 + i, 500, died_s=10.0)], log_start=log, auras_listed=i != 1)
+        for i in range(3)]
+    wholes = []
+    for rows, taken in [(first, []), (more, [2])]:
+        kept.clear()
+        wholes.append(_tables(rows, None))
+        assert _tables(rows, stage) == wholes[-1]
+        assert kept == taken
+    # The new fights did move the kept ones' rows: the first creature's kill record, the first fight's flag.
+    before, after = wholes
+    assert before["fight_creatures"][0][17] != after["fight_creatures"][0][17]
+    assert before["fights"][0][prep.AURAS_PARTIAL] != after["fights"][0][prep.AURAS_PARTIAL]
+    assert stage.image is not None and os.path.exists(stage.image[1])
 
 
 def test_position_backfill_can_change_a_fights_session():

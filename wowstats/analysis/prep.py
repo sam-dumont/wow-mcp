@@ -26,6 +26,7 @@ import math
 import os
 import re
 import sqlite3
+import tempfile
 import threading
 import time
 from dataclasses import dataclass
@@ -3744,78 +3745,90 @@ def _creature_state(c: dict, newer: bool) -> list:
 
 
 class FightStage:
-    """The seven tables written by _fights, before the later annotations.
-    The manager carries one immutable image from the same character's copy.
-    Backfills and revisions go through the same dependency check as appends.
-    """
+    """The seven tables written by _fights, before the later annotations,
+    from the same character's previous build: _fights takes the rows of the
+    fights that build wrote the same way (same payload, level and login
+    span: FightKeys) up to the first that differs, and works out the rest.
+    Kept in memory (bytes, up to `limit`), or as a file in `folder` (a long
+    history's scratch folder, copies._Frozen), whatever its size.
+    `image`: (keys, bytes or path), None when there is nothing to start from."""
 
     tables = ("fights", "fight_spells", "fight_damage_sources", "fight_creatures",
               "fight_players", "fight_auras", "fight_deaths")
 
-    def __init__(self, limit: int, previous=None):
+    def __init__(self, limit: int, previous=None, folder: str | None = None):
         self.limit = limit
         self.image = previous
-
-    @staticmethod
-    def signature(db, fights):
-        # The complete combat payloads in input order (including ties), plus
-        # every input _fights reads from SQLite. A session ending later than
-        # the last fight cannot change _session_at for any of these fights.
-        last = max(event_seconds(r) for r in fights)
-        digest = hashlib.sha256()
-        for row in fights:
-            digest.update(marshal.dumps(row, 2))
-        for sql, args in (
-            ("SELECT session_id,start_t,min(end_t,?) FROM sessions WHERE start_t<=? ORDER BY start_t,session_id",
-             (last, last)),
-            ("SELECT t,level FROM records WHERE level IS NOT NULL AND t<=? ORDER BY t,rec_id", (last,)),
-            ("SELECT t,level FROM snapshots WHERE level IS NOT NULL AND t<=? ORDER BY t,rowid", (last,)),
-            ("SELECT rec_id,t,npc_id,xp_reward FROM records WHERE kind='kill' AND npc_id IS NOT NULL "
-             "ORDER BY t,rec_id", ()),
-        ):
-            digest.update(sql.encode())
-            for values in db.execute(sql, args):
-                digest.update(marshal.dumps(values, 2))
-        return digest.digest()
+        self.folder = folder
 
     def fill(self, db, rows):
+        prior, self.image = self.image, None
         fights = [r for r in rows if r.get("feed") == "wow-fight"]
         if not fights or not hasattr(db, "serialize") or not hasattr(db, "deserialize"):
-            self.image = None
-            _fights(db, fights)
+            _fights(db, rows)
             return
-        key = self.signature(db, fights)
-        hit = self.image and self.image[0] == key and len(self.image[1]) <= self.limit
-        if not hit:
-            self.image = None
-            _fights(db, fights)
-            # dbstat counts the source b-tree pages before allocating a
-            # second database. Some SQLite builds omit this optional table.
+        reuse = None
+        if prior is not None:
+            db.execute("ATTACH ? AS combat_stage", (prior[1] if isinstance(prior[1], str) else ":memory:",))
+            if not isinstance(prior[1], str):
+                db.deserialize(prior[1], name="combat_stage")
+            reuse = (prior[0], "combat_stage")
+        try:
+            keys = _fights(db, rows, reuse)
+        finally:
+            if reuse is not None:
+                db.commit()
+                db.execute("DETACH combat_stage")
+        if self.folder is not None:
+            fd, path = tempfile.mkstemp(dir=self.folder, prefix="fights-", suffix=".sqlite")
+            os.close(fd)
+            db.commit()
+            db.execute("ATTACH ? AS combat_keep", (path,))
             try:
-                size = db.execute("SELECT SUM(pgsize) FROM dbstat WHERE name IN (?,?,?,?,?,?,?)",
-                                  self.tables).fetchone()[0]
-            except sqlite3.OperationalError:
-                return
-            if not size or size > self.limit:
-                return
+                db.execute("PRAGMA combat_keep.journal_mode=OFF")
+                db.execute("PRAGMA combat_keep.synchronous=OFF")
+                for table in self.tables:
+                    db.execute(f"CREATE TABLE combat_keep.{table} AS SELECT * FROM main.{table} ORDER BY rowid")
+                db.commit()
+            finally:
+                db.execute("DETACH combat_keep")
+            self.image = (keys, path)
+            return
+        # dbstat counts the source b-tree pages before allocating a
+        # second database. Some SQLite builds omit this optional table.
+        try:
+            size = db.execute("SELECT SUM(pgsize) FROM dbstat WHERE name IN (?,?,?,?,?,?,?)",
+                              self.tables).fetchone()[0]
+        except sqlite3.OperationalError:
+            return
+        if not size or size > self.limit:
+            return
         db.execute("ATTACH ':memory:' AS combat_stage")
-        if hit:
-            db.deserialize(self.image[1], name="combat_stage")
-            for table in self.tables:
-                db.execute(f'INSERT INTO main.{table} SELECT * FROM combat_stage.{table} ORDER BY rowid')
-        else:
-            for table in self.tables:
-                db.execute(f'CREATE TABLE combat_stage.{table} AS SELECT * FROM main.{table} ORDER BY rowid')
-            image = db.serialize(name="combat_stage")
-            if len(image) <= self.limit:
-                self.image = (key, image)
+        for table in self.tables:
+            db.execute(f"CREATE TABLE combat_stage.{table} AS SELECT * FROM main.{table} ORDER BY rowid")
+        image = db.serialize(name="combat_stage")
+        if len(image) <= self.limit:
+            self.image = (keys, image)
         # This build's private DB has no readers yet. Release the temporary
         # pages before annotating fights or constructing the DuckDB mirror.
         db.commit()
         db.execute("DETACH combat_stage")
 
 
-def _fights(db, rows) -> None:
+def _kept_prefix(keys: list, prior: list) -> int:
+    """How many of the first fights' rows a build takes from the previous
+    one: the fights before the first whose key differs, cut where no fight
+    of either build shares the last one's time (the rows are taken by time)."""
+    k, n = 0, min(len(keys), len(prior))
+    while k < n and keys[k] == prior[k]:
+        k += 1
+    while k and ((k < len(keys) and keys[k][1] == keys[k - 1][1])
+                 or (k < len(prior) and prior[k][1] == prior[k - 1][1])):
+        k -= 1
+    return k
+
+
+def _fights(db, rows, reuse: tuple | None = None) -> list:
     """The player's own fights from the combat log (shipper fight_send,
     feed wow-fight): one row per fight, and its detail's rows (fight_spells,
     fight_damage_sources, fight_creatures, fight_players, fight_auras,
@@ -3826,7 +3839,14 @@ def _fights(db, rows) -> None:
     reader cut in two is left out (superseded). Its level is the Recorder's
     at the fight's start (the log has no level of the player). A fight an
     older shipper read has no detail: its detail columns are NULL and
-    `detail` says why."""
+    `detail` says why.
+
+    `reuse`: (keys, schema), a previous build's keys and its tables under
+    that schema (FightStage): the rows of the fights its keys share with
+    this build's, up to the first that differs (_kept_prefix), are taken
+    from it; the auras' and kills' joins, which read every fight, run on
+    all of them. Returns this build's keys: per fight in time order, its
+    payload's digest, time, level and login span."""
     rows = superseded(rows)
     fights = [r for r in rows if _flt(r.get("duration_s")) is not None]
     out, spells, sources, creatures, players, auras, deaths = [], [], [], [], [], [], []
@@ -3842,15 +3862,38 @@ def _fights(db, rows) -> None:
 
     late: set[float] = set()  # the logs that didn't list the player's auras when they began
     level_then, session_at = _at_lookups(db)
-    for r in sorted(fights, key=event_seconds):
-        t, dur = event_seconds(r), _flt(r.get("duration_s"))
+    fights.sort(key=event_seconds)
+    keys = []
+    for r in fights:
+        t = event_seconds(r)
+        keys.append((hashlib.blake2b(marshal.dumps(r, 2), digest_size=16).digest(), t, level_then(t), session_at(t)))
+        if (_int(r.get("damage")) is not None and r.get("absorbed") is not None and r.get("log_start")
+                and (_dicts(r.get("auras_late")) or not truthy(r.get("auras_listed")))):
+            late.add(parse_t(r["log_start"]).timestamp())
+    kept = _kept_prefix(keys, reuse[0]) if reuse else 0
+    if kept:
+        last, src = keys[kept - 1][1], reuse[1]
+        db.execute(f"INSERT INTO fights SELECT * FROM {src}.fights WHERE t <= ? ORDER BY rowid", (last,))
+        for table in ("fight_spells", "fight_damage_sources", "fight_creatures", "fight_players", "fight_auras",
+                      "fight_deaths"):
+            db.execute(f"INSERT INTO {table} SELECT * FROM {src}.{table} WHERE fight_t <= ? ORDER BY rowid", (last,))
+        # A log the fights after them show as not listing the auras: theirs may miss one too.
+        cols = [c[1] for c in db.execute("PRAGMA table_info(fights)")]
+        start_c, partial_c = cols[AURAS_PARTIAL - 1], cols[AURAS_PARTIAL]
+        db.execute("CREATE TEMP TABLE fights_late (s REAL PRIMARY KEY)")
+        db.executemany("INSERT OR IGNORE INTO temp.fights_late VALUES (?)", [(x,) for x in late])
+        db.execute(f"UPDATE fights SET {partial_c} = ({start_c} IS NULL OR {start_c} IN "
+                   f"(SELECT s FROM temp.fights_late)) WHERE {partial_c} IS NOT NULL")
+        db.execute("DROP TABLE temp.fights_late")
+    for r, key in zip(fights[kept:], keys[kept:], strict=True):
+        t, dur = key[1], _flt(r.get("duration_s"))
         npcs = [e for e in _json_list(r.get("kill_npcs")) if isinstance(e, list) and len(e) == 2]
         damage = _int(r.get("damage"))
         # Without damage (lines that didn't read: unparsed), every damage column is NULL, never 0.
         part = (lambda k: _int(r.get(k)) or 0) if damage is not None else (lambda k: None)
         has = damage is not None and r.get("absorbed") is not None
         num = (lambda k: _int(r.get(k)) or 0) if has else (lambda k: None)
-        level = level_then(t)
+        level = key[2]
         crs, pls, sps = _dicts(r.get("creatures")), _dicts(r.get("players")), _dicts(r.get("spells"))
         opener, hp_t = _json_dict(r.get("opener")), r.get("hp_low_time")
         active, others = _flt(r.get("active_s")), _int(r.get("damage_others")) or 0
@@ -3858,12 +3901,10 @@ def _fights(db, rows) -> None:
         weight = sum(d for lv, d in by_level if lv)
         start = parse_t(r["log_start"]).timestamp() if has and r.get("log_start") else None
         gone = _dicts(r.get("auras_late"))
-        if start is not None and (gone or not truthy(r.get("auras_listed"))):
-            late.add(start)
         pvp = truthy(r.get("pvp")) if has else None
         newer = _state_reader(r)
         foes = sum(1 for p in pls if p.get("side") == "opponent")
-        out.append([t, round(t + dur, 3), _iso(t, TZ), session_at(t), level, r.get("zone") or None, dur,
+        out.append([t, round(t + dur, 3), _iso(t, TZ), key[3], level, r.get("zone") or None, dur,
                     active, damage, part("damage_pet"), part("overkill"), part("damage_taken"),
                     _int(r.get("hits")) or 0, _int(r.get("kills")) or 0, json.dumps(npcs),
                     _ratio(damage, active, 1), _ratio(damage, dur, 1),
@@ -3937,8 +3978,20 @@ def _fights(db, rows) -> None:
         kills.setdefault(npc, []).append((kt, rec_id, xp))
     # The kill records for each NPC are in time order. Only those in the
     # five-second join window are candidates, even for a frequently farmed NPC.
+    # Every fight's creatures: the ones taken from the previous build first
+    # (their kill columns cleared here, written again below where they moved).
+    cols = [c[1] for c in db.execute("PRAGMA table_info(fight_creatures)")] if kept else []
+    held = []
+    if kept:
+        for rowid, *vals in db.execute(f"SELECT rowid, {cols[0]}, {cols[2]}, {cols[8]}, {cols[17]}, {cols[18]}, "
+                                       f"{cols[19]} FROM fight_creatures ORDER BY rowid"):
+            c = [None] * 20
+            c[0], c[2], c[8] = vals[0], vals[1], vals[2]
+            c[19] = vals[5] if vals[2] is None else None
+            held.append((rowid, tuple(vals[3:]), c))
+    everyone = [c for _r, _v, c in held] + creatures
     pairs = []
-    for i, creature in enumerate(creatures):
+    for i, creature in enumerate(everyone):
         if creature[8] is None:
             continue
         died = creature[0] + creature[8]
@@ -3957,14 +4010,18 @@ def _fights(db, rows) -> None:
     offset = _median(list(nearest.values())) or 0.0
     taken: set = set()
     for _d, i, k in sorted(pairs, key=lambda p: (abs(p[0] - offset), p[1])):
-        c = creatures[i]
+        c = everyone[i]
         if c[17] is None and k[1] not in taken:
             taken.add(k[1])
             c[17] = k[1]
             c[18], c[19] = (k[2], "recorder") if k[2] else (None, "its kill record has no XP line")
-    for c in creatures:
+    for c in everyone:
         if c[8] is not None and c[17] is None:
             c[19] = "no kill record of this creature within 5 s of its death"
+    moved = [(*c[17:20], rowid) for rowid, was, c in held if tuple(c[17:20]) != was]
+    if moved:
+        db.executemany(f"UPDATE fight_creatures SET {cols[17]} = ?, {cols[18]} = ?, {cols[19]} = ? WHERE rowid = ?",
+                       moved)
     width = 52 + len(STATE_COLS) + len(CONTEXT_COLS) + len(HEAL_COLS) + len(PACE_COLS)
     db.executemany(f"INSERT INTO fights VALUES ({','.join('?' * width)})", out)
     db.executemany(f"INSERT INTO fight_spells VALUES ({','.join('?' * 10)})", spells)
@@ -3973,6 +4030,7 @@ def _fights(db, rows) -> None:
     db.executemany(f"INSERT INTO fight_players VALUES ({','.join('?' * 14)})", players)
     db.executemany(f"INSERT INTO fight_auras VALUES ({','.join('?' * 6)})", auras)
     db.executemany(f"INSERT INTO fight_deaths VALUES ({','.join('?' * 12)})", deaths)
+    return keys
 
 
 def _fight_ranks(db) -> None:
