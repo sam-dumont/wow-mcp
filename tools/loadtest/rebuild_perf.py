@@ -376,13 +376,13 @@ class LineSampler:
                     self.incl[where] = self.incl.get(where, 0) + 1
                 f = f.f_back
 
-    def report(self, label: str, top: int = 70) -> None:
+    def report(self, label: str, top: int = 400) -> None:
         s = self.every
         print(json.dumps({"lines": label, "samples": self.n, "every_s": s,
                           "inclusive_s": [[w, round(c * s, 2)] for w, c in
                                           sorted(self.incl.items(), key=lambda kv: -kv[1])[:top]],
                           "self_s": [[w, round(c * s, 2)] for w, c in
-                                     sorted(self.own.items(), key=lambda kv: -kv[1])[:40]]}), flush=True)
+                                     sorted(self.own.items(), key=lambda kv: -kv[1])[:120]]}), flush=True)
 
 
 def first_ask(histories: int, account: int | None, kinds: list[str], tools_: tuple[str, ...], lines: bool) -> None:
@@ -397,7 +397,7 @@ def first_ask(histories: int, account: int | None, kinds: list[str], tools_: tup
     last = {}
     for r in rows:
         if r.get("char") == char:
-            last[(r["feed"], r.get("kind"))] = r
+            last[(r["feed"], r.get("kind") if r["feed"] == "wow-recorder" else None)] = r
     with (tempfile.TemporaryDirectory() as tmp, time_machine.travel(now, tick=False),
           patch.dict(os.environ, ANALYSIS_STATE_DIR=f"{tmp}/state", WOW_STATE_DIR=f"{tmp}/state")):
         loc = f"sqlite:{tmp}/events"
@@ -410,7 +410,23 @@ def first_ask(histories: int, account: int | None, kinds: list[str], tools_: tup
         app.prebuilt.check()
         keys = [f"mcp:[null,\"\"]:{t}:{char}" for t in tools_]
 
+        if lines:  # each table's comparison in the mirror (duck._same_rows), for the line profile
+            from wowstats.analysis import duck
+
+            real_same, took = duck._same_rows, {}
+
+            def timed_same(db, t, cols, n, top):
+                t0 = time.perf_counter()
+                try:
+                    return real_same(db, t, cols, n, top)
+                finally:
+                    took[t] = round(time.perf_counter() - t0 + took.get(t, 0), 3)
+
+            duck._same_rows = timed_same
+
         def ask(key: str, label: str, sample: bool) -> float:
+            if lines:
+                took.clear()
             t0, c0 = time.perf_counter(), time.thread_time()
             if sample:
                 with LineSampler(threading.get_ident()) as ls:
@@ -422,6 +438,7 @@ def first_ask(histories: int, account: int | None, kinds: list[str], tools_: tup
                               "cpu_s": round(cpu, 3), "peak_rss_mib": peak_rss_mb(), **work_done()}), flush=True)
             if sample:
                 ls.report(f"{label} {key}")
+                print(json.dumps({"same_rows_s": dict(sorted(took.items(), key=lambda kv: -kv[1]))}), flush=True)
             return wall
 
         for k in keys:
