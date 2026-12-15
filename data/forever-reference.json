@@ -16,7 +16,7 @@
   "client_tables": {
    "via": "wago.tools",
    "product": "wowf",
-   "build": "1.60.1.71346",
+   "build": "1.60.1.71427",
    "tables": [
     "AreaTable",
     "Map",
@@ -138842,11 +138842,83 @@
   "16577": {
    "name": "Thalassian Vanguard Camp"
   },
+  "16587": {
+   "name": "Southern Peaks",
+   "instance": "raid",
+   "map": 2981,
+   "bosses": [
+    "Ancient of Decay",
+    "Bandalar, Summit Guardian",
+    "Council of Thorns",
+    "Gharalis the Abyssal",
+    "Kathris the Haunted",
+    "Nythus the Dreambound",
+    "Old Gloomlurker",
+    "Priestess of the Eclipse",
+    "Sylvestris and Stormwraith",
+    "The Restoration of Ala'ro",
+    "The Wild King",
+    "Time-Lost Battalion",
+    "Tracker Stillwind"
+   ],
+   "levels": [
+    60,
+    60
+   ]
+  },
+  "16590": {
+   "name": "Verdant Labyrinth",
+   "instance": "raid",
+   "map": 2981,
+   "bosses": [
+    "Ancient of Decay",
+    "Bandalar, Summit Guardian",
+    "Council of Thorns",
+    "Gharalis the Abyssal",
+    "Kathris the Haunted",
+    "Nythus the Dreambound",
+    "Old Gloomlurker",
+    "Priestess of the Eclipse",
+    "Sylvestris and Stormwraith",
+    "The Restoration of Ala'ro",
+    "The Wild King",
+    "Time-Lost Battalion",
+    "Tracker Stillwind"
+   ],
+   "levels": [
+    60,
+    60
+   ]
+  },
   "16591": {
    "name": "Riverglades"
   },
   "16593": {
    "name": "Zephras Isle"
+  },
+  "16597": {
+   "name": "Hyjal Summit",
+   "instance": "raid",
+   "map": 2981,
+   "bosses": [
+    "Ancient of Decay",
+    "Bandalar, Summit Guardian",
+    "Council of Thorns",
+    "Gharalis the Abyssal",
+    "Kathris the Haunted",
+    "Nythus the Dreambound",
+    "Old Gloomlurker",
+    "Priestess of the Eclipse",
+    "Sylvestris and Stormwraith",
+    "The Restoration of Ala'ro",
+    "The Wild King",
+    "Time-Lost Battalion",
+    "Tracker Stillwind"
+   ],
+   "levels": [
+    60,
+    60
+   ]
   },
   "16602": {
    "name": "Bandarion Keep"
@@ -139301,6 +139373,30 @@
   "16772": {
    "name": "Unused"
   },
+  "16805": {
+   "name": "The Undergrove",
+   "instance": "raid",
+   "map": 2981,
+   "bosses": [
+    "Ancient of Decay",
+    "Bandalar, Summit Guardian",
+    "Council of Thorns",
+    "Gharalis the Abyssal",
+    "Kathris the Haunted",
+    "Nythus the Dreambound",
+    "Old Gloomlurker",
+    "Priestess of the Eclipse",
+    "Sylvestris and Stormwraith",
+    "The Restoration of Ala'ro",
+    "The Wild King",
+    "Time-Lost Battalion",
+    "Tracker Stillwind"
+   ],
+   "levels": [
+    60,
+    60
+   ]
+  },
   "16820": {
    "name": "The Forbidding Sea"
   },
@@ -139349,6 +139445,29 @@
   },
   "16868": {
    "name": "Mourning's Rest"
+  },
+  "16870": {
+   "name": "Archimonde's Fall"
+  },
+  "16871": {
+   "name": "The Barrow Deeps",
+   "instance": "raid",
+   "map": 3052,
+   "bosses": [
+    "Amethrax",
+    "Chillhowl",
+    "Del'lynar Songwood",
+    "Elder Tangleclaw",
+    "Khalith the Dreadspinner",
+    "Sonya Darkhallow",
+    "Torment of the Sayaad",
+    "Umbrinoth",
+    "Well of Sorrow"
+   ],
+   "levels": [
+    60,
+    60
+   ]
   },
   "16876": {
    "name": "Whelgar's Excavation Site"
@@ -139950,6 +140069,226 @@
   "17145": {
    "name": "Cradle of Tranquility"
   },
+  "17179": {
+   "name": "Shimmering Cavern",
+   "instance": "raid",
+   "map": 3052,
+   "bosses": [
+    "Amethrax",
+    "Chillhowl",
+    "Del'lynar Songwood",
+    "Elder Tangleclaw",
+    "Khalith the Dreadspinner",
+    "Sonya Darkhallow",
+    "Torment of the Sayaad",
+    "Umbrinoth",
+    "Well of Sorrow"
+   ],
+   "levels": [
+    60,
+    60
+   ]
+  },
+  "17180": {
+   "name": "The Barrow Deeps",
+   "instance": "raid",
+   "map": 3052,
+   "bosses": [
+    "Amethrax",
+    "Chillhowl",
+    "Del'lynar Songwood",
+    "Elder Tangleclaw",
+    "Khalith the Dreadspinner",
+    "Sonya Darkhallow",
+    "Torment of the Sayaad",
+    "Umbrinoth",
+    "Well of Sorrow"
+   ],
+   "levels": [
+    60,
+    60
+   ]
+  },
+  "17181": {
+   "name": "Vor'danar Prison",
+   "instance": "raid",
+   "map": 3052,
+   "bosses": [
+    "Amethrax",
+    "Chillhowl",
+    "Del'lynar Songwood",
+    "Elder Tangleclaw",
+    "Khalith the Dreadspinner",
+    "Sonya Darkhallow",
+    "Torment of the Sayaad",
+    "Umbrinoth",
+    "Well of Sorrow"
+   ],
+   "levels": [
+    60,
+    60
+   ]
+  },
+  "17182": {
+   "name": "Vault of Chains",
+   "instance": "raid",
+   "map": 3052,
+   "bosses": [
+    "Amethrax",
+    "Chillhowl",
+    "Del'lynar Songwood",
+    "Elder Tangleclaw",
+    "Khalith the Dreadspinner",
+    "Sonya Darkhallow",
+    "Torment of the Sayaad",
+    "Umbrinoth",
+    "Well of Sorrow"
+   ],
+   "levels": [
+    60,
+    60
+   ]
+  },
+  "17183": {
+   "name": "Blackmaw Den",
+   "instance": "raid",
+   "map": 3052,
+   "bosses": [
+    "Amethrax",
+    "Chillhowl",
+    "Del'lynar Songwood",
+    "Elder Tangleclaw",
+    "Khalith the Dreadspinner",
+    "Sonya Darkhallow",
+    "Torment of the Sayaad",
+    "Umbrinoth",
+    "Well of Sorrow"
+   ],
+   "levels": [
+    60,
+    60
+   ]
+  },
+  "17184": {
+   "name": "Seat of the Raven",
+   "instance": "raid",
+   "map": 3052,
+   "bosses": [
+    "Amethrax",
+    "Chillhowl",
+    "Del'lynar Songwood",
+    "Elder Tangleclaw",
+    "Khalith the Dreadspinner",
+    "Sonya Darkhallow",
+    "Torment of the Sayaad",
+    "Umbrinoth",
+    "Well of Sorrow"
+   ],
+   "levels": [
+    60,
+    60
+   ]
+  },
+  "17185": {
+   "name": "Fungi Forest",
+   "instance": "raid",
+   "map": 3052,
+   "bosses": [
+    "Amethrax",
+    "Chillhowl",
+    "Del'lynar Songwood",
+    "Elder Tangleclaw",
+    "Khalith the Dreadspinner",
+    "Sonya Darkhallow",
+    "Torment of the Sayaad",
+    "Umbrinoth",
+    "Well of Sorrow"
+   ],
+   "levels": [
+    60,
+    60
+   ]
+  },
+  "17186": {
+   "name": "Lucent Grotto",
+   "instance": "raid",
+   "map": 3052,
+   "bosses": [
+    "Amethrax",
+    "Chillhowl",
+    "Del'lynar Songwood",
+    "Elder Tangleclaw",
+    "Khalith the Dreadspinner",
+    "Sonya Darkhallow",
+    "Torment of the Sayaad",
+    "Umbrinoth",
+    "Well of Sorrow"
+   ],
+   "levels": [
+    60,
+    60
+   ]
+  },
+  "17187": {
+   "name": "Silken Hollow",
+   "instance": "raid",
+   "map": 3052,
+   "bosses": [
+    "Amethrax",
+    "Chillhowl",
+    "Del'lynar Songwood",
+    "Elder Tangleclaw",
+    "Khalith the Dreadspinner",
+    "Sonya Darkhallow",
+    "Torment of the Sayaad",
+    "Umbrinoth",
+    "Well of Sorrow"
+   ],
+   "levels": [
+    60,
+    60
+   ]
+  },
+  "17188": {
+   "name": "Lair of the Seer",
+   "instance": "raid",
+   "map": 3052,
+   "bosses": [
+    "Amethrax",
+    "Chillhowl",
+    "Del'lynar Songwood",
+    "Elder Tangleclaw",
+    "Khalith the Dreadspinner",
+    "Sonya Darkhallow",
+    "Torment of the Sayaad",
+    "Umbrinoth",
+    "Well of Sorrow"
+   ],
+   "levels": [
+    60,
+    60
+   ]
+  },
+  "17189": {
+   "name": "The Shadow Expanse",
+   "instance": "raid",
+   "map": 3052,
+   "bosses": [
+    "Amethrax",
+    "Chillhowl",
+    "Del'lynar Songwood",
+    "Elder Tangleclaw",
+    "Khalith the Dreadspinner",
+    "Sonya Darkhallow",
+    "Torment of the Sayaad",
+    "Umbrinoth",
+    "Well of Sorrow"
+   ],
+   "levels": [
+    60,
+    60
+   ]
+  },
   "17191": {
    "name": "Manor Mistmantle"
   },
@@ -140180,7 +140519,28 @@
    "name": "The Eventide"
   },
   "17845": {
-   "name": "Dreambound Pinnacle"
+   "name": "Dreambound Pinnacle",
+   "instance": "raid",
+   "map": 2981,
+   "bosses": [
+    "Ancient of Decay",
+    "Bandalar, Summit Guardian",
+    "Council of Thorns",
+    "Gharalis the Abyssal",
+    "Kathris the Haunted",
+    "Nythus the Dreambound",
+    "Old Gloomlurker",
+    "Priestess of the Eclipse",
+    "Sylvestris and Stormwraith",
+    "The Restoration of Ala'ro",
+    "The Wild King",
+    "Time-Lost Battalion",
+    "Tracker Stillwind"
+   ],
+   "levels": [
+    60,
+    60
+   ]
   },
   "17847": {
    "name": "Twilight Hollow"
@@ -140484,7 +140844,8 @@
   },
   "2981": {
    "name": "Hyjal Summit",
-   "type": "raid"
+   "type": "raid",
+   "area": 16597
   },
   "2991": {
    "name": "Zephras Isle",
@@ -140535,9 +140896,15 @@
    "type": "dungeon",
    "area": 16842
   },
+  "3049": {
+   "name": "Archimonde's Fall",
+   "type": "dungeon",
+   "area": 16870
+  },
   "3052": {
    "name": "The Barrow Deeps",
-   "type": "raid"
+   "type": "raid",
+   "area": 16871
   },
   "3065": {
    "name": "The Hall of Thanes",
