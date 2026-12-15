@@ -112,11 +112,28 @@ def test_a_caster_dies_to_an_add_it_cannot_pay_for(doc):
         assert (c["add_mana"] > 0) == has, spec
 
 
+def _before_patch(doc, *names):
+    """The stored shared inputs as a build before the named rules would give them: the client values the rules
+    multiply divided back by the measured factor, and the rules no longer in the build (so applied once)."""
+    sh = json.loads(json.dumps(doc["shared"]))
+    for name in names:
+        held = sh["rules_in_build"].pop(name)
+        if name == "drink_mana":
+            sh["drink_mana_s"] = {L: v / held["factor"] for L, v in sh["drink_mana_s"].items()}
+        if name == "enemy_damage":
+            for c in sh["creature"].values():
+                c["dps"] /= held["factor"]
+    return sh
+
+
 @pytest.mark.parametrize("spec", ["PRIEST/shadow", "WARRIOR/arms", "SHAMAN/enhancement"])
 def test_stamina_rises_with_the_creatures_damage(doc, spec):
     """Forever's 1 December 2026 open-world damage (+20%) raises stamina in every bracket; only the two pools
     move (a longer sit to eat back the health makes the cycle, and so a drink saved, a little longer)."""
-    before, now = _rebuilt(doc, spec, **{"enemy_damage.open_world": 1.0}), doc["specs"][spec]["brackets"]
+    sh = _before_patch(doc, "enemy_damage")
+    sh["ruleset"]["enemy_damage"]["open_world"] = 1.0
+    before = ex.compute(doc["inputs"][spec], sh, leveleasy.load_judgments())["brackets"]
+    now = doc["specs"][spec]["brackets"]
     for a, b in zip(before, now, strict=True):
         assert b["weights"]["sta"] > a["weights"]["sta"]
         assert {k: v for k, v in a["weights"].items() if k not in ("sta", "int")} == \
@@ -353,11 +370,9 @@ def test_regeneration_is_priced_by_the_drinking_time_it_saves(doc):
     coefficient/damage of the cycle: their ratio is damage / (coef x D)."""
     inp, sh = doc["inputs"]["PRIEST/shadow"], doc["shared"]
     r = leveleasy._rank(inp["spender"], 35)
-    assert sh["drink_mana_s"]["35"] == 66.4  # Moonberry Juice, from the client's items
+    d = leveleasy.drink_rate(sh, 35)
     v = leveleasy.mana_value(inp, sh, ex.RULES, 35)
-    # Forever's 1 December 2026 patch: drinks give 25% more (the ruleset).
-    assert sh["ruleset"]["drink_mana"]["value"] == 1.25
-    assert v == pytest.approx(leveleasy._damage(r, 35) / (r["coef"] * 66.4 * 1.25))
+    assert v == pytest.approx(leveleasy._damage(r, 35) / (r["coef"] * d))
 
 
 def test_split_rows_show_the_other_rule_in_numbers(doc):
@@ -423,4 +438,70 @@ def test_the_active_reference_and_status_identify_the_model():
     status = dataversions.build(ROOT / "data")
     model = status["gear_weights"].copy()
     assert len(model.pop("revision")) == 16
-    assert model == {"schema": 1, "specs": 27, "client_build": "1.60.1.71139"}
+    assert model == {"schema": 1, "specs": 27, "client_build": ex.CLIENT_BUILD}
+
+
+# A rule in force multiplies a client value only when the tables predate it (export.rules_in_build).
+OLD, NEW = "1.60.1.71139", "1.60.1.71427"
+
+
+def _client(factor: dict) -> dict:
+    """Client inputs whose probed rows are the ruleset's baseline values times `factor` per rule."""
+    rs = leveleasy.load_judgments()["ruleset"]
+    drinks = rs["drink_mana"]["in_client"]["baseline"]["values"]
+    dps = rs["enemy_damage"]["in_client"]["baseline"]["values"]
+    return {"drinks": [{"item": int(k), "mana_s": v * factor.get("drink_mana", 1.0)} for k, v in drinks.items()],
+            "creature": {k: {"dps": v * factor.get("enemy_damage", 1.0)} for k, v in dps.items()}}
+
+
+def _shared(doc, held: dict) -> dict:
+    sh = json.loads(json.dumps(doc["shared"]))
+    sh["rules_in_build"] = held
+    return sh
+
+
+def test_a_rule_the_build_already_holds_is_applied_zero_times(doc):
+    rs = leveleasy.load_judgments()["ruleset"]
+    factors = {n: rs[n][rs[n]["in_client"]["key"]] for n in ("drink_mana", "enemy_damage")}
+    held = ex.rules_in_build(rs, NEW, _client(factors))
+    assert set(held) == set(factors) and all(held[n]["measured"] == pytest.approx(f) for n, f in factors.items())
+    sh = _shared(doc, held)
+    assert leveleasy.drink_rate(sh, 35) == sh["drink_mana_s"]["35"]
+    assert leveleasy.rule(sh, "enemy_damage", "open_world") == 1.0
+
+
+def test_a_rule_newer_than_the_build_is_applied_once(doc):
+    rs = leveleasy.load_judgments()["ruleset"]
+    held = ex.rules_in_build(rs, OLD, _client({}))
+    assert held == {}
+    sh = _shared(doc, held)
+    assert leveleasy.drink_rate(sh, 35) == sh["drink_mana_s"]["35"] * rs["drink_mana"]["value"]
+    assert leveleasy.rule(sh, "enemy_damage", "open_world") == rs["enemy_damage"]["open_world"]
+
+
+@pytest.mark.parametrize("build,factor", [(OLD, 1.25), (NEW, 1.0)])
+def test_tables_that_disagree_with_the_dates_stop_the_export(build, factor):
+    """An old build whose drinks already moved (a hotfix the ruleset doesn't date: counted twice), or a new
+    build whose drinks didn't (a date that is wrong: counted not at all)."""
+    rs = leveleasy.load_judgments()["ruleset"]
+    other = rs["enemy_damage"]["open_world"] if build == NEW else 1.0
+    with pytest.raises(SystemExit, match="drink_mana"):
+        ex.rules_in_build(rs, build, _client({"drink_mana": factor, "enemy_damage": other}))
+
+
+def test_the_patch_counts_once_whichever_build_the_tables_come_from(doc):
+    """The stored tables (the patch in the client values) and the same tables before the patch with the rules
+    applied give the same weights."""
+    sh = _before_patch(doc, *doc["shared"]["rules_in_build"])
+    for spec in ("PRIEST/shadow", "MAGE/frost", "WARRIOR/arms"):
+        again = ex.compute(doc["inputs"][spec], sh, leveleasy.load_judgments())["brackets"]
+        for a, b in zip(again, doc["specs"][spec]["brackets"], strict=True):
+            assert a["weights"] == pytest.approx(b["weights"], abs=1e-4), spec
+
+
+def test_check_redoes_the_dating(doc, tmp_path):
+    bad = json.loads(json.dumps(doc))
+    bad["shared"]["rules_in_build"].pop("drink_mana")
+    path = tmp_path / "w.json"
+    path.write_text(json.dumps(bad))
+    assert any("the dates say" in b for b in ex.check(path))

@@ -88,11 +88,20 @@ def mana_value(inp: dict, shared: dict, rules: dict, L: int) -> float:
     return _damage(r, L) / (coef * drink_rate(shared, L))
 
 
+def rule(shared: dict, name: str, key: str = "value") -> float:
+    """A rule in force's factor on the client value it names: 1 when the
+    tables' build already holds it (shared["rules_in_build"], decided and
+    checked against the tables by tools/level_weights/export.py), so a
+    hotfix is counted once."""
+    if name in shared.get("rules_in_build", {}):
+        return 1.0
+    return shared["ruleset"][name][key]
+
+
 def drink_rate(shared: dict, L: int) -> float:
     """D at L: the client's usual drink, times the ruleset's drink change
-    (Forever's 1 December 2026 patch: +25%; the client tables hold the
-    drinks' values before it)."""
-    return shared["drink_mana_s"][str(L)] * shared["ruleset"]["drink_mana"]["value"]
+    (Forever's 1 December 2026 patch: +25%) when the tables predate it."""
+    return shared["drink_mana_s"][str(L)] * rule(shared, "drink_mana")
 
 
 def kill_s(shared: dict) -> float:
@@ -189,7 +198,7 @@ def rest_cycle(inp: dict, shared: dict, rules: dict, L: int, outside: float = OU
     cr = shared["creature"][str(L)]
     t = fight_s(inp, rules, shared, L)
     armor = (inp.get("kit") or {}).get(str(L), {}).get("armor", 0.0)
-    hit = cr["dps"] * shared["ruleset"]["enemy_damage"]["open_world"] * t * cr["armor_constant"] / (
+    hit = cr["dps"] * rule(shared, "enemy_damage", "open_world") * t * cr["armor_constant"] / (
         armor + cr["armor_constant"])
     main, add = hit * exposure(inp, rules, shared, L), hit * exposure(inp, rules, shared, L, add=True)
     took = main + rules["death"]["add_rate"] * add
