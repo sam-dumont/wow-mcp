@@ -110,8 +110,8 @@ def test_stamina_rises_with_the_creatures_damage(doc, spec):
 
 
 def test_melee_takes_more_than_ranged(doc):
-    """A melee spec is hit the whole fight, a ranged one after the creature's run in, a pet's master not at
-    all once the pet tanks: at equal level the melee stamina is at least the ranged one's, and the same
+    """A melee spec is hit the whole fight, a ranged one after the creature's run in, a pet's master only by
+    the adds once the pet tanks: at equal level the melee stamina is at least the ranged one's, and the same
     spec in melee at least itself at range. (Before the pet, a hunter's smaller pool makes its point worth
     more than a warrior's: a point is a bigger share of it.)"""
     pet = doc["inputs"]["HUNTER/beastmastery"]["pet_from"]
@@ -123,7 +123,13 @@ def test_melee_takes_more_than_ranged(doc):
     melee = ex.compute(inp, doc["shared"], leveleasy.load_judgments())["brackets"]
     for m, r in zip(melee, doc["specs"][SPEC]["brackets"], strict=True):
         assert m["weights"]["sta"] > r["weights"]["sta"]
-    assert all(b["weights"]["sta"] == 0 for b in bm)
+    # The pet holds the kill's creature, not the add: the master takes less a kill than without it, but
+    # still pays for adds, so its stamina is never 0.
+    inp, sh = doc["inputs"]["HUNTER/beastmastery"], doc["shared"]
+    for L in range(pet, 60):
+        with_pet = leveleasy.rest_cycle(inp, sh, ex.RULES, L)["health_lost"]
+        assert 0 < with_pet < leveleasy.rest_cycle({**inp, "pet_from": None}, sh, ex.RULES, L)["health_lost"]
+    assert all(b["weights"]["sta"] > 0 for b in doc["specs"]["HUNTER/beastmastery"]["brackets"])
 
 
 @pytest.mark.parametrize("cls", ["WARRIOR", "PALADIN", "HUNTER", "SHAMAN"])

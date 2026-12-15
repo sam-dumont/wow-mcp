@@ -147,14 +147,15 @@ def fight_s(inp: dict, rules: dict, shared: dict, L: int) -> float:
     return base * k["class_factor"][inp["class"]] * shared["ruleset"]["creature_health"]["open_world"]
 
 
-def exposure(inp: dict, rules: dict, shared: dict, L: int) -> float:
-    """The share of a fight the creature hits the character. Melee: all of it. Ranged: all but its run in
-    from the opener's range (the spender's, at the creature's run speed). A tanking pet (`pet_from`):
-    none, from the level the pet comes."""
+def exposure(inp: dict, rules: dict, shared: dict, L: int, add: bool = False) -> float:
+    """The share of a fight a creature hits the character. Melee: all of it. Ranged: all but its run in
+    from the opener's range (the spender's, at the creature's run speed). The creature a tanking pet
+    holds (`pet_from`, from the level the pet comes): none; an incidental one (`add`) the pet doesn't
+    hold, so it reaches the character like any other."""
     reach = inp.get("reach", "melee")
     if reach == "melee":
         return 1.0
-    if inp.get("pet_from") and inp["pet_from"] <= L:
+    if not add and inp.get("pet_from") and inp["pet_from"] <= L:
         return 0.0
     r = _rank(inp["spender"], L) if inp.get("spender") else None
     rng = (r or {}).get("range_yd") or 0.0
@@ -186,8 +187,10 @@ def rest_cycle(inp: dict, shared: dict, rules: dict, L: int, outside: float = OU
     cr = shared["creature"][str(L)]
     t = fight_s(inp, rules, shared, L)
     armor = (inp.get("kit") or {}).get(str(L), {}).get("armor", 0.0)
-    took = (cr["dps"] * shared["ruleset"]["enemy_damage"]["open_world"] * exposure(inp, rules, shared, L) * t
-            * cr["armor_constant"] / (armor + cr["armor_constant"]))
+    hit = cr["dps"] * shared["ruleset"]["enemy_damage"]["open_world"] * t * cr["armor_constant"] / (
+        armor + cr["armor_constant"])
+    main, add = hit * exposure(inp, rules, shared, L), hit * exposure(inp, rules, shared, L, add=True)
+    took = main + rules["death"]["add_rate"] * add
     spent = 0.0
     r = _rank(inp["spender"], L) if inp.get("spender") else None
     if r:
@@ -201,7 +204,7 @@ def rest_cycle(inp: dict, shared: dict, rules: dict, L: int, outside: float = OU
         spent = max(0.0, spent - k * (outside * 6.25 + spirit_factor(inp, outside, k) * spi * SPIRIT_MANA_S))
     mana, health = pools(inp, shared, L)
     sit = max(spent / drink_rate(shared, L), took / shared["food_hp_s"][str(L)])
-    return {"mana_spent": spent, "mana": mana, "health_lost": took, "health": health,
+    return {"mana_spent": spent, "mana": mana, "health_lost": took, "add_lost": add, "health": health,
             "cycle_s": kill_s(shared) + sit}
 
 
@@ -237,14 +240,16 @@ def pool_weights(inp: dict, shared: dict, rules: dict, L: int, outside: float = 
                  wand_share: float = 0.0) -> dict:
     """Intellect's pool part and stamina at L (`rest_cycle`, `pool_value`). Health also decides deaths: an
     incidental creature joins a kill at the route model's add rate, and the character dies to it when the
-    bar can't take another fight's loss: first order, the share of the bar a fight costs (health lost /
-    health). A point then saves add rate x a death's cost x the same drain / pool^2, on top of the sits."""
+    bar can't take another fight's loss: first order, the share of the bar the add's fight costs (the add
+    reaches the character even where a pet holds the kill's creature). A point then saves add rate x a
+    death's cost x the add's loss x the health a point gives / pool^2, on top of the sits."""
     c = rest_cycle(inp, shared, rules, L, outside, wand_share)
     tick, ref = rules["regen_tick_s"], inp["damage_ref"][str(L)]
     hp_per = shared["ruleset"]["health_per_stamina"]["value"]
     death = rules["death"]["add_rate"] * rules["death"]["cost_s"]
     return {"int_pool": pool_value(c["mana_spent"], c["mana"], 15, c["cycle_s"], tick, ref),
-            "sta": pool_value(c["health_lost"], c["health"], hp_per, c["cycle_s"], tick + death, ref)}
+            "sta": pool_value(c["health_lost"], c["health"], hp_per, c["cycle_s"], tick, ref)
+            + pool_value(c["add_lost"], c["health"], hp_per, c["cycle_s"], death, ref)}
 
 
 def weights_at(inp: dict, shared: dict, rules: dict, L: int, outside: float = OUTSIDE_5SR,
