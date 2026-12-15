@@ -20,6 +20,9 @@ SERVER_LAST=${CPUS##*-}
 CLIENT_CPUS="$(( SERVER_LAST + 1 ))-$LAST"
 [ "$SERVER_LAST" -lt "$LAST" ] || CLIENT_CPUS="0-$LAST"
 export SQLITE_TMPDIR=$RUNNER_TEMP  # disk, like the image's /data
+# The runner's processor, in every run.json: two runs on different hosts differ
+# by a third in CPU-seconds for the same commit, so compare runs of one job only.
+MODEL=$(lscpu | sed -n 's/^Model name: *//p' | head -n 1 | tr -d '"\\')
 failed=0
 refs=(head)
 [ -d base ] && refs=(base head)
@@ -49,9 +52,9 @@ for i in $(seq 1 "$RUNS"); do
     oom=$(sed -n 's/^oom_kill //p' "$group/memory.events")
     peak=$(cat "$group/memory.peak")
     sha=$(git -C "$ref" rev-parse HEAD)
-    printf '{"label":"%s","ref":"%s","commit":"%s","status":%s,"wall_s":%s,"cgroup_cpu_s":%s,"cgroup_peak":%s,"oom_kill":%s,"memory_max":"%s","cpus":"%s","client_cpus":"%s"}\n' \
+    printf '{"label":"%s","ref":"%s","commit":"%s","status":%s,"wall_s":%s,"cgroup_cpu_s":%s,"cgroup_peak":%s,"oom_kill":%s,"memory_max":"%s","cpus":"%s","client_cpus":"%s","cpu_model":"%s"}\n' \
       "$label" "$ref" "$sha" "$status" "$(echo "$end - $start" | bc)" "$(echo "scale=3; $usage / 1000000" | bc)" \
-      "$peak" "${oom:-0}" "$MEMORY" "$CPUS" "$CLIENT_CPUS" > "$dir/run.json"
+      "$peak" "${oom:-0}" "$MEMORY" "$CPUS" "$CLIENT_CPUS" "$MODEL" > "$dir/run.json"
     cat "$dir/run.json"
     tail -n 5 "$dir/stdout.log"
     sudo rmdir "$group" || true
