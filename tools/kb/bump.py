@@ -283,10 +283,12 @@ DERIVED = ("tests/data", "tests/analysis")
 BUILT = ("plan-inputs.json.gz", "plan-inputs-level1.json.gz", "gear-priest.json.gz")
 
 
-def built(src: Path, out: Path) -> dict[str, bytes]:
-    """The derived fixtures as `src`'s generator builds them."""
+def built(src: Path, out: Path, kb: Path | None = None) -> dict[str, bytes]:
+    """The derived fixtures as `src`'s generator builds them. `kb`: the KB file it reads (KB_DB), for a
+    `src` with no git of its own, where the KB can't be materialized from its pin."""
+    env = {**os.environ, "KB_DB": str(kb)} if kb else None
     subprocess.run(["uv", "run", "--frozen", "python", "tools/fixtures/generate.py", "--derived-out", str(out)],
-                   cwd=src, check=True, capture_output=True, text=True)
+                   cwd=src, check=True, capture_output=True, text=True, env=env)
     return {f"tests/data/{n}": (out / n).read_bytes() for n in BUILT if (out / n).is_file()}
 
 
@@ -327,7 +329,13 @@ def regen(old: str = "", new: str = "", root: Path = ROOT, derived: bool = False
             with tarfile.open(fileobj=io.BytesIO(tree)) as tar:
                 tar.extractall(base, filter="data")
             try:
-                before |= built(base, tmp / "before")
+                # HEAD's tree is a `git archive` with no .git: its KB pin's git base can't be fetched there
+                # (2026-12-15: client build 1.60.1.71427 refused on `git fetch` exit 128), so HEAD's KB is
+                # built here, in the checkout, and handed to it.
+                subprocess.run(["uv", "run", "--frozen", "python", "-m", "wowstats.kb", "materialize", "--at", "HEAD",
+                                "--out", str(tmp / "head-kb.db")], cwd=root, check=True, capture_output=True,
+                               text=True)
+                before |= built(base, tmp / "before", tmp / "head-kb.db")
             except subprocess.CalledProcessError as e:
                 return [f"the derived fixtures couldn't be built at HEAD ({why(e)})"], []
         # A generator that stops on the new data is a refusal like any other, with
