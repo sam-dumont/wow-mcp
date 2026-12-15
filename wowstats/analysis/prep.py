@@ -1754,6 +1754,7 @@ class _WalkPiece:
     runs: list
     route: object
     state: tuple
+    origin: str | None = None  # the database of the build that kept it, or took it last (WalkStage.known)
 
     def fits(self, rec, times, sess_of, frames, zone_maps, marks, mark_t, runs, route) -> bool:
         n = self.n
@@ -1779,6 +1780,9 @@ class WalkStage:
         self.folder, self.previous, self.piece = folder, previous, None
         self.path = self._name("prep")
         self.ran = False  # _first walked (else its first stage came from another reader)
+        self.taken_from: str | None = None  # the database the piece taken came from (its origin)
+        self.base: dict[str, int] = {}  # each walk table's last rowid in the piece taken
+        self.watching = False
 
     def _name(self, what: str) -> str:
         return os.path.join(self.folder, f"{what}-{next(_WALK_FILES)}.sqlite")
@@ -1810,6 +1814,9 @@ class WalkStage:
         finally:
             src.close()
         p.rec = rec[:p.n]  # the same records; this build's dictionaries, so an older history isn't held
+        self.taken_from, p.origin = p.origin, self.path
+        self.base = {t: db.execute(f"SELECT IFNULL(MAX(rowid), 0) FROM main.{t}").fetchone()[0]  # noqa: S608
+                     for t in WALK_TABLES}
         self.piece = p
         STATS["walk_taken"] += 1
         return p
@@ -1831,8 +1838,46 @@ class WalkStage:
             out.close()
         last = times[n - 1]
         self.piece = _WalkPiece(path, n, rec[:n], dict(frames), set(zone_maps), marks[:_marks_upto(mark_t, last)],
-                                [x for x in runs if x[0] <= last], route, _walk_state(state))
+                                [x for x in runs if x[0] <= last], route, _walk_state(state), self.path)
         STATS["walk_kept"] += 1
+
+    def watch(self, db) -> None:
+        """From here to the end of the build, the rowid of every walk table
+        row an UPDATE reaches, in temp.walk_touched: the walk inserts its
+        rows, and the passes after it (xp_prev_level, the dungeon trips, the
+        NPC of a kill, a span's session) update some of them, over the whole
+        history. A piece's rows nothing touched since are the same in this
+        build's database and in the one that kept it (known)."""
+        db.execute("CREATE TEMP TABLE walk_touched (t TEXT, r INTEGER, PRIMARY KEY (t, r)) WITHOUT ROWID")
+        for t in WALK_TABLES:
+            db.execute(f"CREATE TEMP TRIGGER walk_touched_{t} AFTER UPDATE ON {t} "
+                       f"BEGIN INSERT OR IGNORE INTO walk_touched VALUES ('{t}', old.rowid); END")
+        self.watching = True
+
+    def keep_touched(self, db) -> str | None:
+        """This build's touched rows (watch), in a file of their own for the next build's mirror."""
+        if not self.watching:
+            return None
+        path = self._name("touched")
+        db.commit()
+        db.execute("ATTACH ? AS touched_out", (path,))
+        try:
+            db.execute("CREATE TABLE touched_out.walk_touched (t TEXT, r INTEGER, PRIMARY KEY (t, r)) WITHOUT ROWID")
+            db.execute("INSERT INTO touched_out.walk_touched SELECT t, r FROM temp.walk_touched")
+            db.commit()
+        finally:
+            db.execute("DETACH touched_out")
+        return path
+
+    def known(self, prior_db: str, prior_touched: str | None) -> dict | None:
+        """What the mirror may take as the same as the prior build's
+        database (duck.mirror_since's `known`): each walk table's rows up to
+        the piece's last rowid, but those an update reached in either build,
+        when the piece taken is the one that build kept or took (its origin)
+        and both builds watched their updates. None otherwise."""
+        if not (self.ran and self.watching and self.base and prior_touched and self.taken_from == prior_db):
+            return None
+        return {"base": dict(self.base), "touched": prior_touched}
 
 
 def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None, walk_stage=None) -> tuple:
@@ -1982,6 +2027,8 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None, walk
     last_start = bisect.bisect_left(sess_of, sess_of[-1]) if rec else 0
     piece = walk_stage.take(db, rec, times, sess_of, frames.size, zone_maps, marks, mark_t, runs,
                             route) if walk_stage is not None else None
+    if walk_stage is not None:
+        walk_stage.watch(db)
     start = 0
     if piece is not None:
         start = piece.n
@@ -4899,35 +4946,53 @@ def _meta(db, char, rows, rec, now, mark: str | None = None) -> None:
 
 
 def _aggregates(db) -> None:
-    for name, key, tl_key, rec_key in (("agg_session", "session_id", "session_id", "session_id"),
-                                       ("agg_level", "level", "level", "level"),
-                                       ("agg_zone", "zone", "zone", "zone"),
-                                       ("agg_hour", "hour_local", "hour_local", "hour_local")):
-        # The hour as time_local writes it: strftime would read the +01:00 and
-        # answer in UTC, an hour the other aggregates don't key on (551
-        # positions and 11,026.5 yd dropped on real data, ETL check 2026-11-29, B1).
-        pos_key = {"hour_local": "CAST(substr(time_local, 12, 2) AS INTEGER)"}.get(key, key)
-        db.execute(f"""CREATE TABLE {name} AS
-        WITH tl AS (SELECT {tl_key} AS k, SUM(dur_s) online_s, SUM(dur_s*afk) afk_s, SUM(dur_s*combat) combat_s,
-                      SUM(dur_s*dead) dead_s, SUM(dur_s*taxi) taxi_s, SUM(dur_s*ride) ride_s,
-                      SUM(CASE WHEN instance IS NOT NULL THEN dur_s ELSE 0 END) instance_s,
-                      SUM(dur_s*mounted) mounted_s FROM timeline GROUP BY 1),
-             p AS (SELECT {pos_key} AS k, SUM(dist_yd) distance_yd, COUNT(*) positions FROM positions GROUP BY 1),
-             r AS (SELECT {rec_key} AS k, SUM(kind='kill') kills, SUM(kind='death') deaths,
-                      SUM(kind='turnin') turnins, SUM(kind='accept') accepts, SUM(kind='loot') loots,
-                      SUM(kind='cast') casts, SUM(kind='craft') crafts, COUNT(*) records FROM records GROUP BY 1),
-             x AS (SELECT {key} AS k,
-                      SUM(xp_gained) xp_gained FROM xp GROUP BY 1),
-             keys AS (SELECT k FROM tl UNION SELECT k FROM r)
-        SELECT keys.k AS {key}, COALESCE(online_s,0) online_s, COALESCE(afk_s,0) afk_s,
-               COALESCE(combat_s,0) combat_s, COALESCE(dead_s,0) dead_s, COALESCE(taxi_s,0) taxi_s,
-               COALESCE(ride_s,0) ride_s, COALESCE(instance_s,0) instance_s, COALESCE(mounted_s,0) mounted_s,
-               COALESCE(distance_yd,0) distance_yd, COALESCE(positions,0) positions,
-               COALESCE(x.xp_gained,0) xp_gained, COALESCE(kills,0) kills, COALESCE(deaths,0) deaths,
-               COALESCE(turnins,0) turnins, COALESCE(accepts,0) accepts, COALESCE(loots,0) loots,
-               COALESCE(casts,0) casts, COALESCE(crafts,0) crafts, COALESCE(records,0) records
-        FROM keys LEFT JOIN tl ON tl.k IS keys.k LEFT JOIN p ON p.k IS keys.k LEFT JOIN r ON r.k IS keys.k
-        LEFT JOIN x ON x.k IS keys.k ORDER BY 1""")
+    """agg_session, agg_level, agg_zone and agg_hour: the timeline, the
+    positions, the records and the XP summed per session, level, zone and
+    local hour. Each source table is grouped once by all four keys (a
+    temporary table), and each aggregate sums those groups: the four
+    aggregates grouped every source table again, 16 sorts of the history
+    (2.3 s of a 703,150-event rebuild's 20)."""
+    # The hour as time_local writes it: strftime would read the +01:00 and
+    # answer in UTC, an hour the other aggregates don't key on (551
+    # positions and 11,026.5 yd dropped on real data, ETL check 2026-11-29, B1).
+    keys = "session_id, level, zone, hour_local"
+    db.executescript(f"""
+    CREATE TEMP TABLE agg_tl AS SELECT {keys}, SUM(dur_s) online_s, SUM(dur_s*afk) afk_s, SUM(dur_s*combat) combat_s,
+        SUM(dur_s*dead) dead_s, SUM(dur_s*taxi) taxi_s, SUM(dur_s*ride) ride_s,
+        SUM(CASE WHEN instance IS NOT NULL THEN dur_s ELSE 0 END) instance_s,
+        SUM(dur_s*mounted) mounted_s FROM timeline GROUP BY 1, 2, 3, 4;
+    CREATE TEMP TABLE agg_p AS SELECT session_id, level, zone,
+        CAST(substr(time_local, 12, 2) AS INTEGER) AS hour_local, SUM(dist_yd) distance_yd, COUNT(*) positions
+        FROM positions GROUP BY 1, 2, 3, 4;
+    CREATE TEMP TABLE agg_r AS SELECT {keys}, SUM(kind='kill') kills, SUM(kind='death') deaths,
+        SUM(kind='turnin') turnins, SUM(kind='accept') accepts, SUM(kind='loot') loots,
+        SUM(kind='cast') casts, SUM(kind='craft') crafts, COUNT(*) records FROM records GROUP BY 1, 2, 3, 4;
+    CREATE TEMP TABLE agg_x AS SELECT {keys}, SUM(xp_gained) xp_gained FROM xp GROUP BY 1, 2, 3, 4;
+    """)
+    try:
+        for name, key in (("agg_session", "session_id"), ("agg_level", "level"), ("agg_zone", "zone"),
+                          ("agg_hour", "hour_local")):
+            db.execute(f"""CREATE TABLE {name} AS
+            WITH tl AS (SELECT {key} AS k, SUM(online_s) online_s, SUM(afk_s) afk_s, SUM(combat_s) combat_s,
+                          SUM(dead_s) dead_s, SUM(taxi_s) taxi_s, SUM(ride_s) ride_s, SUM(instance_s) instance_s,
+                          SUM(mounted_s) mounted_s FROM agg_tl GROUP BY 1),
+                 p AS (SELECT {key} AS k, SUM(distance_yd) distance_yd, SUM(positions) positions FROM agg_p GROUP BY 1),
+                 r AS (SELECT {key} AS k, SUM(kills) kills, SUM(deaths) deaths, SUM(turnins) turnins,
+                          SUM(accepts) accepts, SUM(loots) loots, SUM(casts) casts, SUM(crafts) crafts,
+                          SUM(records) records FROM agg_r GROUP BY 1),
+                 x AS (SELECT {key} AS k, SUM(xp_gained) xp_gained FROM agg_x GROUP BY 1),
+                 keys AS (SELECT k FROM tl UNION SELECT k FROM r)
+            SELECT keys.k AS {key}, COALESCE(online_s,0) online_s, COALESCE(afk_s,0) afk_s,
+                   COALESCE(combat_s,0) combat_s, COALESCE(dead_s,0) dead_s, COALESCE(taxi_s,0) taxi_s,
+                   COALESCE(ride_s,0) ride_s, COALESCE(instance_s,0) instance_s, COALESCE(mounted_s,0) mounted_s,
+                   COALESCE(distance_yd,0) distance_yd, COALESCE(positions,0) positions,
+                   COALESCE(x.xp_gained,0) xp_gained, COALESCE(kills,0) kills, COALESCE(deaths,0) deaths,
+                   COALESCE(turnins,0) turnins, COALESCE(accepts,0) accepts, COALESCE(loots,0) loots,
+                   COALESCE(casts,0) casts, COALESCE(crafts,0) crafts, COALESCE(records,0) records
+            FROM keys LEFT JOIN tl ON tl.k IS keys.k LEFT JOIN p ON p.k IS keys.k LEFT JOIN r ON r.k IS keys.k
+            LEFT JOIN x ON x.k IS keys.k ORDER BY 1""")
+    finally:
+        db.executescript("DROP TABLE temp.agg_tl; DROP TABLE temp.agg_p; DROP TABLE temp.agg_r; DROP TABLE temp.agg_x;")
 
 
 def _dictionary(db) -> None:

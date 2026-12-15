@@ -52,7 +52,7 @@ import uuid
 from .sql import MAX_ROWS, MAX_SQL, NOT_ALLOWED, QueryError, first_word
 
 # This process's mirrors with rows and their seconds (the load tests' report).
-STATS = {"mirrors": 0, "mirror_s": 0.0, "mirrors_since": 0}
+STATS = {"mirrors": 0, "mirror_s": 0.0, "mirrors_since": 0, "mirrors_known": 0}
 TOO_BIG = "the query needs more memory than a query may use: aggregate or narrow it"
 
 QUERY_SECONDS = 5.0
@@ -214,8 +214,30 @@ def _same_rows(db, t: str, cols: list[str], n: int, top: int) -> bool:
                       f'WHERE {same or "1"}').fetchone()[0] == n
 
 
+def _same_rows_known(db, t: str, cols: list[str], n: int, top: int, base: int) -> bool:
+    """_same_rows when both databases hold the same walk piece's rows up to
+    rowid `base` (prep.WalkStage.known): only the rows after it, and those
+    an update reached in either build (temp.walk_touched here,
+    touched_prior.walk_touched there), are compared. The rest are the
+    piece's rows in both, inserted once and never changed: comparing them
+    joined every row of the history (2.7 s of the 703,150-event rebuild)."""
+    count = 'SELECT count(*) FROM {}."{}" WHERE rowid <= ? AND rowid > ?'
+    for lo, hi in ((0, base), (base, top)):
+        if db.execute(count.format("main", t), (hi, lo)).fetchone()[0] != \
+                db.execute(count.format("prior", t), (hi, lo)).fetchone()[0]:
+            return False
+    if db.execute(f'SELECT count(*) FROM main."{t}" WHERE rowid <= ?', (top,)).fetchone()[0] != n:  # noqa: S608
+        return False
+    same = " AND ".join(f'a."{c}" IS b."{c}" AND typeof(a."{c}") = typeof(b."{c}")' for c in cols)
+    differ = db.execute(f'SELECT count(*) FROM main."{t}" a JOIN prior."{t}" b ON a.rowid = b.rowid '  # noqa: S608
+                        f"WHERE a.rowid <= ? AND (a.rowid > ? OR a.rowid IN (SELECT r FROM temp.walk_touched "
+                        f"WHERE t = ?) OR a.rowid IN (SELECT r FROM touched_prior.walk_touched WHERE t = ?)) "
+                        f"AND NOT ({same or '1'})", (top, base, t, t)).fetchone()[0]
+    return differ == 0
+
+
 def mirror_since(db: sqlite3.Connection, prior: tuple, tables=None, keep: str | None = None, *,
-                 database: str):
+                 database: str, known: dict | None = None):
     """mirror(db, tables, keep=keep, database=database) from an earlier
     mirror of the same character's database (#765): `prior` is that
     database's SQLite file, the DuckDB file its mirror was right after it
@@ -225,15 +247,21 @@ def mirror_since(db: sqlite3.Connection, prior: tuple, tables=None, keep: str | 
     table again (703,150 events: 10 s of the copy's 33 s), where a few
     hundred rows were new. Returns (the DuckDB, its held_schema), or None
     when a table came or went or a column's DuckDB type would change: then
-    the caller mirrors in full."""
+    the caller mirrors in full. `known` (prep.WalkStage.known): rows the
+    two databases hold the same by construction, which aren't compared."""
     t0 = time.monotonic()
-    prior_db, prior_duck, prior_held = prior
+    prior_db, prior_duck, prior_held = prior[:3]
     names = _names(db, tables)
     if names != list(prior_held):
         return None
     plan, held = {}, {}
     db.commit()  # ATTACH waits for no open transaction
     db.execute("ATTACH ? AS prior", (prior_db,))
+    base = {}
+    if known:
+        db.execute("ATTACH ? AS touched_prior", (known["touched"],))
+        base = known["base"]
+        STATS["mirrors_known"] += 1
     try:
         for t in names:
             cols, (old_cols, old_held) = _columns(db, t), prior_held[t]
@@ -241,7 +269,8 @@ def mirror_since(db: sqlite3.Connection, prior: tuple, tables=None, keep: str | 
                 return None
             names_t = [c for c, _ in cols]
             n, top = db.execute(f'SELECT count(*), max(rowid) FROM prior."{t}"').fetchone()  # noqa: S608
-            if not n or _same_rows(db, t, names_t, n, top):
+            if not n or (_same_rows_known(db, t, names_t, n, top, base[t]) if t in base
+                         else _same_rows(db, t, names_t, n, top)):
                 tail = _held(db, t, names_t, after=top)
                 hs = [a | b for a, b in zip(old_held, tail, strict=True)]
                 plan[t] = top
@@ -254,6 +283,8 @@ def mirror_since(db: sqlite3.Connection, prior: tuple, tables=None, keep: str | 
     finally:
         db.commit()
         db.execute("DETACH prior")
+        if known:
+            db.execute("DETACH touched_prior")
     con = restore(prior_duck, database=database)
     try:
         for t, since in plan.items():

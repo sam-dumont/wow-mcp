@@ -307,8 +307,9 @@ class _Frozen:
     """What a character's next copy build starts from (#765), kept apart
     from its copy (a copy closed for room is built again from it): the
     walk's finished sessions (prep.WalkStage's piece), and the last build's
-    SQLite database, its DuckDB tables right after the mirror and their
-    held_schema (duck.mirror_since's `prior`). Files in a scratch folder of
+    SQLite database, its DuckDB tables right after the mirror, their
+    held_schema and the walk table rows its updates reached
+    (duck.mirror_since's `prior`, prep.WalkStage.keep_touched). Files in a scratch folder of
     its own, a large history only (prep.DISK_HISTORY_ROWS): a small one
     builds in about a second."""
 
@@ -321,8 +322,8 @@ class _Frozen:
         self.prior: tuple | None = None
 
     def files(self) -> set[str]:
-        return {f for f in (self.walk.path if self.walk else None, *(self.prior[:2] if self.prior else ()))
-                if f}
+        return {f for f in (self.walk.path if self.walk else None,
+                            *((self.prior[0], self.prior[1], self.prior[3]) if self.prior else ())) if f}
 
     def tidy(self, *also: str) -> None:
         """Remove what no build starts from any more (`also` stays: the build under way's)."""
@@ -573,11 +574,12 @@ def _mirror(db, path: str | None, fz: _Frozen | None, walk, work) -> tuple:
     where = work("built.duckdb")
     try:
         if fz is not None and fz.prior is not None:
+            known = walk.known(fz.prior[0], fz.prior[3]) if walk is not None else None
             try:
-                got = duck.mirror_since(db, fz.prior, TABLES, keep=path, **where)
+                got = duck.mirror_since(db, fz.prior, TABLES, keep=path, known=known, **where)
             except OSError:
                 where, path = work("uncached.duckdb"), None
-                got = duck.mirror_since(db, fz.prior, TABLES, **where)
+                got = duck.mirror_since(db, fz.prior, TABLES, known=known, **where)
             if got is not None:
                 con, held = got
         if con is None:
@@ -603,8 +605,10 @@ def _freeze(db, con, duck_file: str, fz: _Frozen, walk, held: dict) -> None:
     """This build's database and mirror as the next build's start (_Frozen)."""
     import shutil
 
+    touched = None
     if walk.ran:
         fz.walk = walk.piece
+        touched = walk.keep_touched(db)
     else:  # a first stage another reader built: the database is in its own file, and the walk wasn't run
         db.commit()
         out = sqlite3.connect(walk.path)
@@ -615,7 +619,7 @@ def _freeze(db, con, duck_file: str, fz: _Frozen, walk, held: dict) -> None:
     con.execute("CHECKPOINT")
     mirrored = os.path.join(fz.folder, f"mirror-{uuid.uuid4().hex}.duckdb")
     shutil.copyfile(duck_file, mirrored)
-    fz.prior = (walk.path, mirrored, held)
+    fz.prior = (walk.path, mirrored, held, touched)
 
 
 def kept_path(key: tuple | None, probe: tuple) -> str | None:
