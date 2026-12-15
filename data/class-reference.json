@@ -2,8 +2,8 @@
  "schema": 1,
  "source": {
   "polestar": {
-   "tag": "v0.5.0.1",
-   "commit": "a4116ab253c5ce9df2c5c71e561e45b91437d2f6",
+   "tag": "v0.5.0.2",
+   "commit": "c5d22427453fa0ac0f0023cf400e433aa4e6be05",
    "licence": "GPL-3.0",
    "files": [
     "addon/Polestar/Core/ClassTrainers.lua",
@@ -12,7 +12,7 @@
    ]
   },
   "client": {
-   "build": "1.60.1.71346",
+   "build": "1.60.1.71427",
    "product": "wowf",
    "tables": [
     "SpellName",
@@ -40,7 +40,7 @@
   "note": "trainers and training lists: Forever's (sniffed TrinityCore data, as Polestar ships them); costs in copper before reputation discounts; names and talents from the client build above, ranks as the client names them (Spell NameSubtext); a level the lists miss from the client's class abilities, marked from: client, no cost"
  },
  "talent_rules": {
-  "build": "1.60.1.71346",
+  "build": "1.60.1.71427",
   "points": {
    "first_level": 10,
    "last_level": 60,
@@ -3855,6 +3855,15 @@
      "y": 66.3,
      "side": "A",
      "zone": "Elwynn Forest"
+    },
+    {
+     "npc": 1404,
+     "name": "Kragg",
+     "map": 1434,
+     "x": 31.23,
+     "y": 28.68,
+     "side": "H",
+     "zone": "Stranglethorn Vale"
     },
     {
      "npc": 3596,

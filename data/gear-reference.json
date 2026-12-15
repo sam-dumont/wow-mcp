@@ -1,10 +1,10 @@
 {
  "schema": 1,
- "source": "Polestar 0.5.0.1 gear data (addon/Polestar/Gear, addon/Polestar_ItemDB), read by its own ItemDB.lua",
+ "source": "Polestar 0.5.0.2 gear data (addon/Polestar/Gear, addon/Polestar_ItemDB), read by its own ItemDB.lua",
  "polestar": {
-  "version": "0.5.0.1",
-  "tag": "v0.5.0.1",
-  "commit": "a4116ab253c5ce9df2c5c71e561e45b91437d2f6",
+  "version": "0.5.0.2",
+  "tag": "v0.5.0.2",
+  "commit": "c5d22427453fa0ac0f0023cf400e433aa4e6be05",
   "license": "GPL-3.0-only"
  },
  "item_stats": {
@@ -16,7 +16,7 @@
   "source": "Codex",
   "author": null,
   "version": "1.60.1.70888",
-  "generated": "2026-12-14",
+  "generated": "2026-12-15",
   "licence": null,
   "items": 2151,
   "quests": 1230

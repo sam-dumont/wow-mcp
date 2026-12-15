@@ -2,8 +2,8 @@
  "schema": 1,
  "source": {
   "polestar": {
-   "tag": "v0.5.0.1",
-   "commit": "a4116ab253c5ce9df2c5c71e561e45b91437d2f6",
+   "tag": "v0.5.0.2",
+   "commit": "c5d22427453fa0ac0f0023cf400e433aa4e6be05",
    "licence": "GPL-3.0",
    "files": [
     "addon/Polestar_Guides/Guides.lua"
@@ -11,8 +11,8 @@
    "note": "profession guides: the route, trainer recipes and prices, vendor goods"
   },
   "polestar_codex": {
-   "tag": "v0.5.0.1",
-   "file": "Polestar-0.5.0.1.zip",
+   "tag": "v0.5.0.2",
+   "file": "Polestar-0.5.0.2.zip",
    "licence": "GPL-3.0",
    "notice": "Polestar_Codex/LICENSE-DATA.txt",
    "files": [
@@ -45,7 +45,7 @@
   "client_tables": {
    "via": "wago.tools",
    "product": "wowf",
-   "build": "1.60.1.71346",
+   "build": "1.60.1.71427",
    "tables": [
     "SkillLineAbility",
     "SpellReagents",
@@ -12743,7 +12743,7 @@
     },
     {
      "n": 36,
-     "title": "Buy Recipe: Big Bear Steak · Ulthaan or Super-Seller 680",
+     "title": "Buy Recipe: Big Bear Steak · Ulthaan",
      "note": "",
      "section": 5,
      "goals": [
@@ -13281,7 +13281,7 @@
     },
     {
      "n": 76,
-     "title": "Buy Recipe: Hot Lion Chops · Zargh or Vendor-Tron 1000",
+     "title": "Buy Recipe: Hot Lion Chops · Zargh",
      "note": "",
      "section": 10,
      "goals": [
@@ -13365,7 +13365,7 @@
     },
     {
      "n": 82,
-     "title": "Buy Recipe: Roast Raptor · Hammon Karwn, Helenia Olden, Corporal Bluth or Vendor-Tron 1000",
+     "title": "Buy Recipe: Roast Raptor · Hammon Karwn, Helenia Olden or Corporal Bluth",
      "note": "",
      "section": 11,
      "goals": [
@@ -13378,7 +13378,7 @@
     },
     {
      "n": 83,
-     "title": "Buy Recipe: Roast Raptor · Keena, Ogg'marr, Nerrist or Vendor-Tron 1000",
+     "title": "Buy Recipe: Roast Raptor · Keena, Ogg'marr or Nerrist",
      "note": "",
      "section": 11,
      "goals": [
@@ -13555,7 +13555,7 @@
     },
     {
      "n": 94,
-     "title": "Buy Recipe: Roast Raptor · Hammon Karwn, Helenia Olden, Corporal Bluth or Vendor-Tron 1000",
+     "title": "Buy Recipe: Roast Raptor · Hammon Karwn, Helenia Olden or Corporal Bluth",
      "note": "",
      "section": 13,
      "goals": [
@@ -13568,7 +13568,7 @@
     },
     {
      "n": 95,
-     "title": "Buy Recipe: Roast Raptor · Keena, Ogg'marr, Nerrist or Vendor-Tron 1000",
+     "title": "Buy Recipe: Roast Raptor · Keena, Ogg'marr or Nerrist",
      "note": "",
      "section": 13,
      "goals": [
@@ -24181,52 +24181,52 @@
   "3682": {
    "skill": 130,
    "copper": 1600,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "3734": {
    "skill": 110,
    "copper": 1600,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "3735": {
    "skill": 125,
    "copper": 1800,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "5486": {
    "skill": 50,
    "copper": 440,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "5488": {
    "skill": 100,
    "copper": 400,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "6057": {
    "skill": 190,
    "copper": 2000,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "6325": {
    "skill": 1,
    "copper": 40,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "6326": {
    "skill": 1,
    "copper": 40,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "6328": {
    "skill": 50,
    "copper": 400,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "6330": {
    "skill": 100,
    "copper": 1200,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "7089": {
    "skill": 140,
@@ -24236,22 +24236,22 @@
   "8385": {
    "skill": 180,
    "copper": 3500,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "12163": {
    "skill": 155,
    "copper": 4400,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "12164": {
    "skill": 160,
    "copper": 4400,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "12228": {
    "skill": 175,
    "copper": 5000,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "12819": {
    "skill": 250,
@@ -24266,112 +24266,112 @@
   "13310": {
    "skill": 180,
    "copper": 2000,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "13478": {
    "skill": 265,
    "copper": 13000,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "13939": {
    "skill": 225,
    "copper": 16000,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "13941": {
    "skill": 225,
    "copper": 16000,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "13945": {
    "skill": 250,
    "copper": 20000,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "14481": {
    "skill": 230,
    "copper": 16000,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "15725": {
    "skill": 235,
    "copper": 12000,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "15756": {
    "skill": 265,
    "copper": 22000,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "16042": {
    "skill": 260,
    "copper": 12000,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "16047": {
    "skill": 275,
    "copper": 16000,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "16110": {
    "skill": 225,
    "copper": 12000,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "16112": {
    "skill": 180,
    "copper": 2200,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "16113": {
    "skill": 210,
    "copper": 5000,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "16217": {
    "skill": 265,
    "copper": 12000,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "16243": {
    "skill": 290,
    "copper": 22000,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "17062": {
    "skill": 175,
    "copper": 2200,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "18046": {
    "skill": 225,
    "copper": 12000,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "20752": {
    "skill": 150,
    "copper": 3000,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "20753": {
    "skill": 200,
    "copper": 4000,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "20754": {
    "skill": 250,
    "copper": 10000,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "20755": {
    "skill": 275,
    "copper": 20000,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   },
   "254124": {
    "skill": 250,
    "copper": 100000,
-   "source": "Polestar v0.5.0.1 Codex"
+   "source": "Polestar v0.5.0.2 Codex"
   }
  },
  "vendor": {
@@ -83047,6 +83047,148 @@
    "n": 1,
    "c": 3000
   },
+  "1277779": {
+   "p": 171,
+   "name": "Blessed Moonwell Water",
+   "y": 315,
+   "g": 315,
+   "r": [
+    [
+     266138,
+     1
+    ],
+    [
+     13468,
+     12
+    ],
+    [
+     13463,
+     32
+    ]
+   ],
+   "i": 266144,
+   "n": 1,
+   "c": 3000
+  },
+  "1277780": {
+   "p": 164,
+   "name": "Dark Iron Brazier",
+   "y": 315,
+   "g": 315,
+   "r": [
+    [
+     266139,
+     1
+    ],
+    [
+     12360,
+     12
+    ],
+    [
+     11371,
+     8
+    ]
+   ],
+   "i": 266145,
+   "n": 1,
+   "c": 3000
+  },
+  "1277781": {
+   "p": 333,
+   "name": "Wisplight Lantern",
+   "y": 315,
+   "g": 315,
+   "r": [
+    [
+     266140,
+     1
+    ],
+    [
+     20725,
+     12
+    ],
+    [
+     16203,
+     8
+    ]
+   ],
+   "i": 266146,
+   "n": 1,
+   "c": 3000
+  },
+  "1277782": {
+   "p": 202,
+   "name": "Moongazer's Lens",
+   "y": 315,
+   "g": 315,
+   "r": [
+    [
+     266141,
+     1
+    ],
+    [
+     16006,
+     12
+    ],
+    [
+     16000,
+     4
+    ],
+    [
+     7191,
+     5
+    ]
+   ],
+   "i": 266147,
+   "n": 1,
+   "c": 3000
+  },
+  "1277783": {
+   "p": 165,
+   "name": "Drums of Glory",
+   "y": 315,
+   "g": 315,
+   "r": [
+    [
+     266142,
+     1
+    ],
+    [
+     15407,
+     12
+    ],
+    [
+     8170,
+     48
+    ]
+   ],
+   "i": 266149,
+   "n": 1,
+   "c": 3000
+  },
+  "1277784": {
+   "p": 197,
+   "name": "Shroud of Stars",
+   "y": 315,
+   "g": 315,
+   "r": [
+    [
+     266143,
+     1
+    ],
+    [
+     14342,
+     12
+    ],
+    [
+     14048,
+     32
+    ]
+   ],
+   "i": 266150,
+   "n": 1,
+   "c": 3000
+  },
   "1283400": {
    "p": 185,
    "name": "Journeyman Campfire",
@@ -95916,6 +96058,30 @@
    1266943,
    300
   ],
+  "266132": [
+   1277779,
+   300
+  ],
+  "266133": [
+   1277780,
+   300
+  ],
+  "266134": [
+   1277781,
+   300
+  ],
+  "266135": [
+   1277782,
+   300
+  ],
+  "266136": [
+   1277783,
+   300
+  ],
+  "266137": [
+   1277784,
+   300
+  ],
   "269901": [
    1286792,
    190
@@ -97850,6 +98016,7 @@
   15729,
   15730,
   15740,
+  15741,
   15756,
   15762,
   16046,
@@ -97889,6 +98056,7 @@
   18648,
   18650,
   18651,
+  18652,
   19027,
   19202,
   19203,
@@ -98815,6 +98983,12 @@
   264235,
   264236,
   264237,
+  266132,
+  266133,
+  266134,
+  266135,
+  266136,
+  266137,
   269901,
   269903,
   273952,
@@ -100771,7 +100945,7 @@
   "279268": 17158,
   "279269": 9999,
   "279270": 9999,
-  "279271": 80000,
+  "279271": 5000,
   "279272": 25000,
   "279273": 66347,
   "280306": 1710,
