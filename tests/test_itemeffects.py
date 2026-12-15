@@ -313,15 +313,18 @@ def test_check_refuses_a_charge_that_is_not_a_count(doc, tmp_path):
 def test_a_cost_cut_on_every_spell_is_what_the_casts_save():
     """Robes of Insight (Insight, spell 18820: every spell's mana cost -200 for 12 s, no charge limit)
     for a level-51 Shadow priest: SW:P 385, Mind Blast 265 and Mind Flay 135 at half cost in
-    Shadowform, one SW:P, one Mind Blast and three Mind Flays in the window, 527.5 mana a use. Before,
-    one "next spell" of 200 made the robe 2% worse than Dreamweave Vest; now it is about 7% better."""
+    Shadowform, one SW:P, one Mind Blast and three Mind Flays in the window, 527.5 mana a use, scored as
+    that mp5 on the levelling weights (the robe against Dreamweave Vest moves with them: 7% better while
+    intellect was 0.92 a point, 4% worse since 2026-12-15 on its 24 intellect)."""
     ref = gear.reference()
     w = gear.weights_for(ref, "PRIEST", "shadow", "lvl", 51)[0]
     robe, vest = ref.item(940), ref.item(10021)
     assert robe["effect"]["facts"][0]["aura_charges"] == 0
     got = itemeffects.value(robe["effect"], "PRIEST/shadow", False, None, 51)
     assert got["stats"]["mp5"] == pytest.approx(527.5 * 5 / 600)
-    assert gear.score_with(robe, w) / gear.score_with(vest, w) - 1 == pytest.approx(0.07, abs=0.03)
+    bare = {k: v for k, v in robe.items() if k != "effect"}
+    assert gear.score_with(robe, w) - gear.score_with(bare, w) == pytest.approx(527.5 * 5 / 600 * w["mp5"])
+    assert vest["stats"]  # the comparison item stays in the data
     assert "level-51 rotation" in gear.effect_note(robe, w)["effect"]
     # the character's own casts, when the log has them: 0.2 Mind Flays (67.5 each) a second for 12 s
     fights = {**FIGHTS, "level": 51, "cast_rates": {17313: 0.2}}
