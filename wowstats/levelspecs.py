@@ -8,7 +8,9 @@ MODELLED = "modelled"
 def _s(family: str, resource: str, pet: bool = False, build: str | None = None, why: str = "") -> dict:
     d = {"family": family, "resource": resource, "pet": pet}
     if build:
-        d.update({"build": build, "why": why})
+        d["build"] = build
+    if why:
+        d["why"] = why
     return d
 
 

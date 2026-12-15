@@ -27,7 +27,8 @@ import time
 
 FULL_STEP = "the whole suite runs"
 # Every job a full push or manual run starts and must pass, beside each
-# pytest part. `browser` runs on pull requests only: release.yml runs its own.
+# pytest part. `browser` (pull requests and pushes) is in `test`'s verdict;
+# release.yml runs its own.
 NEEDED = ("changes", "test", "audit", "windows", "image", "logsql")
 FAILED = {"failure", "timed_out"}
 

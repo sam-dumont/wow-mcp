@@ -21,6 +21,10 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+# A first visit's answers, all worked out and drawn: #825's freshness budget
+# (an upload shows within 180 s; tools/loadtest's fresh_max).
+FIRST_DRAW_MS = 180_000
+
 
 def main(argv: list[str]) -> int:
     run, name = Path(argv[0]).resolve(), argv[1]
@@ -39,12 +43,18 @@ def main(argv: list[str]) -> int:
         pg = ctx.new_page()
         pg.on("console", lambda m: console.append(f"{m.type}: {m.text}"))
         pg.goto(info["page"])
-        pg.locator("html:not([data-busy])").wait_for(state="attached", timeout=30000)
+        # Since #890 the full view's answers are worked out on their first
+        # request: /healthz is ready at once, and the page's first visit does
+        # the work the set's build used to do before it (38-44 s of this
+        # test before #890, 28-38 s after). The page draws its shell and each
+        # panel's loading state meanwhile; the capture waits for every answer
+        # drawn, within the uploads' freshness budget (FIRST_DRAW_MS).
+        pg.locator("html:not([data-busy])").wait_for(state="attached", timeout=FIRST_DRAW_MS)
         pg.locator("#ovtop .ovbanner").wait_for(timeout=30000)
         pg.screenshot(path=str(cap / f"{name}-page.png"))
         pg.click("#tab-session")
-        pg.locator("#sessionmoves .ovmoves").wait_for(timeout=30000)
-        pg.locator("html:not([data-busy])").wait_for(state="attached", timeout=30000)
+        pg.locator("#sessionmoves .ovmoves").wait_for(timeout=FIRST_DRAW_MS)
+        pg.locator("html:not([data-busy])").wait_for(state="attached", timeout=FIRST_DRAW_MS)
         sec = pg.locator("#analysis")
         if sec.is_visible():
             sec.screenshot(path=str(cap / f"{name}-analysis.png"))
