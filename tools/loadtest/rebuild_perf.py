@@ -16,7 +16,10 @@ times the MCP's stored `prices` answers (no item: the whole house, one per
 character and one for the account) over a house the size of production's
 (55,000 items, about 385,000 item-days), for several accounts in a row,
 each with its own read of the same scans (one per build); --profile prints
-the run's top functions by cumulative time.
+the run's top functions by cumulative time. First ask times the lazy set
+as the server keeps it: after each write (--kinds position, fight, gear),
+the check, the MCP's roster and each --tools answer's first request, with
+--lines the wall time of each source line on the way (LineSampler).
 """
 
 import argparse
