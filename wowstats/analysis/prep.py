@@ -1798,14 +1798,17 @@ class WalkStage:
         p = self.previous
         if p is None or not p.fits(rec, times, sess_of, frames, zone_maps, marks, mark_t, runs, route):
             return None
-        db.commit()  # ATTACH waits for no open transaction
-        db.execute("ATTACH ? AS walk_piece", (p.path,))
+        # The piece is this build's database as it stood at the end of those
+        # sessions (keep): copied in page by page, the way SQLite's backup
+        # does, where each row was inserted again (1.3 s of a 703,150-event
+        # rebuild's 20). Nothing else is in `db` yet (_first writes the walk
+        # first), so the copy replaces only empty tables.
+        db.commit()
+        src = sqlite3.connect(p.path)
         try:
-            for t in WALK_TABLES:
-                db.execute(f"INSERT INTO main.{t} SELECT * FROM walk_piece.{t} ORDER BY rowid")  # noqa: S608
-            db.commit()
+            src.backup(db)
         finally:
-            db.execute("DETACH walk_piece")
+            src.close()
         p.rec = rec[:p.n]  # the same records; this build's dictionaries, so an older history isn't held
         self.piece = p
         STATS["walk_taken"] += 1
@@ -1813,17 +1816,19 @@ class WalkStage:
 
     def keep(self, db, n, rec, times, frames, zone_maps, marks, mark_t, runs, route, state) -> None:
         """The walk's rows so far (rec[:n], finished sessions) and its state, for the next build."""
+        # The whole database, page by page (its schema, indexes and rowids
+        # with it), where each walk table's rows were inserted again (1.2 s
+        # of the 703,150-event rebuild's 20): only the walk's tables hold
+        # rows at this point (_first writes nothing else before the walk).
         path = self._name("walk")
         db.commit()
-        db.execute("ATTACH ? AS walk_piece", (path,))
+        out = sqlite3.connect(path)
         try:
-            db.execute("PRAGMA walk_piece.journal_mode=OFF")
-            db.execute("PRAGMA walk_piece.synchronous=OFF")
-            for t in WALK_TABLES:
-                db.execute(f"CREATE TABLE walk_piece.{t} AS SELECT * FROM main.{t} ORDER BY rowid")  # noqa: S608
-            db.commit()
+            out.execute("PRAGMA journal_mode=OFF")
+            out.execute("PRAGMA synchronous=OFF")
+            db.backup(out)
         finally:
-            db.execute("DETACH walk_piece")
+            out.close()
         last = times[n - 1]
         self.piece = _WalkPiece(path, n, rec[:n], dict(frames), set(zone_maps), marks[:_marks_upto(mark_t, last)],
                                 [x for x in runs if x[0] <= last], route, _walk_state(state))
@@ -1944,9 +1949,7 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None, walk
             t1 = left if left and left > t0 else (t0 + secs if secs else None)
             runs.append((t0, t1, r.get("name"), _int(r.get("dungeon_id")), _int(r.get("level")), secs,
                          _int(r.get("xp"))))
-    runs.sort(key=lambda x: x[0])
-    db.executemany("INSERT INTO dungeon_runs VALUES (?,?,?,?,?,?,?)",
-                   [(n, d, lv, t0, t1, s, xp) for t0, t1, n, d, lv, s, xp in runs])
+    runs.sort(key=lambda x: x[0])  # their table is written after the walk: a walk piece holds the walk's alone
 
     # Timeline intervals arrive in time order. Once a run ends it cannot
     # cover a later interval. For overlapping runs the earliest still wins.
@@ -2229,6 +2232,8 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None, walk
     add_activity(len(rec))
     db.execute("UPDATE spans SET session_id = (SELECT r.session_id FROM records r WHERE r.t <= spans.t0 "
                "ORDER BY r.t DESC LIMIT 1) WHERE session_id IS NULL")
+    db.executemany("INSERT INTO dungeon_runs VALUES (?,?,?,?,?,?,?)",
+                   [(n, d, lv, t0, t1, s, xp) for t0, t1, n, d, lv, s, xp in runs])
 
     _sessions(db)
     _levels(db, other_feeds, rec, route)
@@ -4708,6 +4713,12 @@ def _dungeon_trips(db, rows) -> None:
             edge = t
         return sorted(out)
 
+    # The AFK time asked below per trip: an interval reaching into the trip
+    # began less than the longest interval before its start, so the index
+    # range starts there instead of at the first one (the trips x timeline
+    # scan was 0.8 s of the 703,150-event rebuild). The same rows in the
+    # same order: the same sum.
+    longest = db.execute("SELECT MAX(t1 - t0) FROM timeline WHERE afk = 1").fetchone()[0] or 0.0
     trips, counted = [], {}
     for i, (name, did, lv, r0, r1, xp_in) in enumerate(runs):
         s = slug(name)
@@ -4790,7 +4801,7 @@ def _dungeon_trips(db, rows) -> None:
         # counted in both, the run read as kill XP it never paid.
         xp_kills = None if xp_in is None else max(0, xp_in - xp_q_inside)
         afk = db.execute("SELECT COALESCE(SUM(MIN(t1, ?) - MAX(t0, ?)), 0) FROM timeline WHERE afk = 1 AND "
-                         "t1 > ? AND t0 < ?", (end, start, start, end)).fetchone()[0]
+                         "t1 > ? AND t0 < ? AND t0 >= ?", (end, start, start, end, start - longest - 1)).fetchone()[0]
         lvs = db.execute("SELECT level FROM records WHERE t <= ? AND level IS NOT NULL ORDER BY t DESC LIMIT 1",
                          (start,)).fetchone()
         before = [m for t, m in snaps if t <= start]
@@ -4821,8 +4832,18 @@ def _dungeon_quest_marks(db) -> None:
     from wowstats import dungeonquests
 
     ids = [r[0] for r in db.execute("SELECT DISTINCT quest_id FROM records WHERE quest_id IS NOT NULL")]
-    db.executemany("UPDATE records SET dungeon_quest = ? WHERE quest_id = ?",
-                   [(ms[0], q) for q in ids for ms in [dungeonquests.dungeons_of(q)] if ms])
+    marks = [(q, ms[0]) for q in ids for ms in [dungeonquests.dungeons_of(q)] if ms]
+    if not marks:
+        return
+    # One pass over the records, where an update per quest scanned them all
+    # (no index on quest_id): quests x records, 0.5 s on 703,150 events.
+    db.execute("CREATE TEMP TABLE dungeon_quest_of (quest_id INTEGER PRIMARY KEY, dungeon INTEGER)")
+    try:
+        db.executemany("INSERT INTO dungeon_quest_of VALUES (?, ?)", marks)
+        db.execute("UPDATE records SET dungeon_quest = (SELECT dungeon FROM dungeon_quest_of d WHERE "
+                   "d.quest_id = records.quest_id) WHERE quest_id IN (SELECT quest_id FROM dungeon_quest_of)")
+    finally:
+        db.execute("DROP TABLE temp.dungeon_quest_of")
 
 
 def ruleset_of(rows: list[dict], char: str) -> str | None:

@@ -434,7 +434,7 @@ def first_ask(histories: int, account: int | None, kinds: list[str], tools_: tup
             else:
                 app.prebuilt.work_out(key, ui.call_of(key), None)
             wall, cpu = time.perf_counter() - t0, time.thread_time() - c0
-            print(json.dumps({"call": f"{label} first {key.split(':')[-2]}", "wall_s": round(wall, 3),
+            print(json.dumps({"call": f"{label} first {key.split(':')[2]}", "wall_s": round(wall, 3),
                               "cpu_s": round(cpu, 3), "peak_rss_mib": peak_rss_mb(), **work_done()}), flush=True)
             if sample:
                 ls.report(f"{label} {key}")
@@ -459,6 +459,7 @@ def first_ask(histories: int, account: int | None, kinds: list[str], tools_: tup
             t0 = time.perf_counter()
             app.prebuilt.check()
             print(json.dumps({"call": f"{i} {kind} check", "wall_s": round(time.perf_counter() - t0, 3)}), flush=True)
+            ask('mcp:[null,""]:roster', f"{i} {kind}", False)  # the MCP's roster, asked before the tool
             for key in keys:
                 ask(key, f"{i} {kind}", lines)
 
