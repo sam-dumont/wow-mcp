@@ -1,4 +1,4 @@
-"""Local replay: uv run python -m tools.loadtest.rebuild_perf [uploads|answers|prices|house_prices|dungeons].
+"""Local replay: uv run python -m tools.loadtest.rebuild_perf [uploads|answers|first_ask|prices|house_prices|dungeons].
 
 Uploads time Prebuilt.check after seeding the full fixture, then after each
 of four one-position uploads. Prices time the planner starting from an
@@ -20,6 +20,7 @@ the run's top functions by cumulative time.
 """
 
 import argparse
+import contextlib
 import cProfile
 import hashlib
 import json
@@ -334,6 +335,135 @@ def lazy_parity(tmp: str, loc: str, char: str, full) -> None:
                       "mismatched": off, "sha256": digest(sorted(off))}), flush=True)
 
 
+class LineSampler:
+    """Line-level wall time of one thread: every `every` s, the thread's
+    stack (sys._current_frames); each line on it counts once per sample
+    (inclusive), the innermost one also as its own (self). No dependency,
+    a few percent of overhead at 5 ms."""
+
+    def __init__(self, ident: int, every: float = 0.005):
+        self.ident, self.every, self.n = ident, every, 0
+        self.incl: dict[str, int] = {}
+        self.own: dict[str, int] = {}
+        self._stop = threading.Event()
+        self._t = threading.Thread(target=self._run, daemon=True)
+
+    def __enter__(self):
+        self._t.start()
+        return self
+
+    def __exit__(self, *exc):
+        self._stop.set()
+        self._t.join()
+
+    def _run(self) -> None:
+        import sys
+
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        while not self._stop.wait(self.every):
+            f = sys._current_frames().get(self.ident)
+            if f is None:
+                continue
+            self.n += 1
+            seen, first = set(), True
+            while f is not None:
+                where = f"{os.path.relpath(f.f_code.co_filename, root)}:{f.f_lineno} {f.f_code.co_name}"
+                if first:
+                    self.own[where] = self.own.get(where, 0) + 1
+                    first = False
+                if where not in seen and "site-packages" not in where and "/lib/python" not in where:
+                    seen.add(where)
+                    self.incl[where] = self.incl.get(where, 0) + 1
+                f = f.f_back
+
+    def report(self, label: str, top: int = 400) -> None:
+        s = self.every
+        print(json.dumps({"lines": label, "samples": self.n, "every_s": s,
+                          "inclusive_s": [[w, round(c * s, 2)] for w, c in
+                                          sorted(self.incl.items(), key=lambda kv: -kv[1])[:top]],
+                          "self_s": [[w, round(c * s, 2)] for w, c in
+                                     sorted(self.own.items(), key=lambda kv: -kv[1])[:120]]}), flush=True)
+
+
+def first_ask(histories: int, account: int | None, kinds: list[str], tools_: tuple[str, ...], lines: bool) -> None:
+    """The lazy set as the server keeps it: a cold check, the page and the
+    asked MCP answers worked out (a builder that served the person before),
+    then per write: the check, and each asked answer's first request after
+    it, timed, with its line-level wall time (LineSampler) when `lines`."""
+    if account is None:
+        rows, char, now = degraded.rows_for("full"), degraded.CHAR, degraded.now()
+    else:
+        rows, char, now = account_fixture(account)
+    last = {}
+    for r in rows:
+        if r.get("char") == char:
+            last[(r["feed"], r.get("kind") if r["feed"] == "wow-recorder" else None)] = r
+    with (tempfile.TemporaryDirectory() as tmp, time_machine.travel(now, tick=False),
+          patch.dict(os.environ, ANALYSIS_STATE_DIR=f"{tmp}/state", WOW_STATE_DIR=f"{tmp}/state")):
+        loc = f"sqlite:{tmp}/events"
+        store = eventstore.get(loc)
+        n = seed(store, rows, histories)
+        print(json.dumps({"fixture": f"account {account}" if account else "demo", "char": char, "events": n}),
+              flush=True)
+        del rows
+        app = mcp_app(tmp, loc, f"{tmp}/state", char, lazy=True)
+        app.prebuilt.check()
+        keys = [f"mcp:[null,\"\"]:{t}:{char}" for t in tools_]
+
+        if lines:  # each table's comparison in the mirror (duck._same_rows), for the line profile
+            from wowstats.analysis import duck
+
+            real_same, took = duck._same_rows, {}
+
+            def timed_same(db, t, cols, n, top):
+                t0 = time.perf_counter()
+                try:
+                    return real_same(db, t, cols, n, top)
+                finally:
+                    took[t] = round(time.perf_counter() - t0 + took.get(t, 0), 3)
+
+            duck._same_rows = timed_same
+
+        def ask(key: str, label: str, sample: bool) -> float:
+            if lines:
+                took.clear()
+            t0, c0 = time.perf_counter(), time.thread_time()
+            if sample:
+                with LineSampler(threading.get_ident()) as ls:
+                    app.prebuilt.work_out(key, ui.call_of(key), None)
+            else:
+                app.prebuilt.work_out(key, ui.call_of(key), None)
+            wall, cpu = time.perf_counter() - t0, time.thread_time() - c0
+            print(json.dumps({"call": f"{label} first {key.split(':')[2]}", "wall_s": round(wall, 3),
+                              "cpu_s": round(cpu, 3), "peak_rss_mib": peak_rss_mb(), **work_done()}), flush=True)
+            if sample:
+                ls.report(f"{label} {key}")
+                print(json.dumps({"same_rows_s": dict(sorted(took.items(), key=lambda kv: -kv[1]))}), flush=True)
+            return wall
+
+        for k in keys:
+            ask(k, "cold", False)
+        for k in ("char", "overview"):
+            call = ui.call_of(f"{k}:{char}")
+            if call:
+                with contextlib.suppress(Exception):
+                    app.prebuilt.work_out(f"{k}:{char}", call, None)
+        for i, kind in enumerate(kinds, 1):
+            at = fmt_time(now - timedelta(minutes=30 - i))
+            feed, k, when = {"position": ("wow-recorder", "pos", at), "fight": ("wow-fight", None, at),
+                             "gear": ("wow-gear", None, at)}[kind]
+            event = dict(last[(feed, k)], source_id=f"perf:{kind}:{i}", _time=when)
+            parsed, bad = ingest.parse(json.dumps(event).encode())
+            if bad or store.append(0, parsed) != 1:
+                raise RuntimeError(f"fixture write {kind} failed")
+            t0 = time.perf_counter()
+            app.prebuilt.check()
+            print(json.dumps({"call": f"{i} {kind} check", "wall_s": round(time.perf_counter() - t0, 3)}), flush=True)
+            ask('mcp:[null,""]:roster', f"{i} {kind}", False)  # the MCP's roster, asked before the tool
+            for key in keys:
+                ask(key, f"{i} {kind}", lines)
+
+
 def dungeons(histories: int) -> None:
     rows = degraded.rows_for("full")
     with tempfile.TemporaryDirectory() as tmp, time_machine.travel(degraded.now(), tick=False):
@@ -429,7 +559,7 @@ def house_prices(accounts: int, chars: int, items: int, profile: bool) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("case", choices=["uploads", "answers", "prices", "house_prices", "dungeons"],
+    parser.add_argument("case", choices=["uploads", "answers", "first_ask", "prices", "house_prices", "dungeons"],
                         default="uploads", nargs="?")
     parser.add_argument("--kinds", default="position,fight,gear,late,delete,unknown",
                         help="answers: the writes, in order (position, fight, gear, late, delete, unknown)")
@@ -440,6 +570,9 @@ if __name__ == "__main__":
     parser.add_argument("--account", type=int,
                         help="answers: seed load-test account N (its main and one alt of the demo roster, as "
                              "#825's typical accounts) instead of the demo character; 5 is the median main")
+    parser.add_argument("--tools", default="character_summary",
+                        help="first_ask: the MCP answers asked after each write, comma-separated")
+    parser.add_argument("--lines", action="store_true", help="first_ask: line-level wall time of each first request")
     parser.add_argument("--accounts", type=int, default=3, help="house_prices: accounts built in a row")
     parser.add_argument("--chars", type=int, default=7, help="house_prices: characters per account")
     parser.add_argument("--items", type=int, default=55_000, help="house_prices: items in the house")
@@ -454,6 +587,9 @@ if __name__ == "__main__":
     elif args.case == "answers":
         answers_case(args.histories or 1, [k for k in args.kinds.split(",") if k],
                      tuple(p for p in args.profile.split(",") if p), args.account)
+    elif args.case == "first_ask":
+        first_ask(args.histories or 1, args.account, [k for k in (args.kinds or "position").split(",") if k],
+                  tuple(t for t in args.tools.split(",") if t), args.lines)
     elif args.case == "house_prices":
         house_prices(args.accounts, args.chars, args.items, bool(args.profile))
     elif args.case == "dungeons":
