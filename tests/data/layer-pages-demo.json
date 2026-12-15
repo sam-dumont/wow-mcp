@@ -215,7 +215,7 @@
    },
    {
     "level": 30,
-    "t": "2026-10-24T18:24:31.300Z"
+    "t": "2026-10-24T18:24:40.400Z"
    },
    {
     "level": 31,
@@ -719,7 +719,7 @@
      "to_zone": "Wetlands"
     }
    ],
-   "total_s": 5174
+   "total_s": 5101
   },
   "gold_activity": [
    {
@@ -1091,7 +1091,15 @@
     "ref_id": 173
    },
    {
-    "at": "2026-10-24T18:57:00Z",
+    "at": "2026-10-24T19:50:48Z",
+    "basis": "quest turn-in",
+    "copper": 2500,
+    "kind": "quest reward",
+    "name": "A Noble Brew",
+    "ref_id": 336
+   },
+   {
+    "at": "2026-10-24T18:57:13Z",
     "basis": "quest turn-in",
     "copper": 2500,
     "kind": "quest reward",
@@ -1099,7 +1107,7 @@
     "ref_id": 1022
    },
    {
-    "at": "2026-10-24T17:28:10Z",
+    "at": "2026-10-24T17:28:11Z",
     "basis": "quest turn-in",
     "copper": 1800,
     "kind": "quest reward",
@@ -1113,32 +1121,24 @@
     "kind": "quest reward",
     "name": "Satyr Slaying!",
     "ref_id": 1032
-   },
-   {
-    "at": "2026-10-22T14:37:27Z",
-    "basis": "quest turn-in",
-    "copper": 1700,
-    "kind": "quest reward",
-    "name": "The Night Watch",
-    "ref_id": 56
    }
   ],
   "gold_ledger": {
    "all_time": {
     "by_source": [
      {
-      "changes": 33,
-      "in_copper": 144900,
-      "net_copper": 144900,
-      "net_copper_per_hour": 2385,
+      "changes": 34,
+      "in_copper": 147400,
+      "net_copper": 147400,
+      "net_copper_per_hour": 2426,
       "out_copper": 0,
       "source": "quest rewards"
      },
      {
-      "changes": 1521,
-      "in_copper": 137568,
-      "net_copper": 137568,
-      "net_copper_per_hour": 2264,
+      "changes": 1517,
+      "in_copper": 137158,
+      "net_copper": 137158,
+      "net_copper_per_hour": 2257,
       "out_copper": 0,
       "source": "looted coin"
      },
@@ -1151,10 +1151,10 @@
       "source": "mail in (auction sales, money sent)"
      },
      {
-      "changes": 43,
-      "in_copper": 22086,
-      "net_copper": 22086,
-      "net_copper_per_hour": 363,
+      "changes": 44,
+      "in_copper": 21921,
+      "net_copper": 21921,
+      "net_copper_per_hour": 361,
       "out_copper": 0,
       "source": "vendor sales"
      },
@@ -1169,14 +1169,14 @@
      {
       "changes": 32,
       "in_copper": 0,
-      "net_copper": -2888,
-      "net_copper_per_hour": -48,
-      "out_copper": 2888,
+      "net_copper": -2870,
+      "net_copper_per_hour": -47,
+      "out_copper": 2870,
       "source": "flights"
      }
     ],
     "from_t": 1792262444.1,
-    "moved_copper": 278916,
+    "moved_copper": 280859,
     "online_s": 218737,
     "to_t": 1795035014.9,
     "unseen_copper": -67230
@@ -1242,10 +1242,10 @@
       "source": "looted coin"
      },
      {
-      "changes": 2,
-      "in_copper": 7790,
-      "net_copper": 7790,
-      "net_copper_per_hour": 1360,
+      "changes": 1,
+      "in_copper": 4940,
+      "net_copper": 4940,
+      "net_copper_per_hour": 862,
       "out_copper": 0,
       "source": "mail in (auction sales, money sent)"
      },
@@ -1275,7 +1275,7 @@
      }
     ],
     "from_t": 1794776862.0,
-    "moved_copper": 34276,
+    "moved_copper": 31426,
     "online_s": 20623,
     "to_t": 1795035014.9,
     "unseen_copper": -50000
@@ -1291,8 +1291,8 @@
    "counts": {
     "completed_levels": {
      "from_level": 22,
-     "kills": 2263,
-     "quests": 148,
+     "kills": 2264,
+     "quests": 149,
      "to_level": 45
     },
     "current_level": {
@@ -1301,8 +1301,8 @@
      "quests": 7
     },
     "including_current_level": {
-     "kills": 2364,
-     "quests": 155
+     "kills": 2365,
+     "quests": 156
     }
    },
    "eta_s": 5941,
@@ -1311,8 +1311,8 @@
    "first_partial": true,
    "full_name": "Nibbet Gearholt",
    "gold_in_level": {
-    "income_copper": 38289,
-    "net_copper": 38189,
+    "income_copper": 33349,
+    "net_copper": 33249,
     "spent_copper": 100,
     "to_level": null,
     "why": null
@@ -1321,7 +1321,7 @@
    "guild_known": false,
    "level": 46,
    "money_at": "2026-11-18T20:50:14.900Z",
-   "money_copper": 307321,
+   "money_copper": 309264,
    "name": "Nibbet",
    "pace_level": {
     "afk": 0.0,
@@ -1486,10 +1486,10 @@
     "xp_per_hour": 18242
    },
    {
-    "at": "2026-10-24T18:24:31.300Z",
+    "at": "2026-10-24T18:24:40.400Z",
     "gold": {
-     "income_copper": 18166,
-     "net_copper": 18166,
+     "income_copper": 22959,
+     "net_copper": 22959,
      "spent_copper": 0,
      "to_level": 30,
      "why": null
@@ -1498,28 +1498,28 @@
     "level": 29,
     "partial": false,
     "quests": 10,
-    "route_s": 5725,
-    "seconds": 6920,
+    "route_s": 5919,
+    "seconds": 6929,
     "xp": 44300,
-    "xp_per_hour": 23046
+    "xp_per_hour": 23016
    },
    {
     "at": "2026-10-25T17:47:24.200Z",
     "gold": {
-     "income_copper": 12137,
-     "net_copper": 12137,
+     "income_copper": 9287,
+     "net_copper": 9287,
      "spent_copper": 0,
      "to_level": 31,
      "why": null
     },
-    "kills": 117,
+    "kills": 118,
     "level": 30,
     "partial": false,
-    "quests": 13,
+    "quests": 14,
     "route_s": 4407,
-    "seconds": 10051,
+    "seconds": 10042,
     "xp": 47400,
-    "xp_per_hour": 16977
+    "xp_per_hour": 16993
    },
    {
     "at": "2026-10-26T17:43:39.200Z",
@@ -1560,8 +1560,8 @@
    {
     "at": "2026-11-04T16:59:56.600Z",
     "gold": {
-     "income_copper": 15417,
-     "net_copper": 15417,
+     "income_copper": 18837,
+     "net_copper": 18837,
      "spent_copper": 0,
      "to_level": 34,
      "why": null
@@ -1578,8 +1578,8 @@
    {
     "at": "2026-11-05T18:48:20.100Z",
     "gold": {
-     "income_copper": 5052,
-     "net_copper": 5052,
+     "income_copper": 1632,
+     "net_copper": 1632,
      "spent_copper": 0,
      "to_level": 35,
      "why": null
@@ -1588,7 +1588,7 @@
     "level": 34,
     "partial": false,
     "quests": 6,
-    "route_s": 10300,
+    "route_s": 10628,
     "seconds": 13882,
     "xp": 62800,
     "xp_per_hour": 16286
@@ -1596,8 +1596,8 @@
    {
     "at": "2026-11-07T19:00:47.400Z",
     "gold": {
-     "income_copper": -2027,
-     "net_copper": -2027,
+     "income_copper": 823,
+     "net_copper": 823,
      "spent_copper": 0,
      "to_level": 37,
      "why": null
@@ -1632,8 +1632,8 @@
    {
     "at": "2026-11-08T20:27:04.100Z",
     "gold": {
-     "income_copper": 9448,
-     "net_copper": 9448,
+     "income_copper": 6598,
+     "net_copper": 6598,
      "spent_copper": 0,
      "to_level": 38,
      "why": null
@@ -1650,8 +1650,8 @@
    {
     "at": "2026-11-10T18:46:17.800Z",
     "gold": {
-     "income_copper": 14645,
-     "net_copper": 14545,
+     "income_copper": 19585,
+     "net_copper": 19485,
      "spent_copper": 100,
      "to_level": 40,
      "why": null
@@ -1686,8 +1686,8 @@
    {
     "at": "2026-11-13T15:01:31.900Z",
     "gold": {
-     "income_copper": 27624,
-     "net_copper": 27624,
+     "income_copper": 22684,
+     "net_copper": 22684,
      "spent_copper": 0,
      "to_level": 43,
      "why": null
@@ -1732,7 +1732,7 @@
     "level": 42,
     "partial": false,
     "quests": 6,
-    "route_s": 4449,
+    "route_s": 4457,
     "seconds": 4097,
     "xp": 101000,
     "xp_per_hour": 88748
@@ -1740,8 +1740,8 @@
    {
     "at": "2026-11-15T19:25:13.900Z",
     "gold": {
-     "income_copper": 20690,
-     "net_copper": 20690,
+     "income_copper": 23540,
+     "net_copper": 23540,
      "spent_copper": 0,
      "to_level": 45,
      "why": null
@@ -1776,8 +1776,8 @@
    {
     "at": "2026-11-17T18:46:11.500Z",
     "gold": {
-     "income_copper": -3913,
-     "net_copper": -3913,
+     "income_copper": -1823,
+     "net_copper": -1823,
      "spent_copper": 0,
      "to_level": 46,
      "why": null
@@ -2311,12 +2311,12 @@
     45
    ],
    "route_ratio": 0.86,
-   "route_s": 41084,
+   "route_s": 41092,
    "verdict": "at or ahead of Polestar's route",
    "verdict_tone": "good",
    "verdict_why": null
   },
-  "route_source": "Polestar 0.5.0.1 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
+  "route_source": "Polestar 0.5.0.2 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
   "sources": {
    "archive": "off",
    "archive_after_days": 89
@@ -2368,7 +2368,7 @@
     "lookup/pickup/stormwind-stockade"
    ],
    "jumped_total": 57,
-   "median_s": 248,
+   "median_s": 243,
    "picks": [
     {
      "guide": "forever/professions/tailoring",
@@ -3268,11 +3268,11 @@
       "dungeon_s": 0,
       "fighting_s": 1962,
       "flying_s": 196,
-      "rest_s": 4642,
+      "rest_s": 4651,
       "unrecorded_s": 0
      },
-     "played_s": 6920,
-     "ratio": 1.21,
+     "played_s": 6929,
+     "ratio": 1.17,
      "tone": "mid",
      "verdict": "slower than Polestar's route"
     },
@@ -3281,12 +3281,12 @@
       "afk_s": 0,
       "dead_s": 0,
       "dungeon_s": 0,
-      "fighting_s": 2890,
-      "flying_s": 473,
-      "rest_s": 6688,
+      "fighting_s": 2926,
+      "flying_s": 400,
+      "rest_s": 6716,
       "unrecorded_s": 0
      },
-     "played_s": 10051,
+     "played_s": 10042,
      "ratio": 2.28,
      "tone": "bad",
      "verdict": "behind Polestar's route"
@@ -3347,7 +3347,7 @@
       "unrecorded_s": 0
      },
      "played_s": 13882,
-     "ratio": 1.35,
+     "ratio": 1.31,
      "tone": "mid",
      "verdict": "slower than Polestar's route"
     },
@@ -3533,7 +3533,7 @@
     "dungeon_s": 0,
     "fighting_s": 1952,
     "flying_s": 196,
-    "rest_s": 4642,
+    "rest_s": 4651,
     "unrecorded_s": 0
    },
    "typical_n": 23,
@@ -3544,7 +3544,7 @@
   },
   "zones": [
    {
-    "secs": 34164,
+    "secs": 34334,
     "visits": 24,
     "zone": "Wetlands"
    },
@@ -3569,7 +3569,7 @@
     "zone": "Tanaris"
    },
    {
-    "secs": 11268,
+    "secs": 11282,
     "visits": 11,
     "zone": "Ashenvale"
    },
@@ -3619,7 +3619,7 @@
     "zone": "Stormwind City"
    },
    {
-    "secs": 4583,
+    "secs": 4472,
     "visits": 6,
     "zone": "Ironforge"
    },
@@ -3713,7 +3713,7 @@
     "dings": [],
     "dungeons": [],
     "end": "2026-11-18T20:50:14Z",
-    "gold_delta_copper": 38189,
+    "gold_delta_copper": 33249,
     "level_end": 46,
     "level_start": 46,
     "levels_gained": 0,
@@ -3896,7 +3896,7 @@
     "dings": [],
     "dungeons": [],
     "end": "2026-11-16T20:14:11Z",
-    "gold_delta_copper": -25473,
+    "gold_delta_copper": -23383,
     "level_end": 45,
     "level_start": 45,
     "levels_gained": 0,
@@ -4008,7 +4008,7 @@
     ],
     "dungeons": [],
     "end": "2026-11-15T21:07:42Z",
-    "gold_delta_copper": 18828,
+    "gold_delta_copper": 21678,
     "level_end": 45,
     "level_start": 43,
     "levels_gained": 2,
@@ -4209,7 +4209,7 @@
     ],
     "dungeons": [],
     "end": "2026-11-13T17:27:54Z",
-    "gold_delta_copper": 26696,
+    "gold_delta_copper": 21756,
     "level_end": 43,
     "level_start": 40,
     "levels_gained": 3,
@@ -4473,7 +4473,7 @@
     ],
     "dungeons": [],
     "end": "2026-11-10T20:55:21Z",
-    "gold_delta_copper": 13075,
+    "gold_delta_copper": 18015,
     "level_end": 40,
     "level_start": 38,
     "levels_gained": 2,
@@ -4683,7 +4683,7 @@
     ],
     "dungeons": [],
     "end": "2026-11-08T21:01:10Z",
-    "gold_delta_copper": 9448,
+    "gold_delta_copper": 6598,
     "level_end": 38,
     "level_start": 37,
     "levels_gained": 1,
@@ -4787,7 +4787,7 @@
     ],
     "dungeons": [],
     "end": "2026-11-07T20:30:40Z",
-    "gold_delta_copper": -3836,
+    "gold_delta_copper": -986,
     "level_end": 37,
     "level_start": 35,
     "levels_gained": 2,
@@ -5012,7 +5012,7 @@
     "dings": [],
     "dungeons": [],
     "end": "2026-11-05T09:05:41Z",
-    "gold_delta_copper": 3621,
+    "gold_delta_copper": 201,
     "level_end": 34,
     "level_start": 34,
     "levels_gained": 0,
@@ -5147,7 +5147,7 @@
      }
     ],
     "end": "2026-11-03T17:47:25Z",
-    "gold_delta_copper": 1075,
+    "gold_delta_copper": 4495,
     "level_end": 33,
     "level_start": 33,
     "levels_gained": 0,
@@ -5248,7 +5248,7 @@
      }
     ],
     "end": "2026-11-02T18:19:04Z",
-    "gold_delta_copper": 12017,
+    "gold_delta_copper": 9737,
     "level_end": 33,
     "level_start": 32,
     "levels_gained": 1,
@@ -5345,7 +5345,7 @@
     "dings": [],
     "dungeons": [],
     "end": "2026-11-01T19:06:20Z",
-    "gold_delta_copper": 5043,
+    "gold_delta_copper": 7323,
     "level_end": 32,
     "level_start": 32,
     "levels_gained": 0,
@@ -5458,7 +5458,7 @@
     "dings": [],
     "dungeons": [],
     "end": "2026-10-30T15:34:17Z",
-    "gold_delta_copper": 5438,
+    "gold_delta_copper": 498,
     "level_end": 32,
     "level_start": 32,
     "levels_gained": 0,
@@ -5497,7 +5497,7 @@
     "dings": [],
     "dungeons": [],
     "end": "2026-10-29T19:00:23Z",
-    "gold_delta_copper": 7605,
+    "gold_delta_copper": 12545,
     "level_end": 32,
     "level_start": 32,
     "levels_gained": 0,
@@ -5801,7 +5801,7 @@
     ],
     "dungeons": [],
     "end": "2026-10-25T19:04:30Z",
-    "gold_delta_copper": 12137,
+    "gold_delta_copper": 9287,
     "level_end": 31,
     "level_start": 30,
     "levels_gained": 1,
@@ -5879,14 +5879,14 @@
      },
      {
       "level": 29,
-      "name": "Blessed Arm",
-      "quest_id": 322,
+      "name": "The Lost Ingots",
+      "quest_id": 324,
       "t": "2026-10-25T18:44:06.300Z",
       "zone": "Duskwood"
      }
     ],
     "start": "2026-10-25T16:40:00Z",
-    "xp": 37400,
+    "xp": 37127,
     "zones": [
      {
       "secs": 8670,
@@ -5911,12 +5911,12 @@
     "dings": [
      {
       "level": 30,
-      "t": "2026-10-24T18:24:31.300Z"
+      "t": "2026-10-24T18:24:40.400Z"
      }
     ],
     "dungeons": [],
     "end": "2026-10-24T20:04:38Z",
-    "gold_delta_copper": 18166,
+    "gold_delta_copper": 22959,
     "level_end": 30,
     "level_start": 29,
     "levels_gained": 1,
@@ -5938,21 +5938,21 @@
       "level": 32,
       "name": "Satyr Slaying!",
       "quest_id": 1032,
-      "t": "2026-10-24T17:23:22.000Z",
+      "t": "2026-10-24T17:23:22.900Z",
       "zone": "Ashenvale"
      },
      {
       "level": 25,
       "name": "Culling the Threat",
       "quest_id": 1054,
-      "t": "2026-10-24T17:28:10.400Z",
+      "t": "2026-10-24T17:28:11.900Z",
       "zone": "Ashenvale"
      },
      {
       "level": 30,
       "name": "The Caravan Road",
       "quest_id": 1041,
-      "t": "2026-10-24T17:29:42.500Z",
+      "t": "2026-10-24T17:29:44.000Z",
       "zone": "Ashenvale"
      },
      {
@@ -5963,7 +5963,7 @@
        11
       ],
       "quest_id": 1026,
-      "t": "2026-10-24T17:32:49.200Z",
+      "t": "2026-10-24T17:32:51.400Z",
       "zone": "Ashenvale"
      },
      {
@@ -5974,42 +5974,42 @@
        11
       ],
       "quest_id": 1028,
-      "t": "2026-10-24T18:15:10.500Z",
+      "t": "2026-10-24T18:15:18.500Z",
       "zone": "Ashenvale"
      },
      {
       "level": 25,
       "name": "Mage Summoner",
       "quest_id": 1017,
-      "t": "2026-10-24T18:16:33.200Z",
+      "t": "2026-10-24T18:16:41.200Z",
       "zone": "Ashenvale"
      },
      {
       "level": 32,
       "name": "Vile Satyr! Dryads in Danger!",
       "quest_id": 1021,
-      "t": "2026-10-24T18:24:11.300Z",
+      "t": "2026-10-24T18:24:20.400Z",
       "zone": "Ashenvale"
      },
      {
       "level": 25,
       "name": "Ruuzel",
       "quest_id": 1009,
-      "t": "2026-10-24T18:24:31.300Z",
+      "t": "2026-10-24T18:24:40.400Z",
       "zone": "Ashenvale"
      },
      {
       "level": 30,
       "name": "The Barrens Port",
       "quest_id": 1039,
-      "t": "2026-10-24T18:32:36.100Z",
+      "t": "2026-10-24T18:32:46.500Z",
       "zone": "Ashenvale"
      },
      {
       "level": 26,
       "name": "Gleaming Crescent Necklace",
       "quest_id": 98027,
-      "t": "2026-10-24T18:36:49.700Z",
+      "t": "2026-10-24T18:37:00.000Z",
       "zone": "Ashenvale"
      },
      {
@@ -6020,39 +6020,32 @@
        11
       ],
       "quest_id": 1027,
-      "t": "2026-10-24T18:50:38.200Z",
+      "t": "2026-10-24T18:50:51.100Z",
       "zone": "Ashenvale"
      },
      {
       "level": 30,
       "name": "The Howling Vale",
       "quest_id": 1022,
-      "t": "2026-10-24T18:57:00.100Z",
+      "t": "2026-10-24T18:57:13.900Z",
       "zone": "Ashenvale"
      },
      {
       "level": 27,
       "name": "The Third Fleet",
       "quest_id": 288,
-      "t": "2026-10-24T19:08:04.800Z",
+      "t": "2026-10-24T19:00:39.700Z",
       "zone": "Wetlands"
      },
      {
-      "level": 30,
+      "level": 33,
       "name": "The Missing Diplomat",
       "part": [
-       5,
+       13,
        17
       ],
-      "quest_id": 1244,
-      "t": "2026-10-24T19:47:30.700Z",
-      "zone": "Stormwind City"
-     },
-     {
-      "level": 29,
-      "name": "The Curious Visitor",
-      "quest_id": 392,
-      "t": "2026-10-24T19:53:29.600Z",
+      "quest_id": 1264,
+      "t": "2026-10-24T19:43:26.500Z",
       "zone": "Stormwind City"
      },
      {
@@ -6063,19 +6056,41 @@
        17
       ],
       "quest_id": 1241,
-      "t": "2026-10-24T19:55:11.400Z",
+      "t": "2026-10-24T19:46:46.600Z",
+      "zone": "Stormwind City"
+     },
+     {
+      "level": 30,
+      "name": "A Noble Brew",
+      "part": [
+       2,
+       2
+      ],
+      "quest_id": 336,
+      "t": "2026-10-24T19:50:48.400Z",
+      "zone": "Stormwind City"
+     },
+     {
+      "level": 33,
+      "name": "The Missing Diplomat",
+      "part": [
+       10,
+       17
+      ],
+      "quest_id": 1248,
+      "t": "2026-10-24T19:55:19.900Z",
       "zone": "Stormwind City"
      }
     ],
     "start": "2026-10-24T17:15:00Z",
-    "xp": 59213,
+    "xp": 59486,
     "zones": [
      {
-      "secs": 6120,
+      "secs": 6133,
       "zone": "Ashenvale"
      },
      {
-      "secs": 1650,
+      "secs": 1539,
       "zone": "Ironforge"
      },
      {
@@ -6083,7 +6098,7 @@
       "zone": "Stormwind City"
      },
      {
-      "secs": 555,
+      "secs": 725,
       "zone": "Wetlands"
      },
      {
@@ -7358,8 +7373,8 @@
    "counts": {
     "completed_levels": {
      "from_level": 22,
-     "kills": 2263,
-     "quests": 148,
+     "kills": 2264,
+     "quests": 149,
      "to_level": 45
     },
     "current_level": {
@@ -7368,8 +7383,8 @@
      "quests": 7
     },
     "including_current_level": {
-     "kills": 2364,
-     "quests": 155
+     "kills": 2365,
+     "quests": 156
     }
    },
    "eta_s": 5941,
@@ -7378,8 +7393,8 @@
    "first_partial": true,
    "full_name": "Nibbet Gearholt",
    "gold_in_level": {
-    "income_copper": 38289,
-    "net_copper": 38189,
+    "income_copper": 33349,
+    "net_copper": 33249,
     "spent_copper": 100,
     "to_level": null,
     "why": null
@@ -7388,7 +7403,7 @@
    "guild_known": false,
    "level": 46,
    "money_at": "2026-11-18T20:50:14.900Z",
-   "money_copper": 307321,
+   "money_copper": 309264,
    "name": "Nibbet",
    "pace_level": {
     "afk": 0.0,
@@ -7468,7 +7483,7 @@
     {
      "cite": "Polestar_Recorder logged-in time since the ding",
      "link": "#levels",
-     "text": "2h 33m played at level 46 so far, 37% of the way; the route plans 1h 44m for the whole level."
+     "text": "2h 33m played at level 46 so far, 37% of the way; the route plans 2h 11m for the whole level."
     }
    ],
    "eta_s": 5941,
@@ -7529,7 +7544,7 @@
     {
      "level": 42,
      "ratio": 0.92,
-     "route_s": 4449,
+     "route_s": 4457,
      "seconds": 4097,
      "tone": "good",
      "verdict": "at or ahead of Polestar's route"
@@ -7568,13 +7583,13 @@
     45
    ],
    "route_ratio": 0.86,
-   "route_s": 41084,
+   "route_s": 41092,
    "verdict": "at or ahead of Polestar's route",
    "verdict_tone": "good",
    "verdict_why": null
   },
   "roster_note": "Who was in the group comes from ForeverDB_Helper (optional, from ForeverDB.net), whose journal names each groupmate once a day, and from the combat log when it was on. Without either, no addon the kit reads saves names: Polestar_Recorder keeps the party size, Polestar's instance runs the dungeon and the time. \"N of M names known\": the Recorder counted more players than were named. A groupmate's level, class, race, role and `guildmate` come from ForeverDB_Helper alone: null when only the combat log named them, a level null when the game hadn't loaded the unit, `guildmate` null when the journal doesn't give both guilds.",
-  "route_source": "Polestar 0.5.0.1 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
+  "route_source": "Polestar 0.5.0.2 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
   "runs": [
    {
     "bosses": 7,
@@ -8789,7 +8804,7 @@
     },
     "level": 29,
     "level_gap": -5,
-    "t": "2026-10-24T17:58:21.000Z",
+    "t": "2026-10-24T17:58:27.000Z",
     "zone": "Ashenvale"
    }
   ],
@@ -8825,12 +8840,12 @@
    46
   ],
   "partial_time": false,
-  "route_s": 5725,
-  "seconds": 6920,
-  "to": "2026-10-24T18:24:31Z",
+  "route_s": 5919,
+  "seconds": 6929,
+  "to": "2026-10-24T18:24:40Z",
   "zones": [
    {
-    "secs": 4553,
+    "secs": 4562,
     "zone": "Ashenvale"
    },
    {
@@ -8847,12 +8862,12 @@
   "available": true,
   "char": "Nibbet-Gearholt",
   "counts": {
-   "kill": 117,
-   "loot": 66,
-   "turnin": 13
+   "kill": 118,
+   "loot": 62,
+   "turnin": 14
   },
   "deaths": [],
-  "from": "2026-10-24T18:24:31Z",
+  "from": "2026-10-24T18:24:40Z",
   "gear_at": "2026-10-24T20:04:38.100Z",
   "gear_partial": false,
   "level": 30,
@@ -8885,7 +8900,7 @@
   ],
   "partial_time": false,
   "route_s": 4407,
-  "seconds": 10051,
+  "seconds": 10042,
   "to": "2026-10-25T17:47:24Z",
   "zones": [
    {
@@ -8893,11 +8908,11 @@
     "zone": "Duskwood"
    },
    {
-    "secs": 1948,
+    "secs": 1953,
     "zone": "Ashenvale"
    },
    {
-    "secs": 1650,
+    "secs": 1539,
     "zone": "Ironforge"
    },
    {
@@ -8905,7 +8920,7 @@
     "zone": "Stormwind City"
    },
    {
-    "secs": 555,
+    "secs": 725,
     "zone": "Wetlands"
    },
    {
@@ -9231,7 +9246,7 @@
    46
   ],
   "partial_time": false,
-  "route_s": 10300,
+  "route_s": 10628,
   "seconds": 13882,
   "to": "2026-11-05T18:48:20Z",
   "zones": [
@@ -9899,7 +9914,7 @@
    46
   ],
   "partial_time": false,
-  "route_s": 4449,
+  "route_s": 4457,
   "seconds": 4097,
   "to": "2026-11-13T17:14:48Z",
   "zones": [
@@ -10217,7 +10232,7 @@
    46
   ],
   "partial_time": false,
-  "route_s": 6268,
+  "route_s": 7836,
   "seconds": 9199,
   "so_far": true,
   "to": null,
@@ -10825,13 +10840,13 @@
    },
    {
     "link": "#levels",
-    "t": "2026-10-24T18:24:31.300Z",
+    "t": "2026-10-24T18:24:40.400Z",
     "text": "Level 30",
     "type": "level"
    },
    {
     "link": "#deaths",
-    "t": "2026-10-24T17:58:21.000Z",
+    "t": "2026-10-24T17:58:27.000Z",
     "text": "Died in Ashenvale, likely to Foulweald Warrior",
     "type": "death"
    },
@@ -11340,14 +11355,14 @@
    {
     "level": 29,
     "partial": false,
-    "route_s": 5725,
-    "seconds": 6920
+    "route_s": 5919,
+    "seconds": 6929
    },
    {
     "level": 30,
     "partial": false,
     "route_s": 4407,
-    "seconds": 10051
+    "seconds": 10042
    },
    {
     "level": 31,
@@ -11370,7 +11385,7 @@
    {
     "level": 34,
     "partial": false,
-    "route_s": 10300,
+    "route_s": 10628,
     "seconds": 13882
    },
    {
@@ -11418,7 +11433,7 @@
    {
     "level": 42,
     "partial": false,
-    "route_s": 4449,
+    "route_s": 4457,
     "seconds": 4097
    },
    {
@@ -11440,7 +11455,7 @@
     "seconds": 12174
    }
   ],
-  "route_source": "Polestar 0.5.0.1 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
+  "route_source": "Polestar 0.5.0.2 route planner (tools/lib/planner/timeline.js), played on the release's compiled guides",
   "spec": {
    "name": "Shadow",
    "points": [
