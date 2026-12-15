@@ -123,6 +123,21 @@ def whole_builds():
 
 
 @pytest.fixture(autouse=True)
+def no_wake_timer_from_another_test():
+    """An upload's wake (prebuilt.soon) fires INGEST_WAKE_S after the test
+    that posted it ended, in whatever test the worker runs next: one that
+    watches WAKE saw it set with nothing new (tests/test_bus.py, main's CI
+    on 2026-12-14). Cancelled when its test ends."""
+    yield
+    from wowstats import prebuilt
+
+    with prebuilt._soon_lock:
+        if prebuilt._soon is not None:
+            prebuilt._soon.cancel()
+            prebuilt._soon = None
+
+
+@pytest.fixture(autouse=True)
 def lazy_when_marked(request, monkeypatch):
     if request.node.get_closest_marker("lazy"):
         from wowstats import prebuilt
