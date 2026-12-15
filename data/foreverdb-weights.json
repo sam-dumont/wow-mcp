@@ -10,10 +10,10 @@
   "credit": "Weights: ForeverDB.net",
   "build": "1.60.1.71346",
   "fetched": "2026-12-15",
-  "data_version": "2026-12-15.95523d67",
+  "data_version": "2026-12-15.5390b00d",
   "urls": [
-   "https://foreverdb.net/downloads/addon-data/GearFinder.lua?v=76eaa9ee1d",
-   "https://foreverdb.net/downloads/addon-data/GearSources.lua?v=72c6e79b9c"
+   "https://foreverdb.net/downloads/addon-data/GearFinder.lua?v=3e42ee4fc8",
+   "https://foreverdb.net/downloads/addon-data/GearSources.lua?v=f6d9b4a42b"
   ],
   "licence": "GPL-3.0 with an attribution term (data/foreverdb/LICENSE.txt)",
   "note": "ForeverDB's addon weights (GearFinder.lua) and set shares (GearSources.lua gfExtra); Leveling is computed by tools/foreverdb_weights/export.py from PvE by their rule."
@@ -3290,6 +3290,10 @@
    "dmgheal": 2.33,
    "hitRating": 0.17
   },
+  "280453": {
+   "dmgheal": 2.33,
+   "hitRating": 0.17
+  },
   "280454": {
    "dmgheal": 2.33,
    "hitRating": 0.17
@@ -3386,6 +3390,10 @@
    "dmgheal": 2.33,
    "hitRating": 0.17
   },
+  "280920": {
+   "dmgheal": 2.33,
+   "hitRating": 0.17
+  },
   "280921": {
    "dmgheal": 2.33,
    "hitRating": 0.17
@@ -3415,6 +3423,15 @@
    "ap": 4.0
   },
   "280929": {
+   "ap": 4.0
+  },
+  "280930": {
+   "ap": 4.0
+  },
+  "280952": {
+   "ap": 4.0
+  },
+  "280953": {
    "ap": 4.0
   },
   "280954": {
@@ -3453,7 +3470,16 @@
    "dmgheal": 2.33,
    "hitRating": 0.17
   },
+  "280992": {
+   "ap": 4.0
+  },
+  "280993": {
+   "ap": 4.0
+  },
   "280994": {
+   "ap": 4.0
+  },
+  "280995": {
    "ap": 4.0
   },
   "280996": {
@@ -3463,6 +3489,10 @@
    "ap": 4.0
   },
   "280998": {
+   "dmgheal": 2.33,
+   "hitRating": 0.17
+  },
+  "280999": {
    "dmgheal": 2.33,
    "hitRating": 0.17
   },
