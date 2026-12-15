@@ -333,9 +333,9 @@ def regen(old: str = "", new: str = "", root: Path = ROOT, derived: bool = False
                 # (2026-12-15: client build 1.60.1.71427 refused on `git fetch` exit 128), so HEAD's KB is
                 # built here, in the checkout, and handed to it.
                 subprocess.run(["uv", "run", "--frozen", "python", "-m", "wowstats.kb", "materialize", "--at", "HEAD",
-                                "--out", str(tmp / "head-kb.sqlite")], cwd=root, check=True, capture_output=True,
+                                "--out", str(tmp / "head-kb.db")], cwd=root, check=True, capture_output=True,
                                text=True)
-                before |= built(base, tmp / "before", tmp / "head-kb.sqlite")
+                before |= built(base, tmp / "before", tmp / "head-kb.db")
             except subprocess.CalledProcessError as e:
                 return [f"the derived fixtures couldn't be built at HEAD ({why(e)})"], []
         # A generator that stops on the new data is a refusal like any other, with

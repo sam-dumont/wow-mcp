@@ -48,7 +48,7 @@ from wowstats import leveleasy as le  # noqa: E402
 OUT = ROOT / "data" / "level-weights.json"
 CLASSREF = ROOT / "data" / "class-reference.json"
 SCHEMA = 1
-CLIENT_BUILD = "1.60.1.71427"
+CLIENT_BUILD = "1.60.1.71139"
 SOD_COMMIT = "0e3f6eff5fa3ad356664a1c2abbd02903d4cc97e"
 FOREVER_SIM = "https://github.com/wowsims/forever (sim/core/base_stats_auto_gen.go, sim/core/mana.go)"
 LEVELS = range(1, 61)

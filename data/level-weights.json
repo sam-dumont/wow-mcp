@@ -53,7 +53,7 @@
   "client": {
    "via": "wago.tools",
    "product": "wowf",
-   "build": "1.60.1.71427"
+   "build": "1.60.1.71139"
   },
   "wowsims_forever": {
    "repo": "https://github.com/wowsims/forever (sim/core/base_stats_auto_gen.go, sim/core/mana.go)",
@@ -6117,74 +6117,74 @@
    }
   },
   "drink_mana_s": {
-   "1": 10.6,
-   "2": 10.6,
-   "3": 10.6,
-   "4": 10.6,
-   "5": 26.0,
-   "6": 26.0,
-   "7": 26.0,
-   "8": 26.0,
-   "9": 26.0,
-   "10": 26.0,
-   "11": 26.0,
-   "12": 26.0,
-   "13": 26.0,
-   "14": 26.0,
-   "15": 43.6,
-   "16": 43.6,
-   "17": 43.6,
-   "18": 43.6,
-   "19": 43.6,
-   "20": 43.6,
-   "21": 43.6,
-   "22": 43.6,
-   "23": 43.6,
-   "24": 43.6,
-   "25": 62.2,
-   "26": 62.2,
-   "27": 62.2,
-   "28": 62.2,
-   "29": 62.2,
-   "30": 62.2,
-   "31": 62.2,
-   "32": 62.2,
-   "33": 62.2,
-   "34": 62.2,
-   "35": 83.0,
-   "36": 83.0,
-   "37": 83.0,
-   "38": 83.0,
-   "39": 83.0,
-   "40": 83.0,
-   "41": 83.0,
-   "42": 83.0,
-   "43": 83.0,
-   "44": 83.0,
-   "45": 122.2,
-   "46": 122.2,
-   "47": 122.2,
-   "48": 122.2,
-   "49": 122.2,
-   "50": 122.2,
-   "51": 122.2,
-   "52": 122.2,
-   "53": 122.2,
-   "54": 122.2,
-   "55": 147.0,
-   "56": 147.0,
-   "57": 147.0,
-   "58": 147.0,
-   "59": 147.0,
-   "60": 147.0
+   "1": 8.4,
+   "2": 8.4,
+   "3": 8.4,
+   "4": 8.4,
+   "5": 20.8,
+   "6": 20.8,
+   "7": 20.8,
+   "8": 20.8,
+   "9": 20.8,
+   "10": 20.8,
+   "11": 20.8,
+   "12": 20.8,
+   "13": 20.8,
+   "14": 20.8,
+   "15": 34.8,
+   "16": 34.8,
+   "17": 34.8,
+   "18": 34.8,
+   "19": 34.8,
+   "20": 34.8,
+   "21": 34.8,
+   "22": 34.8,
+   "23": 34.8,
+   "24": 34.8,
+   "25": 49.8,
+   "26": 49.8,
+   "27": 49.8,
+   "28": 49.8,
+   "29": 49.8,
+   "30": 49.8,
+   "31": 49.8,
+   "32": 49.8,
+   "33": 49.8,
+   "34": 49.8,
+   "35": 66.4,
+   "36": 66.4,
+   "37": 66.4,
+   "38": 66.4,
+   "39": 66.4,
+   "40": 66.4,
+   "41": 66.4,
+   "42": 66.4,
+   "43": 66.4,
+   "44": 66.4,
+   "45": 97.8,
+   "46": 97.8,
+   "47": 97.8,
+   "48": 97.8,
+   "49": 97.8,
+   "50": 97.8,
+   "51": 97.8,
+   "52": 97.8,
+   "53": 97.8,
+   "54": 97.8,
+   "55": 140.0,
+   "56": 140.0,
+   "57": 140.0,
+   "58": 140.0,
+   "59": 140.0,
+   "60": 140.0
   },
   "drinks": [
    {
     "item": 159,
     "name": "Refreshing Spring Water",
     "level": 1,
-    "mana_s": 10.6,
-    "mana": 191,
+    "mana_s": 8.4,
+    "mana": 151,
     "secs": 18.0
    },
    {
@@ -6199,88 +6199,88 @@
     "item": 1179,
     "name": "Ice Cold Milk",
     "level": 5,
-    "mana_s": 26.0,
-    "mana": 546,
+    "mana_s": 20.8,
+    "mana": 437,
     "secs": 21.0
    },
    {
     "item": 17404,
     "name": "Blended Bean Brew",
     "level": 5,
-    "mana_s": 26.0,
-    "mana": 546,
+    "mana_s": 20.8,
+    "mana": 437,
     "secs": 21.0
    },
    {
     "item": 1205,
     "name": "Melon Juice",
     "level": 15,
-    "mana_s": 43.6,
-    "mana": 1046,
+    "mana_s": 34.8,
+    "mana": 835,
     "secs": 24.0
    },
    {
     "item": 9451,
     "name": "Bubbling Water",
     "level": 15,
-    "mana_s": 43.6,
-    "mana": 1046,
+    "mana_s": 34.8,
+    "mana": 835,
     "secs": 24.0
    },
    {
     "item": 19299,
     "name": "Fizzy Faire Drink",
     "level": 15,
-    "mana_s": 43.6,
-    "mana": 1046,
+    "mana_s": 34.8,
+    "mana": 835,
     "secs": 24.0
    },
    {
     "item": 1708,
     "name": "Sweet Nectar",
     "level": 25,
-    "mana_s": 62.2,
-    "mana": 1679,
+    "mana_s": 49.8,
+    "mana": 1345,
     "secs": 27.0
    },
    {
     "item": 4791,
     "name": "Enchanted Water",
     "level": 25,
-    "mana_s": 62.2,
-    "mana": 1679,
+    "mana_s": 49.8,
+    "mana": 1345,
     "secs": 27.0
    },
    {
     "item": 17405,
     "name": "Green Garden Tea",
     "level": 25,
-    "mana_s": 62.2,
-    "mana": 1679,
+    "mana_s": 49.8,
+    "mana": 1345,
     "secs": 27.0
    },
    {
     "item": 1645,
     "name": "Moonberry Juice",
     "level": 35,
-    "mana_s": 83.0,
-    "mana": 2490,
+    "mana_s": 66.4,
+    "mana": 1992,
     "secs": 30.0
    },
    {
     "item": 19300,
     "name": "Bottled Winterspring Water",
     "level": 35,
-    "mana_s": 83.0,
-    "mana": 2490,
+    "mana_s": 66.4,
+    "mana": 1992,
     "secs": 30.0
    },
    {
     "item": 8766,
     "name": "Morning Glory Dew",
     "level": 45,
-    "mana_s": 122.2,
-    "mana": 3666,
+    "mana_s": 97.8,
+    "mana": 2934,
     "secs": 30.0
    },
    {
@@ -6295,16 +6295,16 @@
     "item": 23161,
     "name": "Freshly-Squeezed Lemonade",
     "level": 45,
-    "mana_s": 122.2,
-    "mana": 3666,
+    "mana_s": 97.8,
+    "mana": 2934,
     "secs": 30.0
    },
    {
     "item": 18300,
     "name": "Hyjal Nectar",
     "level": 55,
-    "mana_s": 175.0,
-    "mana": 5250,
+    "mana_s": 140.0,
+    "mana": 4200,
     "secs": 30.0
    },
    {
@@ -6317,130 +6317,130 @@
    }
   ],
   "food_hp_s": {
-   "1": 4.2,
-   "2": 4.2,
-   "3": 4.2,
-   "4": 4.2,
-   "5": 14.6,
-   "6": 14.6,
-   "7": 14.6,
-   "8": 14.6,
-   "9": 14.6,
-   "10": 14.6,
-   "11": 14.6,
-   "12": 14.6,
-   "13": 14.6,
-   "14": 14.6,
-   "15": 28.8,
-   "16": 28.8,
-   "17": 28.8,
-   "18": 28.8,
-   "19": 28.8,
-   "20": 28.8,
-   "21": 28.8,
-   "22": 28.8,
-   "23": 28.8,
-   "24": 28.8,
-   "25": 40.6,
-   "26": 40.6,
-   "27": 40.6,
-   "28": 40.6,
-   "29": 40.6,
-   "30": 40.6,
-   "31": 40.6,
-   "32": 40.6,
-   "33": 40.6,
-   "34": 40.6,
-   "35": 58.0,
-   "36": 58.0,
-   "37": 58.0,
-   "38": 58.0,
-   "39": 58.0,
-   "40": 58.0,
-   "41": 58.0,
-   "42": 58.0,
-   "43": 58.0,
-   "44": 58.0,
-   "45": 89.6,
-   "46": 89.6,
-   "47": 89.6,
-   "48": 89.6,
-   "49": 89.6,
-   "50": 89.6,
-   "51": 89.6,
-   "52": 89.6,
-   "53": 89.6,
-   "54": 89.6,
-   "55": 89.6,
-   "56": 89.6,
-   "57": 89.6,
-   "58": 89.6,
-   "59": 89.6,
-   "60": 89.6
+   "1": 3.4,
+   "2": 3.4,
+   "3": 3.4,
+   "4": 3.4,
+   "5": 11.6,
+   "6": 11.6,
+   "7": 11.6,
+   "8": 11.6,
+   "9": 11.6,
+   "10": 11.6,
+   "11": 11.6,
+   "12": 11.6,
+   "13": 11.6,
+   "14": 11.6,
+   "15": 23.0,
+   "16": 23.0,
+   "17": 23.0,
+   "18": 23.0,
+   "19": 23.0,
+   "20": 23.0,
+   "21": 23.0,
+   "22": 23.0,
+   "23": 23.0,
+   "24": 23.0,
+   "25": 32.4,
+   "26": 32.4,
+   "27": 32.4,
+   "28": 32.4,
+   "29": 32.4,
+   "30": 32.4,
+   "31": 32.4,
+   "32": 32.4,
+   "33": 32.4,
+   "34": 32.4,
+   "35": 46.4,
+   "36": 46.4,
+   "37": 46.4,
+   "38": 46.4,
+   "39": 46.4,
+   "40": 46.4,
+   "41": 46.4,
+   "42": 46.4,
+   "43": 46.4,
+   "44": 46.4,
+   "45": 71.6,
+   "46": 71.6,
+   "47": 71.6,
+   "48": 71.6,
+   "49": 71.6,
+   "50": 71.6,
+   "51": 71.6,
+   "52": 71.6,
+   "53": 71.6,
+   "54": 71.6,
+   "55": 71.6,
+   "56": 71.6,
+   "57": 71.6,
+   "58": 71.6,
+   "59": 71.6,
+   "60": 71.6
   },
   "foods": [
    {
     "item": 117,
     "name": "Tough Jerky",
     "level": 1,
-    "mana_s": 4.2,
-    "mana": 76,
+    "mana_s": 3.4,
+    "mana": 61,
     "secs": 18.0
    },
    {
     "item": 2070,
     "name": "Darnassian Bleu",
     "level": 1,
-    "mana_s": 4.2,
-    "mana": 76,
+    "mana_s": 3.4,
+    "mana": 61,
     "secs": 18.0
    },
    {
     "item": 2679,
     "name": "Charred Wolf Meat",
     "level": 1,
-    "mana_s": 4.2,
-    "mana": 76,
+    "mana_s": 3.4,
+    "mana": 61,
     "secs": 18.0
    },
    {
     "item": 4536,
     "name": "Shiny Red Apple",
     "level": 1,
-    "mana_s": 4.2,
-    "mana": 76,
+    "mana_s": 3.4,
+    "mana": 61,
     "secs": 18.0
    },
    {
     "item": 4540,
     "name": "Tough Hunk of Bread",
     "level": 1,
-    "mana_s": 4.2,
-    "mana": 76,
+    "mana_s": 3.4,
+    "mana": 61,
     "secs": 18.0
    },
    {
     "item": 4604,
     "name": "Forest Mushroom Cap",
     "level": 1,
-    "mana_s": 4.2,
-    "mana": 76,
+    "mana_s": 3.4,
+    "mana": 61,
     "secs": 18.0
    },
    {
     "item": 4656,
     "name": "Small Pumpkin",
     "level": 1,
-    "mana_s": 4.2,
-    "mana": 76,
+    "mana_s": 3.4,
+    "mana": 61,
     "secs": 18.0
    },
    {
     "item": 5057,
     "name": "Ripe Watermelon",
     "level": 1,
-    "mana_s": 4.2,
-    "mana": 76,
+    "mana_s": 3.4,
+    "mana": 61,
     "secs": 18.0
    },
    {
@@ -6455,656 +6455,656 @@
     "item": 6291,
     "name": "Raw Brilliant Smallfish",
     "level": 1,
-    "mana_s": 2.6,
-    "mana": 39,
+    "mana_s": 2.0,
+    "mana": 30,
     "secs": 15.0
    },
    {
     "item": 6299,
     "name": "Sickly Looking Fish",
     "level": 1,
-    "mana_s": 2.6,
-    "mana": 39,
+    "mana_s": 2.0,
+    "mana": 30,
     "secs": 15.0
    },
    {
     "item": 6303,
     "name": "Raw Slitherskin Mackerel",
     "level": 1,
-    "mana_s": 2.6,
-    "mana": 39,
+    "mana_s": 2.0,
+    "mana": 30,
     "secs": 15.0
    },
    {
     "item": 7097,
     "name": "Leg Meat",
     "level": 1,
-    "mana_s": 4.2,
-    "mana": 76,
+    "mana_s": 3.4,
+    "mana": 61,
     "secs": 18.0
    },
    {
     "item": 7806,
     "name": "Lollipop",
     "level": 1,
-    "mana_s": 4.2,
-    "mana": 76,
+    "mana_s": 3.4,
+    "mana": 61,
     "secs": 18.0
    },
    {
     "item": 7807,
     "name": "Candy Bar",
     "level": 1,
-    "mana_s": 4.2,
-    "mana": 76,
+    "mana_s": 3.4,
+    "mana": 61,
     "secs": 18.0
    },
    {
     "item": 7808,
     "name": "Chocolate Square",
     "level": 1,
-    "mana_s": 4.2,
-    "mana": 76,
+    "mana_s": 3.4,
+    "mana": 61,
     "secs": 18.0
    },
    {
     "item": 8683,
     "name": "Clara's Fresh Apple",
     "level": 1,
-    "mana_s": 2.6,
-    "mana": 39,
+    "mana_s": 2.0,
+    "mana": 30,
     "secs": 15.0
    },
    {
     "item": 11109,
     "name": "Special Chicken Feed",
     "level": 1,
-    "mana_s": 2.6,
-    "mana": 39,
+    "mana_s": 2.0,
+    "mana": 30,
     "secs": 15.0
    },
    {
     "item": 16166,
     "name": "Bean Soup",
     "level": 1,
-    "mana_s": 4.2,
-    "mana": 76,
+    "mana_s": 3.4,
+    "mana": 61,
     "secs": 18.0
    },
    {
     "item": 17197,
     "name": "Gingerbread Cookie",
     "level": 1,
-    "mana_s": 4.2,
-    "mana": 76,
+    "mana_s": 3.4,
+    "mana": 61,
     "secs": 18.0
    },
    {
     "item": 17198,
     "name": "Egg Nog",
     "level": 1,
-    "mana_s": 4.2,
-    "mana": 76,
+    "mana_s": 3.4,
+    "mana": 61,
     "secs": 18.0
    },
    {
     "item": 17344,
     "name": "Candy Cane",
     "level": 1,
-    "mana_s": 4.2,
-    "mana": 76,
+    "mana_s": 3.4,
+    "mana": 61,
     "secs": 18.0
    },
    {
     "item": 19223,
     "name": "Darkmoon Dog",
     "level": 1,
-    "mana_s": 4.2,
-    "mana": 76,
+    "mana_s": 3.4,
+    "mana": 61,
     "secs": 18.0
    },
    {
     "item": 414,
     "name": "Dalaran Sharp",
     "level": 5,
-    "mana_s": 14.6,
-    "mana": 307,
+    "mana_s": 11.6,
+    "mana": 244,
     "secs": 21.0
    },
    {
     "item": 2287,
     "name": "Haunch of Meat",
     "level": 5,
-    "mana_s": 14.6,
-    "mana": 307,
+    "mana_s": 11.6,
+    "mana": 244,
     "secs": 21.0
    },
    {
     "item": 4537,
     "name": "Tel'Abim Banana",
     "level": 5,
-    "mana_s": 14.6,
-    "mana": 307,
+    "mana_s": 11.6,
+    "mana": 244,
     "secs": 21.0
    },
    {
     "item": 4541,
     "name": "Freshly Baked Bread",
     "level": 5,
-    "mana_s": 14.6,
-    "mana": 307,
+    "mana_s": 11.6,
+    "mana": 244,
     "secs": 21.0
    },
    {
     "item": 4605,
     "name": "Red-speckled Mushroom",
     "level": 5,
-    "mana_s": 14.6,
-    "mana": 307,
+    "mana_s": 11.6,
+    "mana": 244,
     "secs": 21.0
    },
    {
     "item": 5066,
     "name": "Fissure Plant",
     "level": 5,
-    "mana_s": 14.6,
-    "mana": 307,
+    "mana_s": 11.6,
+    "mana": 244,
     "secs": 21.0
    },
    {
     "item": 6289,
     "name": "Raw Longjaw Mud Snapper",
     "level": 5,
-    "mana_s": 4.2,
-    "mana": 76,
+    "mana_s": 3.4,
+    "mana": 61,
     "secs": 18.0
    },
    {
     "item": 6317,
     "name": "Raw Loch Frenzy",
     "level": 5,
-    "mana_s": 4.2,
-    "mana": 76,
+    "mana_s": 3.4,
+    "mana": 61,
     "secs": 18.0
    },
    {
     "item": 6361,
     "name": "Raw Rainbow Fin Albacore",
     "level": 5,
-    "mana_s": 4.2,
-    "mana": 76,
+    "mana_s": 3.4,
+    "mana": 61,
     "secs": 18.0
    },
    {
     "item": 6458,
     "name": "Oil Covered Fish",
     "level": 5,
-    "mana_s": 4.2,
-    "mana": 76,
+    "mana_s": 3.4,
+    "mana": 61,
     "secs": 18.0
    },
    {
     "item": 12238,
     "name": "Darkshore Grouper",
     "level": 5,
-    "mana_s": 14.6,
-    "mana": 307,
+    "mana_s": 11.6,
+    "mana": 244,
     "secs": 21.0
    },
    {
     "item": 16167,
     "name": "Versicolor Treat",
     "level": 5,
-    "mana_s": 14.6,
-    "mana": 307,
+    "mana_s": 11.6,
+    "mana": 244,
     "secs": 21.0
    },
    {
     "item": 17119,
     "name": "Deeprun Rat Kabob",
     "level": 5,
-    "mana_s": 14.6,
-    "mana": 307,
+    "mana_s": 11.6,
+    "mana": 244,
     "secs": 21.0
    },
    {
     "item": 17406,
     "name": "Holiday Cheesewheel",
     "level": 5,
-    "mana_s": 14.6,
-    "mana": 307,
+    "mana_s": 11.6,
+    "mana": 244,
     "secs": 21.0
    },
    {
     "item": 18633,
     "name": "Styleen's Sour Suckerpop",
     "level": 5,
-    "mana_s": 14.6,
-    "mana": 307,
+    "mana_s": 11.6,
+    "mana": 244,
     "secs": 21.0
    },
    {
     "item": 19304,
     "name": "Spiced Beef Jerky",
     "level": 5,
-    "mana_s": 14.6,
-    "mana": 307,
+    "mana_s": 11.6,
+    "mana": 244,
     "secs": 21.0
    },
    {
     "item": 422,
     "name": "Dwarven Mild",
     "level": 15,
-    "mana_s": 28.8,
-    "mana": 691,
+    "mana_s": 23.0,
+    "mana": 552,
     "secs": 24.0
    },
    {
     "item": 3770,
     "name": "Mutton Chop",
     "level": 15,
-    "mana_s": 28.8,
-    "mana": 691,
+    "mana_s": 23.0,
+    "mana": 552,
     "secs": 24.0
    },
    {
     "item": 4538,
     "name": "Snapvine Watermelon",
     "level": 15,
-    "mana_s": 28.8,
-    "mana": 691,
+    "mana_s": 23.0,
+    "mana": 552,
     "secs": 24.0
    },
    {
     "item": 4542,
     "name": "Moist Cornbread",
     "level": 15,
-    "mana_s": 28.8,
-    "mana": 691,
+    "mana_s": 23.0,
+    "mana": 552,
     "secs": 24.0
    },
    {
     "item": 4606,
     "name": "Spongy Morel",
     "level": 15,
-    "mana_s": 28.8,
-    "mana": 691,
+    "mana_s": 23.0,
+    "mana": 552,
     "secs": 24.0
    },
    {
     "item": 5478,
     "name": "Dig Rat Stew",
     "level": 15,
-    "mana_s": 28.8,
-    "mana": 691,
+    "mana_s": 23.0,
+    "mana": 552,
     "secs": 24.0
    },
    {
     "item": 6308,
     "name": "Raw Bristle Whisker Catfish",
     "level": 15,
-    "mana_s": 14.6,
-    "mana": 307,
+    "mana_s": 11.6,
+    "mana": 244,
     "secs": 21.0
    },
    {
     "item": 7228,
     "name": "Tigule's Strawberry Ice Cream",
     "level": 15,
-    "mana_s": 28.8,
-    "mana": 691,
+    "mana_s": 23.0,
+    "mana": 552,
     "secs": 24.0
    },
    {
     "item": 16170,
     "name": "Steamed Mandu",
     "level": 15,
-    "mana_s": 28.8,
-    "mana": 691,
+    "mana_s": 23.0,
+    "mana": 552,
     "secs": 24.0
    },
    {
     "item": 19305,
     "name": "Pickled Kodo Foot",
     "level": 15,
-    "mana_s": 28.8,
-    "mana": 691,
+    "mana_s": 23.0,
+    "mana": 552,
     "secs": 24.0
    },
    {
     "item": 1707,
     "name": "Stormwind Brie",
     "level": 25,
-    "mana_s": 40.6,
-    "mana": 1096,
+    "mana_s": 32.4,
+    "mana": 875,
     "secs": 27.0
    },
    {
     "item": 3771,
     "name": "Wild Hog Shank",
     "level": 25,
-    "mana_s": 40.6,
-    "mana": 1096,
+    "mana_s": 32.4,
+    "mana": 875,
     "secs": 27.0
    },
    {
     "item": 4539,
     "name": "Goldenbark Apple",
     "level": 25,
-    "mana_s": 40.6,
-    "mana": 1096,
+    "mana_s": 32.4,
+    "mana": 875,
     "secs": 27.0
    },
    {
     "item": 4544,
     "name": "Mulgore Spice Bread",
     "level": 25,
-    "mana_s": 40.6,
-    "mana": 1096,
+    "mana_s": 32.4,
+    "mana": 875,
     "secs": 27.0
    },
    {
     "item": 4607,
     "name": "Delicious Cave Mold",
     "level": 25,
-    "mana_s": 40.6,
-    "mana": 1096,
+    "mana_s": 32.4,
+    "mana": 875,
     "secs": 27.0
    },
    {
     "item": 6362,
     "name": "Raw Rockscale Cod",
     "level": 25,
-    "mana_s": 28.8,
-    "mana": 691,
+    "mana_s": 23.0,
+    "mana": 552,
     "secs": 24.0
    },
    {
     "item": 8365,
     "name": "Raw Mithril Head Trout",
     "level": 25,
-    "mana_s": 28.8,
-    "mana": 691,
+    "mana_s": 23.0,
+    "mana": 552,
     "secs": 24.0
    },
    {
     "item": 8543,
     "name": "Underwater Mushroom Cap",
     "level": 25,
-    "mana_s": 40.6,
-    "mana": 1096,
+    "mana_s": 32.4,
+    "mana": 875,
     "secs": 27.0
    },
    {
     "item": 13546,
     "name": "Bloodbelly Fish",
     "level": 25,
-    "mana_s": 58.0,
-    "mana": 1740,
+    "mana_s": 46.4,
+    "mana": 1392,
     "secs": 30.0
    },
    {
     "item": 16169,
     "name": "Wild Ricecake",
     "level": 25,
-    "mana_s": 40.6,
-    "mana": 1096,
+    "mana_s": 32.4,
+    "mana": 875,
     "secs": 27.0
    },
    {
     "item": 17407,
     "name": "Graccu's Homemade Meat Pie",
     "level": 25,
-    "mana_s": 40.6,
-    "mana": 1096,
+    "mana_s": 32.4,
+    "mana": 875,
     "secs": 27.0
    },
    {
     "item": 18632,
     "name": "Moonbrook Riot Taffy",
     "level": 25,
-    "mana_s": 40.6,
-    "mana": 1096,
+    "mana_s": 32.4,
+    "mana": 875,
     "secs": 27.0
    },
    {
     "item": 19224,
     "name": "Red Hot Wings",
     "level": 25,
-    "mana_s": 40.6,
-    "mana": 1096,
+    "mana_s": 32.4,
+    "mana": 875,
     "secs": 27.0
    },
    {
     "item": 3927,
     "name": "Fine Aged Cheddar",
     "level": 35,
-    "mana_s": 58.0,
-    "mana": 1740,
+    "mana_s": 46.4,
+    "mana": 1392,
     "secs": 30.0
    },
    {
     "item": 4599,
     "name": "Cured Ham Steak",
     "level": 35,
-    "mana_s": 58.0,
-    "mana": 1740,
+    "mana_s": 46.4,
+    "mana": 1392,
     "secs": 30.0
    },
    {
     "item": 4601,
     "name": "Soft Banana Bread",
     "level": 35,
-    "mana_s": 58.0,
-    "mana": 1740,
+    "mana_s": 46.4,
+    "mana": 1392,
     "secs": 30.0
    },
    {
     "item": 4602,
     "name": "Moon Harvest Pumpkin",
     "level": 35,
-    "mana_s": 58.0,
-    "mana": 1740,
+    "mana_s": 46.4,
+    "mana": 1392,
     "secs": 30.0
    },
    {
     "item": 4603,
     "name": "Raw Spotted Yellowtail",
     "level": 35,
-    "mana_s": 40.6,
-    "mana": 1096,
+    "mana_s": 32.4,
+    "mana": 875,
     "secs": 27.0
    },
    {
     "item": 4608,
     "name": "Raw Black Truffle",
     "level": 35,
-    "mana_s": 58.0,
-    "mana": 1740,
+    "mana_s": 46.4,
+    "mana": 1392,
     "secs": 30.0
    },
    {
     "item": 9681,
     "name": "Grilled King Crawler Legs",
     "level": 35,
-    "mana_s": 58.0,
-    "mana": 1740,
+    "mana_s": 46.4,
+    "mana": 1392,
     "secs": 30.0
    },
    {
     "item": 13754,
     "name": "Raw Glossy Mightfish",
     "level": 35,
-    "mana_s": 40.6,
-    "mana": 1096,
+    "mana_s": 32.4,
+    "mana": 875,
     "secs": 27.0
    },
    {
     "item": 13755,
     "name": "Raw Winter Squid",
     "level": 35,
-    "mana_s": 40.6,
-    "mana": 1096,
+    "mana_s": 32.4,
+    "mana": 875,
     "secs": 27.0
    },
    {
     "item": 13756,
     "name": "Raw Summer Bass",
     "level": 35,
-    "mana_s": 40.6,
-    "mana": 1096,
+    "mana_s": 32.4,
+    "mana": 875,
     "secs": 27.0
    },
    {
     "item": 13758,
     "name": "Raw Redgill",
     "level": 35,
-    "mana_s": 40.6,
-    "mana": 1096,
+    "mana_s": 32.4,
+    "mana": 875,
     "secs": 27.0
    },
    {
     "item": 13759,
     "name": "Raw Nightfin Snapper",
     "level": 35,
-    "mana_s": 40.6,
-    "mana": 1096,
+    "mana_s": 32.4,
+    "mana": 875,
     "secs": 27.0
    },
    {
     "item": 13760,
     "name": "Raw Sunscale Salmon",
     "level": 35,
-    "mana_s": 40.6,
-    "mana": 1096,
+    "mana_s": 32.4,
+    "mana": 875,
     "secs": 27.0
    },
    {
     "item": 16168,
     "name": "Heaven Peach",
     "level": 35,
-    "mana_s": 58.0,
-    "mana": 1740,
+    "mana_s": 46.4,
+    "mana": 1392,
     "secs": 30.0
    },
    {
     "item": 17408,
     "name": "Spicy Beefstick",
     "level": 35,
-    "mana_s": 58.0,
-    "mana": 1740,
+    "mana_s": 46.4,
+    "mana": 1392,
     "secs": 30.0
    },
    {
     "item": 18635,
     "name": "Bellara's Nutterbar",
     "level": 35,
-    "mana_s": 58.0,
-    "mana": 1740,
+    "mana_s": 46.4,
+    "mana": 1392,
     "secs": 30.0
    },
    {
     "item": 19306,
     "name": "Crunchy Frog",
     "level": 35,
-    "mana_s": 58.0,
-    "mana": 1740,
+    "mana_s": 46.4,
+    "mana": 1392,
     "secs": 30.0
    },
    {
     "item": 21030,
     "name": "Darnassus Kimchi Pie",
     "level": 35,
-    "mana_s": 58.0,
-    "mana": 1740,
+    "mana_s": 46.4,
+    "mana": 1392,
     "secs": 30.0
    },
    {
     "item": 21552,
     "name": "Striped Yellowtail",
     "level": 35,
-    "mana_s": 58.0,
-    "mana": 1740,
+    "mana_s": 46.4,
+    "mana": 1392,
     "secs": 30.0
    },
    {
     "item": 16971,
     "name": "Clamlette Surprise",
     "level": 40,
-    "mana_s": 58.0,
-    "mana": 1740,
+    "mana_s": 46.4,
+    "mana": 1392,
     "secs": 30.0
    },
    {
     "item": 8932,
     "name": "Alterac Swiss",
     "level": 45,
-    "mana_s": 89.6,
-    "mana": 2688,
+    "mana_s": 71.6,
+    "mana": 2148,
     "secs": 30.0
    },
    {
     "item": 8948,
     "name": "Dried King Bolete",
     "level": 45,
-    "mana_s": 89.6,
-    "mana": 2688,
+    "mana_s": 71.6,
+    "mana": 2148,
     "secs": 30.0
    },
    {
     "item": 8950,
     "name": "Homemade Cherry Pie",
     "level": 45,
-    "mana_s": 89.6,
-    "mana": 2688,
+    "mana_s": 71.6,
+    "mana": 2148,
     "secs": 30.0
    },
    {
     "item": 8952,
     "name": "Roasted Quail",
     "level": 45,
-    "mana_s": 89.6,
-    "mana": 2688,
+    "mana_s": 71.6,
+    "mana": 2148,
     "secs": 30.0
    },
    {
     "item": 8953,
     "name": "Deep Fried Plantains",
     "level": 45,
-    "mana_s": 89.6,
-    "mana": 2688,
+    "mana_s": 71.6,
+    "mana": 2148,
     "secs": 30.0
    },
    {
     "item": 8959,
     "name": "Raw Spinefin Halibut",
     "level": 45,
-    "mana_s": 58.0,
-    "mana": 1740,
+    "mana_s": 46.4,
+    "mana": 1392,
     "secs": 30.0
    },
    {
     "item": 11415,
     "name": "Mixed Berries",
     "level": 45,
-    "mana_s": 89.6,
-    "mana": 2688,
+    "mana_s": 71.6,
+    "mana": 2148,
     "secs": 30.0
    },
    {
     "item": 11444,
     "name": "Grim Guzzler Boar",
     "level": 45,
-    "mana_s": 89.6,
-    "mana": 2688,
+    "mana_s": 71.6,
+    "mana": 2148,
     "secs": 30.0
    },
    {
     "item": 12763,
     "name": "Un'Goro Etherfruit",
     "level": 45,
-    "mana_s": 89.6,
-    "mana": 2688,
+    "mana_s": 71.6,
+    "mana": 2148,
     "secs": 30.0
    },
    {
@@ -7119,449 +7119,449 @@
     "item": 13888,
     "name": "Darkclaw Lobster",
     "level": 45,
-    "mana_s": 58.0,
-    "mana": 1740,
+    "mana_s": 46.4,
+    "mana": 1392,
     "secs": 30.0
    },
    {
     "item": 13889,
     "name": "Raw Whitescale Salmon",
     "level": 45,
-    "mana_s": 58.0,
-    "mana": 1740,
+    "mana_s": 46.4,
+    "mana": 1392,
     "secs": 30.0
    },
    {
     "item": 13893,
     "name": "Large Raw Mightfish",
     "level": 45,
-    "mana_s": 58.0,
-    "mana": 1740,
+    "mana_s": 46.4,
+    "mana": 1392,
     "secs": 30.0
    },
    {
     "item": 16171,
     "name": "Shinsollo",
     "level": 45,
-    "mana_s": 89.6,
-    "mana": 2688,
+    "mana_s": 71.6,
+    "mana": 2148,
     "secs": 30.0
    },
    {
     "item": 18255,
     "name": "Runn Tum Tuber",
     "level": 45,
-    "mana_s": 58.0,
-    "mana": 1740,
+    "mana_s": 46.4,
+    "mana": 1392,
     "secs": 30.0
    },
    {
     "item": 19225,
     "name": "Deep Fried Candybar",
     "level": 45,
-    "mana_s": 89.6,
-    "mana": 2688,
+    "mana_s": 71.6,
+    "mana": 2148,
     "secs": 30.0
    },
    {
     "item": 21023,
     "name": "Dirge's Kickin' Chimaerok Chops",
     "level": 45,
-    "mana_s": 106.2,
-    "mana": 3186,
+    "mana_s": 85.0,
+    "mana": 2550,
     "secs": 30.0
    },
    {
     "item": 21031,
     "name": "Cabbage Kimchi",
     "level": 45,
-    "mana_s": 89.6,
-    "mana": 2688,
+    "mana_s": 71.6,
+    "mana": 2148,
     "secs": 30.0
    },
    {
     "item": 21033,
     "name": "Radish Kimchi",
     "level": 45,
-    "mana_s": 89.6,
-    "mana": 2688,
+    "mana_s": 71.6,
+    "mana": 2148,
     "secs": 30.0
    },
    {
     "item": 22324,
     "name": "Winter Kimchi",
     "level": 45,
-    "mana_s": 89.6,
-    "mana": 2688,
+    "mana_s": 71.6,
+    "mana": 2148,
     "secs": 30.0
    },
    {
     "item": 23160,
     "name": "Friendship Bread",
     "level": 45,
-    "mana_s": 89.6,
-    "mana": 2688,
+    "mana_s": 71.6,
+    "mana": 2148,
     "secs": 30.0
    }
   ],
   "creature": {
    "1": {
     "health": 42.0,
-    "dps": 0.924,
+    "dps": 0.77,
     "armor_constant": 485.0,
     "player_health": 36.0
    },
    "2": {
     "health": 55.0,
-    "dps": 1.389,
+    "dps": 1.157,
     "armor_constant": 570.0,
     "player_health": 53.0
    },
    "3": {
     "health": 71.0,
-    "dps": 1.955,
+    "dps": 1.629,
     "armor_constant": 655.0,
     "player_health": 70.0
    },
    "4": {
     "health": 86.0,
-    "dps": 2.701,
+    "dps": 2.251,
     "armor_constant": 740.0,
     "player_health": 87.0
    },
    "5": {
     "health": 102.0,
-    "dps": 3.608,
+    "dps": 3.006,
     "armor_constant": 825.0,
     "player_health": 104.0
    },
    "6": {
     "health": 120.0,
-    "dps": 4.805,
+    "dps": 4.004,
     "armor_constant": 910.0,
     "player_health": 121.0
    },
    "7": {
     "health": 137.0,
-    "dps": 6.22,
+    "dps": 5.184,
     "armor_constant": 995.0,
     "player_health": 138.0
    },
    "8": {
     "health": 156.0,
-    "dps": 7.229,
+    "dps": 6.024,
     "armor_constant": 1080.0,
     "player_health": 155.0
    },
    "9": {
     "health": 180.0,
-    "dps": 8.287,
+    "dps": 6.906,
     "armor_constant": 1165.0,
     "player_health": 172.0
    },
    "10": {
     "health": 208.0,
-    "dps": 9.143,
+    "dps": 7.62,
     "armor_constant": 1250.0,
     "player_health": 190.0
    },
    "11": {
     "health": 239.0,
-    "dps": 10.319,
+    "dps": 8.6,
     "armor_constant": 1335.0,
     "player_health": 216.0
    },
    "12": {
     "health": 272.0,
-    "dps": 11.803,
+    "dps": 9.836,
     "armor_constant": 1420.0,
     "player_health": 254.0
    },
    "13": {
     "health": 307.0,
-    "dps": 12.855,
+    "dps": 10.713,
     "armor_constant": 1505.0,
     "player_health": 288.0
    },
    "14": {
     "health": 345.0,
-    "dps": 14.17,
+    "dps": 11.808,
     "armor_constant": 1590.0,
     "player_health": 315.0
    },
    "15": {
     "health": 385.0,
-    "dps": 15.426,
+    "dps": 12.855,
     "armor_constant": 1675.0,
     "player_health": 342.0
    },
    "16": {
     "health": 427.0,
-    "dps": 16.305,
+    "dps": 13.587,
     "armor_constant": 1760.0,
     "player_health": 367.0
    },
    "17": {
     "health": 473.0,
-    "dps": 17.477,
+    "dps": 14.564,
     "armor_constant": 1845.0,
     "player_health": 396.0
    },
    "18": {
     "health": 521.0,
-    "dps": 18.304,
+    "dps": 15.253,
     "armor_constant": 1930.0,
     "player_health": 424.0
    },
    "19": {
     "health": 572.0,
-    "dps": 19.419,
+    "dps": 16.182,
     "armor_constant": 2015.0,
     "player_health": 453.0
    },
    "20": {
     "health": 629.0,
-    "dps": 20.523,
+    "dps": 17.103,
     "armor_constant": 2100.0,
     "player_health": 503.0
    },
    "21": {
     "health": 677.0,
-    "dps": 21.294,
+    "dps": 17.745,
     "armor_constant": 2185.0,
     "player_health": 534.0
    },
    "22": {
     "health": 731.0,
-    "dps": 22.318,
+    "dps": 18.599,
     "armor_constant": 2270.0,
     "player_health": 566.0
    },
    "23": {
     "health": 787.0,
-    "dps": 23.072,
+    "dps": 19.227,
     "armor_constant": 2355.0,
     "player_health": 599.0
    },
    "24": {
     "health": 846.0,
-    "dps": 24.063,
+    "dps": 20.052,
     "armor_constant": 2440.0,
     "player_health": 653.0
    },
    "25": {
     "health": 909.0,
-    "dps": 24.994,
+    "dps": 20.828,
     "armor_constant": 2525.0,
     "player_health": 692.0
    },
    "26": {
     "health": 975.0,
-    "dps": 25.782,
+    "dps": 21.485,
     "armor_constant": 2610.0,
     "player_health": 712.0
    },
    "27": {
     "health": 1040.0,
-    "dps": 26.818,
+    "dps": 22.348,
     "armor_constant": 2695.0,
     "player_health": 743.0
    },
    "28": {
     "health": 1109.0,
-    "dps": 27.595,
+    "dps": 22.996,
     "armor_constant": 2780.0,
     "player_health": 779.0
    },
    "29": {
     "health": 1177.0,
-    "dps": 28.586,
+    "dps": 23.822,
     "armor_constant": 2865.0,
     "player_health": 818.0
    },
    "30": {
     "health": 1242.0,
-    "dps": 29.633,
+    "dps": 24.694,
     "armor_constant": 2950.0,
     "player_health": 878.0
    },
    "31": {
     "health": 1308.0,
-    "dps": 30.379,
+    "dps": 25.316,
     "armor_constant": 3035.0,
     "player_health": 919.0
    },
    "32": {
     "health": 1374.0,
-    "dps": 31.301,
+    "dps": 26.084,
     "armor_constant": 3120.0,
     "player_health": 961.0
    },
    "33": {
     "health": 1443.0,
-    "dps": 32.087,
+    "dps": 26.739,
     "armor_constant": 3205.0,
     "player_health": 1004.0
    },
    "34": {
     "health": 1512.0,
-    "dps": 33.013,
+    "dps": 27.511,
     "armor_constant": 3290.0,
     "player_health": 1048.0
    },
    "35": {
     "health": 1586.0,
-    "dps": 33.907,
+    "dps": 28.256,
     "armor_constant": 3375.0,
     "player_health": 1093.0
    },
    "36": {
     "health": 1660.0,
-    "dps": 34.733,
+    "dps": 28.944,
     "armor_constant": 3460.0,
     "player_health": 1147.0
    },
    "37": {
     "health": 1737.0,
-    "dps": 35.823,
+    "dps": 29.852,
     "armor_constant": 3545.0,
     "player_health": 1188.0
    },
    "38": {
     "health": 1814.0,
-    "dps": 36.751,
+    "dps": 30.626,
     "armor_constant": 3630.0,
     "player_health": 1234.0
    },
    "39": {
     "health": 1897.0,
-    "dps": 37.907,
+    "dps": 31.589,
     "armor_constant": 3715.0,
     "player_health": 1283.0
    },
    "40": {
     "health": 1981.0,
-    "dps": 39.103,
+    "dps": 32.586,
     "armor_constant": 3800.0,
     "player_health": 1353.0
    },
    "41": {
     "health": 2061.0,
-    "dps": 40.971,
+    "dps": 34.143,
     "armor_constant": 3885.0,
     "player_health": 1404.0
    },
    "42": {
     "health": 2146.0,
-    "dps": 43.543,
+    "dps": 36.286,
     "armor_constant": 3970.0,
     "player_health": 1456.0
    },
    "43": {
     "health": 2231.0,
-    "dps": 46.449,
+    "dps": 38.707,
     "armor_constant": 4055.0,
     "player_health": 1509.0
    },
    "44": {
     "health": 2317.0,
-    "dps": 50.296,
+    "dps": 41.914,
     "armor_constant": 4140.0,
     "player_health": 1563.0
    },
    "45": {
     "health": 2402.0,
-    "dps": 52.791,
+    "dps": 43.993,
     "armor_constant": 4225.0,
     "player_health": 1618.0
    },
    "46": {
     "health": 2495.0,
-    "dps": 53.875,
+    "dps": 44.895,
     "armor_constant": 4310.0,
     "player_health": 1674.0
    },
    "47": {
     "health": 2587.0,
-    "dps": 55.226,
+    "dps": 46.021,
     "armor_constant": 4395.0,
     "player_health": 1731.0
    },
    "48": {
     "health": 2681.0,
-    "dps": 56.315,
+    "dps": 46.929,
     "armor_constant": 4480.0,
     "player_health": 1789.0
    },
    "49": {
     "health": 2779.0,
-    "dps": 57.636,
+    "dps": 48.03,
     "armor_constant": 4565.0,
     "player_health": 1848.0
    },
    "50": {
     "health": 2909.0,
-    "dps": 59.042,
+    "dps": 49.202,
     "armor_constant": 4650.0,
     "player_health": 1928.0
    },
    "51": {
     "health": 3040.0,
-    "dps": 60.192,
+    "dps": 50.16,
     "armor_constant": 4735.0,
     "player_health": 1989.0
    },
    "52": {
     "health": 3174.0,
-    "dps": 61.662,
+    "dps": 51.385,
     "armor_constant": 4820.0,
     "player_health": 2051.0
    },
    "53": {
     "health": 3317.0,
-    "dps": 62.843,
+    "dps": 52.369,
     "armor_constant": 4905.0,
     "player_health": 2114.0
    },
    "54": {
     "health": 3458.0,
-    "dps": 64.275,
+    "dps": 53.563,
     "armor_constant": 4990.0,
     "player_health": 2178.0
    },
    "55": {
     "health": 3602.0,
-    "dps": 65.619,
+    "dps": 54.683,
     "armor_constant": 5075.0,
     "player_health": 2243.0
    },
    "56": {
     "health": 3755.0,
-    "dps": 66.915,
+    "dps": 55.763,
     "armor_constant": 5160.0,
     "player_health": 2309.0
    },
    "57": {
     "health": 3909.0,
-    "dps": 68.328,
+    "dps": 56.94,
     "armor_constant": 5245.0,
     "player_health": 2376.0
    },
    "58": {
     "health": 4105.0,
-    "dps": 69.638,
+    "dps": 58.032,
     "armor_constant": 5330.0,
     "player_health": 2444.0
    },
    "59": {
     "health": 4234.0,
-    "dps": 71.058,
+    "dps": 59.215,
     "armor_constant": 5415.0,
     "player_health": 2513.0
    },
    "60": {
     "health": 4365.0,
-    "dps": 72.543,
+    "dps": 60.453,
     "armor_constant": 5500.0,
     "player_health": 2603.0
    }
@@ -19835,7 +19835,7 @@
      "spell": 3044,
      "name": "Arcane Shot",
      "avail": 6,
-     "base": 18.0,
+     "base": 25.0,
      "ppl": 0.0,
      "base_level": 6,
      "max_level": 0,
@@ -19851,7 +19851,7 @@
      "spell": 14281,
      "name": "Arcane Shot",
      "avail": 12,
-     "base": 25.0,
+     "base": 35.0,
      "ppl": 0.0,
      "base_level": 12,
      "max_level": 0,
@@ -19867,7 +19867,7 @@
      "spell": 14282,
      "name": "Arcane Shot",
      "avail": 20,
-     "base": 35.0,
+     "base": 50.0,
      "ppl": 0.0,
      "base_level": 20,
      "max_level": 0,
@@ -19883,7 +19883,7 @@
      "spell": 14283,
      "name": "Arcane Shot",
      "avail": 28,
-     "base": 60.0,
+     "base": 85.0,
      "ppl": 0.0,
      "base_level": 28,
      "max_level": 0,
@@ -19899,7 +19899,7 @@
      "spell": 14284,
      "name": "Arcane Shot",
      "avail": 36,
-     "base": 84.0,
+     "base": 120.0,
      "ppl": 0.0,
      "base_level": 36,
      "max_level": 0,
@@ -19915,7 +19915,7 @@
      "spell": 14285,
      "name": "Arcane Shot",
      "avail": 44,
-     "base": 122.0,
+     "base": 175.0,
      "ppl": 0.0,
      "base_level": 44,
      "max_level": 0,
@@ -19931,7 +19931,7 @@
      "spell": 14286,
      "name": "Arcane Shot",
      "avail": 52,
-     "base": 154.0,
+     "base": 220.0,
      "ppl": 0.0,
      "base_level": 52,
      "max_level": 0,
@@ -19947,7 +19947,7 @@
      "spell": 14287,
      "name": "Arcane Shot",
      "avail": 60,
-     "base": 196.0,
+     "base": 280.0,
      "ppl": 0.0,
      "base_level": 60,
      "max_level": 0,
@@ -20392,7 +20392,7 @@
       "spell": 3044,
       "name": "Arcane Shot",
       "avail": 6,
-      "base": 18.0,
+      "base": 25.0,
       "ppl": 0.0,
       "base_level": 6,
       "max_level": 0,
@@ -20408,7 +20408,7 @@
       "spell": 14281,
       "name": "Arcane Shot",
       "avail": 12,
-      "base": 25.0,
+      "base": 35.0,
       "ppl": 0.0,
       "base_level": 12,
       "max_level": 0,
@@ -20424,7 +20424,7 @@
       "spell": 14282,
       "name": "Arcane Shot",
       "avail": 20,
-      "base": 35.0,
+      "base": 50.0,
       "ppl": 0.0,
       "base_level": 20,
       "max_level": 0,
@@ -20440,7 +20440,7 @@
       "spell": 14283,
       "name": "Arcane Shot",
       "avail": 28,
-      "base": 60.0,
+      "base": 85.0,
       "ppl": 0.0,
       "base_level": 28,
       "max_level": 0,
@@ -20456,7 +20456,7 @@
       "spell": 14284,
       "name": "Arcane Shot",
       "avail": 36,
-      "base": 84.0,
+      "base": 120.0,
       "ppl": 0.0,
       "base_level": 36,
       "max_level": 0,
@@ -20472,7 +20472,7 @@
       "spell": 14285,
       "name": "Arcane Shot",
       "avail": 44,
-      "base": 122.0,
+      "base": 175.0,
       "ppl": 0.0,
       "base_level": 44,
       "max_level": 0,
@@ -20488,7 +20488,7 @@
       "spell": 14286,
       "name": "Arcane Shot",
       "avail": 52,
-      "base": 154.0,
+      "base": 220.0,
       "ppl": 0.0,
       "base_level": 52,
       "max_level": 0,
@@ -20504,7 +20504,7 @@
       "spell": 14287,
       "name": "Arcane Shot",
       "avail": 60,
-      "base": 196.0,
+      "base": 280.0,
       "ppl": 0.0,
       "base_level": 60,
       "max_level": 0,
@@ -20649,7 +20649,7 @@
      "spell": 3044,
      "name": "Arcane Shot",
      "avail": 6,
-     "base": 18.0,
+     "base": 25.0,
      "ppl": 0.0,
      "base_level": 6,
      "max_level": 0,
@@ -20665,7 +20665,7 @@
      "spell": 14281,
      "name": "Arcane Shot",
      "avail": 12,
-     "base": 25.0,
+     "base": 35.0,
      "ppl": 0.0,
      "base_level": 12,
      "max_level": 0,
@@ -20681,7 +20681,7 @@
      "spell": 14282,
      "name": "Arcane Shot",
      "avail": 20,
-     "base": 35.0,
+     "base": 50.0,
      "ppl": 0.0,
      "base_level": 20,
      "max_level": 0,
@@ -20697,7 +20697,7 @@
      "spell": 14283,
      "name": "Arcane Shot",
      "avail": 28,
-     "base": 60.0,
+     "base": 85.0,
      "ppl": 0.0,
      "base_level": 28,
      "max_level": 0,
@@ -20713,7 +20713,7 @@
      "spell": 14284,
      "name": "Arcane Shot",
      "avail": 36,
-     "base": 84.0,
+     "base": 120.0,
      "ppl": 0.0,
      "base_level": 36,
      "max_level": 0,
@@ -20729,7 +20729,7 @@
      "spell": 14285,
      "name": "Arcane Shot",
      "avail": 44,
-     "base": 122.0,
+     "base": 175.0,
      "ppl": 0.0,
      "base_level": 44,
      "max_level": 0,
@@ -20745,7 +20745,7 @@
      "spell": 14286,
      "name": "Arcane Shot",
      "avail": 52,
-     "base": 154.0,
+     "base": 220.0,
      "ppl": 0.0,
      "base_level": 52,
      "max_level": 0,
@@ -20761,7 +20761,7 @@
      "spell": 14287,
      "name": "Arcane Shot",
      "avail": 60,
-     "base": 196.0,
+     "base": 280.0,
      "ppl": 0.0,
      "base_level": 60,
      "max_level": 0,
@@ -21206,7 +21206,7 @@
       "spell": 3044,
       "name": "Arcane Shot",
       "avail": 6,
-      "base": 18.0,
+      "base": 25.0,
       "ppl": 0.0,
       "base_level": 6,
       "max_level": 0,
@@ -21222,7 +21222,7 @@
       "spell": 14281,
       "name": "Arcane Shot",
       "avail": 12,
-      "base": 25.0,
+      "base": 35.0,
       "ppl": 0.0,
       "base_level": 12,
       "max_level": 0,
@@ -21238,7 +21238,7 @@
       "spell": 14282,
       "name": "Arcane Shot",
       "avail": 20,
-      "base": 35.0,
+      "base": 50.0,
       "ppl": 0.0,
       "base_level": 20,
       "max_level": 0,
@@ -21254,7 +21254,7 @@
       "spell": 14283,
       "name": "Arcane Shot",
       "avail": 28,
-      "base": 60.0,
+      "base": 85.0,
       "ppl": 0.0,
       "base_level": 28,
       "max_level": 0,
@@ -21270,7 +21270,7 @@
       "spell": 14284,
       "name": "Arcane Shot",
       "avail": 36,
-      "base": 84.0,
+      "base": 120.0,
       "ppl": 0.0,
       "base_level": 36,
       "max_level": 0,
@@ -21286,7 +21286,7 @@
       "spell": 14285,
       "name": "Arcane Shot",
       "avail": 44,
-      "base": 122.0,
+      "base": 175.0,
       "ppl": 0.0,
       "base_level": 44,
       "max_level": 0,
@@ -21302,7 +21302,7 @@
       "spell": 14286,
       "name": "Arcane Shot",
       "avail": 52,
-      "base": 154.0,
+      "base": 220.0,
       "ppl": 0.0,
       "base_level": 52,
       "max_level": 0,
@@ -21318,7 +21318,7 @@
       "spell": 14287,
       "name": "Arcane Shot",
       "avail": 60,
-      "base": 196.0,
+      "base": 280.0,
       "ppl": 0.0,
       "base_level": 60,
       "max_level": 0,
@@ -21463,7 +21463,7 @@
      "spell": 3044,
      "name": "Arcane Shot",
      "avail": 6,
-     "base": 18.0,
+     "base": 25.0,
      "ppl": 0.0,
      "base_level": 6,
      "max_level": 0,
@@ -21479,7 +21479,7 @@
      "spell": 14281,
      "name": "Arcane Shot",
      "avail": 12,
-     "base": 25.0,
+     "base": 35.0,
      "ppl": 0.0,
      "base_level": 12,
      "max_level": 0,
@@ -21495,7 +21495,7 @@
      "spell": 14282,
      "name": "Arcane Shot",
      "avail": 20,
-     "base": 35.0,
+     "base": 50.0,
      "ppl": 0.0,
      "base_level": 20,
      "max_level": 0,
@@ -21511,7 +21511,7 @@
      "spell": 14283,
      "name": "Arcane Shot",
      "avail": 28,
-     "base": 60.0,
+     "base": 85.0,
      "ppl": 0.0,
      "base_level": 28,
      "max_level": 0,
@@ -21527,7 +21527,7 @@
      "spell": 14284,
      "name": "Arcane Shot",
      "avail": 36,
-     "base": 84.0,
+     "base": 120.0,
      "ppl": 0.0,
      "base_level": 36,
      "max_level": 0,
@@ -21543,7 +21543,7 @@
      "spell": 14285,
      "name": "Arcane Shot",
      "avail": 44,
-     "base": 122.0,
+     "base": 175.0,
      "ppl": 0.0,
      "base_level": 44,
      "max_level": 0,
@@ -21559,7 +21559,7 @@
      "spell": 14286,
      "name": "Arcane Shot",
      "avail": 52,
-     "base": 154.0,
+     "base": 220.0,
      "ppl": 0.0,
      "base_level": 52,
      "max_level": 0,
@@ -21575,7 +21575,7 @@
      "spell": 14287,
      "name": "Arcane Shot",
      "avail": 60,
-     "base": 196.0,
+     "base": 280.0,
      "ppl": 0.0,
      "base_level": 60,
      "max_level": 0,
@@ -22020,7 +22020,7 @@
       "spell": 3044,
       "name": "Arcane Shot",
       "avail": 6,
-      "base": 18.0,
+      "base": 25.0,
       "ppl": 0.0,
       "base_level": 6,
       "max_level": 0,
@@ -22036,7 +22036,7 @@
       "spell": 14281,
       "name": "Arcane Shot",
       "avail": 12,
-      "base": 25.0,
+      "base": 35.0,
       "ppl": 0.0,
       "base_level": 12,
       "max_level": 0,
@@ -22052,7 +22052,7 @@
       "spell": 14282,
       "name": "Arcane Shot",
       "avail": 20,
-      "base": 35.0,
+      "base": 50.0,
       "ppl": 0.0,
       "base_level": 20,
       "max_level": 0,
@@ -22068,7 +22068,7 @@
       "spell": 14283,
       "name": "Arcane Shot",
       "avail": 28,
-      "base": 60.0,
+      "base": 85.0,
       "ppl": 0.0,
       "base_level": 28,
       "max_level": 0,
@@ -22084,7 +22084,7 @@
       "spell": 14284,
       "name": "Arcane Shot",
       "avail": 36,
-      "base": 84.0,
+      "base": 120.0,
       "ppl": 0.0,
       "base_level": 36,
       "max_level": 0,
@@ -22100,7 +22100,7 @@
       "spell": 14285,
       "name": "Arcane Shot",
       "avail": 44,
-      "base": 122.0,
+      "base": 175.0,
       "ppl": 0.0,
       "base_level": 44,
       "max_level": 0,
@@ -22116,7 +22116,7 @@
       "spell": 14286,
       "name": "Arcane Shot",
       "avail": 52,
-      "base": 154.0,
+      "base": 220.0,
       "ppl": 0.0,
       "base_level": 52,
       "max_level": 0,
@@ -22132,7 +22132,7 @@
       "spell": 14287,
       "name": "Arcane Shot",
       "avail": 60,
-      "base": 196.0,
+      "base": 280.0,
       "ppl": 0.0,
       "base_level": 60,
       "max_level": 0,
@@ -22235,9 +22235,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.487,
-      "spi": 0.6328,
-      "mp5": 1.1571,
+      "int": 0.4268,
+      "spi": 0.7958,
+      "mp5": 1.4552,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -22248,9 +22248,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 1.5745,
-      "sta": 1.3141,
+      "sta": 1.0915,
       "haste": 0.1118,
-      "armor": 0.0316,
+      "armor": 0.0398,
       "critRating": 0.0599,
       "hitRating": 0.0712,
       "dmgheal": 1.0,
@@ -22262,16 +22262,16 @@
      },
      "outside_5sr_range": {
       "spi": [
-       0.2712,
-       0.9944
+       0.3411,
+       1.2506
       ],
       "int": [
-       0.574,
-       0.487
+       0.5079,
+       0.4268
       ],
       "sta": [
-       1.3086,
-       1.3141
+       1.0717,
+       1.0915
       ]
      }
     },
@@ -22281,9 +22281,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1853,
-      "spi": 0.4268,
-      "mp5": 0.7805,
+      "int": 0.1703,
+      "spi": 0.5342,
+      "mp5": 0.9768,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -22294,9 +22294,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.6224,
-      "sta": 0.2736,
+      "sta": 0.2259,
       "haste": 0.1118,
-      "armor": 0.0213,
+      "armor": 0.0267,
       "critRating": 0.0883,
       "hitRating": 0.1048,
       "dmgheal": 1.0,
@@ -22308,12 +22308,12 @@
      },
      "outside_5sr_range": {
       "spi": [
-       0.1829,
-       0.6708
+       0.2289,
+       0.8395
       ],
       "int": [
-       0.1956,
-       0.1853
+       0.1805,
+       0.1703
       ]
      }
     },
@@ -22323,9 +22323,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1619,
-      "spi": 0.4368,
-      "mp5": 0.7987,
+      "int": 0.1486,
+      "spi": 0.5463,
+      "mp5": 0.9989,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -22336,9 +22336,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.6224,
-      "sta": 0.2516,
+      "sta": 0.2074,
       "haste": 0.1118,
-      "armor": 0.0218,
+      "armor": 0.0273,
       "critRating": 0.1395,
       "hitRating": 0.1657,
       "dmgheal": 1.0,
@@ -22350,12 +22350,12 @@
      },
      "outside_5sr_range": {
       "spi": [
-       0.1872,
-       0.6864
+       0.2341,
+       0.8584
       ],
       "int": [
-       0.1736,
-       0.1619
+       0.1603,
+       0.1486
       ]
      }
     },
@@ -22365,9 +22365,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1995,
-      "spi": 0.5284,
-      "mp5": 0.9663,
+      "int": 0.1818,
+      "spi": 0.6603,
+      "mp5": 1.2075,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -22378,9 +22378,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.6224,
-      "sta": 0.329,
+      "sta": 0.271,
       "haste": 0.1118,
-      "armor": 0.0264,
+      "armor": 0.033,
       "critRating": 0.2309,
       "hitRating": 0.2742,
       "dmgheal": 1.0,
@@ -22392,12 +22392,12 @@
      },
      "outside_5sr_range": {
       "spi": [
-       0.2265,
-       0.8304
+       0.283,
+       1.0377
       ],
       "int": [
-       0.2147,
-       0.1995
+       0.1969,
+       0.1818
       ]
      }
     },
@@ -22407,9 +22407,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.5208,
-      "spi": 0.5768,
-      "mp5": 1.0548,
+      "int": 0.4555,
+      "spi": 0.7209,
+      "mp5": 1.3181,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -22420,9 +22420,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 1.2238,
-      "sta": 0.8326,
+      "sta": 0.685,
       "haste": 0.1118,
-      "armor": 0.0288,
+      "armor": 0.036,
       "critRating": 0.3544,
       "hitRating": 0.1495,
       "dmgheal": 1.0,
@@ -22434,12 +22434,12 @@
      },
      "outside_5sr_range": {
       "spi": [
-       0.2472,
-       0.9064
+       0.3089,
+       1.1328
       ],
       "int": [
-       0.5385,
-       0.5064
+       0.473,
+       0.4413
       ]
      }
     },
@@ -22449,9 +22449,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.7261,
-      "spi": 0.6304,
-      "mp5": 1.1527,
+      "int": 0.6303,
+      "spi": 0.7195,
+      "mp5": 1.3157,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -22462,9 +22462,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.8741,
-      "sta": 1.0039,
+      "sta": 0.8243,
       "haste": 0.1118,
-      "armor": 0.0315,
+      "armor": 0.036,
       "critRating": 0.502,
       "hitRating": 0.0,
       "dmgheal": 1.0,
@@ -22476,12 +22476,12 @@
      },
      "outside_5sr_range": {
       "spi": [
-       0.2702,
-       0.9906
+       0.3084,
+       1.1306
       ],
       "int": [
-       0.7451,
-       0.7071
+       0.649,
+       0.6115
       ]
      }
     }
@@ -22766,9 +22766,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.7773,
-      "spi": 0.3955,
-      "mp5": 1.2655,
+      "int": 0.6737,
+      "spi": 0.4975,
+      "mp5": 1.5919,
       "sp": 1.0,
       "spArcane": 0.8955,
       "spFire": 0.1045,
@@ -22779,9 +22779,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0871,
-      "sta": 1.8411,
+      "sta": 1.5298,
       "haste": 0.1919,
-      "armor": 0.0253,
+      "armor": 0.0318,
       "critRating": 0.0713,
       "hitRating": 0.1487,
       "dmgheal": 1.0,
@@ -22794,15 +22794,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.7909
+       0.9949
       ],
       "int": [
-       1.0511,
-       0.7745
+       0.9286,
+       0.6709
       ],
       "sta": [
-       1.7103,
-       1.8411
+       1.3761,
+       1.5298
       ]
      }
     },
@@ -22812,9 +22812,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.2584,
-      "spi": 0.1538,
-      "mp5": 0.4922,
+      "int": 0.2303,
+      "spi": 0.1925,
+      "mp5": 0.6158,
       "sp": 1.0,
       "spArcane": 0.8955,
       "spFire": 0.1045,
@@ -22825,9 +22825,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1473,
-      "sta": 0.3611,
+      "sta": 0.2986,
       "haste": 0.1919,
-      "armor": 0.0098,
+      "armor": 0.0123,
       "critRating": 0.06,
       "hitRating": 0.1251,
       "dmgheal": 1.0,
@@ -22840,15 +22840,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.3076
+       0.3849
       ],
       "int": [
-       0.2865,
-       0.2345
+       0.2518,
+       0.2066
       ],
       "sta": [
-       0.351,
-       0.3611
+       0.2793,
+       0.2986
       ]
      }
     },
@@ -22858,9 +22858,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1598,
-      "spi": 0.1078,
-      "mp5": 0.3448,
+      "int": 0.1421,
+      "spi": 0.1348,
+      "mp5": 0.4312,
       "sp": 1.0,
       "spArcane": 0.8955,
       "spFire": 0.1045,
@@ -22871,9 +22871,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1474,
-      "sta": 0.2214,
+      "sta": 0.1813,
       "haste": 0.1919,
-      "armor": 0.0069,
+      "armor": 0.0086,
       "critRating": 0.0669,
       "hitRating": 0.1394,
       "dmgheal": 1.0,
@@ -22886,15 +22886,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.2155
+       0.2695
       ],
       "int": [
-       0.1649,
-       0.15
+       0.1436,
+       0.1332
       ],
       "sta": [
-       0.213,
-       0.2214
+       0.1677,
+       0.1828
       ]
      }
     },
@@ -22904,9 +22904,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.2152,
-      "spi": 0.1228,
-      "mp5": 0.3928,
+      "int": 0.1844,
+      "spi": 0.1534,
+      "mp5": 0.4908,
       "sp": 1.0,
       "spArcane": 0.8955,
       "spFire": 0.1045,
@@ -22917,9 +22917,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1474,
-      "sta": 0.3136,
+      "sta": 0.2478,
       "haste": 0.1919,
-      "armor": 0.0079,
+      "armor": 0.0098,
       "critRating": 0.1046,
       "hitRating": 0.2182,
       "dmgheal": 1.0,
@@ -22932,15 +22932,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.2455
+       0.3068
       ],
       "int": [
-       0.2135,
-       0.2075
+       0.1821,
+       0.1828
       ],
       "sta": [
-       0.2962,
-       0.3145
+       0.2308,
+       0.2595
       ]
      }
     },
@@ -22950,9 +22950,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.2904,
-      "spi": 0.1383,
-      "mp5": 0.4425,
+      "int": 0.2535,
+      "spi": 0.1728,
+      "mp5": 0.5531,
       "sp": 1.0,
       "spArcane": 0.8955,
       "spFire": 0.1045,
@@ -22963,9 +22963,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1474,
-      "sta": 0.4382,
+      "sta": 0.359,
       "haste": 0.1919,
-      "armor": 0.0089,
+      "armor": 0.0111,
       "critRating": 0.1668,
       "hitRating": 0.3479,
       "dmgheal": 1.0,
@@ -22978,15 +22978,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.2766
+       0.3457
       ],
       "int": [
-       0.2966,
-       0.2823
+       0.253,
+       0.2467
       ],
       "sta": [
-       0.4349,
-       0.4382
+       0.3445,
+       0.3611
       ]
      }
     },
@@ -22996,9 +22996,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.3751,
-      "spi": 0.1575,
-      "mp5": 0.5041,
+      "int": 0.3274,
+      "spi": 0.1794,
+      "mp5": 0.5742,
       "sp": 1.0,
       "spArcane": 0.8955,
       "spFire": 0.1045,
@@ -23009,9 +23009,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1474,
-      "sta": 0.4948,
+      "sta": 0.4069,
       "haste": 0.1919,
-      "armor": 0.0101,
+      "armor": 0.0115,
       "critRating": 0.2455,
       "hitRating": 0.5119,
       "dmgheal": 1.0,
@@ -23024,11 +23024,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.3151
+       0.3589
       ],
       "int": [
-       0.3842,
-       0.3661
+       0.3341,
+       0.3185
+      ],
+      "sta": [
+       0.4034,
+       0.4069
       ]
      }
     }
@@ -23083,9 +23087,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.9121,
-      "spi": 0.4248,
-      "mp5": 1.3595,
+      "int": 0.7938,
+      "spi": 0.5344,
+      "mp5": 1.71,
       "sp": 1.0,
       "spArcane": 0.12,
       "spFire": 0.88,
@@ -23096,9 +23100,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.084,
-      "sta": 2.0304,
+      "sta": 1.6874,
       "haste": 0.3234,
-      "armor": 0.0212,
+      "armor": 0.0267,
       "critRating": 0.0898,
       "hitRating": 0.1796,
       "dmgheal": 1.0,
@@ -23111,15 +23115,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.8497
+       1.0688
       ],
       "int": [
-       1.2143,
-       0.9034
+       1.074,
+       0.7851
       ],
       "sta": [
-       1.8526,
-       2.0304
+       1.4862,
+       1.6874
       ]
      }
     },
@@ -23129,9 +23133,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.2918,
-      "spi": 0.1535,
-      "mp5": 0.4913,
+      "int": 0.2599,
+      "spi": 0.1921,
+      "mp5": 0.6148,
       "sp": 1.0,
       "spArcane": 0.12,
       "spFire": 0.88,
@@ -23142,9 +23146,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1401,
-      "sta": 0.3776,
+      "sta": 0.31,
       "haste": 0.3234,
-      "armor": 0.0077,
+      "armor": 0.0096,
       "critRating": 0.0698,
       "hitRating": 0.1395,
       "dmgheal": 1.0,
@@ -23157,15 +23161,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.3071
+       0.3842
       ],
       "int": [
-       0.3108,
-       0.2634
+       0.2737,
+       0.2333
       ],
       "sta": [
-       0.3531,
-       0.3781
+       0.2796,
+       0.3128
       ]
      }
     },
@@ -23175,9 +23179,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1938,
-      "spi": 0.1107,
-      "mp5": 0.3543,
+      "int": 0.1683,
+      "spi": 0.1385,
+      "mp5": 0.4431,
       "sp": 1.0,
       "spArcane": 0.12,
       "spFire": 0.88,
@@ -23188,9 +23192,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.2504,
+      "sta": 0.1976,
       "haste": 0.3234,
-      "armor": 0.0055,
+      "armor": 0.0069,
       "critRating": 0.0798,
       "hitRating": 0.1596,
       "dmgheal": 1.0,
@@ -23203,15 +23207,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.2214
+       0.2769
       ],
       "int": [
-       0.1931,
-       0.1888
+       0.1674,
+       0.1673
       ],
       "sta": [
-       0.2331,
-       0.2595
+       0.1816,
+       0.2129
       ]
      }
     },
@@ -23221,9 +23225,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.2375,
-      "spi": 0.118,
-      "mp5": 0.3776,
+      "int": 0.2017,
+      "spi": 0.1475,
+      "mp5": 0.4719,
       "sp": 1.0,
       "spArcane": 0.12,
       "spFire": 0.88,
@@ -23234,9 +23238,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.3259,
+      "sta": 0.2534,
       "haste": 0.3234,
-      "armor": 0.0059,
+      "armor": 0.0074,
       "critRating": 0.1166,
       "hitRating": 0.2332,
       "dmgheal": 1.0,
@@ -23249,15 +23253,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.236
+       0.2949
       ],
       "int": [
-       0.2343,
-       0.2412
+       0.1985,
+       0.2052
       ],
       "sta": [
-       0.3081,
-       0.346
+       0.2373,
+       0.2718
       ]
      }
     },
@@ -23267,9 +23271,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.3152,
-      "spi": 0.1216,
-      "mp5": 0.3893,
+      "int": 0.2639,
+      "spi": 0.152,
+      "mp5": 0.4865,
       "sp": 1.0,
       "spArcane": 0.12,
       "spFire": 0.88,
@@ -23280,9 +23284,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.4534,
+      "sta": 0.3524,
       "haste": 0.3234,
-      "armor": 0.0061,
+      "armor": 0.0076,
       "critRating": 0.1697,
       "hitRating": 0.3394,
       "dmgheal": 1.0,
@@ -23295,15 +23299,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.2433
+       0.304
       ],
       "int": [
-       0.3101,
-       0.3186
+       0.2592,
+       0.2692
       ],
       "sta": [
-       0.4332,
-       0.4717
+       0.3342,
+       0.3726
       ]
      }
     },
@@ -23313,9 +23317,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.4065,
-      "spi": 0.1312,
-      "mp5": 0.4199,
+      "int": 0.3474,
+      "spi": 0.1496,
+      "mp5": 0.4786,
       "sp": 1.0,
       "spArcane": 0.12,
       "spFire": 0.88,
@@ -23326,9 +23330,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.4958,
+      "sta": 0.3973,
       "haste": 0.3234,
-      "armor": 0.0066,
+      "armor": 0.0075,
       "critRating": 0.2377,
       "hitRating": 0.4755,
       "dmgheal": 1.0,
@@ -23341,15 +23345,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.2624
+       0.2992
       ],
       "int": [
-       0.4068,
-       0.4028
+       0.3476,
+       0.346
       ],
       "sta": [
-       0.4851,
-       0.5019
+       0.3873,
+       0.4064
       ]
      }
     }
@@ -23409,9 +23413,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.7587,
-      "spi": 0.3955,
-      "mp5": 1.2655,
+      "int": 0.6551,
+      "spi": 0.4975,
+      "mp5": 1.5919,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -23422,9 +23426,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0871,
-      "sta": 1.8411,
+      "sta": 1.5298,
       "haste": 1.0003,
-      "armor": 0.0198,
+      "armor": 0.0249,
       "critRating": 0.0631,
       "hitRating": 0.1661,
       "dmgheal": 1.0,
@@ -23437,15 +23441,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.7909
+       0.9949
       ],
       "int": [
-       1.0325,
-       0.756
+       0.9101,
+       0.6524
       ],
       "sta": [
-       1.7103,
-       1.8411
+       1.3761,
+       1.5298
       ]
      }
     },
@@ -23455,9 +23459,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.2503,
-      "spi": 0.1538,
-      "mp5": 0.4922,
+      "int": 0.2222,
+      "spi": 0.1925,
+      "mp5": 0.6158,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -23468,9 +23472,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1473,
-      "sta": 0.3611,
+      "sta": 0.2986,
       "haste": 1.0003,
-      "armor": 0.0077,
+      "armor": 0.0096,
       "critRating": 0.0531,
       "hitRating": 0.0581,
       "dmgheal": 1.0,
@@ -23483,15 +23487,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.3076
+       0.3849
       ],
       "int": [
-       0.2784,
-       0.2264
+       0.2437,
+       0.1985
       ],
       "sta": [
-       0.351,
-       0.3611
+       0.2793,
+       0.2986
       ]
      }
     },
@@ -23501,9 +23505,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1549,
-      "spi": 0.1078,
-      "mp5": 0.3448,
+      "int": 0.1372,
+      "spi": 0.1348,
+      "mp5": 0.4312,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -23514,9 +23518,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1474,
-      "sta": 0.2214,
+      "sta": 0.1813,
       "haste": 1.0003,
-      "armor": 0.0054,
+      "armor": 0.0067,
       "critRating": 0.0592,
       "hitRating": 0.0,
       "dmgheal": 1.0,
@@ -23529,15 +23533,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.2155
+       0.2695
       ],
       "int": [
-       0.16,
-       0.1451
+       0.1387,
+       0.1283
       ],
       "sta": [
-       0.213,
-       0.2214
+       0.1677,
+       0.1828
       ]
      }
     },
@@ -23547,9 +23551,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.21,
-      "spi": 0.1228,
-      "mp5": 0.3928,
+      "int": 0.1792,
+      "spi": 0.1534,
+      "mp5": 0.4908,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -23560,9 +23564,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1474,
-      "sta": 0.3136,
+      "sta": 0.2478,
       "haste": 1.0003,
-      "armor": 0.0061,
+      "armor": 0.0077,
       "critRating": 0.0927,
       "hitRating": 0.0,
       "dmgheal": 1.0,
@@ -23575,15 +23579,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.2455
+       0.3068
       ],
       "int": [
-       0.2083,
-       0.2023
+       0.1769,
+       0.1777
       ],
       "sta": [
-       0.2962,
-       0.3145
+       0.2308,
+       0.2595
       ]
      }
     },
@@ -23593,9 +23597,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.2841,
-      "spi": 0.1383,
-      "mp5": 0.4425,
+      "int": 0.2473,
+      "spi": 0.1728,
+      "mp5": 0.5531,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -23606,9 +23610,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1474,
-      "sta": 0.4382,
+      "sta": 0.359,
       "haste": 1.0003,
-      "armor": 0.0069,
+      "armor": 0.0086,
       "critRating": 0.1478,
       "hitRating": 0.0,
       "dmgheal": 1.0,
@@ -23621,15 +23625,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.2766
+       0.3457
       ],
       "int": [
-       0.2904,
-       0.2761
+       0.2468,
+       0.2405
       ],
       "sta": [
-       0.4349,
-       0.4382
+       0.3445,
+       0.3611
       ]
      }
     },
@@ -23639,9 +23643,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.3678,
-      "spi": 0.1575,
-      "mp5": 0.5041,
+      "int": 0.3201,
+      "spi": 0.1794,
+      "mp5": 0.5742,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0,
@@ -23652,9 +23656,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.1474,
-      "sta": 0.4948,
+      "sta": 0.4069,
       "haste": 1.0003,
-      "armor": 0.0079,
+      "armor": 0.009,
       "critRating": 0.2174,
       "hitRating": 0.0,
       "dmgheal": 1.0,
@@ -23667,11 +23671,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.3151
+       0.3589
       ],
       "int": [
-       0.3768,
-       0.3588
+       0.3267,
+       0.3112
+      ],
+      "sta": [
+       0.4034,
+       0.4069
       ]
      }
     }
@@ -23729,9 +23737,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.5209,
-      "spi": 0.2745,
-      "mp5": 0.8785,
+      "int": 0.452,
+      "spi": 0.3453,
+      "mp5": 1.105,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0897,
@@ -23742,9 +23750,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 1.574,
-      "sta": 1.2454,
+      "sta": 1.0355,
       "haste": 0.6253,
-      "armor": 0.0137,
+      "armor": 0.0173,
       "critRating": 0.0632,
       "hitRating": 0.0786,
       "dmgheal": 1.0,
@@ -23757,15 +23765,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.5491
+       0.6906
       ],
       "int": [
-       0.6959,
-       0.5209
+       0.6145,
+       0.452
       ],
       "sta": [
-       1.1138,
-       1.2454
+       0.8929,
+       1.0355
       ]
      }
     },
@@ -23775,9 +23783,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1063,
-      "spi": 0.109,
-      "mp5": 0.3489,
+      "int": 0.0977,
+      "spi": 0.1364,
+      "mp5": 0.4365,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0897,
@@ -23788,9 +23796,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.6249,
-      "sta": 0.0795,
+      "sta": 0.0662,
       "haste": 0.6253,
-      "armor": 0.0055,
+      "armor": 0.0068,
       "critRating": 0.0541,
       "hitRating": 0.0074,
       "dmgheal": 1.0,
@@ -23803,15 +23811,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.218
+       0.2728
       ],
       "int": [
-       0.1231,
-       0.106
+       0.114,
+       0.0975
       ],
       "sta": [
-       0.0733,
-       0.0796
+       0.0598,
+       0.0663
       ]
      }
     },
@@ -23821,9 +23829,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.0755,
-      "spi": 0.0718,
-      "mp5": 0.2299,
+      "int": 0.0688,
+      "spi": 0.0899,
+      "mp5": 0.2876,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0897,
@@ -23834,9 +23842,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.6254,
-      "sta": 0.059,
+      "sta": 0.0484,
       "haste": 0.6253,
-      "armor": 0.0036,
+      "armor": 0.0045,
       "critRating": 0.056,
       "hitRating": 0.0,
       "dmgheal": 1.0,
@@ -23849,15 +23857,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.1437
+       0.1797
       ],
       "int": [
-       0.0798,
-       0.0723
+       0.0728,
+       0.0658
       ],
       "sta": [
-       0.0542,
-       0.0624
+       0.0436,
+       0.0519
       ]
      }
     },
@@ -23867,9 +23875,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.0902,
-      "spi": 0.0734,
-      "mp5": 0.235,
+      "int": 0.0809,
+      "spi": 0.0917,
+      "mp5": 0.2936,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0897,
@@ -23880,9 +23888,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.6254,
-      "sta": 0.0749,
+      "sta": 0.0606,
       "haste": 0.6253,
-      "armor": 0.0037,
+      "armor": 0.0046,
       "critRating": 0.0787,
       "hitRating": 0.0,
       "dmgheal": 1.0,
@@ -23895,15 +23903,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.1468
+       0.1835
       ],
       "int": [
-       0.092,
-       0.0881
+       0.0825,
+       0.0791
       ],
       "sta": [
-       0.07,
-       0.0806
+       0.0558,
+       0.0663
       ]
      }
     },
@@ -23913,9 +23921,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.2017,
-      "spi": 0.0742,
-      "mp5": 0.2375,
+      "int": 0.1672,
+      "spi": 0.0927,
+      "mp5": 0.2967,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0897,
@@ -23926,9 +23934,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 1.1342,
-      "sta": 0.1331,
+      "sta": 0.1022,
       "haste": 0.6253,
-      "armor": 0.0037,
+      "armor": 0.0046,
       "critRating": 0.1127,
       "hitRating": 0.0,
       "dmgheal": 1.0,
@@ -23941,15 +23949,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.1484
+       0.1855
       ],
       "int": [
-       0.1995,
-       0.204
+       0.1652,
+       0.1693
       ],
       "sta": [
-       0.1277,
-       0.139
+       0.0975,
+       0.1076
       ]
      }
     },
@@ -23959,9 +23967,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.3184,
-      "spi": 0.0822,
-      "mp5": 0.2629,
+      "int": 0.2682,
+      "spi": 0.094,
+      "mp5": 0.3007,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.0897,
@@ -23972,9 +23980,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.1605,
+      "sta": 0.1262,
       "haste": 0.6253,
-      "armor": 0.0041,
+      "armor": 0.0047,
       "critRating": 0.1609,
       "hitRating": 0.0,
       "dmgheal": 1.0,
@@ -23987,15 +23995,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.1643
+       0.1879
       ],
       "int": [
-       0.3135,
-       0.3235
+       0.2642,
+       0.2724
       ],
       "sta": [
-       0.1555,
-       0.1658
+       0.122,
+       0.1307
       ]
      }
     }
@@ -24055,9 +24063,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.4973,
-      "spi": 0.2745,
-      "mp5": 0.8785,
+      "int": 0.4284,
+      "spi": 0.3453,
+      "mp5": 1.105,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.7477,
@@ -24068,9 +24076,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 1.574,
-      "sta": 1.2454,
+      "sta": 1.0355,
       "haste": 0.6535,
-      "armor": 0.0137,
+      "armor": 0.0173,
       "critRating": 0.05,
       "hitRating": 0.1074,
       "dmgheal": 1.0,
@@ -24083,15 +24091,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.5491
+       0.6906
       ],
       "int": [
-       0.6723,
-       0.4973
+       0.5909,
+       0.4284
       ],
       "sta": [
-       1.1138,
-       1.2454
+       0.8929,
+       1.0355
       ]
      }
     },
@@ -24101,9 +24109,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.0948,
-      "spi": 0.109,
-      "mp5": 0.3489,
+      "int": 0.0862,
+      "spi": 0.1364,
+      "mp5": 0.4365,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.7477,
@@ -24114,9 +24122,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.6249,
-      "sta": 0.0795,
+      "sta": 0.0662,
       "haste": 0.6535,
-      "armor": 0.0055,
+      "armor": 0.0068,
       "critRating": 0.0427,
       "hitRating": 0.0918,
       "dmgheal": 1.0,
@@ -24129,15 +24137,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.218
+       0.2728
       ],
       "int": [
-       0.1116,
-       0.0945
+       0.1025,
+       0.086
       ],
       "sta": [
-       0.0733,
-       0.0796
+       0.0598,
+       0.0663
       ]
      }
     },
@@ -24147,9 +24155,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.0686,
-      "spi": 0.0718,
-      "mp5": 0.2299,
+      "int": 0.0619,
+      "spi": 0.0899,
+      "mp5": 0.2876,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.7477,
@@ -24160,9 +24168,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.6254,
-      "sta": 0.059,
+      "sta": 0.0484,
       "haste": 0.6535,
-      "armor": 0.0036,
+      "armor": 0.0045,
       "critRating": 0.0443,
       "hitRating": 0.0951,
       "dmgheal": 1.0,
@@ -24175,15 +24183,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.1437
+       0.1797
       ],
       "int": [
-       0.0728,
-       0.0654
+       0.0658,
+       0.0588
       ],
       "sta": [
-       0.0542,
-       0.0624
+       0.0436,
+       0.0519
       ]
      }
     },
@@ -24193,9 +24201,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.0834,
-      "spi": 0.0734,
-      "mp5": 0.235,
+      "int": 0.074,
+      "spi": 0.0917,
+      "mp5": 0.2936,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.7477,
@@ -24206,9 +24214,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.6254,
-      "sta": 0.0749,
+      "sta": 0.0606,
       "haste": 0.6535,
-      "armor": 0.0037,
+      "armor": 0.0046,
       "critRating": 0.0622,
       "hitRating": 0.1337,
       "dmgheal": 1.0,
@@ -24221,15 +24229,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.1468
+       0.1835
       ],
       "int": [
-       0.0852,
-       0.0813
+       0.0756,
+       0.0722
       ],
       "sta": [
-       0.07,
-       0.0806
+       0.0558,
+       0.0663
       ]
      }
     },
@@ -24239,9 +24247,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1942,
-      "spi": 0.0742,
-      "mp5": 0.2375,
+      "int": 0.1597,
+      "spi": 0.0927,
+      "mp5": 0.2967,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.7477,
@@ -24252,9 +24260,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 1.1342,
-      "sta": 0.1331,
+      "sta": 0.1022,
       "haste": 0.6535,
-      "armor": 0.0037,
+      "armor": 0.0046,
       "critRating": 0.0891,
       "hitRating": 0.1914,
       "dmgheal": 1.0,
@@ -24267,15 +24275,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.1484
+       0.1855
       ],
       "int": [
-       0.192,
-       0.1965
+       0.1578,
+       0.1618
       ],
       "sta": [
-       0.1277,
-       0.139
+       0.0975,
+       0.1076
       ]
      }
     },
@@ -24285,9 +24293,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.3097,
-      "spi": 0.0822,
-      "mp5": 0.2629,
+      "int": 0.2595,
+      "spi": 0.094,
+      "mp5": 0.3007,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.7477,
@@ -24298,9 +24306,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.1605,
+      "sta": 0.1262,
       "haste": 0.6535,
-      "armor": 0.0041,
+      "armor": 0.0047,
       "critRating": 0.1271,
       "hitRating": 0.2731,
       "dmgheal": 1.0,
@@ -24313,15 +24321,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.1643
+       0.1879
       ],
       "int": [
-       0.3049,
-       0.3149
+       0.2556,
+       0.2638
       ],
       "sta": [
-       0.1555,
-       0.1658
+       0.122,
+       0.1307
       ]
      }
     }
@@ -24381,9 +24389,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.5122,
-      "spi": 0.2745,
-      "mp5": 0.8785,
+      "int": 0.4433,
+      "spi": 0.3453,
+      "mp5": 1.105,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.6525,
@@ -24394,9 +24402,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 1.574,
-      "sta": 1.2454,
+      "sta": 1.0355,
       "haste": 0.552,
-      "armor": 0.0137,
+      "armor": 0.0173,
       "critRating": 0.0584,
       "hitRating": 0.091,
       "dmgheal": 1.0,
@@ -24409,15 +24417,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.5491
+       0.6906
       ],
       "int": [
-       0.6872,
-       0.5122
+       0.6058,
+       0.4433
       ],
       "sta": [
-       1.1138,
-       1.2454
+       0.8929,
+       1.0355
       ]
      }
     },
@@ -24427,9 +24435,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1021,
-      "spi": 0.109,
-      "mp5": 0.3489,
+      "int": 0.0935,
+      "spi": 0.1364,
+      "mp5": 0.4365,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.6525,
@@ -24440,9 +24448,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.6249,
-      "sta": 0.0795,
+      "sta": 0.0662,
       "haste": 0.552,
-      "armor": 0.0055,
+      "armor": 0.0068,
       "critRating": 0.0499,
       "hitRating": 0.0778,
       "dmgheal": 1.0,
@@ -24455,15 +24463,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.218
+       0.2728
       ],
       "int": [
-       0.1189,
-       0.1018
+       0.1098,
+       0.0932
       ],
       "sta": [
-       0.0733,
-       0.0796
+       0.0598,
+       0.0663
       ]
      }
     },
@@ -24473,9 +24481,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.073,
-      "spi": 0.0718,
-      "mp5": 0.2299,
+      "int": 0.0663,
+      "spi": 0.0899,
+      "mp5": 0.2876,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.6525,
@@ -24486,9 +24494,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.6254,
-      "sta": 0.059,
+      "sta": 0.0484,
       "haste": 0.552,
-      "armor": 0.0036,
+      "armor": 0.0045,
       "critRating": 0.0517,
       "hitRating": 0.0806,
       "dmgheal": 1.0,
@@ -24501,15 +24509,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.1437
+       0.1797
       ],
       "int": [
-       0.0772,
-       0.0698
+       0.0702,
+       0.0632
       ],
       "sta": [
-       0.0542,
-       0.0624
+       0.0436,
+       0.0519
       ]
      }
     },
@@ -24519,9 +24527,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.0877,
-      "spi": 0.0734,
-      "mp5": 0.235,
+      "int": 0.0784,
+      "spi": 0.0917,
+      "mp5": 0.2936,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.6525,
@@ -24532,9 +24540,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 2.6254,
-      "sta": 0.0749,
+      "sta": 0.0606,
       "haste": 0.552,
-      "armor": 0.0037,
+      "armor": 0.0046,
       "critRating": 0.0727,
       "hitRating": 0.1133,
       "dmgheal": 1.0,
@@ -24547,15 +24555,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.1468
+       0.1835
       ],
       "int": [
-       0.0895,
-       0.0856
+       0.08,
+       0.0765
       ],
       "sta": [
-       0.07,
-       0.0806
+       0.0558,
+       0.0663
       ]
      }
     },
@@ -24565,9 +24573,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1989,
-      "spi": 0.0742,
-      "mp5": 0.2375,
+      "int": 0.1645,
+      "spi": 0.0927,
+      "mp5": 0.2967,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.6525,
@@ -24578,9 +24586,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 1.1342,
-      "sta": 0.1331,
+      "sta": 0.1022,
       "haste": 0.552,
-      "armor": 0.0037,
+      "armor": 0.0046,
       "critRating": 0.1041,
       "hitRating": 0.1621,
       "dmgheal": 1.0,
@@ -24593,15 +24601,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.1484
+       0.1855
       ],
       "int": [
-       0.1967,
-       0.2013
+       0.1625,
+       0.1666
       ],
       "sta": [
-       0.1277,
-       0.139
+       0.0975,
+       0.1076
       ]
      }
     },
@@ -24611,9 +24619,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.3152,
-      "spi": 0.0822,
-      "mp5": 0.2629,
+      "int": 0.265,
+      "spi": 0.094,
+      "mp5": 0.3007,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.6525,
@@ -24624,9 +24632,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.14,
-      "sta": 0.1605,
+      "sta": 0.1262,
       "haste": 0.552,
-      "armor": 0.0041,
+      "armor": 0.0047,
       "critRating": 0.1485,
       "hitRating": 0.2314,
       "dmgheal": 1.0,
@@ -24639,15 +24647,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.1643
+       0.1879
       ],
       "int": [
-       0.3104,
-       0.3204
+       0.2611,
+       0.2692
       ],
       "sta": [
-       0.1555,
-       0.1658
+       0.122,
+       0.1307
       ]
      }
     }
@@ -24707,9 +24715,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 1.0747,
-      "spi": 0.3794,
-      "mp5": 1.214,
+      "int": 0.9125,
+      "spi": 0.4772,
+      "mp5": 1.5269,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.1205,
@@ -24720,9 +24728,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 1.9581,
+      "sta": 1.6273,
       "haste": 1.0764,
-      "armor": 0.019,
+      "armor": 0.0239,
       "critRating": 0.0736,
       "hitRating": 0.1473,
       "dmgheal": 1.0,
@@ -24734,15 +24742,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.7588
+       0.9543
       ],
       "int": [
-       1.5447,
-       1.0738
+       1.3578,
+       0.9116
       ],
       "sta": [
-       1.9112,
-       1.9581
+       1.5538,
+       1.6273
       ]
      }
     },
@@ -24752,9 +24760,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.2874,
-      "spi": 0.1405,
-      "mp5": 0.4495,
+      "int": 0.2525,
+      "spi": 0.1758,
+      "mp5": 0.5624,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.1205,
@@ -24765,9 +24773,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.2605,
+      "sta": 0.2154,
       "haste": 1.0764,
-      "armor": 0.007,
+      "armor": 0.0088,
       "critRating": 0.0586,
       "hitRating": 0.1172,
       "dmgheal": 1.0,
@@ -24779,11 +24787,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.2809
+       0.3515
       ],
       "int": [
-       0.3414,
-       0.2571
+       0.2997,
+       0.2225
+      ],
+      "sta": [
+       0.2099,
+       0.2154
       ]
      }
     },
@@ -24793,9 +24805,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.2125,
-      "spi": 0.1183,
-      "mp5": 0.3787,
+      "int": 0.1895,
+      "spi": 0.148,
+      "mp5": 0.4736,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.1205,
@@ -24806,9 +24818,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.156,
+      "sta": 0.1288,
       "haste": 1.0764,
-      "armor": 0.0059,
+      "armor": 0.0074,
       "critRating": 0.0786,
       "hitRating": 0.1574,
       "dmgheal": 1.0,
@@ -24820,15 +24832,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.2367
+       0.296
       ],
       "int": [
-       0.231,
-       0.1939
+       0.2011,
+       0.171
       ],
       "sta": [
-       0.1559,
-       0.156
+       0.1234,
+       0.1288
       ]
      }
     },
@@ -24838,9 +24850,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.2572,
-      "spi": 0.1508,
-      "mp5": 0.4826,
+      "int": 0.2295,
+      "spi": 0.1885,
+      "mp5": 0.6031,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.1205,
@@ -24851,9 +24863,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.195,
+      "sta": 0.1607,
       "haste": 1.0764,
-      "armor": 0.0075,
+      "armor": 0.0094,
       "critRating": 0.1361,
       "hitRating": 0.2724,
       "dmgheal": 1.0,
@@ -24865,15 +24877,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.3016
+       0.3769
       ],
       "int": [
-       0.2707,
-       0.243
+       0.2351,
+       0.2156
       ],
       "sta": [
-       0.1943,
-       0.195
+       0.1534,
+       0.1609
       ]
      }
     },
@@ -24883,9 +24895,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.2948,
-      "spi": 0.1573,
-      "mp5": 0.5034,
+      "int": 0.2625,
+      "spi": 0.1966,
+      "mp5": 0.6292,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.1205,
@@ -24896,9 +24908,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.232,
+      "sta": 0.1912,
       "haste": 1.0764,
-      "armor": 0.0079,
+      "armor": 0.0098,
       "critRating": 0.2,
       "hitRating": 0.4002,
       "dmgheal": 1.0,
@@ -24910,15 +24922,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.3147
+       0.3932
       ],
       "int": [
-       0.3062,
-       0.2829
+       0.2678,
+       0.2509
       ],
       "sta": [
-       0.2315,
-       0.232
+       0.1854,
+       0.1913
       ]
      }
     },
@@ -24928,9 +24940,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.3626,
-      "spi": 0.1676,
-      "mp5": 0.5363,
+      "int": 0.3215,
+      "spi": 0.1912,
+      "mp5": 0.6117,
       "sp": 1.0,
       "spArcane": 0.0,
       "spFire": 0.1205,
@@ -24941,9 +24953,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.2544,
+      "sta": 0.2094,
       "haste": 1.0764,
-      "armor": 0.0084,
+      "armor": 0.0096,
       "critRating": 0.2763,
       "hitRating": 0.5529,
       "dmgheal": 1.0,
@@ -24955,11 +24967,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.3352
+       0.3823
       ],
       "int": [
-       0.3742,
-       0.3511
+       0.3303,
+       0.3102
+      ],
+      "sta": [
+       0.2073,
+       0.2094
       ]
      }
     }
@@ -25026,7 +25042,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 2.4156,
+      "sta": 2.0037,
       "haste": 2.8677,
       "armor": 0.0736,
       "critRating": 0.1488,
@@ -25041,7 +25057,7 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.1519,
+       0.151,
        0.0
       ]
      }
@@ -25052,7 +25068,7 @@
      "weights": {
       "str": 2.2,
       "agi": 1.4718,
-      "int": 0.0042,
+      "int": 0.0041,
       "spi": 0.7359,
       "mp5": 1.8397,
       "sp": 1.3973,
@@ -25065,7 +25081,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 1.0555,
+      "sta": 0.8707,
       "haste": 2.8677,
       "armor": 0.0736,
       "critRating": 0.3258,
@@ -25080,7 +25096,7 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.1021,
+       0.1011,
        0.0
       ]
      }
@@ -25091,7 +25107,7 @@
      "weights": {
       "str": 2.2,
       "agi": 1.4718,
-      "int": 0.0299,
+      "int": 0.0295,
       "spi": 0.7359,
       "mp5": 1.8397,
       "sp": 1.3973,
@@ -25104,7 +25120,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.7158,
+      "sta": 0.5897,
       "haste": 2.8677,
       "armor": 0.0736,
       "critRating": 0.5228,
@@ -25119,7 +25135,7 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0814,
+       0.0805,
        0.0
       ]
      }
@@ -25130,7 +25146,7 @@
      "weights": {
       "str": 2.2,
       "agi": 1.4718,
-      "int": 0.049,
+      "int": 0.0485,
       "spi": 0.7359,
       "mp5": 1.8397,
       "sp": 1.3973,
@@ -25143,7 +25159,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.7003,
+      "sta": 0.5767,
       "haste": 2.8677,
       "armor": 0.0736,
       "critRating": 0.7442,
@@ -25158,8 +25174,8 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0812,
-       0.0183
+       0.0803,
+       0.0181
       ]
      }
     },
@@ -25169,7 +25185,7 @@
      "weights": {
       "str": 2.2,
       "agi": 1.4718,
-      "int": 0.0644,
+      "int": 0.0636,
       "spi": 0.7359,
       "mp5": 1.8397,
       "sp": 1.3973,
@@ -25182,7 +25198,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.7394,
+      "sta": 0.6088,
       "haste": 2.8677,
       "armor": 0.0736,
       "critRating": 0.9887,
@@ -25197,8 +25213,8 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0888,
-       0.04
+       0.0877,
+       0.0395
       ]
      }
     },
@@ -25208,7 +25224,7 @@
      "weights": {
       "str": 2.2,
       "agi": 1.4718,
-      "int": 0.0757,
+      "int": 0.0747,
       "spi": 0.7359,
       "mp5": 1.8397,
       "sp": 1.3973,
@@ -25221,7 +25237,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.6345,
+      "sta": 0.5215,
       "haste": 2.8677,
       "armor": 0.0736,
       "critRating": 1.2083,
@@ -25236,8 +25252,8 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0966,
-       0.0549
+       0.0952,
+       0.0541
       ]
      }
     }
@@ -25420,7 +25436,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 2.071,
+      "sta": 1.7186,
       "haste": 4.4014,
       "armor": 0.1137,
       "critRating": 0.1499,
@@ -25435,7 +25451,7 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0269,
+       0.0268,
        0.0
       ]
      }
@@ -25459,7 +25475,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.8915,
+      "sta": 0.7359,
       "haste": 4.4014,
       "armor": 0.1137,
       "critRating": 0.3504,
@@ -25474,7 +25490,7 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0817,
+       0.0809,
        0.0
       ]
      }
@@ -25485,7 +25501,7 @@
      "weights": {
       "str": 2.4,
       "agi": 1.9223,
-      "int": 0.0068,
+      "int": 0.0067,
       "spi": 1.9608,
       "mp5": 2.8413,
       "sp": 1.9548,
@@ -25498,7 +25514,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.6587,
+      "sta": 0.543,
       "haste": 4.4014,
       "armor": 0.1137,
       "critRating": 0.5659,
@@ -25513,7 +25529,7 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0673,
+       0.0666,
        0.0
       ]
      }
@@ -25524,7 +25540,7 @@
      "weights": {
       "str": 2.4,
       "agi": 1.9223,
-      "int": 0.026,
+      "int": 0.0257,
       "spi": 1.9608,
       "mp5": 2.8413,
       "sp": 1.9548,
@@ -25537,7 +25553,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.6902,
+      "sta": 0.5686,
       "haste": 4.4014,
       "armor": 0.1137,
       "critRating": 0.8053,
@@ -25552,7 +25568,7 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0691,
+       0.0683,
        0.0
       ]
      }
@@ -25563,7 +25579,7 @@
      "weights": {
       "str": 2.4,
       "agi": 1.9223,
-      "int": 0.0432,
+      "int": 0.0427,
       "spi": 1.9608,
       "mp5": 2.8413,
       "sp": 1.9548,
@@ -25576,7 +25592,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.6809,
+      "sta": 0.561,
       "haste": 4.4014,
       "armor": 0.1137,
       "critRating": 1.0683,
@@ -25591,7 +25607,7 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0805,
+       0.0796,
        0.0064
       ]
      }
@@ -25602,7 +25618,7 @@
      "weights": {
       "str": 2.4,
       "agi": 1.9223,
-      "int": 0.0527,
+      "int": 0.052,
       "spi": 1.9608,
       "mp5": 2.8413,
       "sp": 1.9548,
@@ -25615,7 +25631,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.5647,
+      "sta": 0.4645,
       "haste": 4.4014,
       "armor": 0.1137,
       "critRating": 1.3065,
@@ -25630,8 +25646,8 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0833,
-       0.0221
+       0.0822,
+       0.0218
       ]
      }
     }
@@ -25834,7 +25850,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 2.071,
+      "sta": 1.7186,
       "haste": 4.4014,
       "armor": 0.1137,
       "critRating": 0.1499,
@@ -25849,7 +25865,7 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0269,
+       0.0268,
        0.0
       ]
      }
@@ -25873,7 +25889,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.8915,
+      "sta": 0.7359,
       "haste": 4.4014,
       "armor": 0.1137,
       "critRating": 0.3504,
@@ -25888,7 +25904,7 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0817,
+       0.0809,
        0.0
       ]
      }
@@ -25899,7 +25915,7 @@
      "weights": {
       "str": 2.4,
       "agi": 1.9223,
-      "int": 0.0068,
+      "int": 0.0067,
       "spi": 1.9608,
       "mp5": 2.8413,
       "sp": 1.9548,
@@ -25912,7 +25928,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.6587,
+      "sta": 0.543,
       "haste": 4.4014,
       "armor": 0.1137,
       "critRating": 0.5659,
@@ -25927,7 +25943,7 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0673,
+       0.0666,
        0.0
       ]
      }
@@ -25938,7 +25954,7 @@
      "weights": {
       "str": 2.4,
       "agi": 1.9223,
-      "int": 0.026,
+      "int": 0.0257,
       "spi": 1.9608,
       "mp5": 2.8413,
       "sp": 1.9548,
@@ -25951,7 +25967,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.6902,
+      "sta": 0.5686,
       "haste": 4.4014,
       "armor": 0.1137,
       "critRating": 0.8053,
@@ -25966,7 +25982,7 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0691,
+       0.0683,
        0.0
       ]
      }
@@ -25977,7 +25993,7 @@
      "weights": {
       "str": 2.4,
       "agi": 1.9223,
-      "int": 0.0432,
+      "int": 0.0427,
       "spi": 1.9608,
       "mp5": 2.8413,
       "sp": 1.9548,
@@ -25990,7 +26006,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.6809,
+      "sta": 0.561,
       "haste": 4.4014,
       "armor": 0.1137,
       "critRating": 1.0683,
@@ -26005,7 +26021,7 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0805,
+       0.0796,
        0.0064
       ]
      }
@@ -26016,7 +26032,7 @@
      "weights": {
       "str": 2.4,
       "agi": 1.9223,
-      "int": 0.0527,
+      "int": 0.052,
       "spi": 1.9608,
       "mp5": 2.8413,
       "sp": 1.9548,
@@ -26029,7 +26045,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.5647,
+      "sta": 0.4645,
       "haste": 4.4014,
       "armor": 0.1137,
       "critRating": 1.3065,
@@ -26044,8 +26060,8 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0833,
-       0.0221
+       0.0822,
+       0.0218
       ]
      }
     }
@@ -26132,9 +26148,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.9206,
-      "spi": 0.3487,
-      "mp5": 1.1157,
+      "int": 0.7904,
+      "spi": 0.4386,
+      "mp5": 1.4036,
       "sp": 1.0,
       "spArcane": 0.6184,
       "spFire": 0.0,
@@ -26145,9 +26161,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 1.637,
+      "sta": 1.3601,
       "haste": 1.0192,
-      "armor": 0.0174,
+      "armor": 0.0219,
       "critRating": 0.0869,
       "hitRating": 0.139,
       "dmgheal": 1.0,
@@ -26159,15 +26175,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.6973
+       0.8772
       ],
       "int": [
-       1.2871,
-       0.9206
+       1.144,
+       0.7904
       ],
       "sta": [
-       1.6286,
-       1.637
+       1.3363,
+       1.3601
       ]
      }
     },
@@ -26177,9 +26193,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.3196,
-      "spi": 0.1191,
-      "mp5": 0.3812,
+      "int": 0.279,
+      "spi": 0.1491,
+      "mp5": 0.477,
       "sp": 1.0,
       "spArcane": 0.6184,
       "spFire": 0.0,
@@ -26190,9 +26206,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.3241,
+      "sta": 0.2656,
       "haste": 1.0192,
-      "armor": 0.006,
+      "armor": 0.0075,
       "critRating": 0.0631,
       "hitRating": 0.101,
       "dmgheal": 1.0,
@@ -26204,15 +26220,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.2383
+       0.2981
       ],
       "int": [
-       0.3511,
-       0.2953
+       0.3063,
+       0.2574
       ],
       "sta": [
-       0.3113,
-       0.3242
+       0.2496,
+       0.268
       ]
      }
     },
@@ -26222,9 +26238,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.1823,
-      "spi": 0.0656,
-      "mp5": 0.21,
+      "int": 0.1553,
+      "spi": 0.0821,
+      "mp5": 0.2626,
       "sp": 1.0,
       "spArcane": 0.6184,
       "spFire": 0.0,
@@ -26235,9 +26251,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.1228,
+      "sta": 0.0961,
       "haste": 1.0192,
-      "armor": 0.0033,
+      "armor": 0.0041,
       "critRating": 0.0557,
       "hitRating": 0.0891,
       "dmgheal": 1.0,
@@ -26249,15 +26265,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.1312
+       0.1641
       ],
       "int": [
-       0.1815,
-       0.1802
+       0.1543,
+       0.1556
       ],
       "sta": [
-       0.1147,
-       0.1294
+       0.0887,
+       0.1041
       ]
      }
     },
@@ -26267,9 +26283,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.181,
-      "spi": 0.0592,
-      "mp5": 0.1894,
+      "int": 0.1507,
+      "spi": 0.074,
+      "mp5": 0.2367,
       "sp": 1.0,
       "spArcane": 0.6184,
       "spFire": 0.0,
@@ -26280,9 +26296,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.0986,
+      "sta": 0.0754,
       "haste": 1.0192,
-      "armor": 0.003,
+      "armor": 0.0037,
       "critRating": 0.0695,
       "hitRating": 0.1111,
       "dmgheal": 1.0,
@@ -26294,15 +26310,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.1184
+       0.1479
       ],
       "int": [
-       0.1785,
-       0.1838
+       0.1485,
+       0.1533
       ],
       "sta": [
-       0.0939,
-       0.1038
+       0.0713,
+       0.08
       ]
      }
     },
@@ -26312,9 +26328,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.2277,
-      "spi": 0.0538,
-      "mp5": 0.172,
+      "int": 0.1865,
+      "spi": 0.0672,
+      "mp5": 0.215,
       "sp": 1.0,
       "spArcane": 0.6184,
       "spFire": 0.0,
@@ -26325,9 +26341,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.1139,
+      "sta": 0.0869,
       "haste": 1.0192,
-      "armor": 0.0027,
+      "armor": 0.0034,
       "critRating": 0.0893,
       "hitRating": 0.1428,
       "dmgheal": 1.0,
@@ -26339,15 +26355,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.1075
+       0.1344
       ],
       "int": [
-       0.2243,
-       0.2315
+       0.1835,
+       0.1899
       ],
       "sta": [
-       0.1096,
-       0.1186
+       0.0832,
+       0.091
       ]
      }
     },
@@ -26357,9 +26373,9 @@
      "weights": {
       "str": 0.0,
       "agi": 0.0,
-      "int": 0.2605,
-      "spi": 0.0558,
-      "mp5": 0.1786,
+      "int": 0.2202,
+      "spi": 0.0635,
+      "mp5": 0.2033,
       "sp": 1.0,
       "spArcane": 0.6184,
       "spFire": 0.0,
@@ -26370,9 +26386,9 @@
       "ap": 0.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.1162,
+      "sta": 0.0922,
       "haste": 1.0192,
-      "armor": 0.0028,
+      "armor": 0.0032,
       "critRating": 0.1208,
       "hitRating": 0.1932,
       "dmgheal": 1.0,
@@ -26384,15 +26400,15 @@
      "outside_5sr_range": {
       "spi": [
        0.0,
-       0.1116
+       0.1271
       ],
       "int": [
-       0.2567,
-       0.2646
+       0.2171,
+       0.2235
       ],
       "sta": [
-       0.1125,
-       0.1203
+       0.089,
+       0.0956
       ]
      }
     }
@@ -26465,7 +26481,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 3.8554,
+      "sta": 3.1975,
       "haste": 0.7249,
       "armor": 0.0784,
       "critRating": 0.1143,
@@ -26499,7 +26515,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 1.4494,
+      "sta": 1.1955,
       "haste": 0.7249,
       "armor": 0.0843,
       "critRating": 0.2149,
@@ -26533,7 +26549,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.8201,
+      "sta": 0.6757,
       "haste": 0.7249,
       "armor": 0.0882,
       "critRating": 0.32,
@@ -26567,7 +26583,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.7821,
+      "sta": 0.6439,
       "haste": 0.7249,
       "armor": 0.0888,
       "critRating": 0.4406,
@@ -26601,7 +26617,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.8765,
+      "sta": 0.7209,
       "haste": 0.7249,
       "armor": 0.0905,
       "critRating": 0.5772,
@@ -26635,7 +26651,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.7604,
+      "sta": 0.6242,
       "haste": 0.7249,
       "armor": 0.091,
       "critRating": 0.699,
@@ -26819,7 +26835,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 2.0679,
+      "sta": 1.7159,
       "haste": 1.5932,
       "armor": 0.0261,
       "critRating": 0.1353,
@@ -26852,7 +26868,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.8544,
+      "sta": 0.705,
       "haste": 1.5932,
       "armor": 0.0397,
       "critRating": 0.3143,
@@ -26885,7 +26901,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.6352,
+      "sta": 0.5235,
       "haste": 1.5932,
       "armor": 0.0452,
       "critRating": 0.5064,
@@ -26918,7 +26934,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.6575,
+      "sta": 0.5414,
       "haste": 1.5932,
       "armor": 0.0484,
       "critRating": 0.7192,
@@ -26951,7 +26967,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.6227,
+      "sta": 0.5129,
       "haste": 1.5932,
       "armor": 0.0505,
       "critRating": 0.9539,
@@ -26984,7 +27000,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.4884,
+      "sta": 0.4016,
       "haste": 1.5932,
       "armor": 0.0512,
       "critRating": 1.1677,
@@ -27062,7 +27078,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 1.8407,
+      "sta": 1.5274,
       "haste": 1.4208,
       "armor": 0.0321,
       "critRating": 0.1569,
@@ -27095,7 +27111,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.7373,
+      "sta": 0.6084,
       "haste": 1.4208,
       "armor": 0.0465,
       "critRating": 0.3522,
@@ -27128,7 +27144,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.5469,
+      "sta": 0.4507,
       "haste": 1.4208,
       "armor": 0.0526,
       "critRating": 0.5656,
@@ -27161,7 +27177,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.5595,
+      "sta": 0.4608,
       "haste": 1.4208,
       "armor": 0.0556,
       "critRating": 0.7933,
@@ -27194,7 +27210,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.5383,
+      "sta": 0.4434,
       "haste": 1.4208,
       "armor": 0.0587,
       "critRating": 1.0695,
@@ -27227,7 +27243,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.4158,
+      "sta": 0.3419,
       "haste": 1.4208,
       "armor": 0.0588,
       "critRating": 1.2904,
@@ -27307,7 +27323,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 2.0679,
+      "sta": 1.7159,
       "haste": 1.5932,
       "armor": 0.0261,
       "critRating": 0.1353,
@@ -27340,7 +27356,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.8544,
+      "sta": 0.705,
       "haste": 1.5932,
       "armor": 0.0397,
       "critRating": 0.3143,
@@ -27373,7 +27389,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.6352,
+      "sta": 0.5235,
       "haste": 1.5932,
       "armor": 0.0452,
       "critRating": 0.5064,
@@ -27406,7 +27422,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.6575,
+      "sta": 0.5414,
       "haste": 1.5932,
       "armor": 0.0484,
       "critRating": 0.7192,
@@ -27439,7 +27455,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.6227,
+      "sta": 0.5129,
       "haste": 1.5932,
       "armor": 0.0505,
       "critRating": 0.9539,
@@ -27472,7 +27488,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.4884,
+      "sta": 0.4016,
       "haste": 1.5932,
       "armor": 0.0512,
       "critRating": 1.1677,
@@ -27563,7 +27579,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 2.4897,
+      "sta": 2.0647,
       "haste": 1.3327,
       "armor": 0.055,
       "critRating": 0.1057,
@@ -27596,7 +27612,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 1.0994,
+      "sta": 0.9069,
       "haste": 1.3327,
       "armor": 0.055,
       "critRating": 0.2211,
@@ -27629,7 +27645,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.6935,
+      "sta": 0.5714,
       "haste": 1.3327,
       "armor": 0.055,
       "critRating": 0.3526,
@@ -27662,7 +27678,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.6693,
+      "sta": 0.551,
       "haste": 1.3327,
       "armor": 0.055,
       "critRating": 0.494,
@@ -27695,7 +27711,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.7737,
+      "sta": 0.6363,
       "haste": 1.3327,
       "armor": 0.055,
       "critRating": 0.6699,
@@ -27728,7 +27744,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.67,
+      "sta": 0.55,
       "haste": 1.3327,
       "armor": 0.055,
       "critRating": 0.807,
@@ -27801,7 +27817,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 2.4897,
+      "sta": 2.0647,
       "haste": 1.2417,
       "armor": 0.055,
       "critRating": 0.0821,
@@ -27834,7 +27850,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 1.0994,
+      "sta": 0.9069,
       "haste": 1.2417,
       "armor": 0.055,
       "critRating": 0.1717,
@@ -27867,7 +27883,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.6935,
+      "sta": 0.5714,
       "haste": 1.2417,
       "armor": 0.055,
       "critRating": 0.2738,
@@ -27900,7 +27916,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.6693,
+      "sta": 0.551,
       "haste": 1.2417,
       "armor": 0.055,
       "critRating": 0.3836,
@@ -27933,7 +27949,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.7737,
+      "sta": 0.6363,
       "haste": 1.2417,
       "armor": 0.055,
       "critRating": 0.5201,
@@ -27966,7 +27982,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.67,
+      "sta": 0.55,
       "haste": 1.2417,
       "armor": 0.055,
       "critRating": 0.6266,
@@ -28039,7 +28055,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 2.4897,
+      "sta": 2.0647,
       "haste": 1.2495,
       "armor": 0.055,
       "critRating": 0.0816,
@@ -28072,7 +28088,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 1.0994,
+      "sta": 0.9069,
       "haste": 1.2495,
       "armor": 0.055,
       "critRating": 0.1707,
@@ -28105,7 +28121,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.6935,
+      "sta": 0.5714,
       "haste": 1.2495,
       "armor": 0.055,
       "critRating": 0.2721,
@@ -28138,7 +28154,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.6693,
+      "sta": 0.551,
       "haste": 1.2495,
       "armor": 0.055,
       "critRating": 0.3812,
@@ -28171,7 +28187,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.7737,
+      "sta": 0.6363,
       "haste": 1.2495,
       "armor": 0.055,
       "critRating": 0.5169,
@@ -28204,7 +28220,7 @@
       "ap": 1.0,
       "rap": 0.0,
       "wand": 0.0,
-      "sta": 0.67,
+      "sta": 0.55,
       "haste": 1.2495,
       "armor": 0.055,
       "critRating": 0.6228,
@@ -28277,7 +28293,7 @@
       "ap": 2.0,
       "rap": 1.0,
       "wand": 0.0,
-      "sta": 1.9671,
+      "sta": 1.6348,
       "haste": 1.5368,
       "armor": 0.125,
       "critRating": 0.1374,
@@ -28293,12 +28309,12 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.049,
+       0.0488,
        0.0
       ],
       "sta": [
-       1.9639,
-       1.9671
+       1.6315,
+       1.6348
       ]
      }
     },
@@ -28321,7 +28337,7 @@
       "ap": 2.25,
       "rap": 1.0,
       "wand": 0.0,
-      "sta": 0.5299,
+      "sta": 0.4415,
       "haste": 1.5368,
       "armor": 0.125,
       "critRating": 0.2998,
@@ -28337,12 +28353,12 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0682,
+       0.0672,
        0.0
       ],
       "sta": [
-       0.5016,
-       0.5299
+       0.4119,
+       0.4415
       ]
      }
     },
@@ -28365,7 +28381,7 @@
       "ap": 2.25,
       "rap": 1.0,
       "wand": 0.0,
-      "sta": 0.3915,
+      "sta": 0.3254,
       "haste": 1.5368,
       "armor": 0.125,
       "critRating": 0.4694,
@@ -28381,12 +28397,12 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0584,
+       0.0573,
        0.0
       ],
       "sta": [
-       0.3649,
-       0.3936
+       0.2981,
+       0.3279
       ]
      }
     },
@@ -28396,7 +28412,7 @@
      "weights": {
       "str": 1.25,
       "agi": 2.6265,
-      "int": 0.0302,
+      "int": 0.0299,
       "spi": 1.25,
       "mp5": 3.125,
       "sp": 0.0,
@@ -28409,7 +28425,7 @@
       "ap": 2.25,
       "rap": 1.0,
       "wand": 0.0,
-      "sta": 0.4621,
+      "sta": 0.3809,
       "haste": 1.5368,
       "armor": 0.125,
       "critRating": 0.7715,
@@ -28425,12 +28441,12 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0679,
+       0.0663,
        0.0
       ],
       "sta": [
-       0.4352,
-       0.4792
+       0.3538,
+       0.3992
       ]
      }
     },
@@ -28440,7 +28456,7 @@
      "weights": {
       "str": 1.25,
       "agi": 2.5545,
-      "int": 0.0333,
+      "int": 0.0328,
       "spi": 1.25,
       "mp5": 3.125,
       "sp": 0.0,
@@ -28453,7 +28469,7 @@
       "ap": 2.25,
       "rap": 1.0,
       "wand": 0.0,
-      "sta": 0.398,
+      "sta": 0.3264,
       "haste": 1.5368,
       "armor": 0.125,
       "critRating": 0.819,
@@ -28469,12 +28485,12 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0548,
+       0.0534,
        0.0097
       ],
       "sta": [
-       0.3802,
-       0.4174
+       0.3086,
+       0.3462
       ]
      }
     },
@@ -28484,7 +28500,7 @@
      "weights": {
       "str": 1.25,
       "agi": 2.5469,
-      "int": 0.0415,
+      "int": 0.0411,
       "spi": 1.25,
       "mp5": 3.125,
       "sp": 0.0,
@@ -28497,7 +28513,7 @@
       "ap": 2.25,
       "rap": 1.0,
       "wand": 0.0,
-      "sta": 0.3602,
+      "sta": 0.297,
       "haste": 1.5368,
       "armor": 0.125,
       "critRating": 0.9947,
@@ -28513,12 +28529,12 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0602,
-       0.0214
+       0.0593,
+       0.0212
       ],
       "sta": [
-       0.3467,
-       0.3749
+       0.2844,
+       0.3108
       ]
      }
     }
@@ -28587,7 +28603,7 @@
       "ap": 2.0,
       "rap": 1.0,
       "wand": 0.0,
-      "sta": 1.9671,
+      "sta": 1.6348,
       "haste": 1.6787,
       "armor": 0.125,
       "critRating": 0.1226,
@@ -28603,12 +28619,12 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.049,
+       0.0488,
        0.0
       ],
       "sta": [
-       1.9639,
-       1.9671
+       1.6315,
+       1.6348
       ]
      }
     },
@@ -28631,7 +28647,7 @@
       "ap": 2.25,
       "rap": 1.0,
       "wand": 0.0,
-      "sta": 0.5299,
+      "sta": 0.4415,
       "haste": 1.6787,
       "armor": 0.125,
       "critRating": 0.2675,
@@ -28647,12 +28663,12 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0682,
+       0.0672,
        0.0
       ],
       "sta": [
-       0.5016,
-       0.5299
+       0.4119,
+       0.4415
       ]
      }
     },
@@ -28675,7 +28691,7 @@
       "ap": 2.25,
       "rap": 1.0,
       "wand": 0.0,
-      "sta": 0.3915,
+      "sta": 0.3254,
       "haste": 1.6787,
       "armor": 0.125,
       "critRating": 0.4188,
@@ -28691,12 +28707,12 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0584,
+       0.0573,
        0.0
       ],
       "sta": [
-       0.3649,
-       0.3936
+       0.2981,
+       0.3279
       ]
      }
     },
@@ -28706,7 +28722,7 @@
      "weights": {
       "str": 1.25,
       "agi": 2.5871,
-      "int": 0.0302,
+      "int": 0.0299,
       "spi": 1.25,
       "mp5": 3.125,
       "sp": 0.0,
@@ -28719,7 +28735,7 @@
       "ap": 2.25,
       "rap": 1.0,
       "wand": 0.0,
-      "sta": 0.4621,
+      "sta": 0.3809,
       "haste": 1.6787,
       "armor": 0.125,
       "critRating": 0.6884,
@@ -28735,12 +28751,12 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0679,
+       0.0663,
        0.0
       ],
       "sta": [
-       0.4352,
-       0.4792
+       0.3538,
+       0.3992
       ]
      }
     },
@@ -28750,7 +28766,7 @@
      "weights": {
       "str": 1.25,
       "agi": 2.5229,
-      "int": 0.0333,
+      "int": 0.0328,
       "spi": 1.25,
       "mp5": 3.125,
       "sp": 0.0,
@@ -28763,7 +28779,7 @@
       "ap": 2.25,
       "rap": 1.0,
       "wand": 0.0,
-      "sta": 0.398,
+      "sta": 0.3264,
       "haste": 1.6787,
       "armor": 0.125,
       "critRating": 0.7308,
@@ -28779,12 +28795,12 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0548,
+       0.0534,
        0.0097
       ],
       "sta": [
-       0.3802,
-       0.4174
+       0.3086,
+       0.3462
       ]
      }
     },
@@ -28794,7 +28810,7 @@
      "weights": {
       "str": 1.25,
       "agi": 2.5161,
-      "int": 0.0415,
+      "int": 0.0411,
       "spi": 1.25,
       "mp5": 3.125,
       "sp": 0.0,
@@ -28807,7 +28823,7 @@
       "ap": 2.25,
       "rap": 1.0,
       "wand": 0.0,
-      "sta": 0.3602,
+      "sta": 0.297,
       "haste": 1.6787,
       "armor": 0.125,
       "critRating": 0.8875,
@@ -28823,12 +28839,12 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0602,
-       0.0214
+       0.0593,
+       0.0212
       ],
       "sta": [
-       0.3467,
-       0.3749
+       0.2844,
+       0.3108
       ]
      }
     }
@@ -28897,7 +28913,7 @@
       "ap": 2.0,
       "rap": 1.0,
       "wand": 0.0,
-      "sta": 1.9671,
+      "sta": 1.6348,
       "haste": 2.0196,
       "armor": 0.125,
       "critRating": 0.1313,
@@ -28913,12 +28929,12 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.049,
+       0.0488,
        0.0
       ],
       "sta": [
-       1.9639,
-       1.9671
+       1.6315,
+       1.6348
       ]
      }
     },
@@ -28941,7 +28957,7 @@
       "ap": 2.25,
       "rap": 1.0,
       "wand": 0.0,
-      "sta": 0.5299,
+      "sta": 0.4415,
       "haste": 2.0196,
       "armor": 0.125,
       "critRating": 0.2863,
@@ -28957,12 +28973,12 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0682,
+       0.0672,
        0.0
       ],
       "sta": [
-       0.5016,
-       0.5299
+       0.4119,
+       0.4415
       ]
      }
     },
@@ -28985,7 +29001,7 @@
       "ap": 2.25,
       "rap": 1.0,
       "wand": 0.0,
-      "sta": 0.3915,
+      "sta": 0.3254,
       "haste": 2.0196,
       "armor": 0.125,
       "critRating": 0.4483,
@@ -29001,12 +29017,12 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0584,
+       0.0573,
        0.0
       ],
       "sta": [
-       0.3649,
-       0.3936
+       0.2981,
+       0.3279
       ]
      }
     },
@@ -29016,7 +29032,7 @@
      "weights": {
       "str": 1.25,
       "agi": 3.0231,
-      "int": 0.0302,
+      "int": 0.0299,
       "spi": 1.25,
       "mp5": 3.125,
       "sp": 0.0,
@@ -29029,7 +29045,7 @@
       "ap": 2.25,
       "rap": 1.0,
       "wand": 0.0,
-      "sta": 0.4621,
+      "sta": 0.3809,
       "haste": 2.0196,
       "armor": 0.125,
       "critRating": 0.737,
@@ -29045,12 +29061,12 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0679,
+       0.0663,
        0.0
       ],
       "sta": [
-       0.4352,
-       0.4792
+       0.3538,
+       0.3992
       ]
      }
     },
@@ -29060,7 +29076,7 @@
      "weights": {
       "str": 1.25,
       "agi": 2.9544,
-      "int": 0.0333,
+      "int": 0.0328,
       "spi": 1.25,
       "mp5": 3.125,
       "sp": 0.0,
@@ -29073,7 +29089,7 @@
       "ap": 2.25,
       "rap": 1.0,
       "wand": 0.0,
-      "sta": 0.398,
+      "sta": 0.3264,
       "haste": 2.0196,
       "armor": 0.125,
       "critRating": 0.7822,
@@ -29089,12 +29105,12 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0548,
+       0.0534,
        0.0097
       ],
       "sta": [
-       0.3802,
-       0.4174
+       0.3086,
+       0.3462
       ]
      }
     },
@@ -29104,7 +29120,7 @@
      "weights": {
       "str": 1.25,
       "agi": 2.9471,
-      "int": 0.0415,
+      "int": 0.0411,
       "spi": 1.25,
       "mp5": 3.125,
       "sp": 0.0,
@@ -29117,7 +29133,7 @@
       "ap": 2.25,
       "rap": 1.0,
       "wand": 0.0,
-      "sta": 0.3602,
+      "sta": 0.297,
       "haste": 2.0196,
       "armor": 0.125,
       "critRating": 0.9501,
@@ -29133,12 +29149,12 @@
      },
      "outside_5sr_range": {
       "int": [
-       0.0602,
-       0.0214
+       0.0593,
+       0.0212
       ],
       "sta": [
-       0.3467,
-       0.3749
+       0.2844,
+       0.3108
       ]
      }
     }
