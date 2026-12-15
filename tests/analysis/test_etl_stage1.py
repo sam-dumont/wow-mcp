@@ -177,3 +177,19 @@ def test_the_level_and_session_lookups_read_what_one_read_per_time_reads():
     assert [level_then(t) for t in times] == [prep._level_then(db, t) for t in times]
     assert [session_at(t) for t in times] == [prep._session_at(db, t) for t in times]
     assert {session_at(t) for t in times} - {None}  # the spans were found
+
+
+def test_the_online_time_from_the_longest_span_back_is_the_whole_sum():
+    """prep._online_in (the sum asked from the window's start less the
+    longest span) against _online over the whole timeline: equal to the
+    bit for windows inside, across and around a long span, an empty window
+    and windows outside the history; and spans found at all."""
+    db = prep.build([rec(0, "session", level=20), *(rec(s, "pos", x=s, y=1) for s in range(10, 600, 7)),
+                     rec(4000, "session", level=20), rec(4005, "pos", x=1, y=1), rec(6000, "pos", x=2, y=2)], CHAR)
+    db.execute("INSERT INTO timeline (t0, t1) VALUES (?, ?)", (T0 + 100, T0 + 5000))  # one span longer than the rest
+    online = prep._online_in(db)
+    edges = sorted({T0 + s + d for s in (-100, 0, 10, 99, 100, 300, 599, 3000, 4000, 4005, 5000, 6000, 9000)
+                    for d in (-0.25, 0, 0.25)})
+    windows = [(a, b) for a in edges for b in edges if b >= a]
+    assert [online(a, b) for a, b in windows] == [prep._online(db, a, b) for a, b in windows]
+    assert any(online(a, b) > 0 for a, b in windows)
