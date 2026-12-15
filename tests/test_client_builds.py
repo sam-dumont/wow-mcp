@@ -85,7 +85,10 @@ def test_a_hotfix_cache_table_behind_the_watch_is_held_back_and_said(tmp_path):
     kb.__enter__()
     lag = dataversions.lagging(data)
     assert {x["table"] for x in lag} == set(dataversions.HOTFIX_CACHE_TABLES)
-    assert all(x["build"] == WATCHED and x["watched"] == newer for x in lag)
+    # Each held table at its own build: the watched one, or older while a person hasn't rerun it yet.
+    own = {t: _get(json.loads((data / f).read_text(encoding="utf-8")), path)
+           for t, (f, path, _rerun) in dataversions.HOTFIX_CACHE_TABLES.items()}
+    assert all(x["build"] == own[x["table"]] and x["watched"] == newer for x in lag)
     mixed = dataversions.build(data)["client_build_mixed"]
     assert "held at their build until a person reruns them" in mixed
     assert "tools/client_hotfixes/export.py --dbcache <DBCache.bin>" in mixed
@@ -110,8 +113,9 @@ def test_a_hotfix_cache_table_behind_the_watch_is_held_back_and_said(tmp_path):
     assert watch.lag_issue(gh, data) == "opened"
     body = gh.issues[1]["body"]
     assert newer in body and all(x["rerun"] in body for x in lag) and "What a person does" in body
-    # Rerun at the watched build: nothing lags, the issue closes.
-    w["client_build"]["known"] = WATCHED
+    # Rerun at the watched build (the watch at the tables' own build): nothing lags, the issue closes.
+    assert len(set(own.values())) == 1
+    w["client_build"]["known"] = next(iter(own.values()))
     api.put_document("watch.json", w)
     assert dataversions.lagging(data) == [] and watch.lag_issue(gh, data) == "closed"
     kb.__exit__(None, None, None)
