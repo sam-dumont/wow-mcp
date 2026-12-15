@@ -413,9 +413,12 @@ def test_gear_scores_a_worn_random_suffix_on_battlenet_stats_like_the_page():
     assert mcp["worn_stats"]["state"] == "complete"
     on_page = next(x for x in page["slots"] if x["slot"] == 5)
     assert chest["worn_standing"] == (on_page.get("standing") or {}).get("label")
-    # The levelling weights price the robe's 9 intellect and 9 spirit: nothing
-    # in reach beats it, on either side.
-    assert chest["best_now"] is None and on_page["best"] is None
+    # The robe's real 9 intellect and 9 spirit on both sides: the same best item now and the same gain
+    # (whether one beats it moves with the levelling weights: read, not pinned).
+    mine, theirs = chest["best_now"], on_page["best"]
+    assert (mine is None) == (theirs is None)
+    if mine:
+        assert mine["item_id"] == theirs["item_id"] and mine["gain_points"] == theirs["gain"]
 
 
 def test_route_reference_is_per_class_without_a_level():

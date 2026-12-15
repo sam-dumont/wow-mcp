@@ -22,7 +22,6 @@ import watch  # noqa: E402
 
 EARTHEN_ROD = 9381  # wand: Shadowforge Relic Hunter, 0.01% in Classic's data, never seen in Forever
 NECROTIC_WAND = 7708  # wand: an easy dungeon drop
-BELT_OF_ARUGAL = 6392  # waist: easy at 35
 STAR_BELT = 4329  # waist: a Tailoring craft the fixture can't make yet
 
 
@@ -54,15 +53,23 @@ def test_each_source_has_its_class():
 
 
 def test_an_easier_item_wins_a_near_tie():
-    # At 35 Star Belt (a Tailoring craft) scores 0.84 over Belt of Arugal, an easier drop (its class
-    # follows ForeverDB's measured rate, not pinned: #547).
+    # A harder item scoring under 5% more (the smallest step between two efforts' penalties) than an easier
+    # one that fits the spec as well is worth less: read from the answer's own near ties at 35 rather than
+    # one pinned pair (the scores move with the levelling weights; the waist's Star Belt over Belt of Arugal
+    # was one until 2026-12-15).
     a = advise(caster(), level=35)
-    waist = next(s for s in a["slots"] if s["slot_name"] == "Waist")
-    craft_belt = next(u for u in a["upgrades_all"] if u["item_id"] == STAR_BELT)
-    belt = next(u for u in a["upgrades_all"] if u["item_id"] == BELT_OF_ARUGAL)
-    assert gear.EFFORT.index(belt["effort"]) < gear.EFFORT.index(craft_belt["effort"])
-    assert waist["best"]["value"] >= belt["value"]
-    assert 0 < craft_belt["score"] - belt["score"] < 1 and craft_belt["value"] < belt["value"]
+    ups = a["upgrades_all"]
+    ties = [(x, y) for x in ups for y in ups if x["slot"] == y["slot"] and 0 < x["score"] - y["score"] < 0.05 * x["score"]
+            and gear.EFFORT.index(y["effort"]) < gear.EFFORT.index(x["effort"])
+            and x["fit"].get("factor") == y["fit"].get("factor") and x["now"] and y["now"]
+            and abs((x["gain"] - y["gain"]) - (x["score"] - y["score"])) < 0.02]
+    # (Against the same worn item only: a ring's or a weapon setup's gain isn't its score less the worn's.)
+    assert ties
+    for harder, easier in ties:
+        assert harder["value"] < easier["value"], (harder["name"], easier["name"])
+        best = next(s for s in a["slots"] if s["slot"] == easier["slot"])["best"]
+        assert best is None or best["value"] >= easier["value"]  # None: a weapon, picked as a setup
+    craft_belt = next(u for u in ups if u["item_id"] == STAR_BELT)
     # The fixture has neither the pattern nor a recipe list, and no trainer offer is recorded.
     craft = next(s for s in craft_belt["sources"] if s["kind"] == "craft")
     learn = craft["plan"]["learn"]

@@ -151,12 +151,17 @@ def test_pair_two_good_rings_reach_100_each(ref):
     pair's BiS, so the weaker reads 100% with the best and the stronger 100%
     with the next."""
     src = ref.data["sources"]
-    keep = {k: v for k, v in src.items()
-            if (ref.item(int(k)) or {}).get("inv") != 11 or k in ("281635", "2933")}
-    two = dataclasses.replace(ref, data=only_rings(ref, keep, {"281635", "2933"}), peers=None, nowhere=None)
+    # The two: the best two rings in reach at 32 of one effort, so the effort penalty doesn't reorder them
+    # (read, not pinned: Philanthropist's Ring and Seal of Wrynn until 2026-12-15 priced stamina from the kill).
+    rows = sorted((u for u in gear.advise(ref, sheet(), level=32, every=True)["upgrades_all"]
+                   if u["slot"] in (11, 12) and u["now"]), key=lambda u: -u["score"])
+    effort = next(e for e in (u["effort"] for u in rows) if sum(u["effort"] == e for u in rows) >= 2)
+    ids = {str(u["item_id"]) for u in [u for u in rows if u["effort"] == effort][:2]}
+    keep = {k: v for k, v in src.items() if (ref.item(int(k)) or {}).get("inv") != 11 or k in ids}
+    two = dataclasses.replace(ref, data=only_rings(ref, keep, ids), peers=None, nowhere=None)
     a = gear.advise(two, sheet(), level=32)
     weak, strong = _weak_first(*_pairs(a)["finger"])
-    assert weak["best"]["item_id"] == 281635 and strong["best"]["item_id"] == 2933
+    assert {weak["best"]["item_id"], strong["best"]["item_id"]} == {int(x) for x in ids}
     assert weak["best"]["bis_pct"] == 100 and strong["best"]["bis_pct"] == 100
     assert weak["best"]["bis_pct_worn"] == weak["standing"]["pct"]
     assert strong["best"]["bis_pct_worn"] == strong["standing"]["pct"]

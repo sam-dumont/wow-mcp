@@ -97,7 +97,8 @@ def test_intellect_falls_as_regeneration_between_pulls_covers_the_pool(doc):
         sh["base_attack"]["PRIEST"]["55"]["spi"] = spi
         vals.append(leveleasy.pool_weights(inp, sh, rules, 55)["int_pool"])
         c = leveleasy.rest_cycle(inp, sh, rules, 55)
-        death = rules["death"]["add_rate"] * rules["death"]["cost_s"]
+        # The add's death term, weighed by the add's share of the health bar (a caster dies when both run out).
+        death = rules["death"]["add_rate"] * rules["death"]["cost_s"] * min(1.0, c["add_lost"] / c["health"])
         adds.append(leveleasy.pool_value(c["add_mana"], c["mana"], 15, c["cycle_s"], death, inp["damage_ref"]["55"]))
     assert vals[0] > vals[1] > vals[2] > vals[3] > 0 and vals[3] == pytest.approx(adds[3])
 
@@ -371,11 +372,12 @@ def test_split_rows_show_the_other_rule_in_numbers(doc):
 @pytest.mark.parametrize("spec", ["PRIEST/shadow", "WARRIOR/arms", "HUNTER/beastmastery"])
 def test_the_tables_read_the_rulesets_health_per_stamina(doc, spec):
     """Stamina's health is the ruleset's (15 a point since Forever's 1 December 2026 patch): building with
-    Classic's 10 moves stamina and nothing else, and the stored tables are the build at 15."""
+    Classic's 10 moves the two pools and nothing else (a caster's intellect reads the health bar: it dies
+    when both run out), and the stored tables are the build at 15."""
     at10, at15 = (_rebuilt(doc, spec, **{"health_per_stamina.value": v}) for v in (10, 15))
     for a, b in zip(at10, at15, strict=True):
-        assert {k: v for k, v in a["weights"].items() if k != "sta"} == \
-               {k: v for k, v in b["weights"].items() if k != "sta"}
+        assert {k: v for k, v in a["weights"].items() if k not in ("sta", "int")} == \
+               {k: v for k, v in b["weights"].items() if k not in ("sta", "int")}
     assert (at10 != at15) == (spec != "HUNTER/beastmastery" or at10[0] != at15[0])
     assert at15 == doc["specs"][spec]["brackets"]
 

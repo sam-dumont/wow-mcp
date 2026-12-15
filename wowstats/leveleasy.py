@@ -244,17 +244,25 @@ def pool_weights(inp: dict, shared: dict, rules: dict, L: int, outside: float = 
     incidental creature joins a kill at the route model's add rate, and the character dies to it when the
     bar can't take another fight's loss: first order, the share of the bar the add's fight costs (the add
     reaches the character even where a pet holds the kill's creature). A point then saves add rate x a
-    death's cost x the add's loss x the health a point gives / pool^2, on top of the sits. A caster dies to
-    the add the same way when its mana bar can't pay for the add's kill: intellect gets the same term on the
-    add's mana."""
+    death's cost x the add's loss x the health a point gives / pool^2, on top of the sits. A caster also
+    needs its mana bar to fail: out of mana alone it wands and fears, low on health alone it heals or kills
+    first. Recorded solo same-level add fights of a mana class: 0 deaths in 6 that ran out of mana only, 0
+    in 7 under 10% health only, 9 in 9 where both ran out. So a caster's death is the product of the two
+    shares: stamina's term is weighed by the add's share of the mana bar, intellect gets the same term on
+    the add's mana weighed by its share of the health bar."""
     c = rest_cycle(inp, shared, rules, L, outside, wand_share)
     tick, ref = rules["regen_tick_s"], inp["damage_ref"][str(L)]
     hp_per = shared["ruleset"]["health_per_stamina"]["value"]
     death = rules["death"]["add_rate"] * rules["death"]["cost_s"]
+    # A caster dies when both bars run out: the wand and fears outlast an empty mana bar, and with mana it
+    # heals or kills before the health runs out. The chance is the product of the two shares, so each
+    # point's death term is weighed by the other bar's share (a physical spec: health alone).
+    share_h = min(1.0, c["add_lost"] / c["health"]) if c["health"] else 1.0
+    share_m = min(1.0, c["add_mana"] / c["mana"]) if c["add_mana"] and c["mana"] else 1.0
     return {"int_pool": pool_value(c["mana_spent"], c["mana"], 15, c["cycle_s"], tick, ref)
-            + pool_value(c["add_mana"], c["mana"], 15, c["cycle_s"], death, ref),
+            + pool_value(c["add_mana"], c["mana"], 15, c["cycle_s"], death * share_h, ref),
             "sta": pool_value(c["health_lost"], c["health"], hp_per, c["cycle_s"], tick, ref)
-            + pool_value(c["add_lost"], c["health"], hp_per, c["cycle_s"], death, ref)}
+            + pool_value(c["add_lost"], c["health"], hp_per, c["cycle_s"], death * share_m, ref)}
 
 
 def weights_at(inp: dict, shared: dict, rules: dict, L: int, outside: float = OUTSIDE_5SR,

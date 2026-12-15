@@ -91,7 +91,9 @@ SOURCES = {
                       "creature's run in from the opener's range",
     "death": "Polestar's priors (tools/lib/sim/params.js at the pinned tag): extraKill 0.043 incidental kills "
              "per objective kill (mobs in the way, fitted to level checkpoints), deathRisk 300 s lost to a deadly "
-             "crossing (deaths, corpse runs, detours)",
+             "crossing (deaths, corpse runs, detours); a caster dies only when both bars run out: recorded solo "
+             "same-level add fights of a mana class (combat log, 30 Nov to 15 Dec 2026), 0 deaths in 6 out of "
+             "mana only, 0 in 7 under 10% health only, 9 in 9 with both out",
     "kill_time": "a fight's length: Polestar's kill-time priors killSec1 11 s, killSec60 30 s, linear, times its "
                  "CLASS_FACTOR (fitzforge/polestar rust/crates/forge-sim/src/params.rs at the pinned tag)",
 }

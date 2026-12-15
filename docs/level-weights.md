@@ -66,7 +66,7 @@ damage for casters, attack power for melee, ranged attack power for hunters = 1)
 | A pool is not a rate (intellect and stamina) | Everything spent is drunk or eaten back, so a bigger pool only means fewer sits. A kill takes `drain` from a pool of size `P`: `drain / P` sits a kill. A sit's fixed cost is one regeneration tick (half a tick before the first, half wasted on the last), so a point adding `p` to the pool saves `tick x drain x p / P^2` seconds a kill, a share of the cycle (the kill's 40 s plus the longer of eating and drinking it back) worth that share of the damage at L in the reference stat. A caster's intellect also gets the deaths term below on an add's mana (an add's kill comes inside the fight, with no pull between to regenerate; out of mana a caster has only its wand). Intellect adds its crit part. No mana spent, no intellect: warriors, rogues, a druid in form | the steady-state argument; tick: cMaNGOS `Player::RegenerateAll` (2 s; food and drink auras 84 and 85 add on it) |
 | The kill | One same-level open-world creature: the client's expected health, melee DPS and armour constant at L (`ExpectedStat`), the ruleset's open-world damage. Fight length: Polestar's kill-time priors (11 s at 1 to 30 s at 60) times its class factor. Mana: a caster's spells carry the damage the wand doesn't (creature health x spell share / the nuke's damage per mana); a physical spec casts its spender each cooldown (ret: Judgement and the seal it puts back; hunters: Arcane Shot, and Serpent Sting once a kill); less the spirit regeneration of the kill. Health: the creature's DPS for the part of the fight it reaches the character (melee all of it; ranged after its run in from the spender's range at 7 yards a second; once a hunter's or warlock's pet tanks, from level 10, only the adds: the pet holds the kill's creature, not an incidental one), less what the kit's armour stops | client `ExpectedStat`, `SpellCooldowns`, `SpellRange`, `SpellLevels` (Tame Beast, Summon Voidwalker) at 1.60.1.71139; Polestar `params.rs` and `params.js` at the pinned tag |
 | The kit | The pools and armour count the character's gear: per slot, the mean uncommon item of its armour type usable from L-5 to L (like the weapons). Plate from 40 for warriors and paladins (mail before), mail from 40 for hunters and shamans (leather before). Base health below 25 follows the client's expected player health curve, anchored on the class's 25 | `data/game-items.json`; wowsims/sod `base_stats.go`; client `ExpectedStat.PlayerHealth` |
-| Deaths (stamina) | An incidental creature joins a kill at Polestar's rate (0.043 a kill) and kills the character when the bar can't take its fight on top: first order, the share of the bar the add's fight costs (an add reaches a pet's master too). A death costs Polestar's 300 s. A stamina point saves `0.043 x 300 x add loss x 15 / P^2` seconds a kill on top of the sits; a caster's intellect the same on the add's mana (its bar has to pay for the add's kill too) | Polestar `params.js`: `extraKill`, `deathRisk` |
+| Deaths (stamina) | An incidental creature joins a kill at Polestar's rate (0.043 a kill) and kills the character when the bar can't take its fight on top: first order, the share of the bar the add's fight costs (an add reaches a pet's master too). A death costs Polestar's 300 s. A stamina point saves `0.043 x 300 x add loss x 15 / P^2` seconds a kill on top of the sits; a caster's intellect the same on the add's mana. A caster dies only when both bars run out (out of mana alone it wands and fears, low on health alone it heals or kills first), so each term is weighed by the add's share of the other bar | Polestar `params.js`: `extraKill`, `deathRisk`; both bars: recorded solo same-level add fights of a mana class (combat log, 30 Nov to 15 Dec 2026): 0 deaths in 6 that ran out of mana only, 0 in 7 under 10% health only, 9 in 9 where both ran out |
 | The nuke | Priest: Smite, Mind Blast from 10. Mage: Fireball, then Frostbolt (frost, arcane) or Fireball (fire). Warlock: Shadow Bolt. Balance: Wrath. Elemental: Lightning Bolt | the guides' levelling rotations; ranks and trainer levels from `data/class-reference.json` |
 | Spirit Tap (shadow) | For 15 s after a kill spirit counts double and half the regeneration goes on while casting | Forever client: talent 15270, aura 15271 (+100% spirit, aura 134 at 50%), 5 ranks at 20% each; 15 s over a 40 s kill (Polestar's route prior) |
 | Expertise at 60 | The simulator weighs expertise rating like hit (10 a percent) for every melee spec; Arms gets about half a strength point a rating (1.04 ± 0.17 against 2.2), because its rotation casts Overpower (11585, "Only useable after the target dodges") on the dodges expertise removes: the same run without the Overpower actions gives expertise 4.09 ± 0.21 against hit 4.15 (2026-12-08). ForeverDB's hand weights (expertise 1.0, hit 1.4 a strength point) don't model that, and that is the whole gap on Shoulders of Glory against Truestrike Shoulders: of our 9.25-point swing, hit is 6.72 and expertise 4.76. Each weight carries `se`, the simulator's per-iteration spread (`stdev`) over the square root of its paired samples: Arms hit's 14.65 spread is 4.07 ± 0.19 | `sim60.py` |
@@ -176,30 +176,30 @@ and stamina are computed from the kill (the rules above). Wand per wand DPS.
 
 | Bracket | Int | Spi | Sta | mp5 | 1% crit | 1% hit | Wand DPS |
 |---|---|---|---|---|---|---|---|
-| 1-10 | 1.21 | 0.80 (0.34-1.25) | 2.25 | 1.46 | 0.8 | 0.7 | 1.57 |
-| 11-20 | 0.27 | 0.53 (0.23-0.84) | 0.78 | 0.98 | 1.2 | 1.0 | 2.62 |
-| 21-30 | 0.22 | 0.55 (0.23-0.86) | 0.70 | 1.00 | 2.0 | 1.7 | 2.62 |
-| 31-40 | 0.25 | 0.66 (0.28-1.04) | 0.89 | 1.21 | 3.2 | 2.7 | 2.62 |
-| 41-50 | 0.58 | 0.72 (0.31-1.13) | 1.19 | 1.32 | 5.0 | 1.5 | 1.22 |
-| 51-59 | 0.80 | 0.72 (0.31-1.13) | 1.20 | 1.32 | 7.0 | 0 | 0.87 |
+| 1-10 | 0.43 | 0.80 (0.34-1.25) | 1.09 | 1.46 | 0.8 | 0.7 | 1.57 |
+| 11-20 | 0.17 | 0.53 (0.23-0.84) | 0.23 | 0.98 | 1.2 | 1.0 | 2.62 |
+| 21-30 | 0.15 | 0.55 (0.23-0.86) | 0.21 | 1.00 | 2.0 | 1.7 | 2.62 |
+| 31-40 | 0.18 | 0.66 (0.28-1.04) | 0.27 | 1.21 | 3.2 | 2.7 | 2.62 |
+| 41-50 | 0.46 | 0.72 (0.31-1.13) | 0.69 | 1.32 | 5.0 | 1.5 | 1.22 |
+| 51-59 | 0.63 | 0.72 (0.31-1.13) | 0.82 | 1.32 | 7.0 | 0 | 0.87 |
 
-At 55 a kill spends about 2,090 mana of a 3,220 pool, so intellect is mostly the add the bar has to pay
-for: a sit costs one tick, a death 300 s. Stamina is mostly deaths too: a 55 creature takes about 1,530 of a
-2,200 health bar a fight. Staff of Lore (+40 spell damage, +5 intellect, +18 spirit) against Staff of the
-Shade (+15 stamina, +37 shadow damage) at level 45: **55.9 against 54.8**; Lore wins by a point.
+At 55 a kill spends about 2,090 mana of a 3,220 pool and a 55 creature takes about 1,530 of a 2,200 health
+bar, so an add empties both: intellect and stamina are mostly that add, each weighed by the other bar's
+share. Staff of Lore (+40 spell damage, +5 intellect, +18 spirit) against Staff of the Shade (+15 stamina,
++37 shadow damage) at level 45: **55.3 against 47.3**.
 
 ## Every computed spec at 31-40
 
 | Spec | Reference = 1 | Top five at 31-40 per point (crit and hit per 1%, weapon and wand per DPS) | Stamina |
 |---|---|---|---|
-| PRIEST/shadow | Spell dmg | 1% crit 3.23, 1% hit 2.74, Wand DPS 2.62, mp5 1.21, Spell dmg 1.00 | 0.89 |
-| MAGE/arcane | Spell dmg | 1% hit 2.18, 1% crit 1.46, Spell dmg 1.00, Arcane dmg 0.90, mp5 0.49 | 0.32 |
-| MAGE/fire | Spell dmg | 1% hit 2.33, 1% crit 1.63, Spell dmg 1.00, Fire dmg 0.88, mp5 0.47 | 0.27 |
-| MAGE/frost | Spell dmg | 1% crit 1.30, Spell dmg 1.00, Frost dmg 1.00, mp5 0.49, Sta 0.32 | 0.32 |
-| WARLOCK/affliction | Spell dmg | Wand DPS 2.63, 1% crit 1.10, Spell dmg 1.00, Shadow dmg 0.91, mp5 0.29 | 0.14 |
-| WARLOCK/demonology | Spell dmg | Wand DPS 2.63, 1% hit 1.34, Spell dmg 1.00, 1% crit 0.87, Fire dmg 0.75 | 0.14 |
-| WARLOCK/destruction | Spell dmg | Wand DPS 2.63, 1% hit 1.13, 1% crit 1.02, Spell dmg 1.00, Fire dmg 0.65 | 0.14 |
-| SHAMAN/elemental | Spell dmg | 1% hit 2.72, 1% crit 1.91, Spell dmg 1.00, Nature dmg 0.88, mp5 0.60 | 0.21 |
+| PRIEST/shadow | Spell dmg | 1% crit 3.23, 1% hit 2.74, Wand DPS 2.62, mp5 1.21, Spell dmg 1.00 | 0.27 |
+| MAGE/arcane | Spell dmg | 1% hit 2.18, 1% crit 1.46, Spell dmg 1.00, Arcane dmg 0.90, mp5 0.49 | 0.25 |
+| MAGE/fire | Spell dmg | 1% hit 2.33, 1% crit 1.63, Spell dmg 1.00, Fire dmg 0.88, mp5 0.47 | 0.25 |
+| MAGE/frost | Spell dmg | 1% crit 1.30, Spell dmg 1.00, Frost dmg 1.00, mp5 0.49, Sta 0.25 | 0.25 |
+| WARLOCK/affliction | Spell dmg | Wand DPS 2.63, 1% crit 1.10, Spell dmg 1.00, Shadow dmg 0.91, mp5 0.29 | 0.06 |
+| WARLOCK/demonology | Spell dmg | Wand DPS 2.63, 1% hit 1.34, Spell dmg 1.00, 1% crit 0.87, Fire dmg 0.75 | 0.06 |
+| WARLOCK/destruction | Spell dmg | Wand DPS 2.63, 1% hit 1.13, 1% crit 1.02, Spell dmg 1.00, Fire dmg 0.65 | 0.06 |
+| SHAMAN/elemental | Spell dmg | 1% hit 2.72, 1% crit 1.91, Spell dmg 1.00, Nature dmg 0.88, mp5 0.60 | 0.16 |
 | SHAMAN/enhancement | AP | Weapon DPS 14.17, 1% crit 10.42, 1% hit 8.22, Str 2.20, mp5 1.84 | 0.58 |
 | PALADIN/retribution | AP | 1% hit 22.13, Weapon DPS 14.14, 1% crit 11.27, mp5 2.84, Str 2.40 | 0.57 |
 | PALADIN/protection | AP | 1% hit 22.13, Weapon DPS 14.14, 1% crit 11.27, mp5 2.84, Str 2.40 | 0.57 |
