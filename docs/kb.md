@@ -57,6 +57,7 @@ The model pass needs the `ANTHROPIC_*` repository variables (federation rule, or
 | craft-reference | `data/craft-reference.json` | polestar, client-build | yes |
 | travel-reference | `data/travel-reference.json` | polestar, client-build | yes |
 | codex-drops | `data/codex-drops.json` | polestar, foreverdb | yes |
+| farm-reference | `data/farm-reference.json` | polestar, foreverdb | yes |
 | dungeon-wings | `data/dungeons/wings.json` | polestar, forever-db | yes |
 | wowsims-talents | `data/wowsims-talents.json` | addons | yes |
 | foreverdb-sources | `data/foreverdb/item-sources.json` | foreverdb | with its kind (tools/kb/bump.py foreverdb) |

@@ -14,7 +14,10 @@ Only the files read here are downloaded:
   f the Forever client, k Classic data (CMaNGOS classic-db). Plus the
   vendors' and rares' places and the instances.
 - Data/Loot.lua: how many looted kills a dungeon drop's chance was measured
-  over, and the boss's creature ID.
+  over, and the boss's creature ID; and `boss_loot`, the drops of every
+  other item (cloth, reagents: no gear source above) players saw from a
+  boss in Forever (label f), with its chance and the looted kills, for the
+  farm data (tools/farm_reference/export.py).
 - Data/GearFinder.lua: the stat weights (tools/foreverdb_weights reads it;
   downloaded here so both exports read the same build).
 - Data/Recipes.lua: `recipeInfo`'s trainer cost of a recipe (`tc`, copper)
@@ -236,6 +239,28 @@ def loot_index(loot: dict) -> dict:
     return out
 
 
+def boss_loot(loot: dict, gear: dict) -> tuple[dict, dict]:
+    """({item: [[instance id, boss npc, pct or None, looted kills or None, drops seen or None], ...]},
+    {instance id: name}) from Loot.lua: the drops seen in Forever (f) of the items with no gear source,
+    whose bosses Loot.lua names by creature. A gear item's boss drops are in its sources already."""
+    rows: dict[str, list] = {}
+    names: dict[str, str] = {}
+    for inst in loot.get("inst") or []:
+        for b in inst.get("bosses") or []:
+            if not isinstance(b.get("npc"), int) or not b["npc"]:
+                continue
+            for e in str(b.get("loot") or "").split(";"):
+                p = e.split(":")
+                if len(p) < 3 or not p[0].isdigit() or p[2] != "f" or p[0] in gear:
+                    continue
+                rows.setdefault(p[0], []).append([inst.get("id"), b["npc"], num(p[1]) or None,
+                                                  num(p[4]) if len(p) > 4 else None,
+                                                  num(p[5]) if len(p) > 5 else None])
+                names[str(inst.get("id"))] = inst.get("name")
+    return ({k: sorted(v, key=lambda r: (r[0], r[1])) for k, v in sorted(rows.items(), key=lambda kv: int(kv[0]))},
+            dict(sorted(names.items(), key=lambda kv: int(kv[0]))))
+
+
 def source_of(p: list[str], item: int, loot: dict) -> dict:
     """One ForeverDB source (GearFinder.lua GF.item's fields) in plain keys."""
     k = p[0]
@@ -307,7 +332,8 @@ def build(src: Path, zones: dict | None = None) -> tuple[dict, dict]:
     if meta.get("version") != version or meta.get("build") != build_id:
         raise Refused("Data/Meta.lua's version or build isn't the manifest's and the notice's")
     gs = parsed["Data/GearSources.lua"][0]
-    loot = loot_index(parsed["Data/Loot.lua"][0].get("lootDB") or {})
+    loot_db = parsed["Data/Loot.lua"][0].get("lootDB") or {}
+    loot = loot_index(loot_db)
     zones = zones if zones is not None else json.loads(ZONES.read_text(encoding="utf-8")).get("zones") or {}
     items, vendors, rares, insts = {}, set(), set(), set()
     for ln in str(gs.get("gfItemText") or "").splitlines():
@@ -347,6 +373,7 @@ def build(src: Path, zones: dict | None = None) -> tuple[dict, dict]:
             instances[str(iid)] = {"name": v[0], "kind": v[1], "map": int(v[2]) if v[2] else None, "x": num(v[3]),
                                    "y": num(v[4]), "zone": v[5] or None, "label": v[6] or None}
     entries = manifest_entries(man)
+    drops, drop_insts = boss_loot(loot_db, items)
     out = {
         "_notice": [line, CREDIT,
                     "GPL-3.0 with an attribution term (section 7(b)): data/foreverdb/LICENSE.txt, NOTICE.txt, "
@@ -367,13 +394,16 @@ def build(src: Path, zones: dict | None = None) -> tuple[dict, dict]:
         "npcs": npcs,
         "instances": instances,
         "trainer_costs": trainer_costs(parsed["Data/Recipes.lua"][0].get("recipeInfo") or {}),
+        "boss_loot_row": "[instance id, boss npc, drop percent or null, looted kills or null, drops seen or null]",
+        "boss_loot": drops,
+        "boss_loot_instances": drop_insts,
     }
     if not out["trainer_costs"]:
         raise Refused("Recipes.lua: no recipe with a trainer cost")
     return out, lic
 
 
-ONE_LINE = ("items", "npcs", "instances", "trainer_costs")
+ONE_LINE = ("items", "npcs", "instances", "trainer_costs", "boss_loot", "boss_loot_instances")
 
 
 def dump(out: dict) -> str:

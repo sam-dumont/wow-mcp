@@ -346,6 +346,46 @@ def who_for(ctx: T.Ctx, char: str) -> tuple[dict, crafting.Who | None, dict | No
     return g, who, rate
 
 
+# The player's own loot per creature, zone and item (wowstats.farm.own_rows): its kills, its loot windows, and
+# the windows that held the item. A kill is a `kill` record; a loot window one `loot` record (one per source).
+OWN_LOOT = """
+WITH k AS (SELECT npc_id, zone, COUNT(*) AS kills, MIN(npc_level) AS lo, MAX(npc_level) AS hi,
+                  MAX(CASE WHEN dungeon_trip_id IS NULL THEN 0 ELSE 1 END) AS inside, ANY_VALUE(map_id) AS map
+           FROM records WHERE kind = 'kill' AND npc_id IS NOT NULL GROUP BY npc_id, zone),
+w AS (SELECT npc_id, zone, COUNT(*) AS loots, ANY_VALUE(map_id) AS map,
+             MAX(CASE WHEN dungeon_trip_id IS NULL THEN 0 ELSE 1 END) AS inside
+      FROM records WHERE kind = 'loot' AND npc_id IS NOT NULL GROUP BY npc_id, zone),
+d AS (SELECT r.npc_id, r.zone, li.item_id, COUNT(DISTINCT r.rec_id) AS seen, SUM(li.count) AS n
+      FROM loot_items li JOIN records r ON r.rec_id = li.rec_id
+      WHERE r.kind = 'loot' AND r.npc_id IS NOT NULL AND li.item_id IN ({items})
+      GROUP BY r.npc_id, r.zone, li.item_id)
+SELECT d.npc_id, d.zone, COALESCE(k.map, w.map), k.lo, k.hi, GREATEST(COALESCE(k.inside, 0), w.inside),
+       COALESCE(k.kills, 0), w.loots, d.item_id, d.seen, d.n
+FROM d JOIN w ON w.npc_id = d.npc_id AND w.zone IS NOT DISTINCT FROM d.zone
+LEFT JOIN k ON k.npc_id = d.npc_id AND k.zone IS NOT DISTINCT FROM d.zone
+ORDER BY d.npc_id, d.zone, d.item_id
+"""
+
+
+def _own_loot(ctx: T.Ctx, char: str, lines) -> list[dict]:
+    """The character's own loot of the lines' reagents (wowstats.farm.own_rows): a source of its own beside the
+    bundled ones. Empty when the character's copy can't be read; the answer stands on the rest."""
+    from wowstats import farm
+
+    want = sorted({int(i) for i, r in (farm.reference().get("reagents") or {}).items()
+                   if set(r.get("lines") or ()) & set(lines)})
+    cp = T.copy_of(ctx, char) if want else None
+    if cp is None:
+        return []
+    try:
+        return farm.own_rows(cp.execute(OWN_LOOT.format(items=",".join(map(str, want)))).fetchall())
+    except Exception:  # noqa: BLE001 - the answer stands without it; the log keeps the bug
+        import logging  # noqa: PLC0415
+
+        logging.getLogger(__name__).exception("professions: no own loot for %s", char)
+        return []
+
+
 def t_professions(ctx: T.Ctx, args: dict) -> dict:
     char = T.resolve_char(ctx, args)
     want = _profession_arg(args.get("profession"))
@@ -380,9 +420,11 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
         if not isinstance(g.get("level"), int):
             raise T.ToolError("the character's level isn't read yet: farm needs it")
         # 8 zones are ~10 KB a profession (measured 2026-12-08); 50 holds every zone of any line (36-46).
+        lines = [want] if want else [ln for ln in who.ranks if ln in crafting.NAMES]
+        own = _own_loot(ctx, char, lines)
         spots = [farm.spots(ln, g["level"], args.get("zone") or None, T.offset_arg(args),
-                            T.limit_arg(args, 8, 50), who.side)
-                 for ln in ([want] if want else [ln for ln in who.ranks if ln in crafting.NAMES])]
+                            T.limit_arg(args, 8, 50), who.side, own)
+                 for ln in lines]
         if want:
             return {"char": char, "farm": spots[0]}
         if not spots:
@@ -764,7 +806,10 @@ PROF_TOOLS: tuple[T.Tool, ...] = (
                                                                      "has."},
                      "farm": {"type": "boolean", "description": "Where the reagents drop, zones with creatures "
                                                                 "nearest the level first (limit: zones, default "
-                                                                "8, max 50). Without `profession`: every "
+                                                                "8, max 50; 3 creatures a zone), each drop with "
+                                                                "its source and rate: Polestar's Codex and loot "
+                                                                "recordings, ForeverDB's boss loot, the "
+                                                                "character's own loot. Without `profession`: every "
                                                                 "crafting profession the character has, in `farms`."},
                      "writs": {"type": "boolean", "description": "The Craftsman's Writs on the character's "
                                "auction house, sorted by gold per reputation: each with the item it asks, its "
@@ -774,7 +819,8 @@ PROF_TOOLS: tuple[T.Tool, ...] = (
                                "cheapest set for it grouped by turn-in zone, set against the cheapest on one "
                                "continent. limit/offset page the writs (default 40, max 150)."},
                      "zone": {"type": "string", "maxLength": 60,
-                              "description": "With farm: only this zone's creatures."},
+                              "description": "With farm: only this zone's creatures, all of "
+                                                                "them, `limit` a page."},
                      "compare_sales": {"type": "boolean", "description": "Rank skill-up alternatives by resale "
                                        "margin per craft, with asks, all reagent costs, skill chances and unlocks."},
                      "offset": T.OFFSET,

@@ -16,8 +16,9 @@ guide and don't write SQL for it.
    (class, race, level, professions), and say its gold is unpriced.
    "Where do I farm X's materials at level N": `farm: true` (and `zone` for one zone); without `profession`
    it answers every crafting profession the character has at once (`farms`). Only drops seen on
-   Forever are listed; name a zone's `creatures_only_in_classic_data` as unconfirmed, and say skinning,
-   mining and herbs aren't in the data (`not_covered`).
+   Forever are listed, each with its `src` and rate (src "you" is the character's own loot: say it first);
+   name a zone's `creatures_only_in_classic_data` as unconfirmed, give `zone` for all of a zone's
+   creatures past the 3 shown, and say skinning, mining and herbs aren't in the data (`not_covered`).
 2. Say the answer from its fields:
    - `gold`: quote its `line` as is (the total, against the purse); name what `unpriced` lists as having no
      price in our data. `craft_hours` is the casting time of the route (a transmute's cooldown counts), worth
