@@ -99,6 +99,26 @@ def test_a_prescription_step_cites_items_and_a_typed_number_is_refused():
     assert refused == ["step 2: derived x: __import__ is no numeric plan item"]
 
 
+def test_a_unit_the_step_already_names_is_said_once():
+    """The real run's amount, "{xp_to_cap} XP, about {hours_to_cap} hours", read "379 557 XP XP, about 8.2
+    hours hours": the item's unit is left off when the step's own words name it right after the number."""
+    pack = _pack(228_011, 50, 1_064, 2.0)
+    pack["state"]["pace"]["xp_to_cap"] = 379_557
+    items = synthesis.items(pack)
+    by = {i["id"]: i for i in items}
+    assert (by["xp_to_cap"]["unit"], by["hours_to_cap"]["unit"]) == ("XP", "hours")
+    steps, refused = synthesis.check([
+        {"do": "Quest to the cap", "when": "{cap_lands}", "amount": "{xp_to_cap} XP, about {hours_to_cap} hours",
+         "why": "the cap at the current pace", "uses": []},
+        {"do": "Quest to the cap", "when": "{cap_lands}", "amount": "{xp_to_cap} in {hours_to_cap}",
+         "why": "the cap at the current pace", "uses": []},
+    ], items, set())
+    assert refused == []
+    xp, h = verify.fmt(379_557, None), verify.fmt(30.0, None)
+    assert steps[0]["amount"] == f"{xp} XP, about {h} hours"
+    assert steps[1]["amount"] == f"{xp} XP in {h} hours"
+
+
 def test_goals_order_the_run_and_the_start_says_how_to_focus(demo):  # noqa: F811
     env, call = demo()
     out = call("analysis_brief", {"goals": "why do I die"})

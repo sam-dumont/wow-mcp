@@ -387,7 +387,10 @@ def _built_for(ref, fields, quest_supply, stats, level, armour, mode):
         out.sort(key=lambda r: (-r["share"], r["cls"], r["key"]))
         return [] if out and {r["role"] for r in out} >= set(ROLE_WORDS) else out
     rows = [{k: v for k, v in r.items() if k != "defined"} for r in rows]
-    pool = ([r for r in rows if r["best"]] or rows) if armour else rows
+    # No stat says whose it is, so its armour type does: the shares of shared stats (Intellect, Spirit, hit)
+    # among every class that can wear it read a cloth caster piece as a paladin's, whose levelling weights
+    # value Spirit and hit. Among those who wear the type as their best, the shares decide.
+    pool = ([r for r in rows if r["best"]] or rows) if armour or armor is not None else rows
     # A healer item: its healing line at least twice its damage (Forever's
     # healing gear carries about a third as damage, KB gear-fit:
     # healer-items-carry-damage). Healers have first pick, whatever else

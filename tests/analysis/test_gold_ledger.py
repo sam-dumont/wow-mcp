@@ -172,3 +172,31 @@ def test_the_gold_rates_leave_mail_and_auction_money_out():
     assert seen["gold_per_online_hour"] == pytest.approx((seen["gold_moved_copper"] - mail) / hours, rel=1e-3)
     assert seen["gold_income_per_online_hour"] == pytest.approx((seen["gold_moved_copper"] - mail) / hours, rel=1e-3)
     assert unseen["gold_per_online_hour"] == pytest.approx(unseen["gold_moved_copper"] / hours, rel=1e-3)
+
+
+def test_the_net_and_its_rate_share_a_sign_when_auction_money_outweighs_the_play():
+    """The real layout of a character that sells at the auction house: the purse rose 11.2g over six hours,
+    but 30g of it came by mail, so the play alone lost money. The profile's net_per_hour is the net over the
+    same hours (positive like the net); the play's rate, negative, is named apart with the mail it leaves out."""
+    from tests.analysis.test_gold_flow import H, _two_readings
+    from wowstats.mcp import playstyle
+    from wowstats.mcp import tools as T
+
+    mail, net = 300000, 112051
+    rows = _two_readings(6 * H)
+    ledger = [{"_time": iso(2 * H), "char": CHAR, "feed": "wow-gold", "kind": "move", "source": "foreverdb-helper",
+               "source_id": f"gold:foreverdb-helper:{CHAR}:mail", "delta_copper": mail, "before_copper": 4900,
+               "after_copper": 4900 + mail, "where": "mail", "source_known": True, "level": 40},
+              {"_time": iso(5), "char": CHAR, "feed": "wow-gold", "kind": "move", "source": "foreverdb-helper",
+               "source_id": f"gold:foreverdb-helper:{CHAR}:start", "delta_copper": 0, "before_copper": 4900,
+               "after_copper": 4900, "where": "vendor", "source_known": True, "level": 40}]
+    a = Asked(rows + ledger)
+    w = spending.flow(lambda **q: a(*q["metrics"], by=q.get("group_by", ()), where=q.get("where", [])))["all_time"]
+    hours = w["online_s"] / 3600
+    assert w["net_copper"] == net and w["mail_in_copper"] == mail
+    assert w["purse_copper_per_hour"] == round(net / hours) > 0
+    assert w["net_copper_per_hour"] == pytest.approx((net - mail) / hours, abs=1) and w["net_copper_per_hour"] < 0
+    g = playstyle.profile(T.Metrics(a.layer, a.ro), True, T.dur, T.gold)["gold"]["all_time"]
+    assert g["net"] == T.gold(net) and g["net_per_hour"] == T.gold(round(net / hours))
+    assert g["play_net"] == T.gold(net - mail) and g["play_net_per_hour"] == T.gold(w["net_copper_per_hour"])
+    assert g["mail_and_auction_in"] == T.gold(mail) and "-" not in g["net_per_hour"]

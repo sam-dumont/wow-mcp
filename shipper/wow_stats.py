@@ -4389,7 +4389,9 @@ CL_MOB = re.compile(r"(?:Creature|Vehicle)-\d+-\d+-\d+-\d+-(\d{1,10})-[0-9A-Fa-f
 # 7: the opener is something the player did (fight_act, fight_struck): a
 # priest buffed with a druid's Thorns, hit before casting, opened with Thorns
 # under 6. A damage shield's hits are their own spell row (`by` shield).
-FIGHT_READER = 7
+# 8: an enemy player or its pet that attacks the player is an attacker
+# (attackers, attackers_peak): a battleground death read 0 attackers.
+FIGHT_READER = 8
 # One cast's hits on several units: Cleave's and Swipe's share a timestamp,
 # a Multi-Shot volley's two hits were 52 ms and 222 ms apart on the owner's
 # log (projectile travel): one cast within 0.25 s. A periodic tick counts only
@@ -5284,6 +5286,8 @@ def fight_detail(f: dict, x: dict, known: frozenset | set, realm: str | None) ->
                 p["damage"] = p.get("damage", 0) + n
         m = None if "pc" in u else CL_MOB.fullmatch(guid)
         if not m:  # a player, or a player's pet: an opponent
+            if "a0" in u:  # it attacked the player: part of the pull's size, as a creature is
+                attacks.append((u["a0"], u["a1"]))
             p = entry(guid)
             if p is None:
                 continue
