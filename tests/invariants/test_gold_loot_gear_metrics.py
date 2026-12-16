@@ -153,6 +153,20 @@ def test_looted_items_equal_the_loot_outside_trips(built):
     assert got == want
 
 
+def test_loot_windows_by_creature_and_item_are_the_records_that_held_it(built):
+    """The farm answer's own source (wowstats.mcp.proftools._own_loot): the loot windows of a creature that held
+    an item, over the creature's kill records, is the player's measured drop rate."""
+    db = built["db"]
+    want = {(n, i): w for n, i, w in db.execute(
+        "SELECT r.npc_id, li.item_id, COUNT(DISTINCT li.rec_id) FROM loot_items li JOIN records r "
+        "ON r.rec_id = li.rec_id WHERE r.npc_id IS NOT NULL AND li.item_id IS NOT NULL GROUP BY 1, 2")}
+    got = {(r["npc_id"], r["item_id"]): r["loot_windows"] for r in ask(built, {
+        "metrics": ["loot_windows"], "group_by": ["npc_id", "item_id"],
+        "where": [{"dimension": "npc_id", "op": "is not null"}, {"dimension": "item_id", "op": "is not null"}]})}
+    assert got == want
+    assert built["name"] == "seed" or want, "the history loots creatures"
+
+
 def test_upgrade_gain_share_is_the_advice_s_per_item_and_slot(built):
     db = built["db"]
     want = {(i, s, w): g for i, s, w, g in db.execute(

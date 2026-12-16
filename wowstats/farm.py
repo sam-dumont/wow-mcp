@@ -79,13 +79,29 @@ def _zone_match(want: str | None, map_id: str, name: str | None) -> bool:
     return w == map_id or w in str(name or "").lower()
 
 
-def own_rows(rows) -> list[dict]:
-    """The player's own loot per creature, zone and reagent, from the analysis copy's
-    (npc, zone, map, low level, high level, dungeon, kills, loots, item, loots with it, items) rows
-    (wowstats.mcp.proftools._own_loot)."""
-    return [{"npc": int(r[0]), "zone": r[1], "map": r[2], "levels": [r[3], r[4]] if r[3] is not None else None,
-             "dungeon": bool(r[5]), "kills": int(r[6] or 0), "loots": int(r[7] or 0), "item": int(r[8]),
-             "seen": int(r[9] or 0), "items": int(r[10] or 0)} for r in rows if r[0] is not None]
+def own_rows(loot: list[dict], kills: list[dict]) -> list[dict]:
+    """The player's own loot per creature, zone and reagent, from the semantic layer's rows
+    (wowstats.mcp.proftools._own_loot): `loot` by npc_id, zone, item_id and trip_id (loot_windows,
+    looted_items), `kills` by npc_id, zone and npc_level (kill_records)."""
+    killed: dict[tuple, dict] = {}
+    for k in kills:
+        e = killed.setdefault((k["npc_id"], k["zone"]), {"kills": 0, "levels": []})
+        e["kills"] += int(k.get("kill_records") or 0)
+        if k.get("npc_level") is not None:
+            e["levels"].append(int(k["npc_level"]))
+    rows: dict[tuple, dict] = {}
+    for r in loot:
+        if r.get("npc_id") is None or r.get("item_id") is None:
+            continue
+        key = (int(r["npc_id"]), r.get("zone"), int(r["item_id"]))
+        k = killed.get((r["npc_id"], r.get("zone"))) or {"kills": 0, "levels": []}
+        o = rows.setdefault(key, {"npc": key[0], "zone": key[1], "item": key[2], "dungeon": False,
+                                  "kills": k["kills"], "seen": 0, "items": 0,
+                                  "levels": [min(k["levels"]), max(k["levels"])] if k["levels"] else None})
+        o["dungeon"] = o["dungeon"] or r.get("trip_id") is not None
+        o["seen"] += int(r.get("loot_windows") or 0)
+        o["items"] += int(r.get("looted_items") or 0)
+    return list(rows.values())
 
 
 def _by_item(drops) -> list[dict]:
@@ -172,7 +188,7 @@ def spots(line: int, level: int, zone: str | None = None, offset: int = 0, limit
         if o["dungeon"]:
             dungeon(n.get("instance") or o["zone"] or "a dungeon", drop, n.get("name"))
             continue
-        m = str(o["map"]) if str(o["map"]) in zones else by_name.get(str(o["zone"] or "").lower())
+        m = by_name.get(str(o["zone"] or "").lower())
         if m is None:
             m = f"zone:{o['zone']}"
             names[m] = o["zone"]

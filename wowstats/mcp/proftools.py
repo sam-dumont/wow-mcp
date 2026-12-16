@@ -346,44 +346,39 @@ def who_for(ctx: T.Ctx, char: str) -> tuple[dict, crafting.Who | None, dict | No
     return g, who, rate
 
 
-# The player's own loot per creature, zone and item (wowstats.farm.own_rows): its kills, its loot windows, and
-# the windows that held the item. A kill is a `kill` record; a loot window one `loot` record (one per source).
-OWN_LOOT = """
-WITH k AS (SELECT npc_id, zone, COUNT(*) AS kills, MIN(npc_level) AS lo, MAX(npc_level) AS hi,
-                  MAX(CASE WHEN dungeon_trip_id IS NULL THEN 0 ELSE 1 END) AS inside, ANY_VALUE(map_id) AS map
-           FROM records WHERE kind = 'kill' AND npc_id IS NOT NULL GROUP BY npc_id, zone),
-w AS (SELECT npc_id, zone, COUNT(*) AS loots, ANY_VALUE(map_id) AS map,
-             MAX(CASE WHEN dungeon_trip_id IS NULL THEN 0 ELSE 1 END) AS inside
-      FROM records WHERE kind = 'loot' AND npc_id IS NOT NULL GROUP BY npc_id, zone),
-d AS (SELECT r.npc_id, r.zone, li.item_id, COUNT(DISTINCT r.rec_id) AS seen, SUM(li.count) AS n
-      FROM loot_items li JOIN records r ON r.rec_id = li.rec_id
-      WHERE r.kind = 'loot' AND r.npc_id IS NOT NULL AND li.item_id IN ({items})
-      GROUP BY r.npc_id, r.zone, li.item_id)
-SELECT d.npc_id, d.zone, COALESCE(k.map, w.map), k.lo, k.hi, GREATEST(COALESCE(k.inside, 0), w.inside),
-       COALESCE(k.kills, 0), w.loots, d.item_id, d.seen, d.n
-FROM d JOIN w ON w.npc_id = d.npc_id AND w.zone IS NOT DISTINCT FROM d.zone
-LEFT JOIN k ON k.npc_id = d.npc_id AND k.zone IS NOT DISTINCT FROM d.zone
-ORDER BY d.npc_id, d.zone, d.item_id
-"""
+def _chunks(ids: list[int]) -> list[list[int]]:
+    """`in` filters of the layer's size (wowstats.analysis.semantic.MAX_IN values a filter)."""
+    from wowstats.analysis.semantic import MAX_IN
+
+    return [ids[i:i + MAX_IN] for i in range(0, len(ids), MAX_IN)]
 
 
 def _own_loot(ctx: T.Ctx, char: str, lines) -> list[dict]:
-    """The character's own loot of the lines' reagents (wowstats.farm.own_rows): a source of its own beside the
-    bundled ones. Empty when the character's copy can't be read; the answer stands on the rest."""
+    """The character's own loot of the lines' reagents, through the semantic layer (wowstats.farm.own_rows): per
+    creature and zone, the loot windows that held each item and the kills of that creature. A source of its own
+    beside the bundled ones; empty when the character's layer can't be read, and the answer stands on the rest."""
     from wowstats import farm
 
     want = sorted({int(i) for i, r in (farm.reference().get("reagents") or {}).items()
                    if set(r.get("lines") or ()) & set(lines)})
-    cp = T.copy_of(ctx, char) if want else None
-    if cp is None:
+    m = T.metrics(ctx, char) if want else None
+    if m is None:
         return []
     try:
-        return farm.own_rows(cp.execute(OWN_LOOT.format(items=",".join(map(str, want)))).fetchall())
+        got = [r for part in _chunks(want)
+               for r in m.ask(metrics=["loot_windows", "looted_items"],
+                              group_by=["npc_id", "zone", "item_id", "trip_id"],
+                              where=[{"dimension": "item_id", "op": "in", "value": part},
+                                     {"dimension": "npc_id", "op": "is not null"}])]
+        kills = [r for part in _chunks(sorted({r["npc_id"] for r in got}))
+                 for r in m.ask(metrics=["kill_records"], group_by=["npc_id", "zone", "npc_level"],
+                                where=[{"dimension": "npc_id", "op": "in", "value": part}])]
     except Exception:  # noqa: BLE001 - the answer stands without it; the log keeps the bug
         import logging  # noqa: PLC0415
 
         logging.getLogger(__name__).exception("professions: no own loot for %s", char)
         return []
+    return farm.own_rows(got, kills)
 
 
 def t_professions(ctx: T.Ctx, args: dict) -> dict:

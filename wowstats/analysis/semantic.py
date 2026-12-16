@@ -202,7 +202,8 @@ VIEWS = {
                    "LAG(t) OVER (ORDER BY t) AS pt, LAG(rested_xp) OVER (ORDER BY t) AS pr FROM xp) x "
                    "WHERE x.pr > x.r"),
     # The loot with the record it came in: its trip, level and zone.
-    "sem_loot": ("SELECT li.item_id, li.count AS n, li.t, r.dungeon_trip_id, r.level, r.zone, r.session_id, "
+    "sem_loot": ("SELECT li.item_id, li.count AS n, li.t, li.rec_id, r.npc_id, r.dungeon_trip_id, r.level, r.zone, "
+                 "r.session_id, "
                  "{ts:li.t} AS at_local, {who} FROM loot_items li JOIN records r ON r.rec_id = li.rec_id"),
     # The gear advice's upgrades (one row per item and source) with each
     # item's place in its slot among those wearable now: 1 is the biggest

@@ -137,9 +137,13 @@ def test_farm_counts_recordings_boss_loot_and_the_players_own_loot_as_sources(mo
                {"npc": 14, "src": "polestar", "voters": 4, "windows": 13, "trusted": True},
                {"npc": 15, "src": "foreverdb", "pct": 85.71, "instance": "spire", "kills": 14}]}}}
     monkeypatch.setattr(farm, "_ref", ref)
-    own = farm.own_rows([(14, "Hills", 2, 54, 55, 0, 12, 10, 102, 4, 7),  # the Lurker: 4 of 12 kills
-                         (16, "Elsewhere", 99, 50, 50, 0, 3, 3, 102, 1, 1),  # a creature no bundled source names
-                         (10, "Marsh", 1, 5, 6, 0, 9, 9, 999, 9, 9)])  # an item of no reagent of the line
+    loot = [{"npc_id": 14, "zone": "Hills", "item_id": 102, "trip_id": None, "loot_windows": 4, "looted_items": 7},
+            {"npc_id": 16, "zone": "Elsewhere", "item_id": 102, "trip_id": None, "loot_windows": 1, "looted_items": 1},
+            {"npc_id": 10, "zone": "Marsh", "item_id": 999, "trip_id": None, "loot_windows": 9, "looted_items": 9}]
+    kills = [{"npc_id": 14, "zone": "Hills", "npc_level": 54, "kill_records": 7},  # the Lurker: 4 of 12 kills
+             {"npc_id": 14, "zone": "Hills", "npc_level": 55, "kill_records": 5},
+             {"npc_id": 16, "zone": "Elsewhere", "npc_level": 50, "kill_records": 3}]  # no bundled source names it
+    own = farm.own_rows(loot, kills)  # the third: an item of no reagent of the line
     got = farm.spots(197, 54, own=own)
     hills = next(z for z in got["zones"] if z["zone"] == "Hills")
     lurker = next(c for c in hills["creatures"] if c["name"] == "Lurker")
