@@ -263,6 +263,10 @@ def post_key(url: str) -> str | None:
 
 
 def post_url(key: str) -> str:
+    """A coverage key back as its URL: a forum post's from its post_key; an official page (the hotfixes article)
+    is kept under its own URL, which is its key."""
+    if key.startswith("https://"):
+        return key
     host, topic, n = key.split("/")
     return f"https://{host}/en/wow/t/{topic}/{n}"
 
@@ -323,14 +327,17 @@ def save(doc: dict) -> None:
 
 
 def check(sources: dict[str, str]) -> tuple[list[str], dict[str, list[dict]]]:
-    """The coverage of the posts the official pass read line by line in a run ({url: its text, one line per
-    row}) as the KB's coverage.json and the KB hold them: (problems, {post URL: cover()}). One post read under
-    two URLs is one post. A read post with no entry is a problem, as is each line nothing covers."""
+    """The coverage of the posts and pages the official pass read line by line in a run ({url: its text, one
+    line per row}) as the KB's coverage.json and the KB hold them: (problems, {post URL: cover()}). One post read
+    under two URLs is one post; an official page (the hotfixes article: its lines new since its last read) is
+    keyed by its URL. Before 2026-12-16 only forum posts were checked, and 11 new lines of the 15 Dec hotfixes
+    reached neither the KB nor a refusal without a word. A read post with no entry is a problem, as is each line
+    nothing covers."""
     doc, quotes, ids = load(), kb_quotes(), kb_ids()
     problems, table = [], {}
     read: dict[str, str] = {}
     for u, text in sources.items():
-        key = post_key(u)
+        key = post_key(u) or u
         if key and len(text.split("\n")) >= len(read.get(key, "").split("\n")):
             read[key] = text
     for key in sorted(read):

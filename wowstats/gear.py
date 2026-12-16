@@ -3268,7 +3268,10 @@ def advise(ref: Reference, sheet: dict, *, level: int, zone: str | None = None, 
     # against, the biggest gain in points (a percent says little against a
     # weak item), gains against a random-suffix item (scored on its base
     # only) after those.
+    # Two values equal once rounded (a near tie whose effort penalty is under the rounding) go easier first,
+    # never by item id: the penalty that made them equal is what tells them apart.
     upgrades.sort(key=lambda u: (not u["now"], bis_order(u), 1 if u["vs_unknown"] else 0, -(u["value"] or 0),
+                                 EFFORT.index(u["effort"]) if u.get("effort") in EFFORT else len(EFFORT),
                                  u["item_id"]))
     alternatives(upgrades)
 

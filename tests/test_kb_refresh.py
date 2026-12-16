@@ -283,23 +283,32 @@ def skip_all(kw: dict, statements: list[dict]) -> list[dict]:
 def test_a_recorded_patch_makes_a_schema_valid_lane(state):
     known = {k["id"] for k in refresh.official_statements()}
     sup = sorted(i for i in known if not i.startswith("rule:"))[0]
+    short = next(i.split(":", 1)[1] for i in sorted(known) if ":" in i and not i.startswith("rule:")
+                 and sum(k.endswith(":" + i.split(":", 1)[1]) for k in known) == 1)
     answer = {"statements": [
         {"topic": "pets", "text": "Hunter pets lose happiness at the normal rate again.", "confidence": "high",
          "supersedes": "", "quote": "Fixed an issue where Hunter pets lost happiness too fast."},
         {"topic": "x", "text": "Replaces an older line.", "confidence": "medium", "supersedes": sup, "quote": "Fixed an issue where Hunter pets lost happiness too fast."},
-        {"topic": "x", "text": "Points at nothing.", "confidence": "high", "supersedes": "nope:1", "quote": "Fixed an issue where Hunter pets lost happiness too fast."}]}
+        {"topic": "x", "text": "Points at nothing.", "confidence": "high", "supersedes": "nope:1", "quote": "Fixed an issue where Hunter pets lost happiness too fast."},
+        # The id's end only, as the model wrote forum-2447984-1 for refresh-2026-12-13:forum-2447984-1 (16 Dec).
+        {"topic": "x", "text": "Replaces it by its short id.", "confidence": "medium", "supersedes": short,
+         "quote": "Fixed an issue where Hunter pets lost happiness too fast."}]}
     client = Client(answer)
     out = refresh.run(["hotfixes"], client, Fetch({state["official"][0]["url"]: PAGE.encode()}), cap=3.0,
                       day="2026-11-20")
     doc = out["doc"]
     allow = kbschema.load_allow()
     assert kbschema.check_file(doc, allow) == []
-    assert [s["text"] for s in doc["statements"]] == [a["text"] for a in answer["statements"][:2]]
+    # A pointer to nothing the KB holds loses the pointer, never the statement: its quote is on the page (on
+    # 16 Dec eight hotfix lines were refused for the pointer alone and reached the KB under no form).
+    assert [s["text"] for s in doc["statements"]] == [a["text"] for a in answer["statements"]]
+    assert "supersedes" not in doc["statements"][2]
+    assert doc["statements"][3]["supersedes"] == next(k for k in known if k.endswith(":" + short))
     s = doc["statements"][0]
     assert (s["source_url"], s["source_type"], s["last_verified"], s["scope"]) == (
         state["official"][0]["page"] if "page" in state["official"][0] else state["official"][0]["url"],
         "official", "2026-11-20", "forever")
-    assert doc["statements"][1]["supersedes"] == sup and out["refused"] == 1 and doc["open_questions"]
+    assert doc["statements"][1]["supersedes"] == sup and out["refused"] == 0
     # Each carries the page's own words it rests on, checked against the page (wowstats.analysis.kbfacts).
     assert s["sources"] == [{"url": s["source_url"], "date": "2026-11-20", "quote": answer["statements"][0]["quote"]}]
     assert s["agree"] == 1
@@ -785,7 +794,7 @@ def test_a_changed_page_sends_only_its_new_lines_under_their_headings(state, mon
                         cap=3.0, state=state, day="2026-12-11")
     seen = first["coverage"]["pages"][url]
     assert seen["read"] == "2026-12-11" and len(seen["seen"]) == len(DAY1)
-    monkeypatch.setattr(refresh.coverage, "load", lambda: {"posts": {}, "pages": first["coverage"]["pages"]})
+    monkeypatch.setattr(refresh.coverage, "load", lambda: first["coverage"])
     client = Client({"statements": []})
     out = refresh.run(["hotfixes"], client, Fetch({p["url"]: hotfixes([("December 12", DAY2), ("December 11", DAY1)])}),
                       cap=3.0, state=state, day="2026-12-12")
@@ -795,11 +804,40 @@ def test_a_changed_page_sends_only_its_new_lines_under_their_headings(state, mon
     assert not any(t in sent for t in DAY1) and "December 11" not in sent
     assert out["read"] == ["hotfixes"] and len(out["coverage"]["pages"][url]["seen"]) == len(DAY1) + 1
     # Nothing new on the page: no call, still read.
-    monkeypatch.setattr(refresh.coverage, "load", lambda: {"posts": {}, "pages": out["coverage"]["pages"]})
+    monkeypatch.setattr(refresh.coverage, "load", lambda: out["coverage"])
     quiet = Client({"statements": []})
     again = refresh.run(["hotfixes"], quiet, Fetch({p["url"]: hotfixes([("December 12", DAY2), ("December 11", DAY1)])}),
                         cap=3.0, state=state, day="2026-12-13")
     assert page_calls(quiet) == [] and again["read"] == ["hotfixes"]
+
+
+def test_every_new_line_of_the_hotfixes_page_lands_or_the_page_stays_pending(state, monkeypatch, tmp_path):
+    """16 Dec 2026: the hotfixes page's new lines had no coverage check (forum posts only). Eleven of the 15 Dec
+    lines reached neither a row nor a refusal, were marked seen, and no run would have asked again. A page's
+    lines now take a post's path: asked again once, then the page stays pending; what the model skips is a
+    refusal under the page's URL, which the coverage gate reads; a seen line nothing accounts for is resent."""
+    monkeypatch.setenv("KB_SOURCES", str(tmp_path / "s.jsonl"))
+    p = next(p for p in state["official"] if p["key"] == "hotfixes")
+    url = p.get("page") or p["url"]
+    new = ["Gnomish Test Rods carried by made-up wardens now hum 3% louder while their owner is in combat (was 2%).",
+           "Test Wardens in the made-up glade no longer patrol past the lake after their leader is defeated.",
+           "Fixed an issue where the made-up Test Lantern could be looted twice from the same chest in the glade."]
+    page = {p["url"]: hotfixes([("December 15", new)])}
+    silent = Client({"statements": [], "skipped": []})  # accounts for no line
+    out = refresh.run(["hotfixes"], silent, Fetch(page), cap=3.0, state=state, day="2026-12-11")
+    assert out["unread"] == ["hotfixes"] and len(page_calls(silent)) == 2
+    assert refresh.web.line_reads(str(tmp_path / "s.jsonl")) == {}
+    # Answered: each line a refusal with its reason, under the page's own URL, and the gate's read is its lines.
+    out = refresh.run(["hotfixes"], Client({"statements": []}), Fetch(page), cap=3.0, state=state, day="2026-12-11")
+    assert out["read"] == ["hotfixes"] and out["coverage"]["posts"][url]["lines"] == len(new)
+    read = refresh.web.line_reads(str(tmp_path / "s.jsonl"))[url]
+    assert all(t in read for t in new)
+    # Seen on the page as the 15 Dec lines were, but accounted for by nothing: sent again.
+    monkeypatch.setattr(refresh.coverage, "load", lambda: {"posts": {}, "pages": out["coverage"]["pages"]})
+    again = Client({"statements": []})
+    refresh.run(["hotfixes"], again, Fetch(page), cap=3.0, state=state, day="2026-12-12")
+    call, = page_calls(again)
+    assert all(t in call["messages"][0]["content"][1]["text"] for t in new)
 
 
 def test_one_new_hotfix_entry_costs_cents_not_dollars(state, monkeypatch):
@@ -811,7 +849,7 @@ def test_one_new_hotfix_entry_costs_cents_not_dollars(state, monkeypatch):
     old = [("December 11", DAY1 * 1)]
     page = hotfixes(old)
     first = refresh.run(["hotfixes"], Client({"statements": []}), Fetch({p["url"]: page}), cap=3.0, state=state)
-    monkeypatch.setattr(refresh.coverage, "load", lambda: {"posts": {}, "pages": first["coverage"]["pages"]})
+    monkeypatch.setattr(refresh.coverage, "load", lambda: first["coverage"])
     m = refresh.Meter(3.0)
     client = Client({"statements": []})
     refresh.run(["hotfixes"], client, Fetch({p["url"]: hotfixes([("December 12", DAY2)] + old)}), cap=3.0,
@@ -1202,7 +1240,8 @@ def test_an_answer_cut_at_max_tokens_is_asked_again_in_halves(state):
         n = text.count("Spell number")
         sizes.append(n)
         return SimpleNamespace(stop_reason="max_tokens" if n > 20 else "end_turn", usage=client.usage,
-                               content=[SimpleNamespace(type="text", text=json.dumps(client.answer))])
+                               content=[SimpleNamespace(type="text", text=json.dumps(
+                                   {**client.answer, "skipped": skip_all(kw, [])}))])
 
     client.messages = SimpleNamespace(create=create)
     out = refresh.run(["hotfixes"], client, Fetch({url: page.encode()}), cap=10.0, state=state)

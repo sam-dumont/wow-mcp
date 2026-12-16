@@ -111,7 +111,9 @@ def test_the_refresh_pass_rewrites_a_copy_once_then_drops_it():
     answers = [
         # Each with the page's own words: the refresh drops a proposal without them (kbfacts labels).
         {"statements": [{"topic": "xp", "text": copy_a, "confidence": "high", "supersedes": "", "quote": QUOTE},
-                        {"topic": "xp", "text": copy_b, "confidence": "high", "supersedes": "", "quote": QUOTE}]},
+                        {"topic": "xp", "text": copy_b, "confidence": "high", "supersedes": "", "quote": QUOTE}],
+         # Every line accounted for: a page's lines are checked like a staff post's (16 Dec 2026).
+         "skipped": [{"post_number": 0, "quote": "Hotfixes, November 19, 2026.", "known": "", "why": "a date"}]},
         # The rewrite: the first restated, the second copied again.
         {"texts": [{"n": 0, "text": "A grey mob for the party's top level gives no XP to anyone."},
                    {"n": 1, "text": copy_b}]}]

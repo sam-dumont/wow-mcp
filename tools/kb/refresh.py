@@ -428,17 +428,22 @@ def line_key(line: str) -> str:
     return hashlib.sha1(coverage.norm(line).encode("utf-8")).hexdigest()[:12]
 
 
-def changed_part(lines: list[str], seen: set[str], quotes: dict[str, str]) -> list[str]:
+def changed_part(lines: list[str], seen: set[str], quotes: dict[str, str], entry: dict | None = None) -> list[str]:
     """What of an official page the model reads: the lines that need an answer and weren't on the page when
     it was last read (`seen`: their line_key), each after the headings it sits under. The hotfixes page only
     grows: a new day's entry changed its hash, and before 2026-12-12 the pass read all of it again (566 lines,
-    4 calls, $1.59 at worst, 12 Dec: over what the cap had left)."""
+    4 calls, $1.59 at worst, 12 Dec: over what the cap had left). A line seen before that the page's coverage
+    entry (`entry`) neither refuses nor maps, and no KB record quotes, is read again: seen meant only "was on
+    the page", and on 2026-12-16 the 15 Dec lines the answer dropped were marked seen and never asked again."""
+    e = entry or {}
+    done = {c["line"] for c in coverage.cover(lines, {}, e.get("refused") or [], e.get("mapped"))
+            if c.get("by") or c.get("refused")}
     out, heads, sent = [], [], set()
     for ln in lines:
         if ln.startswith(coverage.STRUCTURAL):
             heads = [h for h in heads if h != ln][-2:] + [ln]  # the nearest three headings above
             continue
-        if line_key(ln) in seen or not _fresh(ln, quotes):
+        if (line_key(ln) in seen and ln in done) or not _fresh(ln, quotes):
             continue
         out += [h for h in heads if h not in sent]
         sent.update(heads)
@@ -667,6 +672,12 @@ def halves(piece: dict[int, list[str]], quotes: dict[str, str]) -> list[dict[int
     return pieces(piece, quotes, (n + 1) // 2) if n > 1 else []
 
 
+def line_url(page_url: str, n: int, posts) -> str:
+    """Where a read's lines are accounted for (coverage.json): a staff post's URL, or the page's own for an
+    official page read line by line (post 0)."""
+    return f"{page_url}/{n}" if posts else page_url
+
+
 def by_priority(keys: list[str], watched: dict[str, dict]) -> list[str]:
     """Staff threads (discourse) first, then the other official pages, each in the order given: blue posts
     are the input that matters most (owner, 2026-12-08), and the cap must never fall on them for a page
@@ -676,7 +687,7 @@ def by_priority(keys: list[str], watched: dict[str, dict]) -> list[str]:
 
 def post_coverage(posts_lines: dict[int, list[str]], page_url: str, day: str, kept: list[dict],
                   refused: list[dict], skipped: list[dict], ids: set[str], doc: dict,
-                  prior: dict | None = None) -> None:
+                  prior: dict | None = None, posts=True) -> None:
     """Each post read into the coverage file (tools/kb/coverage.py): its lines; the model's skipped lines (a
     `known` id the KB holds is a mapping, any other a refusal with why); the proposals the code refused, with
     why. A kept statement covers its line by its quote once folded."""
@@ -685,24 +696,26 @@ def post_coverage(posts_lines: dict[int, list[str]], page_url: str, day: str, ke
         mapped = [{"quote": x.get("quote"), "by": x["known"]} for x in mine if str(x.get("known") or "") in ids]
         why = [{"quote": x.get("quote"), "why": x.get("why") or ""} for x in mine
                if str(x.get("known") or "") not in ids and str(x.get("why") or "").strip().lower() != "known"]
+        url = line_url(page_url, n, posts)
         why += [{"quote": (r.get("sources") or [{}])[0].get("quote"), "why": f"refused by the code: {r['why']}"}
-                for r in refused if r.get("source_url") == f"{page_url}/{n}"]
+                for r in refused if r.get("source_url") == url]
         # What the post's entry already accounted for (mark_done kept those lines from the model): kept.
-        was = ((prior or {}).get("posts") or {}).get(coverage.post_key(f"{page_url}/{n}") or "") or {}
+        was = ((prior or {}).get("posts") or {}).get(coverage.post_key(url) or url) or {}
         why += [x for x in was.get("refused") or [] if x not in why]
         mapped += [x for x in was.get("mapped") or [] if x not in mapped and x.get("by") in ids]
-        coverage.record(doc, f"{page_url}/{n}", day, lines, why, mapped)
+        coverage.record(doc, url, day, lines, why, mapped)
 
 
 def uncovered(posts_lines: dict[int, list[str]], props: list[dict], skipped: list[dict], quotes: dict[str, str],
-              prior: dict, page_url: str) -> dict[int, list[str]]:
+              prior: dict, page_url: str, posts=True) -> dict[int, list[str]]:
     """The post lines the coverage gate would find unaccounted for (coverage.cover): no KB quote, no proposal's
     quote, no line the model skipped with a reason or a known id, none the post's earlier entry covers."""
     mine = dict(quotes) | {coverage.norm(str(p.get("quote") or "")): "proposal" for p in props
                            if str(p.get("quote") or "").strip()}
     out: dict[int, list[str]] = {}
     for n, ls in posts_lines.items():
-        was = prior.get(coverage.post_key(f"{page_url}/{n}") or "") or {}
+        url = line_url(page_url, n, posts)
+        was = prior.get(coverage.post_key(url) or url) or {}
         here = [x for x in skipped if (x.get("post_number") or n) == n or len(posts_lines) == 1]
         refused = [{"quote": x.get("quote"), "why": x.get("why") or "known"} for x in here] + list(
             was.get("refused") or [])
@@ -755,6 +768,17 @@ def quoted_in(quote: str, page: str) -> bool:
     return bool(quote.strip()) and norm(quote) in norm(page or "")
 
 
+def supersedes_id(sup: str, known_ids: set[str]) -> str:
+    """The known statement a proposal replaces: its id, or the one known id it is the end of (the model wrote
+    `forum-2447984-1` for refresh-2026-12-13:forum-2447984-1). "" when it names nothing the KB holds: the
+    statement is kept without it. On 2026-12-16 eight 15 Dec hotfix lines (Holy Shock, Tidal Focus, Mana Tide
+    Totem...) were refused for that pointer alone, their quotes checked, and reached the KB under no form."""
+    if not sup or sup in known_ids:
+        return sup
+    ends = [i for i in known_ids if i.endswith(f":{sup}")]
+    return ends[0] if len(ends) == 1 else ""
+
+
 def to_records(props: list[dict], page_url: str, page_key: str, allow: dict, day: str,
                known_ids: set[str], source: str = "", start: int = 0,
                posts: dict[int, str] | None = None) -> tuple[list[dict], list[dict]]:
@@ -783,11 +807,8 @@ def to_records(props: list[dict], page_url: str, page_key: str, allow: dict, day
         if not quote or not quoted_in(quote, evidence):
             refused.append({**rec, "why": "its quote is not on the page" if quote else "no quote from the page"})
             continue
-        sup = str(p.get("supersedes") or "").strip()
+        sup = supersedes_id(str(p.get("supersedes") or "").strip(), known_ids)
         if sup:
-            if sup not in known_ids:
-                refused.append({**rec, "why": f"supersedes {sup!r}, which the knowledge base doesn't hold"})
-                continue
             rec["supersedes"] = sup
         errs = kbschema.check(rec, allow) + ([] if text else ["no text"])
         why = verbatim.copied(text, evidence) if text and evidence else ""
@@ -836,9 +857,11 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
         lines = got.get("lines") or {}
         if got.get("posts"):
             lines = mark_done(lines, p.get("page") or p["url"], done)
-        elif lines:  # a page: only what changed since it was last read
-            seen = set(((done.get("pages") or {}).get(p.get("page") or p["url"]) or {}).get("seen") or [])
-            lines = {0: changed_part(lines[0], seen, quotes)}
+        elif lines:  # a page: only what changed since it was last read, and what it never accounted for
+            page_url = p.get("page") or p["url"]
+            seen = set(((done.get("pages") or {}).get(page_url) or {}).get("seen") or [])
+            lines = {0: changed_part(lines[0], seen, quotes, (done.get("posts") or {}).get(page_url))}
+            got = {**got, "read_lines": lines}
         # A piece whose every line the KB already quotes needs no call.
         todo.append((key, p, got, [pc for pc in pieces(lines, quotes)
                                    if answers([ln for ls in pc.values() for ln in ls], quotes)]
@@ -863,7 +886,8 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
             unread.append(key)
             continue
         posts = got.get("posts")
-        lines = got.get("lines") or {}
+        # The lines this read accounts for: a thread's staff posts, or a page's lines read this time.
+        lines = (got.get("lines") or {}) if posts else (got.get("read_lines") or {})
         # What the quotes are checked against: a thread's posts as the model reads them, a page's whole text.
         text = post_text(lines, quotes) if posts else got["text"]
         props: list[dict] | None = []
@@ -892,16 +916,17 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
                     props = None
                     break
                 props += got_props
-                if not queue and posts and not retried:
+                if not queue and lines and not retried:
                     # A line the answer left in neither list fails the coverage gate and, with it, the whole PR
                     # (11 Dec 2026, #785). It is asked once more on its own; still missing, the page stays pending.
                     retried = True
-                    if missing := uncovered(lines, props, unanswered, quotes, done.get("posts") or {}, page_url):
+                    if missing := uncovered(lines, props, unanswered, quotes, done.get("posts") or {}, page_url,
+                                            posts):
                         print(f"{key}: {sum(map(len, missing.values()))} lines in neither list; asking again",
                               file=sys.stderr)
                         queue.append(missing)
-            if props is not None and posts and uncovered(lines, props, unanswered, quotes,
-                                                         done.get("posts") or {}, page_url):
+            if props is not None and lines and uncovered(lines, props, unanswered, quotes,
+                                                         done.get("posts") or {}, page_url, posts):
                 skipped.append(f"{key}: the model left lines in neither list twice; left pending")
                 props = None
         except OverBudget as e:  # a piece cut in halves asked more calls than the page planned
@@ -924,6 +949,8 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
                              lines=bool(lines.get(n)))
         else:
             web.remember(page_url, text)
+            if lines.get(0):  # the lines read this time, one per row, for the coverage gate
+                web.remember(page_url, "\n".join(lines[0]), lines=True)
             if got.get("lines"):  # the page as read: the next read sends only what is new (changed_part)
                 cov.setdefault("pages", {})[page_url] = {
                     "read": day, "seen": sorted({line_key(ln) for ln in coverage.post_lines(got["lines"][0])})}
@@ -937,9 +964,9 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
         statements += kept + kept2
         dropped = [c for c, t in zip(copies, texts, strict=True) if not t]
         refused += [b for b in bad if not b.get("copy")] + bad2 + dropped
-        if posts:
+        if lines:
             post_coverage(lines, page_url, day, kept + kept2, [b for b in bad if not b.get("copy")] + bad2 + dropped,
-                          unanswered, ids, cov, done)
+                          unanswered, ids, cov, done, posts)
         read.append(key)
         versions[key] = got["version"]
     doc = {"schema": 2, "lane": f"refresh-{day}", "title": f"Official pages changed, {day} (model proposals)",
