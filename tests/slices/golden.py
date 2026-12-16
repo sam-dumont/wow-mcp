@@ -20,6 +20,7 @@ refused it (owner, 2026-11-25: treat it like a moved upgrade).
 
     uv run python -m tests.slices.golden --check     # what went away (exit 1), what is new
     uv run python -m tests.slices.golden --write     # take the current behaviour as the snapshot
+    uv run python -m tests.slices.golden --since REF # the snapshot's changes since REF, for a PR's text
 
 Keys hold names, ids and counts only, never a number the data moves (an XP
 figure, a time) nor the knowledge base's wording, so a pace change or a
@@ -132,14 +133,42 @@ def moved(gone: list[str], new: dict) -> list[str]:
     return out
 
 
+def since(ref: str) -> str:
+    """The snapshot's changes from `ref` to the tree, as Markdown for the KB
+    refresh's PR text: each key that went away with why it may (a pick or an
+    upgrade that moved with the data), and each new key. Empty when the
+    snapshot didn't change."""
+    import subprocess
+
+    root = Path(__file__).resolve().parents[2]
+    r = subprocess.run(["git", "show", f"{ref}:tests/slices/golden.json"], cwd=root, capture_output=True, text=True)
+    now = stored()
+    gone, added = diff(json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else {}, now)
+    if not gone and not added:
+        return ""
+    mv = set(moved(gone, now))
+    out = ["", "## Golden characters: keys that changed", ""]
+    for g in gone:
+        m = DUNGEON_PICK.match(g)
+        why = (f"moved: {m.group(2)} is still in its dungeon list" if m and g in mv
+               else "moved: an upgrade" if g in mv else "went away")
+        out.append(f"- `{g}`: {why}")
+    out += [f"- `{a}`: new" for a in added]
+    return "\n".join(out) + "\n"
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--check", action="store_true", help="list what went away (exit 1) and what is new")
     g.add_argument("--write", action="store_true", help="store the current behaviour as the snapshot")
+    g.add_argument("--since", metavar="REF", help="print the snapshot's changes since REF (Markdown, for a PR)")
     ap.add_argument("--json", help="with --check: write {gone, added, moved} here (moved: the gone lines that "
                                    "are recommendations moving with the data)")
     a = ap.parse_args(argv)
+    if a.since:
+        sys.stdout.write(since(a.since))
+        return 0
     now = current()
     if a.write:
         PATH.write_text(json.dumps(now, indent=1, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")

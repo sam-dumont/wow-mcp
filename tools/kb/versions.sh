@@ -126,6 +126,7 @@ if [ "$ok" = 1 ]; then
   was=$(uvp -c 'from wowstats.kb import api; print(api.document("watch.json")["polestar"]["known"])')
   if checkout && exports polestar && hold; then
     if uvp tools/kb/bump.py regen --old "$was" --new "$tag" --why "$WHY" \
+      && uvp tools/kb/bump.py golden --as polestar --why "$WHY" \
       && uvp tools/kb/watch.py --accept polestar --release "$tag" && lanegate polestar; then
       commit "Polestar $tag: the tag, the exports and the test data"
     else
