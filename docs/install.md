@@ -70,9 +70,8 @@ the first event.
 COMPOSE_FILE=compose.yaml:compose.sqlite.yaml
 ```
 
-Overlays go in `.env` (`;` on Windows): a `-f` replaces them, and SQLite started without its
-file opens an empty VictoriaLogs. 184,000 events took 29 MiB in VictoriaLogs, 88 MiB in SQLite.
-`VL_MAX_DISK=20GiB` deletes the oldest days past that size.
+Overlays go in `.env` (`;` on Windows): a `-f` replaces them. `VL_MAX_DISK=20GiB` drops the
+oldest days past that size.
 
 To back up, stop the store and copy the volume:
 
@@ -88,9 +87,8 @@ and `secrets/` too. Never `wow-stats_vm-data`: Battle.net data lives 30 days at 
 
 ## Memory
 
-`ui` and VictoriaLogs get 1 GiB each (`UI_MEM_LIMIT`, `VL_MEM_LIMIT`). `ui` grows with your
-history and fits what it opens to its limit, so a long history wants `UI_MEM_LIMIT=2g`. 1 GiB
-is the floor.
+`ui` and VictoriaLogs get 1 GiB each (`UI_MEM_LIMIT`, `VL_MEM_LIMIT`). 1 GiB is the floor; a
+long history wants `UI_MEM_LIMIT=2g`.
 
 ```sh
 docker stats --no-stream
@@ -103,8 +101,8 @@ Two CPUs, no swap, nine characters (184,000 events):
 
 | Host | Result |
 |---|---|
-| 4 GiB, SQLite, `compose.small-host.yaml` | Publish in 5 min with the page, MCP and uploads busy. Peak 2.9 GiB |
-| 4 GiB, VictoriaLogs, renderer | Publish 634 s, but `ui` hit 1 GiB and exited: give it 2 |
+| 4 GiB, SQLite, `compose.small-host.yaml` | Publish in 5 min under load, peak 2.9 GiB |
+| 4 GiB, VictoriaLogs, renderer | Publish 634 s; `ui` needs 2 GiB |
 | 2 GiB, VictoriaLogs, renderer | Out of memory |
 | 2 GiB, SQLite, 3D off | Publish alone (386 s), `ui` stopped |
 | 1 GiB caps, three players, 89,000 events | Publish 70-87 s |
@@ -144,8 +142,8 @@ COMPOSE_FILE=compose.yaml:compose.caddy.yaml
 
 Caddy gets its certificates itself. Or `compose.traefik.yaml` (`ACME_EMAIL`), or `compose.nginx.yaml` (certificates in
 `nginx/certs/`). Point the shipper at `https://wow-full.example.org/ingest`. Your own proxy:
-pass `Host`, keep cookies on `/authorize`, `/consent`, `/oauth/callback`, no login on
-`/ingest`, `/install/*`, `/healthz` or the MCP (port 8090). The kit's files force `AUTH=basic`: friends need a login proxy of your own.
+pass `Host`, no login on `/ingest`, `/install/*`, `/healthz` or the MCP (port 8090). Friends:
+[Invite friends](#invite-friends).
 
 ## Your AI
 
@@ -176,23 +174,87 @@ More: [MCP](mcp.md), [Connect your AI](ai/connect.md).
 
 ## Friends
 
-Each friend gets a page, upload password, sealed link and AI login. It needs `AUTH=proxy`
-behind a login proxy that replaces `X-Forwarded-User` with the `sub`, plus `WOW_STATE_DIR`,
-`WOW_OWNER_SUB` and a friends list: [the settings](reference/environment.md#several-people-on-one-install).
+Each friend gets a page, an upload password, a sealed link and an AI login.
+
+### Invite friends
+
+The kit's proxy files force one basic login: that's you alone. Friends need `AUTH=proxy` behind a
+login proxy you run (oauth2-proxy here, started with `--set-xauthrequest --user-id-claim=sub`) that
+replaces `X-Forwarded-User` with each person's `sub`. Put a 32-character secret in
+`secrets/proxy`, the same value in your proxy's `WOW_PROXY_SECRET`, then add this file to
+`COMPOSE_FILE`:
+
+```yaml
+# compose.friends.yaml
+services:
+  ui:
+    environment:
+      AUTH: proxy
+      PROXY_SECRET_FILE: /run/wow-secrets/proxy
+      WOW_STATE_DIR: /data/people
+      WOW_OWNER_SUB: <your sub at the provider>
+      WOW_FRIENDS_FILE: /run/wow-friends/friends.json
+    volumes:
+      - ./friends:/run/wow-friends:ro
+```
+
+Your Caddy, on the kit's network, instead of `compose.caddy.yaml`:
+
+```
+{$WOW_FULL_HOST} {
+	request_header -X-Forwarded-User
+	@mcp path /mcp /mcp/* /authorize /token /register /revoke /consent /oauth/callback /.well-known/oauth-authorization-server /.well-known/oauth-authorization-server/* /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/*
+	handle @mcp {
+		reverse_proxy ui:8090
+	}
+	@open path /ingest /install/* /privacy /privacy/* /healthz
+	handle @open {
+		reverse_proxy ui:8080 {
+			header_up X-Proxy-Auth {env.WOW_PROXY_SECRET}
+		}
+	}
+	handle /oauth2/* {
+		reverse_proxy oauth2-proxy:4180
+	}
+	handle {
+		forward_auth oauth2-proxy:4180 {
+			uri /oauth2/auth
+			copy_headers X-Auth-Request-User>X-Forwarded-User
+			@login status 401
+			handle_response @login {
+				redir * /oauth2/sign_in?rd={scheme}://{host}{uri}
+			}
+		}
+		reverse_proxy ui:8080 {
+			header_up X-Proxy-Auth {env.WOW_PROXY_SECRET}
+		}
+	}
+}
+```
+
+`friends/friends.json` lists who gets in, `sub` to name:
 
 ```json
 {"3f2c9a10-5b7e-4c1d-9a8f-2e6b4d0c7a11": "frostbolt"}
 ```
 
-Changes apply within 10 seconds. A removed friend loses access at once; their data is deleted
-7 days later (`FRIENDS_PURGE_DAYS`). Send them [Join a friend's server](players/getting-started.md).
+Run oauth2-proxy as a container named `oauth2-proxy` on the same network, with a client from your
+OIDC provider (the one [Your AI](#your-ai) uses works). The secret is what stops anyone else from
+sending the header: in proxy mode the server won't start without it (or `PROXY_TRUSTED_CIDRS`).
+Each friend signs in with their own account, then gets their install command from the start page.
+The rest (their events store, their sites): [the settings](reference/environment.md#several-people-on-one-install).
+
+### Remove a friend
+
+Take them off the list: access goes within 10 seconds, their data 7 days later (`FRIENDS_PURGE_DAYS`).
+Send new friends [Install](players/getting-started.md).
 
 ```sh
 docker compose exec ui wow-stats users list
 docker compose exec ui wow-stats users delete <name> --yes
 ```
 
-`users delete --yes` deletes now: take them off the list first, or the next pass makes them a new account. Mount the list's folder, not the file. `/admin` shows who uses what.
+`users delete --yes` deletes now: take them off the list first, or the next pass makes them a new account.
 
 ## Share your page
 
@@ -223,7 +285,7 @@ First set `VM_URL`, `BNET_REGION` and `PROFILE_CHARACTERS` in `.env`. It keeps 2
 ## Server-side analysis
 
 The server writes "How you play" after {{analysis_hours}} hours of play, under
-`ANALYSIS_MONTHLY_BUDGET` (USD, default 10; about $1.60 a run). Tell friends: their events go to
+`ANALYSIS_MONTHLY_BUDGET` (USD, default 10). Tell friends: their events go to
 your provider.
 
 ```sh
@@ -234,7 +296,19 @@ Then `ANALYSIS_API_KEY_FILE: /run/wow-secrets/analysis-key` on `ui` in `compose.
 
 ## Back up, upgrade, uninstall
 
-Back up: [above](#where-your-events-live). Server lost? Each player resends:
+Back up: [above](#where-your-events-live).
+
+### Restore
+
+```sh
+docker compose down && docker volume rm wow-stats_vl-data
+docker compose up -d victorialogs && docker compose stop victorialogs
+docker run --rm -v wow-stats_vl-data:/data -v "$PWD":/backup alpine:3.22 \
+  tar xzf /backup/wow-stats-<date>.tgz -C /data
+docker compose up -d
+```
+
+No backup? Each player resends from their own computer:
 
 ```sh
 uv run --script ~/.local/share/wow-stats/wow_stats.py --replay
@@ -249,10 +323,10 @@ docker compose --profile exporter --profile public down -v
 
 ## Hardening
 
-Containers run non-root and read-only. On you: HTTPS, a login, 24-character secrets. Never route
-VictoriaLogs (9428) or the share port (8082). VictoriaLogs needs `-search.maxQueryDuration`,
+On you: HTTPS, a login, 24-character secrets. Never route VictoriaLogs (9428) or the share
+port (8082). VictoriaLogs needs `-search.maxQueryDuration`,
 `-search.maxConcurrentRequests` and a memory limit: the kit sets them, your own deployment must.
-Proxy logs without query strings. Set `PRIVACY_BACKUP_DAYS` and `PRIVACY_LOG_DAYS` to what you really keep. Vulnerabilities: [SECURITY.md](../SECURITY.md).
+Set `PRIVACY_BACKUP_DAYS` and `PRIVACY_LOG_DAYS` to what you really keep. Vulnerabilities: [SECURITY.md](../SECURITY.md).
 
 ## When it stops
 
@@ -262,6 +336,6 @@ docker compose logs --tail 50 ui
 curl -s http://127.0.0.1:8080/healthz
 ```
 
-A service that won't start says why on its last log line. Alert on `"semantic": "failing"` and `"store": "failing"`. Shipper log:
+A service that won't start says why in its last log line. Alert on `"semantic": "failing"` and `"store": "failing"`. Shipper log:
 `~/Library/Logs/wow-stats.log`. `HTTP 401` is a wrong password, `unreachable` a wrong `url`.
 Players: [Something's wrong](players/troubleshooting.md).

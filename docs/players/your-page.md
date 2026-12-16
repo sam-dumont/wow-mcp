@@ -78,7 +78,7 @@ Top right of your page. Your own page always shows everything: these change what
 - **Hide a character**: tick it under Characters: off the public page, the zogzog link, or both.
 - **Battle.net data to my AI**: off until you turn it on. Your AI can then read your characters' Battle.net profiles, the WoW Token price and ruleset status. Switching it off stops future reads.
 - **Reset your upload password**: new computer, or it leaked: Reset my upload password. The old one stops at once: run the new install command where you play.
-- **Delete your data**: ask the owner to take you off the friends list. Your access stops at once, your pages within about a minute; your events and settings are deleted 7 days later, or right away if you ask (the Privacy page gives this server's number). Backups expire on their own. Then uninstall the program.
+- **Delete your data**: ask the owner to take you off the friends list. Your access stops at once, your pages within about a minute; your events and settings are deleted 7 days later (the Privacy page gives this server's number), or at once if you ask the owner to delete them now. Battle.net data expires within 23 days. Backups expire on their own. Then uninstall the program.
 
 </details>
 
