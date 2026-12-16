@@ -1412,6 +1412,10 @@ BLACKWATER_SAYS = (f"the item's latest at the neutral {NEUTRAL_HOUSE}, a market 
                    "compare the two latest_day")
 
 
+# Each price's scanner, as the answer names it (ahshared.SOURCES).
+SOURCE_NAMES = {"auctionator": "Auctionator", "foreverdb": "ForeverDB", "profiteer": "Profiteer"}
+
+
 def house_name(house: dict | None) -> str | None:
     f = (house or {}).get("faction")
     return NEUTRAL_HOUSE if f == "Neutral" else f"{f} auction house" if f else None
@@ -1431,6 +1435,7 @@ def _price_beside(items: list[dict], beside: list[dict]) -> None:
         if not b or not p or not q:
             continue
         d["blackwater"] = {"latest": b["latest"], "latest_copper": q, "latest_day": b["latest_day"],
+                           **({"source": b["source"]} if b.get("source") else {}),
                            "buy_there": q < p, "sell_there": q * keep > p * home}
 
 
@@ -1443,6 +1448,8 @@ def _price_days(rows: list) -> dict:
             continue
         d = by.setdefault(opt_num(r.get("item_id")), {}).setdefault(day, {"day": day, "low_copper": lo,
                                                                          "high_copper": None, "listed": None})
+        if r.get("source"):
+            d["source"] = SOURCE_NAMES.get(r["source"], r["source"])
         d["low_copper"] = min(d["low_copper"], lo)
         for f, k in (("high_copper", "price_high_copper"), ("listed", "available")):
             v = opt_num(r.get(k))
@@ -1507,11 +1514,19 @@ def _price_items(rows: list, history: bool = False) -> list[dict]:
     days = _price_days(rows) if history else {}
     out = []
     scans = [{**r, "_time": r.get("t")} for r in rows]
+    # Who scanned each item's latest day (ahshared.latest_rows: one source per item, house and day).
+    newest: dict = {}
+    for r in rows:
+        k, day = opt_num(r.get("item_id")), r.get("scan_day") or ""
+        if r.get("source") and (k not in newest or day > newest[k][0]):
+            newest[k] = (day, r.get("source"))
     for key, d in storemodels.prices(scans, calendar_day=True).items():
         name = d["price_item"] or forever.item_name(key) or f"item {key}"
         p, hi = opt_num(d["price_latest_copper"]), opt_num(d["price_latest_high_copper"])
         out.append({"item": name, "item_id": opt_num(d["item_id"]), "latest": gold(p), "latest_copper": p,
                     "latest_high": gold(hi), "latest_day": d["price_latest_day"],
+                    **({"source": SOURCE_NAMES.get(src, src)}
+                       if (src := (newest.get(opt_num(d["item_id"])) or (None, None))[1]) else {}),
                     "min": gold(d["price_min_copper"]), "max": gold(d["price_max_copper"]),
                     "scan_days": d["price_scan_days"],
                     **({"days": days.get(opt_num(d["item_id"])) or []} if history else {}),
@@ -1621,7 +1636,8 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
     return {"char": char, **page_info(offset, len(page), len(out) if has_scans else None),
             "items": page, "note": note, "sort": order, "house": house or None, "house_name": house_name(house),
             **({"not_found": missing} if wanted else {}),
-            "prices": "lowest minimum buyout seen that day, per unit",
+            "prices": "lowest minimum buyout per unit in the day's latest scan; source names who scanned it "
+                      "(Auctionator, ForeverDB or Profiteer)",
             **({"blackwater": BLACKWATER_SAYS} if any("blackwater" in d for d in page) else {}),
             **({"days_are": "each scan day's lowest (low) and highest (high) minimum buyout and the most listed "
                             "(listed); Auctionator keeps no median"} if history else {})}
@@ -2257,7 +2273,8 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
                "or how far behind BiS it scores and why it wins (why: facts, say them as given). Lead with the "
                "action that realizes the gain. A setup with acquisition.kind=pair needs both items first. "
                "auction_house on an upgrade: "
-               "Auctionator observed the item for this ruleset and faction. Shared installs pool scans of the same "
+               "a scan (Auctionator, ForeverDB or Profiteer: `source`) observed the item for this ruleset and faction. "
+               "Shared installs pool scans of the same "
                "house. price_copper is the lowest unit buyout seen that day. listed is the largest quantity seen.  "
                "Check current listings before buying. cheap uses average net gold per level over the last 30 days. "
                "buy_now: the "
@@ -2802,8 +2819,9 @@ TOOLS: tuple[Tool, ...] = (
                             "description": "Add the dungeon runs with who was in each party."}}),
          t_players),
     Tool("prices", "Auction scans",
-         "Prices from Auctionator and ForeverDB scans of the character's ruleset and faction (the player's own, or on "
-         "a shared server anyone's): latest, min and max over the range, change since the first scan. With item or "
+         "Prices from Auctionator, ForeverDB and Profiteer scans of the character's ruleset and faction (the player's "
+         "own, or on a shared server anyone's): latest, min and max over the range, change since the first scan; "
+         "per day the latest scan wins and `source` names its scanner. With item or "
          "items, `blackwater` beside an item: its latest at the neutral Blackwater house, a market of its own, and "
          "whether to buy or sell there instead. For the most or least "
          "expensive matches, sort the whole search by price. Follow next_offset to inspect further variants. "

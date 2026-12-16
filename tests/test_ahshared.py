@@ -77,7 +77,8 @@ def test_a_scan_serves_its_ruleset_and_faction_and_says_nothing_of_who(lab):
     stored = shared_rows(loc)
     assert {r["faction"] for r in stored} == {"Alliance", "Horde"}
     for r in stored:  # price fields, the house, nothing about the scanner
-        assert set(r) <= {"_time", "feed", "component", "ruleset", "faction", "house_from", "_msg", *ahshared.SHARED_FIELDS}
+        assert set(r) <= {"_time", "feed", "component", "ruleset", "faction", "house_from", "price_from", "_msg",
+                          *ahshared.SHARED_FIELDS}  # price_from: the addon that scanned, not who
         assert not any(n.split("-")[0] in json.dumps(r) for n in (ADA, BRAM, CLEO))
 
     # Dora (Alliance, Normal) gets Ada's scan: not Bram's Horde house, not Cleo's other ruleset.
@@ -281,7 +282,8 @@ def test_one_person_reads_their_own_scans_as_rulesets():
             return [{"item_key": "1", "scan_day": SCAN_DAY, "realm": "Normal", "faction": "Horde", "lo": "5"}]
 
     assert ahshared.scans(Own(), "", "min(price_copper) as lo", {"lo": "min"}) == [
-        {"item_key": "1", "scan_day": SCAN_DAY, "ruleset": "Normal", "faction": "Horde", "lo": "5"}]
+        {"item_key": "1", "scan_day": SCAN_DAY, "ruleset": "Normal", "faction": "Horde", "lo": "5",
+         "source": "auctionator"}]
 
 
 def test_gear_keeps_to_the_characters_ruleset():
