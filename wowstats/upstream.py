@@ -9,6 +9,7 @@ import http.client
 import json
 import os
 import re
+import sys
 import tempfile
 import time
 import urllib.error
@@ -63,8 +64,9 @@ class Upstream(Exception):
 
 
 class _Temporary(Upstream):
-    def __init__(self, message: str, retry_after: str | None = None):
+    def __init__(self, message: str, retry_after: str | None = None, retry: bool = True):
         super().__init__(message)
+        self.retry = retry  # a 5xx or no answer at all; a 408 or a 429 is the client's, never retried
         self.delay = 0.0
         if retry_after:
             if retry_after.isascii() and retry_after.isdigit():
@@ -177,13 +179,53 @@ def fetch(url: str, timeout: int = 30) -> bytes | None:
             return None
         message = f"{urllib.parse.urlsplit(url).hostname} answered {e.code}"
         if e.code in (408, 429, 500, 502, 503, 504):
-            raise _Temporary(message, e.headers.get("Retry-After") if e.headers else None) from None
+            raise _Temporary(message, e.headers.get("Retry-After") if e.headers else None,
+                             retry=e.code >= 500) from None
         raise Upstream(message) from None
     except (urllib.error.URLError, http.client.IncompleteRead, TimeoutError, OSError) as e:
         raise _Temporary(f"{urllib.parse.urlsplit(url).hostname} unreachable: {e}") from None
     if len(body) > MAX_FILE:
         raise Upstream(f"{urllib.parse.urlsplit(url).hostname}: file too large")
     return body
+
+
+# A batch job's patience with wago.tools (fetch_patiently): on 16 Dec 2026 wago.tools answered 504 and timed
+# out for about ten minutes, and two exports in CI failed on their first error. The time a process spends on
+# failed tries and the waits between them is one budget for all its fetches, so an outage costs a job
+# RETRY_BUDGET_S at most however many tables it reads (the rebuild check runs ~13 exports in about two
+# minutes, under GitHub's 6-hour job limit by far); a request the server answers never waits (fetch).
+RETRY_BUDGET_S = 300.0
+RETRY_FIRST_S = 5.0
+RETRY_MOST_S = 60.0
+_RETRY_SPENT = [0.0]
+
+
+def fetch_patiently(url: str, timeout: int = 180, budget: float | None = None, sleep=time.sleep) -> bytes | None:
+    """fetch() for an export or a check: a 5xx, a timeout or no connection is tried again after 5, 10, 20...
+    seconds (at most 60, longer when Retry-After says so) while the process' retry budget lasts
+    (RETRY_BUDGET_S, or WAGO_RETRY_BUDGET_S in the environment); a 4xx never is. Once the budget is spent,
+    Upstream names the host, the tries and the last error."""
+    if budget is None:
+        budget = float(os.environ.get("WAGO_RETRY_BUDGET_S") or RETRY_BUDGET_S)
+    host = urllib.parse.urlsplit(url).hostname
+    wait, tries = RETRY_FIRST_S, 0
+    while True:
+        tries += 1
+        start = time.monotonic()
+        try:
+            return fetch(url, timeout)
+        except _Temporary as e:
+            if not e.retry:
+                raise
+            _RETRY_SPENT[0] += time.monotonic() - start
+            pause = min(max(wait, e.delay), RETRY_MOST_S)
+            if _RETRY_SPENT[0] + pause > budget:
+                raise Upstream(f"{host} still failing after {tries} tries, {_RETRY_SPENT[0]:.0f} s of this job's "
+                               f"{budget:.0f} s retry budget spent: {e}") from None
+            print(f"{host}: {e}; trying again in {pause:.0f} s", file=sys.stderr)
+            sleep(pause)
+            _RETRY_SPENT[0] += pause
+            wait *= 2
 
 
 def cached_icon(cache: Path | None, size: str, name: str) -> bytes | None:

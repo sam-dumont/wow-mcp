@@ -72,9 +72,9 @@ def i(v) -> int:
 
 def wago(table: str, build: str) -> list[dict]:
     sys.path.insert(0, str(ROOT))
-    from wowstats.upstream import WAGO_URL, fetch, table_url
+    from wowstats.upstream import WAGO_URL, fetch_patiently, table_url
 
-    body = fetch(table_url(WAGO_URL, table, build), timeout=180)
+    body = fetch_patiently(table_url(WAGO_URL, table, build), timeout=180)
     if not body:
         raise SystemExit(f"wago.tools has no {table} for {build}")
     rows = list(csv.DictReader(io.StringIO(body.decode("utf-8-sig"))))

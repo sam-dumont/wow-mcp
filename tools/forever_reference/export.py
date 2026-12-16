@@ -74,7 +74,6 @@ import json
 import re
 import sys
 import tempfile
-import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -109,10 +108,14 @@ FOREVER_PRE: dict[str, list[int]] = {"4903": [98325]}
 
 
 def table(name: str, build: str) -> list[dict]:
-    req = urllib.request.Request(WAGO.format(table=name, build=build), headers={"User-Agent": "wow-stats export"})
-    with urllib.request.urlopen(req, timeout=120) as r:
-        body = r.read()
-    rows = list(csv.DictReader(io.StringIO(body.decode("utf-8-sig"))))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from wowstats.upstream import Upstream, fetch_patiently  # noqa: PLC0415 - the repository's, on the path above
+
+    try:  # a 5xx or a timeout is tried again within the job's budget (wowstats.upstream.fetch_patiently)
+        body = fetch_patiently(WAGO.format(table=name, build=build), timeout=120)
+    except Upstream as e:
+        raise SystemExit(f"wago.tools {name} {build}: {e}") from None
+    rows = list(csv.DictReader(io.StringIO((body or b"").decode("utf-8-sig"))))
     if not rows:
         raise SystemExit(f"wago.tools has no {name} rows for {build}")
     return rows
