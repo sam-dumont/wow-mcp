@@ -91,3 +91,28 @@ def test_the_refresh_refuses_a_dungeon_that_left_the_data(tmp_path, monkeypatch)
     rc, writes, why = run_bump(tmp_path, monkeypatch, new)
     assert (rc, writes) == (3, [])
     assert "dungeons: Maraudon: Orange" in why["foreverdb"]
+
+
+def test_every_data_lane_takes_its_moved_picks():
+    """Each lane that regenerates test data from new upstream data runs
+    `bump.py golden` before its gate: Polestar's lane lacked it and its
+    v0.5.0.3 pick swap (Razorfen Downs to Uldaman) was refused (#951)."""
+    sh = (ROOT / "tools" / "kb" / "versions.sh").read_text(encoding="utf-8")
+    for kind in ("polestar", "forever-db", "foreverdb", "rebuild"):
+        regen = "bump.py regen --old" if kind == "polestar" else f"bump.py regen --as {kind}"
+        lane = sh[sh.index(regen):]
+        assert lane.index(f"bump.py golden --as {kind}") < lane.index(f"lanegate {kind}"), kind
+
+
+def test_the_pr_text_says_why_each_key_changed(tmp_path, monkeypatch):
+    new = {"bare": char(["dungeon|Uldaman", "dungeon|Razorfen Downs", "upgrade|10771"],
+                        ["Razorfen Downs", "Uldaman"])}
+    snap = tmp_path / "golden.json"
+    snap.write_text(json.dumps(new), encoding="utf-8")
+    monkeypatch.setattr(golden, "PATH", snap)
+    monkeypatch.setattr(golden, "stored", lambda: new)
+    monkeypatch.setattr("subprocess.run", lambda *a, **k: type("R", (), {"returncode": 0,
+                                                                          "stdout": json.dumps(OLD)})())
+    text = golden.since("BASE")
+    assert "- `bare: moves: dungeon|Maraudon: Orange`: went away" in text
+    assert "- `bare: moves: dungeon|Uldaman`: new" in text

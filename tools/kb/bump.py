@@ -57,7 +57,8 @@ GPL-3.0 can't carry: both need a person. Otherwise it reruns both exports
 (item sources and the stat weights) from that download, writes the
 fingerprint it took to `--handoff` and what moved to `--summary` (for the
 PR). Like Polestar, its data is taken as it is: `regen --as foreverdb`
-accepts the test data that moved. `golden --as foreverdb` then takes the
+accepts the test data that moved. `golden --as foreverdb` (and `--as
+polestar`, `forever-db`, `rebuild` in their lanes) then takes the
 golden characters' recommendations that moved with the data into
 tests/slices/golden.json, and only those (at most GOLDEN_UPGRADES of them,
 tests/slices/golden.py `moved`): an upgrade, or a dungeon pick that swapped
