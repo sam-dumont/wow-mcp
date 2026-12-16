@@ -790,6 +790,15 @@ def supersedes_id(sup: str, known_ids: set[str]) -> str:
     return ends[0] if len(ends) == 1 else ""
 
 
+def taken(day: str, page_key: str, ids: set[str]) -> int:
+    """The highest statement number a run of `day` already gave `page_key` in the KB (refresh-<day>:<key>-<n>,
+    and the rows named after it: ...:refresh-<day>:<key>-<n>:..., balance ...:refresh-<day>-<key>-<n>), 0 when
+    none: a second run that day numbers its statements after it. On 16 Dec 2026 a second hotfixes run restarted
+    at 1 and 18 of its rows took ids the first run's rows held."""
+    pat = re.compile(rf"refresh-{re.escape(day)}[:-]{re.escape(page_key)}-(\d+)(?![\d])")
+    return max((int(m.group(1)) for i in ids for m in pat.finditer(i)), default=0)
+
+
 def to_records(props: list[dict], page_url: str, page_key: str, allow: dict, day: str,
                known_ids: set[str], source: str = "", start: int = 0,
                posts: dict[int, str] | None = None) -> tuple[list[dict], list[dict]]:
@@ -965,12 +974,13 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
             if got.get("lines"):  # the page as read: the next read sends only what is new (changed_part)
                 cov.setdefault("pages", {})[page_url] = {
                     "read": day, "seen": sorted({line_key(ln) for ln in coverage.post_lines(got["lines"][0])})}
-        kept, bad = to_records(props, page_url, key, allow, day, known_ids, source=text, posts=posts)
+        base = taken(day, key, ids | known_ids)
+        kept, bad = to_records(props, page_url, key, allow, day, known_ids, source=text, start=base, posts=posts)
         # A copy gets one rewrite in the model's own words; a second copy is dropped.
         copies = [b for b in bad if b.get("copy")]
         texts = reword(client, meter, copies, text)
         again = [{**c["prop"], "text": t} for c, t in zip(copies, texts, strict=True) if t]
-        kept2, bad2 = to_records(again, page_url, key, allow, day, known_ids, source=text, start=len(props),
+        kept2, bad2 = to_records(again, page_url, key, allow, day, known_ids, source=text, start=base + len(props),
                                  posts=posts)
         statements += kept + kept2
         dropped = [c for c, t in zip(copies, texts, strict=True) if not t]

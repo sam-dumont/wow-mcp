@@ -1557,3 +1557,19 @@ def test_a_line_its_post_already_accounts_for_is_not_asked_again_and_stays_cover
                                                               "known": "", "why": "beta, superseded"}], set(), doc, cov)
     got = refresh.coverage.cover(lines[3], {}, doc["posts"]["us.forums.blizzard.com/9/3"]["refused"])
     assert all(c.get("refused") for c in got)  # the new refusal and the one carried from the entry
+
+
+def test_a_second_run_the_same_day_numbers_its_statements_after_the_first(state, monkeypatch):
+    """16 Dec 2026 (#944): a second hotfixes run that day restarted at hotfixes-1, and 18 of its rows took the ids
+    of the first run's rows (test_kb_schema: duplicate ids in game-rules)."""
+    held = {"game-rules:refresh-2099-01-02:hotfixes-3:n1", "balance:2099-01-01:refresh-2099-01-02-hotfixes-5",
+            "refresh-2099-01-02:hotfixes-forum-9"}
+    assert refresh.taken("2099-01-02", "hotfixes", held) == 5
+    assert refresh.taken("2099-01-03", "hotfixes", held) == 0
+    monkeypatch.setattr(refresh.coverage, "kb_ids", lambda: held)
+    quote = "Fixed an issue where Hunter pets lost happiness too fast."
+    client = Client({"statements": [{"topic": "pets", "text": "Hunter pets lose happiness at the normal rate again.",
+                                     "confidence": "high", "supersedes": "", "quote": quote}]})
+    out = refresh.run(["hotfixes"], client, Fetch({state["official"][0]["url"]: PAGE.encode()}), cap=3.0,
+                      day="2099-01-02")
+    assert [s["id"] for s in out["doc"]["statements"]] == ["refresh-2099-01-02:hotfixes-6"]
