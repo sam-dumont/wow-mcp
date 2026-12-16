@@ -86,6 +86,19 @@ def test_the_other_factions_house_is_not_his():
     assert set(ahsource.on_sale(items, "Alliance", NOW)["items"]) == {2}
 
 
+def test_a_newer_blackwater_scan_never_replaces_the_factions_own_house():
+    """The player trades at the faction's house; ForeverDB scans the neutral one (Blackwater) apart.
+    Today's Blackwater scan is newer than yesterday's Alliance one: the advice still prices at Alliance."""
+    items = [*scans((1, 300), faction="Alliance"), price(1, 1, 500, faction="Alliance"),
+             *scans((0, 300), faction="Neutral"), price(1, 0, 300, faction="Neutral")]
+    got = ahsource.on_sale(items, "Alliance", NOW)
+    assert got["scan"]["faction"] == "Alliance" and got["items"][1]["price_copper"] == 500
+    assert ahsource.latest(items, "Alliance", NOW)[1]["price_copper"] == 500
+    # With no scan of its own house, the neutral one still serves.
+    neutral = [r for r in items if r["faction"] == "Neutral"]
+    assert ahsource.on_sale(neutral, "Alliance", NOW)["items"][1]["price_copper"] == 300
+
+
 def test_gold_per_level_and_the_mount():
     snaps = [{"_time": midnight(3), "level": 30, "money_copper": 22597},
              {"_time": midnight(1), "level": 32, "money_copper": 34042}]

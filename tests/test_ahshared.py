@@ -232,8 +232,14 @@ def test_only_one_of_the_selected_characters_own_keys_sets_the_default(lab, shar
     assert facts.prices(own, shared=loc, char="No-Data") == {}
 
     upload(BRAM, price(BRAM, "Normal", 505, 75, "Neutral"))
-    assert tools.t_prices(ctx, {"item": "505"})["items"] == []
-    assert analysis.prices_for(own, env, BRAM) == [] and facts.prices(own, shared=loc, char=BRAM) == {}
+    if label:
+        # A neutral house's scans beside the side's own (ForeverDB keeps Blackwater apart): still Horde's.
+        got = tools.t_prices(ctx, {"item": "505"})
+        assert got["house"]["faction"] == "Horde" and got["items"][0]["latest_copper"] == 55
+        assert got["items"][0]["blackwater"]["latest_copper"] == 75
+    else:
+        assert tools.t_prices(ctx, {"item": "505"})["items"] == []
+        assert analysis.prices_for(own, env, BRAM) == [] and facts.prices(own, shared=loc, char=BRAM) == {}
     def explicit(faction):
         return tools.t_prices(ctx, {"item": "505", "ruleset": "Normal", "faction": faction})
     assert explicit("Neutral")["items"][0]["latest_copper"] == 75
@@ -526,3 +532,34 @@ def test_whole_house_prices_are_summarized_once_per_scan_not_per_character(monke
     assert answers[1]["items"][1]["item"] == "Item 10"  # by name: Item 1, Item 10, ...
     assert answers[3]["items"][1]["latest_copper"] == 138  # highest first
     assert answers[2]["items"][1:] == answers[4]["items"][1:]
+
+
+@pytest.mark.parametrize("shared", [False, True])
+def test_blackwater_beside_the_factions_house(lab, shared):
+    """The house the character trades at answers; Blackwater (the neutral house) shows beside it with its own
+    day, buy_there when it costs less there, sell_there when it nets more after its 15% cut (5% at Alliance)."""
+    from types import SimpleNamespace
+
+    from wowstats.mcp import tools
+
+    loc, people, upload = lab
+    scanner = DORA if shared else ADA
+    upload(ADA, character(ADA, "Fixture Realm 1 Normal", "Alliance"),
+           *(price(ADA, "Normal", i, 1000, "Alliance") for i in (101, 102, 103, 104)))
+    upload(scanner, price(scanner, "Normal", 101, 900, "Neutral"),   # cheaper there: buy there
+           price(scanner, "Normal", 102, 1200, "Neutral"),           # 1020 net there > 950 here: sell there
+           price(scanner, "Normal", 103, 1100, "Neutral"))           # 935 net there < 950 here: neither
+    ctx = tools.Ctx(store=SimpleNamespace(events=people[ADA]), default_char=ADA,
+                    env={"AH_SHARED_STORE": loc if shared else ""})
+    got = tools.t_prices(ctx, {"items": ["101", "102", "103", "104"]})
+    assert got["house"] == {"ruleset": "Normal", "faction": "Alliance"}
+    assert got["house_name"] == "Alliance auction house" and "15% cut" in got["blackwater"]
+    by = {d["item_id"]: d for d in got["items"]}
+    assert all(d["latest_copper"] == 1000 for d in by.values())  # never mixed with Blackwater's
+    flags = {i: (d["blackwater"]["latest_copper"], d["blackwater"]["buy_there"], d["blackwater"]["sell_there"])
+             for i, d in by.items() if "blackwater" in d}
+    assert flags == {101: (900, True, False), 102: (1200, False, True), 103: (1100, False, False)}
+    # Blackwater asked for by name: its own prices.
+    bw = tools.t_prices(ctx, {"item": "101", "ruleset": "Normal", "faction": "Neutral"})
+    assert bw["house_name"] == "Blackwater Auction House" and bw["items"][0]["latest_copper"] == 900
+    assert "blackwater" not in bw["items"][0]

@@ -23,6 +23,7 @@ from datetime import UTC, datetime, timedelta
 from .. import ahsource, forever, gearfit, storemodels
 from .. import alt as alt_mod
 from .. import gear as gearmod
+from ..crafting import AH_RATES
 from ..eventstore import generation_of
 from ..stores import (
     SESSION_GAP_S,
@@ -1379,18 +1380,58 @@ def _price_wanted(wanted: list[str], index: list) -> tuple[set[str], list[str]]:
     return keys, missing
 
 
-def _price_matches(matches: set[str], index: list, house: dict, read) -> list:
+def _price_matches(matches: set[str], index: list, house: dict, read) -> tuple[list, list]:
     """The day rows of the items `matches` keys, from the house's `index`
     (one row per item): read(where) reads only their keys. Every day of a
-    matching key is kept, even if an old shipper omitted the name."""
+    matching key is kept, even if an old shipper omitted the name. Second:
+    the same items' rows at the ruleset's neutral house (Blackwater) when
+    the house is a faction's, from the same read."""
     from wowstats import ahshared
 
     item_keys = {str(row.get("item_key")) for row in index if _price_key(row) in matches and row.get("item_key")}
     if not item_keys:
-        return []
-    _, rows = ahshared.one_house(read(ahshared.keys_filter(item_keys)),
-                                 (house.get("ruleset") or "", house.get("faction") or ""), exact=True)
-    return [row for row in rows if _price_key(row) in matches]
+        return [], []
+    every = read(ahshared.keys_filter(item_keys))
+    ruleset = house.get("ruleset") or ""
+    _, rows = ahshared.one_house(every, (ruleset, house.get("faction") or ""), exact=True)
+    beside = []
+    if house.get("faction") in ahshared.SIDES:
+        _, beside = ahshared.one_house(every, (ruleset, ahshared.NEUTRAL), exact=True)
+    return ([row for row in rows if _price_key(row) in matches],
+            [row for row in beside if _price_key(row) in matches])
+
+
+# The neutral house is Blackwater on Forever (its client's name). Its cut is 15% of a sale, a faction house's 5%
+# (crafting.AH_RATES, from the client's AuctionHouse table): selling there pays only when its price clears that.
+NEUTRAL_HOUSE = "Blackwater Auction House"
+
+
+BLACKWATER_SAYS = (f"the item's latest at the neutral {NEUTRAL_HOUSE}, a market of its own: buy_there when it costs "
+                   f"less there, sell_there when it nets more there after its {AH_RATES['neutral']['cut']}% cut "
+                   f"({AH_RATES['faction']['cut']}% at a faction house); "
+                   "compare the two latest_day")
+
+
+def house_name(house: dict | None) -> str | None:
+    f = (house or {}).get("faction")
+    return NEUTRAL_HOUSE if f == "Neutral" else f"{f} auction house" if f else None
+
+
+def _price_beside(items: list[dict], beside: list[dict]) -> None:
+    """Each item's latest at the neutral house next to its home price (`blackwater`), in place:
+    buy_there when it costs less there, sell_there when it nets more there after the house's cut."""
+    if not beside:
+        return
+    cut = AH_RATES
+    keep, home = (100 - cut["neutral"]["cut"]) / 100, (100 - cut["faction"]["cut"]) / 100
+    there = {d["item_id"]: d for d in _price_items(beside)}
+    for d in items:
+        b = there.get(d["item_id"])
+        p, q = d.get("latest_copper"), (b or {}).get("latest_copper")
+        if not b or not p or not q:
+            continue
+        d["blackwater"] = {"latest": b["latest"], "latest_copper": q, "latest_day": b["latest_day"],
+                           "buy_there": q < p, "sell_there": q * keep > p * home}
 
 
 def _price_days(rows: list) -> dict:
@@ -1539,8 +1580,10 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
             keys, missing = _price_wanted(wanted, rows)
         else:
             keys = _price_search(want, rows)
-        out = _price_items(_price_matches(keys, rows, house, lambda where: ahshared.scans(
-            own, loc, agg, ops, start, end, where=where)), history)
+        home, beside = _price_matches(keys, rows, house, lambda where: ahshared.scans(
+            own, loc, agg, ops, start, end, where=where))
+        out = _price_items(home, history)
+        _price_beside(out, beside)
         has_scans = bool(rows)
     else:
         # The whole house: read and summarized once for every call of the
@@ -1576,9 +1619,10 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
     # The whole house's list is shared: only the page's rows are copied.
     page = copy.deepcopy(out[offset:offset + limit])
     return {"char": char, **page_info(offset, len(page), len(out) if has_scans else None),
-            "items": page, "note": note, "sort": order, "house": house or None,
+            "items": page, "note": note, "sort": order, "house": house or None, "house_name": house_name(house),
             **({"not_found": missing} if wanted else {}),
             "prices": "lowest minimum buyout seen that day, per unit",
+            **({"blackwater": BLACKWATER_SAYS} if any("blackwater" in d for d in page) else {}),
             **({"days_are": "each scan day's lowest (low) and highest (high) minimum buyout and the most listed "
                             "(listed); Auctionator keeps no median"} if history else {})}
 
@@ -2758,8 +2802,10 @@ TOOLS: tuple[Tool, ...] = (
                             "description": "Add the dungeon runs with who was in each party."}}),
          t_players),
     Tool("prices", "Auction scans",
-         "Prices from Auctionator scans of the character's ruleset and faction (the player's own, or on a shared "
-         "server anyone's): latest, min and max over the range, change since the first scan. For the most or least "
+         "Prices from Auctionator and ForeverDB scans of the character's ruleset and faction (the player's own, or on "
+         "a shared server anyone's): latest, min and max over the range, change since the first scan. With item or "
+         "items, `blackwater` beside an item: its latest at the neutral Blackwater house, a market of its own, and "
+         "whether to buy or sell there instead. For the most or least "
          "expensive matches, sort the whole search by price. Follow next_offset to inspect further variants. "
          "`item` searches: every word must appear, a one-letter word at the start of a word (\"Writ: R\": "
          "the writs for an R item). `items` prices a list of exact names or ids in one call, one row "
