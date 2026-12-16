@@ -1,5 +1,5 @@
 # Traefik in front of the kit: HTTPS with Let's Encrypt, two names.
-# docs/self-host/reverse-proxy.md walks through it. Start everything with:
+# docs/install.md ("Reverse proxy") walks through it. Start everything with:
 #   docker compose -f compose.yaml -f compose.traefik.yaml up -d --build
 # .env names the two hosts (WOW_SITE_HOST, WOW_FULL_HOST), the address Let's
 # Encrypt writes to (ACME_EMAIL) and the page's login (BASIC_AUTH_USER,

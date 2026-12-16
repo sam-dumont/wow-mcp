@@ -111,6 +111,6 @@ def test_the_purge_delay_is_the_codes(name):
         f"{name} says a friend's data goes at once: it waits FRIENDS_PURGE_DAYS ({tenancy.PURGE_DAYS} days)"
 
 
-def test_the_self_host_page_names_the_purge_delay():
-    page = PAGES["docs/self-host/how-i-run-it.md"]
+def test_the_host_page_names_the_purge_delay():
+    page = PAGES["docs/install.md"]
     assert PURGE.search(page) and "users delete --yes" in page

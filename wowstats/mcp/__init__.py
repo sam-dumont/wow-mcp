@@ -1,6 +1,6 @@
 """The MCP endpoint of the full view, on FastMCP (wowstats.mcp.server).
 
-Seam with the UI server (docs/architecture.md): the UI checks the settings
+Seam with the UI server: the UI checks the settings
 when it starts, and main() starts the endpoint on its own port.
 
     from wowstats import mcp

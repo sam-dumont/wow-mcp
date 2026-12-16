@@ -1,7 +1,7 @@
 """Where one MCP call's time went (#823): the waits for a lock another call
 holds, the cache hits and misses, the builds it ran. The MCP server opens a
 trace per tool call and puts it on the call's `mcp_call` line as `stages`
-(docs/self-host/monitoring.md): per stage, its seconds and how many times
+(docs/mcp.md, "What the logs show"): per stage, its seconds and how many times
 it ran. Counts and seconds only, never an argument or answer.
 
 Stages nest (a copy build inside the planner's gather): each one's seconds

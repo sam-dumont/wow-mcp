@@ -1,5 +1,5 @@
 # nginx in front of the kit: HTTPS with your own certificate, two names.
-# docs/self-host/reverse-proxy.md walks through it. Put a certificate valid
+# docs/install.md ("Reverse proxy") walks through it. Put a certificate valid
 # for both names in nginx/certs/ (fullchain.pem, privkey.pem: certbot's
 # names), then:
 #   docker compose -f compose.yaml -f compose.nginx.yaml up -d --build

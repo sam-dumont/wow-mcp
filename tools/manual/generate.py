@@ -206,15 +206,15 @@ GROUPS = [
     ("stores", "The stores", "Where the events and the Battle.net data live."),
     ("items", "Game data and the 3D view", "What the servers download, and the bundled reference data."),
     ("mcp", "The MCP endpoint and its login", "For your AI assistant. Off until `MCP_PUBLIC_URL` is set. "
-     "[Connect your AI](../ai/connect.md) and [Set up a login](../self-host/oidc.md) use them."),
+     "[Connect your AI](../ai/connect.md) and [Your AI](../install.md#your-ai) use them."),
     ("analysis", "The play analysis and plans", "Kept per character, judged by the server."),
     ("sites", "The static sites (`wow-stats publish`, `wow-stats static`)",
-     "The public site and the sealed `/zogzog/` site. [Share your page](../self-host/sharing.md)."),
+     "The public site and the sealed `/zogzog/` site. [Share your page](../install.md#share-your-page)."),
     ("render", "Past levels' pictures (`wow-stats render`)", "Optional. A separate image with Chromium."),
     ("people", "Several people on one install", "Off until `WOW_STATE_DIR` is set. "
-     "[Add friends](../self-host/friends.md)."),
+     "[Friends](../install.md#friends)."),
     ("exporter", "The Battle.net exporter (`wow-stats exporter`)", "Optional. Needs your own API client. "
-     "[Battle.net data](../self-host/battlenet.md)."),
+     "[Battle.net data](../install.md#battlenet-data)."),
     ("shipper", "The player's computer", "Read by the shipper and its installers, not by the server."),
     ("compose", "The compose kit's `.env` only", "Read by `docker compose` in `deploy/compose`, "
      "not by a program. The other compose settings are the variables above, passed through."),
@@ -433,7 +433,7 @@ ENDPOINTS = [
            "/api/me/status", "/api/me/install-code", "/api/me/settings", "/api/me/*",
            "/api/admin/hosts"], "login", "the start page, settings, and each person's own answers"),
          (["/admin", "/api/admin/overview"], "login",
-          "the owner's overview ([Admin overview](../self-host/admin.md)); 404 for anyone else"),
+          "the owner's overview (the admin page); 404 for anyone else"),
          (["/help", "/help/", "/help/help.js", "/help/help.css"], "login",
           "the manual for friends: install steps, the page tour, connecting their AI"),
          (["/install/<code>", "/privacy", "/privacy/*"], "public",
@@ -507,7 +507,7 @@ def endpoints_page() -> str:
         "",
         GEN_NOTE.format(src="ENDPOINTS in tools/manual/generate.py, checked against the route code"),
         "",
-        "To set up a proxy: [Put it behind a reverse proxy](../self-host/reverse-proxy.md).",
+        "To set up a proxy: [Reverse proxy](../install.md#reverse-proxy).",
         "",
     ]
     for title, intro, rows in ENDPOINTS:

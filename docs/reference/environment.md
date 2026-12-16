@@ -90,7 +90,7 @@ What the servers download, and the bundled reference data.
 
 ## The MCP endpoint and its login
 
-For your AI assistant. Off until `MCP_PUBLIC_URL` is set. [Connect your AI](../ai/connect.md) and [Set up a login](../self-host/oidc.md) use them.
+For your AI assistant. Off until `MCP_PUBLIC_URL` is set. [Connect your AI](../ai/connect.md) and [Your AI](../install.md#your-ai) use them.
 
 | Variable | Read by | Type | Default | Example | What it does |
 |---|---|---|---|---|---|
@@ -136,7 +136,7 @@ Kept per character, judged by the server.
 | `ANALYSIS_PRICE_CACHED_INPUT_PER_MTOK` | ui | US dollars | empty: the input price | `0.015` | With `openai`: what the endpoint charges per million cached prompt tokens (OpenAI: a tenth of the input price or less). Most of a run's prompt is cached, so without it the count runs several times over the bill. |
 | `ANALYSIS_PRICE_INPUT_PER_MTOK` | ui | US dollars | empty: cost unknown | `0.15` | With `openai`: what the endpoint charges per million prompt tokens. Set it and the next one to count money and apply the budget; Anthropic's prices are built in. |
 | `ANALYSIS_PRICE_OUTPUT_PER_MTOK` | ui | US dollars | empty: cost unknown | `0.60` | With `openai`: what the endpoint charges per million completion tokens. |
-| `ANALYSIS_PROVIDER` | ui | `anthropic` or `openai` | `anthropic` | `openai` | Who runs the server's own play analysis: Anthropic's API, or `openai`: OpenAI itself through the Responses API, any other OpenAI-compatible endpoint (OpenRouter, Ollama, vLLM, LM Studio) through Chat Completions. Off until it has credentials, or for `openai` a model. See [Server-side analysis](../self-host/server-analysis.md). |
+| `ANALYSIS_PROVIDER` | ui | `anthropic` or `openai` | `anthropic` | `openai` | Who runs the server's own play analysis: Anthropic's API, or `openai`: OpenAI itself through the Responses API, any other OpenAI-compatible endpoint (OpenRouter, Ollama, vLLM, LM Studio) through Chat Completions. Off until it has credentials, or for `openai` a model. See [Server-side analysis](../install.md#server-side-analysis). |
 | `ANALYSIS_SHARE_BIND` | ui | address | `BIND`, else `127.0.0.1` | `0.0.0.0` | The address the share port listens on. |
 | `ANALYSIS_SHARE_PORT` | ui | port | empty: off | `8082` | A bare listener that hands the screened analysis lines to the publisher. Never route it from outside. |
 | `ANALYSIS_SHARE_TOKEN_FILE` | ui, publish, exporter | path | empty: `share-token` in the state folder, made on first start | `/data/share-token` | The share port's bearer token. `ui` makes it on first start; `publish` and the exporter read the same file to call the share port. |
@@ -148,7 +148,7 @@ Kept per character, judged by the server.
 | `ANALYSIS_WIF_PROVIDER_ID` | ui | id | empty: none | the Workload Identity Provider's id | With `openai`: the Workload Identity Provider (Organization settings, Security). |
 | `ANALYSIS_WIF_RULE_ID` | ui | id | empty: none | `fdrl_...` | With `anthropic`: the federation rule. |
 | `ANALYSIS_WIF_SERVICE_ACCOUNT_ID` | ui | id | empty: none | `svac_...` | The service account the token is exchanged for: required with `openai`, optional with `anthropic`. |
-| `ANALYSIS_WIF_TOKEN_FILE` | ui | path | empty: no federation | `/var/run/secrets/ai-token/token` | Workload identity federation, either provider: the identity token's file (a Kubernetes projected service account token), reread at each exchange as it rotates. With the provider's IDs below it comes before `ANALYSIS_API_KEY_FILE`. See [Server-side analysis](../self-host/server-analysis.md). |
+| `ANALYSIS_WIF_TOKEN_FILE` | ui | path | empty: no federation | `/var/run/secrets/ai-token/token` | Workload identity federation, either provider: the identity token's file (a Kubernetes projected service account token), reread at each exchange as it rotates. With the provider's IDs below it comes before `ANALYSIS_API_KEY_FILE`. See [Server-side analysis](../install.md#server-side-analysis). |
 | `ANALYSIS_WIF_WORKSPACE_ID` | ui | id | empty: none | `wrkspc_...` | With `anthropic`, optional: the workspace the exchanged token works in. |
 | `ANALYSIS_WORKSPACES_MAX` | ui | number, 1 or more | from `ui`'s memory limit (1 at 1 GiB); `6` without a limit | `10` | How many characters' analysis workspaces stay open at once (the prep database your AI's SQL reads, with its query process: about 200 MB each, plus what one query may add). Past it the one used least recently closes; one a request is using never does. A closed one is rebuilt on the next call, a few seconds slower, with the same answers. The default comes from the container's memory limit ([Memory](../install.md#memory)). `/healthz` says `analysis_workspaces`. |
 | `ANALYSIS_WORKSPACE_IDLE_S` | ui | seconds | `900` | `300` | An analysis workspace nobody used for this long closes and gives its memory back. `0`: only `ANALYSIS_WORKSPACES_MAX` closes them. |
@@ -157,7 +157,7 @@ Kept per character, judged by the server.
 
 ## The static sites (`wow-stats publish`, `wow-stats static`)
 
-The public site and the sealed `/zogzog/` site. [Share your page](../self-host/sharing.md).
+The public site and the sealed `/zogzog/` site. [Share your page](../install.md#share-your-page).
 
 | Variable | Read by | Type | Default | Example | What it does |
 |---|---|---|---|---|---|
@@ -194,7 +194,7 @@ Optional. A separate image with Chromium.
 
 ## Several people on one install
 
-Off until `WOW_STATE_DIR` is set. [Add friends](../self-host/friends.md).
+Off until `WOW_STATE_DIR` is set. [Friends](../install.md#friends).
 
 | Variable | Read by | Type | Default | Example | What it does |
 |---|---|---|---|---|---|
@@ -225,7 +225,7 @@ Off until `WOW_STATE_DIR` is set. [Add friends](../self-host/friends.md).
 
 ## The Battle.net exporter (`wow-stats exporter`)
 
-Optional. Needs your own API client. [Battle.net data](../self-host/battlenet.md).
+Optional. Needs your own API client. [Battle.net data](../install.md#battlenet-data).
 
 | Variable | Read by | Type | Default | Example | What it does |
 |---|---|---|---|---|---|

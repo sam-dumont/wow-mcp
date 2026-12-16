@@ -141,7 +141,7 @@ KEY_CHARS = 64
 
 def say(event: str, what: str, **kw) -> None:
     """One line of a run's or a workspace's life (`analysis_run`,
-    `analysis_workspace`; docs/self-host/monitoring.md), said where the state
+    `analysis_workspace`; docs/mcp.md, "What the logs show"), said where the state
     changes. Counts, ids, keys and lengths; never a finding's text, a
     query or an answer. A keyword ending in _ (pass_) is written without it.
     stderr, like `analysis_recheck`: under `mcp-stdio`,

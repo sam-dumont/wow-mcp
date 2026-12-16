@@ -63,7 +63,7 @@ A Classic page is weak evidence. How a judge tells what Forever changed, from th
 | Source in the repo | What it says |
 |---|---|
 | the KB's `rules.json` | 16 rules the code reads, each with source and date. `dungeon.forever_new` and `dungeon.forever_new_entrances` name Forever's own dungeons; `talents.points`, `xp.kill_formula`, `rested.accrual`, `riding.*`, `instance.entries_per_hour`, `quest_xp.share_by_levels_over`, `pvp_rewards.sources` |
-| the KB's `research/<lane>.json` | nine lanes, every statement with `scope`: `forever` or `classic_fallback` (`docs/kb.md:35-48`). Counted today: pvp 177 forever / 10 fallback of 187; game-rules 198 / 26 of 224. Each lane also lists `contradictions` (dungeons 77, levelling 51, classes 51) and `open_questions` (raids 82, pvp 73) |
+| the KB's `research/<lane>.json` | nine lanes, every statement with `scope`: `forever` or `classic_fallback`. Counted today: pvp 177 forever / 10 fallback of 187; game-rules 198 / 26 of 224. Each lane also lists `contradictions` (dungeons 77, levelling 51, classes 51) and `open_questions` (raids 82, pvp 73) |
 | the KB's `news.json` | weekly digests, items with `category` (patch, hotfix, class, pvp ...) and date |
 | `wowstats/talent_hotfixes.py:1-14` | balance changes of client build 1.60.1.71139, with their forum source |
 | the KB's `watch.json` | the client build the data was read at (`client_build.known`) |
@@ -114,7 +114,8 @@ the page", and the review does the same: a refused page never counts for or agai
 ###  Usefulness, judged apart
 
 Five items, each `yes`, `partly` or `no` with one line of reason. The first four are the brief's; they also
-match the four grades of `docs/north-star.md` ("How we'll know it's working").
+match the four grades every open question is held to: every number about the player traces to a tool result,
+sources are said, the profile was used, and it says what it can't know.
 
 | Item | The test |
 |---|---|

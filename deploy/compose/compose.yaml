@@ -47,8 +47,8 @@ services:
       # Optional disk ceiling (VL_MAX_DISK in .env, e.g. 20GiB; 0: none).
       # Past it VictoriaLogs deletes the OLDEST days of events, for good.
       - -retention.maxDiskSpaceUsageBytes=${VL_MAX_DISK:-0}
-      # The cost cap on queries, /api/logsql's included (docs/security.md,
-      # L7): 30 s per query is plenty for every page; ui and publish send at
+      # The cost cap on queries, /api/logsql's included (docs/install.md,
+      # "Hardening"): 30 s per query is plenty for every page; ui and publish send at
       # most 2 at once each (VL_CONCURRENCY), the rest wait 10 s, then fail.
       - -search.maxQueryDuration=30s
       - -search.maxConcurrentRequests=4
@@ -102,7 +102,7 @@ services:
       OIDC_CLIENT_SECRET_FILE: ${OIDC_CLIENT_SECRET_FILE:-/run/wow-secrets/oidc_client_secret}
       OIDC_ALLOWED_SUBS: ${OIDC_ALLOWED_SUBS:-}
       MCP_SIGNING_KEY_FILE: ${MCP_SIGNING_KEY_FILE:-}
-      # Name-Surname:spec pairs: what each character's gear is scored for (docs/deploy.md).
+      # Name-Surname:spec pairs: what each character's gear is scored for (docs/reference/environment.md).
       WEIGHTS: ${WEIGHTS:-}
       # The 3D character (MODEL3D: drawn from the game files your shipper
       # sends, nothing downloaded) and what the page fetches from outside:
@@ -163,7 +163,7 @@ services:
       MODEL3D_ASSETS_DIR: /ui-state/model3d-cache/assets
       # Item facts from the shipper (the game's hotfix cache), same volume.
       ITEM_FACTS_DIR: /ui-state/model3d-cache/item-facts
-      # Optional, docs/deploy.md "Visitor counts": your Plausible site's
+      # Optional, docs/reference/environment.md: your Plausible site's
       # domain. The static pages then load /js/script.js and post to
       # /api/event on their own address: route those two paths to your
       # Plausible in your reverse proxy. Empty: no analytics at all.
@@ -253,8 +253,8 @@ services:
     depends_on: [victoriametrics]
     secrets: [bnet_client_id, bnet_client_secret, vm_merge_key]
     environment:
-      # YOUR OWN Battle.net API client (docs/self-host/battlenet.md, "1. Make
-      # your API client"): never someone else's.
+      # YOUR OWN Battle.net API client (docs/install.md, "Battle.net data"):
+      # never someone else's.
       BNET_CLIENT_ID_FILE: /run/secrets/bnet_client_id
       BNET_CLIENT_SECRET_FILE: /run/secrets/bnet_client_secret
       BNET_REGION: ${BNET_REGION:-eu}

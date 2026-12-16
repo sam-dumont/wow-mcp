@@ -225,3 +225,34 @@ def test_the_index_lists_every_page():
              or p.parent != ROOT / "docs" and p.name == "README.md"}
     missing = sorted(str(p.relative_to(ROOT)) for p in pages if p not in linked)
     assert not missing, f"docs/README.md doesn't link: {missing}"
+
+
+# ---------------------------------------------------------------- word budget
+
+# The owner's budgets (2026-12-16): a player page about 600 words, a host page
+# about 900, and the same 900 for every other hand-written page. Generated
+# pages (gen.PAGES) and generated blocks are exempt: the code writes them.
+PLAYER_PAGES = ("docs/players/", "docs/ai/", "docs/explanation/", "docs/faq.md", "docs/how-this-was-built.md")
+PLAYER_BUDGET, OTHER_BUDGET = 600, 900
+GENERATED_BLOCK = re.compile(r"<!-- generated:([a-z-]+) -->.*?<!-- /generated:\1 -->", re.S)
+
+
+def words(md: str) -> int:
+    """The words a person wrote: outside code fences and generated blocks."""
+    return len(GENERATED_BLOCK.sub("", FENCE.sub("", md)).split())
+
+
+def test_words_skip_fences_and_generated_blocks():
+    md = "# T\n\none two\n\n```sh\nnot counted\n```\n\n<!-- generated:x -->\nnot this\n<!-- /generated:x -->\nthree\n"
+    assert words(md) == 5  # "#", "T", "one", "two", "three"
+
+
+@pytest.mark.parametrize("md", [p for p in _manual_pages() if p.is_relative_to(ROOT / "docs")],
+                         ids=lambda p: str(p.relative_to(ROOT)))
+def test_every_hand_written_page_keeps_to_its_budget(md):
+    rel = md.relative_to(ROOT).as_posix()
+    if rel in gen.PAGES:
+        return
+    budget = PLAYER_BUDGET if rel.startswith(PLAYER_PAGES) else OTHER_BUDGET
+    n = words(md.read_text(encoding="utf-8"))
+    assert n <= budget, f"{rel}: {n} words, the budget is {budget}. Cut it: rationale belongs in the pull request"

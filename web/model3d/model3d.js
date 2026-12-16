@@ -204,8 +204,8 @@
 
   // The character at a past level (a level snapshot, reconstructed gear).
   // Battle.net renders today's gear only: the publisher draws each past
-  // level's picture with this same viewer (wowstats/renderer.py,
-  // docs/architecture.md "A past level's picture"), and `picture` says if
+  // level's picture with this same viewer (wowstats/renderer.py),
+  // and `picture` says if
   // it's there ({ext}), on its way ({pending}), or not made at all (null: the
   // live view, or no renderer), when the level is the 3D model alone. With
   // one, the stage is the picture with the "View in 3D" toggle, as the

@@ -1,16 +1,11 @@
 # Join a friend's server
 
-**For:** players a friend invited to their wow-stats server. **At the end:** your page
-updates by itself after you play.
+**For:** players a friend invited to their wow-stats server.
 
-A friend runs wow-stats and sent you a link. What you get: a page that tells you what to do
-with your next hour (the upgrade worth chasing and who drops it, the dungeon worth the trip,
-your pace against Polestar's route), your history level by level, and, if you want, your own
-AI assistant reading all of it. See it on a made-up priest first: [the live demo](../../site/pages/demo.md).
-
-You need a few addons and one command on the computer you play on: about 5 minutes. The link
-opens your start page, which gives you the same install with your own command in it: use it if
-you can. A word you don't know on these pages: [Glossary](../glossary.md).
+Your page tells you what to do with your next hour: the upgrade worth chasing, the dungeon
+worth the trip, your pace against Polestar's route. Setup takes about 5 minutes on the computer
+you play on. The start page your friend's link opens has the same steps with your own command
+in it: follow that one. The [live demo](../../site/pages/demo.md) shows a page on a made-up priest.
 
 ## What you need
 
@@ -152,7 +147,7 @@ Add wow-stats to your own Claude, ChatGPT or other assistant: it plans your next
 
 <!-- /generated:player-steps -->
 
-What the program sends: [What's shared, and with whom](privacy.md).
+What the program sends: [Privacy](../explanation/privacy.md).
 
 ## Updates
 
@@ -235,6 +230,7 @@ launchctl bootout gui/$(id -u)/local.wow-stats; rm -f ~/Library/LaunchAgents/loc
 
 ## Next
 
-- [Your page at a glance](your-page.md): the tabs and Settings.
-- [Something's wrong](troubleshooting.md): fixes by symptom.
-- [Connect your AI](../ai/connect.md): each assistant, step by step.
+- [Your page at a glance](your-page.md)
+- [Something's wrong](troubleshooting.md)
+- [Connect your AI](../ai/connect.md)
+- Unknown word: [Glossary](../glossary.md)

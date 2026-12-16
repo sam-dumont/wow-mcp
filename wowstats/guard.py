@@ -178,7 +178,7 @@ class ProxyTrust:
                 "them, e.g. 127.0.0.1/32 or the Docker network's subnet from `docker network inspect`) "
                 f"and/or PROXY_SECRET_FILE (a secret of {TOKEN_MIN}+ characters the proxy sends in "
                 f"{self.secret_header}). "
-                'docs/deploy.md, "Behind a reverse proxy".')
+                'docs/install.md, "Reverse proxy".')
 
     def trusted(self, peer: str, headers) -> bool:
         """Both checks that are set must pass."""

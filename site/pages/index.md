@@ -15,11 +15,11 @@
 <span>Claude, ChatGPT or any MCP client reads your data and plans your next session. Nothing to install.</span>
 <span class="path-go">Connect your AI</span>
 </a>
-<a class="path" href="../../docs/self-host/production.md">
+<a class="path" href="../../docs/install.md">
 <span class="path-kicker">Host it</span>
 <strong>Run it yourself</strong>
 <span>One Docker Compose file on a small box at home, for you and your friends. Try it with a made-up character in 10 minutes first.</span>
-<span class="path-go">The host guide</span>
+<span class="path-go">Host it</span>
 </a>
 </div>
 
@@ -78,8 +78,8 @@ every level, one journal entry per session, your look at each level
 
 ### To run your own
 
-- Docker and a machine that stays on. [Sizing and measured workloads](../../docs/self-host/sizing.md).
-- About 10 minutes to [try it with made-up characters](../../docs/self-host/demo.md) first.
+- Docker and a machine that stays on. [Sizing and measured workloads](../../docs/install.md#sizing).
+- About 10 minutes to [try it with made-up characters](../../docs/quickstart.md) first.
 
 </div>
 <div>
@@ -98,7 +98,7 @@ every level, one journal entry per session, your look at each level
   its last refresh (their setting). Off until they set it up; the app's Privacy page says
   whether it's on.
 
-[What's shared →](../../docs/players/privacy.md)
+[What's shared →](../../docs/explanation/privacy.md)
 
 </div>
 </div>

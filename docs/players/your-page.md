@@ -1,7 +1,6 @@
 # Your page at a glance
 
-**For:** players with data on a wow-stats page. **At the end:** you know where everything is,
-and what Settings changes.
+**For:** players with data on a wow-stats page.
 
 <!-- generated:player-page -->
 <!-- From docs/videos/steps.json: edit it there, then run tools/manual/generate.py. -->
@@ -88,7 +87,5 @@ Top right of your page. Your own page always shows everything: these change what
 ## Each tab in detail
 
 [Overview](overview.md), [Gear](gear.md), [Your class's meta](meta.md), [Dungeons](dungeons.md),
-[Plan](plan.md), [Climb, timeline, journal](history.md).
-
-A part of your page is empty: [Something's wrong](troubleshooting.md#a-part-of-my-page-is-empty)
-says which addon fills it.
+[Fights](fights.md), [Plan](plan.md), [Climb, timeline, journal](history.md).
+A part is empty: [which addon fills it](troubleshooting.md#a-part-of-my-page-is-empty).

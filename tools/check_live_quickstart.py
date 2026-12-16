@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import docs_values  # noqa: E402
 
-PAGES = ("quick-start/", "self-host/try-at-home/")
+PAGES = ("quick-start/", "self-host/install/")
 # The value a reader copies: up to a quote, a space, a backtick or the next tag.
 IMAGE_VALUE = re.compile(r"WOW_STATS_IMAGE=([^\s'\"`<]+)")
 REAL = re.compile(r"ghcr\.io/[a-z0-9_.-]+/wow-mcp:[^@\s]+@sha256:[0-9a-f]{64}")

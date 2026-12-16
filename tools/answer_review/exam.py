@@ -1,4 +1,4 @@
-"""The coaching exam (coach_exam.yaml; docs/evaluation.md, "The coaching exam"): one local stack on a player's
+"""The coaching exam (coach_exam.yaml; docs/development.md, "The coaching exam"): one local stack on a player's
 events at the exam's clock, every question's 6 Dec calls through the bridge (call.py, so each call and its whole
 result are logged), then a grade sheet for the grader. No model here; the grading is a subagent's.
 

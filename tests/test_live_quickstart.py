@@ -29,7 +29,7 @@ def test_the_released_image_passes():
 
 def test_both_demo_guides_hand_out_the_pinned_image():
     values = docs_values.values() | {"release_image": IMAGE}
-    for path in ("docs/quickstart.md", "docs/self-host/demo.md"):
+    for path in ("docs/quickstart.md", "docs/install.md"):
         page = docs_values.fill((docs_values.ROOT / path).read_text(), values)
         assert live.problems(page, IMAGE) == [], path
 

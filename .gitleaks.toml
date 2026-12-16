@@ -21,7 +21,7 @@ regexes = ['''^standin-secret-[0-9a-f]+$''']
 regexTarget = "secret"
 
 [[allowlists]]
-description = "docs/self-host/reverse-proxy.md: the doc's placeholder login in a curl example (me:'your password'), not a credential; it stays in the history of #81"
+description = "the reverse proxy doc page's placeholder login in a curl example (me:'your password'), not a credential; it stays in the history of #81"
 regexes = ['''^me:'your password'$''']
 regexTarget = "secret"
 

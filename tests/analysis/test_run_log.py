@@ -1,5 +1,5 @@
 """A run's own lines (`analysis_run`, `analysis_workspace`;
-docs/self-host/monitoring.md): opened, each verdict of the judge with its
+docs/mcp.md, "What the logs show"): opened, each verdict of the judge with its
 key and, for a refusal, the message the model got, a pass handed in; the
 findings counters on /healthz. A finding's sentences are the player's data:
 never in the log."""

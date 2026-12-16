@@ -1,5 +1,5 @@
 # Caddy in front of the kit: HTTPS with automatic certificates, two names.
-# docs/self-host/reverse-proxy.md walks through it. Start everything with:
+# docs/install.md ("Reverse proxy") walks through it. Start everything with:
 #   docker compose -f compose.yaml -f compose.caddy.yaml up -d --build
 # .env names the two hosts (WOW_SITE_HOST, WOW_FULL_HOST) and the page's
 # login (BASIC_AUTH_USER, BASIC_AUTH_PASSWORD): nothing starts without them.

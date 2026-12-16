@@ -216,7 +216,7 @@ jobs:
           [ "$PUSH" = true ] || registry=localhost:5000
           echo "image=$registry/$owner/$IMAGE_NAME" >> "$GITHUB_OUTPUT"
           # The renderer (Dockerfile target renderer): past levels' pictures,
-          # in a container of its own with Chromium (docs/architecture.md).
+          # in a container of its own with Chromium (docs/development.md, "Architecture").
           echo "render-image=$registry/$owner/$RENDER_IMAGE_NAME" >> "$GITHUB_OUTPUT"
           {
             echo; echo "#### Images"; echo

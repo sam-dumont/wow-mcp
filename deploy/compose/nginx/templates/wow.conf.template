@@ -1,4 +1,4 @@
-# The routes (docs/self-host/reverse-proxy.md). nginx's image replaces
+# The routes (docs/install.md, "Reverse proxy"). nginx's image replaces
 # ${WOW_SITE_HOST} and ${WOW_FULL_HOST} from the environment at start; the
 # other $ names are nginx's own.
 #   WOW_SITE_HOST  the static sites for friends: files only, no login

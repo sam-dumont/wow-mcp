@@ -239,7 +239,7 @@ def emit(event: str, level: int = logging.INFO, **fields: object) -> None:
 
 # ---------------------------------------------------------------- the call log
 
-# One `mcp_call` line per tool call (docs/self-host/monitoring.md, "What the
+# One `mcp_call` line per tool call (docs/mcp.md, "What the
 # logs show"): the tool, how long, the result, the answer's size. An error's
 # class and the message the model got, cut at MESSAGE_CHARS. Never the
 # arguments, the answer or who asked: the run's own events

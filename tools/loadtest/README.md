@@ -32,7 +32,7 @@ case). `drive.py --workloads`:
 every call, so no answer is the cache of the same text. Account 1 carries the
 703,150-event history (`seed.py --large 1 --histories 15`); the report splits
 its calls from the typical ones. The browse weights are an estimate: the live
-counts are in the `mcp_call` log lines ([Monitoring](../../docs/self-host/monitoring.md)),
+counts are in the `mcp_call` log lines ([What the logs show](../../docs/mcp.md#what-the-logs-show)),
 pass them with `--mix`.
 
 ### People playing: the think-time profile

@@ -1,4 +1,4 @@
-# One image, wow-mcp in the registry (docs/deploy.md, "The container"),
+# One image, wow-mcp in the registry (docs/install.md),
 # plus the renderer's (target renderer, wow-mcp-render; names in release.yml).
 # No model runs in it: the play analysis, plans and coaching run in the
 # user's own MCP client (docs/mcp.md). Four modes: `wow-stats ui` (the default),

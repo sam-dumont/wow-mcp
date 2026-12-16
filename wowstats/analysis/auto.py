@@ -139,7 +139,7 @@ LONG = {"claude-haiku-5-5": (100_000, (0.50, 2.50, 0.625, 0.05))}
 # What a whole run costs on Anthropic before this install has measured one
 # (the average of its own finished runs replaces it), rounded up from
 # tools/analysis_cost.py's model of a run in lanes:
-# docs/self-host/server-analysis.md. An OpenAI-compatible endpoint has no
+# docs/install.md, "Server-side analysis". An OpenAI-compatible endpoint has no
 # guess: until its first finished run, only the check before every call
 # applies.
 RUN_GUESS_USD = {"claude-opus-5-5": 1.6, "claude-sonnet-5-5": 0.8, "claude-haiku-5-5": 0.05}

@@ -1,4 +1,4 @@
-"""tools/answer_review: the kit's parts that need no model (docs/evaluation.md, "The answer review"). One stack on
+"""tools/answer_review: the kit's parts that need no model (docs/development.md, "The answer review"). One stack on
 the demo for the whole file: the bridge lists the tools and calls a read-only one, and the number check passes an
 answer built from that call and flags one with an invented number. The stack and the report refuse an output
 folder inside the repo, before they build anything."""

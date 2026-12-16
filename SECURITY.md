@@ -42,7 +42,7 @@ release workflow.
 
 Out of scope: the game, Blizzard's APIs, Wowhead, and the third-party
 addons the shipper reads (report those upstream), and a full view run with
-`AUTH=open` on anything but 127.0.0.1: [docs/deploy.md](docs/deploy.md)
+`AUTH=open` on anything but 127.0.0.1: [docs/install.md](docs/install.md#logins)
 keeps `open` to the public view and loopback.
 
 ## Verifying what you run

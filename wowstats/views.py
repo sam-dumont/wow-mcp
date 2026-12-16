@@ -2,7 +2,7 @@
 view; wowstats.redact makes the public one out of it by allow-listing.
 
 The MCP server (wowstats.mcp, optional) gets a
-Views instance too: docs/architecture.md describes the methods they can use.
+Views instance too, and uses the same methods.
 """
 
 from __future__ import annotations

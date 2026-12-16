@@ -1,4 +1,4 @@
-# The answer review's questions (docs/evaluation.md, "The answer review"). `truth`: the eval answer maker
+# The answer review's questions (docs/development.md, "The answer review"). `truth`: the eval answer maker
 # (tools/eval_mcp/answers.py MAKERS) whose value is the one right answer; computed with no model.
 # `must` and `wrong_if` go to the judge only, never to an answerer.
 - {id: a1, group: computed, scenario: full, truth: [first_upgrade, long_shots], q: "What's my best next gear upgrade and where do I get it?",

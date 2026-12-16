@@ -23,7 +23,7 @@ Environment (defaults suit deploy/compose):
   VL_CONCURRENCY         VictoriaLogs requests at once, all callers together (2)
   DEFAULT_CHAR           character opened first (empty: the latest seen)
   BIND, PORT             127.0.0.1, 8080
-  AUTH                   none | basic | proxy | open (docs/deploy.md, "Logins")
+  AUTH                   none | basic | proxy | open (docs/install.md, "Logins")
   BASIC_AUTH_USER, BASIC_AUTH_PASSWORD or BASIC_AUTH_PASSWORD_FILE
   INGEST_PASSWORD or INGEST_PASSWORD_FILE, INGEST_USER (wow): turns on
                          POST /ingest for the shipper, with its own login
@@ -2541,7 +2541,7 @@ def main() -> int:
             print(e.code, file=sys.stderr)
             return 2
         print(f"mcp: on {app.bind}:{run.port}, path {app.mcp.path}", flush=True)
-        print("mcp: call log on, one mcp_call line per tool call (docs/self-host/monitoring.md)", flush=True)
+        print("mcp: call log on, one mcp_call line per tool call (docs/mcp.md)", flush=True)
     if app.view == "full":
         from wowstats import analysis
 

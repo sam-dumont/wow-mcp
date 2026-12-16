@@ -4,7 +4,7 @@ One image runs several modes, so the check reads which one from the
 container's main process (/proc/1/cmdline) and probes its HTTP listener.
 Modes without a port (publish, analyse, zogzog-key...) are healthy while
 they run. Kubernetes ignores HEALTHCHECK and uses its own probes
-(docs/deploy.md); this is for `docker ps` and compose.
+(docs/install.md); this is for `docker ps` and compose.
 
 Standard library only, exec form, no shell: the image has none to spare.
 """

@@ -1,4 +1,4 @@
-"""The demo coaching validation (demo_exam.yaml; docs/evaluation.md, "The demo validation"): the eight demo
+"""The demo coaching validation (demo_exam.yaml; docs/development.md, "The demo validation"): the eight demo
 characters' questions answered WITH the MCP (one local stack on the whole roster, every call through the bridge)
 and WITHOUT it (an agent with only that character's raw events and the web), then one grade sheet per character
 that puts both sides next to each other for the grader. No model here.
