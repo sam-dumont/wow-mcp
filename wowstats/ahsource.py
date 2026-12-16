@@ -97,10 +97,12 @@ def _age_days(t, now: float) -> int | None:
 
 def on_sale(items: list[dict], faction: str | None, now: float | None = None, ruleset: str | None = None) -> dict:
     """{"scan": {...}, "items": {item_id: {...}}}: what the house's newest
-    scans saw listed, as of now. The house (ruleset, faction) is the one
-    scanned most recently that sells to this faction (a faction-less key,
-    the faction's own, or a neutral house), on the character's ruleset when
-    it is known."""
+    scans saw listed, as of now. The house (ruleset, faction) is the
+    faction's own when it has scans, the house the player trades at; else
+    the one scanned most recently that sells to this faction (a
+    faction-less key or a neutral house), on the character's ruleset when
+    it is known. A newer scan at the neutral house (Blackwater) never
+    replaces the faction's own."""
     now = now or time.time()
     ok = {None, "", "Neutral", faction} if faction else None
 
@@ -117,7 +119,8 @@ def on_sale(items: list[dict], faction: str | None, now: float | None = None, ru
         by_house[k][r["scan_day"]] = (n + 1, r.get("t") if parse_t(r.get("t")) > parse_t(t) else t)
     if not by_house:
         return {"scan": None, "items": {}}
-    house = max(by_house, key=lambda k: max(by_house[k]))  # scan_day is YYYY-MM-DD
+    # scan_day is YYYY-MM-DD; the faction's own house first, whatever its age.
+    house = max(by_house, key=lambda k: (bool(faction) and k[1] == faction, max(by_house[k])))
     ds = by_house[house]
     biggest = max(n for n, _ in ds.values())
     full = [d for d, (n, _) in ds.items() if n >= max(FULL_SCAN_MIN, biggest * FULL_SCAN_SHARE)]

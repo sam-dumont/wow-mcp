@@ -57,6 +57,7 @@ from __future__ import annotations
 import argparse
 import base64
 import bisect
+import calendar
 import contextlib
 import csv
 import gzip
@@ -3725,6 +3726,80 @@ def extract_auctionator(acct: Path, char: str | None, state: dict, out: Out) -> 
                           "realm": realm_name, "faction": faction})
 
 
+# ForeverDB 0.24+ (Auctions.lua) scans the auction house it is open at and
+# keeps each house apart: ForeverDB_DB.auctions (ahPrivate when "Share prices
+# with ForeverDB" is off) ["<realm>|<A|H|N>"] = {r, f, t, b, m, n, i,
+# d = {["YYYY-MM-DD" (UTC)] = {["<itemID>[:<suffix>]"] = "min,median,max
+# quantity,max auctions,scans"}}}, per unit, the last 14 days. Auctionator
+# can't do that on Forever: it keys its prices by the ruleset and the
+# player's faction ("PvE Alliance", Source_ModernAH/Variables/Main.lua), so
+# a scan at the neutral goblin house (Blackwater) lands under the player's
+# own faction. ForeverDB's scans are what makes Blackwater a market of its own.
+FDB_HOUSES = {"A": "Alliance", "H": "Horde", "N": "Neutral"}
+# The client's realm name on Forever is "<host> Realm <n> <ruleset>";
+# Auctionator spells the ruleset alone (wowstats.ahsource.ruleset_key).
+_FDB_REALM = re.compile(r"^.*\bRealm \d+\s+(?=\S)")
+
+
+def extract_foreverdb_auctions(acct: Path, char: str | None, state: dict, out: Out) -> None:
+    """One wow-prices event per house, item and UTC day of ForeverDB's
+    daily summaries, with the house's faction (Neutral for Blackwater). A
+    day's numbers only move while it lasts: a change sends the day again
+    with the next `rev`."""
+    seen = state.setdefault("fdb_prices", {})
+    item_names = names("Items")
+    for db in read_sv_versions(acct / "SavedVariables" / "ForeverDB.lua")[:1]:
+        root = db.get("ForeverDB_DB") if isinstance(db, dict) else None
+        if not isinstance(root, dict):
+            continue
+        for kind in ("auctions", "ahPrivate"):
+            houses = root.get(kind)
+            for hkey, house in (houses.items() if isinstance(houses, dict) else ()):
+                if not isinstance(house, dict):
+                    continue
+                realm, _, side = str(hkey).rpartition("|")
+                faction = FDB_HOUSES.get(str(house.get("f") or side))
+                ruleset = _FDB_REALM.sub("", str(house.get("r") or realm).strip())
+                days = house.get("d")
+                if not faction or not ruleset or not isinstance(days, dict):
+                    continue
+                for day, items in days.items():
+                    if not re.match(r"^\d{4}-\d{2}-\d{2}$", str(day)) or not isinstance(items, dict):
+                        continue
+                    t = calendar.timegm(time.strptime(str(day), "%Y-%m-%d"))
+                    for key, rec in items.items():
+                        parts = [_num(_to_num(p)) for p in str(rec).split(",")]
+                        lo = parts[0] if parts else None
+                        if not lo or lo <= 0:
+                            continue
+                        av = parts[2] if len(parts) > 2 else None
+                        key = str(key)
+                        m = re.match(r"^(\d+)", key)
+                        item_id = int(m.group(1)) if m else None
+                        sid = f"price:foreverdb:{ruleset}|{faction}:{key}:{day}"
+                        now = [lo, av]
+                        prev = seen.get(sid)
+                        if prev and prev[:2] == now:
+                            continue
+                        rev = prev[2] + 1 if prev else 1
+                        seen[sid] = [*now, rev]
+                        name = item_names.get(item_id) if item_id is not None else None
+                        out.emit({"_time": iso(t), "feed": "wow-prices", "char": char, "source_id": sid, "rev": rev,
+                                  "_msg": f"{name or key}: lowest {round(lo)} copper on {day} ({faction} house)",
+                                  "item_id": item_id, "item_key": key, "item_name": name,
+                                  "price_copper": round(lo),
+                                  "available": int(av) if av is not None else None,
+                                  "scan_day": str(day), "realm": ruleset, "faction": faction,
+                                  "house_from": "foreverdb"})
+
+
+def _to_num(s: str):
+    try:
+        return float(s) if "." in s else int(s)
+    except ValueError:
+        return None
+
+
 # ---------------------------------------------------------------------------
 # Combat logs
 # ---------------------------------------------------------------------------
@@ -5733,6 +5808,8 @@ def extract_tree(wtf: Path, state: dict, out: Out, live: bool = True, only: froz
         run("talents", extract_talents, acct, chars, state, out)
         run("auctionator", extract_auctionator, acct,
              latest or (char_of(cdirs[-1].parent.name) if cdirs else None), state, out)
+        run("foreverdb-auctions", extract_foreverdb_auctions, acct,
+            latest or (char_of(cdirs[-1].parent.name) if cdirs else None), state, out)
         all_sessions += sessions
     return all_sessions
 

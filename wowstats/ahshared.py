@@ -239,6 +239,9 @@ def character_house(own, char: str) -> tuple[str, str | None] | None:
                           "| stats by (realm, faction) max(_time) as t", ("realm", "faction"), {"t": "maxtime"})
     keys = {(ahsource.ruleset_key(r["realm"]), str(r.get("faction") or "").strip().title())
             for r in scans if r.get("realm")}
+    if any(f in SIDES for _, f in keys):
+        # A neutral house's scans (ForeverDB keeps Blackwater apart) sit beside the side's own: not a second home.
+        keys = {k for k in keys if k[1] != NEUTRAL}
     if len(keys) != 1:
         return None
     realm, label = keys.pop()
