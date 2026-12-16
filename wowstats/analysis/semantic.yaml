@@ -2114,7 +2114,6 @@ loot_value:
   dimensions:
     item_id: {expr: _.item_id, description: "Item id (its Wowhead page: item=<id>)."}
     trip_id: {expr: _.dungeon_trip_id, description: "The dungeon trip it was looted on (dungeon_trips.trip_id), NULL outside one."}
-    npc_id: {expr: _.npc_id, description: "The creature looted (its Wowhead page: npc=<id>), NULL for an object, a gathering node or another window that names none."}
     level: {expr: _.level, is_entity: true, description: "Character level."}
     zone: {expr: _.zone, description: "Zone name."}
     session_id: {expr: _.session_id, is_entity: true, description: "Login span (sessions)."}
