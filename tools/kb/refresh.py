@@ -685,42 +685,53 @@ def by_priority(keys: list[str], watched: dict[str, dict]) -> list[str]:
     return sorted(keys, key=lambda k: (watched.get(k) or {}).get("kind") != "discourse")
 
 
+def accounted(skipped: list[dict], url: str, refused: list[dict], ids: set[str], was: dict) -> tuple[list, list]:
+    """(refusals, mappings) a post's or page's coverage entry gets: the model's skips (a `known` id the KB holds
+    is a mapping, any other skip with a reason a refusal), the proposals the code refused, and what its earlier
+    entry already accounted for. One rule for the entry written (post_coverage) and the retry's test
+    (uncovered): on 16 Dec 2026 the retry counted a skip with no reason, or a `known` id the KB doesn't hold, as
+    accounted for, the entry dropped both, and the gate refused two hotfix lines no call had been asked again."""
+    mapped = [{"quote": x.get("quote"), "by": x["known"]} for x in skipped if str(x.get("known") or "") in ids]
+    why = [{"quote": x.get("quote"), "why": x.get("why") or ""} for x in skipped
+           if str(x.get("known") or "") not in ids and str(x.get("why") or "").strip()
+           and str(x.get("why") or "").strip().lower() != "known"]
+    why += [{"quote": (r.get("sources") or [{}])[0].get("quote"), "why": f"refused by the code: {r['why']}"}
+            for r in refused if r.get("source_url") == url]
+    why += [x for x in was.get("refused") or [] if x not in why]
+    mapped += [x for x in was.get("mapped") or [] if x not in mapped and x.get("by") in ids]
+    return why, mapped
+
+
 def post_coverage(posts_lines: dict[int, list[str]], page_url: str, day: str, kept: list[dict],
                   refused: list[dict], skipped: list[dict], ids: set[str], doc: dict,
                   prior: dict | None = None, posts=True) -> None:
-    """Each post read into the coverage file (tools/kb/coverage.py): its lines; the model's skipped lines (a
-    `known` id the KB holds is a mapping, any other a refusal with why); the proposals the code refused, with
-    why. A kept statement covers its line by its quote once folded."""
+    """Each post read into the coverage file (tools/kb/coverage.py): its lines and what accounts for them
+    (accounted). A kept statement covers its line by its quote once folded."""
     for n, lines in posts_lines.items():
         mine = [x for x in skipped if (x.get("post_number") or n) == n or len(posts_lines) == 1]
-        mapped = [{"quote": x.get("quote"), "by": x["known"]} for x in mine if str(x.get("known") or "") in ids]
-        why = [{"quote": x.get("quote"), "why": x.get("why") or ""} for x in mine
-               if str(x.get("known") or "") not in ids and str(x.get("why") or "").strip().lower() != "known"]
         url = line_url(page_url, n, posts)
-        why += [{"quote": (r.get("sources") or [{}])[0].get("quote"), "why": f"refused by the code: {r['why']}"}
-                for r in refused if r.get("source_url") == url]
         # What the post's entry already accounted for (mark_done kept those lines from the model): kept.
         was = ((prior or {}).get("posts") or {}).get(coverage.post_key(url) or url) or {}
-        why += [x for x in was.get("refused") or [] if x not in why]
-        mapped += [x for x in was.get("mapped") or [] if x not in mapped and x.get("by") in ids]
+        why, mapped = accounted(mine, url, refused, ids, was)
         coverage.record(doc, url, day, lines, why, mapped)
 
 
 def uncovered(posts_lines: dict[int, list[str]], props: list[dict], skipped: list[dict], quotes: dict[str, str],
-              prior: dict, page_url: str, posts=True) -> dict[int, list[str]]:
-    """The post lines the coverage gate would find unaccounted for (coverage.cover): no KB quote, no proposal's
-    quote, no line the model skipped with a reason or a known id, none the post's earlier entry covers."""
+              prior: dict, page_url: str, posts=True, ids: set[str] | None = None) -> dict[int, list[str]]:
+    """The post lines the coverage gate would find unaccounted for (coverage.cover), by the gate's own rules: no
+    KB quote, no proposal quoting it in QUOTE_MIN_WORDS words or more (a shorter quote covers nothing once
+    folded), nothing in what the entry will account for (accounted). `ids`: the KB's record ids (default: the
+    KB's)."""
+    ids = coverage.kb_ids() if ids is None else ids
     mine = dict(quotes) | {coverage.norm(str(p.get("quote") or "")): "proposal" for p in props
-                           if str(p.get("quote") or "").strip()}
+                           if len(str(p.get("quote") or "").split()) >= coverage.QUOTE_MIN_WORDS}
     out: dict[int, list[str]] = {}
     for n, ls in posts_lines.items():
         url = line_url(page_url, n, posts)
         was = prior.get(coverage.post_key(url) or url) or {}
         here = [x for x in skipped if (x.get("post_number") or n) == n or len(posts_lines) == 1]
-        refused = [{"quote": x.get("quote"), "why": x.get("why") or "known"} for x in here] + list(
-            was.get("refused") or [])
-        left = [r["line"] for r in coverage.cover([ln.removeprefix(KNOWN) for ln in ls], mine, refused,
-                                                  was.get("mapped"))
+        why, mapped = accounted(here, url, [], ids, was)
+        left = [r["line"] for r in coverage.cover([ln.removeprefix(KNOWN) for ln in ls], mine, why, mapped, ids)
                 if "by" not in r and "refused" not in r]
         if left:
             out[n] = left
@@ -921,12 +932,12 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
                     # (11 Dec 2026, #785). It is asked once more on its own; still missing, the page stays pending.
                     retried = True
                     if missing := uncovered(lines, props, unanswered, quotes, done.get("posts") or {}, page_url,
-                                            posts):
+                                            posts, ids):
                         print(f"{key}: {sum(map(len, missing.values()))} lines in neither list; asking again",
                               file=sys.stderr)
                         queue.append(missing)
             if props is not None and lines and uncovered(lines, props, unanswered, quotes,
-                                                         done.get("posts") or {}, page_url, posts):
+                                                         done.get("posts") or {}, page_url, posts, ids):
                 skipped.append(f"{key}: the model left lines in neither list twice; left pending")
                 props = None
         except OverBudget as e:  # a piece cut in halves asked more calls than the page planned
