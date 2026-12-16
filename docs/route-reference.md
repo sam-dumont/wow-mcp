@@ -19,7 +19,7 @@ medians per side, level, guide and step, and each run's ding times. Same file by
 ## Rebuild
 
 ```sh
-git clone --depth 1 --branch <tag from tools/polestar-tag> https://github.com/fitzforge/polestar /tmp/polestar
+git clone --depth 1 --branch v0.5.0.2 https://github.com/fitzforge/polestar /tmp/polestar
 node tools/route_reference/export.mjs --polestar /tmp/polestar     # Node 24, Lua 5.1+ (--lua lua5.4)
 ```
 
