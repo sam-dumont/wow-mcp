@@ -80,7 +80,7 @@ export in `data/kb-export/` uses the same names); read one with
 | `sources.json` | The domain allow-list: each domain's type and the highest confidence it can carry |
 | `community.json` | What players are saying (`tools/kb/community.py`): per week, the busiest threads of the official forums' Forever discussion and r/wowforever, each a title, link, day, counts and one line in our own words. Opinions only: read by `wowstats/news.py` as `community`, never a statement, event or date |
 | `watch.json` | What the KB was last checked against (client build, official pages, addon releases), and in `meta` the news feeds and guide pages the meta pass reads, with the last item read. `staff_threads`: the scan that adds every Forever forum thread a Blizzard poster writes in to `official` as `forum-<topic id>` |
-| `coverage.json` | Every line of the official posts read (`tools/kb/coverage.py`): per post (keyed host/topic/post number, the same for its bare and slugged URL), how many lines it has, the ones a record states in other words (`mapped`: a short quote and the record's id) and the ones refused with why (`refused`). Short quotes only, never the post's text |
+| `coverage.json` | Every line of the official posts and pages read (`tools/kb/coverage.py`): per post (keyed host/topic/post number, the same for its bare and slugged URL; an official page by its URL), how many lines it has, the ones a record states in other words (`mapped`: a short quote and the record's id) and the ones refused with why (`refused`). Short quotes only, never the post's text |
 | `sweep.json` | The last monthly sweep: each cited URL's status and text hash |
 | `endgame.json` | The meta's endgame section: per raid, level-60 dungeon, the Dungeon Set 2 chain, world bosses and world events, its `status` (open, announced with its `opens` day, not-open), its source and its `match`. The gear advice counts endgame only when this opens it (`wowstats/endgame.py`) |
 | `balance.json` | Rules in force as dated fact rows, one per balance change Blizzard published (patch notes, hotfixes): its subject (a typed id resolved against the client tables: `spell:`, `talent:`, `class:`, `dungeon:`, `battleground:`, `game:`), attribute (a fixed vocabulary), old and new value, who it applies to (classes, specs, levels, PvE or PvP), `valid_from`/`valid_until`, the source's own words (`quote`), a one-line effect and its source. Open rows only, one per subject, attribute and applies_to. Every advice answer of the MCP and the analysis brief carry the rows that are their character's own: its class and spec, the spells its trainer has taught by its level, the talents it has points in, and those for everyone (`wowstats/balance.py`); `ruleset` links a row to the gear weights' ruleset, and `tools/level_weights/export.py --check` fails when they disagree |
@@ -443,7 +443,10 @@ fit the $3 cap. Two changes:
   entry: 1 call instead of 3, about 10K input tokens instead of 261K, $0.40
   at worst instead of $2.34 (the output reserve, $0.32, is most of that).
   The first read after this change has no `pages` entry yet: the whole page
-  minus the lines the KB quotes, 3 calls, $1.21 at worst.
+  minus the lines the KB quotes, 3 calls, $1.21 at worst. A line seen before
+  that nothing accounts for (no KB quote, no `refused` or `mapped` entry
+  under the page's URL) is sent again: on 16 Dec 2026 eleven 15 Dec lines
+  went into `seen` with no row and no refusal.
 
 What a watch run does with each change kind, before the PR (`official` is
 the review's):
@@ -480,7 +483,13 @@ The official pass marks the posts it read line by line (`web.remember(..., lines
 model answered, in the same run as their coverage entries), and the gates (`coverage_gate`) check those
 reads only: a cited page another pass re-read (hunt, lifecycle, the meta pass) is not one. A post is
 keyed by host, topic and post number, so its bare and slugged URLs are one post (8 Dec 2026: #682
-counted 2403040/6 twice and gated three re-read beta posts). The gates fail the run on a line of a post read in it with none of the three, and the
+counted 2403040/6 twice and gated three re-read beta posts). An official page read line by line (the
+hotfixes article) takes the same path for the lines read in the run, keyed by its URL: asked again once when
+the answer leaves a line in neither list, then left pending; its skips and the code's refusals are `refused`
+entries under its URL. Before 16 Dec 2026 only forum posts were gated, and a proposal whose `supersedes`
+named an id the KB doesn't hold was dropped whole (eight 15 Dec hotfix lines): now the id's unique end
+(`forum-2447984-1`) resolves to the full id, and an unknown one is left off the statement, never its line.
+The gates fail the run on a line of a post read in it with none of the three, and the
 PR lists every line with its row or its refusal.
 
 Every Forever thread a Blizzard poster writes in is watched, not only the listed ones

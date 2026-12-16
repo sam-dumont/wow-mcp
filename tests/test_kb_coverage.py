@@ -296,3 +296,15 @@ def test_a_mapping_follows_its_record_when_a_run_closes_or_removes_it():
     rows = coverage.cover(["Cultivation now works on Mageroyal again.", "Lotus picks two at once now."], {},
                           e["refused"], e["mapped"], ids)
     assert all(r.get("by") or r.get("refused") for r in rows)
+
+
+def test_an_official_pages_line_reads_are_gated_under_its_url(tmp_path):
+    """16 Dec 2026: the gate read forum posts only, so a hotfixes line in neither list passed unseen."""
+    url = "https://worldofwarcraft.blizzard.com/en-us/news/24315281"
+    text = "\n".join(coverage.lines_of(COOKED))
+    with _kb(tmp_path, {url: {"lines": 4, "refused": [{"quote": "Developers’ notes: we will", "why": "commentary"}],
+                              "mapped": [{"quote": "Maul threat is now", "by": "rule:bear.threat"}]}}):
+        problems, table = coverage.check({url: text})
+    assert list(table) == [url] and coverage.post_url(url) == url
+    assert problems == [f'coverage: {url}: a line no row, note or reasoned refusal accounts for: '
+                        f'"Boss loot now goes only to players present at the kill."']

@@ -66,7 +66,10 @@ def test_an_easier_item_wins_a_near_tie():
     # (Against the same worn item only: a ring's or a weapon setup's gain isn't its score less the worn's.)
     assert ties
     for harder, easier in ties:
-        assert harder["value"] < easier["value"], (harder["name"], easier["name"])
+        # Worth less, or equal once both are rounded to 0.01 (a gap under 5% by less than that: Onu's Patience
+        # over Strength of Will, 2026-12-16), and then ranked after it all the same.
+        assert harder["value"] <= easier["value"], (harder["name"], easier["name"])
+        assert ups.index(easier) < ups.index(harder), (harder["name"], easier["name"])
         best = next(s for s in a["slots"] if s["slot"] == easier["slot"])["best"]
         assert best is None or best["value"] >= easier["value"]  # None: a weapon, picked as a setup
     craft_belt = next(u for u in ups if u["item_id"] == STAR_BELT)

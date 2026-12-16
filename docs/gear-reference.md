@@ -634,7 +634,8 @@ in the same slot that is built for you, and where it comes from.
 gain, 10% less for an item built for another spec of your class, 25% less
 for one made for another class, and 15% less again when the only way to get
 it is a group drop someone else usually takes. Close
-options put the on-spec one first; a far bigger gain still wins. Dungeon
+options put the on-spec one first; a far bigger gain still wins; two equal
+values put the easier one first. Dungeon
 and quest suggestions, the plan's "next upgrade" and the MCP `gear` tool
 (`rank_points`, `fit`) all use it. Testpriest at 32, Leveling: as Shadow,
 the healer's Filigreed Pristine Circlet (+18.4) ranks at 90% and names the
