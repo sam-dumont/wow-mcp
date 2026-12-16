@@ -348,3 +348,20 @@ def test_shared_stats_alone_fall_back_to_the_shares(ref):
     assert gearfit.role_defining(gearfit.parts({"int": 10, "spi": 10})) == []
     top = max(r["share"] for r in rows)
     assert rows and all(r["share"] >= top * gearfit.NEAR for r in rows)
+
+
+@pytest.mark.parametrize("level", [35, 54, 58])
+def test_a_cloth_piece_of_shared_stats_is_built_for_cloth_wearers(ref, level):
+    """Dreadmist Wraps (Forever's 16705: Intellect, Spirit, hit, Stamina) has no stat that says whose it is, and
+    the shares across every class that can wear cloth read it as a Protection and Retribution paladin's (their
+    levelling weights value Spirit and hit). The armour type decides it: among the classes that wear cloth as
+    their best, the shares pick, and a Shadow priest wearing it reads it as built for its spec."""
+    info = ref.item(16705)
+    assert gearfit.role_defining(gearfit.parts(info["stats"])) == []
+    rows = gearfit.built_for(ref, info, level, armour=False)
+    best = (ref.gear.get("PROFICIENCY") or {})
+    assert rows and all(gearfit.best_armor(best.get(r["cls"]), level) == 1 for r in rows)
+    assert "PALADIN" not in {r["cls"] for r in rows}
+    if level == 58:
+        f = label(ref, 16705, "PRIEST", "shadow", level)
+        assert f["for_you"] == "yes" and "paladin" not in (f["built_for"] or "")

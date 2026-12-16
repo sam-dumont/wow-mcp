@@ -138,8 +138,8 @@ def items(pack: dict) -> list[dict]:
                   f"cap_lands - event_{n}", ["cap_lands", f"event_{n}"], _days)
     gold = st.get("gold") or {}
     it.add("purse", "gold in the purse", gold.get("purse_copper"), "copper", "state.gold.purse_copper")
-    it.add("gold_per_hour", "net gold an hour played", gold.get("net_per_hour_copper"), "copper/hour",
-           "state.gold.net_per_hour_copper")
+    it.add("gold_per_hour", "net gold an hour played, mail and auction money left out",
+           gold.get("net_per_hour_copper"), "copper/hour", "state.gold.net_per_hour_copper")
     dual = (st.get("unlocks") or {}).get("dual_spec") or {}
     val = dual.get("value") if isinstance(dual.get("value"), dict) else {}
     if isinstance(val.get("cost_g"), int | float):
@@ -319,7 +319,11 @@ def check(steps, plan_items: list[dict], findings: set[str]) -> tuple[list[dict]
             c = m.group(1)
             if c in mine:  # a derived number shows its formula beside it
                 return f"{_say(mine[c]['value'], '')} ({mine[c]['formula']})"
-            return _say(by[c]["value"], by[c]["unit"])
+            # The step's own words may already name the unit ("{xp_to_cap} XP"): said once, not twice.
+            unit = by[c]["unit"]
+            if unit and re.match(rf"\s*{re.escape(unit)}\b", m.string[m.end():], re.IGNORECASE):
+                unit = ""
+            return _say(by[c]["value"], unit)
         out = {k: PLACE.sub(said, t) for k, t in fields.items()}
         out["uses"] = list(dict.fromkeys([*(c for c in cited if c not in mine), *uses]))
         out["numbers"] = {c: {k: x[k] for k in ("value", "unit", "from", "formula", "inputs") if x.get(k) != ""

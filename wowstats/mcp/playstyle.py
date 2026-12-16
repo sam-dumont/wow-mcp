@@ -238,9 +238,18 @@ def _gold(m, gold, dur) -> dict:
     def window(w: dict | None) -> dict | None:
         if not w:
             return None
+        # net_per_hour is the net over the same moves' online hours, so it has the net's sign. The play's own
+        # rate (mail and auction money out: no play time earned it) is a separate pair when that money exists.
+        mail = w.get("mail_in_copper") or 0
         rate = {"no_rate": w.get("rate_why")} if w["net_copper_per_hour"] is None else {
-            "net_per_hour": gold(w["net_copper_per_hour"]), "income_per_hour": gold(w["income_copper_per_hour"])}
-        return {"net": gold(w["net_copper"]), "spent": gold(w["spent_copper"]), "income": gold(w["income_copper"]),
+            "net_per_hour": gold(w["purse_copper_per_hour"]),
+            "income_per_hour": gold(w["purse_income_copper_per_hour"]),
+            **({"mail_and_auction_in": gold(mail), "play_net": gold(w["net_copper"] - mail),
+                "play_net_per_hour": gold(w["net_copper_per_hour"]),
+                "play_income_per_hour": gold(w["income_copper_per_hour"]),
+                "play_is": "net and income less the money that came by mail or from the auction house (no play "
+                           "time earned it): the rate the plan and the mount time use"} if mail else {})}
+        return {"net": gold(w["net_copper"]),"spent": gold(w["spent_copper"]), "income": gold(w["income_copper"]),
                 "quest_money": gold(w["quest_copper"]), "unexplained": gold(w["unexplained_copper"]), **rate,
                 "online": dur(w["online_s"]) if w["online_s"] else None, "purse_moves": w["moves"],
                 "sessions": w["sessions"], "unpriced_spends": w["unpriced_spends"],
@@ -367,7 +376,9 @@ def _pull_size(m) -> dict:
                               "damage_taken_per_fight": r.get("damage_taken_per_fight"),
                               "deaths_in_them": _n(r.get("fight_deaths"))} for r in rows],
             "n": sum(int(r["fights"]) for r in rows), "n_of": "logged fights", "source": COMBATLOG,
-            "basis": "the most attackers at once in each fight it read (view per_pull_size)",
+            "basis": "the most attackers at once in each fight it read (view per_pull_size), creatures and enemy "
+                     "players alike. 0: nothing struck the player (killed before it hit back), or a PvP fight read "
+                     "by a shipper before its fight reader 8, which counted creatures only",
             "cannot_see": "the fights before combat logging was on, and the deaths outside them "
                           "(deaths.by_creatures_around)",
             "metrics": [*names, "attackers"]}

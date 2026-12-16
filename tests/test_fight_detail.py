@@ -363,6 +363,8 @@ def test_pvp_his_death(shipper, logs):
                               spell(12, FOE, ME, 1100, overkill=0, sid=116, name="Fixture Frost", hp=0),
                               died(12, ME)])
     assert f["pvp_outcome"] == "died"
+    # The player who killed him attacked him: a battleground death read 0 attackers when only creatures counted.
+    assert (f["attackers"], f["attackers_peak"]) == (1, 1)
     assert f["deaths"][0]["last"] == {"kind": "player", "player": "Rival-Delta", "spell": 116,
                                       "spell_name": "Fixture Frost", "amount": 1100}
     assert "died" not in f["players"][0]
@@ -383,7 +385,8 @@ def test_pvp_two_against_one_with_a_creature_in_it(shipper, logs):
         f, = read(shipper, logs, [cast(8, FOE2, FOE2, 1459, "Fixture Intellect"),
                                   spell(10, ME, FOE, 500), *swing(11, cat, ME, 120), *swing(12, FOE, ME, 200),
                                   spell(12.5, ALLY, FOE, 700), spell(13, ME, WOLF, 400), *swing(14, WOLF, ME, 50)])
-    assert (f["pvp"], f["pvp_outcome"], f["attackers"]) == (True, "neither", 1)
+    # The cat, the opponent and the wolf each attacked him: three attackers, one at a time.
+    assert (f["pvp"], f["pvp_outcome"], f["attackers"], f["attackers_peak"]) == (True, "neither", 3, 1)
     by = {p.get("player"): p for p in f["players"]}
     assert by["Rival-Delta"]["side"] == by["Second-Epsilon"]["side"] == "opponent"
     assert (by["Rival-Delta"]["damage_to_me"], by["Rival-Delta"]["damage_from_me"]) == (200, 500)

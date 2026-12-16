@@ -384,11 +384,25 @@ def _window(ask, where: list[dict], sessions: int | None) -> dict | None:
             "mail_in_copper": n(e.get("gold_mail_in_copper") or 0),
             "net_copper_per_hour": n(g.get("gold_per_online_hour")),
             "income_copper_per_hour": n(g.get("gold_income_per_online_hour")),
+            # The purse's own rate: the window's net and income over its online hours, mail and auction money
+            # in, so it has the net's sign. The two above leave that money out (no play time earned it).
+            **_purse_rates(g),
             **({} if g.get("gold_per_online_hour") is not None
                else {"rate_why": rate_why(g.get("gold_move_online_s"))}),
             "moves": n(e["gold_moves"]), "changes": n(e.get("gold_changes") or 0), "sessions": sessions,
             "unpriced_spends": n(e.get("gold_unpriced_spends") or 0),
             "from_t": e.get("gold_first_t"), "to_t": e.get("gold_last_t"), "ledger": _ledger(ask, where)}
+
+
+def _purse_rates(g: dict) -> dict:
+    """The net and income of a window per online hour, mail and auction
+    money in: the rate of the purse change the window shows as its net.
+    Published on the same evidence as the play rates (None below it)."""
+    online = g.get("gold_move_online_s") or 0
+    if g.get("gold_per_online_hour") is None or online <= 0:
+        return {"purse_copper_per_hour": None, "purse_income_copper_per_hour": None}
+    return {"purse_copper_per_hour": round((g.get("gold_moved_copper") or 0) / online * 3600),
+            "purse_income_copper_per_hour": round((g.get("gold_income_copper") or 0) / online * 3600)}
 
 
 def _ledger(ask, where: list[dict]) -> dict | None:
