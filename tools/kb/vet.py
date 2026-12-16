@@ -124,7 +124,7 @@ def refuse_in_coverage(dropped: list[dict]) -> None:
         cites.append((r.get("source_url"), r.get("quote")))
         why = f"proposed, then refused by the checks (tools/kb/vet.py): {_safe(d['why'])}"
         for url, quote in cites:
-            post = cov["posts"].get(coverage.post_key(url) or "")
+            post = cov["posts"].get(coverage.post_key(url) or str(url or ""))
             q = " ".join(str(quote or "").split()[:coverage.QUOTE_KEEP])
             if post is None or len(q.split()) < 2:
                 continue
