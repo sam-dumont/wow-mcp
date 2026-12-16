@@ -432,9 +432,10 @@ Every item the Recorder saw looted (loot_items), with the record it came in.
 | Metric | Kind | Unit | Definition | Caveats | Read as |
 |---|---|---|---|---|---|
 | `looted_items` | simple | items | Items looted, a stack counted by its size. | Only what the Recorder saw; what it is worth is the item's (vendor price, the player's own scans), not here. | sum; time: event; observed. |
+| `loot_windows` | simple | loot windows | Loot windows that held the group's items: by npc_id and item_id, the kills of that creature whose loot had the item (one window per kill). | Not additive over items: one window with two items counts once. A drop rate is this over kill_records (records) of the same creature. | count_distinct; time: event; observed. |
 | `first_looted_t` | simple | unix seconds | When the group's first item was looted, unix seconds: by item_id, when the character first got it. | Not additive: over several groups it is the earliest. Only what the Recorder saw: an item looted before it ran isn't here. | min; time: event; observed. |
 
-Group or filter by: `character`, `class`, `item_id`, `level`, `session_id`, `time`, `trip_id`, `week`, `zone`.
+Group or filter by: `character`, `class`, `item_id`, `level`, `npc_id`, `session_id`, `time`, `trip_id`, `week`, `zone`.
 
 ### xp
 
@@ -1323,7 +1324,7 @@ Each view is the metrics below compiled at one entity, one row per key, added to
 | `needs_talent` | class_spells | The talent the spell's first rank comes from, NULL for a trainer spell. |
 | `node_id` | flight_nodes | The game's taxi node id. Its name and place: the KB's TaxiNodes table is a follow-up, so look the id up for now. |
 | `now` | upgrades, ah_upgrades | 1 when the character can wear it at its level now, 0 within 3 levels. |
-| `npc_id` | records, xp_sources, upgrades, offers | The NPC the record names: a kill's creature, a trainer record's trainer, or a death's likely killer as Polestar_Recorder picks it (the last hostile creature that targeted the player within 10 s). NULL for a record that names none and for a death with no pick. |
+| `npc_id` | records, xp_sources, loot, upgrades, offers | The NPC the record names: a kill's creature, a trainer record's trainer, or a death's likely killer as Polestar_Recorder picks it (the last hostile creature that targeted the player within 10 s). NULL for a record that names none and for a death with no pick. |
 | `npc_level` | records, xp_sources | That creature's level (a kill's creature, a death's likely killer). |
 | `on_sale` | ah_upgrades | 1 when the gear advice lists it on sale now: seen in the house's newest full scan, today or yesterday. 0: the price is older. |
 | `op` | state_changes | add (absent before), remove (absent after), set (one value to another), first (an event source's first record of it: what came before is unknown). |

@@ -41,6 +41,7 @@ OTHER = {
     "battlenet-look.json": "Battle.net's look ids, pinned at a retail and a Forever build (manual)",
     "foreverdb-weights.json": "ForeverDB.net's data, at the build ForeverDB read",
     "foreverdb/item-sources.json": "ForeverDB.net's data, at the build ForeverDB read",
+    "farm-reference.json": "the build of the ForeverDB.net boss loot it read (data/foreverdb/item-sources.json)",
     "item-effects.json": "a WoWSims simulation at game-items' build of its day: hours to rerun, its --check says "
                          "what moved since",
     "level-weights.json": "a weights fit, at the client build of its day",

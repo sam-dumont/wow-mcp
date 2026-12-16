@@ -107,9 +107,13 @@ FAKE = {"zones": {"1": "Marsh", "2": "Hills"},
                  "11": {"name": "Guard", "level": [5, 5], "side": "H", "maps": {"1": 1}},
                  "12": {"name": "Drake", "level": [40, 41], "maps": {"2": 2}},
                  "13": {"name": "Rumour", "level": [5, 5], "maps": {"1": 1}}},
-        "reagents": {"100": {"name": "Scale", "lines": [165], "drops": [[10, 12.5, "", "lq"], [11, 5, "", "l"],
-                                                                         [12, 30, "", "e"], [13, 50, "", "qp"]]},
-                     "101": {"name": "Cloth", "lines": [197], "drops": [[10, 40, "", "l"]]}}}
+        "reagents": {"100": {"name": "Scale", "lines": [165], "drops": [
+                        {"npc": 10, "src": "codex", "pct": 12.5, "from": "lq"}, {"npc": 11, "src": "codex", "pct": 5,
+                                                                                  "from": "l"},
+                        {"npc": 12, "src": "codex", "pct": 30, "from": "e"}, {"npc": 13, "src": "codex", "pct": 50,
+                                                                              "from": "qp"}]},
+                     "101": {"name": "Cloth", "lines": [197], "drops": [{"npc": 10, "src": "codex", "pct": 40,
+                                                                         "from": "l"}]}}}
 
 
 def test_farm_shows_only_drops_seen_on_forever_nearest_level_first(monkeypatch):
@@ -124,7 +128,83 @@ def test_farm_shows_only_drops_seen_on_forever_nearest_level_first(monkeypatch):
     assert farm.spots(165, 5, zone="hills")["zones_total"] == 1
 
 
+def test_farm_counts_recordings_boss_loot_and_the_players_own_loot_as_sources(monkeypatch):
+    """A drop the Codex leaves out is still a farm spot when another source saw it on Forever: Polestar's loot
+    recordings, ForeverDB's boss loot, or the player's own loot, each row with its source and rate."""
+    ref = {**FAKE, "npcs": {**FAKE["npcs"], "14": {"name": "Lurker", "level": [54, 55], "maps": {"2": 5}},
+                            "15": {"name": "Matron", "level": [59, 59], "instance": "spire"}},
+           "reagents": {**FAKE["reagents"], "102": {"name": "Silk", "lines": [197], "drops": [
+               {"npc": 14, "src": "polestar", "voters": 4, "windows": 13, "trusted": True},
+               {"npc": 15, "src": "foreverdb", "pct": 85.71, "instance": "spire", "kills": 14}]}}}
+    monkeypatch.setattr(farm, "_ref", ref)
+    loot = [{"npc_id": 14, "zone": "Hills", "item_id": 102, "trip_id": None, "loot_windows": 4, "looted_items": 7},
+            {"npc_id": 16, "zone": "Elsewhere", "item_id": 102, "trip_id": None, "loot_windows": 1, "looted_items": 1},
+            {"npc_id": 10, "zone": "Marsh", "item_id": 999, "trip_id": None, "loot_windows": 9, "looted_items": 9}]
+    kills = [{"npc_id": 14, "zone": "Hills", "npc_level": 54, "kill_records": 7},  # the Lurker: 4 of 12 kills
+             {"npc_id": 14, "zone": "Hills", "npc_level": 55, "kill_records": 5},
+             {"npc_id": 16, "zone": "Elsewhere", "npc_level": 50, "kill_records": 3}]  # no bundled source names it
+    own = farm.own_rows(loot, kills)  # the third: an item of no reagent of the line
+    got = farm.spots(197, 54, own=own)
+    hills = next(z for z in got["zones"] if z["zone"] == "Hills")
+    lurker = next(c for c in hills["creatures"] if c["name"] == "Lurker")
+    assert [(d["src"], d.get("pct"), d.get("also")) for d in lurker["drops"]] == [("you", 33.3, ["polestar"])]
+    assert lurker["drops"][0]["items"] == 7 and lurker["drops"][0]["kills"] == 12
+    assert any(z["zone"] == "Elsewhere" and z["creatures"][0]["drops"][0]["src"] == "you" for z in got["zones"])
+    assert got["dungeons"] == [{"dungeon": "spire", "items": ["Silk: 85.71% from Matron (foreverdb)"]}]
+
+
+def test_every_forever_drop_of_the_committed_farm_data_reaches_its_zone():
+    """Derived from the committed file: every open-world drop a source saw on Forever (the Codex's `l`/`e` rows,
+    Polestar's recordings, ForeverDB) is listed under each zone its creature spawns in, for every line that uses
+    the reagent; none is lost between the export and the answer."""
+    farm._ref = None
+    ref = farm.reference()
+    npcs = ref["npcs"]
+    want: dict[int, set] = {}
+    for item, r in ref["reagents"].items():
+        for d in r["drops"]:
+            n = npcs[str(d["npc"])]
+            if farm._seen(d) and not d.get("instance") and not n.get("instance") and n.get("maps") \
+                    and not n.get("side"):
+                for ln in r["lines"]:
+                    want.setdefault(ln, set()).update((m, d["npc"], int(item), d["src"]) for m in n["maps"])
+    assert want, "no drop seen on Forever in the committed farm data"
+    for ln, rows in want.items():
+        got = {"zones": [z for name in {farm.reference()["zones"].get(m) for m, *_ in rows} if name
+                         for z in farm.spots(ln, 30, zone=name, limit=10_000)["zones"]]}
+        have = {(str(z["ui_map"]), c["npc"], d["item_id"], src)
+                for z in got["zones"] for c in z["creatures"] for d in c["drops"] for src in [d["src"], *d.get("also", [])]}
+        assert rows <= have, sorted(rows - have)[:5]
+
+
 def test_the_committed_farm_reference_checks():
     r = subprocess.run([sys.executable, str(ROOT / "tools" / "farm_reference" / "export.py"), "--check"],
                        capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
+
+
+def test_the_farm_export_keeps_every_sources_rows(monkeypatch):
+    """The export drops no row of a source: a recorded drop the Codex leaves out (no chance, untrusted too) and
+    ForeverDB's boss loot land beside the Codex's rows, each with its source and its rate or counts."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("farm_export", ROOT / "tools" / "farm_reference" / "export.py")
+    fx = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fx)
+
+    codex = {"item": ({102: ["", "", "", "", "", "", "", "d15,39.3,spire,lqpw"]}, {102: "Silk"}),
+             "npc": ({14: ["54", "55", "", "", "", "", "", "1422,0,1,2"], 15: ["59", "", "", "e", "spire"],
+                      16: ["53", "53", "", "", "", "", "", "1422,0,1,2"]},
+                     {14: "Lurker", 15: "Matron", 16: "Mist"}),
+             "zone": ({}, {1422: "Western Plaguelands"})}
+    monkeypatch.setattr(fx.PC, "member", lambda _z, _p, groups: codex[groups[0]])
+    monkeypatch.setattr(fx, "reagents", lambda: {102: {197}})
+    recorded = {"drops": {"14": {"windows": 13, "items": {"102": {"voters": 4, "chance": None, "trusted": True}}},
+                          "16": {"windows": 73, "items": {"102": {"voters": 2, "chance": None, "trusted": False}}}}}
+    fdb = {"boss_loot": {"102": [[229, 15, 85.71, 14, None]]}, "boss_loot_instances": {"229": "Spire"}}
+    got = fx.build(Path("x.zip"), recorded, fdb)
+    rows = {(d["npc"], d["src"]): d for d in got["reagents"]["102"]["drops"]}
+    assert set(rows) == {(15, "codex"), (14, "polestar"), (16, "polestar"), (15, "foreverdb")}
+    assert rows[16, "polestar"] == {"npc": 16, "src": "polestar", "voters": 2, "windows": 73, "trusted": False}
+    assert rows[15, "foreverdb"] == {"npc": 15, "src": "foreverdb", "pct": 85.71, "instance": "spire", "kills": 14}
+    assert got["npcs"]["14"]["maps"] == {"1422": 1} and got["zones"] == {"1422": "Western Plaguelands"}

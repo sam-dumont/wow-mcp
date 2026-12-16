@@ -143,6 +143,12 @@ EXPORTS: tuple[Export, ...] = (
     Export("codex-drops", (*PY, "tools/codex_drops/export.py", "--codex", "{codex}"),
            ("data/codex-drops.json",), ("polestar", "foreverdb"), "tools/codex_drops/export.py", needs=("codex",),
            reads=("data/route-reference.json",)),
+    # Where each profession reagent drops (wowstats.farm): the Codex's drop rows, Polestar's loot recordings at
+    # the same tag (data/codex/recorded.json: drops the Codex leaves out, Ironweb Spider Silk in Western
+    # Plaguelands) and ForeverDB's boss loot. Run by hand only until 16 Dec 2026, it sat at v0.4.4.2.
+    Export("farm-reference", (*PY, "tools/farm_reference/export.py", "--codex", "{codex}", "--polestar", "{polestar}"),
+           ("data/farm-reference.json",), ("polestar", "foreverdb"), "tools/farm_reference/export.py",
+           needs=("codex",), reads=("data/craft-reference.json",)),
     Export("dungeon-wings",
            (*PY, "tools/dungeon_wings/export.py", "--cmangos", "{cmangos}", "--polestar", "{latest}"),
            ("data/dungeons/wings.json",), ("polestar", "forever-db"), "docs/dungeon-xp.md", needs=("cmangos",),
