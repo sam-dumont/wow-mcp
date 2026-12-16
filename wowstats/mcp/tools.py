@@ -2963,8 +2963,10 @@ TRIM_FIRST = ("open_questions", "coming_up", "upcoming", "known", "weeks")
 # as wrong when cut: last too (CI on 2026-12-09: the cap left a 22-day plan with one day).
 # Gear's slots are the whole character: cut last too (CI, 2026-12-09: 17 slots cut to 10 on a fixture).
 TRIM_LAST = ("contradictions", "conflicts", "levelling_ids", "guides", "handins", "days", "slots")
-# Lists that read as the whole of something when cut (what is left to train): last too.
-TRIM_LAST_PATHS = ("train.", "rules_in_force.")
+# Lists that read as the whole of something when cut (what is left to train, class_guide's talent path to
+# to_level): last too. The path sat ~150 characters under the cap and one day's patch notes (Druid rules in
+# force, 2026-12-16) cut its last 12 picks.
+TRIM_LAST_PATHS = ("train.", "rules_in_force.", "talent_path.")
 KB_TEXT = 1_200  # one string, once the lists are as short as they go
 
 
