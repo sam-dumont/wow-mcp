@@ -1003,7 +1003,8 @@ def fit_rules(brief: dict, most: int = LANE_MAX) -> dict:
     applies them all): a lane judges play under the rules in force. The list grows with every hotfix, and each
     lane that crossed the budget was patched by hand (7 Dec: by mechanic; 11 Dec: by subject; 12 Dec: three
     raid-loot notes put a shaman's gear lane at 8,027 bytes); on 16 Dec 2026 the Paladin healing changes, still
-    coming at the demo's clock, put a gold lane at 8,077 bytes, and only the rules in force could be cut. Nothing else in the brief is cut."""
+    coming at the demo's clock, put a gold lane at 8,077 bytes, and only the rules in force could be cut.
+    Nothing else in the brief is cut."""
     r = brief.get("rules_in_force")
     if not r or _bytes(brief) <= most:
         return brief
