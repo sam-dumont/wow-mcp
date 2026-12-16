@@ -25,7 +25,7 @@ gear at level 24 or last month's Wool Cloth price only survive in your own addon
 | Profession caps, riding | Altoholic and the Recorder's skill records: the higher wins | no |
 | Quests done | Recorder hand-ins, Altoholic, quest-only rewards you wore or held, prerequisites of done quests | read live, never kept |
 | PvP rank | Altoholic ("Renown - PvP Rank"), ForeverDB's armory | not read |
-| Auction prices | Auctionator scans of your own house | no |
+| Auction prices | Auctionator scans of your own house; ForeverDB's scans, each house apart, so the neutral Blackwater house is a market of its own (Auctionator files a Blackwater scan under your faction) | no |
 | Your drop rates, quest spots, quest-kill pace, trainer prices, money ledger, auction mail ledger | ForeverDB and ForeverDB Helper | no |
 | Kill speed, damage per second, mob levels | The game's combat log, summed on your computer; without it, the Recorder's combat time | no |
 | Stats of items newer than the reference | The game's hotfix cache | no |

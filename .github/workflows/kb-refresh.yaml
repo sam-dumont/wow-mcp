@@ -331,6 +331,8 @@ jobs:
             cat "$RUNNER_TEMP/kb-licence.md" 2>/dev/null || true
             # The KB rows this run held back or restored (tools/kb/quarantine.py --summary).
             cat "$RUNNER_TEMP/kb-quarantine.md" 2>/dev/null || true
+            # The golden characters' keys the lanes' `bump.py golden` took, each with why (tests/slices/golden.py --since).
+            uv run --frozen python -m tests.slices.golden --since "$BASE" 2>/dev/null || true
           } > "$RUNNER_TEMP/pr-body.md"
           echo "title=KB $MODE $(date -u +%F): $(git log --reverse --format=%s "$BASE..HEAD" | paste -sd ';' - | cut -c1-180)" >> "$GITHUB_OUTPUT"
       # One tar: the files each commit changed, a manifest, the reasons and
