@@ -298,5 +298,6 @@ Point an upstream at a local server. Leave them alone in production.
 | `MODEL3D_WAGO_URL` | ui, publish | URL | `https://wago.tools` | `http://127.0.0.1:9001` | Forever's game tables. Tests point it at a local server. |
 | `NO_REAL_WOW` | shipper | flag | unset | `1` | Tests and agents: the shipper only takes a WoW folder under a temp directory, never the real install (the test suite sets it). |
 | `STATIC_DIR` | ui | path | the packaged `web/` | `./web` | Serve the page's files from another folder. For working on the page. |
+| `WAGO_RETRY_BUDGET_S` | exporter | seconds | `300` | `60` | How long one export or check job may spend retrying wago.tools after a 5xx or a timeout, counting the failed tries and the waits, across every table it reads. A 4xx is never retried. |
 | `WOW_STATS_RECORDER_SHA256` | shipper | hex | the pinned release's | `e3b0c442...` | The checksum that zip must have. |
 | `WOW_STATS_RECORDER_URL` | shipper | URL | the pinned Polestar Recorder release | `file:///tmp/Polestar_Recorder.zip` | Where the installer gets Polestar Recorder. Tests only; pair it with `WOW_STATS_RECORDER_SHA256`. |

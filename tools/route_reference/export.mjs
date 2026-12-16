@@ -156,6 +156,38 @@ function referenceData(db) {
 // its texture. -> {rects: Map(uiMap -> [[x0, x1, y0, y1] in map percent]),
 // wide: the continents' and the world's uiMap ids (UiMap Type 2, 1)}.
 
+// wago.tools as wowstats.upstream.fetch_patiently reads it: a 5xx, a timeout or no connection is tried again
+// after 5, 10, 20... seconds (at most 60) while the process' budget lasts (WAGO_RETRY_BUDGET_S, 300 s: failed
+// tries and waits together, for every table); a 4xx never is. On 16 Dec 2026 a 504 from wago.tools failed the
+// rebuild check on its first try.
+const WAGO_BUDGET_S = Number(process.env.WAGO_RETRY_BUDGET_S || 300);
+let wagoSpent = 0;
+async function wagoFetch(url, what) {
+	let wait = 5;
+	for (let tries = 1; ; tries++) {
+		const start = Date.now();
+		let why;
+		try {
+			const r = await fetch(url, { headers: { 'User-Agent': 'wow-stats export' }, signal: AbortSignal.timeout(180_000) });
+			if (r.ok) return r;
+			if (r.status < 500) throw new Error(`wago.tools ${what}: HTTP ${r.status}`);
+			why = `HTTP ${r.status}`;
+		} catch (e) {
+			if (String(e.message).startsWith('wago.tools ')) throw e;
+			why = String(e.message || e);
+		}
+		wagoSpent += (Date.now() - start) / 1000;
+		const pause = Math.min(wait, 60);
+		if (wagoSpent + pause > WAGO_BUDGET_S) {
+			throw new Error(`wago.tools ${what}: still failing after ${tries} tries, ${Math.round(wagoSpent)} s of this job's ${WAGO_BUDGET_S} s retry budget spent: ${why}`);
+		}
+		console.error(`wago.tools ${what}: ${why}; trying again in ${pause} s`);
+		await new Promise((done) => setTimeout(done, pause * 1000));
+		wagoSpent += pause;
+		wait *= 2;
+	}
+}
+
 async function overlayRects() {
 	// The pinned build goes into a URL: only a dotted build number is accepted (CodeQL: file data in a request).
 	// The KB is one SQLite file behind wowstats.kb.api: ask it, never a file path.
@@ -172,8 +204,7 @@ async function overlayRects() {
 		if (!TABLES.has(name)) throw new Error(`not a table this export reads: ${name}`);
 		const url = new URL(`https://wago.tools/db2/${name}/csv`);
 		url.searchParams.set('build', build);
-		const r = await fetch(url, { headers: { 'User-Agent': 'wow-stats export' } });
-		if (!r.ok) throw new Error(`wago.tools ${name} ${build}: HTTP ${r.status}`);
+		const r = await wagoFetch(url, `${name} ${build}`);
 		// CSV with quoted fields (UiMap's names), every column read as a number but the names.
 		const cells = (l) => [...l.matchAll(/("(?:[^"]|"")*"|[^,]*)(,|$)/g)].slice(0, -1).map((m) => m[1].replace(/^"|"$/g, '').replace(/""/g, '"'));
 		const [head, ...rows] = (await r.text()).replace(/^\uFEFF/, '').trim().split(/\r?\n/).map(cells);
