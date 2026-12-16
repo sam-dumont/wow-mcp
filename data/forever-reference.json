@@ -1,6 +1,6 @@
 {
  "_notice": [
-  "-- Data: ForeverDB.net (https://foreverdb.net), build 1.60.1.71346. Reuse requires this credit: see NOTICE.txt (GPL-3.0 section 7(b)).",
+  "-- Data: ForeverDB.net (https://foreverdb.net), build 1.60.1.71427. Reuse requires this credit: see NOTICE.txt (GPL-3.0 section 7(b)).",
   "Data from ForeverDB.net (https://foreverdb.net)",
   "-- Data: ForeverDB.net (https://foreverdb.net), build 1.60.1.71037. Reuse requires this credit: see NOTICE.txt (GPL-3.0 section 7(b)).",
   "NPC encounter placements use ForeverDB.net addon data under GPL-3.0 with its section 7(b) attribution term. See data/foreverdb/LICENSE.txt, NOTICE.txt and COPYING.txt."
@@ -89739,14 +89739,6 @@
     "npc_name": "Bloodhound"
    }
   ],
-  "10238": [
-   {
-    "kind": "drop",
-    "via": "reviewed-loot",
-    "world": true,
-    "zone_name": "Sunken Temple"
-   }
-  ],
   "10243": [
    {
     "kind": "drop",
@@ -122690,13 +122682,6 @@
    0,
    "Dun Morogh"
   ],
-  "1116": [
-   "Rockjaw Ambusher",
-   9,
-   10,
-   0,
-   "Dun Morogh"
-  ],
   "1117": [
    "Rockjaw Bonesnapper",
    9,
@@ -123172,6 +123157,13 @@
    10,
    0,
    null
+  ],
+  "1552": [
+   "Scale Belly",
+   45,
+   45,
+   4,
+   "Stranglethorn Vale"
   ],
   "1553": [
    "Greater Duskbat",
@@ -123779,13 +123771,6 @@
    "Cursed Highborne",
    10,
    11,
-   0,
-   null
-  ],
-  "2178": [
-   "Wailing Highborne",
-   12,
-   13,
    0,
    null
   ],
@@ -124846,13 +124831,6 @@
    4,
    null
   ],
-  "3255": [
-   "Sunscale Screecher",
-   13,
-   15,
-   0,
-   "The Barrens"
-  ],
   "3256": [
    "Sunscale Scytheclaw",
    16,
@@ -124916,13 +124894,6 @@
    0,
    "The Barrens"
   ],
-  "3276": [
-   "Witchwing Harpy",
-   14,
-   15,
-   0,
-   null
-  ],
   "3295": [
    "Sludge Beast",
    19,
@@ -124941,6 +124912,13 @@
    "Southsea Brigand",
    12,
    13,
+   0,
+   "The Barrens"
+  ],
+  "3382": [
+   "Southsea Cannoneer",
+   13,
+   14,
    0,
    "The Barrens"
   ],
@@ -125089,6 +125067,13 @@
    9,
    9,
    0,
+   null
+  ],
+  "3581": [
+   "Sewer Beast",
+   50,
+   50,
+   4,
    null
   ],
   "3586": [
@@ -125609,6 +125594,13 @@
    0,
    "Thousand Needles"
   ],
+  "4116": [
+   "Gravelsnout Surveyor",
+   29,
+   30,
+   0,
+   "Thousand Needles"
+  ],
   "4119": [
    "Elder Cloud Serpent",
    27,
@@ -126049,13 +126041,6 @@
    47,
    0,
    "The Hinterlands"
-  ],
-  "4468": [
-   "Jade Sludge",
-   47,
-   48,
-   1,
-   null
   ],
   "4472": [
    "Haunting Vision",
@@ -126806,6 +126791,13 @@
    0,
    "Tanaris"
   ],
+  "5455": [
+   "Centipaar Wasp",
+   45,
+   48,
+   0,
+   null
+  ],
   "5456": [
    "Centipaar Stinger",
    47,
@@ -127303,13 +127295,6 @@
    4,
    null
   ],
-  "5991": [
-   "Redstone Crystalhide",
-   51,
-   52,
-   0,
-   null
-  ],
   "5992": [
    "Ashmane Boar",
    48,
@@ -127779,13 +127764,6 @@
    0,
    "Burning Steppes"
   ],
-  "7047": [
-   "Black Broodling",
-   51,
-   52,
-   0,
-   null
-  ],
   "7051": [
    "Malformed Defias Drone",
    23,
@@ -128143,13 +128121,6 @@
    0,
    null
   ],
-  "7397": [
-   "Earthen Stonecarver",
-   44,
-   45,
-   0,
-   null
-  ],
   "7432": [
    "Frostsaber Stalker",
    59,
@@ -128191,13 +128162,6 @@
    56,
    0,
    "Winterspring"
-  ],
-  "7441": [
-   "Winterfall Totemic",
-   54,
-   55,
-   0,
-   null
   ],
   "7442": [
    "Winterfall Pathfinder",
@@ -129060,6 +129024,13 @@
    1,
    null
   ],
+  "9098": [
+   "Scarshield Spellbinder",
+   54,
+   55,
+   1,
+   null
+  ],
   "9156": [
    "Ambassador Flamelash",
    57,
@@ -129830,13 +129801,6 @@
    1,
    null
   ],
-  "10502": [
-   "Lady Illucia Barov",
-   60,
-   60,
-   1,
-   null
-  ],
   "10503": [
    "Jandice Barov",
    61,
@@ -130516,6 +130480,20 @@
    1,
    "Silithus"
   ],
+  "11735": [
+   "Stonelash Scorpid",
+   54,
+   55,
+   0,
+   "Silithus"
+  ],
+  "11737": [
+   "Stonelash Flayer",
+   57,
+   58,
+   0,
+   "Silithus"
+  ],
   "11739": [
    "Rock Stalker",
    57,
@@ -130562,13 +130540,6 @@
    "Putridus Shadowstalker",
    42,
    43,
-   1,
-   null
-  ],
-  "11793": [
-   "Celebrian Dryad",
-   45,
-   46,
    1,
    null
   ],
@@ -131062,6 +131033,13 @@
    2,
    null
   ],
+  "14276": [
+   "Scargil",
+   30,
+   30,
+   4,
+   "Hillsbrad Foothills"
+  ],
   "14277": [
    "Lady Zephris",
    33,
@@ -131178,6 +131156,13 @@
    "Uruson",
    7,
    7,
+   4,
+   "Teldrassil"
+  ],
+  "14429": [
+   "Grimmaw",
+   11,
+   11,
    4,
    "Teldrassil"
   ],
@@ -131584,13 +131569,6 @@
    "Legashi Hellraiser",
    53,
    54,
-   0,
-   null
-  ],
-  "244525": [
-   "Hyjal Bear",
-   55,
-   56,
    0,
    null
   ],
@@ -132063,6 +132041,13 @@
    1,
    null
   ],
+  "255394": [
+   "Blackmaw Champion",
+   57,
+   57,
+   1,
+   "Azshara"
+  ],
   "255702": [
    "Blazeroar",
    0,
@@ -132074,6 +132059,13 @@
    "Redridge Mystic",
    35,
    37,
+   0,
+   "Riverglades"
+  ],
+  "255774": [
+   "Redridge Scout",
+   34,
+   36,
    0,
    "Riverglades"
   ],
