@@ -641,7 +641,7 @@ def codex_over(iid: str, raw: list[dict]) -> list[dict]:
     of Magmatus to Infurnus in the Hall of Thanes, Mograine's Might to
     Whitemane, whose kill ends their shared encounter, Deadmines trash loot
     to whichever boss died next); both are observations, so neither
-    overturns the other (docs/kb.md, authority order), and a disagreement
+    overturns the other (docs/kb.md, "Sources and licensing"), and a disagreement
     stays explicit:
 
     - the Codex names ForeverDB's boss: that boss, firm. A sighting without

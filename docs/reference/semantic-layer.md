@@ -1,123 +1,48 @@
 # Semantic layer
 
-**For:** anyone asking their AI about a character, and anyone curious how the numbers are
-defined. **At the end:** you know which metrics exist, what each one counts, and how to check
-an answer.
+**For:** anyone asking their AI about a character, and anyone checking how a number is defined.
 
-The MCP server has two ways to ask the play data a question. `play_sql` runs whatever SELECT
-the assistant writes. `query_metric` asks for **named metrics**: `played_s` by `level`,
-`dungeon_s` by `zone` per week. The server writes the SQL from one model file,
-[`wowstats/analysis/semantic.yaml`](../../wowstats/analysis/semantic.yaml), and sends back the
-rows, the SQL it ran and each metric's definition and caveats. Every metric and dimension is
-in [the catalogue](#the-catalogue) below, with three time grains (day, week, month) and the
-[views per grain](#views-per-grain) that `play_sql` reads like tables.
+One model file, [`wowstats/analysis/semantic.yaml`](../../wowstats/analysis/semantic.yaml), defines every
+metric the page and the MCP show. The MCP has two ways to ask it:
 
-The character page reads the same file: its time per level, XP an hour, kill and quest totals,
-dungeon runs and deaths come out of the layer when the page's answers are built (see
-[The pages read it too](#the-pages-read-it-too)). One definition for the page and your AI.
+| Tool | You send | You get |
+|---|---|---|
+| `query_metric` | named metrics, `group_by`, `where`, `grain` (day, week, month) | rows, the SQL it ran, each metric's definition and caveats |
+| `play_sql` | your own SELECT (DuckDB) | rows; reads the [views per grain](#views-per-grain) first, raw tables as fallback |
+| `list_metrics` | nothing, or a metric name | the [catalogue](#the-catalogue) below |
 
-## Why a semantic layer
+The layer is [Boring Semantic Layer](https://github.com/boringdata/boring-semantic-layer) (MIT), compiled
+to DuckDB SQL. The character page reads the same metrics when its answers are built, so the page and your AI
+agree.
 
-"How long did level 30 take?" has four honest answers in this data, and they don't agree:
+## Why named metrics
+
+"How long did level 30 take?" has four honest answers, and they differ:
 
 | Metric | Counts | Level 30 on the demo |
 |---|---|---|
-| `played_s` | Polestar's split: the game's /played inside the level | 9,749 s |
-| `online_s` | the Recorder's timeline: every interval between two records of a login | 9,749 s |
-| `active_s` | the same timeline, AFK flag off | 9,749 s |
-| `calendar_s` | wall clock from the previous ding to this one, nights included | 83,871 s |
+| `played_s` | the game's /played inside the level (Polestar's split) | 9,749 s |
+| `online_s` | every interval between two Recorder records of a login | 9,749 s |
+| `active_s` | the same, AFK off | 9,749 s |
+| `calendar_s` | wall clock from ding to ding, nights included | 83,871 s |
 
-With raw SQL the assistant picks one of them without telling you, and the next chat picks
-another. With the layer each one has a name, a one-line definition and its caveats, declared
-once. The assistant names the one it means, and the answer says which one it got.
+Each has a name and a definition, so the answer says which one it used.
 
-Two more things come free with it. Every answer carries the SQL that made it, so you (or the
-judge) can re-run it. And the values you filter on are bound as parameters (`$p0`, `$p1`): a
-zone called `Westfall'; DROP TABLE levels; --` is just a zone that matches nothing.
+## Rules every answer follows
 
-The layer is [Boring Semantic Layer](https://github.com/boringdata/boring-semantic-layer)
-(MIT), compiled to DuckDB SQL. Why that one and not dbt MetricFlow or Cube:
-[Architecture](../architecture.md#the-semantic-layer).
-
-## How a question runs
-
-```mermaid
-%%{init: {"flowchart": {"defaultRenderer": "elk"}} }%%
-flowchart LR
-  rec[Recorder events<br/>one character, one tenant] --> prep[prep<br/>SQLite build]
-  prep --> duck[(DuckDB copy<br/>in memory, read only)]
-  yaml[semantic.yaml] --> bsl[Boring Semantic Layer<br/>ibis + sqlglot]
-  q[query_metric<br/>metrics, group_by, where, grain] --> bsl
-  bsl --> sql[SQL with $p0, $p1...]
-  sql --> duck
-  duck --> ans[rows + SQL + definitions]
-  ans --> judge[propose_finding<br/>re-runs the same call]
-  ps[play_sql<br/>the assistant's own SELECT] --> duck
-```
-
-- **One character at a time.** The database behind both tools holds the calling person's
-  character and nothing else (the same tenant scoping as every other tool). A friend naming the
-  owner's character gets "no events", from `play_sql` and `query_metric` alike.
-- **Several models, no fan-out.** Metrics from different tables (`online_s` from the timeline,
-  `played_s` from the level splits, `kills` from the records) are each aggregated on their own
-  table, then joined on the `group_by` columns. A level's 11,240 s is never counted once per
-  timeline row. With three models or more, each one joins on the keys of every model before
-  it, so a level the first model lacks still lines up with the third instead of splitting
-  into two rows.
-- **Locked down.** DuckDB runs with no file or network access, no extensions, a 256 MB memory
-  limit and a 5 s timeout. A query that reads `read_csv`, `read_parquet`, a URL or `ATTACH`
-  is refused, and so is one calling `repeat`, `lpad` or a scalar `range` (DuckDB's memory limit
-  doesn't count one huge value: `lpad('x', 500000000)` made 1.6 GB in a test).
-- **Both sides of a ratio count the same rows.** A metric read from two sides (a ratio, a
-  difference, a cross-model rate) has an `eligibility` in the model file: the rows it reads,
-  on both sides. `vs_route` reads whole splits with a planned time. Before that rule, a
-  finished level (100 s played, 100 s planned) next to the level in play (no split yet, 100 s
-  planned) came out at 0.5 and 100 s ahead of plan; now it's 1.0 and 0. `planned_s` asked on
-  its own is still the whole target, every level with a plan in it.
-- **Too little evidence is empty, never zero.** A metric with `min_evidence` is NULL below
-  it, and the answer adds a `<metric>_evidence` column with the count. `gold_delta_copper`
-  needs two snapshots with money, taken at different times: one snapshot used to read as a
-  change of 0. So 0 in the evidence column means no snapshot at all (unavailable), 1 means one
-  (unknown), 2 or more with a 0 in the metric is a purse that really didn't move.
-  `query_metric` also sums it up per metric under `min_evidence`: rows measured, unknown and
-  unavailable. A ratio across two models has one too: `combat_seconds_per_kill` is NULL under
-  10 paid kills, because 3 kills between two dungeon runs read as 239 s a kill.
-- **One key's value is asked by that key.** `rep_standing_now` is one faction's standing. By
-  level it returned whichever faction changed last, so it now carries `needs_group:
-  [faction_id]` and is refused unless the question groups by `faction_id` or filters on one.
-  The before and after of a change (`change_id`) and the spec read (`spec_source`) work the
-  same way.
-- **Numbers as the game shows them.** A ratio or a rate comes out with 2 decimals at most, a
-  sum of measured seconds with 1, a count as it is. The rounding is in the compiled SQL
-  (`ROUND(...)` on the outer SELECT), so a view, `query_metric` and both stores give the same
-  digits whatever order the rows were read in. A metric can set its own `decimals`.
-- **`more` means more.** The SQL asks for one row past `limit` (`LIMIT 4` for a limit of 3)
-  and the extra row only sets `more`. With `LIMIT n` the runner never saw row n+1, so a
-  `limit: 1` over three zones said `more: false`.
+- **One character.** The database holds the caller's character only.
+- **No fan-out.** Metrics from different models aggregate apart, then join on `group_by`.
+- **Locked down.** No file or network access, 256 MB, 5 s timeout. Filter values are bound parameters.
+- **Too little evidence is NULL, never 0.** A metric with `min_evidence` adds a `<metric>_evidence` count.
+- **One key's value is asked by that key.** `rep_standing_now` needs `faction_id` in `group_by` or `where`.
+- **Rounded as the game shows it:** ratios to 2 decimals, seconds to 1.
+- **`more`** is true only when a row past `limit` exists.
 
 ## Examples on the demo
 
-All on `Nibbet-Gearholt` from [the demo](../self-host/demo.md) (made-up data), the last evening on
-2026-11-18 (`dev/seed.py --end-day 2026-11-18`; yours ends yesterday, so the dates move). Rows trimmed.
+Nibbet-Gearholt, from the [demo](../quickstart.md). Your dates will differ.
 
-**Dungeon time per zone, per week:**
-
-```json
-{"metrics": ["dungeon_s"], "group_by": ["zone"], "grain": "week",
- "where": [{"dimension": "dungeon", "op": "is not null"}], "order_by": ["-dungeon_s"]}
-```
-
-| zone | week | dungeon_s |
-|---|---|---|
-| Blackfathom Deeps | 2026-10-19 | 4980 |
-| Scarlet Monastery | 2026-11-09 | 2975 |
-| Scarlet Monastery | 2026-11-02 | 2963 |
-| Uldaman | 2026-11-09 | 2862 |
-
-(Inside a dungeon the zone is the dungeon. Group by `dungeon` to name the dungeon whatever the
-zone says.)
-
-**XP per played hour, by level** (a ratio: `level_xp` over `played_s`):
+XP per played hour at level 30:
 
 ```json
 {"metrics": ["xp_per_hour", "level_xp", "played_s"], "group_by": ["level"],
@@ -128,7 +53,7 @@ zone says.)
 |---|---|---|---|
 | 30 | 17503.33 | 47400 | 9749 |
 
-**Where the deaths happen:**
+Where the deaths happen:
 
 ```json
 {"metrics": ["deaths", "kills", "deaths_per_100_kills"], "group_by": ["zone"],
@@ -141,284 +66,26 @@ zone says.)
 | Wetlands | 3 | 424 | 0.708 |
 | Darkshore | 2 | 98 | 2.041 |
 
-**Same metric, two grains.** `"grain": "day"` gives one row a day; `"grain": "week"` adds them
-up (the test suite checks that the weeks sum to the days):
-
-| week | online_s |
-|---|---|
-| 2026-10-12 | 15394.5 |
-| 2026-10-19 | 61513.5 |
-| 2026-10-26 | 34792.6 |
-| 2026-11-02 | 49416.1 |
-| 2026-11-09 | 44722.1 |
-| 2026-11-16 | 20622.7 |
-
-**Against the route planner** (a ratio, `played_s / planned_s`, over whole splits only):
-
-```json
-{"metrics": ["played_s", "planned_s", "vs_route"], "group_by": ["level"], "limit": 3}
-```
-
-| level | played_s | planned_s | vs_route |
-|---|---|---|---|
-| 22 | 2963 | 3754 |  |
-| 23 | 14229 | 4731 | 3.008 |
-| 24 | 6379 | 5465 | 1.167 |
-
-Level 22 is the demo's first tracked level: its split began partway through, so it has no
-`vs_route`. 2,963 s against a whole level's 3,754 s would say "faster than plan" for a level
-nobody timed from the start. Level 23 holds his 83-minute Blackfathom Deeps run.
-
-**The quests that took the most play, and what they paid a minute** (`quest_xp_per_min`, done
-quests only):
-
-```json
-{"metrics": ["quest_xp_per_min", "done_quest_xp", "done_quest_s", "quest_wall_s"],
- "group_by": ["quest"], "order_by": ["-done_quest_s"], "limit": 3}
-```
-
-| quest | quest_xp_per_min | done_quest_xp | done_quest_s | quest_wall_s |
-|---|---|---|---|---|
-| Blackfathom Villainy | 207.3 | 7850 | 2272.6 | 5071 |
-| Restoring the Necklace | 306.3 | 5600 | 1097.0 | 3291 |
-| Bring the Light | 286.3 | 4300 | 901.0 | 148781 |
-
-**Time per guide step**, with the step's name from the route reference:
-
-```json
-{"metrics": ["online_s"], "group_by": ["guide_title", "step", "step_title"],
- "where": [{"dimension": "step_title", "op": "is not null"}], "order_by": ["-online_s"], "limit": 3}
-```
-
-| guide_title | step | step_title | online_s |
-|---|---|---|---|
-| Wetlands & Hillsbrad Foothills | 17 | The Dark Iron War | 5522 |
-| Stranglethorn Vale | 20 | The Savage Coast | 5319 |
-| Stranglethorn Vale, Dustwallow Marsh & Swamp of Sorrows | 62 | Booty Bay | 4778 |
-
-**Kills per hour of combat** (`kills` from the records over `combat_s` from the timeline):
-
-```json
-{"metrics": ["kills_per_combat_hour", "kills", "combat_s"], "group_by": ["level"], "limit": 3}
-```
-
-| level | kills_per_combat_hour | kills | combat_s |
-|---|---|---|---|
-| 22 | 147.1 | 33 | 808 |
-| 23 | 145.3 | 127 | 3147 |
-| 24 | 160.7 | 23 | 515 |
-
-## Time on a quest
-
-A quest's time is `quest_s`: every online second while the quest sat in the log, **shared
-equally among the quests open in that second**. Two quests open for an hour get 30 minutes
-each.
-
-The obvious answers are wrong. Wall time from accept to hand-in (`quest_wall_s`) counts
-everything in between, the nights too: Blackfathom Villainy sat in the log 5,071 s for 2,273 s
-of shared play. Online time while open (`quest_open_s`) counts the same second once per open
-quest: on the demo the log holds about 1.8 quests at a time, so it adds up to 373,315 s, more
-than the 226,462 s he played in all.
-
-Shared, the times add up: on the demo `quest_s` sums to 212,658 s, the online time with at least
-one quest in the log, nothing counted twice (a test checks it). What it can't know is which
-quest you were working on: a quest that sits in the log while you finish three others takes
-its share of their time, so one carried for days looks slow. `quests_open_avg` says how crowded
-the log was. The pairing itself: each accept meets the next hand-in or abandon of the same
-quest id; a hand-in with no accept before it (picked up before tracking started) is `untimed`,
-with its XP and no time.
-
-## Money spent
-
-Nothing the kit reads saves spending. The Recorder has the money a quest pays (and offers), and
-a vendor or trainer window opening, never a price paid. Polestar's alts list and Syndicator
-keep the purse at logout. Auctionator keeps prices, not sales.
-
-So the layer has `unexplained_gold_delta`: between two logout snapshots, how much the purse
-moved minus the quest money handed in between them. That's loot coin, vendor and auction sales
-and mail in, less repairs, purchases, training, flights and mail out, all together. It is never
-"repairs". A move counts in the level of its first snapshot; filter `dings = 0` for the moves
-inside one level. On the demo, level 23's purse moved 7,283 copper inside the level, 1,300 of
-it quest money: 5,983 copper the layer can't name.
-
-`gold_delta_copper` (last snapshot minus first, per group) needs two snapshots with money at
-different times. By day on the demo most days have one: their delta is empty and
-`gold_delta_copper_evidence` says 1. 2026-10-31 and 2026-11-05 have two.
-
-[Accountant Classic](https://www.curseforge.com/wow/addons/accountant-classic) (GPL-2.0, lists
-Forever) saves money in and out per source (training, taxi, trade, auction
-house, merchants, repairs, mail, quests, loot) per session, day, week, month and total, in
-`Accountant_ClassicSaveData`. The kit doesn't read it. It counts by
-calendar window, not by level, so even with it a level's repairs would come from the totals at
-each logout.
-
-## Across two models
-
-`kills_per_combat_hour`, `deaths_per_online_hour` and `quest_xp_per_played_hour` read metrics
-from two models. They sit under `cross_model_metrics` in the model file, as an expression over
-metric names (numbers, `+ - * /` and parentheses only). Boring Semantic Layer's own joins go
-from one model's rows to another's by a key; the layer already answers every multi-model
-question by aggregating each model on its own and joining the results on the `group_by`
-columns, so a ratio across two models is computed on that joined row. No fan-out, any grain.
-They group and filter by the dimensions both models have (level, character, class, time), and
-refuse the others.
-
-## The pages read it too
-
-The character page takes these numbers from the layer:
-
-| On the page | Metric |
-|---|---|
-| Time, XP, quests, kills and XP/hour of each level | `played_s`, `level_xp`, `split_quests`, `split_kills`, `xp_per_hour` |
-| "A level, over the last 5" | `avg_level_s` on the last 5 whole levels |
-| XP an hour (the pace), and the time to the next level from it | `xp_per_hour` on the last 3 whole levels |
-| Played since tracking began | `played_s` (plus the level in play, live) |
-| Kills and quests over the completed levels, and the current level's so far beside them | `climb_kills`, `climb_quests` by `in_play` (below) |
-| Each dungeon run's time, XP and XP/hour | `run_s`, `run_xp`, `run_xp_per_hour` by `run` |
-| Deaths: how many, by zone, by level | `deaths` |
-
-DuckDB runs when the answers are built (the full view's background builder after new data,
-the publisher's static builds), once per character and data, never for a page view. It reads
-only the feeds those metrics need (level splits, dungeon runs, and the Recorder's level,
-session, zone and death records), not the whole history the analysis copies.
-`tests/test_layer_pages.py` pins every answer on the demo.
-
-Two definitions the page and the layer share in plain code rather than through DuckDB:
-
-- **Sessions**: more than 330 s without a Recorder record ends one, for the journal, the
-  Overview, the timeline, the MCP's `sessions` tool and the layer's `sessions`
-  (`stores.split_sessions`).
-- **The route's time for a level**: the class's median over the side's starting races, else
-  the median over classes, for the Overview's pace, the MCP and `planned_s` (`Route.level`).
-
-The hero line's gold is the purse at the last logout, a fact rather than a metric.
-
-There is no second way to count them. DuckDB and the layer are core dependencies, and when
-the layer fails for a character the page shows its standard failure state: the last good
-answer, marked out of date, never numbers counted another way. The server logs one JSON line
-(`"event": "semantic_failed"`) and the full view's `/healthz` says `"semantic": "failing"`
-([Monitor it](../self-host/monitoring.md)). A missing data source is not a failure: the
-metrics it feeds are NULL, and the page says what's unknown.
-
-### Which kills and quests
-
-"How many kills?" has two honest answers mid-level, so the count says its population.
-`climb_kills` and `climb_quests` count Polestar's split for a level that has one (it counts the
-whole level), else the Recorder's records at that level. `in_play` picks the population:
-
-| Population | Filter | Demo (Nibbet, level 46) |
-|---|---|---|
-| The completed levels | `in_play = 0` | 2,215 kills, 155 quests (levels 22-45) |
-| The current level so far | `in_play = 1` | 109 kills, 5 quests |
-| Including the current level | none | 2,324 kills, 160 quests |
-
-The page's climb says "over the completed levels" and puts the current level's so far beside
-it. The MCP's `character_summary` returns all three under `counts`: `completed_levels`,
-`current_level` and `including_current_level` (`wowstats.analysis.pages.climb`, one function
-for both).
-
-## What to equip next
-
-Two models hold the gear advice, scored for the spec the player set (`WEIGHTS`, else the
-talents): `worn` (the items on the newest sheet, their share of the slot's best and who they're
-built for) and `upgrades` (every upgrade, one row per item and source, with its source in the
-gear tool's words and its Wowhead page). `rank_now` ranks a slot's upgrades wearable now by
-gain, so "the best three for my head" needs no SQL:
-
-```json
-{"metrics": ["upgrade_gain", "upgrade_bis_pct", "upgrade_bis_pct_worn"],
- "group_by": ["slot", "item_id", "item", "fit"],
- "where": [{"dimension": "slot", "op": "=", "value": "Head"},
-           {"dimension": "rank_now", "op": "<=", "value": 3}],
- "order_by": ["-upgrade_gain"]}
-```
-
-On the seeded evaluation's Holy priest wearing a Shadow circlet (`wrong_spec_gear`):
-
-| slot | item | fit | upgrade_gain | upgrade_bis_pct | upgrade_bis_pct_worn |
-|---|---|---|---|---|---|
-| Head | Cassandra's Grace | yes | 21.31 | 100 | 33 |
-| Head | Dreamweave Circlet | yes | 20.76 | 98 | 33 |
-| Head | Red Mageweave Headband | yes | 19.66 | 95 | 33 |
-
-Say each as the page does, "17% → 100% on your head", never "+83%". The brief's
-`facts.gear_fit` runs this query for every worn item that fits the spec badly, and lists each
-item's sources (`upgrade_sources` by `item_id`, `source`, `source_wowhead`) beside it. Their
-metrics take the largest value in the group (`aggregation: max`): an item's gain is the same on
-each of its source rows, and two items for one slot are alternatives, never a sum.
-
-## Views per grain
-
-Every tool and brief fact reads through the layer. A SELECT
-the assistant writes is the one reader the layer can't hand a metric to, so the layer hands it
-views instead: `per_level`, `per_session`, `per_zone`, `per_dungeon`, `per_trip`, `per_guide`,
-`per_quest`, `per_death`, `per_week`, `per_slot`, `per_faction`, `per_flight_node`,
-`per_quest_giver`, and over the fights and the dated changes `per_change`, `per_change_mob`,
-`per_creature_level`, `per_pull_size`, `per_opener`, `per_spell`, `per_damage_source`,
-`per_player_met` and `per_spec_source`, one row per key. Nobody wrote their SQL.
-Each is declared in `semantic.yaml` under `views` (its entity, its metrics, a few dimensions
-that hold one value per key) and compiled at startup by the same compiler as `query_metric`:
-each model aggregates to the entity, the parts join on it. So a view's `vs_route` is `query_metric`'s `vs_route` by level, eligibility included, and
-`gold_delta_copper` is NULL below two snapshots with `gold_delta_copper_evidence` beside it.
+The same in `play_sql`, through a view:
 
 ```sql
-SELECT level, played_s, calendar_s, longest_gap_s, recorder_coverage, deaths, vs_route
+SELECT level, played_s, calendar_s, recorder_coverage, deaths, vs_route
 FROM per_level WHERE level BETWEEN 30 AND 33
 ```
 
-`recorder_coverage` is the share of the level's played time the Recorder saw (1.0: all of
-it; NULL: can't be measured, so unknown). Read the level's deaths, kills and quests with it: a
-0 at 0.6 coverage may be play the Recorder missed. `per_slot` gives the worn item an upgrade
-replaces (the weaker ring or trinket), its fit to the scored spec, the best upgrade wearable now
-and the two numbers to say as "17% → 100% on your head" (`upgrade_bis_pct_worn` →
-`best_upgrade_bis_pct`).
-
-`per_zone` and `per_guide` keep the rows with no zone or no guide under one row named
-`unknown` (`no_key` in the view's declaration): the XP gained before the first zone record
-is still XP, and a view that dropped it didn't sum to the total.
-
-A metric that can't be grouped by the view's entity is refused when the catalogue loads, so a
-view never shows a number it would have had to fake. `tests/invariants/test_views.py`
-checks every column against `query_metric` at the same grain on the demo, and that no key
-comes out twice. `play_sql` lists them first; the raw tables stay as the fallback.
-
-## Still out of reach
-
-- **Two characters in one query.** Each character is its own database. Ask twice, once per
-  `char`.
-- **Repairs, by name.** See [Money spent](#money-spent).
-
-## Evidence for a finding
-
-`propose_finding` takes a `query_metric` call instead of SQL: put the call's arguments in
-`finding.metric_query`, and the finding's `{placeholders}` name its output columns. The judge
-compiles it, re-runs it and compares every number in `expect`. The kept finding stores the
-compiled SQL and its parameters, and the nightly recheck re-runs exactly that, as long as
-the definitions it reads haven't changed since: its metrics, the dimensions it groups, filters
-or cuts time by, their models and the model views under them (`semantic_reads`). After such a
-change the finding is "to revalidate" until an analysis proposes it again; a metric it doesn't
-read can be added or changed without touching it (docs/mcp.md, "The play analysis").
-
-The evidence has to read the play history. A SQL that selects a constant (`SELECT 3 AS n`) or
-only the documentation tables re-runs to the same number every time and says nothing about the
-data, so the judge refuses it and points to `query_metric`. A query that reads a table can still
-compute the wrong thing: the re-run can't catch that.
-
-A `query_metric` call counts in the analysis run like a `play_sql` query: it adds to the run's
-query count, and the tables under the metrics it read count as read, so the coverage round
-doesn't send a lane back to a table the metrics already covered.
+`recorder_coverage` is the share of the level's played time the Recorder saw: a 0 deaths at 0.6 coverage may
+be play it missed.
 
 ## play_sql's dialect
 
-`play_sql` runs DuckDB. Where it differs from SQLite:
+DuckDB, not SQLite: `7/2` is 3.5 (use `//`), `COUNT(*) FILTER (WHERE kind = 'kill')` instead of
+`SUM(kind = 'kill')`, `strftime(to_timestamp(t), '%H')` with the time first.
 
-- `/` divides as decimals: `7/2` is 3.5. Use `//` for whole numbers.
-- A comparison doesn't sum: `COUNT(*) FILTER (WHERE kind = 'kill')` or
-  `SUM(CAST(kind = 'kill' AS INT))`, not `SUM(kind = 'kill')`.
-- `strftime` takes the time first: `strftime(to_timestamp(t), '%H')`.
+## Evidence for a finding
 
-Findings kept while `play_sql` ran SQLite are still rechecked on SQLite, so none of them
-breaks.
+`propose_finding` takes a `query_metric` call in `finding.metric_query`; its `{placeholders}` name the output
+columns. The judge re-runs it and compares every number. A query that reads no play data (`SELECT 3 AS n`)
+is refused. A kept finding is rechecked nightly until a metric it reads changes.
 
 ## The catalogue
 

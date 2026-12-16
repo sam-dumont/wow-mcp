@@ -46,7 +46,7 @@ WOW_STATE_DIR/users.json (0600). Tokens and install codes are
 kept as SHA-256 hashes only; zogzog keys are never stored: each is derived
 from ZOGZOG_MASTER_KEY_FILE with the account id and a generation.
 
-Environment (docs/deploy.md, "Friends"):
+Environment (docs/install.md, "Friends"):
   WOW_STATE_DIR        the registry and each person's state (users/<account>/)
   WOW_OWNER_SUB        the owner's `sub`: tenant 0 on VL_URL. Comma-separated for
                        an owner with several logins (a second account linked to

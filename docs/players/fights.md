@@ -1,64 +1,57 @@
 # Fights and kill speed
 
-**For:** players with a wow-stats page who want to know how fast they kill. **At the end:** you
-have the combat log on, and you know what a fight is and what kill speed counts.
+**For:** players who want to know how fast they kill.
 
 ## Turn the combat log on
 
-WoW writes its combat log only while combat logging is on, and it's off by default. No addon
-is needed. Pick one way:
+WoW's combat log is off by default. No addon needed. Pick one way:
 
 - Type `/combatlog` in game. It lasts until you log out.
-- ForeverDB's Live mode keeps it on in the open world: in ForeverDB's settings, "Live on your
-  realm", tick "Live mode: keep the combat log on in the open world".
-- AutoCombatLogger keeps it on: in `/acl`, set "Log World Zones" and "Log Instances" to Yes.
+- ForeverDB's Live mode: in its settings, "Live on your realm", tick "Live mode: keep the combat
+  log on in the open world".
+- AutoCombatLogger: in `/acl`, set "Log World Zones" and "Log Instances" to Yes.
 
-Use one of the two addons, never both. Then type `/console advancedCombatLogging 1` once: without
-it the log has no damage numbers. [The FAQ](../faq.md) has each way in detail.
+Use one of the two addons, never both. Then type `/console advancedCombatLogging 1` once, or the
+log has no damage numbers. [The FAQ](../faq.md) has each way in detail.
 
-## What a fight is
+The program on your computer reads the log there and sends what it found, never the log itself
+([Privacy](../explanation/privacy.md)).
 
-The program on your computer reads the log there and sends what it read, never a line of it.
-A fight runs from the first damage you deal or take to the last, and ends after 6 seconds with
-neither. A chain pull is one fight with several kills. A fight stays open while you and a mob of
-it still act on each other with no damage: misses, dodges, absorbed hits, your casts on it,
-debuffs. Each fight carries its kills, the mobs' levels, your damage per spell, the damage and
-heals you took, and the other players in it (privacy: [What's shared](privacy.md)).
+## What counts
 
-A newer program reads the combat logs it kept again by itself, so an old fight gets what the
-new reader sees.
+A **fight** runs from the first damage you deal or take to the last, and ends after 6 seconds
+with neither. A chain pull is one fight with several kills.
 
-## Kill speed
+**Kill speed** is fight seconds per kill. Without the log, the page falls back to the
+Recorder's time in combat per kill and says so. That one counts the walk between pulls, so it
+reads slower and hides a damage change.
 
-Kill speed is fight seconds per kill, from the combat log. Without the log, the page and your
-AI fall back to the Recorder's time in combat per kill and say so: that one counts the runs
-between pulls too, so it reads slower and hides a damage change.
-
-Open **Leveling → Combat & deaths** for your kill speed and the fights behind it.
+Quest-kill pace is a different number: ForeverDB's seconds between two quest kills, finding the
+mob and drinking included. It plans quest time. It doesn't measure kill speed.
 
 ## The Fights block
 
-Closed, it says your kill speed over all your logged fights, and three numbers about those
-fights: seconds a kill, the level gap (how far above or below your level the mobs were, with
-the share above it) and mobs a pull (with the share of pulls of 2 or more). The to-do line
-under them names one change your own fights back, like pulling one mob at a time. When both
-sides have enough fights, an observation says how fast mobs 3 or more levels above you died
-against mobs at your level or below, with each side's fights. It is no advice: higher mobs
-also pay more XP a kill.
-A line under the numbers counts your chain pulls: the share of fights that came 20 s or less
-after the one before, how long a chain runs, and how often you stopped with your health and
-power already back, with the time those stops took. A stop can be travel or a choice: the line
-says what happened, not that you should have pulled.
+Open **Leveling → Combat & deaths**. Closed, the block shows:
 
-A faster kill can mean a better build or easier mobs. So when your talents change, the page
-also compares like with like: fights of the same kind (level gap, pull size, elite or not) on
-both sides of the change. The sentence then adds your damage on like fights against the build
-before, always with a word: "0.99× the build before: flat" (the server's word: within 0.03 is flat), "more" or
-"less". With no index, the sentence says why (too few like fights on a side, with the counts);
-with one build so far, that there is nothing to compare yet. Details has the full mix and a row per build: its fights, its kill speed, the damage
-and seconds on like fights against the build before ("1.04×, slower"), and how many fights
-the comparison used. Your AI gets the same from the semantic layer (`kill_speed`, `fight_seconds_per_kill`,
-`dps`), per level, per talent build, per pull size and per opener.
+| Number | Means |
+|---|---|
+| Seconds a kill | your kill speed over all logged fights |
+| Level gap | how far above or below you the mobs were, and the share above |
+| Mobs a pull | your mobs per pull, and the share of pulls of 2 or more |
 
-Quest-kill pace is something else: ForeverDB's seconds between two quest kills, finding the mob
-and drinking included. It plans quest time; it doesn't measure kill speed.
+The line under them names one change your fights back, like pulling one mob at a time. Another
+counts your chain pulls (fights 20 s or less after the one before) and how often you stopped with
+health and power already back (a stop can also be travel).
+
+With enough fights on both sides, it also compares mobs 3+ levels above you with mobs at your
+level or below. That one is an observation: higher mobs also pay more XP a kill.
+
+## After a talent change
+
+A faster kill can mean a better build or easier mobs. So the block compares like with like:
+fights of the same level gap, pull size and elite or not, on both sides of the change. You get
+"0.99× the build before: flat" (within 0.03 is flat), "more" or "less". Too few like fights on a
+side, it says so, with the counts. **Details** has a row per build.
+
+Ask your AI "how fast do I kill since my respec?": it reads the same numbers
+([Ask about your character](../ai/asking.md)).

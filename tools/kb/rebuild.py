@@ -131,7 +131,7 @@ EXPORTS: tuple[Export, ...] = (
     # with the 8 December reagent cuts (2026-12-10).
     Export("craft-reference", (*PY, "tools/craft_reference/export.py", "--polestar", "{polestar}", "--lua", "{lua}",
                                "--codex", "{codex}", "--notes", "{notes}"),
-           ("data/craft-reference.json",), ("polestar", "client-build"), "docs/architecture.md",
+           ("data/craft-reference.json",), ("polestar", "client-build"), "tools/craft_reference/export.py",
            needs=("codex", "notes")),
     # The flight paths (client TaxiNodes, TaxiPath) and the profession patterns' vendors (the release's Codex):
     # docs/design/coaching.md decision 4.
@@ -141,7 +141,7 @@ EXPORTS: tuple[Export, ...] = (
     # moves with the `foreverdb` kind), the gear advice's cross-check (wowstats.gear.codex_over);
     # instance keys become maps through the route reference.
     Export("codex-drops", (*PY, "tools/codex_drops/export.py", "--codex", "{codex}"),
-           ("data/codex-drops.json",), ("polestar", "foreverdb"), "docs/architecture.md", needs=("codex",),
+           ("data/codex-drops.json",), ("polestar", "foreverdb"), "tools/codex_drops/export.py", needs=("codex",),
            reads=("data/route-reference.json",)),
     Export("dungeon-wings",
            (*PY, "tools/dungeon_wings/export.py", "--cmangos", "{cmangos}", "--polestar", "{latest}"),

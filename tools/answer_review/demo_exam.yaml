@@ -1,4 +1,4 @@
-# The demo validation (docs/evaluation.md, "The demo validation"): the questions a player of each of the eight
+# The demo validation (docs/development.md, "The demo validation"): the questions a player of each of the eight
 # demo characters asks, answered with the MCP (one stack on the roster) and without it (an agent with only that
 # character's raw events and the web), graded side by side on coach_exam.yaml's rubric. Run with demo_exam.py;
 # never in CI: it needs models.

@@ -19,7 +19,7 @@ What it holds: the price fields of each wow-prices event and nothing else
 faction). Never `char`, `source_id`, the shipper's `_msg` or anything that
 says who scanned. Since no row knows its scanner, a friend's deletion
 (wowstats.tenancy.delete_tenant) can't take their past scans out of it:
-the prices they scanned stay, as game data (docs/self-host/privacy.md).
+the prices they scanned stay, as game data (docs/explanation/privacy.md).
 
 The ruleset: Auctionator keys its prices by the client's realm name
 ("<name>" or "<name> <faction>"), which on Forever is the ruleset's name; the

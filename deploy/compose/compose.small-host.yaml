@@ -1,4 +1,4 @@
-# Use after compose.yaml and compose.sqlite.yaml. See docs/self-host/sizing.md.
+# Use after compose.yaml and compose.sqlite.yaml. See docs/install.md, "Sizing".
 services:
   ui:
     mem_limit: 2g

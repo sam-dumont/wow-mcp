@@ -68,7 +68,7 @@ import accounts  # noqa: E402
 import report  # noqa: E402
 
 # The tool mixes. The live call counts (the `mcp_call` log lines,
-# docs/self-host/monitoring.md) weren't readable when this was written, so
+# docs/mcp.md) weren't readable when this was written, so
 # the weights are an estimate; --mix replaces browse's.
 BROWSE = {"character_summary": 20, "next_moves": 15, "gear": 12, "kb_search": 12, "plan_session": 10,
           "professions": 10, "prices": 8, "dungeons": 8}

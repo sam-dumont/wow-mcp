@@ -137,7 +137,7 @@ def test_web_files_run_the_tests_that_read_them():
 
 
 @pytest.mark.parametrize("doc, reader", [
-    ("docs/self-host/how-i-run-it.md", "tests/test_docs_values.py"),
+    ("docs/install.md", "tests/test_docs_values.py"),
     ("docs/install.md", "tests/test_addon_lists.py"),
     ("docs/kb.md", "tests/test_kb_verbatim.py"),
 ])

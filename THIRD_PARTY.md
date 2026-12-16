@@ -242,7 +242,7 @@ The [learning evidence](data/kb-export/professions/learning.json) ships selected
 
 Four trainer sightings, additional pattern drops and the Alliance Merchant's Favor price come from ForeverDB's GPL-3.0 addon data. The evidence file retains the notice line, snapshot version, full SHA-256 and URL for each input. See the [shipped notice](data/foreverdb/NOTICE.txt). [Data from ForeverDB.net](https://foreverdb.net)
 
-Polestar's guide supplies other trainer ranks. The original Black Slippers report and the reported Boulderfist Magus drop for the Twisted Nether Wand formula remain linked from their records. The [per-spell audit](docs/recipe-acquisition-audit.md) covers all 119 differences from the offline comparison with an installed ForeverLevelingBiS table. [Black Slippers report](https://github.com/sam-dumont/wow-mcp/issues/283) · [Wand formula report](https://github.com/sam-dumont/wow-mcp/issues/281)
+Polestar's guide supplies other trainer ranks. The original Black Slippers report and the reported Boulderfist Magus drop for the Twisted Nether Wand formula remain linked from their records. [Black Slippers report](https://github.com/sam-dumont/wow-mcp/issues/283) · [Wand formula report](https://github.com/sam-dumont/wow-mcp/issues/281)
 
 ## wow.export
 

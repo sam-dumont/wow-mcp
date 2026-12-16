@@ -1,4 +1,4 @@
-"""The MCP call log (docs/self-host/monitoring.md, "What the logs show"):
+"""The MCP call log (docs/mcp.md, "What the logs show"):
 one `mcp_call` line per tool call with its time, result and size, and the
 counters on /healthz. Never an argument's value or the answer."""
 

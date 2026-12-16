@@ -70,16 +70,16 @@ def test_disk_ceiling_is_off_unless_set():
     assert flag + "20GiB" in config(VL_MAX_DISK="20GiB")["victorialogs"]["command"]
 
 
-def test_victorialogs_runs_with_the_limits_security_md_asks_for():
-    """docs/security.md accepts /api/logsql (L7) because VictoriaLogs caps the
-    cost of a query: the kit applies it."""
+def test_victorialogs_runs_with_the_limits_the_host_page_names():
+    """/api/logsql is open to the page because VictoriaLogs caps the cost of a
+    query: the kit applies the caps docs/install.md ("Hardening") names."""
     s = config()["victorialogs"]
     for flag in ("-search.maxQueryDuration=30s", "-search.maxConcurrentRequests=4", "-search.maxQueueDuration=10s"):
         assert flag in s["command"]
     assert int(s["mem_limit"]) == 1 << 30
     assert int(config(VL_MEM_LIMIT="2g")["victorialogs"]["mem_limit"]) == 2 << 30
-    security = (ROOT / "docs" / "security.md").read_text()
-    assert "-search.maxQueryDuration" in security and "-search.maxConcurrentRequests" in security
+    host = (ROOT / "docs" / "install.md").read_text()
+    assert "-search.maxQueryDuration" in host and "-search.maxConcurrentRequests" in host
 
 
 def test_the_documented_ui_memory_limit_can_be_raised():

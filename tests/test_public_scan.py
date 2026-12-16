@@ -82,13 +82,11 @@ UPSTREAMS = {
     "paulmillr.com", "locize.com", "i18next.com",
     # What the manual sets up next to it: an identity provider, a DNS-over-HTTPS resolver.
     "keycloak.org", "cloudflare-dns.com",
-    # docs/self-host/how-i-run-it.md: the identity provider of the worked example.
-    "zitadel.com",
     # The public edition's own site: the manual and the live demo.
     "sam-dumont.github.io",
     # The MCP clients the OAuth redirect list and the docs name.
     "claude.ai", "claude.com", "anthropic.com", "chatgpt.com", "vscode.dev", "cursor.com", "apple.com",
-    # The AI providers the server-side analysis can call (docs/self-host/server-analysis.md).
+    # The AI providers the server-side analysis can call (docs/install.md, "Server-side analysis").
     "openai.com",
     # Sources the KB cites, fact by fact (data/kb/research): public guides,
     # forums, news and wikis about the game.
@@ -270,7 +268,7 @@ IMAGES = {
     **{f"{n}{d}.webp": "site/scripts/screenshots.py" for n in SHOTS for d in ("", "-dark")},
     "social.png": "site/scripts/screenshots.py",
     "admin.webp": "demo/browser/admin_shot.py",
-    # By hand, from the local demo (docs/self-host/demo.md): Nibbet, made up, at 1100x713.
+    # By hand, from the local demo (docs/quickstart.md): Nibbet, made up, at 1100x713.
     "local-demo.webp": "dev/seed.py",
     # Drawn by hand: no data in it.
     "how-it-works.svg": "docs/images/how-it-works.svg",

@@ -11,7 +11,7 @@ L8). Here:
   so a flood can't take the process's memory or file descriptors with it.
 
 A reverse proxy in front with its own limits is still the real defence for
-anything open to the internet (docs/security.md).
+anything open to the internet (docs/install.md, "Hardening").
 """
 
 from __future__ import annotations

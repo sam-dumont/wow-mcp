@@ -1,31 +1,24 @@
 # People you keep running into
 
-**For:** players with a wow-stats page. **At the end:** you know who's in the People list and
-why someone you met may be missing.
+**For:** players with a wow-stats page.
 
-People is one of the records in the Leveling tab, on your own page only: friends and the public
-never see it.
+**People** is one of the records in the Leveling tab. Only you see it: your zogzog link and
+public page leave it out.
 
-## Who's in it
+Someone seen on two different days gets a row: the last 14 days as dots (grouped, in a dungeon
+together, or just seen), the days you grouped, and when and where you last saw them. Everyone a
+source named counts in the total.
 
-Everyone a source named counts in the total. Someone seen on two different days gets a row:
-the last 14 days as dots (grouped or in a dungeon together, or just seen), how many days you
-grouped, when you last saw them, and where.
+| Source | Names |
+|---|---|
+| The combat log, when it's on | every player in it, every time |
+| ForeverDB_Helper (optional) | your groupmates, once a day |
+| Polestar | a player now and then, about once a week |
 
-Three sources name players:
+Only the combat log names someone day after day, so without it a second day hardly ever shows.
+Turn it on: [Fights and kill speed](fights.md#turn-the-combat-log-on). The block says which
+sources named people, and since when.
 
-- **The combat log**, when it's on: every player it shows, each time.
-- **ForeverDB_Helper** (optional): your groupmates, once a day.
-- **Polestar**: a player now and then, about once a week.
+Some old sightings kept first names only. Those don't count, and the block says how many.
 
-Only the combat log names someone day after day. Without it, a second day hardly ever shows:
-turn it on ([Fights and kill speed](fights.md)). The block says which sources named people, and
-since when.
-
-## Old sightings
-
-A program up to 0.13.5 kept first names only. Those sightings aren't counted, and the block says
-how many. An up-to-date program reads those combat logs again by itself, once, while it still
-has them, and sends whole names.
-
-What leaves your computer about other players: [What's shared](privacy.md).
+What leaves your computer about other players: [Privacy](../explanation/privacy.md).

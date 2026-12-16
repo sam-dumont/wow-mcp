@@ -1,6 +1,5 @@
 """`wow-stats render`: a past level's picture, drawn by the 3D view's own
-viewer (web/model3d/m3d) in a headless Chromium (docs/architecture.md, "A
-past level's picture").
+viewer (web/model3d/m3d) in a headless Chromium.
 
 A process, and on Kubernetes a pod, of its own: Chromium runs without its
 own sandbox in an unprivileged container (no user namespaces for it), so

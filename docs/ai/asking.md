@@ -1,17 +1,11 @@
 # Ask about your character
 
-**For:** anyone whose AI assistant is connected to wow-stats. **At the end:** you know what to
-ask, what the assistant can and can't see, and how to tell a checked number from a guess.
+**For:** anyone whose AI assistant is connected to wow-stats.
 
 ## What to ask
 
-Most answers come straight from the tools: they work out where you stand, your levels,
-sessions, dungeons, gear and plans in code, from your data, and the assistant puts them in a
-sentence. The assistant reasons on its own only in the play analysis, and there the server
-checks its numbers ([below](#how-numbers-get-checked)).
-
-Plain questions work. Name wow-stats in the first one so the assistant picks the right tools:
-"With wow-stats, ...". Three that lead somewhere:
+Plain questions work. Start the first one with "With wow-stats, ..." so the assistant picks the
+right tools.
 
 <!-- generated:ai-asks -->
 <!-- From wowstats/mcp/helppage.py (ASKS): edit it there, then run tools/manual/generate.py. -->
@@ -22,11 +16,9 @@ Plain questions work. Name wow-stats in the first one so the assistant picks the
 
 <!-- /generated:ai-asks -->
 
-More: "Why was level 24 so slow?", "How much gold do I need for riding, and how long at my
-rate?", "Is there anything I keep doing wrong?", "How did my last plan go?", "Analyse how I
-play." In claude.ai the `+` menu has ready-made prompts (`plan`, `now`, `gear`, `dungeon`...);
-in Claude Code they're slash commands. Every tool and prompt:
-[MCP tools and prompts](../reference/mcp-tools.md).
+More: "Why was level 24 so slow?", "How much gold do I need for riding?", "How did my last plan
+go?", "Analyse how I play." claude.ai has ready-made prompts in the `+` menu; Claude Code has
+them as slash commands. The full list: [MCP tools and prompts](../reference/mcp-tools.md).
 
 ## What the assistant can see
 
@@ -57,129 +49,45 @@ in Claude Code they're slash commands. Every tool and prompt:
 
 </details>
 
-Your own characters, and the players your game showed you, from your own game files.
-**Battle.net data** (your characters' talents, worn gear and guild, and the WoW Token price)
-stays off unless you turn on "Battle.net data to my AI" in Settings: Blizzard's
-terms keep it 30 days at most, and a chat keeps a tool's answer as long as the chat exists, so
-that's your call. Anything no addon records, the tools call "not known" instead of guessing.
-Whatever the assistant reads, your AI provider receives: it's in your chat.
+Your own characters, and the players your game showed you. **Battle.net data** (talents, worn
+gear, guild, the WoW Token price) stays off until you turn on "Battle.net data to my AI" in
+Settings. What no addon records, the tools call "not known". Whatever the assistant reads goes
+to your AI provider.
 
-The AI scores gear with the same profile as your gear page. Through level 59 it uses your spec's levelling bracket. At 60 it uses PvE by default. Ask "and for PvP?" to see the level-60 battleground comparison for that call. It also hands you the same
-Forever Leveling BiS or Pawn string as the gear page's copy buttons
-([Gear and upgrades](../players/gear.md)).
+Gear is scored with the same profile as your gear page: your spec's levelling bracket up to
+59, PvE at 60 (ask "and for PvP?" for the battleground one). [Gear and upgrades](../players/gear.md).
 
-Other players' names, forum posts and news are text strangers wrote. The tools strip invisible
-characters from them (the kind that can hide instructions) and mark them `untrusted`, so your
-assistant treats them as data, never as orders.
+Other players' names, forum posts and news come marked `untrusted`, with invisible characters
+stripped, so the assistant reads them as data, never as orders.
 
 ## How numbers get checked
 
-The assistant writes the answers; the server checks the numbers. A finding it keeps is checked
-against its saved query: the server ran that query on your data itself and got the same
-numbers. What that checks: the numbers in the text are the query's result, written by the
-server, and a percent is written from the unit its column declares. What it doesn't: whether
-the query measures the right thing. A query that counts the wrong thing still passes, so read
-it (ask "show me the query") before you trust a surprising one. Anything else is the
-assistant's own reading.
+Most answers are computed in code and the assistant just phrases them. In the play analysis the
+assistant reasons on its own, so the server checks it:
 
-<details>
-<summary>How the check works, with an example</summary>
+- `play_sql` runs one read-only `SELECT` on your play; `query_metric` gives named numbers with
+  fixed definitions ([Semantic layer](../reference/semantic-layer.md)).
+- `propose_finding` keeps a finding only if the server re-runs its query and gets the same
+  numbers. The text uses placeholders (`You died {n} times.`) that the server fills in, so the
+  assistant never types a measured number. "3 times" next to a query that counts 5 is refused.
+- Kept findings are re-run each night you've played, and fade after three or four nights once
+  they stop holding.
 
-Three tools do it:
-
-- **`play_sql`** runs one read-only `SELECT` on a database of your play, built from your
-  events: levels, sessions, the timeline of where you were at what level, deaths, loot, gear.
-  The assistant uses it to count and compare.
-- **`query_metric`** asks for named numbers with one fixed definition each (time played per
-  level, deaths per zone): [Semantic layer](../reference/semantic-layer.md).
-- **`propose_finding`** is the judge. A finding the assistant wants to keep goes in with its
-  SQL (or its `query_metric` call). The server runs it again itself and keeps the finding or
-  refuses it with the reason. The finding's text names its numbers as placeholders over the
-  result (`You died {n} times.`), and the server fills them in: the assistant never types a
-  measured number. Any other number has to be declared with its kind (a level or a top 3 the
-  query filters on, a patch, a game rule from the knowledge base). "You died 3 times." next to a
-  query that counts 5 is refused, and so is a query that doesn't read your play at all
-  (`SELECT 3` gives 3 whatever you did). A percent placeholder (`{share:pct}`) needs a column
-  whose unit is declared: a percent is written as it is (1.5 is 1.5%), a share from 0 to 1 is
-  multiplied once (0.015 is 1.5%), and a column with no declared unit is refused rather than
-  guessed from its size. Until 0.11.0 the renderer guessed, and an upgrade worth 1.5% of the
-  gear read "150%".
-
-Kept findings are re-run every night once you've played since the last check, for everyone
-on the server (friends included), without a model. The text is filled in again from that
-night's result, so it shows the current number; the page and `play_analysis` say when each
-finding was last checked. One that still holds stays, and gains weight only when you've played
-since it last did: the same data checked again proves nothing new. One that stops holding fades
-and goes after three or four nights. A level, top-N or threshold the finding's own query writes
-("At level 32" with `level = 32`) is not a typed number. A finding judged under definitions the
-server has since changed is marked "to revalidate" and isn't re-run: the next analysis gets it
-and judges it again, and when that analysis finishes without proposing it again, it's retired.
-
-**An example on the demo.**
-
-On the demo data (see [Try the demo](../self-host/demo.md)), ask "Of the levels with a
-dungeon run, which took longest, and how much of it was inside?" about `Nibbet-Gearholt`. The
-assistant runs a query like this one through `play_sql`:
-
-```sql
-SELECT l.level, l.played_s,
-       (SELECT round(sum(dur_s)) FROM timeline t
-         WHERE t.level = l.level AND t.instance IS NOT NULL) AS dungeon_s,
-       (SELECT group_concat(DISTINCT instance) FROM timeline t
-         WHERE t.level = l.level AND t.instance IS NOT NULL) AS dungeons
-FROM levels l
-WHERE EXISTS (SELECT 1 FROM timeline t WHERE t.level = l.level AND t.instance IS NOT NULL)
-ORDER BY l.played_s DESC LIMIT 1
-```
-
-and gets level 23: 14,229 seconds played (3 h 57 min), 1,578 seconds of it in Blackfathom
-Deeps. The `dungeons` tool gives the run itself as 4,980 seconds (83 min): the character dinged 24
-inside, so most of the run counts for level 24. Ask the assistant to show its query and the
-rows it got: the numbers above are what the demo returns.
-
-</details>
+The check proves the numbers match the query, not that the query measures the right thing. For
+a surprising finding, ask "show me the query".
 
 ## The long analysis
 
-"Analyse how I play" (the `analyse` prompt) runs a step-by-step analysis you drive from the
-chat: the server measures ten things players ask about (kill speed, pulls, deaths, gear and
-more), the assistant reads them one at a time, asks its own follow-up questions, and the server
-checks every answer. One chat holds the whole run. What comes out lands on your page, and the
-screened parts on your zogzog link.
+"Analyse how I play" walks ten lanes in one chat: kill speed first, then pulls, deaths, gear,
+talents, route pace, zones and travel, dungeons against questing, sessions and rested XP, gold
+and professions. A synthesis then sets the findings against each other. Results land on your
+page; the screened parts on your zogzog link.
 
-<details>
-<summary>The lanes and the synthesis</summary>
+One run at a time. While your assistant drives it (last call under 60 minutes ago) the server
+waits; while the server runs it, your assistant's calls are refused with who runs it and how far.
 
-1. **Ten lanes,** kill speed first (like for like, never bare), then the ones where you lost the
-   most hours: pulls and fights, deaths, gear, talents, route pace, zones and travel, dungeons against
-   questing, sessions and rested XP, gold and professions. Each comes with numbers the server
-   measured; the assistant judges them, asks what else it wants, and its findings go to the judge.
-2. **Synthesis:** every lane's kept findings against each other; clashes get a deciding query,
-   then the nudges.
-
-</details>
-
-**Where your analysis stands.** Under "How you play" one line says it in every state: current,
-getting old, out of date, made on older analysis data (the server's tables changed since: a new
-analysis reads today's) or no analysis yet. Your assistant gets the same in `play_analysis` and
-`character_summary`, so it can tell you without being asked. Two ways to a new one: paste the
-prompt the page shows into your own assistant (free for the host), or wait for the server's own
-run after enough play, on the host's credit, when the host turned it on. The line says when that
-run comes.
-
-**One run at a time.** An analysis has one driver. While your assistant drives one (its last
-call less than 60 minutes ago), the server's own refresh waits. While the
-server runs one, your assistant's analysis calls are refused and say who runs it and how far it
-got: wait a few minutes and ask again. A run left half-way is resumed with what it already
-holds, or replaced by a new one when nothing was handed in; your assistant says which.
-
-**Run it yourself before the server does.** When your host lets the server run the analysis,
-it does so after enough play ({{analysis_hours}} hours by default), on the host's AI credit. From 5 hours
-before that, your page shows a card above the Ask links: "Your analysis is 10h 12m of play
-old. In about 4h 48m of play the server refreshes it on the host's credit. Be nice to the host: ask
-your own assistant to run it." (your host may put their name there). **Copy** puts the prompt on your clipboard;
-paste it in your assistant's chat. × hides the card until you close the tab. Your assistant
-gets the same reminder now and then in its tool answers. No card when the server's refresh is
-off, and never on your public page or zogzog link.
+If your host turned on the server's own run, it starts after {{analysis_hours}} hours of play,
+on the host's AI credit. From 5 hours before that, your page shows a card with a **Copy** button
+for the prompt: run it in your own assistant and spare the host the bill.
 
 How it works inside: [MCP and the play analysis](../mcp.md).

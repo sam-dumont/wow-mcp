@@ -8,7 +8,7 @@
     ... [--fixture-dir DIR]              # game files and offline talent grid
     ... [--end-day YYYY-MM-DD]           # Nibbet's last evening, default yesterday
 
-docs/self-host/demo.md runs the models and metrics in a separate Compose project.
+docs/quickstart.md runs the models and metrics in a separate Compose project.
 Through /ingest the page lists the roster seconds later; direct VictoriaLogs
 writes wait for the UI's next check and need a long enough retention period.
 """

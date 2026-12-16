@@ -1,11 +1,10 @@
 # Something's wrong
 
-**For:** players whose page is empty, stale or missing a part. **At the end:** you've found
-your symptom and its fix, or you know what to send the owner of your server.
+**For:** players whose page is empty, stale or missing a part.
 
-Find your symptom. Most problems are an addon switched off for one character, or the game
-not having saved yet: WoW writes the addons' files only on `/reload` or logout, and the program
-sends them within 5 minutes. "Nothing yet" right after playing is normal.
+Most problems are an addon switched off for one character, or the game not having saved yet.
+WoW writes the addons' files only on `/reload` or logout, and the program sends them within 5
+minutes.
 
 <!-- generated:player-trouble -->
 <!-- From docs/videos/steps.json: edit it there, then run tools/manual/generate.py. -->
@@ -69,8 +68,7 @@ On Windows the task starts when you log in to Windows, not at boot. On a Mac the
 
 ## A part of my page is empty
 
-Each part of the page comes from an addon. The start page shows a "Missing:" line under an
-empty part; this table is the same list.
+The start page shows a "Missing:" line under an empty part. Same list:
 
 <!-- generated:player-missing -->
 <!-- From docs/videos/steps.json: edit it there, then run tools/manual/generate.py. -->
@@ -86,10 +84,10 @@ empty part; this table is the same list.
 
 <!-- /generated:player-missing -->
 
-Gear and look but no bags: that's ForeverDB's or Battle.net's copy of your gear (Battle.net
-reads every 2 hours). Altoholic gives the page your own gear and bags.
+Gear but no bags: that's ForeverDB's or Battle.net's copy of your gear. Altoholic sends your
+own gear and bags.
 
-The parts no "Missing:" line covers:
+The rest:
 
 | Part of the page | Comes from | To fill it |
 |---|---|---|
@@ -142,11 +140,8 @@ launchctl print gui/$(id -u)/local.wow-stats | grep -E 'state|last exit'
 
 </details>
 
-## Problems with your AI
-
-Connecting Claude, ChatGPT or another assistant: [Connect your AI](../ai/connect.md#when-it-doesnt-work).
-
 ## Still stuck
 
-Send the owner the last 20 lines of the log (the commands above), and
-what you expected to see. The log never holds your password.
+Your AI won't connect: [Connect your AI](../ai/connect.md#when-it-doesnt-work). Anything else:
+send the owner the last 20 lines of the log and what you expected to see. The log never holds
+your password.

@@ -1,4 +1,4 @@
-# Two hosts (docs/self-host/reverse-proxy.md):
+# Two hosts (docs/install.md, "Reverse proxy"):
 #   WOW_SITE_HOST  the static sites for friends: files only, no login, no cookie
 #   WOW_FULL_HOST  your full view (its own login: BASIC_AUTH_USER in .env) and the
 #                  MCP endpoint for your AI (its own OAuth login)

@@ -3,8 +3,7 @@ show, one span per value held, and the changes read from those spans.
 
 Owner, 2026-11-28: "the data should show it, we should expose some kind of
 history so it's easy to analyze, for everything", and "keep it cheap: upsert
-when possible, ignore if duplicate, keep the first event only"
-(docs/north-star.md, "One history, and changes read from it").
+when possible, ignore if duplicate, keep the first event only".
 
 A *read* is one source saying what one kind of state was at one time: a gear
 sheet's equipped items, Altoholic's spellbook, a WoWSims save, a logout

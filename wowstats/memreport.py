@@ -23,7 +23,7 @@ report is one JSON log line, `"event":"memory"`, kept in LAST too:
   person entries are numbered, never named.
 
 Not on /healthz: that answers anyone who reaches the server, without a
-login (docs/self-host/reverse-proxy.md).
+login (docs/install.md, "Reverse proxy").
 
 The sizes are a sampled deep size (`deep_size`): a bounded number of
 objects read, never the whole heap. A report that fails says so in the log
