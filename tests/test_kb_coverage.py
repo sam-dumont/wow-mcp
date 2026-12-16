@@ -308,3 +308,24 @@ def test_an_official_pages_line_reads_are_gated_under_its_url(tmp_path):
     assert list(table) == [url] and coverage.post_url(url) == url
     assert problems == [f'coverage: {url}: a line no row, note or reasoned refusal accounts for: '
                         f'"Boss loot now goes only to players present at the kill."']
+
+
+def test_the_retry_counts_a_line_accounted_for_only_as_the_gate_will():
+    """16 Dec 2026 (#940): the retry took a short proposal quote, a skip without a reason and a `known` id the
+    KB doesn't hold as accounted for; the entry and the gate didn't, and two hotfix lines were never asked again."""
+    url = "https://worldofwarcraft.blizzard.com/en-us/news/24315281"
+    lines = {0: ["Updated Skonk's list to be readable by everyone going on the quest.",
+                 "All stat-increase Elixirs with a 30-minute duration last 1 hour.",
+                 "Fixed a made-up lantern that could be looted twice.",
+                 "Mana Tide Totem now grants 25% increased Mana.",
+                 "Ruinous Blight periodic damage inflicted reduced by 15%."]}
+    props = [{"quote": "Skonk's list"},  # under QUOTE_MIN_WORDS: covers nothing once folded
+             {"quote": "Ruinous Blight periodic damage inflicted"}]
+    skipped = [{"quote": "stat-increase Elixirs with a", "known": "nope:1", "why": "known"},
+               {"quote": "made-up lantern that could", "known": "", "why": ""},
+               {"quote": "Mana Tide Totem now grants", "known": "", "why": "a reason"}]
+    left = refresh.uncovered(lines, props, skipped, {}, {}, url, posts=None, ids={"rule:a"})
+    assert left == {0: lines[0][:3]}
+    doc = {"posts": {}}
+    refresh.post_coverage(lines, url, "d", [], [], skipped, {"rule:a"}, doc, posts=None)
+    assert doc["posts"][url]["refused"] == [{"quote": "Mana Tide Totem now grants", "why": "a reason"}]
