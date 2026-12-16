@@ -76,7 +76,45 @@ ENV = "AH_SHARED_STORE"
 PRICE_DAYS = 90
 PRUNE_EVERY_S = 86400
 FEED = "wow-prices"
-SHARED_FIELDS = ("item_id", "item_key", "item_name", "price_copper", "price_high_copper", "available", "scan_day")
+SHARED_FIELDS = ("item_id", "item_key", "item_name", "price_copper", "price_high_copper", "available", "scan_day",
+                 "scan_at")
+# Who scanned a price, as answers name it: the event's house_from (ForeverDB
+# and Profiteer set it; Auctionator's events have none) or, in the shared
+# space, its price_from.
+SOURCES = ("auctionator", "foreverdb", "profiteer")
+
+
+def source_of(row: Mapping) -> str:
+    """auctionator, foreverdb or profiteer: the scanner of one event or stats row."""
+    for k in ("price_from", "house_from"):
+        if (v := row.get(k)) in SOURCES:
+            return v
+    return "auctionator"
+
+
+def latest_rows(rows: list[dict], by: tuple) -> list[dict]:
+    """One row per `by` key (item, house, scan day) out of one per source
+    and scan: the latest scan wins, wherever it came from. A scan with its
+    own time (`scan_at`, Profiteer's) is later than a source that keeps only
+    the day (Auctionator, ForeverDB); two of those on one day: the lower
+    price, as one merged day was before. Each row says its `source`."""
+    out: dict[tuple, tuple] = {}
+    for r in rows:
+        at, lo = _number(r.get("scan_at")), _number(r.get("lo", r.get("price_copper")))
+        rank = (at is not None, at or 0, -lo if lo is not None else float("-inf"))
+        k = tuple(r.get(f, "") for f in by)
+        cur = out.get(k)
+        if cur is None or rank > cur[0]:
+            out[k] = (rank, r)
+    return [{**{f: v for f, v in r.items() if f not in ("house_from", "price_from", "scan_at")},
+             "source": source_of(r)} for _, r in out.values()]
+
+
+def _number(v) -> float | None:
+    try:
+        return float(v) if v not in (None, "", "NaN") else None
+    except (TypeError, ValueError):
+        return None
 SIDES = ("Alliance", "Horde")
 NEUTRAL = "Neutral"
 # A wow-player race belongs to someone the character met. A wow-prices faction belongs to the house.
@@ -119,7 +157,7 @@ def shared_event(ev: dict) -> dict | None:
     if not ruleset or house not in (*SIDES, NEUTRAL) or not ev.get("_time"):
         return None
     out = {"_time": ev["_time"], "feed": FEED, "component": "wow", "ruleset": ahsource.ruleset_key(ruleset),
-           "faction": house, "house_from": "auctionator_key",
+           "faction": house, "house_from": "auctionator_key", "price_from": source_of(ev),
            **{k: ev[k] for k in SHARED_FIELDS if ev.get(k) not in (None, "")}}
     out["_msg"] = f"{out.get('item_name') or out.get('item_key') or '?'}: lowest {out.get('price_copper')} copper"
     return out
@@ -276,16 +314,20 @@ def scans(own, loc: str, agg: str, ops: dict, start: datetime | None = None, end
     end = end or datetime.now(UTC)
     keys = ("item_key", "scan_day", "realm", "faction") if days else ("item_key", "realm", "faction")
     by = BY if days else tuple(k for k in BY if k != "scan_day")
-    rows = own.vl_direct(f'{own.stream} feed:="{FEED}" {where} | stats by ({", ".join(keys)}) {agg}',
-                         keys, ops, limit=limit, start=start, end=end)
+    # A day's rows by source and scan (latest_rows picks one); the index (days=False) needs no source.
+    src = ("house_from", "scan_at") if days else ()
+    rows = own.vl_direct(f'{own.stream} feed:="{FEED}" {where} | stats by ({", ".join(keys + src)}) {agg}',
+                         keys + src, ops, limit=limit, start=start, end=end)
     for r in rows:
         r["ruleset"] = ahsource.ruleset_key(r.pop("realm", None))
     pairs = homes(own) if loc else set()
     if pairs:
         confirmed = f'(house_from:="auctionator_key" or faction:="{NEUTRAL}")'
+        shared_by = by + (("price_from", "scan_at") if days else ())
         rows += store(loc).vl_direct(f'feed:="{FEED}" {where} {confirmed} ({house_filter(pairs)}) | '
-                                     f'stats by ({", ".join(by)}) {agg}', by, ops, limit=limit, start=start, end=end)
-    return compact(merge_rows(rows, by, ops))
+                                     f'stats by ({", ".join(shared_by)}) {agg}', shared_by, ops, limit=limit,
+                                     start=start, end=end)
+    return compact(latest_rows(rows, by) if days else merge_rows(rows, by, ops))
 
 
 _FLIGHTS: dict[tuple, Future] = {}

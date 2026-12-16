@@ -148,7 +148,8 @@ def on_sale(items: list[dict], faction: str | None, now: float | None = None, ru
         if cur is None or day > cur["seen_day"] or (day == cur["seen_day"] and num(lo) < cur["price_copper"]):
             av = r.get("av")
             newest[iid] = {"price_copper": int(num(lo)), "seen_day": day, "seen_days_ago": age, "seen_t": r.get("t"),
-                           "listed": int(num(av)) if av not in (None, "") else None}
+                           "listed": int(num(av)) if av not in (None, "") else None,
+                           **({"source": r["source"]} if r.get("source") else {})}
     return {"scan": scan, "items": newest}
 
 
@@ -172,7 +173,8 @@ def latest(items: list[dict], faction: str | None, now: float | None = None,
         iid, cur = int(k), out.get(int(k))
         age = _age_days(r.get("t"), now)
         if cur is None or day > cur["seen_day"] or (day == cur["seen_day"] and num(lo) < cur["price_copper"]):
-            out[iid] = {"price_copper": int(num(lo)), "seen_day": day, "days_ago": age, "seen_t": r.get("t")}
+            out[iid] = {"price_copper": int(num(lo)), "seen_day": day, "days_ago": age, "seen_t": r.get("t"),
+                        **({"source": r["source"]} if r.get("source") else {})}
         if age is not None and age < HISTORY_DAYS:
             av = r.get("av")
             old = days.setdefault(iid, {}).get(day)

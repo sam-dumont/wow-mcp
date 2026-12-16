@@ -164,7 +164,7 @@ ARCHIVED_SOURCES = re.compile(
     r"|ForeverLevelingBiS|DataStore|DataStore_Characters|DataStore_Crafts|DataStore_Quests"
     r"|DataStore_Reputations|DataStore_Currencies|DataStore_Inventory|DataStore_Containers"
     r"|DataStore_Spells|DataStore_Stats|DataStore_Agenda"
-    r"|Questie|ForeverDB|ForeverDB_Helper"
+    r"|Questie|ForeverDB|ForeverDB_Helper|ForeverProfiteer"
     r"|WowSimsExporter)\.lua(\.bak)?"
     r"|[^/]+/[^/]+/SavedVariables/(Polestar|Polestar_Recorder"
     r"|GearQuestForever)\.lua(\.bak)?)$")
@@ -3793,6 +3793,74 @@ def extract_foreverdb_auctions(acct: Path, char: str | None, state: dict, out: O
                                   "house_from": "foreverdb"})
 
 
+# Forever Profiteer (optional) keeps the player's own scans in
+# SavedVariables/ForeverProfiteer.lua: ForeverProfiteerDB.realms["?-<Alliance|
+# Horde|Neutral>"].prices[<itemID>] = {min buyout per unit, quantity, scan time}
+# per house, the item's newest scan only. The addon spells the realm "?", so
+# the ruleset comes from Polestar's characters ("<Name>-<realm>"). Only the
+# player's own scans are read: ForeverProfiteer_Data/Data.lua (the addon's
+# server data) is never read.
+PROFITEER_HOUSES = {"Alliance": "Alliance", "Horde": "Horde", "Neutral": "Neutral"}
+
+
+def polestar_rulesets(acct: Path) -> dict[str, str]:
+    """char -> ruleset (as Auctionator spells it) from Polestar's alts keys "<Name>-<realm>"."""
+    out: dict[str, str] = {}
+    for db in read_sv_versions(acct / "SavedVariables" / "Polestar.lua")[:1]:
+        alts = (((db.get("PolestarDB") or {}).get("alts") or {}).get("chars")) if isinstance(db, dict) else None
+        for key, c in (alts.items() if isinstance(alts, dict) else ()):
+            name, _, realm = str(key).rpartition("-")
+            ruleset = _FDB_REALM.sub("", realm.strip())
+            if name and ruleset:
+                out[char_of((c.get("name") if isinstance(c, dict) else None) or name)] = ruleset
+    return out
+
+
+def extract_profiteer(acct: Path, char: str | None, state: dict, out: Out) -> None:
+    """One wow-prices event per house, item and scan of Forever Profiteer
+    (each scan its own event: within a day the latest scan wins, not the
+    lowest), with the house's faction (Neutral for Blackwater) and
+    `scan_at`, the scan's own time. An item is sent again only when a newer
+    scan priced it."""
+    path = acct / "SavedVariables" / "ForeverProfiteer.lua"
+    if not path.exists():
+        return
+    rulesets = polestar_rulesets(acct)
+    ruleset = (next(iter(set(rulesets.values()))) if len(set(rulesets.values())) == 1
+               else rulesets.get(char or ""))
+    if not ruleset:
+        log("profiteer: no ruleset from Polestar's characters; prices not sent")
+        return
+    seen = state.setdefault("profiteer_prices", {})
+    item_names = names("Items")
+    for db in read_sv_versions(path)[:1]:
+        realms = (db.get("ForeverProfiteerDB") or {}).get("realms") if isinstance(db, dict) else None
+        for hkey, house in (realms.items() if isinstance(realms, dict) else ()):
+            faction = PROFITEER_HOUSES.get(str(hkey).rpartition("-")[2])
+            prices = house.get("prices") if isinstance(house, dict) else None
+            if not faction or not isinstance(prices, dict):
+                continue
+            for key, rec in prices.items():
+                if not isinstance(rec, dict):
+                    continue
+                lo, qty, at = _num(rec.get(1)), _num(rec.get(2)), _num(rec.get(3))
+                key = str(key)
+                if not lo or lo <= 0 or not at or not key.isdigit():
+                    continue
+                at, mark = int(at), f"{ruleset}|{faction}:{key}"
+                if at <= seen.get(mark, 0):
+                    continue
+                seen[mark] = at
+                item_id, day = int(key), datetime.fromtimestamp(at).strftime("%Y-%m-%d")
+                name = item_names.get(item_id)
+                out.emit({"_time": iso(at), "feed": "wow-prices", "char": char,
+                          "source_id": f"price:profiteer:{mark}:{at}", "rev": 1,
+                          "_msg": f"{name or key}: lowest {round(lo)} copper on {day} ({faction} house)",
+                          "item_id": item_id, "item_key": key, "item_name": name, "price_copper": round(lo),
+                          "available": int(qty) if qty is not None else None, "scan_day": day, "scan_at": at,
+                          "realm": ruleset, "faction": faction, "house_from": "profiteer"})
+
+
 def _to_num(s: str):
     try:
         return float(s) if "." in s else int(s)
@@ -5809,6 +5877,8 @@ def extract_tree(wtf: Path, state: dict, out: Out, live: bool = True, only: froz
         run("auctionator", extract_auctionator, acct,
              latest or (char_of(cdirs[-1].parent.name) if cdirs else None), state, out)
         run("foreverdb-auctions", extract_foreverdb_auctions, acct,
+            latest or (char_of(cdirs[-1].parent.name) if cdirs else None), state, out)
+        run("profiteer", extract_profiteer, acct,
             latest or (char_of(cdirs[-1].parent.name) if cdirs else None), state, out)
         all_sessions += sessions
     return all_sessions
