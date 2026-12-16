@@ -176,7 +176,11 @@ def test_a_lazy_answer_shows_the_loading_box_then_the_page():
             while len(chars) == polled or chars[-1] != 200:
                 assert time.monotonic() < until, f"no fresh answer: {chars[polled:]}"
                 pg.wait_for_timeout(200)
-            assert pg.locator("#home .progression h1").is_visible() and pg.locator(".tabs").is_visible()
+            # The fresh character answer can be followed by the overview's, also stale after the upload: when it
+            # takes longer than LAZY_WAIT_S the box shows a moment, then the page comes back (CI, 16 Dec 2026:
+            # /api/overview 503 right after /api/char 200, the dungeons taking 1.6 s against the 1 s wait).
+            pg.locator("#home .progression h1").wait_for(timeout=60000)
+            assert pg.locator(".tabs").is_visible()
             assert pg.evaluate("window.notReloaded === true")
         finally:
             prebuilt.LAZY_WAIT_S = waits
