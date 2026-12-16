@@ -1009,6 +1009,20 @@ def test_a_lane_over_budget_drops_its_oldest_rules_first_and_counts_them():
     assert drive.fit_rules(small) is small
 
 
+def test_a_lane_over_budget_drops_the_furthest_coming_before_any_rule_in_force():
+    """16 Dec 2026: the Paladin healing changes, still coming at the demo's clock, put a gold lane at 8,077 bytes,
+    and only the rules in force could be cut. The furthest coming leave first, counted under not_here.later;
+    the rules in force, which the lane judges the play under, stay."""
+    coming = [{"when": f"in {d} days", "effects": [f"coming {d}-{i} " + "x" * 80 for i in range(5)]}
+              for d in range(1, 21)]
+    brief = {"lane": "gold", "facts": [], "task": "t",
+             "rules_in_force": {"rules": [{"date": "2026-12-01", "effects": ["one"]}], "coming": coming}}
+    got = drive.fit_rules(brief, 4000)
+    r = got["rules_in_force"]
+    assert size(got) <= 4000 and r["coming"][0] == coming[0] and r["rules"] == brief["rules_in_force"]["rules"]
+    assert r["not_here"] == {"later": 100 - sum(len(d["effects"]) for d in r["coming"])}
+
+
 def test_an_item_worn_for_another_spec_gets_one_upgrade_row(demo):
     """The gear lane: an item worn for another spec yields exactly one row, its best upgrade, the runner-up
     in that row's line; a weak slot of the spec's own keeps up to two (owner, 2026-12-15)."""

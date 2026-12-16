@@ -998,29 +998,42 @@ def _bytes(x) -> int:
 
 
 def fit_rules(brief: dict, most: int = LANE_MAX) -> dict:
-    """The brief under `most` bytes by its rules in force: the oldest effects leave first, counted under
-    `not_here.older` (the synthesis' full block applies them). The list grows with every hotfix, and each
+    """The brief under `most` bytes by its rules in force: the furthest of those coming leave first, counted
+    under `not_here.later`, then the oldest in force, counted under `not_here.older` (the synthesis' full block
+    applies them all): a lane judges play under the rules in force. The list grows with every hotfix, and each
     lane that crossed the budget was patched by hand (7 Dec: by mechanic; 11 Dec: by subject; 12 Dec: three
-    raid-loot notes put a shaman's gear lane at 8,027 bytes). Nothing else in the brief is cut."""
+    raid-loot notes put a shaman's gear lane at 8,027 bytes); on 16 Dec 2026 the Paladin healing changes, still
+    coming at the demo's clock, put a gold lane at 8,077 bytes, and only the rules in force could be cut.
+    Nothing else in the brief is cut."""
     r = brief.get("rules_in_force")
     if not r or _bytes(brief) <= most:
         return brief
-    days = [dict(d) for d in r.get("rules") or []]
-    dropped = 0
-    while days and _bytes({**brief, "rules_in_force": {**r, "rules": days}}) > most:
-        d = days[-1]  # the oldest day (balance.block: newest first)
-        key = next((k for k in ("effects", "pve_only", "pvp_only") if d.get(k)), None)
-        if key is None:
-            days.pop()
-            continue
-        d[key] = d[key][:-1]
-        dropped += 1
-        if not d[key]:
-            del d[key]
-        if not any(d.get(k) for k in ("effects", "pve_only", "pvp_only")):
-            days.pop()
-    left = {**(r.get("not_here") or {}), "older": (r.get("not_here") or {}).get("older", 0) + dropped}
-    return {**brief, "rules_in_force": {**r, "rules": days, "not_here": left}}
+    parts = {part: [dict(d) for d in r.get(part) or []] for part in ("rules", "coming")}
+    dropped = {"rules": 0, "coming": 0}
+
+    def now() -> dict:
+        return {**r, **{p: d for p, d in parts.items() if p == "rules" or p in r}}
+
+    for part in ("coming", "rules"):  # the furthest coming, then the oldest in force (both: last in the list)
+        days = parts[part]
+        while days and _bytes({**brief, "rules_in_force": now()}) > most:
+            d = days[-1]
+            key = next((k for k in ("effects", "pve_only", "pvp_only") if d.get(k)), None)
+            if key is None:
+                days.pop()
+                continue
+            d[key] = d[key][:-1]
+            dropped[part] += 1
+            if not d[key]:
+                del d[key]
+            if not any(d.get(k) for k in ("effects", "pve_only", "pvp_only")):
+                days.pop()
+    left = dict(r.get("not_here") or {})
+    if dropped["rules"] or not dropped["coming"]:
+        left["older"] = left.get("older", 0) + dropped["rules"]
+    if dropped["coming"]:
+        left["later"] = left.get("later", 0) + dropped["coming"]
+    return {**brief, "rules_in_force": {**now(), "not_here": left}}
 
 
 # The balance mechanics (wowstats.balance.MECHANICS) each lane's question turns on. A lane carries the
