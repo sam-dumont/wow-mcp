@@ -656,14 +656,17 @@ def test_each_demo_character_draws(browser, base, demo_dir, name, width, which):
 
 
 
-def dashboard_sections(page, tabs, *, timeout=30):
-    """Open each tab and each category it exposes at this sharing level."""
+def dashboard_sections(page, tabs, *, timeout=30, visit=lambda _section: None):
+    """Open each tab and each category it exposes at this sharing level.
+    visit(id) is told each tab or category before its click."""
     for tab in tabs:
+        visit(tab)
         page.click(f"#{tab}")
         settled(page, timeout=timeout)
         categories = page.locator('.categories:visible [role="tab"]').evaluate_all("els => els.map(e => e.id)")
         for section in categories or [tab]:
             if categories:
+                visit(section)
                 page.click(f"#{section}")
                 settled(page, timeout=timeout)
             yield section
