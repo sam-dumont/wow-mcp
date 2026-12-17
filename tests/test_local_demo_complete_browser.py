@@ -164,6 +164,9 @@ def test_local_demo_has_no_gap_but_what_the_kit_lacks(browser, base, width):
     page.on("request", lambda r: pending.__setitem__(r, time.monotonic()))
     page.on("requestfinished", lambda r: pending.pop(r, None))
     page.on("requestfailed", lambda r: pending.pop(r, None))
+    # A lazy answer the page waits on comes back 503 (rebuilding) until it is built: the page asks again.
+    waits: dict[str, int] = {}
+    page.on("response", lambda r: waits.__setitem__(r.url, waits.get(r.url, 0) + 1) if r.status == 503 else None)
     page.goto(base + "/")
     try:
         # The set is built (set_ready): the list comes with the first answers.
@@ -184,22 +187,24 @@ def test_local_demo_has_no_gap_but_what_the_kit_lacks(browser, base, width):
         for section in dashboard_sections(page, tabs, timeout=90, visit=where.append):
             check_section(page, section, found)
     except sync_api.TimeoutError:
-        pytest.fail(still_busy(page, where[-1], pending, errors, console, log))
+        pytest.fail(still_busy(page, where[-1], pending, waits, errors, console, log))
     ctx.close()
     assert not errors, errors
     assert not found, found
 
 
-def still_busy(page, where: str, pending: dict, errors: list[str], console: list[str], log: Path) -> str:
+def still_busy(page, where: str, pending: dict, waits: dict[str, int], errors: list[str], console: list[str],
+               log: Path) -> str:
     """What a page still busy waits for: the requests still open (oldest
-    first, with their age), app.js's own counters, the page's errors and
-    the server's log tail."""
+    first, with their age), the answers still coming back 503 (with how
+    often), app.js's own counters, the page's errors and the server's log
+    tail."""
     now = time.monotonic()
     open_ = sorted(((now - t, r.method, r.url) for r, t in pending.items()), reverse=True)
     state = page.evaluate("() => { try { return {loads, checking, jumping, fonts: document.fonts.status}; }"
                           " catch (e) { return String(e); } }")
     return (f"still busy after {where}: open requests {[f'{a:.0f} s {m} {u}' for a, m, u in open_]},"
-            f" page state {state}, page errors {errors}, console {console}\n"
+            f" 503 answers {waits}, page state {state}, page errors {errors}, console {console}\n"
             + log.read_text(errors="replace")[-4000:])
 
 
