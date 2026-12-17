@@ -3920,7 +3920,7 @@ function budgetTable(rows) {
       have.map(([k]) => h('td', { text: r[k] ? dur(r[k]) : '' })))))));
 }
 
-// Out of date (wowstats/analysis/auto.py, Service.age: the server's own
+// Out of date (wowstats/mcp/auto.py, Service.age: the server's own
 // timer, no model): when it was made, the play since against the
 // threshold, the level then and now, and the one way to refresh it. The
 // findings below stay, as they were then. Nothing on a fresh one.
@@ -3951,7 +3951,7 @@ function staleLine(g) {
     `${g.out_of_date ? lv : ''} What follows is from then. ${how}`);
 }
 
-// Where the analysis stands, in every state (wowstats/analysis/auto.py,
+// Where the analysis stands, in every state (wowstats/mcp/auto.py,
 // Service.freshness: one object for this line and the MCP's
 // `analysis_status`): current, getting old, out of date, made on older
 // analysis data, never run. Owner, 2026-11-30: an answer told him its age

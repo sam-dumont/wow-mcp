@@ -12,10 +12,9 @@ from __future__ import annotations
 import pytest
 
 from tests.analysis.test_drive import CHAR, call, env, measured  # noqa: F401  (env: the fixture)
-from wowstats import analysis
+from wowstats import analysis, route
 from wowstats.analysis import _duck_runner, load_state, prep, recheck, verify
 from wowstats.analysis.sql import ReadOnly
-from wowstats.mcp import route
 
 
 @pytest.mark.parametrize("value,unit,want", [

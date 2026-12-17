@@ -1,4 +1,4 @@
-"""The server's own analysis (wowstats.analysis.auto): the server plays the
+"""The server's own analysis (wowstats.mcp.auto): the server plays the
 MCP client through a provider adapter, on a fake client for each provider,
 no network. One scripted model drives a whole run through either adapter;
 the findings it leaves are the same. The per-character played-time timer, the
@@ -20,8 +20,8 @@ import pytest
 
 from tests.analysis.test_analysis import FINDINGS, SYNTH
 from wowstats import analysis
-from wowstats.analysis import auto, drive, lanes, load_state, prep, providers
-from wowstats.mcp import tools
+from wowstats.analysis import drive, lanes, load_state, prep, providers
+from wowstats.mcp import auto, tools
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "analysis-events.jsonl.gz"
 CHAR = "Testpriest-Fixture"
@@ -832,7 +832,7 @@ ALT = "Namekeeper-Fixture"
 
 
 class PlayStore(FakeStore):
-    """The Recorder as the timer's two queries read it (wowstats.analysis.auto:
+    """The Recorder as the timer's two queries read it (wowstats.mcp.auto:
     played_chars, played_since), from synthetic sessions: {char: [(start,
     seconds)]}, one minute bucket per minute played."""
 

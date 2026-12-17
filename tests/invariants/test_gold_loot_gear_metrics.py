@@ -22,10 +22,9 @@ from tests import degraded as D
 from tests import testchar
 from tests.invariants import histories as H
 from tests.invariants.test_views import SEED_CHAR
-from wowstats import analysis
+from wowstats import analysis, route
 from wowstats.analysis import prep, semantic
 from wowstats.analysis.kb import RIDING
-from wowstats.mcp import route
 
 warnings.filterwarnings("ignore", module="boring_semantic_layer")
 NEW = ["skill_rank", "snapshot_first_level", "snapshot_first_xp", "snapshot_last_level", "snapshot_last_xp",

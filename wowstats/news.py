@@ -40,6 +40,8 @@ from __future__ import annotations
 import re
 from datetime import UTC, date, datetime, timedelta
 
+from wowstats import favor, forever
+
 from . import classguide, kbcache, kbrows
 from .kb import api
 from .links import wowhead_url
@@ -132,8 +134,6 @@ def official_since(after: date, today: date | None = None) -> dict | None:
     (`by_class`: the row's classes, else its spell's or talent's; a spell or talent no table places under ""),
     the crafting rules apart (`craft`: writs and patterns concern any
     crafter) and the rest (`general`). digest() says it for a character (official_view). None when none."""
-    from . import favor
-
     day, upto = after.isoformat(), _today(today).isoformat()
     posts: dict[tuple, dict] = {}
 
@@ -573,7 +573,7 @@ def prep_gaps(char: dict, spec=None, today: date | None = None, n: int = 3) -> l
     Advice: never part of a score.
 
     char: header-like (class, level, spec, faction)."""
-    from . import classmeta, forever
+    from . import classmeta
 
     w = who({**char, **({"spec": spec} if spec else {})})
     if not w or w.get("level") is None:

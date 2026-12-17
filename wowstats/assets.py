@@ -52,6 +52,8 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from wowstats import guard
+
 # 16 MB until rc.2 on the lab: the server asked for four HD character
 # models of 17-28 MB that it then refused, so the 3D view never had one.
 MAX_FILE = 48 * 1024 * 1024
@@ -349,8 +351,6 @@ class RemoteStore:
     def _get(self, rel: str) -> bytes | None:
         import urllib.error
 
-        from wowstats import guard
-
         try:
             with guard.share_open(self.url + rel, self.env, timeout=60) as r:
                 data = r.read(MAX_FILE + 1)
@@ -428,7 +428,7 @@ class RemoteStore:
 
 def share_route(h, root: Path, rest: str) -> None:
     """The share port's side of RemoteStore, for one person's folder
-    (wowstats.analysis.share_server): build, table/<Name>, file/<id>."""
+    (wowstats.shareport.share_server): build, table/<Name>, file/<id>."""
     store = Store(root)
     if rest == "build":
         build, tables, files = store.stamp()

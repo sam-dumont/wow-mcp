@@ -31,6 +31,11 @@ import threading
 from datetime import UTC, date, datetime
 from pathlib import Path
 
+from wowstats import news
+from wowstats.analysis import kb, kbschema
+from wowstats.analysis.kbfacts import AUTHORITY
+from wowstats.insights import item_ref, source_ref
+
 from . import classguide, kbcache, kbrows
 from .kb import api
 from .links import wowhead_url
@@ -180,8 +185,6 @@ def _pool() -> list[dict]:
     aspect (merged after review): a newer standing replaces the lane's in
     what is shown first; the paragraph's summary is chosen by authority and
     substance (_best_summary)."""
-    from .analysis import kbschema
-
     weekly = [s for lane in lanes()["weekly"] for s in lane.get("statements") or [] if s.get("aspect") in ASPECTS]
     today = datetime.now(UTC).date()
     return [s for s in list(lanes()["meta"].get("statements") or []) + weekly if not kbschema.expired(s, today)]
@@ -268,8 +271,6 @@ def _best_summary(sums: list[dict], spec: str | None) -> dict:
     does the newer win (`sums` comes newest first). A newer one-line guide
     summary so never replaces a curated paragraph (#875 turned Shadow's three
     sentences into "Shadow Priests provide passive healing...")."""
-    from .analysis.kbfacts import AUTHORITY
-
     curated = {s.get("id") for s in lanes()["meta"].get("statements") or [] if s.get("id")}
 
     def key(s: dict) -> tuple:
@@ -330,8 +331,6 @@ def dps_ranking(cls: str) -> dict | None:
     simulator on the client's data, dated): each spec's place of all ranked,
     its DPS and share of the top spec, and the top spec, with the source
     (#667: class_meta served prose only)."""
-    from wowstats.analysis import kb
-
     r = kb.static_rule(DPS_RANKING) or {}
     rows = [x for x in r.get("value") or [] if isinstance(x, dict)]
     mine = [x for x in rows if x.get("class") == cls]
@@ -385,8 +384,6 @@ def describe(cls_raw, spec_raw=None, level: int | None = None, cite: bool = Fals
                **({k: rb[k] for k in CITE if rb.get(k)} if cite else {})} if rb else
               {"spec": spec or told, "role": r, "level": classguide.MAX_LEVEL, "none": True}
               if r and at_cap else None)
-    from . import news
-
     summary = paragraph(cls, told, lv, today, cite=cite) or {}
     return {
         "class": cls.title(), "spec": told, "your_spec": spec, "level": lv, **checked(used, today),
@@ -520,8 +517,6 @@ def gear_part(g: dict | None, level: int) -> dict | None:
     worn plus each slot's best gain now."""
     if not g or not g.get("available"):
         return None
-    from .insights import item_ref, source_ref
-
     worn = top = 0.0
     rows = []
     for sl in g.get("slots") or []:

@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import json
 
+from wowstats import kbrows
+from wowstats.analysis import drive, kb, routing, semantic
 from wowstats.analysis.lanes import LANE_IDS
 
 from . import tools as T
@@ -51,16 +53,12 @@ def _query_char(ctx: T.Ctx, args: dict) -> str:
     """query_metric's and play_sql's character: a call inside a run (`run` or `lane` named, or the server's lane
     runner) names it (_run_char); an ad-hoc question defaults it like every other tool (resolve_char). The
     refusal outside a run cost the 9 Dec eval three failed calls."""
-    from wowstats.analysis import drive
-
     if _run_id(args) or str(args.get("lane") or "").strip() or drive.LANE.get():
         return _run_char(ctx, args)
     return _char(ctx, args)
 
 
 def t_analyse(ctx: T.Ctx, args: dict) -> dict:
-    from wowstats.analysis import drive, routing
-
     from . import prompts
 
     char = _char(ctx, args)
@@ -71,8 +69,6 @@ def t_analyse(ctx: T.Ctx, args: dict) -> dict:
 
 
 def t_analysis_brief(ctx: T.Ctx, args: dict) -> dict:
-    from wowstats.analysis import drive
-
     try:
         with drive.lane_scope(args.get("lane")):
             return drive.brief(_env(ctx), _char(ctx, args), str(args.get("section") or "") or None,
@@ -85,7 +81,7 @@ def t_analysis_brief(ctx: T.Ctx, args: dict) -> dict:
 
 def bounded_brief(out: dict, args: dict) -> dict:
     """Page complete facts or synthesis lanes after the tool attaches its footnotes."""
-    from wowstats.analysis.auto import RESULT_CHARS
+    from wowstats.mcp.auto import RESULT_CHARS
 
     if T._size(out) <= RESULT_CHARS:
         return out
@@ -140,8 +136,6 @@ def bounded_brief(out: dict, args: dict) -> dict:
 
 
 def t_play_sql(ctx: T.Ctx, args: dict) -> dict:
-    from wowstats.analysis import drive
-
     q = str(args.get("query") or "")
     if not q.strip():
         raise T.ToolError("query is required")
@@ -173,7 +167,7 @@ VIEWS_HOW = ("The views per grain are these metrics compiled at one entity each,
 # Full definitions per filtered call: 40 is about 20,000 characters. The
 # unfiltered call is an index (~30,000 characters): the whole catalogue was
 # 200,000, over Claude Code's MCP output limit and the server runner's cut
-# (analysis.auto.RESULT_CHARS), so a model saw a fifth of it (2026-11-23).
+# (mcp.auto.RESULT_CHARS), so a model saw a fifth of it (2026-11-23).
 METRICS_PER_CALL = 40
 # The index's line for the metrics that read two models (the model file's cross section).
 CROSS = "Ratios and shares across two models on a shared dimension: XP an hour by source, kills and deaths an hour."
@@ -195,8 +189,6 @@ def _line(text: str | None) -> str:
 def t_list_metrics(ctx: T.Ctx, args: dict) -> dict:
     """The semantic layer's catalogue: an index without a filter, full
     definitions for the metrics and views a filter picks."""
-    from wowstats.analysis import semantic
-
     cat = semantic.catalogue()
     store = semantic.store_catalogue()["metrics"]
     views = semantic.views()
@@ -265,8 +257,6 @@ def t_list_metrics(ctx: T.Ctx, args: dict) -> dict:
 
 
 def t_query_metric(ctx: T.Ctx, args: dict) -> dict:
-    from wowstats.analysis import drive
-
     q = {k: _obj(args[k]) if k in ("where",) else args[k] for k in
          ("metrics", "group_by", "where", "grain", "since", "until", "order_by", "limit") if k in args}
     with drive.lane_scope(args.get("lane")):
@@ -291,8 +281,6 @@ def _obj(v):
 
 
 def t_propose_finding(ctx: T.Ctx, args: dict) -> dict:
-    from wowstats.analysis import drive
-
     f = _obj(args.get("finding"))
     if not isinstance(f, dict):
         raise T.ToolError("finding must be an object (analysis_brief's finding_shape)")
@@ -305,8 +293,6 @@ def t_propose_finding(ctx: T.Ctx, args: dict) -> dict:
 
 
 def t_analysis_submit(ctx: T.Ctx, args: dict) -> dict:
-    from wowstats.analysis import drive
-
     with drive.lane_scope(args.get("lane")):
         return drive.submit(_env(ctx), _run_char(ctx, args), str(args.get("pass") or ""), _obj(args.get("answer")),
                             ctx.store, _run_id(args), str(args.get("missing") or "").strip() or None)
@@ -317,8 +303,6 @@ def _run_id(args: dict) -> str | None:
 
 
 def t_analysis_progress(ctx: T.Ctx, args: dict) -> dict:
-    from wowstats.analysis import drive
-
     return drive.progress(_env(ctx), _char(ctx, args), ctx.store)
 
 
@@ -328,8 +312,8 @@ def t_dashboard_refresh(ctx: T.Ctx, args: dict) -> dict:
     the server nothing. It used to queue a run of the server's model, and the
     owner's own AI calling it spent the host's provider money in the lab
     (2026-11-21). The server's automatic refreshes stay for players who never
-    refresh themselves (wowstats.analysis.auto); this only reads their timers."""
-    from wowstats.analysis import auto
+    refresh themselves (wowstats.mcp.auto); this only reads their timers."""
+    from wowstats.mcp import auto
 
     server = auto.service().status(ctx)
     timers = (server.get("timer") or {}).get("chars") or []
@@ -354,8 +338,6 @@ def t_dashboard_refresh(ctx: T.Ctx, args: dict) -> dict:
 def warm(ctx: T.Ctx, args: dict) -> bool:
     """The call's character already has its workspace open (no build ahead):
     the MCP answers it inline rather than as a task (wowstats.mcp.tasks)."""
-    from wowstats.analysis import drive
-
     c = str(args.get("char") or "").strip().replace(" ", "-")
     return bool(c) and drive.warm(_env(ctx), c, ctx.store)
 
@@ -370,16 +352,11 @@ def _ids(args: dict, cap: int) -> list[str]:
 
 
 def _note_kb(ctx: T.Ctx, args: dict) -> None:
-    from wowstats.analysis import drive
-
     if str(args.get("char") or "").strip():
         drive.note_kb(_env(ctx), _char(ctx, args))
 
 
 def t_kb_get(ctx: T.Ctx, args: dict) -> dict:
-    from wowstats import kbrows
-    from wowstats.analysis import kb
-
     if args.get("subject"):  # a subject's research rows, whole, with their quotes (the brief's kb_facts index)
         _note_kb(ctx, args)
         return kbrows.subject_page(str(args["subject"]), int(args.get("page") or 1))
@@ -389,8 +366,6 @@ def t_kb_get(ctx: T.Ctx, args: dict) -> dict:
 
 
 def t_kb_lookup(ctx: T.Ctx, args: dict) -> dict:
-    from wowstats.analysis import kb
-
     ids = _ids(args, 100)
     _note_kb(ctx, args)
     k = kb.shared(_env(ctx))
@@ -403,8 +378,6 @@ def t_kb_lookup(ctx: T.Ctx, args: dict) -> dict:
 
 def _guard(fn):
     def wrapped(ctx, args):
-        from wowstats.analysis import drive
-
         try:
             return fn(ctx, args)
         except drive.SecondDriver as e:

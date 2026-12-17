@@ -22,7 +22,7 @@ from __future__ import annotations
 import math
 import re
 
-from wowstats import classguide, durations, forever, gearfit, riding
+from wowstats import classguide, durations, forever, gearfit, riding, route
 from wowstats import gear as gearmod
 from wowstats.money import price_text
 from wowstats.rates import per_hour
@@ -207,8 +207,6 @@ def pace(inp: dict) -> dict:
 def route_level(inp: dict, level: int) -> dict | None:
     """Polestar's route at `level` for this side, race and class (its time
     and its guide); None without a side: both sides' guides differ."""
-    from wowstats.mcp import route
-
     who = inp.get("who") or {}
     if not who.get("faction"):
         return None
@@ -221,8 +219,6 @@ def route_seconds(inp: dict, level: int) -> float | None:
 
 def level_guide(inp: dict, level: int) -> str | None:
     """The title of Polestar's guide the route plays at `level`."""
-    from wowstats.mcp import route
-
     g = (route_level(inp, level) or {}).get("guide")
     return ((route.reference().guides or {}).get(g) or {}).get("title") if g else None
 
@@ -324,8 +320,6 @@ def xp_need(inp: dict, level: int) -> tuple[int, bool]:
     t = {int(k): v for k, v in (inp.get("xp_table") or {}).items()}
     if level in t:
         return t[level], False
-    from wowstats import forever
-
     client = forever.xp_to_next(level)
     if client:
         return client, False

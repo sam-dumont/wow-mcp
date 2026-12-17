@@ -21,10 +21,16 @@ import json
 import re
 from datetime import UTC, datetime, timedelta
 
-from wowstats import holdings
+from wowstats import analysis, balance, forever, holdings, news, options, plan, pvpguide, trainers
+from wowstats import gear as gearmod
+from wowstats.analysis import kb, routeadvice
 from wowstats.durations import dur
+from wowstats.links import dungeon_guides, dungeon_url
 from wowstats.money import price_text
-from wowstats.options import formula
+from wowstats.options import formula, horizon
+from wowstats.options.formula import num
+from wowstats.plan import estimate as E
+from wowstats.plan import price, store, write
 from wowstats.stores import opt_num
 
 from . import tools as T
@@ -44,9 +50,6 @@ def _env(ctx: T.Ctx) -> dict:
 
 
 def _inputs(ctx: T.Ctx, args: dict) -> dict:
-    from wowstats import gear as gearmod
-    from wowstats import plan
-
     char = T.resolve_char(ctx, args).replace(" ", "-")
     # The weights' mode (gear's `mode`); Leveling is the cache's plain entry.
     mode = gearmod.mode_key(args["mode"]) if args.get("mode") else None
@@ -87,9 +90,6 @@ PLAN_NOTE = (
 
 
 def t_plan_session(ctx: T.Ctx, args: dict) -> dict:
-    from wowstats import plan
-    from wowstats.plan import price
-
     char = T.resolve_char(ctx, args).replace(" ", "-")
     if str(args.get("context") or "").strip().lower() == "pvp":
         return pvp_session(ctx, char)
@@ -99,8 +99,6 @@ def t_plan_session(ctx: T.Ctx, args: dict) -> dict:
         # player who ruled dungeons out.
         runners = 0 if (e.get("constraints") or {}).get("no_dungeons") else price.RUNNERS
         return price.price(inp, e["hours"], None, None, T.coverage_for(ctx, inp["who"]["char"]), runners)
-
-    from wowstats.plan import estimate as E
 
     # The words may hold a horizon: hours a day, N days, a date (estimate.parse_constraints). The arguments win.
     said = E.parse_constraints(str(args.get("constraints") or "")[:300])
@@ -189,10 +187,6 @@ def coach(ctx: T.Ctx, char: str, inp: dict, days: int | None, until: str | None,
     import logging
     from datetime import date
 
-    from wowstats import options
-    from wowstats.options import horizon
-    from wowstats.plan import estimate as E
-
     from .proftools import who_for
 
     block = T.state_for(ctx, char)
@@ -246,8 +240,6 @@ def goal_end(built: dict, pace: dict, today, hpd: float):
     import math
     from datetime import date, timedelta
 
-    from wowstats.options.formula import num
-
     raid = next((g for g in built.get("goals") or [] if g["id"] == "raid" and g.get("on")), None)
     if raid:
         return date.fromisoformat(raid["on"]), f"the goal's date: {raid['what']} on {raid['on']}"
@@ -266,8 +258,6 @@ def goal_end(built: dict, pace: dict, today, hpd: float):
 def _rep(ask) -> dict:
     """Faction name (lower) -> {per_hour, spot}: the character's own pace for each faction it gained, and the
     zone it gained the most in."""
-    from wowstats import forever
-
     out = {}
     try:
         for r in ask(metrics=["rep_per_online_hour"], group_by=["faction_id"]):
@@ -324,7 +314,6 @@ def pvp_session(ctx: T.Ctx, char: str) -> dict:
     character's level (wowstats.pvpguide), its rank goal (the KB's rank
     rules), the balance changes in force in PvP (wowstats.balance) and the
     gear tool's PvP targets (mode pvp at 60, PvP rewards counted below)."""
-    from wowstats import balance, pvpguide
     from wowstats.analysis.kb import static_rule
 
     from .classtools import _who
@@ -382,8 +371,6 @@ def pvp_session(ctx: T.Ctx, char: str) -> dict:
 def _near_events(ctx: T.Ctx, char: str) -> list[dict]:
     """The events within news.NEAR_DAYS that concern the character, sourced:
     so a plan can make room for an attunement before a raid opens."""
-    from wowstats import news
-
     from .classtools import _who
 
     try:
@@ -397,14 +384,10 @@ def _near_events(ctx: T.Ctx, char: str) -> list[dict]:
 
 
 def t_check_plan(ctx: T.Ctx, args: dict) -> dict:
-    from wowstats.plan import store, write
-
     char = T.resolve_char(ctx, args).replace(" ", "-")
     p = store.latest(_env(ctx), char)
     if not p or not p.get("facts"):
         return _no_data(char, "no plan to check against: call plan_session first")
-    from wowstats.plan import estimate as E
-
     # The player's own words from the session request, kept with the plan:
     # the write-up must keep them too, not only quote the facts' numbers.
     cons = E.parse_constraints(p.get("constraints") or "")
@@ -434,8 +417,6 @@ def t_check_plan(ctx: T.Ctx, args: dict) -> dict:
 
 @answers
 def t_how_did_my_plan_go(ctx: T.Ctx, args: dict) -> dict:
-    from wowstats.plan import store
-
     inp = _inputs(ctx, args)
     forecasts = store.dungeon_review(_env(ctx), inp)
     revs = inp.get("plan_reviews") or []
@@ -460,8 +441,6 @@ def t_how_did_my_plan_go(ctx: T.Ctx, args: dict) -> dict:
 
 @answers
 def t_next_step(ctx: T.Ctx, args: dict) -> dict:
-    from wowstats.plan import estimate as E
-
     inp = _inputs(ctx, args)
     e = E.estimate(inp, 0.75, "")
     if not e.get("supported"):
@@ -481,8 +460,6 @@ def t_next_step(ctx: T.Ctx, args: dict) -> dict:
 @answers
 def t_price_options(ctx: T.Ctx, args: dict) -> dict:
     """wowstats.plan.price on the character's inputs; nothing is stored."""
-    from wowstats.plan import price
-
     hours = opt_num(args.get("hours"))
     if hours is None:
         raise T.ToolError("hours is required: a number from 0.5 to 8")
@@ -534,8 +511,6 @@ def _rebadge(o: dict, slot: str, standing: str | None) -> dict:
     slot's scale, its words and colour with it. Nothing to do when they agree or either share is unknown, nor
     for a ring or trinket: the slot's standing is one of the pair, an option's the one it replaces (34% beside
     the slot's 87%: not the same item, so no ratio)."""
-    from wowstats import gear as gearmod
-
     if slot in {gearmod.SLOT_NAMES[i] for i in gearmod.PAIRED}:
         return o
     m = _STANDING.match(standing or "")
@@ -621,9 +596,6 @@ def t_gear_options(ctx: T.Ctx, args: dict, plain: dict | None = None) -> dict:
     """Per slot every way to an upgrade, joined with `plain`, the gear
     answer without options (its standing, BiS and best items per slot, what
     is on sale): one call answers "my upgrades and how to get each"."""
-    from wowstats import gear as gearmod
-    from wowstats.plan import estimate as E
-
     # Scored in gear's mode (lvl, pvp, pve), like gear without options
     # (MCP eval pve_shoulder, 2026-11-24: options answered the Leveling picks).
     mode, mode_from = gearmod.mode_key(args.get("mode")), args.get("mode_from")
@@ -643,7 +615,7 @@ def t_gear_options(ctx: T.Ctx, args: dict, plain: dict | None = None) -> dict:
         slots = slots[:T.limit_arg(args, len(slots), 40)]
     # Every slot whole, its ways cut to the answer's own share (tools.KB_CHARS, the knowledge-base tools' too):
     # the footnotes every answer gets (rules_in_force, state, coverage) took 17,000 more on the lab fixture, and
-    # the server's own runner cuts a tool result at 40,000 (analysis.auto.RESULT_CHARS). Every way of that
+    # the server's own runner cuts a tool result at 40,000 (mcp.auto.RESULT_CHARS). Every way of that
     # fixture's 15 slots was 392,380 characters (2026-12-08).
     out = {"char": inp["who"]["char"], "level": inp["level"], "zone": zone, "spec": inp.get("gear_spec"),
            "mode": gearmod.modes_out(mode, inp["level"]), "mode_from": mode_from,
@@ -685,9 +657,6 @@ def _dungeon_links(name: str | None) -> dict:
     """A dungeon's Wowhead Forever page (its guide, else its zone, else a
     search, as the page links it) and, for one split in wings, each wing's
     guide."""
-    from wowstats import forever, trainers
-    from wowstats.links import dungeon_guides, dungeon_url
-
     gs = dungeon_guides(name)
     return {"url": dungeon_url(name, forever.area_id(name) if name else None) or (
         trainers.search_url(name) if name else None),
@@ -699,8 +668,6 @@ DUNGEON_SORTS = ("rank", "gear")
 
 @answers
 def t_dungeon_options(ctx: T.Ctx, args: dict) -> dict:
-    from wowstats.plan import estimate as E
-
     sort = str(args.get("sort") or "rank").strip().lower()
     if sort not in DUNGEON_SORTS:
         raise T.ToolError(f"sort is one of {', '.join(DUNGEON_SORTS)}")
@@ -786,8 +753,6 @@ def t_dungeon_options(ctx: T.Ctx, args: dict) -> dict:
 
 @answers
 def t_mount_goal(ctx: T.Ctx, args: dict) -> dict:
-    from wowstats.plan import estimate as E
-
     inp = _inputs(ctx, args)
     p = E.pace(inp)
     m = E.mounts(inp, p)
@@ -851,16 +816,12 @@ def _holdings(ctx: T.Ctx, inp: dict) -> dict | None:
 
 
 def t_whats_new(ctx: T.Ctx, args: dict) -> dict:
-    from wowstats import analysis
-
     days = int(args.get("days") or 7)
     char = T.resolve_char(ctx, args).replace(" ", "-")
     s = analysis.load_state({k: v for k, v in ctx.environ().items() if k.startswith("ANALYSIS_")}, char)
     if not s:
         return {"answer": None, "why": "no play analysis yet for this character (the analyse tool runs one)"}
     since = (datetime.now(UTC) - timedelta(days=days)).isoformat(timespec="seconds")
-    from wowstats.analysis import routeadvice
-
     route = routeadvice.live(ctx.store, char, s)
     fs = [f for f in (s.get("findings") or {}).values() if not f.get("doubtful")]
     pick = ("key", "title", "text", "first_seen", "last_confirmed", "confirmations")
@@ -897,8 +858,6 @@ def t_whats_new(ctx: T.Ctx, args: dict) -> dict:
 
 
 def t_kb_search(ctx: T.Ctx, args: dict) -> dict:
-    from wowstats.analysis import kb
-
     q = str(args.get("query") or "").strip()
     if not q:
         raise T.ToolError("query is required")
@@ -917,8 +876,6 @@ def t_kb_search(ctx: T.Ctx, args: dict) -> dict:
 
 
 def t_kb_rule(ctx: T.Ctx, args: dict) -> dict:
-    from wowstats.analysis import kb
-
     k = kb.shared(_env(ctx))
     name = str(args.get("name") or "").strip()
     r = k.rule(name) if name else None
@@ -936,8 +893,6 @@ def t_rules_in_force(ctx: T.Ctx, args: dict) -> dict:
     character, a class, spec, level, mode or mechanic: the full records,
     with old and new values and sources. Advice answers carry the short
     form (`rules_in_force`)."""
-    from wowstats import balance
-
     mode = str(args.get("mode") or "").strip().lower()
     if mode and mode not in balance.MODES:
         raise T.ToolError("mode is pve or pvp (without it: both)")
@@ -976,8 +931,6 @@ def t_kb_topics(ctx: T.Ctx, args: dict) -> dict:
     """The research catalogue by lane: what each covers, as of when, and its
     open questions; with `lane`, that lane's documents, contradictions and
     open questions in full."""
-    from wowstats.analysis import kb
-
     k = kb.shared(_env(ctx))
     lanes = k.meta.get("research") or {}
     lane = str(args.get("lane") or "").strip()

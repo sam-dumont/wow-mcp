@@ -27,6 +27,8 @@ import re
 import threading
 from pathlib import Path
 
+from wowstats import forever, spending
+
 from . import kbcache
 from .kb import api
 from .links import wowhead_url
@@ -165,8 +167,6 @@ def _side(faction) -> str | None:
 
 
 def place(t: dict) -> dict:
-    from . import forever
-
     z = t.get("zone")
     zid = forever.area_id(z) if z else None
     return {"npc": t["npc"], "name": t["name"], "url": wowhead_url("npc", t["npc"]), "x": t.get("x"),
@@ -278,8 +278,6 @@ def _asked(cls: str, prices: dict[int, tuple] | None):
     Classic's upper bound). Returns (price(rows), counts {basis: ranks}, the
     share of the list the character's own window asked and its ranks, or
     None)."""
-    from wowstats import spending
-
     prices = prices or spending.rank_prices(cls, {}, None)
     off = spending.list_share(cls, {s: v[0] for s, v in prices.items() if v[1] == spending.GAME})
     counts: dict[str, int] = {}
@@ -300,8 +298,6 @@ def _asked(cls: str, prices: dict[int, tuple] | None):
 
 
 def _cost_basis(counts: dict[str, int], off: tuple | None) -> str:
-    from wowstats import spending
-
     listed = ("{n} at Forever's list price times " + f"{off[0]:.2f}, what the window asked of the list on "
               f"{off[1]} rank{'' if off[1] == 1 else 's'} (the character's discount)") if off else (
         "{n} at Forever's list price, before a reputation discount (no trainer window of this character seen)")

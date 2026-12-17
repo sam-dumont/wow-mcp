@@ -30,6 +30,8 @@ import json
 import re
 from pathlib import Path
 
+from wowstats import forever
+
 _HERE = Path(__file__).resolve().parents[1]
 FILES = (_HERE / "data" / "dungeons" / "wings.json", _HERE.parent / "data" / "dungeons" / "wings.json")
 ONE_WING = 0.75  # share of a run's kills in one wing for the run to be that wing's
@@ -141,8 +143,6 @@ def in_wing(name: str, qid: int, variants=()) -> bool:
 def progress(wing: str, q: dict, open_quest: dict | None, trips=()) -> dict:
     """The outstanding objectives of an all-wing quest, using kills and loot
     seen since acceptance. A completed log entry needs no other wing."""
-    from wowstats import forever
-
     if (open_quest or {}).get("complete"):
         return {"other_wings": []}
     since = (open_quest or {}).get("accepted_t")

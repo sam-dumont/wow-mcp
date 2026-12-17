@@ -41,6 +41,10 @@ import math
 import time
 from datetime import UTC, date, datetime, timedelta
 
+from wowstats import classguide, crafting, forever, news, profcaps, travel
+from wowstats.analysis import kb, kbfacts, pages, prep
+from wowstats.plan import estimate, facts
+
 HOW = ("The character's world and state today, computed from the data and the knowledge base (src and on say "
        "from where and of when). Apply it before any advice: name the dated event, the gate or the cooldown that "
        "changes it, with its date. The balance changes are in rules_in_force beside it.")
@@ -63,8 +67,6 @@ def _day(t: float | None) -> str | None:
 
 
 def _ask(sem):
-    from wowstats.plan import facts
-
     return lambda **q: facts.ask(sem, **q)
 
 
@@ -87,9 +89,6 @@ def _part(name: str, fn, *a):
 def calendar(today: date, reset_day: int | None = None) -> list[dict]:
     """Every dated event still to come and every KB fact that changes on a
     known day, soonest first, one row per day."""
-    from wowstats import news
-    from wowstats.analysis import kb, kbfacts
-
     days: dict[str, dict] = {}
 
     def add(day: str, row: dict) -> None:
@@ -132,10 +131,6 @@ def calendar(today: date, reset_day: int | None = None) -> list[dict]:
 
 def pace(ask, sem, today: date, now: float, data_on: str | None) -> dict:
     """XP to the cap at the measured pace and hours a day: when the cap lands."""
-    from wowstats import classguide
-    from wowstats.analysis import pages, prep
-    from wowstats.plan import estimate, facts
-
     snap = _one(ask, metrics=["snapshot_last_level", "snapshot_last_xp", "snapshot_last_xp_max"])
     level = _one(ask, metrics=["level_now"]).get("level_now")
     src = "recorder"
@@ -217,8 +212,6 @@ def pace(ask, sem, today: date, now: float, data_on: str | None) -> dict:
 
 
 def _faction_ids() -> dict[str, int]:
-    from wowstats import forever
-
     return {str(v.get("name") or "").lower(): int(k) for k, v in (forever.data().get("factions") or {}).items()
             if isinstance(v, dict)}
 
@@ -226,8 +219,6 @@ def _faction_ids() -> dict[str, int]:
 def _gates() -> list[dict]:
     """Every KB rule that names a standing (a value holding faction and
     standing), with its source."""
-    from wowstats.analysis import kb
-
     rules = kb.static_rules()
 
     def walk(v, path):
@@ -264,9 +255,6 @@ def _points_to(points: int | None, reaction: int | None, target: int, widths: di
 
 
 def reputations(ask, data_on: str | None) -> dict:
-    from wowstats import forever
-    from wowstats.analysis import kb
-
     rows = ask(metrics=["rep_standing_now", "rep_reaction_now", "rep_to_next_points"], group_by=["faction_id"])
     now = {r["faction_id"]: r for r in rows if r.get("faction_id") is not None}
     standings = sorted(({"faction": (forever.faction(f) or {}).get("name") or f"faction {f}",
@@ -315,8 +303,6 @@ def flight_paths(ask, data_on: str | None) -> dict:
     row per route flown grows with the play, and this block is never cut (docs/design/coaching.md,
     decision 2), so they squeezed every advice answer (class_guide kept one talent pick of ten). A route
     carries its own time where flown (the professions answer; the options' `travel` in step 4)."""
-    from wowstats import travel
-
     ids = known_nodes(ask)
     out = {"known": len(ids), "src": "recorder (flight maps)", "on": data_on}
     if not travel.reference():
@@ -327,8 +313,6 @@ def flight_paths(ask, data_on: str | None) -> dict:
 
 
 def unlocks(ask, data_on: str | None, today: date) -> dict:
-    from wowstats.analysis import kb, kbfacts
-
     att = ask(metrics=["attunement_steps", "attunement_steps_done", "attunement_next_quest",
                        "attunement_next_min_level"], group_by=["attunement"])
     riding = _one(ask, metrics=["riding_rank"])
@@ -375,15 +359,11 @@ def _learn_tables(ref: dict) -> tuple[dict[int, list[tuple[int, str]]], dict[int
 
 def cooldowns(ask, line: int, now: float) -> list[dict]:
     """The line's cooldown crafts and when each is ready again (the professions answer reads it)."""
-    from wowstats import crafting
-
     ref = crafting.reference()
     return _cooldowns(ask, line, ref.get("recipes") or {}, _learn_tables(ref)[1], now)
 
 
 def professions(ask, data_on: str | None, now: float) -> dict:
-    from wowstats import crafting, profcaps
-
     ref = crafting.reference()
     recipes = ref.get("recipes") or {}
     learn, skill_of = _learn_tables(ref)
@@ -415,8 +395,6 @@ def professions(ask, data_on: str | None, now: float) -> dict:
 
 def crafted_spells(ask, line: int) -> set[int]:
     """The line's recipes the Recorder saw crafted (its `craft` records, by the item made)."""
-    from wowstats import crafting
-
     by_item = {int(r["i"]): int(sp) for sp, r in (crafting.reference().get("recipes") or {}).items()
                if r.get("p") == line and r.get("i")}
     if not by_item:
@@ -432,8 +410,6 @@ def specialisation(ask, line: int, known=()) -> dict | None:
     """The line's specialisation from the recipes known (`known`) or crafted
     that only it learns (wowstats.crafting.specialisation); None: no such
     recipe seen, so unknown."""
-    from wowstats import crafting
-
     return crafting.specialisation(line, set(known or ()) | crafted_spells(ask, line))
 
 
@@ -472,8 +448,6 @@ def _cooldowns(ask, line: int, recipes: dict, skill_of: dict[int, int], now: flo
 
 
 def gold(ask, sem, now: float, data_on: str | None) -> dict:
-    from wowstats.plan import facts
-
     purse = _one(ask, metrics=["money_copper"]).get("money_copper")
     out: dict = {"purse_copper": purse, "src": "polestar, altoholic sheets", "on": data_on}
     gr = facts.gold_rate(None, now, sem)
@@ -502,8 +476,6 @@ def gold(ask, sem, now: float, data_on: str | None) -> dict:
 def build(sem, head: dict, today: date | None = None, now: float | None = None) -> dict:
     """The block for one character from its semantic layer (`sem`: layer,
     runner) and its build's header (facts.header)."""
-    from wowstats.analysis import kbfacts
-
     today = today or kbfacts.today()
     now = time.time() if now is None else now
     ask = _ask(sem)
@@ -525,8 +497,5 @@ def of_copy(cp) -> dict:
     """The block of a character's shared copy, computed once per copy (a
     copy is built again when the events change) and per day (the calendar
     counts days)."""
-    from wowstats.analysis import kbfacts
-    from wowstats.plan import facts
-
     day = kbfacts.today()
     return cp.kept(("state", day.isoformat()), lambda: build(cp.sem, facts.header(cp), day))

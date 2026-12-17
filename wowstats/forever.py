@@ -21,6 +21,8 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
+from wowstats import dungeonquests
+
 _HERE = Path(__file__).resolve().parent
 BUNDLED = (_HERE / "data" / "forever-reference.json", _HERE.parent / "data" / "forever-reference.json")
 
@@ -104,8 +106,6 @@ def quest_dungeon(qid) -> int | None:
     if row and row[3]:
         aid = dungeon_area(row[3])
         return int(aid) if aid else None
-    from wowstats import dungeonquests
-
     maps = dungeonquests.dungeons_of(qid)
     return area_of_map(maps[0]) if len(maps) == 1 else None
 

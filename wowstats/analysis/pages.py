@@ -39,6 +39,8 @@ import time
 from collections import OrderedDict
 from datetime import UTC, datetime
 
+from wowstats import spending
+from wowstats.analysis import copies, semantic
 from wowstats.stores import SemanticError, iso, opt_num, parse_t
 
 KEEP = 16
@@ -87,8 +89,6 @@ def numbers(char: str, cp) -> dict:
     """The page's numbers for `char` from its copy `cp`
     (wowstats.analysis.copies.of; None: no events). Raises SemanticError
     when the layer fails: there is no other way to count them."""
-    from . import copies
-
     key = ("none", char) if cp is None else (cp.key, cp.probe)
     with _lock:
         if key in _memo:
@@ -115,8 +115,6 @@ def asker(char: str, cp):
     and runner, for the tools and the Overview's rules that read a metric
     (wowstats.mcp.tools deaths and dungeons, wowstats.insights). A failure
     raises SemanticError (logged, and in health())."""
-    from . import semantic
-
     def ask(**q) -> list[dict]:
         try:
             got = (cp or _empty()).run({"limit": semantic.MAX_LIMIT, **q})
@@ -135,8 +133,6 @@ def asker(char: str, cp):
 def _empty():
     """A copy of an empty prep, for a character with no events: every metric
     NULL (unknown), never 0 (copies.empty)."""
-    from . import copies
-
     return copies.empty()
 
 
@@ -276,8 +272,6 @@ def gold_ledger(ask) -> dict | None:
     character_summary's play.gold): by source, all time and over the recent sessions, with the auction house
     mail behind the auction lines (what sold or was bought, its price, the cut, the net). None without the
     helper's ledger."""
-    from wowstats import spending
-
     f = spending.flow(ask)
 
     def window(w: dict | None) -> dict | None:

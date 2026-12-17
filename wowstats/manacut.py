@@ -29,6 +29,8 @@ from __future__ import annotations
 import json
 import threading
 
+from wowstats import classguide, fightmix, levelweights
+
 GCD_S = 1.5  # client: SpellCooldowns.StartRecoveryTime 1500 on the spenders (data/level-weights.json rules.gcd_s)
 # A spec's levelling rotation where the spender alone misses it, highest priority first: the damage over
 # time spell kept up, the spell on a cooldown, the filler. Names as data/class-reference.json lists them.
@@ -57,8 +59,6 @@ def data() -> dict:
 
 
 def _class_ref(cls: str) -> dict:
-    from wowstats import classguide
-
     return (classguide._load("ref", "class-reference.json").get("classes") or {}).get(cls) or {}
 
 
@@ -78,8 +78,6 @@ def trained(cls: str, name: str, level: int) -> int | None:
 
 
 def _base_mana(cls: str, level: int) -> float:
-    from wowstats import levelweights
-
     return (((levelweights.data() or {}).get("shared") or {}).get("base_mana") or {}).get(cls, {}).get(
         str(level), 0.0)
 
@@ -111,8 +109,6 @@ def rotation(spec: str, level: int) -> list[int]:
     cls = spec.split("/")[0]
     if spec in ROTATIONS:
         return [sid for name in ROTATIONS[spec] if (sid := trained(cls, name, level))]
-    from wowstats import levelweights
-
     spender = (((levelweights.data() or {}).get("inputs") or {}).get(spec) or {}).get("spender") or []
     ranks = [r for r in spender if r["avail"] <= level]
     return [max(ranks, key=lambda r: r["avail"])["spell"]] if ranks else []
@@ -120,8 +116,6 @@ def rotation(spec: str, level: int) -> list[int]:
 
 def window_casts(ids: list[int], window_s: float) -> list[int]:
     """The casts started inside the window, casting by priority from its start."""
-    from wowstats import fightmix
-
     cds = fightmix.cooldowns()
     spells = data().get("spells") or {}
     ready: dict[int, float] = {}

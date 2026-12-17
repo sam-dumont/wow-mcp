@@ -46,6 +46,8 @@ import os
 import sys
 import threading
 
+from wowstats import eventstore
+
 # The state folders whose files are an answer's inputs (prebuilt.Prebuilt
 # adds its person's): each with a trailing separator.
 ROOTS: set[str] = set()
@@ -349,8 +351,6 @@ def note_events(location: str, tenant: int, *parts: str) -> None:
     a write after it makes the answer stale (eventstore.touched_after)."""
     if _REC.get() is None or _QUIET.get():
         return
-    from wowstats import eventstore
-
     note(events_token(location, tenant, *parts), str(eventstore.generation(location, tenant)))
 
 
@@ -364,8 +364,6 @@ def value_digest(value) -> str:
 def value_mark(store) -> tuple[str, int, int]:
     """(location, tenant, write generation) of `store`'s events, taken
     before a read whose value an answer notes (note_value)."""
-    from wowstats import eventstore
-
     loc = getattr(store, "vl_url", None)
     loc = loc.rstrip("/") if isinstance(loc, str) else ""
     tenant = int(getattr(store, "account_id", 0) or 0)

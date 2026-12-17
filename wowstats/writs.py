@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import math
 
-from wowstats import crafting, favor, forever, questplaces
+from wowstats import crafting, favor, forever, questplaces, route
 from wowstats.money import price_text
 
 # One account of where the reputation comes from, the order the plan's steps take it in (the eval of 2026-12-09:
@@ -46,8 +46,6 @@ def turn_in(npc: int | None) -> dict | None:
     """{npc_id, name, zone, x, y, continent} of a turn-in NPC; zone None when no source places it."""
     if npc is None:
         return None
-    from wowstats.mcp import route
-
     places = route.reference().places if route.reference().available else {}
     p = (places.get("npc") or {}).get(str(npc))
     out = {"npc_id": npc, "name": forever.npc_name(npc), "zone": None}

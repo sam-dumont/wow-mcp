@@ -88,8 +88,22 @@ from concurrent.futures import TimeoutError as FutureTimeout
 from datetime import UTC, datetime
 from pathlib import Path
 
-from wowstats import answerdeps, answertable, eventstore, priority, timebounds
+from wowstats import (
+    __version__,
+    ahsource,
+    answerdeps,
+    answertable,
+    bus,
+    crafting,
+    eventstore,
+    missing,
+    priority,
+    timebounds,
+)
+from wowstats import bus as busmod
+from wowstats.analysis import budget
 from wowstats.answertable import BUILD, SET, VARIANT
+from wowstats.plan.facts import rested_after
 from wowstats.stores import SourceError, iso, public_error
 
 CHECK_S = 60  # the builder's pass; no source written (wow-mcp 0.6.0, 3c66c106)
@@ -118,7 +132,7 @@ INGEST_WAKE_S = 3.0
 _soon: threading.Timer | None = None
 # Called with the App after each full rebuild (new data, a change, the daily
 # one): the server's own analysis checks the person's played-time timer
-# there (wowstats.analysis.auto, registered by ui.main). A hook must return
+# there (wowstats.mcp.auto, registered by ui.main). A hook must return
 # at once: the run itself goes to its own thread. The memory report
 # (wowstats.memreport, registered by ui.main) runs here, in the build thread
 # after the set is in: a bounded sample of the process' caches.
@@ -164,8 +178,6 @@ def forward_wakes(bus, stop: threading.Event | None = None) -> threading.Thread:
 def watch_wakes(bus, every: float | None = None, stop: threading.Event | None = None) -> threading.Thread:
     """In a builder's process: another process' wake (forward_wakes) sets
     WAKE here, within `every` seconds (bus.WATCH_S)."""
-    from wowstats import bus as busmod
-
     every = busmod.WATCH_S if every is None else every
     halt = stop or threading.Event()
 
@@ -232,6 +244,28 @@ class NotBuilt(Exception):  # noqa: N818 - a state the route reports
 # The run's bus (wowstats.bus) when this process serves and another builds
 # (wowstats.buildproc): every App's set is then read from its file (Mirror).
 READER = None
+
+
+class Unavailable(Exception):
+    """A builder process (wowstats.buildproc) couldn't be reached or didn't answer in time."""
+
+
+# The builder processes this serving process asks, filled by
+# buildproc.start_front: empty in a builder itself and in one process.
+BUILDERS: list = []
+
+
+def owner(account: int, of: int) -> int:
+    """Which of `of` builders makes `account`'s sets: always the same one."""
+    return int(account or 0) % max(1, of)
+
+
+def builder(account: int = 0):
+    """The builder (buildproc.Builder) of `account`, when this process serves and builders run elsewhere
+    (buildproc.start_front); None otherwise."""
+    if not BUILDERS:
+        return None
+    return BUILDERS[owner(account, len(BUILDERS))]
 
 
 def for_app(app) -> Prebuilt:
@@ -314,8 +348,6 @@ def char_of(key: str) -> str:
     """The character a CHOICE answer is for (missing.norm), "" for one of
     the account's own (an MCP read with no character): overview:<name>,
     mcp:<who>:<tool>:<name> (the who part is JSON, the name is last)."""
-    from wowstats import missing
-
     kind = kind_of(key)
     return missing.norm(key.rsplit(":", 1)[1] if kind == "mcp" else key.split(":", 1)[1] if ":" in key else "")
 
@@ -752,7 +784,6 @@ class Prebuilt:
         """What a set read back must have been built with: the release, the
         prepared-data version, this App's view and its stores (the account
         too: a file never answers for another person)."""
-        from wowstats import __version__
         from wowstats.analysis.prep import PREP_VERSION
 
         st = self.app.store
@@ -1055,8 +1086,6 @@ class Prebuilt:
 
     def _set_doc(self) -> dict:
         """What the "set" slot was built from (answertable): load's document, less the answers."""
-        from wowstats import bus
-
         run = bus.current()
         return {"version": self.version(), "mark": list(self.mark or ()), "built_at": self.built_at,
                 "checked_at": self.checked_at, "until": None if self.until == math.inf else self.until,
@@ -1065,8 +1094,6 @@ class Prebuilt:
 
     def _live_doc(self) -> dict:
         """The builder's state now, for a reader in another process (Mirror)."""
-        from wowstats import bus
-
         run = bus.current()
         b = self.build
         return {"run": run.run_id if run is not None else None,
@@ -1997,8 +2024,6 @@ def headroom() -> int | None:
     working set (wowstats.analysis.budget), else, with no limit (a laptop,
     compose without one), the machine's memory less this process' RSS.
     None when neither is known."""
-    from wowstats.analysis import budget
-
     room = budget.headroom()
     if room is not None:
         return room
@@ -2462,8 +2487,6 @@ class Mirror(Prebuilt):
         worked it out (its "variant" slot) while what it read holds; else
         asked of the builder (`call` there: it starts it and answers
         Rebuilding meanwhile, or NotBuilt once for a failure)."""
-        from wowstats import buildproc
-
         self.sync()
         t = self.table()
         if t is not None:
@@ -2475,12 +2498,12 @@ class Mirror(Prebuilt):
             if body is not None and found and self._moved(self._in(json.loads(dj)) if dj else {}, {}) is None:
                 return on_top(key, json.loads(body))
         account = getattr(self.app.store, "account_id", 0) or 0
-        b = buildproc.builder(account)
+        b = builder(account)
         if b is None or call is None:
             raise NotBuilt(key, "no builder to work this view out")
         try:
             return b.call("app", account, call[0], list(call[1]))
-        except buildproc.Unavailable as e:
+        except Unavailable as e:
             raise NotBuilt(key, str(e)) from None
 
     def work_out(self, key: str, call: tuple, wait: float | None = None) -> dict:
@@ -2488,20 +2511,18 @@ class Mirror(Prebuilt):
         work_out there, over the socket): the heavy work never runs in the
         serving process, and this process' requests for one key send one
         call (_flight). The answer comes back and is in the set's file."""
-        from wowstats import buildproc
-
         method, args = call[0], list(call[1])
         if method not in LAZY_CALLS:
             raise NotBuilt(key, "not an answer of the page")
         account = getattr(self.app.store, "account_id", 0) or 0
-        b = buildproc.builder(account)
+        b = builder(account)
         if b is None:
             raise NotBuilt(key, "no builder to work this answer out")
 
         def ask():
             try:
                 return b.call("app", account, "lazy_answer", [key, method, args])
-            except buildproc.Unavailable as e:
+            except Unavailable as e:
                 raise Rebuilding({"rebuilding": True, "why": "working", "since": iso(datetime.now(UTC)),
                                   "expected_s": None, "line": str(e)}, 5) from None
 
@@ -2536,8 +2557,6 @@ def _rested(d: dict, now: float) -> dict:
     b = d.get("rested_basis")
     if not isinstance(b, dict) or "rested_estimate_xp" not in d:
         return d
-    from wowstats.plan.facts import rested_after
-
     r = round(rested_after(b.get("then") or 0, b.get("xp_max"), max(0.0, now - float(b.get("at") or now)),
                            b.get("resting"), b.get("rule")))
     est = r if r else None
@@ -2548,8 +2567,6 @@ def _ages(x, now: float):
     """Every auction house "days ago" in `x` from its scan time (`seen_t`),
     and the words made from it: "seen today", "(yesterday)". A new object
     where something moved, `x` itself where nothing did."""
-    from wowstats import ahsource, crafting
-
     if isinstance(x, list):
         new = [_ages(v, now) for v in x]
         return new if any(a is not b for a, b in zip(new, x, strict=True)) else x
@@ -2591,8 +2608,6 @@ def _ages(x, now: float):
 
 
 def _gear(d: dict, now: float) -> dict:
-    from wowstats import ahsource
-
     d = _ages(d, now)
     if isinstance(d.get("ah"), dict):
         ah = ahsource.summary_now(d["ah"], now)

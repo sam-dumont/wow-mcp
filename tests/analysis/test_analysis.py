@@ -11,10 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import analysis
-from wowstats.analysis import auto, kb, lanes, prep, verify
+from wowstats import analysis, route
+from wowstats.analysis import kb, lanes, prep, verify
 from wowstats.analysis.sql import QueryError, ReadOnly
-from wowstats.mcp import route
+from wowstats.mcp import auto
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "analysis-events.jsonl.gz"
 CHAR = "Testpriest-Fixture"

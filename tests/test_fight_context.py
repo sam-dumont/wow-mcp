@@ -302,8 +302,7 @@ def test_a_change_carries_its_matched_kill_speed_each_side():
 
 
 def _speed_with(events):
-    from wowstats.analysis import copies
-    from wowstats.mcp import playstyle
+    from wowstats.analysis import copies, playstyle
     from wowstats.mcp import tools as T
 
     fights = [fight(t, [creature(500, 1000, level=32)], **STATE) for t in (100, 550, 1200)]
@@ -357,8 +356,7 @@ def test_the_index_is_computed_once_per_copy_of_the_events(monkeypatch):
     are functions of the store: a second answer on an unchanged copy computes
     no index again; fight_builds again only for another talent history."""
     from wowstats import views as V
-    from wowstats.analysis import copies
-    from wowstats.mcp import playstyle
+    from wowstats.analysis import copies, playstyle
     from wowstats.mcp import tools as T
 
     one = {**STATE, "damage": 1400, "active_s": 14.0}

@@ -29,6 +29,9 @@ import multiprocessing
 import os
 import threading
 
+from wowstats import answerdeps, prebuilt
+from wowstats import gear as gearmod
+
 _POOL: cf.ProcessPoolExecutor | None = None
 _LOCK = threading.Lock()
 
@@ -36,8 +39,6 @@ _LOCK = threading.Lock()
 def size() -> int:
     """How many workers: the CPUs less the build thread's (prebuilt.cpus),
     WOW_BUILD_WORKERS when set (0: none)."""
-    from wowstats import prebuilt
-
     raw = os.environ.get("WOW_BUILD_WORKERS", "").strip()
     if raw.isdigit():
         return int(raw)
@@ -98,9 +99,6 @@ def bis_at(sheet: dict, level: int, weights: str | None, roots: list[str]) -> tu
     """Views._bis_at's advice in a worker: ("ok", the answer's part) or
     ("none", None) where it gives none, with what it read under `roots`
     (the person's state folders: wowstats.answerdeps)."""
-    from wowstats import answerdeps
-    from wowstats import gear as gearmod
-
     for r in roots:
         answerdeps.add_root(r)
     with answerdeps.capturing() as deps:

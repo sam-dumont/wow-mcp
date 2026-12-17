@@ -36,8 +36,9 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from wowstats import favor, forever, kbcache, profcaps, travel
+from wowstats import favor, forever, kbcache, profcaps, trainers, travel
 from wowstats.money import price_text
+from wowstats.stores import parse_t
 
 _HERE = Path(__file__).resolve().parent
 BUNDLED = (_HERE / "data" / "craft-reference.json", _HERE.parent / "data" / "craft-reference.json")
@@ -366,8 +367,6 @@ def gear_sources(who: Who | None = None) -> dict[str, list[dict]]:
 def _days_ago(t) -> int | None:
     import time
 
-    from wowstats.stores import parse_t
-
     if not t:
         return None
     d = parse_t(t)
@@ -616,8 +615,6 @@ def specialisation(line: int, spells) -> dict | None:
     RequiredAbility on the recipe item, data/forever-reference.json
     `spec_plans`): a craft of Enchanted Battlehammer means Master Hammersmith.
     {spell, name, from: [recipes], src}; None when none of them tells."""
-    from wowstats import forever
-
     sp = forever.data().get("spec_plans") or {}
     plans, names = sp.get("plans") or {}, sp.get("names") or {}
     if not plans:
@@ -649,7 +646,7 @@ def describe_professions(gear: dict, books: list, skills: dict, side: str | None
     on the guide, the next rank and where to train it, said first when the only trainer is hard to reach
     (trainers.train_next, the professions tool's own: Annora inside Uldaman, a hostile town, another
     continent)."""
-    from wowstats import insights, trainers
+    from wowstats import insights
 
     who = who_from({**gear, "recipes": books}, None, None)
     tiers = insights.next_tiers()
@@ -681,8 +678,6 @@ def describe_professions(gear: dict, books: list, skills: dict, side: str | None
 
 
 def trainer_rank_row(line: int, max_rank: int) -> dict | None:
-    from wowstats import trainers
-
     for n in range(1, 5):
         r = trainers.rank(line, n)
         if r and r.get("max") == max_rank:

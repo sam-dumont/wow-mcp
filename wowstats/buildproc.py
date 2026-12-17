@@ -53,6 +53,12 @@ from datetime import UTC, datetime
 from multiprocessing.connection import Client, Listener
 from pathlib import Path
 
+from wowstats import bus, calltrace, prebuilt, priority
+from wowstats.analysis import drive
+from wowstats.mcp import tools
+from wowstats.mcp.tools import AnswerBuildingError
+from wowstats.prebuilt import BUILDERS, Unavailable, builder, owner
+
 ENV_FD = "WOW_PARENT_FD"
 ENV_KEY = "WOW_BUILD_KEY_FILE"
 ENV_SHARD = "WOW_BUILD_SHARD"  # "i/n": this builder is number i of n
@@ -134,8 +140,6 @@ class Builder:
         threading.Thread(target=self._watch, name=f"builder-watch-{self.shard}", daemon=True).start()
 
     def _spawn(self) -> subprocess.Popen:
-        from wowstats import bus
-
         env = {**self.env, bus.ENV: str(self.folder), ENV_FD: str(self._read_end), ENV_KEY: str(self.folder / KEY),
                ENV_SHARD: f"{self.shard}/{self.of}"}
         return subprocess.Popen([sys.executable, "-m", "wowstats", "build"], env=env, pass_fds=(self._read_end,),
@@ -182,13 +186,6 @@ class Builder:
         raise value
 
 
-class Unavailable(Exception):
-    """The builder couldn't be reached or didn't answer in time."""
-
-
-_BUILDERS: list[Builder] = []
-
-
 def workers(env: dict) -> int:
     """How many builder processes `ui` starts (WOW_BUILDERS; the module's
     docstring says why the CPUs less one); 0: it builds in its own."""
@@ -198,36 +195,20 @@ def workers(env: dict) -> int:
             return max(0, int(raw))
         except ValueError:
             raise ValueError(f"WOW_BUILDERS must be a whole number, not {raw!r}") from None
-    from wowstats import prebuilt
-
     return max(1, prebuilt.cpus() - 1)
-
-
-def owner(account: int, of: int) -> int:
-    """Which of `of` builders makes `account`'s sets: always the same one."""
-    return int(account or 0) % max(1, of)
-
-
-def builder(account: int = 0) -> Builder | None:
-    """The builder of `account`, when this process serves and builders run elsewhere (start_front)."""
-    if not _BUILDERS:
-        return None
-    return _BUILDERS[owner(account, len(_BUILDERS))]
 
 
 def health() -> dict:
     """/healthz's part: the builders running now, of how many, and their starts (restarts past the first)."""
-    if not _BUILDERS:
+    if not BUILDERS:
         return {}
-    return {"builders": len(_BUILDERS), "builders_running": sum(b.running() for b in _BUILDERS),
-            "builder_starts": sum(b.starts for b in _BUILDERS)}
+    return {"builders": len(BUILDERS), "builders_running": sum(b.running() for b in BUILDERS),
+            "builder_starts": sum(b.starts for b in BUILDERS)}
 
 
 def attach_front(env: dict):
     """`ui`'s side, before its Apps are made: the run's folder and bus, and
     every set read from its file (prebuilt.Mirror) from here on."""
-    from wowstats import bus, prebuilt
-
     folder = run_dir(env)
     b = bus.attach(folder)
     prebuilt.READER = b
@@ -237,8 +218,6 @@ def attach_front(env: dict):
 
 def start_front(env: dict, n: int) -> list[Builder]:
     """`ui`'s builders: `n` processes, started and watched (attach_front first)."""
-    from wowstats import bus
-
     b = bus.current()
     if b is None:
         raise RuntimeError("attach_front comes first")
@@ -247,11 +226,11 @@ def start_front(env: dict, n: int) -> list[Builder]:
     fd = os.open(folder / KEY, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "wb") as f:
         f.write(key)
-    _BUILDERS[:] = [Builder(env, folder, key, i, n) for i in range(n)]
-    for one in _BUILDERS:
+    BUILDERS[:] = [Builder(env, folder, key, i, n) for i in range(n)]
+    for one in BUILDERS:
         one.start()
     log(f"{n} builder process{'es' if n != 1 else ''} started")
-    return _BUILDERS
+    return BUILDERS
 
 
 def remote(sub: str | None, account: int = 0):
@@ -259,16 +238,10 @@ def remote(sub: str | None, account: int = 0):
     others build: a tool call the set doesn't answer, worked out in the
     builder of `account` for the person signed in as `sub` (None: the
     install's one person). None in a builder itself and in one process."""
-    from wowstats import prebuilt
-
     if prebuilt.READER is None:
         return None
 
     def call(name: str, args: dict):
-        from wowstats import calltrace
-        from wowstats.analysis import drive
-        from wowstats.mcp.tools import AnswerBuildingError
-
         b = builder(account)
         if b is None:
             raise AnswerBuildingError("the builder isn't started yet", retry=5)
@@ -377,10 +350,6 @@ class Work:
     def tool(self, sub: str | None, name: str, args: dict, caller: str | None):
         """An MCP call the serving process' set didn't answer: (its answer,
         where its time went: calltrace)."""
-        from wowstats import calltrace, priority
-        from wowstats.analysis import drive
-        from wowstats.mcp import tools
-
         if self.tenancy is None or sub is None:
             ctx = self.app.mcp.ctx
         else:
@@ -397,8 +366,6 @@ class Work:
         return out, got
 
     def call_app(self, account: int, method: str, args: list):
-        from wowstats import priority
-
         if method not in APP_CALLS:
             raise PermissionError(f"not a builder call: {method}")
         with priority.interactive():
@@ -408,7 +375,7 @@ class Work:
 def main() -> int:
     """`wow-stats build`: one builder, started by `ui` (start_front) with the
     run's folder, its number and the key of its socket in the environment."""
-    from wowstats import bus, prebuilt, ui
+    from wowstats import ui
 
     env = dict(os.environ)
     fd = (env.get(ENV_FD) or "").strip()

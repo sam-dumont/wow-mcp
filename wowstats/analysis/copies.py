@@ -48,7 +48,8 @@ import uuid
 import warnings
 from collections import OrderedDict
 
-from wowstats import priority
+from wowstats import __version__, calltrace, eventcache, forever, priority, route
+from wowstats.analysis import budget, duck, prep, semantic
 from wowstats.stores import SemanticError
 
 # The tables gear advice is scored into (prep.build's `advice`): the rest of
@@ -72,8 +73,6 @@ class Copy:
     """One character's DuckDB copy and its semantic layer."""
 
     def __init__(self, key: tuple, probe: tuple, con, as_of: str | None):
-        from . import budget, duck, semantic
-
         self.key, self.probe, self.con, self.as_of = key, probe, con, as_of
         # The event cache's snapshot its rows were read from, or it was last
         # found unchanged at: (number, prep version). None: rows from elsewhere.
@@ -132,16 +131,12 @@ class Copy:
 
     def run(self, q: dict, max_rows: int | None = None) -> dict:
         """semantic.run on this copy, one question at a time."""
-        from . import semantic
-
         with self.lock:
             self._check()
             self.used = time.monotonic()
             return semantic.run(self.layer, self.ro, q, *(() if max_rows is None else (max_rows,)))
 
     def rows(self, q: dict) -> list[dict]:
-        from . import semantic
-
         with self.lock:
             self._check()
             return semantic.rows(self.layer, self.ro, q)
@@ -157,8 +152,6 @@ class Copy:
     def _swapped(self, staged: dict):
         """Install the staged rows together, with the original tables held by
         DuckDB until the caller leaves. The caller holds the copy lock."""
-        from . import duck
-
         suffix = uuid.uuid4().hex
         # Readers use their own cursors, so they need a committed swap. A
         # private cursor rolls its entire transaction back on close if an
@@ -200,8 +193,6 @@ class Copy:
         prep.build scores them), "advice" takes the advice's (the MCP's gear
         answer: the live sheet, Battle.net's items). The copy's lock is held
         throughout: no other reader sees the advice."""
-        from . import prep
-
         ups = (advice or {}).get("upgrades_all") or [] if upgrades is None else upgrades
         with self.lock:
             self._check()
@@ -230,8 +221,6 @@ class Copy:
         Raises Unlike when a column would take another type than the copy's
         (the views are compiled for the copy's types). The copy's lock is
         held throughout."""
-        from . import duck, prep
-
         with self.lock:
             self._check()
             head = dict(self.con.execute("SELECT key, value FROM meta").fetchall())
@@ -314,8 +303,6 @@ class _Frozen:
     builds in about a second."""
 
     def __init__(self):
-        from . import duck
-
         self.scratch = duck.scratch("wow-frozen-")
         self.folder = self.scratch.name
         self.walk = None
@@ -371,8 +358,6 @@ def cap(env: dict | None = None) -> int:
 
 def key_of(store, char: str) -> tuple:
     """The copy's key: the stores and the person (wowstats.tenancy), the character."""
-    from . import prep
-
     return (getattr(store, "vl_url", None), getattr(store, "vl_archive_url", None), getattr(store, "stream", None)
             or getattr(store, "logs_filter", None), getattr(store, "account_id", 0) or 0, prep.norm(char))
 
@@ -386,8 +371,6 @@ def probe_of(rows: list[dict]) -> tuple:
     item_values, and is built again once it is there)."""
     import hashlib
 
-    from . import prep
-
     h = hashlib.blake2b(digest_size=16)
     for r in rows:
         h.update(f"{r.get('source_id')}|{r.get('rev')}|{r.get('_time')}|{r.get('char')}\n".encode())
@@ -398,8 +381,6 @@ def probe_of(rows: list[dict]) -> tuple:
 @functools.cache
 def map_sizes() -> dict:
     """The KB's map frames (kb.packaged's ui_map), as the analysis builds with."""
-    from wowstats import forever
-
     return forever.game_lookups().map_sizes
 
 
@@ -413,10 +394,6 @@ def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
     Without that, every call read the character's whole history again and
     hashed it to learn that nothing had changed: 104 times in one walk of
     the tools, 0.07 s each on 58,000 events (2026-11-29)."""
-    from wowstats import eventcache
-
-    from . import prep
-
     key = key_of(store, char)
     snap = None
     if rows is None:
@@ -448,8 +425,6 @@ def of(store, char: str, rows: list[dict] | None = None) -> Copy | None:
             cp.snap = snap or cp.snap
             return _hand_out(key, cp)
         klock = _KEY_LOCKS.setdefault(key, threading.Lock())
-    from wowstats import calltrace
-
     with calltrace.held(klock, "copy_key_lock"):  # one build per character: the page's parallel requests wait for it
         from . import budget
 
@@ -505,11 +480,6 @@ def build(rows: list[dict], char: str, key: tuple | None = None, probe: tuple | 
           as_of: str | None = None, *, snapshot=None) -> Copy:
     """A copy of these events, as `of` builds one (one build at a time in the
     process), outside the manager when called directly (tests)."""
-    from wowstats import calltrace
-    from wowstats.mcp import route
-
-    from . import budget, duck, prep
-
     with calltrace.held(_BUILD, "copy_build_lock"), contextlib.ExitStack() as cleanup:
         # A file-backed database can evict its checkpointed blocks under a
         # tight copy budget. Scratch lives as long as the last held reader.
@@ -576,7 +546,7 @@ def _mirror(db, path: str | None, fz: _Frozen | None, walk, work) -> tuple:
     path it wrote (None for none): from the character's last build's mirror
     when there is one (duck.mirror_since), and that build's files replaced
     by this one's for the next (`fz`)."""
-    from . import TABLES, duck
+    from . import TABLES
 
     con = held = None
     where = work("built.duckdb")
@@ -638,8 +608,6 @@ def kept_path(key: tuple | None, probe: tuple) -> str | None:
     character took 34 s to its first answer after each restart (#752).
     None without a state folder, or for a copy outside the manager."""
     import hashlib
-
-    from wowstats import __version__
 
     folder = (os.environ.get("ANALYSIS_STATE_DIR") or os.environ.get("WOW_STATE_DIR") or "").strip()
     if not folder or key is None or key[0] == "built":
@@ -750,9 +718,7 @@ _EMPTY: list[Copy] = []
 def empty() -> Copy:
     """A copy of an empty prep, built once and never evicted: what the page
     reads for a character with no events (every metric NULL, never 0)."""
-    from wowstats.mcp import route
-
-    from . import TABLES, duck, prep
+    from . import TABLES
 
     with _LOCK:
         if not _EMPTY:
@@ -768,7 +734,7 @@ def empty() -> Copy:
 def temporary(db):
     """A copy of a prep build of the caller's own (no events of a character:
     the gear answer of a character the stores never saw), closed after."""
-    from . import TABLES, duck
+    from . import TABLES
 
     con = duck.mirror(db, TABLES)
     cp = Copy(("temporary",), (), con, None)

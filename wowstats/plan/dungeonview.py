@@ -44,7 +44,9 @@ import math
 import re
 import urllib.parse
 
-from wowstats import classguide, dungeonquests, forever, gear, ownobs
+from wowstats import classguide, dungeonquests, forever, gear, ownobs, route
+from wowstats.analysis import kb
+from wowstats.classguide import CAPITALS
 from wowstats.gear import BADGE, badge_of, gain_words
 from wowstats.links import WOWHEAD_BASE, dungeon_guides, dungeon_url, wowhead_url
 
@@ -115,8 +117,6 @@ def kb_rows() -> dict[str, dict]:
     in kb_areas' shape, listed by the client or not: a dungeon the client
     lists (The Drowned City since build 1.60.1.70888) still takes the KB's
     way in when Polestar has none (Blackmaw Hold), and what to bring."""
-    from wowstats.analysis import kb
-
     rule = kb.static_rule("dungeon.forever_new")
     if not rule:
         return {}
@@ -141,8 +141,6 @@ def kb_entrance(area: dict, side: str | None) -> dict | None:
 
 def _places() -> dict:
     """route-reference.json `places` (tools/route_reference/export.mjs)."""
-    from wowstats.mcp import route
-
     ref = route.reference()
     return ref.places if ref.available else {}
 
@@ -267,8 +265,6 @@ def enemy_city(places: dict, area: dict, side: str | None) -> str | None:
     entrance's zone (route-reference `places.entrances`) against the
     capitals' sides (wowstats.classguide.CAPITALS). None when the way in is
     elsewhere, or his side or the entrance isn't known."""
-    from wowstats.classguide import CAPITALS
-
     letter = {"Alliance": "A", "Horde": "H"}.get(side or "")
     e = (places.get("entrances") or {}).get(str(area.get("map"))) if area.get("map") else None
     if not letter or not e:
@@ -662,8 +658,6 @@ def trip_at(name: str, who: dict, level: int, done, log, seen: dict | None, skip
     where he stands (map_id, x, y; None: the entrance), `skip` quests the
     trip leaves out (a wing's "all" quest it doesn't finish). None without
     route data for the dungeon or the wing."""
-    from wowstats.mcp import route
-
     ref = route.reference()
     trips = ref.trips if ref.available else {}
     area = next((a for a in areas().values() if key(a["name"]) == key(name.split(":")[0])), None)
@@ -684,8 +678,6 @@ def route_trip(inp: dict, name: str, quests: list[dict], skip=()) -> dict | None
     for a quest it lists, forever-db's at his level's share for a
     prerequisite it doesn't). None without route data for the dungeon (a
     Forever dungeon Polestar has no entrance for)."""
-    from wowstats.mcp import route
-
     level = inp["level"]
     t = trip_at(name, inp.get("who") or {}, level, inp.get("quests_done") or [],
                 {o["quest_id"] for o in inp.get("open_quests") or []}, inp.get("last_position"), skip)

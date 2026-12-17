@@ -13,9 +13,9 @@ import pytest
 
 from tests import degraded as D
 from tests.mcp import fakes
-from wowstats import news, state
+from wowstats import news, route, state
 from wowstats.analysis import kb, prep, semantic
-from wowstats.mcp import route, tools
+from wowstats.mcp import tools
 from wowstats.mcp.store import Store
 from wowstats.plan import facts
 

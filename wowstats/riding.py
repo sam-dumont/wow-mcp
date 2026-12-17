@@ -26,6 +26,8 @@ from __future__ import annotations
 
 import json
 
+from wowstats.analysis import kb
+
 from .stores import num, opt_num, parse_t
 
 SKILL = 762
@@ -97,8 +99,6 @@ def merge(skills: dict[int, dict] | None, book: list[dict] | None, learned: list
 
 def class_route(skill: int, who: dict, done=(), log=()) -> dict | None:
     """A mount quest this character can use, including the post-hotfix catch-up."""
-    from wowstats.analysis import kb
-
     cls, side = (who.get("class") or "").upper(), who.get("faction")
     if cls not in ("PALADIN", "WARLOCK") or side not in ("Alliance", "Horde"):
         return None

@@ -15,6 +15,7 @@ not in our data, and the answer says that too.
 from __future__ import annotations
 
 from wowstats import crafting, forever
+from wowstats.analysis import kb
 
 HERBALISM, MINING, FISHING, SKINNING = 182, 186, 356, 393
 NAMES = {HERBALISM: "Herbalism", MINING: "Mining", FISHING: "Fishing", SKINNING: "Skinning"}
@@ -98,8 +99,6 @@ def _cite(rule: dict, name: str) -> dict:
 
 def answer(line: int, rank: int | None, cap: int | None, who=None) -> dict:
     """The gathering part of a professions answer for one line."""
-    from wowstats.analysis import kb
-
     out: dict = {"profession": NAMES[line], "skill": rank, "cap": cap, "gathering": True}
     if rank is None:
         out["why"] = "the character doesn't have it on its sheet (or the sheet is older than the training)"

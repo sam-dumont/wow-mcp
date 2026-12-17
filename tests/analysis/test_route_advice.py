@@ -2,8 +2,8 @@ import pytest
 
 from wowstats import analysis
 from wowstats.analysis import prep, routeadvice, semantic
-from wowstats.mcp.route import Reference
 from wowstats.plan import facts
+from wowstats.route import Reference
 
 
 @pytest.mark.parametrize("old_zone,old_subzone,new_zone,step,title,old_direction", [

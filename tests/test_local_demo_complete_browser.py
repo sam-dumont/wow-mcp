@@ -26,7 +26,14 @@ sync_api = pytest.importorskip("playwright.sync_api")
 from tests import degraded as D  # noqa: E402
 from tests.conftest import HEALTHZ_TIMEOUT, answers_at  # noqa: E402
 from tests.test_browser import settled  # noqa: E402
-from tests.test_demo_complete_browser import ENGINES, FALLBACK, WIDTHS, dashboard_sections, gaps, icon_gaps  # noqa: E402
+from tests.test_demo_complete_browser import (  # noqa: E402
+    ENGINES,
+    FALLBACK,
+    WIDTHS,
+    dashboard_sections,
+    gaps,
+    icon_gaps,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 PASSWORD = "demo-password-only"

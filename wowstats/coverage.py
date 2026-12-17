@@ -53,8 +53,8 @@ from __future__ import annotations
 import time
 from datetime import UTC, datetime
 
-from wowstats import missing
-from wowstats.stores import opt_num, parse_t
+from wowstats import gear, missing, stores
+from wowstats.stores import SourceError, opt_num, parse_t
 
 # Source -> the kind in steps.json's list (wowstats.missing): its signals
 # date the source, its fix is the one action that brings it.
@@ -346,8 +346,6 @@ def bnet_of(store, char: str) -> dict | str | None:
     """build()'s `bnet` from a Store: None without vm-wow; when it doesn't
     answer, {error, as_of} of the last read this process saw, else
     "unknown". Never {} (never read) for an error (#92)."""
-    from wowstats.stores import SourceError
-
     if not getattr(store, "profile_vm_url", None):
         return None
     try:
@@ -537,8 +535,6 @@ def _combatlog(fights: list[tuple], kills: list[float], lines: tuple[int, str | 
 def parts_of(rows: list[dict]) -> dict[str, dict[str, str]]:
     """{source: {part: iso}}: each snapshot part's own observation time
     (stores.part_rows) among wow-gear, wow-bags and wow-character rows."""
-    from wowstats import gear, stores
-
     def times(feed: str, parts: tuple[str, ...]) -> dict[str, str]:
         mine = [r for r in rows if r.get("feed") == feed and r.get("kind") != "played"]
         return {p: _iso(parse_t(r.get("_time")).timestamp()) for p, r in stores.part_rows(mine, parts).items()}
@@ -551,8 +547,6 @@ def read_parts(read, cf: str) -> dict[str, dict[str, str]]:
     """parts_of() from a store: `read(query)` answers LogsQL after the
     stream filter, `cf` the character filter (the rows in force only,
     stores.in_force)."""
-    from wowstats import gear, stores
-
     rows = [{**r, "feed": "wow-gear"} for r in gear.sheet_rows(read, cf, "_time, at_basis, source_id, items")]
     rows += [{**r, "feed": "wow-character"} for r in stores.sheet_rows(read, cf)]
     return parts_of(rows + gear.held_rows(read, cf))

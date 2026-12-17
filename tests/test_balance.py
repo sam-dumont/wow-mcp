@@ -668,8 +668,8 @@ def test_the_validator_refuses_what_a_fact_row_cannot_be():
 def test_the_brief_reads_the_spec_and_talents_the_data_has():
     """Through the semantic layer's state (no SQL of its own): the demo priest's WoWSims build."""
     from tests import degraded as D
+    from wowstats import route
     from wowstats.analysis import lanes, prep, semantic
-    from wowstats.mcp import route
 
     db = prep.build(D.rows_for("full", short=True), D.CHAR, route.reference())
     layer, ro = semantic.local(db)

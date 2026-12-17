@@ -13,8 +13,7 @@ from tests.test_fight_context import STATE, cols, matched_fight
 from tests.test_fight_detail import ALLY, CHAR, ME, WOLF, WOLF2, at, creature, died, fight, rec
 from tests.test_fight_reader_context import PRIEST, blk, cast, g, hit, one
 from wowstats import fightmix
-from wowstats.analysis import prep
-from wowstats.mcp import playstyle
+from wowstats.analysis import playstyle, prep
 
 
 @pytest.fixture

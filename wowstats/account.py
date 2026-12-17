@@ -33,9 +33,11 @@ from datetime import UTC, datetime
 from html import escape
 from pathlib import Path
 
-from wowstats import __version__, bar, missing, source_tag_url
+from wowstats import __version__, bar, missing, source_tag_url, tenancy
 from wowstats import tenancy as T
 from wowstats.admin import vtuple
+from wowstats.mcp import auto
+from wowstats.missing import steps
 from wowstats.stores import num
 
 _HERE = Path(__file__).resolve().parent
@@ -65,14 +67,6 @@ ICONS = {
 def icon(name: str) -> str:
     return (f'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" '
             f'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{ICONS.get(name, "")}</svg>')
-
-
-def steps() -> dict:
-    """The manual: the packaged copy, else the repo's (a checkout)."""
-    for p in (_HERE / "data" / "start-steps.json", _HERE.parent / "docs" / "videos" / "steps.json"):
-        if p.is_file():
-            return json.loads(p.read_text(encoding="utf-8"))
-    raise FileNotFoundError("start-steps.json")
 
 
 def shipper_file(name: str) -> bytes:
@@ -598,8 +592,6 @@ def privacy_page(logged_in: bool, env: dict) -> bytes:
     days = _days(env.get("PRIVACY_BACKUP_DAYS"))
     backups = (f"Backups of your events expire {days} days after that deletion." if days is not None else
                "If the owner keeps backups, your events stay in them until those expire: ask the owner how long.")
-    from wowstats import tenancy
-
     try:  # the same setting the deletion reads (wowstats.tenancy.reconcile)
         purge_days = tenancy.purge_seconds(env.get("FRIENDS_PURGE_DAYS")) / 86400
     except SystemExit:
@@ -616,9 +608,7 @@ def privacy_page(logged_in: bool, env: dict) -> bytes:
             "Ask the owner how long they keep these lines.")
     logs_gone = (f"Log lines about you expire {log_days} days after each visit." if log_days is not None else
                  "Log lines about you stay until the logs expire: ask the owner how long.")
-    from wowstats.analysis import auto
-
-    # The server's own analysis (wowstats.analysis.auto): only when the host configured an AI provider
+    # The server's own analysis (wowstats.mcp.auto): only when the host configured an AI provider
     # and left ANALYSIS_AUTO on. The timer is the only way a server run starts (no MCP call does), so
     # configured but off sends nothing: review 2 of 0.7.0 found the page said it ran anyway.
     cfg = auto.Config.from_env(env)

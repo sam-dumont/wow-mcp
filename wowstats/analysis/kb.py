@@ -53,9 +53,12 @@ import threading
 import time
 from pathlib import Path
 
-from wowstats import talent_hotfixes, upstream
+from wowstats import crafting, forever, kbcache, kbrows, talent_hotfixes, upstream
+from wowstats.analysis import embed
 from wowstats.kb import api
 from wowstats.money import price_text
+from wowstats.upstream import Upstream, build_of, builds_url, table_url
+from wowstats.upstream import write_file as _write
 
 from . import kbfacts, kbschema
 
@@ -137,9 +140,7 @@ class GameTables:
             self._fetched(self._cached())
 
     def _fetched(self, cached: dict | None) -> tuple[list[dict], str | None]:
-        from wowstats.upstream import Upstream, build_of, builds_url, fetch, table_url
-        from wowstats.upstream import write_file as _write
-
+        from wowstats.upstream import fetch
         try:
             build = build_of(fetch(builds_url(self.wago, self.product)))
             if cached and cached["build"] == build:
@@ -505,8 +506,6 @@ class KB:
         text has no stored vector is ranked by bm25 alone. Returns how many documents have one."""
         if enc is None or not stored:
             return 0
-        from . import embed
-
         keys, mat = stored
         at = {k: i for i, k in enumerate(keys)}
         ids, rows = [], []
@@ -604,8 +603,6 @@ def packaged() -> tuple[list[dict], dict]:
 
 def with_craft_docs(items: list[dict]) -> list[dict]:
     """Index the craft reference alongside the short item entries, even with live DB2 downloads off."""
-    from wowstats import crafting
-
     ref = crafting.reference()
     build = ref.get("source", {}).get("client_tables", {}).get("build")
     if not build:
@@ -677,8 +674,6 @@ def load_rules(paths: list, allow: dict | None = None) -> tuple[dict, list[str]]
     the schema (wowstats.analysis.kbschema: a source field missing, an
     unknown scope or confidence, a domain off data/kb/sources.json) is left
     out, and said so."""
-    from . import kbschema
-
     allow = kbschema.load_allow() if allow is None else allow
     out, bad = {}, []
     for p in paths:
@@ -702,8 +697,6 @@ def research_records(allow: dict | None = None) -> tuple[list[dict], list[str]]:
     (data/kb/research/*.json, tools/kb/import_lane.py) as KB documents, each
     with its sources and last_verified; a record that fails the schema is
     left out, and said so."""
-    from . import kbschema
-
     files = [(Path(n), d) for n, d in lanes()]
     if not files:
         return [], []
@@ -785,10 +778,6 @@ def row_docs(lane: str, f: dict, allow: dict, today, bad: list, fname: str) -> l
     """A research lane's fact rows and notes (wowstats.kbrows) as KB documents: a fact's subject, attribute,
     value, who it is for, since when and the source's own words; a note's subject and text. A row of a group
     past its `expires`, or one a newer row names in `supersedes`, is left out until the weekly job removes it."""
-    from wowstats import kbrows
-
-    from . import kbschema
-
     groups = f.get("groups") if isinstance(f.get("groups"), dict) else {}
     rows = [r for r in f.get("facts") or [] if isinstance(r, dict)]
     gone = {r["supersedes"] for r in rows if r.get("supersedes")}
@@ -829,8 +818,6 @@ def row_docs(lane: str, f: dict, allow: dict, today, bad: list, fname: str) -> l
 def research_groups() -> dict[str, dict]:
     """{group id: the group as the guides read it (wowstats.kbrows.statements), with its lane}: kb_get's answer
     for a statement id the guides and gear fit cite."""
-    from wowstats import kbrows
-
     return {g["id"]: {**g, "lane": lane} for lane, doc in kbrows.lanes().items() for g in kbrows.statements(doc)}
 
 
@@ -1070,8 +1057,6 @@ def reset_shared() -> None:
         _RULES.pop("lanes", None)
     with _ALLOW_LOCK:
         _RULES.pop("allow", None)
-    from wowstats import kbcache  # noqa: PLC0415
-
     kbcache.clear()
 
 
@@ -1107,8 +1092,6 @@ def shared(env: dict | None = None) -> KB:
 
 def build(env: dict | None = None, game: GameTables | None = None) -> KB:
     env = dict(os.environ if env is None else env)
-    from wowstats import forever
-
     docs, meta = packaged()
     forever.game_lookups(docs, meta)
     rules, bad = load_rules(rules_paths())

@@ -18,9 +18,8 @@ import warnings
 import pytest
 
 from tests import degraded as D
-from wowstats import analysis
+from wowstats import analysis, route
 from wowstats.analysis import prep, semantic
-from wowstats.mcp import route
 
 warnings.filterwarnings("ignore", module="boring_semantic_layer")
 

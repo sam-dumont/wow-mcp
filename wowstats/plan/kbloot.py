@@ -28,7 +28,9 @@ import functools
 import logging
 import re
 
-from wowstats import gearfit, itemfacts, kbcache
+from wowstats import forever, gear, gearfit, itemcard, itemfacts, kbcache, kbrows
+from wowstats.kb import api
+from wowstats.links import wowhead_url
 
 log = logging.getLogger(__name__)
 # Found through kb.data_file: the checkout's data/ or the installed package's
@@ -68,9 +70,6 @@ NOT_A_BOSS = re.compile(r"/|\b(?:neck|ring|trinket|cloak|shield|off-hand|wand|st
 
 @functools.cache
 def _statements() -> tuple[dict, ...]:
-    from wowstats import kbrows
-    from wowstats.kb import api
-
     doc = api.document(LANE)
     if not isinstance(doc, dict):
         log.warning("kbloot: the KB has no %s, dungeon drops will be empty", LANE)
@@ -165,8 +164,6 @@ def drops(dungeon: str) -> tuple[dict, ...]:
 @functools.cache
 def _ids() -> dict[str, int]:
     """Item name -> ID from the item names we have on disk."""
-    from wowstats import forever, gear
-
     out: dict[str, int] = {}
     for k, v in ((forever.data() or {}).get("items") or {}).items():
         out.setdefault(str(v).lower(), int(k))
@@ -193,8 +190,6 @@ def item_id(name: str) -> int | None:
 def info_of(iid: int | None) -> dict | None:
     """The item's facts: the bundled gear data when it has them (the game's
     own tables: it wins), else the player's own (wowstats.itemfacts)."""
-    from wowstats import gear
-
     if not iid:
         return None
     ref = gear.reference()
@@ -216,8 +211,6 @@ def stat_fit(info: dict, cls: str | None, spec: str | None, level: int) -> bool 
     (wowstats.gearfit.fit) for his spec at his level. False for what his
     class can't use or a lower armour type than his best; None when his
     role is unknown and the armour says nothing."""
-    from wowstats import gear
-
     ref = gear.reference()
     if not cls or not ref.available:
         return None
@@ -237,8 +230,6 @@ def fit(it: dict, cls: str | None, spec: str | None, level: int) -> bool | None:
     """Made for him, by the words the KB puts next to it: his best armour
     type at his level, his spec's role (gearfit.ROLES). None when the text
     says neither."""
-    from wowstats import gear
-
     if not cls:
         return None
     verdicts = []
@@ -257,9 +248,6 @@ def fit(it: dict, cls: str | None, spec: str | None, level: int) -> bool | None:
 def for_block(dungeon: str, cls: str | None, spec: str | None, level: int) -> list[dict]:
     """The dungeon's KB drops for the panel: made for him first, then the
     ones the text doesn't say, then the rest."""
-    from wowstats import itemcard
-    from wowstats.links import wowhead_url
-
     out = []
     for it in drops(dungeon):
         iid = item_id(it["name"])

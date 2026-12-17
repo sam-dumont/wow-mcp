@@ -35,6 +35,9 @@ import threading
 import zlib
 from pathlib import Path
 
+from wowstats import classguide, itemcard
+from wowstats.upstream import ICON_NAME, write_file
+
 SIZES = {"large": 56, "medium": 36}
 MAX_SIDE = 512  # an icon is 64 px; a few are 128 or 256
 
@@ -221,8 +224,6 @@ class Icons:
     def get(self, name: str, size: str) -> bytes | None:
         """The icon's PNG, or None while the shipper hasn't sent it (or the
         client has no such icon)."""
-        from wowstats.upstream import ICON_NAME, write_file
-
         if size not in SIZES or not isinstance(name, str) or not ICON_NAME.fullmatch(name):
             return None
         with self.lock:
@@ -284,8 +285,6 @@ def image_type(body: bytes) -> str:
 def wanted_names() -> set[str]:
     """Every icon a page can draw: each catalog item's, each talent's (the
     class reference, read from the client's tables), and the question mark."""
-    from wowstats import classguide, itemcard
-
     cat = itemcard.shared()
     cat.many(())  # loads the catalog
     names = {c.get("i") for c in cat.cards.values() if isinstance(c, dict)}
@@ -300,8 +299,6 @@ _files_lock = threading.Lock()
 
 
 def _catalog_key():
-    from wowstats import itemcard
-
     cat = itemcard.shared()
     cat.many(())
     return cat, (cat.build, len(cat.cards), len(cat.icon_files))

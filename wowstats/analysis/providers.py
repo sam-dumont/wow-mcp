@@ -1,6 +1,6 @@
 """The model behind the server's own analysis, one thin adapter per provider.
 
-The analysis loop (wowstats.analysis.auto) is provider-neutral: tool
+The analysis loop (wowstats.mcp.auto) is provider-neutral: tool
 definitions as plain JSON Schema, the read-only analysis tools, the same
 prompts. An adapter does two things only: send the conversation and the
 tools and hand back the reply as a Turn (text, tool calls, usage, why it

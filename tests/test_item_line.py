@@ -228,7 +228,7 @@ def test_nibbet_gear_options_keep_both_bad_mojo_mask_bosses(ctx):
     # 2026-12-15 intellect is what its pool saves (0.155 a point at 41-50, was 0.92), so the mask's 21
     # intellect no longer beats the worn head: the sources are read with the head slot empty, where the mask
     # is an upgrade whatever the weights.
-    from wowstats.views import gear_args
+    from wowstats.gear import gear_args
 
     gi = app.views.gear_inputs(D.CHAR)
     sheet = {**gi["sheet"], "items": [x for x in gi["sheet"]["items"] if x.get("slot") != 1]}

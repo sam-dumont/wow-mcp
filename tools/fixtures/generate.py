@@ -235,7 +235,7 @@ class Game:
     area (the frozen GAME), the route's guides and their step kinds."""
 
     def __init__(self):
-        from wowstats.mcp import route
+        from wowstats import route
         from wowstats.plan import facts
 
         self.ref = route.reference()
@@ -1101,9 +1101,8 @@ def synthetic_card(iid: int) -> dict:
 def plan_inputs(rows: list[dict], char: str, now: float) -> dict:
     """wowstats.plan.facts.gather's work on these events, without a store:
     the same calls, the item cards from synthetic_card."""
-    from wowstats import gear
+    from wowstats import gear, route
     from wowstats.analysis import kb, prep
-    from wowstats.mcp import route
     from wowstats.plan import facts
 
     knowledge = kb.build({"KB_GAME_TABLES": "off"})

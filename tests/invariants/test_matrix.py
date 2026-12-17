@@ -9,7 +9,7 @@ failing first where the consumer broke it.
 - completeness: the nightly recheck answers for every character it can,
   and says which it couldn't, when one character's store read fails;
 - the same config as the UI: the analysis scores gear for the WEIGHTS the
-  page reads, through views.settings_from_env.
+  page reads, through settings.settings_from_env.
 """
 
 from __future__ import annotations
@@ -18,8 +18,8 @@ import pytest
 
 from tests import degraded as D
 from wowstats import analysis, redact, ui
+from wowstats.settings import settings_from_env
 from wowstats.stores import IncompleteRead
-from wowstats.views import settings_from_env
 
 pytestmark = pytest.mark.usefixtures("demo_clock")
 

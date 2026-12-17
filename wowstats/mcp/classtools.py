@@ -5,6 +5,7 @@ and Forever's own trainer and talent data, every statement with its source.
 
 from __future__ import annotations
 
+from wowstats import balance, classguide, classmeta, news, wowsims
 from wowstats.stores import opt_num
 
 from .. import fightmix
@@ -70,8 +71,6 @@ def _prices(ctx: T.Ctx, char: str) -> dict | None:
 def _no_class(char: str | None) -> dict:
     """No class known for the character (only level splits arrived): an
     answer that says so and how to ask, never an error."""
-    from wowstats import classguide
-
     return {"char": char, "answer": None, "why": "the character's class isn't known yet",
             "classes": [x.title() for x in classguide.CLASSES],
             "unlock": "Log in once with Polestar on, then log out; or ask again with `class`."}
@@ -83,8 +82,6 @@ PATH_KEEP = ("class", "level", "race", "faction", "spec", "talent_path_source", 
 
 
 def t_class_guide(ctx: T.Ctx, args: dict) -> dict:
-    from wowstats import classguide
-
     cls = str(args.get("class") or "").strip()
     who: dict = {}
     char = None
@@ -181,8 +178,6 @@ META_HOW = ("score: 0-100, the weighted mean of the parts measured (talents 40, 
 def t_class_meta(ctx: T.Ctx, args: dict) -> dict:
     """The state of the meta for a class and spec (wowstats.classmeta), and,
     for the character, how close it is to it."""
-    from wowstats import classguide, classmeta
-
     cls = str(args.get("class") or "").strip()
     spec = str(args.get("spec") or "").strip() or None
     char = None
@@ -244,8 +239,6 @@ NEWS_HOW = ("Each item is one line in our own words from the weekly knowledge-ba
 def t_news(ctx: T.Ctx, args: dict) -> dict:
     """What's up on Forever this week (or since a day), for the character
     or a class/level/role."""
-    from wowstats import classguide, news
-
     since = str(args.get("since") or "").strip() or None
     if since and not news.DAY.match(since):
         raise T.ToolError("since is YYYY-MM-DD")
@@ -288,8 +281,6 @@ def t_news(ctx: T.Ctx, args: dict) -> dict:
 def _news_do(rows: list[dict], who: dict) -> None:
     """Each item for the character that reports balance changes (the records citing the same notes): what each
     asks of it (balance.consequence: its build's talent and points, the change's mechanic), in place."""
-    from wowstats import balance
-
     tal = who.get("talents") if isinstance(who.get("talents"), dict) else {}
     w = balance.who(who.get("class"), tal.get("spec"), who.get("level"))
     build = balance.build_of(tal)
@@ -396,8 +387,6 @@ VS_META_HOW = (" vs_meta: each build against class_meta's target at the level it
 def _meta_trees(cls: str, trees: list[dict], spec: str | None) -> dict | None:
     """A build told as points per tree against the meta's target at the level those points reach
     (classmeta.target: the levelling path's picks, or a role's endgame build at 60)."""
-    from wowstats import classguide, classmeta
-
     pts = sum(int(t.get("points") or 0) for t in trees)
     if not pts:
         return None
@@ -425,8 +414,6 @@ def _vs_meta(who: dict, changes: list[dict], builds: list[dict]) -> dict | None:
     """talent_changes beside class_meta (#718): the current build scored as class_meta scores it, and each
     change and fight build against the meta at its level (new rows: `changes`, `builds`). None for a class with
     no meta path."""
-    from wowstats import classguide, classmeta, wowsims
-
     cls = classguide.token(who.get("class"))
     if not cls or not classguide.path(cls).get("picks"):
         return None

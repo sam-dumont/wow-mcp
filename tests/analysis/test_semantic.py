@@ -16,9 +16,10 @@ from pathlib import Path
 
 import pytest
 
+from wowstats import route
 from wowstats.analysis import TABLES, drive, duck, prep, semantic
 from wowstats.analysis.sql import QueryError
-from wowstats.mcp import route, tools
+from wowstats.mcp import tools
 
 ROOT = Path(__file__).resolve().parents[2]
 CHAR = "Nibbet-Gearholt"

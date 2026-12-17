@@ -1,4 +1,4 @@
-"""How old the kept analysis is (wowstats.analysis.auto, Service.age): the
+"""How old the kept analysis is (wowstats.mcp.auto, Service.age): the
 server's own timer (timer_of, the one definition of "out of date": play
 since the analysis against ANALYSIS_STALE_PLAYED_HOURS), computed from the
 stored events with no model and no provider, for the page's mark and the
@@ -15,8 +15,8 @@ import pytest
 
 from tests import degraded as D
 from wowstats import analysis
-from wowstats.analysis import auto, prep
-from wowstats.mcp import tools
+from wowstats.analysis import prep
+from wowstats.mcp import auto, tools
 from wowstats.mcp.store import Store
 from wowstats.stores import SourceError, parse_t
 

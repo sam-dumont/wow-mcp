@@ -42,6 +42,8 @@ import time
 import weakref
 from pathlib import Path
 
+from wowstats.analysis import duck, prep, semantic
+
 from . import budget
 from .duck import TOO_BIG
 from .sql import MAX_ROWS, QueryError
@@ -152,8 +154,6 @@ def _watch(base: int, memory: int) -> None:
 
 
 def child() -> None:
-    from . import duck, semantic
-
     out = os.fdopen(os.dup(1), "wb")
     os.dup2(2, 1)  # nothing but frames on the parent's pipe
     inp = sys.stdin.buffer
@@ -237,8 +237,6 @@ class Worker:
     def __init__(self, db: sqlite3.Connection, tables=None, seconds: float | None = None,
                  memory: int | None = None, semantic: bool = True, views: dict[str, str] | None = None,
                  *, keep_snapshot: bool = False, schema=None):
-        from . import duck, prep
-
         self.db = db
         self.keep_snapshot = keep_snapshot
         self.schema = schema
@@ -272,8 +270,6 @@ class Worker:
 
     def _snapshot_file(self) -> Path:
         """One private, immutable database for every query process of this workspace."""
-        from . import duck, semantic
-
         if self._snapshot is None:
             with contextlib.ExitStack() as pending:
                 folder = pending.enter_context(duck.scratch("wow-query-"))

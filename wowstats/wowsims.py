@@ -24,7 +24,7 @@ import json
 import re
 from pathlib import Path
 
-from wowstats import talents
+from wowstats import classguide, talents
 
 _HERE = Path(__file__).resolve().parent
 # The wheel's copy (pyproject force-include), else the checkout's.
@@ -51,8 +51,6 @@ def tabs(cls) -> list[str]:
     written here. Every source's build is told in these trees (wowstats.
     views: one build is one build whatever the source). [] when a tab's
     talents don't all name one tree: unknown, never guessed."""
-    from wowstats import classguide
-
     token = talents.class_token(cls) or ""
     known = ((classguide.reference().get("classes") or {}).get(token) or {}).get("talents") or {}
     tree_of = {d: t.get("tree") for t in known.values() for d in t.get("defs") or []}

@@ -49,6 +49,8 @@ import threading
 import time
 import uuid
 
+from wowstats.analysis.budget import duckdb_size
+
 from .sql import MAX_ROWS, MAX_SQL, NOT_ALLOWED, QueryError, first_word
 
 # This process's mirrors with rows and their seconds (the load tests' report).
@@ -85,7 +87,7 @@ def _config() -> dict:
     """Locked down, and sized from the process' memory budget
     (wowstats.analysis.budget: the container's limit; MEMORY_LIMIT and two
     threads without one)."""
-    from .budget import current, duckdb_size
+    from .budget import current
 
     b = current()
     return {"enable_external_access": False, "autoinstall_known_extensions": False,

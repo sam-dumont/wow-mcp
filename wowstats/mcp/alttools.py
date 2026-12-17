@@ -7,6 +7,13 @@ character's does (tools.call), and says what stays unknown."""
 from __future__ import annotations
 
 from wowstats import alt as A
+from wowstats import crafting, farm, options, profcaps
+from wowstats import gear as G
+from wowstats.mcp.proftools import _mats_out, _route_out, _target, _trainers
+from wowstats.mcp.tools import _gear_item
+from wowstats.options import horizon
+from wowstats.plan import dungeonview as D
+from wowstats.plan import vsguide as V
 from wowstats.stores import opt_num
 
 from . import tools as T
@@ -29,9 +36,6 @@ def answer(ctx: T.Ctx, name: str, args: dict) -> dict:
 
 def _dungeons(level: int) -> list[dict]:
     """The dungeons Polestar lists for the level (floor to top), with their three levels."""
-    from wowstats.plan import dungeonview as D
-    from wowstats.plan import vsguide as V
-
     return [{"dungeon": x["name"], "levels": V.levels(x)["text"]}
             for x in sorted(D.areas().values(), key=lambda x: (x.get("levels") or [0])[0]) if V.fits(x, level)]
 
@@ -49,10 +53,6 @@ def summary(a: A.Alt, block: dict, args: dict) -> dict:
 
 
 def professions(a: A.Alt, block: dict, args: dict) -> dict:
-    from wowstats import crafting, farm, profcaps
-
-    from .proftools import _mats_out, _route_out, _target, _trainers
-
     want = args.get("profession")
     if want and A.skill_line(want) is None:
         raise T.ToolError("profession is one of " + ", ".join(sorted(A.skill_names().values())))
@@ -104,9 +104,6 @@ def professions(a: A.Alt, block: dict, args: dict) -> dict:
 def plan(a: A.Alt, block: dict, args: dict) -> dict:
     from datetime import date
 
-    from wowstats import options
-    from wowstats.options import horizon
-
     if str(args.get("context") or "").strip().lower() in ("pvp", "max-level-pve") and a.level < 60:
         raise T.ToolError("for an alt below 60 the plan is levelling: leave context out")
     today = date.fromisoformat(block["as_of"])
@@ -141,8 +138,6 @@ def plan(a: A.Alt, block: dict, args: dict) -> dict:
 
 
 def gear(a: A.Alt, block: dict, args: dict) -> dict:
-    from wowstats import gear as G
-
     sheet = G.sheet({"class": a.cls, "race": a.race, "faction": a.faction}, {})
     try:
         adv = G.advise(G.reference(), sheet, level=a.level, spec=args.get("spec") or None,
@@ -163,8 +158,6 @@ def gear(a: A.Alt, block: dict, args: dict) -> dict:
 def _item(u: dict | None) -> dict | None:
     """One item as the alt's gear answer shows it: the gear answer's own words (tools._gear_item), without
     the fit to a worn set and a sheet's craft checks, which a character with no data doesn't have."""
-    from .tools import _gear_item
-
     x = _gear_item(u)
     if not x:
         return None

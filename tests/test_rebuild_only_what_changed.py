@@ -181,8 +181,8 @@ def test_the_prep_s_part_before_its_own_inputs_is_worked_out_once_per_build(monk
     import copy
     from datetime import UTC, datetime
 
+    from wowstats import route
     from wowstats.analysis import prep
-    from wowstats.mcp import route
 
     rows = D.rows_for("full", short=True)
     ref = route.reference()

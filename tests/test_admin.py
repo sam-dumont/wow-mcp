@@ -31,7 +31,7 @@ from tests.test_tenancy import (  # noqa: F401 - fixtures
     server,
     vl,
 )
-from wowstats import __version__, activity, admin, analysis, guard, publish
+from wowstats import __version__, activity, admin, guard, publish, shareport
 from wowstats import tenancy as T
 
 PATHS = ("/admin", "/api/admin/overview")
@@ -210,7 +210,7 @@ def test_seen_is_one_timestamp_written_at_most_every_5_minutes(tmp_path):
 
 def share(env, tenancy):  # noqa: F811
     e = {**env, "ANALYSIS_SHARE_PORT": "0", "ANALYSIS_SHARE_TOKEN_FILE": str(tenancy.state / "share-token")}
-    srv = analysis.share_server(e, tenancy)
+    srv = shareport.share_server(e, tenancy)
     return srv, e, f"http://127.0.0.1:{srv.server_address[1]}"
 
 
@@ -287,7 +287,7 @@ def test_versions_order_release_candidates():
 
 def recorder(store, tenant: str, char: str, t0: str, minutes: int) -> None:
     """`minutes` of Recorder play from t0 in the fake store, where the
-    timer's two reads (wowstats.analysis.auto: played_chars, played_since)
+    timer's two reads (wowstats.mcp.auto: played_chars, played_since)
     find it: the characters' latest record straight from VictoriaLogs, the
     one character's sessions through the event cache, from its raw events."""
     from datetime import timedelta
@@ -307,7 +307,7 @@ def analysis_on(env, tmp_path, monkeypatch):  # noqa: F811
     the lab), the process' service made from it, with no provider: nothing
     here reaches one. The timer's reads are the real ones, on the real
     App and Tenancy: no fake store, no injected played/chars."""
-    from wowstats.analysis import auto
+    from wowstats.mcp import auto
 
     key = tmp_path / "analysis.key"
     key.write_text("not-a-real-key\n")

@@ -106,7 +106,7 @@ def test_the_auction_mail_names_what_sold(a):
 
 
 def test_the_profile_shows_the_sources_and_what_sold(a):
-    from wowstats.mcp import playstyle
+    from wowstats.analysis import playstyle
     from wowstats.mcp import tools as T
 
     g = playstyle.profile(T.Metrics(a.layer, a.ro), True)["gold"]
@@ -119,7 +119,7 @@ def test_the_profile_shows_the_sources_and_what_sold(a):
 
 def test_without_the_helper_or_the_mail_ledger_the_answer_says_so():
     """The required set alone: net change between snapshots, labelled, and how to get sources and items."""
-    from wowstats.mcp import playstyle
+    from wowstats.analysis import playstyle
     from wowstats.mcp import tools as T
 
     bare = Asked(play())
@@ -132,7 +132,7 @@ def test_without_the_helper_or_the_mail_ledger_the_answer_says_so():
 
 def test_helper_without_the_mail_ledger_says_how_to_turn_it_on():
     """ForeverDB Helper's money ledger is there, its mail ledger is empty: the answer names the setting and where."""
-    from wowstats.mcp import playstyle
+    from wowstats.analysis import playstyle
     from wowstats.mcp import tools as T
 
     helper = Asked(play() + [m for m in moves() if m["kind"] == "move"])
@@ -144,7 +144,7 @@ def test_helper_without_the_mail_ledger_says_how_to_turn_it_on():
 
 
 def test_moves_before_the_ledger_are_named(a):
-    from wowstats.mcp import playstyle
+    from wowstats.analysis import playstyle
     from wowstats.mcp import tools as T
 
     g = playstyle.profile(T.Metrics(a.layer, a.ro), True)["gold"]["all_time"]
@@ -180,7 +180,7 @@ def test_the_net_and_its_rate_share_a_sign_when_auction_money_outweighs_the_play
     but 30g of it came by mail, so the play alone lost money. The profile's net_per_hour is the net over the
     same hours (positive like the net); the play's rate, negative, is named apart with the mail it leaves out."""
     from tests.analysis.test_gold_flow import H, _two_readings
-    from wowstats.mcp import playstyle
+    from wowstats.analysis import playstyle
     from wowstats.mcp import tools as T
 
     mail, net = 300000, 112051

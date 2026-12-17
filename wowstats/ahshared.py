@@ -63,15 +63,15 @@ from concurrent.futures import Future
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from wowstats import ahsource
+from wowstats import ahsource, eventstore
 from wowstats.eventcache import norm_char, spellings
-from wowstats.stores import lq, merge_rows
+from wowstats.stores import SourceError, lq, merge_rows
 
 # A tenant no person ever gets: the registry counts friends up from 1
 # (wowstats.tenancy.Registry.ensure), VictoriaLogs' AccountID is a uint32.
 ACCOUNT = 4_000_000_000
 ENV = "AH_SHARED_STORE"
-# Days of scans the readers look at (PRICE_DAYS, views.settings_from_env) and
+# Days of scans the readers look at (PRICE_DAYS, settings.settings_from_env) and
 # the days the shared space keeps: older rows are pruned (owner, 2026-11-24).
 PRICE_DAYS = 90
 PRUNE_EVERY_S = 86400
@@ -183,8 +183,6 @@ def share(loc: str, lines: list[bytes]) -> int:
     """At ingest, after the person's own store took `lines`: the price
     events among them, stripped (shared_event), to the shared space. How
     many went."""
-    from wowstats import eventstore
-
     if not loc:
         return 0
     out = []
@@ -647,8 +645,6 @@ def backfill(loc: str, people: list[tuple[str, object]], out=sys.stdout) -> dict
     """Every person's stored scans into the shared space: [(who, their
     Store)]. One row per item, house and scan day (its lowest and highest
     price, the most listed, its newest time), stripped like at ingest."""
-    from wowstats import eventstore
-
     done = {}
     for who, own in people:
         rows = own.vl_direct(f'{own.stream} feed:="{FEED}" | stats by (realm, faction, item_key, scan_day) '
@@ -678,8 +674,6 @@ _warned = False
 def prune(loc: str, key_file: str = "", days: int = PRICE_DAYS, now: datetime | None = None) -> dict:
     """The shared rows older than `days` days, deleted. VictoriaLogs needs
     its delete API (-delete.enable, and the key in `key_file`)."""
-    from wowstats import eventstore
-
     key = Path(key_file).read_text().strip() if key_file and not eventstore.is_sqlite(loc) else ""
     cutoff = (now or datetime.now(UTC)) - timedelta(days=days)
     return eventstore.get(loc).delete(ACCOUNT, auth_key=key, before=cutoff)
@@ -690,8 +684,6 @@ def prune_daily(loc: str, key_file: str = "", every: float = PRUNE_EVERY_S, log=
     refuses (no delete API) is logged once and skipped: the readers ignore
     rows past PRICE_DAYS anyway. True when it ran."""
     global _last_prune, _warned
-    from wowstats.stores import SourceError
-
     if not loc or (_last_prune and time.monotonic() - _last_prune < every):
         return False
     _last_prune = time.monotonic()

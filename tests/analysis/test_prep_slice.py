@@ -12,9 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import analysis
+from wowstats import analysis, route
 from wowstats.analysis import prep
-from wowstats.mcp import route
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "analysis-events.jsonl.gz"
 FIXTURE_CHAR = "Testpriest-Fixture"

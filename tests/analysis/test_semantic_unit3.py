@@ -21,9 +21,8 @@ import pytest
 
 from tests import degraded as D
 from tests.analysis.test_prep_slice import CHAR, Rec
-from wowstats import analysis
+from wowstats import analysis, route
 from wowstats.analysis import TABLES, definitions, kb, prep, semantic
-from wowstats.mcp import route
 
 warnings.filterwarnings("ignore", module="boring_semantic_layer")
 

@@ -92,6 +92,13 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
+from wowstats import buildproc, eventstore, gearmode, guard
+from wowstats.activity import Activity
+from wowstats.filelock import lock_fd
+from wowstats.ingest import Budget
+from wowstats.mcp import context
+from wowstats.stores import SourceError, truthy
+
 # 2 to 24 of a-z and 0-9, with at most one inner hyphen: a derived slug is
 # <name>-<hash> (derived_slugs), a hand-picked one is usually one word.
 SLUG_RE = re.compile(r"^(?=.{2,24}$)[a-z0-9]+(?:-[a-z0-9]+)?$")
@@ -176,27 +183,6 @@ class User:
                 "hidden_zogzog": list(self.hidden_zogzog), "zogzog_gen": self.zogzog_gen, "models": self.models}
 
 
-def _lock_fd(fd: int, on: bool) -> None:
-    """flock, or its Windows twin: the app also runs outside Docker, and
-    the Windows CI job runs it on Windows (tests/test_windows_e2e.py)."""
-    if os.name == "nt":
-        import msvcrt
-
-        os.lseek(fd, 0, os.SEEK_SET)
-        if not on:
-            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
-            return
-        while True:  # LK_LOCK gives up after 10 tries, a second apart
-            try:
-                msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
-                return
-            except OSError:
-                continue
-    import fcntl
-
-    fcntl.flock(fd, fcntl.LOCK_EX if on else fcntl.LOCK_UN)
-
-
 class _FileLock:
     """An flock on users.json.lock: the full view and `wow-stats users`
     (docker or kubectl exec into the same container) both write the registry."""
@@ -210,14 +196,14 @@ class _FileLock:
         if self.reg._depth == 1:  # re-entrant: set_slug calls update
             self.reg.path.parent.mkdir(parents=True, exist_ok=True)
             self.reg._fd = os.open(self.reg.path.with_suffix(".lock"), os.O_RDWR | os.O_CREAT, 0o600)
-            _lock_fd(self.reg._fd, True)
+            lock_fd(self.reg._fd, True)
             self.reg._mtime = None  # read again under the lock: another process may have written
         return self
 
     def __exit__(self, *exc):
         self.reg._depth -= 1
         if self.reg._depth == 0:
-            _lock_fd(self.reg._fd, False)
+            lock_fd(self.reg._fd, False)
             os.close(self.reg._fd)
         self.reg.lock.release()
 
@@ -575,8 +561,6 @@ class Tenancy:
         self.friends_file = env.get("WOW_FRIENDS_FILE", "").strip()
         self.list_unusable = False
         self.purge_s = purge_seconds(env.get("FRIENDS_PURGE_DAYS"))
-        from wowstats.stores import truthy
-
         self.allow_empty = truthy(env.get("FRIENDS_ALLOW_EMPTY") or "")
         # The last pass refused a list that removes everyone (list_state): the
         # overview says so, and the log says it once, not every pass.
@@ -590,14 +574,10 @@ class Tenancy:
         self.user_header = env.get("PROXY_USER_HEADER", "X-Forwarded-User")
         self.battletag_header = (env.get("PROXY_BATTLETAG_HEADER") or "").strip()
         self.slug_key = slug_key(self.state)
-        from wowstats.ingest import Budget
-
         self.ingest_budget = Budget(env.get("INGEST_DAILY_MB"))
         self._apps: dict[str, object] = {}
         self._ctx: dict[str, object] = {}
         self._lock = threading.Lock()
-        from wowstats.activity import Activity
-
         # When each person last came by (the owner's overview, wowstats.admin).
         self.activity = Activity(self.user_dir)
         self.registry.ensure(self.owner_sub, owner=True, slug=self.owner_slug, public_on=True)
@@ -698,8 +678,6 @@ class Tenancy:
     def from_headers(self, headers) -> Who:
         """The login proxy's header (the server checked the request came
         from the proxy: wowstats.guard). Sent twice is no one."""
-        from wowstats import guard
-
         sub, problem = guard.identity(headers, self.user_header)
         if problem:
             return Who(None, 400, problem)
@@ -737,8 +715,8 @@ class Tenancy:
 
         e[ahshared.ENV] = self.friends_vl
         # The owner pays the server's own analysis runs: their nudge says
-        # "your own credit", a friend's names the owner (wowstats.analysis.auto).
-        from wowstats.analysis.auto import OWNER_MARK
+        # "your own credit", a friend's names the owner (wowstats.mcp.auto).
+        from wowstats.mcp.auto import OWNER_MARK
 
         e[OWNER_MARK] = "1" if u.owner else ""
         # The 3D view's game files the person's shipper sends: in their own
@@ -785,8 +763,6 @@ class Tenancy:
     def ctx_for(self, u: User):
         """The MCP tools' context for the person: their store, their env,
         their Battle.net setting (read live: a toggle needs no restart)."""
-        from wowstats.mcp import context
-
         with self._lock:
             ctx = self._ctx.get(u.sub)
             if ctx is None:
@@ -798,8 +774,6 @@ class Tenancy:
         # Read live too: a first login gives the slug after the context was made.
         slug = (live.slug if live else "") or u.slug
         app = self._apps.get(u.sub)
-        from wowstats import buildproc
-
         return replace(ctx, prepared=app.read_mcp if app else None, remote=buildproc.remote(u.sub, u.account_id),
                        title=app.title if app else ctx.title,
                        bnet=live.bnet_to_model if live else False,
@@ -849,8 +823,6 @@ class Tenancy:
     def users_json(self) -> dict:
         """For the publisher (share port): who has a site, which store and
         tenant, what is on. No hashes, no keys."""
-        from wowstats import gearmode
-
         out = []
         for u in self.registry.users():
             if not u.slug:
@@ -916,9 +888,6 @@ def delete_tenant(t: Tenancy, u: User, dry_run: bool = False) -> dict:
         raise TenancyError("the owner's tenant is never deleted this way")
     if not t.friends_vl:
         raise TenancyError("FRIENDS_VL_URL is unset")
-    from wowstats import eventstore
-    from wowstats.stores import SourceError
-
     key_file = (t.env.get("FRIENDS_VL_DELETE_KEY_FILE") or "").strip()
     key = Path(key_file).read_text().strip() if key_file and not eventstore.is_sqlite(t.friends_vl) else ""
     out = {"slug": u.slug, "account_id": u.account_id, "dry_run": dry_run}

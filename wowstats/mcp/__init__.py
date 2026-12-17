@@ -41,6 +41,8 @@ import os
 import sys
 from urllib.parse import urlsplit
 
+from wowstats import prebuilt
+
 from . import tools
 from .store import Store
 
@@ -160,7 +162,7 @@ def stdio(env=os.environ) -> int:
     from .server import Who, build_server
 
     server.LOG_TO[0] = sys.stderr  # stdout is the protocol's: the call log goes beside it
-    from wowstats import prebuilt, ui
+    from wowstats import ui
 
     app = ui.App({**env, "MCP_PUBLIC_URL": "", "MCP_AUTH": ""}, mcp_only=True)
     ctx = context(env)

@@ -676,7 +676,7 @@ def worn_badges(advice: dict | None) -> dict | None:
 
 def char(d: dict, route: dict[int, int] | None = None, route_source: str | None = None) -> dict:
     """The character page's answer, with the route's time for each level
-    (Polestar's route clock, wowstats.mcp.route) next to the played one."""
+    (Polestar's route clock, wowstats.route) next to the played one."""
     if route is None and route_source is None:
         return public("char", d)
     route = route or {}

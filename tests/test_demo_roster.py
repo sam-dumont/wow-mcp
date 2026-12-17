@@ -133,9 +133,8 @@ def test_some_alts_fly_so_the_pace_counts_a_flight():
     from roster_history import FLIGHTS
 
     from tests.analysis.test_leveling_pace import facts, pages
-    from wowstats import analysis, travel
+    from wowstats import analysis, route, travel
     from wowstats.analysis import prep
-    from wowstats.mcp import route
 
     rows = roster.sessions(NOW)
     paths = {(a, b) for a, b, _c in travel.reference()["taxi_paths"]}

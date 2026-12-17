@@ -31,6 +31,8 @@ import math
 import re
 from datetime import datetime
 
+from wowstats.analysis import lineage, semantic
+
 from .sql import QueryError, ReadOnly
 
 REL_TOL = 0.02
@@ -514,7 +516,7 @@ def history_read(ro) -> set[str]:
     """The play-history tables the runner's last query stood on: the prep's
     game tables (wowstats.analysis.TABLES) it read, directly or through any
     view over them (sem_*, per_*), as semantic.reads resolves them."""
-    from . import TABLES, semantic
+    from . import TABLES
 
     read = getattr(ro, "last_read", None) or set()
     return {t for t in semantic.reads(read) if TABLES[t] == "game"}
@@ -537,8 +539,6 @@ def column_units(metric_query, sql: str) -> dict[str, str | None]:
     metrics a metric_query names (and their `_evidence` counts), else each
     column of the raw query as its expression gives it (lineage.units: an
     alias, a cast, a sum or a ratio keep the unit of the columns they read)."""
-    from . import lineage, semantic
-
     if isinstance(metric_query, dict):
         cat = semantic.catalogue()
         units = {m["name"]: m.get("unit") for m in cat["metrics"]}

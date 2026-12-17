@@ -15,6 +15,8 @@ from __future__ import annotations
 import json
 from datetime import UTC
 
+from wowstats import fightmix, names
+from wowstats.analysis import semantic
 from wowstats.stores import SESSION_GAP_S, num, opt_num, parse_t
 
 GROUPED = ("grouped", "dungeon")
@@ -52,23 +54,17 @@ def fold_names(rows: list[dict]) -> list[dict]:
     """wow-player rows with a bare name read as the one player whose name
     starts with it and a realm (names.first_name_aliases): an older shipper
     cut the realm off, and the same person counted twice."""
-    from wowstats import names
-
     alias = names.first_name_aliases(r.get("player") for r in rows)
     return [{**r, "player": alias.get(r.get("player"), r.get("player"))} if r.get("player") in alias else r
             for r in rows]
 
 
 def _read(model: str, rows: list[dict], q: dict) -> list[dict]:
-    from wowstats.analysis import semantic
-
     return semantic.read(model, rows, q)["rows"]
 
 
 def _reads(model: str, rows: list[dict], *qs: dict) -> list[list[dict]]:
     """_read of each question over one relation, loaded once."""
-    from wowstats.analysis import semantic
-
     return [a["rows"] for a in semantic.read_many(model, rows, list(qs))]
 
 
@@ -517,8 +513,6 @@ def fight_builds(fights: list[dict], builds: list[dict], order: tuple[str, ...],
     the all-fights numbers use every fight. `fights` rows carry fightmix's
     context keys for that (Views.fight_builds: the fights model's
     fight_context)."""
-    from wowstats import fightmix
-
     rel, runs = [], []
     for f in sorted(fights, key=lambda f: float(f["fight_t"])):
         x, basis, why = build_at(float(f["fight_t"]), float(f["t_end"]), builds, order, changed, earned,

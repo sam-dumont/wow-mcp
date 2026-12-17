@@ -23,6 +23,10 @@ import threading
 import time
 from pathlib import Path
 
+from wowstats import forever
+from wowstats.upstream import Upstream, build_of, builds_url, table_url
+from wowstats.upstream import write_file as _write
+
 DAY = 86400
 
 
@@ -43,7 +47,7 @@ class Items:
         hit = self.table.get(item_id)
         if hit:
             return hit
-        from wowstats import forever, gear
+        from wowstats import gear
 
         with contextlib.suppress(Exception):
             ref = gear.reference()
@@ -79,7 +83,7 @@ class Items:
             self._keep(got)
 
     def _download(self) -> tuple[str, dict] | None:
-        from wowstats.upstream import Upstream, build_of, builds_url, fetch, table_url
+        from wowstats.upstream import fetch
 
         try:
             build = build_of(fetch(builds_url(self.wago, self.product)))
@@ -96,8 +100,6 @@ class Items:
 
     def _keep(self, got: tuple[str, dict] | None) -> None:
         """Under the lock: the downloaded table in, and on disk."""
-        from wowstats.upstream import write_file as _write
-
         if got is not None:
             self.build, self.table = got
         self.checked = time.time()

@@ -38,6 +38,11 @@ import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 
+from wowstats import logsql
+from wowstats.ingest import STREAM_FIELDS
+from wowstats.logsql import Not, Stats, Term, fmt_time, lenient, top_terms
+from wowstats.stores import VL_GATE
+
 from . import stores
 from .stores import QUERY_TIMEOUT, SourceError, iso_us, parse_t, tenant_headers
 
@@ -307,8 +312,6 @@ class VictoriaLogs:
 
     def query(self, tenant: int, q: str, start: datetime, end: datetime, limit: int) -> list[dict]:
         """One request, through the process' gate (stores.VL_GATE)."""
-        from .stores import VL_GATE
-
         with VL_GATE:
             body = stores.http_get(f"{self.url}/select/logsql/query", {
                 "query": q, "start": iso_us(start), "end": iso_us(end), "limit": str(limit),
@@ -319,8 +322,6 @@ class VictoriaLogs:
         """Screened NDJSON lines (wowstats.ingest) to the jsonline API, which
         answers 200 and stores nothing unless the content type is
         application/stream+json."""
-        from .ingest import STREAM_FIELDS
-
         q = urllib.parse.urlencode({"_stream_fields": STREAM_FIELDS, "_time_field": "_time", "_msg_field": "_msg"})
         req = urllib.request.Request(f"{self.url}/insert/jsonline?{q}", data=b"\n".join(lines) + b"\n",
                                      method="POST", headers={"Content-Type": "application/stream+json",
@@ -403,8 +404,6 @@ def stored(ev: dict, now: datetime | None = None) -> dict:
     (numbers in the text they were sent as, booleans true/false, nested
     values as compact JSON), empty and null values left out, `_time` in
     RFC 3339 UTC."""
-    from .logsql import fmt_time
-
     out: dict[str, str] = {}
     for k, v in ev.items():
         if v is None or v == "":
@@ -433,8 +432,6 @@ def _prefilter(where) -> tuple[list[str], list, int | None, int | None]:
     the positive top-level terms on the indexed columns (character, feed)
     and the absolute time bounds. wowstats.logsql then applies the whole
     filter to what's left."""
-    from .logsql import Not, Term, top_terms
-
     conds, args, lo, hi = [], [], None, None
     for t in top_terms(where):
         neg = isinstance(t, Not) and isinstance(t.x, Term)
@@ -488,8 +485,6 @@ def _prefilter(where) -> tuple[list[str], list, int | None, int | None]:
 
 def _foldable(parsed) -> bool:
     """One stats pipe that Stats.fold answers, and no time relative to now."""
-    from .logsql import Stats, Term
-
     def rel(x) -> bool:
         if isinstance(x, Term):
             return x.op == "time" and x.rel_s is not None
@@ -501,8 +496,6 @@ def _foldable(parsed) -> bool:
 
 def _header_filter(where, now):
     """For a character/feed filter, test each distinct pair once per read."""
-    from .logsql import Not, Term, top_terms
-
     for term in top_terms(where):
         term = term.x if isinstance(term, Not) else term
         if not isinstance(term, Term) or term.field not in ("char", "feed"):
@@ -592,8 +585,6 @@ class SQLiteEvents:
         return new
 
     def query(self, tenant: int, q: str, start: datetime, end: datetime, limit: int) -> list[dict]:
-        from . import logsql
-
         limit = max(0, int(limit))
         try:
             parsed = logsql.parse(q)
@@ -656,8 +647,6 @@ class SQLiteEvents:
     _FOLDS_LOCK = threading.Lock()
 
     def _folded(self, tenant, q, parsed, conds, args, lo, hi) -> list[dict] | None:
-        from .logsql import lenient
-
         st = parsed.pipes[0]
         # The bounds are taken on the column conditions alone: every row the
         # whole prefilter keeps is among them, so the same bounds mean the

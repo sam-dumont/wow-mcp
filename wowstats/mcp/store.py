@@ -23,6 +23,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
+from wowstats import answerdeps
 from wowstats import stores as _stores
 from wowstats.eventstore import events_location
 from wowstats.stores import HISTORY_START, SourceError, env_account, iso_us
@@ -176,8 +177,6 @@ class Store:
     def metrics(self, q: str) -> list[dict]:
         if not self.vm_url:
             raise SourceError("no VM_URL: the Battle.net exporter's store is not configured")
-        from wowstats import answerdeps
-
         body = json.loads(self._get(f"{self.vm_url}/api/v1/query", {"query": q}))
         rows = body.get("data", {}).get("result", [])
         answerdeps.note_vm(self.vm_url, q, rows)  # a stored answer that read it (wowstats.prebuilt)

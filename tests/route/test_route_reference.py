@@ -7,7 +7,8 @@ import unittest
 from unittest import mock
 
 from tests.mcp import fakes
-from wowstats.mcp import route, tools
+from wowstats import route
+from wowstats.mcp import tools
 from wowstats.mcp.store import Store
 
 HILLSBRAD = "forever/alliance/30-40/01-hillsbrad-foothills"
@@ -81,7 +82,7 @@ class LookupTest(unittest.TestCase):
         self.assertEqual(self.ref.step_seconds(HILLSBRAD, 7), self.ref.guides[HILLSBRAD]["steps"][6][1])
         self.assertIsNone(self.ref.step_seconds(HILLSBRAD, 999))
 
-    def test_hand_made_file_still_reads(self):
+    def test_a_file_that_is_not_the_export_reads_as_unavailable(self):
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
             json.dump({"source": "mine", "guides": {"Barrens 12-15": {"minutes": 20}}, "levels": {"12": 2400}}, f)
         try:
@@ -89,8 +90,9 @@ class LookupTest(unittest.TestCase):
             ref = route.reference(f.name)
         finally:
             os.unlink(f.name)
-        self.assertEqual(ref.level(12)["expected_s"], 2400)
-        self.assertEqual(ref.guide_seconds("barrens"), 1200)
+            route._cached = None
+        self.assertFalse(ref.available)
+        self.assertIn("not the expected JSON", ref.why)
 
 
 class ToolsTest(unittest.TestCase):

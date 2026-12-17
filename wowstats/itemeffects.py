@@ -29,6 +29,8 @@ import math
 import threading
 from pathlib import Path
 
+from wowstats import levelweights, manacut
+
 log = logging.getLogger(__name__)
 
 _HERE = Path(__file__).resolve().parent
@@ -52,8 +54,6 @@ def health_per_sta() -> float:
     (data/level-weights-judgments.json `ruleset`, 15 since Forever's 1 December
     2026 patch), Classic's 10 when the install has no weights file: health an
     effect gives or saves each pull is worth health / this in stamina."""
-    from wowstats import levelweights
-
     rs = ((levelweights.data() or {}).get("shared") or {}).get("ruleset") or {}
     return (rs.get("health_per_stamina") or {}).get("value", CLASSIC_HEALTH_PER_STA)
 NEEDS_LOG = "needs your combat log"
@@ -165,8 +165,6 @@ def cost_cut(x: dict, spec: str | None, level: int | None, fights: dict | None) 
     and for a "next spell" cut, which keeps the whole cut on one spell."""
     if x.get("how") != "cost cut" or x.get("aura_charges") != 0 or not x.get("cut"):
         return None
-    from wowstats import manacut
-
     return manacut.saved(x, spec, level, fights)
 
 

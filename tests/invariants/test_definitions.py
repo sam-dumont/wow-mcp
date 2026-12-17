@@ -150,7 +150,7 @@ def _night(env, rows, knowledge, extra=None):
 
 
 def _upgrades(rows, env) -> int:
-    from wowstats.mcp import route
+    from wowstats import route
 
     db = prep.build([dict(r) for r in rows], CHAR, route.reference(), advice=analysis.advice_for(rows, CHAR, env))
     return db.execute("SELECT COUNT(*) FROM upgrade_candidates").fetchone()[0]
@@ -197,7 +197,7 @@ def test_the_manifest_holds_the_resolved_scoring(rows, knowledge):
     """Normalized: the spec the gear is scored for, whichever way it was
     chosen. WEIGHTS naming the spec the add-on already picked scores the
     same, so it isn't a definition change."""
-    from wowstats.mcp import route
+    from wowstats import route
 
     def scoring(env):
         ref = route.reference()
@@ -281,7 +281,7 @@ def test_a_definition_that_moves_prepared_rows_adds_no_weight(driven, rows, know
 
 
 def test_the_support_mark_reads_the_source_events_only(rows):
-    from wowstats.mcp import route
+    from wowstats import route
 
     ref = route.reference()
     a = prep.build([dict(r) for r in rows], CHAR, ref, advice=analysis.advice_for(rows, CHAR, HOLY))

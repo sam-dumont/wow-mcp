@@ -52,6 +52,9 @@ from datetime import UTC, date, datetime
 from functools import lru_cache
 from pathlib import Path
 
+from wowstats import forever
+from wowstats.analysis import kbschema
+
 from . import classguide, kbcache
 from .kb import api
 
@@ -128,8 +131,6 @@ kbcache.register(_cache.clear)
 
 
 def _load(doc) -> list[dict]:
-    from wowstats.analysis import kbschema
-
     if not isinstance(doc, dict):
         return []
     allow = kbschema.load_allow()
@@ -169,8 +170,6 @@ def problems(r: dict, allow: dict) -> list[str]:
     """Why a row is refused ([] when it is fine): the KB's provenance
     schema, plus its own fields: a subject that resolves against the client
     tables, an attribute of the vocabulary, the source's quote."""
-    from wowstats.analysis import kbschema
-
     v = view(r)
     errs = kbschema.check(v, allow)
     if not r.get("id") or not r.get("effect"):
@@ -350,8 +349,6 @@ def resolve(classes, specs, effect: str, mechanic: str | None = None) -> tuple[s
             return f"class:{tokens[0]}/{specs[0]}", []
         return f"class:{tokens[0]}", [f"class:{t}" for t in tokens[1:]]
     from wowstats.plan import dungeonview
-
-    from . import forever
 
     areas = {a["name"]: f"dungeon:{aid}" for aid, a in dungeonview.known_areas().items() if a.get("name")}
     # A wing as the notes say it: "Blackrock Spire: Upper" is "Upper Blackrock Spire".

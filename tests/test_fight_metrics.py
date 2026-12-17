@@ -19,9 +19,8 @@ import pytest
 
 from tests import testchar as tc
 from tests.test_shipper_fights import BEAR, ME, PET, STRANGER, VERSION, WOLF1, WOLF2, adv
-from wowstats import ingest
+from wowstats import ingest, route
 from wowstats.analysis import TABLES, duck, prep, semantic
-from wowstats.mcp import route
 
 warnings.filterwarnings("ignore", module="boring_semantic_layer")
 CHAR = "Testchar-Demo"

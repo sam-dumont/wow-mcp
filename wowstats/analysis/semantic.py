@@ -30,7 +30,8 @@ import secrets
 from datetime import date, datetime
 from pathlib import Path
 
-from wowstats import answerdeps, riding, timebounds
+from wowstats import answerdeps, classguide, riding, timebounds
+from wowstats.analysis import duck, prep
 from wowstats.fightmix import CHANGE_MIN_KILLS
 
 from .sql import QueryError
@@ -590,8 +591,6 @@ def _class_spells_sql() -> str:
     basis says which: altoholic (exact) or recorder (the estimate, from the
     Recorder's learn records and the combat log's casts).
     """
-    from wowstats import classguide
-
     classes = (classguide.reference().get("classes") or {})
     rows = []
     for cls in sorted(classes):
@@ -712,8 +711,6 @@ def _guide_intervals(con) -> None:
     timeline. A position update can add an interval without changing any of them.
     Preserve gaps and the strict left boundary of the original ASOF join.
     """
-    from . import duck
-
     con.execute("CREATE TABLE _guide_intervals AS SELECT t0,t1,guide,step,instance FROM timeline LIMIT 0")
     types = [r[1] for r in con.execute("DESCRIBE _guide_intervals").fetchall()]
 
@@ -749,8 +746,6 @@ def prepare(con, tz: str | None = None, views: dict[str, str] | None = None) -> 
     (they read the model views only, so the timezone doesn't change them):
     a query process (duckproc) takes its parent's rather than compiling them
     again, a second each."""
-    from . import prep
-
     zone = (tz or prep.TZ_NAME).replace("'", "''")
     _guide_intervals(con)
     for name, body in VIEWS.items():
@@ -888,7 +883,7 @@ def local(db, tz: str | None = None):
     (the seeded evaluation's facts, tests). The workspace keeps its own."""
     import warnings
 
-    from . import TABLES, duck
+    from . import TABLES
 
     con = duck.mirror(db, TABLES)
     prepare(con, tz)
@@ -1185,8 +1180,6 @@ def read_many(model: str, rows: list[dict], qs: list[dict]) -> list[dict]:
     """read's answer to each of `qs` over the one relation, loaded once
     (#752: the People tab mirrored the same rows into DuckDB five times)."""
     import sqlite3
-
-    from . import duck
 
     cfg = (_file().get(STORE_KEY) or {}).get(model)
     if cfg is None:
@@ -1842,3 +1835,47 @@ def rows(layer: Layer, ro, q: dict, max_rows: int = 100_000) -> list[dict]:
     if cut:
         raise QueryError(f"more than {max_rows} rows: group or filter further")
     return [dict(zip(cols, r, strict=True)) for r in got]
+
+
+# The rows one read of Metrics.every takes before it goes on from the last
+# key: semantic.rows' bound for the app's own readers.
+EVERY_ROWS = 100_000
+
+
+class Metrics:
+    """One character's semantic layer over a DuckDB copy of its prep: the
+    character's shared copy (`copy`), or a (layer, ro) pair of a test's own."""
+
+    def __init__(self, layer, ro, copy=None):
+        self.layer, self.ro, self.copy = layer, ro, copy
+
+    def _run(self, q: dict, max_rows: int | None = None) -> dict:
+        rows = () if max_rows is None else (max_rows,)
+        if self.copy is not None:
+            return self.copy.run(q, *rows)
+        return run(self.layer, self.ro, q, *rows)
+
+    def ask(self, **q) -> list[dict]:
+        """One query_metric question's rows as dicts. Never cut unless it
+        asks for a limit: a question that could have more rows than one
+        answer pages with every()."""
+        got = self._run({"limit": MAX_LIMIT, **q})
+        if got["more"] and "limit" not in q:  # a limit asked for cuts on purpose
+            raise RuntimeError(f"more than {MAX_LIMIT} rows for {q.get('group_by')}: page with every()")
+        return [dict(zip(got["columns"], r, strict=True)) for r in got["rows"]]
+
+    def every(self, key: str, **q) -> list[dict]:
+        """Every row of a question grouped by the numeric dimension `key`, in
+        its order. One read: a reader of the app's own lifts query_metric's
+        page limit (semantic.run's max_rows). It read MAX_LIMIT rows a page,
+        and each page ran the whole grouped query again: 70 pages of the
+        same 35,000 fights, twice, on the 703,150-event history, 7 of a
+        rebuild's 52 s (#825). Past EVERY_ROWS it goes on from the last key."""
+        out: list[dict] = []
+        where = list(q.pop("where", None) or [])
+        while True:
+            after = [{"dimension": key, "op": ">", "value": out[-1][key]}] if out else []
+            got = self._run({**q, "where": where + after, "order_by": [key], "limit": EVERY_ROWS}, EVERY_ROWS)
+            out += [dict(zip(got["columns"], r, strict=True)) for r in got["rows"]]
+            if not got["more"]:
+                return out

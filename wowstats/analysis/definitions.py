@@ -51,6 +51,9 @@ import hashlib
 import json
 import re
 
+from wowstats.analysis import semantic
+from wowstats.analysis.semantic import CROSS_KEY, OURS, VIEWS_KEY
+
 _WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _LITERAL = re.compile(r"'(?:[^']|'')*'")
 _MODEL_PARTS = ("dimensions", "measures", "calculated_measures")
@@ -71,8 +74,6 @@ def graph(model_file: dict, sql_views: dict[str, str], who: str, tables) -> dict
     metric's node also lists its `models`. Pure: built from semantic.yaml as
     loaded, the model views' SQL (semantic.VIEWS), the character columns
     (semantic._WHO) and the prep's table names."""
-    from .semantic import CROSS_KEY, OURS, VIEWS_KEY
-
     g: dict[str, dict] = {}
     for t in tables:
         g[f"relation:{t}"] = {"d": _digest("table"), "deps": []}
@@ -128,15 +129,13 @@ def _dims(g: dict, models, names) -> list[str]:
 
 @functools.cache
 def _current(path: str, mtime_ns: int) -> dict[str, dict]:
-    from . import TABLES, semantic
+    from . import TABLES
 
     return graph(semantic._file(), semantic.VIEWS, semantic._WHO, TABLES)
 
 
 def current() -> dict[str, dict]:
     """Today's definitions (semantic.yaml as loaded, the model views)."""
-    from . import semantic
-
     p = semantic.MODEL_FILE
     return _current(str(p), p.stat().st_mtime_ns)
 

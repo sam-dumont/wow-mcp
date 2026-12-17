@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import re
 
-from wowstats.stores import parse_t
+from wowstats import eventcache, route
+from wowstats.analysis import copies, explored
+from wowstats.plan import facts
+from wowstats.plan.facts import guide_steps
+from wowstats.stores import SourceError, parse_t
 
 UNVERIFIED = "Historical route advice. The current Polestar step could not be verified."
 
@@ -14,9 +18,7 @@ STEP = re.compile(r"\bstep\s+#?(\d+)\b", re.I)
 def context(sem, ref, position: dict, state: dict) -> dict:
     if not position or not position.get("anchor_step"):
         return {}
-    from wowstats.plan.facts import ask, guide_steps
-
-    from . import explored
+    from wowstats.plan.facts import ask
 
     route = {k: position.get(k) for k in ("guide", "guide_title", "anchor_step", "anchor_title", "zone", "subzone")}
     # Older saved actions have free-form locations. Recover where the player
@@ -96,13 +98,6 @@ def past_finding(finding: dict, route: dict) -> str | None:
 
 
 def live(store, char: str, state: dict) -> dict:
-    from wowstats import eventcache
-    from wowstats.mcp import route
-    from wowstats.plan import facts
-    from wowstats.stores import SourceError
-
-    from . import copies
-
     if store is None:
         return {}
     try:

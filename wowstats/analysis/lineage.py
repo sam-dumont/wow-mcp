@@ -20,6 +20,8 @@ from __future__ import annotations
 import json
 import threading
 
+from wowstats.analysis import prep, semantic
+
 CONST = "number"  # a literal: scales a unit, has none of its own
 HUNDRED = "number 100"  # the literal 100: a share times it is a percent
 RATIO = "ratio"
@@ -87,7 +89,7 @@ class _Rel:
 
 
 def _table(name: str, ctes: dict) -> _Rel:
-    from . import TABLES, prep, semantic
+    from . import TABLES
 
     if name in ctes:
         return _Rel(ctes[name])

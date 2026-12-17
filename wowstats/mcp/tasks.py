@@ -18,7 +18,7 @@ per request):
 No task runs a model on the server. dashboard_refresh and analyse start
 nothing there (the caller's own model does the analysis, 2026-11-21), so
 they stay inline, and the server's automatic refreshes keep their own
-budget check (wowstats.analysis.auto), which no MCP call reaches.
+budget check (wowstats.mcp.auto), which no MCP call reaches.
 
 Where a task lives: FastMCP's task engine (fastmcp-tasks, Docket) on its
 in-process memory backend. One replica serves /mcp, so that is the whole
@@ -48,6 +48,8 @@ from fastmcp_tasks.context import get_task_context, get_task_scope
 from fastmcp_tasks.models import CreateTaskResult
 from mcp.shared.exceptions import MCPError
 from mcp_types import INVALID_PARAMS
+
+from wowstats.mcp import analysistools, tools
 
 # How long a finished task's answer is kept for `tasks/get` (ttlMs). The
 # answers are seconds of work: a client that hasn't polled in 15 minutes
@@ -155,8 +157,6 @@ class WowTasks(TasksExtension):
 
     async def intercept_tool_call(self, params, context, call_next):
         from fastmcp.server.dependencies import _is_client_tool_call
-
-        from . import analysistools, tools
 
         spec = tools.BY_NAME.get(params.name)
         if spec is None or not spec.task or not _is_client_tool_call():

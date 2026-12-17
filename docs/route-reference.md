@@ -37,7 +37,7 @@ CI (`route-reference.yml`) reruns it on every change and fails on a diff. The da
 | `turnins.<guide>` | every quest the guide hands in: `[quest, step, level, group]` |
 | `places` | quest givers, enders and dungeon entrances as `[uiMap, x, y]` |
 
-`ROUTE_REFERENCE_FILE` points at another file, `off` turns the comparison off.
+`ROUTE_REFERENCE_FILE` points at another file in this shape (`schema: 1`; any other file reads as unavailable), `off` turns the comparison off.
 
 ## Dungeon trips
 

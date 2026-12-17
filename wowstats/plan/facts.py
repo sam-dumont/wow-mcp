@@ -23,10 +23,27 @@ import statistics
 import time
 from datetime import UTC, datetime, timedelta
 
-from wowstats import ahshared, quests, timebounds, trainers
+from wowstats import (
+    ahshared,
+    analysis,
+    dungeonquests,
+    forever,
+    gear,
+    journal,
+    missing,
+    names,
+    quests,
+    route,
+    spending,
+    storemodels,
+    timebounds,
+    trainers,
+)
+from wowstats.analysis import kb, pages, prep, semantic, standing
 from wowstats.analysis.prep import TRAVEL  # the route position's rule, one copy
+from wowstats.eventstore import events_location
 from wowstats.gear import BADGE
-from wowstats.stores import opt_num, parse_t
+from wowstats.stores import env_account, opt_num, parse_t
 
 LEVELING = re.compile(r"^forever/(alliance|horde)/")
 TRAVEL_DEST = re.compile(r"^(?:fly|boat|tram|zeppelin|portal) to (.+)$", re.I)
@@ -67,8 +84,7 @@ def store_for(env: dict, like=None):
     """The stores, with vm-wow left out on purpose (no Battle.net data; the
     callers pass Battle.net's worn item ids, read live, to gather):
     from the settings, or the logs of an existing Store (`like`)."""
-    from wowstats.eventstore import events_location
-    from wowstats.stores import Store, env_account
+    from wowstats.stores import Store
 
     if like is not None:  # wowstats.stores.Store or the MCP's wowstats.mcp.store.Store
         return Store(like.vl_url, like.vl_archive_url, "", getattr(like, "stream", None) or like.logs_filter,
@@ -79,8 +95,6 @@ def store_for(env: dict, like=None):
 
 
 def last_seen(store) -> str:
-    from wowstats import names
-
     rows = names.fold_chars(store.vl(f"{store.stream} char:* | stats by (char) max(_time) as last_seen"))
     if not rows:
         raise LookupError("no character has any events yet")
@@ -91,8 +105,6 @@ def prices(store, days: int = 30, shared: str = "", *, char: str | None = None) 
     """The Auctionator scans (the player's own, or the install's shared
     scans of their houses: wowstats.ahshared): per item, the newest day's
     lowest buyout (copper), and the day."""
-    from wowstats import storemodels
-
     # The price list's read (shared by the build's readers: ahshared.build_scope), its lowest price only.
     rows = ahshared.price_rows(store, shared, start=datetime.now(UTC) - timedelta(days=days))
     _, rows = ahshared.for_character(store, char, rows) if char else ahshared.one_house(rows, None)
@@ -123,10 +135,6 @@ def gather(env: dict, char: str | None = None, now: float | None = None, store=N
     (owner, 2026-11-21). Without them, the stored events alone. `pvp`:
     whether PvP rewards count (None: the character's saved toggle,
     wowstats.gearmode)."""
-    from wowstats import analysis
-    from wowstats.analysis import kb, prep
-    from wowstats.mcp import route
-
     store = store_for(env, store)
     char = prep.norm(char or env.get("DEFAULT_CHAR", "") or last_seen(store))
     rows = prep.source_events(store, store.stream, char)
@@ -134,8 +142,6 @@ def gather(env: dict, char: str | None = None, now: float | None = None, store=N
         raise LookupError(f"no events for {char}")
     knowledge = kb.shared(env)
     advice = None
-    from wowstats import gear
-
     loot: dict = {}
     if pvp is None:
         from wowstats import gearmode
@@ -146,9 +152,7 @@ def gather(env: dict, char: str | None = None, now: float | None = None, store=N
         gi = {**gi, "pvp": pvp}
     with contextlib.suppress(gear.GearError):
         if gi is not None:
-            from wowstats.views import gear_args
-
-            advice = gear.advise(gear.reference(), gi["sheet"], every=True, mode=mode, **gear_args(gi))
+            advice = gear.advise(gear.reference(), gi["sheet"], every=True, mode=mode, **gear.gear_args(gi))
             loot = gear.instance_loot(gear.reference(), gi["sheet"], level=gi["level"], weights=gi["weights"],
                                       bis=advice.get("bis_by_slot"), mode=mode, held=gi.get("held"),
                                       fights=gi.get("fights"))
@@ -203,8 +207,6 @@ def recorder_state(store, rows: list[dict]) -> str | None:
     """'on' when the Recorder's events arrive; else what the shipper's setup
     report says ('off': installed, switch not on; 'missing': not installed);
     None when there is no report (an older shipper)."""
-    from wowstats import missing
-
     if any(r.get("feed") == "wow-recorder" for r in rows):
         return "on"
     try:
@@ -242,8 +244,6 @@ def header(db) -> dict:
 
 def rows_of(layer, ro, **q) -> list[dict]:
     """One query_metric question's rows as dicts, never cut unless it asks for a limit."""
-    from wowstats.analysis import semantic
-
     got = semantic.run(layer, ro, {"limit": semantic.MAX_LIMIT, **q})
     if got["more"] and "limit" not in q:  # a limit asked for cuts on purpose
         raise RuntimeError(f"more than {semantic.MAX_LIMIT} rows for {q.get('group_by')}")
@@ -310,7 +310,7 @@ def hubs() -> set[str]:
     capitals: the towns, from the route's own titles."""
     global _HUBS
     if _HUBS is None:
-        from wowstats.mcp import route
+        from wowstats import route
 
         ref = route.reference()
         out = set(CITIES)
@@ -391,15 +391,11 @@ def semantic_of(db, sem=None) -> tuple:
     once and hands it to each reader."""
     if sem is not None:
         return sem
-    from wowstats.analysis import semantic
-
     return semantic.local(db)
 
 
 def ask(sem, **qy) -> list[dict]:
     """Every row of one semantic-layer question (wowstats.analysis.semantic.rows)."""
-    from wowstats.analysis import semantic
-
     return semantic.rows(*sem, qy)
 
 
@@ -440,8 +436,6 @@ def open_quests(db, level: int, sem=None) -> list[dict]:
     handed in with the Recorder off, its reward worn or Questie's list
     saying so), so nothing tells him to go back for a quest he finished. In
     the order of their last news: objectives done, else the accept."""
-    from wowstats import forever
-
     sem = semantic_of(db, sem)
     rows = ask(sem, metrics=["quest_accepted_t", "quest_complete_t"],
                group_by=["quest_id", "quest", "zone", "level_accepted"],
@@ -518,8 +512,6 @@ def cite(r: dict) -> dict:
 
 def metric_row(sem: tuple, q: dict) -> dict:
     """The one row of a query_metric question without group_by (or {})."""
-    from wowstats.analysis import semantic
-
     got = semantic.run(*sem, q)
     return dict(zip(got["columns"], got["rows"][0], strict=True)) if got["rows"] else {}
 
@@ -528,8 +520,6 @@ def since_local(t: float) -> str:
     """A Unix time as query_metric's `since`: the local time to the second,
     in the zone the prep's local times are in."""
     from zoneinfo import ZoneInfo
-
-    from wowstats.analysis import prep
 
     return datetime.fromtimestamp(t, ZoneInfo(prep.TZ_NAME)).strftime("%Y-%m-%dT%H:%M:%S")
 
@@ -569,8 +559,6 @@ def upgrade_key(u: dict) -> tuple:
 def upgrade_facts(sem: tuple) -> dict[tuple, dict]:
     """Per upgrade_key, the `upgrades` model's numbers: gain, share of the
     gear and the two BiS percents (delta_pct, their difference)."""
-    from wowstats.analysis import semantic
-
     got = semantic.run(*sem, {"metrics": ["upgrade_gain", "upgrade_gain_share_pct", "upgrade_bis_pct",
                                           "upgrade_bis_pct_worn"], "group_by": ["item_id", "slot_id", "with_item_id"]},
                        semantic.EVERY_ROW)
@@ -652,8 +640,6 @@ def gold_rate(db, now: float | None = None, sem: tuple | None = None, levels: li
     show as spent (training: measured on the purse, else the trainer's price,
     wowstats.spending.settle), the income that makes and the part
     no record explains. No forecast: two rates and what they rest on."""
-    from wowstats import spending
-
     sem = sem or semantic_of(db)
     snap = metric_row(sem, {"metrics": ["snapshot_count", "snapshot_first_level", "snapshot_first_xp",
                                         "snapshot_last_level", "snapshot_last_xp"]})
@@ -694,8 +680,6 @@ def gold_rate(db, now: float | None = None, sem: tuple | None = None, levels: li
 def played_between(levels: list[dict], a: tuple, b: tuple) -> float | None:
     """wowstats.journal.played_between over the prep's levels (level_rows:
     the layer's played_s and level_xp)."""
-    from wowstats import journal
-
     rows = [{"level": lv["level"], "seconds": lv["played_s"], "xp": lv["xp"], "partial": bool(lv["partial"])}
             for lv in levels]
     return journal.played_between(rows, a, b)
@@ -705,8 +689,6 @@ def measured_pace(db, sem=None) -> dict:
     """The tile's pace (wowstats.analysis.pages.pace) for the planner:
     xp_per_hour whole, its basis (leveling or played), the XP per played hour
     and where /played went on those levels (time_split, hours)."""
-    from wowstats.analysis import pages
-
     pc = pages.pace(ask_on(db, sem)) or {}
     return {"xp_per_hour": pages.whole(pc.get("xp_per_hour")), "basis": pc.get("basis"),
             "per_played_hour": pages.whole(pc.get("per_played_hour")),
@@ -718,8 +700,6 @@ def ask_on(db, sem=None):
     `db` (wowstats.analysis.semantic.local), or the copy `sem` already made:
     `ask(**query) -> rows as dicts`. extract() makes one copy and hands it on."""
     import warnings
-
-    from wowstats.analysis import semantic
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")  # BSL's own deprecation notes
@@ -866,8 +846,6 @@ def loot_value(db, cards, scans: dict, days: float = 14, now: float | None = Non
     outside dungeons: at a vendor (the client's sell price) and, for what he
     scanned, at his own Auctionator prices. The items (looted_items outside
     a dungeon trip) and the time (online_s outside a dungeon) are metrics."""
-    from wowstats.analysis import semantic
-
     sem = sem or semantic_of(db)
     since = since_local((now or time.time()) - days * 86400)
     online = metric_row(sem, {"metrics": ["online_s"], "since": since,
@@ -978,8 +956,6 @@ def dungeon_quests(knowledge, side: str | None, runs: dict) -> dict[str, dict]:
     and why. {area ID: {quests, other_side}}: `other_side` counts the other
     side's quests, so a dungeon with only those (Ragefire Chasm for the
     Alliance) reads as the other side's."""
-    from wowstats import dungeonquests, forever
-
     from .estimate import dkey
 
     outdoor = dungeonquests.data().get("outdoor") or {}
@@ -1080,8 +1056,6 @@ def objective_dungeons() -> dict[int, str]:
     """{quest id: dungeon area id} for the dungeon quests (forever-reference `quest_work` type 81) with no
     zone whose foe is one of a dungeon's creatures (data/dungeons/kill-xp.json): the quest's work is done
     inside that dungeon. A foe in two dungeons places the quest in neither."""
-    from wowstats import forever
-
     from . import dungeonxp
     from .estimate import dkey
 
@@ -1109,8 +1083,6 @@ def _one_per_title(rows: list[dict]) -> list[dict]:
     that share a title (forever.data()["parts"]) stay apart. The row kept
     is the first with XP; `variants` lists every ID, so any of them done or
     in the log counts."""
-    from wowstats import forever
-
     parts = (forever.data() or {}).get("parts") or {}
     out: list[dict] = []
     by: dict[tuple, dict] = {}
@@ -1146,8 +1118,6 @@ def dungeons_near(level: int) -> list[dict]:
     an area with the instance's range too: Sunken Temple's map also holds
     The Temple of Atal'Hakkar, City of Dalaran's Fel Grove), then Forever's
     new ones the client's tables don't list (the KB's)."""
-    from wowstats import forever
-
     from .dungeonview import kb_areas
 
     out = []
@@ -1282,7 +1252,7 @@ def extract(db, knowledge, ref, *, advice: dict | None = None, scans: dict | Non
     ups = upgrades(sem, (advice or {}).get("upgrades_all") or [])
     for u in ups:
         u["ah_copper"] = (scans.get(u.get("item_id")) or {}).get("copper")
-    from wowstats.analysis import rank, routeadvice, standing
+    from wowstats.analysis import rank, routeadvice
 
     st = state or {}
     coaching_route = routeadvice.context(sem, ref, pos, st)
