@@ -322,27 +322,50 @@ class Catalog:
                     self.build, self.checked = d["build"], float(d["checked"])
                 if self.cards and time.time() - self.checked < DAY:
                     return
-            from wowstats.upstream import Upstream, build_of, builds_url, fetch
-            from wowstats.upstream import write_file as _write
+            from wowstats import upstream
 
-            try:
-                build = build_of(fetch(builds_url(self.wago, self.product)))
-                if build != self.build or not self.cards:
-                    self._refresh(build, fetch, Upstream)
-            except (Upstream, ValueError, KeyError, TypeError):
-                pass  # keep what we have; try again tomorrow
-            self.checked = time.time()
-            if self.file and self.cards:
-                with contextlib.suppress(OSError):
-                    _write(self.file, json.dumps({"format": self.FORMAT, "build": self.build, "checked": self.checked,
-                                                  "cards": {str(k): v for k, v in self.cards.items()},
-                                                  "enchants": {str(k): v for k, v in self.enchants.items()},
-                                                  "icon_files": {str(k): v for k, v in self.icon_files.items()},
-                                                  "subclasses": {f"{c}:{sc}": v
-                                                                 for (c, sc), v in self.subclasses.items()}},
-                                                 separators=(",", ":"), ensure_ascii=False).encode())
+            if upstream.fetch_later(self, self.refresh):  # a serving process: never in a request
+                return
+            self._keep(self._download())
 
-    def _refresh(self, build: str, fetch, Upstream) -> None:  # noqa: N803 - the exception class passed in
+    def refresh(self) -> None:
+        """The tables from wago.tools, then kept (fetch_later's work: the
+        downloads outside the lock, so a reader never waits on them)."""
+        got = self._download()
+        with self.lock:
+            self._keep(got)
+
+    def _download(self) -> tuple | None:
+        """(build, cards, enchants, icon files, subclasses), or None when
+        wago.tools didn't give them (keep what we have; try again tomorrow)."""
+        from wowstats.upstream import Upstream, build_of, builds_url, fetch
+
+        try:
+            build = build_of(fetch(builds_url(self.wago, self.product)))
+            if build == self.build and self.cards:
+                return None
+            return self._refresh(build, fetch, Upstream)
+        except (Upstream, ValueError, KeyError, TypeError):
+            return None
+
+    def _keep(self, got: tuple | None) -> None:
+        """Under the lock: the downloaded tables in, and on disk."""
+        from wowstats.upstream import write_file as _write
+
+        if got is not None:
+            self.build, self.cards, self.enchants, self.icon_files, self.subclasses = got
+        self.checked = time.time()
+        if self.file and self.cards:
+            with contextlib.suppress(OSError):
+                _write(self.file, json.dumps({"format": self.FORMAT, "build": self.build, "checked": self.checked,
+                                              "cards": {str(k): v for k, v in self.cards.items()},
+                                              "enchants": {str(k): v for k, v in self.enchants.items()},
+                                              "icon_files": {str(k): v for k, v in self.icon_files.items()},
+                                              "subclasses": {f"{c}:{sc}": v
+                                                             for (c, sc), v in self.subclasses.items()}},
+                                             separators=(",", ":"), ensure_ascii=False).encode())
+
+    def _refresh(self, build: str, fetch, Upstream) -> tuple:  # noqa: N803 - the exception class passed in
         from wowstats import gear
         from wowstats.upstream import table_url
 
@@ -384,8 +407,7 @@ class Catalog:
         names = {**self._era_names({str(r["ID"]) for r in item_rows}, fetch, Upstream),
                  **(forever.data().get("items") or {})}
         cards = build_cards(_rows(table("ItemSparse")), item_rows, icons, sets, subs, polestar, app_icons, names)
-        self.cards, self.enchants, self.build = cards, enchants, build
-        self.icon_files, self.subclasses = icons, {k: v for k, v in subs.items() if v}
+        return build, cards, enchants, icons, {k: v for k, v in subs.items() if v}
 
     def _era_names(self, ids: set[str], fetch, Upstream) -> dict[str, str]:  # noqa: N803
         """The Classic Era client's item names for `ids` ({} when wago.tools

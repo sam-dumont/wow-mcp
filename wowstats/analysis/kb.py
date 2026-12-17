@@ -105,6 +105,9 @@ def parse_md(text: str, name: str) -> dict:
             "source": meta.get("source", ""), "date": meta.get("date", ""), "label": meta.get("label", "")}
 
 
+GAME_FILE = "kb-game.json.gz"  # GameTables' cache, in MODEL3D_CACHE_DIR
+
+
 class GameTables:
     """Forever's client tables from wago.tools, as KB documents."""
 
@@ -114,42 +117,54 @@ class GameTables:
 
     def docs(self) -> tuple[list[dict], str | None]:
         """(documents, build) from the cache when it is under a day old, else
-        from wago.tools; ([], None) when neither has them."""
+        from wago.tools; ([], None) when neither has them. In a serving
+        process (upstream.fetch_later) a stale or missing cache is fetched in
+        its own thread and this answers at once with what the cache has."""
         if not self.on:
             return [], None
+        cached = self._cached()  # a whole file or none (write_file): no lock to read it
+        if cached and time.time() - cached["checked"] < DAY:
+            return cached["docs"], cached["build"]
+        if upstream.fetch_later(self, self.refresh):
+            return (cached["docs"], cached["build"]) if cached else ([], None)
         with self.lock:
-            cached = self._cached()
-            if cached and time.time() - cached["checked"] < DAY:
-                return cached["docs"], cached["build"]
-            from wowstats.upstream import Upstream, build_of, builds_url, fetch, table_url
-            from wowstats.upstream import write_file as _write
+            return self._fetched(cached)
 
-            try:
-                build = build_of(fetch(builds_url(self.wago, self.product)))
-                if cached and cached["build"] == build:
-                    docs = cached["docs"]
-                else:
-                    tables = {}
-                    for t in GAME_TABLES:
-                        body = fetch(table_url(self.wago, t, build), timeout=180)
-                        tables[t] = list(csv.DictReader(io.StringIO((body or b"").decode("utf-8-sig"))))
-                    docs = game_docs(tables, f"Forever client tables {build} (wago.tools, product {self.product})")
-                    if self.product == upstream.PRODUCT and build == talent_hotfixes.BUILD:
-                        docs = talent_hotfixes.game_docs(docs)
-            except (Upstream, ValueError, KeyError, TypeError):
-                return (cached["docs"], cached["build"]) if cached else ([], None)
-            if self.cache:
-                with contextlib.suppress(OSError):
-                    _write(self.cache / "kb-game.json.gz", gzip.compress(json.dumps(
-                        {"build": build, "checked": time.time(), "docs": docs, "format": 2},
-                        separators=(",", ":")).encode(),
-                        mtime=0))
-            return docs, build
+    def refresh(self) -> None:
+        """fetch_later's work: the tables from wago.tools into the cache."""
+        with self.lock:
+            self._fetched(self._cached())
+
+    def _fetched(self, cached: dict | None) -> tuple[list[dict], str | None]:
+        from wowstats.upstream import Upstream, build_of, builds_url, fetch, table_url
+        from wowstats.upstream import write_file as _write
+
+        try:
+            build = build_of(fetch(builds_url(self.wago, self.product)))
+            if cached and cached["build"] == build:
+                docs = cached["docs"]
+            else:
+                tables = {}
+                for t in GAME_TABLES:
+                    body = fetch(table_url(self.wago, t, build), timeout=180)
+                    tables[t] = list(csv.DictReader(io.StringIO((body or b"").decode("utf-8-sig"))))
+                docs = game_docs(tables, f"Forever client tables {build} (wago.tools, product {self.product})")
+                if self.product == upstream.PRODUCT and build == talent_hotfixes.BUILD:
+                    docs = talent_hotfixes.game_docs(docs)
+        except (Upstream, ValueError, KeyError, TypeError):
+            return (cached["docs"], cached["build"]) if cached else ([], None)
+        if self.cache:
+            with contextlib.suppress(OSError):
+                _write(self.cache / GAME_FILE, gzip.compress(json.dumps(
+                    {"build": build, "checked": time.time(), "docs": docs, "format": 2},
+                    separators=(",", ":")).encode(),
+                    mtime=0))
+        return docs, build
 
     def _cached(self) -> dict | None:
         if not self.cache:
             return None
-        p = self.cache / "kb-game.json.gz"
+        p = self.cache / GAME_FILE
         with contextlib.suppress(OSError, ValueError, KeyError):
             d = json.loads(gzip.decompress(p.read_bytes()))
             d["checked"] = float(d["checked"])
@@ -1070,14 +1085,31 @@ def reset_shared() -> None:
     kbcache.clear()
 
 
+def game_cache(env: dict | None = None) -> Path | None:
+    """Where GameTables keeps Forever's client tables; None when they are
+    off. Wago's tables, like the item and talent catalogs: WOW_ITEMS=off (the
+    compose kit's small preset) means no download from there at all."""
+    env = os.environ if env is None else env
+    off = ("off", "0", "false", "no")
+    if (env.get("KB_GAME_TABLES", "on").strip().lower() in off
+            or env.get("WOW_ITEMS", "on").strip().lower() in off):
+        return None
+    return Path(env.get("MODEL3D_CACHE_DIR") or Path(tempfile.gettempdir()) / "wow-stats-model3d") / GAME_FILE
+
+
 def shared(env: dict | None = None) -> KB:
     """One KB per process, rebuilt once a day at most: the MCP tools, the
     planner and the MCP tools read this one; the nightly analysis builds its own."""
     with _SHARED_LOCK:
         k = _SHARED.get("kb")
-        if k is None or time.time() - _SHARED.get("at", 0) > DAY:
+        # Built while the game tables were still on their way (upstream.fetch_later): again once they are in.
+        # Once: a cache file the build can't read would otherwise rebuild it at every call.
+        game = game_cache(env)
+        late = (k is not None and k.meta.get("game_build") is None and not _SHARED.get("late")
+                and game is not None and game.is_file())
+        if k is None or late or time.time() - _SHARED.get("at", 0) > DAY:
             k = build(env)
-            _SHARED.update(kb=k, at=time.time())
+            _SHARED.update(kb=k, at=time.time(), late=late)
         return k
 
 
@@ -1101,13 +1133,8 @@ def build(env: dict | None = None, game: GameTables | None = None) -> KB:
             cache.mkdir(parents=True, exist_ok=True)
         except OSError:
             cache = None
-        # Wago's tables, like the item and talent catalogs: WOW_ITEMS=off (the
-        # compose kit's small preset) means no download from there at all.
-        off = ("off", "0", "false", "no")
-        on = (env.get("KB_GAME_TABLES", "on").strip().lower() not in off
-              and env.get("WOW_ITEMS", "on").strip().lower() not in off)
         game = GameTables(allow(env.get("MODEL3D_WAGO_URL", WAGO_URL)), env.get("MODEL3D_PRODUCT", PRODUCT), cache,
-                          on=on)
+                          on=game_cache(env) is not None)
     gdocs, build_id = game.docs()
     meta["game_build"] = build_id
     levels = zone_levels(docs)

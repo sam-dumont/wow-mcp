@@ -1063,7 +1063,12 @@ class App:
         """The person's item facts and suffix tables, as data_mark says them."""
         f = self.item_facts.facts()
         facts = f"{len(f.items)}:{len(f.budget)}:{sum(int(v.get('h') or 0) for v in f.items.values())}"
-        from wowstats import itemsuffix
+        from wowstats import itemcard, items, itemsuffix, talents, upstream
+        from wowstats.analysis import kb
+
+        # wago.tools' tables on disk: an answer made before one came (upstream.fetch_later) is made again.
+        facts += ":tables-" + upstream.tables_mark((items.shared().file, itemcard.shared().file,
+                                                     talents.shared().file, kb.game_cache(self.env)))
 
         if suffix_build := itemsuffix.mark(self.env):
             facts += f":suffixes-{suffix_build}"
@@ -2503,6 +2508,11 @@ def build_hooks(env: dict, app: App, tenancy=None):
 
 
 def main() -> int:
+    from wowstats import upstream
+
+    # wago.tools' tables are fetched beside the requests, never in one (upstream.fetch_later): here and in
+    # every process this one starts.
+    os.environ[upstream.LATER_ENV] = "1"
     env = dict(os.environ)
     try:
         workers = buildproc.workers(env)

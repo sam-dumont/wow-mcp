@@ -65,27 +65,47 @@ class Items:
                     self.build, self.checked = d["build"], float(d["checked"])
                 if self.table and time.time() - self.checked < DAY:
                     return
-            from wowstats.upstream import Upstream, build_of, builds_url, fetch, table_url
-            from wowstats.upstream import write_file as _write
+            from wowstats import upstream
 
-            try:
-                build = build_of(fetch(builds_url(self.wago, self.product)))
-                if build != self.build or not self.table:
-                    body = fetch(table_url(self.wago, "ItemSparse", build), timeout=120)
-                    if not body:
-                        raise Upstream(f"wago.tools has no ItemSparse table for {build}")
-                    rows = csv.DictReader(io.StringIO(body.decode("utf-8-sig")))
-                    self.table = {int(r["ID"]): (r.get("Display_lang") or "", int(r.get("OverallQualityID") or 0))
-                                  for r in rows if (r.get("ID") or "").isdigit()}
-                    self.build = build
-            except (Upstream, ValueError, KeyError, TypeError):
-                pass  # keep what we have (or the gear data's names); try again tomorrow
-            self.checked = time.time()
-            if self.file and self.table:
-                with contextlib.suppress(OSError):
-                    _write(self.file, json.dumps({"build": self.build, "checked": self.checked,
-                                                  "items": {str(k): list(v) for k, v in self.table.items()}},
-                                                 separators=(",", ":")).encode())
+            if upstream.fetch_later(self, self.refresh):  # a serving process: never in a request
+                return
+            self._keep(self._download())
+
+    def refresh(self) -> None:
+        """The table from wago.tools, then kept (fetch_later's work: the
+        download outside the lock, so a reader never waits on it)."""
+        got = self._download()
+        with self.lock:
+            self._keep(got)
+
+    def _download(self) -> tuple[str, dict] | None:
+        from wowstats.upstream import Upstream, build_of, builds_url, fetch, table_url
+
+        try:
+            build = build_of(fetch(builds_url(self.wago, self.product)))
+            if build == self.build and self.table:
+                return build, self.table
+            body = fetch(table_url(self.wago, "ItemSparse", build), timeout=120)
+            if not body:
+                raise Upstream(f"wago.tools has no ItemSparse table for {build}")
+            rows = csv.DictReader(io.StringIO(body.decode("utf-8-sig")))
+            return build, {int(r["ID"]): (r.get("Display_lang") or "", int(r.get("OverallQualityID") or 0))
+                           for r in rows if (r.get("ID") or "").isdigit()}
+        except (Upstream, ValueError, KeyError, TypeError):
+            return None  # keep what we have (or the gear data's names); try again tomorrow
+
+    def _keep(self, got: tuple[str, dict] | None) -> None:
+        """Under the lock: the downloaded table in, and on disk."""
+        from wowstats.upstream import write_file as _write
+
+        if got is not None:
+            self.build, self.table = got
+        self.checked = time.time()
+        if self.file and self.table:
+            with contextlib.suppress(OSError):
+                _write(self.file, json.dumps({"build": self.build, "checked": self.checked,
+                                              "items": {str(k): list(v) for k, v in self.table.items()}},
+                                             separators=(",", ":")).encode())
 
 
 _shared: Items | None = None

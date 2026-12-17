@@ -11,6 +11,7 @@ import os
 import re
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -226,6 +227,50 @@ def fetch_patiently(url: str, timeout: int = 180, budget: float | None = None, s
             sleep(pause)
             _RETRY_SPENT[0] += pause
             wait *= 2
+
+
+# A process that serves pages (`ui` and its builders) never waits for wago.tools in a request: the item,
+# card, talent and KB tables a request finds missing or a day old are fetched in their own thread
+# (fetch_later), and the request goes on with what is on disk or in memory. On 17 Dec 2026 a release's
+# local demo check held its page busy past 6 minutes: an answer waited on a table download (120 to 180 s
+# a table, several tables) while wago.tools was slow; a stand-in that never sent a table did it every
+# time. The answers made without a table are made again once it is on disk (tables_mark, in the data
+# mark). `ui` turns it on for itself and every process it starts (its builders, their gear workers);
+# off (a test, the publisher, a CLI), the caller fetches, as before.
+LATER_ENV = "WOW_TABLES_LATER"
+_LATER_LOCK = threading.Lock()
+_LATER: set[int] = set()
+
+
+def fetch_later(owner, work) -> bool:
+    """In a serving process (LATER_ENV): `work()` runs in its own thread,
+    one at a time per `owner`, and True says the caller goes on without
+    waiting. False: the caller fetches itself."""
+    if os.environ.get(LATER_ENV) != "1":
+        return False
+    with _LATER_LOCK:
+        if id(owner) in _LATER:
+            return True
+        _LATER.add(id(owner))
+
+    def run():
+        try:
+            work()
+        except Exception as e:  # noqa: BLE001 - a table that didn't come: tried again at its next ask
+            print(f"wago.tools tables: {e!r}", file=sys.stderr, flush=True)
+        finally:
+            with _LATER_LOCK:
+                _LATER.discard(id(owner))
+
+    threading.Thread(target=run, name="wago-tables", daemon=True).start()
+    return True
+
+
+def tables_mark(paths) -> str:
+    """Which of the table files `paths` are on disk, one digit each: what
+    the data mark adds, so the answers made before a table came are made
+    again once it is there."""
+    return "".join("1" if p is not None and p.is_file() else "0" for p in paths)
 
 
 def cached_icon(cache: Path | None, size: str, name: str) -> bytes | None:
