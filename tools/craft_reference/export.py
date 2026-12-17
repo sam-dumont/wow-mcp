@@ -77,9 +77,11 @@ HOTFIXES = ROOT / "data" / "client-hotfixes.json"
 CRAFTING = {129: "First Aid", 164: "Blacksmithing", 165: "Leatherworking", 171: "Alchemy", 185: "Cooking",
             186: "Mining", 197: "Tailoring", 202: "Engineering", 333: "Enchanting"}
 TABLES = ("SkillLineAbility", "SpellReagents", "SpellEffect", "ItemEffect", "ItemXItemEffect", "ItemSparse",
-          "SpellName", "SpellMisc", "SpellCastTimes", "SpellCooldowns", "SpellTotems", "TotemCategory")
+          "SpellName", "SpellMisc", "SpellCastTimes", "SpellCooldowns", "SpellTotems", "TotemCategory",
+          "SpellItemEnchantment", "SpellEquippedItems")
 CREATE_ITEM = "24"  # SpellEffect.Effect: create an item
 LEARN_TRIGGER = "6"  # ItemEffect.TriggerType: on learn (a recipe item)
+USE_TRIGGER = "0"  # ItemEffect.TriggerType: on use (food, a potion)
 BIND_ON_PICKUP = 1
 COIN = {"g": 10000, "s": 100, "c": 1}
 MONEY = r"\d+[gsc](?: \d+[gsc])*"
@@ -346,6 +348,23 @@ def client(build: str) -> dict:
     gates = {k: [i(sparse[k].get("MinFactionID")), i(sparse[k]["MinReputation"])] for k in teaches
              if k in sparse and i(sparse[k].get("MinReputation")) > 0 and i(sparse[k].get("MinFactionID")) > 0}
     tools = tool_tables(t["SpellTotems"], t["TotemCategory"], sparse, recipes)
+    by_spell: dict[str, list[dict]] = {}
+    for e in t["SpellEffect"]:
+        if i(e.get("DifficultyID")) == 0:
+            by_spell.setdefault(e["SpellID"], []).append(e)
+    # The buff a made food or drink leaves (its use spells, ItemEffect TriggerType 0): what Cooking's answers
+    # rank food by. Enchanting's enchants and their stats, for the character's own slots.
+    uses: dict[str, list[str]] = {}
+    for x in t["ItemXItemEffect"]:
+        e = effect.get(x["ItemEffectID"])
+        if e and e["TriggerType"] == USE_TRIGGER:
+            uses.setdefault(x["ItemID"], []).append(e["SpellID"])
+    buffs = {}
+    for k in sorted({str(e["i"]) for e in recipes.values() if e.get("i")}, key=int):
+        b = food_buff(uses.get(k, []), by_spell, names)
+        if b:
+            buffs[k] = b
+    ench_spells, ench_stats = enchants(recipes, t, by_spell)
     made = {str(e["i"]) for e in recipes.values() if e.get("i")}
     bop = sorted(int(k) for k in made | teaches.keys() if i((sparse.get(k) or {}).get("Bonding")) == BIND_ON_PICKUP)
     # SellPrice: what a vendor pays for one made item (copper): the value of a craft past what the auction
@@ -362,7 +381,161 @@ def client(build: str) -> dict:
     return {"recipes": dict(sorted(recipes.items(), key=lambda kv: int(kv[0]))),
             "patterns": dict(sorted(teaches.items(), key=lambda kv: int(kv[0]))),
             "pattern_gates": dict(sorted(gates.items(), key=lambda kv: int(kv[0]))), "bop": bop, "sell": sell,
-            "tools": tools, "_stack": stack, "_buy": buy}
+            "tools": tools, "buffs": buffs, "enchants": ench_spells, "enchant_stats": ench_stats,
+            "_stack": stack, "_buy": buy}
+
+
+# What a buff or an enchant adds, in the gear weights' stat keys (wowstats.gear stat_weight): a SpellEffect's
+# aura (EffectAura) and its EffectMiscValue_0, read on the 1.60.1 client's food and enchant spells. Stats the
+# weights don't score (resistances, gathering skills, speed) are named, not scored: `other`.
+PRIMARY = {0: "str", 1: "agi", 2: "sta", 3: "int", 4: "spi"}
+SCHOOL = {2: "spHoly", 4: "spFire", 8: "spNature", 16: "spFrost", 32: "spShadow", 64: "spArcane"}
+ALL_MAGIC = 126
+ITEM_STAT = {3: "agi", 4: "str", 5: "int", 6: "spi", 7: "sta", 12: "defense", 38: "ap", 39: "rap", 41: "heal",
+             42: "sp", 43: "mp5", 45: ("sp", "heal"), 46: "hp5", 48: "blockValue", 84: "spHoly", 85: "spFire",
+             86: "spNature", 87: "spFrost", 88: "spShadow", 89: "spArcane"}
+APPLY_AURA, EQUIP_SPELL, ENCHANT_STAT, ENCHANT_RESIST, ENCHANT_DAMAGE, ENCHANT_ITEM = "6", 3, 5, 4, 2, "53"
+PERIODIC_VALUE, PERIODIC_TRIGGER = "227", "23"  # Forever's food passes the amount to Well Fed (227)
+
+
+def aura_stats(aura: int, misc: int, amount: float) -> dict:
+    """{stat key: amount} for one aura, {"other": text} for an aura the weights don't score, {} for none."""
+    if amount == 0:
+        return {}
+    if aura == 29:  # MOD_STAT
+        return {k: amount for k in PRIMARY.values()} if misc == -1 else (
+            {PRIMARY[misc]: amount} if misc in PRIMARY else {})
+    if aura in (13, 135):  # MOD_DAMAGE_DONE, MOD_HEALING_DONE
+        if aura == 135:
+            return {"heal": amount}
+        if misc & ALL_MAGIC == ALL_MAGIC:
+            return {"sp": amount}
+        return {SCHOOL[b]: amount for b in SCHOOL if misc & b}
+    simple = {85: "mp5", 84: "hp5", 99: "ap", 124: "rap", 52: "crit", 57: "spellCrit", 54: "hit", 55: "spellHit",
+              49: "dodge", 47: "parry", 51: "block"}
+    if aura in simple:
+        return {simple[aura]: amount}
+    if aura == 290:  # MOD_CRIT_PCT: melee, ranged and spells
+        return {"crit": amount, "spellCrit": amount}
+    if aura == 30 and misc == 95:  # MOD_SKILL Defense
+        return {"defense": amount}
+    if aura == 22:  # MOD_RESISTANCE: armour is bit 1
+        return {"armor": amount} if misc == 1 else {"other": f"+{amount:g} resistance"}
+    return {"other": f"aura {aura}"}
+
+
+def _add(into: dict, more: dict) -> None:
+    for k, v in more.items():
+        if k == "other":
+            into.setdefault("other", [])
+            for x in v if isinstance(v, list) else [v]:
+                if x not in into["other"]:
+                    into["other"].append(x)
+        else:
+            into[k] = into.get(k, 0) + v
+
+
+def spell_stats(spell: str, effects: dict) -> dict:
+    """The stats one spell's auras give."""
+    out: dict = {}
+    for e in effects.get(spell, []):
+        if e["Effect"] == APPLY_AURA:
+            _add(out, aura_stats(i(e["EffectAura"]), i(e["EffectMiscValue_0"]), float(e["EffectBasePointsF"] or 0)))
+    return out
+
+
+def food_buff(spells: list[str], effects: dict, names: dict) -> dict | None:
+    """The buff an eaten or drunk item leaves (Well Fed and its kin): {spell, name, stats} from its use spells'
+    triggered spells. Forever's food (Nutritious Food) gives the amount on its own aura 227 effect and the stat
+    on the triggered Well Fed's (base points 1 there); Classic's (aura 23) on the triggered spell."""
+    for sp in spells:
+        for e in effects.get(sp, []):
+            trig = e.get("EffectTriggerSpell") or "0"
+            if e["Effect"] != APPLY_AURA or e["EffectAura"] not in (PERIODIC_VALUE, PERIODIC_TRIGGER) or trig == "0":
+                continue
+            stats: dict = {}
+            for f in effects.get(trig, []):
+                if f["Effect"] != APPLY_AURA:
+                    continue
+                amount = float(e["EffectBasePointsF"] or 0) if e["EffectAura"] == PERIODIC_VALUE \
+                    else float(f["EffectBasePointsF"] or 0)
+                _add(stats, aura_stats(i(f["EffectAura"]), i(f["EffectMiscValue_0"]), amount))
+            if stats and set(stats) != {"other"}:
+                return {"spell": i(trig), "name": names.get(trig), "stats": stats}
+    return None
+
+
+def enchant_stats(row: dict, effects: dict) -> dict:
+    """What one SpellItemEnchantment adds: its equip spells' auras, its stat lines (ItemStat ids), resistances,
+    weapon damage; a proc or on-use effect is named in `other`, never scored."""
+    out: dict = {}
+    for k in range(3):
+        kind, arg, pts = i(row.get(f"Effect_{k}")), i(row.get(f"EffectArg_{k}")), i(row.get(f"EffectPointsMin_{k}"))
+        if kind == EQUIP_SPELL:
+            _add(out, spell_stats(str(arg), effects))
+        elif kind == ENCHANT_STAT and arg in ITEM_STAT:
+            keys = ITEM_STAT[arg]
+            _add(out, {key: pts for key in (keys if isinstance(keys, tuple) else (keys,))})
+        elif kind == ENCHANT_RESIST:
+            _add(out, {"armor": pts} if arg == 0 else {"other": f"+{pts} resistance"})
+        elif kind == ENCHANT_DAMAGE:
+            _add(out, {"wpndmg": pts})
+        elif kind:
+            _add(out, {"other": "proc or on-use effect"})
+    return out
+
+
+# Character slots (the shipper's `slot`) an enchant's equipped-item rule reaches (SpellEquippedItems):
+# InventoryType bits for armour, the item class for weapons.
+INV_SLOT = {2: 2, 5: 5, 20: 5, 8: 8, 9: 9, 10: 10, 16: 15, 14: 17, 23: 17}
+WEAPON_CLASS, ARMOR_CLASS, SHIELD_SUBCLASS = 2, 4, 6
+TWO_HAND_SUBCLASSES = (1, 5, 6, 8, 10)  # two-handed axe, mace, polearm, sword, staff
+
+
+def enchant_slots(rule: dict | None) -> list[int]:
+    """The character slots one enchant spell reaches."""
+    if not rule:
+        return []
+    cls, inv, sub = i(rule["EquippedItemClass"]), i(rule["EquippedItemInvTypes"]), i(rule["EquippedItemSubclass"])
+    if cls == WEAPON_CLASS:
+        return [16]
+    if cls == ARMOR_CLASS and inv:
+        return sorted({s for b, s in INV_SLOT.items() if inv & (1 << b)})
+    if cls == ARMOR_CLASS and sub & (1 << SHIELD_SUBCLASS):
+        return [17]
+    return []
+
+
+def enchants(recipes: dict, t: dict, effects: dict) -> tuple[dict, dict]:
+    """Enchanting's enchant recipes ({spell: {e, slots, two_hand}}) and every enchant's stats ({enchant id:
+    {name, stats}}), the ones worn too: a worn item's enchant id says what it has."""
+    rows = {r["ID"]: r for r in t["SpellItemEnchantment"]}
+    rules = {r["SpellID"]: r for r in t["SpellEquippedItems"]}
+    by_spell = {}
+    for sp, r in recipes.items():
+        if r["p"] != 333 or r.get("i"):
+            continue
+        e = next((x for x in effects.get(sp, []) if x["Effect"] == ENCHANT_ITEM and i(x["EffectMiscValue_0"])), None)
+        if not e:
+            continue
+        rule = rules.get(sp)
+        out = {"e": i(e["EffectMiscValue_0"]), "slots": enchant_slots(rule)}
+        if rule and i(rule["EquippedItemClass"]) == ARMOR_CLASS and i(rule["EquippedItemInvTypes"]):
+            # The inventory types it takes (a shield's 14, not a held off-hand's 23).
+            out["inv"] = [b for b in range(32) if i(rule["EquippedItemInvTypes"]) & (1 << b)]
+        elif rule and i(rule["EquippedItemClass"]) == ARMOR_CLASS:
+            out["inv"] = [14]
+        if rule and i(rule["EquippedItemClass"]) == WEAPON_CLASS and i(rule["EquippedItemSubclass"]) and not (
+                i(rule["EquippedItemSubclass"]) & ~sum(1 << s for s in TWO_HAND_SUBCLASSES)):
+            out["two_hand"] = True
+        by_spell[sp] = out
+    stats = {}
+    for rid, r in rows.items():
+        st = enchant_stats(r, effects)
+        if st:
+            stats[rid] = {"name": r.get("Name_lang") or None, "stats": st}
+    return (dict(sorted(by_spell.items(), key=lambda kv: int(kv[0]))),
+            dict(sorted(stats.items(), key=lambda kv: int(kv[0]))))
 
 
 def client_source(build: str) -> dict:

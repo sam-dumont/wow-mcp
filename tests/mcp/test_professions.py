@@ -317,3 +317,16 @@ def test_the_page_card_carries_the_next_ranks_crafts_and_cost_from_the_stored_an
     assert set(c["crafts"][0]) <= {"craft", "count", "skill_from", "skill_to", "known", "materials_copper"}
     app.mcp_context = None
     assert app.craft_next(fakes.CHAR) is None
+
+
+def test_at_the_asked_skill_it_still_says_what_to_learn_and_what_sells(ctx):
+    """A profession at its cap or the asked skill answers what to learn next and what sells, never only
+    "already there" (17 Dec: Cooking 300/300 with compare_sales listed nothing)."""
+    args = {"char": fakes.CHAR, "profession": "Tailoring", "target": 50}
+    (p,) = tools.call(ctx, "professions", args)["professions"]
+    # The fake character has no recipe list: what is unknown can't be said, and the answer says why.
+    assert "Altoholic" in p["to_learn"]["why"]
+    (c,) = tools.call(ctx, "professions", {**args, "compare_sales": True})["professions"]
+    sc = c["sale_comparison"]
+    assert sc["at_cap"] and "why" not in sc and sc["counts"]["known"] + sc["counts"]["to_learn"] > 0
+    assert "to_learn" in c
