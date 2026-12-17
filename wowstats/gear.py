@@ -68,6 +68,7 @@ from wowstats import (
     questwork,
     stores,
 )
+from wowstats.money import price_text
 from wowstats.rates import drop_rate
 
 _HERE = Path(__file__).resolve()
@@ -3380,11 +3381,11 @@ def ah_cost(srcs: list[dict] | None, market: dict | None, *, mate: str | None = 
     money = (market or {}).get("money_copper")
     goal = (market or {}).get("mount") or None
     short = None if money is None else max(0, price - money)
-    says = f"{ahsource.price_text(price)} on the auction house"
+    says = f"{price_text(price)} on the auction house"
     if money is not None:
-        says += f": you have {ahsource.price_text(money)}"
+        says += f": you have {price_text(money)}"
     if goal and goal.get("need_copper"):
-        says += f"; riding at {goal['level']} needs {ahsource.price_text(goal['need_copper'])}"
+        says += f"; riding at {goal['level']} needs {price_text(goal['need_copper'])}"
     if mate:
         action = f"The listed price covers this item. You also need {mate} for the displayed gain."
     elif short is None:
@@ -3392,7 +3393,7 @@ def ah_cost(srcs: list[dict] | None, market: dict | None, *, mate: str | None = 
     elif not short:
         action = "Buy it at the auction house."
     else:
-        action = f"Save {ahsource.price_text(short)} more, then buy it at the auction house."
+        action = f"Save {price_text(short)} more, then buy it at the auction house."
     return {"price_copper": price, "money_copper": money, "short_copper": short,
             "goal": {"what": "riding", "level": goal["level"], "need_copper": goal["need_copper"],
                      "left_copper": goal.get("left_copper")} if goal and goal.get("need_copper") else None,
@@ -3408,7 +3409,7 @@ def effort_detail(u: dict) -> str:
         return f"{'a ' if e == 'long shot' else ''}{e} (about {o['runs']:,} runs)"
     cost = u.get("cost")
     if cost and cost.get("short_copper"):
-        price, short = ahsource.price_text(cost["price_copper"]), ahsource.price_text(cost["short_copper"])
+        price, short = price_text(cost["price_copper"]), price_text(cost["short_copper"])
         return f"{e} ({price}, {short} more than you have)"
     return f"{'a ' if e == 'long shot' else ''}{e}"
 
@@ -3449,7 +3450,7 @@ def pair_why(bis: dict | None, pick: dict | None, level: int) -> dict | None:
     if be and pe and EFFORT.index(pe) < EFFORT.index(be):
         reasons.append(f"{pe} where BiS is {effort_detail(bis)}")
     elif (bis.get("cost") or {}).get("short_copper"):
-        reasons.append(f"BiS costs {ahsource.price_text(bis['cost']['short_copper'])} more than you have")
+        reasons.append(f"BiS costs {price_text(bis['cost']['short_copper'])} more than you have")
     bf, pf = bis.get("fit") or {}, pick.get("fit") or {}
     if bf.get("for_you") in ("spec", "class") and pf.get("for_you") in ("yes", "any"):
         reasons.append(f"BiS is built for {bf.get('built_for') or 'another role'}")
@@ -3940,12 +3941,12 @@ def source_text(s: dict, short: bool = False) -> str:
         return f"drop: {who}{where}{inst}{chance}{tail}"
     if s["kind"] == "ah":
         share = f", {s['gold_share_pct']:g}% of your gold" if s.get("gold_share_pct") is not None else ""
-        return (f"auction house: {ahsource.price_text(s['price_copper'])}{share}, "
+        return (f"auction house: {price_text(s['price_copper'])}{share}, "
                 f"{ahsource.seen_text(s.get('seen_days_ago'))}"
                 + (f" ({s['seen_day']})" if s.get("seen_day") else "") + (" (cheap)" if s.get("cheap") else ""))
     tail = f" ({basis})" if basis else ""
     if s["kind"] == "vendor":
-        price = f", {ahsource.price_text(s['price_copper'])}" if s.get("price_copper") else ""
+        price = f", {price_text(s['price_copper'])}" if s.get("price_copper") else ""
         zone = f" in {s['zone']}" if s.get("zone") else ""
         return f"vendor: {s.get('name') or 'a vendor'}{zone}{price}{tail}"
     if s["kind"] == "reputation":
@@ -3968,8 +3969,8 @@ def source_text(s: dict, short: bool = False) -> str:
         profession += f" {s['skill']}"
     if short and p.get("action"):
         label = "Total" if p.get("cost_complete") else "Priced part"
-        gold = f" {label} ~{ahsource.price_text(p['craft_copper'])}." if p.get("craft_copper") else ""
-        buy = f" Or buy it: {ahsource.price_text(p['buy_copper'])}." if p.get("buy_copper") else ""
+        gold = f" {label} ~{price_text(p['craft_copper'])}." if p.get("craft_copper") else ""
+        buy = f" Or buy it: {price_text(p['buy_copper'])}." if p.get("buy_copper") else ""
         return f"craft: {profession}; {p['action']}{gold}{buy}{tail}"
     return f"craft: {profession}; {craft_status(s)}{tail}"
 
@@ -4816,4 +4817,3 @@ def instance_loot_rows(rows: list[dict], weights: str | None = None, bis: dict |
         return {}
     sh, level, _, _ = got
     return instance_loot(reference(), sh, level=level, weights=weights, bis=bis, mode=mode, held=newest_bags(rows))
-

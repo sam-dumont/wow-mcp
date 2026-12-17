@@ -585,19 +585,37 @@ JUDGED = {
 }
 
 
-@pytest.mark.parametrize("change", list(JUDGED))
-def test_a_change_to_what_judges_runs_again_on_the_same_facts(lab, monkeypatch, change):
+def test_a_change_to_what_judges_runs_again_on_the_same_facts(lab, monkeypatch):
     """"Nothing to do" is the facts and what judges them: after a release that
     changes anything a conversation reads at its start, or a host that
     changes a model or the player their goals, the next due run calls the
-    model on the same facts; a restart with nothing changed doesn't."""
+    model on the same facts; a restart with nothing changed doesn't. One
+    built run: each change is checked against it the way the runner checks
+    before calling a model (judge_key, same_judging), then undone; the last
+    one runs end to end, and its stored judge is judge_key's."""
+    from wowstats.analysis import explored
+
+    def judged_same(env: dict) -> bool:
+        judge = auto.judge_key(auto.Config.from_env(env), CHAR, drive.shared(drive.goals_now(env, CHAR)), pack)
+        return auto.same_judging(explored(load_state(env, CHAR)["runs"]), pack, judge)
+
     e = lab.env("a")
     assert service(e, FakeAnthropic(Script())).run_job(e, lab.ctx(e))["runs"][0]["status"] == "done"
     pack = load_state(e, CHAR)["runs"][-1]["pack"]
     again = Script()
     assert service(e, FakeAnthropic(again)).run_job(e, lab.ctx(e))["runs"][0]["status"] == "unchanged"
     assert again.calls == 0
-    e = JUDGED[change](monkeypatch, e)
+    assert judged_same(e)
+    # "goals" writes the player's goals to the state: last, and the one run end to end.
+    order = [c for c in JUDGED if c != "goals"] + ["goals"]
+    for change in order[:-1]:
+        with monkeypatch.context() as mp:
+            moved = JUDGED[change](mp, e)
+            drive._WS.clear()
+            assert not judged_same(moved), change
+        drive._WS.clear()
+        assert judged_same(e), f"{change} was not undone"
+    e = JUDGED["goals"](monkeypatch, e)
     drive._WS.clear()
     moved = Script()
     r = service(e, FakeAnthropic(moved)).run_job(e, lab.ctx(e))["runs"][0]

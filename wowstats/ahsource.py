@@ -403,15 +403,6 @@ def source(sale: dict, gain: float | None, market: dict) -> dict:
     return out
 
 
-def price_text(copper: int) -> str:
-    """12g 40s: gold and silver, copper only under a gold (as a player
-    reads a price tag)."""
-    g, rest = divmod(int(copper), 10000)
-    s, c = divmod(rest, 100)
-    parts = [f"{g}g" if g else "", f"{s}s" if s else "", f"{c}c" if c and not g else ""]
-    return " ".join(p for p in parts if p) or "0c"
-
-
 def seen_text(days_ago: int | None) -> str:
     if days_ago is None:
         return "seen in a scan"

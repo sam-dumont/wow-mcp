@@ -105,13 +105,6 @@ def week_start(day: date) -> date:
     return day - timedelta(days=day.weekday())
 
 
-def week_bounds(day: date, tz: ZoneInfo) -> tuple[float, float]:
-    """`day`'s ISO week as the half-open `[Monday 00:00, next Monday 00:00)`
-    local, in Unix seconds (167, 168 or 169 hours)."""
-    monday = week_start(day)
-    return day_bounds(monday, tz)[0], day_bounds(monday + timedelta(days=7), tz)[0]
-
-
 def range_edges(since: str | None, until: str | None) -> list[tuple[str, datetime]]:
     """`query_metric`'s since/until as (operator, local datetime) filters on
     a local time: `since` included; `until` as a date up to the next

@@ -18,7 +18,8 @@ import math
 import re
 from functools import cache
 
-from wowstats import ahsource, kbcache
+from wowstats import kbcache
+from wowstats.money import price_text
 
 STANDINGS = ("Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted")
 REACTION = {n: i + 1 for i, n in enumerate(STANDINGS)}  # the game's reaction: 1 Hated .. 8 Exalted
@@ -202,7 +203,7 @@ def crate_words(crate: dict) -> str:
     if crate["held"]:
         return f"{crate['held']} empty crate{'s' if crate['held'] != 1 else ''} held"
     if crate["copper"] is not None:
-        return f"empty crate ~{ahsource.price_text(crate['copper'])} at your house"
+        return f"empty crate ~{price_text(crate['copper'])} at your house"
     return "loot the empty crate (none on your house's scan)"
 
 
@@ -355,11 +356,6 @@ def buy_first(who, limit: int = 5) -> dict | None:
             **({} if gpf else {"why": NO_GPF})}
 
 
-def writ_ranks() -> dict[str, int]:
-    """Reputation per writ by rank, the rule in force (rep_per_writ)."""
-    return {k: v for k, v in (_rule("rep_per_writ").get("by_rank") or {}).items() if v}
-
-
 def writ_rank_of(old_rep) -> str | None:
     """The rank a writ's reputation from before a change names (Polestar's guide gives 75: Journeyman then)."""
     for h in _rule("rep_per_writ").get("history") or []:
@@ -471,14 +467,6 @@ def chain_rep(chain: list[dict]) -> int:
     return sum(q["rep"] for q in chain if q.get("qualifies"))
 
 
-def chain_words(chain: list[dict]) -> str | None:
-    """The chain first, in words: what each pays, asks, and where the character stands."""
-    if not chain:
-        return None
-    return "; then ".join(f"{q['quest']} (+{q['rep']:,} rep, +{q['favor']} Favor, once: {q['asks']}; {q['status']})"
-                          for q in chain)
-
-
 def rep_ways(who, faction_id: int) -> list[dict]:
     """Every way up a camp's reputation the rules and data give, with its reputation, gold and time: the
     character's own measurement first, then the first crate, the writs, the receipt, the dungeon drops."""
@@ -545,7 +533,7 @@ def path(who, faction_id: int, chk: dict) -> dict:
             c = (first.get("crate") or {})
             fill = c.get("fill") or {}
             how = ("you hold enough" if fill.get("buy_copper") == 0 else
-                   f"fill for ~{ahsource.price_text(fill['buy_copper'])}" if fill.get("buy_copper") else
+                   f"fill for ~{price_text(fill['buy_copper'])}" if fill.get("buy_copper") else
                    "no price for its materials")
             done = first_crate_done(who)
             if not done:  # done: the Shipping Label is handed in, its 2,000 already in the standing
@@ -570,7 +558,7 @@ def path(who, faction_id: int, chk: dict) -> dict:
     gpf = gold_per_favor(who)
     out["gold_per_favor"] = gpf
     if gpf:
-        steps.append(f"crates after the first give Favor only: ~{ahsource.price_text(gpf['copper'])} per Favor "
+        steps.append(f"crates after the first give Favor only: ~{price_text(gpf['copper'])} per Favor "
                      f"({gpf['crate_name']}, {gpf['crate_favor']} Favor)")
     dd = t.get("dungeon_drops") or {}
     if dd:
@@ -582,7 +570,7 @@ def path(who, faction_id: int, chk: dict) -> dict:
 def offer_line(v: dict) -> str:
     """One offer in words: what it sells for, its materials, its Favor in gold, the net and the crafts to repay.
     A missing price is named."""
-    g = ahsource.price_text
+    g = price_text
     parts = [f"{v['recipe']} ({v['favor']} Favor"
              + (f" = ~{g(v['favor_copper'])}" if v.get("favor_copper") is not None else ", no gold price for Favor")
              + f", {v['standing']})"]
@@ -610,9 +598,9 @@ def buy_lines(who, limit: int = 3) -> dict | None:
     gpf = b["gold_per_favor"]
     out: dict = {"lines": [offer_line(v) for v in b["offers"]],
                  "offers_total": b["offers_total"],
-                 "gold_per_favor": (f"~{ahsource.price_text(gpf['copper'])} per Favor ({gpf['crate_name']}: "
-                                    f"empty crate ~{ahsource.price_text(gpf['crate_copper'])} + materials "
-                                    f"~{ahsource.price_text(gpf['fill_copper'])} at your house's prices, "
+                 "gold_per_favor": (f"~{price_text(gpf['copper'])} per Favor ({gpf['crate_name']}: "
+                                    f"empty crate ~{price_text(gpf['crate_copper'])} + materials "
+                                    f"~{price_text(gpf['fill_copper'])} at your house's prices, "
                                     f"{gpf['crate_favor']} Favor)") if gpf
                  else b.get("why")}
     if b["unpriced"]:
@@ -625,8 +613,8 @@ def buy_lines(who, limit: int = 3) -> dict | None:
         out["crate"] = f"{held['name']}: you hold the materials to fill it now ({crate_words(held['crate'])})"
     elif rows and (f := rows[0]["fill"] or {}).get("buy_copper") and rows[0]["copper"] is not None:
         out["crate"] = (f"no crate fillable from your bags and bank; cheapest to buy whole: {rows[0]['name']} "
-                        f"~{ahsource.price_text(rows[0]['copper'])} ({crate_words(rows[0]['crate'])}, "
-                        f"{f['count']} {f['name']} ~{ahsource.price_text(f['buy_copper'])})")
+                        f"~{price_text(rows[0]['copper'])} ({crate_words(rows[0]['crate'])}, "
+                        f"{f['count']} {f['name']} ~{price_text(f['buy_copper'])})")
     need = b.get("need")
     if need:
         p = path(who, b["camp"]["id"], check(who.reps, b["camp"]["id"], need))

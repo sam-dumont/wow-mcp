@@ -182,13 +182,3 @@ class Store:
         rows = body.get("data", {}).get("result", [])
         answerdeps.note_vm(self.vm_url, q, rows)  # a stored answer that read it (wowstats.prebuilt)
         return rows
-
-    def metrics_range(self, q: str, start: datetime, end: datetime, step: str) -> list[dict]:
-        if not self.vm_url:
-            raise SourceError("no VM_URL: the Battle.net exporter's store is not configured")
-        from wowstats import answerdeps
-
-        answerdeps.note_vm_range(self.vm_url)
-        body = json.loads(self._get(f"{self.vm_url}/api/v1/query_range", {
-            "query": q, "start": str(int(start.timestamp())), "end": str(int(end.timestamp())), "step": step}))
-        return body.get("data", {}).get("result", [])

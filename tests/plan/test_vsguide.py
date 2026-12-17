@@ -53,7 +53,6 @@ def test_route_says_rfk_we_say_rfk_agrees():
     v = V.compare(32, "Razorfen Kraul", RFK, ["Razorfen Kraul"], recommended=True, why="16 missing upgrades",
                   quests=[], gain=None)
     assert v["agrees"] and v["reason"] is None and v["text"] is None
-    assert V.agree_text(v) == "On Polestar's list for level 32 too."
 
 
 def test_route_says_rfk_and_gear_alone_doesnt_beat_it():

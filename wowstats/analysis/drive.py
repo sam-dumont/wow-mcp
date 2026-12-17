@@ -1268,12 +1268,6 @@ def _lane_next(run: dict, lane: str) -> dict:
                                    "analysis_brief(section=\"synthesis\") without a lane."}
 
 
-def next_for(env: dict, char: str) -> dict | None:
-    """The open run's next step, or None (no run, or it is finished)."""
-    run = _load_run(env, char)
-    return next_step(run) if run and run.get("pass") != "done" else None
-
-
 def run_files(env: dict, char: str) -> list:
     """The character's files a run writes: its kept analysis and the run's
     state, and the single file of 0.3.x that the first save removes. The
@@ -1868,7 +1862,7 @@ def with_gold(cols: list[str], rows: list[tuple], definitions: dict) -> tuple[li
     play_sql's units from lineage). Shown only: the SQL, the judge and a
     finding's placeholders keep the copper (`{col:gold}` writes it the same
     way)."""
-    from wowstats.mcp.tools import gold
+    from wowstats.money import price_text
 
     money = {i: GOLD_UNITS[(definitions.get(c) or {}).get("unit")] for i, c in enumerate(cols)
              if (definitions.get(c) or {}).get("unit") in GOLD_UNITS}
@@ -1876,7 +1870,7 @@ def with_gold(cols: list[str], rows: list[tuple], definitions: dict) -> tuple[li
         return cols, rows
 
     def gold_of(i, v):
-        g = gold(v)
+        g = price_text(v, "exact")
         return None if g is None else g + money[i]
 
     # Appended, so every column keeps its place: a reader counting columns

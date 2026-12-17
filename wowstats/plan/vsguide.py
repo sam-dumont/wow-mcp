@@ -112,16 +112,6 @@ def kb_range_label(name: str | None) -> dict:
     return {"from": kind, "label": label}
 
 
-def entry_words(area: dict) -> str:
-    """The entry level as what it is: the Group Finder's minimum ("Group
-    Finder from 41"), not the door. The door can open earlier: Uldaman's
-    Group Finder minimum is 41 and a character ran it at 39 (demo
-    validation, 2026-12-07). Without a Group Finder level, the recommended
-    range's bottom."""
-    enter = can_enter(area)
-    return f"Group Finder from {enter}" if "can_enter" in area else f"recommended from {enter}"
-
-
 def ran_below(area: dict, run_levels: list[int] | None) -> int | None:
     """The lowest level the character ran it at, when under the Group
     Finder's minimum: proof the door is open from there."""
@@ -267,10 +257,3 @@ def named(v: dict | None, name: str | None) -> dict | None:
     elif text:
         text = text.replace(f". {we}: ", f". {name}: ", 1)
     return {**v, "we_say": name, "text": text}
-
-
-def agree_text(v: dict | None) -> str | None:
-    """The short line under a move that agrees: on Polestar's list too."""
-    if not v or not v.get("agrees"):
-        return None
-    return f"On Polestar's list for level {v['numbers']['level']} too."

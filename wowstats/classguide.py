@@ -28,9 +28,9 @@ import threading
 from pathlib import Path
 
 from . import kbcache
-from .ahsource import price_text
 from .kb import api
 from .links import wowhead_url
+from .money import price_text
 
 _HERE = Path(__file__).resolve().parent
 DATA_DIRS = (_HERE / "data", _HERE.parent / "data")
@@ -109,11 +109,6 @@ def reference() -> dict:
                                 s["unverified"] = doubt[str(s["id"])]
             ref["_priced"] = True
     return ref
-
-
-def prices_source() -> dict:
-    """Where Forever's prices come from ({site, url, read, ...}); {} without the file."""
-    return _load("prices", "class-prices-forever.json").get("_source") or {}
 
 
 def lane() -> dict:

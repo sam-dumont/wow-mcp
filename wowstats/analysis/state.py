@@ -56,6 +56,7 @@ from pathlib import Path
 
 from wowstats import forever, wowsims
 from wowstats.analysis import prep
+from wowstats.money import price_text
 
 # How often a source reads, best first: state_one breaks a tie of two
 # sources whose spans started on the same second by it.
@@ -186,11 +187,6 @@ def _talent_defs(token: str) -> dict[int, tuple[str, str, int, int]]:
     return out
 
 
-def _gold(c: int) -> str:
-    sign, c = ("-", -c) if c < 0 else ("", c)
-    return f"{sign}{c // 10000}g {c // 100 % 100:02d}s {c % 100:02d}c"
-
-
 # ---------------------------------------------------------------- readers
 # One event -> its reads: (kind, source, part, complete, atoms), atoms
 # {key: (key_label, value, value_label, num)}. `complete`: the read lists the
@@ -258,7 +254,7 @@ def _sheet(r: dict) -> list:
             n = prep._int(v)
             if n is None:
                 continue
-            atom = _num_atom(LABELS[kind], n, _gold(n) if kind == "money" else None)
+            atom = _num_atom(LABELS[kind], n, price_text(n, "ledger") if kind == "money" else None)
         else:
             atom = _atom(LABELS[kind], v)
         out.append((kind, src, kind, False, {"": atom}))

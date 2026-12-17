@@ -20,6 +20,9 @@ from collections import defaultdict
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
+from wowstats.durations import dur
+from wowstats.money import price_text
+
 from . import forever, logsql, profcaps, riding, trainers
 from . import gear as gearmod
 from . import timebounds as tb
@@ -31,7 +34,6 @@ from .stores import (
     in_write_order,
     iso,
     iso_us,
-    lq,
     num,
     opt_num,
     parse_t,
@@ -199,13 +201,6 @@ def in_reach(advice: dict | None, level: int | None, *, dungeon_panel: dict | No
         if s is not None:
             out.append((u, s))
     return sorted(out, key=lambda us: gearmod.action_order(us[0]))
-
-
-def dur(s) -> str | None:
-    """As the page writes it (wowstats.durations, app.js dur)."""
-    from wowstats.durations import dur as _dur
-
-    return _dur(s)
 
 
 def _dedupe(rows: list[dict]) -> list[dict]:
@@ -686,10 +681,6 @@ def guide_following(steps: dict, ref, rows: list[dict]) -> dict:
             "current": cur, "claims": claims}
 
 
-def short_guide(g: str | None) -> str:
-    return (g or "the guide").rsplit("/", 1)[-1].split("-", 1)[-1].replace("-", " ").title()
-
-
 def guide_title(guide: str | None, ref=None) -> str:
     """The guide's title from the route reference, else its id made
     readable (forever/lookup/pickup/stormwind-stockade: Pickup: Stormwind
@@ -849,17 +840,6 @@ IMPLEMENTED_NEXT = [
 UNSUPPORTED_NEXT: list[str] = []
 
 
-def _skills(q: Q, cf: str) -> dict[int, dict]:
-    rows = _sorted(q(f"{rec(cf)} kind:=skill | fields _time, skill_id, rank, max_rank, source_id"))
-    out: dict[int, dict] = {}
-    for r in rows:
-        sid = opt_num(r.get("skill_id"))
-        if sid is not None:
-            out[int(sid)] = {"rank": int(num(r.get("rank"))), "max_rank": int(num(r.get("max_rank"))),
-                             "t": r.get("_time")}
-    return out
-
-
 def _trainer_text(ts: list[dict]) -> str:
     one = ts[0]
     at = f" ({one['x']:.1f}, {one['y']:.1f})" if one.get("x") is not None else ""
@@ -922,12 +902,12 @@ def profession_claims(level: int | None, gear_profs: list[dict], skills: dict[in
                      f"trained {name} since, skill-ups stop at {cap} until you do." if seen
                 else f"{prof} {rank}/{cap} if you haven't trained {name} yet: skill-ups stop at {cap} until you do.")
         text = (f"{head} {where}; {needs}"
-                + (f"; {_coins(cost)} ({scope})" if cost else "; price not in our data") + ".")
+                + (f"; {price_text(cost, 'words')} ({scope})" if cost else "; price not in our data") + ".")
         money = opt_num(header.get("money_copper")) if local else None
         if local:
             text += " The trainer is in your current zone."
             if cost and money is not None:
-                text += (f" You need {_coins(cost - money)} more at the base price." if money < cost
+                text += (f" You need {price_text(cost - money, 'words')} more at the base price." if money < cost
                          else " You have enough to pay the base price.")
         refresh = (f"Trained {name} already? With Altoholic installed the cap is read at each login; else it "
                    f"shows at your next {prof} skill-up.") if stale else None
@@ -974,7 +954,7 @@ def riding_claims(level: int | None, header: dict | None, skills: dict[int, dict
         title = quest["name"]
         alternative = tier["training_copper"]
         return [claim(f"{title} at level {tier['level']}. {quest['action']} "
-                      f"The riding trainer is an alternative at {_coins(alternative)}.", "#gear",
+                      f"The riding trainer is an alternative at {price_text(alternative, 'words')}.", "#gear",
                       quest["source_url"], kind="riding", title=title, weight=2.5,
                       skill={"name": "Riding", "next": title, "need_level": tier["level"],
                              "level_ok": level >= tier["level"], "quest": quest, "trainers": [],
@@ -994,8 +974,8 @@ def riding_claims(level: int | None, header: dict | None, skills: dict[int, dict
     # Counted as a player reads the bag: silver down, and what's left to put
     # by is the price less that, so the two always add up to the price.
     have = None if money is None else int(money) // 100 * 100
-    gold = ("" if have is None else f"; you have {_coins(have)}"
-            + ("" if have >= cost else f"; {_coins(cost - have)} to go"))
+    gold = ("" if have is None else f"; you have {price_text(have, 'words')}"
+            + ("" if have >= cost else f"; {price_text(cost - have, 'words')} to go"))
     # Under the tier's level it can't have been trained: no hedge needed.
     stale = lv_ok
     book = parse_t(rd["book_t"]) if rd.get("book_t") else None
@@ -1004,7 +984,8 @@ def riding_claims(level: int | None, header: dict | None, skills: dict[int, dict
             else "Polestar Recorder's records")
     head = (f"No riding in {seen}: if you haven't trained Apprentice Riding yet, it's trained from level "
             f"{tier['level']}.")
-    where = f"{t['name']}, {t['zone']['name']} ({t['x']:.1f}, {t['y']:.1f}); {_coins(cost)} ({PRICE_NOTE}){gold}."
+    where = (f"{t['name']}, {t['zone']['name']} ({t['x']:.1f}, {t['y']:.1f}); "
+             f"{price_text(cost, 'words')} ({PRICE_NOTE}){gold}.")
     text = f"{head} {where[0].upper()}{where[1:]}" if stale else f"Riding at level {tier['level']}" + (
         "" if lv_ok else f" (you are {level})") + f": {where}"
     refresh = ("Trained it already? With Altoholic installed your spellbook is read at each login; else Polestar "
@@ -1019,14 +1000,6 @@ def riding_claims(level: int | None, header: dict | None, skills: dict[int, dict
                   skill={"name": "Riding", "next": "Apprentice Riding", "need_level": tier["level"],
                          "level_ok": lv_ok, "cost_copper": cost, "cost_scope": PRICE_NOTE,
                          "money_copper": have, "trainers": [t], "may_be_stale": stale})]
-
-
-def _coins(copper: int) -> str:
-    """Every coin, with its unit: 3 gold 40 silver. The caller rounds."""
-    g, rest = divmod(int(copper), 10000)
-    s, c = divmod(rest, 100)
-    return " ".join(x for x in (f"{g} gold" if g else "", f"{s} silver" if s else "",
-                                f"{c} copper" if c else "") if x) or "0 copper"
 
 
 # The slots Enchanting reaches in Forever: the equipped-item rules of its
@@ -1229,9 +1202,9 @@ def _purchase_moves(picks: list[tuple[dict, dict]], advice: dict | None, header:
         if late and have < need:
             share = round(price / have * 100) if have else None
             uses = f"uses {share}% of your gold" if share and share <= 100 else "costs more than the gold you have"
-            text = f"{text.rstrip('.')}. It {uses}; riding is {_coins(need - have)} away."
+            text = f"{text.rstrip('.')}. It {uses}; riding is {price_text(need - have, 'words')} away."
         elif late:
-            text = f"{text.rstrip('.')}. It leaves you {_coins(need - (have - price))} short of riding."
+            text = f"{text.rstrip('.')}. It leaves you {price_text(need - (have - price), 'words')} short of riding."
         c = _upgrade_claim(u, s, text, "gear advice: our levelling weights below 60, "
                            "PvE or PvP weights at 60 (see `score_source`)", level)
         # Strictly in the order shown; one that delays riding under riding's move.
@@ -1459,15 +1432,6 @@ def _lead_n(title: str | None) -> int | None:
     return int(m.group(1)) if m else None
 
 
-def _coins_short(copper: int) -> str:
-    """26g 92s: the Gold card's own wording (plan.estimate.fgold, the mount
-    goal's "to go"), so a move's figure and the card print one string for
-    one quantity (review of #467: "17g 69s" against "17g 68s")."""
-    from wowstats.plan.estimate import fgold
-
-    return fgold(copper)
-
-
 def move_figure(c: dict) -> dict | None:
     """The one number an Overview move leads with: {value, label}, both
     words the page prints as they are (owner, 1 Dec 2026: each thing to do
@@ -1485,9 +1449,9 @@ def move_figure(c: dict) -> dict | None:
         sk = c.get("skill") or {}
         cost, have = sk.get("cost_copper"), sk.get("money_copper")
         if cost and have is not None and have < cost:
-            return {"value": _coins_short(cost - have), "label": f"still to save of {_coins_short(cost)}"}
+            return {"value": price_text(cost - have, 'round'), "label": f"still to save of {price_text(cost, 'round')}"}
         if cost:
-            return {"value": _coins_short(cost),
+            return {"value": price_text(cost, "round"),
                     "label": "to train" + (", in your bags" if have and have >= cost else "")}
         if sk.get("need_level") and not sk.get("level_ok"):
             return {"value": f"level {sk['need_level']}", "label": "to train it"}
@@ -1714,7 +1678,3 @@ def snapshot(level: int, data: dict, span: tuple, gear_rows: list[dict], q: Q, c
         r = ref.level(level, who.get("faction"), who.get("class"))
         out["route_s"] = r.get("expected_s") if r else None
     return out
-
-
-def lq_char(c: str) -> str:
-    return f"char:={lq(c)}"

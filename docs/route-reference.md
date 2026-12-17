@@ -2,7 +2,7 @@
 
 **For:** players asking "was that level slow?", and contributors.
 
-"Level 28 took you 4h10m, the route plans 1h39m": the second number comes from `data/route-reference.json`,
+"Level 28 took you 4h 10m, the route plans 1h 39m": the second number comes from `data/route-reference.json`,
 shipped in the image. It holds how long each level, guide and guide step takes on Polestar's route, for every
 starting race and class on both sides.
 

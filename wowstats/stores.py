@@ -153,14 +153,19 @@ def num(v, default=0.0) -> float:
     return f if math.isfinite(f) else default
 
 
-def opt_num(v):
+def opt_num(v, digits: int | None = None):
+    """A number from a store row or an argument, None when there is none.
+    A whole number comes back an int; `digits` rounds the rest (the MCP
+    answers print 2)."""
     try:
         f = float(v)
     except (TypeError, ValueError):
         return None
     if not math.isfinite(f):  # "NaN" from the store: no number, and no JSON for one either
         return None
-    return int(f) if f.is_integer() else f
+    if f.is_integer():
+        return int(f)
+    return f if digits is None else round(f, digits)
 
 
 def parse_t(s) -> datetime:
@@ -1628,4 +1633,3 @@ class Store:
         if when:
             out["refreshed"] = iso(datetime.fromtimestamp(float(when[0]["value"][1]), UTC))
         return out
-

@@ -57,14 +57,6 @@ def dungeons_of(qid) -> list[int]:
         return []
 
 
-def sources_of(qid) -> list[str]:
-    """Why the quest is a dungeon quest: zone, boss, drop, journal, route, flag."""
-    try:
-        return sorted({s for _, ss in data()["quests"].get(str(int(qid))) or [] for s in ss})
-    except (TypeError, ValueError):
-        return []
-
-
 def attribute(runs: list[tuple], turnins: list[tuple], accepts: dict[int, list[float]]) -> dict:
     """{turn-in key: run index} for the hand-ins of dungeon quests that
     count toward a run. runs: [(index, map, enter_t, leave_t)]; turnins:

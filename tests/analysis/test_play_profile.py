@@ -64,7 +64,7 @@ def required() -> Asked:
 
 
 def profile(a: Asked, recorded: bool = True) -> dict:
-    return playstyle.profile(T.Metrics(a.layer, a.ro), recorded, T.dur, T.gold)
+    return playstyle.profile(T.Metrics(a.layer, a.ro), recorded)
 
 
 def test_a_death_counts_the_hostile_creatures_seen_just_before_it(full):

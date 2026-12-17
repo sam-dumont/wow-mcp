@@ -20,6 +20,10 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 
+from wowstats.durations import dur
+from wowstats.money import price_text
+from wowstats.stores import opt_num
+
 from .. import ahsource, forever, gearfit, storemodels
 from .. import alt as alt_mod
 from .. import gear as gearmod
@@ -108,40 +112,8 @@ def num(v, default=0.0) -> float:
     return f if math.isfinite(f) else default
 
 
-def opt_num(v):
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return None
-    if not math.isfinite(f):  # "NaN" from the store: no number, and no JSON for one either
-        return None
-    return int(f) if f.is_integer() else round(f, 2)
-
-
 def truthy(v) -> bool:
     return str(v).lower() in ("true", "1", "yes")
-
-
-def dur(s) -> str | None:
-    if s is None:
-        return None
-    s = int(s)
-    h, rem = divmod(s, 3600)
-    m = rem // 60
-    if h >= 24:
-        return f"{h // 24}d{h % 24}h"
-    return f"{h}h{m:02d}m" if h else f"{m}m"
-
-
-def gold(copper) -> str | None:
-    c = opt_num(copper)
-    if c is None:
-        return None
-    c = int(c)
-    g, rem = divmod(abs(c), 10000)
-    s, cu = divmod(rem, 100)
-    sign = "-" if c < 0 else ""
-    return f"{sign}{g}g {s}s {cu}c" if g else f"{sign}{s}s {cu}c"
 
 
 def dedupe(rows: list[dict]) -> list[dict]:
@@ -181,18 +153,6 @@ def offset_arg(args: dict) -> int:
     if type(offset) is not int or offset < 0 or offset > 2**63 - 1:
         raise ToolError("offset must be a non-negative whole number within the supported range")
     return offset
-
-
-def call_every_page(ctx: Ctx, name: str, args: dict) -> dict:
-    """One tool's whole answer, as a client gets it page by page: the first page with each top-level list the
-    cap paged (next_offset) extended by the next pages'. For a check across tools and the eval, never a tool."""
-    out = call(ctx, name, args)
-    paged = [k for k in ((out.get("trimmed") or {}).get("cut") or {}) if "." not in k and "[" not in k] \
-        if isinstance(out, dict) else []
-    while paged and isinstance(out.get("next_offset"), int):
-        more = call(ctx, name, {**args, "offset": out["next_offset"]})
-        out = {**out, **{k: out[k] + (more.get(k) or []) for k in paged}, "next_offset": more.get("next_offset")}
-    return out
 
 
 def page_info(offset: int, returned: int, total: int | None) -> dict:
@@ -413,7 +373,7 @@ def level_rows(m: Metrics | None) -> list[dict]:
         secs = int(r["played_s"] or 0) if split else None
         out.append({"level": r["level"], "seconds": secs, "dur": dur(secs),
                     "xp": int(r["level_xp"] or 0) if split else None,
-                    "quests": opt_num(r["split_quests"]), "kills": opt_num(r["split_kills"]),
+                    "quests": opt_num(r["split_quests"], 2), "kills": opt_num(r["split_kills"], 2),
                     "partial": bool(r["partial"]), "at": at_utc(r["ding_t"]),
                     **({"from": r["played_from"]} if r["played_from"] not in (None, "polestar") else {}),
                     "xp_per_hour": None if r["xp_per_hour"] is None else round(r["xp_per_hour"]),
@@ -523,8 +483,8 @@ def t_character_summary(ctx: Ctx, args: dict, brief: bool = False) -> dict:
     rec_n = (m.ask(metrics=["session_count", "deaths"]) or [{}])[0] if m else {}
     s, r = pick_sheet(snap), (last or [{}])[0]
     top = sheet_or_record(s, r)
-    level = opt_num(top.get("level")) or opt_num(s.get("level")) or opt_num(r.get("level"))
-    xp, xp_max = opt_num(top.get("xp")), opt_num(top.get("xp_max"))
+    level = opt_num(top.get("level"), 2) or opt_num(s.get("level"), 2) or opt_num(r.get("level"), 2)
+    xp, xp_max = opt_num(top.get("xp"), 2), opt_num(top.get("xp_max"), 2)
     if top is r and r.get("kind") == "level":
         xp = 0
     done = [lv for lv in levels if not lv["partial"]]
@@ -551,8 +511,8 @@ def t_character_summary(ctx: Ctx, args: dict, brief: bool = False) -> dict:
     # included; without one it is unknown, never 0.
     recorded = bool(rec_n.get("session_count") or last)
     n_deaths = int(rec_n.get("deaths") or 0)
-    money = opt_num(s.get("money_copper")) if s.get("money_copper") not in (None, "") else opt_num(
-        r.get("money_copper"))
+    money = opt_num(s.get("money_copper"), 2) if s.get("money_copper") not in (None, "") else opt_num(
+        r.get("money_copper"), 2)
     splits = (m.ask(metrics=["played_s"], where=[SPLIT]) or [{}])[0].get("played_s") if levels else None
     # The level in play's time so far: the layer's in_level_s on the page's
     # own prep (pages.in_level), so the page and this answer say one number;
@@ -563,14 +523,15 @@ def t_character_summary(ctx: Ctx, args: dict, brief: bool = False) -> dict:
     if brief:
         return {"char": char, "level": level, "xp_pct": round(100 * xp / xp_max, 1) if xp is not None and xp_max
                 else None, "zone": zone_now(s, r), "last_seen": max(s.get("_time") or "", r.get("_time") or "")
-                or None, "gold": gold(money), "time_in_level": dur(current["seconds"] if current else in_level),
+                or None, "gold": price_text(money, "exact"),
+                "time_in_level": dur(current["seconds"] if current else in_level),
                 "played_tracked": dur(tracked), "xp_per_hour_last_3_levels": xph, "eta_next_level": dur(eta),
                 "deaths": n_deaths if recorded else None}
     return {
         "char": char, "level": level, "xp": xp, "xp_max": xp_max,
         "xp_pct": round(100 * xp / xp_max, 1) if xp is not None and xp_max else None,
         "zone": zone_now(s, r), "last_seen": max(s.get("_time") or "", r.get("_time") or "") or None,
-        "gold": gold(money), "money_copper": money,
+        "gold": price_text(money, "exact"), "money_copper": money,
         "time_in_level": dur(current["seconds"] if current else in_level),
         "played_tracked": dur(tracked),
         "avg_last_5_levels": dur(avg5),
@@ -594,7 +555,7 @@ def t_character_summary(ctx: Ctx, args: dict, brief: bool = False) -> dict:
         "deaths": n_deaths if recorded else None,
         # How the player plays, in one read (wowstats.mcp.playstyle): what
         # each answer rebuilt in tens of calls (analyst A/B, 2026-11-29).
-        "play": playstyle.profile(m, recorded, dur, gold, args.get("kill_speed") == "full") if m else None,
+        "play": playstyle.profile(m, recorded, args.get("kill_speed") == "full") if m else None,
         # Where the play analysis stands and how to refresh it, on every
         # answer (auto.Service.freshness): the page's line, the same object.
         "analysis_status": analysis_status(ctx, char),
@@ -643,7 +604,7 @@ def summary_talents(ctx: Ctx, char: str) -> dict:
 def t_levels(ctx: Ctx, args: dict) -> dict:
     char = resolve_char(ctx, args)
     levels = level_rows(metrics(ctx, char))
-    lo, hi = opt_num(args.get("from_level")), opt_num(args.get("to_level"))
+    lo, hi = opt_num(args.get("from_level"), 2), opt_num(args.get("to_level"), 2)
     sel = [lv for lv in levels if (lo is None or lv["level"] >= lo) and (hi is None or lv["level"] <= hi)]
     done = [lv for lv in sel if not lv["partial"]]
     out = {"char": char, "levels": public_levels(sel)}
@@ -667,7 +628,7 @@ def t_levels(ctx: Ctx, args: dict) -> dict:
         # planned_s (`route`, `route_s`) and vs_route, whole splits only.
         for row, lv in zip(out["levels"], sel, strict=True):
             if lv["_planned_s"]:
-                row["route"], row["route_s"] = route._dur(lv["_planned_s"]), lv["_planned_s"]
+                row["route"], row["route_s"] = dur(lv["_planned_s"]), lv["_planned_s"]
             if lv["_vs_route"] is not None:
                 row["vs_route"] = f"{lv['_vs_route']:.1f}x"
         out["route_note"] = route.NOTE
@@ -768,7 +729,8 @@ def _early_sessions(st, char: str, start, end, until: float | None) -> list[dict
     runs = dedupe(st.logs(f'feed:="wow-dungeon" {cf(char)} | fields _time, name, level, seconds, xp, source_id',
                           start, end))
     return [{"logout": r["end"], "played_about": dur(r["played_s"]), "level_start": r["level_start"],
-             "level_end": r["level_end"], "dings": r["dings"], "gold_change": gold(r["gold_delta_copper"]),
+             "level_end": r["level_end"], "dings": r["dings"],
+             "gold_change": price_text(r["gold_delta_copper"], "exact"),
              "dungeons": r["dungeons"], "estimated": True}
             for r in journal.by_logout(snaps, levels, runs, until=until)]
 
@@ -949,7 +911,7 @@ def t_zones(ctx: Ctx, args: dict) -> dict:
     start, end = time_range(args, None)
     limit = limit_arg(args, 15)
     m = metrics(ctx, char)
-    lo, hi = opt_num(args.get("from_level")), opt_num(args.get("to_level"))
+    lo, hi = opt_num(args.get("from_level"), 2), opt_num(args.get("to_level"), 2)
     if lo is not None and hi is not None and hi < lo:
         raise ToolError(f"to_level ({int(hi)}) is below from_level ({int(lo)})")
     by_level = lo is not None or hi is not None
@@ -1134,7 +1096,7 @@ def death_line(r: dict, at: dict, logged: dict) -> dict:
     from wowstats import insights
 
     key = round(parse_t(r.get("_time")).timestamp(), 3)
-    out = {"t": r.get("_time"), "zone": r.get("zone"), "level": opt_num(at.get(key))}
+    out = {"t": r.get("_time"), "zone": r.get("zone"), "level": opt_num(at.get(key), 2)}
     d = logged.get(key)
     if not d:
         out["killer"] = None
@@ -1234,7 +1196,7 @@ def t_dungeons(ctx: Ctx, args: dict) -> dict:
         secs = int(n.get("run_s") or 0)
         tr = trips.get(at)
         runs.append({"t": r.get("_time"), "name": r.get("name") or f"dungeon {r.get('dungeon_id', '?')}",
-                     "level": opt_num(r.get("level")), "dur": dur(secs), "seconds": secs,
+                     "level": opt_num(r.get("level"), 2), "dur": dur(secs), "seconds": secs,
                      "xp": int(n.get("run_xp") or 0),
                      "xp_per_hour": None if n.get("run_xp_per_hour") is None else round(n["run_xp_per_hour"]),
                      **({"trip": {"dur": dur(int(tr["trip_s"] or 0)), "xp": int(tr["trip_xp"] or 0),
@@ -1302,7 +1264,7 @@ def _players(ctx: Ctx, char: str, args: dict) -> dict:
     for p, d in per.items():
         out.append({"player": p, "days": d["days"], "group_days": d["group_days_n"] or 0, "grouped": d["grouped"],
                     "sightings": d["sightings"],
-                    "contexts": d["contexts"], "last_seen": d["last_seen"], "level": opt_num(d["level"]),
+                    "contexts": d["contexts"], "last_seen": d["last_seen"], "level": opt_num(d["level"], 2),
                     "class": (jlist(d["classes"]) or [None])[0], "zones": jlist(d["zones"])[:5]})
     # Ties go to the one seen last, then by name: VictoriaLogs' stats rows
     # come in no set order, and the top `limit` changed from call to call
@@ -1443,19 +1405,20 @@ def _price_days(rows: list) -> dict:
     """item id -> its scan days, oldest first: [{day, low, high, listed}] (the house's day rows)."""
     by: dict = {}
     for r in rows:
-        day, lo = r.get("scan_day"), opt_num(r.get("price_copper"))
+        day, lo = r.get("scan_day"), opt_num(r.get("price_copper"), 2)
         if not day or lo is None:
             continue
-        d = by.setdefault(opt_num(r.get("item_id")), {}).setdefault(day, {"day": day, "low_copper": lo,
+        d = by.setdefault(opt_num(r.get("item_id"), 2), {}).setdefault(day, {"day": day, "low_copper": lo,
                                                                          "high_copper": None, "listed": None})
         if r.get("source"):
             d["source"] = SOURCE_NAMES.get(r["source"], r["source"])
         d["low_copper"] = min(d["low_copper"], lo)
         for f, k in (("high_copper", "price_high_copper"), ("listed", "available")):
-            v = opt_num(r.get(k))
+            v = opt_num(r.get(k), 2)
             if v is not None:
                 d[f] = v if d[f] is None else max(d[f], v)
-    return {i: [{**d, "low": gold(d["low_copper"]), "high": gold(d["high_copper"]) if d["high_copper"] else None}
+    return {i: [{**d, "low": price_text(d["low_copper"], "exact"),
+                 "high": price_text(d["high_copper"], "exact") if d["high_copper"] else None}
                 for _, d in sorted(days.items())] for i, days in by.items()}
 
 
@@ -1517,21 +1480,24 @@ def _price_items(rows: list, history: bool = False) -> list[dict]:
     # Who scanned each item's latest day (ahshared.latest_rows: one source per item, house and day).
     newest: dict = {}
     for r in rows:
-        k, day = opt_num(r.get("item_id")), r.get("scan_day") or ""
+        k, day = opt_num(r.get("item_id"), 2), r.get("scan_day") or ""
         if r.get("source") and (k not in newest or day > newest[k][0]):
             newest[k] = (day, r.get("source"))
     for key, d in storemodels.prices(scans, calendar_day=True).items():
         name = d["price_item"] or forever.item_name(key) or f"item {key}"
-        p, hi = opt_num(d["price_latest_copper"]), opt_num(d["price_latest_high_copper"])
-        out.append({"item": name, "item_id": opt_num(d["item_id"]), "latest": gold(p), "latest_copper": p,
-                    "latest_high": gold(hi), "latest_day": d["price_latest_day"],
+        p, hi = opt_num(d["price_latest_copper"], 2), opt_num(d["price_latest_high_copper"], 2)
+        out.append({"item": name, "item_id": opt_num(d["item_id"], 2), "latest": price_text(p, "exact"),
+                    "latest_copper": p,
+                    "latest_high": price_text(hi, "exact"), "latest_day": d["price_latest_day"],
                     **({"source": SOURCE_NAMES.get(src, src)}
-                       if (src := (newest.get(opt_num(d["item_id"])) or (None, None))[1]) else {}),
-                    "min": gold(d["price_min_copper"]), "max": gold(d["price_max_copper"]),
+                       if (src := (newest.get(opt_num(d["item_id"], 2)) or (None, None))[1]) else {}),
+                    "min": price_text(d["price_min_copper"], "exact"),
+                    "max": price_text(d["price_max_copper"], "exact"),
                     "scan_days": d["price_scan_days"],
-                    **({"days": days.get(opt_num(d["item_id"])) or []} if history else {}),
+                    **({"days": days.get(opt_num(d["item_id"], 2)) or []} if history else {}),
                     # NULL with one scan day (the metric's min_evidence), as it was.
-                    "change_vs_first": gold(d["price_change_copper"]) if d["price_change_copper"] is not None
+                    "change_vs_first": price_text(d["price_change_copper"], "exact")
+                    if d["price_change_copper"] is not None
                     else None})
     return out
 
@@ -1788,7 +1754,7 @@ def _gear_item(u: dict | None, up: dict | None = None) -> dict | None:
     ah = next((s for s in u.get("sources") or [] if s.get("kind") == "ah"), None)
     if ah:
         out["auction_house"] = {
-            "price": ahsource.price_text(ah["price_copper"]), "price_copper": ah["price_copper"],
+            "price": price_text(ah["price_copper"]), "price_copper": ah["price_copper"],
             "on_sale": ahsource.seen_text(ah.get("seen_days_ago")), "seen_day": ah.get("seen_day"),
             "listed": ah.get("listed"), "gain_per_gold": ah.get("gain_per_gold"),
             "share_of_your_gold_pct": ah.get("gold_share_pct"), "affordable": ah.get("affordable"),
@@ -1866,8 +1832,8 @@ def _bis_out(b: dict | None) -> dict | None:
         out["setup_score"] = b["setup_score"]
     if b.get("cost"):
         c = b["cost"]
-        out["cost"] = {"says": c["says"], "action": c["action"], "price": ahsource.price_text(c["price_copper"]),
-                       "short": ahsource.price_text(c["short_copper"]) if c.get("short_copper") else None}
+        out["cost"] = {"says": c["says"], "action": c["action"], "price": price_text(c["price_copper"]),
+                       "short": price_text(c["short_copper"]) if c.get("short_copper") else None}
     return out
 
 
@@ -1941,7 +1907,8 @@ def inventory_answer(held: dict | None, want: str = "", limit: int = 50, now: da
                 r["why"] = w["why"]  # why a kept item isn't sold ("learn it at Tailoring 260")
             if w.get("ah_unit_copper") and w.get("vendor_unit_copper"):
                 # Each unit at the house (after its cut and deposit) beside a vendor's price.
-                r["unit_prices"] = {"ah": gold(w["ah_unit_copper"]), "vendor": gold(w["vendor_unit_copper"]),
+                r["unit_prices"] = {"ah": price_text(w["ah_unit_copper"], "exact"),
+                                    "vendor": price_text(w["vendor_unit_copper"], "exact"),
                                     "better": "ah" if w["ah_unit_copper"] > w["vendor_unit_copper"] else "vendor"}
     if group:
         rows = [r for r in rows if r.get("group") == group]
@@ -1969,14 +1936,14 @@ def inventory_answer(held: dict | None, want: str = "", limit: int = 50, now: da
            "note": "; ".join(notes) or None}
     if valued:
         # Every line's worth (wowstats.holdings), not only this page's: what selling would raise.
-        out["value"] = {k: gold(c) for k, c in valued["copper"].items()} | {
+        out["value"] = {k: price_text(c, "exact") for k, c in valued["copper"].items()} | {
             "copper": valued["copper"], "groups": "sell: nothing uses it; material: a reagent of a profession "
                                                   "you have; upgrade: gear to equip; keep: quest items, the "
                                                   "hearthstone, what nobody buys"}
     if group or want:
         # The selection's worth, every matching line, not only this page's.
         sel = sum(r.get("value_copper") or 0 for r in rows)
-        out["selection_value"] = {"copper": sel, "gold": gold(sel)}
+        out["selection_value"] = {"copper": sel, "gold": price_text(sel, "exact")}
     if not known:
         out["unlock"] = COUNTS_UNLOCK
     return out
@@ -2292,25 +2259,14 @@ def _worn_fit(f: dict | None) -> dict | None:
     return {"for_you": f["for_you"], "says": gearfit.text(f), "built_for": f.get("built_for")}
 
 
-def views_weights(ctx: Ctx, char: str) -> str | None:
-    """The spec the player set to score this character's gear for (WEIGHTS),
-    read the way the page reads it (views.settings_from_env)."""
-    from wowstats import views
-
-    try:
-        return views.settings_from_env(ctx.environ(), "full").weights.get(char.replace(" ", "-"))
-    except views.ConfigError:
-        return None
-
-
 def _ah_summary(ah: dict | None) -> dict | None:
     if not ah or not ah.get("available"):
         return None
     mount = ah.get("mount") or {}
     out = {"last_scan_day": ah.get("scan_day"), "last_scan_days_ago": ah.get("scan_days_ago"),
-           "upgrades_on_sale": ah.get("upgrades_on_sale"), "gold": gold(ah.get("money_copper")),
-           "cheap_up_to": ahsource.price_text(ah["cheap_under_copper"]) if ah.get("cheap_under_copper") else None,
-           "next_riding_left": gold(mount.get("left_copper")) if mount else None}
+           "upgrades_on_sale": ah.get("upgrades_on_sale"), "gold": price_text(ah.get("money_copper"), "exact"),
+           "cheap_up_to": price_text(ah["cheap_under_copper"]) if ah.get("cheap_under_copper") else None,
+           "next_riding_left": price_text(mount.get("left_copper"), "exact") if mount else None}
     if ah.get("notice"):
         out["to_do"] = ah["notice"]
     return out
@@ -2631,7 +2587,7 @@ def mark_sold(out: dict, sold: dict[int | str, dict]) -> dict:
             if key is not None:
                 s = sold[key]
                 hit[iid] = {"item": name, "item_id": iid, **s}
-                got["you_sold"] = f"you sold it on {s['day']} for {gold(s['copper'])}"
+                got["you_sold"] = f"you sold it on {s['day']} for {price_text(s['copper'], 'exact')}"
             return got
         if isinstance(v, list):
             return [walk(x) for x in v]
@@ -3667,7 +3623,7 @@ def rules_unnamed(ctx: Ctx, args: dict, modes: tuple[str, ...]) -> dict | None:
                 mine = False
             if mine:
                 return rules_for(ctx, char, {}, modes)
-        level = opt_num(args.get("level"))
+        level = opt_num(args.get("level"), 2)
         return balance.block(cls, None, int(level) if level else None, modes)
     return rules_for(ctx, char, {}, modes) if char else None
 

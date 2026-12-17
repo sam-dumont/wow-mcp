@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from wowstats import crafting, forever
 from wowstats import gear as gearmod
+from wowstats.money import price_text
 
 HEARTHSTONE = 6948
 TOP = 10  # lines an answer shows; the totals cover every line
@@ -253,12 +254,12 @@ def bank_note(v: dict) -> str | None:
     return None
 
 
-def sell_block(v: dict, gold) -> dict:
+def sell_block(v: dict) -> dict:
     """mount_goal's `holdings`: what selling the bags and bank would raise now (the `sell` group), the
     materials' worth apart (selling them means buying them back to craft), the top lines."""
     sell = [x for x in v["lines"] if x["group"] == "sell"]
-    out = {"sell_now": gold(v["copper"]["sell"]), "sell_now_copper": v["copper"]["sell"],
-           "materials": gold(v["copper"]["material"]), "materials_copper": v["copper"]["material"],
+    out = {"sell_now": price_text(v["copper"]["sell"], "exact"), "sell_now_copper": v["copper"]["sell"],
+           "materials": price_text(v["copper"]["material"], "exact"), "materials_copper": v["copper"]["material"],
            "top": [{k: x[k] for k in ("item", "item_id", "count", "copper", "price_from", "in_bank")
                     } | ({"thin_market": x["thin_market"]["say"]} if x.get("thin_market") else {})
                    for x in sell[:TOP]],

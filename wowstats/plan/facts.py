@@ -701,13 +701,6 @@ def played_between(levels: list[dict], a: tuple, b: tuple) -> float | None:
     return journal.played_between(rows, a, b)
 
 
-def measured_xp_per_hour(db, sem=None) -> int | None:
-    """The character's XP an hour as the Overview's "Next level in" tile has it, whole
-    (wowstats.analysis.pages.pace_xp_per_hour: per hour of leveling, flights
-    in); None when no level of his is finished."""
-    return measured_pace(db, sem)["xp_per_hour"]
-
-
 def measured_pace(db, sem=None) -> dict:
     """The tile's pace (wowstats.analysis.pages.pace) for the planner:
     xp_per_hour whole, its basis (leveling or played), the XP per played hour

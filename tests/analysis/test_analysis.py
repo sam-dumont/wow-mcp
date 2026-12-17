@@ -255,12 +255,6 @@ def test_a_quest_giver_and_a_trainer_can_be_shared():
     assert verify.shareable_action(n, {"Dink"}, creatures) == (False, "where: the name 'Dink' (a player)")
 
 
-def test_banned_names_come_from_the_records(db, knowledge):
-    names = verify.banned_names(db, knowledge, {"Someoneelse"})
-    assert {"Duskwood", "Ashenvale", "Someoneelse"} <= names
-    assert len(names) > 50  # the creatures and NPCs met, by name from the KB
-
-
 # ------------------------------------------------------------------ a client-driven run, scripted
 
 

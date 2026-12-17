@@ -110,12 +110,13 @@ def apply(value, ops: list[str] | None):
 
 
 def minutes(dur: str) -> int:
-    """"2h27m" -> 147, "25m" -> 25, "1d12h" -> 2160."""
-    m = re.fullmatch(r"\s*(?:(\d+)d)?\s*(?:(\d+)h)?\s*(?:(\d+)m)?\s*", str(dur or ""))
+    """"2h 27m" -> 147, "25m" -> 25, "1d12h" -> 2160, "45s" -> 1 (wowstats.durations
+    writes under a minute in seconds)."""
+    m = re.fullmatch(r"\s*(?:(\d+)d)?\s*(?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:(\d+)s)?\s*", str(dur or ""))
     if not m or not any(m.groups()):
         raise ValueError(f"not a duration: {dur!r}")
-    d, h, mi = (int(x or 0) for x in m.groups())
-    return (d * 24 + h) * 60 + mi
+    d, h, mi, s = (int(x or 0) for x in m.groups())
+    return (d * 24 + h) * 60 + mi + round(s / 60)
 
 
 def run(call, probes: list[dict]) -> list[dict]:

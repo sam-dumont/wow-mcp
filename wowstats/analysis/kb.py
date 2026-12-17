@@ -55,6 +55,7 @@ from pathlib import Path
 
 from wowstats import talent_hotfixes, upstream
 from wowstats.kb import api
+from wowstats.money import price_text
 
 from . import kbfacts, kbschema
 
@@ -232,12 +233,6 @@ def _num(v) -> int:
         return 0
 
 
-def _money(c: int) -> str:
-    g, rest = divmod(c, 10000)
-    s, cp = divmod(rest, 100)
-    return " ".join(f"{n}{u}" for n, u in ((g, "g"), (s, "s"), (cp, "c")) if n) or "0"
-
-
 def rule_docs(tables: dict[str, list[dict]], source: str) -> list[dict]:
     """The game's own constraints, from the client tables: dungeon level
     ranges (Group Finder), riding (mount items, riding skill), profession
@@ -271,7 +266,7 @@ def rule_docs(tables: dict[str, list[dict]], source: str) -> list[dict]:
     if tiers or riding:
         lines = []
         for (lv, price), its in sorted(tiers.items(), key=lambda x: (x[0][0], x[0][1])):
-            lines.append(f"{len(its)} mount items need level {lv}" + (f" and list a vendor price of {_money(price)}"
+            lines.append(f"{len(its)} mount items need level {lv}" + (f" and list a vendor price of {price_text(price)}"
                                                                      if price else ", no vendor price")
                          + f" (e.g. {', '.join(sorted(its)[:3])})")
         body = ("Riding in the Forever client's tables. Mount items (Item class 15, subclass 5): "
@@ -392,11 +387,6 @@ class KB:
         """Free text to FTS5 terms: each word once, quoted, prefix-free."""
         words = re.findall(r"[\w']+", q.lower())
         return list(dict.fromkeys('"' + w.replace('"', "") + '"' for w in words[:12]))
-
-    @classmethod
-    def _match(cls, q: str) -> str:
-        """Free text to an FTS5 query: words ANDed."""
-        return " ".join(cls._terms(q))
 
     def search(self, query: str, kind: str | None = None, limit: int = 8, scope: str | None = None) -> list[dict]:
         return self.search_page(query, kind, limit, scope)["results"]

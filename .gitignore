@@ -46,3 +46,7 @@ tests/data/gear-priest.json.gz
 # The knowledge base file: built from data/kb.lock and data/kb-changes/ (python -m wowstats.kb materialize)
 wowstats/kb/kb.sqlite
 wowstats/kb/.kb.sqlite.*
+
+# Agent worktrees and stray local outputs
+.claude/
+out.html

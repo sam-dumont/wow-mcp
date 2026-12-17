@@ -39,11 +39,11 @@ The assistant calls `character_summary`:
  "last_seen": "2026-11-26T20:50:14.9Z",
  "gold": "22g 68s 33c",
  "money_copper": 226833,
- "time_in_level": "2h28m",
+ "time_in_level": "2h 28m",
  "played_tracked": "2d14h",
- "avg_last_5_levels": "1h58m",
+ "avg_last_5_levels": "1h 58m",
  "xp_per_hour_last_3_levels": 44631,
- "eta_next_level": "1h45m",
+ "eta_next_level": "1h 45m",
  "counts": {
   "completed_levels": {
    "from_level": 22,

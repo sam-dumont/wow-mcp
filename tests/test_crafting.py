@@ -6,8 +6,9 @@ Shadoweave Pants (10002, recipe 12052), Stylish Red Shirt (3866)."""
 
 import pytest
 
-from wowstats import ahsource, crafting, favor
+from wowstats import crafting, favor
 from wowstats import gear as gearmod
+from wowstats.money import price_text
 
 TAILORING = 197
 CIRCLET = {"profession": "Tailoring", "skill": 125, "spell_id": 1257416}
@@ -94,7 +95,7 @@ def test_the_circlet_says_which_pattern_is_held_and_that_it_cant_be_bought():
     assert "75s" in line
     assert "4 Tailoring points to go: ~4 Azure Silk Hood; learn 1 recipe on the way" in line
     assert "binds when picked up" in line
-    assert f"of your {ahsource.price_text(296965)}" in line
+    assert f"of your {price_text(296965)}" in line
     assert p["effort"] == crafting.SOME
     assert p["action"] == "Craft ~4 Azure Silk Hood (Tailoring 121 → 125)."
 

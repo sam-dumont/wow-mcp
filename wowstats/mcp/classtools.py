@@ -5,6 +5,8 @@ and Forever's own trainer and talent data, every statement with its source.
 
 from __future__ import annotations
 
+from wowstats.stores import opt_num
+
 from .. import fightmix
 from ..stores import SNAPSHOT_SORT, newest, pick_sheet, sheet_rows
 from . import tools as T
@@ -27,7 +29,7 @@ def _who(ctx: T.Ctx, char: str) -> dict:
     who = {**T.who(ctx, char), **{k: g[k] for k in ("class", "race", "faction") if g.get(k)},
            **{k: s[k] for k in ("class", "race", "faction") if s.get(k)}}
     newer = r if T.parse_t(r.get("_time")) >= T.parse_t(s.get("_time")) else s
-    who["level"] = T.opt_num(newer.get("level")) or T.opt_num(s.get("level")) or T.opt_num(r.get("level"))
+    who["level"] = opt_num(newer.get("level")) or opt_num(s.get("level")) or opt_num(r.get("level"))
     who["talents"], _ = T.current_talents(ctx, char, who.get("class"))
     return who
 
@@ -100,8 +102,8 @@ def t_class_guide(ctx: T.Ctx, args: dict) -> dict:
         # Another class: the character's race, level and talents don't apply;
         # its side still says which trainers it can reach.
         who = {"faction": who.get("faction")} if who.get("faction") else {}
-    level = T.opt_num(args.get("level")) or who.get("level") or 1
-    to_level = T.opt_num(args.get("to_level"))
+    level = opt_num(args.get("level")) or who.get("level") or 1
+    to_level = opt_num(args.get("to_level"))
     if to_level is not None and int(to_level) < int(level):
         raise T.ToolError(f"to_level ({int(to_level)}) is below the level asked ({int(level)})")
     own = bool(who.get("class")) and int(level) == int(who.get("level") or 0)
@@ -218,7 +220,7 @@ def t_class_meta(ctx: T.Ctx, args: dict) -> dict:
         raise T.ToolError("the character's class isn't known yet: name one with `class`")
     if not classguide.token(cls):
         raise T.ToolError(f"unknown class {cls!r}: one of {', '.join(x.title() for x in classguide.CLASSES)}")
-    level = T.opt_num(args.get("level"))
+    level = opt_num(args.get("level"))
     d = classmeta.describe(cls, spec, int(level) if level else None, cite=True)
     if not d:
         raise T.ToolError(f"the knowledge base has no meta for {cls} yet")
@@ -253,7 +255,7 @@ def t_news(ctx: T.Ctx, args: dict) -> dict:
     cls = str(args.get("class") or "").strip() or None
     if cls and not classguide.token(cls):
         raise T.ToolError(f"unknown class {cls!r}: one of {', '.join(x.title() for x in classguide.CLASSES)}")
-    level = T.opt_num(args.get("level"))
+    level = opt_num(args.get("level"))
     role = args.get("role") or None
     category = str(args.get("category") or "").strip().lower() or None
     if category and category not in (*news.CATEGORIES, "community"):

@@ -36,7 +36,8 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from wowstats import ahsource, favor, forever, kbcache, profcaps, travel
+from wowstats import favor, forever, kbcache, profcaps, travel
+from wowstats.money import price_text
 
 _HERE = Path(__file__).resolve().parent
 BUNDLED = (_HERE / "data" / "craft-reference.json", _HERE.parent / "data" / "craft-reference.json")
@@ -687,10 +688,6 @@ def trainer_rank_row(line: int, max_rank: int) -> dict | None:
         if r and r.get("max") == max_rank:
             return r
     return None
-
-
-def trainer_rank_price(line: int, max_rank: int) -> int | None:
-    return (trainer_rank_row(line, max_rank) or {}).get("price_copper")
 
 
 def _bracket_from(g: dict, st: dict) -> int | None:
@@ -1715,14 +1712,14 @@ def ah_pattern(item: int, who: Who) -> dict | None:
 
 def gold_words(copper: int, who: Who) -> str:
     """'~12g 40s of your 29g 69s; riding at 40 still needs 70g 30s'."""
-    t = f"~{ahsource.price_text(copper)}"
+    t = f"~{price_text(copper)}"
     if who.money is not None:
-        t += f" of your {ahsource.price_text(who.money)}"
+        t += f" of your {price_text(who.money)}"
         if copper > who.money:
-            t += f" ({ahsource.price_text(copper - who.money)} short)"
+            t += f" ({price_text(copper - who.money)} short)"
     g = who.goal or {}
     if g.get("left_copper"):
-        t += f"; riding at {g.get('level')} still needs {ahsource.price_text(g['left_copper'])}"
+        t += f"; riding at {g.get('level')} still needs {price_text(g['left_copper'])}"
     return t
 
 
@@ -1997,7 +1994,7 @@ def _recipe_words(rs: dict) -> str:
         out.append("Check you know the recipe (no recipe list: open the profession window with Altoholic on).")
     for w in rs.get("where") or []:
         k = w["kind"]
-        price = f" for {ahsource.price_text(w['copper'])}" if w.get("copper") else ""
+        price = f" for {price_text(w['copper'])}" if w.get("copper") else ""
         gate = w.get("reputation")
         need = f" ({w['standing_words']})" if w.get("standing_words") else ""
         if k == "vendor":
@@ -2072,12 +2069,12 @@ def line_text(p: dict, who: Who) -> str:
         parts.append("It binds when picked up: nobody sells it.")
     elif p["buy"]:
         b = p["buy"]
-        parts.append(f"Or buy it: {ahsource.price_text(b['copper'])} on the auction house "
+        parts.append(f"Or buy it: {price_text(b['copper'])} on the auction house "
                      f"({days_words(b.get('days_ago'))}).")
     elif p.get("estimate"):
         quote = p["estimate"]
         day = quote.get("seen_day") or days_words(quote.get("days_ago"))
-        parts.append(f"Last seen for {ahsource.price_text(quote['copper'])} ({day}). No current listing.")
+        parts.append(f"Last seen for {price_text(quote['copper'])} ({day}). No current listing.")
     elif p["bind_on_pickup"] is False:
         parts.append("Not seen on the auction house in your scans.")
     return " ".join(parts)
@@ -2087,7 +2084,7 @@ def action_text(p: dict, who: Who) -> str:
     """The one next step."""
     if p["can_make"]:
         return ("Check the missing material prices or counts before crafting." if not p["complete_cost"] else
-                f"Make it: the materials cost ~{ahsource.price_text(p['item_mats_summary']['cost_copper'])}.")
+                f"Make it: the materials cost ~{price_text(p['item_mats_summary']['cost_copper'])}.")
     rs = p["recipe"]
     selected = rs.get("selected") or {}
     rt = p.get("route") or {}
@@ -2143,7 +2140,7 @@ def vendor_words(v: dict) -> str:
     t = f"{v['npc']}" + (f" in {v['zone']}" if v.get("zone") else "") + (
         f" ({v['x']}, {v['y']})" if v.get("x") is not None else "")
     if v.get("copper") is not None:
-        t += f" for {ahsource.price_text(v['copper'])}"
+        t += f" for {price_text(v['copper'])}"
     if v.get("needs"):
         t += f" at {v['needs']['standing']} with {v['needs']['faction']}"
     fly = (v.get("route") or {}).get("flight_path")
