@@ -126,7 +126,7 @@ def base(tmp_path_factory):
                            capture_output=True, text=True, timeout=max(1.0, end - time.monotonic()), env={**os.environ, "INGEST_PASSWORD": PASSWORD})
         assert r.returncode == 0, r.stderr[-3000:]
         until(proc, lambda: set_ready(url), home / "ui.log", end)
-        print((home / "ui.log").read_text(errors="replace")[-6000:])  # the start's builds, shown by -rA
+        print(served(home / "ui.log"))  # the start's builds, shown by -rA
         yield url, home / "ui.log"
     finally:
         proc.terminate()
@@ -173,11 +173,18 @@ def test_local_demo_has_no_gap_but_what_the_kit_lacks(browser, base, width):
         visit_dashboard(page, base, log, pending, waits, errors, console)
     finally:
         # What the server worked out while this page was open, and how long each took (shown by -rA).
-        with log.open("rb") as f:
-            f.seek(start)
-            print(f.read().decode(errors="replace")[-6000:])
+        print(served(log, start))
     ctx.close()
     assert not errors, errors
+
+
+def served(log: Path, start: int = 0) -> str:
+    """The server's log from `start` (a byte offset), less the icons' 404s
+    (no shipper: every icon is missing, hundreds of lines a page)."""
+    with log.open("rb") as f:
+        f.seek(start)
+        text = f.read().decode(errors="replace")
+    return "\n".join(line for line in text.splitlines() if not line.startswith("GET /icons/"))[-20000:]
 
 
 def visit_dashboard(page, base, log, pending, waits, errors, console) -> None:
@@ -217,7 +224,7 @@ def still_busy(page, where: str, pending: dict, waits: dict[str, int], errors: l
                           " catch (e) { return String(e); } }")
     return (f"still busy after {where}: open requests {[f'{a:.0f} s {m} {u}' for a, m, u in open_]},"
             f" 503 answers {waits}, page state {state}, page errors {errors}, console {console}\n"
-            + log.read_text(errors="replace")[-4000:])
+            + served(log)[-4000:])
 
 
 def check_section(page, section: str, found: dict[str, list[str]]) -> None:
