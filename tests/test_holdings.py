@@ -49,7 +49,7 @@ def test_each_stack_is_valued_at_the_house_or_a_vendor_and_grouped():
     assert by[HEARTH]["group"] == by[QUEST]["group"] == "keep"
     assert v["copper"]["sell"] == SILK_WORTH + 520 + 638 + 110 and v["counts_known"]
     assert v["lines"][0]["item_id"] == SILK  # by value
-    block = holdings.sell_block(v, tools.gold)
+    block = holdings.sell_block(v)
     assert block["sell_now_copper"] == v["copper"]["sell"] and block["top"][0]["item"] == "Silk Cloth"
     assert "note" not in block and block["unpriced"] is None
     opt = holdings.sell_option(v)
@@ -65,8 +65,7 @@ def test_stock_past_the_houses_depth_is_valued_at_the_vendor_and_said_thin():
     line = holdings.held_value(held, who, CARDS.get)["lines"][0]
     assert line["copper"] == 1744 * 37 and line["price_from"] == "vendor" and line["unit_copper"] == 37
     assert line["thin_market"]["listed"] == 2 and line["thin_market"]["ah_units"] == 0
-    assert "the house listed 2" in holdings.sell_block(holdings.held_value(held, who, CARDS.get),
-                                                       tools.gold)["top"][0]["thin_market"]
+    assert "the house listed 2" in holdings.sell_block(holdings.held_value(held, who, CARDS.get))["top"][0]["thin_market"]
     small = gear.newest_bags([_ev("2026-11-20T20:00:00Z", bags=[SILK], bags_n=[[SILK, 3]])])
     deep = crafting.Who(auction_faction="Alliance", prices={SILK: {"median_copper": 1000, "listed": 40}})
     line = holdings.held_value(small, deep, CARDS.get)["lines"][0]
@@ -78,7 +77,7 @@ def test_a_reagent_a_profession_still_levels_on_is_a_material():
     who = _who({TAILORING: 100})
     v = holdings.held_value(HELD, who, CARDS.get)
     assert {x["item_id"]: x["group"] for x in v["lines"]}[SILK] == "material"
-    assert v["copper"]["material"] == SILK_WORTH and holdings.sell_block(v, tools.gold)["materials_copper"] == SILK_WORTH
+    assert v["copper"]["material"] == SILK_WORTH and holdings.sell_block(v)["materials_copper"] == SILK_WORTH
     got = holdings.held_inputs(TAILORING, v, who)
     assert got["materials"][0]["item"] == "Silk Cloth"
     assert got["materials"][0]["best_use"].items() >= {"recipe": "Bolt of Silk Cloth", "crafts": 5}.items()
@@ -107,17 +106,17 @@ def test_the_blocks_stay_small_with_a_full_bag():
     v = holdings.held_value(full, who, cards.get)
     assert len(v["lines"]) == 60 and v["copper"]["sell"] > 0
     size = lambda x: len(json.dumps(x, ensure_ascii=False))  # noqa: E731 - as the analysis runner counts
-    assert size(holdings.sell_block(v, tools.gold)) <= 2_500
+    assert size(holdings.sell_block(v)) <= 2_500
     assert size(holdings.held_inputs(TAILORING, v, who)) <= 1_500
     assert size(holdings.held_inputs(holdings.ENCHANTING, v, who)) <= 1_500
 
 
 def test_an_old_or_unseen_bank_is_said():
     v = holdings.held_value(HELD, crafting.Who(bank_days=9, held_at=HELD["at"]), CARDS.get)
-    assert "bank not opened since" in holdings.sell_block(v, tools.gold)["note"]
+    assert "bank not opened since" in holdings.sell_block(v)["note"]
     bags_only = gear.newest_bags([_ev("2026-11-20T20:00:00Z", bags=[LINEN], bags_n=[[LINEN, 3]])])
     v = holdings.held_value(bags_only, crafting.Who(), CARDS.get)
-    assert "bank not seen" in holdings.sell_block(v, tools.gold)["note"]
+    assert "bank not seen" in holdings.sell_block(v)["note"]
     # IDs only (a shipper before counts): one each, said.
     ids_only = holdings.held_value(gear.newest_bags([_ev("2026-11-20T20:00:00Z", bags=[LINEN])]), crafting.Who(),
                                    CARDS.get)

@@ -28,6 +28,7 @@ from wowstats import (
     travel,
 )
 from wowstats import gear as gearmod
+from wowstats.money import price_text
 from wowstats.plan.facts import card_lookup
 from wowstats.views import gear_args
 
@@ -118,7 +119,7 @@ def _route_out(rt: dict) -> dict:
                         **{k: s[k] for k in ("materials_copper", "vendor_copper", "cooldown_h", "days_at_least")
                            if k in s},
                         **({"ah_could_copper": s["ah_could_copper"], "ah_could_take": s["ah_could_take"],
-                            "ah_note": f"could sell for ~{ahsource.price_text(s['ah_could_copper'])} with the auction "
+                            "ah_note": f"could sell for ~{price_text(s['ah_could_copper'])} with the auction "
                                        f"house taking {s['ah_could_take']}; not in the total, see money_picks"}
                            if s.get("ah_could_copper") else {}),
                         "first_make": [{"craft": a["name"], "item_id": a["item"], "count": a["count"]}
@@ -380,8 +381,8 @@ def _time_words(rt: dict, rate: dict | None) -> tuple[dict, str]:
     if rate:
         out.update(gold_per_hour_copper=round(rate["copper_per_hour"]), gold_per_hour_window=rate["window"],
                    time_copper=round(secs * rate["copper_per_hour"] / 3600))
-        words = (f"; the crafts take ~{hours} h of casting, worth ~{ahsource.price_text(out['time_copper'])} at "
-                 f"your {ahsource.price_text(out['gold_per_hour_copper'])} an hour "
+        words = (f"; the crafts take ~{hours} h of casting, worth ~{price_text(out['time_copper'])} at "
+                 f"your {price_text(out['gold_per_hour_copper'])} an hour "
                  f"({'recent' if rate['window'] == 'recent' else 'all-time'} income per online hour)")
     else:
         out["time_ignored"] = ("no measured gold per hour (not enough play recorded to know your income: a rate "
@@ -391,15 +392,15 @@ def _time_words(rt: dict, rate: dict | None) -> tuple[dict, str]:
     if rt.get("cash_peak_copper") is not None:
         out.update({k: rt[k] for k in ("cash_first_step_copper", "cash_peak_copper", "cash_short_copper",
                                        "cash_fit") if k in rt})
-        words += (f"; cash ~{ahsource.price_text(rt['cash_first_step_copper'])} for the first step, "
-                  f"~{ahsource.price_text(rt['cash_peak_copper'])} out at most if each step's makes go to a vendor "
+        words += (f"; cash ~{price_text(rt['cash_first_step_copper'])} for the first step, "
+                  f"~{price_text(rt['cash_peak_copper'])} out at most if each step's makes go to a vendor "
                   f"(materials as bought)")
         if rt.get("cash_short_copper"):
-            words += f"; no route fits your purse: {ahsource.price_text(rt['cash_short_copper'])} short"
+            words += f"; no route fits your purse: {price_text(rt['cash_short_copper'])} short"
         elif rt.get("cash_fit"):
             f = rt["cash_fit"]
             words += (f"; skips {', '.join(d['name'] for d in f['dropped'])} to fit your purse "
-                      f"(~{ahsource.price_text(f['extra_cost_copper'])} more in all)")
+                      f"(~{price_text(f['extra_cost_copper'])} more in all)")
     return out, words
 
 
@@ -554,8 +555,8 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
                                                        if t.get("copper") is None]
         total = mats["cost_copper"] + learn_c + train_c
         back = rt.get("vendor_copper")
-        back_words = (f"; a vendor pays ~{ahsource.price_text(back)} for what you make (net "
-                      f"~{ahsource.price_text(max(0, total - back))})" if back else "")
+        back_words = (f"; a vendor pays ~{price_text(back)} for what you make (net "
+                      f"~{price_text(max(0, total - back))})" if back else "")
         tm, time_words = _time_words(rt, rate)
         known = who.known.get(line)
         p = {"profession": crafting.NAMES[line], "skill": rank, "cap": cap, "target": target,

@@ -105,7 +105,7 @@ def test_every_copper_name_declares_copper():
 
 
 def test_gold_on_a_copper_dimension_stands(env):  # noqa: F811
-    from wowstats.mcp.tools import gold
+    from wowstats.money import price_text
 
     q = {"metrics": ["spells_trainable_now"], "group_by": ["spell_id", "training_rank_copper"],
          "where": [{"dimension": "training_rank_copper", "op": ">", "value": 0}], "order_by": ["spell_id"], "limit": 1}
@@ -116,7 +116,7 @@ def test_gold_on_a_copper_dimension_stands(env):  # noqa: F811
         got = propose({"claim": "This rank costs {" + field + "}.", "expect": expected}, metric_query=q)
         assert got["stored"] is ok, got
         if ok:
-            assert gold(expected["training_rank_copper"]) in got["finding"]["text"]
+            assert price_text(expected["training_rank_copper"], "exact") in got["finding"]["text"]
         else:
             assert field in got["why"]
 

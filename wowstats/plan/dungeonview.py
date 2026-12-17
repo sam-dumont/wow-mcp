@@ -1010,7 +1010,7 @@ def _n(n: int, word: str) -> str:
 def opens_words(area: dict, lo: int) -> str:
     """The level a dungeon waits for, by what it is: the Group Finder's
     minimum ("Group Finder from 41") or the recommended range's bottom. Not
-    "opens at": the door can open earlier (wowstats.plan.vsguide.entry_words)."""
+    "opens at": the door can open earlier."""
     return f"Group Finder from {lo}" if area.get("can_enter") == lo else f"recommended from {lo}"
 
 

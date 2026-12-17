@@ -33,6 +33,7 @@ import pytest
 
 from tests import degraded as D
 from wowstats import missing as M
+from wowstats.durations import dur
 from wowstats.mcp import tools as T
 
 from . import characters as C
@@ -78,9 +79,9 @@ def monkeypatch_module():
 def test_the_hero_numbers_are_the_same_on_the_page_and_in_the_mcp(served):
     hd = served.page("char")["header"]
     cs = served.mcp("character_summary")
-    page = {"level": hd["level"], "time_in_level": T.dur(hd.get("time_in_level_s")),
-            "played": T.dur(hd.get("played_s")), "xp_per_hour": hd.get("xp_per_hour"),
-            "eta": T.dur(hd.get("eta_s"))}
+    page = {"level": hd["level"], "time_in_level": dur(hd.get("time_in_level_s")),
+            "played": dur(hd.get("played_s")), "xp_per_hour": hd.get("xp_per_hour"),
+            "eta": dur(hd.get("eta_s"))}
     mcp = {"level": cs["level"], "time_in_level": cs.get("time_in_level"), "played": cs.get("played_tracked"),
            "xp_per_hour": cs.get("xp_per_hour_last_3_levels"), "eta": cs.get("eta_next_level")}
     assert page == mcp, served.name

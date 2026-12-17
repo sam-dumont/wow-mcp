@@ -24,6 +24,7 @@ from tests.analysis.test_semantic_stage2 import CHAR, Asked, iso, rec
 from wowstats import spending
 from wowstats.mcp import playstyle
 from wowstats.mcp import tools as T
+from wowstats.money import price_text
 
 SPELL, TALENT, RECIPE, NO_PRICE, ALONE = 996, 15326, 2331, 818, 6060
 PAID = 9600  # Smite alone between two readings: measured
@@ -137,15 +138,15 @@ def test_income_is_net_plus_spent_and_the_rest_is_named(a):
 
 
 def test_the_profile_tells_net_spent_income_and_the_unexplained_part(a):
-    g = playstyle.profile(T.Metrics(a.layer, a.ro), True, T.dur, T.gold)["gold"]
+    g = playstyle.profile(T.Metrics(a.layer, a.ro), True)["gold"]
     every = g["all_time"]
     assert (every["net"], every["spent"], every["income"], every["quest_money"]) == (
-        T.gold(50000), T.gold(SPENT), T.gold(50000 + SPENT), T.gold(2000))
-    assert every["unexplained"] == T.gold(48000 + SPENT) and every["purse_moves"] == g["n"] == 3
+        price_text(50000, "exact"), price_text(SPENT, "exact"), price_text(50000 + SPENT, "exact"), price_text(2000, "exact"))
+    assert every["unexplained"] == price_text(48000 + SPENT, "exact") and every["purse_moves"] == g["n"] == 3
     assert g["recent"] is None and g["recent_is"].startswith("no recent window")
     assert {(k["kind"], k["basis"]): k["spent"] for k in g["spent_by_kind"]} == {
-        ("class training", "measured"): T.gold(PAID), ("class training", "forever price"): T.gold(13000),
-        ("recipe", "forever price"): T.gold(100), ("recipe", "none"): None, ("flight", "none"): None,
+        ("class training", "measured"): price_text(PAID, "exact"), ("class training", "forever price"): price_text(13000, "exact"),
+        ("recipe", "forever price"): price_text(100, "exact"), ("recipe", "none"): None, ("flight", "none"): None,
         ("profession rank", "classic table (upper bound)"): None}
     assert g["trainer_price"]["paid_share_of_table"] == 0.8 and g["trainer_price"]["n"] == 1
     assert g["trainer_price"]["window_prices"] == 0
@@ -259,7 +260,7 @@ def test_too_little_play_gives_no_rate_and_every_reader_says_why(few):
     gr = _rate(few)
     assert gr["copper_per_hour"] is None and gr["all_time"]["income_copper_per_hour"] is None
     assert gr["why"].startswith("not enough play recorded to know your income")
-    g = playstyle.profile(T.Metrics(few.layer, few.ro), True, T.dur, T.gold)["gold"]
+    g = playstyle.profile(T.Metrics(few.layer, few.ro), True)["gold"]
     assert "net_per_hour" not in g["all_time"] and g["all_time"]["no_rate"] == gr["why"]
     # The mount: no time at all, never one at a default rate, and the reason in what is unknown.
     m = _mount(gr)

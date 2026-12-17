@@ -26,7 +26,8 @@ from __future__ import annotations
 
 import math
 
-from wowstats import ahsource, crafting, favor, writs
+from wowstats import crafting, favor, writs
+from wowstats.money import price_text
 
 WEAPONS = "Weapons"
 HANDS = {16, 17}
@@ -508,7 +509,7 @@ def no_price(names: list[str], most: int = 4) -> str:
 
 
 def _g(copper) -> str:
-    return "~" + ahsource.price_text(copper) if copper is not None else "no price"
+    return "~" + price_text(copper) if copper is not None else "no price"
 
 
 def _where(f: dict) -> str:
@@ -592,7 +593,7 @@ def steps(p: dict) -> list[str]:
 
 def route_words(r: dict) -> dict:
     """A crate route for a tool: its gold, its crates, what to buy (each line an action) and what falls short."""
-    return {"copper": r["copper"], "gold": ahsource.price_text(r["copper"]), "crates": r["crates"],
+    return {"copper": r["copper"], "gold": price_text(r["copper"]), "crates": r["crates"],
             "buy": [f"buy {f['buy']} {f['material']} ({_where(f)}{_g(f['copper'] - f.get('crate_copper', 0))})"
                     + (f" + {f['crates_bought']} crate{'s' if f['crates_bought'] != 1 else ''} "
                        f"{_g(f['crate_copper'])}" if f.get("crates_bought") else "")
@@ -610,11 +611,11 @@ def brief(p: dict | None) -> dict | None:
     # The model in one line, the gold of each part (#708: a player read the numbers without it).
     ah = (w or {}).get("ah") or {}
     rep_part = (p["writs_text"].split(" (")[0]
-                + (f", the cheapest {ah['writs']} listed ~{ahsource.price_text(ah['copper'])}" if ah else "")
+                + (f", the cheapest {ah['writs']} listed ~{price_text(ah['copper'])}" if ah else "")
                 if p.get("standing_needed") else "no standing needed")
     favor_part = (f"{p['favor_total']} Favor"
                   + (f" ({p['favor_held']} held, {p['favor_to_earn']} to earn)" if p.get("favor_held") else "")
-                  + f" ~{ahsource.price_text(gold['copper'])} in crates"
+                  + f" ~{price_text(gold['copper'])} in crates"
                   + (f" ({gold['short_favor']} short)" if gold.get("short_favor") else ""))
     out = {"model": f"{writs.MODEL} Here: {rep_part}; {favor_part}.",
            "steps": p["steps"], "favor_total": p["favor_total"], "standing_needed": p["standing_needed"],

@@ -50,6 +50,8 @@ import re
 from collections import defaultdict
 
 from wowstats import fightmix
+from wowstats.durations import dur
+from wowstats.money import price_text
 
 OFF = "(/psrec on, then /reload; an old Recorder: update it)"
 NO_FIGHTS = "no fight logged: the combat log isn't shipped or Advanced Combat Logging is off (coverage.combatlog)"
@@ -85,7 +87,7 @@ def _lines() -> dict[int, str]:
             if v.get("name")}
 
 
-def _group(m, t: dict, dur) -> dict:
+def _group(m, t: dict) -> dict:
     names = ("solo_s", "grouped_s", "group_unknown_s", "group_share", "dungeon_s", "dungeon_share")
     if t.get("group_share") is None:
         # No group record: Polestar's dungeon runs (a run is grouped play) and
@@ -133,7 +135,7 @@ def _xp(m) -> dict:
                           "XP made with the Recorder off", "metrics": list(names)}
 
 
-def _travel(m, online, dur) -> dict:
+def _travel(m, online) -> dict:
     # No ride_s (boats, trams): its flag fires at stops in a fight (parked, 2026-11-29).
     names = ("unmounted_move_s", "mounted_move_s", "taxi_s")
     v = _one(m, *names)
@@ -220,7 +222,7 @@ NO_MAIL = ("no item list of auction sales: ForeverDB's 'Keep a profit and loss l
            "not (auction sales still count, as mail in, in by_source)")
 
 
-def _gold(m, gold, dur) -> dict:
+def _gold(m) -> dict:
     """Net (the purse at the end less the purse at the start), what the
     records price as spent, the income that makes, the income the records
     show and the part no record explains, all-time and over the recent
@@ -242,15 +244,18 @@ def _gold(m, gold, dur) -> dict:
         # rate (mail and auction money out: no play time earned it) is a separate pair when that money exists.
         mail = w.get("mail_in_copper") or 0
         rate = {"no_rate": w.get("rate_why")} if w["net_copper_per_hour"] is None else {
-            "net_per_hour": gold(w["purse_copper_per_hour"]),
-            "income_per_hour": gold(w["purse_income_copper_per_hour"]),
-            **({"mail_and_auction_in": gold(mail), "play_net": gold(w["net_copper"] - mail),
-                "play_net_per_hour": gold(w["net_copper_per_hour"]),
-                "play_income_per_hour": gold(w["income_copper_per_hour"]),
+            "net_per_hour": price_text(w["purse_copper_per_hour"], "exact"),
+            "income_per_hour": price_text(w["purse_income_copper_per_hour"], "exact"),
+            **({"mail_and_auction_in": price_text(mail, "exact"),
+                "play_net": price_text(w["net_copper"] - mail, "exact"),
+                "play_net_per_hour": price_text(w["net_copper_per_hour"], "exact"),
+                "play_income_per_hour": price_text(w["income_copper_per_hour"], "exact"),
                 "play_is": "net and income less the money that came by mail or from the auction house (no play "
                            "time earned it): the rate the plan and the mount time use"} if mail else {})}
-        return {"net": gold(w["net_copper"]),"spent": gold(w["spent_copper"]), "income": gold(w["income_copper"]),
-                "quest_money": gold(w["quest_copper"]), "unexplained": gold(w["unexplained_copper"]), **rate,
+        return {"net": price_text(w["net_copper"], "exact"), "spent": price_text(w["spent_copper"], "exact"),
+                "income": price_text(w["income_copper"], "exact"),
+                "quest_money": price_text(w["quest_copper"], "exact"),
+                "unexplained": price_text(w["unexplained_copper"], "exact"), **rate,
                 "online": dur(w["online_s"]) if w["online_s"] else None, "purse_moves": w["moves"],
                 "sessions": w["sessions"], "unpriced_spends": w["unpriced_spends"],
                 "between": [w.get("from_t"), w.get("to_t")],
@@ -261,28 +266,30 @@ def _gold(m, gold, dur) -> dict:
         source, and how it adds up to the purse moves it covers."""
         if not led:
             return {"by_source": None, "by_source_is": NO_LEDGER}
-        return {"by_source": [{"source": r["source"], "in": gold(r["in_copper"]), "out": gold(r["out_copper"]),
-                               "net": gold(r["net_copper"]),
-                               **({"net_per_hour": gold(r["net_copper_per_hour"])}
+        return {"by_source": [{"source": r["source"], "in": price_text(r["in_copper"], "exact"),
+                               "out": price_text(r["out_copper"], "exact"),
+                               "net": price_text(r["net_copper"], "exact"),
+                               **({"net_per_hour": price_text(r["net_copper_per_hour"], "exact")}
                                   if r["net_copper_per_hour"] is not None else {}), "changes": r["changes"]}
                               for r in led["by_source"]],
-                "by_source_adds_up": {"purse_moved": gold(led["moved_copper"]), "ledger_saw": gold(led["seen_copper"]),
-                                      "ledger_missed": gold(led["unseen_copper"]),
+                "by_source_adds_up": {"purse_moved": price_text(led["moved_copper"], "exact"),
+                                      "ledger_saw": price_text(led["seen_copper"], "exact"),
+                                      "ledger_missed": price_text(led["unseen_copper"], "exact"),
                                       "online": dur(led["online_s"]) if led["online_s"] else None,
-                                      "before_ledger": gold((net or 0) - led["moved_copper"]),
+                                      "before_ledger": price_text((net or 0) - led["moved_copper"], "exact"),
                                       "before_ledger_is": "net purse change of the moves before ForeverDB Helper's "
                                                           "ledger started: no source, only the snapshots"}}
 
     kinds = [{"kind": r["spend_kind"], "basis": r["spend_basis"],
-              "spent": gold(r["spend_copper"]) if r["spend_copper"] is not None else None,
+              "spent": price_text(r["spend_copper"], "exact") if r["spend_copper"] is not None else None,
               "records": _n(r["spend_records"])}
              for r in m.ask(metrics=["spend_copper", "spend_records"], group_by=["spend_kind", "spend_basis"])]
     # What the trainer really asked: the purse's own fall against the bundled table (Forever's list price for
     # a class spell), and how many prices the trainer's own window showed.
     paid = spending.paid_share(m.ask)
     shown = len(spending.window_prices(m.ask))
-    price = {**({"paid_share_of_table": paid["share"], "paid": gold(paid["paid_copper"]),
-                 "table": gold(paid["table_copper"]), "n": paid["ranks"],
+    price = {**({"paid_share_of_table": paid["share"], "paid": price_text(paid["paid_copper"], "exact"),
+                 "table": price_text(paid["table_copper"], "exact"), "n": paid["ranks"],
                  "n_of": "ranks learned between two purse readings with nothing else that moves money"}
                 if paid else {"measured": "no trainer visit sits alone between two purse readings"}),
              "table_is": "Forever's list price for a class spell, a recipe and riding, before a reputation "
@@ -293,8 +300,9 @@ def _gold(m, gold, dur) -> dict:
     timed = bool(every["online_s"])  # the Recorder saw time; a rate may still need more of it (rate_why)
     # The auction house's mail by item (ForeverDB's mail ledger, when its setting is on).
     auctions = [{"item": r["item_name"], "outcome": r["auction_outcome"], "mails": _n(r["auction_mails"]),
-                 "qty": _n(r["auction_qty"]), "price": gold(r["auction_price_copper"] or 0),
-                 "cut": gold(r["auction_cut_copper"] or 0), "net": gold(r["auction_net_copper"] or 0)}
+                 "qty": _n(r["auction_qty"]), "price": price_text(r["auction_price_copper"] or 0, "exact"),
+                 "cut": price_text(r["auction_cut_copper"] or 0, "exact"),
+                 "net": price_text(r["auction_net_copper"] or 0, "exact")}
                 for r in sorted(m.ask(metrics=["auction_mails", "auction_qty", "auction_price_copper",
                                                "auction_cut_copper", "auction_net_copper"],
                                       group_by=["auction_outcome", "item_name"]),
@@ -588,14 +596,13 @@ def kill_speed_brief(k: dict) -> dict:
             **{x: k[x] for x in ("how", "n", "n_of", "source", "basis", "cannot_see", "metrics")}}
 
 
-def profile(m, recorded: bool, dur, gold, full_speed: bool = False) -> dict:
+def profile(m, recorded: bool, full_speed: bool = False) -> dict:
     """`m`: the character's Metrics (wowstats.mcp.tools); `recorded`: a
-    Recorder record exists (else its death count is unknown, never 0); `dur`
-    and `gold`: the tools' own formats; `full_speed`: kill_speed whole, not
-    the brief (kill_speed_brief)."""
+    Recorder record exists (else its death count is unknown, never 0);
+    `full_speed`: kill_speed whole, not the brief (kill_speed_brief)."""
     t = _one(m, "online_s", "solo_s", "grouped_s", "group_unknown_s", "group_share", "dungeon_s", "dungeon_share")
     online = t.get("online_s")
-    return {"group": _group(m, t, dur), "xp_by_source": _xp(m), "travel": _travel(m, online, dur),
-            "downtime": _downtime(m), "deaths": _deaths(m, recorded), "gold": _gold(m, gold, dur),
+    return {"group": _group(m, t), "xp_by_source": _xp(m), "travel": _travel(m, online),
+            "downtime": _downtime(m), "deaths": _deaths(m, recorded), "gold": _gold(m),
             "professions": _professions(m), "pull_size": _pull_size(m), "damage_make_up": _damage(m),
             "kill_speed": kill_speed(m) if full_speed else kill_speed_brief(kill_speed(m))}

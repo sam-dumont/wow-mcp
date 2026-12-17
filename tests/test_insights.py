@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 
 from wowstats import insights
 from wowstats.analysis import pages
+from wowstats.durations import dur
 from wowstats.views import Views
 
 CHAR = "Testchar-Insights"
@@ -435,7 +436,7 @@ def test_numbers_are_written_one_way():
     assert any("17,398 XP an hour" in c["text"] for c in tr["claims"])
     nm = insights.next_moves(26, None, {"rested_xp": 8554, "xp_max": 54500}, tr, {}, [], {})
     assert nm["moves"][0]["text"].startswith("8,554 rested XP banked (0.16 of level 26)")
-    assert insights.ratio_text(2.03) == "2.0×" and insights.dur(11240) == "3h 07m"
+    assert insights.ratio_text(2.03) == "2.0×" and dur(11240) == "3h 07m"
 
 
 def test_overview_moves_differ_and_leave_the_tiles_alone():

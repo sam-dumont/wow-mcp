@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 
 from tests import degraded as D
+from tests.slices.harness import call_every_page
 from tests.test_gear import WORN, sheet
 from wowstats import gear, rates, ui
 from wowstats import plan as planmod
@@ -255,7 +256,7 @@ def test_nibbet_dungeon_handins_and_unfinished_armory_agree_across_tools(ctx):
 
     c, app = ctx
     # The MCP's answers carry the Wowhead links the panel adds itself: compared without them.
-    options = no_links(T.call_every_page(c, "dungeons", {"char": D.CHAR, "options": True})["dungeons"])
+    options = no_links(call_every_page(c, "dungeons", {"char": D.CHAR, "options": True})["dungeons"])
     blocks = app.dungeons(D.CHAR)["dungeons"]
     overview = app.overview(D.CHAR)["next_moves"]["moves"]
     moves = no_links(T.call(c, "next_moves", {"char": D.CHAR})["answer"])

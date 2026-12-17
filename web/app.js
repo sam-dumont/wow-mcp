@@ -1859,7 +1859,7 @@ function sourceGroup(s) {
   return { key: 'other', title: 'Elsewhere', kind: 'other' };
 }
 
-// 12g 40s: gold and silver, copper only under a gold (wowstats/ahsource.py price_text).
+// 12g 40s: gold and silver, copper only under a gold (wowstats/money.py price_text).
 // A level range as "a-b", or null. The full view sends null for no range,
 // /zogzog/'s redactor ([None] list specs, wowstats/redact.py) an empty list:
 // every page reads ranges through this, so neither prints "undefined-undefined".

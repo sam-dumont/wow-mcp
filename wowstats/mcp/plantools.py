@@ -22,7 +22,10 @@ import re
 from datetime import UTC, datetime, timedelta
 
 from wowstats import holdings
+from wowstats.durations import dur
+from wowstats.money import price_text
 from wowstats.options import formula
+from wowstats.stores import opt_num
 
 from . import tools as T
 
@@ -103,7 +106,7 @@ def t_plan_session(ctx: T.Ctx, args: dict) -> dict:
     said = E.parse_constraints(str(args.get("constraints") or "")[:300])
     days = args.get("days") if args.get("days") is not None else said.get("days")
     until = args.get("until") or said.get("until")
-    stated = T.opt_num(args.get("hours_per_day"))
+    stated = opt_num(args.get("hours_per_day"))
     stated_src = None
     if stated is None and said.get("hours_per_day"):
         stated = said["hours_per_day"]
@@ -122,7 +125,7 @@ def t_plan_session(ctx: T.Ctx, args: dict) -> dict:
             horizon.end_date(kbfacts.today(), None, str(until))
         except ValueError as e:
             raise T.ToolError(f"until: {e} (a date YYYY-MM-DD from today on)") from None
-    hours = T.opt_num(args.get("hours"))
+    hours = opt_num(args.get("hours"))
     if hours is None and (days or until or to_goal) and stated:
         hours = max(0.5, min(8.0, stated))  # day 1 keeps the route's detail, for the hours of one day
     kept: dict = {}
@@ -280,7 +283,6 @@ def _rep(ask) -> dict:
 
 def coach_facts(c: dict) -> dict:
     """Every number of the coach, as a write-up may quote it: its value, and a copper amount as gold."""
-    from wowstats import ahsource
 
     out = {}
 
@@ -289,7 +291,7 @@ def coach_facts(c: dict) -> dict:
             if "v" in v and isinstance(v["v"], (int, float)) and not isinstance(v["v"], bool):
                 out[path] = str(v["v"])
                 if path.endswith("copper"):
-                    out[path + ".gold"] = ahsource.price_text(abs(int(v["v"])))
+                    out[path + ".gold"] = price_text(abs(int(v["v"])))
                 for k, x in (v.get("in") or {}).items():
                     if isinstance(x, (int, float)):
                         out[f"{path}.in.{k}"] = str(x)
@@ -302,7 +304,7 @@ def coach_facts(c: dict) -> dict:
         elif isinstance(v, (int, float)) and not isinstance(v, bool):
             out[path] = str(v)
             if path.endswith("copper"):
-                out[path + ".gold"] = ahsource.price_text(abs(int(v)))
+                out[path + ".gold"] = price_text(abs(int(v)))
 
     walk(c, "coach")
     return out
@@ -444,9 +446,9 @@ def t_how_did_my_plan_go(ctx: T.Ctx, args: dict) -> dict:
         result.update(latest=None, dungeon_forecasts=forecasts)
         return result
     last = revs[-1]
-    return {"char": char, "latest": {**last, "made": _iso(last["made_t"]), "played_since": T.dur(
-        last["played_since_s"]), "checkpoints": [{**c, "planned": T.dur(c["planned_online_s"]),
-                                                  "actual": T.dur(c["actual_online_s"])} for c in
+    return {"char": char, "latest": {**last, "made": _iso(last["made_t"]), "played_since": dur(
+        last["played_since_s"]), "checkpoints": [{**c, "planned": dur(c["planned_online_s"]),
+                                                  "actual": dur(c["actual_online_s"])} for c in
                                                  last["checkpoints"]]},
             "dungeon_forecasts": forecasts,
             "earlier": [{"made": _iso(r["made_t"]), "ratio": r["ratio"]} for r in revs[:-1]],
@@ -481,7 +483,7 @@ def t_price_options(ctx: T.Ctx, args: dict) -> dict:
     """wowstats.plan.price on the character's inputs; nothing is stored."""
     from wowstats.plan import price
 
-    hours = T.opt_num(args.get("hours"))
+    hours = opt_num(args.get("hours"))
     if hours is None:
         raise T.ToolError("hours is required: a number from 0.5 to 8")
     options = args.get("options")
@@ -794,19 +796,20 @@ def t_mount_goal(ctx: T.Ctx, args: dict) -> dict:
     held = _holdings(ctx, inp)
     if held and (o := holdings.sell_option(held)):
         options.insert(0, o)
-    return {"char": inp["who"]["char"], "level": inp["level"], "gold": T.gold(m["gold_copper"]),
+    return {"char": inp["who"]["char"], "level": inp["level"], "gold": price_text(m["gold_copper"], "exact"),
             "gold_rate": inp.get("gold_rate"),
-            "rates": [{**r, "per_hour": T.gold(r["copper_per_hour"])} for r in m.get("rates") or []],
+            "rates": [{**r, "per_hour": price_text(r["copper_per_hour"], "exact")} for r in m.get("rates") or []],
             "purse_fell": m.get("purse_fell"),
-            "tiers": [{**t, "need": T.gold(t["need_copper"]), "left": T.gold(t["left_copper"]),
-                       "eta_played": T.dur(t["eta_played_s"]),
-                       "eta_all_time_played": T.dur(t.get("eta_all_time_played_s")),
-                       "eta_income_played": T.dur(t.get("eta_income_played_s")),
-                       "gold_at_level": T.gold(t["gold_at_level_copper"])}
+            "tiers": [{**t, "need": price_text(t["need_copper"], "exact"),
+                       "left": price_text(t["left_copper"], "exact"),
+                       "eta_played": dur(t["eta_played_s"]),
+                       "eta_all_time_played": dur(t.get("eta_all_time_played_s")),
+                       "eta_income_played": dur(t.get("eta_income_played_s")),
+                       "gold_at_level": price_text(t["gold_at_level_copper"], "exact")}
                       for t in m["tiers"]],
             "current": (m.get("current") or {}).get("name"), "behind": m["behind"], "discount": m.get("discount"),
             "unknown": m.get("unknown"), "gold_options": options,
-            "holdings": holdings.sell_block(held, T.gold) if held else {
+            "holdings": holdings.sell_block(held) if held else {
                 "note": "no bags read yet (wow-bags from Altoholic or Syndicator): what you hold is unknown"},
             "note": "need is the selected route's remaining cost. A class quest has no training fee; unfinished "
                     "epic quest costs can be unknown. trainer_alternative_copper is the paid alternative. A tier's "

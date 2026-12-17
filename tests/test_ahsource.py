@@ -11,6 +11,7 @@ from tests.mcp import fakes
 from wowstats import ahsource, gear
 from wowstats.mcp import tools
 from wowstats.mcp.store import Store
+from wowstats.money import price_text
 
 NOW = time.time()
 SPELLBINDER_VEST = 2969  # chest, req 12: no source in Polestar's data (a world-drop green)
@@ -111,10 +112,22 @@ def test_gold_per_level_and_the_mount():
 
 
 def test_price_text():
-    assert ahsource.price_text(124037) == "12g 40s"
-    assert ahsource.price_text(31000) == "3g 10s"
-    assert ahsource.price_text(4521) == "45s 21c"
-    assert ahsource.price_text(7) == "7c"
+    assert price_text(124037) == "12g 40s"
+    assert price_text(31000) == "3g 10s"
+    assert price_text(4521) == "45s 21c"
+    assert price_text(7) == "7c"
+
+
+def test_every_money_style_comes_from_one_formatter():
+    """The wordings the pages and answers showed before wowstats.money held them all."""
+    c = 1234567  # 123g 45s 67c
+    assert [price_text(c, s) for s in ("tag", "round", "exact", "ledger", "words")] == [
+        "123g 45s", "123g", "123g 45s 67c", "123g 45s 67c", "123 gold 45 silver 67 copper"]
+    assert [price_text(10500, s) for s in ("tag", "round", "exact", "ledger")] == [
+        "1g 5s", "1g 05s", "1g 5s 0c", "1g 05s 00c"]
+    assert price_text(-4521) == "-45s 21c" and price_text(-31000, "round") == "-3g 10s"
+    assert price_text(None) is None and price_text(None, "round") == "n/a" and price_text("NaN") is None
+    assert price_text(0) == "0c" and price_text(0, "words") == "0 copper"
 
 
 # --- in the gear advice -------------------------------------------------------

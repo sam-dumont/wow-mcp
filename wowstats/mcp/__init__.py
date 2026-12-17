@@ -45,14 +45,6 @@ from . import tools
 from .store import Store
 
 
-def is_full(view) -> bool:
-    """`view` is "full"/"public", or the UI server's Views object (its
-    settings.view)."""
-    if isinstance(view, str):
-        return view == "full"
-    return getattr(getattr(view, "settings", None), "view", "full") == "full"
-
-
 def context(env=os.environ) -> tools.Ctx:
     """The tools' context. `env` is kept on it when it isn't the
     process's own (a person's settings, wowstats.tenancy)."""

@@ -18,6 +18,7 @@ from tests.analysis.test_gold_flow import FIRST, PAID, play
 from tests.analysis.test_semantic_stage2 import CHAR, Asked, iso
 from wowstats import spending
 from wowstats.analysis import prep
+from wowstats.money import price_text
 
 # (seconds from T0, change, where, a window was open)
 LEDGER = [(5, 100, "vendor", True),
@@ -108,10 +109,10 @@ def test_the_profile_shows_the_sources_and_what_sold(a):
     from wowstats.mcp import playstyle
     from wowstats.mcp import tools as T
 
-    g = playstyle.profile(T.Metrics(a.layer, a.ro), True, T.dur, T.gold)["gold"]
+    g = playstyle.profile(T.Metrics(a.layer, a.ro), True)["gold"]
     led = spending.flow(ask(a))["all_time"]["ledger"]
     assert [r["source"] for r in g["all_time"]["by_source"]] == [r["source"] for r in led["by_source"]]
-    assert g["all_time"]["by_source_adds_up"]["ledger_missed"] == T.gold(led["unseen_copper"])
+    assert g["all_time"]["by_source_adds_up"]["ledger_missed"] == price_text(led["unseen_copper"], "exact")
     assert {r["item"] for r in g["auction_mail"]} == {x[3] for x in AUCTIONS}
     assert "which item a sale" in g["cannot_see"]
 
@@ -122,11 +123,11 @@ def test_without_the_helper_or_the_mail_ledger_the_answer_says_so():
     from wowstats.mcp import tools as T
 
     bare = Asked(play())
-    g = playstyle.profile(T.Metrics(bare.layer, bare.ro), True, T.dur, T.gold)["gold"]
+    g = playstyle.profile(T.Metrics(bare.layer, bare.ro), True)["gold"]
     assert g["all_time"]["by_source"] is None and g["all_time"]["by_source_is"] == playstyle.NO_LEDGER
     assert "net change between purse snapshots" in g["all_time"]["by_source_is"]
     assert g["auction_mail"] is None and "from then on" in g["auction_mail_is"]
-    assert g["all_time"]["net"] == T.gold(spending.flow(ask(bare))["all_time"]["net_copper"])
+    assert g["all_time"]["net"] == price_text(spending.flow(ask(bare))["all_time"]["net_copper"], "exact")
 
 
 def test_helper_without_the_mail_ledger_says_how_to_turn_it_on():
@@ -135,7 +136,7 @@ def test_helper_without_the_mail_ledger_says_how_to_turn_it_on():
     from wowstats.mcp import tools as T
 
     helper = Asked(play() + [m for m in moves() if m["kind"] == "move"])
-    g = playstyle.profile(T.Metrics(helper.layer, helper.ro), True, T.dur, T.gold)["gold"]
+    g = playstyle.profile(T.Metrics(helper.layer, helper.ro), True)["gold"]
     assert g["all_time"]["by_source"]
     assert g["auction_mail"] is None and g["auction_mail_is"] == playstyle.NO_MAIL
     assert "Keep a profit and loss ledger from my mail" in g["auction_mail_is"]
@@ -146,9 +147,9 @@ def test_moves_before_the_ledger_are_named(a):
     from wowstats.mcp import playstyle
     from wowstats.mcp import tools as T
 
-    g = playstyle.profile(T.Metrics(a.layer, a.ro), True, T.dur, T.gold)["gold"]["all_time"]
+    g = playstyle.profile(T.Metrics(a.layer, a.ro), True)["gold"]["all_time"]
     f = spending.flow(ask(a))["all_time"]
-    assert g["by_source_adds_up"]["before_ledger"] == T.gold(f["net_copper"] - f["ledger"]["moved_copper"])
+    assert g["by_source_adds_up"]["before_ledger"] == price_text(f["net_copper"] - f["ledger"]["moved_copper"], "exact")
 
 
 def test_the_gold_rates_leave_mail_and_auction_money_out():
@@ -196,7 +197,7 @@ def test_the_net_and_its_rate_share_a_sign_when_auction_money_outweighs_the_play
     assert w["net_copper"] == net and w["mail_in_copper"] == mail
     assert w["purse_copper_per_hour"] == round(net / hours) > 0
     assert w["net_copper_per_hour"] == pytest.approx((net - mail) / hours, abs=1) and w["net_copper_per_hour"] < 0
-    g = playstyle.profile(T.Metrics(a.layer, a.ro), True, T.dur, T.gold)["gold"]["all_time"]
-    assert g["net"] == T.gold(net) and g["net_per_hour"] == T.gold(round(net / hours))
-    assert g["play_net"] == T.gold(net - mail) and g["play_net_per_hour"] == T.gold(w["net_copper_per_hour"])
-    assert g["mail_and_auction_in"] == T.gold(mail) and "-" not in g["net_per_hour"]
+    g = playstyle.profile(T.Metrics(a.layer, a.ro), True)["gold"]["all_time"]
+    assert g["net"] == price_text(net, "exact") and g["net_per_hour"] == price_text(round(net / hours), "exact")
+    assert g["play_net"] == price_text(net - mail, "exact") and g["play_net_per_hour"] == price_text(w["net_copper_per_hour"], "exact")
+    assert g["mail_and_auction_in"] == price_text(mail, "exact") and "-" not in g["net_per_hour"]

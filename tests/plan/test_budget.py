@@ -10,6 +10,7 @@ import copy
 
 import pytest
 
+from wowstats.durations import dur
 from wowstats.plan import estimate as E
 from wowstats.plan import store
 
@@ -49,7 +50,7 @@ def test_a_town_or_travel_step_is_whole_or_left_out(priest, kind):
     assert all(b["step_to"] == 1 for b in e["blocks"]) and not any(b.get("partial_step") for b in e["blocks"])
     assert e["end"]["played_s"] == play - 900
     assert e["end"]["unplanned_s"] == 900 == e["play_s"] - e["end"]["played_s"]
-    assert e["facts"]["unplanned"] == E.fdur(900)
+    assert e["facts"]["unplanned"] == dur(900, minute=True)
     fits = E.estimate(route(priest, ("questing", play - 900, "The murlocs"), (kind, 600, "Fly to Stormwind")), 2)
     assert fits["blocks"][-1]["step_to"] == 2 and fits["end"]["unplanned_s"] == 300
 
@@ -72,7 +73,7 @@ def test_older_plans_dont_feed_the_calibration(tmp_path):
 
 def test_the_route_pays_the_recent_rate(priest):
     """Every route step pays the one recent rate: the last 3 finished levels'
-    XP over their played time (facts.measured_xp_per_hour, the "Next level
+    XP over their played time (facts.measured_pace, the "Next level
     in" tile's), over the step's time at his pace. The per-kind averages over
     his whole history ran 17% low on real sessions (backtest 2026-11-28)."""
     rate = priest["xp_per_hour"]

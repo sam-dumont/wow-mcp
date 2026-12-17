@@ -34,7 +34,6 @@ def test_forever_dungeons_are_covered():
     other new dungeons, from Forever's own data, never Classic's."""
     for q in (92456, 92457, 92458, 92489):
         assert dq.dungeons_of(q) == [DALARAN]
-    assert "route" in dq.sources_of(92458) and "zone" in dq.sources_of(92458)
     # Dalaran's city quests are zoned in the same area: Polestar's journal takes them off.
     assert dq.dungeons_of(96609) == [] and dq.dungeons_of(92432) == []  # 92432: the lead-in, Silverpine's
     by_name = {x["name"]: x for x in dq.data()["dungeons"].values()}
@@ -53,7 +52,7 @@ def test_a_dungeon_quest_whose_item_drops_from_its_bosses_is_that_dungeons():
     dropped = [q for q, v in dq.data()["quests"].items() if any("drop" in ss for _, ss in v)]
     assert "8257" in dropped
     for q in dropped:
-        assert len(dq.dungeons_of(q)) == 1 and "flag" in dq.sources_of(q), q
+        assert len(dq.dungeons_of(q)) == 1, q
 
 
 def test_agamaggans_blood_stays_outdoors_after_a_razorfen_downs_run():

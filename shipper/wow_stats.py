@@ -4192,12 +4192,6 @@ def cl_blocks(opened, fs: dict):
     fs.update(offset=offset + consumed, prefix=digest.hexdigest(), version=version)
 
 
-def cl_append(path: Path, fs: dict) -> bytes:
-    """Read complete new lines, all at once (cl_blocks reads them in blocks)."""
-    opened = cl_open(path, fs)
-    return b"".join(cl_blocks(opened, fs)) if opened else b""
-
-
 def cl_companion_tail(path: Path, end: int, fs: dict, state: dict) -> None:
     """On upgrade, recover owner/pet evidence from the last 256 KiB of the
     most recently changed checkpointed log without replaying other feeds."""

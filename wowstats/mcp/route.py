@@ -27,6 +27,8 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from wowstats.durations import dur
+
 _HERE = Path(__file__).resolve()
 # An installed wheel carries it as wowstats/data/; a checkout has it at the root.
 BUNDLED = (_HERE.parents[1] / "data" / "route-reference.json", _HERE.parents[2] / "data" / "route-reference.json")
@@ -34,14 +36,6 @@ NOTE = ("Polestar's planner on its guides, uncalibrated, with straight-line walk
         "not anyone's /played. Real players take longer; compare the shape (which levels are slow) more than the "
         "totals.")
 SIDES = ("Alliance", "Horde")
-
-
-def _dur(s) -> str | None:
-    if s is None:
-        return None
-    s = int(s)
-    h, m = divmod(s // 60, 60)
-    return f"{h}h{m:02d}m" if h else f"{m}m"
 
 
 def norm_side(v) -> str | None:
@@ -146,7 +140,7 @@ class Reference:
         side, cls = norm_side(side), norm_class(cls)
         if self.legacy_levels:
             s = self.legacy_levels.get(str(level))
-            return {"level": level, "expected_s": s, "expected": _dur(s), "basis": "your route file"} if s else None
+            return {"level": level, "expected_s": s, "expected": dur(s), "basis": "your route file"} if s else None
         sides = [side] if side else list(SIDES)
         rows = [(s, (self.levels.get(s) or {}).get(str(level))) for s in sides]
         rows = [(s, r) for s, r in rows if r]
@@ -156,12 +150,12 @@ class Reference:
             by = [r["by_class"][cls] for _, r in rows if cls in (r.get("by_class") or {})]
             if by:
                 s = sorted(by)[len(by) // 2]
-                return {"level": level, "expected_s": s, "expected": _dur(s),
+                return {"level": level, "expected_s": s, "expected": dur(s),
                         "basis": f"{'/'.join(x for x, _ in rows)} {cls.title()}, median over the starting races",
                         "guide": rows[0][1].get("guide")}
         vals = sorted(r["seconds"] for _, r in rows)
         s = vals[len(vals) // 2]
-        return {"level": level, "expected_s": s, "expected": _dur(s),
+        return {"level": level, "expected_s": s, "expected": dur(s),
                 "basis": f"{'/'.join(x for x, _ in rows)} median over races and classes",
                 "guide": rows[0][1].get("guide"), "range_s": [min(r["min_s"] for _, r in rows),
                                                               max(r["max_s"] for _, r in rows)]}
@@ -179,7 +173,7 @@ class Reference:
         for c in classes:
             got = [x["expected_s"] for x in (self.level(lv, side, c) for lv in lvls) if x and x.get("expected_s")]
             if got:
-                out[c] = {"expected_s": sum(got), "expected": _dur(sum(got)), "levels": len(got)}
+                out[c] = {"expected_s": sum(got), "expected": dur(sum(got)), "levels": len(got)}
         return dict(sorted(out.items(), key=lambda kv: (kv[1]["expected_s"], kv[0])))
 
     # ------------------------------------------------------------ the tool
@@ -206,11 +200,11 @@ class Reference:
                 gid, row = g
                 info = {"guide": gid, **{k: v for k, v in row.items() if k != "steps"}}
                 if isinstance(row.get("seconds"), (int, float)):
-                    info["expected"] = _dur(row["seconds"])
+                    info["expected"] = dur(row["seconds"])
                 steps = row.get("steps") or []
                 if args.get("step") is not None:
                     s = self.step_seconds(gid, args["step"])
-                    info["step"] = {"step": int(args["step"]), "expected_s": s, "expected": _dur(s)}
+                    info["step"] = {"step": int(args["step"]), "expected_s": s, "expected": dur(s)}
                 else:
                     info["steps"] = [{"step": st[0], "expected_s": st[1], "title": st[2] if len(st) > 2 else None}
                                      for st in steps]
@@ -228,7 +222,7 @@ class Reference:
                     for lv, r in (self.levels.get(s) or {}).items():
                         mine = (r.get("by_class") or {}).get(cls) if cls else None
                         own = own or mine is not None
-                        table[lv] = {"expected": _dur(r["seconds"] if mine is None else self.level(
+                        table[lv] = {"expected": dur(r["seconds"] if mine is None else self.level(
                             int(lv), s, cls)["expected_s"]), "guide": r.get("guide")}
                     out.setdefault("levels", {})[s] = table
                 out["levels_basis"] = (f"{cls.title()}, median over the side's starting races" if own
@@ -237,7 +231,7 @@ class Reference:
                 out["class_totals_basis"] = ("each class's levels summed, level 1 to the last level the route "
                                              "times, per side, fastest first")
             gl = [(k, v) for k, v in self.guides.items() if not side or v.get("faction") in (None, side)]
-            out["guides"] = {k: {"expected": _dur(self.guide_seconds(k)), "levels": v.get("levels")}
+            out["guides"] = {k: {"expected": dur(self.guide_seconds(k)), "levels": v.get("levels")}
                              for k, v in gl[:80]}
             out["guides_total"] = len(gl)
         return out

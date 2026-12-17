@@ -140,13 +140,19 @@ def test_cache_rejects_malformed_records_and_conflicting_models(shipper):
     assert shipper.creature_displays(HEADER + row + record(10, 900), {10}) == {10: 0}
 
 
+def read_new_lines(shipper, path, fs: dict) -> bytes:
+    """What an older shipper did with the log: read every complete new line at once, moving its cursor."""
+    opened = shipper.cl_open(path, fs)
+    return b"".join(shipper.cl_blocks(opened, fs)) if opened else b""
+
+
 def test_upgrade_reads_only_newest_tail_and_rolls_keep_latest(capture, shipper, monkeypatch):
     poll, log, cache, state, events = capture
     cache.write_bytes(HEADER + record(10, 910) + record(11, 911) + bytes(8))
     prefix = line(1, player("Arrow"), unit(10))
     log.write_text(prefix)
     fs = {}
-    shipper.cl_append(log, fs)  # old shipper's cursor, plus a fallback 'char'
+    read_new_lines(shipper, log, fs)  # old shipper's cursor, plus a fallback 'char'
     state["cl"] = {log.name: {**fs, "char": "Ember"}}
     pet, = poll()
     assert (pet["char"], pet["display_id"]) == ("Arrow", 910)
@@ -162,7 +168,7 @@ def test_upgrade_reads_only_newest_tail_and_rolls_keep_latest(capture, shipper, 
     state.update(cl_classes={"Arrow": "hunter"}, cl={log.name: {**fs, "char": "Arrow"}})
     log.write_text(prefix + line(3, unit(11), TARGET))
     fs = state["cl"][log.name]
-    shipper.cl_append(log, fs)
+    read_new_lines(shipper, log, fs)
     monkeypatch.setattr(shipper, "COMPANION_TAIL", len(line(3, unit(11), TARGET)) + 1)
     log.with_name("WoWCombatLog-previous.txt").unlink()
     assert poll() == []

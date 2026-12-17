@@ -20,7 +20,7 @@ Then the coaching below. Leave out a point the data doesn't support; the tools l
 Work in this order:
 1. character_summary: level, XP, zone, time in this level, recent pace.
 2. levels (the last 10 or so): each finished level carries `route` and `vs_route`, Polestar's planned time \
-for it on this race and class. Say it plainly: "level 28 took you 4h10m, the route plans 1h39m (2.5x)". The \
+for it on this race and class. Say it plainly: "level 28 took you 4h 10m, the route plans 1h 39m (2.5x)". The \
 route is a planner's model of a quick player, not /played: say so once, and look at which levels stand out \
 against the player's usual ratio more than at the ratio itself. For the current guide, route_reference with \
 the guide id (and a step) gives its planned time. If the route has no data, say in one line that the \

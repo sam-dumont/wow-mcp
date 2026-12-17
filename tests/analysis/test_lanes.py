@@ -151,7 +151,7 @@ def test_a_finding_cites_a_fact_and_the_server_fills_its_numbers_and_its_caveat(
     # An id no lane has: refused, with the ids the open lane has.
     bad = call("propose_finding", {"finding": {"key": "x", "title": "t", "claim": "{n}.", "fact": "speed.now",
                                                "relevance": 1, "action": None}})
-    open_lane = drive.next_for(env, D.CHAR)["lane"]
+    open_lane = drive.next_step(drive._load_run(env, D.CHAR))["lane"]
     ids = [x["id"] for x in drive._pack_lane(run, open_lane)["facts"]]
     assert not bad["stored"] and bad["why"] == (
         f"no fact 'speed.now' in this run: cite one of {', '.join(ids)} (the ids in the lane's facts), or give "

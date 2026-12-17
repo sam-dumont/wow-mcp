@@ -45,9 +45,10 @@ import math
 import re
 
 from wowstats.classguide import MAX_LEVEL
+from wowstats.durations import dur
 from wowstats.rates import per_hour
 
-from .estimate import PACE_LEVELS, expected_best, fdur, pace_words, seen_mean
+from .estimate import PACE_LEVELS, expected_best, pace_words, seen_mean
 
 SHOWN = 3  # quests the move lists before "N more" (the page's rule)
 
@@ -182,7 +183,7 @@ def about_xp(n: float) -> str:
 
 def about_s(s: float) -> str:
     """A duration to five minutes: 1h 20m, 35m."""
-    return fdur(max(300, round(s / 300) * 300))
+    return dur(max(300, round(s / 300) * 300), minute=True)
 
 
 def ratio(x: float) -> str:
@@ -349,14 +350,6 @@ def estimate(*, level: int, xp_max: int | None, name: str, runs: list[dict], oth
     out["kill_xp"] = run_kills(name, level, runs, xp_k, rule) if runs else kills
     out["summary"] = summary(out)
     return out
-
-
-def model_inside(name: str, level: int, rule: dict | None) -> float | None:
-    """A run's time inside by the kill estimate (wowstats.plan.dungeonxp)."""
-    from . import dungeonxp
-
-    e = dungeonxp.estimate(name, level, rule)
-    return float(e["inside_s"]) if e and e.get("inside_s") else None
 
 
 def run_kills(name: str, level: int, runs: list[dict], xp_k: float | None, rule: dict | None) -> dict | None:

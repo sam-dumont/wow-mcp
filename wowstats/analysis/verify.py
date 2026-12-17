@@ -105,9 +105,9 @@ def fmt(v, spec: str | None, unit: str | None = None) -> str:
 
         return dur(f)
     if spec == "gold":  # copper as the game writes money: 16g 72s 10c
-        from wowstats.mcp.tools import gold
+        from wowstats.money import price_text
 
-        return gold(f)
+        return price_text(f, "exact")
     if spec == "pct":
         if unit in PERCENT_UNITS:
             return pct(f)
@@ -913,19 +913,6 @@ def shareable(text: str, banned: set[str]) -> tuple[bool, str]:
         if len(n) >= 4 and re.search(r"(?<!\w)" + re.escape(n) + r"(?!\w)", low):
             return False, "a name"
     return True, ""
-
-
-def banned_names(db, kb=None, extra: set[str] | None = None) -> set[str]:
-    """Zones, subzones, creatures and dungeons named in this character's
-    records, and other players' names (passed in: they never enter the
-    database)."""
-    players, creatures = banned_people(db, kb, extra)
-    out = players | creatures
-    for (z,) in db.execute("SELECT DISTINCT zone FROM records UNION SELECT DISTINCT subzone FROM records "
-                           "UNION SELECT DISTINCT name FROM dungeon_runs UNION SELECT DISTINCT zone FROM positions"):
-        if z:
-            out.add(str(z))
-    return out
 
 
 def banned_people(db, kb=None, extra: set[str] | None = None) -> tuple[set[str], set[str]]:

@@ -12,6 +12,7 @@ import pytest
 from tests.mcp import fakes, inmem
 from tests.mcp.test_annotations import lab  # noqa: F401 - the fixture
 from wowstats.analysis import auto, semantic
+from wowstats.durations import dur
 from wowstats.mcp import analysistools, server, tools, wowhead
 from wowstats.mcp.store import Store
 
@@ -301,5 +302,5 @@ def test_a_login_of_seconds_is_left_out_of_the_recent_pace():
                              s("2026-12-07T18:00:00Z", "2026-12-07T19:00:00Z", 20_000),
                              s("2026-12-06T18:00:00Z", "2026-12-06T19:00:00Z", 23_000),
                              s("2026-12-05T18:00:00Z", "2026-12-05T23:00:00Z", 1)])
-    assert got == {"sessions": 3, "xp": 93_000, "dur": tools.dur(4 * 3600), "xp_per_hour": 23_250,
+    assert got == {"sessions": 3, "xp": 93_000, "dur": dur(4 * 3600), "xp_per_hour": 23_250,
                    "short_left_out": 1}

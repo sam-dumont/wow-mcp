@@ -22,8 +22,9 @@ from __future__ import annotations
 import math
 import re
 
-from wowstats import ahsource, classguide, forever, gearfit, riding
+from wowstats import classguide, durations, forever, gearfit, riding
 from wowstats import gear as gearmod
+from wowstats.money import price_text
 from wowstats.rates import per_hour
 
 from .facts import CITIES
@@ -41,31 +42,12 @@ STALE_S = 24 * 3600        # a quest from a zone he left a day of play ago or mo
 # ---------------------------------------------------------------- formatting
 
 
-def fdur(s) -> str:
-    """A duration to the minute, as the page writes it (wowstats.durations)."""
-    from wowstats.durations import dur
-
-    return dur(int(round(max(0, s or 0) / 60.0)) * 60) or "0m"
-
-
 def income_rate(gr: dict | None) -> int | None:
     """The income an online hour in the gold rate's own window (facts.gold_rate): what play earns before
     spending. What a loop earns compares with this; the net (after spending) only projects savings."""
     gr = gr or {}
     use = (gr.get("recent") if gr.get("window") == "recent" else gr.get("all_time")) or {}
     return use.get("income_copper_per_hour")
-
-
-def fgold(c) -> str:
-    if c is None:
-        return "n/a"
-    c = int(round(c))
-    sign = "-" if c < 0 else ""
-    g, rest = divmod(abs(c), 10000)
-    s = rest // 100
-    if g >= 100:
-        return f"{sign}{g}g"
-    return f"{sign}{g}g {s:02d}s" if g else f"{sign}{s}s"
 
 
 def fint(n) -> str:
@@ -811,8 +793,9 @@ def mounts(inp: dict, p: dict) -> dict:
         spent, income = use.get("spent_copper") or 0, use.get("income_copper") or 0
         fell = {"window": gr.get("window"), "on": gr.get("window_text"), "net_copper": use.get("net_copper"),
                 "spent_copper": spent, "income_copper": income,
-                "why": (f"{fgold(spent)} of training in the window (trainer visits the Recorder saw, measured on the "
-                        f"purse or at the trainer's price), more than the {fgold(income)} that came in"
+                "why": (f"{price_text(spent, 'round')} of training in the window (trainer visits the Recorder saw, "
+                        "measured on the "
+                        f"purse or at the trainer's price), more than the {price_text(income, 'round')} that came in"
                         if spent > max(income, 0)
                         else "no record explains the fall: repairs, vendor and auction purchases and mail have none")}
     return {"tiers": tiers, "current": current, "gold_copper": gold, "gold_rate": inp.get("gold_rate"),
@@ -919,7 +902,8 @@ def gear_options(inp: dict, p: dict, dlist: list[dict], mount: dict, zone: str |
                 t = ((d or {}).get("trip") or {}).get("time_s")
                 ch = s.get("chance_pct")
                 cost_s = round(t * 100 / ch) if t and ch else None
-                cost = f"{fdur(cost_s)} of dungeon trips on average" if cost_s else "a dungeon trip"
+                cost = (f"{durations.dur(cost_s, minute=True)} of dungeon trips on average" if cost_s
+                        else "a dungeon trip")
                 row.update(kind="dungeon", source=f"{s.get('boss') or 'trash'} in {s.get('zone')}", chance=ch,
                            cost_s=cost_s, cost=cost + (f" ({ch:g}% per clear)" if ch is not None
                                                        else " (drop rate unknown)")
@@ -944,7 +928,7 @@ def gear_options(inp: dict, p: dict, dlist: list[dict], mount: dict, zone: str |
                            cost=gearmod.craft_status(s))
             else:  # ForeverDB's other kinds (vendor, container...): the gear advice's words
                 priced = s["kind"] == "vendor" and s.get("price_copper")
-                buy = f"buy it ({ahsource.price_text(s['price_copper'])})" if priced else "see the source"
+                buy = f"buy it ({price_text(s['price_copper'])})" if priced else "see the source"
                 row.update(kind=s["kind"], source=gearmod.source_text(s),
                            cost=f"{buy} once you are {gearmod.gate_text(gate)}" if gate and priced else buy)
                 if gate:
@@ -1054,7 +1038,8 @@ def estimate(inp: dict, hours: float | None = None, constraints: str = "", conte
     if group_mode and best_d:
         tr = best_d["trip"]
         add_block("dungeon", f"{best_d['name']} with your group", tr["time_s"], tr["xp"],
-                  [{"text": f"{best_d['verdict']}. Whole trip about {fdur(tr['time_s'])}", "from": tr["from"]},
+                  [{"text": f"{best_d['verdict']}. Whole trip about {durations.dur(tr['time_s'], minute=True)}",
+                    "from": tr["from"]},
                    {"text": ("expected gear per clear: " + gear_estimate(best_d["expected_gain_per_clear"],
                                                                         best_d.get("known_gain_per_clear"))),
                     "from": "your gear advice, drop chances"}], {"dungeon": best_d["name"]})
@@ -1272,7 +1257,8 @@ def route_blocks(p: dict, groups: list[list[dict]], ses: Blocks) -> int:
         title = (f"{first['guide_title']}: steps {first['step']} to {last['step']} "
                  f"({first['title']} to {last['title']})" if len(g) > 1 else
                  f"{first['guide_title']}: step {first['step']} ({first['title']})")
-        why = [{"text": f"Polestar plans {fdur(sum(s['planned_s'] for s in g))}; at your pace about {fdur(dur)}",
+        why = [{"text": f"Polestar plans {durations.dur(sum(s['planned_s'] for s in g), minute=True)}; "
+                        f"at your pace about {durations.dur(dur, minute=True)}",
                 "from": "the route reference times your pace per kind of step: " + ", ".join(
                     f"{k} {p[k]['factor']}x ({p[k]['from']}, {p[k]['n']} steps)" for k in KINDS if k in kinds)}]
         if taken == 0 and p["xp_per_hour"]["value"]:
@@ -1331,7 +1317,7 @@ def level_blocks(inp: dict, p: dict, play: float, add_block, now, route_mode: bo
                                 + ("of leveling, flights in" + split_words(p["xp_per_hour"].get("split_h"))
                                    if p["xp_per_hour"].get("leveling") else "played, breaks included"),
                         "from": ""} if not route_mode else
-                       {"text": f"Polestar's time for level {lv}: {fdur(r)}", "from": ""})
+                       {"text": f"Polestar's time for level {lv}: {durations.dur(r, minute=True)}", "from": ""})
             if lf.get("factor") and lf.get("from") == "your level times against Polestar's":
                 why.append({"text": f"your levels take {lf['factor']}x Polestar's time", "from": ""})
         # The ding takes exactly what the level needs (floats never leave a
@@ -1641,17 +1627,17 @@ def facts(e: dict) -> dict[str, str]:
     """Every number the prose may use, formatted, by name."""
     f: dict[str, str] = {}
     s, p, end = e["start"], e["pace"], e["end"]
-    f["hours"] = fdur(e["hours"] * 3600)
+    f["hours"] = durations.dur(e["hours"] * 3600, minute=True)
     f["start.level"] = flevel(s["level"])
     f["start.xp_pct"] = f"{s['xp_pct']}%" if s.get("xp_pct") is not None else "n/a"
     f["start.rested"] = fint(s["rested_xp"])
-    f["start.gold"] = fgold(s["gold_copper"])
-    f["play"] = fdur(e["play_s"])
-    f["stops"] = fdur(e["stops_s"])
+    f["start.gold"] = price_text(s["gold_copper"], "round")
+    f["play"] = durations.dur(e["play_s"], minute=True)
+    f["stops"] = durations.dur(e["stops_s"], minute=True)
     f["stops.share"] = fpct(p["stops"]["share"])
     f["stops.n"] = str(p["stops"]["n"])
-    f["buffer"] = fdur(e["buffer_s"])
-    f["unplanned"] = fdur(e["end"]["unplanned_s"])
+    f["buffer"] = durations.dur(e["buffer_s"], minute=True)
+    f["unplanned"] = durations.dur(e["end"]["unplanned_s"], minute=True)
     pos = s.get("position") or {}
     if pos:
         f["pos.shown_step"] = str(pos.get("shown_step"))
@@ -1670,9 +1656,9 @@ def facts(e: dict) -> dict[str, str]:
     f["calibration.n"] = str(p["calibration"]["n"])
     for b in e["blocks"]:
         i = b["id"]
-        f[f"{i}.start"] = "+" + fdur(b["start_s"]) if b["start_s"] else "start"
-        f[f"{i}.dur"] = fdur(b["dur_s"])
-        f[f"{i}.end"] = "+" + fdur(b["start_s"] + b["dur_s"])
+        f[f"{i}.start"] = "+" + durations.dur(b["start_s"], minute=True) if b["start_s"] else "start"
+        f[f"{i}.dur"] = durations.dur(b["dur_s"], minute=True)
+        f[f"{i}.end"] = "+" + durations.dur(b["start_s"] + b["dur_s"], minute=True)
         if b["xp"] is not None:
             f[f"{i}.xp"] = fint(b["xp"] + b["rested_bonus"])
             f[f"{i}.rested"] = fint(b["rested_bonus"])
@@ -1684,7 +1670,7 @@ def facts(e: dict) -> dict[str, str]:
         for j, w in enumerate(b.get("why") or [], 1):
             f[f"{i}.why{j}"] = f"{w['text']} ({w['from']})" if w.get("from") else w["text"]
     for j, c in enumerate([c for c in e["checkpoints"] if c.get("ding")], 1):
-        f[f"cp{j}.at"] = "+" + fdur(c["at_s"])
+        f[f"cp{j}.at"] = "+" + durations.dur(c["at_s"], minute=True)
         f[f"cp{j}.level"] = str(int(round(c["level"])))
     if e.get("unlock"):
         f["unlock"] = e["unlock"]
@@ -1692,11 +1678,12 @@ def facts(e: dict) -> dict[str, str]:
     if end["xp_gained"] is not None:
         f["end.xp"] = fint(end["xp_gained"])
     f["end.rested_used"] = fint(end["rested_used"])
-    f["end.gold"] = fgold(end["gold_copper"])
+    f["end.gold"] = price_text(end["gold_copper"], "round")
     if end.get("gold_all_time_copper") is not None:
-        f["end.gold_all_time"] = fgold(end["gold_all_time_copper"])
+        f["end.gold_all_time"] = price_text(end["gold_all_time_copper"], "round")
     gr = (e["mount"].get("gold_rate") or {})
-    f["gold.rate"] = (fgold(gr["copper_per_hour"]) + "/h") if gr.get("copper_per_hour") is not None else "n/a"
+    f["gold.rate"] = ((price_text(gr["copper_per_hour"], "round") + "/h") if gr.get("copper_per_hour") is not None
+                      else "n/a")
     f["gold.rate.n"] = str(gr.get("n") or 0)
     if gr.get("copper_per_hour") is None:
         f["gold.rate.why"] = gr.get("why") or "no gold rate measured"
@@ -1705,38 +1692,38 @@ def facts(e: dict) -> dict[str, str]:
     for key, w in (("recent", gr.get("recent")), ("all_time", gr.get("all_time"))):
         for name, field in (("net", "net_copper_per_hour"), ("income", "income_copper_per_hour")):
             if w and w.get(field) is not None:
-                f[f"gold.{key}.{name}"] = fgold(w[field]) + "/h"
+                f[f"gold.{key}.{name}"] = price_text(w[field], "round") + "/h"
         if w and w.get("spent_copper") is not None:
-            f[f"gold.{key}.spent"] = fgold(w["spent_copper"])
+            f[f"gold.{key}.spent"] = price_text(w["spent_copper"], "round")
     if (e["mount"].get("purse_fell") or {}).get("why"):
         f["gold.fell"] = e["mount"]["purse_fell"]["why"]
     for i, t in enumerate(e["mount"]["tiers"], 1):
         k = f"mount{i}"
         f[f"{k}.level"] = str(t["level"])
-        f[f"{k}.need"] = fgold(t["need_copper"])
-        f[f"{k}.left"] = fgold(t["left_copper"])
+        f[f"{k}.need"] = price_text(t["need_copper"], "round")
+        f[f"{k}.left"] = price_text(t["left_copper"], "round")
         if quest := t.get("quest"):
             f[f"{k}.quest"] = f"{quest['name']}. {quest['action']}"
-            f[f"{k}.trainer"] = fgold(t["trainer_alternative_copper"])
+            f[f"{k}.trainer"] = price_text(t["trainer_alternative_copper"], "round")
         if t.get("eta_played_s") is not None:
-            f[f"{k}.eta"] = fdur(t["eta_played_s"])
+            f[f"{k}.eta"] = durations.dur(t["eta_played_s"], minute=True)
         if t.get("eta_all_time_played_s") is not None:
-            f[f"{k}.eta_all_time"] = fdur(t["eta_all_time_played_s"])
+            f[f"{k}.eta_all_time"] = durations.dur(t["eta_all_time_played_s"], minute=True)
         if t.get("eta_income_played_s") is not None:
-            f[f"{k}.eta_income"] = fdur(t["eta_income_played_s"])
+            f[f"{k}.eta_income"] = durations.dur(t["eta_income_played_s"], minute=True)
         if t.get("eta_level") is not None:
             f[f"{k}.eta_level"] = flevel(t["eta_level"])
         if t.get("gold_at_level_copper") is not None:
-            f[f"{k}.gold_at_level"] = fgold(t["gold_at_level_copper"])
+            f[f"{k}.gold_at_level"] = price_text(t["gold_at_level_copper"], "round")
         if t.get("discounted_copper"):
-            f[f"{k}.discounted"] = fgold(t["discounted_copper"])
+            f[f"{k}.discounted"] = price_text(t["discounted_copper"], "round")
     ts = e.get("town_stop")
     if ts:
         f["town.where"] = ts["where"]
         for j, er in enumerate(ts["errands"], 1):
             f[f"town.errand{j}"] = f"{er['what']}: {er['why']}"
     for j, sk in enumerate(e["skip"], 1):
-        f[f"skip{j}"] = f"{sk['what']}, about {fdur(sk['est_s'])}: {sk['why']}"
+        f[f"skip{j}"] = f"{sk['what']}, about {durations.dur(sk['est_s'], minute=True)}: {sk['why']}"
     for j, a in enumerate(e["abandon"], 1):
         minutes = a["minutes_of_your_xp"]
         pace_text = f", about {minutes} min of your XP rate" if minutes is not None else ""
@@ -1745,7 +1732,7 @@ def facts(e: dict) -> dict[str, str]:
     br = e.get("branch")
     if br:
         f["branch.dungeon"] = br["dungeon"]
-        f["branch.time"] = fdur(br["time_s"])
+        f["branch.time"] = durations.dur(br["time_s"], minute=True)
         f["branch.xp"] = fint(br["xp"])
         f["branch.xph"] = fint(br["xp_per_hour"]) if br["xp_per_hour"] is not None else "unknown"
         f["branch.gear"] = gear_estimate(br["expected_gain"], br.get("known_gain"))
@@ -1761,7 +1748,7 @@ def facts(e: dict) -> dict[str, str]:
         f[f"{k}.range"] = f"{d['min']}-{d['max']}"
         f[f"{k}.gear"] = gear_estimate(d["expected_gain_per_clear"], d.get("known_gain_per_clear"))
         if d.get("trip"):
-            f[f"{k}.time"] = fdur(d["trip"]["time_s"])
+            f[f"{k}.time"] = durations.dur(d["trip"]["time_s"], minute=True)
             xph = d["trip"]["xp_per_hour"]
             f[f"{k}.xph"] = fint(xph) if xph is not None else "unknown"
         if d.get("opens_at"):
@@ -1787,24 +1774,24 @@ def facts(e: dict) -> dict[str, str]:
         if r:
             f[f"{k}.redo"] = f"{r['verdict']}: {r['why']}"
             f[f"{k}.redo.runs"] = str(r["runs"])
-            f[f"{k}.redo.time"] = fdur(r["time_s"])
+            f[f"{k}.redo.time"] = durations.dur(r["time_s"], minute=True)
             if r.get("xp_per_hour_run") is not None:
                 f[f"{k}.redo.xph"] = fint(r["xp_per_hour_run"])
             lp = r.get("loop")
             if lp:
-                f[f"{k}.loop.run"] = fdur(lp["run_s"])
+                f[f"{k}.loop.run"] = durations.dur(lp["run_s"], minute=True)
                 if lp.get("xp_per_hour") is not None:
                     f[f"{k}.loop.xph"] = fint(lp["xp_per_hour"])
-                f[f"{k}.loop.gold"] = fgold(lp["gold_copper_per_hour"]) + "/h"
+                f[f"{k}.loop.gold"] = price_text(lp["gold_copper_per_hour"], "round") + "/h"
                 if lp.get("runs_for_mount"):
                     f[f"{k}.loop.mount_runs"] = str(lp["runs_for_mount"])
             bi = r.get("best_item")
             if bi:
                 f[f"{k}.redo.item"] = bi["item"]
                 f[f"{k}.redo.item_runs"] = f"{bi['expected_runs']}"
-                f[f"{k}.redo.item_time"] = fdur(bi["expected_time_s"])
+                f[f"{k}.redo.item_time"] = durations.dur(bi["expected_time_s"], minute=True)
     for j, g in enumerate(e["gold_options"], 1):
-        f[f"goldopt{j}"] = (f"{g['what']}: about {fgold(g['copper_per_hour'])}/h"
+        f[f"goldopt{j}"] = (f"{g['what']}: about {price_text(g['copper_per_hour'], 'round')}/h"
                             + (f" (≈ {g['runs_for_mount']} runs for the next mount)" if g.get("runs_for_mount")
                                else "") + f" ({g['from']})" + (f"; {g['where']}" if g.get("where") else ""))
     lo = e["logout"]

@@ -10,6 +10,7 @@ import pytest
 
 from wowstats.analysis import drive, load_state, prep
 from wowstats.mcp import prompts, tools
+from wowstats.money import price_text
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "analysis-events.jsonl.gz"
 CHAR = "Testpriest-Fixture"
@@ -191,7 +192,7 @@ def test_money_in_copper_gets_a_gold_column(env):
     cols, cells = head.split("\t"), first.split("\t")
     assert cols[-1] == "quest_money_copper_gold"
     copper, text = cells[cols.index("quest_money_copper")], cells[-1]
-    assert text == tools.gold(int(copper)) and "g " in text or "s " in text
+    assert text == price_text(int(copper), "exact") and "g " in text or "s " in text
     q = call("play_sql", {"query": "SELECT money_copper FROM records WHERE money_copper > 0 LIMIT 1"})
     assert q["result"].split("\n")[0] == "money_copper\tmoney_copper_gold"
     # The SQL and the finding keep the copper; `{col:gold}` writes it as the game does.
@@ -247,7 +248,7 @@ def as_server(fn, *a):
 
 def hand_in_first_lane(submit, *args) -> dict:
     """Hand in the open lane, empty: the run moves to the next one."""
-    lane = drive.next_for(*args[:2])["lane"]
+    lane = drive.next_step(drive._load_run(*args[:2]))["lane"]
     return submit(*args, "lane", {"lane": lane, "read": "r", "findings": []})
 
 DRIVING = [("analysis_progress", {}), ("analysis_brief", {}), ("analysis_brief", {"restart": True}), ("analyse", {}),

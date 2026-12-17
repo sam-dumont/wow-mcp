@@ -8,11 +8,15 @@ from __future__ import annotations
 import math
 
 
-def dur(s: float | None) -> str | None:
+def dur(s: float | None, minute: bool = False) -> str | None:
     """Seconds in words: under a minute in seconds, else rounded to the
-    minute (half up, as Math.round). None for no figure, never "0"."""
+    minute (half up, as Math.round). None for no figure, never "0".
+    `minute`: a plan's span, first rounded to the whole minute and never
+    below zero (the plan's facts: "1m", "0s", "2h 05m")."""
     if s is None:
         return None
+    if minute:
+        s = round(max(0.0, float(s)) / 60.0) * 60
     sign = "-" if s < 0 else ""
     s = abs(float(s))
     if s < 59.5:

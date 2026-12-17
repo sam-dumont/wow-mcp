@@ -33,6 +33,7 @@ from __future__ import annotations
 import difflib
 
 from wowstats import classguide
+from wowstats.durations import dur
 
 from . import dungeongain as G
 from . import estimate as E
@@ -66,7 +67,8 @@ def num(v, unit: str, b: str, signed: bool = False) -> dict:
         return {"v": None, "b": b}
     if unit == "n":
         return {"v": v, "b": b}
-    fmt = {"s": E.fdur, "xp": lambda x: f"{round(x):,}", "level": E.flevel, "n": lambda x: str(round(x))}[unit]
+    fmt = {"s": lambda x: dur(x, minute=True), "xp": lambda x: f"{round(x):,}", "level": E.flevel,
+           "n": lambda x: str(round(x))}[unit]
     t = (("+" if v > 0 else "") + _signed(v, fmt)) if signed else _signed(v, fmt)
     return {"v": v, "t": t, "b": b}
 

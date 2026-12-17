@@ -7,6 +7,7 @@ character's does (tools.call), and says what stays unknown."""
 from __future__ import annotations
 
 from wowstats import alt as A
+from wowstats.stores import opt_num
 
 from . import tools as T
 
@@ -110,7 +111,7 @@ def plan(a: A.Alt, block: dict, args: dict) -> dict:
         raise T.ToolError("for an alt below 60 the plan is levelling: leave context out")
     today = date.fromisoformat(block["as_of"])
     p = block.get("pace") or {}
-    hours = T.opt_num(args.get("hours")) or 3.0
+    hours = opt_num(args.get("hours")) or 3.0
     built = options.build(options.Inputs(block, today, None, [], {}, level=a.level))
     session = {"hours": hours, "levels": A.levels_by_day(p, today, 1, hours) if p.get("levels_h") else [],
                "guide": ((block.get("unlocks") or {}).get("start") or {}).get("guide") if a.level == 1 else None,
@@ -122,7 +123,7 @@ def plan(a: A.Alt, block: dict, args: dict) -> dict:
             end = horizon.end_date(today, days, str(until) if until else None)
         except ValueError as e:
             raise T.ToolError(f"until: {e} (a date YYYY-MM-DD from today on)") from None
-        hpd = T.opt_num(args.get("hours_per_day"))
+        hpd = opt_num(args.get("hours_per_day"))
         if not hpd:
             coach["horizon"] = {"why": "no hours a day: nothing is recorded for this character; say how many hours "
                                        "a day (hours_per_day)"}

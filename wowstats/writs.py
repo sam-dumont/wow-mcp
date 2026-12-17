@@ -22,7 +22,8 @@ from __future__ import annotations
 
 import math
 
-from wowstats import ahsource, crafting, favor, forever, questplaces
+from wowstats import crafting, favor, forever, questplaces
+from wowstats.money import price_text
 
 # One account of where the reputation comes from, the order the plan's steps take it in (the eval of 2026-12-09:
 # "paid with writs" here while the plan's first step gave the first crate's 2,000).
@@ -229,7 +230,7 @@ def _pick(rs: list[dict], rep: int) -> dict | None:
     if not take:
         return None
     stops = _stops(take)
-    return {"writs": len(take), "rep_at_least": got, "copper": gold, "gold": ahsource.price_text(gold),
+    return {"writs": len(take), "rep_at_least": got, "copper": gold, "gold": price_text(gold),
             "short_rep": max(0, rep - got), "stops": stops, "travel": _travel_words(stops),
             "order": [f"{r['writ']} → {(r.get('turn_in') or {}).get('name') or 'turn-in not in our data'}"
                       + (f", {(r.get('turn_in') or {}).get('zone')}" if (r.get("turn_in") or {}).get("zone") else "")
@@ -290,7 +291,7 @@ def view(who: crafting.Who, log: set[int] | frozenset = frozenset(), *, offset: 
             if one and len({s["continent"] for s in best["stops"]}) > 1:
                 o = min(one, key=lambda s: s["copper"])
                 out["one_continent_set"] = {**o, "extra_copper": o["copper"] - best["copper"],
-                                            "extra_gold": ahsource.price_text(max(0, o["copper"] - best["copper"]))}
+                                            "extra_gold": price_text(max(0, o["copper"] - best["copper"]))}
         elif rep > 0:
             out["cheapest_set_why"] = ("no writ with its item priced on your house's scan" if who.prices
                                        else "no auction house scan: scan with Auctionator")

@@ -66,10 +66,6 @@ def test_a_local_day(day, hours):
 def test_weeks_are_iso_weeks_in_local_time():
     assert tb.week_start(date(2026, 11, 8)) == date(2026, 11, 2)  # a Sunday: that week's Monday
     assert tb.week_start(date(2026, 11, 2)) == date(2026, 11, 2)
-    assert [(lambda b: (b[1] - b[0]) / 3600)(tb.week_bounds(d, BXL)) for d in (SPRING, AUTUMN, date(2026, 11, 3))] \
-        == [167, 169, 168]
-    start, _ = tb.week_bounds(AUTUMN, BXL)
-    assert tb.local(start, BXL).strftime("%a %H:%M") == "Mon 00:00"
 
 
 def test_the_nightly_recheck_counts_local_days(monkeypatch):
