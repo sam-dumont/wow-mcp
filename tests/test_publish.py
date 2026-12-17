@@ -366,7 +366,8 @@ def test_settings_only_edit_rebuilds_sealed_gear(site, tmp_path):
 # 2026-11-23), written out here on its own
 # rather than read from redact.PUBLIC, so widening one without the other
 # fails. "a[]" is a list's items, "a.b" an object's key.
-ITEM = ("slot", "slot_name", "item_id", "name", "quality", "item_level", "req_level", "enchant_id", "enchant")
+ITEM = ("slot", "slot_name", "item_id", "name", "quality", "item_level", "req_level", "enchant_id", "enchant",
+        "two_hand")  # game data: the main hand is a two-hander (views.mark_two_hander)
 CARD = ("id", "n", "q", "i", "b", "u", "s", "t", "ar", "sp", "dps", "rl", "il", "set", "de", "w", "g")
 M3D_ITEM = ("slot", "slot_name", "item_id", "name", "inventory_type", "display_id", "why")
 
