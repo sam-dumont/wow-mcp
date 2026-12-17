@@ -126,6 +126,7 @@ def base(tmp_path_factory):
                            capture_output=True, text=True, timeout=max(1.0, end - time.monotonic()), env={**os.environ, "INGEST_PASSWORD": PASSWORD})
         assert r.returncode == 0, r.stderr[-3000:]
         until(proc, lambda: set_ready(url), home / "ui.log", end)
+        print((home / "ui.log").read_text(errors="replace")[-6000:])  # the start's builds, shown by -rA
         yield url, home / "ui.log"
     finally:
         proc.terminate()
@@ -167,6 +168,19 @@ def test_local_demo_has_no_gap_but_what_the_kit_lacks(browser, base, width):
     # A lazy answer the page waits on comes back 503 (rebuilding) until it is built: the page asks again.
     waits: dict[str, int] = {}
     page.on("response", lambda r: waits.__setitem__(r.url, waits.get(r.url, 0) + 1) if r.status == 503 else None)
+    start = log.stat().st_size
+    try:
+        visit_dashboard(page, base, log, pending, waits, errors, console)
+    finally:
+        # What the server worked out while this page was open, and how long each took (shown by -rA).
+        with log.open("rb") as f:
+            f.seek(start)
+            print(f.read().decode(errors="replace")[-6000:])
+    ctx.close()
+    assert not errors, errors
+
+
+def visit_dashboard(page, base, log, pending, waits, errors, console) -> None:
     page.goto(base + "/")
     try:
         # The set is built (set_ready): the list comes with the first answers.
@@ -188,8 +202,6 @@ def test_local_demo_has_no_gap_but_what_the_kit_lacks(browser, base, width):
             check_section(page, section, found)
     except sync_api.TimeoutError:
         pytest.fail(still_busy(page, where[-1], pending, waits, errors, console, log))
-    ctx.close()
-    assert not errors, errors
     assert not found, found
 
 
