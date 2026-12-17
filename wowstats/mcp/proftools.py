@@ -14,7 +14,19 @@ from __future__ import annotations
 
 import time
 
-from wowstats import ahsource, crafting, favor, favorplan, forever, gathering, holdings, spending, state, travel
+from wowstats import (
+    ahsource,
+    craftbuffs,
+    crafting,
+    favor,
+    favorplan,
+    forever,
+    gathering,
+    holdings,
+    spending,
+    state,
+    travel,
+)
 from wowstats import gear as gearmod
 from wowstats.plan.facts import card_lookup
 from wowstats.views import gear_args
@@ -170,6 +182,66 @@ def _advice(g: dict, craft_until: int | None) -> dict | None:
         except gearmod.GearError:
             kept[craft_until] = None
     return kept[craft_until]
+
+
+def _scoring(ctx: T.Ctx, char: str, g: dict) -> tuple[dict | None, dict]:
+    """(the gear weights the gear advice scores with for the character in its saved mode, the worn items'
+    infos): what a food's buff and an enchant are ranked by. (None, {}) without a class or level."""
+    if "_scoring" not in g:
+        from wowstats import gearmode
+
+        try:
+            c = gearmod._context(gearmod.reference(), g["sheet"], g.get("level"), g.get("zone"), g.get("done"),
+                                 None, g.get("weights"), mode=gearmode.saved(ctx.environ(), char),
+                                 log=g.get("log"), route=g.get("route"), fights=g.get("fights"))
+            g["_scoring"] = (c.w, dict(c.worn.infos))
+        except gearmod.GearError:
+            g["_scoring"] = (None, {})
+    return g["_scoring"]
+
+
+def _at_cap(ctx: T.Ctx, char: str, g: dict, line: int, who: crafting.Who, limit: int) -> dict:
+    """At the cap (or the asked skill), what the line still gives: the recipes to learn with their buff and
+    reagents, and the crafts that sell (money_picks, Blackwater beside)."""
+    w, _infos = _scoring(ctx, char, g)
+    out = {"to_learn": craftbuffs.to_learn(line, who, w, limit)}
+    if who.prices:
+        mp = crafting.money_picks(line, who.ranks[line], who)
+        mp["picks"] = mp["picks"][:limit]
+        _blackwater(ctx, g, who, mp["picks"])
+        out["money_picks"] = mp
+    return out
+
+
+def _blackwater(ctx: T.Ctx, g: dict, who: crafting.Who, picks: list[dict]) -> None:
+    """Each pick's sale at Blackwater (the neutral house) beside the faction house's: its latest scan there
+    and the profit a craft after Blackwater's cut and deposit. Nothing when the character's ruleset is unknown
+    or no scan of the item exists there."""
+    from wowstats import ahshared
+
+    ruleset = ((g.get("market") or {}).get("scan") or {}).get("ruleset")
+    if not picks or not ruleset:
+        return
+    own = ctx.store.events
+    rows = ahshared.price_rows(own, ahshared.location(ctx.environ()), items=[p["item_id"] for p in picks])
+    newest: dict[int, dict] = {}
+    for r in rows:
+        if r.get("faction") != ahshared.NEUTRAL or ahsource.ruleset_key(r.get("ruleset")) != ruleset:
+            continue
+        iid = int(float(r.get("item_id") or r.get("item_key") or 0))
+        if iid and (iid not in newest or str(r.get("scan_day")) > str(newest[iid].get("scan_day"))):
+            newest[iid] = r
+    for p in picks:
+        r = newest.get(p["item_id"])
+        if not r or r.get("lo") in (None, ""):
+            continue
+        n = (crafting.recipe(p["spell"]) or {}).get("n") or 1
+        lo = int(float(r["lo"]))
+        rate = crafting.AH_RATES["neutral"]
+        proceeds = n * lo * (100 - rate["cut"]) // 100 - crafting.deposit(p["item_id"], n, house="neutral")
+        p["blackwater"] = {"latest_copper": lo, "seen_day": r.get("scan_day"), "source": r.get("source"),
+                           "profit_per_craft_copper": proceeds - p["materials_copper"],
+                           "basis": "Blackwater's latest scan less its 15% cut and its deposit"}
 
 
 def _crafted_gear(ctx: T.Ctx, char: str, g: dict, line: int, rank: int, target: int) -> list[dict]:
@@ -455,6 +527,8 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
         if compare:
             p = {"profession": crafting.NAMES[line], "skill": rank, "cap": cap, "target": target,
                  "sale_comparison": _sale_comparison(line, target, who, offset, sale_limit)}
+            if target <= rank or rank == cap:
+                p.update(_at_cap(ctx, char, g, line, who, sale_limit))
             if item not in (None, ""):
                 p["item"] = _item_plan(line, str(item), who, target, offset, match_limit)
             out.append(p)
@@ -463,7 +537,8 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
             out.append({"profession": crafting.NAMES[line], "skill": rank, "cap": cap, "target": target,
                         "why": f"{crafting.NAMES[line]} is already at {rank}: nothing to level up to {target}",
                         "patterns_held": _patterns_held(line, who),
-                        "crafted_gear": _crafted_gear(ctx, char, g, line, rank, rank)})
+                        "crafted_gear": _crafted_gear(ctx, char, g, line, rank, rank),
+                        **_at_cap(ctx, char, g, line, who, sale_limit)})
             if (tn := _train_next(_trainers(line, who.side, g.get("level"), here), rank, cap)):
                 out[-1]["train_next"] = tn
             if item not in (None, ""):
@@ -534,6 +609,10 @@ def t_professions(ctx: T.Ctx, args: dict) -> dict:
         line = crafting.line_of(p.get("profession"))
         if line and p.get("skill") is not None and (spec := _specialisation(m, line, who)):
             p["specialisation"] = spec
+        if line == craftbuffs.ENCHANTING and p.get("skill") is not None:
+            # The character's own enchants: per worn slot the best by its gear weights, made or bought.
+            w, infos = _scoring(ctx, char, g)
+            p["own_enchants"] = craftbuffs.own_enchants(g["sheet"], infos, w, who)
         if line and p.get("skill") is not None and held and not compare:
             # What the bags and bank already hold for this line: reagents and the crafts they make, and for
             # Enchanting what the held greens and blues disenchant into (wowstats.holdings).
@@ -609,13 +688,14 @@ def _sale_comparison(line: int, target: int, who: crafting.Who, offset: int, lim
     """Scan all tradeable outputs that can give a point now, including off-guide recipes."""
     groups = {"known": [], "to_learn": []}
     rank = who.ranks[line]
-    if target <= rank or rank == who.caps.get(line):
-        return {"why": "Already at the requested skill or the saved profession cap.", **groups}
+    # At the cap (or the asked skill) no recipe gives a point: every tradeable one is compared on its margin
+    # alone, grey ones too (a maxed cook's food still sells).
+    at_cap = target <= rank or rank == who.caps.get(line)
     ref = crafting.reference()
     unverified = []
     gaps = {"missing_output_ask": 0, "missing_material_cost": 0}
     for sp, r in ref["recipes"].items():
-        if r["p"] != line or not r.get("i") or r["i"] in ref["_bop"] or r["g"] <= rank:
+        if r["p"] != line or not r.get("i") or r["i"] in ref["_bop"] or (r["g"] <= rank and not at_cap):
             continue
         state = crafting.recipe_state(line, int(sp), who, codex=False)
         path = state["selected"]
@@ -650,7 +730,9 @@ def _sale_comparison(line: int, target: int, who: crafting.Who, offset: int, lim
     pages = {k: v[offset:offset + limit] for k, v in groups.items()}
     return {"basis": "Priced recent listings first, by margin using the cheaper of buying or making reagents. "
                      "A faction sale assumes Auctionator's 5% cut. "
-                     "Skill-up chances use the guide's estimate. Learning costs are one-time.",
+                     "Skill-up chances use the guide's estimate. Learning costs are one-time."
+                     + (" At the cap: every recipe by its margin alone, no skill-up." if at_cap else ""),
+            **({"at_cap": True} if at_cap else {}),
             "client_build": ref["source"]["client_tables"]["build"],
             "sources_checked": {"learned_recipes_saved": line in who.known,
                                 "acquisition": "Forever client patterns, Polestar, recorded trainer and vendor "
@@ -770,7 +852,8 @@ def _ah_state(g: dict, who: crafting.Who) -> dict:
     ah = {"prices_known": bool(who.prices), "newest_scan_day": scan.get("day"),
           "ruleset": scan.get("ruleset"), "faction": scan.get("faction")}
     if g["market"] is None:
-        ah.update(state="unavailable", unlock="The market inputs could not be read. Retry prices for the item.")
+        ah.update(state="unavailable", unlock="The market inputs could not be read. Retry prices for the item.",
+                  **({"cause": g["market_error"]} if g.get("market_error") else {}))
     elif not who.prices:
         ah.update(state="no_prices", unlock=ahsource.notice_none())
     else:
@@ -792,8 +875,10 @@ PROF_TOOLS: tuple[T.Tool, ...] = (
            "patterns to buy for gear, one a slot, with the crates, writs and gold to earn them; train_next: the "
            "next rank's trainer, where and how hard to reach (a dungeon, the level, another continent). "
            "A priced target route includes a resale comparison. Use compare_sales to explore all priced and "
-           "unpriced alternatives, including off-guide recipes. writs: the Craftsman's Writs for the "
-           "Merchant's Favor camp's standing in one call.",
+           "unpriced alternatives, including off-guide recipes. At the cap: to_learn (recipes not known, a food's "
+           "Well Fed stat, where to learn it, reagents and their drops) and money_picks with Blackwater beside. "
+           "Enchanting: own_enchants, the best enchant per worn slot by the gear weights, made or bought. "
+           "writs: the Craftsman's Writs for the Merchant's Favor camp's standing in one call.",
            T.schema({"char": T.CHAR, "alt": T.ALT,
                      "profession": {"type": "string", "description": "E.g. Tailoring, or a gathering one "
                                                                      "(Herbalism, Skinning, Fishing, Mining). "
