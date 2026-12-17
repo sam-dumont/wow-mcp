@@ -156,6 +156,40 @@ def test_battle_net_moving_makes_stale_only_the_answers_that_read_it(person, mon
     assert "prices" in app.prebuilt.answers  # never read vm-wow: kept
 
 
+def test_a_late_wago_table_keeps_the_roster_and_remakes_only_what_went_without_it(person, tmp_path, monkeypatch):
+    """17 Dec 2026: the demo seed wrote a talent table into the cache folder after the roster was worked out;
+    the table moved the data mark, every answer left the set, and the 3D viewer's roster check (App.known)
+    got "not in the page's answers: chars" for two minutes. A table is an input only of the answers made
+    without it (upstream.note_table)."""
+    from wowstats import upstream
+
+    env, _, _ = person
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    env = {**env, "MODEL3D_CACHE_DIR": str(cache)}
+    monkeypatch.setenv("MODEL3D_CACHE_DIR", str(cache))
+    monkeypatch.setenv(upstream.LATER_ENV, "1")
+    table = cache / "talent-catalog.json"
+    app = watched(env)
+    app.prebuilt.check()
+    real = app.views.loot
+    owner = object()  # a catalog whose table is on its way, never sent here
+    monkeypatch.setattr(app.views, "loot",
+                        lambda c: (upstream.fetch_later(owner, lambda: threading.Event().wait(30), table), real(c))[1])
+    shelf = app.page()._shelf
+    loot = f"loot:{D.CHAR}"
+    for key, call in (("chars", ui.CHARS), (loot, ("loot", (D.CHAR,)))):
+        shelf.read(key, call, None)  # however long a cold runner takes
+    assert {"chars", loot} <= set(app.prebuilt.answers)
+    mark = app.data_mark(app.prebuilt.mark)
+    table.write_text("{}")
+    assert app.data_mark(app.prebuilt.mark) == mark  # a table is no new data
+    assert app.prebuilt.check() == "changed"
+    assert loot not in app.prebuilt.answers  # made without the table: again when next asked
+    assert "chars" in app.prebuilt.answers
+    assert app.known(D.CHAR)  # the 3D viewer's check, through App.cached: no NotBuilt
+
+
 def test_vm_reads_are_recorded_without_their_evaluation_time(monkeypatch):
     from wowstats import stores
 

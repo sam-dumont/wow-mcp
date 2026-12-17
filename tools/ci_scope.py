@@ -140,9 +140,16 @@ SITE = (
 )
 # The compose kit's nine-model step: its compose files, the seed it runs
 # (deploy/compose/compose.demo.yaml mounts it), the roster pin, the check,
-# and the model code.
+# and the model code. Also what decides whether a served answer is kept or
+# dropped (the data mark, the lazy set, what each answer read, the tables
+# fetched beside the requests): #965 changed the data mark, its pull request
+# skipped this step, and the release's run got 500s for "chars".
 COMPOSE = (
     *MODELS,
+    "wowstats/ui.py",
+    "wowstats/prebuilt.py",
+    "wowstats/answerdeps.py",
+    "wowstats/upstream.py",
     "Dockerfile",
     ".dockerignore",
     "deploy/compose/*",

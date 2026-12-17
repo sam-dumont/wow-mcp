@@ -535,7 +535,7 @@ class Catalog:
                             talent_hotfixes.upgrade_cache(self.data)
                 if self.data and time.time() - self.checked < DAY:
                     return
-            if upstream.fetch_later(self, self.refresh):  # a serving process: never in a request
+            if upstream.fetch_later(self, self.refresh, self.file):  # a serving process: never in a request
                 return
             self._keep(self._download())
 

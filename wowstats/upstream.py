@@ -234,20 +234,25 @@ def fetch_patiently(url: str, timeout: int = 180, budget: float | None = None, s
 # (fetch_later), and the request goes on with what is on disk or in memory. On 17 Dec 2026 a release's
 # local demo check held its page busy past 6 minutes: an answer waited on a table download (120 to 180 s
 # a table, several tables) while wago.tools was slow; a stand-in that never sent a table did it every
-# time. The answers made without a table are made again once it is on disk (tables_mark, in the data
-# mark). `ui` turns it on for itself and every process it starts (its builders, their gear workers);
-# off (a test, the publisher, a CLI), the caller fetches, as before.
+# time. An answer made without a table records its file as an input (note_table, wowstats.answerdeps), so
+# that answer alone is made again once the file is there. Never in the data mark: a table landing there
+# dropped every answer, the characters' list too (the 3D check's 500s, 17 Dec 2026). `ui` turns it
+# on for itself and every process it starts (its builders, their gear workers); off (a test, the
+# publisher, a CLI), the caller fetches, as before.
 LATER_ENV = "WOW_TABLES_LATER"
 _LATER_LOCK = threading.Lock()
 _LATER: set[int] = set()
 
 
-def fetch_later(owner, work) -> bool:
+def fetch_later(owner, work, table: Path | None = None) -> bool:
     """In a serving process (LATER_ENV): `work()` runs in its own thread,
     one at a time per `owner`, and True says the caller goes on without
-    waiting. False: the caller fetches itself."""
+    waiting; the answer being worked out records `table` (the file `work`
+    writes) as its input, so it is made again once the file is there.
+    False: the caller fetches itself."""
     if os.environ.get(LATER_ENV) != "1":
         return False
+    note_table(table)
     with _LATER_LOCK:
         if id(owner) in _LATER:
             return True
@@ -266,11 +271,13 @@ def fetch_later(owner, work) -> bool:
     return True
 
 
-def tables_mark(paths) -> str:
-    """Which of the table files `paths` are on disk, one digit each: what
-    the data mark adds, so the answers made before a table came are made
-    again once it is there."""
-    return "".join("1" if p is not None and p.is_file() else "0" for p in paths)
+def note_table(table: Path | None) -> None:
+    """The answer being worked out read `table` as it is now (missing, or
+    a day old): an input of it (wowstats.answerdeps), like a state file."""
+    if table is not None:
+        from wowstats import answerdeps
+
+        answerdeps.note("file:" + str(table), answerdeps.file_digest(str(table)))
 
 
 def cached_icon(cache: Path | None, size: str, name: str) -> bytes | None:
