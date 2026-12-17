@@ -1021,6 +1021,10 @@ def test_a_lane_over_budget_drops_the_furthest_coming_before_any_rule_in_force()
     r = got["rules_in_force"]
     assert size(got) <= 4000 and r["coming"][0] == coming[0] and r["rules"] == brief["rules_in_force"]["rules"]
     assert r["not_here"] == {"later": 100 - sum(len(d["effects"]) for d in r["coming"])}
+    # The counts the cut adds are inside the budget (17 Dec 2026: a shaman's route lane fitted at 7,997 bytes
+    # before its `later` count and went out at 8,007).
+    over = [most for most in range(2000, 4000) if size(drive.fit_rules(brief, most)) > most]
+    assert not over, over[:5]
 
 
 def test_an_item_worn_for_another_spec_gets_one_upgrade_row(demo):
