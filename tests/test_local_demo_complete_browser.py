@@ -127,8 +127,6 @@ def base(tmp_path_factory):
         assert r.returncode == 0, r.stderr[-3000:]
         until(proc, lambda: set_ready(url), home / "ui.log", end)
         print(served(home / "ui.log"))  # the start's builds, shown by -rA
-        time.sleep(max(0.0, 150 - (time.monotonic() - (end - SETUP_LIMIT))))  # TEMP: past the 120 s schedule
-        print(served(home / "ui.log"))
         yield url, home / "ui.log"
     finally:
         proc.terminate()

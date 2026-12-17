@@ -295,6 +295,10 @@ jobs:
     if: github.repository_id == '1464458020' && (github.event_name != 'schedule' || needs.visibility.outputs.public == 'true') && (needs.changes.outputs.full == 'true' || needs.changes.outputs.demo == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    strategy:  # TEMP: several tries at once, to catch the page held busy
+      fail-fast: false
+      matrix:
+        attempt: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
       WOW_BROWSER_GATE: "1"
     steps:
