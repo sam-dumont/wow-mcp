@@ -1004,7 +1004,8 @@ def fit_rules(brief: dict, most: int = LANE_MAX) -> dict:
     lane that crossed the budget was patched by hand (7 Dec: by mechanic; 11 Dec: by subject; 12 Dec: three
     raid-loot notes put a shaman's gear lane at 8,027 bytes); on 16 Dec 2026 the Paladin healing changes, still
     coming at the demo's clock, put a gold lane at 8,077 bytes, and only the rules in force could be cut.
-    Nothing else in the brief is cut."""
+    Nothing else in the brief is cut. Each cut is measured with the counts it adds: on 17 Dec 2026 a shaman's
+    route lane fitted at 7,997 bytes before its `later` count and went out at 8,007."""
     r = brief.get("rules_in_force")
     if not r or _bytes(brief) <= most:
         return brief
@@ -1012,7 +1013,12 @@ def fit_rules(brief: dict, most: int = LANE_MAX) -> dict:
     dropped = {"rules": 0, "coming": 0}
 
     def now() -> dict:
-        return {**r, **{p: d for p, d in parts.items() if p == "rules" or p in r}}
+        left = dict(r.get("not_here") or {})
+        if dropped["rules"] or not dropped["coming"]:
+            left["older"] = left.get("older", 0) + dropped["rules"]
+        if dropped["coming"]:
+            left["later"] = left.get("later", 0) + dropped["coming"]
+        return {**r, **{p: d for p, d in parts.items() if p == "rules" or p in r}, "not_here": left}
 
     for part in ("coming", "rules"):  # the furthest coming, then the oldest in force (both: last in the list)
         days = parts[part]
@@ -1028,12 +1034,7 @@ def fit_rules(brief: dict, most: int = LANE_MAX) -> dict:
                 del d[key]
             if not any(d.get(k) for k in ("effects", "pve_only", "pvp_only")):
                 days.pop()
-    left = dict(r.get("not_here") or {})
-    if dropped["rules"] or not dropped["coming"]:
-        left["older"] = left.get("older", 0) + dropped["rules"]
-    if dropped["coming"]:
-        left["later"] = left.get("later", 0) + dropped["coming"]
-    return {**brief, "rules_in_force": {**now(), "not_here": left}}
+    return {**brief, "rules_in_force": now()}
 
 
 # The balance mechanics (wowstats.balance.MECHANICS) each lane's question turns on. A lane carries the

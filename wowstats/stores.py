@@ -62,6 +62,13 @@ class IncompleteRead(SourceError):
         super().__init__(f"more records in one second than a page of {page} holds: {where}")
 
 
+class StoreOutOfMemory(SourceError):
+    """VictoriaLogs refused a query for its memory budget ("not enough
+    memory", answered 400): a stats read over too wide a range at once
+    (the house's 30-day prices by item, day, source and scan, 17 Dec).
+    paged_read reads such a stats query again in halves of its range."""
+
+
 class ArchiveUnavailable(SourceError):
     """A read whose range reaches the archive's days (older than
     VL_ARCHIVE_AFTER_DAYS) while the archive doesn't answer. Raised rather
@@ -826,7 +833,10 @@ def http_get(url: str, params: dict, timeout: int = QUERY_TIMEOUT, headers: dict
     except (OSError, http.client.HTTPException, ValueError) as e:
         raise SourceError(f"{host}: {e}") from None
     if status >= 400:
-        detail = body[:300].decode("utf-8", "replace").strip()
+        text = body.decode("utf-8", "replace")
+        detail = text[:300].strip()
+        if "not enough memory" in text:
+            raise StoreOutOfMemory(f"{status} from {host}: not enough memory for {detail}")
         raise SourceError(f"{status} from {host}: {detail}")
     return body
 
@@ -882,14 +892,28 @@ def paged_read(fetch, query: str, start: datetime, end: datetime, limit: int, de
     the 23k events of one character (2026-11-18).
 
     A full answer that can't be split further (under 2 s, or 24 halvings
-    deep) raises IncompleteRead: a bounded read is whole or says it isn't."""
-    rows = fetch(query, start, end, limit)
+    deep) raises IncompleteRead: a bounded read is whole or says it isn't.
+
+    A stats read the store refuses for memory (StoreOutOfMemory) is read
+    again in halves of its range the same way, the caller merging the
+    halves' groups; past the same depth the refusal stands."""
+    from .logsql import split_pipes
+
+    try:
+        rows = fetch(query, start, end, limit)
+    except StoreOutOfMemory:
+        parts = split_pipes(query)
+        if not (len(parts) == 2 and parts[1].startswith("stats ")) or depth >= 24 \
+                or end - start < timedelta(seconds=2):
+            raise
+        mid = start + (end - start) / 2
+        return (paged_read(fetch, query, start, mid, limit, depth + 1)
+                + paged_read(fetch, query, mid + timedelta(microseconds=1), end, limit, depth + 1))
     if len(rows) < limit:
         return rows
     if depth >= 24 or end - start < timedelta(seconds=2):
         raise IncompleteRead({iso(start): len(rows)}, limit)
     del rows  # let the full page go before the next reads
-    from .logsql import split_pipes
 
     parts = split_pipes(query)
     rows_ = all(p.startswith("fields ") for p in parts[1:])

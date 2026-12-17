@@ -1468,8 +1468,11 @@ class Views:
             sheet["professions"] = profcaps.fill(sheet["professions"], profcaps.newest_skills(ah["skills"].result()))
             market = ahsource.market({k: f.result() for k, f in ah.items()}, faction=sheet.get("faction"),
                                      money=header.get("money_copper"), who=sheet, done=done, log=log)
-        except SourceError:
-            market = None  # no prices is no reason to lose the advice
+            market_error = None
+        except SourceError as e:
+            # No prices is no reason to lose the advice, but the cause is said: in the log and the answer.
+            _log.warning("gear: market inputs of %s unread: %s: %s", char, type(e).__name__, e)
+            market, market_error = None, type(e).__name__  # the class only: the message names hosts
         # The character's own fights from the combat log, for the effects
         # priced by the hits it takes: the prepared build's fight_measures
         # row (wowstats.itemeffects.measures). Optional: None leaves those
@@ -1488,7 +1491,7 @@ class Views:
                 "writ_turnins": res["turnins"],
                 "log": log, "route": quests.position(res["step"]),
                 "weights": self.settings.weights.get(char), "held": gearmod.newest_bags(res["held"]),
-                "market": market,
+                "market": market, "market_error": market_error,
                 # The PvP rewards toggle (wowstats.gearmode): off unless saved.
                 "pvp": gearmode.pvp(self.settings.state, char), "fights": fights}
 

@@ -29,6 +29,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 
+from wowstats import names
 from wowstats.stores import opt_num, parse_t
 
 Query = Callable[[str], list[dict]]
@@ -128,9 +129,15 @@ def arrived(q: Query, last: dict | None = None, obs: dict | None = None) -> tupl
                 if mine.get(sig) is None or parse_t(t) > parse_t(mine[sig]):
                     mine[sig] = str(t)
 
-    for r in q(ARRIVED_Q):
+    rows = q(ARRIVED_Q)
+    # Rows an older shipper filed under the first name alone are the one
+    # character of that first name (names.first_name_aliases, #393), never a
+    # character of their own without a realm.
+    alias = names.first_name_aliases(r.get("char") for r in rows)
+    for r in rows:
+        char = r.get("char")
         for sig in signals_of(r):
-            add(r.get("char"), sig, r.get("last"))
+            add(alias.get(norm(char), char) if char else char, sig, r.get("last"))
         if obs is not None and r.get("feed") == "wow-foreverdb" and r.get("kind") == "obs":
             numbered, read = opt_num(r.get("obs_numbered")), opt_num(r.get("obs_read"))
             if None not in (numbered, read):

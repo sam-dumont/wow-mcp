@@ -271,6 +271,51 @@ def test_a_full_stats_answer_is_read_again_in_pages_of_its_events_not_halves():
     assert sum(read) <= 3 * len(rows)  # the full answer, the hourly count, the pages: each event read 3 times
 
 
+def test_a_stats_read_the_store_refuses_for_memory_is_read_again_in_halves():
+    """17 Dec: VictoriaLogs answered the house's 30-day prices by item, day, source and scan with 400 "not
+    enough memory", and the professions answer said the market couldn't be read. A range its memory holds
+    (14 days measured) answers; the halves' groups merge to the whole answer."""
+    now = datetime.now(UTC)
+    rows = [{"_time": stores.iso_us(now - timedelta(days=d % 30, minutes=d)), "item_key": str(d % 40),
+             "scan_day": str(d % 30), "price": str(d)} for d in range(1200)]
+    q = "* | stats by (item_key, scan_day) min(price) as lo"
+    spans = []
+
+    def fetch(q, a, z, n):
+        spans.append(z - a)
+        if z - a > timedelta(days=14):
+            raise stores.StoreOutOfMemory("400 from vl: not enough memory")
+        return logsql.parse(q).run([r for r in rows if a <= parse_t(r["_time"]) <= z])[:n]
+
+    got = stores.merge_rows(paged_read(fetch, q, now - timedelta(days=31), now, 200000),
+                            ("item_key", "scan_day"), {"lo": "min"})
+    want = logsql.parse(q).run(rows)
+    key = lambda r: (r["item_key"], r["scan_day"])  # noqa: E731
+    assert sorted(got, key=key) == sorted(want, key=key)
+    assert max(spans) > timedelta(days=14) and len(spans) <= 7  # 31 days: one refusal, two, then four reads
+
+    def never(q, a, z, n):
+        raise stores.StoreOutOfMemory("400 from vl: not enough memory")
+
+    # Not a stats read, or nothing left to split: the refusal stands, said as itself.
+    with pytest.raises(stores.StoreOutOfMemory):
+        paged_read(never, "* | fields price", now - timedelta(days=1), now, 10)
+    with pytest.raises(stores.StoreOutOfMemory):
+        paged_read(never, q, now - timedelta(seconds=1), now, 10)
+
+
+def test_victorialogs_memory_refusal_is_its_own_error(monkeypatch):
+    body = (b"cannot execute query [...]: cannot calculate [stats by (item_key)]: not enough memory: the running "
+            b"queries may use up to 153MB together")
+    monkeypatch.setattr(stores.POOL, "get", lambda url, timeout, headers: (400, body))
+    with pytest.raises(stores.StoreOutOfMemory):
+        stores.http_get("http://vl.test/select/logsql/query", {"query": "*"})
+    monkeypatch.setattr(stores.POOL, "get", lambda url, timeout, headers: (400, b"bad query"))
+    with pytest.raises(stores.SourceError) as e:
+        stores.http_get("http://vl.test/select/logsql/query", {"query": "*"})
+    assert not isinstance(e.value, stores.StoreOutOfMemory)
+
+
 @pytest.mark.parametrize(("query", "want"), [
     # an inclusive end covers its whole second, as in VictoriaLogs v1.54
     ("_time:[2026-11-12T10:13:50Z, 2026-11-12T10:13:54Z] | fields src", [{"src": "b"}, {"src": "c"}]),

@@ -126,6 +126,7 @@ def base(tmp_path_factory):
                            capture_output=True, text=True, timeout=max(1.0, end - time.monotonic()), env={**os.environ, "INGEST_PASSWORD": PASSWORD})
         assert r.returncode == 0, r.stderr[-3000:]
         until(proc, lambda: set_ready(url), home / "ui.log", end)
+        print(served(home / "ui.log"))  # the start's builds, shown by -rA
         yield url, home / "ui.log"
     finally:
         proc.terminate()
@@ -159,6 +160,34 @@ def test_local_demo_has_no_gap_but_what_the_kit_lacks(browser, base, width):
     console: list[str] = []
     page.on("pageerror", lambda e: None if "ResizeObserver loop" in str(e) else errors.append(str(e)))
     page.on("console", lambda m: console.append(m.text) if m.type == "error" else None)
+    # Every request still open, with when it left: a page held busy names the answer it waits for.
+    pending: dict = {}
+    page.on("request", lambda r: pending.__setitem__(r, time.monotonic()))
+    page.on("requestfinished", lambda r: pending.pop(r, None))
+    page.on("requestfailed", lambda r: pending.pop(r, None))
+    # A lazy answer the page waits on comes back 503 (rebuilding) until it is built: the page asks again.
+    waits: dict[str, int] = {}
+    page.on("response", lambda r: waits.__setitem__(r.url, waits.get(r.url, 0) + 1) if r.status == 503 else None)
+    start = log.stat().st_size
+    try:
+        visit_dashboard(page, base, log, pending, waits, errors, console)
+    finally:
+        # What the server worked out while this page was open, and how long each took (shown by -rA).
+        print(served(log, start))
+    ctx.close()
+    assert not errors, errors
+
+
+def served(log: Path, start: int = 0) -> str:
+    """The server's log from `start` (a byte offset), less the icons' 404s
+    (no shipper: every icon is missing, hundreds of lines a page)."""
+    with log.open("rb") as f:
+        f.seek(start)
+        text = f.read().decode(errors="replace")
+    return "\n".join(line for line in text.splitlines() if not line.startswith("GET /icons/"))[-20000:]
+
+
+def visit_dashboard(page, base, log, pending, waits, errors, console) -> None:
     page.goto(base + "/")
     try:
         # The set is built (set_ready): the list comes with the first answers.
@@ -169,19 +198,39 @@ def test_local_demo_has_no_gap_but_what_the_kit_lacks(browser, base, width):
                     + log.read_text(errors="replace")[-3000:])
     assert page.locator("#char").input_value() == "Nibbet-Gearholt"
     assert page.locator("#char option").count() == 9
-    settled(page, timeout=90)
-    assert "Nibbet" in page.inner_text("body")
-    found: dict[str, list[str]] = {}
-    tabs = page.eval_on_selector_all(".tabs [role=tab]", "els => els.map(e => e.id)")
-    assert len(tabs) >= 4, tabs
-    for section in dashboard_sections(page, tabs, timeout=90):
-        # No icon will come (no shipper): no wait for one. Waiting 90 s a
-        # section for icons that never arrive ran browser (2/3) past its
-        # 20 minutes once #600 took the icons off Wowhead's host.
-        icons = [g for g in icon_gaps(page, wait=False) if not g.startswith(ICON_LACKS)]
-        got = kit_gaps(page) + icons
-        if got:
-            found[section] = sorted(set(got))
-    ctx.close()
-    assert not errors, errors
+    where = ["first draw"]
+    try:
+        settled(page, timeout=90)
+        assert "Nibbet" in page.inner_text("body")
+        found: dict[str, list[str]] = {}
+        tabs = page.eval_on_selector_all(".tabs [role=tab]", "els => els.map(e => e.id)")
+        assert len(tabs) >= 4, tabs
+        for section in dashboard_sections(page, tabs, timeout=90, visit=where.append):
+            check_section(page, section, found)
+    except sync_api.TimeoutError:
+        pytest.fail(still_busy(page, where[-1], pending, waits, errors, console, log))
     assert not found, found
+
+
+def still_busy(page, where: str, pending: dict, waits: dict[str, int], errors: list[str], console: list[str],
+               log: Path) -> str:
+    """What a page still busy waits for: the requests still open (oldest
+    first, with their age), the answers still coming back 503 (with how
+    often), the page's own state, its errors and the server's log tail."""
+    now = time.monotonic()
+    open_ = sorted(((now - t, r.method, r.url) for r, t in pending.items()), reverse=True)
+    state = page.evaluate("() => ({busy: document.documentElement.hasAttribute('data-busy'),"
+                          " fonts: document.fonts.status, rebuilding: document.body.classList.contains('rebuilding')})")
+    return (f"still busy after {where}: open requests {[f'{a:.0f} s {m} {u}' for a, m, u in open_]},"
+            f" 503 answers {waits}, page state {state}, page errors {errors}, console {console}\n"
+            + served(log)[-4000:])
+
+
+def check_section(page, section: str, found: dict[str, list[str]]) -> None:
+    # No icon will come (no shipper): no wait for one. Waiting 90 s a
+    # section for icons that never arrive ran browser (2/3) past its
+    # 20 minutes once #600 took the icons off Wowhead's host.
+    icons = [g for g in icon_gaps(page, wait=False) if not g.startswith(ICON_LACKS)]
+    got = kit_gaps(page) + icons
+    if got:
+        found[section] = sorted(set(got))

@@ -132,3 +132,35 @@ def test_blackwater_stays_apart_from_alliance(shipper, tmp_path):
     rows = ahshared.price_rows(own, "")
     neutral = ahsource.on_sale([r for r in rows if r.get("faction") == "Neutral"], None)
     assert neutral["scan"]["faction"] == "Neutral" and neutral["scan"]["day"] == DAY
+
+
+def test_the_professions_market_read_prices_all_three_sources(shipper, tmp_path):
+    """The read the professions and gear answers price from (views gear_inputs: ahshared.for_character, then
+    ahsource.market) on a store holding Auctionator, ForeverDB and Profiteer scans, Blackwater beside: priced,
+    latest scan wins, the house's own. 17 Dec: this read failed in production and the answer said the market
+    couldn't be read, every mat unpriced."""
+    from wowstats.mcp import proftools
+
+    acct = account(tmp_path, profiteer({101: (3000, 4, SCAN)}, {101: (2000, 2, SCAN + 60)}))
+    (acct / "SavedVariables" / "ForeverDB.lua").write_text(foreverdb({101: 2500, 102: 1500}), encoding="utf-8")
+    evs = [*read(shipper, acct, {}), *read(shipper, acct, {}, "extract_foreverdb_auctions"),
+           auctionator(101, 1000), auctionator(103, 700)]
+    _, own = prices(tmp_path, evs, [101])
+    rows = ahshared.price_rows(own, "", start=datetime.now(UTC) - timedelta(days=ahsource.WINDOW_DAYS))
+    assert {r.get("source") for r in rows} == {"auctionator", "foreverdb", "profiteer"}
+    house = ahshared.for_character(own, CHAR, rows)[1]
+    mk = ahsource.market({"items": house, "money": [{"_time": "2026-12-17T10:00:00Z", "realm": "PvE",
+                                                     "money_copper": "100000"}]},
+                         faction="Alliance", money=100000)
+    latest = mk["latest"]
+    assert (latest[101]["price_copper"], latest[101]["source"]) == (3000, "profiteer")
+    assert (latest[102]["price_copper"], latest[102]["source"]) == (1500, "foreverdb")
+    assert (latest[103]["price_copper"], latest[103]["source"]) == (700, "auctionator")
+    from wowstats import crafting
+
+    who = crafting.crafter_of({"faction": "Alliance", "professions": []}, None, mk)
+    ah = proftools._ah_state({"market": mk}, who)
+    assert ah["state"] == "priced" and ah["prices_known"] and ah["ruleset"] == "PvE"
+    # A store failure is said with its cause, not swallowed.
+    down = proftools._ah_state({"market": None, "market_error": "StoreOutOfMemory"}, who)
+    assert down["state"] == "unavailable" and down["cause"] == "StoreOutOfMemory"

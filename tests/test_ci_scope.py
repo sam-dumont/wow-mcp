@@ -206,6 +206,14 @@ def test_the_model_code_runs_the_demo_the_kit_and_the_image(path):
     assert {"demo", "compose", "image"} <= ran(run(path))
 
 
+@pytest.mark.parametrize("path", ["wowstats/ui.py", "wowstats/prebuilt.py", "wowstats/answerdeps.py",
+                                  "wowstats/upstream.py"])
+def test_what_keeps_or_drops_a_served_answer_runs_the_kit_on_a_pull_request(path):
+    """#965 moved the data mark in wowstats/ui.py and upstream.py; its pull request skipped the kit, and the
+    release's nine-model check got 500s for "chars"."""
+    assert {"compose", "image"} <= ran(run(path))
+
+
 def test_the_kits_demo_file_runs_the_image_and_the_kit_not_the_demo():
     found = run("deploy/compose/compose.demo.yaml")
     assert {"image", "compose"} <= ran(found) and not found["demo"]

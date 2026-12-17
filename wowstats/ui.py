@@ -1063,6 +1063,7 @@ class App:
         """The person's item facts and suffix tables, as data_mark says them."""
         f = self.item_facts.facts()
         facts = f"{len(f.items)}:{len(f.budget)}:{sum(int(v.get('h') or 0) for v in f.items.values())}"
+        # wago.tools' tables are no part of it: an answer made without one says so itself (upstream.note_table).
         from wowstats import itemsuffix
 
         if suffix_build := itemsuffix.mark(self.env):
@@ -2503,6 +2504,11 @@ def build_hooks(env: dict, app: App, tenancy=None):
 
 
 def main() -> int:
+    from wowstats import upstream
+
+    # wago.tools' tables are fetched beside the requests, never in one (upstream.fetch_later): here and in
+    # every process this one starts.
+    os.environ[upstream.LATER_ENV] = "1"
     env = dict(os.environ)
     try:
         workers = buildproc.workers(env)

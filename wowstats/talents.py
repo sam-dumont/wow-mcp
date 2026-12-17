@@ -535,21 +535,39 @@ class Catalog:
                             talent_hotfixes.upgrade_cache(self.data)
                 if self.data and time.time() - self.checked < DAY:
                     return
-            from wowstats.upstream import Upstream, build_of, builds_url, fetch
-            from wowstats.upstream import write_file as _write
+            if upstream.fetch_later(self, self.refresh, self.file):  # a serving process: never in a request
+                return
+            self._keep(self._download())
 
-            try:
-                build = build_of(fetch(builds_url(self.wago, self.product)))
-                if build != self.build or not self.data:
-                    self.data = self._fetch(build, fetch, Upstream)
-                    self.build = build
-            except (Upstream, ValueError, KeyError, TypeError):
-                pass  # keep what we have; try again tomorrow
-            self.checked = time.time()
-            if self.file and self.data:
-                with contextlib.suppress(OSError):
-                    _write(self.file, json.dumps({"format": FORMAT, "build": self.build, "checked": self.checked,
-                                                  "catalog": self.data}, separators=(",", ":")).encode())
+    def refresh(self) -> None:
+        """The catalog from wago.tools, then kept (fetch_later's work: the
+        downloads outside the lock, so a reader never waits on them)."""
+        got = self._download()
+        with self.lock:
+            self._keep(got)
+
+    def _download(self) -> tuple[str, dict] | None:
+        from wowstats.upstream import Upstream, build_of, builds_url, fetch
+
+        try:
+            build = build_of(fetch(builds_url(self.wago, self.product)))
+            if build == self.build and self.data:
+                return None
+            return build, self._fetch(build, fetch, Upstream)
+        except (Upstream, ValueError, KeyError, TypeError):
+            return None  # keep what we have; try again tomorrow
+
+    def _keep(self, got: tuple[str, dict] | None) -> None:
+        """Under the lock: the downloaded catalog in, and on disk."""
+        from wowstats.upstream import write_file as _write
+
+        if got is not None:
+            self.build, self.data = got
+        self.checked = time.time()
+        if self.file and self.data:
+            with contextlib.suppress(OSError):
+                _write(self.file, json.dumps({"format": FORMAT, "build": self.build, "checked": self.checked,
+                                              "catalog": self.data}, separators=(",", ":")).encode())
 
     def _fetch(self, build: str, fetch, Upstream) -> dict:  # noqa: N803 - the exception class
         from wowstats.upstream import table_url
