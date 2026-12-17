@@ -28,7 +28,11 @@ def app_on(tmp_path, monkeypatch, store=None):
     from wowstats.plan import facts
 
     monkeypatch.setattr(facts, "store_for", lambda _env, like=None: like)
-    e = {"VIEW": "full", "BIND": "127.0.0.1", "MODEL3D": "off", "ANALYSIS_STATE_DIR": str(tmp_path / "state")}
+    # No game tables from wago.tools: with them on, an answer built without them records their cache
+    # (<tmp>/wow-stats-model3d/kb-game.json.gz, shared by every test and worker) as an input, and another
+    # test writing it made a whole kept set read as changed (test_rebuilding, 17 Dec 2026).
+    e = {"VIEW": "full", "BIND": "127.0.0.1", "MODEL3D": "off", "ANALYSIS_STATE_DIR": str(tmp_path / "state"),
+         "KB_GAME_TABLES": "off"}
     store = store or CountingStore()
     return ui.App(e, store=store), store
 

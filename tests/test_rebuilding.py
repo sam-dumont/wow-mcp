@@ -18,7 +18,7 @@ import pytest
 from tests.conftest import build_whole
 from tests.test_prebuilt import CHAR, CountingStore
 from tests.test_stored_answers import app_on
-from wowstats import answerdeps, answertable, eventstore, prebuilt
+from wowstats import answertable, eventstore, prebuilt
 from wowstats.stores import SourceError
 
 # A module fixture here builds a whole set (31.5 s on CI's runner for the
@@ -32,19 +32,6 @@ pytestmark = pytest.mark.timeout(func_only=True)
 @pytest.fixture(autouse=True)
 def released(monkeypatch):
     monkeypatch.setattr(prebuilt, "released", lambda: True)
-
-
-@pytest.fixture(autouse=True)
-def own_answer_roots(monkeypatch):
-    """Each test starts with no state folder recorded as an answer's input
-    root (answerdeps.add_root: a process-wide set; every App here is made
-    inside its test and adds its own). A root an earlier test on the same
-    worker had added over the shared temp folder made the KB's game tables
-    cache (<tmp>/wow-stats-model3d/kb-game.json.gz) an input of dungeons,
-    overview and plan: another worker rewrote it and the kept set read as
-    "changed" (17 Dec 2026: three tests failing on one CI worker only)."""
-    monkeypatch.setattr(answerdeps, "ROOTS", set())
-    monkeypatch.setattr(answerdeps, "_ROOTS_T", ())
 
 
 @pytest.fixture(scope="module")
