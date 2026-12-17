@@ -327,7 +327,55 @@ def scans(own, loc: str, agg: str, ops: dict, start: datetime | None = None, end
         rows += store(loc).vl_direct(f'feed:="{FEED}" {where} {confirmed} ({house_filter(pairs)}) | '
                                      f'stats by ({", ".join(shared_by)}) {agg}', shared_by, ops, limit=limit,
                                      start=start, end=end)
-    return compact(latest_rows(rows, by) if days else merge_rows(rows, by, ops))
+    return compact(latest_rows(unmixed(rows), by) if days else merge_rows(rows, by, ops))
+
+
+# A day row's fields under either aggregate's names (PRICE_AGG's, or the
+# price tool's): low, high, listed.
+_LOW, _HIGH, _LISTED = ("lo", "price_copper"), ("hi", "price_high_copper"), ("av", "available")
+
+
+def _field(row: Mapping, names: tuple[str, str]) -> str:
+    return names[0] if names[0] in row else names[1]
+
+
+def unmixed(rows: list[dict]) -> list[dict]:
+    """Day rows with Blackwater's numbers taken out of Auctionator's faction
+    days. Auctionator keys a ruleset's prices by the player's faction ("PvE
+    Alliance"), so a scan at the neutral house lands in the faction's day
+    (shipper extract_auctionator): its high and most listed are the larger
+    of both houses. A labelled neutral scan (ForeverDB, Profiteer) of the
+    same item, ruleset and day names the values that are Blackwater's: a
+    high or a listed equal to it is unknown for the faction's house, and a
+    low equal to it leaves no low of the faction's own, so the row goes."""
+    neutral: dict[tuple, tuple[set, set]] = {}
+    for r in rows:
+        if str(r.get("faction") or "").title() == NEUTRAL and source_of(r) != "auctionator":
+            lows, listed = neutral.setdefault((r.get("ruleset"), r.get("item_key"), r.get("scan_day")), (set(), set()))
+            if (lo := _number(r.get(_field(r, _LOW)))) is not None:
+                lows.add(lo)
+            if (av := _number(r.get(_field(r, _LISTED)))) is not None:
+                listed.add(av)
+    if not neutral:
+        return rows
+    out = []
+    for r in rows:
+        seen = (neutral.get((r.get("ruleset"), r.get("item_key"), r.get("scan_day")))
+                if source_of(r) == "auctionator" and str(r.get("faction") or "").title() != NEUTRAL else None)
+        if seen is None:
+            out.append(r)
+            continue
+        lows, listed = seen
+        if _number(r.get(_field(r, _LOW))) in lows:
+            continue
+        r = dict(r)
+        hi, av = _field(r, _HIGH), _field(r, _LISTED)
+        if _number(r.get(hi)) in lows:
+            r[hi] = None
+        if _number(r.get(av)) in listed:
+            r[av] = None
+        out.append(r)
+    return out
 
 
 _FLIGHTS: dict[tuple, Future] = {}

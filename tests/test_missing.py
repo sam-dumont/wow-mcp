@@ -280,3 +280,19 @@ def test_mcp_answers_stand_when_the_store_cant_say(ctx):
     ctx.store.vl_url = "http://127.0.0.1:9"  # down: no list, the answer's own error as before
     with pytest.raises(tools.ToolError):
         tools.call(ctx, "levels", {"char": fakes.CHAR})
+
+
+def test_first_name_rows_of_an_older_shipper_are_no_character_of_their_own():
+    """A shipper up to 0.13.5 filed the combat log's rows (wow-combatlog, wow-player) under the first name
+    alone (#393). The store keeps them; the account's list read them as one more character, without a realm,
+    missing everything else. They are the one character of that first name."""
+    q = store({HERO: [*EVERYTHING, "wow-combatlog"], "Hero": ["wow-combatlog", "wow-player"],
+               "Other-Realm": ["wow-level", "wow-recorder"]},
+              {HERO: ["questie"], "Other-Realm": ["questie"]}, {"addons": ALL_ADDONS})
+    snap = missing.snapshot(q)
+    assert sorted(snap["per"]) == [HERO, "Other-Realm"]
+    assert {"wow-combatlog", "wow-player"} <= set(snap["per"][HERO])
+    assert all("Hero" not in m["chars"] for m in missing.for_account(snap)["missing"])
+    # Two characters of that first name: it can't be told, it stays apart.
+    two = missing.snapshot(store({HERO: EVERYTHING, "Hero-Other": EVERYTHING, "Hero": ["wow-combatlog"]}))
+    assert "Hero" in two["per"]
