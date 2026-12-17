@@ -105,6 +105,29 @@ def set_ready(url: str) -> bool:
     return answers_at(url, "default choices") and b"Nibbet-Gearholt" in get(url + "/api/chars")
 
 
+def _slow_wago() -> str:
+    import threading as _t
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            if "/api/builds/" in self.path:
+                body = b'{"version": "1.60.1.71427"}'
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            time.sleep(900)
+
+    srv = type("S", (ThreadingHTTPServer,), {"daemon_threads": True})(("127.0.0.1", 0), H)
+    _t.Thread(target=srv.serve_forever, daemon=True).start()
+    return f"http://127.0.0.1:{srv.server_address[1]}"
+
+
 @pytest.fixture(scope="module")
 def base(tmp_path_factory):
     """The ui in its own process, as the kit runs it: the suite turns the
@@ -112,11 +135,12 @@ def base(tmp_path_factory):
     doesn't."""
     home = tmp_path_factory.mktemp("local-demo")
     store = D.VL([])
+    wago = _slow_wago()  # TEMP: wago.tools answering its builds, never its tables
     port = free_port()
     url = f"http://127.0.0.1:{port}"
     env = {**os.environ, "VIEW": "full", "AUTH": "open", "BIND": "127.0.0.1", "PORT": str(port),
            "VL_URL": store.url, "INGEST_PASSWORD": PASSWORD, "MODEL3D": "on", "WOW_ITEMS": "on",
-           "HOME": str(home), "ANALYSIS_STATE_DIR": str(home / "analysis"), "MCP_STATE_DIR": ""}
+           "HOME": str(home), "MODEL3D_WAGO_URL": wago, "ANALYSIS_STATE_DIR": str(home / "analysis"), "MCP_STATE_DIR": ""}
     log = (home / "ui.log").open("wb")
     proc = subprocess.Popen([sys.executable, "-m", "wowstats", "ui"], env=env, stdout=log, stderr=subprocess.STDOUT)
     end = time.monotonic() + SETUP_LIMIT
