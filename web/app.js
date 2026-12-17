@@ -1180,20 +1180,24 @@ function renderGear(d) {
 }
 
 // A two-hander takes the off hand too: the slot shows it greyed, as the
-// game's character pane does, never "Empty" (the item's card says
-// "Two-Hand"; the sheet itself has no inventory type).
+// game's character pane does, never "Empty". The answer says so
+// (two_hand, from the server's item tables: wowstats/views.py
+// mark_two_hander); the item's card ("Two-Hand") stays the fallback for
+// a main hand those tables don't have.
 function twoHanded(box, main, off) {
-  if (!main || off || !window.wowCard) return;
+  if (!main || off) return;
   const doll = box.querySelector('.doll');
-  window.wowCard(main.item_id).then((c) => {
+  const draw = () => {
     if (!doll.isConnected) return;
     const li = doll.querySelector('.weapons .slot[data-slot="17"]');
-    if (!c || c.s !== 'Two-Hand' || !li || !li.classList.contains('empty')) return;
+    if (!li || !li.classList.contains('empty')) return;
     const q = main.quality !== null && main.quality !== undefined ? Math.max(0, Math.min(5, main.quality)) : null;
     li.replaceWith(h('li', { class: 'slot twohand' + (q !== null ? ` q${q}` : ''), 'data-slot': 17 },
       window.wowItem({ ...main, enchant: null, enchant_id: 0 },
         { size: 'large', glyph: glyph(SLOT_GLYPH[17]), cls: 'slotitm', sub: 'Off hand, held by the two-hander' })));
-  });
+  };
+  if (main.two_hand) { draw(); return; }
+  if (window.wowCard) window.wowCard(main.item_id).then((c) => { if (c && c.s === 'Two-Hand') draw(); });
 }
 
 // The public view's doll badges: the character answer carries each worn

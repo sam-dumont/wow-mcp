@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from wowstats import views
@@ -313,3 +315,23 @@ def test_the_planners_rested_estimate_only_fills_an_unread_header():
     assert views.with_rested_estimate({"rested_state": "unread"}, est)["rested_estimate_xp"] == 4200
     assert "rested_estimate_xp" not in views.with_rested_estimate({"rested_state": "read", "rested_xp": 10}, est)
     assert "rested_estimate_xp" not in views.with_rested_estimate({"rested_state": "unread"}, {})
+
+
+def test_a_two_hander_holds_the_off_hand_without_the_item_catalog():
+    """The demo's staff (Hardened Root Staff, 1317) in the main hand and no
+    off hand: the answer says the main hand is a two-hander, from the
+    server's own item tables, so the page draws the off hand as held by it.
+    The page used to ask the item's tooltip card, and a card the catalog
+    didn't have yet (its tables still downloading on a fresh server) left
+    an "Empty" off hand under the staff (release run of 17 Dec 2026)."""
+    from wowstats import redact
+
+    def sheet(main: int) -> dict:
+        items = [{"slot": 16, "slot_name": "Main hand", "item_id": main, "name": "x", "quality": 2}]
+        return {"_time": "2026-12-17T12:00:00Z", "items": json.dumps(items), "professions": "[]"}
+
+    staff = views.build_gear(sheet(1317))["items"][0]
+    assert staff["two_hand"] is True
+    assert redact.shape(staff, redact.ITEM)["two_hand"] is True  # the public page gets it too
+    scepter = views.build_gear(sheet(2816))["items"][0]  # a main-hand one-hander: the off hand is free
+    assert "two_hand" not in scepter
