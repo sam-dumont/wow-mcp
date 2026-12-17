@@ -67,7 +67,7 @@ class Items:
                     return
             from wowstats import upstream
 
-            if upstream.fetch_later(self, self.refresh):  # a serving process: never in a request
+            if upstream.fetch_later(self, self.refresh, self.file):  # a serving process: never in a request
                 return
             self._keep(self._download())
 

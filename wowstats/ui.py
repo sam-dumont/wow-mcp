@@ -1063,15 +1063,8 @@ class App:
         """The person's item facts and suffix tables, as data_mark says them."""
         f = self.item_facts.facts()
         facts = f"{len(f.items)}:{len(f.budget)}:{sum(int(v.get('h') or 0) for v in f.items.values())}"
-        from wowstats import itemcard, items, itemsuffix, talents, upstream
-        from wowstats.analysis import kb
-
-        # wago.tools' tables on disk, where they come beside the requests (upstream.fetch_later): an answer
-        # made before one came is made again. Elsewhere the caller fetched them before answering.
-        if os.environ.get(upstream.LATER_ENV) == "1":
-            catalogs = (items.shared(), itemcard.shared(), talents.shared())
-            facts += ":tables-" + upstream.tables_mark([*(getattr(c, "file", None) for c in catalogs),
-                                                        kb.game_cache(self.env)])
+        # wago.tools' tables are no part of it: an answer made without one says so itself (upstream.note_table).
+        from wowstats import itemsuffix
 
         if suffix_build := itemsuffix.mark(self.env):
             facts += f":suffixes-{suffix_build}"

@@ -125,7 +125,7 @@ class GameTables:
         cached = self._cached()  # a whole file or none (write_file): no lock to read it
         if cached and time.time() - cached["checked"] < DAY:
             return cached["docs"], cached["build"]
-        if upstream.fetch_later(self, self.refresh):
+        if upstream.fetch_later(self, self.refresh, self.cache / GAME_FILE if self.cache else None):
             return (cached["docs"], cached["build"]) if cached else ([], None)
         with self.lock:
             return self._fetched(cached)
@@ -1110,6 +1110,8 @@ def shared(env: dict | None = None) -> KB:
         if k is None or late or time.time() - _SHARED.get("at", 0) > DAY:
             k = build(env)
             _SHARED.update(kb=k, at=time.time(), late=late)
+        if k.meta.get("game_build") is None:
+            upstream.note_table(game)  # an answer read without the game tables: again once they are in
         return k
 
 

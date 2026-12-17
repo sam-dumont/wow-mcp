@@ -85,8 +85,8 @@ def test_a_spent_budget_names_the_host_and_stops():
 def test_a_serving_process_never_waits_for_wago_in_a_request(tmp_path, monkeypatch):
     """17 Dec 2026: the local demo's page stayed busy past 6 minutes, an answer waiting on wago.tools' tables
     (120 to 180 s a table). In `ui` and the processes it starts (LATER_ENV) a reader answers at once with what
-    it has, the tables come in their own thread, and the data mark moves when they are on disk."""
-    from wowstats import itemcard, items, talents
+    it has, the tables come in their own thread, and the answer made without one names its file as an input."""
+    from wowstats import answerdeps, itemcard, items, talents
     from wowstats.analysis import kb
 
     gate = threading.Event()
@@ -109,13 +109,16 @@ def test_a_serving_process_never_waits_for_wago_in_a_request(tmp_path, monkeypat
         done = threading.Event()
         threading.Thread(target=lambda r=read: (r(), done.set()), daemon=True).start()
         assert done.wait(2), "a reader waited for wago.tools"
-    assert upstream.tables_mark([names.file]) == "0"
+    with answerdeps.capturing() as read:
+        names.get(19019)  # on its way: answered without it
+    token = "file:" + str(names.file)
+    assert read[token] == "-"
     gate.set()
     for _ in range(200):
         if names.file.is_file():
             break
         threading.Event().wait(0.05)
-    assert upstream.tables_mark([names.file]) == "1"
+    assert answerdeps.current(token) != read[token]  # that answer is made again
     assert names.get(19019) == ("Thunderfury", 5)
 
 
