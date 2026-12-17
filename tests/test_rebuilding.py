@@ -360,7 +360,12 @@ def test_health_says_when_the_page_s_set_is_ready(tmp_path, monkeypatch, built):
     slow first answer."""
     app, store = built(tmp_path, monkeypatch)
     app.prebuilt.watched = True
-    assert prebuilt.health([app])["answers"] == "ready"
+    pb = app.prebuilt
+    # Not ready names why: a failed answer, a build due, or the input that moved.
+    assert prebuilt.health([app])["answers"] == "ready", {
+        "failed": pb.failed, "partial": pb.partial is not None, "dirty": pb.dirty, "replacing": pb.replacing,
+        "stale": pb._stale(pb.stamp, None, pb.stamp_now()),
+        "moved": {k: pb._moved(d, {}) for k, d in pb.deps.items() if pb._moved(d, {})}}
     upload(store)
     assert prebuilt.health([app])["answers"] == "building"
     assert app.prebuilt.check() == "new data"
