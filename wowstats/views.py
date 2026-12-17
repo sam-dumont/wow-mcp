@@ -2191,6 +2191,7 @@ def build_gear(row: dict) -> dict | None:
     for i in items:
         i["enchant"] = itemcard.shared().enchant(i["enchant_id"]) if i.get("enchant_id") else None
     fill_item_levels(items)
+    mark_two_hander(items)
     # The rank, and the cap DataStore_Crafts read in game (`cap`, `cap_at`);
     # preserve an older shipper's dated cap for reconciliation in profcaps.
     profs = [{**clean(p, ("skill_id", "rank"), ("name",)),
@@ -2239,6 +2240,18 @@ def fill_item_levels(items: list[dict]) -> None:
                 i["req_level"] = info.get("req") or None
 
 
+def mark_two_hander(items: list[dict]) -> None:
+    """`two_hand` on a main hand that is a two-hander (inventory type 17 in
+    the server's own item tables): the page draws the off hand as held by it,
+    as the game's character pane does. The page used to ask the item's
+    tooltip card for it, and a card the catalog didn't have yet (its tables
+    still downloading) left an "Empty" off hand under a staff."""
+    ref = gearmod.reference()
+    for i in items:
+        if i.get("slot") == 16 and i.get("item_id") and (ref.item(int(i["item_id"])) or {}).get("inv") == 17:
+            i["two_hand"] = True
+
+
 def average_item_level(items: list[dict]) -> float | None:
     """The sheet's item level: the mean of the worn items' levels, shirt and
     tabard left out, from the items the page shows (never a figure sent
@@ -2278,6 +2291,7 @@ def with_battlenet_items(gear: dict | None, worn: dict, exporter_on: bool) -> di
     gear = gear or {"at": None, "items": [], "item_level": None, "professions": [], "wanted": [], "spec": None,
                     "class": None, "race": None, "faction": None}
     if items:
+        mark_two_hander(items)
         return {**gear, "items": items, "item_level": average_item_level(items), "items_from": "battle.net",
                 "items_note": "Gear from Battle.net, read every 2 hours. Altoholic shows it right away: turn it "
                               "on in AddOns, log in, then /reload."}

@@ -45,7 +45,7 @@ from wowstats.gear import BADGE
 SCALAR = (str, int, float, bool, type(None))
 
 ITEM = {k: None for k in ("slot", "slot_name", "item_id", "name", "quality", "item_level", "req_level", "enchant_id",
-                          "enchant")}
+                          "enchant", "two_hand")}
 # An item's tooltip (wowstats.itemcard): game data only, the same for every
 # player. A bundle holds the cards of the items its own answers name.
 CARD = {**{k: None for k in ("id", "n", "q", "i", "b", "u", "s", "t", "ar", "sp", "dps", "rl", "il", "set", "de")},
