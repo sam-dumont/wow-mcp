@@ -1067,8 +1067,9 @@ class App:
         from wowstats.analysis import kb
 
         # wago.tools' tables on disk: an answer made before one came (upstream.fetch_later) is made again.
-        facts += ":tables-" + upstream.tables_mark((items.shared().file, itemcard.shared().file,
-                                                     talents.shared().file, kb.game_cache(self.env)))
+        catalogs = (items.shared(), itemcard.shared(), talents.shared())
+        facts += ":tables-" + upstream.tables_mark([*(getattr(c, "file", None) for c in catalogs),
+                                                    kb.game_cache(self.env)])
 
         if suffix_build := itemsuffix.mark(self.env):
             facts += f":suffixes-{suffix_build}"
