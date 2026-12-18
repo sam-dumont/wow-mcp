@@ -311,15 +311,12 @@ def scans(own, loc: str, agg: str, ops: dict, start: datetime | None = None, end
     `days=False`: one row per item and house, every scan day in one (an
     index of what the house sells, a fraction of the day rows)."""
     end = end or datetime.now(UTC)
-    keys = ("item_key", "scan_day", "realm", "faction") if days else ("item_key", "realm", "faction")
+    keys = DAY_BY if days else ("item_key", "realm", "faction")
     by = BY if days else tuple(k for k in BY if k != "scan_day")
-    # A day's rows by source (latest_rows picks one), each with its latest
-    # scan's own row (last_scan_agg); the index (days=False) needs no source.
-    src = ("house_from",) if days else ()
     last, outs = last_scan_agg(agg) if days else ("", ())
     ops = {**ops, LAST: LAST_OP} if days else ops
-    rows = own.vl_direct(f'{own.stream} feed:="{FEED}" {where} | stats by ({", ".join(keys + src)}) {agg}{last}',
-                         keys + src, ops, limit=limit, start=start, end=end)
+    rows = own.vl_direct(f'{own.stream} feed:="{FEED}" {where} | {day_stats(agg) if days else stats(keys, agg)}',
+                         keys, ops, limit=limit, start=start, end=end)
     for r in rows:
         r["ruleset"] = ahsource.ruleset_key(r.pop("realm", None))
     pairs = homes(own) if loc else set()
@@ -332,6 +329,21 @@ def scans(own, loc: str, agg: str, ops: dict, start: datetime | None = None, end
     if not days:
         return compact(merge_rows(rows, by, ops))
     return compact(latest_rows(unmixed(at_last_scan(rows, outs)), by))
+
+
+# A day's rows of the person's own scans by source (latest_rows picks one),
+# each with its latest scan's own row (last_scan_agg).
+DAY_BY = ("item_key", "scan_day", "realm", "faction", "house_from")
+
+
+def stats(by: tuple, agg: str) -> str:
+    return f'stats by ({", ".join(by)}) {agg}'
+
+
+def day_stats(agg: str) -> str:
+    """The stats pipe of scans()' day read of the person's own scans (a
+    test's fake store keys on it)."""
+    return stats(DAY_BY, agg + last_scan_agg(agg)[0])
 
 
 # A source with a scan time (Profiteer's `scan_at`, one event per item and

@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from tests.mcp import fakes
-from wowstats import ahsource
+from wowstats import ahshared, ahsource
 from wowstats.gear import advice as gearadvice
 from wowstats.gear import refdata as gearrefdata
 from wowstats.gear import sources as gearsources
@@ -220,7 +220,7 @@ def test_without_a_market_the_answer_is_as_before(ref):
 
 def test_mcp_gear_carries_the_auction_house():
     # The store answers with the addon's field name (realm); the read calls it the ruleset.
-    logs = [("stats by (item_key, scan_day, realm, faction, house_from, scan_at) min(price_copper) as lo",
+    logs = [(ahshared.day_stats(ahshared.PRICE_AGG),
              [as_stored(r) for r in (*scans((0, 60)), price(SPELLBINDER_VEST, 0, 3100),
                                      price(CRYSTALLINE_CUFFS, 3, 50))]),
             *fakes.LOGS]
