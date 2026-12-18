@@ -13,8 +13,9 @@ from __future__ import annotations
 
 import wowstats.mcp.common as C
 import wowstats.mcp.reads as R
-from wowstats import forever, state
+from wowstats import favor, forever, questrep, state
 from wowstats import questplaces as QP
+from wowstats.mcp.store import SourceError, parse_t
 
 MAX = 20
 
@@ -23,8 +24,10 @@ NOTE = ("Coordinates are the zone map's x, y in percent (the game's map, /way in
         "guides send the player to. An item objective lists its top sources with the drop chance in percent.")
 
 
-REP_NOTE = ("may_need_rep: the giver belongs to that reputation, so the game may hide the quest until the "
+REP_NOTE = ("may_need_rep: the giver belongs to that reputation (forever-db), or the Recorder saw the quest or "
+            "its giver's hand-ins pay it (`source`: observed in game), so the game may hide the quest until the "
             "standing is high enough (a hint: no source we have holds the requirement, and the ranking ignores it). "
+            "`observed`: the Recorder saw another reputation than forever-db's; both are said. "
             "Left out once the character is Friendly or better there.")
 FRIENDLY = state.STANDINGS["friendly"]
 
@@ -38,17 +41,59 @@ def _standings(ctx: C.Ctx, char: str) -> dict[str, str] | None:
     return {str(s.get("faction") or "").lower(): s.get("standing") for s in got} if got else None
 
 
-def _rep_hint(fid: int, standings: dict[str, str] | None) -> dict | None:
-    """The `may_need_rep` of a giver's faction, None once the character is Friendly or better there."""
-    name = (forever.faction(fid) or {}).get("name") or f"faction {fid}"
+def _name(fid: int) -> str:
+    return (forever.faction(fid) or {}).get("name") or f"faction {fid}"
+
+
+def _rep_hint(fid: int, standings: dict[str, str] | None, why: str | None = None) -> dict | None:
+    """The `may_need_rep` of a faction, None once the character is Friendly or better there."""
+    name = _name(fid)
     if standings is None:
         now = "unknown: no reputation read for the character"
     else:
         now = standings.get(name.lower()) or "not met yet"
         if state.STANDINGS.get(str(now).lower(), 0) >= FRIENDLY:
             return None
-    return {"faction": name, "why": f"giver belongs to {name}; the requirement itself isn't in any source we have",
-            "standing_now": now}
+    return {"faction": name, "why": (why or f"giver belongs to {name}")
+            + "; the requirement itself isn't in any source we have", "standing_now": now}
+
+
+def _observed(ctx: C.Ctx) -> dict:
+    """wowstats.questrep's links over every character of the store, worked out once per upload."""
+    def read() -> dict:
+        try:
+            rows = ctx.store.logs(questrep.QUERY)
+        except SourceError:
+            return {"quest": {}, "npc": {}}
+        return questrep.links(rows, QP.rep_factions(), favor.writ_quest_ids(),
+                              lambda r: parse_t(r.get("_time")).timestamp() if r.get("_time") else None)
+    return R._cached(ctx, (*R._store_key(ctx), "questrep"), read, ttl=6 * 3600)
+
+
+def _seen(q: int, quest: dict, obs: dict) -> tuple[int, str] | None:
+    """(faction, why) the Recorder saw: the quest's own hand-ins first, else its giver's."""
+    if (got := obs["quest"].get(q)):
+        f, n = got
+        return f, f"observed in game: {n} hand-ins of this quest paid {_name(f)}"
+    for npc in QP.giver_npcs(quest):
+        if (got := obs["npc"].get(npc)):
+            f, n = got
+            return f, f"observed in game: {n} hand-ins to this giver paid {_name(f)}"
+    return None
+
+
+def _rep_row(q: int, quest: dict, obs: dict, standings: dict[str, str] | None) -> dict | None:
+    """forever-db's giver faction first, the observed one second; both when they differ."""
+    mined, seen = QP.giver_faction(quest), _seen(q, quest, obs)
+    hint = _rep_hint(mined, standings) if mined else None
+    if seen is None or seen[0] == mined:
+        return hint
+    other = _rep_hint(seen[0], standings, seen[1])
+    if other is not None:
+        other["source"] = "observed in game"
+    if hint is None or other is None:
+        return hint or other
+    return {**hint, "observed": other}
 
 
 def _char_inputs(ctx: C.Ctx, args: dict) -> dict:
@@ -147,14 +192,15 @@ def t_quests(ctx: C.Ctx, args: dict) -> dict:
             if missing and not r["done"] and i not in log:
                 r["requires_not_done"] = {"quest_ids": missing}
         rows.append(r)
-    reps = {i: f for i in page if (f := QP.giver_faction(quests[str(i)]))}
-    if reps:
+    obs = _observed(ctx) if page else {"quest": {}, "npc": {}}
+    if any(QP.giver_faction(quests[str(i)]) or _seen(i, quests[str(i)], obs) for i in page):
         standings = _standings(ctx, (inp.get("who") or {}).get("char") or R.resolve_char(ctx, args)) \
             if inp is not None else None
         for i, r in zip(page, rows, strict=True):
-            if i in reps and (hint := _rep_hint(reps[i], standings)):
+            if hint := _rep_row(i, quests[str(i)], obs, standings):
                 if inp is None:
                     hint.pop("standing_now")
+                    (hint.get("observed") or {}).pop("standing_now", None)
                 r["may_need_rep"] = hint
     who = {"char": (inp.get("who") or {}).get("char") or R.resolve_char(ctx, args)} if inp is not None else {}
     out: dict = {**who, **C.page_info(offset, len(rows), len(ids)), "quests": rows}
@@ -178,7 +224,8 @@ QUEST_TOOLS: tuple[C.Tool, ...] = (
            "Where a quest is picked up, handed in and done, with map coordinates: giver and turn-in (npc, object or "
            "item), each objective's target with its spawn points or an item's top drop sources and chance, level, "
            "min level, side, XP and the prerequisite quests, and `may_need_rep` when the giver belongs to a "
-           "reputation the character isn't Friendly with (a hint: no source holds the requirement). Search by "
+           "reputation the character isn't Friendly with, or the Recorder saw the quest pay one (a hint: no source "
+           "holds the requirement). Search by "
            "`quest` (name part or id), `zone` or `zones` "
            "(several in one call, zone by zone), `near` "
            "(nearest to the character's last position, in yards: what it can take now, or the work of a quest in "

@@ -30,6 +30,9 @@ Sources, every one already bundled for something else:
   Skyborne cities, Kirin Tor). NPCs forever-db gives no faction_template
   (most of Forever's new ones) get none.
 
+- `rep_factions`: every faction that rule keeps, the filter of the
+  reputation the Recorder saw a hand-in pay (wowstats.questrep).
+
 Names, levels, zones and prerequisites stay in data/forever-reference.json
 (wowstats.forever): this file only adds the places.
 
@@ -125,16 +128,22 @@ def _in(at: dict | None, ui_names: dict[str, str], zone: str | None) -> bool:
 FRIENDLY = 3000  # Faction.ReputationBase points at the start of Friendly
 
 
-def giver_factions(npcs: dict, givers: set[int], templates: list[dict], factions: list[dict]) -> dict[str, int]:
-    """{giver npc: faction} for the givers of an independent reputation no
-    race starts at Friendly or better in (the module's `rep`)."""
+def independent(factions: list[dict]) -> list[int]:
+    """The independent reputations no race starts at Friendly or better in
+    (the module's `rep_factions`, the rule of its `rep`)."""
     def home(r: dict) -> bool:
         return any(int(r.get(f"ReputationBase_{k}") or 0) >= FRIENDLY
                    and (int(r.get(f"ReputationRaceMasks{k}_0") or 0) or int(r.get(f"ReputationRaceMasks{k}_1") or 0))
                    for k in range(4))
-    kept = {int(r["ID"]) for r in factions
-            if int(r.get("ReputationIndex") or -1) >= 0 and int(r.get("ParentFactionID") or 0) == 0
-            and (r.get("Description_lang") or "").strip() and not home(r)}
+    return sorted(int(r["ID"]) for r in factions
+                  if int(r.get("ReputationIndex") or -1) >= 0 and int(r.get("ParentFactionID") or 0) == 0
+                  and (r.get("Description_lang") or "").strip() and not home(r))
+
+
+def giver_factions(npcs: dict, givers: set[int], templates: list[dict], factions: list[dict]) -> dict[str, int]:
+    """{giver npc: faction} for the givers of an independent reputation no
+    race starts at Friendly or better in (the module's `rep`)."""
+    kept = set(independent(factions))
     of = {int(r["ID"]): int(r.get("Faction") or 0) for r in templates}
     return {str(n): f for n in sorted(givers)
             if (t := (npcs.get(n) or {}).get("faction_template")) is not None and (f := of.get(t)) in kept}
@@ -216,7 +225,8 @@ def build(db: Path, route: dict, ref: dict, templates: list[dict], factions: lis
                  "item, count, [[source kind, id, drop chance %, place]]]). A place is {p: [[uiMap, x, y]], n: "
                  "spawns, via: guide when Polestar's guides put it there} or {instance: Map id}, null when nothing "
                  "places it. frames: uiMap -> [Map id, left, right, top, bottom] in world yards. rep: giver npc -> the "
-                 "reputation faction it belongs to (an independent one no race starts Friendly in).",
+                 "reputation faction it belongs to (an independent one no race starts Friendly in). rep_factions: "
+                 "every such faction (the observed reputations' filter, wowstats.questrep).",
         "source": {"forever_db": {k: idx.get(k) for k in ("version", "clientBuild", "producerCommit")},
                    "licence": "GPL-3.0, with CC BY 4.0 and MIT parts (THIRD_PARTY.md, forever-db's notice)",
                    "givers": "data/route-reference.json places (Polestar's guides) first, else forever-db spawns",
@@ -226,6 +236,7 @@ def build(db: Path, route: dict, ref: dict, templates: list[dict], factions: lis
         "quests": quests,
         "rep": giver_factions(npcs, {c[1] for q in quests.values() for c in q["g"] if c[0] == "n"},
                               templates, factions),
+        "rep_factions": independent(factions),
     }
 
 

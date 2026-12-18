@@ -158,3 +158,29 @@ def test_city_and_unplaced_givers_carry_no_hint():
     assert "Timbermaw Hold" in names and "Cenarion Circle" in names
     assert not names & {"Stormwind", "Orgrimmar", "Darkspear Trolls", "Booty Bay", "Windshapers", "Stormpike Guard"}
     assert not {"256626", "256627", "256629", "256650"} & set(rep)
+
+
+DEAL_DREAD = 93826  # Elder Mistpaw's (256627), a Barkskin Burrow quest forever-db gives no giver faction for
+
+
+def test_an_observed_reputation_fills_the_gap_and_says_so(ctx, monkeypatch):
+    monkeypatch.setattr(questtools, "_observed", lambda ctx: {"quest": {DEAL_DREAD: [2747, 3]}, "npc": {}})
+    (row,) = tools.call(ctx, "quests", {"quest": str(DEAL_DREAD)})["quests"]
+    assert row["may_need_rep"] == {
+        "faction": "Barkskin Burrow", "source": "observed in game",
+        "why": "observed in game: 3 hand-ins of this quest paid Barkskin Burrow; the requirement itself isn't in "
+               "any source we have"}
+    monkeypatch.setattr(questtools, "_observed", lambda ctx: {"quest": {}, "npc": {256627: [2747, 2]}})
+    (row,) = tools.call(ctx, "quests", {"quest": str(DEAL_DREAD)})["quests"]
+    assert row["may_need_rep"]["why"].startswith("observed in game: 2 hand-ins to this giver paid Barkskin Burrow")
+
+
+def test_forever_db_comes_first_and_a_different_observation_is_said_beside_it(ctx, monkeypatch):
+    monkeypatch.setattr(questtools, "_observed", lambda ctx: {"quest": {ROOT_OF_ALL_EVIL: [2765, 2]}, "npc": {}})
+    (row,) = tools.call(ctx, "quests", {"quest": str(ROOT_OF_ALL_EVIL)})["quests"]
+    hint = row["may_need_rep"]
+    assert hint["faction"] == "Timbermaw Hold" and "source" not in hint
+    assert hint["observed"]["faction"] == "Guardians of Hyjal" and hint["observed"]["source"] == "observed in game"
+    monkeypatch.setattr(questtools, "_observed", lambda ctx: {"quest": {ROOT_OF_ALL_EVIL: [576, 2]}, "npc": {}})
+    (row,) = tools.call(ctx, "quests", {"quest": str(ROOT_OF_ALL_EVIL)})["quests"]
+    assert "observed" not in row["may_need_rep"]  # the same faction: forever-db's alone
