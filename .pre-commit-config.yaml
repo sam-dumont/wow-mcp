@@ -21,6 +21,12 @@ repos:
         language: system
         files: ^(tools/fixtures/|wowstats/|tests/data/|tests/analysis/)
         pass_filenames: false
+      - id: shipper-bundle
+        name: shipper/wow_stats.py is the build of shipper/parts/
+        entry: uv run --frozen python tools/shipper_bundle.py --check
+        language: system
+        files: ^(shipper/parts/|shipper/wow_stats\.py$|tools/shipper_bundle\.py$)
+        pass_filenames: false
       - id: actionlint
         name: actionlint
         entry: actionlint

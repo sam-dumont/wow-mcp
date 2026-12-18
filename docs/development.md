@@ -56,6 +56,11 @@ Every event read and write goes through `wowstats/eventstore.py` (VictoriaLogs o
 | `render` | draws the paperdoll and each past level's picture |
 | MCP endpoint | the tools in `wowstats/mcp/`; full view only |
 
+The shipper is written as modules in `shipper/parts/` and shipped as one file, `shipper/wow_stats.py`, built
+from them by `tools/shipper_bundle.py`: installed shippers update themselves by fetching that one file, and
+the installers carry it. Edit the parts, then run `uv run python tools/shipper_bundle.py`; a stale build fails
+`tests/test_shipper_bundle.py`. The tests load the built file.
+
 The public view copies only allow-listed fields (`wowstats/redact.py`), has no full-only routes and no MCP.
 Every number goes through the [semantic layer](reference/semantic-layer.md).
 

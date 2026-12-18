@@ -194,6 +194,7 @@ ignore = ["SIM108", "B023"]
 [tool.ruff.lint.per-file-ignores]
 # The shipper is a script with long data lines; tests hold fixtures.
 "shipper/wow_stats.py" = ["E501", "E731", "SIM105", "SIM115"]
+"shipper/parts/*" = ["E501", "E731", "SIM105", "SIM115"]
 "tests/*" = ["E501"]
 
 [tool.pytest.ini_options]
