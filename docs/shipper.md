@@ -2,7 +2,7 @@
 
 **For:** hosts and anyone debugging the shipper.
 
-`shipper/wow_stats.py` runs on the PC you play on: one file, Python 3.11+ standard library, run by `uv run --script` or `python3`. Install steps: [Getting started](players/getting-started.md). Event format: [the contract](contract.md).
+`shipper/wow_stats.py` runs on the PC you play on: one file, Python 3.11+ standard library, run by `uv run --script` or `python3` (built from the modules in `shipper/parts/`: [Development](development.md#architecture)). Install steps: [Getting started](players/getting-started.md). Event format: [the contract](contract.md).
 
 ## When it runs
 

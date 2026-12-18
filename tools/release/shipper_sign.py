@@ -148,12 +148,17 @@ def keygen(out: Path) -> str:
 
 
 def pin(pub: str, root: Path = ROOT) -> None:
-    p = root / "shipper" / "wow_stats.py"
-    src = p.read_text(encoding="utf-8")
-    new, n = KEY_LINE.subn(f'UPDATE_KEY = "{pub}"', src, count=1)
-    if n != 1:
-        raise Refused("shipper/wow_stats.py has no UPDATE_KEY line")
-    p.write_text(new, encoding="utf-8")
+    """The key's line in the part that holds it and in the file built from
+    it (tools/shipper_bundle.py): both, so the build stays the same."""
+    for rel in ("shipper/parts/update.py", "shipper/wow_stats.py"):
+        p = root / rel
+        if not p.is_file() and rel != "shipper/wow_stats.py":
+            continue  # a tree from before the parts
+        src = p.read_text(encoding="utf-8")
+        new, n = KEY_LINE.subn(f'UPDATE_KEY = "{pub}"', src, count=1)
+        if n != 1:
+            raise Refused(f"{rel} has no UPDATE_KEY line")
+        p.write_text(new, encoding="utf-8")
 
 
 def sign(key: Path, do_pin: bool = False, root: Path = ROOT) -> dict:

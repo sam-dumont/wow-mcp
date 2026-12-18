@@ -211,10 +211,12 @@ def plan(root: Path, channel: str, bump: str, kb_note: str = "") -> Plan:
 
 # Every file that carries the version, with the line that holds it.
 # tests/test_shipper_update.py keeps pyproject, the package and the shipper
-# equal; uv.lock holds the project's own entry in PEP 440 form.
+# equal; uv.lock holds the project's own entry in PEP 440 form. The shipper's
+# line is in its part and in the file built from it (tools/shipper_bundle.py).
 TARGETS = (
     ("pyproject.toml", r'^(version = ")[^"]+(")', str),
     ("wowstats/__init__.py", r'^(__version__ = ")[^"]+(")', str),
+    ("shipper/parts/common.py", r'^(VERSION = ")[^"]+(")', str),
     ("shipper/wow_stats.py", r'^(VERSION = ")[^"]+(")', str),
     ("uv.lock", r'(\[\[package\]\]\nname = "wow-stats"\nversion = ")[^"]+(")', Version.pep440),
     (".github/ISSUE_TEMPLATE/bug.yml", r'^(\s*placeholder: "wow-stats )[^"]+(")', str),

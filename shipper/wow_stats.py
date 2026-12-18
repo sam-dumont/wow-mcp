@@ -196,6 +196,12 @@ def configure() -> None:
 DRY = False  # --dry-run: the log goes to stderr only
 
 
+def set_dry(on: bool) -> None:
+    """main(): --dry-run and the read-only modes."""
+    global DRY
+    DRY = on
+
+
 def log(*parts: object) -> None:
     line = " ".join([datetime.now().strftime("%Y-%m-%d %H:%M:%S"), *map(str, parts)])
     if sys.stderr is not None and (DRY or sys.stderr.isatty()):
@@ -271,6 +277,34 @@ def append_durable(path: Path, data: bytes, gz: bool = False) -> None:
         flush_fd(fh.fileno())
     if new:
         fsync_dir(path.parent)
+
+
+# ---------------------------------------------------------------------------
+# Extract: one WTF tree (the live folder, or a kept version rebuilt)
+# ---------------------------------------------------------------------------
+
+def accounts(wtf: Path) -> list[Path]:
+    base = wtf / "Account"
+    return sorted(p for p in base.iterdir() if p.is_dir() and p.name != "SavedVariables") if base.is_dir() else []
+
+
+def char_sv_dirs(acct: Path) -> list[Path]:
+    return sorted(p for p in acct.glob("*/*/SavedVariables") if p.is_dir())
+
+
+ARCHIVE_ERROR = ""  # why this run kept no version, when it should have (main)
+
+
+def set_archive_error(why: str) -> None:
+    global ARCHIVE_ERROR
+    ARCHIVE_ERROR = why
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect would carry the upload password elsewhere: refused."""
+
+    def redirect_request(self, *a, **k):
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -463,6 +497,13 @@ def read_sv_versions(path: Path, raw: bool = False) -> list[dict]:
         if d is not None:
             out.append(d)
     return out
+
+
+def _lua_list(v) -> list:
+    """A Lua array as read_sv keeps it ({1: ..., 2: ...}), in order."""
+    if not isinstance(v, dict):
+        return []
+    return [v[k] for k in sorted(k for k in v if isinstance(k, int))]
 
 
 # ---------------------------------------------------------------------------
@@ -745,6 +786,19 @@ class Out:
         if self.fh is not None:
             self.fh.close()
             self.tmp.unlink(missing_ok=True)
+PLAYER_KEYS = frozenset({"player", "context", "zone", "level", "class", "race", "dungeon", "role", "source",
+                         "guildmate"})
+
+
+class Held(Out):
+    """Events kept in memory, as Out would write them."""
+
+    def __init__(self):
+        super().__init__(dry=True)
+        self.events: list[dict] = []
+
+    def emit(self, ev: dict) -> None:
+        self.events.append({k: v for k, v in ev.items() if v is not None and v != ""})
 
 
 # ---------------------------------------------------------------------------
@@ -1039,32 +1093,182 @@ def sessions_of(chunks: dict) -> list[dict]:
 NPC_NAMED = {"death", "unit", "kill", "rare", "loot"}
 
 
-def extract_recorder(sessions: list[dict], map_types: dict, char_ids: dict, state: dict, out: Out) -> None:
-    done = state.setdefault("rec", {})
-    map_names = state.setdefault("map_names", {})
-    last_xp = state.setdefault("last_xp", {})
-    for s in sessions:  # map names first: a zone record names the map it was written on,
-        for _, r in s["recs"]:  # but at login that can still be the continent's (type 2)
+class _Cursor:
+    """What a session carries from one record to the next: the zone in
+    effect and the time of the last guide step."""
+
+    def __init__(self, zone: str | None, step_t: float):
+        self.zone, self.step_t = zone, step_t
+
+
+def _learn_map_names(sessions: list[dict], map_types: dict, map_names: dict) -> None:
+    """Map names first: a zone record names the map it was written on, but
+    at login that can still be the continent's (type 2)."""
+    for s in sessions:
+        for _, r in s["recs"]:
             if r["kind"] == "zone":
                 p = parse_record("zone", r["fields"])
                 if "map_id" in p and p.get("zone") and map_types.get(p["map_id"], 0) >= 3:
                     map_names[str(p["map_id"])] = p["zone"]
+
+
+def _xp_before(sessions: list[dict], last_xp: dict) -> dict:
+    """Each character's last XP bar from earlier runs, when it came before
+    the first XP record of this run."""
     first_xp_t: dict[str, float] = {}
     for s in sessions:
         for _, r in s["recs"]:
             if r["kind"] == "xp":
                 first_xp_t.setdefault(s["char_id"], r["t"])
-    prev_xp = {cid: v for cid, v in last_xp.items() if cid in first_xp_t and v[0] < first_xp_t[cid]}
-    # Quest titles: Polestar_QuestDB when installed, else the ones the
-    # Recorder saw itself (`text` records carry the title).
-    quest_titles = state.setdefault("quest_titles", {})
+    return {cid: v for cid, v in last_xp.items() if cid in first_xp_t and v[0] < first_xp_t[cid]}
+
+
+def _learn_quest_titles(sessions: list[dict], quest_titles: dict) -> None:
+    """Quest titles: Polestar_QuestDB when installed, else the ones the
+    Recorder saw itself (`text` records carry the title)."""
     for s in sessions:
         for _, r in s["recs"]:
             if r["kind"] == "text":
                 p = parse_record("text", r["fields"])
                 if isinstance(p.get("quest_id"), int) and p.get("title"):
                     quest_titles[str(p["quest_id"])] = p["title"]
-    qdb = names("Quests")
+
+
+def _session_start(s: dict, held: dict) -> tuple[_Cursor, bool]:
+    """The cursor a session starts from, and whether the chunk before
+    (held from this run or an earlier one) continues into it, by
+    sessions_of's own rule."""
+    first = s["chunks"][0]
+    prev_seq = max((int(q) for q in held if int(q) < first["seq"]), default=None)
+    prev = held.get(str(prev_seq)) if prev_seq is not None else None
+    carried = prev is not None and (first["epoch"] - prev["epoch"] <= 330 or first["epoch"] - prev["t"] <= 120)
+    return _Cursor(prev["zone"] if carried else None, prev["step_t"] if carried else s["start"]), carried
+
+
+def _is_login(s: dict, carried: bool, ends: tuple[float | None, ...]) -> bool:
+    """The session's first record is a login, not a /reload or a chunk roll.
+    The latest end before this session: one earlier in this run, or the last
+    run's when it came before (a chunk sent before and seen again must not
+    make a later session a login)."""
+    if not s["recs"]:
+        return False
+    before = max((x for x in ends if x is not None and x < s["start"]), default=None)
+    login_t = s["recs"][0][1]["t"]
+    return not (carried or (before is not None and login_t - before <= LOGIN_GAP_S))
+
+
+def _timing(ev: dict, i: int, r: dict, s: dict, cur: _Cursor) -> None:
+    """duration_s of a zone (until the next one), a guide step (since the
+    one before) and a flight (its landing's seconds); the cursor's zone."""
+    kind, recs = r["kind"], s["recs"]
+    if kind == "zone":
+        cur.zone = ev.get("zone") or cur.zone
+        nxt = next((r2["t"] for _, r2 in recs[i + 1:] if r2["kind"] == "zone"), s["end"])
+        ev["duration_s"] = round(nxt - r["t"], 1)
+    elif kind == "step":
+        ev["duration_s"] = round(r["t"] - cur.step_t, 1)
+        cur.step_t = r["t"]
+    elif kind == "taxi":
+        land = next((r2 for _, r2 in recs[i + 1:] if r2["kind"] == "land"), None)
+        if land:
+            secs = parse_record("land", land["fields"]).get("seconds")
+            ev["duration_s"] = secs if isinstance(secs, (int, float)) else round(land["t"] - r["t"], 1)
+
+
+def _xp_gained(ev: dict, r: dict, cid: str, prev_xp: dict) -> None:
+    """xp_gained since the character's last XP record; a level that went by
+    counts the rest of the old bar plus the new one."""
+    if not (r["kind"] == "xp" and isinstance(ev.get("xp"), int) and isinstance(ev.get("xp_max"), int)):
+        return
+    p = prev_xp.get(cid)
+    if p:
+        _, pxp, pmax = p
+        if ev["xp_max"] == pmax and ev["xp"] >= pxp:
+            ev["xp_gained"] = ev["xp"] - pxp
+        else:
+            ev["xp_gained"] = max(0, pmax - pxp) + ev["xp"]
+    prev_xp[cid] = [r["t"], ev["xp"], ev["xp_max"]]
+
+
+def _names(ev: dict, kind: str) -> None:
+    """The NPC's name, and the loot history's item names (LibForeverData's
+    item table: the server's own tables don't name every Forever item)."""
+    if isinstance(ev.get("npc_id"), int) and kind in NPC_NAMED:
+        nm = names("Npcs").get(ev["npc_id"])
+        if nm:
+            ev["npc_name"] = nm
+    if kind == "loot" and isinstance(ev.get("items"), str):
+        inames = {i: names("Items").get(int(i)) for i, _, _ in
+                  (part.partition(":") for part in ev["items"].split(";")) if i.isdigit()}
+        inames = {i: n for i, n in inames.items() if n}
+        if inames:
+            ev["item_names"] = json.dumps(inames, ensure_ascii=False, separators=(",", ":"))
+
+
+def _zone(ev: dict, kind: str, map_names: dict, cur: _Cursor) -> None:
+    """The zone a record happened in: its map's name, else the zone in effect."""
+    if kind == "map":
+        return
+    if "map_id" in ev and str(ev["map_id"]) in map_names:
+        ev.setdefault("zone", map_names[str(ev["map_id"])])
+    elif cur.zone:
+        ev.setdefault("zone", cur.zone)
+
+
+class _RecRun:
+    """One run's reading of the Recorder sessions: what every session reads
+    and updates (the state's tables, the names)."""
+
+    def __init__(self, map_names: dict, quest_titles: dict, prev_xp: dict):
+        self.map_names, self.quest_titles, self.prev_xp = map_names, quest_titles, prev_xp
+        self.qdb = names("Quests")
+
+    def event(self, s: dict, i: int, r: dict, cur: _Cursor, login: bool) -> dict:
+        """Record i of session s as the event's fields."""
+        kind = r["kind"]
+        ev = parse_record(kind, r["fields"])
+        if login:
+            ev["login"] = True
+        if kind in QUEST_NAME_KINDS and isinstance(ev.get("quest_id"), int):
+            ev["quest_name"] = self.qdb.get(ev["quest_id"]) or self.quest_titles.get(str(ev["quest_id"]))
+        _timing(ev, i, r, s, cur)
+        _xp_gained(ev, r, s["char_id"], self.prev_xp)
+        _names(ev, kind)
+        _zone(ev, kind, self.map_names, cur)
+        return ev
+
+
+def _send_session(run: _RecRun, s: dict, char: str, cur: _Cursor, login: bool, held: dict, done: dict,
+                  out: Out) -> None:
+    """The session's records not sent yet; each chunk's last record leaves
+    the cursor to the next chunk (held)."""
+    cid = s["char_id"]
+    chunk_end = {c["seq"]: (c["recs"][-1]["idx"] if c["recs"] else 0) for c in s["chunks"]}
+    for i, (seq, r) in enumerate(s["recs"]):
+        ev = run.event(s, i, r, cur, login and i == 0)
+        if r["idx"] == chunk_end[seq]:
+            c = next(c for c in s["chunks"] if c["seq"] == seq)
+            held[str(seq)] = {"epoch": c["epoch"], "t": r["t"], "zone": cur.zone, "step_t": cur.step_t}
+        if r["idx"] <= done.get(f"{cid}:{seq}", 0):
+            continue
+        kind, keys = r["kind"], rec_keys(r["kind"])
+        out.emit({"_time": iso(r["t"]), "feed": "wow-recorder", "char": char, "kind": kind,
+                  "_msg": rec_line(kind, r["line"]), "source_id": f"rec:{cid}:{seq}:{r['idx']}",
+                  **{k: v for k, v in ev.items() if k in keys}})
+    for c in s["chunks"]:
+        key = f"{cid}:{c['seq']}"
+        done[key] = max(done.get(key, 0), c["recs"][-1]["idx"] if c["recs"] else 0)
+
+
+def extract_recorder(sessions: list[dict], map_types: dict, char_ids: dict, state: dict, out: Out) -> None:
+    done = state.setdefault("rec", {})
+    map_names = state.setdefault("map_names", {})
+    last_xp = state.setdefault("last_xp", {})
+    _learn_map_names(sessions, map_types, map_names)
+    prev_xp = _xp_before(sessions, last_xp)
+    quest_titles = state.setdefault("quest_titles", {})
+    _learn_quest_titles(sessions, quest_titles)
+    run = _RecRun(map_names, quest_titles, prev_xp)
     # The end of each character's previous session, to tell a login from a
     # chunk that only continues one (every chunk opens with a `session` record).
     last_end = state.setdefault("last_rec_t", {})
@@ -1076,88 +1280,13 @@ def extract_recorder(sessions: list[dict], map_types: dict, char_ids: dict, stat
     # and its first step timed from the chunk, not the step before
     # (invariants, property 3: the same history in one run or several).
     chunk_ctx = state.setdefault("rec_ctx", {})
-
     for s in sessions:
         cid = s["char_id"]
-        char = char_ids.get(cid, f"charid-{cid}")
-        recs = s["recs"]
-        first = s["chunks"][0]
         held = chunk_ctx.get(cid, {})
-        prev_seq = max((int(q) for q in held if int(q) < first["seq"]), default=None)
-        prev = held.get(str(prev_seq)) if prev_seq is not None else None
-        # The chunk before continues into this one by sessions_of's own rule.
-        carried = prev is not None and (first["epoch"] - prev["epoch"] <= 330 or first["epoch"] - prev["t"] <= 120)
-        zone_now = prev["zone"] if carried else None
-        prev_step_t = prev["step_t"] if carried else s["start"]
-        # The latest end before this session: one earlier in this run, or the
-        # last run's when it came before (a chunk sent before and seen again
-        # must not make a later session a login).
-        before = max((x for x in (run_end.get(cid), last_end.get(cid)) if x is not None and x < s["start"]),
-                     default=None)
-        login_t = recs[0][1]["t"] if recs else None
-        if carried or (before is not None and login_t is not None and login_t - before <= LOGIN_GAP_S):
-            login_t = None  # a /reload or a chunk roll, not a login
+        cur, carried = _session_start(s, held)
+        login = _is_login(s, carried, (run_end.get(cid), last_end.get(cid)))
         run_end[cid] = max(run_end.get(cid, 0), s["end"])
-        chunk_end = {c["seq"]: (c["recs"][-1]["idx"] if c["recs"] else 0) for c in s["chunks"]}
-        for i, (seq, r) in enumerate(recs):
-            kind = r["kind"]
-            ev = parse_record(kind, r["fields"])
-            if i == 0 and login_t is not None:
-                ev["login"] = True
-            if kind in QUEST_NAME_KINDS and isinstance(ev.get("quest_id"), int):
-                ev["quest_name"] = qdb.get(ev["quest_id"]) or quest_titles.get(str(ev["quest_id"]))
-            if kind == "zone":
-                zone_now = ev.get("zone") or zone_now
-                nxt = next((r2["t"] for _, r2 in recs[i + 1:] if r2["kind"] == "zone"), s["end"])
-                ev["duration_s"] = round(nxt - r["t"], 1)
-            elif kind == "step":
-                ev["duration_s"] = round(r["t"] - prev_step_t, 1)
-                prev_step_t = r["t"]
-            elif kind == "taxi":
-                land = next((r2 for _, r2 in recs[i + 1:] if r2["kind"] == "land"), None)
-                if land:
-                    secs = parse_record("land", land["fields"]).get("seconds")
-                    ev["duration_s"] = secs if isinstance(secs, (int, float)) else round(land["t"] - r["t"], 1)
-            elif kind == "xp" and isinstance(ev.get("xp"), int) and isinstance(ev.get("xp_max"), int):
-                p = prev_xp.get(cid)
-                if p:
-                    _, pxp, pmax = p
-                    if ev["xp_max"] == pmax and ev["xp"] >= pxp:
-                        ev["xp_gained"] = ev["xp"] - pxp
-                    else:  # a level went by: the rest of the old bar plus the new one
-                        ev["xp_gained"] = max(0, pmax - pxp) + ev["xp"]
-                prev_xp[cid] = [r["t"], ev["xp"], ev["xp_max"]]
-            if isinstance(ev.get("npc_id"), int) and kind in NPC_NAMED:
-                nm = names("Npcs").get(ev["npc_id"])
-                if nm:
-                    ev["npc_name"] = nm
-            if kind == "loot" and isinstance(ev.get("items"), str):
-                # The loot history's item names (LibForeverData's item table):
-                # the server's own tables don't name every Forever item.
-                inames = {i: names("Items").get(int(i)) for i, _, _ in
-                          (part.partition(":") for part in ev["items"].split(";")) if i.isdigit()}
-                inames = {i: n for i, n in inames.items() if n}
-                if inames:
-                    ev["item_names"] = json.dumps(inames, ensure_ascii=False, separators=(",", ":"))
-            if kind != "map":
-                if "map_id" in ev and str(ev["map_id"]) in map_names:
-                    ev.setdefault("zone", map_names[str(ev["map_id"])])
-                elif zone_now:
-                    ev.setdefault("zone", zone_now)
-            if r["idx"] == chunk_end[seq]:
-                c = next(c for c in s["chunks"] if c["seq"] == seq)
-                held[str(seq)] = {"epoch": c["epoch"], "t": r["t"], "zone": zone_now, "step_t": prev_step_t}
-            key = f"{cid}:{seq}"
-            if r["idx"] <= done.get(key, 0):
-                continue
-            keys = rec_keys(kind)
-            out.emit({"_time": iso(r["t"]), "feed": "wow-recorder", "char": char, "kind": kind,
-                      "_msg": rec_line(kind, r["line"]), "source_id": f"rec:{cid}:{seq}:{r['idx']}",
-                      **{k: v for k, v in ev.items() if k in keys}})
-        for c in s["chunks"]:
-            key = f"{cid}:{c['seq']}"
-            last_idx = c["recs"][-1]["idx"] if c["recs"] else 0
-            done[key] = max(done.get(key, 0), last_idx)
+        _send_session(run, s, char_ids.get(cid, f"charid-{cid}"), cur, login, held, done, out)
         if held:
             # The newest few chunks are all a later run can continue from.
             chunk_ctx[cid] = {q: held[q] for q in sorted(held, key=int)[-8:]}
@@ -1191,92 +1320,423 @@ def where_at(sessions: list[dict], char_ids: dict, map_names: dict, t: float):
 # Polestar (account and character SavedVariables)
 # ---------------------------------------------------------------------------
 
-def extract_polestar(acct: Path, char_dirs: list[Path], sessions, char_ids, state, out: Out) -> str | None:
-    seen_keys = set(state.setdefault("emitted", []))
-    new_keys: list[str] = []
+class _Once:
+    """The source ids sent before (the state's `emitted`): a call says
+    whether an id is new, and remembers it."""
 
-    def once(key: str) -> bool:
-        if key in seen_keys:
+    def __init__(self, sent: list[str]):
+        self.seen = set(sent)
+
+    def __call__(self, key: str) -> bool:
+        if key in self.seen:
             return False
-        seen_keys.add(key)
-        new_keys.append(key)
+        self.seen.add(key)
         return True
 
+
+def _alts(pdb: dict, once: _Once, latest: tuple | None, out: Out) -> tuple | None:
+    """One wow-character per alt snapshot; (the character, when) of the
+    latest snapshot, this version's or `latest`."""
+    chars = ((pdb.get("alts") or {}).get("chars")) or {}
+    for key, c in chars.items():
+        if not isinstance(c, dict) or not isinstance(c.get("seen"), (int, float)):
+            continue
+        char = char_of(c.get("name") or str(key).split("-")[0])
+        if latest is None or c["seen"] > latest[1]:
+            latest = (char, c["seen"])
+        sid = f"character:{char}:{int(c['seen'])}"
+        if not once(sid):
+            continue
+        out.emit({"_time": iso(c["seen"]), "feed": "wow-character", "char": char, "source_id": sid,
+                  "_msg": f"{char} level {c.get('level')} {c.get('xp')}/{c.get('xpMax')} xp, "
+                          f"{(c.get('money') or 0) // 10000}g in {c.get('zone')}",
+                  "level": c.get("level"), "xp": c.get("xp"), "xp_max": c.get("xpMax"),
+                  "money_copper": c.get("money"), "zone": c.get("zone"), "class": c.get("class"),
+                  "race": c.get("race"), "faction": c.get("faction"), "realm": c.get("realm"),
+                  "bind": c.get("bind"), "resting": c.get("resting")})
+    return latest
+
+
+def _probed(pdb: dict, once: _Once, where, latest: tuple | None, out: Out) -> None:
+    """Players Polestar's version probe asked: same faction, targeted or moused
+    over out of combat, outside groups, guilds, instances and rest areas;
+    one per player a week, at most 10 a session (Polestar/Core/Update.lua).
+    Only what the People tab shows goes (PLAYER_KEYS): the name, when and
+    the zone. Never their realm (security review H1). `where`: epoch ->
+    (char, zone, map id), from the Recorder (where_at)."""
+    probed = ((pdb.get("update") or {}).get("probed")) or {}
+    for raw, at in probed.items():
+        if not isinstance(at, (int, float)) or not isinstance(raw, str):
+            continue
+        player = player_of(raw)[0]
+        sid = f"player:probed:{player}:{int(at)}"
+        if not once(sid):
+            continue
+        char, zone, _ = where(at)
+        char = char or (latest[0] if latest else None)
+        out.emit({"_time": iso(at), "feed": "wow-player", "char": char, "source_id": sid,
+                  "_msg": f"seen {player}" + (f" in {zone}" if zone else ""),
+                  "player": player, "context": "seen", "source": "polestar-probe", "zone": zone})
+
+
+def _level_splits(cdb: dict, char: str, once: _Once, out: Out) -> None:
+    """One wow-level per level Polestar timed."""
+    splits = (((cdb.get("qol") or {}).get("xp") or {}).get("splits")) or {}
+    for level, sp in splits.items():
+        if not isinstance(sp, dict) or not isinstance(sp.get("at"), (int, float)):
+            continue
+        sid = f"level:{char}:{level}"
+        if not once(sid):
+            continue
+        secs = sp.get("seconds")
+        out.emit({"_time": iso(sp["at"]), "feed": "wow-level", "char": char, "source_id": sid,
+                  "_msg": f"{char} finished level {level} in "
+                          f"{round(secs / 3600, 2) if isinstance(secs, (int, float)) else '?'} h played, "
+                          f"{sp.get('quests')} quests, {sp.get('kills')} kills",
+                  "level": level, "seconds": secs, "xp": sp.get("xp"), "quests": sp.get("quests"),
+                  "kills": sp.get("kills"), "partial": bool(sp.get("partial", False))})
+
+
+def _dungeon_runs(cdb: dict, char: str, once: _Once, out: Out) -> None:
+    """One wow-dungeon per instance run that is over."""
+    runs = cdb.get("instanceRuns") or {}
+    for run in runs.values():
+        if not isinstance(run, dict) or not isinstance(run.get("entered"), (int, float)):
+            continue
+        if not isinstance(run.get("left"), (int, float)):
+            continue  # still inside: emitted once it is over
+        sid = f"dungeon:{char}:{int(run['entered'])}"
+        if not once(sid):
+            continue
+        out.emit({"_time": iso(run["entered"]), "feed": "wow-dungeon", "char": char, "source_id": sid,
+                  "_msg": f"{char} ran {run.get('name')} at level {run.get('level')}: "
+                          f"{round((run.get('time') or 0) / 60)} min, {run.get('xp')} xp",
+                  "dungeon_id": run.get("id"), "name": run.get("name"), "dungeon_kind": run.get("kind"),
+                  "level": run.get("level"), "seconds": run.get("time"), "xp": run.get("xp"),
+                  "left": iso(run["left"]), "resumed": iso(run["resumed"]) if run.get("resumed") else None})
+
+
+def extract_polestar(acct: Path, char_dirs: list[Path], sessions, char_ids, state, out: Out) -> str | None:
+    once = _Once(state.setdefault("emitted", []))
     map_names = state.get("map_names", {})
-    alts_latest = None
+    latest = None
     for db in read_sv_versions(acct / "SavedVariables" / "Polestar.lua"):
         pdb = db.get("PolestarDB") or {}
-        chars = ((pdb.get("alts") or {}).get("chars")) or {}
-        for key, c in chars.items():
-            if not isinstance(c, dict) or not isinstance(c.get("seen"), (int, float)):
-                continue
-            char = char_of(c.get("name") or str(key).split("-")[0])
-            if alts_latest is None or c["seen"] > alts_latest[1]:
-                alts_latest = (char, c["seen"])
-            sid = f"character:{char}:{int(c['seen'])}"
-            if not once(sid):
-                continue
-            out.emit({"_time": iso(c["seen"]), "feed": "wow-character", "char": char, "source_id": sid,
-                      "_msg": f"{char} level {c.get('level')} {c.get('xp')}/{c.get('xpMax')} xp, "
-                              f"{(c.get('money') or 0) // 10000}g in {c.get('zone')}",
-                      "level": c.get("level"), "xp": c.get("xp"), "xp_max": c.get("xpMax"),
-                      "money_copper": c.get("money"), "zone": c.get("zone"), "class": c.get("class"),
-                      "race": c.get("race"), "faction": c.get("faction"), "realm": c.get("realm"),
-                      "bind": c.get("bind"), "resting": c.get("resting")})
-        # Players Polestar's version probe asked: same faction, targeted or moused
-        # over out of combat, outside groups, guilds, instances and rest areas;
-        # one per player a week, at most 10 a session (Polestar/Core/Update.lua).
-        # Only what the People tab shows goes (PLAYER_KEYS): the name, when and
-        # the zone. Never their realm (security review H1).
-        probed = ((pdb.get("update") or {}).get("probed")) or {}
-        for raw, at in probed.items():
-            if not isinstance(at, (int, float)) or not isinstance(raw, str):
-                continue
-            player = player_of(raw)[0]
-            sid = f"player:probed:{player}:{int(at)}"
-            if not once(sid):
-                continue
-            char, zone, _ = where_at(sessions, char_ids, map_names, at)
-            char = char or (alts_latest[0] if alts_latest else None)
-            out.emit({"_time": iso(at), "feed": "wow-player", "char": char, "source_id": sid,
-                      "_msg": f"seen {player}" + (f" in {zone}" if zone else ""),
-                      "player": player, "context": "seen", "source": "polestar-probe", "zone": zone})
-
+        latest = _alts(pdb, once, latest, out)
+        _probed(pdb, once, lambda at: where_at(sessions, char_ids, map_names, at), latest, out)
     for cdir in char_dirs:
         char = char_of(cdir.parent.name)
         for db in read_sv_versions(cdir / "Polestar.lua"):
             cdb = db.get("PolestarCharDB") or {}
-            splits = (((cdb.get("qol") or {}).get("xp") or {}).get("splits")) or {}
-            for level, sp in splits.items():
-                if not isinstance(sp, dict) or not isinstance(sp.get("at"), (int, float)):
+            _level_splits(cdb, char, once, out)
+            _dungeon_runs(cdb, char, once, out)
+    state["emitted"] = sorted(once.seen)
+    return latest[0] if latest else None
+
+
+# ForeverDB_Helper (ForeverDB.net's companion addon, 1.7+, optional): its
+# journal, ForeverDBHelperDB.journal["<first name>-<realm>"].entries, gets a
+# `k = "player"` entry for each party or raid member on GROUP_ROSTER_UPDATE,
+# once per player per day (Journal.lua captureGroup), when the group forms:
+# at the entrance or in town, so `instance` is rarely set. The only addon that
+# saves who you grouped with. Sent as wow-player, PLAYER_KEYS only: the name,
+# level, class, race, role, the zone and, inside a dungeon or raid, that
+# instance, and `guildmate`. Never the entry's realm, guild, map id or group
+# size, and nothing else of the journal (notes, sessions); its gold ledger is
+# extract_foreverdb_gold's.
+FDBH_ROLES = {"TANK": "tank", "HEALER": "healer", "DAMAGER": "damage"}
+# The journal's layouts this reader knows, by ForeverDBHelperDB.schema: where
+# each fact of a groupmate is (Journal.lua captureGroup) and where the
+# character's own guild is (captureGuild: `snap.guild` = {guild, rank, index}
+# as the journal last saw it, a `k = "guild"` entry each time it changed:
+# `what` join, leave, change or promotion, `guild` the new one, or the one
+# left). Schema 1 is what 1.7.4 to 1.9.0 write (1.9.0, 2026-12-01: the same
+# keys as 1.7.4; its new runs, share and sync sections hold no groupmate).
+# A schema not listed is read for nothing and said in the log
+# (foreverdb_layout).
+FDBH_LAYOUTS = {
+    1: {"journal": "journal", "entries": "entries", "kind": "k", "player": "player", "guild_kind": "guild",
+        "name": "name", "t": "t", "level": "level", "class": "class", "race": "race", "role": "role",
+        "zone": "zone", "instance": "instance", "guild": "guild", "what": "what", "snap": "snap"},
+}
+
+
+def _str(v) -> str | None:
+    return v if isinstance(v, str) and v else None
+
+
+def _own_guild(book: dict, t: float, lay: dict) -> str | None:
+    """The character's own guild at `t` as its journal says it: "" in none,
+    None when the journal can't tell (a `change` is its oldest guild entry
+    and `t` is before it, or no snapshot). Never a roster."""
+    changes = [e for e in _lua_list(book.get(lay["entries"]))
+               if isinstance(e, dict) and e.get(lay["kind"]) == lay["guild_kind"]
+               and isinstance(e.get(lay["t"]), (int, float)) and isinstance(e.get(lay["guild"]), str)]
+    if changes:
+        first = changes[0]
+        what = first.get(lay["what"])
+        now = "" if what == "join" else first[lay["guild"]] if what in ("leave", "promotion") else None
+    else:
+        snap = ((book.get(lay["snap"]) or {}).get(lay["guild"]))
+        now = snap.get(lay["guild"]) if isinstance(snap, dict) and isinstance(snap.get(lay["guild"]), str) else None
+    for e in changes:
+        if e[lay["t"]] > t:
+            break
+        now = "" if e.get(lay["what"]) == "leave" else e[lay["guild"]]
+    return now
+
+
+def _guildmate(e: dict, book: dict, t: float, lay: dict) -> bool | None:
+    """Whether a groupmate was in the character's guild, as the journal
+    states both at that time: True or False, None when it can't tell. The
+    helper writes a groupmate's guild only when the game gave one (no key:
+    no guild, or not read), so a groupmate without one is None. So is a
+    character without one: the journal writes a `leave` and a `join` a
+    second or two apart at most logins (the game hasn't loaded the guild
+    yet; 28 such pairs in the owner's two journals, 1 Dec 2026)."""
+    theirs = _str(e.get(lay["guild"]))
+    mine = _own_guild(book, t, lay)
+    if not theirs or not mine:
+        return None
+    return theirs == mine
+
+
+def foreverdb_layout(db: dict) -> tuple[dict | None, str | None]:
+    """(the layout of this ForeverDBHelperDB, None and why when this reader
+    doesn't know it)."""
+    schema = db.get("schema")
+    lay = FDBH_LAYOUTS.get(schema) if isinstance(schema, int) and not isinstance(schema, bool) else None
+    if lay is None:
+        return None, f"schema {schema!r}, known: {sorted(FDBH_LAYOUTS)}"
+    if not isinstance(db.get(lay["journal"]), dict):
+        return None, "no journal table"
+    return lay, None
+
+
+def extract_foreverdb_groups(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> None:
+    """One wow-player event per groupmate ForeverDB_Helper's journal names,
+    for the roster's characters: context `dungeon` inside an instance, else
+    `grouped`; source `foreverdb-helper`. A journal is keyed by the first
+    name only (UnitName on Forever): one that matches two characters of the
+    roster is skipped rather than guessed. A level of 0 is the game's for a
+    unit it hadn't loaded (out of range): sent as no level. Once a run, the
+    log says when the newest file is in a layout this reader doesn't know,
+    or when none of its groupmates has the facts the layout puts there."""
+    seen = state.setdefault("fdbh_players", [])
+    done = set(seen)
+    by_first: dict[str, list[str]] = {}
+    for c in chars:
+        by_first.setdefault(c.split("-")[0], []).append(c)
+    checked = False
+    for db in read_sv_versions(acct / "SavedVariables" / "ForeverDB_Helper.lua"):
+        db = db.get("ForeverDBHelperDB")
+        if not isinstance(db, dict):
+            continue
+        lay, why = foreverdb_layout(db)
+        books = mates = bare = 0
+        for key, book in (db.get(lay["journal"]) if lay else {}).items():
+            mine = by_first.get(char_of(str(key).split("-")[0]), [])
+            if not isinstance(book, dict):
+                continue
+            books += 1
+            for e in _lua_list(book.get(lay["entries"])):
+                if not isinstance(e, dict) or e.get(lay["kind"]) != lay["player"] or not _str(e.get(lay["name"])):
                     continue
-                sid = f"level:{char}:{level}"
-                if not once(sid):
+                t, level = e.get(lay["t"]), e.get(lay["level"])
+                if not isinstance(t, (int, float)) or isinstance(t, bool):
                     continue
-                secs = sp.get("seconds")
-                out.emit({"_time": iso(sp["at"]), "feed": "wow-level", "char": char, "source_id": sid,
-                          "_msg": f"{char} finished level {level} in "
-                                  f"{round(secs / 3600, 2) if isinstance(secs, (int, float)) else '?'} h played, "
-                                  f"{sp.get('quests')} quests, {sp.get('kills')} kills",
-                          "level": level, "seconds": secs, "xp": sp.get("xp"), "quests": sp.get("quests"),
-                          "kills": sp.get("kills"), "partial": bool(sp.get("partial", False))})
-            runs = cdb.get("instanceRuns") or {}
-            for run in runs.values():
-                if not isinstance(run, dict) or not isinstance(run.get("entered"), (int, float)):
+                mates += 1
+                bare += not _str(e.get(lay["class"]))
+                if len(mine) != 1:
                     continue
-                if not isinstance(run.get("left"), (int, float)):
-                    continue  # still inside: emitted once it is over
-                sid = f"dungeon:{char}:{int(run['entered'])}"
-                if not once(sid):
+                char = mine[0]
+                player = player_of(e[lay["name"]])[0]
+                if not valid_char(player) or player in chars:
                     continue
-                out.emit({"_time": iso(run["entered"]), "feed": "wow-dungeon", "char": char, "source_id": sid,
-                          "_msg": f"{char} ran {run.get('name')} at level {run.get('level')}: "
-                                  f"{round((run.get('time') or 0) / 60)} min, {run.get('xp')} xp",
-                          "dungeon_id": run.get("id"), "name": run.get("name"), "dungeon_kind": run.get("kind"),
-                          "level": run.get("level"), "seconds": run.get("time"), "xp": run.get("xp"),
-                          "left": iso(run["left"]), "resumed": iso(run["resumed"]) if run.get("resumed") else None})
-    state["emitted"] = sorted(seen_keys)
-    return alts_latest[0] if alts_latest else None
+                sid = f"player:foreverdb-helper:{player}:{int(t)}"
+                if sid in done:
+                    continue
+                done.add(sid)
+                seen.append(sid)
+                inst = e.get(lay["instance"]) is True
+                zone = _str(e.get(lay["zone"]))
+                ctx = "dungeon" if inst else "grouped"
+                ev = {"_time": iso(t), "feed": "wow-player", "char": char, "source_id": sid,
+                      "_msg": f"{ctx} {player}" + (f" in {zone}" if zone else ""),
+                      "player": player, "context": ctx, "source": "foreverdb-helper", "zone": zone,
+                      "dungeon": zone if inst else None,
+                      "level": level if isinstance(level, int) and not isinstance(level, bool) and level > 0 else None,
+                      "class": _str(e.get(lay["class"])), "race": _str(e.get(lay["race"])),
+                      "role": FDBH_ROLES.get(e.get(lay["role"])), "guildmate": _guildmate(e, book, t, lay)}
+                out.emit({k: v for k, v in ev.items() if v is not None and (k in EVENT_BASE or k in PLAYER_KEYS)})
+        if not checked:  # the newest file says the layout; the .bak is the same helper's or an older one's
+            checked = True
+            if why is None and mates and bare == mates:
+                why = "no groupmate has a class"
+            if why:
+                log(f"ForeverDB_Helper journal: {books} journals read, {mates} groupmates, {bare} without class: "
+                    f"layout not recognised ({why}); update the shipper")
+
+
+# Where the gold went (owner, 2026-12-06: "sold vs bought plus a ledger of
+# where the gold went"). Two addons already save it; nothing else the kit
+# reads does (Auctionator's AUCTIONATOR_POSTING_HISTORY holds only what it
+# posted, DataStore_Mails and DataStore_Auctions only what is still in the
+# mailbox or up for sale, Syndicator the same).
+#
+# - ForeverDB_Helper 1.7+ (Journal.lua, PLAYER_MONEY): journal[<book>].ledger
+#   = {{id, t, delta, before, after, where, sourceKnown, lv, k = "gold"}},
+#   one row per change of money, the newest MAX_LEDGER (4000) kept. `where`
+#   is the window open at that moment (MERCHANT_SHOW vendor, TRAINER_SHOW
+#   trainer, AUCTION_HOUSE_SHOW ah, MAIL_SHOW mail, TAXIMAP_OPENED flight,
+#   LOOT_OPENED loot, QUEST_COMPLETE or QUEST_TURNED_IN quest, a bank other),
+#   "other" with sourceKnown false when none was. An auction sale arrives as
+#   mail, so it is a `mail` row; a repair is a `vendor` row.
+# - ForeverDB 0.76+ (Market.lua), only with its "Keep a profit and loss
+#   ledger from my mail" setting (mkLedger) on: ForeverDB_DB.myLedger =
+#   {{t, type = sale|buy|expired|cancelled|outbid, item, name, q, price,
+#   deposit, cut, house}}, read from the auction house's mail
+#   (GetInboxInvoiceInfo: price, deposit and the house's cut). Account-wide,
+#   by house ("<realm>|<A|H|N>"); never the buyer or seller.
+#
+# Sent as wow-gold: kind `move` (GOLD_KEYS["move"]) and kind `auction`
+# (GOLD_KEYS["auction"]). Never the house's realm, the journal's notes,
+# sessions or anything else. An older server stores the feed as it came
+# (wowstats/otherplayers.py screens unknown feeds through unchanged).
+GOLD_KEYS = {
+    "move": frozenset({"source", "delta_copper", "before_copper", "after_copper", "where", "source_known", "level"}),
+    "auction": frozenset({"source", "outcome", "item_id", "item_name", "qty", "price_copper", "deposit_copper",
+                          "cut_copper"}),
+}
+GOLD_WHERE = frozenset({"vendor", "trainer", "ah", "mail", "flight", "loot", "quest", "other"})
+AUCTION_OUTCOMES = frozenset({"sale", "buy", "expired", "cancelled", "outbid"})
+AUCTION_SENT_KEEP = 4000  # ids remembered: ForeverDB keeps 2000 rows, 90 days
+# The gold ledgers' reader. 2: a character's journals read as one ledger, and
+# auction rows alike to the second each sent; a state below it reads both
+# ledgers once more from their oldest row (extract_foreverdb_gold).
+GOLD_READER = 2
+
+
+def _copper(v) -> int | None:
+    return v if isinstance(v, int) and not isinstance(v, bool) else None
+
+
+def _gold_books(db: dict, lay: dict, chars: dict[str, dict]) -> dict[str, list[dict]]:
+    """The gold rows of each roster character's journals, read as one ledger;
+    a first name two characters share: skipped."""
+    by_first: dict[str, list[str]] = {}
+    for c in chars:
+        by_first.setdefault(c.split("-")[0], []).append(c)
+    books: dict[str, list[dict]] = {}
+    for key, book in db[lay["journal"]].items():
+        mine = by_first.get(char_of(str(key).split("-")[0]), [])
+        if len(mine) != 1 or not isinstance(book, dict):
+            continue
+        books.setdefault(mine[0], []).extend(
+            r for r in _lua_list(book.get("ledger")) if isinstance(r, dict) and r.get("k", "gold") == "gold"
+            and isinstance(r.get("t"), (int, float)) and not isinstance(r.get("t"), bool)
+            and _copper(r.get("delta")) is not None)
+    return books
+
+
+def _gold_moves(char: str, rows: list[dict], marks: dict, out: Out) -> None:
+    """A character's ledger rows newer than its mark, one wow-gold `move` each."""
+    last = tuple(marks.get(char) or (0, 0))
+    for r in sorted(rows, key=lambda r: (r["t"], _copper(r.get("id")) or 0)):
+        at = (int(r["t"]), _copper(r.get("id")) or 0)
+        if at <= last:
+            continue
+        where = r.get("where") if r.get("where") in GOLD_WHERE else "other"
+        known = r.get("sourceKnown") is True
+        out.emit({"_time": iso(r["t"]), "feed": "wow-gold", "kind": "move", "char": char,
+                  "source_id": f"gold:foreverdb-helper:{char}:{at[0]}:{at[1]}",
+                  "_msg": f"{r['delta']:+d} copper at {where if known else 'no window'}",
+                  "source": "foreverdb-helper", "delta_copper": r["delta"],
+                  "before_copper": _copper(r.get("before")), "after_copper": _copper(r.get("after")),
+                  "where": where, "source_known": known, "level": _copper(r.get("lv"))})
+        last = max(last, at)
+    if last != (0, 0):
+        marks[char] = list(last)
+
+
+def _auction_char(r: dict, chars: dict[str, dict]) -> str | None:
+    """The roster's highest-level character of the house's faction. The
+    client's realm folder isn't the realm's name, so the house's side alone
+    picks the character."""
+    faction = {"A": "alliance", "H": "horde"}.get(str(r.get("house") or "").rpartition("|")[2])
+    here = [c for c, v in chars.items()
+            if faction is None or str(v.get("faction") or "").lower() in ("", faction)]
+    return max(here, key=lambda c: (_copper(chars[c].get("level")) or 0, c)) if here else None
+
+
+def _auction_rows(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> None:
+    """One wow-gold `auction` per row of ForeverDB's mail ledger not sent yet."""
+    sent = state.setdefault("fdb_auctions", [])
+    done = set(sent)
+    alike: dict[str, int] = {}
+    for db in read_sv_versions(acct / "SavedVariables" / "ForeverDB.lua")[:1]:
+        led = _lua_list((db.get("ForeverDB_DB") or {}).get("myLedger")) if isinstance(db, dict) else []
+        for r in led:
+            if not isinstance(r, dict) or r.get("type") not in AUCTION_OUTCOMES:
+                continue
+            t = r.get("t")
+            if not isinstance(t, (int, float)) or isinstance(t, bool):
+                continue
+            char = _auction_char(r, chars)
+            if char is None:
+                continue
+            item, q = _copper(r.get("item")) or 0, max(1, _copper(r.get("q")) or 1)
+            price = _copper(r.get("price")) or 0
+            sid = f"auction:foreverdb:{int(t)}:{r['type']}:{item or r.get('name')}:{q}:{price}"
+            alike[sid] = alike.get(sid, 0) + 1
+            if alike[sid] > 1:
+                sid += f":{alike[sid]}"
+            if sid in done:
+                continue
+            done.add(sid)
+            sent.append(sid)
+            name = r.get("name") if isinstance(r.get("name"), str) else None
+            out.emit({"_time": iso(t), "feed": "wow-gold", "kind": "auction", "char": char, "source_id": sid,
+                      "_msg": f"auction {r['type']}: {q} x {name or item} for {price} copper",
+                      "source": "foreverdb", "outcome": r["type"], "item_id": item or None,
+                      "item_name": name[:80] if name else None, "qty": q, "price_copper": price,
+                      "deposit_copper": _copper(r.get("deposit")), "cut_copper": _copper(r.get("cut"))})
+    del sent[:-AUCTION_SENT_KEEP]
+
+
+def extract_foreverdb_gold(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> None:
+    """One wow-gold `move` per change of money ForeverDB_Helper's ledger
+    holds, for the roster's characters, newer than the last one sent (a
+    journal matched by first name like extract_foreverdb_groups; two
+    characters with that first name: skipped). Then one wow-gold `auction`
+    per row of ForeverDB's mail ledger, for the roster's highest-level
+    character of that house's realm and faction (the ledger is the
+    account's; it doesn't say which character's mail it read).
+
+    A character can have several journals (the Helper keys a book
+    "<first name>-<realm>" and kept the older "<first name>-" one): their
+    rows are read as one ledger under one mark, so the older book's rows
+    are not hidden behind the newer book's mark (2026-12-06: 989 rows of
+    24-26 Nov never sent). Two rows of the auction ledger
+    alike to the second (two of the same item sold for the same price) are
+    two events: the second and later ones carry their rank in the id.
+
+    A shipper whose state predates GOLD_READER reads both ledgers once
+    more from their oldest row (no flag needed): the ids are the rows', so
+    the server keeps each row once (wowstats.analysis.prep _gold_ledger)."""
+    if state.get("gold_reader", 0) < GOLD_READER:
+        state.pop("fdbh_gold", None)
+        state.pop("fdb_auctions", None)
+        state["gold_reader"] = GOLD_READER
+    marks = state.setdefault("fdbh_gold", {})
+    for db in read_sv_versions(acct / "SavedVariables" / "ForeverDB_Helper.lua")[:1]:
+        db = db.get("ForeverDBHelperDB")
+        lay, _ = foreverdb_layout(db) if isinstance(db, dict) else (None, None)
+        if not lay:
+            continue
+        for char, rows in _gold_books(db, lay, chars).items():
+            _gold_moves(char, rows, marks, out)
+    _auction_rows(acct, chars, state, out)
 
 
 # ---------------------------------------------------------------------------
@@ -1375,19 +1835,20 @@ def _first(*dbs: dict | None):
     return next((d for d in dbs if isinstance(d, dict)), None)
 
 
-def gear_of(acct: Path, cdir: Path, char: str) -> dict | None:
-    """The character sheet for one character, from the account's and the
-    character's SavedVariables. None when no addon knows its gear or skills."""
+def _syndicator_sheet(acct: Path, char: str) -> dict | None:
+    """The character's entry in Syndicator's data, None when it doesn't know it."""
     synd = next(iter(read_sv_versions(acct / "SavedVariables" / "Syndicator.lua")), None) or {}
-    sheet = None
     for c in (((synd.get("SYNDICATOR_DATA") or {}).get("Characters")) or {}).values():
         det = (c or {}).get("details") or {}
         if isinstance(det, dict) and char_of(str(det.get("character") or "")) == char:
-            sheet = c
-            break
+            return c
+    return None
+
+
+def _equipped(sheet: dict | None) -> tuple[list[dict], int | None]:
+    """(the items worn, by slot; the ammo's item id) of a Syndicator sheet."""
     items = []
     ammo_item_id = None
-    det = (sheet or {}).get("details") or {}
     for idx, it in ((sheet or {}).get("equipped") or {}).items():
         try:
             slot = int(idx) - 1
@@ -1406,7 +1867,12 @@ def gear_of(acct: Path, cdir: Path, char: str) -> dict | None:
                       # Since 0.2.2; the server reads a missing key as "unknown".
                       "enchant_id": link_enchant(it.get("itemLink")), **link_bonuses(it.get("itemLink"))})
     items.sort(key=lambda i: i["slot"])
+    return items, ammo_item_id
 
+
+def _professions(acct: Path, char: str) -> list[dict]:
+    """The character's professions: Polestar's ranks, with DataStore_Crafts'
+    caps (profession_caps), highest rank first."""
     profs: dict[int, dict] = {}
     pole = next(iter(read_sv_versions(acct / "SavedVariables" / "Polestar.lua")), None) or {}
     for key, c in ((((pole.get("PolestarDB") or {}).get("alts") or {}).get("chars")) or {}).items():
@@ -1417,21 +1883,26 @@ def gear_of(acct: Path, cdir: Path, char: str) -> dict | None:
     for sid, cap in profession_caps(acct, char).items():
         p = profs.setdefault(sid, {"skill_id": sid, "name": PROFESSIONS.get(sid), "rank": cap["rank"]})
         p.update(rank=max(p["rank"], cap["rank"]), cap=cap["cap"], cap_at=cap["cap_at"])
-    professions = sorted((p for p in profs.values() if p["name"]), key=lambda p: (-(p["rank"] or 0), p["name"]))
+    return sorted((p for p in profs.values() if p["name"]), key=lambda p: (-(p["rank"] or 0), p["name"]))
 
-    cls = det.get("className")
+
+def _spec(acct: Path, char: str, cls, gq: dict) -> tuple[str | None, str | None]:
+    """(spec, the addon it came from): ForeverLevelingBiS's, else
+    GearQuestForever's pick for the class."""
     spec = spec_from = None
     bis = next(iter(read_sv_versions(acct / "SavedVariables" / "ForeverLevelingBiS.lua")), None) or {}
     for key, c in (((bis.get("ForeverLevelingBiSDB") or {}).get("chars")) or {}).items():
         if char_of(str(key).split("-")[0]) == char and isinstance(c, dict) and isinstance(c.get("spec"), str):
             spec, spec_from = c["spec"], "ForeverLevelingBiS"
-    gq = _first(*read_sv_versions(cdir / "GearQuestForever.lua")) or {}
-    gq = gq.get("GearQuestForeverCharDB") or {}
     if not spec and isinstance(cls, str):
         spec = ((gq.get("specPick") or {}).get(cls))
         spec_from = "GearQuestForever" if spec else None
-    # Upgrades the player chose to hunt in GearQuestForever:
-    # "gen:<class>:<item id>:<slot>:<level>:<spec>:<faction>" -> status.
+    return spec, spec_from
+
+
+def _wanted(gq: dict) -> list[dict]:
+    """Upgrades the player chose to hunt in GearQuestForever:
+    "gen:<class>:<item id>:<slot>:<level>:<spec>:<faction>" -> status."""
     wanted = []
     for key, h in (gq.get("hunts") or {}).items():
         parts = str(key).split(":")
@@ -1440,14 +1911,31 @@ def gear_of(acct: Path, cdir: Path, char: str) -> dict | None:
         info = item_info(int(parts[2]))
         wanted.append({**info, "slot_name": parts[3], "level": int(parts[4]) if parts[4].isdigit() else None})
     wanted.sort(key=lambda w: (w["level"] or 0, w["slot_name"]))
+    return wanted
 
+
+def _class_train_level(cdir: Path) -> dict:
+    """Polestar's last class trainer visit: the level it was at (Engine.lua
+    classTrainVisit, set when a class trainer's window opens)."""
+    pcdb = next(iter(read_sv_versions(cdir / "Polestar.lua")), None) or {}
+    visit = (pcdb.get("PolestarCharDB") or {}).get("classTrainVisit")
+    return {"class_train_level": int(visit)} if isinstance(visit, (int, float)) and visit > 0 else {}
+
+
+def gear_of(acct: Path, cdir: Path, char: str) -> dict | None:
+    """The character sheet for one character, from the account's and the
+    character's SavedVariables. None when no addon knows its gear or skills."""
+    sheet = _syndicator_sheet(acct, char)
+    det = (sheet or {}).get("details") or {}
+    items, ammo_item_id = _equipped(sheet)
+    professions = _professions(acct, char)
+    cls = det.get("className")
+    gq = (_first(*read_sv_versions(cdir / "GearQuestForever.lua")) or {}).get("GearQuestForeverCharDB") or {}
+    spec, spec_from = _spec(acct, char, cls, gq)
+    wanted = _wanted(gq)
     if not items and not professions and not ammo_item_id:
         return None
     recipes = recipes_of(acct, char)
-    # Polestar's last class trainer visit: the level it was at (Engine.lua
-    # classTrainVisit, set when a class trainer's window opens).
-    pcdb = next(iter(read_sv_versions(cdir / "Polestar.lua")), None) or {}
-    visit = (pcdb.get("PolestarCharDB") or {}).get("classTrainVisit")
     rated = [i["item_level"] for i in items if i["slot"] not in NO_ITEM_LEVEL and i["item_level"]]
     # Syndicator doesn't know the character: its equipment wasn't seen, so
     # `items` goes out (unknown), not as an empty list that reads "wears
@@ -1460,7 +1948,7 @@ def gear_of(acct: Path, cdir: Path, char: str) -> dict | None:
             # Sex and guild come from Battle.net's profile (owner, 2026-11-20).
             "class": cls, "race": det.get("race"), "faction": det.get("faction"),
             **({"recipes": recipes} if recipes else {}),
-            **({"class_train_level": int(visit)} if isinstance(visit, (int, float)) and visit > 0 else {})}
+            **_class_train_level(cdir)}
 
 
 def datastore_crafts(acct: Path, char: str) -> dict | None:
@@ -1562,6 +2050,123 @@ def journal_recipes(acct: Path, char: str) -> set[int]:
                 if isinstance(r, dict) and r.get(lay["kind"]) == "recipe" and isinstance(r.get("spell"), int)
                 and not isinstance(r.get("spell"), bool) and r["spell"] > 0}
     return set()
+
+
+def extract_gear(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> None:
+    """One wow-gear event per character each time its sheet changes (gear,
+    skills, guild, tracked upgrades), for every character of the roster.
+    The time is the character's logout snapshot in Polestar, when the game
+    wrote these files, else the newest of the files read."""
+    seen = state.setdefault("gear", {})
+    logout: dict[str, float] = {}
+    for db in read_sv_versions(acct / "SavedVariables" / "Polestar.lua"):
+        for key, c in ((((db.get("PolestarDB") or {}).get("alts") or {}).get("chars")) or {}).items():
+            if isinstance(c, dict) and isinstance(c.get("seen"), (int, float)):
+                ch = char_of(c.get("name") or str(key).split("-")[0])
+                logout[ch] = max(logout.get(ch, 0), c["seen"])
+    for char, c in sorted(chars.items()):
+        # The character's own SavedVariables, when it has a folder.
+        cdir = (c.get("folder") or acct / "-" / "-" / char) / "SavedVariables"
+        g = gear_of(acct, cdir, char)
+        if g is None:
+            continue
+        digest = hashlib.sha1(json.dumps(g, sort_keys=True).encode()).hexdigest()[:12]
+        if seen.get(char) == digest:
+            continue
+        seen[char] = digest
+        at, basis = logout.get(char), None  # the logout is in Polestar's content: exact
+        if at is None:
+            at, basis = dated(*observed(acct / "SavedVariables" / "Syndicator.lua", cdir / "Polestar.lua"))
+        profs = ", ".join(f"{p['name']} {p['rank']}" for p in g["professions"])
+        # The id is the occurrence (content and capture time), not the content
+        # alone: a sheet worn again later is a second record, and readers keep
+        # the newest copy of an id (review 2026-11-21, C; old ids:
+        # wowstats.stores.record_id). A resend of this line keeps it.
+        out.emit({"_time": iso(at), "feed": "wow-gear", "char": char,
+                  "source_id": f"gear:{char}:{digest}:{int(at)}", "at_basis": basis,
+                  "_msg": f"{char}: {len(g.get('items') or [])} items equipped"
+                          + (f", item level {g['item_level']}" if g["item_level"] else "")
+                          + (f"; {profs}" if profs else ""),
+                  **g})
+
+
+def _slots(containers):
+    """Each filled slot of Syndicator's bags or bank: a Lua array of
+    containers, each a Lua array of slots ({} when empty, else itemID,
+    itemCount, itemLink...; Tracking/BagCache.lua)."""
+    for bag in (containers.values() if isinstance(containers, dict) else containers or []):
+        for it in (bag.values() if isinstance(bag, dict) else bag or []):
+            if isinstance(it, dict) and isinstance(it.get("itemID"), int) and it["itemID"] > 0:
+                yield it
+
+
+def _item_ids(containers) -> list[int]:
+    """The item IDs in Syndicator's bags or bank (_slots), sorted."""
+    return sorted({it["itemID"] for it in _slots(containers)})
+
+
+def _item_counts(containers) -> list[list[int]]:
+    """[[item ID, count], ...] in Syndicator's bags or bank, sorted by ID:
+    each item's itemCount summed over its stacks and containers. A slot
+    without a count holds one."""
+    n: dict[int, int] = {}
+    for it in _slots(containers):
+        c = it.get("itemCount")
+        n[it["itemID"]] = n.get(it["itemID"], 0) + (c if isinstance(c, int) and c > 0 else 1)
+    return [[i, n[i]] for i in sorted(n)]
+
+
+def inventory_of(acct: Path, char: str) -> dict | None:
+    """Which items the character holds in its bags and its bank, by ID
+    (`bags`, `bank`) and with counts (`bags_n`, `bank_n`), from Syndicator (the bank as it was the last time the character opened
+    it). None when Syndicator doesn't know the character or hasn't scanned
+    its bags yet (no containers); empty lists when it holds nothing. `bank`
+    None (left out of the event) when Syndicator holds no bank containers:
+    a bank never opened is unknown, and an empty list would read as "holds
+    nothing" and erase an earlier read (evidence properties (d), (e)).
+    `bank_n` goes with `bank`: None (left out) whenever it is."""
+    synd = next(iter(read_sv_versions(acct / "SavedVariables" / "Syndicator.lua")), None) or {}
+    for c in (((synd.get("SYNDICATOR_DATA") or {}).get("Characters")) or {}).values():
+        det = (c or {}).get("details") or {}
+        if isinstance(det, dict) and char_of(str(det.get("character") or "")) == char:
+            if not c.get("bags"):
+                return None
+            bank = c.get("bank") or None
+            return {"bags": _item_ids(c.get("bags")), "bank": _item_ids(bank) if bank else None,
+                    "bags_n": _item_counts(c.get("bags")), "bank_n": _item_counts(bank) if bank else None}
+    return None
+
+
+def extract_inventory(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> None:
+    """One wow-bags event per character each time what its bags or bank
+    hold changes (the item IDs or their counts): what it has, for
+    "obtained" next to a dungeon's drops, and how many. `bags`/`bank` stay
+    ID lists for servers before the counts; `bags_n`/`bank_n` are
+    [item ID, count] pairs. No links."""
+    seen = state.setdefault("bags", {})
+    for char in sorted(chars):
+        inv = inventory_of(acct, char)
+        if inv is None:
+            continue
+        digest = hashlib.sha1(json.dumps(inv, sort_keys=True).encode()).hexdigest()[:12]
+        previous = seen.get(char)
+        parts = {k: hashlib.sha1(json.dumps(inv[k + "_n"]).encode()).hexdigest()[:12]
+                 for k in ("bags", "bank") if inv[k] is not None}
+        # Older shippers kept one digest for both containers. Seed the
+        # separate markers without re-dating the last observation.
+        known = previous if isinstance(previous, dict) else {}
+        seen[char] = {**known, **parts}
+        changed = [k for k, value in parts.items() if value != known.get(k)]
+        if previous == digest or not changed:
+            continue
+        at, basis = dated(*observed(acct / "SavedVariables" / "Syndicator.lua"))
+        fields = {field: inv[field] if k in changed else None for k in ("bags", "bank") for field in (k, k + "_n")}
+        # Keep the content ID stable when an old archive has only the commit's
+        # time. Readers use _time alongside this ID for repeated observations.
+        out.emit({"_time": iso(at), "feed": "wow-bags", "char": char, "source_id": f"bags:{char}:{digest}",
+                  "at_basis": basis,
+                  "_msg": f"{char}: " + ", ".join(f"{len(inv[k])} items in {k}" for k in changed),
+                  **fields})
 
 
 # ---------------------------------------------------------------------------
@@ -2112,6 +2717,78 @@ def extract_altoholic_gear(acct: Path, chars: dict[str, dict], state: dict, out:
                   **{k: v for k, v in body.items() if v is not None}})
 
 
+def extract_played(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> None:
+    """A wow-character event (kind=played) per new /played snapshot of a
+    character in the roster."""
+    sent = set(state.setdefault("played", []))
+    for p in altoholic_played(acct, set(chars)):
+        sid = f"played:{p['char']}:{p['played_total_s']}"
+        if sid in sent:
+            continue
+        sent.add(sid)
+        state["played"].append(sid)
+        out.emit({"_time": iso(p["at"]), "feed": "wow-character", "kind": "played", "char": p["char"],
+                  "source_id": sid, "source": "altoholic",
+                  "_msg": f"{p['char']}: {p['played_total_s'] // 3600}h {p['played_total_s'] % 3600 // 60}m "
+                          f"played (Altoholic), level {p['level']}",
+                  "played_total_s": p["played_total_s"], "played_level_s": p["played_level_s"],
+                  "level": p["level"], "logged_out": p["logged_out"]})
+
+
+def extract_altoholic(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> None:
+    """One event per character and Altoholic module each time what that
+    module saved for it changes: wow-altoholic kind spells, reps, stats and
+    lockouts, and a wow-character snapshot (source altoholic) for the purse,
+    XP and places. A module that isn't there, or holds nothing for the
+    character, sends nothing. Only ALTO_KEYS' fields go."""
+    seen = state.setdefault("altoholic", {})
+    names = ds_names(acct)
+    if not names:
+        return
+    modules = (("spells", altoholic_spells, "DataStore_Spells.lua"),
+               ("reps", altoholic_reps, "DataStore_Reputations.lua"),
+               ("stats", altoholic_stats, "DataStore_Stats.lua"),
+               ("lockouts", altoholic_lockouts, "DataStore_Agenda.lua"),
+               ("sheet", altoholic_sheet, "DataStore_Characters.lua"))
+    for kind, read, file in modules:
+        f_at, f_basis = observed(acct / "SavedVariables" / file)
+        for char, d in sorted(read(acct, names).items()):
+            if char not in chars:
+                continue
+            body = {k: v for k, v in d.items() if k != "at"}
+            digest = hashlib.sha1(json.dumps(body, sort_keys=True).encode()).hexdigest()[:12]
+            key = f"{kind}:{char}"
+            if seen.get(key) == digest:
+                continue
+            seen[key] = digest
+            # lastUpdate (or the newest lockout scan) is in the file's
+            # content: exact, whatever the rebuild; else the file's time.
+            at, basis = dated(d.get("at") or f_at, None if d.get("at") else f_basis)
+            ev = {"_time": iso(at), "char": char, "source": "altoholic", "at_basis": basis,
+                  "source_id": f"altoholic:{key}:{digest}"}
+            if kind == "sheet":
+                ev.update(feed="wow-character", _msg=f"{char}: level {d.get('level')}, "
+                          f"{(d.get('money_copper') or 0) // 10000}g in {d.get('zone')} (Altoholic)")
+            else:
+                ev.update(feed="wow-altoholic", kind=kind, _msg=f"{char}: {ALTO_MSG[kind](d)} (Altoholic)")
+            if kind == "spells":
+                body.update(known=sum(1 for _, lv in d["spells"] if lv == 0),
+                            future=sum(1 for _, lv in d["spells"] if lv > 0))
+            elif kind in ("reps", "lockouts"):
+                body["n"] = len(d["factions" if kind == "reps" else "lockouts"])
+            ev.update({k: v for k, v in body.items() if k in ALTO_KEYS[kind]})
+            out.emit({k: v for k, v in ev.items() if k in EVENT_BASE or k in ALTO_KEYS[kind]})
+
+
+ALTO_MSG = {
+    "spells": lambda d: f"{sum(1 for _, lv in d['spells'] if lv == 0)} spells known, "
+                        f"{sum(1 for _, lv in d['spells'] if lv > 0)} to learn",
+    "reps": lambda d: f"{len(d['factions'])} reputations",
+    "stats": lambda d: f"{d.get('health_max')} health, {d.get('honorable_kills')} honorable kills",
+    "lockouts": lambda d: f"{len(d['lockouts'])} lockouts",
+}
+
+
 # ---------------------------------------------------------------------------
 # Completed quests (optional): Questie and Altoholic's DataStore_Quests
 # ---------------------------------------------------------------------------
@@ -2390,69 +3067,6 @@ def extract_talents(acct: Path, chars: dict[str, dict], state: dict, out: Out) -
                   "addon_version": sv["version"]})
     if unmatched:
         log(f"talents: {unmatched} WowSims saves matched no character of this account")
-
-
-def extract_played(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> None:
-    """A wow-character event (kind=played) per new /played snapshot of a
-    character in the roster."""
-    sent = set(state.setdefault("played", []))
-    for p in altoholic_played(acct, set(chars)):
-        sid = f"played:{p['char']}:{p['played_total_s']}"
-        if sid in sent:
-            continue
-        sent.add(sid)
-        state["played"].append(sid)
-        out.emit({"_time": iso(p["at"]), "feed": "wow-character", "kind": "played", "char": p["char"],
-                  "source_id": sid, "source": "altoholic",
-                  "_msg": f"{p['char']}: {p['played_total_s'] // 3600}h {p['played_total_s'] % 3600 // 60}m "
-                          f"played (Altoholic), level {p['level']}",
-                  "played_total_s": p["played_total_s"], "played_level_s": p["played_level_s"],
-                  "level": p["level"], "logged_out": p["logged_out"]})
-
-
-def extract_altoholic(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> None:
-    """One event per character and Altoholic module each time what that
-    module saved for it changes: wow-altoholic kind spells, reps, stats and
-    lockouts, and a wow-character snapshot (source altoholic) for the purse,
-    XP and places. A module that isn't there, or holds nothing for the
-    character, sends nothing. Only ALTO_KEYS' fields go."""
-    seen = state.setdefault("altoholic", {})
-    names = ds_names(acct)
-    if not names:
-        return
-    modules = (("spells", altoholic_spells, "DataStore_Spells.lua"),
-               ("reps", altoholic_reps, "DataStore_Reputations.lua"),
-               ("stats", altoholic_stats, "DataStore_Stats.lua"),
-               ("lockouts", altoholic_lockouts, "DataStore_Agenda.lua"),
-               ("sheet", altoholic_sheet, "DataStore_Characters.lua"))
-    for kind, read, file in modules:
-        f_at, f_basis = observed(acct / "SavedVariables" / file)
-        for char, d in sorted(read(acct, names).items()):
-            if char not in chars:
-                continue
-            body = {k: v for k, v in d.items() if k != "at"}
-            digest = hashlib.sha1(json.dumps(body, sort_keys=True).encode()).hexdigest()[:12]
-            key = f"{kind}:{char}"
-            if seen.get(key) == digest:
-                continue
-            seen[key] = digest
-            # lastUpdate (or the newest lockout scan) is in the file's
-            # content: exact, whatever the rebuild; else the file's time.
-            at, basis = dated(d.get("at") or f_at, None if d.get("at") else f_basis)
-            ev = {"_time": iso(at), "char": char, "source": "altoholic", "at_basis": basis,
-                  "source_id": f"altoholic:{key}:{digest}"}
-            if kind == "sheet":
-                ev.update(feed="wow-character", _msg=f"{char}: level {d.get('level')}, "
-                          f"{(d.get('money_copper') or 0) // 10000}g in {d.get('zone')} (Altoholic)")
-            else:
-                ev.update(feed="wow-altoholic", kind=kind, _msg=f"{char}: {ALTO_MSG[kind](d)} (Altoholic)")
-            if kind == "spells":
-                body.update(known=sum(1 for _, lv in d["spells"] if lv == 0),
-                            future=sum(1 for _, lv in d["spells"] if lv > 0))
-            elif kind in ("reps", "lockouts"):
-                body["n"] = len(d["factions" if kind == "reps" else "lockouts"])
-            ev.update({k: v for k, v in body.items() if k in ALTO_KEYS[kind]})
-            out.emit({k: v for k, v in ev.items() if k in EVENT_BASE or k in ALTO_KEYS[kind]})
 
 
 # ForeverDB (ForeverDB.net's addon, 0.38.0+): its armory snapshot,
@@ -3147,422 +3761,6 @@ def extract_foreverdb_own(acct: Path, chars: dict[str, dict], state: dict, out: 
                       "_msg": f"ForeverDB quest {qid}: {len(spots)} spots"})
 
 
-# ForeverDB_Helper (ForeverDB.net's companion addon, 1.7+, optional): its
-# journal, ForeverDBHelperDB.journal["<first name>-<realm>"].entries, gets a
-# `k = "player"` entry for each party or raid member on GROUP_ROSTER_UPDATE,
-# once per player per day (Journal.lua captureGroup), when the group forms:
-# at the entrance or in town, so `instance` is rarely set. The only addon that
-# saves who you grouped with. Sent as wow-player, PLAYER_KEYS only: the name,
-# level, class, race, role, the zone and, inside a dungeon or raid, that
-# instance, and `guildmate`. Never the entry's realm, guild, map id or group
-# size, and nothing else of the journal (notes, sessions); its gold ledger is
-# extract_foreverdb_gold's.
-FDBH_ROLES = {"TANK": "tank", "HEALER": "healer", "DAMAGER": "damage"}
-# The journal's layouts this reader knows, by ForeverDBHelperDB.schema: where
-# each fact of a groupmate is (Journal.lua captureGroup) and where the
-# character's own guild is (captureGuild: `snap.guild` = {guild, rank, index}
-# as the journal last saw it, a `k = "guild"` entry each time it changed:
-# `what` join, leave, change or promotion, `guild` the new one, or the one
-# left). Schema 1 is what 1.7.4 to 1.9.0 write (1.9.0, 2026-12-01: the same
-# keys as 1.7.4; its new runs, share and sync sections hold no groupmate).
-# A schema not listed is read for nothing and said in the log
-# (foreverdb_layout).
-FDBH_LAYOUTS = {
-    1: {"journal": "journal", "entries": "entries", "kind": "k", "player": "player", "guild_kind": "guild",
-        "name": "name", "t": "t", "level": "level", "class": "class", "race": "race", "role": "role",
-        "zone": "zone", "instance": "instance", "guild": "guild", "what": "what", "snap": "snap"},
-}
-
-
-def _lua_list(v) -> list:
-    """A Lua array as read_sv keeps it ({1: ..., 2: ...}), in order."""
-    if not isinstance(v, dict):
-        return []
-    return [v[k] for k in sorted(k for k in v if isinstance(k, int))]
-
-
-def _str(v) -> str | None:
-    return v if isinstance(v, str) and v else None
-
-
-def _own_guild(book: dict, t: float, lay: dict) -> str | None:
-    """The character's own guild at `t` as its journal says it: "" in none,
-    None when the journal can't tell (a `change` is its oldest guild entry
-    and `t` is before it, or no snapshot). Never a roster."""
-    changes = [e for e in _lua_list(book.get(lay["entries"]))
-               if isinstance(e, dict) and e.get(lay["kind"]) == lay["guild_kind"]
-               and isinstance(e.get(lay["t"]), (int, float)) and isinstance(e.get(lay["guild"]), str)]
-    if changes:
-        first = changes[0]
-        what = first.get(lay["what"])
-        now = "" if what == "join" else first[lay["guild"]] if what in ("leave", "promotion") else None
-    else:
-        snap = ((book.get(lay["snap"]) or {}).get(lay["guild"]))
-        now = snap.get(lay["guild"]) if isinstance(snap, dict) and isinstance(snap.get(lay["guild"]), str) else None
-    for e in changes:
-        if e[lay["t"]] > t:
-            break
-        now = "" if e.get(lay["what"]) == "leave" else e[lay["guild"]]
-    return now
-
-
-def _guildmate(e: dict, book: dict, t: float, lay: dict) -> bool | None:
-    """Whether a groupmate was in the character's guild, as the journal
-    states both at that time: True or False, None when it can't tell. The
-    helper writes a groupmate's guild only when the game gave one (no key:
-    no guild, or not read), so a groupmate without one is None. So is a
-    character without one: the journal writes a `leave` and a `join` a
-    second or two apart at most logins (the game hasn't loaded the guild
-    yet; 28 such pairs in the owner's two journals, 1 Dec 2026)."""
-    theirs = _str(e.get(lay["guild"]))
-    mine = _own_guild(book, t, lay)
-    if not theirs or not mine:
-        return None
-    return theirs == mine
-
-
-def foreverdb_layout(db: dict) -> tuple[dict | None, str | None]:
-    """(the layout of this ForeverDBHelperDB, None and why when this reader
-    doesn't know it)."""
-    schema = db.get("schema")
-    lay = FDBH_LAYOUTS.get(schema) if isinstance(schema, int) and not isinstance(schema, bool) else None
-    if lay is None:
-        return None, f"schema {schema!r}, known: {sorted(FDBH_LAYOUTS)}"
-    if not isinstance(db.get(lay["journal"]), dict):
-        return None, "no journal table"
-    return lay, None
-
-
-def extract_foreverdb_groups(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> None:
-    """One wow-player event per groupmate ForeverDB_Helper's journal names,
-    for the roster's characters: context `dungeon` inside an instance, else
-    `grouped`; source `foreverdb-helper`. A journal is keyed by the first
-    name only (UnitName on Forever): one that matches two characters of the
-    roster is skipped rather than guessed. A level of 0 is the game's for a
-    unit it hadn't loaded (out of range): sent as no level. Once a run, the
-    log says when the newest file is in a layout this reader doesn't know,
-    or when none of its groupmates has the facts the layout puts there."""
-    seen = state.setdefault("fdbh_players", [])
-    done = set(seen)
-    by_first: dict[str, list[str]] = {}
-    for c in chars:
-        by_first.setdefault(c.split("-")[0], []).append(c)
-    checked = False
-    for db in read_sv_versions(acct / "SavedVariables" / "ForeverDB_Helper.lua"):
-        db = db.get("ForeverDBHelperDB")
-        if not isinstance(db, dict):
-            continue
-        lay, why = foreverdb_layout(db)
-        books = mates = bare = 0
-        for key, book in (db.get(lay["journal"]) if lay else {}).items():
-            mine = by_first.get(char_of(str(key).split("-")[0]), [])
-            if not isinstance(book, dict):
-                continue
-            books += 1
-            for e in _lua_list(book.get(lay["entries"])):
-                if not isinstance(e, dict) or e.get(lay["kind"]) != lay["player"] or not _str(e.get(lay["name"])):
-                    continue
-                t, level = e.get(lay["t"]), e.get(lay["level"])
-                if not isinstance(t, (int, float)) or isinstance(t, bool):
-                    continue
-                mates += 1
-                bare += not _str(e.get(lay["class"]))
-                if len(mine) != 1:
-                    continue
-                char = mine[0]
-                player = player_of(e[lay["name"]])[0]
-                if not valid_char(player) or player in chars:
-                    continue
-                sid = f"player:foreverdb-helper:{player}:{int(t)}"
-                if sid in done:
-                    continue
-                done.add(sid)
-                seen.append(sid)
-                inst = e.get(lay["instance"]) is True
-                zone = _str(e.get(lay["zone"]))
-                ctx = "dungeon" if inst else "grouped"
-                ev = {"_time": iso(t), "feed": "wow-player", "char": char, "source_id": sid,
-                      "_msg": f"{ctx} {player}" + (f" in {zone}" if zone else ""),
-                      "player": player, "context": ctx, "source": "foreverdb-helper", "zone": zone,
-                      "dungeon": zone if inst else None,
-                      "level": level if isinstance(level, int) and not isinstance(level, bool) and level > 0 else None,
-                      "class": _str(e.get(lay["class"])), "race": _str(e.get(lay["race"])),
-                      "role": FDBH_ROLES.get(e.get(lay["role"])), "guildmate": _guildmate(e, book, t, lay)}
-                out.emit({k: v for k, v in ev.items() if v is not None and (k in EVENT_BASE or k in PLAYER_KEYS)})
-        if not checked:  # the newest file says the layout; the .bak is the same helper's or an older one's
-            checked = True
-            if why is None and mates and bare == mates:
-                why = "no groupmate has a class"
-            if why:
-                log(f"ForeverDB_Helper journal: {books} journals read, {mates} groupmates, {bare} without class: "
-                    f"layout not recognised ({why}); update the shipper")
-
-
-# Where the gold went (owner, 2026-12-06: "sold vs bought plus a ledger of
-# where the gold went"). Two addons already save it; nothing else the kit
-# reads does (Auctionator's AUCTIONATOR_POSTING_HISTORY holds only what it
-# posted, DataStore_Mails and DataStore_Auctions only what is still in the
-# mailbox or up for sale, Syndicator the same).
-#
-# - ForeverDB_Helper 1.7+ (Journal.lua, PLAYER_MONEY): journal[<book>].ledger
-#   = {{id, t, delta, before, after, where, sourceKnown, lv, k = "gold"}},
-#   one row per change of money, the newest MAX_LEDGER (4000) kept. `where`
-#   is the window open at that moment (MERCHANT_SHOW vendor, TRAINER_SHOW
-#   trainer, AUCTION_HOUSE_SHOW ah, MAIL_SHOW mail, TAXIMAP_OPENED flight,
-#   LOOT_OPENED loot, QUEST_COMPLETE or QUEST_TURNED_IN quest, a bank other),
-#   "other" with sourceKnown false when none was. An auction sale arrives as
-#   mail, so it is a `mail` row; a repair is a `vendor` row.
-# - ForeverDB 0.76+ (Market.lua), only with its "Keep a profit and loss
-#   ledger from my mail" setting (mkLedger) on: ForeverDB_DB.myLedger =
-#   {{t, type = sale|buy|expired|cancelled|outbid, item, name, q, price,
-#   deposit, cut, house}}, read from the auction house's mail
-#   (GetInboxInvoiceInfo: price, deposit and the house's cut). Account-wide,
-#   by house ("<realm>|<A|H|N>"); never the buyer or seller.
-#
-# Sent as wow-gold: kind `move` (GOLD_KEYS["move"]) and kind `auction`
-# (GOLD_KEYS["auction"]). Never the house's realm, the journal's notes,
-# sessions or anything else. An older server stores the feed as it came
-# (wowstats/otherplayers.py screens unknown feeds through unchanged).
-GOLD_KEYS = {
-    "move": frozenset({"source", "delta_copper", "before_copper", "after_copper", "where", "source_known", "level"}),
-    "auction": frozenset({"source", "outcome", "item_id", "item_name", "qty", "price_copper", "deposit_copper",
-                          "cut_copper"}),
-}
-GOLD_WHERE = frozenset({"vendor", "trainer", "ah", "mail", "flight", "loot", "quest", "other"})
-AUCTION_OUTCOMES = frozenset({"sale", "buy", "expired", "cancelled", "outbid"})
-AUCTION_SENT_KEEP = 4000  # ids remembered: ForeverDB keeps 2000 rows, 90 days
-# The gold ledgers' reader. 2: a character's journals read as one ledger, and
-# auction rows alike to the second each sent; a state below it reads both
-# ledgers once more from their oldest row (extract_foreverdb_gold).
-GOLD_READER = 2
-
-
-def _copper(v) -> int | None:
-    return v if isinstance(v, int) and not isinstance(v, bool) else None
-
-
-def extract_foreverdb_gold(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> None:
-    """One wow-gold `move` per change of money ForeverDB_Helper's ledger
-    holds, for the roster's characters, newer than the last one sent (a
-    journal matched by first name like extract_foreverdb_groups; two
-    characters with that first name: skipped). Then one wow-gold `auction`
-    per row of ForeverDB's mail ledger, for the roster's highest-level
-    character of that house's realm and faction (the ledger is the
-    account's; it doesn't say which character's mail it read).
-
-    A character can have several journals (the Helper keys a book
-    "<first name>-<realm>" and kept the older "<first name>-" one): their
-    rows are read as one ledger under one mark, so the older book's rows
-    are not hidden behind the newer book's mark (2026-12-06: 989 rows of
-    24-26 Nov never sent). Two rows of the auction ledger
-    alike to the second (two of the same item sold for the same price) are
-    two events: the second and later ones carry their rank in the id.
-
-    A shipper whose state predates GOLD_READER reads both ledgers once
-    more from their oldest row (no flag needed): the ids are the rows', so
-    the server keeps each row once (wowstats.analysis.prep _gold_ledger)."""
-    if state.get("gold_reader", 0) < GOLD_READER:
-        state.pop("fdbh_gold", None)
-        state.pop("fdb_auctions", None)
-        state["gold_reader"] = GOLD_READER
-    marks = state.setdefault("fdbh_gold", {})
-    by_first: dict[str, list[str]] = {}
-    for c in chars:
-        by_first.setdefault(c.split("-")[0], []).append(c)
-    for db in read_sv_versions(acct / "SavedVariables" / "ForeverDB_Helper.lua")[:1]:
-        db = db.get("ForeverDBHelperDB")
-        lay, _ = foreverdb_layout(db) if isinstance(db, dict) else (None, None)
-        if not lay:
-            continue
-        books: dict[str, list[dict]] = {}
-        for key, book in db[lay["journal"]].items():
-            mine = by_first.get(char_of(str(key).split("-")[0]), [])
-            if len(mine) != 1 or not isinstance(book, dict):
-                continue
-            books.setdefault(mine[0], []).extend(
-                r for r in _lua_list(book.get("ledger")) if isinstance(r, dict) and r.get("k", "gold") == "gold"
-                and isinstance(r.get("t"), (int, float)) and not isinstance(r.get("t"), bool)
-                and _copper(r.get("delta")) is not None)
-        for char, rows in books.items():
-            last = tuple(marks.get(char) or (0, 0))
-            for r in sorted(rows, key=lambda r: (r["t"], _copper(r.get("id")) or 0)):
-                at = (int(r["t"]), _copper(r.get("id")) or 0)
-                if at <= last:
-                    continue
-                where = r.get("where") if r.get("where") in GOLD_WHERE else "other"
-                known = r.get("sourceKnown") is True
-                out.emit({"_time": iso(r["t"]), "feed": "wow-gold", "kind": "move", "char": char,
-                          "source_id": f"gold:foreverdb-helper:{char}:{at[0]}:{at[1]}",
-                          "_msg": f"{r['delta']:+d} copper at {where if known else 'no window'}",
-                          "source": "foreverdb-helper", "delta_copper": r["delta"],
-                          "before_copper": _copper(r.get("before")), "after_copper": _copper(r.get("after")),
-                          "where": where, "source_known": known, "level": _copper(r.get("lv"))})
-                last = max(last, at)
-            if last != (0, 0):
-                marks[char] = list(last)
-    sent = state.setdefault("fdb_auctions", [])
-    done = set(sent)
-    alike: dict[str, int] = {}
-    for db in read_sv_versions(acct / "SavedVariables" / "ForeverDB.lua")[:1]:
-        led = _lua_list((db.get("ForeverDB_DB") or {}).get("myLedger")) if isinstance(db, dict) else []
-        for r in led:
-            if not isinstance(r, dict) or r.get("type") not in AUCTION_OUTCOMES:
-                continue
-            t = r.get("t")
-            if not isinstance(t, (int, float)) or isinstance(t, bool):
-                continue
-            # The client's realm folder isn't the realm's name, so the house's side alone picks the character.
-            faction = {"A": "alliance", "H": "horde"}.get(str(r.get("house") or "").rpartition("|")[2])
-            here = [c for c, v in chars.items()
-                    if faction is None or str(v.get("faction") or "").lower() in ("", faction)]
-            if not here:
-                continue
-            char = max(here, key=lambda c: (_copper(chars[c].get("level")) or 0, c))
-            item, q = _copper(r.get("item")) or 0, max(1, _copper(r.get("q")) or 1)
-            price = _copper(r.get("price")) or 0
-            sid = f"auction:foreverdb:{int(t)}:{r['type']}:{item or r.get('name')}:{q}:{price}"
-            alike[sid] = alike.get(sid, 0) + 1
-            if alike[sid] > 1:
-                sid += f":{alike[sid]}"
-            if sid in done:
-                continue
-            done.add(sid)
-            sent.append(sid)
-            name = r.get("name") if isinstance(r.get("name"), str) else None
-            out.emit({"_time": iso(t), "feed": "wow-gold", "kind": "auction", "char": char, "source_id": sid,
-                      "_msg": f"auction {r['type']}: {q} x {name or item} for {price} copper",
-                      "source": "foreverdb", "outcome": r["type"], "item_id": item or None,
-                      "item_name": name[:80] if name else None, "qty": q, "price_copper": price,
-                      "deposit_copper": _copper(r.get("deposit")), "cut_copper": _copper(r.get("cut"))})
-    del sent[:-AUCTION_SENT_KEEP]
-
-
-ALTO_MSG = {
-    "spells": lambda d: f"{sum(1 for _, lv in d['spells'] if lv == 0)} spells known, "
-                        f"{sum(1 for _, lv in d['spells'] if lv > 0)} to learn",
-    "reps": lambda d: f"{len(d['factions'])} reputations",
-    "stats": lambda d: f"{d.get('health_max')} health, {d.get('honorable_kills')} honorable kills",
-    "lockouts": lambda d: f"{len(d['lockouts'])} lockouts",
-}
-
-
-def extract_gear(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> None:
-    """One wow-gear event per character each time its sheet changes (gear,
-    skills, guild, tracked upgrades), for every character of the roster.
-    The time is the character's logout snapshot in Polestar, when the game
-    wrote these files, else the newest of the files read."""
-    seen = state.setdefault("gear", {})
-    logout: dict[str, float] = {}
-    for db in read_sv_versions(acct / "SavedVariables" / "Polestar.lua"):
-        for key, c in ((((db.get("PolestarDB") or {}).get("alts") or {}).get("chars")) or {}).items():
-            if isinstance(c, dict) and isinstance(c.get("seen"), (int, float)):
-                ch = char_of(c.get("name") or str(key).split("-")[0])
-                logout[ch] = max(logout.get(ch, 0), c["seen"])
-    for char, c in sorted(chars.items()):
-        # The character's own SavedVariables, when it has a folder.
-        cdir = (c.get("folder") or acct / "-" / "-" / char) / "SavedVariables"
-        g = gear_of(acct, cdir, char)
-        if g is None:
-            continue
-        digest = hashlib.sha1(json.dumps(g, sort_keys=True).encode()).hexdigest()[:12]
-        if seen.get(char) == digest:
-            continue
-        seen[char] = digest
-        at, basis = logout.get(char), None  # the logout is in Polestar's content: exact
-        if at is None:
-            at, basis = dated(*observed(acct / "SavedVariables" / "Syndicator.lua", cdir / "Polestar.lua"))
-        profs = ", ".join(f"{p['name']} {p['rank']}" for p in g["professions"])
-        # The id is the occurrence (content and capture time), not the content
-        # alone: a sheet worn again later is a second record, and readers keep
-        # the newest copy of an id (review 2026-11-21, C; old ids:
-        # wowstats.stores.record_id). A resend of this line keeps it.
-        out.emit({"_time": iso(at), "feed": "wow-gear", "char": char,
-                  "source_id": f"gear:{char}:{digest}:{int(at)}", "at_basis": basis,
-                  "_msg": f"{char}: {len(g.get('items') or [])} items equipped"
-                          + (f", item level {g['item_level']}" if g["item_level"] else "")
-                          + (f"; {profs}" if profs else ""),
-                  **g})
-
-
-def _slots(containers):
-    """Each filled slot of Syndicator's bags or bank: a Lua array of
-    containers, each a Lua array of slots ({} when empty, else itemID,
-    itemCount, itemLink...; Tracking/BagCache.lua)."""
-    for bag in (containers.values() if isinstance(containers, dict) else containers or []):
-        for it in (bag.values() if isinstance(bag, dict) else bag or []):
-            if isinstance(it, dict) and isinstance(it.get("itemID"), int) and it["itemID"] > 0:
-                yield it
-
-
-def _item_ids(containers) -> list[int]:
-    """The item IDs in Syndicator's bags or bank (_slots), sorted."""
-    return sorted({it["itemID"] for it in _slots(containers)})
-
-
-def _item_counts(containers) -> list[list[int]]:
-    """[[item ID, count], ...] in Syndicator's bags or bank, sorted by ID:
-    each item's itemCount summed over its stacks and containers. A slot
-    without a count holds one."""
-    n: dict[int, int] = {}
-    for it in _slots(containers):
-        c = it.get("itemCount")
-        n[it["itemID"]] = n.get(it["itemID"], 0) + (c if isinstance(c, int) and c > 0 else 1)
-    return [[i, n[i]] for i in sorted(n)]
-
-
-def inventory_of(acct: Path, char: str) -> dict | None:
-    """Which items the character holds in its bags and its bank, by ID
-    (`bags`, `bank`) and with counts (`bags_n`, `bank_n`), from Syndicator (the bank as it was the last time the character opened
-    it). None when Syndicator doesn't know the character or hasn't scanned
-    its bags yet (no containers); empty lists when it holds nothing. `bank`
-    None (left out of the event) when Syndicator holds no bank containers:
-    a bank never opened is unknown, and an empty list would read as "holds
-    nothing" and erase an earlier read (evidence properties (d), (e)).
-    `bank_n` goes with `bank`: None (left out) whenever it is."""
-    synd = next(iter(read_sv_versions(acct / "SavedVariables" / "Syndicator.lua")), None) or {}
-    for c in (((synd.get("SYNDICATOR_DATA") or {}).get("Characters")) or {}).values():
-        det = (c or {}).get("details") or {}
-        if isinstance(det, dict) and char_of(str(det.get("character") or "")) == char:
-            if not c.get("bags"):
-                return None
-            bank = c.get("bank") or None
-            return {"bags": _item_ids(c.get("bags")), "bank": _item_ids(bank) if bank else None,
-                    "bags_n": _item_counts(c.get("bags")), "bank_n": _item_counts(bank) if bank else None}
-    return None
-
-
-def extract_inventory(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> None:
-    """One wow-bags event per character each time what its bags or bank
-    hold changes (the item IDs or their counts): what it has, for
-    "obtained" next to a dungeon's drops, and how many. `bags`/`bank` stay
-    ID lists for servers before the counts; `bags_n`/`bank_n` are
-    [item ID, count] pairs. No links."""
-    seen = state.setdefault("bags", {})
-    for char in sorted(chars):
-        inv = inventory_of(acct, char)
-        if inv is None:
-            continue
-        digest = hashlib.sha1(json.dumps(inv, sort_keys=True).encode()).hexdigest()[:12]
-        previous = seen.get(char)
-        parts = {k: hashlib.sha1(json.dumps(inv[k + "_n"]).encode()).hexdigest()[:12]
-                 for k in ("bags", "bank") if inv[k] is not None}
-        # Older shippers kept one digest for both containers. Seed the
-        # separate markers without re-dating the last observation.
-        known = previous if isinstance(previous, dict) else {}
-        seen[char] = {**known, **parts}
-        changed = [k for k, value in parts.items() if value != known.get(k)]
-        if previous == digest or not changed:
-            continue
-        at, basis = dated(*observed(acct / "SavedVariables" / "Syndicator.lua"))
-        fields = {field: inv[field] if k in changed else None for k in ("bags", "bank") for field in (k, k + "_n")}
-        # Keep the content ID stable when an old archive has only the commit's
-        # time. Readers use _time alongside this ID for repeated observations.
-        out.emit({"_time": iso(at), "feed": "wow-bags", "char": char, "source_id": f"bags:{char}:{digest}",
-                  "at_basis": basis,
-                  "_msg": f"{char}: " + ", ".join(f"{len(inv[k])} items in {k}" for k in changed),
-                  **fields})
-
-
 # ---------------------------------------------------------------------------
 # Auctionator (account SavedVariables/Auctionator.lua): your own price scans
 # ---------------------------------------------------------------------------
@@ -3906,8 +4104,6 @@ PLAYER_READER = 2
 # up to 0.13.5 sent one event per line (wowstats/otherplayers.py still
 # screens those). tests/test_otherplayers.py keeps the two copies equal.
 CL_RUN_KEYS = frozenset({"kind", "log", "first", "last", "lines", "unread", "version", "advanced"})
-PLAYER_KEYS = frozenset({"player", "context", "zone", "level", "class", "race", "dungeon", "role", "source",
-                         "guildmate"})
 
 
 def cl_standard(cols: list[str]) -> bool:
@@ -4884,70 +5080,90 @@ def fight_died(f: dict | None, x: dict, cols: list[str], dst: int, t: float) -> 
         fight_grew(f)
 
 
-def fight_damage(fs: dict, f: dict | None, x: dict, char: str | None, event: str, cols: list[str],
-                 src: int, dst: int, t: float) -> None:
-    """A damage line: the player's own (dealt by the player or a pet, or taken)
-    opens or extends the fight; anyone else's onto a unit of the fight is the
-    others' part of it."""
-    advanced = fs.get("advanced")
-    dealt = bool(src & AFFIL_MINE) and not dst & AFFIL_MINE
-    taken = (dst & OWN) == OWN and not src & AFFIL_MINE
-    if event == "SWING_DAMAGE_LANDED":  # an own swing's target level, its damage is the SWING_DAMAGE's
-        d = cl_damage(event, cols, advanced) if f and (dealt or taken) else None
-        grew = False
-        if d and dealt and d[3] and d[2] == cols[4] and CL_MOB.fullmatch(d[2]):
-            f["levels"][str(d[3])] = f["levels"].get(str(d[3]), 0) + d[0] - d[1]
-            if cols[4] in f["u"]:
-                f["u"][cols[4]]["lv"] = d[3]
-            grew = True
-        if f and not dealt and not taken and _own_unit(dst) and not src & AFFIL_MINE:  # onto his pet: its state
-            d = cl_damage(event, cols, advanced)
-            grew = fight_block(f, x, cl_unit(cols, 8, advanced), cols, src, dst, t, d[0] - d[1] if d else 0)
-        if f and (dealt or taken) and fight_block(f, x, cl_unit(cols, 8, advanced), cols, src, dst, t,
-                                                  d[0] - d[1] if d else 0):
-            grew = True
-        if grew:
-            fight_grew(f)
-        return
-    if not (dealt or taken):
-        if f and _own_unit(dst) and not src & AFFIL_MINE:  # onto the player's pet: its part of what was taken
-            d = cl_damage(event, cols, advanced)
-            if d is not None:
-                p = fight_pet(f, x, cols[4], cols[5], t)
-                p["tk"] += d[0] - d[1]
-                fight_block(f, x, cl_unit(cols, CL_DAMAGE[event], advanced), cols, src, dst, t, d[0] - d[1])
-                fight_on(f, cols[0], t)
-                fight_grew(f)
-            return
-        if src & AFFIL_MINE or dst & AFFIL_MINE:
-            return  # onto one of the player's own units
+def _swing_landed(f: dict | None, x: dict, cols: list[str], src: int, dst: int, t: float, advanced: int | None,
+                  dealt: bool, taken: bool) -> None:
+    """SWING_DAMAGE_LANDED: an own swing's target level (its damage is the
+    SWING_DAMAGE's), and the state of the units it names."""
+    event = "SWING_DAMAGE_LANDED"
+    d = cl_damage(event, cols, advanced) if f and (dealt or taken) else None
+    grew = False
+    if d and dealt and d[3] and d[2] == cols[4] and CL_MOB.fullmatch(d[2]):
+        f["levels"][str(d[3])] = f["levels"].get(str(d[3]), 0) + d[0] - d[1]
+        if cols[4] in f["u"]:
+            f["u"][cols[4]]["lv"] = d[3]
+        grew = True
+    if f and not dealt and not taken and _own_unit(dst) and not src & AFFIL_MINE:  # onto his pet: its state
         d = cl_damage(event, cols, advanced)
-        if d is None:
-            return
-        token = _token(cols[0], src)
-        u = f["u"].get(cols[4]) if f else None
-        fight_block(f if u is not None else None, x, cl_unit(cols, CL_DAMAGE[event], advanced), cols, src, dst, t,
-                    d[0] - d[1])
-        if u is not None:  # someone else's damage on a unit of the fight
-            u["o"] += d[0] - d[1]
-            u["by"][token] = u["by"].get(token, 0) + d[0] - d[1]
-            if cols[CL_DAMAGE[event] + advanced + 2] != "-1":
-                u["kb"] = token
-            if token.startswith("Player-"):
-                fight_player(f, x, token)
-            if d[3] and d[2] == cols[4]:
-                u["lv"] = d[3]
-            fight_grew(f)
-        elif CL_MOB.fullmatch(cols[4]):  # on a creature the player may fight next: kept NEAR_S seconds
-            near = x.setdefault("near", {})
-            n = near.get(cols[4]) or [t, 0, {}]
-            n[0], n[1] = t, n[1] + d[0] - d[1]
-            n[2][token] = n[2].get(token, 0) + d[0] - d[1]
-            near.pop(cols[4], None)
-            near[cols[4]] = n
-            for k in list(near)[:max(0, len(near) - NEAR_MAX)]:
-                del near[k]
+        grew = fight_block(f, x, cl_unit(cols, 8, advanced), cols, src, dst, t, d[0] - d[1] if d else 0)
+    if f and (dealt or taken) and fight_block(f, x, cl_unit(cols, 8, advanced), cols, src, dst, t,
+                                              d[0] - d[1] if d else 0):
+        grew = True
+    if grew:
+        fight_grew(f)
+
+
+def _onto_pet(f: dict, x: dict, event: str, cols: list[str], src: int, dst: int, t: float,
+              advanced: int | None) -> None:
+    """Someone's damage onto the player's pet: its part of what was taken."""
+    d = cl_damage(event, cols, advanced)
+    if d is not None:
+        p = fight_pet(f, x, cols[4], cols[5], t)
+        p["tk"] += d[0] - d[1]
+        fight_block(f, x, cl_unit(cols, CL_DAMAGE[event], advanced), cols, src, dst, t, d[0] - d[1])
+        fight_on(f, cols[0], t)
+        fight_grew(f)
+
+
+def _others_on_unit(f: dict, x: dict, u: dict, event: str, cols: list[str], token: str, d: tuple,
+                    advanced: int | None) -> None:
+    """Someone else's damage on a unit of the fight."""
+    u["o"] += d[0] - d[1]
+    u["by"][token] = u["by"].get(token, 0) + d[0] - d[1]
+    if cols[CL_DAMAGE[event] + advanced + 2] != "-1":
+        u["kb"] = token
+    if token.startswith("Player-"):
+        fight_player(f, x, token)
+    if d[3] and d[2] == cols[4]:
+        u["lv"] = d[3]
+    fight_grew(f)
+
+
+def _near(x: dict, cols: list[str], token: str, d: tuple, t: float) -> None:
+    """Damage on a creature the player may fight next: kept NEAR_S seconds,
+    the newest NEAR_MAX."""
+    near = x.setdefault("near", {})
+    n = near.get(cols[4]) or [t, 0, {}]
+    n[0], n[1] = t, n[1] + d[0] - d[1]
+    n[2][token] = n[2].get(token, 0) + d[0] - d[1]
+    near.pop(cols[4], None)
+    near[cols[4]] = n
+    for k in list(near)[:max(0, len(near) - NEAR_MAX)]:
+        del near[k]
+
+
+def _others_damage(f: dict | None, x: dict, event: str, cols: list[str], src: int, dst: int, t: float,
+                   advanced: int | None) -> None:
+    """A damage line neither dealt nor taken by the player."""
+    if f and _own_unit(dst) and not src & AFFIL_MINE:
+        _onto_pet(f, x, event, cols, src, dst, t, advanced)
         return
+    if src & AFFIL_MINE or dst & AFFIL_MINE:
+        return  # onto one of the player's own units
+    d = cl_damage(event, cols, advanced)
+    if d is None:
+        return
+    token = _token(cols[0], src)
+    u = f["u"].get(cols[4]) if f else None
+    fight_block(f if u is not None else None, x, cl_unit(cols, CL_DAMAGE[event], advanced), cols, src, dst, t,
+                d[0] - d[1])
+    if u is not None:
+        _others_on_unit(f, x, u, event, cols, token, d, advanced)
+    elif CL_MOB.fullmatch(cols[4]):
+        _near(x, cols, token, d, t)
+
+
+def _own_line(fs: dict, f: dict | None, x: dict, char: str | None, t: float) -> dict:
+    """The fight a line of the player's own opens or extends."""
     if f is None:
         f = fight_open(fs, x, char, t)
     # A pet's line can open a fight before a line names the player (several
@@ -4956,7 +5172,10 @@ def fight_damage(fs: dict, f: dict | None, x: dict, char: str | None, event: str
     f["end"] = t
     fight_grew(f)
     fight_casts(f, x, t)
-    d = cl_damage(event, cols, advanced)
+    return f
+
+
+def _hit_counted(fs: dict, f: dict, cols: list[str], t: float, dealt: bool) -> None:
     fs["damage_lines"] = fs.get("damage_lines", 0) + 1
     if dealt:
         f["hits"] += 1
@@ -4965,32 +5184,33 @@ def fight_damage(fs: dict, f: dict | None, x: dict, char: str | None, event: str
         f["last_hit"] = t
         if CL_MOB.fullmatch(cols[4]) and cols[4] not in f["mobs"]:
             f["mobs"][cols[4]] = 1  # a creature's GUID, kept in the state only until the fight closes
-    if d is None:
-        f["unparsed"] += 1
-        fs["unparsed"] = fs.get("unparsed", 0) + 1
-        return
+
+
+def _damage_taken(f: dict, x: dict, cols: list[str], src: int, dst: int, t: float, d: tuple, spell: str,
+                  name: str, block) -> None:
+    amount, overkill, unit, level = d
+    f["taken"] += amount - overkill
+    u = fight_unit(f, x, cols[0], cols[1], src)
+    u["tk"] += amount - overkill
+    u.setdefault("a0", t)
+    u["a1"] = t
+    if level and unit == cols[0] and CL_MOB.fullmatch(unit):
+        u["lv"] = level
+    if cols[0].startswith("Player-"):
+        fight_player(f, x, cols[0])
+    m = None if "pc" in u else CL_MOB.fullmatch(cols[0])
+    k = f"{'c' + m[1] if m else cols[0]}|{spell}"
+    s = f["tk"].setdefault(k, [cols[1] if m else None, name, 0, 0])
+    s[2] += amount - overkill
+    s[3] += 1
+    fight_hit(x, [t, "c" + m[1] if m else cols[0], cols[1] if m else None, spell, name, amount - overkill])
+    fight_block(f, x, block, cols, src, dst, t, amount - overkill)
+
+
+def _damage_dealt(f: dict, x: dict, event: str, cols: list[str], src: int, dst: int, t: float, d: tuple,
+                  spell: str, name: str, block, advanced: int | None) -> None:
     amount, overkill, unit, level = d
     base = CL_DAMAGE[event]
-    spell, name = (cols[8], cols[9]) if base == 11 else ("0", "Melee")
-    block = cl_unit(cols, base, advanced)
-    if taken:
-        f["taken"] += amount - overkill
-        u = fight_unit(f, x, cols[0], cols[1], src)
-        u["tk"] += amount - overkill
-        u.setdefault("a0", t)
-        u["a1"] = t
-        if level and unit == cols[0] and CL_MOB.fullmatch(unit):
-            u["lv"] = level
-        if cols[0].startswith("Player-"):
-            fight_player(f, x, cols[0])
-        m = None if "pc" in u else CL_MOB.fullmatch(cols[0])
-        k = f"{'c' + m[1] if m else cols[0]}|{spell}"
-        s = f["tk"].setdefault(k, [cols[1] if m else None, name, 0, 0])
-        s[2] += amount - overkill
-        s[3] += 1
-        fight_hit(x, [t, "c" + m[1] if m else cols[0], cols[1] if m else None, spell, name, amount - overkill])
-        fight_block(f, x, block, cols, src, dst, t, amount - overkill)
-        return
     f["damage"] += amount - overkill
     f["overkill"] += overkill
     own = src & TYPE_MASK == TYPE_PLAYER
@@ -5022,6 +5242,36 @@ def fight_damage(fs: dict, f: dict | None, x: dict, char: str | None, event: str
     if own and f["op"] is None and fight_act(f, x, event, spell, cols[4], t):
         f["op"] = [spell, name]
     fight_block(f, x, block, cols, src, dst, t, amount - overkill)
+
+
+def fight_damage(fs: dict, f: dict | None, x: dict, char: str | None, event: str, cols: list[str],
+                 src: int, dst: int, t: float) -> None:
+    """A damage line: the player's own (dealt by the player or a pet, or taken)
+    opens or extends the fight; anyone else's onto a unit of the fight is the
+    others' part of it."""
+    advanced = fs.get("advanced")
+    dealt = bool(src & AFFIL_MINE) and not dst & AFFIL_MINE
+    taken = (dst & OWN) == OWN and not src & AFFIL_MINE
+    if event == "SWING_DAMAGE_LANDED":
+        _swing_landed(f, x, cols, src, dst, t, advanced, dealt, taken)
+        return
+    if not (dealt or taken):
+        _others_damage(f, x, event, cols, src, dst, t, advanced)
+        return
+    f = _own_line(fs, f, x, char, t)
+    d = cl_damage(event, cols, advanced)
+    _hit_counted(fs, f, cols, t, dealt)
+    if d is None:
+        f["unparsed"] += 1
+        fs["unparsed"] = fs.get("unparsed", 0) + 1
+        return
+    base = CL_DAMAGE[event]
+    spell, name = (cols[8], cols[9]) if base == 11 else ("0", "Melee")
+    block = cl_unit(cols, base, advanced)
+    if taken:
+        _damage_taken(f, x, cols, src, dst, t, d, spell, name, block)
+    else:
+        _damage_dealt(f, x, event, cols, src, dst, t, d, spell, name, block, advanced)
 
 
 def fight_act(f: dict, x: dict, event: str, spell: str, unit: str, t: float) -> bool:
@@ -5056,75 +5306,139 @@ def fight_struck(x: dict, event: str, cols: list[str], src: int, dst: int, t: fl
             del struck[k]
 
 
+def _own_cast(f: dict | None, x: dict, cols: list[str], src: int, dst: int, t: float, at: int) -> None:
+    """SPELL_CAST_SUCCESS by the player: the cast, and between fights what
+    each spell cost, for the heals on the player (fight_gap)."""
+    if src & OWN != OWN:
+        return
+    hostile = cols[4] != ZERO_GUID and not dst & AFFIL_MINE and bool(dst & 0x60)
+    # a finisher: a cast whose cost spends combo points (the block's own cost column, cl_finisher)
+    points = cl_finisher(cl_power(cols, at))
+    x.setdefault("casts", []).append([t, cols[8], cols[9], hostile, points, cols[4] == ZERO_GUID])
+    if f:
+        fight_on(f, cols[4], t)
+    else:
+        main = next((r for r in cl_power(cols, at) or [] if r[0] != "combo_points"), None)
+        spent = x.setdefault("gap_cast", {})
+        spent[cols[8]] = spent.get(cols[8], 0) + (main[3] if main else 0)
+
+
+def _heal_amounts(cols: list[str]) -> tuple[int, int] | None:
+    """(healed, overhealed) of a heal line, None when its columns aren't numbers."""
+    try:
+        over = max(0, int(cols[32]))
+        return max(0, int(cols[30]) - over), over
+    except ValueError:
+        return None
+
+
+def _gap_heal(x: dict, heal: int, over: int, spell: str) -> None:
+    """A heal on the player between fights."""
+    g = x.setdefault("gap", [0, 0])
+    g[0] += heal
+    g[1] += over
+    if spell not in (hs := x.setdefault("gap_heal_spells", [])):
+        hs.append(spell)
+
+
+def _fight_heal(f: dict, x: dict, cols: list[str], src: int, dst: int, heal: int, over: int) -> bool:
+    """A heal during the fight, by or on the player; True when it grew the fight."""
+    grew = False
+    if src & OWN == OWN:
+        if dst & OWN == OWN:
+            f["hs"] = f.get("hs", 0) + heal
+            f["ohs"] = f.get("ohs", 0) + over
+        elif _own_unit(dst):
+            f["hpet"] = f.get("hpet", 0) + heal
+        if cols[8] not in (hsp := f.setdefault("hsp", [])):
+            hsp.append(cols[8])
+    if dst & OWN == OWN:
+        f["ht"] += heal
+        f["oht"] += over
+        grew = True
+        if cols[0].startswith("Player-") and not src & AFFIL_MINE:
+            p = fight_player(f, x, cols[0])
+            p["h2"] = p.get("h2", 0) + heal
+    if src & OWN == OWN:
+        f["hd"] += heal
+        f["ohd"] += over
+        grew = True
+        if cols[4].startswith("Player-") and not dst & AFFIL_MINE:
+            p = fight_player(f, x, cols[4])
+            p["hf"] = p.get("hf", 0) + heal
+    return grew
+
+
+def _block_line(f: dict | None, x: dict, event: str, cols: list[str], src: int, dst: int, t: float,
+                advanced: int, at: tuple[int, int]) -> None:
+    """A line with an advanced block (CL_BLOCKS): a cast, a fall, a heal."""
+    if len(cols) != at[1]:
+        return
+    grew = fight_block(f, x, cl_unit(cols, at[0], advanced), cols, src, dst, t)
+    if event == "SPELL_CAST_SUCCESS":
+        _own_cast(f, x, cols, src, dst, t, at[0])
+    elif event == "ENVIRONMENTAL_DAMAGE":
+        if dst & OWN == OWN and cols[28].isdigit():  # a fall opens no fight, and can still end the player
+            fight_hit(x, [t, "env", cols[27], "0", cols[27], int(cols[28])])
+            grew = f is not None
+    elif f or src & OWN == OWN and dst & OWN == OWN:  # a heal: in the fight, or on the player between fights
+        amounts = _heal_amounts(cols)
+        if amounts is None:
+            return
+        if f:
+            grew = _fight_heal(f, x, cols, src, dst, *amounts) or grew
+        else:
+            _gap_heal(x, *amounts, cols[8])
+    if grew and f:
+        fight_grew(f)
+
+
+def _absorbed(f: dict, cols: list[str], dst: int, foe: str | None, t: float) -> None:
+    if dst & OWN == OWN and len(cols) in (18, 21) and cols[-3].isdigit():
+        f["abs"] += int(cols[-3])
+        fight_grew(f)
+    if len(cols) in (18, 21) and cols[-3].isdigit() and _flags(cols[-8]) & OWN == OWN:
+        f["ao"] = f.get("ao", 0) + int(cols[-3])  # the player's own shield, on anyone
+        fight_grew(f)
+    if foe:
+        fight_on(f, foe, t)
+
+
+def _missed(f: dict, x: dict, cols: list[str], src: int, dst: int, foe: str | None, t: float) -> None:
+    if dst & OWN == OWN and not src & AFFIL_MINE:
+        u = fight_unit(f, x, cols[0], cols[1], src)  # an attack that did no damage is still an attacker
+        u.setdefault("a0", t)
+        u["a1"] = t
+        if cols[0].startswith("Player-"):
+            fight_player(f, x, cols[0])
+        fight_grew(f)
+    if foe and "EVADE" not in cols[8:12]:
+        fight_on(f, foe, t)
+
+
+def _foe(cols: list[str], src: int, dst: int) -> str | None:
+    """The other unit of a line between the player's side and one that isn't."""
+    if dst & OWN == OWN and not src & AFFIL_MINE:
+        return cols[0]
+    return cols[4] if src & AFFIL_MINE and not dst & AFFIL_MINE else None
+
+
+def _party_kill(f: dict, cols: list[str], src: int) -> None:
+    u = f["u"].get(cols[4])
+    if u is not None:
+        u["pk"] = ("me" if src & TYPE_MASK == TYPE_PLAYER else "pet") if src & AFFIL_MINE else _token(cols[0], src)
+        fight_grew(f)
+
+
 def fight_other(f: dict | None, x: dict, event: str, cols: list[str], src: int, dst: int, t: float,
                 advanced: int) -> None:
     """The lines that are no damage: heals, absorbs, casts, auras, misses,
     PARTY_KILL, a summon's owner, a fall. `foe`: the other unit of a line
     between the player's side and one that isn't (fight_on)."""
-    foe = cols[0] if dst & OWN == OWN and not src & AFFIL_MINE else (
-        cols[4] if src & AFFIL_MINE and not dst & AFFIL_MINE else None)
+    foe = _foe(cols, src, dst)
     at = CL_BLOCKS.get(event)
     if at:
-        if len(cols) != at[1]:
-            return
-        grew = fight_block(f, x, cl_unit(cols, at[0], advanced), cols, src, dst, t)
-        if event == "SPELL_CAST_SUCCESS":
-            if src & OWN == OWN:
-                hostile = cols[4] != ZERO_GUID and not dst & AFFIL_MINE and bool(dst & 0x60)
-                # a finisher: a cast whose cost spends combo points (the block's own cost column, cl_finisher)
-                points = cl_finisher(cl_power(cols, at[0]))
-                x.setdefault("casts", []).append([t, cols[8], cols[9], hostile, points, cols[4] == ZERO_GUID])
-                if f:
-                    fight_on(f, cols[4], t)
-                else:  # between fights: what each spell cost, for the heals on the player (fight_gap)
-                    main = next((r for r in cl_power(cols, at[0]) or [] if r[0] != "combo_points"), None)
-                    spent = x.setdefault("gap_cast", {})
-                    spent[cols[8]] = spent.get(cols[8], 0) + (main[3] if main else 0)
-        elif event == "ENVIRONMENTAL_DAMAGE":
-            if dst & OWN == OWN and cols[28].isdigit():  # a fall opens no fight, and can still end the player
-                fight_hit(x, [t, "env", cols[27], "0", cols[27], int(cols[28])])
-                grew = f is not None
-        elif not f and src & OWN == OWN and dst & OWN == OWN:  # a heal on the player between fights
-            try:
-                over = max(0, int(cols[32]))
-                heal = max(0, int(cols[30]) - over)
-            except ValueError:
-                return
-            g = x.setdefault("gap", [0, 0])
-            g[0] += heal
-            g[1] += over
-            if cols[8] not in (hs := x.setdefault("gap_heal_spells", [])):
-                hs.append(cols[8])
-        elif f:  # a heal
-            try:
-                over = max(0, int(cols[32]))
-                heal = max(0, int(cols[30]) - over)
-            except ValueError:
-                return
-            if src & OWN == OWN:
-                if dst & OWN == OWN:
-                    f["hs"] = f.get("hs", 0) + heal
-                    f["ohs"] = f.get("ohs", 0) + over
-                elif _own_unit(dst):
-                    f["hpet"] = f.get("hpet", 0) + heal
-                if cols[8] not in (hsp := f.setdefault("hsp", [])):
-                    hsp.append(cols[8])
-            if dst & OWN == OWN:
-                f["ht"] += heal
-                f["oht"] += over
-                grew = True
-                if cols[0].startswith("Player-") and not src & AFFIL_MINE:
-                    p = fight_player(f, x, cols[0])
-                    p["h2"] = p.get("h2", 0) + heal
-            if src & OWN == OWN:
-                f["hd"] += heal
-                f["ohd"] += over
-                grew = True
-                if cols[4].startswith("Player-") and not dst & AFFIL_MINE:
-                    p = fight_player(f, x, cols[4])
-                    p["hf"] = p.get("hf", 0) + heal
-        if grew and f:
-            fight_grew(f)
+        _block_line(f, x, event, cols, src, dst, t, advanced, at)
     elif event in CL_AURAS:
         fight_aura(f, x, event, cols, src, dst, t)
         if f and foe and len(cols) > 11 and cols[11] == "DEBUFF" and not event.startswith("SPELL_AURA_REMOVED"):
@@ -5135,29 +5449,11 @@ def fight_other(f: dict | None, x: dict, event: str, cols: list[str], src: int, 
     elif not f:
         return
     elif event == "SPELL_ABSORBED":
-        if dst & OWN == OWN and len(cols) in (18, 21) and cols[-3].isdigit():
-            f["abs"] += int(cols[-3])
-            fight_grew(f)
-        if len(cols) in (18, 21) and cols[-3].isdigit() and _flags(cols[-8]) & OWN == OWN:
-            f["ao"] = f.get("ao", 0) + int(cols[-3])  # the player's own shield, on anyone
-            fight_grew(f)
-        if foe:
-            fight_on(f, foe, t)
+        _absorbed(f, cols, dst, foe, t)
     elif event == "PARTY_KILL":
-        u = f["u"].get(cols[4])
-        if u is not None:
-            u["pk"] = ("me" if src & TYPE_MASK == TYPE_PLAYER else "pet") if src & AFFIL_MINE else _token(cols[0], src)
-            fight_grew(f)
+        _party_kill(f, cols, src)
     elif event.endswith("_MISSED"):
-        if dst & OWN == OWN and not src & AFFIL_MINE:
-            u = fight_unit(f, x, cols[0], cols[1], src)  # an attack that did no damage is still an attacker
-            u.setdefault("a0", t)
-            u["a1"] = t
-            if cols[0].startswith("Player-"):
-                fight_player(f, x, cols[0])
-            fight_grew(f)
-        if foe and "EVADE" not in cols[8:12]:
-            fight_on(f, foe, t)
+        _missed(f, x, cols, src, dst, foe, t)
 
 
 def fight_state(f: dict) -> dict:
@@ -5217,30 +5513,32 @@ def _most_at_once(spans: list[tuple[float, float]]) -> int:
     return most
 
 
-def fight_detail(f: dict, x: dict, known: frozenset | set, realm: str | None) -> dict:
-    """The fight's nested fields, from its state: see the comment above
-    FIGHT_READER for what each one is."""
-    fight_aoe(f)  # the last instants of each spell
-    start, end, dmg = f["start"], f["end"], f["damage"]
-    owners = x.get("owners") or {}
+class _FightPeople:
+    """Who the units of a fight are: players by the key the event names them
+    by (none for a name refused, name_refused), pets by their owner."""
 
-    def player_of_unit(guid: str) -> str | None:
+    def __init__(self, f: dict, x: dict, known: frozenset | set, realm: str | None):
+        self.f, self.x, self.known, self.realm = f, x, known, realm
+        self.owners = x.get("owners") or {}
+        self.refused: dict[str, str] = {}  # player GUID -> why its name isn't sent (name_refused)
+        self.players: dict[str, dict] = {}
+        self.loose: set[str] = set()  # pets with no owner known
+
+    def player_of_unit(self, guid: str) -> str | None:
         """The player a GUID is or belongs to, None for a pet with no owner known."""
-        return guid if guid.startswith("Player-") else (owners.get(guid) or [None])[0]
+        return guid if guid.startswith("Player-") else (self.owners.get(guid) or [None])[0]
 
-    refused: dict[str, str] = {}  # player GUID -> why its name isn't sent (name_refused)
-
-    def key_of(guid: str) -> str | None:
-        raw = fight_player(f, x, guid)["n"]
-        key = nfc(cl_player(raw, known, realm)[0]) if raw else None
-        if not key or key in known:
+    def key_of(self, guid: str) -> str | None:
+        raw = fight_player(self.f, self.x, guid)["n"]
+        key = nfc(cl_player(raw, self.known, self.realm)[0]) if raw else None
+        if not key or key in self.known:
             return None
         if why := name_refused(key):
-            refused[guid] = why
+            self.refused[guid] = why
             return None
         return key
 
-    def killer(u: dict) -> dict:
+    def killer(self, u: dict) -> dict:
         if "t1" not in u:
             return {}
         tok = u.get("kb") or u.get("pk")
@@ -5250,75 +5548,93 @@ def fight_detail(f: dict, x: dict, known: frozenset | set, realm: str | None) ->
             return {"kill_by": "creature"}
         if tok is None:
             return {"kill_by": "unknown"}
-        owner = player_of_unit(tok)
-        return {"kill_by": "player", "kill_player": key_of(owner) if owner else None}
+        owner = self.player_of_unit(tok)
+        return {"kill_by": "player", "kill_player": self.key_of(owner) if owner else None}
 
-    def source(tok: str, name) -> dict:
+    def source(self, tok: str, name) -> dict:
         """Who hit the player, as the event names it."""
         if tok == "env":
             return {"kind": "environment", "name": name}
         if tok[0] == "c" and tok[1:].isdigit():
             return {"kind": "creature", "npc": int(tok[1:]), "name": name}
-        owner = player_of_unit(tok)
-        return {"kind": "player", "player": key_of(owner)} if owner else {"kind": "pet"}
+        owner = self.player_of_unit(tok)
+        return {"kind": "player", "player": self.key_of(owner)} if owner else {"kind": "pet"}
 
-    players: dict[str, dict] = {}
-    loose: set[str] = set()  # pets with no owner known
-
-    def entry(guid: str) -> dict | None:
-        owner = player_of_unit(guid)
+    def entry(self, guid: str) -> dict | None:
+        owner = self.player_of_unit(guid)
         if owner is None:
-            loose.add(guid)
+            self.loose.add(guid)
             return None
-        return players.setdefault(owner, {})
+        return self.players.setdefault(owner, {})
 
+
+def _fight_units(f: dict, who: _FightPeople, start: float) -> tuple[list, list, int]:
+    """(the creatures, each attacker's (first, last) attack, the others'
+    damage) of the fight's units; the players among them go to who.players."""
     creatures, attacks, others = [], [], 0
     for guid, u in f["u"].items():
         others += u["o"]
         for tok, n in u["by"].items():
-            if tok != "npc" and (p := entry(tok)) is not None:
+            if tok != "npc" and (p := who.entry(tok)) is not None:
                 p["damage"] = p.get("damage", 0) + n
         m = None if "pc" in u else CL_MOB.fullmatch(guid)
-        if not m:  # a player, or a player's pet: an opponent
-            if "a0" in u:  # it attacked the player: part of the pull's size, as a creature is
-                attacks.append((u["a0"], u["a1"]))
-            p = entry(guid)
-            if p is None:
-                continue
-            p["side"] = "opponent"
-            p["damage_from_me"] = p.get("damage_from_me", 0) + u["d"]
-            p["damage_to_me"] = p.get("damage_to_me", 0) + u["tk"]
-            if guid.startswith("Player-"):
-                p.update(hp_max=u.get("hp"), died="t1" in u or None, **killer(u))
-            continue
-        if "a0" in u:
+        if "a0" in u:  # it attacked the player: part of the pull's size (a player or a pet too)
             attacks.append((u["a0"], u["a1"]))
+        if not m:  # a player, or a player's pet: an opponent
+            _opponent(who, guid, u)
+            continue
         pw = (u.get("pw") or [[None, None, None]])[0]
         creatures.append({"npc": int(m[1]), "name": u["n"], "level": u.get("lv"), "hp_max": u.get("hp"),
                           "hp_first": u.get("h0"), "power_type": pw[0], "power_first": pw[1], "power_max": pw[2],
                           "first_s": round(u["t0"] - start, 3) if "t0" in u else None,
                           "died_s": round(u["t1"] - start, 3) if "t1" in u else None,
                           "damage": u["d"], "damage_others": u["o"], "others": len(u["by"]),
-                          "damage_to_me": u["tk"], **killer(u)})
+                          "damage_to_me": u["tk"], **who.killer(u)})
+    return creatures, attacks, others
+
+
+def _opponent(who: _FightPeople, guid: str, u: dict) -> None:
+    p = who.entry(guid)
+    if p is None:
+        return
+    p["side"] = "opponent"
+    p["damage_from_me"] = p.get("damage_from_me", 0) + u["d"]
+    p["damage_to_me"] = p.get("damage_to_me", 0) + u["tk"]
+    if guid.startswith("Player-"):
+        p.update(hp_max=u.get("hp"), died="t1" in u or None, **who.killer(u))
+
+
+def _fight_people(f: dict, x: dict, who: _FightPeople) -> list[dict]:
+    """The players of the fight, allies (who healed or was healed) and opponents."""
     for guid, p in f["pl"].items():
         if p.get("h2") or p.get("hf"):
-            players.setdefault(guid, {}).update(heal_to_me=p.get("h2"), heal_from_me=p.get("hf"))
+            who.players.setdefault(guid, {}).update(heal_to_me=p.get("h2"), heal_from_me=p.get("hf"))
     people = []
-    for guid, p in players.items():
+    for guid, p in who.players.items():
         fl = fight_player(f, x, guid)["fl"]
-        people.append({"player": key_of(guid), "aff": "party" if fl & 0x2 else "raid" if fl & 0x4 else "outsider",
+        people.append({"player": who.key_of(guid), "aff": "party" if fl & 0x2 else "raid" if fl & 0x4 else "outsider",
                        "reaction": "hostile" if fl & 0x40 else "neutral" if fl & 0x20 else "friendly"
                        if fl & 0x10 else None, "side": p.get("side", "ally"), **{k: v for k, v in p.items()
                                                                                   if k != "side"}})
     people.sort(key=lambda p: (p["side"], p.get("player") or "~", -(p.get("damage") or 0)))
+    return people
+
+
+def _taken_rows(rows, who: _FightPeople) -> dict[tuple, dict]:
+    """Damage taken per source and spell, from (tok, name, spell, spell_name, damage, hits)."""
     taken: dict[tuple, dict] = {}
-    for key, (name, spell_name, n, hits) in f["tk"].items():
-        tok, _, spell = key.rpartition("|")
-        who = source(tok, name)
-        row = taken.setdefault((json.dumps(who, sort_keys=True), spell),
-                               {**who, "spell": int(spell), "spell_name": spell_name, "damage": 0, "hits": 0})
+    for tok, name, spell, spell_name, n, hits in rows:
+        src = who.source(tok, name)
+        row = taken.setdefault((json.dumps(src, sort_keys=True), spell),
+                               {**src, "spell": int(spell), "spell_name": spell_name, "damage": 0, "hits": 0})
         row["damage"] += n
         row["hits"] += hits
+    return taken
+
+
+def _aura_uptime(f: dict, x: dict, start: float, end: float) -> dict[tuple, list]:
+    """Seconds each aura was up during the fight, on the player or a unit of
+    it (the auras still on count to the end)."""
     up: dict[tuple, list] = {}
     live = [[k.rpartition("|")[0], k.rpartition("|")[2], v[0], v[1], end] for k, v in (x.get("auras") or {}).items()]
     for on, spell, name, a, b in [*f["au"], *live]:
@@ -5328,35 +5644,30 @@ def fight_detail(f: dict, x: dict, known: frozenset | set, realm: str | None) ->
         if secs > 0:
             row = up.setdefault(("self" if on == "S" else "target", spell), [name, 0.0])
             row[1] += secs
+    return up
+
+
+def _fight_deaths(f: dict, who: _FightPeople, start: float) -> list[dict]:
     deaths = []
     for t, hits in f["dth"]:
-        by: dict[tuple, dict] = {}
-        for _ht, tok, name, spell, spell_name, n in hits:
-            who = source(tok, name)
-            row = by.setdefault((json.dumps(who, sort_keys=True), spell),
-                                {**who, "spell": int(spell), "spell_name": spell_name, "damage": 0, "hits": 0})
-            row["damage"] += n
-            row["hits"] += 1
+        by = _taken_rows(((tok, name, spell, spell_name, n, 1) for _ht, tok, name, spell, spell_name, n in hits), who)
         last = hits[-1] if hits else None
         deaths.append({"s": round(t - start, 3),
-                       "last": {**source(last[1], last[2]), "spell": int(last[3]), "spell_name": last[4],
+                       "last": {**who.source(last[1], last[2]), "spell": int(last[3]), "spell_name": last[4],
                                 "amount": last[5]} if last else None,
                        "taken": sorted(by.values(), key=lambda r: -r["damage"])})
-    pvp = any("pc" in u for u in f["u"].values())
-    won = any(p.get("died") and p.get("side") == "opponent" for p in people)
+    return deaths
 
-    def lean(v):
-        if isinstance(v, dict):
-            return {k: lean(w) for k, w in v.items() if w is not None}
-        return [lean(w) for w in v] if isinstance(v, list) else v
 
+def _lean(v):
+    """v without its None values, at every depth."""
+    if isinstance(v, dict):
+        return {k: _lean(w) for k, w in v.items() if w is not None}
+    return [_lean(w) for w in v] if isinstance(v, list) else v
+
+
+def _heal_fields(f: dict) -> dict:
     return {
-        "spells": lean([{"id": int(k[1:]), "name": s[0], "by": {"p": "pet", "s": "shield"}.get(k[0]), "damage": s[1],
-                         "overkill": s[2], "hits": s[3], "crits": s[4], "casts": s[5],
-                         "points": s[6] or None}
-                        for k, s in sorted(f["sp"].items(), key=lambda kv: (-kv[1][1], kv[0]))]),
-        "opener": {"id": int(f["op"][0]), "name": f["op"][1]} if f["op"] else None,
-        "taken": lean(sorted(taken.values(), key=lambda r: (-r["damage"], r["spell"]))),
         "absorbed": f["abs"], "heal_taken": f["ht"], "overheal_taken": f["oht"], "heal_done": f["hd"],
         "overheal_done": f["ohd"], "heal_self": f.get("hs", 0), "overheal_self": f.get("ohs", 0),
         "heal_pet": f.get("hpet", 0), "heal_spells": [int(s) for s in f.get("hsp") or [] if s.isdigit()] or None,
@@ -5365,22 +5676,53 @@ def fight_detail(f: dict, x: dict, known: frozenset | set, realm: str | None) ->
            if f.get("gap") else {}),
         "hp_low": f["hp"][0] if f["hp"] else None, "hp_low_max": f["hp"][1] if f["hp"] else None,
         "hp_low_time": iso(f["hp"][2]) if f["hp"] else None,
+    }
+
+
+def _pvp_fields(f: dict, people: list[dict], deaths: list[dict], who: _FightPeople) -> dict:
+    pvp = any("pc" in u for u in f["u"].values())
+    won = any(p.get("died") and p.get("side") == "opponent" for p in people)
+    return {
+        "pvp": True if pvp else None,
+        "pvp_outcome": (("both" if won else "died") if deaths else "killed" if won else "neither") if pvp else None,
+        "names_dropped": len(who.refused) or None,
+        "names_placeholder": sum(1 for why in who.refused.values() if why == "placeholder") or None,
+    }
+
+
+def fight_detail(f: dict, x: dict, known: frozenset | set, realm: str | None) -> dict:
+    """The fight's nested fields, from its state: see the comment above
+    FIGHT_READER for what each one is."""
+    fight_aoe(f)  # the last instants of each spell
+    start, end, dmg = f["start"], f["end"], f["damage"]
+    who = _FightPeople(f, x, known, realm)
+    creatures, attacks, others = _fight_units(f, who, start)
+    people = _fight_people(f, x, who)
+    taken = _taken_rows(((key.rpartition("|")[0], name, key.rpartition("|")[2], spell_name, n, hits)
+                         for key, (name, spell_name, n, hits) in f["tk"].items()), who)
+    up = _aura_uptime(f, x, start, end)
+    deaths = _fight_deaths(f, who, start)
+    return {
+        "spells": _lean([{"id": int(k[1:]), "name": s[0], "by": {"p": "pet", "s": "shield"}.get(k[0]), "damage": s[1],
+                          "overkill": s[2], "hits": s[3], "crits": s[4], "casts": s[5],
+                          "points": s[6] or None}
+                         for k, s in sorted(f["sp"].items(), key=lambda kv: (-kv[1][1], kv[0]))]),
+        "opener": {"id": int(f["op"][0]), "name": f["op"][1]} if f["op"] else None,
+        "taken": _lean(sorted(taken.values(), key=lambda r: (-r["damage"], r["spell"]))),
+        **_heal_fields(f),
         **fight_state(f), **fight_pets(f),
         "attackers": len(attacks), "attackers_peak": _most_at_once(attacks),
         "damage_others": others, "own_share": round(dmg / (dmg + others), 4) if dmg + others else None,
-        "others": len(players), "other_pets": len(loose),
-        "players": lean(people) or None, "creatures": lean(creatures) or None,
+        "others": len(who.players), "other_pets": len(who.loose),
+        "players": _lean(people) or None, "creatures": _lean(creatures) or None,
         "auras": [{"id": int(spell), "name": name, "on": on, "up_s": round(secs, 1)}
                   for (on, spell), (name, secs) in sorted(up.items(), key=lambda kv: (kv[0][0], -kv[1][1], kv[0][1]))
                   if spell.isdigit() and round(secs, 1) > 0] or None,
         "auras_late": [{"id": int(i), "name": n} for i, n in f["late"] if i.isdigit()] or None,
         "log_start": iso(x["seg"]) if x.get("seg") else None,
         "auras_listed": True if x.get("listed") else None,
-        "deaths": lean(deaths) or None,
-        "pvp": True if pvp else None,
-        "pvp_outcome": (("both" if won else "died") if deaths else "killed" if won else "neither") if pvp else None,
-        "names_dropped": len(refused) or None,
-        "names_placeholder": sum(1 for why in refused.values() if why == "placeholder") or None,
+        "deaths": _lean(deaths) or None,
+        **_pvp_fields(f, people, deaths, who),
     }
 
 
@@ -5723,6 +6065,106 @@ def cl_run(path: Path, fs: dict, char: str, read: int, first: float, last: float
               "advanced": head[2] == "1" if len(head) > 2 and head[1] == "ADVANCED_LOG_ENABLED" else None})
 
 
+def _legacy_log(logs: list[Path], st: dict, state: dict) -> Path | None:
+    """The log a shipper from before cl_companion_tail read last: its tail
+    gives the companions once."""
+    if "cl_companion_tail" in state:
+        return None
+    checked = [p for p in logs if st.get(p.name, {}).get("version") and st[p.name].get("offset")]
+    return max(checked, key=lambda p: st[p.name]["version"][3], default=None)
+
+
+def _log_state(st: dict, path: Path) -> dict:
+    """The log's state from the last run, as this run reads it."""
+    fs = dict(st.get(path.name) or {})
+    for k in ("tick", "copies"):  # a shipper up to 0.13.5 numbered the lines it sent
+        fs.pop(k, None)
+    for k in ("fight", "x"):  # the fight still open at the last run's end goes on from where it was
+        if k in fs:
+            fs[k] = json.loads(json.dumps(fs[k]))
+    return fs
+
+
+def _catch_up(path: Path, fs: dict, opened, old: int, legacy: Path | None, our_chars: set[str],
+              fallback_char: str | None, state: dict, out: Out) -> None:
+    """What an older reader left: the fights and sightings read again from
+    the start (cl_reread, cl_reseen), the companions of the legacy log's tail."""
+    if fs.get("offset") and fs.get("reader", 1) < FIGHT_READER:
+        cl_reread(path, fs, our_chars, fallback_char, state, out)
+    fs["reader"] = FIGHT_READER
+    if fs.get("offset") and fs.get("seen", 1) < PLAYER_READER:
+        cl_reseen(path.name, fs, path, our_chars, fallback_char, state, out)
+    fs["seen"] = PLAYER_READER
+    if path == legacy and (opened is None or opened[1] == old):
+        if opened:
+            fs["version"] = opened[3]
+        cl_companion_tail(path, old, fs, state)
+
+
+def _read_new_lines(opened, fs: dict, char: str | None, our_chars: set[str], state: dict, seen_players: dict,
+                    out: Out) -> tuple[str | None, int, float | None, float | None]:
+    """The log's new lines, each to the readers (the fight, the companions,
+    the sightings): (the character at the end, lines read, first and last time)."""
+    read, first, last = 0, None, None
+    for raw in (raw for data in (cl_blocks(opened, fs) if opened else ()) for raw in data.splitlines()):
+        line = raw.decode("utf-8", "replace")
+        m = CL_LINE.match(line)
+        if not m:
+            continue
+        t = cl_time(m)
+        read, first, last = read + 1, t if first is None else first, t
+        event, rest = m.group(9), m.group(10) or ""
+        cols = next(csv.reader([rest]), []) if rest else []
+        char, owner = cl_turn(event, cols, fs, char, our_chars, state)
+        cl_companion(event, cols, owner, t, fs, state)
+        fight_line(fs, char, event, cols, t, out, our_chars | {char} if char else our_chars,
+                   state.get("cl_realm"))
+        if event == "ZONE_CHANGE" and len(cols) >= 2:
+            fs["zone"] = cols[1]
+        cl_sightings(cols, t, char, fs.get("zone"), our_chars, state.get("cl_realm"), seen_players, out)
+    return char, read, first, last
+
+
+def _keep_copy(path: Path, fs: dict, out: Out) -> None:
+    try:
+        cl_archive(path, fs)
+    except OSError as e:  # a convenience beside the feed: logged and counted, the feed goes on
+        out.fail("combat log archive copy")
+        log(f"combat log {path.name}: the archive copy failed ({type(e).__name__}: {e}); "
+            "its fights and sightings went on, the next run copies it again")
+
+
+def _log_unread(path: Path, fs: dict, lines: int, unread: int) -> None:
+    log(f"combat log {path.name}: {unread} of the {lines} damage lines of yours read in this run didn't "
+        + (f"read: a layout this shipper doesn't know (COMBAT_LOG_VERSION {fs.get('layout')}), "
+           "so its fights go without damage; turn on Advanced Combat Logging in the game's options"
+           if fs.get("advanced") is None else "have the columns of the layout the log declares: "
+           "those fights go without damage"))
+
+
+def _read_log(path: Path, fs: dict, legacy: Path | None, our_chars: set[str], fallback_char: str | None,
+              state: dict, seen_players: dict, out: Out, keep: bool) -> None:
+    """One log file, from where the last run stopped."""
+    old = fs.get("offset", 0)
+    opened = cl_open(path, fs)
+    _catch_up(path, fs, opened, old, legacy, our_chars, fallback_char, state, out)
+    char = fs.get("char", fallback_char)
+    if not char and len(our_chars) == 1:
+        char = next(iter(our_chars))
+    char, read, first, last = _read_new_lines(opened, fs, char, our_chars, state, seen_players, out)
+    f = fs.get("fight")
+    if f and not f.get("sent") and time.time() - f["end"] > FIGHT_IDLE_S:
+        # nothing came for minutes: sent, and kept should more of it come
+        fight_send(f, out, fs, our_chars | {char} if char else our_chars, state.get("cl_realm"))
+    if keep:
+        _keep_copy(path, fs, out)
+    lines, unread = fs.pop("damage_lines", 0), fs.pop("unparsed", 0)
+    if read and char:
+        cl_run(path, fs, char, read, first, last, unread, out)
+    if unread:
+        _log_unread(path, fs, lines, unread)
+
+
 def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: dict, out: Out,
                        keep: bool = False) -> None:
     """Logs/WoWCombatLog*.txt: from the new lines of each, the fights
@@ -5732,69 +6174,10 @@ def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: di
     logs = sorted((WOW / "Logs").glob("WoWCombatLog*.txt"))
     st = state.setdefault("cl", {})
     seen_players = state.setdefault("cl_players", {})
-    legacy = None
-    if "cl_companion_tail" not in state:
-        checked = [p for p in logs if st.get(p.name, {}).get("version") and st[p.name].get("offset")]
-        legacy = max(checked, key=lambda p: st[p.name]["version"][3], default=None)
+    legacy = _legacy_log(logs, st, state)
     for path in logs:
-        fs = dict(st.get(path.name) or {})
-        for k in ("tick", "copies"):  # a shipper up to 0.13.5 numbered the lines it sent
-            fs.pop(k, None)
-        for k in ("fight", "x"):  # the fight still open at the last run's end goes on from where it was
-            if k in fs:
-                fs[k] = json.loads(json.dumps(fs[k]))
-        old = fs.get("offset", 0)
-        opened = cl_open(path, fs)
-        if fs.get("offset") and fs.get("reader", 1) < FIGHT_READER:
-            cl_reread(path, fs, our_chars, fallback_char, state, out)
-        fs["reader"] = FIGHT_READER
-        if fs.get("offset") and fs.get("seen", 1) < PLAYER_READER:
-            cl_reseen(path.name, fs, path, our_chars, fallback_char, state, out)
-        fs["seen"] = PLAYER_READER
-        if path == legacy and (opened is None or opened[1] == old):
-            if opened:
-                fs["version"] = opened[3]
-            cl_companion_tail(path, old, fs, state)
-        char = fs.get("char", fallback_char)
-        if not char and len(our_chars) == 1:
-            char = next(iter(our_chars))
-        read, first, last = 0, None, None
-        for raw in (raw for data in (cl_blocks(opened, fs) if opened else ()) for raw in data.splitlines()):
-            line = raw.decode("utf-8", "replace")
-            m = CL_LINE.match(line)
-            if not m:
-                continue
-            t = cl_time(m)
-            read, first, last = read + 1, t if first is None else first, t
-            event, rest = m.group(9), m.group(10) or ""
-            cols = next(csv.reader([rest]), []) if rest else []
-            char, owner = cl_turn(event, cols, fs, char, our_chars, state)
-            cl_companion(event, cols, owner, t, fs, state)
-            fight_line(fs, char, event, cols, t, out, our_chars | {char} if char else our_chars,
-                       state.get("cl_realm"))
-            if event == "ZONE_CHANGE" and len(cols) >= 2:
-                fs["zone"] = cols[1]
-            cl_sightings(cols, t, char, fs.get("zone"), our_chars, state.get("cl_realm"), seen_players, out)
-        f = fs.get("fight")
-        if f and not f.get("sent") and time.time() - f["end"] > FIGHT_IDLE_S:
-            # nothing came for minutes: sent, and kept should more of it come
-            fight_send(f, out, fs, our_chars | {char} if char else our_chars, state.get("cl_realm"))
-        if keep:
-            try:
-                cl_archive(path, fs)
-            except OSError as e:  # a convenience beside the feed: logged and counted, the feed goes on
-                out.fail("combat log archive copy")
-                log(f"combat log {path.name}: the archive copy failed ({type(e).__name__}: {e}); "
-                    "its fights and sightings went on, the next run copies it again")
-        lines, unread = fs.pop("damage_lines", 0), fs.pop("unparsed", 0)
-        if read and char:
-            cl_run(path, fs, char, read, first, last, unread, out)
-        if unread:
-            log(f"combat log {path.name}: {unread} of the {lines} damage lines of yours read in this run didn't "
-                + (f"read: a layout this shipper doesn't know (COMBAT_LOG_VERSION {fs.get('layout')}), "
-                   "so its fights go without damage; turn on Advanced Combat Logging in the game's options"
-                   if fs.get("advanced") is None else "have the columns of the layout the log declares: "
-                   "those fights go without damage"))
+        fs = _log_state(st, path)
+        _read_log(path, fs, legacy, our_chars, fallback_char, state, seen_players, out, keep)
         st[path.name] = fs
     cl_reread_kept({p.name for p in logs}, st, our_chars, fallback_char, state, out)
     for name, fs in st.items():  # a log gone from Logs/: its sightings from the kept copy, as its fights above
@@ -5806,19 +6189,6 @@ def extract_combatlogs(our_chars: set[str], fallback_char: str | None, state: di
     cutoff = time.time() - 2 * 86400
     for k in [k for k, b in seen_players.items() if b < cutoff]:
         del seen_players[k]
-
-
-# ---------------------------------------------------------------------------
-# Extract: one WTF tree (the live folder, or a kept version rebuilt)
-# ---------------------------------------------------------------------------
-
-def accounts(wtf: Path) -> list[Path]:
-    base = wtf / "Account"
-    return sorted(p for p in base.iterdir() if p.is_dir() and p.name != "SavedVariables") if base.is_dir() else []
-
-
-def char_sv_dirs(acct: Path) -> list[Path]:
-    return sorted(p for p in acct.glob("*/*/SavedVariables") if p.is_dir())
 
 
 def extract_tree(wtf: Path, state: dict, out: Out, live: bool = True, only: frozenset | None = None) -> list[dict]:
@@ -5906,758 +6276,6 @@ def our_characters(wtf: Path) -> tuple[set[str], str | None]:
             if t > latest[1]:
                 latest = (char_of(d.parent.name), t)
     return chars, latest[0]
-
-
-# ---------------------------------------------------------------------------
-# Archive: the versions of the files the readers read
-# ---------------------------------------------------------------------------
-
-def wait_quiet(wtf: Path) -> bool:
-    """True once no file under WTF changed for QUIET_S seconds."""
-    deadline = time.time() + QUIET_MAX_WAIT_S
-    while True:
-        newest = max((p.stat().st_mtime for p in wtf.rglob("*") if p.is_file()), default=0)
-        if time.time() - newest >= QUIET_S:
-            return True
-        if time.time() > deadline:
-            return False
-        time.sleep(QUIET_S)
-
-
-def git(*args: str, check: bool = True, timeout: float | None = None) -> subprocess.CompletedProcess:
-    try:
-        r = subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True,
-                           encoding="utf-8", errors="replace", timeout=timeout, **NO_WINDOW)
-    except subprocess.TimeoutExpired:  # (git_import, the only caller: a git that hangs never holds a run)
-        raise RuntimeError(f"git {args[0]} in {REPO}: no answer in {timeout:.0f} s") from None
-    if check and r.returncode:  # git's own words in the log, not just "exit status 128"
-        raise RuntimeError(f"git {args[0]} in {REPO}: {r.stderr.strip() or r.returncode}")
-    return r
-
-
-def addon_meta(d: Path) -> dict | None:
-    """An AddOns folder's .toc fields (its own-named .toc first), None when
-    it has no .toc (not an addon)."""
-    tocs = sorted(d.glob("*.toc"), key=lambda p: (p.stem != d.name, p.name)) if d.is_dir() else []
-    if not tocs:
-        return None
-    meta: dict[str, str] = {}
-    for line in tocs[0].read_text(encoding="utf-8-sig", errors="replace").splitlines():
-        m = re.match(r"^##\s*([A-Za-z-]+)\s*:\s*(.*)$", line)
-        if m and m.group(1) not in meta:
-            meta[m.group(1)] = m.group(2).strip()
-    return meta
-
-
-def addon_list() -> str:
-    rows = []
-    base = WOW / "Interface" / "AddOns"
-    for d in sorted(base.iterdir() if base.is_dir() else []):
-        meta = addon_meta(d)
-        if meta is None:
-            continue
-        title = re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", meta.get("Title", d.name))
-        rows.append(f"{d.name}\t{meta.get('Version', '')}\t{meta.get('Interface', '')}\t{title}")
-    return "addon\tversion\tinterface\ttitle\n" + "\n".join(rows) + "\n"
-
-
-def archive_on() -> bool:
-    """The file versions (step 1): on unless the config says `wtf_archive = false`."""
-    v = CONFIG.get("wtf_archive", True)
-    if isinstance(v, str):
-        return v.strip().lower() not in ("false", "off", "no", "0")
-    return bool(v)
-
-
-# The version store (owner, 2026-11-29, on learning that the archive needed
-# git: "Whyyyyy ???? Git ???? Wtf"; his friends' gaming PCs have none, and
-# without it the shipper kept no version of any file and said so in its own
-# log only). The shipper keeps the versions itself now, with the standard
-# library, in <archive_dir>/versions:
-#   objects/<2 hex>/<62 hex>  one content of a file, named by its SHA-256,
-#                             zlib: "F\n" and the content, or "D <base>
-#                             <depth>\n", a JSON list of line runs, "\n"
-#                             and the bytes of its own (line_delta): the
-#                             content as lines of an earlier one
-#   list/<ms>-<id>.json.z     one version: which content each file had, its
-#                             time and size, each character folder's time,
-#                             the addon list (zlib JSON). <ms> orders them.
-#   git-import.json           how far an older git archive was taken over
-# Only the files a reader reads (ARCHIVED_SOURCES): on the owner's archive
-# the git mirror held 244 MB of other files' versions next to 208 MB of
-# these. Every file is written under a temp name and renamed, objects before
-# the version that names them, so a crash leaves versions that read whole.
-#
-# Measured on that archive (131 versions over 11 days, 855 distinct contents;
-# a .bak is nearly always an earlier save, so it costs a name): git held
-# 184 MB as it sat and 34 to 42 MB once packed; one zlib per content is
-# 26.7 MB; with line deltas 17.9 MB. Chunks cut at line boundaries and
-# stored once (27 to 31 MB) do no better than whole files: ForeverDB's file
-# changes 2,376 of its 155,574 lines per save, spread all over, and
-# Auctionator's is one 1.76 MB line that differs from its start at each save.
-# Hence deltas by line, and for that one file ONCE_A_DAY: it holds its own
-# 21 days of prices per day (the addon's price_history_days), so one content
-# a day loses a reader of prices nothing: its first save of a day is kept,
-# and its .bak (the save before, a second 0.3 MB a day) never. A reader of
-# something else in it would lose its states within a day. Nothing is ever
-# deleted from the store.
-STORE = "versions"
-DELTA_CHAIN = 10  # deltas between a content and a whole copy, at most
-ONCE_A_DAY = ("Auctionator",)
-# The takeover of an older git archive (git_import) and the walk of the
-# versions for a new reader (archive_history): a slice a run.
-ARCHIVE_HISTORY_S = 20.0  # of one run; the next run goes on from the version it stopped at
-ARCHIVE_HISTORY_MAX_S = 60.0  # git_import: no git call of a run goes past this (a commit that slow is a failed try)
-ARCHIVE_GIT_S = 10.0  # git_import: one git call (a file of one commit: milliseconds)
-ARCHIVE_RETRY_S = 86400.0  # after a failed try, before the next
-
-
-def store_dir() -> Path:
-    return ARCHIVE / STORE
-
-
-def write_whole(path: Path, data: bytes) -> None:
-    """`data` at `path`, whole or not at all: written under a temp name next
-    to it, flushed to the disk, then renamed."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    with tmp.open("wb") as fh:
-        fh.write(data)
-        fh.flush()
-        flush_fd(fh.fileno())
-    os.replace(tmp, path)
-    fsync_dir(path.parent)
-
-
-def line_delta(base: list[bytes], new: list[bytes]) -> tuple[list[list[int]], bytes]:
-    """`new` as runs of `base`'s lines ([first, count]) and bytes of its own
-    ([count]), with those bytes. One pass: a line is looked for where the
-    last run would go on, one line either side of it (a line replaced or
-    added), then anywhere. Not the smallest delta, always an exact one."""
-    where: dict[bytes, int] = {}
-    for i, ln in enumerate(base):
-        where.setdefault(ln, i)
-    ops: list[list[int]] = []
-    own = bytearray()
-    at = 0
-    for ln in new:
-        p = next((i for i in (at, at + 1, at - 1) if 0 <= i < len(base) and base[i] == ln), None)
-        if p is None:
-            p = where.get(ln)
-        if p is None:
-            if ops and len(ops[-1]) == 1:
-                ops[-1][0] += len(ln)
-            else:
-                ops.append([len(ln)])
-            own += ln
-            at += 1
-            continue
-        if ops and len(ops[-1]) == 2 and ops[-1][0] + ops[-1][1] == p:
-            ops[-1][1] += 1
-        else:
-            ops.append([p, 1])
-        at = p + 1
-    return ops, bytes(own)
-
-
-def undelta(base: bytes, ops: list[list[int]], own: bytes) -> bytes:
-    lines = base.splitlines(keepends=True)
-    out, at = [], 0
-    for op in ops:
-        if len(op) == 2:
-            out += lines[op[0]:op[0] + op[1]]
-        else:
-            out.append(own[at:at + op[0]])
-            at += op[0]
-    return b"".join(out)
-
-
-def obj_path(sha: str) -> Path:
-    return store_dir() / "objects" / sha[:2] / sha[2:]
-
-
-def obj_read(sha: str) -> tuple[bytes, int]:
-    """(the content named `sha`, how many deltas it took). Checked against
-    its name: a damaged object raises, it never reads as something else."""
-    raw = zlib.decompress(obj_path(sha).read_bytes())
-    head, _, rest = raw.partition(b"\n")
-    if head == b"F":
-        data, depth = rest, 0
-    else:
-        _kind, base, n = head.decode("ascii").split()
-        ops, _, own = rest.partition(b"\n")
-        data, depth = undelta(obj_read(base)[0], json.loads(ops), own), int(n)
-    if hashlib.sha256(data).hexdigest() != sha:
-        raise ValueError(f"version store: object {sha[:12]} doesn't read back as it was written")
-    return data, depth
-
-
-def obj_write(data: bytes, base: str | None = None) -> str:
-    """Keeps `data` and returns its name. As a delta of `base` (the same
-    file's content before) when that takes under half a whole copy and
-    `base` isn't DELTA_CHAIN deltas deep already; checked to read back."""
-    sha = hashlib.sha256(data).hexdigest()
-    if obj_path(sha).exists():
-        return sha
-    body = zlib.compress(b"F\n" + data, 6)
-    if base and base != sha:
-        with contextlib.suppress(OSError, ValueError, zlib.error):  # a base that doesn't read: a whole copy
-            old, depth = obj_read(base)
-            if depth < DELTA_CHAIN:
-                ops, own = line_delta(old.splitlines(keepends=True), data.splitlines(keepends=True))
-                delta = zlib.compress(f"D {base} {depth + 1}\n".encode("ascii")
-                                      + json.dumps(ops, separators=(",", ":")).encode("ascii") + b"\n" + own, 6)
-                if len(delta) * 2 < len(body) and undelta(old, ops, own) == data:
-                    body = delta
-    write_whole(obj_path(sha), body)
-    return sha
-
-
-def version_files() -> list[Path]:
-    """The versions kept, oldest first."""
-    d = store_dir() / "list"
-    return sorted(d.glob("*.json.z")) if d.is_dir() else []
-
-
-def version_id(p: Path) -> str:
-    return p.name.partition("-")[2].removesuffix(".json.z")
-
-
-def version_read(p: Path) -> dict:
-    man = json.loads(zlib.decompress(p.read_bytes()))
-    if not isinstance(man, dict) or not isinstance(man.get("files"), dict):
-        raise ValueError(f"version store: {p.name} is not a version")
-    return man
-
-
-def version_write(ms: int, vid: str, man: dict) -> None:
-    write_whole(store_dir() / "list" / f"{ms:013d}-{vid}.json.z",
-                zlib.compress(json.dumps(man, sort_keys=True, separators=(",", ":")).encode("utf-8"), 6))
-
-
-def _same_day(a_ns, b_ns) -> bool:
-    return (isinstance(a_ns, int) and isinstance(b_ns, int)
-            and time.localtime(a_ns / 1e9)[:3] == time.localtime(b_ns / 1e9)[:3])
-
-
-def archive() -> bool:
-    """Keeps a version of the files the readers read (ARCHIVED_SOURCES) when
-    the content of one of them changed since the last version, or one came
-    or went. True when it wrote one. A version says, per file, which content
-    it had, with the time the game wrote it (the observation time the live
-    run reads: docs/contract.md, "Times") and its size, and per character
-    folder its newest file's time, which dates a character Polestar doesn't
-    track (roster). A file rewritten with the same content moves only its
-    time: no version for that, the next one carries it. A file whose time
-    and size are the last version's isn't read at all. A last version that
-    doesn't read (a damaged disk) never stops the next: the one before it
-    is compared with."""
-    src = WOW / "WTF"
-    listed = version_files()
-    was: dict = {}
-    for p in reversed(listed):
-        with contextlib.suppress(OSError, ValueError, zlib.error):
-            was = version_read(p)["files"]
-            break
-    files: dict[str, list] = {}
-    changed = 0
-    for p in sorted(src.rglob("*")):
-        rel = p.relative_to(src).as_posix()
-        if not ARCHIVED_SOURCES.match(rel) or not p.is_file():
-            continue
-        st = p.stat()
-        old = was.get(rel)
-        daily = p.name.removesuffix(".bak").removesuffix(".lua") in ONCE_A_DAY
-        if daily and p.name.endswith(".bak"):
-            continue
-        if old and ((old[1], old[2]) == (st.st_mtime_ns, st.st_size) or (
-                daily and _same_day(old[1], st.st_mtime_ns))):
-            files[rel] = old
-            continue
-        data = p.read_bytes()
-        sha = obj_write(data, old[0] if old else None)
-        files[rel] = [sha, st.st_mtime_ns, len(data)]
-        changed += not old or old[0] != sha
-    if not changed and set(files) == set(was):
-        return False
-    folders = {}
-    for acct in accounts(src):
-        for d in char_folders(acct):
-            newest = max((f.stat().st_mtime_ns for f in d.rglob("*") if f.is_file()), default=None)
-            if newest is not None:
-                folders[d.relative_to(src).as_posix()] = newest
-    now = time.time()
-    man = {"v": 1, "t": int(now), "files": files, "folders": folders,
-           "addons": obj_write(addon_list().encode("utf-8"))}
-    ms = max(int(now * 1000), int(listed[-1].name[:13]) + 1 if listed else 0)  # after the last one, whatever the clock
-    version_write(ms, hashlib.sha256(json.dumps(man, sort_keys=True).encode("utf-8")).hexdigest()[:20], man)
-    log(f"archive: version {len(listed) + 1} kept, {changed} files changed")
-    return True
-
-
-ARCHIVE_ERROR = ""  # why this run kept no version, when it should have (main)
-
-
-def versions_report() -> dict:
-    """Whether this PC keeps versions, for the setup report and the run's
-    summary: `versions`, how many it holds, or `versions_off`, why it keeps
-    none (the setting, or what stopped this run's)."""
-    if not archive_on():
-        return {"versions_off": "wtf_archive = false"}
-    if ARCHIVE_ERROR:
-        return {"versions_off": ARCHIVE_ERROR}
-    return {"versions": len(version_files())}
-
-
-def versions_note() -> str:
-    rep = versions_report()
-    return (f"; file versions kept: {rep['versions']}" if "versions" in rep
-            else f"; file versions NOT kept: {rep['versions_off']}")
-
-
-def _show(c: str, path: str, timeout: float | None = None) -> bytes | None:
-    try:
-        r = subprocess.run(["git", "-C", str(REPO), "show", f"{c}:{path}"], capture_output=True, timeout=timeout,
-                           **NO_WINDOW)
-    except subprocess.TimeoutExpired:
-        raise RuntimeError(f"git show in {REPO}: no answer in {timeout:.0f} s") from None
-    return r.stdout if r.returncode == 0 else None
-
-
-def _failed(before, error: Exception, now: float) -> dict:
-    """A failed try's mark: how many in a row, why, when, and the next try
-    no sooner than ARCHIVE_RETRY_S later."""
-    n = int(before.get("n") or 0) + 1 if isinstance(before, dict) else 1
-    return {"n": n, "error": f"{type(error).__name__}: {str(error)[:200]}", "at": now, "retry": now + ARCHIVE_RETRY_S}
-
-
-def _waits(failed, now: float) -> bool:
-    """A failed try that waits for its next (a clock that was set back never
-    makes it wait longer than ARCHIVE_RETRY_S)."""
-    try:
-        return 0 < float((failed or {}).get("retry") or 0) - now <= ARCHIVE_RETRY_S
-    except (AttributeError, TypeError, ValueError):
-        return False
-
-
-def git_mark() -> dict:
-    try:
-        mark = json.loads((store_dir() / "git-import.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return mark if isinstance(mark, dict) else {}
-
-
-def git_import_pending() -> bool:
-    """A git archive of a shipper up to 0.13.5 whose versions aren't all in
-    the store yet."""
-    return REPO.joinpath(".git").is_dir() and not git_mark().get("done")
-
-
-def git_import(budget: float | None = ARCHIVE_HISTORY_S, now: float | None = None) -> bool:
-    """Takes an older shipper's git archive over into the store, once: each
-    commit becomes a version under the commit's own id, with the files the
-    readers read, the times its capture manifest gave them (a commit from
-    before the manifest: none, and its files are dated at the commit's time,
-    archived_versions) and the commit's time for its place in the order, so
-    it reads back as git gave it. After the last commit git is never called
-    again, and <archive_dir>/wtf can be deleted but for its CLIENT_KEEP
-    folder. True when nothing is left to take over.
-
-    Bounded as the history walk is: `budget` seconds a run, then the next
-    run goes on after the commit it reached (None, --backfill and
-    --reextract: all of it now, whatever a failed try said). Every git call
-    has ARCHIVE_GIT_S and none goes past ARCHIVE_HISTORY_MAX_S. A git that
-    is missing, fails or hangs is never taken for done: what was taken over
-    stays, the count and the error go in the mark, the log and the run's
-    summary, and the next try comes ARCHIVE_RETRY_S later at the soonest."""
-    if not git_import_pending():
-        return True
-    now = time.time() if now is None else now
-    mark = git_mark()
-    if budget is not None and _waits(mark.get("failed"), now):
-        return False
-    began, read, done, error = time.monotonic(), 0, False, None
-
-    def wait() -> float | None:  # what the next git call may take
-        if budget is None:
-            return None
-        if (left := began + ARCHIVE_HISTORY_MAX_S - time.monotonic()) <= 0:
-            raise RuntimeError(f"the git archive's commits took more than a run's {ARCHIVE_HISTORY_MAX_S:.0f} s")
-        return min(ARCHIVE_GIT_S, left)
-
-    try:
-        if not shutil.which("git"):
-            raise RuntimeError("git not found, and the old archive is a git repository")
-        commits = [] if git("rev-parse", "-q", "--verify", "HEAD", check=False, timeout=wait()).returncode else [
-            ln.split() for ln in git("log", "--reverse", "--format=%H %ct", timeout=wait()).stdout.splitlines()]
-        ids = [c for c, _ct in commits]
-        first = ids.index(mark["after"]) + 1 if mark.get("after") in ids else 0
-        before = next((p for p in version_files() if first and version_id(p) == ids[first - 1]), None)
-        was = version_read(before)["files"] if before else {}
-        held: dict[str, tuple[str, str, int]] = {}  # path -> its git blob, our name for it, its size, a commit ago
-        ms = 0
-        for i, (c, ct) in enumerate(commits):
-            ms = max(int(ct) * 1000, ms + 1)  # the commits' own order, also inside one second
-            if i < first:
-                continue
-            if read and budget is not None and time.monotonic() - began > budget:  # one commit a run at least
-                break
-            try:
-                capture = json.loads(_show(c, CAPTURE_FILE, wait()) or b"{}")
-            except ValueError:
-                capture = {}
-            capture = capture if isinstance(capture, dict) else {}
-            times = capture.get("mtime_ns") if isinstance(capture.get("mtime_ns"), dict) else {}
-            files, now_held, addons = {}, {}, None
-            for row in git("ls-tree", "-r", "-z", c, timeout=wait()).stdout.split("\0"):
-                meta, _, path = row.partition("\t")
-                if not (ARCHIVED_SOURCES.match(path) or path == ADDONS_FILE):
-                    continue
-                blob = meta.split()[2]
-                if held.get(path, ("",))[0] == blob:
-                    _blob, sha, size = held[path]
-                else:
-                    data = _show(c, path, wait())
-                    if data is None:  # listed, so it is there: a version without it would be a lie
-                        raise RuntimeError(f"git show in {REPO}: {Path(path).name} of commit {c[:12]} not read")
-                    sha, size = obj_write(data, (was.get(path) or [None])[0]), len(data)
-                now_held[path] = (blob, sha, size)
-                if path == ADDONS_FILE:
-                    addons = sha
-                else:
-                    ns = times.get(path)
-                    files[path] = [sha, ns if isinstance(ns, int) and not isinstance(ns, bool) else None, size]
-            folders = capture.get("folders") if isinstance(capture.get("folders"), dict) else None
-            version_write(ms, c, {"v": 1, "t": int(ct), "files": files, "folders": folders, "addons": addons,
-                                  "git": True})
-            held, was, read = now_held, files, read + 1
-            mark = {**mark, "after": c, "read": int(mark.get("read") or 0) + 1}
-        else:
-            done = True
-    except Exception as e:  # noqa: BLE001 - whatever stopped it, it isn't done; the mark and the log keep it
-        error = e
-    said = f"archive: {mark.get('read') or 0} versions of the old git archive taken over"
-    if error is not None:
-        mark["failed"] = _failed(mark.get("failed"), error, now)
-        said += (f" so far; failed (try {mark['failed']['n']}): {mark['failed']['error']}; the next try no sooner "
-                 f"than {iso(mark['failed']['retry'])}")
-    elif not done:
-        mark.pop("failed", None)
-        said += " so far; the next run goes on"
-    else:
-        mark = {"done": now, "read": int(mark.get("read") or 0)}
-        said += (f", all of them: git is not used again, and everything in {REPO} can be deleted "
-                 f"except {CLIENT_KEEP}")
-    write_whole(store_dir() / "git-import.json", json.dumps(mark, sort_keys=True).encode("utf-8"))
-    log(said)
-    return done and error is None
-
-
-def archived_versions(after: str | None = None, names: tuple[str, ...] = ()):
-    """Each version kept, oldest first, rebuilt in a temp folder: yields
-    (its id, that folder's WTF tree, whether its character folders are
-    dated). `names`: only the versions that changed one of these account
-    files (SavedVariables/<name>.lua); `after`: only those after that
-    version, all of them when it isn't among them. Each rebuilt file gets
-    back the time it had when it was captured, so the extractors date it as
-    the live run did, and each character folder gets a `_captured` file at
-    its newest time, so roster dates it as the live run did. A version
-    without a file's time (taken over from a git commit older than the
-    capture manifest) dates that file at the version's time and lists it in
-    APPROX: observed() labels those events `at_basis: "commit"`. A content
-    or a version that doesn't read back is left out and logged: the file is
-    then absent from that version, never there with other bytes."""
-    want = re.compile("Account/[^/]+/SavedVariables/(?:" + "|".join(map(re.escape, names)) + r")\.lua") if names else None
-    listed = version_files()
-    ids = [version_id(p) for p in listed]
-    first = ids.index(after) + 1 if after in ids else 0
-    was: dict = {}
-    for i, p in enumerate(listed):
-        try:
-            man = version_read(p)
-        except (OSError, ValueError, zlib.error) as e:
-            log(f"archive: version {p.name} not read ({type(e).__name__}): left out")
-            continue
-        files = man["files"]
-        moved = want is None or any(want.fullmatch(k) and (was.get(k) or [None])[0] != (files.get(k) or [None])[0]
-                                    for k in files.keys() | was.keys())
-        was = files
-        if i < first or not moved:
-            continue
-        folders = man.get("folders") if isinstance(man.get("folders"), dict) else None
-        with tempfile.TemporaryDirectory() as tmp:
-            for rel, (sha, ns, _size) in files.items():
-                if not ARCHIVED_SOURCES.match(rel) or ".." in rel.split("/"):
-                    continue
-                try:
-                    data = obj_read(sha)[0]
-                except (OSError, ValueError, zlib.error) as e:
-                    log(f"archive: {Path(rel).name} of version {ids[i][:12]} not read ({type(e).__name__}): left out")
-                    continue
-                dst = Path(tmp) / rel
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                dst.write_bytes(data)
-                if isinstance(ns, int) and not isinstance(ns, bool):
-                    os.utime(dst, ns=(ns, ns))
-                else:
-                    os.utime(dst, (int(man.get("t") or 0), int(man.get("t") or 0)))
-                    APPROX.add(dst)
-            for rel, ns in (folders or {}).items():
-                if isinstance(ns, int) and not isinstance(ns, bool) and re.fullmatch(r"Account/[^/]+/[^/]+/[^/]+", rel) \
-                        and ".." not in rel.split("/"):
-                    mark = Path(tmp) / rel / "_captured"
-                    mark.parent.mkdir(parents=True, exist_ok=True)
-                    mark.touch()
-                    os.utime(mark, ns=(ns, ns))
-            try:
-                yield ids[i], Path(tmp), folders is not None
-            finally:
-                APPROX.clear()
-
-
-def backfill(state: dict, out: Out) -> None:
-    """Re-extract every version kept with `state`: what it doesn't already
-    hold. With the normal checkpoint (--backfill), the records a past run
-    missed or a new version reads for the first time; with an empty one
-    (reextract), everything. An older shipper's git archive is taken over
-    first, all of it (git_import)."""
-    if not git_import(None):
-        log("backfill: the old git archive is not all taken over (the log line above says why): "
-            "the versions it still holds are not read")
-    if not version_files():
-        log("backfill: no version kept yet" if archive_on() else "backfill: no versions (wtf_archive = false)")
-        return
-    for _id, tree, dated in archived_versions():
-        # Without dated folders, a character Polestar doesn't track would read
-        # as seen at rebuild time: those are left to the current tree.
-        extract_tree(tree, state, out, live=dated)
-
-
-# The archive's history, sent by itself (owner, 2026-11-29: "it has to be
-# automatic when files are detected for my friends and myself"). A reader
-# sends a file's state from the day it first runs on a PC; the states the
-# file had before are in the archive's versions, and only --backfill read
-# those (found 2026-11-29: ForeverDB's talent builds and worn gear went from
-# the day the reader arrived and never from before). ARCHIVE_READERS lists
-# the readers whose history the archive holds, by extract_tree step:
-#   its revision; the account files (SavedVariables/<name>.lua) whose
-#   versions hold that history; the ids of the events that are history (a
-#   `<part>_format` event says what the reader can't read now, not what
-#   was); and those ids as an older shipper wrote them ({today's: then}),
-#   so a renamed kind isn't sent a second time.
-# state["archive_history"]["readers"] keeps, per reader, the revision that
-# last walked this PC's archive. A reader with none there (a PC that gets
-# this release, a release that adds a reader) or a lower one (raise the
-# revision here when a reader's events change and the past has to go again
-# under its new ids) is owed, and archive_history walks the archive for the
-# owed readers alone. Each of the five was checked on a real archive
-# (2026-11-29): its replayed events carry the addon's own time and the
-# file's content of then, and a full --backfill there gave nothing else
-# that PC had not sent.
-ARCHIVE_READERS: dict[str, tuple[int, tuple[str, ...], tuple[str, ...], dict[str, str]]] = {
-    "foreverdb-armory": (1, ("ForeverDB",), ("foreverdb:talents:", "foreverdb:gear:"), {}),
-    "foreverdb": (1, ("ForeverDB", "DataStore", "DataStore_Characters", "DataStore_Currencies", "Syndicator"),
-                  tuple(f"{source}:pvp:" for source in PVP_SOURCES), {}),
-    "foreverdb-quest-kill-pace": (1, ("ForeverDB",), ("quest_kill_pace:",), {"quest_kill_pace:": "kill_speed:"}),
-    "altoholic-gear": (1, ("DataStore", "DataStore_Characters", "DataStore_Inventory", "DataStore_Containers"),
-                       ("gear:altoholic:", "bags:altoholic:"), {}),
-    "altoholic": (1, ("DataStore", "DataStore_Characters", "DataStore_Spells", "DataStore_Reputations",
-                      "DataStore_Stats", "DataStore_Agenda"),
-                  tuple(f"altoholic:{kind}:" for kind in ("spells", "reps", "stats", "lockouts", "sheet")), {}),
-}
-
-
-class Held(Out):
-    """Events kept in memory, as Out would write them."""
-
-    def __init__(self):
-        super().__init__(dry=True)
-        self.events: list[dict] = []
-
-    def emit(self, ev: dict) -> None:
-        self.events.append({k: v for k, v in ev.items() if v is not None and v != ""})
-
-
-def sent_ids(prefixes: tuple[str, ...]) -> set[str]:
-    """The source_ids beginning with one of `prefixes` among what this PC
-    sent (sent/) or still has to send (spool/)."""
-    needles = [b'"source_id":"' + p.encode() for p in prefixes]
-    ids: set[str] = set()
-    lines: list[bytes] = []
-    for f in sorted(SENT.glob("*.gz")) if SENT.is_dir() else []:
-        lines += sent_lines(f)[0]
-    for f in sorted(SPOOL.glob("*.ndjson")) if SPOOL.is_dir() else []:
-        lines += f.read_bytes().splitlines()
-    for ln in lines:
-        if any(n in ln for n in needles):
-            try:
-                ids.add(json.loads(ln)["source_id"])
-            except (ValueError, KeyError, TypeError):
-                continue
-    return ids
-
-
-def _archive_mark(state: dict) -> dict:
-    mark = state.get("archive_history")
-    return mark if isinstance(mark, dict) else {}
-
-
-def archive_due(state: dict, now: float | None = None) -> dict[str, int]:
-    """The readers whose history in the archive this PC is owed, {step: its
-    revision}: no revision marked for it, or a lower one. None while a
-    failed try waits for the next (ARCHIVE_RETRY_S after it; a clock that
-    was set back never makes it wait longer than that)."""
-    mark = _archive_mark(state)
-    if _waits(mark.get("failed"), time.time() if now is None else now):
-        return {}
-    try:
-        done = {str(name): int(rev) for name, rev in (mark.get("readers") or {}).items()}
-    except (AttributeError, TypeError, ValueError):  # a mark this shipper didn't write: nothing is known done
-        done = {}
-    return {name: reader[0] for name, reader in ARCHIVE_READERS.items() if done.get(name, 0) < reader[0]}
-
-
-def archive_note(state: dict) -> str:
-    """The failed tries of the archive history and of the old git archive's
-    takeover, for the end of a run's summary: said at every run with events
-    until a try goes through."""
-    out = ""
-    for what, failed in (("archive history", _archive_mark(state).get("failed")),
-                         ("old git archive", git_mark().get("failed"))):
-        if isinstance(failed, dict):
-            out += (f"; {what}: failed {failed.get('n')} times in a row, the last at {iso(failed.get('at') or 0)} "
-                    f"({failed.get('error')}); the next try no sooner than {iso(failed.get('retry') or 0)}")
-    return out
-
-
-def archive_history(state: dict, out: Out, budget: float = ARCHIVE_HISTORY_S, now: float | None = None) -> None:
-    """The owed readers' history (archive_due), from the versions kept
-    (archived_versions), by itself. One walk for all that is owed when it
-    starts: only the
-    versions that changed one of their files are rebuilt, and only their
-    steps run on them, with a checkpoint of the walk's own, so the run's
-    checkpoint and every other feed are as they were. A reader owed later
-    gets a walk of its own after this one.
-
-    Nothing goes twice: an event whose id this PC already sent, has in the
-    spool, or made earlier in this run (`out` remembers those: out.watch) is
-    left out, under the id an older shipper gave it too. A PC whose sent/
-    was emptied sends them again with the same ids, times and content, and
-    the server keeps one (docs/contract.md, `source_id`).
-
-    Bounded: after `budget` seconds it stops at the version it reached and
-    the next run goes on. It waits for an older shipper's git archive to be
-    taken over whole (git_import), so the walk starts at the oldest version
-    there is. A try that failed (an event couldn't be written) is never
-    taken for done: what it read before the
-    failure is sent and kept, the count and the error go in the mark, the
-    log and the run's summary (archive_note), and the next try comes
-    ARCHIVE_RETRY_S later at the soonest, at no cost until then. It goes on
-    trying, so it ends by itself the day the cause is gone."""
-    now = time.time() if now is None else now
-    owed = archive_due(state, now)
-    if not owed or git_import_pending() or not version_files():
-        return  # nothing owed, a failed try that waits, or no versions (yet): asked again when there are
-    mark = _archive_mark(state)
-    walk = json.loads(json.dumps(mark.get("walk") or {}))  # a copy: the mark changes at the end, at once
-    if not (isinstance(walk.get("readers"), dict) and walk["readers"]
-            and all(owed.get(name) == rev for name, rev in walk["readers"].items())):
-        walk = {"readers": owed, "after": None, "own": {}, "read": 0, "sent": {}}
-    was = json.dumps(walk)
-    readers = {name: ARCHIVE_READERS[name] for name in walk["readers"]}
-    names = tuple(sorted({f for r in readers.values() for f in r[1]}))
-    prefixes = tuple(p for r in readers.values() for p in r[2])
-    then = {old: new for r in readers.values() for new, old in r[3].items()}
-    held, events, fresh = Held(), [], []
-    began, done, read, error = time.monotonic(), True, 0, None
-    try:
-        for commit, tree, dated in archived_versions(walk["after"], names):
-            if read and time.monotonic() - began > budget:  # one version a run at least: it always ends
-                done = False
-                break
-            extract_tree(tree, walk["own"], held, live=dated, only=frozenset(readers))
-            walk["after"], read = commit, read + 1
-    except Exception as e:  # noqa: BLE001 - whatever stopped it, it isn't done; the mark and the log keep it
-        error = e
-    try:
-        events = [e for e in held.events if str(e.get("source_id", "")).startswith(prefixes)]
-        known = out.ids | {next((new + i[len(old):] for old, new in then.items() if i.startswith(old)), i)
-                           for i in (sent_ids(prefixes + tuple(then)) if events else ())}
-        fresh = [e for e in events if e["source_id"] not in known]
-        for e in fresh:
-            out.emit(e)
-    except Exception as e:  # noqa: BLE001 - not written: this run read nothing, as far as the mark goes
-        error, walk, read, fresh = error or e, json.loads(was), 0, []
-    walk["read"] += read
-    for e in fresh:
-        name = next(n for n, r in readers.items() if e["source_id"].startswith(r[2]))
-        walk["sent"][name] = walk["sent"].get(name, 0) + 1
-    new: dict = {"readers": dict(mark.get("readers") or {}) if isinstance(mark.get("readers"), dict) else {}}
-    said = (f"archive history ({', '.join(readers)}): {walk['read']} archived versions read"
-            + ("" if done and error is None else " so far")
-            + f", {len(fresh)} events this PC never sent ({len(events) - len(fresh)} it had); "
-            + f"per reader since the walk began {json.dumps(walk['sent'])}")
-    if error is not None:
-        new["failed"] = _failed(mark.get("failed"), error, now)
-        new["walk"] = walk
-        said += (f"; failed (try {new['failed']['n']}): {new['failed']['error']}; the next try no sooner than "
-                 f"{iso(new['failed']['retry'])}")
-    elif not done:
-        new["walk"] = walk
-        said += "; the next run goes on"
-    else:
-        new["readers"].update(walk["readers"])
-        new["last"] = {"at": now, "read": walk["read"], "sent": walk["sent"]}
-    state["archive_history"] = new
-    log(said)
-
-
-def reextract(tree: Path, out: Out) -> None:
-    """--reextract: every archived version, then the current files (and
-    Polestar Client's chunks), read again from scratch with a checkpoint of
-    its own. Everything the archive holds goes to the spool again, with the
-    times it had the first time (archived_versions). The normal checkpoint
-    (state.json) is never read or written here, so the next normal run goes
-    on where it was. Combat logs: the fights of every archived copy
-    (cl_archived_fights), which is as far as the normal runs read. The
-    lines a shipper up to 0.13.5 sent are in sent/ only (--replay)."""
-    own: dict = {}
-    if not version_files() and not git_import_pending():
-        log("reextract: no versions kept (wtf_archive = false, or a first run): the current files only")
-    else:
-        backfill(own, out)
-    step("Polestar Client", load_client, own)
-    extract_tree(tree, own, out)
-    ours, latest = our_characters(tree)
-    step("combat log fights", cl_archived_fights, ours, latest, own, out)
-    log(f"reextract: {sum(out.counts.values())} events from the archive and the current files")
-
-
-def reextract_run(tree: Path, ship_it: bool) -> int:
-    """--reextract as a whole run: the re-read (reextract) with its own
-    checkpoint, a setup report, the spool, the send. state.json is neither
-    read nor written (#77): it used to end with a normal run that advanced
-    it, so the next background run skipped play only the recovery had sent
-    (recovery drill, 2026-11-22). The 3D files, item facts and update check
-    wait for that background run."""
-    out = Out(dry=False)
-    try:
-        reextract(tree, out)
-        setup_event({}, out, force=True)
-    except Exception:  # noqa: BLE001 - what is spooled from before still ships
-        out.discard()
-        log("reextract failed; sending what is spooled:\n" + traceback.format_exc())
-        if ship_it:
-            ship()
-        return 1
-    spooled = out.close()
-    if spooled:
-        log(f"extract: {spooled.name}:", json.dumps(dict(sorted(out.counts.items()))))
-        log(f"extract: {spooled.name}:", out.summary())
-    if ship_it:
-        ship()
-    return 0
 
 
 # ---------------------------------------------------------------------------
@@ -7042,6 +6660,768 @@ def load_client(state: dict) -> None:
     if CLIENT:
         log(f"polestar client: {len(CLIENT)} chunks ({len(live)} in {client_dir() / 'sent.jsonl'}, "
             f"{len(kept)} kept)")
+
+
+# ---------------------------------------------------------------------------
+# Archive: the versions of the files the readers read
+# ---------------------------------------------------------------------------
+
+def wait_quiet(wtf: Path) -> bool:
+    """True once no file under WTF changed for QUIET_S seconds."""
+    deadline = time.time() + QUIET_MAX_WAIT_S
+    while True:
+        newest = max((p.stat().st_mtime for p in wtf.rglob("*") if p.is_file()), default=0)
+        if time.time() - newest >= QUIET_S:
+            return True
+        if time.time() > deadline:
+            return False
+        time.sleep(QUIET_S)
+
+
+def git(*args: str, check: bool = True, timeout: float | None = None) -> subprocess.CompletedProcess:
+    try:
+        r = subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=timeout, **NO_WINDOW)
+    except subprocess.TimeoutExpired:  # (git_import, the only caller: a git that hangs never holds a run)
+        raise RuntimeError(f"git {args[0]} in {REPO}: no answer in {timeout:.0f} s") from None
+    if check and r.returncode:  # git's own words in the log, not just "exit status 128"
+        raise RuntimeError(f"git {args[0]} in {REPO}: {r.stderr.strip() or r.returncode}")
+    return r
+
+
+def addon_meta(d: Path) -> dict | None:
+    """An AddOns folder's .toc fields (its own-named .toc first), None when
+    it has no .toc (not an addon)."""
+    tocs = sorted(d.glob("*.toc"), key=lambda p: (p.stem != d.name, p.name)) if d.is_dir() else []
+    if not tocs:
+        return None
+    meta: dict[str, str] = {}
+    for line in tocs[0].read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        m = re.match(r"^##\s*([A-Za-z-]+)\s*:\s*(.*)$", line)
+        if m and m.group(1) not in meta:
+            meta[m.group(1)] = m.group(2).strip()
+    return meta
+
+
+def addon_list() -> str:
+    rows = []
+    base = WOW / "Interface" / "AddOns"
+    for d in sorted(base.iterdir() if base.is_dir() else []):
+        meta = addon_meta(d)
+        if meta is None:
+            continue
+        title = re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", meta.get("Title", d.name))
+        rows.append(f"{d.name}\t{meta.get('Version', '')}\t{meta.get('Interface', '')}\t{title}")
+    return "addon\tversion\tinterface\ttitle\n" + "\n".join(rows) + "\n"
+
+
+def archive_on() -> bool:
+    """The file versions (step 1): on unless the config says `wtf_archive = false`."""
+    v = CONFIG.get("wtf_archive", True)
+    if isinstance(v, str):
+        return v.strip().lower() not in ("false", "off", "no", "0")
+    return bool(v)
+
+
+# The version store (owner, 2026-11-29, on learning that the archive needed
+# git: "Whyyyyy ???? Git ???? Wtf"; his friends' gaming PCs have none, and
+# without it the shipper kept no version of any file and said so in its own
+# log only). The shipper keeps the versions itself now, with the standard
+# library, in <archive_dir>/versions:
+#   objects/<2 hex>/<62 hex>  one content of a file, named by its SHA-256,
+#                             zlib: "F\n" and the content, or "D <base>
+#                             <depth>\n", a JSON list of line runs, "\n"
+#                             and the bytes of its own (line_delta): the
+#                             content as lines of an earlier one
+#   list/<ms>-<id>.json.z     one version: which content each file had, its
+#                             time and size, each character folder's time,
+#                             the addon list (zlib JSON). <ms> orders them.
+#   git-import.json           how far an older git archive was taken over
+# Only the files a reader reads (ARCHIVED_SOURCES): on the owner's archive
+# the git mirror held 244 MB of other files' versions next to 208 MB of
+# these. Every file is written under a temp name and renamed, objects before
+# the version that names them, so a crash leaves versions that read whole.
+#
+# Measured on that archive (131 versions over 11 days, 855 distinct contents;
+# a .bak is nearly always an earlier save, so it costs a name): git held
+# 184 MB as it sat and 34 to 42 MB once packed; one zlib per content is
+# 26.7 MB; with line deltas 17.9 MB. Chunks cut at line boundaries and
+# stored once (27 to 31 MB) do no better than whole files: ForeverDB's file
+# changes 2,376 of its 155,574 lines per save, spread all over, and
+# Auctionator's is one 1.76 MB line that differs from its start at each save.
+# Hence deltas by line, and for that one file ONCE_A_DAY: it holds its own
+# 21 days of prices per day (the addon's price_history_days), so one content
+# a day loses a reader of prices nothing: its first save of a day is kept,
+# and its .bak (the save before, a second 0.3 MB a day) never. A reader of
+# something else in it would lose its states within a day. Nothing is ever
+# deleted from the store.
+STORE = "versions"
+DELTA_CHAIN = 10  # deltas between a content and a whole copy, at most
+ONCE_A_DAY = ("Auctionator",)
+# The takeover of an older git archive (git_import) and the walk of the
+# versions for a new reader (archive_history): a slice a run.
+ARCHIVE_HISTORY_S = 20.0  # of one run; the next run goes on from the version it stopped at
+ARCHIVE_HISTORY_MAX_S = 60.0  # git_import: no git call of a run goes past this (a commit that slow is a failed try)
+ARCHIVE_GIT_S = 10.0  # git_import: one git call (a file of one commit: milliseconds)
+ARCHIVE_RETRY_S = 86400.0  # after a failed try, before the next
+
+
+def store_dir() -> Path:
+    return ARCHIVE / STORE
+
+
+def write_whole(path: Path, data: bytes) -> None:
+    """`data` at `path`, whole or not at all: written under a temp name next
+    to it, flushed to the disk, then renamed."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    with tmp.open("wb") as fh:
+        fh.write(data)
+        fh.flush()
+        flush_fd(fh.fileno())
+    os.replace(tmp, path)
+    fsync_dir(path.parent)
+
+
+def line_delta(base: list[bytes], new: list[bytes]) -> tuple[list[list[int]], bytes]:
+    """`new` as runs of `base`'s lines ([first, count]) and bytes of its own
+    ([count]), with those bytes. One pass: a line is looked for where the
+    last run would go on, one line either side of it (a line replaced or
+    added), then anywhere. Not the smallest delta, always an exact one."""
+    where: dict[bytes, int] = {}
+    for i, ln in enumerate(base):
+        where.setdefault(ln, i)
+    ops: list[list[int]] = []
+    own = bytearray()
+    at = 0
+    for ln in new:
+        p = next((i for i in (at, at + 1, at - 1) if 0 <= i < len(base) and base[i] == ln), None)
+        if p is None:
+            p = where.get(ln)
+        if p is None:
+            if ops and len(ops[-1]) == 1:
+                ops[-1][0] += len(ln)
+            else:
+                ops.append([len(ln)])
+            own += ln
+            at += 1
+            continue
+        if ops and len(ops[-1]) == 2 and ops[-1][0] + ops[-1][1] == p:
+            ops[-1][1] += 1
+        else:
+            ops.append([p, 1])
+        at = p + 1
+    return ops, bytes(own)
+
+
+def undelta(base: bytes, ops: list[list[int]], own: bytes) -> bytes:
+    lines = base.splitlines(keepends=True)
+    out, at = [], 0
+    for op in ops:
+        if len(op) == 2:
+            out += lines[op[0]:op[0] + op[1]]
+        else:
+            out.append(own[at:at + op[0]])
+            at += op[0]
+    return b"".join(out)
+
+
+def obj_path(sha: str) -> Path:
+    return store_dir() / "objects" / sha[:2] / sha[2:]
+
+
+def obj_read(sha: str) -> tuple[bytes, int]:
+    """(the content named `sha`, how many deltas it took). Checked against
+    its name: a damaged object raises, it never reads as something else."""
+    raw = zlib.decompress(obj_path(sha).read_bytes())
+    head, _, rest = raw.partition(b"\n")
+    if head == b"F":
+        data, depth = rest, 0
+    else:
+        _kind, base, n = head.decode("ascii").split()
+        ops, _, own = rest.partition(b"\n")
+        data, depth = undelta(obj_read(base)[0], json.loads(ops), own), int(n)
+    if hashlib.sha256(data).hexdigest() != sha:
+        raise ValueError(f"version store: object {sha[:12]} doesn't read back as it was written")
+    return data, depth
+
+
+def obj_write(data: bytes, base: str | None = None) -> str:
+    """Keeps `data` and returns its name. As a delta of `base` (the same
+    file's content before) when that takes under half a whole copy and
+    `base` isn't DELTA_CHAIN deltas deep already; checked to read back."""
+    sha = hashlib.sha256(data).hexdigest()
+    if obj_path(sha).exists():
+        return sha
+    body = zlib.compress(b"F\n" + data, 6)
+    if base and base != sha:
+        with contextlib.suppress(OSError, ValueError, zlib.error):  # a base that doesn't read: a whole copy
+            old, depth = obj_read(base)
+            if depth < DELTA_CHAIN:
+                ops, own = line_delta(old.splitlines(keepends=True), data.splitlines(keepends=True))
+                delta = zlib.compress(f"D {base} {depth + 1}\n".encode("ascii")
+                                      + json.dumps(ops, separators=(",", ":")).encode("ascii") + b"\n" + own, 6)
+                if len(delta) * 2 < len(body) and undelta(old, ops, own) == data:
+                    body = delta
+    write_whole(obj_path(sha), body)
+    return sha
+
+
+def version_files() -> list[Path]:
+    """The versions kept, oldest first."""
+    d = store_dir() / "list"
+    return sorted(d.glob("*.json.z")) if d.is_dir() else []
+
+
+def version_id(p: Path) -> str:
+    return p.name.partition("-")[2].removesuffix(".json.z")
+
+
+def version_read(p: Path) -> dict:
+    man = json.loads(zlib.decompress(p.read_bytes()))
+    if not isinstance(man, dict) or not isinstance(man.get("files"), dict):
+        raise ValueError(f"version store: {p.name} is not a version")
+    return man
+
+
+def version_write(ms: int, vid: str, man: dict) -> None:
+    write_whole(store_dir() / "list" / f"{ms:013d}-{vid}.json.z",
+                zlib.compress(json.dumps(man, sort_keys=True, separators=(",", ":")).encode("utf-8"), 6))
+
+
+def _same_day(a_ns, b_ns) -> bool:
+    return (isinstance(a_ns, int) and isinstance(b_ns, int)
+            and time.localtime(a_ns / 1e9)[:3] == time.localtime(b_ns / 1e9)[:3])
+
+
+def archive() -> bool:
+    """Keeps a version of the files the readers read (ARCHIVED_SOURCES) when
+    the content of one of them changed since the last version, or one came
+    or went. True when it wrote one. A version says, per file, which content
+    it had, with the time the game wrote it (the observation time the live
+    run reads: docs/contract.md, "Times") and its size, and per character
+    folder its newest file's time, which dates a character Polestar doesn't
+    track (roster). A file rewritten with the same content moves only its
+    time: no version for that, the next one carries it. A file whose time
+    and size are the last version's isn't read at all. A last version that
+    doesn't read (a damaged disk) never stops the next: the one before it
+    is compared with."""
+    src = WOW / "WTF"
+    listed = version_files()
+    was: dict = {}
+    for p in reversed(listed):
+        with contextlib.suppress(OSError, ValueError, zlib.error):
+            was = version_read(p)["files"]
+            break
+    files: dict[str, list] = {}
+    changed = 0
+    for p in sorted(src.rglob("*")):
+        rel = p.relative_to(src).as_posix()
+        if not ARCHIVED_SOURCES.match(rel) or not p.is_file():
+            continue
+        st = p.stat()
+        old = was.get(rel)
+        daily = p.name.removesuffix(".bak").removesuffix(".lua") in ONCE_A_DAY
+        if daily and p.name.endswith(".bak"):
+            continue
+        if old and ((old[1], old[2]) == (st.st_mtime_ns, st.st_size) or (
+                daily and _same_day(old[1], st.st_mtime_ns))):
+            files[rel] = old
+            continue
+        data = p.read_bytes()
+        sha = obj_write(data, old[0] if old else None)
+        files[rel] = [sha, st.st_mtime_ns, len(data)]
+        changed += not old or old[0] != sha
+    if not changed and set(files) == set(was):
+        return False
+    folders = {}
+    for acct in accounts(src):
+        for d in char_folders(acct):
+            newest = max((f.stat().st_mtime_ns for f in d.rglob("*") if f.is_file()), default=None)
+            if newest is not None:
+                folders[d.relative_to(src).as_posix()] = newest
+    now = time.time()
+    man = {"v": 1, "t": int(now), "files": files, "folders": folders,
+           "addons": obj_write(addon_list().encode("utf-8"))}
+    ms = max(int(now * 1000), int(listed[-1].name[:13]) + 1 if listed else 0)  # after the last one, whatever the clock
+    version_write(ms, hashlib.sha256(json.dumps(man, sort_keys=True).encode("utf-8")).hexdigest()[:20], man)
+    log(f"archive: version {len(listed) + 1} kept, {changed} files changed")
+    return True
+
+
+def versions_report() -> dict:
+    """Whether this PC keeps versions, for the setup report and the run's
+    summary: `versions`, how many it holds, or `versions_off`, why it keeps
+    none (the setting, or what stopped this run's)."""
+    if not archive_on():
+        return {"versions_off": "wtf_archive = false"}
+    if ARCHIVE_ERROR:
+        return {"versions_off": ARCHIVE_ERROR}
+    return {"versions": len(version_files())}
+
+
+def versions_note() -> str:
+    rep = versions_report()
+    return (f"; file versions kept: {rep['versions']}" if "versions" in rep
+            else f"; file versions NOT kept: {rep['versions_off']}")
+
+
+def _show(c: str, path: str, timeout: float | None = None) -> bytes | None:
+    try:
+        r = subprocess.run(["git", "-C", str(REPO), "show", f"{c}:{path}"], capture_output=True, timeout=timeout,
+                           **NO_WINDOW)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"git show in {REPO}: no answer in {timeout:.0f} s") from None
+    return r.stdout if r.returncode == 0 else None
+
+
+def _failed(before, error: Exception, now: float) -> dict:
+    """A failed try's mark: how many in a row, why, when, and the next try
+    no sooner than ARCHIVE_RETRY_S later."""
+    n = int(before.get("n") or 0) + 1 if isinstance(before, dict) else 1
+    return {"n": n, "error": f"{type(error).__name__}: {str(error)[:200]}", "at": now, "retry": now + ARCHIVE_RETRY_S}
+
+
+def _waits(failed, now: float) -> bool:
+    """A failed try that waits for its next (a clock that was set back never
+    makes it wait longer than ARCHIVE_RETRY_S)."""
+    try:
+        return 0 < float((failed or {}).get("retry") or 0) - now <= ARCHIVE_RETRY_S
+    except (AttributeError, TypeError, ValueError):
+        return False
+
+
+def git_mark() -> dict:
+    try:
+        mark = json.loads((store_dir() / "git-import.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return mark if isinstance(mark, dict) else {}
+
+
+def git_import_pending() -> bool:
+    """A git archive of a shipper up to 0.13.5 whose versions aren't all in
+    the store yet."""
+    return REPO.joinpath(".git").is_dir() and not git_mark().get("done")
+
+
+class _GitClock:
+    """The time a run's git calls may take: ARCHIVE_GIT_S each, none past
+    ARCHIVE_HISTORY_MAX_S since the start (no bound without a budget)."""
+
+    def __init__(self, budget: float | None):
+        self.budget, self.began = budget, time.monotonic()
+
+    def wait(self) -> float | None:
+        if self.budget is None:
+            return None
+        if (left := self.began + ARCHIVE_HISTORY_MAX_S - time.monotonic()) <= 0:
+            raise RuntimeError(f"the git archive's commits took more than a run's {ARCHIVE_HISTORY_MAX_S:.0f} s")
+        return min(ARCHIVE_GIT_S, left)
+
+    def spent(self) -> bool:
+        return self.budget is not None and time.monotonic() - self.began > self.budget
+
+
+def _git_commits(clock: _GitClock) -> list[list[str]]:
+    """[commit, its time] of the old archive, oldest first."""
+    if not shutil.which("git"):
+        raise RuntimeError("git not found, and the old archive is a git repository")
+    if git("rev-parse", "-q", "--verify", "HEAD", check=False, timeout=clock.wait()).returncode:
+        return []
+    return [ln.split() for ln in git("log", "--reverse", "--format=%H %ct", timeout=clock.wait()).stdout.splitlines()]
+
+
+def _git_capture(c: str, clock: _GitClock) -> tuple[dict, dict | None]:
+    """(path -> mtime ns, the folders) of a commit's capture manifest; none
+    for a commit from before it."""
+    try:
+        capture = json.loads(_show(c, CAPTURE_FILE, clock.wait()) or b"{}")
+    except ValueError:
+        capture = {}
+    capture = capture if isinstance(capture, dict) else {}
+    times = capture.get("mtime_ns") if isinstance(capture.get("mtime_ns"), dict) else {}
+    return times, capture.get("folders") if isinstance(capture.get("folders"), dict) else None
+
+
+def _git_files(c: str, times: dict, held: dict, was: dict, clock: _GitClock) -> tuple[dict, dict, str | None]:
+    """(the version's files, path -> (git blob, our name, size) for the next
+    commit, the addon list's name) of a commit: a blob the commit before
+    had is not read again."""
+    files, now_held, addons = {}, {}, None
+    for row in git("ls-tree", "-r", "-z", c, timeout=clock.wait()).stdout.split("\0"):
+        meta, _, path = row.partition("\t")
+        if not (ARCHIVED_SOURCES.match(path) or path == ADDONS_FILE):
+            continue
+        blob = meta.split()[2]
+        if held.get(path, ("",))[0] == blob:
+            _blob, sha, size = held[path]
+        else:
+            data = _show(c, path, clock.wait())
+            if data is None:  # listed, so it is there: a version without it would be a lie
+                raise RuntimeError(f"git show in {REPO}: {Path(path).name} of commit {c[:12]} not read")
+            sha, size = obj_write(data, (was.get(path) or [None])[0]), len(data)
+        now_held[path] = (blob, sha, size)
+        if path == ADDONS_FILE:
+            addons = sha
+        else:
+            ns = times.get(path)
+            files[path] = [sha, ns if isinstance(ns, int) and not isinstance(ns, bool) else None, size]
+    return files, now_held, addons
+
+
+class _GitProgress:
+    """The git import's mark (git_mark), moved on after each commit taken
+    over: what a failure halfway keeps."""
+
+    def __init__(self, mark: dict):
+        self.mark = mark
+
+
+def _git_take_over(progress: _GitProgress, clock: _GitClock) -> bool:
+    """The commits after the mark's, each one version, until the budget is
+    spent: True when every commit was taken."""
+    commits = _git_commits(clock)
+    ids = [c for c, _ct in commits]
+    after = progress.mark.get("after")
+    first = ids.index(after) + 1 if after in ids else 0
+    before = next((p for p in version_files() if first and version_id(p) == ids[first - 1]), None)
+    was = version_read(before)["files"] if before else {}
+    held: dict[str, tuple[str, str, int]] = {}  # path -> its git blob, our name for it, its size, a commit ago
+    ms, read = 0, 0
+    for i, (c, ct) in enumerate(commits):
+        ms = max(int(ct) * 1000, ms + 1)  # the commits' own order, also inside one second
+        if i < first:
+            continue
+        if read and clock.spent():  # one commit a run at least
+            return False
+        times, folders = _git_capture(c, clock)
+        files, held, addons = _git_files(c, times, held, was, clock)
+        version_write(ms, c, {"v": 1, "t": int(ct), "files": files, "folders": folders, "addons": addons,
+                              "git": True})
+        was, read = files, read + 1
+        progress.mark = {**progress.mark, "after": c, "read": int(progress.mark.get("read") or 0) + 1}
+    return True
+
+
+def git_import(budget: float | None = ARCHIVE_HISTORY_S, now: float | None = None) -> bool:
+    """Takes an older shipper's git archive over into the store, once: each
+    commit becomes a version under the commit's own id, with the files the
+    readers read, the times its capture manifest gave them (a commit from
+    before the manifest: none, and its files are dated at the commit's time,
+    archived_versions) and the commit's time for its place in the order, so
+    it reads back as git gave it. After the last commit git is never called
+    again, and <archive_dir>/wtf can be deleted but for its CLIENT_KEEP
+    folder. True when nothing is left to take over.
+
+    Bounded as the history walk is: `budget` seconds a run, then the next
+    run goes on after the commit it reached (None, --backfill and
+    --reextract: all of it now, whatever a failed try said). Every git call
+    has ARCHIVE_GIT_S and none goes past ARCHIVE_HISTORY_MAX_S. A git that
+    is missing, fails or hangs is never taken for done: what was taken over
+    stays, the count and the error go in the mark, the log and the run's
+    summary, and the next try comes ARCHIVE_RETRY_S later at the soonest."""
+    if not git_import_pending():
+        return True
+    now = time.time() if now is None else now
+    mark = git_mark()
+    if budget is not None and _waits(mark.get("failed"), now):
+        return False
+    done, error = False, None
+    progress = _GitProgress(mark)
+    try:
+        done = _git_take_over(progress, _GitClock(budget))
+    except Exception as e:  # noqa: BLE001 - whatever stopped it, it isn't done; the mark and the log keep it
+        error = e
+    mark = progress.mark
+    said = f"archive: {mark.get('read') or 0} versions of the old git archive taken over"
+    if error is not None:
+        mark["failed"] = _failed(mark.get("failed"), error, now)
+        said += (f" so far; failed (try {mark['failed']['n']}): {mark['failed']['error']}; the next try no sooner "
+                 f"than {iso(mark['failed']['retry'])}")
+    elif not done:
+        mark.pop("failed", None)
+        said += " so far; the next run goes on"
+    else:
+        mark = {"done": now, "read": int(mark.get("read") or 0)}
+        said += (f", all of them: git is not used again, and everything in {REPO} can be deleted "
+                 f"except {CLIENT_KEEP}")
+    write_whole(store_dir() / "git-import.json", json.dumps(mark, sort_keys=True).encode("utf-8"))
+    log(said)
+    return done and error is None
+
+
+def archived_versions(after: str | None = None, names: tuple[str, ...] = ()):
+    """Each version kept, oldest first, rebuilt in a temp folder: yields
+    (its id, that folder's WTF tree, whether its character folders are
+    dated). `names`: only the versions that changed one of these account
+    files (SavedVariables/<name>.lua); `after`: only those after that
+    version, all of them when it isn't among them. Each rebuilt file gets
+    back the time it had when it was captured, so the extractors date it as
+    the live run did, and each character folder gets a `_captured` file at
+    its newest time, so roster dates it as the live run did. A version
+    without a file's time (taken over from a git commit older than the
+    capture manifest) dates that file at the version's time and lists it in
+    APPROX: observed() labels those events `at_basis: "commit"`. A content
+    or a version that doesn't read back is left out and logged: the file is
+    then absent from that version, never there with other bytes."""
+    want = re.compile("Account/[^/]+/SavedVariables/(?:" + "|".join(map(re.escape, names)) + r")\.lua") if names else None
+    listed = version_files()
+    ids = [version_id(p) for p in listed]
+    first = ids.index(after) + 1 if after in ids else 0
+    was: dict = {}
+    for i, p in enumerate(listed):
+        try:
+            man = version_read(p)
+        except (OSError, ValueError, zlib.error) as e:
+            log(f"archive: version {p.name} not read ({type(e).__name__}): left out")
+            continue
+        files = man["files"]
+        moved = want is None or any(want.fullmatch(k) and (was.get(k) or [None])[0] != (files.get(k) or [None])[0]
+                                    for k in files.keys() | was.keys())
+        was = files
+        if i < first or not moved:
+            continue
+        folders = man.get("folders") if isinstance(man.get("folders"), dict) else None
+        with tempfile.TemporaryDirectory() as tmp:
+            for rel, (sha, ns, _size) in files.items():
+                if not ARCHIVED_SOURCES.match(rel) or ".." in rel.split("/"):
+                    continue
+                try:
+                    data = obj_read(sha)[0]
+                except (OSError, ValueError, zlib.error) as e:
+                    log(f"archive: {Path(rel).name} of version {ids[i][:12]} not read ({type(e).__name__}): left out")
+                    continue
+                dst = Path(tmp) / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                dst.write_bytes(data)
+                if isinstance(ns, int) and not isinstance(ns, bool):
+                    os.utime(dst, ns=(ns, ns))
+                else:
+                    os.utime(dst, (int(man.get("t") or 0), int(man.get("t") or 0)))
+                    APPROX.add(dst)
+            for rel, ns in (folders or {}).items():
+                if isinstance(ns, int) and not isinstance(ns, bool) and re.fullmatch(r"Account/[^/]+/[^/]+/[^/]+", rel) \
+                        and ".." not in rel.split("/"):
+                    mark = Path(tmp) / rel / "_captured"
+                    mark.parent.mkdir(parents=True, exist_ok=True)
+                    mark.touch()
+                    os.utime(mark, ns=(ns, ns))
+            try:
+                yield ids[i], Path(tmp), folders is not None
+            finally:
+                APPROX.clear()
+
+
+def backfill(state: dict, out: Out) -> None:
+    """Re-extract every version kept with `state`: what it doesn't already
+    hold. With the normal checkpoint (--backfill), the records a past run
+    missed or a new version reads for the first time; with an empty one
+    (reextract), everything. An older shipper's git archive is taken over
+    first, all of it (git_import)."""
+    if not git_import(None):
+        log("backfill: the old git archive is not all taken over (the log line above says why): "
+            "the versions it still holds are not read")
+    if not version_files():
+        log("backfill: no version kept yet" if archive_on() else "backfill: no versions (wtf_archive = false)")
+        return
+    for _id, tree, dated in archived_versions():
+        # Without dated folders, a character Polestar doesn't track would read
+        # as seen at rebuild time: those are left to the current tree.
+        extract_tree(tree, state, out, live=dated)
+
+
+# The archive's history, sent by itself (owner, 2026-11-29: "it has to be
+# automatic when files are detected for my friends and myself"). A reader
+# sends a file's state from the day it first runs on a PC; the states the
+# file had before are in the archive's versions, and only --backfill read
+# those (found 2026-11-29: ForeverDB's talent builds and worn gear went from
+# the day the reader arrived and never from before). ARCHIVE_READERS lists
+# the readers whose history the archive holds, by extract_tree step:
+#   its revision; the account files (SavedVariables/<name>.lua) whose
+#   versions hold that history; the ids of the events that are history (a
+#   `<part>_format` event says what the reader can't read now, not what
+#   was); and those ids as an older shipper wrote them ({today's: then}),
+#   so a renamed kind isn't sent a second time.
+# state["archive_history"]["readers"] keeps, per reader, the revision that
+# last walked this PC's archive. A reader with none there (a PC that gets
+# this release, a release that adds a reader) or a lower one (raise the
+# revision here when a reader's events change and the past has to go again
+# under its new ids) is owed, and archive_history walks the archive for the
+# owed readers alone. Each of the five was checked on a real archive
+# (2026-11-29): its replayed events carry the addon's own time and the
+# file's content of then, and a full --backfill there gave nothing else
+# that PC had not sent.
+ARCHIVE_READERS: dict[str, tuple[int, tuple[str, ...], tuple[str, ...], dict[str, str]]] = {
+    "foreverdb-armory": (1, ("ForeverDB",), ("foreverdb:talents:", "foreverdb:gear:"), {}),
+    "foreverdb": (1, ("ForeverDB", "DataStore", "DataStore_Characters", "DataStore_Currencies", "Syndicator"),
+                  tuple(f"{source}:pvp:" for source in PVP_SOURCES), {}),
+    "foreverdb-quest-kill-pace": (1, ("ForeverDB",), ("quest_kill_pace:",), {"quest_kill_pace:": "kill_speed:"}),
+    "altoholic-gear": (1, ("DataStore", "DataStore_Characters", "DataStore_Inventory", "DataStore_Containers"),
+                       ("gear:altoholic:", "bags:altoholic:"), {}),
+    "altoholic": (1, ("DataStore", "DataStore_Characters", "DataStore_Spells", "DataStore_Reputations",
+                      "DataStore_Stats", "DataStore_Agenda"),
+                  tuple(f"altoholic:{kind}:" for kind in ("spells", "reps", "stats", "lockouts", "sheet")), {}),
+}
+
+
+def sent_ids(prefixes: tuple[str, ...]) -> set[str]:
+    """The source_ids beginning with one of `prefixes` among what this PC
+    sent (sent/) or still has to send (spool/)."""
+    needles = [b'"source_id":"' + p.encode() for p in prefixes]
+    ids: set[str] = set()
+    lines: list[bytes] = []
+    for f in sorted(SENT.glob("*.gz")) if SENT.is_dir() else []:
+        lines += sent_lines(f)[0]
+    for f in sorted(SPOOL.glob("*.ndjson")) if SPOOL.is_dir() else []:
+        lines += f.read_bytes().splitlines()
+    for ln in lines:
+        if any(n in ln for n in needles):
+            try:
+                ids.add(json.loads(ln)["source_id"])
+            except (ValueError, KeyError, TypeError):
+                continue
+    return ids
+
+
+def _archive_mark(state: dict) -> dict:
+    mark = state.get("archive_history")
+    return mark if isinstance(mark, dict) else {}
+
+
+def archive_due(state: dict, now: float | None = None) -> dict[str, int]:
+    """The readers whose history in the archive this PC is owed, {step: its
+    revision}: no revision marked for it, or a lower one. None while a
+    failed try waits for the next (ARCHIVE_RETRY_S after it; a clock that
+    was set back never makes it wait longer than that)."""
+    mark = _archive_mark(state)
+    if _waits(mark.get("failed"), time.time() if now is None else now):
+        return {}
+    try:
+        done = {str(name): int(rev) for name, rev in (mark.get("readers") or {}).items()}
+    except (AttributeError, TypeError, ValueError):  # a mark this shipper didn't write: nothing is known done
+        done = {}
+    return {name: reader[0] for name, reader in ARCHIVE_READERS.items() if done.get(name, 0) < reader[0]}
+
+
+def archive_note(state: dict) -> str:
+    """The failed tries of the archive history and of the old git archive's
+    takeover, for the end of a run's summary: said at every run with events
+    until a try goes through."""
+    out = ""
+    for what, failed in (("archive history", _archive_mark(state).get("failed")),
+                         ("old git archive", git_mark().get("failed"))):
+        if isinstance(failed, dict):
+            out += (f"; {what}: failed {failed.get('n')} times in a row, the last at {iso(failed.get('at') or 0)} "
+                    f"({failed.get('error')}); the next try no sooner than {iso(failed.get('retry') or 0)}")
+    return out
+
+
+def _history_walk(mark: dict, owed: dict) -> dict:
+    """The walk under way, when it reads the readers owed now; else a new one."""
+    walk = json.loads(json.dumps(mark.get("walk") or {}))  # a copy: the mark changes at the end, at once
+    if not (isinstance(walk.get("readers"), dict) and walk["readers"]
+            and all(owed.get(name) == rev for name, rev in walk["readers"].items())):
+        walk = {"readers": owed, "after": None, "own": {}, "read": 0, "sent": {}}
+    return walk
+
+
+def _walk_versions(walk: dict, readers: dict, names: tuple[str, ...], held: Held,
+                   budget: float) -> tuple[bool, int, Exception | None]:
+    """The kept versions after the walk's last one, through the readers'
+    steps, into `held`, until the budget is spent: (done, versions read,
+    what stopped it)."""
+    began, read = time.monotonic(), 0
+    try:
+        for commit, tree, dated in archived_versions(walk["after"], names):
+            if read and time.monotonic() - began > budget:  # one version a run at least: it always ends
+                return False, read, None
+            extract_tree(tree, walk["own"], held, live=dated, only=frozenset(readers))
+            walk["after"], read = commit, read + 1
+    except Exception as e:  # noqa: BLE001 - whatever stopped it, it isn't done; the mark and the log keep it
+        return True, read, e
+    return True, read, None
+
+
+def _send_unsent(held: Held, prefixes: tuple[str, ...], then: dict, out: Out) -> tuple[list, list]:
+    """(the walk's events, those this PC never sent): the latter emitted."""
+    events = [e for e in held.events if str(e.get("source_id", "")).startswith(prefixes)]
+    known = out.ids | {next((new + i[len(old):] for old, new in then.items() if i.startswith(old)), i)
+                       for i in (sent_ids(prefixes + tuple(then)) if events else ())}
+    fresh = [e for e in events if e["source_id"] not in known]
+    for e in fresh:
+        out.emit(e)
+    return events, fresh
+
+
+def _history_mark(mark: dict, walk: dict, done: bool, error: Exception | None,
+                  now: float) -> tuple[dict, str]:
+    """The state's new archive_history mark, and the end of the log line."""
+    new: dict = {"readers": dict(mark.get("readers") or {}) if isinstance(mark.get("readers"), dict) else {}}
+    if error is not None:
+        new["failed"] = _failed(mark.get("failed"), error, now)
+        new["walk"] = walk
+        return new, (f"; failed (try {new['failed']['n']}): {new['failed']['error']}; the next try no sooner than "
+                     f"{iso(new['failed']['retry'])}")
+    if not done:
+        new["walk"] = walk
+        return new, "; the next run goes on"
+    new["readers"].update(walk["readers"])
+    new["last"] = {"at": now, "read": walk["read"], "sent": walk["sent"]}
+    return new, ""
+
+
+def archive_history(state: dict, out: Out, budget: float = ARCHIVE_HISTORY_S, now: float | None = None) -> None:
+    """The owed readers' history (archive_due), from the versions kept
+    (archived_versions), by itself. One walk for all that is owed when it
+    starts: only the
+    versions that changed one of their files are rebuilt, and only their
+    steps run on them, with a checkpoint of the walk's own, so the run's
+    checkpoint and every other feed are as they were. A reader owed later
+    gets a walk of its own after this one.
+
+    Nothing goes twice: an event whose id this PC already sent, has in the
+    spool, or made earlier in this run (`out` remembers those: out.watch) is
+    left out, under the id an older shipper gave it too. A PC whose sent/
+    was emptied sends them again with the same ids, times and content, and
+    the server keeps one (docs/contract.md, `source_id`).
+
+    Bounded: after `budget` seconds it stops at the version it reached and
+    the next run goes on. It waits for an older shipper's git archive to be
+    taken over whole (git_import), so the walk starts at the oldest version
+    there is. A try that failed (an event couldn't be written) is never
+    taken for done: what it read before the
+    failure is sent and kept, the count and the error go in the mark, the
+    log and the run's summary (archive_note), and the next try comes
+    ARCHIVE_RETRY_S later at the soonest, at no cost until then. It goes on
+    trying, so it ends by itself the day the cause is gone."""
+    now = time.time() if now is None else now
+    owed = archive_due(state, now)
+    if not owed or git_import_pending() or not version_files():
+        return  # nothing owed, a failed try that waits, or no versions (yet): asked again when there are
+    mark = _archive_mark(state)
+    walk = _history_walk(mark, owed)
+    was = json.dumps(walk)
+    readers = {name: ARCHIVE_READERS[name] for name in walk["readers"]}
+    names = tuple(sorted({f for r in readers.values() for f in r[1]}))
+    prefixes = tuple(p for r in readers.values() for p in r[2])
+    then = {old: new for r in readers.values() for new, old in r[3].items()}
+    held, events, fresh = Held(), [], []
+    done, read, error = _walk_versions(walk, readers, names, held, budget)
+    try:
+        events, fresh = _send_unsent(held, prefixes, then, out)
+    except Exception as e:  # noqa: BLE001 - not written: this run read nothing, as far as the mark goes
+        error, walk, read, fresh = error or e, json.loads(was), 0, []
+    walk["read"] += read
+    for e in fresh:
+        name = next(n for n, r in readers.items() if e["source_id"].startswith(r[2]))
+        walk["sent"][name] = walk["sent"].get(name, 0) + 1
+    said = (f"archive history ({', '.join(readers)}): {walk['read']} archived versions read"
+            + ("" if done and error is None else " so far")
+            + f", {len(fresh)} events this PC never sent ({len(events) - len(fresh)} it had); "
+            + f"per reader since the walk began {json.dumps(walk['sent'])}")
+    state["archive_history"], end = _history_mark(mark, walk, done, error, now)
+    log(said + end)
 
 
 # ---------------------------------------------------------------- Polestar Recorder
@@ -7949,19 +8329,14 @@ class Casc:
 
     # -- root: file id or name -> content key
 
-    def content_keys(self, fdids: set[int], names: set[str] = frozenset()) -> tuple[dict[int, bytes], dict[str, int]]:
-        """(file id -> content key, name -> file id) for the ones this build
-        has, in this install's locale (or for every locale), never the
-        low-violence copies."""
-        ck = (self.config.get("root") or "").split()
-        if not ck:
-            raise CascError("the build config names no root file")
+    def _root_file(self, ck: str) -> bytes:
+        """The root file, read once and checked against its content key."""
         if self._root is None:
             err = CascMissing("not stored on this computer")
-            for ek in self.ekeys(bytes.fromhex(ck[0])):
+            for ek in self.ekeys(bytes.fromhex(ck)):
                 def checked(data: bytes) -> bytes:
                     out = Blte(data).read()
-                    if hashlib.md5(out).digest() != bytes.fromhex(ck[0]):
+                    if hashlib.md5(out).digest() != bytes.fromhex(ck):
                         raise CascMissing("the root file doesn't match its content key (the launcher may be updating)")
                     return out
                 try:
@@ -7971,82 +8346,20 @@ class Casc:
                     err = e
             else:
                 raise err
-        root = self._root
-        hashes = {jenkins96(n): n for n in names}
-        found: dict[int, bytes] = {}
-        named: dict[str, int] = {}
-        want = set(fdids)
-        pos = 0
-        modern = len(root) >= 4 and struct.unpack_from("<I", root, 0)[0] == CASC_ROOT_MAGIC
-        version, nameless = 0, False
-        if modern:
-            hsize, version = struct.unpack_from("<II", root, 4)
-            if hsize == 0x18:
-                total, nnamed = struct.unpack_from("<II", root, 12)
-            else:
-                total, nnamed, hsize, version = hsize, version, 12, 0
-            if version not in (0, 1, 2):
-                raise CascError(f"unknown root version {version}")
-            nameless = total != nnamed
-            pos = hsize
-        while pos + 12 <= len(root):
-            n = struct.unpack_from("<I", root, pos)[0]
-            if modern and version == 2:
-                loc, c1, c2 = struct.unpack_from("<III", root, pos + 4)
-                content = c1 | c2 | (root[pos + 16] << 17)
-                pos += 17
-            else:
-                content, loc = struct.unpack_from("<II", root, pos + 4)
-                pos += 12
-            deltas = struct.unpack_from(f"<{n}i", root, pos)
-            pos += 4 * n
-            ids, cur = [], 0
-            for d in deltas:
-                cur += d
-                ids.append(cur)
-                cur += 1
-            use = bool(loc & self.locale) and not content & CASC_LOW_VIOLENCE
-            if modern:
-                keys_at = pos
-                pos += 16 * n
-                hashed = not (nameless and content & CASC_NO_NAME_HASH)
-                hash_at = pos
-                if hashed:
-                    pos += 8 * n
-                for i, f in enumerate(ids):
-                    if f in want:
-                        self._variant(f, loc, content, root[keys_at + 16 * i:keys_at + 16 * i + 16])
-                if not use:
-                    continue
-                for i, f in enumerate(ids):
-                    if f in want and f not in found:
-                        found[f] = root[keys_at + 16 * i:keys_at + 16 * i + 16]
-                if hashed and hashes:
-                    block = struct.unpack_from(f"<{n}Q", root, hash_at)
-                    for i, h in enumerate(block):
-                        name = hashes.get(h)
-                        if name and name not in named:
-                            named[name] = ids[i]
-                            found.setdefault(ids[i], root[keys_at + 16 * i:keys_at + 16 * i + 16])
-                            self._variant(ids[i], loc, content, root[keys_at + 16 * i:keys_at + 16 * i + 16])
-            else:  # the pre-8.2 layout: (content key, name hash) pairs
-                at = pos
-                pos += 24 * n
-                for i, f in enumerate(ids):
-                    if f in want:
-                        self._variant(f, loc, content, root[at + 24 * i:at + 24 * i + 16])
-                if not use:
-                    continue
-                for i, f in enumerate(ids):
-                    rec = root[at + 24 * i:at + 24 * i + 24]
-                    if f in want and f not in found:
-                        found[f] = rec[:16]
-                    name = hashes.get(struct.unpack_from("<Q", rec, 16)[0]) if hashes else None
-                    if name and name not in named:
-                        named[name] = f
-                        found.setdefault(f, rec[:16])
-                        self._variant(f, loc, content, rec[:16])
-        for f in want - set(found):
+        return self._root
+
+    def content_keys(self, fdids: set[int], names: set[str] = frozenset()) -> tuple[dict[int, bytes], dict[str, int]]:
+        """(file id -> content key, name -> file id) for the ones this build
+        has, in this install's locale (or for every locale), never the
+        low-violence copies."""
+        ck = (self.config.get("root") or "").split()
+        if not ck:
+            raise CascError("the build config names no root file")
+        scan = _RootScan(self, self._root_file(ck[0]), set(fdids), {jenkins96(n): n for n in names})
+        while scan.pos + 12 <= len(scan.root):
+            scan.block()
+        found, named = scan.found, scan.named
+        for f in scan.want - set(found):
             if self.options(f):  # only another locale's copy
                 found[f] = self.options(f)[0]
         return found, named
@@ -8135,6 +8448,97 @@ def model_refs(data: bytes) -> set[int]:
         pos += 8 + n
     out.discard(0)
     return out
+
+
+class _RootScan:
+    """One pass over a CASC root file (Casc.content_keys): its blocks, each a
+    run of file ids sharing a locale and content flags, with their content
+    keys and, when named, their name hashes. Both layouts: the modern one
+    (CASC_ROOT_MAGIC, 8.2 on) and the pre-8.2 (content key, name hash) pairs."""
+
+    def __init__(self, casc: Casc, root: bytes, want: set[int], hashes: dict[int, str]):
+        self.casc, self.root, self.want, self.hashes = casc, root, want, hashes
+        self.found: dict[int, bytes] = {}
+        self.named: dict[str, int] = {}
+        self.pos = 0
+        self.modern = len(root) >= 4 and struct.unpack_from("<I", root, 0)[0] == CASC_ROOT_MAGIC
+        self.version, self.nameless = 0, False
+        if self.modern:
+            hsize, version = struct.unpack_from("<II", root, 4)
+            if hsize == 0x18:
+                total, nnamed = struct.unpack_from("<II", root, 12)
+            else:
+                total, nnamed, hsize, version = hsize, version, 12, 0
+            if version not in (0, 1, 2):
+                raise CascError(f"unknown root version {version}")
+            self.version, self.nameless, self.pos = version, total != nnamed, hsize
+
+    def block(self) -> None:
+        root = self.root
+        n = struct.unpack_from("<I", root, self.pos)[0]
+        if self.modern and self.version == 2:
+            loc, c1, c2 = struct.unpack_from("<III", root, self.pos + 4)
+            content = c1 | c2 | (root[self.pos + 16] << 17)
+            self.pos += 17
+        else:
+            content, loc = struct.unpack_from("<II", root, self.pos + 4)
+            self.pos += 12
+        deltas = struct.unpack_from(f"<{n}i", root, self.pos)
+        self.pos += 4 * n
+        ids, cur = [], 0
+        for d in deltas:
+            cur += d
+            ids.append(cur)
+            cur += 1
+        use = bool(loc & self.casc.locale) and not content & CASC_LOW_VIOLENCE
+        if self.modern:
+            self._modern(n, ids, loc, content, use)
+        else:
+            self._legacy(n, ids, loc, content, use)
+
+    def _modern(self, n: int, ids: list[int], loc: int, content: int, use: bool) -> None:
+        root, casc = self.root, self.casc
+        keys_at = self.pos
+        self.pos += 16 * n
+        hashed = not (self.nameless and content & CASC_NO_NAME_HASH)
+        hash_at = self.pos
+        if hashed:
+            self.pos += 8 * n
+        for i, f in enumerate(ids):
+            if f in self.want:
+                casc._variant(f, loc, content, root[keys_at + 16 * i:keys_at + 16 * i + 16])
+        if not use:
+            return
+        for i, f in enumerate(ids):
+            if f in self.want and f not in self.found:
+                self.found[f] = root[keys_at + 16 * i:keys_at + 16 * i + 16]
+        if hashed and self.hashes:
+            block = struct.unpack_from(f"<{n}Q", root, hash_at)
+            for i, h in enumerate(block):
+                name = self.hashes.get(h)
+                if name and name not in self.named:
+                    self.named[name] = ids[i]
+                    self.found.setdefault(ids[i], root[keys_at + 16 * i:keys_at + 16 * i + 16])
+                    casc._variant(ids[i], loc, content, root[keys_at + 16 * i:keys_at + 16 * i + 16])
+
+    def _legacy(self, n: int, ids: list[int], loc: int, content: int, use: bool) -> None:
+        root, casc = self.root, self.casc
+        at = self.pos
+        self.pos += 24 * n
+        for i, f in enumerate(ids):
+            if f in self.want:
+                casc._variant(f, loc, content, root[at + 24 * i:at + 24 * i + 16])
+        if not use:
+            return
+        for i, f in enumerate(ids):
+            rec = root[at + 24 * i:at + 24 * i + 24]
+            if f in self.want and f not in self.found:
+                self.found[f] = rec[:16]
+            name = self.hashes.get(struct.unpack_from("<Q", rec, 16)[0]) if self.hashes else None
+            if name and name not in self.named:
+                self.named[name] = f
+                self.found.setdefault(f, rec[:16])
+                casc._variant(f, loc, content, rec[:16])
 
 
 def casc_files(casc: Casc, fdids, tables=(), follow: bool = True, max_files: int = 4000,
@@ -8562,13 +8966,6 @@ def update_source() -> tuple[str, dict] | None:
     return base, {k: v for k, v in headers.items() if k == "Authorization"}
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    """A redirect would carry the upload password elsewhere: refused."""
-
-    def redirect_request(self, *a, **k):
-        return None
-
-
 def _fetch(url: str, headers: dict, limit: int) -> bytes:
     req = urllib.request.Request(url, headers={**headers, "User-Agent": f"wow-stats-shipper/{VERSION}"})
     try:
@@ -8791,41 +9188,28 @@ def _assets_call(url: str, headers: dict, body: bytes | None = None) -> tuple[in
         return 0, b""
 
 
-def ship_assets(state: dict, now: float | None = None, force: bool = False,
-                tally: dict | None = None) -> str | None:
-    """The 3D view's files (above): None when skipped, else what happened.
-    force: now, whatever the last run's time (--prefill); tally gets the counts."""
-    if not assets_on():
-        return None
-    st = state.setdefault("assets", {})
-    now = time.time() if now is None else now
+def _assets_due(st: dict, now: float, force: bool) -> bool:
+    """Time for a round: forced, more left from the last run, or
+    ASSETS_EVERY_S since the last check."""
     try:
         last = float(st.get("checked", 0))
     except (TypeError, ValueError):
         last = 0.0
-    if not force and not st.get("more") and 0 <= now - last < ASSETS_EVERY_S:
-        return None
-    st["checked"] = now
-    try:
-        src = update_source()
-    except UpdateError as e:
-        log(f"3d files: {e}")
-        return "refused"
-    if src is None:
-        return None
-    base, auth = src
-    try:
-        casc = Casc(WOW.parent)
-    except CascError as e:
-        if st.get("error") != str(e):  # once, not every run
-            log(f"3d files: can't read the game's files ({e})")
-        st["error"] = str(e)
-        return "no install"
-    st.pop("error", None)
-    q = urllib.parse.urlencode({"build": casc.version})
+    return force or bool(st.get("more")) or not 0 <= now - last < ASSETS_EVERY_S
 
-    def need() -> dict | None:
-        code, body = _assets_call(f"{base}{ASSETS_PATH}/need?{q}", auth)
+
+class _AssetSend:
+    """One run's sending of the 3D view's files to one server: what it asks
+    for (need), and the counts of what went."""
+
+    def __init__(self, base: str, auth: dict, casc: Casc, st: dict):
+        self.base, self.auth, self.casc, self.st = base, auth, casc, st
+        self.q = urllib.parse.urlencode({"build": casc.version})
+        self.sent = self.size = self.refused = 0
+        self.limit = 16 * 1024 * 1024
+
+    def need(self) -> dict | None:
+        code, body = _assets_call(f"{self.base}{ASSETS_PATH}/need?{self.q}", self.auth)
         if code != 200:
             if code not in (0, 404):  # 404: a server without the 3D files
                 log(f"3d files: the server answered HTTP {code}")
@@ -8836,72 +9220,136 @@ def ship_assets(state: dict, now: float | None = None, force: bool = False,
             return None
         return d if isinstance(d, dict) else None
 
-    n = need()
-    if n is None:
-        return "no server"
-    sent, size, refused = 0, 0, 0
-    limit = int(n.get("max_file") or 0) or 16 * 1024 * 1024
-    tables = {str(k): int(v) for k, v in (n.get("tables") or {}).items() if re.fullmatch(r"[A-Za-z]{1,40}", str(k))}
-    try:
-        if tables:
-            got, by_name, _ = casc_files(casc, [], tables, follow=False)
-            for name in tables:
-                data = got.get(by_name.get(name, -1))
-                if data is None or len(data) > limit:
-                    continue
-                code, _ = _assets_call(f"{base}{ASSETS_PATH}/table/{name}?{q}", auth, data)
-                if code == 200:
-                    sent, size = sent + 1, size + len(data)
-                else:
-                    refused += 1
-            n = need() or {}
-        # The server names what it still wants, the files its stored models
-        # name included, so a model's skin, skeleton and animation come in
-        # the rounds after it and nothing it already has is sent again.
+    def tables(self, tables: dict[str, int]) -> None:
+        """The client tables the server asked for."""
+        got, by_name, _ = casc_files(self.casc, [], tables, follow=False)
+        for name in tables:
+            data = got.get(by_name.get(name, -1))
+            if data is None or len(data) > self.limit:
+                continue
+            code, _ = _assets_call(f"{self.base}{ASSETS_PATH}/table/{name}?{self.q}", self.auth, data)
+            if code == 200:
+                self.sent, self.size = self.sent + 1, self.size + len(data)
+            else:
+                self.refused += 1
+
+    def files(self, got: dict[int, bytes]) -> bool | None:
+        """The files read, within the server's limit and the run's bytes:
+        True or False when it stopped early (some left for the next run, or
+        none until the server has room), None when it sent them all."""
+        for fid, data in got.items():
+            if len(data) > self.limit:
+                continue
+            if self.size + len(data) > ASSETS_RUN_BYTES:
+                return True
+            headers = {**self.auth, "X-Content-SHA256": hashlib.sha256(data).hexdigest()}
+            code, _ = _assets_call(f"{self.base}{ASSETS_PATH}/file/{fid}", headers, data)
+            if code == 200:
+                self.sent, self.size = self.sent + 1, self.size + len(data)
+            elif code in (0, 429, 507):  # unreachable, today's budget, the server's room: next run
+                return code != 507
+            else:
+                self.refused += 1
+        return None
+
+    def note_too_big(self, got: dict[int, bytes]) -> None:
+        big = sorted(fid for fid, data in got.items() if len(data) > self.limit)
+        if big and self.st.get("too_big") != big:  # once, not every run
+            log(f"3d files: {len(big)} file(s) over the server's {self.limit // (1024 * 1024)} MB limit, not sent")
+        self.st["too_big"] = big
+
+    def rounds(self, n: dict) -> bool:
+        """The server names what it still wants, the files its stored models
+        name included, so a model's skin, skeleton and animation come in
+        the rounds after it and nothing it already has is sent again. True
+        when there is more for the next run."""
         more = False
         for _ in range(ASSETS_ROUNDS):
             files = [int(f) for f in n.get("files") or [] if str(f).isdigit()]
             if not files or more:
                 break
-            got, _, missing = casc_files(casc, files, follow=False, max_bytes=max(1, ASSETS_RUN_BYTES - size))
+            got, _, missing = casc_files(self.casc, files, follow=False,
+                                         max_bytes=max(1, ASSETS_RUN_BYTES - self.size))
             if "over the run's limit" in missing.values():
                 more = True
-            before = sent
-            big = sorted(fid for fid, data in got.items() if len(data) > limit)
-            if big and st.get("too_big") != big:  # once, not every run
-                log(f"3d files: {len(big)} file(s) over the server's {limit // (1024 * 1024)} MB limit, not sent")
-            st["too_big"] = big
-            for fid, data in got.items():
-                if len(data) > limit:
-                    continue
-                if size + len(data) > ASSETS_RUN_BYTES:
-                    more = True
-                    break
-                headers = {**auth, "X-Content-SHA256": hashlib.sha256(data).hexdigest()}
-                code, _ = _assets_call(f"{base}{ASSETS_PATH}/file/{fid}", headers, data)
-                if code == 200:
-                    sent, size = sent + 1, size + len(data)
-                elif code in (0, 429, 507):  # unreachable, today's budget, the server's room: next run
-                    more = code != 507
-                    break
-                else:
-                    refused += 1
-            if sent == before:
+            before = self.sent
+            self.note_too_big(got)
+            stopped = self.files(got)
+            if stopped is not None:
+                more = stopped
+            if self.sent == before:
                 break
-            n = need() or {}
-        st["more"] = more
+            n = self.need() or {}
+        return more
+
+    def add_to(self, tally: dict | None) -> None:
+        if tally is not None:
+            tally["files"] = tally.get("files", 0) + self.sent
+            tally["bytes"] = tally.get("bytes", 0) + self.size
+            tally["files_refused"] = tally.get("files_refused", 0) + self.refused
+
+    def log_sent(self) -> None:
+        if self.sent or self.refused:
+            log(f"3d files: {self.sent} sent ({self.size // 1024} KB)"
+                + (f", {self.refused} refused" if self.refused else "")
+                + ("; more next run" if self.st.get("more") else ""))
+
+    def run(self, n: dict, tables: dict[str, int]) -> None:
+        if tables:
+            self.tables(tables)
+            n = self.need() or {}
+        self.st["more"] = self.rounds(n)
+
+
+def _open_casc(st: dict) -> Casc | None:
+    """The game's own storage, None (logged once per error) when unreadable."""
+    try:
+        casc = Casc(WOW.parent)
+    except CascError as e:
+        if st.get("error") != str(e):  # once, not every run
+            log(f"3d files: can't read the game's files ({e})")
+        st["error"] = str(e)
+        return None
+    st.pop("error", None)
+    return casc
+
+
+def ship_assets(state: dict, now: float | None = None, force: bool = False,
+                tally: dict | None = None) -> str | None:
+    """The 3D view's files (above): None when skipped, else what happened.
+    force: now, whatever the last run's time (--prefill); tally gets the counts."""
+    if not assets_on():
+        return None
+    st = state.setdefault("assets", {})
+    now = time.time() if now is None else now
+    if not _assets_due(st, now, force):
+        return None
+    st["checked"] = now
+    try:
+        src = update_source()
+    except UpdateError as e:
+        log(f"3d files: {e}")
+        return "refused"
+    if src is None:
+        return None
+    casc = _open_casc(st)
+    if casc is None:
+        return "no install"
+    send = _AssetSend(*src, casc, st)
+    n = send.need()
+    if n is None:
+        return "no server"
+    send.limit = int(n.get("max_file") or 0) or 16 * 1024 * 1024
+    tables = {str(k): int(v) for k, v in (n.get("tables") or {}).items() if re.fullmatch(r"[A-Za-z]{1,40}", str(k))}
+    try:
+        send.run(n, tables)
     except CascError as e:
         log(f"3d files: can't read the game's files ({e})")
         return "no install"
     finally:
-        if tally is not None:
-            tally["files"] = tally.get("files", 0) + sent
-            tally["bytes"] = tally.get("bytes", 0) + size
-            tally["files_refused"] = tally.get("files_refused", 0) + refused
-    if sent or refused:
-        log(f"3d files: {sent} sent ({size // 1024} KB)" + (f", {refused} refused" if refused else "")
-            + ("; more next run" if st.get("more") else ""))
-    return "sent" if sent else "nothing new"
+        send.add_to(tally)
+    send.log_sent()
+    return "sent" if send.sent else "nothing new"
 
 
 # ---------------------------------------------------------------- item facts from the game's hotfix cache
@@ -9108,14 +9556,11 @@ def read_dbcache(path: Path) -> bytes | None:
     return data if len(data) <= DBCACHE_MAX else None
 
 
-def ship_item_facts(state: dict, now: float | None = None, force: bool = False,
-                    tally: dict | None = None) -> str | None:
-    """The item facts (above): None when skipped, else what happened.
-    force: now, whatever the last try's time (--prefill); tally gets the counts."""
-    if not item_facts_on():
-        return None
-    st = state.setdefault("item_facts", {})
-    now = time.time() if now is None else now
+def _hotfix_cache_due(st: dict, now: float, force: bool) -> tuple[Casc, Path, str] | None:
+    """(the install, its hotfix cache, the cache's signature) when it is time
+    to look: forced, or ITEMS_RECHECK_S after the last try on the same file,
+    ITEMS_RETRY_S on a changed one. None without a readable install or a
+    cache (the client hasn't been logged in yet)."""
     try:
         casc = Casc(WOW.parent)
     except CascError:
@@ -9124,7 +9569,7 @@ def ship_item_facts(state: dict, now: float | None = None, force: bool = False,
     try:
         info = path.stat()
     except OSError:
-        return None  # the client hasn't been logged in yet
+        return None
     sig = f"{casc.version}:{info.st_size}:{info.st_mtime_ns}"
     try:
         ago = now - float(st.get("tried", 0))
@@ -9132,15 +9577,78 @@ def ship_item_facts(state: dict, now: float | None = None, force: bool = False,
         ago = now
     if not force and 0 <= ago < (ITEMS_RECHECK_S if st.get("sig") == sig else ITEMS_RETRY_S):
         return None
-    st["tried"] = now
-    try:
-        src = update_source()
-    except UpdateError as e:
-        log(f"item facts: {e}")
-        return "refused"
-    if src is None:
-        return None
-    base, auth = src
+    return casc, path, sig
+
+
+class _FactsSend:
+    """One run's item facts to one server (ITEMS_PATH)."""
+
+    def __init__(self, base: str, auth: dict, casc: Casc, items: dict):
+        self.base, self.auth, self.casc, self.items = base, auth, casc, items
+        self.q = urllib.parse.urlencode({"build": casc.version})
+
+    def need(self, st: dict, sig: str) -> tuple[list[int], dict[str, int], int] | str:
+        """(the items it wants, the tables it wants, items a post) or, when
+        it can't say, what happened."""
+        body = json.dumps({"items": [[i, f["h"]] for i, f in sorted(self.items.items())]}).encode()
+        code, ans = _assets_call(f"{self.base}{ITEMS_PATH}/need?{self.q}",
+                                 {**self.auth, "Content-Type": "application/json"}, body)
+        if code == 404:  # a server without item facts
+            st["sig"] = sig
+            return "no server"
+        if code != 200:
+            if code:
+                log(f"item facts: the server answered HTTP {code}")
+            return "no server"
+        try:
+            need = json.loads(ans)
+            want = [int(i) for i in need.get("want") or [] if int(i) in self.items]
+            tables = {str(k): int(v) for k, v in (need.get("tables") or {}).items()
+                      if re.fullmatch(r"[A-Za-z]{1,40}", str(k))}
+            per_post = max(1, min(ITEMS_POST_MAX, int(need.get("max_items") or ITEMS_POST_MAX)))
+        except (ValueError, TypeError, AttributeError):
+            return "no server"
+        return want, tables, per_post
+
+    def tables(self, tables: dict[str, int]) -> bool:
+        """The client tables it asked for; False when it refused one."""
+        try:
+            got, by_name, _ = casc_files(self.casc, [], tables, follow=False)
+        except CascError as e:
+            log(f"item facts: can't read the game's files ({e})")
+            got, by_name = {}, {}
+        for name in tables:
+            blob = got.get(by_name.get(name, -1))
+            if blob is None:
+                continue
+            headers = {**self.auth, "X-Content-SHA256": hashlib.sha256(blob).hexdigest()}
+            code, _ = _assets_call(f"{self.base}{ITEMS_PATH}/table/{name}?{self.q}", headers, blob)
+            if code != 200:
+                log(f"item facts: the server refused the {name} table (HTTP {code})")
+                return False
+        return True
+
+    def facts(self, want: list[int], per_post: int, tally: dict | None) -> int | None:
+        """The wanted items' facts, per_post a post: how many went, None when
+        a post was refused (the rest next run)."""
+        sent = 0
+        for k in range(0, len(want), per_post):
+            part = want[k:k + per_post]
+            chunk = json.dumps({"items": [self.items[i] for i in part]}, ensure_ascii=False).encode()
+            code, _ = _assets_call(f"{self.base}{ITEMS_PATH}/facts?{self.q}",
+                                   {**self.auth, "Content-Type": "application/json"}, chunk)
+            if code != 200:
+                log(f"item facts: {sent} of {len(want)} sent, then HTTP {code}; the rest next run")
+                return None
+            sent += len(part)
+            if tally is not None:
+                tally["items"] = sent
+        return sent
+
+
+def _read_hotfix_items(st: dict, path: Path, sig: str) -> dict | str | None:
+    """The cache's items, or "unreadable" (logged once per reason), None
+    when the file can't be read."""
     data = read_dbcache(path)
     if data is None:
         return None
@@ -9152,53 +9660,45 @@ def ship_item_facts(state: dict, now: float | None = None, force: bool = False,
         st["sig"] = sig  # the same file says the same: no retry before it changes
         return "unreadable"
     st.pop("error", None)
-    q = urllib.parse.urlencode({"build": casc.version})
-    body = json.dumps({"items": [[i, f["h"]] for i, f in sorted(items.items())]}).encode()
-    code, ans = _assets_call(f"{base}{ITEMS_PATH}/need?{q}", {**auth, "Content-Type": "application/json"}, body)
-    if code == 404:  # a server without item facts
-        st["sig"] = sig
-        return "no server"
-    if code != 200:
-        if code:
-            log(f"item facts: the server answered HTTP {code}")
-        return "no server"
+    return items
+
+
+def ship_item_facts(state: dict, now: float | None = None, force: bool = False,
+                    tally: dict | None = None) -> str | None:
+    """The item facts (above): None when skipped, else what happened.
+    force: now, whatever the last try's time (--prefill); tally gets the counts."""
+    if not item_facts_on():
+        return None
+    st = state.setdefault("item_facts", {})
+    now = time.time() if now is None else now
+    due = _hotfix_cache_due(st, now, force)
+    if due is None:
+        return None
+    casc, path, sig = due
+    st["tried"] = now
     try:
-        need = json.loads(ans)
-        want = [int(i) for i in need.get("want") or [] if int(i) in items]
-        tables = {str(k): int(v) for k, v in (need.get("tables") or {}).items()
-                  if re.fullmatch(r"[A-Za-z]{1,40}", str(k))}
-        per_post = max(1, min(ITEMS_POST_MAX, int(need.get("max_items") or ITEMS_POST_MAX)))
-    except (ValueError, TypeError, AttributeError):
-        return "no server"
+        src = update_source()
+    except UpdateError as e:
+        log(f"item facts: {e}")
+        return "refused"
+    if src is None:
+        return None
+    items = _read_hotfix_items(st, path, sig)
+    if not isinstance(items, dict):
+        return items
+    send = _FactsSend(*src, casc, items)
+    need = send.need(st, sig)
+    if isinstance(need, str):
+        return need
+    want, tables, per_post = need
     if tally is not None:
         tally["items_known"] = len(items) - len(want)
         tally["items"] = 0
-    if tables:
-        try:
-            got, by_name, _ = casc_files(casc, [], tables, follow=False)
-        except CascError as e:
-            log(f"item facts: can't read the game's files ({e})")
-            got, by_name = {}, {}
-        for name in tables:
-            blob = got.get(by_name.get(name, -1))
-            if blob is None:
-                continue
-            headers = {**auth, "X-Content-SHA256": hashlib.sha256(blob).hexdigest()}
-            code, _ = _assets_call(f"{base}{ITEMS_PATH}/table/{name}?{q}", headers, blob)
-            if code != 200:
-                log(f"item facts: the server refused the {name} table (HTTP {code})")
-                return "refused"
-    sent = 0
-    for k in range(0, len(want), per_post):
-        part = want[k:k + per_post]
-        chunk = json.dumps({"items": [items[i] for i in part]}, ensure_ascii=False).encode()
-        code, _ = _assets_call(f"{base}{ITEMS_PATH}/facts?{q}", {**auth, "Content-Type": "application/json"}, chunk)
-        if code != 200:
-            log(f"item facts: {sent} of {len(want)} sent, then HTTP {code}; the rest next run")
-            return "refused"
-        sent += len(part)
-        if tally is not None:
-            tally["items"] = sent
+    if tables and not send.tables(tables):
+        return "refused"
+    sent = send.facts(want, per_post, tally)
+    if sent is None:
+        return "refused"
     st["sig"] = sig
     if sent:
         log(f"item facts: {sent} item(s) the server didn't have, from the game's hotfix cache")
@@ -9279,8 +9779,54 @@ def prefill() -> int:
     return 0 if items not in ("refused", "no server") and files not in ("refused", "no server") else 1
 
 
-def main() -> int:
-    global DRY
+def reextract(tree: Path, out: Out) -> None:
+    """--reextract: every archived version, then the current files (and
+    Polestar Client's chunks), read again from scratch with a checkpoint of
+    its own. Everything the archive holds goes to the spool again, with the
+    times it had the first time (archived_versions). The normal checkpoint
+    (state.json) is never read or written here, so the next normal run goes
+    on where it was. Combat logs: the fights of every archived copy
+    (cl_archived_fights), which is as far as the normal runs read. The
+    lines a shipper up to 0.13.5 sent are in sent/ only (--replay)."""
+    own: dict = {}
+    if not version_files() and not git_import_pending():
+        log("reextract: no versions kept (wtf_archive = false, or a first run): the current files only")
+    else:
+        backfill(own, out)
+    step("Polestar Client", load_client, own)
+    extract_tree(tree, own, out)
+    ours, latest = our_characters(tree)
+    step("combat log fights", cl_archived_fights, ours, latest, own, out)
+    log(f"reextract: {sum(out.counts.values())} events from the archive and the current files")
+
+
+def reextract_run(tree: Path, ship_it: bool) -> int:
+    """--reextract as a whole run: the re-read (reextract) with its own
+    checkpoint, a setup report, the spool, the send. state.json is neither
+    read nor written (#77): it used to end with a normal run that advanced
+    it, so the next background run skipped play only the recovery had sent
+    (recovery drill, 2026-11-22). The 3D files, item facts and update check
+    wait for that background run."""
+    out = Out(dry=False)
+    try:
+        reextract(tree, out)
+        setup_event({}, out, force=True)
+    except Exception:  # noqa: BLE001 - what is spooled from before still ships
+        out.discard()
+        log("reextract failed; sending what is spooled:\n" + traceback.format_exc())
+        if ship_it:
+            ship()
+        return 1
+    spooled = out.close()
+    if spooled:
+        log(f"extract: {spooled.name}:", json.dumps(dict(sorted(out.counts.items()))))
+        log(f"extract: {spooled.name}:", out.summary())
+    if ship_it:
+        ship()
+    return 0
+
+
+def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--dry-run", action="store_true", help="extract from the live files to stdout, write nothing")
     ap.add_argument("--no-ship", action="store_true", help="archive and extract only")
@@ -9309,77 +9855,181 @@ def main() -> int:
                                                  "comma-separated, or @file")
     ap.add_argument("--wow-root", default="", help="with --casc-extract: the folder holding .build.info "
                                                    "(default: the one above the configured _forever_)")
-    a = ap.parse_args()
-    DRY = a.dry_run or a.print_wow_dir or a.talents_check or a.preflight or bool(a.casc_extract) or a.casc_diagnose
-    configure()
-    if a.casc_diagnose:
-        ids = Path(a.fdids[1:]).expanduser().read_text(encoding="utf-8") if a.fdids.startswith("@") else a.fdids
-        for line in casc_diagnose(Path(a.wow_root).expanduser() if a.wow_root else WOW.parent,
-                                  [int(x) for x in re.split(r"[\s,]+", ids) if x]):
-            print(line)
-        return 0
-    if a.casc_extract:
-        root = Path(a.wow_root).expanduser() if a.wow_root else WOW.parent
-        try:
-            def listed(v: str) -> list[str]:  # "a,b" or "@file" holding the same
-                v = Path(v[1:]).expanduser().read_text(encoding="utf-8") if v.startswith("@") else v
-                return [x for x in re.split(r"[\s,]+", v) if x]
+    return ap
 
-            fdids = [int(x) for x in listed(a.fdids)]
-            # Name, or Name=file id (Forever's root has no names: only the id finds a table there).
-            tables = {t.split("=", 1)[0]: int(t.split("=", 1)[1]) if "=" in t else 0 for t in listed(a.tables)}
-            man = casc_extract(root, Path(a.casc_extract).expanduser(), fdids, tables)
-        except (CascError, ValueError, OSError) as e:
-            log(f"casc: {e}")
-            return 1
-        log(f"casc: {len(man['files'])} files ({sum(f['size'] for f in man['files'].values())} bytes) "
-            f"from {man['product']} {man['version']} to {a.casc_extract}; {len(man['missing'])} missing")
-        return 0
-    if a.print_wow_dir:
-        print(WOW)
-        return 0
-    if a.talents_check:
-        # The player's own check, typed in their terminal: never run unattended
-        # (a script, an agent) against a real install.
-        if not in_temp(WOW) and not (sys.stdin is not None and sys.stdin.isatty()):
-            print(f"--talents-check reads your WoW folder ({WOW}): run it yourself, in a terminal.", file=sys.stderr)
-            return 2
-        for i, acct in enumerate(accounts(WOW / "WTF"), 1):
-            print(f"account {i}: " + ", ".join(f"{v} {k}" for k, v in wowsims_counts(acct, roster(acct)).items()))
-        return 0
-    if a.preflight:
-        return preflight()
-    if a.prefill:
-        return prefill()
-    if a.install_recorder:
+
+def _listed(v: str) -> list[str]:
+    """"a,b" or "@file" holding the same."""
+    v = Path(v[1:]).expanduser().read_text(encoding="utf-8") if v.startswith("@") else v
+    return [x for x in re.split(r"[\s,]+", v) if x]
+
+
+def _casc_diagnose(a: argparse.Namespace) -> int:
+    ids = Path(a.fdids[1:]).expanduser().read_text(encoding="utf-8") if a.fdids.startswith("@") else a.fdids
+    for line in casc_diagnose(Path(a.wow_root).expanduser() if a.wow_root else WOW.parent,
+                              [int(x) for x in re.split(r"[\s,]+", ids) if x]):
+        print(line)
+    return 0
+
+
+def _casc_extract(a: argparse.Namespace) -> int:
+    root = Path(a.wow_root).expanduser() if a.wow_root else WOW.parent
+    try:
+        fdids = [int(x) for x in _listed(a.fdids)]
+        # Name, or Name=file id (Forever's root has no names: only the id finds a table there).
+        tables = {t.split("=", 1)[0]: int(t.split("=", 1)[1]) if "=" in t else 0 for t in _listed(a.tables)}
+        man = casc_extract(root, Path(a.casc_extract).expanduser(), fdids, tables)
+    except (CascError, ValueError, OSError) as e:
+        log(f"casc: {e}")
+        return 1
+    log(f"casc: {len(man['files'])} files ({sum(f['size'] for f in man['files'].values())} bytes) "
+        f"from {man['product']} {man['version']} to {a.casc_extract}; {len(man['missing'])} missing")
+    return 0
+
+
+def _talents_check() -> int:
+    # The player's own check, typed in their terminal: never run unattended
+    # (a script, an agent) against a real install.
+    if not in_temp(WOW) and not (sys.stdin is not None and sys.stdin.isatty()):
+        print(f"--talents-check reads your WoW folder ({WOW}): run it yourself, in a terminal.", file=sys.stderr)
+        return 2
+    for i, acct in enumerate(accounts(WOW / "WTF"), 1):
+        print(f"account {i}: " + ", ".join(f"{v} {k}" for k, v in wowsims_counts(acct, roster(acct)).items()))
+    return 0
+
+
+def _install_recorder() -> int:
+    try:
+        # WOW_STATS_RECORDER_URL + WOW_STATS_RECORDER_SHA256: tests only (the Windows
+        # end-to-end serves a fake release from localhost); both or neither, never set in production.
+        url, sha = os.environ.get("WOW_STATS_RECORDER_URL"), os.environ.get("WOW_STATS_RECORDER_SHA256")
+        said = install_recorder(WOW, url=url, sha256=sha) if url and sha else install_recorder(WOW)
+    except RecorderError as e:  # the log line shows in the installer's window too
+        log(f"Polestar Recorder was not installed ({e}). Install it by hand: the help page, "
+            "Everything else, The addons, step by step.")
+        return 1
+    log(said)
+    return 0
+
+
+def _print_wow_dir() -> int:
+    print(WOW)
+    return 0
+
+
+def _one_shot(a: argparse.Namespace) -> int | None:
+    """The modes that do one thing and stop (the installers', the checks by
+    hand): their exit code, None for a run."""
+    modes = ((a.casc_diagnose, lambda: _casc_diagnose(a)), (a.casc_extract, lambda: _casc_extract(a)),
+             (a.print_wow_dir, _print_wow_dir), (a.talents_check, _talents_check), (a.preflight, preflight),
+             (a.prefill, prefill), (a.install_recorder, _install_recorder))
+    return next((run() for on, run in modes if on), None)
+
+
+def _dry_run() -> int:
+    state: dict = {}
+    out = Out(dry=True)
+    load_client(state)
+    extract_tree(WOW / "WTF", state, out)
+    ours, latest = our_characters(WOW / "WTF")
+    extract_combatlogs(ours, latest, state, out)
+    setup_event(state, out, force=True)
+    log("dry run:", json.dumps(dict(sorted(out.counts.items()))))
+    log("dry run:", out.summary())
+    return 0
+
+
+def _keep_version() -> None:
+    """This run's version of the files (archive), unless the archive is off
+    (stats only: the spool and sent/ still keep every event)."""
+    if archive_on():
         try:
-            # WOW_STATS_RECORDER_URL + WOW_STATS_RECORDER_SHA256: tests only (the Windows
-            # end-to-end serves a fake release from localhost); both or neither, never set in production.
-            url, sha = os.environ.get("WOW_STATS_RECORDER_URL"), os.environ.get("WOW_STATS_RECORDER_SHA256")
-            said = install_recorder(WOW, url=url, sha256=sha) if url and sha else install_recorder(WOW)
-        except RecorderError as e:  # the log line shows in the installer's window too
-            log(f"Polestar Recorder was not installed ({e}). Install it by hand: the help page, "
-                "Everything else, The addons, step by step.")
-            return 1
-        log(said)
-        return 0
+            archive()
+        except Exception as e:  # noqa: BLE001 - no version this run: the events still go, and the summary says so
+            set_archive_error(f"{type(e).__name__}: {str(e)[:200]}")
+            log(f"archive: no version kept this run ({ARCHIVE_ERROR})")
+
+
+def _extract(tree: Path, backfill_too: bool) -> tuple[dict, bool]:
+    """The run's events into the spool, and the state that counts them:
+    (the state, whether the extraction failed). A failure keeps the state
+    as it was: the next run extracts it again."""
+    state = load_state()
+    out = Out(dry=False)
+    owed = archive_due(state)  # the readers whose history in the archive this PC never sent: by itself
+    out.watch = tuple(p for name in owed for p in ARCHIVE_READERS[name][2])
+    try:
+        if backfill_too:
+            backfill(state, out)
+        step("Polestar Client", load_client, state)  # after the backfill: the current tree's pass takes them, once
+        extract_tree(tree, state, out)
+        ours, latest = our_characters(tree)
+        step("combat log", extract_combatlogs, ours, latest, state, out, archive_on())
+        if archive_on():
+            step("old git archive", git_import)
+        if owed:
+            step("archive history", archive_history, state, out)
+        setup_event(state, out, force=bool(out.counts))
+    except Exception:  # noqa: BLE001 - what is spooled still ships, and an update may bring the fix
+        out.discard()
+        log("extract failed; sending what is spooled:\n" + traceback.format_exc())
+        return load_state(), True  # without this run's half-done marks
+    spooled = out.close()  # the spool first: a crash before the state only repeats events
+    save_state(state)
+    if spooled:
+        log(f"extract: {spooled.name}:", json.dumps(dict(sorted(out.counts.items()))))
+        log(f"extract: {spooled.name}:", out.summary() + versions_note() + archive_note(state))
+    return state, False
+
+
+def _foreverdb_send() -> None:
+    """Off unless foreverdb_send = true; a file next to this one (docs/shipper.md)."""
+    try:
+        import foreverdb_send  # noqa: PLC0415
+
+        foreverdb_send.maybe_send(sys.modules[__name__])
+    except ImportError:
+        if str(os.environ.get("WOW_STATS_FOREVERDB_SEND", CONFIG.get("foreverdb_send", ""))).strip().lower() in (
+                "1", "true", "yes", "on"):
+            log("foreverdb send: foreverdb_send = true, but foreverdb_send.py is not next to this script "
+                "(run the installer again, or update)")
+    except Exception as e:  # noqa: BLE001 - sending to foreverdb.net never stops the shipping
+        log(f"foreverdb send: {type(e).__name__}: {e}")
+
+
+def _ship_all(state: dict) -> None:
+    """The spool, then what goes beside it; none of those stops the others."""
+    ship()
+    try:
+        ship_assets(state)
+    except Exception as e:  # noqa: BLE001 - the 3D files never stop the shipping
+        log(f"3d files: {type(e).__name__}: {e}")
+    try:
+        ship_item_facts(state)
+    except Exception as e:  # noqa: BLE001 - the item facts never stop the shipping
+        log(f"item facts: {type(e).__name__}: {e}")
+    _foreverdb_send()
+    try:
+        check_update(state)
+    except Exception as e:  # noqa: BLE001 - an update bug never stops the shipping
+        log(f"auto-update: {type(e).__name__}: {e}; keeping {VERSION}")
+    save_state(state)
+
+
+def main() -> int:
+    a = _parser().parse_args()
+    set_dry(a.dry_run or a.print_wow_dir or a.talents_check or a.preflight or bool(a.casc_extract) or a.casc_diagnose)
+    configure()
+    done = _one_shot(a)
+    if done is not None:
+        return done
     # --replay reads sent/ only: a PC without the game (not installed yet,
     # moved) still refills the server (recovery drill, 2026-11-22).
     if not a.replay and not (WOW / "WTF").is_dir():
         log(f"no WTF folder in {WOW}: set wow_dir in {config_path()}")
         return 0
-
     if a.dry_run:
-        state: dict = {}
-        out = Out(dry=True)
-        load_client(state)
-        extract_tree(WOW / "WTF", state, out)
-        ours, latest = our_characters(WOW / "WTF")
-        extract_combatlogs(ours, latest, state, out)
-        setup_event(state, out, force=True)
-        log("dry run:", json.dumps(dict(sorted(out.counts.items()))))
-        log("dry run:", out.summary())
-        return 0
+        return _dry_run()
 
     rotate_log()
     ARCHIVE.mkdir(parents=True, exist_ok=True)
@@ -9403,71 +10053,12 @@ def main() -> int:
         return 0
     keep_client()
     tree = WOW / "WTF"
-    if archive_on():  # off: stats only, the spool and sent/ still keep every event
-        try:
-            archive()
-        except Exception as e:  # noqa: BLE001 - no version this run: the events still go, and the summary says so
-            global ARCHIVE_ERROR
-            ARCHIVE_ERROR = f"{type(e).__name__}: {str(e)[:200]}"
-            log(f"archive: no version kept this run ({ARCHIVE_ERROR})")
-
+    _keep_version()
     if a.reextract:
         return reextract_run(tree, ship_it=not a.no_ship)
-
-    state = load_state()
-    out = Out(dry=False)
-    owed = archive_due(state)  # the readers whose history in the archive this PC never sent: by itself
-    out.watch = tuple(p for name in owed for p in ARCHIVE_READERS[name][2])
-    failed = False
-    try:
-        if a.backfill:
-            backfill(state, out)
-        step("Polestar Client", load_client, state)  # after the backfill: the current tree's pass takes them, once
-        extract_tree(tree, state, out)
-        ours, latest = our_characters(tree)
-        step("combat log", extract_combatlogs, ours, latest, state, out, archive_on())
-        if archive_on():
-            step("old git archive", git_import)
-        if owed:
-            step("archive history", archive_history, state, out)
-        setup_event(state, out, force=bool(out.counts))
-    except Exception:  # noqa: BLE001 - what is spooled still ships, and an update may bring the fix
-        out.discard()
-        log("extract failed; sending what is spooled:\n" + traceback.format_exc())
-        failed = True
-        state = load_state()  # without this run's half-done marks: the next run extracts it again
-    if not failed:
-        spooled = out.close()  # the spool first: a crash before the state only repeats events
-        save_state(state)
-        if spooled:
-            log(f"extract: {spooled.name}:", json.dumps(dict(sorted(out.counts.items()))))
-            log(f"extract: {spooled.name}:", out.summary() + versions_note() + archive_note(state))
+    state, failed = _extract(tree, a.backfill)
     if not a.no_ship:
-        ship()
-        try:
-            ship_assets(state)
-        except Exception as e:  # noqa: BLE001 - the 3D files never stop the shipping
-            log(f"3d files: {type(e).__name__}: {e}")
-        try:
-            ship_item_facts(state)
-        except Exception as e:  # noqa: BLE001 - the item facts never stop the shipping
-            log(f"item facts: {type(e).__name__}: {e}")
-        try:  # off unless foreverdb_send = true; a file next to this one (docs/shipper.md)
-            import foreverdb_send  # noqa: PLC0415
-
-            foreverdb_send.maybe_send(sys.modules[__name__])
-        except ImportError:
-            if str(os.environ.get("WOW_STATS_FOREVERDB_SEND", CONFIG.get("foreverdb_send", ""))).strip().lower() in (
-                    "1", "true", "yes", "on"):
-                log("foreverdb send: foreverdb_send = true, but foreverdb_send.py is not next to this script "
-                    "(run the installer again, or update)")
-        except Exception as e:  # noqa: BLE001 - sending to foreverdb.net never stops the shipping
-            log(f"foreverdb send: {type(e).__name__}: {e}")
-        try:
-            check_update(state)
-        except Exception as e:  # noqa: BLE001 - an update bug never stops the shipping
-            log(f"auto-update: {type(e).__name__}: {e}; keeping {VERSION}")
-        save_state(state)
+        _ship_all(state)
     return 1 if failed else 0
 
 
