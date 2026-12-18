@@ -35,7 +35,9 @@ from collections.abc import Iterable
 
 WINDOW_S = 1.5
 MIN_HANDINS = 2
-QUERY = ('feed:="wow-recorder" kind:in(turnin, rep) '
+# Only hand-ins and changes with a gain, seven fields: the store's whole answer, read in pages past its
+# first full one (wowstats.stores.paged_read), never cut at a row count.
+QUERY = ('feed:="wow-recorder" (kind:=turnin or (kind:=rep rep_gained:*)) '
          "| fields _time, char, kind, npc_id, quest_id, faction_id, rep_gained")
 
 

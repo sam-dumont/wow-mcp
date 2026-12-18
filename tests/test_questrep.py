@@ -103,3 +103,31 @@ def test_two_factions_seen_for_one_npc_keep_none():
             turnin("B-R", "02:00.0", DEADWOOD, PINESPEAKER), rep("B-R", "02:00.0", BARKSKIN, 325)]
     got = links(rows)
     assert got["quest"] == {DEADWOOD: [BARKSKIN, 2]} and got["npc"] == {}
+
+
+def test_a_read_past_the_first_full_page_still_counts(monkeypatch):
+    """The store's first answer stops at ROW_LIMIT (20,000) rows; the rest is read in pages. 10,001 hand-ins and
+    their gains (20,002 rows, under a second on the logsql engine): the newest two, past the cap, still link."""
+    from datetime import UTC, datetime, timedelta
+
+    from tests.test_bounded_reads import FakeVL
+    from wowstats import eventcache, stores
+    from wowstats.mcp import questtools, tools
+    from wowstats.mcp.store import ROW_LIMIT, Store
+
+    t0 = datetime(2026, 12, 1, tzinfo=UTC)
+    rows = []
+    for k in range(10_001):
+        at = stores.iso_us(t0 + timedelta(seconds=30 * k))
+        q, npc = (DEADWOOD, PINESPEAKER) if k >= 9_999 else (1000 + k, 900_000 + k)
+        rows += [{"_time": at, "feed": "wow-recorder", "char": "A-R", "kind": "turnin", "quest_id": str(q),
+                  "npc_id": str(npc)},
+                 {"_time": at, "feed": "wow-recorder", "char": "A-R", "kind": "rep", "faction_id": str(BARKSKIN),
+                  "rep_gained": "10"}]
+    assert len(rows) > ROW_LIMIT
+    fake = FakeVL(rows)
+    monkeypatch.setattr(stores, "http_get", fake)
+    monkeypatch.setattr(eventcache, "_SHARED", {})
+    got = questtools._observed(tools.Ctx(store=Store(vl_url="http://vl.invalid")))
+    assert any(n == ROW_LIMIT for _, _, n in fake.queries)  # the first answer was full: the pages read the rest
+    assert got["quest"][DEADWOOD] == [BARKSKIN, 2] and got["npc"][PINESPEAKER] == [BARKSKIN, 2]
