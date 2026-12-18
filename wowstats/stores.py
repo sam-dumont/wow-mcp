@@ -719,7 +719,19 @@ def merge_rows(rows: list[dict], keys: tuple, ops: dict) -> list[dict]:
                 cur[f] = a if parse_t(a) <= parse_t(b) else b
             elif op == "union":
                 cur[f] = json.dumps(sorted(set(jlist(a)) | set(jlist(b))))
+            elif op.startswith("row_max:"):  # row_max's JSON rows: the one with the higher field
+                k = op.partition(":")[2]
+                cur[f] = a if num(_jfield(a, k)) >= num(_jfield(b, k)) else b
     return list(out.values())
+
+
+def _jfield(row: str, field: str):
+    """One field of a row_max answer (a JSON object), None when it has none."""
+    try:
+        d = json.loads(row)
+    except (TypeError, ValueError):
+        return None
+    return d.get(field) if isinstance(d, dict) else None
 
 
 def tenant_headers(account_id: int) -> dict:
@@ -911,6 +923,10 @@ def paged_read(fetch, query: str, start: datetime, end: datetime, limit: int, de
         if not (len(parts) == 2 and parts[1].startswith("stats ")) or depth >= 24 \
                 or end - start < timedelta(seconds=2):
             raise
+        # A safety net, not the plan: a stats read that needs it has too
+        # many groups for the store (the price reads did, grouped per scan).
+        print(f"store: out of query memory over {iso(start)}..{iso(end)}, reading it in halves: "
+              f"{parts[1][:200]}", file=sys.stderr, flush=True)
         mid = start + (end - start) / 2
         return (paged_read(fetch, query, start, mid, limit, depth + 1)
                 + paged_read(fetch, query, mid + timedelta(microseconds=1), end, limit, depth + 1))

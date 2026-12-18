@@ -55,6 +55,7 @@ import contextlib
 import hashlib
 import json
 import pickle
+import re
 import sys
 import threading
 import time
@@ -310,22 +311,82 @@ def scans(own, loc: str, agg: str, ops: dict, start: datetime | None = None, end
     `days=False`: one row per item and house, every scan day in one (an
     index of what the house sells, a fraction of the day rows)."""
     end = end or datetime.now(UTC)
-    keys = ("item_key", "scan_day", "realm", "faction") if days else ("item_key", "realm", "faction")
+    keys = DAY_BY if days else ("item_key", "realm", "faction")
     by = BY if days else tuple(k for k in BY if k != "scan_day")
-    # A day's rows by source and scan (latest_rows picks one); the index (days=False) needs no source.
-    src = ("house_from", "scan_at") if days else ()
-    rows = own.vl_direct(f'{own.stream} feed:="{FEED}" {where} | stats by ({", ".join(keys + src)}) {agg}',
-                         keys + src, ops, limit=limit, start=start, end=end)
+    last, outs = last_scan_agg(agg) if days else ("", ())
+    ops = {**ops, LAST: LAST_OP} if days else ops
+    rows = own.vl_direct(f'{own.stream} feed:="{FEED}" {where} | {day_stats(agg) if days else stats(keys, agg)}',
+                         keys, ops, limit=limit, start=start, end=end)
     for r in rows:
         r["ruleset"] = ahsource.ruleset_key(r.pop("realm", None))
     pairs = homes(own) if loc else set()
     if pairs:
         confirmed = f'(house_from:="auctionator_key" or faction:="{NEUTRAL}")'
-        shared_by = by + (("price_from", "scan_at") if days else ())
+        shared_by = by + (("price_from",) if days else ())
         rows += store(loc).vl_direct(f'feed:="{FEED}" {where} {confirmed} ({house_filter(pairs)}) | '
-                                     f'stats by ({", ".join(shared_by)}) {agg}', shared_by, ops, limit=limit,
+                                     f'stats by ({", ".join(shared_by)}) {agg}{last}', shared_by, ops, limit=limit,
                                      start=start, end=end)
-    return compact(latest_rows(unmixed(rows), by) if days else merge_rows(rows, by, ops))
+    if not days:
+        return compact(merge_rows(rows, by, ops))
+    return compact(latest_rows(unmixed(at_last_scan(rows, outs)), by))
+
+
+# A day's rows of the person's own scans by source (latest_rows picks one),
+# each with its latest scan's own row (last_scan_agg).
+DAY_BY = ("item_key", "scan_day", "realm", "faction", "house_from")
+
+
+def stats(by: tuple, agg: str) -> str:
+    return f'stats by ({", ".join(by)}) {agg}'
+
+
+def day_stats(agg: str) -> str:
+    """The stats pipe of scans()' day read of the person's own scans (a
+    test's fake store keys on it)."""
+    return stats(DAY_BY, agg + last_scan_agg(agg)[0])
+
+
+# A source with a scan time (Profiteer's `scan_at`, one event per item and
+# scan) has many scans a day, the latest of which wins (latest_rows).
+# Grouping by scan_at made one stats group per scan: the house's 90 days ran
+# the store out of its query memory (17-18 Dec). Instead each group (item,
+# day, house, source) carries the row of its latest scan, row_max(scan_at,
+# ...), beside the day's aggregates, which stay the answer for the sources
+# without a scan time (Auctionator, ForeverDB: one group a day, their revs
+# min/max'd as before).
+LAST = "last_scan"
+LAST_OP = "row_max:scan_at"
+_AGG_FN = re.compile(r"\b(min|max)\(([\w.]+)\)\s+as\s+(\w+)")
+
+
+def last_scan_agg(agg: str) -> tuple[str, tuple[tuple[str, str], ...]]:
+    """The row_max term to add after `agg`, and (output name, event field)
+    for each of `agg`'s min/max terms: the latest scan's own values."""
+    outs = tuple((name, field) for _fn, field, name in _AGG_FN.findall(agg))
+    fields = ", ".join(dict.fromkeys(("scan_at", *(f for _n, f in outs))))
+    return f", row_max(scan_at, {fields}) as {LAST}", outs
+
+
+def at_last_scan(rows: list[dict], outs) -> list[dict]:
+    """Rows whose group has a scan time take its latest scan's values
+    (`outs` from last_scan_agg) and that `scan_at`; the others keep the
+    day's aggregates. The same values a group per scan gave its latest scan:
+    a scan's events of one item carry the same numbers."""
+    for r in rows:
+        raw = r.pop(LAST, None)
+        try:
+            row = json.loads(raw) if raw else {}
+        except ValueError:
+            row = {}
+        if not isinstance(row, dict) or row.get("scan_at") in (None, ""):
+            continue
+        r["scan_at"] = row["scan_at"]
+        for name, field in outs:
+            if row.get(field) in (None, ""):
+                r.pop(name, None)  # a stats answer leaves an empty field out
+            else:
+                r[name] = row[field]
+    return rows
 
 
 # A day row's fields under either aggregate's names (PRICE_AGG's, or the
