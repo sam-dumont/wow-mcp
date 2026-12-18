@@ -17,7 +17,7 @@ import re
 import threading
 import time
 from array import array
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 
 from wowstats import ahshared, forever
 
@@ -74,7 +74,11 @@ class Store:
                 limit=100000) if r.get("scan_day")})
         todo = [d for d in days if self.last_day is None or d >= self.last_day]
         for day in todo:
-            rows = ahshared.scans(own, loc, ahshared.PRICE_AGG, ahshared.PRICE_OPS, start=None,
+            # A scan day's events are inside the UTC days around it (a local day, or ForeverDB's UTC
+            # day): read there, not over the whole history once per day (74 to 100 s a refresh).
+            at = datetime.fromisoformat(day).replace(tzinfo=UTC)
+            rows = ahshared.scans(own, loc, ahshared.PRICE_AGG, ahshared.PRICE_OPS, start=at - timedelta(days=1),
+                                  end=at + timedelta(days=2) - timedelta(microseconds=1),
                                   where=f"scan_day:={ahshared.lq(day)}")
             self._merge(day, rows)
         with self._lock:

@@ -315,20 +315,49 @@ def scans(own, loc: str, agg: str, ops: dict, start: datetime | None = None, end
     by = BY if days else tuple(k for k in BY if k != "scan_day")
     last, outs = last_scan_agg(agg) if days else ("", ())
     ops = {**ops, LAST: LAST_OP} if days else ops
-    rows = own.vl_direct(f'{own.stream} feed:="{FEED}" {where} | {day_stats(agg) if days else stats(keys, agg)}',
-                         keys, ops, limit=limit, start=start, end=end)
+    rows = by_day(lambda a, z: own.vl_direct(
+        f'{own.stream} feed:="{FEED}" {where} | {day_stats(agg) if days else stats(keys, agg)}',
+        keys, ops, limit=limit, start=a, end=z), start, end, keys, ops, whole=days and not where)
     for r in rows:
         r["ruleset"] = ahsource.ruleset_key(r.pop("realm", None))
     pairs = homes(own) if loc else set()
     if pairs:
         confirmed = f'(house_from:="auctionator_key" or faction:="{NEUTRAL}")'
         shared_by = by + (("price_from",) if days else ())
-        rows += store(loc).vl_direct(f'feed:="{FEED}" {where} {confirmed} ({house_filter(pairs)}) | '
-                                     f'stats by ({", ".join(shared_by)}) {agg}{last}', shared_by, ops, limit=limit,
-                                     start=start, end=end)
+        shared = store(loc)
+        rows += by_day(lambda a, z: shared.vl_direct(
+            f'feed:="{FEED}" {where} {confirmed} ({house_filter(pairs)}) | '
+            f'stats by ({", ".join(shared_by)}) {agg}{last}', shared_by, ops, limit=limit, start=a, end=z),
+            start, end, shared_by, ops, whole=days and not where)
     if not days:
         return compact(merge_rows(rows, by, ops))
     return compact(latest_rows(unmixed(at_last_scan(rows, outs)), by))
+
+
+# The day rows of a window, read one UTC day at a time. scan_day is in every
+# group's key, so the store's stats state is a day's groups, not the
+# window's. One read of the house's 90 days held them all: past ~22 days of
+# dense scans the store refused it for query memory and the halving retry
+# read it again in pieces after three refusals (18 Dec, after #997). A scan
+# day whose events straddle UTC midnight (a local day, Profiteer's scans) is
+# two groups of the same key, merged like split halves.
+DAY = timedelta(days=1)
+
+
+def by_day(read, start: datetime | None, end: datetime, keys: tuple, ops: dict, whole: bool = True) -> list[dict]:
+    """read(a, z) for each UTC day of [start, end], its rows merged by
+    `keys`. One read(start, end) for a read that isn't the whole house's
+    day rows (`whole` False: a few items, one scan day, the index) or has no
+    start: its groups are few."""
+    if start is None or not whole:
+        return read(start, end)
+    rows: list[dict] = []
+    a, end = start.astimezone(UTC), end.astimezone(UTC)
+    while a <= end:
+        z = min(end, datetime(a.year, a.month, a.day, tzinfo=UTC) + DAY - timedelta(microseconds=1))
+        rows += read(a, z)
+        a = z + timedelta(microseconds=1)
+    return merge_rows(rows, keys, ops)
 
 
 # A day's rows of the person's own scans by source (latest_rows picks one),

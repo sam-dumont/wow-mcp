@@ -212,3 +212,36 @@ def test_the_latest_scan_is_read_without_a_group_per_scan(shipper, tmp_path):
     split = merge_rows(direct(q, (), None, end=mid) + direct(q, (), None, start=mid + timedelta(microseconds=1)),
                        group, ops)
     assert by(ahshared.at_last_scan(split, outs)) == by(ahshared.at_last_scan(whole, outs))
+
+
+def test_a_window_is_read_one_utc_day_at_a_time(tmp_path):
+    """18 Dec, after #997: the house's 90 days in one stats read still ran the store out of its query memory
+    (every day's groups at once). scan_day is in every group's key, so the window is read one UTC day at a
+    time and merged: the same rows, a scan day straddling UTC midnight included (its latest scan wins)."""
+    midnight = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=1)
+
+    def scan(item: int, lo: int, at: datetime, day: str) -> dict:
+        t = int(at.timestamp())
+        return {"_time": at.isoformat().replace("+00:00", "Z"), "feed": "wow-prices", "char": CHAR,
+                "source_id": f"price:profiteer:PvE|Alliance:{item}:{t}", "rev": 1, "item_id": item,
+                "item_key": str(item), "item_name": f"Item {item}", "price_copper": lo, "available": 1,
+                "scan_day": day, "scan_at": t, "realm": "PvE", "faction": "Alliance", "house_from": "profiteer"}
+
+    day = (midnight - timedelta(days=1)).strftime("%Y-%m-%d")  # a local day running past UTC midnight
+    evs = [scan(101, 3000, midnight - timedelta(minutes=10), day), scan(101, 2500, midnight + timedelta(minutes=10), day),
+           scan(102, 700, midnight - timedelta(days=2), (midnight - timedelta(days=2)).strftime("%Y-%m-%d")),
+           auctionator(103, 650)]
+    _, own = prices(tmp_path, evs, [101])
+    whole = sorted((dict(r) for r in ahshared.scans(own, "", ahshared.PRICE_AGG, ahshared.PRICE_OPS)),
+                   key=lambda r: r["item_key"])
+    reads = []
+    direct = own.vl_direct
+    own.vl_direct = lambda q, *a, start=None, end=None, **kw: reads.append((start, end)) or direct(
+        q, *a, start=start, end=end, **kw)
+    start = midnight - timedelta(days=3, hours=5)
+    got = sorted((dict(r) for r in ahshared.scans(own, "", ahshared.PRICE_AGG, ahshared.PRICE_OPS, start=start)),
+                 key=lambda r: r["item_key"])
+    assert got == whole and {r["item_key"]: int(r["lo"]) for r in got}["101"] == 2500
+    assert len(reads) == 6 and reads[0][0] == start  # 3 days 5 hours back to now: six UTC days
+    assert all(a.date() == z.date() and z - a < timedelta(days=1) for a, z in reads)
+    assert all(b[0] - a[1] == timedelta(microseconds=1) for a, b in zip(reads, reads[1:], strict=False))
