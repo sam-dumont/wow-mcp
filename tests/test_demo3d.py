@@ -140,6 +140,13 @@ def test_trim_keeps_second_character_and_companion(tmp_path, monkeypatch):
     monkeypatch.setattr(demo3d, "roster_outfits", lambda: sheets)
     meta = {"version": 1, "build": golden3d.BUILD, "looks": looks}
     (tmp_path / "roster.json").write_text(json.dumps(meta))
+    drawn = demo3d.drawn_items(character3d.load_tables(tmp_path / "tables"))
+    # The outfits are chosen from the items the store draws (generate.client_items): a store that draws
+    # other items than that list is refused.
+    monkeypatch.setattr(demo3d.generate, "client_items", lambda: drawn | {1})
+    with pytest.raises(ValueError, match="draws other items than demo3d-roster-items.json lists"):
+        demo3d.read_looks(tmp_path)
+    monkeypatch.setattr(demo3d.generate, "client_items", lambda: drawn)
     assert demo3d.read_looks(tmp_path) == looks
     again = demo3d.answers(character3d.load_tables(tmp_path / "tables"), looks, sheets)
     assert again == demo3d.answers(full, looks, sheets)

@@ -2185,24 +2185,62 @@ LOOK_SLOTS = (4, 19)
 LIVE_LABELS = ("s", "f")
 
 
+# The demo's client item tables: the items the pinned roster store
+# (site/demo3d-roster.sha256) draws, an Item row with an appearance, listed
+# beside the fixtures (demo3d.py build-roster writes it, demo3d.read_looks
+# checks it against the store). The 3D answers the demo serves read only
+# those tables: an item outside them comes back "not in Forever's item
+# tables" (wowstats.character3d), so nothing outside them is worn where it shows.
+CLIENT_ITEMS_FILE = Path(__file__).resolve().parent / "demo3d-roster-items.json"
+_client_items: list = []  # demo3d.build's full client tables while it builds a new store
+
+
+def client_items() -> frozenset[int]:
+    """The item ids the demo's client item tables draw."""
+    if _client_items:
+        return _client_items[0]
+    return frozenset(json.loads(CLIENT_ITEMS_FILE.read_text(encoding="utf-8"))["items"])
+
+
+def use_client_items(items: frozenset[int] | None) -> None:
+    """Read `items` as the client item tables (None: the pinned store's again); the outfits are chosen afresh."""
+    _client_items[:] = [] if items is None else [frozenset(items)]
+    _today.cache_clear()
+    worn_live.cache_clear()
+
+
 def liveness():
-    """is_live(item id): the item comes from something live in Forever today,
-    by our data: a ForeverDB source labelled LIVE_LABELS, or, for an item
-    ForeverDB doesn't list, Polestar's own Forever drop tables
-    (gear-reference's `sources` or a trusted recorded dungeon drop) or a
-    client recipe someone can learn (crafting.gear_sources). Read fresh on
-    each call: in_forever checks today's data, never a cached copy."""
-    from wowstats import crafting, forever, itemdata
+    """is_live(item id), the one test of "live in Forever" for the demo's
+    gear: the outfit picker (worn_live) and every check (in_forever) use it.
+    An item is live when
+
+    - it shows on the character (an armour or held inventory type,
+      wowstats.character3d.ARMOR/HELD; an unknown item counts as shown) only
+      if the demo's client item tables draw it (client_items), and
+    - it comes from something live in Forever today, by our data: a ForeverDB
+      source labelled LIVE_LABELS, or, for an item ForeverDB doesn't list,
+      Polestar's own Forever drop tables (gear-reference's `sources` or a
+      trusted recorded dungeon drop) or a client recipe someone can learn
+      (crafting.gear_sources).
+
+    Read fresh on each call: in_forever checks today's data, never a cached copy."""
+    from wowstats import character3d, crafting, forever, itemdata
 
     fdb = (itemdata.sources_data() or {}).get("items") or {}
+    game = (itemdata.game_items() or {}).get("items") or {}
     polestar = json.loads((ROOT / "data" / "gear-reference.json").read_text(encoding="utf-8"))["sources"]
     polestar.update({iid: drops for iid, drops in (forever.data().get("dungeon_drops") or {}).items()
                      if any(d["via"] == "polestar-recording" for d in drops)})
     # A client recipe with a way to learn it (wowstats.crafting.gear_sources),
     # the gear reference's own fallback when ForeverDB lists no source.
     crafts = crafting.gear_sources()
+    drawn = client_items()
+    shown = character3d.ARMOR | character3d.HELD
 
     def is_live(iid) -> bool:
+        inv = (game.get(str(iid)) or {}).get("inv")
+        if (inv is None or inv in shown) and int(iid) not in drawn:
+            return False
         srcs = (fdb.get(str(iid)) or {}).get("sources")
         return (any(x.get("label") in LIVE_LABELS for x in srcs) if srcs
                 else bool(polestar.get(str(iid)) or crafts.get(str(iid))))
@@ -2220,8 +2258,8 @@ STAND_IN_BAND = 5  # levels below the retired item's equip level a stand-in may 
 
 @functools.cache
 def worn_live(iid: int, cls: str, faction: str, taken: frozenset = frozenset()) -> int | None:
-    """The item the demo wears for `iid`: itself while something live in
-    Forever gives it, else a stand-in our data still calls live, chosen the
+    """The item the demo wears for `iid`: itself while it is live
+    (liveness), else a stand-in that is, chosen the
     same way every run: same equip slot, item class and subclass (cloth,
     mail, one-hand sword...), same quality, an equip level from
     STAND_IN_BAND below the retired one's up to it, usable by `cls` and
@@ -2261,8 +2299,9 @@ def worn_live(iid: int, cls: str, faction: str, taken: frozenset = frozenset()) 
 
 
 def in_forever(rows: list[dict]) -> None:
-    """Every item the demo character ever wears comes from something live in
-    Forever today, by our data (liveness). The outfits pick live items
+    """Every item the demo character ever wears is live (liveness: drawn by
+    the demo's client item tables where it shows, and from something live in
+    Forever today). The outfits pick live items
     themselves (worn_live): this checks the result. The Troll Mage starts in
     the items supplied by its Forever client loadout. The Gurubashi Arena's
     Arena Master (its chest event isn't open in Forever, ForeverDB has
