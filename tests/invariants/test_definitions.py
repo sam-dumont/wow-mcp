@@ -63,7 +63,7 @@ def change(tmp_path, monkeypatch):
             elif c == "settings":
                 # Another timezone: a finding's hours and days mean other hours.
                 why.append(f"timezone {prep.TZ_NAME} -> Pacific/Auckland")
-                monkeypatch.setattr(prep, "TZ_NAME", "Pacific/Auckland")
+                monkeypatch.setattr(prep.base, "TZ_NAME", "Pacific/Auckland")
             elif c == "semantic":
                 edited = tmp_path / "semantic.yaml"
                 edited.write_text(A.edit_online_s(semantic.MODEL_FILE.read_text()))

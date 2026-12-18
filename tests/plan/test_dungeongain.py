@@ -9,6 +9,7 @@ import copy
 
 import pytest
 
+from wowstats import forever
 from wowstats import gear as gearmod
 from wowstats import rates as R
 from wowstats.analysis import kb
@@ -691,7 +692,7 @@ def test_a_rate_from_a_few_kills_is_unknown_on_every_path():
     # with no rate, as the export writes such a row.
     # Not a summoned boss: its drop is only this character's with the summoning items in the bags
     # (gear._source), and client build 71346's data made Urok Doomhowl the first one-kill drop (#738).
-    summons = gearmod.forever.data().get("summons") or {}
+    summons = forever.data().get("summons") or {}
     drops = [(int(k), s) for k, ss in sorted(ref.data["sources"].items(), key=lambda kv: int(kv[0]))
              for s in ss if s.get("kind") == "drop" and s.get("kills") and s.get("npc") and ref.item(int(k))
              and str(s["npc"]) not in summons]

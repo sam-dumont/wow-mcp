@@ -135,7 +135,7 @@ def test_slot_click_opens_the_comparison(site, pw, engine, width):
         assert "You wear" in text and "Best replacement" in text and "Where to get it" in text
         # No arithmetic or scoring provenance: neither "new − x worn" nor
         # Polestar's score, weights or route (none of its scoring is read,
-        # wowstats/gear.py). Polestar's Codex as a drop's source is credit
+        # wowstats/gear). Polestar's Codex as a drop's source is credit
         # (its link, test_character_tab_links_item_pages_and_sources), not that.
         assert not re.search(r"Polestar\W*s? (?:score|weights?|route)|new − [\d.]+ worn", text), \
             "the score's arithmetic is not shown"

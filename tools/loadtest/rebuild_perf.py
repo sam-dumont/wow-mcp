@@ -524,7 +524,7 @@ def house_prices(accounts: int, chars: int, items: int, profile: bool) -> None:
     """The MCP's stored `prices` answers of `accounts` accounts in a row,
     each a fresh read of the same house (a build's price_rows), `chars`
     characters each plus the account's answer (char "")."""
-    from wowstats.mcp import tools
+    from wowstats.mcp import reads, tools
 
     raw = house_rows(items)
     print(f"house: {len({r['item_key'] for r in raw if r['faction'] == 'Alliance'})} items, {len(raw)} item-days",
@@ -536,7 +536,7 @@ def house_prices(accounts: int, chars: int, items: int, profile: bool) -> None:
           patch.object(ahshared, "price_rows", lambda *a, **k: read["rows"]),
           patch.object(ahshared, "latest_scan", lambda *a, **k: "2026-12-14T12:00:00Z/1"),
           patch.object(ahshared, "character_house", lambda own, char: ("PvE", "Alliance")),
-          patch.object(tools, "resolve_char", lambda ctx, args: (args.get("char") or "").strip() or ctx.default_char)):
+          patch.object(reads, "resolve_char", lambda ctx, args: (args.get("char") or "").strip() or ctx.default_char)):
         for n in range(accounts):
             read["rows"] = ahshared.compact(raw)  # each build reads the scans again
             names = [f"Char{n}x{c}" for c in range(chars)]

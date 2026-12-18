@@ -65,7 +65,7 @@ def test_agg_hour_counts_the_positions_in_the_local_hour(monkeypatch):
     have, and were dropped."""
     from zoneinfo import ZoneInfo
 
-    monkeypatch.setattr(prep, "TZ", ZoneInfo("Etc/GMT-3"))  # three hours ahead of UTC, no summer time
+    monkeypatch.setattr(prep.base, "TZ", ZoneInfo("Etc/GMT-3"))  # three hours ahead of UTC, no summer time
     db = prep.build([
         rec(0, "session", level=20),
         rec(1, "map", map_id=7001, map_type=3, left=100, right=0, top=100, bottom=0),

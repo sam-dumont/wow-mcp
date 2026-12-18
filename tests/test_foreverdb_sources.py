@@ -229,8 +229,9 @@ def test_the_codex_checks_a_sighting(monkeypatch):
     observations disagree, so the answer leads with the Codex's boss, said
     uncertain, ForeverDB's sighting beside it with its sample."""
     from wowstats import gear as G
+    from wowstats.gear import refdata
 
-    monkeypatch.setattr(G, "_CODEX", [{"provenance": {"l": "Polestar's recordings on Forever", "q": "Questie"},
+    monkeypatch.setattr(refdata, "_CODEX", [{"provenance": {"l": "Polestar's recordings on Forever", "q": "Questie"},
                                        "items": {"1": [[61316, "Magmatus", None, 9, "lq"]],
                                                  "2": [[1666, "Kam Deepfury", 33.0, 9, "lq"]],
                                                  "3": [[1666, "Kam Deepfury", 5.0, 9, "lq"]],

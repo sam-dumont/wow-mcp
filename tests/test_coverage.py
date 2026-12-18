@@ -18,6 +18,7 @@ import pytest
 from tests import degraded as D
 from wowstats import coverage, journal, missing, ui
 from wowstats.analysis import drive, prep
+from wowstats.mcp import reads as mreads
 from wowstats.mcp import tools as T
 from wowstats.mcp.store import Store as MStore
 
@@ -523,8 +524,8 @@ def test_a_kept_read_survives_a_clock_set_back(monkeypatch):
     (tests/test_page_budget.py, red on a worker that ran other files first)."""
     import time_machine
 
-    monkeypatch.setattr(T, "_MISSING", {})
-    monkeypatch.setattr(T, "generation_of", lambda store: 0)
+    monkeypatch.setattr(mreads, "_MISSING", {})
+    monkeypatch.setattr(mreads, "generation_of", lambda store: 0)
     ctx = T.Ctx(store=object())
     for i in range(64):
         T._cached(ctx, ("filler", i), lambda: {})

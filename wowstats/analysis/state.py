@@ -581,7 +581,7 @@ TABLES = ("state", "state_changes", "state_now", "state_one", "state_sources", "
 
 
 def _loc(t):
-    return None if t is None else prep._iso(t, prep.TZ)
+    return None if t is None else prep._iso(t, prep.base.TZ)
 
 
 def build(db, rows: list[dict], char: str) -> None:

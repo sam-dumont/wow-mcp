@@ -182,7 +182,7 @@ def build(db, rows: list, knowledge=None, route_ref=None, now: datetime | None =
     m = {"input": {"newest_event": newest, "events": len(rows), "data_mark": data_mark(db)},
          "prep_version": prep.PREP_VERSION, "semantic_hash": semantic_hash(),
          "reference": reference_versions(knowledge, route_ref), "reference_data": reference_data(),
-         "settings": {"timezone": prep.TZ_NAME, "session_gap_s": prep.OFFLINE_S, "trip_gap_s": prep.TRIP_GAP_S,
+         "settings": {"timezone": prep.base.TZ_NAME, "session_gap_s": prep.OFFLINE_S, "trip_gap_s": prep.TRIP_GAP_S,
                       "scoring": scoring or {"spec": None}}}
     m["id"] = _digest(m)[:16]
     m["built_at"] = now.isoformat(timespec="seconds")

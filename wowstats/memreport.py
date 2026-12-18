@@ -51,8 +51,8 @@ from wowstats.analysis.duckproc import _rss
 SAMPLE = 4096
 # Module caches that hold a lot by their code: (module, attribute). Read only
 # when the module is already loaded.
-HOLDERS = (("wowstats.analysis.pages", "_memo"), ("wowstats.plan", "_CACHE"), ("wowstats.mcp.tools", "_VIEWS"),
-           ("wowstats.mcp.tools", "_MISSING"), ("wowstats.character3d", "_CACHE"), ("wowstats.gear", "_CACHE"),
+HOLDERS = (("wowstats.analysis.pages", "_memo"), ("wowstats.plan", "_CACHE"), ("wowstats.mcp.reads", "_VIEWS"),
+           ("wowstats.mcp.reads", "_MISSING"), ("wowstats.character3d", "_CACHE"), ("wowstats.gear.refdata", "_CACHE"),
            ("wowstats.itemfacts", "_READERS"), ("wowstats.analysis.kb", "_SHARED"),
            # The client tables' catalogs and icons the publisher's bundles read
            # (publish.put_items, copy_icons), kept for the process.

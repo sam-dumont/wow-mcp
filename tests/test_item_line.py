@@ -5,7 +5,7 @@ chest"; the doll, under the slot, "70% → 91% with the best at hand".
 The 0.7.0 tour showed three forms: "17% → 82% on your head" on the moves,
 "▲ 17% → 82% at hand" on the doll, "HEAD 17% → 100%" on the Upgrades list
 and "(0% → 100%)" in Back in time. One helper a side now: web/app.js upText
-(its doll form included) and wowstats/gear.py gain_words, which the MCP's
+(its doll form included) and wowstats/gear gain_words, which the MCP's
 item rows carry as `line`. This file checks nobody builds one by hand, the
 pair rule behind the doll's "at hand" for rings and trinkets, and the MCP's
 lines on the demo. The page's words are run under node in
@@ -75,7 +75,7 @@ def test_the_server_builds_item_lines_in_one_place():
         for n, ln in _code(f.read_text(encoding="utf-8"), "#"):
             if re.search(r"f[\"'].*→", ln) and "%" in ln:
                 found.append((str(f.relative_to(ROOT)), n))
-    assert [p for p, _ in found] == ["wowstats/gear.py"], found
+    assert [p for p, _ in found] == ["wowstats/gear/bis.py"], found
 
 
 # --- the doll's "at hand" for a pair (#69's rule) ------------------------------

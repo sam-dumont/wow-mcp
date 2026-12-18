@@ -521,7 +521,7 @@ def since_local(t: float) -> str:
     in the zone the prep's local times are in."""
     from zoneinfo import ZoneInfo
 
-    return datetime.fromtimestamp(t, ZoneInfo(prep.TZ_NAME)).strftime("%Y-%m-%dT%H:%M:%S")
+    return datetime.fromtimestamp(t, ZoneInfo(prep.base.TZ_NAME)).strftime("%Y-%m-%dT%H:%M:%S")
 
 
 def riding_known(db, sem: tuple | None = None) -> dict:

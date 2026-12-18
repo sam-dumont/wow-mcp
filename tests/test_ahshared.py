@@ -451,7 +451,7 @@ def test_whole_house_lists_asked_together_read_the_house_once(lab, monkeypatch):
     burst of them now reads it once, and a new scan is read at once."""
     from types import SimpleNamespace
 
-    from wowstats.mcp import tools
+    from wowstats.mcp import common, tools
 
     loc, people, upload = lab
     upload(ADA, character(ADA, "Normal", "Alliance"), *(price(ADA, "Normal", i, 500 + i, "Alliance")
@@ -467,8 +467,8 @@ def test_whole_house_lists_asked_together_read_the_house_once(lab, monkeypatch):
     monkeypatch.setattr(Store, "vl_direct", counted)
     # The range's start to the minute is in the key (calls a moment apart): three calls that straddle a minute
     # read twice (CI, 12 Dec 2026: 40 reads, not 20). One start for the burst, as a moment apart has.
-    real_range, fixed = tools.time_range, {}
-    monkeypatch.setattr(tools, "time_range", lambda args, days: fixed.setdefault(
+    real_range, fixed = common.time_range, {}
+    monkeypatch.setattr(common, "time_range", lambda args, days: fixed.setdefault(
         (json.dumps(args, sort_keys=True), days), real_range(args, days)))
     ctx = tools.Ctx(store=SimpleNamespace(events=people[ADA]), default_char=ADA, env={"AH_SHARED_STORE": loc})
     first = [tools.t_prices(ctx, {}) for _ in range(3)]
@@ -506,7 +506,7 @@ def test_whole_house_prices_are_summarized_once_per_scan_not_per_character(monke
     are copies: changing one leaves the next answer as it was."""
     from types import SimpleNamespace
 
-    from wowstats.mcp import tools
+    from wowstats.mcp import markettools, reads, tools
 
     t = datetime.now(UTC) - timedelta(days=1)
     raw = [{"item_key": str(i), "scan_day": t.date().isoformat(), "ruleset": "PvE", "faction": f,
@@ -516,10 +516,10 @@ def test_whole_house_prices_are_summarized_once_per_scan_not_per_character(monke
     monkeypatch.setattr(ahshared, "price_rows", lambda *a, **k: read["rows"])
     monkeypatch.setattr(ahshared, "latest_scan", lambda *a, **k: "scan")
     monkeypatch.setattr(ahshared, "character_house", lambda own, char: ("PvE", "Alliance"))
-    monkeypatch.setattr(tools, "resolve_char", lambda ctx, args: args.get("char") or ctx.default_char)
+    monkeypatch.setattr(reads, "resolve_char", lambda ctx, args: args.get("char") or ctx.default_char)
     summaries = []
-    real = tools._price_items
-    monkeypatch.setattr(tools, "_price_items", lambda rows, *a: summaries.append(len(rows)) or real(rows, *a))
+    real = markettools._price_items
+    monkeypatch.setattr(markettools, "_price_items", lambda rows, *a: summaries.append(len(rows)) or real(rows, *a))
     answers = []
     for account in (1, 2):
         read["rows"] = ahshared.compact(raw)

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from tests.mcp import fakes
 from wowstats import stores
-from wowstats.mcp import tools
+from wowstats.mcp import common, tools
 from wowstats.mcp.store import Store
 
 
@@ -62,9 +62,9 @@ def test_zones_reads_a_sum_over_no_values_as_nothing():
 
 
 def test_num_and_opt_num_never_hand_back_a_nan():
-    for mod in (stores, tools):
+    for mod in (stores, common):  # the tools' num is common's; their opt_num is stores'
         assert mod.num("NaN") == 0.0
         assert mod.num("Inf", default=1.0) == 1.0
-        assert mod.opt_num("NaN") is None
-        assert mod.opt_num("-Inf") is None
         assert mod.num("2.5") == 2.5
+    assert stores.opt_num("NaN") is None
+    assert stores.opt_num("-Inf") is None

@@ -71,7 +71,7 @@ def test_weeks_are_iso_weeks_in_local_time():
 def test_the_nightly_recheck_counts_local_days(monkeypatch):
     from wowstats.analysis import due, prep
 
-    monkeypatch.setattr(prep, "TZ", BXL)
+    monkeypatch.setattr(prep.base, "TZ", BXL)
     env = {"ANALYSIS_HOUR": "4"}
     # Last run 23:30 local on the 2nd: due from 04:00 local on the 3rd, not before.
     last = datetime(2026, 11, 2, 23, 30, tzinfo=BXL).isoformat()

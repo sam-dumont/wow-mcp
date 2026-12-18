@@ -187,9 +187,9 @@ def test_every_path_the_image_carries_builds_it_on_main():
 
 
 def test_a_gear_rule_change_alone_runs_the_demo_check():
-    """#476 changed the badge rules in wowstats/gear.py and the demo check's
+    """#476 changed the badge rules in wowstats/gear/ and the demo check's
     failures showed only on a later push (#483)."""
-    found = run("wowstats/gear.py")
+    found = run("wowstats/gear/bis.py")
     assert found["demo"] and not found["full"] and "tests/test_gear.py" in files(found)
     assert not ({"image", "compose"} & ran(found))
 
@@ -244,7 +244,7 @@ def test_the_mcp_answers_run_alone_in_part_one():
 
 
 def test_each_scoped_part_names_its_files():
-    out = tool.outputs(run("wowstats/gear.py"))
+    out = tool.outputs(run("wowstats/gear/bis.py"))
     shards, parts = json.loads(out["pytest_shards"]), json.loads(out["pytest_part_files"])
     assert set(parts) <= {str(k) for k in shards} and all(parts.values())
     bout = tool.outputs(run("web/app.js"))

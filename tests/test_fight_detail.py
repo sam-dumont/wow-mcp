@@ -1120,7 +1120,7 @@ def kept(monkeypatch):
         got.append(original(keys, prior))
         return got[-1]
 
-    monkeypatch.setattr(prep, "_kept_prefix", counted)
+    monkeypatch.setattr(prep.fights, "_kept_prefix", counted)
     return got
 
 

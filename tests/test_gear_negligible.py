@@ -20,6 +20,7 @@ import pytest
 from tests import degraded as D
 from tests.test_gear import sheet
 from wowstats import gear, redact
+from wowstats.gear import bis as gearbis
 from wowstats.mcp import tools
 
 LOOKIES_SPYGLASS = 273298  # healer trinket, worn in slot 13 by tests/test_gear.py's priest
@@ -84,7 +85,7 @@ def test_the_share_decides(ref):
     assert slot(a, 15)["current"]["score"] is None
     worn = [s["current"]["score"] for s in a["slots"] if s.get("current") and s["current"].get("score")]
     assert a["gear_score"] == pytest.approx(sum(worn), abs=0.02)
-    with mock.patch.object(gear, "NEGLIGIBLE_SHARE", 0.0001):
+    with mock.patch.object(gearbis, "NEGLIGIBLE_SHARE", 0.0001):
         b = advise(ref, 15)
     helm = slot(b, 1)
     assert not helm["negligible"]

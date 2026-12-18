@@ -80,6 +80,7 @@ def test_gear_says_an_item_the_character_just_sold():
     character sold it for 39g 43s (ForeverDB's mail ledger). The item now says the sale wherever it shows."""
     from datetime import UTC, datetime, timedelta
 
+    from wowstats.mcp import reads
     from wowstats.mcp import tools as T
 
     when = datetime.now(UTC) - timedelta(days=1)
@@ -97,7 +98,7 @@ def test_gear_says_an_item_the_character_just_sold():
     import pytest
 
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(T, "metrics", lambda ctx, char: m)
+        mp.setattr(reads, "metrics", lambda ctx, char: m)
         sold = T.recent_sales(None, CHAR)
     assert sold[9999001]["copper"] == 394300 and sold[9999001]["day"] == when.astimezone(prep.TZ).date().isoformat()
     out = T.mark_sold({"char": CHAR, "slots": [{"slot": "Chest", "bis": {"item": "Robe of Fixtures",
