@@ -280,6 +280,9 @@ CASES = [
     (EDGE_CHAR, "* | sort by (zone, _time) | fields zone, _time", True),
     (EDGE_CHAR, "* | sort by (name) | fields name", True),
     (EDGE_CHAR, "* | stats by (kind) min(name) as lo, max(name) as hi, row_max(name, tag) as r", False),
+    # The price read's shape (ahshared.last_scan_agg): the row field listed again, _time among the fields.
+    (DEMO, "* | stats by (kind) min(level) as lo, max(_time) as t, row_max(level, level, zone, _time) as last",
+     False),
 ]
 
 # The stream filter (LOGS_FILTER `{component="wow"}`): the cache never sees
@@ -544,7 +547,9 @@ def test_stats_folded_in_two_parts_answer_as_run_over_all(seed):
         "* | stats count() as n, max(_time) as t, min(_time) as first",
         "* | stats by (item, char) min(price) as lo, max(price) as hi, max(name) as nm, count() as n",
         "* | stats by (_time:1h) count() as n",
-        "* | stats by (item) min(name) as a, max(_time) as t"]))
+        "* | stats by (item) min(name) as a, max(_time) as t",
+        "* | stats by (char) min(price) as lo, row_max(price, price, name, _time) as last",
+        "* | stats by (item) row_max(_time, price, name) as last, count() as n"]))
     st = q.pipes[0]
     assert st.foldable()
     cut = rnd.randint(0, len(rows))

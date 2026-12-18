@@ -644,8 +644,9 @@ class Stats:
         return tuple(k)
 
     def foldable(self) -> bool:
-        """fold/folded answer as run does: count() and min/max only."""
-        return all((fn.name == "count" and not fn.args) or fn.name in ("min", "max") for _, fn in self.funcs)
+        """fold/folded answer as run does: count() and min/max/row_max only."""
+        return all((fn.name == "count" and not fn.args) or fn.name in ("min", "max", "row_max")
+                   for _, fn in self.funcs)
 
     def fold(self, state: dict, items) -> dict:
         """run's answer kept as running groups, rows added in any order:
@@ -654,7 +655,8 @@ class Stats:
         between equal values (run keeps the first). Each group holds its
         first row key, its row count and per min/max its value, that value's
         row key, its time when the field is _time, the rows without the
-        field and whether the values were numbers. `state["mixed"]`: a field
+        field, whether the values were numbers and, for row_max, the listed
+        fields of the row holding the highest value. `state["mixed"]`: a field
         held numbers and text, whose order isn't one (_cmp): run decides."""
         groups = state.setdefault("g", {})
         fs = [(fn.name, None if fn.name == "count" else fn.args[0]) for _, fn in self.funcs]
@@ -662,7 +664,7 @@ class Stats:
             k = self.key(r)
             g = groups.get(k)
             if g is None:
-                g = groups[k] = [rk, 0, *([None, None, None, 0, None] if f else None for _, f in fs)]
+                g = groups[k] = [rk, 0, *([None, None, None, 0, None, None] if f else None for _, f in fs)]
             elif rk < g[0]:
                 g[0] = rk
             g[1] += 1
@@ -690,6 +692,9 @@ class Stats:
                     d = -d
                 if d > 0 or (d == 0 and rk < sl[1]):
                     sl[0], sl[1], sl[2] = v, rk, c
+                    if name == "row_max":  # the listed fields of the row holding the highest value
+                        want = self.funcs[i - 2][1].args[1:]
+                        sl[5] = _json({w: str(r[w]) for w in want if r.get(w) not in (None, "")})
         return state
 
     def folded(self, state: dict) -> list[dict]:
@@ -703,6 +708,8 @@ class Stats:
             for i, (name, fn) in enumerate(self.funcs, 2):
                 if fn.name == "count":
                     v = str(g[1])
+                elif fn.name == "row_max":
+                    v = g[i][5]
                 else:
                     v = None if fn.name == "min" and g[i][3] else g[i][0]
                 if v not in (None, ""):
