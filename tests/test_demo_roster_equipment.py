@@ -104,3 +104,48 @@ def test_outfit_archive_covers_saved_and_reconstructed_gear():
     sheets = demo3d.outfit_phases([[ring, staff], [ring, enchanted], [staff, ring]])
     assert len(sheets) == 5
     assert [staff] in sheets and [enchanted] in sheets
+
+
+@pytest.fixture
+def retired(monkeypatch):
+    """Upstream retires items: ForeverDB keeps only Classic's labels for them (KB watch 2026-12-18 did this to
+    Robust Helm, 15129, which the shaman wore)."""
+    from wowstats import itemdata
+
+    data = itemdata.sources_data()
+
+    def retire(*ids):
+        items = dict(data["items"])
+        for iid in ids:
+            items[str(iid)] = {**items[str(iid)], "sources": [{**s, "label": "k"} for s in items[str(iid)]["sources"]]}
+        monkeypatch.setattr(itemdata, "sources_data", lambda: {**data, "items": items})
+        generate._today.cache_clear()
+        generate.worn_live.cache_clear()
+
+    yield retire
+    generate._today.cache_clear()
+    generate.worn_live.cache_clear()
+
+
+def test_a_retired_item_is_worn_as_a_live_stand_in_of_the_same_kind(retired):
+    shaman = next(c for c in roster.CHARACTERS if c.cls == "SHAMAN")
+    retired(15129)
+    head = next(it for it in roster.worn(shaman) if it["slot"] == 1)
+    ref = gearrefdata.reference()
+    was, now = ref.item(15129), ref.item(head["item_id"])
+    assert head["item_id"] != 15129
+    assert [now[k] for k in ("inv", "class", "subclass", "quality")] == [was[k] for k in
+                                                                        ("inv", "class", "subclass", "quality")]
+    assert was["req"] - generate.STAND_IN_BAND <= now["req"] <= was["req"]
+    # The same choice every run, and the whole story still wears only live items.
+    generate.worn_live.cache_clear()
+    assert next(it for it in roster.worn(shaman) if it["slot"] == 1)["item_id"] == head["item_id"]
+    generate.in_forever([e for s in roster_history.story(shaman, roster.CHARACTERS.index(shaman) + 1) for e in s])
+
+
+def test_a_retired_item_with_no_stand_in_leaves_its_slot_empty(retired, monkeypatch, capsys):
+    shaman = next(c for c in roster.CHARACTERS if c.cls == "SHAMAN")
+    monkeypatch.setattr(generate, "STAND_IN_BAND", -1)  # no equip level fits
+    retired(15129)
+    assert 1 not in {it["slot"] for it in roster.worn(shaman)}
+    assert "Robust Helm (15129) is live nowhere in Forever and no stand-in fits" in capsys.readouterr().err

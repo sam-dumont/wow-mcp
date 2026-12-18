@@ -145,7 +145,8 @@ def group_run(p, c, name, bosses):
     slots = {it["item_id"]: it["slot"] for it in roster.worn(c)}
     for boss in bosses:
         for iid in LOOT[c.cls].get(boss, ()):
-            if iid not in p.worn.values():
+            # An item retired from Forever since is worn as its stand-in from the start (roster.live_outfit).
+            if iid not in p.worn.values() and iid in slots:
                 loot.setdefault(boss, {})[slots[iid]] = iid
                 if boss == 10363:  # the ring on the first run and the belt on the second
                     break

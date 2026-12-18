@@ -386,7 +386,7 @@ def test_every_degraded_scenario_computes_every_lane(scenario):
     assert [ln["id"] for ln in p["lanes"]] and {ln["id"] for ln in p["lanes"]} == set(lanes.LANE_IDS)
     for ln in p["lanes"]:
         assert "error" not in ln, (scenario, ln)
-        assert size([lanes.compact(f) for f in ln["facts"]]) <= LANE_MAX
+        assert size(drive.lane_brief({"pack": p, "lanes": p["lanes"]}, ln["id"])) <= LANE_MAX
         for f in ln["facts"]:
             assert ("unknown" in f and f["unknown"]) or f["rows"], (scenario, f["id"])
 
@@ -1023,6 +1023,42 @@ def test_a_lane_over_budget_drops_the_furthest_coming_before_any_rule_in_force()
     # before its `later` count and went out at 8,007).
     over = [most for most in range(2000, 4000) if size(drive.fit_rules(brief, most)) > most]
     assert not over, over[:5]
+
+
+def test_a_lane_past_its_budget_with_no_rule_left_cuts_its_last_facts_rows_first_and_counts_them():
+    """A lane's facts grow with the data too: once no rule in force is left to cut, the last fact loses its
+    last rows first, down to one, then the fact before it; each says rows_left_out, inside the budget."""
+    def fact(i, n):
+        return {"id": f"lane.f{i}", "columns": ["a", "b"], "rows": [[i, "x" * 60] for _ in range(n)],
+                "query": "{}"}
+
+    facts = [fact(1, 20), fact(2, 20), {"id": "lane.f3", "unknown": "none"}, fact(4, 30)]
+    brief = {"lane": "gear", "task": "t", "facts": facts,
+             "rules_in_force": {"rules": [{"date": "2026-12-01", "effects": ["one " * 50]}]}}
+    got = drive.fit_rules(brief, 2300)
+    f1, f2, f3, f4 = got["facts"]
+    assert size(got) <= 2300 and got["rules_in_force"]["rules"] == [] and f3 == facts[2]
+    assert len(f4["rows"]) == 1 and f4["rows_left_out"] == 29 and len(f2["rows"]) < 20
+    assert f2["rows_left_out"] == 20 - len(f2["rows"]) and f1 == facts[0] and len(facts[3]["rows"]) == 30
+    over = [most for most in range(1700, 4000, 7) if size(drive.fit_rules(brief, most)) > most]
+    assert not over, over[:5]
+
+
+def test_the_start_brief_fits_the_runners_cut_by_its_coming_rules_counted_as_any_client_counts():
+    """18 Dec 2026: the official changes announced for later put the start brief at 40,748 characters, past the
+    40,000 the server's runner passes on (drive.RESULT_CHARS). The start goes through fit_rules with the
+    escaped count (json.dumps' default, the longest any client makes of it): the furthest coming leave first."""
+    import json
+
+    coming = [{"when": f"in {d} days", "effects": ["Héroïque " + "é" * 300 for _ in range(5)]} for d in range(1, 41)]
+    brief = {"lane": {"facts": []}, "state": {"gold": "x" * 5000},
+             "rules_in_force": {"rules": [{"date": "2026-12-01", "effects": ["one"]}], "coming": coming}}
+    assert size(brief) < 2 * drive.RESULT_CHARS < len(json.dumps(brief))
+    got = drive.fit_rules(brief, drive.RESULT_CHARS, drive._chars)
+    r = got["rules_in_force"]
+    assert len(json.dumps(got)) <= drive.RESULT_CHARS and got["state"] == brief["state"]
+    assert r["coming"][0] == coming[0] and r["rules"] == brief["rules_in_force"]["rules"]
+    assert r["not_here"] == {"later": 200 - sum(len(d["effects"]) for d in r["coming"])}
 
 
 def test_an_item_worn_for_another_spec_gets_one_upgrade_row(demo):

@@ -973,23 +973,62 @@ def lane_brief(run: dict | None, lid: str | None, data: dict | None = None, rule
 # Bytes of one lane's brief as JSON, the text one lane sends a model: the owner's decision of 2026-12-02
 # (tests/analysis/test_lanes.py checks it on the demo for every class).
 LANE_MAX = 8000
+# Characters of one tool result the server's own analysis runner passes to its model (wowstats.mcp.auto cuts
+# there, since the runner came in on 2026-11-21); the start brief is held under it, rules in force cut first.
+RESULT_CHARS = 40_000
 
 
 def _bytes(x) -> int:
     return len(json.dumps(x, ensure_ascii=False, separators=(",", ":"), default=str))
 
 
-def fit_rules(brief: dict, most: int = LANE_MAX) -> dict:
+def _chars(x) -> int:
+    """Characters of `x` as JSON with non-ASCII escaped: never fewer than any client's own serialization."""
+    return len(json.dumps(x, default=str))
+
+
+def fit_rules(brief: dict, most: int = LANE_MAX, size=_bytes) -> dict:
     """The brief under `most` bytes by its rules in force: the furthest of those coming leave first, counted
     under `not_here.later`, then the oldest in force, counted under `not_here.older` (the synthesis' full block
     applies them all): a lane judges play under the rules in force. The list grows with every hotfix, and each
     lane that crossed the budget was patched by hand (7 Dec: by mechanic; 11 Dec: by subject; 12 Dec: three
     raid-loot notes put a shaman's gear lane at 8,027 bytes); on 16 Dec 2026 the Paladin healing changes, still
     coming at the demo's clock, put a gold lane at 8,077 bytes, and only the rules in force could be cut.
-    Nothing else in the brief is cut. Each cut is measured with the counts it adds: on 17 Dec 2026 a shaman's
-    route lane fitted at 7,997 bytes before its `later` count and went out at 8,007."""
+    Past every rule, the facts' rows go (fit_facts). Each cut is measured with the counts it adds: on 17 Dec
+    2026 a shaman's route lane fitted at 7,997 bytes before its `later` count and went out at 8,007. The start
+    brief goes through here too, under RESULT_CHARS by `size` _chars: on 18 Dec 2026 the official changes
+    announced for later put it at 40,748 characters, 15,916 of them `coming`."""
+    if size(brief) <= most:
+        return brief
+    return fit_facts(_fit_rules_only(brief, most, size), most, size)
+
+
+def fit_facts(brief: dict, most: int = LANE_MAX, size=_bytes) -> dict:
+    """The brief under `most` by its facts' rows, once its rules in force are cut as far as they go: the last
+    fact loses its last row first (a lane lists its facts and each fact its rows most telling first), down to
+    one row a fact, then the fact before it. Each fact cut says `rows_left_out`, counted in the budget; its
+    `query` reads them all. The facts grow with the data (more sources, more fights): a lane's brief past the
+    budget had only its rules to give until 18 Dec 2026."""
+    facts = brief.get("facts")
+    if size(brief) <= most or not isinstance(facts, list):
+        return brief
+    facts = [dict(f) for f in facts]
+    out = {**brief, "facts": facts}
+    for f in reversed(facts):
+        if not isinstance(f.get("rows"), list):
+            continue
+        f["rows"] = list(f["rows"])
+        while len(f["rows"]) > 1 and size(out) > most:
+            f["rows"].pop()
+            f["rows_left_out"] = f.get("rows_left_out", 0) + 1
+        if size(out) <= most:
+            break
+    return out
+
+
+def _fit_rules_only(brief: dict, most: int, size) -> dict:
     r = brief.get("rules_in_force")
-    if not r or _bytes(brief) <= most:
+    if not r:
         return brief
     parts = {part: [dict(d) for d in r.get(part) or []] for part in ("rules", "coming")}
     dropped = {"rules": 0, "coming": 0}
@@ -1004,7 +1043,7 @@ def fit_rules(brief: dict, most: int = LANE_MAX) -> dict:
 
     for part in ("coming", "rules"):  # the furthest coming, then the oldest in force (both: last in the list)
         days = parts[part]
-        while days and _bytes({**brief, "rules_in_force": now()}) > most:
+        while days and size({**brief, "rules_in_force": now()}) > most:
             d = days[-1]
             key = next((k for k in ("effects", "pve_only", "pvp_only") if d.get(k)), None)
             if key is None:
@@ -1386,7 +1425,7 @@ def brief(env: dict, char: str, section: str | None = "start", page: int = 1, go
     now = _now_part(run)
     if section == "start":
         failed = [f"{x['id']}: {x['error']}" for x in run["lanes"] if x.get("error")]
-        return {"char": w.char, "run": {k: run[k] for k in ("id", "started", "pass", "resumed") if k in run},
+        return fit_rules({"char": w.char, "run": {k: run[k] for k in ("id", "started", "pass", "resumed") if k in run},
                 **shared(run.get("goals")), "procedure": passes.PROCEDURE,
                 # The balance changes in force, once for the whole chat (its lanes don't repeat them).
                 **({"rules_in_force": r} if (r := (run.get("pack") or {}).get("rules_in_force")) else {}),
@@ -1402,7 +1441,8 @@ def brief(env: dict, char: str, section: str | None = "start", page: int = 1, go
                 **({"routing": rt} if (rt := routing.said(run.get("goals"), [x["id"] for x in run["lanes"]]))
                    and not run.get("only") else {}),
                 **({"focused_on": run["only"]} if run.get("only") else {}),
-                "sections": {k: v for k, v in SECTIONS.items() if k != "start"}, **now, "next": next_step(run)}
+                "sections": {k: v for k, v in SECTIONS.items() if k != "start"}, **now, "next": next_step(run)},
+                         RESULT_CHARS, _chars)
     if section == "lane" and run["pass"] != "lanes":
         return {"char": w.char, "why": f"the run is at {run['pass']}: no lane is open", "next": next_step(run)}
     if section == "synthesis" and run["pass"] != "synthesis":
