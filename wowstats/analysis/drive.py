@@ -994,12 +994,41 @@ def fit_rules(brief: dict, most: int = LANE_MAX, size=_bytes) -> dict:
     lane that crossed the budget was patched by hand (7 Dec: by mechanic; 11 Dec: by subject; 12 Dec: three
     raid-loot notes put a shaman's gear lane at 8,027 bytes); on 16 Dec 2026 the Paladin healing changes, still
     coming at the demo's clock, put a gold lane at 8,077 bytes, and only the rules in force could be cut.
-    Nothing else in the brief is cut. Each cut is measured with the counts it adds: on 17 Dec 2026 a shaman's
-    route lane fitted at 7,997 bytes before its `later` count and went out at 8,007. The start brief goes
-    through here too, under RESULT_CHARS by `size` _chars: on 18 Dec 2026 the official changes announced
-    for later put it at 40,748 characters, 15,916 of them `coming`."""
+    Past every rule, the facts' rows go (fit_facts). Each cut is measured with the counts it adds: on 17 Dec
+    2026 a shaman's route lane fitted at 7,997 bytes before its `later` count and went out at 8,007. The start
+    brief goes through here too, under RESULT_CHARS by `size` _chars: on 18 Dec 2026 the official changes
+    announced for later put it at 40,748 characters, 15,916 of them `coming`."""
+    if size(brief) <= most:
+        return brief
+    return fit_facts(_fit_rules_only(brief, most, size), most, size)
+
+
+def fit_facts(brief: dict, most: int = LANE_MAX, size=_bytes) -> dict:
+    """The brief under `most` by its facts' rows, once its rules in force are cut as far as they go: the last
+    fact loses its last row first (a lane lists its facts and each fact its rows most telling first), down to
+    one row a fact, then the fact before it. Each fact cut says `rows_left_out`, counted in the budget; its
+    `query` reads them all. The facts grow with the data (more sources, more fights): a lane's brief past the
+    budget had only its rules to give until 18 Dec 2026."""
+    facts = brief.get("facts")
+    if size(brief) <= most or not isinstance(facts, list):
+        return brief
+    facts = [dict(f) for f in facts]
+    out = {**brief, "facts": facts}
+    for f in reversed(facts):
+        if not isinstance(f.get("rows"), list):
+            continue
+        f["rows"] = list(f["rows"])
+        while len(f["rows"]) > 1 and size(out) > most:
+            f["rows"].pop()
+            f["rows_left_out"] = f.get("rows_left_out", 0) + 1
+        if size(out) <= most:
+            break
+    return out
+
+
+def _fit_rules_only(brief: dict, most: int, size) -> dict:
     r = brief.get("rules_in_force")
-    if not r or size(brief) <= most:
+    if not r:
         return brief
     parts = {part: [dict(d) for d in r.get(part) or []] for part in ("rules", "coming")}
     dropped = {"rules": 0, "coming": 0}

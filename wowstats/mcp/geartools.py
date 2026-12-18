@@ -190,6 +190,53 @@ def _slot_rows(rows: list[dict], limit: int, listed: list[dict], full: bool = Fa
     return out
 
 
+# The gear answer's own part at most (tools.call's footnotes left out: state, rules in force, coverage...):
+# 67 KB before the slots past the limit went compact (2026-12-08), 27 KB on the test fixture then, held to
+# 31,000 since the Wowhead links came in (2026-12-09). fit_own keeps it there whatever the data adds.
+GEAR_OWN_CHARS = 31_000
+COMPACT_CUT = "slots.detail"  # the trimmed.cut entry counting the full slots fit_own made compact
+
+
+def _compact(r: dict) -> dict:
+    return {**{k: r[k] for k in SLOT_COMPACT if k in r}, "best_now": _slim_item(r.get("best_now")),
+            "detail": "compact"}
+
+
+def fit_own(out: dict, cap: int = GEAR_OWN_CHARS) -> dict:
+    """The gear answer under `cap` characters: the full slot with the least to gain goes compact first (the
+    order _slot_rows ranks them in), then tools.fit cuts the longest lists, each entry's own before whole
+    entries. `trimmed` counts what went, inside the budget."""
+    from wowstats.mcp import tools as T
+
+    if T._size(out) <= cap:
+        return out
+    out = {**out, "slots": list(out.get("slots") or [])}
+    note = {"cut": {COMPACT_CUT: 0}, "max_chars": cap,
+            "note": "The answer was cut to stay small: ask for one slot, or gear with options, for what was left "
+                    "out."}
+    out["trimmed"] = note
+    while T._size(out) > cap:
+        full = [i for i, r in enumerate(out["slots"]) if r.get("detail") != "compact"]
+        if not full:
+            break
+        i = min(full, key=lambda j: (_slot_gain(out["slots"][j]), -j))
+        out["slots"][i] = _compact(out["slots"][i])
+        note["cut"][COMPACT_CUT] += 1
+    if T._size(out) <= cap:
+        return out
+    made = note["cut"][COMPACT_CUT]
+    rest = {k: v for k, v in out.items() if k != "trimmed"}
+    budget = cap
+    while True:
+        got = T.fit(rest, budget, inner_first=True)
+        got.setdefault("trimmed", {"cut": {}, "max_chars": cap, "note": note["note"]})
+        got["trimmed"]["cut"] = {COMPACT_CUT: made, **got["trimmed"]["cut"]}
+        got["trimmed"]["max_chars"] = cap
+        if T._size(got) <= cap or budget < cap // 2:
+            return got
+        budget -= T._size(got) - cap
+
+
 def _bis_out(b: dict | None) -> dict | None:
     """A slot's BiS as the gear answer shows it (gearadvice.advise's `bis`): the
     item that scores most at this level whatever it takes, with how hard it
@@ -343,7 +390,7 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
         w = worn.get((x["slot"], cur.get("item_id"))) or {}
         return {**f, "for_you": w.get("fit"), "built_for": w.get("built_for")}
 
-    return {
+    out = {
         **({} if worn_from == "sheet" else {
             **gearworn.unknown_worn(worn_from),
             "note": "What the character wears isn't known (no addon saved the worn items): " + (
@@ -468,6 +515,8 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
                "rest). An item next_upgrades lists whole is named in a slot or buy_now with its line and "
                "`detail_in`: its ways are there. bis same_as_best_now: the BiS is the best item now.",
     }
+    # gear with options (and the PvP plan) read every slot whole and fit the joined answer themselves.
+    return out if args.get("_full_slots") else fit_own(out)
 
 
 def _worn_fit(f: dict | None) -> dict | None:

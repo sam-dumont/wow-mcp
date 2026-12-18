@@ -386,7 +386,7 @@ def test_every_degraded_scenario_computes_every_lane(scenario):
     assert [ln["id"] for ln in p["lanes"]] and {ln["id"] for ln in p["lanes"]} == set(lanes.LANE_IDS)
     for ln in p["lanes"]:
         assert "error" not in ln, (scenario, ln)
-        assert size([lanes.compact(f) for f in ln["facts"]]) <= LANE_MAX
+        assert size(drive.lane_brief({"pack": p, "lanes": p["lanes"]}, ln["id"])) <= LANE_MAX
         for f in ln["facts"]:
             assert ("unknown" in f and f["unknown"]) or f["rows"], (scenario, f["id"])
 
@@ -1022,6 +1022,25 @@ def test_a_lane_over_budget_drops_the_furthest_coming_before_any_rule_in_force()
     # The counts the cut adds are inside the budget (17 Dec 2026: a shaman's route lane fitted at 7,997 bytes
     # before its `later` count and went out at 8,007).
     over = [most for most in range(2000, 4000) if size(drive.fit_rules(brief, most)) > most]
+    assert not over, over[:5]
+
+
+def test_a_lane_past_its_budget_with_no_rule_left_cuts_its_last_facts_rows_first_and_counts_them():
+    """A lane's facts grow with the data too: once no rule in force is left to cut, the last fact loses its
+    last rows first, down to one, then the fact before it; each says rows_left_out, inside the budget."""
+    def fact(i, n):
+        return {"id": f"lane.f{i}", "columns": ["a", "b"], "rows": [[i, "x" * 60] for _ in range(n)],
+                "query": "{}"}
+
+    facts = [fact(1, 20), fact(2, 20), {"id": "lane.f3", "unknown": "none"}, fact(4, 30)]
+    brief = {"lane": "gear", "task": "t", "facts": facts,
+             "rules_in_force": {"rules": [{"date": "2026-12-01", "effects": ["one " * 50]}]}}
+    got = drive.fit_rules(brief, 2300)
+    f1, f2, f3, f4 = got["facts"]
+    assert size(got) <= 2300 and got["rules_in_force"]["rules"] == [] and f3 == facts[2]
+    assert len(f4["rows"]) == 1 and f4["rows_left_out"] == 29 and len(f2["rows"]) < 20
+    assert f2["rows_left_out"] == 20 - len(f2["rows"]) and f1 == facts[0] and len(facts[3]["rows"]) == 30
+    over = [most for most in range(1700, 4000, 7) if size(drive.fit_rules(brief, most)) > most]
     assert not over, over[:5]
 
 
