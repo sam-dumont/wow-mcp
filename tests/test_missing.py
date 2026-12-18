@@ -11,7 +11,7 @@ import pytest
 
 from tests.mcp import fakes
 from wowstats import missing
-from wowstats.mcp import tools
+from wowstats.mcp import reads, tools
 from wowstats.mcp.store import Store
 
 HERO, ALT = "Hero-Realm", "Alt-Realm"
@@ -258,7 +258,7 @@ def ctx():
            ("stats by (char, feed, source, kind, obs_box, obs_since) count() as n", [{"char": fakes.CHAR, "feed": f, "n": "5"}
                                                    for f in ("wow-level", "wow-recorder", "wow-dungeon")])]
     s = fakes.FakeStores(logs=gap + fakes.LOGS)
-    tools._MISSING.clear()
+    reads._MISSING.clear()
     yield tools.Ctx(store=Store(vl_url=s.url, logs_filter='{component="wow"}'))
     s.close()
 

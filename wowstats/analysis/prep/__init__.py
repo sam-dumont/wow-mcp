@@ -102,6 +102,7 @@ from wowstats.analysis.prep.fights import (
     _kill_speed,
 )
 from wowstats.analysis.prep.gold import (
+    GOLD_SOURCES,
     NO_WINDOW,
     _ah,
     _gold_ledger,
@@ -1452,6 +1453,7 @@ __all__ = [
     "DICTIONARY",
     "DISK_HISTORY_ROWS",
     "FightStage",
+    "GOLD_SOURCES",
     "NAMES_NOTE",
     "NAME_COLUMNS",
     "NO_WINDOW",
