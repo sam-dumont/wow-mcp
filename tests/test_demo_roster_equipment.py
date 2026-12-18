@@ -108,7 +108,7 @@ def test_outfit_archive_covers_saved_and_reconstructed_gear():
 @pytest.fixture
 def retired(monkeypatch):
     """Upstream retires items: ForeverDB keeps only Classic's labels for them (KB watch 2026-12-18 did this to
-    Robust Helm, 15129, which the shaman wore)."""
+    Robust Helm, 15129, which the shaman wore), or drops the item (a later watch that day): already retired."""
     from wowstats import itemdata
 
     data = itemdata.sources_data()
@@ -116,7 +116,8 @@ def retired(monkeypatch):
     def retire(*ids):
         items = dict(data["items"])
         for iid in ids:
-            items[str(iid)] = {**items[str(iid)], "sources": [{**s, "label": "k"} for s in items[str(iid)]["sources"]]}
+            if (got := items.get(str(iid))) is not None:
+                items[str(iid)] = {**got, "sources": [{**s, "label": "k"} for s in got["sources"]]}
         monkeypatch.setattr(itemdata, "sources_data", lambda: {**data, "items": items})
         generate._today.cache_clear()
         generate.worn_live.cache_clear()
