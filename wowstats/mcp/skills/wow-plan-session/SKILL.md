@@ -29,7 +29,8 @@ prices what it is asked. The choice is yours to make and to argue.
      the calibration changes.
 3. Only when the plan needs it: `guide_steps` (slow or skipped steps), `levels` (each level against the
    route: "level 28 took you 4h 10m, the route plans 1h 39m"; `over_your_pace` ranks the slow ones by the
-   time over the route at the player's own pace), `zones` with `from_level`/`to_level` for a level band, `route_reference` for a guide's planned time,
+   time over the route at the player's own pace), `zones` with `from_level`/`to_level` for a level band (a grinding
+   question reads its `grind` rate, kills only; `questing_xp_per_hour` has quests and travel in it), `route_reference` for a guide's planned time,
    `class_guide` for training and talents (`to_level`: the talent path to a target level in one call);
    `quests` for where a quest is picked up, handed in and done, with map coordinates (`quest`, `zone`, or
    `zones` for several in one call, `near` the character, `open` for its quest log).

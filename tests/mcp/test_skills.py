@@ -48,6 +48,8 @@ FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", 
           "next_offset",
           # levels, talent_changes (#718)
           "over_your_pace", "vs_meta",
+          # zones' two rates: questing and the kill-only one
+          "grind", "questing_xp_per_hour",
           # gear, class_guide, analysis_progress
           "buy_now", "train", "cost_from", "cost_basis", "resumes", "mode_bank",
           # gear with options, one call (#709); dungeons by gear (#712)

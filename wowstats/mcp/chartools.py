@@ -513,6 +513,14 @@ def local_range(start: datetime | None, end: datetime | None) -> dict:
 
 ZONE_METRICS = ["zone_s", "zone_visits", "xp_gained", "kill_records", "paid_kills", "quests_done", "deaths",
                 "xp_per_zone_hour"]
+# The layer's own floor for a kill speed (combat_seconds_per_kill's min_evidence): under 10 kills it is unknown.
+MIN_KILLS = 10
+RATES_NOTE = ("questing_xp_per_hour is questing: all XP in the zone (quests, kills, discoveries) over all the time "
+              "there (travel, drinking and hand-ins included); never read it as a grinding rate. `grind` is kills "
+              "only: xp_per_kill = kill_xp / paid_kills (the Recorder's kills that paid), s_per_kill = fight_s / "
+              "fight_kills (the combat log's fights), xp_per_fight_hour = xp_per_kill x 3600 / s_per_kill, "
+              "xp_per_real_hour = xp_per_fight_hour x (1 - between_pulls_share) (the character's downtime between "
+              "pulls, character_summary play.downtime). Use grind for a grinding question.")
 
 
 def t_zones(ctx: Ctx, args: dict) -> dict:
@@ -534,6 +542,8 @@ def t_zones(ctx: Ctx, args: dict) -> dict:
         rows = _zones_by_level(m, lo, hi, local_range(start, end))
     else:
         rows = m.ask(metrics=ZONE_METRICS, group_by=["zone"], **local_range(start, end))
+    fights = _zone_fights(m, _level_where(lo, hi), local_range(start, end)) if m else {}
+    down = playstyle.downtime(m).get("between_pulls_share") if fights else None
     out = []
     for r in rows:
         if not (r["zone_visits"] or r["xp_gained"] is not None or r["kill_records"] or r["quests_done"] or r["deaths"]
@@ -545,13 +555,18 @@ def t_zones(ctx: Ctx, args: dict) -> dict:
                     "kill_records": int(r["kill_records"] or 0), "paid_kills": int(r["paid_kills"] or 0),
                     "quests": int(r["quests_done"] or 0),
                     "deaths": int(r["deaths"] or 0), "dur": dur(secs),
-                    "xp_per_hour": round(r["xp_per_zone_hour"]) if xp and r["xp_per_zone_hour"] is not None else None})
+                    "questing_xp_per_hour": round(r["xp_per_zone_hour"])
+                    if xp and r["xp_per_zone_hour"] is not None else None,
+                    **_grind(r, fights.get(r["zone"]), down)})
     out.sort(key=lambda z: (-z["secs"], z["zone"]))
     if not out and not ctx.store.logs(f"{rec(char)} | limit 1 | fields _time", limit=1):
         # Zones come from the Recorder's records: none ever sent, no count.
         return {"char": char, "zones": [], "zones_total": None,
                 "note": "unknown, not 0: the Recorder sent nothing for this character (coverage.recorder)"}
-    res = {"char": char, "zones": out[:limit], "zones_total": len(out)}
+    res = {"char": char, "zones": out[:limit], "zones_total": len(out), "rates_note": RATES_NOTE,
+           "between_pulls_share": down,
+           **({} if fights else {"grind_unknown": "no combat log fights in this range (the combat log is "
+                                                  "optional): the kill-only rate is unknown, not the questing one"})}
     if by_level:
         res["levels"] = {"from": lo, "to": hi}
         res["levels_note"] = ("The time at those levels only (a zone record over a ding counts on both sides); "
@@ -561,11 +576,45 @@ def t_zones(ctx: Ctx, args: dict) -> dict:
     return res
 
 
+def _level_where(lo, hi) -> list[dict]:
+    return [*([{"dimension": "level", "op": ">=", "value": int(lo)}] if lo is not None else []),
+            *([{"dimension": "level", "op": "<=", "value": int(hi)}] if hi is not None else [])]
+
+
+def _zone_fights(m: Metrics, where: list[dict], window: dict) -> dict:
+    """The combat log's fight seconds and kills per zone (the fights model) with the kill XP there (xp_sources),
+    as query_metric reads them; only the zones with a logged kill."""
+    out = {r["zone"]: dict(r) for r in m.ask(metrics=["fight_s", "fight_kills"], group_by=["zone"], where=where,
+                                             **window) if r.get("zone") and r.get("fight_kills")}
+    if out:
+        for r in m.ask(metrics=["kill_xp"], group_by=["zone"], where=where, **window):
+            if r.get("zone") in out:
+                out[r["zone"]]["kill_xp"] = r["kill_xp"]
+    return out
+
+
+def _grind(r: dict, f: dict | None, down: float | None) -> dict:
+    """A zone's kill-only rate (RATES_NOTE has the formulas): XP a kill from the Recorder's paid kills, seconds a
+    kill from the combat log's fights, each side on its own kills, so a stretch one source missed skews neither.
+    Under MIN_KILLS on either side it is unknown."""
+    if not f:
+        return {}
+    kxp, paid = int(f.get("kill_xp") or 0), int(r.get("paid_kills") or 0)
+    secs, kills = float(f.get("fight_s") or 0), int(f.get("fight_kills") or 0)
+    g = {"kill_xp": kxp, "paid_kills": paid, "fight_s": round(secs), "fight_kills": kills}
+    if paid < MIN_KILLS or kills < MIN_KILLS or not secs:
+        return {"grind": {**g, "unknown": f"under {MIN_KILLS} kills on a side"}}
+    per_kill, s_kill = kxp / paid, secs / kills
+    per_fight_h = per_kill * 3600 / s_kill
+    return {"grind": {**g, "xp_per_kill": round(per_kill), "s_per_kill": round(s_kill, 1),
+                      "xp_per_fight_hour": round(per_fight_h),
+                      "xp_per_real_hour": None if down is None else round(per_fight_h * (1 - down))}}
+
+
 def _zones_by_level(m: Metrics, lo, hi, window: dict) -> list[dict]:
     """t_zones' rows at levels lo..hi: zone_levels' time and the records' counts and XP at those levels, joined
     by zone, xp_per_zone_hour recomputed over that time (the layer's is over the whole zone_s)."""
-    where = [*([{"dimension": "level", "op": ">=", "value": int(lo)}] if lo is not None else []),
-             *([{"dimension": "level", "op": "<=", "value": int(hi)}] if hi is not None else [])]
+    where = _level_where(lo, hi)
     counts = [x for x in ZONE_METRICS if x not in ("zone_s", "zone_visits", "xp_per_zone_hour")]
     by_zone: dict = {}
     for r in m.ask(metrics=["zone_level_s"], group_by=["zone"], where=where, **window):

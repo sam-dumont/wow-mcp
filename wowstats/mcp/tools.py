@@ -161,8 +161,11 @@ TOOLS: tuple[Tool, ...] = (
          "session of the range (count, time, XP, deaths), not only the page; set since for a month or more.",
          schema({"char": CHAR, "since": SINCE, "until": UNTIL, "limit": lim(10, 50), "offset": OFFSET}), t_sessions),
     Tool("zones", "Time per zone",
-         "Time spent per zone with XP, XP/hour, kills, quests and deaths there, longest first. `from_level` and "
-         "`to_level`: only the time and records at those levels (\"zones for levels 20-30\" in one call).",
+         "Time spent per zone with XP, kills, quests and deaths there, longest first. Two rates: "
+         "questing_xp_per_hour (all XP over all zone time, quests and travel in) and `grind`, kills only from the "
+         "combat log (XP a kill, seconds a kill, kill XP per fight hour and per real hour after the downtime "
+         "between pulls): use grind for grinding. `from_level` and `to_level`: only the time and records at those "
+         "levels (\"zones for levels 20-30\" in one call).",
          schema({"char": CHAR, "since": SINCE, "until": UNTIL, "limit": lim(15),
                  "from_level": {"type": "integer", "minimum": 1, "maximum": 80,
                                 "description": "First level to include."},

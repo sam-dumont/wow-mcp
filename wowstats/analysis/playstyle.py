@@ -154,7 +154,7 @@ def _travel(m, online) -> dict:
             "metrics": [*names, "online_s"]}
 
 
-def _downtime(m) -> dict:
+def downtime(m) -> dict:
     names = ("pulls", "pull_down_share", "pull_gap_s_median", "pull_s_median")
     p = _one(m, *names)
     if p.get("pulls"):
@@ -593,6 +593,6 @@ def profile(m, recorded: bool, full_speed: bool = False) -> dict:
     t = _one(m, "online_s", "solo_s", "grouped_s", "group_unknown_s", "group_share", "dungeon_s", "dungeon_share")
     online = t.get("online_s")
     return {"group": _group(m, t), "xp_by_source": _xp(m), "travel": _travel(m, online),
-            "downtime": _downtime(m), "deaths": _deaths(m, recorded), "gold": _gold(m),
+            "downtime": downtime(m), "deaths": _deaths(m, recorded), "gold": _gold(m),
             "professions": _professions(m), "pull_size": _pull_size(m), "damage_make_up": _damage(m),
             "kill_speed": kill_speed(m) if full_speed else kill_speed_brief(kill_speed(m))}
