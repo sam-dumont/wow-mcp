@@ -11,6 +11,7 @@ import marshal
 import os
 import sqlite3
 import tempfile
+from dataclasses import dataclass, field
 
 import wowstats.analysis.prep.base as B
 from wowstats import (
@@ -205,6 +206,19 @@ def _kept_prefix(keys: list, prior: list) -> int:
     return k
 
 
+@dataclass
+class _FightRows:
+    """The rows _fights writes, one list per table, in insertion order."""
+
+    fights: list = field(default_factory=list)
+    spells: list = field(default_factory=list)
+    sources: list = field(default_factory=list)
+    creatures: list = field(default_factory=list)
+    players: list = field(default_factory=list)
+    auras: list = field(default_factory=list)
+    deaths: list = field(default_factory=list)
+
+
 def _fights(db, rows, reuse: tuple | None = None) -> list:
     """The player's own fights from the combat log (shipper fight_send,
     feed wow-fight): one row per fight, and its detail's rows (fight_spells,
@@ -225,21 +239,31 @@ def _fights(db, rows, reuse: tuple | None = None) -> list:
     all of them. Returns this build's keys: per fight in time order, its
     payload's digest, time, level and login span."""
     rows = superseded(rows)
-    fights = [r for r in rows if _flt(r.get("duration_s")) is not None]
-    out, spells, sources, creatures, players, auras, deaths = [], [], [], [], [], [], []
+    fights = sorted((r for r in rows if _flt(r.get("duration_s")) is not None), key=event_seconds)
+    keys, late = _fight_keys(db, fights)
+    kept = _kept_prefix(keys, reuse[0]) if reuse else 0
+    if kept:
+        _take_fights(db, reuse[1], keys[kept - 1][1], late)
+    out = _FightRows()
+    for r, key in zip(fights[kept:], keys[kept:], strict=True):
+        _fight(out, r, key)
+    # A death no fight carries (shipper death_send): no fight open, or one the player dealt no damage in.
+    for r in sorted((r for r in rows if truthy(r.get("lone_death"))), key=event_seconds):
+        _add_deaths(out.deaths, None, r)
+    # A log that didn't begin by listing the player's auras: any of its fights may miss one.
+    for f in out.fights:
+        if f[AURAS_PARTIAL] is not None:  # with log_start_t before it
+            f[AURAS_PARTIAL] = int(f[AURAS_PARTIAL - 1] is None or f[AURAS_PARTIAL - 1] in late)
+    _kill_records(db, out.creatures, kept)
+    _insert_fights(db, out)
+    return keys
 
-    def add_deaths(fight_t, r) -> None:
-        for d in _dicts(r.get("deaths")):
-            last, taken = _json_dict(d.get("last")), _dicts(d.get("taken"))
-            dt = event_seconds(r) + (_flt(d.get("s")) or 0.0)
-            deaths.append((fight_t, dt, _iso(dt, B.TZ), last.get("kind"), _int(last.get("npc")), last.get("name"),
-                           last.get("player"), _int(last.get("spell")), last.get("spell_name"),
-                           _int(last.get("amount")), sum(_int(x.get("damage")) or 0 for x in taken),
-                           json.dumps(taken)))
 
-    late: set[float] = set()  # the logs that didn't list the player's auras when they began
+def _fight_keys(db, fights: list[dict]) -> tuple[list, set[float]]:
+    """Each fight's key (its payload's digest, time, level and login span), and the logs that didn't list
+    the player's auras when they began."""
+    late: set[float] = set()
     level_then, session_at = _at_lookups(db)
-    fights.sort(key=event_seconds)
     keys = []
     for r in fights:
         t = event_seconds(r)
@@ -247,139 +271,132 @@ def _fights(db, rows, reuse: tuple | None = None) -> list:
         if (_int(r.get("damage")) is not None and r.get("absorbed") is not None and r.get("log_start")
                 and (_dicts(r.get("auras_late")) or not truthy(r.get("auras_listed")))):
             late.add(parse_t(r["log_start"]).timestamp())
-    kept = _kept_prefix(keys, reuse[0]) if reuse else 0
-    if kept:
-        last, src = keys[kept - 1][1], reuse[1]
-        db.execute(f"INSERT INTO fights SELECT * FROM {src}.fights WHERE t <= ? ORDER BY rowid", (last,))
-        for table in ("fight_spells", "fight_damage_sources", "fight_creatures", "fight_players", "fight_auras",
-                      "fight_deaths"):
-            db.execute(f"INSERT INTO {table} SELECT * FROM {src}.{table} WHERE fight_t <= ? ORDER BY rowid", (last,))
-        # A log the fights after them show as not listing the auras: theirs may miss one too.
-        cols = [c[1] for c in db.execute("PRAGMA table_info(fights)")]
-        start_c, partial_c = cols[AURAS_PARTIAL - 1], cols[AURAS_PARTIAL]
-        db.execute("CREATE TEMP TABLE fights_late (s REAL PRIMARY KEY)")
-        db.executemany("INSERT OR IGNORE INTO temp.fights_late VALUES (?)", [(x,) for x in late])
-        db.execute(f"UPDATE fights SET {partial_c} = ({start_c} IS NULL OR {start_c} IN "
-                   f"(SELECT s FROM temp.fights_late)) WHERE {partial_c} IS NOT NULL")
-        db.execute("DROP TABLE temp.fights_late")
-    for r, key in zip(fights[kept:], keys[kept:], strict=True):
-        t, dur = key[1], _flt(r.get("duration_s"))
-        npcs = [e for e in _json_list(r.get("kill_npcs")) if isinstance(e, list) and len(e) == 2]
-        damage = _int(r.get("damage"))
-        # Without damage (lines that didn't read: unparsed), every damage column is NULL, never 0.
-        part = (lambda k: _int(r.get(k)) or 0) if damage is not None else (lambda k: None)
-        has = damage is not None and r.get("absorbed") is not None
-        num = (lambda k: _int(r.get(k)) or 0) if has else (lambda k: None)
-        level = key[2]
-        crs, pls, sps = _dicts(r.get("creatures")), _dicts(r.get("players")), _dicts(r.get("spells"))
-        opener, hp_t = _json_dict(r.get("opener")), r.get("hp_low_time")
-        active, others = _flt(r.get("active_s")), _int(r.get("damage_others")) or 0
-        by_level = [(_int(c.get("level")), _int(c.get("damage")) or 0) for c in crs]
-        weight = sum(d for lv, d in by_level if lv)
-        start = parse_t(r["log_start"]).timestamp() if has and r.get("log_start") else None
-        gone = _dicts(r.get("auras_late"))
-        pvp = truthy(r.get("pvp")) if has else None
-        newer = _state_reader(r)
-        foes = sum(1 for p in pls if p.get("side") == "opponent")
-        out.append([t, round(t + dur, 3), _iso(t, B.TZ), key[3], level, r.get("zone") or None, dur,
-                    active, damage, part("damage_pet"), part("overkill"), part("damage_taken"),
-                    _int(r.get("hits")) or 0, _int(r.get("kills")) or 0, json.dumps(npcs),
-                    _ratio(damage, active, 1), _ratio(damage, dur, 1),
-                    # From the creatures' own rows where the fight has them; an older reader's fight
-                    # (no detail) has only the mean its shipper sent.
-                    _ratio(sum(lv * d for lv, d in by_level if lv), weight, 1) if weight
-                    else _flt(r.get("target_level")),
-                    _int(r.get("target_level_min")), _int(r.get("target_level_max")),
-                    _int(r.get("unparsed")) or 0, r.get("layout") or None, "combatlog",
-                    "full" if has else "damage lines unread" if damage is None else "older reader",
-                    "recorder" if level is not None else "no level record at or before the fight",
-                    len(crs) if has else None, sum(_int(s.get("casts")) or 0 for s in sps) if has else None,
-                    _int(opener.get("id")), opener.get("name"), num("absorbed"), num("heal_taken"),
-                    num("overheal_taken"), num("heal_done"), num("overheal_done"), _int(r.get("hp_low")),
-                    _int(r.get("hp_low_max")), parse_t(hp_t).timestamp() if has and hp_t else None,
-                    num("attackers"), num("attackers_peak"), num("damage_others"),
-                    _ratio(damage, damage + others, 2) if has else None, num("others"), num("other_pets"),
-                    len(_dicts(r.get("deaths"))) if has else None, int(pvp) if has else None,
-                    r.get("pvp_outcome") if pvp else None, foes if pvp else None, len(pls) - foes if pvp else None,
-                    start, 0 if has else None, num("names_dropped"), num("names_placeholder"),
-                    *_fight_state(r, has, damage), *[None] * len(CONTEXT_COLS),
-                    *_heal_raw(r), *[None] * len(PACE_COLS)])
-        if not has:
-            continue
-        for s in sps:
-            spells.append((t, _int(s.get("id")), s.get("name"), s.get("by") or "player", _int(s.get("damage")) or 0,
-                           _int(s.get("overkill")) or 0, _int(s.get("hits")) or 0, _int(s.get("crits")) or 0,
-                           _int(s.get("casts")) or 0, _int(s.get("points"))))
-        for s in _dicts(r.get("taken")):
-            sources.append((t, s.get("kind"), _int(s.get("npc")), s.get("name"), s.get("player"),
-                            _int(s.get("spell")), s.get("spell_name"), _int(s.get("damage")) or 0,
-                            _int(s.get("hits")) or 0))
-        for i, c in enumerate(crs):
-            first, died = _flt(c.get("first_s")), _flt(c.get("died_s"))
-            lv, hp = _int(c.get("level")), _int(c.get("hp_max"))
-            creatures.append([t, i, _int(c.get("npc")), c.get("name"), lv, hp,
-                              None if lv and hp else "no line of the fight described this creature",
-                              first, died,
-                              round(died - first, 3) if died is not None and first is not None else None,
-                              _int(c.get("damage")) or 0, _int(c.get("damage_others")) or 0,
-                              _int(c.get("others")) or 0, _int(c.get("damage_to_me")) or 0,
-                              int(died is not None), c.get("kill_by"), c.get("kill_player"),
-                              None, None, None if died is not None else "not killed in the fight",
-                              None, None, None, None, None, *_creature_state(c, newer)])
-        for p in pls:
-            players.append((t, p.get("player"), p.get("side"), p.get("aff"), p.get("reaction"),
-                            _int(p.get("damage")) or 0, _int(p.get("heal_to_me")) or 0,
-                            _int(p.get("heal_from_me")) or 0, _int(p.get("damage_to_me")) or 0,
-                            _int(p.get("damage_from_me")) or 0, _int(p.get("hp_max")),
-                            int(truthy(p.get("died"))) if p.get("side") == "opponent" else None,
-                            p.get("kill_by"), p.get("kill_player")))
-        known = {(_int(a.get("id"))) for a in gone}
-        for a in _dicts(r.get("auras")):
-            auras.append((t, _int(a.get("id")), a.get("name"), a.get("on"), _flt(a.get("up_s")),
-                          int(a.get("on") == "self" and _int(a.get("id")) in known)))
-        add_deaths(t, r)
-    # A death no fight carries (shipper death_send): no fight open, or one the player dealt no damage in.
-    for r in sorted((r for r in rows if truthy(r.get("lone_death"))),
-                    key=event_seconds):
-        add_deaths(None, r)
-    # A log that didn't begin by listing the player's auras: any of its fights may miss one.
-    for f in out:
-        if f[AURAS_PARTIAL] is not None:  # with log_start_t before it
-            f[AURAS_PARTIAL] = int(f[AURAS_PARTIAL - 1] is None or f[AURAS_PARTIAL - 1] in late)
-    # Each killed creature to the Recorder's kill record of its npc nearest its death: its XP. The Recorder's
-    # clock and the log's differ by a second or so, the same way all along: nearest once that offset is taken
-    # out, the closest pairs first, so two creatures of one npc dying a second apart keep each their own record.
+    return keys, late
+
+
+def _take_fights(db, src: str, last: float, late: set[float]) -> None:
+    """The previous build's rows of the fights up to `last` (schema `src`), and their auras' flag again: a
+    log the fights after them show as not listing the auras may miss one in theirs too."""
+    db.execute(f"INSERT INTO fights SELECT * FROM {src}.fights WHERE t <= ? ORDER BY rowid", (last,))
+    for table in ("fight_spells", "fight_damage_sources", "fight_creatures", "fight_players", "fight_auras",
+                  "fight_deaths"):
+        db.execute(f"INSERT INTO {table} SELECT * FROM {src}.{table} WHERE fight_t <= ? ORDER BY rowid", (last,))
+    cols = [c[1] for c in db.execute("PRAGMA table_info(fights)")]
+    start_c, partial_c = cols[AURAS_PARTIAL - 1], cols[AURAS_PARTIAL]
+    db.execute("CREATE TEMP TABLE fights_late (s REAL PRIMARY KEY)")
+    db.executemany("INSERT OR IGNORE INTO temp.fights_late VALUES (?)", [(x,) for x in late])
+    db.execute(f"UPDATE fights SET {partial_c} = ({start_c} IS NULL OR {start_c} IN "
+               f"(SELECT s FROM temp.fights_late)) WHERE {partial_c} IS NOT NULL")
+    db.execute("DROP TABLE temp.fights_late")
+
+
+def _fight(out: _FightRows, r: dict, key: tuple) -> None:
+    """One fight's row and, when its reader read the damage lines, its detail's rows."""
+    crs, pls, sps = _dicts(r.get("creatures")), _dicts(r.get("players")), _dicts(r.get("spells"))
+    damage = _int(r.get("damage"))
+    has = damage is not None and r.get("absorbed") is not None
+    out.fights.append(_fight_row(r, key, damage, has, crs, pls, sps))
+    if not has:
+        return
+    t = key[1]
+    out.spells.extend((t, _int(s.get("id")), s.get("name"), s.get("by") or "player", _int(s.get("damage")) or 0,
+                       _int(s.get("overkill")) or 0, _int(s.get("hits")) or 0, _int(s.get("crits")) or 0,
+                       _int(s.get("casts")) or 0, _int(s.get("points"))) for s in sps)
+    out.sources.extend((t, s.get("kind"), _int(s.get("npc")), s.get("name"), s.get("player"),
+                        _int(s.get("spell")), s.get("spell_name"), _int(s.get("damage")) or 0,
+                        _int(s.get("hits")) or 0) for s in _dicts(r.get("taken")))
+    newer = _state_reader(r)
+    out.creatures.extend(_creature_row(t, i, c, newer) for i, c in enumerate(crs))
+    out.players.extend((t, p.get("player"), p.get("side"), p.get("aff"), p.get("reaction"),
+                        _int(p.get("damage")) or 0, _int(p.get("heal_to_me")) or 0,
+                        _int(p.get("heal_from_me")) or 0, _int(p.get("damage_to_me")) or 0,
+                        _int(p.get("damage_from_me")) or 0, _int(p.get("hp_max")),
+                        int(truthy(p.get("died"))) if p.get("side") == "opponent" else None,
+                        p.get("kill_by"), p.get("kill_player")) for p in pls)
+    known = {(_int(a.get("id"))) for a in _dicts(r.get("auras_late"))}
+    out.auras.extend((t, _int(a.get("id")), a.get("name"), a.get("on"), _flt(a.get("up_s")),
+                      int(a.get("on") == "self" and _int(a.get("id")) in known)) for a in _dicts(r.get("auras")))
+    _add_deaths(out.deaths, t, r)
+
+
+def _fight_row(r: dict, key: tuple, damage: int | None, has: bool, crs: list, pls: list, sps: list) -> list:
+    """The fights table's row: without damage (lines that didn't read: unparsed) every damage column is
+    NULL, never 0; without the detail its columns are NULL too."""
+    t, dur, level = key[1], _flt(r.get("duration_s")), key[2]
+    npcs = [e for e in _json_list(r.get("kill_npcs")) if isinstance(e, list) and len(e) == 2]
+    part = (lambda k: _int(r.get(k)) or 0) if damage is not None else (lambda k: None)
+    num = (lambda k: _int(r.get(k)) or 0) if has else (lambda k: None)
+    opener, hp_t = _json_dict(r.get("opener")), r.get("hp_low_time")
+    active, others = _flt(r.get("active_s")), _int(r.get("damage_others")) or 0
+    by_level = [(_int(c.get("level")), _int(c.get("damage")) or 0) for c in crs]
+    weight = sum(d for lv, d in by_level if lv)
+    start = parse_t(r["log_start"]).timestamp() if has and r.get("log_start") else None
+    pvp = truthy(r.get("pvp")) if has else None
+    foes = sum(1 for p in pls if p.get("side") == "opponent")
+    return [t, round(t + dur, 3), _iso(t, B.TZ), key[3], level, r.get("zone") or None, dur,
+            active, damage, part("damage_pet"), part("overkill"), part("damage_taken"),
+            _int(r.get("hits")) or 0, _int(r.get("kills")) or 0, json.dumps(npcs),
+            _ratio(damage, active, 1), _ratio(damage, dur, 1),
+            # From the creatures' own rows where the fight has them; an older reader's fight
+            # (no detail) has only the mean its shipper sent.
+            _ratio(sum(lv * d for lv, d in by_level if lv), weight, 1) if weight
+            else _flt(r.get("target_level")),
+            _int(r.get("target_level_min")), _int(r.get("target_level_max")),
+            _int(r.get("unparsed")) or 0, r.get("layout") or None, "combatlog",
+            "full" if has else "damage lines unread" if damage is None else "older reader",
+            "recorder" if level is not None else "no level record at or before the fight",
+            len(crs) if has else None, sum(_int(s.get("casts")) or 0 for s in sps) if has else None,
+            _int(opener.get("id")), opener.get("name"), num("absorbed"), num("heal_taken"),
+            num("overheal_taken"), num("heal_done"), num("overheal_done"), _int(r.get("hp_low")),
+            _int(r.get("hp_low_max")), parse_t(hp_t).timestamp() if has and hp_t else None,
+            num("attackers"), num("attackers_peak"), num("damage_others"),
+            _ratio(damage, damage + others, 2) if has else None, num("others"), num("other_pets"),
+            len(_dicts(r.get("deaths"))) if has else None, int(pvp) if has else None,
+            r.get("pvp_outcome") if pvp else None, foes if pvp else None, len(pls) - foes if pvp else None,
+            start, 0 if has else None, num("names_dropped"), num("names_placeholder"),
+            *_fight_state(r, has, damage), *[None] * len(CONTEXT_COLS),
+            *_heal_raw(r), *[None] * len(PACE_COLS)]
+
+
+def _creature_row(t: float, i: int, c: dict, newer) -> list:
+    """A fought creature's row; its kill record's columns (17-19) are filled by _kill_records."""
+    first, died = _flt(c.get("first_s")), _flt(c.get("died_s"))
+    lv, hp = _int(c.get("level")), _int(c.get("hp_max"))
+    return [t, i, _int(c.get("npc")), c.get("name"), lv, hp,
+            None if lv and hp else "no line of the fight described this creature",
+            first, died,
+            round(died - first, 3) if died is not None and first is not None else None,
+            _int(c.get("damage")) or 0, _int(c.get("damage_others")) or 0,
+            _int(c.get("others")) or 0, _int(c.get("damage_to_me")) or 0,
+            int(died is not None), c.get("kill_by"), c.get("kill_player"),
+            None, None, None if died is not None else "not killed in the fight",
+            None, None, None, None, None, *_creature_state(c, newer)]
+
+
+def _add_deaths(deaths: list, fight_t, r: dict) -> None:
+    for d in _dicts(r.get("deaths")):
+        last, taken = _json_dict(d.get("last")), _dicts(d.get("taken"))
+        dt = event_seconds(r) + (_flt(d.get("s")) or 0.0)
+        deaths.append((fight_t, dt, _iso(dt, B.TZ), last.get("kind"), _int(last.get("npc")), last.get("name"),
+                       last.get("player"), _int(last.get("spell")), last.get("spell_name"),
+                       _int(last.get("amount")), sum(_int(x.get("damage")) or 0 for x in taken),
+                       json.dumps(taken)))
+
+
+def _kill_records(db, creatures: list, kept: int) -> None:
+    """Each killed creature to the Recorder's kill record of its npc nearest its death: its XP. The
+    Recorder's clock and the log's differ by a second or so, the same way all along: nearest once that
+    offset is taken out, the closest pairs first, so two creatures of one npc dying a second apart keep each
+    their own record. Every fight's creatures: the ones taken from the previous build first (their kill
+    columns cleared here, written again where they moved)."""
     kills: dict[int, list] = {}
     for rec_id, kt, npc, xp in db.execute("SELECT rec_id, t, npc_id, xp_reward FROM records WHERE kind = 'kill' "
                                           "AND npc_id IS NOT NULL ORDER BY t").fetchall():
         kills.setdefault(npc, []).append((kt, rec_id, xp))
-    # The kill records for each NPC are in time order. Only those in the
-    # five-second join window are candidates, even for a frequently farmed NPC.
-    # Every fight's creatures: the ones taken from the previous build first
-    # (their kill columns cleared here, written again below where they moved).
     cols = [c[1] for c in db.execute("PRAGMA table_info(fight_creatures)")] if kept else []
-    held = []
-    if kept:
-        for rowid, *vals in db.execute(f"SELECT rowid, {cols[0]}, {cols[2]}, {cols[8]}, {cols[17]}, {cols[18]}, "
-                                       f"{cols[19]} FROM fight_creatures ORDER BY rowid"):
-            c = [None] * 20
-            c[0], c[2], c[8] = vals[0], vals[1], vals[2]
-            c[19] = vals[5] if vals[2] is None else None
-            held.append((rowid, tuple(vals[3:]), c))
+    held = _held_creatures(db, cols) if kept else []
     everyone = [c for _r, _v, c in held] + creatures
-    pairs = []
-    for i, creature in enumerate(everyone):
-        if creature[8] is None:
-            continue
-        died = creature[0] + creature[8]
-        candidates = kills.get(creature[2], ())
-        # Compare the same difference as the matching rule, including ties
-        # at both ends and fractional combat-log times.
-        def difference(kill):
-            return kill[0] - died
-        lo = bisect.bisect_left(candidates, -KILL_JOIN_S, key=difference)
-        hi = bisect.bisect_right(candidates, KILL_JOIN_S, lo, key=difference)
-        pairs.extend((difference(k), i, k) for k in candidates[lo:hi])
+    pairs = _kill_pairs(everyone, kills)
     nearest: dict[int, float] = {}
     for d, i, _k in pairs:
         if i not in nearest or abs(d) < abs(nearest[i]):
@@ -399,15 +416,51 @@ def _fights(db, rows, reuse: tuple | None = None) -> list:
     if moved:
         db.executemany(f"UPDATE fight_creatures SET {cols[17]} = ?, {cols[18]} = ?, {cols[19]} = ? WHERE rowid = ?",
                        moved)
+
+
+def _held_creatures(db, cols: list[str]) -> list[tuple]:
+    """The creatures taken from the previous build: (rowid, their kill columns as they were, a row with what
+    the join reads and those columns cleared)."""
+    held = []
+    for rowid, *vals in db.execute(f"SELECT rowid, {cols[0]}, {cols[2]}, {cols[8]}, {cols[17]}, {cols[18]}, "
+                                   f"{cols[19]} FROM fight_creatures ORDER BY rowid"):
+        c = [None] * 20
+        c[0], c[2], c[8] = vals[0], vals[1], vals[2]
+        c[19] = vals[5] if vals[2] is None else None
+        held.append((rowid, tuple(vals[3:]), c))
+    return held
+
+
+def _kill_pairs(everyone: list, kills: dict[int, list]) -> list[tuple]:
+    """(the kill record's time minus the death's, the creature's index, the kill) for each killed creature
+    and each kill record of its npc within KILL_JOIN_S. The kill records for each NPC are in time order:
+    only those in the join window are candidates, even for a frequently farmed NPC."""
+    pairs = []
+    for i, creature in enumerate(everyone):
+        if creature[8] is None:
+            continue
+        died = creature[0] + creature[8]
+        candidates = kills.get(creature[2], ())
+
+        # Compare the same difference as the matching rule, including ties
+        # at both ends and fractional combat-log times.
+        def difference(kill, died=died):
+            return kill[0] - died
+        lo = bisect.bisect_left(candidates, -KILL_JOIN_S, key=difference)
+        hi = bisect.bisect_right(candidates, KILL_JOIN_S, lo, key=difference)
+        pairs.extend((difference(k), i, k) for k in candidates[lo:hi])
+    return pairs
+
+
+def _insert_fights(db, out: _FightRows) -> None:
     width = 52 + len(STATE_COLS) + len(CONTEXT_COLS) + len(HEAL_COLS) + len(PACE_COLS)
-    db.executemany(f"INSERT INTO fights VALUES ({','.join('?' * width)})", out)
-    db.executemany(f"INSERT INTO fight_spells VALUES ({','.join('?' * 10)})", spells)
-    db.executemany(f"INSERT INTO fight_damage_sources VALUES ({','.join('?' * 9)})", sources)
-    db.executemany(f"INSERT INTO fight_creatures VALUES ({','.join('?' * 31)})", creatures)
-    db.executemany(f"INSERT INTO fight_players VALUES ({','.join('?' * 14)})", players)
-    db.executemany(f"INSERT INTO fight_auras VALUES ({','.join('?' * 6)})", auras)
-    db.executemany(f"INSERT INTO fight_deaths VALUES ({','.join('?' * 12)})", deaths)
-    return keys
+    db.executemany(f"INSERT INTO fights VALUES ({','.join('?' * width)})", out.fights)
+    db.executemany(f"INSERT INTO fight_spells VALUES ({','.join('?' * 10)})", out.spells)
+    db.executemany(f"INSERT INTO fight_damage_sources VALUES ({','.join('?' * 9)})", out.sources)
+    db.executemany(f"INSERT INTO fight_creatures VALUES ({','.join('?' * 31)})", out.creatures)
+    db.executemany(f"INSERT INTO fight_players VALUES ({','.join('?' * 14)})", out.players)
+    db.executemany(f"INSERT INTO fight_auras VALUES ({','.join('?' * 6)})", out.auras)
+    db.executemany(f"INSERT INTO fight_deaths VALUES ({','.join('?' * 12)})", out.deaths)
 
 
 def _fight_ranks(db) -> None:

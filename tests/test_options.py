@@ -180,15 +180,15 @@ def test_formulas_are_arithmetic_only():
 
 def test_a_kb_range_says_its_own_label(monkeypatch):
     """#578: a KB range a client table backs isn't called official."""
-    from wowstats.analysis import kb
+    from wowstats.kb import rules as kbrules
 
     rule = {"label": "official", "labels": {"Old Ruins": "client data", "New Keep": "official"}}
-    monkeypatch.setattr(kb, "static_rule", lambda name: rule if name == vsguide.KB_RANGES else None)
+    monkeypatch.setattr(kbrules, "static_rule", lambda name: rule if name == vsguide.KB_RANGES else None)
     area = {"levels": [15, 22], "levels_from": "kb", "can_enter": 15}
     assert vsguide.levels({**area, "name": "Old Ruins"})["recommended"]["from"] == "group_finder"
     assert vsguide.levels({**area, "name": "Old Ruins"})["recommended"]["label"] == "client data"
     assert vsguide.levels({**area, "name": "New Keep"})["recommended"]["from"] == "official"
-    monkeypatch.setattr(kb, "static_rule", lambda name: {"label": "3 guides agree"})
+    monkeypatch.setattr(kbrules, "static_rule", lambda name: {"label": "3 guides agree"})
     assert vsguide.levels({**area, "name": "Old Ruins"})["recommended"]["from"] == "guide"
 
 

@@ -34,6 +34,7 @@ from wowstats import (
     coverage,
     eventcache,
     itemfacts,
+    kbrows,
     missing,
     state,
 )
@@ -120,6 +121,7 @@ from wowstats.stores import opt_num
 from .. import gear as gearmod
 from ..stores import public_error as stores_public_error
 from ..text import invisible
+from . import wowhead
 from .store import SourceError
 
 # ---------------------------------------------------------------- registry
@@ -329,7 +331,7 @@ TOOLS = TOOLS + (
          "`on_hold`, not `nudges`: don't give it. Quote a `carried_note` as is. Read it before advising.",
          schema({"char": CHAR}), t_play_analysis),
 )
-from .analysistools import ANALYSIS_TOOLS  # noqa: E402 - they build on the helpers above
+from .analysistools import ANALYSIS_TOOLS, bounded_brief  # noqa: E402 - they build on the helpers above
 from .classtools import CLASS_TOOLS  # noqa: E402
 from .plantools import PLAN_TOOLS  # noqa: E402
 from .proftools import PROF_TOOLS  # noqa: E402
@@ -520,6 +522,27 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     tool = BY_NAME.get(name) if registry is TOOLS else {t.name: t for t in registry}.get(name)
     if tool is None:
         raise KeyError(name)
+    args = _checked_args(tool, name, args)
+    early = _answered_elsewhere(ctx, tool, name, args)
+    if early is not _RUN:
+        return early
+    out, seen = _run_tool(ctx, tool, name, args)
+    out, read_of = _with_as_of(out, seen, bare)
+    world, unnamed = _state_and_class_rules(ctx, name, args, out)
+    out = _kb_fit(name, out, world, unnamed)
+    out = _sources_footnotes(ctx, tool, name, args, out, bare, read_of)
+    out = _rules_footnotes(ctx, name, args, out, unnamed)
+    out = _front_notes(name, out, world)
+    out = wowhead.annotate(_credits(out))
+    if bare and isinstance(out, dict) and FOOTERS in out:
+        return strip_invisible(name, out)
+    return _capped(name, out, args)
+
+
+_RUN = object()  # _answered_elsewhere: the tool runs here
+
+
+def _checked_args(tool: Tool, name: str, args: dict | None) -> dict:
     args = args or {}
     if not isinstance(args, dict):
         raise ToolError("arguments must be an object")
@@ -527,6 +550,12 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     extra = sorted(set(args) - allowed)
     if extra:
         raise ToolError(f"unknown argument(s): {', '.join(extra)}; {name} takes: {', '.join(sorted(allowed))}")
+    return args
+
+
+def _answered_elsewhere(ctx: Ctx, tool: Tool, name: str, args: dict):
+    """The answer when it doesn't run here with the footnotes: the build's stored answer, a tool that reads no
+    account data, the remote server's, an alt's; else _RUN."""
     if ctx.prepared and name in STORED and args.keys() <= {"char"}:
         saved = ctx.prepared(ctx, name, args)
         if saved is not None:
@@ -542,6 +571,11 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
         if name not in alttools.TOOLS:
             raise ToolError(f"alt works with {', '.join(sorted(alttools.TOOLS))}")
         return strip_invisible(name, alttools.answer(ctx, name, args))
+    return _RUN
+
+
+def _run_tool(ctx: Ctx, tool: Tool, name: str, args: dict) -> tuple:
+    """(the tool's own answer, the characters' events it read: eventcache.reading)."""
     try:
         # The person's item facts for what the planner reads deep down
         # (wowstats.plan.kbloot): theirs, like everything else here. The
@@ -552,12 +586,16 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
             out = tool.fn(ctx, args)
     except (SourceError, ViewsSourceError) as e:
         raise ToolError(stores_public_error(e, name)) from None
-    # Which data the answer was computed from: the newest event of the
-    # character snapshot (or analysis build) the tool read, before any
-    # footnote below reads more. None for an answer that read no events (KB,
-    # list_metrics, prices). A tool's own as_of is kept: the data a stored
-    # plan or analysis run was built from (check_plan, play_analysis,
-    # whats_new), which read no events now.
+    return out, seen
+
+
+def _with_as_of(out, seen, bare: bool) -> tuple:
+    """Which data the answer was computed from: the newest event of the
+    character snapshot (or analysis build) the tool read, before any
+    footnote reads more. None for an answer that read no events (KB,
+    list_metrics, prices). A tool's own as_of is kept: the data a stored
+    plan or analysis run was built from (check_plan, play_analysis,
+    whats_new), which read no events now. (answer, what a bare answer's as_of is read of)."""
     at = eventcache.as_of(seen, out.get("char") if isinstance(out, dict) else None)
     read_of = None
     if at and isinstance(out, dict) and "as_of" not in out:
@@ -570,32 +608,46 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
             out = {AS_OF: None, **out}
         else:
             out = {"as_of": at, **out}
-    # The character's world and state today (wowstats.state): computed once
-    # per data change, never cut (docs/design/coaching.md, decision 2). An
-    # answer under the cut makes room for it: its own lists are cut first.
-    # The whole block rides on character_summary only (the eval of 2026-12-09: ~10k of state and rules on
-    # every advice answer took plan_session to 114k characters); elsewhere a pointer to it.
+    return out, read_of
+
+
+def _state_and_class_rules(ctx: Ctx, name: str, args: dict, out) -> tuple:
+    """(the character's world and state today, the rules in force for an answer that names no character).
+
+    The state (wowstats.state): computed once per data change, never cut (docs/design/coaching.md, decision
+    2). An answer under the cut makes room for it: its own lists are cut first. The whole block rides on
+    character_summary only (the eval of 2026-12-09: ~10k of state and rules on every advice answer took
+    plan_session to 114k characters); elsewhere a pointer to it.
+
+    A class-filtered or char-less answer (news with class=PRIEST, whats_new) is still advice: the rules for
+    the class asked, else the character's the call resolves to (exam q8). Read before the cut, which makes
+    room for them."""
     world = None
     if name in RULES_TOOLS and isinstance(out, dict) and "state" not in out and isinstance(out.get("char"), str):
         world = state_for(ctx, out["char"]) if name in FULL_STATE_TOOLS else dict(STATE_POINTER)
-    # A class-filtered or char-less answer (news with class=PRIEST, whats_new) is still advice: the rules for
-    # the class asked, else the character's the call resolves to (exam q8). Read before the cut, which makes
-    # room for them.
     unnamed = rules_unnamed(ctx, args, RULES_TOOLS[name](args, out)) if name in RULES_TOOLS \
         and isinstance(out, dict) and "rules_in_force" not in out and not isinstance(out.get("char"), str) else None
     if unnamed and name not in FULL_STATE_TOOLS:
         # Under the knowledge base's cap, every class's list (7 KB for a Druid) would cut the answer's own
         # contradictions: each change's effect by day, the values and sources in the rules_in_force tool.
-        from wowstats.analysis.drive import lane_rules
-
         unnamed = {**lane_rules(unnamed), "how": RULES_SHORT_HOW}
-    if name in KB_TOOLS and isinstance(out, dict):
-        # The reserve is the footnotes' own: the fixed note added below to a
-        # knowledge-base text answer is set aside too, or it took ~330 of the
-        # 1,500 and a longer coverage line cut the answer.
-        note = _size({KB_TEXT_FIELD: KB_TEXT_NOTE}) if name in KB_TEXT_TOOLS else 0
-        out = fit(out, KB_CHARS - FOOTNOTE_CHARS - note - (_size({"state": world}) if world else 0)
-                  - (_size({"rules_in_force": unnamed}) if unnamed else 0))
+    return world, unnamed
+
+
+def _kb_fit(name: str, out, world, unnamed):
+    """A knowledge-base answer under its cap. The reserve is the footnotes' own: the fixed note added to a
+    knowledge-base text answer is set aside too, or it took ~330 of the 1,500 and a longer coverage line cut
+    the answer."""
+    if name not in KB_TOOLS or not isinstance(out, dict):
+        return out
+    note = _size({KB_TEXT_FIELD: KB_TEXT_NOTE}) if name in KB_TEXT_TOOLS else 0
+    return fit(out, KB_CHARS - FOOTNOTE_CHARS - note - (_size({"state": world}) if world else 0)
+               - (_size({"rules_in_force": unnamed}) if unnamed else 0))
+
+
+def _sources_footnotes(ctx: Ctx, tool: Tool, name: str, args: dict, out, bare: bool, read_of):
+    """What the answer stood on: a bare answer's FOOTERS (footer_keys and its as_of's place), else what is
+    missing and, for a one-character answer (it names its `char`), its coverage."""
     if bare and isinstance(out, dict) and (tool.says_sources or read_of):
         keys = footer_keys(ctx, tool, args, out) if tool.says_sources else {}
         out = {**out, FOOTERS: keys | ({"as_of": read_of} if read_of else {})}
@@ -603,14 +655,19 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
         gap = missing_for(ctx, tool, args, out)
         if gap is not None:
             out = {**out, "missing": gap}
-    # A one-character answer (it names its `char`) says what it stood on.
     if not bare and isinstance(out, dict) and tool.says_sources and "coverage" not in out \
             and isinstance(out.get("char"), str):
         cov = coverage_for(ctx, out["char"])
         if cov is not None:
             out = {**out, "coverage": cov}
-    # Advice for a character carries the balance changes in force for it
-    # (wowstats.balance): first-class, never left to a KB search.
+    return out
+
+
+def _rules_footnotes(ctx: Ctx, name: str, args: dict, out, unnamed):
+    """Advice for a character carries the balance changes in force for it (wowstats.balance): first-class,
+    never left to a KB search; a char-less one the class's (unnamed). Then what Blizzard's posts changed
+    about the quests, items, vendors and professions the advice names (the 7 Dec 2026 hotfixes: a pattern
+    back on Mishta's list, a quest item dropping for the whole party)."""
     if name in RULES_TOOLS and isinstance(out, dict) and "rules_in_force" not in out \
             and isinstance(out.get("char"), str):
         block = rules_for(ctx, out["char"], out, RULES_TOOLS[name](args, out))
@@ -618,42 +675,44 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
             out = {**out, "rules_in_force": block if name in FULL_RULES_TOOLS else short_rules(block)}
     elif unnamed is not None and isinstance(out, dict):
         out = {**out, "rules_in_force": unnamed}
-    # What Blizzard's posts changed about the quests, items, vendors and professions the advice names (the 7 Dec
-    # 2026 hotfixes: a pattern back on Mishta's list, a quest item dropping for the whole party).
     if name in RULES_TOOLS and isinstance(out, dict) and "official_changes" not in out:
-        from wowstats import kbrows
-
         changes = kbrows.official_for(kbrows.answer_subjects(out))
         if changes is not None:
             out = {**out, "official_changes": changes}
-    if world is not None:  # first: an answer too long for a client is truncated at its end, never the block
+    return out
+
+
+def _front_notes(name: str, out, world):
+    """The blocks that go first: the state (an answer too long for a client is truncated at its end, never
+    the block), then the notes on knowledge-base and outsiders' text."""
+    if world is not None:
         out = {"state": world, **out}
     if name in KB_TEXT_TOOLS and isinstance(out, dict):
         out = {KB_TEXT_FIELD: KB_TEXT_NOTE, **out}
     if name in OUTSIDER_TEXT_TOOLS and isinstance(out, dict):
         out = {OUTSIDER_FIELD: OUTSIDER_NOTE, **out}
-    # Attach the shared scoring model to every answer that shows a score.
+    return out
+
+
+def _credits(out):
+    """The shared scoring model on every answer that shows a score; where an item comes from, from
+    ForeverDB's addon data: its licence's attribution, with the link, wherever one shows (GPL-3.0 section
+    7(b))."""
     if isinstance(out, dict) and "score_source" not in out and gearmod.scored(out):
         out = {**out, "score_source": dict(gearmod.CREDIT)}
-    # Where an item comes from, from ForeverDB's addon data: its licence's
-    # attribution, with the link, wherever one shows (GPL-3.0 section 7(b)).
     if isinstance(out, dict) and "where_source" not in out and gearmod.sources_credited(out):
         out = {**out, "where_source": dict(gearmod.SOURCE_CREDIT)}
-    # The links first: the cap measures what the client gets (the local check of 2026-12-09: gear and
-    # professions came out 2-3k over it, the links added after the cut).
-    from . import wowhead
+    return out
 
-    out = wowhead.annotate(out)
-    if bare and isinstance(out, dict) and FOOTERS in out:
-        return strip_invisible(name, out)
+
+def _capped(name: str, out, args: dict):
+    """Every tool but UNCAPPED under ANSWER_CHARS, its footnotes and links included (the eval of 2026-12-09:
+    answers of 57-140k characters went to a file the model read with jq; the local check of 2026-12-09: gear
+    and professions came out 2-3k over it, the links added after the cut); analysis_brief pages itself."""
     if isinstance(out, dict) and name not in UNCAPPED and _size(out) > ANSWER_CHARS:
-        # Every other tool under ANSWER_CHARS, its footnotes included (the eval of 2026-12-09: answers of
-        # 57-140k characters went to a file the model read with jq).
         out = fit_body(out, ANSWER_CHARS, inner_first=name not in KB_TOOLS)
     out = strip_invisible(name, out)
     if name == "analysis_brief":
-        from .analysistools import bounded_brief
-
         return bounded_brief(out, args)
     return out
 

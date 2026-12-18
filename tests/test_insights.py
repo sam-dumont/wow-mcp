@@ -287,11 +287,10 @@ def test_riding_names_the_race_trainer_and_the_gold_to_go():
 
 def _rules(monkeypatch, **over):
     """kbrules.static_rule with some rules replaced (None: the KB doesn't know it)."""
-    from wowstats.analysis import kb
     from wowstats.kb import rules as kbrules
 
     real = kbrules.static_rule
-    monkeypatch.setattr(kb, "static_rule", lambda n: over[n.replace(".", "_")] if n.replace(".", "_") in over
+    monkeypatch.setattr(kbrules, "static_rule", lambda n: over[n.replace(".", "_")] if n.replace(".", "_") in over
                         else real(n))
 
 

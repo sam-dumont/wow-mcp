@@ -262,7 +262,7 @@ def test_a_dungeon_the_client_lacks_comes_from_the_kb():
 
 
 def test_no_kb_rule_the_client_still_lists_them(priest, monkeypatch):
-    monkeypatch.setattr(kb, "static_rule", lambda n: None)
+    monkeypatch.setattr(kbrules, "static_rule", lambda n: None)
     assert V.kb_areas() == {} and "The Drowned City" in by_name(V.build(priest))
 
 
