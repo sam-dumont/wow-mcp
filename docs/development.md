@@ -157,12 +157,17 @@ PR's "## Release note" and "## Upgrading" sections. An interrupted run: press ag
 
 A merged knowledge base refresh releases a patch by itself, unless a candidate series is open.
 
-## The CI mirror
+## Where each workflow runs
 
-Jobs that hold credentials run in a private mirror, never here. `mirror.yml` force-pushes `main` there;
-`kb-refresh.yaml` runs only there. Every job names its repository's id in its `if:`, and
-`tests/test_workflow_guard.py` fails on one that doesn't. In a fork, put your repository's id
-(`gh api repos/<owner>/<repo> --jq .id`).
+The KB jobs, which hold credentials, run in a second repository, never here. `mirror.yml` force-pushes `main`
+there; `kb-refresh.yaml` runs only there. Every job's `if:` starts with `github.repository ==
+vars.PUBLIC_REPOSITORY` (or `vars.KB_JOBS_REPOSITORY` for the KB jobs), and `tests/test_workflow_guard.py` fails
+on one that doesn't. A fork runs nothing until it sets the repository variables:
+
+| Variable | Value |
+|---|---|
+| `PUBLIC_REPOSITORY` | `owner/name` of the repository whose CI, Pages and releases run |
+| `KB_JOBS_REPOSITORY` | `owner/name` of the repository the KB jobs run in (set in both) |
 
 ## Build the image yourself
 

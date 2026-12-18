@@ -10,9 +10,8 @@ One SQLite file, out of git, read and written only through `wowstats/kb/api.py`.
 |---|---|
 | `data/kb.lock` | The pin: base file digest and hash |
 | `data/kb-changes/*.jsonl` | Changes since the pin, one file per KB PR |
-| `data/kb-export/` | Weekly readable snapshot, unused |
 
-`python -m wowstats.kb materialize` builds `wowstats/kb/kb.sqlite`. `kb-publish.yml` pushes it to `ghcr.io/sam-dumont/wow-mcp-kb`. The weekly `export` run folds the changes into a new pin.
+`python -m wowstats.kb materialize` builds `wowstats/kb/kb.sqlite`. `kb-publish.yml` pushes it to `ghcr.io/sam-dumont/wow-mcp-kb`. The weekly `export` run folds the changes into a new pin. The pin is an OCI digest, so a clone with no history builds the same file. `python -m wowstats.kb export --out DIR` writes it as readable files.
 
 ## Sources and licensing
 

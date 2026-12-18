@@ -1,4 +1,0 @@
-{
-  "about": "KB rows held back: their subject stopped resolving against the client tables and the exported data (an upstream release dropped the id). Nothing serves this file. tools/kb/quarantine.py moves a row here whole, with its group, and back to its lane once its subject resolves again; a person rewrites a held row on the subject that replaced it, or drops it.",
-  "rows": []
-}

@@ -115,11 +115,11 @@ def test_watch_json_may_move_what_it_accepted_never_where_it_fetches_from():
     "shipper/wow_stats.py",  # the Recorder's version and checksum, downloaded by players' machines
     ".github/workflows/ci.yml", "wowstats/gear.py", "web/app.js", "site/package.json", "uv.lock",
     "tests/data/fake_client.py", "tests/data/Polestar.lua", "tests/test_gear.py",
-    "data/kb.lock", "data/kb-export/rules.json", "data/kb/news.json", "tools/kb/allowed.py",
+    "data/kb.lock", "data/kb/news.json", "tools/kb/allowed.py",
     "tools/craft_reference/export.py", "data/game-items.json"])
 def test_anything_else_is_not_the_jobs_to_merge(path):
     assert not allowed.is_data(path) and path not in allowed.LINES and path not in allowed.VERSION_LINES
-    assert not allowed.may_change(path)  # the pin and the export: the weekly export mode's alone
+    assert not allowed.may_change(path)  # the pin: the weekly export mode's alone
 
 
 def test_the_kb_documents_a_run_may_change_are_the_data_ones():
@@ -133,7 +133,7 @@ def test_the_kb_documents_a_run_may_change_are_the_data_ones():
         assert not allowed.kb_document(name), name
     assert allowed.may_change("data/kb-changes/2026-12-12-watch-1-1.jsonl")
     assert not allowed.may_change("data/kb-changes/../kb.lock") and not allowed.may_change("data/kb-changes/x.json")
-    assert allowed.may_change("data/kb.lock", "export") and allowed.may_change("data/kb-export/rules.json", "export")
+    assert allowed.may_change("data/kb.lock", "export") and not allowed.may_change("data/kb-export/rules.json", "export")
 
 
 def test_every_export_the_job_runs_writes_on_the_list():
@@ -309,7 +309,7 @@ def lane(tmp_path, monkeypatch):
     monkeypatch.setattr(land, "gh", hub)
     monkeypatch.setattr(land, "sh", sh)
     monkeypatch.setattr(land.web, "GitHub", lambda *a: issues)
-    monkeypatch.setenv("GITHUB_REPOSITORY", "o/wow-mcp-ci")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "o/kb-jobs")
     monkeypatch.setenv("GITHUB_RUN_ID", "77")
     monkeypatch.delenv("KB_ISSUES_OUT", raising=False)
     monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
@@ -350,7 +350,7 @@ def test_a_stop_is_one_issue_that_says_what_to_decide_and_the_next_run_edits_it(
     (n, i), = lane["issues"].issues.items()
     assert i["open"] and i["edits"] == 1 and i["title"] == land.STOP_TITLE
     assert "wowstats/gear.py" in i["body"] and "add the path to `tools/kb/allowed.py`" in i["body"]
-    assert "https://github.com/o/wow-mcp-ci/actions/runs/77" in i["body"]
+    assert "https://github.com/o/kb-jobs/actions/runs/77" in i["body"]
     # The kind points at that issue instead of carrying a copy of it.
     assert json.loads(lane["why"].read_text())["foreverdb"].startswith(land.PR_STOP)
 

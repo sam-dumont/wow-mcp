@@ -132,7 +132,8 @@ IMAGE=ghcr.io/sam-dumont/wow-mcp:<tag>@sha256:<digest> NODE=<node> tools/loadtes
 kubectl delete namespace wow-loadtest
 ```
 
-`NODE` pins the server to one node with memory headroom. The server gets
+`NODE` pins the server to one node with memory headroom; `POOL=key=value`
+keeps every test pod on nodes with that label (default: any Linux node). The server gets
 production's image, resources (2 CPU, 7 GiB, enforced) and tuning env.
 
 From a shell with only `kubectl`, the launch runs in the namespace as a Job

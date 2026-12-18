@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   delete:
-    if: github.repository_id == '1464458020'
+    if: github.repository == vars.PUBLIC_REPOSITORY
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

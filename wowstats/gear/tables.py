@@ -4,6 +4,8 @@ badges, standings and the limits the advice ranks with.
 
 from __future__ import annotations
 
+from wowstats import project
+
 # --- Gear.lua's tables -------------------------------------------------------
 
 # Inventory type -> equipment slot(s) (Gear.lua SLOTS_OF).
@@ -27,7 +29,7 @@ PCT_RATING = {"hit": ("hitRating", 10), "spellHit": ("hitRating", 10), "crit": (
 MODES = {"lvl": "Leveling", "pvp": "PvP", "pve": "PvE"}
 DEFAULT_MODE = "lvl"
 MODE_NAMES = {"lvl": "lvl", "leveling": "lvl", "levelling": "lvl", "pvp": "pvp", "pve": "pve", "raid": "pve"}
-CREDIT = {"name": "wow-stats gear weights", "url": "https://github.com/sam-dumont/wow-mcp/blob/main/docs/level-weights.md",
+CREDIT = {"name": "wow-stats gear weights", "url": f"{project.SOURCE_URL}/blob/main/docs/level-weights.md",
           "text": "Weights from wow-stats"}
 # Where an item comes from, when ForeverDB's data says it (every source with
 # `via: foreverdb`): the licence's attribution, with its link, wherever one

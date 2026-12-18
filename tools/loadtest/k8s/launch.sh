@@ -10,6 +10,8 @@
 # IMAGE    production wow-ui-full's image (required)
 # REF      the repo ref whose tools/loadtest the pods run (default: main)
 # NODE     the node (kubernetes.io/hostname) for the server: one with memory headroom (required)
+# POOL     key=value, the node label every test pod is kept to (default kubernetes.io/os=linux: any node)
+# REPO     owner/name of the repository the templates and tools/loadtest come from (default: this project's)
 # ACCOUNTS (64), LEVELS (1,2,4,8,15 accounts active), DURATION (180 s per level)
 # DEADLINE the driver's wall time cap (default: the requested load, workloads x
 #          levels x repeats x DURATION, plus 3,600 s); its Job gets 600 s more
@@ -23,6 +25,10 @@ set -eu
 : "${IMAGE:?set IMAGE to production wow-ui-full image}"
 : "${NODE:?set NODE to a node with memory headroom}"
 REF=${REF:-main}
+REPO=${REPO:-sam-dumont/wow-mcp}
+POOL=${POOL:-kubernetes.io/os=linux}
+POOL_KEY=${POOL%%=*}
+POOL_VALUE=${POOL#*=}
 ACCOUNTS=${ACCOUNTS:-64}
 LEVELS=${LEVELS:-1,2,4,8,15}
 DURATION=${DURATION:-180}
@@ -37,7 +43,7 @@ DEADLINE=${DEADLINE:-$((LOAD + 3600))}
 JOB_DEADLINE=$((DEADLINE + 600))
 NS=wow-loadtest
 echo "load ${LOAD} s; driver capped at ${DEADLINE} s, its Job at ${JOB_DEADLINE} s; the seed comes first (up to 3 h)"
-BASE=https://raw.githubusercontent.com/sam-dumont/wow-mcp/$REF/tools/loadtest/k8s
+BASE=https://raw.githubusercontent.com/$REPO/$REF/tools/loadtest/k8s
 
 fetch() {
   if [ -n "${TEMPLATES:-}" ]; then
@@ -52,7 +58,7 @@ fetch() {
 render() {
   fetch "$1" | sed -e "s|__IMAGE__|${IMAGE}|g" -e "s|__REF__|${REF}|g" -e "s|__ACCOUNTS__|${ACCOUNTS}|g" \
     -e "s|__LEVELS__|${LEVELS}|g" -e "s|__DURATION__|${DURATION}|g" \
-    -e "s|__NODE__|${NODE}|g" -e "s|__WORKLOADS__|${WORKLOADS}|g" -e "s|__REPEATS__|${REPEATS}|g" \
+    -e "s|__NODE__|${NODE}|g" -e "s|__POOL_KEY__|${POOL_KEY}|g" -e "s|__POOL_VALUE__|${POOL_VALUE}|g" -e "s|__REPO__|${REPO}|g" -e "s|__WORKLOADS__|${WORKLOADS}|g" -e "s|__REPEATS__|${REPEATS}|g" \
     -e "s|__LARGE__|${LARGE}|g" -e "s|__EXCLUDE__|${EXCLUDE}|g" -e "s|__END_DAY__|${END_DAY}|g" \
     -e "s|__JOB_DEADLINE__|${JOB_DEADLINE}|g" -e "s|__DEADLINE__|${DEADLINE}|g"
 }

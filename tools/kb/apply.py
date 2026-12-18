@@ -36,8 +36,7 @@ candidate, with one reason per problem, when:
   or watch.json or forum-staff.json move beyond their rules, judged on the
   documents before and after the changes applied to main's KB
   (allowed.changes_problems); in the weekly `export` mode, the new pin and
-  the remaining changes don't give main's KB back, or the readable export
-  isn't what main's KB exports (export_problems);
+  the remaining changes don't give main's KB back (export_problems);
 - the shrink guard (tools/shrink_guard.py, against main's committed file)
   finds a table emptied or more than a fifth shorter;
 - a Polestar or forever-db tag moves and that release's licence or notice
@@ -243,8 +242,7 @@ def manifest(blobs: dict[str, bytes], mode: str, main: str) -> dict:
                               "(tools/kb/allowed.py)")
             if mode == allowed.EXPORT_MODE and not allowed.is_export(p) and not (allowed.is_changes(p)
                                                                                  and p in c["deleted"]):
-                raise Refused(f"`{p}`: the export only moves the KB's pin, folds its changes files and "
-                              "rewrites the readable export")
+                raise Refused(f"`{p}`: the export only moves the KB's pin and folds its changes files")
         for p in c["deleted"]:
             if not (allowed.is_data(p) or (mode == allowed.EXPORT_MODE and (allowed.is_changes(p)
                                                                              or allowed.is_export(p)))):
@@ -568,14 +566,12 @@ def kb_moved(built_on: str, head: str) -> bool:
     return files(built_on) != files(head)
 
 
-def export_problems(head: str, final: dict[str, bytes], deleted: list[str], content: str) -> list[str]:
+def export_problems(content: str) -> list[str]:
     """The weekly export's fold, checked in the checkout once its commits are made: the new pin and the changes
     files left give main's KB back (its content hash, `content`: the pinned file pulled from GHCR and checked
-    against its digest by `python -m wowstats.kb materialize`), and every readable export file it writes is what
-    main's KB exports, byte for byte."""
+    against its digest by `python -m wowstats.kb materialize`)."""
     import web  # noqa: PLC0415 - tools/kb/web.py, main's copy
 
-    out = []
     with tempfile.TemporaryDirectory(prefix="kb-export-") as t:
         t = Path(t)
         try:
@@ -583,19 +579,9 @@ def export_problems(head: str, final: dict[str, bytes], deleted: list[str], cont
             got = web.kb_cli("hash", "--db", str(t / "folded.db")).strip()
         except RuntimeError as e:
             return [f"export: the new pin can't be read ({allowed.SAFE.sub(' ', str(e))[:200]})"]
-        if got != content:
-            return [f"export: the new pin and the changes left give KB content {got[:16]}, main's is {content[:16]}"]
-        web.kb_cli("export", "--out", str(t / "export"), "--db", str(t / "folded.db"))
-        for p, data in final.items():
-            if not p.startswith(allowed.KB_EXPORT):
-                continue
-            rel = p[len(allowed.KB_EXPORT):]
-            want = (t / "export" / rel).read_bytes() if (t / "export" / rel).is_file() else _show(head, p)
-            if data != want:
-                out.append(f"export: `{p}` isn't what main's KB exports")
-        out += [f"export: `{p}` was removed but main's KB still exports it" for p in deleted
-                if p.startswith(allowed.KB_EXPORT) and (t / "export" / p[len(allowed.KB_EXPORT):]).is_file()]
-    return out
+    if got != content:
+        return [f"export: the new pin and the changes left give KB content {got[:16]}, main's is {content[:16]}"]
+    return []
 
 
 def apply(candidate: Path, mode: str, branch: str, out: Path, main: str = "origin/main",
@@ -669,8 +655,7 @@ def apply(candidate: Path, mode: str, branch: str, out: Path, main: str = "origi
             if git("diff", "--cached", "--name-only").strip():
                 git("commit", "-q", "-m", text(c.get("subject"), 200) or f"kb-refresh {mode}")
         if mode == allowed.EXPORT_MODE:
-            gone = [p for c in man["commits"] for p in c["deleted"]]
-            exp = export_problems(head, final, gone, content)
+            exp = export_problems(content)
             if exp:
                 raise Refused(*exp)
         left = allowed.problems(head, "HEAD", mode)

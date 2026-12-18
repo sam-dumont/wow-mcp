@@ -114,6 +114,13 @@ def test_the_pin_builds_the_file_it_names(tmp_path):
     assert got["changes"] == len(publish.change_files())
 
 
+def test_the_pin_needs_no_history():
+    """The base is a published file pinned by its manifest digest: a clone of one commit (the public repository
+    is one) builds the KB without any older commit."""
+    base = publish.lock()["base"]
+    assert set(base) >= {"oci", "digest"} and base["digest"].startswith("sha256:") and "git" not in base
+
+
 def test_checkpoint_writes_this_runs_changes_only(tmp_path, monkeypatch):
     base = kbtest.fixture_db(tmp_path)
     db = store.connect(base)
@@ -125,7 +132,6 @@ def test_checkpoint_writes_this_runs_changes_only(tmp_path, monkeypatch):
         {"op": "put", "doc": "rules.json", "coll": "rules", "key": "x.rule", "row": {"statement": "x"}}) + "\n")
     lock = tmp_path / "kb.lock"
     lock.write_text(json.dumps({"base": {"file": str(base)}, "content": content}))
-    monkeypatch.setattr(publish, "from_git", None)  # never reached: the base is a file here
     work = tmp_path / "work.sqlite"
     publish.materialize(work, lock, changes)
     with api.use(work):

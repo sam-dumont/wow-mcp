@@ -1,10 +1,12 @@
-"""Every workflow job runs in one repository only (docs/development.md, "The
-CI mirror"). mirror.yml force-pushes main, workflows included, to the private
-CI mirror: a job there could bill its minutes, and in this public repository
-a job of the mirror's would hold its credentials. So every job carries its
-repository's id as a top-level `&&` term of its `if:`, where no `||` can
-route around it: this repository's for every workflow but the mirror-only
-ones, the mirror's for those. Ids, not names: a rename keeps the id."""
+"""Every workflow job runs in one repository only (docs/development.md).
+mirror.yml force-pushes main, workflows included, to the KB jobs' repository:
+a job there could bill its minutes, and in this public repository a job of
+that one's would hold its credentials. So every job carries its repository as
+a top-level `&&` term of its `if:`, where no `||` can route around it: a
+repository variable naming it (PUBLIC_REPOSITORY for every workflow but the
+KB jobs', KB_JOBS_REPOSITORY for those). A fork has no such variable equal to
+its own name, so it runs none; a rename changes one variable, not the
+workflows."""
 
 from __future__ import annotations
 
@@ -15,8 +17,8 @@ import pytest
 yaml = pytest.importorskip("yaml")
 
 WORKFLOWS = Path(__file__).resolve().parents[1] / ".github" / "workflows"
-PUBLIC = "github.repository_id == '1464458020'"  # sam-dumont/wow-mcp
-MIRROR = "github.repository_id == '1465633168'"  # sam-dumont/wow-mcp-ci
+PUBLIC = "github.repository == vars.PUBLIC_REPOSITORY"
+MIRROR = "github.repository == vars.KB_JOBS_REPOSITORY"
 MIRROR_ONLY = {"kb-refresh.yaml"}
 
 
@@ -61,7 +63,7 @@ def test_every_job_runs_in_its_own_repository():
         guard = MIRROR if path.name in MIRROR_ONLY else PUBLIC
         jobs = (yaml.safe_load(path.read_text()) or {}).get("jobs") or {}
         missing += [f"{path.name}: {name}" for name, job in jobs.items() if not guarded(job.get("if"), guard)]
-    assert not missing, f"add `<repository id> && (...)` to each job's if: {missing}"
+    assert not missing, f"add `github.repository == vars.<...> && (...)` to each job's if: {missing}"
 
 
 def test_the_mirror_never_runs_for_a_pull_request():

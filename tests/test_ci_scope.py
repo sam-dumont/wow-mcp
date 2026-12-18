@@ -491,7 +491,7 @@ def evaluate(expr: str, outputs: dict[str, str], shard: object = None) -> object
     if e.startswith("${{") and e.endswith("}}"):
         e = e[3:-2]
     e = re.sub(r"needs\.changes\.outputs\.(\w+)", lambda m: repr(outputs.get(m.group(1), "")), e)
-    e = (e.replace("github.repository_id", "'1464458020'").replace("github.event_name", "'pull_request'")
+    e = (e.replace("vars.PUBLIC_REPOSITORY", "'r'").replace("github.event_name", "'pull_request'")
          .replace("github.event.pull_request.head.repo.full_name", "'r'").replace("github.repository", "'r'")
          .replace("!cancelled()", "True").replace("matrix.shard", repr(shard)).replace("fromJSON(", "json.loads(")
          .replace("format('{0}', ", "str(").replace("&&", " and ").replace("||", " or "))

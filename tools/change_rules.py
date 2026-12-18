@@ -34,7 +34,7 @@ RULES: list[tuple[str, list[str]]] = [
     # Can change every test: the safe fallback.
     (r"^(tests/conftest\.py|tests/__init__\.py|pyproject\.toml|uv\.lock|Dockerfile|Makefile)$", [FULL]),
     # The package itself: every module and test imports it.
-    (r"^wowstats/__init__\.py$", [FULL]),
+    (r"^wowstats/(__init__|project)\.py$", [FULL]),
     # A test file: itself. A sub-conftest: the tests under it. Any other
     # module under tests/ (a helper, a fake, a fixture builder): the tests
     # that import it, however deep.

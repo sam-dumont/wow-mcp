@@ -61,8 +61,11 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(1, str(Path(__file__).resolve().parents[2]))
 
 import lua  # noqa: E402
+
+from wowstats import project  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = ROOT / "data" / "foreverdb"
@@ -70,7 +73,7 @@ OUT = OUT_DIR / "item-sources.json"
 ZONES = ROOT / "data" / "trainers-reference.json"  # uiMap -> zone name, from the client's tables
 SITE = "https://foreverdb.net"
 MANIFEST = SITE + "/downloads/addon-manifest.json"
-UA = "wow-mcp foreverdb export (+https://github.com/sam-dumont/wow-mcp)"
+UA = f"wow-mcp foreverdb export (+{project.SOURCE_URL})"
 READ = ("Data/GearSources.lua", "Data/Loot.lua", "Data/GearFinder.lua", "Data/Recipes.lua", "Data/Meta.lua")
 LICENCE_FILES = ("LICENSE.txt", "NOTICE.txt", "COPYING.txt")
 ADDON_DIR = "ForeverDB/"  # the addon's folder in its zip
