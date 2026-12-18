@@ -1025,6 +1025,23 @@ def test_a_lane_over_budget_drops_the_furthest_coming_before_any_rule_in_force()
     assert not over, over[:5]
 
 
+def test_the_start_brief_fits_the_runners_cut_by_its_coming_rules_counted_as_any_client_counts():
+    """18 Dec 2026: the official changes announced for later put the start brief at 40,748 characters, past the
+    40,000 the server's runner passes on (drive.RESULT_CHARS). The start goes through fit_rules with the
+    escaped count (json.dumps' default, the longest any client makes of it): the furthest coming leave first."""
+    import json
+
+    coming = [{"when": f"in {d} days", "effects": ["Héroïque " + "é" * 300 for _ in range(5)]} for d in range(1, 41)]
+    brief = {"lane": {"facts": []}, "state": {"gold": "x" * 5000},
+             "rules_in_force": {"rules": [{"date": "2026-12-01", "effects": ["one"]}], "coming": coming}}
+    assert size(brief) < 2 * drive.RESULT_CHARS < len(json.dumps(brief))
+    got = drive.fit_rules(brief, drive.RESULT_CHARS, drive._chars)
+    r = got["rules_in_force"]
+    assert len(json.dumps(got)) <= drive.RESULT_CHARS and got["state"] == brief["state"]
+    assert r["coming"][0] == coming[0] and r["rules"] == brief["rules_in_force"]["rules"]
+    assert r["not_here"] == {"later": 200 - sum(len(d["effects"]) for d in r["coming"])}
+
+
 def test_an_item_worn_for_another_spec_gets_one_upgrade_row(demo):
     """The gear lane: an item worn for another spec yields exactly one row, its best upgrade, the runner-up
     in that row's line; a weak slot of the spec's own keeps up to two (owner, 2026-12-15)."""
