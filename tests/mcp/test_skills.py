@@ -31,7 +31,7 @@ MAX_LINES = 500
 # "Must be 1-1024 characters." The longest here is 388 (2026-12-02).
 MAX_DESCRIPTION = 1024
 # Answer fields the skills name, besides tools, arguments, views and metrics.
-FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", "in_current_zone", "trip", "turn_in",
+FIELDS = {"line", "source", "wowhead", "may_need_rep", "untrusted", "untrusted_reference_data", "in_current_zone", "trip", "turn_in",
           "party", "next", "note", "constants", "pve", "pvp", "flb", "pawn", "level",
           # professions (farm: wowstats.farm)
           "creatures_only_in_classic_data", "not_covered", "farms", "src", "item_mats", "in_bags", "in_bank",

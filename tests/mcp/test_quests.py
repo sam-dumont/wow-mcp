@@ -122,3 +122,39 @@ def test_several_zones_in_one_call_zone_by_zone_and_pages(ctx):
     last = tools.call(ctx, "quests", {"zones": ["Westfall", "Redridge"], "offset": out["total"] - 1})
     assert "Redridge" in (forever.quest_zone(last["quests"][0]["quest_id"]) or "") or any(
         "redridge" in n for n in QP.zone_names(last["quests"][0]["quest_id"]))
+
+
+ROOT_OF_ALL_EVIL = 8481  # Timbermaw Hold's Grazle (npc 11555) in Felwood: a giver of an independent reputation
+
+
+def test_a_reputation_giver_says_may_need_rep_without_a_character(ctx):
+    (row,) = tools.call(ctx, "quests", {"quest": str(ROOT_OF_ALL_EVIL)})["quests"]
+    assert row["may_need_rep"] == {"faction": "Timbermaw Hold",
+                                   "why": "giver belongs to Timbermaw Hold; the requirement itself isn't in any "
+                                          "source we have"}
+
+
+@pytest.mark.parametrize(("standings", "hint"), [
+    ([{"faction": "Timbermaw Hold", "standing": "Unfriendly"}], "Unfriendly"),
+    ([{"faction": "Stormwind", "standing": "Friendly"}], "not met yet"),
+    (None, "unknown: no reputation read for the character"),
+    ([{"faction": "Timbermaw Hold", "standing": "Friendly"}], None),
+])
+def test_the_hint_carries_the_standing_and_goes_at_friendly(ctx, monkeypatch, standings, hint):
+    q = QP.data()["quests"][str(ROOT_OF_ALL_EVIL)]
+    _stand_in(monkeypatch, ROOT_OF_ALL_EVIL, q)
+    monkeypatch.setattr(tools, "state_for", lambda ctx, char: {"reputations": {"standings": standings or []}})
+    out = tools.call(ctx, "quests", {"char": fakes.CHAR, "quest": str(ROOT_OF_ALL_EVIL)})
+    (row,) = out["quests"]
+    assert (row.get("may_need_rep") or {}).get("standing_now") == hint
+    assert ("may_need_rep:" in out["note"]) == (hint is not None)
+
+
+def test_city_and_unplaced_givers_carry_no_hint():
+    """A side's capital (Stormwind) is never hinted; Forever's Barkskin furbolgs in Mount Hyjal (Fennar Mossmane,
+    Dala Fairmaw, Elder Mistpaw, Elder Pinespeaker) have no faction in forever-db, so no hint either."""
+    rep = QP.data()["rep"]
+    names = {(forever.faction(f) or {}).get("name") for f in rep.values()}
+    assert "Timbermaw Hold" in names and "Cenarion Circle" in names
+    assert not names & {"Stormwind", "Orgrimmar", "Darkspear Trolls", "Booty Bay", "Windshapers", "Stormpike Guard"}
+    assert not {"256626", "256627", "256629", "256650"} & set(rep)

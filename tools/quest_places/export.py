@@ -17,6 +17,19 @@ Sources, every one already bundled for something else:
   from it, never worked out again here; a giver it doesn't place gets its
   spawns, like an objective's target.
 
+- `rep`: the reputation a giver NPC belongs to, for the `quests` tool's
+  "may need reputation" hint (forever-db has no quest reputation
+  requirement, nor has the client's QuestV2 or Polestar's QuestDB). The
+  NPC's forever-db faction_template, the client's FactionTemplate.Faction
+  and Faction at the pinned build (wago.tools). Kept: an independent
+  faction (no ParentFactionID: not a side's city or battleground faction,
+  nor a Steamwheedle Cartel town) with a reputation bar and the
+  reputation panel's description (not an internal one such as
+  Battleground Neutral) that no race
+  starts at Friendly or better (not a race's home city: Forever's
+  Skyborne cities, Kirin Tor). NPCs forever-db gives no faction_template
+  (most of Forever's new ones) get none.
+
 Names, levels, zones and prerequisites stay in data/forever-reference.json
 (wowstats.forever): this file only adds the places.
 
@@ -109,7 +122,25 @@ def _in(at: dict | None, ui_names: dict[str, str], zone: str | None) -> bool:
     return bool(zone and at and at.get("p") and ui_names.get(str(at["p"][0][0])) == zone)
 
 
-def build(db: Path, route: dict, ref: dict) -> dict:
+FRIENDLY = 3000  # Faction.ReputationBase points at the start of Friendly
+
+
+def giver_factions(npcs: dict, givers: set[int], templates: list[dict], factions: list[dict]) -> dict[str, int]:
+    """{giver npc: faction} for the givers of an independent reputation no
+    race starts at Friendly or better in (the module's `rep`)."""
+    def home(r: dict) -> bool:
+        return any(int(r.get(f"ReputationBase_{k}") or 0) >= FRIENDLY
+                   and (int(r.get(f"ReputationRaceMasks{k}_0") or 0) or int(r.get(f"ReputationRaceMasks{k}_1") or 0))
+                   for k in range(4))
+    kept = {int(r["ID"]) for r in factions
+            if int(r.get("ReputationIndex") or -1) >= 0 and int(r.get("ParentFactionID") or 0) == 0
+            and (r.get("Description_lang") or "").strip() and not home(r)}
+    of = {int(r["ID"]): int(r.get("Faction") or 0) for r in templates}
+    return {str(n): f for n in sorted(givers)
+            if (t := (npcs.get(n) or {}).get("faction_template")) is not None and (f := of.get(t)) in kept}
+
+
+def build(db: Path, route: dict, ref: dict, templates: list[dict], factions: list[dict]) -> dict:
     ui_names = ref.get("ui_maps") or {}
     area_names = {k: v.get("name") for k, v in (ref.get("areas") or {}).items()}
     pl = Places(db, ui_names)
@@ -184,13 +215,17 @@ def build(db: Path, route: dict, ref: dict) -> dict:
                  "o object, i item), id, place], o objectives as [kind, target, count, place] (an item: [kind, "
                  "item, count, [[source kind, id, drop chance %, place]]]). A place is {p: [[uiMap, x, y]], n: "
                  "spawns, via: guide when Polestar's guides put it there} or {instance: Map id}, null when nothing "
-                 "places it. frames: uiMap -> [Map id, left, right, top, bottom] in world yards.",
+                 "places it. frames: uiMap -> [Map id, left, right, top, bottom] in world yards. rep: giver npc -> the "
+                 "reputation faction it belongs to (an independent one no race starts Friendly in).",
         "source": {"forever_db": {k: idx.get(k) for k in ("version", "clientBuild", "producerCommit")},
                    "licence": "GPL-3.0, with CC BY 4.0 and MIT parts (THIRD_PARTY.md, forever-db's notice)",
-                   "givers": "data/route-reference.json places (Polestar's guides) first, else forever-db spawns"},
+                   "givers": "data/route-reference.json places (Polestar's guides) first, else forever-db spawns",
+                   "rep": "forever-db npc faction_template; client FactionTemplate and Faction via wago.tools"},
         "frames": frames,
         "objects": {str(i): objects[i] for i in sorted(used_objects) if objects.get(i)},
         "quests": quests,
+        "rep": giver_factions(npcs, {c[1] for q in quests.values() for c in q["g"] if c[0] == "n"},
+                              templates, factions),
     }
 
 
@@ -218,7 +253,11 @@ def main() -> int:
                              a.forever_db_cache or Path(tempfile.mkdtemp(prefix="forever-db-")), a.polestar)
     route = json.loads((ROOT / "data" / "route-reference.json").read_text(encoding="utf-8"))
     ref = json.loads((ROOT / "data" / "forever-reference.json").read_text(encoding="utf-8"))
-    doc = build(db, route, ref)
+    sys.path.insert(0, str(ROOT))
+    from tools.forever_reference.export import table
+
+    build_id = upstream.pinned()["client_build"]
+    doc = build(db, route, ref, table("FactionTemplate", build_id), table("Faction", build_id))
     data = encode(doc)
     if a.check:
         if gzip.decompress(OUT.read_bytes()) != gzip.decompress(data):
