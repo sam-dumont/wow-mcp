@@ -212,3 +212,64 @@ def test_the_latest_scan_is_read_without_a_group_per_scan(shipper, tmp_path):
     split = merge_rows(direct(q, (), None, end=mid) + direct(q, (), None, start=mid + timedelta(microseconds=1)),
                        group, ops)
     assert by(ahshared.at_last_scan(split, outs)) == by(ahshared.at_last_scan(whole, outs))
+
+
+
+def test_a_window_is_read_in_pieces_planned_from_its_day_counts(tmp_path):
+    """18 Dec, after #997: the house's 90 days in one stats read still ran the store out of its query memory
+    (every day's groups at once). The window is read in pieces of at most `limit` events by one count a UTC
+    day, and merged: the same rows, a scan day straddling a piece's edge included (its latest scan wins).
+    A small house stays the count and one read (tests/test_bounded_reads.py's page budget)."""
+    midnight = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=1)
+
+    def scan(item: int, lo: int, at: datetime, day: str) -> dict:
+        t = int(at.timestamp())
+        return {"_time": at.isoformat().replace("+00:00", "Z"), "feed": "wow-prices", "char": CHAR,
+                "source_id": f"price:profiteer:PvE|Alliance:{item}:{t}", "rev": 1, "item_id": item,
+                "item_key": str(item), "item_name": f"Item {item}", "price_copper": lo, "available": 1,
+                "scan_day": day, "scan_at": t, "realm": "PvE", "faction": "Alliance", "house_from": "profiteer"}
+
+    day = (midnight - timedelta(days=1)).strftime("%Y-%m-%d")  # a local day running past UTC midnight
+    old = midnight - timedelta(days=2)
+    evs = [scan(101, 3000, midnight - timedelta(minutes=10), day), scan(101, 2500, midnight + timedelta(minutes=10), day),
+           *(scan(102, 700 + k, old + timedelta(minutes=k), old.strftime("%Y-%m-%d")) for k in range(3))]
+    _, own = prices(tmp_path, evs, [101])
+    start = midnight - timedelta(days=3, hours=5)
+    whole = own.vl_direct(f'{own.stream} feed:="{ahshared.FEED}" | {ahshared.day_stats(ahshared.PRICE_AGG)}',
+                          ahshared.DAY_BY, {**ahshared.PRICE_OPS, ahshared.LAST: ahshared.LAST_OP})
+    reads = []
+    direct = own.vl_direct
+    own.vl_direct = lambda q, *a, start=None, end=None, **kw: reads.append((q, start, end)) or direct(
+        q, *a, start=start, end=end, **kw)
+    key = lambda r: (r["item_key"], r["scan_day"])  # noqa: E731
+
+    def pieces(limit):
+        reads.clear()
+        return sorted(ahshared.in_pieces(
+            lambda a, z: own.vl_direct(f'{own.stream} feed:="{ahshared.FEED}" | '
+                                       f'{ahshared.day_stats(ahshared.PRICE_AGG)}', ahshared.DAY_BY,
+                                       {**ahshared.PRICE_OPS, ahshared.LAST: ahshared.LAST_OP}, start=a, end=z),
+            lambda a, z: own.vl_direct(f'{own.stream} feed:="{ahshared.FEED}" | {ahshared.DAY_COUNT}', ("_time",),
+                                       {"n": "sum"}, start=a, end=z),
+            start, datetime.now(UTC), ahshared.DAY_BY, {**ahshared.PRICE_OPS, ahshared.LAST: ahshared.LAST_OP},
+            limit), key=key)
+
+    assert pieces(200000) == sorted(whole, key=key) and len(reads) == 2  # the count, one read
+    # Three events a piece: the old day (3), then the day before midnight (1) and after it (1) together.
+    assert pieces(3) == sorted(whole, key=key)
+    windows = [(a, z) for q, a, z in reads if "_time:1d" not in q]
+    assert len(windows) == 2 and windows[0][0] == old.replace(hour=0)  # days without events are not read
+    assert windows[1][0] <= midnight - timedelta(minutes=10) and windows[1][1] >= midnight + timedelta(minutes=10)
+    # Every event in its own piece: the straddling day is two groups of one key, its latest scan wins.
+    got = pieces(1)
+    assert len([q for q, _a, _z in reads if "_time:1d" not in q]) == 3
+    assert got == sorted(whole, key=key)
+    rows = ahshared.at_last_scan([dict(r) for r in got], ahshared.last_scan_agg(ahshared.PRICE_AGG)[1])
+    assert {r["item_key"]: int(r["lo"]) for r in rows if r["scan_day"] == day} == {"101": 2500}
+    # scans() reads a whole house in pieces, a narrowed read in one.
+    reads.clear()
+    ahshared.scans(own, "", ahshared.PRICE_AGG, ahshared.PRICE_OPS, start=start)
+    assert sum("_time:1d" in q for q, _a, _z in reads) == 1
+    reads.clear()
+    ahshared.scans(own, "", ahshared.PRICE_AGG, ahshared.PRICE_OPS, start=start, where='item_key:in("101")')
+    assert len(reads) == 1

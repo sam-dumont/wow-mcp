@@ -17,9 +17,12 @@ class Scans:
     def __init__(self, days: dict):
         self.days = days
         self.reads: list[str] = []
+        self.windows: dict[str, tuple] = {}
 
     def vl_direct(self, query, keys=(), ops=None, limit=0, start=None, end=None):
         self.reads.append(query)
+        if m := re.search(r'scan_day:="?([\d-]+)', query):
+            self.windows[m.group(1)] = (start, end)
         if "max(_time) as t, count() as n" in query:
             n = sum(len(v) for v in self.days.values())
             return [{"t": max(self.days, default=""), "n": n}]
@@ -41,6 +44,10 @@ def test_the_store_reads_each_scan_day_once_then_only_the_newest_again():
     assert got["houses"][0]["series"] == [{"day": "2026-12-01", "lo": 40, "hi": 90, "available": 200},
                                           {"day": "2026-12-02", "lo": 35, "hi": 80, "available": 150}]
     assert st.history("4306")["houses"][0]["series"][0]["hi"] is None
+    # Each day read over the UTC days around it, not the whole history (74 to 100 s a refresh, 18 Dec).
+    assert {d: (a.isoformat(), z.isoformat()) for d, (a, z) in own.windows.items()} == {
+        "2026-12-01": ("2026-11-30T00:00:00+00:00", "2026-12-02T23:59:59.999999+00:00"),
+        "2026-12-02": ("2026-12-01T00:00:00+00:00", "2026-12-03T23:59:59.999999+00:00")}
     # No new scan: one count read, nothing else.
     n = len(own.reads)
     assert st.refresh(own, "") is False and len(own.reads) == n + 1

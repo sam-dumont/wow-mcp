@@ -66,7 +66,7 @@ from pathlib import Path
 
 from wowstats import ahsource, eventstore
 from wowstats.eventcache import norm_char, spellings
-from wowstats.stores import SourceError, lq, merge_rows
+from wowstats.stores import SourceError, hour_pages, lq, merge_rows, parse_t
 
 # A tenant no person ever gets: the registry counts friends up from 1
 # (wowstats.tenancy.Registry.ensure), VictoriaLogs' AccountID is a uint32.
@@ -315,20 +315,62 @@ def scans(own, loc: str, agg: str, ops: dict, start: datetime | None = None, end
     by = BY if days else tuple(k for k in BY if k != "scan_day")
     last, outs = last_scan_agg(agg) if days else ("", ())
     ops = {**ops, LAST: LAST_OP} if days else ops
-    rows = own.vl_direct(f'{own.stream} feed:="{FEED}" {where} | {day_stats(agg) if days else stats(keys, agg)}',
-                         keys, ops, limit=limit, start=start, end=end)
+    rows = in_pieces(lambda a, z: own.vl_direct(
+        f'{own.stream} feed:="{FEED}" {where} | {day_stats(agg) if days else stats(keys, agg)}',
+        keys, ops, limit=limit, start=a, end=z), lambda a, z: own.vl_direct(
+        f'{own.stream} feed:="{FEED}" | {DAY_COUNT}', ("_time",), {"n": "sum"}, start=a, end=z),
+        start, end, keys, ops, limit, whole=days and not where)
     for r in rows:
         r["ruleset"] = ahsource.ruleset_key(r.pop("realm", None))
     pairs = homes(own) if loc else set()
     if pairs:
         confirmed = f'(house_from:="auctionator_key" or faction:="{NEUTRAL}")'
         shared_by = by + (("price_from",) if days else ())
-        rows += store(loc).vl_direct(f'feed:="{FEED}" {where} {confirmed} ({house_filter(pairs)}) | '
-                                     f'stats by ({", ".join(shared_by)}) {agg}{last}', shared_by, ops, limit=limit,
-                                     start=start, end=end)
+        shared = store(loc)
+        found = f'feed:="{FEED}" {where} {confirmed} ({house_filter(pairs)})'
+        rows += in_pieces(lambda a, z: shared.vl_direct(
+            f'{found} | stats by ({", ".join(shared_by)}) {agg}{last}', shared_by, ops, limit=limit, start=a, end=z),
+            lambda a, z: shared.vl_direct(f"{found} | {DAY_COUNT}", ("_time",), {"n": "sum"}, start=a, end=z),
+            start, end, shared_by, ops, limit, whole=days and not where)
     if not days:
         return compact(merge_rows(rows, by, ops))
     return compact(latest_rows(unmixed(at_last_scan(rows, outs)), by))
+
+
+# The whole house's day rows of a window, read in pieces of at most `limit`
+# events, planned from one count of its events a UTC day. One read of the
+# house's 90 days held every day's groups at once: past ~22 days of dense
+# scans the store refused it for query memory and the halving retry read it
+# again after three refusals (18 Dec, after #997). scan_day is in every
+# group's key and a group has at least one event, so a piece of at most
+# `limit` events holds at most `limit` groups, the rows one read may answer
+# anyway. A small house is one piece: the count and one read. A scan day
+# whose events straddle a piece's edge (a local day, Profiteer's scans) is
+# two groups of one key, merged like split halves.
+DAY_S = 86400
+DAY_COUNT = "stats by (_time:1d) count() as n"
+
+
+def in_pieces(read, count, start: datetime | None, end: datetime, keys: tuple, ops: dict, limit: int,
+              whole: bool = True) -> list[dict]:
+    """read(a, z) over pieces of [start, end] of at most `limit` events by
+    count(start, end)'s events a UTC day ({"_time", "n"} rows), the rows
+    merged by `keys`. One read(start, end) for a read that isn't the whole
+    house's day rows (`whole` False: a few items, one scan day, the index)
+    or has no start: its groups are few."""
+    if start is None or not whole:
+        return read(start, end)
+    hist = {int(parse_t(r["_time"]).timestamp()): int(float(r.get("n") or 0))
+            for r in count(start, end) if r.get("_time")}
+    plan = hour_pages(sorted(hist), hist, DAY_S, limit)
+    if len(plan) <= 1:
+        return read(start, end) if plan else []
+    rows: list[dict] = []
+    for lo, hi, _n in plan:
+        a = max(start, datetime.fromtimestamp(lo, UTC))
+        z = min(end, datetime.fromtimestamp(hi, UTC) - timedelta(microseconds=1))
+        rows += read(a, z)
+    return merge_rows(rows, keys, ops)
 
 
 # A day's rows of the person's own scans by source (latest_rows picks one),
