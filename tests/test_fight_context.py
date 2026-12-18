@@ -217,7 +217,8 @@ def test_too_little_coverage_gives_no_index_and_says_why():
 def test_the_semantic_layer_slices_kill_speed_by_the_context():
     """matched_s_per_kill reads the matched fights only, per pet stratum;
     the kill_speed model's mix sits beside its seconds per kill."""
-    from wowstats.analysis import TABLES, duck, semantic
+    from wowstats.analysis import duck, semantic
+    from wowstats.analysis.readable import TABLES
 
     one = {**STATE, "damage": 1400, "active_s": 14.0, "duration_s": 15.0}
     rows = [rec(0, "session", 0, level=32), rec(1, "group", 1, size=0),

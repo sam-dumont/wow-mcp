@@ -35,7 +35,7 @@ from tests.conftest import Running  # noqa: E402
 from tests.test_browser import settled, show, wait_count  # noqa: E402
 from tests.test_coverage_static import Built, gap_rows, stale_read  # noqa: E402
 from wowstats import coverage, static, ui  # noqa: E402
-from wowstats import gear as gearmod  # noqa: E402
+from wowstats.gear import worn as gearworn  # noqa: E402
 from wowstats.mcp import tools as T  # noqa: E402
 
 SHOTS = os.environ.get("COVERAGE_SHOTS")
@@ -45,7 +45,7 @@ WORN = {"head": {"item_id": 10504, "stats": {}}, "chest": {"item_id": 14152, "st
 def _serve(tmp, rows, bnet):
     mp = pytest.MonkeyPatch()
     mp.setenv("WOW_ITEMS", "off")
-    mp.setattr(gearmod, "armory_worn", lambda store, char: gearmod.worn_stats(WORN))
+    mp.setattr(gearworn, "armory_worn", lambda store, char: gearworn.worn_stats(WORN))
     mp.setattr(coverage, "bnet_of", lambda store, char: bnet())
     vl = D.VL(rows)
     env = {"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": vl.url, "MODEL3D": "off",

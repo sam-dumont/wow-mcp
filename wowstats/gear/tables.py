@@ -36,9 +36,6 @@ CREDIT = {"name": "wow-stats gear weights", "url": f"{project.SOURCE_URL}/blob/m
 # shows (wowstats.mcp.tools.call adds it as `where_source`; web/app.js
 # sourceEl links it).
 SOURCE_CREDIT = {"name": "ForeverDB.net", "url": "https://foreverdb.net", "text": "Source: ForeverDB.net"}
-# How sure a ForeverDB source is, in the line's words (its label).
-BASIS = {"s": "seen in Forever", "f": "Forever client", "k": "Classic data, may differ in Forever",
-         "c": "a clue, unconfirmed"}
 # Which of an item's sources to show first: what players saw in Forever, then
 # the client, then Classic's data, then a clue.
 LABEL_ORDER = {"s": 0, "f": 1, "k": 2, "c": 3}

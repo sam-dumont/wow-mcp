@@ -8,7 +8,10 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from tests.mcp import fakes
-from wowstats import ahsource, gear
+from wowstats import ahsource
+from wowstats.gear import advice as gearadvice
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import sources as gearsources
 from wowstats.mcp import tools
 from wowstats.mcp.store import Store
 from wowstats.money import price_text
@@ -154,13 +157,13 @@ def ah_of(u):
 
 @pytest.fixture(scope="module")
 def ref():
-    r = gear.reference()
+    r = gearrefdata.reference()
     assert r.available, r.why
     return r
 
 
 def test_a_cheap_boe_upgrade_is_on_the_list(ref):
-    a = gear.advise(ref, sheet(), level=14, market=market({SPELLBINDER_VEST: sale(3100)}), every=True)
+    a = gearadvice.advise(ref, sheet(), level=14, market=market({SPELLBINDER_VEST: sale(3100)}), every=True)
     u = next(u for u in a["upgrades_all"] if u["item_id"] == SPELLBINDER_VEST)
     s = ah_of(u)
     # Buying it first: the auction house makes it easy (ForeverDB's two
@@ -174,16 +177,16 @@ def test_a_cheap_boe_upgrade_is_on_the_list(ref):
 
 
 def test_cheap_is_at_most_a_level_of_gold(ref):
-    a = gear.advise(ref, sheet(), level=14, market=market({SPELLBINDER_VEST: sale(5001)}), every=True)
+    a = gearadvice.advise(ref, sheet(), level=14, market=market({SPELLBINDER_VEST: sale(5001)}), every=True)
     s = ah_of(next(u for u in a["upgrades_all"] if u["item_id"] == SPELLBINDER_VEST))
     assert not s["cheap"] and s["affordable"]
-    a = gear.advise(ref, sheet(), level=14, market=market({SPELLBINDER_VEST: sale(3100)}, per_level=None),
-                    every=True)
+    a = gearadvice.advise(ref, sheet(), level=14, market=market({SPELLBINDER_VEST: sale(3100)}, per_level=None),
+                          every=True)
     assert not ah_of(next(u for u in a["upgrades_all"] if u["item_id"] == SPELLBINDER_VEST))["cheap"]
 
 
 def test_a_drop_on_sale_keeps_its_drop_and_gets_the_price(ref):
-    a = gear.advise(ref, sheet(), level=14, market=market({ROBE_OF_EVOCATION: sale(9000)}), every=True)
+    a = gearadvice.advise(ref, sheet(), level=14, market=market({ROBE_OF_EVOCATION: sale(9000)}), every=True)
     u = next(u for u in a["upgrades_all"] if u["item_id"] == ROBE_OF_EVOCATION)
     assert [x["kind"] for x in u["sources"]] == ["drop", "ah"]
 
@@ -192,23 +195,23 @@ def test_what_no_scan_lists_is_never_an_ah_source(ref):
     """A soulbound item can't be listed, so it is never in a scan: its
     sources stay its own. An item held (bags or bank) stays an equip away,
     and a random-suffix base is never priced by its ID."""
-    a = gear.advise(ref, sheet(), level=14, held={"bags": [ADEPTS_GLOVES], "bank": []},
-                    market=market({ADEPTS_GLOVES: sale(100)}), every=True)
+    a = gearadvice.advise(ref, sheet(), level=14, held={"bags": [ADEPTS_GLOVES], "bank": []},
+                          market=market({ADEPTS_GLOVES: sale(100)}), every=True)
     assert not any(ah_of(u) for u in a["upgrades_all"])
     u = next(u for u in a["upgrades_all"] if u["item_id"] == ADEPTS_GLOVES)
     assert [x["kind"] for x in u["sources"]] == ["bags"]
     assert all(x["kind"] == "drop" for u in a["upgrades_all"] if u["item_id"] == CRYSTALLINE_CUFFS
                for x in u["sources"])
-    assert not gear.buyable({"quality": 2, "req": 10, "stats": {"armor": 20}}, 14)
-    assert gear.buyable({"quality": 2, "req": 10, "stats": {"armor": 20, "int": 3}}, 14)
-    assert gear.buyable({"quality": 1, "req": 10, "stats": {"armor": 20}}, 14)
+    assert not gearsources.buyable({"quality": 2, "req": 10, "stats": {"armor": 20}}, 14)
+    assert gearsources.buyable({"quality": 2, "req": 10, "stats": {"armor": 20, "int": 3}}, 14)
+    assert gearsources.buyable({"quality": 1, "req": 10, "stats": {"armor": 20}}, 14)
     # No required level known: only up to his own level.
-    assert gear.buyable({"quality": 2, "req": 0, "ilvl": 14, "stats": {"int": 3}}, 14)
-    assert not gear.buyable({"quality": 4, "req": 0, "ilvl": 60, "stats": {"int": 3}}, 14)
+    assert gearsources.buyable({"quality": 2, "req": 0, "ilvl": 14, "stats": {"int": 3}}, 14)
+    assert not gearsources.buyable({"quality": 4, "req": 0, "ilvl": 60, "stats": {"int": 3}}, 14)
 
 
 def test_without_a_market_the_answer_is_as_before(ref):
-    a = gear.advise(ref, sheet(), level=14)
+    a = gearadvice.advise(ref, sheet(), level=14)
     assert "ah" not in a and not any(ah_of(u) for u in a["upgrades"])
 
 

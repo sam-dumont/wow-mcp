@@ -180,7 +180,7 @@ def addon_terms(item: dict, cls: str, spec: str, aw: dict, cond_keys: set[str]) 
 
 
 def our_terms(info: dict, w: dict, wpn_w: float, cond: dict[str, float], score_with) -> dict[str, float]:
-    """wowstats.gear.score_with's score of one item, split the same way. Its
+    """wowstats.gear.weights.score_with's score of one item, split the same way. Its
     proc or on-use effect (`effect`, wowstats.itemeffects) is its own term,
     scored in the main hand with no character's fights."""
     st = dict(info.get("stats") or {})
@@ -216,9 +216,11 @@ TO_ADDON = {"ap": "atkpwr", "rap": "rgdatkpwr", "mp5": "manargn", "sp": "spldmg"
 
 
 def compare(addon: Path = ADDON, game_items: Path | None = None, conditional_from: Path | None = None) -> dict:
-    from wowstats import gear, levelweights
+    from wowstats import levelweights
+    from wowstats.gear import refdata as gearrefdata
+    from wowstats.gear import weights as gearweights
 
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     game = json.loads((game_items or ROOT / "data" / "game-items.json").read_text(encoding="utf-8"))
     ours_items = game["items"]
     # Each item's conditional lines (tools/game_items/export.py `conditional`), from this
@@ -228,7 +230,7 @@ def compare(addon: Path = ADDON, game_items: Path | None = None, conditional_fro
                    for k, e in cgame["items"].items() if e.get("conditional")}
     items = addon_items(addon)
     effects = lua_table(addon / "Data" / "ItemEffects.lua", "ns.ItemEffects")
-    weighted = getattr(gear, "weapon_damage_weight", None)
+    weighted = getattr(gearweights, "weapon_damage_weight", None)
     counts = {t: collections.Counter() for t in TERMS}
     pairs = items_n = 0
     rows: list[dict] = []
@@ -244,13 +246,13 @@ def compare(addon: Path = ADDON, game_items: Path | None = None, conditional_fro
         cond = {k: float(v) for k, v in (conditional.get(str(iid)) or {}).items()}
         cond_keys = {TO_ADDON.get(k, k) for k in cond}
         for cls, key in specs:
-            w, _ = gear.weights_for(ref, cls, key, "pve", 60)
+            w, _ = gearweights.weights_for(ref, cls, key, "pve", 60)
             if w is None:
                 continue
             pairs += 1
             aw = addon_weights(cls, key)
             theirs = addon_terms(a, cls, key, aw, cond_keys)
-            mine = our_terms(info, w, weighted(w) if weighted else None, cond, gear.score_with)
+            mine = our_terms(info, w, weighted(w) if weighted else None, cond, gearweights.score_with)
             for t in TERMS:
                 d = mine[t] - theirs[t]
                 if abs(d) > TOL:

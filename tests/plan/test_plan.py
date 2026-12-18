@@ -506,42 +506,41 @@ def test_a_dungeon_item_line_says_the_wear_level_it_waits_for(priest):
 def test_no_worn_item_from_battlenet_is_one_cache_entry_with_none_asked(monkeypatch, tmp_path):
     """The pages pass Battle.net's worn ids ([] without it), the MCP None
     without its Battle.net: both are gathered once (#752)."""
-    from wowstats import plan as planmod
-    from wowstats.plan import facts
+    from wowstats.plan import facts, planner
 
     calls = []
     monkeypatch.setattr(facts, "gather", lambda env, char, **k: calls.append(k["battlenet"]) or {"who": {}})
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     env = {"ANALYSIS_STATE_DIR": str(tmp_path), "DEFAULT_CHAR": "Someone-Madeup"}
     try:
-        planmod.inputs(env, "Someone-Madeup", battlenet=[], mode="leveling", pvp=False)
-        planmod.inputs(env, "Someone-Madeup", battlenet=None, mode="leveling", pvp=False)
+        planner.inputs(env, "Someone-Madeup", battlenet=[], mode="leveling", pvp=False)
+        planner.inputs(env, "Someone-Madeup", battlenet=None, mode="leveling", pvp=False)
         assert calls == [()]
-        planmod.inputs(env, "Someone-Madeup", battlenet=[19019], mode="leveling", pvp=False)
+        planner.inputs(env, "Someone-Madeup", battlenet=[19019], mode="leveling", pvp=False)
         assert calls == [(), (19019,)]
         # The doll's inputs read with Battle.net's profile and without it (its opt-out) are two entries; two
         # callers whose inputs read the same (Views.inputs_key) are one.
         for key in (("on",), ("off",), ("off",)):
-            planmod.inputs(env, "Someone-Madeup", battlenet=None, mode="leveling", pvp=False,
+            planner.inputs(env, "Someone-Madeup", battlenet=None, mode="leveling", pvp=False,
                            gear_inputs=dict, gear_key=key)
         assert calls == [(), (19019,), (), ()]
     finally:
-        planmod._CACHE.clear()
+        planner._CACHE.clear()
 
 def test_saving_a_plan_refreshes_reviews_without_gathering_the_history_again(tmp_path, monkeypatch):
     from wowstats import answerdeps, plan
-    from wowstats.plan import store
+    from wowstats.plan import planner, store
 
     char = "Someone-Madeup"
     env = {"ANALYSIS_STATE_DIR": str(tmp_path)}
     calls = []
-    monkeypatch.setattr(plan, "_CACHE", {})
+    monkeypatch.setattr(planner, "_CACHE", {})
     monkeypatch.setattr(plan.facts, "gather", lambda *a, **kw: calls.append(char) or {"who": {"char": char}})
     monkeypatch.setattr(store, "review", lambda p, _progress: p)
     with answerdeps.capturing() as deps:
-        first = plan.inputs(env, char)
+        first = planner.inputs(env, char)
     assert first["plan_reviews"] == []
     store._save(env, {"schema": store.SCHEMA, "plans": {char: [{"made_t": 123}]}})
     assert not answerdeps.holds(deps)
-    assert plan.inputs(env, char)["plan_reviews"] == [{"made_t": 123}]
+    assert planner.inputs(env, char)["plan_reviews"] == [{"made_t": 123}]
     assert first["plan_reviews"] == [] and calls == [char]

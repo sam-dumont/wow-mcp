@@ -19,8 +19,8 @@ from types import SimpleNamespace as NS
 import pytest
 
 from tests.analysis.test_analysis import FINDINGS, SYNTH
-from wowstats import analysis
-from wowstats.analysis import drive, lanes, load_state, prep, providers
+from wowstats.analysis import drive, lanes, prep, providers, runner, served, statefiles
+from wowstats.analysis.statefiles import load_state
 from wowstats.mcp import auto, tools
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "analysis-events.jsonl.gz"
@@ -53,7 +53,7 @@ def lab(rows, tmp_path, monkeypatch):
         return [dict(r) for r in rows]
 
     monkeypatch.setattr(prep, "query", query)
-    monkeypatch.setattr(analysis, "other_players", lambda store, stream, char: set())
+    monkeypatch.setattr(runner, "other_players", lambda store, stream, char: set())
     monkeypatch.setattr(auto, "sdk_installed", lambda module: True)
     monkeypatch.setattr(auto, "RUN_GUESS_USD", {"claude-opus-5-5": 0.5})
     drive._WS.clear()
@@ -280,7 +280,7 @@ def service(env: dict, client, played=10 * H, chars=(CHAR,)) -> auto.Service:
 
 
 def refreshed(env: dict, char: str = CHAR) -> dict | None:
-    return analysis.last_refresh(load_state(env, char))
+    return served.last_refresh(load_state(env, char))
 
 
 def forget_last_try(env: dict) -> None:
@@ -315,7 +315,7 @@ def test_the_same_script_records_the_same_findings_through_both_adapters(lab):
     assert {k: v for k, v in run_a.items() if k not in ("at", "driver", "seconds_total", "run", "judge")} == \
         {k: v for k, v in run_o.items() if k not in ("at", "driver", "seconds_total", "run", "judge")}
     # The page and the MCP read a server run like a client's.
-    assert analysis.answer(ea, CHAR, "full")["last_analysis"]["kind"] == "server"
+    assert served.answer(ea, CHAR, "full")["last_analysis"]["kind"] == "server"
     assert drive.progress(ea, CHAR)["last_analysis"]["kind"] == "server"
     # Only the analysis tools were offered, in each provider's shape.
     assert set(sa.seen_tools) == set(auto.ALLOWED) == set(so.seen_tools)
@@ -511,7 +511,7 @@ def test_a_lane_that_repeats_the_same_call_is_ended_not_left_to_loop(lab, noise)
     assert said[0].startswith("unknown argument(s): zz" if noise == "an unknown argument" else "{"), said[0]
     assert json.loads(said[1])["repeat"] == auto.REPEAT_NOTE
     assert json.loads(said[1])["result"] == said[0]
-    assert next(x for x in analysis.answer(e, CHAR, "full")["last_analysis"]["lanes"]["missing"]
+    assert next(x for x in served.answer(e, CHAR, "full")["last_analysis"]["lanes"]["missing"]
                 if x["id"] == "gold")["why"].endswith("repeated the same call (play_sql)")
 
 
@@ -593,7 +593,7 @@ def test_a_change_to_what_judges_runs_again_on_the_same_facts(lab, monkeypatch):
     built run: each change is checked against it the way the runner checks
     before calling a model (judge_key, same_judging), then undone; the last
     one runs end to end, and its stored judge is judge_key's."""
-    from wowstats.analysis import explored
+    from wowstats.analysis.served import explored
 
     def judged_same(env: dict) -> bool:
         judge = auto.judge_key(auto.Config.from_env(env), CHAR, drive.shared(drive.goals_now(env, CHAR)), pack)
@@ -1360,7 +1360,7 @@ def test_a_lane_that_ends_in_words_is_missing_and_the_others_finish(lab, kind):
     # The synthesis was told; the page and the MCP say which lane is missing, and why.
     synth = next(q for q in client.requests if conversation_of(first_message(q)) == "synthesis")
     assert "gold" in first_message(synth) and "its conversation didn't finish" in first_message(synth)
-    missing = analysis.answer(e, CHAR, "full")["last_analysis"]["lanes"]["missing"]
+    missing = served.answer(e, CHAR, "full")["last_analysis"]["lanes"]["missing"]
     assert missing == [{"id": "gold", "title": {k: t for k, t, *_ in lanes.LANES}["gold"],
                         "why": "its conversation didn't finish: " + gold["why"]}]
     last = s.last_try(e)
@@ -1385,15 +1385,15 @@ def test_a_synthesis_that_never_finishes_is_incomplete_and_the_old_text_stays(la
     drive._WS.clear()
     forget_last_try(e)
     assert service(e, fake(kind, Script())).run_job(e, lab.ctx(e))["runs"][0]["status"] == "done"
-    before, shown = files(e), analysis.answer(e, CHAR, "full")
+    before, shown = files(e), served.answer(e, CHAR, "full")
     assert before["kept"] and before["run"] and before["legacy"] is None
     new_facts(e)
-    before, shown = files(e), analysis.answer(e, CHAR, "full")
+    before, shown = files(e), served.answer(e, CHAR, "full")
     # Then one that never finishes, on new facts: what the player sees stays byte for byte.
     s = service(e, fake(kind, Script(synthesis=stalls)))
     r = s.run_job(e, lab.ctx(e))["runs"][0]
     assert r["status"] == "incomplete", r
-    assert files(e) == before and analysis.answer(e, CHAR, "full") == shown
+    assert files(e) == before and served.answer(e, CHAR, "full") == shown
     last = s.last_try(e)
     assert last["status"] == "incomplete" and "without analysis_submit" in last["why"]
     from wowstats import admin
@@ -1411,7 +1411,7 @@ def new_facts(env: dict) -> None:
     for r in state.get("runs") or []:
         if r.get("pack"):
             r["pack"] = "0" * 16
-    analysis.save_state(env, CHAR, state)
+    statefiles.save_state(env, CHAR, state)
 
 
 def test_a_rollback_never_erases_a_write_from_this_process(lab):
@@ -1428,8 +1428,8 @@ def test_a_rollback_never_erases_a_write_from_this_process(lab):
 
     def player():
         state = load_state(e, CHAR)
-        analysis.save_state(e, CHAR, {"schema": analysis.SCHEMA, "char": CHAR, "findings": {}, **state,
-                                      "own_mark": "written meanwhile"})
+        statefiles.save_state(e, CHAR, {"schema": statefiles.SCHEMA, "char": CHAR, "findings": {}, **state,
+                                        "own_mark": "written meanwhile"})
         said.append({"stored": True})
 
     def meanwhile():  # the server's run has stalled: the player works meanwhile
@@ -1452,11 +1452,11 @@ def test_a_rollback_never_erases_a_write_from_this_process(lab):
 
 CHILD_WRITE = """
 import json, os, sys
-from wowstats import analysis
+from wowstats.analysis import statefiles
 env, char = json.loads(os.environ["CHILD_ENV"]), sys.argv[1]
-state = analysis.load_state(env, char)
+state = statefiles.load_state(env, char)
 state["child_mark"] = "the recheck's own write"
-analysis.save_state(env, char, state)
+statefiles.save_state(env, char, state)
 """
 
 
@@ -1469,7 +1469,7 @@ def fails(meanwhile=lambda: None):
 
 def test_a_rollback_never_erases_another_processs_write(lab):
     """Review 2 of 0.7.0: the nightly recheck runs in its own Python process
-    (analysis.start_schedule), so an in-memory watcher never saw its writes
+    (schedule.start_schedule), so an in-memory watcher never saw its writes
     and a failed server run put the old files back over them. The server's
     run snapshots, a real child process writes through save_state, the
     provider fails: the child's write stays and the reason says so."""
@@ -1805,7 +1805,7 @@ def test_the_timer_waits_while_the_players_assistant_drives_the_run(lab):
     # And the finished run's record says it was one: never a resumed run shown as if it were fresh.
     last = load_state(e, CHAR)["runs"][-1]
     assert last["kind"] == "server" and last["resumed"] == run["resumed"]
-    assert analysis.answer(e, CHAR)["last_run"]["resumed"] == run["resumed"]
+    assert served.answer(e, CHAR)["last_run"]["resumed"] == run["resumed"]
 
 
 def test_the_server_s_lanes_read_none_of_the_client_only_arguments():

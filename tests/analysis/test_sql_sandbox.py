@@ -9,14 +9,14 @@ import sqlite3
 
 import pytest
 
-from wowstats import analysis
+from wowstats.analysis import readable
 from wowstats.analysis.sql import MAX_VALUE, QueryError, ReadOnly
 
 
 @pytest.fixture
 def db():
     d = sqlite3.connect(":memory:", check_same_thread=False)
-    for t in analysis.TABLES:
+    for t in readable.TABLES:
         d.execute(f'CREATE TABLE "{t}" (a INTEGER, b TEXT)')
     d.executemany('INSERT INTO "sessions" VALUES (?, ?)', [(i, f"s{i}") for i in range(4)])
     return d
@@ -25,7 +25,7 @@ def db():
 def both(db):
     """The two sandboxes the analysis uses: the drivers' (listed tables,
     checked with EXPLAIN first) and the judge's (any table)."""
-    return [ReadOnly(db, tables=analysis.TABLES), ReadOnly(db)]
+    return [ReadOnly(db, tables=readable.TABLES), ReadOnly(db)]
 
 
 def pragma(db, name):

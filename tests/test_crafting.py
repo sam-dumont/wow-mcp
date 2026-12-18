@@ -6,8 +6,10 @@ Shadoweave Pants (10002, recipe 12052), Stylish Red Shirt (3866)."""
 
 import pytest
 
-from wowstats import crafting, favor
-from wowstats import gear as gearmod
+from wowstats import craftdata, crafting, favor
+from wowstats.gear import dungeons as geardungeons
+from wowstats.gear import sources as gearsources
+from wowstats.gear import tables as geartables
 from wowstats.money import price_text
 
 TAILORING = 197
@@ -16,22 +18,22 @@ PANTS = {"profession": "Tailoring", "skill": 190, "spell_id": 12052}
 KNOWN = {2963, 2387, 8776, 2964, 2402, 3866, 3839, 3852}
 
 
-def who(**kw) -> crafting.Who:
+def who(**kw) -> craftdata.Who:
     base = {"ranks": {TAILORING: 121}, "caps": {TAILORING: 150}, "known": {TAILORING: set(KNOWN)},
             "side": "Alliance", "held": {"bags": {2997: 6, 2321: 3}, "bank": {}}, "ids": {2997, 2321},
             "prices": {4305: {"price_copper": 875, "days_ago": 2}, 2604: {"price_copper": 50, "days_ago": 2},
                        2592: {"price_copper": 60, "days_ago": 2}, 1210: {"price_copper": 3000, "days_ago": 2},
                        249409: {"price_copper": 200, "days_ago": 2}},
             "money": 296965, "goal": {"level": 40, "left_copper": 703035}}
-    return crafting.Who(**{**base, **kw})
+    return craftdata.Who(**{**base, **kw})
 
 
 def test_the_data_says_what_the_client_says():
-    assert crafting.reference()["patterns"]["253982"] == [1257416, 125]
-    r = crafting.recipe(1257416)
+    assert craftdata.reference()["patterns"]["253982"] == [1257416, 125]
+    r = craftdata.recipe(1257416)
     assert (r["y"], r["g"], r["i"]) == (130, 130, 253981)
     assert [4305, 8] in r["r"]  # eight Bolts of Silk Cloth
-    assert 253981 in crafting.reference()["bop"] and 10002 not in crafting.reference()["bop"]
+    assert 253981 in craftdata.reference()["bop"] and 10002 not in craftdata.reference()["bop"]
     assert crafting.guide(TAILORING)["id"] == "forever/professions/tailoring"
 
 
@@ -123,7 +125,7 @@ def test_a_boe_craft_can_be_bought_instead():
 
 
 def test_nothing_known_degrades_to_an_estimate_and_the_action():
-    w = crafting.Who(ranks={TAILORING: 121}, caps={TAILORING: None}, side="Alliance")
+    w = craftdata.Who(ranks={TAILORING: 121}, caps={TAILORING: None}, side="Alliance")
     p = crafting.plan(CIRCLET, 253981, w)
     assert p["recipe"]["state"] == "unknown"
     assert "no recipe list" in p["line"]
@@ -134,10 +136,10 @@ def test_nothing_known_degrades_to_an_estimate_and_the_action():
 def test_the_gear_advice_carries_the_plan_and_its_effort():
     s = {"kind": "craft", "profession": "Tailoring", "skill": 125, "spell_id": 1257416,
          "plan": crafting.brief(crafting.plan(CIRCLET, 253981, who()))}
-    assert gearmod.craft_status(s) == s["plan"]["line"]
+    assert gearsources.craft_status(s) == s["plan"]["line"]
     # No price nor vendor for the pattern in this data: where it comes from is
     # unknown, so hard (with the auction house price above, some effort).
-    assert gearmod.source_effort(s) == gearmod.HARD == crafting.HARD
+    assert gearsources.source_effort(s) == geartables.HARD == crafting.HARD
 
 
 def test_dated_export_and_recorder_cap_survive_a_zero_and_an_unlearn():
@@ -235,7 +237,7 @@ def test_trainer_and_pattern_are_distinct_learning_paths():
 
 def test_known_recipe_needs_no_acquisition_and_observed_trainer_beats_gear_rank():
     src = {"profession": "Blacksmithing", "spell_id": 2662, "skill": 40}
-    w = crafting.Who(ranks={164: 15}, known={164: set()})
+    w = craftdata.Who(ranks={164: 15}, known={164: set()})
     p = crafting.plan(src, 2852, w)
     assert p["skill"]["need"] == 15 and p["recipe"]["selected"]["kind"] == "trainer"
     w.known[164].add(2662)
@@ -245,7 +247,7 @@ def test_known_recipe_needs_no_acquisition_and_observed_trainer_beats_gear_rank(
 
 def test_recorded_pattern_drop_and_currency_price_remain_separate_from_gold():
     src = {"profession": "Blacksmithing", "spell_id": 1252250}
-    w = crafting.Who(side="Horde", ranks={164: 250}, known={164: set()})
+    w = craftdata.Who(side="Horde", ranks={164: 250}, known={164: set()})
     p = crafting.plan(src, None, w)
     assert p["recipe"]["selected"]["kind"] == "drop" and "Charlga Razorflank" in p["action"]
     src["spell_id"] = 1252323
@@ -259,7 +261,7 @@ def test_recorded_pattern_drop_and_currency_price_remain_separate_from_gold():
 
 
 def test_trainer_visit_without_a_recorded_rank_does_not_supply_a_gate():
-    w = crafting.Who(ranks={TAILORING: 275}, known={TAILORING: set()})
+    w = craftdata.Who(ranks={TAILORING: 275}, known={TAILORING: set()})
     p = crafting.plan({"profession": "Tailoring", "spell_id": 12073, "skill": 245}, None, w)
     assert p["recipe"]["selected"]["kind"] == "trainer" and p["skill"]["need"] is None
     assert not p["route"] and p["action"] == "Check the skill requirement at a Tailoring trainer."
@@ -268,12 +270,12 @@ def test_trainer_visit_without_a_recorded_rank_does_not_supply_a_gate():
 
 def test_only_a_current_finished_listing_can_lower_effort():
     pattern = 249487
-    spell = crafting.reference()["patterns"][str(pattern)][0]
-    item = crafting.recipe(spell)["i"]
+    spell = craftdata.reference()["patterns"][str(pattern)][0]
+    item = craftdata.recipe(spell)["i"]
     src = {"profession": "Enchanting", "spell_id": spell, "skill": 185}
     latest = {i: {"price_copper": 200, "seen_day": "2026-11-24", "days_ago": 2} for i in (pattern, item)}
     fake_pat_sale = {pattern: {"price_copper": 99, "seen_day": "2026-11-26", "seen_days_ago": 0}}
-    who = crafting.Who(ranks={333: 185}, known={333: set()}, prices=latest, listings=fake_pat_sale, money=2000)
+    who = craftdata.Who(ranks={333: 185}, known={333: set()}, prices=latest, listings=fake_pat_sale, money=2000)
     p = crafting.plan(src, item, who)
     assert p["recipe"]["pattern_bop"] and p["bind_on_pickup"] is False
     assert p["effort"] == crafting.HARD and p["buy"] is None and p["estimate"]["copper"] == 200
@@ -293,34 +295,30 @@ def test_client_recipe_alone_cannot_make_a_gear_upgrade_available():
     # Admiral's Hat is made by 12081; the client names its pattern, not how to get it.
     item, spell, pattern = "10030", 12081, 10318
     assert item not in crafting.gear_sources()
-    missing = crafting.Who(known={197: set()}, prices={pattern: {"price_copper": 100}})
+    missing = craftdata.Who(known={197: set()}, prices={pattern: {"price_copper": 100}})
     assert item not in crafting.gear_sources(missing)
-    for evidence in (crafting.Who(known={197: {spell}}), crafting.Who(ids={pattern}),
-                     crafting.Who(listings={pattern: {"price_copper": 100}})):
+    for evidence in (craftdata.Who(known={197: {spell}}), craftdata.Who(ids={pattern}),
+                     craftdata.Who(listings={pattern: {"price_copper": 100}})):
         assert crafting.gear_sources(evidence)[item][0]["spell"] == spell
-    assert item not in crafting.gear_sources(crafting.Who(known={333: {spell}}))
+    assert item not in crafting.gear_sources(craftdata.Who(known={333: {spell}}))
 
 
 def test_a_crafted_item_ForeverDB_stops_listing_stays_live_by_its_client_recipe(monkeypatch):
     # KB watch 2026-12-08: ForeverDB.net dropped Green Linen Bracers (4308, spell 3841) from
     # its item list; the client still makes it and ForeverDB still sees its trainer in Forever.
     from tools.fixtures import generate
-    from wowstats import gear
-    from wowstats.gear import refdata
+    from wowstats import itemdata
 
-    data = gear.sources_data()
+    data = itemdata.sources_data()
     dropped = {**data, "items": {k: v for k, v in data["items"].items() if k != "4308"}}
-    # The reference reads it in refdata; crafting reads it as gear.sources_data.
-    for mod in (gear, refdata):
-        monkeypatch.setattr(mod, "sources_data", lambda: dropped)
+    monkeypatch.setattr(itemdata, "sources_data", lambda: dropped)
     row = {"feed": "wow-gear", "items": [{"item_id": 4308, "name": "Green Linen Bracers", "slot": 9}]}
     assert crafting.gear_sources()["4308"][0] == {"kind": "craft", "profession": "Tailoring", "spell": 3841,
                                                   "skill": None, "via": "client-recipe"}
     generate.in_forever([row])
     # The recipe alone, with no way to learn it, is not a source.
     untaught = {**dropped, "trainer_costs": {k: v for k, v in data["trainer_costs"].items() if k != "3841"}}
-    for mod in (gear, refdata):
-        monkeypatch.setattr(mod, "sources_data", lambda: untaught)
+    monkeypatch.setattr(itemdata, "sources_data", lambda: untaught)
     with pytest.raises(ValueError, match="Green Linen Bracers"):
         generate.in_forever([row])
 
@@ -345,7 +343,7 @@ def test_a_counted_craft_levels_its_bracket_tailoring_starts_with_linen_bolts():
 def _learnt_at(spell: int) -> int | None:
     """The skill a recipe is learnt at, from every source the server has: the trainer row (guide notes, EG
     Link's trainers) and the patterns that teach it."""
-    ref = crafting.reference()
+    ref = craftdata.reference()
     tr = crafting._trainer_recipe(spell)
     pats = [ref["patterns"][str(p)][1] for p in ref.get("_teaches", {}).get(int(spell), [])]
     got = [v for v in (tr.get("skill"), *pats) if isinstance(v, int) and v > 0]
@@ -372,18 +370,18 @@ def test_a_pattern_behind_a_reputation_is_its_quartermasters_and_not_to_hand():
     """The client's ItemSparse gate on a pattern (craft-reference `pattern_gates`):
     a recipe with no other seller is a reputation's quartermaster's, at that
     standing, and the craft is no easy make (Plans: Blackfury, 2026-12-07)."""
-    gates = crafting.reference()["pattern_gates"]
-    teaches = crafting.reference()["patterns"]
-    item = next(k for k in gates if not crafting.reference().get("pattern_vendor", {}).get(k)
-                and len(crafting.reference()["_teaches"][teaches[k][0]]) == 1)
+    gates = craftdata.reference()["pattern_gates"]
+    teaches = craftdata.reference()["patterns"]
+    item = next(k for k in gates if not craftdata.reference().get("pattern_vendor", {}).get(k)
+                and len(craftdata.reference()["_teaches"][teaches[k][0]]) == 1)
     spell = teaches[item][0]
-    line = crafting.recipe(spell)["p"]
-    w = crafting.Who(ranks={line: 300}, known={line: set()}, side="Horde")
-    p = crafting.plan({"profession": crafting.NAMES[line], "spell_id": spell}, None, w)
+    line = craftdata.recipe(spell)["p"]
+    w = craftdata.Who(ranks={line: 300}, known={line: set()}, side="Horde")
+    p = crafting.plan({"profession": craftdata.NAMES[line], "spell_id": spell}, None, w)
     gate = crafting.pattern_gate(int(item))
     assert gate["standing"] == crafting.STANDINGS[gates[item][1]]
     assert all(x.get("reputation") == gate for x in p["recipe"]["where"] if x.get("pattern_item_id") == int(item))
-    assert p["craft_effort"] == gearmod.HARD
+    assert p["craft_effort"] == geartables.HARD
     assert gate["standing"] in p["line"]
 
 
@@ -394,22 +392,22 @@ def test_a_recipe_only_a_specialisation_learns_names_it():
     from wowstats import forever, state
 
     plans = forever.data()["spec_plans"]["plans"]
-    patterns = crafting.reference()["patterns"]
+    patterns = craftdata.reference()["patterns"]
     by_spec: dict[int, list[int]] = {}
     for item, spec in plans.items():
-        if item in patterns and (crafting.recipe(patterns[item][0]) or {}).get("p"):
+        if item in patterns and (craftdata.recipe(patterns[item][0]) or {}).get("p"):
             by_spec.setdefault(spec, []).append(patterns[item][0])
     assert len(by_spec) > 1
     for spec, spells in by_spec.items():
-        line = crafting.recipe(spells[0])["p"]
+        line = craftdata.recipe(spells[0])["p"]
         got = crafting.specialisation(line, spells[:1])
         assert got["spell"] == spec and got["name"] and got["from"]
-    plain = next(int(sp) for sp, r in crafting.reference()["recipes"].items()
+    plain = next(int(sp) for sp, r in craftdata.reference()["recipes"].items()
                  if r.get("p") == line and not any(int(sp) in v for v in by_spec.values()))
     assert crafting.specialisation(line, [plain]) is None
     # Crafted, not known: the Recorder's craft records by the item made.
     spell = by_spec[spec][0]
-    made = crafting.recipe(spell)["i"]
+    made = craftdata.recipe(spell)["i"]
     ask = lambda **q: [{"item_id": made, "last_record_t": 1.0}]  # noqa: E731
     assert state.specialisation(ask, line)["spell"] == spec
     assert state.specialisation(lambda **q: [], line) is None
@@ -481,7 +479,7 @@ def test_the_way_up_from_nothing_and_what_favor_costs_in_gold_come_from_the_rule
     assert gpf["crate_copper"] == 8000
     assert gpf["copper"] * gpf["crate_favor"] == pytest.approx(gpf["fill_copper"] + gpf["crate_copper"],
                                                                abs=gpf["crate_favor"])
-    v = favor.offer_value(next(int(i) for i, (sp, _r) in crafting.reference()["patterns"].items()
+    v = favor.offer_value(next(int(i) for i, (sp, _r) in craftdata.reference()["patterns"].items()
                                if sp == BAG and favor.price_of(int(i), "Alliance")), "Alliance", w)
     assert v["favor"] == 60 and v["favor_copper"] == 60 * gpf["copper"]
     assert v["unpriced"]  # the bag's own price isn't in this fixture: said, not guessed
@@ -523,10 +521,10 @@ def test_the_reputation_a_hand_in_gave_is_measured_from_your_own_readings():
             hand_in("2026-12-01T13:00:00Z", 94262), rep("2026-12-01T13:00:01Z", 525),  # +125
             hand_in("2026-12-01T14:00:00Z", 94263), rep("2026-12-01T15:00:00Z", 600),  # an hour later: not its
             hand_in("2026-12-01T16:00:00Z", 94264), rep("2026-12-01T16:00:01Z", 675, gained=75)]
-    got = gearmod.turn_in_gains(rows)
+    got = geardungeons.turn_in_gains(rows)
     assert got == {ACA: {"gains": [[94252, 75], [94262, 125], [94264, 75]], "n": 3, "median": 75, "low": 75,
                          "high": 125}}
-    assert gearmod.turn_in_gains([hand_in("2026-12-01T10:00:00Z", 94232), rep("2026-12-01T10:00:02Z", 75)]) == {}
+    assert geardungeons.turn_in_gains([hand_in("2026-12-01T10:00:00Z", 94232), rep("2026-12-01T10:00:02Z", 75)]) == {}
 
     w = who(reps={ACA: (5, 4200)}, held={"bags": {}, "bank": {}})
     chk = favor.check({ACA: (5, 4200)}, ACA, "Honored")
@@ -540,12 +538,12 @@ def test_the_reputation_a_hand_in_gave_is_measured_from_your_own_readings():
 
 
 def test_a_classic_gate_held_is_no_block():
-    gates, teaches = crafting.reference()["pattern_gates"], crafting.reference()["patterns"]
-    item = next(k for k in gates if len(crafting.reference()["_teaches"][teaches[k][0]]) == 1)
+    gates, teaches = craftdata.reference()["pattern_gates"], craftdata.reference()["patterns"]
+    item = next(k for k in gates if len(craftdata.reference()["_teaches"][teaches[k][0]]) == 1)
     faction, standing = gates[item]
     spell = teaches[item][0]
-    line = crafting.recipe(spell)["p"]
-    exalted = crafting.Who(ranks={line: 300}, known={line: set()}, side="Horde", reps={faction: (8, 42000)})
+    line = craftdata.recipe(spell)["p"]
+    exalted = craftdata.Who(ranks={line: 300}, known={line: set()}, side="Horde", reps={faction: (8, 42000)})
     w = next(x for x in crafting.recipe_state(line, spell, exalted)["where"] if x.get("reputation"))
     assert w["standing"]["met"] and "you are Exalted" in w["standing_words"]
 
@@ -553,13 +551,13 @@ def test_a_classic_gate_held_is_no_block():
 def test_the_offer_to_buy_first_says_its_sale_materials_favor_in_gold_and_net():
     """A camp pattern worth buying: what its craft sells for, its materials, its Favor in gold at the cheapest
     crate's price, the net a craft and the crafts to repay; a missing price is named, never guessed."""
-    r = crafting.recipe(BAG)
+    r = craftdata.recipe(BAG)
     prices = {r["i"]: {"price_copper": 50000, "days_ago": 1}, 2318: {"price_copper": 12, "days_ago": 1},
               TEXTILES_CRATE: {"price_copper": 100, "days_ago": 0},
               **{m: {"price_copper": 1000, "days_ago": 1} for m, _n in r["r"]}}
     w = who(ranks={TAILORING: 200}, caps={TAILORING: 225}, reps={ACA: (5, 3500)},
             held={"bags": {2318: 20}, "bank": {}}, ids={2318}, prices=prices)
-    item = next(int(i) for i, (sp, _r) in crafting.reference()["patterns"].items()
+    item = next(int(i) for i, (sp, _r) in craftdata.reference()["patterns"].items()
                 if sp == BAG and favor.price_of(int(i), "Alliance"))
     line = favor.offer_line(favor.offer_value(item, "Alliance", w))
     assert line.startswith("Mageweave Reagent Bag (60 Favor = ~") and line.split(":")[0].endswith(", Friendly)")

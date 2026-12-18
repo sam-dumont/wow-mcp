@@ -4,7 +4,8 @@ and a proxy can't put a no-login full view on the internet (S4)."""
 import pytest
 
 from tests.test_public_view import CHAR, fake_extras, make  # noqa: F401 - fixtures and helpers
-from wowstats import guard, plan, ui
+from wowstats import guard, ui
+from wowstats.plan import planner
 from wowstats.ui import ConfigError
 
 # ---------------------------------------------------------------- S5
@@ -44,21 +45,21 @@ def test_the_lock_maps_stay_bounded(monkeypatch):
     from wowstats.plan import facts
 
     monkeypatch.setattr(facts, "gather", lambda env, char, **kwargs: {})
-    plan._CACHE.clear()
-    k = len(plan._KEY_LOCKS)
+    planner._CACHE.clear()
+    k = len(planner._KEY_LOCKS)
     for i in range(500):
-        plan.inputs({"DEFAULT_CHAR": "x"}, f"name{i}")
-    assert len(plan._KEY_LOCKS) == k
-    assert len(plan._CACHE) <= plan.MAX_CACHED
-    plan._CACHE.clear()
+        planner.inputs({"DEFAULT_CHAR": "x"}, f"name{i}")
+    assert len(planner._KEY_LOCKS) == k
+    assert len(planner._CACHE) <= planner.MAX_CACHED
+    planner._CACHE.clear()
 
 
 def test_the_plan_s_old_inputs_go_at_the_builder_s_pass(monkeypatch):
     """A rebuild's last gathers stay only CACHE_S: the builder's pass drops
     them though nothing else is gathered after."""
-    monkeypatch.setattr(plan, "_CACHE", {"old": (100.0, {"x": 1}, None, 0), "new": (200.0, {"y": 1}, None, 0)})
-    assert plan.prune(now=100.0 + plan.CACHE_S) == 1
-    assert list(plan._CACHE) == ["new"]
+    monkeypatch.setattr(planner, "_CACHE", {"old": (100.0, {"x": 1}, None, 0), "new": (200.0, {"y": 1}, None, 0)})
+    assert planner.prune(now=100.0 + planner.CACHE_S) == 1
+    assert list(planner._CACHE) == ["new"]
 
 
 def test_two_stores_never_share_a_character_s_inputs(monkeypatch):
@@ -71,11 +72,11 @@ def test_two_stores_never_share_a_character_s_inputs(monkeypatch):
     from wowstats.plan import facts
 
     monkeypatch.setattr(facts, "gather", lambda env, char, store=None, **k: {"from": store.vl_url})
-    monkeypatch.setattr(plan, "_CACHE", {})
+    monkeypatch.setattr(planner, "_CACHE", {})
     a, b = (SimpleNamespace(vl_url=f"sqlite:/{w}", account_id=0) for w in ("full", "degraded"))
     env = {"DEFAULT_CHAR": "Nibbet-Gearholt"}
-    assert plan.inputs(env, "Nibbet-Gearholt", store=a, pvp=False)["from"] == "sqlite:/full"
-    assert plan.inputs(env, "Nibbet-Gearholt", store=b, pvp=False)["from"] == "sqlite:/degraded"
+    assert planner.inputs(env, "Nibbet-Gearholt", store=a, pvp=False)["from"] == "sqlite:/full"
+    assert planner.inputs(env, "Nibbet-Gearholt", store=b, pvp=False)["from"] == "sqlite:/degraded"
 
 
 # ---------------------------------------------------------------- S4

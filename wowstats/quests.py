@@ -131,7 +131,7 @@ def history(run, rec: str, cf: str) -> dict[int, str]:
 
 
 def worn_ids(worn: dict | None) -> list[int]:
-    """The item ids of Battle.net's equipment as wowstats.gear.armory_worn
+    """The item ids of Battle.net's equipment as wowstats.gear.worn.armory_worn
     gives it ({slot: {"item_id", ...}}), for the `battlenet` source."""
     return sorted({n for r in (worn or {}).values() if isinstance(r, dict) and (n := _int(r.get("item_id")))})
 

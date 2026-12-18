@@ -307,7 +307,7 @@ def test_a_plan_rebuilds_its_own_characters_answers_only(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("ref", ["off", "file"])
 def test_another_gear_reference_before_a_restart_is_never_served_from_the_set(tmp_path, monkeypatch, ref):
-    """GEAR_REFERENCE_FILE is read outside the settings (gear.reference): its
+    """GEAR_REFERENCE_FILE is read outside the settings (gearrefdata.reference): its
     value and the file it names are in the set's key, so a restart with
     another one works the gear advice out again."""
     first, _ = app_on(tmp_path, monkeypatch)

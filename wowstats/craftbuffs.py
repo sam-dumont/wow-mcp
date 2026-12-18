@@ -7,13 +7,13 @@ weights, made or bought.
 The stats are data/craft-reference.json's `buffs`, `enchants` and
 `enchant_stats` (tools/craft_reference/export.py: SpellEffect auras,
 SpellItemEnchantment, SpellEquippedItems at the client build it names),
-in the gear weights' stat keys, so one score (wowstats.gear.score_with)
+in the gear weights' stat keys, so one score (wowstats.gear.weights.score_with)
 ranks an item, a food and an enchant alike."""
 
 from __future__ import annotations
 
-from wowstats import crafting, farm
-from wowstats import gear as gearmod
+from wowstats import craftdata, crafting, farm
+from wowstats.gear import weights as gearweights
 
 ENCHANTING, COOKING = 333, 185
 # Character slots Enchanting reaches (wowstats.insights.ENCHANTABLE).
@@ -31,7 +31,7 @@ SOURCE = "client spell effects (data/craft-reference.json buffs/enchants, wago.t
 
 
 def source() -> str:
-    return SOURCE.format(build=((crafting.reference().get("source") or {}).get("client_tables") or {}).get("build"))
+    return SOURCE.format(build=((craftdata.reference().get("source") or {}).get("client_tables") or {}).get("build"))
 
 
 def words(stats: dict | None) -> str | None:
@@ -44,15 +44,15 @@ def words(stats: dict | None) -> str | None:
 
 
 def score(stats: dict | None, w: dict | None) -> float | None:
-    """The stats' worth with the gear weights (wowstats.gear.score_with); None without weights."""
+    """The stats' worth with the gear weights (wowstats.gear.weights.score_with); None without weights."""
     if w is None or not stats:
         return None
     st = {k: v for k, v in stats.items() if k != "other"}
-    return round(gearmod.score_with({"stats": st, "inv": 0}, w, standalone=False), 2)
+    return round(gearweights.score_with({"stats": st, "inv": 0}, w, standalone=False), 2)
 
 
 def buff(item_id) -> dict | None:
-    b = (crafting.reference().get("buffs") or {}).get(str(item_id))
+    b = (craftdata.reference().get("buffs") or {}).get(str(item_id))
     return {"name": b.get("name"), "stats": b["stats"], "line": words(b["stats"])} if b else None
 
 
@@ -82,7 +82,7 @@ def drops(item_id: int, limit: int = 2) -> list[dict]:
     return out[:limit]
 
 
-def _mats(r: dict, who: crafting.Who, where: bool = True) -> tuple[list[dict], int | None]:
+def _mats(r: dict, who: craftdata.Who, where: bool = True) -> tuple[list[dict], int | None]:
     mats, total = crafting._material_quotes(r["r"], who)
     out = []
     for m in mats:
@@ -94,7 +94,7 @@ def _mats(r: dict, who: crafting.Who, where: bool = True) -> tuple[list[dict], i
     return out, total
 
 
-def _learn(line: int, spell: int, who: crafting.Who) -> dict:
+def _learn(line: int, spell: int, who: craftdata.Who) -> dict:
     """The selected way to learn a recipe and every other: trainer, vendor (price, who), drop, auction house."""
     st = crafting.recipe_state(line, spell, who)
     keep = ("kind", "skill", "copper", "pattern", "pattern_item_id", "npc", "price", "source", "seen_day",
@@ -118,7 +118,7 @@ def _learn(line: int, spell: int, who: crafting.Who) -> dict:
             "other_ways": [brief(p) for p in st["where"][1:4]], "skill": st["selected"].get("skill") or None}
 
 
-def to_learn(line: int, who: crafting.Who, w: dict | None, limit: int) -> dict:
+def to_learn(line: int, who: craftdata.Who, w: dict | None, limit: int) -> dict:
     """The line's recipes the character doesn't know: for a food or drink its buff and the buff's worth with
     the gear weights, the way to learn it, the reagents (held, price, where they drop). Best buff first, then
     the skill it needs. Without a recipe list nothing can be said unknown: `why`."""
@@ -126,7 +126,7 @@ def to_learn(line: int, who: crafting.Who, w: dict | None, limit: int) -> dict:
     if known is None:
         return {"why": "no recipe list for this profession: open its window once with Altoholic on, then log out"}
     rows = []
-    for sp, r in (crafting.reference().get("recipes") or {}).items():
+    for sp, r in (craftdata.reference().get("recipes") or {}).items():
         if r.get("p") != line or int(sp) in known or not r.get("i") or r.get("auto"):
             continue
         b = buff(r["i"])
@@ -150,7 +150,7 @@ def _worn(sheet: dict) -> dict[int, dict]:
             and i.get("item_id")}
 
 
-def own_enchants(sheet: dict, worn_infos: dict, w: dict | None, who: crafting.Who, limit: int = 5) -> dict:
+def own_enchants(sheet: dict, worn_infos: dict, w: dict | None, who: craftdata.Who, limit: int = 5) -> dict:
     """Per worn slot Enchanting reaches, the enchants that beat the one on it with the gear weights: each with
     its stats, the gain, whether it is known, the skill and the way to learn it, the reagents at the house's
     prices, gain per gold, and the skill-up chance at the current rank. An enchant the character can't make
@@ -158,7 +158,7 @@ def own_enchants(sheet: dict, worn_infos: dict, w: dict | None, who: crafting.Wh
     reagents and a tip. `best`: the top gains per gold over every slot."""
     if w is None:
         return {"why": "no gear weights for the character's class and spec: the enchants can't be ranked"}
-    ref = crafting.reference()
+    ref = craftdata.reference()
     stats_of, rank = ref.get("enchant_stats") or {}, who.ranks.get(ENCHANTING) or 0
     worn = _worn(sheet)
     slots, every = [], []
@@ -179,7 +179,7 @@ def own_enchants(sheet: dict, worn_infos: dict, w: dict | None, who: crafting.Wh
             gain = (score(st, w) or 0) - (cur_score or 0)
             if not st or gain <= 0:
                 continue
-            r = crafting.recipe(sp)
+            r = craftdata.recipe(sp)
             mats, cost = _mats(r, who, where=False)  # dusts and essences: disenchanted, not dropped
             known = who.knows(ENCHANTING, sp)
             learn = _learn(ENCHANTING, int(sp), who)

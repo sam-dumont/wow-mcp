@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 from tools.craft_reference import export as craft  # noqa: E402
-from wowstats import craftbuffs, crafting  # noqa: E402
+from wowstats import craftbuffs, craftdata  # noqa: E402
 
 
 def effect(spell, effect_kind, aura, misc, points, trigger="0"):
@@ -54,7 +54,7 @@ def test_an_enchant_reads_its_equip_spell_and_its_slot_rule():
 
 
 def test_the_bundled_tables_carry_food_buffs_and_enchants():
-    ref = crafting.reference()
+    ref = craftdata.reference()
     assert ref["buffs"]["18254"]["stats"] == {"int": 15.0}
     assert ref["enchants"]["20008"]["slots"] == [9]
     assert ref["enchant_stats"][str(ref["enchants"]["20008"]["e"])]["stats"] == {"int": 7.0}
@@ -62,9 +62,9 @@ def test_the_bundled_tables_carry_food_buffs_and_enchants():
     assert ref["patterns"]["16214"][0] == 20008
 
 
-def cook(known: set, prices: dict | None = None) -> crafting.Who:
-    return crafting.Who(ranks={185: 300}, caps={185: 300}, known={185: known}, side="Alliance",
-                        held={"bags": {}, "bank": {}}, prices=prices)
+def cook(known: set, prices: dict | None = None) -> craftdata.Who:
+    return craftdata.Who(ranks={185: 300}, caps={185: 300}, known={185: known}, side="Alliance",
+                         held={"bags": {}, "bank": {}}, prices=prices)
 
 
 def test_at_the_cap_the_food_to_learn_comes_with_its_buff_and_reagents():
@@ -79,12 +79,12 @@ def test_at_the_cap_the_food_to_learn_comes_with_its_buff_and_reagents():
     assert scores == sorted(scores, reverse=True)
     known = cook({int(runn["spell_id"])})
     assert "Runn Tum Tuber Surprise" not in {r["recipe"] for r in craftbuffs.to_learn(185, known, None, 100)["recipes"]}
-    assert "why" in craftbuffs.to_learn(185, crafting.Who(ranks={185: 300}), None, 5)
+    assert "why" in craftbuffs.to_learn(185, craftdata.Who(ranks={185: 300}), None, 5)
 
 
 def test_an_enchanters_own_wrist_gets_the_best_enchant_by_its_weights():
-    who = crafting.Who(ranks={333: 250}, caps={333: 300}, known={333: {13822}}, side="Alliance",
-                       held={"bags": {}, "bank": {}})
+    who = craftdata.Who(ranks={333: 250}, caps={333: 300}, known={333: {13822}}, side="Alliance",
+                        held={"bags": {}, "bank": {}})
     sheet = {"items": [{"slot": 9, "item_id": 14140, "name": "Some Bracers", "enchant_id": 0}]}
     out = craftbuffs.own_enchants(sheet, {9: {"inv": 9}}, {"int": 1.0, "_spec": "PRIEST/shadow", "_level": 58},
                                   who)
@@ -99,7 +99,7 @@ def test_an_enchanters_own_wrist_gets_the_best_enchant_by_its_weights():
     again = craftbuffs.own_enchants(sheet, {9: {"inv": 9}}, {"int": 1.0}, who)["slots"][0]
     assert {c["enchant"]: c["gain"] for c in again["better"]}["Enchant Bracer - Greater Intellect"] == 2.0
     assert again["current"]["line"] == "+5 Intellect"
-    low = crafting.Who(ranks={333: 1}, known={333: set()}, held={"bags": {}, "bank": {}})
+    low = craftdata.Who(ranks={333: 1}, known={333: set()}, held={"bags": {}, "bank": {}})
     row = {c["enchant"]: c for c in craftbuffs.own_enchants(sheet, {9: {"inv": 9}}, {"int": 1.0}, low)["slots"][0]
            ["better"]}["Enchant Bracer - Greater Intellect"]
     assert row["you_can_make"] is False and row["buy_from"].startswith("another enchanter")

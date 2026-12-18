@@ -10,7 +10,7 @@ import zipfile
 import pytest
 
 from tools.travel_reference import export as X
-from wowstats import crafting, travel
+from wowstats import craftdata, crafting, travel
 
 CODEX = {
     "Polestar_Codex/Recipes1.lua": r'C.Register("recipe", "\n500\t1\tPattern: Fixture Cloth\n501\t1\tTome of X'
@@ -128,13 +128,13 @@ def test_measured_times_come_from_the_characters_flights():
 
 def test_the_professions_answer_names_the_vendor_and_the_way_there(ref, monkeypatch):
     """A pattern the craft data has: the item answer says who sells it, where, and the flight path."""
-    cref = crafting.reference()
+    cref = craftdata.reference()
     item, (spell, _skill) = next(iter(cref["patterns"].items()))
     monkeypatch.setitem(ref["recipe_vendors"], item, {"vendors": [{"npc": 900, "copper": 20000}]})
     monkeypatch.setitem(cref, "pattern_vendor", {})
     line = cref["recipes"][str(spell)]["p"]
-    who = crafting.Who(ranks={line: 300}, caps={line: 300}, known={line: set()}, side="Alliance",
-                       flight_nodes={2, 9, 52})
+    who = craftdata.Who(ranks={line: 300}, caps={line: 300}, known={line: set()}, side="Alliance",
+                        flight_nodes={2, 9, 52})
     rs = crafting.recipe_state(line, spell, who)
     way = next(w for w in rs["where"] if w["kind"] == "vendor")
     assert way["copper"] == 20000 and way["vendors"][0]["npc"] == "Neutral Seller"

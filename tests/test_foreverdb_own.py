@@ -225,12 +225,13 @@ def test_a_drop_seen_in_too_few_kills_is_no_rate_in_the_data():
     unknown, not a sure thing. Which items those are moves with every data
     refresh (the White Obsidian Wand reached 8 kills on 2026-11-30, #430), so
     every such row of the shipped data is checked, and there must be one."""
-    from wowstats import gear
+    from wowstats.gear import dungeons as geardungeons
+    from wowstats.gear import refdata as gearrefdata
 
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     sheet = {"items": [], "class": "PRIEST", "race": "Gnome", "faction": "Alliance", "spec": "Shadow",
              "professions": []}
-    rows = [r for items in gear.instance_loot(ref, sheet, level=60).values() for r in items
+    rows = [r for items in geardungeons.instance_loot(ref, sheet, level=60).values() for r in items
             if r["drops"] and all(d.get("kills") and d["kills"] < rates.MIN_DROP_KILLS for d in r["drops"])]
     assert rows
     for r in rows:

@@ -64,7 +64,7 @@ QUEST_AHEAD = 5  # GearFinder.lua: "a quest reward from 5 levels below its quest
 
 # ForeverDB's stat ids (the game's ItemModType) -> the names wowstats.gear
 # scores with. Ratings stay ratings: an item's "1% hit" line is 10 hit
-# rating there (wowstats.gear.PCT_RATING).
+# rating there (wowstats.gear.tables.PCT_RATING).
 STATS = {3: "agi", 4: "str", 5: "int", 6: "spi", 7: "sta", 12: "defense", 13: "dodgeRating", 14: "parryRating",
          15: "blockRating", 31: "hitRating", 32: "critRating", 36: "haste", 37: "expertise", 38: "ap", 39: "rap",
          41: "heal", 42: "sp", 43: "mp5", 45: "dmgheal", 46: "hp5", 47: "spellPen", 48: "blockValue",

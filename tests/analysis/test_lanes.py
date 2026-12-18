@@ -19,8 +19,7 @@ from pathlib import Path
 import pytest
 
 from tests import degraded as D
-from wowstats import analysis
-from wowstats.analysis import drive, lanes, passes, prep
+from wowstats.analysis import drive, lanes, passes, prep, runner, served, statefiles
 from wowstats.mcp import auto, prompts, tools
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -46,7 +45,7 @@ def demo(tmp_path, monkeypatch):
     def on(scenario: str = "full", short: bool = False):
         rows = D.rows_for(scenario, short)
         monkeypatch.setattr(prep, "query", lambda store, stream, char: [dict(r) for r in rows])
-        monkeypatch.setattr(analysis, "other_players", lambda store, stream, char: set())
+        monkeypatch.setattr(runner, "other_players", lambda store, stream, char: set())
         drive._WS.clear()
         env = {"ANALYSIS_STATE_DIR": str(tmp_path / scenario), "KB_GAME_TABLES": "off", "VL_URL": "http://unused"}
         for k, v in env.items():
@@ -145,7 +144,7 @@ def test_a_finding_cites_a_fact_and_the_server_fills_its_numbers_and_its_caveat(
     assert "mix: " not in text and ("like for like" in text or "no like-for-like comparison" in text)
     # The whole mix stays in the fact, for the model, without the fights its row says already.
     assert row["mix"] and not row["mix"].startswith(f"{row['fights']} fights")
-    kept = analysis.load_state(env, D.CHAR)["findings"]["speed-now"]
+    kept = statefiles.load_state(env, D.CHAR)["findings"]["speed-now"]
     assert kept["engine"] == "fact" and kept["sql"] == "fact:kill_speed.by_level"
     assert kept["expect"] == {"level": row["level"], "s_per_kill": row["s_per_kill"]}
     # An id no lane has: refused, with the ids the open lane has.
@@ -176,7 +175,7 @@ def test_a_fact_finding_is_rechecked_on_the_night_s_facts(demo):
     assert call("propose_finding", {"finding": {
         "key": "dead-time", "title": "Dead time", "claim": "You spent {dead_s:dur} dead.",
         "fact": "deaths.summary", "relevance": 2, "action": None}})["stored"]
-    out = analysis.run(env, D.CHAR, rows=D.rows_for("full"), players=set())  # the workspace's own KB
+    out = runner.run(env, D.CHAR, rows=D.rows_for("full"), players=set())  # the workspace's own KB
     night = out["runs"][-1]
     assert night["kind"] == "recheck" and night["still"] == 1 and night["faded"] == 0
     assert out["findings"]["dead-time"]["text"].startswith("You spent ")
@@ -185,11 +184,10 @@ def test_a_fact_finding_is_rechecked_on_the_night_s_facts(demo):
 PACK_HASH = """
 import json, os, sys
 from tests import degraded as D
-from wowstats import analysis
-from wowstats.analysis import drive, lanes, prep
+from wowstats.analysis import drive, lanes, prep, runner
 rows = D.rows_for("full")
 prep.query = lambda store, stream, char: [dict(r) for r in rows]
-analysis.other_players = lambda store, stream, char: set()
+runner.other_players = lambda store, stream, char: set()
 env = json.loads(os.environ["CHILD_ENV"])
 w = drive.workspace(env, D.CHAR, None)
 print(lanes.digest(lanes.pack(w.db, w.layer(), w.metrics)))
@@ -234,7 +232,7 @@ def test_a_prep_version_bump_leaves_a_fact_finding_checked(demo, monkeypatch):
         "key": "dead-time", "title": "Dead time", "claim": "You spent {dead_s:dur} dead.",
         "fact": "deaths.summary", "relevance": 2, "action": None}})["stored"]
     monkeypatch.setattr(prep, "PREP_VERSION", prep.PREP_VERSION + 1)
-    out = analysis.run(env, D.CHAR, rows=D.rows_for("full"), players=set())
+    out = runner.run(env, D.CHAR, rows=D.rows_for("full"), players=set())
     night = out["runs"][-1]
     assert "revalidate" not in out["findings"]["dead-time"], out["findings"]["dead-time"].get("revalidate")
     assert out["findings"]["dead-time"]["text"].startswith("You spent ")
@@ -253,7 +251,7 @@ def test_a_foreverdb_refresh_leaves_a_fact_finding_checked_and_its_moved_fact_re
     assert call("propose_finding", {"finding": {
         "key": "dead-time", "title": "Dead time", "claim": "You spent {dead_s:dur} dead.",
         "fact": "deaths.summary", "relevance": 2, "action": None}})["stored"]
-    before = analysis.load_state(env, D.CHAR)["findings"]["dead-time"]["text"]
+    before = statefiles.load_state(env, D.CHAR)["findings"]["dead-time"]["text"]
     versions = dataversions.versions()
     refreshed = {**versions, "foreverdb": {**versions["foreverdb"], "data_version": "next",
                                            "weights_data_version": "next"}}
@@ -268,7 +266,7 @@ def test_a_foreverdb_refresh_leaves_a_fact_finding_checked_and_its_moved_fact_re
         return facts, stake, what
 
     monkeypatch.setitem(lanes.COMPUTE, "deaths", an_hour_more_dead)
-    out = analysis.run(env, D.CHAR, rows=D.rows_for("full"), players=set())
+    out = runner.run(env, D.CHAR, rows=D.rows_for("full"), players=set())
     night, f = out["runs"][-1], out["findings"]["dead-time"]
     assert "revalidate" not in f, f.get("revalidate")
     assert night["still"] == 1 and night["revalidate"] == 0
@@ -436,7 +434,7 @@ def test_the_combat_log_lane_is_shared_over_its_own_window():
 
 
 def test_a_drop_s_odds_say_the_runs_and_the_chance_of_none():
-    """1 / p rounded (gear.runs_for), and (1 - p) ** runs: worked by hand."""
+    """1 / p rounded (gearsources.runs_for), and (1 - p) ** runs: worked by hand."""
     assert lanes._odds(36.36, 11) == {"drop_chance_pct": 36.36, "drop_kills_seen": 11, "runs_on_average": 3,
                                       "none_after_those_runs_pct": 25.8}
     assert lanes._odds(100, 4)["none_after_those_runs_pct"] is None
@@ -481,13 +479,13 @@ def test_a_finding_about_a_level_left_is_an_observation(demo):
     assert got["kept_as"].startswith(f"an observation: about level {row['level']}, which the character has left "
                                      f"(level {now} now)")
     # Read back: no to-do, and why.
-    assert analysis.load_state(env, D.CHAR)["findings"]["slow-level"]["observation"]
+    assert statefiles.load_state(env, D.CHAR)["findings"]["slow-level"]["observation"]
     # One kept as a to-do on a level the character was at then, read once it has left it: an observation too.
-    st = analysis.load_state(env, D.CHAR)
+    st = statefiles.load_state(env, D.CHAR)
     st["findings"]["slow-level"]["action"] = {"do": "x", "where": "y", "blocked_by": "", "next_step": "z"}
     st["level"] = now
-    analysis.save_state(env, D.CHAR, st)
-    f = next(x for x in analysis.answer(env, D.CHAR)["findings"] if x["key"] == "slow-level")
+    statefiles.save_state(env, D.CHAR, st)
+    f = next(x for x in served.answer(env, D.CHAR)["findings"] if x["key"] == "slow-level")
     assert f["action"] is None and f["past"].startswith(f"about level {row['level']}")
     # A finding on the character's own level stays a to-do.
     assert lanes.past("route.levels", [{"level": now}], now) is None
@@ -502,11 +500,11 @@ def test_a_finding_to_revalidate_is_held_in_the_players_words(demo):
     assert call("propose_finding", {"finding": {
         "key": "dead-time", "title": "Dead time", "claim": "You spent {dead_s:dur} dead.",
         "fact": "deaths.summary", "relevance": 2, "action": None}})["stored"]
-    st = analysis.load_state(env, D.CHAR)
+    st = statefiles.load_state(env, D.CHAR)
     st["findings"]["dead-time"]["revalidate"] = {"since": "2026-11-20", "why": ["prep version 13 -> 33"]}
-    analysis.save_state(env, D.CHAR, st)
-    f = analysis.answer(env, D.CHAR)["findings"][0]
-    assert f["held"] == analysis.HELD and "version" not in f["held"] and "->" not in f["held"]
+    statefiles.save_state(env, D.CHAR, st)
+    f = served.answer(env, D.CHAR)["findings"][0]
+    assert f["held"] == served.HELD and "version" not in f["held"] and "->" not in f["held"]
     assert f["revalidate"]["why"] == ["prep version 13 -> 33"]
 
 
@@ -526,7 +524,7 @@ def test_a_run_of_the_old_passes_is_never_resumed_and_its_findings_retire(demo):
            "questions": [{"question": "q?", "tables": ["levels"]}], "picks": [],
            "lanes": [{"id": f"L{i}", "questions": [0], "done": i < 3} for i in range(31)]}
     path.write_text(json.dumps(old))
-    assert "lanes_run" not in analysis.load_state(env, D.CHAR)
+    assert "lanes_run" not in statefiles.load_state(env, D.CHAR)
     progress = call("analysis_progress", {})
     assert "why" not in progress and progress["run"] is None and progress["next"]["pass"] == "lane"
     b = call("analysis_brief", {})
@@ -538,7 +536,7 @@ def test_a_run_of_the_old_passes_is_never_resumed_and_its_findings_retire(demo):
     done = call("analysis_submit", {"pass": "synthesis", "answer": {"keep": [], "drop": [], "nudges": [],
                                                                     "patterns": [], "clashes": []}})
     assert done["accepted"] and done["retired"] == ["old-dead-time"]
-    assert "old-dead-time" not in analysis.load_state(env, D.CHAR)["findings"]
+    assert "old-dead-time" not in statefiles.load_state(env, D.CHAR)["findings"]
 
 
 def test_a_kill_speed_read_outside_the_kill_speed_facts_is_refused(demo):
@@ -618,7 +616,7 @@ def test_a_synthesis_finding_connects_facts_of_two_lanes(demo):
         "keep": ["riding-and-walking"], "drop": [], "nudges": [], "patterns": [], "clashes": [],
         "findings": [joined, bad, loose]}})
     assert done["accepted"] and "riding-and-walking" in done["kept"]
-    kept = analysis.load_state(env, D.CHAR)["findings"]["riding-and-walking"]
+    kept = statefiles.load_state(env, D.CHAR)["findings"]["riding-and-walking"]
     from wowstats.analysis import verify
 
     assert kept["text"].startswith(f"You are {verify.fmt(gap['riding_gold_gap_copper'], 'gold', 'copper')} short of "
@@ -630,7 +628,7 @@ def test_a_synthesis_finding_connects_facts_of_two_lanes(demo):
     assert "riding_gold_gap_copper: a finding that cites several facts names each column under its fact's " \
            "alias, gold_riding__<column>" in refused
     # The nightly recheck renders it again from that night's facts.
-    out = analysis.run(env, D.CHAR, rows=D.rows_for("full"), players=set())
+    out = runner.run(env, D.CHAR, rows=D.rows_for("full"), players=set())
     assert out["findings"]["riding-and-walking"]["text"] == kept["text"]
 
 
@@ -978,12 +976,12 @@ def test_a_finding_on_a_profession_cap_that_moved_is_kept_as_an_observation(tmp_
     finding = {"key": "ench-gate", "title": "Enchanting is capped", "text": "Enchanting 225/225: train Artisan.",
                "sql": lanes.PREFIX + lanes.PROFESSION_FACT, "row": row, "relevance": 3,
                "action": {"do": "Train Artisan", "where": "Uldaman", "blocked_by": "the next rank", "next_step": "go"}}
-    analysis.save_state(env, D.CHAR, {"schema": analysis.SCHEMA, "char": D.CHAR, "level": 51,
-                                      "findings": {"ench-gate": finding},
-                                      "nudges": [{"text": "Train Artisan Enchanting.", "findings": ["ench-gate"]}]})
-    same = analysis.answer(env, D.CHAR, professions={"Enchanting": (225, 225)})
+    statefiles.save_state(env, D.CHAR, {"schema": statefiles.SCHEMA, "char": D.CHAR, "level": 51,
+                                        "findings": {"ench-gate": finding},
+                                        "nudges": [{"text": "Train Artisan Enchanting.", "findings": ["ench-gate"]}]})
+    same = served.answer(env, D.CHAR, professions={"Enchanting": (225, 225)})
     assert same["findings"][0]["action"] and [n["text"] for n in same["nudges"]] == ["Train Artisan Enchanting."]
-    got = analysis.answer(env, D.CHAR, professions={"Enchanting": (225, 300)})
+    got = served.answer(env, D.CHAR, professions={"Enchanting": (225, 300)})
     f = got["findings"][0]
     assert f["action"] is None and f["observation"] and f["past"].startswith("Enchanting is at 225/300 now")
     assert got["nudges"] == [] and got["on_hold"][0]["reason"] == "facts moved"

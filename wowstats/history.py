@@ -43,7 +43,10 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from wowstats import classguide, forever, gearsets, insights
-from wowstats import gear as gm
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import sources as gearsources
+from wowstats.gear import tables as geartables
+from wowstats.gear import weights as gearweights
 from wowstats.stores import parse_t
 
 ITEM_RE = re.compile(r"(\d+):(\d+)")
@@ -78,7 +81,7 @@ def _int(v) -> int | None:
         return None
 
 
-def acquisitions(ref: gm.Reference, turnins: list[dict], loots: list[dict], crafts: list[dict]) -> list[Acq]:
+def acquisitions(ref: gearrefdata.Reference, turnins: list[dict], loots: list[dict], crafts: list[dict]) -> list[Acq]:
     """Every item got, oldest first, from the Recorder's rows."""
     quests = ref.data.get("quests") or {}
     craft_spells: dict[int, set[int]] = {}
@@ -142,28 +145,28 @@ class Replay:
 
 class Scorer:
     """The gear advice's score for one class and spec at each level: the
-    page's weights (gear.weights_for), so the replay picks what the page
+    page's weights (gearweights.weights_for), so the replay picks what the page
     would at that level."""
 
-    def __init__(self, ref: gm.Reference, cls: str, key: str, mode: str = gm.DEFAULT_MODE):
+    def __init__(self, ref: gearrefdata.Reference, cls: str, key: str, mode: str = geartables.DEFAULT_MODE):
         self.ref, self.cls, self.key, self.mode = ref, cls, key, mode
         self._w: dict = {}
 
     def weights(self, level: int) -> dict | None:
         if level not in self._w:
-            self._w[level] = gm.weights_for(self.ref, self.cls, self.key, self.mode, level)[0]
+            self._w[level] = gearweights.weights_for(self.ref, self.cls, self.key, self.mode, level)[0]
         return self._w[level]
 
     def score(self, item_id: int | None, level: int, slot: int) -> float:
         info = self.ref.item(item_id) if item_id else None
         w = self.weights(level)
-        return gm.score_with(info, w, slot == gm.OFF, standalone=False) if info and w else 0.0
+        return gearweights.score_with(info, w, slot == geartables.OFF, standalone=False) if info and w else 0.0
 
 
-def wearable_from(ref: gm.Reference, cls: str, info: dict, since: datetime, dings: list,
-                  who: gm.Who | None = None, *, owned: bool = True) -> datetime | None:
+def wearable_from(ref: gearrefdata.Reference, cls: str, info: dict, since: datetime, dings: list,
+                  who: gearsources.Who | None = None, *, owned: bool = True) -> datetime | None:
     """First time at or after the evidence when the item can occupy a slot."""
-    usable, _, need = gm.usability(ref, info, cls, classguide.MAX_LEVEL, who, owned=owned)
+    usable, _, need = gearweights.usability(ref, info, cls, classguide.MAX_LEVEL, who, owned=owned)
     if not usable:
         return None
     if info.get("inv") == 22:  # an off-hand weapon also needs Dual Wield
@@ -174,8 +177,8 @@ def wearable_from(ref: gm.Reference, cls: str, info: dict, since: datetime, ding
     return next((t for t, lv in dings if t > since and lv >= need), None)
 
 
-def replay(ref: gm.Reference, scorer: Scorer, acqs: list[Acq], dings: list[tuple[datetime, int]],
-           start: datetime, who: gm.Who, sheets: list[dict]) -> Replay:
+def replay(ref: gearrefdata.Reference, scorer: Scorer, acqs: list[Acq], dings: list[tuple[datetime, int]],
+           start: datetime, who: gearsources.Who, sheets: list[dict]) -> Replay:
     """The gear the records point to, slot by slot."""
     rp = Replay(start)
     worn: dict[int, int] = {}
@@ -187,30 +190,31 @@ def replay(ref: gm.Reference, scorer: Scorer, acqs: list[Acq], dings: list[tuple
     def place(a: Acq, t: datetime, force: bool) -> None:
         info = ref.item(a.item_id)
         lvl = level_at(t)
-        slots = gm.SLOTS_OF.get(info["inv"]) or ()
+        slots = geartables.SLOTS_OF.get(info["inv"]) or ()
         sets = gearsets.EquippedSets(ref.data.get("set_definitions", {}), ref.data.get("set_membership", {}),
                                        worn, scorer.weights(lvl) or {})
 
         def gain(slot):
-            other = (gm.MAIN, gm.OFF) if info["inv"] == TWO_HAND or (
-                slot == gm.MAIN and (ref.item(worn.get(gm.MAIN)) or {}).get("inv") == TWO_HAND) else (slot,)
+            main_two_hand = (ref.item(worn.get(geartables.MAIN)) or {}).get("inv") == TWO_HAND
+            other = (geartables.MAIN, geartables.OFF) if info["inv"] == TWO_HAND or (
+                slot == geartables.MAIN and main_two_hand) else (slot,)
             old = sum(scorer.score(worn.get(s), lvl, s) for s in other)
             return (scorer.score(a.item_id, lvl, slot) + sets.value(other, a.item_id)
                     - old - sets.value(other, *(worn.get(s) for s in other)))
 
         if info["inv"] == TWO_HAND:
-            if force or gain(gm.MAIN) > 0:
-                worn[gm.MAIN] = a.item_id
-                rp.put(gm.MAIN, Span(t, a.item_id, a.source()))
-                if worn.pop(gm.OFF, None):
-                    rp.put(gm.OFF, Span(t, 0, {}))
+            if force or gain(geartables.MAIN) > 0:
+                worn[geartables.MAIN] = a.item_id
+                rp.put(geartables.MAIN, Span(t, a.item_id, a.source()))
+                if worn.pop(geartables.OFF, None):
+                    rp.put(geartables.OFF, Span(t, 0, {}))
             return
-        main = ref.item(worn.get(gm.MAIN)) or {}
-        if slots == (gm.MAIN, gm.OFF):
+        main = ref.item(worn.get(geartables.MAIN)) or {}
+        if slots == (geartables.MAIN, geartables.OFF):
             prof = (ref.gear.get("PROFICIENCY") or {}).get(scorer.cls)
-            if main.get("inv") == TWO_HAND or not gm.can_dual_wield(prof, lvl):
-                slots = (gm.MAIN,)
-        if slots == (gm.OFF,) and main.get("inv") == TWO_HAND:
+            if main.get("inv") == TWO_HAND or not gearweights.can_dual_wield(prof, lvl):
+                slots = (geartables.MAIN,)
+        if slots == (geartables.OFF,) and main.get("inv") == TWO_HAND:
             return  # the off-hand alone cannot replace a two-hander
         if len(slots) == 2:  # a legal pair of slots: the empty or weaker one
             slot = max(slots, key=lambda s: (s not in worn, gain(s)))
@@ -234,7 +238,7 @@ def replay(ref: gm.Reference, scorer: Scorer, acqs: list[Acq], dings: list[tuple
     events: dict[datetime, list[Acq]] = {}
     for a in acqs:
         info = ref.item(a.item_id)
-        if not info or info.get("inv") in UNWORN_INV or not gm.SLOTS_OF.get(info.get("inv")):
+        if not info or info.get("inv") in UNWORN_INV or not geartables.SLOTS_OF.get(info.get("inv")):
             continue
         t = wearable_from(ref, scorer.cls, info, a.t, dings, who)
         if t is not None:
@@ -253,14 +257,14 @@ def replay(ref: gm.Reference, scorer: Scorer, acqs: list[Acq], dings: list[tuple
             if rp.first_sheet_check is None:
                 rp.first_sheet_check = anchor(ref, rp, acqs, items, t, scorer.cls, dings)
             known = {int(it["slot"]): int(it["item_id"]) for it in items
-                     if _int(it.get("slot")) in gm.EQUIPPED_SLOTS and _int(it.get("item_id"))}
+                     if _int(it.get("slot")) in geartables.EQUIPPED_SLOTS and _int(it.get("item_id"))}
             for slot in worn.keys() | known.keys():
                 rp.put(slot, Span(t, known.get(slot, 0), {"kind": "sheet", "t": iso(t)}))
             worn = known
     return rp
 
 
-def anchor(ref: gm.Reference, rp: Replay, acqs: list[Acq], sheet_items: list[dict], sheet_t: datetime,
+def anchor(ref: gearrefdata.Reference, rp: Replay, acqs: list[Acq], sheet_items: list[dict], sheet_t: datetime,
            cls: str, dings: list) -> dict:
     """Compare the replay at the first sheet with the sheet, then make the
     replay agree with it. Per slot the sheet has an item in: "agree" (the
@@ -268,7 +272,7 @@ def anchor(ref: gm.Reference, rp: Replay, acqs: list[Acq], sheet_items: list[dic
     (it had nothing: the item was got before the records began).
     -> {"slots": {slot name: verdict}, "agree": n, "differs": n, "no_record": n, "total": n}."""
     have = {int(i["slot"]): int(i["item_id"]) for i in sheet_items if _int(i.get("slot")) and _int(i.get("item_id"))}
-    have = {s: i for s, i in have.items() if s in gm.EQUIPPED_SLOTS}
+    have = {s: i for s, i in have.items() if s in geartables.EQUIPPED_SLOTS}
     end = {s: sp.item_id for s, sp in rp.at(sheet_t).items()}
     result: dict[int, str] = {}
     for s in sorted(have):
@@ -301,9 +305,9 @@ def anchor(ref: gm.Reference, rp: Replay, acqs: list[Acq], sheet_items: list[dic
             sp for sp in spans if sp.t > sheet_t]
     # Reconcile the off-hand history when the anchor changes the main-hand history.
     # The old off-hand is usable up to the two-hander's start, then only with a free hand.
-    if gm.OFF in rp.slots:
-        main = {sp.t: sp for sp in rp.slots.get(gm.MAIN, [])}
-        off = {sp.t: sp for sp in rp.slots[gm.OFF]}
+    if geartables.OFF in rp.slots:
+        main = {sp.t: sp for sp in rp.slots.get(geartables.MAIN, [])}
+        off = {sp.t: sp for sp in rp.slots[geartables.OFF]}
         blocked, held, valid = False, None, []
         for t in sorted(main.keys() | off.keys()):
             if t in main:
@@ -313,10 +317,10 @@ def anchor(ref: gm.Reference, rp: Replay, acqs: list[Acq], sheet_items: list[dic
             item = held.item_id if held and not blocked else 0
             if item != (valid[-1].item_id if valid else 0):
                 valid.append(Span(t, item, held.source if item else {}))
-        rp.slots[gm.OFF] = valid
+        rp.slots[geartables.OFF] = valid
     n = {k: sum(1 for v in result.values() if v == k) for k in ("agree", "differs", "no_record")}
     # Two fingers, two trinkets: named by slot number so neither hides the other.
-    return {"slots": {f"{gm.SLOT_NAMES.get(s, s)}" + (f" {1 + (s in (12, 14))}" if s in PAIRS else ""): v
+    return {"slots": {f"{geartables.SLOT_NAMES.get(s, s)}" + (f" {1 + (s in (12, 14))}" if s in PAIRS else ""): v
                       for s, v in result.items()}, **n, "total": len(result)}
 
 
@@ -324,13 +328,13 @@ def _swap(rp: Replay, a: int, b: int) -> None:
     rp.slots[a], rp.slots[b] = rp.slots.get(b, []), rp.slots.get(a, [])
 
 
-def items_at(ref: gm.Reference, rp: Replay, t: datetime, names: dict | None = None) -> list[dict]:
+def items_at(ref: gearrefdata.Reference, rp: Replay, t: datetime, names: dict | None = None) -> list[dict]:
     """The reconstructed slots at `t`, as snapshot items marked likely."""
     names = names or {}
     out = []
     for slot, sp in sorted(rp.at(t).items()):
         info = ref.item(sp.item_id) or {}
-        out.append({"slot": slot, "slot_name": gm.SLOT_NAMES.get(slot), "item_id": sp.item_id,
+        out.append({"slot": slot, "slot_name": geartables.SLOT_NAMES.get(slot), "item_id": sp.item_id,
                     "name": names.get(str(sp.item_id)) or (ref.data.get("names") or {}).get(str(sp.item_id)),
                     "quality": info.get("quality"), "item_level": info.get("ilvl"),
                     "req_level": info.get("req") or None, "certainty": "likely", "source": sp.source})
@@ -343,12 +347,12 @@ Q_LOOT = "kind:=loot items:* | fields _time, items, item_names, zone, npc_name"
 Q_CRAFT = "kind:=craft item_id:* | fields _time, spell_id, item_id"
 
 
-def build(ref: gm.Reference, sheet: dict, turnins: list[dict], loots: list[dict], crafts: list[dict],
+def build(ref: gearrefdata.Reference, sheet: dict, turnins: list[dict], loots: list[dict], crafts: list[dict],
           dings: list[tuple[datetime, int]], sheets: list[dict] | dict | None,
           ) -> tuple[Replay, dict | None, dict] | None:
     """The anchored replay, the agreement with the first sheet, the shipped
     item names. None without records or a class the weights score."""
-    cls = gm.class_token(sheet.get("class"))
+    cls = gearweights.class_token(sheet.get("class"))
     if not ref.available or not cls or cls not in (ref.gear.get("CLASSES") or {}):
         return None
     if isinstance(sheets, dict):  # a single anchor from an earlier caller
@@ -358,13 +362,13 @@ def build(ref: gm.Reference, sheet: dict, turnins: list[dict], loots: list[dict]
     if not rows:
         return None
     start = min(parse_t(r["_time"]) for r in rows)
-    key, _ = gm.resolve_spec(ref, cls, sheet)
+    key, _ = gearweights.resolve_spec(ref, cls, sheet)
     acqs = acquisitions(ref, turnins, loots, crafts)
     # Faction and race apply to earlier levels. Today's profession ranks do not.
     faction = sheet.get("faction")
-    who = gm.Who(cls=cls, level=1, side=gm.SIDES.get(str(faction or "").lower()),
-                 race_id=classguide.race_bit(sheet.get("race"), faction).bit_length() or None,
-                 professions={}, done=set(), zone=None)
+    who = gearsources.Who(cls=cls, level=1, side=geartables.SIDES.get(str(faction or "").lower()),
+                          race_id=classguide.race_bit(sheet.get("race"), faction).bit_length() or None,
+                          professions={}, done=set(), zone=None)
     rp = replay(ref, Scorer(ref, cls, key), acqs, dings, start, who, sheets)
     names: dict = {}
     for r in loots:

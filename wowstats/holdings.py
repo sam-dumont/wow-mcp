@@ -1,5 +1,5 @@
-"""What the character holds, valued: the bags and the bank (gear.newest_bags,
-gear.held_items) at the prices the rest of the MCP uses.
+"""What the character holds, valued: the bags and the bank (gearsheets.newest_bags,
+gearsheets.held_items) at the prices the rest of the MCP uses.
 
 Owner, 2026-12-07: "The bag and bank contents should be served !" In the demo
 validation an assistant reading the raw files beat the MCP on "what can I sell
@@ -16,8 +16,9 @@ items, the hearthstone, what nobody buys).
 
 from __future__ import annotations
 
-from wowstats import crafting, forever, writs
-from wowstats import gear as gearmod
+from wowstats import craftdata, crafting, forever, writs
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import sheets as gearsheets
 from wowstats.money import price_text
 
 HEARTHSTONE = 6948
@@ -53,11 +54,11 @@ def _card(cards, item_id: int) -> dict:
         return {}
 
 
-def _materials(who: crafting.Who) -> dict[int, list[int]]:
+def _materials(who: craftdata.Who) -> dict[int, list[int]]:
     """Reagent item id -> the profession lines on the character that use it in a recipe that still gives it
     skill (grey above its rank): a cloth only a grey recipe takes is something to sell."""
     out: dict[int, list[int]] = {}
-    for r in (crafting.reference().get("recipes") or {}).values():
+    for r in (craftdata.reference().get("recipes") or {}).values():
         if r.get("p") in who.ranks and r["g"] > (who.ranks[r["p"]] or 0):
             for iid, _n in r.get("r") or ():
                 out.setdefault(int(iid), [])
@@ -69,7 +70,7 @@ def _materials(who: crafting.Who) -> dict[int, list[int]]:
 COOLDOWN_MS = 20 * 3600 * 1000  # a daily or longer craft cooldown (Mooncloth's is 95 h, transmutes' 23 h)
 
 
-def _keep(who: crafting.Who) -> dict[int, str]:
+def _keep(who: craftdata.Who) -> dict[int, str]:
     """Item id -> why the character keeps it though a vendor or the house would pay for it: a Craftsman's
     Writ not yet handed in (wowstats.writs: the Merchant's Favor camp's reputation, a one-time quest since
     2026-12-08) and a tool a recipe of one of the character's professions needs on it (craft-reference
@@ -80,12 +81,12 @@ def _keep(who: crafting.Who) -> dict[int, str]:
     for q, w in writs.table().items():
         if q not in done:
             out[w["writ"]] = "a Craftsman's Writ: hand it in for the Merchant's Favor camp's reputation"
-    ref = crafting.reference()
+    ref = craftdata.reference()
     tools = ref.get("tools") or {}
     for r in (ref.get("recipes") or {}).values():
         if r.get("p") not in who.ranks:
             continue
-        name = crafting.NAMES.get(r["p"], str(r["p"]))
+        name = craftdata.NAMES.get(r["p"], str(r["p"]))
         for c in r.get("tc") or ():
             for iid in (tools.get(str(c)) or {}).get("items") or ():
                 out.setdefault(int(iid), f"a tool your {name} crafts need")
@@ -102,7 +103,7 @@ def _keep(who: crafting.Who) -> dict[int, str]:
         rank = who.ranks[line] or 0
         if r.get("g") is not None and rank >= r["g"]:
             continue  # grey for the character: no skill left in it
-        name = crafting.NAMES.get(line, str(line))
+        name = craftdata.NAMES.get(line, str(line))
         out.setdefault(int(item), f"a {name} recipe you don't know yet: learn it "
                                   + (f"at {name} {req} (you are {rank})" if req and rank < req else "now"))
     return out
@@ -113,19 +114,19 @@ def cooldown_outputs(held_ids) -> set[int]:
     with the held items', so the reagent is valued at them (_cooldown_inputs). A price read of the held items
     alone (the inventory tool's) left Felcloth at its own price on the real account (2026-12-09)."""
     held = {int(i) for i in held_ids}
-    return {int(r["i"]) for r in (crafting.reference().get("recipes") or {}).values()
+    return {int(r["i"]) for r in (craftdata.reference().get("recipes") or {}).values()
             if (r.get("cd") or 0) >= COOLDOWN_MS and r.get("i") and len(r.get("r") or ()) == 1
             and int(r["r"][0][0]) in held}
 
 
-def _cooldown_inputs(who: crafting.Who) -> dict[int, dict]:
+def _cooldown_inputs(who: craftdata.Who) -> dict[int, dict]:
     """Reagent id -> the cooldown craft it feeds and what one unit is worth as that craft's output: Felcloth
     made into Mooncloth is worth half a Mooncloth each, not Felcloth's own house price. Only a craft the
     character can make (its profession at the recipe's rank, the recipe known or the list unknown) with one
     reagent; the output is valued as holdings values everything (crafting.sale_value: the house's median after
     its cut)."""
     out: dict[int, dict] = {}
-    for spell, r in (crafting.reference().get("recipes") or {}).items():
+    for spell, r in (craftdata.reference().get("recipes") or {}).items():
         if (r.get("cd") or 0) < COOLDOWN_MS or not r.get("i") or len(r.get("r") or ()) != 1:
             continue
         # A recipe read as known counts at any rank (Forever: Mooncloth is made at Tailoring 236, the reference's
@@ -144,7 +145,7 @@ def _cooldown_inputs(who: crafting.Who) -> dict[int, dict]:
     return out
 
 
-def unit_values(item_id: int, who: crafting.Who, card: dict | None = None) -> dict:
+def unit_values(item_id: int, who: craftdata.Who, card: dict | None = None) -> dict:
     """One unit's prices: vendor (copper a vendor pays) and ah (what the house pays after its cut and the
     deposit, None without a median price or for an item that binds on pickup)."""
     card = card or {}
@@ -152,15 +153,15 @@ def unit_values(item_id: int, who: crafting.Who, card: dict | None = None) -> di
     sale = None if card.get("b") in ("Binds when picked up", "Quest Item") or card.get("q") == 0 \
         else crafting.sale_value(item_id, who)
     return {"vendor": vendor, "ah": sale["proceeds_copper"] if sale else None,
-            "ah_room": sale["ah_room"] if sale else None, "listed": crafting.listed_of(item_id, who) if sale else None,
+            "ah_room": sale["ah_room"] if sale else None, "listed": craftdata.listed_of(item_id, who) if sale else None,
             "price_days": sale.get("median_days") if sale else None}
 
 
-def held_value(held: dict | None, who: crafting.Who, cards=None, upgrades=()) -> dict:
-    """The bags and bank valued (module doc). `held` is gear.newest_bags' read; `upgrades` the item ids the
+def held_value(held: dict | None, who: craftdata.Who, cards=None, upgrades=()) -> dict:
+    """The bags and bank valued (module doc). `held` is gearsheets.newest_bags' read; `upgrades` the item ids the
     gear advice would equip from them. Lines are sorted by value; totals per group in copper. A count
     unknown (a shipper before counts) is valued at one and said."""
-    rows = gearmod.held_items(held)
+    rows = gearsheets.held_items(held)
     mats = _materials(who)
     keep = _keep(who)
     cool = _cooldown_inputs(who)
@@ -215,7 +216,7 @@ def held_value(held: dict | None, who: crafting.Who, cards=None, upgrades=()) ->
         if iid in keep and group == "keep":
             line["why"] = keep[iid]
         if group == "material":
-            line["for"] = [crafting.NAMES.get(ln, str(ln)) for ln in mats.get(iid) or ()]
+            line["for"] = [craftdata.NAMES.get(ln, str(ln)) for ln in mats.get(iid) or ()]
             cd = cool.get(iid)
             if cd and cd["unit_copper"] > (unit or 0) and n >= cd["need"]:
                 # Valued at the cooldown craft's output for the units it takes; the rest as before.
@@ -229,7 +230,7 @@ def held_value(held: dict | None, who: crafting.Who, cards=None, upgrades=()) ->
                     "craft": cd["craft"], "crafts": crafts, "unit_copper": cd["unit_copper"],
                     "say": f"worth more as {cd['makes']}: {used} make {crafts} ({cd['craft']}, one per cooldown); "
                            f"don't sell them at the house's price"}
-                name = crafting.NAMES.get(cd["line"], str(cd["line"]))
+                name = craftdata.NAMES.get(cd["line"], str(cd["line"]))
                 if name not in line["for"]:
                     line["for"].append(name)
         totals[group] += line["copper"]
@@ -294,7 +295,7 @@ def ahsource_words(ah: int, total: int) -> str:
 
 def disenchant(item_id: int) -> dict | None:
     """What disenchanting one green or blue gives (DE_BANDS), None for anything else."""
-    info = gearmod.reference().item(item_id) or {}
+    info = gearrefdata.reference().item(item_id) or {}
     q, il, cls = info.get("quality"), info.get("ilvl"), info.get("class")
     if q not in (2, 3) or not il or il < 5 or cls not in (ARMOR, WEAPON):
         return None
@@ -308,15 +309,15 @@ def disenchant(item_id: int) -> dict | None:
             **({"sometimes": forever.item_name(also), "sometimes_id": also} if also else {})}
 
 
-def held_inputs(line: int, v: dict, who: crafting.Who, limit: int = TOP) -> dict:
+def held_inputs(line: int, v: dict, who: craftdata.Who, limit: int = TOP) -> dict:
     """professions' `held_inputs` for one line: the held reagents of its recipes with the known recipe that
     still gives skill and uses most of them (crafts the stack makes); for Enchanting also the greens and
     blues held with what disenchanting them gives."""
     rank = who.ranks.get(line) or 0
-    recipes = [(int(s), r) for s, r in (crafting.reference().get("recipes") or {}).items() if r.get("p") == line]
+    recipes = [(int(s), r) for s, r in (craftdata.reference().get("recipes") or {}).items() if r.get("p") == line]
     out: dict = {"materials": []}
     for x in v["lines"]:
-        if x["group"] != "material" or crafting.NAMES.get(line) not in x.get("for", ()):
+        if x["group"] != "material" or craftdata.NAMES.get(line) not in x.get("for", ()):
             continue
         best = None
         for spell, r in recipes:

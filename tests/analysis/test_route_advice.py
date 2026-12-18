@@ -1,7 +1,6 @@
 import pytest
 
-from wowstats import analysis
-from wowstats.analysis import prep, routeadvice, semantic
+from wowstats.analysis import prep, routeadvice, semantic, served, statefiles
 from wowstats.plan import facts
 from wowstats.route import Reference
 
@@ -39,8 +38,8 @@ def test_saved_route_yields_to_the_current_pointer(monkeypatch, old_zone, old_su
                           "train": {"key": "train", "action": {"where": "Visit a trainer in Ironforge."}}},
              "nudges": [{"text": "Follow this route", "where": old_direction, "findings": ["old"]},
                         {"text": "Train in town", "findings": ["train"]}]}
-    monkeypatch.setattr(analysis, "load_state", lambda *a: state)
-    out = analysis.answer({}, "Example", route_for=lambda s: routeadvice.context(sem, ref, position, s))
+    monkeypatch.setattr(statefiles, "load_state", lambda *a: state)
+    out = served.answer({}, "Example", route_for=lambda s: routeadvice.context(sem, ref, position, s))
     assert out["route_changed"] is True
     assert out["current_route"] == f"{new_zone}, step {step} ({title})"
     assert [n["text"] for n in out["nudges"]] == ["Train in town"]

@@ -4,7 +4,10 @@ import json
 
 import pytest
 
-from wowstats import crafting, favor, favorplan, gear, writs
+from wowstats import craftdata, crafting, favor, favorplan, writs
+from wowstats.gear import advice as gearadvice
+from wowstats.gear import dungeons as geardungeons
+from wowstats.gear import refdata as gearrefdata
 
 TAILORING, ENCHANTING = 197, 333
 # Real Alliance offers: Netherpearl Shoulders (60 Favor, skill 195), Netherpearl Cuffs (60, 205), Black Sandals
@@ -16,10 +19,10 @@ CRATES = [c["item"] for c in favor.doc()["crates"]["items"]]
 CRATE_PRICES = {c: {"price_copper": 80, "listed": 50} for c in CRATES}
 
 
-def who(**kw) -> crafting.Who:
+def who(**kw) -> craftdata.Who:
     base = {"ranks": {TAILORING: 236, ENCHANTING: 225}, "caps": {}, "known": {TAILORING: set(), ENCHANTING: set()},
             "side": "Alliance", "held": {"bags": {}, "bank": {}}, "ids": set(), "reps": {}, "prices": {}}
-    return crafting.Who(**{**base, **kw})
+    return craftdata.Who(**{**base, **kw})
 
 
 def up(item, slot, gain, spell, profession="Tailoring", **kw) -> dict:
@@ -59,7 +62,7 @@ def test_no_pattern_is_bought_for_a_slot_a_known_or_held_one_already_serves_as_w
     black, gilded = up(254113, 8, 16.0, SANDALS), up(254111, 8, 15.0, 1257481)
     p = favorplan.plan([black, gilded, UPS[0]], who(known={TAILORING: {SANDALS}, ENCHANTING: set()}))
     assert [x["slot"] for x in p["picks"]] == ["Shoulder"]
-    pattern = next(int(i) for i, (sp, _r) in crafting.reference()["patterns"].items() if sp == SANDALS)
+    pattern = next(int(i) for i, (sp, _r) in craftdata.reference()["patterns"].items() if sp == SANDALS)
     p = favorplan.plan([black, gilded, UPS[0]], who(held={"bags": {pattern: 1}, "bank": {}}, ids={pattern}))
     assert [x["slot"] for x in p["picks"]] == ["Shoulder"]
     better = up(254111, 8, 20.0, 1257481)
@@ -175,13 +178,13 @@ def test_the_favor_held_comes_off_the_plan_and_the_model_names_the_crate_first()
 
 def test_gear_and_professions_count_the_same_writs():
     """The eval of 2026-12-09: Special Deliveries "3 of 3" in the writs view, "0 of 3" in the Favor plan, because
-    gear.advise built its crafter with the quests done and no hand-in times (every writ counted as done before
+    gearadvice.advise built its crafter with the quests done and no hand-in times (every writ counted as done before
     the one-time rule). One builder (crafting.crafter_of) for both, fed by the gear inputs' writ_turnins."""
     first_writ = next(iter(writs.table()))
     on_dec_8 = 1796688000
     gi = {"level": 53, "zone": None, "done": {98247, first_writ}, "weights": None, "held": None, "market": None,
           "writ_turnins": {first_writ: on_dec_8}}
-    assert gear.gear_args(gi)["writ_turnins"] == {first_writ: on_dec_8}
+    assert geardungeons.gear_args(gi)["writ_turnins"] == {first_writ: on_dec_8}
     seen = {}
 
     def keep(ups, who):
@@ -189,8 +192,8 @@ def test_gear_and_professions_count_the_same_writs():
 
     with pytest.MonkeyPatch.context() as m:
         m.setattr(favorplan, "plan", keep)
-        gear.advise(gear.reference(), {"class": "PRIEST", "race": "Human", "faction": "Alliance"}, spec="holy",
-                    **gear.gear_args(gi))
+        gearadvice.advise(gearrefdata.reference(), {"class": "PRIEST", "race": "Human", "faction": "Alliance"}, spec="holy",
+                          **geardungeons.gear_args(gi))
     prof = crafting.crafter_of({}, None, None, done=gi["done"], writ_turnins=gi["writ_turnins"], level=53)
     for who_ in (seen["who"], prof):
         assert favor.writ_chain(who_)[1]["status"].startswith("1 of 3 writs done since 2026-12-08")

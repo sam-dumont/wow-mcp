@@ -53,7 +53,8 @@ from __future__ import annotations
 import time
 from datetime import UTC, datetime
 
-from wowstats import gear, missing, stores
+from wowstats import missing, stores
+from wowstats.gear import sheets as gearsheets
 from wowstats.stores import SourceError, opt_num, parse_t
 
 # Source -> the kind in steps.json's list (wowstats.missing): its signals
@@ -539,7 +540,7 @@ def parts_of(rows: list[dict]) -> dict[str, dict[str, str]]:
         mine = [r for r in rows if r.get("feed") == feed and r.get("kind") != "played"]
         return {p: _iso(parse_t(r.get("_time")).timestamp()) for p, r in stores.part_rows(mine, parts).items()}
 
-    return {"gear": {**times("wow-gear", gear.SHEET_PARTS), **times("wow-bags", gear.BAGS_PARTS)},
+    return {"gear": {**times("wow-gear", gearsheets.SHEET_PARTS), **times("wow-bags", gearsheets.BAGS_PARTS)},
             "polestar": times("wow-character", stores.SHEET_PARTS)}
 
 
@@ -547,9 +548,9 @@ def read_parts(read, cf: str) -> dict[str, dict[str, str]]:
     """parts_of() from a store: `read(query)` answers LogsQL after the
     stream filter, `cf` the character filter (the rows in force only,
     stores.in_force)."""
-    rows = [{**r, "feed": "wow-gear"} for r in gear.sheet_rows(read, cf, "_time, at_basis, source_id, items")]
+    rows = [{**r, "feed": "wow-gear"} for r in gearsheets.sheet_rows(read, cf, "_time, at_basis, source_id, items")]
     rows += [{**r, "feed": "wow-character"} for r in stores.sheet_rows(read, cf)]
-    return parts_of(rows + gear.held_rows(read, cf))
+    return parts_of(rows + gearsheets.held_rows(read, cf))
 
 
 def with_parts(cov: dict, parts: dict[str, dict[str, str]]) -> dict:

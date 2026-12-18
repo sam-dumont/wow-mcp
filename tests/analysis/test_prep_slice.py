@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import analysis, route
-from wowstats.analysis import prep
+from wowstats import route
+from wowstats.analysis import prep, readable
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "analysis-events.jsonl.gz"
 FIXTURE_CHAR = "Testpriest-Fixture"
@@ -67,7 +67,7 @@ def test_the_prep_version_says_the_tables_moved():
 
 def test_every_new_table_is_allowed_and_every_column_described(fixture_db):
     names = {r[0] for r in fixture_db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    assert names == set(analysis.TABLES)
+    assert names == set(readable.TABLES)
     for t in (*NEW, "timeline", "loot_items"):
         cols = [c[1] for c in fixture_db.execute(f'PRAGMA table_info("{t}")')]
         assert set(cols) == set(prep.DICTIONARY[t][1]), t
@@ -76,8 +76,8 @@ def test_every_new_table_is_allowed_and_every_column_described(fixture_db):
 def test_quest_text_and_vendor_prices_are_never_evidence():
     # verify.history_read counts only "game" tables: a finding can't stand on
     # the quest's text or on the client's prices.
-    assert analysis.TABLES["quest_text"] != "game"
-    assert analysis.TABLES["item_values"] != "game"
+    assert readable.TABLES["quest_text"] != "game"
+    assert readable.TABLES["item_values"] != "game"
 
 
 def test_every_new_table_is_empty_without_its_source():

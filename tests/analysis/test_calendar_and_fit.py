@@ -85,7 +85,8 @@ def test_the_level_in_play_counts_its_logged_in_time_since_the_ding():
 
 
 def test_the_semantic_layer_reads_the_prep_s_calendar():
-    from wowstats.analysis import TABLES, duck, semantic
+    from wowstats.analysis import duck, semantic
+    from wowstats.analysis.readable import TABLES
 
     con = duck.mirror(build(), TABLES)
     semantic.prepare(con)

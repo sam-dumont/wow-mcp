@@ -13,7 +13,8 @@ N = killspeed.MIN_FIGHTS
 def test_history_pages_keep_the_previous_boundary_for_tied_fight_starts():
     from contextlib import closing
 
-    from wowstats.analysis import TABLES, copies, duck, prep
+    from wowstats.analysis import copies, duck, prep
+    from wowstats.analysis.readable import TABLES
 
     with closing(prep.build([], "Testchar-Demo")) as db:
         db.executemany("INSERT INTO fights(t) VALUES (?)", [(i,) for i in range(killspeed.PAGE)])

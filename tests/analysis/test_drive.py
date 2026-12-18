@@ -8,7 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from wowstats.analysis import drive, load_state, prep
+from wowstats.analysis import drive, prep
+from wowstats.analysis.statefiles import load_state
 from wowstats.mcp import prompts, tools
 from wowstats.money import price_text
 

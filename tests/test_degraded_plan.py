@@ -12,10 +12,9 @@ import re
 import pytest
 
 from tests import degraded as D
-from wowstats import plan as planmod
 from wowstats.mcp import tools as T
 from wowstats.mcp.store import Store as MStore
-from wowstats.plan import write
+from wowstats.plan import planner, write
 
 # The demo days are fixed: read them on the demo's clock, not the wall clock.
 pytestmark = pytest.mark.usefixtures("demo_clock")
@@ -40,13 +39,13 @@ def served(tmp_path_factory):
         vl = D.VL(D.rows_for(sc))
         tmp = tmp_path_factory.mktemp(sc)
         env = {"VL_URL": vl.url, "VM_URL": vl.url, "ANALYSIS_STATE_DIR": str(tmp), "DEFAULT_CHAR": D.CHAR}
-        planmod._CACHE.clear()
-        out[sc] = {"vl": vl, "env": env, "plan": planmod.plan(env, D.CHAR, 2),
-                   "inputs": planmod.inputs(env, D.CHAR)}
+        planner._CACHE.clear()
+        out[sc] = {"vl": vl, "env": env, "plan": planner.plan(env, D.CHAR, 2),
+                   "inputs": planner.inputs(env, D.CHAR)}
     yield out
     for v in out.values():
         v["vl"].close()
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
 
 
 @pytest.mark.parametrize("sc", SERVED)
@@ -78,8 +77,8 @@ def test_the_friend_gets_a_plan_by_level(served):
     assert p["level_factor"]["from"] == "your level times against Polestar's" and p["level_factor"]["factor"] != 1
     # Polestar's guide for each level, a checkpoint at each level-up.
     assert all("Polestar's" in b["title"] and "guide" in b["title"] for b in e["blocks"])
-    planmod._CACHE.clear()  # kept per person and name: every scenario here is the same character
-    four = planmod.plan(served["recorder-off"]["env"], D.CHAR, 4)["estimate"]
+    planner._CACHE.clear()  # kept per person and name: every scenario here is the same character
+    four = planner.plan(served["recorder-off"]["env"], D.CHAR, 4)["estimate"]
     dings = [c for c in four["checkpoints"] if c.get("ding")]
     assert dings and all(float(c["level"]).is_integer() for c in dings)
     assert re.search(r"- Level \d+ at about \+\dh(?: \d\dm)?\b", write.fallback(four))  # the page's format (wowstats.durations)
@@ -131,7 +130,7 @@ def test_progress_from_sheets_lets_a_plan_be_reviewed(served):
 def test_the_mcp_answers_by_level(served, sc):
     env = served[sc]["env"]
     ctx = T.Ctx(store=MStore(vl_url=env["VL_URL"], vm_url=env["VM_URL"]), default_char=D.CHAR, env=env)
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     out = T.call(ctx, "plan_session", {"char": D.CHAR, "hours": 2})
     assert out["supported"] and out["estimated"] and "/psrec on" in out["unlock"]
     assert out["facts"]["unlock"] == out["unlock"]

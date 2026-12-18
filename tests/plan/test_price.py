@@ -13,10 +13,10 @@ import math
 import pytest
 
 from tests import degraded as D
-from wowstats import plan as planmod
 from wowstats.mcp import tools as T
 from wowstats.mcp.store import Store as MStore
 from wowstats.plan import estimate as E
+from wowstats.plan import planner
 from wowstats.plan import price as P
 
 pytestmark = pytest.mark.usefixtures("demo_clock")
@@ -35,11 +35,11 @@ def demo(tmp_path_factory):
     state = tmp_path_factory.mktemp("state")
     env = {"VL_URL": vl.url, "VM_URL": vl.url, "ANALYSIS_STATE_DIR": str(state), "DEFAULT_CHAR": D.CHAR}
     ctx = T.Ctx(store=MStore(vl_url=env["VL_URL"], vm_url=env["VM_URL"]), default_char=D.CHAR, env=env)
-    planmod._CACHE.clear()
-    inp = planmod.inputs(env, D.CHAR)
+    planner._CACHE.clear()
+    inp = planner.inputs(env, D.CHAR)
     yield {"inp": inp, "ctx": ctx, "state": state}
     vl.close()
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
 
 
 def sent(out: dict) -> int:

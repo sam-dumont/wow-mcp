@@ -16,9 +16,11 @@ from pathlib import Path
 sys.path.insert(0, "tools")
 import gear_addon_check as gac
 
-from wowstats import gear
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import weights as gearweights
+from wowstats.gear import worn as gearworn
 
-ref = gear.reference()
+ref = gearrefdata.reference()
 MW = gac.lua_table(gac.ADDON / "Data" / "ModelWeights.lua", "ns.ModelWeights")
 WAND = {"PRIEST", "MAGE", "WARLOCK"}
 PRIMARY = ("str", "agi", "int", "sp", "dmgheal", "ap", "rap")
@@ -77,8 +79,8 @@ DOC = json.loads((gac.ROOT / "data" / "level-weights.json").read_text(encoding="
 
 
 def table(spec, L):
-    """The weights the gear page scores with at L (gear.weights_for)."""
-    w, _ = gear.weights_for(ref, *spec.split("/"), "lvl", L)
+    """The weights the gear page scores with at L (gearweights.weights_for)."""
+    w, _ = gearweights.weights_for(ref, *spec.split("/"), "lvl", L)
     return {k: v for k, v in w.items() if not k.startswith("_")}
 
 
@@ -190,12 +192,12 @@ def pairs(spec, tables, L):
     items = [
         (i, x)
         for i, x in ref.data["items"].items()
-        if x.get("quality", 0) >= 1 and (lambda u: u[0] and u[2] <= L)(gear.usability(ref, x, cls, L))
+        if x.get("quality", 0) >= 1 and (lambda u: u[0] and u[2] <= L)(gearweights.usability(ref, x, cls, L))
     ]
     by = collections.defaultdict(list)
     for i, x in items:
-        by[gear._INV_GROUP.get(x["inv"], x["inv"])].append((i, x))
-    sc = {k: {i: gear.score_with(x, t, False) for i, x in items} for k, t in tables.items() if t}
+        by[gearworn._INV_GROUP.get(x["inv"], x["inv"])].append((i, x))
+    sc = {k: {i: gearweights.score_with(x, t, False) for i, x in items} for k, t in tables.items() if t}
     n = collections.Counter()
     for its in by.values():
         for (a, ia), (b, ib) in itertools.combinations(its, 2):

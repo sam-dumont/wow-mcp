@@ -33,7 +33,7 @@ import math
 from dataclasses import dataclass, field
 from datetime import date
 
-from wowstats import crafting, favor, profcaps, travel
+from wowstats import craftdata, crafting, favor, profcaps, travel
 from wowstats.kb import rules as kbrules
 from wowstats.state import STANDINGS, _points_to
 
@@ -56,7 +56,7 @@ class Inputs:
 
     block: dict
     today: date
-    who: crafting.Who | None = None  # None: no character sheet (no professions, no purse)
+    who: craftdata.Who | None = None  # None: no character sheet (no professions, no purse)
     dungeons: list = field(default_factory=list)  # estimate.dungeons rows
     rep: dict = field(default_factory=dict)  # faction name (lower) -> {per_hour, zone}
     home: tuple = ()  # where the character starts: the hearth's town (the plan inputs' bind), then its zone
@@ -225,10 +225,10 @@ def _reach(p: dict, level: int | None) -> dict | None:
 # ---------------------------------------------------------------- recipes
 
 
-def _line_profit(spell: int, who: crafting.Who) -> dict | None:
+def _line_profit(spell: int, who: craftdata.Who) -> dict | None:
     """One craft sold on the house: its proceeds less the materials bought
     (or made, at the cheaper), and what the house takes a day."""
-    r = crafting.recipe(spell) or {}
+    r = craftdata.recipe(spell) or {}
     item = r.get("i")
     sale = crafting.sale_value(item, who) if item else None
     if not sale or not r.get("r"):
@@ -253,7 +253,7 @@ def _line_profit(spell: int, who: crafting.Who) -> dict | None:
     return out
 
 
-def _route_cost(line: int, rank: int, target: int, who: crafting.Who, cache: dict) -> dict:
+def _route_cost(line: int, rank: int, target: int, who: craftdata.Who, cache: dict) -> dict:
     """The skill from `rank` to `target`: gold and casting hours of the
     professions answer's cheapest route."""
     if target <= rank:
@@ -285,7 +285,7 @@ def recipes(inp: Inputs, cache: dict) -> list[dict]:
     out = []
     ref = travel.reference()
     for p in (inp.block.get("professions") or {}).get("professions") or []:
-        line, rank = crafting.line_of(p["profession"]), p.get("rank")
+        line, rank = craftdata.line_of(p["profession"]), p.get("rank")
         reach = _reach(p, inp.level)
         if not line or rank is None or not reach:
             continue
@@ -299,7 +299,7 @@ def recipes(inp: Inputs, cache: dict) -> list[dict]:
                     o["ready"] = cd["ready"]
                 out.append(o)
         for item, rv in (ref.get("recipe_vendors") or {}).items():
-            t = (crafting.reference().get("patterns") or {}).get(str(item))
+            t = (craftdata.reference().get("patterns") or {}).get(str(item))
             if rv.get("line") != line or not t or t[0] in seen or not isinstance(rv.get("skill"), int) \
                     or rv["skill"] > reach["cap"] or who.knows(line, t[0]):
                 continue
@@ -316,7 +316,7 @@ def recipes(inp: Inputs, cache: dict) -> list[dict]:
 def _recipe_option(inp: Inputs, p: dict, line: int, rank: int, reach: dict, spell: int, cache: dict,
                    prof: dict | None = None) -> dict | None:
     who = inp.who
-    r = crafting.recipe(spell) or {}
+    r = craftdata.recipe(spell) or {}
     known = who.knows(line, spell)
     cd = crafting.cooldown(spell)
     prof = prof or _line_profit(spell, who)

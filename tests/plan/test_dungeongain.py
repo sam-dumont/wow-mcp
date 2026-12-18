@@ -10,8 +10,11 @@ import copy
 import pytest
 
 from wowstats import forever
-from wowstats import gear as gearmod
 from wowstats import rates as R
+from wowstats.gear import bis as gearbis
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import sources as gearsources
+from wowstats.gear import tables as geartables
 from wowstats.kb import rules as kbrules
 from wowstats.mcp import plantools, tools
 from wowstats.plan import dungeongain as G
@@ -685,13 +688,13 @@ def test_a_rate_from_a_few_kills_is_unknown_on_every_path():
     said the rate was unknown)."""
     assert R.drop_rate(100, 1) is None and R.drop_rate(100, R.MIN_DROP_KILLS) == 100
     assert R.drop_rate(7, None) == 7 and R.drop_rate(None, 50) is None
-    ref = gearmod.reference()
+    ref = gearrefdata.reference()
     # Any one-kill drop of the shipped data: which items have one moves with
     # every ForeverDB.net refresh (the wand reached 8 kills on 2026-11-30, #430).
     # A refresh may leave none at all: then a real drop, taken back to one kill
     # with no rate, as the export writes such a row.
     # Not a summoned boss: its drop is only this character's with the summoning items in the bags
-    # (gear._source), and client build 71346's data made Urok Doomhowl the first one-kill drop (#738).
+    # (gearsources._source), and client build 71346's data made Urok Doomhowl the first one-kill drop (#738).
     summons = forever.data().get("summons") or {}
     drops = [(int(k), s) for k, ss in sorted(ref.data["sources"].items(), key=lambda kv: int(kv[0]))
              for s in ss if s.get("kind") == "drop" and s.get("kills") and s.get("npc") and ref.item(int(k))
@@ -699,19 +702,19 @@ def test_a_rate_from_a_few_kills_is_unknown_on_every_path():
     iid, raw = next(((i, s) for i, s in drops if s["kills"] == 1), None) or (
         drops[0][0], {**drops[0][1], "kills": 1, "pct": None})
     assert raw["kills"] < R.MIN_DROP_KILLS and raw["pct"] is None
-    who = gearmod.Who(cls="PRIEST", level=42, side=1, race_id=1, professions={}, done=set(), zone=None)
-    src = gearmod._source(ref, raw, who, ref.item(iid), iid)
+    who = gearsources.Who(cls="PRIEST", level=42, side=1, race_id=1, professions={}, done=set(), zone=None)
+    src = gearsources._source(ref, raw, who, ref.item(iid), iid)
     assert src["chance_pct"] is None and src["kills"] == raw["kills"]
-    assert gearmod.source_effort(src) == gearmod.HARD
+    assert gearsources.source_effort(src) == geartables.HARD
     # "hard" here is _drop_effort's assumption for a drop with no rate, not a
     # measured rate: every place that shows the effort says so.
-    tagged = gearmod.by_effort([src])[0]
+    tagged = gearsources.by_effort([src])[0]
     assert tagged["effort"] == "hard" and tagged["effort_basis"] == "drop rate unknown (1 kill counted)"
-    assert gearmod.item_effort_basis([src], gearmod.HARD) == tagged["effort_basis"]
+    assert gearsources.item_effort_basis([src], geartables.HARD) == tagged["effort_basis"]
     counted = {**src, "chance_pct": 20.0, "kills": 80}
-    assert "effort_basis" not in gearmod.by_effort([counted])[0]
-    assert gearmod.item_effort_basis([src, counted], gearmod.source_effort(counted)) is None
-    line = gearmod.source_text(src)
+    assert "effort_basis" not in gearsources.by_effort([counted])[0]
+    assert gearsources.item_effort_basis([src, counted], gearsources.source_effort(counted)) is None
+    line = gearbis.source_text(src)
     assert "100%" not in line and "no drop rate known (1 kill counted)" in line
     # The dungeon's odds: an unknown next to a counted rate, the counted one stands.
     thin = {"chance_pct": raw["pct"], "kills": raw["kills"], "boss": "B"}

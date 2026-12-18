@@ -10,19 +10,14 @@ import re
 import sqlite3
 
 import wowstats.analysis.prep.base as B
-from wowstats import (
-    classguide,
-    coverage,
-    forever,
-    gear,
-    profcaps,
-)
+from wowstats import classguide, coverage, forever, profcaps
 from wowstats import quests as questsmod
 from wowstats import timebounds as tb
 from wowstats.analysis.prep.base import OFFLINE_S, _flt, _int, _iso, _json_list, _local, _on
 from wowstats.analysis.prep.dungeons import _online_in
 from wowstats.analysis.prep.fields import _extra, _ids
 from wowstats.analysis.prep.schema import PASSIVE_LAST
+from wowstats.gear import sheets as gearsheets
 from wowstats.stores import (
     event_seconds,
     pick_splits,
@@ -340,7 +335,7 @@ def _slots_of(sheet: dict) -> dict:
 
 
 def _gear(db, rows) -> None:
-    worn = gear.worn_rows(rows)
+    worn = gearsheets.worn_rows(rows)
     sheets = sorted(worn, key=event_seconds)
     if not sheets:
         return
@@ -352,7 +347,8 @@ def _gear(db, rows) -> None:
     for sh in sheets:
         prev = kept[-1] if kept else None
         if prev and (event_seconds(sh) == event_seconds(prev) or (
-                gear.worn_source(sh) != gear.worn_source(prev) and event_seconds(sh) - event_seconds(prev) <= OFFLINE_S
+                gearsheets.worn_source(sh) != gearsheets.worn_source(prev)
+                and event_seconds(sh) - event_seconds(prev) <= OFFLINE_S
                 and _slots_of(sh) == _slots_of(prev))):
             continue
         kept.append(sh)
@@ -367,10 +363,10 @@ def _gear(db, rows) -> None:
                          _int(it.get("slot")), it.get("slot_name"), _int(it.get("item_id")), it.get("name"),
                          _int(it.get("quality")), _int(it.get("item_level")), _int(it.get("req_level"))))
     db.executemany("INSERT INTO gear_sheets VALUES (?,?,?,?,?,?,?,?,?,?)", hist)
-    # The sheet in force, as the page and the MCP pick it (gear.pick_sheet):
+    # The sheet in force, as the page and the MCP pick it (gearsheets.pick_sheet):
     # an exact one before one dated by a commit or the run, and the items
     # of the newest sheet that has any when the newest has none to say.
-    g = gear.pick_sheet(worn)
+    g = gearsheets.pick_sheet(worn)
     out = []
     for it in _items(g):
         iid = _int(it.get("item_id"))

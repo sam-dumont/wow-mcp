@@ -9,9 +9,9 @@ import pytest
 
 from tests import degraded as D
 from tests.plan.test_price import bare, numbers
-from wowstats import plan as planmod
 from wowstats.mcp import tools as T
 from wowstats.mcp.store import Store as MStore
+from wowstats.plan import planner
 from wowstats.plan import price as P
 
 pytestmark = pytest.mark.usefixtures("demo_clock")
@@ -36,13 +36,13 @@ def answered(request, tmp_path_factory):
     env = {"VL_URL": vl.url, "VM_URL": vl.url, "ANALYSIS_STATE_DIR": str(tmp_path_factory.mktemp(sc)),
            "DEFAULT_CHAR": D.CHAR}
     ctx = T.Ctx(store=MStore(vl_url=env["VL_URL"], vm_url=env["VM_URL"]), default_char=D.CHAR, env=env)
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     T._MISSING.clear()
     plain = T.call(ctx, "price_options", {"char": D.CHAR, "hours": 2})
     asked = T.call(ctx, "price_options", {"char": D.CHAR, "hours": 2, "options": OPTIONS})
     yield sc, plain, asked
     vl.close()
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
 
 
 def missing(out: dict) -> list[dict]:

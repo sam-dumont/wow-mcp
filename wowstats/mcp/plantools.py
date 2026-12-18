@@ -27,16 +27,18 @@ import wowstats.mcp.geartools as GT
 import wowstats.mcp.markettools as MT
 import wowstats.mcp.reads as R
 import wowstats.mcp.tools as T
-from wowstats import analysis, balance, forever, holdings, news, options, plan, pvpguide, trainers
-from wowstats import gear as gearmod
-from wowstats.analysis import kb, routeadvice
+from wowstats import balance, forever, holdings, news, options, pvpguide, trainers
+from wowstats.analysis import kb, keeping, routeadvice, statefiles
 from wowstats.durations import dur
+from wowstats.gear import bis as gearbis
+from wowstats.gear import tables as geartables
+from wowstats.gear import weights as gearweights
 from wowstats.links import dungeon_guides, dungeon_url
 from wowstats.money import price_text
 from wowstats.options import formula, horizon
 from wowstats.options.formula import num
 from wowstats.plan import estimate as E
-from wowstats.plan import price, store, write
+from wowstats.plan import planner, price, store, write
 from wowstats.stores import opt_num
 
 from .store import SourceError
@@ -58,14 +60,14 @@ def _env(ctx: C.Ctx) -> dict:
 def _inputs(ctx: C.Ctx, args: dict) -> dict:
     char = R.resolve_char(ctx, args).replace(" ", "-")
     # The weights' mode (gear's `mode`); Leveling is the cache's plain entry.
-    mode = gearmod.mode_key(args["mode"]) if args.get("mode") else None
-    # PvP rewards: gear's `pvp` when asked, else the saved toggle (plan.inputs).
+    mode = gearweights.mode_key(args["mode"]) if args.get("mode") else None
+    # PvP rewards: gear's `pvp` when asked, else the saved toggle (planner.inputs).
     pvp = C.truthy(args["pvp"]) if args.get("pvp") is not None else None
     worn = R.bnet_worn(ctx, char) if R.bnet_vm_url(ctx) else None
     views = R._views(ctx)
-    return plan.inputs(_env(ctx), char, store=ctx.store, battlenet=worn,
-                       gear_inputs=lambda: views.gear_inputs(char), gear_key=views.inputs_key(char), mode=mode,
-                       pvp=pvp)
+    return planner.inputs(_env(ctx), char, store=ctx.store, battlenet=worn,
+                          gear_inputs=lambda: views.gear_inputs(char), gear_key=views.inputs_key(char), mode=mode,
+                          pvp=pvp)
 
 
 def _no_data(char: str, why: str) -> dict:
@@ -150,8 +152,8 @@ def t_plan_session(ctx: C.Ctx, args: dict) -> dict:
         return got
 
     try:
-        out = plan.plan(_env(ctx), char, hours, str(args.get("constraints") or "")[:300],
-                        args.get("context") or None, store=ctx.store, options=priced_and_coached)
+        out = planner.plan(_env(ctx), char, hours, str(args.get("constraints") or "")[:300],
+                           args.get("context") or None, store=ctx.store, options=priced_and_coached)
     except LookupError as e:
         return _no_data(char, str(e))
     e = out["estimate"]
@@ -517,7 +519,7 @@ def _rebadge(o: dict, slot: str, standing: str | None) -> dict:
     slot's scale, its words and colour with it. Nothing to do when they agree or either share is unknown, nor
     for a ring or trinket: the slot's standing is one of the pair, an option's the one it replaces (34% beside
     the slot's 87%: not the same item, so no ratio)."""
-    if slot in {gearmod.SLOT_NAMES[i] for i in gearmod.PAIRED}:
+    if slot in {geartables.SLOT_NAMES[i] for i in geartables.PAIRED}:
         return o
     m = _STANDING.match(standing or "")
     worn_a = o.get("bis_pct_worn")
@@ -528,8 +530,8 @@ def _rebadge(o: dict, slot: str, standing: str | None) -> dict:
         return o
     pct = round(o["bis_pct"] * worn_p / worn_a)
     out = {**o, "bis_pct": pct, "bis_pct_worn": worn_p, "delta_pct": pct - worn_p,
-           "bis_tier": gearmod.bis_tier(pct, pct >= 100), "bis_tier_worn": gearmod.bis_tier(worn_p, worn_p >= 100)}
-    out["line"] = gearmod.gain_words({**out, "slot_name": slot})
+           "bis_tier": gearbis.bis_tier(pct, pct >= 100), "bis_tier_worn": gearbis.bis_tier(worn_p, worn_p >= 100)}
+    out["line"] = gearbis.gain_words({**out, "slot_name": slot})
     return out
 
 
@@ -604,14 +606,14 @@ def t_gear_options(ctx: C.Ctx, args: dict, plain: dict | None = None) -> dict:
     is on sale): one call answers "my upgrades and how to get each"."""
     # Scored in gear's mode (lvl, pvp, pve), like gear without options
     # (MCP eval pve_shoulder, 2026-11-24: options answered the Leveling picks).
-    mode, mode_from = gearmod.mode_key(args.get("mode")), args.get("mode_from")
+    mode, mode_from = gearweights.mode_key(args.get("mode")), args.get("mode_from")
     inp = _inputs(ctx, args)
     p = E.pace(inp)
     m = E.mounts(inp, p)
     dl = E.dungeons(inp, p, m)
     zone = R.current_zone(ctx, R.resolve_char(ctx, args))
     requested = mode
-    mode = gearmod.mode_at_level(requested, inp["level"])
+    mode = gearweights.mode_at_level(requested, inp["level"])
     mode_from = GT._gear_mode_from(requested, mode, mode_from)
     slot, item = (str(args.get(k) or "").strip().lower() for k in ("slot", "item"))
     # The Favor gear plan, kept for the day in the character's copy (prep once, serve static).
@@ -624,7 +626,7 @@ def t_gear_options(ctx: C.Ctx, args: dict, plain: dict | None = None) -> dict:
     # the server's own runner cuts a tool result at 40,000 (mcp.auto.RESULT_CHARS). Every way of that
     # fixture's 15 slots was 392,380 characters (2026-12-08).
     out = {"char": inp["who"]["char"], "level": inp["level"], "zone": zone, "spec": inp.get("gear_spec"),
-           "mode": gearmod.modes_out(mode, inp["level"]), "mode_from": mode_from,
+           "mode": gearweights.modes_out(mode, inp["level"]), "mode_from": mode_from,
            "pvp_rewards": {"counted": bool(args.get("pvp")) or mode == "pvp",
                            "from": "the PvP mode" if mode == "pvp" else args.get("pvp_from") or "the default (off)"},
            **({"equipped_sets": plain["equipped_sets"]} if plain and plain.get("equipped_sets") else {}),
@@ -824,7 +826,7 @@ def _holdings(ctx: C.Ctx, inp: dict) -> dict | None:
 def t_whats_new(ctx: C.Ctx, args: dict) -> dict:
     days = int(args.get("days") or 7)
     char = R.resolve_char(ctx, args).replace(" ", "-")
-    s = analysis.load_state({k: v for k, v in ctx.environ().items() if k.startswith("ANALYSIS_")}, char)
+    s = statefiles.load_state({k: v for k, v in ctx.environ().items() if k.startswith("ANALYSIS_")}, char)
     if not s:
         return {"answer": None, "why": "no play analysis yet for this character (the analyse tool runs one)"}
     since = (datetime.now(UTC) - timedelta(days=days)).isoformat(timespec="seconds")
@@ -855,8 +857,8 @@ def t_whats_new(ctx: C.Ctx, args: dict) -> dict:
     return {**({"as_of": s["as_of"]} if s.get("as_of") else {}), "since": since, "new": new,
             "confirmed_again": still[:10], "dropped": dropped[:10],
             **({"rules_ended": ended} if ended else {}),
-            # Held lines (on findings to revalidate) apart: analysis.standing.
-            "nudges": (lines := analysis.standing(s, route))["nudges"], "on_hold": lines["on_hold"],
+            # Held lines (on findings to revalidate) apart: keeping.standing.
+            "nudges": (lines := keeping.standing(s, route))["nudges"], "on_hold": lines["on_hold"],
             **({"current_route": routeadvice.current(route)} if route else {}),
             "updated": s.get("updated"), "age": R.analysis_age(ctx, char),
             "note": "Each night every kept finding's SQL runs again on the latest data and its numbers are recomputed, "

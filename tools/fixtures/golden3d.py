@@ -412,9 +412,9 @@ HIDE_HAIR = rid(700)  # HelmetGeosetVis: a helmet that hides the hair
 
 
 def item_kind_rows(gear_ref=None, items=ITEMS) -> dict[int, tuple[int, int, int]]:
-    from wowstats import gear
+    from wowstats.gear import refdata as gearrefdata
 
-    ref = gear_ref or gear.reference()
+    ref = gear_ref or gearrefdata.reference()
     out = {}
     for item in items:
         if item in TEST_ITEMS:

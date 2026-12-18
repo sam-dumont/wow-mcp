@@ -214,7 +214,7 @@ def test_realm_only_prices_stay_private_even_with_a_known_race(lab):
 def test_only_one_of_the_selected_characters_own_keys_sets_the_default(lab, shared, label):
     from types import SimpleNamespace
 
-    from wowstats import analysis
+    from wowstats.analysis import runner
     from wowstats.mcp import tools
     from wowstats.plan import facts
 
@@ -228,7 +228,7 @@ def test_only_one_of_the_selected_characters_own_keys_sets_the_default(lab, shar
     trend = tools.t_prices(ctx, {"item": "505"})
     assert trend["house"] == {"ruleset": "Normal", "faction": label} and trend["items"][0]["latest_copper"] == 55
     assert facts.prices(own, shared=loc, char=BRAM)[505]["copper"] == 55
-    rows = analysis.prices_for(own, env, BRAM)
+    rows = runner.prices_for(own, env, BRAM)
     assert ahsource.market({"items": rows}, faction=None, money=None)["items"][505]["price_copper"] == 55
     assert facts.prices(own, shared=loc, char="No-Data") == {}
 
@@ -240,7 +240,7 @@ def test_only_one_of_the_selected_characters_own_keys_sets_the_default(lab, shar
         assert got["items"][0]["blackwater"]["latest_copper"] == 75
     else:
         assert tools.t_prices(ctx, {"item": "505"})["items"] == []
-        assert analysis.prices_for(own, env, BRAM) == [] and facts.prices(own, shared=loc, char=BRAM) == {}
+        assert runner.prices_for(own, env, BRAM) == [] and facts.prices(own, shared=loc, char=BRAM) == {}
     def explicit(faction):
         return tools.t_prices(ctx, {"item": "505", "ruleset": "Normal", "faction": faction})
     assert explicit("Neutral")["items"][0]["latest_copper"] == 75

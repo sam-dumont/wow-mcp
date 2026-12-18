@@ -47,10 +47,10 @@ class Items:
         hit = self.table.get(item_id)
         if hit:
             return hit
-        from wowstats import gear
+        from wowstats.gear import refdata as gearrefdata
 
         with contextlib.suppress(Exception):
-            ref = gear.reference()
+            ref = gearrefdata.reference()
             info = ref.item(item_id) or {}
             return ((ref.data.get("names") or {}).get(str(item_id)) or forever.item_name(item_id),
                     info.get("quality"))

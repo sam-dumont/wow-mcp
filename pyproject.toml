@@ -131,7 +131,7 @@ artifacts = ["wowstats/kb/kb.sqlite"]
 # Polestar's Codex drop rows (GPL-3.0) for the items ForeverDB.net saw drop from a boss
 # (tools/codex_drops/export.py), read by wowstats/gear to check ForeverDB's boss and rate.
 "data/codex-drops.json" = "wowstats/data/codex-drops.json"
-# The analysis' knowledge base (wowstats/analysis/__init__.py): Polestar's game data and notes (GPL-3.0), and short
+# The analysis' knowledge base (wowstats/analysis): Polestar's game data and notes (GPL-3.0), and short
 # notes written from open sources, each with its source; read by wowstats/analysis/kb.py.
 "data/kb-reference.json.gz" = "wowstats/data/kb-reference.json.gz"
 # Forever's quest names and instances (forever-db GPL-3.0, client tables as facts: docs/forever-reference.md),

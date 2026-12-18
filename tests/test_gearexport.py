@@ -24,8 +24,11 @@ import re
 
 import pytest
 
-from wowstats import gear, levelweights
 from wowstats import gearexport as gx
+from wowstats import itemdata, levelweights
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import tables as geartables
+from wowstats.gear import weights as gearweights
 
 # Our item stat -> the addon's item stat and how many of ours make one of its.
 ITEM_KEYS = {"str": ("str", 1), "agi": ("agi", 1), "sta": ("sta", 1), "int": ("int", 1), "spi": ("spi", 1),
@@ -133,12 +136,12 @@ def items_for(cls: str) -> list[dict]:
     weapons only of the kind it shoots (only casters shoot wands); no test
     weapon in a glove slot (ForeverDB counts DPS on weapon slots only)."""
     out = []
-    for it in gear.game_items()["items"].values():
+    for it in itemdata.game_items()["items"].values():
         if not it.get("stats"):
             continue
-        if it["stats"].get("dps") and it["inv"] not in RANGED | gear.MELEE_INV:
+        if it["stats"].get("dps") and it["inv"] not in RANGED | geartables.MELEE_INV:
             continue
-        if it["inv"] in RANGED and it["stats"].get("dps") and (it["subclass"] == gear.WAND_SUBCLASS) != (
+        if it["inv"] in RANGED and it["stats"].get("dps") and (it["subclass"] == geartables.WAND_SUBCLASS) != (
                 cls in CASTERS):
             continue
         out.append(it)
@@ -146,8 +149,8 @@ def items_for(cls: str) -> list[dict]:
 
 
 def ours(cls: str, spec: str, mode: str) -> dict:
-    ref = type("R", (), {"spec_weights": staticmethod(lambda c, k: gear.weights_data()["specs"][c][k])})()
-    w, _ = gear.weights_for(ref, cls, spec, mode, 60)
+    ref = type("R", (), {"spec_weights": staticmethod(lambda c, k: gearrefdata.weights_data()["specs"][c][k])})()
+    w, _ = gearweights.weights_for(ref, cls, spec, mode, 60)
     return w
 
 
@@ -156,8 +159,8 @@ def info(it: dict) -> dict:
 
 
 def test_every_foreverdb_key_has_a_mapping():
-    keys = {k for specs in gear.weights_data()["specs"].values() for e in specs.values()
-            for m in gear.MODES for k in e.get(m, {})}
+    keys = {k for specs in gearrefdata.weights_data()["specs"].values() for e in specs.values()
+            for m in geartables.MODES for k in e.get(m, {})}
     missing = keys - set(gx.MAPPING)
     assert not missing, f"no gearexport.MAPPING entry for {sorted(missing)}"
     for k in keys:
@@ -168,26 +171,26 @@ def test_every_foreverdb_key_has_a_mapping():
 
 
 def test_every_spec_and_mode_exports():
-    for cls, specs in gear.weights_data()["specs"].items():
+    for cls, specs in gearrefdata.weights_data()["specs"].items():
         for spec in specs:
-            for mode in gear.MODES:
+            for mode in geartables.MODES:
                 e = gx.export(cls, spec, mode)
                 assert e["flb"].startswith(f"FLB1;{cls};{spec};{e['setup']};")
                 ups = [b.split(":", 1)[0] for b in e["flb"].split(";")[4].split("/")]
                 # All modes export the same six modelled brackets below 60, then the cap.
                 assert ups == (["10", "20", "30", "40", "50", "59", "60"] if
                                levelweights.for_level(cls, spec, 30) else ["59", "60"]), (cls, spec, mode)
-                assert e["flb"].endswith(";wow-stats " + gear.MODES[mode])
-                assert e["pawn"].startswith(f'( Pawn: v1: "wow-stats {gear.MODES[mode]}": Class={cls.title()}, ')
+                assert e["flb"].endswith(";wow-stats " + geartables.MODES[mode])
+                assert e["pawn"].startswith(f'( Pawn: v1: "wow-stats {geartables.MODES[mode]}": Class={cls.title()}, ')
                 assert len(e["name"]) <= 24 and not set(e["name"]) & set(';|"')
 
 
 def test_worked_example_gordoks_gauntlets():
-    it = gear.game_items()["items"]["18367"]
+    it = itemdata.game_items()["items"]["18367"]
     w = ours("PRIEST", "shadow", "lvl")
     flb = parse_flb(gx.flb_string("PRIEST", "shadow", "lvl"))
     expected = 14 * w["critRating"] + 10 * w["int"] + 11 * w["dmgheal"]
-    assert gear.score_with(info(it), w) == pytest.approx(expected)
+    assert gearweights.score_with(info(it), w) == pytest.approx(expected)
     assert addon_score(it, flb) == pytest.approx(expected)
 
 
@@ -197,24 +200,24 @@ def test_flb_scores_items_as_we_do(cls, spec, mode):
     flb = parse_flb(gx.flb_string(cls, spec, mode, "dualwield"))
     items = items_for(cls)
     for it in items:
-        assert addon_score(it, flb, cls=cls) == pytest.approx(gear.score_with(info(it), w), abs=1e-6), it["name"]
+        assert addon_score(it, flb, cls=cls) == pytest.approx(gearweights.score_with(info(it), w), abs=1e-6), it["name"]
         if it["inv"] in (13, 22) and it["stats"].get("dps"):
             assert addon_score(it, flb, off_hand=True, cls=cls) == pytest.approx(
-                gear.score_with(info(it), w, as_offhand=True), abs=1e-6), it["name"]
+                gearweights.score_with(info(it), w, as_offhand=True), abs=1e-6), it["name"]
 
 
 @pytest.mark.parametrize(("cls", "spec", "mode"), CASES)
 def test_every_flb_bracket_scores_items_as_the_page_does_at_its_level(cls, spec, mode):
-    """Each exported bracket against gear.weights_for at its top level."""
-    ref = gear.reference()
+    """Each exported bracket against gearweights.weights_for at its top level."""
+    ref = gearrefdata.reference()
     items = items_for(cls)
     for up_to, flb in parse_flb_brackets(gx.flb_string(cls, spec, mode, "dualwield")).items():
-        w, _ = gear.weights_for(ref, cls, spec, mode, up_to)
+        w, _ = gearweights.weights_for(ref, cls, spec, mode, up_to)
         for it in items:
             # The string carries three decimals (gx._fmt), so each weight is off
             # by at most 0.0005 and the score by that much per stat point.
             bound = 5e-4 * sum(abs(v) for v in it["stats"].values()) + 1e-6
-            assert addon_score(it, flb, cls=cls) == pytest.approx(gear.score_with(info(it), w), abs=bound), \
+            assert addon_score(it, flb, cls=cls) == pytest.approx(gearweights.score_with(info(it), w), abs=bound), \
                 (up_to, it["name"])
 
 
@@ -227,7 +230,7 @@ def test_pawn_ranks_items_as_we_do(cls, spec, mode):
     pw = pawn_import(gx.pawn_string(cls, spec, mode), cls, "dualwield")
     items = [it for it in items_for(cls) if not (cls == "HUNTER" and "rangedHit" in it["stats"])]
     for it in items:
-        assert addon_score(it, pw, cls=cls) == pytest.approx(gear.score_with(info(it), w), abs=1e-3), it["name"]
+        assert addon_score(it, pw, cls=cls) == pytest.approx(gearweights.score_with(info(it), w), abs=1e-3), it["name"]
 
 
 def test_hunter_pawn_says_what_it_loses():
@@ -280,16 +283,16 @@ ADDON_PAWN = {
     "OffHandDps", "OneHandDps", "TwoHandDps", "RangedDps", "Speed", "MeleeSpeed", "MainHandSpeed", "OffHandSpeed",
     "OneHandSpeed", "TwoHandSpeed", "RangedSpeed", "SpeedBaseline", "SpellPower"}
 # The weight per 1% of each "+X%" key, as ours per point of rating times the
-# rating a percent (gear.PCT_RATING; expertise 10 a percent).
+# rating a percent (geartables.PCT_RATING; expertise 10 a percent).
 PCT_KEYS = {"critPct": ("critRating", 14), "hitPct": ("hitRating", 10), "rhitPct": ("hitRating", 10),
             "expPct": ("expertise", 10), "dodgePct": ("dodgeRating", 12), "parryPct": ("parryRating", 15),
             "blockPct": ("blockRating", 5)}
 
 
 def every_export():
-    for cls, specs in gear.weights_data()["specs"].items():
+    for cls, specs in gearrefdata.weights_data()["specs"].items():
         for spec in specs:
-            for mode in gear.MODES:
+            for mode in geartables.MODES:
                 yield cls, spec, mode, gx.export(cls, spec, mode)
 
 

@@ -25,10 +25,8 @@ from datetime import UTC, datetime, timedelta
 
 from wowstats import (
     ahshared,
-    analysis,
     dungeonquests,
     forever,
-    gear,
     journal,
     missing,
     names,
@@ -39,10 +37,16 @@ from wowstats import (
     timebounds,
     trainers,
 )
-from wowstats.analysis import kb, pages, prep, semantic, standing
+from wowstats.analysis import kb, keeping, pages, prep, runner, semantic, statefiles
+from wowstats.analysis.keeping import standing
 from wowstats.analysis.prep import TRAVEL  # the route position's rule, one copy
 from wowstats.eventstore import events_location
-from wowstats.gear import BADGE
+from wowstats.gear import advice as gearadvice
+from wowstats.gear import dungeons as geardungeons
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import sheets as gearsheets
+from wowstats.gear import tables as geartables
+from wowstats.gear.bis import BADGE
 from wowstats.stores import env_account, opt_num, parse_t
 
 LEVELING = re.compile(r"^forever/(alliance|horde)/")
@@ -150,17 +154,18 @@ def gather(env: dict, char: str | None = None, now: float | None = None, store=N
     gi = gear_inputs if gear_inputs and gear_inputs.get("available") else None
     if gi is not None:
         gi = {**gi, "pvp": pvp}
-    with contextlib.suppress(gear.GearError):
+    with contextlib.suppress(geartables.GearError):
         if gi is not None:
-            advice = gear.advise(gear.reference(), gi["sheet"], every=True, mode=mode, **gear.gear_args(gi))
-            loot = gear.instance_loot(gear.reference(), gi["sheet"], level=gi["level"], weights=gi["weights"],
-                                      bis=advice.get("bis_by_slot"), mode=mode, held=gi.get("held"),
-                                      fights=gi.get("fights"))
+            ref = gearrefdata.reference()
+            advice = gearadvice.advise(ref, gi["sheet"], every=True, mode=mode, **geardungeons.gear_args(gi))
+            loot = geardungeons.instance_loot(ref, gi["sheet"], level=gi["level"], weights=gi["weights"],
+                                              bis=advice.get("bis_by_slot"), mode=mode, held=gi.get("held"),
+                                              fights=gi.get("fights"))
         else:
-            advice = gear.advise_rows(rows, analysis.weights_for(env, char), battlenet=battlenet, mode=mode,
-                                      pvp=pvp)
-            loot = gear.instance_loot_rows(rows, analysis.weights_for(env, char),
-                                           (advice or {}).get("bis_by_slot"), mode=mode)
+            advice = gearadvice.advise_rows(rows, runner.weights_for(env, char), battlenet=battlenet, mode=mode,
+                                            pvp=pvp)
+            loot = geardungeons.instance_loot_rows(rows, runner.weights_for(env, char),
+                                                   (advice or {}).get("bis_by_slot"), mode=mode)
     # The player's own ForeverDB records: his drop rates beside ForeverDB.net's
     # and where his quests' objectives are (wowstats.ownobs).
     from wowstats import ownobs
@@ -180,8 +185,8 @@ def gather(env: dict, char: str | None = None, now: float | None = None, store=N
         cp = copies.of(store, char, rows=rows)
         with cp.scored(advice, char) as sem:
             inp = extract(cp, knowledge, route.reference(), advice=advice, scans=scans,
-                          state=analysis.load_state(env, char), now=now, loot=loot,
-                          bags=gear.newest_bags(rows),
+                          state=statefiles.load_state(env, char), now=now, loot=loot,
+                          bags=gearsheets.newest_bags(rows),
                           done=quests.completed(rows, battlenet=battlenet) if battlenet else None, sem=sem)
     inp["who"]["char"] = inp["who"].get("char") or char
     inp["own"] = {"quest_pos": own["quest_pos"]}
@@ -1252,11 +1257,11 @@ def extract(db, knowledge, ref, *, advice: dict | None = None, scans: dict | Non
     ups = upgrades(sem, (advice or {}).get("upgrades_all") or [])
     for u in ups:
         u["ah_copper"] = (scans.get(u.get("item_id")) or {}).get("copper")
-    from wowstats.analysis import rank, routeadvice
+    from wowstats.analysis import routeadvice
 
     st = state or {}
     coaching_route = routeadvice.context(sem, ref, pos, st)
-    findings = rank((st.get("findings") or {}).values())  # judged under today's definitions first, as the page
+    findings = keeping.rank((st.get("findings") or {}).values())  # judged under today's definitions first, as the page
     dungeons = dungeons_near(level)
     runs = dungeon_runs_kb(knowledge, side)
     worn_ids = sorted({_i(i.get("item_id")) for i in ((advice or {}).get("slots") or [])
@@ -1304,7 +1309,7 @@ def extract(db, knowledge, ref, *, advice: dict | None = None, scans: dict | Non
         "gold_rate": gold_rate(db, now=now, sem=sem, levels=levels),
         "loot_value": loot_value(db, cards, scans, now=now, sem=sem),
         # What the plan acts on: findings judged under today's definitions
-        # and the nudges standing on them (analysis.standing, review 6).
+        # and the nudges standing on them (keeping.standing, review 6).
         "findings": [{"key": f.get("key"), "title": f.get("title"), "text": f.get("text")}
                      for f in [f for f in findings if not f.get("doubtful") and not f.get("revalidate")
                                and not routeadvice.past_finding(f, coaching_route)][:10]],

@@ -17,7 +17,8 @@ import pytest
 
 from tests import degraded as D
 from wowstats import coverage
-from wowstats.analysis import TABLES, duck, prep, state
+from wowstats.analysis import duck, prep, state
+from wowstats.analysis.readable import TABLES
 
 
 def _open(rows):

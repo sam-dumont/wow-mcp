@@ -27,12 +27,12 @@ from wowstats.analysis import copies, drive, pages
 from wowstats.analysis.semantic import Metrics
 from wowstats.durations import dur
 from wowstats.eventcache import norm_char
+from wowstats.gear import worn as gearworn
 from wowstats.mcp.common import Ctx, ToolError, cf, one_row, rec
 from wowstats.stores import SourceError as ViewsSourceError
 from wowstats.stores import opt_num
 from wowstats.views import talent_spells_seen
 
-from .. import gear as gearmod
 from ..eventstore import generation_of
 from ..stores import (
     pick_sheet,
@@ -253,7 +253,7 @@ def bnet_worn(ctx: Ctx, char: str) -> list[int]:
     """The item ids Battle.net says the character wears now, read live for
     the planner's quest answer (wowstats.quests.with_battlenet), or [] when
     this person's Battle.net data may not reach the model (bnet_vm_url)."""
-    return quests.worn_ids(gearmod.armory_worn(_views(ctx).store, char)) if bnet_vm_url(ctx) else []
+    return quests.worn_ids(gearworn.armory_worn(_views(ctx).store, char)) if bnet_vm_url(ctx) else []
 
 
 def _views(ctx: Ctx):

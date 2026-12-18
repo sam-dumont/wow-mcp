@@ -42,15 +42,14 @@ def fixed_part() -> tuple[dict, dict[str, int], int]:
     """The system prompt and tools as one request's head, each lane's first
     message in characters, and the shared rules' characters (the synthesis'
     first message carries them too)."""
-    from wowstats import analysis
-    from wowstats.analysis import drive, prep
+    from wowstats.analysis import drive, prep, runner
     from wowstats.mcp import auto
     from wowstats.mcp import tools as T
 
     with gzip.open(ROOT / "tests" / "data" / "analysis-events.jsonl.gz") as f:
         rows = [json.loads(x) for x in f]
     prep.query = lambda store, stream, char: [dict(r) for r in rows]
-    analysis.other_players = lambda *a: set()
+    runner.other_players = lambda *a: set()
     env = {"ANALYSIS_STATE_DIR": tempfile.mkdtemp(), "KB_GAME_TABLES": "off", "VL_URL": "http://unused"}
 
     class Store:

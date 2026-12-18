@@ -5,7 +5,11 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import crafting, forever, gear
+from wowstats import craftdata, forever
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import sources as gearsources
+from wowstats.gear import tables as geartables
+from wowstats.gear import weights as gearweights
 from wowstats.plan import tripcost
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "fixtures"))
@@ -17,7 +21,7 @@ import roster_history  # noqa: E402
 
 @pytest.mark.parametrize("c", roster.CHARACTERS, ids=lambda c: c.cls.lower())
 def test_every_saved_outfit_is_wearable_and_its_sources_are_open(c):
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     index = roster.CHARACTERS.index(c) + 1
     start = roster_history.ZONES[c.cls][0][0]
     slots = {row["slot"] for row in roster.starter_gear(c)}
@@ -36,7 +40,7 @@ def test_every_saved_outfit_is_wearable_and_its_sources_are_open(c):
             if event["feed"] != "wow-gear":
                 continue
             prof = {p["name"]: p["rank"] for p in json.loads(event["professions"])}
-            who = gear.Who(c.cls, level, side, c.race_id, {}, set(), c.zone)
+            who = gearsources.Who(c.cls, level, side, c.race_id, {}, set(), c.zone)
             items = json.loads(event["items"])
             if first:
                 assert {5, 7, 8, 16} <= {it["slot"] for it in items}
@@ -48,7 +52,7 @@ def test_every_saved_outfit_is_wearable_and_its_sources_are_open(c):
                 info = ref.item(iid)
                 # For a level-free quest reward the planner approximates an advice level
                 # from item level. The game enforces the quest and its actual equip gate.
-                usable, why, _ = gear.usability(ref, info, c.cls, level, who)
+                usable, why, _ = gearweights.usability(ref, info, c.cls, level, who)
                 assert usable and (info["req"] or 1) <= level, (c.name, level, it, why)
                 sources = ref.data["sources"].get(str(iid), [])
                 if (c.race, c.cls) == ("Troll", "MAGE") and iid in roster.TROLL_MAGE_LOADOUT:
@@ -61,10 +65,10 @@ def test_every_saved_outfit_is_wearable_and_its_sources_are_open(c):
                                and ((forever.quest(qid) or {}).get("min_level") or 0) <= level
                                for qid in quests), (c.name, level, it)
                 for s in sources:
-                    if s["kind"] == "craft" and iid in crafting.reference()["_bop"]:
+                    if s["kind"] == "craft" and iid in craftdata.reference()["_bop"]:
                         assert prof.get(s["profession"], 0) >= s["skill"], (c.name, level, it, s)
                     if s["kind"] == "reputation":
-                        assert rep.get(s["faction"], 0) >= gear.STANDING_IDS[s["standing"]], (c.name, level, it)
+                        assert rep.get(s["faction"], 0) >= geartables.STANDING_IDS[s["standing"]], (c.name, level, it)
     assert not first
 
 

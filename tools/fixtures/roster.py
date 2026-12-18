@@ -14,7 +14,9 @@ import json
 from collections import Counter
 from dataclasses import dataclass
 
-from wowstats import classguide, gear
+from wowstats import classguide
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import tables as geartables
 
 
 @dataclass(frozen=True)
@@ -113,12 +115,12 @@ def starter_gear(c: Character) -> list[dict]:
 def equipment_rows(item_ids: tuple[int, ...]) -> list[dict]:
     from generate import BNET_SLOTS
 
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     items = []
     slots = set()
     for iid in item_ids:
         info = ref.item(iid)
-        slot = next(s for s in gear.SLOTS_OF[info["inv"]] if s not in slots)
+        slot = next(s for s in geartables.SLOTS_OF[info["inv"]] if s not in slots)
         slots.add(slot)
         items.append({"slot": slot, "slot_name": BNET_SLOTS[slot].replace("_", " ").title(), "item_id": iid,
                       "name": ref.data["names"][str(iid)], "item_level": info["ilvl"],

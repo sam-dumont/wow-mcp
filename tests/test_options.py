@@ -10,7 +10,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from wowstats import crafting, options, travel
+from wowstats import craftdata, crafting, options, travel
 from wowstats.options import formula, horizon
 from wowstats.plan import vsguide
 
@@ -21,7 +21,7 @@ HOME, PORT, GLADE, SNOW = 1, 2, 9, 52
 def cooldown_recipe() -> tuple[int, dict, int, int]:
     """A recipe with a cooldown of a day or more, taught by a pattern, with reagents: (spell, recipe,
     pattern item, the pattern's skill)."""
-    ref = crafting.reference()
+    ref = craftdata.reference()
     for sp, r in sorted(ref["recipes"].items(), key=lambda kv: (kv[1].get("p") != 197, kv[0])):
         if (r.get("cd") or 0) >= 24 * 3_600_000 and r.get("r") and r.get("i"):
             for p in ref["_teaches"].get(int(sp), []):
@@ -54,9 +54,9 @@ def world(monkeypatch):
     profit_item = {"price_copper": 200000, "median_copper": 200000, "median_days": 5, "gone_per_day": 3,
                    "gone_pairs": 4, "gone_days": 5, "listed": 10}
     prices = {r["i"]: profit_item, **{i: {"price_copper": 100} for i, _n in r["r"]}}
-    who = crafting.Who(ranks={r["p"]: skill}, caps={r["p"]: 300}, known={r["p"]: set()}, side="Alliance",
-                       prices=prices, money=30000, auction_faction="Alliance", flight_nodes={HOME, PORT},
-                       flight_times={(HOME, PORT): {"median_s": 120, "n": 3}})
+    who = craftdata.Who(ranks={r["p"]: skill}, caps={r["p"]: 300}, known={r["p"]: set()}, side="Alliance",
+                        prices=prices, money=30000, auction_faction="Alliance", flight_nodes={HOME, PORT},
+                        flight_times={(HOME, PORT): {"median_s": 120, "n": 3}})
     raid = (TODAY + timedelta(days=10)).isoformat()
     block = {"as_of": TODAY.isoformat(), "for": {"faction": "Alliance"},
              "calendar": [{"date": raid, "in_days": 10, "events": [{"what": "raids open", "src": "https://x"}]}],
@@ -68,7 +68,7 @@ def world(monkeypatch):
              "unlocks": {"flight_paths": {"nodes": [{"id": HOME}, {"id": PORT}]},
                          "dual_spec": {"bought": "unknown", "value": {"level": 40, "cost_g": 50}, "src": "https://z",
                                        "rule": "talents.dual_spec"}, "attunements": []},
-             "professions": {"professions": [{"profession": crafting.NAMES[r["p"]], "rank": skill, "cap": 300,
+             "professions": {"professions": [{"profession": craftdata.NAMES[r["p"]], "rank": skill, "cap": 300,
                                               "cooldowns": [{"spell_id": spell, "cooldown_h": r["cd"] / 3.6e6,
                                                              "learn_skill": skill, "last_craft": "none recorded"}]}]},
              "gold": {"purse_copper": 30000, "net_per_hour_copper": 1000}}
@@ -229,7 +229,7 @@ def test_a_trip_short_of_gold_places_the_options_the_purse_covers(world):
 def test_a_vendor_pattern_the_house_takes_none_of_is_no_option(world, monkeypatch):
     # The Stormsewn patterns of exam q2: a profit per craft, but the house took 0 a day.
     line = world["recipe"]["p"]
-    ref = crafting.reference()
+    ref = craftdata.reference()
     item, spell = next((int(p), t[0]) for p, t in sorted(ref["patterns"].items())
                        if (ref["recipes"].get(str(t[0])) or {}).get("p") == line and not crafting.cooldown(t[0])
                        and isinstance(t[1], int))

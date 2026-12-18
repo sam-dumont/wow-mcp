@@ -33,7 +33,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from wowstats import gear, logsql, quests, stores
+from wowstats import logsql, quests, stores
+from wowstats.gear import sheets as gearsheets
 from wowstats.stores import Store
 
 CHAR = "Hero-Alpha"
@@ -88,8 +89,8 @@ def sheet_ev(t: float, level: int, money: int | None, sid: str | None = None, **
 
 def gear_now(rows: list[dict]) -> tuple:
     """(the sheet's time, the item ids it wears), both read paths agreeing."""
-    page = gear.pick_sheet(gear.sheet_rows(lambda q: lq(q, rows), CF))
-    plan = gear.pick_sheet([r for r in stores.dedupe(rows) if r.get("feed") == "wow-gear"])
+    page = gearsheets.pick_sheet(gearsheets.sheet_rows(lambda q: lq(q, rows), CF))
+    plan = gearsheets.pick_sheet([r for r in stores.dedupe(rows) if r.get("feed") == "wow-gear"])
     got = []
     for row in (page, plan):
         got.append((row.get("_time"), sorted(i["item_id"] for i in json.loads(row.get("items") or "[]")))
@@ -99,8 +100,8 @@ def gear_now(rows: list[dict]) -> tuple:
 
 
 def bags_now(rows: list[dict]) -> tuple:
-    page = gear.newest_bags(gear.held_rows(lambda q: lq(q, rows), CF))
-    plan = gear.newest_bags(stores.dedupe(rows))
+    page = gearsheets.newest_bags(gearsheets.held_rows(lambda q: lq(q, rows), CF))
+    plan = gearsheets.newest_bags(stores.dedupe(rows))
     assert page == plan, f"the page and the planner read different bags: {page} {plan}"
     return None if page is None else (page["t"], page["bags"], page["bank"])
 
@@ -249,7 +250,7 @@ def test_e_bags_never_read_stay_unknown():
 
 def test_e_gear_never_read_stays_unknown():
     assert gear_now([]) is None
-    assert gear_now([gear_ev(T1, None)]) == (iso(T1), []) and not gear.sheet_has_items(gear_ev(T1, None))
+    assert gear_now([gear_ev(T1, None)]) == (iso(T1), []) and not gearsheets.sheet_has_items(gear_ev(T1, None))
 
 
 def test_e_quests_no_snapshot_no_answer():

@@ -13,7 +13,8 @@ import warnings
 import pytest
 
 from tests.analysis.test_prep_altoholic import CHAR, NOW, polestar, rec, shipped
-from wowstats.analysis import TABLES, definitions, prep, semantic
+from wowstats.analysis import definitions, prep, semantic
+from wowstats.analysis.readable import TABLES
 
 warnings.filterwarnings("ignore", module="boring_semantic_layer")
 

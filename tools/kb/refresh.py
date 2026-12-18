@@ -72,11 +72,11 @@ import provider  # noqa: E402
 import researchfacts  # noqa: E402
 
 import web  # noqa: E402
-from wowstats import kbrows  # noqa: E402
 from wowstats.analysis import verbatim  # noqa: E402
 from wowstats.kb import api  # noqa: E402
 from wowstats.kb import facts as kbfacts
 from wowstats.kb import schema as kbschema
+from wowstats.kb import statements as kbstatements
 
 ROOT = Path(__file__).resolve().parents[2]
 MODEL = "claude-opus-5-5"
@@ -390,7 +390,7 @@ def official_statements() -> list[dict]:
         if not name.endswith(".json") or name.count("/") != 1:
             continue
         doc = api.document(name)
-        for s in kbrows.statements(doc):  # the groups, as the guides read them
+        for s in kbstatements.statements(doc):  # the groups, as the guides read them
             if any(kbschema.source_type(u, allow) == "official" for u in kbschema.urls(s)):
                 out.append({"id": s["id"], "text": s["text"][:400], "source_url": s["source_url"]})
     rules = (api.document("rules.json") or {"rules": {}})["rules"]

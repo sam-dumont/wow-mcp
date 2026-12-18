@@ -11,19 +11,26 @@ from wowstats import (
     gearexport,
 )
 from wowstats.analysis import copies, prep, semantic
-from wowstats.gear import gear_args
+from wowstats.gear import advice as gearadvice
+from wowstats.gear import bis as gearbis
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import rows as gearrows
+from wowstats.gear import sheets as gearsheets
+from wowstats.gear import tables as geartables
+from wowstats.gear import weights as gearweights
+from wowstats.gear import worn as gearworn
+from wowstats.gear.dungeons import gear_args
 from wowstats.mcp.common import Ctx, ToolError, limit_arg, truthy
 from wowstats.mcp.reads import copy_of
 from wowstats.money import price_text
 from wowstats.plan.facts import upgrade_facts, upgrade_key
 
 from .. import ahsource, gearfit
-from .. import gear as gearmod
 
 # One source in words and its Wowhead page: the gear advice's own (wowstats.gear),
 # shared with the analysis' upgrade_candidates so the brief says it the same way.
-_src_text = gearmod.source_text
-_src_link = gearmod.source_link
+_src_text = gearbis.source_text
+_src_link = gearbis.source_link
 
 
 def _with_text(w: dict | None) -> str | None:
@@ -69,9 +76,9 @@ def _gear_item(u: dict | None, up: dict | None = None) -> dict | None:
 
         # The model has no `negligible`: the slot's flag stays the advice's.
         u = {**u, **up.get(upgrade_key(u), dict.fromkeys(
-            ("gain", "gain_share_pct", *gearmod.BADGE))), "negligible": u.get("negligible")}
+            ("gain", "gain_share_pct", *gearbis.BADGE))), "negligible": u.get("negligible")}
     out = {"item": u.get("name") or f"item {u['item_id']}", "item_id": u["item_id"], "quality": u.get("quality"),
-           # The client's weapon or armour type ("dagger", "plate"), gear.item_type.
+           # The client's weapon or armour type ("dagger", "plate"), gearrows.item_type.
            **({"type": u["type"]} if u.get("type") else {}),
            "slot": u.get("slot_name"), "level": u.get("level"), "gain_points": u.get("gain"),
            "gain_share_of_gear_pct": u.get("gain_share_pct"), "gain_pct_over_replaced": u.get("gain_pct"),
@@ -80,19 +87,19 @@ def _gear_item(u: dict | None, up: dict | None = None) -> dict | None:
     if u.get("set_changes"):
         out["set_changes"] = u["set_changes"]
     if u.get("bis_pct") is not None:
-        # The page's badge (gear.bis_badge): this item's share of the best
+        # The page's badge (gearbis.bis_badge): this item's share of the best
         # the slot can hold now (100 = BiS), the worn one's (null: the slot
         # is empty) and the difference. Absent when there's no BiS to measure.
         out["bis_pct"] = u["bis_pct"]
         out["bis_pct_worn"] = u.get("bis_pct_worn")
         out["delta_pct"] = u["delta_pct"]
     if u.get("negligible"):
-        # Nothing for this slot matters much at this level (gear.mark_negligible):
+        # Nothing for this slot matters much at this level (gearbis.mark_negligible):
         # no BiS percents; say `line`, the points stay in gain_points.
         out["negligible"] = True
-    # The page's item line (gear.gain_words): "70% → 91% on your chest", or
+    # The page's item line (gearbis.gain_words): "70% → 91% on your chest", or
     # the points without a badge. Say it as is.
-    out["line"] = gearmod.gain_words(u)
+    out["line"] = gearbis.gain_words(u)
     links = [_src_link(s) for s in u.get("sources") or []]
     if any(links):
         out["where_wowhead"] = links  # one per `where` entry, null where the source has no page
@@ -184,14 +191,14 @@ def _slot_rows(rows: list[dict], limit: int, listed: list[dict], full: bool = Fa
 
 
 def _bis_out(b: dict | None) -> dict | None:
-    """A slot's BiS as the gear answer shows it (gear.advise's `bis`): the
+    """A slot's BiS as the gear answer shows it (gearadvice.advise's `bis`): the
     item that scores most at this level whatever it takes, with how hard it
     is, its odds and, on the auction house, its price against the gold."""
     if not b:
         return None
     if b.get("worn"):
         return {"item": b.get("name"), "item_id": b["item_id"], "worn": True}
-    out = {**_gear_item(b), "effort": b.get("effort"), "odds": gearmod.odds(b)}
+    out = {**_gear_item(b), "effort": b.get("effort"), "odds": gearbis.odds(b)}
     if b.get("setup_score") is not None:
         out["setup_score"] = b["setup_score"]
     if b.get("cost"):
@@ -202,7 +209,7 @@ def _bis_out(b: dict | None) -> dict | None:
 
 
 def _pick_out(p: dict | None) -> dict | None:
-    """The slot's pick against its BiS (gear.pair_why)."""
+    """The slot's pick against its BiS (gearbis.pair_why)."""
     if not p:
         return None
     return {"item": p.get("name"), "item_id": p["item_id"], "same_as_bis": p["same"],
@@ -237,12 +244,12 @@ def _gear_inputs(ctx: Ctx, char: str) -> dict:
         # Not even the class (only level splits arrived): nothing to score
         # items for. Say so with what unlocks it, never an error.
         return {"early": {"char": char, "answer": None, "why": "no character sheet yet: the class isn't known",
-                          "unlock": "Log in once with Polestar on, then log out. " + gearmod.SHEET_UNLOCK}}
+                          "unlock": "Log in once with Polestar on, then log out. " + gearworn.SHEET_UNLOCK}}
     return {"early": None, **gi}
 
 
 def _gear_mode_from(requested: str, selected: str, source: str) -> str:
-    if gearmod.mode_key(requested) == selected or source == "the default":
+    if gearweights.mode_key(requested) == selected or source == "the default":
         return source
     return "levelling until 60" if selected == "lvl" else "level 60 default"
 
@@ -251,7 +258,7 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
     if truthy(args.get("options")) and args.get("spec"):
         raise ToolError("spec works without options: options score the spec set in the player's settings")
     mode = args.get("mode") or None
-    if mode is not None and str(mode).strip().lower() not in gearmod.MODE_NAMES:
+    if mode is not None and str(mode).strip().lower() not in geartables.MODE_NAMES:
         raise ToolError("mode is lvl (Leveling, the default), pvp or pve")
     char = R.resolve_char(ctx, args)
     # No `mode`: the one the player picked on the gear page (wowstats.gearmode), Leveling when none.
@@ -260,7 +267,7 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
         from wowstats import gearmode
 
         mode = gearmode.saved(ctx.environ(), char)
-        if mode == gearmod.DEFAULT_MODE:
+        if mode == geartables.DEFAULT_MODE:
             mode_from = "the default"
     # PvP rewards (a rank's or a battleground reputation's gear): asked, else
     # the player's toggle on the gear page (wowstats.gearmode), off when none.
@@ -290,7 +297,7 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
         try:
             plain = t_gear(ctx, {**base, "mode": mode, "pvp": pvp, "limit": 1, "_full_slots": True})
             # The standings in the mode the options score in: levelling weights below 60 whatever was asked.
-            if (sel := gearmod.mode_at_level(mode, plain.get("level"))) != gearmod.mode_key(mode):
+            if (sel := gearweights.mode_at_level(mode, plain.get("level"))) != gearweights.mode_key(mode):
                 plain = t_gear(ctx, {**base, "mode": sel, "pvp": pvp, "limit": 1, "_full_slots": True})
         except ToolError:
             plain = {}
@@ -304,11 +311,12 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
         # The page's call on the page's inputs (Views.gear): the player's
         # WEIGHTS, the level, zone, quests done, bags, market, log and step.
         # PvE asked before 60: scored with the spec's level-60 PvE weights, what to keep for that set
-        # (gear.bank_scoring); the gear page's saved mode stays levelling below 60.
-        a = gearmod.advise(gearmod.reference(), g["sheet"], spec=(args.get("spec") or None),
-                           limit=(lim := limit_arg(args, 10, 40)), mode=mode, **{**gear_args(g), "pvp": pvp},
-                           bank=mode_from == "asked" and gearmod.mode_key(mode) == "pve" and not args.get("export"))
-    except gearmod.GearError as e:
+        # (gearweights.bank_scoring); the gear page's saved mode stays levelling below 60.
+        a = gearadvice.advise(gearrefdata.reference(), g["sheet"], spec=(args.get("spec") or None),
+                              limit=(lim := limit_arg(args, 10, 40)), mode=mode, **{**gear_args(g), "pvp": pvp},
+                              bank=(mode_from == "asked" and gearweights.mode_key(mode) == "pve"
+                                    and not args.get("export")))
+    except geartables.GearError as e:
         raise ToolError(str(e)) from None
     mode_from = _gear_mode_from(mode, a["mode"]["key"], mode_from)
     if args.get("export"):
@@ -316,10 +324,10 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
     # advise() adds the current zone's upgrades and the held ones past the
     # limit, for the page's order; here those held go first (an equip away),
     # then the zone, and the limit holds.
-    ups = sorted(a["upgrades"], key=lambda u: (gearmod.action_order(u), not u["here"]))[:lim]
+    ups = sorted(a["upgrades"], key=lambda u: (gearrows.action_order(u), not u["here"]))[:lim]
     sp = a["spec"]
-    buy = sorted((u for u in a["upgrades"] if u.get("now") and not gearmod.needs_partner(u)
-                  and gearmod.affordable_listing(u)),
+    buy = sorted((u for u in a["upgrades"] if u.get("now") and not gearrows.needs_partner(u)
+                  and gearrows.affordable_listing(u)),
                  key=lambda u: -(next(s for s in u["sources"] if s["kind"] == "ah").get("gain_per_gold") or 0))[:5]
     worn, up = gear_facts(a, char, ups + buy + [x.get(k) for x in a["slots"] for k in ("best", "next")],
                           copy_of(ctx, char))
@@ -337,7 +345,7 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
 
     return {
         **({} if worn_from == "sheet" else {
-            **gearmod.unknown_worn(worn_from),
+            **gearworn.unknown_worn(worn_from),
             "note": "What the character wears isn't known (no addon saved the worn items): " + (
                 "the worn items are Battle.net's." if worn_from else
                 "every slot counts as empty, so these are the best items for the level, not gains over the "
@@ -346,7 +354,7 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
         # The addon whose read the worn items are (the newest of Syndicator,
         # Altoholic and ForeverDB), and the slots where their newest reads
         # differ, each with both: say both, never pick one.
-        **({"worn_items_from": gearmod.WORN_NAMES.get(g["items_from"], g["items_from"])}
+        **({"worn_items_from": gearsheets.WORN_NAMES.get(g["items_from"], g["items_from"])}
            if g.get("items_from") else {}),
         **({"worn_sources_differ": [{"slot": d["slot_name"] or d["slot"], "values": [
             {"addon": v["name"], "item_id": v["item_id"]} for v in d["values"]]} for d in g["items_differ"]]}
@@ -370,7 +378,7 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
                    "worn_tier": (x.get("standing") or {}).get("tier"),
                    # The better item a reach rule left out of the standing, and which rule.
                    **({"left_out": x["left_out"]["says"]} if x.get("left_out") else {}),
-                   # Nothing for this slot matters much at this level (gear.mark_negligible):
+                   # Nothing for this slot matters much at this level (gearbis.mark_negligible):
                    # no BiS, no pick, no percents; say negligible_why instead.
                    **({"negligible": True, "negligible_why": x["negligible"]} if x.get("negligible") else {}),
                    # How the worn item fits the scored spec: a Shadow circlet on a Holy priest
@@ -412,7 +420,7 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
                "a proc or on-use effect at its stat value (WoWSims Forever's level-60 value "
                "at every level, or arithmetic on the game's facts and the character's own fights), its item's "
                "`effect` line saying what it counts as or why it is not counted. "
-               f"So a slot whose best item is worth under {gearmod.NEGLIGIBLE_SHARE:.0%} of the worn "
+               f"So a slot whose best item is worth under {geartables.NEGLIGIBLE_SHARE:.0%} of the worn "
                "gear (most levelling trinkets) carries negligible: true and negligible_why, and no BiS, pick or "
                "percents: say negligible_why, never call such an item BiS. "
                "Credit `source` (name and link) whenever you show a score or a standing. "

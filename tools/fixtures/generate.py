@@ -1038,9 +1038,9 @@ def sessions_priest(p: Player) -> dict:
 def gear_sheet(p: Player) -> None:
     """The newest character sheet (Syndicator and friends): what is worn,
     the professions, the spec."""
-    from wowstats import gear
+    from wowstats.gear import refdata as gearrefdata
 
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     names = ref.data.get("names") or {}
     items = []
     # Drops and crafts only, besides the quest rewards the script hands in:
@@ -1089,27 +1089,31 @@ def synthetic_card(iid: int) -> dict:
     """An item card the product would read from the client's tables (sell
     price, quality, binding), made up from the gear reference so the
     generator runs offline: what the fixtures' loot values come from."""
-    from wowstats import gear
+    from wowstats.gear import refdata as gearrefdata
 
-    info = gear.reference().item(iid) or {}
+    info = gearrefdata.reference().item(iid) or {}
     q = info.get("quality", 1)
     lvl = info.get("ilvl") or 10
-    return {"sell": int(lvl * lvl * (q + 1) / 4), "q": q, "n": (gear.reference().data.get("names") or {}).get(
+    return {"sell": int(lvl * lvl * (q + 1) / 4), "q": q, "n": (gearrefdata.reference().data.get("names") or {}).get(
         str(iid)), "b": "Binds when equipped" if q >= 2 else None}
 
 
 def plan_inputs(rows: list[dict], char: str, now: float) -> dict:
     """wowstats.plan.facts.gather's work on these events, without a store:
     the same calls, the item cards from synthetic_card."""
-    from wowstats import gear, route
+    from wowstats import route
     from wowstats.analysis import kb, prep
+    from wowstats.gear import advice as gearadvice
+    from wowstats.gear import dungeons as geardungeons
+    from wowstats.gear import sheets as gearsheets
+    from wowstats.gear import tables as geartables
     from wowstats.plan import facts
 
     knowledge = kb.build({"KB_GAME_TABLES": "off"})
     advice, loot = None, {}
-    with contextlib.suppress(gear.GearError):
-        advice = gear.advise_rows(rows, None)
-        loot = gear.instance_loot_rows(rows, None, (advice or {}).get("bis_by_slot"))
+    with contextlib.suppress(geartables.GearError):
+        advice = gearadvice.advise_rows(rows, None)
+        loot = geardungeons.instance_loot_rows(rows, None, (advice or {}).get("bis_by_slot"))
     mine = [r for r in rows if r.get("char") == char]
     db = prep.build(mine, char, route.reference(), map_sizes=knowledge.meta.get("ui_map"),
                     advice=advice, now=datetime.fromtimestamp(now, UTC))
@@ -1118,7 +1122,7 @@ def plan_inputs(rows: list[dict], char: str, now: float) -> dict:
         scans[int(r["item_id"])] = {"t": datetime.fromisoformat(r["_time"].replace("Z", "+00:00")).timestamp(),
                                     "copper": int(r["price_copper"]), "name": r.get("item_name")}
     inp = facts.extract(db, knowledge, route.reference(), advice=advice, scans=scans, state={}, now=now, loot=loot,
-                        bags=gear.newest_bags(mine), cards=synthetic_card)
+                        bags=gearsheets.newest_bags(mine), cards=synthetic_card)
     inp["who"]["char"] = inp["who"].get("char") or char
     # As recorded before quests.completed's inference (#43): the hand-ins the
     # Recorder saw, nothing inferred, and no instance-entry rule yet. The
@@ -1133,10 +1137,12 @@ def plan_inputs(rows: list[dict], char: str, now: float) -> dict:
 def gear_answer(rows: list[dict], char: str) -> dict:
     """The full view's /api/gear answer (wowstats.views.Views.gear) for the
     newest sheet: game data and the addon's sheet only."""
-    from wowstats import gear
+    from wowstats.gear import advice as gearadvice
+    from wowstats.gear import refdata as gearrefdata
+    from wowstats.gear import sheets as gearsheets
 
-    sh, level, zone, done = gear.newest_sheet(rows)
-    advice = gear.advise(gear.reference(), sh, level=level, zone=zone, done=done)
+    sh, level, zone, done = gearsheets.newest_sheet(rows)
+    advice = gearadvice.advise(gearrefdata.reference(), sh, level=level, zone=zone, done=done)
     sheet_t = max(r["_time"] for r in rows if r.get("feed") == "wow-gear")
     out = {"char": char, "name": char.split("-")[0], "polestar": True, "available": True, "at": sheet_t,
            "talents": None, **advice}
@@ -2185,9 +2191,9 @@ def in_forever(rows: list[dict]) -> None:
     Forever, ForeverDB has Classic's data only)
     once sat in his trinket slot (owner, 2026-11-24)."""
     from tools.fixtures.roster import TROLL_MAGE_LOADOUT
-    from wowstats import crafting, forever, gear
+    from wowstats import crafting, forever, itemdata
 
-    fdb = (gear.sources_data() or {}).get("items") or {}
+    fdb = (itemdata.sources_data() or {}).get("items") or {}
     polestar = json.loads((ROOT / "data" / "gear-reference.json").read_text(encoding="utf-8"))["sources"]
     polestar.update({iid: drops for iid, drops in (forever.data().get("dungeon_drops") or {}).items()
                      if any(d["via"] == "polestar-recording" for d in drops)})

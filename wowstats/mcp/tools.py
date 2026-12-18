@@ -41,6 +41,8 @@ from wowstats import (
 from wowstats.analysis import copies, drive
 from wowstats.analysis.drive import lane_rules
 from wowstats.analysis.semantic import Metrics
+from wowstats.gear import bis as gearbis
+from wowstats.gear import tables as geartables
 from wowstats.mcp.chartools import (
     SHORT_SESSION_WHY,
     SUMMARY_ROW,
@@ -118,7 +120,6 @@ from wowstats.mcp.reads import (
 from wowstats.stores import SourceError as ViewsSourceError
 from wowstats.stores import opt_num
 
-from .. import gear as gearmod
 from ..stores import public_error as stores_public_error
 from ..text import invisible
 from . import wowhead
@@ -698,10 +699,10 @@ def _credits(out):
     """The shared scoring model on every answer that shows a score; where an item comes from, from
     ForeverDB's addon data: its licence's attribution, with the link, wherever one shows (GPL-3.0 section
     7(b))."""
-    if isinstance(out, dict) and "score_source" not in out and gearmod.scored(out):
-        out = {**out, "score_source": dict(gearmod.CREDIT)}
-    if isinstance(out, dict) and "where_source" not in out and gearmod.sources_credited(out):
-        out = {**out, "where_source": dict(gearmod.SOURCE_CREDIT)}
+    if isinstance(out, dict) and "score_source" not in out and gearbis.scored(out):
+        out = {**out, "score_source": dict(geartables.CREDIT)}
+    if isinstance(out, dict) and "where_source" not in out and gearbis.sources_credited(out):
+        out = {**out, "where_source": dict(geartables.SOURCE_CREDIT)}
     return out
 
 

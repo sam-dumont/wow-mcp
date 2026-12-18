@@ -76,7 +76,7 @@ DATA = (
     "data/craft-reference.json",
     "data/travel-reference.json",
     "data/farm-reference.json",  # reagent drops: Codex, Polestar's loot recordings, ForeverDB's boss loot
-    "data/codex-drops.json",  # Polestar Codex rows (ids, numbers, names), read by wowstats.gear.codex_over
+    "data/codex-drops.json",  # Polestar Codex rows (ids, numbers, names), read by wowstats.gear.refdata.codex_over
     "data/dungeons/wings.json",
     "data/wowsims-talents.json",
     "data/foreverdb/item-sources.json",

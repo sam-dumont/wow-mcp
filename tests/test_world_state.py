@@ -210,9 +210,9 @@ def test_the_shared_copy_computes_it_once(monkeypatch):
 def test_a_pattern_taught_cooldown_recipe_has_its_learn_skill(monkeypatch):
     """The skill comes from the pattern item that teaches it (the client's
     RequiredSkillRank), read from the bundled data, not pinned."""
-    from wowstats import crafting
+    from wowstats import craftdata
 
-    ref = crafting.reference()
+    ref = craftdata.reference()
     spell, (item, skill) = next((int(sp), (p, ref["patterns"][str(p)][1])) for sp, r in ref["recipes"].items()
                                 if (r.get("cd") or 0) >= state.LONG_COOLDOWN_MS
                                 for p in ref["_teaches"].get(int(sp), []))
@@ -222,7 +222,7 @@ def test_a_pattern_taught_cooldown_recipe_has_its_learn_skill(monkeypatch):
     assert row["learn_skill"] == skill and row["last_craft"] == "none recorded"
     # And professions() builds that map from the patterns.
     monkeypatch.setattr(state, "_cooldowns", lambda ask, ln, recipes, skill_of, now: [skill_of.get(spell)])
-    got = state.professions(lambda **q: [{"profession": crafting.NAMES[line], "profession_rank": 1,
+    got = state.professions(lambda **q: [{"profession": craftdata.NAMES[line], "profession_rank": 1,
                                           "profession_max_rank": 75}] if "group_by" in q else [], None, 0.0)
     assert got["professions"][0]["cooldowns"] == [skill]
 

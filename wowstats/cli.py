@@ -36,9 +36,9 @@ def main(argv: list[str] | None = None) -> int:
 
         return tenancy.cli(args[1:])
     if args[:1] == ["analyse"]:
-        from wowstats import analysis
+        from wowstats.analysis import runner
 
-        return analysis.main(args[1:])
+        return runner.main(args[1:])
     a = ap.parse_args(argv)
     if a.mode == "data-status":
         from wowstats import dataversions

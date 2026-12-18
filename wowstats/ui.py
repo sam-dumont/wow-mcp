@@ -72,7 +72,6 @@ from wowstats import (
     eventcache,
     eventstore,
     frozen,
-    gear,
     gearmode,
     guard,
     httpserve,
@@ -84,7 +83,6 @@ from wowstats import (
     missing,
     model3d,
     news,
-    plan,
     prebuilt,
     pricehistory,
     quests,
@@ -92,13 +90,14 @@ from wowstats import (
     shareport,
     upstream,
 )
-from wowstats import gear as gearmod
-from wowstats import plan as planner
 from wowstats import tenancy as T
-from wowstats.analysis import copies, drive, lanes
+from wowstats.analysis import copies, drive, lanes, schedule, served
 from wowstats.eventstore import generation_of
+from wowstats.gear import tables as geartables
+from wowstats.gear import weights as gearweights
+from wowstats.gear import worn as gearworn
 from wowstats.mcp import auto, tools
-from wowstats.plan import dungeonview
+from wowstats.plan import dungeonview, planner
 from wowstats.settings import (  # noqa: F401 - parse_weights: ui.parse_weights
     ConfigError,
     parse_weights,
@@ -187,8 +186,8 @@ def _basic(user: str, pw: str) -> bytes:
 
 def plan_status(char: str, store, env: dict | None = None, battlenet: list[int] | None = None,
                 gear_inputs=None, *, archive=False, gear_key: tuple | None = None) -> dict:
-    return plan.status(dict(os.environ if env is None else env), char or None, store, battlenet=battlenet,
-                       gear_inputs=gear_inputs, archive=archive, gear_key=gear_key)
+    return planner.status(dict(os.environ if env is None else env), char or None, store, battlenet=battlenet,
+                          gear_inputs=gear_inputs, archive=archive, gear_key=gear_key)
 
 
 def with_as_of(name: str, fn) -> dict:
@@ -239,7 +238,7 @@ def gear_choice(env: dict, name: str, mode: str | None, pvp: bool | None) -> tup
     """The gear advice's mode and PvP toggle: the viewer's pick, else what
     is saved for the character (wowstats.gearmode: Leveling when none is).
     A file read, no store."""
-    mode = gearmod.mode_key(mode) if mode else gearmode.saved(env, name)
+    mode = gearweights.mode_key(mode) if mode else gearmode.saved(env, name)
     # The PvP rewards toggle in the key: a pick never serves the other's answer.
     return mode, gearmode.pvp(env, name) if pvp is None else pvp
 
@@ -789,7 +788,7 @@ class App:
                 oldest = min(self._cache, key=lambda k: self._cache[k][0])
                 self._cache.pop(oldest, None)
             # Worked out now, but from inputs that may be older: the
-            # planner's are kept up to plan.CACHE_S (120 s), shared by every
+            # planner's are kept up to planner.CACHE_S (120 s), shared by every
             # App in the process. The clock's part at this request's time, as
             # for a kept answer, so one instant gives one rested XP whichever
             # path served it (a step between a build and a request: 2625 kept
@@ -1112,7 +1111,7 @@ class App:
     def bnet_worn(self, name: str) -> list[int]:
         """What Battle.net says the character wears now (item ids), read live
         for the planner's quest answer (wowstats.quests.with_battlenet)."""
-        return quests.worn_ids(gear.armory_worn(self.store, name))
+        return quests.worn_ids(gearworn.armory_worn(self.store, name))
 
     def dungeons(self, name: str) -> dict:
         """The Dungeons panel (wowstats.plan.dungeonview), from the planner's
@@ -1122,9 +1121,9 @@ class App:
         def build() -> dict:
             try:
                 # Scored from the doll's own inputs: one BiS share per slot.
-                inp = plan.inputs(self.env, name, self.store, battlenet=self.bnet_worn(name),
-                                  gear_inputs=lambda: self.views.gear_inputs(name),
-                                  gear_key=self.views.inputs_key(name))
+                inp = planner.inputs(self.env, name, self.store, battlenet=self.bnet_worn(name),
+                                     gear_inputs=lambda: self.views.gear_inputs(name),
+                                     gear_key=self.views.inputs_key(name))
             except LookupError as e:
                 return {"char": name, "available": False, "why": str(e)}
             panel = insights.with_parties(dungeonview.build(inp),
@@ -2064,7 +2063,7 @@ def make_handler(root: App, tenancy=None):
                         except gearmode.ModeError as e:
                             return self.json(409, {"error": str(e)})
                         return self.json(200, {"ok": True, "pvp": on})
-                    if mode not in gearmod.MODE_NAMES:
+                    if mode not in geartables.MODE_NAMES:
                         return self.json(400, {"error": "bad mode: lvl, pvp or pve"})
                     if not app.page().known(name):
                         return self.json(404, {"error": f"no events for {name}"})
@@ -2072,7 +2071,7 @@ def make_handler(root: App, tenancy=None):
                         kept = app.save_gear_mode(name, mode)
                     except gearmode.ModeError as e:
                         return self.json(409, {"error": str(e)})
-                    return self.json(200, {"ok": True, "mode": gearmod.modes_out(kept)})
+                    return self.json(200, {"ok": True, "mode": gearweights.modes_out(kept)})
                 if full and path == "/api/plan" and self.command == "POST":
                     from wowstats.plan import http as plan_http
 
@@ -2139,7 +2138,7 @@ def make_handler(root: App, tenancy=None):
                         return self.json(400, {"error": "bad character name"})
                     if spec is not None and not SPEC_RE.match(spec):
                         return self.json(400, {"error": "bad spec"})
-                    if mode is not None and mode not in gearmod.MODE_NAMES:
+                    if mode is not None and mode not in geartables.MODE_NAMES:
                         return self.json(400, {"error": "bad mode: lvl, pvp or pve"})
                     if not app.page().known(name):
                         return self.json(404, {"error": f"no events for {name}"})
@@ -2186,8 +2185,6 @@ def make_handler(root: App, tenancy=None):
                 if not full:
                     return self.not_found()
                 if path == "/api/analysis":
-                    from wowstats import analysis
-
                     name = (qs.get("name", [""])[0] or "").replace(" ", "-")
                     if not CHAR_RE.match(name):
                         return self.json(400, {"error": "bad character name"})
@@ -2198,7 +2195,7 @@ def make_handler(root: App, tenancy=None):
                             # Saved observations are readable while the current plan is being built.
                             return {"unavailable": True}
 
-                    a = analysis.answer(app.analysis_env, name, "full", route_for=coaching_route)
+                    a = served.answer(app.analysis_env, name, "full", route_for=coaching_route)
                     if a.get("last_analysis"):  # how old it is (auto.Service.age): the page marks it out of date
                         a["age"] = app.analysis_age(name)
                     # Where it stands, in every state, and the ways to refresh it.
@@ -2498,14 +2495,12 @@ def main() -> int:
         print(f"mcp: on {app.bind}:{run.port}, path {app.mcp.path}", flush=True)
         print("mcp: call log on, one mcp_call line per tool call (docs/mcp.md)", flush=True)
     if app.view == "full":
-        from wowstats import analysis
-
         # The nightly recheck (no model), for every person: each one's own
         # environment, one after another, each in its own child process with
         # a time cap, so one process never rereads every person's history
         # at once (vl-wow, 1 GiB). Before 2026-11-22 it ran for the owner
         # only and a friend's findings went unchecked (external review).
-        if analysis.start_schedule(lambda: recheck_targets(app, tenancy)) is not None:
+        if schedule.start_schedule(lambda: recheck_targets(app, tenancy)) is not None:
             print("analysis: nightly recheck on, for every person, one at a time", flush=True)
         from wowstats.mcp import auto
 

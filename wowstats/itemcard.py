@@ -49,7 +49,8 @@ import threading
 import time
 from pathlib import Path
 
-from wowstats import forever, gear, upstream
+from wowstats import forever, upstream
+from wowstats.gear import refdata as gearrefdata
 from wowstats.upstream import Upstream, build_of, builds_url, table_url
 from wowstats.upstream import write_file as _write
 
@@ -394,7 +395,7 @@ class Catalog:
              for r in _rows(table("ItemModifiedAppearance"))],
             [{k: r.get(k) for k in ("ID", "DefaultIconFileDataID")} for r in _rows(table("ItemAppearance"))])
         try:
-            polestar = gear.reference().data.get("items") or {}
+            polestar = gearrefdata.reference().data.get("items") or {}
         except Exception:  # noqa: BLE001 - no stats rather than no cards
             polestar = {}
         # Names, best first: Forever's ItemSparse (in build_cards), forever-db,

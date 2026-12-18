@@ -22,6 +22,7 @@ from wowstats import (
     ahshared,
     ahsource,
     craftbuffs,
+    craftdata,
     crafting,
     farm,
     favor,
@@ -33,9 +34,12 @@ from wowstats import (
     state,
     travel,
 )
-from wowstats import gear as gearmod
 from wowstats.analysis.semantic import MAX_IN
-from wowstats.gear import gear_args
+from wowstats.gear import advice as gearadvice
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import sources as gearsources
+from wowstats.gear import tables as geartables
+from wowstats.gear.dungeons import gear_args
 from wowstats.money import price_text
 from wowstats.plan.facts import card_lookup
 
@@ -47,14 +51,14 @@ MAX_GEAR = 8
 def _profession_arg(v) -> int | None:
     if v in (None, ""):
         return None
-    line = crafting.line_of(v) or gathering.line_of(v)
+    line = craftdata.line_of(v) or gathering.line_of(v)
     if line is None:
-        raise C.ToolError("profession is one of " + ", ".join(sorted({*crafting.NAMES.values(),
-                                                                     *gathering.NAMES.values()})))
+        raise C.ToolError("profession is one of " + ", ".join(sorted({*craftdata.NAMES.values(),
+                                                                      *gathering.NAMES.values()})))
     return line
 
 
-def _gathering(line: int, sheet: dict, who: crafting.Who) -> dict:
+def _gathering(line: int, sheet: dict, who: craftdata.Who) -> dict:
     """A gathering line's answer (wowstats.gathering): what the skill gathers now and next, priced at the house,
     with the trainer ranks."""
     rank, cap = gathering.rank_of(sheet, line)
@@ -74,19 +78,20 @@ def _guide_step(ctx: C.Ctx, char: str, gid: str | None) -> dict | None:
     if not r or r.get("step") in (None, ""):
         return None
     n = int(float(r["step"]))
-    g = crafting.guide(crafting.LINES.get(gid.rsplit("/", 1)[-1].replace("-", " ")) or 0) or {}
+    g = crafting.guide(craftdata.LINES.get(gid.rsplit("/", 1)[-1].replace("-", " ")) or 0) or {}
     st = next((x for x in g.get("steps") or [] if x["n"] == n), None)
     return {"step": n, "title": (st or {}).get("title"), "at": r.get("_time")}
 
 
-def _patterns_held(line: int, who: crafting.Who) -> list[dict]:
+def _patterns_held(line: int, who: craftdata.Who) -> list[dict]:
     out = []
     for item in sorted(who.ids):
-        t = (crafting.reference().get("patterns") or {}).get(str(item))
-        if not t or (crafting.recipe(t[0]) or {}).get("p") != line:
+        t = (craftdata.reference().get("patterns") or {}).get(str(item))
+        if not t or (craftdata.recipe(t[0]) or {}).get("p") != line:
             continue
         loc = next((k for k in ("bags", "bank") if who.minimum(k, item)), None)
-        out.append({"item_id": item, "name": crafting.name(item), "teaches": (crafting.recipe(t[0]) or {}).get("name"),
+        out.append({"item_id": item, "name": craftdata.name(item),
+                    "teaches": (craftdata.recipe(t[0]) or {}).get("name"),
                     "spell_id": t[0], "needs_skill": t[1] or None, "learned": who.knows(line, t[0]),
                     "where": loc})
     return out
@@ -149,7 +154,7 @@ def _route_out(rt: dict) -> dict:
                        "item_id": t.get("item_id"), "via": t["via"], "copper": t["copper"],
                        **{k: t[k] for k in ("spell", "materials_copper", "learn_copper", "why")
                           if t.get(k) is not None},
-                       **({"first_make": [{"craft": crafting.name(a["item"]), "count": a["count"]}
+                       **({"first_make": [{"craft": craftdata.name(a["item"]), "count": a["count"]}
                                           for a in t["also"]]} if t.get("also") else {})}
                       for t in rt.get("tools") or []]}
 
@@ -180,14 +185,14 @@ MAX_SKILL = 300
 
 
 def _advice(g: dict, craft_until: int | None) -> dict | None:
-    """The gear advice on the page's inputs (Views.gear_inputs, gear.gear_args), every upgrade, once per answer
+    """The gear advice on the page's inputs (Views.gear_inputs, geardungeons.gear_args), every upgrade, once per answer
     and window: each profession's crafted gear and the Favor gear plan read the same one."""
     kept = g.setdefault("_advice", {})
     if craft_until not in kept:
         try:
-            kept[craft_until] = gearmod.advise(gearmod.reference(), g["sheet"], every=True, **gear_args(g),
-                                               craft_until=craft_until)
-        except gearmod.GearError:
+            kept[craft_until] = gearadvice.advise(gearrefdata.reference(), g["sheet"], every=True, **gear_args(g),
+                                                  craft_until=craft_until)
+        except geartables.GearError:
             kept[craft_until] = None
     return kept[craft_until]
 
@@ -199,16 +204,16 @@ def _scoring(ctx: C.Ctx, char: str, g: dict) -> tuple[dict | None, dict]:
         from wowstats import gearmode
 
         try:
-            c = gearmod._context(gearmod.reference(), g["sheet"], g.get("level"), g.get("zone"), g.get("done"),
-                                 None, g.get("weights"), mode=gearmode.saved(ctx.environ(), char),
-                                 log=g.get("log"), route=g.get("route"), fights=g.get("fights"))
+            c = gearadvice._context(gearrefdata.reference(), g["sheet"], g.get("level"), g.get("zone"), g.get("done"),
+                                    None, g.get("weights"), mode=gearmode.saved(ctx.environ(), char),
+                                    log=g.get("log"), route=g.get("route"), fights=g.get("fights"))
             g["_scoring"] = (c.w, dict(c.worn.infos))
-        except gearmod.GearError:
+        except geartables.GearError:
             g["_scoring"] = (None, {})
     return g["_scoring"]
 
 
-def _at_cap(ctx: C.Ctx, char: str, g: dict, line: int, who: crafting.Who, limit: int) -> dict:
+def _at_cap(ctx: C.Ctx, char: str, g: dict, line: int, who: craftdata.Who, limit: int) -> dict:
     """At the cap (or the asked skill), what the line still gives: the recipes to learn with their buff and
     reagents, and the crafts that sell (money_picks, Blackwater beside)."""
     w, _infos = _scoring(ctx, char, g)
@@ -221,7 +226,7 @@ def _at_cap(ctx: C.Ctx, char: str, g: dict, line: int, who: crafting.Who, limit:
     return out
 
 
-def _blackwater(ctx: C.Ctx, g: dict, who: crafting.Who, picks: list[dict]) -> None:
+def _blackwater(ctx: C.Ctx, g: dict, who: craftdata.Who, picks: list[dict]) -> None:
     """Each pick's sale at Blackwater (the neutral house) beside the faction house's: its latest scan there
     and the profit a craft after Blackwater's cut and deposit. Nothing when the character's ruleset is unknown
     or no scan of the item exists there."""
@@ -241,7 +246,7 @@ def _blackwater(ctx: C.Ctx, g: dict, who: crafting.Who, picks: list[dict]) -> No
         r = newest.get(p["item_id"])
         if not r or r.get("lo") in (None, ""):
             continue
-        n = (crafting.recipe(p["spell"]) or {}).get("n") or 1
+        n = (craftdata.recipe(p["spell"]) or {}).get("n") or 1
         lo = int(float(r["lo"]))
         rate = crafting.AH_RATES["neutral"]
         proceeds = n * lo * (100 - rate["cut"]) // 100 - crafting.deposit(p["item_id"], n, house="neutral")
@@ -262,7 +267,7 @@ def _crafted_gear(ctx: C.Ctx, char: str, g: dict, line: int, rank: int, target: 
     out, seen = [], set()
     for u in sorted(a.get("upgrades_all") or a.get("upgrades") or [], key=lambda u: -(u.get("gain") or 0)):
         src = next((s for s in u.get("sources") or [] if s["kind"] == "craft"
-                    and crafting.line_of(s.get("profession")) == line
+                    and craftdata.line_of(s.get("profession")) == line
                     and (s.get("can_make") or (s.get("skill") is not None and s["skill"] <= target))), None)
         if not src or u["item_id"] in seen:
             continue
@@ -270,8 +275,8 @@ def _crafted_gear(ctx: C.Ctx, char: str, g: dict, line: int, rank: int, target: 
         p = src.get("plan") or {}
         out.append({"item": u.get("name"), "item_id": u["item_id"], "slot": u.get("slot_name"),
                     "level": u.get("level"), "gain_points": u.get("gain"), "needs_skill": src.get("skill"),
-                    "line": p.get("line") or gearmod.craft_status(src), "next_step": p.get("action"),
-                    "effort": gearmod.EFFORT[p["effort"]] if p.get("effort") is not None else None,
+                    "line": p.get("line") or gearsources.craft_status(src), "next_step": p.get("action"),
+                    "effort": geartables.EFFORT[p["effort"]] if p.get("effort") is not None else None,
                     "craft_copper": p.get("craft_copper"), "buy_copper": p.get("buy_copper"),
                     "bind_on_pickup": p.get("bind_on_pickup"),
                     **({"wear_at_level": u.get("level")} if u.get("late") else {})})
@@ -282,7 +287,7 @@ def _crafted_gear(ctx: C.Ctx, char: str, g: dict, line: int, rank: int, target: 
     return out
 
 
-def _inventory(who: crafting.Who) -> dict:
+def _inventory(who: craftdata.Who) -> dict:
     states = {k: "counted" if (who.held or {}).get(k) is not None
               else "ids_only" if k in who.ids_by_place else "unobserved" for k in ("bags", "bank")}
     out = {"counts_known": states["bags"] == "counted" and states["bank"] != "ids_only",
@@ -331,7 +336,7 @@ def _cooldowns(ctx: C.Ctx, char: str, line: int) -> list[dict]:
         return []
 
 
-def _specialisation(m, line: int, who: crafting.Who) -> dict | None:
+def _specialisation(m, line: int, who: craftdata.Who) -> dict | None:
     """The line's specialisation from the recipes known or crafted that only it learns (state.specialisation);
     None when none tells (unknown, said by its absence)."""
     known = who.known.get(line) or set()
@@ -344,7 +349,7 @@ def _specialisation(m, line: int, who: crafting.Who) -> dict | None:
         return None
 
 
-def _sales(ctx: C.Ctx, char: str, who: crafting.Who) -> None:
+def _sales(ctx: C.Ctx, char: str, who: craftdata.Who) -> None:
     """What the character sold on the auction house, by item (ForeverDB's mail ledger, optional): the evidence
     that a cooldown craft sells (crafting.sale_evidence). Left empty when the layer can't be read."""
     m = R.metrics(ctx, char)
@@ -363,7 +368,7 @@ def _sales(ctx: C.Ctx, char: str, who: crafting.Who) -> None:
                  for r in rows or [] if r.get("item_id") is not None and r.get("auction_mails")}
 
 
-def _flights(ctx: C.Ctx, char: str, who: crafting.Who) -> None:
+def _flights(ctx: C.Ctx, char: str, who: craftdata.Who) -> None:
     """The flight paths the character knows and its measured flight times, for a pattern vendor's route.
     Left unknown (None) when the character's layer can't be read: the route then says so."""
     m = R.metrics(ctx, char)
@@ -409,8 +414,8 @@ def _time_words(rt: dict, rate: dict | None) -> tuple[dict, str]:
     return out, words
 
 
-def who_for(ctx: C.Ctx, char: str) -> tuple[dict, crafting.Who | None, dict | None]:
-    """(the gear inputs, the character's crafting.Who with its income per hour and flight paths, the rate):
+def who_for(ctx: C.Ctx, char: str) -> tuple[dict, craftdata.Who | None, dict | None]:
+    """(the gear inputs, the character's craftdata.Who with its income per hour and flight paths, the rate):
     what the professions answer and the options (wowstats.options) read. Who is None with no sheet yet."""
     g = GT._gear_inputs(ctx, char)
     if g["early"]:
@@ -458,7 +463,7 @@ def _own_loot(ctx: C.Ctx, char: str, lines) -> list[dict]:
 def t_professions(ctx: C.Ctx, args: dict) -> dict:
     char = R.resolve_char(ctx, args)
     want = _profession_arg(args.get("profession"))
-    if not crafting.reference().get("recipes"):
+    if not craftdata.reference().get("recipes"):
         raise C.ToolError("the craft data (data/craft-reference.json) isn't installed")
     g, who, rate = who_for(ctx, char)
     g = {**g}  # this answer's own: its advice is kept on it (_advice), never on the shared inputs
@@ -471,7 +476,7 @@ def t_professions(ctx: C.Ctx, args: dict) -> dict:
         return {"char": char, **writs.view(who, set(g.get("log") or ()), offset=C.offset_arg(args),
                                            limit=C.limit_arg(args, 40, 150)),
                 "say": WRITS_SAY}
-    if want in gathering.NAMES and want not in crafting.NAMES:
+    if want in gathering.NAMES and want not in craftdata.NAMES:
         # Herbalism, Skinning, Fishing: no crafts, so no route; what the skill gathers, its worth, the trainers.
         # `farm` too: the Codex has no loot window for gathering, the answer says where that leaves it.
         return {"char": char, "professions": [_gathering(want, g["sheet"], who)], "say": GATHER_SAY}
@@ -489,7 +494,7 @@ def t_professions(ctx: C.Ctx, args: dict) -> dict:
         if not isinstance(g.get("level"), int):
             raise C.ToolError("the character's level isn't read yet: farm needs it")
         # 8 zones are ~10 KB a profession (measured 2026-12-08); 50 holds every zone of any line (36-46).
-        lines = [want] if want else [ln for ln in who.ranks if ln in crafting.NAMES]
+        lines = [want] if want else [ln for ln in who.ranks if ln in craftdata.NAMES]
         own = _own_loot(ctx, char, lines)
         spots = [farm.spots(ln, g["level"], args.get("zone") or None, C.offset_arg(args),
                             C.limit_arg(args, 8, 50), who.side, own)
@@ -501,9 +506,9 @@ def t_professions(ctx: C.Ctx, args: dict) -> dict:
         return {"char": char, "farms": spots}
     # The continent the character is on, for how far each trainer is (its last zone, the client's UiMap).
     here = forever.continent(forever.ui_map_id(g.get("zone")))
-    lines = [want] if want else [ln for ln in who.ranks if ln in crafting.NAMES and crafting.guide(ln)]
+    lines = [want] if want else [ln for ln in who.ranks if ln in craftdata.NAMES and crafting.guide(ln)]
     gathered = [] if want else [_gathering(ln, g["sheet"], who) for ln in gathering.NAMES
-                                if ln not in crafting.NAMES and gathering.rank_of(g["sheet"], ln)[0] is not None]
+                                if ln not in craftdata.NAMES and gathering.rank_of(g["sheet"], ln)[0] is not None]
     if not lines and gathered:
         return {"char": char, "professions": gathered, "say": GATHER_SAY}
     if not lines:
@@ -521,13 +526,13 @@ def t_professions(ctx: C.Ctx, args: dict) -> dict:
     for line in lines:
         rank, cap = who.ranks.get(line), who.caps.get(line)
         if rank is None:
-            out.append({"profession": crafting.NAMES[line], "skill": None,
+            out.append({"profession": craftdata.NAMES[line], "skill": None,
                         "why": "the character doesn't have it on its sheet (or the sheet is older than the training)",
                         "reference_lookup": "Search kb_search with kind recipe for its recipe facts."})
             continue
         target = _target(line, rank, cap, args.get("target") if want else None)
         if compare:
-            p = {"profession": crafting.NAMES[line], "skill": rank, "cap": cap, "target": target,
+            p = {"profession": craftdata.NAMES[line], "skill": rank, "cap": cap, "target": target,
                  "sale_comparison": _sale_comparison(line, target, who, offset, sale_limit)}
             if target <= rank or rank == cap:
                 p.update(_at_cap(ctx, char, g, line, who, sale_limit))
@@ -536,8 +541,8 @@ def t_professions(ctx: C.Ctx, args: dict) -> dict:
             out.append(p)
             continue
         if target <= rank:
-            out.append({"profession": crafting.NAMES[line], "skill": rank, "cap": cap, "target": target,
-                        "why": f"{crafting.NAMES[line]} is already at {rank}: nothing to level up to {target}",
+            out.append({"profession": craftdata.NAMES[line], "skill": rank, "cap": cap, "target": target,
+                        "why": f"{craftdata.NAMES[line]} is already at {rank}: nothing to level up to {target}",
                         "patterns_held": _patterns_held(line, who),
                         "crafted_gear": _crafted_gear(ctx, char, g, line, rank, rank),
                         **_at_cap(ctx, char, g, line, who, sale_limit)})
@@ -560,7 +565,7 @@ def t_professions(ctx: C.Ctx, args: dict) -> dict:
                       f"~{price_text(max(0, total - back))})" if back else "")
         tm, time_words = _time_words(rt, rate)
         known = who.known.get(line)
-        p = {"profession": crafting.NAMES[line], "skill": rank, "cap": cap, "target": target,
+        p = {"profession": craftdata.NAMES[line], "skill": rank, "cap": cap, "target": target,
              "recipes_known": len(known) if known is not None else None,
              **({} if known is not None else {
                  "recipes_unlock": "Open the profession window once with Altoholic on, then log out."}),
@@ -570,7 +575,7 @@ def t_professions(ctx: C.Ctx, args: dict) -> dict:
              "gold": {"mats_copper": mats["cost_copper"], "recipes_copper": learn_c, "training_copper": train_c,
                       "total_copper": total, "unpriced": unpriced or None, "quantities_known": mats["counts_known"],
                       **({"vendor_copper": back, "net_copper": max(0, total - back)} if back else {}), **tm,
-                      "line": f"{crafting.NAMES[line]} {rank} → {target}: {crafting.gold_words(total, who)}"
+                      "line": f"{craftdata.NAMES[line]} {rank} → {target}: {crafting.gold_words(total, who)}"
                               + back_words + time_words
                               + crafting.caveat_words(crafting.price_caveats(rt["learn"], rt["train"]))
                               + (f" (without {', '.join(unpriced[:5])}: no price in our data)" if unpriced else "")
@@ -589,8 +594,8 @@ def t_professions(ctx: C.Ctx, args: dict) -> dict:
         if rt["train"] and (not st or st["from"] >= rt["train"][0]["from"]):
             q = rt["train"][0].get("quest")
             p["next_step"] = (f"Do the quest {q['quest']} ({q['npc']}, level {q['needs_level']}) for "
-                              f"{crafting.NAMES[line]} {rt['train'][0]['rank']}." if q else
-                              f"Train {crafting.NAMES[line]} rank {rt['train'][0]['rank']} at a trainer.")
+                              f"{craftdata.NAMES[line]} {rt['train'][0]['rank']}." if q else
+                              f"Train {craftdata.NAMES[line]} rank {rt['train'][0]['rank']} at a trainer.")
         elif st:
             first = st["also"][0] if st["also"] else None
             p["next_step"] = (f"Make {first['count']} {first['name']} first, then " if first else "") + \
@@ -600,7 +605,7 @@ def t_professions(ctx: C.Ctx, args: dict) -> dict:
         if preview_sales:
             sales = _sale_comparison(line, target, who, 0, 3)
             if any(page["next_offset"] is not None for page in sales.get("pages", {}).values()):
-                sales["continue_with"] = {"char": char, "profession": crafting.NAMES[line], "target": target,
+                sales["continue_with"] = {"char": char, "profession": craftdata.NAMES[line], "target": target,
                                           "compare_sales": True, "limit": 3, "offset": 3}
             p["sale_comparison"] = sales
         p["crafted_gear"] = _crafted_gear(ctx, char, g, line, rank, target)
@@ -608,7 +613,7 @@ def t_professions(ctx: C.Ctx, args: dict) -> dict:
     m = R.metrics(ctx, char)
     held = holdings.held_value(g["held"], who, card_lookup()) if g.get("held") else None
     for p in out:
-        line = crafting.line_of(p.get("profession"))
+        line = craftdata.line_of(p.get("profession"))
         if line and p.get("skill") is not None and (spec := _specialisation(m, line, who)):
             p["specialisation"] = spec
         if line == craftbuffs.ENCHANTING and p.get("skill") is not None:
@@ -686,14 +691,14 @@ GATHER_SAY = ("A gathering profession (`gathering` true): `nodes.now` are the no
               "`trainer_ranks`: where to train. `where`: no zone for nodes is in our data, say so, never guess one.")
 
 
-def _sale_comparison(line: int, target: int, who: crafting.Who, offset: int, limit: int) -> dict:
+def _sale_comparison(line: int, target: int, who: craftdata.Who, offset: int, limit: int) -> dict:
     """Scan all tradeable outputs that can give a point now, including off-guide recipes."""
     groups = {"known": [], "to_learn": []}
     rank = who.ranks[line]
     # At the cap (or the asked skill) no recipe gives a point: every tradeable one is compared on its margin
     # alone, grey ones too (a maxed cook's food still sells).
     at_cap = target <= rank or rank == who.caps.get(line)
-    ref = crafting.reference()
+    ref = craftdata.reference()
     unverified = []
     gaps = {"missing_output_ask": 0, "missing_material_cost": 0}
     for sp, r in ref["recipes"].items():
@@ -750,7 +755,7 @@ def _recipe_label(r: dict) -> str:
     return (forever.item_name(r["i"]) or r.get("name") or "").casefold()
 
 
-def _preference(sp: str, r: dict, who: crafting.Who) -> tuple:
+def _preference(sp: str, r: dict, who: craftdata.Who) -> tuple:
     """Which of several recipes for one item name the character means (#713: two Crimson Silk Robe
     recipes): one it knows, then one whose item the Forever client has, one of its own professions,
     one its skill reaches now, then the nearest skill."""
@@ -760,12 +765,12 @@ def _preference(sp: str, r: dict, who: crafting.Who) -> tuple:
             rank is None or need is None or need > rank, abs((need or 0) - (rank or 0)), int(sp))
 
 
-def _item_plan(lines, item, who: crafting.Who, target, offset: int, limit: int) -> dict | None:
+def _item_plan(lines, item, who: craftdata.Who, target, offset: int, limit: int) -> dict | None:
     """One crafted item, craft or buy: by name or id among the lines' recipes (one line or several).
     Recipes for the same item name are one item: the character's own is chosen (_preference), the
     others listed in `matches`. `target`: a skill, or a function of the line for several lines."""
     lines = {lines} if isinstance(lines, int) else set(lines)
-    ref = crafting.reference().get("recipes") or {}
+    ref = craftdata.reference().get("recipes") or {}
     query = str(item).strip().casefold()
     if not query:
         return {"why": "Give a crafted item's name or ID."}
@@ -781,10 +786,10 @@ def _item_plan(lines, item, who: crafting.Who, target, offset: int, limit: int) 
         elif not query.isdecimal() and any(all(w in label for w in terms) for label in labels):
             hits.append((sp, r))
     if not hits:
-        names = " or ".join(sorted(crafting.NAMES[ln] for ln in lines)) if len(lines) < 4 else "crafting"
+        names = " or ".join(sorted(craftdata.NAMES[ln] for ln in lines)) if len(lines) < 4 else "crafting"
         return {"why": f"no {names} recipe makes {item!r} in our data"}
     choices = [{"item": forever.item_name(r["i"]) or r["name"], "item_id": r["i"], "spell_id": int(sp),
-                **({"profession": crafting.NAMES[r["p"]]} if len(lines) > 1 else {})} for sp, r in hits]
+                **({"profession": craftdata.NAMES[r["p"]]} if len(lines) > 1 else {})} for sp, r in hits]
     choices.sort(key=lambda c: ((c["item"] or "").casefold(), c["item_id"], c["spell_id"]))
     page = choices[offset:offset + limit]
     matches = {"matches": page, "match_count": len(choices), **C.page_info(offset, len(page), len(choices))}
@@ -799,7 +804,7 @@ def _item_plan(lines, item, who: crafting.Who, target, offset: int, limit: int) 
     sp, r = pool[0]
     line = r["p"]
     rank = who.ranks.get(line)
-    p = crafting.plan({"profession": crafting.NAMES[line], "spell_id": int(sp)}, r["i"], who)
+    p = crafting.plan({"profession": craftdata.NAMES[line], "spell_id": int(sp)}, r["i"], who)
     if not p:
         return None
     quote = None
@@ -808,17 +813,17 @@ def _item_plan(lines, item, who: crafting.Who, target, offset: int, limit: int) 
         if not p["recipe"]["known"] and (p["skill"]["need"] is None or p["skill"]["need"] > rank):
             quote.update(skill_up_pct_now=None, skill_to=None, expected_crafts=None)
     return {"item": forever.item_name(r["i"]) or r.get("name"), "item_id": r["i"], "spell_id": int(sp),
-            **({"profession": crafting.NAMES[line]} if len(lines) > 1 else {}),
-            **({"not_on_sheet": f"The character has no {crafting.NAMES[line]} on its sheet: buy it or ask a "
-                                f"crafter."} if rank is None else {}),
+            **({"profession": craftdata.NAMES[line]} if len(lines) > 1 else {}),
+            **({"not_on_sheet": f"The character has no {craftdata.NAMES[line]} on its sheet: buy it or ask a "
+                f"crafter."} if rank is None else {}),
             **({"resolved": resolved} if resolved else {}),
             "needs_skill": p["skill"]["need"] or None, "line": p["line"], "next_step": p["action"],
-            "effort": gearmod.EFFORT[p["effort"]], "recipe": p["recipe"], "craft_copper": p["craft_copper"],
+            "effort": geartables.EFFORT[p["effort"]], "recipe": p["recipe"], "craft_copper": p["craft_copper"],
             "buy": p["buy"], "last_price": p["estimate"], "complete_cost": p["complete_cost"],
             "unpriced": p["unpriced"], "bind_on_pickup": p["bind_on_pickup"],
             **({"cooldown_h": p["cooldown_h"]} if p.get("cooldown_h") else {}), "item_mats": _mats_out(p["item_mats"]),
             "quote": quote,
-            "recipe_source": crafting.reference()["source"]["client_tables"],
+            "recipe_source": craftdata.reference()["source"]["client_tables"],
             **(matches if len(choices) > 1 else {})}
 
 
@@ -830,12 +835,12 @@ ITEMS_SAY = ("One row per asked item, in the order asked: craft or buy. Quote ea
              "profession. A row with `why` and `matches` is a name that fits several items: show the matches.")
 
 
-def _items_answer(ctx: C.Ctx, char: str, g: dict, who: crafting.Who, want: int | None, items: list,
+def _items_answer(ctx: C.Ctx, char: str, g: dict, who: craftdata.Who, want: int | None, items: list,
                   limit: int) -> dict:
     """#713: craft or buy for several items in one call. Each item resolves among the asked profession,
     else every crafting profession with the character's own first (_preference)."""
-    mine = [ln for ln in who.ranks if ln in crafting.NAMES]
-    lines = [want] if want else list(crafting.NAMES)
+    mine = [ln for ln in who.ranks if ln in craftdata.NAMES]
+    lines = [want] if want else list(craftdata.NAMES)
 
     def target(line):
         return _target(line, who.ranks[line], who.caps.get(line), None)
@@ -844,11 +849,11 @@ def _items_answer(ctx: C.Ctx, char: str, g: dict, who: crafting.Who, want: int |
     for asked in items:
         row = _item_plan(lines, asked, who, target, 0, limit) or {"why": f"no craft plan for {asked!r}"}
         rows.append({"asked": asked, **row})
-    return {"char": char, "money_copper": who.money, "professions_on_sheet": [crafting.NAMES[ln] for ln in mine],
+    return {"char": char, "money_copper": who.money, "professions_on_sheet": [craftdata.NAMES[ln] for ln in mine],
             "auction_house": _ah_state(g, who), "inventory": _inventory(who), "items": rows, "say": ITEMS_SAY}
 
 
-def _ah_state(g: dict, who: crafting.Who) -> dict:
+def _ah_state(g: dict, who: craftdata.Who) -> dict:
     mk = g["market"] or {}
     scan = mk.get("scan") or {}
     ah = {"prices_known": bool(who.prices), "newest_scan_day": scan.get("day"),

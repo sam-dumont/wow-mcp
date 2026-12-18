@@ -11,7 +11,9 @@ from __future__ import annotations
 from collections import defaultdict
 from functools import cache
 
-from . import classguide, gear
+from wowstats import itemdata
+
+from . import classguide
 
 # Viewer menu choices. Helpful spells are previewed on the caster.
 ABILITIES = {
@@ -368,7 +370,7 @@ class Catalog:
                 delay = self.row("ItemSparse", item_id).get("ItemDelay", 0)
                 if not delay:
                     # Items added as hotfixes can be absent from the base CASC table.
-                    item = ((gear.game_items() or {}).get("items") or {}).get(str(item_id), {})
+                    item = ((itemdata.game_items() or {}).get("items") or {}).get(str(item_id), {})
                     delay = item.get("speed", 0)
                 weapon = {
                     **v,

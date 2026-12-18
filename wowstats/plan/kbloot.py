@@ -28,8 +28,12 @@ import functools
 import logging
 import re
 
-from wowstats import forever, gear, gearfit, itemcard, itemfacts, kbcache, kbrows
+from wowstats import forever, gearfit, itemcard, itemfacts, kbcache
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import tables as geartables
+from wowstats.gear import weights as gearweights
 from wowstats.kb import api
+from wowstats.kb import statements as kbstatements
 from wowstats.links import wowhead_url
 
 log = logging.getLogger(__name__)
@@ -74,7 +78,7 @@ def _statements() -> tuple[dict, ...]:
     if not isinstance(doc, dict):
         log.warning("kbloot: the KB has no %s, dungeon drops will be empty", LANE)
         return ()
-    return tuple(kbrows.with_statements(doc).get("statements") or ())
+    return tuple(kbstatements.with_statements(doc).get("statements") or ())
 
 
 def _split(text: str) -> list[str]:
@@ -167,7 +171,7 @@ def _ids() -> dict[str, int]:
     out: dict[str, int] = {}
     for k, v in ((forever.data() or {}).get("items") or {}).items():
         out.setdefault(str(v).lower(), int(k))
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     for k, v in ((ref.data if ref.available else {}).get("names") or {}).items():
         out.setdefault(str(v).lower(), int(k))
     return out
@@ -192,7 +196,7 @@ def info_of(iid: int | None) -> dict | None:
     own tables: it wins), else the player's own (wowstats.itemfacts)."""
     if not iid:
         return None
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     got = ref.item(iid) if ref.available else None
     if got is None:
         facts = itemfacts.current()
@@ -211,13 +215,13 @@ def stat_fit(info: dict, cls: str | None, spec: str | None, level: int) -> bool 
     (wowstats.gearfit.fit) for his spec at his level. False for what his
     class can't use or a lower armour type than his best; None when his
     role is unknown and the armour says nothing."""
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     if not cls or not ref.available:
         return None
-    if not gear.usability(ref, info, cls, level)[0]:
+    if not gearweights.usability(ref, info, cls, level)[0]:
         return False
-    key, how = gear.resolve_spec(ref, cls, {}, spec or None)
-    w, _ = gear.weights_for(ref, cls, key, gear.DEFAULT_MODE, level) if key else (None, None)
+    key, how = gearweights.resolve_spec(ref, cls, {}, spec or None)
+    w, _ = gearweights.weights_for(ref, cls, key, geartables.DEFAULT_MODE, level) if key else (None, None)
     if not w:
         return None
     f = gearfit.fit(ref, info, cls, key, how, level, w)
@@ -234,7 +238,7 @@ def fit(it: dict, cls: str | None, spec: str | None, level: int) -> bool | None:
         return None
     verdicts = []
     if it.get("armour"):
-        ref = gear.reference()
+        ref = gearrefdata.reference()
         prof = ((ref.gear if ref.available else {}).get("PROFICIENCY") or {}).get(cls)
         best = gearfit.best_armor(prof, level)
         verdicts.append(ARMOUR[it["armour"]] == best if best else None)

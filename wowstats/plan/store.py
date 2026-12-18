@@ -25,7 +25,7 @@ import tempfile
 from pathlib import Path
 
 from wowstats import answerdeps
-from wowstats.analysis import folder_lock
+from wowstats.analysis.statefiles import folder_lock
 
 from . import forecast
 

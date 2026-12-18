@@ -82,7 +82,6 @@ from wowstats import (
     names,
     notice,
     pictures,
-    plan,
     redact,
     talents,
     tenancy,
@@ -91,6 +90,7 @@ from wowstats import (
 from wowstats import assets as m3d_assets
 from wowstats import model3d as m3d
 from wowstats.analysis import budget, verify
+from wowstats.plan import planner
 from wowstats.sitesettings import PageSettings, fetch_users
 from wowstats.tenancy import SLUG_RE
 
@@ -1286,14 +1286,14 @@ def after_pass() -> None:
     (#540), as the server's builder does after each of its passes
     (ui.main's chore, prebuilt's budget.trim): the planner's inputs, kept
     two minutes for a conversation's commands, held here until the next
-    build because plan.inputs drops old entries only when it keeps a new
+    build because planner.inputs drops old entries only when it keeps a new
     one; then the heap's free pages back to the system. Then one
     `"event":"memory"` line, as the server logs after each rebuild
     (wowstats.memreport): what the publisher still holds between passes. No
     App outlives a publish(), so no answer set is listed."""
     import math
 
-    plan.prune(math.inf)  # every entry: the next pass is PUBLISH_INTERVAL away
+    planner.prune(math.inf)  # every entry: the next pass is PUBLISH_INTERVAL away
     budget.trim()
     memreport.after_build(lambda: [])
 

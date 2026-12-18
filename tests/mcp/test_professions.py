@@ -140,15 +140,15 @@ def test_resale_at_226_values_owned_bolts_and_compares_actual_bag_variants(ctx, 
 
 
 def test_quote_respects_yield_soulbinding_and_unknown_house():
-    from wowstats import crafting
+    from wowstats import craftdata, crafting
 
-    who = crafting.Who(ranks={197: 200}, prices={10051: {"price_copper": 1000, "median_copper": 1000}},
-                       auction_faction="Alliance")
+    who = craftdata.Who(ranks={197: 200}, prices={10051: {"price_copper": 1000, "median_copper": 1000}},
+                        auction_faction="Alliance")
     r = {"p": 197, "r": [[2604, 2]], "i": 10051, "n": 3, "y": 205, "g": 215}
     q = crafting.craft_quote(r, who, 240)
     assert q["gross_margin_copper"] == 2900 and q["after_cut_copper"] == 3 * (1000 - 50 - crafting.deposit(10051))
     assert q["skill_to"] == 215 and q["cash_for_materials_copper"] is None
-    assert crafting.craft_quote(r, crafting.Who(ranks={197: 200}, prices=who.prices), 240)["after_cut_copper"] is None
+    assert crafting.craft_quote(r, craftdata.Who(ranks={197: 200}, prices=who.prices), 240)["after_cut_copper"] is None
     who.prices[253981] = {"price_copper": 1500, "median_copper": 1500}
     assert crafting.craft_quote({**r, "i": 253981}, who, 240)["gross_margin_copper"] is None
 
@@ -237,8 +237,8 @@ def test_a_maxed_crafter_sees_crafts_up_to_60_and_when_they_are_worn(monkeypatch
                                   "gain": 9, "late": True,
                                   "sources": [{"kind": "craft", "profession": "Blacksmithing", "skill": 300,
                                                "plan": {"line": "x", "action": "y"}}]}]}
-    monkeypatch.setattr(proftools.gearmod, "advise", advise)
-    monkeypatch.setattr(proftools.gearmod, "reference", lambda: None)
+    monkeypatch.setattr(proftools.gearadvice, "advise", advise)
+    monkeypatch.setattr(proftools.gearrefdata, "reference", lambda: None)
     g = {"sheet": {}, "level": 53, "zone": None, "done": None, "weights": None, "held": None, "market": None}
     got = proftools._crafted_gear(None, "Hesta", g, 164, 300, 300)
     assert seen == [60] and got[0]["wear_at_level"] == 60

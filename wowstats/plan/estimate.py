@@ -23,7 +23,9 @@ import math
 import re
 
 from wowstats import classguide, durations, forever, gearfit, riding, route
-from wowstats import gear as gearmod
+from wowstats.gear import bis as gearbis
+from wowstats.gear import rows as gearrows
+from wowstats.gear import sources as gearsources
 from wowstats.money import price_text
 from wowstats.rates import per_hour
 
@@ -406,10 +408,10 @@ def _dungeon_item(out: dict, inst: str, levels, u: dict, s: dict) -> None:
     d = out.setdefault(inst, {"name": inst, "levels": levels, "drops": [], "quests": []})
     row = {"item": u.get("name"), "item_id": u.get("item_id"), "slot": u.get("slot_name"),
            "gain": u.get("value", u.get("gain")) or 0, "req_level": u.get("level"),
-           "now": bool(u.get("now")), **gearmod.badge_of(u), "line": gearmod.gain_words(u)}
+           "now": bool(u.get("now")), **gearbis.badge_of(u), "line": gearbis.gain_words(u)}
     if s["kind"] == "drop":
         d["drops"].append({**row, "boss": s.get("boss") or "trash", "chance": s.get("chance_pct"),
-                           # A disputed boss or rate (wowstats.gear.codex_over): both sources, said.
+                           # A disputed boss or rate (wowstats.gear.refdata.codex_over): both sources, said.
                            **({"uncertain": s["basis"]} if s.get("uncertain") else {})})
     elif s["kind"] == "quest":
         # The item's wear level is `req_level`; the quest's own level and
@@ -855,25 +857,25 @@ def gear_options(inp: dict, p: dict, dlist: list[dict], mount: dict, zone: str |
         for s in u.get("sources") or []:
             # "now" is usable now: wearable at this level and, from a craft,
             # makeable now (skill and recipe). A craft still to skill up is
-            # some effort (gear.source_effort), never "now" (MCP eval
+            # some effort (gearsources.source_effort), never "now" (MCP eval
             # pve_shoulder, 2026-11-24: Green Silken Shoulders, Tailoring 141
             # of 165, said "available": "now").
             craft_wait = s["kind"] == "craft" and not s.get("can_make")
-            pair_wait = gearmod.needs_partner(u)
+            pair_wait = gearrows.needs_partner(u)
             # A quartermaster's buy waits on its standing or rank, as in the
-            # full gear view (gear.acquisition): Rumpled Kilt, 54s 45c, said
+            # full gear view (gearrows.acquisition): Rumpled Kilt, 54s 45c, said
             # "buy it" to a character short of Ratchet Friendly (2026-12-08).
-            gate = gearmod.unmet_gate(u) if s["kind"] in ("vendor", "reputation", "pvp") else None
+            gate = gearrows.unmet_gate(u) if s["kind"] in ("vendor", "reputation", "pvp") else None
             now = bool(u.get("now")) and not craft_wait and not pair_wait and not gate
             row = {"item": u.get("name"), "item_id": u.get("item_id"), "gain": round(u.get("gain") or 0, 1),
-                   **gearmod.badge_of(u), "line": gearmod.gain_words(u), "req_level": u.get("level"),
+                   **gearbis.badge_of(u), "line": gearbis.gain_words(u), "req_level": u.get("level"),
                    "now": now,
                    "available": "now" if now else f"at {u.get('level')}" if not u.get("now")
                    else f"once you also have {with_text(u)}" if pair_wait
-                   else f"once you are {gearmod.gate_text(gate)}" if gate else "once you can make it",
+                   else f"once you are {gearrows.gate_text(gate)}" if gate else "once you can make it",
                    # The ranking's value and who it's built for (wowstats.gearfit).
                    "value": u.get("value", u.get("gain")) or 0,
-                   "fit": gearfit.text(u.get("fit")), "in_current_zone": gearmod.in_zone(s, zone)}
+                   "fit": gearfit.text(u.get("fit")), "in_current_zone": gearsources.in_zone(s, zone)}
             if with_text(u):
                 row["worn_with"] = with_text(u)
             if s["kind"] in ("bags", "bank") and not partner_to_get(u):
@@ -906,27 +908,27 @@ def gear_options(inp: dict, p: dict, dlist: list[dict], mount: dict, zone: str |
             elif s["kind"] == "drop" and s.get("instance") in (None, ""):
                 ch = s.get("chance_pct")
                 luck = f"luck ({ch}% a kill)" if ch else "luck, no drop rate known"
-                if s.get("auction") == "unpriced":  # binds when equipped (gear.tradeable)
+                if s.get("auction") == "unpriced":  # binds when equipped (gearsources.tradeable)
                     luck += ", or the auction house (binds when equipped, not in your scans)"
-                row.update(kind="world drop", source=gearmod.source_text(s), chance=ch,
+                row.update(kind="world drop", source=gearbis.source_text(s), chance=ch,
                            cost=luck, effort=s.get("effort"),
-                           effort_basis=gearmod.effort_basis(s), lucky_bonus=True)
+                           effort_basis=gearsources.effort_basis(s), lucky_bonus=True)
                 if u.get("ah_copper"):
                     left = ((mount.get("current") or {}).get("left_copper")) or 0
                     row["ah_copper"] = u["ah_copper"]
                     row["ah_note"] = ("buying it delays the mount" if left and u["ah_copper"] > 0 else "")
             elif s["kind"] == "craft":
                 # "now" is the level to wear it; making it also needs the
-                # skill and the recipe (wowstats.gear.craft_status).
+                # skill and the recipe (wowstats.gear.sources.craft_status).
                 row.update(kind="craft", source=f"{s.get('profession')} {s.get('skill')}", can_make=s.get("can_make"),
-                           cost=gearmod.craft_status(s))
+                           cost=gearsources.craft_status(s))
             else:  # ForeverDB's other kinds (vendor, container...): the gear advice's words
                 priced = s["kind"] == "vendor" and s.get("price_copper")
                 buy = f"buy it ({price_text(s['price_copper'])})" if priced else "see the source"
-                row.update(kind=s["kind"], source=gearmod.source_text(s),
-                           cost=f"{buy} once you are {gearmod.gate_text(gate)}" if gate and priced else buy)
+                row.update(kind=s["kind"], source=gearbis.source_text(s),
+                           cost=f"{buy} once you are {gearrows.gate_text(gate)}" if gate and priced else buy)
                 if gate:
-                    row["gate"] = gearmod.gate_text(gate)
+                    row["gate"] = gearrows.gate_text(gate)
             if s.get("basis"):
                 row["basis"] = s["basis"]
             slots.setdefault(u.get("slot_name") or "?", []).append(row)
@@ -1393,7 +1395,7 @@ def town_stop(inp: dict, p: dict, blocks: list[dict], mount: dict, cons: dict | 
             s["kind"] == "craft" and s.get("can_make") for s in u.get("sources") or [])]
     for u in crafts[:2]:
         s = next(s for s in u.get("sources") or [] if s["kind"] == "craft" and s.get("can_make"))
-        errands.append({"what": f"craft {u['name']}", "why": f"{gearmod.gain_words(u)}; {gearmod.craft_status(s)}"})
+        errands.append({"what": f"craft {u['name']}", "why": f"{gearbis.gain_words(u)}; {gearsources.craft_status(s)}"})
     sell = bool(mount.get("behind") and (inp.get("loot_value") or {}).get("ah_per_hour"))
     if not errands and not sell:
         return None
@@ -1564,18 +1566,18 @@ def logout(inp: dict, blocks: list[dict]) -> dict:
 
 def gear_now(inp: dict) -> list[dict]:
     rows = []
-    for u in sorted(inp.get("upgrades") or [], key=lambda u: (gearmod.action_order(u),
-                                                               -(u.get("value", u.get("gain")) or 0))):
-        if not u.get("now") or gearmod.needs_partner(u):
+    for u in sorted(inp.get("upgrades") or [], key=lambda u: (gearrows.action_order(u),
+                                                              -(u.get("value", u.get("gain")) or 0))):
+        if not u.get("now") or gearrows.needs_partner(u):
             continue
         srcs = u.get("sources") or []
-        action = u.get("acquisition") or gearmod.acquisition(u, inp.get("level"))
+        action = u.get("acquisition") or gearrows.acquisition(u, inp.get("level"))
         src = (next((s for s in srcs if s.get("kind") == action["kind"]), None) if action["immediate"]
-               else gearmod.action_source(srcs, inp.get("level")))
+               else gearsources.action_source(srcs, inp.get("level")))
         if src is None:
             continue
         rows.append({"item": u.get("name"), "slot": u.get("slot_name"), "gain": round(u.get("gain") or 0, 1),
-                     "line": gearmod.gain_words(u),
+                     "line": gearbis.gain_words(u),
                      "acquisition": action, "where": src_text(src), "worn_with": with_text(u),
                      "fit": gearfit.text(u.get("fit")), "value": u.get("value", u.get("gain")) or 0})
     return rows[:5]
@@ -1583,7 +1585,7 @@ def gear_now(inp: dict) -> list[dict]:
 
 def partner_to_get(u: dict) -> bool:
     """A weapon setup whose other hand the character doesn't have yet."""
-    return gearmod.needs_partner(u)
+    return gearrows.needs_partner(u)
 
 
 def with_text(u: dict) -> str | None:
@@ -1610,8 +1612,8 @@ def src_text(s: dict) -> str:
     if s["kind"] in ("bags", "bank"):
         return f"in your {s['kind']}"
     if s["kind"] == "craft":
-        return f"craft: {s.get('profession')} {s.get('skill')}; {gearmod.craft_status(s)}"
-    return gearmod.source_text(s)
+        return f"craft: {s.get('profession')} {s.get('skill')}; {gearsources.craft_status(s)}"
+    return gearbis.source_text(s)
 
 
 # ---------------------------------------------------------------- facts

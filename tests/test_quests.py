@@ -394,8 +394,8 @@ def sash_sold(tmp_path, monkeypatch):
     recorded, Violet Sash worn on the 10th, gone from the sheet and the bags
     on the 12th (sold or replaced). Served by the VictoriaLogs stand-in."""
     from tests import degraded as D
-    from wowstats import plan as planmod
     from wowstats import ui
+    from wowstats.plan import planner
 
     monkeypatch.setenv("WOW_ITEMS", "off")
     rows = [rec("2026-11-10T18:00:00Z", "accept", quest_id=POWER_OVERWHELMING, level=32, zone="Stormwind City"),
@@ -408,19 +408,19 @@ def sash_sold(tmp_path, monkeypatch):
     env = {"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": vl.url, "VM_URL": vl.url,
            "MODEL3D": "off", "DEFAULT_CHAR": CHAR, "HOME": str(tmp_path), "ANALYSIS_STATE_DIR": str(tmp_path),
            "WOW_ITEMS": "off"}
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     yield env, ui.App(env)
     vl.close()
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
 
 
 def test_a_completed_quest_stays_completed_after_its_reward_is_gone(sash_sold):
     """The sash proved the hand-in once; selling or replacing it doesn't
     undo it. Gear (page and MCP), the Overview's advice (next steps,
     next_moves), the planner and the dungeon picks never offer it again."""
-    from wowstats import plan as planmod
     from wowstats.mcp import tools as T
     from wowstats.mcp.store import Store as MStore
+    from wowstats.plan import planner
 
     env, app = sash_sold
 
@@ -434,7 +434,7 @@ def test_a_completed_quest_stays_completed_after_its_reward_is_gone(sash_sold):
     ctx = T.Ctx(store=MStore(vl_url=env["VL_URL"], vm_url=env["VM_URL"]), default_char=CHAR, env=env)
     m = T.call(ctx, "gear", {"char": CHAR, "limit": 40})
     assert not [u for u in m["next_upgrades"] + m.get("buy_now", []) if u["item_id"] == VIOLET_SASH]
-    inp = planmod.inputs(env, CHAR)
+    inp = planner.inputs(env, CHAR)
     assert POWER_OVERWHELMING in inp["quests_done"]
     assert VIOLET_SASH not in {u["item_id"] for u in inp["upgrades"]}
     # The dungeon picks read the planner's quests_done: Testpriest's inputs
@@ -472,8 +472,8 @@ def sash_on_battlenet(tmp_path, monkeypatch):
     import time as _time
 
     from tests import degraded as D
-    from wowstats import plan as planmod
     from wowstats import ui
+    from wowstats.plan import planner
 
     monkeypatch.setenv("WOW_ITEMS", "off")
     who = {"character": CHAR, "account_id": "0"}
@@ -488,10 +488,10 @@ def sash_on_battlenet(tmp_path, monkeypatch):
     env = {"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": vl.url, "VM_URL": vl.url,
            "MODEL3D": "off", "DEFAULT_CHAR": CHAR, "HOME": str(tmp_path), "ANALYSIS_STATE_DIR": str(tmp_path),
            "WOW_ITEMS": "off"}
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     yield env, ui.App(env)
     vl.close()
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
 
 
 def test_a_reward_battlenet_says_is_worn_proves_its_quest_everywhere(sash_on_battlenet):
@@ -499,9 +499,9 @@ def test_a_reward_battlenet_says_is_worn_proves_its_quest_everywhere(sash_on_bat
     proof. Gear (page and MCP), the Overview's advice, the planner (quests
     done, open quests) and the dungeon picks all count the quest done; the
     MCP only when the person lets Battle.net data reach the model."""
-    from wowstats import plan as planmod
     from wowstats.mcp import tools as T
     from wowstats.mcp.store import Store as MStore
+    from wowstats.plan import planner
 
     env, app = sash_on_battlenet
 
@@ -521,10 +521,10 @@ def test_a_reward_battlenet_says_is_worn_proves_its_quest_everywhere(sash_on_bat
     off = T.Ctx(store=MStore(vl_url=env["VL_URL"], vm_url=env["VM_URL"]), default_char=CHAR, env=env, bnet=False)
     assert T.bnet_worn(off, CHAR) == [] and POWER_OVERWHELMING not in T._views(off).quests_done(CHAR)
 
-    inp = planmod.inputs(env, CHAR, battlenet=app.bnet_worn(CHAR))
+    inp = planner.inputs(env, CHAR, battlenet=app.bnet_worn(CHAR))
     assert POWER_OVERWHELMING in inp["quests_done"] and inp["quests_done_from"]["battlenet"] >= 1
     assert POWER_OVERWHELMING not in {o["quest_id"] for o in inp["open_quests"]}
-    without = planmod.inputs(env, CHAR)  # its own cache entry: Battle.net off
+    without = planner.inputs(env, CHAR)  # its own cache entry: Battle.net off
     assert POWER_OVERWHELMING not in without["quests_done"]
     assert POWER_OVERWHELMING in {o["quest_id"] for o in without["open_quests"]}
 

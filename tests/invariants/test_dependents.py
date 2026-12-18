@@ -8,7 +8,7 @@ PREP_VERSION, run the nightly recheck. The finding went to revalidate; the
 full view's nudge (verdict "now"), the pattern and the /zogzog/ nudge stayed
 up, because the line screen only refused findings missing or doubtful.
 
-Now every reader takes the lines through one rule (analysis.standing): a
+Now every reader takes the lines through one rule (keeping.standing): a
 line resting on a finding that awaits revalidation, is doubtful or is gone
 is on hold. It leaves "What to do" on the page, the MCP's play_analysis and
 whats_new, the plan's facts and the /zogzog/ bundle, and comes back once an
@@ -24,8 +24,7 @@ import json
 import pytest
 
 from tests.analysis import test_analysis as A
-from wowstats import analysis
-from wowstats.analysis import prep
+from wowstats.analysis import prep, served, statefiles
 
 driven, rows, knowledge = A.driven, A.rows, A.knowledge
 CHAR, finding, walk = A.CHAR, A.finding, A.walk
@@ -48,15 +47,15 @@ def _readers(env, monkeypatch, knowledge, rows) -> dict:
     for k, v in env.items():
         monkeypatch.setenv(k, v)
     ctx = tools.Ctx(store=None, default_char=CHAR)
-    full = analysis.answer(env, CHAR)
+    full = served.answer(env, CHAR)
     mcp = tools.call(ctx, "play_analysis", {"char": CHAR})
     db = prep.build([dict(r) for r in rows], CHAR, route.reference())
-    plan = facts.extract(db, knowledge, route.reference(), cards=False, state=analysis.load_state(env, CHAR))
+    plan = facts.extract(db, knowledge, route.reference(), cards=False, state=statefiles.load_state(env, CHAR))
     return {"full": _texts(full["nudges"]), "full_patterns": _texts(full["patterns"]),
             "mcp": _texts(mcp["nudges"]), "mcp_patterns": _texts(mcp["patterns"]),
             # /zogzog/ and the share port: the server-built card, never the model's words.
-            "zogzog": _texts(analysis.answer(env, CHAR, "zogzog")["nudges"]),
-            "shared": _texts(analysis.shared(env)["chars"].get(CHAR, {}).get("nudges")),
+            "zogzog": _texts(served.answer(env, CHAR, "zogzog")["nudges"]),
+            "shared": _texts(served.shared(env)["chars"].get(CHAR, {}).get("nudges")),
             "whats_new": _texts(plantools.t_whats_new(ctx, {"char": CHAR})["nudges"]),
             "plan": _texts(plan["nudges"]), "plan_findings": [f["key"] for f in plan["findings"]],
             "on_hold": full.get("on_hold") or []}
@@ -114,7 +113,7 @@ def test_the_readers_check_at_output_time(kept, rows, knowledge, monkeypatch, ma
     """A state written before the finding was marked (no `on_hold` on its
     lines): the readers hold the lines themselves."""
     env, _drive = kept
-    st_file = analysis.char_dir(env, CHAR) / analysis.STATE_FILE
+    st_file = statefiles.char_dir(env, CHAR) / statefiles.STATE_FILE
     st = json.loads(st_file.read_text())
     assert not any(n.get("on_hold") for n in st["nudges"])
     if mark == "gone":

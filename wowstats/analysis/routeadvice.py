@@ -5,7 +5,8 @@ from __future__ import annotations
 import re
 
 from wowstats import eventcache, route
-from wowstats.analysis import copies, explored
+from wowstats.analysis import copies
+from wowstats.analysis.served import explored
 from wowstats.plan import facts
 from wowstats.plan.facts import guide_steps
 from wowstats.stores import SourceError, parse_t

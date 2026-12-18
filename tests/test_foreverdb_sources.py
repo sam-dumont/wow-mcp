@@ -119,28 +119,29 @@ def test_a_licence_file_that_moved_is_a_problem(tmp_path):
 
 @pytest.fixture(scope="module")
 def ref():
-    from wowstats import gear as G
+    from wowstats.gear import refdata as gearrefdata
 
-    return G.reference()
+    return gearrefdata.reference()
 
 
 def words(ref, item: int) -> list[str]:
-    from wowstats import gear as G
+    from wowstats.gear import bis as gearbis
+    from wowstats.gear import sources as gearsources
 
-    who = G.Who(cls="MAGE", level=33, side=2, race_id=5, professions={}, done=set(), zone=None)
+    who = gearsources.Who(cls="MAGE", level=33, side=2, race_id=5, professions={}, done=set(), zone=None)
     out = []
     for s in ref.data["sources"].get(str(item)) or []:
-        got = G._source(ref, s, who, ref.item(item) or {}, item)
+        got = gearsources._source(ref, s, who, ref.item(item) or {}, item)
         if got:
-            out.append(G.source_text(got))
+            out.append(gearbis.source_text(got))
     return out
 
 
 def test_every_source_says_where_and_how_sure(ref):
-    from wowstats import gear as G
+    from wowstats.gear import tables as geartables
 
     # Death Speaker Scepter: a boss drop players saw, with the kills it stands on.
-    assert any("Death Speaker Jargba" in w and "Razorfen Kraul" in w and "kills" in w and G.SOURCE_CREDIT["name"] in w
+    assert any("Death Speaker Jargba" in w and "Razorfen Kraul" in w and "kills" in w and geartables.SOURCE_CREDIT["name"] in w
                for w in words(ref, 2816))
     # Kodo Brander: a quest reward.
     assert any(w.startswith("quest") and "Gizelton Caravan" in w for w in words(ref, 15692))
@@ -149,12 +150,13 @@ def test_every_source_says_where_and_how_sure(ref):
 
 
 def test_sources_are_credited():
-    from wowstats import gear as G
+    from wowstats.gear import bis as gearbis
+    from wowstats.gear import tables as geartables
 
     tree = {"slots": [{"best": {"sources": [{"kind": "quest", "via": "foreverdb"}]}}]}
-    assert G.sources_credited(tree)
-    assert not G.sources_credited({"slots": [{"best": {"sources": [{"kind": "quest"}]}}]})
-    assert G.SOURCE_CREDIT["url"] == "https://foreverdb.net"
+    assert gearbis.sources_credited(tree)
+    assert not gearbis.sources_credited({"slots": [{"best": {"sources": [{"kind": "quest"}]}}]})
+    assert geartables.SOURCE_CREDIT["url"] == "https://foreverdb.net"
 
 
 # --- the refresh: watch and gates
@@ -228,8 +230,9 @@ def test_the_codex_checks_a_sighting(monkeypatch):
     2026-12-07): the Codex's Forever recordings name Magmatus. Two
     observations disagree, so the answer leads with the Codex's boss, said
     uncertain, ForeverDB's sighting beside it with its sample."""
-    from wowstats import gear as G
     from wowstats.gear import refdata
+    from wowstats.gear import refdata as gearrefdata
+    from wowstats.gear import sources as gearsources
 
     monkeypatch.setattr(refdata, "_CODEX", [{"provenance": {"l": "Polestar's recordings on Forever", "q": "Questie"},
                                        "items": {"1": [[61316, "Magmatus", None, 9, "lq"]],
@@ -237,34 +240,34 @@ def test_the_codex_checks_a_sighting(monkeypatch):
                                                  "3": [[1666, "Kam Deepfury", 5.0, 9, "lq"]],
                                                  "4": [[7, "Trash Mob", 0.1, 9, "qw"]]}}])
     quest = {"via": "foreverdb", "label": "s", "kind": "quest", "quest": 5}
-    (got, q) = G.codex_over("1", [_drop("Infurnus", 47.06, 17), quest])
+    (got, q) = gearrefdata.codex_over("1", [_drop("Infurnus", 47.06, 17), quest])
     # The Codex gives no rate: ForeverDB's, with its kills (the item drops in that run either way).
     assert (got["npc_name"], got["npc"], got["pct"], got["kills"], got["uncertain"]) == ("Magmatus", 61316, 47.06,
                                                                                           17, True)
     assert got["observed"] == [{"boss": "Infurnus", "pct": 47.06, "kills": 17, "seen": 8}] and q is quest
-    b = G._basis(got)
+    b = gearsources._basis(got)
     assert b["via"] == "polestar-codex" and b["uncertain"]
     assert "Magmatus" in b["basis"] and "Infurnus 8 times over 17 kills" in b["basis"]
     # The Codex names ForeverDB's boss at a rate inside the sighting's interval: firm, both rates said.
-    (firm, other) = G.codex_over("2", [_drop("Kam Deepfury", 30.0, 33, npc=1666), _drop("Targorr", 3.03, 33)])
+    (firm, other) = gearrefdata.codex_over("2", [_drop("Kam Deepfury", 30.0, 33, npc=1666), _drop("Targorr", 3.03, 33)])
     assert firm["pct"] == 30.0 and not firm.get("uncertain") and other.get("codex") is None
-    assert "Codex agrees at 33.0%" in G._basis(firm)["basis"]
+    assert "Codex agrees at 33.0%" in gearsources._basis(firm)["basis"]
     # Outside it (10 of 33 kills against 5%): the rate is uncertain, the boss stays.
-    (wide,) = G.codex_over("3", [_drop("Kam Deepfury", 30.0, 33, npc=1666)])
+    (wide,) = gearrefdata.codex_over("3", [_drop("Kam Deepfury", 30.0, 33, npc=1666)])
     assert wide["uncertain"] and wide["npc_name"] == "Kam Deepfury"
-    assert "uncertain: seen Kam Deepfury 10 times over 33 kills" in G._basis(wide)["basis"]
+    assert "uncertain: seen Kam Deepfury 10 times over 33 kills" in gearsources._basis(wide)["basis"]
     # Classic-only Codex rows (no Forever recording) rank under a Forever sighting.
     raw = [_drop("Infurnus", 47.06, 17)]
-    assert G.codex_over("4", raw) == raw and G.codex_over("5", raw) is raw
+    assert gearrefdata.codex_over("4", raw) == raw and gearrefdata.codex_over("5", raw) is raw
 
 
 def test_the_ten_drop_errors_against_the_codex(ref):
     """The demo validation's ten drop claims (2026-12-07, F2) on the
     committed files: the Codex's boss where ForeverDB credited another,
     said uncertain with ForeverDB's sighting; agreeing bosses firm."""
-    from wowstats import gear as G
+    from wowstats.gear import refdata as gearrefdata
 
-    if not G.codex_drops():
+    if not gearrefdata.codex_drops():
         pytest.skip("no data/codex-drops.json")
 
     def lead(iid):
@@ -284,12 +287,12 @@ def test_a_boss_without_a_creature_id_keeps_its_name(ref):
     """Infurnus and Durgen Dirgehammer have no creature id in ForeverDB's
     loot: the dungeon list called their loot "trash" (demo validation,
     2026-12-07). Every named boss drop keeps its name in instance_loot."""
-    from wowstats import gear as G
+    from wowstats.gear import dungeons as geardungeons
 
     named = {int(iid) for iid, ss in ref.data["sources"].items()
              for s in ss if s.get("kind") == "drop" and s.get("npc_name") and not s.get("npc")}
     sheet = {"items": [], "class": "WARRIOR", "race": "Orc", "faction": "Horde", "spec": "Arms", "professions": []}
-    rows = [r for items in G.instance_loot(ref, sheet, level=60).values() for r in items if r["item_id"] in named]
+    rows = [r for items in geardungeons.instance_loot(ref, sheet, level=60).values() for r in items if r["item_id"] in named]
     assert rows
     assert all(d.get("boss") for r in rows for d in r["drops"]), [r["item_id"] for r in rows]
 

@@ -28,6 +28,7 @@ import threading
 from pathlib import Path
 
 from wowstats import forever, spending
+from wowstats.kb import statements as kbstatements
 
 from . import kbcache
 from .kb import api
@@ -44,9 +45,7 @@ REFERENCE_LABEL = ("reference: a median over the guides, no single guide's order
                    "earlier, later or never: reference_guides; a guide's own level order is on its page, not "
                    "kept here). Not the points this character can or should spend: the rules of the trees are "
                    "the client's, see wowstats.talentgen.legal_space")
-# The capitals (uiMap ids) and the side each belongs to; Zephras Isle is the
-# Skyborne's home and trains both sides.
-CAPITALS = {1453: "A", 1455: "A", 1457: "A", 1454: "H", 1456: "H", 1458: "H"}
+# Zephras Isle is the Skyborne's home and trains both sides.
 SKYBORNE_HOME = 2521
 RACE_HOME = {"human": 1453, "dwarf": 1455, "gnome": 1455, "nightelf": 1457, "orc": 1454, "troll": 1454,
              "tauren": 1456, "undead": 1458, "scourge": 1458, "forsaken": 1458, "skyborne": SKYBORNE_HOME}
@@ -114,14 +113,12 @@ def reference() -> dict:
 
 
 def lane() -> dict:
-    """The classes lane, its statements the groups of its fact rows and notes (wowstats.kbrows)."""
-    from . import kbrows
-
+    """The classes lane, its statements the groups of its fact rows and notes (wowstats.kb.statements)."""
     with _lock:
         view = _cache.get("lane_view")
     if view is None:
         doc = api.document("research/classes.json")
-        view = kbrows.with_statements(doc if isinstance(doc, dict) else {})
+        view = kbstatements.with_statements(doc if isinstance(doc, dict) else {})
         with _lock:
             _cache["lane_view"] = view
     return view
@@ -181,7 +178,7 @@ def trainers(cls: str, race=None, faction=None) -> list[dict]:
     ts = ((reference().get("classes") or {}).get(cls) or {}).get("trainers") or []
     side = _side(faction)
     home = RACE_HOME.get(_letters(race))
-    maps = dict(CAPITALS)
+    maps = dict(forever.CAPITALS)
     if home == SKYBORNE_HOME:
         maps[SKYBORNE_HOME] = "AH"
     keep = [t for t in ts if t.get("map") in maps and (not side or side in t.get("side", "AH"))]
@@ -584,12 +581,10 @@ def guide(cls, level: int, race=None, faction=None, tal: dict | None = None, boo
 
 def _levelling(c: str) -> list[dict]:
     """The levelling lane's per-class documents (KB-C-<CLS>), for kb_get."""
-    from . import kbrows
-
     doc = api.document("research/levelling.json")
     if not isinstance(doc, dict):
         return []
-    st = kbrows.with_statements(doc).get("statements") or []
+    st = kbstatements.with_statements(doc).get("statements") or []
     code = {"WARRIOR": "WAR", "PALADIN": "PAL", "HUNTER": "HUN", "ROGUE": "ROG", "PRIEST": "PRI", "SHAMAN": "SHA",
             "MAGE": "MAG", "WARLOCK": "WLK", "DRUID": "DRU"}[c]
     return [s for s in st if re.match(rf"KB-C-{code}(-CF)?$", s.get("doc") or "")]

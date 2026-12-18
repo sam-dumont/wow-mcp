@@ -22,10 +22,15 @@ import pytest
 from tests import degraded as D
 from tests.slices.harness import call_every_page
 from tests.test_gear import WORN, sheet
-from wowstats import gear, rates, ui
-from wowstats import plan as planmod
+from wowstats import rates, ui
+from wowstats.gear import advice as gearadvice
+from wowstats.gear import bis as gearbis
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import sources as gearsources
+from wowstats.gear import tables as geartables
 from wowstats.mcp import tools as T
 from wowstats.mcp.store import Store as MStore
+from wowstats.plan import planner
 
 ROOT = Path(__file__).resolve().parent.parent
 LINE = re.compile(r"^(empty|\d+%) → \d+% on your [a-z ]+$|^\+\d+\.\d points$")
@@ -82,7 +87,7 @@ def test_the_server_builds_item_lines_in_one_place():
 
 @pytest.fixture(scope="module")
 def ref():
-    r = gear.reference()
+    r = gearrefdata.reference()
     assert r.available, r.why
     return r
 
@@ -93,7 +98,7 @@ def _pairs(a: dict) -> dict:
 
 
 def _weak_first(x: dict, y: dict) -> tuple[dict, dict]:
-    """An empty slot first, else the fewer points (gear.compare)."""
+    """An empty slot first, else the fewer points (gearworn.compare)."""
     if x["current"] is None:
         return x, y
     if y["current"] is None:
@@ -103,7 +108,7 @@ def _weak_first(x: dict, y: dict) -> tuple[dict, dict]:
 
 @pytest.mark.parametrize("level", [20, 32, 45])
 def test_pair_at_hand_weaker_takes_the_best_stronger_the_next(ref, level):
-    a = gear.advise(ref, sheet(), level=level)
+    a = gearadvice.advise(ref, sheet(), level=level)
     for name, (x, y) in _pairs(a).items():
         weak, strong = _weak_first(x, y)
         worn = {s["current"]["item_id"] for s in (x, y) if s["current"]}
@@ -114,10 +119,10 @@ def test_pair_at_hand_weaker_takes_the_best_stronger_the_next(ref, level):
             assert b is None or b["item_id"] not in worn, (name, level, b)
         if bw and bs:
             assert bw["item_id"] != bs["item_id"], (name, level)
-            # Below 60 the effort weighs (gear.effort_penalty): a harder ring
+            # Below 60 the effort weighs (gearsources.effort_penalty): a harder ring
             # scoring a bit more goes to the stronger slot.
             def worth(b):
-                return b["score"] * (1 - gear.effort_penalty(gear.EFFORT.index(b["effort"]), level))
+                return b["score"] * (1 - gearsources.effort_penalty(geartables.EFFORT.index(b["effort"]), level))
             assert (worth(bw) >= worth(bs) or bw["fit"]["factor"] > bs["fit"]["factor"]), (name, level)
         if bs and not bw:
             raise AssertionError(f"{name} at {level}: the stronger slot has a pick, the weaker none")
@@ -138,7 +143,7 @@ def test_pair_one_good_ring_reaches_100_once(ref):
     src = ref.data["sources"]
     keep = {k: v for k, v in src.items() if (ref.item(int(k)) or {}).get("inv") != 11 or k == "281635"}
     one = dataclasses.replace(ref, data=only_rings(ref, keep, {"281635"}), peers=None, nowhere=None)
-    a = gear.advise(one, sheet(), level=32)
+    a = gearadvice.advise(one, sheet(), level=32)
     weak, strong = _weak_first(*_pairs(a)["finger"])
     assert weak["best"]["item_id"] == 281635
     # The new ring is the 100%; the worn weaker ring is its share of it on the levelling weights (moves
@@ -154,13 +159,13 @@ def test_pair_two_good_rings_reach_100_each(ref):
     src = ref.data["sources"]
     # The two: the best two rings in reach at 32 of one effort, so the effort penalty doesn't reorder them
     # (read, not pinned: Philanthropist's Ring and Seal of Wrynn until 2026-12-15 priced stamina from the kill).
-    rows = sorted((u for u in gear.advise(ref, sheet(), level=32, every=True)["upgrades_all"]
+    rows = sorted((u for u in gearadvice.advise(ref, sheet(), level=32, every=True)["upgrades_all"]
                    if u["slot"] in (11, 12) and u["now"]), key=lambda u: -u["score"])
     effort = next(e for e in (u["effort"] for u in rows) if sum(u["effort"] == e for u in rows) >= 2)
     ids = {str(u["item_id"]) for u in [u for u in rows if u["effort"] == effort][:2]}
     keep = {k: v for k, v in src.items() if (ref.item(int(k)) or {}).get("inv") != 11 or k in ids}
     two = dataclasses.replace(ref, data=only_rings(ref, keep, ids), peers=None, nowhere=None)
-    a = gear.advise(two, sheet(), level=32)
+    a = gearadvice.advise(two, sheet(), level=32)
     weak, strong = _weak_first(*_pairs(a)["finger"])
     assert {weak["best"]["item_id"], strong["best"]["item_id"]} == {int(x) for x in ids}
     assert weak["best"]["bis_pct"] == 100 and strong["best"]["bis_pct"] == 100
@@ -180,10 +185,10 @@ def ctx(tmp_path_factory, demo_clock):
     env = {"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": vl.url, "VM_URL": vl.url,
            "MODEL3D": "off", "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp), "ANALYSIS_STATE_DIR": str(tmp),
            "WOW_ITEMS": "off"}
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     yield T.Ctx(store=MStore(vl_url=vl.url, vm_url=vl.url), default_char=D.CHAR, env=env), ui.App(env)
     vl.close()
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     mp.undo()
 
 
@@ -212,7 +217,7 @@ def test_mcp_lines_are_the_pages(ctx):
     """The MCP's `gear` line for an item is gain_words of the advice row the
     page draws, so the model and the page say the same thing."""
     c, app = ctx
-    page = {u["item_id"]: gear.gain_words(u) for u in app.gear(D.CHAR, None)["upgrades"]}
+    page = {u["item_id"]: gearbis.gain_words(u) for u in app.gear(D.CHAR, None)["upgrades"]}
     out = T.call(c, "gear", {"char": D.CHAR, "limit": 40})
     # The upgrades: the doll's per-slot picks (slots[].best_now) measure a
     # pair's stronger slot against the next item, the lists against the weaker.
@@ -228,15 +233,15 @@ def test_nibbet_gear_options_keep_both_bad_mojo_mask_bosses(ctx):
     # 2026-12-15 intellect is what its pool saves (0.155 a point at 41-50, was 0.92), so the mask's 21
     # intellect no longer beats the worn head: the sources are read with the head slot empty, where the mask
     # is an upgrade whatever the weights.
-    from wowstats.gear import gear_args
+    from wowstats.gear.dungeons import gear_args
 
     gi = app.views.gear_inputs(D.CHAR)
     sheet = {**gi["sheet"], "items": [x for x in gi["sheet"]["items"] if x.get("slot") != 1]}
-    every = gear.advise(gear.reference(), sheet, every=True, **gear_args(gi))["upgrades_all"]
+    every = gearadvice.advise(gearrefdata.reference(), sheet, every=True, **gear_args(gi))["upgrades_all"]
     page = next(u for u in every if u["item_id"] == 9470)
     # Each boss's rate is the bundled data's, through the few-kills rule (under MIN_DROP_KILLS kills: unknown).
     # Both move with ForeverDB.net's kill counts (Nekrum 25% to 33.33% on 2026-11-30, #430), so they are read.
-    raw = {s.get("npc_name"): s for s in gear.reference().data["sources"]["9470"] if s.get("npc_name")}
+    raw = {s.get("npc_name"): s for s in gearrefdata.reference().data["sources"]["9470"] if s.get("npc_name")}
     bosses = {f"{s['boss']} in {s['zone']}": s["chance_pct"] for s in page["sources"] if s["kind"] == "drop"}
     assert {"Nekrum Gutchewer in Zul'Farrak", "Shadowpriest Sezz'ziz in Zul'Farrak"} <= set(bosses)
     for name in ("Nekrum Gutchewer", "Shadowpriest Sezz'ziz"):
@@ -339,7 +344,7 @@ def test_one_current_zone_and_one_line_across_the_gear_tools(ctx):
 
 def test_plan_facts_name_items_by_their_line(ctx):
     c, _app = ctx
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     out = T.call(c, "plan_session", {"char": D.CHAR, "hours": 2})
     facts = out.get("facts") or {}
     items = {k: v for k, v in facts.items() if re.match(r"^(gear\d+|.+\.item\d+)$", k)}

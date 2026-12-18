@@ -13,10 +13,11 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from tests.mcp import fakes
-from wowstats import analysis, eventcache, plan, ui
-from wowstats.analysis import copies, drive
+from wowstats import eventcache, ui
+from wowstats.analysis import copies, drive, runner, statefiles
 from wowstats.mcp import tools
 from wowstats.mcp.store import Store
+from wowstats.plan import planner
 
 CHAR = fakes.CHAR
 NEWEST = max(datetime.fromisoformat(r["_time"].replace("Z", "+00:00")) for r in fakes.RAW).astimezone(UTC).strftime(
@@ -56,7 +57,7 @@ def lab(tmp_path, monkeypatch):
     """The fixture's stores, every process cache empty (each answer here is
     the first of its process)."""
     for mod, name in ((eventcache, "_SHARED"), (tools, "_MISSING"), (tools, "_VIEWS"),
-                      (plan, "_CACHE"), (drive, "_WS")):
+                      (planner, "_CACHE"), (drive, "_WS")):
         monkeypatch.setattr(mod, name, {})
     copies.clear()
     for k, v in {"ANALYSIS_STATE_DIR": str(tmp_path / "state"), "KB_GAME_TABLES": "off"}.items():
@@ -111,15 +112,15 @@ def test_kept_findings_say_their_builds_data_and_old_ones_say_nothing(lab):
     # The nightly recheck reads the events: the state and every finding it ran say that data.
     env = {"VL_URL": fake.url, "DEFAULT_CHAR": CHAR, "ANALYSIS_STATE_DIR": str(home / "state"),
            "KB_GAME_TABLES": "off"}
-    assert analysis.run(env, CHAR)["as_of"] == NEWEST
+    assert runner.run(env, CHAR)["as_of"] == NEWEST
     got = call(ctx, "play_analysis", {})
     assert got["as_of"] == NEWEST and got["findings"][0]["as_of"] == NEWEST
     assert call(ctx, "whats_new", {})["as_of"] == NEWEST
     # A state kept before as_of: nothing invented.
-    s = analysis.load_state(env, CHAR)
-    analysis.save_state(env, CHAR, {k: v for k, v in s.items() if k != "as_of"}
-                        | {"findings": {k: {x: y for x, y in f.items() if x != "as_of"}
-                                        for k, f in s["findings"].items()}})
+    s = statefiles.load_state(env, CHAR)
+    statefiles.save_state(env, CHAR, {k: v for k, v in s.items() if k != "as_of"}
+                          | {"findings": {k: {x: y for x, y in f.items() if x != "as_of"}
+                                          for k, f in s["findings"].items()}})
     got = call(ctx, "play_analysis", {})
     assert "as_of" not in got and "as_of" not in got["findings"][0]
 

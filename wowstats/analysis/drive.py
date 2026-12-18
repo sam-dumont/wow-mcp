@@ -17,7 +17,7 @@ tools in wowstats.mcp.analysistools:
               with the next lane, then the synthesis, checked in code: each
               clash's reconciling query runs, a merge stands only on a
               verified finding, nudges' verdicts go through
-              analysis.feasible, the shared lines through verify.shareable;
+              keeping.feasible, the shared lines through verify.shareable;
   progress()  where the run stands and what to do next.
 
 The run lives in ANALYSIS_STATE_DIR/chars/<char>/drive.json, the kept
@@ -47,37 +47,32 @@ import threading
 import time
 from datetime import UTC, datetime
 
-from wowstats import calltrace, eventcache, gear, prebuilt, route
+from wowstats import calltrace, eventcache, prebuilt, route
 from wowstats.analysis import (
-    SCHEMA,
-    STATE_FILE,
-    awaits_analysis,
-    char_dir,
-    current_level,
     definitions,
-    feasible,
-    finish,
     kb,
-    keep,
+    keeping,
     lanes,
     manifest,
-    names_mark,
     prep,
     routing,
-    score,
-    scoring_for,
     semantic,
-    state_dir,
+    statefiles,
     synthesis,
-    tables_of,
     verify,
-    writing,
 )
 from wowstats.analysis.duck import ReadOnlyDuck
 from wowstats.analysis.duckproc import Worker
+from wowstats.analysis.keeping import feasible, keep, score
 from wowstats.analysis.lanes import LANE_IDS, PREFIX
 from wowstats.analysis.lineage import units
+from wowstats.analysis.readable import TABLES
+from wowstats.analysis.runner import current_level, finish, scoring_for, tables_of
+from wowstats.analysis.served import names_mark
 from wowstats.analysis.sql import QueryError, as_text_cut
+from wowstats.analysis.statefiles import SCHEMA, STATE_FILE, awaits_analysis, char_dir, state_dir, writing
+from wowstats.gear import bis as gearbis
+from wowstats.gear import tables as geartables
 from wowstats.links import wowhead_url
 from wowstats.money import price_text
 from wowstats.stores import SourceError, tenant_of
@@ -190,9 +185,8 @@ class Workspace:
     """One character's prep database (in memory, read-only for drivers)."""
 
     def __init__(self, env: dict, char: str, store=None):
+        from wowstats.analysis.runner import advice_for, prices_for
         from wowstats.plan.facts import store_for
-
-        from . import TABLES, advice_for, prices_for
 
         st = store_for(env, store)
         self.store = st
@@ -748,10 +742,8 @@ def only_lanes(lanes) -> list[str] | None:
 
 
 def _goals(env: dict, char: str, given: str | None) -> str:
-    from . import load_state
-
     g = (given or "").strip()[:600]
-    return g or str(load_state(env, char).get("goals") or "")
+    return g or str(statefiles.load_state(env, char).get("goals") or "")
 
 
 def goals_now(env: dict, char: str) -> str:
@@ -761,11 +753,9 @@ def goals_now(env: dict, char: str) -> str:
 
 def _keep_goals(env: dict, char: str, goals: str) -> None:
     """The player's words stay with the character for the next runs."""
-    from . import load_state, save_state
-
-    state = load_state(env, char)
+    state = statefiles.load_state(env, char)
     if state.get("goals") != goals:
-        save_state(env, char, {"schema": SCHEMA, "char": char, "findings": {}, **state, "goals": goals})
+        statefiles.save_state(env, char, {"schema": SCHEMA, "char": char, "findings": {}, **state, "goals": goals})
 
 
 def current(env: dict, char: str, goals: str | None = None, restart: bool = False,
@@ -1474,7 +1464,7 @@ def _kind_rank(kind) -> int:
 
 
 def _effort_rank(effort) -> int:
-    return gear.EFFORT.index(effort) if effort in gear.EFFORT else len(gear.EFFORT)
+    return geartables.EFFORT.index(effort) if effort in geartables.EFFORT else len(geartables.EFFORT)
 
 
 def gear_fit(layer, ro) -> tuple[str | None, list[dict], dict | None]:
@@ -1487,7 +1477,7 @@ def gear_fit(layer, ro) -> tuple[str | None, list[dict], dict | None]:
 
     rows = ask(metrics=["worn_bis_pct"], group_by=["slot", "item_id", "item", "fit", "built_for", "scored_for"])
     spec = next((r["scored_for"] for r in rows if r["scored_for"]), None)
-    order = {name: n for n, name in gear.SLOT_NAMES.items()}
+    order = {name: n for n, name in geartables.SLOT_NAMES.items()}
     weak = sorted((r for r in rows if r["fit"] in ("spec", "class")
                    or (r["worn_bis_pct"] is not None and r["worn_bis_pct"] < WEAK_PCT)),
                   # Built for someone else first (the wrong_spec_gear finding),
@@ -1515,9 +1505,10 @@ def gear_fit(layer, ro) -> tuple[str | None, list[dict], dict | None]:
                                                        r["source_kind"]))
     by_slot: dict[str, list[dict]] = {}
     for u in ups:
-        line = gear.gain_words({"slot_name": u["slot"], "gain": u["upgrade_gain"],
-                                "bis_pct": _num(u["upgrade_bis_pct"]), "bis_pct_worn": _num(u["upgrade_bis_pct_worn"])})
-        # The easiest source only (gear.EFFORT): every source of every
+        line = gearbis.gain_words({"slot_name": u["slot"], "gain": u["upgrade_gain"],
+                                   "bis_pct": _num(u["upgrade_bis_pct"]),
+                                   "bis_pct_worn": _num(u["upgrade_bis_pct_worn"])})
+        # The easiest source only (geartables.EFFORT): every source of every
         # upgrade, in ForeverDB's longer words, took the brief past its size
         # (2026-11-24); upgrade_sources by item_id lists the others.
         src = sorted(where.get(u["item_id"]) or [], key=lambda x: (_effort_rank(x[2]), _kind_rank(x[3]),
@@ -1642,21 +1633,20 @@ def note_kb(env: dict, char: str) -> None:
 
 
 def _store_finding(env: dict, w: Workspace, run: dict, got: dict) -> bool:
-    from . import data_mark, load_state, save_state
 
     now = _now()
-    state = load_state(env, w.char)
+    state = statefiles.load_state(env, w.char)
     kept = dict(state.get("findings") or {})
     # Judged under this build's definitions: a "to revalidate" mark from an
     # older build goes (keep replaces the finding with this one).
     # And tied to the semantic definitions its evidence reads, not the whole
     # semantic.yaml: an unrelated metric added later leaves it valid.
     got = {**got, "manifest": w.manifest["id"], "semantic_reads": definitions.of(got)}
-    new = keep(kept, got, now, data_mark(w.db), w.as_of)
+    new = keep(kept, got, now, keeping.data_mark(w.db), w.as_of)
     kept[got["key"]]["score"] = score(kept[got["key"]])
-    save_state(env, w.char, {**state, "schema": SCHEMA, "char": w.char, "findings": kept, "updated": now,
-                             "manifests": manifest.kept(state.get("manifests"), kept, w.manifest),
-                             "goals": run.get("goals") or state.get("goals") or ""})
+    statefiles.save_state(env, w.char, {**state, "schema": SCHEMA, "char": w.char, "findings": kept, "updated": now,
+                                        "manifests": manifest.kept(state.get("manifests"), kept, w.manifest),
+                                        "goals": run.get("goals") or state.get("goals") or ""})
     lane = _lane_now(run)
     run["verified"][got["key"]] = {**{k: got.get(k) for k in ("key", "title", "text", "sql", "row", "kb",
                                                               "metric_query", "observation")},
@@ -2045,7 +2035,8 @@ def _submit_lane(env, w, run, answer):
 
 
 def _submit_synthesis(env, w, run, answer):
-    from . import bind, capped, load_state, other_players
+    from wowstats.analysis.runner import other_players
+
     from .verify import history_read
 
     # New or merged findings handed in with the synthesis: judged like any,
@@ -2058,7 +2049,7 @@ def _submit_synthesis(env, w, run, answer):
         else:
             _store_finding(env, w, run, got)
             handed.append(got["key"])
-    state = load_state(env, w.char)
+    state = statefiles.load_state(env, w.char)
     kept = dict(state.get("findings") or {})
     if run.get("at_once"):
         # This run's new findings were written as they came, lanes at once:
@@ -2132,7 +2123,7 @@ def _submit_synthesis(env, w, run, answer):
                      and (first or awaits_analysis(f)))
     for k in retired:
         kept.pop(k)
-    kept, cut = capped(kept)
+    kept, cut = keeping.capped(kept)
 
     def cites(line):
         return list(dict.fromkeys(into.get(str(k), str(k)) for k in line.get("findings") or []))
@@ -2155,8 +2146,8 @@ def _submit_synthesis(env, w, run, answer):
     dropped += [f"prescription {w_}" for w_ in wrong]
     patterns = [{"text": str(p.get("text") or "")[:240], "findings": cites(p)}
                 for p in (answer.get("patterns") or [])[:6] if isinstance(p, dict)]
-    nudges = bind(nudges, kept, lvl, dropped, "nudge")
-    patterns = bind(patterns, kept, lvl, dropped, "pattern")
+    nudges = keeping.bind(nudges, kept, lvl, dropped, "nudge")
+    patterns = keeping.bind(patterns, kept, lvl, dropped, "pattern")
     drv = DRIVER.get() or {}
     # Who refreshed it and through what: the server's timer for this
     # character starts over from here (wowstats.mcp.auto, last_refresh).
@@ -2279,12 +2270,10 @@ def _lane_state(run: dict, x: dict) -> dict:
 
 
 def progress(env: dict, char: str, store=None) -> dict:
-    from . import load_state
-
     _gate(env, char)
     w = workspace(env, char, store)
     run = _load_run(env, w.char)
-    state = load_state(env, w.char)
+    state = statefiles.load_state(env, w.char)
     runs = state.get("runs") or []
     recheck = next((r for r in reversed(runs) if r.get("kind") == "recheck"), None)
     last = next((r for r in reversed(runs) if r.get("kind") in CLIENT_KINDS), None)

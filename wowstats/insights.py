@@ -22,12 +22,15 @@ from datetime import UTC, datetime, timedelta
 
 from wowstats import storemodels
 from wowstats.durations import dur
+from wowstats.gear import bis as gearbis
+from wowstats.gear import rows as gearrows
+from wowstats.gear import sources as gearsources
+from wowstats.gear import tables as geartables
 from wowstats.kb import rules as kbrules
 from wowstats.money import price_text
 from wowstats.plan import dungeonview, vsguide
 
 from . import forever, logsql, profcaps, riding, trainers
-from . import gear as gearmod
 from . import timebounds as tb
 from .analysis import kb
 from .links import dungeon_url, wowhead_url
@@ -110,13 +113,13 @@ def zone_ref(name: str | None, levels=None) -> dict | None:
 
 def item_ref(u: dict) -> dict:
     """An upgrade as the Overview shows it: the item, its slot, its gain,
-    its badge (gear.bis_badge)."""
+    its badge (gearbis.bis_badge)."""
     w = u.get("with") or {}
     ws = next(iter(w.get("sources") or []), {})
     sale_keys = ("price_copper", "seen_day", "seen_days_ago", "seen_t")
     partner_sale = {k: ws.get(k) for k in sale_keys} if ws.get("kind") == "ah" else {}
     return {**{k: u.get(k) for k in ("item_id", "name", "quality", "slot", "slot_name", "gain", "gain_share_pct",
-                                     *gearmod.BADGE)},
+                                     *gearbis.BADGE)},
             "url": wowhead_url("item", u["item_id"]) if u.get("item_id") else None,
             # A weapon setup's gain is both hands': the other one goes with it
             # (an off hand alone against a two-hander is no upgrade).
@@ -128,7 +131,7 @@ def item_ref(u: dict) -> dict:
 def _partner_have(w: dict) -> str | None:
     """worn, bags, bank, or get: where the other hand of a setup is."""
     kinds = {x.get("kind") for x in w.get("sources") or []}
-    if w.get("kind") == "get" and kinds and kinds <= set(gearmod.HELD):
+    if w.get("kind") == "get" and kinds and kinds <= set(geartables.HELD):
         return "bags" if "bags" in kinds else "bank"
     return w.get("kind")
 
@@ -146,7 +149,7 @@ def source_ref(s: dict, level: int | None = None) -> dict:
     if s.get("via"):  # ForeverDB's data: how sure, and the words for the kinds the page has none for
         out.update(via=s["via"], basis=s.get("basis"))
         if s.get("kind") not in ("quest", "drop", "craft"):
-            out["text"] = gearmod.source_text(s)
+            out["text"] = gearbis.source_text(s)
     return out
 
 
@@ -164,7 +167,7 @@ def blocker(s: dict, level: int | None) -> str | None:
         if need and need > level:
             return f"the quest needs level {need}"
         starters = (s.get("work") or {}).get("starters") or []
-        if starters and not any(w["state"] in gearmod.HELD for w in starters):
+        if starters and not any(w["state"] in geartables.HELD for w in starters):
             return "the quest starts from " + " or ".join(w["name"] for w in starters)
         chain = (s.get("work") or {}).get("chain") or {}
         left = (chain.get("before") or 0) - (chain.get("done") or 0)
@@ -187,13 +190,13 @@ def in_reach(advice: dict | None, level: int | None, *, dungeon_panel: dict | No
         if allowed is not None:
             sources = [s for s in sources if not (s.get("kind") == "drop" and s.get("dungeon"))
                        or dungeonview.key(s.get("zone") or "") in allowed]
-        return gearmod.action_source(sources, level)
+        return gearsources.action_source(sources, level)
 
     out = []
     for u in (advice or {}).get("upgrades") or []:
         if not u.get("now") or u.get("vs_unknown"):
             continue
-        acquisition = u.get("acquisition") or gearmod.acquisition(u, level)
+        acquisition = u.get("acquisition") or gearrows.acquisition(u, level)
         if acquisition["kind"] == "pair":
             continue
         sources = u.get("sources") or []
@@ -201,7 +204,7 @@ def in_reach(advice: dict | None, level: int | None, *, dungeon_panel: dict | No
              if acquisition["immediate"] else source(sources))
         if s is not None:
             out.append((u, s))
-    return sorted(out, key=lambda us: gearmod.action_order(us[0]))
+    return sorted(out, key=lambda us: gearrows.action_order(us[0]))
 
 
 def _dedupe(rows: list[dict]) -> list[dict]:
@@ -716,7 +719,7 @@ def overview(data: dict, advice: dict | None, ds: list[dict], ref, who: dict, st
         s = sessions[0]
         now_claims.append(claim(f"Last session: {dur(s['seconds'])}, {s['when']}.", "#timeline",
                                 "recorder session and activity records"))
-    up_claims = [claim(f"{u['name']}: {gearmod.gain_words(u)}, {_where(s)}.", f"#up-{u.get('slot')}",
+    up_claims = [claim(f"{u['name']}: {gearbis.gain_words(u)}, {_where(s)}.", f"#up-{u.get('slot')}",
                        "gear advice on your worn gear: our levelling weights below 60, "
                        "PvE or PvP weights at 60 (see `score_source`)",
                        # A listing's scan time: its "seen today" moves on per request (prebuilt.on_top).
@@ -739,7 +742,7 @@ HELD_WHERE = {"bags": "in your bags: equip it", "bank": "in your bank: take it o
 
 
 def _pick_text(u: dict, s: dict) -> str:
-    gain = gearmod.gain_words(u)
+    gain = gearbis.gain_words(u)
     w = u.get("with") or {}
     if w.get("kind") == "get":  # a weapon setup: both hands, the gain is the pair's
         other = next(iter(w.get("sources") or []), {})
@@ -749,7 +752,7 @@ def _pick_text(u: dict, s: dict) -> str:
     if s.get("kind") == "bank":
         return f"Take {u['name']} out of your bank at a banker and equip it ({gain})."
     if s.get("kind") == "ah":
-        return f"Buy {u['name']} ({gain}) on the {gearmod.source_text(s)}."
+        return f"Buy {u['name']} ({gain}) on the {gearbis.source_text(s)}."
     return f"Pick up {u['name']} ({gain}): {_where(s)}."
 
 
@@ -758,13 +761,13 @@ def _bis_text(advice: dict | None, u: dict) -> str:
     item (wowstats.gear pair_why): the BiS too, with what it takes."""
     if u.get("bis_pct") is None:
         return ""
-    slot = gearmod.MAIN if u.get("slot") in (gearmod.MAIN, gearmod.OFF) else u.get("slot")
+    slot = geartables.MAIN if u.get("slot") in (geartables.MAIN, geartables.OFF) else u.get("slot")
     sl = next((x for x in (advice or {}).get("slots") or [] if x.get("slot") == slot), None) or {}
     b, p = sl.get("bis") or {}, sl.get("pick") or {}
     if not b or b.get("worn") or p.get("same") or p.get("item_id") != u.get("item_id"):
         return ""
     cost = b.get("cost") or {}
-    how = cost.get("says", "").rstrip(".") if cost.get("short_copper") else gearmod.effort_detail(b)
+    how = cost.get("says", "").rstrip(".") if cost.get("short_copper") else gearbis.effort_detail(b)
     return f" BiS: {b.get('name')}, {how}."
 
 
@@ -772,20 +775,20 @@ def _where(s: dict) -> str:
     if s.get("kind") in HELD_WHERE:
         return HELD_WHERE[s["kind"]]
     if s.get("kind") == "quest":
-        return gearmod.source_text(s) if (s.get("work") or {}).get("starters") else (
+        return gearbis.source_text(s) if (s.get("work") or {}).get("starters") else (
             f"quest {s.get('name')}" + (f" ({s['zone']})" if s.get("zone") else ""))
     basis = f" ({s['basis']})" if s.get("basis") else ""
     if s.get("kind") == "drop":
-        chance = f", {gearmod.chance_words(s)}" if s.get("chance_pct") else ""
+        chance = f", {gearsources.chance_words(s)}" if s.get("chance_pct") else ""
         zone = f" in {s['zone']}" if s.get("zone") else ""
         return f"drops from {s.get('boss') or s.get('name') or 'creatures'}{zone}{chance}{basis}"
     if s.get("kind") == "craft":
         # The plan's next step, not its whole line: the brief has a size cap,
         # and the professions tool has the rest.
-        what = (s.get("plan") or {}).get("action") or gearmod.craft_status(s)
+        what = (s.get("plan") or {}).get("action") or gearsources.craft_status(s)
         return f"crafted ({s.get('profession') or 'a profession'}; {what})"
     if s.get("kind") in ("ah", "vendor", "reputation", "pvp", "container"):
-        return gearmod.source_text(s)
+        return gearbis.source_text(s)
     return s.get("kind") or "source unknown"
 
 
@@ -1095,7 +1098,7 @@ def dungeon_claims(level: int | None, reach: list[tuple[dict, dict]], panel: dic
             lv = s.get("levels") or []
             if s.get("kind") != "drop" or not s.get("dungeon") or not s.get("zone") or len(lv) != 2:
                 continue
-            if not gearmod.action_source([s], level):
+            if not gearsources.action_source([s], level):
                 continue
             start = vsguide.from_level(s)
             if level is not None and not start - REACH_LEVELS <= level <= lv[1]:
@@ -1137,7 +1140,7 @@ def dungeon_claims(level: int | None, reach: list[tuple[dict, dict]], panel: dic
             block = (f"recommended from level {lo}" + (f", players usually go from {start_of[z]}" if go else "")
                      if lo > level else f"players usually go from level {start_of[z]}")
         out.append(claim(f"{OPT_IN_DUNGEON} {z} (levels {lo}-{hi}) drops {n} upgrade{'s' if n > 1 else ''} for you ("
-                         + ", ".join(f"{u['name']} ({gearmod.gain_words(u)})" for u in us[:3]) + ")"
+                         + ", ".join(f"{u['name']} ({gearbis.gain_words(u)})" for u in us[:3]) + ")"
                          + (f"; {block}" if block else "") + ".",
                          "#advice", "gear advice drop sources", kind="dungeon", title=z,
                          weight=DUNGEON_WEIGHT, detail=f"{OPT_IN_DUNGEON} it drops upgrades for you.",
@@ -1177,7 +1180,7 @@ def _purchase_moves(picks: list[tuple[dict, dict]], advice: dict | None, header:
         u, s = us
         price = _price(u, s)
         gain = u.get("gain") or 0
-        return (delays(price), gearmod.action_order(u), price > 0, s.get("kind") not in HELD_WHERE,
+        return (delays(price), gearrows.action_order(u), price > 0, s.get("kind") not in HELD_WHERE,
                 -(gain / price if price else gain))
 
     out: list[dict] = []
@@ -1340,8 +1343,8 @@ def sanity_check(level: int | None, ds: list[dict], follow: dict, track: dict, a
            if (u.get("gain_share_pct") or 0) >= 10]
     if big:
         u, s = big[0]
-        found.append(_upgrade_claim(u, s, f"You could wear {u['name']} now: {gearmod.gain_words(u)} "
-                                          f"({_where(s)}).",
+        found.append(_upgrade_claim(u, s, f"You could wear {u['name']} now: {gearbis.gain_words(u)} "
+                                    f"({_where(s)}).",
                                     "gear advice", level))
     found += profession_claims(level, gear_profs, skills, header)
     if talents and level and level >= 10:
@@ -1426,9 +1429,9 @@ def move_figure(c: dict) -> dict | None:
     k = c.get("kind")
     if k == "upgrade" and c.get("item"):
         it = c["item"]
-        slot = gearmod.slot_words(it)
+        slot = gearbis.slot_words(it)
         if it.get("bis_pct") is not None:
-            return {"value": gearmod.share_words(it), "label": f"of best in slot on your {slot}"}
+            return {"value": gearbis.share_words(it), "label": f"of best in slot on your {slot}"}
         if it.get("gain"):
             return {"value": f"+{round(it['gain'], 1)}", "label": f"points on your {slot}"}
     if k in ("riding", "profession"):

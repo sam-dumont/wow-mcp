@@ -81,7 +81,7 @@ def server_settings(sc: dict, state: Path) -> dict:
 
 def run_state(state: Path) -> tuple[dict | None, dict | None]:
     """(the run's drive.json, the kept analysis.json) in a server's state folder."""
-    from wowstats.analysis import char_dir
+    from wowstats.analysis.statefiles import char_dir
 
     d = char_dir({"ANALYSIS_STATE_DIR": str(state)}, scenarios.CHAR)
     out = []

@@ -146,11 +146,11 @@ def analysis_numbers(call, char: str) -> dict:
 
 
 def _fresh() -> None:
-    from wowstats import plan as planmod
     from wowstats.analysis import drive
     from wowstats.mcp import tools as T
+    from wowstats.plan import planner
 
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     T._VIEWS.clear()
     # The analysis' workspace is cached per tenant and character, built
     # under the timezone of its day: the Auckland case left the demo

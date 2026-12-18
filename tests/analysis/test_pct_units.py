@@ -12,9 +12,12 @@ from __future__ import annotations
 import pytest
 
 from tests.analysis.test_drive import CHAR, call, env, measured  # noqa: F401  (env: the fixture)
-from wowstats import analysis, route
-from wowstats.analysis import _duck_runner, load_state, prep, recheck, verify
+from wowstats import route
+from wowstats.analysis import prep, runner, verify
+from wowstats.analysis.keeping import recheck
+from wowstats.analysis.runner import _duck_runner
 from wowstats.analysis.sql import ReadOnly
+from wowstats.analysis.statefiles import load_state
 
 
 @pytest.mark.parametrize("value,unit,want", [
@@ -114,7 +117,7 @@ def test_a_kept_finding_whose_pct_column_lost_its_unit_is_not_rendered(env):  # 
 
 def _nightly(e: dict) -> dict:
     """The kept findings after the nightly recheck, as the server runs it."""
-    analysis.run(e, CHAR, rows=prep.query(None, None, CHAR), players=set())
+    runner.run(e, CHAR, rows=prep.query(None, None, CHAR), players=set())
     return load_state(e, CHAR)["findings"]
 
 

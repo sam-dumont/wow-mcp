@@ -11,7 +11,7 @@ import threading
 import urllib.parse
 from pathlib import Path
 
-from wowstats import profcaps
+from wowstats import craftdata, itemdata, profcaps, route
 from wowstats.kb import rules as kbrules
 
 from . import forever
@@ -89,9 +89,7 @@ def unchecked(row: dict | None) -> str | None:
     pin = (data().get("source") or {}).get("polestar_notes") or {}
     if not row or not pin.get("build") or not pin.get("tag") or pin["tag"] not in (row.get("price_scope") or ""):
         return None
-    from wowstats import gear
-
-    now = ((gear.game_items() or {}).get("source") or {}).get("build")
+    now = ((itemdata.game_items() or {}).get("source") or {}).get("build")
     return f"not re-checked since build {pin['build']}" if now and now != pin["build"] else None
 
 
@@ -132,8 +130,6 @@ def where(t: dict, faction: str | None, level: int | None, here: str | None, nee
     {hard, why: [...]}}. `t` is a trainers-reference row ({npc, name, map, x, y, side, zone}) or a
     knowledge-base one ({name, where}: the place it names resolved through the client's areas, an instance with
     its levels and way in). `here`: the continent the character is on (None: not known)."""
-    from wowstats.classguide import CAPITALS
-
     letter = side(faction)
     out = {"name": t.get("name"), "npc_id": t.get("npc") or forever.npc_id(t.get("name"))}
     why: list[str] = []
@@ -142,7 +138,7 @@ def where(t: dict, faction: str | None, level: int | None, here: str | None, nee
     if t.get("map"):
         out.update(zone=t.get("zone") or forever.ui_map(t["map"]), x=t.get("x"), y=t.get("y"),
                    continent=forever.continent(t["map"]))
-        owner = CAPITALS.get(t["map"])
+        owner = forever.CAPITALS.get(t["map"])
         if letter and owner and owner != letter:
             hard = True
             why.append(f"in {out['zone']}, the other side's capital")
@@ -153,10 +149,8 @@ def where(t: dict, faction: str | None, level: int | None, here: str | None, nee
         if a.get("instance"):
             inst = a
     if inst:
-        from wowstats.plan import dungeonview
-
         hard = True
-        ent = dungeonview.entrance(dungeonview._places(), inst, faction) or {}
+        ent = route.entrance(route.places(), inst, faction) or {}
         lo, hi = inst.get("levels") or [None, None]
         out["inside"] = {"instance": inst["name"], "kind": inst["instance"], "levels": inst.get("levels"),
                          "can_enter": inst.get("can_enter"),
@@ -197,8 +191,6 @@ def ranks_with_trainers(line: int, faction: str | None, level: int | None = None
                         here: str | None = None) -> list[dict]:
     """Each rank with who teaches it, where they stand and how hard they are to reach (trainers.where): the
     character's side's trainers, the easy ones first and its own continent first."""
-    from wowstats import crafting
-
     # What a rank asks before a trainer teaches it (the KB's profession.tiers:
     # Journeyman at skill 50 and level 10), so a rank isn't read as "at the
     # previous cap".
@@ -224,14 +216,14 @@ def ranks_with_trainers(line: int, faction: str | None, level: int | None = None
                         "copper": rank_price(line, n, r),
                         **({"price_note": note} if note else {}),
                         "trainers": located(r.get("trainers") or [], n, r.get("level"))[:4]})
-        elif n == 4 and line in crafting.NAMES and (kbr := artisan_from_kb(line, faction)):
+        elif n == 4 and line in craftdata.NAMES and (kbr := artisan_from_kb(line, faction)):
             # No Artisan row in the guides' trainer table (Enchanting's Annora): the KB's rule, with its source,
             # the place it names resolved through the client's areas (an instance: its levels and way in).
             out.append({"rank": n, "name": "Artisan", "cap": 300, **needs.get(n, {}),
                         "copper": rank_price(line, n, None),
                         "trainers": located(kbr["trainers"], n, None),
                         "from_kb": {k: v for k, v in kbr.items() if k != "trainers"}})
-        elif n == 4 and (q := crafting.quest_rank(line, faction)):
+        elif n == 4 and (q := quest_rank(line, faction)):
             # Artisan Cooking and First Aid are quests, not a trainer's rank (the KB's rule, with its source).
             out.append({"rank": n, "name": q["name"], "cap": q["max"], "copper": 0,
                         "quest": {k: q[k] for k in ("quest", "npc", "from", "needs_level", "rule", "label",
@@ -258,16 +250,34 @@ def train_next(ranks: list[dict], skill: int | None, cap: int | None) -> dict | 
             "say": say}
 
 
+ARTISAN_QUESTS = "prof.secondary.artisan_quests"
+
+
+def quest_rank(line: int, side: str | None = None) -> dict | None:
+    """A rank a quest teaches instead of a trainer (Artisan Cooking: Clamlette Surprise, from Dirge Quikcleave in
+    Gadgetzan at skill 225 and level 35), from the knowledge base's rule, the character's side's giver:
+    {rank, max, from, quest, npc, needs_level, rule, label, source_url}; None for a profession it doesn't name."""
+    r = kbrules.static_rule(ARTISAN_QUESTS) or {}
+    profession = craftdata.NAMES.get(line)
+    row = next((x for x in r.get("value") or [] if isinstance(x, dict) and x.get("profession") == profession), None)
+    if not row:
+        return None
+    npc = row.get("npc")
+    if isinstance(npc, dict):
+        npc = npc.get(side) or " or ".join(f"{v} ({k})" for k, v in npc.items())
+    return {"rank": 4, "name": "Artisan", "max": 300, "from": row.get("min_skill"), "quest": row.get("quest"),
+            "npc": npc, "needs_level": row.get("char_level"), "copper": 0, "rule": ARTISAN_QUESTS,
+            "label": r.get("label"), "source_url": r.get("source_url")}
+
+
 ARTISAN_RULE = "prof.artisan_trainers.crafting"
 
 
 def artisan_from_kb(line: int, side: str | None) -> dict | None:
     """The Artisan trainers the KB's rule names for a crafting profession, the character's side first:
     {trainers: [{name, where}], rule, label, source_url}; None when the rule doesn't name one."""
-    from wowstats import crafting
-
     r = kbrules.static_rule(ARTISAN_RULE) or {}
-    per = (r.get("value") or {}).get(crafting.NAMES[line])
+    per = (r.get("value") or {}).get(craftdata.NAMES[line])
     if not isinstance(per, dict):
         return None
     mine = {"a": "Alliance", "h": "Horde"}.get(str(side or "").strip().lower()[:1])

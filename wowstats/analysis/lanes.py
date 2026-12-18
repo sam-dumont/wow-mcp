@@ -33,9 +33,11 @@ from __future__ import annotations
 
 import json
 
-from wowstats import balance, classguide, eventcache, fightmix, gear, kbrows, route, state
-from wowstats.analysis import copies, current_level, kb, playstyle, prep, semantic
+from wowstats import balance, classguide, eventcache, fightmix, kbrows, route, state
+from wowstats.analysis import copies, kb, playstyle, prep, runner, semantic
+from wowstats.analysis.runner import current_level
 from wowstats.analysis.sql import QueryError
+from wowstats.gear import sources as gearsources
 from wowstats.plan import facts, wings
 
 ROWS = 10  # rows a fact shows; its query has the rest
@@ -279,7 +281,7 @@ GEAR_ROWS = 6
 def _odds(chance_pct, kills) -> dict:
     """A drop's chance in the words a player plans with: about how many runs
     on average (1 / p), and the chance of none after that many."""
-    runs = gear.runs_for(chance_pct) if chance_pct else None
+    runs = gearsources.runs_for(chance_pct) if chance_pct else None
     none = round(100 * (1 - chance_pct / 100) ** runs, 1) if runs and chance_pct < 100 else None
     return {"drop_chance_pct": chance_pct, "drop_kills_seen": kills, "runs_on_average": runs,
             "none_after_those_runs_pct": none}
@@ -631,15 +633,13 @@ def build(env: dict, char: str, store=None) -> dict:
     the server's runner read what it stored."""
     from wowstats.plan.facts import store_for
 
-    from . import advice_for, prices_for
-
     st = store_for(env, store)
     c = prep.norm(char)
     with eventcache.reading():
         rows = prep.source_events(st, st.stream, c)
     if not rows:
         raise LookupError(f"no events for {c}")
-    advice, prices = advice_for(rows, c, env), prices_for(st, env, c)
+    advice, prices = runner.advice_for(rows, c, env), runner.prices_for(st, env, c)
     sizes = kb.shared(env).meta.get("ui_map")
     # The character's analysis copy is the same build but for the advice and
     # the prices: they are swapped in for the pack (copies.Copy.priced), no

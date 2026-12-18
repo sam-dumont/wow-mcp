@@ -14,8 +14,9 @@ from __future__ import annotations
 import copy
 
 from tests.analysis.test_drive import CHAR, call, env, measured  # noqa: F401  (env: the fixture)
-from wowstats import analysis
-from wowstats.analysis import load_state, prep, save_state, standing, verify
+from wowstats.analysis import prep, runner, served, statefiles, verify
+from wowstats.analysis.keeping import standing
+from wowstats.analysis.statefiles import load_state, save_state
 
 # Shaped like the lab's: kept before the prose contract (no `contract`), a
 # constant declared, a percent on a column the judge can't give a unit to
@@ -67,14 +68,14 @@ def test_a_kept_percent_with_no_unit_is_marked_and_the_rest_still_reads(env):  #
     assert "revalidate" not in good and "unrendered" not in good, good
 
     # The answers built on the state still build: the page's and the shared tier.
-    full = analysis.answer(env, CHAR)
+    full = served.answer(env, CHAR)
     assert full["available"] and {f["key"] for f in full["findings"]} == {"combat-share", "deaths-in-groups"}
     assert full["to_revalidate"] == 1
-    assert analysis.answer(env, CHAR, "zogzog")["available"]
+    assert served.answer(env, CHAR, "zogzog")["available"]
     assert standing(state) is not None
 
     # The nightly recheck renders it on today's data and fades it, as the docs say.
-    analysis.run(env, CHAR, rows=prep.query(None, None, CHAR), players=set())
+    runner.run(env, CHAR, rows=prep.query(None, None, CHAR), players=set())
     after = load_state(env, CHAR)["findings"]
     assert "unit" in after["deaths-in-groups"]["miss_why"], after["deaths-in-groups"]
     assert after["deaths-in-groups"]["weight"] < 1.0
@@ -96,13 +97,13 @@ def test_any_render_error_of_a_kept_finding_marks_that_finding_only():
     fine = {"key": "fine", "title_template": "Deaths", "claim_template": "You died {n} times.",
             "sql": "SELECT COUNT(*) AS n FROM levels", "row": {"n": 4}, "contract": verify.CONTRACT}
     state = {"findings": {"broken": broken, "fine": fine}}
-    assert analysis.migrate(state) == 1
+    assert statefiles.migrate(state) == 1
     assert broken["unrendered"].startswith(verify.UNRENDERED_WHY), broken
     assert "revalidate" not in fine and "unrendered" not in fine
 
     # Fixed (a later analysis kept a readable row): the flag is lifted.
     broken["row"] = {"n": 4}
-    assert analysis.migrate(state) == 0
+    assert statefiles.migrate(state) == 0
     assert "unrendered" not in broken and "revalidate" not in broken, broken
 
 
@@ -119,6 +120,6 @@ def test_a_bug_in_one_findings_checks_stays_with_that_finding(monkeypatch):
     ok = {"key": "ok", "title_template": "Deaths", "claim_template": "You died {n} times.",
           "sql": "SELECT COUNT(*) AS n FROM levels", "row": {"n": 4}}
     state = {"findings": {"boom": boom, "ok": ok}}
-    assert analysis.migrate(state) == 1
+    assert statefiles.migrate(state) == 1
     assert boom["revalidate"]["why"][0].startswith(verify.UNRENDERED_WHY), boom
     assert "revalidate" not in ok

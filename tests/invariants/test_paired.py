@@ -161,7 +161,8 @@ def whole(prep_db):
 @pytest.fixture(scope="module")
 def cut(prep_db):
     """A second copy of the prep, whose views the tests cut one ratio at a time."""
-    from wowstats.analysis import TABLES, duck, semantic
+    from wowstats.analysis import duck, semantic
+    from wowstats.analysis.readable import TABLES
 
     con = duck.mirror(prep_db, TABLES)
     semantic.prepare(con, None)

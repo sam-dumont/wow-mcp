@@ -1,7 +1,7 @@
 """The Dungeons panel (wowstats.plan.dungeonview) on the planner's real-shaped
 inputs: Testpriest (Gnome priest 32, two dungeons run) and Testhunter (Dwarf hunter
 1, nothing run, every slot nearly empty), plus the gear and the quests it
-reads (wowstats.gear.instance_loot, facts.dungeon_quests)."""
+reads (wowstats.gear.dungeons.instance_loot, facts.dungeon_quests)."""
 
 from __future__ import annotations
 
@@ -11,8 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import gear
+from wowstats import route
 from wowstats.analysis import kb
+from wowstats.gear import dungeons as geardungeons
+from wowstats.gear import refdata as gearrefdata
 from wowstats.kb import rules as kbrules
 from wowstats.plan import dungeonview as V
 from wowstats.plan import facts, vsguide
@@ -124,7 +126,7 @@ def test_verdicts_weigh_more_than_xp(priest):
     # Its drops decide, not its XP: a loop for gear when a clear is expected to bring HIGH_GAIN_SHARE of what
     # the priest wears, else only with a group. Which side it falls on moves with ForeverDB.net's drop rates
     # (2.4 points a clear on 2026-12-03's data, 6.8 on 12-04's), so it is read from the panel's own figure.
-    # The verdict counts only the drops worth farming on this run (gear.action_source), a part of the
+    # The verdict counts only the drops worth farming on this run (gearsources.action_source), a part of the
     # panel's known_gain_per_clear: a loop needs that figure over the line, under it never loops.
     loop = bfd["gain"]["known_gain_per_clear"] >= priest["gear_score"] * V.HIGH_GAIN_SHARE / 100
     assert (bfd["verdict"], bfd["value"]) in (("worth a loop for gear", "high"), ("only if a group is going", "some"))
@@ -162,11 +164,11 @@ def test_hunter_low_level_dwarf_hunter(hunter):
 
 
 def test_instance_loot_scores_everything_a_dungeon_gives():
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     if not ref.available:
         pytest.skip(ref.why)
     sheet = {"class": "HUNTER", "race": "Dwarf", "faction": "Alliance", "items": []}
-    loot = gear.instance_loot(ref, sheet, level=1)
+    loot = geardungeons.instance_loot(ref, sheet, level=1)
     wc = loot["718"]  # Wailing Caverns
     assert wc and all(i["fills_empty"] and i["gain"] == i["score"] for i in wc)
     assert all(i["drops"] or i["quests"] for i in wc)
@@ -312,7 +314,7 @@ def _caster_at_30(priest):
     """Testpriest's inputs at level 30, his own worn gear (the advice answer's
     slots), the dungeon items scored afresh for that sheet, and none of
     City of Dalaran's or the Stockade's quests handed in."""
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     if not ref.available:
         pytest.skip(ref.why)
     worn = load("gear-priest.json.gz")
@@ -320,7 +322,7 @@ def _caster_at_30(priest):
     sheet = {"class": "PRIEST", "race": "Gnome", "faction": "Alliance", "items": items}
     inp = copy.deepcopy(priest)
     inp["level"], inp["upgrades"] = 30, []
-    inp["dungeon_loot"] = gear.instance_loot(ref, sheet, level=30)
+    inp["dungeon_loot"] = geardungeons.instance_loot(ref, sheet, level=30)
     theirs = {q["quest_id"] for aid in ("16544", "717") for q in inp["dungeon_quests"].get(aid, {}).get("quests", [])}
     inp["quests_done"] = [q for q in inp["quests_done"] if q not in theirs]
     return inp
@@ -713,9 +715,9 @@ def test_a_way_in_inside_the_other_sides_capital_is_never_listed(priest, side):
     was sent there first, 21 minutes of travel through an enemy city
     (demo validation, 2026-12-07). A dungeon whose entrance stands in the
     other side's capital is the other side's, like Ragefire Chasm is."""
-    from wowstats.classguide import CAPITALS
+    from wowstats.forever import CAPITALS
 
-    places, known = V._places(), V.known_areas()
+    places, known = route.places(), V.known_areas()
     letter = side[0]
     theirs = {aid for aid, a in known.items()
               if (e := (places.get("entrances") or {}).get(str(a.get("map"))))

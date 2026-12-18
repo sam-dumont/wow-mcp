@@ -21,10 +21,10 @@ sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests import degraded as D  # noqa: E402
 from tests.test_browser import settled  # noqa: E402
-from wowstats import analysis, ui  # noqa: E402
-from wowstats import plan as planmod  # noqa: E402
-from wowstats.analysis import prep  # noqa: E402
+from wowstats import ui  # noqa: E402
+from wowstats.analysis import prep, served, statefiles  # noqa: E402
 from wowstats.mcp import auto  # noqa: E402
+from wowstats.plan import planner  # noqa: E402
 
 FINDING = {"key": "f1", "title": "Stop levelling in Ashenvale", "text": "Ashenvale's quests are grey for you.",
            "action": {"do": "Move to Stranglethorn", "where": "Stranglethorn Vale", "next_step": "Take the boat"},
@@ -34,7 +34,7 @@ OLD, MID, FRESH = "2026-11-10T12:00:00+00:00", "2026-11-13T12:00:00+00:00", "202
 
 def state(at: str, by: str = "player", prep_version: int | None = None) -> dict:
     run = {"at": at, "kind": "server" if by == "server" else "client", "by": by}
-    out = {"schema": analysis.SCHEMA, "char": D.CHAR, "findings": {"f1": FINDING}, "runs": [run]}
+    out = {"schema": statefiles.SCHEMA, "char": D.CHAR, "findings": {"f1": FINDING}, "runs": [run]}
     if prep_version is not None:
         run["manifest"] = "m1"
         out["manifests"] = {"m1": {"id": "m1", "prep_version": prep_version}}
@@ -45,7 +45,7 @@ def state(at: str, by: str = "player", prep_version: int | None = None) -> dict:
 def site(tmp_path_factory):
     mp = pytest.MonkeyPatch()
     mp.setenv("WOW_ITEMS", "off")
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     vl = D.VL(D.rows_for("full"))
     tmp = tmp_path_factory.mktemp("refresh")
     key = tmp / "key"
@@ -69,7 +69,7 @@ def site(tmp_path_factory):
     srv.shutdown()
     srv.server_close()
     vl.close()
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     mp.undo()
 
 
@@ -133,7 +133,7 @@ def test_the_prompt_for_your_own_assistant_sits_under_the_status_line_with_a_cop
     into your own assistant, from the server (never typed in web/), with a
     copy control. Copied when the clipboard takes it, selected when not."""
     server()
-    analysis.save_state(site["analysis_env"], D.CHAR, state(OLD))
+    statefiles.save_state(site["analysis_env"], D.CHAR, state(OLD))
     b, pg, errors = open_page(pw, engine, site["url"], width, scheme)
     try:
         line = pg.locator("#analysis [data-state]")
@@ -159,7 +159,7 @@ def test_the_prompt_for_your_own_assistant_sits_under_the_status_line_with_a_cop
 
 def test_copy_puts_the_servers_words_on_the_clipboard(site, server, pw):
     server()
-    analysis.save_state(site["analysis_env"], D.CHAR, state(OLD))
+    statefiles.save_state(site["analysis_env"], D.CHAR, state(OLD))
     b, pg, errors = open_page(pw, "chromium", site["url"], 1280)
     try:
         pg.context.grant_permissions(["clipboard-read", "clipboard-write"])
@@ -193,11 +193,11 @@ def test_every_state_has_its_line(site, server, pw):
     try:
         for kept, want, text in cases:
             if kept is None:
-                (analysis.char_dir(env, D.CHAR) / analysis.STATE_FILE).unlink()
+                (statefiles.char_dir(env, D.CHAR) / statefiles.STATE_FILE).unlink()
             elif isinstance(kept, str):
-                (analysis.char_dir(env, D.CHAR) / analysis.STATE_FILE).write_text(kept)
+                (statefiles.char_dir(env, D.CHAR) / statefiles.STATE_FILE).write_text(kept)
             else:
-                analysis.save_state(env, D.CHAR, kept)
+                statefiles.save_state(env, D.CHAR, kept)
             if b is not None:
                 b.close()
             b, pg, errors = open_page(pw, "chromium", site["url"], 1280)
@@ -220,14 +220,14 @@ def test_findings_judged_today_come_before_the_ones_to_revalidate(site, server, 
     """2026-11-30: forty findings marked "to revalidate", at the weight of
     their old confirmations, headed "Findings to act on" after a finished
     run. A marked one never comes before one judged under today's
-    definitions, whatever its score (wowstats.analysis.rank)."""
+    definitions, whatever its score (wowstats.analysis.keeping.rank)."""
     server()
     kept = state(FRESH)
     kept["findings"] = {
         "old": {**FINDING, "key": "old", "title": "Farm at level 28", "score": 9.0, "confirmations": 3,
                 "revalidate": {"since": OLD, "why": ["prep version 13 -> 25"]}},
         "new": {**FINDING, "key": "new", "title": "Fights take longer in this zone", "score": 1.0}}
-    analysis.save_state(site["analysis_env"], D.CHAR, kept)
+    statefiles.save_state(site["analysis_env"], D.CHAR, kept)
     b, pg, errors = open_page(pw, "chromium", site["url"], 1280)
     try:
         # The one judged today is a to-do; the marked one waits apart, under its own heading, in the player's words.
@@ -235,7 +235,7 @@ def test_findings_judged_today_come_before_the_ones_to_revalidate(site, server, 
         assert pg.locator("#analysis ol.todos:not(.held) .fname").first.inner_text() == "Fights take longer in this zone"
         assert pg.locator("#analysis h3", has_text="On hold until the next analysis").count() == 1
         held = pg.locator("#analysis ol.held .ftitle").first
-        assert held.locator(".fname").inner_text().startswith("Farm at level 28") and analysis.HELD in held.inner_text()
+        assert held.locator(".fname").inner_text().startswith("Farm at level 28") and served.HELD in held.inner_text()
         assert not errors, errors
     finally:
         b.close()
@@ -247,7 +247,7 @@ def test_a_friends_account_line_says_when_the_server_runs(site, server, pw, monk
     monkeypatch.setitem(site["env"], "WOW_STATE_DIR", site["env"]["ANALYSIS_STATE_DIR"])
     monkeypatch.setitem(site["env"], "OPERATOR_NAME", "Sam")
     server()
-    analysis.save_state(site["analysis_env"], D.CHAR, state(MID))
+    statefiles.save_state(site["analysis_env"], D.CHAR, state(MID))
     b, pg, errors = open_page(pw, "chromium", site["url"], 390)
     try:
         line = pg.locator("#analysis [data-state]")

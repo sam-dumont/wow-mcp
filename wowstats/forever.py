@@ -210,6 +210,8 @@ def ui_map_id(name: str | None) -> int | None:
 
 
 CONTINENTS = {"1414": "Kalimdor", "1415": "Eastern Kingdoms"}
+# The capitals (uiMap ids) and the side each belongs to.
+CAPITALS = {1453: "A", 1455: "A", 1457: "A", 1454: "H", 1456: "H", 1458: "H"}
 
 
 def continent(map_id) -> str | None:

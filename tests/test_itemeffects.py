@@ -10,7 +10,11 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import gear, itemeffects
+from wowstats import itemeffects
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import rows as gearrows
+from wowstats.gear import tables as geartables
+from wowstats.gear import weights as gearweights
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("item_effects_export", ROOT / "tools" / "item_effects" / "export.py")
@@ -29,8 +33,8 @@ def doc() -> dict:
 
 @pytest.fixture(scope="module")
 def fury() -> dict:
-    ref = gear.reference()
-    return gear.weights_for(ref, "WARRIOR", "fury", gear.DEFAULT_MODE, None)[0]
+    ref = gearrefdata.reference()
+    return gearweights.weights_for(ref, "WARRIOR", "fury", geartables.DEFAULT_MODE, None)[0]
 
 
 def test_check_passes_on_the_stored_file():
@@ -75,28 +79,28 @@ def test_thrash_blade_values_both_hands(doc):
 
 def test_score_with_a_stored_value(fury):
     info = {"inv": 12, "stats": {}, "effect": {"m": {"WARRIOR/fury": {"stat": "ap", "main": 40}}}}
-    assert gear.score_with(info, fury) == pytest.approx(40 * fury["ap"])
+    assert gearweights.score_with(info, fury) == pytest.approx(40 * fury["ap"])
 
 
 def test_score_main_and_off_hand(fury):
     info = {"inv": 13, "class": 2, "stats": {},
             "effect": {"m": {"WARRIOR/fury": {"stat": "ap", "main": 70, "off": 25}}}}
-    assert gear.score_with(info, fury) == pytest.approx(70 * fury["ap"])
-    assert gear.score_with(info, fury, True) == pytest.approx(25 * fury["ap"])
+    assert gearweights.score_with(info, fury) == pytest.approx(70 * fury["ap"])
+    assert gearweights.score_with(info, fury, True) == pytest.approx(25 * fury["ap"])
 
 
 def test_no_value_counts_nothing_and_says_so(fury):
     info = {"inv": 12, "stats": {"sta": 5}, "effect": {"not_counted": "the simulator has no code for it"}}
-    assert gear.score_with(info, fury) == pytest.approx(5 * fury.get("sta", 0))
-    line = gear.effect_note(info, fury)["effect"]
+    assert gearweights.score_with(info, fury) == pytest.approx(5 * fury.get("sta", 0))
+    line = gearrows.effect_note(info, fury)["effect"]
     assert "not counted" in line and "no code" in line
 
 
 def test_another_spec_has_no_value(fury):
     w = {**fury, "_spec": "WARRIOR/arms"}
     info = {"inv": 12, "stats": {}, "effect": {"m": {"WARRIOR/fury": {"stat": "ap", "main": 40}}}}
-    assert gear.score_with(info, w) == 0
-    assert "not counted" in gear.effect_note(info, w)["effect"]
+    assert gearweights.score_with(info, w) == 0
+    assert "not counted" in gearrows.effect_note(info, w)["effect"]
 
 
 def test_health_on_use_needs_the_combat_log(fury):
@@ -134,12 +138,12 @@ def test_on_use_stats_and_mana_need_no_fights():
 
 def test_a_stat_the_weights_ignore_is_not_shown_as_scored():
     """Restoration's healing profile gives attack power zero: a value in it adds nothing, and the card says so."""
-    ref = gear.reference()
-    prot = gear.weights_for(ref, "DRUID", "restoration", gear.DEFAULT_MODE, None)[0]
-    assert not gear.stat_weight(prot, "ap")
+    ref = gearrefdata.reference()
+    prot = gearweights.weights_for(ref, "DRUID", "restoration", geartables.DEFAULT_MODE, None)[0]
+    assert not gearweights.stat_weight(prot, "ap")
     info = {"inv": 13, "class": 2, "stats": {}, "effect": {"m": {"DRUID/restoration": {"stat": "ap", "main": 307}}}}
-    assert gear.score_with(info, prot) == 0
-    line = gear.effect_note(info, prot)["effect"]
+    assert gearweights.score_with(info, prot) == 0
+    line = gearrows.effect_note(info, prot)["effect"]
     assert "adds nothing to this spec's score" in line and "scored as" not in line
     detail = {"stats": {"ap": 307}, "parts": ["simulated"], "missing": ["needs your combat log"]}
     assert "needs your combat log" in itemeffects.note(detail, lambda _: 0)
@@ -148,8 +152,8 @@ def test_a_stat_the_weights_ignore_is_not_shown_as_scored():
 def test_the_card_shows_the_hand_it_is_scored_in(fury):
     info = {"inv": 13, "class": 2, "stats": {},
             "effect": {"m": {"WARRIOR/fury": {"stat": "ap", "main": 72.5, "off": 26}}}}
-    assert "26 attack power" in gear.effect_note(info, fury, True)["effect"]
-    assert "72.5 attack power" in gear.effect_note(info, fury)["effect"]
+    assert "26 attack power" in gearrows.effect_note(info, fury, True)["effect"]
+    assert "72.5 attack power" in gearrows.effect_note(info, fury)["effect"]
 
 
 def test_measures_from_a_prepared_copy():
@@ -221,9 +225,9 @@ def test_an_era_item_with_an_effect_says_it_is_not_counted(doc):
     era = [k for k, e in doc["items"].items() if e.get("not_counted") == ex.ERA_REASON]
     assert era
     info = {"inv": 12, "stats": {}, "effect": itemeffects.for_items()[era[0]]}
-    ref = gear.reference()
-    w = gear.weights_for(ref, "WARRIOR", "fury", gear.DEFAULT_MODE, None)[0]
-    assert "not counted (an item Forever's own item tables don't list" in gear.effect_note(info, w)["effect"]
+    ref = gearrefdata.reference()
+    w = gearweights.weights_for(ref, "WARRIOR", "fury", geartables.DEFAULT_MODE, None)[0]
+    assert "not counted (an item Forever's own item tables don't list" in gearrows.effect_note(info, w)["effect"]
 
 
 def test_the_file_is_where_an_installed_package_looks(tmp_path):
@@ -248,19 +252,19 @@ def test_the_file_is_where_an_installed_package_looks(tmp_path):
 def test_a_simulated_loss_is_never_subtracted(fury):
     """The simulator's Ravager is a 9 s channel with no swings: a loss, not counted (null), so the
     sword scores from its stats alone; an on-use loss likewise; a positive value is unchanged."""
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     ravager = ref.item(7717)
     assert ravager["effect"]["m"]["WARRIOR/fury"]["main"] < 0
     bare = {k: v for k, v in ravager.items() if k != "effect"}
-    assert gear.score_with(ravager, fury) == pytest.approx(gear.score_with(bare, fury))
-    line = gear.effect_note(ravager, fury)["effect"]
+    assert gearweights.score_with(ravager, fury) == pytest.approx(gearweights.score_with(bare, fury))
+    line = gearrows.effect_note(ravager, fury)["effect"]
     assert "not counted" in line and "loss" in line
     use = {"inv": 12, "stats": {}, "effect": {"m": {"WARRIOR/fury": {"stat": "ap", "main": -13}}, "use": True}}
-    assert gear.score_with(use, fury) == 0
-    assert "not pressing it costs nothing" in gear.effect_note(use, fury)["effect"]
+    assert gearweights.score_with(use, fury) == 0
+    assert "not pressing it costs nothing" in gearrows.effect_note(use, fury)["effect"]
     thrash = ref.item(17705)
-    assert gear.score_with(thrash, fury) == pytest.approx(
-        gear.score_with({**thrash, "effect": None}, fury) + 72.5 * fury["ap"])
+    assert gearweights.score_with(thrash, fury) == pytest.approx(
+        gearweights.score_with({**thrash, "effect": None}, fury) + 72.5 * fury["ap"])
 
 
 def test_a_charged_on_use_is_its_charges_not_a_cooldown():
@@ -316,16 +320,16 @@ def test_a_cost_cut_on_every_spell_is_what_the_casts_save():
     Shadowform, one SW:P, one Mind Blast and three Mind Flays in the window, 527.5 mana a use, scored as
     that mp5 on the levelling weights (the robe against Dreamweave Vest moves with them: 7% better while
     intellect was 0.92 a point, 4% worse since 2026-12-15 on its 24 intellect)."""
-    ref = gear.reference()
-    w = gear.weights_for(ref, "PRIEST", "shadow", "lvl", 51)[0]
+    ref = gearrefdata.reference()
+    w = gearweights.weights_for(ref, "PRIEST", "shadow", "lvl", 51)[0]
     robe, vest = ref.item(940), ref.item(10021)
     assert robe["effect"]["facts"][0]["aura_charges"] == 0
     got = itemeffects.value(robe["effect"], "PRIEST/shadow", False, None, 51)
     assert got["stats"]["mp5"] == pytest.approx(527.5 * 5 / 600)
     bare = {k: v for k, v in robe.items() if k != "effect"}
-    assert gear.score_with(robe, w) - gear.score_with(bare, w) == pytest.approx(527.5 * 5 / 600 * w["mp5"])
+    assert gearweights.score_with(robe, w) - gearweights.score_with(bare, w) == pytest.approx(527.5 * 5 / 600 * w["mp5"])
     assert vest["stats"]  # the comparison item stays in the data
-    assert "level-51 rotation" in gear.effect_note(robe, w)["effect"]
+    assert "level-51 rotation" in gearrows.effect_note(robe, w)["effect"]
     # the character's own casts, when the log has them: 0.2 Mind Flays (67.5 each) a second for 12 s
     fights = {**FIGHTS, "level": 51, "cast_rates": {17313: 0.2}}
     got = itemeffects.value(robe["effect"], "PRIEST/shadow", False, fights, 51)

@@ -7,14 +7,12 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 import wowstats.analysis.prep.base as B
-from wowstats import (
-    ahsource,
-    gear,
-    spending,
-)
+from wowstats import ahsource, spending
 from wowstats.analysis.prep.base import _int, _iso
 from wowstats.analysis.prep.dungeons import _online_in
 from wowstats.analysis.prep.fields import _extra, _level_then, _session_at
+from wowstats.gear import sheets as gearsheets
+from wowstats.gear import tables as geartables
 from wowstats.stores import (
     event_seconds,
     parse_t,
@@ -173,15 +171,15 @@ def _item_values(db, cards) -> None:
 
 def _inventory(db, rows) -> None:
     """What the bags and the bank hold now: the newest wow-bags event per
-    container (gear.newest_bags, the read the MCP's inventory and the gear
-    advice use), one row per item with its counts (gear.held_items)."""
-    held = gear.newest_bags(rows)
+    container (gearsheets.newest_bags, the read the MCP's inventory and the gear
+    advice use), one row per item with its counts (gearsheets.held_items)."""
+    held = gearsheets.newest_bags(rows)
     if not held:
         return
     at = {k: parse_t(v).timestamp() if (v := (held.get("at") or {}).get(k)) else None for k in ("bags", "bank")}
     db.executemany("INSERT INTO inventory VALUES (?,?,?,?,?,?,?)",
                    [(r["item_id"], r["name"], r["bags"], r["bank"], r["total"], at["bags"], at["bank"])
-                    for r in gear.held_items(held)])
+                    for r in gearsheets.held_items(held)])
 
 
 def _ruleset(rows) -> str | None:
@@ -225,7 +223,7 @@ def _ah(db, prices: list[dict], faction: str | None, ruleset: str | None, now: d
     recent = [r for r in mine if (a := ahsource._age_days(r.get("t"), t_now)) is not None
               and a < ahsource.WINDOW_DAYS] if any(r.get("t") for r in mine) else []
     sale = ahsource.on_sale(recent, faction, t_now, ruleset=ruleset)["items"]
-    rank = {e: i for i, e in enumerate(gear.EFFORT)}
+    rank = {e: i for i, e in enumerate(geartables.EFFORT)}
     ups: dict[tuple, dict] = {}
     # A hypothetical pair stays in upgrade_candidates. Buying one part realizes only the gain
     # of the highest scoring setup whose mate is worn or already in the character's inventory.

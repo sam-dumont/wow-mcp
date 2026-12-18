@@ -20,8 +20,9 @@ import pytest
 from tests import degraded as D
 from tests import testchar
 from tests.invariants import histories as H
-from wowstats import analysis, route
-from wowstats.analysis import TABLES, drive, duck, prep, semantic
+from wowstats import route
+from wowstats.analysis import drive, duck, prep, runner, semantic
+from wowstats.analysis.readable import TABLES
 from wowstats.analysis.sql import QueryError
 from wowstats.mcp import tools
 from wowstats.plan import facts
@@ -40,7 +41,7 @@ def built(request, tmp_path_factory):
         rows, char = D.base_rows(), D.CHAR
     else:
         rows, char = H.rows_of(7), H.CHAR
-    db = prep.build([dict(r) for r in rows], char, route.reference(), advice=analysis.advice_for(rows, char, {}))
+    db = prep.build([dict(r) for r in rows], char, route.reference(), advice=runner.advice_for(rows, char, {}))
     con = duck.mirror(db, TABLES)
     semantic.prepare(con)
     return {"name": request.param, "db": db, "con": con, "layer": semantic.Layer(con), "ro": duck.ReadOnlyDuck(con)}
@@ -180,7 +181,7 @@ def test_per_slot_says_worn_against_best_upgrade():
     slot's best, and the best upgrade wearable now at its share: the page's 'NN% → NN% on your waist'
     (read from the advice: they move with the levelling weights). Rings: two worn, the weaker named."""
     rows = D.base_rows()
-    advice = analysis.advice_for(rows, D.CHAR, {})
+    advice = runner.advice_for(rows, D.CHAR, {})
     db = prep.build([dict(r) for r in rows], D.CHAR, route.reference(), advice=advice)
     layer, ro = semantic.local(db)
     cols, got, _ = ro.run("SELECT * FROM per_slot", 100)

@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import analysis, route
-from wowstats.analysis import kb, lanes, prep, verify
+from wowstats import route
+from wowstats.analysis import kb, keeping, lanes, prep, readable, runner, schedule, served, statefiles, verify
 from wowstats.analysis.sql import QueryError, ReadOnly
 from wowstats.mcp import auto
 
@@ -299,7 +299,7 @@ def driven(rows, tmp_path, monkeypatch):
     from wowstats.analysis import drive
 
     monkeypatch.setattr(prep, "query", lambda store, stream, char: [dict(r) for r in rows])
-    monkeypatch.setattr(analysis, "other_players", lambda store, stream, char: {"Someoneelse"})
+    monkeypatch.setattr(runner, "other_players", lambda store, stream, char: {"Someoneelse"})
     drive._WS.clear()
     return env_for(tmp_path), drive
 
@@ -362,14 +362,14 @@ def test_a_finding_leaves_only_when_the_synthesis_says_why(driven):
     assert res["kept"] == ["sessions-online", "xp-by-level"]  # xp-by-level: in neither list
     assert res["kept_unlisted"] == ["xp-by-level"]
     assert "sessions-count: dropped (a duplicate of sessions-online)" in res["dropped"]
-    assert set(analysis.load_state(env, CHAR)["findings"]) == {"sessions-online", "xp-by-level"}
+    assert set(statefiles.load_state(env, CHAR)["findings"]) == {"sessions-online", "xp-by-level"}
 
 
 def test_a_client_run_keeps_what_reproduces(driven, rows, knowledge):
     env, drive = driven
     res = walk(env, drive)
     assert res["accepted"] and res["kept"] == ["sessions-online", "xp-by-level"]
-    out = analysis.load_state(env, CHAR)
+    out = statefiles.load_state(env, CHAR)
     split = next(r for r in rows if r["feed"] == "wow-level" and r["level"] == "25")
     played = verify.fmt(int(split["seconds"]), "dur")
     assert out["findings"]["xp-by-level"]["text"] == f"At level 25 you gained 34 000 XP in {played} of play."
@@ -398,22 +398,22 @@ def test_a_client_run_keeps_what_reproduces(driven, rows, knowledge):
     assert drive.progress(env, CHAR)["next"]["pass"] == "done"
 
     # The full view gets it all; the shared page the screened lines only.
-    full = analysis.answer(env, CHAR, "full")
+    full = served.answer(env, CHAR, "full")
     assert full["available"] and full["findings"][0]["sql"] and full["last_analysis"]["coverage"]
-    zz = analysis.answer(env, CHAR, "zogzog")
+    zz = served.answer(env, CHAR, "zogzog")
     # The shared page gets no text a model wrote: no pattern line, and each nudge as a card the server
     # built from its quest, item or dungeon and its level (owner, 9 Dec 2026).
     assert "patterns" not in zz
     assert zz["nudges"] == [{"text": "Do the quest Sharptalon's Claw", "verdict": "now", "at_level": None,
                              "subjects": [{"kind": "quest", "name": "Sharptalon's Claw"}]}]
     assert "findings" not in zz and all("online_s" in r for r in zz["time_budget"])
-    assert analysis.shared(env)["chars"][CHAR] == zz
-    assert analysis.answer(env, "Someone-Else", "full")["available"] is False
+    assert served.shared(env)["chars"][CHAR] == zz
+    assert served.answer(env, "Someone-Else", "full")["available"] is False
     # A line an older run kept, from before the brief said "the character":
     # screened again on the way out, never shared.
-    from wowstats.analysis import STATE_FILE
+    from wowstats.analysis.statefiles import STATE_FILE
 
-    st_file = analysis.char_dir(env, CHAR) / STATE_FILE
+    st_file = statefiles.char_dir(env, CHAR) / STATE_FILE
     st = json.loads(st_file.read_text())
     st["patterns"].append({"text": "The gear he makes himself ends up being worn.", "findings": [], "shareable": True})
     # A nudge an older run kept before cards (screened as words): never shared.
@@ -421,14 +421,14 @@ def test_a_client_run_keeps_what_reproduces(driven, rows, knowledge):
     # A nudge an older run kept with only its gist screened: never shared.
     st["nudges"].append({**st["nudges"][0], "text": "Kill Hogger again.", "screen": None})
     st_file.write_text(json.dumps(st))
-    assert [n["text"] for n in analysis.answer(env, CHAR, "zogzog")["nudges"]] == ["Do the quest Sharptalon's Claw"]
-    assert [p["shareable"] for p in analysis.answer(env, CHAR, "full")["patterns"]][-1] is False
+    assert [n["text"] for n in served.answer(env, CHAR, "zogzog")["nudges"]] == ["Do the quest Sharptalon's Claw"]
+    assert [p["shareable"] for p in served.answer(env, CHAR, "full")["patterns"]][-1] is False
     st["patterns"].pop()
     del st["nudges"][-2:]
     st_file.write_text(json.dumps(st))
 
     # The next night: kept findings run again. No model.
-    again = analysis.run(env, CHAR, rows=[dict(r) for r in rows], players=set(), knowledge=knowledge)
+    again = runner.run(env, CHAR, rows=[dict(r) for r in rows], players=set(), knowledge=knowledge)
     assert again["runs"][-1]["kind"] == "recheck" and again["nudges"] == out["nudges"]
 
 
@@ -439,8 +439,8 @@ def test_a_recheck_on_the_same_data_adds_no_support(driven, rows, knowledge):
     env, drive = driven
     drive.brief(env, CHAR)
     assert drive.propose(env, CHAR, finding())["stored"]
-    w0 = analysis.load_state(env, CHAR)["findings"]["sessions-online"]["weight"]
-    nights = [analysis.run(env, CHAR, rows=[dict(r) for r in rows], players=set(), knowledge=knowledge)
+    w0 = statefiles.load_state(env, CHAR)["findings"]["sessions-online"]["weight"]
+    nights = [runner.run(env, CHAR, rows=[dict(r) for r in rows], players=set(), knowledge=knowledge)
               for _ in range(3)]
     f = nights[-1]["findings"]["sessions-online"]
     assert f["weight"] == w0 and f["confirmations"] == 0 and f["last_checked"] >= f["last_confirmed"]
@@ -448,14 +448,14 @@ def test_a_recheck_on_the_same_data_adds_no_support(driven, rows, knowledge):
     assert [n["runs"][-1]["confirmed"] for n in nights] == [0, 0, 0]
     # Proposing it again on the same data doesn't add support either.
     assert drive.propose(env, CHAR, finding())["stored"]
-    assert analysis.load_state(env, CHAR)["findings"]["sessions-online"]["weight"] == w0
+    assert statefiles.load_state(env, CHAR)["findings"]["sessions-online"]["weight"] == w0
     # New play that still satisfies it does, once.
     last = max(rows, key=lambda r: r["_time"])
     later = [dict(r) for r in rows] + [{**last, "_time": last["_time"][:4] + "-12-31T23:00:00Z"}]
-    grown = analysis.run(env, CHAR, rows=later, players=set(), knowledge=knowledge)
+    grown = runner.run(env, CHAR, rows=later, players=set(), knowledge=knowledge)
     assert grown["findings"]["sessions-online"]["weight"] > w0 and grown["runs"][-1]["confirmed"] == 1
     assert grown["findings"]["sessions-online"]["confirmations"] == 1
-    same = analysis.run(env, CHAR, rows=[dict(r) for r in later], players=set(), knowledge=knowledge)
+    same = runner.run(env, CHAR, rows=[dict(r) for r in later], players=set(), knowledge=knowledge)
     assert same["findings"]["sessions-online"]["weight"] == grown["findings"]["sessions-online"]["weight"]
 
 
@@ -522,7 +522,7 @@ def test_a_finding_that_stops_holding_fades_then_goes(driven, rows, knowledge):
     first = [dict(r) for r in rows if r["_time"] < "2026-02-05"]
     weights = []
     for _ in range(3):
-        out = analysis.run(env, CHAR, rows=[dict(r) for r in first], players=set(), knowledge=knowledge)
+        out = runner.run(env, CHAR, rows=[dict(r) for r in first], players=set(), knowledge=knowledge)
         weights.append(out["findings"].get("sessions-online", {}).get("weight"))
     assert weights == [0.5, 0.25, None]
     assert any("sessions-online: faded" in d for d in out["runs"][-1]["dropped"])
@@ -530,27 +530,27 @@ def test_a_finding_that_stops_holding_fades_then_goes(driven, rows, knowledge):
 
 def test_state_is_per_character_and_the_old_file_moves(driven):
     env, drive = driven
-    old = {"schema": analysis.SCHEMA, "char": CHAR, "findings": {}, "runs": []}
-    d = analysis.state_dir(env)
+    old = {"schema": statefiles.SCHEMA, "char": CHAR, "findings": {}, "runs": []}
+    d = statefiles.state_dir(env)
     d.mkdir(parents=True)
-    (d / analysis.STATE_FILE).write_text(json.dumps(old))
-    assert analysis.load_state(env, CHAR)["goals"] == analysis.LEGACY_GOALS
-    assert analysis.load_state(env, "Other-Char") == {}
-    assert analysis.characters(env) == [CHAR]
+    (d / statefiles.STATE_FILE).write_text(json.dumps(old))
+    assert statefiles.load_state(env, CHAR)["goals"] == statefiles.LEGACY_GOALS
+    assert statefiles.load_state(env, "Other-Char") == {}
+    assert statefiles.characters(env) == [CHAR]
     drive.brief(env, CHAR)
     assert drive.propose(env, CHAR, finding())["stored"]
-    assert not (d / analysis.STATE_FILE).exists()
-    assert (analysis.char_dir(env, CHAR) / analysis.STATE_FILE).exists()
-    assert analysis.load_state(env, CHAR)["goals"] == analysis.LEGACY_GOALS
+    assert not (d / statefiles.STATE_FILE).exists()
+    assert (statefiles.char_dir(env, CHAR) / statefiles.STATE_FILE).exists()
+    assert statefiles.load_state(env, CHAR)["goals"] == statefiles.LEGACY_GOALS
 
 
 def test_nightly_schedule():
     tz = prep.TZ
     last = datetime(2026, 11, 17, 3, 30, tzinfo=UTC).isoformat()
-    assert analysis.due({}, None)
-    assert not analysis.due({}, last, datetime(2026, 11, 18, 1, 0, tzinfo=tz))
-    assert analysis.due({}, last, datetime(2026, 11, 18, 4, 5, tzinfo=tz))
-    assert not analysis.due({}, datetime(2026, 11, 18, 3, 10, tzinfo=UTC).isoformat(),
+    assert schedule.due({}, None)
+    assert not schedule.due({}, last, datetime(2026, 11, 18, 1, 0, tzinfo=tz))
+    assert schedule.due({}, last, datetime(2026, 11, 18, 4, 5, tzinfo=tz))
+    assert not schedule.due({}, datetime(2026, 11, 18, 3, 10, tzinfo=UTC).isoformat(),
                             datetime(2026, 11, 18, 6, 0, tzinfo=tz))
 
 
@@ -559,7 +559,7 @@ def test_the_allowlist_names_every_source(db):
 
     # Every prep table is classified, and nothing else may be read.
     names = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    assert names == set(analysis.TABLES)
+    assert names == set(readable.TABLES)
     ro = ReadOnly(db, tables={"sessions"})
     assert ro.run("SELECT COUNT(*) FROM sessions")[1] == [(4,)]
     with pytest.raises(QueryError):
@@ -590,7 +590,7 @@ def test_clashing_findings_are_merged_or_doubtful(driven):
              "query": "SELECT COUNT(*) FROM sessions"}
 
     res = walk(env, drive, [*FINDINGS, online], {**SYNTH, "clashes": [{**clash, "outcome": "doubtful"}]})
-    out = analysis.load_state(env, CHAR)
+    out = statefiles.load_state(env, CHAR)
     assert out["findings"]["sessions-online"]["doubtful"] and out["findings"]["sessions-online2"]["doubtful"]
     assert out["nudges"] == []  # the only nudge stood on a doubtful finding
     assert [p["text"] for p in out["patterns"]] == ["Levelling ran through Duskwood."]
@@ -601,7 +601,7 @@ def test_clashing_findings_are_merged_or_doubtful(driven):
     res = walk(env2, drive, [*FINDINGS, online], {**SYNTH, "findings": [merged],
                                                   "clashes": [{**clash, "outcome": "merged",
                                                                "merged_key": "sessions-defined"}]})
-    out = analysis.load_state(env2, CHAR)
+    out = statefiles.load_state(env2, CHAR)
     assert "sessions-defined" in out["findings"] and not {"sessions-online", "sessions-online2"} & set(out["findings"])
     assert out["findings"]["sessions-defined"]["reconciles"] == ["sessions-online", "sessions-online2"]
     assert res["clashes"] == {"found": 1, "merged": 1, "doubtful": 0}
@@ -620,7 +620,7 @@ def test_nudges_pass_a_feasibility_check():
 
     raw = [n("a", "now", kb=()), n("b", "at_level", 40), n("c", "at_level", 30), n("d", "not_relevant"),
            n("e", "now", kb=("quest:0",)), n("f", "at_level", None)]
-    out, counts = analysis.feasible(raw, 31, lambda i: i == "note:xp-sources")
+    out, counts = keeping.feasible(raw, 31, lambda i: i == "note:xp-sources")
     assert [(x["text"], x["verdict"], x["at_level"]) for x in out] == [
         ("a", "now", None), ("b", "at_level", 40), ("c", "now", None)]
     assert counts == {"now": 2, "at_level": 1, "not_relevant": 1, "unchecked": 2}
@@ -791,26 +791,26 @@ def test_play_sql_keeps_every_digit():
 def test_names_that_fold_alike_keep_their_own_analysis(tmp_path):
     """Ærin and Érin of one realm both folded to `_rin-…` before 0.7 and
     shared one analysis; now each has its own folder."""
-    from wowstats.analysis import SCHEMA
+    from wowstats.analysis.statefiles import SCHEMA
 
     env = {"ANALYSIS_STATE_DIR": str(tmp_path)}
     a, e = "Ærin-Firemaw", "Érin-Firemaw"
-    assert analysis.char_dir(env, a) != analysis.char_dir(env, e)
-    assert analysis.char_dir(env, a) == analysis.char_dir(env, "ærin firemaw")  # one name, one folder
+    assert statefiles.char_dir(env, a) != statefiles.char_dir(env, e)
+    assert statefiles.char_dir(env, a) == statefiles.char_dir(env, "ærin firemaw")  # one name, one folder
     # An É typed as E + combining accent is the same character.
-    assert analysis.char_dir(env, "Érin-Firemaw") == analysis.char_dir(env, e)
-    analysis.save_state(env, a, {"schema": SCHEMA, "char": a, "findings": {"x": {}}})
-    analysis.save_state(env, e, {"schema": SCHEMA, "char": e, "findings": {}})
-    assert analysis.load_state(env, a)["findings"] == {"x": {}}
-    assert analysis.load_state(env, e)["char"] == e
-    assert analysis.characters(env) == sorted([a, e])
+    assert statefiles.char_dir(env, "Érin-Firemaw") == statefiles.char_dir(env, e)
+    statefiles.save_state(env, a, {"schema": SCHEMA, "char": a, "findings": {"x": {}}})
+    statefiles.save_state(env, e, {"schema": SCHEMA, "char": e, "findings": {}})
+    assert statefiles.load_state(env, a)["findings"] == {"x": {}}
+    assert statefiles.load_state(env, e)["char"] == e
+    assert statefiles.characters(env) == sorted([a, e])
 
 
 def test_a_folder_from_before_moves_to_its_new_name(tmp_path):
     """A pre-0.7 folder moves when its analysis names the character, or when
     the name had nothing to fold; a folded folder another character's
     analysis names stays put."""
-    from wowstats.analysis import SCHEMA, STATE_FILE
+    from wowstats.analysis.statefiles import SCHEMA, STATE_FILE
 
     env = {"ANALYSIS_STATE_DIR": str(tmp_path)}
     chars = tmp_path / "chars"
@@ -824,11 +824,11 @@ def test_a_folder_from_before_moves_to_its_new_name(tmp_path):
 
     old("testpriest-fixture", None, run=True)  # a run only, nothing to fold: it's this character's
     old("_rin-firemaw", "Ærin-Firemaw")
-    assert analysis.load_state(env, "Érin-Firemaw") == {}  # not Érin's: stays
+    assert statefiles.load_state(env, "Érin-Firemaw") == {}  # not Érin's: stays
     assert (chars / "_rin-firemaw").is_dir()
-    assert analysis.load_state(env, "Ærin-Firemaw")["char"] == "Ærin-Firemaw"
+    assert statefiles.load_state(env, "Ærin-Firemaw")["char"] == "Ærin-Firemaw"
     assert not (chars / "_rin-firemaw").exists()
-    d = analysis.char_dir(env, "Testpriest-Fixture")
+    d = statefiles.char_dir(env, "Testpriest-Fixture")
     assert (d / "drive.json").is_file() and not (chars / "testpriest-fixture").exists()
     assert d.name.startswith("testpriest-fixture.")
 
@@ -837,10 +837,10 @@ def test_a_nudge_with_placeholders_is_rendered_again_at_the_new_level():
     kept = {"lvl-gap": {"row": {"level": 32, "behind": 4}}}
     nudge = {"text": "You are {behind} levels behind level {level}", "findings": ["lvl-gap"], "verdict": "now"}
     dropped: list = []
-    out = analysis.bind([nudge], kept, 32, dropped, "nudge")
+    out = keeping.bind([nudge], kept, 32, dropped, "nudge")
     assert out[0]["text"] == "You are 4 levels behind level 32"
     kept["lvl-gap"]["row"] = {"level": 33, "behind": 5}
-    out = analysis.bind(out, kept, 33, dropped, "nudge")
+    out = keeping.bind(out, kept, 33, dropped, "nudge")
     assert out[0]["text"] == "You are 5 levels behind level 33" and not dropped
     assert "written_level" not in out[0]
 
@@ -848,34 +848,34 @@ def test_a_nudge_with_placeholders_is_rendered_again_at_the_new_level():
 def test_a_typed_level_goes_once_the_character_is_past_it():
     dropped: list = []
     n = {"text": "Well behind level 32 for this zone", "findings": [], "verdict": "now"}
-    out = analysis.bind([n], {}, 32, dropped, "nudge")
+    out = keeping.bind([n], {}, 32, dropped, "nudge")
     assert out and out[0]["written_level"] == 32
-    assert analysis.bind(out, {}, 32, dropped, "nudge")  # same level: stays
-    assert analysis.bind(out, {}, 33, dropped, "nudge") == []
+    assert keeping.bind(out, {}, 32, dropped, "nudge")  # same level: stays
+    assert keeping.bind(out, {}, 33, dropped, "nudge") == []
     assert "written at level 32" in dropped[0]
     # a line that quotes nothing is timeless
     t = {"text": "Turn in the Stockade quest", "findings": []}
-    assert analysis.bind(analysis.bind([t], {}, 32, [], "nudge"), {}, 40, [], "nudge")
+    assert keeping.bind(keeping.bind([t], {}, 32, [], "nudge"), {}, 40, [], "nudge")
 
 
 def test_a_nudge_whose_placeholder_lost_its_value_goes():
     dropped: list = []
     n = {"text": "Do it at {level}", "findings": ["gone"]}
-    assert analysis.bind([n], {}, 33, dropped, "nudge") == [] and dropped
+    assert keeping.bind([n], {}, 33, dropped, "nudge") == [] and dropped
 
 
 def test_an_at_level_nudge_becomes_now_when_reached():
     n = {"text": "Go", "findings": [], "verdict": "at_level", "at_level": 33}
-    assert analysis.bind([n], {}, 33, [], "nudge")[0]["verdict"] == "now"
+    assert keeping.bind([n], {}, 33, [], "nudge")[0]["verdict"] == "now"
 
 
 def test_a_legacy_run_without_kind_counts_as_the_client_run(tmp_path):
     env = {"ANALYSIS_STATE_DIR": str(tmp_path)}
-    state = {"schema": analysis.SCHEMA, "char": "Testchar", "findings": {}, "runs": [
+    state = {"schema": statefiles.SCHEMA, "char": "Testchar", "findings": {}, "runs": [
         {"at": "2026-11-18T10:00:00+00:00", "new": 3, "confirmed": 0, "faded": 0},
         {"at": "2026-11-19T04:00:00+00:00", "kind": "recheck", "confirmed": 3, "faded": 0}]}
-    analysis.save_state(env, "Testchar", state)
-    got = analysis.answer(env, "Testchar")
+    statefiles.save_state(env, "Testchar", state)
+    got = served.answer(env, "Testchar")
     assert got["last_analysis"] and got["last_analysis"]["new"] == 3
 
 
@@ -919,7 +919,7 @@ def test_a_finding_keeps_the_build_it_was_judged_under(driven, rows, knowledge):
     env, drive = driven
     drive.brief(env, CHAR)
     assert drive.propose(env, CHAR, finding())["stored"]
-    st = analysis.load_state(env, CHAR)
+    st = statefiles.load_state(env, CHAR)
     m = st["manifests"][st["findings"]["sessions-online"]["manifest"]]
     assert m["prep_version"] == prep.PREP_VERSION and len(m["semantic_hash"]) == 16
     assert m["input"]["events"] == len(rows) and m["input"]["newest_event"]
@@ -927,11 +927,11 @@ def test_a_finding_keeps_the_build_it_was_judged_under(driven, rows, knowledge):
     assert m["settings"]["timezone"] == prep.TZ_NAME and m["settings"]["session_gap_s"] == prep.OFFLINE_S
     assert m["built_at"] and m["freshness"]["lag_s"] >= 0
     # Unchanged definitions: the recheck runs it as before.
-    out = analysis.run(env, CHAR, rows=[dict(r) for r in rows], players=set(), knowledge=knowledge)
+    out = runner.run(env, CHAR, rows=[dict(r) for r in rows], players=set(), knowledge=knowledge)
     f = out["findings"]["sessions-online"]
     assert out["runs"][-1]["still"] == 1 and out["runs"][-1]["revalidate"] == 0 and "revalidate" not in f
     assert manifest.changed(out["manifests"][out["runs"][-1]["manifest"]], m) == []
-    a = analysis.answer(env, CHAR)
+    a = served.answer(env, CHAR)
     assert a["checked"] == 1 and a["to_revalidate"] == 0
 
 
@@ -939,26 +939,26 @@ def test_a_semantic_change_means_to_revalidate_never_a_silent_pass(driven, rows,
     env, drive = driven
     drive.brief(env, CHAR)
     assert drive.propose(env, CHAR, finding(sql=PER_SESSION_SQL))["stored"]
-    w0 = analysis.load_state(env, CHAR)["findings"]["sessions-online"]["weight"]
+    w0 = statefiles.load_state(env, CHAR)["findings"]["sessions-online"]["weight"]
     semantic_edit()
     for _ in range(2):  # every night until re-judged, not just the first
-        out = analysis.run(env, CHAR, rows=[dict(r) for r in rows], players=set(), knowledge=knowledge)
+        out = runner.run(env, CHAR, rows=[dict(r) for r in rows], players=set(), knowledge=knowledge)
         f, info = out["findings"]["sessions-online"], out["runs"][-1]
         assert f["revalidate"]["why"] == ["the semantic model changed"]
         assert info["revalidate"] == 1 and info["still"] == 0 and info["confirmed"] == 0 and info["faded"] == 0
         assert f["weight"] == w0
-    # The page and MCP's play_analysis (analysis.answer) say so and don't count it as checked.
-    a = analysis.answer(env, CHAR)
+    # The page and MCP's play_analysis (served.answer) say so and don't count it as checked.
+    a = served.answer(env, CHAR)
     assert a["to_revalidate"] == 1 and a["checked"] == 0 and a["findings"][0]["revalidate"]["why"]
     assert drive.progress(env, CHAR)["to_revalidate"] == 1
     # The next analysis re-judges under today's model.
     drive._WS.clear()
     drive.brief(env, CHAR, restart=True)
     assert drive.propose(env, CHAR, finding(sql=PER_SESSION_SQL))["stored"]
-    assert "revalidate" not in analysis.load_state(env, CHAR)["findings"]["sessions-online"]
-    out = analysis.run(env, CHAR, rows=[dict(r) for r in rows], players=set(), knowledge=knowledge)
+    assert "revalidate" not in statefiles.load_state(env, CHAR)["findings"]["sessions-online"]
+    out = runner.run(env, CHAR, rows=[dict(r) for r in rows], players=set(), knowledge=knowledge)
     assert out["runs"][-1]["still"] == 1 and out["runs"][-1]["revalidate"] == 0
-    assert analysis.answer(env, CHAR)["checked"] == 1
+    assert served.answer(env, CHAR)["checked"] == 1
 
 
 def test_a_prep_version_or_reference_change_means_to_revalidate(driven, rows, knowledge, monkeypatch):
@@ -968,7 +968,7 @@ def test_a_prep_version_or_reference_change_means_to_revalidate(driven, rows, kn
     drive.brief(env, CHAR)
     assert drive.propose(env, CHAR, finding())["stored"]
     monkeypatch.setattr(prep, "PREP_VERSION", prep.PREP_VERSION + 1)
-    out = analysis.run(env, CHAR, rows=[dict(r) for r in rows], players=set(), knowledge=knowledge)
+    out = runner.run(env, CHAR, rows=[dict(r) for r in rows], players=set(), knowledge=knowledge)
     assert out["findings"]["sessions-online"]["revalidate"]["why"] == [
         f"prep version {prep.PREP_VERSION - 1} -> {prep.PREP_VERSION}"]
     monkeypatch.setattr(prep, "PREP_VERSION", prep.PREP_VERSION - 1)
@@ -977,7 +977,7 @@ def test_a_prep_version_or_reference_change_means_to_revalidate(driven, rows, kn
     # A release that changes the route's data (one that changes only its version marks nothing:
     # tests/test_analysis_manifest_data.py).
     monkeypatch.setattr(manifest, "reference_data", lambda: {**real_data(), "polestar": "moved"})
-    out = analysis.run(env, CHAR, rows=[dict(r) for r in rows], players=set(), knowledge=knowledge)
+    out = runner.run(env, CHAR, rows=[dict(r) for r in rows], players=set(), knowledge=knowledge)
     assert any(w.startswith("route ") for w in out["findings"]["sessions-online"]["revalidate"]["why"])
 
 
@@ -994,36 +994,36 @@ def test_a_finished_run_shows_its_own_findings_and_retires_what_it_did_not_judge
     env, drive = driven
     drive.brief(env, CHAR)
     assert drive.propose(env, CHAR, {**finding(), "key": "old-0"})["stored"]
-    st_file = analysis.char_dir(env, CHAR) / analysis.STATE_FILE
+    st_file = statefiles.char_dir(env, CHAR) / statefiles.STATE_FILE
     st = json.loads(st_file.read_text())
     st["findings"] = {f"old-{i}": {**st["findings"]["old-0"], "key": f"old-{i}", "weight": 2.5, "confirmations": 3}
-                      for i in range(analysis.MAX_KEPT)}
+                      for i in range(keeping.MAX_KEPT)}
     st_file.write_text(json.dumps(st))
     old = set(st["findings"])
     # The prepared data moves on (it did 17 times in a week): every one is to revalidate.
     monkeypatch.setattr(prep, "PREP_VERSION", prep.PREP_VERSION + 1)
     drive._WS.clear()
     night = recheck_night(env, rows, knowledge)
-    assert night["runs"][-1]["revalidate"] == analysis.MAX_KEPT and set(night["findings"]) == old
+    assert night["runs"][-1]["revalidate"] == keeping.MAX_KEPT and set(night["findings"]) == old
     # A run that stops half-way retires nothing; its finding is shown before the marked ones all the same.
     drive.brief(env, CHAR, restart=True)
     assert drive.propose(env, CHAR, XP_BY_LEVEL)["stored"]
-    a = analysis.answer(env, CHAR)
+    a = served.answer(env, CHAR)
     assert a["findings"][0]["key"] == "xp-by-level" and a["findings"][0]["score"] < a["findings"][1]["score"]
-    assert a["to_revalidate"] == analysis.MAX_KEPT and all(f["revalidate"] for f in a["findings"][1:])
+    assert a["to_revalidate"] == keeping.MAX_KEPT and all(f["revalidate"] for f in a["findings"][1:])
     # Nor does the nightly recheck: 41 kept, the cap cuts one, a marked one, and says which.
     night = recheck_night(env, rows, knowledge)
     (cut,) = night["runs"][-1]["cut"]
-    assert cut in old and "xp-by-level" in night["findings"] and len(night["findings"]) == analysis.MAX_KEPT
-    assert analysis.answer(env, CHAR)["last_run"]["cut"] == [cut]
+    assert cut in old and "xp-by-level" in night["findings"] and len(night["findings"]) == keeping.MAX_KEPT
+    assert served.answer(env, CHAR)["last_run"]["cut"] == [cut]
     # A finished run: one old finding proposed again under its key, the others not.
     again = sorted(old - {cut})[0]
     drive.brief(env, CHAR, restart=True)
     out = walk(env, drive, findings=[*FINDINGS, {**finding(), "key": again}])
     gone = sorted(old - {cut, again})
-    assert out["accepted"] and out["retired"] == gone and out["cut"] == [] and len(gone) == analysis.MAX_KEPT - 2
+    assert out["accepted"] and out["retired"] == gone and out["cut"] == [] and len(gone) == keeping.MAX_KEPT - 2
     assert out["kept"] == sorted(["sessions-online", "xp-by-level", again])
-    a = analysis.answer(env, CHAR)
+    a = served.answer(env, CHAR)
     assert {f["key"] for f in a["findings"]} == {"sessions-online", "xp-by-level", again}
     assert a["to_revalidate"] == 0 and a["checked"] == 3 and a["nudges"] and not a["on_hold"]
     kept_again = next(f for f in a["findings"] if f["key"] == again)
@@ -1041,28 +1041,28 @@ def test_after_the_first_lanes_run_only_a_marked_finding_left_out_is_retired(dri
     judged under today's definitions stays."""
     env, drive = driven
     assert walk(env, drive, findings=[*FINDINGS, {**finding(), "key": "elder"}])["accepted"]
-    assert analysis.load_state(env, CHAR)["lanes_run"]
+    assert statefiles.load_state(env, CHAR)["lanes_run"]
     out = walk(env, drive)
-    assert out["accepted"] and out["retired"] == [] and "elder" in analysis.load_state(env, CHAR)["findings"]
+    assert out["accepted"] and out["retired"] == [] and "elder" in statefiles.load_state(env, CHAR)["findings"]
     monkeypatch.setattr(prep, "PREP_VERSION", prep.PREP_VERSION + 1)
     drive._WS.clear()
     assert recheck_night(env, rows, knowledge)["findings"]["elder"]["revalidate"]
     out = walk(env, drive)
     assert out["accepted"] and out["retired"] == ["elder"]
-    assert "elder" not in analysis.load_state(env, CHAR)["findings"]
+    assert "elder" not in statefiles.load_state(env, CHAR)["findings"]
 
 
 def test_the_cap_cuts_marked_findings_before_current_ones():
     marked = {f"old-{i}": {"key": f"old-{i}", "weight": 3.0, "relevance": 3, "revalidate": {"why": ["prep"]}}
-              for i in range(analysis.MAX_KEPT)}
+              for i in range(keeping.MAX_KEPT)}
     new = {f"new-{i}": {"key": f"new-{i}", "weight": 1.0, "relevance": 1} for i in range(24)}
-    kept, cut = analysis.capped({**marked, **new})
-    assert list(kept)[:24] == sorted(new, key=lambda k: int(k[4:])) and len(kept) == analysis.MAX_KEPT
+    kept, cut = keeping.capped({**marked, **new})
+    assert list(kept)[:24] == sorted(new, key=lambda k: int(k[4:])) and len(kept) == keeping.MAX_KEPT
     assert len(cut) == 24 and all(k.startswith("old-") for k in cut)
     # More current ones than the cap holds: the lowest scores go, and are named.
     many = {f"new-{i}": {"key": f"new-{i}", "weight": 1.0, "relevance": 1 + (i % 3)} for i in range(45)}
-    kept, cut = analysis.capped(many)
-    assert len(kept) == analysis.MAX_KEPT and len(cut) == 5 and all(many[k]["relevance"] == 1 for k in cut)
+    kept, cut = keeping.capped(many)
+    assert len(kept) == keeping.MAX_KEPT and len(cut) == 5 and all(many[k]["relevance"] == 1 for k in cut)
 
 
 def legacy(env, drive, base=finding, **kw):
@@ -1071,7 +1071,7 @@ def legacy(env, drive, base=finding, **kw):
     to revalidate."""
     drive.brief(env, CHAR)
     assert drive.propose(env, CHAR, base())["stored"]
-    st_file = analysis.char_dir(env, CHAR) / analysis.STATE_FILE
+    st_file = statefiles.char_dir(env, CHAR) / statefiles.STATE_FILE
     st = json.loads(st_file.read_text())
     f = st["findings"]["sessions-online"]
     for k in ("manifest", "support_mark", "semantic_reads"):
@@ -1083,7 +1083,7 @@ def legacy(env, drive, base=finding, **kw):
 
 
 def recheck_night(env, rows, knowledge):
-    return analysis.run(env, CHAR, rows=[dict(r) for r in rows], players=set(), knowledge=knowledge)
+    return runner.run(env, CHAR, rows=[dict(r) for r in rows], players=set(), knowledge=knowledge)
 
 
 def test_a_finding_kept_before_manifests_is_carried_over_once_when_it_holds(driven, rows, knowledge):
@@ -1100,7 +1100,7 @@ def test_a_finding_kept_before_manifests_is_carried_over_once_when_it_holds(driv
     # Checked, with no weight gained for the carry-over itself (#49).
     assert info["carried_over"] == 1 and info["confirmed"] == 0 and info["still"] == 0 and info["revalidate"] == 0
     assert f["weight"] == before["weight"] and f["confirmations"] == before["confirmations"]
-    a = analysis.answer(env, CHAR)
+    a = served.answer(env, CHAR)
     assert a["checked"] == 1 and a["to_revalidate"] == 0
     assert a["findings"][0]["carried_note"] == f"Numbers recomputed under {__version__}, first judged under 0.6."
     # Once: the next night is an ordinary recheck, same data, same weight.
@@ -1118,7 +1118,7 @@ def test_a_legacy_finding_whose_sql_fails_fades_and_is_not_tried_again(driven, r
     assert info["faded"] == 1 and info["carried_over"] == 0
     assert f["misses"] == 1 and f["weight"] == round(before["weight"] * 0.5, 4) and f["miss_why"]
     assert not f.get("manifest") and f["carried_over"]["held"] is False
-    assert "carried_note" not in analysis.answer(env, CHAR)["findings"][0]
+    assert "carried_note" not in served.answer(env, CHAR)["findings"][0]
     # Tried once: the next night it is to revalidate, not run again.
     out = recheck_night(env, rows, knowledge)
     f, info = out["findings"]["sessions-online"], out["runs"][-1]

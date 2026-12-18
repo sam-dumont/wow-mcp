@@ -290,9 +290,9 @@ SHIPPED_LANE = "research/class-meta.json"
 
 def shipped() -> dict:
     """The lane as the guides read it: its statements the groups of its rows (wowstats.kbrows)."""
-    from wowstats import kbrows
+    from wowstats.kb import statements as kbstatements
 
-    return kbrows.with_statements(api.document(SHIPPED_LANE))
+    return kbstatements.with_statements(api.document(SHIPPED_LANE))
 
 
 def test_the_shipped_lane_is_sourced():

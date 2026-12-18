@@ -52,6 +52,7 @@ import json
 import re
 
 from wowstats.analysis import semantic
+from wowstats.analysis.readable import TABLES
 from wowstats.analysis.semantic import CROSS_KEY, OURS, VIEWS_KEY
 
 _WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -129,8 +130,6 @@ def _dims(g: dict, models, names) -> list[str]:
 
 @functools.cache
 def _current(path: str, mtime_ns: int) -> dict[str, dict]:
-    from . import TABLES
-
     return graph(semantic._file(), semantic.VIEWS, semantic._WHO, TABLES)
 
 

@@ -5,7 +5,9 @@ test plants its own fact and checks it reaches the tool's answer."""
 
 from __future__ import annotations
 
-from wowstats import classmeta, crafting, forever, gear, trainers
+from wowstats import classmeta, craftdata, crafting, forever, trainers
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import weights as gearweights
 from wowstats.kb import facts as kbfacts
 from wowstats.kb import rules as kbrules
 from wowstats.kb import schema as kbschema
@@ -83,29 +85,29 @@ def test_a_craft_cooldown_reaches_the_answer_and_caps_money_picks(monkeypatch):
     spell, item, cd_h = 900001, 900002, 7
     r = {"p": 197, "name": "Fixture Cloth", "y": 1, "g": 2, "r": [[900003, 2]], "i": item, "n": 1, "c": 1000,
          "cd": cd_h * 3_600_000}
-    monkeypatch.setattr(crafting, "recipe", lambda s: r if int(s) == spell else None)
+    monkeypatch.setattr(craftdata, "recipe", lambda s: r if int(s) == spell else None)
     got = crafting.cooldown(spell)
     assert got["cooldown_h"] == cd_h and str(cd_h) in got["cooldown"]["say"]
     assert crafting.cooldown(1) == {}
     # money_picks: the house would take 20 a day, the cooldown allows 24/cd_h.
     ref = {"recipes": {str(spell): r}, "_bop": set()}
-    monkeypatch.setattr(crafting, "reference", lambda: ref)
+    monkeypatch.setattr(craftdata, "reference", lambda: ref)
     monkeypatch.setattr(crafting, "_makers", lambda line, who: {})
     monkeypatch.setattr(crafting, "_reagent_unit", lambda i, who, m: (100, None, 100))
     monkeypatch.setattr(crafting, "sale_value", lambda i, who: {"proceeds_copper": 10_000, "ah_room": 20,
                                                                "median_copper": 11_000})
-    who = crafting.Who(ranks={197: 300}, known={197: {spell}}, money=None,
-                       prices={item: {"gone_pairs": 3, "gone_per_day": 20, "gone_days": 3}})
+    who = craftdata.Who(ranks={197: 300}, known={197: {spell}}, money=None,
+                        prices={item: {"gone_pairs": 3, "gone_per_day": 20, "gone_days": 3}})
     (pick,) = crafting.money_picks(197, 300, who)["picks"]
     assert pick["crafts_per_day"] == round(24 / cd_h, 2) and pick["cooldown_h"] == cd_h
 
 
 def test_the_item_answer_says_the_cooldown(monkeypatch):
-    real = crafting.recipe
+    real = craftdata.recipe
     spell = 3866  # any known recipe of the fixture character in tests/test_crafting.py; its cd is planted
-    monkeypatch.setattr(crafting, "recipe", lambda s: {**(real(s) or {}), "cd": 9 * 3_600_000}
+    monkeypatch.setattr(craftdata, "recipe", lambda s: {**(real(s) or {}), "cd": 9 * 3_600_000}
                         if int(s) == spell else real(s))
-    who = crafting.Who(ranks={197: 150}, caps={197: 150}, known={197: {spell}}, side="Alliance")
+    who = craftdata.Who(ranks={197: 150}, caps={197: 150}, known={197: {spell}}, side="Alliance")
     p = crafting.plan({"profession": "Tailoring", "spell_id": spell}, real(spell)["i"], who)
     assert p["cooldown_h"] == 9 and "9-hour cooldown" in p["line"]
 
@@ -149,13 +151,13 @@ def test_a_healer_spec_asked_before_60_gets_its_endgame_build(monkeypatch):
 
 
 def test_pve_asked_before_60_scores_with_the_endgame_weights():
-    ref = gear.reference()
-    w, info = gear.bank_scoring(ref, "PRIEST", "holy")
-    w60, _ = gear.weights_for(ref, "PRIEST", "holy", "pve", 60)
-    w40, _ = gear.weights_for(ref, "PRIEST", "holy", "pve", 40)  # the saved mode: levelling weights below 60
+    ref = gearrefdata.reference()
+    w, info = gearweights.bank_scoring(ref, "PRIEST", "holy")
+    w60, _ = gearweights.weights_for(ref, "PRIEST", "holy", "pve", 60)
+    w40, _ = gearweights.weights_for(ref, "PRIEST", "holy", "pve", 40)  # the saved mode: levelling weights below 60
     assert w == w60 and w != w40
     assert info["bank"] and "before 60" in info["note"]
-    assert gear._bank_mode(info)["key"] == "pve" and gear._bank_mode({"mode": "lvl"}) is None
+    assert gearweights._bank_mode(info)["key"] == "pve" and gearweights._bank_mode({"mode": "lvl"}) is None
 
 
 def test_a_class_quest_whose_foe_is_inside_a_dungeon_joins_that_dungeon(monkeypatch):

@@ -14,7 +14,8 @@ import pytest
 
 from tests.analysis import test_auto as A
 from tests.analysis.test_auto import CHAR, FakeAnthropic, H, Script
-from wowstats import analysis, ui
+from wowstats import ui
+from wowstats.analysis import statefiles
 from wowstats.mcp import auto, reminder
 
 lab, rows = A.lab, A.rows  # the server analysis tests' fixtures
@@ -27,7 +28,7 @@ def svc(env: dict, played: float, chars=(CHAR,)) -> auto.Service:
 
 
 def refreshed_once(env: dict, char: str = CHAR) -> None:
-    analysis.save_state(env, char, {"schema": analysis.SCHEMA, "char": char, "runs": [{"at": "2026-11-20T08:30:00+00:00", "kind": "client"}]})
+    statefiles.save_state(env, char, {"schema": statefiles.SCHEMA, "char": char, "runs": [{"at": "2026-11-20T08:30:00+00:00", "kind": "client"}]})
 
 
 # ---------------------------------------------------------------- the threshold

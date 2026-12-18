@@ -24,7 +24,7 @@ import json
 import threading
 from pathlib import Path
 
-from wowstats import crafting
+from wowstats import craftdata
 
 _HERE = Path(__file__).resolve().parent
 BUNDLED = (_HERE / "data" / "farm-reference.json", _HERE.parent / "data" / "farm-reference.json")
@@ -223,7 +223,7 @@ def spots(line: int, level: int, zone: str | None = None, offset: int = 0, limit
         for z in out:
             z["creatures"] = z["creatures"][:PER_ZONE]
         page, total, more = out[offset:offset + limit], len(out), offset + limit < len(out)
-    return {"profession": crafting.NAMES.get(line), "level": level, **({"zone_asked": zone} if zone else {}),
+    return {"profession": craftdata.NAMES.get(line), "level": level, **({"zone_asked": zone} if zone else {}),
             "zones": page, "zones_total": total, "next_offset": offset + limit if more else None,
             "creatures": (f"with zone: every creature, `limit` a page; else the {PER_ZONE} nearest the level a zone "
                           "(creatures_total: all with a drop seen on Forever; ask with zone for the rest)"),
@@ -232,5 +232,5 @@ def spots(line: int, level: int, zone: str | None = None, offset: int = 0, limit
                                 for d in dungeons.values()), key=lambda d: d["dungeon"]) if not zone else [],
             "level_gap": "0: the creature's level range holds the level; else levels away from it",
             "drops": f"only those {SEEN}; drops_not_seen_on_forever and creatures_only_in_classic_data count "
-                     f"the rest ({UNSEEN}), never claimed for Forever",
+            f"the rest ({UNSEEN}), never claimed for Forever",
             "rate": RATE, "src": SRC, "not_covered": NOT_HERE}

@@ -1,7 +1,13 @@
 """Forever's quest and item names and its instances (wowstats.forever,
 data/forever-reference.json), and where the page uses them."""
 
-from wowstats import forever, gear, questwork
+from wowstats import forever, questwork
+from wowstats.gear import bis as gearbis
+from wowstats.gear import dungeons as geardungeons
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import sources as gearsources
+from wowstats.gear import tables as geartables
+from wowstats.gear import weights as gearweights
 
 
 def test_quests_forever_only_ids_included():
@@ -22,9 +28,9 @@ def test_shared_quest_lookup_keeps_the_library_guides_faction_requirements():
 
 
 def test_spyglass_has_a_recorded_dungeon_source_without_a_measured_percentage():
-    ref = gear.reference()
-    who = gear.Who(cls="PRIEST", level=24, side=1, race_id=7, professions={}, done=set(), zone=None)
-    sources = [gear._source(ref, s, who, ref.item(273298)) for s in ref.data["sources"]["273298"]]
+    ref = gearrefdata.reference()
+    who = gearsources.Who(cls="PRIEST", level=24, side=1, race_id=7, professions={}, done=set(), zone=None)
+    sources = [gearsources._source(ref, s, who, ref.item(273298)) for s in ref.data["sources"]["273298"]]
     cookie = next(s for s in sources if s and s["npc_id"] == 645)
     assert cookie["dungeon"] and cookie["zone"] == "The Deadmines"
     assert cookie["basis"] == "seen in Polestar recordings" and cookie["voters"] >= 3
@@ -32,18 +38,18 @@ def test_spyglass_has_a_recorded_dungeon_source_without_a_measured_percentage():
 
 
 def test_designed_dungeon_loot_preserves_its_source_and_zone():
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     source = ref.data["sources"]["16668"][0]
     assert source["via"] == "forever-db" and source["npc"] == 10440
-    who = gear.Who(cls="SHAMAN", level=60, side=2, race_id=2, professions={}, done=set(), zone=None)
-    drop = gear._source(ref, source, who, ref.item(16668))
+    who = gearsources.Who(cls="SHAMAN", level=60, side=2, race_id=2, professions={}, done=set(), zone=None)
+    drop = gearsources._source(ref, source, who, ref.item(16668))
     assert drop["basis"] == "forever-db loot table" and drop["chance_pct"] == 11.1
     assert drop["dungeon"] and "Stratholme" in drop["zone"]
 
 
 def test_missing_roster_bosses_keep_separate_evidence_for_location_and_loot():
-    ref = gear.reference()
-    who = gear.Who(cls="DRUID", level=60, side=2, race_id=6, professions={}, done=set(), zone=None)
+    ref = gearrefdata.reference()
+    who = gearsources.Who(cls="DRUID", level=60, side=2, race_id=6, professions={}, done=set(), zone=None)
     for item, npc, zone, via, rate in (
         (9445, 7361, "Gnomeregan", "polestar-recording", None),
         (9475, 7275, "Zul'Farrak", "polestar-recording", None),
@@ -51,15 +57,15 @@ def test_missing_roster_bosses_keep_separate_evidence_for_location_and_loot():
         (16720, 1853, "Scholomance", "forever-db", 11.1),
     ):
         raw = next(s for s in ref.data["sources"][str(item)] if s.get("npc") == npc)
-        source = gear._source(ref, raw, who, ref.item(item))
+        source = gearsources._source(ref, raw, who, ref.item(item))
         assert (source["zone"], source["via"], source["chance_pct"]) == (zone, via, rate)
-        assert source["placement"] == "foreverdb" and gear.sources_credited(source)
+        assert source["placement"] == "foreverdb" and gearbis.sources_credited(source)
         if via == "polestar-recording":
             assert source["voters"] >= 3
 
 
 def test_stockade_trash_has_observed_loot_without_claiming_a_per_run_rate():
-    sources = gear.reference().data["sources"]["274092"]
+    sources = gearrefdata.reference().data["sources"]["274092"]
     observed = {s["npc"]: s for s in sources if s.get("via") == "polestar-recording"}
     assert {1706, 1707, 1708, 1711, 1715} <= observed.keys()
     for s in observed.values():
@@ -96,8 +102,8 @@ def test_trusted_creature_and_chest_sightings_keep_their_identity_and_effort():
     single sightings (the update to Polestar 0.4.4.2 drops one once ForeverDB has measured its item's drops),
     and a pinned pair blocked the knowledge base's update (#486). The creature is one the
     reference places in a zone, and the answer names that zone."""
-    ref = gear.reference()
-    who = gear.Who(cls="ROGUE", level=40, side=1, race_id=1, professions={}, done=set(), zone=None)
+    ref = gearrefdata.reference()
+    who = gearsources.Who(cls="ROGUE", level=40, side=1, race_id=1, professions={}, done=set(), zone=None)
     seen = sorted(((int(item), raw) for item, rows in ref.data["sources"].items() for raw in rows
                    if raw.get("via") == "polestar-recording"), key=lambda p: (p[0], p[1].get("npc") or 0))
 
@@ -111,15 +117,15 @@ def test_trusted_creature_and_chest_sightings_keep_their_identity_and_effort():
                       None)
         assert picked, f"no trusted recorded sighting by {field} (a placed one, for a creature) in the gear data"
         item, raw = picked
-        source = gear._source(ref, raw, who, ref.item(item))
+        source = gearsources._source(ref, raw, who, ref.item(item))
         name = raw[name_of]
         assert (source.get("boss") or source.get("name")) == name
         assert source.get("zone") == placed(raw)
-        assert name in gear.source_text(source)
-        assert gear.source_link(source).endswith(f"/{kind}={raw[field]}")
+        assert name in gearbis.source_text(source)
+        assert gearbis.source_link(source).endswith(f"/{kind}={raw[field]}")
         assert source["chance_pct"] is None and source["voters"] >= 3
         assert source["basis"] == "seen in Polestar recordings"
-        assert gear.source_effort(source) == gear.HARD and gear.action_source([source], who.level) is None
+        assert gearsources.source_effort(source) == geartables.HARD and gearsources.action_source([source], who.level) is None
 
 
 def test_recorded_routes_require_a_named_entity_and_a_trusted_item_sighting(tmp_path):
@@ -204,10 +210,10 @@ def test_ideal_of_follows_polestars_rule():
 
 
 def test_drop_sources_say_dungeon_and_levels():
-    ref = gear.reference()
-    who = gear.Who(cls="PRIEST", level=32, side=1, race_id=7, professions={}, done=set(), zone=None)
+    ref = gearrefdata.reference()
+    who = gearsources.Who(cls="PRIEST", level=32, side=1, race_id=7, professions={}, done=set(), zone=None)
     src = next(s for s in ref.data["sources"]["273034"] if s["kind"] == "drop")
-    out = gear._source(ref, src, who, ref.item(273034))
+    out = gearsources._source(ref, src, who, ref.item(273034))
     assert out["boss"] == "Arcane Anomaly" and out["zone"] == "City of Dalaran"
     assert out["instance"] == "dungeon" and out["levels"] == [28, 35] and out["dungeon"] is True
 
@@ -316,7 +322,7 @@ def test_a_quest_forever_db_lacks_is_zoned_where_its_giver_stands():
     Riverglades; the second is The Drowned City's (forever-db 2026.12.1
     zones it there, 2026.11.2 gave it no zone and its boss put it there),
     never Booty Bay where ForeverDB.net placed its giver."""
-    r = gear.reference()
+    r = gearrefdata.reference()
     assert r.available, r.why
     qs = r.data["quests"]
     assert qs["94877"]["zone_name"] == "Riverglades"
@@ -360,40 +366,40 @@ def test_a_quest_that_kills_a_dungeon_boss_is_the_dungeons():
 
 
 def test_reviewed_drops_have_no_farming_rate_and_quest_supplies_never_prove_a_hand_in():
-    ref = gear.reference()
-    who = gear.Who(cls="WARRIOR", level=60, side=1, race_id=1, professions={}, done=set(), zone=None)
+    ref = gearrefdata.reference()
+    who = gearsources.Who(cls="WARRIOR", level=60, side=1, race_id=1, professions={}, done=set(), zone=None)
     for item, npc, expected in ((6593, 260809, "Wetlands"), (9428, 4844, "Badlands"), (14425, 7269, "Zul'Farrak")):
         raw = next(s for s in ref.data["sources"][str(item)] if s.get("npc") == npc)
-        drop = gear._source(ref, raw, who, ref.item(item))
+        drop = gearsources._source(ref, raw, who, ref.item(item))
         assert drop["zone"] == expected and drop["chance_pct"] is None
-        assert gear.source_effort(drop) == gear.HARD and gear.action_source([drop], 60) is None
+        assert gearsources.source_effort(drop) == geartables.HARD and gearsources.action_source([drop], 60) is None
     assert ref.item(5387)["quest_supply"] == 993
-    assert gear.usability(ref, ref.item(5387), who.cls, who.level, who)[:2] == (False, "quest supply")
+    assert gearweights.usability(ref, ref.item(5387), who.cls, who.level, who)[:2] == (False, "quest supply")
     assert "5387" not in forever.data()["rewards"]
     assert not ref.data["sources"].get("5387")
 
 
 def test_summoned_loot_only_counts_when_the_character_can_start_the_encounter():
-    ref = gear.reference()
-    who = gear.Who(cls="SHAMAN", level=60, side=2, race_id=2, professions={}, done=set(), zone=None)
+    ref = gearrefdata.reference()
+    who = gearsources.Who(cls="SHAMAN", level=60, side=2, race_id=2, professions={}, done=set(), zone=None)
     for item, npc, supplies in ((13258, 10584, {12533, 12534}), (18760, 14516, {18746})):
         raw = next(s for s in ref.data["sources"][str(item)] if s.get("npc") == npc)
         who.bags = supplies - {min(supplies)}
-        assert gear._source(ref, raw, who, ref.item(item)) is None
+        assert gearsources._source(ref, raw, who, ref.item(item)) is None
         who.bags = supplies
-        drop = gear._source(ref, raw, who, ref.item(item))
+        drop = gearsources._source(ref, raw, who, ref.item(item))
         assert drop["npc_id"] == npc and drop["chance_pct"] is None
         assert drop["zone"] == ("Blackrock Spire: Lower" if npc == 10584 else "Scholomance")
-        assert ("Tribute Pile" if npc == 10584 else "Divination Scryer") in gear.source_text(drop)
-        assert gear.action_source([drop], 60) is None
+        assert ("Tribute Pile" if npc == 10584 else "Divination Scryer") in gearbis.source_text(drop)
+        assert gearsources.action_source([drop], 60) is None
 
     # Check the dungeon view's separate entry point with real bundled data.
     from dataclasses import replace
 
     only_band = replace(ref, data={**ref.data, "sources": {"18760": ref.data["sources"]["18760"]}})
     sheet = {"class": "SHAMAN", "faction": "Horde"}
-    assert not gear.instance_loot(only_band, sheet, level=60, held={"bank": [18746]})
-    loot = gear.instance_loot(only_band, sheet, level=60, held={"bags": [18746]})
+    assert not geardungeons.instance_loot(only_band, sheet, level=60, held={"bank": [18746]})
+    loot = geardungeons.instance_loot(only_band, sheet, level=60, held={"bags": [18746]})
     assert loot["2057"][0]["drops"][0]["npc_id"] == 14516
     assert "Divination Scryer" in loot["2057"][0]["drops"][0]["summon"]
 
@@ -404,16 +410,16 @@ def test_a_boss_placed_nowhere_takes_the_dungeon_its_encounter_list_names():
     read as a creature nobody places, a long shot (Shadecaster's Leggings,
     which the owner looted there on 2026-12-01). The client's DungeonEncounter
     list for the dungeon names the boss, so the drop is the dungeon's."""
-    ref = gear.reference()
-    who = gear.Who(cls="PRIEST", level=46, side=1, race_id=1, professions={}, done=set(), zone=None)
+    ref = gearrefdata.reference()
+    who = gearsources.Who(cls="PRIEST", level=46, side=1, race_id=1, professions={}, done=set(), zone=None)
     for item in (274999, 274998):  # Shadecaster's Leggings, Shadowlight Athame
         raw = next(s for s in ref.data["sources"][str(item)] if s.get("npc") == 258972)
         assert raw["zone_name"] == "Krol'dok Stronghold" and raw["npc_name"] == "Twilight Commander Zarmok"
-        out = gear._source(ref, raw, who, ref.item(item))
+        out = gearsources._source(ref, raw, who, ref.item(item))
         assert out["instance"] == "dungeon" and not out.get("unplaced")
         assert out["levels"] == forever.area(forever.area_id("Krol'dok Stronghold"))["levels"]
-        assert gear.source_effort(out) != gear.LONG_SHOT
-        assert "Twilight Commander Zarmok in Krol'dok Stronghold" in gear.source_text(out)
+        assert gearsources.source_effort(out) != geartables.LONG_SHOT
+        assert "Twilight Commander Zarmok in Krol'dok Stronghold" in gearbis.source_text(out)
 
 
 def test_encounter_area_is_one_instance_or_none():

@@ -109,11 +109,11 @@ def test_a_cut_text_says_more(analysis_env):
 
 def _fresh() -> None:
     """No answer kept from an earlier store: each run reads its own."""
-    from wowstats import plan as planmod
     from wowstats.analysis import copies, drive
     from wowstats.mcp import tools as T
+    from wowstats.plan import planner
 
-    planmod._CACHE.clear()
+    planner._CACHE.clear()
     T._VIEWS.clear()
     T._MISSING.clear()
     drive._WS.clear()  # a prep the healthy store built

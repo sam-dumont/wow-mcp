@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import math
 
-from wowstats import crafting, favor, forever, questplaces, route
+from wowstats import craftdata, favor, forever, questplaces, route
 from wowstats.money import price_text
 
 # One account of where the reputation comes from, the order the plan's steps take it in (the eval of 2026-12-09:
@@ -63,11 +63,11 @@ def turn_in(npc: int | None) -> dict | None:
 
 def _makers(item: int) -> list[tuple[int, int, dict]]:
     """(line, spell, recipe) of each craft that makes the item."""
-    return [(r["p"], int(sp), r) for sp, r in (crafting.reference().get("recipes") or {}).items()
-            if r.get("i") == item and r.get("p") in crafting.NAMES]
+    return [(r["p"], int(sp), r) for sp, r in (craftdata.reference().get("recipes") or {}).items()
+            if r.get("i") == item and r.get("p") in craftdata.NAMES]
 
 
-def item_cost(item: int, count: int, who: crafting.Who) -> dict:
+def item_cost(item: int, count: int, who: craftdata.Who) -> dict:
     """The cheapest way to the item the writ asks: held (bags and bank), else the cheaper of the house's price
     (or a vendor's) and crafting it with a recipe the character knows, its materials at the house's prices."""
     held = sum(who.minimum(k, item) for k in ("bags", "bank"))
@@ -75,26 +75,27 @@ def item_cost(item: int, count: int, who: crafting.Who) -> dict:
         return {"copper": 0, "via": "held", "held": held}
     need = count - held
     ways = []
-    if (u := crafting.unit_price(item, who)):
+    if (u := craftdata.unit_price(item, who)):
         ways.append({"copper": u["copper"] * need, "via": u["from"]})
     for line, spell, r in _makers(item):
         if not who.knows(line, spell):
             continue
-        costs = [(crafting.unit_price(i, who) or {}).get("copper") for i, _n in r.get("r") or []]
+        costs = [(craftdata.unit_price(i, who) or {}).get("copper") for i, _n in r.get("r") or []]
         if costs and None not in costs:
             each = sum(c * n for c, (_i, n) in zip(costs, r["r"], strict=True)) / (r.get("n") or 1)
             ways.append({"copper": math.ceil(each * need), "via": "craft", "spell_id": spell,
-                         "recipe": crafting.NAMES[line]})
+                         "recipe": craftdata.NAMES[line]})
     if not ways:
         return {"copper": None, "via": None, **({"held": held} if held else {})}
     best = min(ways, key=lambda w: w["copper"])
     return {**best, **({"held": held} if held else {})}
 
 
-def measured(who: crafting.Who) -> dict[int, int]:
+def measured(who: craftdata.Who) -> dict[int, int]:
     """quest id -> the reputation the character's own hand-in of that writ gave its camp: the Recorder's
-    `turnin` joined to the camp's `rep` reading at the same time (wowstats.gear.turn_in_gains, who.turn_in_rep);
-    the newest when handed in more than once. The measured value favor-rules.json says overrides the amounts."""
+    `turnin` joined to the camp's `rep` reading at the same time (wowstats.gear.dungeons.turn_in_gains,
+    who.turn_in_rep); the newest when handed in more than once. The measured value favor-rules.json says
+    overrides the amounts."""
     c = favor.camp(who.side)
     if not c:
         return {}
@@ -121,15 +122,15 @@ def _rep(w: dict, mine: dict[int, int] | None = None) -> dict:
             "rep_from": "rules: by rank, a writ's rank isn't in the data"}
 
 
-def _profession(item: int, who: crafting.Who) -> dict:
+def _profession(item: int, who: craftdata.Who) -> dict:
     makers = _makers(item)
     if not makers:
         return {"profession": None}
     line, spell, _r = next(((ln, sp, r) for ln, sp, r in makers if who.knows(ln, sp)), makers[0])
-    return {"profession": crafting.NAMES[line], "recipe_known": who.knows(line, spell)}
+    return {"profession": craftdata.NAMES[line], "recipe_known": who.knows(line, spell)}
 
 
-def rows(who: crafting.Who, log: set[int] | frozenset = frozenset()) -> list[dict]:
+def rows(who: craftdata.Who, log: set[int] | frozenset = frozenset()) -> list[dict]:
     """Every writ on the house's newest scan, in the bags or bank, or in the quest log, each with what it asks,
     its profession, reputation, the writ's price, the item's cheapest cost, the total and the gold per rep. A
     writ the character completed is left out while writs are one-time quests (favor-rules.json `once`)."""
@@ -140,7 +141,7 @@ def rows(who: crafting.Who, log: set[int] | frozenset = frozenset()) -> list[dic
     for w in table().values():
         if w["quest"] in gone:
             continue
-        price = crafting.ah_price(w["writ"], who)
+        price = craftdata.ah_price(w["writ"], who)
         in_bags = who.has(w["writ"])
         in_log = w["quest"] in log
         if not (price or in_bags or in_log):
@@ -150,12 +151,12 @@ def rows(who: crafting.Who, log: set[int] | frozenset = frozenset()) -> list[dic
         writ_c = 0 if (in_bags or in_log) else int(price["price_copper"])
         total = writ_c + cost["copper"] if cost["copper"] is not None else None
         rep = _rep(w, mine)
-        row = {"writ": forever.item_name(w["writ"]) or crafting.name(w["writ"]), "writ_item_id": w["writ"],
-               "quest_id": w["quest"], "item": crafting.name(w["item"]), "item_id": w["item"], "count": n,
+        row = {"writ": forever.item_name(w["writ"]) or craftdata.name(w["writ"]), "writ_item_id": w["writ"],
+               "quest_id": w["quest"], "item": craftdata.name(w["item"]), "item_id": w["item"], "count": n,
                **({} if w["count_known"] else {"count_why": "forever-db gives no count: 1 assumed"}),
                **_profession(w["item"], who), **rep,
                "writ_copper": None if (in_bags or in_log) else writ_c,
-               **({"writ_listed": crafting.listed_of(w["writ"], who)} if price else {}),
+               **({"writ_listed": craftdata.listed_of(w["writ"], who)} if price else {}),
                "item_copper": cost["copper"], "item_via": cost["via"],
                **({k: cost[k] for k in ("spell_id", "held") if k in cost}),
                "total_copper": total,
@@ -235,7 +236,7 @@ def _pick(rs: list[dict], rep: int) -> dict | None:
                       for s in stops for r in take if r["quest_id"] in s["quests"]]}
 
 
-def _to_go(who: crafting.Who) -> dict | None:
+def _to_go(who: craftdata.Who) -> dict | None:
     """The reputation from now to the next standing (Friendly, then Honored, then Revered)."""
     c = favor.camp(who.side)
     if not c:
@@ -254,7 +255,7 @@ def _to_go(who: crafting.Who) -> dict | None:
     return None
 
 
-def view(who: crafting.Who, log: set[int] | frozenset = frozenset(), *, offset: int = 0, limit: int = 40) -> dict:
+def view(who: craftdata.Who, log: set[int] | frozenset = frozenset(), *, offset: int = 0, limit: int = 40) -> dict:
     """The writs answer: the model line first, the writs on sale sorted, what is already held or in the log,
     the reputation to the next standing and the cheapest writ set that covers it, grouped by turn-in continent
     and zone, set against the cheapest set that stays on one continent."""

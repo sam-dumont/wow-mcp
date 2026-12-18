@@ -273,3 +273,25 @@ def reference(path: str | None = None) -> Reference:
             ref = Reference(False, f"{where} is not the expected JSON ({type(e).__name__})")
         _cached = (str(p), mtime, ref)
         return ref
+
+
+def places() -> dict:
+    """route-reference.json `places` (tools/route_reference/export.mjs)."""
+    ref = reference()
+    return ref.places if ref.available else {}
+
+
+def entrance(places: dict, area: dict, side: str | None) -> dict | None:
+    """The way in for his side: zone, map point, the nearest flight path of
+    his side on that map, the source the point comes from."""
+    e = (places.get("entrances") or {}).get(str(area.get("map")))
+    if not e:
+        return None
+    letter = {"Alliance": "A", "Horde": "H"}.get(side or "")
+    way = e["A"] if letter == "A" and e.get("A") else e
+    z = (places.get("zones") or {}).get(str(way.get("zone")))
+    if not z:
+        return None
+    fl = (way.get("flights") or {}).get(letter) if letter else None
+    return {"zone": z, "x": way.get("x"), "y": way.get("y"), "source": way.get("source") or e.get("source"),
+            "flight": {"name": fl["name"], "x": fl["x"], "y": fl["y"]} if fl else None}

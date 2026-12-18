@@ -35,8 +35,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from wowstats import gear as gm  # noqa: E402
 from wowstats import gearfit  # noqa: E402
+from wowstats.gear import refdata as gearrefdata  # noqa: E402
+from wowstats.gear import tables as geartables  # noqa: E402
+from wowstats.gear import weights as gearweights  # noqa: E402
+from wowstats.gear import worn as gearworn  # noqa: E402
 
 REFS = ROOT / "tests" / "data" / "gearfit-refs.json"
 TOP = 3
@@ -64,24 +67,24 @@ def slot_group(info: dict) -> str:
         return "Two-hand"
     if inv in (13, 21):
         return "Main hand"
-    if inv in gm.OFFHAND_INV:
+    if inv in geartables.OFFHAND_INV:
         return "Off hand"
-    if inv in gm.RANGED_INV:
+    if inv in geartables.RANGED_INV:
         return "Ranged"
-    return gm.SLOT_NAMES[gm.SLOTS_OF[inv][0]]
+    return geartables.SLOT_NAMES[geartables.SLOTS_OF[inv][0]]
 
 
-def scoreable(ref: gm.Reference, item_id: int) -> dict | None:
+def scoreable(ref: gearrefdata.Reference, item_id: int) -> dict | None:
     """The item, unless it is missing or a random-suffix base (its stats are
     in the link, so no table can be judged against it)."""
     info = ref.item(item_id)
-    if not info or gm.suffix_base(ref, item_id, info):
+    if not info or gearworn.suffix_base(ref, item_id, info):
         return None
     return info
 
 
-def check(doc: dict, ref: gm.Reference | None = None) -> dict:
-    ref = ref or gm.reference()
+def check(doc: dict, ref: gearrefdata.Reference | None = None) -> dict:
+    ref = ref or gearrefdata.reference()
     pool: dict[tuple, set[int]] = {}
     for specs in doc["specs"].values():
         for rows in specs.values():
@@ -99,7 +102,7 @@ def check(doc: dict, ref: gm.Reference | None = None) -> dict:
                 if not info or r.get("variant"):
                     continue
                 lv = bracket_level(r["bracket"], info.get("req") or 0)
-                usable, _, min_level = gm.usability(ref, info, cls, lv)
+                usable, _, min_level = gearweights.usability(ref, info, cls, lv)
                 if not usable or min_level > lv:
                     out["misses"].append({"class": cls, "spec": key, "item_id": r["item_id"], "level": lv,
                                           "why": "not wearable by the class at that level in our data"})
@@ -112,13 +115,13 @@ def check(doc: dict, ref: gm.Reference | None = None) -> dict:
                 ok_built = f["for_you"] in ("yes", "any") or (f["for_you"] == "spec" and r["bracket"] != "60")
                 spec2 += f["for_you"] == "spec"
                 built += ok_built
-                mine = gm.score_with(info, w, info["inv"] in gm.OFFHAND_INV)
+                mine = gearweights.score_with(info, w, info["inv"] in geartables.OFFHAND_INV)
                 rivals = []
                 for other in pool.get((r["bracket"], slot_group(info)), ()):
                     oi = ref.item(other)
-                    u, _, ml = gm.usability(ref, oi, cls, lv)
+                    u, _, ml = gearweights.usability(ref, oi, cls, lv)
                     if other != r["item_id"] and u and ml <= lv:
-                        rivals.append(gm.score_with(oi, w, oi["inv"] in gm.OFFHAND_INV))
+                        rivals.append(gearweights.score_with(oi, w, oi["inv"] in geartables.OFFHAND_INV))
                 rank = 1 + sum(1 for s in rivals if s > mine + 1e-9)
                 top += rank <= TOP
                 if not ok_built or rank > TOP:
@@ -162,7 +165,7 @@ def main() -> None:
     res = check(json.loads(a.file.read_text(encoding="utf-8")))
     print(table(res))
     if a.misses:
-        ref = gm.reference()
+        ref = gearrefdata.reference()
         for m in res["misses"]:
             name = (ref.data.get("names") or {}).get(str(m["item_id"])) or m["item_id"]
             print(f"- {m['class'].lower()} {m['spec']} {m.get('bracket', '')} {m.get('slot', '')}: {name} "

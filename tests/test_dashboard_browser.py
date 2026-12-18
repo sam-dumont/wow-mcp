@@ -14,7 +14,9 @@ import pytest
 from tests import degraded as D
 from tests.conftest import Running
 from tests.test_browser import JPEG, Catalog, settled, show, sync_api
-from wowstats import gear, gearmode, itemcard, publish, static, ui
+from wowstats import gearmode, itemcard, publish, static, ui
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import sheets as gearsheets
 
 ESTIMATE = "Apprentice-Gearholt"
 UNKNOWN = "Newcomer-Gearholt"
@@ -27,7 +29,7 @@ def dashboards(tmp_path_factory, demo_clock):
     tmp = tmp_path_factory.mktemp("dashboards")
     rows = D.base_rows()
     for r in rows:
-        if r["feed"] == "wow-gear" and r["char"] == D.CHAR and r.get("source") not in gear.ITEMS_ONLY:
+        if r["feed"] == "wow-gear" and r["char"] == D.CHAR and r.get("source") not in gearsheets.ITEMS_ONLY:
             r["recipes"] = json.dumps([{"profession": "Tailoring", "known": [12048]}])
     # These splits fall outside the test route. One alt has a logout but
     # no worn items; the other has only splits, so its class is unknown.
@@ -56,9 +58,9 @@ def dashboards(tmp_path_factory, demo_clock):
         mp.setattr(ui.App, "icon", lambda self, name, size: JPEG)
         # Give the fixture trinket enough spell power to be shown under both characters'
         # profiles. The comparison below exercises eligibility for its four acquisition paths.
-        item = gear.reference().item(TRINKET)
+        item = gearrefdata.reference().item(TRINKET)
         mp.setitem(item, "stats", {**item["stats"], "sp": 50, "heal": 50})
-        sources = gear.reference().data["sources"]
+        sources = gearrefdata.reference().data["sources"]
         mp.setitem(sources, str(TRINKET), [*sources[str(TRINKET)], {"kind": "pvp", "rank": 3}, {"kind": "pvp", "rank": 5},
                                     {"kind": "reputation", "faction": 2799, "faction_name": "Theramore",
                                      "standing": "Honored"},

@@ -791,7 +791,7 @@ class Prebuilt:
         # a digest: a set built under others is never served.
         settings = hashlib.sha256(json.dumps(dataclasses.asdict(self.app.settings), sort_keys=True,
                                              default=str).encode()).hexdigest()[:16]
-        # The gear advice's data (gear.reference) is set outside Settings: its
+        # The gear advice's data (gearrefdata.reference) is set outside Settings: its
         # value, and the file's size and time when it names one.
         ref = os.environ.get("GEAR_REFERENCE_FILE", "").strip()
         try:
@@ -2585,7 +2585,7 @@ def _ages(x, now: float):
                 old = out[k]
                 out = dict(out) if out is x else out
                 out[k] = age
-                if words is not None:  # the sentences made with it (gear.source_text, the Overview's moves)
+                if words is not None:  # the sentences made with it (gearbis.source_text, the Overview's moves)
                     for f, v in out.items():
                         if isinstance(v, str) and words(old) in v:
                             out[f] = v.replace(words(old), words(age))

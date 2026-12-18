@@ -14,8 +14,7 @@ from datetime import datetime
 import pytest
 
 from tests import degraded as D
-from wowstats import analysis
-from wowstats.analysis import prep
+from wowstats.analysis import prep, statefiles
 from wowstats.mcp import auto, tools
 from wowstats.mcp.store import Store
 from wowstats.stores import SourceError, parse_t
@@ -38,8 +37,8 @@ def setup(tmp_path, monkeypatch, vl, made_at: str | None) -> tuple[dict, Store]:
     env = {"ANALYSIS_STATE_DIR": str(tmp_path / "a"), "VL_URL": vl.url, "VM_URL": vl.url, **LAB}
     monkeypatch.setattr(auto, "_SERVICE", auto.Service(env))
     if made_at:
-        analysis.save_state(env, D.CHAR, {"schema": analysis.SCHEMA, "char": D.CHAR,
-                                          "runs": [{"at": made_at, "kind": "client", "by": "player"}]})
+        statefiles.save_state(env, D.CHAR, {"schema": statefiles.SCHEMA, "char": D.CHAR,
+                                            "runs": [{"at": made_at, "kind": "client", "by": "player"}]})
     return env, Store.from_env(env)
 
 
@@ -127,8 +126,8 @@ def test_a_fresh_one_says_current_and_none_has_no_age(stores, tmp_path, monkeypa
 
 def versioned(env: dict, at: str, prep_version: int) -> None:
     """An analysis whose run kept its manifest, as every run since 0.7.0 does."""
-    analysis.save_state(env, D.CHAR, {
-        "schema": analysis.SCHEMA, "char": D.CHAR, "manifests": {"m1": {"id": "m1", "prep_version": prep_version}},
+    statefiles.save_state(env, D.CHAR, {
+        "schema": statefiles.SCHEMA, "char": D.CHAR, "manifests": {"m1": {"id": "m1", "prep_version": prep_version}},
         "runs": [{"at": at, "kind": "client", "by": "player", "manifest": "m1"}]})
 
 
@@ -196,8 +195,8 @@ def test_every_place_that_names_the_version_the_server_serves_names_the_same_one
                 "manifest": f"m{v}", "revalidate": {"since": made("2026-11-19T03:00:00Z"), "why": why}}
 
     env, st = setup(tmp_path, monkeypatch, stores["full"], None)
-    analysis.save_state(env, D.CHAR, {
-        "schema": analysis.SCHEMA, "char": D.CHAR,
+    statefiles.save_state(env, D.CHAR, {
+        "schema": statefiles.SCHEMA, "char": D.CHAR,
         "manifests": {b["id"]: b for b in (build(judged, "2026.11.1"), build(made_on, "2026.11.2"),
                                            build(rechecked, "2026.11.2"), build(now, "2026.11.2"))},
         "findings": {"old": kept("old", judged, [f"prep version {judged} -> {rechecked}",
@@ -214,8 +213,8 @@ def test_every_place_that_names_the_version_the_server_serves_names_the_same_one
     assert why == {"old": [f"prep version {judged} -> {now}", "forever_db 2026.11.1 -> 2026.11.2"],
                    "newer": [f"prep version {made_on} -> {now}"]}
     # "back" is the next recheck's: said so, shown as not checked yet, handed to no run and retired by none.
-    assert back == [analysis.HOLDS_AGAIN] and not analysis.awaits_analysis({"revalidate": {"why": back}})
-    assert analysis.awaits_analysis({"revalidate": {"why": why["old"]}}) and not analysis.awaits_analysis({})
+    assert back == [statefiles.HOLDS_AGAIN] and not statefiles.awaits_analysis({"revalidate": {"why": back}})
+    assert statefiles.awaits_analysis({"revalidate": {"why": why["old"]}}) and not statefiles.awaits_analysis({})
     # The build of the last run is that run's: no version beside the status that reads as the server's.
     assert "manifest" not in a and a["last_run"]["build"]["prep_version"] == rechecked
     assert a["last_run"]["kind"] == "recheck" and a["to_revalidate"] == 3
@@ -247,14 +246,14 @@ def test_a_read_that_failed_is_said_and_never_becomes_a_state(stores, tmp_path, 
     a = tools.call(ctx(env, down), "play_analysis", {})
     assert not a["available"] and didnt in a["analysis_status"]["unknown_why"]
     # One kept: its age is unknown, never current.
-    analysis.save_state(env, D.CHAR, {"schema": analysis.SCHEMA, "char": D.CHAR,
-                                      "runs": [{"at": made("2026-11-18T21:00:00Z"), "kind": "client", "by": "player"}]})
+    statefiles.save_state(env, D.CHAR, {"schema": statefiles.SCHEMA, "char": D.CHAR,
+                                        "runs": [{"at": made("2026-11-18T21:00:00Z"), "kind": "client", "by": "player"}]})
     assert auto.service().freshness(env, D.CHAR, st)["state"] == "current"
     s = auto.service().freshness(env, D.CHAR, down)
     assert s["state"] == "age_unknown" and s["played_since_s"] is None and didnt in s["unknown_why"]
     assert s["unknown_why"] in s["said"] and "current" not in s["said"]
     # A kept file that doesn't read is not "no analysis".
-    (analysis.char_dir(env, D.CHAR) / analysis.STATE_FILE).write_text('{"schema": 1, "runs": [{"at": "2026-11-1')
+    (statefiles.char_dir(env, D.CHAR) / statefiles.STATE_FILE).write_text('{"schema": 1, "runs": [{"at": "2026-11-1')
     s = auto.service().freshness(env, D.CHAR, st)
     assert (s["state"], s["unknown_why"]) == ("unknown", "its kept file is damaged")
     assert s["said"].startswith(f"{D.CHAR}'s play analysis couldn't be read: its kept file is damaged. ")

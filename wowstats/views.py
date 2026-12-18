@@ -49,10 +49,18 @@ from wowstats import (
     workers,
     wowsims,
 )
-from wowstats import gear as gearmod
 from wowstats import items as itemsmod
 from wowstats.analysis import copies, pages, prep, state
 from wowstats.eventstore import Unanswerable, generation_of
+from wowstats.gear import advice as gearadvice
+from wowstats.gear import dungeons as geardungeons
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import sheets as gearsheets
+from wowstats.gear import sources as gearsources
+from wowstats.gear import tables as geartables
+from wowstats.gear import weapons as gearweapons
+from wowstats.gear import weights as gearweights
+from wowstats.gear import worn as gearworn
 from wowstats.plan import facts as planfacts
 from wowstats.settings import Settings
 from wowstats.stores import (
@@ -109,13 +117,13 @@ def card_title(cls, spec: dict | None) -> str | None:
     out = f"{cls} · {name}" + (f" {split}" if split else "")
     w = spec.get("scored_for") or {}
     if w.get("key") and w.get("label"):
-        ref = gearmod.reference()
-        token = gearmod.class_token(cls)
+        ref = gearrefdata.reference()
+        token = gearweights.class_token(cls)
         # Battle.net names some trees longer than the specs ("Shadow Magic",
         # "Feral Combat"): a spec key the tree's name starts with is that tree.
         letters = "".join(c for c in name.lower() if c.isalpha())
-        key = gearmod.spec_key(ref, token, name) or next(
-            (s["key"] for s in gearmod.specs_of(ref, token) if letters.startswith(s["key"])), None)
+        key = gearweights.spec_key(ref, token, name) or next(
+            (s["key"] for s in gearweights.specs_of(ref, token) if letters.startswith(s["key"])), None)
         if key != w["key"]:
             out += f" (levelling {str(w['label']).split(' (')[0]})"
     return out
@@ -571,7 +579,7 @@ class Views:
         stok = _SHARED_GEAR.set({})
         try:
             cache = self.store.cache if getattr(self.store, "use_cache", False) else None
-            with gearmod.source_memo(), ahshared.build_scope(self.store), prep.shared_first(cache):
+            with gearsources.source_memo(), ahshared.build_scope(self.store), prep.shared_first(cache):
                 yield
         finally:
             _SHARED_GEAR.reset(stok)
@@ -657,9 +665,9 @@ class Views:
             # Altoholic's /played (optional): the shipper's kind=played events.
             "played": sub(vl, f'{st} feed:="wow-character" {cf} kind:=played | fields _time, played_total_s, '
                               f"played_level_s, level | sort by (_time desc) | limit 50"),
-            "gear": sub(gearmod.sheet_rows, own, cf, "_time, at_basis, source_id, items, ammo_item_id, item_level, "
-                                                   "professions, recipes, wanted, spec, spec_from, class, race, "
-                                                   "faction"),
+            "gear": sub(gearsheets.sheet_rows, own, cf, "_time, at_basis, source_id, items, ammo_item_id, item_level, "
+                        "professions, recipes, wanted, spec, spec_from, class, race, "
+                        "faction"),
             # The Recorder's skill records: each profession's cap (wowstats.profcaps).
             "skills": sub(vl, f"{rec} kind:=skill | fields _time, skill_id, rank, max_rank"),
             # Time per zone from the records' own times (stores.zone_time).
@@ -699,12 +707,12 @@ class Views:
             # Nothing of the Recorder, which is what counts deaths: unknown,
             # never 0 (the MCP's deaths says the same).
             deaths["total"] = None
-        sheet = gearmod.pick_sheet(res["gear"]) or {}
+        sheet = gearsheets.pick_sheet(res["gear"]) or {}
         gear = build_gear(sheet)
         if not (gear and gear["items"]):
             # Syndicator's items win; without them (no gear event, or one
             # with the professions only), Battle.net's whole set.
-            gear = with_battlenet_items(gear, gearmod.armory_worn(self.store, char),
+            gear = with_battlenet_items(gear, gearworn.armory_worn(self.store, char),
                                         bool(getattr(self.store, "profile_vm_url", "")))
         if gear:
             skills = profcaps.newest_skills(res["skills"])
@@ -737,7 +745,7 @@ class Views:
         # The card's talents: Battle.net's read, or the newest whole build an addon read (talents_now).
         tal, spec = self.talents_now(char, cls, bnet, cat,
                                      pages.asker(char, res["layer"]) if res.get("layer") is not None else None)
-        spec["scored_for"] = self.scored_for(char, gearmod.pick_sheet(res["gear"]), header, cat, tal)
+        spec["scored_for"] = self.scored_for(char, gearsheets.pick_sheet(res["gear"]), header, cat, tal)
         if spec.get("name"):
             header["spec"] = spec["name"]  # the hero line says what the talents are
         header["title"] = card_title(header.get("class") or (gear or {}).get("class"), spec)
@@ -789,19 +797,19 @@ class Views:
         needs a respec (sanity_check; the full view only, redact drops it)."""
         if not row:
             return None
-        ref = gearmod.reference()
-        sheet = gearmod.sheet(row, header)
+        ref = gearrefdata.reference()
+        sheet = gearsheets.sheet(row, header)
         self.sheet_talents(sheet, tal)
-        w = gearmod.scored_for(ref, sheet.get("class"), sheet, self.settings.weights.get(char))
+        w = gearweapons.scored_for(ref, sheet.get("class"), sheet, self.settings.weights.get(char))
         if not w:
             return None
         pts = {t["tree"]: t["points"] for t in tal.get("points") or [] if t.get("tree")} if tal.get("available") \
             else {}
         cap = talents.capstone(cat, sheet.get("class"))
-        tree = next((t for t in pts if gearmod.spec_key(ref, gearmod.class_token(sheet.get("class")), t) == w["key"]),
-                    None)
-        w["sanity_check"] = gearmod.capstone_check(ref, sheet.get("class"), w["key"], header.get("level"), pts,
-                                                   cap.get(tree) if tree else None)
+        token = gearweights.class_token(sheet.get("class"))
+        tree = next((t for t in pts if gearweights.spec_key(ref, token, t) == w["key"]), None)
+        w["sanity_check"] = gearweapons.capstone_check(ref, sheet.get("class"), w["key"], header.get("level"), pts,
+                                                       cap.get(tree) if tree else None)
         return w
 
     def bnet_talents(self, char: str) -> dict | None:
@@ -1218,11 +1226,11 @@ class Views:
     def quests_done(self, char: str, worn: dict | None = None) -> dict[int, str]:
         """Every quest the character has done -> what says so: the history
         (quests_history), plus what Battle.net says it wears now
-        (wowstats.quests.with_battlenet; `worn`: gear.armory_worn's answer
+        (wowstats.quests.with_battlenet; `worn`: gearworn.armory_worn's answer
         when the caller has it, else read here, live). The one answer Gear,
         the Overview and the MCP read."""
         if worn is None:
-            worn = gearmod.armory_worn(self.store, char)
+            worn = gearworn.armory_worn(self.store, char)
         return quests.with_battlenet(self.quests_history(char), quests.worn_ids(worn))
 
     def quests_history(self, char: str) -> dict[int, str]:
@@ -1266,26 +1274,27 @@ class Views:
             gi = {**gi, "pvp": pvp}
         try:
             advice = self._advice(char, gi, spec, mode)
-        except gearmod.GearError as e:
+        except geartables.GearError as e:
             return {**gi["base"], "available": False, "why": str(e)}
         return {**gi["base"], "available": True, "at": gi["at"], "talents": gi["sheet"].get("talents"),
                 "worn_stats": gi["worn_stats"], **advice,
-                **({} if gi["worn_from"] == "sheet" else gearmod.unknown_worn(gi["worn_from"]))}
+                **({} if gi["worn_from"] == "sheet" else gearworn.unknown_worn(gi["worn_from"]))}
 
     def _advice(self, char: str, gi: dict, spec: str | None, mode: str | None) -> dict:
-        """gear.advise for one gear variant, once per build for the variants
+        """gearadvice.advise for one gear variant, once per build for the variants
         it can't tell apart: below 60 every mode scores with the Leveling
-        weights (gear.mode_at_level), so a level-30 character's PvE and PvP
+        weights (gearweights.mode_at_level), so a level-30 character's PvE and PvP
         modes are its Leveling answer (2026-12-09: 48 gear variants a build,
         16 of them different). A reuse records the first one's reads again
         (eventcache.computed)."""
         def work():
-            return gearmod.advise(gearmod.reference(), gi["sheet"], spec=spec, mode=mode, **gearmod.gear_args(gi))
+            return gearadvice.advise(gearrefdata.reference(), gi["sheet"], spec=spec, mode=mode,
+                                     **geardungeons.gear_args(gi))
 
         hold = self._hold()
         if hold is None:
             return work()
-        key = (char, spec, gearmod.mode_at_level(mode, gi.get("level")), bool(gi.get("pvp")))
+        key = (char, spec, gearweights.mode_at_level(mode, gi.get("level")), bool(gi.get("pvp")))
         memo = hold.setdefault("advice", {})
         hit = memo.get(key)
         if hit is None or not answerdeps.holds(getattr(hit[1], "deps", None)):
@@ -1354,7 +1363,7 @@ class Views:
         sub = self.pool.submit
         vl, own = self.vl, self.q
         jobs = {
-            "gear": sub(gearmod.sheet_rows, own, cf),
+            "gear": sub(gearsheets.sheet_rows, own, cf),
             "snap": sub(sheet_rows, own, cf),
             "xp": sub(vl, f"{rec} kind:in(xp, level, zone) | fields _time, kind, level, zone "
                           f"| sort by (_time desc) | limit 1"),
@@ -1363,7 +1372,7 @@ class Views:
             # The writs handed in since the one-time rule (crafting.crafter_of): gear and professions alike.
             "turnins": sub(self.writ_turnins, char),
             # What the bags and the bank hold: those upgrades are an equip away.
-            "held": sub(gearmod.held_rows, own, cf),
+            "held": sub(gearsheets.held_rows, own, cf),
             # The quest log and the guide step: a quest source's work
             # (wowstats.questwork) reads both.
             "log": sub(vl, f"{rec} {quests.Q_LOG}"),
@@ -1372,35 +1381,35 @@ class Views:
         # Reputations and the PvP rank: a quartermaster's item is an upgrade
         # once the standing is held (wowstats.gear rep_check). Optional, like
         # the prices: a read that fails leaves them unknown, never the advice.
-        standings = sub(gearmod.standing_rows, own, cf)
+        standings = sub(geardungeons.standing_rows, own, cf)
         # What is on sale on the auction house (wowstats.ahsource): the
         # scans are the price list's own read.
         ah = {k: sub(vl, f"{st} {q}", keys, ops)
               for k, (q, keys, ops) in ahsource.queries(cf, f'feed:="wow-recorder" {cf}').items()}
         ah["items"] = sub(self.character_price_rows, char)
         res = {k: f.result() for k, f in jobs.items()}
-        row = gearmod.pick_sheet(res["gear"])
+        row = gearsheets.pick_sheet(res["gear"])
         header = build_header(char, [], res)
         fill_from_battlenet(header, self.bnet_profile(char))
         base = {"char": char, "name": header["name"], "polestar": header["polestar"]}
-        worn = gearmod.armory_worn(self.store, char)
-        worn_read = gearmod.worn_read(coverage.battlenet(coverage.bnet_of(self.store, char)), worn)
+        worn = gearworn.armory_worn(self.store, char)
+        worn_read = gearworn.worn_read(coverage.battlenet(coverage.bnet_of(self.store, char)), worn)
         worn_from = "sheet"
-        if not gearmod.sheet_has_items(row):
+        if not gearsheets.sheet_has_items(row):
             # No items from Syndicator (no gear event, or one with the
             # professions only): Battle.net's equipment, else every slot
             # open (the best items for the level), said to be an estimate.
             if not (header.get("class") or (row or {}).get("class")):
                 return {**base, "available": False, "why": "no character sheet yet"}
-            row, worn_from = gearmod.no_sheet(header, worn, row)
-        sheet = gearmod.sheet(row, header)
+            row, worn_from = gearworn.no_sheet(header, worn, row)
+        sheet = gearsheets.sheet(row, header)
         self.sheet_talents(sheet, self.talents_now(char, sheet.get("class"), self.bnet_talents(char))[0])
         sheet["worn_stats"] = worn
         try:
             rep_rows = standings.result()
-            sheet["reps"], sheet["pvp_rank"] = gearmod.standings_of(rep_rows)
-            sheet["turn_in_rep"] = gearmod.turn_in_gains(rep_rows)
-            sheet["favor_held"] = gearmod.favor_of(rep_rows)
+            sheet["reps"], sheet["pvp_rank"] = gearsheets.standings_of(rep_rows)
+            sheet["turn_in_rep"] = geardungeons.turn_in_gains(rep_rows)
+            sheet["favor_held"] = gearsheets.favor_of(rep_rows)
         except SourceError:
             sheet["reps"], sheet["pvp_rank"], sheet["turn_in_rep"] = None, None, None
         done = set(quests.with_battlenet(res["done"], quests.worn_ids(worn)))
@@ -1424,14 +1433,14 @@ class Views:
             _log.warning("gear: fight measures of %s unread: %s: %s", char, type(e).__name__, e)
             fights = None
         return {"available": True, "base": base, "at": row.get("_time"), "worn_from": worn_from,
-                # Whose read the worn items are, and where two addons differ (gear.pick_sheet).
+                # Whose read the worn items are, and where two addons differ (gearsheets.pick_sheet).
                 "items_from": row.get("items_from") if worn_from == "sheet" else None,
                 "items_differ": row.get("items_differ") or [] if worn_from == "sheet" else [],
                 "worn_stats": worn_read, "sheet": sheet,
                 "level": header.get("level"), "zone": header.get("zone"), "done": done,
                 "writ_turnins": res["turnins"],
                 "log": log, "route": quests.position(res["step"]),
-                "weights": self.settings.weights.get(char), "held": gearmod.newest_bags(res["held"]),
+                "weights": self.settings.weights.get(char), "held": gearsheets.newest_bags(res["held"]),
                 "market": market, "market_error": market_error,
                 # The PvP rewards toggle (wowstats.gearmode): off unless saved.
                 "pvp": gearmode.pvp(self.settings.state, char), "fights": fights}
@@ -1637,15 +1646,14 @@ class Views:
             if recon is not None and end >= recon[0].start:
                 from wowstats import history
 
-                items = history.items_at(gearmod.reference(), recon[0], end, recon[2])
+                items = history.items_at(gearrefdata.reference(), recon[0], end, recon[2])
                 if items:
                     snap["gear"] = {"items": items, "item_level": None}
                     snap["gear_reconstructed"] = True
                     snap["gear_records_from"] = iso(recon[0].start)
                     snap["gear_check"] = recon[1]
         if not g:
-            from wowstats import gear as gm
-            ref = gm.reference()
+            ref = gearrefdata.reference()
             looted = []
             for iid in snap.pop("looted_item_ids", []):
                 info = ref.item(iid)
@@ -1671,8 +1679,8 @@ class Views:
         sheet = {"class": (hd.get("class") or last.get("class") or "").upper(),
                  "race": hd.get("race") or last.get("race"), "faction": hd.get("faction"), "spec": last.get("spec")}
         try:
-            out = history.build(gearmod.reference(), sheet, turnins, loots, crafts, dings, gh)
-        except (gearmod.GearError, ValueError, TypeError, KeyError):
+            out = history.build(gearrefdata.reference(), sheet, turnins, loots, crafts, dings, gh)
+        except (geartables.GearError, ValueError, TypeError, KeyError):
             out = None
         if out is not None:
             names = itemsmod.shared()
@@ -1689,7 +1697,7 @@ class Views:
         row = {"items": json.dumps(g.get("items") or []), "class": (hd.get("class") or "").upper(),
                "race": hd.get("race"), "faction": hd.get("faction"), "spec": g.get("spec"),
                "professions": json.dumps(g.get("professions") or [])}
-        return gearmod.sheet(row, hd)
+        return gearsheets.sheet(row, hd)
 
     def prefetch_bis(self, char: str, skip=None) -> None:
         """Every level snapshot's advice (_bis_at) sent to the build's worker
@@ -1709,7 +1717,7 @@ class Views:
                 continue  # `skip`: a level kept from an earlier build (wowstats.frozen)
             try:
                 sheet = self._bis_sheet(g, data)
-            except (gearmod.GearError, ValueError, TypeError):
+            except (geartables.GearError, ValueError, TypeError):
                 continue
             fut = workers.submit(workers.bis_at, sheet, level, weights, roots)
             if fut is None:
@@ -1726,8 +1734,8 @@ class Views:
             return got[1]
         try:
             sheet = self._bis_sheet(g, data)
-            a = gearmod.advise(gearmod.reference(), sheet, level=level, weights=self.settings.weights.get(char))
-        except (gearmod.GearError, ValueError, TypeError):
+            a = gearadvice.advise(gearrefdata.reference(), sheet, level=level, weights=self.settings.weights.get(char))
+        except (geartables.GearError, ValueError, TypeError):
             return None
         return workers.bis_part(a)
 
@@ -2130,7 +2138,7 @@ def build_gear(row: dict) -> dict | None:
             "spec": row.get("spec") or None,
             "class": row.get("class") or None, "race": row.get("race") or None,
             "faction": row.get("faction") or None,
-            # The slots where the addons' newest worn items differ (gear.pick_sheet:
+            # The slots where the addons' newest worn items differ (gearsheets.pick_sheet:
             # Syndicator's, Altoholic's, ForeverDB's), each with both items. The
             # page's items_from stays Battle.net's alone (battlenet_gear).
             "items_differ": [{"slot": d["slot"], "slot_name": d["slot_name"],
@@ -2149,7 +2157,7 @@ def fill_item_levels(items: list[dict]) -> None:
     sheet has none. The shipper reads them from an addon's data file, whose
     layout can change under it (Polestar 0.5.0.2's chunked tables left every
     upload of 15 Dec without them); the server's own tables always have them."""
-    ref = gearmod.reference()
+    ref = gearrefdata.reference()
     for i in items:
         if i.get("item_id") and (i.get("item_level") is None or i.get("req_level") is None):
             info = ref.item(int(i["item_id"])) or {}
@@ -2165,7 +2173,7 @@ def mark_two_hander(items: list[dict]) -> None:
     as the game's character pane does. The page used to ask the item's
     tooltip card for it, and a card the catalog didn't have yet (its tables
     still downloading) left an "Empty" off hand under a staff."""
-    ref = gearmod.reference()
+    ref = gearrefdata.reference()
     for i in items:
         if i.get("slot") == 16 and i.get("item_id") and (ref.item(int(i["item_id"])) or {}).get("inv") == 17:
             i["two_hand"] = True
@@ -2204,7 +2212,7 @@ def with_battlenet_items(gear: dict | None, worn: dict, exporter_on: bool) -> di
     """The page's gear when the shipper sent no equipped item: Battle.net's
     (items_from "battle.net"), else what fills it and when (items_note),
     never an empty paperdoll that says nothing."""
-    items = gearmod.battlenet_items(worn)
+    items = gearworn.battlenet_items(worn)
     if not items and gear is None and not exporter_on:
         return None  # the page's own empty panel says which addon fills it
     gear = gear or {"at": None, "items": [], "item_level": None, "professions": [], "wanted": [], "spec": None,

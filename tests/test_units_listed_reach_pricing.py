@@ -6,7 +6,7 @@ events carried it, so a crafted item is not vendor-only for lack of it."""
 
 import time
 
-from wowstats import ahshared, ahsource, crafting
+from wowstats import ahshared, ahsource, craftdata, crafting
 
 BAG = 10051  # Red Mageweave Bag
 
@@ -26,7 +26,7 @@ def test_a_crafted_items_units_listed_reach_the_auction_cap():
     now = time.mktime((2026, 12, 5, 12, 0, 0, 0, 0, -1))
     got = ahsource.latest([row], "Alliance", now)[BAG]
     assert got["listed"] == 40
-    who = crafting.Who(prices={BAG: got}, auction_faction="Alliance")
+    who = craftdata.Who(prices={BAG: got}, auction_faction="Alliance")
     assert crafting.ah_room(BAG, who) == min(crafting.MAX_BATCH, int(40 * crafting.AH_SHARE))
 
 
@@ -40,4 +40,4 @@ def test_an_event_without_units_listed_is_still_priced():
            "lo": s["price_copper"], "hi": None, "av": None, "name": None, "item_id": None, "t": s["_time"]}
     got = ahsource.latest([row], "Alliance", time.mktime((2026, 12, 5, 12, 0, 0, 0, 0, -1)))[BAG]
     assert got["price_copper"] == 18000 and got["listed"] is None
-    assert crafting.ah_room(BAG, crafting.Who(prices={BAG: got}, auction_faction="Alliance")) == 0
+    assert crafting.ah_room(BAG, craftdata.Who(prices={BAG: got}, auction_faction="Alliance")) == 0

@@ -16,8 +16,7 @@ import pytest
 import yaml
 
 from tests.analysis import test_analysis as A
-from wowstats import analysis
-from wowstats.analysis import definitions, manifest, semantic
+from wowstats.analysis import definitions, manifest, semantic, served, statefiles
 
 driven, rows, knowledge = A.driven, A.rows, A.knowledge
 CHAR, recheck_night = A.CHAR, A.recheck_night
@@ -87,7 +86,7 @@ def _propose(env, drive, f):
     drive.brief(env, CHAR)
     got = drive.propose(env, CHAR, f)
     assert got["stored"], got
-    return analysis.load_state(env, CHAR)["findings"][KEY]
+    return statefiles.load_state(env, CHAR)["findings"][KEY]
 
 
 def _whole_hash_moved(out, judged_manifest) -> bool:
@@ -102,7 +101,7 @@ def test_adding_an_unrelated_metric_keeps_a_finding_valid(driven, rows, knowledg
     env, drive = driven
     f = _propose(env, drive, FINDINGS[kind]())
     assert f["semantic_reads"]["names"] and f["semantic_reads"]["hash"]
-    judged = analysis.load_state(env, CHAR)["manifests"][f["manifest"]]
+    judged = statefiles.load_state(env, CHAR)["manifests"][f["manifest"]]
     model_edit(add_unrelated_metric)
     for _night in range(2):
         out = recheck_night(env, rows, knowledge)
@@ -110,7 +109,7 @@ def test_adding_an_unrelated_metric_keeps_a_finding_valid(driven, rows, knowledg
         assert _whole_hash_moved(out, judged)  # the old scheme would have sent it to revalidate
         assert info["still"] == 1 and info["revalidate"] == 0, info
         assert "revalidate" not in out["findings"][KEY]
-    assert analysis.answer(env, CHAR)["checked"] == 1
+    assert served.answer(env, CHAR)["checked"] == 1
 
 
 @pytest.mark.parametrize("kind", FINDINGS)
@@ -187,7 +186,7 @@ def test_an_unresolvable_read_set_falls_back_to_the_whole_file_hash(driven, rows
     out = recheck_night(env, rows, knowledge)
     assert out["runs"][-1]["still"] == 1 and "revalidate" not in out["findings"][KEY]
     # ... unless its read set couldn't be told: then the whole file decides.
-    st_file = analysis.char_dir(env, CHAR) / analysis.STATE_FILE
+    st_file = statefiles.char_dir(env, CHAR) / statefiles.STATE_FILE
     st = json.loads(st_file.read_text())
     st["findings"][KEY]["semantic_reads"] = {"names": None}
     st_file.write_text(json.dumps(st))
@@ -203,7 +202,7 @@ def _before_semantic_reads(env, drive, f) -> dict:
     manifest with the whole-file hash, no semantic_reads. What today's
     judge gives it is returned, for comparison."""
     stamped = _propose(env, drive, f)["semantic_reads"]
-    st_file = analysis.char_dir(env, CHAR) / analysis.STATE_FILE
+    st_file = statefiles.char_dir(env, CHAR) / statefiles.STATE_FILE
     st = json.loads(st_file.read_text())
     st["findings"][KEY].pop("semantic_reads")
     st_file.write_text(json.dumps(st))
@@ -235,7 +234,7 @@ def test_a_legacy_finding_under_another_whole_file_revalidates_once_then_follows
     again; from then on only what it reads counts."""
     env, drive = driven
     _before_semantic_reads(env, drive, sql_finding())
-    w0 = analysis.load_state(env, CHAR)["findings"][KEY]["weight"]
+    w0 = statefiles.load_state(env, CHAR)["findings"][KEY]["weight"]
     model_edit(add_unrelated_metric)  # unrelated, but the old hash can't say so
     for _night in range(2):
         out = recheck_night(env, rows, knowledge)
@@ -245,7 +244,7 @@ def test_a_legacy_finding_under_another_whole_file_revalidates_once_then_follows
     drive._WS.clear()
     drive.brief(env, CHAR, restart=True)
     assert drive.propose(env, CHAR, sql_finding())["stored"]
-    f = analysis.load_state(env, CHAR)["findings"][KEY]
+    f = statefiles.load_state(env, CHAR)["findings"][KEY]
     assert f["semantic_reads"]["names"] == ["view:per_session"] and "revalidate" not in f
 
     def another(m):

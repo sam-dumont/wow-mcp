@@ -41,7 +41,7 @@ import math
 import time
 from datetime import UTC, date, datetime, timedelta
 
-from wowstats import classguide, crafting, forever, news, profcaps, travel
+from wowstats import classguide, craftdata, crafting, forever, news, profcaps, travel
 from wowstats.analysis import pages, prep
 from wowstats.kb import facts as kbfacts
 from wowstats.kb import rules as kbrules
@@ -361,18 +361,18 @@ def _learn_tables(ref: dict) -> tuple[dict[int, list[tuple[int, str]]], dict[int
 
 def cooldowns(ask, line: int, now: float) -> list[dict]:
     """The line's cooldown crafts and when each is ready again (the professions answer reads it)."""
-    ref = crafting.reference()
+    ref = craftdata.reference()
     return _cooldowns(ask, line, ref.get("recipes") or {}, _learn_tables(ref)[1], now)
 
 
 def professions(ask, data_on: str | None, now: float) -> dict:
-    ref = crafting.reference()
+    ref = craftdata.reference()
     recipes = ref.get("recipes") or {}
     learn, skill_of = _learn_tables(ref)
     tiers = profcaps.tiers()
     out = []
     for p in ask(metrics=["profession_rank", "profession_max_rank"], group_by=["profession"]):
-        line = crafting.line_of(p["profession"])
+        line = craftdata.line_of(p["profession"])
         rank, cap = p.get("profession_rank"), p.get("profession_max_rank")
         row: dict = {"profession": p["profession"], "rank": rank, "cap": cap, "src": "polestar sheet",
                      "on": data_on}
@@ -397,7 +397,7 @@ def professions(ask, data_on: str | None, now: float) -> dict:
 
 def crafted_spells(ask, line: int) -> set[int]:
     """The line's recipes the Recorder saw crafted (its `craft` records, by the item made)."""
-    by_item = {int(r["i"]): int(sp) for sp, r in (crafting.reference().get("recipes") or {}).items()
+    by_item = {int(r["i"]): int(sp) for sp, r in (craftdata.reference().get("recipes") or {}).items()
                if r.get("p") == line and r.get("i")}
     if not by_item:
         return set()

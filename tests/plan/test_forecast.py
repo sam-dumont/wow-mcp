@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from wowstats import plan
 from wowstats.mcp import plantools, tools
-from wowstats.plan import forecast, store
+from wowstats.plan import forecast, planner, store
 
 
 @pytest.fixture(scope="module")
@@ -24,11 +23,11 @@ def test_saved_decision_and_private_review(tmp_path, monkeypatch, priest):
     env = {"ANALYSIS_STATE_DIR": str(tmp_path)}
     char = priest["who"]["char"]
     inp = {**priest}
-    monkeypatch.setattr(plan, "inputs", lambda *a, **kw: inp)
+    monkeypatch.setattr(planner, "inputs", lambda *a, **kw: inp)
     # The cache's clock is old. A player can ask for a fresh plan before its inputs expire.
     made = priest["now_t"] + 90
-    monkeypatch.setattr(plan.time, "time", lambda: made)
-    est = plan.plan(env, char, 3, "group for gear")["estimate"]
+    monkeypatch.setattr(planner.time, "time", lambda: made)
+    est = planner.plan(env, char, 3, "group for gear")["estimate"]
     decision = est["dungeon_forecast"]
     assert est["made_t"] == made and decision == store.latest(env, char)["dungeon_forecast"]
     assert decision["dungeon"] == est["blocks"][0]["dungeon"]
@@ -49,7 +48,7 @@ def test_saved_decision_and_private_review(tmp_path, monkeypatch, priest):
     before = store.path(env).read_bytes()
     ctx = tools.Ctx(store=None, env=env)
     result = plantools.t_how_did_my_plan_go(ctx, {"char": char})
-    report = plan.status(env, char)["dungeon_forecasts"]
+    report = planner.status(env, char)["dungeon_forecasts"]
     assert report == result["dungeon_forecasts"] and result["latest"] is None
     assert result["answer"] is None and "checkpoint" in result["why"]
     assert store.path(env).read_bytes() == before  # GET, MCP and option browsing are read-only
@@ -64,28 +63,28 @@ def test_saved_decision_and_private_review(tmp_path, monkeypatch, priest):
                                                                                  - decision["group_wait_s"])), 1),
                    "mean_absolute_error_xp": abs(obs["xp"] - decision["xp"])}
     assert report["by_basis"]["personal_runs"]["n"] == 0
-    assert plan.status(env, char, archive=True)["dungeon_forecasts"] == report
+    assert planner.status(env, char, archive=True)["dungeon_forecasts"] == report
     archived, = store.latest(env, char)["dungeon_observations"]
     assert all(archived[k] == v for k, v in obs.items())
     inp["trips"] = [{**actual, "handin_s": None, "xp_inside": None}]
-    assert plan.status(env, char, archive=True)["dungeon_forecasts"] == report
+    assert planner.status(env, char, archive=True)["dungeon_forecasts"] == report
     # Durable after the event store's history rolls off, and private to this character.
     inp["trips"] = []
-    assert plan.status(env, char)["dungeon_forecasts"] == report
+    assert planner.status(env, char)["dungeon_forecasts"] == report
     assert not store.dungeon_review(env, {**inp, "who": {"char": "Another"}})["reviews"]
     assert not store.dungeon_review({}, inp)["reviews"]
 
 
 def test_optional_branch_and_solo(priest):
-    est = plan.est_mod.estimate(priest, 3)
+    est = planner.est_mod.estimate(priest, 3)
     assert est["dungeon_forecast"]["dungeon"] == est["branch"]["dungeon"]
     assert est["dungeon_forecast"]["kind"] == "branch"
-    assert "dungeon_forecast" not in plan.est_mod.estimate(priest, 3, "no dungeons")
+    assert "dungeon_forecast" not in planner.est_mod.estimate(priest, 3, "no dungeons")
 
 
 def test_modeled_and_personal_errors_use_only_comparable_trips(priest):
     stock = next(t for t in priest["trips"] if "Stockade" in t["dungeon"])
-    blocks = plan.est_mod.estimate(priest, 3)["dungeons"]
+    blocks = planner.est_mod.estimate(priest, 3)["dungeons"]
     dungeon = next(d for d in blocks if "Stockade" in d["name"])
     f = forecast.decision(priest, dungeon, "xp", "group")
     assert f["basis"] == "runs" and f["personal_runs"] >= 1
@@ -125,7 +124,7 @@ def test_forecast_window_and_mcp_report_size(tmp_path, monkeypatch, priest):
     # in the totals without sending ninety trips or thirty quest logs.
     char = priest["who"]["char"]
     env = {"ANALYSIS_STATE_DIR": str(tmp_path)}
-    est = plan.est_mod.estimate(priest, 3)
+    est = planner.est_mod.estimate(priest, 3)
     f = est["dungeon_forecast"]
     made = est["made_t"]
     stock = next(t for t in priest["trips"] if "Stockade" in t["dungeon"])
@@ -181,7 +180,7 @@ def test_unknown_handin_excludes_the_personal_xp_subtotal(priest):
 def test_shorter_retained_capture_cannot_replace_an_archived_pair(tmp_path, priest):
     env = {"ANALYSIS_STATE_DIR": str(tmp_path)}
     char = priest["who"]["char"]
-    est = plan.est_mod.estimate(priest, 3)
+    est = planner.est_mod.estimate(priest, 3)
     store.save(env, char, est)
     stock = next(t for t in priest["trips"] if "Stockade" in t["dungeon"])
     trip = future_trip(stock, est["made_t"] + 800, est["dungeon_forecast"]["dungeon"])

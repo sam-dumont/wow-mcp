@@ -9,7 +9,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from wowstats import crafting, gear, holdings
+from wowstats import craftdata, holdings
+from wowstats.gear import sheets as gearsheets
 from wowstats.mcp import tools
 
 CHAR = "Hunter-Fixture"
@@ -24,14 +25,14 @@ def _ev(t: str, **parts) -> dict:
             **{k: json.dumps(v) for k, v in parts.items()}}
 
 
-HELD = gear.newest_bags([_ev("2026-11-20T20:00:00Z", bags=[LINEN, HEARTH, QUEST, ROBE, WAND],
-                             bags_n=[[LINEN, 40], [HEARTH, 1], [QUEST, 1], [ROBE, 1], [WAND, 1]],
-                             bank=[SILK], bank_n=[[SILK, 20]])])
+HELD = gearsheets.newest_bags([_ev("2026-11-20T20:00:00Z", bags=[LINEN, HEARTH, QUEST, ROBE, WAND],
+                                   bags_n=[[LINEN, 40], [HEARTH, 1], [QUEST, 1], [ROBE, 1], [WAND, 1]],
+                                   bank=[SILK], bank_n=[[SILK, 20]])])
 
 
-def _who(ranks=None) -> crafting.Who:
-    return crafting.Who(ranks=ranks or {}, auction_faction="Alliance", held_at=HELD["at"], bank_days=0,
-                        prices={SILK: {"median_copper": 1000, "price_copper": 1000, "listed": 40}})
+def _who(ranks=None) -> craftdata.Who:
+    return craftdata.Who(ranks=ranks or {}, auction_faction="Alliance", held_at=HELD["at"], bank_days=0,
+                         prices={SILK: {"median_copper": 1000, "price_copper": 1000, "listed": 40}})
 
 
 # 40 listed: the house's room is 10 (crafting.ah_room), so 10 silk at its 950 after the cut, 10 at a vendor's 37.
@@ -60,14 +61,14 @@ def test_stock_past_the_houses_depth_is_valued_at_the_vendor_and_said_thin():
     """#655, the demo's own numbers: 1,744 Silk Cloth against a scan of 2 listed at ~9s 50c. The house takes 30%
     of what it lists (none of 2), so every unit is at the vendor's 37c, not 157g of auction price; a stack
     within the room keeps the house's price."""
-    held = gear.newest_bags([_ev("2026-11-20T20:00:00Z", bags=[SILK], bags_n=[[SILK, 1744]])])
-    who = crafting.Who(auction_faction="Alliance", prices={SILK: {"median_copper": 950, "listed": 2}})
+    held = gearsheets.newest_bags([_ev("2026-11-20T20:00:00Z", bags=[SILK], bags_n=[[SILK, 1744]])])
+    who = craftdata.Who(auction_faction="Alliance", prices={SILK: {"median_copper": 950, "listed": 2}})
     line = holdings.held_value(held, who, CARDS.get)["lines"][0]
     assert line["copper"] == 1744 * 37 and line["price_from"] == "vendor" and line["unit_copper"] == 37
     assert line["thin_market"]["listed"] == 2 and line["thin_market"]["ah_units"] == 0
     assert "the house listed 2" in holdings.sell_block(holdings.held_value(held, who, CARDS.get))["top"][0]["thin_market"]
-    small = gear.newest_bags([_ev("2026-11-20T20:00:00Z", bags=[SILK], bags_n=[[SILK, 3]])])
-    deep = crafting.Who(auction_faction="Alliance", prices={SILK: {"median_copper": 1000, "listed": 40}})
+    small = gearsheets.newest_bags([_ev("2026-11-20T20:00:00Z", bags=[SILK], bags_n=[[SILK, 3]])])
+    deep = craftdata.Who(auction_faction="Alliance", prices={SILK: {"median_copper": 1000, "listed": 40}})
     line = holdings.held_value(small, deep, CARDS.get)["lines"][0]
     assert line["price_from"] == "ah" and line["copper"] == 3 * 950 and "thin_market" not in line
 
@@ -100,7 +101,7 @@ def test_held_greens_say_what_they_disenchant_into():
 def test_the_blocks_stay_small_with_a_full_bag():
     # 60 stacks, every one a Tailoring reagent or a green: each block shows TOP lines, totals cover all.
     ids = [ROBE, WAND, SILK, LINEN, *range(9_000_001, 9_000_057)]
-    full = gear.newest_bags([_ev("2026-11-20T20:00:00Z", bags=ids, bags_n=[[i, 7] for i in ids])])
+    full = gearsheets.newest_bags([_ev("2026-11-20T20:00:00Z", bags=ids, bags_n=[[i, 7] for i in ids])])
     cards = {i: {"sell": 100 + i % 50, "q": 1} for i in ids} | CARDS
     who = _who({TAILORING: 100, holdings.ENCHANTING: 50})
     v = holdings.held_value(full, who, cards.get)
@@ -112,17 +113,17 @@ def test_the_blocks_stay_small_with_a_full_bag():
 
 
 def test_an_old_or_unseen_bank_is_said():
-    v = holdings.held_value(HELD, crafting.Who(bank_days=9, held_at=HELD["at"]), CARDS.get)
+    v = holdings.held_value(HELD, craftdata.Who(bank_days=9, held_at=HELD["at"]), CARDS.get)
     assert "bank not opened since" in holdings.sell_block(v)["note"]
-    bags_only = gear.newest_bags([_ev("2026-11-20T20:00:00Z", bags=[LINEN], bags_n=[[LINEN, 3]])])
-    v = holdings.held_value(bags_only, crafting.Who(), CARDS.get)
+    bags_only = gearsheets.newest_bags([_ev("2026-11-20T20:00:00Z", bags=[LINEN], bags_n=[[LINEN, 3]])])
+    v = holdings.held_value(bags_only, craftdata.Who(), CARDS.get)
     assert "bank not seen" in holdings.sell_block(v)["note"]
     # IDs only (a shipper before counts): one each, said.
-    ids_only = holdings.held_value(gear.newest_bags([_ev("2026-11-20T20:00:00Z", bags=[LINEN])]), crafting.Who(),
+    ids_only = holdings.held_value(gearsheets.newest_bags([_ev("2026-11-20T20:00:00Z", bags=[LINEN])]), craftdata.Who(),
                                    CARDS.get)
     assert not ids_only["counts_known"] and ids_only["lines"][0]["count"] == 1
     # No price anywhere: listed as unpriced, never counted as worth nothing in silence.
-    v = holdings.held_value(bags_only, crafting.Who(), None)
+    v = holdings.held_value(bags_only, craftdata.Who(), None)
     assert v["unpriced"] == ["Linen Cloth"] and holdings.sell_option(v) is None
 
 
@@ -151,13 +152,13 @@ def test_writs_tools_and_cooldown_inputs_are_never_sold():
     `sell`, and 11 Felcloth were worth their 6g 90s house price, though 2 make one ~57g Mooncloth (Tailoring's
     cooldown). Writs and tools are kept with a reason; Felcloth is valued as the Mooncloth it makes."""
     writ, rod, felcloth, mooncloth = 264011, 11145, 14256, 14342
-    held = gear.newest_bags([_ev("2026-12-09T05:00:00Z", bags=[writ, rod, felcloth],
-                                 bags_n=[[writ, 1], [rod, 1], [felcloth, 11]])])
-    who = crafting.Who(ranks={TAILORING: 285, holdings.ENCHANTING: 225}, auction_faction="Alliance",
-                       prices={writ: {"median_copper": 7500, "listed": 10},
-                               rod: {"median_copper": 30000, "listed": 10},
-                               felcloth: {"median_copper": 6300, "listed": 30},
-                               mooncloth: {"median_copper": 600000, "listed": 30}})
+    held = gearsheets.newest_bags([_ev("2026-12-09T05:00:00Z", bags=[writ, rod, felcloth],
+                                       bags_n=[[writ, 1], [rod, 1], [felcloth, 11]])])
+    who = craftdata.Who(ranks={TAILORING: 285, holdings.ENCHANTING: 225}, auction_faction="Alliance",
+                        prices={writ: {"median_copper": 7500, "listed": 10},
+                                rod: {"median_copper": 30000, "listed": 10},
+                                felcloth: {"median_copper": 6300, "listed": 30},
+                                mooncloth: {"median_copper": 600000, "listed": 30}})
     v = holdings.held_value(held, who, {writ: {"sell": 1, "q": 1}, rod: {"sell": 1000, "q": 2},
                                         felcloth: {"sell": 400, "q": 1}}.get)
     by = {x["item_id"]: x for x in v["lines"]}
@@ -184,18 +185,18 @@ def test_an_unlearned_recipe_of_a_profession_held_is_kept_to_learn():
     ("used by no profession of yours"). A recipe item of the character's profession it doesn't know, while the
     recipe still gives skill, is kept with the rank to learn it at; known or another profession's: sold."""
     pattern, spell = 14504, 18449
-    held = gear.newest_bags([_ev("2026-12-09T05:00:00Z", bags=[pattern], bags_n=[[pattern, 1]])])
+    held = gearsheets.newest_bags([_ev("2026-12-09T05:00:00Z", bags=[pattern], bags_n=[[pattern, 1]])])
     cards = {pattern: {"sell": 1500, "q": 2}}.get
     prices = {pattern: {"median_copper": 40000, "listed": 3}}
 
     def line(**kw):
-        who = crafting.Who(auction_faction="Alliance", prices=prices, **kw)
+        who = craftdata.Who(auction_faction="Alliance", prices=prices, **kw)
         return holdings.held_value(held, who, cards)["lines"][0]
 
     kept = line(ranks={TAILORING: 236}, known={TAILORING: set()})
     assert kept["group"] == "keep" and kept["why"].endswith("learn it at Tailoring 260 (you are 236)")
     assert line(ranks={TAILORING: 265})["why"].endswith("learn it now")
-    v = holdings.held_value(held, crafting.Who(auction_faction="Alliance", prices=prices, ranks={TAILORING: 236}), cards)
+    v = holdings.held_value(held, craftdata.Who(auction_faction="Alliance", prices=prices, ranks={TAILORING: 236}), cards)
     assert "learn it at Tailoring 260" in tools.inventory_answer(held, valued=v)["items"][0]["why"]
     for kw in ({"ranks": {TAILORING: 270}, "known": {TAILORING: {spell}}}, {"ranks": {holdings.ENCHANTING: 225}}):
         assert line(**kw)["group"] == "sell", kw

@@ -212,7 +212,7 @@ DISK_HISTORY_ROWS = 100_000
 # travel_back_s and handin_s; a hand-in after the trip's end: handin_s), so
 # a trip logged at the door no longer says it walked there in 0 s.
 # 17: inventory, what the bags and the bank hold with counts (the newest
-# wow-bags event per container, wowstats.gear.newest_bags): "how many X do
+# wow-bags event per container, wowstats.gear.sheets.newest_bags): "how many X do
 # I have" read nothing but item IDs (2026-11-25).
 # 18: fights (the combat log's own fights, wow-fight) and kill_speed, its
 # seconds per kill (else the Recorder's combat time over kills: basis);
@@ -496,7 +496,7 @@ def input_mark(rows: list[dict]) -> str:
     change never moves it; a new event, a later observation or a grown
     record always does. A field the shipper computes from what one run saw
     (a zone's duration_s) doesn't: the same play read in other runs is the
-    same input. analysis.data_mark reads it (review 6: the old mark counted
+    same input. keeping.data_mark reads it (review 6: the old mark counted
     the prepared tables' rows, and a WEIGHTS change that moved the upgrade
     candidates read as new play)."""
     quote = json.encoder.encode_basestring_ascii
@@ -602,7 +602,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
     """The database for one character. `route` is wowstats.route's
     Reference (or None); `map_sizes` {uiMapID: (width_yd, height_yd)} from
     the KB when the records lack a map's frame; `advice` the gear advice
-    with every upgrade (wowstats.gear.advise_rows): its `upgrades_all` for
+    with every upgrade (wowstats.gear.advice.advise_rows): its `upgrades_all` for
     upgrade_candidates, its spec and slots for the worn items' fit; `cards`
     item id -> item card (wowstats.itemcard) for item_values, else the
     catalog this process already holds (never fetched here); `prices` the

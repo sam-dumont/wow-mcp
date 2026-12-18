@@ -237,9 +237,9 @@ def offline_gap(rows: list[dict], inj: dict) -> list[dict]:
 
 
 def wear(rows: list[dict], inj: dict) -> list[dict]:
-    from wowstats import gear
+    from wowstats.gear import refdata as gearrefdata
 
-    ref = gear.reference()
+    ref = gearrefdata.reference()
     slot, item = int(inj["slot"]), int(inj["item"])
     info = ref.item(item)
     if not info:
@@ -282,7 +282,8 @@ def analysis_rows(rows: list[dict], char: str = CHAR) -> list[dict]:
 def prep_db(rows: list[dict], env: dict | None = None, char: str = CHAR):
     """The prep database the server would build (SQLite), for facts()."""
     from wowstats import route
-    from wowstats.analysis import advice_for, kb, prep
+    from wowstats.analysis import kb, prep
+    from wowstats.analysis.runner import advice_for
 
     env = {"KB_GAME_TABLES": "off", **(env or {})}
     got = analysis_rows(rows, char)

@@ -30,7 +30,9 @@ import os
 import threading
 
 from wowstats import answerdeps, prebuilt
-from wowstats import gear as gearmod
+from wowstats.gear import advice as gearadvice
+from wowstats.gear import refdata as gearrefdata
+from wowstats.gear import tables as geartables
 
 _POOL: cf.ProcessPoolExecutor | None = None
 _LOCK = threading.Lock()
@@ -103,8 +105,8 @@ def bis_at(sheet: dict, level: int, weights: str | None, roots: list[str]) -> tu
         answerdeps.add_root(r)
     with answerdeps.capturing() as deps:
         try:
-            a = gearmod.advise(gearmod.reference(), sheet, level=level, weights=weights)
-        except (gearmod.GearError, ValueError, TypeError):
+            a = gearadvice.advise(gearrefdata.reference(), sheet, level=level, weights=weights)
+        except (geartables.GearError, ValueError, TypeError):
             return "none", None, dict(deps)
     return "ok", bis_part(a), dict(deps)
 
