@@ -159,15 +159,9 @@ A merged knowledge base refresh releases a patch by itself, unless a candidate s
 
 ## Where each workflow runs
 
-The KB jobs, which hold credentials, run in a second repository, never here. `mirror.yml` force-pushes `main`
-there; `kb-refresh.yaml` runs only there. Every job's `if:` starts with `github.repository ==
-vars.PUBLIC_REPOSITORY` (or `vars.KB_JOBS_REPOSITORY` for the KB jobs), and `tests/test_workflow_guard.py` fails
-on one that doesn't. A fork runs nothing until it sets the repository variables:
-
-| Variable | Value |
-|---|---|
-| `PUBLIC_REPOSITORY` | `owner/name` of the repository whose CI, Pages and releases run |
-| `KB_JOBS_REPOSITORY` | `owner/name` of the repository the KB jobs run in (set in both) |
+Jobs holding credentials run in a second repository (`mirror.yml` pushes there; `kb-refresh.yaml` runs only
+there). Each job's `if:` names its repository variable, `PUBLIC_REPOSITORY` or `KB_JOBS_REPOSITORY` (`owner/name`,
+set in both); a fork runs nothing without them.
 
 ## Build the image yourself
 
