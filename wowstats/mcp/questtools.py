@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import wowstats.mcp.common as C
 import wowstats.mcp.reads as R
-from wowstats import forever
+from wowstats import forever, state
 from wowstats import questplaces as QP
 
 MAX = 20
@@ -21,6 +21,34 @@ MAX = 20
 NOTE = ("Coordinates are the zone map's x, y in percent (the game's map, /way in a map addon). `spawns`: how many "
         "spawn points the target has (the points listed are a deduped sample). via guide: the point Polestar's "
         "guides send the player to. An item objective lists its top sources with the drop chance in percent.")
+
+
+REP_NOTE = ("may_need_rep: the giver belongs to that reputation, so the game may hide the quest until the "
+            "standing is high enough (a hint: no source we have holds the requirement, and the ranking ignores it). "
+            "Left out once the character is Friendly or better there.")
+FRIENDLY = state.STANDINGS["friendly"]
+
+
+def _standings(ctx: C.Ctx, char: str) -> dict[str, str] | None:
+    """{faction name lowercased: standing} from the character's state block, None when no reputation is read."""
+    import wowstats.mcp.tools as T  # noqa: PLC0415 - tools imports this module
+
+    reps = (T.state_for(ctx, char) or {}).get("reputations") or {}
+    got = reps.get("standings") if isinstance(reps, dict) else None
+    return {str(s.get("faction") or "").lower(): s.get("standing") for s in got} if got else None
+
+
+def _rep_hint(fid: int, standings: dict[str, str] | None) -> dict | None:
+    """The `may_need_rep` of a giver's faction, None once the character is Friendly or better there."""
+    name = (forever.faction(fid) or {}).get("name") or f"faction {fid}"
+    if standings is None:
+        now = "unknown: no reputation read for the character"
+    else:
+        now = standings.get(name.lower()) or "not met yet"
+        if state.STANDINGS.get(str(now).lower(), 0) >= FRIENDLY:
+            return None
+    return {"faction": name, "why": f"giver belongs to {name}; the requirement itself isn't in any source we have",
+            "standing_now": now}
 
 
 def _char_inputs(ctx: C.Ctx, args: dict) -> dict:
@@ -119,6 +147,15 @@ def t_quests(ctx: C.Ctx, args: dict) -> dict:
             if missing and not r["done"] and i not in log:
                 r["requires_not_done"] = {"quest_ids": missing}
         rows.append(r)
+    reps = {i: f for i in page if (f := QP.giver_faction(quests[str(i)]))}
+    if reps:
+        standings = _standings(ctx, (inp.get("who") or {}).get("char") or R.resolve_char(ctx, args)) \
+            if inp is not None else None
+        for i, r in zip(page, rows, strict=True):
+            if i in reps and (hint := _rep_hint(reps[i], standings)):
+                if inp is None:
+                    hint.pop("standing_now")
+                r["may_need_rep"] = hint
     who = {"char": (inp.get("who") or {}).get("char") or R.resolve_char(ctx, args)} if inp is not None else {}
     out: dict = {**who, **C.page_info(offset, len(rows), len(ids)), "quests": rows}
     if len(zones) > 1:
@@ -130,7 +167,7 @@ def t_quests(ctx: C.Ctx, args: dict) -> dict:
         out["left_out"] = {k: v for k, v in left_out.items() if v}
     if not rows:
         out["why"] = "no quest matches these filters" + (" on this side" if out_side else "")
-    out["note"] = NOTE
+    out["note"] = NOTE + (" " + REP_NOTE if any("may_need_rep" in r for r in rows) else "")
     out["source"] = "forever-db (GPL-3.0) and Polestar's guides; data/quest-places.json.gz " \
                     f"(forever-db {((QP.data().get('source') or {}).get('forever_db') or {}).get('version')})"
     return out
@@ -140,7 +177,9 @@ QUEST_TOOLS: tuple[C.Tool, ...] = (
     C.Tool("quests", "Quest places",
            "Where a quest is picked up, handed in and done, with map coordinates: giver and turn-in (npc, object or "
            "item), each objective's target with its spawn points or an item's top drop sources and chance, level, "
-           "min level, side, XP and the prerequisite quests. Search by `quest` (name part or id), `zone` or `zones` "
+           "min level, side, XP and the prerequisite quests, and `may_need_rep` when the giver belongs to a "
+           "reputation the character isn't Friendly with (a hint: no source holds the requirement). Search by "
+           "`quest` (name part or id), `zone` or `zones` "
            "(several in one call, zone by zone), `near` "
            "(nearest to the character's last position, in yards: what it can take now, or the work of a quest in "
            "its log), `open` (the character's quest log, also what no filter gives), and a level range. Up to 20 "

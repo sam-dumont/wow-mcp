@@ -193,6 +193,14 @@ def row(qid: int, q: dict) -> dict:
     return {k: v for k, v in out.items() if v not in (None, [])}
 
 
+def giver_faction(q: dict) -> int | None:
+    """The reputation faction of the quest's first giver NPC that has one
+    (the export's `rep`: an independent reputation no race starts Friendly
+    in), None when no giver has one or forever-db gives the NPC none."""
+    rep = data().get("rep") or {}
+    return next((rep[str(r[1])] for r in q.get("g") or [] if r[0] == "n" and str(r[1]) in rep), None)
+
+
 def find(text: str) -> list[int]:
     """Quest ids by id or by part of the title (case apart), exact titles first."""
     quests = data().get("quests") or {}
