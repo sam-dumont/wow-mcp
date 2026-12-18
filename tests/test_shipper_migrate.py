@@ -88,6 +88,16 @@ def test_a_half_run_install_leaves_0_16_reading_its_config(shipper, home):
     assert win.index("Unregister-ScheduledTask -TaskName $OldTask") < win.index("[System.IO.Directory]::Delete(")
 
 
+def test_linux_moves_the_config_without_a_link(shipper, home, monkeypatch):
+    """No installer and no 0.16 agent on Linux: the run that moves the config
+    is the new code itself, and nothing would remove a link later."""
+    monkeypatch.setattr(shipper.sys, "platform", "linux")
+    old = old_install(home)
+    shipper.migrate_legacy()
+    assert (home / ".config" / "wow-forever-coach" / "config.toml").is_file()
+    assert not os.path.lexists(old["conf"])
+
+
 def test_the_test_sandbox_never_moves_a_home_outside_temp(shipper, home, monkeypatch):
     """NO_REAL_WOW=1 with a HOME outside every temp folder (what a module
     fixture saw before conftest's HOME): nothing is even looked at."""

@@ -361,7 +361,8 @@ MOVED_MARK = f"MOVED-TO-{NEW_NAME}.txt"
 # agent only once it does: meanwhile (or for good, when an installer stops
 # halfway) 0.16 keeps running and reads its config at the old place. A moved
 # config folder leaves a link there; the installers remove it with the old
-# agent.
+# agent. Linux has no installer and no 0.16 agent: the run that moves it is
+# the new code, so no link.
 
 
 def _roots() -> tuple[Path, Path]:
@@ -519,7 +520,7 @@ def migrate_legacy(skip: tuple[Path, ...] = ()) -> list[str]:
             continue
         try:
             done = migrate_log(old, new) if old.name.endswith((".log", ".log.1")) else migrate_path(old, new)
-            if (old, new) == conf and done == [f"moved {old} to {new}"]:
+            if (old, new) == conf and done == [f"moved {old} to {new}"] and (WINDOWS or sys.platform == "darwin"):
                 done += link_old_config(old, new)
             out += done
         except OSError as e:  # never stops a run: the old place is still read where it matters
