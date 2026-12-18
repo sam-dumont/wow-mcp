@@ -519,7 +519,7 @@ def test_whole_house_prices_are_summarized_once_per_scan_not_per_character(monke
     monkeypatch.setattr(reads, "resolve_char", lambda ctx, args: args.get("char") or ctx.default_char)
     summaries = []
     real = markettools._price_items
-    monkeypatch.setattr(markettools, "_price_items", lambda rows, *a: summaries.append(len(rows)) or real(rows, *a))
+    monkeypatch.setattr(markettools, "_price_items", lambda rows, *a, **k: summaries.append(len(rows)) or real(rows, *a, **k))
     answers = []
     for account in (1, 2):
         read["rows"] = ahshared.compact(raw)

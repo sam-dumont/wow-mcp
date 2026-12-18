@@ -97,6 +97,7 @@ from wowstats import (
     crafting,
     eventstore,
     missing,
+    pricehistory,
     priority,
     timebounds,
 )
@@ -1539,7 +1540,7 @@ class Prebuilt:
             if ph.refresh(self.app.store, self.app.views.settings.ah_shared):
                 sz = ph.size()
                 log(f"price history: {sz['items']} items, {sz['points']} item-days, "
-                    f"{sz['bytes'] / 1048576:.1f} MiB, read in {sz['read_s']} s")
+                    f"{sz['bytes'] / 1048576:.1f} MiB, read in {sz['read_s']} s{pricehistory.phases_text(sz)}")
         except Exception as e:  # noqa: BLE001 - kept as it was; the next pass reads again
             log(f"price history: {e!r}")
 

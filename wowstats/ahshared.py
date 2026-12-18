@@ -311,9 +311,17 @@ def scans(own, loc: str, agg: str, ops: dict, start: datetime | None = None, end
     `days=False`: one row per item and house, every scan day in one (an
     index of what the house sells, a fraction of the day rows)."""
     end = end or datetime.now(UTC)
+    rows = own_rows(own, agg, ops, start, end, limit, where, days)
+    pairs = homes(own) if loc else set()
+    if pairs:
+        rows += shared_rows(loc, pairs, agg, ops, start, end, limit, where, days)
+    return finish(rows, agg, ops, days)
+
+
+def own_rows(own, agg: str, ops: dict, start: datetime | None, end: datetime, limit: int = 200000,
+             where: str = "", days: bool = True) -> list[dict]:
+    """scans()' read of the person's own scans, before finish."""
     keys = DAY_BY if days else ("item_key", "realm", "faction")
-    by = BY if days else tuple(k for k in BY if k != "scan_day")
-    last, outs = last_scan_agg(agg) if days else ("", ())
     ops = {**ops, LAST: LAST_OP} if days else ops
     rows = in_pieces(lambda a, z: own.vl_direct(
         f'{own.stream} feed:="{FEED}" {where} | {day_stats(agg) if days else stats(keys, agg)}',
@@ -322,19 +330,53 @@ def scans(own, loc: str, agg: str, ops: dict, start: datetime | None = None, end
         start, end, keys, ops, limit, whole=days and not where)
     for r in rows:
         r["ruleset"] = ahsource.ruleset_key(r.pop("realm", None))
-    pairs = homes(own) if loc else set()
-    if pairs:
-        confirmed = f'(house_from:="auctionator_key" or faction:="{NEUTRAL}")'
-        shared_by = by + (("price_from",) if days else ())
-        shared = store(loc)
-        found = f'feed:="{FEED}" {where} {confirmed} ({house_filter(pairs)})'
-        rows += in_pieces(lambda a, z: shared.vl_direct(
-            f'{found} | stats by ({", ".join(shared_by)}) {agg}{last}', shared_by, ops, limit=limit, start=a, end=z),
-            lambda a, z: shared.vl_direct(f"{found} | {DAY_COUNT}", ("_time",), {"n": "sum"}, start=a, end=z),
-            start, end, shared_by, ops, limit, whole=days and not where)
+    return rows
+
+
+def houses(pairs: set[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The houses (ruleset, faction) house_filter(pairs) reads: each pair's
+    side house and its ruleset's neutral one."""
+    return sorted({h for r, s in pairs for h in ((r, s), (r, NEUTRAL))})
+
+
+def shared_rows(loc: str, pairs: set[tuple[str, str]], agg: str, ops: dict, start: datetime | None, end: datetime,
+                limit: int = 200000, where: str = "", days: bool = True) -> list[dict]:
+    """scans()' read of the shared space for the houses of `pairs`, before
+    finish. house_rows(loc, house, ...) for each of houses(pairs) gives the
+    same rows a house at a time."""
+    return _shared_read(loc, house_filter(pairs), agg, ops, start, end, limit, where, days)
+
+
+def house_rows(loc: str, house: tuple[str, str], agg: str, ops: dict, start: datetime | None, end: datetime,
+               limit: int = 200000, where: str = "", days: bool = True) -> list[dict]:
+    """shared_rows of one house (ruleset, faction): the same for every
+    person who reads it, so concurrent readers can share it
+    (wowstats.pricehistory)."""
+    return _shared_read(loc, f"(ruleset:={lq(house[0])} faction:={lq(house[1])})", agg, ops, start, end, limit,
+                        where, days)
+
+
+def _shared_read(loc: str, filt: str, agg: str, ops: dict, start: datetime | None, end: datetime, limit: int,
+                 where: str, days: bool) -> list[dict]:
+    by = BY if days else tuple(k for k in BY if k != "scan_day")
+    last = last_scan_agg(agg)[0] if days else ""
+    ops = {**ops, LAST: LAST_OP} if days else ops
+    confirmed = f'(house_from:="auctionator_key" or faction:="{NEUTRAL}")'
+    shared_by = by + (("price_from",) if days else ())
+    shared = store(loc)
+    found = f'feed:="{FEED}" {where} {confirmed} ({filt})'
+    return in_pieces(lambda a, z: shared.vl_direct(
+        f'{found} | stats by ({", ".join(shared_by)}) {agg}{last}', shared_by, ops, limit=limit, start=a, end=z),
+        lambda a, z: shared.vl_direct(f"{found} | {DAY_COUNT}", ("_time",), {"n": "sum"}, start=a, end=z),
+        start, end, shared_by, ops, limit, whole=days and not where)
+
+
+def finish(rows: list[dict], agg: str, ops: dict, days: bool = True) -> list[dict]:
+    """The own and shared rows of a read as scans() answers them."""
+    by = BY if days else tuple(k for k in BY if k != "scan_day")
     if not days:
         return compact(merge_rows(rows, by, ops))
-    return compact(latest_rows(unmixed(at_last_scan(rows, outs)), by))
+    return compact(latest_rows(unmixed(at_last_scan(rows, last_scan_agg(agg)[1])), by))
 
 
 # The whole house's day rows of a window, read in pieces of at most `limit`
@@ -515,11 +557,20 @@ def latest_scan(own, loc: str, start: datetime | None = None, end: datetime | No
     """The newest scan event's time and the count of scan events in the
     person's own scans and the shared space (any house): a key that
     changes with every new scan."""
-    q, ops = f'feed:="{FEED}" | stats max(_time) as t, count() as n', {"t": "maxtime", "n": "sum"}
-    out = own.vl_direct(f"{own.stream} {q}", (), ops, limit=10, start=start, end=end)
-    if loc:
-        out += store(loc).vl_direct(q, (), ops, limit=10, start=start, end=end)
-    return "|".join(f'{r.get("t") or ""}/{r.get("n") or 0}' for r in out)
+    out = own.vl_direct(f"{own.stream} {_MARK_Q}", (), _MARK_OPS, limit=10, start=start, end=end)
+    return "|".join(p for p in (_mark(out), shared_mark(loc, start, end)) if p)
+
+
+_MARK_Q, _MARK_OPS = f'feed:="{FEED}" | stats max(_time) as t, count() as n', {"t": "maxtime", "n": "sum"}
+
+
+def _mark(rows) -> str:
+    return "|".join(f'{r.get("t") or ""}/{r.get("n") or 0}' for r in rows)
+
+
+def shared_mark(loc: str, start: datetime | None = None, end: datetime | None = None) -> str:
+    """latest_scan of the shared space alone: the same for every person on the install."""
+    return _mark(store(loc).vl_direct(_MARK_Q, (), _MARK_OPS, limit=10, start=start, end=end)) if loc else ""
 
 
 def cached(key: tuple, read):
@@ -726,6 +777,12 @@ def build_scope(own):
 # A PRICE_AGG row under the names another reader's aggregate gives them.
 _AS_PRICE = {"lo": "price_copper", "hi": "price_high_copper", "av": "available", "name": "item_name",
              "item_id": "item_id", "t": "t"}
+
+
+def price_names(cols: tuple[str, ...]) -> dict[str, str]:
+    """For each of `cols` (as as_columns names them), the PRICE_AGG field that holds it."""
+    back = {v: k for k, v in _AS_PRICE.items()}
+    return {c: back.get(c, c) for c in cols}
 
 
 def as_columns(rows, cols: tuple[str, ...]) -> Rows:
