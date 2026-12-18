@@ -71,7 +71,7 @@ def known_char(ctx: Ctx, c: str) -> str:
         # known character unknown (only a delete can, which every read's
         # deps see), so a known one's answer doesn't wait on the others'
         # rows. Each MCP answer of each character was stale on any upload
-        # Through this read.
+        # through this read.
         with answerdeps.apart():
             snap = _snapshot(ctx)
     except (SourceError, ViewsSourceError):

@@ -654,7 +654,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
 # other build of the same events. The page's lane pack (lanes.build) and
 # the MCP's analysis copy (copies.build) each ran the whole prep on the same
 # rows, a build apart only in the advice and prices: 2 x 4.5 s per
-# Character on the owner's data.
+# character on the owner's data.
 @dataclass
 class _PageBuilds:
     users: int = 0
@@ -669,7 +669,7 @@ STATS = {"first": 0, "first_s": 0.0, "taken": 0, "left": 0, "left_taken": 0, "wa
 _FIRST: dict[tuple, tuple] = {}
 # A live reader's first stage that no page build was running to take: the
 # next page build of the same event cache starts with it (shared_first),
-# Until its time is up (a live question and then the dashboard on the
+# until its time is up (a live question and then the dashboard on the
 # same snapshot each ran the whole prep, 12 s apiece on 703,150 events).
 # One per cache: {cache: (key, mark, stage, monotonic deadline)}.
 _LEFT: dict[object, tuple] = {}

@@ -177,7 +177,7 @@ class Account:
 
     def login(self) -> None:
         # Registering per account (and again per lost session) filled the server's 100-client cap in the
-        # Staging run of: production's connectors are a few clients shared by everyone.
+        # staging run of: production's connectors are a few clients shared by everyone.
         with CLIENT_LOCK:
             client_id = Account.CLIENTS.get(self.base)
             if client_id is None:

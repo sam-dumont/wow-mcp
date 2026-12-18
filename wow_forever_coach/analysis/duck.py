@@ -521,7 +521,7 @@ class ReadOnlyDuck:
         # Answers kept by query (`memo`, off unless the owner turns it on): a
         # character's copy (wow_forever_coach.analysis.copies) is asked the same
         # question by several tools and pages, 1.4 s of a rebuild's 4.3 s of
-        # Queries on the owner's history. Whoever changes the rows
+        # queries on the owner's history. Whoever changes the rows
         # clears it (forget).
         self.memo: dict | None = None
 

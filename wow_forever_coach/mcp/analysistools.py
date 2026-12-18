@@ -345,7 +345,7 @@ def warm(ctx: C.Ctx, args: dict) -> bool:
 
 def _ids(args: dict, cap: int) -> list[str]:
     ids = args.get("ids") or []
-    # Kb_get's single id: what clients send
+    # kb_get's single id: what clients send
     if isinstance(args.get("id"), str) and args["id"].strip():
         ids = [args["id"].strip(), *(ids if isinstance(ids, list) else [])]
     if not isinstance(ids, list) or not ids:

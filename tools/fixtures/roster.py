@@ -105,11 +105,28 @@ def learned(c: Character) -> list[tuple[str, int, int, str]]:
 
 
 def worn(c: Character) -> list[dict]:
-    return equipment_rows(c.equipment)
+    return equipment_rows(live_outfit(c, c.equipment))
 
 
 def starter_gear(c: Character) -> list[dict]:
-    return equipment_rows(STARTER_ITEMS[c.cls])
+    return equipment_rows(live_outfit(c, STARTER_ITEMS[c.cls]))
+
+
+def live_outfit(c: Character, item_ids: tuple[int, ...]) -> tuple[int, ...]:
+    """The outfit as worn today: each item upstream retired from Forever
+    swapped for a live stand-in (generate.worn_live), or left off when none
+    fits. The shirt, the tabard and the Troll Mage's creation loadout stay."""
+    from generate import LOOK_SLOTS, worn_live
+
+    ref = gearrefdata.reference()
+    out: list[int] = []
+    for iid in item_ids:
+        keep = ref.item(iid)["inv"] in LOOK_SLOTS or ((c.race, c.cls) == ("Troll", "MAGE")
+                                                     and iid in TROLL_MAGE_LOADOUT)
+        live = iid if keep else worn_live(iid, c.cls, c.faction, frozenset(item_ids) | frozenset(out))
+        if live is not None:
+            out.append(live)
+    return tuple(out)
 
 
 def equipment_rows(item_ids: tuple[int, ...]) -> list[dict]:

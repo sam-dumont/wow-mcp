@@ -82,7 +82,7 @@ def test_the_mirror_never_runs_for_a_pull_request():
 # required check is satisfied by any check run of that name, skipped ones
 # included: release.yml's job `test` calling ci.yml was skipped on every
 # pull request, and that skipped `test` satisfied the required check before
-# Ci.yml's own `test` had run (a PR renamed the job to `ci`).
+# ci.yml's own `test` had run (a PR renamed the job to `ci`).
 REQUIRED = WORKFLOWS.parent / "required-checks.txt"
 PR_EVENTS = {"pull_request", "pull_request_target"}
 

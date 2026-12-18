@@ -194,7 +194,7 @@ def guide_out(g: dict) -> tuple[int, dict, dict, dict, dict, dict]:
                 vendor[int(item)] = round(copper(price) / int(count))
         goals = [x for x in (_goal(x, orange) for x in s.get("goals") or []) if x]
         for x in goals:
-            # Trainers teach it, whatever item the step names too
+            # trainers teach it, whatever item the step names too
             if x["t"] == "learn" and x.get("npcs"):
                 teachers.setdefault(x["spell"], set()).update(x["npcs"])
         # `when spec <spell>` (pack format 12): the step belongs to that specialisation's branch only.
@@ -617,7 +617,7 @@ def main(argv: list[str]) -> int:
             doc["vendor"], doc["pattern_vendor"] = reprice(doc.get("vendor") or {}, doc.get("pattern_vendor") or {},
                                                            buy)
         # The full build writes the client tables last, in client()'s order: a new table appended by
-        # Doc.update() landed after "tools" and failed the daily rebuild's --check.
+        # doc.update() landed after "tools" and failed the daily rebuild's --check.
         doc = {k: v for k, v in doc.items() if k not in tables} | tables
         a.out.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         print(f"{a.out}: client tables at {doc['source']['client_tables']['build']}, "

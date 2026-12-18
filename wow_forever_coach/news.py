@@ -596,7 +596,7 @@ def prep_gaps(char: dict, spec=None, today: date | None = None, n: int = 3) -> l
             blockers = []
             q = forever.quest(p["quest_id"]) if p.get("quest_id") else None
             # A quest's own minimum is the level that blocks it, never the
-            # Event's (the Onyxia chain starts in the 40s, not at 60).
+            # event's (the Onyxia chain starts in the 40s, not at 60).
             if not q and need and w["level"] < need:
                 blockers.append(f"level {need} (you are {w['level']})")
             if q:

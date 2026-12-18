@@ -286,7 +286,7 @@ def t_levels(ctx: Ctx, args: dict) -> dict:
         out["fastest"] = min(timed, key=lambda lv: lv["seconds"])["level"]
         out["slowest"] = max(timed, key=lambda lv: lv["seconds"])["level"]
     # Raw time favours the long high levels; against the route it is the
-    # Level that cost the most over its plan.
+    # level that cost the most over its plan.
     if routed := [lv for lv in done if lv["_vs_route"] is not None]:
         worst = max(routed, key=lambda lv: lv["_vs_route"])
         out["slowest_vs_route"] = {"level": worst["level"], "vs_route": f"{worst['_vs_route']:.1f}x"}
@@ -527,7 +527,7 @@ def t_zones(ctx: Ctx, args: dict) -> dict:
     by_level = lo is not None or hi is not None
     # Time per zone from the zone records (zone_s: stores.zone_time's rule),
     # the counts from the records in that zone, the XP from the XP bar's
-    # Readings there. A level range: the zone time cut at each ding
+    # readings there. A level range: the zone time cut at each ding
     # (zone_level_s), the counts and XP of the records at those levels.
     if not m:
         rows = []

@@ -80,7 +80,7 @@
 # No job here may be named like one of main's required checks (test,
 # windows, image, audit, analyze, review): on a pull request the skipped job
 # reports a check of that name, GitHub counts a skipped check as passed, and
-# Auto-merge went through before ci.yml's real `test` finished (a PR,
+# auto-merge went through before ci.yml's real `test` finished (a PR,
 # 2026-11-23). Hence `ci`, not `test`, for the ci.yml call below.
 #
 # Every job carries `github.repository == vars.PUBLIC_REPOSITORY` (this

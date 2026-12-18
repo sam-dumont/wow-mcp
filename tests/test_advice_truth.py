@@ -401,7 +401,7 @@ def test_an_affordable_orb_is_a_shopping_upgrade_only_with_an_owned_compatible_w
 
     missing, = replay([])
     # The partner is the setup's own pick (score less effort): which one-hander it is follows the drop
-    # Data, not pinned. Not owned, so the orb waits on it.
+    # data, not pinned. Not owned, so the orb waits on it.
     mate = missing["acquisition"]["requires_item_id"]
     assert missing["gain"] > 0 and mate == missing["with"]["item_id"] and missing["with"]["kind"] == "get"
     assert gearrows.affordable_listing(missing)["gain_per_gold"] is None and gearrows.needs_partner(missing)

@@ -93,7 +93,7 @@ def test_the_lane_runs_the_list_not_its_own():
 def test_the_model_modes_and_the_watch_store_the_search_vectors_before_their_commit():
     # The run job (official, review, refresh, sweep) writes KB text, and the watch's exports move the data files
     # the index reads: both store the KB's vectors (tools/kb/embed.py, into the KB) before the commit that writes
-    # The run's changes file (2026-12-08: a review PR failed route-reference.yml's check without them).
+    # the run's changes file (2026-12-08: a review PR failed route-reference.yml's check without them).
     yaml = pytest.importorskip("yaml")
     steps = yaml.safe_load((ROOT / ".github" / "workflows" / "kb-refresh.yaml").read_text())["jobs"]["run"]["steps"]
     names = [s.get("name") for s in steps]
@@ -374,7 +374,7 @@ def test_the_server_says_what_its_data_was_built_from():
     assert re.fullmatch(r"v\d+(\.\d+)+", v["polestar"])
     assert set(v["client_build"]) == {"zones", "spells", "items", "crafting"}
     # Said exactly when a hotfix-cache table waits for a person's rerun: tests/test_client_builds.py holds the
-    # Daily ones at the watched build, and the watch lands while those three lag.
+    # daily ones at the watched build, and the watch lands while those three lag.
     assert ("client_build_mixed" in v) == bool(dataversions.lagging(ROOT / "data"))
     craft = json.loads((ROOT / "data/craft-reference.json").read_text())
     assert v["client_build"]["crafting"] == craft["source"]["client_tables"]["build"]
@@ -394,7 +394,7 @@ def test_the_server_says_what_its_data_was_built_from():
     classes = json.loads((ROOT / "data/class-reference.json").read_text())["source"]
     weights = json.loads((ROOT / "data/foreverdb-weights.json").read_text())["source"]
     # The hotfix pin is written only at the build it was read for (tools/class_reference/export.py): a newer
-    # Client build drops it, and the server then says none (2026-12-05, a PR at build 71309).
+    # client build drops it, and the server then says none (2026-12-05, a PR at build 71309).
     assert v.get("spell_hotfix_push") == (classes["client"].get("hotfix") or {}).get("push")
     assert v["foreverdb"]["weights_fetched"] == weights["fetched"]
     for name, group in (("news", "digests"), ("community", "weeks")):

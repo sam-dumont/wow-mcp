@@ -135,7 +135,7 @@ def card_title(cls, spec: dict | None) -> str | None:
 _BUILD: contextvars.ContextVar[dict | None] = contextvars.ContextVar("views_build", default=None)
 # The same build's gear_inputs shared between Views instances whose inputs are
 # equal (Views.inputs_key): the page's and the MCP's are two instances over
-# The same events, and each worked them out.
+# the same events, and each worked them out.
 _SHARED_GEAR: contextvars.ContextVar[dict | None] = contextvars.ContextVar("views_shared_gear", default=None)
 
 

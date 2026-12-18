@@ -474,7 +474,7 @@ def run(tree: dict, allow: dict, today: date, build: str, fetch, tables: dict | 
         if u not in texts:
             texts[u] = page_text(fetch, u)
             report["pages_read" if texts[u] else "pages_unreadable"] += 1
-            # Named, so a run's log says which (8 Dec 2026: "1 unreadable" and no URL)
+            # named, so a run's log says which (8 Dec 2026: "1 unreadable" and no URL)
             if not texts[u]:
                 report["unreadable"].append(u)
             if texts[u]:

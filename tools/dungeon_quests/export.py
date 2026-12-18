@@ -192,7 +192,7 @@ def build(ps: Path, db: Path, templates: list[dict]) -> dict:
             for m in boss_map.get(npc.get(o.get("target")), ()):
                 add(o["quest"], m, "boss")
     # `drop`: a dungeon quest (type 81) with no zone whose items drop only
-    # From bosses of one dungeon (Blood of Morphaz).
+    # from bosses of one dungeon (Blood of Morphaz).
     dropped_by: dict[int, list[dict]] = {}
     for s in jsonl(fdb / "item_source.jsonl"):
         dropped_by.setdefault(s["item"], []).append(s)

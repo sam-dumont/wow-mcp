@@ -261,7 +261,7 @@ def _crafted_gear(ctx: C.Ctx, char: str, g: dict, line: int, rank: int, target: 
     """The gear the advice would have the character craft in this profession
     up to the target skill, best gain first, each with its plan."""
     # A maxed crafter's next crafts are level-60 gear (Blackfury at Blacksmithing 300): the advice's level + 3
-    # Window hides them, so the professions view looks to 60.
+    # window hides them, so the professions view looks to 60.
     craft_until = 60 if (rank or 0) >= MAX_SKILL else None
     a = _advice(g, craft_until)
     if a is None:

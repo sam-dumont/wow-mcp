@@ -690,7 +690,7 @@ def test_a_rate_from_a_few_kills_is_unknown_on_every_path():
     assert R.drop_rate(7, None) == 7 and R.drop_rate(None, 50) is None
     ref = gearrefdata.reference()
     # Any one-kill drop of the shipped data: which items have one moves with
-    # Every ForeverDB.net refresh (the wand reached 8 kills on 2026-11-30).
+    # every ForeverDB.net refresh (the wand reached 8 kills on 2026-11-30).
     # A refresh may leave none at all: then a real drop, taken back to one kill
     # with no rate, as the export writes such a row.
     # Not a summoned boss: its drop is only this character's with the summoning items in the bags

@@ -443,7 +443,7 @@ def test_roster_climbs_and_historical_gear_on_the_phone(browser, base, which):
             else:
                 assert "Polestar’s route time" not in text
             # The climb's columns end at the character's own last level (60 only for the one at 60:
-            # Before an earlier change this check ran for Brakka-Ironvale alone).
+            # before an earlier change this check ran for Brakka-Ironvale alone).
             splits = d["levels"]
             # The chart draws on the frame after its figures (web/app.js sized()): wait for this
             # character's chart, not the last one's or none yet (a slow WebKit read none, CI 2026-12-01).

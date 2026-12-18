@@ -191,7 +191,7 @@ def test_changes_since_the_last_tag(tmp_path, monkeypatch):
 
 
 def test_a_release_tagged_off_main_counts_as_the_last_tag(tmp_path, monkeypatch):
-    """Main moved while a release ran: release.yml tags the commit it checked, off main's line. The KB
+    """main moved while a release ran: release.yml tags the commit it checked, off main's line. The KB
     merge that landed meanwhile was not in it: it is the next release's, and the one before it is not again."""
     rev = lambda: subprocess.run(["git", "rev-parse", "HEAD"], cwd=tmp_path, capture_output=True, text=True,  # noqa: E731
                                  check=True).stdout.strip()

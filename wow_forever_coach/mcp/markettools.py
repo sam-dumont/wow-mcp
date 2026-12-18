@@ -282,7 +282,7 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
     # A search reads the house's index first (one row per item, not per
     # day), then the day rows of the matching keys only: reading every day
     # of the house and filtering by name after held a whole house per call,
-    # And 16 parallel searches OOM-killed the server.
+    # and 16 parallel searches OOM-killed the server.
     from wow_forever_coach import ahshared
 
     own, loc = ctx.store.events, ahshared.location(ctx.environ())
@@ -312,7 +312,7 @@ def t_prices(ctx: Ctx, args: dict) -> dict:
         has_scans = bool(rows)
     else:
         # The whole house: read and summarized once for every call of the
-        # Same person, house and range until a new scan arrives.
+        # same person, house and range until a new scan arrives.
         key = ("prices-house", *flight, args.get("char"), args.get("ruleset"), args.get("faction"),
                ctx.default_char, ahshared.latest_scan(own, loc, start, end))
 

@@ -334,7 +334,7 @@ class Page:
         if not got.get("refreshing"):
             return False
         try:
-            # The set being built may have it (a first upload's character)
+            # the set being built may have it (a first upload's character)
             self._shelf.wait("chars")
         except prebuilt.NotBuilt:  # the new set came in meanwhile: its roster says
             return name in {c.get("char") for c in self._shelf.read("chars", CHARS)["chars"]}
@@ -694,7 +694,7 @@ class App:
                 if not any(t.startswith(("ev:", "val:")) for t in got):
                     # No read of the events recorded (a store that answers by
                     # itself, as tests' do): counted as reading all of them,
-                    # So an upload never leaves it served unseen.
+                    # so an upload never leaves it served unseen.
                     loc = getattr(self.store, "vl_url", None)
                     if isinstance(loc, str):
                         got[answerdeps.events_token(loc, getattr(self.store, "account_id", 0) or 0, "*")] = str(gen)
@@ -780,7 +780,7 @@ class App:
             except SourceError as e:
                 if hit:
                     # Nothing from the key in the log: it can hold the 3D
-                    # View's sex (CodeQL py/clear-text-logging).
+                    # view's sex (CodeQL py/clear-text-logging).
                     return {**prebuilt.on_top(key, hit[1]), "stale": True, "error": public_error(e, "a cached answer")}
                 raise
             value = {**value, "generated_at": iso(datetime.now(UTC))}
@@ -906,7 +906,7 @@ class App:
         if self.prebuilt.rebuilding() is not None:
             # A name the set in hand has answers as now (the talent history,
             # the analysis: per request); another is looked up in the roster,
-            # Which isn't held: a first upload's character is known,
+            # which isn't held: a first upload's character is known,
             # and its page waits for the new set.
             old = (self.prebuilt.answers or {}).get("chars") or {}
             if name in {c.get("char") for c in old.get("chars") or []}:
@@ -1461,7 +1461,7 @@ class App:
         def notes(out):
             # The footnotes, each its own answer of the set with its own inputs
             # (tools.splice joins them when served): an upload reworks these
-            # And the uploader's own answers, not every character's.
+            # and the uploader's own answers, not every character's.
             with answerdeps.apart():
                 for what, c in (out.get(tools.FOOTERS) or {}).items() if isinstance(out, dict) else ():
                     self.cached(f"{prefix}~{what}:{c}", lambda what=what, c=c: {"value": tools.footer(ctx, what, c)})
@@ -1654,7 +1654,7 @@ class App:
                 for fn in (self.dungeons, self.loot, self.people, self.meta):
                     ask(fn, name)
                 # The saved choice only: another spec, mode or PvP toggle is
-                # Worked out when the page first asks for it (Page.gear).
+                # worked out when the page first asks for it (Page.gear).
                 ask(self.gear, name, None)
                 if self.model3d is not None:
                     ask(self.model3d_answer, name)

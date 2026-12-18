@@ -44,7 +44,7 @@ pytestmark = [pytest.mark.usefixtures("demo_clock"), pytest.mark.timeout(func_on
 # A warm MCP call's store reads: the MCP works its answers out at every
 # call (not served from the set; its own cut is the owner's to decide). The
 # reads are the roster's and the character's realm and faction lookups.
-# Next_moves: none, its Overview is the one the first call worked out.
+# next_moves: none, its Overview is the one the first call worked out.
 TOOLS = {"character_summary": 1, "gear": 1, "next_moves": 0}
 
 
@@ -416,7 +416,7 @@ def _route_work(kind, app):
     """Work a route could be made to do again: each must show in Work."""
     name_ok = {
         "build": lambda n: app.cached("probe:" + n, lambda: app.views.loot(n)),  # an answer built in the request
-        "Chars": lambda n: app.views.chars(),  # store reads in the Views' own pool threads (a review)
+        "chars": lambda n: app.views.chars(),  # store reads in the Views' own pool threads (a review)
         "timeline": lambda n: app.views.timeline(n),
         "talents": lambda n: app.talent_history(n),  # the live talent history: event and vm-wow reads
         "copy": lambda n: (copies.clear(), app.talent_history(n, live=False)),  # a copy of the events made

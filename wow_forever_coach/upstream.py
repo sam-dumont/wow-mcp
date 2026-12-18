@@ -28,7 +28,7 @@ MAX_FILE = 48 * 1024 * 1024
 
 # The origins fetch() may reach: the fixed upstream. Config (MODEL3D_WAGO_URL)
 # and tests add theirs with allow(); nothing a request or an upstream answer
-# Carries ever does (CodeQL a PR, py/partial-ssrf). No image host: the icons
+# carries ever does (CodeQL a PR, py/partial-ssrf). No image host: the icons
 # come from the person's own game client (wow_forever_coach.clienticons).
 ALLOWED: set[tuple[str, str, int | None]] = {("https", "wago.tools", 443)}
 _PORTS = {"https": 443, "http": 80}
@@ -99,7 +99,7 @@ def allowed(url: str) -> bool:
 
 # Each check below is a direct fullmatch on a module-level pattern, one value
 # per `if`: CodeQL's request-forgery query only takes that shape as a guard (a
-# Helper handed the pattern, or `in` a frozenset, left alert a PR open).
+# helper handed the pattern, or `in` a frozenset, left alert a PR open).
 def _str(value, what: str) -> str:
     if not isinstance(value, str):
         raise ValueError(f"not a {what}")  # the value is never echoed: it may be anything

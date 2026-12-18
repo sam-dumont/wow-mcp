@@ -680,7 +680,7 @@ def _main(argv: list[str] | None = None) -> int:
             if a.why_out and Path(a.why_out).exists() else {}
         if watching and a.mode == "watch" and not why_now:
             # Rebuilt on main, the update is empty: main already has it (a person
-            # Merged the same update by hand: PRs on 2026-12-01), so
+            # merged the same update by hand: PRs on 2026-12-01), so
             # nothing is stopped any more. Not when a kind was refused or a step
             # failed (a reason in --why-out): an empty lane then proves nothing.
             for p in stale:

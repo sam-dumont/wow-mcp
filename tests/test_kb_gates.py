@@ -634,7 +634,7 @@ def test_only_a_licence_change_gpl3_cant_carry_stops():
 
 def test_a_quote_already_on_base_isnt_checked_again_when_its_row_changes_elsewhere():
     # A PR (15 Dec 2026): the source hunt added client `sources` to 8 notes citing forum posts 2360696/6 and /9,
-    # Pages it couldn't read that day; their unchanged quotes refused the whole run.: `also_from` on a fact.
+    # pages it couldn't read that day; their unchanged quotes refused the whole run.: `also_from` on a fact.
     allow = kbschema.load_allow()
     note = {"id": "game-rules:x:n1", "subject": "talent:18459", "aspect": "meta", "text": "Incineration has 5 ranks.",
             "source_url": "https://us.forums.blizzard.com/en/wow/t/2360696/9", "source_type": "official",

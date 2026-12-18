@@ -346,7 +346,7 @@ def unknown() -> dict:
 def bnet_of(store, char: str) -> dict | str | None:
     """build()'s `bnet` from a Store: None without vm-wow; when it doesn't
     answer, {error, as_of} of the last read this process saw, else
-    "Unknown". Never {} (never read) for an error."""
+    "unknown". Never {} (never read) for an error."""
     if not getattr(store, "profile_vm_url", None):
         return None
     try:

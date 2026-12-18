@@ -55,10 +55,10 @@ ICON_LACKS = ("icon missing: ", 'icon "?": ', "talent letter: ")
 # answers took 152 s on the Mac and 200 to 477 s on CI runners (Dec 2026).
 # It runs once per module, so it is timed here, not in the first test's
 # --timeout (pytest-timeout counts fixture setup by default: on a slow
-# Runner the setup alone ate 477 of the 480 s). The limit has to fire
+# runner the setup alone ate 477 of the 480 s). The limit has to fire
 # before ci.yml's 20-minute step does, with the rest of the kit's part
 # after it: 900 s could not (the part's other files add 190 to 300 s), so
-# The step ran out first and its log named nothing. Nine CI runs
+# the step ran out first and its log named nothing. Nine CI runs
 # measured 280 to 467 s, a busy Mac 489 s; 720 s fails a slower start
 # with its log and leaves the part's other files about 400 s on the
 # slowest runner seen (1.5 times a fast one).

@@ -655,7 +655,7 @@ class Prebuilt:
         # code's, not the moment's, so the next try waits for something to
         # move (a build of any other reason clears it). 0.16.0's 3D answers
         # failed the same 17-32 calls every pass, a few seconds each, all
-        # Night (RecursionError, fixed in).
+        # night (RecursionError, fixed in).
         self.retry_spent = False
         self.fact_errors: dict[str, str] = {}  # a fact pack's key -> why its last build failed (ui.App.facts)
         self.expected: int | None = None  # how many answers the last full build made (/healthz progress)
@@ -667,7 +667,7 @@ class Prebuilt:
         self.stage_s: dict[str, float] = {}  # the last full build's seconds per kind of answer (timed)
         # The gear page's other choices (a spec, a mode or the PvP toggle
         # other than the saved ones), worked out on first request and kept
-        # Until the next set is in (variant): {key: (answer, inputs)}.
+        # until the next set is in (variant): {key: (answer, inputs)}.
         self.variants: dict[str, tuple[dict, dict]] = {}
         self._variants_lock = threading.Lock()
         self._variants_busy: dict[str, str | None] = {}  # key -> None while worked out, else why it failed
@@ -1951,7 +1951,7 @@ class Prebuilt:
 
             budget.trim()
             # The stores' kept stats answers to disk, for the first answers
-            # After a restart (eventstore.save_folds).
+            # after a restart (eventstore.save_folds).
             eventstore.save_folds()
             for hook in ON_BUILD:
                 try:

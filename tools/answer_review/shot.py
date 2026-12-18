@@ -46,7 +46,7 @@ def main(argv: list[str]) -> int:
         # Since a PR the full view's answers are worked out on their first
         # request: /healthz is ready at once, and the page's first visit does
         # the work the set's build used to do before it (38-44 s of this
-        # Test before an earlier change, 28-38 s after). The page draws its shell and each
+        # test before an earlier change, 28-38 s after). The page draws its shell and each
         # panel's loading state meanwhile; the capture waits for every answer
         # drawn, within the uploads' freshness budget (FIRST_DRAW_MS).
         pg.locator("html:not([data-busy])").wait_for(state="attached", timeout=FIRST_DRAW_MS)

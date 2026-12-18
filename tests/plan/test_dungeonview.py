@@ -51,7 +51,7 @@ def test_priest_one_block_per_dungeon_that_matters(priest):
     # In range now, or opening within five levels; nothing far above.
     for b in v["dungeons"]:
         assert b["state"] == "run" or b["min"] <= 32 + V.OPENS_WITHIN
-        # Opens_at: the door's level where a source gives one, never the Group Finder's minimum.
+        # opens_at: the door's level where a source gives one, never the Group Finder's minimum.
         door = vsguide.door(V.areas().get(str(b["area_id"])) or {}) if b["area_id"] else None
         assert b["opens_at"] == (door if door is not None and door > 32 else None)
         # The entrance links the zone page; a Forever dungeon the client's

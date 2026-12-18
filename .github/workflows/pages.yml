@@ -205,7 +205,7 @@ jobs:
         timeout-minutes: 10
         run: bash tools/ci/browser_packages.sh ~/.cache/browser-debs uv run --frozen --extra render playwright install --with-deps chromium webkit
       # main is the one writer: a branch's entry is read by no other branch
-      # And pushes main's out of the repository's 10 GB.
+      # and pushes main's out of the repository's 10 GB.
       - if: steps.debs.outputs.downloaded == 'true' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

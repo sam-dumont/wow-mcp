@@ -416,7 +416,7 @@ def _meta_trees(cls: str, trees: list[dict], spec: str | None) -> dict | None:
 
 
 def _vs_meta(who: dict, changes: list[dict], builds: list[dict]) -> dict | None:
-    """Talent_changes beside class_meta: the current build scored as class_meta scores it, and
+    """talent_changes beside class_meta: the current build scored as class_meta scores it, and
     each
     change and fight build against the meta at its level (new rows: `changes`, `builds`). None for a class with
     no meta path."""

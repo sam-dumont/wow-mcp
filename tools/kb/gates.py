@@ -35,7 +35,7 @@ started from) and checks:
   labels it as data (wow_forever_coach.mcp.tools KB_TEXT_TOOLS);
 - sweep: the KB's sweep.json holds only what tools/kb/sweep.py writes, a
   status and a hash per URL (sweep.problems);
-- No byte or count cap on a file's size: the caps were one day's size
+- no byte or count cap on a file's size: the caps were one day's size
   plus a margin, with no reader's limit behind them;
 - churn: statements the loader would no longer serve, against the base: at
   most CHURN_MAX in all and CHURN_SHARE of any lane (never a whole lane), so

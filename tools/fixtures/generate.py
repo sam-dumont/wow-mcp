@@ -1048,9 +1048,14 @@ def gear_sheet(p: Player) -> None:
     # The chest is his own tailoring, Lesser Wizard's Robe (spell 6690, a
     # trainer's recipe): live by its client recipe whatever ForeverDB lists.
     # Greater Adept's Robe (6264) had only ForeverDB's craft list, which
-    # Dropped it on 2026-12-13 (KB watch).
+    # dropped it on 2026-12-13 (KB watch).
     base = {2: 273457, 3: 4315, 5: 5766, 6: 7000, 9: 3647, 11: 6463, 12: 1156, 13: 273298, 15: 4311}
-    worn = {**base, **p.worn}
+    worn = {}
+    for slot, iid in sorted({**base, **p.worn}.items()):
+        live = iid if slot in LOOK_SLOTS else worn_live(iid, p.who["class"], p.who["faction"],
+                                                         frozenset(worn.values()))
+        if live is not None:
+            worn[slot] = live
     slot_names = {1: "Head", 2: "Neck", 3: "Shoulder", 4: "Shirt", 5: "Chest", 6: "Waist", 7: "Legs", 8: "Feet",
                   9: "Wrist", 10: "Hands", 11: "Finger", 12: "Finger", 13: "Trinket", 14: "Trinket", 15: "Back",
                   16: "Main hand", 17: "Off hand", 18: "Ranged", 19: "Tabard"}
@@ -2180,17 +2185,13 @@ LOOK_SLOTS = (4, 19)
 LIVE_LABELS = ("s", "f")
 
 
-def in_forever(rows: list[dict]) -> None:
-    """Every item the demo character ever wears comes from something live in
-    Forever today, by our data: a ForeverDB source labelled LIVE_LABELS, or,
-    for an item ForeverDB doesn't list, Polestar's own Forever drop tables
+def liveness():
+    """is_live(item id): the item comes from something live in Forever today,
+    by our data: a ForeverDB source labelled LIVE_LABELS, or, for an item
+    ForeverDB doesn't list, Polestar's own Forever drop tables
     (gear-reference's `sources` or a trusted recorded dungeon drop) or a
-    client recipe someone can learn (crafting.gear_sources). The
-    Troll Mage starts in the items supplied by its Forever client loadout.
-    The Gurubashi Arena's Arena Master (its chest event isn't open in
-    Forever, ForeverDB has Classic's data only)
-    once sat in his trinket slot (owner, 2026-11-24)."""
-    from tools.fixtures.roster import TROLL_MAGE_LOADOUT
+    client recipe someone can learn (crafting.gear_sources). Read fresh on
+    each call: in_forever checks today's data, never a cached copy."""
     from wow_forever_coach import crafting, forever, itemdata
 
     fdb = (itemdata.sources_data() or {}).get("items") or {}
@@ -2200,6 +2201,75 @@ def in_forever(rows: list[dict]) -> None:
     # A client recipe with a way to learn it (wow_forever_coach.crafting.gear_sources),
     # the gear reference's own fallback when ForeverDB lists no source.
     crafts = crafting.gear_sources()
+
+    def is_live(iid) -> bool:
+        srcs = (fdb.get(str(iid)) or {}).get("sources")
+        return (any(x.get("label") in LIVE_LABELS for x in srcs) if srcs
+                else bool(polestar.get(str(iid)) or crafts.get(str(iid))))
+
+    return is_live
+
+
+_today = functools.cache(liveness)  # one read per generator run for the outfit choice
+# What may stand in for a retired item: a piece anyone can still get without
+# a quest (a quest-only piece would mark its quest done, wow_forever_coach.quests) or a
+# reputation or profession gate the story doesn't set up.
+STAND_IN_KINDS = frozenset({"drop", "vendor"})
+STAND_IN_BAND = 5  # levels below the retired item's equip level a stand-in may sit
+
+
+@functools.cache
+def worn_live(iid: int, cls: str, faction: str, taken: frozenset = frozenset()) -> int | None:
+    """The item the demo wears for `iid`: itself while something live in
+    Forever gives it, else a stand-in our data still calls live, chosen the
+    same way every run: same equip slot, item class and subclass (cloth,
+    mail, one-hand sword...), same quality, an equip level from
+    STAND_IN_BAND below the retired one's up to it, usable by `cls` and
+    sourced for `faction`, lowest item id first. None when no item fits: the
+    slot stays empty (logged). Upstream retires items (Robust Helm 15129 on
+    2026-12-18, Green Linen Bracers 4308 on 2026-12-08); the demo's look
+    follows today's data instead of a fixed list."""
+    from wow_forever_coach.gear import refdata as gearrefdata
+    from wow_forever_coach.gear import sources as gearsources
+    from wow_forever_coach.gear import weights as gearweights
+    from wow_forever_coach.plan import tripcost
+
+    is_live = _today()
+    if is_live(iid):
+        return iid
+    ref = gearrefdata.reference()
+    want = ref.item(iid) or {}
+    names = ref.data.get("names") or {}
+    req = want.get("req") or 1
+    who = gearsources.Who(cls, req, tripcost.SIDE_BIT[faction], None, {}, set(), None)
+    shape = ("inv", "class", "subclass", "quality")
+    for cand in sorted(int(k) for k in ref.data.get("items") or {}):
+        info = ref.item(cand)
+        srcs = ref.data["sources"].get(str(cand)) or []
+        if (cand == iid or cand in taken or any(info.get(k) != want.get(k) for k in shape)
+                or not req - STAND_IN_BAND <= (info.get("req") or 1) <= req
+                or not srcs or any(s["kind"] not in STAND_IN_KINDS for s in srcs)
+                or not any(s.get("side") in (None, faction) for s in srcs)
+                or not gearweights.usability(ref, info, cls, req, who)[0] or not is_live(cand)):
+            continue
+        print(f"demo: {names.get(str(iid))} ({iid}) is live nowhere in Forever; wearing "
+              f"{names.get(str(cand))} ({cand}) in its place", file=sys.stderr)
+        return cand
+    print(f"demo: {names.get(str(iid))} ({iid}) is live nowhere in Forever and no stand-in fits; "
+          "its slot stays empty", file=sys.stderr)
+    return None
+
+
+def in_forever(rows: list[dict]) -> None:
+    """Every item the demo character ever wears comes from something live in
+    Forever today, by our data (liveness). The outfits pick live items
+    themselves (worn_live): this checks the result. The Troll Mage starts in
+    the items supplied by its Forever client loadout. The Gurubashi Arena's
+    Arena Master (its chest event isn't open in Forever, ForeverDB has
+    Classic's data only) once sat in his trinket slot (owner, 2026-11-24)."""
+    from tools.fixtures.roster import TROLL_MAGE_LOADOUT
+
+    is_live = liveness()
     bad = {}
     for r in rows:
         if r.get("feed") != "wow-gear" or not r.get("items"):
@@ -2210,10 +2280,7 @@ def in_forever(rows: list[dict]) -> None:
                 continue
             if (r.get("race"), r.get("class")) == ("Troll", "MAGE") and int(iid) in TROLL_MAGE_LOADOUT:
                 continue  # Forever CharacterLoadout 2494 supplies these at creation.
-            srcs = (fdb.get(iid) or {}).get("sources")
-            live = (any(x.get("label") in LIVE_LABELS for x in srcs) if srcs
-                    else bool(polestar.get(iid) or crafts.get(iid)))
-            if not live:
+            if not is_live(iid):
                 bad[iid] = it.get("name")
     if bad:
         raise ValueError(f"the demo wears items from nothing live in Forever: {bad}")

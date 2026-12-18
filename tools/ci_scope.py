@@ -105,8 +105,8 @@ MODELS = (
 # (wow_forever_coach/static.py), the stores' images build-demo.sh reads from the
 # compose file, and the demo check's own test files. Also the page code and
 # the gear rules the demo check reads (web/, wow_forever_coach/ui.py, views.py,
-# Gear/): a PR changed the badge rules there and the check's failures
-# Showed only once a later push built the demo (owner, 2026-12-02).
+# gear/): a PR changed the badge rules there and the check's failures
+# showed only once a later push built the demo (owner, 2026-12-02).
 # A change elsewhere in wow_forever_coach/ runs its tests and the browser tests the
 # rules map to it; the demo's own check runs at release.
 DEMO = (
@@ -142,7 +142,7 @@ SITE = (
 # (deploy/compose/compose.demo.yaml mounts it), the roster pin, the check,
 # and the model code. Also what decides whether a served answer is kept or
 # dropped (the data mark, the lazy set, what each answer read, the tables
-# Fetched beside the requests): a PR changed the data mark, its pull request
+# fetched beside the requests): a PR changed the data mark, its pull request
 # skipped this step, and the release's run got 500s for "chars".
 COMPOSE = (
     *MODELS,
@@ -171,7 +171,7 @@ IMAGE = (
 # What the image carries (.dockerignore's `!` lines; data/ and the lock run
 # everything already). A push to main that changes one builds the image and
 # runs its smoke test (read-only root, uid 10001, /tmp the one place to
-# Write): 0.16.14's release found that an earlier change's builder processes couldn't
+# write): 0.16.14's release found that an earlier change's builder processes couldn't
 # start there, after main's merge had skipped the image. Pull requests still
 # build it for IMAGE alone; their package changes run their tests.
 IMAGE_CONTENT = (

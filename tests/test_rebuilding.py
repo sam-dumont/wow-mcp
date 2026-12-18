@@ -334,7 +334,7 @@ def test_a_gear_choice_serves_the_set_in_hand_until_the_answers_it_changes_are_i
         assert "refreshing" not in json.loads(body)
     assert store.reads == []
     # The gear page under the new toggle: no set has it (the build makes the
-    # Saved choice only), so it is worked out off the request at once,
+    # saved choice only), so it is worked out off the request at once,
     # "Working this view out" meanwhile, never the whole rebuild's wait.
     status, _, body = srv.get(f"/api/gear?name={CHAR}")
     assert status == 503 and json.loads(body)["line"] == "Working this view out."

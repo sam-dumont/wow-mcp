@@ -121,7 +121,7 @@ def instance_loot(ref: Reference, sheet: dict, *, level: int, spec: str | None =
 
 # The Merchant's Favor camps (Azeroth Commerce Authority, Durotar Supply and Logistics): the reputation a
 # hand-in gave them is measured from the character's own readings (turn_in_gains), as no source the
-# Product may use gives it (not the client's tables or hotfix cache, not ForeverDB, not
+# product may use gives it (not the client's tables or hotfix cache, not ForeverDB, not
 # Blizzard).
 CAMP_FACTIONS = (2586, 2587)
 TURN_IN_PAIR_S = 600  # a reading this long after the hand-in, with nothing else handed in between, is its

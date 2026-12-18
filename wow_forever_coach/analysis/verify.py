@@ -193,7 +193,7 @@ def _num(text: str) -> float:
 # identifier (a guide key like forever/alliance/30-40/01-hillsbrad, a file
 # name, item_id=6948) and an item, quest, spell or zone id. A range ("levels
 # 23-33"), a unit ("100g", "4x", "2h"), a group size ("5-player") or a
-# Number dressed up ("`3`", "a PR", "3/5") stays a number.
+# number dressed up ("`3`", "a PR", "3/5") stays a number.
 _MONTH = (r"(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|"
           r"apr|jun|jul|aug|sep|sept|oct|nov|dec)")
 NOT_QUANTITY = re.compile(

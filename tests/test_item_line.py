@@ -267,7 +267,7 @@ def test_nibbet_dungeon_handins_and_unfinished_armory_agree_across_tools(ctx):
     moves = no_links(T.call(c, "next_moves", {"char": D.CHAR})["answer"])
     shown = 0
     # The fixture's dungeons with hand-ins, whichever of them is worth a
-    # Move at its pace (the numbers are the data's, not pinned:).
+    # move at its pace (the numbers are the data's, not pinned:).
     for name in ("Zul'Farrak", "Razorfen Downs", "Uldaman"):
         b = next(b for b in blocks if b["name"] == name)
         option = next(d for d in options if d["name"] == name)

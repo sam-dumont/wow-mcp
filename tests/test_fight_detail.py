@@ -992,7 +992,7 @@ def test_an_answer_that_may_hold_another_players_name_says_so(tmp_path, monkeypa
     env = {"ANALYSIS_STATE_DIR": str(tmp_path / "state"), "DEFAULT_CHAR": CHAR, "VL_URL": "http://vl.invalid",
            "KB_GAME_TABLES": "off"}
     # By table read, never by the columns a query's text names: every way a
-    # Name comes back (a review) carries the note, first.
+    # name comes back (a review) carries the note, first.
     for t, cols in prep.NAME_COLUMNS.items():
         for q in [f"SELECT {c} FROM {t}" for c in sorted(cols)] + [f"SELECT * FROM {t}", f"SELECT x.* FROM {t} x",
                                                                     f"SELECT {min(cols)} AS who FROM {t}",

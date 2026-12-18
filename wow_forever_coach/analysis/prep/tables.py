@@ -548,7 +548,7 @@ def _quests(db, done: dict[int, dict] | None = None) -> None:
     # The dungeon a quest belongs to, and the trip its hand-in counted toward.
     # Each quest's two lookups by an index for the update only: without one
     # each scanned every record, quests x records (2.9 s of 41 for a first
-    # Character_summary on the owner's history). Dropped after, so the
+    # character_summary on the owner's history). Dropped after, so the
     # copy's schema is unchanged.
     db.execute("CREATE INDEX quests_lookup ON records (quest_id, kind, t)")
     db.execute("UPDATE quests SET dungeon_id = (SELECT MAX(r.dungeon_quest) FROM records r WHERE r.quest_id = "

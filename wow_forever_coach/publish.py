@@ -910,7 +910,7 @@ def publish(env: dict | None = None, force: bool = False, *, zz_key: bytes | Non
     # One read of the auction scans and one gear_inputs per character for the
     # whole build, both views' (Views.build_scope, as the server's rebuild):
     # outside it the scans were read again every FRESH_S of a build that
-    # Takes minutes, and gear_inputs worked out again for each answer.
+    # takes minutes, and gear_inputs worked out again for each answer.
     scope = contextlib.ExitStack()
     scope.enter_context(full_app.views.build_scope())
     try:

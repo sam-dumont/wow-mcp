@@ -45,7 +45,7 @@ SETUP_FEED = "wow-setup"
 # and count (obs_box, obs_since: a lost state file starts a new count): its
 # running totals of batches numbered and read. They only grow within a
 # count, so the largest is the newest run's, whatever the parts of a run or
-# A line stored twice (a sum counted each part: an earlier change's review); counts add.
+# a line stored twice (a sum counted each part: an earlier change's review); counts add.
 # `ilvl`: a gear sheet with items carries their average item level; one
 # with the professions only (Polestar's, no Syndicator) doesn't: the `gear`
 # kind's signal is a sheet with items (GEAR_ITEMS), never the feed alone.
@@ -136,7 +136,7 @@ def arrived(q: Query, last: dict | None = None, obs: dict | None = None) -> tupl
 
     rows = q(ARRIVED_Q)
     # Rows an older shipper filed under the first name alone are the one
-    # Character of that first name (names.first_name_aliases), never a
+    # character of that first name (names.first_name_aliases), never a
     # character of their own without a realm.
     alias = names.first_name_aliases(r.get("char") for r in rows)
     for r in rows:

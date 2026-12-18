@@ -265,7 +265,7 @@ def old_archive(shipper, monkeypatch, at: float, manifest: bool = True) -> str:
             git("config", k, v)
     # The mirror's own files only: the walk used to go through .git/objects
     # too, and a folder there that went between listing and scan failed the
-    # Setup once under -n 9.
+    # setup once under -n 9.
     for top in (p for p in repo.iterdir() if p.name != ".git"):
         for f in top.rglob("*") if top.is_dir() else [top]:
             if f.is_file():

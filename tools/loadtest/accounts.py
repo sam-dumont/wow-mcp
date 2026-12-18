@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 # Appended, never first: an installed wow_forever_coach wins over the checkout's. In
 # the staging pods the checkout is a /work tarball whose KB would have to be
-# Built from git; the image's package carries its own KB file.
+# built from git; the image's package carries its own KB file.
 for p in (ROOT, ROOT / "tools" / "fixtures"):
     if str(p) not in sys.path:
         sys.path.append(str(p))

@@ -446,7 +446,7 @@ def _flights(recs, sessions):
     # The take-offs whose landing is stored (before the next take-off, in
     # the same session): those end at it, whatever came in between (a quest
     # a party member shares in the air is an accept). Only a lost landing
-    # Ends at a grounded record (a review, E1).
+    # ends at a grounded record (a review, E1).
     landed: set[int] = set()
     up: tuple[int, float | None] | None = None
     for i, r in enumerate(recs):
@@ -927,7 +927,7 @@ def paged_read(fetch, query: str, start: datetime, end: datetime, limit: int, de
     # pages' groups as it merged the halves. Halving re-read the dense
     # recent days at every depth: the house's 30-day prices (200,000 groups
     # over 20,000-row answers) were 1.8 million rows for 0.3 million, 7
-    # Reads of the same scans each.
+    # reads of the same scans each.
     stats_ = len(parts) == 2 and parts[1].startswith("stats ")
     if depth == 0 and (rows_ or stats_):
         page = VL_PAGE if rows_ else limit
@@ -1029,7 +1029,7 @@ class Store:
 
         if eventstore.get(base).kind == "sqlite":
             # The SQLite store works the whole answer out in one pass whatever
-            # The limit: pages only read it again, each a pass of its own.
+            # the limit: pages only read it again, each a pass of its own.
             return self.vl_raw(base, query, start, end, sys.maxsize)
         return paged_read(lambda q, a, b, n: self.vl_raw(base, q, a, b, n), query, start, end, limit)
 

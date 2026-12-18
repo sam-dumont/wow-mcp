@@ -297,7 +297,7 @@ class Running:
         try:
             # Generous: a route works for real here (the planner's first
             # gather, references read cold), and CI runs 4 workers on 4 slow
-            # Cores; 10 s timed out once there. A hung server still fails.
+            # cores; 10 s timed out once there. A hung server still fails.
             with opener.open(req, timeout=60) as r:
                 return r.status, dict(r.headers), r.read()
         except urllib.error.HTTPError as e:

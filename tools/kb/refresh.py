@@ -895,7 +895,7 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
     for key, p, got, queue in todo:
         page_url = p.get("page") or p["url"]
         # A page is read whole or not at all, so it starts only when every piece of it fits what the cap
-        # Leaves: 11 Dec 2026 the cap stopped the hotfixes page after two of its pieces, $0.50
+        # leaves: 11 Dec 2026 the cap stopped the hotfixes page after two of its pieces, $0.50
         # spent
         # for nothing. A page that doesn't fit is left for the next run; a smaller one after it may still fit.
         # A piece an earlier run already asked costs nothing (KB_ANSWER_CACHE).

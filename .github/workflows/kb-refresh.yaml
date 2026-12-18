@@ -16,7 +16,7 @@
 # which rebuilds it from main. Every open kb-watch issue whose condition holds
 # on main is closed with a one-line why. Never red for what an earlier run
 # left: a refused, red or stuck PR is replaced by the next run of its mode,
-# And a PR a person pushed to stays theirs (2026-12-05: a PR refused and
+# and a PR a person pushed to stays theirs (2026-12-05: a PR refused and
 # A PR with a person's commits turned every run red for days). 2026-11-25:
 # A PR sat CONFLICTING for hours and PRs stayed open a day after
 # their PRs merged: only the same mode's next run looked again.
@@ -103,7 +103,7 @@
 # Before a model pass's records are folded, tools/kb/vet.py folds a copy and
 # drops each of the pass's records a gate below would refuse (the schema with
 # its lane's shape, licence, multi-source, instruction-shaped text): they are
-# Never committed and the PR lists them under "Dropped" (2026-11-22: a PR opened
+# never committed and the PR lists them under "Dropped" (2026-11-22: a PR opened
 # red on two class-guide records without their class).
 #
 # The gates (tools/kb/gates.py): kbschema, the licence checks (no copied run

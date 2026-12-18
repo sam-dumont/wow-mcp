@@ -13,7 +13,7 @@ from tests.mcp import fakes, inmem
 from tests.mcp.test_annotations import lab  # noqa: F401 - the fixture
 from wow_forever_coach.analysis import semantic
 from wow_forever_coach.durations import dur
-from wow_forever_coach.mcp import analysistools, auto, server, tools, wowhead
+from wow_forever_coach.mcp import analysistools, auto, geartools, server, tools, wowhead
 from wow_forever_coach.mcp.store import Store
 
 CHAR = fakes.CHAR
@@ -98,12 +98,33 @@ def test_upgrades_and_how_to_get_each_is_one_call(lab):  # noqa: F811
     assert len(f["dungeons"][0]["top_items"]) >= len(d["dungeons"][0]["top_items"])
 
 
-# The gear answer's own part (the footnotes every advice tool carries left out: state, rules_in_force,
-# official_changes, coverage, missing, as_of) at the default limit: 67 KB before the slots past the limit
-# went compact and an item's whole record came once (27 KB on the fixture, 2026-12-08).
-# Since 2026-12-09 with the Wowhead links in, as the client gets them (they were added after this was measured).
-GEAR_OWN_CHARS = 31_000
+# The gear answer's own part (the footnotes every advice tool carries left out): geartools.fit_own holds it
+# under geartools.GEAR_OWN_CHARS whatever the data adds.
+GEAR_OWN_CHARS = geartools.GEAR_OWN_CHARS
 FOOTNOTES = ("state", "rules_in_force", "official_changes", "coverage", "missing", "as_of")
+
+
+def test_a_gear_answer_past_its_budget_makes_the_slots_that_gain_least_compact_first():
+    """The gear answer's own part grows with the data (each source a line, each link a URL): fit_own takes it
+    back under GEAR_OWN_CHARS by the slots' own rank, the least gain made compact first, counted in `trimmed`
+    inside the budget; past every slot compact, tools.fit cuts the longest lists."""
+    def slot(name, gain):
+        best = {"item": f"{name} item", "item_id": gain, "gain_points": gain, "line": "x",
+                "where": ["a long way " * 40] * 5}
+        return {"slot": name, "worn": "w", "worn_standing": "50% of BiS", "best_now": best,
+                "next_within_3_levels": None, "bis": {**best, "effort": "e"}, "pick": None}
+
+    out = {"char": CHAR, "slots": [slot(f"s{g}", g) for g in (5, 1, 9, 3, 7)], "next_upgrades": [], "how": "h"}
+    whole = size(out)
+    cap = whole - 2 * size(out["slots"][0]) // 3
+    got = geartools.fit_own(out, cap)
+    assert size(got) <= cap and out["slots"][1].get("detail") is None  # the answer given is left as it was
+    compact = [s["slot"] for s in got["slots"] if s.get("detail") == "compact"]
+    assert compact and set(compact) == {f"s{g}" for g in (1, 3, 5, 7, 9)[:len(compact)]}
+    assert got["trimmed"]["cut"] == {geartools.COMPACT_CUT: len(compact)}
+    tiny = geartools.fit_own({**out, "next_upgrades": [{"item": "u", "where": ["y" * 300]}] * 30}, 3000)
+    assert size(tiny) <= 3000 and tiny["trimmed"]["cut"][geartools.COMPACT_CUT] == 5
+    assert geartools.fit_own(out, whole) is out
 
 
 def test_gear_lists_the_limit_in_full_and_the_other_slots_in_a_line(lab):  # noqa: F811

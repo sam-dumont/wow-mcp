@@ -394,7 +394,7 @@ class WowTool(Tool):
         try:
             tok = get_access_token()
             caller = caller_of(f"{_sub()}|{getattr(tok, 'client_id', '')}" if tok is not None else CALLER_LOCAL)
-            # Where the time went; the worker thread shares it
+            # where the time went; the worker thread shares it
             with calltrace.tracing() as stages:
                 r, result, error = await self._call(arguments, caller)
             note_call(self.name, result, time.monotonic() - t0, _size(r), error,

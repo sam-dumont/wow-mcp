@@ -511,7 +511,7 @@ def route_levels(ask: Ask) -> list[dict]:
 # on the owner's data "On track" stood beside "the last 5 levels took 1.4×
 # Polestar's route time" (1 Dec 2026), the band up to 1.5× (since 0.5.0)
 # said nowhere on the page. Above 1.0× the words say slower and the dot is
-# Not green (the reviewer of: a green dot beside 1.4× is the same
+# not green (the reviewer of: a green dot beside 1.4× is the same
 # reassurance in colour). The cut-offs are the ones since 0.5.0. The tone is
 # the page's dot, which has three: good (green), mid (amber), bad (red).
 PACE_BANDS = ((1.0, "at or ahead of Polestar's route", "good"),

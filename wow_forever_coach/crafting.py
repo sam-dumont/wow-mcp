@@ -702,7 +702,7 @@ def route(line: int, rank: int, target: int, who: craftdata.Who, led: Ledger | N
         seen.add(sp)
         entry = {"spell": sp, "name": (craftdata.recipe(sp) or {}).get("name"), "step": st["n"],
                  "known": who.knows(line, sp)}
-        # Npcs: trainers teach it, item or not
+        # npcs: trainers teach it, item or not
         if (item := le.get("item")) and not le.get("npcs"):
             entry.update(_pattern_entry(item, who))
         else:

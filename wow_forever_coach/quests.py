@@ -99,7 +99,7 @@ def in_log(rows: Iterable[dict], done: Iterable[int] = ()) -> set[int]:
             if t > last.setdefault(q, {}).get(k, ""):
                 last[q][k] = t
     # A quest that repeated (a Craftsman's Writ, every 12 hours until the 2026-12-08 hotfix made writs one-time)
-    # Is done and in the log again once accepted after its own last hand-in (a writ taken again
+    # is done and in the log again once accepted after its own last hand-in (a writ taken again
     # never showed).
     gone = set(done) - _repeats()
     return {q for q, ks in last.items() if q not in gone and ks.get("accept")

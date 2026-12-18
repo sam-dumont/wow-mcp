@@ -129,7 +129,7 @@ def static_rule(name: str) -> dict | None:
     # Its other lanes, worked out once per name: the rules are loaded once
     # per process, and a page build asks a few of them 400,000 times (the
     # gear advice, per item); sorting every rule per ask was a fifth of the
-    # Nine-character build.
+    # nine-character build.
     # Its corroboration likewise, once per name; the dated periods are
     # evaluated on every ask (the day moves, the server keeps running).
     lanes = _RULES.setdefault("lanes", {})

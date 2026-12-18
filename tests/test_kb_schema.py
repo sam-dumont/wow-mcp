@@ -68,7 +68,7 @@ def test_the_loader_refuses_nothing_shipped():
     assert k.meta["rules_refused"] == []
     # A superseded or expired statement is left out by design until the weekly
     # job removes it (2026-11-20: a refresh's 6 `supersedes` failed this count
-    # And the run died before its PR).
+    # and the run died before its PR).
     docs = [lane(name) for name in RESEARCH]
     today = datetime.now(UTC).date()
     for kind, key in (("kb-fact", "facts"), ("kb-note", "notes")):

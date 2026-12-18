@@ -31,7 +31,7 @@ NAMED = "player:*"
 # around", the sessions tool's groupmates): a name the combat log saw nearby
 # (context "combat") is someone in a fight, hundreds a session in a busy
 # zone. A shipper up to 0.13.5 filed those under the first name alone; once
-# Those rows were read as the character's (names.first_name_aliases)
+# those rows were read as the character's (names.first_name_aliases)
 # the newest session went from 8 names to 130 (2026-11-29).
 # The combat log's groupmates (context "grouped") are met and stay.
 MET = 'player:* -context:="combat"'

@@ -88,7 +88,7 @@ _OPEN_LOCK = threading.Lock()
 # process makes (append, delete), after the rows are readable. Every cache
 # of what the events say keeps the generation it read at and is out of date
 # once it moved (wow_forever_coach.eventcache, ui.App's answers, wow_forever_coach.prebuilt,
-# The MCP's character list, the plan's inputs). Testing a PR, a character
+# the MCP's character list, the plan's inputs). Testing a PR, a character
 # ingested for the first time was "no events for X" until those caches'
 # clocks ran out. Writes from another process (the demo seeded straight to
 # VictoriaLogs) don't move it: the page's minute check (prebuilt) still
@@ -166,7 +166,7 @@ def share(bus) -> None:
 
 # How often a read looks at the bus for another process' writes. A page's
 # staleness check reads every answer's inputs, about 13 event tokens each:
-# One look per token was half of a /healthz over 20 people's sets (an earlier change's
+# one look per token was half of a /healthz over 20 people's sets (an earlier change's
 # probe at 300 ms). This process' own writes are folded in at once
 # (changed); another's (the page's uploads, seen by a builder) within this.
 PULL_S = 0.05
@@ -345,7 +345,7 @@ class VictoriaLogs:
         refuses it (-forceFlushAuthKey) is only that late."""
         try:
             # A POST (v1.54.0 answers a GET 405, so the flush silently didn't
-            # Happen: an earlier change's logsql job), in the caller's tenant like every
+            # happen: an earlier change's logsql job), in the caller's tenant like every
             # request here (it flushes every tenant's rows all the same).
             req = urllib.request.Request(f"{self.url}/internal/force_flush", data=b"", method="POST",
                                          headers=tenant_headers(tenant))
@@ -661,7 +661,7 @@ class SQLiteEvents:
         where = " AND ".join(["1", *cols])
         # Per window length too: the price list reads the same stats over 90
         # and 30 days, and one kept answer per query had each replace the
-        # Other, both read whole at every build. A window that moves
+        # other, both read whole at every build. A window that moves
         # with the clock keeps its key.
         lock_key = (int(tenant), q, hi - lo)
         with SQLiteEvents._FOLDS_LOCK:

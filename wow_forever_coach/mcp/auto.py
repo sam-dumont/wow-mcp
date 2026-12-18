@@ -121,7 +121,7 @@ ALLOWED = ("analysis_progress", "analysis_brief", "play_sql", "list_metrics", "q
 
 PROVIDERS = {"anthropic": "anthropic", "openai": "openai"}  # provider -> the SDK it imports
 DEFAULT_MODEL = "claude-opus-5-5"  # Anthropic's; an OpenAI-compatible endpoint needs ANALYSIS_MODEL
-RESULT_CHARS = 40_000
+RESULT_CHARS = drive.RESULT_CHARS  # the start brief is fitted under it where it is built
 MAX_CHARS = 3  # characters per run
 REBUILD_CHECK_S = 300  # the rebuild asks at most this often per player
 RETRY_S = 6 * 3600  # after a run that stopped, the timer waits this long before trying again
