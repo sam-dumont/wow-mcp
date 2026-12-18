@@ -114,7 +114,7 @@ class ToolsTest(unittest.TestCase):
         d = out["zones"][1]
         # 970 XP over 4980 s in Durotar (fakes.ZONE_RECS): 701.2 an hour; both
         # deaths there (fakes.DEATHS, as `deaths` counts them).
-        self.assertEqual((d["zone"], d["xp"], d["deaths"], d["xp_per_hour"]), ("Durotar", 970, 2, 701))
+        self.assertEqual((d["zone"], d["xp"], d["deaths"], d["questing_xp_per_hour"]), ("Durotar", 970, 2, 701))
 
     def test_guide_steps(self):
         out = self.call("guide_steps", char=fakes.CHAR, guide="barrens")

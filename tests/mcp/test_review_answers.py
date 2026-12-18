@@ -119,7 +119,7 @@ class HunterAnswers(unittest.TestCase):
         self.assertEqual(lv[8]["xp_per_hour"], 553846)
         # 4500 XP in 31 s over the last 3 levels: 522580.6
         self.assertEqual(self.call("character_summary")["xp_per_hour_last_3_levels"], 522581)
-        self.assertEqual(self.call("zones")["zones"][0]["xp_per_hour"], 514286)
+        self.assertEqual(self.call("zones")["zones"][0]["questing_xp_per_hour"], 514286)
         self.assertEqual(self.call("dungeons")["runs"][0]["xp_per_hour"], 514286)
 
 

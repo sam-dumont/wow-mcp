@@ -58,7 +58,7 @@ def test_zones_reads_a_sum_over_no_values_as_nothing():
     finally:
         fake.close()
     (z,) = out["zones"]
-    assert (z["zone"], z["xp"], z["kill_records"], z["xp_per_hour"]) == ("Durotar", 0, 4, None)
+    assert (z["zone"], z["xp"], z["kill_records"], z["questing_xp_per_hour"]) == ("Durotar", 0, 4, None)
 
 
 def test_num_and_opt_num_never_hand_back_a_nan():
@@ -68,3 +68,39 @@ def test_num_and_opt_num_never_hand_back_a_nan():
         assert mod.num("2.5") == 2.5
     assert stores.opt_num("NaN") is None
     assert stores.opt_num("-Inf") is None
+
+
+class _Zones:
+    """A layer stand-in for t_zones: one zone with 20 paid kills (6,000 kill XP of 9,000) over an hour, and 25
+    combat-log kills in 500 fight seconds; the Recorder's pulls 40% downtime."""
+
+    def __init__(self, fights=True):
+        self.fights = fights
+
+    def ask(self, metrics, **q):
+        if "fight_s" in metrics:
+            return [{"zone": "Mount Hyjal", "fight_s": 500.0, "fight_kills": 25}] if self.fights else []
+        if metrics == ["kill_xp"]:
+            return [{"zone": "Mount Hyjal", "kill_xp": 6000}]
+        if metrics == ["zone_level_s"]:
+            return [{"zone": "Mount Hyjal", "zone_level_s": 3600}]
+        if "pulls" in metrics:
+            return [{"pulls": 30, "pull_down_share": 0.4, "pull_gap_s_median": 20, "pull_s_median": 15}]
+        return [{"zone": "Mount Hyjal", "zone_s": 3600, "zone_visits": 1, "xp_gained": 9000, "kill_records": 22,
+                 "paid_kills": 20, "quests_done": 2, "deaths": 0, "xp_per_zone_hour": 9000.0}]
+
+
+def test_zones_give_a_kill_only_rate_beside_the_questing_one(monkeypatch):
+    from wowstats.mcp import chartools
+    monkeypatch.setattr(chartools.R, "resolve_char", lambda ctx, args: "Me-Realm")
+    monkeypatch.setattr(chartools.R, "metrics", lambda ctx, char: _Zones())
+    out = chartools.t_zones(None, {"char": "Me-Realm"})
+    (z,) = out["zones"]
+    assert z["questing_xp_per_hour"] == 9000 and "grind" in out["rates_note"]
+    # 6000 / 20 = 300 XP a kill; 500 / 25 = 20 s a kill; 300 x 3600 / 20 = 54,000 a fight hour; x (1 - 0.4).
+    assert z["grind"] == {"kill_xp": 6000, "paid_kills": 20, "fight_s": 500, "fight_kills": 25, "xp_per_kill": 300,
+                          "s_per_kill": 20.0, "xp_per_fight_hour": 54000, "xp_per_real_hour": 32400}
+    assert out["between_pulls_share"] == 0.4 and "grind_unknown" not in out
+    monkeypatch.setattr(chartools.R, "metrics", lambda ctx, char: _Zones(fights=False))
+    out = chartools.t_zones(None, {"char": "Me-Realm", "from_level": 58, "to_level": 59})
+    assert "grind" not in out["zones"][0] and "grind_unknown" in out
