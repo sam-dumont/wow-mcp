@@ -10,6 +10,7 @@ load test's shell defaults (tools/loadtest/k8s/launch.sh).
 from __future__ import annotations
 
 REPO = "sam-dumont/wow-forever-coach-mcp"  # owner/name on GitHub
+ARCHIVE_REPO = "sam-dumont/wow-mcp"  # the repository before 1.0.0: its issues, PRs and older release assets
 REGISTRY = "ghcr.io/sam-dumont"  # the registry namespace the images and the KB file are pushed to
 
 SOURCE_URL = f"https://github.com/{REPO}"

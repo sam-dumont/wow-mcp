@@ -459,7 +459,7 @@ def wow_tasks(env: dict) -> int:
 @ON_WINDOWS_CI
 def test_a_0_16_install_updates_itself_into_1_0_and_moves(fresh_policy, lab, recorder_release, monkeypatch):
     """Most friends are on Windows: their 0.16.28 shipper (the release's own
-    files, tests/data/shipper-0.16.28, pinned to the test key) takes 1.0.0
+    files, tests/fixtures/shipper-0.16.28, pinned to the test key) takes 1.0.0
     from the server on the task's run, and the new installer it starts moves
     the install to wow-forever-coach: one task left, under the new name, and
     the run after ships as 1.0.0."""
@@ -468,7 +468,7 @@ def test_a_0_16_install_updates_itself_into_1_0_and_moves(fresh_policy, lab, rec
     from tests.test_shipper_update import TEST_KEY
     from tests.test_shipper_upgrade import Served, release
 
-    old_files = ROOT / "tests" / "data" / "shipper-0.16.28"
+    old_files = ROOT / "tests" / "fixtures" / "shipper-0.16.28"
     env = profile_env(None)
     clean(env)
     write_wtf(BATTLENET_WOW, FIRST)
@@ -512,13 +512,14 @@ def test_a_0_16_install_updates_itself_into_1_0_and_moves(fresh_policy, lab, rec
     script = new_local / "wow_stats.py"
     deadline = time.time() + 300
     while time.time() < deadline and not (script.is_file() and script.read_bytes() == files["wow_stats.py"]
-                                          and task(env) is not None and not old_local.exists()):
+                                          and task(env) is not None and not old_conf.exists()):
         time.sleep(3)
     log = new_local / "wow-forever-coach.log"
     text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else "(no log)"
     assert "auto-update: 0.16.28 -> 1.0.0, from the next run on; the background program is set up again" in text, text
     assert script.read_bytes() == files["wow_stats.py"] == release("1.0.0")
-    assert (new_conf / "config.toml").is_file() and not old_conf.exists() and not old_local.exists(), text
+    # The old program folder may wait for the new task's next run: the installer's own output holds 0.16's log.
+    assert (new_conf / "config.toml").is_file() and not old_conf.exists(), text
     wait_idle(env)
     t = task(env)
     assert t is not None and str(script) in t["arguments"] and wow_tasks(env) == 1, t
@@ -534,4 +535,7 @@ def test_a_0_16_install_updates_itself_into_1_0_and_moves(fresh_policy, lab, rec
     wait_for(lab, u, lambda e: e.get("feed") == "wow-setup" and e.get("shipper") == "1.0.0",
              "1.0.0's setup report", env)
     wait_idle(env)
+    text = log.read_text(encoding="utf-8", errors="replace")
+    assert not old_local.exists(), text
+    assert text.count("auto-update: 0.16.28 -> 1.0.0") == 1 and "migrate: kept" not in text, text
     clean(env)

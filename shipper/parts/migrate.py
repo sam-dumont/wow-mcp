@@ -116,6 +116,35 @@ def migrate_path(old: Path, new: Path) -> list[str]:
     return out
 
 
+def migrate_log(old: Path, new: Path) -> list[str]:
+    """A log: renamed when the new one doesn't exist, else its lines go in
+    front of the new one's and it goes. A log another process holds open
+    (Windows: the installer's output, which 0.16 points at its log) can't be
+    renamed or removed: its lines are taken all the same and it is emptied,
+    so the next run takes nothing twice and removes it."""
+    if not old.is_file():
+        return []
+    if not os.path.lexists(new):
+        new.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.rename(old, new)
+            return [f"moved {old} to {new}"]
+        except OSError:
+            pass
+    data = old.read_bytes()
+    if data:
+        tmp = new.with_name(f".{new.name}.migrating")
+        tmp.write_bytes(data + (new.read_bytes() if new.exists() else b""))
+        os.replace(tmp, new)
+    try:
+        old.unlink()
+        return [f"moved {old} into {new}"] if data else [f"removed the empty {old}"]
+    except OSError:
+        with old.open("r+b") as fh:  # in use: emptied, removed by a later run
+            fh.truncate(0)
+        return [f"moved {old}'s lines into {new}; the file stays until it is closed"] if data else []
+
+
 def migrate_legacy(skip: tuple[Path, ...] = ()) -> list[str]:
     """Every legacy_moves() pair but those whose old path is in skip; the
     lines of what happened. Safe to run on every start: a done move is a
@@ -125,10 +154,29 @@ def migrate_legacy(skip: tuple[Path, ...] = ()) -> list[str]:
         if old in skip:
             continue
         try:
-            out += migrate_path(old, new)
+            out += migrate_log(old, new) if old.name.endswith((".log", ".log.1")) else migrate_path(old, new)
         except OSError as e:  # never stops a run: the old place is still read where it matters
             out.append(f"could not move {old} to {new} ({e})")
     return out
+
+
+def drop_legacy_install(new_dir: Path) -> list[str]:
+    """0.16's program folder, once this runs from the new one (macOS,
+    Windows: the installer registered the new agent, so the old folder
+    serves nothing). Its previous version goes beside the new script; a
+    file still in use keeps the folder until a later run."""
+    old = legacy_install_dir()
+    if WINDOWS or sys.platform == "darwin":
+        if old.is_dir() and old.resolve() != new_dir.resolve():
+            prev, mine = old / "wow_stats.py.prev", new_dir / "wow_stats.py.prev"
+            try:
+                if prev.is_file() and not mine.exists():
+                    os.replace(prev, mine)
+            except OSError:
+                pass
+            shutil.rmtree(old, ignore_errors=True)
+            return [f"removed {old}"] if not old.exists() else [f"could not remove all of {old} yet"]
+    return []
 
 
 def legacy_agent() -> Path | None:

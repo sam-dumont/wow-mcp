@@ -40,13 +40,13 @@ from .common import (
 from .events import Out
 from .extract import extract_tree, our_characters, step
 from .itemfacts import prefill, ship_item_facts, wait_lock
-from .migrate import legacy_install_dir, migrate_legacy
+from .migrate import drop_legacy_install, legacy_install_dir, migrate_legacy
 from .preflight import preflight, setup_event
 from .recorder_install import RecorderError, install_recorder
 from .roster import roster
 from .ship import replay, ship
 from .state import keep_client, load_client, load_state, rotate_log, save_state, take_lock
-from .update import SELF, check_update
+from .update import SELF, check_update, install_dir
 from .wowsims import wowsims_counts
 
 
@@ -293,11 +293,14 @@ def _ship_all(state: dict) -> None:
 def _migrate() -> list[str]:
     """A run's first step: what a 0.16 install still keeps under the old
     names moves (migrate.py), but the program's folder: the installer moves
-    that once the new agent runs (check_update reruns it from there)."""
+    that once the new agent runs (check_update reruns it from there), and a
+    run from the new folder removes what the installer couldn't."""
     old = legacy_install_dir()
     lines = migrate_legacy(skip=(old,))
     if SELF.parent == old.resolve():
         lines.append(f"running from {old}: the next update check runs the installer that moves it")
+    elif SELF.parent == install_dir().resolve():
+        lines += drop_legacy_install(SELF.parent)
     return lines
 
 

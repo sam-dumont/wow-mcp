@@ -20,7 +20,7 @@ from tests.test_shipper_stats_only import CHAR
 from tests.test_shipper_update import PW, REAL, ROOT, TEST_KEY, fake, installed, with_version  # noqa: F401
 from tests.test_shipper_upgrade import Friend, lab, release, stored  # noqa: F401 - lab: the fixture
 
-OLD = ROOT / "tests" / "data" / "shipper-0.16.28"  # the 0.16.28 release's shipper files, as installed
+OLD = ROOT / "tests" / "fixtures" / "shipper-0.16.28"  # the 0.16.28 release's shipper files, as installed
 
 
 @pytest.fixture
@@ -115,6 +115,52 @@ def test_a_copy_that_fails_too_leaves_everything_readable(shipper, home, monkeyp
     assert not (home / ".config" / "wow-forever-coach").exists()
     assert not (home / ".config" / ".wow-forever-coach.migrating").exists()
     assert shipper.config_path() == old["conf"] / "config.toml"
+
+
+def test_a_log_the_new_one_already_has_goes_in_front_once(shipper, home):
+    """The new log exists (written before the move): the old lines go in
+    front of it and the old file goes; the next run has nothing to do."""
+    old = old_install(home)
+    new = home / "Library" / "Logs" / "wow-forever-coach.log"
+    new.write_text("new log\n")
+    lines = shipper.migrate_legacy(skip=(old["prog"],))
+    assert new.read_text() == "old log\nnew log\n" and not old["log"].exists()
+    assert f"moved {old['log']} into {new}" in lines
+    assert shipper.migrate_legacy(skip=(old["prog"],)) == []
+
+
+def test_a_log_held_open_is_emptied_then_removed(shipper, home, monkeypatch):
+    """Windows CI, 2026-12-18: 0.16 points its installer's output at its log,
+    so the log can't be renamed or removed while the installer runs. Its lines
+    move all the same, the file is emptied, and a later run removes it: no
+    line twice, no "kept" every run, and the old folder can go."""
+    old = old_install(home)
+    rename, unlink = os.rename, Path.unlink
+    held = {old["log"]}
+    monkeypatch.setattr(shipper.os, "rename",
+                        lambda a, b: (_ for _ in ()).throw(PermissionError(32, "in use")) if Path(a) in held
+                        else rename(a, b))
+    monkeypatch.setattr(Path, "unlink", lambda self, *a, **k: (_ for _ in ()).throw(PermissionError(32, "in use"))
+                        if self in held else unlink(self, *a, **k))
+    new = home / "Library" / "Logs" / "wow-forever-coach.log"
+    shipper.migrate_legacy(skip=(old["prog"],))
+    assert new.read_text() == "old log\n" and old["log"].read_bytes() == b""
+    with new.open("a") as fh:
+        fh.write("1.0 run\n")
+    assert shipper.migrate_legacy(skip=(old["prog"],)) == []  # still held: nothing taken twice
+    held.clear()
+    assert shipper.migrate_legacy(skip=(old["prog"],)) == [f"removed the empty {old['log']}"]
+    assert new.read_text() == "old log\n1.0 run\n" and not old["log"].exists()
+
+
+def test_a_run_from_the_new_folder_removes_the_old_one(shipper, home):
+    old = old_install(home)
+    (old["prog"] / "wow_stats.py.prev").write_text("# 0.16.27\n")
+    new = home / ".local" / "share" / "wow-forever-coach"
+    new.mkdir(parents=True)
+    assert shipper.drop_legacy_install(new) == [f"removed {old['prog']}"]
+    assert not old["prog"].exists() and (new / "wow_stats.py.prev").read_text() == "# 0.16.27\n"
+    assert shipper.drop_legacy_install(new) == []
 
 
 def test_windows_folders_and_the_log_inside(shipper, home, monkeypatch, tmp_path):
