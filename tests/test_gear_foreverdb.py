@@ -1,4 +1,4 @@
-"""The gear score against ForeverDB.net's own (wowstats.gear, owner
+"""The gear score against ForeverDB.net's own (wow_forever_coach.gear, owner
 2026-11-23: their weights and rules, credited).
 
 tests/data/foreverdb-ladders.json.gz holds five specs' best-in-slot ladders
@@ -18,15 +18,15 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import itemdata
-from wowstats.gear import advice as gearadvice
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import sheets as gearsheets
-from wowstats.gear import sources as gearsources
-from wowstats.gear import tables as geartables
-from wowstats.gear import weapons as gearweapons
-from wowstats.gear import weights as gearweights
-from wowstats.gear import worn as gearworn
+from wow_forever_coach import itemdata
+from wow_forever_coach.gear import advice as gearadvice
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import sheets as gearsheets
+from wow_forever_coach.gear import sources as gearsources
+from wow_forever_coach.gear import tables as geartables
+from wow_forever_coach.gear import weapons as gearweapons
+from wow_forever_coach.gear import weights as gearweights
+from wow_forever_coach.gear import worn as gearworn
 
 DATA = Path(__file__).parent / "data"
 SPECS = {"priest-shadow": ("PRIEST", "shadow"), "priest-holy": ("PRIEST", "holy"),
@@ -184,8 +184,8 @@ def test_game_items_score_like_foreverdb(ref, ladders):
                         for k, v in c["stats"].items():
                             st[k] = (st.get(k) or 0) - (c["scored"].get(k) or 0) + (0 if c["when"].startswith("in ")
                                                                                      else v)
-                    # Nor a proc or on-use effect (ForeverDB counts them 0; ours: wowstats.itemeffects).
-                    # Set bonuses are the client's (#677): ForeverDB's score has its own share, raw.
+                    # Nor a proc or on-use effect (ForeverDB counts them 0; ours: wow_forever_coach.itemeffects).
+                    # Set bonuses are the client's (sam-dumont/wow-mcp#677): ForeverDB's score has its own share, raw.
                     info = {**{k: v for k, v in info.items() if k not in ("effect", "set")},
                             "stats": {k: v for k, v in st.items() if v},
                             "set": ref.weights["sets"].get(str(iid))}

@@ -1,7 +1,7 @@
 """The event cache answers a query from the rows of the feed and kinds it
 names, never from fewer rows than it matches: every answer equals the one a
 walk of the character's whole history gives, rows in the same order
-(wowstats.eventcache.candidates; the performance pass of 2026-11-29: one load
+(wow_forever_coach.eventcache.candidates; the performance pass of 2026-11-29: one load
 of the pages walked 58,000 rows 363 times)."""
 
 from __future__ import annotations
@@ -11,8 +11,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from tests.test_row_order import CF, CHAR, AnyOrderStore
-from wowstats import eventcache, logsql
-from wowstats.stores import in_write_order
+from wow_forever_coach import eventcache, logsql
+from wow_forever_coach.stores import in_write_order
 
 T0 = datetime(2026, 11, 12, 10, tzinfo=UTC)
 
@@ -112,8 +112,8 @@ def test_a_demo_character_with_first_name_rows_reads_the_store_s_rows(tmp_path):
     import time_machine
 
     from tests import degraded as D
-    from wowstats import names
-    from wowstats.mcp.store import Store as MStore
+    from wow_forever_coach import names
+    from wow_forever_coach.mcp.store import Store as MStore
 
     rows = D.rows_for("full")
     first = D.CHAR.split("-")[0]
@@ -145,7 +145,7 @@ def test_a_closed_stand_in_leaves_no_cache_for_its_port(tmp_path):
     process's event cache under that URL goes with it, else the later store
     is answered from the earlier one's rows (tests.degraded.VL.close)."""
     from tests import degraded as D
-    from wowstats import eventcache, ui
+    from wow_forever_coach import eventcache, ui
 
     vl = D.VL(D.rows_for("full", short=True))
     ui.App({"VIEW": "full", "VL_URL": vl.url, "MODEL3D": "off", "HOME": str(tmp_path),
@@ -165,7 +165,7 @@ FOLDED = [*QUERIES,
 def test_an_answer_kept_and_folded_after_an_upload_is_the_whole_walks():
     """A query's answer is kept per snapshot, and after a refresh that only
     added rows later than every row held (a session uploaded), its matches
-    or running stats take the new rows alone (#752: the same queries over a
+    or running stats take the new rows alone (sam-dumont/wow-mcp#752: the same queries over a
     character's whole history at every rebuild). A late row inside the
     history reads everything again. Each answer equals the whole walk."""
     import random

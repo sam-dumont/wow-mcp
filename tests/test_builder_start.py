@@ -1,4 +1,4 @@
-"""A start builds each person's set once (wowstats.prebuilt.start). On
+"""A start builds each person's set once (wow_forever_coach.prebuilt.start). On
 2026-12-05 every person's set was built a second time a minute after the
 start's first builds, with no upload between: the builder's chore fetched
 the suffix tables (itemsuffix.refresh) after the first pass, so the mark
@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from wowstats import itemsuffix, prebuilt, upstream
+from wow_forever_coach import itemsuffix, prebuilt, upstream
 
 TABLES = {"ItemBonus": "ParentItemBonusListID,Type,Value_0,Value_1\n12746,2,5,7266\n12746,5,14326,0\n",
           "ItemNameDescription": "ID,Description_lang\n14326,of the Elder\n",
@@ -142,7 +142,7 @@ class Slow(Person):
 def test_one_wake_checks_each_person_a_bounded_number_of_times(tables, monkeypatch):
     """A wake during a person's check checks that person again, once; it
     used to wake the whole pass, which marked the others still checking,
-    whose ends woke it again: checks back to back for good (#824)."""
+    whose ends woke it again: checks back to back for good (sam-dumont/wow-mcp#824)."""
     monkeypatch.setattr(prebuilt, "BUILDER", False)
     monkeypatch.setattr(prebuilt, "ON_BUILD", [])
     monkeypatch.setattr(prebuilt, "store_views", lambda: None)

@@ -10,7 +10,7 @@ import urllib.request
 
 import pytest
 
-from wowstats import httpserve, renderer, static, ui
+from wow_forever_coach import httpserve, renderer, static, ui
 
 
 @pytest.fixture
@@ -83,7 +83,7 @@ def test_a_client_gone_mid_answer_is_not_a_bug(monkeypatch, capsys):
     browser suite closes pages with requests in flight) was logged as a bug:
     the catch-all in _route wrote a 500 into the same dead socket and printed
     that second broken pipe's traceback (the 0.7.0 release gate's log)."""
-    from wowstats.analysis import pages
+    from wow_forever_coach.analysis import pages
 
     asked, left, done = threading.Event(), threading.Event(), threading.Event()
     real = pages.health
@@ -120,11 +120,11 @@ def test_a_client_gone_mid_answer_is_not_a_bug(monkeypatch, capsys):
 
 
 def test_closing_waits_for_the_requests_in_flight(monkeypatch):
-    """#614: a closed server's handler still at work (a page's request the
+    """sam-dumont/wow-mcp#614: a closed server's handler still at work (a page's request the
     browser left behind, in DuckDB) ran on as a daemon into interpreter exit,
     where glibc aborted the run after its tests passed. server_close() now
     returns once the handlers are through."""
-    from wowstats.analysis import pages
+    from wow_forever_coach.analysis import pages
 
     asked, through = threading.Event(), threading.Event()
     real = pages.health

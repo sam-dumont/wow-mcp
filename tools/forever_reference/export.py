@@ -13,7 +13,7 @@ the file's `source` (tools/forever_reference/upstream.py, pins below):
   same title (from the prerequisites), the quests it needs done first
   (breadcrumbs left out), each item's name (Forever's ItemSparse holds only
   the items Forever changed), the gear only one quest gives
-  (wowstats.quests: holding it means the quest was handed in), and each
+  (wow_forever_coach.quests: holding it means the quest was handed in), and each
   Craftsman's Writ's item, count and turn-in NPC (`writs`, with the
   reputation Polestar's Merchant's Favor guide gives the writs it routes).
 - Forever's client tables on wago.tools at the newest client build, read
@@ -46,7 +46,7 @@ the file's `source` (tools/forever_reference/upstream.py, pins below):
   percentile and the number of people, or the Codex's named exception
   (`codex`). Too few recordings: no `ideal` (unknown, never guessed).
   Polestar's Dungeons hub lists a dungeon "For your level" from its ideal
-  to its top; wowstats.plan.vsguide sets the advice against that list.
+  to its top; wow_forever_coach.plan.vsguide sets the advice against that list.
 
 Both at their pins, recorded in the file's `source`: forever-db at
 tools/forever-db-tag, the client build at data/kb/watch.json
@@ -85,9 +85,9 @@ OUT = Path(__file__).resolve().parents[2] / "data" / "forever-reference.json"
 
 
 def kb_rules() -> dict:
-    """The KB's rules.json (wowstats.kb.api)."""
+    """The KB's rules.json (wow_forever_coach.kb.api)."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from wowstats.kb import api  # noqa: PLC0415
+    from wow_forever_coach.kb import api  # noqa: PLC0415
 
     return api.document("rules.json")
 INSTANCE = {"1": "dungeon", "2": "raid"}
@@ -109,9 +109,9 @@ FOREVER_PRE: dict[str, list[int]] = {"4903": [98325]}
 
 def table(name: str, build: str) -> list[dict]:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from wowstats.upstream import Upstream, fetch_patiently  # noqa: PLC0415 - the repository's, on the path above
+    from wow_forever_coach.upstream import Upstream, fetch_patiently  # noqa: PLC0415 - the repository's, on the path above
 
-    try:  # a 5xx or a timeout is tried again within the job's budget (wowstats.upstream.fetch_patiently)
+    try:  # a 5xx or a timeout is tried again within the job's budget (wow_forever_coach.upstream.fetch_patiently)
         body = fetch_patiently(WAGO.format(table=name, build=build), timeout=120)
     except Upstream as e:
         raise SystemExit(f"wago.tools {name} {build}: {e}") from None
@@ -255,7 +255,7 @@ def only_rewards(db: Path, gear: dict, unavailable: set[int]) -> dict[str, int]:
 def reward_quests(db: Path, who: dict) -> dict[str, list]:
     """{quest id: [side, race mask, class mask, [items], [choices]]} for every
     quest with an item reward: where gear comes from for the items Polestar's
-    gear data has no source for (wowstats.gear, owner 2026-11-24: "knowing
+    gear data has no source for (wow_forever_coach.gear, owner 2026-11-24: "knowing
     where to get the item is the important"). Side 0 both, 1 Alliance, 2
     Horde; a mask of 0 is everyone."""
     out: dict[str, list] = {}
@@ -311,7 +311,7 @@ def quest_work(db: Path, wanted: set[str], sourced_npcs: set[int],
                ui_names: dict[str, str] | None = None) -> tuple[dict, dict]:
     """({quest id: [type, foe, bring, objectives]}, {npc id: [name, level min, level max,
     rank]}) for the quests in `wanted` (the ones that give gear): what a
-    quest really takes, for the gear advice (wowstats.questwork, owner
+    quest really takes, for the gear advice (wow_forever_coach.questwork, owner
     2026-11-25: "a few recos here are easier said than done"). `type` is
     forever-db's quest type (WORK_TYPES, else 0); `foe` the strongest
     creature its objectives send the player to (a kill target, or the one
@@ -400,7 +400,8 @@ FAVOR_GUIDE = Path("guides") / "forever" / "reputation" / "merchants-favor.guide
 
 
 def writs(db: Path, items: dict[str, str], polestar: Path) -> dict[str, list]:
-    """Forever's Craftsman's Writs (#708): quest id -> [writ item, [[item, count], ...] it asks (count null when
+    """Forever's Craftsman's Writs (sam-dumont/wow-mcp#708): quest id -> [writ item, [[item, count], ...] it asks (count
+    null when
     forever-db gives none), [turn-in NPCs], reputation or null]. The items and the turn-in NPCs are forever-db's
     (quest_objective, quest_end), else the NPC Polestar's Merchant's Favor guide hands it to; the reputation is
     that guide's (Forever's quest pages, for the writs it routes), null for the rest: the client and ForeverDB
@@ -485,7 +486,7 @@ def holidays(rows: list[dict], names: list[dict]) -> dict[str, dict]:
     durations_h}}. A looping holiday starts at its first date and comes back
     every sum(durations_h) hours, on for the first: Forever's three (1840-1842
     at 1.60.1.71309) run 168 h then wait 336 h, a 3-week rotation
-    (wowstats.forever.call_to_arms). The others list each start."""
+    (wow_forever_coach.forever.call_to_arms). The others list each start."""
     name = {r["ID"]: r["Name_lang"] for r in names}
     out = {}
     for r in sorted(rows, key=lambda r: i(r["ID"])):
@@ -514,7 +515,7 @@ def spec_plans(sparse: list[dict], items: list[dict], names: list[dict]) -> dict
     item id: specialisation spell}, names: {spell: its name}}, from ItemSparse
     RequiredAbility on a recipe item (Item ClassID 9): Plans: Enchanted
     Battlehammer needs Master Hammersmith (17040). A character who knows or
-    crafts one has that specialisation (wowstats.crafting.specialisation)."""
+    crafts one has that specialisation (wow_forever_coach.crafting.specialisation)."""
     recipe_items = {r["ID"] for r in items if r.get("ClassID") == "9"}
     plans = {r["ID"]: i(r["RequiredAbility"]) for r in sparse
              if r["ID"] in recipe_items and i(r.get("RequiredAbility")) > 0}
@@ -530,7 +531,7 @@ def faction_sides(rows: list[dict]) -> dict[str, dict]:
     `side` for a neutral one (the Steamwheedle Cartel's towns, Timbermaw
     Hold). A reputation's quartermaster sells to its side only: ForeverDB.net
     gives a vendor a side but no reputation one, and had Theramore's
-    quartermaster as the Horde's (wowstats.gear.refdata.foreverdb_sources)."""
+    quartermaster as the Horde's (wow_forever_coach.gear.refdata.foreverdb_sources)."""
     by_id = {r["ID"]: r for r in rows}
     out: dict[str, dict] = {}
     for fid, r in by_id.items():
@@ -836,7 +837,7 @@ def main(argv: list[str]) -> int:
         raise SystemExit(f"forever-db zones quests in areas client {build} doesn't name: {', '.join(unnamed)}")
 
     # uiMap id -> its name: where ForeverDB.net places a quest's giver, for a
-    # quest forever-db doesn't have yet (wowstats.forever.ui_map).
+    # quest forever-db doesn't have yet (wow_forever_coach.forever.ui_map).
     ui_maps = {r["ID"]: r["Name_lang"] for r in ui if r.get("Name_lang")}
     missing = sorted({str(s["zone"]) for ss in (gear.get("sources") or {}).values() for s in ss
                       if s.get("kind") == "drop" and s.get("zone")} - set(out_areas), key=int)

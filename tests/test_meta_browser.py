@@ -21,8 +21,8 @@ from datetime import date  # noqa: E402
 
 from tests.test_browser import Catalog, settled, wait_count  # noqa: E402
 from tests.test_public_view import CHAR, PoisonStore  # noqa: E402
-from wowstats import classmeta, itemcard, news, publish, static, ui, views  # noqa: E402
-from wowstats.plan import facts  # noqa: E402
+from wow_forever_coach import classmeta, itemcard, news, publish, static, ui, views  # noqa: E402
+from wow_forever_coach.plan import facts  # noqa: E402
 
 # The priest's level: 32, or 60 for the raid prep (a fresh App, so a fresh cache).
 LEVEL = {"v": 32}
@@ -98,7 +98,7 @@ def open_page(pw, engine, url, width):
     pg.goto(url)
     # Click only once the first draw is in: while the character's header
     # still fills, the category row moves down under the pointer, and
-    # WebKit's click on "Talents & class" landed beside it (#574: the page
+    # WebKit's click on "Talents & class" landed beside it (sam-dumont/wow-mcp#574: the page
     # stayed on Equipment and never asked for the meta).
     settled(pg, 60)
     pg.get_by_role("tab", name="Character", exact=True).click()

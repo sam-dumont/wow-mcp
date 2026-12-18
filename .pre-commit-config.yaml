@@ -19,7 +19,7 @@ repos:
         name: fixtures are the generator's output
         entry: uv run --frozen python tools/fixtures/generate.py --check
         language: system
-        files: ^(tools/fixtures/|wowstats/|tests/data/|tests/analysis/)
+        files: ^(tools/fixtures/|wow_forever_coach/|tests/data/|tests/analysis/)
         pass_filenames: false
       - id: shipper-bundle
         name: shipper/wow_stats.py is the build of shipper/parts/

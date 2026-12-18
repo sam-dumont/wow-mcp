@@ -14,10 +14,10 @@ import warnings
 import pytest
 
 from tests.test_layer_pages import CHAR, SeedVL, seed_rows
-from wowstats import eventcache, stores
-from wowstats.analysis import copies, drive, pages
-from wowstats.mcp import tools as T
-from wowstats.mcp.store import Store as MStore
+from wow_forever_coach import eventcache, stores
+from wow_forever_coach.analysis import copies, drive, pages
+from wow_forever_coach.mcp import tools as T
+from wow_forever_coach.mcp.store import Store as MStore
 
 warnings.filterwarnings("ignore", module="boring_semantic_layer")
 DEATH = {"_time": "2026-11-17T20:10:00.000Z", "feed": "wow-recorder", "char": CHAR, "_msg": "death Duskwood",

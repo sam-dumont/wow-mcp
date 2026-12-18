@@ -1,4 +1,4 @@
-"""The exports' patience with wago.tools (wowstats.upstream.fetch_patiently): on 16 Dec 2026 a 504 and then a
+"""The exports' patience with wago.tools (wow_forever_coach.upstream.fetch_patiently): on 16 Dec 2026 a 504 and then a
 timeout from wago.tools failed two exports in CI on their first try. A 5xx is tried again with a growing wait
 inside one budget per job; a 4xx never is; a spent budget says which host and how long it tried."""
 
@@ -9,7 +9,7 @@ import threading
 
 import pytest
 
-from wowstats import upstream
+from wow_forever_coach import upstream
 
 
 def serve(answers: list[int]):
@@ -86,8 +86,8 @@ def test_a_serving_process_never_waits_for_wago_in_a_request(tmp_path, monkeypat
     """17 Dec 2026: the local demo's page stayed busy past 6 minutes, an answer waiting on wago.tools' tables
     (120 to 180 s a table). In `ui` and the processes it starts (LATER_ENV) a reader answers at once with what
     it has, the tables come in their own thread, and the answer made without one names its file as an input."""
-    from wowstats import answerdeps, itemcard, items, talents
-    from wowstats.analysis import kb
+    from wow_forever_coach import answerdeps, itemcard, items, talents
+    from wow_forever_coach.analysis import kb
 
     gate = threading.Event()
     asked: list[str] = []
@@ -124,7 +124,7 @@ def test_a_serving_process_never_waits_for_wago_in_a_request(tmp_path, monkeypat
 
 def test_without_the_flag_the_caller_fetches(tmp_path, monkeypatch):
     """A test, the publisher or a CLI (no LATER_ENV) gets the table in the same call, as before."""
-    from wowstats import items
+    from wow_forever_coach import items
 
     monkeypatch.delenv(upstream.LATER_ENV, raising=False)
     monkeypatch.setattr(upstream, "fetch", lambda url, timeout=30: b'{"version": "1.60.1.71427"}' if "/api/builds/" in url

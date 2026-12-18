@@ -1,4 +1,4 @@
-"""The memory report after each rebuild (wowstats.memreport): the sampled
+"""The memory report after each rebuild (wow_forever_coach.memreport): the sampled
 size against an exact walk, shared objects counted once, a container that
 changes under the read, and the report's shape without any name in it."""
 
@@ -9,7 +9,7 @@ import random
 import sys
 import threading
 
-from wowstats import eventcache, memreport
+from wow_forever_coach import eventcache, memreport
 
 TOLERANCE = 0.10  # memreport.SAMPLE's measured error is under 3 %
 
@@ -110,7 +110,7 @@ def test_a_copy_in_use_is_not_waited_for():
 
     con = duckdb.connect()
     con.execute("CREATE TABLE t AS SELECT range AS x FROM range(100000)")
-    from wowstats.analysis.copies import Copy
+    from wow_forever_coach.analysis.copies import Copy
 
     cp = Copy.__new__(Copy)
     cp.lock, cp.closed, cp.con = threading.RLock(), False, con
@@ -146,7 +146,7 @@ def test_a_failing_part_never_raises(monkeypatch, capsys):
 def test_a_catalog_holder_is_one_entry(monkeypatch):
     """A module holder that is one object, not a dict (the client tables'
     catalogs the publisher reads): counted as one entry, sized."""
-    from wowstats import itemcard
+    from wow_forever_coach import itemcard
 
     held = eventcache._Entry(rows=history(2_000))  # one of our objects, as a catalog is
     monkeypatch.setattr(itemcard, "_shared", held)
@@ -156,12 +156,12 @@ def test_a_catalog_holder_is_one_entry(monkeypatch):
 
 def test_every_cache_the_line_reports_is_read_without_error(monkeypatch):
     """Each holder the caches block names exists, and an open analysis copy
-    is sized: on 0.16.11 a copy's sizing read an attribute #819 had removed,
+    is sized: on 0.16.11 a copy's sizing read an attribute sam-dumont/wow-mcp#819 had removed,
     and every report said `"error":"AttributeError"` in place of its caches
-    (#825)."""
+    (sam-dumont/wow-mcp#825)."""
     import importlib
 
-    from wowstats.analysis import copies, drive  # noqa: F401 - the workspaces part reads it when loaded
+    from wow_forever_coach.analysis import copies, drive  # noqa: F401 - the workspaces part reads it when loaded
 
     for mod, attr in memreport.HOLDERS:
         assert hasattr(importlib.import_module(mod), attr), f"{mod}.{attr}"
@@ -184,7 +184,7 @@ def test_every_cache_the_line_reports_is_read_without_error(monkeypatch):
     assert list(errors(caches)) == []
     assert caches["copies"]["open"] == 1 and caches["copies"]["bytes"] > 0
     assert "workspaces" in caches
-    loaded = {f"{m.removeprefix('wowstats.')}.{a}" for m, a in memreport.HOLDERS
+    loaded = {f"{m.removeprefix('wow_forever_coach.')}.{a}" for m, a in memreport.HOLDERS
               if getattr(sys.modules[m], a) is not None}
     assert loaded <= set(caches)
 

@@ -1,7 +1,7 @@
 """Writes data/travel-reference.json: the flight paths (where each one is,
 which side may use it, where it flies and for how much) and who sells each
 profession pattern, where, so an answer can say "Pattern: Mooncloth, 2g
-from Qia in Winterspring (61.2, 37.2); fly to Everlook" (wowstats.travel).
+from Qia in Winterspring (61.2, 37.2); fly to Everlook" (wow_forever_coach.travel).
 
 Two sources, both in the required set (docs/design/coaching.md, decision 4):
 
@@ -11,7 +11,7 @@ Two sources, both in the required set (docs/design/coaching.md, decision 4):
   2 on the Horde one) and TaxiPath (each direct flight and its fare in
   copper). The tables carry no flight time: TaxiPath has the fare only, and
   TaxiPathNode the track, not a speed. A flight's time is the character's
-  own measured one (the Recorder's taxi and land records, wowstats.travel),
+  own measured one (the Recorder's taxi and land records, wow_forever_coach.travel),
   never an estimate made here.
 - Polestar's release zip at tools/polestar-tag (tools/polestar_codex.py,
   GPL-3.0; its Codex data notice Polestar_Codex/LICENSE-DATA.txt):
@@ -49,7 +49,7 @@ OUT = ROOT / "data" / "travel-reference.json"
 def watched_build() -> str:
     """The client build the KB watch took (watch.json in the KB, tools/kb/watch.py)."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from wowstats.kb import api  # noqa: PLC0415
+    from wow_forever_coach.kb import api  # noqa: PLC0415
 
     return api.document("watch.json")["client_build"]["known"]
 
@@ -72,7 +72,7 @@ def i(v) -> int:
 
 def wago(table: str, build: str) -> list[dict]:
     sys.path.insert(0, str(ROOT))
-    from wowstats.upstream import WAGO_URL, fetch_patiently, table_url
+    from wow_forever_coach.upstream import WAGO_URL, fetch_patiently, table_url
 
     body = fetch_patiently(table_url(WAGO_URL, table, build), timeout=180)
     if not body:

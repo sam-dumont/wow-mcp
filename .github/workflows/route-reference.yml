@@ -32,7 +32,7 @@ on:
       - tools/wowsims_talents.py
       - tools/kb/export.py
       - tools/kb/embed.py
-      - wowstats/analysis/embed.py
+      - wow_forever_coach/analysis/embed.py
       - tools/kb/rebuild.py
       - tools/kb/checkout.py
       - tools/polestar-tag
@@ -76,7 +76,7 @@ on:
       - tools/wowsims_talents.py
       - tools/kb/export.py
       - tools/kb/embed.py
-      - wowstats/analysis/embed.py
+      - wow_forever_coach/analysis/embed.py
       - tools/kb/rebuild.py
       - tools/kb/checkout.py
       - tools/polestar-tag

@@ -24,8 +24,8 @@ import pytest
 
 from tests import degraded as D
 from tests.invariants import histories as H
-from wowstats import stores
-from wowstats.analysis.sql import QueryError
+from wow_forever_coach import stores
+from wow_forever_coach.analysis.sql import QueryError
 
 pytestmark = pytest.mark.usefixtures("demo_clock")
 
@@ -79,8 +79,8 @@ def analysis_env(tmp_path, monkeypatch):
 
 
 def _mcp(url: str, env: dict):
-    from wowstats.mcp import tools as T
-    from wowstats.mcp.store import Store as MStore
+    from wow_forever_coach.mcp import tools as T
+    from wow_forever_coach.mcp.store import Store as MStore
 
     # Each store its own analysis state: a run one store started isn't the other's.
     state = Path(env["ANALYSIS_STATE_DIR"]) / str(abs(hash(url)))
@@ -109,9 +109,9 @@ def test_a_cut_text_says_more(analysis_env):
 
 def _fresh() -> None:
     """No answer kept from an earlier store: each run reads its own."""
-    from wowstats.analysis import copies, drive
-    from wowstats.mcp import tools as T
-    from wowstats.plan import planner
+    from wow_forever_coach.analysis import copies, drive
+    from wow_forever_coach.mcp import tools as T
+    from wow_forever_coach.plan import planner
 
     planner._CACHE.clear()
     T._VIEWS.clear()
@@ -142,7 +142,7 @@ STORING = {"propose_finding", "analysis_submit"}
 
 
 def _every_tool(call) -> dict:
-    from wowstats.mcp import tools as T
+    from wow_forever_coach.mcp import tools as T
 
     out = {}
     # check_plan reads the plan plan_session keeps: ask it before one is made,
@@ -209,7 +209,7 @@ def test_every_tool_refuses_or_answers_whole(analysis_env, monkeypatch, trouble)
 
 @pytest.mark.parametrize("trouble", ["store down", "a second over a page"])
 def test_the_page_refuses_rather_than_shows_a_part(tmp_path, monkeypatch, trouble):
-    from wowstats import ui
+    from wow_forever_coach import ui
 
     monkeypatch.setenv("WOW_ITEMS", "off")
     if trouble == "store down":
@@ -234,7 +234,7 @@ def test_the_page_refuses_rather_than_shows_a_part(tmp_path, monkeypatch, troubl
 
 
 def test_a_dimension_outside_a_metric_is_refused(demo_layer):
-    from wowstats.analysis import semantic
+    from wow_forever_coach.analysis import semantic
 
     dims = [d["name"] for d in semantic.catalogue()["dimensions"]]
     pairs = 0

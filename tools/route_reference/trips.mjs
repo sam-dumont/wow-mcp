@@ -2,7 +2,7 @@
 // the quests Polestar's dungeon guides pick up before a run and hand in
 // after it (lookup/pickup/<key>, lookup/handin/<key>), where each is given and
 // taken, and the travel between them, so a trip can be timed from wherever
-// the player stands (wowstats/plan/tripcost.py replays the same rules on the
+// the player stands (wow_forever_coach/plan/tripcost.py replays the same rules on the
 // player's own quests).
 //
 // Polestar builds those two guides in the game, in Lua, from its Codex pages
@@ -837,7 +837,7 @@ export function buildTrips({ ps, travel, params, frames, outDir }) {
 	const fr = JSON.parse(fs.readFileSync(path.join(outDir, 'forever-reference.json'), 'utf8'));
 	// instance map -> { area, areas (the instance's and the same-named area
 	// the client zones its quests in: Gnomeregan 721/133, Razorfen Kraul
-	// 491/1717, Uldaman 1337/1517, Zul'Farrak 1176/978; wowstats/forever.py
+	// 491/1717, Uldaman 1337/1517, Zul'Farrak 1176/978; wow_forever_coach/forever.py
 	// dungeon_area), name, min }
 	// The instance's own area is the map's (fr.maps[map].area): the areas list
 	// every room of a dungeon too (Dire Maul's "The Maul UNUSED"). Its twins
@@ -949,7 +949,7 @@ export function buildTrips({ ps, travel, params, frames, outDir }) {
 		quests[id] = out;
 	}
 	// The tours each side gets with nothing done, standing at the entrance:
-	// the reference the runtime port (wowstats/plan/tripcost.py) must replay.
+	// the reference the runtime port (wow_forever_coach/plan/tripcost.py) must replay.
 	const graph = {
 		// A TravelData row without its id (a Lua nil first) reads shifted: no leg names it, so it is left out.
 		taxi: (travel.taxi.nodes || []).filter((n) => Number.isInteger(n.id) && Number.isInteger(n.faction))
@@ -994,7 +994,7 @@ export function buildTrips({ ps, travel, params, frames, outDir }) {
 	for (const m of uiMap.sort((a, b) => a.ui_map - b.ui_map)) frameOut[m.ui_map] = [m.map, m.left, m.right, m.top, m.bottom];
 	return {
 		schema: 2, // Quest XP is null when the source omits it; earlier exports wrote zero.
-		about: 'A dungeon trip\'s quests and travel, from Polestar\'s pick-up and hand-in rules (addon/Polestar/Dungeons/Pickup.lua, Handin.lua) ported to tools/route_reference/trips.mjs: per dungeon (instance Map id) its page of quests and its entrance in world yards [continent, x north, y west]; per quest what the rules read (g: givers, e: enders, each [c, x, y, side bits, npc/object key]; gi/ei: given/taken inside only (gi_sides: eligible sides when restricted); obj_s: objectives\' seconds); the travel network (flight masters, legs, boats); the uiMap frames [continent, left, right, top, bottom]; and per side the tours with nothing done, standing at the entrance, that wowstats/plan/tripcost.py must replay; a dungeon run in wings has the same page and tours per wing (wings).',
+		about: 'A dungeon trip\'s quests and travel, from Polestar\'s pick-up and hand-in rules (addon/Polestar/Dungeons/Pickup.lua, Handin.lua) ported to tools/route_reference/trips.mjs: per dungeon (instance Map id) its page of quests and its entrance in world yards [continent, x north, y west]; per quest what the rules read (g: givers, e: enders, each [c, x, y, side bits, npc/object key]; gi/ei: given/taken inside only (gi_sides: eligible sides when restricted); obj_s: objectives\' seconds); the travel network (flight masters, legs, boats); the uiMap frames [continent, left, right, top, bottom]; and per side the tours with nothing done, standing at the entrance, that wow_forever_coach/plan/tripcost.py must replay; a dungeon run in wings has the same page and tours per wing (wings).',
 		rules: { ...RULES, run_speed: params.runSpeed, detour: { 0: params.detour0, 1: params.detour1 }, flight_speed: params.flightSpeed,
 			flight_stop: FLIGHT_STOP, flight_overhead: params.flightOverhead, transport_wait: params.transportWait ?? 1, talk_s: talk },
 		frames: frameOut,

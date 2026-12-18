@@ -1,4 +1,4 @@
-"""#752: a request someone waits on (a variant, an MCP call) runs ahead of
+"""sam-dumont/wow-mcp#752: a request someone waits on (a variant, an MCP call) runs ahead of
 the background builds: a gear click took 211 s while 20 accounts built."""
 
 from __future__ import annotations
@@ -6,7 +6,7 @@ from __future__ import annotations
 import threading
 import time
 
-from wowstats import prebuilt, priority
+from wow_forever_coach import prebuilt, priority
 
 
 def _busy(s: float) -> None:

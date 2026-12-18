@@ -34,7 +34,7 @@ RULES: list[tuple[str, list[str]]] = [
     # Can change every test: the safe fallback.
     (r"^(tests/conftest\.py|tests/__init__\.py|pyproject\.toml|uv\.lock|Dockerfile|Makefile)$", [FULL]),
     # The package itself: every module and test imports it.
-    (r"^wowstats/(__init__|project)\.py$", [FULL]),
+    (r"^wow_forever_coach/(__init__|project)\.py$", [FULL]),
     # A test file: itself. A sub-conftest: the tests under it. Any other
     # module under tests/ (a helper, a fake, a fixture builder): the tests
     # that import it, however deep.
@@ -44,8 +44,9 @@ RULES: list[tuple[str, list[str]]] = [
     # Browser-facing code: the pages, their styles and scripts, what renders them.
     (r"^web/model3d/", ["tests/test_*model3d*.py", "tests/test_m3d*.py", "tests/test_3dcases.py"]),
     (r"^web/", [BROWSER]),
-    (r"^wowstats/(ui|views|static|pictures)\.py$", [BROWSER, OWN]),
-    (r"^wowstats/mcp/helppage\.(css|js|py)$", ["tests/test_help_full_browser.py", "tests/mcp/test_helppage.py", OWN]),
+    (r"^wow_forever_coach/(ui|views|static|pictures)\.py$", [BROWSER, OWN]),
+    (r"^wow_forever_coach/mcp/helppage\.(css|js|py)$",
+     ["tests/test_help_full_browser.py", "tests/mcp/test_helppage.py", OWN]),
     (r"^site/", ["tests/test_browser.py", "tests/test_links.py"]),
     # The knowledge base: its tests only.
     (r"^(data/kb\.lock|data/kb-changes/|data/kb-reference|tools/kb/)",
@@ -54,10 +55,10 @@ RULES: list[tuple[str, list[str]]] = [
     (r"^shipper/", ["tests/test_shipper*.py", "tests/test_recorder_install.py", "tests/test_windows_e2e.py"]),
     # The modules that register MCP tools: the registry's checks (description
     # length, schemas) import only tools.py, so a long description in
-    # analysistools passed locally and failed CI (PR #40).
-    (r"^wowstats/mcp/(analysis|class|plan)tools\.py$", [OWN, "tests/mcp/test_tools.py"]),
+    # analysistools passed locally and failed CI (PR sam-dumont/wow-mcp#40).
+    (r"^wow_forever_coach/mcp/(analysis|class|plan)tools\.py$", [OWN, "tests/mcp/test_tools.py"]),
     # Package code: the module's own tests plus every test importing it.
-    (r"^wowstats/.*\.py$", [OWN]),
+    (r"^wow_forever_coach/.*\.py$", [OWN]),
     # Dev scripts the tests run as subprocesses (the demo seed behind the page snapshots).
     (r"^dev/", [NAMED]),
     # Data files and their exporters.
@@ -68,7 +69,7 @@ RULES: list[tuple[str, list[str]]] = [
     (r"^tools/", ["tests/test_audit_deps.py", "tests/test_release.py", "tests/test_release_kb.py",
                   "tests/test_workflow_guard.py"]),
     # The install steps are app data too: /start, /help/ and the shipper's
-    # preflight read them (a docs-only rule missed test_tenancy, PR #14).
+    # preflight read them (a docs-only rule missed test_tenancy, PR sam-dumont/wow-mcp#14).
     (r"^docs/videos/steps\.json$", ["tests/test_tenancy.py", "tests/test_addon_lists.py", "tests/test_missing.py",
                                      "tests/test_preflight.py", "tests/test_links.py", "tests/test_manual.py",
                                      "tests/test_start_browser.py"]),
@@ -97,7 +98,7 @@ def all_tests() -> tuple[str, ...]:
 @functools.lru_cache(maxsize=1)
 def module_names() -> frozenset[str]:
     out = set()
-    for p in (ROOT / "wowstats").rglob("*.py"):
+    for p in (ROOT / "wow_forever_coach").rglob("*.py"):
         parts = p.relative_to(ROOT).with_suffix("").parts
         out.add(".".join(parts[:-1] if parts[-1] == "__init__" else parts))
     return frozenset(out)
@@ -123,7 +124,7 @@ def _imports(node: ast.AST, pkg: list[str], lazy: bool = False):
 
 @functools.cache
 def direct_imports(rel: str, own: bool = False) -> frozenset[str]:
-    """wowstats modules a file imports. A test's imports all count (a lazy import in a test
+    """wow_forever_coach modules a file imports. A test's imports all count (a lazy import in a test
     function is how the page tests reach `analysis.pages`). Inside the package (`own=True`) a
     top-level import counts, and one inside a function only when it names a module of the
     same package: analysis.pages imports the semantic layer inside the function that needs
@@ -142,7 +143,7 @@ def direct_imports(rel: str, own: bool = False) -> frozenset[str]:
 
 @functools.cache
 def reach(module: str) -> frozenset[str]:
-    """Every wowstats module that importing `module` pulls in, itself included."""
+    """Every wow_forever_coach module that importing `module` pulls in, itself included."""
     seen, todo = set(), [module]
     while todo:
         m = todo.pop()
@@ -158,7 +159,7 @@ def reach(module: str) -> frozenset[str]:
 
 @functools.cache
 def importers(path: str) -> list[str]:
-    """Test files that reach wowstats/<...>/<module>.py through their imports, however deep:
+    """Test files that reach wow_forever_coach/<...>/<module>.py through their imports, however deep:
     a snapshot test imports `ui` and gets the analysis modules from it, never by name."""
     parts = Path(path).with_suffix("").parts
     if parts[-1] == "__init__":
@@ -169,7 +170,7 @@ def importers(path: str) -> list[str]:
     # A browser file counts only when it imports the module itself: through
     # the server it reaches everything, and runs for that only when a rule
     # names it.
-    # A test that names the dotted module (`wowstats.coverage` in a call
+    # A test that names the dotted module (`wow_forever_coach.coverage` in a call
     # path or a lazy import string) counts too.
     named = re.compile(rf"{re.escape(target)}\b")
     return [t for t in all_tests() if target in direct_imports(t)
@@ -232,8 +233,8 @@ def _every_file_readers() -> frozenset[str]:
 
 # Folders whose files the product serves or ships: a file there that no
 # module can be shown to read is unproven, so it runs everything.
-SERVED = ("web/", "wowstats/", "deploy/", "shipper/")
-PRODUCT = ("wowstats", "shipper", "tools")
+SERVED = ("web/", "wow_forever_coach/", "deploy/", "shipper/")
+PRODUCT = ("wow_forever_coach", "shipper", "tools")
 
 
 # The scope's own files name every folder in their rules: as readers they
@@ -249,7 +250,7 @@ def product_modules() -> tuple[str, ...]:
 
 @functools.cache
 def product_readers(path: str) -> tuple[str, ...]:
-    """Modules of the product (wowstats/, shipper/, tools/) that can read a
+    """Modules of the product (wow_forever_coach/, shipper/, tools/) that can read a
     non-Python file: their source names its path or file name; or builds a
     path into its folder from the folder's name and then a name it doesn't
     write out (`WEB = ROOT / "web"`, then `WEB / name`: how a server serves
@@ -301,7 +302,7 @@ def through_product(path: str) -> tuple[bool, set[str]]:
         return path.startswith(SERVED), set()
     out: set[str] = set()
     for m in mods:
-        if m.startswith("wowstats/"):
+        if m.startswith("wow_forever_coach/"):
             out |= set(globs(f"tests/test_{Path(m).stem}*.py")) | set(importers(m)) | readers(m)
         else:
             out |= _stem_users(m)

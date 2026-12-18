@@ -1,4 +1,4 @@
-"""The knowledge base's files against their schema (wowstats.kb.schema):
+"""The knowledge base's files against their schema (wow_forever_coach.kb.schema):
 every rule, statement and contradiction sourced, scoped, dated and checked,
 citing only allow-listed domains, never surer than its sources; the code's
 own rules don't share a name with a research lane's (the lane's would win
@@ -10,11 +10,11 @@ from datetime import UTC, datetime
 
 import pytest
 
-from wowstats import kbcheck
-from wowstats.analysis import kb
-from wowstats.kb import api
-from wowstats.kb import schema as kbschema
-from wowstats.kb import statements as kbstatements
+from wow_forever_coach import kbcheck
+from wow_forever_coach.analysis import kb
+from wow_forever_coach.kb import api
+from wow_forever_coach.kb import schema as kbschema
+from wow_forever_coach.kb import statements as kbstatements
 
 # The research lanes, by name (research/<lane>.json in the KB, one level).
 RESEARCH = sorted(n.removeprefix("research/").removesuffix(".json") for n in api.names("research/")
@@ -68,7 +68,7 @@ def test_the_loader_refuses_nothing_shipped():
     assert k.meta["rules_refused"] == []
     # A superseded or expired statement is left out by design until the weekly
     # job removes it (2026-11-20: a refresh's 6 `supersedes` failed this count
-    # and the run died before its PR, #105).
+    # and the run died before its PR, sam-dumont/wow-mcp#105).
     docs = [lane(name) for name in RESEARCH]
     today = datetime.now(UTC).date()
     for kind, key in (("kb-fact", "facts"), ("kb-note", "notes")):
@@ -196,7 +196,7 @@ def test_a_relay_and_what_it_relays_are_one_origin(allow):
 
 def test_the_raid_tier_statements_left_with_their_only_source():
     # The JudgeHype seeding pass (2026-11-20) read Wowhead's lists alone, JudgeHype's French copy beside them.
-    # No Wowhead data (#596): the conversion to fact rows (2026-12-07) retired them, each with why.
+    # No Wowhead data (sam-dumont/wow-mcp#596): the conversion to fact rows (2026-12-07) retired them, each with why.
     doc = lane("class-meta")
     assert not [g for g in doc["groups"] if g.endswith(":raid-tier")]
     gone = api.document("research-history.json")["retired"]
@@ -205,7 +205,7 @@ def test_the_raid_tier_statements_left_with_their_only_source():
 
 
 def test_a_class_guide_record_keeps_its_class_topic_and_levels(allow):
-    """2026-11-22 (#99): the model pass superseded two shaman class-guide
+    """2026-11-22 (sam-dumont/wow-mcp#99): the model pass superseded two shaman class-guide
     records with flat ones (no class, topic "shaman", no levels); the schema
     passed them and only tests/test_classguide.py caught it, after the PR was
     open. The classes lane's shape is now the schema's, so the job's check

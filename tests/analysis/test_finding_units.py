@@ -2,7 +2,7 @@
 on a value whose unit it doesn't fit: a reviewer got "{n:pct}" kept on a
 plain count, rendered "2%" (owner, 2026-11-23). The unit comes from the
 semantic layer: the metric a metric_query names, or, for a raw query, the
-columns each output column's expression reads (wowstats.analysis.lineage):
+columns each output column's expression reads (wow_forever_coach.analysis.lineage):
 an alias kept no unit and `played_s AS n` was kept as "Level 34 took 7100%"
 (pre-release check, 2026-11-23). A value whose unit can't be told gets
 neither format."""
@@ -96,7 +96,7 @@ def test_a_count_or_an_unknown_unit_gets_no_pct(env):  # noqa: F811
 
 
 def test_every_copper_name_declares_copper():
-    from wowstats.analysis import semantic
+    from wow_forever_coach.analysis import semantic
 
     cat = semantic.catalogue()
     for column in cat["metrics"] + cat["dimensions"]:
@@ -105,7 +105,7 @@ def test_every_copper_name_declares_copper():
 
 
 def test_gold_on_a_copper_dimension_stands(env):  # noqa: F811
-    from wowstats.money import price_text
+    from wow_forever_coach.money import price_text
 
     q = {"metrics": ["spells_trainable_now"], "group_by": ["spell_id", "training_rank_copper"],
          "where": [{"dimension": "training_rank_copper", "op": ">", "value": 0}], "order_by": ["spell_id"], "limit": 1}
@@ -123,7 +123,7 @@ def test_gold_on_a_copper_dimension_stands(env):  # noqa: F811
 
 def test_gold_on_a_sem_view_copper_column_stands(env):  # noqa: F811
     from tests.analysis.test_drive import CHAR
-    from wowstats.analysis import drive
+    from wow_forever_coach.analysis import drive
 
     sql = "SELECT cost_copper FROM sem_class_spells WHERE cost_copper > 0 ORDER BY spell_id LIMIT 1"
     row = drive.workspace(env, CHAR).judge.first_row(sql)

@@ -117,7 +117,7 @@ def test_every_sent_append_reaches_the_disk(shipper, tmp_path, monkeypatch, call
         (tmp_path / "config.toml").write_text(
             f"wow_dir = '{tmp_path / 'no-wow'}'\narchive_dir = '{arch}'\nlog_file = '{tmp_path / 'log'}'\n"
             f"[ship]\nurl = '{store.url}'\nuser = 'u'\npassword = 'password-long-enough'\n")
-        monkeypatch.setenv("WOW_STATS_CONFIG", str(tmp_path / "config.toml"))
+        monkeypatch.setenv("WOW_FOREVER_COACH_CONFIG", str(tmp_path / "config.toml"))
         shipper.configure()
         lines = [json.dumps(event(n), separators=(",", ":")).encode() + b"\n" for n in range(60)]
         shipper.SPOOL.mkdir(parents=True)

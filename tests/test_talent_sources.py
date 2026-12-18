@@ -11,9 +11,9 @@ from __future__ import annotations
 import pytest
 
 from tests import degraded as D
-from wowstats.analysis import drive
-from wowstats.mcp import tools as T
-from wowstats.mcp.store import Store as MStore
+from wow_forever_coach.analysis import drive
+from wow_forever_coach.mcp import tools as T
+from wow_forever_coach.mcp.store import Store as MStore
 
 SHADOWFORM = 15473  # a Priest talent's own spell (data/class-reference.json, from the client's tables)
 LEARNED = "2026-11-16T19:00:00.000Z"

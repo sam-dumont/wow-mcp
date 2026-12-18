@@ -1,4 +1,4 @@
-"""MCP Tasks (io.modelcontextprotocol/tasks, SEP-2663; wowstats/mcp/tasks.py):
+"""MCP Tasks (io.modelcontextprotocol/tasks, SEP-2663; wow_forever_coach/mcp/tasks.py):
 a cold analysis call runs as a task for a client that opts in, polled to its
 answer, cancelled, expired; only its maker reads it; a warm call, a busy
 caller and a client without the extension get the answer inline, as before."""
@@ -20,8 +20,8 @@ from mcp.shared.exceptions import MCPError
 
 from tests.mcp import fakes, inmem, oauth_client
 from tests.mcp.test_server import ctx, lab, stores  # noqa: F401 - the fixtures
-from wowstats.analysis import drive
-from wowstats.mcp import analysistools, server, tasks, tools
+from wow_forever_coach.analysis import drive
+from wow_forever_coach.mcp import analysistools, server, tasks, tools
 
 C = fakes.CHAR
 SQL = {"char": C, "query": "SELECT level FROM per_level ORDER BY level"}

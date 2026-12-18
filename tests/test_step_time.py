@@ -6,7 +6,7 @@ every jump, whatever the page lists (audit 2026-11-28, F10)."""
 
 from __future__ import annotations
 
-from wowstats import insights, views
+from wow_forever_coach import insights, views
 
 
 def _rows(n_jumps: int) -> list[dict]:

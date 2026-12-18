@@ -34,7 +34,7 @@ from .recorder import EVENT_BASE
 # isn't saved anywhere. The server anchors it to a level start instead:
 # played - playedThisLevel is /played when that level began, a fixed point,
 # and Polestar's splits plus the Recorder's time carry it to now
-# (wowstats.views.played_total). It holds whenever no ding came between
+# (wow_forever_coach.views.played_total). It holds whenever no ding came between
 # that login and the save.
 DS_LOGGED_IN = 5_000_000_000
 
@@ -95,7 +95,7 @@ def altoholic_played(acct: Path, only: set[str] | None = None) -> list[dict]:
 # mainline branch (AddonFactory isForever implies isMainline). Every table
 # is account-wide and keyed by the character id of DataStore_CharacterIDs
 # (ds_names). Only the account's own roster is ever sent, and only the
-# fields in ALTO_KEYS; wowstats/otherplayers.py screens /ingest with a copy.
+# fields in ALTO_KEYS; wow_forever_coach/otherplayers.py screens /ingest with a copy.
 # Never read, by design: Agenda Contacts (the friends list) and Calendar
 # (event titles other players write), the guild banks and guild members'
 # gear (Containers/Inventory _Guilds), Mails (senders, subjects, bodies),
@@ -133,7 +133,7 @@ def altoholic_played(acct: Path, only: set[str] | None = None) -> list[dict]:
 #   WeeklyResetHour. Empty until a lockout exists (raids open 2026-12-09).
 
 # What each Altoholic event may carry besides EVENT_BASE (the shipper's
-# allowlist; wowstats/otherplayers.py ALTO_KEYS is the /ingest copy,
+# allowlist; wow_forever_coach/otherplayers.py ALTO_KEYS is the /ingest copy,
 # tests/test_otherplayers.py keeps them equal). "sheet" is the
 # wow-character snapshot with source altoholic.
 ALTO_STATS = ("health_max", "power_type", "power_max", "strength", "agility", "stamina", "intellect", "armor",
@@ -452,7 +452,7 @@ def extract_altoholic_gear(acct: Path, chars: dict[str, dict], state: dict, out:
     Polestar and Syndicator sheet, gear_of) and its bags and bank (wow-bags,
     source altoholic), one event per character each time it changes, dated
     by DataStore's lastUpdate. The server keeps every source's reads apart
-    and picks the newest (wowstats.gear.pick_sheet, newest_bags)."""
+    and picks the newest (wow_forever_coach.gear.pick_sheet, newest_bags)."""
     names = ds_names(acct)
     if not names:
         return

@@ -51,7 +51,7 @@ at 60 PvE, or PvP when picked on the gear page (the MCP `gear` tool reads the sa
 
 ## Who an item is built for
 
-`wowstats/gearfit.py` labels an upgrade made for another spec, from the same weights as the score (rules
+`wow_forever_coach/gearfit.py` labels an upgrade made for another spec, from the same weights as the score (rules
 in the KB's `research/gear-fit.json`). Hybrids get "Fine while levelling" until their 31-point talent.
 
 ## Checked against published gear tables

@@ -40,8 +40,8 @@ Rules:
 
 - Answer side: strip URLs and Markdown link targets (Wowhead links carry ids), strip list numbering at
   line starts, mask dates and clock times with the findings' `NOT_QUANTITY`
-  (`wowstats/analysis/verify.py:197-203`), then tokenise with `check_plan`'s `NUM`
-  (`wowstats/plan/write.py:14`, `numbers` `:105-106`).
+  (`wow_forever_coach/analysis/verify.py:197-203`), then tokenise with `check_plan`'s `NUM`
+  (`wow_forever_coach/plan/write.py:14`, `numbers` `:105-106`).
 - Result side: `write.numbers` over the whole text of every result file of that answer's transcript, plus
   the numbers in the question (the player's "two hours" is theirs to say).
 - Output: each answer number with 40 characters of context, `traced` or `untraced`.
@@ -65,7 +65,7 @@ A Classic page is weak evidence. How a judge tells what Forever changed, from th
 | the KB's `rules.json` | 16 rules the code reads, each with source and date. `dungeon.forever_new` and `dungeon.forever_new_entrances` name Forever's own dungeons; `talents.points`, `xp.kill_formula`, `rested.accrual`, `riding.*`, `instance.entries_per_hour`, `quest_xp.share_by_levels_over`, `pvp_rewards.sources` |
 | the KB's `research/<lane>.json` | nine lanes, every statement with `scope`: `forever` or `classic_fallback`. Counted today: pvp 177 forever / 10 fallback of 187; game-rules 198 / 26 of 224. Each lane also lists `contradictions` (dungeons 77, levelling 51, classes 51) and `open_questions` (raids 82, pvp 73) |
 | the KB's `news.json` | weekly digests, items with `category` (patch, hotfix, class, pvp ...) and date |
-| `wowstats/talent_hotfixes.py:1-14` | balance changes of client build 1.60.1.71139, with their forum source |
+| `wow_forever_coach/talent_hotfixes.py:1-14` | balance changes of client build 1.60.1.71139, with their forum source |
 | the KB's `watch.json` | the client build the data was read at (`client_build.known`) |
 | `docs/forever-reference.md` | Forever's own ItemSparse holds only the items Forever changed; City of Dalaran is a new dungeon |
 | the KB's `sources.json` | the domain allow-list with a type and a confidence ceiling per domain |

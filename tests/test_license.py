@@ -1,7 +1,7 @@
 """What a binary recipient gets: the GPL's text and the way to the matching source.
 
 The images copy LICENSE (Dockerfile), the wheel carries it, and the one-line
-installers (wowstats.account) install it next to the shipper and name the
+installers (wow_forever_coach.account) install it next to the shipper and name the
 source tag of the version they carry.
 """
 
@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
-import wowstats
-from wowstats import account
-from wowstats import tenancy as T
+import wow_forever_coach
+from wow_forever_coach import account
+from wow_forever_coach import tenancy as T
 
 ROOT = Path(__file__).resolve().parent.parent
 GPL = (ROOT / "LICENSE").read_bytes()
@@ -28,14 +28,14 @@ def test_license_is_the_gpl3():
 
 def test_source_url_matches_pyproject():
     cfg = tomllib.loads((ROOT / "pyproject.toml").read_text())
-    assert cfg["project"]["urls"]["Source"] == wowstats.SOURCE_URL
+    assert cfg["project"]["urls"]["Source"] == wow_forever_coach.SOURCE_URL
     assert cfg["project"]["license"] == "GPL-3.0-only"
-    assert wowstats.source_tag_url() == f"{wowstats.SOURCE_URL}/tree/v{cfg['project']['version']}"
+    assert wow_forever_coach.source_tag_url() == f"{wow_forever_coach.SOURCE_URL}/tree/v{cfg['project']['version']}"
 
 
 def test_wheel_and_both_builder_stages_carry_the_license():
     cfg = tomllib.loads((ROOT / "pyproject.toml").read_text())
-    assert cfg["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]["LICENSE"] == "wowstats/data/LICENSE"
+    assert cfg["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]["LICENSE"] == "wow_forever_coach/data/LICENSE"
     stages = {m.group(1): m.group(2) for m in re.finditer(r"(?ms)^FROM \S+ AS (\S+)\n(.*?)(?=^FROM |\Z)",
                                                           (ROOT / "Dockerfile").read_text())}
     for builder in ("builder", "render-builder"):
@@ -85,17 +85,17 @@ def test_mac_installer_writes_the_license_beside_the_program(people, tmp_path):
     home = tmp_path / "home"
     wow = home / "wow"
     (wow / "WTF" / "Account" / "DEMO" / "SavedVariables").mkdir(parents=True)
-    conf = home / "wow-stats.toml"
+    conf = home / "wow-forever-coach.toml"
     conf.parent.mkdir(parents=True, exist_ok=True)
     conf.write_text(f"wow_dir = '{wow}'\n")
     if subprocess.run(["bash", "-c", "command -v plutil"], capture_output=True).returncode:
         pytest.skip("needs macOS's plutil")
-    env = {"HOME": str(home), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "WOW_STATS_CONFIG": str(conf),
-           "WOW_STATS_NO_LOAD": "1", "WOW_STATS_RECORDER_URL": "http://127.0.0.1:9/none",
-           "WOW_STATS_RECORDER_SHA256": "0" * 64}
+    env = {"HOME": str(home), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "WOW_FOREVER_COACH_CONFIG": str(conf),
+           "WOW_FOREVER_COACH_NO_LOAD": "1", "WOW_FOREVER_COACH_RECORDER_URL": "http://127.0.0.1:9/none",
+           "WOW_FOREVER_COACH_RECORDER_SHA256": "0" * 64}
     py = shutil.which("python3")
     if py:
         env["PATH"] = str(Path(py).parent) + ":" + env["PATH"]
     r = subprocess.run(["bash", str(tmp / "install-mac.sh")], env=env, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
-    assert (home / ".local" / "share" / "wow-stats" / "LICENSE").read_bytes() == GPL
+    assert (home / ".local" / "share" / "wow-forever-coach" / "LICENSE").read_bytes() == GPL

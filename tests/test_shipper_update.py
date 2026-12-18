@@ -1,5 +1,5 @@
 """The shipper's auto-update (shipper/wow_stats.py check_update) against a
-server that answers like wowstats' /install/update/shipper, and that route
+server that answers like wow_forever_coach' /install/update/shipper, and that route
 on a real one-person server. Synthetic: a local HTTP server, a throwaway
 install folder, never the real install."""
 
@@ -15,8 +15,8 @@ from pathlib import Path
 
 import pytest
 
-import wowstats
-from wowstats import account, missing, ui
+import wow_forever_coach
+from wow_forever_coach import account, missing, ui
 
 ROOT = Path(__file__).resolve().parent.parent
 REAL = (ROOT / "shipper" / "wow_stats.py").read_bytes()
@@ -96,7 +96,7 @@ def fake():
 @pytest.fixture
 def installed(shipper, tmp_path, monkeypatch):
     """An installed copy at 0.5.1 in a throwaway install folder, shipping to `url`."""
-    d = (tmp_path / "share" / "wow-stats").resolve()
+    d = (tmp_path / "share" / "wow-forever-coach").resolve()
     d.mkdir(parents=True)
     me = d / "wow_stats.py"
     me.write_bytes(with_version(REAL, "0.5.1"))
@@ -104,7 +104,7 @@ def installed(shipper, tmp_path, monkeypatch):
     monkeypatch.setattr(shipper, "VERSION", "0.5.1")
     monkeypatch.setattr(shipper, "UPDATE_KEY", TEST_KEY)
     monkeypatch.setattr(shipper, "install_dir", lambda: d)
-    monkeypatch.setattr(shipper, "LOG", tmp_path / "wow-stats.log")
+    monkeypatch.setattr(shipper, "LOG", tmp_path / "wow-forever-coach.log")
     monkeypatch.setattr(shipper, "DRY", False)
     started = []
     monkeypatch.setattr(shipper, "rerun_installer", started.append)
@@ -114,7 +114,7 @@ def installed(shipper, tmp_path, monkeypatch):
                                                                   "password": "password-long-enough"}})
 
     class Install:
-        path, log, installers = me, tmp_path / "wow-stats.log", started
+        path, log, installers = me, tmp_path / "wow-forever-coach.log", started
         ship = staticmethod(ship_to)
 
         @staticmethod
@@ -128,7 +128,7 @@ def test_versions_move_together(shipper):
     """One number per release: pyproject, the package and the shipper (the
     server announces the shipper's, every install climbs to it)."""
     v = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
-    assert shipper.VERSION == wowstats.__version__ == v
+    assert shipper.VERSION == wow_forever_coach.__version__ == v
     assert json.loads(account.shipper_manifest())["version"] == v
 
 
@@ -222,7 +222,7 @@ def test_what_turns_it_off(shipper, installed, fake, tmp_path, monkeypatch):
     assert shipper.check_update({}, now=1) is None
     installed.ship(fake.base + "/ingest", auto_update="off")
     assert shipper.check_update({}, now=1) is None
-    installed.ship("https://elsewhere.example/receiver")  # not a wow-stats /ingest
+    installed.ship("https://elsewhere.example/receiver")  # not a wow-forever-coach /ingest
     assert shipper.check_update({}, now=1) is None
     installed.ship("http://192.0.2.7:8080/ingest")  # plain http off this computer
     assert shipper.check_update({}, now=1) == "kept"
@@ -268,7 +268,7 @@ def test_route_on_a_one_person_server(run_app, shipper, installed, monkeypatch):
     assert srv.get("/install/update/shipper")[0] == 401
     code, _, body = srv.get("/install/update/shipper", headers={**good, "Host": "any-name.example"})
     man = json.loads(body)
-    assert code == 200 and man["version"] == wowstats.__version__
+    assert code == 200 and man["version"] == wow_forever_coach.__version__
     assert man["files"]["wow_stats.py"]["sha256"] == hashlib.sha256(REAL).hexdigest()
     assert set(man["files"]) == set(account.SHIPPER_FILES)
     assert srv.get("/install/update/shipper/wow_stats.py", headers=good)[2] == REAL
@@ -289,7 +289,7 @@ def test_route_on_a_one_person_server(run_app, shipper, installed, monkeypatch):
         assert installed.path.read_bytes() == with_version(REAL, "0.0.1")
     # The release's signature (release.yml signs the tree with the project's
     # key; the test key here): the shipper takes the server's copy.
-    signed = json.dumps(signature(wowstats.__version__,
+    signed = json.dumps(signature(wow_forever_coach.__version__,
                                   json.loads(signer.statement(ROOT))["files"])).encode()
     real_file = account.shipper_file
     monkeypatch.setattr(account, "shipper_file",

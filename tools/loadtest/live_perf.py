@@ -19,8 +19,8 @@ from fastmcp import Client
 from tests import degraded
 from tools.answer_review.stack import peak_rss_mb
 from tools.loadtest import rebuild_perf
-from wowstats import eventstore, ingest, ui
-from wowstats.logsql import fmt_time
+from wow_forever_coach import eventstore, ingest, ui
+from wow_forever_coach.logsql import fmt_time
 
 GUIDE = {"char": degraded.CHAR, "metrics": ["active_s", "skill_ups"], "group_by": ["guide"]}
 QUESTIONS = {
@@ -41,7 +41,7 @@ QUESTIONS = {
 
 def work_done() -> dict:
     """The process's preparations and mirrors so far (prep.STATS, duck.STATS)."""
-    from wowstats.analysis import duck, prep
+    from wow_forever_coach.analysis import duck, prep
 
     def size(db) -> int:
         return db.execute("PRAGMA page_count").fetchone()[0] * db.execute("PRAGMA page_size").fetchone()[0]

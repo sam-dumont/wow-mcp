@@ -2,7 +2,7 @@
 so a dungeon quest handed in outside (City of Dalaran's at the Silverpine
 grate, the Deadmines' in Westfall, the Stockade's in Stormwind) counts
 toward the run it came from instead of the zone it was handed in
-(wowstats.dungeonquests, owner 2026-11-24).
+(wow_forever_coach.dungeonquests, owner 2026-11-24).
 
 Every source is Forever's own or Polestar's word on Forever, never Classic
 data: forever-db at its pinned release (tools/forever-db-tag, the one
@@ -192,7 +192,7 @@ def build(ps: Path, db: Path, templates: list[dict]) -> dict:
             for m in boss_map.get(npc.get(o.get("target")), ()):
                 add(o["quest"], m, "boss")
     # `drop`: a dungeon quest (type 81) with no zone whose items drop only
-    # from bosses of one dungeon (Blood of Morphaz, #562).
+    # from bosses of one dungeon (Blood of Morphaz, sam-dumont/wow-mcp#562).
     dropped_by: dict[int, list[dict]] = {}
     for s in jsonl(fdb / "item_source.jsonl"):
         dropped_by.setdefault(s["item"], []).append(s)
@@ -284,7 +284,8 @@ def build(ps: Path, db: Path, templates: list[dict]) -> dict:
                 gates[str(qid)] = restrictions
     return {
         "about": "Which dungeon (instance map) each quest belongs to, so its hand-in counts toward the run it came "
-                 "from (wowstats.dungeonquests). quests: {quest id: [[map, [sources]]]}; sources: zone (forever-db "
+                 "from (wow_forever_coach.dungeonquests). quests: {quest id: [[map, [sources]]]}; sources: zone "
+                 "(forever-db "
                  "zones it in the dungeon), boss (it kills one of the dungeon's bosses), drop (a dungeon quest with no "
                  "zone whose items drop only from one dungeon's bosses), journal (Polestar's cited "
                  "journal-quests.json), route (Polestar's dungeon runs), flag (forever-db's dungeon type, beside "

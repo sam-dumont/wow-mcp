@@ -5,12 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import craftdata, forever
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import sources as gearsources
-from wowstats.gear import tables as geartables
-from wowstats.gear import weights as gearweights
-from wowstats.plan import tripcost
+from wow_forever_coach import craftdata, forever
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import sources as gearsources
+from wow_forever_coach.gear import tables as geartables
+from wow_forever_coach.gear import weights as gearweights
+from wow_forever_coach.plan import tripcost
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "fixtures"))
 import demo3d  # noqa: E402

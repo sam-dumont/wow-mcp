@@ -14,9 +14,9 @@ import pytest
 from tests import degraded as D
 from tests.conftest import Running
 from tests.test_browser import JPEG, Catalog, settled, show, sync_api
-from wowstats import gearmode, itemcard, publish, static, ui
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import sheets as gearsheets
+from wow_forever_coach import gearmode, itemcard, publish, static, ui
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import sheets as gearsheets
 
 ESTIMATE = "Apprentice-Gearholt"
 UNKNOWN = "Newcomer-Gearholt"
@@ -75,7 +75,7 @@ def dashboards(tmp_path_factory, demo_clock):
         gearmode.save_pvp(env, UNRANKED, True)
         app = ui.App({**env, "VIEW": "full"})
         # The page's set, built once for the module: what a player gets once
-        # the server is up (wowstats.prebuilt). The cold path, before any set,
+        # the server is up (wow_forever_coach.prebuilt). The cold path, before any set,
         # has its own tests (test_page_budget, test_page_speed_browser).
         assert app.prebuilt.check() == "first build"
         owner = Running(app)
@@ -518,7 +518,7 @@ def test_economy_uses_the_recorded_purse(dashboards, browser, tier):
         assert activity.get_by_text("Reward received", exact=True).first.count()
         assert "no receipts" in activity.inner_text()
         show(page, "overview", category="professions")
-        # The Favor gear plan above the list (wowstats.favorplan): the demo's Tailoring 195 and Enchanting 221
+        # The Favor gear plan above the list (wow_forever_coach.favorplan): the demo's Tailoring 195 and Enchanting 221
         # open Netherpearl Shoulders (60 Favor) and the Radiant Staff (120): two bars, two ways, the steps. The
         # owner's alone: it reads the bags, the bank and the gold, which the friends' view leaves out (redact).
         plan = page.locator("#favor-plan")
@@ -527,7 +527,7 @@ def test_economy_uses_the_recorded_purse(dashboards, browser, tier):
         else:
             check_favor_plan(plan)
         tailor = page.locator("#professions .prof").filter(has=page.get_by_text("Tailoring", exact=True))
-        # One line (#737): to the next step's skill, its crafts, where to train; the rest folded under it.
+        # One line (sam-dumont/wow-mcp#737): to the next step's skill, its crafts, where to train; the rest folded under it.
         assert tailor.locator("details > summary").inner_text().startswith("To ")
         book = tailor.locator("details")
         if not book.evaluate("e => e.open"):

@@ -1,6 +1,6 @@
 """Writes data/craft-reference.json: what a craft takes, so the server can
 say what levelling a profession costs and what stands between a character
-and a crafted item (wowstats.crafting).
+and a crafted item (wow_forever_coach.crafting).
 
 Two sources, both read as they ship:
 
@@ -23,7 +23,7 @@ Two sources, both read as they ship:
   Polestar_Codex, the client's vendor price per stack), and what is left
   from the pinned v0.4.3.1 notes (`--notes`, tools/polestar_notes.py),
   except a trainer recipe's price: that is ForeverDB's (data/foreverdb/
-  item-sources.json `trainer_costs`), joined by wowstats.crafting.
+  item-sources.json `trainer_costs`), joined by wow_forever_coach.crafting.
 - Forever's client tables on wago.tools (`--build`, by default the watched
   build, data/kb/watch.json's: the client-build kind reruns this export), with
   the hotfix cache's rows laid over them (data/client-hotfixes.json, tools/
@@ -67,7 +67,7 @@ def watched_build() -> str:
     """The client build the KB watch took (watch.json in the KB, tools/kb/watch.py): every client table
     follows it."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from wowstats.kb import api  # noqa: PLC0415
+    from wow_forever_coach.kb import api  # noqa: PLC0415
 
     return api.document("watch.json")["client_build"]["known"]
 
@@ -108,7 +108,7 @@ def i(v) -> int:
 
 def wago(table: str, build: str) -> list[dict]:
     sys.path.insert(0, str(ROOT))
-    from wowstats.upstream import WAGO_URL, fetch_patiently, table_url
+    from wow_forever_coach.upstream import WAGO_URL, fetch_patiently, table_url
 
     body = fetch_patiently(table_url(WAGO_URL, table, build), timeout=180)
     if not body:
@@ -194,7 +194,8 @@ def guide_out(g: dict) -> tuple[int, dict, dict, dict, dict, dict]:
                 vendor[int(item)] = round(copper(price) / int(count))
         goals = [x for x in (_goal(x, orange) for x in s.get("goals") or []) if x]
         for x in goals:
-            if x["t"] == "learn" and x.get("npcs"):  # trainers teach it, whatever item the step names too (#665)
+            # trainers teach it, whatever item the step names too (sam-dumont/wow-mcp#665)
+            if x["t"] == "learn" and x.get("npcs"):
                 teachers.setdefault(x["spell"], set()).update(x["npcs"])
         # `when spec <spell>` (pack format 12): the step belongs to that specialisation's branch only.
         spec = next((w["spell"] for w in s.get("when") or [] if w.get("k") == "spec" and not w.get("neg")), None)
@@ -313,7 +314,8 @@ def client(build: str) -> dict:
             makes[e["SpellID"]] = [i(e["EffectItemType"]), max(1, i(e["EffectBasePointsF"]))]
     names = {r["ID"]: r["Name_lang"] for r in t["SpellName"]}
     # A craft's cast time, milliseconds: SpellMisc's CastingTimeIndex (the base difficulty row) into
-    # SpellCastTimes' Base, the time the client's spell tooltip shows (wowstats.crafting: the time a route takes).
+    # SpellCastTimes' Base, the time the client's spell tooltip shows (wow_forever_coach.crafting: the time a route
+    # takes).
     cast_ms = {r["ID"]: i(r["Base"]) for r in t["SpellCastTimes"]}
     casts = {r["SpellID"]: cast_ms.get(r["CastingTimeIndex"]) for r in t["SpellMisc"] if i(r.get("DifficultyID")) == 0}
     # A craft's cooldown, milliseconds (a transmute's): SpellCooldowns' own or category recovery time.
@@ -368,7 +370,7 @@ def client(build: str) -> dict:
     made = {str(e["i"]) for e in recipes.values() if e.get("i")}
     bop = sorted(int(k) for k in made | teaches.keys() if i((sparse.get(k) or {}).get("Bonding")) == BIND_ON_PICKUP)
     # SellPrice: what a vendor pays for one made item (copper): the value of a craft past what the auction
-    # house can take (wowstats.crafting.resale), and the base of an auction's deposit.
+    # house can take (wow_forever_coach.crafting.resale), and the base of an auction's deposit.
     sell = {k: i((sparse.get(k) or {}).get("SellPrice")) for k in sorted(made, key=int)
             if i((sparse.get(k) or {}).get("SellPrice"))}
     # VendorStackCount: how many one vendor price buys (Codex prices are per stack); popped by main.
@@ -385,7 +387,7 @@ def client(build: str) -> dict:
             "_stack": stack, "_buy": buy}
 
 
-# What a buff or an enchant adds, in the gear weights' stat keys (wowstats.gear stat_weight): a SpellEffect's
+# What a buff or an enchant adds, in the gear weights' stat keys (wow_forever_coach.gear stat_weight): a SpellEffect's
 # aura (EffectAura) and its EffectMiscValue_0, read on the 1.60.1 client's food and enchant spells. Stats the
 # weights don't score (resistances, gathering skills, speed) are named, not scored: `other`.
 PRIMARY = {0: "str", 1: "agi", 2: "sta", 3: "int", 4: "spi"}
@@ -615,7 +617,7 @@ def main(argv: list[str]) -> int:
             doc["vendor"], doc["pattern_vendor"] = reprice(doc.get("vendor") or {}, doc.get("pattern_vendor") or {},
                                                            buy)
         # The full build writes the client tables last, in client()'s order: a new table appended by
-        # doc.update() landed after "tools" and failed the daily rebuild's --check (#588).
+        # doc.update() landed after "tools" and failed the daily rebuild's --check (sam-dumont/wow-mcp#588).
         doc = {k: v for k, v in doc.items() if k not in tables} | tables
         a.out.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         print(f"{a.out}: client tables at {doc['source']['client_tables']['build']}, "
@@ -677,7 +679,7 @@ def main(argv: list[str]) -> int:
             notes_src = {"tag": PN.TAG, "commit": PN.COMMIT, "licence": "GPL-3.0", "files": sorted(PN.FILES),
                          "why": PN.WHY, "rows": {k: len(v) for k, v in took.items()}}
             # The pin gives a trainer recipe's "from" skill only: its price is ForeverDB's, joined where it is
-            # read (wowstats.crafting._trainer_recipe, data/foreverdb/item-sources.json trainer_costs).
+            # read (wow_forever_coach.crafting._trainer_recipe, data/foreverdb/item-sources.json trainer_costs).
             for k in took["trainer"]:
                 learn[k] = {**{f: v for f, v in learn[k].items() if f != "copper"}, "source": PN.LABEL}
             for k in took["pattern_vendor"]:

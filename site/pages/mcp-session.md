@@ -1,6 +1,6 @@
 # An MCP session, recorded
 
-This recording uses `wow-stats mcp-stdio` 0.13.0 and the play history of
+This recording uses `wow-forever-coach mcp-stdio` 0.13.0 and the play history of
 [Nibbet, the demo priest](demo.md), through 2026-11-26. The demo had 9 characters. Each question
 shows the tool call and the reply an assistant gets. Long lists stop after 3 items.
 

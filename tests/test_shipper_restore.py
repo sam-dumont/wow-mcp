@@ -109,7 +109,7 @@ def played(shipper, tmp_path, monkeypatch):
         "auto_update = false\nmodel3d_files = false\nitem_facts = false\n"
         f"polestar_client_dir = '{tmp_path / 'no-client'}'\n"
         f"[ship]\nurl = '{store.url}'\nuser = 'u'\npassword = 'password-long-enough'\n")
-    monkeypatch.setenv("WOW_STATS_CONFIG", str(tmp_path / "config.toml"))
+    monkeypatch.setenv("WOW_FOREVER_COACH_CONFIG", str(tmp_path / "config.toml"))
     monkeypatch.setattr(shipper, "QUIET_S", 0)
     monkeypatch.setattr(shipper, "NAMES", {})
 
@@ -203,7 +203,7 @@ def test_reextract_restores_from_the_archive_alone(played, shipper):
 
 def test_reextract_leaves_the_normal_checkpoint_alone(played, shipper, tmp_path):
     """Play nobody has shipped yet, then --reextract: the recovery reads and
-    sends with its own checkpoint only (#77). state.json stays byte for
+    sends with its own checkpoint only (sam-dumont/wow-mcp#77). state.json stays byte for
     byte as it was, so the next background run still extracts that play
     with the normal checkpoint. It used to end with a normal run that
     advanced state.json (recovery drill, 2026-11-22)."""

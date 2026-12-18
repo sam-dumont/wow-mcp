@@ -21,10 +21,10 @@ from __future__ import annotations
 import pytest
 
 from tests.analysis.test_semantic_stage2 import CHAR, Asked, iso, rec
-from wowstats import spending
-from wowstats.analysis import playstyle
-from wowstats.mcp import tools as T
-from wowstats.money import price_text
+from wow_forever_coach import spending
+from wow_forever_coach.analysis import playstyle
+from wow_forever_coach.mcp import tools as T
+from wow_forever_coach.money import price_text
 
 SPELL, TALENT, RECIPE, NO_PRICE, ALONE = 996, 15326, 2331, 818, 6060
 PAID = 9600  # Smite alone between two readings: measured
@@ -179,9 +179,9 @@ def test_recent_is_the_newest_sessions_that_hold_five_hours():
 
 
 def _mount(rate: dict) -> dict:
-    from wowstats.analysis import kb
-    from wowstats.plan import estimate as E
-    from wowstats.plan import facts
+    from wow_forever_coach.analysis import kb
+    from wow_forever_coach.plan import estimate as E
+    from wow_forever_coach.plan import facts
 
     inp = {"level": 39, "xp": 0, "who": {"class": "PRIEST", "faction": "Alliance", "race": "Human"},
            "gold_copper": 500000, "gold_rate": rate, "mount": facts.mount_facts(kb.build({}))}
@@ -238,14 +238,14 @@ def few() -> Asked:
 
 
 def _rate(asked: Asked) -> dict:
-    from wowstats.plan import facts
+    from wow_forever_coach.plan import facts
 
     return facts.gold_rate(asked.db, sem=(asked.layer, asked.ro), levels=[])
 
 
 def test_the_layer_holds_the_gold_rate_to_the_recent_window(few):
     """The minimum is the window the gold rate is already read on, not a number of its own."""
-    from wowstats.analysis import semantic
+    from wow_forever_coach.analysis import semantic
 
     by = {m["name"]: m for m in semantic.catalogue()["metrics"]}
     for name in ("gold_per_online_hour", "gold_income_per_online_hour"):
@@ -269,7 +269,7 @@ def test_too_little_play_gives_no_rate_and_every_reader_says_why(few):
     assert t["eta_why"].startswith("unknown until more play is recorded") and gr["why"] in t["eta_why"]
     assert m["rates"] == [] and any(gr["why"] in u for u in m["unknown"])
     # Professions: the crafting time is not priced, the route weighs gold only and says so.
-    from wowstats.mcp import proftools
+    from wow_forever_coach.mcp import proftools
 
     out, words = proftools._time_words({"steps": []}, None)
     assert "time_copper" not in out and "not enough play recorded" in out["time_ignored"]

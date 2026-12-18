@@ -28,7 +28,7 @@ def test_the_headline_says_the_servers_verdict_and_its_band(site, browser):
     pg, errors = P._open(browser, site, "home", 390)
     try:
         pg.get_by_role("tab", name="Leveling", exact=True).click()
-        # The Pace card says it (the plate no longer repeats it, review of #467): the ratio, the
+        # The Pace card says it (the plate no longer repeats it, review of sam-dumont/wow-mcp#467): the ratio, the
         # server's verdict for those levels, and the newest level's bar in the server's tone.
         card = pg.locator("#panel-progress .ovpace")
         text = card.locator(".kpis").inner_text()

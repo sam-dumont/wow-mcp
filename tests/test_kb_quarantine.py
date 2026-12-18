@@ -1,4 +1,4 @@
-"""The refresh lands what passes and holds back what fails (2026-12-10, #757/#758): a KB row whose subject an
+"""The refresh lands what passes and holds back what fails (2026-12-10, sam-dumont/wow-mcp#757/#758): a KB row whose subject an
 upstream release dropped is held in the KB's quarantine.json (tools/kb/quarantine.py), a ForeverDB field the
 readers only fall back on may go, an unknown format keeps the previous data of that kind alone
 (tools/kb/gates.py kind_run), and the bot stops only for a person's decision."""
@@ -22,11 +22,11 @@ import quarantine  # noqa: E402
 import watch  # noqa: E402
 
 from tests import kbtest  # noqa: E402
-from wowstats import kbcheck, kbrows  # noqa: E402
-from wowstats.kb import api  # noqa: E402
-from wowstats.kb import schema as kbschema  # noqa: E402
+from wow_forever_coach import kbcheck, kbrows  # noqa: E402
+from wow_forever_coach.kb import api  # noqa: E402
+from wow_forever_coach.kb import schema as kbschema  # noqa: E402
 
-# What forever-db 2026.12.1 removed (its corrections/quests.json: `remove`), and the rows #758 named.
+# What forever-db 2026.12.1 removed (its corrections/quests.json: `remove`), and the rows sam-dumont/wow-mcp#758 named.
 GONE = {"quest:7848", "quest:9008", "quest:8999", "quest:8905"}
 NAMED = {"dungeons:KB-50:10:4", "dungeons:KB-50:11:3", "levelling:official-2403040-1:26:n1",
          "raids-endgame:KB-10:12:2", "raids-endgame:KB-12:11:4", "raids-endgame:KB-10:12:n1",
@@ -46,7 +46,7 @@ def back(monkeypatch, gone: set[str]) -> None:
     monkeypatch.setattr(kbrows, "subject_info", lambda s: {"kind": "quest", "name": s} if str(s) in gone else real(s))
 
 
-# The rows the refresh held on 2026-12-10, as they were (the KB's quarantine.json then). Since #797's fix
+# The rows the refresh held on 2026-12-10, as they were (the KB's quarantine.json then). Since sam-dumont/wow-mcp#797's fix
 # the shipped quarantine is empty: the Valthalak rows were rewritten on Forever's own quests and the four
 # on Attunement to the Core dropped, so the replay uses this copy.
 HELD_758 = ROOT / "tests" / "data" / "kb-quarantine-758.json"
@@ -54,7 +54,7 @@ HELD_758 = ROOT / "tests" / "data" / "kb-quarantine-758.json"
 
 @contextlib.contextmanager
 def kb_copy(tmp_path: Path):
-    """The KB as it was before anything was held, in use for the block: the shipped lanes with #758's held rows
+    """The KB as it was before anything was held, in use for the block: the shipped lanes with sam-dumont/wow-mcp#758's held rows
     put back as they were (a rewritten row of the same id leaves the lane first), and no quarantine document."""
     docs: dict = {"quarantine.json": None}
     for e in quarantine.load()["rows"] + json.loads(HELD_758.read_text())["rows"]:
@@ -72,7 +72,7 @@ def lanes() -> dict:
 
 
 def test_the_quests_forever_db_dropped_hold_their_rows_and_the_lanes_pass(tmp_path, monkeypatch):
-    """#758 replayed on main's KB: the seven rows on Attunement to the Core and the Classic copies of Lord
+    """sam-dumont/wow-mcp#758 replayed on main's KB: the seven rows on Attunement to the Core and the Classic copies of Lord
     Valthalak's chain move out whole; every lane passes its schema again; nothing else moves."""
     with kb_copy(tmp_path):
         before = lanes()

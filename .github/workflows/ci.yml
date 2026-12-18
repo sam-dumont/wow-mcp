@@ -93,7 +93,7 @@ jobs:
   # their measured time (tests/conftest.py --shard, tests/shard_times.json):
   # one job on a runner's 4 cores took 12 to 20 minutes and hit its limit on
   # main (2026-11-22). Three parts split by the hash of the path were 5, 12
-  # and 17 minutes, and a slow runner cancelled the 17 at 20 (#235).
+  # and 17 minutes, and a slow runner cancelled the 17 at 20 (sam-dumont/wow-mcp#235).
   # Rerun tools/shard_times.py when one part's time pulls away from the others.
   # A scoped run gets each part's test files from the scope, in as many
   # parts as their measured time needs (tools/ci_scope.py); a full run is
@@ -135,12 +135,12 @@ jobs:
       # The analysis extras: the server-side analysis' tests build both SDKs'
       # clients (credentials passed explicitly), on fake clients, no calls.
       - run: uv sync --frozen --extra publish --extra mcp --extra analysis --extra analysis-openai --extra embeddings
-      # kb_search's model files (133 MB, wowstats/analysis/embed.py pins them), fetched by tests/test_kb_hybrid.py
+      # kb_search's model files (133 MB, wow_forever_coach/analysis/embed.py pins them), fetched by tests/test_kb_hybrid.py
       # when the folder doesn't have them.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/kb-model
-          key: kb-model-${{ hashFiles('wowstats/analysis/embed.py') }}
+          key: kb-model-${{ hashFiles('wow_forever_coach/analysis/embed.py') }}
       # The derived fixtures (planner inputs, gear answer: tests/derived.py),
       # built by the first test that needs them (about 20 s) and kept here
       # while nothing they are made from changed. tests/derived.py checks its
@@ -148,7 +148,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/test-fixtures
-          key: derived-fixtures-${{ hashFiles('tools/fixtures/**', 'wowstats/**', 'data/**', 'tests/data/**', 'uv.lock') }}
+          key: derived-fixtures-${{ hashFiles('tools/fixtures/**', 'wow_forever_coach/**', 'data/**', 'tests/data/**', 'uv.lock') }}
       # One stdio session per scenario, shared by its questions. Running this file
       # alone keeps the other xdist workers from competing with its MCP servers.
       - name: MCP answers and probes
@@ -182,7 +182,7 @@ jobs:
   # exercises the published demo). Pull requests and pushes to main, scoped
   # alike (web/ and the served answers' code reach every browser test): a
   # timing a pull request passed close to its bound failed at release, the
-  # first run after its merge (#890, 2026-12-15). release.yml calls this
+  # first run after its merge (sam-dumont/wow-mcp#890, 2026-12-15). release.yml calls this
   # workflow and runs its own browser job on the release commit. Every
   # step that can hang has its own timeout. Not in `test`'s needs yet: it
   # becomes a required check once it has passed on a few pull requests.
@@ -259,7 +259,7 @@ jobs:
         # -v and --durations 0: each test's result and every test's time,
         # which tools/shard_times.py reads back to split the parts (the
         # browser files had no time in the table, so the split went by file
-        # count and part 2 ran past 20 minutes on #703).
+        # count and part 2 ran past 20 minutes on sam-dumont/wow-mcp#703).
         run: |
           read -ra files <<< "$FILES"
           if [[ $FULL == true ]]; then files=(--shard "$SHARD"); fi
@@ -268,9 +268,9 @@ jobs:
   # The required check: the parts' result, the browser parts' and logsql's,
   # then what needs the whole tree once. It runs when a part failed too (a
   # skipped required check would count as passed). logsql is in it because it
-  # was not required on its own: #240 and #241 auto-merged with it red, and
+  # was not required on its own: sam-dumont/wow-mcp#240 and sam-dumont/wow-mcp#241 auto-merged with it red, and
   # main served a cache that never saw an upload on a real VictoriaLogs until
-  # #242 (2026-11-24). The browser parts likewise: #770 merged with
+  # sam-dumont/wow-mcp#242 (2026-11-24). The browser parts likewise: sam-dumont/wow-mcp#770 merged with
   # `browser (3/3)` red and the release failed on the same test (2026-12-10).
   # The browser parts run on pull requests only; elsewhere they skip and pass.
   # A part or logsql skipped by the scope passes here only when the scope
@@ -319,7 +319,7 @@ jobs:
       - run: uv run python tools/fixtures/generate.py --check
       - run: for f in web/*.js web/model3d/model3d.js web/model3d/view.js; do node --check "$f"; done
 
-  # wowstats/logsql.py answers most of the views' LogsQL in Python; every
+  # wow_forever_coach/logsql.py answers most of the views' LogsQL in Python; every
   # other test's "VictoriaLogs" is that same engine. Here both answer the
   # same queries over the same rows, VictoriaLogs being the image the compose
   # kit pins, with its flags (both read from compose.yaml, so a bump there
@@ -352,7 +352,7 @@ jobs:
       - run: uv sync --frozen --extra mcp
       # WOW_TEST_VL_REQUIRED: an unreachable VictoriaLogs fails here, never skips.
       # test_ingest_fresh: an upload is on the page at once, VictoriaLogs'
-      # own flush included (wowstats.eventstore.VictoriaLogs.flush).
+      # own flush included (wow_forever_coach.eventstore.VictoriaLogs.flush).
       - run: uv run pytest -q -rs tests/test_logsql.py tests/test_ingest_fresh.py
         env:
           WOW_TEST_VL_URL: http://127.0.0.1:9428
@@ -422,7 +422,7 @@ jobs:
       - run: uv sync --frozen --extra publish --extra mcp --extra analysis --extra analysis-openai
       - run: uv run pytest -v -rs -m ci_only tests/test_windows_e2e.py
         env:
-          WOW_STATS_WINDOWS_E2E: "1"
+          WOW_FOREVER_COACH_WINDOWS_E2E: "1"
 
   # A fork's pull request can't read the dhi.io credentials (secrets stay out
   # of forks' runs), so it can't pull the main image's base: the image job
@@ -457,18 +457,18 @@ jobs:
           registry: dhi.io
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      # The knowledge base file the image carries (wowstats/kb/kb.sqlite, not in git): built from the pin
+      # The knowledge base file the image carries (wow_forever_coach/kb/kb.sqlite, not in git): built from the pin
       # in data/kb.lock and the pending data/kb-changes/ (docs/kb.md, "Where the KB lives").
-      - run: python3 -m wowstats.kb materialize
-      - run: docker build -t wow-stats:ci .
+      - run: python3 -m wow_forever_coach.kb materialize
+      - run: docker build -t wow-forever-coach:ci .
       - name: The renderer image starts Chromium (read-only root, uid 10001)
         run: |
           set -eu
-          docker build --target renderer -t wow-stats-render:ci .
+          docker build --target renderer -t wow-forever-coach-render:ci .
           # The main image has no Playwright. It has no shell either, so the check is Python's.
-          docker run --rm --entrypoint python wow-stats:ci -c \
+          docker run --rm --entrypoint python wow-forever-coach:ci -c \
             "import importlib.util as u, shutil, sys; sys.exit(bool(u.find_spec('playwright') or shutil.which('playwright')))"
-          docker run -d --name render --read-only --tmpfs /tmp -p 127.0.0.1:18083:8083 wow-stats-render:ci
+          docker run -d --name render --read-only --tmpfs /tmp -p 127.0.0.1:18083:8083 wow-forever-coach-render:ci
           for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:18083/healthz >/dev/null 2>&1 && break; sleep 1; done
           curl -fsS http://127.0.0.1:18083/healthz || { docker ps -a; docker logs render; exit 1; }
           test "$(docker exec render id -u)" = 10001
@@ -476,32 +476,32 @@ jobs:
           # (RENDER_TOKEN_FILE unset): 401 without it, 400 for an empty job with it.
           code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
           test "$(code -X POST -d '{}' http://127.0.0.1:18083/render)" = 401
-          docker exec render cat /tmp/wow-stats-render/render.token | sed 's/^/Authorization: Bearer /' > "$RUNNER_TEMP/render.hdr"
+          docker exec render cat /tmp/wow-forever-coach-render/render.token | sed 's/^/Authorization: Bearer /' > "$RUNNER_TEMP/render.hdr"
           test "$(code -X POST -H "@$RUNNER_TEMP/render.hdr" -d '{}' http://127.0.0.1:18083/render)" = 400
           docker rm -f render
       - name: No model CLI in the image (the lab runs no LLM)
-        run: docker run --rm --entrypoint python wow-stats:ci -c "import shutil, sys; sys.exit(bool(shutil.which('claude')))"
+        run: docker run --rm --entrypoint python wow-forever-coach:ci -c "import shutil, sys; sys.exit(bool(shutil.which('claude')))"
       # The runtime base (Dockerfile) has no shell and no system package
       # manager (pip stays: the hardened image ships it). A base or a stage
       # that brings one back fails here.
       - name: No shell or package manager in the main image
         run: |
-          docker run --rm --entrypoint python wow-stats:ci -c \
+          docker run --rm --entrypoint python wow-forever-coach:ci -c \
             "import shutil, sys; found = [x for x in ('sh', 'bash', 'dash', 'ash', 'busybox', 'apk', 'apt', 'apt-get', 'dpkg') if shutil.which(x)]; print(found or 'none'); sys.exit(bool(found))"
-      # The image has no checkout: wowstats is in site-packages and its data
-      # under wowstats/data/. A path built from the checkout's layout finds
+      # The image has no checkout: wow_forever_coach is in site-packages and its data
+      # under wow_forever_coach/data/. A path built from the checkout's layout finds
       # nothing there (kbloot gave no drops for The Drowned City).
       - name: Installed layout (bundled data found, dungeon drops resolve)
         run: |
           docker run --rm -v "$PWD/tools:/src/tools:ro" -v "$PWD/pyproject.toml:/src/pyproject.toml:ro" \
-            --entrypoint python wow-stats:ci /src/tools/image_layout_check.py /src/pyproject.toml
+            --entrypoint python wow-forever-coach:ci /src/tools/image_layout_check.py /src/pyproject.toml
       - name: Smoke test (read-only root, uid 10001, both views)
         run: |
           set -eu
-          docker run --rm wow-stats:ci --version
+          docker run --rm wow-forever-coach:ci --version
           # A container that exits or answers wrong: its own words, before the step fails.
           trap 'for c in ui-public ui-full; do echo "--- $c"; docker logs "$c" 2>&1 || true; done' ERR
-          # The deployment shapes the app accepts (wowstats/guard.py): the
+          # The deployment shapes the app accepts (wow_forever_coach/guard.py): the
           # public view open to all on purpose (ALLOW_OPEN=1), the full view
           # behind a login proxy it knows by a shared secret (PROXY_SECRET_FILE).
           s=$(mktemp -d); chmod 755 "$s"
@@ -509,9 +509,9 @@ jobs:
           chmod 644 "$s/proxy.secret"
           echo "X-Proxy-Auth: $(cat "$s/proxy.secret")" > "$s/proxy.hdr"
           docker run -d --name ui-public --read-only --tmpfs /tmp -e VIEW=public -e AUTH=open -e ALLOW_OPEN=1 \
-            -p "127.0.0.1:0:8080" wow-stats:ci ui
+            -p "127.0.0.1:0:8080" wow-forever-coach:ci ui
           docker run -d --name ui-full --read-only --tmpfs /tmp -v "$s:/run/s:ro" -e VIEW=full -e AUTH=proxy \
-            -e PROXY_SECRET_FILE=/run/s/proxy.secret -p "127.0.0.1:0:8080" wow-stats:ci ui
+            -e PROXY_SECRET_FILE=/run/s/proxy.secret -p "127.0.0.1:0:8080" wow-forever-coach:ci ui
           sleep 2
           for view in public full; do
             port=$(docker port "ui-$view" 8080 | head -1 | cut -d: -f2)
@@ -537,8 +537,8 @@ jobs:
         env:
           COMPOSE_FILE: compose.yaml,compose.demo.yaml
           COMPOSE_PATH_SEPARATOR: ","
-          COMPOSE_PROJECT_NAME: wow-stats-demo
-          WOW_STATS_IMAGE: wow-stats:ci
+          COMPOSE_PROJECT_NAME: wow-forever-coach-demo
+          WOW_FOREVER_COACH_IMAGE: wow-forever-coach:ci
           INGEST_PASSWORD: demo-password-only
           MODEL3D: "on"
           WOW_ITEMS: "off"
@@ -572,7 +572,7 @@ jobs:
           s=$(mktemp -d); chmod 755 "$s"; mkdir -m 777 "$s/state"
           head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=' > "$s/master.key"
           head -c 48 /dev/urandom > "$s/sign.key"
-          docker run --rm -v "$PWD/tests:/src/tests:ro" -e PYTHONPATH=/src --entrypoint python wow-stats:ci \
+          docker run --rm -v "$PWD/tests:/src/tests:ro" -e PYTHONPATH=/src --entrypoint python wow-forever-coach:ci \
             -c "from tests.mcp import oidc_standin as o; print(o.CLIENT_SECRET, end='')" > "$s/oidc.secret"
           echo '{"friend-sub": "mira"}' > "$s/friends.json"
           head -c 32 /dev/urandom | base64 | tr -d '+/=' > "$s/proxy.secret"
@@ -582,7 +582,7 @@ jobs:
           # The stand-in and the UI share one network namespace: the issuer
           # is loopback inside it, as the MCP's settings require for http.
           docker run -d --name net -p 127.0.0.1:18080:8080 -p 127.0.0.1:18090:8090 -v "$PWD/tests:/src/tests:ro" \
-            -e PYTHONPATH=/src --read-only --tmpfs /tmp --entrypoint python wow-stats:ci \
+            -e PYTHONPATH=/src --read-only --tmpfs /tmp --entrypoint python wow-forever-coach:ci \
             -c "import time; from tests.mcp.oidc_standin import Standin
           with Standin(user='friend-sub', org='org-friends', port=9999): time.sleep(600)"
           sleep 2
@@ -593,7 +593,7 @@ jobs:
             -e ZOGZOG_MASTER_KEY_FILE=/run/s/master.key -e MODEL3D=off -e WOW_ITEMS=off \
             -e MCP_PUBLIC_URL=http://127.0.0.1:18090/mcp -e OIDC_ISSUER=http://127.0.0.1:9999 -e OIDC_CLIENT_ID=wow-app \
             -e OIDC_CLIENT_SECRET_FILE=/run/s/oidc.secret -e MCP_SIGNING_KEY_FILE=/run/s/sign.key \
-            -e MCP_STATE_DIR=/run/s/state/mcp wow-stats:ci ui
+            -e MCP_STATE_DIR=/run/s/state/mcp wow-forever-coach:ci ui
           for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:18080/healthz >/dev/null 2>&1 && break; sleep 1; done
           code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
           friend=(-H "@$s/proxy.hdr" -H "X-Forwarded-User: friend-sub")

@@ -18,7 +18,7 @@ mana cost or a cast to time:
 schools (SpellEffect 6, aura 72: per cent, aura 73: flat), [aura, school
 mask, amount] each: Shadowform's -50% on Shadow spells.
 
-Read by wowstats.manacut: what a "spells cost less" on-use effect saves.
+Read by wow_forever_coach.manacut: what a "spells cost less" on-use effect saves.
 
     uv run python tools/class_reference/costs.py          # fetch and write
     uv run python tools/class_reference/costs.py --check  # offline: the file matches class-reference.json

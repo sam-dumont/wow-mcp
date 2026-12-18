@@ -1,8 +1,8 @@
 /*!
-	Particle and ribbon emitters for wow-stats' 3D view: item glows,
+	Particle and ribbon emitters for wow-forever-coach' 3D view: item glows,
 	enchant glows. wow.export draws none, so this is not a port: written for
-	wow-stats from the M2 page of wowdev.wiki (M2Particle, M2Ribbon, the
-	particle flags and blend table). Part of wow-stats, under its licence.
+	wow-forever-coach from the M2 page of wowdev.wiki (M2Particle, M2Ribbon, the
+	particle flags and blend table). Part of wow-forever-coach, under its licence.
 
 	M3D.ParticleSystem(renderer, seed): the emitters of one M2RendererGL.
 	update(dt) after the model's bones, render(view, proj) after every mesh

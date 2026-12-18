@@ -4,8 +4,8 @@ its own. This test reads the package's source and fails on any place that
 runs SQL or opens a database outside the allow list below: the compiler,
 the prep build (ingest), play_sql's executor and the store plumbing.
 
-A new reader needs a metric or a model in wowstats/analysis/semantic.yaml
-and wowstats.analysis.semantic.rows (or query_metric), not a line here. An
+A new reader needs a metric or a model in wow_forever_coach/analysis/semantic.yaml
+and wow_forever_coach.analysis.semantic.rows (or query_metric), not a line here. An
 entry that no longer matches anything fails too, so the list only shrinks.
 
 What counts as running SQL: a DB-API call (execute, executemany,
@@ -20,7 +20,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = ROOT / "wowstats"
+PACKAGE = ROOT / "wow_forever_coach"
 
 EXEC = {"execute", "executemany", "executescript"}
 OPEN = {"connect", "mirror", "ReadOnlyDuck"}
@@ -28,56 +28,56 @@ SQL_TEXT = re.compile(r"^\s*(SELECT|WITH|PRAGMA|INSERT|CREATE|UPDATE|DELETE|EXPL
 
 # Whole modules that are the plumbing: each with why.
 MODULES = {
-    "wowstats/analysis/semantic.py": "the semantic compiler itself: its model views, the copy it compiles on, "
+    "wow_forever_coach/analysis/semantic.py": "the semantic compiler itself: its model views, the copy it compiles on, "
                                      "the store models' in-memory relation",
-    "wowstats/analysis/prep/__init__.py": "ingest: the prep build, its walk over the records and the tables it writes",
-    "wowstats/analysis/prep/schema.py": "ingest: the prep tables' DDL, the aggregates and the schema text the "
+    "wow_forever_coach/analysis/prep/__init__.py": "ingest: the prep build, its walk over the records and the tables it writes",
+    "wow_forever_coach/analysis/prep/schema.py": "ingest: the prep tables' DDL, the aggregates and the schema text the "
                                         "analysis brief describes them with",
-    "wowstats/analysis/prep/tables.py": "ingest: the character's tables (sessions, levels, route, gear, quests) the "
+    "wow_forever_coach/analysis/prep/tables.py": "ingest: the character's tables (sessions, levels, route, gear, quests) the "
                                         "build fills",
-    "wowstats/analysis/prep/gold.py": "ingest: the gold and auction tables the build fills",
-    "wowstats/analysis/prep/fields.py": "ingest: the tables the build fills from the records' extra fields",
-    "wowstats/analysis/prep/fights.py": "ingest: the fight tables the build fills",
-    "wowstats/analysis/prep/dungeons.py": "ingest: the lockout, attunement and dungeon trip tables the build fills",
-    "wowstats/analysis/prep/advice.py": "ingest: the gear advice tables the build fills",
-    "wowstats/analysis/state.py": "ingest, called by prep.build: writes the state history's prep tables and "
+    "wow_forever_coach/analysis/prep/gold.py": "ingest: the gold and auction tables the build fills",
+    "wow_forever_coach/analysis/prep/fields.py": "ingest: the tables the build fills from the records' extra fields",
+    "wow_forever_coach/analysis/prep/fights.py": "ingest: the fight tables the build fills",
+    "wow_forever_coach/analysis/prep/dungeons.py": "ingest: the lockout, attunement and dungeon trip tables the build fills",
+    "wow_forever_coach/analysis/prep/advice.py": "ingest: the gear advice tables the build fills",
+    "wow_forever_coach/analysis/state.py": "ingest, called by prep.build: writes the state history's prep tables and "
                                   "reads prep's records, sessions and timeline to place each change",
-    "wowstats/analysis/duck.py": "the DuckDB mirror of the prep and the read-only runner (play_sql and the "
+    "wow_forever_coach/analysis/duck.py": "the DuckDB mirror of the prep and the read-only runner (play_sql and the "
                                  "layer run through it)",
-    "wowstats/analysis/duckproc.py": "play_sql's query process: the runner in a child process",
-    "wowstats/analysis/sql.py": "play_sql's checks and its SQLite runner",
-    "wowstats/eventstore.py": "the SQLite event store: the raw events as they arrived (a store like "
+    "wow_forever_coach/analysis/duckproc.py": "play_sql's query process: the runner in a child process",
+    "wow_forever_coach/analysis/sql.py": "play_sql's checks and its SQLite runner",
+    "wow_forever_coach/eventstore.py": "the SQLite event store: the raw events as they arrived (a store like "
                               "VictoriaLogs, read with LogsQL), never the prep or a number",
-    "wowstats/answertable.py": "the page's prepared answers, one row per answer, not play data",
-    "wowstats/bus.py": "the server's processes' shared write counters and wakes, not play data",
-    "wowstats/analysis/kb.py": "the knowledge base's own store (documents, full-text search), not play data",
-    "wowstats/kb/api.py": "the knowledge base's one door: reads and writes its SQLite file, not play data",
-    "wowstats/kb/store.py": "the knowledge base file's schema, rows and change logs, not play data",
-    "wowstats/kb/publish.py": "builds and folds the knowledge base file from its pin, not play data",
-    "wowstats/kb/__main__.py": "the knowledge base file's command line (materialize, apply, hash), not play data",
-    "wowstats/analysis/copies.py": "the one DuckDB copy per character every reader shares: opens it, keeps "
+    "wow_forever_coach/answertable.py": "the page's prepared answers, one row per answer, not play data",
+    "wow_forever_coach/bus.py": "the server's processes' shared write counters and wakes, not play data",
+    "wow_forever_coach/analysis/kb.py": "the knowledge base's own store (documents, full-text search), not play data",
+    "wow_forever_coach/kb/api.py": "the knowledge base's one door: reads and writes its SQLite file, not play data",
+    "wow_forever_coach/kb/store.py": "the knowledge base file's schema, rows and change logs, not play data",
+    "wow_forever_coach/kb/publish.py": "builds and folds the knowledge base file from its pin, not play data",
+    "wow_forever_coach/kb/__main__.py": "the knowledge base file's command line (materialize, apply, hash), not play data",
+    "wow_forever_coach/analysis/copies.py": "the one DuckDB copy per character every reader shares: opens it, keeps "
                                    "its gear rows and swaps an advice's in and out (plumbing, no metric)",
 }
 
 # Single functions: module:qualname -> why.
 FUNCTIONS = {
-    "wowstats/analysis/lineage.py:_parse": "parses a finding's SQL with DuckDB's parser (json_serialize_sql) on an "
+    "wow_forever_coach/analysis/lineage.py:_parse": "parses a finding's SQL with DuckDB's parser (json_serialize_sql) on an "
                                            "empty in-memory database: reads no data, gives each column's unit",
-    "wowstats/analysis/runner.py:tables_of": "which tables hold rows and their column count: the run's "
+    "wow_forever_coach/analysis/runner.py:tables_of": "which tables hold rows and their column count: the run's "
                                                "coverage denominator, not a fact",
-    "wowstats/analysis/keeping.py:data_mark": "the build's input mark (meta): which events a finding was "
+    "wow_forever_coach/analysis/keeping.py:data_mark": "the build's input mark (meta): which events a finding was "
                                                "checked on",
-    "wowstats/analysis/runner.py:finish": "the build's newest event time (meta) stamped on the run's state",
-    "wowstats/analysis/runner.py:_duck_runner": "the workspace's DuckDB copy and runner for play_sql and the "
+    "wow_forever_coach/analysis/runner.py:finish": "the build's newest event time (meta) stamped on the run's state",
+    "wow_forever_coach/analysis/runner.py:_duck_runner": "the workspace's DuckDB copy and runner for play_sql and the "
                                                   "layer",
-    "wowstats/analysis/manifest.py:build": "the build's newest event time (meta) in the run's manifest",
-    "wowstats/analysis/drive.py:Workspace.__init__": "play_sql's workspace: the copy and its read-only runners",
-    "wowstats/analysis/verify.py:banned_people": "privacy: keep player and game creature names separate",
-    "wowstats/mcp/plantools.py:t_kb_topics": "the knowledge base's documents, not play data",
-    "wowstats/plan/facts.py:header": "the build's header (character, class, race, faction): the meta rows the "
+    "wow_forever_coach/analysis/manifest.py:build": "the build's newest event time (meta) in the run's manifest",
+    "wow_forever_coach/analysis/drive.py:Workspace.__init__": "play_sql's workspace: the copy and its read-only runners",
+    "wow_forever_coach/analysis/verify.py:banned_people": "privacy: keep player and game creature names separate",
+    "wow_forever_coach/mcp/plantools.py:t_kb_topics": "the knowledge base's documents, not play data",
+    "wow_forever_coach/plan/facts.py:header": "the build's header (character, class, race, faction): the meta rows the "
                                      "layer's character and class columns read too",
-    "wowstats/plan/facts.py:dungeon_quests": "the knowledge base's quest documents, not play data",
-    "wowstats/plan/facts.py:dungeon_runs_kb": "the knowledge base's Polestar dungeon documents, not play data",
+    "wow_forever_coach/plan/facts.py:dungeon_quests": "the knowledge base's quest documents, not play data",
+    "wow_forever_coach/plan/facts.py:dungeon_runs_kb": "the knowledge base's Polestar dungeon documents, not play data",
 }
 
 

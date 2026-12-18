@@ -127,7 +127,7 @@ def test_the_coaching_exam_calls_only_tools_the_server_serves(stack):
         for c in q["calls"]:
             assert exam.fill(c.get("args") or {}, {"char": "A", "alt": None}) is not None, (q["id"], c)
             if "alt" in (c.get("args") or {}):
-                from wowstats import alt as A
+                from wow_forever_coach import alt as A
 
                 A.parse(c["args"]["alt"])
     assert exam.fill({"char": "{alt}"}, {"char": "A", "alt": None}) is None
@@ -226,7 +226,7 @@ def test_the_demo_validation_fits_the_roster_and_calls_what_the_server_serves():
     # registry is what the server serves.
     import demo_exam
 
-    from wowstats.mcp import server
+    from wow_forever_coach.mcp import server
 
     sys.path.insert(0, str(ROOT / "tools" / "fixtures"))
     import roster
@@ -288,7 +288,7 @@ def test_the_demo_sheet_puts_both_sides_together_and_the_score_sums_the_grades(t
 
 
 def test_a_kept_stack_still_gets_its_run_record(tmp_path, monkeypatch):
-    """#670: `run --keep` leaves the stack up and still writes run.json, with the stack's peak so far (stack.py's
+    """sam-dumont/wow-mcp#670: `run --keep` leaves the stack up and still writes run.json, with the stack's peak so far (stack.py's
     peak.json)."""
     import demo_exam
 

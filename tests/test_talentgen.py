@@ -1,4 +1,4 @@
-"""Talent builds from the game's own rules (wowstats.talentgen): the legal
+"""Talent builds from the game's own rules (wow_forever_coach.talentgen): the legal
 space (points by level, row gates, arrows, max ranks) read from the client's
 tables, and the effects table of what each rank does."""
 
@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import classguide as cg
-from wowstats import talent_hotfixes, talentgen, talents
+from wow_forever_coach import classguide as cg
+from wow_forever_coach import talent_hotfixes, talentgen, talents
 
 TABLES = json.loads((Path(__file__).parent / "data" / "wowf-talents-1.60.1.70959.json").read_text())
 

@@ -1,4 +1,4 @@
-"""The run's bus (wowstats.bus): what the server's processes share. A write
+"""The run's bus (wow_forever_coach.bus): what the server's processes share. A write
 taken by one process gives the same generation in every other one, says
 the rows it touched there too, and a wake in one wakes the builders of the
 others."""
@@ -13,7 +13,7 @@ import time
 
 import pytest
 
-from wowstats import bus, eventstore, prebuilt
+from wow_forever_coach import bus, eventstore, prebuilt
 
 LOC = "sqlite:/nowhere/events"
 POS = ("nibbet-gearholt", "wow-recorder", "pos")
@@ -30,7 +30,7 @@ def other_process(folder, *writes) -> dict:
     [char, feed, kind] or None), ...), then says what it reads."""
     code = f"""
 import json, sys
-from wowstats import bus, eventstore
+from wow_forever_coach import bus, eventstore
 bus.attach({str(folder)!r})
 for tenant, part in json.loads(sys.argv[1]):
     eventstore.changed({LOC!r}, tenant, None if part is None else {{tuple(part)}})

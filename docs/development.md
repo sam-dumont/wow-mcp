@@ -2,7 +2,7 @@
 
 **For:** contributors.
 
-The command and the Python package are `wow-stats`; the images are `wow-mcp` and `wow-mcp-render`.
+The command and the Python package are `wow-forever-coach`; the images are `wow-forever-coach-mcp` and `wow-forever-coach-mcp-render`.
 Python goes through [uv](https://docs.astral.sh/uv/) only.
 
 ## Set up
@@ -32,20 +32,20 @@ uv run python -m tests.slices.golden --check   # what went away, what is new
 uv run python -m tests.slices.golden --write   # take the current behaviour as the snapshot
 ```
 
-Every event read and write goes through `wowstats/eventstore.py` (VictoriaLogs or SQLite). A query
-`wowstats/logsql.py` can't answer fails the tests on SQLite: add it to the engine, with a case in
+Every event read and write goes through `wow_forever_coach/eventstore.py` (VictoriaLogs or SQLite). A query
+`wow_forever_coach/logsql.py` can't answer fails the tests on SQLite: add it to the engine, with a case in
 `tests/test_logsql.py`.
 
 ## Architecture
 
 ```
  PC                              server (one image)
- shipper (wow_stats.py) ──POST──► wow-stats ui :8080  ── /ingest ──► VictoriaLogs (events)
+ shipper (wow_stats.py) ──POST──► wow-forever-coach ui :8080  ── /ingest ──► VictoriaLogs (events)
    reads WTF/, Logs/               page + /api/*      ◄── VictoriaLogs, VictoriaMetrics
                                    FastMCP :8090 /mcp + OAuth (full view only)
                                    builders: each person's answers, prebuilt per upload
-                                 wow-stats exporter :9464 ── Battle.net every 2 h ──► VictoriaMetrics
-                                 wow-stats render (own image): headless Chromium draws the pictures
+                                 wow-forever-coach exporter :9464 ── Battle.net every 2 h ──► VictoriaMetrics
+                                 wow-forever-coach render (own image): headless Chromium draws the pictures
 ```
 
 | Process | Does |
@@ -54,17 +54,17 @@ Every event read and write goes through `wowstats/eventstore.py` (VictoriaLogs o
 | builders (`WOW_BUILDERS`) | build each person's answers once per new data; answer live MCP calls |
 | `exporter` | reads Battle.net into VictoriaMetrics |
 | `render` | draws the paperdoll and each past level's picture |
-| MCP endpoint | the tools in `wowstats/mcp/`; full view only |
+| MCP endpoint | the tools in `wow_forever_coach/mcp/`; full view only |
 
 The shipper is written as modules in `shipper/parts/` and shipped as one file, `shipper/wow_stats.py`, built
 from them by `tools/shipper_bundle.py`: installed shippers update themselves by fetching that one file, and
 the installers carry it. Edit the parts, then run `uv run python tools/shipper_bundle.py`; a stale build fails
 `tests/test_shipper_bundle.py`. The tests load the built file.
 
-The public view copies only allow-listed fields (`wowstats/redact.py`), has no full-only routes and no MCP.
+The public view copies only allow-listed fields (`wow_forever_coach/redact.py`), has no full-only routes and no MCP.
 Every number goes through the [semantic layer](reference/semantic-layer.md).
 
-A past level's picture: the publisher sends the 3D model's recipe to `wow-stats render`, a headless Chromium
+A past level's picture: the publisher sends the 3D model's recipe to `wow-forever-coach render`, a headless Chromium
 in its own container with no keys or store, and keeps the WebP. Two levels in the same gear share one picture.
 
 ## The MCP check
@@ -120,7 +120,7 @@ page. An unplaced page or a broken link fails the build.
 ```sh
 site/scripts/build-demo.sh        # Nibbet's pages; needs uv, Docker and Playwright's Chromium
 npm --prefix site ci && npm --prefix site run build
-npm --prefix site run preview     # http://localhost:4321/wow-mcp/
+npm --prefix site run preview     # http://localhost:4321/wow-forever-coach-mcp/
 uv run --extra render python site/scripts/screenshots.py <built site address>   # docs/images/*.webp
 ```
 
@@ -132,7 +132,7 @@ on the site, and `x.webp` swaps to `x-dark.webp` in the dark theme.
 
 No test, fixture, doc or screenshot holds a real account, character, guild, host or address. Fixtures come
 from `tools/fixtures/generate.py` (seeded; CI runs `--check`). `tests/test_public_scan.py` also checks the
-names in your own denylist, `~/.config/wow-stats-public/denylist.txt`, never committed.
+names in your own denylist, `~/.config/wow-forever-coach-public/denylist.txt`, never committed.
 
 ## Required checks
 
@@ -165,7 +165,7 @@ set in both); a fork runs nothing without them.
 
 ## Build the image yourself
 
-Leave `WOW_STATS_IMAGE` empty in `deploy/compose/.env`, then:
+Leave `WOW_FOREVER_COACH_IMAGE` empty in `deploy/compose/.env`, then:
 
 ```sh
 docker login dhi.io                # once: the base needs a free Docker Hub account
@@ -183,14 +183,14 @@ uv run --no-project python tools/release/shipper_sign.py sign --key ~/wow-update
 ## Verifying an image
 
 ```sh
-gh attestation verify oci://ghcr.io/<owner>/wow-mcp:X.Y.Z --repo <owner>/wow-mcp \
-  --signer-workflow <owner>/wow-mcp/.github/workflows/release.yml --source-ref refs/heads/main
-gh attestation verify oci://ghcr.io/<owner>/wow-mcp:X.Y.Z --repo <owner>/wow-mcp \
-  --signer-workflow <owner>/wow-mcp/.github/workflows/release.yml \
+gh attestation verify oci://ghcr.io/<owner>/wow-forever-coach-mcp:X.Y.Z --repo <owner>/wow-forever-coach-mcp \
+  --signer-workflow <owner>/wow-forever-coach-mcp/.github/workflows/release.yml --source-ref refs/heads/main
+gh attestation verify oci://ghcr.io/<owner>/wow-forever-coach-mcp:X.Y.Z --repo <owner>/wow-forever-coach-mcp \
+  --signer-workflow <owner>/wow-forever-coach-mcp/.github/workflows/release.yml \
   --source-ref refs/heads/main --predicate-type https://spdx.dev/Document/v2.3
-cosign verify ghcr.io/<owner>/wow-mcp@sha256:<digest> \
+cosign verify ghcr.io/<owner>/wow-forever-coach-mcp@sha256:<digest> \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github\.com/<owner>/wow-mcp/\.github/workflows/release\.yml@refs/(heads/main|tags/v\d+\.\d+\.\d+(-rc\.\d+)?)$'
+  --certificate-identity-regexp '^https://github\.com/<owner>/wow-forever-coach-mcp/\.github/workflows/release\.yml@refs/(heads/main|tags/v\d+\.\d+\.\d+(-rc\.\d+)?)$'
 ```
 
-Same for `wow-mcp-render`. Pin what you verified by digest: a tag can move, a digest can't.
+Same for `wow-forever-coach-mcp-render`. Pin what you verified by digest: a tag can move, a digest can't.

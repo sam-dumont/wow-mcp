@@ -14,9 +14,9 @@ import warnings
 import pytest
 
 from tests import degraded as D
-from wowstats import route
-from wowstats.analysis import duck, prep, semantic
-from wowstats.analysis.readable import TABLES
+from wow_forever_coach import route
+from wow_forever_coach.analysis import duck, prep, semantic
+from wow_forever_coach.analysis.readable import TABLES
 
 warnings.filterwarnings("ignore", module="boring_semantic_layer")
 pytestmark = pytest.mark.usefixtures("demo_clock")
@@ -91,7 +91,7 @@ def test_the_fallback_kill_speed_counts_the_kills_that_paid(both):
 # kills), through the one map semantic.RETIRED. A new question with `kills`
 # is refused, naming both counts.
 def test_a_new_question_for_kills_is_refused_naming_both_counts(both):
-    from wowstats.analysis.sql import QueryError
+    from wow_forever_coach.analysis.sql import QueryError
 
     _, ask = both[0]
     with pytest.raises(QueryError) as e:
@@ -100,7 +100,7 @@ def test_a_new_question_for_kills_is_refused_naming_both_counts(both):
 
 
 def test_a_finding_kept_with_kills_still_renders(both):
-    from wowstats.analysis import definitions, verify
+    from wow_forever_coach.analysis import definitions, verify
 
     db, _ = both[0]
     con = duck.mirror(db, TABLES)
@@ -130,7 +130,7 @@ def test_an_old_kill_speed_name_says_its_new_names_never_an_empty_answer(both, o
     quest objectives) read empty on main, where the name had gone to the
     combat log's fights (regression check 2026-11-29). A new question gets
     the names to read; a kept finding reads its successor's definition."""
-    from wowstats.analysis.sql import QueryError
+    from wow_forever_coach.analysis.sql import QueryError
 
     _, ask = both[0]
     with pytest.raises(QueryError) as e:

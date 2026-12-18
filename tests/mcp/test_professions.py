@@ -4,9 +4,9 @@
 import pytest
 
 from tests.mcp import fakes
-from wowstats import ahsource, crafting
-from wowstats.mcp import geartools, tools
-from wowstats.mcp.store import Store
+from wow_forever_coach import ahsource, crafting
+from wow_forever_coach.mcp import geartools, tools
+from wow_forever_coach.mcp.store import Store
 
 
 @pytest.fixture(scope="module")
@@ -125,7 +125,7 @@ def test_resale_at_226_values_owned_bolts_and_compares_actual_bag_variants(ctx, 
     assert (pattern["npc"], pattern["price"], pattern["kind"]) == (
         "Mivin Shadowweave", "60 Merchant's Favor", "currency_vendor")
     assert pattern["source"].startswith("https://foreverdb.net/")
-    from wowstats.mcp import proftools
+    from wow_forever_coach.mcp import proftools
 
     monkeypatch.setattr(proftools, "_crafted_gear", lambda *args: [])
     route_args = {"char": fakes.CHAR, "profession": "Tailoring", "target": 240}
@@ -140,7 +140,7 @@ def test_resale_at_226_values_owned_bolts_and_compares_actual_bag_variants(ctx, 
 
 
 def test_quote_respects_yield_soulbinding_and_unknown_house():
-    from wowstats import craftdata, crafting
+    from wow_forever_coach import craftdata, crafting
 
     who = craftdata.Who(ranks={197: 200}, prices={10051: {"price_copper": 1000, "median_copper": 1000}},
                         auction_faction="Alliance")
@@ -154,7 +154,7 @@ def test_quote_respects_yield_soulbinding_and_unknown_house():
 
 
 def test_price_pages_reach_every_variant_and_exact_name_ranks_first(ctx, monkeypatch):
-    from wowstats import ahshared
+    from wow_forever_coach import ahshared
 
     def scan(name, item):
         return {"item_name": name, "item_id": item, "item_key": str(item), "scan_day": "2026-12-05",
@@ -181,8 +181,8 @@ def test_price_pages_reach_every_variant_and_exact_name_ranks_first(ctx, monkeyp
 def test_a_gathering_profession_is_answered_not_refused(ctx, monkeypatch, asked):
     # The demo validation: professions with Herbalism errored "profession is one of ...". The nodes the skill
     # gathers come from the knowledge base's rule (read here, never pinned), priced at the house.
-    from wowstats import gathering
-    from wowstats.kb import rules as kbrules
+    from wow_forever_coach import gathering
+    from wow_forever_coach.kb import rules as kbrules
 
     rule = kbrules.static_rule(gathering.NODE_RULES[gathering.HERBALISM])
     nodes = sorted(rule["value"].items(), key=lambda kv: kv[1])
@@ -213,7 +213,7 @@ def test_each_trainer_rank_says_what_it_asks_first(ctx):
     """"train Journeyman at 75" read a rank row with only its cap (demo
     validation, 2026-12-07): each rank carries the skill and level the KB's
     profession.tiers says a trainer asks before teaching it."""
-    from wowstats import profcaps
+    from wow_forever_coach import profcaps
 
     tiers = {t["rank"]: t for t in profcaps.tiers()}
     out = tools.call(ctx, "professions", {"char": fakes.CHAR, "profession": "tailoring", "target": 100})
@@ -225,9 +225,9 @@ def test_each_trainer_rank_says_what_it_asks_first(ctx):
 
 
 def test_a_maxed_crafter_sees_crafts_up_to_60_and_when_they_are_worn(monkeypatch):
-    """#664: at skill 300 the professions view asks the advice for crafts up to level 60, not level + 3, and a
+    """sam-dumont/wow-mcp#664: at skill 300 the professions view asks the advice for crafts up to level 60, not level + 3, and a
     craft past the window says the level it is worn at; below 300 the window stays the advice's."""
-    from wowstats.mcp import proftools
+    from wow_forever_coach.mcp import proftools
 
     seen = []
 
@@ -247,7 +247,7 @@ def test_a_maxed_crafter_sees_crafts_up_to_60_and_when_they_are_worn(monkeypatch
 
 
 def test_several_items_craft_or_buy_in_one_call(ctx, monkeypatch):
-    """#713: one call for N items, names or ids; two Crimson Silk Robe recipes (spells 8802 and 439085) resolve
+    """sam-dumont/wow-mcp#713: one call for N items, names or ids; two Crimson Silk Robe recipes (spells 8802 and 439085) resolve
     to the one the character knows instead of a refusal, the other kept in matches."""
     sheet = {"professions": [{"skill_id": 197, "rank": 200, "max_rank": 225, "max_rank_from": "sheet"}],
              "recipes": [{"profession": "Tailoring", "known": [8802]}], "faction": "Alliance"}
@@ -279,7 +279,7 @@ def test_several_items_craft_or_buy_in_one_call(ctx, monkeypatch):
 
 
 def test_the_artisan_enchanting_trainer_inside_uldaman_is_said_first_and_plainly(ctx, monkeypatch):
-    """#708, owner: "take into account difficult to reach trainers like enchanters in Uldaman". An Enchanter at the
+    """sam-dumont/wow-mcp#708, owner: "take into account difficult to reach trainers like enchanters in Uldaman". An Enchanter at the
     Expert cap needs Artisan, whose only trainer (Annora, the KB's rule) stands inside Uldaman: the answer says the
     instance, its levels against the character's and its way in, from the client's areas and Polestar's
     entrances, and the easy Expert trainer keeps its zone and spot."""
@@ -302,7 +302,7 @@ def test_the_artisan_enchanting_trainer_inside_uldaman_is_said_first_and_plainly
 def test_the_page_card_carries_the_next_ranks_crafts_and_cost_from_the_stored_answer(ctx):
     """The professions card's "to the next rank" (ui.App.craft_next): the MCP professions answer the build
     stores, read back through App.mcp_answer, never worked out a second time."""
-    from wowstats import missing, ui
+    from wow_forever_coach import missing, ui
 
     answer = tools.call(ctx, "professions", {"char": fakes.CHAR})
     asked = []

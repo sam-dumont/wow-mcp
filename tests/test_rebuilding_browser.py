@@ -1,4 +1,4 @@
-"""The page while its set is being built (wowstats.prebuilt.Rebuilding, a
+"""The page while its set is being built (wow_forever_coach.prebuilt.Rebuilding, a
 decision of 2026-12-01): one placeholder with the server's line in place
 of the tabs' content, the header and the tabs kept, then the page drawn
 once the set is in, with no reload. Since 2026-12-14 the full view's
@@ -31,7 +31,7 @@ def demo_app():
     import seed
 
     from tests import degraded as D
-    from wowstats import ui
+    from wow_forever_coach import ui
 
     tmp = Path(tempfile.mkdtemp())
     # The demo character alone: the set of nine takes minutes to build.
@@ -130,7 +130,7 @@ def test_a_lazy_answer_shows_the_loading_box_then_the_page():
     import os
     from urllib.parse import urlsplit
 
-    from wowstats import eventstore, prebuilt
+    from wow_forever_coach import eventstore, prebuilt
 
     with demo_app() as (app, url), sync_api.sync_playwright() as p:
         try:

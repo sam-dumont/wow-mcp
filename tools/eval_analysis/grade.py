@@ -89,7 +89,7 @@ def rerun(analysis: dict, judge, metrics=None) -> list[dict]:
     the semantic views) re-runs on `metrics`, the reader without the table
     list, as the server's own recheck does (keeping.recheck): the judge's
     refuses the views, and two good findings failed on it (2026-11-22)."""
-    from wowstats.analysis import verify
+    from wow_forever_coach.analysis import verify
 
     out = []
     for k, f in sorted((analysis.get("findings") or {}).items()):

@@ -48,7 +48,7 @@ puts the spells on the miss floor against a same-level creature.
 | Low-level spells | a rank below 20 loses 3.75% of its coefficient per level under 20 | cMaNGOS |
 
 A bracket is the mean of its levels. Protection warriors level as Arms, protection paladins as Retribution,
-Survival at range (`wowstats/levelspecs.py`).
+Survival at range (`wow_forever_coach/levelspecs.py`).
 
 **The one free number:** the share of a kill spent outside the five-second rule (drinking, running, looting,
 wanding). No public source, so 0.5, and each bracket stores spirit's range over 0 to 1.

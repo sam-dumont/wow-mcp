@@ -20,10 +20,10 @@ from datetime import timedelta
 import pytest
 
 from tests import degraded as D
-from wowstats import coverage
-from wowstats.mcp import tools as T
-from wowstats.mcp.store import Store as MStore
-from wowstats.stores import parse_t
+from wow_forever_coach import coverage
+from wow_forever_coach.mcp import tools as T
+from wow_forever_coach.mcp.store import Store as MStore
+from wow_forever_coach.stores import parse_t
 
 pytestmark = pytest.mark.usefixtures("demo_clock")
 FIRST = D.CHAR.split("-")[0]

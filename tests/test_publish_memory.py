@@ -1,7 +1,7 @@
-"""What one publish pass reads and keeps (issue #540: wow-publish near its
+"""What one publish pass reads and keeps (issue sam-dumont/wow-mcp#540: wow-publish near its
 memory limit). A build of the bundles reads the auction scans once and works
 out each character's gear inputs once, like the server's rebuild
-(Views.build_scope, #544), however long it takes; and once the pass is done,
+(Views.build_scope, sam-dumont/wow-mcp#544), however long it takes; and once the pass is done,
 the planner's inputs it gathered are let go, as the server's builder does
 (planner.prune). Made-up data only (tests.test_public_view's store)."""
 
@@ -12,10 +12,10 @@ import json
 import time
 
 from tests.test_publish import _publish, own_planner_inputs  # noqa: F401 - the fixture, used by name
-from wowstats import ahshared, publish
-from wowstats.eventcache import FRESH_S
-from wowstats.plan import planner
-from wowstats.views import Views
+from wow_forever_coach import ahshared, publish
+from wow_forever_coach.eventcache import FRESH_S
+from wow_forever_coach.plan import planner
+from wow_forever_coach.views import Views
 
 
 def counting(monkeypatch):
@@ -27,7 +27,7 @@ def counting(monkeypatch):
     scans, gear_inputs = ahshared.scans, Views._gear_inputs
 
     def read(store, loc, agg, ops, start=None, end=None, where="", **k):
-        # A read of the whole house's scans, by store and window (#752: every
+        # A read of the whole house's scans, by store and window (sam-dumont/wow-mcp#752: every
         # reader of a build shares one per window, ahshared.build_scope).
         if not where and agg == ahshared.PRICE_AGG:
             reads.append((ahshared.store_key(store), loc, start and round(time.time() - start.timestamp(), -2)))
@@ -36,7 +36,7 @@ def counting(monkeypatch):
     monkeypatch.setattr(ahshared, "scans", read)
     monkeypatch.setattr(Views, "_gear_inputs", lambda self, c: worked.append((id(self), c)) or gear_inputs(self, c))
     clock = itertools.count(time.monotonic(), FRESH_S + 1)
-    monkeypatch.setattr("wowstats.views.time.monotonic", lambda: next(clock))
+    monkeypatch.setattr("wow_forever_coach.views.time.monotonic", lambda: next(clock))
     return reads, worked
 
 
@@ -57,7 +57,7 @@ def test_a_pass_lets_go_of_the_planner_inputs_and_says_what_it_holds(tmp_path, m
     capsys.readouterr()
     publish.after_pass()
     assert planner._CACHE == {}
-    # One memory line, the server's own report (wowstats.memreport), after the prune.
+    # One memory line, the server's own report (wow_forever_coach.memreport), after the prune.
     lines = [json.loads(x) for x in capsys.readouterr().out.splitlines() if '"event":"memory"' in x]
     assert len(lines) == 1 and lines[0]["level"] == "info"
     caches = lines[0]["caches"]
@@ -68,9 +68,9 @@ def test_a_pass_lets_go_of_the_planner_inputs_and_says_what_it_holds(tmp_path, m
 
 
 def test_the_publisher_caps_malloc_arenas_unless_the_environment_does(monkeypatch):
-    """#540: the builds' threads each got a glibc arena that kept what was
+    """sam-dumont/wow-mcp#540: the builds' threads each got a glibc arena that kept what was
     freed in it. Two, as MALLOC_ARENA_MAX=2 on `ui`; the environment wins."""
-    from wowstats.analysis import budget
+    from wow_forever_coach.analysis import budget
 
     calls = []
 

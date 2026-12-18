@@ -1,4 +1,4 @@
-"""The evaluation's MCP server: wow-stats' own stdio server (`wow-stats
+"""The evaluation's MCP server: wow-forever-coach' own stdio server (`wow-forever-coach
 mcp-stdio`, every tool and prompt as a player's client sees them) over one
 scenario's events instead of a VictoriaLogs.
 
@@ -31,7 +31,7 @@ import scenarios  # noqa: E402
 
 def serve_events(rows: list[dict]) -> None:
     """Point the analysis at `rows` (this process only)."""
-    from wowstats.analysis import prep, runner
+    from wow_forever_coach.analysis import prep, runner
 
     def query(store, stream: str, char: str) -> list[dict]:
         return scenarios.analysis_rows(rows, char)
@@ -56,7 +56,7 @@ def main(argv: list[str]) -> int:
         return 2
     clean_env(json.loads(Path(argv[0]).read_text(encoding="utf-8")))
     serve_events(scenarios.read_events(Path(argv[1])))
-    from wowstats.mcp import stdio
+    from wow_forever_coach.mcp import stdio
 
     return stdio(os.environ)
 

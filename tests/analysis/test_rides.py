@@ -14,8 +14,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from wowstats import route
-from wowstats.analysis import prep
+from wow_forever_coach import route
+from wow_forever_coach.analysis import prep
 
 CHAR = "Testrides-Fixture"
 T0 = 1794900000

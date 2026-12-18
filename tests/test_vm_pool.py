@@ -16,7 +16,7 @@ import threading
 
 import pytest
 
-from wowstats import stores
+from wow_forever_coach import stores
 
 
 class Handler(http.server.BaseHTTPRequestHandler):

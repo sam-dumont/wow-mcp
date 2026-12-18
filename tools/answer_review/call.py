@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-SKILLS = REPO / "wowstats" / "mcp" / "skills"
+SKILLS = REPO / "wow_forever_coach" / "mcp" / "skills"
 HEAD = 4000  # characters of a result kept in the transcript line; the whole result is in results/<sha16>.json
 
 

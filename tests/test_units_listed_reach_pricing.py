@@ -1,4 +1,4 @@
-"""Units listed (#545): the shipper sends `available` on every wow-prices
+"""Units listed (sam-dumont/wow-mcp#545): the shipper sends `available` on every wow-prices
 event, the shared copy keeps it, the scans read it as `av` (ahshared
 PRICE_AGG) and the profession pricing caps auction sales with it. Checked
 on 2026-12-06 against a dry-run of the shipper: every one of 214,671 price
@@ -6,7 +6,7 @@ events carried it, so a crafted item is not vendor-only for lack of it."""
 
 import time
 
-from wowstats import ahshared, ahsource, craftdata, crafting
+from wow_forever_coach import ahshared, ahsource, craftdata, crafting
 
 BAG = 10051  # Red Mageweave Bag
 

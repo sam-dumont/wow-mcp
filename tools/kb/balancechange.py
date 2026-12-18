@@ -1,4 +1,4 @@
-"""Balance changes from the weekly passes, into the KB's balance.json (wowstats.balance).
+"""Balance changes from the weekly passes, into the KB's balance.json (wow_forever_coach.balance).
 
 The meta pass (meta.py) and the refresh pass (refresh.py) read new patch notes and staff posts; on
 a statement about an official balance change the model fills `balance`: the mechanic, the modes
@@ -6,14 +6,14 @@ a statement about an official balance change the model fills `balance`: the mech
 a one-line effect. Code keeps it only when (attach):
 
 - the statement is official and high confidence (the source is Blizzard's own notes);
-- the mechanic is one of wowstats.balance.MECHANICS and the modes are pve and/or pvp;
+- the mechanic is one of wow_forever_coach.balance.MECHANICS and the modes are pve and/or pvp;
 - the day is a real day, no later than the day the source was read, or a later day the source
-  names (an announced change: "live on Monday, December 7"; wowstats.balance shows a record only
+  names (an announced change: "live on Monday, December 7"; wow_forever_coach.balance shows a record only
   from its day on, so it turns on by itself);
 - every number in `old` and `new` is in the source text the model read (no number of its own);
-- the effect is short and doesn't copy the source (wowstats.analysis.verbatim).
+- the effect is short and doesn't copy the source (wow_forever_coach.analysis.verbatim).
 
-lifecycle.py folds it into the KB's balance.json (promote) as a dated fact row (wowstats.balance): its
+lifecycle.py folds it into the KB's balance.json (promote) as a dated fact row (wow_forever_coach.balance): its
 subject resolved by code from the change's own fields (balance.resolve: the talent or spell its effect names,
 else its spec or class, else a dungeon or a system), its attribute from the mechanic and whether the notes give
 a value, valid_from the day it took effect, its quote the statement's (the page's own words the pass already
@@ -39,8 +39,8 @@ from __future__ import annotations
 import re
 from datetime import date, datetime
 
-from wowstats import balance
-from wowstats.analysis import verbatim
+from wow_forever_coach import balance
+from wow_forever_coach.analysis import verbatim
 
 MAX_EFFECT = 240
 NUMBER = re.compile(r"(?<![\w.])\d+(?:\.\d+)?")
@@ -135,7 +135,7 @@ def attach(rec: dict, proposal: dict, evidence: str) -> str:
 def _topic_class(topic) -> str | None:
     """The class a statement's topic names in any of its parts ("Hunter: Volley", "hunter", and the lane-prefixed
     "classes:hunter" the refresh pass writes), or None."""
-    from wowstats import classguide
+    from wow_forever_coach import classguide
 
     # A part, or its first word: "Rogue poisons" is the rogue's (11 Dec 2026: Instant Poison's +20% went into
     # every class's rules in force under that topic).
@@ -148,7 +148,7 @@ def _subject_class(s: dict) -> str | None:
     subject as the model names it (`subject_type` spell or talent), resolved by code against the class reference
     (exported from the client's SkillLineAbility); None when they name none, or spells of two classes. A class
     spell the text only mentions (a racial "on targets under Frost Nova", a boss's Purge) doesn't count."""
-    from wowstats import kbrows
+    from wow_forever_coach import kbrows
 
     found = {info["class"] for f in s.get("facts") or [] if isinstance(f, dict)
              and (kind := str(f.get("subject_type") or "")) in ("spell", "talent")
@@ -163,7 +163,8 @@ def statement_class(s: dict, spells: bool = True) -> str | None:
     facts are about, else the class the model named for the balance change (`balance.class`, a class the game
     has: "Revelation now lets Holy Shock crit" names no class and no spell fact, 11 Dec 2026). None: everyone's.
     Before this, a hotfix line under the topic "classes:hunter" (Arcane Shot's
-    damage) went into every class's rules in force (#638). A research lane's guide text passes spells=False: a
+    damage) went into every class's rules in force (sam-dumont/wow-mcp#638). A research lane's guide text passes
+    spells=False: a
     boss's Drain Life is not a warlock's."""
     return (balance.who(s.get("class"))["class"] if s.get("class") else None) or _topic_class(s.get("topic")) \
         or (_subject_class(s) if spells and not _dungeon_levels(s) else None) \
@@ -180,7 +181,7 @@ def _dungeon_levels(s: dict) -> list[int] | None:
     Elder Bloodmane"), else the one its text names (the longest name: a wing over its dungeon); None
     when it names none. A change to one dungeon's enemies is for the characters of its levels, not in
     every brief."""
-    from wowstats.plan import dungeonview
+    from wow_forever_coach.plan import dungeonview
 
     areas = [a for a in dungeonview.known_areas().values() if len(a.get("levels") or []) == 2 and a.get("name")]
     topic = str(s.get("topic") or "")

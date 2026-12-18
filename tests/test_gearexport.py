@@ -1,4 +1,4 @@
-"""The weights export for Forever Leveling BiS (wowstats.gearexport).
+"""The weights export for Forever Leveling BiS (wow_forever_coach.gearexport).
 
 The addon's score of an item is the sum of its stats times their weights,
 plus its weapon DPS times `dps` (main hand, two-hander), `ohDps` (an off-hand
@@ -24,11 +24,11 @@ import re
 
 import pytest
 
-from wowstats import gearexport as gx
-from wowstats import itemdata, levelweights
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import tables as geartables
-from wowstats.gear import weights as gearweights
+from wow_forever_coach import gearexport as gx
+from wow_forever_coach import itemdata, levelweights
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import tables as geartables
+from wow_forever_coach.gear import weights as gearweights
 
 # Our item stat -> the addon's item stat and how many of ours make one of its.
 ITEM_KEYS = {"str": ("str", 1), "agi": ("agi", 1), "sta": ("sta", 1), "int": ("int", 1), "spi": ("spi", 1),
@@ -180,8 +180,8 @@ def test_every_spec_and_mode_exports():
                 # All modes export the same six modelled brackets below 60, then the cap.
                 assert ups == (["10", "20", "30", "40", "50", "59", "60"] if
                                levelweights.for_level(cls, spec, 30) else ["59", "60"]), (cls, spec, mode)
-                assert e["flb"].endswith(";wow-stats " + geartables.MODES[mode])
-                assert e["pawn"].startswith(f'( Pawn: v1: "wow-stats {geartables.MODES[mode]}": Class={cls.title()}, ')
+                assert e["flb"].endswith(";Forever Coach " + geartables.MODES[mode])
+                assert e["pawn"].startswith(f'( Pawn: v1: "Forever Coach {geartables.MODES[mode]}": Class={cls.title()}, ')
                 assert len(e["name"]) <= 24 and not set(e["name"]) & set(';|"')
 
 

@@ -8,8 +8,8 @@ import json
 
 import pytest
 
-from wowstats import classguide, classmeta
-from wowstats.mcp import tools
+from wow_forever_coach import classguide, classmeta
+from wow_forever_coach.mcp import tools
 
 
 @pytest.fixture(scope="module")
@@ -51,7 +51,7 @@ def test_every_kb_answer_is_under_the_cap(ctx):
 
 
 def test_kb_get_is_under_the_cap_with_its_longest_documents(ctx):
-    from wowstats.analysis import kb
+    from wow_forever_coach.analysis import kb
 
     k = kb.shared(ctx.env)
     ids = [r[0] for r in k.db.execute("SELECT id FROM docs ORDER BY length(body) DESC LIMIT 10")]
@@ -91,7 +91,7 @@ def test_the_class_guide_sends_what_the_next_bracket_repeats_once(ctx):
 def test_the_class_guide_keeps_its_contradictions_and_citations(ctx):
     """0.7.0's A/B check: the cap had cut 5 of a Priest's 6 contradictions
     and 20 of its 21 levelling ids. They stay; what next repeats goes by id."""
-    from wowstats.analysis import kb  # noqa: F401  (the KB the guide reads)
+    from wow_forever_coach.analysis import kb  # noqa: F401  (the KB the guide reads)
 
     for c in classguide.CLASSES:
         full = classguide.guide(c, 33)
@@ -108,7 +108,7 @@ def test_the_class_guide_keeps_its_contradictions_and_citations(ctx):
 
 
 def test_the_class_guide_gives_the_talent_path_to_a_target_level(ctx):
-    """#715: "talent path from here to 60" in one call, the whole path for every class, nothing cut for it."""
+    """sam-dumont/wow-mcp#715: "talent path from here to 60" in one call, the whole path for every class, nothing cut for it."""
     for c in classguide.CLASSES:
         g = tools.call(ctx, "class_guide", {"class": c, "level": 10, "to_level": 60})
         full = [p for p in classguide.picks(classguide.token(c)) if 10 <= p["level"] <= 60]

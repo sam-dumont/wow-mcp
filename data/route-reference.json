@@ -100226,7 +100226,7 @@
  },
  "trips": {
   "schema": 2,
-  "about": "A dungeon trip's quests and travel, from Polestar's pick-up and hand-in rules (addon/Polestar/Dungeons/Pickup.lua, Handin.lua) ported to tools/route_reference/trips.mjs: per dungeon (instance Map id) its page of quests and its entrance in world yards [continent, x north, y west]; per quest what the rules read (g: givers, e: enders, each [c, x, y, side bits, npc/object key]; gi/ei: given/taken inside only (gi_sides: eligible sides when restricted); obj_s: objectives' seconds); the travel network (flight masters, legs, boats); the uiMap frames [continent, left, right, top, bottom]; and per side the tours with nothing done, standing at the entrance, that wowstats/plan/tripcost.py must replay; a dungeon run in wings has the same page and tours per wing (wings).",
+  "about": "A dungeon trip's quests and travel, from Polestar's pick-up and hand-in rules (addon/Polestar/Dungeons/Pickup.lua, Handin.lua) ported to tools/route_reference/trips.mjs: per dungeon (instance Map id) its page of quests and its entrance in world yards [continent, x north, y west]; per quest what the rules read (g: givers, e: enders, each [c, x, y, side bits, npc/object key]; gi/ei: given/taken inside only (gi_sides: eligible sides when restricted); obj_s: objectives' seconds); the travel network (flight masters, legs, boats); the uiMap frames [continent, left, right, top, bottom]; and per side the tours with nothing done, standing at the entrance, that wow_forever_coach/plan/tripcost.py must replay; a dungeon run in wings has the same page and tours per wing (wings).",
   "rules": {
    "detour_s": 300,
    "near_s": 150,

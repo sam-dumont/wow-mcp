@@ -28,7 +28,7 @@ import pytest
 from tests.test_server import FakeVL, fake_vl  # noqa: F401 - the fixture
 from tests.test_shipper_stats_only import CHAR
 from tests.test_shipper_update import PW, REAL, ROOT, TEST_KEY, signature, with_version
-from wowstats import account, ui
+from wow_forever_coach import account, ui
 
 OLD_TAG = "v0.6.1"
 
@@ -150,7 +150,8 @@ def lab(run_app, fake_vl, monkeypatch, tmp_path):  # noqa: F811
 def test_a_061_shipper_updates_itself_to_070(lab):
     served, srv, tmp = lab
     # The installer changed since 0.6.1 (it copies foreverdb_send.py); this test is about the unchanged case.
-    files = served.set("0.7.0", changed={"install-mac.sh": at_tag("shipper/install-mac.sh")},
+    files = served.set("0.7.0", changed={"install-mac.sh": at_tag("shipper/install-mac.sh"),
+                                         "wow-stats.plist": at_tag("shipper/wow-stats.plist")},
                        extra={"channel": "stable", "notes": {"any": ["thing"]}})
     friend = Friend(tmp, srv.base)
 
@@ -204,17 +205,20 @@ def test_a_changed_agent_reruns_the_new_installer(lab):
     friend = Friend(tmp, srv.base)
     friend.run()
     assert "the background program is set up again" in friend.logged()
-    plist = friend.home / "Library" / "LaunchAgents" / "local.wow-stats.plist"
+    # This tree's installer also moves the 0.6.1 install to 1.0.0's names.
+    plist = friend.home / "Library" / "LaunchAgents" / "local.wow-forever-coach.plist"
+    inst = friend.home / ".local" / "share" / "wow-forever-coach"
     for _ in range(120):  # detached, after 5 s: the installer from .update
-        if plist.exists() and (friend.inst / "install-mac.sh").read_bytes() == mac:
+        if plist.exists() and (inst / "install-mac.sh").is_file() and (inst / "install-mac.sh").read_bytes() == mac:
             break
         time.sleep(0.5)
     assert plist.exists(), friend.logged()
-    assert str(friend.script) in plist.read_text()
-    assert friend.script.read_bytes() == files["wow_stats.py"]
+    assert str(inst / "wow_stats.py") in plist.read_text()
+    assert (inst / "wow_stats.py").read_bytes() == files["wow_stats.py"]
+    assert not friend.inst.exists() and not (friend.home / ".config" / "wow-stats").exists()
     # The installer leaves its own copies next to the script: the next check
     # compares against them, so it doesn't run again.
-    assert (friend.inst / "install-mac.sh").read_bytes() == mac
+    assert (inst / "install-mac.sh").read_bytes() == mac
 
 
 def test_a_release_candidate_server_is_no_update_for_061(lab):

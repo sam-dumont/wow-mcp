@@ -16,8 +16,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
-from wowstats.analysis.verify import NOT_QUANTITY  # noqa: E402
-from wowstats.plan import write  # noqa: E402
+from wow_forever_coach.analysis.verify import NOT_QUANTITY  # noqa: E402
+from wow_forever_coach.plan import write  # noqa: E402
 
 URL = re.compile(r"https?://\S+|\]\([^)]*\)")
 LISTNUM = re.compile(r"(?m)^\s*\d+[.)]\s+")

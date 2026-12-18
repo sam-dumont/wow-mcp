@@ -17,6 +17,7 @@ from pathlib import Path
 from . import common
 from .common import HOME, VERSION, WINDOWS, _NoRedirect, config_path, flush_fd, fsync_dir, fsync_path, log
 from .ed25519 import ed25519_verify
+from .migrate import legacy_install_dir
 from .ship import ship_settings
 
 # ---------------------------------------------------------------- auto-update
@@ -54,6 +55,10 @@ AGENT_FILES = {"darwin": ("install-mac.sh", "wow-stats.plist"), "win32": ("insta
 SELF = Path(__file__).resolve()
 
 
+def _platform() -> str:
+    return "win32" if WINDOWS else sys.platform
+
+
 class UpdateError(Exception):
     pass
 
@@ -80,13 +85,13 @@ def install_dir() -> Path:
     """Where the installers put the script: only that copy updates itself
     (a git checkout run by hand is never rewritten)."""
     if WINDOWS:
-        return Path(os.environ.get("LOCALAPPDATA", HOME / "AppData" / "Local")) / "wow-stats"
-    return HOME / ".local" / "share" / "wow-stats"
+        return Path(os.environ.get("LOCALAPPDATA", HOME / "AppData" / "Local")) / "wow-forever-coach"
+    return HOME / ".local" / "share" / "wow-forever-coach"
 
 
 def update_source() -> tuple[str, dict] | None:
     """(the server's base URL, the Authorization header) from [ship], None
-    when the receiver isn't a wow-stats /ingest. Raises UpdateError for a
+    when the receiver isn't a wow-forever-coach /ingest. Raises UpdateError for a
     plain-HTTP server other than this computer."""
     settings = ship_settings()
     if settings is None:
@@ -103,7 +108,7 @@ def update_source() -> tuple[str, dict] | None:
 
 
 def _fetch(url: str, headers: dict, limit: int) -> bytes:
-    req = urllib.request.Request(url, headers={**headers, "User-Agent": f"wow-stats-shipper/{VERSION}"})
+    req = urllib.request.Request(url, headers={**headers, "User-Agent": f"wow-forever-coach-shipper/{VERSION}"})
     try:
         with urllib.request.build_opener(_NoRedirect).open(req, timeout=60) as r:
             data = r.read(limit + 1)
@@ -166,7 +171,7 @@ def agent_changed(files: dict) -> tuple[str, ...]:
     """The platform's agent files when the server's differ from the copies
     next to the script; () when they match, or when there are no copies to
     compare (an install made before they were kept: left alone)."""
-    names = AGENT_FILES.get("win32" if WINDOWS else sys.platform, ())
+    names = AGENT_FILES.get(_platform(), ())
     here = [(n, _file_sha(SELF.parent / n)) for n in names]
     if not names or any(h is None for _, h in here):
         return ()
@@ -179,7 +184,7 @@ def rerun_installer(stage: Path) -> None:
     it rewrites the agent (launchd) or the task, and reloads it. Its own
     session, so launchd's end-of-job cleanup doesn't take it along."""
     logf = open(common.LOG, "ab") if common.LOG.parent.is_dir() else subprocess.DEVNULL
-    env = {**os.environ, "WOW_STATS_QUIET": "1", "WOW_STATS_CONFIG": str(config_path())}
+    env = {**os.environ, "WOW_FOREVER_COACH_QUIET": "1", "WOW_FOREVER_COACH_CONFIG": str(config_path())}
     if WINDOWS:
         # Re-registering a running task is fine (-Force); MultipleInstances
         # IgnoreNew skips its start while this run is still on.
@@ -218,7 +223,8 @@ def apply_update(new: bytes) -> None:
 def check_update(state: dict, now: float | None = None) -> str | None:
     """The update check (see UPDATE_EVERY_S): None when skipped, else
     "current", "updated" or "kept" (a failure, logged)."""
-    if not auto_update_on() or SELF.parent != install_dir().resolve():
+    # 0.16's folder too: an install the 1.0.0 installer couldn't move updates where it is.
+    if not auto_update_on() or SELF.parent not in (install_dir().resolve(), legacy_install_dir().resolve()):
         return None
     up = state.setdefault("update", {})
     now = time.time() if now is None else now
@@ -243,7 +249,10 @@ def check_update(state: dict, now: float | None = None) -> str | None:
         new_v, cur_v = version_tuple(man.get("version")), version_tuple(VERSION)
         if new_v is None:
             raise UpdateError("the server names no version")
-        if cur_v is not None and new_v <= cur_v:  # never a downgrade
+        # Run from 0.16's folder (migrate.py): the same version is still taken, for its installer, which
+        # moves the install and replaces the agent. Every check until it did: resumable.
+        legacy = SELF.parent == legacy_install_dir().resolve() and bool(AGENT_FILES.get(_platform()))
+        if cur_v is not None and (new_v < cur_v or (new_v == cur_v and not legacy)):  # never a downgrade
             up.pop("refused", None)
             return "current"
         files = signed_release(man)["files"]
@@ -261,7 +270,7 @@ def check_update(state: dict, now: float | None = None) -> str | None:
                 compile(extra, "foreverdb_send.py", "exec")
             except (SyntaxError, ValueError) as e:
                 raise UpdateError(f"foreverdb_send.py doesn't compile ({e})") from None
-        agent = agent_changed(files)
+        agent = AGENT_FILES[_platform()] if legacy else agent_changed(files)
         stage = SELF.parent / ".update"
         if agent:
             shutil.rmtree(stage, ignore_errors=True)
@@ -274,14 +283,18 @@ def check_update(state: dict, now: float | None = None) -> str | None:
             tmp = side.with_name(".foreverdb_send.py.new")
             tmp.write_bytes(extra)
             os.replace(tmp, side)
-        apply_update(new)
+        if new_v != cur_v:
+            apply_update(new)
     except (UpdateError, OSError) as e:
         log(f"auto-update: {e}; keeping {VERSION}")
         up["refused"] = str(e)[:200]
         return "kept"
     up.pop("refused", None)
-    log(f"auto-update: {VERSION} -> {man['version']}, from the next run on"
-        + ("; the background program is set up again" if agent else ""))
+    if new_v == cur_v:
+        log(f"auto-update: {VERSION} from {SELF.parent}: its installer runs again to move it to the new folder")
+    else:
+        log(f"auto-update: {VERSION} -> {man['version']}, from the next run on"
+            + ("; the background program is set up again" if agent else ""))
     if agent:
         rerun_installer(stage)
     return "updated"

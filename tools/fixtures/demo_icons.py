@@ -3,8 +3,8 @@
 demo3d.py build-icons calls this. It collects every icon name the demo's own
 data can show, finds each one's file in the client (ManifestInterfaceData maps
 a FileDataID to its icon file name), and turns each BLP into PNGs with the
-server's own converter (wowstats.clienticons, the one a player's own icons go
-through) where wowstats.upstream.cached_icon looks: <store>/icons/<size>/<name>.png.
+server's own converter (wow_forever_coach.clienticons, the one a player's own icons go
+through) where wow_forever_coach.upstream.cached_icon looks: <store>/icons/<size>/<name>.png.
 The build is recorded in <store>/icons.json. A store with that file makes the
 publisher take icons from it and from nowhere else.
 
@@ -16,8 +16,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from wowstats import clienticons, db2, itemcard
-from wowstats.upstream import ICON_NAME
+from wow_forever_coach import clienticons, db2, itemcard
+from wow_forever_coach.upstream import ICON_NAME
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = 1375801  # ManifestInterfaceData's file id (the same in every build)

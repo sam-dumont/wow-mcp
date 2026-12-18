@@ -1,4 +1,4 @@
-"""wowstats/plan/estimate.py parse_constraints reads text a player posts
+"""wow_forever_coach/plan/estimate.py parse_constraints reads text a player posts
 (the plan request): bounded, whitespace folded, and no pattern it runs can
 backtrack for long. Checked as properties, not time: every pattern the
 parser runs (read from its source, so a new one cannot be missed) is
@@ -19,7 +19,7 @@ from re import _parser
 
 import pytest
 
-from wowstats.plan import estimate
+from wow_forever_coach.plan import estimate
 
 CHARS = frozenset(chr(i) for i in range(256))  # the characters the sets are compared over
 REPEATS = (C.MAX_REPEAT, C.MIN_REPEAT, C.POSSESSIVE_REPEAT)
@@ -140,8 +140,8 @@ def test_no_pattern_the_parser_runs_can_backtrack():
 
 
 @pytest.mark.parametrize("pattern", [
-    r"\d+\d+\d+x",  # cubic: 3.85 s on 200,000 digits (review of #477)
-    r"(\d+)+x$",    # exponential: a repeat of a repeat (review of #477)
+    r"\d+\d+\d+x",  # cubic: 3.85 s on 200,000 digits (review of sam-dumont/wow-mcp#477)
+    r"(\d+)+x$",    # exponential: a repeat of a repeat (review of sam-dumont/wow-mcp#477)
     r"\s+ ?\s+",    # an optional character between does not separate them
     r"(?:a|\d)+\d+",
 ])

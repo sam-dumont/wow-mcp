@@ -4,20 +4,20 @@
 
 ## Where the KB lives
 
-One SQLite file, out of git, read and written only through `wowstats/kb/api.py`.
+One SQLite file, out of git, read and written only through `wow_forever_coach/kb/api.py`.
 
 | Path | What |
 |---|---|
 | `data/kb.lock` | The pin: base file digest and hash |
 | `data/kb-changes/*.jsonl` | Changes since the pin, one file per KB PR |
 
-`python -m wowstats.kb materialize` builds `wowstats/kb/kb.sqlite`. `kb-publish.yml` pushes it to `ghcr.io/sam-dumont/wow-mcp-kb`. The weekly `export` run folds the changes into a new pin. The pin is an OCI digest, so a clone with no history builds the same file. `python -m wowstats.kb export --out DIR` writes it as readable files.
+`python -m wow_forever_coach.kb materialize` builds `wow_forever_coach/kb/kb.sqlite`. `kb-publish.yml` pushes it to `ghcr.io/sam-dumont/wow-forever-coach-mcp-kb`. The weekly `export` run folds the changes into a new pin. The pin is an OCI digest, so a clone with no history builds the same file. `python -m wow_forever_coach.kb export --out DIR` writes it as readable files.
 
 ## Sources and licensing
 
 Facts in our own words, each linking its page.
 
-- `wowstats/analysis/verbatim.py` refuses 12 words in a row from the source, or 20% of its 8-word phrases.
+- `wow_forever_coach/analysis/verbatim.py` refuses 12 words in a row from the source, or 20% of its 8-word phrases.
 - Quotes: 15 words max (`tests/test_kb_verbatim.py`).
 - List items and builds need two sources, or `single_source` at low confidence.
 - Authority: client tables, official, datamined, guide, press, community, commercial.
@@ -91,6 +91,6 @@ A watch update merges when the gates and checks pass. It stops in an issue for: 
 uv run python tools/kb/watch.py
 uv run python tools/kb/refresh.py --dry-run hotfixes
 uv run python tools/kb/gates.py --base origin/main --no-tests
-uv run python -m wowstats.kb checkpoint           # set KB_CHANGES_NAME first
-uv run python -m wowstats.kb materialize --force
+uv run python -m wow_forever_coach.kb checkpoint           # set KB_CHANGES_NAME first
+uv run python -m wow_forever_coach.kb materialize --force
 ```

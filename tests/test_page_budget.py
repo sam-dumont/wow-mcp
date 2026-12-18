@@ -1,4 +1,4 @@
-"""The page's work on the demo (wowstats.prebuilt, the answers kept on
+"""The page's work on the demo (wow_forever_coach.prebuilt, the answers kept on
 disk), and the acceptance test: every answer served from the set equals the
 one worked out when asked.
 
@@ -28,11 +28,11 @@ import time_machine
 
 from tests import degraded as D
 from tests.conftest import build_whole
-from wowstats import eventcache, eventstore, prebuilt, stores, ui
-from wowstats.analysis import copies, semantic
-from wowstats.mcp import reads
-from wowstats.mcp import tools as T
-from wowstats.mcp.store import Store as MStore
+from wow_forever_coach import eventcache, eventstore, prebuilt, stores, ui
+from wow_forever_coach.analysis import copies, semantic
+from wow_forever_coach.mcp import reads
+from wow_forever_coach.mcp import tools as T
+from wow_forever_coach.mcp.store import Store as MStore
 
 # A module fixture here builds a whole set (31.5 s on CI's runner for the
 # one-character demo, 1 Dec 2026): pytest-timeout's func_only keeps that
@@ -44,7 +44,7 @@ pytestmark = [pytest.mark.usefixtures("demo_clock"), pytest.mark.timeout(func_on
 # A warm MCP call's store reads: the MCP works its answers out at every
 # call (not served from the set; its own cut is the owner's to decide). The
 # reads are the roster's and the character's realm and faction lookups.
-# next_moves: none, its Overview is the one the first call worked out (#752).
+# next_moves: none, its Overview is the one the first call worked out (sam-dumont/wow-mcp#752).
 TOOLS = {"character_summary": 1, "gear": 1, "next_moves": 0}
 
 
@@ -54,7 +54,7 @@ BUILDER = "prebuilt"  # the builder's thread (prebuilt.start; screenshots.full_v
 class Work:
     """What the requests did while it is open, in any thread (a route's own
     pool included): App builds (the keys), event-store reads (the store
-    client: wowstats.eventstore's backends), vm-wow and other HTTP store
+    client: wow_forever_coach.eventstore's backends), vm-wow and other HTTP store
     reads (stores.http_get), copies of the events made, semantic-layer
     questions. The builder's own work is not counted: its thread, and what
     it hands a pool (the submitter's thread passed on with the task), so a
@@ -133,7 +133,7 @@ def demo(tmp_path_factory):
 def walk(name: str, levels) -> list[str]:
     """What the page asks for on open and per tab (web/app.js), but the
     analysis, read from its run file per request, and the gear page's other
-    modes (variants: worked out on their first request, #752)."""
+    modes (variants: worked out on their first request, sam-dumont/wow-mcp#752)."""
     q = urllib.parse.quote(name)
     return ["/api/config", "/api/chars", f"/api/char?name={q}", "/api/market", "/api/prices",
             f"/api/gear?name={q}", f"/api/loot?name={q}", f"/api/dungeons?name={q}", f"/api/meta?name={q}",
@@ -312,16 +312,16 @@ def test_a_costly_tool_answer_reads_no_events_again(demo, built, name, monkeypat
     machine's load: the event cache counts the hours again once its rows are
     eventcache.FRESH_S (30 s) old, and the prices are read again after as
     long (views.py). In a full parallel run the warm call came after the
-    window and read the store 8 times, not 1 (#490); with the window shrunk
+    window and read the store 8 times, not 1 (sam-dumont/wow-mcp#490); with the window shrunk
     to 0.2 s it does so every time. That refresh is
     tests/test_bounded_reads.py's to check.
 
     The module-wide answer caches start empty: an entry an earlier test in
     the same worker left (the plan's inputs, 120 s; the shared Views' and the
     missing lists', 60 s) served the first call and ran out before the warm
-    one, which then read the store again (9 reads, not 4, on main after #621
+    one, which then read the store again (9 reads, not 4, on main after sam-dumont/wow-mcp#621
     reshuffled the shards)."""
-    from wowstats.plan import planner
+    from wow_forever_coach.plan import planner
 
     monkeypatch.setattr(planner, "_CACHE", {})
     monkeypatch.setattr(reads, "_VIEWS", {})
@@ -416,7 +416,7 @@ def _route_work(kind, app):
     """Work a route could be made to do again: each must show in Work."""
     name_ok = {
         "build": lambda n: app.cached("probe:" + n, lambda: app.views.loot(n)),  # an answer built in the request
-        "chars": lambda n: app.views.chars(),  # store reads in the Views' own pool threads (review of #474)
+        "chars": lambda n: app.views.chars(),  # store reads in the Views' own pool threads (review of sam-dumont/wow-mcp#474)
         "timeline": lambda n: app.views.timeline(n),
         "talents": lambda n: app.talent_history(n),  # the live talent history: event and vm-wow reads
         "copy": lambda n: (copies.clear(), app.talent_history(n, live=False)),  # a copy of the events made
@@ -452,7 +452,7 @@ def test_the_builder_stores_the_fact_pack_and_a_run_reads_it_without_computing(b
     on the stored pack and works none of it out, counted like the page's
     work above. The workspace a run opens for its own questions (play_sql)
     is not the pack's and not counted here."""
-    from wowstats.analysis import drive, lanes
+    from wow_forever_coach.analysis import drive, lanes
 
     app = built[0]
     build_whole(app)  # the module's earlier tests change choices the pack is built under: brought up to date
@@ -477,7 +477,7 @@ def test_the_builder_stores_the_fact_pack_and_a_run_reads_it_without_computing(b
 def test_a_fact_pack_that_fails_to_build_keeps_the_builders_error(built, monkeypatch):
     """What the run's last try and /admin say (prebuilt.facts' NotBuilt):
     the error of the pack's last build, gone once one succeeds."""
-    from wowstats.analysis import lanes
+    from wow_forever_coach.analysis import lanes
 
     app = built[0]
     key = prebuilt.facts_key(D.CHAR)
@@ -496,7 +496,7 @@ def test_a_fact_pack_that_fails_to_build_keeps_the_builders_error(built, monkeyp
 
 
 def test_a_kept_analysis_written_leaves_the_facts_served_and_carried(built, monkeypatch):
-    """The review of #480: one character's run writes its analysis, and the
+    """The review of sam-dumont/wow-mcp#480: one character's run writes its analysis, and the
     next character's facts read as being prepared, so its run didn't start.
     The facts read the data and the gear choices only: an analysis written
     leaves them served, and the rebuild it starts carries them as they were
@@ -506,14 +506,14 @@ def test_a_kept_analysis_written_leaves_the_facts_served_and_carried(built, monk
 
     from pathlib import Path
 
-    from wowstats import gearmode
-    from wowstats.analysis import lanes
+    from wow_forever_coach import gearmode
+    from wow_forever_coach.analysis import lanes
 
     app = built[0]
     build_whole(app)
     key = prebuilt.facts_key(D.CHAR)
     before = prebuilt.facts(app.analysis_env, D.CHAR)
-    from wowstats.analysis import statefiles
+    from wow_forever_coach.analysis import statefiles
 
     # Where the set's answers read it (their recorded inputs): the module's
     # cold App shares the event store and its caches, so that may be its folder.

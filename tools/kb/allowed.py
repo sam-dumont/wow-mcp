@@ -12,9 +12,9 @@ job runs writes only into it. Two kinds of entry:
   Any content change is allowed; the other gates (schema, licence, churn,
   the ForeverDB shrink guard, the golden characters, instruction-shaped
   text) judge the content, and the PR's CI runs the whole suite on it.
-- KB changes: the knowledge base lives in one SQLite file (wowstats/kb),
+- KB changes: the knowledge base lives in one SQLite file (wow_forever_coach/kb),
   and a run hands its changes over as one new file of its own,
-  data/kb-changes/<day>-<mode>-<run id>.jsonl (`python -m wowstats.kb
+  data/kb-changes/<day>-<mode>-<run id>.jsonl (`python -m wow_forever_coach.kb
   checkpoint`): never another run's file, never one changed or deleted.
   The file is read as data (changes_problems): every line one changeset
   op on a KB document the job may change (KB_DATA, the research lanes, and
@@ -36,12 +36,12 @@ job runs writes only into it. Two kinds of entry:
   removed, or changed by one character outside a version is refused.
 
 Nothing under shipper/ (the Recorder's version and checksum, which
-players' machines download), .github/, wowstats/, web/, site/ or any
+players' machines download), .github/, wow_forever_coach/, web/, site/ or any
 other code is on the list.
 
     uv run python tools/kb/allowed.py --base origin/main     # print what the tree changes outside the list
 
-Stdlib only, and the KB's api (wowstats.kb.api) for the changes files.
+Stdlib only, and the KB's api (wow_forever_coach.kb.api) for the changes files.
 """
 
 from __future__ import annotations
@@ -76,7 +76,8 @@ DATA = (
     "data/craft-reference.json",
     "data/travel-reference.json",
     "data/farm-reference.json",  # reagent drops: Codex, Polestar's loot recordings, ForeverDB's boss loot
-    "data/codex-drops.json",  # Polestar Codex rows (ids, numbers, names), read by wowstats.gear.refdata.codex_over
+    # Polestar Codex rows (ids, numbers, names), read by wow_forever_coach.gear.refdata.codex_over
+    "data/codex-drops.json",
     "data/dungeons/wings.json",
     "data/wowsims-talents.json",
     "data/foreverdb/item-sources.json",
@@ -125,7 +126,8 @@ VERSION_LINES = ("THIRD_PARTY.md",)
 # it writes the values it took, never where they come from.
 JSON_KEYS = {"watch.json": frozenset({"known", "taken", "checked"})}
 
-# The knowledge base (wowstats/kb): its documents by name (wowstats.kb.api), a run's changes in a file of its own.
+# The knowledge base (wow_forever_coach/kb): its documents by name (wow_forever_coach.kb.api), a run's changes in a file
+# of its own.
 # The KB documents a run may change, read as data (the other gates judge the content): the weekly review's,
 # the lifecycle's and the sweep's. watch.json and forum-staff.json have their own rules (JSON_RULES); every
 # other document (sources.json, rules.json, the professions...) waits for a person.
@@ -144,14 +146,14 @@ KB_DATA = (
 # A research lane, or a pass's dated document (meta-<day>, refresh-<day>), which the lifecycle folds.
 KB_LANE = re.compile(r"research/[a-z0-9][a-z0-9-]{0,39}\.json")
 KB_CHANGES = "data/kb-changes/"
-# A run's own changes file: data/kb-changes/<day>-<mode>-<run id>.jsonl (wowstats.kb.publish.run_changes_path).
+# A run's own changes file: data/kb-changes/<day>-<mode>-<run id>.jsonl (wow_forever_coach.kb.publish.run_changes_path).
 KB_CHANGES_FILE = re.compile(r"data/kb-changes/[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.jsonl")
 KB_LOCK = "data/kb.lock"
 EXPORT_MODE = "export"
 CHANGES_CAP = 16 << 20  # bytes of one changes file (tools/kb/apply.py FILE_CAP)
-VECTOR_KEY = re.compile(r"[0-9a-f]{40}")  # wowstats.analysis.embed.key_of: the SHA-1 of the text embedded
-VECTOR_BYTES = 384 * 2  # bge-small-en-v1.5's 384 values as float16 (wowstats/kb/store.py)
-# Each changeset op (wowstats/kb/store.py apply) and its fields, exactly.
+VECTOR_KEY = re.compile(r"[0-9a-f]{40}")  # wow_forever_coach.analysis.embed.key_of: the SHA-1 of the text embedded
+VECTOR_BYTES = 384 * 2  # bge-small-en-v1.5's 384 values as float16 (wow_forever_coach/kb/store.py)
+# Each changeset op (wow_forever_coach/kb/store.py apply) and its fields, exactly.
 OPS = {"put": {"op", "doc", "coll", "key", "row"}, "del": {"op", "doc", "coll", "key"}, "head": {"op", "doc", "head"},
        "drop": {"op", "doc"}, "order": {"op", "doc", "coll", "keys"}, "vec": {"op", "key", "v"},
        "unvec": {"op", "key"}}
@@ -298,7 +300,7 @@ STAFF_REGISTRY = "forum-staff.json"
 
 
 def _staff_entries(registry: dict) -> set[tuple[str, str, int]]:
-    from wowstats.kb.schema import FORUMS
+    from wow_forever_coach.kb.schema import FORUMS
 
     if not isinstance(registry, dict) or set(registry) - FORUMS:
         raise ValueError("unexpected forum")
@@ -347,7 +349,8 @@ JSON_RULES = {**dict.fromkeys(JSON_KEYS, json_problems), STAFF_REGISTRY: staff_p
 def op_problem(op) -> str | None:
     """Why one line of a changes file isn't a changeset op the job may apply, or None."""
     if not isinstance(op, dict) or op.get("op") not in OPS or set(op) != OPS[op["op"]]:
-        return "not a changeset op (wowstats/kb/store.py: put, del, head, drop, order, vec, unvec, their fields only)"
+        return ("not a changeset op (wow_forever_coach/kb/store.py: put, del, head, drop, order, vec, unvec, "
+                "their fields only)")
     kind = op["op"]
     if kind in ("vec", "unvec"):
         if not isinstance(op["key"], str) or not VECTOR_KEY.fullmatch(op["key"]):
@@ -404,7 +407,7 @@ def _dump(doc) -> str | None:
 def changes_problems(path: str, text: str | None, base: str | None = None) -> list[str]:
     """Why a run's KB changes file isn't the job's to merge alone, or []: its ops (read_changes), then each
     document with a rule (JSON_RULES) as the KB holds it before and after the changes, applied to a copy of the
-    KB at git ref `base` (None: the KB in use, wowstats.kb.api)."""
+    KB at git ref `base` (None: the KB in use, wow_forever_coach.kb.api)."""
     if text is None:
         return [f"`{path}` was deleted: a run never deletes a KB changes file (the weekly export folds them)"]
     ops, out = read_changes(path, text)
@@ -419,7 +422,7 @@ def changes_problems(path: str, text: str | None, base: str | None = None) -> li
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import web  # noqa: PLC0415 - tools/kb/web.py
-    from wowstats.kb import api  # noqa: PLC0415
+    from wow_forever_coach.kb import api  # noqa: PLC0415
 
     with (web.kb_at(base) if base else contextlib.nullcontext()), tempfile.TemporaryDirectory() as t:
         before = {d: api.document(d) for d in ruled}

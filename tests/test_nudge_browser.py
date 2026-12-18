@@ -4,7 +4,7 @@ play since its last analysis nears the server's own refresh, with the
 prompt to paste; hidden for the browser session once dismissed; absent
 below the threshold. The demo character on tests/degraded.py's
 VictoriaLogs stand-in; /api/nudge's answer is a fixed one
-(wowstats.mcp.auto, Service.nudge's shape). The public view has no
+(wow_forever_coach.mcp.auto, Service.nudge's shape). The public view has no
 card (tests/analysis/test_nudge.py: no route there either).
 
 Needs the `browser` group. WOW_SHOTS=<dir> keeps a screenshot per engine,
@@ -22,8 +22,8 @@ sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests import degraded as D  # noqa: E402
 from tests.test_browser import settled, show  # noqa: E402
-from wowstats import ui  # noqa: E402
-from wowstats.plan import planner  # noqa: E402
+from wow_forever_coach import ui  # noqa: E402
+from wow_forever_coach.plan import planner  # noqa: E402
 
 H = 3600
 

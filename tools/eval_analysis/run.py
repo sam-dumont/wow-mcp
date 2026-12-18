@@ -81,7 +81,7 @@ def server_settings(sc: dict, state: Path) -> dict:
 
 def run_state(state: Path) -> tuple[dict | None, dict | None]:
     """(the run's drive.json, the kept analysis.json) in a server's state folder."""
-    from wowstats.analysis.statefiles import char_dir
+    from wow_forever_coach.analysis.statefiles import char_dir
 
     d = char_dir({"ANALYSIS_STATE_DIR": str(state)}, scenarios.CHAR)
     out = []
@@ -97,7 +97,7 @@ def run_state(state: Path) -> tuple[dict | None, dict | None]:
 def workspace(rows: list[dict], settings: dict):
     """A fresh build of the scenario's database, in this process: the
     grader's own, separate from the server the client talked to."""
-    from wowstats.analysis import drive
+    from wow_forever_coach.analysis import drive
 
     server.serve_events(rows)
     return drive.Workspace(dict(settings), scenarios.CHAR)

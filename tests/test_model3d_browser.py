@@ -1,6 +1,6 @@
 """The 3D view end to end in Chromium and WebKit: a static bundle published
 from a person's store of made-up game files (tests/model3d_world.py),
-served by `wow-stats static`, the page's "View in 3D" toggle, the sandboxed
+served by `wow-forever-coach static`, the page's "View in 3D" toggle, the sandboxed
 frame drawing with our viewer, the Updated/Classic switch, and the
 fallback to the picture when there is nothing to draw. No game file, no
 network: the browser may only reach the local server.
@@ -21,7 +21,7 @@ import pytest
 from tests import model3d_world as w
 from tests.test_browser import Catalog
 from tests.test_publish import LookStore
-from wowstats import itemcard, model3d, publish, static, ui
+from wow_forever_coach import itemcard, model3d, publish, static, ui
 
 # The frame's canvas, copied to a 2D canvas (the viewer keeps its drawing
 # buffer): how many of a grid of points the model covers, and in how many
@@ -52,7 +52,7 @@ def bundle(tmp_path, monkeypatch, with_files=True, friends=False):
         s.vm_url = vm
         return s
 
-    from wowstats.plan import facts
+    from wow_forever_coach.plan import facts
 
     monkeypatch.setattr(facts, "store_for", lambda env, like=None: like)
     monkeypatch.setattr(ui, "Store", store)
@@ -303,11 +303,11 @@ def test_a_failing_answer_says_so_plainly(browser, tmp_path, monkeypatch):
 
 
 def test_the_renderer_draws_a_recipe_with_the_files_it_was_sent(tmp_path):
-    """wowstats.renderer for real (Chromium, SwiftShader): a recipe, a 428,
+    """wow_forever_coach.renderer for real (Chromium, SwiftShader): a recipe, a 428,
     the publisher's uploads from a person's store, a WebP. Nothing it loads
     leaves its own page server (Renderer.blocked)."""
     pytest.importorskip("playwright.sync_api")
-    from wowstats import pictures, renderer
+    from wow_forever_coach import pictures, renderer
 
     try:
         r = renderer.Renderer({"RENDER_CACHE_DIR": str(tmp_path / "render")})

@@ -1,4 +1,4 @@
-"""wowstats.character3d on a tiny made-up world: one race's two models (the
+"""wow_forever_coach.character3d on a tiny made-up world: one race's two models (the
 updated one and the original), three customization options, and a handful
 of items. Every id here is invented; no game table is copied."""
 
@@ -6,7 +6,7 @@ import copy
 
 import pytest
 
-from wowstats import character3d as c3
+from wow_forever_coach import character3d as c3
 
 GNOME, FEMALE, PRIEST, HUNTER = 7, 1, 5, 3
 HD, SD = 14, 270
@@ -436,7 +436,7 @@ def test_a_look_choice_matches_the_closest_choice():
 
 def test_nothing_matches_draws_the_default_and_says_so(caplog):
     look = {1: frozenset({(1, 99)})}
-    with caplog.at_level("DEBUG", logger="wowstats.character3d"):
+    with caplog.at_level("DEBUG", logger="wow_forever_coach.character3d"):
         got = active(bearded_world(), [{"optionId": 84, "choiceId": 1}], look=look)
     assert got[9486] == 78867
     assert len(caplog.records) == 1 and "[1]" in caplog.records[0].getMessage()

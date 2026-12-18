@@ -11,8 +11,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from wowstats import forever
-from wowstats.analysis import prep
+from wow_forever_coach import forever
+from wow_forever_coach.analysis import prep
 
 CHAR = "Teststage-Fixture"
 T0 = 1794900000.0
@@ -79,11 +79,11 @@ def test_agg_hour_counts_the_positions_in_the_local_hour(monkeypatch):
 
 
 def test_a_flight_whose_landing_is_stored_ends_at_it_whatever_came_between():
-    """E1 (review of #409): the lost landing's rule ended every flight at the
+    """E1 (review of sam-dumont/wow-mcp#409): the lost landing's rule ended every flight at the
     first record that can't happen in the air. A quest a party member shares
     in the air is an accept: the flight was cut at it and the game's own
     seconds dropped. A stored landing wins; the rule is for a lost one."""
-    from wowstats.stores import taxi_time
+    from wow_forever_coach.stores import taxi_time
 
     rows = [rec(0, "session", level=20), rec(1, "zone", zone="Mistvale"), rec(100, "taxi", from_node=1, to_node=2),
             rec(150, "accept", quest_id=9), rec(200, "land", seconds=100), rec(300, "kill", npc_id=1)]
@@ -99,7 +99,7 @@ def test_a_flight_with_a_lost_landing_is_air_time_once():
     """B2: the timeline ended such a flight at the first record that can't
     happen in the air, the zone records' time only at a stored landing: its
     seconds counted as air and as zone."""
-    from wowstats.stores import taxi_time, zone_time
+    from wow_forever_coach.stores import taxi_time, zone_time
 
     rows = [
         rec(0, "session", level=20), rec(1, "zone", zone="Mistvale"),
@@ -131,7 +131,7 @@ def test_a_counted_bag_read_stands_over_an_uncounted_one_of_the_same_time():
     counts too, both dated by the same saved file. The row whose source id
     sorted last stood, so the history said "held, count unknown" where the
     count is stored."""
-    from wowstats.analysis import state
+    from wow_forever_coach.analysis import state
 
     def bags(sid: str, **f) -> dict:
         return {"feed": "wow-bags", "char": CHAR, "_time": iso(0), "_t": T0, "source_id": sid, **f}

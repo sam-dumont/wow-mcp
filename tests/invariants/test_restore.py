@@ -4,9 +4,9 @@ A few play days, drawn from a seed (which Recorder chunks the game file
 still holds each day, the quests done, the bags, the second the game wrote
 its files), go to a server through the real shipper. Then the server is
 lost and the player's PC kept: the documented procedure (docs/self-host/
-backup.md, `--replay`, #77) brings back the same events and the same
+backup.md, `--replay`, sam-dumont/wow-mcp#77) brings back the same events and the same
 prepared facts; with sent/ lost too, `--reextract` of the archive does,
-with every snapshot dated as the live run read it (#75: no `at_basis`,
+with every snapshot dated as the live run read it (sam-dumont/wow-mcp#75: no `at_basis`,
 so not approximate).
 
 Builds on tests/test_shipper_restore.py (one fixed set of days) and
@@ -67,7 +67,7 @@ def play(shipper, tmp_path, monkeypatch, schedule) -> tuple[Store, object, objec
         "auto_update = false\nmodel3d_files = false\nitem_facts = false\n"
         f"polestar_client_dir = '{tmp_path / 'no-client'}'\n"
         f"[ship]\nurl = '{store.url}'\nuser = 'u'\npassword = 'password-long-enough'\n")
-    monkeypatch.setenv("WOW_STATS_CONFIG", str(tmp_path / "config.toml"))
+    monkeypatch.setenv("WOW_FOREVER_COACH_CONFIG", str(tmp_path / "config.toml"))
     monkeypatch.setattr(shipper, "QUIET_S", 0)
     monkeypatch.setattr(shipper, "NAMES", {})
 

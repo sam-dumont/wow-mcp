@@ -16,11 +16,11 @@ from datetime import UTC, datetime
 import pytest
 
 from tests import degraded as D
-from wowstats import views as V
-from wowstats.analysis import prep
-from wowstats.mcp import tools as T
-from wowstats.mcp.store import Store as MStore
-from wowstats.stores import Store, zone_time, zone_totals
+from wow_forever_coach import views as V
+from wow_forever_coach.analysis import prep
+from wow_forever_coach.mcp import tools as T
+from wow_forever_coach.mcp.store import Store as MStore
+from wow_forever_coach.stores import Store, zone_time, zone_totals
 
 CHAR = "Testzone-Fixture"
 T0 = 1794900000

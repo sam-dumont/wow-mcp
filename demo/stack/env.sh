@@ -12,7 +12,7 @@ publish_sites() {
     PUBLISH_DIR="$state/site" FRIENDS_VL_URL=http://127.0.0.1:$VL VL_URL=http://127.0.0.1:$VL \
     ZOGZOG_MASTER_KEY_FILE="$state/master.key" ZOGZOG_KEY_FILE="$state/owner-zogzog.key" \
     HELP_KEY_FILE="$state/help.key" HELP_MCP_URL=$BASE/mcp MODEL3D=off \
-    uv run --frozen --extra publish --extra mcp wow-stats publish --force) >>"$state/publish.log" 2>&1
+    uv run --frozen --extra publish --extra mcp wow-forever-coach publish --force) >>"$state/publish.log" 2>&1
 }
 
 # The proxy port that logs in as this mode's friend, the name the friends

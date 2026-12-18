@@ -9,17 +9,17 @@ Compares the working tree with `--base` (a git ref: the main the job
 started from) and checks:
 
 - schema: every research file, rules.json, news.json and endgame.json against
-  wowstats.kb.schema;
+  wow_forever_coach.kb.schema;
 - licence: every text that is new (no record of the base has it) is checked
   against the text the model pass read for its source (KB_SOURCES, written
   by tools/kb/web.remember): 12 words in a row, or a fifth of its 8-word
-  phrases, is a copy (wowstats.analysis.verbatim); a new text with no source
+  phrases, is a copy (wow_forever_coach.analysis.verbatim); a new text with no source
   read in this run can't be checked and is refused; a quote over 15 words is
   refused; every record cites its source (the schema);
 - multi-source: a new or changed list item or build has two sources, or
   `single_source` at low confidence, or an official page;
 - labels: a new or changed statement states its fact from its sources
-  (wowstats.kb.facts): every source carries the page's own words
+  (wow_forever_coach.kb.facts): every source carries the page's own words
   (`quote`; one new to the KB found on the page read in this run) or, for a client table,
   `query` and `result`; one resting on an official or client page quotes
   it, so the "official" label is backed; no stored `label`, and a stored
@@ -28,14 +28,14 @@ started from) and checks:
 - instructions: no text in the KB reads like an instruction aimed at an
   assistant ("ignore previous instructions", "you must now", a role or tool
   call marker, a prompt delimiter), and no invisible character
-  (wowstats.text.invisible: Tags block, bidi controls, zero-width ones) that
+  (wow_forever_coach.text.invisible: Tags block, bidi controls, zero-width ones) that
   could hide one. The MCP hands KB text to the players'
   assistants, so model-written text that merges on its own is a stored
   prompt-injection path (security review 2026-11-20, finding 7); the MCP also
-  labels it as data (wowstats.mcp.tools KB_TEXT_TOOLS);
+  labels it as data (wow_forever_coach.mcp.tools KB_TEXT_TOOLS);
 - sweep: the KB's sweep.json holds only what tools/kb/sweep.py writes, a
   status and a hash per URL (sweep.problems);
-- no byte or count cap on a file's size (#493): the caps were one day's size
+- no byte or count cap on a file's size (sam-dumont/wow-mcp#493): the caps were one day's size
   plus a margin, with no reader's limit behind them;
 - churn: statements the loader would no longer serve, against the base: at
   most CHURN_MAX in all and CHURN_SHARE of any lane (never a whole lane), so
@@ -43,7 +43,7 @@ started from) and checks:
 - behaviour: the golden characters' moves, raid prep, class effects, plan
   and class meta (tests/slices/golden.py) served from this tree, against the
   snapshot the branch commits (tests/slices/golden.json): a key that went
-  away is refused unless the same PR updates the snapshot. #189 merged a
+  away is refused unless the same PR updates the snapshot. sam-dumont/wow-mcp#189 merged a
   digest whose sparse re-mention took the Onyxia attunement from every level
   60, and every gate passed (2026-11-23);
 - foreverdb (when data/foreverdb/item-sources.json differs from the base):
@@ -91,12 +91,12 @@ import coverage  # noqa: E402, I001
 import sweep  # noqa: E402, I001
 import web  # noqa: E402
 
-from wowstats.analysis import verbatim  # noqa: E402
-from wowstats.kb import facts as kbfacts
-from wowstats.kb import schema as kbschema
-from wowstats import kbcheck
-from wowstats.kb import api  # noqa: E402
-from wowstats.text import invisible  # noqa: E402
+from wow_forever_coach.analysis import verbatim  # noqa: E402
+from wow_forever_coach.kb import facts as kbfacts
+from wow_forever_coach.kb import schema as kbschema
+from wow_forever_coach import kbcheck
+from wow_forever_coach.kb import api  # noqa: E402
+from wow_forever_coach.text import invisible  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 CHURN_MAX = int(os.environ.get("KB_CHURN_MAX") or 30)
@@ -121,13 +121,13 @@ def git_show(base: str, rel: str) -> str | None:
 
 def base_files(base: str) -> dict[str, dict]:
     """{KB document: its JSON} of the research lanes, rules.json, news.json... as the KB was at the git ref `base`
-    (its data/kb.lock and data/kb-changes/, wowstats.kb.publish.materialize_at)."""
+    (its data/kb.lock and data/kb-changes/, wow_forever_coach.kb.publish.materialize_at)."""
     with web.kb_at(base):
         return head_files()
 
 
 def head_files() -> dict[str, dict]:
-    """{KB document: its JSON} of the research lanes and DOCS, from the KB in use (wowstats.kb.api)."""
+    """{KB document: its JSON} of the research lanes and DOCS, from the KB in use (wow_forever_coach.kb.api)."""
     out = {name: api.document(name) for name in api.names("research/")
            if name.endswith(".json") and name.count("/") == 1}
     for name in DOCS:
@@ -335,7 +335,8 @@ def _bare(r: dict) -> str:
 
 def closed_rows(base: dict[str, dict]) -> set[tuple[str, str]]:
     """(id, the row without its closing fields) of every record on `base`: a history file's row that is one of
-    them, only closed, says nothing new (8 Dec 2026, #703: a row closed by a newer one from the page the run
+    them, only closed, says nothing new (8 Dec 2026, sam-dumont/wow-mcp#703: a row closed by a newer one from the page
+    the run
     read cited the same article under news.blizzard.com, and its quote was checked again against a page the
     run never read)."""
     return {(str(r.get("id")), _bare(r)) for _, _, r in records(base) if r.get("id")}
@@ -357,8 +358,9 @@ def quote_pairs(r: dict, allow: dict, key: str) -> list[tuple[str, str]]:
 def known_quotes(base: dict[str, dict], allow: dict) -> set[tuple[str, str]]:
     """(url, quote) of every quote on `base`: it was checked against its page when it landed. A record the run
     changes elsewhere (the hunt's client `sources`, the lifecycle's `also_from`, a closing date) keeps its old
-    quotes, and a page the run didn't read (a forum post unreadable today) can't refuse them again (#875,
-    #896: 8 unchanged quotes of 2360696/6 and /9 refused a whole day's run)."""
+    quotes, and a page the run didn't read (a forum post unreadable today) can't refuse them again
+    (sam-dumont/wow-mcp#875,
+    sam-dumont/wow-mcp#896: 8 unchanged quotes of 2360696/6 and /9 refused a whole day's run)."""
     return {p for name, key, r in records(base) if key in ("statements", "facts", "notes")
             for p in quote_pairs(r, allow, key)}
 
@@ -389,7 +391,7 @@ def quoted_in(quote: str, page: str) -> bool:
 
 def quote_of(r: dict, sources: dict[str, str], known: set = frozenset()) -> list[str]:
     """Why a new research fact's or note's quote isn't backed: a quote not in `known` (on the base) must be on
-    the page this run read, word for word (wowstats.kbrows)."""
+    the page this run read, word for word (wow_forever_coach.kbrows)."""
     return _quote_problems(quote_pairs(r, {}, "facts"), sources, known)
 
 
@@ -411,7 +413,7 @@ def schema_of(doc: dict, key: str, r: dict, allow: dict, strict_type: bool = Tru
     """The schema's refusals of one record, its lane's shape included."""
     if key in ("statements", "contradictions"):
         mini = {"lane": doc.get("lane"), key: [r]}
-    elif key in ("facts", "notes"):  # a research lane's row (wowstats.kbrows), with the group it names
+    elif key in ("facts", "notes"):  # a research lane's row (wow_forever_coach.kbrows), with the group it names
         groups = doc.get("groups") if isinstance(doc.get("groups"), dict) else {}
         gid = r.get("statement")
         mini = {"lane": doc.get("lane"), key: [r], **({"closed": True} if doc.get("closed") else {}),
@@ -424,7 +426,7 @@ def schema_of(doc: dict, key: str, r: dict, allow: dict, strict_type: bool = Tru
         mini = {"digest": {"items": [r]}}
     elif key == "endgame":
         mini = {"entries": {str(r.get("key") or r.get("id") or "?"): r}}
-    else:  # a class's path: wowstats.classguide.check_path, in the suite
+    else:  # a class's path: wow_forever_coach.classguide.check_path, in the suite
         return []
     return kbcheck.check_file(mini, allow, strict_type)
 
@@ -464,8 +466,8 @@ def record_problems(base: dict[str, dict], head: dict[str, dict], sources: dict[
 
 def served(files: dict[str, dict], today) -> dict[str, str]:
     """{statement id: its lane} the loader serves (retired ones left out): a lane's statements, or the groups
-    its fact rows and notes came from (wowstats.kb.statements)."""
-    from wowstats.kb import statements as kbstatements
+    its fact rows and notes came from (wow_forever_coach.kb.statements)."""
+    from wow_forever_coach.kb import statements as kbstatements
 
     every = [(name, r) for name, doc in files.items() if name.startswith("research/") and isinstance(doc, dict)
              for r in list(doc.get("statements") or []) + kbstatements.statements(doc, today) if isinstance(r, dict)]
@@ -497,7 +499,7 @@ def churn_gate(base: dict[str, dict], head: dict[str, dict], today) -> tuple[lis
 # The refresh job's own variables and GitHub's file commands: the suite never
 # sees them, as CI's test job doesn't. KB_ISSUES_OUT reaching it turned every
 # issue test's "opened" into "deferred" and refused every watch PR (2026-11-22,
-# #99); a test calling a tool's main() would write the step's outputs.
+# sam-dumont/wow-mcp#99); a test calling a tool's main() would write the step's outputs.
 JOB_VARS = ("WHY", "MODE", "BRANCH", "BASE", "GH_REPO", "GH_TOKEN", "GITHUB_TOKEN", "GITHUB_OUTPUT", "GITHUB_ENV",
             "GITHUB_PATH", "GITHUB_STEP_SUMMARY")
 
@@ -712,7 +714,8 @@ def kind_run(base_ref: str) -> dict:
     the work tree against `base_ref`, the commit the kind starts from. The paths, the schema (after
     tools/kb/quarantine.py held what stopped resolving), the held rows, instruction-shaped text, ForeverDB's
     shrink guards and the churn. A refusal leaves that kind out (its previous data stays pinned) and the
-    rest of the update lands: one upstream release whose data a gate refuses never stops the others (#758,
+    rest of the update lands: one upstream release whose data a gate refuses never stops the others
+    (sam-dumont/wow-mcp#758,
     2026-12-10). No model text is written in this lane: the licence, label and coverage gates are the PR's."""
     today = datetime.now(UTC).date()
     repo = repo_kb()

@@ -35,11 +35,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import web  # noqa: E402
-from wowstats.kb import api  # noqa: E402
-from wowstats.kb import schema as kbschema  # noqa: E402
+from wow_forever_coach.kb import api  # noqa: E402
+from wow_forever_coach.kb import schema as kbschema  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-NAME = "sweep.json"  # the KB document (wowstats.kb.api)
+NAME = "sweep.json"  # the KB document (wow_forever_coach.kb.api)
 STALE_DAYS = 120
 LABEL = "kb-watch"
 HASH = re.compile(r"[0-9a-f]{64}")  # web.digest: sha256 hex

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from wowstats import character3d, spellart
+from wow_forever_coach import character3d, spellart
 
 
 def put(tables, table, rid, **fields):

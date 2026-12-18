@@ -1,5 +1,5 @@
 """What a request or an upstream answer can put in an outbound URL (CodeQL
-#42, py/partial-ssrf). An icon name comes from the request path, a build from
+sam-dumont/wow-mcp#42, py/partial-ssrf). An icon name comes from the request path, a build from
 wago.tools' own JSON: each is checked against a strict shape before it is
 quoted into a URL, and fetch() reaches only the allowed origins."""
 
@@ -9,8 +9,8 @@ import json
 
 import pytest
 
-from wowstats import itemcard, talents, upstream
-from wowstats.analysis import kb
+from wow_forever_coach import itemcard, talents, upstream
+from wow_forever_coach.analysis import kb
 
 HOSTILE = ["../x", "..%2fx", "%2e%2e", "a?x=1", "a#frag", "a@evil.example", "a/b", "a\\b", "x" * 500, "épée",
            "inv\n", "", " inv", "INV_UPPER", "a:80", "a%00"]
@@ -52,7 +52,7 @@ def test_every_table_the_server_reads_is_listed():
 
 @pytest.mark.parametrize("bad", HOSTILE)
 def test_a_hostile_icon_name_reads_no_file(bad, tmp_path, monkeypatch):
-    from wowstats import clienticons
+    from wow_forever_coach import clienticons
 
     class Store:
         def read(self, fdid):

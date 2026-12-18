@@ -2,7 +2,7 @@
 
 The same finished history must give the same answers however it reached
 the server: in one batch, in chunks, out of order, late, or sent twice.
-Two places see the schedule: the server's event cache (wowstats.eventcache,
+Two places see the schedule: the server's event cache (wow_forever_coach.eventcache,
 which re-reads the hours whose count moved) and the shipper (which reads the
 Recorder's chunks as the game wrote them). Both are driven here over the
 generated histories (tests/invariants/histories.py), and the answers compared
@@ -24,10 +24,10 @@ from tests.invariants import histories as H
 from tests.test_zone_time import CHAR as ZCHAR
 from tests.test_zone_time import _digits_chunks, ship
 from tests.test_zone_time import facts as zone_facts
-from wowstats import stores
-from wowstats import views as V
-from wowstats.analysis import prep
-from wowstats.stores import parse_t, record_order
+from wow_forever_coach import stores
+from wow_forever_coach import views as V
+from wow_forever_coach.analysis import prep
+from wow_forever_coach.stores import parse_t, record_order
 
 # One seeded variation of the demo (its ties cross the record and chunk
 # boundaries: tests/invariants/histories.py). A second seed ran the same

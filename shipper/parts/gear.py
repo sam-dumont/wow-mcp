@@ -353,7 +353,7 @@ def extract_gear(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> N
         # The id is the occurrence (content and capture time), not the content
         # alone: a sheet worn again later is a second record, and readers keep
         # the newest copy of an id (review 2026-11-21, C; old ids:
-        # wowstats.stores.record_id). A resend of this line keeps it.
+        # wow_forever_coach.stores.record_id). A resend of this line keeps it.
         out.emit({"_time": iso(at), "feed": "wow-gear", "char": char,
                   "source_id": f"gear:{char}:{digest}:{int(at)}", "at_basis": basis,
                   "_msg": f"{char}: {len(g.get('items') or [])} items equipped"

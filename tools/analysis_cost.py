@@ -3,8 +3,8 @@
 Measures the run's fixed parts on the synthetic priest
 (tests/data/analysis-events.jsonl.gz): the system prompt with the allowed
 tools, and each lane's first message (the shared rules and the lane's
-brief, as wowstats.mcp.auto.Runner sends it). With Anthropic
-credentials configured (wowstats.mcp.auto: ANALYSIS_WIF_* or
+brief, as wow_forever_coach.mcp.auto.Runner sends it). With Anthropic
+credentials configured (wow_forever_coach.mcp.auto: ANALYSIS_WIF_* or
 ANALYSIS_API_KEY_FILE) it counts the system and tools with
 `messages.count_tokens`, which is free; else it estimates from characters
 (CHARS_PER_TOKEN) and says so. The rest of the run is a model of its turns
@@ -42,9 +42,9 @@ def fixed_part() -> tuple[dict, dict[str, int], int]:
     """The system prompt and tools as one request's head, each lane's first
     message in characters, and the shared rules' characters (the synthesis'
     first message carries them too)."""
-    from wowstats.analysis import drive, prep, runner
-    from wowstats.mcp import auto
-    from wowstats.mcp import tools as T
+    from wow_forever_coach.analysis import drive, prep, runner
+    from wow_forever_coach.mcp import auto
+    from wow_forever_coach.mcp import tools as T
 
     with gzip.open(ROOT / "tests" / "data" / "analysis-events.jsonl.gz") as f:
         rows = [json.loads(x) for x in f]
@@ -71,7 +71,7 @@ def fixed_part() -> tuple[dict, dict[str, int], int]:
 
 
 def count_head(head: dict) -> tuple[int, str]:
-    from wowstats.mcp import auto
+    from wow_forever_coach.mcp import auto
 
     cfg = auto.Config.from_env(dict(os.environ))
     if cfg.provider == "anthropic" and cfg.on:
@@ -113,7 +113,7 @@ def model_run(head: int, lanes: dict[str, int], shared: int) -> tuple[dict, dict
 
 
 def price(model: str, t: dict) -> float:
-    from wowstats.mcp import auto
+    from wow_forever_coach.mcp import auto
 
     i, o, w, r = auto.PRICES[model]
     base = (t["input"] * i + t["output"] * o + t["cache_write"] * w + t["cache_read"] * r) / 1e6

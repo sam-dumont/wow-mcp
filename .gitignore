@@ -43,9 +43,9 @@ tests/data/plan-inputs.json.gz
 tests/data/plan-inputs-level1.json.gz
 tests/data/gear-priest.json.gz
 
-# The knowledge base file: built from data/kb.lock and data/kb-changes/ (python -m wowstats.kb materialize)
-wowstats/kb/kb.sqlite
-wowstats/kb/.kb.sqlite.*
+# The knowledge base file: built from data/kb.lock and data/kb-changes/ (python -m wow_forever_coach.kb materialize)
+wow_forever_coach/kb/kb.sqlite
+wow_forever_coach/kb/.kb.sqlite.*
 
 # Agent worktrees and stray local outputs
 .claude/

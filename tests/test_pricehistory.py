@@ -1,4 +1,4 @@
-"""The auction house price history store (wowstats.pricehistory) and the full page's route to it."""
+"""The auction house price history store (wow_forever_coach.pricehistory) and the full page's route to it."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import json
 import re
 import time
 
-from wowstats import pricehistory, ui
+from wow_forever_coach import pricehistory, ui
 
 
 class Scans:
@@ -64,7 +64,7 @@ def test_the_store_reads_each_scan_day_once_then_only_the_newest_again():
 
 
 def test_a_house_sized_history_stays_compact_and_answers_in_milliseconds():
-    # 30k items over 10 scan days, about a real house's scan (#680: ~30k events a scan).
+    # 30k items over 10 scan days, about a real house's scan (sam-dumont/wow-mcp#680: ~30k events a scan).
     days = {f"2026-11-{d:02d}": [(str(i), f"Item {i}", 100 + d, 200 + d, d) for i in range(1, 30001)]
             for d in range(20, 30)}
     st = pricehistory.Store()
@@ -97,7 +97,7 @@ def test_the_full_page_serves_an_items_history_from_the_store(run_app):
 def test_an_unnamed_scan_item_takes_the_catalogs_name():
     """Auctionator's rows carry ids; the dialog read "Item 10001" (owner, 9 Dec). forever-db's catalog names it,
     and only an id nowhere named stays unnamed."""
-    from wowstats import forever
+    from wow_forever_coach import forever
 
     assert pricehistory.catalog_name("10001") == forever.item_name(10001) is not None
     assert pricehistory.catalog_name("g:10001:0") == forever.item_name(10001)

@@ -1,4 +1,4 @@
-"""Check the gear fit model (wowstats.gearfit) against published gear tables.
+"""Check the gear fit model (wow_forever_coach.gearfit) against published gear tables.
 
 The tables are in tests/data/gearfit-refs.json: per class and spec, the
 items a guide lists as its pick for a slot and level bracket (item IDs,
@@ -35,11 +35,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from wowstats import gearfit  # noqa: E402
-from wowstats.gear import refdata as gearrefdata  # noqa: E402
-from wowstats.gear import tables as geartables  # noqa: E402
-from wowstats.gear import weights as gearweights  # noqa: E402
-from wowstats.gear import worn as gearworn  # noqa: E402
+from wow_forever_coach import gearfit  # noqa: E402
+from wow_forever_coach.gear import refdata as gearrefdata  # noqa: E402
+from wow_forever_coach.gear import tables as geartables  # noqa: E402
+from wow_forever_coach.gear import weights as gearweights  # noqa: E402
+from wow_forever_coach.gear import worn as gearworn  # noqa: E402
 
 REFS = ROOT / "tests" / "data" / "gearfit-refs.json"
 TOP = 3

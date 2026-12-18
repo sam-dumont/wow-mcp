@@ -7,7 +7,7 @@ import copy
 import json
 import time
 
-from wowstats import prebuilt
+from wow_forever_coach import prebuilt
 
 
 def gear(pvp: bool) -> dict:

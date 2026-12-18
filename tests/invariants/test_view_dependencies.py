@@ -23,8 +23,8 @@ import pytest
 
 from tests.analysis import test_analysis as A
 from tests.invariants import test_definitions as D
-from wowstats.analysis import manifest, semantic, statefiles
-from wowstats.analysis.readable import TABLES
+from wow_forever_coach.analysis import manifest, semantic, statefiles
+from wow_forever_coach.analysis.readable import TABLES
 
 driven, rows, knowledge = A.driven, A.rows, A.knowledge
 CHAR, finding = A.CHAR, A.finding

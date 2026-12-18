@@ -40,7 +40,7 @@ def assets_on() -> bool:
 def _assets_call(url: str, headers: dict, body: bytes | None = None) -> tuple[int, bytes]:
     """(status, body) of one GET (no body) or POST; 0 when unreachable."""
     req = urllib.request.Request(url, data=body, method="POST" if body is not None else "GET",
-                                 headers={**headers, "User-Agent": f"wow-stats-shipper/{VERSION}"})
+                                 headers={**headers, "User-Agent": f"wow-forever-coach-shipper/{VERSION}"})
     try:
         with urllib.request.build_opener(_NoRedirect).open(req, timeout=120) as r:
             return r.status, r.read(1024 * 1024)

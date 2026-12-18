@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from wowstats.analysis import drive, prep
-from wowstats.analysis.statefiles import load_state
-from wowstats.mcp import prompts, tools
-from wowstats.money import price_text
+from wow_forever_coach.analysis import drive, prep
+from wow_forever_coach.analysis.statefiles import load_state
+from wow_forever_coach.mcp import prompts, tools
+from wow_forever_coach.money import price_text
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "analysis-events.jsonl.gz"
 CHAR = "Testpriest-Fixture"
@@ -136,7 +136,7 @@ def test_play_sql_value_bomb_stops_only_the_query(env, monkeypatch):
     import resource
     import sys
 
-    from wowstats.analysis import duckproc
+    from wow_forever_coach.analysis import duckproc
 
     monkeypatch.setattr(duckproc, "QUERY_MEMORY", 300 << 20)
     unit = 1 if sys.platform == "darwin" else 1024
@@ -176,7 +176,7 @@ def test_a_constant_is_not_evidence(env, sql):
 
 
 def test_a_kept_constant_fades_on_the_recheck(env):
-    from wowstats.analysis import verify
+    from wow_forever_coach.analysis import verify
 
     w = drive.workspace(env, CHAR)
     stored = {"key": "deaths-count", "sql": "SELECT 3 AS n", "sql_params": None, "holds": None,
@@ -206,7 +206,7 @@ def test_gold_columns_shape():
     assert cols == ["day", "m", "r", "m_gold", "r_gold"]
     assert rows == [("d1", 167210, 1.5, "16g 72s 10c", "0s 1c/hour"), ("d2", None, 2, None, "0s 2c/hour")]
     assert drive.with_gold(["n"], [(1,)], {"n": {"unit": "kills"}}) == (["n"], [(1,)])
-    from wowstats.analysis import verify
+    from wow_forever_coach.analysis import verify
 
     assert verify.fmt(167210, "gold") == "16g 72s 10c"
     assert verify.units_why({"claim": "{money_copper:gold}"}, {"money_copper": "copper"}) == ""

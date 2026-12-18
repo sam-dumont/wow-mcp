@@ -29,8 +29,8 @@ import urllib.request
 import pytest
 
 from tests.test_tenancy import FRIEND, OWNER, TenantVL
-from wowstats import guard, publish, shareport, tenancy, ui
-from wowstats.ui import ConfigError
+from wow_forever_coach import guard, publish, shareport, tenancy, ui
+from wow_forever_coach.ui import ConfigError
 
 SECRET = "s" * 40
 

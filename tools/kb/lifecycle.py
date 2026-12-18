@@ -10,7 +10,7 @@ PR. In order:
 1. fold: a pass's dated file (research/meta-<date>.json, refresh-<date>.json)
    leaves the tree. Each statement goes to the lane its topic names (a class
    statement to class-meta, as a `shift` when it names no aspect) as fact
-   rows and notes (researchfacts.promote, wowstats.kbrows: a group with what
+   rows and notes (researchfacts.promote, wow_forever_coach.kbrows: a group with what
    the guides read it by, a note with its text, a fact row per value it
    states whose subject resolves; one open row per subject, attribute and
    applies_to); one with `supersedes` replaces the group it names, in that
@@ -54,7 +54,7 @@ PR. In order:
 8. compact: `sources` dropped when it only repeats source_url; one record
    per line.
 
-No size budget (#493): the byte caps of the KB's budget.json were the
+No size budget (sam-dumont/wow-mcp#493): the byte caps of the KB's budget.json were the
 sizes of one day plus a margin, set by earlier agent work, with no reader's
 limit behind them. What keeps the base small is the steps above: superseded
 and expired statements leave, folded passes merge into their lanes. The PR
@@ -82,10 +82,10 @@ import mechanics  # noqa: E402
 import researchfacts  # noqa: E402
 
 import web  # noqa: E402
-from wowstats import news  # noqa: E402
-from wowstats.kb import api  # noqa: E402
-from wowstats.kb import schema as kbschema  # noqa: E402
-from wowstats.kb import statements as kbstatements
+from wow_forever_coach import news  # noqa: E402
+from wow_forever_coach.kb import api  # noqa: E402
+from wow_forever_coach.kb import schema as kbschema  # noqa: E402
+from wow_forever_coach.kb import statements as kbstatements
 
 ROOT = Path(__file__).resolve().parents[2]
 STATE = "watch.json"  # the watchers' state; `verified` is the re-verification's
@@ -144,7 +144,7 @@ VERIFY_SCHEMA = {
 
 def load() -> dict:
     """The tree as {"lanes": {name: doc}, "dated": {name: doc}, "news": doc,
-    "history": doc, "community": doc or None}, from the KB (wowstats.kb.api)."""
+    "history": doc, "community": doc or None}, from the KB (wow_forever_coach.kb.api)."""
     lanes, dated = {}, {}
     for name in api.names("research/"):
         stem = Path(name).stem
@@ -160,14 +160,15 @@ def load() -> dict:
             "research_history": _read("research-history.json")}
 
 
-NEWS_ABOUT = ("The weekly pass's news digests (tools/kb/meta.py, read by wowstats.news), newest first: the "
+NEWS_ABOUT = ("The weekly pass's news digests (tools/kb/meta.py, read by wow_forever_coach.news), newest first: the "
               "newest 8 weeks in full; an older week keeps only its items announcing an event still to come. "
               "tools/kb/lifecycle.py compacts the rest into digest-history.json.")
 BALANCE_ABOUT = ("Rules in force as dated fact rows: one open row per balance change Blizzard published for "
-                 "Forever, read by wowstats.balance; the weekly passes add them (tools/kb/balancechange.py).")
+                 "Forever, read by wow_forever_coach.balance; the weekly passes add them (tools/kb/balancechange.py).")
 BALANCE_HISTORY_ABOUT = ("Balance changes no longer in force: each row a newer one closed by naming it in "
                          "`supersedes` (tools/kb/balancechange.py), with valid_until its last day. Read only by "
-                         "the \"what changed\" answers (wowstats.balance.history), never by a brief or an answer's "
+                         "the \"what changed\" answers (wow_forever_coach.balance.history), never by a brief or an "
+                         "answer's "
                          "rules_in_force.")
 RESEARCH_HISTORY_ABOUT = ("The research lanes' closed fact rows: a row a newer one closed by naming it in "
                           "`supersedes` (valid_until: the day it was replaced). Read only by whats_new, never by a "
@@ -252,7 +253,7 @@ def _day(v) -> date | None:
 
 
 def statements(tree: dict) -> dict[str, tuple[str, dict]]:
-    """{group id: (lane, the group as the guides read it)} over every lane (wowstats.kb.statements),
+    """{group id: (lane, the group as the guides read it)} over every lane (wow_forever_coach.kb.statements),
     expired ones too: what contradictions, digests and supersedes name."""
     return {s["id"]: (lane, s) for lane, d in tree["lanes"].items() for s in kbstatements.statements(d, date.min)}
 
@@ -332,7 +333,7 @@ def fold(tree: dict, day: str, report: dict) -> None:
                 mechanics.promote(_lane_doc(tree, CATCH_ALL, day)["rules"], s)
                 s.pop("mechanic")
             if s.get("balance"):
-                # A balance change becomes a rule in force (the KB's balance.json, wowstats.balance).
+                # A balance change becomes a rule in force (the KB's balance.json, wow_forever_coach.balance).
                 if tree.get("balance") is None:
                     tree["balance"] = {"about": BALANCE_ABOUT, "schema": 2, "records": []}
                 if tree.get("balance_history") is None:
@@ -378,7 +379,7 @@ ENDGAME_FIELDS = ("id", "status", "opens", "statement", "source_url", "source_ty
 
 def fold_endgame(tree: dict, changes: list[dict], day: str, report: dict) -> None:
     """The meta pass's endgame section changes into the KB's endgame.json
-    (wowstats.endgame): an entry takes a change whose source is as new as
+    (wow_forever_coach.endgame): an entry takes a change whose source is as new as
     its own or newer; a new raid, dungeon or event gets an entry matched by
     its name (`places`). `match` is never the model's to change."""
     if not changes:
@@ -683,7 +684,7 @@ def summary(report: dict, before: dict[str, int], after: dict[str, int]) -> str:
                                   "carries the ones for its character)"),
                       ("balance_closed", "Balance changes no longer in force (closed by a newer row's "
                                          "`supersedes`, moved to balance-history.json)"),
-                      ("research_facts", "Research fact rows added (wowstats.kbrows)"),
+                      ("research_facts", "Research fact rows added (wow_forever_coach.kbrows)"),
                       ("research_closed", "Research fact rows closed (a `supersedes`, moved to "
                                           "research-history.json)"),
                       ("superseded", "Superseded"),

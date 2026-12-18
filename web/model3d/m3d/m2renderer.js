@@ -2,7 +2,7 @@
 	wow.export (https://github.com/Kruithne/wow.export)
 	Authors: Kruithne <kruithne@gmail.com>
 	License: MIT (LICENSE-wow.export.txt)
-	Ported for wow-stats from 3D/renderers/M2RendererGL.js. Files come from
+	Ported for wow-forever-coach from 3D/renderers/M2RendererGL.js. Files come from
 	the caller's `fetch(fileId) -> Promise<M3D.Reader|null>`; no Vue state,
 	no texture ribbon, no wireframe, no baked geometry export. Animations are
 	picked by AnimationData id (playAnimationById). Submesh colours start at

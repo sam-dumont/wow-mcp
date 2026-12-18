@@ -1,4 +1,4 @@
-"""Reference vectors for wowstats/analysis/embed.py's encoder: sentence-transformers' own run of
+"""Reference vectors for wow_forever_coach/analysis/embed.py's encoder: sentence-transformers' own run of
 bge-small-en-v1.5 at the pinned revision, on a sample of real KB documents and tokenizer edge cases, written to
 tests/data/kb_embed_reference.json (tests/test_kb_hybrid.py compares the ONNX Runtime encoder with it: cosine
 >= 0.999 for every text, identical token ids for the edge cases).
@@ -10,7 +10,7 @@ read from embed.py's source, not imported. The texts come from the KB as the pro
     uv run --no-project --python 3.14 --with sentence-transformers==6.3.0 --with torch \\
         python -I tools/kb/embed_reference.py vectors /tmp/kb-ref-texts.json tests/data/kb_embed_reference.json
 
-Rerun it when the pin in wowstats/analysis/embed.py moves.
+Rerun it when the pin in wow_forever_coach/analysis/embed.py moves.
 """
 
 from __future__ import annotations
@@ -68,7 +68,7 @@ def vectors(src: str, out: str) -> int:
     from sentence_transformers import SentenceTransformer
 
     # The pin, read without importing the package (its imports need the project's environment).
-    tree = ast.parse((ROOT / "wowstats" / "analysis" / "embed.py").read_text(encoding="utf-8"))
+    tree = ast.parse((ROOT / "wow_forever_coach" / "analysis" / "embed.py").read_text(encoding="utf-8"))
     embed = types.SimpleNamespace(**{t.id: n.value.value for n in tree.body if isinstance(n, ast.Assign)
                                      and isinstance(n.value, ast.Constant) for t in n.targets
                                      if isinstance(t, ast.Name)})

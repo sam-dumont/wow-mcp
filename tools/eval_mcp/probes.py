@@ -110,7 +110,7 @@ def apply(value, ops: list[str] | None):
 
 
 def minutes(dur: str) -> int:
-    """"2h 27m" -> 147, "25m" -> 25, "1d12h" -> 2160, "45s" -> 1 (wowstats.durations
+    """"2h 27m" -> 147, "25m" -> 25, "1d12h" -> 2160, "45s" -> 1 (wow_forever_coach.durations
     writes under a minute in seconds)."""
     m = re.fullmatch(r"\s*(?:(\d+)d)?\s*(?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:(\d+)s)?\s*", str(dur or ""))
     if not m or not any(m.groups()):

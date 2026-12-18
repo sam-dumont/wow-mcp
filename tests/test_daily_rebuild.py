@@ -2,7 +2,7 @@
 exports (tools/kb/rebuild.py), forever-db at its own release
 (tools/kb/checkout.py, tools/kb/bump.py forever-db), ForeverDB.net every
 day, every rebuilt file shipped in the image and released, and the server
-saying which versions it serves (wowstats.dataversions)."""
+saying which versions it serves (wow_forever_coach.dataversions)."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ import rebuild  # noqa: E402
 import watch  # noqa: E402
 
 from tests import kbtest  # noqa: E402
-from wowstats.kb import api  # noqa: E402
+from wow_forever_coach.kb import api  # noqa: E402
 
 
 def state() -> dict:
@@ -93,7 +93,7 @@ def test_the_lane_runs_the_list_not_its_own():
 def test_the_model_modes_and_the_watch_store_the_search_vectors_before_their_commit():
     # The run job (official, review, refresh, sweep) writes KB text, and the watch's exports move the data files
     # the index reads: both store the KB's vectors (tools/kb/embed.py, into the KB) before the commit that writes
-    # the run's changes file (2026-12-08: review PR #636 failed route-reference.yml's check without them).
+    # the run's changes file (2026-12-08: review PR sam-dumont/wow-mcp#636 failed route-reference.yml's check without them).
     yaml = pytest.importorskip("yaml")
     steps = yaml.safe_load((ROOT / ".github" / "workflows" / "kb-refresh.yaml").read_text())["jobs"]["run"]["steps"]
     names = [s.get("name") for s in steps]
@@ -101,7 +101,7 @@ def test_the_model_modes_and_the_watch_store_the_search_vectors_before_their_com
     assert names.index("The KB's search vectors") < names.index("Commit and describe")
     assert "tools/kb/embed.py" in vectors["run"] and "--extra embeddings" in vectors["run"]
     commit = steps[names.index("Commit and describe")]["run"]
-    assert commit.index("python -m wowstats.kb checkpoint") < commit.index("git add -A")
+    assert commit.index("python -m wow_forever_coach.kb checkpoint") < commit.index("git add -A")
     lane = (ROOT / "tools" / "kb" / "versions.sh").read_text(encoding="utf-8")
     assert "tools/kb/embed.py" in lane and lane.index("tools/kb/embed.py") > lane.rindex("tools/kb/rebuild.py run")
     assert "kb-embeddings" not in {e.name for e in rebuild.EXPORTS}  # no file: the vectors live in the KB
@@ -109,15 +109,15 @@ def test_the_model_modes_and_the_watch_store_the_search_vectors_before_their_com
 
 def test_every_commit_of_a_refresh_run_writes_its_changes_file_first():
     """The KB isn't in git: what a run changed in it reaches its PR only as data/kb-changes/<run>.jsonl, written
-    by `python -m wowstats.kb checkpoint`. Every `git add -A` of the workflow and of versions.sh follows one."""
+    by `python -m wow_forever_coach.kb checkpoint`. Every `git add -A` of the workflow and of versions.sh follows one."""
     wf = (ROOT / ".github" / "workflows" / "kb-refresh.yaml").read_text(encoding="utf-8")
     adds = [m.start() for m in re.finditer(r"git add -A", wf)]
     assert adds
     for at in adds:
         step = wf[:at][wf[:at].rindex("- name:"):]
-        if "wowstats.kb compact" in step:  # the weekly export writes the pin and removes changes files itself
+        if "wow_forever_coach.kb compact" in step:  # the weekly export writes the pin and removes changes files itself
             continue
-        assert "python -m wowstats.kb checkpoint" in step, step[:80]
+        assert "python -m wow_forever_coach.kb checkpoint" in step, step[:80]
     assert wf.count("KB_CHANGES_NAME=") >= 2  # the build and the run job name their file
     lane = (ROOT / "tools" / "kb" / "versions.sh").read_text(encoding="utf-8")
     body = lane[lane.index("commit() {"):]
@@ -133,7 +133,7 @@ def test_the_docs_table_is_the_list():
 def test_select_reads_the_inputs():
     names = {e.name for e in rebuild.select(["forever-db"])}
     assert {"forever-reference", "dungeon-quests", "kb-reference", "dungeon-wings"} <= names
-    # Polestar's planner and rules run on the forever-db its addon carries (#266);
+    # Polestar's planner and rules run on the forever-db its addon carries (sam-dumont/wow-mcp#266);
     # the route trips still follow the forever reference and the wings (`reads`).
     assert not names & {"gear-reference", "route-reference"}
     route = next(e for e in rebuild.EXPORTS if e.name == "route-reference")
@@ -364,7 +364,7 @@ def test_foreverdb_is_read_every_day():
 
 
 def test_the_server_says_what_its_data_was_built_from():
-    from wowstats import dataversions, redact
+    from wow_forever_coach import dataversions, redact
 
     v = dataversions.versions()
     src = json.loads((ROOT / "data" / "foreverdb" / "item-sources.json").read_text())["source"]
@@ -374,7 +374,7 @@ def test_the_server_says_what_its_data_was_built_from():
     assert re.fullmatch(r"v\d+(\.\d+)+", v["polestar"])
     assert set(v["client_build"]) == {"zones", "spells", "items", "crafting"}
     # Said exactly when a hotfix-cache table waits for a person's rerun: tests/test_client_builds.py holds the
-    # daily ones at the watched build, and the watch lands while those three lag (#761).
+    # daily ones at the watched build, and the watch lands while those three lag (sam-dumont/wow-mcp#761).
     assert ("client_build_mixed" in v) == bool(dataversions.lagging(ROOT / "data"))
     craft = json.loads((ROOT / "data/craft-reference.json").read_text())
     assert v["client_build"]["crafting"] == craft["source"]["client_tables"]["build"]
@@ -394,7 +394,7 @@ def test_the_server_says_what_its_data_was_built_from():
     classes = json.loads((ROOT / "data/class-reference.json").read_text())["source"]
     weights = json.loads((ROOT / "data/foreverdb-weights.json").read_text())["source"]
     # The hotfix pin is written only at the build it was read for (tools/class_reference/export.py): a newer
-    # client build drops it, and the server then says none (2026-12-05, #533 at build 71309).
+    # client build drops it, and the server then says none (2026-12-05, sam-dumont/wow-mcp#533 at build 71309).
     assert v.get("spell_hotfix_push") == (classes["client"].get("hotfix") or {}).get("push")
     assert v["foreverdb"]["weights_fetched"] == weights["fetched"]
     for name, group in (("news", "digests"), ("community", "weeks")):
@@ -406,7 +406,7 @@ def test_the_server_says_what_its_data_was_built_from():
 
 
 def test_data_status_reads_dates_from_the_bundle_without_a_character(tmp_path, monkeypatch, capsys):
-    from wowstats import __version__, cli, dataversions
+    from wow_forever_coach import __version__, cli, dataversions
 
     monkeypatch.setattr(dataversions, "DATA_DIRS", (tmp_path,))
     with kbtest.use(tmp_path, {}, name="empty.db"):
@@ -464,7 +464,7 @@ def test_an_export_whose_input_moved_runs_again(tmp_path, monkeypatch):
 def test_client_tables_at_different_builds_are_said_not_left_to_spot(tmp_path):
     """2026-12-10: data_status listed zones and spells at 71346, items and crafting at 71139, and nothing said
     so. Mixed builds now come with a sentence naming the ones behind the watch."""
-    from wowstats import dataversions
+    from wow_forever_coach import dataversions
 
     (tmp_path / "class-reference.json").write_text(json.dumps({"source": {"client": {"build": "1.60.1.200"}}}))
     (tmp_path / "game-items.json").write_text(json.dumps({"source": {"build": "1.60.1.100"}}))

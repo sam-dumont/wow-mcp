@@ -12,7 +12,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 KIT = ROOT / "deploy" / "compose"
-RELEASE_IMAGE = "ghcr.io/example/wow-mcp:1.0@sha256:" + "a" * 64
+RELEASE_IMAGE = "ghcr.io/example/wow-forever-coach-mcp:1.0@sha256:" + "a" * 64
 
 
 def config(*profiles: str, **env) -> dict:
@@ -94,7 +94,7 @@ def test_the_demo_service_loads_the_demo_through_the_uis_ingest():
     has no generator, so the service reads this repository, read-only, and
     sends the docs site's demo character to /ingest as a shipper would."""
     assert "demo" not in config()  # a profile: never started by `up`
-    services = config("demo", WOW_STATS_IMAGE=RELEASE_IMAGE)
+    services = config("demo", WOW_FOREVER_COACH_IMAGE=RELEASE_IMAGE)
     assert all(services[s]["image"] == RELEASE_IMAGE for s in ("ui", "publish", "site", "demo"))
     assert "exporter" not in services and "victoriametrics" not in services
     d = services["demo"]
@@ -109,8 +109,8 @@ def test_the_demo_service_loads_the_demo_through_the_uis_ingest():
 
 def test_isolated_demo_uses_the_chosen_image_and_its_own_armory():
     for image in ("", RELEASE_IMAGE):
-        services = config("demo", COMPOSE_FILE="compose.yaml,compose.demo.yaml", COMPOSE_PATH_SEPARATOR=",", WOW_STATS_IMAGE=image)
-        assert {services[s]["image"] for s in ("ui", "publish", "site", "demo")} == {image or "wow-stats:demo"}
+        services = config("demo", COMPOSE_FILE="compose.yaml,compose.demo.yaml", COMPOSE_PATH_SEPARATOR=",", WOW_FOREVER_COACH_IMAGE=image)
+        assert {services[s]["image"] for s in ("ui", "publish", "site", "demo")} == {image or "wow-forever-coach:demo"}
         assert "exporter" not in services and not services["victoriametrics"].get("secrets")
         assert {services[s]["environment"]["VM_URL"] for s in ("ui", "publish")} == {"http://victoriametrics:8428"}
         assert "victoriametrics" in services["demo"]["depends_on"]
@@ -131,7 +131,7 @@ def test_isolated_demo_uses_the_chosen_image_and_its_own_armory():
 def kit_app(**env):
     """The ui as the kit starts it: its resolved environment, plus what the
     image sets (BIND=0.0.0.0: Dockerfile)."""
-    from wowstats import ui
+    from wow_forever_coach import ui
 
     e = {k: str(v) for k, v in config(**env)["ui"]["environment"].items() if v is not None}
     return ui.App({**e, "BIND": "0.0.0.0", "ANALYSIS_STATE_DIR": "", "MCP_STATE_DIR": ""})
@@ -141,7 +141,7 @@ def test_the_kit_without_a_login_starts_only_on_127_0_0_1():
     """Review L6: the kit's no-login default is safe because the port is
     published on 127.0.0.1; widening UI_PUBLISH without a login stops it."""
     assert kit_app().auth_mode == "open"
-    from wowstats import ui
+    from wow_forever_coach import ui
 
     for wide in ("0.0.0.0:8080", "8080", "192.0.2.20:8080"):
         with pytest.raises(ui.ConfigError, match="PUBLISHED_ON"):

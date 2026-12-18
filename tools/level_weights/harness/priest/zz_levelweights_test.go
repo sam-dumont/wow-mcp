@@ -1,6 +1,6 @@
 package priest
 
-// wow-mcp's (GPL-3.0): tools/level_weights copies this file into a WoWSims Forever checkout to ask
+// wow-forever-coach-mcp's (GPL-3.0): tools/level_weights copies this file into a WoWSims Forever checkout to ask
 // the simulator's own stat-weights calculation (core.StatWeights: DPS with +N of each stat against the
 // baseline, over the same for the reference stat) for the Shadow page's preset at level 60. Not part
 // of WoWSims.

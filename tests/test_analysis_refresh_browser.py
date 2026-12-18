@@ -1,7 +1,7 @@
 """The full view's "How you play" says where the analysis stands in every
 state, and gives the words to paste in your own assistant with a copy
 control, in a real browser (Chromium and WebKit, 390 and 1280 px, day and
-night): the status the MCP carries too (wowstats.mcp.auto,
+night): the status the MCP carries too (wow_forever_coach.mcp.auto,
 Service.freshness). Owner, 2026-11-30: no Refresh button on the page (it
 went with its endpoint); the server's own timer still runs, and the line
 says when.
@@ -21,10 +21,10 @@ sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests import degraded as D  # noqa: E402
 from tests.test_browser import settled  # noqa: E402
-from wowstats import ui  # noqa: E402
-from wowstats.analysis import prep, served, statefiles  # noqa: E402
-from wowstats.mcp import auto  # noqa: E402
-from wowstats.plan import planner  # noqa: E402
+from wow_forever_coach import ui  # noqa: E402
+from wow_forever_coach.analysis import prep, served, statefiles  # noqa: E402
+from wow_forever_coach.mcp import auto  # noqa: E402
+from wow_forever_coach.plan import planner  # noqa: E402
 
 FINDING = {"key": "f1", "title": "Stop levelling in Ashenvale", "text": "Ashenvale's quests are grey for you.",
            "action": {"do": "Move to Stranglethorn", "where": "Stranglethorn Vale", "next_step": "Take the boat"},
@@ -56,7 +56,7 @@ def site(tmp_path_factory):
            "MCP_AUTH": "none"}
     app = ui.App(env)
     # The plan the page asks first, made before the first case: the server
-    # serves it from its set (wowstats.prebuilt, kind "plan"), built before a
+    # serves it from its set (wow_forever_coach.prebuilt, kind "plan"), built before a
     # player gets the page. Made by the first request instead, it compiled
     # the semantic layer in that request (26 s on a laptop, 30 to 36 s on a
     # CI runner) and the first case's 30 s wait for the Session tab timed out.
@@ -220,7 +220,7 @@ def test_findings_judged_today_come_before_the_ones_to_revalidate(site, server, 
     """2026-11-30: forty findings marked "to revalidate", at the weight of
     their old confirmations, headed "Findings to act on" after a finished
     run. A marked one never comes before one judged under today's
-    definitions, whatever its score (wowstats.analysis.keeping.rank)."""
+    definitions, whatever its score (wow_forever_coach.analysis.keeping.rank)."""
     server()
     kept = state(FRESH)
     kept["findings"] = {

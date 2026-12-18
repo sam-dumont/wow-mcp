@@ -2,14 +2,14 @@
 	wow.export (https://github.com/Kruithne/wow.export)
 	Authors: Kruithne <kruithne@gmail.com>, Marlamin <marlamin@marlamin.com>
 	License: MIT (LICENSE-wow.export.txt)
-	Ported for wow-stats from 3D/loaders/M2Generics.js, M2Loader.js,
+	Ported for wow-forever-coach from 3D/loaders/M2Generics.js, M2Loader.js,
 	SKELLoader.js, ANIMLoader.js and 3D/Skin.js. Files come from the
 	`fetch(fileId) -> Promise<M3D.Reader|null>` the caller hands in, not
 	from CASC; no listfile, no log, no BFID .bone files.
 
 	The particle and ribbon emitters (read_particle, read_ribbon, the
 	"fake animation blocks", spline keys, compressed gravity) are not in
-	wow.export: they are written for wow-stats from the M2 page of
+	wow.export: they are written for wow-forever-coach from the M2 page of
 	wowdev.wiki, version 264+ layouts (a particle is 0x1EC bytes, a ribbon
 	0xB0).
  */

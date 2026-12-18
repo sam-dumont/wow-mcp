@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from wowstats.mcp import plantools, tools
-from wowstats.plan import forecast, planner, store
+from wow_forever_coach.mcp import plantools, tools
+from wow_forever_coach.plan import forecast, planner, store
 
 
 @pytest.fixture(scope="module")
@@ -161,7 +161,7 @@ def test_forecast_window_and_mcp_report_size(tmp_path, monkeypatch, priest):
 
 
 def test_unknown_handin_excludes_the_personal_xp_subtotal(priest):
-    from wowstats.plan import dungeongain
+    from wow_forever_coach.plan import dungeongain
 
     trip = next(t for t in priest["trips"] if "Stockade" in t["dungeon"])
     quests = [{"quest_id": i, "name": str(i), "state": "open", "xp_now": xp} for i, xp in ((1, 400), (2, None))]

@@ -26,9 +26,9 @@ sync_api = pytest.importorskip("playwright.sync_api")
 from tests.test_browser import Catalog, settled, wait_count  # noqa: E402
 from tests.test_public_view import CHAR, PoisonStore  # noqa: E402
 from tests.test_talents import MAGE_BNET, TABLES  # noqa: E402
-from wowstats import itemcard, publish, static, talents, ui, views, wowsims  # noqa: E402
-from wowstats.analysis import copies, pages  # noqa: E402
-from wowstats.plan import facts  # noqa: E402
+from wow_forever_coach import itemcard, publish, static, talents, ui, views, wowsims  # noqa: E402
+from wow_forever_coach.analysis import copies, pages  # noqa: E402
+from wow_forever_coach.plan import facts  # noqa: E402
 
 DAY = 86400
 MODE = {"v": "history"}

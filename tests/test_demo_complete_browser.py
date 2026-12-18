@@ -443,7 +443,7 @@ def test_roster_climbs_and_historical_gear_on_the_phone(browser, base, which):
             else:
                 assert "Polestar’s route time" not in text
             # The climb's columns end at the character's own last level (60 only for the one at 60:
-            # before #467 this check ran for Brakka-Ironvale alone).
+            # before sam-dumont/wow-mcp#467 this check ran for Brakka-Ironvale alone).
             splits = d["levels"]
             # The chart draws on the frame after its figures (web/app.js sized()): wait for this
             # character's chart, not the last one's or none yet (a slow WebKit read none, CI 2026-12-01).
@@ -562,7 +562,7 @@ def test_all_equipped_items_and_talent_nodes_show_their_own_icon(browser, base, 
                 return (await Promise.all(picks.map(async ([label, frame, icon, size]) => {
                     if (!icon || icon === 'inv_misc_questionmark') return label + ': no catalog icon';
                     const src = await window.wowIcon(icon, size);
-                    // demo-3d-11 on: the server's PNGs (wowstats/clienticons.py).
+                    // demo-3d-11 on: the server's PNGs (wow_forever_coach/clienticons.py).
                     if (!(sealed ? src?.startsWith('data:image/png;base64,iVBORw0KGgo')
                                  : src === 'data/icon/' + size + '/' + icon + '.png')) return label + ': ' + src?.slice(0, 45);
                     const img = frame?.querySelector('img');
@@ -718,7 +718,7 @@ def test_demo_has_no_gap(browser, base, which, width):
 
 
 BADGE = r"^(BiS|[1-9]?[0-9]%)$"
-# The colour by the floored percent (wowstats.gear TIER_*: at least 97, over 85,
+# The colour by the floored percent (wow_forever_coach.gear TIER_*: at least 97, over 85,
 # over 50, decided 2026-12-01). The percent is floored, so an "85%" or "50%" is
 # either side of its line (85.4% is epic, 85.0% isn't).
 TIERS = {"t-bis": (97, 100), "t-epic": (85, 96), "t-rare": (50, 84)}

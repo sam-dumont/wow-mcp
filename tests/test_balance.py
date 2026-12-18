@@ -1,8 +1,8 @@
-"""Rules in force (wowstats.balance, data/kb/balance.json): a balance change is a
+"""Rules in force (wow_forever_coach.balance, data/kb/balance.json): a balance change is a
 dated fact row, every advice answer carries the ones that are its character's own, the weekly
 passes add them only when the source states the numbers, and the weights'
 ruleset can't disagree with them (D-369). PvP for every ruleset
-(wowstats.pvpguide). Records here are fixtures: no KB value is pinned (#547)."""
+(wow_forever_coach.pvpguide). Records here are fixtures: no KB value is pinned (sam-dumont/wow-mcp#547)."""
 
 from __future__ import annotations
 
@@ -15,12 +15,12 @@ import pytest
 
 from tests import kbtest
 from tests.mcp import fakes
-from wowstats import balance, kbcheck, pvpguide
-from wowstats.kb import api
-from wowstats.kb import rules as kbrules
-from wowstats.kb import schema as kbschema
-from wowstats.mcp import tools
-from wowstats.mcp.store import Store
+from wow_forever_coach import balance, kbcheck, pvpguide
+from wow_forever_coach.kb import api
+from wow_forever_coach.kb import rules as kbrules
+from wow_forever_coach.kb import schema as kbschema
+from wow_forever_coach.mcp import tools
+from wow_forever_coach.mcp.store import Store
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "kb"))
@@ -142,7 +142,7 @@ def test_an_announced_change_is_coming_until_its_day_then_in_force(records):
     full = balance.listing("Priest", "Shadow", 49, today=date(2026, 12, 6))
     assert [r["id"] for r in full["coming"]] == ["balance:2026-12-07:shadow", "balance:2027-03-01:far"]
     assert full["coming"][0]["old"] == "2%" and full["coming"][0]["when"] == "from 7 Dec, tomorrow"
-    from wowstats.analysis import drive
+    from wow_forever_coach.analysis import drive
     lane = drive.lane_rules(eve)
     assert lane["coming"] == [{"when": "from 7 Dec, tomorrow", "effects": ["Effect of shadow."]},
                               {"when": "from 1 Mar 2027, in 85 days", "effects": ["Effect of far."]}]
@@ -227,7 +227,7 @@ def test_the_same_change_from_two_pages_is_one_record():
 
 
 def test_a_hotfix_line_is_its_class_change_whatever_its_topic_says():
-    """The review run of 7 Dec 2026 (#638): hotfix lines under the topic "classes:hunter" went in as everyone's
+    """The review run of 7 Dec 2026 (sam-dumont/wow-mcp#638): hotfix lines under the topic "classes:hunter" went in as everyone's
     (`classes` []), so a druid's brief carried Arcane Shot, and the hand hunter rows were written again. The
     class comes from the topic's parts, else the class of the spells its facts are about (the class reference,
     from the client's SkillLineAbility); a class spell the text only mentions doesn't count."""
@@ -283,7 +283,7 @@ def test_a_class_change_the_topic_words_or_the_model_name_is_that_class():
     poison["topic"] = "game-rules:realm-rules"  # the fact alone: the spell's base name resolves now
     poison["facts"] = [{"subject_type": "spell", "subject_name": "Instant Poison", "attribute": "damage"}]
     assert balancechange.statement_class(poison) == "ROGUE"
-    from wowstats import kbrows
+    from wow_forever_coach import kbrows
 
     assert kbrows.subject_info(kbrows.resolve("spell", "Instant Poison"))["class"] == "ROGUE"
     revelation = line("hotfixes-forum-13", "items:revelation", "Holy Shock and Light's Vigil can now crit from "
@@ -366,7 +366,7 @@ def test_the_ruleset_comes_from_the_realm_name():
 def test_battleground_levels_come_from_the_client_table():
     """Alterac Valley from 51: the client's BattlemasterList, not the KB's
     disputed range (demo validation, 2026-12-07)."""
-    from wowstats import forever
+    from wow_forever_coach import forever
 
     client = forever.battlegrounds()
     g = pvpguide.guidance("Name-CAMWOW EU5 Realm 3 PvE", 40)["battlegrounds"]
@@ -377,7 +377,7 @@ def test_battleground_levels_come_from_the_client_table():
 
 
 def test_a_normal_ruleset_character_gets_battleground_guidance():
-    from wowstats import forever
+    from wow_forever_coach import forever
 
     gates = {**kbrules.static_rule("bg.entry_levels")["value"], **{k: v[0] for k, v in forever.battlegrounds().items()}}
     world = kbrules.static_rule("world_pvp.by_ruleset")["value"]
@@ -424,7 +424,7 @@ def test_a_pvp_session_is_planned_not_refused(records):
 
 
 def build_answer(**ranks):
-    """A talents answer (wowstats.talents.answer's shape) with these ranks of max 2, plus one unlearned."""
+    """A talents answer (wow_forever_coach.talents.answer's shape) with these ranks of max 2, plus one unlearned."""
     nodes = [{"name": n.replace("_", " "), "rank": r, "max": 2} for n, r in ranks.items()]
     return {"available": True, "sections": [{"name": "Tree", "nodes": nodes}]}
 
@@ -503,7 +503,7 @@ def test_a_change_announced_for_a_window_says_it_and_counts_from_its_date(record
 @pytest.fixture
 def trainer(monkeypatch):
     """The class trainer's spells by level, a fixture (classguide.taught's shape)."""
-    from wowstats import classguide
+    from wow_forever_coach import classguide
 
     book = {4: [{"name": "Lightning Bolt"}], 10: [{"name": "Summon Spirit Wolf"}], 30: [{"name": "Chain Heal"}],
             20: [{"name": "Lava Lash", "needs_talent": "Lava Lash"}]}
@@ -552,7 +552,7 @@ def test_the_rules_tool_lists_the_characters_own_first(records, trainer, monkeyp
     records(rec("mine", ["PRIEST"], mechanic="damage", effect="Mind Blast hits harder."),
             rec("theirs", ["PRIEST"], mechanic="damage", day="2026-12-02", effect="Holy Fire hits harder."),
             rec("warrior", ["WARRIOR"], mechanic="damage", effect="Mind Blast is a warrior word here."))
-    from wowstats import classguide
+    from wow_forever_coach import classguide
 
     monkeypatch.setattr(classguide, "taught",
                         lambda cls, level, race=None, faction=None, have=None: [{"name": "Mind Blast"}] if level == 10
@@ -669,8 +669,8 @@ def test_the_validator_refuses_what_a_fact_row_cannot_be():
 def test_the_brief_reads_the_spec_and_talents_the_data_has():
     """Through the semantic layer's state (no SQL of its own): the demo priest's WoWSims build."""
     from tests import degraded as D
-    from wowstats import route
-    from wowstats.analysis import lanes, prep, semantic
+    from wow_forever_coach import route
+    from wow_forever_coach.analysis import lanes, prep, semantic
 
     db = prep.build(D.rows_for("full", short=True), D.CHAR, route.reference())
     layer, ro = semantic.local(db)

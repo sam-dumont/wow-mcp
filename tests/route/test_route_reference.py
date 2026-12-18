@@ -7,9 +7,9 @@ import unittest
 from unittest import mock
 
 from tests.mcp import fakes
-from wowstats import route
-from wowstats.mcp import tools
-from wowstats.mcp.store import Store
+from wow_forever_coach import route
+from wow_forever_coach.mcp import tools
+from wow_forever_coach.mcp.store import Store
 
 HILLSBRAD = "forever/alliance/30-40/01-hillsbrad-foothills"
 SESSION = [{"_time": "2026-11-17T20:00:00.000Z", "kind": "session", "race": "Gnome", "class": "PRIEST",
@@ -98,7 +98,7 @@ class LookupTest(unittest.TestCase):
 class ToolsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        from wowstats.analysis import drive
+        from wow_forever_coach.analysis import drive
 
         drive._WS.clear()  # the prep of another test's fixture character
         rules = [("kind:=session", SESSION), ('feed:="wow-level"', LEVELS), ("kind:in(step, skip)", STEPS)]

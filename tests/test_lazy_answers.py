@@ -14,9 +14,9 @@ import pytest
 import time_machine
 
 from tests import degraded as D
-from wowstats import answerdeps, eventstore, prebuilt, ui
-from wowstats.logsql import fmt_time
-from wowstats.stores import parse_t
+from wow_forever_coach import answerdeps, eventstore, prebuilt, ui
+from wow_forever_coach.logsql import fmt_time
+from wow_forever_coach.stores import parse_t
 
 pytestmark = pytest.mark.lazy
 
@@ -161,7 +161,7 @@ def test_a_late_wago_table_keeps_the_roster_and_remakes_only_what_went_without_i
     the table moved the data mark, every answer left the set, and the 3D viewer's roster check (App.known)
     got "not in the page's answers: chars" for two minutes. A table is an input only of the answers made
     without it (upstream.note_table)."""
-    from wowstats import upstream
+    from wow_forever_coach import upstream
 
     env, _, _ = person
     cache = tmp_path / "cache"
@@ -191,7 +191,7 @@ def test_a_late_wago_table_keeps_the_roster_and_remakes_only_what_went_without_i
 
 
 def test_vm_reads_are_recorded_without_their_evaluation_time(monkeypatch):
-    from wowstats import stores
+    from wow_forever_coach import stores
 
     st = stores.Store("sqlite:/nonexistent", vm_url="http://vm.invalid")
     t = [1.0]
@@ -240,7 +240,7 @@ def test_every_answer_worked_out_lazily_equals_a_whole_build(person):
 
 
 def test_an_mcp_read_is_worked_out_once_then_served(person, monkeypatch):
-    from wowstats.mcp import tools
+    from wow_forever_coach.mcp import tools
 
     env, _, _ = person
     env = {**env, "MCP_AUTH": "none", "MCP_PORT": "0"}
@@ -256,7 +256,7 @@ def test_an_mcp_read_is_worked_out_once_then_served(person, monkeypatch):
 
 
 def test_the_serving_process_asks_the_builder_and_serves_from_the_file(person, tmp_path, monkeypatch):
-    from wowstats import bus
+    from wow_forever_coach import bus
 
     env, _, _ = person
     monkeypatch.setattr(prebuilt, "released", lambda: True)

@@ -2,8 +2,8 @@
 only while the definitions it was judged under hold. Any change to the prep
 version, the semantic definitions it reads or a reference version, alone or together,
 marks it to revalidate, says which, and keeps it so every night until it is
-judged again (#78). A finding kept before manifests is carried over once,
-never twice, whatever comes after (#80).
+judged again (sam-dumont/wow-mcp#78). A finding kept before manifests is carried over once,
+never twice, whatever comes after (sam-dumont/wow-mcp#80).
 
 The changes are one of each kind alone and all of them together, over
 several nights. Builds on tests/analysis/test_analysis.py's run-manifest tests (one
@@ -15,7 +15,7 @@ from __future__ import annotations
 import pytest
 
 from tests.analysis import test_analysis as A
-from wowstats.analysis import keeping, manifest, prep, runner, semantic, served, statefiles
+from wow_forever_coach.analysis import keeping, manifest, prep, runner, semantic, served, statefiles
 
 # The run-manifest tests' fixtures: the analysis events, the KB, the drive module.
 driven, rows, knowledge = A.driven, A.rows, A.knowledge
@@ -115,7 +115,7 @@ def test_a_finding_rechecks_as_before_only_while_its_definitions_hold(driven, ro
 
 @pytest.mark.parametrize("then", [(), ("semantic",), ("prep",)], ids=lambda w: "+".join(w) or "nothing")
 def test_an_old_finding_is_carried_over_once(driven, rows, knowledge, change, then):
-    from wowstats import __version__
+    from wow_forever_coach import __version__
 
     env, drive = driven
     legacy(env, drive)
@@ -149,7 +149,7 @@ def _night(env, rows, knowledge, extra=None):
 
 
 def _upgrades(rows, env) -> int:
-    from wowstats import route
+    from wow_forever_coach import route
 
     db = prep.build([dict(r) for r in rows], CHAR, route.reference(), advice=runner.advice_for(rows, CHAR, env))
     return db.execute("SELECT COUNT(*) FROM upgrade_candidates").fetchone()[0]
@@ -196,7 +196,7 @@ def test_the_manifest_holds_the_resolved_scoring(rows, knowledge):
     """Normalized: the spec the gear is scored for, whichever way it was
     chosen. WEIGHTS naming the spec the add-on already picked scores the
     same, so it isn't a definition change."""
-    from wowstats import route
+    from wow_forever_coach import route
 
     def scoring(env):
         ref = route.reference()
@@ -214,7 +214,7 @@ def test_scored_findings_track_effective_pvp_and_not_a_foreverdb_refresh(rows, t
     """A PvP switch moves what the scored finding reads: to revalidate. A
     ForeverDB.net data refresh (item sources, stat weights) flags no finding
     (owner, 2026-12-02): the nightly recheck runs it on the new data."""
-    from wowstats import dataversions, gearmode
+    from wow_forever_coach import dataversions, gearmode
 
     env = {"ANALYSIS_STATE_DIR": str(tmp_path)}
     before = runner.advice_for(rows, CHAR, env)
@@ -280,7 +280,7 @@ def test_a_definition_that_moves_prepared_rows_adds_no_weight(driven, rows, know
 
 
 def test_the_support_mark_reads_the_source_events_only(rows):
-    from wowstats import route
+    from wow_forever_coach import route
 
     ref = route.reference()
     a = prep.build([dict(r) for r in rows], CHAR, ref, advice=runner.advice_for(rows, CHAR, HOLY))

@@ -16,7 +16,7 @@ Whole pages:
 
 Blocks inside hand-written pages, between `<!-- generated:<name> -->` and
 `<!-- /generated:<name> -->`: the player's guide and the AI connection page
-are rendered from docs/videos/steps.json and wowstats/mcp/helppage.py, the
+are rendered from docs/videos/steps.json and wow_forever_coach/mcp/helppage.py, the
 same sources as /start and /help/, so the manual and the app can't say
 different things.
 """
@@ -44,13 +44,17 @@ NAME = re.compile(r"^[A-Z][A-Z0-9_]{2,}$")
 NOT_SETTINGS = frozenset({"APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME", "HOME", "USERPROFILE", "USERNAME",
                           "USERDOMAIN", "PYTHONIOENCODING", "FASTMCP_CHECK_FOR_UPDATES", "LASTEXITCODE",
                           "SYSTEMROOT",
-                          # CI's credentials for `python -m wowstats.kb publish`: the release pipeline's, no setting
+                          # CI's credentials for `python -m wow_forever_coach.kb publish`: the release pipeline's, no
+                          # setting
                           "GHCR_TOKEN", "GHCR_USER"})
-SHELL_VAR = re.compile(r"\$(?:\{|env:)?(WOW_STATS_[A-Z0-9_]+)")
+# 0.16's names for the WOW_FOREVER_COACH_* settings, read for one more version
+# beside the new ones (README, "Upgrading from wow-mcp / wow-stats"): not settings of their own.
+OLD_PREFIX = "WOW_STATS_"
+SHELL_VAR = re.compile(r"\$(?:\{|env:)?(WOW_FOREVER_COACH_[A-Z0-9_]+)")
 
 
 def _code_files() -> list[Path]:
-    return sorted((ROOT / "wowstats").rglob("*.py")) + [ROOT / "shipper" / "wow_stats.py"]
+    return sorted((ROOT / "wow_forever_coach").rglob("*.py")) + [ROOT / "shipper" / "wow_stats.py"]
 
 
 def _const(n) -> str | None:
@@ -65,11 +69,11 @@ def scan_env() -> dict[str, dict]:
     `os.getenv("NAME")`, a helper whose name says secret or env with a
     constant argument (`_secret(env, "NAME")` also reads NAME_FILE), or a
     `bearer.*_token(env, "NAME")` token file. Plus the
-    `$WOW_STATS_*` the installers' shell and PowerShell read."""
+    `$WOW_FOREVER_COACH_*` the installers' shell and PowerShell read."""
     found: dict[str, dict] = {}
 
     def add(name: str, f: Path, default: str | None = None):
-        if not NAME.match(name) or name in NOT_SETTINGS:
+        if not NAME.match(name) or name in NOT_SETTINGS or name.startswith(OLD_PREFIX):
             return
         e = found.setdefault(name, {"files": set(), "defaults": set()})
         e["files"].add(str(f.relative_to(ROOT)))
@@ -124,7 +128,7 @@ def compose_settings() -> tuple[set[str], dict[str, set[str]]]:
 
     text = COMPOSE.read_text(encoding="utf-8")
     overrides = "".join(p.read_text(encoding="utf-8") for p in sorted(COMPOSE.parent.glob("compose.*.yaml")))
-    interp = set(re.findall(r"\$\{([A-Z][A-Z0-9_]*)", text + overrides))
+    interp = {n for n in re.findall(r"\$\{([A-Z][A-Z0-9_]*)", text + overrides) if not n.startswith(OLD_PREFIX)}
     services = {name: set((s.get("environment") or {}).keys())
                 for name, s in yaml.safe_load(text)["services"].items()}
     return interp, services
@@ -175,7 +179,7 @@ _TOKEN = re.compile("|".join([re.escape(p) for p in _PATHS] + [
 
 def _span(m: re.Match) -> str:
     """A path in a code span. A sentence's full stop stays outside it: the
-    path pattern takes dots, so "...wow-stats.log." would end up in the span."""
+    path pattern takes dots, so "...wow-forever-coach.log." would end up in the span."""
     tok = m.group(0)
     if tok.endswith(".") and not tok.endswith(".."):
         return f"`{tok[:-1]}`."
@@ -201,19 +205,19 @@ def code(cmd: str, lang: str) -> str:
 # ---------------------------------------------------------------- environment page
 
 GROUPS = [
-    ("page", "The page (`wow-stats ui`)", "The live full view, and the old live public view."),
+    ("page", "The page (`wow-forever-coach ui`)", "The live full view, and the old live public view."),
     ("ingest", "Uploads from the shipper", "`POST /ingest`, on the full view's port."),
     ("stores", "The stores", "Where the events and the Battle.net data live."),
     ("items", "Game data and the 3D view", "What the servers download, and the bundled reference data."),
     ("mcp", "The MCP endpoint and its login", "For your AI assistant. Off until `MCP_PUBLIC_URL` is set. "
      "[Connect your AI](../ai/connect.md) and [Your AI](../install.md#your-ai) use them."),
     ("analysis", "The play analysis and plans", "Kept per character, judged by the server."),
-    ("sites", "The static sites (`wow-stats publish`, `wow-stats static`)",
+    ("sites", "The static sites (`wow-forever-coach publish`, `wow-forever-coach static`)",
      "The public site and the sealed `/zogzog/` site. [Share your page](../install.md#share-your-page)."),
-    ("render", "Past levels' pictures (`wow-stats render`)", "Optional. A separate image with Chromium."),
+    ("render", "Past levels' pictures (`wow-forever-coach render`)", "Optional. A separate image with Chromium."),
     ("people", "Several people on one install", "Off until `WOW_STATE_DIR` is set. "
      "[Friends](../install.md#friends)."),
-    ("exporter", "The Battle.net exporter (`wow-stats exporter`)", "Optional. Needs your own API client. "
+    ("exporter", "The Battle.net exporter (`wow-forever-coach exporter`)", "Optional. Needs your own API client. "
      "[Battle.net data](../install.md#battlenet-data)."),
     ("shipper", "The player's computer", "Read by the shipper and its installers, not by the server."),
     ("compose", "The compose kit's `.env` only", "Read by `docker compose` in `deploy/compose`, "
@@ -232,7 +236,7 @@ def env_page() -> str:
         "",
         GEN_NOTE.format(src="tools/manual/env.toml and a scan of the code"),
         "",
-        "Every program is one command of the same image: `wow-stats ui`, `publish`, `static`, `exporter`, "
+        "Every program is one command of the same image: `wow-forever-coach ui`, `publish`, `static`, `exporter`, "
         "`render`, `users`. The compose kit (`deploy/compose`) sets most of these for you: in `.env` you "
         "only set what its comments name. \"Read by\" says which command reads a variable; `compose` means "
         "only `docker compose` reads it, from `.env`.",
@@ -255,7 +259,7 @@ def env_page() -> str:
 # ---------------------------------------------------------------- MCP tools page
 
 def _listing():
-    from wowstats.mcp import server, tools
+    from wow_forever_coach.mcp import server, tools
 
     served, prompts = server.listing()
     return served, prompts, tools.MARKET
@@ -281,7 +285,7 @@ def _kind(t) -> str:
 
 
 def mcp_page() -> str:
-    from wowstats.mcp import helppage
+    from wow_forever_coach.mcp import helppage
 
     served, prompts, market = _listing()
     by = {t.name: t for t in served}
@@ -351,12 +355,12 @@ def addons_page() -> str:
     out = [
         "# Addons",
         "",
-        "**For:** players and self-hosters. **At the end:** you know every addon wow-stats reads, which "
+        "**For:** players and self-hosters. **At the end:** you know every addon wow-forever-coach reads, which "
         "ones you need, and what each one adds to your page.",
         "",
         GEN_NOTE.format(src="docs/videos/steps.json, the list the start page and the installer check use"),
         "",
-        "wow-stats never ships an addon of its own. It reads the files well-known addons already save "
+        "wow-forever-coach never ships an addon of its own. It reads the files well-known addons already save "
         "in your `_forever_` folder, when you `/reload` or log out. A missing optional addon leaves its "
         "part of the page empty; nothing breaks.",
         "",
@@ -385,7 +389,7 @@ def addons_page() -> str:
         "",
         "At character select, click **AddOns** (bottom left), pick the character in the drop-down at the "
         "top (or \"All characters\"), tick the addons, then **Okay**. A character whose addons are off "
-        "writes nothing wow-stats can read.",
+        "writes nothing wow-forever-coach can read.",
         "",
         "Polestar Recorder starts switched off unless the Polestar Client installed it: type `/psrec on` "
         "once in game.",
@@ -399,7 +403,7 @@ def addons_page() -> str:
 # Every path the servers answer, by listener. `route`: what your reverse
 # proxy does with it. Patterns: a trailing * is a prefix, <x> a parameter.
 ENDPOINTS = [
-    ("The full view: `wow-stats ui`, port 8080 (`PORT`)",
+    ("The full view: `wow-forever-coach ui`, port 8080 (`PORT`)",
      "Your own page. Route it through your login, except the rows that say otherwise.",
      [
          (["/", "/app.js", "/app.css", "/base.css", "/theme.js", "/items.js", "/fonts/*"], "login",
@@ -439,7 +443,7 @@ ENDPOINTS = [
          (["/install/<code>", "/privacy", "/privacy/*"], "public",
           "the install command (the single-use code is the credential) and the privacy page: no login"),
      ]),
-    ("The shipper's auto-update, the 3D view's files and the item facts: inside `wow-stats ui`, same port",
+    ("The shipper's auto-update, the 3D view's files and the item facts: inside `wow-forever-coach ui`, same port",
      "With one person or several. Route it like `/ingest`, **without** your page login: the shipper "
      "sends its upload password.",
      [
@@ -459,7 +463,7 @@ ENDPOINTS = [
           "game's hotfix cache the server lacks, then their facts (JSON, 500 items a post) and the client's "
           "item-level budget table (`X-Content-SHA256`), kept in that person's own folder"),
      ]),
-    ("The MCP endpoint: inside `wow-stats ui`, port 8090 (`MCP_PORT`)",
+    ("The MCP endpoint: inside `wow-forever-coach ui`, port 8090 (`MCP_PORT`)",
      "Only when `MCP_PUBLIC_URL` is set. Route these to 8090 **without** your page login: "
      "the MCP's own tokens protect them. Let cookies through on `/authorize`, `/consent` and "
      "`/oauth/callback`, or every login stops at the Allow Access button.",
@@ -470,7 +474,7 @@ ENDPOINTS = [
          (["/.well-known/oauth-authorization-server", "/.well-known/oauth-protected-resource",
            "/.well-known/oauth-protected-resource/mcp"], "public", "discovery"),
      ]),
-    ("The static sites: `wow-stats static`, port 8080 in the container (8081 in the compose kit)",
+    ("The static sites: `wow-forever-coach static`, port 8080 in the container (8081 in the compose kit)",
      "Files only, no login, no cookie. Safe to put on the internet.",
      [
          (["/", "/zogzog/", "/help/"], "public",
@@ -683,7 +687,7 @@ def block_addons() -> str:
 
 
 def block_clients() -> str:
-    from wowstats.mcp import helppage
+    from wow_forever_coach.mcp import helppage
 
     url = BASE + "/mcp"
     out = []
@@ -710,20 +714,20 @@ def block_clients() -> str:
 
 
 def block_asks() -> str:
-    from wowstats.mcp import helppage
+    from wow_forever_coach.mcp import helppage
 
     return "\n".join(f"- \"{q}\"" for q, _ in helppage.ASKS)
 
 
 def block_groups() -> str:
-    from wowstats.mcp import helppage
+    from wow_forever_coach.mcp import helppage
 
     return "\n".join(f"- **{g}**: {d}." for g, d, _ in helppage.GROUPS)
 
 
 def block_semantic() -> str:
-    """The metric catalogue, from wowstats/analysis/semantic.yaml."""
-    from wowstats.analysis import semantic
+    """The metric catalogue, from wow_forever_coach/analysis/semantic.yaml."""
+    from wow_forever_coach.analysis import semantic
 
     cat = semantic.catalogue()
 
@@ -806,9 +810,10 @@ BLOCKS = {
     "ai-trouble": lambda: block_trouble("mcp"),
 }
 BLOCK_SOURCE = {k: "docs/videos/steps.json" for k in BLOCKS}
-BLOCK_SOURCE["semantic-catalogue"] = "wowstats/analysis/semantic.yaml"
-BLOCK_SOURCE.update({"ai-clients": "wowstats/mcp/helppage.py (CLIENTS)", "ai-asks": "wowstats/mcp/helppage.py (ASKS)",
-                     "ai-groups": "wowstats/mcp/helppage.py (GROUPS)"})
+BLOCK_SOURCE["semantic-catalogue"] = "wow_forever_coach/analysis/semantic.yaml"
+BLOCK_SOURCE.update({"ai-clients": "wow_forever_coach/mcp/helppage.py (CLIENTS)",
+                     "ai-asks": "wow_forever_coach/mcp/helppage.py (ASKS)",
+                     "ai-groups": "wow_forever_coach/mcp/helppage.py (GROUPS)"})
 BLOCK_RE = re.compile(r"(<!-- generated:([a-z-]+) -->\n)(.*?)(<!-- /generated:\2 -->)", re.S)
 
 PAGES = {

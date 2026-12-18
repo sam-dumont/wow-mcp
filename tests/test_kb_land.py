@@ -5,7 +5,7 @@ pinned to that commit, never through GitHub's auto-merge (which waits for
 the required checks only: 2026-12-01 a merge with the non-required `build`
 pending broke main). The branch is rebased on main whenever main moves (main's
 ruleset wants it up to date), and the run ends red when any check fails or
-the PR doesn't merge, so the scheduler reports it. 2026-11-22: #99 sat
+the PR doesn't merge, so the scheduler reports it. 2026-11-22: sam-dumont/wow-mcp#99 sat
 red for hours with nobody watching."""
 
 from __future__ import annotations
@@ -127,9 +127,9 @@ def test_auto_merge_an_older_run_armed_is_turned_off():
 
 
 def test_a_head_whose_files_leave_the_list_is_red_not_merged():
-    pr = PR([{}], refuse="paths: the change touches files the job may not merge alone: `wowstats/gear.py`")
+    pr = PR([{}], refuse="paths: the change touches files the job may not merge alone: `wow_forever_coach/gear.py`")
     outcome, detail = pr.go()
-    assert outcome == "red" and "wowstats/gear.py" in detail
+    assert outcome == "red" and "wow_forever_coach/gear.py" in detail
 
 
 def test_a_conflict_or_a_close_is_red():
@@ -148,7 +148,7 @@ def test_the_run_is_red_unless_the_pr_merged():
 
 
 # ---------------------------------------------------------------- main moved under a watch PR (2026-11-22)
-# #140, Polestar v0.4.2.2, was refused: semantic wave 1 had regenerated the
+# sam-dumont/wow-mcp#140, Polestar v0.4.2.2, was refused: semantic wave 1 had regenerated the
 # same plan inputs while the run worked, and the rebase conflicted. A watch
 # change is deterministic (tools/kb/versions.sh), so a conflict is `moved`:
 # nothing pushed, the workflow makes it again on the current main.
@@ -259,7 +259,7 @@ def test_without_regen_a_conflict_still_refuses(moved_main):
 
 
 def test_upstream_code_runs_only_where_there_is_nothing_to_take():
-    """2026-12-01, the review of #464: a hostile release whose code runs in a
+    """2026-12-01, the review of sam-dumont/wow-mcp#464: a hostile release whose code runs in a
     job with the App's key can rewrite land.py and allowed.py before they run,
     or read the key from the runner. Now the build jobs (upstream code, web
     pages) have no environment, no secret, no App token and no cache; `build`

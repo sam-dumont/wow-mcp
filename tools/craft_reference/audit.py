@@ -1,6 +1,6 @@
 """Compare gear recipe gates to a local ForeverLevelingBiS Data/Tables.lua.
 
-Run on the release checkout to repeat the #283 comparison. Each differing
+Run on the release checkout to repeat the sam-dumont/wow-mcp#283 comparison. Each differing
 spell gets a row with the acquisition method and the two independent gates
 our advice can substantiate. The addon's data stays on the machine.
 """
@@ -12,11 +12,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from wowstats import (
+from wow_forever_coach import (
     craftdata,
     crafting,  # noqa: E402
 )
-from wowstats.gear import refdata as gearrefdata
+from wow_forever_coach.gear import refdata as gearrefdata
 
 
 def main():

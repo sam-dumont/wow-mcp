@@ -3,7 +3,7 @@
 **For:** contributors.
 
 `data/forever-reference.json` ships in the image and gives the server a name for every quest and item it
-shows, which areas are dungeons, and their levels. `wowstats/forever.py` reads it. Without it the journal
+shows, which areas are dungeons, and their levels. `wow_forever_coach/forever.py` reads it. Without it the journal
 would print "quest 631".
 
 A quest's name comes from, in order: the record itself, forever-db, a Recorder `text` record in the store,

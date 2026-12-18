@@ -1,7 +1,7 @@
 """The page's wording for an item's gain (web/app.js upShort/upText), lifted
 and run under node: the slot's BiS share from what's worn to this item,
 "70% → 91% on your chest" (owner, 2026-11-21: "+21% on your chest" read as
-21% more stats). The server says it the same way (wowstats/gear
+21% more stats). The server says it the same way (wow_forever_coach/gear
 gain_words, tests/test_gear.py). Needs node."""
 
 import json

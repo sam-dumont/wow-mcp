@@ -4,7 +4,7 @@ attunement_steps, item_values, achievements_seen, loot_items'
 wanted_quest_id, the timeline's group and ghost columns).
 
 First: adding them moves no existing definition, so no kept finding that
-doesn't read them revalidates (wowstats.analysis.definitions). Then each
+doesn't read them revalidates (wow_forever_coach.analysis.definitions). Then each
 number recounted from the prep's own rows on the docs site's demo character
 (tests/degraded.py: made-up data), the parts the demo lacks on hand-made
 Recorder events, and each one with its source taken away: unknown (NULL) or
@@ -21,10 +21,10 @@ import pytest
 
 from tests import degraded as D
 from tests.analysis.test_prep_slice import CHAR, Rec
-from wowstats import route
-from wowstats.analysis import definitions, prep, runner, semantic
-from wowstats.analysis.readable import TABLES
-from wowstats.kb import rules as kbrules
+from wow_forever_coach import route
+from wow_forever_coach.analysis import definitions, prep, runner, semantic
+from wow_forever_coach.analysis.readable import TABLES
+from wow_forever_coach.kb import rules as kbrules
 
 warnings.filterwarnings("ignore", module="boring_semantic_layer")
 
@@ -257,7 +257,7 @@ def test_riding_rank_reads_the_spellbook_too(demo):
     """Apprentice Riding trained while the Recorder wasn't recording: no
     skill record, but Altoholic's spellbook (DataStore_Spells, the shipper's
     wow-altoholic kind=spells) lists 33388 known. The rank is 75 and the
-    Apprentice gap is 0 (wowstats.riding, 2026-11-24)."""
+    Apprentice gap is 0 (wow_forever_coach.riding, 2026-11-24)."""
     before = one(demo["ask"](metrics=["riding_rank", "riding_book_rank"]))
     assert before == {"riding_rank": 0, "riding_book_rank": 0}
     book = {"_time": "2026-01-05T18:00:00.000Z", "feed": "wow-altoholic", "kind": "spells", "char": D.CHAR,

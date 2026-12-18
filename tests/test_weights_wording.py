@@ -1,8 +1,8 @@
 import re
 from pathlib import Path
 
-from wowstats.analysis import prep, semantic
-from wowstats.mcp import tools
+from wow_forever_coach.analysis import prep, semantic
+from wow_forever_coach.mcp import tools
 
 
 def test_scoring_provenance_never_names_the_retired_weights():

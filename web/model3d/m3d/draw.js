@@ -2,13 +2,13 @@
 	wow.export (https://github.com/Kruithne/wow.export)
 	Authors: Kruithne <kruithne@gmail.com>
 	License: MIT (LICENSE-wow.export.txt)
-	Ported for wow-stats: the character scene of modules/tab_characters.js
+	Ported for wow-forever-coach: the character scene of modules/tab_characters.js
 	(update_textures, update_skinned_models, update_equipment_models) and
 	the frame loop of components/model-viewer-gl.js, driven by the server's
 	recipe instead of wow.export's client tables.
 
 	M3D.draw(canvas, recipe, get, opts) -> Promise<{stop(), redraw(recipe), missing}>
-	  recipe  the server's JSON (wowstats.model3d, "recipe" v1)
+	  recipe  the server's JSON (wow_forever_coach.model3d, "recipe" v1)
 	  get     fileId -> Promise<ArrayBuffer|null>; null (or a throw) skips
 	          what needs that file, which then shows in `missing`
 	  opts    background: null (transparent, the default), [r, g, b, a] in

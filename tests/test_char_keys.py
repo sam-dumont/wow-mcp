@@ -15,11 +15,11 @@ from datetime import timedelta
 import pytest
 
 from tests import degraded as D
-from wowstats import names, ui
-from wowstats.mcp import tools as T
-from wowstats.mcp.store import Store as MStore
-from wowstats.plan import facts
-from wowstats.stores import parse_t
+from wow_forever_coach import names, ui
+from wow_forever_coach.mcp import tools as T
+from wow_forever_coach.mcp.store import Store as MStore
+from wow_forever_coach.plan import facts
+from wow_forever_coach.stores import parse_t
 
 pytestmark = pytest.mark.usefixtures("demo_clock")
 

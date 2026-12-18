@@ -1,11 +1,11 @@
-"""The gear mode kept per character on the server (wowstats.gearmode)."""
+"""The gear mode kept per character on the server (wow_forever_coach.gearmode)."""
 
 import json
 
 import pytest
 
-from wowstats import gearmode
-from wowstats.gear import tables as geartables
+from wow_forever_coach import gearmode
+from wow_forever_coach.gear import tables as geartables
 
 
 def test_saved_mode_per_character(tmp_path):

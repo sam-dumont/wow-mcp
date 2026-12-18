@@ -7,7 +7,7 @@ installed copy, never run and never copied into this repository: its item
 list (Data/Items.lua), its effect values (Data/ItemEffects.lua) and its
 manual fixes (Data/Overrides.lua). Its scoring formula is restated below
 from Scoring.lua and Weights.lua, with the weights our gear page exports to
-it (wowstats.gearexport: our level-60 PvE profile in its keys), the way a
+it (wow_forever_coach.gearexport: our level-60 PvE profile in its keys), the way a
 player who imports them sees the scores:
 
     score = sum(stat x weight)                                  Scoring.lua 784-797 StatScore
@@ -123,7 +123,7 @@ def addon_items(addon: Path) -> dict[int, dict]:
 
 # ---------------------------------------------------------------- our weights in the addon's keys
 
-# The weights a player imports from our gear page (wowstats.gearexport, the
+# The weights a player imports from our gear page (wow_forever_coach.gearexport, the
 # "Forever Leveling BiS" string): ForeverDB's, with a percent line per 1%, the
 # off hand's DPS at half, a hunter's DPS on ranged weapons, a caster's wand
 # weight as ranged DPS. No speed, dagger or reference speed: none in ForeverDB's.
@@ -134,7 +134,7 @@ RANGED_INV = {15, 25, 26}
 
 
 def addon_weights(cls: str, spec: str) -> dict:
-    from wowstats import gearexport
+    from wow_forever_coach import gearexport
 
     return gearexport.addon_weights(cls, spec, "pve")[0]
 
@@ -180,8 +180,8 @@ def addon_terms(item: dict, cls: str, spec: str, aw: dict, cond_keys: set[str]) 
 
 
 def our_terms(info: dict, w: dict, wpn_w: float, cond: dict[str, float], score_with) -> dict[str, float]:
-    """wowstats.gear.weights.score_with's score of one item, split the same way. Its
-    proc or on-use effect (`effect`, wowstats.itemeffects) is its own term,
+    """wow_forever_coach.gear.weights.score_with's score of one item, split the same way. Its
+    proc or on-use effect (`effect`, wow_forever_coach.itemeffects) is its own term,
     scored in the main hand with no character's fights."""
     st = dict(info.get("stats") or {})
     out = dict.fromkeys(TERMS, 0.0)
@@ -216,9 +216,9 @@ TO_ADDON = {"ap": "atkpwr", "rap": "rgdatkpwr", "mp5": "manargn", "sp": "spldmg"
 
 
 def compare(addon: Path = ADDON, game_items: Path | None = None, conditional_from: Path | None = None) -> dict:
-    from wowstats import levelweights
-    from wowstats.gear import refdata as gearrefdata
-    from wowstats.gear import weights as gearweights
+    from wow_forever_coach import levelweights
+    from wow_forever_coach.gear import refdata as gearrefdata
+    from wow_forever_coach.gear import weights as gearweights
 
     ref = gearrefdata.reference()
     game = json.loads((game_items or ROOT / "data" / "game-items.json").read_text(encoding="utf-8"))

@@ -16,7 +16,7 @@ minutes.
 
 WoW saves the addons' files only on `/reload` or logout, and the program that sends your data runs every 5 minutes.
 
-**Fix:** Type `/psrec on` in WoW (the Recorder starts off unless the Polestar Client installed it), then `/reload` and wait 5 minutes. Still nothing: read the last lines of the log (Mac `~/Library/Logs/wow-stats.log`, Windows `%LOCALAPPDATA%\wow-stats\wow-stats.log`). "HTTP 401": the password is stale, run a new install command from your start page. "unreachable": check your connection; nothing is lost, it all goes once you are back online.
+**Fix:** Type `/psrec on` in WoW (the Recorder starts off unless the Polestar Client installed it), then `/reload` and wait 5 minutes. Still nothing: read the last lines of the log (Mac `~/Library/Logs/wow-forever-coach.log`, Windows `%LOCALAPPDATA%\wow-forever-coach\wow-forever-coach.log`). "HTTP 401": the password is stale, run a new install command from your start page. "unreachable": check your connection; nothing is lost, it all goes once you are back online.
 
 </details>
 
@@ -38,7 +38,7 @@ WoW addons write their files only at logout, `/reload` or a clean quit. A crash,
 
 The installer looks for a `_forever_` folder with `WTF/` in it where Battle.net puts WoW: `C:\Program Files (x86)\World of Warcraft\_forever_` on Windows (or the World of Warcraft folder Battle.net registered, on any drive), `/Applications/World of Warcraft/_forever_` on a Mac. `WTF/` only exists after one login.
 
-**Fix:** Log in to WoW Forever once, quit, then run a new install command. Not sure where WoW is: in the Battle.net app, pick World of Warcraft, click the cog next to Play, then Show in Explorer (Show in Finder on a Mac); the `_forever_` folder is in the World of Warcraft folder. WoW installed somewhere else: on a Mac, put `WOW_STATS_WOW_DIR="/path/to/_forever_"` before `bash` at the end of your command (`... | WOW_STATS_WOW_DIR="/path/to/_forever_" bash`); on Windows, first run `$env:WOW_STATS_WOW_DIR = 'D:\Games\World of Warcraft\_forever_'` in the same PowerShell window, then the command.
+**Fix:** Log in to WoW Forever once, quit, then run a new install command. Not sure where WoW is: in the Battle.net app, pick World of Warcraft, click the cog next to Play, then Show in Explorer (Show in Finder on a Mac); the `_forever_` folder is in the World of Warcraft folder. WoW installed somewhere else: on a Mac, put `WOW_FOREVER_COACH_WOW_DIR="/path/to/_forever_"` before `bash` at the end of your command (`... | WOW_FOREVER_COACH_WOW_DIR="/path/to/_forever_" bash`); on Windows, first run `$env:WOW_FOREVER_COACH_WOW_DIR = 'D:\Games\World of Warcraft\_forever_'` in the same PowerShell window, then the command.
 
 </details>
 
@@ -60,7 +60,7 @@ Some antivirus tools block `irm | iex` and unknown scheduled tasks. The installe
 
 On Windows the task starts when you log in to Windows, not at boot. On a Mac the agent loads when you log in to macOS.
 
-**Fix:** Log in and wait 5 minutes. Still nothing: Windows, Task Scheduler, task wow-stats shows its last run and result; Mac, `launchctl print gui/$(id -u)/local.wow-stats` says whether it's loaded. Either way, a new install command from your start page replaces the job and keeps your archive.
+**Fix:** Log in and wait 5 minutes. Still nothing: Windows, Task Scheduler, task wow-forever-coach shows its last run and result; Mac, `launchctl print gui/$(id -u)/local.wow-forever-coach` says whether it's loaded. Either way, a new install command from your start page replaces the job and keeps your archive.
 
 </details>
 
@@ -117,9 +117,9 @@ To skip the 5-minute wait, run it now with the second line: it starts the backgr
 **Windows (PowerShell).** The log, then a run now. The third line shows the task's last and next run.
 
 ```powershell
-Get-Content "$env:LOCALAPPDATA\wow-stats\wow-stats.log" -Tail 20
-Start-ScheduledTask -TaskName wow-stats
-Get-ScheduledTask -TaskName wow-stats | Get-ScheduledTaskInfo
+Get-Content "$env:LOCALAPPDATA\wow-forever-coach\wow-forever-coach.log" -Tail 20
+Start-ScheduledTask -TaskName wow-forever-coach
+Get-ScheduledTask -TaskName wow-forever-coach | Get-ScheduledTaskInfo
 ```
 
 </div>
@@ -129,9 +129,9 @@ Get-ScheduledTask -TaskName wow-stats | Get-ScheduledTaskInfo
 **Mac (Terminal).** The log, then a run now. The third line says whether the background job is loaded ("state = running" or "not running" between runs are both fine).
 
 ```sh
-tail -n 20 ~/Library/Logs/wow-stats.log
-launchctl kickstart gui/$(id -u)/local.wow-stats
-launchctl print gui/$(id -u)/local.wow-stats | grep -E 'state|last exit'
+tail -n 20 ~/Library/Logs/wow-forever-coach.log
+launchctl kickstart gui/$(id -u)/local.wow-forever-coach
+launchctl print gui/$(id -u)/local.wow-forever-coach | grep -E 'state|last exit'
 ```
 
 </div>

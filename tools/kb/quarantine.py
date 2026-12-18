@@ -3,12 +3,12 @@
 
 A research fact or note, or a balance rule, names its subject by a typed id
 (`quest:7848`) that has to resolve against the client tables and the data
-the exports wrote (wowstats.kbrows.subject_info, wowstats.balance.subject_info).
+the exports wrote (wow_forever_coach.kbrows.subject_info, wow_forever_coach.balance.subject_info).
 When an upstream release drops that id (forever-db 2026.12.1 removed
 Attunement to the Core, 7848, and the Classic copies of Saving the Best for
 Last and An Earnest Proposition that Forever replaced with its own), the
 row no longer passes the schema, and before this file the whole update was
-refused for it (#757, #758).
+refused for it (sam-dumont/wow-mcp#757, sam-dumont/wow-mcp#758).
 
 Now the row moves to the KB's quarantine.json, whole, with its group, the
 day it stopped resolving and why. Nothing serves that file: the MCP, the
@@ -20,7 +20,7 @@ quarantine_issue). The gates check that every held row was on main as it is
 (moved, never written here) and still doesn't resolve (tools/kb/gates.py
 quarantine_gate).
 
-    uv run python tools/kb/quarantine.py                       # hold and restore, in the KB (wowstats.kb.api)
+    uv run python tools/kb/quarantine.py                       # hold and restore, in the KB (wow_forever_coach.kb.api)
     uv run python tools/kb/quarantine.py --summary out.md --base origin/main   # what moved, for the PR text
 """
 
@@ -37,7 +37,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import web  # noqa: E402
-from wowstats.kb import api  # noqa: E402
+from wow_forever_coach.kb import api  # noqa: E402
 
 NAME = "quarantine.json"
 ABOUT = ("KB rows held back: their subject stopped resolving against the client tables and the exported data "
@@ -53,10 +53,10 @@ KEYS = {"facts", "notes", "records"}
 def resolver(name: str):
     """The function that resolves a subject for rows of the file `name`: None when the subject doesn't."""
     if name in BALANCE_FILES:
-        from wowstats import balance
+        from wow_forever_coach import balance
 
         return balance.subject_info
-    from wowstats import kbrows
+    from wow_forever_coach import kbrows
 
     return kbrows.subject_info
 
@@ -141,7 +141,7 @@ def line(e: dict) -> str:
 
 def summary(base: str | None) -> str:
     """Markdown for the PR: the rows this change holds or restores against `base` (a git ref: the KB as it was
-    there, wowstats.kb.publish.materialize_at), and how many stay held."""
+    there, wow_forever_coach.kb.publish.materialize_at), and how many stay held."""
     now = {e.get("id"): e for e in load()["rows"]}
     was: dict = {}
     if base:

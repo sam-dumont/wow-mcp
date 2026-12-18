@@ -13,7 +13,7 @@ import json
 import pytest
 
 from tests.test_server import PW, FakeVL, fake_vl  # noqa: F401  (fake_vl: the fixture)
-from wowstats import ingest, otherplayers, ui
+from wow_forever_coach import ingest, otherplayers, ui
 
 OURS = "Testchar Demo-Homerealm"
 GROUPED = "Othername Alpha-Fakerealm"
@@ -264,7 +264,7 @@ def test_companion_keeps_the_display_and_drops_extra_pet_details():
 
 
 def test_the_two_copies_are_equal(shipper):
-    """wowstats/otherplayers.py copies the shipper's allow lists and the
+    """wow_forever_coach/otherplayers.py copies the shipper's allow lists and the
     code that applies them: a change to one is a change to both."""
     for name in ("KINDS", "REC_DERIVED", "EVENT_BASE", "CL_RUN_KEYS", "PLAYER_KEYS", "AFFIL_MINE",
                  "ALTO_STATS", "ALTO_KEYS", "GOLD_KEYS", "FIGHT_KEYS", "FIGHT_ROWS", "PLACEHOLDER"):

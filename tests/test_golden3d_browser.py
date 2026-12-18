@@ -17,7 +17,7 @@ import pytest
 
 from tests.test_golden3d import OUTFIT, golden3d
 from tests.test_m3d_viewer_browser import page_html
-from wowstats import assets, character3d
+from wow_forever_coach import assets, character3d
 
 pytest.importorskip("playwright.sync_api")
 

@@ -78,9 +78,9 @@ def test_a_test_file_name_that_is_not_a_plain_path_runs_everything():
     assert run("tests/test_$(x).py")["full"]
 
 
-# The review of #473 at 0ce7643f: each case a check the scope left out.
+# The review of sam-dumont/wow-mcp#473 at 0ce7643f: each case a check the scope left out.
 
-@pytest.mark.parametrize("path", ["wowstats/dataversions.py", "wowstats/notice.py", "tests/degraded.py",
+@pytest.mark.parametrize("path", ["wow_forever_coach/dataversions.py", "wow_forever_coach/notice.py", "tests/degraded.py",
                                   "web/app.js", "docs/install.md"])
 def test_a_deleted_file_that_isnt_a_test_runs_everything(path):
     """What imported or read it is no longer in the tree to ask."""
@@ -89,22 +89,22 @@ def test_a_deleted_file_that_isnt_a_test_runs_everything(path):
 
 def test_a_rename_is_its_old_name_deleted(tmp_path, monkeypatch):
     """git diff's rename detection printed only the new name of
-    wowstats/notice.py; --no-renames gives both, the old one deleted."""
+    wow_forever_coach/notice.py; --no-renames gives both, the old one deleted."""
     import subprocess
 
     def git(*a):
         subprocess.run(["git", *a], cwd=tmp_path, check=True, capture_output=True)
 
     git("init", "-q")
-    (tmp_path / "wowstats").mkdir()
-    (tmp_path / "wowstats" / "notice.py").write_text("x = 1\n" * 50)
+    (tmp_path / "wow_forever_coach").mkdir()
+    (tmp_path / "wow_forever_coach" / "notice.py").write_text("x = 1\n" * 50)
     git("add", "-A")
     git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "a")
-    git("mv", "wowstats/notice.py", "wowstats/notices.py")
+    git("mv", "wow_forever_coach/notice.py", "wow_forever_coach/notices.py")
     git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "b")
     monkeypatch.setattr(tool, "ROOT", tmp_path)
     paths, deleted = tool.changed("HEAD~1", "HEAD", "push")
-    assert paths == ["wowstats/notice.py", "wowstats/notices.py"] and deleted == {"wowstats/notice.py"}
+    assert paths == ["wow_forever_coach/notice.py", "wow_forever_coach/notices.py"] and deleted == {"wow_forever_coach/notice.py"}
     assert run(*paths[1:], deleted=tuple(deleted))["full"]
 
 
@@ -163,14 +163,14 @@ def test_a_test_file_runs_itself_and_its_readers():
 
 
 def test_package_code_runs_its_tests_not_the_demo_or_the_image():
-    found = run("wowstats/crafting.py")
+    found = run("wow_forever_coach/crafting.py")
     assert not found["full"] and "tests/test_crafting.py" in files(found)
     assert not ({"image", "compose", "demo"} & ran(found))
 
 
-@pytest.mark.parametrize("path", ["wowstats/buildproc.py", "web/app.js", "shipper/wow_stats.py", "README.md"])
+@pytest.mark.parametrize("path", ["wow_forever_coach/buildproc.py", "web/app.js", "shipper/wow_stats.py", "README.md"])
 def test_a_push_to_main_that_changes_what_the_image_carries_builds_and_smoke_tests_it(path):
-    """0.16.14: #883's builder processes couldn't start on the image's
+    """0.16.14: sam-dumont/wow-mcp#883's builder processes couldn't start on the image's
     read-only root, and main's merge had skipped the image job."""
     assert run(path, event="push")["image"]
     assert not run("tests/test_gear.py", event="push")["image"]
@@ -187,29 +187,29 @@ def test_every_path_the_image_carries_builds_it_on_main():
 
 
 def test_a_gear_rule_change_alone_runs_the_demo_check():
-    """#476 changed the badge rules in wowstats/gear/ and the demo check's
-    failures showed only on a later push (#483)."""
-    found = run("wowstats/gear/bis.py")
+    """sam-dumont/wow-mcp#476 changed the badge rules in wow_forever_coach/gear/ and the demo check's
+    failures showed only on a later push (sam-dumont/wow-mcp#483)."""
+    found = run("wow_forever_coach/gear/bis.py")
     assert found["demo"] and not found["full"] and "tests/test_gear.py" in files(found)
     assert not ({"image", "compose"} & ran(found))
 
 
-@pytest.mark.parametrize("path", ["wowstats/publish.py", "wowstats/pictures.py", "wowstats/static.py",
+@pytest.mark.parametrize("path", ["wow_forever_coach/publish.py", "wow_forever_coach/pictures.py", "wow_forever_coach/static.py",
                                   "site/pages/demo.md", "tests/test_demo_complete_browser.py",
-                                  "web/app.js", "wowstats/ui.py", "wowstats/views.py"])
+                                  "web/app.js", "wow_forever_coach/ui.py", "wow_forever_coach/views.py"])
 def test_the_code_that_is_the_demo_runs_it(path):
     assert run(path)["demo"]
 
 
-@pytest.mark.parametrize("path", ["wowstats/model3d.py", "wowstats/renderer.py", "web/model3d/view.js"])
+@pytest.mark.parametrize("path", ["wow_forever_coach/model3d.py", "wow_forever_coach/renderer.py", "web/model3d/view.js"])
 def test_the_model_code_runs_the_demo_the_kit_and_the_image(path):
     assert {"demo", "compose", "image"} <= ran(run(path))
 
 
-@pytest.mark.parametrize("path", ["wowstats/ui.py", "wowstats/prebuilt.py", "wowstats/answerdeps.py",
-                                  "wowstats/upstream.py"])
+@pytest.mark.parametrize("path", ["wow_forever_coach/ui.py", "wow_forever_coach/prebuilt.py", "wow_forever_coach/answerdeps.py",
+                                  "wow_forever_coach/upstream.py"])
 def test_what_keeps_or_drops_a_served_answer_runs_the_kit_on_a_pull_request(path):
-    """#965 moved the data mark in wowstats/ui.py and upstream.py; its pull request skipped the kit, and the
+    """sam-dumont/wow-mcp#965 moved the data mark in wow_forever_coach/ui.py and upstream.py; its pull request skipped the kit, and the
     release's nine-model check got 500s for "chars"."""
     assert {"compose", "image"} <= ran(run(path))
 
@@ -244,7 +244,7 @@ def test_the_mcp_answers_run_alone_in_part_one():
 
 
 def test_each_scoped_part_names_its_files():
-    out = tool.outputs(run("wowstats/gear/bis.py"))
+    out = tool.outputs(run("wow_forever_coach/gear/bis.py"))
     shards, parts = json.loads(out["pytest_shards"]), json.loads(out["pytest_part_files"])
     assert set(parts) <= {str(k) for k in shards} and all(parts.values())
     bout = tool.outputs(run("web/app.js"))
@@ -254,16 +254,16 @@ def test_each_scoped_part_names_its_files():
 def tracked_sources() -> list[str]:
     import subprocess
 
-    out = subprocess.run(["git", "ls-files", "wowstats", "web", "shipper", "tools", "tests", "docs", "site/scripts",
+    out = subprocess.run(["git", "ls-files", "wow_forever_coach", "web", "shipper", "tools", "tests", "docs", "site/scripts",
                           "dev"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
     return [f for f in out if f.endswith((".py", ".js", ".css", ".md", ".html", ".json", ".sh", ".mjs"))]
 
 
 def oracle(path: str) -> set[str]:
     """Test files that read the path (its file name in their source) or
-    import it (a wowstats module in their own imports)."""
+    import it (a wow_forever_coach module in their own imports)."""
     name, mod = Path(path).name, None
-    if path.startswith("wowstats/") and path.endswith(".py"):
+    if path.startswith("wow_forever_coach/") and path.endswith(".py"):
         parts = Path(path).with_suffix("").parts
         mod = ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
     return {t for t in tool.all_tests() if t != path and (
@@ -354,7 +354,7 @@ def pages_jobs() -> dict:
 
 
 def test_pages_deploys_only_once_every_demo_check_passed():
-    """#724 split the one `build` job into the demo's build, its checks and
+    """sam-dumont/wow-mcp#724 split the one `build` job into the demo's build, its checks and
     the site: the deploy still waits for the checks, and its `if:` holds no
     status function, so a failed or skipped check skips it."""
     jobs = pages_jobs()
@@ -380,7 +380,7 @@ def test_pages_checks_split_by_measured_load():
 
 
 def test_only_mains_pages_demo_job_saves_the_browser_packages():
-    """#727: one writer of the browser-debs cache, pages.yml's demo job on
+    """sam-dumont/wow-mcp#727: one writer of the browser-debs cache, pages.yml's demo job on
     main; every other job only restores."""
     savers = []
     for path in sorted(WORKFLOWS.glob("*.yml")):
@@ -399,7 +399,7 @@ def test_only_mains_pages_demo_job_saves_the_browser_packages():
 
 def test_a_page_file_reaches_the_tests_of_the_modules_that_serve_it():
     """Review of 81d85e89: web/index.html's bar block broke three tests in
-    tests/test_bar.py (wowstats/bar.py fills it through the server), and the
+    tests/test_bar.py (wow_forever_coach/bar.py fills it through the server), and the
     scope didn't select them."""
     found = run("web/index.html")
     assert found["full"] or "tests/test_bar.py" in files(found)
@@ -413,7 +413,7 @@ def grep_reach(path: str) -> set[str]:
     import subprocess
 
     name = Path(path).name
-    mods = subprocess.run(["git", "grep", "-l", "-F", name, "--", "wowstats", "shipper", "tools"], cwd=ROOT,
+    mods = subprocess.run(["git", "grep", "-l", "-F", name, "--", "wow_forever_coach", "shipper", "tools"], cwd=ROOT,
                           capture_output=True, text=True).stdout.split()
     out = set()
     for m in (m for m in mods if m.endswith(".py")):
@@ -429,13 +429,13 @@ def grep_reach(path: str) -> set[str]:
 def product_files() -> list[str]:
     import subprocess
 
-    out = subprocess.run(["git", "ls-files", "web", "wowstats", "deploy"], cwd=ROOT, capture_output=True,
+    out = subprocess.run(["git", "ls-files", "web", "wow_forever_coach", "deploy"], cwd=ROOT, capture_output=True,
                          text=True, check=True).stdout.split()
     return [f for f in out if not f.endswith(".py")]
 
 
 def test_every_file_the_product_reads_reaches_the_tests_of_its_readers():
-    """Each non-Python file under web/, wowstats/ and deploy/: a full run, or
+    """Each non-Python file under web/, wow_forever_coach/ and deploy/: a full run, or
     every test the grep finds (a different mechanism from the rules')."""
     missed = []
     for path in product_files():
@@ -536,9 +536,9 @@ def test_a_new_file_in_deploy_no_module_reads_runs_everything():
 @pytest.mark.parametrize("path, server", [
     # These folders have a module that serves or ships any file in them, so
     # a new file there is read by it, never unread.
-    ("web/zz-unread.css", "wowstats/ui.py"),             # serves web/<name>
-    ("shipper/zz-unread.txt", "wowstats/account.py"),    # serves shipper/<name> to installers
-    ("wowstats/zz-unread.json", "tools/manual/generate.py"),  # walks wowstats/
+    ("web/zz-unread.css", "wow_forever_coach/ui.py"),             # serves web/<name>
+    ("shipper/zz-unread.txt", "wow_forever_coach/account.py"),    # serves shipper/<name> to installers
+    ("wow_forever_coach/zz-unread.json", "tools/manual/generate.py"),  # walks wow_forever_coach/
 ])
 def test_a_new_file_in_a_served_folder_reaches_the_module_that_serves_it(path, server):
     assert server in change_rules.product_readers(path)
@@ -550,7 +550,7 @@ def test_a_served_folder_with_no_reader_would_run_everything(monkeypatch):
     """The fallback itself: with no module reading the file, a path in each
     served folder runs everything."""
     monkeypatch.setattr(change_rules, "product_readers", lambda path: ())
-    for folder in ("web", "shipper", "deploy", "wowstats"):
+    for folder in ("web", "shipper", "deploy", "wow_forever_coach"):
         assert run(f"{folder}/zz-unread.conf")["full"], folder
 
 
@@ -558,7 +558,7 @@ def test_a_served_folder_with_no_reader_would_run_everything(monkeypatch):
 
 def test_the_gate_needs_and_reads_every_test_job():
     """Every ci.yml job that runs tests and isn't a required check of its own
-    is in the `test` gate's needs, its result checked by a step: #770 merged
+    is in the `test` gate's needs, its result checked by a step: sam-dumont/wow-mcp#770 merged
     with `browser (3/3)` red because the gate didn't need the browser parts."""
     jobs = yaml.safe_load((WORKFLOWS / "ci.yml").read_text())["jobs"]
     required = {line.strip() for line in (ROOT / ".github" / "required-checks.txt").read_text().splitlines()
@@ -573,7 +573,7 @@ def test_the_gate_needs_and_reads_every_test_job():
     assert not unread, f"the gate must check these results: {unread}"
 
 
-# ------------------------------------------------------- a release commit (#751)
+# ------------------------------------------------------- a release commit (sam-dumont/wow-mcp#751)
 
 
 @pytest.fixture
@@ -630,10 +630,10 @@ def test_anything_beside_the_version_line_is_no_release_commit(bump, extra):
 
 
 def test_a_file_a_release_never_writes_is_no_release_commit(bump, tmp_path):
-    (tmp_path / "wowstats").mkdir(exist_ok=True)
-    (tmp_path / "wowstats" / "x.py").write_text("x = 1\n")
+    (tmp_path / "wow_forever_coach").mkdir(exist_ok=True)
+    (tmp_path / "wow_forever_coach" / "x.py").write_text("x = 1\n")
     ok, paths = bump("99.0.0")
-    assert not ok and "wowstats/x.py" in paths
+    assert not ok and "wow_forever_coach/x.py" in paths
     # And the scope never takes the flag for more than the release's files.
     assert tool.scope([*paths], "pull_request", release=True)["full"]
 

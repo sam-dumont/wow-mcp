@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import exporter
+from wow_forever_coach import exporter
 
 
 def test_push_target_keeps_existing_query():
@@ -22,7 +22,7 @@ def test_merge_url():
 
 def test_no_auction_house_api():
     """The owner's rule (2026-11-20): no Auction House API. Prices come from
-    the player's own Auctionator scans (wowstats/ahsource.py)."""
+    the player's own Auctionator scans (wow_forever_coach/ahsource.py)."""
     assert set(exporter.TASKS) == {"token", "realm", "profile", "new"}
     src = Path(exporter.__file__).read_text(encoding="utf-8")
     assert "/auctions" not in src and "commodities" not in src
@@ -260,7 +260,7 @@ class _Answer:
 def test_profile_list_is_per_account_capped_and_first_claim_wins(monkeypatch):
     """Security review 0.6.0 S1: every series names whose character it is,
     a name is read for one account only, and a friend's list is capped."""
-    from wowstats import guard
+    from wow_forever_coach import guard
 
     exporter.configure({"BNET_CLIENT_ID_FILE": "/x", "BNET_CLIENT_SECRET_FILE": "/y",
                         "PROFILE_CHARACTERS": "Ownerchar-Fixture",

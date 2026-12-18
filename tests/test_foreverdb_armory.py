@@ -19,10 +19,10 @@ import pytest
 import time_machine
 
 from tests import degraded as D
-from wowstats import coverage
-from wowstats.analysis import drive
-from wowstats.mcp import tools as T
-from wowstats.mcp.store import Store as MStore
+from wow_forever_coach import coverage
+from wow_forever_coach.analysis import drive
+from wow_forever_coach.mcp import tools as T
+from wow_forever_coach.mcp.store import Store as MStore
 
 GUID, OTHER = "Player-0000-00000001", "Player-0000-00000002"
 CHAR = "Testpriest-Fixture"
@@ -259,7 +259,7 @@ def test_talents_and_gear_without_kill_records_are_their_own_coverage():
     """A player with ForeverDB's talents and worn gear but no kill or drop
     record: the records read unavailable, the armory complete. One label
     for two things said "no ForeverDB" of a ForeverDB that was there (V403n)."""
-    from wowstats import missing
+    from wow_forever_coach import missing
 
     at = "2026-11-28T10:00:00Z"
     rows = [{"char": "Testpriest-Fixture", "feed": "wow-foreverdb", "kind": k, "source": "foreverdb", "n": "1",

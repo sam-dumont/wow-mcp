@@ -1,6 +1,6 @@
 # Your class's meta
 
-**For:** players with a wow-stats page.
+**For:** players with a wow-forever-coach page.
 
 The **State of the meta** box on the Character tab says what's strong right now for your spec
 (the tree with the most points): the build in a phrase, the stats that matter, the newest class

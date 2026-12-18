@@ -251,7 +251,7 @@ def test_a_rule_needs_every_group_and_respects_unless_and_place():
 
 
 def _ro():
-    from wowstats.analysis.sql import ReadOnly
+    from wow_forever_coach.analysis.sql import ReadOnly
 
     db = sqlite3.connect(":memory:")
     db.execute("CREATE TABLE levels (level INTEGER, played_s REAL)")
@@ -378,7 +378,7 @@ def test_a_metric_finding_reruns_on_the_metrics_reader():
 
     import grade as g
 
-    from wowstats.analysis import verify
+    from wow_forever_coach.analysis import verify
 
     orig = verify.history_read
     verify.history_read = lambda ro: True
@@ -604,7 +604,7 @@ def test_the_server_client_stops_at_the_batch_cap(tmp_path, monkeypatch):
     the transcript has each call even though the run was cut."""
     import server_run
 
-    from wowstats.analysis import prep, runner
+    from wow_forever_coach.analysis import prep, runner
 
     monkeypatch.setattr(prep, "query", prep.query)
     monkeypatch.setattr(runner, "other_players", runner.other_players)
@@ -662,7 +662,7 @@ def test_the_server_client_takes_only_a_key_file_and_needs_prices(tmp_path):
 
 def test_the_server_client_reads_the_host_not_a_substring():
     """OpenAI's own host needs the evaluator's key; a host that only contains
-    its name is a local endpoint like any other (CodeQL on #115)."""
+    its name is a local endpoint like any other (CodeQL on sam-dumont/wow-mcp#115)."""
     prices = {"EVAL_SERVER_PRICE_INPUT_PER_MTOK": "1", "EVAL_SERVER_PRICE_OUTPUT_PER_MTOK": "1",
               "EVAL_SERVER_MODEL": "m"}
     with pytest.raises(SystemExit, match="EVAL_SERVER_KEY_CMD"):

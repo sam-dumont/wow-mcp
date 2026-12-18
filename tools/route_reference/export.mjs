@@ -156,7 +156,7 @@ function referenceData(db) {
 // its texture. -> {rects: Map(uiMap -> [[x0, x1, y0, y1] in map percent]),
 // wide: the continents' and the world's uiMap ids (UiMap Type 2, 1)}.
 
-// wago.tools as wowstats.upstream.fetch_patiently reads it: a 5xx, a timeout or no connection is tried again
+// wago.tools as wow_forever_coach.upstream.fetch_patiently reads it: a 5xx, a timeout or no connection is tried again
 // after 5, 10, 20... seconds (at most 60) while the process' budget lasts (WAGO_RETRY_BUDGET_S, 300 s: failed
 // tries and waits together, for every table); a 4xx never is. On 16 Dec 2026 a 504 from wago.tools failed the
 // rebuild check on its first try.
@@ -168,7 +168,7 @@ async function wagoFetch(url, what) {
 		const start = Date.now();
 		let why;
 		try {
-			const r = await fetch(url, { headers: { 'User-Agent': 'wow-stats export' }, signal: AbortSignal.timeout(180_000) });
+			const r = await fetch(url, { headers: { 'User-Agent': 'wow-forever-coach export' }, signal: AbortSignal.timeout(180_000) });
 			if (r.ok) return r;
 			if (r.status < 500) throw new Error(`wago.tools ${what}: HTTP ${r.status}`);
 			why = `HTTP ${r.status}`;
@@ -190,9 +190,9 @@ async function wagoFetch(url, what) {
 
 async function overlayRects() {
 	// The pinned build goes into a URL: only a dotted build number is accepted (CodeQL: file data in a request).
-	// The KB is one SQLite file behind wowstats.kb.api: ask it, never a file path.
+	// The KB is one SQLite file behind wow_forever_coach.kb.api: ask it, never a file path.
 	const r = spawnSync('uv', ['run', '--frozen', 'python', '-c',
-		'from wowstats.kb import api; print(api.document("watch.json")["client_build"]["known"])'],
+		'from wow_forever_coach.kb import api; print(api.document("watch.json")["client_build"]["known"])'],
 	{ cwd: path.join(HERE, '..', '..'), encoding: 'utf8' });
 	if (r.status !== 0) throw new Error(`the KB's watch.json: ${r.stderr || r.error}`);
 	const pinned = r.stdout.trim();
@@ -228,7 +228,7 @@ async function overlayRects() {
 
 // --- places: where a quest's giver and ender stand, where a dungeon opens ---------
 //
-// For wow-stats' "where" (the Dungeons panel: "from <NPC>, <zone> x, y").
+// For wow-forever-coach' "where" (the Dungeons panel: "from <NPC>, <zone> x, y").
 // Every point comes from a source, never a guess:
 //   - quest givers and enders: where Polestar's guides send the player to
 //     them (an accept, turn-in or vendor goal's npc and live-frame map
@@ -253,7 +253,7 @@ function places(ps, ref, geo, zones, travel, guides, overlays) {
 	}
 	const continents = new Set([...geo.live.frames.values()].map((b) => b.c));
 	const named = (m) => zones[String(m)] && zones[String(m)].name;
-	// A continent's frame holds every zone on it, and zone rectangles overlap their neighbours (#708: Bullets
+	// A continent's frame holds every zone on it, and zone rectangles overlap their neighbours (sam-dumont/wow-mcp#708: Bullets
 	// Bigblast's one spawn hit Swamp of Sorrows and Eastern Kingdoms, Rizzle Brassbolts' Thousand Needles and
 	// Tanaris, so neither had a place). The client's explored areas decide: a zone whose WorldMapOverlay hit rect
 	// (an area discovery reveals on that zone's map) holds the point is where it stands; a continent has none.
@@ -585,7 +585,7 @@ function main() {
 		}
 
 		// Where each guide hands each quest in, for the gear advice's quest
-		// sources (wowstats.questwork): a quest on the route counts by where
+		// sources (wow_forever_coach.questwork): a quest on the route counts by where
 		// the guide does it, not by its elite or its level. Per guide, in step
 		// order: [quest id, step (1-based), the level the runs reach that step
 		// at (median; levelling guides only, else null), 1 when the step is for

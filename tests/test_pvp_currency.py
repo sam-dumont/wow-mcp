@@ -18,7 +18,7 @@ import os
 import shutil
 from pathlib import Path
 
-from wowstats import ingest
+from wow_forever_coach import ingest
 
 DATA = Path(__file__).parent / "data"
 SYND_AT = 1795700000

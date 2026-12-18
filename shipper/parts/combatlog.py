@@ -47,7 +47,7 @@ PLAYER_READER = 2
 # fights (wow-fight), the sightings of other players (wow-player,
 # PLAYER_KEYS), the companions, and one line per log file and run saying what
 # was read (wow-combatlog, CL_RUN_KEYS). Never a line of the log: a shipper
-# up to 0.13.5 sent one event per line (wowstats/otherplayers.py still
+# up to 0.13.5 sent one event per line (wow_forever_coach/otherplayers.py still
 # screens those). tests/test_otherplayers.py keeps the two copies equal.
 CL_RUN_KEYS = frozenset({"kind", "log", "first", "last", "lines", "unread", "version", "advanced"})
 
@@ -512,7 +512,7 @@ CL_MOB = re.compile(r"(?:Creature|Vehicle)-\d+-\d+-\d+-\d+-(\d{1,10})-[0-9A-Fa-f
 # 2: the fight's detail. 3: a fight stays open while its units still act on
 # each other (fight_on), so a pull the older reader cut in two is one fight;
 # its second half, an id no reader sends again, is left out by the server
-# (wowstats.analysis.prep superseded). 4: what makes two fights comparable
+# (wow_forever_coach.analysis.prep superseded). 4: what makes two fights comparable
 # (owner, 2026-11-30: "keep per fight the important things"): the player's
 # health and power at the pull and at the end, each creature's health at its
 # first line and its power, the player's own pet (fight_state, fight_pets).

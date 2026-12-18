@@ -40,7 +40,7 @@ rest under **Also worth doing**. Each links to its evidence.
 "If not trained yet" on a riding or profession move: your addons didn't see the training.
 Already trained? Skip it ([why](../faq.md#why-does-a-move-say-if-not-done-yet)).
 
-**Data sources**, at the bottom of every page, names the wow-stats version, the Polestar
+**Data sources**, at the bottom of every page, names the wow-forever-coach version, the Polestar
 release and the game build behind the numbers.
 
 ## Next

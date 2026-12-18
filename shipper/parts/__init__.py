@@ -3,9 +3,9 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-# Part of wow-stats, GPL-3.0-only: the installers put the license (LICENSE)
+# Part of wow-forever-coach, GPL-3.0-only: the installers put the license (LICENSE)
 # next to this file, and their header names the source of this version.
-"""wow-stats: keep the versions of WoW Forever's addon files, extract events, ship them.
+"""wow-forever-coach: keep the versions of WoW Forever's addon files, extract events, ship them.
 
 Runs every few minutes (launchd on macOS, Task Scheduler on Windows; the
 installers next to this file), and on macOS also each time the client saves
@@ -28,7 +28,7 @@ its SavedVariables (logout, /reload). Four steps, each safe to rerun:
    Altoholic for the quests done before Polestar) and Logs/WoWCombatLog*.txt into NDJSON events in
    <archive_dir>/spool/. docs/contract.md lists every field.
 3. ship: POST each spool file to the receiver in [ship] (basic auth): the
-   wow-stats ingest endpoint of the compose kit, or any receiver that takes
+   wow-forever-coach ingest endpoint of the compose kit, or any receiver that takes
    the same NDJSON. Sent files go to sent/ gzipped. No [ship] url or no
    network: log it and stop, the spool waits.
 4. update: at most every 2 hours, ask the same server for a newer version
@@ -41,8 +41,8 @@ the server's reference doesn't have yet, from the game's hotfix cache
 server asks for.
 
 Python standard library only (3.11+). Settings: config.toml, see
-config.example.toml (~/.config/wow-stats/ on macOS and Linux,
-%APPDATA%\\wow-stats\\ on Windows, or WOW_STATS_CONFIG).
+config.example.toml (~/.config/wow-forever-coach/ on macOS and Linux,
+%APPDATA%\\wow-forever-coach\\ on Windows, or WOW_FOREVER_COACH_CONFIG).
 
 Flags: --dry-run (extract to stdout, write nothing), --no-ship, --backfill
 (re-extract every version kept, for events a past run missed),

@@ -23,9 +23,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from tests import degraded as D
-from wowstats import logsql, ui
-from wowstats.analysis import prep
-from wowstats.stores import parse_t
+from wow_forever_coach import logsql, ui
+from wow_forever_coach.analysis import prep
+from wow_forever_coach.stores import parse_t
 
 pytestmark = pytest.mark.usefixtures("demo_clock")
 
@@ -46,7 +46,7 @@ def renamed(rows: list[dict]) -> list[dict]:
 
 class TenantVL:
     """VictoriaLogs answering each tenant (AccountID) from its own rows,
-    wowstats.logsql on each, and a VictoriaMetrics that holds nothing."""
+    wow_forever_coach.logsql on each, and a VictoriaMetrics that holds nothing."""
 
     def __init__(self, tenants: dict[str, list[dict]]):
         self.rows = {k: sorted(v, key=lambda r: parse_t(r.get("_time"))) for k, v in tenants.items()}
@@ -146,9 +146,9 @@ def analysis_numbers(call, char: str) -> dict:
 
 
 def _fresh() -> None:
-    from wowstats.analysis import drive
-    from wowstats.mcp import tools as T
-    from wowstats.plan import planner
+    from wow_forever_coach.analysis import drive
+    from wow_forever_coach.mcp import tools as T
+    from wow_forever_coach.plan import planner
 
     planner._CACHE.clear()
     T._VIEWS.clear()
@@ -159,14 +159,14 @@ def _fresh() -> None:
 
 
 def _mcp(ctx):
-    from wowstats.mcp import tools as T
+    from wow_forever_coach.mcp import tools as T
 
     return lambda name, **a: T.call(ctx, name, a)
 
 
 def _single(vl_url: str, tmp_path, extra: dict) -> tuple:
-    from wowstats.mcp import tools as T
-    from wowstats.mcp.store import Store as MStore
+    from wow_forever_coach.mcp import tools as T
+    from wow_forever_coach.mcp.store import Store as MStore
 
     env = {"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": vl_url, "VM_URL": vl_url,
            "MODEL3D": "off", "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp_path / "home"), "WOW_ITEMS": "off",
@@ -237,7 +237,7 @@ def test_page_and_mcp_agree(demo_vl, tmp_path, monkeypatch, config):
 
 @pytest.fixture(scope="module")
 def two_people(tmp_path_factory):
-    from wowstats import tenancy
+    from wow_forever_coach import tenancy
 
     tmp = tmp_path_factory.mktemp("people")
     vl = TenantVL({"0": D.rows_for("full", short=True), "1": renamed(D.rows_for("full", short=True))})
@@ -276,7 +276,7 @@ def test_friend_and_owner_get_the_same_numbers_for_the_same_play(two_people, mon
 
 
 def test_neither_reads_the_others_character(two_people, monkeypatch):
-    from wowstats.mcp import tools as T
+    from wow_forever_coach.mcp import tools as T
 
     monkeypatch.setenv("WOW_ITEMS", "off")
     _fresh()

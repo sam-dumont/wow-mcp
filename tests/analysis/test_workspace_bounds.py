@@ -17,8 +17,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from wowstats.analysis import drive, prep
-from wowstats.mcp import tools
+from wow_forever_coach.analysis import drive, prep
+from wow_forever_coach.mcp import tools
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "analysis-events.jsonl.gz"
 CHAR = "Testpriest-Fixture"
@@ -54,7 +54,7 @@ def child_of(w):
 
 
 def test_cold_build_leaves_health_available_and_builds_the_workspace_once(env, monkeypatch, run_app):
-    from wowstats import ui
+    from wow_forever_coach import ui
 
     entered, finish = threading.Event(), threading.Event()
     real = drive.Workspace
@@ -206,11 +206,11 @@ def test_the_limits_come_from_the_environment():
 
 
 def test_a_workspace_is_one_stores_never_another_s(env):
-    """The full suite's flake on #480: a test's tenant-0 workspace of this
+    """The full suite's flake on sam-dumont/wow-mcp#480: a test's tenant-0 workspace of this
     character, built on its own fake store, answered the next test's call on
     another store (0 levels, the other data's as_of), its freshness read from
     the first store. A workspace is keyed by the store it reads too."""
-    from wowstats.stores import Store
+    from wow_forever_coach.stores import Store
 
     one, two = Store(vl_url="http://one.invalid"), Store(vl_url="http://two.invalid")
     a = drive.workspace(env, CHAR, one)

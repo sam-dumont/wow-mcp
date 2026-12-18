@@ -10,10 +10,10 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-from wowstats import kbcheck
-from wowstats.analysis import verbatim
-from wowstats.kb import api
-from wowstats.kb import schema as kbschema
+from wow_forever_coach import kbcheck
+from wow_forever_coach.analysis import verbatim
+from wow_forever_coach.kb import api
+from wow_forever_coach.kb import schema as kbschema
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "kb"))

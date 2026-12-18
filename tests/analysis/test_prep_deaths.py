@@ -1,6 +1,6 @@
 from tests.test_fight_detail import CHAR, T0, creature, fight, rec
-from wowstats import forever, insights
-from wowstats.analysis import copies, pages, prep
+from wow_forever_coach import forever, insights
+from wow_forever_coach.analysis import copies, pages, prep
 
 
 def dungeon_records():
@@ -61,7 +61,7 @@ def test_a_swarm_of_one_creature_kind_counts_each_attacker():
 
 def test_the_deaths_tool_decodes_each_death_from_the_combat_log():
     """deaths.recent carried the Recorder's raw tab-separated line (`record`): no killer, level or pack size."""
-    from wowstats.mcp import tools as T
+    from wow_forever_coach.mcp import tools as T
 
     rows = dungeon_records()
     ask = pages.asker(CHAR, copies.build(rows, CHAR))
@@ -80,8 +80,8 @@ def test_gear_says_an_item_the_character_just_sold():
     character sold it for 39g 43s (ForeverDB's mail ledger). The item now says the sale wherever it shows."""
     from datetime import UTC, datetime, timedelta
 
-    from wowstats.mcp import reads
-    from wowstats.mcp import tools as T
+    from wow_forever_coach.mcp import reads
+    from wow_forever_coach.mcp import tools as T
 
     when = datetime.now(UTC) - timedelta(days=1)
     t = when.isoformat().replace("+00:00", "Z")

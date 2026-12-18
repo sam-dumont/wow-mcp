@@ -3,7 +3,7 @@ import json
 import zipfile
 
 from tools.level_weights import pack
-from wowstats import gearexport
+from wow_forever_coach import gearexport
 
 
 def test_release_pack_covers_every_spec_and_import(tmp_path):

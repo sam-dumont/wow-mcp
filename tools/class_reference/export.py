@@ -1,7 +1,7 @@
 """Writes data/class-reference.json: per class, the class trainers (who,
 where, which side), what they teach at each level (spell, rank, cost, the
 rank it replaces, the races it is for) and Forever's talent names, so the
-class guide (wowstats.classguide) can say "Train Mind Blast (Rank 2) at
+class guide (wow_forever_coach.classguide) can say "Train Mind Blast (Rank 2) at
 level 16: High Priestess Laurena, Stormwind City 49.5, 44.6, 18s" for any
 character, and its tests can check the guide's talent picks against the
 current trees without the network.
@@ -19,7 +19,7 @@ Two sources, read as they ship:
 - Forever's client tables on wago.tools (product wowf), at the build
   data/kb/watch.json knows (`--build latest`: wago.tools' newest, which the
   refresh job's client-build step reads and then accepts):
-  the spell names (SpellName) and the talent trees (wowstats.talents'
+  the spell names (SpellName) and the talent trees (wow_forever_coach.talents'
   catalog: TraitTree and the tables it joins). The sniffed lists miss a few
   training levels (Druid 8 to 14, Shaman 4); those come from the client's
   class abilities (SkillLineAbility, learned from a trainer) at their level
@@ -57,7 +57,7 @@ sys.path.insert(0, str(ROOT))
 
 def _tool(name: str, path: Path):
     """A tools/<x>/export.py under its own module name: every tool's script is called export, so a bare
-    `import export` takes whichever one a process loaded first (pytest-xdist workers, #679)."""
+    `import export` takes whichever one a process loaded first (pytest-xdist workers, sam-dumont/wow-mcp#679)."""
     import importlib.util  # noqa: PLC0415
 
     if name not in sys.modules:
@@ -73,7 +73,7 @@ zone_names = _tool("trainers_export", ROOT / "tools" / "trainers" / "export.py")
 def watched_build() -> str:
     """The client build the KB watch took (watch.json in the KB, tools/kb/watch.py)."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from wowstats.kb import api  # noqa: PLC0415
+    from wow_forever_coach.kb import api  # noqa: PLC0415
 
     return api.document("watch.json")["client_build"]["known"]
 
@@ -114,7 +114,7 @@ def spells(lua: str) -> dict[str, dict[str, list[dict]]]:
 
 
 def wago_rows(table: str, build: str) -> list[dict]:
-    from wowstats.upstream import WAGO_URL, fetch_patiently, table_url
+    from wow_forever_coach.upstream import WAGO_URL, fetch_patiently, table_url
 
     body = fetch_patiently(table_url(WAGO_URL, table, build), timeout=180)
     if not body:
@@ -229,7 +229,7 @@ def client_ranks(by_class: dict, build: str) -> list[str]:
     """Each spell's rank as the client names it (Spell.NameSubtext_lang,
     "Rank 3"), over the trainer lists' Classic numbering: Forever shifted
     some (Ferocious Bite 22827 is Rank 3 in the client, Rank 2 in the
-    sniffed list, #666). Returns what moved."""
+    sniffed list, sam-dumont/wow-mcp#666). Returns what moved."""
     sub = {r["ID"]: (r.get("NameSubtext_lang") or "").strip() for r in wago_rows("Spell", build)}
     moved = []
     for cls, lv in by_class.items():
@@ -304,7 +304,7 @@ def main(argv: list[str]) -> int:
                     "`latest`: wago.tools' newest)")
     a = ap.parse_args(argv)
     root = a.polestar
-    from wowstats import talent_hotfixes, talents
+    from wow_forever_coach import talent_hotfixes, talents
 
     if a.build == "latest":
         cat_obj = talents.shared()

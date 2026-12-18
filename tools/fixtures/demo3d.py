@@ -44,8 +44,8 @@ import generate  # noqa: E402
 import golden3d  # noqa: E402
 import roster  # noqa: E402
 
-from wowstats import assets, character3d, db2, history, insights, itemcard, mounts  # noqa: E402
-from wowstats.gear import refdata as gearrefdata  # noqa: E402
+from wow_forever_coach import assets, character3d, db2, history, insights, itemcard, mounts  # noqa: E402
+from wow_forever_coach.gear import refdata as gearrefdata  # noqa: E402
 
 DEFAULT_WOW = {"darwin": "/Applications/World of Warcraft",
                "win32": r"C:\Program Files (x86)\World of Warcraft"}.get(sys.platform, "")

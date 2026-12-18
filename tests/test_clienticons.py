@@ -1,5 +1,5 @@
 """The item and talent icons from the person's own game client
-(wowstats.clienticons): the BLP reader, the PNGs, what the shipper is asked
+(wow_forever_coach.clienticons): the BLP reader, the PNGs, what the shipper is asked
 for, and that no page or server path reaches an outside image host."""
 
 import re
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import assets, clienticons, itemcard
+from wow_forever_coach import assets, clienticons, itemcard
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -92,7 +92,7 @@ class Cat:
 
 
 def test_the_shipper_is_asked_for_every_catalog_and_talent_icon(tmp_path, monkeypatch):
-    from wowstats import classguide
+    from wow_forever_coach import classguide
 
     monkeypatch.setattr(itemcard, "shared", lambda: Cat())
     monkeypatch.setattr(classguide, "_load", lambda key, name: {"classes": {
@@ -131,7 +131,7 @@ def test_the_store_counts_its_size_once_not_per_upload(tmp_path, monkeypatch):
 
 # The pages and the server: no outside image host. Wowhead stays a link
 # target (an item's page), never a source the browser or the server loads.
-SOURCES = [p for d in ("web", "wowstats", "site/src", "site/scripts") for p in (ROOT / d).rglob("*")
+SOURCES = [p for d in ("web", "wow_forever_coach", "site/src", "site/scripts") for p in (ROOT / d).rglob("*")
            if p.is_file() and p.suffix in (".js", ".mjs", ".html", ".css", ".py", ".astro", ".ts", ".md")]
 LOADS = re.compile(r"""(?:src\s*=|url\(|fetch\(|srcset\s*=|<img|Image\(\)|urlopen)\s*[^;\n]{0,200}?"""
                    r"""(?:wowhead\.com|zamimg\.com|wow\.zamimg)""", re.I)
@@ -146,7 +146,7 @@ def test_no_page_or_server_path_loads_from_wowhead_or_zamimg():
             hits.append(f"{p.relative_to(ROOT)}: zamimg")
         hits += [f"{p.relative_to(ROOT)}: {m.group(0)[:80]}" for m in LOADS.finditer(text)]
     assert not hits, hits
-    from wowstats import upstream
+    from wow_forever_coach import upstream
 
     assert not upstream.allowed("https://wow.zamimg.com/images/wow/icons/large/inv_sword_39.jpg")
     assert not upstream.allowed("https://www.wowhead.com/forever/item=19019")

@@ -14,12 +14,12 @@ import json
 import shutil
 from pathlib import Path
 
-from wowstats import ingest
-from wowstats.gear import bis as gearbis
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import sheets as gearsheets
-from wowstats.gear import sources as gearsources
-from wowstats.gear import tables as geartables
+from wow_forever_coach import ingest
+from wow_forever_coach.gear import bis as gearbis
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import sheets as gearsheets
+from wow_forever_coach.gear import sources as gearsources
+from wow_forever_coach.gear import tables as geartables
 
 DATA = Path(__file__).parent / "data" / "foreverdb"
 ROSTER = {"Testpriest-Fixture": {}, "Testhunter-Fixture": {}}

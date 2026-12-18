@@ -1,4 +1,4 @@
-"""The event store (wowstats.eventstore): one way in and out for the events,
+"""The event store (wow_forever_coach.eventstore): one way in and out for the events,
 VictoriaLogs or the SQLite files. The queries themselves are checked on both
 stores by tests/test_logsql.py, the degraded suite and the slices; here, what
 is the store's own: how a line is kept, tenants, deletion, the settings, and
@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import admin, eventstore, ingest, stores, ui
-from wowstats.stores import HISTORY_START
+from wow_forever_coach import admin, eventstore, ingest, stores, ui
+from wow_forever_coach.stores import HISTORY_START
 
 ROOT = Path(__file__).resolve().parent.parent
 NOW = datetime(2026, 11, 20, tzinfo=UTC)
@@ -31,11 +31,11 @@ def _all(es, tenant=0) -> list[dict]:
 
 def test_nothing_but_the_event_store_speaks_to_victorialogs():
     """VictoriaLogs' API (its routes, the tenant headers) appears in
-    wowstats/eventstore.py only: a call anywhere else would bypass the
+    wow_forever_coach/eventstore.py only: a call anywhere else would bypass the
     SQLite store, which then misses it silently."""
     api = re.compile(r"/select/logsql|/insert/jsonline|/delete/run_task|/internal/force_flush|[^f] tenant_headers\(")
     stray = []
-    for p in sorted((ROOT / "wowstats").rglob("*.py")):
+    for p in sorted((ROOT / "wow_forever_coach").rglob("*.py")):
         if p.name == "eventstore.py":
             continue
         for i, line in enumerate(p.read_text().splitlines(), 1):
@@ -115,10 +115,10 @@ def test_the_query_range_and_limit_are_kept(tmp_path):
     "-char:*", "char:in(A-B) -feed:wow-prices -feed:=wow-y", "-feed:=wow-x kind:=xp", 'item_key:in("7", "8")',
     "kind:=xp level:=3"])
 def test_filters_on_fields_are_answered_in_sqlite_exactly_as_in_python(tmp_path, where):
-    """#752: the top-level field terms are kept or refused in SQLite, unparsed;
+    """sam-dumont/wow-mcp#752: the top-level field terms are kept or refused in SQLite, unparsed;
     the rows that remain are the ones the whole filter keeps, nothing missed
     (a missing field reads "", numbers and booleans are stored as text)."""
-    from wowstats import logsql
+    from wow_forever_coach import logsql
 
     es, _ = _store(tmp_path)
     lines = [{"_time": f"2026-11-17T15:{i // 60:02d}:{i % 60:02d}Z", "feed": ("wow-x", "wow-y", "wow-prices")[i % 3],
@@ -168,10 +168,10 @@ def test_the_admin_page_checks_the_store_in_use(tmp_path):
 
 
 def test_a_stats_answer_is_kept_and_an_upload_only_folds_in_its_rows(tmp_path, monkeypatch):
-    """#752: a stats read is kept with its rows' groups; the same read again
+    """sam-dumont/wow-mcp#752: a stats read is kept with its rows' groups; the same read again
     parses nothing, an upload's rows (older ones too) are the only ones
     parsed after it, and every answer is the one a whole pass gives."""
-    from wowstats import logsql
+    from wow_forever_coach import logsql
 
     es, _ = _store(tmp_path)
 
@@ -212,10 +212,10 @@ def test_a_stats_answer_is_kept_and_an_upload_only_folds_in_its_rows(tmp_path, m
 
 
 def test_a_read_of_one_feed_is_stale_only_after_a_write_of_that_feed(tmp_path):
-    """#752: the house's prices read past the event cache once made every
+    """sam-dumont/wow-mcp#752: the house's prices read past the event cache once made every
     answer reading them stale on any upload; a read is scoped by its own
     filter (stores.read_scope)."""
-    from wowstats import answerdeps
+    from wow_forever_coach import answerdeps
 
     es, st = _store(tmp_path)
     es.append(0, [{"_time": "2026-11-17T15:00:00Z", "feed": "wow-prices", "char": "A-B", "item_key": "7"}])
@@ -235,10 +235,10 @@ def test_a_read_of_one_feed_is_stale_only_after_a_write_of_that_feed(tmp_path):
 
 
 def test_kept_stats_answers_are_read_back_after_a_restart(tmp_path, monkeypatch):
-    """#752: after a restart the account's first answers folded the whole
+    """sam-dumont/wow-mcp#752: after a restart the account's first answers folded the whole
     store again. The folds are saved beside the events file and read back:
     the same answers, only an upload's rows parsed; a delete drops them."""
-    from wowstats import logsql
+    from wow_forever_coach import logsql
 
     es, _ = _store(tmp_path)
 
@@ -268,7 +268,7 @@ def test_kept_stats_answers_are_read_back_after_a_restart(tmp_path, monkeypatch)
     assert not again.folds_path(0).exists()
 
 def test_header_filters_and_stream_removal_match_logs_ql(tmp_path):
-    from wowstats import logsql
+    from wow_forever_coach import logsql
 
     es, _ = _store(tmp_path)
     es.append(0, [

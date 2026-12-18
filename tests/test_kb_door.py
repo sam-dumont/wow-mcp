@@ -1,4 +1,4 @@
-"""The KB has one door (wowstats/kb/api.py, owner 2026-12-12): no module outside wowstats/kb opens the KB's
+"""The KB has one door (wow_forever_coach/kb/api.py, owner 2026-12-12): no module outside wow_forever_coach/kb opens the KB's
 file, imports its storage, or reads the old JSON tree."""
 
 from __future__ import annotations
@@ -7,9 +7,9 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-# What only wowstats/kb may name: the storage module, the file, the old tree and vector file.
+# What only wow_forever_coach/kb may name: the storage module, the file, the old tree and vector file.
 FORBIDDEN = [
-    (re.compile(r"\bfrom wowstats\.kb import [^\n]*\b(store|publish)\b|\bwowstats\.kb\.(store|publish)\b"
+    (re.compile(r"\bfrom wow_forever_coach\.kb import [^\n]*\b(store|publish)\b|\bwow_forever_coach\.kb\.(store|publish)\b"
                 r"|from \.kb import [^\n]*\b(store|publish)\b"), "imports the KB's storage, not its api"),
     (re.compile(r"kb\.sqlite"), "names the KB file (api.path() says where it is)"),
     (re.compile(r"""["']data/kb/|["']kb/research|["']kb["'] */ *["'](research|[\w-]+\.json)["']"""
@@ -17,8 +17,8 @@ FORBIDDEN = [
      "reads the old data/kb tree"),
     (re.compile(r"kb-embeddings\.bin"), "reads the old vectors file"),
 ]
-# The KB's own package, and the tools that move the file itself (they call python -m wowstats.kb).
-OWN = ("wowstats/kb/",)
+# The KB's own package, and the tools that move the file itself (they call python -m wow_forever_coach.kb).
+OWN = ("wow_forever_coach/kb/",)
 ALLOWED = {
     # Each: the one place it may, and why.
     "tests/test_kb_door.py": "this test",
@@ -30,7 +30,7 @@ ALLOWED = {
 
 def offenders() -> list[str]:
     out = []
-    for p in sorted([*ROOT.glob("wowstats/**/*.py"), *ROOT.glob("tools/**/*.py"), *ROOT.glob("shipper/**/*.py"),
+    for p in sorted([*ROOT.glob("wow_forever_coach/**/*.py"), *ROOT.glob("tools/**/*.py"), *ROOT.glob("shipper/**/*.py"),
                      *ROOT.glob("tests/**/*.py")]):
         rel = p.relative_to(ROOT).as_posix()
         if rel.startswith(OWN) or rel in ALLOWED:
@@ -53,7 +53,7 @@ def test_the_guard_sees_a_direct_read(tmp_path):
                       ('spec = ROOT / "tools" / "kb" / "bump.py"', False),
                       ('KB = ROOT / "data" / "kb"', True),
                       ('p = DATA / "kb"', True),
-                      ("from wowstats.kb import store", True),
-                      ("from wowstats.kb import api", False),
+                      ("from wow_forever_coach.kb import store", True),
+                      ("from wow_forever_coach.kb import api", False),
                       ('api.document("research/levelling.json")', False)):
         assert any(rx.search(line) for rx, _ in FORBIDDEN) is hit, line

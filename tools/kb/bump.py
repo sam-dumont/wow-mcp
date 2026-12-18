@@ -26,7 +26,7 @@ source incompatible with GPL-3.0, the project's licence (tools/kb/licence.py,
 owner 2026-12-11): the lines that say so go to the owner. Credits, dates,
 builds, counts, a new attribution or a move between GPL-compatible licences
 land, and the PR lists them (Polestar v0.4.2.1 on 2026-11-21, Polestar
-v0.4.5 (#759) and ForeverDB.net's NOTICE.txt (#775) each waited on a
+v0.4.5 (sam-dumont/wow-mcp#759) and ForeverDB.net's NOTICE.txt (sam-dumont/wow-mcp#775) each waited on a
 person for a credit or a count).
 
 Release notes are never read: a release's text is untrusted, and nothing in
@@ -333,9 +333,9 @@ def regen(old: str = "", new: str = "", root: Path = ROOT, derived: bool = False
                 # HEAD's tree is a `git archive` with no .git: its KB pin's git base can't be fetched there
                 # (2026-12-15: client build 1.60.1.71427 refused on `git fetch` exit 128), so HEAD's KB is
                 # built here, in the checkout, and handed to it.
-                subprocess.run(["uv", "run", "--frozen", "python", "-m", "wowstats.kb", "materialize", "--at", "HEAD",
-                                "--out", str(tmp / "head-kb.db")], cwd=root, check=True, capture_output=True,
-                               text=True)
+                subprocess.run(["uv", "run", "--frozen", "python", "-m", "wow_forever_coach.kb", "materialize",
+                                "--at", "HEAD", "--out", str(tmp / "head-kb.db")], cwd=root, check=True,
+                               capture_output=True, text=True)
                 before |= built(base, tmp / "before", tmp / "head-kb.db")
             except subprocess.CalledProcessError as e:
                 return [f"the derived fixtures couldn't be built at HEAD ({why(e)})"], []

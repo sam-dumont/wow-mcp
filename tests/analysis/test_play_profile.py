@@ -22,8 +22,8 @@ from __future__ import annotations
 import pytest
 
 from tests.analysis.test_semantic_stage2 import Asked, creature, fight, fights, rec, recorder
-from wowstats.analysis import playstyle
-from wowstats.mcp import tools as T
+from wow_forever_coach.analysis import playstyle
+from wow_forever_coach.mcp import tools as T
 
 
 def deaths() -> list[dict]:

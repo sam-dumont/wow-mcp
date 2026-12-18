@@ -43,7 +43,7 @@ COMMIT = "efccd3c027327537746819a6e60ec689ca2e6a71"
 LABEL = f"Polestar {TAG} guide notes"
 # What the pinned rank prices were made from: Polestar built them from ForeverTDB's release of 2026-10-14
 # (trainer_spell), at this client build. A client build past it marks them "not re-checked since build N"
-# (wowstats.trainers.unchecked), and tests/test_trainer_prices.py fails until whoever bumps the build decides.
+# (wow_forever_coach.trainers.unchecked), and tests/test_trainer_prices.py fails until whoever bumps the build decides.
 BUILD = "1.60.1.71139"
 UPSTREAM = "ForeverTDB forever-tdb-2026-10-14"
 # Client builds past BUILD at which the 31 rank prices were looked for in a newer source and none had them, so
@@ -86,7 +86,8 @@ def fetch(work: Path) -> Path:
         p = out / rel
         if p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == sha:
             continue
-        req = urllib.request.Request(URL.format(commit=COMMIT, path=rel), headers={"User-Agent": "wow-mcp data export"})
+        req = urllib.request.Request(URL.format(commit=COMMIT, path=rel),
+                                     headers={"User-Agent": "wow-forever-coach-mcp data export"})
         with urllib.request.urlopen(req, timeout=300) as r:
             body = r.read(64 << 20)
         if hashlib.sha256(body).hexdigest() != sha:

@@ -28,11 +28,11 @@ import pytest
 
 from tests import testchar
 from tests.test_layer_pages import CHAR, SeedVL, seed_rows
-from wowstats import eventcache, insights, stores, ui, views
-from wowstats.analysis import copies, pages, semantic
-from wowstats.mcp import tools as T
-from wowstats.mcp.store import Store as MStore
-from wowstats.stores import SemanticError
+from wow_forever_coach import eventcache, insights, stores, ui, views
+from wow_forever_coach.analysis import copies, pages, semantic
+from wow_forever_coach.mcp import tools as T
+from wow_forever_coach.mcp.store import Store as MStore
+from wow_forever_coach.stores import SemanticError
 
 ROOT = Path(__file__).resolve().parents[1]
 warnings.filterwarnings("ignore", module="boring_semantic_layer")
@@ -145,11 +145,11 @@ def _defs(path: Path) -> dict[str, ast.AST]:
 
 def test_the_fallback_formulas_do_not_come_back():
     """The second computation path is gone; this fails if it returns."""
-    v = _defs(ROOT / "wowstats" / "views.py")
-    p = _defs(ROOT / "wowstats" / "analysis" / "pages.py")
+    v = _defs(ROOT / "wow_forever_coach" / "views.py")
+    p = _defs(ROOT / "wow_forever_coach" / "analysis" / "pages.py")
     # The views' own sums and rates, and the "is the layer installed?" switch.
     assert "split_total" not in v and "available" not in p and "_ready" not in p
-    src = (ROOT / "wowstats" / "views.py").read_text(encoding="utf-8")
+    src = (ROOT / "wow_forever_coach" / "views.py").read_text(encoding="utf-8")
     assert not re.search(r"\bper_hour\(", src), "views count a rate themselves again"
     # build_header takes the layer's numbers; it never sums the level rows.
     for name in ("build_header", "build_levels", "build_dungeons", "build_deaths"):
@@ -196,7 +196,7 @@ def test_both_consumers_name_each_population_and_agree(seeded, events):
 
 
 def test_the_friends_page_keeps_the_populations_and_the_public_one_none(seeded):
-    from wowstats import redact
+    from wow_forever_coach import redact
 
     full = app(seeded).api_char(CHAR)
     z = redact.zogzog("char", full)["header"]

@@ -1,6 +1,6 @@
 # The demo has its own project, game files and local armory samples.
 # From deploy/compose: docker compose -f compose.yaml -f compose.demo.yaml run --rm demo
-name: wow-stats-demo
+name: wow-forever-coach-demo
 
 # All three services resolve the seed's client-assets symlink. With a prepared
 # store this mount is the host directory. Otherwise the seed uses ui-state.
@@ -8,7 +8,7 @@ x-demo-store: &demo-store ${DEMO_3D_STORE:-ui-state}:/demo-store:ro
 
 services:
   ui:
-    image: ${WOW_STATS_IMAGE:-wow-stats:demo}
+    image: ${WOW_FOREVER_COACH_IMAGE:-${WOW_STATS_IMAGE:-wow-forever-coach:demo}}
     volumes: !override [ui-state:/data, *demo-store]
     environment:
       DEFAULT_CHAR: Nibbet-Gearholt
@@ -19,7 +19,7 @@ services:
   publish:
     volumes:
       - *demo-store
-    image: ${WOW_STATS_IMAGE:-wow-stats:demo}
+    image: ${WOW_FOREVER_COACH_IMAGE:-${WOW_STATS_IMAGE:-wow-forever-coach:demo}}
     environment:
       DEFAULT_CHAR: Nibbet-Gearholt
       MODEL3D_CACHE_DIR: /ui-state/demo-fixtures
@@ -27,7 +27,7 @@ services:
       VM_URL: http://victoriametrics:8428
 
   demo:
-    image: ${WOW_STATS_IMAGE:-wow-stats:demo}
+    image: ${WOW_FOREVER_COACH_IMAGE:-${WOW_STATS_IMAGE:-wow-forever-coach:demo}}
     depends_on: [ui, victoriametrics]
     environment:
       DEMO_3D_STORE: ${DEMO_3D_STORE:+/demo-store}
@@ -44,7 +44,7 @@ services:
       - ui-state:/data
 
   site:
-    image: ${WOW_STATS_IMAGE:-wow-stats:demo}
+    image: ${WOW_FOREVER_COACH_IMAGE:-${WOW_STATS_IMAGE:-wow-forever-coach:demo}}
 
   victoriametrics:
     profiles: [demo]

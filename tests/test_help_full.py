@@ -11,8 +11,8 @@ import pytest
 
 from tests import test_tenancy
 from tests.test_tenancy import OWNER, as_user, friend_ready
-from wowstats import account
-from wowstats.mcp import helppage
+from wow_forever_coach import account
+from wow_forever_coach.mcp import helppage
 
 vl, env, server = test_tenancy.vl, test_tenancy.env, test_tenancy.server  # the multi-user server's fixtures
 

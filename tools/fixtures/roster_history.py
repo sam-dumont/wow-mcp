@@ -12,9 +12,9 @@ from pathlib import Path
 import roster
 from generate import DEMO_REALM, MAPS, SEED, XP_MAX, Game, Player, _epoch, dungeon, shifted, shipper_shapes
 
-from wowstats import forever, itemdata
-from wowstats.gear import refdata as gearrefdata
-from wowstats.plan import tripcost
+from wow_forever_coach import forever, itemdata
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.plan import tripcost
 
 # The first level is when this character installed the Recorder. Before it,
 # Altoholic has the game's lifetime /played but there are no recorded kills or splits.
@@ -62,7 +62,8 @@ LOOT = {
 # Hand-ins outside the dungeon are recorded after the party leaves.
 REWARDS = {("HUNTER", "Gnomeregan"): (2929, 9624), ("PALADIN", "Sunken Temple"): (3528, 10749),
            ("PALADIN", "Zul'Farrak"): (2768, 9533), ("WARLOCK", "Blackfathom Deeps"): (1740, 15109)}
-# The zone changes a character flies (#669: the demo's pace counts flights): (from zone, to zone, side) ->
+# The zone changes a character flies (sam-dumont/wow-mcp#669: the demo's pace counts flights): (from zone, to zone,
+# side) ->
 # (flight master, from node, to node, copper). Nodes, the direct path and its cost from the client tables
 # (TaxiNodes, TaxiPath: data/travel-reference.json); the masters' names from the client's creature table.
 FLIGHTS = {

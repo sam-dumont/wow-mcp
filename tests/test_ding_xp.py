@@ -11,9 +11,9 @@ import tempfile
 import pytest
 
 from tests import degraded as D
-from wowstats.analysis import copies, prep
-from wowstats.analysis.prep import xp_parts
-from wowstats.plan import facts as F
+from wow_forever_coach.analysis import copies, prep
+from wow_forever_coach.analysis.prep import xp_parts
+from wow_forever_coach.plan import facts as F
 
 pytestmark = pytest.mark.usefixtures("demo_clock")
 
@@ -62,8 +62,8 @@ def test_the_bar_after_a_ding_is_the_new_levels():
     """The old bar's rest is dated just before the reading that crossed the
     ding, so the newest reading stays the bar's "now": cut the demo right
     after its first crossing, the bar reads the new level and that reading's
-    XP, never the old level's full bar (review of #399)."""
-    from wowstats.stores import parse_t
+    XP, never the old level's full bar (review of sam-dumont/wow-mcp#399)."""
+    from wow_forever_coach.stores import parse_t
 
     rows = D.rows_for("full", short=True)
     xs = sorted((r for r in rows if r.get("feed") == "wow-recorder" and r.get("kind") == "xp"),

@@ -10,7 +10,7 @@ The coaching exam: 13 questions a player at the end of levelling asks, scored on
 
 ## 2. Push-in world state
 
-Step 2: one `state` block per character (`wowstats/state.py`), built in the prep pass, on every advice answer and in the analysis brief, never cut. Each line has its source and date.
+Step 2: one `state` block per character (`wow_forever_coach/state.py`), built in the prep pass, on every advice answer and in the analysis brief, never cut. Each line has its source and date.
 
 - Calendar: dated events with days to go, battleground weeks.
 - Rules in force.
@@ -24,7 +24,7 @@ Step 2: one `state` block per character (`wowstats/state.py`), built in the prep
 ## 3. Options with full cost
 
 - Step 3a: travel and pattern vendor data (decision 4).
-- Step 3b: `wowstats/options/` lists what is within reach and prices each option in full: recipe, reputation, dungeon, flight path, purchase, profession to add. Each carries `time_h`, `gold`, `risk`, `prereqs`, `travel`, `serves`, `sources`. Options sharing a trip merge and are priced once.
+- Step 3b: `wow_forever_coach/options/` lists what is within reach and prices each option in full: recipe, reputation, dungeon, flight path, purchase, profession to add. Each carries `time_h`, `gold`, `risk`, `prereqs`, `travel`, `serves`, `sources`. Options sharing a trip merge and are priced once.
 
 **Horizon:** `plan_session` takes a date. Day 1 keeps route detail, later days are blocks at the player's hours per day. No cap.
 
@@ -58,7 +58,7 @@ Embeddings are fused with BM25; the kind tier still orders the result.
 
 ## 7. The analyst
 
-Step 7: the brief's `goals` order the lanes, and a one-lane run is allowed. Every lane gets the state block. A `plan` synthesis section turns options and state into a dated prescription. Why, multi-day and two-goal questions route to wow-analyst (`wowstats/analysis/routing.py`).
+Step 7: the brief's `goals` order the lanes, and a one-lane run is allowed. Every lane gets the state block. A `plan` synthesis section turns options and state into a dated prescription. Why, multi-day and two-goal questions route to wow-analyst (`wow_forever_coach/analysis/routing.py`).
 
 ## Decisions
 

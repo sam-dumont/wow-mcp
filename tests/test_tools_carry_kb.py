@@ -1,18 +1,18 @@
 """Coaching step 5 (docs/design/coaching.md, section 5): the tools carry
 what the knowledge base has, and facts that disagree are resolved by source
-authority. Fixtures only, no value of the shipped data pinned (#547): each
+authority. Fixtures only, no value of the shipped data pinned (sam-dumont/wow-mcp#547): each
 test plants its own fact and checks it reaches the tool's answer."""
 
 from __future__ import annotations
 
-from wowstats import classmeta, craftdata, crafting, forever, trainers
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import weights as gearweights
-from wowstats.kb import facts as kbfacts
-from wowstats.kb import rules as kbrules
-from wowstats.kb import schema as kbschema
-from wowstats.mcp import proftools
-from wowstats.plan import dungeonxp, facts
+from wow_forever_coach import classmeta, craftdata, crafting, forever, trainers
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import weights as gearweights
+from wow_forever_coach.kb import facts as kbfacts
+from wow_forever_coach.kb import rules as kbrules
+from wow_forever_coach.kb import schema as kbschema
+from wow_forever_coach.mcp import proftools
+from wow_forever_coach.plan import dungeonxp, facts
 
 ALLOW = {
     "tables.example": {"type": "datamined", "max_confidence": "high",

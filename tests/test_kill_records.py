@@ -7,7 +7,7 @@ import gzip
 import json
 from pathlib import Path
 
-from wowstats.analysis import prep
+from wow_forever_coach.analysis import prep
 
 # Polestar_Recorder 0.4.1.1 ns.RecAt(t, "kill", npc, lvl, cls, P, xp, rested, tapped, quests).
 OUTSIDE_RESTED = "kill\t812\t1711\t25\te\t225\t4926\t4813\t208\t104\t0\t387:1"

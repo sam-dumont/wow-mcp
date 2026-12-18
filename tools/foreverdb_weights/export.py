@@ -1,5 +1,5 @@
 """Writes data/foreverdb-weights.json: the stat weights the gear advice
-scores with (wowstats.gear), per class, spec and mode, Leveling, PvP and PvE,
+scores with (wow_forever_coach.gear), per class, spec and mode, Leveling, PvP and PvE,
 and the set-bonus share of each set piece.
 
 The weights are ForeverDB.net's (https://foreverdb.net, credited wherever a
@@ -44,7 +44,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def _tool(name: str, path: Path):
     """A tools/<x>/export.py under its own module name: every tool's script is called export, so a bare
-    `import export` takes whichever one a process loaded first (pytest-xdist workers, #679)."""
+    `import export` takes whichever one a process loaded first (pytest-xdist workers, sam-dumont/wow-mcp#679)."""
     import importlib.util  # noqa: PLC0415
 
     if name not in sys.modules:
@@ -62,9 +62,9 @@ SITE = "https://foreverdb.net"
 ROUNDING = 0.0051  # the addon keeps two decimals
 QUEST_AHEAD = 5  # GearFinder.lua: "a quest reward from 5 levels below its quest's level"
 
-# ForeverDB's stat ids (the game's ItemModType) -> the names wowstats.gear
+# ForeverDB's stat ids (the game's ItemModType) -> the names wow_forever_coach.gear
 # scores with. Ratings stay ratings: an item's "1% hit" line is 10 hit
-# rating there (wowstats.gear.tables.PCT_RATING).
+# rating there (wow_forever_coach.gear.tables.PCT_RATING).
 STATS = {3: "agi", 4: "str", 5: "int", 6: "spi", 7: "sta", 12: "defense", 13: "dodgeRating", 14: "parryRating",
          15: "blockRating", 31: "hitRating", 32: "critRating", 36: "haste", 37: "expertise", 38: "ap", 39: "rap",
          41: "heal", 42: "sp", 43: "mp5", 45: "dmgheal", 46: "hp5", 47: "spellPen", 48: "blockValue",

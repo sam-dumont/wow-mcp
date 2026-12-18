@@ -47,14 +47,14 @@ with Standin(user='demo-owner', org='demo-owners', port=$IDP): time.sleep(86400)
   MCP_PUBLIC_URL=$BASE/mcp MCP_PORT=$MCP OIDC_ISSUER=http://127.0.0.1:$IDP \
   OIDC_CLIENT_ID=wow-app OIDC_CLIENT_SECRET_FILE="$state/oidc.secret" \
   MCP_SIGNING_KEY_FILE="$state/sign.key" MCP_STATE_DIR="$state/mcp" \
-  uv run --frozen --extra mcp wow-stats ui) >"$state/app.log" 2>&1 & pids+=($!)
+  uv run --frozen --extra mcp wow-forever-coach ui) >"$state/app.log" 2>&1 & pids+=($!)
 uv run --no-project python "$here/stack/idproxy.py" $APP \
   "$PROXY_DARK:demo-friend-dark:demo-friends" "$PROXY_LIGHT:demo-friend-light:demo-friends" >"$state/proxy.log" 2>&1 & pids+=($!)
 if [[ ${SITES:-0} == 1 ]]; then
   # The friends' static sites, served for <slug>-wow.localhost, which
   # browsers resolve to this machine by themselves.
   (cd "$repo" && exec env BIND=127.0.0.1 PORT=$SITE SITE_DIR="$state/site" SITE_DOMAIN=localhost SITE_ALIASES=help.localhost=owner \
-    uv run --frozen --extra publish wow-stats static) >"$state/static.log" 2>&1 & pids+=($!)
+    uv run --frozen --extra publish wow-forever-coach static) >"$state/static.log" 2>&1 & pids+=($!)
 fi
 printf '%s\n' "${pids[@]}" > "$state/pids"
 

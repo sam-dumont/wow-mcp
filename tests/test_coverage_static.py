@@ -24,9 +24,9 @@ from pathlib import Path
 import pytest
 
 from tests import degraded as D
-from wowstats import coverage, publish, redact, ui
-from wowstats.gear import worn as gearworn
-from wowstats.mcp import tools as T
+from wow_forever_coach import coverage, publish, redact, ui
+from wow_forever_coach.gear import worn as gearworn
+from wow_forever_coach.mcp import tools as T
 
 pytestmark = pytest.mark.usefixtures("demo_clock")
 

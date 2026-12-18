@@ -1,5 +1,5 @@
 """The demo character with sources taken away: one row set per missing
-source, served by a VictoriaLogs stand-in that answers with wowstats.logsql,
+source, served by a VictoriaLogs stand-in that answers with wow_forever_coach.logsql,
 for the degraded-mode tests (tests/test_degraded.py).
 
 Every scenario is the docs site's demo profile (tools/fixtures/generate.py
@@ -21,8 +21,8 @@ from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from wowstats import eventstore, logsql
-from wowstats.stores import parse_t
+from wow_forever_coach import eventstore, logsql
+from wow_forever_coach.stores import parse_t
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "fixtures"))
@@ -469,16 +469,16 @@ class VL:
 
     def _forget(self) -> None:
         """The process's event cache for this URL, dropped."""
-        from wowstats import eventcache
+        from wow_forever_coach import eventcache
 
         with eventcache._SHARED_LOCK:
             for k in [k for k in eventcache._SHARED if self.url in (k[0], k[1])]:
                 del eventcache._SHARED[k]
 
 
-# The event stores every app test runs on (wowstats.eventstore): this
+# The event stores every app test runs on (wow_forever_coach.eventstore): this
 # stand-in for VictoriaLogs, and the SQLite files, which answer every query
-# with wowstats.logsql and nothing else.
+# with wow_forever_coach.logsql and nothing else.
 BACKENDS = ("vl", "sqlite")
 
 def store_env(backend: str, rows: list[dict], tmp: Path, metrics: dict | None = None) -> tuple[dict, VL]:

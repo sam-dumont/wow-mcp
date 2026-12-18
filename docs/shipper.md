@@ -6,8 +6,8 @@
 
 ## When it runs
 
-- macOS: launchd agent `local.wow-stats`, every 5 minutes and when the game saves its SavedVariables.
-- Windows: scheduled task `wow-stats`, at logon and every 5 minutes.
+- macOS: launchd agent `local.wow-forever-coach`, every 5 minutes and when the game saves its SavedVariables.
+- Windows: scheduled task `wow-forever-coach`, at logon and every 5 minutes.
 
 Each run waits until `WTF` is quiet for 5 seconds (gives up after 2 minutes), then:
 
@@ -27,7 +27,7 @@ The addons listed in [Addons](reference/addons.md), Polestar Client's `sent.json
 
 ## Config
 
-`~/.config/wow-stats/config.toml` (Windows `%APPDATA%\wow-stats\config.toml`; `WOW_STATS_CONFIG` overrides). Every key is in `shipper/config.example.toml`.
+`~/.config/wow-forever-coach/config.toml` (Windows `%APPDATA%\wow-forever-coach\config.toml`; `WOW_FOREVER_COACH_CONFIG` overrides). Every key is in `shipper/config.example.toml`.
 
 | Key | Default | What |
 |---|---|---|
@@ -59,7 +59,7 @@ The shipper reads `_forever_/Cache/ADB/<locale>/DBCache.bin` (read only, 64 MB m
 
 ## Sending to foreverdb.net
 
-Off unless `foreverdb_send = true` (or `WOW_STATS_FOREVERDB_SEND=1`). `foreverdb_send.py`, next to `wow_stats.py`, sends each account's `ForeverDB.lua` the way <https://foreverdb.net/send> does: anonymous, character names replaced by `$N`, only what changed, at most every 15 minutes. `python3 foreverdb_send.py --dry-run` shows what would go.
+Off unless `foreverdb_send = true` (or `WOW_FOREVER_COACH_FOREVERDB_SEND=1`). `foreverdb_send.py`, next to `wow_stats.py`, sends each account's `ForeverDB.lua` the way <https://foreverdb.net/send> does: anonymous, character names replaced by `$N`, only what changed, at most every 15 minutes. `python3 foreverdb_send.py --dry-run` shows what would go.
 
 To credit your ForeverDB profile and send `ForeverDB_Helper.lua` too:
 
@@ -90,4 +90,4 @@ The cookie goes only to foreverdb.net and is never logged. When it expires the l
 
 ## The log
 
-`~/Library/Logs/wow-stats.log` (macOS), `%LOCALAPPDATA%\wow-stats\wow-stats.log` (Windows). Each run says what each step did: `archive: version 132 kept`, `extract: ...`, `ship: ... sent (5299 events)`. `unreachable` means the url or the server; `401` means the password doesn't match `INGEST_PASSWORD`.
+`~/Library/Logs/wow-forever-coach.log` (macOS), `%LOCALAPPDATA%\wow-forever-coach\wow-forever-coach.log` (Windows). Each run says what each step did: `archive: version 132 kept`, `extract: ...`, `ship: ... sent (5299 events)`. `unreachable` means the url or the server; `401` means the password doesn't match `INGEST_PASSWORD`.

@@ -1,9 +1,9 @@
 """KB search order and kb_rule's near names (docs/design/coaching.md, section 6, step 6), on a small fixture KB:
-behaviour only (#547), never the packaged KB's rows or counts. The packaged KB's recall is tests/test_kb_recall.py."""
+behaviour only (sam-dumont/wow-mcp#547), never the packaged KB's rows or counts. The packaged KB's recall is tests/test_kb_recall.py."""
 
 from __future__ import annotations
 
-from wowstats.analysis import kb
+from wow_forever_coach.analysis import kb
 
 
 def doc(i: str, kind: str, title: str, body: str = "") -> dict:

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from wowstats.analysis import drive, passes, prep
+from wow_forever_coach.analysis import drive, passes, prep
 
 CHAR = "Calendar-Test"
 T0 = datetime(2026, 10, 1, 18, 0, tzinfo=UTC)
@@ -85,8 +85,8 @@ def test_the_level_in_play_counts_its_logged_in_time_since_the_ding():
 
 
 def test_the_semantic_layer_reads_the_prep_s_calendar():
-    from wowstats.analysis import duck, semantic
-    from wowstats.analysis.readable import TABLES
+    from wow_forever_coach.analysis import duck, semantic
+    from wow_forever_coach.analysis.readable import TABLES
 
     con = duck.mirror(build(), TABLES)
     semantic.prepare(con)
@@ -100,14 +100,14 @@ def test_the_semantic_layer_reads_the_prep_s_calendar():
 
 
 def breaks(db) -> dict:
-    from wowstats.analysis import lanes
+    from wow_forever_coach.analysis import lanes
 
     return lanes.facts_of(lanes.pack(db))["route.breaks"]
 
 
 def gear_fit(db) -> dict:
     """The gear lane's source (drive.gear_fit), as the old brief said it."""
-    from wowstats.analysis import semantic
+    from wow_forever_coach.analysis import semantic
 
     spec, worn, query = drive.gear_fit(*semantic.local(db))
     return {"scored_for": spec or "no gear sheet: unknown", "worn": worn or "none", "query": query}
@@ -170,14 +170,14 @@ def test_the_rules_tell_every_client_to_weigh_both():
 def test_a_finding_on_the_worn_gear_s_fit_follows_the_scoring():
     """gear now holds scores for the scored spec: a WEIGHTS change marks a
     finding that reads it, never one on gear_sheets alone."""
-    from wowstats.analysis import manifest
+    from wow_forever_coach.analysis import manifest
 
     assert manifest.reads_scoring({"sql": "SELECT bis_pct FROM gear WHERE slot = 1"})
     assert manifest.reads_scoring({"sql": "SELECT COUNT(*) FROM upgrade_candidates"})
     assert not manifest.reads_scoring({"sql": "SELECT COUNT(*) FROM gear_sheets"})
     # A query_metric finding on the gear models: its compiled SQL names the
     # layer's views, and those read the scoring too.
-    from wowstats.analysis import semantic
+    from wow_forever_coach.analysis import semantic
 
     layer, _ = semantic.local(build(_with_gear(history()), ADVICE))
     for metric in ("upgrade_gain", "worn_bis_pct"):
@@ -229,7 +229,7 @@ def test_the_brief_hands_the_best_upgrades_for_a_weak_slot():
     assert shroud["effort"] == "easy"
     assert ups[1]["where"][0].startswith("craft: Tailoring 150; ")
     # The query it hands over is a query_metric call: re-run, it lists the same items.
-    from wowstats.analysis import semantic
+    from wow_forever_coach.analysis import semantic
 
     layer, ro = semantic.local(db)
     got = semantic.run(layer, ro, g["query"])
@@ -246,7 +246,7 @@ def test_a_weak_slot_with_no_upgrade_says_so():
 def test_the_layer_ranks_upgrades_per_slot_and_reads_the_worn_gear():
     """query_metric's `upgrades` and `worn` models: what the brief reads,
     open to any client without a table name."""
-    from wowstats.analysis import semantic
+    from wow_forever_coach.analysis import semantic
 
     db = build(_with_gear(history()), {**ADVICE, "upgrades_all": UPGRADES})
     layer, ro = semantic.local(db)

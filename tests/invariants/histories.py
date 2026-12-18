@@ -21,7 +21,7 @@ import random
 import warnings
 
 from tests import degraded as D
-from wowstats.stores import parse_t, record_order
+from wow_forever_coach.stores import parse_t, record_order
 
 warnings.filterwarnings("ignore", module="boring_semantic_layer")
 
@@ -107,7 +107,7 @@ def cards(item_id: int) -> dict:
 
 
 def build(rows: list[dict], char: str = CHAR):
-    from wowstats.analysis import prep
+    from wow_forever_coach.analysis import prep
 
     return prep.build([dict(r) for r in rows], char, cards=cards)
 
@@ -129,8 +129,8 @@ def difference(got: dict[str, list[tuple]], want: dict[str, list[tuple]], db=Non
     """Where two preps' facts first differ, in one line; "" when they are
     equal. Assert on this, never on `facts == facts`: pytest's own diff of
     two such sets is difflib over tens of thousands of rows, and CI cancelled
-    the job at 20 minutes before it printed a row (the arrival test, #410
-    and #423). `db` (either prep) names the columns."""
+    the job at 20 minutes before it printed a row (the arrival test, sam-dumont/wow-mcp#410
+    and sam-dumont/wow-mcp#423). `db` (either prep) names the columns."""
     if got == want:
         return ""
     lost, extra = sorted(set(want) - set(got)), sorted(set(got) - set(want))
@@ -176,8 +176,8 @@ def first_unequal(got, want, path: str = "") -> str:
 
 def layer(db, tz: str | None = None):
     """The semantic layer on a DuckDB copy of the prep: (layer, read-only runner)."""
-    from wowstats.analysis import duck, semantic
-    from wowstats.analysis.readable import TABLES
+    from wow_forever_coach.analysis import duck, semantic
+    from wow_forever_coach.analysis.readable import TABLES
 
     con = duck.mirror(db, TABLES)
     semantic.prepare(con, tz)
@@ -185,13 +185,13 @@ def layer(db, tz: str | None = None):
 
 
 def ask(lay, ro, **q) -> dict:
-    from wowstats.analysis import semantic
+    from wow_forever_coach.analysis import semantic
 
     return semantic.run(lay, ro, q)
 
 
 def catalogue() -> list[dict]:
-    from wowstats.analysis import semantic
+    from wow_forever_coach.analysis import semantic
 
     return semantic.catalogue()["metrics"]
 

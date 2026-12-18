@@ -9,7 +9,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
-from wowstats.kb import api  # noqa: E402
+from wow_forever_coach.kb import api  # noqa: E402
 
 RULE_NEWS = ("hotfix", "patch", "class", "balance", "pvp", "dungeon")
 WARN = ("This is the product's own knowledge base. It tells you where Forever differs. It is not independent "
@@ -45,10 +45,10 @@ def main() -> int:
             out.append(f"- {it.get('date')} [{it.get('category')}] {short(it.get('title', ''), 80)}: "
                        f"{short(it.get('text', ''), 120)} ({it.get('source_url', '')})")
     try:
-        from wowstats import talent_hotfixes as th
+        from wow_forever_coach import talent_hotfixes as th
 
         out.append(f"\n## Talent hotfixes (client {th.BUILD}, source {th.SOURCE})\n")
-        out.append(short((REPO / "wowstats" / "talent_hotfixes.py").read_text().split('"""')[1], 600))
+        out.append(short((REPO / "wow_forever_coach" / "talent_hotfixes.py").read_text().split('"""')[1], 600))
     except Exception as e:  # noqa: BLE001
         out.append(f"\n(talent hotfixes not read: {e})")
     print("\n".join(out))

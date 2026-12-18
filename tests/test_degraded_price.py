@@ -9,10 +9,10 @@ import pytest
 
 from tests import degraded as D
 from tests.plan.test_price import bare, numbers
-from wowstats.mcp import tools as T
-from wowstats.mcp.store import Store as MStore
-from wowstats.plan import planner
-from wowstats.plan import price as P
+from wow_forever_coach.mcp import tools as T
+from wow_forever_coach.mcp.store import Store as MStore
+from wow_forever_coach.plan import planner
+from wow_forever_coach.plan import price as P
 
 pytestmark = pytest.mark.usefixtures("demo_clock")
 

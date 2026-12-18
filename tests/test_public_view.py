@@ -9,8 +9,8 @@ import types
 
 import pytest
 
-from wowstats import __version__, ui
-from wowstats.stores import Store
+from wow_forever_coach import __version__, ui
+from wow_forever_coach.stores import Store
 
 SECRET_PLAYER = "Secretfriend-Otherrealm"
 SECRET_MONEY = "987654321"
@@ -80,7 +80,7 @@ def fake_extras(monkeypatch):
     """A stand-in for the optional MCP module."""
     calls = []
     for name in ("mcp",):
-        mod = types.ModuleType(f"wowstats.{name}")
+        mod = types.ModuleType(f"wow_forever_coach.{name}")
 
         def handle(handler, view, _name=name):
             calls.append(_name)
@@ -89,12 +89,12 @@ def fake_extras(monkeypatch):
         mod.handle = handle
         mod.owns = lambda path: path == "/mcp" or path.startswith(("/oauth/", "/.well-known/oauth-"))
         mod.reset = lambda env: None
-        # wowstats.mcp's seam: the endpoint runs on its own port (main()),
+        # wow_forever_coach.mcp's seam: the endpoint runs on its own port (main()),
         # never through the UI's handler.
         mod.endpoint = lambda env, bind: types.SimpleNamespace(
             ctx=types.SimpleNamespace(title=None), path="/mcp",
             attach_tenancy=lambda t: None) if env.get("MCP_PUBLIC_URL") else None
-        monkeypatch.setitem(sys.modules, f"wowstats.{name}", mod)
+        monkeypatch.setitem(sys.modules, f"wow_forever_coach.{name}", mod)
     return calls
 
 
@@ -419,7 +419,7 @@ ADVICE = {
 
 
 def test_worn_standing_is_the_badge_and_nothing_else():
-    from wowstats import redact
+    from wow_forever_coach import redact
 
     got = redact.worn_standing(ADVICE)
     assert got == [{"slot": 1, "rank": 1, "pct": 100, "label": "BiS", "badge": "BiS", "tier": "bis"},
@@ -428,7 +428,7 @@ def test_worn_standing_is_the_badge_and_nothing_else():
 
 
 def test_public_char_carries_the_badges_but_no_advice():
-    from wowstats import redact
+    from wow_forever_coach import redact
 
     card = {"char": CHAR, "gear": {"item_level": 20, "items": [], "standing": [
         {**s["standing"], "slot": s["slot"], "name": "Secret Robe", "best": s["best"], "gain": 3, "target": 8.0}

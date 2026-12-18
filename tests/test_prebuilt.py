@@ -1,4 +1,4 @@
-"""The page's answers built once per new data (wowstats.prebuilt): a plain
+"""The page's answers built once per new data (wow_forever_coach.prebuilt): a plain
 open reads no store once they are in, they are the routes' own answers, a
 check without new data builds nothing, and with several people each set is
 its owner's alone, behind the same login checks."""
@@ -16,8 +16,8 @@ import time_machine
 
 from tests.test_public_view import CHAR, PoisonStore
 from tests.test_tenancy import A_CHAR, B_CHAR, FRIEND, OWNER, env, friend_ready, leaks, vl  # noqa: F401
-from wowstats import prebuilt, ui
-from wowstats.stores import SourceError
+from wow_forever_coach import prebuilt, ui
+from wow_forever_coach.stores import SourceError
 
 
 class CountingStore(PoisonStore):
@@ -61,7 +61,7 @@ class CountingStore(PoisonStore):
 def full(monkeypatch):
     # The Dungeons panel reads the planner's inputs from a store of its own
     # (no vm-wow): here, the same counting one.
-    from wowstats.plan import facts
+    from wow_forever_coach.plan import facts
 
     monkeypatch.setattr(facts, "store_for", lambda _env, like=None: like)
     store = CountingStore()
@@ -105,9 +105,9 @@ def test_prepared_mcp_reads_no_events_and_is_scoped_to_consent(full, monkeypatch
     from dataclasses import replace
 
     from tests.mcp import fakes
-    from wowstats.mcp import tools
-    from wowstats.mcp.store import Store
-    from wowstats.plan import facts
+    from wow_forever_coach.mcp import tools
+    from wow_forever_coach.mcp.store import Store
+    from wow_forever_coach.plan import facts
 
     app, page_store = full
     app.mcp_only = mcp_only
@@ -154,7 +154,7 @@ def test_prepared_mcp_reads_no_events_and_is_scoped_to_consent(full, monkeypatch
             tools.call(replace(ctx, bnet=True), "levels", {})
         assert not page_store.reads
         app.prebuilt.changed()
-        # #689: while the person's rebuild is due, the answer it replaces,
+        # sam-dumont/wow-mcp#689: while the person's rebuild is due, the answer it replaces,
         # marked, never a wait.
         stale = tools.call(ctx, "levels", {})
         assert stale["refreshing"] is True and stale["built_at"]
@@ -181,7 +181,7 @@ def test_a_plain_open_reads_no_store_once_built(full, run_app):
 
 def test_prebuilt_answers_are_the_routes_own(full, run_app, monkeypatch):
     """Same bytes as the answer worked out when asked, at the same instant."""
-    from wowstats.plan import facts
+    from wow_forever_coach.plan import facts
 
     app, store = full
     t = before_a_rested_step(store)
@@ -380,7 +380,7 @@ def test_the_share_port_serves_no_page_answer(server, env, tmp_path):  # noqa: F
     import urllib.error
     import urllib.request
 
-    from wowstats import guard, shareport
+    from wow_forever_coach import guard, shareport
 
     for a in ui.prebuilt_apps(server.app, server.t):
         a.prebuilt.check()
@@ -434,8 +434,8 @@ def test_new_item_facts_rebuild_the_answers(monkeypatch, tmp_path, shipper):
     """The shipper sends its item facts after its events: a build those
     events started must not keep the Drowned City's bare names for a day."""
     from tests.test_itemfacts import facts_of
-    from wowstats import itemfacts
-    from wowstats.plan import facts
+    from wow_forever_coach import itemfacts
+    from wow_forever_coach.plan import facts
 
     monkeypatch.setattr(facts, "store_for", lambda _env, like=None: like)
     app = ui.App({"VIEW": "full", "BIND": "127.0.0.1", "MODEL3D": "off", "ITEM_FACTS_DIR": str(tmp_path)},

@@ -2,7 +2,7 @@
 1 GiB, was OOM-killed three times on 2026-11-18; the third by one load of
 the full view, 130 queries).
 
-The fake VictoriaLogs here answers LogsQL with wowstats.logsql over real
+The fake VictoriaLogs here answers LogsQL with wow_forever_coach.logsql over real
 synthetic recorder events (tests/data/analysis-events.jsonl.gz), honours start, end
 and limit, and counts requests and how many run at once."""
 
@@ -20,8 +20,8 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import eventcache, logsql, stores, ui
-from wowstats.stores import HISTORY_START, VL_PAGE, paged_read, parse_t
+from wow_forever_coach import eventcache, logsql, stores, ui
+from wow_forever_coach.stores import HISTORY_START, VL_PAGE, paged_read, parse_t
 
 DATA = Path(__file__).resolve().parent / "data" / "analysis-events.jsonl.gz"
 CHAR = "Testpriest-Fixture"
@@ -96,7 +96,7 @@ def test_one_full_page_load_reads_the_store_a_bounded_number_of_times(fake_vl, r
     page = [f"/api/char?name={CHAR}", "/api/prices", f"/api/gear?name={CHAR}", f"/api/loot?name={CHAR}",
             f"/api/plan?char={CHAR}", f"/api/overview?name={CHAR}", f"/api/people?name={CHAR}",
             f"/api/journal?name={CHAR}", f"/api/timeline?name={CHAR}",
-            # The Dungeons panel: the planner's gather (#9's one-per-character
+            # The Dungeons panel: the planner's gather (sam-dumont/wow-mcp#9's one-per-character
             # lock) reads the same cached events, not VictoriaLogs again.
             f"/api/dungeons?name={CHAR}"]
     with concurrent.futures.ThreadPoolExecutor(len(page)) as pool:
@@ -117,7 +117,7 @@ def test_one_full_page_load_reads_the_store_a_bounded_number_of_times(fake_vl, r
     assert all("char:in(" not in q for q, _, _ in fake_vl.queries[before:])
     # The play analysis' read (prep.query, the MCP's analysis tools) is
     # answered from the same cache.
-    from wowstats.analysis import drive
+    from wow_forever_coach.analysis import drive
 
     monkeypatch.setattr(drive, "_WS", {})
     before = len(fake_vl.queries)
@@ -251,7 +251,7 @@ def test_a_full_answer_is_read_again_in_pages_not_halves():
 def test_a_full_stats_answer_is_read_again_in_pages_of_its_events_not_halves():
     """The house's prices: a group per item and day, more groups than a page,
     the scans all in the last days. Halving read those days again at every
-    depth (#752); pages of at most `limit` events never fill."""
+    depth (sam-dumont/wow-mcp#752); pages of at most `limit` events never fill."""
     now = datetime.now(UTC)
     rows = [{"_time": stores.iso_us(now - timedelta(days=d % 20, minutes=i % 50)), "item_key": str(i % 3000),
              "scan_day": str(d % 20), "price": str(i)} for i, d in enumerate(range(9000))]
@@ -370,8 +370,8 @@ def test_every_request_holds_the_gate(monkeypatch):
 
 def test_the_cache_is_per_tenant(monkeypatch):
     """Two people with a character of the same name on one VictoriaLogs
-    (wowstats.tenancy): each one's cache holds only their tenant's rows."""
-    from wowstats.analysis import prep
+    (wow_forever_coach.tenancy): each one's cache holds only their tenant's rows."""
+    from wow_forever_coach.analysis import prep
 
     mine, theirs = events(), events()[:300]
     fakes = {"0": FakeVL(mine), "7": FakeVL(theirs)}

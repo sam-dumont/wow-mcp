@@ -9,12 +9,12 @@ from __future__ import annotations
 from tests.test_advice_truth import advise, caster
 from tests.test_ahsource import market, sale
 from tests.test_obtainability import EARTHEN_ROD, EASY_CHEST, NECROTIC_WAND, RARE_CHEST, two_chests
-from wowstats.gear import advice as gearadvice
-from wowstats.gear import bis as gearbis
-from wowstats.gear import rows as gearrows
-from wowstats.gear import tables as geartables
-from wowstats.gear import weights as gearweights
-from wowstats.mcp import tools as T
+from wow_forever_coach.gear import advice as gearadvice
+from wow_forever_coach.gear import bis as gearbis
+from wow_forever_coach.gear import rows as gearrows
+from wow_forever_coach.gear import tables as geartables
+from wow_forever_coach.gear import weights as gearweights
+from wow_forever_coach.mcp import tools as T
 
 
 def chest(level, mkt=None, mode=None):
@@ -118,7 +118,7 @@ def test_gear_nobody_says_where_to_get_is_never_bis():
 
 
 def test_the_overview_names_the_bis_beside_the_pick():
-    from wowstats import insights
+    from wow_forever_coach import insights
 
     a = gearadvice.advise(two_chests(), caster(), level=59, every=True, held={"bags": [], "bank": []})
     u = next(x for x in a["upgrades"] if x["item_id"] == EASY_CHEST)

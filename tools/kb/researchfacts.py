@@ -1,4 +1,4 @@
-"""The weekly passes' statements into the research lanes' fact rows and notes (wowstats.kbrows).
+"""The weekly passes' statements into the research lanes' fact rows and notes (wow_forever_coach.kbrows).
 
 A pass (meta.py, refresh.py) still proposes statements: text in its own words, a source with the
 page's quote, and now an optional `facts` part: the values the statement states, each with its
@@ -26,8 +26,8 @@ KB-as-facts pilot's inferred closing made 7 of its 10 errors).
 """
 from __future__ import annotations
 
-from wowstats import classmeta, kbrows
-from wowstats.kb import statements as kbstatements
+from wow_forever_coach import classmeta, kbrows
+from wow_forever_coach.kb import statements as kbstatements
 
 PROMPT = (" When the statement states values (a level, a cost, a cooldown, a drop chance, a reward, where "
           "something is, a number a change sets), fill `facts`: one per value, `subject_type` (one of "
@@ -83,7 +83,7 @@ def group_of(s: dict) -> dict:
 
 def _who(s: dict) -> tuple[str | None, str | None]:
     """The statement's class and spec: balancechange.statement_class (its class, else the class its topic names:
-    "classes:hunter"), so a hotfix line on one class is that class's, not everyone's (#638)."""
+    "classes:hunter"), so a hotfix line on one class is that class's, not everyone's (sam-dumont/wow-mcp#638)."""
     from balancechange import statement_class
 
     cls = statement_class(s, spells=False)

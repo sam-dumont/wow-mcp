@@ -3,7 +3,7 @@ value's size. External review of 0.11.0: upgrade_gain_share_pct (unit
 percent) was 1.5 for Lorekeeper's Ring, the judge accepted the finding, and
 the renderer, which took anything up to 1.5 for a 0..1 share, wrote
 "Lorekeeper's Ring adds 150% to the worn gear score." The unit checks of
-#175 and #197 only refused pct on a column that isn't a percent or a share;
+sam-dumont/wow-mcp#175 and sam-dumont/wow-mcp#197 only refused pct on a column that isn't a percent or a share;
 they never reached the renderer. The expected strings here are written by
 hand, not computed with the code under test."""
 
@@ -12,12 +12,12 @@ from __future__ import annotations
 import pytest
 
 from tests.analysis.test_drive import CHAR, call, env, measured  # noqa: F401  (env: the fixture)
-from wowstats import route
-from wowstats.analysis import prep, runner, verify
-from wowstats.analysis.keeping import recheck
-from wowstats.analysis.runner import _duck_runner
-from wowstats.analysis.sql import ReadOnly
-from wowstats.analysis.statefiles import load_state
+from wow_forever_coach import route
+from wow_forever_coach.analysis import prep, runner, verify
+from wow_forever_coach.analysis.keeping import recheck
+from wow_forever_coach.analysis.runner import _duck_runner
+from wow_forever_coach.analysis.sql import ReadOnly
+from wow_forever_coach.analysis.statefiles import load_state
 
 
 @pytest.mark.parametrize("value,unit,want", [
@@ -62,8 +62,8 @@ def lorekeeper(env, monkeypatch):  # noqa: F811
 
     monkeypatch.setattr(prep, "_upgrades", patched)
     # The ring is Silverwing Sentinels' (Warsong Gulch): a PvP reward, an
-    # upgrade only with the PvP rewards toggle on (wowstats.gearmode).
-    from wowstats import gearmode
+    # upgrade only with the PvP rewards toggle on (wow_forever_coach.gearmode).
+    from wow_forever_coach import gearmode
 
     monkeypatch.setattr(gearmode, "pvp", lambda env, char: True)
     return env
@@ -138,7 +138,7 @@ def test_a_share_times_100_is_a_percent(sql, unit):
     35.1 rendered times 100 again. A literal 100 now makes a share a
     percent; any other unit times 100 has none, so {:pct} and {:dur} on it
     are refused."""
-    from wowstats.analysis import lineage
+    from wow_forever_coach.analysis import lineage
 
     assert lineage.units(sql)["p"] == unit
     if unit == "percent":

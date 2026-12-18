@@ -19,7 +19,7 @@ GitHub release of the tree's own version (v<app_version>) when the site is built
 A published build (DOCS_PUBLISH=1, set by pages.yml for the build it deploys) gets
 the real image or fails: it never falls back to a placeholder. The fallback used to
 apply to every build, and 0.11.0's published quick start said
-`...wow-mcp:0.11.0@sha256:<digest from the release notes>` (external review,
+`...wow-forever-coach-mcp:0.11.0@sha256:<digest from the release notes>` (external review,
 2026-11-25): the site build asked GitHub's API without a token, from a shared
 runner address, and a refused or failed call was silently the placeholder. A
 preview or local build (the pull request's artifact, `npm run build` at home) still
@@ -58,11 +58,11 @@ def values(root: Path = ROOT) -> dict[str, str]:
         by_class[r["class"]].append(r["total_s"])
     means = {c: statistics.mean(v) for c, v in by_class.items()}
     fastest, slowest = min(means, key=means.get), max(means, key=means.get)
-    auto = (root / "wowstats" / "mcp" / "auto.py").read_text()
-    tenancy = (root / "wowstats" / "tenancy.py").read_text()
+    auto = (root / "wow_forever_coach" / "mcp" / "auto.py").read_text()
+    tenancy = (root / "wow_forever_coach" / "tenancy.py").read_text()
     return {
         # A preview's stand-in; a published build replaces it (release_image) or fails.
-        "release_image": f"{_project(root, 'REGISTRY')}/wow-mcp:{version}"
+        "release_image": f"{_project(root, 'REGISTRY')}/wow-forever-coach-mcp:{version}"
                          "@sha256:<digest from the release notes>",
         "polestar_version": tag.removeprefix("v"),
         "polestar_tag": tag,
@@ -83,17 +83,17 @@ def values(root: Path = ROOT) -> dict[str, str]:
 
 
 def _project(root: Path, name: str) -> str:
-    """A plain string constant of wowstats/project.py (REPO: owner/name, REGISTRY: the registry namespace)."""
-    return re.search(rf'^{name} = "([^"]+)"', (root / "wowstats" / "project.py").read_text(), re.M)[1]
+    """A plain string constant of wow_forever_coach/project.py (REPO: owner/name, REGISTRY: the registry namespace)."""
+    return re.search(rf'^{name} = "([^"]+)"', (root / "wow_forever_coach" / "project.py").read_text(), re.M)[1]
 
 
 def _repo(root: Path) -> str:
-    """owner/name, from wowstats/project.py's REPO."""
+    """owner/name, from wow_forever_coach/project.py's REPO."""
     return _project(root, "REPO")
 
 
 # The "### Images" line of a release's notes (release.yml's publish job).
-RELEASE_IMAGE = re.compile(r"`(ghcr\.io/[a-z0-9_.-]+/wow-mcp:(\d[^`@\s]*)@sha256:[0-9a-f]{64})`")
+RELEASE_IMAGE = re.compile(r"`(ghcr\.io/[a-z0-9_.-]+/wow-forever-coach-mcp:(\d[^`@\s]*)@sha256:[0-9a-f]{64})`")
 
 
 class ReleaseImageError(RuntimeError):
@@ -128,12 +128,13 @@ def release_image(version: str, root: Path = ROOT, tries: int = 4, timeout: floa
         raise ReleaseImageError(f"GitHub didn't answer for v{version} after {tries} tries: {last}")
     found = image_in_notes(body, version)
     if found is None:
-        raise ReleaseImageError(f"release v{version}'s notes carry no wow-mcp:{version}@sha256 image line")
+        raise ReleaseImageError(f"release v{version}'s notes carry no "
+                                f"wow-forever-coach-mcp:{version}@sha256 image line")
     return found
 
 
 def image_in_notes(body: str, version: str) -> str | None:
-    """The `wow-mcp:<version>@sha256:...` line of a release's notes (not the renderer's)."""
+    """The `wow-forever-coach-mcp:<version>@sha256:...` line of a release's notes (not the renderer's)."""
     return next((m[1] for m in RELEASE_IMAGE.finditer(body) if m[2] == version), None)
 
 

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import ingest, names, publish
+from wow_forever_coach import ingest, names, publish
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -42,7 +42,7 @@ def load_shipper():
 
 @pytest.mark.parametrize("name", GOOD + BAD)
 def test_the_shipper_applies_the_same_rule(name):
-    # The shipper is one standalone file (no wowstats import): its copy of
+    # The shipper is one standalone file (no wow_forever_coach import): its copy of
     # the rule must agree with the app's.
     assert load_shipper().valid_char(name) is names.valid_char(name)
 

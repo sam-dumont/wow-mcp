@@ -13,10 +13,10 @@ import warnings
 import pytest
 
 from tests import degraded as D
-from wowstats import route
-from wowstats.analysis import duck, prep, semantic
-from wowstats.analysis.readable import TABLES
-from wowstats.stores import parse_t
+from wow_forever_coach import route
+from wow_forever_coach.analysis import duck, prep, semantic
+from wow_forever_coach.analysis.readable import TABLES
+from wow_forever_coach.stores import parse_t
 
 warnings.filterwarnings("ignore", module="boring_semantic_layer")
 pytestmark = pytest.mark.usefixtures("demo_clock")

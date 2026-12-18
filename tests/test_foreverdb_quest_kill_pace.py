@@ -17,8 +17,8 @@ import io
 import json
 import os
 
-from wowstats import ingest
-from wowstats.analysis import prep
+from wow_forever_coach import ingest
+from wow_forever_coach.analysis import prep
 
 GUID = "Player-0000-00000001"
 CHAR = "Testpriest-Fixture"

@@ -1,4 +1,4 @@
-"""Wowhead Forever links on MCP tool results (wowstats.mcp.wowhead)."""
+"""Wowhead Forever links on MCP tool results (wow_forever_coach.mcp.wowhead)."""
 
 from __future__ import annotations
 
@@ -6,9 +6,9 @@ import json
 import unittest
 
 from tests.mcp import fakes, inmem
-from wowstats.links import wowhead_url
-from wowstats.mcp import server, tools, wowhead
-from wowstats.mcp.store import Store
+from wow_forever_coach.links import wowhead_url
+from wow_forever_coach.mcp import server, tools, wowhead
+from wow_forever_coach.mcp.store import Store
 
 W = "https://www.wowhead.com/forever"
 

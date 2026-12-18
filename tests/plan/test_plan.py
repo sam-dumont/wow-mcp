@@ -13,11 +13,11 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import route
-from wowstats.analysis import kb, prep
-from wowstats.kb import rules as kbrules
-from wowstats.plan import estimate as E
-from wowstats.plan import facts, store, write
+from wow_forever_coach import route
+from wow_forever_coach.analysis import kb, prep
+from wow_forever_coach.kb import rules as kbrules
+from wow_forever_coach.plan import estimate as E
+from wow_forever_coach.plan import facts, store, write
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 
@@ -324,7 +324,7 @@ def test_a_level_not_played_yet_needs_the_clients_xp():
     """XP to the cap counts each level not played yet from the client's
     LevelExperience table, never a line through the last two (Hesta: 6,400
     XP short, demo validation 2026-12-07)."""
-    from wowstats import forever
+    from wow_forever_coach import forever
 
     inp = {"xp_table": {"13": 11400, "14": 5200}}
     assert E.xp_need(inp, 14) == (5200, False)  # read off the character's bar
@@ -337,7 +337,7 @@ def test_a_falling_xp_table_still_ends_a_gain(monkeypatch):
     11400): the line through them fell below 0 at the next level and
     add_xp never finished (the MCP fakes, 2026-11-22). The extrapolation
     (only without the client's table) stays at the last level's need at least."""
-    from wowstats import forever
+    from wow_forever_coach import forever
 
     monkeypatch.setattr(forever, "xp_to_next", lambda level: None)
     inp = {"xp_table": {"13": 11400, "14": 5200}}
@@ -400,7 +400,7 @@ def test_riding_eta_includes_unpaid_earlier_training(priest):
 
 
 def test_plan_and_dungeon_drops_use_gears_values(priest, derived):
-    from wowstats.plan import dungeonview
+    from wow_forever_coach.plan import dungeonview
 
     gear = derived("gear-priest.json.gz")
     # Two dungeon drops in Gear's top list, read from both lists (which ones moves with the levelling
@@ -439,7 +439,7 @@ def test_group_schedules_only_whole_trips(priest):
 
 
 def test_level_cap_with_empty_route_and_measured_history(priest):
-    from wowstats.plan import dungeonview
+    from wow_forever_coach.plan import dungeonview
 
     inp = {**priest, "level": 60, "xp": 0, "xp_max": 0, "route_levels": {}, "route_ahead": []}
     for context in (None, "levelling"):
@@ -505,8 +505,8 @@ def test_a_dungeon_item_line_says_the_wear_level_it_waits_for(priest):
 
 def test_no_worn_item_from_battlenet_is_one_cache_entry_with_none_asked(monkeypatch, tmp_path):
     """The pages pass Battle.net's worn ids ([] without it), the MCP None
-    without its Battle.net: both are gathered once (#752)."""
-    from wowstats.plan import facts, planner
+    without its Battle.net: both are gathered once (sam-dumont/wow-mcp#752)."""
+    from wow_forever_coach.plan import facts, planner
 
     calls = []
     monkeypatch.setattr(facts, "gather", lambda env, char, **k: calls.append(k["battlenet"]) or {"who": {}})
@@ -528,8 +528,8 @@ def test_no_worn_item_from_battlenet_is_one_cache_entry_with_none_asked(monkeypa
         planner._CACHE.clear()
 
 def test_saving_a_plan_refreshes_reviews_without_gathering_the_history_again(tmp_path, monkeypatch):
-    from wowstats import answerdeps, plan
-    from wowstats.plan import planner, store
+    from wow_forever_coach import answerdeps, plan
+    from wow_forever_coach.plan import planner, store
 
     char = "Someone-Madeup"
     env = {"ANALYSIS_STATE_DIR": str(tmp_path)}

@@ -22,9 +22,9 @@ from tests import degraded as D
 from tests import testchar
 from tests.invariants import histories as H
 from tests.invariants.test_views import SEED_CHAR
-from wowstats import route
-from wowstats.analysis import prep, runner, semantic
-from wowstats.analysis.kb import RIDING
+from wow_forever_coach import route
+from wow_forever_coach.analysis import prep, runner, semantic
+from wow_forever_coach.analysis.kb import RIDING
 
 warnings.filterwarnings("ignore", module="boring_semantic_layer")
 NEW = ["skill_rank", "snapshot_first_level", "snapshot_first_xp", "snapshot_last_level", "snapshot_last_xp",
@@ -113,7 +113,7 @@ def test_the_snapshot_edges_and_the_gold_moves_equal_the_snapshots(built):
     assert g["gold_changes"] == sum(1 for a, b in zip(snaps, snaps[1:], strict=False) if a[1] != b[1])
     assert (g["gold_first_t"], g["gold_last_t"]) == (snaps[0][0], snaps[-1][0])
     # The rate: only the moves with online time, on both sides, less the mail and auction money no
-    # play time earned (the demo sells cloth at the auction house since #737).
+    # play time earned (the demo sells cloth at the auction house since sam-dumont/wow-mcp#737).
     seen = [(b[1] - a[1], b[2]) for a, b in zip(snaps, snaps[1:], strict=False) if (b[2] or 0) > 0]
     hours = sum(o for _, o in seen) / 3600
     mail = one(built, {"metrics": ["gold_mail_in_copper"]})["gold_mail_in_copper"] or 0
@@ -153,7 +153,7 @@ def test_looted_items_equal_the_loot_outside_trips(built):
 
 
 def test_loot_windows_by_creature_and_item_are_the_records_that_held_it(built):
-    """The farm answer's own source (wowstats.mcp.proftools._own_loot): the loot windows of a creature that held
+    """The farm answer's own source (wow_forever_coach.mcp.proftools._own_loot): the loot windows of a creature that held
     an item, over the creature's kill records, is the player's measured drop rate."""
     db = built["db"]
     want = {(n, i): w for n, i, w in db.execute(

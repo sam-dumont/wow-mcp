@@ -1,15 +1,15 @@
 """What makes one fight comparable with another (owner, 2026-11-30: "pulling
 3 vs 1 is not the same", "don't forget to have some kind of ratio (levels
 below / above)"): the prepared columns of a fight's context, the mix of a
-set of fights and the matched comparison (wowstats.fightmix). Real-shaped
+set of fights and the matched comparison (wow_forever_coach.fightmix). Real-shaped
 wow-fight rows as the shipper sends them; every name and number made up.
 """
 
 from __future__ import annotations
 
 from tests.test_fight_detail import CHAR, creature, fight, rec
-from wowstats import fightmix
-from wowstats.analysis import prep
+from wow_forever_coach import fightmix
+from wow_forever_coach.analysis import prep
 
 STATE = {"hp_start": 2000, "hp_start_max": 2368, "start_s": -1.5, "hp_end": 1500, "hp_end_max": 2368,
          "end_s": 19.0}
@@ -217,8 +217,8 @@ def test_too_little_coverage_gives_no_index_and_says_why():
 def test_the_semantic_layer_slices_kill_speed_by_the_context():
     """matched_s_per_kill reads the matched fights only, per pet stratum;
     the kill_speed model's mix sits beside its seconds per kill."""
-    from wowstats.analysis import duck, semantic
-    from wowstats.analysis.readable import TABLES
+    from wow_forever_coach.analysis import duck, semantic
+    from wow_forever_coach.analysis.readable import TABLES
 
     one = {**STATE, "damage": 1400, "active_s": 14.0, "duration_s": 15.0}
     rows = [rec(0, "session", 0, level=32), rec(1, "group", 1, size=0),
@@ -249,8 +249,8 @@ def test_no_kill_speed_comparison_surface_returns_a_speed_without_its_mix():
     like-for-like index against the one before. fight_builds
     (the talent tool's), and every semantic model with a kill speed has the
     level gap beside it (the mix measures)."""
-    from wowstats import storemodels
-    from wowstats.analysis import semantic
+    from wow_forever_coach import storemodels
+    from wow_forever_coach.analysis import semantic
 
     def span(build, t0, t1):
         return {"source": "foreverdb", "build": build, "from": str(t0), "until": str(t1), "from_t": float(t0),
@@ -285,7 +285,7 @@ def test_no_kill_speed_comparison_surface_returns_a_speed_without_its_mix():
 def test_a_change_carries_its_matched_kill_speed_each_side():
     """A spell learned between six matched fights at 15 s and six at 12 s:
     change_kills' matched number each side; the grouped kills beside it."""
-    from wowstats.analysis import semantic
+    from wow_forever_coach.analysis import semantic
 
     one = {**STATE, "damage": 1400, "active_s": 14.0}
     rows = [rec(0, "session", 0, level=32), rec(1, "group", 1, size=0), rec(1000, "learn", 2, spell_id=990001),
@@ -303,8 +303,8 @@ def test_a_change_carries_its_matched_kill_speed_each_side():
 
 
 def _speed_with(events):
-    from wowstats.analysis import copies, playstyle
-    from wowstats.mcp import tools as T
+    from wow_forever_coach.analysis import copies, playstyle
+    from wow_forever_coach.mcp import tools as T
 
     fights = [fight(t, [creature(500, 1000, level=32)], **STATE) for t in (100, 550, 1200)]
     cp = copies.build([rec(0, "session", 0, level=32, **{"class": "PRIEST"}), *fights, *events], CHAR)
@@ -312,8 +312,8 @@ def _speed_with(events):
 
 
 def _gear_read(t, source, items):
-    from wowstats import forever
-    from wowstats.analysis.state import SLOT_NAMES
+    from wow_forever_coach import forever
+    from wow_forever_coach.analysis.state import SLOT_NAMES
 
     row = {**rec(t, "gear", t), "source_id": f"{source}:{t}", "source": source, "feed": "wow-gear"}
     if source == "foreverdb":
@@ -356,9 +356,9 @@ def test_the_index_is_computed_once_per_copy_of_the_events(monkeypatch):
     """kill_speed (character_summary's play) and fight_builds (talent_changes)
     are functions of the store: a second answer on an unchanged copy computes
     no index again; fight_builds again only for another talent history."""
-    from wowstats import views as V
-    from wowstats.analysis import copies, playstyle
-    from wowstats.mcp import tools as T
+    from wow_forever_coach import views as V
+    from wow_forever_coach.analysis import copies, playstyle
+    from wow_forever_coach.mcp import tools as T
 
     one = {**STATE, "damage": 1400, "active_s": 14.0}
     rows = [rec(0, "session", 0, level=32, **{"class": "PRIEST"}), rec(1, "group", 1, size=0),

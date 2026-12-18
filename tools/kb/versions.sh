@@ -39,9 +39,9 @@ has() { case " $kinds " in *" $1 "*) return 0 ;; esac; return 1; }
 why() {  # why <jq filter> <reason>
   jq --arg w "$2" "$1" "$WHY" > "$WHY.new" && mv "$WHY.new" "$WHY"
 }
-# The KB lives in one SQLite file (wowstats/kb, not in git): what this run changed in it goes into the run's own
+# The KB lives in one SQLite file (wow_forever_coach/kb, not in git): what this run changed in it goes into the run's own
 # changes file, data/kb-changes/$KB_CHANGES_NAME.jsonl (the workflow names it), before each commit.
-checkpoint() { uvp -m wowstats.kb checkpoint >/dev/null; }
+checkpoint() { uvp -m wow_forever_coach.kb checkpoint >/dev/null; }
 # Commit what the tree holds now, when it holds anything: `commit <subject>`.
 commit() {
   checkpoint || return 1
@@ -51,7 +51,7 @@ commit() {
 # Back to the last commit: the tree, and the KB file made again from its pin and the committed changes.
 rollback() {
   git reset -q --hard HEAD && git clean -qfd
-  uvp -m wowstats.kb materialize --force >/dev/null
+  uvp -m wow_forever_coach.kb materialize --force >/dev/null
 }
 # The checkout every export reads: Polestar at tools/polestar-tag, forever-db
 # at tools/forever-db-tag (tools/kb/checkout.py). --keep reuses the clone
@@ -67,7 +67,7 @@ exports() {  # exports <kind>...: the exports of tools/kb/rebuild.py that read t
 # Before a kind's commit: hold the KB rows whose subject its new data no longer resolves
 # (tools/kb/quarantine.py), then the data gates on that kind's change alone (tools/kb/gates.py --kind).
 # A refusal is the kind's reason in $WHY and its previous data stays pinned; the other kinds land
-# (2026-12-10, #758: forever-db's dropped quests and ForeverDB's dropped givers stopped the whole update).
+# (2026-12-10, sam-dumont/wow-mcp#758: forever-db's dropped quests and ForeverDB's dropped givers stopped the whole update).
 # hold runs right after the exports, before the test data and the golden characters are regenerated:
 # they read the KB as the commit will hold it.
 hold() { uvp tools/kb/quarantine.py; }
@@ -123,7 +123,7 @@ back() {
 }
 
 if [ "$ok" = 1 ]; then
-  was=$(uvp -c 'from wowstats.kb import api; print(api.document("watch.json")["polestar"]["known"])')
+  was=$(uvp -c 'from wow_forever_coach.kb import api; print(api.document("watch.json")["polestar"]["known"])')
   if checkout && exports polestar && hold; then
     if uvp tools/kb/bump.py regen --old "$was" --new "$tag" --why "$WHY" \
       && uvp tools/kb/bump.py golden --as polestar --why "$WHY" \

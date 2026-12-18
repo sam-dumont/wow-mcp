@@ -33,7 +33,7 @@ two exports have no pinned version to rerun at (its manifest only serves
 the newest data): tools/kb/bump.py foreverdb runs them from its checked
 download (`{files}`), never `run`.
 
-Stdlib only (the KB's api, wowstats.kb.api, for the WoWSims Exporter's release).
+Stdlib only (the KB's api, wow_forever_coach.kb.api, for the WoWSims Exporter's release).
 """
 
 from __future__ import annotations
@@ -111,7 +111,7 @@ EXPORTS: tuple[Export, ...] = (
     Export("class-reference", (*PY, "tools/class_reference/export.py", "--polestar", "{polestar}"),
            ("data/class-reference.json",), ("polestar", "client-build"), "docs/kb.md"),
     # The same wago.tools tables at the build class-reference read: daily, so a client build that moves
-    # class-reference moves it in the same PR (2026-12-05: #533 took build 71309 without it, and its
+    # class-reference moves it in the same PR (2026-12-05: sam-dumont/wow-mcp#533 took build 71309 without it, and its
     # --check, in the tests, refused the PR).
     Export("spell-cooldowns", (*PY, "tools/class_reference/cooldowns.py"), ("data/spell-cooldowns.json",),
            ("client-build",), "docs/kb.md", reads=("data/class-reference.json",)),
@@ -127,7 +127,8 @@ EXPORTS: tuple[Export, ...] = (
            ("data/trainers-reference.json",), ("polestar",), "docs/kb.md", needs=("notes",)),
     # Polestar's profession guides and the client tables at the watched build, the hotfix cache's rows over
     # them (data/client-hotfixes.json): it moves with Polestar and with the client build. It read
-    # data/game-items.json's build (#267), a manual export, and stayed at 71139 while the watch took 71346
+    # data/game-items.json's build (sam-dumont/wow-mcp#267), a manual export, and stayed at 71139 while the watch took
+    # 71346
     # with the 8 December reagent cuts (2026-12-10).
     Export("craft-reference", (*PY, "tools/craft_reference/export.py", "--polestar", "{polestar}", "--lua", "{lua}",
                                "--codex", "{codex}", "--notes", "{notes}"),
@@ -138,12 +139,12 @@ EXPORTS: tuple[Export, ...] = (
     Export("travel-reference", (*PY, "tools/travel_reference/export.py", "--codex", "{codex}"),
            ("data/travel-reference.json",), ("polestar", "client-build"), "docs/kb.md", needs=("codex",)),
     # Polestar's Codex drop rows for ForeverDB's boss drops (data/foreverdb/item-sources.json, which
-    # moves with the `foreverdb` kind), the gear advice's cross-check (wowstats.gear.refdata.codex_over);
+    # moves with the `foreverdb` kind), the gear advice's cross-check (wow_forever_coach.gear.refdata.codex_over);
     # instance keys become maps through the route reference.
     Export("codex-drops", (*PY, "tools/codex_drops/export.py", "--codex", "{codex}"),
            ("data/codex-drops.json",), ("polestar", "foreverdb"), "tools/codex_drops/export.py", needs=("codex",),
            reads=("data/route-reference.json",)),
-    # Where each profession reagent drops (wowstats.farm): the Codex's drop rows, Polestar's loot recordings at
+    # Where each profession reagent drops (wow_forever_coach.farm): the Codex's drop rows, Polestar's loot recordings at
     # the same tag (data/codex/recorded.json: drops the Codex leaves out, Ironweb Spider Silk in Western
     # Plaguelands) and ForeverDB's boss loot. Run by hand only until 16 Dec 2026, it sat at v0.4.4.2.
     Export("farm-reference", (*PY, "tools/farm_reference/export.py", "--codex", "{codex}", "--polestar", "{polestar}"),
@@ -161,7 +162,8 @@ EXPORTS: tuple[Export, ...] = (
            ("data/foreverdb-weights.json",), ("foreverdb",), "data/foreverdb/README.md"),
     # The three that read a game client's hotfix cache (DBCache.bin at the watched build): rerun them together
     # when the watch takes a build, the client logged in at it. Until then they keep their build, the rest lands,
-    # and data_status and the watch's issue name them (wowstats.dataversions.lagging, tools/kb/watch.py lag_issue).
+    # and data_status and the watch's issue name them (wow_forever_coach.dataversions.lagging, tools/kb/watch.py
+    # lag_issue).
     Export("game-items", (*PY, "tools/game_items/export.py", "--dbcache", "<DBCache.bin>"),
            ("data/game-items.json",), ("client-build",), "tools/game_items/export.py",
            manual="needs a Forever client's hotfix cache (DBCache.bin, same build): without it about half of "
@@ -216,7 +218,7 @@ def fetch_cmangos(work: Path) -> Path:
     out = work / f"cmangos-{dxp.CMANGOS_COMMIT[:12]}.sql.gz"
     if not out.exists():
         req = urllib.request.Request(CMANGOS.format(commit=dxp.CMANGOS_COMMIT, file=dxp.CMANGOS_FILE),
-                                     headers={"User-Agent": "wow-mcp data export"})
+                                     headers={"User-Agent": "wow-forever-coach-mcp data export"})
         with urllib.request.urlopen(req, timeout=300) as r:
             out.write_bytes(r.read(64 << 20))
     return out
@@ -225,7 +227,7 @@ def fetch_cmangos(work: Path) -> Path:
 def fetch_wowsims(work: Path) -> Path:
     """WoWSims Exporter at the release the KB's watch.json knows (the addons kind moves it)."""
     sys.path.insert(0, str(ROOT))
-    from wowstats.kb import api  # noqa: PLC0415
+    from wow_forever_coach.kb import api  # noqa: PLC0415
 
     addon = next(a for a in api.document("watch.json")["addons"] if a["name"] == "WoWSims Exporter")
     out = work / f"wowsims-{addon['known']}"
@@ -301,7 +303,7 @@ def run(exports: list[Export], polestar: Path, lua: str, work: Path, check: bool
         # The copy has no .git, so it cannot build the KB from data/kb.lock's git pin: build it here and hand
         # the copy the file (same pin and changes, so the copy keeps it as is).
         if (ROOT / "data" / "kb.lock").is_file():
-            out = subprocess.check_output([*PY, "-m", "wowstats.kb", "materialize"], cwd=ROOT, text=True)
+            out = subprocess.check_output([*PY, "-m", "wow_forever_coach.kb", "materialize"], cwd=ROOT, text=True)
             kb = Path(json.loads(out.strip().splitlines()[-1])["path"]).resolve()
             (tree / kb.relative_to(ROOT)).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(kb, tree / kb.relative_to(ROOT))
@@ -383,7 +385,8 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("run")
     r.add_argument("--polestar", type=Path, required=True, help="tools/kb/checkout.py's checkout")
     r.add_argument("--lua", default="lua5.4")
-    r.add_argument("--work", type=Path, default=Path("/tmp/wow-mcp-rebuild"), help="where fetched inputs go")
+    r.add_argument("--work", type=Path, default=Path("/tmp/wow-forever-coach-mcp-rebuild"), help="where fetched inputs "
+                                                                                                 "go")
     r.add_argument("--inputs", nargs="*", metavar="KIND", help="only the exports that read these watch kinds")
     r.add_argument("--check", action="store_true",
                    help="exit 1 when a committed file differs; leaves the tree as it was")

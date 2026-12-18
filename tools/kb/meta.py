@@ -35,19 +35,19 @@ repo) and `new=<n>`. `propose` hands them to the model in a few batches, as
 data, with the KB statements that share their words; the model answers JSON:
 statements in its own words, each naming its item, its class when it is
 about one (with the part of the class's state of the meta it speaks to,
-`aspect`, and its talent tree, `spec`: wowstats.classmeta reads them), and
+`aspect`, and its talent tree, `spec`: wow_forever_coach.classmeta reads them), and
 the existing statement it contradicts. Code sets each one's
 source (the item), type, date, last_verified and caps its confidence
 (the source's and its domain's), refuses a text that copies the item
-(wowstats.analysis.verbatim: 12 words in a row, or over a fifth of its
+(wow_forever_coach.analysis.verbatim: 12 words in a row, or over a fifth of its
 8-word phrases; the model gets one go at restating it, then it is dropped),
-and refuses what wowstats.kb.schema refuses. The lane
+and refuses what wow_forever_coach.kb.schema refuses. The lane
 is the KB's research/meta-<date>.json, folded into the KB's lanes by
 tools/kb/lifecycle.py in the same run; `known` moves only past what the model
 read, so items a spent budget left unread come back next week.
 
 The same call keeps the meta's endgame section (the KB's endgame.json,
-wowstats.endgame): what endgame content Forever has opened, what is announced
+wow_forever_coach.endgame): what endgame content Forever has opened, what is announced
 with its day. The model says which entry an item opens, announces or delays;
 code keeps a day only when the item states it, and lifecycle.py folds the
 changes in. The gear advice counts endgame content only when that section
@@ -77,16 +77,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import refresh  # noqa: E402, I001 (both tools/kb, beside this file)
 import watch  # noqa: E402
 import web  # noqa: E402
-from wowstats import classmeta, endgame  # noqa: E402
-from wowstats.kb import statements as kbstatements
-from wowstats.analysis import verbatim  # noqa: E402
-from wowstats.kb import facts as kbfacts
-from wowstats.kb import schema as kbschema
-from wowstats.kb import api  # noqa: E402
+from wow_forever_coach import classmeta, endgame  # noqa: E402
+from wow_forever_coach.kb import statements as kbstatements
+from wow_forever_coach.analysis import verbatim  # noqa: E402
+from wow_forever_coach.kb import facts as kbfacts
+from wow_forever_coach.kb import schema as kbschema
+from wow_forever_coach.kb import api  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 CLASSES = ("Druid", "Hunter", "Mage", "Paladin", "Priest", "Rogue", "Shaman", "Warlock", "Warrior")
-# The parts of a class's state of the meta (wowstats.classmeta, the
+# The parts of a class's state of the meta (wow_forever_coach.classmeta, the
 # class-meta lane): a class statement may name the one it speaks to.
 ASPECTS = ("summary", "standing", "stats", "gear", "enchants", "consumables", "professions", "shift")
 MAX_ITEM = 12_000  # characters of one news item or blue post
@@ -617,7 +617,7 @@ def relevant(known: list[dict], text: str, budget: int = KNOWN_CHARS) -> list[di
     api's retrieval (BM25 on the text's rarest words, fused with the embedding model's ranking when
     KB_EMBED_MODEL_DIR holds it). On the 85 lines the coverage maps to a statement: 56 found (54 by the 120
     sharing the most rare words), the block at most 15,572 characters (35,757)."""
-    from wowstats.analysis import embed
+    from wow_forever_coach.analysis import embed
 
     return api.related(text, known, budget, encoder=embed.encoder())
 
@@ -663,7 +663,7 @@ def prompt(batch: list[dict], known: list[dict], upcoming: list[dict] | None = N
 
 def copies(text: str, source: str, run: int = VERBATIM) -> str:
     """Why the text copies the source ("" when it doesn't): `run` consecutive
-    words, or over a fifth of its 8-word phrases (wowstats.analysis.verbatim)."""
+    words, or over a fifth of its 8-word phrases (wow_forever_coach.analysis.verbatim)."""
     return verbatim.copied(text, source, run=run)
 
 
@@ -755,7 +755,7 @@ def to_digest(props: list[dict], batch: list[dict], allow: dict, day: str, known
     (the event stays, "announced, no date"); a prep step must name a known
     statement, and a quest only one the client's data holds and the
     statement or item names."""
-    from wowstats import forever
+    from wow_forever_coach import forever
 
     known_ev = {e["key"]: e for e in events if e.get("key")}
     kept, refused = [], []
@@ -903,7 +903,7 @@ def run(items: list[dict], client, cap: float, day: str | None = None) -> dict:
     kbschema.add_staff_posts(allow, [it["url"] for it in items if it.get("author") == BLUE_AUTHOR])
     known = known_statements()
     known_src = {k["id"]: k["source_url"] for k in known}
-    from wowstats import news
+    from wow_forever_coach import news
 
     upcoming = news.events()
     meter = refresh.Meter(cap)
@@ -950,12 +950,12 @@ def run(items: list[dict], client, cap: float, day: str | None = None) -> dict:
            "last_verified": day, "rules": {}, "statements": statements, "contradictions": contradictions,
            "open_questions": [{"id": f"meta-{day}:refused-{i}", "text": refresh.refused_note(r)}
                               for i, r in enumerate(refused, 1)],
-           # The week's news, one line per item (wowstats.news): what is
+           # The week's news, one line per item (wow_forever_coach.news): what is
            # coming and the prep gaps derive from it; every week's file stays.
            "digest": {"week": day, "from": min([i["date"] for i in read if i.get("date")] or [day]),
                       "items": digest},
            # The meta's endgame section's changes this week: folded into
-           # the KB's endgame.json (wowstats.endgame), which the gear reads.
+           # the KB's endgame.json (wow_forever_coach.endgame), which the gear reads.
            "endgame": ends}
     return {"doc": doc, "spent_usd": round(meter.spent, 4), "read": read, "skipped": skipped,
             "refused": len(refused), "meter": meter}

@@ -1,7 +1,7 @@
 """Writes data/farm-reference.json: which creatures drop each profession
 reagent, at what rate, at which level and in which zone, so an answer can
 say where a profession's materials drop for a character's level
-(wowstats.farm), and who saw it drop on Forever.
+(wow_forever_coach.farm), and who saw it drop on Forever.
 
 Every drop row carries its source (`src`) and its rate, from three:
 
@@ -28,7 +28,7 @@ Every drop row carries its source (`src`) and its rate, from three:
   term): the chance over the looted kills.
 
 The player's own loot is the fourth source, measured at answer time from
-their records (wowstats.farm.own_rows), never bundled.
+their records (wow_forever_coach.farm.own_rows), never bundled.
 
 The reagents are those of every recipe in data/craft-reference.json. Skinning,
 mining and herb nodes aren't loot windows here: the Codex doesn't hold them.

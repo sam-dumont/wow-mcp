@@ -2,7 +2,7 @@
 	wow.export (https://github.com/Kruithne/wow.export)
 	Authors: Kruithne <kruithne@gmail.com>, Marlamin <marlamin@marlamin.com>
 	License: MIT (LICENSE-wow.export.txt)
-	Ported for wow-stats: the M3D namespace, a DataView reader in place of
+	Ported for wow-forever-coach: the M3D namespace, a DataView reader in place of
 	wow.export's Node Buffer based BufferWrapper (buffer.js), and the matrix
 	helpers of 3D/renderers/M2RendererGL.js.
  */

@@ -2,10 +2,10 @@
 //
 // Cards (name, quality, slot, type, armor, stats, required level, item
 // level, set, flavour text) come from the server's item catalog
-// (wowstats/itemcard.py): /api/items in the live view, data/items.json in a
+// (wow_forever_coach/itemcard.py): /api/items in the live view, data/items.json in a
 // static bundle (sealed in /zogzog/ like every data file). Icons are the
 // game's own, read from the player's client by their shipper
-// (wowstats/clienticons.py): /icons/<size>/<name>.png in the live full view,
+// (wow_forever_coach/clienticons.py): /icons/<size>/<name>.png in the live full view,
 // data/icon/<size>/<name>.png in a bundle. No third-party request either way. An item whose icon the catalog can't name (or without a card),
 // an icon that won't load after two more tries, and the live public view
 // (no icons at all) keep the caller's slot glyph or a drawn "?": never the
@@ -20,7 +20,7 @@
   const SEALED = root.dataset.sealed === '1';
   const FULL = root.dataset.view === 'full';
   const QUALITY = ['Poor', 'Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
-  const QUESTION = 'inv_misc_questionmark';  // wowstats/itemcard.py QUESTION
+  const QUESTION = 'inv_misc_questionmark';  // wow_forever_coach/itemcard.py QUESTION
 
   function el(tag, attrs, ...kids) {
     const n = document.createElement(tag);
@@ -36,7 +36,7 @@
 
   // ------------------------------------------------------------ Wowhead
 
-  // WoW Forever's own database on Wowhead (wowstats/links.py holds the
+  // WoW Forever's own database on Wowhead (wow_forever_coach/links.py holds the
   // same address): /forever/item=, /quest=, /npc=, /spell=, /zone= open that
   // object (checked in Chromium, 2026-11-18). A plain link in a new tab with
   // no referrer; Wowhead's tooltip script is never loaded.
@@ -278,7 +278,7 @@
     for (const g of c.g || []) kids.push(el('p', { class: 'tt-green', text: g }));
     if (c.de) kids.push(el('p', { class: 'tt-flavor', text: `“${c.de}”` }));
     if (c.set) kids.push(el('p', { class: 'tt-set', text: c.set }));
-    // A proc or on-use effect: what the score counts it as, or why not (wowstats.itemeffects).
+    // A proc or on-use effect: what the score counts it as, or why not (wow_forever_coach.itemeffects).
     if (item.effect || c.effect) kids.push(el('p', { class: 'tt-note', text: item.effect || c.effect }));
     if (item.extra) for (const x of item.extra) kids.push(el('p', { class: 'tt-note', text: x }));
     kids.push(el('p', { class: 'tt-link' }, link('item', item.item_id, 'Open on Wowhead')));
@@ -336,7 +336,7 @@
         b.setAttribute('aria-label', b.dataset.also ? `${n}, ${b.dataset.also}` : n);
       }
       // No card, or a card whose icon the catalog can't name
-      // (wowstats/itemcard.py QUESTION: no icon file id, the question mark's
+      // (wow_forever_coach/itemcard.py QUESTION: no icon file id, the question mark's
       // own file, or a file id ManifestInterfaceData doesn't name): the frame
       // stays on its slot glyph or drawn "?", and says so, rather than the
       // game's red question mark.

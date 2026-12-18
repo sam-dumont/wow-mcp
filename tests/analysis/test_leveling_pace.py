@@ -1,7 +1,7 @@
 """The leveling pace (owner, 2026-12-07: "We count fly"): XP per hour of
 leveling, flights in; professions, town, AFK and the /played the Recorder
 didn't see are their own hours, never in the pace. On made-up events with
-known minutes of each kind (wowstats.analysis.activity, pages.pace)."""
+known minutes of each kind (wow_forever_coach.analysis.activity, pages.pace)."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from wowstats.analysis import activity, pages, prep
-from wowstats.plan import facts
+from wow_forever_coach.analysis import activity, pages, prep
+from wow_forever_coach.plan import facts
 
 CHAR = "Testpace-Fixture"
 T0 = 1794900000.0  # a whole minute
@@ -171,8 +171,8 @@ def test_the_cap_date_keeps_the_time_that_isnt_leveling(built):
     import math
     from datetime import date, timedelta
 
-    from wowstats import state
-    from wowstats.analysis import semantic
+    from wow_forever_coach import state
+    from wow_forever_coach.analysis import semantic
 
     db, _ = built
     layer, ro = semantic.local(db)
@@ -195,7 +195,7 @@ def test_a_plan_to_the_cap_counts_its_days_on_the_play_hours():
     recent share of professions and town) over the hours a day."""
     from datetime import date
 
-    from wowstats.mcp import plantools
+    from wow_forever_coach.mcp import plantools
 
     end, why = plantools.goal_end({"goals": []}, {"hours_to_cap": 10.0, "play_hours_to_cap": 14.0},
                                   date(2026, 12, 7), 2.0)

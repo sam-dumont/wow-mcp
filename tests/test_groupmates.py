@@ -3,7 +3,7 @@ The parties come from storemodels.run_party; here, that each past trip gets
 the parties of the runs inside it, and that the friends' and public tiers
 never carry them."""
 
-from wowstats import insights, redact
+from wow_forever_coach import insights, redact
 
 MATE = {"player": "Strangerbar-Madeup", "level": 18, "class": "Priest", "race": "Dwarf", "role": "healer"}
 

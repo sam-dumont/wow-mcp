@@ -46,7 +46,7 @@ DATA_TAG_RE = re.compile(r"^data-v\d{4}\.\d{1,2}\.\d{1,3}$")  # forever-db's: da
 BUILD_RE = re.compile(r"^\d+(?:\.\d+){1,4}$")
 KEY_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")  # an official page's key
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 .-]{0,29}$")  # an addon's name: "WoWSims Exporter"
-# The KB: one SQLite file built from a pin and the change files each refresh run adds (wowstats/kb).
+# The KB: one SQLite file built from a pin and the change files each refresh run adds (wow_forever_coach/kb).
 KB_LOCK = "data/kb.lock"
 KB_CHANGES = "data/kb-changes/"
 WATCH = "watch.json"  # the KB document
@@ -218,16 +218,17 @@ def git(root: Path, *args: str, check: bool = True) -> str:
     return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=check).stdout.strip()
 
 
-# watch.json as the KB held it at a revision: the KB materialized there (python -m wowstats.kb materialize --at),
+# watch.json as the KB held it at a revision: the KB materialized there (python -m wow_forever_coach.kb materialize
+# --at),
 # in the project's environment (this module runs with --no-project; the KB's code needs the project's).
 _WATCH_AT = """
 import json, subprocess, sys, tempfile
 from pathlib import Path
 with tempfile.TemporaryDirectory() as t:
     p = Path(t) / "at.db"
-    subprocess.run([sys.executable, "-m", "wowstats.kb", "materialize", "--at", sys.argv[1], "--out", str(p)],
+    subprocess.run([sys.executable, "-m", "wow_forever_coach.kb", "materialize", "--at", sys.argv[1], "--out", str(p)],
                    check=True, capture_output=True)
-    from wowstats.kb import api
+    from wow_forever_coach.kb import api
     with api.use(p):
         print(json.dumps(api.document("watch.json") or {}))
 """

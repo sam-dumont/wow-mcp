@@ -1,7 +1,7 @@
-"""Flight paths and pattern vendors (wowstats.travel, tools/travel_reference/export.py:
+"""Flight paths and pattern vendors (wow_forever_coach.travel, tools/travel_reference/export.py:
 docs/design/coaching.md decision 4). The export runs on a fixture zip and
 fixture client rows; the reader on a fixture reference; the committed file
-is checked for its shape only. No game value is pinned (#547)."""
+is checked for its shape only. No game value is pinned (sam-dumont/wow-mcp#547)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import zipfile
 import pytest
 
 from tools.travel_reference import export as X
-from wowstats import craftdata, crafting, travel
+from wow_forever_coach import craftdata, crafting, travel
 
 CODEX = {
     "Polestar_Codex/Recipes1.lua": r'C.Register("recipe", "\n500\t1\tPattern: Fixture Cloth\n501\t1\tTome of X'

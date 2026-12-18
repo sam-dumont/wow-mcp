@@ -1,4 +1,4 @@
-"""A copy build starts from the character's last one (#765).
+"""A copy build starts from the character's last one (sam-dumont/wow-mcp#765).
 
 A rebuild after one upload walked the whole history again and loaded every
 table into DuckDB again: 33 s of a 65 s rebuild on 703,150 events, where
@@ -13,10 +13,10 @@ from __future__ import annotations
 import pytest
 
 from tests.test_layer_pages import CHAR, seed_rows
-from wowstats import prebuilt
-from wowstats.analysis import copies, duck, prep
-from wowstats.analysis.readable import TABLES
-from wowstats.stores import event_seconds
+from wow_forever_coach import prebuilt
+from wow_forever_coach.analysis import copies, duck, prep
+from wow_forever_coach.analysis.readable import TABLES
+from wow_forever_coach.stores import event_seconds
 
 KEY = ("sqlite:x", None, "feed:wow-*", 0, prep.norm(CHAR))
 

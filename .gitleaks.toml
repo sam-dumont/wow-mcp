@@ -21,11 +21,11 @@ regexes = ['''^standin-secret-[0-9a-f]+$''']
 regexTarget = "secret"
 
 [[allowlists]]
-description = "the reverse proxy doc page's placeholder login in a curl example (me:'your password'), not a credential; it stays in the history of #81"
+description = "the reverse proxy doc page's placeholder login in a curl example (me:'your password'), not a credential; it stays in the history of sam-dumont/wow-mcp#81"
 regexes = ['''^me:'your password'$''']
 regexTarget = "secret"
 
 [[allowlists]]
-description = "data/kb-changes/*.jsonl vec and unvec ops: the key is the fact's SHA-1 content hash and v its base64 embedding (wowstats/kb/store.py), not an API key. Matches the op name and key, or the key and the start of v: gitleaks scans a large file in fragments that can split a line anywhere, and a pattern needing the whole op missed vec ops of #875, and one that named only vec missed the unvec ops of #899 (the diff line framing varies, so no other anchors)"
+description = "data/kb-changes/*.jsonl vec and unvec ops: the key is the fact's SHA-1 content hash and v its base64 embedding (wow_forever_coach/kb/store.py), not an API key. Matches the op name and key, or the key and the start of v: gitleaks scans a large file in fragments that can split a line anywhere, and a pattern needing the whole op missed vec ops of sam-dumont/wow-mcp#875, and one that named only vec missed the unvec ops of sam-dumont/wow-mcp#899 (the diff line framing varies, so no other anchors)"
 regexes = ['''"op":"(un)?vec","key":"[0-9a-f]{40}"|key":"[0-9a-f]{40}","v":"[A-Za-z0-9+/]{16}''']
 regexTarget = "line"

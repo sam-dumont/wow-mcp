@@ -3,7 +3,7 @@ shipper/parts/.
 
 Why one file: every installed shipper updates itself by fetching
 wow_stats.py alone (check_update: it compiles that file and swaps it in),
-the installers carry it as one heredoc (wowstats.account), and the server
+the installers carry it as one heredoc (wow_forever_coach.account), and the server
 reads its VERSION line. So the shipper is written as modules and shipped
 as their concatenation, in ORDER, with one import block.
 
@@ -40,7 +40,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PARTS = ROOT / "shipper" / "parts"
 OUT = ROOT / "shipper" / "wow_stats.py"
 # The parts in the file's order: each after every part it imports.
-ORDER = ("common", "lua", "cbor", "datanames", "events", "recorder", "polestar", "foreverdb_helper", "gear",
+ORDER = ("common", "migrate", "lua", "cbor", "datanames", "events", "recorder", "polestar", "foreverdb_helper", "gear",
          "roster", "altoholic", "quests", "wowsims", "foreverdb", "auctionator", "combatlog", "fights",
          "combatlog_files", "extract", "ship", "state", "archive", "recorder_install", "preflight", "casc", "ed25519",
          "update", "assets", "itemfacts", "main")

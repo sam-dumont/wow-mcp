@@ -10,8 +10,8 @@ from __future__ import annotations
 import pytest
 
 from tests.test_row_order import CHAR, AnyOrderStore, rec
-from wowstats import eventcache
-from wowstats.analysis import copies, prep
+from wow_forever_coach import eventcache
+from wow_forever_coach.analysis import copies, prep
 
 
 class CachedStore(AnyOrderStore):
@@ -138,8 +138,8 @@ def test_a_copy_built_before_the_item_catalog_is_built_again_with_it(monkeypatch
     import time
     from types import SimpleNamespace
 
-    from wowstats import itemcard
-    from wowstats.analysis import drive
+    from wow_forever_coach import itemcard
+    from wow_forever_coach.analysis import drive
 
     copies.clear()
     st = CachedStore([*rows3(), rec("2026-11-12T10:06:00Z", 5, "loot", items="11:2", zone="Duskwood")])
@@ -167,7 +167,7 @@ def test_a_copy_built_before_the_item_catalog_is_built_again_with_it(monkeypatch
 def test_large_rebuild_releases_an_idle_copy_before_preparation(read, monkeypatch, held):
     import contextlib
 
-    from wowstats.analysis import budget
+    from wow_forever_coach.analysis import budget
 
     rows = rows3()
     st = CachedStore(rows)

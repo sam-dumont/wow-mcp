@@ -1,6 +1,6 @@
 """tools/fixtures/golden3d.py: the made-up game files the demo's 3D view and
-pictures are drawn from, read by the product's own readers (wowstats.db2,
-wowstats.assets, wowstats.character3d), never by a test double.
+pictures are drawn from, read by the product's own readers (wow_forever_coach.db2,
+wow_forever_coach.assets, wow_forever_coach.character3d), never by a test double.
 
 They are the golden files twice: the demo draws them (site/scripts/demo.py)
 and tests/test_golden3d_browser.py checks the pixels Chromium and WebKit
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import assets, character3d
+from wow_forever_coach import assets, character3d
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "fixtures"))
 

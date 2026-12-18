@@ -2,8 +2,8 @@
 members of .gz and .zip files) is read line by line.
 
 1. The denylist, kept out of git: one case-insensitive literal per line, `#`
-   starts a comment, in ~/.config/wow-stats-public/denylist.txt or the file
-   WOW_STATS_DENYLIST names. Real names, accounts, domains, hosts, addresses:
+   starts a comment, in ~/.config/wow-forever-coach-public/denylist.txt or the file
+   WOW_FOREVER_COACH_DENYLIST names. Real names, accounts, domains, hosts, addresses:
    whatever must never be published. A literal matches as a whole word (not
    inside a longer one, so a real name doesn't trip on a game item that
    contains it). A hit names the file, the line and the entry's number,
@@ -32,17 +32,21 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-DENYLIST = Path(os.environ.get("WOW_STATS_DENYLIST") or Path.home() / ".config/wow-stats-public/denylist.txt")
+# WOW_STATS_DENYLIST and ~/.config/wow-stats-public/: the names before 1.0.0, read while they are the ones set.
+_DENY_NEW = Path.home() / ".config/wow-forever-coach-public/denylist.txt"
+_DENY_OLD = Path.home() / ".config/wow-stats-public/denylist.txt"
+DENYLIST = Path(os.environ.get("WOW_FOREVER_COACH_DENYLIST") or os.environ.get("WOW_STATS_DENYLIST")
+                or (_DENY_OLD if not _DENY_NEW.exists() and _DENY_OLD.exists() else _DENY_NEW))
 
 # Lab-only files: tracked, but the public export (tools/export-public.sh)
 # leaves them out.
 PRIVATE_DIRS = ("docs/private/", "tools/export-public.sh")
-# The release's own identity (wowstats.SOURCE_URL, the image names): the
+# The release's own identity (wow_forever_coach.SOURCE_URL, the image names): the
 # public export rewrites these to the public repository and registry, so in
-# the private repo the denylist looks past them. WOW_STATS_SCAN_STRICT=1
+# the private repo the denylist looks past them. WOW_FOREVER_COACH_SCAN_STRICT=1
 # (the export's own check) turns that off: there, any left is a miss.
-RELEASE_IDS = re.compile(r"(?:github\.com|ghcr\.io)/sam-dumont/wow-mcp(?:-render)?\b", re.I)
-STRICT = os.environ.get("WOW_STATS_SCAN_STRICT", "").strip() == "1"
+RELEASE_IDS = re.compile(r"(?:github\.com|ghcr\.io)/sam-dumont/wow-forever-coach-mcp(?:-render)?\b", re.I)
+STRICT = os.environ.get("WOW_FOREVER_COACH_SCAN_STRICT", "").strip() == "1"
 # This file: its private networks and its own tests' examples are the shapes.
 SELF = "tests/test_public_scan.py"
 
@@ -70,7 +74,7 @@ UPSTREAMS = {
     "gnu.org", "fsf.org", "creativecommons.org", "sil.org", "purl.org", "w3.org", "openjsf.org", "jquery.com",
     "opencollective.com", "tidelift.com", "patreon.com", "git-scm.com", "docker.com", "debian.org",
     "renovatebot.com", "dotenvx.com", "gofastmcp.com", "remotion.dev", "plausible.io",
-    # kb_search's pinned model files (wowstats/analysis/embed.py).
+    # kb_search's pinned model files (wow_forever_coach/analysis/embed.py).
     "huggingface.co",
     # THIRD_PARTY.md: the Ed25519 code the shipper's update check comes from (RFC 8032).
     "rfc-editor.org",
@@ -354,4 +358,4 @@ def test_the_shapes_are_caught(line, found):
 
 def test_site_labels_only_in_fixtures():
     assert shape_hits("tests/data/x.jsonl", 1, '{"site": "home"}')
-    assert not shape_hits("wowstats/ui.py", 1, 'site = {"site": slug}')
+    assert not shape_hits("wow_forever_coach/ui.py", 1, 'site = {"site": slug}')

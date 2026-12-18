@@ -7,7 +7,7 @@ another source if not mentioned").
     uv run python tools/kb/hunt.py --dry-run                  # what it would hunt, nothing fetched
 
 A target is a research statement or lane rule whose label is weaker than one
-official source (no quoted official or client source: wowstats.analysis.
+official source (no quoted official or client source: wow_forever_coach.analysis.
 kbfacts), or that cites a page marked "page no longer says this" or "page
 unreachable". Targets go in this order: those with such a dead source, then
 "official, unquoted", then "no source agrees", then the weakest label first.
@@ -77,9 +77,9 @@ import meta  # noqa: E402
 import refresh  # noqa: E402
 
 import web  # noqa: E402
-from wowstats import upstream  # noqa: E402
-from wowstats.kb import facts as kbfacts  # noqa: E402
-from wowstats.kb import schema as kbschema
+from wow_forever_coach import upstream  # noqa: E402
+from wow_forever_coach.kb import facts as kbfacts  # noqa: E402
+from wow_forever_coach.kb import schema as kbschema
 
 ROOT = Path(__file__).resolve().parents[2]
 RETRY_DAYS = lifecycle.STALE_DAYS
@@ -125,7 +125,7 @@ SCHEMA = {
 
 def records(tree: dict) -> list[tuple[str, str, dict]]:
     """(lane, id, record) for every research note (a statement in a pass's file) and lane rule. A fact row
-    carries the page's own words already (wowstats.kbrows): nothing to hunt."""
+    carries the page's own words already (wow_forever_coach.kbrows): nothing to hunt."""
     out = []
     for lane, doc in tree["lanes"].items():
         for s in list(doc.get("statements") or []) + list(doc.get("notes") or []):
@@ -474,7 +474,8 @@ def run(tree: dict, allow: dict, today: date, build: str, fetch, tables: dict | 
         if u not in texts:
             texts[u] = page_text(fetch, u)
             report["pages_read" if texts[u] else "pages_unreadable"] += 1
-            if not texts[u]:  # named, so a run's log says which (8 Dec 2026, #703: "1 unreadable" and no URL)
+            # named, so a run's log says which (8 Dec 2026, sam-dumont/wow-mcp#703: "1 unreadable" and no URL)
+            if not texts[u]:
                 report["unreadable"].append(u)
             if texts[u]:
                 web.remember(u, texts[u])
@@ -629,7 +630,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     start = time.monotonic()
     today = date.fromisoformat(a.today) if a.today else datetime.now(UTC).date()
-    from wowstats.kb import api  # noqa: PLC0415
+    from wow_forever_coach.kb import api  # noqa: PLC0415
 
     allow = kbschema.load_allow()
     build = api.document("watch.json")["client_build"]["known"]

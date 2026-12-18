@@ -1,5 +1,5 @@
-"""Riding known from every read that sees it (wowstats.riding), the same
-blind spot as the profession caps (#215): Polestar Recorder writes a skill
+"""Riding known from every read that sees it (wow_forever_coach.riding), the same
+blind spot as the profession caps (sam-dumont/wow-mcp#215): Polestar Recorder writes a skill
 record only when the skill list changes while it records (its login
 baseline is silent), so a riding training it didn't see read "not
 learned", and riding_claims asserted it. DataStore_Crafts has no riding;
@@ -7,7 +7,7 @@ Altoholic's spellbook (DataStore_Spells) does: the training is a spell,
 which DataStore itself picks out (`ridingSkill`). Shapes as the shipper
 reads and sends them; names are made up."""
 
-from wowstats import ahsource, insights, riding
+from wow_forever_coach import ahsource, insights, riding
 
 GNOME = {"faction": "Alliance", "race": "Gnome", "money_copper": 1_200_000}
 # The shipper's wow-altoholic kind=spells event as the store hands it back:
@@ -82,7 +82,7 @@ def test_riding_not_seen_past_its_level_hedges():
 
 
 def test_the_mount_goal_hedges_a_tier_no_game_read_saw():
-    from wowstats.plan import estimate as E
+    from wow_forever_coach.plan import estimate as E
 
     tiers = [{"name": "riding.apprentice", "level": 40, "skill": 75, "training_copper": 1_000_000,
               "comes_with_mount": True},
@@ -102,9 +102,9 @@ def test_the_mount_goal_hedges_a_tier_no_game_read_saw():
 
 
 def test_class_mounts_share_the_quest_and_its_cost_across_advice():
-    from wowstats.analysis import kb
-    from wowstats.plan import estimate as E
-    from wowstats.plan import facts
+    from wow_forever_coach.analysis import kb
+    from wow_forever_coach.plan import estimate as E
+    from wow_forever_coach.plan import facts
 
     who = {"class": "PALADIN", "faction": "Horde", "race": "Undead"}
     inp = {"level": 39, "xp": 0, "who": who, "open_quests": [{"quest_id": 94971}],

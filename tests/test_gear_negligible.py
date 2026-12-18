@@ -19,11 +19,11 @@ import pytest
 
 from tests import degraded as D
 from tests.test_gear import sheet
-from wowstats import redact
-from wowstats.gear import advice as gearadvice
-from wowstats.gear import bis as gearbis
-from wowstats.gear import refdata as gearrefdata
-from wowstats.mcp import tools
+from wow_forever_coach import redact
+from wow_forever_coach.gear import advice as gearadvice
+from wow_forever_coach.gear import bis as gearbis
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.mcp import tools
 
 LOOKIES_SPYGLASS = 273298  # healer trinket, worn in slot 13 by tests/test_gear.py's priest
 RED_WINTER_HAT = 21524  # the best helm a level 15 priest can get: 0.05 points
@@ -133,7 +133,7 @@ def test_the_mcp_marks_the_slot(ref):
     real = gearadvice.advise
     with mock.patch.object(gearadvice, "advise", lambda r, _s, level, **kw: real(r, sheet(), level=15, **kw)):
         from tests.mcp import fakes
-        from wowstats.mcp.store import Store
+        from wow_forever_coach.mcp.store import Store
 
         fake = fakes.FakeStores()
         try:

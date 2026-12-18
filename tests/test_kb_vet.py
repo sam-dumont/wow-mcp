@@ -1,7 +1,7 @@
 """The refresh job checks a model pass's records before its PR
 (tools/kb/vet.py): a record a gate would refuse is dropped from the pass's
 file, never committed, and named in the PR under "Dropped"; the rest folds
-as before. 2026-11-22 (#99): two flat records replaced shaman class-guide
+as before. 2026-11-22 (sam-dumont/wow-mcp#99): two flat records replaced shaman class-guide
 records, the PR opened red and sat there for hours."""
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from datetime import date
 from pathlib import Path
 
 from tests import kbtest
-from wowstats.kb import api
+from wow_forever_coach.kb import api
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools" / "kb"

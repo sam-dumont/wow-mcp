@@ -15,7 +15,7 @@ import pytest
 
 from tests import model3d_world as w
 from tests.test_public_view import PoisonStore
-from wowstats import pictures, publish, renderer, ui
+from wow_forever_coach import pictures, publish, renderer, ui
 
 pytest.importorskip("cryptography")
 
@@ -70,7 +70,7 @@ class FakeRenderer:
         class H(BaseHTTPRequestHandler):
             def do_POST(self):  # noqa: N802
                 body = self.rfile.read(int(self.headers["Content-Length"]))
-                if self.headers.get("Authorization") != "Bearer " + TOKEN:  # the real one: wowstats.bearer
+                if self.headers.get("Authorization") != "Bearer " + TOKEN:  # the real one: wow_forever_coach.bearer
                     self.send_response(401)
                     self.end_headers()
                     return
@@ -114,7 +114,7 @@ def world(tmp_path, monkeypatch):
         return s
 
     monkeypatch.setattr(ui, "Store", store)
-    from wowstats.plan import facts
+    from wow_forever_coach.plan import facts
 
     monkeypatch.setattr(facts, "store_for", lambda env, like=None: like)
     w.patch_tables(monkeypatch)
@@ -184,7 +184,7 @@ def test_both_bundles_carry_each_levels_picture(world):
 
 def test_a_missing_texture_arriving_rebuilds_the_cached_portrait(world):
     from tests.test_renderer import Drawer, start
-    from wowstats import assets
+    from wow_forever_coach import assets
 
     env, tmp = world
     texture = w.FX.TEX_MULT

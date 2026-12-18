@@ -1,4 +1,4 @@
-"""Every outbound link wow-stats writes, offline: the Wowhead builders give
+"""Every outbound link wow-forever-coach writes, offline: the Wowhead builders give
 the Forever form, a dungeon links Wowhead's guide when one was checked and
 its zone page when not, and the fixed lists (dungeon guides, addon pages, the
 Ask links) are the ones checked by hand on 2026-11-19 (each fetched: a 200
@@ -13,9 +13,9 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import forever, insights, links
-from wowstats.kb import rules as kbrules
-from wowstats.mcp import wowhead
+from wow_forever_coach import forever, insights, links
+from wow_forever_coach.kb import rules as kbrules
+from wow_forever_coach.mcp import wowhead
 
 ROOT = Path(__file__).resolve().parent.parent
 FOREVER_DB = re.compile(r"^https://www\.wowhead\.com/forever/(item|quest|npc|spell|zone|object)=[1-9]\d*$")
@@ -61,13 +61,13 @@ CHECKED_FIXED = {
     "https://chatgpt.com/?prompt=", "https://www.curseforge.com/download/app", "https://polestar.guide/client",
     "https://docs.astral.sh/uv/",
     # Gear-score methodology and item-source attribution.
-    "https://github.com/sam-dumont/wow-mcp/blob/main/docs/level-weights.md",
+    "https://github.com/sam-dumont/wow-forever-coach-mcp/blob/main/docs/level-weights.md",
     "https://foreverdb.net",
     # The drop cross-check's credit, Polestar's Codex (GPL-3.0), checked on 2026-12-07.
     "https://github.com/fitzforge/polestar",
     # The EG Link data credit and its license, checked on 2026-11-26.
     "https://efficient.games", "https://creativecommons.org/licenses/by/4.0/",
-    # wowstats/account.py's pinned uv, UV_URL: fetched and checked against UV_SHA256.
+    # wow_forever_coach/account.py's pinned uv, UV_URL: fetched and checked against UV_SHA256.
     "https://github.com/astral-sh/uv/releases/download/",
     *CHECKED_ADDONS.values(), *READ_ADDONS.values(),
 }
@@ -152,14 +152,14 @@ def test_every_fixed_link_in_the_page_and_the_manual_was_checked():
     for p in [*(ROOT / "web").glob("*.js"), ROOT / "web" / "model3d" / "model3d.js",
               ROOT / "docs" / "videos" / "steps.json"]:
         found |= {u for u in URL.findall(p.read_text()) if "${" not in u}
-    for p in (ROOT / "wowstats" / "account.py", ROOT / "shipper" / "install-mac.sh",
+    for p in (ROOT / "wow_forever_coach" / "account.py", ROOT / "shipper" / "install-mac.sh",
               ROOT / "shipper" / "install-windows.ps1"):
         found |= {u for u in URL.findall(p.read_text()) if "{" not in u}
     assert found <= CHECKED_FIXED, found - CHECKED_FIXED
 
 
 def test_the_mcp_dungeon_rows_link_the_guide_or_the_wings():
-    from wowstats.mcp import plantools
+    from wow_forever_coach.mcp import plantools
 
     assert plantools._dungeon_links("City of Dalaran") == {
         "url": "https://www.wowhead.com/forever/guide/city-of-dalaran-dungeon-overview-location-rewards"}

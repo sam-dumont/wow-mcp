@@ -11,11 +11,11 @@ from __future__ import annotations
 import pytest
 
 from tests import degraded as D
-from wowstats import ahsource, ui
-from wowstats.analysis import pages
-from wowstats.mcp import tools as T
-from wowstats.mcp.store import Store as MStore
-from wowstats.stores import parse_t
+from wow_forever_coach import ahsource, ui
+from wow_forever_coach.analysis import pages
+from wow_forever_coach.mcp import tools as T
+from wow_forever_coach.mcp.store import Store as MStore
+from wow_forever_coach.stores import parse_t
 
 
 def _purse(rows: list[dict]) -> list[dict]:
@@ -55,7 +55,7 @@ def test_gold_per_level_on_the_page_answer_and_the_levels_tool(tmp_path, monkeyp
     assert [e["at"] for e in activity] == sorted((e["at"] for e in activity), reverse=True)
     # Three figures for a level with readings: training priced, income = net + spent. The net is the
     # purse's moves that start in level 23, read from the snapshots themselves (the demo sells its cloth
-    # at the auction house every third town visit since #737, and its route moves with Polestar's).
+    # at the auction house every third town visit since sam-dumont/wow-mcp#737, and its route moves with Polestar's).
     net = sum(int(b["money_copper"]) - int(a["money_copper"])
               for a, b in zip(_purse(rows), _purse(rows)[1:], strict=False) if int(a["level"]) == 23)
     assert page[23] == {"net_copper": net, "income_copper": net + 2500, "spent_copper": 2500, "to_level": 24,
@@ -73,7 +73,7 @@ def test_gold_per_level_on_the_page_answer_and_the_levels_tool(tmp_path, monkeyp
 def test_the_auction_threshold_reads_the_same_purse():
     """ahsource.gold_per_level's net over its window is the sum of the
     layer's moves over the same readings: one purse, two spans."""
-    from wowstats.analysis import copies
+    from wow_forever_coach.analysis import copies
 
     rows = D.base_rows()
     snaps = [r for r in rows if r["feed"] == "wow-character" and r.get("char") == D.CHAR

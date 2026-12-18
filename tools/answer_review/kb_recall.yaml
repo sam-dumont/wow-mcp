@@ -2,7 +2,7 @@
 # Each fact: the question a player would ask (the audit's natural kb_search query), the KB row ids that state the
 # fact (any one in the first page counts), and the audit's class: served, not_served (in the KB, a tool or search
 # missed it) or absent (not in the KB: an expected failure, with why). Row ids, never row text: the test checks
-# that a row is found, which is behaviour (#547). tests/test_kb_recall.py reads this file.
+# that a row is found, which is behaviour (sam-dumont/wow-mcp#547). tests/test_kb_recall.py reads this file.
 #
 # baseline: facts found in kb_search's first page (its default limit) when the set was made. The test fails when
 # fewer are found, less those whose rows left the index (a KB refresh that renames rows updates the set). Raise it

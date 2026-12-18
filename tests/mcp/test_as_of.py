@@ -2,7 +2,7 @@
 the snapshot it was computed from (review, 2026-11-23: the page and the AI
 could answer from different data, and nothing in an answer said which).
 
-The MCP reads through the page's event cache (wowstats.mcp.store), so both
+The MCP reads through the page's event cache (wow_forever_coach.mcp.store), so both
 sides stand on one snapshot; these tests run every tool on that real path
 (the fixture's stores over HTTP, nothing patched)."""
 
@@ -13,11 +13,11 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from tests.mcp import fakes
-from wowstats import eventcache, ui
-from wowstats.analysis import copies, drive, runner, statefiles
-from wowstats.mcp import tools
-from wowstats.mcp.store import Store
-from wowstats.plan import planner
+from wow_forever_coach import eventcache, ui
+from wow_forever_coach.analysis import copies, drive, runner, statefiles
+from wow_forever_coach.mcp import tools
+from wow_forever_coach.mcp.store import Store
+from wow_forever_coach.plan import planner
 
 CHAR = fakes.CHAR
 NEWEST = max(datetime.fromisoformat(r["_time"].replace("Z", "+00:00")) for r in fakes.RAW).astimezone(UTC).strftime(
@@ -206,7 +206,7 @@ def stored(ctx, name: str, bare: dict) -> dict:
 def test_an_answer_kept_across_an_upload_says_the_data_a_new_one_would(lab, name):
     """An upload the answer didn't read keeps its stored body (prebuilt: its inputs didn't move), but
     the snapshot moved: a rebuild that kept it said the last snapshot's as_of, a build from nothing the
-    new one (the parity check of tools/loadtest/rebuild_perf.py, after #854)."""
+    new one (the parity check of tools/loadtest/rebuild_perf.py, after sam-dumont/wow-mcp#854)."""
     ctx, raw, *_ = lab
     kept = tools.call(ctx, name, {"char": CHAR}, bare=True)
     assert stored(ctx, name, kept) == call(ctx, name, {})

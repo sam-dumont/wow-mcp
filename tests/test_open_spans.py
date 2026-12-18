@@ -10,8 +10,8 @@ from datetime import datetime, timedelta
 import pytest
 
 from tests import degraded as D
-from wowstats.analysis import copies, prep
-from wowstats.plan import facts as F
+from wow_forever_coach.analysis import copies, prep
+from wow_forever_coach.plan import facts as F
 
 pytestmark = pytest.mark.usefixtures("demo_clock")
 

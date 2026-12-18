@@ -1,5 +1,5 @@
-"""Dated facts and corroboration (wowstats.kb.facts): fixtures only,
-no value of the shipped KB pinned (#547)."""
+"""Dated facts and corroboration (wow_forever_coach.kb.facts): fixtures only,
+no value of the shipped KB pinned (sam-dumont/wow-mcp#547)."""
 
 from __future__ import annotations
 
@@ -8,9 +8,9 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from wowstats.analysis import kb
-from wowstats.kb import facts as kbfacts
-from wowstats.kb import schema as kbschema
+from wow_forever_coach.analysis import kb
+from wow_forever_coach.kb import facts as kbfacts
+from wow_forever_coach.kb import schema as kbschema
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "kb"))
 

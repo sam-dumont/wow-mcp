@@ -17,7 +17,7 @@ the link, wherever the data's credits are. We do: here, in
 `item-sources.json` also holds `trainer_costs`: what a trainer charges to
 teach each recipe, from `Data/Recipes.lua`'s `recipeInfo` (`tc`, copper),
 labelled `s` when ForeverDB saw it at a Forever trainer (`tf`) and `k`
-(Classic data) when not. The profession routes (`wowstats.crafting`) price
+(Classic data) when not. The profession routes (`wow_forever_coach.crafting`) price
 trainer recipes with it and name the data version and build (owner's yes,
 2026-12-01; same terms and credit). A `k` price is Classic trainer data
 through ForeverDB's data (ForeverDB's notice does not name Recipes.lua's

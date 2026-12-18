@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from wowstats import project  # noqa: E402
+from wow_forever_coach import project  # noqa: E402
 
 ARCHIVE = "roster-3d.tar.gz"
 MAX_BYTES = 256 * 1024 * 1024

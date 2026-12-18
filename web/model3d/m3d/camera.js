@@ -2,7 +2,7 @@
 	wow.export (https://github.com/Kruithne/wow.export)
 	Authors: Kruithne <kruithne@gmail.com>
 	License: MIT (LICENSE-wow.export.txt)
-	Ported for wow-stats from components/model-viewer-gl.js (PerspectiveCamera)
+	Ported for wow-forever-coach from components/model-viewer-gl.js (PerspectiveCamera)
 	and 3D/camera/CharacterCameraControlsGL.js (drag turns the model, not
 	the camera). Pointer events in place of mouse events, so a finger turns
 	it too; no pan, no wheel zoom (the frame sits in a scrolling page). The

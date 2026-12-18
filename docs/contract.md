@@ -2,7 +2,7 @@
 
 **For:** contributors and anyone writing their own sender.
 
-What `shipper/wow_stats.py` sends and `wow-stats ui` reads. Any receiver that stores the lines in VictoriaLogs with `feed` as a stream field works; the compose kit's is `POST /ingest` on the UI.
+What `shipper/wow_stats.py` sends and `wow-forever-coach ui` reads. Any receiver that stores the lines in VictoriaLogs with `feed` as a stream field works; the compose kit's is `POST /ingest` on the UI.
 
 ## Transport
 
@@ -33,7 +33,7 @@ Ingest sets `component: wow` on every line and forwards to `/insert/jsonline` wi
 
 ### `source_id`
 
-The server keeps the newest `_time` per `source_id`, then the highest `rev`. An id built from content alone (bags, a quest set, `altoholic:<kind>:<char>:<hash>`) is told apart by `_time` too: the same state seen later is a second observation (`wowstats/stores.py` `record_id`).
+The server keeps the newest `_time` per `source_id`, then the highest `rev`. An id built from content alone (bags, a quest set, `altoholic:<kind>:<char>:<hash>`) is told apart by `_time` too: the same state seen later is a second observation (`wow_forever_coach/stores.py` `record_id`).
 
 Never sent: the Battle.net account id or the account folder name.
 

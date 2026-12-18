@@ -1,4 +1,4 @@
-"""How old the kept analysis is (wowstats.mcp.auto, Service.age): the
+"""How old the kept analysis is (wow_forever_coach.mcp.auto, Service.age): the
 server's own timer (timer_of, the one definition of "out of date": play
 since the analysis against ANALYSIS_STALE_PLAYED_HOURS), computed from the
 stored events with no model and no provider, for the page's mark and the
@@ -14,10 +14,10 @@ from datetime import datetime
 import pytest
 
 from tests import degraded as D
-from wowstats.analysis import prep, statefiles
-from wowstats.mcp import auto, tools
-from wowstats.mcp.store import Store
-from wowstats.stores import SourceError, parse_t
+from wow_forever_coach.analysis import prep, statefiles
+from wow_forever_coach.mcp import auto, tools
+from wow_forever_coach.mcp.store import Store
+from wow_forever_coach.stores import SourceError, parse_t
 
 LAB = {"ANALYSIS_STALE_PLAYED_HOURS": "15"}  # the lab's; no provider: none is needed
 OFF = ("2026-11-13T00:00:00Z", "2026-11-14T00:00:00Z")  # /psrec off for that day: levels 40 to 43
@@ -181,7 +181,7 @@ def test_every_place_that_names_the_version_the_server_serves_names_the_same_one
     (play_analysis, the page's chips, analysis_brief's list) compares with
     the running server's, and the last run's build is said as the last
     run's."""
-    from wowstats.analysis import manifest
+    from wow_forever_coach.analysis import manifest
 
     now = prep.PREP_VERSION
     judged, made_on, rechecked = now - 17, now - 13, now - 5

@@ -19,8 +19,8 @@ sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests.test_browser import Catalog, wait_count  # noqa: E402
 from tests.test_public_view import CHAR, PoisonStore  # noqa: E402
-from wowstats import dataversions, itemcard, ui  # noqa: E402
-from wowstats.plan import facts  # noqa: E402
+from wow_forever_coach import dataversions, itemcard, ui  # noqa: E402
+from wow_forever_coach.plan import facts  # noqa: E402
 
 CHECK_MS = 3 * 60 * 1000  # app.js NEWS_EVERY_MS
 

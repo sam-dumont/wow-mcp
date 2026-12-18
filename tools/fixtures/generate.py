@@ -27,7 +27,7 @@ boats; and Testhunter-Fixture, a level 1 Dwarf hunter who has done nothing.
     tests/data/analysis-events.jsonl.gz   the priest's first four sessions
     tests/analysis/stockade_trip.jsonl.gz the Stockade trip, plus one stray
                                           event of the hunter
-    plan-inputs.json.gz                   wowstats.plan.facts.extract on all
+    plan-inputs.json.gz                   wow_forever_coach.plan.facts.extract on all
                                           fifteen sessions (derived)
     plan-inputs-level1.json.gz            the same for the hunter (derived)
     gear-priest.json.gz                   the full view's gear answer (derived)
@@ -201,7 +201,7 @@ GAME = ROOT / "tests" / "data" / "fixture-game.json.gz"
 
 def game_from_kb() -> dict:
     """The quests and creatures the generator reads, parsed from the KB."""
-    from wowstats.analysis import kb
+    from wow_forever_coach.analysis import kb
 
     db = kb.build({"KB_GAME_TABLES": "off"}).db
     npcs: dict[str, list] = {}
@@ -235,8 +235,8 @@ class Game:
     area (the frozen GAME), the route's guides and their step kinds."""
 
     def __init__(self):
-        from wowstats import route
-        from wowstats.plan import facts
+        from wow_forever_coach import route
+        from wow_forever_coach.plan import facts
 
         self.ref = route.reference()
         self.facts = facts
@@ -591,7 +591,7 @@ class Player:
     def boat(self, to_zone: str, subzone: str) -> None:
         """The Recorder's ride flag, on at the dock and off at the route's
         other end: the two records carry the dock's own point (Polestar's
-        TravelData, as the prep reads a ride: wowstats.analysis.prep._rides),
+        TravelData, as the prep reads a ride: wow_forever_coach.analysis.prep._rides),
         the character's place otherwise unchanged. No route between the two
         zones: the flag where the character stands, which is no ride."""
         a, b = docks(self.map_id, MAPS[to_zone])
@@ -1038,17 +1038,17 @@ def sessions_priest(p: Player) -> dict:
 def gear_sheet(p: Player) -> None:
     """The newest character sheet (Syndicator and friends): what is worn,
     the professions, the spec."""
-    from wowstats.gear import refdata as gearrefdata
+    from wow_forever_coach.gear import refdata as gearrefdata
 
     ref = gearrefdata.reference()
     names = ref.data.get("names") or {}
     items = []
     # Drops and crafts only, besides the quest rewards the script hands in:
-    # an item only a quest gives would mark that quest done (wowstats.quests).
+    # an item only a quest gives would mark that quest done (wow_forever_coach.quests).
     # The chest is his own tailoring, Lesser Wizard's Robe (spell 6690, a
     # trainer's recipe): live by its client recipe whatever ForeverDB lists.
     # Greater Adept's Robe (6264) had only ForeverDB's craft list, which
-    # dropped it on 2026-12-13 (KB watch #816).
+    # dropped it on 2026-12-13 (KB watch sam-dumont/wow-mcp#816).
     base = {2: 273457, 3: 4315, 5: 5766, 6: 7000, 9: 3647, 11: 6463, 12: 1156, 13: 273298, 15: 4311}
     worn = {**base, **p.worn}
     slot_names = {1: "Head", 2: "Neck", 3: "Shoulder", 4: "Shirt", 5: "Chest", 6: "Waist", 7: "Legs", 8: "Feet",
@@ -1089,7 +1089,7 @@ def synthetic_card(iid: int) -> dict:
     """An item card the product would read from the client's tables (sell
     price, quality, binding), made up from the gear reference so the
     generator runs offline: what the fixtures' loot values come from."""
-    from wowstats.gear import refdata as gearrefdata
+    from wow_forever_coach.gear import refdata as gearrefdata
 
     info = gearrefdata.reference().item(iid) or {}
     q = info.get("quality", 1)
@@ -1099,15 +1099,15 @@ def synthetic_card(iid: int) -> dict:
 
 
 def plan_inputs(rows: list[dict], char: str, now: float) -> dict:
-    """wowstats.plan.facts.gather's work on these events, without a store:
+    """wow_forever_coach.plan.facts.gather's work on these events, without a store:
     the same calls, the item cards from synthetic_card."""
-    from wowstats import route
-    from wowstats.analysis import kb, prep
-    from wowstats.gear import advice as gearadvice
-    from wowstats.gear import dungeons as geardungeons
-    from wowstats.gear import sheets as gearsheets
-    from wowstats.gear import tables as geartables
-    from wowstats.plan import facts
+    from wow_forever_coach import route
+    from wow_forever_coach.analysis import kb, prep
+    from wow_forever_coach.gear import advice as gearadvice
+    from wow_forever_coach.gear import dungeons as geardungeons
+    from wow_forever_coach.gear import sheets as gearsheets
+    from wow_forever_coach.gear import tables as geartables
+    from wow_forever_coach.plan import facts
 
     knowledge = kb.build({"KB_GAME_TABLES": "off"})
     advice, loot = None, {}
@@ -1124,7 +1124,7 @@ def plan_inputs(rows: list[dict], char: str, now: float) -> dict:
     inp = facts.extract(db, knowledge, route.reference(), advice=advice, scans=scans, state={}, now=now, loot=loot,
                         bags=gearsheets.newest_bags(mine), cards=synthetic_card)
     inp["who"]["char"] = inp["who"].get("char") or char
-    # As recorded before quests.completed's inference (#43): the hand-ins the
+    # As recorded before quests.completed's inference (sam-dumont/wow-mcp#43): the hand-ins the
     # Recorder saw, nothing inferred, and no instance-entry rule yet. The
     # tests that add the inference and the rule start from here.
     inp["quests_done"] = sorted({int(r["quest_id"]) for r in mine if r.get("kind") == "turnin"})
@@ -1135,11 +1135,11 @@ def plan_inputs(rows: list[dict], char: str, now: float) -> dict:
 
 
 def gear_answer(rows: list[dict], char: str) -> dict:
-    """The full view's /api/gear answer (wowstats.views.Views.gear) for the
+    """The full view's /api/gear answer (wow_forever_coach.views.Views.gear) for the
     newest sheet: game data and the addon's sheet only."""
-    from wowstats.gear import advice as gearadvice
-    from wowstats.gear import refdata as gearrefdata
-    from wowstats.gear import sheets as gearsheets
+    from wow_forever_coach.gear import advice as gearadvice
+    from wow_forever_coach.gear import refdata as gearrefdata
+    from wow_forever_coach.gear import sheets as gearsheets
 
     sh, level, zone, done = gearsheets.newest_sheet(rows)
     advice = gearadvice.advise(gearrefdata.reference(), sh, level=level, zone=zone, done=done)
@@ -1274,7 +1274,7 @@ DALARAN_MOBS = [247003, 247001, 246600]  # Starving Arcane's three kinds
 DALARAN_BOSSES = [245999, 247126, 246003, 246008, 246016]
 RFK_MOBS = [4435, 4436, 4437, 4438]
 RFK_BOSSES = [4424, 4428, 4420, 4422, 4421]
-# What the auction house lists (#656): real Auctionator scans of Forever's
+# What the auction house lists (sam-dumont/wow-mcp#656): real Auctionator scans of Forever's
 # market, cloth, herbs, enchanting materials and tailored gear around his
 # level, the upgrade among them (tools/fixtures/demo-ah-prices.json, rebuilt
 # by demo_prices.py). One scan per faction house: Horde characters read
@@ -1753,7 +1753,7 @@ def sessions_demo_46(p: Player, end_marks: dict) -> None:
 
     # 32. Thu 5 Nov: Zul'Farrak at 45; 46 on Gahz'rilla. Troll Temper, taken
     # from Trenton Lighthammer in Gadgetzan on the way, is handed in there
-    # after the run: a dungeon quest turned in outside (wowstats.dungeonquests).
+    # after the run: a dungeon quest turned in outside (wow_forever_coach.dungeonquests).
     p.rested += 2400
     p.login(local(2026, 11, 5, 19, 10), "Tanaris", "Gadgetzan")
     p.accept(q[TROLL_TEMPER])
@@ -2191,13 +2191,13 @@ def in_forever(rows: list[dict]) -> None:
     Forever, ForeverDB has Classic's data only)
     once sat in his trinket slot (owner, 2026-11-24)."""
     from tools.fixtures.roster import TROLL_MAGE_LOADOUT
-    from wowstats import crafting, forever, itemdata
+    from wow_forever_coach import crafting, forever, itemdata
 
     fdb = (itemdata.sources_data() or {}).get("items") or {}
     polestar = json.loads((ROOT / "data" / "gear-reference.json").read_text(encoding="utf-8"))["sources"]
     polestar.update({iid: drops for iid, drops in (forever.data().get("dungeon_drops") or {}).items()
                      if any(d["via"] == "polestar-recording" for d in drops)})
-    # A client recipe with a way to learn it (wowstats.crafting.gear_sources),
+    # A client recipe with a way to learn it (wow_forever_coach.crafting.gear_sources),
     # the gear reference's own fallback when ForeverDB lists no source.
     crafts = crafting.gear_sources()
     bad = {}
@@ -2301,7 +2301,7 @@ BNET_STEP = 120     # seconds between pushes (the exporter pushes every minute)
 
 def bnet_series(rows: list[dict], now: float, days: int = 21, look: list[dict] | None = None) -> list[dict]:
     """The Battle.net exporter's series for the demo character
-    (wowstats.exporter.poll_profile), as VictoriaMetrics' /api/v1/import
+    (wow_forever_coach.exporter.poll_profile), as VictoriaMetrics' /api/v1/import
     takes them: the profile, the look (client option and choice IDs), the equipment,
     the item level, the talents and the Legacy achievement, each read once
     a day at BNET_READ_HOUR and pushed every BNET_STEP seconds, over the
@@ -2389,7 +2389,7 @@ def shifted(r: dict, secs: int) -> dict:
 
 # The fixtures made by the product's own code from the played events (the
 # planner's inputs, the gear answer): built at test time, never committed
-# (tests/derived.py, its cache keyed by this file, wowstats/, data/ and the
+# (tests/derived.py, its cache keyed by this file, wow_forever_coach/, data/ and the
 # frozen game). Committed, they changed with every planner or data change
 # (20 to 44 times each from 2026-11-20 to 11-25) and conflicted on every PR.
 DERIVED = ("tests/data/plan-inputs.json.gz", "tests/data/plan-inputs-level1.json.gz", "tests/data/gear-priest.json.gz")

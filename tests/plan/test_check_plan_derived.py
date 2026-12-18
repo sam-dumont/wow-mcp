@@ -7,10 +7,10 @@ from __future__ import annotations
 
 import pytest
 
-from wowstats.mcp import derived as D
-from wowstats.mcp import tools
-from wowstats.plan import estimate as E
-from wowstats.plan import store
+from wow_forever_coach.mcp import derived as D
+from wow_forever_coach.mcp import tools
+from wow_forever_coach.plan import estimate as E
+from wow_forever_coach.plan import store
 
 CHAR = "Testpriest-Fixture"
 

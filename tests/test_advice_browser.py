@@ -20,8 +20,8 @@ sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests.test_browser import Catalog, settled, unfold, wait_count  # noqa: E402
 from tests.test_public_view import CHAR, PoisonStore  # noqa: E402
-from wowstats import itemcard, links, publish, static, ui  # noqa: E402
-from wowstats.plan import facts  # noqa: E402
+from wow_forever_coach import itemcard, links, publish, static, ui  # noqa: E402
+from wow_forever_coach.plan import facts  # noqa: E402
 
 WOWHEAD = re.compile("^" + re.escape(links.WOWHEAD_BASE) + r"/(item|quest|npc|spell|zone|object)=\d+$")
 FOREVERDB = "https://foreverdb.net/"  # its credit link, as the browser resolves it
@@ -135,7 +135,7 @@ def test_slot_click_opens_the_comparison(site, pw, engine, width):
         assert "You wear" in text and "Best replacement" in text and "Where to get it" in text
         # No arithmetic or scoring provenance: neither "new − x worn" nor
         # Polestar's score, weights or route (none of its scoring is read,
-        # wowstats/gear). Polestar's Codex as a drop's source is credit
+        # wow_forever_coach/gear). Polestar's Codex as a drop's source is credit
         # (its link, test_character_tab_links_item_pages_and_sources), not that.
         assert not re.search(r"Polestar\W*s? (?:score|weights?|route)|new − [\d.]+ worn", text), \
             "the score's arithmetic is not shown"
@@ -227,8 +227,8 @@ def test_character_tab_links_item_pages_and_sources(site, pw, engine):
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
 @pytest.mark.parametrize("scheme", ["dark", "light"])
 def test_each_upgrade_says_who_it_is_built_for(site, pw, engine, scheme):
-    """Every upgrade row carries its fit line (wowstats/gearfit.py): Testpriest
-    is Shadow at 32, so a healer's piece (Embalmed Shroud until the #208
+    """Every upgrade row carries its fit line (wow_forever_coach/gearfit.py): Testpriest
+    is Shadow at 32, so a healer's piece (Embalmed Shroud until the sam-dumont/wow-mcp#208
     regen; the fixture's first one now) reads as not made for his spec but
     fine while levelling (he still heals himself before Shadowform), and its
     comparison names the piece built for him instead. WOW_SHOTS=<dir> saves
@@ -282,7 +282,7 @@ def test_each_upgrade_says_who_it_is_built_for(site, pw, engine, scheme):
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
 @pytest.mark.parametrize("width", [1920, 390])
 def test_every_upgrade_row_says_how_hard_it_is(site, pw, engine, width):
-    """The effort class (wowstats.gear EFFORT) next to the source on every
+    """The effort class (wow_forever_coach.gear EFFORT) next to the source on every
     upgrade row, in both views (owner, 2026-11-24: the 0.10.0 notes promised
     it; the page said it only under "Best possible"). Each pill reads the
     upgrade's own effort, and none pushes the row wider than the page."""
@@ -417,7 +417,7 @@ def test_weights_copy_for_forever_leveling_bis(site, pw, engine, width):
     try:
         pg.click("#cat-upgrades")
         box = pg.locator("#advice .wexport")
-        assert "Weights from wow-stats" in box.inner_text() and "/bis" in box.inner_text()
+        assert "Weights from wow-forever-coach" in box.inner_text() and "/bis" in box.inner_text()
         for label, key in (("Copy as Pawn scale", "pawn"), ("Copy for Forever Leveling BiS", "flb")):
             box.locator("button", has_text=label).click()
             assert box.locator("textarea").input_value() == gear["export"][key]
@@ -431,9 +431,9 @@ def test_published_and_owner_show_the_same_acquisition_at_phone_width(tmp_path, 
     from datetime import date, timedelta
 
     from tests.conftest import Running
-    from wowstats import insights
-    from wowstats.gear import advice as gearadvice
-    from wowstats.gear import refdata as gearrefdata
+    from wow_forever_coach import insights
+    from wow_forever_coach.gear import advice as gearadvice
+    from wow_forever_coach.gear import refdata as gearrefdata
 
     day = date.today().isoformat()
     old_day = (date.today() - timedelta(days=2)).isoformat()

@@ -4,9 +4,9 @@ and a proxy can't put a no-login full view on the internet (S4)."""
 import pytest
 
 from tests.test_public_view import CHAR, fake_extras, make  # noqa: F401 - fixtures and helpers
-from wowstats import guard, ui
-from wowstats.plan import planner
-from wowstats.ui import ConfigError
+from wow_forever_coach import guard, ui
+from wow_forever_coach.plan import planner
+from wow_forever_coach.ui import ConfigError
 
 # ---------------------------------------------------------------- S5
 
@@ -42,7 +42,7 @@ def test_the_lock_maps_stay_bounded(monkeypatch):
     # A build that asks for another key (api_char asks for the roster) must not wait on itself.
     assert app.cached("a", lambda: app.cached("b", lambda: {"x": 1}))["x"] == 1
 
-    from wowstats.plan import facts
+    from wow_forever_coach.plan import facts
 
     monkeypatch.setattr(facts, "gather", lambda env, char, **kwargs: {})
     planner._CACHE.clear()
@@ -66,10 +66,10 @@ def test_two_stores_never_share_a_character_s_inputs(monkeypatch):
     """Each store's inputs are its own, whoever asked first: the write
     generation counts per location, so two stores of one process can both be
     at 1. Keyed without the location, a degraded copy's inputs (no rested
-    XP) answered the full demo's page for two minutes (#461, CI shard 1)."""
+    XP) answered the full demo's page for two minutes (sam-dumont/wow-mcp#461, CI shard 1)."""
     from types import SimpleNamespace
 
-    from wowstats.plan import facts
+    from wow_forever_coach.plan import facts
 
     monkeypatch.setattr(facts, "gather", lambda env, char, store=None, **k: {"from": store.vl_url})
     monkeypatch.setattr(planner, "_CACHE", {})

@@ -845,7 +845,7 @@ def test_never_the_real_wow_folder(shipper, tmp_path):
     refuses anything else, and --talents-check needs a person at a terminal."""
     assert shipper.SANDBOX and all(shipper.in_temp(c) for c in shipper.WOW_CANDIDATES)
     # Outside every temp directory, and nothing there: the guards refuse before any read.
-    outside = Path.home() / "wow-stats-test-no-such-folder" / "_forever_"
+    outside = Path.home() / "wow-forever-coach-test-no-such-folder" / "_forever_"
     assert not outside.exists() and not shipper.in_temp(outside)
     real = tmp_path / "c.toml"
     real.write_text(f'wow_dir = "{outside.as_posix()}"\n')
@@ -855,9 +855,9 @@ def test_never_the_real_wow_folder(shipper, tmp_path):
                               capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
 
     # Under the tests: refused, whatever the command.
-    r = run({**os.environ, "WOW_STATS_CONFIG": str(real)}, "--dry-run")
+    r = run({**os.environ, "WOW_FOREVER_COACH_CONFIG": str(real)}, "--dry-run")
     assert r.returncode != 0 and "NO_REAL_WOW=1: refusing the WoW folder" in r.stderr and r.stdout == ""
     # Outside the tests, --talents-check still needs a person at a terminal.
     env = {k: v for k, v in os.environ.items() if k != "NO_REAL_WOW"}
-    r = run({**env, "WOW_STATS_CONFIG": str(real)}, "--talents-check")
+    r = run({**env, "WOW_FOREVER_COACH_CONFIG": str(real)}, "--talents-check")
     assert r.returncode == 2 and "run it yourself, in a terminal" in r.stderr and r.stdout == ""

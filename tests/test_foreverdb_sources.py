@@ -1,6 +1,6 @@
 """ForeverDB.net's addon data: the strict reader, the export's mapping, the
 committed file, the gear advice's words for it, and the refresh's gates
-(tools/foreverdb_sources, wowstats.gear, tools/kb). Owner, 2026-11-24."""
+(tools/foreverdb_sources, wow_forever_coach.gear, tools/kb). Owner, 2026-11-24."""
 
 from __future__ import annotations
 
@@ -119,14 +119,14 @@ def test_a_licence_file_that_moved_is_a_problem(tmp_path):
 
 @pytest.fixture(scope="module")
 def ref():
-    from wowstats.gear import refdata as gearrefdata
+    from wow_forever_coach.gear import refdata as gearrefdata
 
     return gearrefdata.reference()
 
 
 def words(ref, item: int) -> list[str]:
-    from wowstats.gear import bis as gearbis
-    from wowstats.gear import sources as gearsources
+    from wow_forever_coach.gear import bis as gearbis
+    from wow_forever_coach.gear import sources as gearsources
 
     who = gearsources.Who(cls="MAGE", level=33, side=2, race_id=5, professions={}, done=set(), zone=None)
     out = []
@@ -138,7 +138,7 @@ def words(ref, item: int) -> list[str]:
 
 
 def test_every_source_says_where_and_how_sure(ref):
-    from wowstats.gear import tables as geartables
+    from wow_forever_coach.gear import tables as geartables
 
     # Death Speaker Scepter: a boss drop players saw, with the kills it stands on.
     assert any("Death Speaker Jargba" in w and "Razorfen Kraul" in w and "kills" in w and geartables.SOURCE_CREDIT["name"] in w
@@ -150,8 +150,8 @@ def test_every_source_says_where_and_how_sure(ref):
 
 
 def test_sources_are_credited():
-    from wowstats.gear import bis as gearbis
-    from wowstats.gear import tables as geartables
+    from wow_forever_coach.gear import bis as gearbis
+    from wow_forever_coach.gear import tables as geartables
 
     tree = {"slots": [{"best": {"sources": [{"kind": "quest", "via": "foreverdb"}]}}]}
     assert gearbis.sources_credited(tree)
@@ -230,9 +230,9 @@ def test_the_codex_checks_a_sighting(monkeypatch):
     2026-12-07): the Codex's Forever recordings name Magmatus. Two
     observations disagree, so the answer leads with the Codex's boss, said
     uncertain, ForeverDB's sighting beside it with its sample."""
-    from wowstats.gear import refdata
-    from wowstats.gear import refdata as gearrefdata
-    from wowstats.gear import sources as gearsources
+    from wow_forever_coach.gear import refdata
+    from wow_forever_coach.gear import refdata as gearrefdata
+    from wow_forever_coach.gear import sources as gearsources
 
     monkeypatch.setattr(refdata, "_CODEX", [{"provenance": {"l": "Polestar's recordings on Forever", "q": "Questie"},
                                        "items": {"1": [[61316, "Magmatus", None, 9, "lq"]],
@@ -265,7 +265,7 @@ def test_the_ten_drop_errors_against_the_codex(ref):
     """The demo validation's ten drop claims (2026-12-07, F2) on the
     committed files: the Codex's boss where ForeverDB credited another,
     said uncertain with ForeverDB's sighting; agreeing bosses firm."""
-    from wowstats.gear import refdata as gearrefdata
+    from wow_forever_coach.gear import refdata as gearrefdata
 
     if not gearrefdata.codex_drops():
         pytest.skip("no data/codex-drops.json")
@@ -287,7 +287,7 @@ def test_a_boss_without_a_creature_id_keeps_its_name(ref):
     """Infurnus and Durgen Dirgehammer have no creature id in ForeverDB's
     loot: the dungeon list called their loot "trash" (demo validation,
     2026-12-07). Every named boss drop keeps its name in instance_loot."""
-    from wowstats.gear import dungeons as geardungeons
+    from wow_forever_coach.gear import dungeons as geardungeons
 
     named = {int(iid) for iid, ss in ref.data["sources"].items()
              for s in ss if s.get("kind") == "drop" and s.get("npc_name") and not s.get("npc")}

@@ -148,7 +148,7 @@ def test_the_model_sees_known_lines_marked_and_its_skips_become_refusals_or_mapp
 
 
 def test_a_line_the_model_calls_known_by_its_group_id_is_a_mapping(tmp_path):
-    # 8 Dec 2026 (#733): the model is shown group ids; three lines answered `known` with one fell through.
+    # 8 Dec 2026 (sam-dumont/wow-mcp#733): the model is shown group ids; three lines answered `known` with one fell through.
     with kbtest.use(tmp_path, {"research/pvp.json": {
             "groups": {"pvp:G:1": {}}, "notes": [{"id": "pvp:G:1:n1", "statement": "pvp:G:1", "text": "x"}]}}):
         ids = coverage.kb_ids()
@@ -189,7 +189,7 @@ def test_the_watch_adds_every_thread_a_blue_posted_in_back_to_the_last_scan():
 
 
 def test_an_mvp_reply_is_not_a_blue_post():
-    # 2026-12-08 (#694): a name-change thread whose only tracked reply was a support MVP's ("cs-mvp").
+    # 2026-12-08 (sam-dumont/wow-mcp#694): a name-change thread whose only tracked reply was a support MVP's ("cs-mvp").
     state = {"official": [], "staff_threads": {"forum": FORUM, "category": "c/1", "max_pages": 1,
                                                "known": "2026-12-07T00:00:00Z"}}
     topic = {"posts_count": 40, "last_posted_at": "x"}
@@ -209,7 +209,7 @@ def test_an_mvp_reply_is_not_a_blue_post():
 
 
 def test_a_found_thread_is_unread_in_the_format_every_reader_parses_and_read_first():
-    # 2026-12-08 (#694): found threads kept "" known; the cap stopped the pass before them, and "" reached main.
+    # 2026-12-08 (sam-dumont/wow-mcp#694): found threads kept "" known; the cap stopped the pass before them, and "" reached main.
     entry = watch.thread_entry(FORUM, 7)
     assert entry["known"] == web.UNREAD and refresh.read_posts(web.UNREAD) == 0
     n, what = web.UNREAD.split(" posts, ")
@@ -227,7 +227,7 @@ def test_a_found_thread_is_unread_in_the_format_every_reader_parses_and_read_fir
 
 
 def test_a_short_line_counts_and_only_the_markup_makes_a_heading():
-    # #699: "Berserk talent removed." (3 words, a change) was left out as a heading by its length.
+    # sam-dumont/wow-mcp#699: "Berserk talent removed." (3 words, a change) was left out as a heading by its length.
     cooked = ("<h2>Hotfixes</h2><p><strong>Classes</strong></p><ul>"
               "<li><strong>Druid</strong><ul><li>Berserk talent removed.</li><li>Maul fixed.</li></ul></li>"
               "<li>Darkshore<ul><li>A quest item drops more often.</li></ul></li>"
@@ -257,7 +257,7 @@ def test_the_merge_list_takes_a_new_staff_thread_and_nothing_else():
 
 
 def test_the_7_dec_fixes_reach_the_answers_that_name_their_subjects():
-    from wowstats import balance, kbrows
+    from wow_forever_coach import balance, kbrows
 
     got = kbrows.official_for(kbrows.answer_subjects({"professions": [{"profession": "Tailoring"}]}))
     assert any("Cenarion Herb Bag" in r[0] and "Mishta" in r[2] for r in got["rows"])
@@ -277,7 +277,7 @@ def test_every_mapping_of_the_audited_posts_names_a_record_the_kb_holds():
 
 
 def test_a_mapping_follows_its_record_when_a_run_closes_or_removes_it():
-    # 8 Dec 2026 (#703): the run superseded refresh-2026-11-20:hotfixes-3 and two mappings still named its note.
+    # 8 Dec 2026 (sam-dumont/wow-mcp#703): the run superseded refresh-2026-11-20:hotfixes-3 and two mappings still named its note.
     doc = {"posts": {"us.forums.blizzard.com/1/2": {"lines": 3, "refused": [], "mapped": [
         {"quote": "Cultivation now works on Mageroyal", "by": "economy-professions:refresh-2026-11-20:hotfixes-3:n2"},
         {"quote": "Lotus picks two", "by": "game-rules:KB-9:gone:1"},
@@ -311,7 +311,7 @@ def test_an_official_pages_line_reads_are_gated_under_its_url(tmp_path):
 
 
 def test_the_retry_counts_a_line_accounted_for_only_as_the_gate_will():
-    """16 Dec 2026 (#940): the retry took a short proposal quote, a skip without a reason and a `known` id the
+    """16 Dec 2026 (sam-dumont/wow-mcp#940): the retry took a short proposal quote, a skip without a reason and a `known` id the
     KB doesn't hold as accounted for; the entry and the gate didn't, and two hotfix lines were never asked again."""
     url = "https://worldofwarcraft.blizzard.com/en-us/news/24315281"
     lines = {0: ["Updated Skonk's list to be readable by everyone going on the quest.",

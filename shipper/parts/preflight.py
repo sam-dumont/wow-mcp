@@ -17,7 +17,7 @@ from pathlib import Path
 from . import common
 from .archive import addon_meta, versions_report
 from .combatlog import CL_LINE, cl_layout
-from .common import NO_WINDOW, VERSION, WINDOWS, _NoRedirect, accounts, char_sv_dirs, config_path
+from .common import NO_WINDOW, VERSION, WINDOWS, _NoRedirect, accounts, char_sv_dirs, config_path, env_value
 from .events import Out, char_of, iso
 from .lua import read_sv_versions
 from .ship import ship_settings
@@ -236,14 +236,14 @@ def server_check() -> tuple[bool, str, bool]:
 def agent_check() -> tuple[bool, str, bool] | None:
     """(ok, line, hard) for the background program (launchd on macOS, Task
     Scheduler on Windows); None elsewhere (no installer there)."""
-    if os.environ.get("WOW_STATS_NO_LOAD") == "1":
-        return False, "Background program: not started (WOW_STATS_NO_LOAD=1).", False
+    if env_value("WOW_FOREVER_COACH_NO_LOAD") == "1":
+        return False, "Background program: not started (WOW_FOREVER_COACH_NO_LOAD=1).", False
     if sys.platform == "darwin":
         tool = shutil.which("launchctl")
-        cmd = [tool, "print", f"gui/{os.getuid()}/local.wow-stats"] if tool else None
+        cmd = [tool, "print", f"gui/{os.getuid()}/local.wow-forever-coach"] if tool else None
     elif WINDOWS:
         tool = shutil.which("schtasks")
-        cmd = [tool, "/Query", "/TN", "wow-stats"] if tool else None
+        cmd = [tool, "/Query", "/TN", "wow-forever-coach"] if tool else None
     else:
         return None
     try:

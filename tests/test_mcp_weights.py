@@ -2,7 +2,7 @@
 
 The MCP built its Views with an empty Settings, so `weights` stayed empty
 there: once the planner scored from the doll's inputs (Views.gear_inputs,
-#64), the MCP's gear_options, dungeon_options and next_step scored the gear
+sam-dumont/wow-mcp#64), the MCP's gear_options, dungeon_options and next_step scored the gear
 for the add-on's spec while the page scored it for WEIGHTS. And the planner's
 cache didn't key on the spec, so whichever caller filled it first decided
 what the other one got. The demo priest here, with WEIGHTS asking for a spec
@@ -13,13 +13,13 @@ from __future__ import annotations
 import pytest
 
 from tests import degraded as D
-from wowstats import settings, ui
-from wowstats.gear import advice as gearadvice
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import weights as gearweights
-from wowstats.mcp import tools as T
-from wowstats.mcp.store import Store as MStore
-from wowstats.plan import planner
+from wow_forever_coach import settings, ui
+from wow_forever_coach.gear import advice as gearadvice
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import weights as gearweights
+from wow_forever_coach.mcp import tools as T
+from wow_forever_coach.mcp.store import Store as MStore
+from wow_forever_coach.plan import planner
 
 
 def _addon_spec() -> str:

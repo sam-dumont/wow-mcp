@@ -1,5 +1,5 @@
 """The knowledge base's lifecycle (tools/kb/lifecycle.py): a pass's dated file
-folds into the lanes as groups, notes and fact rows (wowstats.kbrows), one
+folds into the lanes as groups, notes and fact rows (wow_forever_coach.kbrows), one
 open row per key, a row closes only through `supersedes` into the history,
 expired groups leave, the digests keep 8 weeks and a one-line history, stale
 rows are re-verified, and the shipped KB is already what the weekly job would
@@ -24,10 +24,10 @@ import refresh  # noqa: E402
 import researchfacts  # noqa: E402
 
 from tests import kbtest  # noqa: E402
-from wowstats import kbcheck, kbrows  # noqa: E402
-from wowstats.kb import api  # noqa: E402
-from wowstats.kb import schema as kbschema  # noqa: E402
-from wowstats.kb import statements as kbstatements  # noqa: E402
+from wow_forever_coach import kbcheck, kbrows  # noqa: E402
+from wow_forever_coach.kb import api  # noqa: E402
+from wow_forever_coach.kb import schema as kbschema  # noqa: E402
+from wow_forever_coach.kb import statements as kbstatements  # noqa: E402
 
 ALLOW = kbschema.load_allow()
 TODAY = date(2026, 11, 20)
@@ -215,7 +215,7 @@ def test_digests_keep_eight_weeks_and_a_line_for_older_ones():
     r = lifecycle.run(t, TODAY)
     kept = t["news"]["digests"]
     assert [w["week"] for w in kept] == [f"2026-{m:02d}-01" for m in range(11, 3, -1)] + ["2026-01-01"]
-    # Past the 8 weeks, only the event still to come stays (wowstats.news shows it).
+    # Past the 8 weeks, only the event still to come stays (wow_forever_coach.news shows it).
     assert [it["title"] for it in kept[-1]["items"]] == ["Winter raid"]
     assert r["compacted"] == ["2026-03-01", "2026-02-01", "2026-01-01"]
     lines = t["history"]["weeks"]

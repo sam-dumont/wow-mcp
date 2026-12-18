@@ -1,7 +1,7 @@
-"""Tests' KB files (wowstats/kb): a small one from given documents, or the committed fixture rows.
+"""Tests' KB files (wow_forever_coach/kb): a small one from given documents, or the committed fixture rows.
 
     with kbtest.use(tmp_path, {"sources.json": {...}, "research/levelling.json": {...}}):
-        ...   # every reader and writer of this process reads that file (wowstats.kb.api.use)
+        ...   # every reader and writer of this process reads that file (wow_forever_coach.kb.api.use)
 
     kbtest.fixture_db(tmp_path)   # tests/fixtures/kbdb: a few rows of each document, for the api's own tests
 """
@@ -13,7 +13,7 @@ import json
 import shutil
 from pathlib import Path
 
-from wowstats.kb import api, store
+from wow_forever_coach.kb import api, store
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "kbdb"
 

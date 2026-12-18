@@ -1,4 +1,4 @@
-"""The state history's invariants (wowstats.analysis.state, design C9),
+"""The state history's invariants (wow_forever_coach.analysis.state, design C9),
 through prep.build on events shaped as the shipper sends them and /ingest
 stores them (nested values as JSON strings):
 
@@ -20,8 +20,8 @@ import json
 import random
 from datetime import UTC, datetime
 
-from wowstats import wowsims
-from wowstats.analysis import prep, state
+from wow_forever_coach import wowsims
+from wow_forever_coach.analysis import prep, state
 
 CHAR = "Hero-Alpha"
 T0 = 1794900000  # 2026-11-17
@@ -261,7 +261,7 @@ def test_saves_of_the_same_logout_do_not_outpace_each_other():
     assert (src[("level", "polestar")]["status"], src[("level", "polestar")]["changes_since"]) == ("outpaced", 1)
 
 
-# ---------------------------------------------------------------- review of #391
+# ---------------------------------------------------------------- review of sam-dumont/wow-mcp#391
 
 def _session(t0: float, seq: int, n: int = 5) -> list[dict]:
     """A Recorder session: a record every 200 s from t0 (one chunk header)."""
@@ -328,7 +328,7 @@ def test_a_build_with_no_events_still_has_the_state_tables():
     """The gear answer of a character with no events reads a copy of the
     advice alone (prep.advice_db): the state models' views bind on it, as on
     every prep build, the state tables empty."""
-    from wowstats.analysis import copies
+    from wow_forever_coach.analysis import copies
 
     db = prep.advice_db({}, "Hero-Alpha", "PRIEST", [])
     for t in state.TABLES:

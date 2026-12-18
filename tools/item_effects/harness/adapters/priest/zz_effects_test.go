@@ -1,6 +1,6 @@
 package priest
 
-// wow-mcp's (GPL-3.0): tools/item_effects copies this file into a WoWSims Forever checkout to hand
+// wow-forever-coach-mcp's (GPL-3.0): tools/item_effects copies this file into a WoWSims Forever checkout to hand
 // the package's own test-suite setup to zzeffects. Not part of WoWSims.
 
 import (

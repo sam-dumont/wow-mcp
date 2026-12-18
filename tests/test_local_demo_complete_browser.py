@@ -1,7 +1,7 @@
 """Check the full dashboard when dev/seed.py sends the nine demo histories to /ingest.
 
 This test runs the UI against a VictoriaLogs stand-in. It leaves out VictoriaMetrics,
-the client model store (the 3D files and, since #600, the item and talent icons: both come
+the client model store (the 3D files and, since sam-dumont/wow-mcp#600, the item and talent icons: both come
 from a player's own client) and the portrait renderer so it can check exactly what a player
 sees with event data alone. KIT_LACKS lists the expected messages for those inputs.
 The image CI smoke runs the Compose overlay with the real model store. The hosted
@@ -47,7 +47,7 @@ KIT_LACKS = (
     "Legacy points: unknown until Battle.net reads this account.",
     "No 3D model yet: the shipper sends the game files from your computer on its next run.",
 )
-# The icons come with the 3D files (wowstats.clienticons): without a shipper, an
+# The icons come with the 3D files (wow_forever_coach.clienticons): without a shipper, an
 # item's frame keeps its slot glyph or the drawn "?", and a talent its letter.
 # Never a broken image or the game's question mark.
 ICON_LACKS = ("icon missing: ", 'icon "?": ', "talent letter: ")
@@ -55,10 +55,10 @@ ICON_LACKS = ("icon missing: ", 'icon "?": ', "talent letter: ")
 # answers took 152 s on the Mac and 200 to 477 s on CI runners (Dec 2026).
 # It runs once per module, so it is timed here, not in the first test's
 # --timeout (pytest-timeout counts fixture setup by default: on a slow
-# runner the setup alone ate 477 of the 480 s, #626). The limit has to fire
+# runner the setup alone ate 477 of the 480 s, sam-dumont/wow-mcp#626). The limit has to fire
 # before ci.yml's 20-minute step does, with the rest of the kit's part
 # after it: 900 s could not (the part's other files add 190 to 300 s), so
-# the step ran out first and its log named nothing (#703). Nine CI runs
+# the step ran out first and its log named nothing (sam-dumont/wow-mcp#703). Nine CI runs
 # measured 280 to 467 s, a busy Mac 489 s; 720 s fails a slower start
 # with its log and leaves the part's other files about 400 s on the
 # slowest runner seen (1.5 times a fast one).
@@ -125,7 +125,7 @@ def base(tmp_path_factory):
            "VL_URL": store.url, "INGEST_PASSWORD": PASSWORD, "MODEL3D": "on", "WOW_ITEMS": "on",
            "HOME": str(home), "ANALYSIS_STATE_DIR": str(home / "analysis"), "MCP_STATE_DIR": ""}
     log = (home / "ui.log").open("wb")
-    proc = subprocess.Popen([sys.executable, "-m", "wowstats", "ui"], env=env, stdout=log, stderr=subprocess.STDOUT)
+    proc = subprocess.Popen([sys.executable, "-m", "wow_forever_coach", "ui"], env=env, stdout=log, stderr=subprocess.STDOUT)
     end = time.monotonic() + SETUP_LIMIT
     try:
         until(proc, lambda: bool(get(url + "/healthz")), home / "ui.log", end)
@@ -236,7 +236,7 @@ def still_busy(page, where: str, pending: dict, waits: dict[str, int], errors: l
 def check_section(page, section: str, found: dict[str, list[str]]) -> None:
     # No icon will come (no shipper): no wait for one. Waiting 90 s a
     # section for icons that never arrive ran browser (2/3) past its
-    # 20 minutes once #600 took the icons off Wowhead's host.
+    # 20 minutes once sam-dumont/wow-mcp#600 took the icons off Wowhead's host.
     icons = [g for g in icon_gaps(page, wait=False) if not g.startswith(ICON_LACKS)]
     got = kit_gaps(page) + icons
     if got:

@@ -18,7 +18,7 @@ def setup(shipper, tmp_path, monkeypatch, conf: str):
     (wow / "WTF" / "Config.wtf").write_text("SET x 1\n")
     (tmp_path / "config.toml").write_text(f"wow_dir = '{wow}'\narchive_dir = '{tmp_path / 'arch'}'\n"
                                           f"log_file = '{tmp_path / 'log'}'\n{conf}")
-    monkeypatch.setenv("WOW_STATS_CONFIG", str(tmp_path / "config.toml"))
+    monkeypatch.setenv("WOW_FOREVER_COACH_CONFIG", str(tmp_path / "config.toml"))
     monkeypatch.setattr(shipper, "QUIET_S", 0)
     monkeypatch.setattr(shipper.sys, "argv", ["wow_stats.py", "--no-ship"])
     return tmp_path / "arch"

@@ -22,7 +22,7 @@ from pathlib import Path
 import pytest
 
 from tests import test_tenancy as tt
-from wowstats import account
+from wow_forever_coach import account
 
 # The app with a friend on it (tests/test_tenancy.py), for the one-line installer.
 vl, env, server, friend_ready = tt.vl, tt.env, tt.server, tt.friend_ready
@@ -118,9 +118,9 @@ def fake_launchctl(bin_dir: Path, registered: bool) -> Path:
 
 
 def preflight(tmp_path: Path, conf: Path, registered=True, extra_env=None) -> tuple[int, str]:
-    penv = {k: v for k, v in os.environ.items() if not k.startswith("WOW_STATS")}
+    penv = {k: v for k, v in os.environ.items() if not k.startswith(("WOW_STATS", "WOW_FOREVER_COACH"))}
     fake = fake_launchctl(tmp_path / "bin", registered)
-    penv.update(WOW_STATS_CONFIG=str(conf), PATH=f"{fake.parent}{os.pathsep}{penv['PATH']}", PYTHONIOENCODING="utf-8",
+    penv.update(WOW_FOREVER_COACH_CONFIG=str(conf), PATH=f"{fake.parent}{os.pathsep}{penv['PATH']}", PYTHONIOENCODING="utf-8",
                **(extra_env or {}))
     r = subprocess.run([sys.executable, str(ROOT / "shipper" / "wow_stats.py"), "--preflight"], env=penv,
                        capture_output=True, text=True, encoding="utf-8", timeout=60)
@@ -249,18 +249,18 @@ def test_the_background_program(tmp_path, receiver):
     conf = config(tmp_path / "c.toml", wow, receiver.url)
     rc, out = preflight(tmp_path, conf, registered=True)
     assert rc == 0 and line(out, "Background") == f"{OK} Background program: sends your data every 5 minutes"
-    assert (tmp_path / "bin" / "calls").read_text() == f"print gui/{os.getuid()}/local.wow-stats\n"
+    assert (tmp_path / "bin" / "calls").read_text() == f"print gui/{os.getuid()}/local.wow-forever-coach\n"
     rc, out = preflight(tmp_path, conf, registered=False)
     assert rc == 2 and line(out, "Background") == (f"{NO} Background program is not registered. Run the install "
                                                    "command again.")
-    rc, out = preflight(tmp_path, conf, extra_env={"WOW_STATS_NO_LOAD": "1"})
-    assert rc == 0 and line(out, "Background") == f"{NO} Background program: not started (WOW_STATS_NO_LOAD=1)."
+    rc, out = preflight(tmp_path, conf, extra_env={"WOW_FOREVER_COACH_NO_LOAD": "1"})
+    assert rc == 0 and line(out, "Background") == f"{NO} Background program: not started (WOW_FOREVER_COACH_NO_LOAD=1)."
 
 
 def test_ascii_marks_where_the_console_cant_show_them(tmp_path, receiver):
     wow = make_wow(tmp_path, recorder=False)
-    penv = {k: v for k, v in os.environ.items() if not k.startswith("WOW_STATS")}
-    penv.update(WOW_STATS_CONFIG=str(config(tmp_path / "c.toml", wow, receiver.url)), PYTHONIOENCODING="cp1252")
+    penv = {k: v for k, v in os.environ.items() if not k.startswith(("WOW_STATS", "WOW_FOREVER_COACH"))}
+    penv.update(WOW_FOREVER_COACH_CONFIG=str(config(tmp_path / "c.toml", wow, receiver.url)), PYTHONIOENCODING="cp1252")
     r = subprocess.run([sys.executable, str(ROOT / "shipper" / "wow_stats.py"), "--preflight"], env=penv,
                        capture_output=True, timeout=60)
     out = r.stdout.decode("cp1252")
@@ -351,7 +351,7 @@ def test_the_setup_report_says_how_the_combat_log_stands(shipper, tmp_path):
 
 
 def test_the_receiver_takes_the_setup_report():
-    from wowstats import ingest
+    from wow_forever_coach import ingest
 
     stored, bad = ingest.parse(json.dumps({"_time": "2026-11-19T10:00:00.000Z", "feed": "wow-setup", "_msg": "setup",
                                            "addons": {"polestar": "0.4.1.1"}, "recorder_on": True,
@@ -367,19 +367,19 @@ def test_the_receiver_takes_the_setup_report():
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="the Mac installer: macOS only")
 def test_the_mac_installer_ends_with_the_checklist(tmp_path, receiver):
-    """install-mac.sh as the one-line installer runs it (WOW_STATS_QUIET=1):
+    """install-mac.sh as the one-line installer runs it (WOW_FOREVER_COACH_QUIET=1):
     its only output is the checklist; the agent is written and "loaded" by a
     fake launchctl, the Recorder comes from a local fake release."""
     home = tmp_path / "home"
     home.mkdir()
     wow = make_wow(tmp_path, addons=("Polestar", "Polestar_Recorder", "Syndicator", "Auctionator", "WowSimsExporter", "ForeverDB"))
-    (home / ".config" / "wow-stats").mkdir(parents=True)
-    conf = config(home / ".config" / "wow-stats" / "config.toml", wow, receiver.url)
+    (home / ".config" / "wow-forever-coach").mkdir(parents=True)
+    conf = config(home / ".config" / "wow-forever-coach" / "config.toml", wow, receiver.url)
     fake = fake_launchctl(tmp_path / "bin", True)
-    penv = {k: v for k, v in os.environ.items() if not k.startswith("WOW_STATS")}
-    penv.update(HOME=str(home), PATH=f"{fake.parent}{os.pathsep}{penv['PATH']}", WOW_STATS_QUIET="1",
-               WOW_STATS_CONFIG=str(conf), WOW_STATS_RECORDER_URL="http://127.0.0.1:9/none.zip",
-               WOW_STATS_RECORDER_SHA256="0" * 64)
+    penv = {k: v for k, v in os.environ.items() if not k.startswith(("WOW_STATS", "WOW_FOREVER_COACH"))}
+    penv.update(HOME=str(home), PATH=f"{fake.parent}{os.pathsep}{penv['PATH']}", WOW_FOREVER_COACH_QUIET="1",
+               WOW_FOREVER_COACH_CONFIG=str(conf), WOW_FOREVER_COACH_RECORDER_URL="http://127.0.0.1:9/none.zip",
+               WOW_FOREVER_COACH_RECORDER_SHA256="0" * 64)
     for k in ("UV_CACHE_DIR", "UV_PYTHON_INSTALL_DIR"):  # the real uv's, not a fresh HOME's
         penv.setdefault(k, subprocess.run(["uv", "cache", "dir"] if k == "UV_CACHE_DIR" else ["uv", "python", "dir"],
                                          capture_output=True, text=True).stdout.strip())
@@ -394,7 +394,7 @@ def test_the_mac_installer_ends_with_the_checklist(tmp_path, receiver):
     assert sum(ln.strip().startswith(NO) for ln in r.stdout.splitlines()) == 1, r.stdout
     calls = (tmp_path / "bin" / "calls").read_text()
     assert "bootstrap" in calls and "kickstart" in calls
-    assert (home / "Library" / "LaunchAgents" / "local.wow-stats.plist").is_file()
+    assert (home / "Library" / "LaunchAgents" / "local.wow-forever-coach.plist").is_file()
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="the Mac installer: macOS only")
@@ -412,16 +412,16 @@ def test_the_one_line_mac_install_as_a_friend_sees_it(tmp_path, server):
     home.mkdir()
     wow = make_wow(tmp_path, addons=("Polestar", "Polestar_Recorder", "Syndicator", "Auctionator", "WowSimsExporter", "ForeverDB"))
     fake = fake_launchctl(tmp_path / "bin", True)
-    penv = {k: v for k, v in os.environ.items() if not k.startswith("WOW_STATS")}
+    penv = {k: v for k, v in os.environ.items() if not k.startswith(("WOW_STATS", "WOW_FOREVER_COACH"))}
     for k, c in (("UV_CACHE_DIR", ["uv", "cache", "dir"]), ("UV_PYTHON_INSTALL_DIR", ["uv", "python", "dir"])):
         penv.setdefault(k, subprocess.run(c, capture_output=True, text=True).stdout.strip())
-    penv.update(HOME=str(home), PATH=f"{fake.parent}{os.pathsep}{penv['PATH']}", WOW_STATS_WOW_DIR=str(wow),
-               WOW_STATS_RECORDER_URL="http://127.0.0.1:9/none.zip", WOW_STATS_RECORDER_SHA256="0" * 64)
+    penv.update(HOME=str(home), PATH=f"{fake.parent}{os.pathsep}{penv['PATH']}", WOW_FOREVER_COACH_WOW_DIR=str(wow),
+               WOW_FOREVER_COACH_RECORDER_URL="http://127.0.0.1:9/none.zip", WOW_FOREVER_COACH_RECORDER_SHA256="0" * 64)
     assert shutil.which("launchctl", path=penv["PATH"]) == str(fake)  # never the owner's own agent
     r = subprocess.run(["bash", "-c", cmd], env=penv, capture_output=True, text=True, timeout=300, cwd=home)
     assert r.returncode == 0, r.stdout + r.stderr
     out = r.stdout
-    assert out.startswith("Installing wow-stats for mira...\nChecking your setup:\n"), out
+    assert out.startswith("Installing wow-forever-coach for mira...\nChecking your setup:\n"), out
     assert out.rstrip().endswith("your page fills in within 5 minutes."), out
     assert line(out, "Server") == f"{OK} Server: connected as mira"
     assert [ln.strip() for ln in out.splitlines() if ln.strip().startswith(NO)] == [

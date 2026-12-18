@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import ingest
-from wowstats.analysis import prep
+from wow_forever_coach import ingest
+from wow_forever_coach.analysis import prep
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "altoholic-modules"
 CHAR = "Testpriest-Fixture"

@@ -19,7 +19,7 @@ from .lua import read_sv_versions
 # kit already lists save it at every login. Polestar saves nothing of it:
 # its completed set lives in memory only (Quests/QuestDB.lua
 # client.CompletedSet, Polestar v0.4.1). Syndicator and Auctionator save
-# no quests either. wowstats.quests joins these sets
+# no quests either. wow_forever_coach.quests joins these sets
 # with the Recorder's hand-ins and what the quest chains imply.
 #
 # Questie (12.11.0 as installed): QuestieQuest:Initialize and every quest

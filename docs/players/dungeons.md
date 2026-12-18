@@ -1,6 +1,6 @@
 # Dungeons
 
-**For:** players with a wow-stats page.
+**For:** players with a wow-forever-coach page.
 
 Open **Leveling → Dungeons**. A dungeon worth a run now gets a card. Every other dungeon around
 your level gets one line saying why not yet ("only if a group is going", "opens at 46"), and

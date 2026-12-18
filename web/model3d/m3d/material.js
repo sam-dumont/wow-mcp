@@ -2,7 +2,7 @@
 	wow.export (https://github.com/Kruithne/wow.export)
 	Authors: Kruithne <kruithne@gmail.com>, Marlamin <marlamin@marlamin.com>
 	License: MIT (LICENSE-wow.export.txt)
-	Ported for wow-stats from 3D/renderers/CharMaterialRenderer.js: one
+	Ported for wow-forever-coach from 3D/renderers/CharMaterialRenderer.js: one
 	character texture (a ChrModelMaterial) composited from its layers.
 	Same shader, same order (ascending target), same section placement and
 	the same GL blend state per ChrModelTextureLayer blend mode. It draws

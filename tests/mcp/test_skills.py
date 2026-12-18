@@ -1,4 +1,4 @@
-"""The skills the MCP serves (wowstats/mcp/skills, the MCP Skills extension
+"""The skills the MCP serves (wow_forever_coach/mcp/skills, the MCP Skills extension
 io.modelcontextprotocol/skills, SEP-2640): listed and fetched the way a
 client that opts in gets them, readable as skill:// resources by any client,
 through the login too, and written against what the server really has: every
@@ -17,8 +17,8 @@ from fastmcp.skills import SkillsClientExtension
 
 from tests.mcp import inmem
 from tests.mcp.test_server import ctx, lab, lab_env, stores  # noqa: F401 - the fixtures
-from wowstats.analysis import semantic
-from wowstats.mcp import server, tools
+from wow_forever_coach.analysis import semantic
+from wow_forever_coach.mcp import server, tools
 
 SKILLS = sorted(p.parent for p in server.SKILLS_DIR.glob("*/SKILL.md"))
 # A skill is loaded whole into the model's context when it is picked. The
@@ -33,7 +33,7 @@ MAX_DESCRIPTION = 1024
 # Answer fields the skills name, besides tools, arguments, views and metrics.
 FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", "in_current_zone", "trip", "turn_in",
           "party", "next", "note", "constants", "pve", "pvp", "flb", "pawn", "level",
-          # professions (farm: wowstats.farm)
+          # professions (farm: wow_forever_coach.farm)
           "creatures_only_in_classic_data", "not_covered", "farms", "src", "item_mats", "in_bags", "in_bank",
           "resolved",
           "gold", "unpriced", "route", "why_incomplete", "mats", "trainer_ranks", "crafted_gear", "unlock",
@@ -46,28 +46,28 @@ FIELDS = {"line", "source", "wowhead", "untrusted", "untrusted_reference_data", 
           "cash_up_front_copper", "ready", "vendor", "zone", "quest", "tools", "days_at_least",
           # pagination
           "next_offset",
-          # levels, talent_changes (#718)
+          # levels, talent_changes (sam-dumont/wow-mcp#718)
           "over_your_pace", "vs_meta",
           # gear, class_guide, analysis_progress
           "buy_now", "train", "cost_from", "cost_basis", "resumes", "mode_bank",
-          # gear with options, one call (#709); dungeons by gear (#712)
+          # gear with options, one call (sam-dumont/wow-mcp#709); dungeons by gear (sam-dumont/wow-mcp#712)
           "worn_standing", "standing_against", "bis", "pick", "best_now", "next_within_3_levels", "favor_pattern",
           "options_left_out", "gear_score", "weapon_setups", "next_upgrades", "expected_gain_per_clear", "top_items",
           # gear's slots past its limit, in a line; an item listed whole in next_upgrades
           "detail", "detail_in",
-          # the state block (wowstats.state), rules_in_force's coming, yours and live, the KB's corroboration
+          # the state block (wow_forever_coach.state), rules_in_force's coming, yours and live, the KB's corroboration
           "state", "calendar", "cap_lands", "in_days", "cooldowns", "coming", "yours", "live", "label",
           "conflicts",
-          # what the bags and bank hold, valued (wowstats.holdings): inventory, mount_goal, professions
+          # what the bags and bank hold, valued (wow_forever_coach.holdings): inventory, mount_goal, professions
           "value", "value_copper", "price_from", "holdings", "sell_now", "materials", "copper_now", "held_inputs",
           "best_use", "mostly", "sometimes", "thin_market",
-          # route.learn of an auction house pattern and route.runner_up (wowstats.crafting ah_pattern, _payoffs)
+          # route.learn of an auction house pattern and route.runner_up (wow_forever_coach.crafting ah_pattern, _payoffs)
           "seen_day", "on_sale_now", "pays_off", "break_even_crafts", "formula", "pays_off_below_copper",
-          # Merchant's Favor (wowstats.favor.buy_lines): professions, next_moves
+          # Merchant's Favor (wow_forever_coach.favor.buy_lines): professions, next_moves
           "favor_buy", "lines", "gold_per_favor", "crate",
-          # the Favor gear plan (wowstats.favorplan.brief): professions, next_moves, plan_session
+          # the Favor gear plan (wow_forever_coach.favorplan.brief): professions, next_moves, plan_session
           "favor_plan", "steps", "gold_only", "free_route", "buy", "writs",
-          # writs in one call, trainers with their reach (#708): professions
+          # writs in one call, trainers with their reach (sam-dumont/wow-mcp#708): professions
           "held_writs", "cheapest_set", "order", "travel", "one_continent_set", "extra_gold", "rep_range",
           "quest_chain", "status", "writs_done", "may_be_again",
           "train_next", "say", "hard", "why", "reach", "continent", "x", "y"}
@@ -134,7 +134,7 @@ def test_skills_ask_for_prescriptions():
             assert "wow-analyst skill" in text, p.name
     assert "formula" in server.INSTRUCTIONS and "check_plan" in server.INSTRUCTIONS
     # The MCP prompts say the same rule.
-    from wowstats.mcp import prompts
+    from wow_forever_coach.mcp import prompts
     said = prompts.PHONE + " ".join(str(c) for c in prompts.COMMANDS.values())
     assert "never compute" not in said and "formula" in prompts.PHONE and "`derived`" in said
     assert not re.search(r"\b(at most|up to) (three|five)\b", said)
@@ -234,7 +234,7 @@ def test_a_client_with_tools_only_gets_the_skills_from_the_skills_tool(ctx):  # 
 
 
 def test_the_skills_tool_reads_no_player_data():
-    from wowstats.mcp import tools as t
+    from wow_forever_coach.mcp import tools as t
 
     out = t.call(t.Ctx(store=None), "skills", {"name": "wow-gold"})
     assert out["text"].startswith("---\nname: wow-gold") and "source" not in out

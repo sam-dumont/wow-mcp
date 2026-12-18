@@ -43,7 +43,7 @@ CI (`route-reference.yml`) reruns it on every change and fails on a diff. The da
 
 `trips` holds what Polestar's "Pick up the quests" and "Hand in the quests" guides need;
 `tools/route_reference/trips.mjs` ports their rules (which quests, stop order, walks, flights, boats) and
-`wowstats/plan/tripcost.py` replays them on the player's own quests from where they were last seen. Dungeons
+`wow_forever_coach/plan/tripcost.py` replays them on the player's own quests from where they were last seen. Dungeons
 in wings get a page per wing.
 
 The rules time a straight run. Your own trips set a pace multiplier, between 1x and 4x: each past trip

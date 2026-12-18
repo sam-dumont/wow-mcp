@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 610" width="440" height="610" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
-  <title id="t">How wow-stats works</title>
-  <desc id="d">The game and your addons write SavedVariables files on /reload or logout. The shipper, a small program on the computer you play on, reads them every 5 minutes and sends new events over HTTPS to the wow-stats server. The server turns them into your pages and answers your AI assistant over MCP.</desc>
+  <title id="t">How wow-forever-coach works</title>
+  <desc id="d">The game and your addons write SavedVariables files on /reload or logout. The shipper, a small program on the computer you play on, reads them every 5 minutes and sends new events over HTTPS to the wow-forever-coach server. The server turns them into your pages and answers your AI assistant over MCP.</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0 0 10 5 0 10z" fill="#8a6420"/>
@@ -44,7 +44,7 @@
 
   <text class="zone" x="24" y="372">ON YOUR SERVER (OR A FRIEND'S)</text>
   <rect class="box srv" x="24" y="380" width="392" height="66" rx="8"/>
-  <text class="hs" x="40" y="406">The wow-stats server</text>
+  <text class="hs" x="40" y="406">The wow-forever-coach server</text>
   <text class="ss" x="40" y="428">keeps your events, works out pace, upgrades, plans</text>
 
   <path class="line" d="M120 446v66" marker-end="url(#a)"/>

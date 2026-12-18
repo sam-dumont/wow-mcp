@@ -9,8 +9,8 @@ import json
 import pytest
 
 from tests.mcp import fakes, inmem
-from wowstats.mcp import server, tools
-from wowstats.mcp.store import Store
+from wow_forever_coach.mcp import server, tools
+from wow_forever_coach.mcp.store import Store
 
 SECRET = "ghp_" + "Zq9" * 12  # a token-shaped argument
 
@@ -40,7 +40,7 @@ def test_a_call_logs_one_line_with_time_and_size_and_no_argument(ctx, capsys):
     assert line["level"] == "info" and line["tool"] == "levels" and line["result"] == "ok"
     assert isinstance(line["seconds"], float) and line["bytes"] == len(r.content[0].text.encode())
     assert set(line) - {"stages"} == {"ts", "level", "event", "msg", "tool", "result", "caller", "seconds", "bytes"}
-    # Where the time went (wowstats.calltrace): stage names, seconds and counts only.
+    # Where the time went (wow_forever_coach.calltrace): stage names, seconds and counts only.
     stages = line.get("stages") or {}
     assert all(isinstance(s, float | int) and isinstance(n, int) for s, n in stages.values())
     assert SECRET not in out.out + out.err

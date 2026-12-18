@@ -1,11 +1,11 @@
 """An upload is on the page and in the MCP's answers the moment /ingest says
-200, in both event stores (wowstats.eventstore's write generation).
+200, in both event stores (wow_forever_coach.eventstore's write generation).
 
-Testing #239 on a local server, a character ingested for the first time got
+Testing sam-dumont/wow-mcp#239 on a local server, a character ingested for the first time got
 "no events for X" from the page until a restart or the caches' expiry: the
-page's answers built before the upload (wowstats.prebuilt, the App's
+page's answers built before the upload (wow_forever_coach.prebuilt, the App's
 CACHE_TTL cache) still listed the characters without it, and the event cache
-(wowstats.eventcache) kept its empty read of the character for FRESH_S. Every
+(wow_forever_coach.eventcache) kept its empty read of the character for FRESH_S. Every
 one of those now checks the store's write generation, which an append moves.
 
 A real server on a port and real stores: the VictoriaLogs stand-in
@@ -25,9 +25,9 @@ import pytest
 
 from tests import degraded as D
 from tests.mcp import fakes
-from wowstats import eventstore, prebuilt, ui
-from wowstats.mcp import tools
-from wowstats.mcp.store import Store as McpStore
+from wow_forever_coach import eventstore, prebuilt, ui
+from wow_forever_coach.mcp import tools
+from wow_forever_coach.mcp.store import Store as McpStore
 
 OLD = fakes.CHAR
 NEW = "Freshling-Fixture"

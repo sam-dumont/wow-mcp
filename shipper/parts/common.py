@@ -29,7 +29,7 @@ WOW_CANDIDATES = [
 # default (2026-11-20: an agent's check ran on the owner's own files).
 SANDBOX = os.environ.get("NO_REAL_WOW") == "1"
 if SANDBOX:
-    WOW_CANDIDATES = [Path(tempfile.gettempdir()) / "wow-stats-no-real-wow" / "_forever_"]
+    WOW_CANDIDATES = [Path(tempfile.gettempdir()) / "wow-forever-coach-no-real-wow" / "_forever_"]
 
 
 def temp_roots() -> list[Path]:
@@ -45,20 +45,59 @@ def in_temp(p: Path) -> bool:
     return any(r == t or t in r.parents for t in temp_roots())
 
 
+# 1.0.0 renamed wow-stats to wow-forever-coach (migrate.py moves an install):
+# the environment is WOW_FOREVER_COACH_*, and 0.16's WOW_STATS_* is read for
+# one more version when the new name is unset.
+OLD_NAME, NEW_NAME = "wow-stats", "wow-forever-coach"
+ENV_PREFIX, OLD_ENV_PREFIX = "WOW_FOREVER_COACH_", "WOW_STATS_"
+_OLD_ENV_SEEN: set[str] = set()
+
+
+def env_value(name: str, default: str | None = None) -> str | None:
+    """The variable `name` (WOW_FOREVER_COACH_<X>), else 0.16's WOW_STATS_<X>
+    (with a deprecation line on stderr; the log gets old_env_used()), else
+    default."""
+    v = os.environ.get(name)
+    if v is not None:
+        return v
+    old = OLD_ENV_PREFIX + name.removeprefix(ENV_PREFIX)
+    v = os.environ.get(old)
+    if v is None:
+        return default
+    if old not in _OLD_ENV_SEEN:
+        _OLD_ENV_SEEN.add(old)
+        if sys.stderr is not None:
+            print(f"{old} is deprecated: set {name} (the next version reads only the new name)", file=sys.stderr)
+    return v
+
+
+def old_env_used() -> list[str]:
+    """The old variable names this run read."""
+    return sorted(_OLD_ENV_SEEN)
+
+
 def config_path() -> Path:
-    if os.environ.get("WOW_STATS_CONFIG"):
-        return Path(os.environ["WOW_STATS_CONFIG"]).expanduser()
-    if WINDOWS:
-        return Path(os.environ.get("APPDATA", HOME / "AppData" / "Roaming")) / "wow-stats" / "config.toml"
-    return HOME / ".config" / "wow-stats" / "config.toml"
+    """The config: WOW_FOREVER_COACH_CONFIG, else the platform's place. A
+    path under 0.16's folder (a 0.16 shipper passes its own to the installer)
+    reads the moved copy once migrate.py moved it, and 0.16's place is read
+    while a move that failed left the config there."""
+    base = Path(os.environ.get("APPDATA", HOME / "AppData" / "Roaming")) if WINDOWS else HOME / ".config"
+    given = env_value("WOW_FOREVER_COACH_CONFIG")
+    p = Path(given).expanduser() if given else base / NEW_NAME / "config.toml"
+    try:
+        other = (base / NEW_NAME / p.relative_to(base / OLD_NAME) if p.is_relative_to(base / OLD_NAME)
+                 else base / OLD_NAME / p.relative_to(base / NEW_NAME) if not given else None)
+    except ValueError:
+        other = None
+    return other if other is not None and not p.exists() and other.exists() else p
 
 
 def default_log() -> Path:
     if WINDOWS:
-        return Path(os.environ.get("LOCALAPPDATA", HOME / "AppData" / "Local")) / "wow-stats" / "wow-stats.log"
+        return Path(os.environ.get("LOCALAPPDATA", HOME / "AppData" / "Local")) / "wow-forever-coach" / "wow-forever-coach.log"
     if sys.platform == "darwin":
-        return HOME / "Library" / "Logs" / "wow-stats.log"
-    return HOME / ".local" / "state" / "wow-stats" / "wow-stats.log"
+        return HOME / "Library" / "Logs" / "wow-forever-coach.log"
+    return HOME / ".local" / "state" / "wow-forever-coach" / "wow-forever-coach.log"
 
 
 # Set by configure() from config.toml; these are the defaults.

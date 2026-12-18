@@ -2,7 +2,7 @@
 	wow.export (https://github.com/Kruithne/wow.export)
 	Authors: Kruithne <kruithne@gmail.com>
 	License: MIT (LICENSE-wow.export.txt)
-	Ported for wow-stats from casc/blp.js: BLP2 to RGBA in the browser
+	Ported for wow-forever-coach from casc/blp.js: BLP2 to RGBA in the browser
 	(palettized with 0/1/4/8-bit alpha, DXT1/3/5, uncompressed BGRA).
 	Differences from wow.export: 4-bit alpha reads the right byte for odd
 	pixels (wow.export indexed with a fraction and read 0) and widens the

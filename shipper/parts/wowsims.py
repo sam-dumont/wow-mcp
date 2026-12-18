@@ -51,7 +51,7 @@ from .lua import read_sv_versions
 # - ExportStructures/Character.lua: data = {class, level, spec, talents,
 #   version, ...}; newer versions add name ("Firstname Surname") and realm.
 #   talents is the sim's string, one digit per talent, "-" between trees
-#   (Flavors/Forever/Talents.lua; the server reads it, wowstats.wowsims).
+#   (Flavors/Forever/Talents.lua; the server reads it, wow_forever_coach.wowsims).
 # The file holds no history: each change is one wow-talents event.
 WSE_TALENTS = re.compile(r"^[0-9]{0,40}(-[0-9]{0,40}){0,2}$")
 

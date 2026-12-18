@@ -9,8 +9,8 @@ import sqlite3
 
 import pytest
 
-from wowstats.analysis import readable
-from wowstats.analysis.sql import MAX_VALUE, QueryError, ReadOnly
+from wow_forever_coach.analysis import readable
+from wow_forever_coach.analysis.sql import MAX_VALUE, QueryError, ReadOnly
 
 
 @pytest.fixture

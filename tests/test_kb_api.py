@@ -1,4 +1,4 @@
-"""The KB's file and its one door (wowstats/kb): documents in and out unchanged, real deletes, changesets that
+"""The KB's file and its one door (wow_forever_coach/kb): documents in and out unchanged, real deletes, changesets that
 rebuild the same file, retrieval under a budget. Run on the committed fixture rows (tests/fixtures/kbdb)."""
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from tests import kbtest
-from wowstats.kb import api, publish, store
+from wow_forever_coach.kb import api, publish, store
 
 
 @pytest.fixture

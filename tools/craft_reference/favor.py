@@ -78,6 +78,6 @@ def export(addon: Path) -> dict:
 
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
-    from wowstats.kb import api
+    from wow_forever_coach.kb import api
 
     api.put_document("professions/favor.json", export(Path(sys.argv[1])))

@@ -34,16 +34,16 @@ on:
       - tests/test_local_demo_complete_browser.py
       - web/**
       - web/model3d/**
-      - wowstats/gear/**
-      - wowstats/ui.py
-      - wowstats/views.py
-      - wowstats/publish.py
-      - wowstats/pictures.py
-      - wowstats/static.py
-      - wowstats/renderer.py
-      - wowstats/model3d.py
-      - wowstats/character3d.py
-      - wowstats/assets.py
+      - wow_forever_coach/gear/**
+      - wow_forever_coach/ui.py
+      - wow_forever_coach/views.py
+      - wow_forever_coach/publish.py
+      - wow_forever_coach/pictures.py
+      - wow_forever_coach/static.py
+      - wow_forever_coach/renderer.py
+      - wow_forever_coach/model3d.py
+      - wow_forever_coach/character3d.py
+      - wow_forever_coach/assets.py
       - deploy/compose/compose.yaml
       - tools/docs_values.py
       - tools/polestar-tag
@@ -145,10 +145,10 @@ jobs:
           fi
           WOW_SCOPE_ROOT=$GITHUB_WORKSPACE python3 -I "$tools/ci_scope.py" --event "$EVENT" --base "$BASE" --head "$HEAD"
 
-  # The demo and its checks are jobs of their own (#724). Until 2026-12-08
+  # The demo and its checks are jobs of their own (sam-dumont/wow-mcp#724). Until 2026-12-08
   # one `build` job ran them in a row: build-demo.sh 8 min 15, the checks
   # 18 min 34 (the local kit's setup alone 327 s), the site 1 min, 27 of its
-  # 40 minutes on main; on a busy runner (PR #721) the same steps took 12 and
+  # 40 minutes on main; on a busy runner (PR sam-dumont/wow-mcp#721) the same steps took 12 and
   # 26 minutes and the job was cut at 40. Now the local kit's check starts
   # with the demo's build (it needs no built demo), the demo's check is one
   # job per engine once the demo is built (42 tests each), and the site is
@@ -173,7 +173,7 @@ jobs:
           ref: ${{ inputs.ref || github.sha }}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --frozen --extra publish --extra mcp --extra render
-      # The renderer draws the demo's pictures in Chromium (wowstats.renderer).
+      # The renderer draws the demo's pictures in Chromium (wow_forever_coach.renderer).
       # The runner image's Microsoft apt source answers 403 at times, and apt
       # then refuses every install. The browsers need nothing from it.
       - run: sudo grep -l packages.microsoft.com /etc/apt/sources.list.d/* | xargs -r sudo rm -f
@@ -200,7 +200,7 @@ jobs:
         timeout-minutes: 10
         run: bash tools/ci/browser_packages.sh ~/.cache/browser-debs uv run --frozen --extra render playwright install --with-deps chromium webkit
       # main is the one writer: a branch's entry is read by no other branch
-      # and pushes main's out of the repository's 10 GB (#727).
+      # and pushes main's out of the repository's 10 GB (sam-dumont/wow-mcp#727).
       - if: steps.debs.outputs.downloaded == 'true' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

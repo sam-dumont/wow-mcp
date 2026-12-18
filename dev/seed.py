@@ -34,7 +34,7 @@ sys.path.insert(0, str(ROOT / "tools" / "fixtures"))
 
 import generate  # noqa: E402
 
-from wowstats import ingest  # noqa: E402
+from wow_forever_coach import ingest  # noqa: E402
 
 
 def demo_rows(end_day: str | None = None) -> list[dict]:
@@ -62,7 +62,7 @@ def to_ingest(url: str, rows: list[dict]) -> None:
         sys.exit("--ingest: set INGEST_PASSWORD (the ui's upload password)")
     auth = "Basic " + base64.b64encode(f"{os.environ.get('INGEST_USER') or 'wow'}:{pw}".encode()).decode()
     # By address: the ui answers only for loopback names, IP addresses and
-    # its own (wowstats.guard, Host), and the kit reaches it as `ui`.
+    # its own (wow_forever_coach.guard, Host), and the kit reaches it as `ui`.
     u = urllib.parse.urlsplit(url)
     if u.hostname and u.hostname != "localhost":
         ip = socket.gethostbyname(u.hostname)
@@ -109,7 +109,7 @@ def main(argv: list[str]) -> int:
         import roster
         import roster_asset
 
-        from wowstats import talents
+        from wow_forever_coach import talents
 
         root = Path(a.fixture_dir)
         root.mkdir(parents=True, exist_ok=True)

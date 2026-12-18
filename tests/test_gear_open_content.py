@@ -1,4 +1,4 @@
-"""What the gear advice may propose (wowstats.gear): never content Forever
+"""What the gear advice may propose (wow_forever_coach.gear): never content Forever
 hasn't opened (owner, 2026-11-25: "it proposes arena rewards for me even
 though it's not opened yet"; endgame is shut unless a sourced entry opens it), PvP rewards only when the player counts them
 (default off), and PvP gear easy in the PvP weights.
@@ -11,11 +11,11 @@ from __future__ import annotations
 
 import pytest
 
-from wowstats import gearmode
-from wowstats.gear import advice as gearadvice
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import sources as gearsources
-from wowstats.gear import tables as geartables
+from wow_forever_coach import gearmode
+from wow_forever_coach.gear import advice as gearadvice
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import sources as gearsources
+from wow_forever_coach.gear import tables as geartables
 
 TODAY, OPENING = "2026-11-25", "2026-12-09"  # Onyxia, Barrow Deeps and Hyjal Summit open on the 9th
 ARENA_MASTER = 18706
@@ -72,7 +72,7 @@ def test_arena_rewards_are_never_proposed(ref):
 
 
 def zone(s):
-    from wowstats import forever
+    from wow_forever_coach import forever
 
     return (forever.quest(s["quest"]) or {}).get("zone") if s["kind"] == "quest" else None
 
@@ -124,7 +124,7 @@ def test_an_announced_day_reopens_by_itself(ref):
 def test_a_raid_no_entry_names_is_shut_by_structure(ref, monkeypatch):
     """Endgame comes from the data, not the list: drop the section and every
     raid drop, raid quest and world boss is still shut; dungeons aren't."""
-    from wowstats import endgame
+    from wow_forever_coach import endgame
 
     monkeypatch.setattr(endgame, "section", lambda: {})
     ony = {"kind": "drop", "instance_map": 249, "zone": 2159, "zone_name": "Onyxia's Lair", "label": "k"}

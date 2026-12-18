@@ -1,9 +1,9 @@
-"""Where the slow MCP calls of a load test waited (#823), as Markdown.
+"""Where the slow MCP calls of a load test waited (sam-dumont/wow-mcp#823), as Markdown.
 
     uv run python tools/loadtest/tail_report.py DIR [DIR...]
 
 DIR: a run_local.py output (results.json, the driver's calls; server.log,
-the server's `mcp_call` lines: wowstats.calltrace). Several DIRs pool their
+the server's `mcp_call` lines: wow_forever_coach.calltrace). Several DIRs pool their
 calls. Per tool and level: calls, p50/p95/p99/max and refusals. Per tool,
 server side: each stage's median and p95 seconds over the calls that had it,
 how often; then the slowest calls with every stage they spent time in.

@@ -1,6 +1,6 @@
 # Gear and upgrades
 
-**For:** players with a wow-stats page.
+**For:** players with a wow-forever-coach page.
 
 **Character → Equipment** shows what you wear. **Upgrades & BiS** shows what could replace it.
 

@@ -1,14 +1,14 @@
-"""The state history with sources taken away (wowstats.analysis.state), on
+"""The state history with sources taken away (wow_forever_coach.analysis.state), on
 the demo (tests/degraded.py) and its degraded scenarios.
 
 - The design's example questions (state-history design C5), as play_sql a
   small model would send, run against the demo, the required addons alone
   and a history with no state at all, and fail on a missing column (the PR
-  #382 lesson: a column the dictionary named but no table had).
+  sam-dumont/wow-mcp#382 lesson: a column the dictionary named but no table had).
 - Every scenario builds; whatever optional source is missing, what the
   Recorder knows stays (spells learned to the second, skills, group, level,
   bind) and state_sources says which sources sent nothing, agreeing with the
-  coverage every answer carries (wowstats.coverage).
+  coverage every answer carries (wow_forever_coach.coverage).
 """
 
 from __future__ import annotations
@@ -16,9 +16,9 @@ from __future__ import annotations
 import pytest
 
 from tests import degraded as D
-from wowstats import coverage
-from wowstats.analysis import duck, prep, state
-from wowstats.analysis.readable import TABLES
+from wow_forever_coach import coverage
+from wow_forever_coach.analysis import duck, prep, state
+from wow_forever_coach.analysis.readable import TABLES
 
 
 def _open(rows):
@@ -140,9 +140,9 @@ def test_every_source_with_no_event_says_no_events(scenarios):
 def _answer(sc: str, tmp_path, monkeypatch) -> dict:
     """state_sources on the workspace play_sql answers from, and the one
     coverage every answer carries (tools.coverage_for)."""
-    from wowstats.analysis import drive
-    from wowstats.mcp import tools as T
-    from wowstats.mcp.store import Store as MStore
+    from wow_forever_coach.analysis import drive
+    from wow_forever_coach.mcp import tools as T
+    from wow_forever_coach.mcp.store import Store as MStore
 
     monkeypatch.setenv("WOW_ITEMS", "off")
     vl = D.VL(D.rows_for(sc, short=True))
@@ -237,7 +237,7 @@ def test_a_talent_source_is_outpaced_by_a_talent_change_only():
     included; a skill-up still outpaces a skill source."""
     import sqlite3
 
-    from wowstats import classguide
+    from wow_forever_coach import classguide
 
     db = sqlite3.connect(":memory:")
     db.executescript(state.SCHEMA.split("CREATE INDEX")[0] + "CREATE TABLE meta (key TEXT, value TEXT);")

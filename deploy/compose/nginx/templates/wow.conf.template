@@ -50,7 +50,7 @@ server {
         proxy_pass http://ui:8090;
     }
 
-    # The shipper's 3D files (wowstats/assets.py MAX_FILE): an HD character
+    # The shipper's 3D files (wow_forever_coach/assets.py MAX_FILE): an HD character
     # model with its animations is 17-28 MB, and the server takes up to 48 MiB.
     # Only this route: everything else keeps the 8 MiB above.
     location ^~ /install/assets/ {

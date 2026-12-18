@@ -6,7 +6,7 @@
 
 To set up a proxy: [Reverse proxy](../install.md#reverse-proxy).
 
-## The full view: `wow-stats ui`, port 8080 (`PORT`)
+## The full view: `wow-forever-coach ui`, port 8080 (`PORT`)
 
 Your own page. Route it through your login, except the rows that say otherwise.
 
@@ -31,7 +31,7 @@ Only on a shared install. Same port.
 | `/help`, `/help/`, `/help/help.js`, `/help/help.css` | through your login | the manual for friends: install steps, the page tour, connecting their AI |
 | `/install/<code>`, `/privacy`, `/privacy/*` | no login | the install command (the single-use code is the credential) and the privacy page: no login |
 
-## The shipper's auto-update, the 3D view's files and the item facts: inside `wow-stats ui`, same port
+## The shipper's auto-update, the 3D view's files and the item facts: inside `wow-forever-coach ui`, same port
 
 With one person or several. Route it like `/ingest`, **without** your page login: the shipper sends its upload password.
 
@@ -43,7 +43,7 @@ With one person or several. Route it like `/ingest`, **without** your page login
 | `/install/assets/table/<Name>`, `/install/assets/file/<id>` | no login | `POST`, upload password and `/ingest`'s daily budget: one client table, or one model, skin, skeleton, animation or texture the server asked for (`X-Content-SHA256`), 48 MB at most, kept in that person's own folder |
 | `/install/items/need`, `/install/items/facts`, `/install/items/table/<Name>` | no login | `POST`, upload password (`facts` and `table` within `/ingest`'s daily budget): which items from the game's hotfix cache the server lacks, then their facts (JSON, 500 items a post) and the client's item-level budget table (`X-Content-SHA256`), kept in that person's own folder |
 
-## The MCP endpoint: inside `wow-stats ui`, port 8090 (`MCP_PORT`)
+## The MCP endpoint: inside `wow-forever-coach ui`, port 8090 (`MCP_PORT`)
 
 Only when `MCP_PUBLIC_URL` is set. Route these to 8090 **without** your page login: the MCP's own tokens protect them. Let cookies through on `/authorize`, `/consent` and `/oauth/callback`, or every login stops at the Allow Access button.
 
@@ -54,7 +54,7 @@ Only when `MCP_PUBLIC_URL` is set. Route these to 8090 **without** your page log
 | `/token`, `/register`, `/revoke` | no login | called by the AI client's servers |
 | `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource`, `/.well-known/oauth-protected-resource/mcp` | no login | discovery |
 
-## The static sites: `wow-stats static`, port 8080 in the container (8081 in the compose kit)
+## The static sites: `wow-forever-coach static`, port 8080 in the container (8081 in the compose kit)
 
 Files only, no login, no cookie. Safe to put on the internet.
 

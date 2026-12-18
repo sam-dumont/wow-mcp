@@ -1,4 +1,4 @@
-"""The auction house as an upgrade source (wowstats.ahsource): only what the
+"""The auction house as an upgrade source (wow_forever_coach.ahsource): only what the
 player's own newest Auctionator scan saw listed, today or yesterday, with
 its price against his gold. Synthetic scans: no real prices here."""
 
@@ -8,13 +8,13 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from tests.mcp import fakes
-from wowstats import ahsource
-from wowstats.gear import advice as gearadvice
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import sources as gearsources
-from wowstats.mcp import tools
-from wowstats.mcp.store import Store
-from wowstats.money import price_text
+from wow_forever_coach import ahsource
+from wow_forever_coach.gear import advice as gearadvice
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import sources as gearsources
+from wow_forever_coach.mcp import tools
+from wow_forever_coach.mcp.store import Store
+from wow_forever_coach.money import price_text
 
 NOW = time.time()
 SPELLBINDER_VEST = 2969  # chest, req 12: no source in Polestar's data (a world-drop green)
@@ -34,12 +34,12 @@ def day(days_ago: int) -> str:
 
 
 def scans(*days: tuple[int, int], ruleset="Fixture", faction=None) -> list[dict]:
-    """Filler price_rows rows (wowstats.views): (days ago, items priced that day), keys 900000+."""
+    """Filler price_rows rows (wow_forever_coach.views): (days ago, items priced that day), keys 900000+."""
     return [price(900000 + i, a, 100, ruleset=ruleset, faction=faction) for a, n in days for i in range(n)]
 
 
 def price(item, days_ago, copper, ruleset="Fixture", faction=None, listed=3) -> dict:
-    """A price_rows row (wowstats.views)."""
+    """A price_rows row (wow_forever_coach.views)."""
     return {"ruleset": ruleset, "faction": faction, "item_key": str(item), "scan_day": day(days_ago),
             "lo": str(copper), "av": str(listed), "t": midnight(days_ago)}
 
@@ -122,7 +122,7 @@ def test_price_text():
 
 
 def test_every_money_style_comes_from_one_formatter():
-    """The wordings the pages and answers showed before wowstats.money held them all."""
+    """The wordings the pages and answers showed before wow_forever_coach.money held them all."""
     c = 1234567  # 123g 45s 67c
     assert [price_text(c, s) for s in ("tag", "round", "exact", "ledger", "words")] == [
         "123g 45s", "123g", "123g 45s 67c", "123g 45s 67c", "123 gold 45 silver 67 copper"]
@@ -259,7 +259,7 @@ def test_price_list_one_point_a_day_across_faction_houses():
     """The shared price read (views.price_rows) groups by faction too, for
     the Auction House source; the price list still shows one point a day
     per ruleset, the lowest of its houses."""
-    from wowstats.views import build_prices
+    from wow_forever_coach.views import build_prices
 
     rows = [{"item_key": "2592", "scan_day": "2026-11-17", "ruleset": "R", "faction": "Alliance", "lo": "50", "hi": "80",
              "av": "3", "name": "Wool Cloth", "item_id": "2592"},

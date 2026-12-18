@@ -36,7 +36,7 @@ class Login:
     def close(self):
         self.http.close()
 
-    def register(self, redirect_uris=None, name="wow-stats test") -> httpx2.Response:
+    def register(self, redirect_uris=None, name="wow-forever-coach test") -> httpx2.Response:
         r = self.http.post(f"{self.base}/register", json={
             "redirect_uris": redirect_uris or [self.redirect], "token_endpoint_auth_method": "none",
             "grant_types": ["authorization_code", "refresh_token"], "response_types": ["code"],

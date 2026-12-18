@@ -1,7 +1,7 @@
-"""Where a level's time went (wowstats.leveltime): the parts add up to the
+"""Where a level's time went (wow_forever_coach.leveltime): the parts add up to the
 level's played time, whatever the Recorder saw."""
 
-from wowstats import leveltime
+from wow_forever_coach import leveltime
 
 
 def test_the_parts_add_up_to_the_played_time():
@@ -41,7 +41,7 @@ def test_verdict_and_tone_are_the_overviews():
 def test_past_deaths_are_no_move_and_repeated_ones_merge():
     """Coordinator, 1 Dec 2026: deaths fifteen levels back are no to-do;
     the same advice over several zones is one line."""
-    from wowstats import insights
+    from wow_forever_coach import insights
 
     pull = "Pull one at a time."
     moves = insights.overview_moves({"moves": []}, {"findings": [
@@ -56,7 +56,7 @@ def test_past_deaths_are_no_move_and_repeated_ones_merge():
 
 def test_a_death_five_levels_back_is_past_and_four_is_not():
     """insights.PAST_LEVELS, applied by sanity_check (mark_past): the cut-off itself."""
-    from wowstats import insights
+    from wow_forever_coach import insights
 
     claims = [{"kind": "deaths_zone", "last_level": 25}, {"kind": "deaths_zone", "last_level": 26},
               {"kind": "deaths_zone", "last_level": None}, {"kind": "talents", "last_level": 10}]
@@ -70,7 +70,7 @@ def test_a_death_five_levels_back_is_past_and_four_is_not():
 def test_pull_rows_fold_the_tail_and_name_zero():
     """killspeed.pull_rows: under PULL_TAIL one row a size, 0 in words; the
     tail (the layer's attackers >= PULL_TAIL) one "4 or more" row."""
-    from wowstats import killspeed
+    from wow_forever_coach import killspeed
 
     def r(n, fights):
         return {"attackers": n, "fights": fights, "fight_kills": fights, "fight_seconds_per_kill": 20.0,

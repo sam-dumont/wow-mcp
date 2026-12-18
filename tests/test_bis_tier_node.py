@@ -1,5 +1,5 @@
 """The badge's colour on the page (web/app.js badgeFor), lifted and run
-under node: the server decides it (wowstats/gear bis_tier, the Forever
+under node: the server decides it (wow_forever_coach/gear bis_tier, the Forever
 Leveling BiS addon's tiers, tests/test_gear.py), the page only carries it
 to the class. A 99% item is BiS-coloured with its percent as its text, as
 the addon writes it (owner, 2026-12-01: "97+ is considered bis"). Needs

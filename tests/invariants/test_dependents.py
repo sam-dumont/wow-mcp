@@ -24,7 +24,7 @@ import json
 import pytest
 
 from tests.analysis import test_analysis as A
-from wowstats.analysis import prep, served, statefiles
+from wow_forever_coach.analysis import prep, served, statefiles
 
 driven, rows, knowledge = A.driven, A.rows, A.knowledge
 CHAR, finding, walk = A.CHAR, A.finding, A.walk
@@ -40,9 +40,9 @@ def _readers(env, monkeypatch, knowledge, rows) -> dict:
     """What each reader shows as advice: the page and the MCP's
     play_analysis (answer, full), /zogzog/ (answer zogzog, and the share
     port's shape), the MCP's whats_new, the plan's facts."""
-    from wowstats import route
-    from wowstats.mcp import plantools, tools
-    from wowstats.plan import facts
+    from wow_forever_coach import route
+    from wow_forever_coach.mcp import plantools, tools
+    from wow_forever_coach.plan import facts
 
     for k, v in env.items():
         monkeypatch.setenv(k, v)

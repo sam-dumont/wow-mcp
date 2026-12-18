@@ -1,9 +1,9 @@
 # The knowledge base file on GHCR (docs/kb.md, "Where the KB lives"). The KB is one SQLite file
-# (wowstats/kb), not in git: data/kb.lock pins its base and data/kb-changes/*.jsonl are the changes landed
+# (wow_forever_coach/kb), not in git: data/kb.lock pins its base and data/kb-changes/*.jsonl are the changes landed
 # since (one per KB pull request). When either moves on main, this builds the file they give
-# (`python -m wowstats.kb materialize`) and pushes it to the KB package (wowstats/project.py) as a one-layer OCI
+# (`python -m wow_forever_coach.kb materialize`) and pushes it to the KB package (wow_forever_coach/project.py) as a one-layer OCI
 # artifact, tagged by its content hash (content-<16 hex>) and the day. The weekly fold (kb-refresh's export
-# mode, `python -m wowstats.kb compact`) then pins that file by its manifest digest and drops the change
+# mode, `python -m wow_forever_coach.kb compact`) then pins that file by its manifest digest and drops the change
 # files. The same content is pushed once: a tag already there is left as it is.
 #
 # Only this workflow pushes, with GITHUB_TOKEN (packages: write); nothing pushes from a laptop.
@@ -15,7 +15,7 @@ on:
     paths:
       - data/kb.lock
       - data/kb-changes/**
-      - wowstats/kb/store.py
+      - wow_forever_coach/kb/store.py
   workflow_dispatch:
 
 permissions: {}
@@ -40,20 +40,20 @@ jobs:
         with:
           persist-credentials: false
       - name: Build the KB file
-        run: python3 -m wowstats.kb materialize
+        run: python3 -m wow_forever_coach.kb materialize
       - name: Push it unless its content is there already
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GHCR_USER: ${{ github.actor }}
         run: |
           set -eu
-          content=$(python3 -m wowstats.kb hash)
+          content=$(python3 -m wow_forever_coach.kb hash)
           tag="content-${content:0:16}"
-          have=$(python3 -m wowstats.kb resolve --tag "$tag")
+          have=$(python3 -m wow_forever_coach.kb resolve --tag "$tag")
           if [ -n "$have" ]; then
             echo "::notice title=kb-publish::$tag is there already ($have)"
             exit 0
           fi
-          out=$(python3 -m wowstats.kb publish --tag "$tag" --tag "$(date -u +%Y-%m-%d)")
+          out=$(python3 -m wow_forever_coach.kb publish --tag "$tag" --tag "$(date -u +%Y-%m-%d)")
           echo "$out"
           { echo "### KB file published"; echo; echo '```json'; echo "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

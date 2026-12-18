@@ -1,4 +1,4 @@
-"""The server's own analysis (wowstats.mcp.auto): the server plays the
+"""The server's own analysis (wow_forever_coach.mcp.auto): the server plays the
 MCP client through a provider adapter, on a fake client for each provider,
 no network. One scripted model drives a whole run through either adapter;
 the findings it leaves are the same. The per-character played-time timer, the
@@ -19,9 +19,9 @@ from types import SimpleNamespace as NS
 import pytest
 
 from tests.analysis.test_analysis import FINDINGS, SYNTH
-from wowstats.analysis import drive, lanes, prep, providers, runner, served, statefiles
-from wowstats.analysis.statefiles import load_state
-from wowstats.mcp import auto, tools
+from wow_forever_coach.analysis import drive, lanes, prep, providers, runner, served, statefiles
+from wow_forever_coach.analysis.statefiles import load_state
+from wow_forever_coach.mcp import auto, tools
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "analysis-events.jsonl.gz"
 CHAR = "Testpriest-Fixture"
@@ -460,7 +460,7 @@ def test_the_last_try_shows_each_lane_of_the_run(lab, monkeypatch):
     gold = next(x for x in run["lanes"] if x["lane"] == "gold")
     assert gold["status"] == "failed" and gold["calls"] == 2 and "without analysis_submit" in gold["why"]
     assert all(set(x) == {"lane", "status", "why", "model", "calls", "tokens", "usd"} for x in run["lanes"])
-    from wowstats import admin
+    from wow_forever_coach import admin
 
     assert admin.last_try_line(s.last_try(e)) == "server analysis finished without lane gold"
 
@@ -468,7 +468,7 @@ def test_the_last_try_shows_each_lane_of_the_run(lab, monkeypatch):
 UNPRICED = {"ANALYSIS_PROVIDER": "openai", "ANALYSIS_MODEL": "some-local-model", "ANALYSIS_BASE_URL": OLLAMA}
 
 
-# The same play_sql, made to look new on each call (the review of #480's dodges).
+# The same play_sql, made to look new on each call (the review of sam-dumont/wow-mcp#480's dodges).
 NOISE = {
     "blanks": lambda i: {"query": "SELECT COUNT(*) AS n" + " " * (1 + i % 3) + "FROM levels"},
     "a comment": lambda i: {"query": f"SELECT COUNT(*) AS n FROM levels -- try {i}\n"},
@@ -491,7 +491,7 @@ def repeats(lane_id: str | None = None, times: int = 400, noise: str = "blanks")
 
 @pytest.mark.parametrize("noise", list(NOISE))
 def test_a_lane_that_repeats_the_same_call_is_ended_not_left_to_loop(lab, noise):
-    """The review of #480: on an endpoint with no prices and no token cap, a
+    """The review of sam-dumont/wow-mcp#480: on an endpoint with no prices and no token cap, a
     lane repeated the identical play_sql 400 times and nothing refused it,
     holding the server's one worker and the character's run. The same call
     again (compared after the tool's own checks: SQL without its comments,
@@ -548,7 +548,7 @@ def _more(v):
 
 
 def _passes(name):
-    from wowstats.analysis import passes
+    from wow_forever_coach.analysis import passes
 
     return lambda mp, e: mp.setattr(passes, name, _more(getattr(passes, name))) or e
 
@@ -593,7 +593,7 @@ def test_a_change_to_what_judges_runs_again_on_the_same_facts(lab, monkeypatch):
     built run: each change is checked against it the way the runner checks
     before calling a model (judge_key, same_judging), then undone; the last
     one runs end to end, and its stored judge is judge_key's."""
-    from wowstats.analysis.served import explored
+    from wow_forever_coach.analysis.served import explored
 
     def judged_same(env: dict) -> bool:
         judge = auto.judge_key(auto.Config.from_env(env), CHAR, drive.shared(drive.goals_now(env, CHAR)), pack)
@@ -700,17 +700,17 @@ def test_a_character_whose_facts_are_being_prepared_waits_and_is_no_run(lab, mon
     out = s.run_job(e, lab.ctx(e))
     assert [(r["char"], r["status"]) for r in out["runs"]] == [(CHAR, "done"), (other, "waiting")], out
     assert s.spend.this_month()["runs"] == 1 and s.last_try(e)["status"] == "done"
-    from wowstats import admin
+    from wow_forever_coach import admin
 
     assert admin.last_try_line(s.last_try(e)) == ""
 
 
 def test_a_character_whose_facts_cant_be_built_has_a_try_that_says_why_and_is_no_run(lab, monkeypatch):
-    """The delta review of #480: facts that never build left the last try
+    """The delta review of sam-dumont/wow-mcp#480: facts that never build left the last try
     empty and /admin silent, the run waiting for ever. The builder's error is
     the try's, /admin says it, no run is counted, and the next pass tries
     again (no RETRY_S wait)."""
-    from wowstats import admin, prebuilt
+    from wow_forever_coach import admin, prebuilt
 
     e = lab.env("a")
     s = service(e, FakeAnthropic(Script()))
@@ -832,7 +832,7 @@ ALT = "Namekeeper-Fixture"
 
 
 class PlayStore(FakeStore):
-    """The Recorder as the timer's two queries read it (wowstats.mcp.auto:
+    """The Recorder as the timer's two queries read it (wow_forever_coach.mcp.auto:
     played_chars, played_since), from synthetic sessions: {char: [(start,
     seconds)]}, one minute bucket per minute played."""
 
@@ -1091,7 +1091,7 @@ def test_dashboard_refresh_never_calls_a_provider_and_hands_the_client_the_brief
     """The owner's own AI called dashboard_refresh and the server's run spent
     the host's OpenAI money (2026-11-21). It now starts the client-side flow:
     the caller's model runs `analyse`'s procedure, nothing runs on the server."""
-    from wowstats.mcp import prompts
+    from wow_forever_coach.mcp import prompts
 
     e = lab.env("a", ANALYSIS_PROVIDER="openai", ANALYSIS_MODEL="gpt-6.1-sol", ANALYSIS_PRICE_INPUT_PER_MTOK="1",
                 ANALYSIS_PRICE_OUTPUT_PER_MTOK="2")
@@ -1206,8 +1206,8 @@ def test_auth_order_and_explicit_credentials(lab, monkeypatch):
     assert o.workload_identity["identity_provider_id"] == "idp"
     assert o.workload_identity["provider"]["get_token"]() == jwt("https://api.openai.com/v1")
     # A provider configured with another audience: ANALYSIS_WIF_AUDIENCE says so.
-    tok.write_text(jwt("wow-stats"))
-    auto.Config.from_env(lab.env("o", **oai, **wif_o, ANALYSIS_WIF_AUDIENCE="wow-stats")).make_client()
+    tok.write_text(jwt("wow-forever-coach"))
+    auto.Config.from_env(lab.env("o", **oai, **wif_o, ANALYSIS_WIF_AUDIENCE="wow-forever-coach")).make_client()
 
 
 def test_a_wrong_token_fails_the_run_plainly(lab):
@@ -1256,7 +1256,7 @@ def test_adapters_map_tool_results_back(lab):
 
 
 def test_admin_shows_the_month_and_each_players_timer():
-    from wowstats import admin
+    from wow_forever_coach import admin
 
     now = 1_800_000_000.0
     person = {"slug": "friend", "owner": False, "status": "active", "admitted": True, "full": None, "mcp": None,
@@ -1287,7 +1287,7 @@ def test_admin_shows_the_month_and_each_players_timer():
 
 
 def test_the_privacy_page_says_whether_a_provider_gets_the_data(lab):
-    from wowstats import account
+    from wow_forever_coach import account
 
     on = account.privacy_page(False, lab.env("a")).decode()
     assert "with the AI provider the host configured" in on and "never Battle.net data" in on
@@ -1396,7 +1396,7 @@ def test_a_synthesis_that_never_finishes_is_incomplete_and_the_old_text_stays(la
     assert files(e) == before and served.answer(e, CHAR, "full") == shown
     last = s.last_try(e)
     assert last["status"] == "incomplete" and "without analysis_submit" in last["why"]
-    from wowstats import admin
+    from wow_forever_coach import admin
 
     assert admin.last_try_line(last).startswith("server analysis incomplete: the model ended its turn without")
     # The timer waits before trying again, as after any run that didn't finish.
@@ -1452,7 +1452,7 @@ def test_a_rollback_never_erases_a_write_from_this_process(lab):
 
 CHILD_WRITE = """
 import json, os, sys
-from wowstats.analysis import statefiles
+from wow_forever_coach.analysis import statefiles
 env, char = json.loads(os.environ["CHILD_ENV"]), sys.argv[1]
 state = statefiles.load_state(env, char)
 state["child_mark"] = "the recheck's own write"
@@ -1518,7 +1518,7 @@ def test_a_stopped_run_keeps_the_old_text_too(lab):
 
 
 def test_the_unattended_wording_is_in_the_server_prompt_only(lab):
-    from wowstats.mcp import prompts
+    from wow_forever_coach.mcp import prompts
 
     e = lab.env("a")
     ant = FakeAnthropic(Script())
@@ -1634,7 +1634,7 @@ def test_the_budget_is_the_install_and_yours_is_your_own(lab, monkeypatch):
 
 
 def test_admin_labels_the_install_and_shows_each_persons_runs():
-    from wowstats import admin
+    from wow_forever_coach import admin
 
     now = 1_800_000_000.0
     person = {"slug": "friend", "owner": False, "status": "active", "admitted": True, "full": None, "mcp": None,
@@ -1809,14 +1809,14 @@ def test_the_timer_waits_while_the_players_assistant_drives_the_run(lab):
 
 
 def test_the_server_s_lanes_read_none_of_the_client_only_arguments():
-    """Review of #481: `lane`, `run` and `missing` are a client's subagents'
+    """Review of sam-dumont/wow-mcp#481: `lane`, `run` and `missing` are a client's subagents'
     and say how to run lanes at once. The server's lane conversations are
     one lane each already: their tools are the MCP's without those
     arguments, every other byte the same, so nothing a client is told moves
     what judges a run (judge_key). Checked once against main 01ba10ea: the
     lane and synthesis requests and the judge key are the same bytes."""
-    from wowstats.mcp import analysistools
-    from wowstats.mcp import tools as T
+    from wow_forever_coach.mcp import analysistools
+    from wow_forever_coach.mcp import tools as T
 
     sent = {t["name"]: t for t in auto.tool_defs()}
     for name in auto.ALLOWED:

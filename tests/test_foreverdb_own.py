@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import forever, ingest, ownobs, rates
-from wowstats.plan import dungeonview as V
+from wow_forever_coach import forever, ingest, ownobs, rates
+from wow_forever_coach.plan import dungeonview as V
 
 NPC, ITEM, OTHER = 3000, 4000, 4001
 
@@ -210,7 +210,7 @@ def test_a_prerequisite_without_a_place_gets_one_from_his_own_records():
 
 @pytest.mark.parametrize("what", ["objective_at", "kills"])
 def test_the_mcp_answer_keeps_what_the_page_shows(what):
-    from wowstats import redact
+    from wow_forever_coach import redact
 
     blob = json.dumps(redact.DUNGEON) + json.dumps(redact.QREF)
     assert what in blob
@@ -221,12 +221,12 @@ def test_the_mcp_answer_keeps_what_the_page_shows(what):
 
 def test_a_drop_seen_in_too_few_kills_is_no_rate_in_the_data():
     """ForeverDB.net saw some items drop in one kill: 100% of one. The loot
-    rows keep the kill count and carry no rate (wowstats.rates.drop_rate):
+    rows keep the kill count and carry no rate (wow_forever_coach.rates.drop_rate):
     unknown, not a sure thing. Which items those are moves with every data
-    refresh (the White Obsidian Wand reached 8 kills on 2026-11-30, #430), so
+    refresh (the White Obsidian Wand reached 8 kills on 2026-11-30, sam-dumont/wow-mcp#430), so
     every such row of the shipped data is checked, and there must be one."""
-    from wowstats.gear import dungeons as geardungeons
-    from wowstats.gear import refdata as gearrefdata
+    from wow_forever_coach.gear import dungeons as geardungeons
+    from wow_forever_coach.gear import refdata as gearrefdata
 
     ref = gearrefdata.reference()
     sheet = {"items": [], "class": "PRIEST", "race": "Gnome", "faction": "Alliance", "spec": "Shadow",
@@ -284,8 +284,8 @@ def fdb_coverage(tmp_path):
     """ForeverDB's coverage as every answer carries it (T.coverage_for), the
     shipper's events stored as the server stores them (ingest.screen)."""
     from tests import degraded as D
-    from wowstats.mcp import tools as T
-    from wowstats.mcp.store import Store as MStore
+    from wow_forever_coach.mcp import tools as T
+    from wow_forever_coach.mcp.store import Store as MStore
 
     def of(events: list[dict]) -> dict:
         vl = D.VL([ingest.screen(e) for e in events])
@@ -309,7 +309,7 @@ def lossy(first: int, last: int, lost: int) -> dict[int, str]:
 
 
 def test_a_run_in_several_parts_counts_its_batches_once(shipper, tmp_path, monkeypatch, fdb_coverage):
-    """The review's case on #396: a first run, 100 batches numbered and 60
+    """The review's case on sam-dumont/wow-mcp#396: a first run, 100 batches numbered and 60
     present, sent in parts. Summed per part it read n = 180 and coverage
     said complete."""
     monkeypatch.setattr(shipper, "OBS_CHUNK", 50)

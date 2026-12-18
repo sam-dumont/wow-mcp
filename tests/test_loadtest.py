@@ -121,7 +121,7 @@ def _res(payload):
 
 
 def test_judge_fails_what_a_successful_transport_hides():
-    """#825: a payload error, a refusal, a part that failed, another
+    """sam-dumont/wow-mcp#825: a payload error, a refusal, a part that failed, another
     account's character and an isError answer all fail the call."""
     import drive
 
@@ -263,7 +263,7 @@ def test_a_session_uploads_asks_and_opens_the_page_then_waits_on_freshness():
 
 
 def test_open_page_asks_by_the_parameter_each_answer_reads():
-    """The sessions run of #825 had every page open fail with a 400: it
+    """The sessions run of sam-dumont/wow-mcp#825 had every page open fail with a 400: it
     asked /api/char?char=, and the server reads `name` there (ui.py), as
     web/app.js sends it. Only the plan panel reads `char`."""
     import urllib.parse

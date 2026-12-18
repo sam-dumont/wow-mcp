@@ -1,4 +1,4 @@
-"""Seed N synthetic accounts into a running `wow-stats ui` the way a friend's
+"""Seed N synthetic accounts into a running `wow-forever-coach ui` the way a friend's
 install does: the login proxy names the person (AUTH=proxy, X-Forwarded-User
 plus the proxy secret), /api/me/install-code hands out a code, the
 installer (GET /install/<code>, as curl) carries the upload password, and

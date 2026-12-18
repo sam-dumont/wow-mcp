@@ -23,9 +23,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from wowstats import eventcache, logsql, stores
-from wowstats.analysis import prep
-from wowstats.stores import SourceError, Store, parse_t
+from wow_forever_coach import eventcache, logsql, stores
+from wow_forever_coach.analysis import prep
+from wow_forever_coach.stores import SourceError, Store, parse_t
 
 CHAR = "Hero-Alpha"
 HOT, ARCHIVE = "http://vl-hot.invalid", "http://vl-archive.invalid"
@@ -51,7 +51,7 @@ def history(now: datetime) -> tuple[list[dict], list[dict]]:
 
 class Stores:
     """stores.http_get for the two VictoriaLogs: each answers its own rows
-    with wowstats.logsql in [start, end] up to `limit`; the archive raises
+    with wow_forever_coach.logsql in [start, end] up to `limit`; the archive raises
     while `down`."""
 
     def __init__(self, archive: list[dict], hot: list[dict]):

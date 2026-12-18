@@ -88,7 +88,7 @@ def test_the_pace_and_next_level_tiles_read_one_leveling_pace(browser, site):  #
     """The Pace tile is the leveling time a level (flights in), its played
     time with professions and town apart under it, and Next level runs on
     the same leveling XP an hour: two paces side by side read as a
-    contradiction (review of #606)."""
+    contradiction (review of sam-dumont/wow-mcp#606)."""
     page = browser.new_page(viewport={"width": 1280, "height": 900})
     try:
         page.goto(site)

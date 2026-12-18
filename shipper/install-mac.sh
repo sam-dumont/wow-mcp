@@ -1,26 +1,35 @@
 #!/bin/bash
-# Installs wow-stats for the current macOS user: a launchd agent that runs
+# Installs wow-forever-coach for the current macOS user: a launchd agent that runs
 # when WoW saves its SavedVariables and every 5 minutes, and Polestar
 # Recorder in the AddOns folder (wow_stats.py --install-recorder). No admin
 # needed.
 # Safe to rerun: after updating wow_stats.py, after a new character's first
 # logout (its SavedVariables folder joins the watch list), after editing
 # wow_dir in the config.
-# WOW_STATS_NO_LOAD=1 writes everything but leaves launchd alone (to try the
+# WOW_FOREVER_COACH_NO_LOAD=1 writes everything but leaves launchd alone (to try the
 # installer under a throwaway HOME without touching the real agent).
-# WOW_STATS_QUIET=1 (the one-line installers) prints only the closing
+# WOW_FOREVER_COACH_QUIET=1 (the one-line installers) prints only the closing
 # checklist (wow_stats.py --preflight): what works, and the one fix for each
 # thing that doesn't.
 set -euo pipefail
 
-LABEL=local.wow-stats
+LABEL=local.wow-forever-coach
 HERE=$(cd "$(dirname "$0")" && pwd)
-DEST_DIR="$HOME/.local/share/wow-stats"
+DEST_DIR="$HOME/.local/share/wow-forever-coach"
 SCRIPT="$DEST_DIR/wow_stats.py"
-CONF="${WOW_STATS_CONFIG:-$HOME/.config/wow-stats/config.toml}"
+# 1.0.0 renamed wow-stats: 0.16's WOW_STATS_* names are read for one more
+# version, and a 0.16 install (folder, config, log, agent) moves below.
+QUIET="${WOW_FOREVER_COACH_QUIET:-${WOW_STATS_QUIET:-0}}"
+NO_LOAD="${WOW_FOREVER_COACH_NO_LOAD:-${WOW_STATS_NO_LOAD:-0}}"
+CONF="${WOW_FOREVER_COACH_CONFIG:-${WOW_STATS_CONFIG:-$HOME/.config/wow-forever-coach/config.toml}}"
+# A 0.16 shipper that updated itself names its own config, which moves.
+[ "$CONF" = "$HOME/.config/wow-stats/config.toml" ] && CONF="$HOME/.config/wow-forever-coach/config.toml"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+OLD_LABEL=local.wow-stats
+OLD_DIR="$HOME/.local/share/wow-stats"
+OLD_PLIST="$HOME/Library/LaunchAgents/$OLD_LABEL.plist"
 
-say() { [ "${WOW_STATS_QUIET:-0}" = 1 ] || printf '%s\n' "$*"; }
+say() { [ "$QUIET" = 1 ] || printf '%s\n' "$*"; }
 
 xml_escape() {
   local s=$1
@@ -44,6 +53,18 @@ if [ ${#prog[@]} -eq 0 ]; then
 fi
 [ ${#prog[@]} -gt 0 ] || { echo "needs uv (https://docs.astral.sh/uv/) or Python 3.11+" >&2; exit 1; }
 
+# From wow-stats (0.16): a 0.16 shipper runs this from its own folder, which
+# moves: the files are read from a copy.
+case "$HERE/" in "$OLD_DIR"/*)
+  copy=$(mktemp -d); trap 'rm -rf "$copy"' EXIT
+  cp -p "$HERE"/* "$copy"/; HERE=$copy ;;
+esac
+# The config and the logs move first; the old agent and its folder go only
+# once the new agent runs (below), so a stop halfway leaves one that works,
+# and the next update check runs this again.
+moved=$("${prog[@]}" "$HERE/wow_stats.py" --migrate)
+[ -z "$moved" ] || say "$moved"
+
 # A copy, so moving or updating the download doesn't break the agent.
 mkdir -p "$DEST_DIR" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
 install -m 755 "$HERE/wow_stats.py" "$SCRIPT"
@@ -63,7 +84,7 @@ chmod 600 "$CONF"
 WOW=$("${prog[@]}" "$SCRIPT" --print-wow-dir)
 # Polestar Recorder (not on CurseForge): the pinned release, checked. A
 # failed download doesn't stop the install; it says why on stderr.
-if [ "${WOW_STATS_QUIET:-0}" = 1 ]; then
+if [ "$QUIET" = 1 ]; then
   "${prog[@]}" "$SCRIPT" --install-recorder 2>/dev/null || true  # the checklist says if it's missing
 else
   "${prog[@]}" "$SCRIPT" --install-recorder || true
@@ -99,8 +120,8 @@ mv "$tmp" "$PLIST"
 chmod 644 "$PLIST"
 say "agent: $PLIST ($(printf '%s' "$watch" | grep -c '<string>') watched folders in $WOW)"
 
-if [ "${WOW_STATS_NO_LOAD:-0}" = 1 ]; then
-  say "agent: not loaded (WOW_STATS_NO_LOAD=1)"
+if [ "$NO_LOAD" = 1 ]; then
+  say "agent: not loaded (WOW_FOREVER_COACH_NO_LOAD=1)"
 else
   # Reload: bootout is asynchronous, so bootstrap may need a few tries.
   domain="gui/$(id -u)"
@@ -111,7 +132,22 @@ else
   done
   launchctl print "$domain/$LABEL" >/dev/null
   launchctl kickstart "$domain/$LABEL"
-  say "agent: loaded and started; log in ~/Library/Logs/wow-stats.log"
+  say "agent: loaded and started; log in ~/Library/Logs/wow-forever-coach.log"
+fi
+# From wow-stats (0.16): the old agent stops now that the new one runs (the
+# archive's lock keeps two runs from overlapping meanwhile), then its folder
+# goes, the previous version beside the new script.
+if [ -f "$OLD_PLIST" ]; then
+  [ "$NO_LOAD" = 1 ] || launchctl bootout "gui/$(id -u)/$OLD_LABEL" 2>/dev/null || true
+  rm -f "$OLD_PLIST"
+  say "agent: the old one ($OLD_LABEL) is stopped and removed"
+fi
+if [ -d "$OLD_DIR" ]; then
+  if [ -f "$OLD_DIR/wow_stats.py.prev" ] && [ ! -f "$DEST_DIR/wow_stats.py.prev" ]; then
+    mv "$OLD_DIR/wow_stats.py.prev" "$DEST_DIR/wow_stats.py.prev"
+  fi
+  rm -rf "$OLD_DIR"
+  say "script: the old folder ($OLD_DIR) is removed"
 fi
 # The agent's own files, next to the script once it is set up: the
 # shipper's auto-update compares them with its server's and runs this

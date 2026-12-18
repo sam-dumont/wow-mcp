@@ -9,7 +9,7 @@ of the copy the addon bundles.
 
 The route and gear references run Polestar's own planner and rules, on the
 forever-db its addon release carries: mixing in another release would
-change Polestar's numbers (#266). Every other export that reads forever-db
+change Polestar's numbers (sam-dumont/wow-mcp#266). Every other export that reads forever-db
 reads the overlay. The overlay links each entry of the clone but
 `forever-db/` (the clone is about 500 MB), so it costs one unpacked release.
 
@@ -50,9 +50,9 @@ FOREVER_DB_TAG = ROOT / "tools" / "forever-db-tag"
 TAG = re.compile(r"^v\d+(\.\d+){1,4}$")
 DATA_TAG = re.compile(r"^data-v(\d{4}\.\d{1,2}\.\d{1,3})$")
 ASSET = "https://github.com/{repo}/releases/download/{tag}/{name}"
-UA = {"User-Agent": "wow-mcp data export"}
+UA = {"User-Agent": "wow-forever-coach-mcp data export"}
 MAX_ZIP = 64 << 20  # 2026.11.2's is 2.2 MB
-VERIFIED = ".wow-mcp-release.json"
+VERIFIED = ".wow-forever-coach-mcp-release.json"
 
 
 class Refused(Exception):

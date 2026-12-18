@@ -12,15 +12,15 @@ from __future__ import annotations
 import json
 
 from tests import degraded as D
-from wowstats import insights, route, ui
-from wowstats.mcp import tools as T
-from wowstats.mcp.store import Store as MStore
+from wow_forever_coach import insights, route, ui
+from wow_forever_coach.mcp import tools as T
+from wow_forever_coach.mcp.store import Store as MStore
 
 SAID = "slower than Polestar's route"
 
 
 def slower_rows() -> list[dict]:
-    """The demo, its last 5 finished levels 1.4× the route's time for them (wowstats.route's level
+    """The demo, its last 5 finished levels 1.4× the route's time for them (wow_forever_coach.route's level
     time, the layer's planned_s): the owner's shape whatever route the demo was built from."""
     rows = D.rows_for("full")
     who = next(r for r in rows if r["feed"] == "wow-character" and r.get("class"))
@@ -48,7 +48,7 @@ def test_the_slower_than_route_shape_says_its_band_everywhere(tmp_path, monkeypa
             # No route pace (none of the finished levels with a planned
             # time): a null verdict that says why, the page's reason.
             monkeypatch.setattr(insights, "route_pace", lambda *a, **k: {})
-            T._MISSING.clear()  # the Overview next_moves shares (#752) is worked out again
+            T._MISSING.clear()  # the Overview next_moves shares (sam-dumont/wow-mcp#752) is worked out again
             bare = T.call(ctx, "next_moves", {"char": D.CHAR})
     finally:
         vl.close()

@@ -19,7 +19,7 @@ import zlib
 import pytest
 
 from tests.test_shipper_stats_only import CHAR
-from wowstats import account
+from wow_forever_coach import account
 
 SPOOLED = '{"_time":"2026-01-01T00:00:00.000Z","feed":"wow-x","_msg":"queued from an earlier run"}\n'
 
@@ -104,7 +104,7 @@ def setup(shipper, tmp_path, monkeypatch):
     (tmp_path / "config.toml").write_text(
         f"wow_dir = '{wow}'\narchive_dir = '{arch}'\nwtf_archive = false\nlog_file = '{tmp_path / 'log'}'\n"
         f"[ship]\nurl = '{srv.base}/ingest'\nuser = 'u'\npassword = 'password-long-enough'\n")
-    monkeypatch.setenv("WOW_STATS_CONFIG", str(tmp_path / "config.toml"))
+    monkeypatch.setenv("WOW_FOREVER_COACH_CONFIG", str(tmp_path / "config.toml"))
     monkeypatch.setattr(shipper, "QUIET_S", 0)
     monkeypatch.setattr(shipper.sys, "argv", ["wow_stats.py"])
     # The update check runs from the install folder only: make this one it.

@@ -43,7 +43,7 @@ OUT = ROOT / "data" / "client-hotfixes.json"
 def watched_build() -> str:
     """The client build the KB watch took (watch.json in the KB, tools/kb/watch.py)."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from wowstats.kb import api  # noqa: PLC0415
+    from wow_forever_coach.kb import api  # noqa: PLC0415
 
     return api.document("watch.json")["client_build"]["known"]
 

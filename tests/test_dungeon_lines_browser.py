@@ -20,8 +20,8 @@ from tests import degraded as D  # noqa: E402
 from tests.test_bis_one_number import _talents  # noqa: E402
 from tests.test_browser import show, unfold  # noqa: E402
 from tests.test_demo_complete_browser import doll_badges  # noqa: E402
-from wowstats import ui  # noqa: E402
-from wowstats.plan import planner  # noqa: E402
+from wow_forever_coach import ui  # noqa: E402
+from wow_forever_coach.plan import planner  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -157,7 +157,7 @@ def test_phone_shows_the_handins_wing_progress_and_a_drops_measured_rate(site, p
         # A drop's line says ForeverDB's measured rate for its boss, read from the data (it moves with it). The
         # item is the first upgrade on the page with one: which upgrades show moves with the levelling weights
         # (the Bad Mojo Mask's two bosses are checked on the API, tests/test_item_line.py).
-        from wowstats import itemdata
+        from wow_forever_coach import itemdata
 
         sd = itemdata.sources_data()["items"]
         drop = None

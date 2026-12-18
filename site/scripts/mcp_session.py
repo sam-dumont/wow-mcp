@@ -5,7 +5,7 @@ the demo character, for the docs site (the MCP can't run on GitHub Pages).
 
 build-demo.sh fills its throwaway VictoriaLogs first, then runs this with
 its address. The tools are called the way an assistant calls them: through
-`wow-stats mcp-stdio`, the same server and tools as the HTTP endpoint, with
+`wow-forever-coach mcp-stdio`, the same server and tools as the HTTP endpoint, with
 no login (stdio is for a client on the same machine). The questions are
 written here; the answers are whatever the server says, with long lists cut
 to their first items so the page stays readable. No model is involved: the
@@ -95,7 +95,8 @@ async def record(vl: str) -> str:
         env |= {"VL_URL": vl, "VL_ARCHIVE_URL": "", "VM_URL": os.environ.get("VM_URL", ""), "ANALYSIS_STATE_DIR": state,
                 "FASTMCP_CHECK_FOR_UPDATES": "off",
                 "DEFAULT_CHAR": DEMO}
-        t = StdioTransport(command=sys.executable, args=["-m", "wowstats", "mcp-stdio"], env=env, cwd=str(ROOT))
+        t = StdioTransport(command=sys.executable, args=["-m", "wow_forever_coach", "mcp-stdio"], env=env,
+                           cwd=str(ROOT))
         async with Client(t) as c:
             version = c.server_info.version
             tools = sorted(x.name for x in await c.list_tools())
@@ -112,7 +113,7 @@ async def record(vl: str) -> str:
                              + reply('The server answers', body))
     return f"""# An MCP session, recorded
 
-This recording uses `wow-stats mcp-stdio` {version} and the play history of
+This recording uses `wow-forever-coach mcp-stdio` {version} and the play history of
 [Nibbet, the demo priest](demo.md), through {last_seen}. The demo had {roster}. Each question
 shows the tool call and the reply an assistant gets. Long lists stop after {LIST_MAX} items.
 

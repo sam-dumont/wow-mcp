@@ -1,4 +1,4 @@
-"""The owner's overview (/admin, wowstats.admin): the owner gets it, a friend
+"""The owner's overview (/admin, wow_forever_coach.admin): the owner gets it, a friend
 gets the same 404 as any unknown address, nobody without a login gets
 anything; what it shows is times, counts and versions, never a character's
 name; the publisher reports its pass over the share port.
@@ -31,8 +31,8 @@ from tests.test_tenancy import (  # noqa: F401 - fixtures
     server,
     vl,
 )
-from wowstats import __version__, activity, admin, guard, publish, shareport
-from wowstats import tenancy as T
+from wow_forever_coach import __version__, activity, admin, guard, publish, shareport
+from wow_forever_coach import tenancy as T
 
 PATHS = ("/admin", "/api/admin/overview")
 # Every character name, both tenants', as the page could print it.
@@ -252,7 +252,7 @@ def test_the_publisher_reports_its_pass(server, env, tmp_path):  # noqa: F811
 
 
 def test_the_privacy_page_says_what_the_owner_sees():
-    from wowstats import account
+    from wow_forever_coach import account
 
     page = account.privacy_page(False, {}).decode()
     assert "overview page" in page and "how many characters you have (a number, no names)" in page
@@ -287,12 +287,12 @@ def test_versions_order_release_candidates():
 
 def recorder(store, tenant: str, char: str, t0: str, minutes: int) -> None:
     """`minutes` of Recorder play from t0 in the fake store, where the
-    timer's two reads (wowstats.mcp.auto: played_chars, played_since)
+    timer's two reads (wow_forever_coach.mcp.auto: played_chars, played_since)
     find it: the characters' latest record straight from VictoriaLogs, the
     one character's sessions through the event cache, from its raw events."""
     from datetime import timedelta
 
-    from wowstats.stores import iso, parse_t
+    from wow_forever_coach.stores import iso, parse_t
 
     start = parse_t(t0)
     rows = [{"_time": iso(start + timedelta(minutes=m, seconds=s)), "feed": "wow-recorder", "kind": "tick"}
@@ -307,7 +307,7 @@ def analysis_on(env, tmp_path, monkeypatch):  # noqa: F811
     the lab), the process' service made from it, with no provider: nothing
     here reaches one. The timer's reads are the real ones, on the real
     App and Tenancy: no fake store, no injected played/chars."""
-    from wowstats.mcp import auto
+    from wow_forever_coach.mcp import auto
 
     key = tmp_path / "analysis.key"
     key.write_text("not-a-real-key\n")

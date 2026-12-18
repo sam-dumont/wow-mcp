@@ -8,15 +8,15 @@ from __future__ import annotations
 
 import pytest
 
-from wowstats import itemcard, itemdata
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import rows as gearrows
-from wowstats.gear import weights as gearweights
+from wow_forever_coach import itemcard, itemdata
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import rows as gearrows
+from wow_forever_coach.gear import weights as gearweights
 
 
 def test_weapon_damage_is_worth_the_dps_weight_over_a_usual_speed():
     """The addon's rule (Weights.lua WeaponDamageWeight) on the weights we
-    export to it (wowstats.gearexport: the off hand's DPS weight at half):
+    export to it (wow_forever_coach.gearexport: the off hand's DPS weight at half):
     each hand's DPS weight / 2.4 s, the ranged one / 2.8 s; a wand's never
     (magic damage)."""
     assert gearweights.weapon_damage_weight({"dps": 12.0}) == pytest.approx((12 + 6) / 2.4)

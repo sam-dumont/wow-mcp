@@ -31,14 +31,14 @@ FOREVER_DB_TAG = ROOT / "tools" / "forever-db-tag"
 def watched_build() -> str:
     """The client build the KB watch took (watch.json in the KB, tools/kb/watch.py)."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from wowstats.kb import api  # noqa: PLC0415
+    from wow_forever_coach.kb import api  # noqa: PLC0415
 
     return api.document("watch.json")["client_build"]["known"]
 
 
 
 def _get(url: str, timeout: int = 120) -> bytes:
-    headers = {"User-Agent": "wow-stats export"}
+    headers = {"User-Agent": "wow-forever-coach export"}
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     if token and url.startswith("https://api.github.com/"):
         headers["Authorization"] = f"Bearer {token}"

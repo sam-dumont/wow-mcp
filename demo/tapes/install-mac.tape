@@ -10,6 +10,6 @@ Enter
 # The checklist is taller than the terminal: wait for the prompt, not a line of it.
 Wait@180s /❯\s*$/
 Sleep 2s
-Type `grep -v '^password' ~/.config/wow-stats/config.toml`
+Type `grep -v '^password' ~/.config/wow-forever-coach/config.toml`
 Enter
 Sleep 4s

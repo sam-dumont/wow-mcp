@@ -3,9 +3,9 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-# Part of wow-stats, GPL-3.0-only: the installers put the license (LICENSE)
+# Part of wow-forever-coach, GPL-3.0-only: the installers put the license (LICENSE)
 # next to this file, and their header names the source of this version.
-"""wow-stats: keep the versions of WoW Forever's addon files, extract events, ship them.
+"""wow-forever-coach: keep the versions of WoW Forever's addon files, extract events, ship them.
 
 Runs every few minutes (launchd on macOS, Task Scheduler on Windows; the
 installers next to this file), and on macOS also each time the client saves
@@ -28,7 +28,7 @@ its SavedVariables (logout, /reload). Four steps, each safe to rerun:
    Altoholic for the quests done before Polestar) and Logs/WoWCombatLog*.txt into NDJSON events in
    <archive_dir>/spool/. docs/contract.md lists every field.
 3. ship: POST each spool file to the receiver in [ship] (basic auth): the
-   wow-stats ingest endpoint of the compose kit, or any receiver that takes
+   wow-forever-coach ingest endpoint of the compose kit, or any receiver that takes
    the same NDJSON. Sent files go to sent/ gzipped. No [ship] url or no
    network: log it and stop, the spool waits.
 4. update: at most every 2 hours, ask the same server for a newer version
@@ -41,8 +41,8 @@ the server's reference doesn't have yet, from the game's hotfix cache
 server asks for.
 
 Python standard library only (3.11+). Settings: config.toml, see
-config.example.toml (~/.config/wow-stats/ on macOS and Linux,
-%APPDATA%\\wow-stats\\ on Windows, or WOW_STATS_CONFIG).
+config.example.toml (~/.config/wow-forever-coach/ on macOS and Linux,
+%APPDATA%\\wow-forever-coach\\ on Windows, or WOW_FOREVER_COACH_CONFIG).
 
 Flags: --dry-run (extract to stdout, write nothing), --no-ship, --backfill
 (re-extract every version kept, for events a past run missed),
@@ -102,7 +102,7 @@ WOW_CANDIDATES = [
 # default (2026-11-20: an agent's check ran on the owner's own files).
 SANDBOX = os.environ.get("NO_REAL_WOW") == "1"
 if SANDBOX:
-    WOW_CANDIDATES = [Path(tempfile.gettempdir()) / "wow-stats-no-real-wow" / "_forever_"]
+    WOW_CANDIDATES = [Path(tempfile.gettempdir()) / "wow-forever-coach-no-real-wow" / "_forever_"]
 
 
 def temp_roots() -> list[Path]:
@@ -118,20 +118,59 @@ def in_temp(p: Path) -> bool:
     return any(r == t or t in r.parents for t in temp_roots())
 
 
+# 1.0.0 renamed wow-stats to wow-forever-coach (migrate.py moves an install):
+# the environment is WOW_FOREVER_COACH_*, and 0.16's WOW_STATS_* is read for
+# one more version when the new name is unset.
+OLD_NAME, NEW_NAME = "wow-stats", "wow-forever-coach"
+ENV_PREFIX, OLD_ENV_PREFIX = "WOW_FOREVER_COACH_", "WOW_STATS_"
+_OLD_ENV_SEEN: set[str] = set()
+
+
+def env_value(name: str, default: str | None = None) -> str | None:
+    """The variable `name` (WOW_FOREVER_COACH_<X>), else 0.16's WOW_STATS_<X>
+    (with a deprecation line on stderr; the log gets old_env_used()), else
+    default."""
+    v = os.environ.get(name)
+    if v is not None:
+        return v
+    old = OLD_ENV_PREFIX + name.removeprefix(ENV_PREFIX)
+    v = os.environ.get(old)
+    if v is None:
+        return default
+    if old not in _OLD_ENV_SEEN:
+        _OLD_ENV_SEEN.add(old)
+        if sys.stderr is not None:
+            print(f"{old} is deprecated: set {name} (the next version reads only the new name)", file=sys.stderr)
+    return v
+
+
+def old_env_used() -> list[str]:
+    """The old variable names this run read."""
+    return sorted(_OLD_ENV_SEEN)
+
+
 def config_path() -> Path:
-    if os.environ.get("WOW_STATS_CONFIG"):
-        return Path(os.environ["WOW_STATS_CONFIG"]).expanduser()
-    if WINDOWS:
-        return Path(os.environ.get("APPDATA", HOME / "AppData" / "Roaming")) / "wow-stats" / "config.toml"
-    return HOME / ".config" / "wow-stats" / "config.toml"
+    """The config: WOW_FOREVER_COACH_CONFIG, else the platform's place. A
+    path under 0.16's folder (a 0.16 shipper passes its own to the installer)
+    reads the moved copy once migrate.py moved it, and 0.16's place is read
+    while a move that failed left the config there."""
+    base = Path(os.environ.get("APPDATA", HOME / "AppData" / "Roaming")) if WINDOWS else HOME / ".config"
+    given = env_value("WOW_FOREVER_COACH_CONFIG")
+    p = Path(given).expanduser() if given else base / NEW_NAME / "config.toml"
+    try:
+        other = (base / NEW_NAME / p.relative_to(base / OLD_NAME) if p.is_relative_to(base / OLD_NAME)
+                 else base / OLD_NAME / p.relative_to(base / NEW_NAME) if not given else None)
+    except ValueError:
+        other = None
+    return other if other is not None and not p.exists() and other.exists() else p
 
 
 def default_log() -> Path:
     if WINDOWS:
-        return Path(os.environ.get("LOCALAPPDATA", HOME / "AppData" / "Local")) / "wow-stats" / "wow-stats.log"
+        return Path(os.environ.get("LOCALAPPDATA", HOME / "AppData" / "Local")) / "wow-forever-coach" / "wow-forever-coach.log"
     if sys.platform == "darwin":
-        return HOME / "Library" / "Logs" / "wow-stats.log"
-    return HOME / ".local" / "state" / "wow-stats" / "wow-stats.log"
+        return HOME / "Library" / "Logs" / "wow-forever-coach.log"
+    return HOME / ".local" / "state" / "wow-forever-coach" / "wow-forever-coach.log"
 
 
 # Set by configure() from config.toml; these are the defaults.
@@ -305,6 +344,133 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
     def redirect_request(self, *a, **k):
         return None
+
+
+# ------------------------------------------------------- from wow-stats (0.16)
+
+# 1.0.0 renamed the project: the folders, the log, the launchd agent and the
+# scheduled task moved from wow-stats to wow-forever-coach, and the
+# environment from WOW_STATS_* to WOW_FOREVER_COACH_*. A 0.16 shipper updates
+# itself into this version in its old folder (it asks the server for
+# wow_stats.py by that name, which is why the file keeps it), then runs the
+# new installer, which stops the old agent, calls --migrate and sets up the
+# new one. migrate() is also every run's first step, for what that missed.
+# Left in an old folder that could only be copied (a file in use on Windows):
+# the next runs leave that folder alone.
+MOVED_MARK = f"MOVED-TO-{NEW_NAME}.txt"
+
+
+def _roots() -> tuple[Path, Path]:
+    """(the config's parent, the program's parent) per platform."""
+    if WINDOWS:
+        return (Path(os.environ.get("APPDATA", HOME / "AppData" / "Roaming")),
+                Path(os.environ.get("LOCALAPPDATA", HOME / "AppData" / "Local")))
+    return HOME / ".config", HOME / ".local" / "share"
+
+
+def legacy_install_dir() -> Path:
+    """Where a 0.16 installer put the script."""
+    return _roots()[1] / OLD_NAME
+
+
+def legacy_moves() -> list[tuple[Path, Path]]:
+    """(old, new) for each folder and file a 0.16 install kept under the old
+    name, in the order they move: the logs first, out of the folders they
+    sit in (the program's folder on Windows, which moves last)."""
+    conf, prog = _roots()
+    if WINDOWS:
+        old_logs, new_logs, moves = prog / OLD_NAME, prog / NEW_NAME, []
+    elif sys.platform == "darwin":
+        old_logs = new_logs = HOME / "Library" / "Logs"
+        moves = [(old_logs / f"{OLD_NAME}.launchd.log", new_logs / f"{NEW_NAME}.launchd.log")]
+    else:
+        old_logs, new_logs = HOME / ".local" / "state" / OLD_NAME, HOME / ".local" / "state" / NEW_NAME
+        moves = []
+    moves += [(old_logs / f"{OLD_NAME}{s}", new_logs / f"{NEW_NAME}{s}") for s in (".log", ".log.1")]
+    if not WINDOWS and sys.platform != "darwin":
+        moves.append((old_logs, new_logs))
+    return [*moves, (conf / OLD_NAME, conf / NEW_NAME), (prog / OLD_NAME, prog / NEW_NAME)]
+
+
+def _copy(old: Path, new: Path) -> None:
+    """old to new through a temporary sibling, so a failed copy leaves no
+    half folder under the new name."""
+    tmp = new.with_name(f".{new.name}.migrating")
+    if tmp.is_dir():
+        shutil.rmtree(tmp)
+    elif tmp.exists():
+        tmp.unlink()
+    try:
+        if old.is_dir():
+            shutil.copytree(old, tmp, symlinks=True)
+        else:
+            shutil.copy2(old, tmp)
+        os.replace(tmp, new)
+    except BaseException:
+        if tmp.is_dir():
+            shutil.rmtree(tmp, ignore_errors=True)
+        else:
+            tmp.unlink(missing_ok=True)
+        raise
+
+
+def migrate_path(old: Path, new: Path) -> list[str]:
+    """One old folder or file to its new name: one rename when the new one
+    doesn't exist, else a copy that keeps the old one (marked). When both
+    exist, a folder's entries the new one lacks move in and the new one's
+    stay; a file stays where it is. What happened, one line each."""
+    if not os.path.lexists(old) or (old.is_dir() and (old / MOVED_MARK).exists()):
+        return []
+    if not os.path.lexists(new):
+        new.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.rename(old, new)
+            return [f"moved {old} to {new}"]
+        except OSError as e:
+            first = e
+        try:
+            _copy(old, new)
+        except OSError as e:
+            return [f"could not move {old} to {new} ({first}; copy: {e}): it stays where it is"]
+        try:
+            if old.is_dir():
+                (old / MOVED_MARK).write_text(f"Copied to {new} on {time.strftime('%Y-%m-%d %H:%M')}; "
+                                              "this folder can go.\n", encoding="utf-8")
+        except OSError:
+            pass
+        return [f"copied {old} to {new} (could not move it: {first}); the old copy stays"]
+    if not (old.is_dir() and new.is_dir()):
+        return [f"kept {old}: {new} exists"] if old.is_file() else []
+    out = []
+    for child in sorted(old.iterdir()):
+        out += migrate_path(child, new / child.name)
+    try:
+        old.rmdir()  # only when everything moved
+    except OSError:
+        pass
+    return out
+
+
+def migrate_legacy(skip: tuple[Path, ...] = ()) -> list[str]:
+    """Every legacy_moves() pair but those whose old path is in skip; the
+    lines of what happened. Safe to run on every start: a done move is a
+    no-op."""
+    out = []
+    for old, new in legacy_moves():
+        if old in skip:
+            continue
+        try:
+            out += migrate_path(old, new)
+        except OSError as e:  # never stops a run: the old place is still read where it matters
+            out.append(f"could not move {old} to {new} ({e})")
+    return out
+
+
+def legacy_agent() -> Path | None:
+    """The 0.16 launchd agent's plist when it is still there (macOS), the
+    scheduled task's name on Windows is checked by its installer."""
+    p = HOME / "Library" / "LaunchAgents" / f"local.{OLD_NAME}.plist"
+    return p if sys.platform == "darwin" and p.exists() else None
 
 
 # ---------------------------------------------------------------------------
@@ -701,7 +867,7 @@ def name_refused(name) -> str | None:
 
 
 def valid_char(name) -> bool:
-    """A character name the app accepts (wowstats/names.py, the same rule:
+    """A character name the app accepts (wow_forever_coach/names.py, the same rule:
     tests/test_names.py keeps them equal). The publisher writes each
     character's files under its name, so /ingest refuses any other."""
     if not isinstance(name, str) or not 0 < len(name) <= 64:
@@ -881,7 +1047,7 @@ BOOL_FIELDS = {"indoors", "done", "on", "tapped", "success", "raid", "wanted"}
 # has. A kind this list doesn't know goes with its time and kind only, and a
 # record's fields past its spec are dropped: a Recorder version that records
 # more (other players, say) sends nothing new until the shipper learns it.
-# wowstats/otherplayers.py holds a copy for 0.6.x shippers' events;
+# wow_forever_coach/otherplayers.py holds a copy for 0.6.x shippers' events;
 # tests/test_otherplayers.py keeps the two equal.
 REC_DERIVED = frozenset({"map_id", "x", "y", "login", "quest_name", "duration_s", "xp_gained", "npc_name",
                          "item_names", "zone"})
@@ -1602,7 +1768,7 @@ def extract_foreverdb_groups(acct: Path, chars: dict[str, dict], state: dict, ou
 # Sent as wow-gold: kind `move` (GOLD_KEYS["move"]) and kind `auction`
 # (GOLD_KEYS["auction"]). Never the house's realm, the journal's notes,
 # sessions or anything else. An older server stores the feed as it came
-# (wowstats/otherplayers.py screens unknown feeds through unchanged).
+# (wow_forever_coach/otherplayers.py screens unknown feeds through unchanged).
 GOLD_KEYS = {
     "move": frozenset({"source", "delta_copper", "before_copper", "after_copper", "where", "source_known", "level"}),
     "auction": frozenset({"source", "outcome", "item_id", "item_name", "qty", "price_copper", "deposit_copper",
@@ -1723,7 +1889,7 @@ def extract_foreverdb_gold(acct: Path, chars: dict[str, dict], state: dict, out:
 
     A shipper whose state predates GOLD_READER reads both ledgers once
     more from their oldest row (no flag needed): the ids are the rows', so
-    the server keeps each row once (wowstats.analysis.prep _gold_ledger)."""
+    the server keeps each row once (wow_forever_coach.analysis.prep _gold_ledger)."""
     if state.get("gold_reader", 0) < GOLD_READER:
         state.pop("fdbh_gold", None)
         state.pop("fdb_auctions", None)
@@ -2081,7 +2247,7 @@ def extract_gear(acct: Path, chars: dict[str, dict], state: dict, out: Out) -> N
         # The id is the occurrence (content and capture time), not the content
         # alone: a sheet worn again later is a second record, and readers keep
         # the newest copy of an id (review 2026-11-21, C; old ids:
-        # wowstats.stores.record_id). A resend of this line keeps it.
+        # wow_forever_coach.stores.record_id). A resend of this line keeps it.
         out.emit({"_time": iso(at), "feed": "wow-gear", "char": char,
                   "source_id": f"gear:{char}:{digest}:{int(at)}", "at_basis": basis,
                   "_msg": f"{char}: {len(g.get('items') or [])} items equipped"
@@ -2264,7 +2430,7 @@ def extract_roster(chars: dict[str, dict], state: dict, out: Out) -> None:
 # isn't saved anywhere. The server anchors it to a level start instead:
 # played - playedThisLevel is /played when that level began, a fixed point,
 # and Polestar's splits plus the Recorder's time carry it to now
-# (wowstats.views.played_total). It holds whenever no ding came between
+# (wow_forever_coach.views.played_total). It holds whenever no ding came between
 # that login and the save.
 DS_LOGGED_IN = 5_000_000_000
 
@@ -2325,7 +2491,7 @@ def altoholic_played(acct: Path, only: set[str] | None = None) -> list[dict]:
 # mainline branch (AddonFactory isForever implies isMainline). Every table
 # is account-wide and keyed by the character id of DataStore_CharacterIDs
 # (ds_names). Only the account's own roster is ever sent, and only the
-# fields in ALTO_KEYS; wowstats/otherplayers.py screens /ingest with a copy.
+# fields in ALTO_KEYS; wow_forever_coach/otherplayers.py screens /ingest with a copy.
 # Never read, by design: Agenda Contacts (the friends list) and Calendar
 # (event titles other players write), the guild banks and guild members'
 # gear (Containers/Inventory _Guilds), Mails (senders, subjects, bodies),
@@ -2363,7 +2529,7 @@ def altoholic_played(acct: Path, only: set[str] | None = None) -> list[dict]:
 #   WeeklyResetHour. Empty until a lockout exists (raids open 2026-12-09).
 
 # What each Altoholic event may carry besides EVENT_BASE (the shipper's
-# allowlist; wowstats/otherplayers.py ALTO_KEYS is the /ingest copy,
+# allowlist; wow_forever_coach/otherplayers.py ALTO_KEYS is the /ingest copy,
 # tests/test_otherplayers.py keeps them equal). "sheet" is the
 # wow-character snapshot with source altoholic.
 ALTO_STATS = ("health_max", "power_type", "power_max", "strength", "agility", "stamina", "intellect", "armor",
@@ -2682,7 +2848,7 @@ def extract_altoholic_gear(acct: Path, chars: dict[str, dict], state: dict, out:
     Polestar and Syndicator sheet, gear_of) and its bags and bank (wow-bags,
     source altoholic), one event per character each time it changes, dated
     by DataStore's lastUpdate. The server keeps every source's reads apart
-    and picks the newest (wowstats.gear.pick_sheet, newest_bags)."""
+    and picks the newest (wow_forever_coach.gear.pick_sheet, newest_bags)."""
     names = ds_names(acct)
     if not names:
         return
@@ -2800,7 +2966,7 @@ ALTO_MSG = {
 # kit already lists save it at every login. Polestar saves nothing of it:
 # its completed set lives in memory only (Quests/QuestDB.lua
 # client.CompletedSet, Polestar v0.4.1). Syndicator and Auctionator save
-# no quests either. wowstats.quests joins these sets
+# no quests either. wow_forever_coach.quests joins these sets
 # with the Recorder's hand-ins and what the quest chains imply.
 #
 # Questie (12.11.0 as installed): QuestieQuest:Initialize and every quest
@@ -2970,7 +3136,7 @@ def extract_quests(acct: Path, chars: dict[str, dict], state: dict, out: Out) ->
 # - ExportStructures/Character.lua: data = {class, level, spec, talents,
 #   version, ...}; newer versions add name ("Firstname Surname") and realm.
 #   talents is the sim's string, one digit per talent, "-" between trees
-#   (Flavors/Forever/Talents.lua; the server reads it, wowstats.wowsims).
+#   (Flavors/Forever/Talents.lua; the server reads it, wow_forever_coach.wowsims).
 # The file holds no history: each change is one wow-talents event.
 WSE_TALENTS = re.compile(r"^[0-9]{0,40}(-[0-9]{0,40}){0,2}$")
 
@@ -3935,7 +4101,7 @@ def extract_auctionator(acct: Path, char: str | None, state: dict, out: Out) -> 
 # own faction. ForeverDB's scans are what makes Blackwater a market of its own.
 FDB_HOUSES = {"A": "Alliance", "H": "Horde", "N": "Neutral"}
 # The client's realm name on Forever is "<host> Realm <n> <ruleset>";
-# Auctionator spells the ruleset alone (wowstats.ahsource.ruleset_key).
+# Auctionator spells the ruleset alone (wow_forever_coach.ahsource.ruleset_key).
 _FDB_REALM = re.compile(r"^.*\bRealm \d+\s+(?=\S)")
 
 
@@ -4101,7 +4267,7 @@ PLAYER_READER = 2
 # fights (wow-fight), the sightings of other players (wow-player,
 # PLAYER_KEYS), the companions, and one line per log file and run saying what
 # was read (wow-combatlog, CL_RUN_KEYS). Never a line of the log: a shipper
-# up to 0.13.5 sent one event per line (wowstats/otherplayers.py still
+# up to 0.13.5 sent one event per line (wow_forever_coach/otherplayers.py still
 # screens those). tests/test_otherplayers.py keeps the two copies equal.
 CL_RUN_KEYS = frozenset({"kind", "log", "first", "last", "lines", "unread", "version", "advanced"})
 
@@ -4566,7 +4732,7 @@ CL_MOB = re.compile(r"(?:Creature|Vehicle)-\d+-\d+-\d+-\d+-(\d{1,10})-[0-9A-Fa-f
 # 2: the fight's detail. 3: a fight stays open while its units still act on
 # each other (fight_on), so a pull the older reader cut in two is one fight;
 # its second half, an id no reader sends again, is left out by the server
-# (wowstats.analysis.prep superseded). 4: what makes two fights comparable
+# (wow_forever_coach.analysis.prep superseded). 4: what makes two fights comparable
 # (owner, 2026-11-30: "keep per fight the important things"): the player's
 # health and power at the pull and at the end, each creature's health at its
 # first line and its power, the player's own pet (fight_state, fight_pets).
@@ -7461,7 +7627,7 @@ def recorder_version(addons: Path) -> str | None:
 
 
 def _download(url: str) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": "wow-stats installer"})
+    req = urllib.request.Request(url, headers={"User-Agent": "wow-forever-coach installer"})
     try:
         with urllib.request.urlopen(req, timeout=120) as r:
             return r.read(20 * 1024 * 1024)
@@ -7498,7 +7664,7 @@ def install_recorder(wow: Path, fetch=_download, url: str | None = None, sha256:
     addons.mkdir(parents=True, exist_ok=True)
     # Unpacked next to its place (one filesystem, so the swap is a rename),
     # under a dot name WoW doesn't list as an addon.
-    tmp = Path(tempfile.mkdtemp(prefix=".wow-stats-recorder-", dir=addons))
+    tmp = Path(tempfile.mkdtemp(prefix=".wow-forever-coach-recorder-", dir=addons))
     try:
         z.extractall(tmp)
         for f in (tmp / RECORDER_DIR).rglob("*"):  # a handful of files, once per install
@@ -7731,14 +7897,14 @@ def server_check() -> tuple[bool, str, bool]:
 def agent_check() -> tuple[bool, str, bool] | None:
     """(ok, line, hard) for the background program (launchd on macOS, Task
     Scheduler on Windows); None elsewhere (no installer there)."""
-    if os.environ.get("WOW_STATS_NO_LOAD") == "1":
-        return False, "Background program: not started (WOW_STATS_NO_LOAD=1).", False
+    if env_value("WOW_FOREVER_COACH_NO_LOAD") == "1":
+        return False, "Background program: not started (WOW_FOREVER_COACH_NO_LOAD=1).", False
     if sys.platform == "darwin":
         tool = shutil.which("launchctl")
-        cmd = [tool, "print", f"gui/{os.getuid()}/local.wow-stats"] if tool else None
+        cmd = [tool, "print", f"gui/{os.getuid()}/local.wow-forever-coach"] if tool else None
     elif WINDOWS:
         tool = shutil.which("schtasks")
-        cmd = [tool, "/Query", "/TN", "wow-stats"] if tool else None
+        cmd = [tool, "/Query", "/TN", "wow-forever-coach"] if tool else None
     else:
         return None
     try:
@@ -7846,7 +8012,7 @@ CASC_MAX_SYSTEM = 1024 * 1024 * 1024
 # The AnimationData ids the 3D view plays: Stand (0), HandsClosed (15, on a
 # hand that holds a weapon) and the moves it plays now and then (attack,
 # cast, channel, roar, emotes), plus the seated rider (91) and its mount's
-# walk (4) and run (5). The server's list (wowstats.assets.ANIMATIONS,
+# walk (4) and run (5). The server's list (wow_forever_coach.assets.ANIMATIONS,
 # from web/model3d/m3d/draw.js); a test keeps them equal.
 CASC_ANIMATIONS = frozenset({0, 4, 5, 9, 10, 14, 15, 16, 17, 18, 19, 25, 26, 27, 28, 29, 46, 48, 49, 51, 52, 53, 54, 55,
                         60, 64, 65, 66, 68, 70, 91, 95, 105, 106, 107, 108, 109, 110, 111, 112, 124, 125, 159})
@@ -8918,6 +9084,10 @@ AGENT_FILES = {"darwin": ("install-mac.sh", "wow-stats.plist"), "win32": ("insta
 SELF = Path(__file__).resolve()
 
 
+def _platform() -> str:
+    return "win32" if WINDOWS else sys.platform
+
+
 class UpdateError(Exception):
     pass
 
@@ -8944,13 +9114,13 @@ def install_dir() -> Path:
     """Where the installers put the script: only that copy updates itself
     (a git checkout run by hand is never rewritten)."""
     if WINDOWS:
-        return Path(os.environ.get("LOCALAPPDATA", HOME / "AppData" / "Local")) / "wow-stats"
-    return HOME / ".local" / "share" / "wow-stats"
+        return Path(os.environ.get("LOCALAPPDATA", HOME / "AppData" / "Local")) / "wow-forever-coach"
+    return HOME / ".local" / "share" / "wow-forever-coach"
 
 
 def update_source() -> tuple[str, dict] | None:
     """(the server's base URL, the Authorization header) from [ship], None
-    when the receiver isn't a wow-stats /ingest. Raises UpdateError for a
+    when the receiver isn't a wow-forever-coach /ingest. Raises UpdateError for a
     plain-HTTP server other than this computer."""
     settings = ship_settings()
     if settings is None:
@@ -8967,7 +9137,7 @@ def update_source() -> tuple[str, dict] | None:
 
 
 def _fetch(url: str, headers: dict, limit: int) -> bytes:
-    req = urllib.request.Request(url, headers={**headers, "User-Agent": f"wow-stats-shipper/{VERSION}"})
+    req = urllib.request.Request(url, headers={**headers, "User-Agent": f"wow-forever-coach-shipper/{VERSION}"})
     try:
         with urllib.request.build_opener(_NoRedirect).open(req, timeout=60) as r:
             data = r.read(limit + 1)
@@ -9030,7 +9200,7 @@ def agent_changed(files: dict) -> tuple[str, ...]:
     """The platform's agent files when the server's differ from the copies
     next to the script; () when they match, or when there are no copies to
     compare (an install made before they were kept: left alone)."""
-    names = AGENT_FILES.get("win32" if WINDOWS else sys.platform, ())
+    names = AGENT_FILES.get(_platform(), ())
     here = [(n, _file_sha(SELF.parent / n)) for n in names]
     if not names or any(h is None for _, h in here):
         return ()
@@ -9043,7 +9213,7 @@ def rerun_installer(stage: Path) -> None:
     it rewrites the agent (launchd) or the task, and reloads it. Its own
     session, so launchd's end-of-job cleanup doesn't take it along."""
     logf = open(LOG, "ab") if LOG.parent.is_dir() else subprocess.DEVNULL
-    env = {**os.environ, "WOW_STATS_QUIET": "1", "WOW_STATS_CONFIG": str(config_path())}
+    env = {**os.environ, "WOW_FOREVER_COACH_QUIET": "1", "WOW_FOREVER_COACH_CONFIG": str(config_path())}
     if WINDOWS:
         # Re-registering a running task is fine (-Force); MultipleInstances
         # IgnoreNew skips its start while this run is still on.
@@ -9082,7 +9252,8 @@ def apply_update(new: bytes) -> None:
 def check_update(state: dict, now: float | None = None) -> str | None:
     """The update check (see UPDATE_EVERY_S): None when skipped, else
     "current", "updated" or "kept" (a failure, logged)."""
-    if not auto_update_on() or SELF.parent != install_dir().resolve():
+    # 0.16's folder too: an install the 1.0.0 installer couldn't move updates where it is.
+    if not auto_update_on() or SELF.parent not in (install_dir().resolve(), legacy_install_dir().resolve()):
         return None
     up = state.setdefault("update", {})
     now = time.time() if now is None else now
@@ -9107,7 +9278,10 @@ def check_update(state: dict, now: float | None = None) -> str | None:
         new_v, cur_v = version_tuple(man.get("version")), version_tuple(VERSION)
         if new_v is None:
             raise UpdateError("the server names no version")
-        if cur_v is not None and new_v <= cur_v:  # never a downgrade
+        # Run from 0.16's folder (migrate.py): the same version is still taken, for its installer, which
+        # moves the install and replaces the agent. Every check until it did: resumable.
+        legacy = SELF.parent == legacy_install_dir().resolve() and bool(AGENT_FILES.get(_platform()))
+        if cur_v is not None and (new_v < cur_v or (new_v == cur_v and not legacy)):  # never a downgrade
             up.pop("refused", None)
             return "current"
         files = signed_release(man)["files"]
@@ -9125,7 +9299,7 @@ def check_update(state: dict, now: float | None = None) -> str | None:
                 compile(extra, "foreverdb_send.py", "exec")
             except (SyntaxError, ValueError) as e:
                 raise UpdateError(f"foreverdb_send.py doesn't compile ({e})") from None
-        agent = agent_changed(files)
+        agent = AGENT_FILES[_platform()] if legacy else agent_changed(files)
         stage = SELF.parent / ".update"
         if agent:
             shutil.rmtree(stage, ignore_errors=True)
@@ -9138,14 +9312,18 @@ def check_update(state: dict, now: float | None = None) -> str | None:
             tmp = side.with_name(".foreverdb_send.py.new")
             tmp.write_bytes(extra)
             os.replace(tmp, side)
-        apply_update(new)
+        if new_v != cur_v:
+            apply_update(new)
     except (UpdateError, OSError) as e:
         log(f"auto-update: {e}; keeping {VERSION}")
         up["refused"] = str(e)[:200]
         return "kept"
     up.pop("refused", None)
-    log(f"auto-update: {VERSION} -> {man['version']}, from the next run on"
-        + ("; the background program is set up again" if agent else ""))
+    if new_v == cur_v:
+        log(f"auto-update: {VERSION} from {SELF.parent}: its installer runs again to move it to the new folder")
+    else:
+        log(f"auto-update: {VERSION} -> {man['version']}, from the next run on"
+            + ("; the background program is set up again" if agent else ""))
     if agent:
         rerun_installer(stage)
     return "updated"
@@ -9178,7 +9356,7 @@ def assets_on() -> bool:
 def _assets_call(url: str, headers: dict, body: bytes | None = None) -> tuple[int, bytes]:
     """(status, body) of one GET (no body) or POST; 0 when unreachable."""
     req = urllib.request.Request(url, data=body, method="POST" if body is not None else "GET",
-                                 headers={**headers, "User-Agent": f"wow-stats-shipper/{VERSION}"})
+                                 headers={**headers, "User-Agent": f"wow-forever-coach-shipper/{VERSION}"})
     try:
         with urllib.request.build_opener(_NoRedirect).open(req, timeout=120) as r:
             return r.status, r.read(1024 * 1024)
@@ -9385,7 +9563,7 @@ HOTFIX_VALID = 1                 # a row's status: 1 valid, 2 removed, 3 invalid
 HOTFIX_QUERIED = 0x1000000       # push ids from here on: rows the client asked the server for
 HOTFIX_SPARSE, HOTFIX_ITEM = 0x919BE54E, 0x50238EC2  # ItemSparse, Item (WoWDBDefs' table hashes)
 # ItemSparse Flags_4: a caster weapon's lower damage (0x100), its spell
-# power or a healing weapon's (0x200, 0x400): wowstats.itemfacts.
+# power or a healing weapon's (0x200, 0x400): wow_forever_coach.itemfacts.
 CASTER_FLAGS = 0x100 | 0x200 | 0x400
 # The rows as Forever 1.60 writes them (WoWDBDefs, ItemSparse layout
 # 6FCC3191 and Item 9A2A4834; the id is the row's record id). A row whose
@@ -9521,7 +9699,7 @@ def hotfix_items(data: bytes) -> tuple[dict[int, dict], str]:
              "icon": max(0, it["IconFileDataID"]), "sell": s["SellPrice"], "unique": int(s["MaxCount"] == 1),
              "allow": s["AllowableClass"]}
         # A caster weapon's bits of Flags_4: the server adds its spell power
-        # (wowstats.itemfacts.caster_power). Only when set, so no other
+        # (wow_forever_coach.itemfacts.caster_power). Only when set, so no other
         # item's hash changes.
         if s["Flags"][4] & CASTER_FLAGS:
             f["caster"] = s["Flags"][4] & CASTER_FLAGS
@@ -9737,7 +9915,7 @@ def prefill() -> int:
         print(f"Not sent: {e}.")
         return 2
     if src is None:
-        print(f"Not sent: [ship] url in {config_path()} isn't a wow-stats server's /ingest.")
+        print(f"Not sent: [ship] url in {config_path()} isn't a wow-forever-coach server's /ingest.")
         return 2
     ARCHIVE.mkdir(parents=True, exist_ok=True)
     if (lock := wait_lock(ARCHIVE / ".lock")) is None:
@@ -9803,7 +9981,7 @@ def reextract(tree: Path, out: Out) -> None:
 def reextract_run(tree: Path, ship_it: bool) -> int:
     """--reextract as a whole run: the re-read (reextract) with its own
     checkpoint, a setup report, the spool, the send. state.json is neither
-    read nor written (#77): it used to end with a normal run that advanced
+    read nor written (sam-dumont/wow-mcp#77): it used to end with a normal run that advanced
     it, so the next background run skipped play only the recovery had sent
     (recovery drill, 2026-11-22). The 3D files, item facts and update check
     wait for that background run."""
@@ -9836,6 +10014,9 @@ def _parser() -> argparse.ArgumentParser:
                     help="send every event in sent/ again (a new or emptied server), then stop")
     ap.add_argument("--reextract", action="store_true",
                     help="read every archived version again from scratch, with a checkpoint of its own, and send it")
+    ap.add_argument("--migrate", action="store_true",
+                    help="move a wow-stats (0.16) install's config and logs to the new names, then stop "
+                         "(the installers' first step; they move the program's folder after the new agent runs)")
     ap.add_argument("--print-wow-dir", action="store_true", help="print the WoW folder in use (for the installers)")
     ap.add_argument("--talents-check", action="store_true",
                     help="WoWSims Exporter: count its saves and how many match a character, read-only, counts only")
@@ -9900,9 +10081,9 @@ def _talents_check() -> int:
 
 def _install_recorder() -> int:
     try:
-        # WOW_STATS_RECORDER_URL + WOW_STATS_RECORDER_SHA256: tests only (the Windows
+        # WOW_FOREVER_COACH_RECORDER_URL + WOW_FOREVER_COACH_RECORDER_SHA256: tests only (the Windows
         # end-to-end serves a fake release from localhost); both or neither, never set in production.
-        url, sha = os.environ.get("WOW_STATS_RECORDER_URL"), os.environ.get("WOW_STATS_RECORDER_SHA256")
+        url, sha = env_value("WOW_FOREVER_COACH_RECORDER_URL"), env_value("WOW_FOREVER_COACH_RECORDER_SHA256")
         said = install_recorder(WOW, url=url, sha256=sha) if url and sha else install_recorder(WOW)
     except RecorderError as e:  # the log line shows in the installer's window too
         log(f"Polestar Recorder was not installed ({e}). Install it by hand: the help page, "
@@ -9989,7 +10170,7 @@ def _foreverdb_send() -> None:
 
         foreverdb_send.maybe_send(sys.modules[__name__])
     except ImportError:
-        if str(os.environ.get("WOW_STATS_FOREVERDB_SEND", CONFIG.get("foreverdb_send", ""))).strip().lower() in (
+        if str(env_value("WOW_FOREVER_COACH_FOREVERDB_SEND", CONFIG.get("foreverdb_send", ""))).strip().lower() in (
                 "1", "true", "yes", "on"):
             log("foreverdb send: foreverdb_send = true, but foreverdb_send.py is not next to this script "
                 "(run the installer again, or update)")
@@ -10016,10 +10197,32 @@ def _ship_all(state: dict) -> None:
     save_state(state)
 
 
+def _migrate() -> list[str]:
+    """A run's first step: what a 0.16 install still keeps under the old
+    names moves (migrate.py), but the program's folder: the installer moves
+    that once the new agent runs (check_update reruns it from there)."""
+    old = legacy_install_dir()
+    lines = migrate_legacy(skip=(old,))
+    if SELF.parent == old.resolve():
+        lines.append(f"running from {old}: the next update check runs the installer that moves it")
+    return lines
+
+
 def main() -> int:
     a = _parser().parse_args()
+    if a.migrate:
+        for line in migrate_legacy(skip=(legacy_install_dir(),)):
+            print(f"migrate: {line}")
+        return 0
+    one_shot = (a.dry_run or a.print_wow_dir or a.talents_check or a.preflight or bool(a.casc_extract)
+                or a.casc_diagnose or a.install_recorder or a.prefill)
+    moved = [] if one_shot else _migrate()
     set_dry(a.dry_run or a.print_wow_dir or a.talents_check or a.preflight or bool(a.casc_extract) or a.casc_diagnose)
     configure()
+    for line in moved:
+        log(f"migrate: {line}")
+    if old_env_used():
+        log(f"deprecated: {', '.join(old_env_used())} read; the next version reads only WOW_FOREVER_COACH_*")
     done = _one_shot(a)
     if done is not None:
         return done

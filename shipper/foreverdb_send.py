@@ -11,7 +11,7 @@ docs/shipper.md ("Sending to ForeverDB"). Nothing else is sent: no character
 snapshot (the anonymous page sends "armory": []), no name, no
 ForeverDB_Helper.lua (the page needs a login for it).
 
-Off unless `foreverdb_send = true` is in config.toml (or WOW_STATS_FOREVERDB_SEND=1).
+Off unless `foreverdb_send = true` is in config.toml (or WOW_FOREVER_COACH_FOREVERDB_SEND=1).
 Run by wow_stats.py after its own work; by hand:
 
     python3 foreverdb_send.py --dry-run   # size and shape of each request, nothing sent
@@ -710,13 +710,13 @@ def load_session(path: Path) -> tuple[str | None, str | None]:
 def session_headers(cookie: str) -> dict[str, str]:
     """What the logged-in page's fetch carries: the gzip type, X-FDB, the browser's cookie."""
     return {"Content-Type": "application/gzip", "X-FDB": "1", "Origin": SITE, "Referer": SITE + "/send",
-            "Accept": "*/*", "User-Agent": "wow-stats-shipper (foreverdb_send)", "Cookie": cookie}
+            "Accept": "*/*", "User-Agent": "wow-forever-coach-shipper (foreverdb_send)", "Cookie": cookie}
 
 
 def headers(install: str) -> dict[str, str]:
     return {"Content-Type": "application/gzip", "X-FDB": "1", "X-FDB-Install": install,
             "Origin": SITE, "Referer": SITE + "/send", "Accept": "*/*",
-            "User-Agent": "wow-stats-shipper (foreverdb_send)"}
+            "User-Agent": "wow-forever-coach-shipper (foreverdb_send)"}
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -732,7 +732,8 @@ def http(url: str, data: bytes | None = None, hdrs: dict | None = None) -> tuple
     """(status, JSON body or None). Network errors raise OSError. A Cookie goes to foreverdb.net only."""
     if any(k.lower() == "cookie" for k in (hdrs or {})) and not url.startswith(SITE + "/"):
         raise OSError("refusing to send a session anywhere but foreverdb.net")
-    req = urllib.request.Request(url, data=data, headers=hdrs or {"User-Agent": "wow-stats-shipper (foreverdb_send)"},
+    req = urllib.request.Request(url, data=data,
+                                 headers=hdrs or {"User-Agent": "wow-forever-coach-shipper (foreverdb_send)"},
                                  method="POST" if data is not None else "GET")
     try:
         with urllib.request.build_opener(_NoRedirect).open(req, timeout=60) as r:
@@ -783,7 +784,9 @@ def save_state(p: Path, st: dict) -> None:
 
 
 def enabled(config: dict) -> bool:
-    v = os.environ.get("WOW_STATS_FOREVERDB_SEND", config.get("foreverdb_send", False))
+    # WOW_STATS_FOREVERDB_SEND: 0.16's name, read for one more version.
+    v = os.environ.get("WOW_FOREVER_COACH_FOREVERDB_SEND",
+                       os.environ.get("WOW_STATS_FOREVERDB_SEND", config.get("foreverdb_send", False)))
     if isinstance(v, str):
         return v.strip().lower() in ("1", "true", "yes", "on")
     return bool(v)

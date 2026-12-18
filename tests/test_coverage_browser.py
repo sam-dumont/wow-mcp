@@ -1,4 +1,4 @@
-"""The coverage lines on the full view, in a real browser (wowstats.coverage):
+"""The coverage lines on the full view, in a real browser (wow_forever_coach.coverage):
 one short line where a missing stretch of a source changes what a number
 means, nowhere else.
 
@@ -34,9 +34,9 @@ from tests import degraded as D  # noqa: E402
 from tests.conftest import Running  # noqa: E402
 from tests.test_browser import settled, show, wait_count  # noqa: E402
 from tests.test_coverage_static import Built, gap_rows, stale_read  # noqa: E402
-from wowstats import coverage, static, ui  # noqa: E402
-from wowstats.gear import worn as gearworn  # noqa: E402
-from wowstats.mcp import tools as T  # noqa: E402
+from wow_forever_coach import coverage, static, ui  # noqa: E402
+from wow_forever_coach.gear import worn as gearworn  # noqa: E402
+from wow_forever_coach.mcp import tools as T  # noqa: E402
 
 SHOTS = os.environ.get("COVERAGE_SHOTS")
 WORN = {"head": {"item_id": 10504, "stats": {}}, "chest": {"item_id": 14152, "stats": {}}}

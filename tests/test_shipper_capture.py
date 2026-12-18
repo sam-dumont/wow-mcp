@@ -59,7 +59,7 @@ def play(shipper, tmp_path, monkeypatch, old_git: bool = False) -> list[dict]:
     (tmp_path / "config.toml").write_text(f"wow_dir = '{wow}'\narchive_dir = '{arch}'\n"
                                           f"log_file = '{tmp_path / 'log'}'\n"
                                           + ("wtf_archive = false\n" if old_git else ""))
-    monkeypatch.setenv("WOW_STATS_CONFIG", str(tmp_path / "config.toml"))
+    monkeypatch.setenv("WOW_FOREVER_COACH_CONFIG", str(tmp_path / "config.toml"))
     monkeypatch.setattr(shipper, "QUIET_S", 0)
     monkeypatch.setattr(shipper.sys, "argv", ["wow_stats.py", "--no-ship"])
     for i, (when, quests, items) in enumerate(DAYS):

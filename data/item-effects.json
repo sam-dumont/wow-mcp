@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "about": "What an item's proc or on-use effect is worth, at level 60. measured: WoWSims Forever's DPS with the item minus with an effectless twin, over the spec's DPS per point of `stat` (specs[spec].stat), per hand. facts: client-table facts the score prices with arithmetic (wowstats.itemeffects). tools/item_effects/export.py; credits in THIRD_PARTY.md.",
+ "about": "What an item's proc or on-use effect is worth, at level 60. measured: WoWSims Forever's DPS with the item minus with an effectless twin, over the spec's DPS per point of `stat` (specs[spec].stat), per hand. facts: client-table facts the score prices with arithmetic (wow_forever_coach.itemeffects). tools/item_effects/export.py; credits in THIRD_PARTY.md.",
  "source": {
   "simulator": {
    "repo": "wowsims/forever",

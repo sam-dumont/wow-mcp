@@ -9,13 +9,13 @@ them as VM_URL, RENDER_URL and RENDER_TOKEN_FILE. Steps:
 
 1. tools/fixtures/generate.py's demo roster (demo_roster): the events,
    shifted so the last session is on the given day (default: yesterday, UTC);
-2. into VictoriaLogs through wowstats.ingest's screening, as /ingest would;
+2. into VictoriaLogs through wow_forever_coach.ingest's screening, as /ingest would;
 3. the Battle.net exporter's series for each character (demo_series:
    profile, look, equipment, talents, the Legacy achievement) into
    VictoriaMetrics, as vm-wow holds them;
 4. the nine characters' models, gear and companions from the same read-only
    client store as the local demo (DEMO_3D_STORE);
-5. wowstats.publish, as `wow-stats publish --force`: item cards and their cached
+5. wow_forever_coach.publish, as `wow-forever-coach publish --force`: item cards and their cached
    JPEGs, 3D files from the store and portraits from the renderer;
 6. <out>/ the public bundle, <out>/zogzog/ the sealed one, <out>/friends/
    a page that opens it with the demo's key.
@@ -47,8 +47,9 @@ sys.path.insert(0, str(ROOT / "tools" / "fixtures"))
 import demo3d  # noqa: E402
 import generate  # noqa: E402
 
-from wowstats import ingest, publish  # noqa: E402
+from wow_forever_coach import ingest, publish  # noqa: E402
 
+# The label keeps the name before 1.0.0: the demo's key, and so its links, stay the same.
 DEMO_KEY = base64.urlsafe_b64encode(hashlib.sha256(b"wow-stats public demo").digest()).rstrip(b"=").decode()
 
 
@@ -127,7 +128,7 @@ def main(argv: list[str]) -> int:
     # The demo shows item cards and their icons whoever builds it: the test
     # suite turns item tables off for its own process (tests/conftest.py),
     # and a build its fixture started inherited that, so the bundle had no
-    # item card and no large icon (#487).
+    # item card and no large icon (sam-dumont/wow-mcp#487).
     os.environ["WOW_ITEMS"] = "on"
     clock = Clock()
     vl, out = argv[0], Path(argv[1])

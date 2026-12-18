@@ -1,14 +1,14 @@
 # Ask about your character
 
-**For:** anyone whose AI assistant is connected to wow-stats.
+**For:** anyone whose AI assistant is connected to wow-forever-coach.
 
 ## What to ask
 
-Plain questions work. Start the first one with "With wow-stats, ..." so the assistant picks the
+Plain questions work. Start the first one with "With wow-forever-coach, ..." so the assistant picks the
 right tools.
 
 <!-- generated:ai-asks -->
-<!-- From wowstats/mcp/helppage.py (ASKS): edit it there, then run tools/manual/generate.py. -->
+<!-- From wow_forever_coach/mcp/helppage.py (ASKS): edit it there, then run tools/manual/generate.py. -->
 
 - "Plan my next 2 hours, no dungeons."
 - "Which upgrade should I chase next, and where?"
@@ -26,7 +26,7 @@ them as slash commands. The full list: [MCP tools and prompts](../reference/mcp-
 <summary>What it reads, by subject</summary>
 
 <!-- generated:ai-groups -->
-<!-- From wowstats/mcp/helppage.py (GROUPS): edit it there, then run tools/manual/generate.py. -->
+<!-- From wow_forever_coach/mcp/helppage.py (GROUPS): edit it there, then run tools/manual/generate.py. -->
 
 - **Levels and pace**: time, XP and gold per level, against the route.
 - **Sessions and zones**: each session, and time, XP and deaths per zone.

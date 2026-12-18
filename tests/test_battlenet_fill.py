@@ -14,8 +14,8 @@ import time
 import pytest
 
 from tests import degraded as D
-from wowstats import ui
-from wowstats.stores import Store
+from wow_forever_coach import ui
+from wow_forever_coach.stores import Store
 
 # What Battle.net says the character wears: one item, not the sheet's.
 BNET_WORN = {"head": {"item_id": 10504, "stats": {}}, "main_hand": {"item_id": 1317, "stats": {}}}

@@ -1,11 +1,11 @@
-"""The page's Fights block (wowstats.killspeed) and the Talents block's one
+"""The page's Fights block (wow_forever_coach.killspeed) and the Talents block's one
 row per change (views.talent_rows): cheap unit tests on small inputs, no
 store and no browser."""
 
 from __future__ import annotations
 
-from wowstats import coverage, killspeed
-from wowstats.views import talent_rows
+from wow_forever_coach import coverage, killspeed
+from wow_forever_coach.views import talent_rows
 
 N = killspeed.MIN_FIGHTS
 
@@ -13,8 +13,8 @@ N = killspeed.MIN_FIGHTS
 def test_history_pages_keep_the_previous_boundary_for_tied_fight_starts():
     from contextlib import closing
 
-    from wowstats.analysis import copies, duck, prep
-    from wowstats.analysis.readable import TABLES
+    from wow_forever_coach.analysis import copies, duck, prep
+    from wow_forever_coach.analysis.readable import TABLES
 
     with closing(prep.build([], "Testchar-Demo")) as db:
         db.executemany("INSERT INTO fights(t) VALUES (?)", [(i,) for i in range(killspeed.PAGE)])
