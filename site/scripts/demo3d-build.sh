@@ -8,7 +8,8 @@
 #
 # With --release, the archive, its .sha256 and the artwork notice are
 # uploaded to that new GitHub release, site/demo3d-roster.sha256 pins it and
-# tools/fixtures/roster_asset.py and the docs point at it; commit them after.
+# tools/fixtures/roster_asset.py and the docs point at it; commit them after,
+# with tools/fixtures/demo3d-roster-items.json (always rewritten).
 # demo3d-asset.sh is the other side: it fetches and checks what this pins.
 set -euo pipefail
 out=${1:?usage: demo3d-build.sh OUT [WOW_ROOT] [--release demo-3d-N]}
@@ -24,6 +25,8 @@ done
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$repo"
 uv run python tools/fixtures/demo3d.py build-roster "$out" --wow-root "$wow"
+# The items the new store draws: the outfits are chosen from them (generate.client_items).
+cp "$out/demo3d-roster-items.json" tools/fixtures/demo3d-roster-items.json
 uv run python tools/fixtures/demo3d.py build-icons "$out" --wow-root "$wow"
 echo "demo3d-build.sh: $(cut -d' ' -f1 "$out/roster-3d.tar.gz.sha256"), $(du -h "$out/roster-3d.tar.gz" | cut -f1)"
 [[ -z $tag ]] && exit 0
@@ -39,4 +42,4 @@ for f in tools/fixtures/roster_asset.py tools/manual/env.toml THIRD_PARTY.md doc
   sed -i.bak "s/$previous/$tag/g" "$f" && rm -f "$f.bak"
 done
 uv run --extra mcp python tools/manual/generate.py
-echo "demo3d-build.sh: released $tag; commit the pin, roster_asset.py and the docs"
+echo "demo3d-build.sh: released $tag; commit the pin, demo3d-roster-items.json, roster_asset.py and the docs"

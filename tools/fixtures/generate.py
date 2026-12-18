@@ -1053,7 +1053,7 @@ def gear_sheet(p: Player) -> None:
     worn = {}
     for slot, iid in sorted({**base, **p.worn}.items()):
         live = iid if slot in LOOK_SLOTS else worn_live(iid, p.who["class"], p.who["faction"],
-                                                         frozenset(worn.values()))
+                                                         frozenset(worn.values()), p.char)
         if live is not None:
             worn[slot] = live
     slot_names = {1: "Head", 2: "Neck", 3: "Shoulder", 4: "Shirt", 5: "Chest", 6: "Waist", 7: "Legs", 8: "Feet",
@@ -2185,24 +2185,67 @@ LOOK_SLOTS = (4, 19)
 LIVE_LABELS = ("s", "f")
 
 
+# The demo's client item tables: the items the pinned roster store
+# (site/demo3d-roster.sha256) draws, an Item row with an appearance, listed
+# beside the fixtures (demo3d.py build-roster writes it, demo3d.read_looks
+# checks it against the store). The 3D answers the demo serves read only
+# those tables: an item outside them comes back "not in Forever's item
+# tables" (wowstats.character3d), so nothing outside them is worn where it shows.
+CLIENT_ITEMS_FILE = Path(__file__).resolve().parent / "demo3d-roster-items.json"
+_client_items: list = []  # demo3d.build's full client tables while it builds a new store
+
+
+def client_items() -> frozenset[int]:
+    """The item ids the demo's client item tables draw."""
+    if _client_items:
+        return _client_items[0]
+    return frozenset(json.loads(CLIENT_ITEMS_FILE.read_text(encoding="utf-8"))["items"])
+
+
+def use_client_items(items: frozenset[int] | None) -> None:
+    """Read `items` as the client item tables (None: the pinned store's again); the outfits are chosen afresh."""
+    _client_items[:] = [] if items is None else [frozenset(items)]
+    _today.cache_clear()
+    worn_live.cache_clear()
+
+
 def liveness():
-    """is_live(item id): the item comes from something live in Forever today,
-    by our data: a ForeverDB source labelled LIVE_LABELS, or, for an item
-    ForeverDB doesn't list, Polestar's own Forever drop tables
-    (gear-reference's `sources` or a trusted recorded dungeon drop) or a
-    client recipe someone can learn (crafting.gear_sources). Read fresh on
-    each call: in_forever checks today's data, never a cached copy."""
-    from wowstats import crafting, forever, itemdata
+    """is_live(item id), the one test of "live in Forever" for the demo's
+    gear: the outfit picker (worn_live) and every check (in_forever) use it.
+    An item is live when
+
+    - on a character the demo's 3D store draws (`char` one of
+      store_chars(): Nibbet and the roster), an item that shows (an armour
+      or held inventory type, wowstats.character3d.ARMOR/HELD; an unknown
+      item counts as shown) only if the store's item tables draw it
+      (client_items); the test slices' other characters have no 3D store
+      and keep every item, and
+    - it comes from something live in Forever today, by our data: a ForeverDB
+      source labelled LIVE_LABELS, or, for an item ForeverDB doesn't list,
+      Polestar's own Forever drop tables (gear-reference's `sources` or a
+      trusted recorded dungeon drop) or a client recipe someone can learn
+      (crafting.gear_sources).
+
+    Read fresh on each call: in_forever checks today's data, never a cached copy."""
+    from wowstats import character3d, crafting, forever, itemdata
 
     fdb = (itemdata.sources_data() or {}).get("items") or {}
+    game = (itemdata.game_items() or {}).get("items") or {}
     polestar = json.loads((ROOT / "data" / "gear-reference.json").read_text(encoding="utf-8"))["sources"]
     polestar.update({iid: drops for iid, drops in (forever.data().get("dungeon_drops") or {}).items()
                      if any(d["via"] == "polestar-recording" for d in drops)})
     # A client recipe with a way to learn it (wowstats.crafting.gear_sources),
     # the gear reference's own fallback when ForeverDB lists no source.
     crafts = crafting.gear_sources()
+    drawn = client_items()
+    shown = character3d.ARMOR | character3d.HELD
 
-    def is_live(iid) -> bool:
+    in_store = store_chars()
+
+    def is_live(iid, char: str | None) -> bool:
+        inv = (game.get(str(iid)) or {}).get("inv")
+        if char in in_store and (inv is None or inv in shown) and int(iid) not in drawn:
+            return False
         srcs = (fdb.get(str(iid)) or {}).get("sources")
         return (any(x.get("label") in LIVE_LABELS for x in srcs) if srcs
                 else bool(polestar.get(str(iid)) or crafts.get(str(iid))))
@@ -2218,10 +2261,18 @@ STAND_IN_KINDS = frozenset({"drop", "vendor"})
 STAND_IN_BAND = 5  # levels below the retired item's equip level a stand-in may sit
 
 
+def store_chars() -> frozenset[str]:
+    """The characters the demo's 3D store dresses (demo3d.profiles): Nibbet and the roster."""
+    from tools.fixtures.roster import CHARACTERS
+
+    return frozenset({DEMO, *(c.name for c in CHARACTERS)})
+
+
 @functools.cache
-def worn_live(iid: int, cls: str, faction: str, taken: frozenset = frozenset()) -> int | None:
-    """The item the demo wears for `iid`: itself while something live in
-    Forever gives it, else a stand-in our data still calls live, chosen the
+def worn_live(iid: int, cls: str, faction: str, taken: frozenset = frozenset(), char: str | None = None
+              ) -> int | None:
+    """The item the demo wears for `iid`: itself while it is live
+    (liveness), else a stand-in that is, chosen the
     same way every run: same equip slot, item class and subclass (cloth,
     mail, one-hand sword...), same quality, an equip level from
     STAND_IN_BAND below the retired one's up to it, usable by `cls` and
@@ -2235,7 +2286,7 @@ def worn_live(iid: int, cls: str, faction: str, taken: frozenset = frozenset()) 
     from wowstats.plan import tripcost
 
     is_live = _today()
-    if is_live(iid):
+    if is_live(iid, char):
         return iid
     ref = gearrefdata.reference()
     want = ref.item(iid) or {}
@@ -2250,7 +2301,7 @@ def worn_live(iid: int, cls: str, faction: str, taken: frozenset = frozenset()) 
                 or not req - STAND_IN_BAND <= (info.get("req") or 1) <= req
                 or not srcs or any(s["kind"] not in STAND_IN_KINDS for s in srcs)
                 or not any(s.get("side") in (None, faction) for s in srcs)
-                or not gearweights.usability(ref, info, cls, req, who)[0] or not is_live(cand)):
+                or not gearweights.usability(ref, info, cls, req, who)[0] or not is_live(cand, char)):
             continue
         print(f"demo: {names.get(str(iid))} ({iid}) is live nowhere in Forever; wearing "
               f"{names.get(str(cand))} ({cand}) in its place", file=sys.stderr)
@@ -2261,8 +2312,9 @@ def worn_live(iid: int, cls: str, faction: str, taken: frozenset = frozenset()) 
 
 
 def in_forever(rows: list[dict]) -> None:
-    """Every item the demo character ever wears comes from something live in
-    Forever today, by our data (liveness). The outfits pick live items
+    """Every item the demo character ever wears is live (liveness: drawn by
+    the demo's client item tables where it shows, and from something live in
+    Forever today). The outfits pick live items
     themselves (worn_live): this checks the result. The Troll Mage starts in
     the items supplied by its Forever client loadout. The Gurubashi Arena's
     Arena Master (its chest event isn't open in Forever, ForeverDB has
@@ -2280,7 +2332,7 @@ def in_forever(rows: list[dict]) -> None:
                 continue
             if (r.get("race"), r.get("class")) == ("Troll", "MAGE") and int(iid) in TROLL_MAGE_LOADOUT:
                 continue  # Forever CharacterLoadout 2494 supplies these at creation.
-            if not is_live(iid):
+            if not is_live(iid, r.get("char")):
                 bad[iid] = it.get("name")
     if bad:
         raise ValueError(f"the demo wears items from nothing live in Forever: {bad}")

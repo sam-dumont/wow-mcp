@@ -9,7 +9,9 @@ to the invented demo roster. Keep both model styles, the viewer's animation
 files, the two companions, known mounts and spells for each recorded level.
 Reassemble every outfit from the trimmed tables before packing any files.
 
-build-roster writes store/ and roster-3d.tar.gz with its SHA-256. The store
+build-roster writes store/ and roster-3d.tar.gz with its SHA-256, and
+demo3d-roster-items.json, the items the store draws (generate.client_items:
+the demo wears nothing else where it shows). The store
 includes roster.json (version, client build, and choices keyed by character
 name). build writes the older Nibbet-only archive. Both keep look.json for
 consumers of Nibbet's gear history. Generated assets stay outside git.
@@ -369,6 +371,9 @@ def read_looks(root: Path, with_icons: bool = False) -> dict[str, list[dict]]:
     tables = character3d.load_tables(store)
     if tables.problems:
         raise ValueError(f"demo3d: unreadable roster tables: {tables.problems}")
+    if drawn_items(tables) != generate.client_items():
+        raise ValueError(f"demo3d: {root} draws other items than {generate.CLIENT_ITEMS_FILE.name} lists "
+                         "(the outfits are chosen from that list); rerun build-roster and commit both")
     ix = character3d.index(tables)
     for p in sheets:
         rid = character3d.race_id(tables, p.race)
@@ -408,6 +413,13 @@ def read_icons(root: Path, build: str) -> None:
         raise ValueError(f"demo3d: {root} is missing icon files {gone[:20]}; rerun build-icons")
 
 
+def drawn_items(tables) -> frozenset[int]:
+    """The items `tables` draw: an Item row with an appearance in ItemDisplayInfo (character3d's own test)."""
+    ix = character3d.index(tables)
+    shows = ix.t("ItemDisplayInfo")
+    return frozenset(i for i in ix.t("Item") if (d := ix.appearance.get(i)) and d in shows)
+
+
 @cache
 def hotfix_items() -> frozenset[int]:
     """Items only the client's hotfix rows carry (data/game-items.json `from` "hotfix"): the store's Item table
@@ -435,13 +447,17 @@ def build(wow_root: Path, out: Path, *, roster_models: bool = False) -> int:
     if lost:
         raise SystemExit(f"demo3d: tables not in this install: {lost} ({missing})")
     rows = parse({n: got[f] for n, f in by_table.items()}, casc.version)
-    sheets = roster_outfits() if roster_models else {NIBBET: outfits()}
     tables = character3d.Tables(rows, casc.version)
+    # The outfits come from this client's item tables while it builds; the
+    # trimmed store draws the same outfits and becomes the list.
+    generate.use_client_items(drawn_items(tables))
+    sheets = roster_outfits() if roster_models else {NIBBET: outfits()}
     looks = {p.name: pick_look(tables, p) for p in sheets}
     full = answers(tables, looks, sheets)
     if roster_models:
         require_equipment(full)
     small = trim(rows, looks, sheets)
+    generate.use_client_items(drawn_items(character3d.Tables(small, casc.version)))
     archive = ROSTER_ARCHIVE if roster_models else ARCHIVE
 
     # Keep the previous store usable if this install lacks any recipe or file.
@@ -484,6 +500,9 @@ def build(wow_root: Path, out: Path, *, roster_models: bool = False) -> int:
         store.rename(out / "store")
         for name in (archive, archive + ".sha256"):
             (stage / name).replace(out / name)
+        if roster_models:
+            (out / generate.CLIENT_ITEMS_FILE.name).write_text(json.dumps(
+                {"items": sorted(generate.client_items())}, separators=(", ", ": ")) + "\n")
 
     n_rows = sum(map(len, small.values()))
     n_recipes = sum("recipe" in a for a in full)
