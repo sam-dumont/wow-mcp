@@ -1,12 +1,12 @@
-# wow-stats
+# wow-forever-coach
 
 A levelling log for World of Warcraft: Forever. It reads what the game and your addons already
 save and tells you what to do with your next hour: the upgrade worth chasing and who drops it,
 the dungeon worth the trip, where your hours went. Your own AI assistant can read all of it
 over MCP.
 
-**[Live demo](https://sam-dumont.github.io/wow-mcp/demo/friends/)** · **[Docs](https://sam-dumont.github.io/wow-mcp/)** ·
-**[Quick start](https://sam-dumont.github.io/wow-mcp/quick-start/)** · **[How this was built](docs/how-this-was-built.md)**
+**[Live demo](https://sam-dumont.github.io/wow-forever-coach-mcp/demo/friends/)** · **[Docs](https://sam-dumont.github.io/wow-forever-coach-mcp/)** ·
+**[Quick start](https://sam-dumont.github.io/wow-forever-coach-mcp/quick-start/)** · **[How this was built](docs/how-this-was-built.md)**
 
 ![The Overview of the demo character Nibbet: the pace against Polestar's route, the hours to the next level, the guide steps done in order, the next moves, and time per level against the route](docs/images/overview.webp)
 
@@ -21,8 +21,8 @@ over MCP.
 - **Your history**: every level, one journal entry per session, your gear at each level.
 - **Your AI, if you want it**: Claude, ChatGPT or any MCP client reads the same numbers.
 
-The demo character, Nibbet, is made up: [the full page](https://sam-dumont.github.io/wow-mcp/demo/friends/)
-and [the public one](https://sam-dumont.github.io/wow-mcp/demo/).
+The demo character, Nibbet, is made up: [the full page](https://sam-dumont.github.io/wow-forever-coach-mcp/demo/friends/)
+and [the public one](https://sam-dumont.github.io/wow-forever-coach-mcp/demo/).
 
 ## Start here
 
@@ -66,7 +66,7 @@ anyone else a public copy cut to an allow list: [What's shared](docs/explanation
 It only reads well-known addons and never ships one of its own: [Addons](docs/reference/addons.md).
 The default kit runs four containers: [Sizing](docs/install.md#sizing).
 
-Every page: [the manual](docs/README.md). Changes: [the releases](https://github.com/sam-dumont/wow-mcp/releases).
+Every page: [the manual](docs/README.md). Changes: [the releases](https://github.com/sam-dumont/wow-forever-coach-mcp/releases).
 Contributing: [CONTRIBUTING.md](CONTRIBUTING.md), [Development](docs/development.md), [SECURITY.md](SECURITY.md).
 
 ## Similar projects
@@ -87,6 +87,20 @@ Contributing: [CONTRIBUTING.md](CONTRIBUTING.md), [Development](docs/development
   collections through the Battle.net API and an addon.
 
 This one is a self-hosted levelling history, with metric definitions shared by the page and the AI.
+
+## Upgrading from wow-mcp / wow-stats
+
+Same project, new name and a fresh history at 1.0.0.
+
+- **Players**: nothing to do. The shipper updates itself, moves `~/.config/wow-stats` and
+  `~/.local/share/wow-stats` (`%APPDATA%` and `%LOCALAPPDATA%` on Windows) and its log to
+  `wow-forever-coach`, and swaps the background job (`local.wow-stats` becomes
+  `local.wow-forever-coach`; the `wow-stats` task becomes `wow-forever-coach`). Your archive stays in `~/WoWArchive`.
+- **Hosts**: pull `ghcr.io/sam-dumont/wow-forever-coach-mcp` (and `-render`). The command is
+  `wow-forever-coach`; `wow-stats` still works for 1.0. The compose project keeps its name, so your volumes stay.
+- **Environment**: `WOW_STATS_*` becomes `WOW_FOREVER_COACH_*`. The old names are read for one more version,
+  with a warning.
+- **AI clients**: the MCP server now calls itself `wow-forever-coach`. The address and the tools are the same.
 
 ## License
 

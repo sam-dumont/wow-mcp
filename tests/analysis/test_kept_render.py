@@ -3,7 +3,7 @@
 0.11.1 in the lab: one of a character's kept findings wrote `{share:pct}` on a
 column with no declared unit and declared a constant. Reading the state
 (load_state -> migrate -> verify.unbound -> constant_why) rendered the
-placeholder without its unit, the strict renderer of #246 raised UnitError,
+placeholder without its unit, the strict renderer of a PR raised UnitError,
 and the character's overview, dungeons and plan answers and the analysis
 share endpoint all failed on every rebuild. The 0.11.1 release notes say
 such a finding is refused and fades at the nightly recheck: these tests hold
@@ -14,9 +14,9 @@ from __future__ import annotations
 import copy
 
 from tests.analysis.test_drive import CHAR, call, env, measured  # noqa: F401  (env: the fixture)
-from wowstats.analysis import prep, runner, served, statefiles, verify
-from wowstats.analysis.keeping import standing
-from wowstats.analysis.statefiles import load_state, save_state
+from wow_forever_coach.analysis import prep, runner, served, statefiles, verify
+from wow_forever_coach.analysis.keeping import standing
+from wow_forever_coach.analysis.statefiles import load_state, save_state
 
 # Shaped like the lab's: kept before the prose contract (no `contract`), a
 # constant declared, a percent on a column the judge can't give a unit to

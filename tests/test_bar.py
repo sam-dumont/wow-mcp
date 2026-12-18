@@ -1,4 +1,4 @@
-"""Every HTML page carries the same header (wowstats.bar) and loads the same
+"""Every HTML page carries the same header (wow_forever_coach.bar) and loads the same
 stylesheet (web/base.css): the full view's pages for each kind of reader,
 and the static site's (the public page, /zogzog/, the help page, the empty
 page and the 404). The header's home link leads to a page that answers.
@@ -16,7 +16,7 @@ import pytest
 
 from tests import test_tenancy
 from tests.test_tenancy import OWNER, as_user, friend_ready
-from wowstats import bar, notice, publish, static
+from wow_forever_coach import bar, notice, publish, static
 
 vl, env, server = test_tenancy.vl, test_tenancy.env, test_tenancy.server  # the multi-user server's fixtures
 

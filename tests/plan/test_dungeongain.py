@@ -1,4 +1,4 @@
-"""One more run of a dungeon (wowstats.plan.dungeongain): XP at the level now,
+"""One more run of a dungeon (wow_forever_coach.plan.dungeongain): XP at the level now,
 time, pace against questing, the quests to take along; and the three places
 that say it (the Overview's move, the Dungeons panel, the MCP's
 dungeon_options) agreeing, on Testpriest's synthetic planner inputs."""
@@ -9,18 +9,18 @@ import copy
 
 import pytest
 
-from wowstats import forever
-from wowstats import rates as R
-from wowstats.gear import bis as gearbis
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import sources as gearsources
-from wowstats.gear import tables as geartables
-from wowstats.kb import rules as kbrules
-from wowstats.mcp import plantools, tools
-from wowstats.plan import dungeongain as G
-from wowstats.plan import dungeonview as V
-from wowstats.plan import dungeonxp as D
-from wowstats.plan import estimate as E
+from wow_forever_coach import forever
+from wow_forever_coach import rates as R
+from wow_forever_coach.gear import bis as gearbis
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import sources as gearsources
+from wow_forever_coach.gear import tables as geartables
+from wow_forever_coach.kb import rules as kbrules
+from wow_forever_coach.mcp import plantools, tools
+from wow_forever_coach.plan import dungeongain as G
+from wow_forever_coach.plan import dungeonview as V
+from wow_forever_coach.plan import dungeonxp as D
+from wow_forever_coach.plan import estimate as E
 
 RULE = G.kill_rule()
 
@@ -136,7 +136,7 @@ def test_without_runs_or_a_kill_estimate_the_kb_clear_time():
     # No kill estimate (a dungeon the model has no data for): the quests alone, no verdict.
     g = est(level=30, xp_max=54500, name="Excavation Site: Wetlands", quests=qs, pace_xph=15107, others=[other])
     assert g["kills_unknown"] and g["xp"] is None and g["vs_pace"] is None
-    from wowstats.plan import forecast
+    from wow_forever_coach.plan import forecast
 
     # A group may still choose the dungeon for gear. The planner can show
     # the quest XP floor, but it has no whole-trip XP to score afterwards.
@@ -154,7 +154,7 @@ def test_without_runs_or_a_kill_estimate_the_kb_clear_time():
 
 
 def per_hour(x, s):
-    from wowstats.rates import per_hour as ph
+    from wow_forever_coach.rates import per_hour as ph
 
     return ph(x, s)
 
@@ -511,7 +511,7 @@ def test_each_fixture_trip_is_replayed_at_its_start(priest):
 # (done) at 300, the entrance at 1,000. Talking to an NPC: 6 s.
 
 def line_world():
-    from wowstats import route
+    from wow_forever_coach import route
 
     rules = {**copy.deepcopy(route.reference().trips["rules"]), "run_speed": 1, "walk_detour": 1,
              "detour": {"0": 1.0}, "talk_s": 6}
@@ -529,7 +529,7 @@ def line_world():
 
 
 def test_the_route_costs_only_what_his_quest_state_leaves(monkeypatch):
-    from wowstats.plan import tripcost as tc
+    from wow_forever_coach.plan import tripcost as tc
 
     w = line_world()
     t = tc.trip(w, 9001, side="Alliance", level=30, done={3}, log={2}, at=(0, 0.0, 0.0))
@@ -604,7 +604,7 @@ def test_gnomeregan_route_preserves_unknown_handin_xp_without_panel_rows():
 def test_zero_xp_on_current_and_legacy_routes(monkeypatch, version, expected):
     from types import SimpleNamespace
 
-    from wowstats import route
+    from wow_forever_coach import route
 
     trips = {"quests": {"2951": {"level": 30, "xp": 0}}}
     if version is not None:
@@ -682,7 +682,7 @@ def test_a_rate_from_a_few_kills_is_unknown_on_every_path():
     """One kill that dropped the item reads as 100%: that is no rate (under
     MIN_DROP_KILLS kills it is unknown). ForeverDB.net's shipped data has one,
     the Obsidian Sentinel's wand at 100% over 1 kill. The rule runs where a
-    rate comes in (wowstats.rates.drop_rate), so the gear answer, its effort,
+    rate comes in (wow_forever_coach.rates.drop_rate), so the gear answer, its effort,
     its line and the dungeon's odds read the same unknown (live 0.13.5: gear
     said "100% over 1 kills", effort easy, "100% per clear", while dungeons
     said the rate was unknown)."""
@@ -690,11 +690,11 @@ def test_a_rate_from_a_few_kills_is_unknown_on_every_path():
     assert R.drop_rate(7, None) == 7 and R.drop_rate(None, 50) is None
     ref = gearrefdata.reference()
     # Any one-kill drop of the shipped data: which items have one moves with
-    # every ForeverDB.net refresh (the wand reached 8 kills on 2026-11-30, #430).
+    # every ForeverDB.net refresh (the wand reached 8 kills on 2026-11-30).
     # A refresh may leave none at all: then a real drop, taken back to one kill
     # with no rate, as the export writes such a row.
     # Not a summoned boss: its drop is only this character's with the summoning items in the bags
-    # (gearsources._source), and client build 71346's data made Urok Doomhowl the first one-kill drop (#738).
+    # (gearsources._source), and client build 71346's data made Urok Doomhowl the first one-kill drop.
     summons = forever.data().get("summons") or {}
     drops = [(int(k), s) for k, ss in sorted(ref.data["sources"].items(), key=lambda kv: int(kv[0]))
              for s in ss if s.get("kind") == "drop" and s.get("kills") and s.get("npc") and ref.item(int(k))

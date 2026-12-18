@@ -1,6 +1,6 @@
 # How you play
 
-**For:** players with a wow-stats page.
+**For:** players with a wow-forever-coach page.
 
 **Session → How you play** is an analysis of your recorded play: what slows you, each finding
 with what it measured and what to do. Its actions show up, labelled, in the session suggestions.

@@ -14,9 +14,9 @@ from pathlib import Path
 import pytest
 
 from tests.test_public_view import SECRETS, PoisonStore
-from wowstats import publish, static, ui
-from wowstats.mcp import helppage, prompts, tools
-from wowstats.plan import facts
+from wow_forever_coach import publish, static, ui
+from wow_forever_coach.mcp import helppage, prompts, tools
+from wow_forever_coach.plan import facts
 
 pytest.importorskip("cryptography")
 from cryptography.exceptions import InvalidTag  # noqa: E402
@@ -209,7 +209,7 @@ def test_missing_keys_leave_their_section_out():
 
 
 def test_a_clip_is_sealed_under_the_help_key(tmp_path, monkeypatch):
-    from wowstats import account
+    from wow_forever_coach import account
 
     (tmp_path / "media").mkdir()
     (tmp_path / "media" / "install-mac.mp4").write_bytes(b"\x00\x00\x00\x18ftypmp42")
@@ -270,7 +270,7 @@ def test_no_key_file_no_page_and_no_failure(tmp_path, monkeypatch):
 
 
 def test_a_themed_clip_is_a_pair_and_the_guide_has_its_part(tmp_path, monkeypatch):
-    from wowstats import account
+    from wow_forever_coach import account
 
     (tmp_path / "media").mkdir()
     for mode in ("dark", "light"):

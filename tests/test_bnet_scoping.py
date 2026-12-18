@@ -13,8 +13,8 @@ import sys
 import time
 from types import SimpleNamespace
 
-from wowstats import tenancy
-from wowstats.stores import Store
+from wow_forever_coach import tenancy
+from wow_forever_coach.stores import Store
 
 SHARED = "Shared-Fixture"
 SERIES = re.compile(r"([a-z_]+)\{([^}]*)\}")
@@ -156,7 +156,7 @@ def test_what_battlenet_never_read_is_unknown_never_0_or_none(monkeypatch):
     unknown, not "no guild". What Battle.net did answer stays a fact."""
     import sys
 
-    from wowstats import talents
+    from wow_forever_coach import talents
 
     mod = sys.modules[__name__]
 

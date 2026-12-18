@@ -8,7 +8,7 @@ import threading
 
 import pytest
 
-from wowstats import armory, upstream
+from wow_forever_coach import armory, upstream
 
 
 def serve(routes: dict[str, tuple[int, dict, bytes]], hits: list):

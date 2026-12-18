@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from wowstats.analysis import drive, prep
-from wowstats.mcp import tools
+from wow_forever_coach.analysis import drive, prep
+from wow_forever_coach.mcp import tools
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "analysis-events.jsonl.gz"
 CHAR = "Testpriest-Fixture"
@@ -81,7 +81,7 @@ def test_a_run_says_what_it_does_and_never_a_findings_words(env, capsys):
 def test_run_opened_names_the_mcp_caller_of_its_calls(env, capsys, monkeypatch):
     """A run's mcp_call lines join to its "run opened" line by `caller`."""
     from tests.mcp import inmem
-    from wowstats.mcp import server
+    from wow_forever_coach.mcp import server
 
     class Token:
         claims, client_id = {"sub": "person-alpha-7731"}, "client-one"

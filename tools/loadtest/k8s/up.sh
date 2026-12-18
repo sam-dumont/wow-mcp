@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The staging load test in a throwaway namespace (tools/loadtest/README.md).
 #
-#   IMAGE=ghcr.io/sam-dumont/wow-mcp:<tag>@sha256:<digest> tools/loadtest/k8s/up.sh
+#   IMAGE=ghcr.io/sam-dumont/wow-forever-coach-mcp:<tag>@sha256:<digest> tools/loadtest/k8s/up.sh
 #   kubectl delete namespace wow-loadtest      # afterwards
 #
 # IMAGE   production wow-ui-full's image (required)

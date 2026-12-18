@@ -1,13 +1,13 @@
 """A dungeon quest's hand-in counts toward the run it came from, wherever it
-was made (wowstats.dungeonquests, owner 2026-11-24): City of Dalaran's at
+was made (wow_forever_coach.dungeonquests, owner 2026-11-24): City of Dalaran's at
 the Silverpine grate, the Stockade's in Stormwind and Duskwood."""
 
 import gzip
 import json
 from pathlib import Path
 
-from wowstats import dungeonquests as dq
-from wowstats.analysis import prep, semantic
+from wow_forever_coach import dungeonquests as dq
+from wow_forever_coach.analysis import prep, semantic
 
 ROOT = Path(__file__).resolve().parents[2]
 CHAR = "Testpriest-Fixture"
@@ -45,7 +45,7 @@ def test_forever_dungeons_are_covered():
 
 def test_a_dungeon_quest_whose_item_drops_from_its_bosses_is_that_dungeons():
     """Blood of Morphaz (8257) asks for an item Morphaz drops: no zone, no
-    kill, still Sunken Temple's (#562). Every quest the drop rule places is
+    kill, still Sunken Temple's. Every quest the drop rule places is
     a dungeon quest (flag) in one dungeon."""
     by_name = {x["name"]: int(m) for m, x in dq.data()["dungeons"].items()}
     assert dq.dungeons_of(8257) == [by_name["Sunken Temple"]]
@@ -56,7 +56,7 @@ def test_a_dungeon_quest_whose_item_drops_from_its_bosses_is_that_dungeons():
 
 
 def test_agamaggans_blood_stays_outdoors_after_a_razorfen_downs_run():
-    from wowstats.plan.facts import dungeon_quests
+    from wow_forever_coach.plan.facts import dungeon_quests
 
     assert dq.dungeons_of(93604) == []
     assert dq.attribute([(0, 129, 100, 200)], [("handin", 300, 93604)], {93604: [50]}) == {}

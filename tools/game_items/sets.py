@@ -1,6 +1,6 @@
 """Writes data/item-sets.json: each item set's bonuses as World of Warcraft:
 Forever's own client describes them, and each piece's share of the scored
-ones, for the gear advice (wowstats.gear: a set piece's score).
+ones, for the gear advice (wow_forever_coach.gear: a set piece's score).
 
 The client's tables, at the build of the hotfix cache given:
 
@@ -47,7 +47,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 def _tool(name: str, path: Path):
     """A tools/<x>/export.py under its own module name: every tool's script is called export, so a bare
-    `import export` takes whichever one a process loaded first (pytest-xdist workers, #679)."""
+    `import export` takes whichever one a process loaded first (pytest-xdist workers)."""
     import importlib.util  # noqa: PLC0415
 
     if name not in sys.modules:
@@ -85,7 +85,8 @@ AURA_DODGED_PARRIED = 593
 AURA_VERSUS_CREATURE = (102, 131)
 NOT_SCORED = {4: "a scripted effect", 42: "a proc", 107: "a spell modifier", 108: "a spell modifier",
               22: "resistance", 23: "a periodic effect", 109: "a proc", 112: "a spell modifier"}
-CHECKS = {  # (set, piece, the share it must carry): the two of issue #677, one ForeverDB already had right.
+# (set, piece, the share it must carry): the two of an issue, one ForeverDB already had right.
+CHECKS = {
     ("124", "14624"): {"defense": 0.6, "expertise": 4.0},  # Deathbone Chestplate: +3 defense, 2% expertise (hotfix)
     # Shoulders of Glory: 1% attack and casting speed / 6, and since 1.60.1.71346's hotfix cache (ItemSetSpell
     # 8481, spell 1335843) a 4-piece +24 attack power on top of the one against Humanoids: 24 / 6.
@@ -264,7 +265,7 @@ def main(argv: list[str]) -> int:
         return 1 if bad else 0
     if not a.dbcache:
         ap.error("--dbcache is required")
-    from wowstats.upstream import PRODUCT, WAGO_URL, build_of, builds_url, fetch
+    from wow_forever_coach.upstream import PRODUCT, WAGO_URL, build_of, builds_url, fetch
 
     hot_build, hot_sparse, _item, _cat = gi.hotfix_rows(a.dbcache)
     build = build_of(fetch(builds_url(WAGO_URL, PRODUCT)))

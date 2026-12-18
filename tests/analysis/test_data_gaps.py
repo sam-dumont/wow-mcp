@@ -21,9 +21,9 @@ from datetime import UTC, datetime
 
 import pytest
 
-from wowstats.analysis import pages, prep, semantic
-from wowstats.mcp import tools as T
-from wowstats.stores import zone_time, zone_totals
+from wow_forever_coach.analysis import pages, prep, semantic
+from wow_forever_coach.mcp import tools as T
+from wow_forever_coach.stores import zone_time, zone_totals
 
 CHAR = "Testgap-Fixture"
 T0 = 1794900000.0

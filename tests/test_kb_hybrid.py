@@ -1,9 +1,9 @@
-"""kb_search's hybrid ranking (wowstats/analysis/embed.py, kb.KB.attach_vectors): bm25 fused with
+"""kb_search's hybrid ranking (wow_forever_coach/analysis/embed.py, kb.KB.attach_vectors): bm25 fused with
 bge-small-en-v1.5's ranking must find at least what bm25 alone finds at k=8, on the gold set of 2026-12-07 (the
 exam set in tools/answer_review/kb_recall.yaml and the demo-validation questions in tests/data/kb_hybrid_gold.json).
 
 The model's pinned files (134 MB) are fetched once into .cache/kb-model (CI caches the folder); the documents'
-vectors are the KB's stored ones (wowstats.kb.api.vectors, written by tools/kb/embed.py); the encoder is checked
+vectors are the KB's stored ones (wow_forever_coach.kb.api.vectors, written by tools/kb/embed.py); the encoder is checked
 against sentence-transformers' own vectors (tests/data/kb_embed_reference.json)."""
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import yaml
 np = pytest.importorskip("numpy")
 pytest.importorskip("onnxruntime")  # no wheel past CPython 3.14 (pyproject.toml, `embeddings`)
 
-from wowstats.analysis import embed, kb  # noqa: E402
+from wow_forever_coach.analysis import embed, kb  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 K = 8

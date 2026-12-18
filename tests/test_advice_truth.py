@@ -17,16 +17,16 @@ from __future__ import annotations
 import pytest
 
 from tests.test_gear import sheet as priest_sheet
-from wowstats import insights, trainers
-from wowstats.gear import advice as gearadvice
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import rows as gearrows
-from wowstats.gear import sheets as gearsheets
-from wowstats.gear import sources as gearsources
-from wowstats.gear import tables as geartables
-from wowstats.gear import weights as gearweights
-from wowstats.plan import estimate as E
-from wowstats.plan import facts
+from wow_forever_coach import insights, trainers
+from wow_forever_coach.gear import advice as gearadvice
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import rows as gearrows
+from wow_forever_coach.gear import sheets as gearsheets
+from wow_forever_coach.gear import sources as gearsources
+from wow_forever_coach.gear import tables as geartables
+from wow_forever_coach.gear import weights as gearweights
+from wow_forever_coach.plan import estimate as E
+from wow_forever_coach.plan import facts
 
 STAFF = 1317  # Hardened Root Staff, the fixture's two-hander (tests/test_gear.py WORN)
 ORB = 273052  # Ponderous Orb: a held-in-off-hand piece (inventory type 23)
@@ -158,8 +158,8 @@ def test_the_mcp_gear_tool_scores_off_hands_with_the_main_hand_worn():
     import json
 
     from tests.mcp import fakes
-    from wowstats.mcp import tools
-    from wowstats.mcp.store import Store
+    from wow_forever_coach.mcp import tools
+    from wow_forever_coach.mcp.store import Store
 
     s = one_hander()
     level = [{"_time": fakes._t(17, 21, 40), "level": 33, "zone": "Arathi Highlands", "money_copper": 123456}]
@@ -325,7 +325,7 @@ def test_each_weapon_setup_comes_on_its_own():
     worn = sum((s["current"] or {}).get("score") or 0 for s in a["slots"] if s["slot"] in (16, 17))
     weapon_ups = [u for u in a["upgrades_all"] if u["slot"] in (16, 17) and u["now"]]
     assert max(u["gain"] for u in weapon_ups) == pytest.approx(best - worn, abs=0.05)
-    assert a["source"]["url"] == "https://github.com/sam-dumont/wow-mcp/blob/main/docs/level-weights.md"  # where the weights come from travels with the advice
+    assert a["source"]["url"] == "https://github.com/sam-dumont/wow-forever-coach-mcp/blob/main/docs/level-weights.md"  # where the weights come from travels with the advice
 
 
 # ---------------------------------------------------------------- 4. the rest of the plan
@@ -367,7 +367,7 @@ def test_a_profession_trainer_is_no_class_training():
 
 def test_affordable_headband_beats_a_quest_reward_requiring_a_dungeon_weapon():
     from tests.test_ahsource import market, sale
-    from wowstats.mcp.tools import _gear_item
+    from wow_forever_coach.mcp.tools import _gear_item
 
     sheet = {"class": "MAGE", "race": "Gnome", "faction": "Alliance", "spec": "Frost",
              "items": [{"slot": 16, "item_id": 273040}]}  # Spine of the Devourer
@@ -401,7 +401,7 @@ def test_an_affordable_orb_is_a_shopping_upgrade_only_with_an_owned_compatible_w
 
     missing, = replay([])
     # The partner is the setup's own pick (score less effort): which one-hander it is follows the drop
-    # data, not pinned (#547). Not owned, so the orb waits on it.
+    # data, not pinned. Not owned, so the orb waits on it.
     mate = missing["acquisition"]["requires_item_id"]
     assert missing["gain"] > 0 and mate == missing["with"]["item_id"] and missing["with"]["kind"] == "get"
     assert gearrows.affordable_listing(missing)["gain_per_gold"] is None and gearrows.needs_partner(missing)

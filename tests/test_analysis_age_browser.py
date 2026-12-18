@@ -1,6 +1,6 @@
 """The live full view's "How you play" says when the analysis is out of
 date, in a real browser (Chromium and WebKit, 390 and 1280 px): the
-server's own timer (wowstats.mcp.auto, Service.age) over the demo
+server's own timer (wow_forever_coach.mcp.auto, Service.age) over the demo
 character's stored events, no model and no provider configured. The
 review's flow (2026-11-28): an analysis made at level 38, then 17 h 07 of
 play; the page kept saying "As of ..., by you." with nothing else. Now it
@@ -22,11 +22,11 @@ sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests import degraded as D  # noqa: E402
 from tests.test_browser import settled, show  # noqa: E402
-from wowstats import ui  # noqa: E402
-from wowstats.analysis import statefiles  # noqa: E402
-from wowstats.mcp import auto  # noqa: E402
-from wowstats.plan import planner  # noqa: E402
-from wowstats.stores import parse_t  # noqa: E402
+from wow_forever_coach import ui  # noqa: E402
+from wow_forever_coach.analysis import statefiles  # noqa: E402
+from wow_forever_coach.mcp import auto  # noqa: E402
+from wow_forever_coach.plan import planner  # noqa: E402
+from wow_forever_coach.stores import parse_t  # noqa: E402
 
 OFF = ("2026-11-13T00:00:00Z", "2026-11-14T00:00:00Z")  # /psrec off for that day
 FINDING = {"key": "f1", "title": "Stop levelling in Ashenvale", "text": "Ashenvale's quests are grey for you.",

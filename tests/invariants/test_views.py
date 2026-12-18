@@ -20,12 +20,12 @@ import pytest
 from tests import degraded as D
 from tests import testchar
 from tests.invariants import histories as H
-from wowstats import route
-from wowstats.analysis import drive, duck, prep, runner, semantic
-from wowstats.analysis.readable import TABLES
-from wowstats.analysis.sql import QueryError
-from wowstats.mcp import tools
-from wowstats.plan import facts
+from wow_forever_coach import route
+from wow_forever_coach.analysis import drive, duck, prep, runner, semantic
+from wow_forever_coach.analysis.readable import TABLES
+from wow_forever_coach.analysis.sql import QueryError
+from wow_forever_coach.mcp import tools
+from wow_forever_coach.plan import facts
 
 ROOT = Path(__file__).resolve().parents[2]
 SEED_CHAR = "Testchar-Demo"
@@ -262,9 +262,9 @@ def test_the_progress_series_is_the_plans_old_series_and_query_metric_by_day(bui
 
 
 def test_views_hold_in_the_query_process(built):
-    """play_sql runs in a child process (wowstats.analysis.duckproc): the
+    """play_sql runs in a child process (wow_forever_coach.analysis.duckproc): the
     views are there too, with the same rows."""
-    from wowstats.analysis import duckproc
+    from wow_forever_coach.analysis import duckproc
 
     w = duckproc.Worker(built["db"], TABLES)
     try:

@@ -2,7 +2,7 @@
 	wow.export (https://github.com/Kruithne/wow.export)
 	Authors: Kruithne <kruithne@gmail.com>
 	License: MIT (LICENSE-wow.export.txt)
-	Ported for wow-stats from 3D/gl/GLContext.js, GLTexture.js,
+	Ported for wow-forever-coach from 3D/gl/GLContext.js, GLTexture.js,
 	ShaderProgram.js, UniformBuffer.js, VertexArray.js and
 	3D/renderers/renderer_utils.js: the parts the M2 renderer uses.
 	Textures are decoded on the CPU (no S3TC upload path).

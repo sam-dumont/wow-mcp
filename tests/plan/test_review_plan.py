@@ -10,9 +10,9 @@ import time
 
 import pytest
 
-from wowstats.mcp import plantools, tools
-from wowstats.plan import estimate as E
-from wowstats.plan import store, write
+from wow_forever_coach.mcp import plantools, tools
+from wow_forever_coach.plan import estimate as E
+from wow_forever_coach.plan import store, write
 
 
 @pytest.fixture(scope="module")
@@ -138,7 +138,7 @@ def test_check_plan_passes_the_plan_s_own_numbers_and_what_is_no_number_of_it(tm
     own XP (rested XP grew by the second between two plan_session calls),
     the year, dates, an item id inside a Wowhead link and every number of
     another tool."""
-    from wowstats.plan import facts
+    from wow_forever_coach.plan import facts
 
     rule = {"per_8h_rested_area": 0.05, "away_factor": 0.25, "cap_levels": 1.5}
     # The same store four minutes later: the same rested XP, so the same plan; hours later, more.

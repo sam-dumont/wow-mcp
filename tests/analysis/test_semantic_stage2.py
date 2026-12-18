@@ -20,8 +20,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from wowstats.analysis import prep, semantic, state
-from wowstats.analysis.sql import QueryError
+from wow_forever_coach.analysis import prep, semantic, state
+from wow_forever_coach.analysis.sql import QueryError
 
 CHAR = "Teststage-Fixture"
 T0 = 1794900000.0

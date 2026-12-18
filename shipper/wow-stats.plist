@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   Template: install-mac.sh fills the @...@ fields and writes the result to
-  ~/Library/LaunchAgents/local.wow-stats.plist. WatchPaths fires when the
+  ~/Library/LaunchAgents/local.wow-forever-coach.plist. WatchPaths fires when the
   client saves (logout, /reload: it renames each file to .bak and writes a new
   one); the 5-minute interval picks up combat logs, which grow while you play.
   The script writes its own log; launchd's file only catches what happens
@@ -11,7 +11,7 @@
 <plist version="1.0">
 <dict>
   <key>Label</key>
-  <string>local.wow-stats</string>
+  <string>local.wow-forever-coach</string>
   <key>ProgramArguments</key>
   <array>
 @PROGRAM@
@@ -38,8 +38,8 @@
     <string>@HOME@/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
   </dict>
   <key>StandardOutPath</key>
-  <string>@HOME@/Library/Logs/wow-stats.launchd.log</string>
+  <string>@HOME@/Library/Logs/wow-forever-coach.launchd.log</string>
   <key>StandardErrorPath</key>
-  <string>@HOME@/Library/Logs/wow-stats.launchd.log</string>
+  <string>@HOME@/Library/Logs/wow-forever-coach.launchd.log</string>
 </dict>
 </plist>

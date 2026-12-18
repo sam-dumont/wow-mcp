@@ -1,12 +1,12 @@
 """All gear consumers use the same quest and equip restrictions."""
 
-from wowstats import dungeonquests, forever, insights, quests
-from wowstats.gear import advice as gearadvice
-from wowstats.gear import bis as gearbis
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import rows as gearrows
-from wowstats.gear import sources as gearsources
-from wowstats.gear import tables as geartables
+from wow_forever_coach import dungeonquests, forever, insights, quests
+from wow_forever_coach.gear import advice as gearadvice
+from wow_forever_coach.gear import bis as gearbis
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import rows as gearrows
+from wow_forever_coach.gear import sources as gearsources
+from wow_forever_coach.gear import tables as geartables
 
 
 def test_supplementary_quest_restrictions_are_only_shipped_for_consumers():

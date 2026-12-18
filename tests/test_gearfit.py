@@ -1,4 +1,4 @@
-"""The gear fit model (wowstats.gearfit): per-spec value, who an item is
+"""The gear fit model (wow_forever_coach.gearfit): per-spec value, who an item is
 built for, the labels, and how the ranking uses them (owner, 2026-11-20:
 an upgrade is an upgrade, but say who it's built for)."""
 
@@ -8,13 +8,13 @@ from pathlib import Path
 import pytest
 
 from tests.test_gear import sheet
-from wowstats import gearfit, insights
-from wowstats.gear import advice as gearadvice
-from wowstats.gear import bis as gearbis
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import sources as gearsources
-from wowstats.gear import tables as geartables
-from wowstats.gear import weights as gearweights
+from wow_forever_coach import gearfit, insights
+from wow_forever_coach.gear import advice as gearadvice
+from wow_forever_coach.gear import bis as gearbis
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import sources as gearsources
+from wow_forever_coach.gear import tables as geartables
+from wow_forever_coach.gear import weights as gearweights
 
 REFS = json.loads((Path(__file__).parent / "data" / "gearfit-refs.json").read_text(encoding="utf-8"))
 
@@ -107,7 +107,7 @@ def test_healer_cloth_for_a_mage_is_against_the_class(ref):
 
 @pytest.mark.parametrize("iid", [4385, 4393])
 def test_the_engineering_goggles_keep_their_spec_fit(ref, iid):
-    from wowstats.plan import kbloot
+    from wow_forever_coach.plan import kbloot
 
     f = label(ref, iid, "MAGE", "frost", 60)
     assert f["factor"] == gearfit.CLASS
@@ -264,7 +264,7 @@ def test_same_gain_different_fit_different_order():
 def test_the_suggested_dungeon_follows_the_spec(ref):
     """At 36 the same gear ranks the dungeons on each spec's own upgrades: the same drop is worth a different
     amount to Shadow and to Holy, and each list leads with the dungeon its spec gains most from per clear.
-    Which dungeon that is moves with ForeverDB.net's drop rates (2026-12-05, #533: Arcanist Doan's looted kills
+    Which dungeon that is moves with ForeverDB.net's drop rates (2026-12-05: Arcanist Doan's looted kills
     went from 15 to 19 and Razorfen Kraul passed the Library for Shadow), so it is read from the advice here."""
     def advice(spec):
         # Leave the cloak free so the healer's cloak drops can be compared.
@@ -276,7 +276,7 @@ def test_the_suggested_dungeon_follows_the_spec(ref):
 
     def per_clear(reach, zone):
         # The sources the suggestion counts (insights.dungeon_claims): a dungeon's drops easy enough to farm
-        # (gearsources.action_source), not a 7% Raincaller Cap or a 4% Sage's Sash (2026-12-07, #594: those put Razorfen
+        # (gearsources.action_source), not a 7% Raincaller Cap or a 4% Sage's Sash (2026-12-07: those put Razorfen
         # Kraul over the Library in this sum only, never in the suggestion's).
         return insights._per_clear([(u, src.get("chance_pct")) for u, _ in reach for src in u.get("sources") or []
                                     if src.get("kind") == "drop" and src.get("zone") == zone and src.get("dungeon")

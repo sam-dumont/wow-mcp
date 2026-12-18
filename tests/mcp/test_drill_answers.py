@@ -7,9 +7,9 @@ the tools' queries; the rows are made up."""
 from __future__ import annotations
 
 from tests.mcp import fakes
-from wowstats import stores
-from wowstats.mcp import common, tools
-from wowstats.mcp.store import Store
+from wow_forever_coach import stores
+from wow_forever_coach.mcp import common, tools
+from wow_forever_coach.mcp.store import Store
 
 
 class Rows:

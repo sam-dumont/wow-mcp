@@ -6,7 +6,7 @@ provider (tools/loadtest/idp.py, which logs in the `lt_sub` the driver
 names), the code exchange. Each then holds one MCP session (initialize,
 mcp-session-id). A level is N distinct accounts active at once, each with
 one call in flight at a time and --think seconds between calls, for a fixed
-time. Per workload (WORKLOADS, #825):
+time. Per workload (WORKLOADS):
 
   browse     the prepared answers (warm): accounts 1..N
   analytics  fresh query_metric and play_sql (arguments no earlier call
@@ -160,7 +160,7 @@ class Account:
         self.session = ""
         self.next_id = 1
         self.lock = threading.Lock()
-        # What judge checks answers against (#825): the character and data
+        # What judge checks answers against: the character and data
         # the settle answer showed, each question's first answer per as_of,
         # an upload not yet seen in an answer (acknowledged at, as_of before).
         self.names = accounts.first_names(i)
@@ -177,7 +177,7 @@ class Account:
 
     def login(self) -> None:
         # Registering per account (and again per lost session) filled the server's 100-client cap in the
-        # staging run of #825: production's connectors are a few clients shared by everyone.
+        # staging run of: production's connectors are a few clients shared by everyone.
         with CLIENT_LOCK:
             client_id = Account.CLIENTS.get(self.base)
             if client_id is None:
@@ -380,7 +380,7 @@ def when(t) -> float | None:
 
 
 # The tools whose answers stand on the character's events, so carry as_of
-# (wowstats.mcp.tools.call). Without it the freshness check is blind: flagged.
+# (wow_forever_coach.mcp.tools.call). Without it the freshness check is blind: flagged.
 AS_OF_TOOLS = ("character_summary", "query_metric", "play_sql")
 FRESH_S = 180.0  # report.BUDGETS["uploads"]["fresh_max"]: an upload is visible within this
 
@@ -409,7 +409,7 @@ class Sampler(threading.Thread):
 
 class Health(threading.Thread):
     """/healthz every second with a 1 s timeout, the way the deployment's
-    readiness probe asks it (#825: it timed out while the builder ran, and
+    readiness probe asks it (it timed out while the builder ran, and
     each timeout took the pod out of the Service). `samples`: {"t", "s"}, s
     None for a timeout or a failed probe."""
 

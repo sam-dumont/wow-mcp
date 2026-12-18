@@ -42,7 +42,7 @@ def replay(shipper, tmp_path, monkeypatch):
         f"wow_dir = '{tmp_path / 'no-wow'}'\narchive_dir = '{arch}'\nlog_file = '{tmp_path / 'log'}'\n"
         "auto_update = false\n"
         f"[ship]\nurl = '{store.url}'\nuser = 'u'\npassword = 'password-long-enough'\n")
-    monkeypatch.setenv("WOW_STATS_CONFIG", str(tmp_path / "config.toml"))
+    monkeypatch.setenv("WOW_FOREVER_COACH_CONFIG", str(tmp_path / "config.toml"))
 
     def run() -> int:
         monkeypatch.setattr(shipper.sys, "argv", ["wow_stats.py", "--replay"])

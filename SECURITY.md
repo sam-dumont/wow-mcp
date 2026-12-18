@@ -2,13 +2,13 @@
 
 ## Reporting a vulnerability
 
-Report it privately: [open a draft security advisory](https://github.com/sam-dumont/wow-mcp/security/advisories/new)
+Report it privately: [open a draft security advisory](https://github.com/sam-dumont/wow-forever-coach-mcp/security/advisories/new)
 (the **Report a vulnerability** button under the repository's Security tab).
 Please don't open a public issue, pull request or discussion for it.
 
 Include what you can of:
 
-- the version (`wow-stats --version`, or the image tag and digest);
+- the version (`wow-forever-coach --version`, or the image tag and digest);
 - how it's deployed (the compose kit, Kubernetes, `uv run`) and which views,
   `AUTH` mode and optional parts (MCP, several people, the renderer) are on;
 - the steps to reproduce, and what an attacker gets out of it.
@@ -31,11 +31,11 @@ fix ships in a new release, and the advisory says which one.
 | Version | Supported |
 |---|---|
 | latest release | yes |
-| anything older | no: upgrade first (the [releases](https://github.com/sam-dumont/wow-mcp/releases)' "Upgrading" parts list what changes) |
+| anything older | no: upgrade first (the [releases](https://github.com/sam-dumont/wow-forever-coach-mcp/releases)' "Upgrading" parts list what changes) |
 
 ## In scope
 
-The server (`wow-stats ui`, the MCP endpoint and its OAuth login, `publish`
+The server (`wow-forever-coach ui`, the MCP endpoint and its OAuth login, `publish`
 and the sealed site, `static`, `exporter`, `render`), the
 shipper and its one-line installers, the container images and the
 release workflow.

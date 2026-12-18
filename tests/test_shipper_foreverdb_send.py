@@ -274,7 +274,7 @@ def test_dry_run_reports_size_and_shape_and_sends_nothing(fs, env):
 def test_disabled_means_nothing_is_sent(fs, env, monkeypatch):
     wow, arch, net, _l, _run = env
     write_acct(wow, "ACCT1")
-    monkeypatch.delenv("WOW_STATS_FOREVERDB_SEND", raising=False)
+    monkeypatch.delenv("WOW_FOREVER_COACH_FOREVERDB_SEND", raising=False)
 
     class Shipper:
         CONFIG: dict = {}
@@ -293,9 +293,9 @@ def test_disabled_means_nothing_is_sent(fs, env, monkeypatch):
                                                       ({"foreverdb_send": "off"}, None, False),
                                                       ({}, "1", True), ({"foreverdb_send": True}, "0", False)])
 def test_switch(fs, monkeypatch, conf, env_v, want):
-    monkeypatch.delenv("WOW_STATS_FOREVERDB_SEND", raising=False)
+    monkeypatch.delenv("WOW_FOREVER_COACH_FOREVERDB_SEND", raising=False)
     if env_v is not None:
-        monkeypatch.setenv("WOW_STATS_FOREVERDB_SEND", env_v)
+        monkeypatch.setenv("WOW_FOREVER_COACH_FOREVERDB_SEND", env_v)
     assert fs.enabled(conf) is want
 
 

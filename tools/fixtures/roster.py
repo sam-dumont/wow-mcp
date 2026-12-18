@@ -14,9 +14,9 @@ import json
 from collections import Counter
 from dataclasses import dataclass
 
-from wowstats import classguide
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import tables as geartables
+from wow_forever_coach import classguide
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import tables as geartables
 
 
 @dataclass(frozen=True)
@@ -243,7 +243,7 @@ def bundled_talent_catalog() -> dict:
     tooltips and Legacy challenges that Nibbet's full history uses."""
     from pathlib import Path
 
-    from wowstats import talents
+    from wow_forever_coach import talents
 
     fixture = next((Path(__file__).resolve().parents[2] / "tests" / "data").glob("wowf-talents-*.json"))
     tables = json.loads(fixture.read_text())

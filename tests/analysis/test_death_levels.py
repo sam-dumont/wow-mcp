@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from wowstats.analysis import prep
+from wow_forever_coach.analysis import prep
 
 CHAR = "Hero-Alpha"
 T1 = 1794900000  # the ding to 11 (Polestar's split for 10 ends there)

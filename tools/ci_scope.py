@@ -32,7 +32,7 @@ the tests of what it moves: when every changed file is one `release.py apply`
 writes or the shipper's signature, and each of those differs from the base on
 its version line alone (release_bump), the version and signature tests run
 and nothing else. release.yml ran the whole suite and the browsers on the
-same tree before it opened the pull request (#751).
+same tree before it opened the pull request.
 
 A push to main is scoped by the merged commit's own diff (`before`..`after`):
 main's ruleset takes only an up-to-date branch, so it is the diff its pull
@@ -92,34 +92,34 @@ EVERY_JOB = (
 # The renderer and the 3D model code: the demo's pictures and 3D view, the
 # compose kit's nine dressed models, the renderer image.
 MODELS = (
-    "wowstats/renderer.py",
-    "wowstats/model3d.py",
-    "wowstats/character3d.py",
-    "wowstats/assets.py",
+    "wow_forever_coach/renderer.py",
+    "wow_forever_coach/model3d.py",
+    "wow_forever_coach/character3d.py",
+    "wow_forever_coach/assets.py",
     "web/model3d/*",
 )
 # The code that is the demo, not everything it imports (the publisher's
 # imports reach 125 of the package's 133 modules): the site and its scripts
 # (build-demo.sh, demo.py, the roster pins), the generator, the publisher and
-# the one module only it uses (wowstats/pictures.py), the static build
-# (wowstats/static.py), the stores' images build-demo.sh reads from the
+# the one module only it uses (wow_forever_coach/pictures.py), the static build
+# (wow_forever_coach/static.py), the stores' images build-demo.sh reads from the
 # compose file, and the demo check's own test files. Also the page code and
-# the gear rules the demo check reads (web/, wowstats/ui.py, views.py,
-# gear/): #476 changed the badge rules there and the check's failures
-# showed only once a later push built the demo (#483; owner, 2026-12-02).
-# A change elsewhere in wowstats/ runs its tests and the browser tests the
+# the gear rules the demo check reads (web/, wow_forever_coach/ui.py, views.py,
+# gear/): a PR changed the badge rules there and the check's failures
+# showed only once a later push built the demo (owner, 2026-12-02).
+# A change elsewhere in wow_forever_coach/ runs its tests and the browser tests the
 # rules map to it; the demo's own check runs at release.
 DEMO = (
     *MODELS,
     "site/*",
     "web/*",
-    "wowstats/gear/*",
-    "wowstats/ui.py",
-    "wowstats/views.py",
+    "wow_forever_coach/gear/*",
+    "wow_forever_coach/ui.py",
+    "wow_forever_coach/views.py",
     "tools/fixtures/*",
-    "wowstats/publish.py",
-    "wowstats/pictures.py",
-    "wowstats/static.py",
+    "wow_forever_coach/publish.py",
+    "wow_forever_coach/pictures.py",
+    "wow_forever_coach/static.py",
     "deploy/compose/compose.yaml",
     DEMO_TEST,
     LOCAL_DEMO_TEST,
@@ -142,14 +142,14 @@ SITE = (
 # (deploy/compose/compose.demo.yaml mounts it), the roster pin, the check,
 # and the model code. Also what decides whether a served answer is kept or
 # dropped (the data mark, the lazy set, what each answer read, the tables
-# fetched beside the requests): #965 changed the data mark, its pull request
+# fetched beside the requests): a PR changed the data mark, its pull request
 # skipped this step, and the release's run got 500s for "chars".
 COMPOSE = (
     *MODELS,
-    "wowstats/ui.py",
-    "wowstats/prebuilt.py",
-    "wowstats/answerdeps.py",
-    "wowstats/upstream.py",
+    "wow_forever_coach/ui.py",
+    "wow_forever_coach/prebuilt.py",
+    "wow_forever_coach/answerdeps.py",
+    "wow_forever_coach/upstream.py",
     "Dockerfile",
     ".dockerignore",
     "deploy/compose/*",
@@ -171,11 +171,11 @@ IMAGE = (
 # What the image carries (.dockerignore's `!` lines; data/ and the lock run
 # everything already). A push to main that changes one builds the image and
 # runs its smoke test (read-only root, uid 10001, /tmp the one place to
-# write): 0.16.14's release found that #883's builder processes couldn't
+# write): 0.16.14's release found that an earlier change's builder processes couldn't
 # start there, after main's merge had skipped the image. Pull requests still
 # build it for IMAGE alone; their package changes run their tests.
 IMAGE_CONTENT = (
-    "wowstats/*",
+    "wow_forever_coach/*",
     "web/*",
     "shipper/*",
     "README.md",

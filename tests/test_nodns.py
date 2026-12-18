@@ -9,7 +9,7 @@ import socket
 import pytest
 
 from tests import nodns
-from wowstats import stores
+from wow_forever_coach import stores
 
 
 @pytest.fixture

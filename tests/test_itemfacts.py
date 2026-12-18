@@ -1,5 +1,5 @@
 """Item facts from the player's own game client (shipper ship_item_facts,
-wowstats.itemfacts, the /install/items routes): the hotfix cache reader on
+wow_forever_coach.itemfacts, the /install/items routes): the hotfix cache reader on
 made-up bytes (truncated, damaged, garbage), only the items the server lacks
 leave the computer, everything the shipper sends is checked, the reference
 always wins, and the dungeon loot path shows the facts. Every DBCache.bin and
@@ -22,9 +22,9 @@ from tests.test_assets import auth_of, several  # noqa: F401 - several: the frie
 from tests.test_shipper_casc import install as casc_install
 from tests.test_tenancy import FRIEND
 from tools.fixtures import golden3d
-from wowstats import itemfacts, tenancy, ui
-from wowstats.plan import dungeonview as V
-from wowstats.plan import kbloot
+from wow_forever_coach import itemfacts, tenancy, ui
+from wow_forever_coach.plan import dungeonview as V
+from wow_forever_coach.plan import kbloot
 
 PW = "itemfacts-password-long-enough"
 BUILD = "1.60.1.70959"
@@ -394,7 +394,7 @@ def test_routes(one, shipper):
 
 
 def test_the_catalog_card_wins(one, shipper, monkeypatch):
-    from wowstats import itemcard
+    from wow_forever_coach import itemcard
 
     one.app.item_facts.store.put_items(list(facts_of(shipper).values()), itemfacts.has_reference)
 
@@ -423,7 +423,7 @@ def test_the_shipper_sends_only_what_the_server_lacks(one, shipper, tmp_path, mo
                         extra=lambda inst: inst.file(itemfacts.TABLES["RandPropPoints"], budget_table()))
     cache = write_cache(shipper, root)
     monkeypatch.setattr(shipper, "WOW", root / "_forever_")
-    monkeypatch.setattr(shipper, "LOG", tmp_path / "wow-stats.log")
+    monkeypatch.setattr(shipper, "LOG", tmp_path / "wow-forever-coach.log")
     monkeypatch.setattr(shipper, "DRY", False)
     monkeypatch.setattr(shipper, "CONFIG", {"ship": {"url": one.base + "/ingest", "user": "wow", "password": PW}})
     sent: list[str] = []
@@ -459,7 +459,7 @@ def test_prefill_sends_now_and_says_what_went(one, shipper, tmp_path, monkeypatc
     cache = write_cache(shipper, root)
     archive = tmp_path / "archive"
     monkeypatch.setattr(shipper, "WOW", root / "_forever_")
-    monkeypatch.setattr(shipper, "LOG", tmp_path / "wow-stats.log")
+    monkeypatch.setattr(shipper, "LOG", tmp_path / "wow-forever-coach.log")
     monkeypatch.setattr(shipper, "DRY", False)
     monkeypatch.setattr(shipper, "ARCHIVE", archive)
     monkeypatch.setattr(shipper, "STATE", archive / "state.json")
@@ -473,10 +473,10 @@ def test_prefill_sends_now_and_says_what_went(one, shipper, tmp_path, monkeypatc
     assert shipper.prefill() == 0
     assert "item facts: 1 sent, 4 already on the server" in capsys.readouterr().out
     assert one.app.item_facts.facts().get(ROBE)["ilvl"] == 44
-    # Not a wow-stats server: nothing sent, a reason.
+    # Not a wow-forever-coach server: nothing sent, a reason.
     monkeypatch.setattr(shipper, "CONFIG", {"ship": {"url": "https://example.invalid/receive", "user": "u"}})
     assert shipper.prefill() == 2
-    assert "isn't a wow-stats server" in capsys.readouterr().out
+    assert "isn't a wow-forever-coach server" in capsys.readouterr().out
 
 
 def test_a_server_without_item_facts(run_app, shipper, tmp_path, monkeypatch):
@@ -485,7 +485,7 @@ def test_a_server_without_item_facts(run_app, shipper, tmp_path, monkeypatch):
     root = casc_install(tmp_path, shipper)
     write_cache(shipper, root)
     monkeypatch.setattr(shipper, "WOW", root / "_forever_")
-    monkeypatch.setattr(shipper, "LOG", tmp_path / "wow-stats.log")
+    monkeypatch.setattr(shipper, "LOG", tmp_path / "wow-forever-coach.log")
     monkeypatch.setattr(shipper, "CONFIG", {"ship": {"url": srv.base + "/ingest", "user": "wow", "password": PW}})
     state: dict = {}
     assert shipper.ship_item_facts(state, now=1000) == "no server"
@@ -562,8 +562,8 @@ def test_the_loot_view_shows_the_facts(priest, shipper, tmp_path, unknown_drops)
     assert axe["fit"] is False  # a priest can't use an axe, whatever the note says
     # Items no facts cover keep the note's words, and its armour.
     assert kbd["Viscera Spaulders"]["item_id"] is None and "stats" not in kbd["Viscera Spaulders"]
-    # The sealed page keeps the facts (wowstats.redact).
-    from wowstats import redact
+    # The sealed page keeps the facts (wow_forever_coach.redact).
+    from wow_forever_coach import redact
 
     z = redact.zogzog("dungeons", {"dungeons": [b]})["dungeons"][0]
     zc = next(d for d in z["kb_drops"] if d["name"] == "Serpentbane Crown")

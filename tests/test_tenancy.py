@@ -1,4 +1,4 @@
-"""Several people on one install (wowstats.tenancy): person B never gets one
+"""Several people on one install (wow_forever_coach.tenancy): person B never gets one
 byte of person A's data, through any page, API route, MCP tool, plan,
 analysis call or bundle.
 
@@ -27,10 +27,10 @@ import pytest
 
 from tests import sealed
 from tests.mcp import fakes
-from wowstats import account, ingest, publish, tenancy, ui
-from wowstats import mcp as mcpmod
-from wowstats.mcp import tools
-from wowstats.sitesettings import PageSettings
+from wow_forever_coach import account, ingest, publish, tenancy, ui
+from wow_forever_coach import mcp as mcpmod
+from wow_forever_coach.mcp import tools
+from wow_forever_coach.sitesettings import PageSettings
 
 CHAR_FILTER = re.compile(r'char:=?"?([A-Z][A-Za-z]+-[A-Z][A-Za-z]+)')
 RENAME = {"Testpriest": "Testfriend", "Fixture": "Otherhall", "Thrall": "Varian", "Jaina": "Tyrande", "Twig": "Pip"}
@@ -305,9 +305,9 @@ def test_legacy_registry_keeps_its_setting(server, old):
 
 
 def test_planner_drops_profile_gear_inputs_after_opt_out(server, monkeypatch):
-    from wowstats import plan
-    from wowstats.mcp import plantools
-    from wowstats.plan import planner
+    from wow_forever_coach import plan
+    from wow_forever_coach.mcp import plantools
+    from wow_forever_coach.plan import planner
 
     friend_ready(server)
     user = server.t.registry.get(FRIEND)
@@ -415,7 +415,7 @@ def test_a_friend_named_like_the_owner_is_a_friend(server, capsys, monkeypatch):
     assert code == 400 and b"needs a fix from the person who runs this site" in body, body
     code, _, body = server.get("/api/chars", headers=h)
     assert not leaks(body)
-    # `wow-stats users list` shows the owner which name to fix.
+    # `wow-forever-coach users list` shows the owner which name to fix.
     for k, v in server.t.env.items():
         monkeypatch.setenv(k, v)
     assert tenancy.cli(["list"]) == 0
@@ -489,7 +489,7 @@ def talent_catalog(monkeypatch):
     import time
 
     from tests.test_talents import TABLES
-    from wowstats import talents
+    from wow_forever_coach import talents
 
     c = talents.Catalog("http://wago.invalid", "wowf", None)
     c.data, c.checked = talents.catalog_from(lambda name: iter(TABLES.get(name, []))), time.time()
@@ -504,7 +504,7 @@ def test_battlenet_data_is_each_persons_own(server, vl, talent_catalog):
     the other's: each vm-wow query names the caller's account only, and the
     talents, guild and Legacy points they get are their own. The dashboard
     reads through the same store methods: checked too."""
-    from wowstats.mcp import classtools
+    from wow_forever_coach.mcp import classtools
 
     friend_ready(server)
     people = {"0": server.t.registry.get(OWNER) or server.t.identify(OWNER).user,
@@ -694,9 +694,9 @@ def test_ingest_lands_in_the_senders_tenant(server, vl):
 
 def test_a_friends_auction_scan_reaches_the_shared_space_without_them(server, vl):
     """The scan's price fields go to the install's shared auction scans
-    (wowstats.ahshared, its own tenant) as well as the friend's tenant:
+    (wow_forever_coach.ahshared, its own tenant) as well as the friend's tenant:
     never the character, the source id or the shipper's text."""
-    from wowstats import ahshared
+    from wow_forever_coach import ahshared
 
     friend_ready(server)
     u = server.t.registry.get(FRIEND)
@@ -835,7 +835,7 @@ def test_bundles_are_per_person(server, env, tmp_path):
 
 
 def test_static_server_maps_hosts_to_slugs(tmp_path):
-    from wowstats import static
+    from wow_forever_coach import static
 
     for slug in ("sam", "mira"):
         d = tmp_path / slug / "b1" / "public"
@@ -852,7 +852,7 @@ def test_static_server_maps_hosts_to_slugs(tmp_path):
 
 
 def test_shared_scans_are_pruned_by_time_in_their_own_tenant(vl):
-    from wowstats import ahshared
+    from wow_forever_coach import ahshared
 
     ahshared.prune(vl.url, now=datetime(2026, 11, 24, tzinfo=UTC))
     (tenant, body), = vl.deleted
@@ -965,7 +965,7 @@ def test_update_keeps_the_password_and_reset_revokes_it(server):
     assert st == 200 and b"/install/update/payload" in ps
     good = "Basic " + base64.b64encode(f"mira:{token}".encode()).decode()
     st, _, sh = server.get("/install/update/payload", headers={**curl, "Authorization": good})
-    assert st == 200 and b"wow-stats is updated" in sh
+    assert st == 200 and b"wow-forever-coach is updated" in sh
     assert token.encode() not in sh and not re.search(rb'^password = "[^"]+"', sh, re.M)
     assert b'> "$conf"' not in sh  # the config is never rewritten
     st, _, _ = server.get("/install/update/payload", headers={**curl, "Authorization": "Basic " +
@@ -1124,7 +1124,7 @@ def test_a_friend_who_leaves_the_list_loses_every_access_at_once(listed, vl):
 def test_the_site_goes_between_two_builds(tmp_path):
     """A removed friend's page and /zogzog/ link don't wait for the next
     build (PUBLISH_INTERVAL): drop_inactive takes them down within REVOKE_S."""
-    from wowstats import static
+    from wow_forever_coach import static
 
     for slug in ("sam", "mira", "pip"):
         (tmp_path / "site" / slug / "b1" / "public").mkdir(parents=True)
@@ -1156,13 +1156,13 @@ def test_the_site_goes_between_two_builds(tmp_path):
 
 
 def test_a_restarted_static_pod_gets_the_stored_build_without_a_rebuild(tmp_path):
-    """#686: a static pod back from a reboot is empty (404 on /) and says
+    """A static pod back from a reboot is empty (404 on /) and says
     so on /readyz; the publisher sends its stored build again, before any
     build and between passes, and never a removed person's."""
     import urllib.error
     import urllib.request
 
-    from wowstats import static
+    from wow_forever_coach import static
 
     (tmp_path / "token").write_text("t" * 32)
 
@@ -1459,7 +1459,7 @@ def test_a_broken_list_keeps_the_last_good_one(listed, vl, capsys, content):
 
 
 def test_the_publisher_clears_every_static_pod(tmp_path):
-    from wowstats import static
+    from wow_forever_coach import static
 
     for slug in ("sam", "mira"):
         (tmp_path / "site" / slug / "b1" / "public").mkdir(parents=True)
@@ -1556,7 +1556,7 @@ def test_full_view_reads_each_persons_render_from_their_own_site(env, run_app, t
     their sealed /zogzog/ copy. Before 2026-11-19 the request named no host:
     a 404 for everyone, and the paperdoll kept its silhouette."""
     pytest.importorskip("cryptography")
-    from wowstats import static
+    from wow_forever_coach import static
 
     png = b"RIFF\x00\x00\x00\x00WEBPVP8L" + b"x" * 64  # our still: a WebP
     site_dir = tmp_path / "site"
@@ -1634,7 +1634,7 @@ def test_the_privacy_page_says_what_this_install_does():
     counts, backups that expire 30 days later) on every install. Those
     sentences now come from the install's settings; without them the page
     says to ask the owner rather than state something untrue."""
-    from wowstats import account
+    from wow_forever_coach import account
 
     bare = account.privacy_page(False, {}).decode()
     assert "Plausible" not in bare and "30\ndays later" not in bare and "expire 30" not in bare
@@ -1652,7 +1652,7 @@ def test_the_privacy_page_says_how_long_logs_keep_a_request():
     and the login id, and the offboarding promise left the logs out. The
     page now lists the access log's fields and how long they stay, from
     PRIVACY_LOG_DAYS; unset, it says to ask the owner."""
-    from wowstats import account
+    from wow_forever_coach import account
 
     bare = account.privacy_page(False, {}).decode()
     assert "Ask the owner how long they keep these lines." in bare
@@ -1673,7 +1673,7 @@ def test_the_privacy_page_says_when_a_removed_friends_data_goes():
     FRIENDS_PURGE_DAYS later (7 by default), or at once on request. The
     page reads the same setting as the deletion, so it can't promise
     another number."""
-    from wowstats import account
+    from wow_forever_coach import account
 
     def how_long(env):
         page = account.privacy_page(False, env).decode()
@@ -1695,7 +1695,7 @@ def test_the_privacy_page_lists_what_the_owner_can_see():
     """The audit's list: game data with other players' names, the free text
     people and their AI store, the web server's log fields, the login
     service, and what the MCP server receives (never the conversation)."""
-    from wowstats import account
+    from wow_forever_coach import account
 
     page = account.privacy_page(False, {}).decode()
     for section in ("What is stored", "What the owner can see", "Your AI assistant", "How long"):
@@ -1724,7 +1724,7 @@ def test_the_privacy_page_names_what_people_trust():
     """Review info 9 and 12: the AI assistant sees other players' names (so
     their names reach the person's AI provider), and installing or updating
     runs what this server sends. Both are said on the page."""
-    from wowstats import account
+    from wow_forever_coach import account
 
     page = account.privacy_page(False, {}).decode()
     assert "names of other players" in page and "AI provider" in page
@@ -1783,7 +1783,7 @@ def test_a_listed_friend_without_a_slug_is_named_from_their_battletag(server, vl
     assert json.loads(server.get("/api/me", headers=as_bnet(FRIEND, "Other#5555"))[2])["slug"] == want
     assert tenancy.reconcile(t)["provisioned"] == [] and t.registry.get(FRIEND).slug == want
     assert f"{want}-wow.m.example" in {h["host"] for h in t.host_list()}
-    from wowstats import static
+    from wow_forever_coach import static
 
     assert static.Site({"SITE_DIR": str(t.state / "site"), "SITE_DOMAIN": "m.example"}).slug_of(
         f"{want}-wow.m.example") == want
@@ -1969,7 +1969,7 @@ def test_sqlite_store_keeps_each_person_in_a_file_and_deletes_it(env, run_app, t
     """EVENTS_STORE=sqlite:<folder>: no FRIENDS_VL_URL, each person a file
     of their own in the one folder; a friend's upload lands in theirs, the
     owner's reads never see it, and the deletion removes the file."""
-    from wowstats import eventstore
+    from wow_forever_coach import eventstore
 
     folder = tmp_path / "events"
     e = {**env, "EVENTS_STORE": f"sqlite:{folder}", "FRIENDS_VL_URL": ""}

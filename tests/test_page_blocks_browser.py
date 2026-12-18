@@ -26,8 +26,8 @@ sync_api = pytest.importorskip("playwright.sync_api")
 from tests import degraded as D  # noqa: E402
 from tests.conftest import Running  # noqa: E402
 from tests.test_browser import settled  # noqa: E402
-from wowstats import ui  # noqa: E402
-from wowstats.mcp import tools as T  # noqa: E402
+from wow_forever_coach import ui  # noqa: E402
+from wow_forever_coach.mcp import tools as T  # noqa: E402
 
 # How you play shows only where the viewer can act on it (an assistant or the
 # server's timer): the docs demo has neither, so it is checked in
@@ -197,7 +197,7 @@ MIX = {"n": 120, "level_gap": 1.4, "below": 0.1, "at": 0.6, "above": 0.3, "pull_
 
 
 def fights_answer(lf: dict | None) -> dict:
-    """The server's Fights answer with the fights' mix (wowstats.fightmix)
+    """The server's Fights answer with the fights' mix (wow_forever_coach.fightmix)
     and the newest build's like-for-like comparison, as killspeed.answer
     passes them through."""
     newest = {"build": "4/0/31", "spec": "Shadow", "from": "2026-11-29T10:00:00Z", "until": None, "fights": 99,

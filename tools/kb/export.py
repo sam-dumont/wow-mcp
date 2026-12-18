@@ -11,7 +11,7 @@ part, from a Polestar release checkout (GPL-3.0, like this repo):
   sleeping-bag notes (QoL/Rest.lua).
 
 Nothing here comes from a website. Spells, zones and talents are read at run
-time from Forever's own client tables on wago.tools (wowstats.analysis.kb).
+time from Forever's own client tables on wago.tools (wow_forever_coach.analysis.kb).
 The same checkout always gives the same bytes.
 
     git clone --depth 1 --branch v0.5.0.3 https://github.com/fitzforge/polestar /tmp/polestar

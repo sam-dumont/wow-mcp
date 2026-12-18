@@ -115,10 +115,10 @@ function latestRequest(panel) {
 }
 const feat = (k) => Boolean(state.config && state.config[k]);
 // The public view: the card, the climb, the dungeons and the level snapshots,
-// nothing else (wowstats/redact.py). Its answers carry only those fields.
+// nothing else (wow_forever_coach/redact.py). Its answers carry only those fields.
 const PUBLIC = document.documentElement.dataset.view === 'public';
 
-// The public site is a static bundle (wow-stats publish): the same page,
+// The public site is a static bundle (wow-forever-coach publish): the same page,
 // with every answer saved as a file at /data/<what>/<name>[/<level>].json.
 const STATIC = document.documentElement.dataset.static === '1';
 function api(what, params) {
@@ -132,7 +132,7 @@ function api(what, params) {
 }
 window.wowApi = api;
 
-// The full-content bundle seals its data (AES-256-GCM, wowstats/publish.py):
+// The full-content bundle seals its data (AES-256-GCM, wow_forever_coach/publish.py):
 // the key is the link's fragment (#...), which the browser never sends. It
 // stays in the address bar so the link can be bookmarked and shared.
 const SEALED = document.documentElement.dataset.sealed === '1';
@@ -278,7 +278,7 @@ async function openBytes(path, buf) {
   return new Uint8Array(await crypto.subtle.decrypt(
     { name: 'AES-GCM', iv: b.slice(0, 12), additionalData: new TextEncoder().encode(path) }, cryptoKey, b.slice(12)));
 }
-// A sealed file's name is a keyed hash of its path (wowstats/publish.py
+// A sealed file's name is a keyed hash of its path (wow_forever_coach/publish.py
 // sealed_name), so the folder doesn't say which characters exist: the same
 // HMAC-SHA256 under a key derived from the link's key.
 const HMAC = { name: 'HMAC', hash: 'SHA-256' };
@@ -349,7 +349,7 @@ async function getJSON(url, { current, waiting } = {}) {
 }
 window.wowGetJSON = getJSON;
 
-// The server is building this person's page (wowstats.prebuilt.Rebuilding,
+// The server is building this person's page (wow_forever_coach.prebuilt.Rebuilding,
 // a 503 with Retry-After): one placeholder in place of the tabs' content,
 // the server's own line, asked again after Retry-After, and the page drawn
 // again once the answers are in. The header and the tabs stay.
@@ -423,7 +423,7 @@ const RECORDER_ON = 'Turn Polestar Recorder on (/psrec on in game), play, then /
 
 // ------------------------------------------------------------ coverage
 
-// What an answer stood on (wowstats/coverage.py): shown only where it
+// What an answer stood on (wow_forever_coach/coverage.py): shown only where it
 // changes what a number means. A count from the Recorder is a floor once it
 // missed play, and "no deaths" stops meaning none.
 function recorderGap(d) {
@@ -438,7 +438,7 @@ function recorderGap(d) {
 
 // Battle.net's equipment read older than one refresh (2 h) and a bit, or
 // shown from the last complete read after a failed one. The public view gets
-// the state alone, judged when its bundle was built (wowstats/coverage.py
+// the state alone, judged when its bundle was built (wow_forever_coach/coverage.py
 // public): a line that says neither when nor how long (owner, 2026-11-22).
 function bnetStale(d) {
   const b = ((d && d.coverage) || {}).battlenet;
@@ -851,7 +851,7 @@ async function bundleImage(rel, mime) {
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
   return `data:${mime};base64,` + btoa(bin);
 }
-// The character's picture (wowstats/armory.py): our renderer's still of the
+// The character's picture (wow_forever_coach/armory.py): our renderer's still of the
 // same 3D model the toggle shows, /render/<char>.webp live,
 // data/render/<char>.webp in a bundle. Never Blizzard's armory render: it
 // once showed a stranger in the character's place. None, or not drawn yet:
@@ -915,7 +915,7 @@ function still(char, g) {
   return box;
 }
 
-// A past level's picture (wowstats/pictures.py): the bundle's
+// A past level's picture (wow_forever_coach/pictures.py): the bundle's
 // data/picture/<char>/<level>.webp, framed like the paperdoll's still, drawn
 // into `box` (the stage's .still, kept from level to level: the 3D script's
 // wowPastLevel). Not drawn yet: the silhouette, and the 3D toggle under it.
@@ -1000,7 +1000,7 @@ function renderProfessions(d) {
         h('i', { 'width%': Math.min(100, p.rank / max * 100) })) : null,
       line.length ? (fold.length ? h('details', { class: 'prof-detail' }, h('summary', {}, ...line), ...fold)
         : h('p', { class: 'prof-detail' }, ...line)) : null,
-      // Where to train (wowstats.trainers.train_next, the professions tool's own): said plainly when the only
+      // Where to train (wow_forever_coach.trainers.train_next, the professions tool's own): said plainly when the only
       // trainer is hard to reach (Annora inside Uldaman, a hostile town, another continent).
       train && train.hard && h('p', { class: 'prof-detail warn', text: train.say }));
   });
@@ -1010,7 +1010,7 @@ function renderProfessions(d) {
     unscanned ? h('p', { class: 'cnote', text: 'Open each profession in game with Altoholic enabled, then /reload: its known recipes join the card.' }) : null);
 }
 
-// The Favor gear plan (wowstats/favorplan.py, in the gear advice): the
+// The Favor gear plan (wow_forever_coach/favorplan.py, in the gear advice): the
 // Merchant's Favor patterns to buy for gear, a bar for the standing and one
 // for the Favor, the two ways to pay, then the steps in order. Owner,
 // 2026-12-08: "I can craft a lot of BiS using the merchant favor".
@@ -1121,7 +1121,7 @@ function renderGear(d) {
   if (!g || (!(g.items || []).length && !(g.professions || []).length)) {
     // Every character gets the panel: empty, it says which addon fills it.
     box.hidden = false;
-    // items_note (wowstats/views.py): when Battle.net's copy comes too.
+    // items_note (wow_forever_coach/views.py): when Battle.net's copy comes too.
     fill_(box, h('h2', { class: 'rule-title', text: 'Equipment' }),
       g && g.items_note
         ? h('p', { class: 'empty' }, g.items_note)
@@ -1169,7 +1169,7 @@ function renderGear(d) {
       // Where the worn items come from when no addon sent any (Battle.net), or when they will.
       g.items_note ? h('p', { class: 'empty' }, g.items_note) : null,
       g.items_from === 'battle.net' && bnetStale(d) ? h('p', { class: 'sub covnote', text: bnetStale(d) }) : null,
-      // Two addons' newest worn items differ on a slot (wowstats/gear.py items_differ): both, never one hidden.
+      // Two addons' newest worn items differ on a slot (wow_forever_coach/gear.py items_differ): both, never one hidden.
       (g.items_differ || []).length ? h('p', { class: 'sub covnote gdiffer', text: 'The addons differ now: '
         + g.items_differ.map((x) => `${x.slot_name || 'slot ' + x.slot} (${x.values.map((v) => `${v.name} ${v.item || (v.item_id ? 'item ' + v.item_id : 'empty')}`).join(', ')})`).join('; ') + '.' }) : null,
       ilvl));
@@ -1181,7 +1181,7 @@ function renderGear(d) {
 
 // A two-hander takes the off hand too: the slot shows it greyed, as the
 // game's character pane does, never "Empty". The answer says so
-// (two_hand, from the server's item tables: wowstats/views.py
+// (two_hand, from the server's item tables: wow_forever_coach/views.py
 // mark_two_hander); the item's card ("Two-Hand") stays the fallback for
 // a main hand those tables don't have.
 function twoHanded(box, main, off) {
@@ -1201,7 +1201,7 @@ function twoHanded(box, main, off) {
 }
 
 // The public view's doll badges: the character answer carries each worn
-// slot's standing (gear.standing: rank, percent, label; wowstats/redact.py)
+// slot's standing (gear.standing: rank, percent, label; wow_forever_coach/redact.py)
 // and no advice, so there is no comparison to open.
 function publicBadges(g) {
   dollBadges((g.standing || []).map((st) => ({ slot: st.slot, standing: st })), null, null, g.badges);
@@ -1209,7 +1209,7 @@ function publicBadges(g) {
 
 // ------------------------------------------------------------ talents and Legacy points
 
-// The card's talents (wowstats/talents.py): Forever's talent frame for the
+// The card's talents (wow_forever_coach/talents.py): Forever's talent frame for the
 // class, filled in from Battle.net's API (its daily read), the spec and
 // points per tree, and the Legacy points the log proves. Icons come through window.wowIcon when the page has it; a public
 // bundle also holds them at data/icon/<size>/<name>.png.
@@ -1406,7 +1406,7 @@ function renderTalents(d) {
   fill(box, ...kids);
 }
 
-// The talent history (wowstats/views.py talent_history): every source the
+// The talent history (wow_forever_coach/views.py talent_history): every source the
 // history holds, none hidden, each with what it can show and whether it is
 // current; each change with its source and when it happened (exact, or
 // between two saves).
@@ -1531,7 +1531,7 @@ async function loadTalentHistory(name) {
   t = withoutExpiredBnet(t);
   if ((STATIC || PUBLIC) && !(t && t.available)) {
     // A bundle holds the changes its sources had when it was built
-    // (wowstats/publish.py): with none the section stays out. The public
+    // (wow_forever_coach/publish.py): with none the section stays out. The public
     // page too: its empty lines speak to the player, not to a visitor.
     const node = h('div', { class: 'thistory', hidden: '' });
     state.thist = { name, node };
@@ -1544,13 +1544,13 @@ async function loadTalentHistory(name) {
 
 // ------------------------------------------------------------ class guide
 
-// "Your class at level N" (wowstats/classguide.py): what to train now and
+// "Your class at level N" (wow_forever_coach/classguide.py): what to train now and
 // next and where (the class trainers of the character's side, its race's
 // capital first), the next talent points, a habit or two. Actions only:
 // where the advice comes from stays in the data and the MCP's class_guide.
 const titleCase = (t) => String(t || '').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 // A rank only Classic's table prices (cost_from 'classic') has an upper
-// bound, not a price (wowstats/spending.py): it counts in no total, and
+// bound, not a price (wow_forever_coach/spending.py): it counts in no total, and
 // the total says how many ranks it leaves out and why.
 const cgPriced = (sp) => sp.cost_copper != null && sp.cost_from !== 'classic';
 function cgSpell(sp) {
@@ -1604,7 +1604,7 @@ function renderClassGuide(d) {
 
 // ------------------------------------------------------------ state of the meta
 
-// The class's meta (wowstats/classmeta.py): a short paragraph on the card
+// The class's meta (wow_forever_coach/classmeta.py): a short paragraph on the card
 // (/zogzog/ and the full view), and on the live full view the score, the
 // gaps as moves (what, where, what blocks it, next step) and the meta in
 // full behind one toggle. Both views put each statement’s sources behind a disclosure.
@@ -1663,7 +1663,7 @@ function metaPart(p) {
       h('p', { text: `If you choose to switch builds, the trainer charges ${p.comparison.respec_cost}.` })) : null);
 }
 function metaEvidence(row, label = 'Sources') {
-  // A KB source is a URL or a source object with its quote ({url, quote}: wowstats.kb.facts).
+  // A KB source is a URL or a source object with its quote ({url, quote}: wow_forever_coach.kb.facts).
   const urls = (row.sources || []).map((s) => (s && typeof s === 'object' ? s.url : s));
   const links = [...new Set([row.source_url, ...urls])].flatMap((raw) => {
     try {
@@ -1747,7 +1747,7 @@ function savedSpec(c) {
 function saveSpec(c, v) {
   try { if (v) localStorage.setItem(specKey(c), v); else localStorage.removeItem(specKey(c)); } catch (e) { /* private mode */ }
 }
-// The weights' mode per character lives on the server (wowstats/gearmode.py,
+// The weights' mode per character lives on the server (wow_forever_coach/gearmode.py,
 // POST /api/gear-mode): the MCP's gear answers follow the page's pick. An
 // install that keeps no settings refuses it; the pick then lasts until reload.
 const unsavedMode = new Map();
@@ -1766,7 +1766,7 @@ async function saveMode(c, v) {
     release();
   }
 }
-// The PvP rewards toggle, kept like the mode (wowstats/gearmode.py): off
+// The PvP rewards toggle, kept like the mode (wow_forever_coach/gearmode.py): off
 // unless picked; every answer that ranks gear follows it.
 const unsavedPvp = new Map();
 async function savePvp(c, on) {
@@ -1794,7 +1794,7 @@ const pts = (n) => `${n >= 0 ? '+' : '−'}${Math.abs(n ?? 0).toFixed(1)}`;
 // A Wowhead link (web/items.js holds the address): game names only.
 const wh = (kind, id, text, cls) => window.wowLink(kind, id, text, cls);
 
-// What stands between the character and an item (wowstats/gear.py gates):
+// What stands between the character and an item (wow_forever_coach/gear.py gates):
 // the level, the profession's skill; "buy" (a crafter or the AH) is not a
 // wait. An older answer without gates: its level.
 function professionRank(profession, rank) {
@@ -1837,7 +1837,7 @@ function feasEl(u, level) {
 // (or wing), the quests of one zone, crafts of one profession, the auction
 // house, world drops.
 const HELD = { bags: 'In your bags: equip it', bank: 'In your bank: take it out at a banker and equip it' };
-// On sale now (wowstats/ahsource.py): listed in your newest scan, today or
+// On sale now (wow_forever_coach/ahsource.py): listed in your newest scan, today or
 // yesterday. An item with no fresher listing has no "ah" source at all.
 // A page built a while ago counts the days again: older than yesterday, not shown.
 const ahAge = (s) => (s.seen_day ? Math.floor((Date.now() - new Date(`${s.seen_day}T00:00:00`).getTime()) / 864e5) : s.seen_days_ago);
@@ -1859,9 +1859,9 @@ function sourceGroup(s) {
   return { key: 'other', title: 'Elsewhere', kind: 'other' };
 }
 
-// 12g 40s: gold and silver, copper only under a gold (wowstats/money.py price_text).
+// 12g 40s: gold and silver, copper only under a gold (wow_forever_coach/money.py price_text).
 // A level range as "a-b", or null. The full view sends null for no range,
-// /zogzog/'s redactor ([None] list specs, wowstats/redact.py) an empty list:
+// /zogzog/'s redactor ([None] list specs, wow_forever_coach/redact.py) an empty list:
 // every page reads ranges through this, so neither prints "undefined-undefined".
 function levelRange(lv) {
   return Array.isArray(lv) && lv.length === 2 && lv[0] != null && lv[1] != null
@@ -1886,8 +1886,8 @@ function ahEl(sr) {
     sr.affordable === false ? h('span', { class: 'sub', text: ' (more than you have)' }) : null);
 }
 
-// What making a craft takes, as wowstats/gear.py craft_status says it: the
-// plan's line when the server priced it (wowstats/crafting.py: the recipe,
+// What making a craft takes, as wow_forever_coach/gear.py craft_status says it: the
+// plan's line when the server priced it (wow_forever_coach/crafting.py: the recipe,
 // the skill-up, the mats, the gold, the auction house the other way), else
 // the skill, then the recipe (known, a pattern in the bags, or not learnt).
 function craftStatus(sr) {
@@ -1901,7 +1901,7 @@ function craftStatus(sr) {
   return steps.join(', ');
 }
 
-// How sure a ForeverDB source is (wowstats/gear.py BASIS: seen in Forever,
+// How sure a ForeverDB source is (wow_forever_coach/gear.py BASIS: seen in Forever,
 // the client, Classic data, a clue) and its credit: the licence asks for the
 // link wherever the data shows (GPL-3.0 section 7(b)).
 const SOURCE_CREDIT = { text: 'Source: ForeverDB.net', url: 'https://foreverdb.net' };
@@ -1913,7 +1913,7 @@ const creditLink = (c, text) => h('a', { href: c.url, target: '_blank', rel: 'no
 const basisWords = (b) => String(b || '').split(CODEX_CREDIT.text).flatMap((part, i) => (i ? [creditLink(CODEX_CREDIT), part] : [part]));
 function basisEl(sr) {
   // A source that leads over ForeverDB.net's differing sighting (Polestar's
-  // Codex boss, wowstats.gear codex_over) says its basis, and credits
+  // Codex boss, wow_forever_coach.gear codex_over) says its basis, and credits
   // ForeverDB.net for the sighting it names.
   if (sr.via !== 'foreverdb' && sr.observed?.length) {
     return h('span', { class: 'sub basis' }, ' (', ...basisWords(sr.basis), ') · ', creditLink(SOURCE_CREDIT));
@@ -1962,7 +1962,7 @@ function sourceEl(sr, level, ah) {
   if (sr.kind === 'ah') return recentListing(sr) ? ahEl(sr) : h('span', { class: 'src', text: 'Auction House listing expired' });
   if (sr.kind === 'quest') {
     const chain = sr.part && sr.part.length === 2 && sr.part[1] > 1 ? ` · ${sr.part[0]} of ${sr.part[1]}` : '';
-    // What the quest really takes (wowstats/questwork.py says): the route's
+    // What the quest really takes (wow_forever_coach/questwork.py says): the route's
     // hand-in, the chain and its next quest, the foe, the dungeon.
     return h('span', { class: 'src' }, 'Quest ', wh('quest', sr.quest_id, sr.name || `quest ${sr.quest_id}`),
       chain, sr.zone ? `, ${sr.zone}` : '', sr.req_level ? `, level ${sr.req_level}` : '',
@@ -1981,7 +1981,7 @@ function sourceEl(sr, level, ah) {
       return h('span', { class: 'src' }, `World drop${lv}`, sr.zone ? `, seen in ${sr.zone}` : '', chanceText(sr), kills, basisEl(sr), buy);
     }
     if (!(sr.instance || sr.dungeon)) {
-      // A creature's levels and rank (wowstats/gear.py source_text); one no
+      // A creature's levels and rank (wow_forever_coach/gear.py source_text); one no
       // data names yet is said so, never "NPC 268423".
       const lv = sr.foe && levelRange(sr.foe.levels) ? ` (level ${levelRange(sr.foe.levels)}${sr.foe.rank && sr.foe.rank !== 'normal' ? ` ${sr.foe.rank}` : ''})` : '';
       const who = sr.boss ? ['Drops from ', wh('npc', sr.npc_id, sr.boss), lv || (sr.rare ? ' (rare)' : ''), sr.unplaced ? ', not placed yet' : '']
@@ -1998,7 +1998,7 @@ function sourceEl(sr, level, ah) {
       sr.price_copper ? [', ', h('b', { class: 'ahprice', text: priceText(sr.price_copper) })] : '', basisEl(sr));
   }
   if (sr.kind === 'reputation') {
-    // What the character holds against it (wowstats/gear.py rep_words).
+    // What the character holds against it (wow_forever_coach/gear.py rep_words).
     const you = !('met' in sr) ? ''  // the shared copy withholds personal reputation
       : sr.met ? ` (you're ${sr.your_standing})`
       : sr.met == null ? " (your standing isn't recorded)"
@@ -2007,7 +2007,7 @@ function sourceEl(sr, level, ah) {
     return h('span', { class: 'src' }, `${sr.name || 'A faction'}: ${sr.standing || 'a standing'} reputation`, you, basisEl(sr));
   }
   if (sr.kind === 'pvp') {
-    // (wowstats/gear.py pvp_words)
+    // (wow_forever_coach/gear.py pvp_words)
     const you = !sr.rank ? '' : sr.your_rank == null ? " (your PvP rank isn't recorded yet)"
       : sr.your_rank >= sr.rank ? ` (you hold rank ${sr.your_rank})`
       : ` (rank ${sr.rank} needed, ${sr.your_rank === 0 ? 'you have no PvP rank' : `you're rank ${sr.your_rank}`})`;
@@ -2042,7 +2042,7 @@ function small(u, a) {
 
 const slotKey = (u) => (u.slot_name === 'Main hand' || u.slot_name === 'Off hand' ? 'Weapons' : u.slot_name);
 
-// The order by BiS (wowstats/gear.py bis_order, owner 2026-11-21): the slot
+// The order by BiS (wow_forever_coach/gear.py bis_order, owner 2026-11-21): the slot
 // furthest from its best first; an upgrade with no BiS to measure against
 // after those. Within a slot the points (rankOf) break the tie: the same
 // start, the same BiS, so the biggest fit-weighted gain closes most of the gap.
@@ -2052,12 +2052,12 @@ function bisCmp(x, y) {
   return a.from_pct - b.from_pct;
 }
 // The badge's colour (`tier`: bis, epic, rare or none), its words and its
-// legend come from the server (wowstats/gear.py bis_tier, reach_words,
+// legend come from the server (wow_forever_coach/gear.py bis_tier, reach_words,
 // BADGE_LEGEND: the Forever Leveling BiS addon's tiers). The text keeps the
 // number, so the colour is never the only signal. Colours: --bis-* in base.css.
-// Whose weights every score and badge uses (wowstats/gear.py CREDIT): shown
+// Whose weights every score and badge uses (wow_forever_coach/gear.py CREDIT): shown
 // wherever a score is, with the link.
-const WEIGHTS_CREDIT = { text: 'Weights from wow-stats', url: 'https://github.com/sam-dumont/wow-mcp/blob/main/docs/level-weights.md' };
+const WEIGHTS_CREDIT = { text: 'Weights from wow-forever-coach', url: 'https://github.com/sam-dumont/wow-forever-coach-mcp/blob/main/docs/level-weights.md' };
 function creditEl(src, mode) {
   const c = src && src.url ? src : WEIGHTS_CREDIT;
   return h('span', { class: 'wcredit' }, mode ? `${mode} · ` : '',
@@ -2067,7 +2067,7 @@ function creditEl(src, mode) {
 // Every gear piece the page shows (owner, 2026-11-21): the doll's badge on
 // its icon, its share of the best its slot can hold at your level, and the
 // slot's share from what you wear there to this item, "70% → 91% on your
-// chest" (owner, 2026-11-21: "+21%" read as 21% more stats). wowstats/gear.py
+// chest" (owner, 2026-11-21: "+21%" read as 21% more stats). wow_forever_coach/gear.py
 // bis_badge measures rings and trinkets against the weaker worn, weapons as
 // a setup; gain_words says it the same way on the server. No badge in the
 // answer (nothing to measure against, a lone one-hander): none, and the
@@ -2084,7 +2084,7 @@ function badgeFor(i) {
 // your chest". "doll", under each slot of the paper doll, where the slot is
 // already the place: "70% → 91% with the best at hand". "empty → 91%" when
 // nothing is worn there; the points when there's no badge ("Chest, +4.3
-// points"). wowstats/gear.py gain_words says the same on the server. Never
+// points"). wow_forever_coach/gear.py gain_words says the same on the server. Never
 // build a "%" line by hand: tests/test_item_line.py greps for one. On a slot
 // where nothing matters much at this level (gear.py mark_negligible) the item
 // carries no percents: its points and why, "+0.7 points, no trinket matters
@@ -2108,7 +2108,7 @@ function upLine(u) {
   return `${upText(u)}${u.now === false ? ` at level ${u.level}` : ''}`;
 }
 // One item can have several sources in the same run.
-// A rate counted over too few kills arrives as null (wowstats/rates.py drop_rate).
+// A rate counted over too few kills arrives as null (wow_forever_coach/rates.py drop_rate).
 function itemDropRate(sources) {
   const known = sources.map((s) => s.chance_pct).filter((p) => p != null);
   const chance = known.length ? Math.max(...known) : null;
@@ -2197,7 +2197,7 @@ function addStats(...items) {
 }
 
 // The worn side of a comparison: the slot the gear advice replaces (rings
-// and trinkets: the weaker one, wowstats/gear.py), and for a weapon setup
+// and trinkets: the weaker one, wow_forever_coach/gear.py), and for a weapon setup
 // both hands.
 function wornFor(u, a) {
   const at = (slot) => (a.slots.find((sl) => sl.slot === slot) || {}).current || null;
@@ -2454,7 +2454,7 @@ function renderAdvice(a) {
       b.addEventListener('click', () => { state.adviceView = k; if (state.advice) renderAdvice(state.advice); });
       return b;
     }));
-  // No character sheet (wowstats/gear.py unknown_worn): the best items for
+  // No character sheet (wow_forever_coach/gear.py unknown_worn): the best items for
   // the level (estimated), or Battle.net's worn items; one line, one action.
   const guess = a.estimated ? ['Estimated from your level. Your equipped items are unknown.', STATIC ? null : a.unlock].filter(Boolean).join(' ') : null;
   const head = h('div', { class: 'adv-head' },
@@ -2479,7 +2479,7 @@ function renderAdvice(a) {
   }
   const none = a.slots.filter((sl) => !sl.best && !sl.next && sl.current &&
     !(sl.current.random_suffix && sl.current.score == null)).map((sl) => sl.slot_name);
-  // The BiS counts gear nobody says where to get (wowstats/gear.py
+  // The BiS counts gear nobody says where to get (wow_forever_coach/gear.py
   // unsourced; owner 2026-11-24), and gear only a reputation or a PvP rank
   // gives out of reach, and long shots (item_effort): listed apart, with its source or "where: unknown", never
   // an upgrade to go and get.
@@ -2506,7 +2506,7 @@ function renderAdvice(a) {
 }
 
 // The same weights as text for the Forever Leveling BiS addon
-// (wowstats/gearexport.py): its own string, exact, or a Pawn scale. Copy
+// (wow_forever_coach/gearexport.py): its own string, exact, or a Pawn scale. Copy
 // puts it on the clipboard; the box shows it, selected on focus, for when
 // the clipboard is refused. Weights only: the addon ranks its own items.
 function weightsExport(a) {
@@ -2540,7 +2540,7 @@ function weightsExport(a) {
     notes.length ? h('ul', { class: 'sub wxnotes' }, notes.map((n) => h('li', { text: n }))) : null);
 }
 
-// Who the item is built for (wowstats/gearfit.py, owner 2026-11-20: an
+// Who the item is built for (wow_forever_coach/gearfit.py, owner 2026-11-20: an
 // upgrade is an upgrade, but say when it's made for someone else). One line:
 // the label, what it costs you (lower armour, wasted stats), who rolls first.
 const rankOf = (u) => u.value ?? u.gain;
@@ -2551,7 +2551,7 @@ function fitEl(f) {
     rest.length ? ` · ${rest.join(' · ')}` : '');
 }
 
-// How hard the item is to get (wowstats.gear EFFORT: easy, some effort,
+// How hard the item is to get (wow_forever_coach.gear EFFORT: easy, some effort,
 // hard, long shot), next to its source on every upgrade row (owner,
 // 2026-11-24). At level 60 a long shot can be the pick: the pill says so.
 function effortEl(u) {
@@ -2663,7 +2663,7 @@ function groupRows(g, a) {
 }
 
 // BiS and the realistic pick (owner, 2026-11-25: "this is what is the BiS,
-// here is the realistic pick"): wowstats/gear.py puts on each slot its BiS
+// here is the realistic pick"): wow_forever_coach/gear.py puts on each slot its BiS
 // (the most points at your level, whatever it takes) and the pick against
 // it (pair_why: the same item, or how far behind and why it wins). Weapons
 // sit on the main hand, as one setup.
@@ -2879,7 +2879,7 @@ function renderMarket(m, err) {
 // or calendar time. Remembered per browser.
 // The climb (owner, 1 Dec 2026: a trend is a chart): time per level as
 // columns, Polestar's route time for the level as a tick, each column in
-// the server's pace tone (wowstats.leveltime, insights.pace_verdict's
+// the server's pace tone (wow_forever_coach.leveltime, insights.pace_verdict's
 // words); the level in play striped. Pick a column (pointer or keyboard):
 // where its time went, against your typical level, shows under the chart.
 // The slowest level against its plan is picked first (the server's).
@@ -3016,7 +3016,7 @@ function renderLevels(d) {
 
 // ------------------------------------------------------------ fights
 
-// Kill speed (/api/fights, wowstats/killspeed.py): the server computes every
+// Kill speed (/api/fights, wow_forever_coach/killspeed.py): the server computes every
 // number and picks the one line to do; the page words them. The combat log's
 // fights first, else the Recorder's combat time per paid kill with that basis
 // said, "unknown" only when both are empty. Full view only (no bundle has it).
@@ -3054,7 +3054,7 @@ function lfSaid(f) {
   if (bs.length < 2 || !lf) return { said: 'one talent build so far: nothing to compare yet', short: 'one talent build so far' };
   return { said: `no index against the build before: ${lf.why || 'too few like fights'}`, short: 'no build index: see Fights' };
 }
-// A talent change on like fights (wowstats.fightmix.like_for_like): one row
+// A talent change on like fights (wow_forever_coach.fightmix.like_for_like): one row
 // per change, two small panels on their own axes (damage a second, seconds
 // a kill), the build before as a ring, the build after as a dot, the
 // server's index and word beside them, and what it could use. No index:
@@ -3285,7 +3285,7 @@ function kpi(value, label, note) {
 }
 // The like-for-like index (B over A on the same mix of fights) and what it
 // could use, as the server gives them; '–' where nothing came before. An
-// index always with the server's plain word (wowstats.fightmix.index_word).
+// index always with the server's plain word (wow_forever_coach.fightmix.index_word).
 const idxOf = (lf, kind) => (kind === 'dps' ? [lf.dps_index, lf.dps_word] : [lf.index, lf.word]);
 // "0.99× the build before: flat"
 function idxSaid(lf, kind) { const [x, w] = idxOf(lf, kind); return `${Number(x).toFixed(2)}× the build before: ${w}`; }
@@ -3382,7 +3382,7 @@ function renderGuide(d) {
 
 // The public view: which dungeon, when, at what level (redact.PUBLIC).
 // The full view and /zogzog/: one block per dungeon that matters to the
-// character (wowstats/plan/dungeonview.py), what it holds for him and what a
+// character (wow_forever_coach/plan/dungeonview.py), what it holds for him and what a
 // trip is worth, coloured by that whole value. The runs show until that
 // answer comes (it reads every event, so it can take a while), and stay if
 // it can't come.
@@ -3420,7 +3420,7 @@ async function loadDungeons(name) {
   renderDungeonPanel(d);
 }
 
-// A link to the game database's page (wowstats/links.py builds the URLs,
+// A link to the game database's page (wow_forever_coach/links.py builds the URLs,
 // only the full view's and /zogzog/'s answers carry them): a new tab, no
 // referrer, none of its scripts on this page. The public code never names
 // the site (a public-view test checks it).
@@ -3480,7 +3480,7 @@ function ownText(x) {
 // A quest's reward is listed under the quests' rewards, not as a drop.
 const questOnly = (x) => !x.drops.length && x.quests.length;
 
-// A dungeon whose loot only the research notes list (wowstats/plan/kbloot.py):
+// A dungeon whose loot only the research notes list (wow_forever_coach/plan/kbloot.py):
 // each drop and its boss, the ones made for him first. No gain: nothing
 // scores them. An icon only when the item is known by its ID.
 function kbDropRow(x) {
@@ -3525,7 +3525,7 @@ function dungeonDrops(b, level, inv) {
       ? h('p', { class: 'sub note', text: 'Bags and bank weren’t reported, so “looted” may mean sold since.' }) : null);
 }
 
-// The upgrades its quests pay (wowstats/plan/dungeonview.py quest_rewards):
+// The upgrades its quests pay (wow_forever_coach/plan/dungeonview.py quest_rewards):
 // the item and its gain, the quest and who gives it; three in sight.
 function rewardRow(r) {
   const q = r.quest;
@@ -3551,7 +3551,7 @@ function dungeonRewards(b) {
       h('ul', { class: 'dgdrops' }, rest.map(rewardRow))) : null);
 }
 
-// Where someone stands, from the sources (wowstats/plan/dungeonview.py
+// Where someone stands, from the sources (wow_forever_coach/plan/dungeonview.py
 // place()): "Ashenvale 14.5, 14.2", "inside Blackfathom Deeps", or nothing.
 function at(p) {
   if (!p) return null;
@@ -3702,7 +3702,7 @@ function dungeonTrip(b) {
   const kx = killXpFact(b.gain && b.gain.kill_xp);
   if (kx) facts.push(kx);
   if (t.measured) {
-    // Each item once at its better sale (wowstats/plan/facts.py sale_value), the number the loop uses too.
+    // Each item once at its better sale (wow_forever_coach/plan/facts.py sale_value), the number the loop uses too.
     facts.push(fact('Loot a run', coins(t.sale_copper ?? t.vendor_copper),
       [t.sale_ah_copper ? `${priceText(t.sale_ah_copper)} of it if the auctions sell` : null, t.quest_money_copper ? 'plus quest money' : null].filter(Boolean).join(', ')));
   }
@@ -3712,7 +3712,7 @@ function dungeonTrip(b) {
   );
 }
 
-// A run's kill XP (wowstats/plan/dungeongain.py run_kills): after the
+// A run's kill XP (wow_forever_coach/plan/dungeongain.py run_kills): after the
 // quests and the gear, and always said as what it is: measured on his runs,
 // an estimate, or not enough data yet. Where it comes from stays in the data.
 function killXpFact(k) {
@@ -3862,7 +3862,7 @@ function renderDeaths(d) {
     return;
   }
   // Over the levels the Recorder saw whole, deaths and levels alike
-  // (wowstats/views.py deaths_per_level): none of them, no ratio.
+  // (wow_forever_coach/views.py deaths_per_level): none of them, no ratio.
   const pl = de.per_level;
   const worst = Object.entries(de.by_level).sort((a, b) => b[1] - a[1])[0];
   // The Recorder off now is something to do (a status line); a gap in the past is method.
@@ -3881,9 +3881,9 @@ function renderDeaths(d) {
 
 // ------------------------------------------------------------ analysis
 
-// The play analysis (wowstats/analysis): the live full view gets every
+// The play analysis (wow_forever_coach/analysis): the live full view gets every
 // finding with its SQL and sources; /zogzog/ gets server-built cards and the
-// time per level (no text a model wrote: wowstats/analysis/__init__.py docstring).
+// time per level (no text a model wrote: wow_forever_coach/analysis/__init__.py docstring).
 // The public site has neither the section nor the data.
 async function loadAnalysis(name) {
   const current = latestRequest('analysis');
@@ -3920,7 +3920,7 @@ function budgetTable(rows) {
       have.map(([k]) => h('td', { text: r[k] ? dur(r[k]) : '' })))))));
 }
 
-// Out of date (wowstats/mcp/auto.py, Service.age: the server's own
+// Out of date (wow_forever_coach/mcp/auto.py, Service.age: the server's own
 // timer, no model): when it was made, the play since against the
 // threshold, the level then and now, and the one way to refresh it. The
 // findings below stay, as they were then. Nothing on a fresh one.
@@ -3951,7 +3951,7 @@ function staleLine(g) {
     `${g.out_of_date ? lv : ''} What follows is from then. ${how}`);
 }
 
-// Where the analysis stands, in every state (wowstats/mcp/auto.py,
+// Where the analysis stands, in every state (wow_forever_coach/mcp/auto.py,
 // Service.freshness: one object for this line and the MCP's
 // `analysis_status`): current, getting old, out of date, made on older
 // analysis data, never run. Owner, 2026-11-30: an answer told him its age
@@ -4061,7 +4061,7 @@ function renderAnalysis(a, name) {
   if (!Array.isArray(a.findings)) {
     // /zogzog/: the nudges as cards the server built from structured fields
     // (what to do, the quest, item or dungeon, the level; never the model's
-    // words: wowstats/analysis/verify.py shared_card), and the time per level.
+    // words: wow_forever_coach/analysis/verify.py shared_card), and the time per level.
     const ns = a.nudges || [];
     fill(body, ns.length ? h('ol', { class: 'todos' }, ns.map((n) => card({ title: n.text, steps: null,
       marks: n.verdict === 'at_level' && n.at_level ? tag(`from level ${n.at_level}`) : null })))
@@ -4113,7 +4113,7 @@ function renderAnalysis(a, name) {
           h('p', { text: f.text }), f.past ? h('p', { class: 'fcheck', text: f.past }) : null))) : null,
         pats.length ? h('ul', { class: 'patterns' }, pats.map((t) => h('li', { text: t }))) : null)));
   }
-  // How the findings stay current (wowstats/analysis refresh_policy), and a current status.
+  // How the findings stay current (wow_forever_coach/analysis refresh_policy), and a current status.
   const rf = a.refresh;
   kids.push(sourcesLine(
     run && run.at ? h('p', { class: 'sub asof', text: `As of ${day(run.at)}, by ${run.kind === 'server' || run.by === 'server' ? 'the server' : 'you'}.` }) : null,
@@ -4182,7 +4182,7 @@ function renderLoot(l) {
 
 // ------------------------------------------------------------ people
 
-// Who was in a run's party (wowstats.storemodels.run_party): the names
+// Who was in a run's party (wow_forever_coach.storemodels.run_party): the names
 // ForeverDB_Helper's journal saved, and how many the Recorder counted.
 function partyMate(p) {
   const what = [p.level ? `${p.level}` : null, p.class, p.role].filter(Boolean).join(' ');
@@ -4311,7 +4311,7 @@ function renderFlights(d) {
 
 // ------------------------------------------------------------ price history (full view)
 
-// An item's every scan day (wowstats/pricehistory.py through /api/price-history; the static page has the price
+// An item's every scan day (wow_forever_coach/pricehistory.py through /api/price-history; the static page has the price
 // list's own days): the day's lowest minimum buyout as the line, its highest as the top of the band, the most
 // listed as columns under it. Opened from the price list, an auction price or the gold ledger, one at a time,
 // right after what opened it.
@@ -4444,7 +4444,7 @@ function renderPrices(p, err) {
     h('span', { class: 'r' }, (i.series || []).length > 1 ? sparkline(i.series.map((x, k) => [k, x.lo]), 56, 16) : null, ' ', coins(i.price),
       h('small', { text: ` ${day(i.day + 'T12:00:00')}` + (i.change ? `, ${i.change > 0 ? '+' : '−'}${fmtNum(Math.abs(i.change))}c` : '') })));
   // The list holds the first items by name (views.build_prices): a search on the server covers every scanned
-  // item (/api/price-history?q=, wowstats/pricehistory.py search); the static page searches the list it has.
+  // item (/api/price-history?q=, wow_forever_coach/pricehistory.py search); the static page searches the list it has.
   const partial = p.items.length < p.total;
   const local = (q) => {
     const items = p.items.filter((i) => !q || (i.name || i.item_key).toLowerCase().includes(q));
@@ -4488,7 +4488,7 @@ function renderJournal(j, err) {
   }
   const total = ss.reduce((a, b) => a + b.played_s, 0);
   // Without the Recorder: one entry per logout, the time played estimated
-  // from the level times (wowstats/journal.py by_logout).
+  // from the level times (wow_forever_coach/journal.py by_logout).
   // Switched on later: the Recorder's sessions, then the logouts before
   // its first record, with one marker between.
   const recd = ss.filter((x) => !x.estimated).length;
@@ -4519,7 +4519,7 @@ function renderJournal(j, err) {
       }));
     }
     if (s.quests.length) {
-      // The name (wowstats/forever.py fills what the shipper didn't), then
+      // The name (wow_forever_coach/forever.py fills what the shipper didn't), then
       // the quest's level and where it was handed in, muted. Chain parts
       // share a title ("The Missing Diplomat" 1 to 17): their part when
       // forever-db orders them, else the id, so two lines never read the same.
@@ -4556,7 +4556,7 @@ function renderJournal(j, err) {
           h('span', { class: 'jlv', text: lv }),
           h('span', { class: 'jzone', text: s.zones.length ? s.zones[0].zone : '' })),
         h('dl', { class: 'sum' }, facts),
-        // Play in this session's level the Recorder missed (wowstats/coverage.py): its counts are a floor.
+        // Play in this session's level the Recorder missed (wow_forever_coach/coverage.py): its counts are a floor.
         s.recorder_off ? h('p', { class: 'sub covnote', text: `The Recorder missed about ${dur(s.recorder_off.off_s)} of your level${s.recorder_off.levels.length > 1 ? 's' : ''} ${s.recorder_off.levels.join(', ')}: deaths, quests and zones from then aren’t counted.` }) : null,
         parts));
   }));
@@ -4685,7 +4685,7 @@ function bindTabList(list) {
 const fmtX = ratioText;
 
 // A game object's name, linked to its Wowhead Forever page from an address
-// the server wrote (wowstats/links.py). No Wowhead script, no referrer.
+// the server wrote (wow_forever_coach/links.py). No Wowhead script, no referrer.
 function whRef(ref, text) {
   if (!ref) return null;
   const a = whLink(ref.url, text || ref.name);
@@ -4720,7 +4720,7 @@ async function loadOverview(quiet) {
   }
 }
 
-// The Rested tile by what the Recorder read (wowstats/views.py rested_state):
+// The Rested tile by what the Recorder read (wow_forever_coach/views.py rested_state):
 // a value, a real "none", or unread (nobody knows: say so, and the planner's
 // estimate when it has one, as an estimate).
 function restedTile(hd, restLv) {
@@ -4735,7 +4735,7 @@ function restedTile(hd, restLv) {
 }
 
 // A move: what kind, what (named and linked), why, and the section that
-// holds it. The kinds are wowstats/insights.py's; /zogzog/ gets only those
+// holds it. The kinds are wow_forever_coach/insights.py's; /zogzog/ gets only those
 // of redact.ZOGZOG_MOVE_KINDS.
 const MOVE_KIND = {
   upgrade: ['Upgrade', 'See the upgrade'], dungeon: ['Dungeon', 'See the dungeon'], profession: ['Profession', 'See professions'],
@@ -4842,13 +4842,13 @@ function moveEl(mv, nowZone) {
     why = [mv.detail ? h('span', { text: mv.detail }) : null, mv.action ? h('span', { class: 'mact', text: mv.action }) : null];
   } else if (mv.kind === 'enchant') {
     what = h('span', { class: 'mtitle', text: mv.title });
-    // The meta's enchant for each bare slot (wowstats/classmeta.py), when it names one.
+    // The meta's enchant for each bare slot (wow_forever_coach/classmeta.py), when it names one.
     const ens = (mv.enchants || []).filter((e) => e.name);
     why = [h('span', { class: 'mitems' }, ...(mv.items || []).flatMap((it, i) => [i ? ', ' : '', it.url ? whRef(it) : it.name])),
       ens.length ? h('span', {}, ...ens.flatMap((e, i) => [i ? '; ' : '', `${e.slot}: `, e.url ? whRef(e) : e.name, e.note ? ` (${e.note})` : ''])) : null,
       mv.action ? h('span', { class: 'mact', text: mv.action }) : null];
   } else if (mv.kind === 'prep') {
-    // Before an event (wowstats/news.py): what, where (the first quest),
+    // Before an event (wow_forever_coach/news.py): what, where (the first quest),
     // what blocks it, the next step.
     what = h('span', { class: 'mtitle', text: mv.title });
     why = [mv.quest ? h('span', {}, 'Starts with ', whRef({ url: mv.quest.url, name: mv.quest.name }), mv.quest.zone ? ` in ${mv.quest.zone}` : '') : (mv.where ? h('span', { text: mv.where }) : null),
@@ -4874,7 +4874,7 @@ function moveEl(mv, nowZone) {
 }
 
 // Our dungeon against Polestar's dungeons for the level
-// (wowstats/plan/vsguide.py): the server's line when they differ, with its
+// (wow_forever_coach/plan/vsguide.py): the server's line when they differ, with its
 // measured reason; on a move, a short "on Polestar's list too" when they agree.
 function vsGuide(v, agreeLine) {
   if (!v) return null;
@@ -4892,7 +4892,7 @@ function moveRewards(rw) {
     rw.length > 3 ? h('span', { class: 'sub', text: `and ${rw.length - 3} more in Dungeons` }) : null);
 }
 
-// One more run of a dungeon (wowstats/plan/dungeongain.py): the line is the
+// One more run of a dungeon (wow_forever_coach/plan/dungeongain.py): the line is the
 // server's, word for word, so the move, the Dungeons panel and the MCP say
 // the same numbers.
 function gainText(g) {
@@ -5135,7 +5135,7 @@ function overviewKill(f) {
   const el = $('#combat-evidence');
   if (el && !STATIC) fill(el, h('section', { class: 'block ovcard ovkill', 'aria-label': 'Kill speed' }, ...killCard(f)));
 }
-// Gold against the mount goal (/api/plan tiers, wowstats/plan): the purse
+// Gold against the mount goal (/api/plan tiers, wow_forever_coach/plan): the purse
 // and the share saved, the time to it at the measured rate.
 function goldNet(rows) {
   return (W) => {
@@ -5181,7 +5181,7 @@ function goldNet(rows) {
     return wrap;
   };
 }
-// Where the money comes from and goes (wowstats/analysis/pages.py gold_ledger: ForeverDB_Helper's ledger by
+// Where the money comes from and goes (wow_forever_coach/analysis/pages.py gold_ledger: ForeverDB_Helper's ledger by
 // source, the MCP character_summary's play.gold): per source the gold in (right) and out (left) an online hour,
 // over the recent sessions or all time. The auction lines open what the house's mail says sold or was bought,
 // each item with its price history.
@@ -5404,7 +5404,7 @@ async function loadSession(name, overview) {
 
 // ------------------------------------------------------------ this week on Forever
 
-// The weekly digest (wowstats/news.py): one line per piece of news in our
+// The weekly digest (wow_forever_coach/news.py): one line per piece of news in our
 // words, what concerns your characters first; the earlier weeks a click
 // away. Dates and actions only: the sources stay in the data and the MCP.
 const NEWS_CAT = { opening: 'Opening', phase: 'Phase', event: 'Event', patch: 'Patch', hotfix: 'Hotfix', class: 'Class',
@@ -5439,7 +5439,7 @@ function newsLine(it) {
         it.date ? h('span', { class: 'sub', text: metaDate(it.date) }) : null)),
     go);
 }
-// What players are saying (wowstats/news.py community): the week's busiest
+// What players are saying (wow_forever_coach/news.py community): the week's busiest
 // forum and r/wowforever threads, our one line each, a link to the thread.
 // Opinions, set apart from the news and never shown as fact.
 function communityLine(it) {
@@ -5566,7 +5566,7 @@ async function loadSnapshot(level, out) {
 }
 
 // A past level's gear: "exact" from a character sheet, "likely" from the
-// replay of what the recorder saw the character get (wowstats/history.py),
+// replay of what the recorder saw the character get (wow_forever_coach/history.py),
 // with how it was got; slots it knows nothing about are listed as unknown.
 // A reconstruction is never shown as fact.
 const SNAP_SLOTS = [1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18];
@@ -5610,7 +5610,7 @@ function renderSnapshot(sn, out) {
     ['Time', sn.seconds ? dur(sn.seconds) + (sn.so_far ? ' so far' : sn.partial_time ? ' (partly recorded)' : '') : sn.to ? 'not recorded' : 'in progress'],
     ['Route plans', sn.route_s ? dur(sn.route_s) : 'no data'],
     ['Quests, kills', sn.counts && Object.keys(sn.counts).length ? `${sn.counts.turnin || 0} quests, ${sn.counts.kill || 0} kills` : 'not recorded'],
-    // null: no Recorder record in the level, so no count (wowstats/insights.py).
+    // null: no Recorder record in the level, so no count (wow_forever_coach/insights.py).
     ['Deaths', sn.deaths === null ? 'not recorded' : String(Array.isArray(sn.deaths) ? sn.deaths.length : sn.deaths || 0)],
   ] : [['Level', String(sn.level)]];
   if (sn.gear && sn.gear.item_level) facts.push(['Item level', String(sn.gear.item_level)]);
@@ -5724,7 +5724,7 @@ async function loadNudge(name) {
   if (sec) sec.hidden = false;
 }
 
-// The session planner (wowstats/plan): the mount goal, how the last plan
+// The session planner (wow_forever_coach/plan): the mount goal, how the last plan
 // went, and a plan for the next hours. Full view only.
 async function loadPlan(name) {
   const current = latestRequest('plan');
@@ -5933,7 +5933,7 @@ function renderSourceVersions(config) {
   add('Community digest week', v.kb_digest_week?.community);
   for (const [name, release] of Object.entries(v.checked_addons || {})) add(name + ' · watched release', release);
   for (const [name, revision] of Object.entries(v.wowsims || {})) add('WoWSims ' + name + ' revision', revision);
-  const summary = version ? `wow-stats ${version} · Data sources` : 'Version and data sources';
+  const summary = version ? `wow-forever-coach ${version} · Data sources` : 'Version and data sources';
   const disclosure = h('details', { class: 'source-versions' }, h('summary', { text: summary }),
     rows.length ? h('dl', {}, ...rows) : h('p', { text: 'Source information is unavailable.' }),
     v.observations ? h('p', {}, 'EG Link data from ', h('a', { href: 'https://efficient.games', text: 'Efficient Games' }),
@@ -6265,7 +6265,7 @@ async function renderNoChars() {
   if (STATIC || PUBLIC) {
     next = [h('p', { text: 'Nothing here yet. The page fills in after the first session played with the addons on.' })];
   } else if (me && !me.slug) {
-    next = [h('p', { text: me.owner ? 'Your page has no address: set WOW_OWNER_SLUG and restart wow-stats.'
+    next = [h('p', { text: me.owner ? 'Your page has no address: set WOW_OWNER_SLUG and restart wow-forever-coach.'
       : "Your page's address needs a fix from the person who runs this site. Nothing to do on your side: this page carries on once it's fixed." })];
   } else if (me && !me.shipper_set_at) {
     next = [h('p', { text: 'Next: install the shipper on the computer you play on.' }), step('Open the start page: run the install command')];
@@ -6316,7 +6316,7 @@ async function start() {
     if (change) loadChar(name).then(() => { if (dest) goTo(link); });
     else if (dest) goTo(link);
   });
-  // The bar's home link (wowstats/bar.py): the first tab, without leaving
+  // The bar's home link (wow_forever_coach/bar.py): the first tab, without leaving
   // the page. On /zogzog/ following ./ would drop the key in the fragment.
   $('.bar-home').addEventListener('click', (ev) => {
     ev.preventDefault();

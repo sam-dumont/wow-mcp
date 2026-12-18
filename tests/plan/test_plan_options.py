@@ -6,8 +6,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from wowstats.plan import estimate as E
-from wowstats.plan import facts, price, write
+from wow_forever_coach.plan import estimate as E
+from wow_forever_coach.plan import facts, price, write
 
 
 def seller(**f) -> dict:

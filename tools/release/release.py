@@ -215,11 +215,11 @@ def plan(root: Path, channel: str, bump: str, kb_note: str = "") -> Plan:
 # line is in its part and in the file built from it (tools/shipper_bundle.py).
 TARGETS = (
     ("pyproject.toml", r'^(version = ")[^"]+(")', str),
-    ("wowstats/__init__.py", r'^(__version__ = ")[^"]+(")', str),
+    ("wow_forever_coach/__init__.py", r'^(__version__ = ")[^"]+(")', str),
     ("shipper/parts/common.py", r'^(VERSION = ")[^"]+(")', str),
     ("shipper/wow_stats.py", r'^(VERSION = ")[^"]+(")', str),
-    ("uv.lock", r'(\[\[package\]\]\nname = "wow-stats"\nversion = ")[^"]+(")', Version.pep440),
-    (".github/ISSUE_TEMPLATE/bug.yml", r'^(\s*placeholder: "wow-stats )[^"]+(")', str),
+    ("uv.lock", r'(\[\[package\]\]\nname = "wow-forever-coach-mcp"\nversion = ")[^"]+(")', Version.pep440),
+    (".github/ISSUE_TEMPLATE/bug.yml", r'^(\s*placeholder: "wow-forever-coach )[^"]+(")', str),
 )
 
 

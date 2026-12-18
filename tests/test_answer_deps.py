@@ -1,4 +1,4 @@
-"""Each prepared answer declares what it reads (wowstats.answerdeps, #689),
+"""Each prepared answer declares what it reads (wow_forever_coach.answerdeps),
 and a person's MCP calls are served the answer a rebuild replaces, marked,
 instead of waiting for it.
 
@@ -18,10 +18,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from wowstats import answerdeps, answertable, eventstore, gearmode, prebuilt, ui
-from wowstats.analysis import statefiles
-from wowstats.mcp import tools
-from wowstats.plan import store as plans
+from wow_forever_coach import answerdeps, answertable, eventstore, gearmode, prebuilt, ui
+from wow_forever_coach.analysis import statefiles
+from wow_forever_coach.mcp import tools
+from wow_forever_coach.plan import store as plans
 
 A, B = "Aaa-Realm", "Bbb-Realm"
 CTX = SimpleNamespace(bnet=False, who="fixture")
@@ -130,7 +130,7 @@ def test_an_upload_makes_stale_only_the_answers_that_read_its_rows(person):
 
 def test_an_upload_with_the_market_due_keeps_what_it_left_good(person):
     """The market is due every MARKET_S, the shipper's interval: with it, an
-    upload rebuilt every answer (#825's sessions: 2 of 38 uploads kept any)."""
+    upload rebuilt every answer (an earlier change's sessions: 2 of 38 uploads kept any)."""
     before = dict(person.prebuilt.answers)
     person.prebuilt.market_at -= prebuilt.MARKET_S
     upload(person, B)
@@ -227,7 +227,7 @@ def test_a_first_upload_while_the_empty_set_is_in_hand_waits_never_says_no_event
 def test_the_compiled_views_cache_is_no_answer_s_input(tmp_path, monkeypatch):
     """The views cache is named by what the compile reads: written after the
     first build (store_views), it must not make that build's answers stale."""
-    from wowstats.analysis import semantic
+    from wow_forever_coach.analysis import semantic
 
     kept = tmp_path / "state" / "cache" / "views-x.json"
     monkeypatch.setattr(semantic, "views_kept", lambda sig: kept)

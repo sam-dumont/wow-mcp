@@ -25,7 +25,7 @@ def _load(name):
 release = _load("release")
 kb = _load("kb")
 V = release.Version.parse
-REPO = "sam-dumont/wow-mcp"
+REPO = "sam-dumont/wow-forever-coach-mcp"
 ONE = [kb.Change(12, "watch")]
 
 
@@ -84,7 +84,7 @@ def pr(**over):
 @pytest.mark.parametrize("over,want", [
     ({}, "watch"),
     ({"head": {"ref": "kb-meta", "repo": {"full_name": REPO.upper()}}}, "meta"),
-    ({"head": {"ref": "kb-watch", "repo": {"full_name": "someone/wow-mcp"}}}, None),  # a fork's branch
+    ({"head": {"ref": "kb-watch", "repo": {"full_name": "someone/wow-forever-coach-mcp"}}}, None),  # a fork's branch
     ({"head": {"ref": "kb-watch", "repo": None}}, None),
     ({"head": {"ref": "kb-watcher", "repo": {"full_name": REPO}}}, None),
     ({"head": {"ref": "release/v0.7.1", "repo": {"full_name": REPO}}}, None),
@@ -191,7 +191,7 @@ def test_changes_since_the_last_tag(tmp_path, monkeypatch):
 
 
 def test_a_release_tagged_off_main_counts_as_the_last_tag(tmp_path, monkeypatch):
-    """main moved while a release ran: release.yml tags the commit it checked, off main's line (#751). The KB
+    """main moved while a release ran: release.yml tags the commit it checked, off main's line. The KB
     merge that landed meanwhile was not in it: it is the next release's, and the one before it is not again."""
     rev = lambda: subprocess.run(["git", "rev-parse", "HEAD"], cwd=tmp_path, capture_output=True, text=True,  # noqa: E731
                                  check=True).stdout.strip()
@@ -221,7 +221,7 @@ def test_a_release_tagged_off_main_counts_as_the_last_tag(tmp_path, monkeypatch)
 
 
 def test_watch_at_reads_the_kb_as_the_commit_had_it(tmp_path):
-    from wowstats.kb import api
+    from wow_forever_coach.kb import api
 
     assert kb.watch_at(ROOT, "HEAD") == api.document("watch.json")  # this checkout's KB is HEAD's here
     assert kb.watch_at(ROOT, "0" * 40) == {}  # no such commit, or one before the KB had a pin

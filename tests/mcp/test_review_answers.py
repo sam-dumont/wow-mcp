@@ -8,8 +8,8 @@ from __future__ import annotations
 import unittest
 
 from tests.mcp import fakes
-from wowstats.mcp import tools
-from wowstats.mcp.store import Store
+from wow_forever_coach.mcp import tools
+from wow_forever_coach.mcp.store import Store
 
 HUNTER = "Testhunter-Stonehand"
 
@@ -65,7 +65,7 @@ RAW = ([{**r, "feed": "wow-recorder"} for r in H_EVENTS + H_ZONES + H_XP + H_POS
        + [{**r, "feed": "wow-level"} for r in H_LEVELS] + [{**r, "feed": "wow-dungeon"} for r in H_DUNGEONS]
        + [{**r, "feed": "wow-character"} for r in H_SNAP])
 
-# The semantic layer's narrow prep (wowstats.analysis.pages ROWS_QUERY):
+# The semantic layer's narrow prep (wow_forever_coach.analysis.pages ROWS_QUERY):
 # the same session, splits, run and deaths, each with its feed.
 H_LAYER = ([{**r, "feed": "wow-recorder", "char": HUNTER} for r in H_EVENTS if r["kind"] in ("session", "level")]
            + [{**r, "feed": "wow-level", "char": HUNTER} for r in H_LEVELS]

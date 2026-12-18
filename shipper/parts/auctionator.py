@@ -186,7 +186,7 @@ def extract_auctionator(acct: Path, char: str | None, state: dict, out: Out) -> 
 # own faction. ForeverDB's scans are what makes Blackwater a market of its own.
 FDB_HOUSES = {"A": "Alliance", "H": "Horde", "N": "Neutral"}
 # The client's realm name on Forever is "<host> Realm <n> <ruleset>";
-# Auctionator spells the ruleset alone (wowstats.ahsource.ruleset_key).
+# Auctionator spells the ruleset alone (wow_forever_coach.ahsource.ruleset_key).
 _FDB_REALM = re.compile(r"^.*\bRealm \d+\s+(?=\S)")
 
 

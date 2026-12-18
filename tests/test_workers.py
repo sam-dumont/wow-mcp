@@ -1,4 +1,4 @@
-"""The build's worker processes (wowstats.workers): what a worker works out
+"""The build's worker processes (wow_forever_coach.workers): what a worker works out
 is what the build thread would have, and the build thread never waits
 behind a queue it could work through itself."""
 
@@ -11,8 +11,8 @@ import pytest
 from tests.test_prebuilt import CountingStore
 from tests.test_public_view import CHAR
 from tests.test_stored_answers import app_on
-from wowstats import insights, workers
-from wowstats.gear import tables as geartables
+from wow_forever_coach import insights, workers
+from wow_forever_coach.gear import tables as geartables
 
 
 @pytest.fixture
@@ -59,8 +59,8 @@ def test_no_workers_when_set_off(monkeypatch):
 
 
 def test_cpus_is_the_pod_s_quota_not_the_host_s(tmp_path, monkeypatch):
-    """A 2-CPU pod on a bigger node: cpu.max says 2, the host has more (#752)."""
-    from wowstats import prebuilt
+    """A 2-CPU pod on a bigger node: cpu.max says 2, the host has more."""
+    from wow_forever_coach import prebuilt
 
     cap = tmp_path / "cpu.max"
     monkeypatch.setattr(prebuilt, "CPU_MAX", cap)

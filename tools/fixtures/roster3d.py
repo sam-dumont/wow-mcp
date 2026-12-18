@@ -8,7 +8,7 @@ import demo3d
 import golden3d as g
 import roster
 
-from wowstats.gear import refdata as gearrefdata
+from wow_forever_coach.gear import refdata as gearrefdata
 
 # Each race has its own proportions and skin. Additional blocks give the
 # Tauren its muzzle and horns, the Troll and Orc their tusks, the Skyborne wings.

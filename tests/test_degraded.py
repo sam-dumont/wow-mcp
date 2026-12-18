@@ -26,10 +26,10 @@ from pathlib import Path
 import pytest
 
 from tests import degraded as D
-from wowstats import coverage, ui
-from wowstats.mcp import tools as T
-from wowstats.mcp.store import Store as MStore
-from wowstats.plan import planner
+from wow_forever_coach import coverage, ui
+from wow_forever_coach.mcp import tools as T
+from wow_forever_coach.mcp.store import Store as MStore
+from wow_forever_coach.plan import planner
 
 # The demo days are fixed: read them on the demo's clock, not the wall clock.
 pytestmark = pytest.mark.usefixtures("demo_clock")
@@ -113,7 +113,7 @@ NO_PRICES = (("prices", "items", NOTHING), ("prices", "house", UNKNOWN), ("price
 # next_step's auction house errand left this list with Polestar v0.5.0: it shows only when the plan's next
 # hours pass a town with an auction house, and the rebuilt route no longer does at the demo's position.
 # What only the Recorder gives: deaths, zones, guide steps, sessions, the time in the level.
-# The gear score's part the combat log gives: an effect priced from your own fights (wowstats.itemeffects;
+# The gear score's part the combat log gives: an effect priced from your own fights (wow_forever_coach.itemeffects;
 # the demo priest's Talisman of Arathor, a 308 absorb on use, is 11.1 stamina from them, 8.86 points).
 FROM_FIGHTS = _Want("another score: an effect priced from the combat log's fights moved",
                     lambda v: isinstance(v, int | float) and v > 0)
@@ -267,7 +267,7 @@ def test_every_scenario_is_a_row_or_named():
 def reset() -> None:
     """The answers kept per person and name (the plan's inputs, the missing
     list, the analysis workspace): every set-up here is the same character."""
-    from wowstats.analysis import drive
+    from wow_forever_coach.analysis import drive
 
     planner._CACHE.clear()
     T._MISSING.clear()
@@ -399,7 +399,7 @@ def test_what_is_lost_without(stack, reference, sc):
 # The two required addons alone (the short history, in the SQLite event
 # store) and everything installed (the whole demo, in the VictoriaLogs
 # stand-in): every query the product asks goes through each store once.
-# Both answer with wowstats.logsql; a query it can't answer fails the test
+# Both answer with wow_forever_coach.logsql; a query it can't answer fails the test
 # on SQLite (tests/conftest.py) and is asserted on the stand-in here.
 WALKS = {"required-only": {"short": True, "backend": "sqlite"}, "full": {"short": False, "backend": "vl"}}
 
@@ -423,11 +423,11 @@ def test_every_page_answers(stack, sc):
 @pytest.mark.parametrize("sc", list(WALKS))
 def test_every_mcp_tool_answers(stack, sc):
     """Every MCP tool answers, and every answer that shows a gear score,
-    standing, BiS or upgrade gain (wowstats.gear.bis.scored) links ForeverDB.net
+    standing, BiS or upgrade gain (wow_forever_coach.gear.bis.scored) links ForeverDB.net
     (owner, 2026-11-24: "Their link every time as we reverse engineered the
     tables"); the gear page's answer carries the link it shows
     (tests/test_credit_surfaces.py checks the page's code)."""
-    from wowstats.gear import bis as gearbis
+    from wow_forever_coach.gear import bis as gearbis
 
     s = stack(sc, **WALKS[sc])
     seen = []
@@ -441,7 +441,7 @@ def test_every_mcp_tool_answers(stack, sc):
         assert out, f"{sc}: {t.name} answered nothing"
         if gearbis.scored({k: v for k, v in out.items() if k != "score_source"}):
             seen.append(t.name)
-            assert out["score_source"]["url"] == "https://github.com/sam-dumont/wow-mcp/blob/main/docs/level-weights.md", f"{sc}: {t.name}"
+            assert out["score_source"]["url"] == "https://github.com/sam-dumont/wow-forever-coach-mcp/blob/main/docs/level-weights.md", f"{sc}: {t.name}"
         # Where an item comes from, when ForeverDB's data says it, links it too.
         if gearbis.sources_credited(out):
             assert out["where_source"]["url"] == "https://foreverdb.net", f"{sc}: {t.name}"
@@ -449,7 +449,7 @@ def test_every_mcp_tool_answers(stack, sc):
         assert {"gear", "next_moves", "plan_session"} <= set(seen), seen
     g = s.app.gear(D.CHAR, None)
     if g.get("available"):
-        assert g["source"]["url"] == "https://github.com/sam-dumont/wow-mcp/blob/main/docs/level-weights.md"
+        assert g["source"]["url"] == "https://github.com/sam-dumont/wow-forever-coach-mcp/blob/main/docs/level-weights.md"
     assert not s.vl.unsupported, s.vl.unsupported
 
 
@@ -503,7 +503,7 @@ def test_gear_known_from_another_addon_is_no_estimate(stack, sc, whose):
 def test_battlenet_linked_later(stack, monkeypatch):
     """No Syndicator sheet: before Battle.net, the best for the level
     (estimated); once linked, upgrades over what it says is worn."""
-    from wowstats.gear import worn as gearworn
+    from wow_forever_coach.gear import worn as gearworn
 
     s = stack("no-syndicator")
     g0 = s.app.gear(D.CHAR, None)
@@ -592,7 +592,7 @@ def test_recorder_switched_on_later_hints_and_plan(switch):
 
 def test_recorder_on_without_a_step_yet_says_what_is_next():
     """Data arrived but no guide step: never the stale "switch it on"."""
-    from wowstats.plan import estimate
+    from wow_forever_coach.plan import estimate
 
     assert estimate.unlock({"recorder": "on"}) == estimate.UNLOCK_STEP and "psrec on" not in estimate.UNLOCK_STEP
     assert estimate.unlock({"recorder": "waiting"}) == estimate.UNLOCK_WAIT

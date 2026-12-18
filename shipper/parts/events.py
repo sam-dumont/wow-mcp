@@ -96,7 +96,7 @@ def name_refused(name) -> str | None:
 
 
 def valid_char(name) -> bool:
-    """A character name the app accepts (wowstats/names.py, the same rule:
+    """A character name the app accepts (wow_forever_coach/names.py, the same rule:
     tests/test_names.py keeps them equal). The publisher writes each
     character's files under its name, so /ingest refuses any other."""
     if not isinstance(name, str) or not 0 < len(name) <= 64:

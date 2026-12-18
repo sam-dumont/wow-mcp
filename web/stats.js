@@ -1,5 +1,5 @@
 // Plausible's pageview for the static sites and the live full view, only
-// with PLAUSIBLE_DOMAIN (wowstats/publish.py, analytics(); the full view
+// with PLAUSIBLE_DOMAIN (wow_forever_coach/publish.py, analytics(); the full view
 // serves it as /privacy/stats.js). It runs before Plausible's `manual`
 // script and queues one pageview whose address is the page's path alone
 // (data-path: /, /zogzog/, /settings...). Never location.href: the

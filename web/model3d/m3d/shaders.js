@@ -2,7 +2,7 @@
 	wow.export (https://github.com/Kruithne/wow.export)
 	Authors: Kruithne <kruithne@gmail.com>, Marlamin <marlamin@marlamin.com>
 	License: MIT (LICENSE-wow.export.txt)
-	Ported for wow-stats: the shaders wow.export loads from disk
+	Ported for wow-forever-coach: the shaders wow.export loads from disk
 	(src/shaders/m2.vertex.shader, m2.fragment.shader, char.vertex.shader,
 	char.fragment.shader), as strings, and 3D/ShaderMapper.js.
  */

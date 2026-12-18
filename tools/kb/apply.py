@@ -59,7 +59,7 @@ and `stopped.json` says why; tools/kb/land.py --stopped turns it into the
 one stop issue. So does any exception in the checks themselves. Outputs (GITHUB_OUTPUT): base, title, kinds, committed,
 stopped.
 
-Stdlib, plus main's own tools for the licence checks and the KB's api (wowstats.kb.api).
+Stdlib, plus main's own tools for the licence checks and the KB's api (wow_forever_coach.kb.api).
 """
 
 from __future__ import annotations
@@ -266,7 +266,7 @@ def content_problems(path: str, old: bytes | None, new: bytes) -> list[str]:
             return [f"`{path}` isn't UTF-8 text"]
         if old is not None:
             return [f"`{path}`: a run never changes another run's KB changes file"]
-        # Judged on main's KB, the one in use in this checkout (wowstats.kb.api).
+        # Judged on main's KB, the one in use in this checkout (wow_forever_coach.kb.api).
         return allowed.changes_problems(path, text_)
     if path in allowed.LINES or path in allowed.VERSION_LINES:
         try:
@@ -330,7 +330,7 @@ def licence_problems(base: str, final: dict[str, bytes]) -> list[str]:
 
     if POLESTAR_TAG in final:
         old, new = tag(POLESTAR_TAG, _show(base, POLESTAR_TAG)), tag(POLESTAR_TAG, final[POLESTAR_TAG])
-        from wowstats.kb import api  # noqa: PLC0415 - main's KB, the checkout's
+        from wow_forever_coach.kb import api  # noqa: PLC0415 - main's KB, the checkout's
 
         repo = (api.document("watch.json") or {}).get("polestar", {}).get("repo", "")
         if old != new:
@@ -516,11 +516,12 @@ def rebase_changes(ops: list[dict], built_on: str, onto: str | None = None) -> l
     (merge3, Refused when both moved one value differently), and its vectors; the changes that turn main's KB
     into that. Unchanged when main didn't touch those documents. Each run hands over its own changes file, so
     two never conflict in git: the conflict is here, value by value, as it was for watch.json's state
-    (2026-12-06: the watch's #548 moved `client_build`, then the official candidate rewrote the whole file)."""
+    (2026-12-06: the watch's PR moved `client_build`, then the official candidate rewrote the
+    whole file)."""
     import shutil  # noqa: PLC0415
 
     import web  # noqa: PLC0415 - tools/kb/web.py, main's copy
-    from wowstats.kb import api  # noqa: PLC0415
+    from wow_forever_coach.kb import api  # noqa: PLC0415
 
     docs = sorted({op["doc"] for op in ops if "doc" in op})
     with tempfile.TemporaryDirectory(prefix="kb-rebase-") as t:
@@ -569,7 +570,7 @@ def kb_moved(built_on: str, head: str) -> bool:
 def export_problems(content: str) -> list[str]:
     """The weekly export's fold, checked in the checkout once its commits are made: the new pin and the changes
     files left give main's KB back (its content hash, `content`: the pinned file pulled from GHCR and checked
-    against its digest by `python -m wowstats.kb materialize`)."""
+    against its digest by `python -m wow_forever_coach.kb materialize`)."""
     import web  # noqa: PLC0415 - tools/kb/web.py, main's copy
 
     with tempfile.TemporaryDirectory(prefix="kb-export-") as t:
@@ -637,7 +638,7 @@ def apply(candidate: Path, mode: str, branch: str, out: Path, main: str = "origi
             raise Refused(*dict.fromkeys(problems))
         if mode == allowed.EXPORT_MODE:
             import web  # noqa: PLC0415 - tools/kb/web.py, main's copy
-            from wowstats.kb import api  # noqa: PLC0415
+            from wow_forever_coach.kb import api  # noqa: PLC0415
 
             content = web.kb_cli("hash", "--db", str(api.path())).strip()  # main's KB, before the commits
         lic = licences(head, final)

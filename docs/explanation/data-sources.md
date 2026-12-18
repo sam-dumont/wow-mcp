@@ -7,7 +7,7 @@ then "unknown". Answers name the source they used. An addon's value always beats
 Polestar and its Recorder alone answer everything they record.
 
 Battle.net comes last because its Classic profile API has no professions, quests, bags, gold,
-played time or zone, and Blizzard's terms cap its data at 30 days (wow-stats keeps it 23). Your
+played time or zone, and Blizzard's terms cap its data at 30 days (wow-forever-coach keeps it 23). Your
 gear at level 24 or last month's Wool Cloth price only survive in your own addon files.
 
 ## Who feeds what

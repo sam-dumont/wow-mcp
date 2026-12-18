@@ -1,6 +1,6 @@
 # Host it
 
-**For:** people who run their own wow-stats server.
+**For:** people who run their own wow-forever-coach server.
 
 One Docker Compose kit on one machine. Hobby project: GPL-3.0, no warranty. Demo first:
 [Quick start](quickstart.md). Every setting: [Environment variables](reference/environment.md).
@@ -9,7 +9,7 @@ Every path: [HTTP endpoints](reference/http-endpoints.md).
 ## What you need
 
 - Docker with Compose v2.
-- The [v{{app_version}} kit](https://github.com/sam-dumont/wow-mcp/archive/refs/tags/v{{app_version}}.zip), extracted. Commands run in `deploy/compose`.
+- The [v{{app_version}} kit](https://github.com/sam-dumont/wow-forever-coach-mcp/archive/refs/tags/v{{app_version}}.zip), extracted. Commands run in `deploy/compose`.
 - A machine that stays on: [Sizing](#sizing).
 - Beyond your own computer: a domain and a reverse proxy.
 
@@ -25,7 +25,7 @@ In `.env`:
 
 ```sh
 INGEST_PASSWORD=12 characters or more
-WOW_STATS_IMAGE={{release_image}}
+WOW_FOREVER_COACH_IMAGE={{release_image}}
 ```
 
 ```sh
@@ -48,7 +48,7 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 powershell -ExecutionPolicy Bypass -File .\shipper\install-windows.ps1
 ```
 
-Then its config (`~/.config/wow-stats/config.toml`, `%APPDATA%\wow-stats\config.toml`):
+Then its config (`~/.config/wow-forever-coach/config.toml`, `%APPDATA%\wow-forever-coach\config.toml`):
 
 ```toml
 [ship]
@@ -78,7 +78,7 @@ To back up, stop the store and copy the volume:
 ```sh
 docker compose stop victorialogs
 docker run --rm -v wow-stats_vl-data:/data:ro -v "$PWD":/backup alpine:3.22 \
-  tar czf /backup/wow-stats-$(date +%F).tgz -C /data .
+  tar czf /backup/wow-forever-coach-$(date +%F).tgz -C /data .
 docker compose start victorialogs
 ```
 
@@ -150,7 +150,7 @@ pass `Host`, no login on `/ingest`, `/install/*`, `/healthz` or the MCP (port 80
 On the server's computer:
 
 ```sh
-claude mcp add wow-stats -- docker compose -f "$PWD/compose.yaml" exec -T ui wow-stats mcp-stdio
+claude mcp add wow-forever-coach -- docker compose -f "$PWD/compose.yaml" exec -T ui wow-forever-coach mcp-stdio
 ```
 
 claude.ai and ChatGPT need HTTPS and your OIDC provider: a confidential app, redirect
@@ -165,7 +165,7 @@ chmod 644 secrets/oidc_client_secret secrets/mcp_signing_key
 ```sh
 MCP_PUBLIC_URL=https://wow-full.example.org/mcp
 OIDC_ISSUER=https://id.example.org/realms/wow
-OIDC_CLIENT_ID=wow-mcp
+OIDC_CLIENT_ID=wow-forever-coach-mcp
 OIDC_ALLOWED_SUBS=your sub
 MCP_SIGNING_KEY_FILE=/run/wow-secrets/mcp_signing_key
 ```
@@ -250,8 +250,8 @@ Take them off the list: access goes within 10 seconds, their data 7 days later (
 Send new friends [Install](players/getting-started.md).
 
 ```sh
-docker compose exec ui wow-stats users list
-docker compose exec ui wow-stats users delete <name> --yes
+docker compose exec ui wow-forever-coach users list
+docker compose exec ui wow-forever-coach users delete <name> --yes
 ```
 
 `users delete --yes` deletes now: take them off the list first, or the next pass makes them a new account.
@@ -304,17 +304,17 @@ Back up: [above](#where-your-events-live).
 docker compose down && docker volume rm wow-stats_vl-data
 docker compose up -d victorialogs && docker compose stop victorialogs
 docker run --rm -v wow-stats_vl-data:/data -v "$PWD":/backup alpine:3.22 \
-  tar xzf /backup/wow-stats-<date>.tgz -C /data
+  tar xzf /backup/wow-forever-coach-<date>.tgz -C /data
 docker compose up -d
 ```
 
 No backup? Each player resends from their own computer:
 
 ```sh
-uv run --script ~/.local/share/wow-stats/wow_stats.py --replay
+uv run --script ~/.local/share/wow-forever-coach/wow_stats.py --replay
 ```
 
-Upgrade: read the [release notes](https://github.com/sam-dumont/wow-mcp/releases), take the new
+Upgrade: read the [release notes](https://github.com/sam-dumont/wow-forever-coach-mcp/releases), take the new
 kit and image line, `pull`, `up -d`. Going back is the old line. Shippers update themselves. Uninstall (`-v` deletes the data):
 
 ```sh
@@ -337,5 +337,5 @@ curl -s http://127.0.0.1:8080/healthz
 ```
 
 A service that won't start says why in its last log line. Alert on `"semantic": "failing"` and `"store": "failing"`. Shipper log:
-`~/Library/Logs/wow-stats.log`. `HTTP 401` is a wrong password, `unreachable` a wrong `url`.
+`~/Library/Logs/wow-forever-coach.log`. `HTTP 401` is a wrong password, `unreachable` a wrong `url`.
 Players: [Something's wrong](players/troubleshooting.md).

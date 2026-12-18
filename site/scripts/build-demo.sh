@@ -15,7 +15,7 @@
 # the image the compose kit pins (deploy/compose/compose.yaml), so the demo
 # runs the store the product ships with. VictoriaMetrics the same way (VM_BIN,
 # else the compose kit's image): vm-wow, the Battle.net exporter's store. The
-# renderer is `wow-stats render` with Playwright's Chromium (the `render`
+# renderer is `wow-forever-coach render` with Playwright's Chromium (the `render`
 # extra; `uv run --extra render playwright install chromium` once). All three
 # listen on 127.0.0.1 only and their data goes with the temporary folder.
 set -euo pipefail
@@ -82,7 +82,7 @@ fi
 # The renderer's token: a file the publisher reads too (RENDER_TOKEN_FILE).
 head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' >"$state/render.token"
 BIND=127.0.0.1 PORT=$render_port RENDER_TOKEN_FILE="$state/render.token" RENDER_CACHE_DIR="$state/render" \
-  uv run --frozen --extra render wow-stats render >"$state/render.log" 2>&1 &
+  uv run --frozen --extra render wow-forever-coach render >"$state/render.log" 2>&1 &
 render_pid=$!
 
 up() { for _ in $(seq 1 90); do curl -sf "$1" >/dev/null && return 0; sleep 1; done; return 1; }

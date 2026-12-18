@@ -1,4 +1,4 @@
-"""Kill XP of a dungeon not run yet (wowstats.plan.dungeonxp): the model,
+"""Kill XP of a dungeon not run yet (wow_forever_coach.plan.dungeonxp): the model,
 the labels per dungeon, the licence split of its data, the checks against
 recorded runs, and the MCP answer that carries it."""
 
@@ -10,10 +10,10 @@ from pathlib import Path
 
 import pytest
 
-from wowstats.mcp import plantools, tools
-from wowstats.plan import dungeongain as G
-from wowstats.plan import dungeonview as V
-from wowstats.plan import dungeonxp as D
+from wow_forever_coach.mcp import plantools, tools
+from wow_forever_coach.plan import dungeongain as G
+from wow_forever_coach.plan import dungeonview as V
+from wow_forever_coach.plan import dungeonxp as D
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data" / "dungeons"
@@ -146,7 +146,7 @@ def test_every_source_is_pinned_and_credited():
 
 
 def test_the_package_and_both_images_carry_the_data():
-    assert '"data/dungeons" = "wowstats/data/dungeons"' in (ROOT / "pyproject.toml").read_text()
+    assert '"data/dungeons" = "wow_forever_coach/data/dungeons"' in (ROOT / "pyproject.toml").read_text()
     assert (ROOT / "Dockerfile").read_text().count("COPY data/dungeons ./data/dungeons") == 2
 
 

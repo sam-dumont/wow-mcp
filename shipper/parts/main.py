@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import sys
 import traceback
@@ -26,16 +25,28 @@ from .archive import (
 from .assets import ship_assets
 from .casc import CascError, casc_diagnose, casc_extract
 from .combatlog_files import cl_archived_fights, extract_combatlogs
-from .common import VERSION, accounts, config_path, configure, in_temp, log, set_archive_error, set_dry
+from .common import (
+    VERSION,
+    accounts,
+    config_path,
+    configure,
+    env_value,
+    in_temp,
+    log,
+    old_env_used,
+    set_archive_error,
+    set_dry,
+)
 from .events import Out
 from .extract import extract_tree, our_characters, step
 from .itemfacts import prefill, ship_item_facts, wait_lock
+from .migrate import drop_legacy_install, legacy_install_dir, migrate_legacy
 from .preflight import preflight, setup_event
 from .recorder_install import RecorderError, install_recorder
 from .roster import roster
 from .ship import replay, ship
 from .state import keep_client, load_client, load_state, rotate_log, save_state, take_lock
-from .update import check_update
+from .update import SELF, check_update, install_dir
 from .wowsims import wowsims_counts
 
 
@@ -63,7 +74,7 @@ def reextract(tree: Path, out: Out) -> None:
 def reextract_run(tree: Path, ship_it: bool) -> int:
     """--reextract as a whole run: the re-read (reextract) with its own
     checkpoint, a setup report, the spool, the send. state.json is neither
-    read nor written (#77): it used to end with a normal run that advanced
+    read nor written: it used to end with a normal run that advanced
     it, so the next background run skipped play only the recovery had sent
     (recovery drill, 2026-11-22). The 3D files, item facts and update check
     wait for that background run."""
@@ -96,6 +107,9 @@ def _parser() -> argparse.ArgumentParser:
                     help="send every event in sent/ again (a new or emptied server), then stop")
     ap.add_argument("--reextract", action="store_true",
                     help="read every archived version again from scratch, with a checkpoint of its own, and send it")
+    ap.add_argument("--migrate", action="store_true",
+                    help="move a wow-stats (0.16) install's config and logs to the new names, then stop "
+                         "(the installers' first step; they move the program's folder after the new agent runs)")
     ap.add_argument("--print-wow-dir", action="store_true", help="print the WoW folder in use (for the installers)")
     ap.add_argument("--talents-check", action="store_true",
                     help="WoWSims Exporter: count its saves and how many match a character, read-only, counts only")
@@ -160,9 +174,9 @@ def _talents_check() -> int:
 
 def _install_recorder() -> int:
     try:
-        # WOW_STATS_RECORDER_URL + WOW_STATS_RECORDER_SHA256: tests only (the Windows
+        # WOW_FOREVER_COACH_RECORDER_URL + WOW_FOREVER_COACH_RECORDER_SHA256: tests only (the Windows
         # end-to-end serves a fake release from localhost); both or neither, never set in production.
-        url, sha = os.environ.get("WOW_STATS_RECORDER_URL"), os.environ.get("WOW_STATS_RECORDER_SHA256")
+        url, sha = env_value("WOW_FOREVER_COACH_RECORDER_URL"), env_value("WOW_FOREVER_COACH_RECORDER_SHA256")
         said = install_recorder(common.WOW, url=url, sha256=sha) if url and sha else install_recorder(common.WOW)
     except RecorderError as e:  # the log line shows in the installer's window too
         log(f"Polestar Recorder was not installed ({e}). Install it by hand: the help page, "
@@ -249,7 +263,7 @@ def _foreverdb_send() -> None:
 
         foreverdb_send.maybe_send(sys.modules[__name__])
     except ImportError:
-        if str(os.environ.get("WOW_STATS_FOREVERDB_SEND", common.CONFIG.get("foreverdb_send", ""))).strip().lower() in (
+        if str(env_value("WOW_FOREVER_COACH_FOREVERDB_SEND", common.CONFIG.get("foreverdb_send", ""))).strip().lower() in (
                 "1", "true", "yes", "on"):
             log("foreverdb send: foreverdb_send = true, but foreverdb_send.py is not next to this script "
                 "(run the installer again, or update)")
@@ -276,10 +290,35 @@ def _ship_all(state: dict) -> None:
     save_state(state)
 
 
+def _migrate() -> list[str]:
+    """A run's first step: what a 0.16 install still keeps under the old
+    names moves (migrate.py), but the program's folder: the installer moves
+    that once the new agent runs (check_update reruns it from there), and a
+    run from the new folder removes what the installer couldn't."""
+    old = legacy_install_dir()
+    lines = migrate_legacy(skip=(old,))
+    if SELF.parent == old.resolve():
+        lines.append(f"running from {old}: the next update check runs the installer that moves it")
+    elif SELF.parent == install_dir().resolve():
+        lines += drop_legacy_install(SELF.parent)
+    return lines
+
+
 def main() -> int:
     a = _parser().parse_args()
+    if a.migrate:
+        for line in migrate_legacy(skip=(legacy_install_dir(),)):
+            print(f"migrate: {line}")
+        return 0
+    one_shot = (a.dry_run or a.print_wow_dir or a.talents_check or a.preflight or bool(a.casc_extract)
+                or a.casc_diagnose or a.install_recorder or a.prefill)
+    moved = [] if one_shot else _migrate()
     set_dry(a.dry_run or a.print_wow_dir or a.talents_check or a.preflight or bool(a.casc_extract) or a.casc_diagnose)
     configure()
+    for line in moved:
+        log(f"migrate: {line}")
+    if old_env_used():
+        log(f"deprecated: {', '.join(old_env_used())} read; the next version reads only WOW_FOREVER_COACH_*")
     done = _one_shot(a)
     if done is not None:
         return done

@@ -13,7 +13,7 @@ import urllib.request
 
 import pytest
 
-from wowstats import pictures, renderer
+from wow_forever_coach import pictures, renderer
 
 BODY = json.dumps({"recipe": {"v": 1}}).encode()  # past the door, a recipe it refuses
 

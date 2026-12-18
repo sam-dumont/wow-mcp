@@ -1,4 +1,4 @@
-"""Auctionator's faction day without Blackwater's numbers (wowstats.ahshared.unmixed). Auctionator keys a
+"""Auctionator's faction day without Blackwater's numbers (wow_forever_coach.ahshared.unmixed). Auctionator keys a
 ruleset's prices by the player's faction, so a scan at the neutral house widens the faction's day; a labelled
 neutral scan of the same item and day (Profiteer, its real file's layout: tests/test_profiteer_prices.py) names
 the numbers that are Blackwater's. Made-up items and characters, the live day's prices."""
@@ -8,8 +8,8 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from tests.test_profiteer_prices import CHAR, SCAN, account, auctionator, prices, profiteer, read
-from wowstats import ahshared
-from wowstats.mcp import tools
+from wow_forever_coach import ahshared
+from wow_forever_coach.mcp import tools
 
 
 def test_auctionators_faction_day_drops_what_blackwater_priced(shipper, tmp_path):

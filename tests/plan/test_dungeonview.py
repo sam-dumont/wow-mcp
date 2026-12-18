@@ -1,7 +1,7 @@
-"""The Dungeons panel (wowstats.plan.dungeonview) on the planner's real-shaped
+"""The Dungeons panel (wow_forever_coach.plan.dungeonview) on the planner's real-shaped
 inputs: Testpriest (Gnome priest 32, two dungeons run) and Testhunter (Dwarf hunter
 1, nothing run, every slot nearly empty), plus the gear and the quests it
-reads (wowstats.gear.dungeons.instance_loot, facts.dungeon_quests)."""
+reads (wow_forever_coach.gear.dungeons.instance_loot, facts.dungeon_quests)."""
 
 from __future__ import annotations
 
@@ -11,13 +11,13 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import route
-from wowstats.analysis import kb
-from wowstats.gear import dungeons as geardungeons
-from wowstats.gear import refdata as gearrefdata
-from wowstats.kb import rules as kbrules
-from wowstats.plan import dungeonview as V
-from wowstats.plan import facts, vsguide
+from wow_forever_coach import route
+from wow_forever_coach.analysis import kb
+from wow_forever_coach.gear import dungeons as geardungeons
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.kb import rules as kbrules
+from wow_forever_coach.plan import dungeonview as V
+from wow_forever_coach.plan import facts, vsguide
 
 
 def load(name):
@@ -51,7 +51,7 @@ def test_priest_one_block_per_dungeon_that_matters(priest):
     # In range now, or opening within five levels; nothing far above.
     for b in v["dungeons"]:
         assert b["state"] == "run" or b["min"] <= 32 + V.OPENS_WITHIN
-        # opens_at: the door's level where a source gives one, never the Group Finder's minimum (#663).
+        # opens_at: the door's level where a source gives one, never the Group Finder's minimum.
         door = vsguide.door(V.areas().get(str(b["area_id"])) or {}) if b["area_id"] else None
         assert b["opens_at"] == (door if door is not None and door > 32 else None)
         # The entrance links the zone page; a Forever dungeon the client's
@@ -81,7 +81,7 @@ def test_drops_obtained_or_missing_with_boss_and_chance(priest):
                 assert src["npc_id"] is None or src["url"].endswith(f"npc={src['npc_id']}")
         missing = [d for d in b["drops"] if d["state"] == "missing"]
         # The missing ones lead, the ones he can wear now first, by the gain
-        # weighed by who the item is built for (wowstats/gearfit.py).
+        # weighed by who the item is built for (wow_forever_coach/gearfit.py).
         assert b["drops"][:len(missing)] == missing
         now = [d["value"] for d in missing if d["now"]]
         assert now == sorted(now, reverse=True)
@@ -240,7 +240,7 @@ def test_forevers_new_dungeons_come_from_the_client(priest):
     names = by_name(V.build(priest))
     d = names["The Drowned City"]
     lo, hi = kbrules.static_rule("dungeon.forever_new")["value"]["The Drowned City"]["levels"]
-    # No source gives its door's level: no opens_at, never the range's bottom (#663).
+    # No source gives its door's level: no opens_at, never the range's bottom.
     assert (d["min"], d["max"], d["state"], d["opens_at"], d["area_id"]) == (lo, hi, "soon", None, 16550)
     assert d["entrance"]["zone"] == "Stranglethorn Vale" and (d["entrance"]["x"], d["entrance"]["y"]) == (21.6, 27.7)
     assert d["entrance"]["flight"]["name"] == "Booty Bay"  # Testpriest is Alliance
@@ -399,7 +399,7 @@ def test_classic_dungeon_quests_given_outside_pay_too(priest):
 def test_planner_files_quest_rewards_under_their_dungeon():
     """The MCP's dungeon list (estimate.dungeon_items) files a quest reward
     under the dungeon the quest is done in, not its giver's city."""
-    from wowstats.plan import estimate as E
+    from wow_forever_coach.plan import estimate as E
 
     up = {"name": "Violet Sash", "item_id": 251962, "gain": 14.5, "sources": [
         {"kind": "quest", "quest_id": 92489, "name": "Power Overwhelming", "zone": "Stormwind City", "dungeon": True}]}
@@ -419,8 +419,8 @@ def test_a_dungeon_without_loot_data_lists_the_notes_drops(priest, monkeypatch):
     # Polestar's.
     import json
 
-    from wowstats import forever, redact
-    from wowstats.plan import kbloot
+    from wow_forever_coach import forever, redact
+    from wow_forever_coach.plan import kbloot
 
     root = Path(__file__).resolve().parents[2]
     polestar = json.loads((root / "data" / "gear-reference.json").read_text(encoding="utf-8"))["names"]
@@ -462,7 +462,7 @@ def test_a_dungeon_without_loot_data_lists_the_notes_drops(priest, monkeypatch):
     assert b["verdict"].startswith(f"Group Finder from {b['min']}") and b["value"] == "some"
     # forever-db 2026.12.1 zones the dungeon's quests there too ("... and 5 quests"): the drops are this test's.
     assert b["why"].startswith("waiting there: 6 drops made for you")
-    # The sealed page keeps the list (wowstats.redact).
+    # The sealed page keeps the list (wow_forever_coach.redact).
     z = redact.zogzog("dungeons", {"dungeons": [b]})["dungeons"][0]
     assert z["kb_fit"] == 6 and z["kb_drops"][0].keys() >= {"name", "boss", "item_id", "fit", "confidence"}
 
@@ -488,7 +488,7 @@ def test_the_notes_drops_for_a_warrior_are_plate_and_tank_pieces(priest):
 
 @pytest.mark.parametrize("name", KB_ONLY)
 def test_every_kb_only_dungeon_reads_as_items(name):
-    from wowstats.plan import kbloot
+    from wow_forever_coach.plan import kbloot
 
     got = kbloot.drops(name)
     assert len(got) >= 15
@@ -515,8 +515,8 @@ def test_arcane_refreshment_in_the_checklist_and_trip(priest, cls, eligible):
     ("Horde", {4568, 5885}, 4568, 7481),
 ])
 def test_trip_directions_use_this_sides_stop(side, own, nearest, pre):
-    from wowstats import route
-    from wowstats.plan import tripcost
+    from wow_forever_coach import route
+    from wow_forever_coach.plan import tripcost
 
     trips = route.reference().trips
     who = {"faction": side, "race": "Gnome" if side == "Alliance" else "Scourge", "class": "MAGE"}
@@ -569,7 +569,7 @@ def test_a_curated_range_is_the_dungeons_range():
     """Forever's new dungeons the client lists take the KB's curated range,
     not the Group Finder's MaxLevelSuggestion. When players go stays apart,
     inside that range (a Codex exception, an in-game floor, still holds)."""
-    from wowstats.plan import vsguide
+    from wow_forever_coach.plan import vsguide
 
     curated = kbrules.static_rule("dungeon.forever_new")["value"]
     known = {V.key(a["name"]): a for a in V.areas().values()}
@@ -600,7 +600,7 @@ def test_each_dungeon_once_per_instance():
     """Every room of an instance is an area with the instance's range
     (Sunken Temple's map also holds The Temple of Atal'Hakkar): the
     planner's dungeon list names each instance map once."""
-    from wowstats import forever
+    from wow_forever_coach import forever
 
     for level in range(1, 61):
         rows = [r for r in facts.dungeons_near(level) if r["area_id"] is not None]
@@ -715,7 +715,7 @@ def test_a_way_in_inside_the_other_sides_capital_is_never_listed(priest, side):
     was sent there first, 21 minutes of travel through an enemy city
     (demo validation, 2026-12-07). A dungeon whose entrance stands in the
     other side's capital is the other side's, like Ragefire Chasm is."""
-    from wowstats.forever import CAPITALS
+    from wow_forever_coach.forever import CAPITALS
 
     places, known = route.places(), V.known_areas()
     letter = side[0]
@@ -735,7 +735,7 @@ def test_a_way_in_inside_the_other_sides_capital_is_never_listed(priest, side):
 
 
 def test_the_door_level_is_foreverdbs_not_the_group_finders():
-    """#663: Zul'Farrak's door opens at 39 (ForeverDB: "Enter from level 39."), its Group Finder at 44;
+    """Zul'Farrak's door opens at 39 (ForeverDB: "Enter from level 39."), its Group Finder at 44;
     Ragefire Chasm's at 10, the Group Finder's at 13."""
     a = V.areas()
     zf, rfc = a["1176"], a["2437"]

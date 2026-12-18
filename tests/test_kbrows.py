@@ -1,12 +1,12 @@
-"""The research lanes as fact rows (wowstats.kbrows): what a row needs, one open row per key, the groups the
+"""The research lanes as fact rows (wow_forever_coach.kbrows): what a row needs, one open row per key, the groups the
 guides read, and the rows a character's brief gets. Synthetic rows, no KB build."""
 from __future__ import annotations
 
 from datetime import date
 
-from wowstats import kbrows
-from wowstats.kb import schema as kbschema
-from wowstats.kb import statements as kbstatements
+from wow_forever_coach import kbrows
+from wow_forever_coach.kb import schema as kbschema
+from wow_forever_coach.kb import statements as kbstatements
 
 ALLOW = kbschema.load_allow()
 SRC = {"source_url": "https://worldofwarcraft.blizzard.com/news/24301514", "source_type": "official",

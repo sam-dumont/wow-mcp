@@ -15,12 +15,12 @@ from pathlib import Path
 
 from tests.test_advice_truth import advise, caster
 from tests.test_ahsource import market, sale
-from wowstats.gear import advice as gearadvice
-from wowstats.gear import bis as gearbis
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import sheets as gearsheets
-from wowstats.gear import sources as gearsources
-from wowstats.gear import tables as geartables
+from wow_forever_coach.gear import advice as gearadvice
+from wow_forever_coach.gear import bis as gearbis
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import sheets as gearsheets
+from wow_forever_coach.gear import sources as gearsources
+from wow_forever_coach.gear import tables as geartables
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "kb"))
 import watch  # noqa: E402

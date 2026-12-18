@@ -91,7 +91,7 @@ BOOL_FIELDS = {"indoors", "done", "on", "tapped", "success", "raid", "wanted"}
 # has. A kind this list doesn't know goes with its time and kind only, and a
 # record's fields past its spec are dropped: a Recorder version that records
 # more (other players, say) sends nothing new until the shipper learns it.
-# wowstats/otherplayers.py holds a copy for 0.6.x shippers' events;
+# wow_forever_coach/otherplayers.py holds a copy for 0.6.x shippers' events;
 # tests/test_otherplayers.py keeps the two equal.
 REC_DERIVED = frozenset({"map_id", "x", "y", "login", "quest_name", "duration_s", "xp_gained", "npc_name",
                          "item_names", "zone"})

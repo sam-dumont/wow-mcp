@@ -1,5 +1,5 @@
 """The gear at past levels, reconstructed from the Recorder's records
-(wowstats.history): what counts as got, the replay, the anchor on the first
+(wow_forever_coach.history): what counts as got, the replay, the anchor on the first
 real sheet, and what each tier shows of it. Against the bundled gear data
 (the game's items, Polestar's sources), as a Gnome Priest."""
 
@@ -7,10 +7,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from wowstats import history as hi
-from wowstats import redact
-from wowstats.gear import refdata as gearrefdata
-from wowstats.stores import iso
+from wow_forever_coach import history as hi
+from wow_forever_coach import redact
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.stores import iso
 
 T0 = datetime(2026, 11, 12, 9, 0, tzinfo=UTC)
 SHEET = {"class": "PRIEST", "race": "Gnome", "faction": "Alliance", "spec": "Shadow"}
@@ -191,7 +191,7 @@ def test_only_a_dual_wielder_can_add_a_second_one_hand_weapon(ref, cls, spec, ex
 
 
 def test_completed_level_stops_before_the_next_ding_for_exact_and_reconstructed_gear(ref):
-    from wowstats import insights
+    from wow_forever_coach import insights
 
     before, ding = dings((0, 22), (4, 24))
     old = {"_time": at(1), "items": [{"slot": 9, "item_id": 271096}]}
@@ -252,9 +252,9 @@ def test_tiers_of_a_reconstructed_snapshot():
 def test_views_read_the_records_once_a_minute(ref, monkeypatch):
     """Views.reconstruction: the four Recorder queries, the replay anchored
     on the first sheet of gear_history, cached for every level's snapshot."""
-    from wowstats import items as itemsmod
-    from wowstats.stores import Store
-    from wowstats.views import Views
+    from wow_forever_coach import items as itemsmod
+    from wow_forever_coach.stores import Store
+    from wow_forever_coach.views import Views
 
     calls = []
 

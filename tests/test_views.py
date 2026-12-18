@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from wowstats import views
-from wowstats.views import build_climb, build_levels
+from wow_forever_coach import views
+from wow_forever_coach.views import build_climb, build_levels
 
 
 def test_cap_has_no_next_level_even_if_the_client_saved_an_xp_threshold():
@@ -33,8 +33,8 @@ def test_header_totals_come_from_the_splits():
     """The climb's kills and quests are the splits' sums over the completed
     levels, not the Recorder's kill/turnin records, which only cover the
     time the Recorder was on; the level in play has no split, so no count."""
-    from wowstats.analysis import pages
-    from wowstats.views import build_header
+    from wow_forever_coach.analysis import pages
+    from wow_forever_coach.views import build_header
 
     rows = [
         {"_time": "2026-11-12T10:46:00Z", "source_id": "level:A-B:22", "level": "22", "seconds": "5199",
@@ -43,7 +43,7 @@ def test_header_totals_come_from_the_splits():
          "xp": "29400", "quests": "11", "kills": "95", "partial": "false"},
     ]
     levels = build_levels(rows)
-    from wowstats.analysis import copies
+    from wow_forever_coach.analysis import copies
 
     n = pages.numbers("A-B", copies.build([{**r, "feed": "wow-level", "char": "A-B"} for r in rows], "A-B"))
     pages.apply_rows(levels, [], n)
@@ -127,7 +127,7 @@ def test_loot_groups_runs_and_levels_and_names_items(monkeypatch):
     """The /zogzog/ loot history: a group per dungeon run (by its time
     window) and per level for the rest, items summed, green+ counted as
     notable, names from the shipper when the item tables don't know them."""
-    from wowstats import items, views
+    from wow_forever_coach import items, views
 
     monkeypatch.setattr(items.Items, "get", lambda self, i: {2589: ("Linen Cloth", 1), 6597: (None, 2)}.get(
         i, (None, None)))
@@ -190,7 +190,7 @@ def test_overview_without_a_snapshot_or_any_level(monkeypatch, tmp_path):
     import json
 
     from tests.test_bounded_reads import CHAR, FakeVL, events
-    from wowstats import eventcache, stores, ui
+    from wow_forever_coach import eventcache, stores, ui
 
     rows = [r for r in events() if r.get("feed") != "wow-character"]  # events() adds a snapshot: not here
     assert not any(r.get("feed") == "wow-character" for r in rows)
@@ -221,8 +221,8 @@ def test_owner_overview_uses_the_planner_anchor_and_the_last_recorded_session(
         tmp_path, run_app, level, steps, expected_step, duration):
     import json
 
-    from wowstats import eventstore, ui
-    from wowstats import route as mroute
+    from wow_forever_coach import eventstore, ui
+    from wow_forever_coach import route as mroute
 
     name = "Hero-Test"
     guide = "forever/alliance/40-50/01b-riverglades"
@@ -267,7 +267,7 @@ def test_a_sheet_worn_again_keeps_its_first_occurrence(ids):
     level played on day 1 shows A, not "no sheet"."""
     from datetime import datetime, timedelta
 
-    from wowstats import insights
+    from wow_forever_coach import insights
 
     rows = _sheets(ids)
     v = views.Views.__new__(views.Views)
@@ -324,7 +324,7 @@ def test_a_two_hander_holds_the_off_hand_without_the_item_catalog():
     The page used to ask the item's tooltip card, and a card the catalog
     didn't have yet (its tables still downloading on a fresh server) left
     an "Empty" off hand under the staff (release run of 17 Dec 2026)."""
-    from wowstats import redact
+    from wow_forever_coach import redact
 
     def sheet(main: int) -> dict:
         items = [{"slot": 16, "slot_name": "Main hand", "item_id": main, "name": "x", "quality": 2}]

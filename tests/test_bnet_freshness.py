@@ -18,8 +18,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from wowstats import exporter
-from wowstats.stores import Store
+from wow_forever_coach import exporter
+from wow_forever_coach.stores import Store
 
 from .test_exporter import GEAR, LOOK, PRIEST, PRIEST_SPECS, _t, fake_api
 
@@ -234,15 +234,15 @@ def test_a_first_read_that_never_completed_shows_nothing(world, monkeypatch):
 
 def test_a_vm_wow_error_is_never_never_read(world, monkeypatch):
     """vm-wow failing after a good read is an error or a stale state, never
-    "Battle.net hasn't read this character" (#92's matrix: the exporter
+    "Battle.net hasn't read this character" (an earlier change's matrix: the exporter
     readers turned the error into the never-read answer). Coverage says
     unavailable as of the last good read, the talents and the Legacy points
     say the store didn't answer, and none of them asks to wait for a first read."""
     from datetime import UTC, datetime
 
-    from wowstats import coverage, talents
-    from wowstats import views as V
-    from wowstats.stores import SourceError
+    from wow_forever_coach import coverage, talents
+    from wow_forever_coach import views as V
+    from wow_forever_coach.stores import SourceError
 
     monkeypatch.setattr(exporter, "api_get", fake_api(ALL, []))
     t0 = world.clock[0]

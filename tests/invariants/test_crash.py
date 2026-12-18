@@ -1,11 +1,11 @@
 """Crash points on the ingest path (properties 11 and 12).
 
 An event goes shipper outbox (the spool) -> network -> the server's store ->
-the server's accept (the 200, #51) -> the shipper's checkpoint (the spool
+the server's accept (the 200) -> the shipper's checkpoint (the spool
 file rewritten or removed, sent/). wcl-mcp commits its data and checkpoint
 in one transaction; here they are separate steps, so each boundary must be
 safe on its own. A few play days (tests/invariants/test_restore.py's) go
-through the real shipper to the real /ingest (wowstats.ui over a
+through the real shipper to the real /ingest (wow_forever_coach.ui over a
 VictoriaLogs stand-in), and the process is killed, or the I/O fails, at one
 boundary on one day. After a restart and the rest of the days, the store
 holds every logical event of a run without the crash, every copy of one
@@ -33,7 +33,7 @@ import pytest
 from tests.invariants import histories as H
 from tests.invariants.test_restore import CHARS, days
 from tests.test_shipper_restore import POLESTAR, questie, recorder, syndicator
-from wowstats import ui
+from wow_forever_coach import ui
 
 pytestmark = pytest.mark.skipif(not shutil.which("git"), reason="no git")
 
@@ -111,7 +111,7 @@ def play(shipper, tmp_path, monkeypatch, run_app, fault=None, on_day: int = -1) 
         "auto_update = false\nmodel3d_files = false\nitem_facts = false\n"
         f"polestar_client_dir = '{tmp_path / 'no-client'}'\n"
         f"[ship]\nurl = '{srv.url}'\nuser = 'wow'\npassword = '{PW}'\n")
-    monkeypatch.setenv("WOW_STATS_CONFIG", str(tmp_path / "config.toml"))
+    monkeypatch.setenv("WOW_FOREVER_COACH_CONFIG", str(tmp_path / "config.toml"))
     monkeypatch.setattr(shipper, "QUIET_S", 0)
     monkeypatch.setattr(shipper, "NAMES", {})
     monkeypatch.setattr(shipper.sys, "argv", ["wow_stats.py"])

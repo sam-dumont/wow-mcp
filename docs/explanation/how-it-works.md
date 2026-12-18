@@ -1,9 +1,9 @@
 # How it works
 
-**For:** anyone deciding whether wow-stats is for them.
+**For:** anyone deciding whether wow-forever-coach is for them.
 
-wow-stats never talks to the game. WoW Forever and a few addons already write down what you
-do; wow-stats reads those files after the game saves them and turns them into pages and AI
+wow-forever-coach never talks to the game. WoW Forever and a few addons already write down what you
+do; wow-forever-coach reads those files after the game saves them and turns them into pages and AI
 answers.
 
 ![How it works: the game and your addons save SavedVariables files, the shipper reads them every 5 minutes and sends new events to the server, which builds your pages and answers your AI](../images/how-it-works.svg)
@@ -28,7 +28,7 @@ What leaves your computer, other players included: [What's shared](privacy.md#wh
   never reaches the server) and a public one. Neither shows other players, what killed you or
   where you are now. [What's shared](privacy.md).
 - **Your AI**: the server speaks MCP. Its tools compute each answer in code, the same numbers as
-  your page, and your assistant phrases them in your own account. wow-stats never sees the chat.
+  your page, and your assistant phrases them in your own account. wow-forever-coach never sees the chat.
   [Connect your AI](../ai/connect.md).
 - **The play analysis**, optional: your assistant asks its own questions and the server keeps a
   finding only if its query re-runs to the same numbers. A host can also let the server run it

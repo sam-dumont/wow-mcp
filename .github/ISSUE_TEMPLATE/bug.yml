@@ -11,8 +11,8 @@ body:
     id: version
     attributes:
       label: Version
-      description: "`wow-stats --version`, or the image tag (and digest if you pinned one)."
-      placeholder: "wow-stats 0.16.28"
+      description: "`wow-forever-coach --version`, or the image tag (and digest if you pinned one)."
+      placeholder: "wow-forever-coach 0.16.28"
     validations:
       required: true
   - type: dropdown

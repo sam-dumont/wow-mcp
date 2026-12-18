@@ -200,7 +200,7 @@ def test_without_the_files_nothing(shipper, tmp_path):
 def test_its_gear_counts_as_worn_items_without_an_item_level():
     """Without Polestar's item tables the event has no item_level (Out drops
     None); the items arrived all the same (missing.GEAR_ITEMS)."""
-    from wowstats import missing
+    from wow_forever_coach import missing
 
     row = {"char": "Testpriest-Fixture", "feed": "wow-gear", "source": "altoholic", "n": "1"}
     assert missing.GEAR_ITEMS in missing.signals_of(row)

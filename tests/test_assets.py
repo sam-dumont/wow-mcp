@@ -1,4 +1,4 @@
-"""The 3D view's game files sent by the shipper (wowstats.assets, the
+"""The 3D view's game files sent by the shipper (wow_forever_coach.assets, the
 /install/assets routes, shipper ship_assets): the upload password, the
 limits, one file id stored once, each person's files in their own folder
 and gone with them. Every file here is made-up bytes (tests/casc_fixture.py)."""
@@ -19,7 +19,7 @@ from tests import casc_fixture as cf
 from tests.test_shipper_casc import BODY, CHAR, ITEM_DB2, PARENT, PSTAND, SKEL, SKIN0, STAND, TEX, WALK
 from tests.test_shipper_casc import install as casc_install
 from tests.test_tenancy import FRIEND, OWNER, TenantVL, as_user
-from wowstats import assets, tenancy, ui
+from wow_forever_coach import assets, tenancy, ui
 
 PW = "assets-password-long-enough"
 BUILD = "1.60.1.70959"
@@ -83,7 +83,7 @@ def test_share_stamp_and_table_cache_track_same_build_changes(tmp_path, monkeypa
 
 
 def test_upgrading_the_server_requests_only_its_new_spell_tables(tmp_path):
-    from wowstats import spellart
+    from wow_forever_coach import spellart
 
     store = assets.Store(tmp_path)
     for name in assets.TABLES.keys() - spellart.TABLES.keys():
@@ -276,7 +276,7 @@ def test_each_person_their_own_files(several):
 def test_the_shipper_sends_what_the_server_asks(one, shipper, tmp_path, monkeypatch):
     root = casc_install(tmp_path, shipper)
     monkeypatch.setattr(shipper, "WOW", root / "_forever_")
-    monkeypatch.setattr(shipper, "LOG", tmp_path / "wow-stats.log")
+    monkeypatch.setattr(shipper, "LOG", tmp_path / "wow-forever-coach.log")
     monkeypatch.setattr(shipper, "DRY", False)
     monkeypatch.setattr(shipper, "CONFIG", {"ship": {"url": one.base + "/ingest", "user": "wow", "password": PW}})
     store = one.app.assets.store

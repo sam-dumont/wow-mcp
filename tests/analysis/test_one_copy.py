@@ -1,4 +1,4 @@
-"""One analytical copy per character, whoever asks (wowstats.analysis.copies).
+"""One analytical copy per character, whoever asks (wow_forever_coach.analysis.copies).
 
 On 0.8.0 each reader built its own DuckDB copy of the same character: the
 MCP's tools, the pages' narrow prep, the planner and every gear answer. On
@@ -18,11 +18,11 @@ from pathlib import Path
 import pytest
 
 from tests.test_layer_pages import CHAR, SeedVL, seed_rows
-from wowstats import eventcache, stores, ui
-from wowstats.analysis import budget, copies, duck, pages
-from wowstats.mcp import tools as T
-from wowstats.mcp.store import Store as MStore
-from wowstats.plan import planner
+from wow_forever_coach import eventcache, stores, ui
+from wow_forever_coach.analysis import budget, copies, duck, pages
+from wow_forever_coach.mcp import tools as T
+from wow_forever_coach.mcp.store import Store as MStore
+from wow_forever_coach.plan import planner
 
 warnings.filterwarnings("ignore", module="boring_semantic_layer")
 
@@ -62,7 +62,7 @@ def app(home) -> ui.App:
 
 def mstore():
     """The stores as the MCP and the pages hand them to copies.of."""
-    from wowstats.plan.facts import store_for
+    from wow_forever_coach.plan.facts import store_for
 
     return store_for({}, MStore(vl_url="http://vl.invalid"))
 
@@ -157,7 +157,7 @@ def test_one_build_at_a_time(seeded, monkeypatch):
     transient is the biggest thing the process allocates)."""
     seeded["fake"].rows.extend({**r, "char": "Copyone-Gearholt"} for r in seeded["rows"])
     inside, most = [0], [0]
-    from wowstats.analysis import prep
+    from wow_forever_coach.analysis import prep
 
     real = prep.build
 
@@ -214,16 +214,16 @@ def test_no_limit_keeps_the_old_defaults_but_the_most_copies():
 
 @pytest.mark.parametrize("file_backed", [False, True])
 def test_a_copy_is_kept_on_disk_and_read_back_after_a_restart(tmp_path, monkeypatch, file_backed):
-    """#752: a restart built every character's copy again (34 s to the owner's
+    """A restart built every character's copy again (34 s to the owner's
     first answer). The copy is written to the state folder, named by its
     events, and read back: the same tables and rows, no prep run. New
     events: built again, and the older file goes."""
-    from wowstats.analysis import prep
-    from wowstats.analysis.readable import TABLES
+    from wow_forever_coach.analysis import prep
+    from wow_forever_coach.analysis.readable import TABLES
 
     monkeypatch.setattr(prep, "DISK_HISTORY_ROWS", 1 if file_backed else 100_000)
     monkeypatch.setenv("ANALYSIS_STATE_DIR", str(tmp_path))
-    from wowstats import prebuilt
+    from wow_forever_coach import prebuilt
 
     rows = seed_rows(tmp_path)
     key = ("sqlite:x", None, "feed:wow-*", 0, prep.norm(CHAR))
@@ -269,10 +269,10 @@ def test_a_copy_is_kept_on_disk_and_read_back_after_a_restart(tmp_path, monkeypa
 
 def test_a_copy_answers_a_repeated_question_once(monkeypatch):
     """A character's copy keeps each query's answer (duck.ReadOnlyDuck.memo): a repeat runs no query, a query on
-    the clock is never kept. Copy.scored and Copy.priced keep the swapped rows' answers apart (#752)."""
+    the clock is never kept. Copy.scored and Copy.priced keep the swapped rows' answers apart."""
     import duckdb
 
-    from wowstats.analysis import copies, duck
+    from wow_forever_coach.analysis import copies, duck
 
     con = duckdb.connect(":memory:")
     con.execute("CREATE TABLE t (x BIGINT)")

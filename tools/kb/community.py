@@ -32,7 +32,7 @@ nobody running the app needs any of this.
 
 Never a fact: the KB's community.json is outside its research lanes, so the
 statements, the events, their dates and prep never see it, and
-wowstats/news.py shows it apart as what players are saying.
+wow_forever_coach/news.py shows it apart as what players are saying.
 """
 
 from __future__ import annotations
@@ -51,11 +51,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import refresh  # noqa: E402, I001 (tools/kb, beside this file)
 import web  # noqa: E402
-from wowstats.analysis import verbatim  # noqa: E402
-from wowstats.kb import api  # noqa: E402
+from wow_forever_coach.analysis import verbatim  # noqa: E402
+from wow_forever_coach.kb import api  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = "community.json"  # the KB document (wowstats.kb.api)
+OUT = "community.json"  # the KB document (wow_forever_coach.kb.api)
 FORUMS = (
     {"key": "forums-us", "base": "https://us.forums.blizzard.com/en/wow",
      "url": "https://us.forums.blizzard.com/en/wow/c/wow-forever/world-of-warcraft-forever-general-discussion/347/l/"
@@ -182,7 +182,7 @@ def topics(today: date | None = None) -> list[str]:
     """What to search on Reddit, from the digest only: the names in the events
     to come (soonest first, EVENT_SEARCHES of them), the classes the newest
     week changed, then whatever is left of either."""
-    from wowstats import news
+    from wow_forever_coach import news
 
     def uniq(xs: list[str]) -> list[str]:
         seen: set[str] = set()

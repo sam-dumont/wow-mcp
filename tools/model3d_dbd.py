@@ -1,5 +1,5 @@
 """Writes data/dbd/: the WoWDBDefs definitions of the client tables the 3D
-view and the item facts read, trimmed to Forever's builds (wowstats.db2
+view and the item facts read, trimmed to Forever's builds (wow_forever_coach.db2
 reads them).
 
 WoWDBDefs (github.com/wowdev/WoWDBDefs, CC BY-SA 4.0, THIRD_PARTY.md) has
@@ -24,7 +24,7 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent.parent / "data" / "dbd"
 PREFIX = "1.60."
 
-# The tables the 3D view reads (the shipper sends these: wowstats/assets.py).
+# The tables the 3D view reads (the shipper sends these: wow_forever_coach/assets.py).
 TABLES = (
     "AnimationData", "CharComponentTextureLayouts", "CharComponentTextureSections", "ChrCustomizationBoneSet",
     "ChrCustomizationChoice", "ChrCustomizationCondModel", "ChrCustomizationDisplayInfo", "ChrCustomizationElement",
@@ -38,7 +38,7 @@ TABLES = (
     "SpellVisualEvent", "SpellVisualKit", "SpellVisualKitEffect", "SpellVisualKitModelAttach", "SpellVisualMissile",
     "SpellXSpellVisual", "SpellItemEnchantment",
     "TextureFileData",
-    # The item facts' stat budget per item level and weapon damage per item level (wowstats/itemfacts.py).
+    # The item facts' stat budget per item level and weapon damage per item level (wow_forever_coach/itemfacts.py).
     "RandPropPoints", "ItemDamageOneHand", "ItemDamageTwoHand", "ItemDamageRanged", "ItemDamageThrown",
     "ItemDamageWand",
 )

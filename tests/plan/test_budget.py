@@ -10,9 +10,9 @@ import copy
 
 import pytest
 
-from wowstats.durations import dur
-from wowstats.plan import estimate as E
-from wowstats.plan import store
+from wow_forever_coach.durations import dur
+from wow_forever_coach.plan import estimate as E
+from wow_forever_coach.plan import store
 
 
 @pytest.fixture(scope="module")
@@ -98,7 +98,7 @@ def test_a_calibrated_rate_is_named_with_its_calibration(priest, cal):
     """With plans of this estimator reviewed, the route's XP an hour is the
     recent rate over their calibration (their residual error, the version
     filter keeps older plans out), and the block's basis says both numbers
-    (review of #395)."""
+    (a review)."""
     inp = {**copy.deepcopy(priest), "calibration": {"factor": cal, "n": 3}, "rested_xp": 0}
     e = E.estimate(inp, 2)
     rate = inp["xp_per_hour"]
@@ -136,7 +136,7 @@ def test_a_steady_player_settles_at_his_own_factor(tmp_path, slower):
     """A plan made with a calibration of 1.5 that took 1.5x its uncalibrated
     time reviews at 1.0: the leftover error. The factor learns from that
     ratio times the plan's own factor, so a player steadily 1.5x slower
-    settles at 1.5 and stays there (review of #395)."""
+    settles at 1.5 and stays there (a review)."""
     cal = _steady({"ANALYSIS_STATE_DIR": str(tmp_path)}, slower, 10)
     assert cal["n"] == 10 and cal["factor"] == pytest.approx(slower, abs=0.02)
     assert all(r == pytest.approx(slower, abs=0.02) for r in cal["ratios"])

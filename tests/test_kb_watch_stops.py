@@ -13,10 +13,10 @@ checked here, without the scheduler:
 - no PR is left to a person: the next run rebuilds it from main, closes it
   when main already holds the update, and leaves it alone only when a
   person pushed to it, then lands its own change on a new branch next to
-  it (2026-12-05: #484, a person's commits, and #488, refused, had stopped
+  it (2026-12-05: a PR, a person's commits, and a PR, refused, had stopped
   the job for days).
 
-2026-11-30 and 12-01: #430 and #455 sat refused on tests that pinned
+2026-11-30 and 12-01: PRs sat refused on tests that pinned
 ForeverDB.net's values, the same failure was copied into two kind issues
 each, and both PRs were closed by hand after the same update merged by hand.
 """
@@ -33,7 +33,7 @@ from pathlib import Path
 import pytest
 
 from tests import kbtest
-from wowstats.kb import api
+from wow_forever_coach.kb import api
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools" / "kb"
@@ -113,7 +113,7 @@ def test_watch_json_may_move_what_it_accepted_never_where_it_fetches_from():
 
 @pytest.mark.parametrize("path", [
     "shipper/wow_stats.py",  # the Recorder's version and checksum, downloaded by players' machines
-    ".github/workflows/ci.yml", "wowstats/gear.py", "web/app.js", "site/package.json", "uv.lock",
+    ".github/workflows/ci.yml", "wow_forever_coach/gear.py", "web/app.js", "site/package.json", "uv.lock",
     "tests/data/fake_client.py", "tests/data/Polestar.lua", "tests/test_gear.py",
     "data/kb.lock", "data/kb/news.json", "tools/kb/allowed.py",
     "tools/craft_reference/export.py", "data/game-items.json"])
@@ -160,7 +160,7 @@ def test_every_file_a_model_mode_writes_is_on_the_list(tmp_path):
     the list the job may merge alone", while that mode writes it. Each writer of the official, review, refresh
     and sweep modes is run into an empty KB here, and every document it writes must be one a run's changes file
     may name (tools/kb/allowed.py kb_document)."""
-    from wowstats.kb import schema as kbschema
+    from wow_forever_coach.kb import schema as kbschema
 
     lifecycle, community, sweep = load("lifecycle"), load("community"), load("sweep")
     tree = lifecycle.load()
@@ -344,12 +344,12 @@ def test_a_clean_update_merges_and_opens_nothing(lane):
 
 
 def test_a_stop_is_one_issue_that_says_what_to_decide_and_the_next_run_edits_it(lane):
-    cause = "paths: the change touches files the job may not merge alone (tools/kb/allowed.py): `wowstats/gear.py`"
+    cause = "paths: the change touches files the job may not merge alone (tools/kb/allowed.py): `wow_forever_coach/gear.py`"
     assert lane["run"](gates_ok=False, refused=[cause]) == 1
     assert lane["run"](gates_ok=False, refused=[cause]) == 1
     (n, i), = lane["issues"].issues.items()
     assert i["open"] and i["edits"] == 1 and i["title"] == land.STOP_TITLE
-    assert "wowstats/gear.py" in i["body"] and "add the path to `tools/kb/allowed.py`" in i["body"]
+    assert "wow_forever_coach/gear.py" in i["body"] and "add the path to `tools/kb/allowed.py`" in i["body"]
     assert "https://github.com/o/kb-jobs/actions/runs/77" in i["body"]
     # The kind points at that issue instead of carrying a copy of it.
     assert json.loads(lane["why"].read_text())["foreverdb"].startswith(land.PR_STOP)
@@ -365,7 +365,7 @@ def test_a_red_check_names_the_check_the_test_and_its_log(lane):
 
 
 def test_when_main_already_holds_the_update_the_job_closes_the_pr_and_its_issue(lane):
-    """2026-12-01: #452 and #457 merged by hand what #455 carried; a person closed #455 and its issues."""
+    """2026-12-01: PRs merged by hand what a PR carried; a person closed a PR and its issues."""
     lane["run"](gates_ok=False, refused=["tests: pytest failed: `tests/test_eval_mcp.py::x`"])
     assert lane["hub"].pr == "open" and len(lane["issues"].open()) == 1
     assert lane["run"](committed=False) == 0
@@ -389,7 +389,7 @@ PERSON = [{"oid": "1a2b3c4d5e", "authors": [{"email": land.BOT_EMAIL}]},
 
 
 def test_a_pr_a_person_pushed_to_stays_theirs_and_the_run_lands_next_to_it(lane):
-    """2026-12-03 and 12-04: "PR #484 has commits a person pushed: left to them" stopped every watch run."""
+    """2026-12-03 and 12-04: "a PR has commits a person pushed: left to them" stopped every watch run."""
     lane["run"](gates_ok=False, refused=["size: x"])
     pushed = _git(lane["origin"], "rev-parse", "kb-watch")
     lane["hub"].commits = {9: PERSON}
@@ -410,7 +410,7 @@ def test_a_pr_a_person_pushed_to_stays_theirs_and_the_run_lands_next_to_it(lane)
 
 
 def test_a_refused_pr_is_replaced_by_the_next_run_of_its_mode(lane, monkeypatch):
-    """2026-11-30 to 12-05: "PR #488 is labelled kb-refused: a person merges or closes it" kept every run red and
+    """2026-11-30 to 12-05: "a PR is labelled kb-refused: a person merges or closes it" kept every run red and
     no sweep landed. Each mode's next run closes the earlier PR, says which replaces it, and opens its own."""
     work, hub = lane["work"], lane["hub"]
     monkeypatch.setattr(land, "shepherd", lambda *a, **k: ("merged", ""))
@@ -505,7 +505,7 @@ def test_a_licence_refusal_says_what_a_person_decides_once_and_the_next_run_edit
     assert "Whether upstream really dropped those rows" in gh.issues[n]["body"] and len(gh.issues) == 1
 
 
-# ---------------------------------------------------------------- what the review of #464 found
+# ---------------------------------------------------------------- what a review found
 
 
 def test_a_symlink_or_an_executable_at_a_data_path_is_not_the_jobs(repo):

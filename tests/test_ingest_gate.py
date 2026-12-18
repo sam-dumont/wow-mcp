@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from wowstats import ingest, ui
+from wow_forever_coach import ingest, ui
 
 PW = "a-long-enough-password"
 LINE = {"_time": "2026-11-17T15:14:03.120Z", "feed": "wow-level", "char": "A-B", "_msg": "x", "level": 3}

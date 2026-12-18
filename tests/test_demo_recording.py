@@ -34,7 +34,7 @@ def demo(tmp_path):
     python = shlex.quote(sys.executable)
     env = {**os.environ, "PATH": f"{fake}:{os.defpath}", "HOME": str(tmp_path / "operator"),
            "KEEP": "0", "MODES": "dark", "LAB_STATE": str(tmp_path / "lab")}
-    for var in ("WOW_STATS_CONFIG", "WOW_STATS_WOW_DIR", "GIT_DIR", "XDG_DATA_HOME", "UV_CACHE_DIR"):
+    for var in ("WOW_FOREVER_COACH_CONFIG", "WOW_FOREVER_COACH_WOW_DIR", "GIT_DIR", "XDG_DATA_HOME", "UV_CACHE_DIR"):
         env[var] = str(tmp_path / "sentinel")
     (tmp_path / "sentinel").write_text("operator data")
     executable(fake / "launchctl", "#!/bin/sh\nexit 92\n")
@@ -51,15 +51,15 @@ case "$*" in
   *) exit 91;;
 esac
 """)
-    # This stand-in would overwrite the sentinel if WOW_STATS_CONFIG leaked.
+    # This stand-in would overwrite the sentinel if WOW_FOREVER_COACH_CONFIG leaked.
     installer = """set -eu
-test "$WOW_STATS_CONFIG" = "$HOME/.config/wow-stats/config.toml"
-test -d "$WOW_STATS_WOW_DIR/WTF"
+test "$WOW_FOREVER_COACH_CONFIG" = "$HOME/.config/wow-forever-coach/config.toml"
+test -d "$WOW_FOREVER_COACH_WOW_DIR/WTF"
 test "$NO_REAL_WOW" = 1
 test -z "${GIT_DIR-}${XDG_DATA_HOME-}${UV_CACHE_DIR-}"
 test "$(command -v launchctl)" = "${DEMO_FRIEND_SHELL%/*}/shims/launchctl"
-mkdir -p "$(dirname "$WOW_STATS_CONFIG")"
-echo fixture > "$WOW_STATS_CONFIG"
+mkdir -p "$(dirname "$WOW_FOREVER_COACH_CONFIG")"
+echo fixture > "$WOW_FOREVER_COACH_CONFIG"
 """
     (tmp_path / "installer").write_text(installer)
     executable(fake / "curl", f"""#!/bin/bash
@@ -87,7 +87,7 @@ time.sleep(30)
 def test_friend_installs_under_fake_home(demo, tmp_path):
     root, _, env = demo
     subprocess.run([root / "lab", "friend", "dark"], env=env, check=True, timeout=10)
-    assert (tmp_path / "lab/home-dark/.config/wow-stats/config.toml").read_text() == "fixture\n"
+    assert (tmp_path / "lab/home-dark/.config/wow-forever-coach/config.toml").read_text() == "fixture\n"
     assert (tmp_path / "sentinel").read_text() == "operator data"
 
 

@@ -1,4 +1,4 @@
-"""The MCP endpoint on FastMCP (wowstats.mcp.server): the registry, the
+"""The MCP endpoint on FastMCP (wow_forever_coach.mcp.server): the registry, the
 tools and prompts as a client gets them, and the OAuth login against a local
 OpenID Connect provider (oidc_standin), with the checks that are ours: who may
 log in, the re-check at each refresh, the CIMD hosts, the redirects, the
@@ -14,10 +14,10 @@ from fastmcp import Client
 from fastmcp.server.auth.redirect_validation import matches_allowed_pattern
 
 from tests.mcp import fakes, inmem, oauth_client, oidc_standin, proxy
-from wowstats import __version__, dataversions, ui
-from wowstats import mcp as mcpmod
-from wowstats.mcp import prompts, server, tools
-from wowstats.mcp.store import Store
+from wow_forever_coach import __version__, dataversions, ui
+from wow_forever_coach import mcp as mcpmod
+from wow_forever_coach.mcp import prompts, server, tools
+from wow_forever_coach.mcp.store import Store
 
 
 @pytest.fixture(scope="module")
@@ -56,7 +56,7 @@ def test_registry_is_tools_and_prompts(ctx):
 
 
 def test_help_page_reads_the_same_registry():
-    from wowstats.mcp import helppage
+    from wow_forever_coach.mcp import helppage
 
     served, ps = helppage.registry()
     assert [t.name for t in served] == [t.name for t in tools.TOOLS]
@@ -78,7 +78,7 @@ def test_bad_arguments_are_the_callers(ctx):
     r = inmem.call(ctx, "levels", {"bogus": 1})
     assert r.is_error and "unknown argument(s): bogus" in r.content[0].text
     assert "levels takes:" in r.content[0].text and "char" in r.content[0].text
-    # A run's tools name their character every time (#11): without it, the caller's error.
+    # A run's tools name their character every time: without it, the caller's error.
     r = inmem.call(ctx, "play_sql", {"query": "select 1", "run": "r1"})
     assert r.is_error and "char is required" in r.content[0].text
 

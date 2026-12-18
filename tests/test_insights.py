@@ -1,12 +1,12 @@
-"""wowstats.insights: the rules behind the Overview, next_moves and
+"""wow_forever_coach.insights: the rules behind the Overview, next_moves and
 sanity_check, on rows shaped like the real Polestar_Recorder records."""
 
 from datetime import UTC, datetime
 
-from wowstats import insights
-from wowstats.analysis import pages
-from wowstats.durations import dur
-from wowstats.views import Views
+from wow_forever_coach import insights
+from wow_forever_coach.analysis import pages
+from wow_forever_coach.durations import dur
+from wow_forever_coach.views import Views
 
 CHAR = "Testchar-Insights"
 
@@ -36,7 +36,7 @@ def layer(ds=(), levels=()):
         rows.append({"_time": lv.get("at") or _iso(1793000000 + i * 86400), "feed": "wow-level", "char": CHAR,
                      "level": str(lv["level"]), "seconds": str(lv["seconds"]), "xp": str(lv.get("xp") or 1000),
                      "partial": "true" if lv.get("partial") else "false", "source_id": f"lvl:{lv['level']}"})
-    from wowstats.analysis import copies
+    from wow_forever_coach.analysis import copies
 
     return pages.asker(CHAR, copies.build(rows, CHAR))
 
@@ -140,7 +140,7 @@ def test_profession_capped_at_its_tier():
 
 
 def test_artisan_tailoring_while_in_the_trainers_zone():
-    from wowstats import redact
+    from wow_forever_coach import redact
 
     hd = {"faction": "Alliance", "zone": "Dustwallow Marsh", "money_copper": 27312}
     p = {"skill_id": 197, "name": "Tailoring", "rank": 208, "cap": 225}
@@ -219,7 +219,7 @@ def test_an_expert_the_recorder_missed_gets_no_train_expert():
     sheet = [{"skill_id": 333, "name": "Enchanting", "rank": 150, "cap": 225, "cap_at": 1767650000}]
     hd = {"faction": "Alliance", "race": "Gnome"}
     assert insights.profession_claims(34, sheet, rec, hd) == []
-    from wowstats import profcaps
+    from wow_forever_coach import profcaps
 
     assert profcaps.fill(sheet, rec)[0] | {"cap": None, "cap_at": None} == {
         "skill_id": 333, "name": "Enchanting", "rank": 150, "max_rank": 225, "max_rank_from": "game",
@@ -230,7 +230,7 @@ def test_an_expert_the_recorder_missed_gets_no_train_expert():
 
 
 def test_profcaps_fill_says_where_each_cap_comes_from():
-    from wowstats import profcaps
+    from wow_forever_coach import profcaps
 
     profs = [{"skill_id": 185, "name": "Cooking", "rank": 130, "max_rank": 225, "max_rank_at": "x"},
              {"skill_id": 197, "name": "Tailoring", "rank": 119}]
@@ -244,8 +244,8 @@ def test_profcaps_fill_says_where_each_cap_comes_from():
 def test_profcaps_as_they_were_at_a_level():
     """A level's snapshot reads the caps the Recorder had seen by then, not
     today's (the sheet no longer carries them since CharacterExport went)."""
-    from wowstats import profcaps
-    from wowstats.stores import parse_t
+    from wow_forever_coach import profcaps
+    from wow_forever_coach.stores import parse_t
 
     rows = [{"_time": "2026-01-01T10:00:00Z", "skill_id": "197", "rank": "100", "max_rank": "150"},
             {"_time": "2026-01-03T10:00:00Z", "skill_id": "197", "rank": "151", "max_rank": "225"}]
@@ -287,7 +287,7 @@ def test_riding_names_the_race_trainer_and_the_gold_to_go():
 
 def _rules(monkeypatch, **over):
     """kbrules.static_rule with some rules replaced (None: the KB doesn't know it)."""
-    from wowstats.kb import rules as kbrules
+    from wow_forever_coach.kb import rules as kbrules
 
     real = kbrules.static_rule
     monkeypatch.setattr(kbrules, "static_rule", lambda n: over[n.replace(".", "_")] if n.replace(".", "_") in over
@@ -373,7 +373,7 @@ def test_the_overview_lists_no_drop_from_a_dungeon_the_panel_leaves_out():
 
 
 def test_guide_picks_are_not_steps():
-    from wowstats.views import build_steps
+    from wow_forever_coach.views import build_steps
 
     g = "forever/alliance/03-darkshore-return"
     rows = [
@@ -395,7 +395,7 @@ def test_guide_picks_are_not_steps():
     assert st["slowest"][0]["title"], "a numbered step carries the guide's own text"
 
 
-# Upgrades as the gear advice answers them (wowstats.gear): wearable now,
+# Upgrades as the gear advice answers them (wow_forever_coach.gear): wearable now,
 # best first, each with its sources.
 def up(item_id, slot, gain, *sources, share=12.0):
     return {"item_id": item_id, "name": f"Item {item_id}", "quality": 3, "slot": slot, "slot_name": f"Slot {slot}",
@@ -456,7 +456,7 @@ def test_overview_moves_differ_and_leave_the_tiles_alone():
 
 
 def test_zogzog_overview_has_no_moves_about_creatures():
-    from wowstats import redact
+    from wow_forever_coach import redact
 
     ds = [{"zone": "Wetlands", "killer": {"npc_id": 9, "name": "Raptor"}, "level_gap": 4, "level": 28}] * 3
     sc = insights.sanity_check(30, ds, {}, {}, ADVICE, [], {}, None, ask=layer(ds))
@@ -473,7 +473,7 @@ def test_zogzog_overview_has_no_moves_about_creatures():
 
 
 def test_zone_links_find_dungeons_and_their_wings():
-    from wowstats import forever
+    from wow_forever_coach import forever
 
     assert forever.area_id("Razorfen Kraul") == 491  # the instance, not its entrance
     assert forever.area_id("Scarlet Monastery: Library") == 796
@@ -483,7 +483,7 @@ def test_zone_links_find_dungeons_and_their_wings():
 def test_zogzog_moves_keep_the_trainers_and_the_death_counts():
     """/zogzog/ shows where to train and what the deaths had in common, in
     the data's order, with no creature in it."""
-    from wowstats import redact
+    from wow_forever_coach import redact
 
     hd = {"faction": "Alliance", "race": "Gnome", "money_copper": 10000}
     # Deaths two levels back: still a move (five or more back are past, insights.PAST_LEVELS).
@@ -513,7 +513,7 @@ def test_one_item_one_move():
 
 
 def _riding_cost():
-    from wowstats.kb import rules as kbrules
+    from wow_forever_coach.kb import rules as kbrules
 
     v = kbrules.static_rule("riding.apprentice")["value"]
     return v["level"], v["training_copper"]
@@ -582,7 +582,7 @@ def test_moves_require_a_reachable_route_for_both_hands():
     m = moves[0]
     assert "Buy Item 2" in m["text"] and "24g 55s" in m["text"] and "2026-11-26" in m["text"]
     assert m["source"]["price_copper"] == 245500 and m["source"]["seen_day"] == "2026-11-26"
-    from wowstats import redact
+    from wow_forever_coach import redact
     kept = redact.zogzog("overview", {"moves": moves})["moves"][0]
     assert kept["source"]["price_copper"] == 245500 and kept["source"]["seen_day"] == "2026-11-26"
 

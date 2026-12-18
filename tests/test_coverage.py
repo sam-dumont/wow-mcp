@@ -1,4 +1,4 @@
-"""Coverage: what an answer stood on (wowstats.coverage, review 4).
+"""Coverage: what an answer stood on (wow_forever_coach.coverage, review 4).
 
 - derived per source from what is stored, never assumed;
 - the Recorder's gaps are exact: a finished level's Polestar split (the
@@ -16,11 +16,11 @@ from __future__ import annotations
 import pytest
 
 from tests import degraded as D
-from wowstats import coverage, journal, missing, ui
-from wowstats.analysis import drive, prep
-from wowstats.mcp import reads as mreads
-from wowstats.mcp import tools as T
-from wowstats.mcp.store import Store as MStore
+from wow_forever_coach import coverage, journal, missing, ui
+from wow_forever_coach.analysis import drive, prep
+from wow_forever_coach.mcp import reads as mreads
+from wow_forever_coach.mcp import tools as T
+from wow_forever_coach.mcp.store import Store as MStore
 
 pytestmark = pytest.mark.usefixtures("demo_clock")
 
@@ -214,7 +214,7 @@ def test_query_metric_and_play_sql_carry_the_same_coverage_as_every_answer(case,
             q = T.call(ctx, "play_sql", {"char": D.CHAR, "query": "SELECT COUNT(*) AS n FROM levels"})
             d = T.call(ctx, "deaths", {"char": D.CHAR})
             p2 = T.call(ctx, "play_sql", {"char": D.CHAR, "query": "SELECT 1 AS n", "page": 2})
-            # The state history (wowstats.analysis.state): its table and its two models.
+            # The state history (wow_forever_coach.analysis.state): its table and its two models.
             hist = [T.call(ctx, "play_sql", {"char": D.CHAR, "query": "SELECT COUNT(*) AS n FROM state_changes"}),
                     *(T.call(ctx, "query_metric", {"char": D.CHAR, "metrics": [k]}) for k in ("changes", "state_spans"))]
     finally:

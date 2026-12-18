@@ -59,7 +59,7 @@
 
   // ---------------------------------------------------------------- the frame's only way out
 
-  // The person's game files by id (wowstats/model3d.py FILE): nothing else
+  // The person's game files by id (wow_forever_coach/model3d.py FILE): nothing else
   // is fetched for the frame, whatever it asks.
   const FILE = /^file\/\d{1,10}$/;
   window.wowM3dPath = (p) => typeof p === 'string' && FILE.test(p);
@@ -204,7 +204,7 @@
 
   // The character at a past level (a level snapshot, reconstructed gear).
   // Battle.net renders today's gear only: the publisher draws each past
-  // level's picture with this same viewer (wowstats/renderer.py),
+  // level's picture with this same viewer (wow_forever_coach/renderer.py),
   // and `picture` says if
   // it's there ({ext}), on its way ({pending}), or not made at all (null: the
   // live view, or no renderer), when the level is the 3D model alone. With
@@ -386,7 +386,7 @@
   }
 
   // Classic only: the choices the original models don't have (a gnome
-  // male's "Genius" hair; wowstats/character3d.py classic_gaps), drawn as
+  // male's "Genius" hair; wow_forever_coach/character3d.py classic_gaps), drawn as
   // the nearest one there. One plain line, hidden under Updated.
   function classicNote(d) {
     const gaps = (d.no_classic || []).map((n) => String(n).toLowerCase()

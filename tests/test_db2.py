@@ -1,4 +1,4 @@
-"""wowstats.db2 on a small WDC5 file written here, field by field: no game
+"""wow_forever_coach.db2 on a small WDC5 file written here, field by field: no game
 file. One field of each storage kind (plain, bitpacked, signed bitpacked,
 common data, pallet, pallet array), strings, the id list, the copy table,
 the relationship map, and a second, encrypted section that reads as zeros."""
@@ -8,7 +8,7 @@ import struct
 import pytest
 
 from tools import model3d_dbd
-from wowstats import db2
+from wow_forever_coach import db2
 
 LAYOUT = 0x1234ABCD
 DBD = """COLUMNS
@@ -159,7 +159,7 @@ def test_not_a_table():
 
 
 def test_shipped_definitions_cover_the_assembly():
-    from wowstats import character3d
+    from wow_forever_coach import character3d
 
     for name, columns in character3d.TABLES.items():
         cols, blocks = db2._shipped(name)

@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import route
-from wowstats.analysis import prep, readable
+from wow_forever_coach import route
+from wow_forever_coach.analysis import prep, readable
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "analysis-events.jsonl.gz"
 FIXTURE_CHAR = "Testpriest-Fixture"
@@ -242,7 +242,7 @@ def test_attunement_steps_cover_both_sides_when_the_side_is_unknown():
 
 
 def test_attunement_steps_are_empty_without_forever_db(monkeypatch):
-    from wowstats import forever
+    from wow_forever_coach import forever
 
     monkeypatch.setattr(forever, "_data", {"quests": {}, "items": {}, "areas": {}})
     r = Rec()

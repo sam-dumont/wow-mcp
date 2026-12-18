@@ -12,12 +12,12 @@ import json
 import pytest
 
 from tests.test_gear import sheet as priest_sheet
-from wowstats import ingest, insights, redact
-from wowstats.gear import advice as gearadvice
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import rows as gearrows
-from wowstats.gear import sheets as gearsheets
-from wowstats.plan import estimate
+from wow_forever_coach import ingest, insights, redact
+from wow_forever_coach.gear import advice as gearadvice
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import rows as gearrows
+from wow_forever_coach.gear import sheets as gearsheets
+from wow_forever_coach.plan import estimate
 
 VEST = 821  # Riverpaw Leather Vest: a vendor/world item, no source in Polestar's data
 HEARTH = 6948
@@ -142,14 +142,14 @@ def test_zogzog_keeps_where_it_is_public_has_no_advice(stored):
 
 
 def test_the_full_view_reads_them_from_the_store(shipper, tmp_path, monkeypatch, run_app):
-    """Through the running app: the cached store (wowstats.logsql over real
+    """Through the running app: the cached store (wow_forever_coach.logsql over real
     recorder events, tests/test_bounded_reads.py's fake VictoriaLogs), the
     Character page's advice, the Overview and the Dungeons panel. A dungeon
     drop that is an upgrade, put in the bags: the advice says equip it, the
     dungeon marks it as his."""
     from tests import test_bounded_reads as br
-    from wowstats import eventcache, stores, ui
-    from wowstats.plan import planner
+    from wow_forever_coach import eventcache, stores, ui
+    from wow_forever_coach.plan import planner
 
     def app_with(rows):
         monkeypatch.setattr(stores, "http_get", br.FakeVL(rows))

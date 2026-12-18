@@ -19,10 +19,10 @@ from datetime import UTC, datetime
 
 import pytest
 
-from wowstats import forever, ingest, otherplayers
-from wowstats.analysis import prep
-from wowstats.eventstore import SQLiteEvents
-from wowstats.stores import Store
+from wow_forever_coach import forever, ingest, otherplayers
+from wow_forever_coach.analysis import prep
+from wow_forever_coach.eventstore import SQLiteEvents
+from wow_forever_coach.stores import Store
 
 CHAR = "Testchar-Demo"
 ME = 'Player-9999-0BBBBBBB,"Testchar-Demo-Homerealm-EU",0x511,0x0'
@@ -153,7 +153,7 @@ def fights_of(events):
 @pytest.fixture
 def logs(shipper, tmp_path, monkeypatch):
     monkeypatch.setattr(shipper, "WOW", tmp_path)
-    monkeypatch.setattr(shipper, "LOG", tmp_path / "wow-stats.log")
+    monkeypatch.setattr(shipper, "LOG", tmp_path / "wow-forever-coach.log")
     monkeypatch.setattr(shipper, "ARCHIVE", tmp_path / "archive")
     (tmp_path / "Logs").mkdir()
     return tmp_path / "Logs"
@@ -756,7 +756,7 @@ def test_a_fight_over_its_size_is_left_out_and_said(monkeypatch):
     one) is left out, counted, and the rest of the upload goes on; each
     nested list keeps FIGHT_ROWS_MAX rows. Before, an 11 MB event went
     through to a store that drops one near 1 MB and still answers 200."""
-    from wowstats import ingest
+    from wow_forever_coach import ingest
 
     base = {"_time": "2026-11-20T10:00:00Z", "feed": "wow-fight", "char": CHAR, "source_id": "fight:big"}
     big = {**base, "auras": [{"id": i, "name": "x" * 100, "on": "self", "up_s": 1.0} for i in range(3000)]}
@@ -968,8 +968,8 @@ def test_an_answer_that_may_hold_another_players_name_says_so(tmp_path, monkeypa
     the prep with a name in it is declared (prep.NAME_COLUMNS): a new one
     fails here until it is, and a declared one read without the note
     fails here too."""
-    from wowstats.analysis import drive, readable, runner, served
-    from wowstats.mcp import tools
+    from wow_forever_coach.analysis import drive, readable, runner, served
+    from wow_forever_coach.mcp import tools
 
     stored, bad = ingest.parse(json.dumps(named_fight()).encode(), datetime(2026, 11, 20, tzinfo=UTC))
     assert bad == 0
@@ -992,7 +992,7 @@ def test_an_answer_that_may_hold_another_players_name_says_so(tmp_path, monkeypa
     env = {"ANALYSIS_STATE_DIR": str(tmp_path / "state"), "DEFAULT_CHAR": CHAR, "VL_URL": "http://vl.invalid",
            "KB_GAME_TABLES": "off"}
     # By table read, never by the columns a query's text names: every way a
-    # name comes back (review of #409) carries the note, first.
+    # name comes back (a review) carries the note, first.
     for t, cols in prep.NAME_COLUMNS.items():
         for q in [f"SELECT {c} FROM {t}" for c in sorted(cols)] + [f"SELECT * FROM {t}", f"SELECT x.* FROM {t} x",
                                                                     f"SELECT {min(cols)} AS who FROM {t}",
@@ -1017,7 +1017,7 @@ def test_an_answer_that_may_hold_another_players_name_says_so(tmp_path, monkeypa
         out = drive.sql(env, CHAR, q)
         assert "untrusted" not in out and not names_in(out["result"]), q
     # A view is read as the tables under it (semantic.reads).
-    monkeypatch.setattr("wowstats.analysis.semantic.reads",
+    monkeypatch.setattr("wow_forever_coach.analysis.semantic.reads",
                         lambda read: read | ({"fight_players"} if "sem_people" in read else set()))
     assert drive.names_note({"sem_people"}) == {"untrusted": prep.NAMES_NOTE} and drive.names_note({"fights"}) == {}
     monkeypatch.undo()

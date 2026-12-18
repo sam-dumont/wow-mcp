@@ -139,13 +139,13 @@ def test_both_installers_add_it_and_go_on_without_it():
     win = (ROOT / "shipper" / "install-windows.ps1").read_text()
     call = win.index("& $python $Script --install-recorder")
     assert "$ErrorActionPreference = 'Continue'" in win[call - 80:call]
-    from wowstats import account
+    from wow_forever_coach import account
 
     assert account.shipper_file("install-mac.sh") == (ROOT / "shipper" / "install-mac.sh").read_bytes()
 
 
 def test_the_test_only_override_points_at_another_zip(shipper, wow):
-    """WOW_STATS_RECORDER_URL/_SHA256 (the Windows end-to-end's fake release)
+    """WOW_FOREVER_COACH_RECORDER_URL/_SHA256 (the Windows end-to-end's fake release)
     reach install_recorder's url and checksum."""
     data = release_zip("0.4.1.1")
     seen = []
@@ -156,4 +156,4 @@ def test_the_test_only_override_points_at_another_zip(shipper, wow):
 
     shipper.install_recorder(wow, fetch, url="http://127.0.0.1/x.zip", sha256=hashlib.sha256(data).hexdigest())
     assert seen == ["http://127.0.0.1/x.zip"]
-    assert 'os.environ.get("WOW_STATS_RECORDER_URL")' in (ROOT / "shipper" / "wow_stats.py").read_text()
+    assert 'env_value("WOW_FOREVER_COACH_RECORDER_URL")' in (ROOT / "shipper" / "wow_stats.py").read_text()

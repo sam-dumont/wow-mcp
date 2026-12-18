@@ -1,4 +1,4 @@
-/* The person's own pages (wowstats.account), on top of base.css (fonts,
+/* The person's own pages (wow_forever_coach.account), on top of base.css (fonts,
    palettes, the bar, the one-column .doc layout): the start page and the
    manual, the settings, the privacy note, the 404, "No access yet" and the
    owner's overview. Readable on a phone and on paper. */
@@ -166,7 +166,7 @@ details.qa p { margin: 6px 0 10px 18px; }
 }
 
 /* ---------------------------------------------------------------- /admin
-   The owner's overview (wowstats.admin): a status strip and one table,
+   The owner's overview (wow_forever_coach.admin): a status strip and one table,
    wider than the other pages; on a phone each person becomes a card. */
 
 body.admin .doc { max-width: var(--wide); }

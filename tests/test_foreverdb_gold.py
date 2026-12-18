@@ -11,7 +11,7 @@ import contextlib
 import io
 import json
 
-from wowstats import ingest, otherplayers
+from wow_forever_coach import ingest, otherplayers
 
 HELPER = """ForeverDBHelperDB = {
 ["schema"] = 1,

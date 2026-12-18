@@ -21,5 +21,5 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Ported into wow-stats from wow.export 0.2.21 (commit 81cc25e4c500d2153c503b381eba82a906f52ba8):
+Ported into wow-forever-coach from wow.export 0.2.21 (commit 81cc25e4c500d2153c503b381eba82a906f52ba8):
 the files in this folder carry the notice above at their top.

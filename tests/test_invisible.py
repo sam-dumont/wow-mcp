@@ -1,9 +1,9 @@
-"""wowstats.text.invisible: what it strips from outsider text, and the one
+"""wow_forever_coach.text.invisible: what it strips from outsider text, and the one
 join it keeps (owner, 2026-11-22, after an MCP audit)."""
 
 from __future__ import annotations
 
-from wowstats.text import invisible
+from wow_forever_coach.text import invisible
 
 
 def tags(s: str) -> str:

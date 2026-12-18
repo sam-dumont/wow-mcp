@@ -1,5 +1,5 @@
 """Writes data/quest-places.json.gz: where each Forever quest is picked up,
-handed in and worked, for the MCP's `quests` tool (wowstats.questplaces).
+handed in and worked, for the MCP's `quests` tool (wow_forever_coach.questplaces).
 
 Sources, every one already bundled for something else:
 
@@ -18,7 +18,7 @@ Sources, every one already bundled for something else:
   spawns, like an objective's target.
 
 Names, levels, zones and prerequisites stay in data/forever-reference.json
-(wowstats.forever): this file only adds the places.
+(wow_forever_coach.forever): this file only adds the places.
 
 A spawn is placed on the named zone frame that holds it. Frames overlap
 their neighbours (Auberdine's spawns sit inside Felwood's rectangle too),

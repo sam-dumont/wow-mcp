@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""The vectors of kb_search's hybrid ranking (wowstats/analysis/embed.py), stored in the KB itself
-(wowstats.kb.api.put_vectors): one per document the KB index loads (kb.build, client tables off) whose kind isn't a
+"""The vectors of kb_search's hybrid ranking (wow_forever_coach/analysis/embed.py), stored in the KB itself
+(wow_forever_coach.kb.api.put_vectors): one per document the KB index loads (kb.build, client tables off) whose kind
+isn't a
 bulk one (kb.UNEMBEDDED_KINDS), keyed by the SHA-1 of the text embedded.
 
 Once per KB rebuild (tools/kb/rebuild.py, daily) and after every refresh mode's writes: a text the KB already has a
@@ -22,8 +23,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from wowstats.analysis import embed, kb  # noqa: E402
-from wowstats.kb import api  # noqa: E402
+from wow_forever_coach.analysis import embed, kb  # noqa: E402
+from wow_forever_coach.kb import api  # noqa: E402
 
 
 def documents() -> dict[str, str]:
@@ -40,7 +41,7 @@ def documents() -> dict[str, str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--model", type=Path, default=Path("/tmp/wow-mcp-rebuild/kb-model"))
+    ap.add_argument("--model", type=Path, default=Path("/tmp/wow-forever-coach-mcp-rebuild/kb-model"))
     a = ap.parse_args(argv)
     want = documents()
     vecs = {}

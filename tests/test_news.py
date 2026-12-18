@@ -1,7 +1,7 @@
-"""This week on Forever (wowstats.news) and what is coming: the weekly pass's
+"""This week on Forever (wow_forever_coach.news) and what is coming: the weekly pass's
 digest from a synthetic week's feed, the relevance order for different
 characters, the events (dated, undated, past) and the prep gaps they bring;
-plus the tank and healer role builds at 60 (wowstats.classmeta).
+plus the tank and healer role builds at 60 (wow_forever_coach.classmeta).
 
 Synthetic weeks here (so the days are known); the shipped digest is checked
 in test_the_shipped_digest_*."""
@@ -16,10 +16,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from wowstats import classguide as cg
-from wowstats import classmeta as cm
-from wowstats import kbcheck, news
-from wowstats.kb import schema as kbschema
+from wow_forever_coach import classguide as cg
+from wow_forever_coach import classmeta as cm
+from wow_forever_coach import kbcheck, news
+from wow_forever_coach.kb import schema as kbschema
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools" / "kb"))
@@ -371,7 +371,7 @@ def test_an_event_three_weeks_away_preps_a_level_60_and_not_a_level_20(weeks):
     assert horde[0]["where"] == f"Blood and Thunder from {GORETOOTH}"
     assert horde[0]["action"] == f"Pick up Blood and Thunder from {GORETOOTH}."
     assert news.prep_gaps(LOW20, today=TODAY) == []
-    # The chain's first quest sets the level, never the raid's (#662):
+    # The chain's first quest sets the level, never the raid's:
     # Dragonkin Menace's client minimum is 48.
     mid = news.prep_gaps({**TANK60, "level": 52}, today=TODAY)
     assert mid and "level" not in (mid[0]["blocker"] or "")
@@ -496,7 +496,7 @@ def test_official_statements_after_the_newest_digest_are_news(monkeypatch):
     the 7 and 8 Dec hotfixes (writs one-time, the class changes) were dated official statements in the KB."""
     from datetime import date
 
-    from wowstats import classmeta
+    from wow_forever_coach import classmeta
 
     week = {"week": "2026-12-04", "from": "2026-12-03",
             "items": [{"id": "digest-2026-12-04:1", "category": "hotfix", "text": "Older.", "date": "2026-12-03"}]}

@@ -42,10 +42,10 @@ Let cookies through on `/authorize`, `/consent` and `/oauth/callback`. A proxy t
 
 ## On your own machine, no login
 
-`wow-stats mcp-stdio` serves the same tools over stdin/stdout: no port, no login. It refuses `VIEW=public` and shared installs.
+`wow-forever-coach mcp-stdio` serves the same tools over stdin/stdout: no port, no login. It refuses `VIEW=public` and shared installs.
 
 ```sh
-claude mcp add wow-stats -- docker compose -f /path/to/deploy/compose/compose.yaml exec -T ui wow-stats mcp-stdio
+claude mcp add wow-forever-coach -- docker compose -f /path/to/deploy/compose/compose.yaml exec -T ui wow-forever-coach mcp-stdio
 ```
 
 ## Battle.net data

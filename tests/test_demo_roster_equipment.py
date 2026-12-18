@@ -5,12 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import craftdata, forever
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import sources as gearsources
-from wowstats.gear import tables as geartables
-from wowstats.gear import weights as gearweights
-from wowstats.plan import tripcost
+from wow_forever_coach import craftdata, forever
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import sources as gearsources
+from wow_forever_coach.gear import tables as geartables
+from wow_forever_coach.gear import weights as gearweights
+from wow_forever_coach.plan import tripcost
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "fixtures"))
 import demo3d  # noqa: E402
@@ -109,7 +109,7 @@ def test_outfit_archive_covers_saved_and_reconstructed_gear():
 def retired(monkeypatch):
     """Upstream retires items: ForeverDB keeps only Classic's labels for them (KB watch 2026-12-18 did this to
     Robust Helm, 15129, which the shaman wore), or drops the item (a later watch that day): already retired."""
-    from wowstats import itemdata
+    from wow_forever_coach import itemdata
 
     data = itemdata.sources_data()
 
@@ -148,7 +148,7 @@ def test_the_stand_in_is_one_the_demo_client_tables_draw(retired):
     """KB watch 2026-12-18: Robust Helm (15129) retired, the picker took Ringed Helm (3392), which ForeverDB
     has seen in Forever, and the demo's 3D answer refused it: not in Forever's item tables. One test of
     live (generate.liveness) now gives the picker and the checks the same answer."""
-    from wowstats import itemdata
+    from wow_forever_coach import itemdata
 
     shaman = next(c for c in roster.CHARACTERS if c.cls == "SHAMAN")
     retired(15129)

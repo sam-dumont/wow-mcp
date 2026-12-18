@@ -1,14 +1,14 @@
-"""wowstats.logsql against a real VictoriaLogs: the same rows, the same
-queries, the same answers. And the SQLite event store (wowstats.eventstore),
+"""wow_forever_coach.logsql against a real VictoriaLogs: the same rows, the same
+queries, the same answers. And the SQLite event store (wow_forever_coach.eventstore),
 which answers with that engine alone: the same cases on it, and its answers
 against VictoriaLogs' when one is there.
 
-The event cache answers most queries in Python (wowstats.logsql); every
+The event cache answers most queries in Python (wow_forever_coach.logsql); every
 other test's "VictoriaLogs" is that same engine, so without this file it is
 only ever checked against itself. Here the rows go into the VictoriaLogs
 version the compose kit pins, in a tenant of their own, and every filter and
 pipe the engine supports is asked of both: VictoriaLogs directly, and the
-cache (the production path: wowstats.stores.Store.vl, read once, answered in
+cache (the production path: wow_forever_coach.stores.Store.vl, read once, answered in
 Python).
 
 The VictoriaLogs cases need one: WOW_TEST_VL_URL=http://127.0.0.1:9428 (`make
@@ -34,12 +34,12 @@ from pathlib import Path
 import pytest
 
 from tests import testchar
-from wowstats import eventstore, logsql, stores
-from wowstats.stores import HISTORY_START
+from wow_forever_coach import eventstore, logsql, stores
+from wow_forever_coach.stores import HISTORY_START
 
 ROOT = Path(__file__).resolve().parent.parent
 VL_URL = os.environ.get("WOW_TEST_VL_URL", "").rstrip("/")
-# The stream fields the server's /ingest uses (wowstats.ingest.STREAM_FIELDS).
+# The stream fields the server's /ingest uses (wow_forever_coach.ingest.STREAM_FIELDS).
 STREAM_FIELDS = "component,feed"
 SCOPE = '-feed:wow-prices -feed:wow-combatlog'
 
@@ -469,8 +469,8 @@ def big_fight(times: int = 1) -> dict:
 @pytest.fixture(scope="module", params=["vl", "sqlite"])
 def fight_store(request, tmp_path_factory):
     """A fight at the biggest real one's size and one ten times that, through
-    /ingest's screen (wowstats.ingest.parse) into each store."""
-    from wowstats import ingest
+    /ingest's screen (wow_forever_coach.ingest.parse) into each store."""
+    from wow_forever_coach import ingest
 
     sent = [big_fight(), {**big_fight(10), "_time": "2026-11-17T15:05:00.000Z",
                           "source_id": f"fight:{FIGHT_CHAR}:1794927900000"}]
@@ -495,7 +495,7 @@ def test_a_fights_nested_detail_comes_back_whole(fight_store):
     does): what the store gives back is what the shipper sent, at the size
     of the biggest real fight and at ten times it, and prep builds the same
     rows from it."""
-    from wowstats.analysis import prep
+    from wow_forever_coach.analysis import prep
 
     sent, store = fight_store
     assert len(json.dumps(sent[0], separators=(",", ":"))) >= BIG_FIGHT_BYTES
@@ -526,13 +526,13 @@ def test_a_fights_nested_detail_comes_back_whole(fight_store):
 
 @pytest.mark.parametrize("seed", range(40))
 def test_stats_folded_in_two_parts_answer_as_run_over_all(seed):
-    """#752: the SQLite store keeps a stats answer as running groups and adds
+    """The SQLite store keeps a stats answer as running groups and adds
     an upload's rows to it (Stats.fold); the answer is run's over every row,
     group order and ties included, whatever the parts' times."""
     import random
 
-    from wowstats.logsql import parse
-    from wowstats.stores import iso_us, parse_t
+    from wow_forever_coach.logsql import parse
+    from wow_forever_coach.stores import iso_us, parse_t
 
     rnd = random.Random(seed)
     base = datetime(2026, 11, 1, tzinfo=UTC)

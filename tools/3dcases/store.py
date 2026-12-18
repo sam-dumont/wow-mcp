@@ -34,7 +34,7 @@ DEFAULT_STORE = Path(os.environ.get("WOW_3D_CASES") or Path.home() / "wow-3d-cas
 MAX_AGE_DAYS = 30
 DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
-# Battle.net's slot types -> inventory slots (wowstats.gear.worn.BNET_SLOTS plus
+# Battle.net's slot types -> inventory slots (wow_forever_coach.gear.worn.BNET_SLOTS plus
 # the two it doesn't score: the shirt and the tabard show on the model).
 SLOTS = {"head": 1, "neck": 2, "shoulder": 3, "shirt": 4, "chest": 5, "waist": 6, "legs": 7, "feet": 8,
          "wrist": 9, "hands": 10, "finger_1": 11, "finger_2": 12, "trinket_1": 13, "trinket_2": 14,
@@ -165,7 +165,7 @@ class Api:
         for attempt in range(4):
             self._wait()
             req = urllib.request.Request(url, headers={"Authorization": f"Bearer {self.token()}",
-                                                       "User-Agent": "wow-stats-3dcases"})
+                                                       "User-Agent": "wow-forever-coach-3dcases"})
             try:
                 with urllib.request.urlopen(req, timeout=30) as r:
                     return json.loads(r.read())
@@ -185,8 +185,8 @@ class Api:
             return None
         self._wait()
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "wow-stats-3dcases"}),
-                                        timeout=60) as r:
+            req = urllib.request.Request(url, headers={"User-Agent": "wow-forever-coach-3dcases"})
+            with urllib.request.urlopen(req, timeout=60) as r:
                 return r.read(), r.headers.get("Last-Modified") or ""
         except urllib.error.HTTPError:
             return None

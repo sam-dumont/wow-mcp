@@ -39,7 +39,7 @@ def tag() -> str:
 
 
 def _get(url: str) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": "wow-mcp data export"})
+    req = urllib.request.Request(url, headers={"User-Agent": "wow-forever-coach-mcp data export"})
     with urllib.request.urlopen(req, timeout=600) as r:
         return r.read(256 << 20)
 

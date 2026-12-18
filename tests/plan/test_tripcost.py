@@ -1,4 +1,4 @@
-"""A dungeon trip's pickups, travel and hand-ins (wowstats.plan.tripcost),
+"""A dungeon trip's pickups, travel and hand-ins (wow_forever_coach.plan.tripcost),
 Polestar's pick-up and hand-in rules ported: the Python replays the
 exporter's reference tours exactly, drops a breadcrumb that costs more than
 it gives, orders the givers the way Polestar's own guide does, and follows
@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from wowstats.plan import tripcost as tc
+from wow_forever_coach.plan import tripcost as tc
 
 ROOT = Path(__file__).resolve().parents[2]
 

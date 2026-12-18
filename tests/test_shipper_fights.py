@@ -11,7 +11,7 @@ import json
 
 import pytest
 
-from wowstats import ingest, otherplayers
+from wow_forever_coach import ingest, otherplayers
 
 ME = 'Player-9999-0BBBBBBB,"Testchar-Demo-Homerealm-EU",0x511,0x0'
 PET = 'Pet-0-1-2-3-416-00000000AA,"Fixtureimp",0x1111,0x0'
@@ -108,7 +108,7 @@ def run(shipper, state):
 @pytest.fixture
 def logs(shipper, tmp_path, monkeypatch):
     monkeypatch.setattr(shipper, "WOW", tmp_path)
-    monkeypatch.setattr(shipper, "LOG", tmp_path / "wow-stats.log")
+    monkeypatch.setattr(shipper, "LOG", tmp_path / "wow-forever-coach.log")
     (tmp_path / "Logs").mkdir()
     return tmp_path / "Logs"
 
@@ -285,7 +285,7 @@ def test_a_log_whose_damage_doesnt_read_says_so(shipper, logs):
     assert (fight["hits"], fight["kills"], fight["unparsed"], fight["duration_s"]) == (1, 1, 2, 1)
     assert not {"damage", "damage_taken", "dps_active", "dps_fight", "target_level"} & set(fight)
     assert fight["layout"] == "22,ADVANCED_LOG_ENABLED,0"  # the server's coverage turns it into the fix
-    said = (logs.parent / "wow-stats.log").read_text()
+    said = (logs.parent / "wow-forever-coach.log").read_text()
     assert "2 of the 2 damage lines" in said and "Advanced Combat Logging" in said
 
 

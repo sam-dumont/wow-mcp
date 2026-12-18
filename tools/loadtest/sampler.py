@@ -1,6 +1,6 @@
 """The server's memory and CPU, for the driver: GET /sample answers one JSON
-reading of the `wow-stats ui` process. The server has no such endpoint on
-purpose (/healthz answers anyone; wowstats.memreport logs after rebuilds
+reading of the `wow-forever-coach ui` process. The server has no such endpoint on
+purpose (/healthz answers anyone; wow_forever_coach.memreport logs after rebuilds
 only), so this runs beside it: in Kubernetes a sidecar in the server's pod
 with shareProcessNamespace, locally a process given the server's pid.
 
@@ -33,7 +33,7 @@ PROC = Path("/proc")
 
 
 def find_ui() -> int | None:
-    """The pid whose command line runs `wow-stats ui` (or `-m wowstats ui`)."""
+    """The pid whose command line runs `wow-forever-coach ui` (or `-m wow_forever_coach ui`)."""
     for d in PROC.iterdir():
         if not d.name.isdigit() or int(d.name) == os.getpid():
             continue
@@ -42,7 +42,7 @@ def find_ui() -> int | None:
         except OSError:
             continue
         words = [a.decode(errors="replace") for a in argv if a]
-        if any(w.endswith(("wow-stats", "wowstats")) for w in words) and "ui" in words:
+        if any(w.endswith(("wow-forever-coach", "wow_forever_coach")) for w in words) and "ui" in words:
             return int(d.name)
     return None
 
@@ -78,7 +78,7 @@ def _kv(path: Path) -> dict[str, int]:
 
 
 def _cgroup_more(base: Path) -> dict:
-    """Throttling, OOM kills, I/O and the limit, from the same cgroup (#825)."""
+    """Throttling, OOM kills, I/O and the limit, from the same cgroup."""
     out = {}
     cpu = _kv(base / "cpu.stat")
     for k in ("usage_usec", "nr_periods", "nr_throttled", "throttled_usec"):

@@ -17,8 +17,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 import polestar_notes as PN  # noqa: E402
 import watch  # noqa: E402
 
-from wowstats import craftdata, crafting, itemdata, trainers  # noqa: E402
-from wowstats.gear import bis as gearbis  # noqa: E402
+from wow_forever_coach import craftdata, crafting, itemdata, trainers  # noqa: E402
+from wow_forever_coach.gear import bis as gearbis  # noqa: E402
 
 fdb = watch.foreverdb()
 

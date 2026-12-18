@@ -3,8 +3,8 @@ under GPL-3.0 (owner, 2026-12-11: the project is GPL-3.0).
 
 The watch used to stop on any licence or notice line that moved beyond a
 revision or a count, and every stop waited for a person: ForeverDB.net's
-NOTICE.txt gained a credit for a new source (#775), Polestar v0.4.5's data
-notices gained a credit line and a names source (#759), and both sat in
+NOTICE.txt gained a credit for a new source, Polestar v0.4.5's data
+notices gained a credit line and a names source, and both sat in
 issues although nothing in them touched what we may do. Now only a change
 that makes bundling the source incompatible with GPL-3.0 stops: a term that
 forbids commercial use, derivatives or redistribution, makes it proprietary

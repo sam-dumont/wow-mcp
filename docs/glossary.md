@@ -4,7 +4,7 @@
 
 | Term | Meaning |
 |---|---|
-| Polestar | The levelling addon wow-stats is built around: a route with a time for every step. [Addons it reads](reference/addons.md) |
+| Polestar | The levelling addon wow-forever-coach is built around: a route with a time for every step. [Addons it reads](reference/addons.md) |
 | Polestar Recorder | Polestar's companion addon: sessions, zones, deaths, loot. Starts off: `/psrec on` once. |
 | SavedVariables, `WTF` | Where addons keep their data. WoW writes them only on `/reload`, logout or a character switch. |
 | `/reload` | Reloads the interface and saves every addon's files. A crash or Alt+F4 loses everything since the last save. |
@@ -30,7 +30,7 @@
 | "Missing:" line | Under an empty part of your page: the addon that would fill it, and the fix. |
 | Zogzog link | Your page for chosen friends at `/zogzog/`. Encrypted; the key is in the link after `#`. |
 | Public page | A cut-down card for anyone with the address. Off until you switch it on. |
-| MCP, connector | The protocol assistants use to call outside tools. You add wow-stats once as a connector. [Connect your AI](ai/connect.md) |
+| MCP, connector | The protocol assistants use to call outside tools. You add wow-forever-coach once as a connector. [Connect your AI](ai/connect.md) |
 | Owner, host | Whoever runs the server. |
 | Friends list | A JSON file mapping each friend's login to their page. Not on it, not in. [Friends](install.md#friends) |
 | Events | What the shipper sends: one line per thing that happened. [The event contract](contract.md) |

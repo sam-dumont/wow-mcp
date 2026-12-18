@@ -29,7 +29,7 @@ HUNTER_PET = 'Pet-0-1-2-3-3619-00000000AA,"Fixturecat",0x1111,0x0'
 @pytest.fixture
 def logs(shipper, tmp_path, monkeypatch):
     monkeypatch.setattr(shipper, "WOW", tmp_path)
-    monkeypatch.setattr(shipper, "LOG", tmp_path / "wow-stats.log")
+    monkeypatch.setattr(shipper, "LOG", tmp_path / "wow-forever-coach.log")
     monkeypatch.setattr(shipper, "ARCHIVE", tmp_path / "archive")
     (tmp_path / "Logs").mkdir()
     return tmp_path / "Logs"

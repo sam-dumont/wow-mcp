@@ -17,7 +17,7 @@ def test_the_refresh_refuses_an_export_that_emptied_a_table():
     """ForeverDB.net's 2026-11-29.87a1a642 export shipped an empty Loot.lua
     `inst` table: its drops with a kill count went from 729 to 0 and with an
     npc from 1635 to 0, and the self-merging refresh would have landed it.
-    Some to none is refused whole; main's own data and a change like #404's
+    Some to none is refused whole; main's own data and a change like an earlier change's
     (58 items new, 16 gone, 315 changed) pass."""
     import copy
 

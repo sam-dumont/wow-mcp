@@ -1,4 +1,4 @@
-"""The renderer's files protocol (wowstats.renderer, wowstats.pictures):
+"""The renderer's files protocol (wow_forever_coach.renderer, wow_forever_coach.pictures):
 a render asks for the files it lacks (428), the publisher sends them from
 the person's store (POST /file/<id>, its token, the body's SHA-256, a size
 cap, game files only), the renderer keeps them by id within RENDER_CACHE_MB
@@ -16,7 +16,7 @@ import urllib.request
 import pytest
 
 from tests import model3d_world as w
-from wowstats import assets, pictures, renderer
+from wow_forever_coach import assets, pictures, renderer
 
 TOKEN = "t" * 43
 WEBP = b"RIFF\x1a\x00\x00\x00WEBPVP8L\x0d\x00\x00\x00/\x00\x00\x00\x10\x07\x10\x11\x11\x88\x88\xfe\x07\x00"

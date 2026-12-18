@@ -1,4 +1,4 @@
-"""The 3D view's server side (wowstats.model3d): the answer is a recipe
+"""The 3D view's server side (wow_forever_coach.model3d): the answer is a recipe
 assembled from the person's own client tables (character3d), the files come
 from the person's own store (/model3d/file/<id>), the frame runs our viewer
 without eval, and nobody reads another person's answer or files. Made-up
@@ -19,7 +19,7 @@ from tests.test_public_view import (
     make,
 )
 from tests.test_tenancy import FRIEND, as_user
-from wowstats import assets, character3d, model3d, redact, ui
+from wow_forever_coach import assets, character3d, model3d, redact, ui
 
 # A full view loads the MCP module when it is installed: a stand-in here.
 pytestmark = pytest.mark.usefixtures("fake_extras")
@@ -116,8 +116,8 @@ def test_current_and_snapshot_actions_use_the_level_being_drawn(m3d, monkeypatch
 
 
 def test_equipped_ammo_reaches_the_model_from_its_own_gear_sheet(m3d):
-    from wowstats.gear import sheets as gearsheets
-    from wowstats.views import build_gear
+    from wow_forever_coach.gear import sheets as gearsheets
+    from wow_forever_coach.views import build_gear
 
     row = {"_time": "2026-10-01T00:00:00Z", "items": "[]", "ammo_item_id": "18042"}
     skills_only = {"_time": "2026-10-02T00:00:00Z", "professions": "[]"}
@@ -314,7 +314,7 @@ def test_wanted_is_every_characters_needs(run_app, tmp_path):
 
 
 def test_shipper_can_get_outfit_files_while_the_dashboard_is_rebuilding(run_app, tmp_path):
-    from wowstats import prebuilt
+    from wow_forever_coach import prebuilt
 
     w.fill(tmp_path / "assets")
     app = full(tmp_path)
@@ -333,7 +333,7 @@ def test_the_publisher_reads_each_persons_files_through_the_share_port(several, 
     import urllib.error
     import urllib.request
 
-    from wowstats import publish, shareport
+    from wow_forever_coach import publish, shareport
 
     t = several.t
     mira = t.registry.get(FRIEND)
@@ -367,7 +367,7 @@ def test_wanted_covers_every_outfit_of_the_history_once(tmp_path, monkeypatch):
     from datetime import UTC, datetime
     from types import SimpleNamespace
 
-    from wowstats import history
+    from wow_forever_coach import history
 
     def outfit(*ids):
         return [{"slot": 5, "item_id": i} for i in ids]

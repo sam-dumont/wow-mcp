@@ -1,6 +1,6 @@
 {
  "source": {
-  "via": "wow-stats prices tool: Auctionator scans of one ruleset's faction house",
+  "via": "wow-forever-coach prices tool: Auctionator scans of one ruleset's faction house",
   "note": "tools/fixtures/demo_prices.py rebuilds this from saved prices answers",
   "scan_days": {
    "Alliance": "2026-12-07"

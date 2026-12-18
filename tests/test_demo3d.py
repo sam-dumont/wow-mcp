@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import character3d, db2, redact
+from wow_forever_coach import character3d, db2, redact
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "fixtures"))

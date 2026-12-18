@@ -12,10 +12,10 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import alt as A
-from wowstats import farm, route
-from wowstats.mcp import tools
-from wowstats.mcp.store import Store
+from wow_forever_coach import alt as A
+from wow_forever_coach import farm, route
+from wow_forever_coach.mcp import tools
+from wow_forever_coach.mcp.store import Store
 
 ROOT = Path(__file__).resolve().parents[2]
 ORC = {"class": "Warrior", "race": "Orc", "level": 1, "professions": ["Leatherworking", "Skinning"]}

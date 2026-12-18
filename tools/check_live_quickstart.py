@@ -3,8 +3,8 @@
     uv run --no-project python tools/check_live_quickstart.py [--version 0.11.0] [--wait 900]
 
 Reads the live pages (the quick start and "Try it at home", both of which hand out
-`WOW_STATS_IMAGE=...`), and passes only when every such value there is
-`ghcr.io/<owner>/wow-mcp:<version>@sha256:<64 hex>` and equals the image line of
+`WOW_FOREVER_COACH_IMAGE=...`), and passes only when every such value there is
+`ghcr.io/<owner>/wow-forever-coach-mcp:<version>@sha256:<64 hex>` and equals the image line of
 release v<version>'s notes (tools/docs_values.release_image). pages.yml runs it after
 each deploy; GitHub Pages caches a page up to 10 minutes, so it retries until --wait
 runs out. Why it exists: 0.11.0's published quick start said
@@ -28,12 +28,12 @@ import docs_values  # noqa: E402
 
 PAGES = ("quick-start/", "self-host/install/")
 # The value a reader copies: up to a quote, a space, a backtick or the next tag.
-IMAGE_VALUE = re.compile(r"WOW_STATS_IMAGE=([^\s'\"`<]+)")
-REAL = re.compile(r"ghcr\.io/[a-z0-9_.-]+/wow-mcp:[^@\s]+@sha256:[0-9a-f]{64}")
+IMAGE_VALUE = re.compile(r"WOW_FOREVER_COACH_IMAGE=([^\s'\"`<]+)")
+REAL = re.compile(r"ghcr\.io/[a-z0-9_.-]+/wow-forever-coach-mcp:[^@\s]+@sha256:[0-9a-f]{64}")
 
 
 def site_url() -> str:
-    """https://<owner>.github.io/<repo>/, from wowstats/project.py's REPO."""
+    """https://<owner>.github.io/<repo>/, from wow_forever_coach/project.py's REPO."""
     owner, repo = docs_values._repo(docs_values.ROOT).split("/")
     return f"https://{owner.lower()}.github.io/{repo}/"
 
@@ -42,7 +42,7 @@ def problems(page: str, expected: str) -> list[str]:
     """What's wrong with the image a page hands out ([] when it is `expected`)."""
     found = sorted(set(IMAGE_VALUE.findall(html.unescape(page))))
     if not found:
-        return ["no WOW_STATS_IMAGE= on the page"]
+        return ["no WOW_FOREVER_COACH_IMAGE= on the page"]
     out = [f"{v} isn't a tag@sha256 digest" for v in found if not REAL.fullmatch(v)]
     out += [f"{v} isn't the release's {expected}" for v in found if REAL.fullmatch(v) and v != expected]
     return out
@@ -50,7 +50,8 @@ def problems(page: str, expected: str) -> list[str]:
 
 def fetch(url: str) -> str:
     # A query string of its own: the CDN keys on it, so each try reads the page as deployed now.
-    req = urllib.request.Request(f"{url}?check={int(time.time())}", headers={"User-Agent": "wow-mcp-docs-check"})
+    req = urllib.request.Request(f"{url}?check={int(time.time())}",
+                                 headers={"User-Agent": "wow-forever-coach-mcp-docs-check"})
     with urllib.request.urlopen(req, timeout=20) as r:  # noqa: S310 - our own https site
         return r.read().decode("utf-8", "replace")
 

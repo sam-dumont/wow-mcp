@@ -19,7 +19,7 @@
 # real one is per macOS user: the uninstall line would stop this Mac's own
 # shipper), and the takes' shell exits before any command if `launchctl`
 # resolves to anything else. The installers run as for a friend (no
-# WOW_STATS_NO_LOAD), so their checklist shows the background program.
+# WOW_FOREVER_COACH_NO_LOAD), so their checklist shows the background program.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -83,7 +83,7 @@ for mode in ${MODES:-dark light}; do
   echo "== $mode"
   friend_of "$mode"
   # Laid out like a Mac's, so the paths on screen read like a friend's.
-  home="$state/Users/$name"; wow="$state/$mode/World of Warcraft/_forever_"; conf="$home/.config/wow-stats/config.toml"
+  home="$state/Users/$name"; wow="$state/$mode/World of Warcraft/_forever_"; conf="$home/.config/wow-forever-coach/config.toml"
   mkdir -p "$home"
   uv run --frozen python demo/stack/fake_wow.py "$wow" "$char" "Pellwick-${char#*-}"
   sed -e "s|@THEME@|$(theme "$mode")|" -e "s|@MODE@|$mode|" \
@@ -101,13 +101,13 @@ for mode in ${MODES:-dark light}; do
   # (launchd is a shim here): the shipper's own setup report, with its version.
   # Without it the start page reads the decoy's older report and asks for the
   # update command (0.7.0's update_once).
-  as_friend "$home" "$wow" uv run --script "$home/.local/share/wow-stats/wow_stats.py" >/dev/null 2>&1
+  as_friend "$home" "$wow" uv run --script "$home/.local/share/wow-forever-coach/wow_stats.py" >/dev/null 2>&1
   uv run --no-project python "$here/stack/seed_friend.py" "$conf" first
   wait "$wiz"
 
   tape status-mac "$mode"
   uv run --no-project python "$here/stack/seed_friend.py" "$conf" all
-  sleep 90  # the page's answers are rebuilt once new data is seen (wowstats.prebuilt, every 60 s)
+  sleep 90  # the page's answers are rebuilt once new data is seen (wow_forever_coach.prebuilt, every 60 s)
   browser tour "$mode" DEMO_URL="http://localhost:$port"
   publish_sites
   browser private "$mode" DEMO_URL="http://localhost:$port" DEMO_SITE_PORT="$SITE"

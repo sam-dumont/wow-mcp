@@ -50,7 +50,7 @@ HOTFIX_VALID = 1                 # a row's status: 1 valid, 2 removed, 3 invalid
 HOTFIX_QUERIED = 0x1000000       # push ids from here on: rows the client asked the server for
 HOTFIX_SPARSE, HOTFIX_ITEM = 0x919BE54E, 0x50238EC2  # ItemSparse, Item (WoWDBDefs' table hashes)
 # ItemSparse Flags_4: a caster weapon's lower damage (0x100), its spell
-# power or a healing weapon's (0x200, 0x400): wowstats.itemfacts.
+# power or a healing weapon's (0x200, 0x400): wow_forever_coach.itemfacts.
 CASTER_FLAGS = 0x100 | 0x200 | 0x400
 # The rows as Forever 1.60 writes them (WoWDBDefs, ItemSparse layout
 # 6FCC3191 and Item 9A2A4834; the id is the row's record id). A row whose
@@ -186,7 +186,7 @@ def hotfix_items(data: bytes) -> tuple[dict[int, dict], str]:
              "icon": max(0, it["IconFileDataID"]), "sell": s["SellPrice"], "unique": int(s["MaxCount"] == 1),
              "allow": s["AllowableClass"]}
         # A caster weapon's bits of Flags_4: the server adds its spell power
-        # (wowstats.itemfacts.caster_power). Only when set, so no other
+        # (wow_forever_coach.itemfacts.caster_power). Only when set, so no other
         # item's hash changes.
         if s["Flags"][4] & CASTER_FLAGS:
             f["caster"] = s["Flags"][4] & CASTER_FLAGS
@@ -402,7 +402,7 @@ def prefill() -> int:
         print(f"Not sent: {e}.")
         return 2
     if src is None:
-        print(f"Not sent: [ship] url in {config_path()} isn't a wow-stats server's /ingest.")
+        print(f"Not sent: [ship] url in {config_path()} isn't a wow-forever-coach server's /ingest.")
         return 2
     common.ARCHIVE.mkdir(parents=True, exist_ok=True)
     if (lock := wait_lock(common.ARCHIVE / ".lock")) is None:

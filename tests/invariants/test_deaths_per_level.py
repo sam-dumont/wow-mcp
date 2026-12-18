@@ -10,7 +10,7 @@ once in the one level the Recorder saw whole.
 Now both sides read the same levels (paired eligibility, like
 semantic.yaml's ratios): a level counts when the Recorder saw it whole, from
 the ding into it (on or after its first record) to the ding out of it, with
-no gap in it (wowstats.coverage.recorder_gaps). The level in play and the
+no gap in it (wow_forever_coach.coverage.recorder_gaps). The level in play and the
 ones that began before the Recorder stay out of both sides. The answer says
 which levels it read.
 """
@@ -20,7 +20,7 @@ from __future__ import annotations
 import pytest
 
 from tests import degraded as D
-from wowstats import redact, ui, views
+from wow_forever_coach import redact, ui, views
 
 
 def _t(day: int, hour: int = 18) -> str:

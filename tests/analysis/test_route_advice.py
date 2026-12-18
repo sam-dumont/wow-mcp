@@ -1,8 +1,8 @@
 import pytest
 
-from wowstats.analysis import prep, routeadvice, semantic, served, statefiles
-from wowstats.plan import facts
-from wowstats.route import Reference
+from wow_forever_coach.analysis import prep, routeadvice, semantic, served, statefiles
+from wow_forever_coach.plan import facts
+from wow_forever_coach.route import Reference
 
 
 @pytest.mark.parametrize("old_zone,old_subzone,new_zone,step,title,old_direction", [

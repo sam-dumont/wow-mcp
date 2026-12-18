@@ -59,7 +59,7 @@ They don't prove:
 
 ## Time rules
 
-One module holds the edges: [`wowstats/timebounds.py`](../wowstats/timebounds.py).
+One module holds the edges: [`wow_forever_coach/timebounds.py`](../wow_forever_coach/timebounds.py).
 
 | Rule | Value |
 |---|---|

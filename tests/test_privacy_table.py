@@ -1,5 +1,5 @@
 """The privacy table (docs/explanation/privacy.md) says what each tier shows: it must name the
-same answers as wowstats/redact.py's allow-lists, so a tier that gains or
+same answers as wow_forever_coach/redact.py's allow-lists, so a tier that gains or
 loses an answer can't leave the table behind. A row may name one field of an
 answer (`char.gear.standing`): the public tier's shape must hold it when the
 table says Anyone sees it, and must not otherwise."""
@@ -7,7 +7,7 @@ table says Anyone sees it, and must not otherwise."""
 import re
 from pathlib import Path
 
-from wowstats import redact
+from wow_forever_coach import redact
 
 README = Path(__file__).resolve().parent.parent / "docs" / "explanation" / "privacy.md"
 

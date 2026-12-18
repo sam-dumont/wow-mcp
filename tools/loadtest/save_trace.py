@@ -4,7 +4,7 @@
         [--server-cgroup /sys/fs/cgroup/wow-perf]
 
 One host, loopback, everything real but the game: the identity provider,
-`wow-stats ui` (multi-user, SQLite store, MCP over OAuth), the seeded
+`wow-forever-coach ui` (multi-user, SQLite store, MCP over OAuth), the seeded
 accounts of run_local.py. Account 1 gets a disposable WoW folder. Each
 trial writes its Polestar.lua with a gold amount no earlier trial used (the
 identifiable change), then runs the normal shipper the way launchd's
@@ -26,7 +26,7 @@ The stages come from two traces with time.time() on the same host clock
 (no skew to correct): the shipper's (this file's `ship` command wraps its
 functions, then runs its main()) and the server's (the `ui` command wraps
 the store's append, the wake-up, the build check and the build, then runs
-`wow-stats ui`). Writes DIR/results.json (every sample and trace line) and
+`wow-forever-coach ui`). Writes DIR/results.json (every sample and trace line) and
 DIR/summary.md (medians, p95, the dominant stage, time unaccounted for).
 `--server-cgroup`: a cgroup v2 folder the server process is moved into
 (`sudo tee`), for a CPU and memory cap with the clients outside it
@@ -91,8 +91,8 @@ def tenant_of(pb) -> int:
 
 
 def ui_main(trace_path: str) -> int:
-    """`wow-stats ui` with its upload path and builder traced."""
-    from wowstats import cli, eventstore, ingest, prebuilt, ui
+    """`wow-forever-coach ui` with its upload path and builder traced."""
+    from wow_forever_coach import cli, eventstore, ingest, prebuilt, ui
 
     tr = Trace(trace_path)
 
@@ -532,7 +532,7 @@ def run(a) -> int:
         cfg.write_text(f"wow_dir = '{wow}'\narchive_dir = '{out / 'archive'}'\nlog_file = '{out / 'shipper.log'}'\n"
                        "auto_update = false\nmodel3d_files = false\nitem_facts = false\n"
                        f"[ship]\nurl = '{ui_url}/ingest'\nuser = '{user}'\npassword_file = '{sec / 'upload'}'\n")
-        ship_env = {**os.environ, "WOW_STATS_CONFIG": str(cfg), "HOME": str(home)}
+        ship_env = {**os.environ, "WOW_FOREVER_COACH_CONFIG": str(cfg), "HOME": str(home)}
 
         pollers += mcp_pollers(drive, accts[0], accts[1], a.interval, [char])
         page = {"X-Forwarded-User": accounts.sub(1), "X-Proxy-Auth": secret}

@@ -18,9 +18,9 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import account, redact, talents, views, wowsims
-from wowstats.analysis import copies, pages
-from wowstats.stores import Store
+from wow_forever_coach import account, redact, talents, views, wowsims
+from wow_forever_coach.analysis import copies, pages
+from wow_forever_coach.stores import Store
 
 NOW = datetime(2026, 11, 20, 12, 0, tzinfo=UTC)
 DAY, HOUR = 86400, 3600
@@ -175,7 +175,7 @@ def test_asked_often_the_readings_are_worked_out_once_per_read_of_the_exporters(
     range reads run once: again only when it holds a newer read of the
     character's talents, which moves every 2 hours at most. Another
     character, or another account, never gets these readings."""
-    from wowstats import stores
+    from wow_forever_coach import stores
 
     monkeypatch.setattr(stores, "_TALENT_READINGS", {})
 
@@ -284,7 +284,7 @@ def test_the_sealed_bundle_tells_the_changes_as_the_full_view_does():
         # The public page gets the source's state, never when it was last read.
         assert said["status"] == "current" and bool(said.get("last_read")) == (tier is redact.zogzog)
     assert "addon" not in redact.PUBLIC["talents"] and "builds" not in redact.PUBLIC["talents"]
-    src = (Path(__file__).resolve().parents[1] / "wowstats" / "publish.py").read_text(encoding="utf-8")
+    src = (Path(__file__).resolve().parents[1] / "wow_forever_coach" / "publish.py").read_text(encoding="utf-8")
     assert "th = app.talent_history(name)" in src and "live=False" not in src
 
 
@@ -292,7 +292,7 @@ def test_the_exporter_reads_the_build_daily_and_pushes_it_every_minute():
     """The history is vm-wow's own: it needs one reading a day per character
     (the profile pass) and every minute's push (an hourly sample over 3
     minutes finds one), as the exporter does by default."""
-    from wowstats import exporter
+    from wow_forever_coach import exporter
 
     exporter.configure({"BNET_CLIENT_ID_FILE": "/x", "BNET_CLIENT_SECRET_FILE": "/y"})
     assert exporter.INTERVALS["profile"] <= DAY and exporter.PUSH_INTERVAL <= 60
@@ -516,7 +516,7 @@ def test_asked_without_battlenet_the_history_takes_nothing_from_it(cat):
     assert store.asked == 0 and "battlenet" not in json.dumps(h).lower() and h["builds"]
     got = v.fight_builds("Testpriest-Fixture", h)
     assert store.asked == 0 and "battlenet" not in json.dumps(got) and got["sources"] == ["wowsims"]
-    src = (Path(__file__).resolve().parents[1] / "wowstats" / "publish.py").read_text(encoding="utf-8")
+    src = (Path(__file__).resolve().parents[1] / "wow_forever_coach" / "publish.py").read_text(encoding="utf-8")
     assert "fight_builds" not in src
 
 
@@ -561,7 +561,7 @@ def test_an_addons_newest_build_yields_to_a_later_battlenet_read():
     fight at 10000 was fought with 0/31/0, Battle.net's; one inside the
     window the change fell in has no build; one before Battle.net's last
     read of the old build keeps the addon's."""
-    from wowstats import storemodels
+    from wow_forever_coach import storemodels
 
     def span(source, build, t0, t1, **more):
         return {"source": source, "build": build, "from_t": float(t0), "until_t": float(t1), **more}
@@ -702,7 +702,7 @@ def test_the_level_places_nothing_it_cannot_tell():
     is not known). A point already there and unspent at the old build's
     last capture: it was spent some other time than its ding. A respec in
     the window (points taken out of a tree). No level on the fight."""
-    from wowstats import storemodels
+    from wow_forever_coach import storemodels
 
     def span(source, build, t0, t1, **more):
         return {"source": source, "build": build, "from": str(t0), "until": str(t1), "from_t": float(t0),
@@ -736,7 +736,7 @@ def test_a_later_battlenet_build_with_a_tree_ahead_is_a_change_not_a_late_read()
     """Behind means the addon's build grew out of it. A read with more points
     in some tree than the capture had (a respec) is a change: the addon's
     newest build yields to it, as before."""
-    from wowstats import storemodels
+    from wow_forever_coach import storemodels
 
     def span(source, build, t0, t1, **more):
         return {"source": source, "build": build, "from": str(t0), "until": str(t1), "from_t": float(t0),
@@ -764,8 +764,8 @@ def test_with_the_switch_off_the_tool_reads_no_battlenet_build(cat, monkeypatch)
     off, not that there is no build. On: the builds, marked not keepable."""
     from types import SimpleNamespace
 
-    from wowstats.mcp import classtools, reads
-    from wowstats.mcp import tools as T
+    from wow_forever_coach.mcp import classtools, reads
+    from wow_forever_coach.mcp import tools as T
 
     store = Counted(readings=BNET)
     v = FightViews([], FIGHTS, store=store)
@@ -783,7 +783,7 @@ def test_with_the_switch_off_the_tool_reads_no_battlenet_build(cat, monkeypatch)
 
 
 def test_nothing_of_battlenets_reaches_the_prepared_tables(cat):
-    """The standing rule (wowstats.analysis.prep: nothing from Battle.net):
+    """The standing rule (wow_forever_coach.analysis.prep: nothing from Battle.net):
     the prepared copy holds the same rows, byte for byte, before and after
     an answer that joined Battle.net's builds to its fights, and names
     Battle.net in no table."""

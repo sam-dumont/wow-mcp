@@ -12,7 +12,7 @@ questions, a sources registry) becomes the KB document research/<lane>.json:
   wording (already a summary; never the source page's text), with its
   sources resolved to URLs from the registry or the inline links, folded as
   the weekly job folds a pass's statement (researchfacts.promote,
-  wowstats.kbrows);
+  wow_forever_coach.kbrows);
 - `rules`: the JSON block's rules, provenance normalised (source_url,
   sources, source_type, date, confidence, scope, last_verified), every other
   field kept as the lane wrote it;
@@ -40,9 +40,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from wowstats import kbcheck  # noqa: E402
-from wowstats.kb import facts as kbfacts  # noqa: E402
-from wowstats.kb import schema as kbschema  # noqa: E402
+from wow_forever_coach import kbcheck  # noqa: E402
+from wow_forever_coach.kb import facts as kbfacts  # noqa: E402
+from wow_forever_coach.kb import schema as kbschema  # noqa: E402
 
 URL = re.compile(r"https://[^\s)>\]|\"'`,;]+")
 MDLINK = re.compile(r"\[([^\]]*)\]\((https://[^)\s]+)\)")
@@ -439,7 +439,7 @@ def main(argv: list[str] | None = None) -> int:
                      "last_verified": a.as_of, "rules": rules, "statements": stmts, "contradictions": contra,
                      "open_questions": lane.open_questions() + lane.open}
     merge(out, allow)
-    # The lanes' format since 2026-12-07 (wowstats.kbrows): each statement a group and a note, as the weekly
+    # The lanes' format since 2026-12-07 (wow_forever_coach.kbrows): each statement a group and a note, as the weekly
     # job folds a pass's (researchfacts.promote); fact rows come from the weekly passes' `facts`.
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import researchfacts
@@ -449,7 +449,7 @@ def main(argv: list[str] | None = None) -> int:
         doc.update(schema=3, groups={}, facts=[], notes=[])
         for s in stmts:
             researchfacts.promote(doc, s, name, allow, [])
-    from wowstats.kb import api  # noqa: PLC0415
+    from wow_forever_coach.kb import api  # noqa: PLC0415
 
     bad = 0
     for name, doc in out.items():

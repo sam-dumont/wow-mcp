@@ -61,11 +61,11 @@ def test_script_is_frame_safe(name):
         assert "TrinityCore" in head and "this viewer" in head
         return
     if name in OWN:
-        # written for wow-stats, not a port: say where it comes from
+        # written for wow-forever-coach, not a port: say where it comes from
         assert "wowdev.wiki" in head and "wow.export" in head and "not a port" in head
         return
     assert "Kruithne <kruithne@gmail.com>" in head, "keep wow.export's notice at the top, as upstream has it"
-    assert re.search(r"[Pp]orted for wow-stats", head)
+    assert re.search(r"[Pp]orted for wow-forever-coach", head)
 
 
 @needs_node

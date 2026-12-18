@@ -94,8 +94,8 @@ def test_compose_settings_are_documented_and_attributed():
 
 # ---------------------------------------------------------------- HTTP endpoints
 
-ROUTE_FILES = ["wowstats/ui.py", "wowstats/account.py", "wowstats/static.py", "wowstats/renderer.py",
-               "wowstats/exporter.py", "wowstats/shareport.py", "wowstats/model3d.py"]
+ROUTE_FILES = ["wow_forever_coach/ui.py", "wow_forever_coach/account.py", "wow_forever_coach/static.py", "wow_forever_coach/renderer.py",
+               "wow_forever_coach/exporter.py", "wow_forever_coach/shareport.py", "wow_forever_coach/model3d.py"]
 PATH_NAMES = {"path", "clean", "p", "self.path", "u.path"}
 INTERNAL = {"/.", "/data/model3d/"}  # file checks inside a handler, not routes
 
@@ -136,9 +136,9 @@ def test_every_route_in_the_code_is_in_the_endpoint_table():
 
 def test_every_path_in_the_endpoint_table_exists_in_the_code():
     _needs_mcp()
-    from wowstats.mcp import server
+    from wow_forever_coach.mcp import server
 
-    src = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "wowstats").rglob("*.py"))
+    src = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "wow_forever_coach").rglob("*.py"))
     vl = {"/select/*", "/insert/*"}  # VictoriaLogs' own API
     for p in _patterns():
         if p in vl:

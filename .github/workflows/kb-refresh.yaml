@@ -16,13 +16,13 @@
 # which rebuilds it from main. Every open kb-watch issue whose condition holds
 # on main is closed with a one-line why. Never red for what an earlier run
 # left: a refused, red or stuck PR is replaced by the next run of its mode,
-# and a PR a person pushed to stays theirs (2026-12-05: #488 refused and
-# #484 with a person's commits turned every run red for days). 2026-11-25:
-# #249 sat CONFLICTING for hours and #212 and #171 stayed open a day after
+# and a PR a person pushed to stays theirs (2026-12-05: a PR refused and
+# A PR with a person's commits turned every run red for days). 2026-11-25:
+# A PR sat CONFLICTING for hours and PRs stayed open a day after
 # their PRs merged: only the same mode's next run looked again.
 #
 # Then two trust levels (docs/kb.md, "Two jobs, two trust levels";
-# 2026-12-01, after the review of #464). The build jobs run what an upstream
+# 2026-12-01, after a review). The build jobs run what an upstream
 # controls: `build` (watch) runs Polestar's planner and Lua and the exporters
 # on its release; `run` (the model's modes) hands web pages to the model.
 # Neither has an environment, a secret or the App's token; `build` writes no
@@ -88,22 +88,22 @@
 #   sources and stale statements go to one issue, the new sweep.json to the PR.
 # - export (weekly, no model): the weekly fold. Main's KB is materialized,
 #   its content hash looked up among the files kb-publish.yml published
-#   (tag content-<hash16>); when it is there, `python -m wowstats.kb compact`
+#   (tag content-<hash16>); when it is there, `python -m wow_forever_coach.kb compact`
 #   pins it in data/kb.lock and removes the change files it holds, and the
 #   PR lands like the others
 #   (tools/kb/apply.py checks that the new pin and the changes left give
 #   main's KB back). Not published yet: a notice, no PR.
 #
-# The KB is one SQLite file (wowstats/kb), not files in git. Every tool
-# reads and writes it through wowstats.kb.api; right before each commit,
-# `python -m wowstats.kb checkpoint` writes what the run changed in it so far
+# The KB is one SQLite file (wow_forever_coach/kb), not files in git. Every tool
+# reads and writes it through wow_forever_coach.kb.api; right before each commit,
+# `python -m wow_forever_coach.kb checkpoint` writes what the run changed in it so far
 # as the run's own file, data/kb-changes/<day>-<mode>-<run id>.jsonl
 # (KB_CHANGES_NAME): one KB file per run, never another run's.
 #
 # Before a model pass's records are folded, tools/kb/vet.py folds a copy and
 # drops each of the pass's records a gate below would refuse (the schema with
 # its lane's shape, licence, multi-source, instruction-shaped text): they are
-# never committed and the PR lists them under "Dropped" (2026-11-22: #99 opened
+# never committed and the PR lists them under "Dropped" (2026-11-22: a PR opened
 # red on two class-guide records without their class).
 #
 # The gates (tools/kb/gates.py): kbschema, the licence checks (no copied run
@@ -213,7 +213,7 @@ jobs:
           client-id: ${{ vars.CI_APP_CLIENT_ID }}
           private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
-          repositories: wow-mcp
+          repositories: ${{ github.event.repository.name }}
           permission-contents: write
           permission-issues: write
           permission-pull-requests: write
@@ -230,7 +230,7 @@ jobs:
           client-id: ${{ vars.CI_APP_CLIENT_ID }}
           private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
-          repositories: wow-mcp
+          repositories: ${{ github.event.repository.name }}
           permission-contents: write
           permission-issues: write
           permission-pull-requests: write
@@ -283,7 +283,7 @@ jobs:
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "WHY=$RUNNER_TEMP/kb-why.json" >> "$GITHUB_ENV"
           echo '{}' > "$RUNNER_TEMP/kb-why.json"
-          # The run's own KB changes file (python -m wowstats.kb checkpoint): data/kb-changes/<this>.jsonl.
+          # The run's own KB changes file (python -m wow_forever_coach.kb checkpoint): data/kb-changes/<this>.jsonl.
           echo "KB_CHANGES_NAME=$(date -u +%F)-$MODE-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
           git config user.name "github-actions[bot]"
           git config user.email "41898+github-actions[bot]@users.noreply.github.com"
@@ -318,7 +318,7 @@ jobs:
           BASE: ${{ steps.base.outputs.sha }}
         run: |
           set -eu
-          uv run --frozen python -m wowstats.kb checkpoint
+          uv run --frozen python -m wow_forever_coach.kb checkpoint
           git add -A
           git diff --cached --quiet || git commit -qm "kb-refresh $MODE"
           {
@@ -375,7 +375,7 @@ jobs:
     # checkout keeps no credentials either.
     outputs:
       refresh: ${{ steps.refresh.outcome }}
-      # The official pages the model pass didn't read (#696): what was read lands, and the run ends red.
+      # The official pages the model pass didn't read: what was read lands, and the run ends red.
       unread: ${{ steps.fold.outputs.unread }}
     env:
       # The model pass's spend cap per run, in USD (tools/kb/refresh.py).
@@ -418,17 +418,17 @@ jobs:
       # suite needs, as CI's test job installs it (the analysis extras too:
       # without openai the gates failed a test CI passes, 2026-11-22).
       - run: uv sync --frozen --group kb --extra publish --extra mcp --extra analysis --extra analysis-openai --extra embeddings
-      # The pinned embedding model (wowstats/analysis/embed.py: revision and SHA-256s, checked on fetch): the model
-      # passes pick the KB statements a call carries with it (wowstats.kb.api.related, BM25 fused with vectors under
+      # The pinned embedding model (wow_forever_coach/analysis/embed.py: revision and SHA-256s, checked on fetch): the model
+      # passes pick the KB statements a call carries with it (wow_forever_coach.kb.api.related, BM25 fused with vectors under
       # a character budget), and tools/kb/embed.py stores the new texts' vectors before the commit.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/kb-model
-          key: kb-model-${{ hashFiles('wowstats/analysis/embed.py') }}
+          key: kb-model-${{ hashFiles('wow_forever_coach/analysis/embed.py') }}
       - name: The embedding model
         run: |
           set -eu
-          uv run --frozen python -m wowstats.analysis.embed fetch .cache/kb-model
+          uv run --frozen python -m wow_forever_coach.analysis.embed fetch .cache/kb-model
           echo "KB_EMBED_MODEL_DIR=$GITHUB_WORKSPACE/.cache/kb-model" >> "$GITHUB_ENV"
       # The answers earlier runs kept and the day's spend (KB_ANSWER_CACHE): the newest run's. Only answers to
       # the very same question are taken, and they go through the same vet and gates as a fresh one.
@@ -452,7 +452,7 @@ jobs:
             # The issues the tools would keep (tools/kb/web.py keep_issue),
             # for `land` to write.
             echo "KB_ISSUES_OUT=$RUNNER_TEMP/kb-issues.jsonl"
-            # The run's own KB changes file (python -m wowstats.kb checkpoint): data/kb-changes/<this>.jsonl.
+            # The run's own KB changes file (python -m wow_forever_coach.kb checkpoint): data/kb-changes/<this>.jsonl.
             echo "KB_CHANGES_NAME=$(date -u +%F)-$MODE-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           } >> "$GITHUB_ENV"
           echo '{}' > "$RUNNER_TEMP/kb-why.json"
@@ -535,7 +535,7 @@ jobs:
           # The tree and the KB file back to the last commit (the KB isn't in git: made again from the pin and
           # the committed changes).
           git reset -q --hard HEAD && git clean -qfd
-          uv run --frozen python -m wowstats.kb materialize --force >/dev/null
+          uv run --frozen python -m wow_forever_coach.kb materialize --force >/dev/null
           jq --arg w "The model pass failed (this run's step \"Model pass\": the token exchange, the API or its answer); nothing from the pages is in the PR." \
             '.official = $w' "$WHY" > "$WHY.new" && mv "$WHY.new" "$WHY"
       # The pages the pass read are accepted (none past a cost-cap stop or a
@@ -555,7 +555,7 @@ jobs:
           if [ -n "$READ" ]; then
             uv run --frozen python tools/kb/watch.py --accept official --handoff "$RUNNER_TEMP/kb-refresh-read.json"
           fi
-          uv run --frozen python -m wowstats.kb checkpoint
+          uv run --frozen python -m wow_forever_coach.kb checkpoint
           git add -A
           git diff --cached --quiet || git commit -qm "Official pages: statements from the model pass"
           unread=""
@@ -665,7 +665,7 @@ jobs:
 
       # kb_search's vectors follow the KB text every mode here writes (the passes, the lifecycle, the sweep):
       # the same tools/kb/embed.py as the watch's (tools/kb/versions.sh), on the pinned model
-      # (wowstats/analysis/embed.py: revision and SHA-256), stored in the KB. A text already embedded keeps its
+      # (wow_forever_coach/analysis/embed.py: revision and SHA-256), stored in the KB. A text already embedded keeps its
       # vector: an unchanged KB, no vector in the changes file. Not after a failed step: a half-built tree is
       # never committed.
       - name: The KB's search vectors
@@ -682,7 +682,7 @@ jobs:
           READ: ${{ steps.refresh.outputs.read }}
         run: |
           set -eu
-          uv run --frozen python -m wowstats.kb checkpoint
+          uv run --frozen python -m wow_forever_coach.kb checkpoint
           git add -A
           git diff --cached --quiet || git commit -qm "kb-refresh $MODE"
           # Nothing committed (a quiet day): no gates, land has nothing to do.
@@ -792,10 +792,10 @@ jobs:
         id: published
         run: |
           set -eu
-          uv run --frozen python -m wowstats.kb materialize --force >/dev/null
-          content=$(uv run --frozen python -m wowstats.kb hash)
+          uv run --frozen python -m wow_forever_coach.kb materialize --force >/dev/null
+          content=$(uv run --frozen python -m wow_forever_coach.kb hash)
           tag="content-${content:0:16}"
-          digest=$(uv run --frozen python -m wowstats.kb resolve --tag "$tag")
+          digest=$(uv run --frozen python -m wow_forever_coach.kb resolve --tag "$tag")
           if [ -z "$digest" ]; then
             echo "::notice::Main's KB (content ${content:0:16}) isn't published yet (kb-publish.yml pushes tag $tag): nothing to fold this week."
             echo "found=0" >> "$GITHUB_OUTPUT"
@@ -810,7 +810,7 @@ jobs:
           DIGEST: ${{ steps.published.outputs.digest }}
         run: |
           set -eu
-          uv run --frozen python -m wowstats.kb compact --tag "$TAG" --digest "$DIGEST"
+          uv run --frozen python -m wow_forever_coach.kb compact --tag "$TAG" --digest "$DIGEST"
           git add -A
           git diff --cached --quiet || git commit -qm "KB export: pin $TAG, fold the pending changes"
           echo "title=KB export $(date -u +%F): pin $TAG" >> "$GITHUB_OUTPUT"
@@ -930,7 +930,7 @@ jobs:
           client-id: ${{ vars.CI_APP_CLIENT_ID }}
           private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
-          repositories: wow-mcp
+          repositories: ${{ github.event.repository.name }}
           permission-contents: write
           permission-issues: write
           permission-pull-requests: write
@@ -964,7 +964,7 @@ jobs:
           client-id: ${{ vars.CI_APP_CLIENT_ID }}
           private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
-          repositories: wow-mcp
+          repositories: ${{ github.event.repository.name }}
           permission-contents: write
           permission-issues: write
           permission-pull-requests: write
@@ -995,7 +995,7 @@ jobs:
           client-id: ${{ vars.CI_APP_CLIENT_ID }}
           private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
-          repositories: wow-mcp
+          repositories: ${{ github.event.repository.name }}
           permission-contents: write
           permission-issues: write
           permission-pull-requests: write
@@ -1011,9 +1011,9 @@ jobs:
           state="$RUNNER_TEMP/watch-state.json"
           if [ ! -s "$state" ]; then
             # Main's KB as the run started (land.py --state-out writes the merged one): its watch.json.
-            uv run --frozen python -m wowstats.kb materialize --at "${BASE:-origin/main}" --out "$RUNNER_TEMP/main-kb.db" >/dev/null
+            uv run --frozen python -m wow_forever_coach.kb materialize --at "${BASE:-origin/main}" --out "$RUNNER_TEMP/main-kb.db" >/dev/null
             KB_DB="$RUNNER_TEMP/main-kb.db" uv run --frozen python -c \
-              'import json; from wowstats.kb import api; print(json.dumps(api.document("watch.json"), indent=2))' > "$state"
+              'import json; from wow_forever_coach.kb import api; print(json.dumps(api.document("watch.json"), indent=2))' > "$state"
           fi
           [ -f "${WHY:-}" ] || { WHY="$RUNNER_TEMP/kb-why-none.json"; echo '{}' > "$WHY"; }
           uv run --frozen python tools/kb/watch.py --github --kinds "$WATCH" --state "$state" --why "$WHY" \
@@ -1032,7 +1032,7 @@ jobs:
           set -eu
           # tools/kb/watch.py `red_kinds`: a kind this run landed that only
           # moved upstream after its sample waits for the next run, green
-          # (2026-11-28: ForeverDB.net published again mid-run, #370).
+          # (2026-11-28: ForeverDB.net published again mid-run).
           left=$(jq -r '.red | join(" ")' "$RUNNER_TEMP/issues.json")
           if [ -n "$left" ]; then
             echo "::error::Not landed, an issue (label kb-watch) says why: $left"
@@ -1060,7 +1060,7 @@ jobs:
         run: |
           echo "::error::The model pass failed; the rest landed, and the official issue says so."
           exit 1
-      # Never a quiet partial land (#696): a page the pass didn't read (its cost cap, an answer it couldn't
+      # Never a quiet partial land: a page the pass didn't read (its cost cap, an answer it couldn't
       # give, a failed fetch) turns the run red by name; what it read has landed.
       - name: Red when the model pass left official pages unread
         if: always() && env.MODE != 'watch' && needs.run.outputs.unread != ''

@@ -7,15 +7,15 @@ from datetime import UTC, datetime
 from unittest import mock
 
 from tests.mcp import fakes
-from wowstats import route
-from wowstats.mcp import tools
-from wowstats.mcp.store import Store, parse_when
+from wow_forever_coach import route
+from wow_forever_coach.mcp import tools
+from wow_forever_coach.mcp.store import Store, parse_when
 
 
 class ToolsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        from wowstats.analysis import drive
+        from wow_forever_coach.analysis import drive
 
         drive._WS.clear()  # the prep of another test's fixture character
         cls.fake = fakes.FakeStores(logs=fakes.PREP + fakes.LOGS)
@@ -29,7 +29,7 @@ class ToolsTest(unittest.TestCase):
         return tools.call(self.ctx, name, args)
 
     def test_every_query_keeps_the_stream_filter_and_the_char(self):
-        # The account-wide missing-sources read (wowstats.missing, every
+        # The account-wide missing-sources read (wow_forever_coach.missing, every
         # character on purpose: `feed:*` and the shipper's setup) is left out; the character's events
         # (the semantic layer's prep) are read once and kept, so this reads
         # what the first call of a fresh fake sends.
@@ -62,7 +62,7 @@ class ToolsTest(unittest.TestCase):
         self.assertIsNotNone(out["eta_next_level"])
 
     def test_character_summary_of_every_character(self):
-        # #714: one call, one row a character, the same numbers as each one's summary.
+        # One call, one row a character, the same numbers as each one's summary.
         out = self.call("character_summary", chars="all")
         rows = {r["char"]: r for r in out["characters"]}
         self.assertEqual(set(rows), {fakes.CHAR, fakes.ALT})
@@ -76,7 +76,7 @@ class ToolsTest(unittest.TestCase):
         self.assertEqual(out["levels"][-1]["seconds"], 1500)  # newest copy of the growing split
         self.assertEqual(out["slowest"], 12)
         self.assertEqual(out["median"], "55m")
-        # #718: against the route, the level furthest over its plan.
+        # Against the route, the level furthest over its plan.
         routed = [lv for lv in out["levels"] if "vs_route" in lv and not lv.get("partial")]
         if routed:
             worst = max(routed, key=lambda lv: float(lv["vs_route"][:-1]))
@@ -99,7 +99,7 @@ class ToolsTest(unittest.TestCase):
         self.assertEqual(older["quests_turned_in"], 1)
         self.assertEqual(older["flights"], 1)
         self.assertEqual(older["levels"], "12->12")
-        # #711: the range's totals in the same call, every session, not the page.
+        # The range's totals in the same call, every session, not the page.
         t = out["totals"]
         self.assertEqual(t["sessions"], 3)
         self.assertEqual(t["deaths"], sum(x["deaths"] for x in s))
@@ -160,7 +160,7 @@ class ToolsTest(unittest.TestCase):
         row = {"item_key": "4338", "item_id": "4338", "item_name": "Mageweave Cloth", "ruleset": "PvE",
                "faction": "Alliance", "t": "2026-12-02T23:00:00Z", "price_copper": 500}
         for field, expected in [({"scan_day": "2026-12-03"}, "2026-12-03"), ({}, "2026-12-02")]:
-            with self.subTest(field=field), mock.patch("wowstats.ahshared.scans", return_value=[row | field]):
+            with self.subTest(field=field), mock.patch("wow_forever_coach.ahshared.scans", return_value=[row | field]):
                 item = self.call("prices", item="4338", ruleset="PvE", faction="Alliance")["items"][0]
                 self.assertEqual((item["latest_day"], item["latest_copper"]), (expected, 500))
 
@@ -237,7 +237,7 @@ class GearToolTest(unittest.TestCase):
     def test_gear(self):
         out = tools.call(self.ctx, "gear", {"char": fakes.CHAR})
         self.assertEqual((out["level"], out["class"], out["spec"]), (14, "PRIEST", "Shadow"))
-        self.assertEqual(out["source"]["name"], "wow-stats gear weights")
+        self.assertEqual(out["source"]["name"], "wow-forever-coach gear weights")
         # The default and PvP below 60 score with the levelling weights; PvE asked below 60 with the
         # spec's level-60 PvE weights, said to be the set to keep (coaching step 5, F41).
         self.assertNotIn("mode_bank", out)
@@ -279,7 +279,7 @@ class GearToolTest(unittest.TestCase):
         self.assertTrue({x["setup"] for x in out["weapon_setups"]} <= {"two-hander", "main hand + off hand"})
         self.assertTrue(out["weights_from"]["label"])
         # Every upgrade says who it's built for, the same label as the page
-        # (wowstats.gearfit), and the list is ranked on rank_points.
+        # (wow_forever_coach.gearfit), and the list is ranked on rank_points.
         self.assertEqual(out["role"], "caster")
         for u in ups:
             self.assertIn(u["fit"]["for_you"], ("yes", "any", "spec", "class"), u)
@@ -358,7 +358,7 @@ def test_deaths_say_the_level_the_layer_places_them_at():
     records: live 0.13.5 listed level null on every recent death while
     by_level counted them): each row's level is the layer's, the one
     by_level counts."""
-    from wowstats.analysis import drive
+    from wow_forever_coach.analysis import drive
 
     bare = [{k: v for k, v in r.items() if k != "level"} for r in fakes.DEATHS]
     layer = [r for r in fakes.LAYER if r.get("kind") != "death"] + [
@@ -388,7 +388,7 @@ def test_gear_scores_a_worn_random_suffix_on_battlenet_stats_like_the_page():
     read that fails says so (`worn_stats`) instead of silently guessing."""
     import json as _json
 
-    from wowstats.analysis import drive
+    from wow_forever_coach.analysis import drive
 
     robe = {"slot": 5, "item_id": 9748, "name": "Simple Robe of the Owl"}
     gear_rows = [{**g, "items": _json.dumps([robe, {"slot": 16, "item_id": 36, "name": "Worn Mace"}])}

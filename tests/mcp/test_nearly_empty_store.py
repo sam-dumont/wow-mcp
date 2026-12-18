@@ -12,8 +12,8 @@ import re
 import pytest
 
 from tests.mcp import fakes
-from wowstats.mcp import tools
-from wowstats.mcp.store import Store
+from wow_forever_coach.mcp import tools
+from wow_forever_coach.mcp.store import Store
 
 CHAR = "Newbie-Fixture"
 T = "2026-11-20T18:00:00.000Z"
@@ -72,7 +72,7 @@ def test_every_tool_survives_a_nearly_empty_store(ctx, tool):
 
 
 def test_setup_report_reads_a_nan_saved_count_as_unknown():
-    from wowstats import missing
+    from wow_forever_coach import missing
 
     for bad in ("NaN", "Infinity", "", None):
         assert missing.opt_num(bad) is None

@@ -37,7 +37,7 @@
   group: lookup
   persona: leveller
   difficulty: easy
-  question: Which version of wow-stats is answering this request?
+  question: Which version of wow-forever-coach is answering this request?
   answer: wow_stats_version
   match: text
   tools: [data_status|character_summary]

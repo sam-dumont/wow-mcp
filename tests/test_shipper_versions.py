@@ -19,7 +19,7 @@ import zlib
 
 import pytest
 
-from wowstats import admin
+from wow_forever_coach import admin
 
 GIT = pytest.mark.skipif(not shutil.which("git"), reason="no git")
 T0 = 1795766288
@@ -151,7 +151,7 @@ def test_a_pc_without_git_keeps_versions_and_says_so(shipper, pc, tmp_path, monk
                         if cmd[0] == "git" else real(cmd, *a, **kw))
     (tmp_path / "config.toml").write_text(f"wow_dir = '{tmp_path / 'wow'}'\narchive_dir = '{tmp_path / 'arch'}'\n"
                                           f"log_file = '{tmp_path / 'log'}'\n")
-    monkeypatch.setenv("WOW_STATS_CONFIG", str(tmp_path / "config.toml"))
+    monkeypatch.setenv("WOW_FOREVER_COACH_CONFIG", str(tmp_path / "config.toml"))
     monkeypatch.setattr(shipper, "QUIET_S", 0)
     monkeypatch.setattr(shipper.sys, "argv", ["wow_stats.py", "--no-ship"])
     assert shipper.main() == 0
@@ -261,11 +261,11 @@ def old_archive(shipper, monkeypatch, at: float, manifest: bool = True) -> str:
     if not (repo / ".git").is_dir():
         repo.mkdir(parents=True, exist_ok=True)
         subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True, capture_output=True)
-        for k, v in (("user.name", "wow-stats"), ("user.email", "wow-stats@localhost"), ("commit.gpgsign", "false")):
+        for k, v in (("user.name", "wow-forever-coach"), ("user.email", "wow-forever-coach@localhost"), ("commit.gpgsign", "false")):
             git("config", k, v)
     # The mirror's own files only: the walk used to go through .git/objects
     # too, and a folder there that went between listing and scan failed the
-    # setup once under -n 9 (#482).
+    # setup once under -n 9.
     for top in (p for p in repo.iterdir() if p.name != ".git"):
         for f in top.rglob("*") if top.is_dir() else [top]:
             if f.is_file():

@@ -1,4 +1,4 @@
-// Package zzlevelweights is wow-mcp's (GPL-3.0): tools/level_weights/sim60.py copies it into a WoWSims
+// Package zzlevelweights is wow-forever-coach-mcp's (GPL-3.0): tools/level_weights/sim60.py copies it into a WoWSims
 // Forever checkout, with a copy of each tools/item_effects adapter calling it, to ask the simulator's
 // own stat-weights calculation (core.StatWeights: DPS with +N of each stat against the baseline, over
 // the same for the reference stat) for each spec's preset at level 60. Not part of WoWSims.

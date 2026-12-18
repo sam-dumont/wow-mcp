@@ -1,7 +1,7 @@
 """The load test's numbers and its short report (drive.py writes both;
 `uv run python tools/loadtest/report.py results.json` renders it again).
 
-A level passes (judge_level, #825) when no call failed (anything but "ok":
+A level passes (judge_level) when no call failed (anything but "ok":
 drive.judge says why, a refusal of the valid workload included), every
 budget of its workload held (BUDGETS, set before the staging run), the
 working set kept HEADROOM of the limit free, and the server neither
@@ -38,7 +38,7 @@ def pct(xs: list[float], p: float) -> float:
     return s[min(len(s) - 1, max(0, round(p / 100 * len(s) + 0.5) - 1))]
 
 
-# Per workload, set before the staging run of #825 and not moved after it.
+# Per workload, set before the staging run of a PR and not moved after it.
 # Seconds per call, over every call of the level (a cold analytics call
 # included), and for uploads the acknowledgement and how long until the
 # upload shows in the person's character_summary. Why these numbers:
@@ -111,7 +111,8 @@ def level_stats(run: dict, samples: list[dict]) -> dict:
     # Peak CPU over ~5 s windows: one-second readings are noisy.
     peak5 = max((sum(cores[i:i + 5]) / len(cores[i:i + 5]) for i in range(len(cores))), default=None)
     # An OOM kill restarts the container: the ui comes back with another pid.
-    # Only a new pid is a restart. Sampler errors alone are missing telemetry: the staging run of #825 had
+    # Only a new pid is a restart. Sampler errors alone are missing telemetry: the staging run of
+    # had
     # 5 failed readings and no restart (the container's restartCount stayed 0).
     restarts = max(0, len(pids) - 1)
     tools = {}
@@ -314,7 +315,8 @@ def verdict(levels: list[dict], limit: int) -> dict:
 
 CHANGES = {
     "memory": [
-        "Bound what one call can hold: the answer size of the heavy tools (prices first, #680) and a cap on "
+        "Bound what one call can hold: the answer size of the heavy tools (prices first) and a "
+        "cap on "
         "rows a tool reads into Python per call.",
         "Admit heavy calls through a semaphore sized to the headroom (limit minus idle memory, divided by the "
         "measured per-call cost), so the 15th caller waits instead of OOM-killing the other 14.",
@@ -332,7 +334,7 @@ CHANGES = {
     ],
     "rebuilds": [
         "A plan_session or a kept analysis writes a state file, and that rebuilds every prepared answer of the "
-        "person (wowstats/prebuilt.py, \"changed\"); their other calls wait up to 55 s, then fail. Serve the "
+        "person (wow_forever_coach/prebuilt.py, \"changed\"); their other calls wait up to 55 s, then fail. Serve the "
         "previous answers while the rebuild runs, and rebuild only the answers the written file feeds.",
         "Uploads do the same with \"new data\", one person after another: 50 people uploading queue behind one "
         "builder. Build several people at once, within the memory headroom.",

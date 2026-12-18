@@ -1,11 +1,11 @@
-"""Item cards, icons and enchant names (wowstats.itemcard), the routes that
+"""Item cards, icons and enchant names (wow_forever_coach.itemcard), the routes that
 serve them, and the enchant advice and timeline events."""
 
 import json
 
 import pytest
 
-from wowstats import insights, itemcard
+from wow_forever_coach import insights, itemcard
 
 SPARSE = [
     {"ID": "19019", "Display_lang": "Thunderfury, Blessed Blade of the Windseeker", "OverallQualityID": "5",
@@ -111,7 +111,7 @@ class Wago:
 
 
 def test_catalog_reads_wago_once(tmp_path, monkeypatch):
-    from wowstats import upstream
+    from wow_forever_coach import upstream
 
     wago = Wago()
     monkeypatch.setattr(upstream, "fetch", wago)
@@ -129,7 +129,7 @@ def test_base_items_take_the_era_clients_name(tmp_path, monkeypatch):
     """A base item Forever's tables don't name gets the Classic Era
     client's name; Forever's own name always wins; Era unreachable, the
     item stays unnamed and nothing fails (the page then calls it by slot)."""
-    from wowstats import forever, upstream
+    from wow_forever_coach import forever, upstream
 
     # forever-db names it since 2026.11.2: left out, so it stands for an
     # item no Forever source names.
@@ -150,7 +150,7 @@ def test_items_and_icons_routes(tmp_path, monkeypatch, run_app):
     """/api/items in both views; /icons/ in the full view only, a PNG made
     from the BLP the person's shipper sent, 404 until it has."""
     from tests.test_clienticons import blp_raw
-    from wowstats import clienticons, ui
+    from wow_forever_coach import clienticons, ui
 
     class Cat:
         cards: dict = {}
@@ -244,7 +244,7 @@ def test_an_item_without_its_own_icon_takes_its_appearances(tmp_path, monkeypatc
     """0.2.3 showed an empty frame for Ephemeral Grips and Black Handwraps:
     Item.IconFileDataID is 0 for 1,617 of Forever's items, and the game
     takes the icon from the base appearance (modifier 0) instead."""
-    from wowstats import upstream
+    from wow_forever_coach import upstream
 
     monkeypatch.setattr(upstream, "fetch", Wago())
     cat = itemcard.Catalog("https://wago.test", "wowf", tmp_path)

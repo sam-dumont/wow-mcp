@@ -2,12 +2,12 @@
 
 `forever-spawns.json` holds two facts per creature of three new Forever
 dungeons (Ruins of Lordaeron, The Drowned City, City of Dalaran): its rank
-(elite or normal) and how many are placed in the dungeon. wow-stats reads
-it at run time for the kill-XP estimate (`wowstats/plan/dungeonxp.py`).
+(elite or normal) and how many are placed in the dungeon. wow-forever-coach reads
+it at run time for the kill-XP estimate (`wow_forever_coach/plan/dungeonxp.py`).
 
 **Licence: GPL-2.0-only** (`LICENSE` next to this file), the licence of
 the source below. It is a separate file under its own licence: none of it
-is copied into wow-stats' code or its GPL-3.0 data files.
+is copied into wow-forever-coach' code or its GPL-3.0 data files.
 
 ## Source
 

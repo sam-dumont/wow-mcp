@@ -34,7 +34,7 @@ def _filtered(con, preds: dict[str, str]):
     ratio was 0.9 s of each test's 1 s."""
     import ibis
 
-    from wowstats.analysis import duck, semantic
+    from wow_forever_coach.analysis import duck, semantic
 
     spec = semantic.spec()
     dropped, was, total = {}, {}, {}
@@ -68,7 +68,7 @@ def ineligible(db, seed: int) -> None:
     that read the copy would move."""
     import random
 
-    from wowstats.analysis import semantic
+    from wow_forever_coach.analysis import semantic
 
     rnd = random.Random(seed)
     spec = semantic.spec()
@@ -161,8 +161,8 @@ def whole(prep_db):
 @pytest.fixture(scope="module")
 def cut(prep_db):
     """A second copy of the prep, whose views the tests cut one ratio at a time."""
-    from wowstats.analysis import duck, semantic
-    from wowstats.analysis.readable import TABLES
+    from wow_forever_coach.analysis import duck, semantic
+    from wow_forever_coach.analysis.readable import TABLES
 
     con = duck.mirror(prep_db, TABLES)
     semantic.prepare(con, None)
@@ -175,7 +175,7 @@ def test_both_sides_read_the_eligible_rows(cut, whole, metric):
     preds = m["eligibility"]["where"]
     preds = preds if isinstance(preds, dict) else {m["model"]: preds}
     terms = _terms(m)
-    from wowstats.analysis import semantic
+    from wow_forever_coach.analysis import semantic
 
     need = m.get("needs_group") or []  # one key's value (a faction's standing, a change's sides): asked by that key
     with _filtered(cut, preds) as (lay, ro, dropped, total):

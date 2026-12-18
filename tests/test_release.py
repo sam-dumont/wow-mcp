@@ -92,11 +92,11 @@ def test_apply_writes_every_version(tree):
     changed = release.apply(tree, V("1.2.0-rc.3"))
     assert set(changed) == {rel for rel, *_ in release.TARGETS}
     assert tomllib.loads((tree / "pyproject.toml").read_text())["project"]["version"] == "1.2.0-rc.3"
-    assert '__version__ = "1.2.0-rc.3"' in (tree / "wowstats/__init__.py").read_text()
+    assert '__version__ = "1.2.0-rc.3"' in (tree / "wow_forever_coach/__init__.py").read_text()
     assert re.search(r'^VERSION = "1\.2\.0-rc\.3"$', (tree / "shipper/wow_stats.py").read_text(), re.M)
     lock = (tree / "uv.lock").read_text()
-    assert '[[package]]\nname = "wow-stats"\nversion = "1.2.0rc3"' in lock  # PEP 440, as uv writes it
-    assert 'placeholder: "wow-stats 1.2.0-rc.3"' in (tree / ".github/ISSUE_TEMPLATE/bug.yml").read_text()
+    assert '[[package]]\nname = "wow-forever-coach-mcp"\nversion = "1.2.0rc3"' in lock  # PEP 440, as uv writes it
+    assert 'placeholder: "wow-forever-coach 1.2.0-rc.3"' in (tree / ".github/ISSUE_TEMPLATE/bug.yml").read_text()
     assert release.current_version(tree) == V("1.2.0-rc.3")
 
 
@@ -117,7 +117,7 @@ def test_plan_reads_the_commits_and_the_tags(tree):
 
 def test_a_release_tagged_off_main_leaves_what_merged_meanwhile_pending(tree):
     """main moved while a release ran: release.yml tags the commit it checked, off main's line, and the squash
-    of its PR lands on main after the change that moved it (#751). That change is the next release's."""
+    of its PR lands on main after the change that moved it. That change is the next release's."""
     checked = _commit(tree, "A page (#3)")
     _git(tree, "checkout", "-q", "-b", "release/v1.2.0-rc.3")
     release.apply(tree, V("1.2.0-rc.3"))
@@ -136,9 +136,9 @@ def test_a_release_tagged_off_main_leaves_what_merged_meanwhile_pending(tree):
 
 def test_the_server_announces_a_candidate_shipper(tree):
     """The server reads the shipper's VERSION line to announce updates
-    (wowstats/account.py): a candidate's must read too, or every install
+    (wow_forever_coach/account.py): a candidate's must read too, or every install
     sees "the server names no version"."""
-    from wowstats import account
+    from wow_forever_coach import account
 
     release.apply(tree, V("1.2.0-rc.3"))
     m = account._SHIPPER_VERSION.search((tree / "shipper/wow_stats.py").read_bytes())

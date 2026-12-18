@@ -1,4 +1,4 @@
-"""Proc and on-use effects in the gear score (wowstats.itemeffects, 2026-12-02):
+"""Proc and on-use effects in the gear score (wow_forever_coach.itemeffects, 2026-12-02):
 the stored file's schema, the generator's offline --check, and the scorer
 with a stored value, without one, and per hand."""
 
@@ -10,11 +10,11 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import itemeffects
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import rows as gearrows
-from wowstats.gear import tables as geartables
-from wowstats.gear import weights as gearweights
+from wow_forever_coach import itemeffects
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import rows as gearrows
+from wow_forever_coach.gear import tables as geartables
+from wow_forever_coach.gear import weights as gearweights
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("item_effects_export", ROOT / "tools" / "item_effects" / "export.py")
@@ -160,7 +160,7 @@ def test_measures_from_a_prepared_copy():
     """The prepared build's fight_measures row, read from a real copy: melee swings alone (a spell's
     hits left out), the gap to the next fight in the cycle, the fights it rests on in the note."""
     from tests.analysis.test_semantic_stage2 import CHAR, creature, fight, pull, rec
-    from wowstats.analysis import copies
+    from wow_forever_coach.analysis import copies
 
     melee = {"kind": "creature", "npc": 1, "name": "Fixture 1", "spell": 0, "spell_name": "Melee",
              "damage": 120, "hits": 6}
@@ -243,7 +243,7 @@ def test_the_file_is_where_an_installed_package_looks(tmp_path):
     site = tmp_path / "site"
     zipfile.ZipFile(whl).extractall(site)
     got = subprocess.run([sys.executable, "-I", "-c",
-                          "import sys; sys.path.insert(0, sys.argv[1]); import wowstats.itemeffects as m; "
+                          "import sys; sys.path.insert(0, sys.argv[1]); import wow_forever_coach.itemeffects as m; "
                           "print(m.__file__.startswith(sys.argv[1]), bool(m.for_items()))", str(site)],
                          check=True, capture_output=True, text=True, cwd=tmp_path)
     assert got.stdout.split() == ["True", "True"], got.stderr

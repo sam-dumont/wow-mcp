@@ -18,8 +18,8 @@ import json
 from datetime import UTC, datetime
 
 from tests.test_fight_detail import CHAR, T0, creature, fight, rec
-from wowstats import killspeed, storemodels
-from wowstats.analysis import prep, semantic
+from wow_forever_coach import killspeed, storemodels
+from wow_forever_coach.analysis import prep, semantic
 
 PET = {"pet_npc": 1234, "pet_kind": "pet", "pet_units": 1, "pet_damage_taken": 200, "pet_hp_start": 950,
        "pet_hp_start_max": 1000, "pet_hp_end": 700, "pet_hp_max": 1000}

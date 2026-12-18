@@ -1,7 +1,7 @@
 """One golden character served the way a player's data really travels:
 shipper-shaped events POSTed to the app's own /ingest, stored by a
-VictoriaLogs stand-in (tests/degraded.py VL, answering with wowstats.logsql)
-or by the SQLite event store (wowstats.eventstore), each slice on both,
+VictoriaLogs stand-in (tests/degraded.py VL, answering with wow_forever_coach.logsql)
+or by the SQLite event store (wow_forever_coach.eventstore), each slice on both,
 then read back over HTTP by the page's API and in process by the MCP's tools
 (`call(ctx, ...)`), each through its own code path.
 
@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from tests import degraded as D
-from wowstats import ui
+from wow_forever_coach import ui
 
 PW = "slices-ingest-password"
 AUTH = {"Authorization": ui._basic("wow", PW).decode()}
@@ -66,8 +66,8 @@ class Served:
 
     def mcp(self, name: str, **args) -> dict:
         """One MCP tool on the golden character, as a client calls it."""
-        from wowstats.mcp import tools as T
-        from wowstats.mcp.store import Store as MStore
+        from wow_forever_coach.mcp import tools as T
+        from wow_forever_coach.mcp.store import Store as MStore
 
         key = (name, json.dumps(args, sort_keys=True))
         if key not in self.calls:
@@ -97,9 +97,9 @@ def ingest(base: str, rows: list[dict]) -> None:
 def serve(char: str, rows: list[dict], tmp: Path, backend: str = "vl") -> Served:
     """The app with an empty event store (D.BACKENDS: the VictoriaLogs
     stand-in or the SQLite files), the rows sent through /ingest, ready to read."""
-    from wowstats.analysis import drive
-    from wowstats.mcp import tools as T
-    from wowstats.plan import planner
+    from wow_forever_coach.analysis import drive
+    from wow_forever_coach.mcp import tools as T
+    from wow_forever_coach.plan import planner
 
     planner._CACHE.clear()
     T._VIEWS.clear()
@@ -116,7 +116,7 @@ def serve(char: str, rows: list[dict], tmp: Path, backend: str = "vl") -> Served
     base = f"http://127.0.0.1:{srv.server_address[1]}"
     ingest(base, rows)
     # What VictoriaLogs would hand back: strings, no empty fields (the
-    # SQLite store stores them so itself: wowstats.eventstore.stored).
+    # SQLite store stores them so itself: wow_forever_coach.eventstore.stored).
     vl.rows = [as_stored(r) for r in vl.rows]
     return Served(char, vl, app, srv, base, env)
 
@@ -124,7 +124,7 @@ def serve(char: str, rows: list[dict], tmp: Path, backend: str = "vl") -> Served
 def call_every_page(ctx, name: str, args: dict) -> dict:
     """One tool's whole answer, as a client gets it page by page: the first page with each top-level list the
     cap paged (next_offset) extended by the next pages'. For checks across tools."""
-    from wowstats.mcp import tools as T
+    from wow_forever_coach.mcp import tools as T
 
     out = T.call(ctx, name, args)
     paged = [k for k in ((out.get("trimmed") or {}).get("cut") or {}) if "." not in k and "[" not in k] \

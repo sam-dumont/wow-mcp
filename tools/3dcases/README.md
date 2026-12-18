@@ -47,7 +47,7 @@ git) and picks characters level 25+ that fill a coverage cell nobody fills
 yet: every race in both body types, each armour type, cloak, tabard, helm,
 shield, two-hander, dual wield, a ranged weapon, a weapon glow, facial hair,
 piercings, tattoos. It skips every name and surname in the public-scan
-denylist (`~/.config/wow-stats-public/denylist.txt`) and in `--exclude`.
+denylist (`~/.config/wow-forever-coach-public/denylist.txt`) and in `--exclude`.
 Never point it at a guild of friends or relatives: their characters don't
 belong in a test suite. At most `--budget` requests (400), four a second.
 
@@ -56,7 +56,7 @@ belong in a test suite. At most `--budget` requests (400), four a second.
 For each case and each model Blizzard renders (`main-raw`, the Updated
 model, and `main-sd-raw`, the Classic one):
 
-1. Assemble the recipe from the fetched look (`wowstats.character3d`).
+1. Assemble the recipe from the fetched look (`wow_forever_coach.character3d`).
    Items Battle.net names as the game's cosmetic "Hidden Helm"-style items
    are hidden slots.
 2. Read every file it names from the install. A case whose model or item

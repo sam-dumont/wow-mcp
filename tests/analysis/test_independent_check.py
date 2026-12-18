@@ -15,10 +15,10 @@ from pathlib import Path
 import pytest
 
 from tests.test_bounded_reads import FakeVL
-from wowstats import stores
-from wowstats.analysis import prep
-from wowstats.mcp import tools
-from wowstats.mcp.store import Store
+from wow_forever_coach import stores
+from wow_forever_coach.analysis import prep
+from wow_forever_coach.mcp import tools
+from wow_forever_coach.mcp.store import Store
 
 DATA = Path(__file__).resolve().parents[1] / "data" / "analysis-events.jsonl.gz"
 CHAR = "Testpriest-Fixture"
@@ -35,7 +35,7 @@ def rows():
 def call(rows, monkeypatch):
     fake = FakeVL(rows)
     monkeypatch.setattr(Store, "_get", lambda self, url, params, extra=None: fake(url, params))
-    # The prep behind the semantic layer reads through wowstats.stores (its event cache).
+    # The prep behind the semantic layer reads through wow_forever_coach.stores (its event cache).
     monkeypatch.setattr(stores, "http_get", fake)
     # The roster and event caches identify each dataset by its store URL.
     ctx = tools.Ctx(store=Store(vl_url="http://independent-check.invalid"))

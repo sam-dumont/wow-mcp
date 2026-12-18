@@ -9,7 +9,7 @@ from urllib.request import urlopen
 from tools.fixtures.generate import DEMO
 from tools.fixtures.golden3d import GOLDEN_FILE
 from tools.fixtures.roster import CHARACTERS
-from wowstats import character3d
+from wow_forever_coach import character3d
 
 ROSTER = {DEMO: ("PRIEST", "Gnome", "male"),
           **{c.name: (c.cls, c.race, "female" if c.sex == 3 else "male") for c in CHARACTERS}}

@@ -7,13 +7,13 @@ planner, gear or data change moved them: committed, they changed 20 to 44
 times each from 2026-11-20 to 11-25 and conflicted on every PR. Now the
 first test that needs them runs `generate.py --derived-out` (about 20 s on a
 laptop) into a cache folder named by a hash of everything they are made from
-(KEYED: the generator, wowstats/, data/, the committed test data, uv.lock,
+(KEYED: the generator, wow_forever_coach/, data/, the committed test data, uv.lock,
 and the Python version), and every later run with the same inputs reads it.
 
     load("plan-inputs.json.gz")   # the parsed JSON (tests: the `derived` fixture)
 
 With pytest-xdist the first worker to ask builds and the others wait for it:
-a lock directory (mkdir is atomic, as tests/test_eval_mcp.py's #258) names
+a lock directory (mkdir is atomic, as tests/test_eval_mcp.py's) names
 its owner's pid, so a lock left by a run that was killed is taken over. The
 cache lives in .cache/test-fixtures/ (git-ignored; WOW_FIXTURE_CACHE moves
 it; CI keeps it between runs with actions/cache) and holds the newest KEEP
@@ -36,7 +36,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 NAMES = ("plan-inputs.json.gz", "plan-inputs-level1.json.gz", "gear-priest.json.gz")
 # What the derived fixtures are made from: a change to any byte of these is a new build.
-KEYED = ("tools/fixtures", "wowstats", "data", "tests/data", "uv.lock")
+KEYED = ("tools/fixtures", "wow_forever_coach", "data", "tests/data", "uv.lock")
 # The longest a worker waits for another's build: pytest-timeout (CI's
 # --timeout 300) stops it first; this bounds a local run without it.
 WAIT_S = 900

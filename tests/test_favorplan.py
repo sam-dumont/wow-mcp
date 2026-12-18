@@ -1,13 +1,13 @@
-"""The Favor gear plan (wowstats.favorplan): picks per slot, the order under the standings, the ways to the Favor
+"""The Favor gear plan (wow_forever_coach.favorplan): picks per slot, the order under the standings, the ways to the Favor
 and the standing, on made-up upgrades over the real offers (favor.json) and rules (favor-rules.json)."""
 import json
 
 import pytest
 
-from wowstats import craftdata, crafting, favor, favorplan, writs
-from wowstats.gear import advice as gearadvice
-from wowstats.gear import dungeons as geardungeons
-from wowstats.gear import refdata as gearrefdata
+from wow_forever_coach import craftdata, crafting, favor, favorplan, writs
+from wow_forever_coach.gear import advice as gearadvice
+from wow_forever_coach.gear import dungeons as geardungeons
+from wow_forever_coach.gear import refdata as gearrefdata
 
 TAILORING, ENCHANTING = 197, 333
 # Real Alliance offers: Netherpearl Shoulders (60 Favor, skill 195), Netherpearl Cuffs (60, 205), Black Sandals

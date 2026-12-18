@@ -30,7 +30,7 @@ import pytest
 sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests.test_tenancy import TenantVL  # noqa: E402
-from wowstats import account, tenancy, ui  # noqa: E402
+from wow_forever_coach import account, tenancy, ui  # noqa: E402
 
 WORDS = 150
 FRIENDS = {"friend-sub-2": "mira", "friend-3": "pip", "friend-4": "kit", "friend-5": "lou", "friend-6": "zed",
@@ -71,7 +71,7 @@ def status_rules(last: timedelta, recorder: bool = True) -> list:
                 {"feed": "wow-quests", "source": "questie", "n": "120", "last": last_}])]
 
 
-# The shipper's setup report (wowstats.missing): what is installed, with its
+# The shipper's setup report (wow_forever_coach.missing): what is installed, with its
 # version, and the Recorder's switch. Auctionator isn't installed, so prices
 # are missing ("Add Auctionator.").
 SETUP = {"polestar": "1.4.2", "recorder": "0.9.1", "syndicator": "0.6", "questie": "9.8.0", "altoholic": "2.4"}

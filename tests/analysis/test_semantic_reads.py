@@ -3,7 +3,7 @@ semantic.yaml (owner, 2026-11-22): adding an unrelated metric leaves it
 valid; a change to a metric, dimension, view or model view it reads sends it
 to revalidate; a read set that can't be told falls back to the whole-file
 hash; a finding kept before this adopts its read set only when that is exact
-(wowstats/analysis/definitions.py).
+(wow_forever_coach/analysis/definitions.py).
 
 Synthetic data: the run-manifest tests' events and drive fixture.
 """
@@ -16,7 +16,7 @@ import pytest
 import yaml
 
 from tests.analysis import test_analysis as A
-from wowstats.analysis import definitions, manifest, semantic, served, statefiles
+from wow_forever_coach.analysis import definitions, manifest, semantic, served, statefiles
 
 driven, rows, knowledge = A.driven, A.rows, A.knowledge
 CHAR, recheck_night = A.CHAR, A.recheck_night

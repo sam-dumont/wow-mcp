@@ -368,7 +368,7 @@ main { max-width: 1160px; margin: 0 auto; padding: 0 16px; }
 }
 .pill.now { color: var(--gold-hi); border-color: var(--gold-lo); }
 .pill.here { color: var(--gold-hi); border-color: var(--gold-lo); }
-/* The Auction House (wowstats/ahsource.py): the price, "cheap", and the
+/* The Auction House (wow_forever_coach/ahsource.py): the price, "cheap", and the
    "or buy it now" line under a drop. */
 .pill.effort { margin-left: 6px; }
 .pill.cheap { margin-left: 6px; color: var(--good); border-color: color-mix(in srgb, var(--good) 55%, transparent); }
@@ -1205,7 +1205,7 @@ a.whsmall { font: 500 12.5px/1 var(--sans); color: var(--muted); }
   .ilvl { text-align: left; }
 }
 
-/* the play analysis (wowstats/analysis) */
+/* the play analysis (wow_forever_coach/analysis) */
 .patterns, .nudges { margin: 0 0 14px; padding-left: 1.2em; }
 .patterns li, .nudges li { margin: 0 0 6px; max-width: 75ch; }
 .findings { margin: 0 0 14px; padding-left: 1.4em; }

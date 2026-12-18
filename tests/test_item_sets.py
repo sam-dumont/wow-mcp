@@ -1,5 +1,5 @@
 """Set bonuses from the client's own tables (tools/game_items/sets.py,
-data/item-sets.json, #677): ItemSet, ItemSetSpell and SpellEffect with the
+data/item-sets.json): ItemSet, ItemSetSpell and SpellEffect with the
 hotfix cache's rows over them, ForeverDB only for an item the client has no
 row for."""
 
@@ -11,13 +11,13 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import itemdata
-from wowstats.gear import advice as gearadvice
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import tables as geartables
-from wowstats.gear import weapons as gearweapons
-from wowstats.gear import weights as gearweights
-from wowstats.gear import worn as gearworn
+from wow_forever_coach import itemdata
+from wow_forever_coach.gear import advice as gearadvice
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import tables as geartables
+from wow_forever_coach.gear import weapons as gearweapons
+from wow_forever_coach.gear import weights as gearweights
+from wow_forever_coach.gear import worn as gearworn
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("game_items_sets", ROOT / "tools" / "game_items" / "sets.py")
@@ -83,7 +83,7 @@ def test_foreverdb_fills_only_items_the_client_has_no_row_for(ref):
 
 
 def test_dreadmist_third_piece_gained_kept_and_lost(ref):
-    from wowstats.mcp.tools import _gear_item
+    from wow_forever_coach.mcp.tools import _gear_item
 
     w = {"dmgheal": 1.0}
     belt, bracers, wraps, dreamweave = 16702, 16703, 16705, 10019
@@ -129,7 +129,7 @@ def test_weapon_set_pair_compares_the_whole_setup(ref):
 
 
 def test_upcoming_wraps_in_the_shadow_priests_advice(ref):
-    from wowstats.mcp.tools import _gear_item
+    from wow_forever_coach.mcp.tools import _gear_item
 
     sheet = {"class": "PRIEST", "spec": "Shadow", "race": "Gnome", "faction": "Alliance",
              "items": [{"slot": 6, "item_id": 16702}, {"slot": 9, "item_id": 16703}, {"slot": 10, "item_id": 10019}]}

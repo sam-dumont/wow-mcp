@@ -12,8 +12,8 @@ import random
 
 import pytest
 
-from wowstats import storemodels
-from wowstats.analysis import semantic
+from wow_forever_coach import storemodels
+from wow_forever_coach.analysis import semantic
 
 
 def _players(seed: int) -> tuple[list[dict], list[dict]]:
@@ -170,7 +170,7 @@ def test_run_party_names_from_the_grouped_stretch():
 def test_run_party_keeps_the_helpers_facts_over_later_bare_rows():
     """2026-12-01: ForeverDB_Helper names a groupmate with level, class, race,
     role and guild when the group forms; the combat log then names them every
-    10 minutes with nothing more (since #439). The run's party took the newest
+    10 minutes with nothing more (since). The run's party took the newest
     row and showed four bare names. Each fact comes from the best row that
     has it; a level of 0 (unit not loaded) is no level."""
     runs = [{"_time": "2026-11-01T10:40:00Z", "name": "Maraudon", "level": 45, "seconds": 3900, "xp": 30000}]

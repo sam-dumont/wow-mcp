@@ -4,7 +4,7 @@
 
 I started levelling in WoW Forever and wanted numbers: am I slow, and where did the hours go?
 [Polestar](https://github.com/fitzforge/polestar) had the route and a clock, but not my history.
-wow-stats is that history: time per level against the route, which dungeon is worth the trip,
+wow-forever-coach is that history: time per level against the route, which dungeon is worth the trip,
 what to wear next.
 
 ## Built with AI, on purpose
@@ -33,7 +33,7 @@ the first six days. That count says how the work was cut, not whether it's good.
 ## The choices that stuck
 
 **No addon of my own.** Every addon is something a friend has to install, trust and update
-after a game patch. wow-stats reads addons people already run. What they don't save, it can't
+after a game patch. wow-forever-coach reads addons people already run. What they don't save, it can't
 know, and the page says so instead of guessing.
 
 **Code computes, the model talks.** Every number on the page and in the AI tools comes from
@@ -43,7 +43,7 @@ numbers into the text itself; a number typed by the model is refused.
 **Your AI, your bill.** Your assistant runs in your own account. The server's own analysis is
 the host's choice, off by default, with a monthly cap.
 
-**Polestar owns the route.** wow-stats follows each Polestar release, even when it moves route
+**Polestar owns the route.** wow-forever-coach follows each Polestar release, even when it moves route
 times. Gear scores are ForeverDB.net's, and every score links there.
 
 **Each friend's data apart.** One store, one key and one site per person. Tests with two people
@@ -55,4 +55,4 @@ Yes, signed images and an OAuth server are a lot for levelling stats. Those are 
 the rest of the code is about the game.
 
 More: [How it works](explanation/how-it-works.md), [Architecture](development.md#architecture),
-[release notes](https://github.com/sam-dumont/wow-mcp/releases).
+[release notes](https://github.com/sam-dumont/wow-forever-coach-mcp/releases).

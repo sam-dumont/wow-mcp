@@ -34,11 +34,15 @@ import checks  # noqa: E402
 import imgcmp  # noqa: E402
 import store  # noqa: E402
 
-from wowstats import assets, character3d  # noqa: E402
+from wow_forever_coach import assets, character3d  # noqa: E402
 
 DEFAULT_WOW = {"darwin": "/Applications/World of Warcraft",
                "win32": r"C:\Program Files (x86)\World of Warcraft"}.get(sys.platform, "")
-DENYLIST = Path(os.environ.get("WOW_STATS_DENYLIST") or Path.home() / ".config/wow-stats-public/denylist.txt")
+# WOW_STATS_DENYLIST and ~/.config/wow-stats-public/: the names before 1.0.0, read while they are the ones set.
+_DENY_NEW = Path.home() / ".config/wow-forever-coach-public/denylist.txt"
+_DENY_OLD = Path.home() / ".config/wow-stats-public/denylist.txt"
+DENYLIST = Path(os.environ.get("WOW_FOREVER_COACH_DENYLIST") or os.environ.get("WOW_STATS_DENYLIST")
+                or (_DENY_OLD if not _DENY_NEW.exists() and _DENY_OLD.exists() else _DENY_NEW))
 # Turns tried around facing the camera (radians): Blizzard's camera is a
 # little to one side; the best silhouette match wins, then a finer pass.
 YAWS = [-0.15 + i * 0.075 for i in range(-4, 5)]

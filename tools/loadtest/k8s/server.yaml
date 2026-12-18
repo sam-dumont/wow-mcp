@@ -1,6 +1,6 @@
-# The server under test: `wow-stats ui` with the MCP, several people
+# The server under test: `wow-forever-coach ui` with the MCP, several people
 # (WOW_STATE_DIR + the friends list), events in the namespace's throwaway
-# VictoriaLogs (victorialogs.yaml), state on an emptyDir at /var/lib/wow-stats.
+# VictoriaLogs (victorialogs.yaml), state on an emptyDir at /var/lib/wow-forever-coach.
 # Same image, resources and tuning env as production's wow-ui-full; no
 # analysis provider, no VictoriaMetrics; test-only auth. up.sh fills in
 # __IMAGE__ and __REF__.
@@ -127,9 +127,9 @@ spec:
             - {name: OIDC_CLIENT_ID, value: wow-loadtest}
             - {name: OIDC_CLIENT_SECRET_FILE, value: /run/loadtest/oidc}
             - {name: MCP_SIGNING_KEY_FILE, value: /run/loadtest/signing}
-            - {name: MCP_STATE_DIR, value: /var/lib/wow-stats/mcp}
-            - {name: WOW_STATE_DIR, value: /var/lib/wow-stats/state}
-            - {name: ANALYSIS_STATE_DIR, value: /var/lib/wow-stats/analysis}
+            - {name: MCP_STATE_DIR, value: /var/lib/wow-forever-coach/mcp}
+            - {name: WOW_STATE_DIR, value: /var/lib/wow-forever-coach/state}
+            - {name: ANALYSIS_STATE_DIR, value: /var/lib/wow-forever-coach/analysis}
             - {name: VL_URL, value: "http://victorialogs:9428"}
             - {name: FRIENDS_VL_URL, value: "http://victorialogs:9428"}
             # Production's tuning.
@@ -148,7 +148,7 @@ spec:
             httpGet: {path: /healthz, port: 8080}
             periodSeconds: 5
           volumeMounts:
-            - {name: data, mountPath: /var/lib/wow-stats}
+            - {name: data, mountPath: /var/lib/wow-forever-coach}
             - {name: tmp, mountPath: /tmp}
             - {name: auth, mountPath: /run/loadtest, readOnly: true}
             - {name: friends, mountPath: /run/friends, readOnly: true}

@@ -1,24 +1,24 @@
-"""Run inside the built image (ci.yml, "Installed layout"): wowstats is in
-site-packages there, with its data under wowstats/data/, and a path built
+"""Run inside the built image (ci.yml, "Installed layout"): wow_forever_coach is in
+site-packages there, with its data under wow_forever_coach/data/, and a path built
 from the checkout's layout (parents[2] / "data") finds nothing. Such a miss
 was silent once: /api/dungeons gave no drops for The Drowned City (kbloot).
 
     docker run --rm -v "$PWD/tools:/src/tools:ro" -v "$PWD/pyproject.toml:/src/pyproject.toml:ro" \
-        --entrypoint python wow-stats:ci /src/tools/image_layout_check.py /src/pyproject.toml
+        --entrypoint python wow-forever-coach:ci /src/tools/image_layout_check.py /src/pyproject.toml
 """
 
 import sys
 import tomllib
 from pathlib import Path
 
-import wowstats
-from wowstats.plan import kbloot
+import wow_forever_coach
+from wow_forever_coach.plan import kbloot
 
 MIN_DROPS = 20
 
 
 def main(pyproject: str) -> int:
-    pkg = Path(wowstats.__file__).resolve().parent
+    pkg = Path(wow_forever_coach.__file__).resolve().parent
     bad: list[str] = []
     # Every file the wheel force-includes lands where the code expects it.
     conf = tomllib.loads(Path(pyproject).read_text(encoding="utf-8"))
@@ -29,7 +29,7 @@ def main(pyproject: str) -> int:
     # Every module-level tuple of candidate paths (DATA_DIRS, BUNDLED, ...) has a hit.
     import importlib
     import pkgutil
-    for m in pkgutil.walk_packages(wowstats.__path__, "wowstats."):
+    for m in pkgutil.walk_packages(wow_forever_coach.__path__, "wow_forever_coach."):
         if m.name.endswith("__main__"):
             continue
         try:

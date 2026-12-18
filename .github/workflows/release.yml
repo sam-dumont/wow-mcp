@@ -11,7 +11,7 @@
 # 2. ci: ci.yml in full, on the commit the run started from, unless a full
 #    run of it already passed on that commit (reuse: main's push run when
 #    its scope ran everything, or a manual run; tools/release/ci_reuse.py
-#    waits for one still going). Nothing is run twice on the same tree (#751).
+#    waits for one still going). Nothing is run twice on the same tree.
 #    browser: the full browser suite (Chromium and WebKit) on the release
 #    commit's tree, with the published demo's check.
 # 3. sign: the shipper files of the release commit, signed with the
@@ -80,7 +80,7 @@
 # No job here may be named like one of main's required checks (test,
 # windows, image, audit, analyze, review): on a pull request the skipped job
 # reports a check of that name, GitHub counts a skipped check as passed, and
-# auto-merge went through before ci.yml's real `test` finished (PR #202,
+# auto-merge went through before ci.yml's real `test` finished (a PR,
 # 2026-11-23). Hence `ci`, not `test`, for the ci.yml call below.
 #
 # Every job carries `github.repository == vars.PUBLIC_REPOSITORY` (this
@@ -116,9 +116,10 @@ on:
       - tools/release/**
 
 env:
-  # The names after the registry namespace: wowstats/project.py's IMAGE and RENDER_IMAGE say the same.
-  IMAGE_NAME: wow-mcp
-  RENDER_IMAGE_NAME: wow-mcp-render
+  DEMO_3D_URL: ${{ vars.DEMO_3D_URL }}  # a mirror of the demo artwork, same SHA-256 pin
+  # The names after the registry namespace: wow_forever_coach/project.py's IMAGE and RENDER_IMAGE say the same.
+  IMAGE_NAME: wow-forever-coach-mcp
+  RENDER_IMAGE_NAME: wow-forever-coach-mcp-render
   PUBLIC: ${{ github.event.repository.visibility == 'public' }}
   # Images, tag and release only from a real run of the button.
   PUSH: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
@@ -592,10 +593,10 @@ jobs:
       # The leg's index holds its image and the attestation manifest
       # (provenance, SBOM); imagetools create keeps both in the merged index.
       # The index annotations GHCR shows are set there, not here.
-      # The knowledge base file the image carries (wowstats/kb/kb.sqlite, not in git), built from the pin
+      # The knowledge base file the image carries (wow_forever_coach/kb/kb.sqlite, not in git), built from the pin
       # in data/kb.lock and the pending data/kb-changes/ at this commit (docs/kb.md, "Where the KB lives").
       - name: The knowledge base file
-        run: python3 -m wowstats.kb materialize
+        run: python3 -m wow_forever_coach.kb materialize
       - name: Build and push by digest
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
@@ -729,8 +730,8 @@ jobs:
             fi
             echo "$key=$(docker buildx imagetools inspect "$image:$VERSION" --format '{{ json .Manifest }}' | jq -r .digest)" >> "$GITHUB_OUTPUT"
           }
-          merge main "$IMAGE" runtime "wow-stats: a WoW Forever leveling log, its web page and its MCP server"
-          merge render "$RENDER_IMAGE" renderer "wow-stats renderer: past levels' pictures in a headless Chromium"
+          merge main "$IMAGE" runtime "wow-forever-coach: a WoW Forever leveling log, its web page and its MCP server"
+          merge render "$RENDER_IMAGE" renderer "wow-forever-coach renderer: past levels' pictures in a headless Chromium"
       # On the merged index: every leg's platform, its provenance and its
       # SPDX SBOM (one file per image and platform), and the annotations.
       - name: Check the indexes, keep the SBOMs
@@ -921,7 +922,7 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "::error::$TAG is already released"; exit 1
           fi
-          flags=(--verify-tag --title "wow-mcp $VERSION" --notes-file "$RUNNER_TEMP/notes.md")
+          flags=(--verify-tag --title "wow-forever-coach-mcp $VERSION" --notes-file "$RUNNER_TEMP/notes.md")
           if [ "$PRERELEASE" = true ]; then flags+=(--prerelease --latest=false); else flags+=(--latest); fi
           uv run --no-project python tools/level_weights/pack.py --out "$RUNNER_TEMP/weights-pack.zip"
           gh release create "$TAG" "${flags[@]}" "$RUNNER_TEMP/weights-pack.zip"

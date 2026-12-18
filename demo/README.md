@@ -1,6 +1,6 @@
 # The manual's videos
 
-The friends' manual is the help page (`/help/`, built by `wow-stats publish` from
+The friends' manual is the help page (`/help/`, built by `wow-forever-coach publish` from
 `docs/videos/steps.json`) and the start page (`/start`). Its clips live in `docs/videos/media`,
 one per theme (`<name>-dark.mp4`, `<name>-light.mp4`), and ship inside the app. This folder makes
 them, on a throwaway two-person lab on this machine: the real app, a real VictoriaLogs, a fake WoW
@@ -22,7 +22,7 @@ Nothing leaves the machine but the item tables (wago.tools, for names and icons)
 no-op shim first on the takes' PATH, and the takes' shell exits if it resolves to anything else
 (the uninstall line would otherwise stop this Mac's own shipper). The installers run as they do for
 a friend, so their checklist shows the background program as a friend sees it. `demo/lab friend`
-installs with `WOW_STATS_NO_LOAD=1` instead. The shipper only ever reads the fake WoW folder: record.sh
+installs with `WOW_FOREVER_COACH_NO_LOAD=1` instead. The shipper only ever reads the fake WoW folder: record.sh
 stops if the take's config names any other (without a config it reads the real game folder).
 
 | Video | What it shows | Where |

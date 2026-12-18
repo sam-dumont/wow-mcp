@@ -1,7 +1,7 @@
 """tools/test_changed.py picks the tests a change can break.
 
 A snapshot test imports `ui` and runs `dev/seed.py`, and reaches the analysis
-modules only through them: a change there (PRs #110 to #112) skipped
+modules only through them: a change there skipped
 tests/test_layer_pages.py and CI caught the stale snapshot. The selection
 follows the import graph, so a module's tests are every test that reaches it.
 """
@@ -22,8 +22,8 @@ def picked(*paths: str) -> set[str]:
 
 
 def test_an_analysis_module_selects_the_snapshot_that_reaches_it():
-    assert "tests/test_layer_pages.py" in picked("wowstats/analysis/semantic.py")
-    assert "tests/test_layer_pages.py" in picked("wowstats/analysis/duck.py")
+    assert "tests/test_layer_pages.py" in picked("wow_forever_coach/analysis/semantic.py")
+    assert "tests/test_layer_pages.py" in picked("wow_forever_coach/analysis/duck.py")
 
 
 def test_the_seed_script_selects_the_snapshot_it_feeds():

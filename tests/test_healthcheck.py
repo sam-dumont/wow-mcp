@@ -1,18 +1,18 @@
-"""The images' HEALTHCHECK (wowstats/healthcheck.py): which mode, which port."""
+"""The images' HEALTHCHECK (wow_forever_coach/healthcheck.py): which mode, which port."""
 
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from wowstats import healthcheck as hc
+from wow_forever_coach import healthcheck as hc
 
 
 @pytest.mark.parametrize(("cmdline", "mode"), [
-    (b"/app/.venv/bin/python\0/app/.venv/bin/wow-stats\0ui\0", "ui"),
-    (b"/app/.venv/bin/python\0/app/.venv/bin/wow-stats\0publish\0--loop\0", "publish"),
-    (b"wow-stats\0render\0", "render"),
-    (b"/app/.venv/bin/wow-stats\0--version\0", None),
+    (b"/app/.venv/bin/python\0/app/.venv/bin/wow-forever-coach\0ui\0", "ui"),
+    (b"/app/.venv/bin/python\0/app/.venv/bin/wow-forever-coach\0publish\0--loop\0", "publish"),
+    (b"wow-forever-coach\0render\0", "render"),
+    (b"/app/.venv/bin/wow-forever-coach\0--version\0", None),
     (b"/bin/sh\0-c\0sleep 1\0", None),
 ])
 def test_mode(cmdline, mode):

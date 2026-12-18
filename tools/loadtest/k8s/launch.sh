@@ -25,7 +25,7 @@ set -eu
 : "${IMAGE:?set IMAGE to production wow-ui-full image}"
 : "${NODE:?set NODE to a node with memory headroom}"
 REF=${REF:-main}
-REPO=${REPO:-sam-dumont/wow-mcp}
+REPO=${REPO:-sam-dumont/wow-forever-coach-mcp}
 POOL=${POOL:-kubernetes.io/os=linux}
 POOL_KEY=${POOL%%=*}
 POOL_VALUE=${POOL#*=}

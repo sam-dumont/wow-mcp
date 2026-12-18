@@ -38,7 +38,7 @@ const SECTIONS = [
   { dir: "", label: "Start here", pages: [
     { src: "site/pages/index.md", route: "index", label: "Home", hidden: true, meta: {
       template: "splash",
-      description: "wow-stats turns the files WoW Forever and your addons already write into a levelling log: your pace, your next upgrade and where it drops, the dungeon worth running, and an AI assistant that reads it all.",
+      description: "wow-forever-coach turns the files WoW Forever and your addons already write into a levelling log: your pace, your next upgrade and where it drops, the dungeon worth running, and an AI assistant that reads it all.",
       hero: {
         tagline: "A levelling log for WoW Forever: your pace against the route, your next upgrade and where it drops, the dungeon worth running. Made from the files your game and addons already write.",
         // The tour (docs/videos/media, made by demo/), muted; it plays by
@@ -113,10 +113,10 @@ const SECTIONS = [
     { src: "docs/glossary.md", slug: "glossary", label: "Glossary" },
   ] },
   { dir: "project", label: "Project", pages: [
-    { src: "SECURITY.md", slug: "security", label: "Security policy", meta: { description: "How to report a security problem in wow-stats privately, which versions get fixes, and how to check what you run." } },
+    { src: "SECURITY.md", slug: "security", label: "Security policy", meta: { description: "How to report a security problem in wow-forever-coach privately, which versions get fixes, and how to check what you run." } },
   ] },
   { dir: "contribute", label: "Contributing", pages: [
-    { src: "CONTRIBUTING.md", slug: "contributing", label: "How to contribute", meta: { description: "How to propose a change to wow-stats: issues, pull requests, and the checks a change has to pass." } },
+    { src: "CONTRIBUTING.md", slug: "contributing", label: "How to contribute", meta: { description: "How to propose a change to wow-forever-coach: issues, pull requests, and the checks a change has to pass." } },
     { src: "docs/development.md", label: "Development and releases" },
   ] },
 ];
@@ -313,7 +313,7 @@ function main() {
     const { title, body } = splitTitle(text.get(src), label);
     const md = rewrite(body, src, resolver(src)).replaceAll("@BASE@", BASE);
     const meta = {
-      title: route === "index" ? "wow-stats" : title,
+      title: route === "index" ? "wow-forever-coach" : title,
       editUrl: src.startsWith("site/") ? false : `${REPO_URL}/edit/main/${src}`,
       head: route === "404" ? [] : [{ tag: "link", attrs: { rel: "alternate", type: "text/markdown", href: `${BASE}${route}.md` } }],
       ...JSON.parse(JSON.stringify(extra ?? {}).replaceAll("@BASE@", BASE)),
@@ -329,7 +329,7 @@ function main() {
     const file = path.join(OUT, `${route}.md`);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, fm + forSite(md).trimStart());
-    if (route !== "404") llms.push({ route, title: route === "index" ? "wow-stats" : title, label, md });
+    if (route !== "404") llms.push({ route, title: route === "index" ? "wow-forever-coach" : title, label, md });
   }
   // The home page's hero (SECTIONS): the tour and its posters.
   for (const f of ["docs/videos/media/tour-light.mp4", "docs/videos/media/tour-dark.mp4"]) publish(f, "videos");
@@ -418,7 +418,7 @@ function writeLlms(pages) {
     const mine = pages.filter((p) => (s.dir ? p.route.startsWith(`${s.dir}/`) : !p.route.includes("/")));
     return `## ${s.label}\n\n${mine.map((p) => `- [${p.label}](${url(p)})`).join("\n")}`;
   }).join("\n\n");
-  fs.writeFileSync(path.join(PUB, "llms.txt"), `# wow-stats
+  fs.writeFileSync(path.join(PUB, "llms.txt"), `# wow-forever-coach
 
 > A levelling log for World of Warcraft: Forever. A small program on the PC you play on reads what the game and your addons already save, and a web page turns it into your climb: time per level, dungeons, gear upgrades, a journal. An MCP server lets your own AI assistant read it.
 

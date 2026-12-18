@@ -5,8 +5,8 @@ that can't is held back and said, never a red PR.
 read data/game-items.json's build (a manual export) instead of the watched one, so the client-build kind reran it
 at the old build; the 8 December reagent cuts, hotfixes wago.tools never shows, were in neither. The daily exports
 now move with the watch's client-build kind (tools/kb/rebuild.py) and must be at its build. The tables only a game
-client's hotfix cache rebuilds (wowstats.dataversions.HOTFIX_CACHE_TABLES) keep their data at their own build
-until a person reruns them: the rest of the update lands (#761), data_status names them in `client_build_mixed`
+client's hotfix cache rebuilds (wow_forever_coach.dataversions.HOTFIX_CACHE_TABLES) keep their data at their own build
+until a person reruns them: the rest of the update lands, data_status names them in `client_build_mixed`
 and the watch keeps one issue naming the export to rerun (tools/kb/watch.py lag_issue).
 """
 import json
@@ -16,8 +16,8 @@ import sys
 from pathlib import Path
 
 from tests import kbtest
-from wowstats import dataversions
-from wowstats.kb import api
+from wow_forever_coach import dataversions
+from wow_forever_coach.kb import api
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "kb"))

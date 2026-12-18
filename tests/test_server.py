@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from wowstats import ui
+from wow_forever_coach import ui
 
 PW = "a-long-enough-password"
 
@@ -113,14 +113,14 @@ def test_ingest_refuses(run_app, fake_vl):
 def test_ingest_deeply_nested_json_is_a_400(run_app, fake_vl):
     """Review info 1: JSON nested past Python's recursion limit raised
     RecursionError, which the catch-all turned into a 500."""
-    from wowstats import ingest
+    from wow_forever_coach import ingest
 
     assert ingest.parse(b"[" * 200_000) == ([], 1)
     assert ingest.parse(b'{"a":' * 100_000 + b"1" + b"}" * 100_000) == ([], 1)
     srv = run_app(ui.App({"BIND": "127.0.0.1", "VL_URL": fake_vl, "INGEST_PASSWORD": PW}))
     good = {"Authorization": ui._basic("wow", PW).decode()}
     code, _, body = srv.get("/ingest", headers=good, method="POST", data=b"[" * 200_000 + b"\n")
-    assert code == 400 and b"not wow-stats events" in body
+    assert code == 400 and b"not wow-forever-coach events" in body
     assert FakeVL.got == []
 
 
@@ -144,8 +144,8 @@ def test_store_errors_say_a_request_id_not_the_host(run_app, capsys):
 
 
 def test_mcp_store_errors_say_a_request_id_not_the_host(capsys):
-    from wowstats.mcp import tools
-    from wowstats.mcp.store import SourceError
+    from wow_forever_coach.mcp import tools
+    from wow_forever_coach.mcp.store import SourceError
 
     class Down:
         vl_url, vl_archive_url, logs_filter, hot_days, account_id = "http://vl.internal", "", "feed:wow-*", 89, 0
@@ -177,7 +177,7 @@ def test_plan_post_needs_json(run_app, monkeypatch, ctype):
     browser's cached basic credentials and a JSON-shaped body. Only
     application/json starts a plan, and a page can't send that cross-site
     without a preflight this server never grants."""
-    from wowstats.plan import http as plan_http
+    from wow_forever_coach.plan import http as plan_http
 
     ran = []
     monkeypatch.setattr(plan_http, "plan", lambda *a, **k: ran.append(a) or {"markdown": "", "writer": "",

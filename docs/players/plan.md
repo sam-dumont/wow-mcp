@@ -1,6 +1,6 @@
 # Plan your next hours
 
-**For:** players with a wow-stats page.
+**For:** players with a wow-forever-coach page.
 
 The planner turns "I have two hours" into a list: which guide steps in what order, where to stop
 in town, what to skip, and where to log out, at your own pace.

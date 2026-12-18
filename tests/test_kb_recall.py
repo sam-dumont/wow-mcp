@@ -1,7 +1,7 @@
 """The KB recall set (docs/design/coaching.md, section 6): 55 facts a coach needs, each the question a player
 would ask and the KB rows that answer it (tools/answer_review/kb_recall.yaml). Each question goes through the
 KB's real search path (kb.build, KB.search_page: FTS5 and bm25, what kb_search serves), with no model and no
-private data. The test reads row ids, never row text (#547), and guards recall at the recorded baseline: it
+private data. The test reads row ids, never row text, and guards recall at the recorded baseline: it
 fails when fewer facts are found in the first page, so a ranking change that loses a fact is seen, and a change
 that finds more raises the baseline."""
 
@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from wowstats.analysis import kb
+from wow_forever_coach.analysis import kb
 
 SET = Path(__file__).resolve().parents[1] / "tools" / "answer_review" / "kb_recall.yaml"
 DATA = yaml.safe_load(SET.read_text(encoding="utf-8"))

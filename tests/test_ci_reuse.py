@@ -1,5 +1,5 @@
 """tools/release/ci_reuse.py: a release reuses ci.yml's run on its commit only
-when that run tested everything and passed (#751)."""
+when that run tested everything and passed."""
 
 from __future__ import annotations
 

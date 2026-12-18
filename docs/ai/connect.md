@@ -1,6 +1,6 @@
 # Connect your AI
 
-**For:** anyone with a wow-stats page and an AI assistant.
+**For:** anyone with a wow-forever-coach page and an AI assistant.
 
 You add one address to your assistant (an MCP server), log in once, and it reads your
 characters' history when you ask. The thinking runs in your own AI account, at no extra cost.
@@ -11,10 +11,10 @@ characters' history when you ask. The thinking runs in your own AI account, at n
    Your start page shows it.
 2. **Add it to your assistant** as a custom connector ([every client below](#pick-your-client))
    and log in with the account your page uses. Battle.net page: press **Sign in with Battle.net**.
-3. **Ask**: "With wow-stats, plan my next 2 hours, no dungeons." More in
+3. **Ask**: "With wow-forever-coach, plan my next 2 hours, no dungeons." More in
    [Ask about your character](asking.md).
 
-What your assistant reads goes to your AI provider, like anything in your chat. wow-stats never
+What your assistant reads goes to your AI provider, like anything in your chat. wow-forever-coach never
 sees the conversation: [What the assistant can see](asking.md#what-the-assistant-can-see).
 
 ## Pick your client
@@ -23,7 +23,7 @@ Hosting it yourself: claude.ai and ChatGPT need a public HTTPS address and a log
 first ([Your AI](../install.md#your-ai)). Replace `https://wow.example.org/mcp` with yours.
 
 <!-- generated:ai-clients -->
-<!-- From wowstats/mcp/helppage.py (CLIENTS): edit it there, then run tools/manual/generate.py. -->
+<!-- From wow_forever_coach/mcp/helppage.py (CLIENTS): edit it there, then run tools/manual/generate.py. -->
 
 ### Claude (claude.ai, desktop, phone)
 
@@ -90,7 +90,7 @@ codex mcp add wow --url https://wow.example.org/mcp && codex mcp login wow
 {"mcp": {"wow": {"type": "remote", "url": "https://wow.example.org/mcp"}}}
 ```
 
-**It worked when:** Ask "use wow-stats: what's my character doing?": the answer names your character and its level.
+**It worked when:** Ask "use wow-forever-coach: what's my character doing?": the answer names your character and its level.
 
 </details>
 
@@ -120,7 +120,7 @@ https://wow.example.org/mcp
 
 > Not checked end to end yet: the exact path Copilot CLI's login comes back on. If it's refused, tell the owner.
 
-**It worked when:** Ask "use wow-stats: what's my character doing?": the answer names your character and its level.
+**It worked when:** Ask "use wow-forever-coach: what's my character doing?": the answer names your character and its level.
 
 </details>
 
@@ -134,7 +134,7 @@ https://wow.example.org/mcp
 {"mcpServers": {"wow": {"url": "https://wow.example.org/mcp"}}}
 ```
 
-**It worked when:** Ask "use wow-stats: what's my character doing?": the answer names your character and its level.
+**It worked when:** Ask "use wow-forever-coach: what's my character doing?": the answer names your character and its level.
 
 </details>
 
@@ -163,7 +163,7 @@ https://wow.example.org/mcp
 {"context_servers": {"wow": {"url": "https://wow.example.org/mcp"}}}
 ```
 
-**It worked when:** Ask "use wow-stats: what's my character doing?": the answer names your character and its level.
+**It worked when:** Ask "use wow-forever-coach: what's my character doing?": the answer names your character and its level.
 
 </details>
 
@@ -177,7 +177,7 @@ https://wow.example.org/mcp
 https://wow.example.org/mcp
 ```
 
-**It worked when:** Ask "use wow-stats: what's my character doing?": the answer names your character and its level.
+**It worked when:** Ask "use wow-forever-coach: what's my character doing?": the answer names your character and its level.
 
 </details>
 
@@ -191,7 +191,7 @@ https://wow.example.org/mcp
 https://wow.example.org/mcp
 ```
 
-**It worked when:** Ask "use wow-stats: what's my character doing?": the answer names your character and its level.
+**It worked when:** Ask "use wow-forever-coach: what's my character doing?": the answer names your character and its level.
 
 </details>
 
@@ -205,7 +205,7 @@ https://wow.example.org/mcp
 {"mcpServers": {"wow": {"url": "https://wow.example.org/mcp"}}}
 ```
 
-**It worked when:** Ask "use wow-stats: what's my character doing?": the answer names your character and its level.
+**It worked when:** Ask "use wow-forever-coach: what's my character doing?": the answer names your character and its level.
 
 </details>
 
@@ -221,7 +221,7 @@ https://wow.example.org/mcp
 
 > Not checked yet: where Windsurf sends your browser back after the login. If it's refused, tell the owner.
 
-**It worked when:** Ask "use wow-stats: what's my character doing?": the answer names your character and its level.
+**It worked when:** Ask "use wow-forever-coach: what's my character doing?": the answer names your character and its level.
 
 </details>
 
@@ -232,11 +232,11 @@ https://wow.example.org/mcp
 Claude Code next to the compose kit needs no port and no login. From `deploy/compose`:
 
 ```sh
-claude mcp add wow-stats -- docker compose -f "$PWD/compose.yaml" exec -T ui wow-stats mcp-stdio
+claude mcp add wow-forever-coach -- docker compose -f "$PWD/compose.yaml" exec -T ui wow-forever-coach mcp-stdio
 ```
 
 Other clients: command `docker`, arguments
-`compose -f /path/to/deploy/compose/compose.yaml exec -T ui wow-stats mcp-stdio`. One person only:
+`compose -f /path/to/deploy/compose/compose.yaml exec -T ui wow-forever-coach mcp-stdio`. One person only:
 a shared install needs the HTTPS address so it knows who's asking.
 
 ## When it doesn't work
@@ -251,7 +251,7 @@ a shared install needs the HTTPS address so it knows who's asking.
 
 Claude kept a login from before the server changed.
 
-**Fix:** Remove the wow-stats connector in Claude, add it again with the same address, and connect once more.
+**Fix:** Remove the wow-forever-coach connector in Claude, add it again with the same address, and connect once more.
 
 </details>
 
@@ -260,7 +260,7 @@ Claude kept a login from before the server changed.
 <details>
 <summary>Why, and the fix</summary>
 
-A login request is good for a few minutes and once. A login tab left open, or a second login started in another tab, sends you round again. A sign-in page that keeps returning means you're signed in there with an account that has no wow-stats access.
+A login request is good for a few minutes and once. A login tab left open, or a second login started in another tab, sends you round again. A sign-in page that keeps returning means you're signed in there with an account that has no wow-forever-coach access.
 
 **Fix:** Close every login tab, start the connection again from the client and sign in straight away. Sign-in page loop: sign out there (or use a private window) and sign in with the account your page uses.
 
@@ -273,7 +273,7 @@ A login request is good for a few minutes and once. A login tab left open, or a 
 
 Added is not enabled: most clients connect a server but leave it off for a chat, or wait for you to log in.
 
-**Fix:** claude.ai: turn the connector on for the chat (the tools menu under the message box). Claude Code: `/mcp` must show wow as connected, not "needs authentication". ChatGPT: developer mode on and the connector picked for the chat. VS Code: start the server from mcp.json and use agent mode. Then name it: "use wow-stats to plan my next 2 hours".
+**Fix:** claude.ai: turn the connector on for the chat (the tools menu under the message box). Claude Code: `/mcp` must show wow as connected, not "needs authentication". ChatGPT: developer mode on and the connector picked for the chat. VS Code: start the server from mcp.json and use agent mode. Then name it: "use wow-forever-coach to plan my next 2 hours".
 
 </details>
 

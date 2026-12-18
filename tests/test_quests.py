@@ -1,4 +1,4 @@
-"""Which quests a character has done (wowstats.quests): every source the
+"""Which quests a character has done (wow_forever_coach.quests): every source the
 kit reads, the chain inference, and the shipper's readers of Questie and
 Altoholic's DataStore_Quests on files shaped like the real ones.
 
@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import ingest, logsql, quests
-from wowstats.plan import dungeonview
+from wow_forever_coach import ingest, logsql, quests
+from wow_forever_coach.plan import dungeonview
 
 UNSENT_LETTER, BAZIL_THREDD, STOCKADE_RIOTS = 373, 389, 391
 # tests/data/quests-forever: DataStore_Quests.lua and Questie.lua in the
@@ -95,7 +95,7 @@ def test_every_source_joins_in_trust_order():
 
 
 def test_the_logsql_reads_answer_from_the_cache():
-    """Q_RECORDS and Q_SNAPSHOTS run on wowstats.logsql (the event cache),
+    """Q_RECORDS and Q_SNAPSHOTS run on wow_forever_coach.logsql (the event cache),
     as views.gear and the MCP's gear tool ask them."""
     rows = [{"_time": "2026-11-19T09:00:00Z", "feed": "wow-recorder", "char": "Testpriest-Fixture", "kind": "turnin",
              "quest_id": str(BAZIL_THREDD)},
@@ -133,7 +133,7 @@ def long_history(n: int, ids_each: int = 0, proof: int = 5) -> list[dict]:
 
 def test_the_live_readers_see_every_snapshot_like_the_planner():
     """Review 2 of 0.7.0: Q_SNAPSHOTS kept the newest 20 snapshots while the
-    planner (wowstats.plan.facts.gather) reads every event. A quest only the
+    planner (wow_forever_coach.plan.facts.gather) reads every event. A quest only the
     oldest of 25 says is done was done for the planner and not for Gear, the
     Overview or the MCP. Every reader now gets the same answer."""
     cf = 'char:="Testpriest-Fixture"'
@@ -275,7 +275,7 @@ def worn(t: str, *items: int) -> dict:
 
 
 def built(rows):
-    from wowstats.analysis import prep
+    from wow_forever_coach.analysis import prep
     return prep.build(rows, CHAR)
 
 
@@ -289,7 +289,7 @@ def test_a_quest_handed_in_with_the_recorder_off_is_done_inferred():
     """Accepted while the Recorder ran, no hand-in, its only-this-quest
     reward worn later: done (inferred), with the reason, closed when the
     sheet first showed it; the planner's open quests leave it out."""
-    from wowstats.plan import facts
+    from wow_forever_coach.plan import facts
 
     rows = [rec("2026-11-10T18:00:00Z", "accept", quest_id=POWER_OVERWHELMING),
             rec("2026-11-10T18:05:00Z", "kill"), worn("2026-11-10T21:00:00Z", VIOLET_SASH),
@@ -308,7 +308,7 @@ def test_a_quest_handed_in_with_the_recorder_off_is_done_inferred():
 
 
 def test_a_generic_reward_leaves_the_quest_open():
-    from wowstats.plan import facts
+    from wow_forever_coach.plan import facts
 
     item, quest = SHINY_RED_APPLE, GIVE_GERARD_A_DRINK
     assert quests.reward_quest(item) is None
@@ -336,7 +336,7 @@ def test_the_log_after_a_fail_a_late_start_and_a_same_instant_hand_in():
     open quests read these rows: before, it took the newest of the quest's
     records, and a complete and a hand-in on one timestamp could leave a
     handed-in quest open (the demo's Willix the Importer)."""
-    from wowstats.plan import facts
+    from wow_forever_coach.plan import facts
 
     db = built([rec("2026-11-10T18:00:00Z", "accept", quest_id=GIVE_GERARD_A_DRINK),
                 rec("2026-11-10T18:05:00Z", "fail", quest_id=GIVE_GERARD_A_DRINK),
@@ -360,7 +360,7 @@ def test_the_log_after_a_fail_a_late_start_and_a_same_instant_hand_in():
 def test_the_analysis_sees_it_done():
     """play_sql's DuckDB mirror (what the analysis queries) and the
     semantic layer's quests view carry the status and the reason."""
-    from wowstats.analysis import duck
+    from wow_forever_coach.analysis import duck
 
     db = built([rec("2026-11-10T18:00:00Z", "accept", quest_id=POWER_OVERWHELMING),
                 worn("2026-11-10T21:00:00Z", VIOLET_SASH)])
@@ -390,12 +390,12 @@ def _bags(t: str) -> dict:
 
 @pytest.fixture
 def sash_sold(tmp_path, monkeypatch):
-    """Power Overwhelming handed in with the Recorder off (#33): its accept
+    """Power Overwhelming handed in with the Recorder off: its accept
     recorded, Violet Sash worn on the 10th, gone from the sheet and the bags
     on the 12th (sold or replaced). Served by the VictoriaLogs stand-in."""
     from tests import degraded as D
-    from wowstats import ui
-    from wowstats.plan import planner
+    from wow_forever_coach import ui
+    from wow_forever_coach.plan import planner
 
     monkeypatch.setenv("WOW_ITEMS", "off")
     rows = [rec("2026-11-10T18:00:00Z", "accept", quest_id=POWER_OVERWHELMING, level=32, zone="Stormwind City"),
@@ -418,9 +418,9 @@ def test_a_completed_quest_stays_completed_after_its_reward_is_gone(sash_sold):
     """The sash proved the hand-in once; selling or replacing it doesn't
     undo it. Gear (page and MCP), the Overview's advice (next steps,
     next_moves), the planner and the dungeon picks never offer it again."""
-    from wowstats.mcp import tools as T
-    from wowstats.mcp.store import Store as MStore
-    from wowstats.plan import planner
+    from wow_forever_coach.mcp import tools as T
+    from wow_forever_coach.mcp.store import Store as MStore
+    from wow_forever_coach.plan import planner
 
     env, app = sash_sold
 
@@ -472,8 +472,8 @@ def sash_on_battlenet(tmp_path, monkeypatch):
     import time as _time
 
     from tests import degraded as D
-    from wowstats import ui
-    from wowstats.plan import planner
+    from wow_forever_coach import ui
+    from wow_forever_coach.plan import planner
 
     monkeypatch.setenv("WOW_ITEMS", "off")
     who = {"character": CHAR, "account_id": "0"}
@@ -499,9 +499,9 @@ def test_a_reward_battlenet_says_is_worn_proves_its_quest_everywhere(sash_on_bat
     proof. Gear (page and MCP), the Overview's advice, the planner (quests
     done, open quests) and the dungeon picks all count the quest done; the
     MCP only when the person lets Battle.net data reach the model."""
-    from wowstats.mcp import tools as T
-    from wowstats.mcp.store import Store as MStore
-    from wowstats.plan import planner
+    from wow_forever_coach.mcp import tools as T
+    from wow_forever_coach.mcp.store import Store as MStore
+    from wow_forever_coach.plan import planner
 
     env, app = sash_on_battlenet
 

@@ -4,7 +4,7 @@ The API compiles each `output_config.format` schema into a grammar. Its document
 (platform.claude.com, structured outputs, "Schema complexity limits"): 24 optional parameters, 16 parameters
 with union types; past them, an internal limit on the grammar's size with no published number, which answers
 400 "The compiled grammar is too large". Neither the schema's bytes nor its enums predict that one: the meta
-pass's schema was refused at 4,404 bytes and 82 enum values (8 Dec 2026, after #627) where it had compiled at
+pass's schema was refused at 4,404 bytes and 82 enum values (8 Dec 2026, after) where it had compiled at
 4,090 and 91; what had grown was its structure (a fact object nested in each statement).
 
 So the meta pass isn't constrained by the API any more: its schema goes in the system prompt and code holds

@@ -1,4 +1,4 @@
-/* The live parts of the person's own pages (wowstats.account): on /start
+/* The live parts of the person's own pages (wow_forever_coach.account): on /start
    the state (set up, or is it working?), the install command, the addon
    ticks and the folded extras; on /settings the toggles. Writes are
    JSON POSTs to /api/me/...; nothing here builds HTML from a string. */
@@ -92,7 +92,7 @@
   }
   // ---------------------------------------------------------------- start
 
-  // The page has one state at a time (wowstats.account.live_start_page):
+  // The page has one state at a time (wow_forever_coach.account.live_start_page):
   // name (no address: the owner has a name to fix), new (not installed),
   // wait (installed in the last 15 minutes, nothing
   // yet), none (installed, nothing ever arrived), ok (data arrives).
@@ -191,7 +191,7 @@
   // reserved. Friends never pick one (the owner sets it), so there is
   // nothing for them to do but wait; the page picks the fix up by itself.
   function nameMissing() {
-    if (ME.owner) return "Your page has no address: set WOW_OWNER_SLUG and restart wow-stats.";
+    if (ME.owner) return "Your page has no address: set WOW_OWNER_SLUG and restart wow-forever-coach.";
     return "Your page's address needs a fix from the person who runs this site. " +
       "Nothing to do on your side: this page carries on once it's fixed.";
   }
@@ -378,7 +378,7 @@
     });
     if (state === "name" && ME.owner) {
       fill("name-head").textContent = "Your page has no address";
-      fill("name-lead").textContent = "Set WOW_OWNER_SLUG and restart wow-stats.";
+      fill("name-lead").textContent = "Set WOW_OWNER_SLUG and restart wow-forever-coach.";
     }
     if (state === "new") installBox();
     resetBox();

@@ -1,6 +1,6 @@
-"""What a quest reward really takes (wowstats.questwork), on the shipped data
+"""What a quest reward really takes (wow_forever_coach.questwork), on the shipped data
 files: the route's hand-in, the chain, the foe, a dungeon, a hidden gate;
-and the drops of a creature nobody names or measured (wowstats.gear).
+and the drops of a creature nobody names or measured (wow_forever_coach.gear).
 
 Owner, 2026-11-25: "there are a few recos here that are easier said than
 done". A level-37 Alliance character was sent to Big Game Hunter (King
@@ -13,12 +13,12 @@ from dataclasses import replace
 
 import pytest
 
-from wowstats import itemdata, quests, questwork
-from wowstats.gear import bis as gearbis
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import sources as gearsources
-from wowstats.gear import tables as geartables
-from wowstats.questwork import EASY, HARD, LONG_SHOT, SOME, Position
+from wow_forever_coach import itemdata, quests, questwork
+from wow_forever_coach.gear import bis as gearbis
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import sources as gearsources
+from wow_forever_coach.gear import tables as geartables
+from wow_forever_coach.questwork import EASY, HARD, LONG_SHOT, SOME, Position
 
 STV_40 = "forever/alliance/40-50/01-stranglethorn-vale"
 ARATHI = "forever/alliance/30-40/05-arathi-highlands"
@@ -123,7 +123,7 @@ def _who(level=37):
 def test_a_creature_drop_says_who_and_the_rate(ref, item_id):
     """Every creature drop names its creature (never `NPC <id>`), its level when the data has one, and the
     rate the data gives, or says none is known. Which creatures ForeverDB.net lists, and their kill counts,
-    move with every refresh (NPC 268423 left Ogre Magi's Mantle on 2026-11-30, #430), so the expected text
+    move with every refresh (NPC 268423 left Ogre Magi's Mantle on 2026-11-30), so the expected text
     is read from each source, not pinned."""
     srcs = _sources(ref, item_id, _who())
     drops = [s for s in srcs if s["kind"] == "drop" and s.get("npc_id")]
@@ -150,7 +150,7 @@ def test_library_ring_names_the_guide_and_checks_the_documented_side(ref):
     ring = sources[0]
     assert (ring["quest_id"], ring["choices"], ring["effort"]) == (79536, 2, "hard")
     # Polestar's Library Books guide names it until ForeverDB.net sees the reward in Forever, which then
-    # credits it (2026-12-05, #533: "seen in Forever"): the basis is the one the bundled source gives.
+    # credits it (2026-12-05: "seen in Forever"): the basis is the one the bundled source gives.
     [raw] = [x for x in ref.data["sources"]["281635"] if x.get("quest") == 79536]
     assert ring["via"] == raw["via"] and ring["basis"] == gearsources._basis(raw)["basis"]
     assert ring["basis"] in ("Polestar's Library Books guide", itemdata.BASIS.get(raw.get("label") or ""))

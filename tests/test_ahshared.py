@@ -1,4 +1,4 @@
-"""The install's shared auction scans (wowstats.ahshared), on the SQLite
+"""The install's shared auction scans (wow_forever_coach.ahshared), on the SQLite
 store (one file per person, the shared space its own file): a scan serves
 every character of its ruleset and faction, whoever scanned it, and carries
 nothing about who that was. Made-up characters and prices only."""
@@ -11,8 +11,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from wowstats import ahshared, ahsource, eventstore
-from wowstats.stores import Store
+from wow_forever_coach import ahshared, ahsource, eventstore
+from wow_forever_coach.stores import Store
 
 # A day before collection, not yesterday's midnight: a run that collects before
 # midnight UTC and tests after it would see a two-day-old scan, past FRESH_DAYS.
@@ -91,7 +91,7 @@ def test_a_scan_serves_its_ruleset_and_faction_and_says_nothing_of_who(lab):
 
 def test_a_character_record_names_the_realm_the_long_way_and_still_gets_its_ruleset(lab):
     """Forever's client realm name is "<cluster> Realm <n> <ruleset>"; Auctionator's key is the
-    ruleset alone (wowstats.ahsource.ruleset_key). Dora never scans and gets Ada's scan."""
+    ruleset alone (wow_forever_coach.ahsource.ruleset_key). Dora never scans and gets Ada's scan."""
     loc, people, upload = lab
     upload(ADA, character(ADA, "Fixture Realm 1 Normal", "Alliance"), price(ADA, "Normal", 505, 400, "Alliance"))
     upload(DORA, character(DORA, "Fixture Realm 1 Normal", "Alliance"))
@@ -113,8 +113,8 @@ def test_the_neutral_house_serves_both_sides_of_its_ruleset(lab):
 def test_market_trends_and_planned_loot_stay_in_one_house(lab, shared):
     from types import SimpleNamespace
 
-    from wowstats.mcp import tools
-    from wowstats.plan import facts
+    from wow_forever_coach.mcp import tools
+    from wow_forever_coach.plan import facts
 
     loc, people, upload = lab
     own = people[ADA]
@@ -144,8 +144,8 @@ def test_market_trends_and_planned_loot_stay_in_one_house(lab, shared):
 def test_scanning_another_house_cannot_change_the_characters_side(lab, shared, alias, side_fields, scan_faction):
     from types import SimpleNamespace
 
-    from wowstats.mcp import tools
-    from wowstats.plan import facts
+    from wow_forever_coach.mcp import tools
+    from wow_forever_coach.plan import facts
 
     loc, people, upload = lab
     name = ADA.replace("-", " ") if alias else ADA
@@ -183,7 +183,7 @@ def test_neutral_market_is_a_fallback_and_never_merged_with_a_side():
 
 @pytest.mark.parametrize("shared", [False, True])
 def test_an_unknown_side_still_has_a_known_ruleset(lab, shared):
-    from wowstats.plan import facts
+    from wow_forever_coach.plan import facts
 
     loc, people, upload = lab
     own = people[ADA]
@@ -214,9 +214,9 @@ def test_realm_only_prices_stay_private_even_with_a_known_race(lab):
 def test_only_one_of_the_selected_characters_own_keys_sets_the_default(lab, shared, label):
     from types import SimpleNamespace
 
-    from wowstats.analysis import runner
-    from wowstats.mcp import tools
-    from wowstats.plan import facts
+    from wow_forever_coach.analysis import runner
+    from wow_forever_coach.mcp import tools
+    from wow_forever_coach.plan import facts
 
     loc, people, upload = lab
     own = people[BRAM]
@@ -325,7 +325,7 @@ def test_prune_daily_runs_once_a_day_and_a_friends_deletion_leaves_it(lab, monke
 
 
 def test_prune_without_a_delete_api_logs_once_and_skips(monkeypatch):
-    from wowstats.stores import SourceError
+    from wow_forever_coach.stores import SourceError
 
     class Refusing:
         def delete(self, *a, **k):
@@ -341,13 +341,13 @@ def test_prune_without_a_delete_api_logs_once_and_skips(monkeypatch):
 
 
 def test_a_name_search_reads_the_matching_items_days_only(lab, monkeypatch):
-    """#680: a search read every day of the whole house and filtered by name
+    """A search read every day of the whole house and filtered by name
     after, so 16 parallel searches held 16 houses and OOM-killed the
     server. It now reads the house's index (one row per item) and the day
     rows of the matching items only."""
     from types import SimpleNamespace
 
-    from wowstats.mcp import tools
+    from wow_forever_coach.mcp import tools
 
     loc, people, upload = lab
     days = [(DAY - timedelta(days=d)) for d in range(3)]
@@ -377,11 +377,11 @@ def test_a_name_search_reads_the_matching_items_days_only(lab, monkeypatch):
 
 
 def test_writ_search_pages_narrows_by_phrase_and_prices_a_list_in_one_call(lab, monkeypatch):
-    """#708: 150 writs could not be paged past 100, "Writ: R" matched every
+    """150 writs could not be paged past 100, "Writ: R" matched every
     writ (each has "writ:" and an r), and pricing a list was one call an item."""
     from types import SimpleNamespace
 
-    from wowstats.mcp import tools
+    from wow_forever_coach.mcp import tools
 
     loc, people, upload = lab
     stems = ["Runecloth Bag", "Wild Leather Helmet", "Wicked Mithril Blade"]
@@ -447,11 +447,11 @@ def test_reads_asked_together_share_one_answer():
 
 
 def test_whole_house_lists_asked_together_read_the_house_once(lab, monkeypatch):
-    """#680: price lists without a name read every day of the house; a
+    """Price lists without a name read every day of the house; a
     burst of them now reads it once, and a new scan is read at once."""
     from types import SimpleNamespace
 
-    from wowstats.mcp import common, tools
+    from wow_forever_coach.mcp import common, tools
 
     loc, people, upload = lab
     upload(ADA, character(ADA, "Normal", "Alliance"), *(price(ADA, "Normal", i, 500 + i, "Alliance")
@@ -479,8 +479,8 @@ def test_whole_house_lists_asked_together_read_the_house_once(lab, monkeypatch):
 
 
 def test_planner_latest_price_matches_full_model_on_sparse_and_revised_scans(monkeypatch):
-    from wowstats import storemodels
-    from wowstats.plan import facts
+    from wow_forever_coach import storemodels
+    from wow_forever_coach.plan import facts
 
     rows = [
         {"item_key": "7", "item_id": "7", "t": "2026-11-02T12:00:00Z", "lo": "20"},
@@ -506,7 +506,7 @@ def test_whole_house_prices_are_summarized_once_per_scan_not_per_character(monke
     are copies: changing one leaves the next answer as it was."""
     from types import SimpleNamespace
 
-    from wowstats.mcp import markettools, reads, tools
+    from wow_forever_coach.mcp import markettools, reads, tools
 
     t = datetime.now(UTC) - timedelta(days=1)
     raw = [{"item_key": str(i), "scan_day": t.date().isoformat(), "ruleset": "PvE", "faction": f,
@@ -542,7 +542,7 @@ def test_blackwater_beside_the_factions_house(lab, shared):
     day, buy_there when it costs less there, sell_there when it nets more after its 15% cut (5% at Alliance)."""
     from types import SimpleNamespace
 
-    from wowstats.mcp import tools
+    from wow_forever_coach.mcp import tools
 
     loc, people, upload = lab
     scanner = DORA if shared else ADA

@@ -1,4 +1,4 @@
-"""The profession advice's method (wowstats.crafting, wowstats.ahsource):
+"""The profession advice's method (wow_forever_coach.crafting, wow_forever_coach.ahsource):
 the sale value of a made item, the auction deposit, the craft counts with
 a margin for bad luck, the patterns Polestar's guide buys, and the route
 picked by gold net of resale. Rules from Crafter's Journal (GPL-3.0, read,
@@ -7,7 +7,7 @@ on the committed craft data (data/craft-reference.json)."""
 
 import pytest
 
-from wowstats import ahsource, craftdata, crafting
+from wow_forever_coach import ahsource, craftdata, crafting
 
 TAILORING = 197
 BELT, CORD = 18402, 1257462  # Runecloth Belt (known at 226), Ghostweave Cord (Pattern 254074)

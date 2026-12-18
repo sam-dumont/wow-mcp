@@ -6,7 +6,8 @@ together (ci.yml runs both with --durations 0, and a runner's times are
 what the split is for; leave the browser logs out and the browser files
 lose their times, and their split goes by count again):
 
-    for j in <the pytest jobs' ids>; do gh api repos/sam-dumont/wow-mcp/actions/jobs/$j/logs > $j.log; done
+    for j in <the pytest jobs' ids>; do gh api repos/sam-dumont/wow-forever-coach-mcp/actions/jobs/$j/logs > $j.log;
+    done
     uv run python tools/shard_times.py *.log
 
 or from a local run of the whole suite (`--durations=0`), whose

@@ -67,7 +67,7 @@ def main(argv: list[str]) -> int:
     import time_machine
 
     from tests import degraded as D
-    from wowstats.stores import parse_t
+    from wow_forever_coach.stores import parse_t
 
     if a.events:
         if not a.char:
@@ -100,7 +100,7 @@ def main(argv: list[str]) -> int:
                "FASTMCP_CHECK_FOR_UPDATES": "off"}
         env.update(dict(kv.split("=", 1) for kv in a.env))
         os.environ.update(env)
-        from wowstats import ui
+        from wow_forever_coach import ui
 
         app = ui.App(dict(os.environ))
         app.port = 0
@@ -109,10 +109,10 @@ def main(argv: list[str]) -> int:
         if app.mcp is None:
             sys.exit("no MCP endpoint: the `mcp` extra is missing from this environment")
         mcp = app.mcp.start()
-        # The page's answers built as a server builds them (wowstats.prebuilt,
+        # The page's answers built as a server builds them (wow_forever_coach.prebuilt,
         # ui.main), in the background: the MCP never reads them, and what
         # opens the page (shot.py) waits for /healthz to say they are in.
-        from wowstats import prebuilt
+        from wow_forever_coach import prebuilt
 
         prebuilt.start(lambda: [app])
         base = f"http://127.0.0.1:{srv.server_address[1]}"

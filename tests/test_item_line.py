@@ -5,7 +5,7 @@ chest"; the doll, under the slot, "70% → 91% with the best at hand".
 The 0.7.0 tour showed three forms: "17% → 82% on your head" on the moves,
 "▲ 17% → 82% at hand" on the doll, "HEAD 17% → 100%" on the Upgrades list
 and "(0% → 100%)" in Back in time. One helper a side now: web/app.js upText
-(its doll form included) and wowstats/gear gain_words, which the MCP's
+(its doll form included) and wow_forever_coach/gear gain_words, which the MCP's
 item rows carry as `line`. This file checks nobody builds one by hand, the
 pair rule behind the doll's "at hand" for rings and trinkets, and the MCP's
 lines on the demo. The page's words are run under node in
@@ -22,15 +22,15 @@ import pytest
 from tests import degraded as D
 from tests.slices.harness import call_every_page
 from tests.test_gear import WORN, sheet
-from wowstats import rates, ui
-from wowstats.gear import advice as gearadvice
-from wowstats.gear import bis as gearbis
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import sources as gearsources
-from wowstats.gear import tables as geartables
-from wowstats.mcp import tools as T
-from wowstats.mcp.store import Store as MStore
-from wowstats.plan import planner
+from wow_forever_coach import rates, ui
+from wow_forever_coach.gear import advice as gearadvice
+from wow_forever_coach.gear import bis as gearbis
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import sources as gearsources
+from wow_forever_coach.gear import tables as geartables
+from wow_forever_coach.mcp import tools as T
+from wow_forever_coach.mcp.store import Store as MStore
+from wow_forever_coach.plan import planner
 
 ROOT = Path(__file__).resolve().parent.parent
 LINE = re.compile(r"^(empty|\d+%) → \d+% on your [a-z ]+$|^\+\d+\.\d points$")
@@ -76,14 +76,14 @@ def test_the_doll_says_it_with_the_helper():
 
 def test_the_server_builds_item_lines_in_one_place():
     found = []
-    for f in sorted((ROOT / "wowstats").rglob("*.py")):
+    for f in sorted((ROOT / "wow_forever_coach").rglob("*.py")):
         for n, ln in _code(f.read_text(encoding="utf-8"), "#"):
             if re.search(r"f[\"'].*→", ln) and "%" in ln:
                 found.append((str(f.relative_to(ROOT)), n))
-    assert [p for p, _ in found] == ["wowstats/gear/bis.py"], found
+    assert [p for p, _ in found] == ["wow_forever_coach/gear/bis.py"], found
 
 
-# --- the doll's "at hand" for a pair (#69's rule) ------------------------------
+# --- the doll's "at hand" for a pair (an earlier change's rule) ------------------------------
 
 @pytest.fixture(scope="module")
 def ref():
@@ -233,14 +233,14 @@ def test_nibbet_gear_options_keep_both_bad_mojo_mask_bosses(ctx):
     # 2026-12-15 intellect is what its pool saves (0.155 a point at 41-50, was 0.92), so the mask's 21
     # intellect no longer beats the worn head: the sources are read with the head slot empty, where the mask
     # is an upgrade whatever the weights.
-    from wowstats.gear.dungeons import gear_args
+    from wow_forever_coach.gear.dungeons import gear_args
 
     gi = app.views.gear_inputs(D.CHAR)
     sheet = {**gi["sheet"], "items": [x for x in gi["sheet"]["items"] if x.get("slot") != 1]}
     every = gearadvice.advise(gearrefdata.reference(), sheet, every=True, **gear_args(gi))["upgrades_all"]
     page = next(u for u in every if u["item_id"] == 9470)
     # Each boss's rate is the bundled data's, through the few-kills rule (under MIN_DROP_KILLS kills: unknown).
-    # Both move with ForeverDB.net's kill counts (Nekrum 25% to 33.33% on 2026-11-30, #430), so they are read.
+    # Both move with ForeverDB.net's kill counts (Nekrum 25% to 33.33% on 2026-11-30), so they are read.
     raw = {s.get("npc_name"): s for s in gearrefdata.reference().data["sources"]["9470"] if s.get("npc_name")}
     bosses = {f"{s['boss']} in {s['zone']}": s["chance_pct"] for s in page["sources"] if s["kind"] == "drop"}
     assert {"Nekrum Gutchewer in Zul'Farrak", "Shadowpriest Sezz'ziz in Zul'Farrak"} <= set(bosses)
@@ -250,14 +250,14 @@ def test_nibbet_gear_options_keep_both_bad_mojo_mask_bosses(ctx):
 
 
 def no_links(v):
-    """An answer without the `wowhead` links tools.call adds (wowstats.mcp.wowhead.annotate)."""
+    """An answer without the `wowhead` links tools.call adds (wow_forever_coach.mcp.wowhead.annotate)."""
     if isinstance(v, dict):
         return {k: no_links(x) for k, x in v.items() if not (k == "wowhead" or k.endswith("_wowhead"))}
     return [no_links(x) for x in v] if isinstance(v, list) else v
 
 
 def test_nibbet_dungeon_handins_and_unfinished_armory_agree_across_tools(ctx):
-    from wowstats import redact
+    from wow_forever_coach import redact
 
     c, app = ctx
     # The MCP's answers carry the Wowhead links the panel adds itself: compared without them.
@@ -267,7 +267,7 @@ def test_nibbet_dungeon_handins_and_unfinished_armory_agree_across_tools(ctx):
     moves = no_links(T.call(c, "next_moves", {"char": D.CHAR})["answer"])
     shown = 0
     # The fixture's dungeons with hand-ins, whichever of them is worth a
-    # move at its pace (the numbers are the data's, not pinned: #547).
+    # move at its pace (the numbers are the data's, not pinned:).
     for name in ("Zul'Farrak", "Razorfen Downs", "Uldaman"):
         b = next(b for b in blocks if b["name"] == name)
         option = next(d for d in options if d["name"] == name)
@@ -306,7 +306,7 @@ def test_nibbet_dungeon_handins_and_unfinished_armory_agree_across_tools(ctx):
             "In the Name of the Light. The hand-in also needs Library and Cathedral")
         assert armory["gain"]["handins"] == armory["quest_rewards"] == []
         assert armory["gain"]["upgrades"] == armory["gain"]["xp_quests"] == 0
-        # Counted, however many the drop data holds (not pinned: #547).
+        # Counted, however many the drop data holds (not pinned:).
         assert armory["gain"]["drop_upgrades"] >= 0 and armory["gain"]["unknown_drop_rates"] == 0
         # The multi-wing quest's reward waits with it, when it is an upgrade: Orb of Lorica (10 intellect,
         # 6 spell power) no longer is against the worn staff since intellect is what its pool saves.

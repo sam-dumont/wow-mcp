@@ -3,7 +3,7 @@ hash, and the GitHub calls (through `gh`) that keep one issue per change.
 
 Pages are untrusted data: their text is hashed, or handed to the model as
 data (tools/kb/refresh.py); nothing in it is run or followed. Their invisible
-characters (wowstats.text.invisible: the Tags block, bidi controls,
+characters (wow_forever_coach.text.invisible: the Tags block, bidi controls,
 zero-width ones) are stripped here, before any hash or model sees the text.
 Stdlib only, so the watcher runs without the project's dependencies.
 """
@@ -25,10 +25,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from wowstats import project  # noqa: E402 - stdlib only, like this file
-from wowstats.text import invisible  # noqa: E402 - stdlib only, like this file
+from wow_forever_coach import project  # noqa: E402 - stdlib only, like this file
+from wow_forever_coach.text import invisible  # noqa: E402 - stdlib only, like this file
 
-UA = f"wow-stats-kb-watch (+{project.SOURCE_URL})"
+UA = f"wow-forever-coach-kb-watch (+{project.SOURCE_URL})"
 TIMEOUT = 30
 
 
@@ -132,7 +132,7 @@ def official_version(kind: str, body: bytes) -> str | None:
 
 # A discourse thread the watch found but no official pass has read yet: none of its staff posts read, in
 # the format official_version gives a thread with staff posts (refresh.read_posts reads it as 0, so every
-# staff post is read). 2026-12-08 (#694): an empty `known` broke every reader that parses the format.
+# staff post is read). 2026-12-08: an empty `known` broke every reader that parses the format.
 UNREAD = "0 posts, staff"
 
 
@@ -297,18 +297,18 @@ def keep_issue(gh, kind: str, label: str, title: str, body: str | None,
 
 
 def kb_cli(*args: str) -> str:
-    """`python -m wowstats.kb ARGS` (the commands that move the KB file itself: the tools reach the file only
-    through wowstats.kb.api); its standard output."""
+    """`python -m wow_forever_coach.kb ARGS` (the commands that move the KB file itself: the tools reach the file only
+    through wow_forever_coach.kb.api); its standard output."""
     root = Path(__file__).resolve().parents[2]
-    r = subprocess.run([sys.executable, "-m", "wowstats.kb", *args], cwd=root, capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-m", "wow_forever_coach.kb", *args], cwd=root, capture_output=True, text=True)
     if r.returncode:
-        raise RuntimeError(f"python -m wowstats.kb {args[0]}: {(r.stderr or r.stdout).strip()[-300:]}")
+        raise RuntimeError(f"python -m wow_forever_coach.kb {args[0]}: {(r.stderr or r.stdout).strip()[-300:]}")
     return r.stdout
 
 
 class kb_at:  # noqa: N801 - a context manager, used like a function
     """The KB as it was at a git ref (its data/kb.lock and data/kb-changes/), in use for the block
-    (wowstats.kb.api.use): the gates' and the summaries' base.
+    (wow_forever_coach.kb.api.use): the gates' and the summaries' base.
 
         with web.kb_at("origin/main"):
             api.document("watch.json")   # main's
@@ -320,7 +320,7 @@ class kb_at:  # noqa: N801 - a context manager, used like a function
     def __enter__(self) -> Path:
         import tempfile
 
-        from wowstats.kb import api
+        from wow_forever_coach.kb import api
 
         self._tmp = tempfile.TemporaryDirectory(prefix="kb-at-")
         p = Path(self._tmp.name) / "base.db"

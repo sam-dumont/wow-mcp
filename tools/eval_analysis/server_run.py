@@ -1,5 +1,5 @@
 """The evaluation's `server` client: the server's own analysis runner
-(wowstats.mcp.auto.Runner, what a self-hosted server runs on its
+(wow_forever_coach.mcp.auto.Runner, what a self-hosted server runs on its
 timer) over one scenario's events, in a process of its own.
 
     uv run --extra mcp --extra analysis-openai python tools/eval_analysis/server_run.py \\
@@ -66,7 +66,7 @@ class SharedLock:
 
 
 def shared_spend(path: Path):
-    from wowstats.mcp import auto
+    from wow_forever_coach.mcp import auto
 
     spend = auto.Spend(path)
     spend._lock = SharedLock(path.with_name(path.name + ".lock"))
@@ -76,7 +76,7 @@ def shared_spend(path: Path):
 def sdk_client(cfg, key: str):
     """The provider's SDK client with this key, as auto.Config.make_client
     builds it from a key file."""
-    from wowstats.mcp import auto
+    from wow_forever_coach.mcp import auto
 
     base = cfg.base_url or auto.BASE_URLS[cfg.provider]
     if cfg.provider == "anthropic":
@@ -91,7 +91,7 @@ def sdk_client(cfg, key: str):
 def run(env: dict, rows: list[dict], char: str, transcript: Path, spend_file: Path, client=None) -> dict:
     """One run of the production runner on `rows`; `client` replaces the
     provider's SDK client (the tests' stub)."""
-    from wowstats.mcp import auto, context
+    from wow_forever_coach.mcp import auto, context
 
     server.serve_events(rows)
     cfg = auto.Config.from_env(env)
@@ -144,7 +144,7 @@ def main(argv: list[str]) -> int:
     server.clean_env(json.loads(Path(settings).read_text(encoding="utf-8")))
     client = None
     if key:
-        from wowstats.mcp import auto
+        from wow_forever_coach.mcp import auto
 
         client = sdk_client(auto.Config.from_env(os.environ), key)
     del key

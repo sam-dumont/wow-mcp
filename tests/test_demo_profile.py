@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import ingest
+from wow_forever_coach import ingest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "fixtures"))
 
@@ -44,7 +44,7 @@ def test_demo_events(tmp_path):
     assert datetime.fromisoformat(last.replace("Z", "+00:00")).astimezone(generate.TZ).date().isoformat() == END
     prices = [r for r in rows if r["feed"] == "wow-prices"]
     assert {(r["realm"], r["faction"]) for r in snaps} == {(generate.DEMO_REALM, "Alliance")}
-    # One house per faction (#656): the Horde characters read their own.
+    # One house per faction: the Horde characters read their own.
     assert {(r["realm"], r["faction"]) for r in prices} == {(generate.DEMO_REALM, s) for s in ("Alliance", "Horde")}
     # Real scans, not a formula: Silk Cloth as Forever's market had it.
     silk = {r["faction"]: int(r["price_copper"]) for r in prices if r["item_id"] == "4306" and r["scan_day"] == END}
@@ -55,7 +55,7 @@ def test_demo_events(tmp_path):
     assert sorted((r["faction"], r["scan_day"]) for r in upgrade) == [("Alliance", END), ("Horde", END)]
     assert all(r["source_id"].endswith(r["scan_day"]) for r in prices)
     # A full scan each day (ahsource.FULL_SCAN_MIN items at least).
-    from wowstats.ahsource import FULL_SCAN_MIN
+    from wow_forever_coach.ahsource import FULL_SCAN_MIN
 
     assert min(Counter(r["scan_day"] for r in prices).values()) >= FULL_SCAN_MIN
     # Dungeon runs keep their length when shifted.
@@ -77,7 +77,7 @@ def test_demo_gear_at_46():
     of the best his level can hold on average, two pieces BiS (the pieces
     were picked on ForeverDB's table; on our levelling weights the necklace
     and the slippers stay BiS)."""
-    from wowstats.gear import advice as gearadvice
+    from wow_forever_coach.gear import advice as gearadvice
 
     rows = generate.build_demo(END)
     sheet = [r for r in rows if r["feed"] == "wow-gear"][-1]
@@ -105,8 +105,8 @@ def test_demo_gear_at_46():
 
 
 def test_every_saved_nibbet_outfit_fits_his_class_and_level():
-    from wowstats.gear import refdata as gearrefdata
-    from wowstats.gear import weights as gearweights
+    from wow_forever_coach.gear import refdata as gearrefdata
+    from wow_forever_coach.gear import weights as gearweights
 
     ref = gearrefdata.reference()
     level = 22
@@ -138,12 +138,12 @@ def test_every_worn_item_comes_from_something_live_in_forever():
 
 
 def test_the_demo_stays_live_when_ForeverDB_drops_the_crafts_it_dropped_on_2026_12_13(monkeypatch):
-    """KB watch #816: ForeverDB.net's 2026-12-13 data no longer lists three
+    """KB watch: ForeverDB.net's 2026-12-13 data no longer lists three
     tailoring crafts (Hillman's Leather Vest, Greater Adept's Robe, White
     Woolen Dress). The demo wore Greater Adept's Robe with no other source, so
     the watch refused the data; his chest is now a craft with a learn route
     of its own (crafting.gear_sources)."""
-    from wowstats import itemdata
+    from wow_forever_coach import itemdata
 
     data = itemdata.sources_data()
     dropped = {k: v for k, v in data["items"].items() if k not in ("4244", "6264", "6787")}

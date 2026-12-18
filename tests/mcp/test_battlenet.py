@@ -1,4 +1,4 @@
-"""The Battle.net button on the MCP's consent page (wowstats.mcp.consent):
+"""The Battle.net button on the MCP's consent page (wow_forever_coach.mcp.consent):
 absent without its two settings, and with them the same OAuth flow with
 ZITADEL's org and IdP scopes added to that one authorize request, from the
 config only. Against the local OpenID Connect provider (oidc_standin)."""
@@ -10,8 +10,8 @@ import urllib.parse
 import pytest
 
 from tests.mcp import fakes, oauth_client, oidc_standin
-from wowstats import mcp as mcpmod
-from wowstats.mcp import consent, server
+from wow_forever_coach import mcp as mcpmod
+from wow_forever_coach.mcp import consent, server
 
 ORG, IDP = "1000000000000001", "2000000000000002"
 BNET = {f"urn:zitadel:iam:org:id:{ORG}", f"urn:zitadel:iam:org:idp:id:{IDP}"}
@@ -73,7 +73,7 @@ def test_no_button_without_the_settings_and_the_query_changes_nothing(plain):
     r = lg.authorize(consent_query="?login=battlenet")
     assert lg.code_from(r)
     assert "formaction" not in lg.consent_page and "Sign in with Battle.net" not in lg.consent_page
-    assert "--gold" in lg.consent_page  # wow-stats' look either way
+    assert "--gold" in lg.consent_page  # wow-forever-coach' look either way
     assert set(idp.seen[-1]["scope"].split()) == {"openid", "offline_access"}
 
 

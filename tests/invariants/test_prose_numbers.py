@@ -25,9 +25,9 @@ from tests.analysis import test_auto as AU
 from tests.analysis import test_drive as TD
 from tests.analysis.test_analysis import XP_BY_LEVEL
 from tests.mcp import inmem
-from wowstats.analysis import drive, prep, providers, runner, schedule, served, statefiles, verify
-from wowstats.analysis.statefiles import load_state
-from wowstats.mcp import auto, tools
+from wow_forever_coach.analysis import drive, prep, providers, runner, schedule, served, statefiles, verify
+from wow_forever_coach.analysis.statefiles import load_state
+from wow_forever_coach.mcp import auto, tools
 
 CHAR = TD.CHAR
 env = TD.env  # the fixture: the test events, a state folder, no store
@@ -84,7 +84,7 @@ def test_the_reviewers_reproduction_is_refused(env):
 def test_placeholders_render_now_and_again_after_a_recheck(env):
     """Cells too: {rows[1].col} names a later row. A recheck on more play
     renders the new value; the template is what's kept."""
-    knowledge = __import__("wowstats.analysis.kb", fromlist=["build"]).build({"KB_GAME_TABLES": "off"})
+    knowledge = __import__("wow_forever_coach.analysis.kb", fromlist=["build"]).build({"KB_GAME_TABLES": "off"})
     by_zone = ("SELECT zone, COUNT(*) AS n FROM records WHERE kind='death' GROUP BY zone ORDER BY n DESC, zone")
     zones = drive.workspace(env, CHAR).judge.run(by_zone, 5)[1]
     assert len(zones) >= 2, zones
@@ -151,7 +151,7 @@ def _legacy_state(env) -> None:
     """A state saved before the contract: one finding whose text types a
     number nothing binds, one whose numbers are all placeholders, and a
     nudge on the first."""
-    from wowstats.analysis.statefiles import SCHEMA
+    from wow_forever_coach.analysis.statefiles import SCHEMA
 
     base = {"sql": DEATHS, "sql_params": None, "engine": "sqlite", "expect": {"n": 5}, "holds": None,
             "row": {"n": 5}, "kb": [], "action": None, "action_template": None, "observation": True,
@@ -171,7 +171,7 @@ def _legacy_state(env) -> None:
 
 
 def test_a_legacy_finding_with_unbound_numbers_is_flagged_never_dropped(env):
-    from wowstats.analysis.statefiles import STATE_FILE
+    from wow_forever_coach.analysis.statefiles import STATE_FILE
 
     _legacy_state(env)
     before = json.loads((statefiles.char_dir(env, CHAR) / STATE_FILE).read_text())
@@ -191,7 +191,7 @@ def test_a_legacy_finding_with_unbound_numbers_is_flagged_never_dropped(env):
         assert f["deaths-typed"]["text"] == "You died 3 times." and not f["deaths-bound"].get("revalidate")
         assert read["to_revalidate"] == 1 and read["on_hold"][0]["waits_on"] == ["deaths-typed"]
     # The nightly recheck keeps it, flagged, without re-rendering it, and saves the migration.
-    knowledge = __import__("wowstats.analysis.kb", fromlist=["build"]).build({"KB_GAME_TABLES": "off"})
+    knowledge = __import__("wow_forever_coach.analysis.kb", fromlist=["build"]).build({"KB_GAME_TABLES": "off"})
     out = runner.run(env, CHAR, rows=[dict(r) for r in _events()], players=set(), knowledge=knowledge)
     assert out["findings"]["deaths-typed"]["text"] == "You died 3 times."
     assert out["findings"]["deaths-typed"]["revalidate"]["why"][0] == f"{verify.UNBOUND_WHY} (3)"
@@ -259,7 +259,7 @@ def test_a_legacy_number_equal_to_one_result_value_becomes_its_placeholder(env):
     """Bucket (a) of the 2026-11-22 breakdown: a kept finding typed a value
     its own result holds. The migration binds it, the text reads the same,
     and the nightly recheck renders it again (one more death: 5 -> 6)."""
-    from wowstats.analysis.statefiles import SCHEMA
+    from wow_forever_coach.analysis.statefiles import SCHEMA
 
     typed = {**_kept("You died 5 times.", DEATHS, {"n": 5}), "key": "deaths-typed5", "title_template": "5 deaths",
              "title": "5 deaths", "text": "You died 5 times.", "expect": {"n": 5}, "holds": None,
@@ -275,7 +275,7 @@ def test_a_legacy_number_equal_to_one_result_value_becomes_its_placeholder(env):
     assert verify.render(f["claim_template"], f["row"]) == f["text"]
     events = [dict(r) for r in _events()]
     last = max((r for r in events if r.get("kind") == "death"), key=lambda r: r["_time"])
-    knowledge = __import__("wowstats.analysis.kb", fromlist=["build"]).build({"KB_GAME_TABLES": "off"})
+    knowledge = __import__("wow_forever_coach.analysis.kb", fromlist=["build"]).build({"KB_GAME_TABLES": "off"})
     out = runner.run(env, CHAR, rows=events + [{**last, "_time": last["_time"][:-5] + "9.900Z"}], players=set(),
                      knowledge=knowledge)
     assert out["findings"]["deaths-typed5"]["text"] == "You died 6 times."
@@ -394,7 +394,7 @@ def test_the_default_runner_is_a_child_with_the_persons_env_and_a_time_cap(lab, 
 
 
 def test_the_schedule_covers_every_active_person(monkeypatch):
-    from wowstats import ui
+    from wow_forever_coach import ui
 
     class U:
         def __init__(self, sub, owner, active=True):
@@ -416,7 +416,7 @@ def test_the_schedule_covers_every_active_person(monkeypatch):
 
 
 def test_the_server_analysis_keeps_rendered_placeholders_and_refuses_typed_numbers(lab, monkeypatch):
-    """The server's own run (wowstats.mcp.auto) on a scripted model that
+    """The server's own run (wow_forever_coach.mcp.auto) on a scripted model that
     writes placeholders, cells and a declared constant, and one typed
     number: the first are kept as the query renders them, the last refused."""
     findings = [

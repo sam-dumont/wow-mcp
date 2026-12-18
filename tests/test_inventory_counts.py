@@ -11,12 +11,12 @@ from datetime import UTC, datetime
 import pytest
 
 from tests.mcp import fakes
-from wowstats import ingest
-from wowstats.analysis import prep
-from wowstats.gear import sheets as gearsheets
-from wowstats.gear import worn as gearworn
-from wowstats.mcp import tools
-from wowstats.mcp.store import Store
+from wow_forever_coach import ingest
+from wow_forever_coach.analysis import prep
+from wow_forever_coach.gear import sheets as gearsheets
+from wow_forever_coach.gear import worn as gearworn
+from wow_forever_coach.mcp import tools
+from wow_forever_coach.mcp.store import Store
 
 HEARTH, LINEN, SILK = 6948, 2589, 4306
 CHAR = "Hunter-Fixture"
@@ -92,7 +92,7 @@ def test_counts_survive_ingest(shipper, tmp_path):
 
 
 def test_bag_only_save_preserves_the_bank_observation(shipper, tmp_path):
-    from wowstats import eventstore, stores
+    from wow_forever_coach import eventstore, stores
 
     es = eventstore.get(f"sqlite:{tmp_path / 'events'}")
     state = {}

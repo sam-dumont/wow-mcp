@@ -1,4 +1,4 @@
-"""#718's one-call answers: zones by level range, the slow levels ranked by the
+"""An earlier change's one-call answers: zones by level range, the slow levels ranked by the
 time over the route at the player's own pace, and talent_changes beside
 class_meta's target."""
 
@@ -10,7 +10,7 @@ from tests import degraded as D
 from tests.mcp import fakes
 from tests.mcp.test_annotations import lab  # noqa: F401 - the fixture
 from tests.test_talent_sources import call
-from wowstats.mcp import tools
+from wow_forever_coach.mcp import tools
 
 CHAR = fakes.CHAR
 

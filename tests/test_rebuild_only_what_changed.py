@@ -1,5 +1,5 @@
-"""An upload rebuilds what it changed (#752): a finished level's snapshot is
-kept (wowstats.frozen) and served again after the upload and a restart, a
+"""An upload rebuilds what it changed: a finished level's snapshot is
+kept (wow_forever_coach.frozen) and served again after the upload and a restart, a
 gear choice other than the saved one is worked out on its first request and
 kept until the next data version (prebuilt.Prebuilt.variant), and the MCP's
 next_moves and sanity_check share one Overview. The demo's short history in
@@ -15,9 +15,9 @@ import pytest
 import time_machine
 
 from tests import degraded as D
-from wowstats import eventstore, prebuilt, ui
-from wowstats.logsql import fmt_time
-from wowstats.stores import parse_t
+from wow_forever_coach import eventstore, prebuilt, ui
+from wow_forever_coach.logsql import fmt_time
+from wow_forever_coach.stores import parse_t
 
 
 @pytest.fixture
@@ -114,9 +114,9 @@ def test_a_gear_choice_off_the_saved_one_is_worked_out_on_request_then_kept(pers
 
 
 def test_next_moves_and_sanity_check_share_one_overview(person, monkeypatch):
-    from wowstats.mcp import tools as T
-    from wowstats.mcp.store import Store as MStore
-    from wowstats.views import Views
+    from wow_forever_coach.mcp import tools as T
+    from wow_forever_coach.mcp.store import Store as MStore
+    from wow_forever_coach.views import Views
 
     env, _, _ = person
     ctx = T.Ctx(store=MStore.from_env(env), default_char=D.CHAR, env=env)
@@ -133,7 +133,7 @@ def test_next_moves_and_sanity_check_share_one_overview(person, monkeypatch):
 
 
 def test_a_character_s_page_data_is_worked_out_once_until_its_rows_change(person, monkeypatch):
-    from wowstats.views import Views
+    from wow_forever_coach.views import Views
 
     env, rows, loc = person
     app = ui.App(env)
@@ -157,10 +157,10 @@ def test_a_character_s_page_data_is_worked_out_once_until_its_rows_change(person
 def test_a_known_character_s_check_waits_on_its_own_rows_only(person):
     """The account's whole list is read to say yes: noted as the store's
     every row, each MCP answer of each character went stale on any upload."""
-    from wowstats import answerdeps
-    from wowstats.eventcache import norm_char
-    from wowstats.mcp import tools as T
-    from wowstats.mcp.store import Store as MStore
+    from wow_forever_coach import answerdeps
+    from wow_forever_coach.eventcache import norm_char
+    from wow_forever_coach.mcp import tools as T
+    from wow_forever_coach.mcp.store import Store as MStore
 
     env, _, _ = person
     ctx = T.Ctx(store=MStore.from_env(env), env=env)
@@ -181,8 +181,8 @@ def test_the_prep_s_part_before_its_own_inputs_is_worked_out_once_per_build(monk
     import copy
     from datetime import UTC, datetime
 
-    from wowstats import route
-    from wowstats.analysis import prep
+    from wow_forever_coach import route
+    from wow_forever_coach.analysis import prep
 
     rows = D.rows_for("full", short=True)
     ref = route.reference()
@@ -202,7 +202,7 @@ def test_the_prep_s_part_before_its_own_inputs_is_worked_out_once_per_build(monk
 
 
 def test_a_large_prep_skips_the_speculative_backup(monkeypatch):
-    from wowstats.analysis import budget, prep
+    from wow_forever_coach.analysis import budget, prep
 
     monkeypatch.setattr(budget, "current", lambda: {"copy_limit": 4096})
     rows = D.rows_for("full", short=True)
@@ -214,7 +214,7 @@ def test_a_large_prep_skips_the_speculative_backup(monkeypatch):
 
 
 def test_live_prep_handoff_requires_the_same_open_store_and_event_snapshot(monkeypatch):
-    from wowstats.analysis import budget, prep
+    from wow_forever_coach.analysis import budget, prep
 
     rows = D.rows_for("full", short=True)
     monkeypatch.setattr(prep, "DISK_HISTORY_ROWS", 1)
@@ -252,11 +252,11 @@ def test_live_prep_handoff_requires_the_same_open_store_and_event_snapshot(monke
 
 
 def test_a_live_prep_before_the_page_build_is_left_for_it_until_its_time_is_up(monkeypatch):
-    """#822: a live question, then the dashboard on the same snapshot: the
+    """A live question, then the dashboard on the same snapshot: the
     dashboard starts from the live reader's first stage, with its own
     prices; another snapshot, a page build after the time is up and a
     quiet build never take one."""
-    from wowstats.analysis import budget, prep
+    from wow_forever_coach.analysis import budget, prep
 
     rows = D.rows_for("full", short=True)
     monkeypatch.setattr(prep, "DISK_HISTORY_ROWS", 1)
@@ -316,7 +316,7 @@ def two(tmp_path, monkeypatch):
 
 
 def built(env):
-    from wowstats.mcp import context
+    from wow_forever_coach.mcp import context
 
     app = ui.App(env)
     ctx = context(env)
@@ -337,7 +337,7 @@ def test_one_character_s_upload_reworks_its_own_answers_and_the_account_s(two, m
     from scratch makes."""
     from dataclasses import replace
 
-    from wowstats.mcp import tools as T
+    from wow_forever_coach.mcp import tools as T
 
     env, rows, loc = two
     app, ctx = built(env)
@@ -373,8 +373,8 @@ def test_one_character_s_upload_reworks_its_own_answers_and_the_account_s(two, m
 def test_two_views_with_equal_inputs_share_one_gear_inputs_per_build(monkeypatch):
     """The page's Views and the MCP's are two instances over the same events: inside one build their gear
     inputs are worked out once when everything they read is equal (Views.inputs_key), and apart when a
-    setting differs (#752)."""
-    from wowstats import stores, views
+    setting differs."""
+    from wow_forever_coach import stores, views
 
     made = []
     monkeypatch.setattr(views.Views, "_gear_inputs", lambda self, c: made.append(id(self)) or {"available": False})

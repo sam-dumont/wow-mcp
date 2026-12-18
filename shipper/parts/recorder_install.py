@@ -49,7 +49,7 @@ def recorder_version(addons: Path) -> str | None:
 
 
 def _download(url: str) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": "wow-stats installer"})
+    req = urllib.request.Request(url, headers={"User-Agent": "wow-forever-coach installer"})
     try:
         with urllib.request.urlopen(req, timeout=120) as r:
             return r.read(20 * 1024 * 1024)
@@ -86,7 +86,7 @@ def install_recorder(wow: Path, fetch=_download, url: str | None = None, sha256:
     addons.mkdir(parents=True, exist_ok=True)
     # Unpacked next to its place (one filesystem, so the swap is a rename),
     # under a dot name WoW doesn't list as an addon.
-    tmp = Path(tempfile.mkdtemp(prefix=".wow-stats-recorder-", dir=addons))
+    tmp = Path(tempfile.mkdtemp(prefix=".wow-forever-coach-recorder-", dir=addons))
     try:
         z.extractall(tmp)
         for f in (tmp / RECORDER_DIR).rglob("*"):  # a handful of files, once per install

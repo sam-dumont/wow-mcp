@@ -13,8 +13,8 @@ from __future__ import annotations
 import random
 from datetime import UTC, datetime
 
-from wowstats import eventcache, insights, journal, logsql, stores, views
-from wowstats.stores import HISTORY_START, parse_t
+from wow_forever_coach import eventcache, insights, journal, logsql, stores, views
+from wow_forever_coach.stores import HISTORY_START, parse_t
 
 CHAR = "Testpriest-Fixture"
 CF = 'char:in("Testpriest Fixture", "Testpriest-Fixture")'
@@ -151,7 +151,7 @@ def test_the_journal_lists_two_hand_ins_of_one_tick_as_handed_in():
 
 
 def test_the_loot_page_lists_two_loots_of_one_tick_as_looted(monkeypatch):
-    from wowstats import items
+    from wow_forever_coach import items
 
     monkeypatch.setattr(items.Items, "get", lambda self, i: (f"Item {i}", 1))
     tick = "2026-11-12T10:05:00.2Z"

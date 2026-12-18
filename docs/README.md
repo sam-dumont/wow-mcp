@@ -1,4 +1,4 @@
-# The wow-stats manual
+# The wow-forever-coach manual
 
 **For:** everyone. Find your page and go.
 
@@ -7,7 +7,7 @@ New here: [How it works](explanation/how-it-works.md), [the live demo](../site/p
 
 ## Play
 
-A friend runs wow-stats and sent you a link.
+A friend runs wow-forever-coach and sent you a link.
 
 1. [Install](players/getting-started.md): the addons and one command, 5 minutes.
 2. [Your page at a glance](players/your-page.md), then each part:

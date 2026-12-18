@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 from tools.craft_reference import export as craft  # noqa: E402
-from wowstats import craftbuffs, craftdata  # noqa: E402
+from wow_forever_coach import craftbuffs, craftdata  # noqa: E402
 
 
 def effect(spell, effect_kind, aura, misc, points, trigger="0"):

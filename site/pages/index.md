@@ -1,4 +1,4 @@
-# wow-stats
+# wow-forever-coach
 
 ## Pick your path
 

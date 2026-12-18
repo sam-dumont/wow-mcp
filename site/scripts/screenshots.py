@@ -2,7 +2,7 @@
 by tools/fixtures/generate.py --demo), never from a real player's data.
 
     site/scripts/build-demo.sh && npm --prefix site run build
-    uv run --extra render python site/scripts/screenshots.py http://127.0.0.1:4399/wow-mcp/
+    uv run --extra render python site/scripts/screenshots.py http://127.0.0.1:4399/wow-forever-coach-mcp/
 
 The address is the built site (site/dist) served the way GitHub Pages does
 (`model3d/view` answers `model3d/view.html`): `astro preview` doesn't, and
@@ -86,7 +86,7 @@ def craft(page, path: Path) -> None:
 def full_view(mcp: bool = False, view: str = "full", rows=None):
     """The demo character's full view, as its player sees it: the same
     history as the docs site's demo (dev/seed.py demo_rows, last evening
-    yesterday), served by `wow-stats ui` over tests/degraded.py's
+    yesterday), served by `wow-forever-coach ui` over tests/degraded.py's
     VictoriaLogs stand-in, as the browser tests do. Yields its address.
     `mcp`: with the MCP's tools as a wow-full server has them (MCP_AUTH=none,
     no port opened: the page's build reads them, as App.craft_next does).
@@ -100,7 +100,7 @@ def full_view(mcp: bool = False, view: str = "full", rows=None):
     import seed
 
     from tests import degraded as D
-    from wowstats import ui
+    from wow_forever_coach import ui
 
     tmp = Path(tempfile.mkdtemp())
     # demo=true as /ingest stores it (a string): the DEMO DATA banner.
@@ -224,4 +224,4 @@ def main(base: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:4399/wow-mcp/")
+    main(sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:4399/wow-forever-coach-mcp/")

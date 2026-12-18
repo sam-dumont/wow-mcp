@@ -1,4 +1,4 @@
-"""A dungeon whose loot only the research notes list (wowstats/plan/kbloot.py)
+"""A dungeon whose loot only the research notes list (wow_forever_coach/plan/kbloot.py)
 on the page: web/app.js kbDropRow() and kbDrops(), lifted and run under node
 with an h() that records the tree. The drops made for him come first, three
 in sight and the rest under "N more"; an item known by its ID gets its chip,

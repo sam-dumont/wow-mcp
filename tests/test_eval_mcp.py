@@ -138,7 +138,7 @@ def test_the_store_counts_back_from_the_server_clock():
     """A relative read (`_time:3d`, the auction scans) counts back from the
     store's clock: the MCP check's store runs on the server's demo time,
     not the wall clock, or the stdio server's gear advice saw no scan."""
-    from wowstats import logsql
+    from wow_forever_coach import logsql
 
     rows = D.rows_for("full")
     scans = 'feed:="wow-prices" _time:3d | fields item_key'
@@ -359,7 +359,7 @@ def test_skills_mode_offers_skills_and_the_web(tmp_path):
 def test_the_mirror_is_the_servers_skills_byte_for_byte(tmp_path):
     import skill_mirror
 
-    from wowstats.mcp.server import SKILLS_DIR, registry
+    from wow_forever_coach.mcp.server import SKILLS_DIR, registry
 
     names = skill_mirror.mirror(registry(), tmp_path)
     assert names == sorted(d.name for d in SKILLS_DIR.iterdir() if (d / "SKILL.md").is_file())

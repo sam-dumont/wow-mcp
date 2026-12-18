@@ -1,6 +1,6 @@
 # Your page at a glance
 
-**For:** players with data on a wow-stats page.
+**For:** players with data on a wow-forever-coach page.
 
 <!-- generated:player-page -->
 <!-- From docs/videos/steps.json: edit it there, then run tools/manual/generate.py. -->

@@ -1,5 +1,5 @@
 """The whole load test on one machine, on loopback: test-only secrets in a
-fresh folder, the identity provider, `wow-stats ui` with the MCP (multi-user,
+fresh folder, the identity provider, `wow-forever-coach ui` with the MCP (multi-user,
 SQLite store), the sampler, the seeder, then the driver. Everything stops at
 the end; the folder keeps the server's log, results.json and report.md.
 
@@ -49,7 +49,7 @@ def wait(url: str, timeout: float = 300) -> None:
 
 def server_env(out: Path, n_accounts: int) -> tuple[dict, Path]:
     """Test-only secrets in out/secrets, the friends list for accounts 1..n,
-    and `wow-stats ui`'s environment on loopback: multi-user behind the
+    and `wow-forever-coach ui`'s environment on loopback: multi-user behind the
     login proxy, the SQLite store, the MCP with OAuth through idp.py.
     Returns (env, secrets folder)."""
     sec = out / "secrets"
@@ -111,7 +111,7 @@ def main(argv: list[str]) -> int:
                                        "--client-secret-file", sec / "oidc"]))
         wait(f"{env['OIDC_ISSUER']}/healthz")
         log = (out / "server.log").open("w")
-        ui = subprocess.Popen([PY, "-m", "wowstats", "ui"], env=env, stdout=log, stderr=subprocess.STDOUT)
+        ui = subprocess.Popen([PY, "-m", "wow_forever_coach", "ui"], env=env, stdout=log, stderr=subprocess.STDOUT)
         procs.append(ui)
         procs.append(subprocess.Popen([PY, HERE / "sampler.py", "--pid", str(ui.pid), "--port", str(SAMPLER)]))
         wait(f"http://127.0.0.1:{UI}/healthz")

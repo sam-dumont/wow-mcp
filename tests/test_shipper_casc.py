@@ -124,7 +124,7 @@ def test_extract_cli_is_read_only(tmp_path, shipper):
     out = tmp_path / "out"
     ids = tmp_path / "ids.txt"
     ids.write_text(f"{CHAR},\n{BODY}\n")
-    env = {**os.environ, "WOW_STATS_CONFIG": str(tmp_path / "none.toml")}
+    env = {**os.environ, "WOW_FOREVER_COACH_CONFIG": str(tmp_path / "none.toml")}
     r = subprocess.run([sys.executable, str(ROOT / "shipper" / "wow_stats.py"), "--casc-extract", str(out),
                         "--wow-root", str(root), "--fdids", f"@{ids}", "--tables", "Item"],
                        capture_output=True, text=True, env=env, timeout=60)
@@ -169,7 +169,7 @@ def test_diagnose_prints_structure_only(tmp_path, shipper):
     assert b"body" not in text.encode() and "BLP2" not in text  # never a file's contents
     r = subprocess.run([sys.executable, str(ROOT / "shipper" / "wow_stats.py"), "--casc-diagnose", "--wow-root", str(root)],
                        capture_output=True, text=True, timeout=60,
-                       env={**os.environ, "WOW_STATS_CONFIG": str(tmp_path / "none.toml")})
+                       env={**os.environ, "WOW_FOREVER_COACH_CONFIG": str(tmp_path / "none.toml")})
     assert r.returncode == 0 and "encoding table: reads" in r.stdout, r.stderr
 
 

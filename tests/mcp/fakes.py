@@ -125,7 +125,7 @@ PRICE_DAYS = [{"item_key": "2589", "scan_day": "2026-11-10", "realm": "Fixture",
                "price_high_copper": "40", "item_name": "Linen Cloth", "item_id": "2589", "t": _t(17, 12)},
               {"item_key": "2770", "scan_day": "2026-11-17", "realm": "Fixture", "faction": "", "price_copper": "90",
                "price_high_copper": "", "item_name": "Copper Ore", "item_id": "2770", "t": _t(17, 12)}]
-# PRICES as a search's index reads them: one row per item and house (#680).
+# PRICES as a search's index reads them: one row per item and house.
 PRICE_KEYS = [{"item_key": "2589", "realm": "Fixture", "faction": "", "item_name": "Linen Cloth", "item_id": "2589"},
               {"item_key": "2770", "realm": "Fixture", "faction": "", "item_name": "Copper Ore", "item_id": "2770"}]
 
@@ -141,14 +141,14 @@ DONE = [{"quest_id": "1884", "n": "1"}]
 # the bank, the Hearthstone (not gear).
 BAGS = [{"_time": _t(17, 21, 40), "feed": "wow-bags", "bags": json.dumps([4768, 6948]), "bank": json.dumps([3645])}]
 
-# What the semantic layer's narrow prep reads (wowstats.analysis.pages
+# What the semantic layer's narrow prep reads (wow_forever_coach.analysis.pages
 # ROWS_QUERY): the same splits, runs and deaths, each with its feed.
 LAYER = ([{**r, "feed": "wow-level", "char": CHAR} for r in LEVELS]
          + [{**r, "feed": "wow-dungeon", "char": CHAR} for r in DUNGEONS]
          + [{**r, "feed": "wow-recorder", "kind": "death", "char": CHAR} for r in DEATHS])
 
 # The same history as raw events, for the reads that build the character's
-# prep (wowstats.analysis.prep.query: the semantic layer behind levels, zones,
+# prep (wow_forever_coach.analysis.prep.query: the semantic layer behind levels, zones,
 # sessions and the summary's pace and counts). Position records every five
 # minutes give the Recorder's sessions the BUCKETS spans: the 16th 19:00-20:25
 # and the 17th 20:00-21:35.
@@ -173,7 +173,7 @@ def _secs(t: str) -> float:
 
 def raw_rules(raw: list[dict], char: str = CHAR) -> list[tuple]:
     """The rules that serve `raw` (the character's events, each with its feed)
-    to the event cache (wowstats.eventcache), which the prep behind the
+    to the event cache (wow_forever_coach.eventcache), which the prep behind the
     semantic layer reads: its hourly count, then the rows of each range."""
     def rows(q: dict) -> list[dict]:
         lo, hi = _secs(q.get("start", "2000-01-01T00:00:00Z")), _secs(q.get("end", "2100-01-01T00:00:00Z"))
@@ -200,7 +200,7 @@ def raw_but(*feeds: str, add: tuple = ()) -> list[dict]:
 
 def recorder_rows(events: list[dict]) -> list[dict]:
     """The Recorder's events as the analysis' prep query reads them (every
-    feed of the character at once: wowstats.analysis.prep.query), for the
+    feed of the character at once: wow_forever_coach.analysis.prep.query), for the
     tools that read the prep through the semantic layer (guide_steps)."""
     return [{"feed": "wow-recorder", "char": CHAR, **e} for e in events]
 

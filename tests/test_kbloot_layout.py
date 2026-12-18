@@ -1,10 +1,10 @@
-"""kbloot reads its lane from the KB (wowstats.kb.api), and says so when the KB lacks it: the image once had no
+"""kbloot reads its lane from the KB (wow_forever_coach.kb.api), and says so when the KB lacks it: the image once had no
 lane and gave no drops, silently."""
 
 import logging
 
 from tests import kbtest
-from wowstats.plan import kbloot
+from wow_forever_coach.plan import kbloot
 
 LANE = {"statements": [{"title": "The Drowned City (dungeon)", "text": "Drops: • Boss One: Briny Sash"}]}
 

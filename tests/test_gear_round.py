@@ -11,16 +11,16 @@ import pytest
 
 from tools.game_items import export as items_export
 from tools.level_weights import sim60
-from wowstats import gearfit
-from wowstats.gear import advice as gearadvice
-from wowstats.gear import bis as gearbis
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import rows as gearrows
-from wowstats.gear import sources as gearsources
-from wowstats.gear import tables as geartables
-from wowstats.gear import weights as gearweights
-from wowstats.mcp import tools as mcp_tools
-from wowstats.plan import estimate as E
+from wow_forever_coach import gearfit
+from wow_forever_coach.gear import advice as gearadvice
+from wow_forever_coach.gear import bis as gearbis
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import rows as gearrows
+from wow_forever_coach.gear import sources as gearsources
+from wow_forever_coach.gear import tables as geartables
+from wow_forever_coach.gear import weights as gearweights
+from wow_forever_coach.mcp import tools as mcp_tools
+from wow_forever_coach.plan import estimate as E
 
 ROOT = Path(__file__).resolve().parents[1]
 MELEE = ("WARRIOR/arms", "WARRIOR/fury", "WARRIOR/protection", "PALADIN/retribution", "PALADIN/protection",

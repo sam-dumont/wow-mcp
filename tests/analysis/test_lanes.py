@@ -1,4 +1,4 @@
-"""The analysis lanes (wowstats.analysis.lanes): ten questions, their facts
+"""The analysis lanes (wow_forever_coach.analysis.lanes): ten questions, their facts
 measured in code, served one at a time, cited by id (owner, 2026-12-01:
 "one smaller prompt for each lane and then aggregate them", and "why is it
 stopping?").
@@ -19,8 +19,8 @@ from pathlib import Path
 import pytest
 
 from tests import degraded as D
-from wowstats.analysis import drive, lanes, passes, prep, runner, served, statefiles
-from wowstats.mcp import auto, prompts, tools
+from wow_forever_coach.analysis import drive, lanes, passes, prep, runner, served, statefiles
+from wow_forever_coach.mcp import auto, prompts, tools
 
 ROOT = Path(__file__).resolve().parents[2]
 # Bytes of one lane's brief, as JSON: the text one lane sends a model. Owner's
@@ -138,7 +138,7 @@ def test_a_finding_cites_a_fact_and_the_server_fills_its_numbers_and_its_caveat(
     assert got["stored"], got
     row = f["rows"][0]
     text = got["finding"]["text"]
-    # The caveat in the player's words, once though two rows are cited (review of #460): no internal mix line.
+    # The caveat in the player's words, once though two rows are cited (a review): no internal mix line.
     assert text.startswith(f"At level {row['level']}: ") and text.count(row["caveat"]) == 1
     assert f["rows"][1]["caveat"] == row["caveat"] or f["rows"][1]["caveat"] not in text
     assert "mix: " not in text and ("like for like" in text or "no like-for-like comparison" in text)
@@ -184,7 +184,7 @@ def test_a_fact_finding_is_rechecked_on_the_night_s_facts(demo):
 PACK_HASH = """
 import json, os, sys
 from tests import degraded as D
-from wowstats.analysis import drive, lanes, prep, runner
+from wow_forever_coach.analysis import drive, lanes, prep, runner
 rows = D.rows_for("full")
 prep.query = lambda store, stream, char: [dict(r) for r in rows]
 runner.other_players = lambda store, stream, char: set()
@@ -244,7 +244,7 @@ def test_a_foreverdb_refresh_leaves_a_fact_finding_checked_and_its_moved_fact_re
     weights) marks no kept finding "to revalidate". The nightly recheck
     still reads the finding's own fact on that night's data: a number that
     moved is rendered again."""
-    from wowstats import dataversions
+    from wow_forever_coach import dataversions
 
     env, call = demo()
     call("analysis_brief", {})
@@ -329,7 +329,7 @@ def test_a_lane_of_its_own_fits_the_budget_with_the_rules_for_every_class(demo):
     brief stays under LANE_MAX for every class (kill_speed was 9,425 bytes
     for a priest, 10,541 for a druid on 6 Dec 2026; 8,049 for a hunter on
     11 Dec, with every boss's hotfix in it)."""
-    from wowstats import balance, classguide
+    from wow_forever_coach import balance, classguide
 
     with D.clock():
         env, call = demo()
@@ -363,7 +363,7 @@ def test_a_lane_carries_the_changes_on_its_own_mechanics():
     assert set(drive.LANE_MECHANICS) == set(lanes.LANE_IDS)
     # A change with no mechanic goes by its subject: a boss's hotfix is the dungeons lane's, not
     # kill_speed's (a hunter's kill_speed lane at 8,049 bytes on 11 Dec 2026); a talent's is kill_speed's.
-    from wowstats import balance
+    from wow_forever_coach import balance
 
     rec = {"date": "2026-12-11", "effect": "", "modes": ["pve"], "source_url": "s", "mechanic": "other"}
     boss = balance.row({**rec, "effect": "Drakkisath's guards respawn with him.", "subject": "game:realm_rules"})
@@ -392,7 +392,7 @@ def test_every_degraded_scenario_computes_every_lane(scenario):
 
 
 def prep_reference():
-    from wowstats import route
+    from wow_forever_coach import route
 
     return route.reference()
 
@@ -451,7 +451,7 @@ def test_nothing_tells_the_model_to_stop_or_to_go_on_in_a_new_chat():
     texts = {"prompt": prompts.analyse_text(D.CHAR, "be quick"), "system": auto.SYSTEM,
              "lane prompt": auto.LANE_PROMPT, "synthesis prompt": auto.SYNTH_PROMPT, "intro": passes.INTRO, "procedure": passes.PROCEDURE,
              "rules": passes.FINDING_RULES, "lane": passes.LANE_TASK, "synthesis": passes.SYNTH_TASK}
-    for p in (ROOT / "wowstats" / "mcp" / "skills").glob("*/SKILL.md"):
+    for p in (ROOT / "wow_forever_coach" / "mcp" / "skills").glob("*/SKILL.md"):
         texts[str(p.relative_to(ROOT))] = p.read_text(encoding="utf-8")
     for t in tools.TOOLS:
         texts[f"tool {t.name}"] = t.description + json.dumps(t.input_schema)
@@ -509,7 +509,7 @@ def test_a_finding_to_revalidate_is_held_in_the_players_words(demo):
 
 
 def test_a_run_of_the_old_passes_is_never_resumed_and_its_findings_retire(demo):
-    """Review of #460, the owner's live case: a 30 Nov run sat after 3 of its
+    """A review, the owner's live case: a 30 Nov run sat after 3 of its
     31 per-table lanes. A run file of the old passes is never resumed: the
     progress reads no run, the brief opens a new one, and the first lanes
     run retires the findings that run had kept."""
@@ -540,7 +540,7 @@ def test_a_run_of_the_old_passes_is_never_resumed_and_its_findings_retire(demo):
 
 
 def test_a_kill_speed_read_outside_the_kill_speed_facts_is_refused(demo):
-    """Review of #460: a metric query on fight_seconds_per_kill was kept with
+    """Review of: a metric query on fight_seconds_per_kill was kept with
     no mix and no index. A seconds-a-kill column read with metric_query or
     sql is refused, with the facts to cite instead."""
     env, call = demo()
@@ -552,7 +552,7 @@ def test_a_kill_speed_read_outside_the_kill_speed_facts_is_refused(demo):
             "relevance": 2, "action": None}})
         assert not got["stored"] and got["why"].startswith(f"{name} is a kill speed with no mix of fights")
         assert got["why"].endswith("cite kill_speed.by_level or kill_speed.changes (fact), whose caveat says both")
-    # Review of #460, B3b: the same speed under an alias, in SQL. And a metric queried but not cited.
+    # A review, B3b: the same speed under an alias, in SQL. And a metric queried but not cited.
     aliased = {"key": "ks-alias", "title": "Kill pace", "claim": "Each kill takes you {pace} seconds.",
                "sql": "SELECT level, round(sum(dur_s)/sum(kills),1) AS pace FROM fights WHERE kills>0 "
                       "GROUP BY level ORDER BY level DESC LIMIT 1", "relevance": 2, "action": None}
@@ -571,12 +571,12 @@ def test_a_kill_speed_read_outside_the_kill_speed_facts_is_refused(demo):
 
 
 def test_the_talents_lane_shows_talent_changes():
-    """Review of #460: the lane asked for change kinds "talents", the layer
+    """Review of: the lane asked for change kinds "talents", the layer
     names them "talent" and "talent_spec": only spells came through."""
     db = prep.build(D.rows_for("full", short=True), D.CHAR, prep_reference())
     ch = lanes.facts_of(lanes.pack(db))["talents.changes"]
     kinds = {r["change_kind"] for r in ch.get("rows") or []}
-    from wowstats.analysis import semantic
+    from wow_forever_coach.analysis import semantic
 
     ask = lanes._Ask(*semantic.local(db))
     have = {r["change_kind"] for r in ask(metrics=["change_kills_before"], group_by=["change_id", "change_kind"])
@@ -617,7 +617,7 @@ def test_a_synthesis_finding_connects_facts_of_two_lanes(demo):
         "findings": [joined, bad, loose]}})
     assert done["accepted"] and "riding-and-walking" in done["kept"]
     kept = statefiles.load_state(env, D.CHAR)["findings"]["riding-and-walking"]
-    from wowstats.analysis import verify
+    from wow_forever_coach.analysis import verify
 
     assert kept["text"].startswith(f"You are {verify.fmt(gap['riding_gold_gap_copper'], 'gold', 'copper')} short of "
                                    f"riding, and {verify.fmt(travel['unmounted_move_s'], 'dur', 'seconds')} went "
@@ -633,7 +633,7 @@ def test_a_synthesis_finding_connects_facts_of_two_lanes(demo):
 
 
 def test_a_finding_handed_in_with_the_synthesis_can_cite_one_fact(demo):
-    """Review of #460, B5: a synthesis finding with `fact` was refused
+    """A review, B5: a synthesis finding with `fact` was refused
     "empty query": it went to the judge without the fact path."""
     env, call = demo()
     _to_synthesis(call)
@@ -650,7 +650,7 @@ def test_a_pulls_fact_without_its_reading_says_so_not_that_no_fight_was_logged()
     pulls.by_size said "no fight logged". An unknown says the true why."""
     db = prep.build(D.rows_for("full", short=True), D.CHAR, prep_reference())
     by = lanes.facts_of(lanes.pack(db))
-    from wowstats.analysis import semantic
+    from wow_forever_coach.analysis import semantic
 
     logged = lanes._Ask(*semantic.local(db))(metrics=["fights"])[0]["fights"]
     assert logged
@@ -891,7 +891,7 @@ def test_a_lane_call_that_cannot_go_in_is_refused_and_names_the_lane(demo):
 
 
 def test_a_lane_s_query_holds_no_other_lane_and_no_progress(demo):
-    """Review of #481: the query ran under the run's lock, so ten lanes'
+    """Review of: the query ran under the run's lock, so ten lanes'
     queries went one after another and analysis_progress waited behind
     them. Now only the run file's count is under the lock: while one lane's
     query is still inside the store, another lane's query and progress

@@ -1,6 +1,6 @@
 # Climb, timeline, journal
 
-**For:** players with a wow-stats page.
+**For:** players with a wow-forever-coach page.
 
 Your history lives in three places: the climb (Leveling tab), the Timeline and the Journal.
 

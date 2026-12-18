@@ -1,15 +1,15 @@
 """Battle.net `market` data reaches a model only through the MCP, and only
 for a person whose "Battle.net data to my AI" setting is on
-(wowstats.tenancy; owner ruling 2026-11-18: their own data to their own
+(wow_forever_coach.tenancy; owner ruling 2026-11-18: their own data to their own
 assistant). Without that setting (a one-person install) the MCP never
 lists or runs it, whatever the env. No model runs on the server."""
 
 import unittest
 
 from tests.mcp import fakes, inmem
-from wowstats import mcp
-from wowstats.mcp import tools
-from wowstats.mcp.store import Store
+from wow_forever_coach import mcp
+from wow_forever_coach.mcp import tools
+from wow_forever_coach.mcp.store import Store
 
 
 class McpNeverServesMarket(unittest.TestCase):

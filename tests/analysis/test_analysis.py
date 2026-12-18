@@ -11,10 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import route
-from wowstats.analysis import kb, keeping, lanes, prep, readable, runner, schedule, served, statefiles, verify
-from wowstats.analysis.sql import QueryError, ReadOnly
-from wowstats.mcp import auto
+from wow_forever_coach import route
+from wow_forever_coach.analysis import kb, keeping, lanes, prep, readable, runner, schedule, served, statefiles, verify
+from wow_forever_coach.analysis.sql import QueryError, ReadOnly
+from wow_forever_coach.mcp import auto
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "analysis-events.jsonl.gz"
 CHAR = "Testpriest-Fixture"
@@ -202,7 +202,7 @@ def test_formats():
     assert verify.render("{a:dur} {b:pct} {c:int} {d:1f} {e}", {"a": 5400, "b": 0.256, "c": 12345.6, "d": 2.345,
                                                               "e": "Duskwood"},
                          None, {"b": "share"}) == "1h 30m 26% 12 346 2.3 Duskwood"
-    assert verify.fmt(None, None) == "n/a" and verify.fmt(90, "dur") == "2m"  # rounded half up, as the page (wowstats.durations)
+    assert verify.fmt(None, None) == "n/a" and verify.fmt(90, "dur") == "2m"  # rounded half up, as the page (wow_forever_coach.durations)
 
 
 @pytest.mark.parametrize("line,ok", [
@@ -296,7 +296,7 @@ def env_for(tmp_path):
 @pytest.fixture()
 def driven(rows, tmp_path, monkeypatch):
     """The drive module on the test events, no store: (env, drive)."""
-    from wowstats.analysis import drive
+    from wow_forever_coach.analysis import drive
 
     monkeypatch.setattr(prep, "query", lambda store, stream, char: [dict(r) for r in rows])
     monkeypatch.setattr(runner, "other_players", lambda store, stream, char: {"Someoneelse"})
@@ -411,7 +411,7 @@ def test_a_client_run_keeps_what_reproduces(driven, rows, knowledge):
     assert served.answer(env, "Someone-Else", "full")["available"] is False
     # A line an older run kept, from before the brief said "the character":
     # screened again on the way out, never shared.
-    from wowstats.analysis.statefiles import STATE_FILE
+    from wow_forever_coach.analysis.statefiles import STATE_FILE
 
     st_file = statefiles.char_dir(env, CHAR) / STATE_FILE
     st = json.loads(st_file.read_text())
@@ -460,7 +460,7 @@ def test_a_recheck_on_the_same_data_adds_no_support(driven, rows, knowledge):
 
 
 def test_oversized_briefs_keep_whole_facts_and_named_lane(monkeypatch):
-    from wowstats.mcp import analysistools, tools
+    from wow_forever_coach.mcp import analysistools, tools
 
     monkeypatch.setattr(auto, "RESULT_CHARS", 1100)
     facts = [{"id": str(i), "rows": ["abc" * 100]} for i in range(8)]
@@ -555,7 +555,7 @@ def test_nightly_schedule():
 
 
 def test_the_allowlist_names_every_source(db):
-    from wowstats.mcp import tools
+    from wow_forever_coach.mcp import tools
 
     # Every prep table is classified, and nothing else may be read.
     names = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -574,7 +574,7 @@ def test_the_brief_holds_no_hint(driven):
     """The lanes are the player's questions (owner, 2026-12-01); the words
     around them stay neutral: the intro, the procedure, the rules and the
     tasks hold no hypothesis and no loaded word."""
-    from wowstats.analysis import passes
+    from wow_forever_coach.analysis import passes
 
     rest = "\n".join([passes.INTRO, passes.PROCEDURE, passes.FINDING_RULES, passes.LANE_TASK, passes.SYNTH_TASK])
     m = re.search(r"\b(standing|unexplain\w*|detour|wander(ing)?|wast(e|ed|ing))\b", rest, re.I)
@@ -691,7 +691,7 @@ def test_a_leg_the_records_didnt_see_is_null_never_zero():
     assert got["inside_s"] == 1376 and got["online_s"] == 1376
     # The planner's trip facts get the same: through the semantic layer, a
     # leg not seen stays None (a sum over one NULL is NULL, not 0).
-    from wowstats.plan import facts
+    from wow_forever_coach.plan import facts
 
     t = facts.trips(facts.ask_on(prep.build(rows, "Testpriest-Fixture")))[0]
     assert (t["pickup_s"], t["travel_to_s"], t["travel_back_s"], t["handin_s"]) == (None,) * 4
@@ -779,7 +779,7 @@ def test_time_per_level_matches_the_splits(tmp_path, session_levels):
 
 
 def test_play_sql_keeps_every_digit():
-    from wowstats.analysis.sql import as_text
+    from wow_forever_coach.analysis.sql import as_text
 
     text = as_text(["s", "f", "tiny", "big"], [(13734.0, 2667.25, 0.00012, 1234567.0)], False)
     assert text.splitlines()[1] == "13734\t2667.25\t0.00012\t1234567"
@@ -791,7 +791,7 @@ def test_play_sql_keeps_every_digit():
 def test_names_that_fold_alike_keep_their_own_analysis(tmp_path):
     """Ærin and Érin of one realm both folded to `_rin-…` before 0.7 and
     shared one analysis; now each has its own folder."""
-    from wowstats.analysis.statefiles import SCHEMA
+    from wow_forever_coach.analysis.statefiles import SCHEMA
 
     env = {"ANALYSIS_STATE_DIR": str(tmp_path)}
     a, e = "Ærin-Firemaw", "Érin-Firemaw"
@@ -810,7 +810,7 @@ def test_a_folder_from_before_moves_to_its_new_name(tmp_path):
     """A pre-0.7 folder moves when its analysis names the character, or when
     the name had nothing to fold; a folded folder another character's
     analysis names stays put."""
-    from wowstats.analysis.statefiles import SCHEMA, STATE_FILE
+    from wow_forever_coach.analysis.statefiles import SCHEMA, STATE_FILE
 
     env = {"ANALYSIS_STATE_DIR": str(tmp_path)}
     chars = tmp_path / "chars"
@@ -896,7 +896,7 @@ def semantic_edit(tmp_path, monkeypatch):
     """Call it to load a copy of semantic.yaml with online_s's description
     changed (a definition PER_SESSION_SQL reads) as the model from then on;
     the real one is back after the test."""
-    from wowstats.analysis import manifest, semantic
+    from wow_forever_coach.analysis import manifest, semantic
 
     def clear():
         for f in (semantic._file, semantic.spec, manifest._semantic_hash):
@@ -914,7 +914,7 @@ def semantic_edit(tmp_path, monkeypatch):
 
 
 def test_a_finding_keeps_the_build_it_was_judged_under(driven, rows, knowledge):
-    from wowstats.analysis import manifest
+    from wow_forever_coach.analysis import manifest
 
     env, drive = driven
     drive.brief(env, CHAR)
@@ -962,7 +962,7 @@ def test_a_semantic_change_means_to_revalidate_never_a_silent_pass(driven, rows,
 
 
 def test_a_prep_version_or_reference_change_means_to_revalidate(driven, rows, knowledge, monkeypatch):
-    from wowstats.analysis import manifest
+    from wow_forever_coach.analysis import manifest
 
     env, drive = driven
     drive.brief(env, CHAR)
@@ -1066,8 +1066,8 @@ def test_the_cap_cuts_marked_findings_before_current_ones():
 
 
 def legacy(env, drive, base=finding, **kw):
-    """A finding kept by 0.6: no manifest, no support mark (#49 came later),
-    no semantic_reads, and, after #78's first recheck, maybe already marked
+    """A finding kept by 0.6: no manifest, no support mark (a PR came later),
+    no semantic_reads, and, after an earlier change's first recheck, maybe already marked
     to revalidate."""
     drive.brief(env, CHAR)
     assert drive.propose(env, CHAR, base())["stored"]
@@ -1087,7 +1087,7 @@ def recheck_night(env, rows, knowledge):
 
 
 def test_a_finding_kept_before_manifests_is_carried_over_once_when_it_holds(driven, rows, knowledge):
-    from wowstats import __version__
+    from wow_forever_coach import __version__
 
     env, drive = driven
     before = legacy(env, drive, revalidate={"since": "2026-11-20T04:00:00+00:00",
@@ -1097,7 +1097,7 @@ def test_a_finding_kept_before_manifests_is_carried_over_once_when_it_holds(driv
     assert f["manifest"] == info["manifest"] and f["manifest"] in out["manifests"]
     assert f["carried_over"]["from"] == "0.6" and f["carried_over"]["to"] == __version__ and f["carried_over"]["held"]
     assert "revalidate" not in f and f["last_checked"] == info["at"]
-    # Checked, with no weight gained for the carry-over itself (#49).
+    # Checked, with no weight gained for the carry-over itself.
     assert info["carried_over"] == 1 and info["confirmed"] == 0 and info["still"] == 0 and info["revalidate"] == 0
     assert f["weight"] == before["weight"] and f["confirmations"] == before["confirmations"]
     a = served.answer(env, CHAR)

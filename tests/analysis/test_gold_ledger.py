@@ -16,9 +16,9 @@ import pytest
 
 from tests.analysis.test_gold_flow import FIRST, PAID, play
 from tests.analysis.test_semantic_stage2 import CHAR, Asked, iso
-from wowstats import spending
-from wowstats.analysis import prep
-from wowstats.money import price_text
+from wow_forever_coach import spending
+from wow_forever_coach.analysis import prep
+from wow_forever_coach.money import price_text
 
 # (seconds from T0, change, where, a window was open)
 LEDGER = [(5, 100, "vendor", True),
@@ -106,8 +106,8 @@ def test_the_auction_mail_names_what_sold(a):
 
 
 def test_the_profile_shows_the_sources_and_what_sold(a):
-    from wowstats.analysis import playstyle
-    from wowstats.mcp import tools as T
+    from wow_forever_coach.analysis import playstyle
+    from wow_forever_coach.mcp import tools as T
 
     g = playstyle.profile(T.Metrics(a.layer, a.ro), True)["gold"]
     led = spending.flow(ask(a))["all_time"]["ledger"]
@@ -119,8 +119,8 @@ def test_the_profile_shows_the_sources_and_what_sold(a):
 
 def test_without_the_helper_or_the_mail_ledger_the_answer_says_so():
     """The required set alone: net change between snapshots, labelled, and how to get sources and items."""
-    from wowstats.analysis import playstyle
-    from wowstats.mcp import tools as T
+    from wow_forever_coach.analysis import playstyle
+    from wow_forever_coach.mcp import tools as T
 
     bare = Asked(play())
     g = playstyle.profile(T.Metrics(bare.layer, bare.ro), True)["gold"]
@@ -132,8 +132,8 @@ def test_without_the_helper_or_the_mail_ledger_the_answer_says_so():
 
 def test_helper_without_the_mail_ledger_says_how_to_turn_it_on():
     """ForeverDB Helper's money ledger is there, its mail ledger is empty: the answer names the setting and where."""
-    from wowstats.analysis import playstyle
-    from wowstats.mcp import tools as T
+    from wow_forever_coach.analysis import playstyle
+    from wow_forever_coach.mcp import tools as T
 
     helper = Asked(play() + [m for m in moves() if m["kind"] == "move"])
     g = playstyle.profile(T.Metrics(helper.layer, helper.ro), True)["gold"]
@@ -144,8 +144,8 @@ def test_helper_without_the_mail_ledger_says_how_to_turn_it_on():
 
 
 def test_moves_before_the_ledger_are_named(a):
-    from wowstats.analysis import playstyle
-    from wowstats.mcp import tools as T
+    from wow_forever_coach.analysis import playstyle
+    from wow_forever_coach.mcp import tools as T
 
     g = playstyle.profile(T.Metrics(a.layer, a.ro), True)["gold"]["all_time"]
     f = spending.flow(ask(a))["all_time"]
@@ -180,8 +180,8 @@ def test_the_net_and_its_rate_share_a_sign_when_auction_money_outweighs_the_play
     but 30g of it came by mail, so the play alone lost money. The profile's net_per_hour is the net over the
     same hours (positive like the net); the play's rate, negative, is named apart with the mail it leaves out."""
     from tests.analysis.test_gold_flow import H, _two_readings
-    from wowstats.analysis import playstyle
-    from wowstats.mcp import tools as T
+    from wow_forever_coach.analysis import playstyle
+    from wow_forever_coach.mcp import tools as T
 
     mail, net = 300000, 112051
     rows = _two_readings(6 * H)

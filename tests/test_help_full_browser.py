@@ -132,7 +132,7 @@ def test_not_found_is_a_page_with_the_way_back(site, pw, engine):
 def test_the_addon_list_on_help(site, pw, engine):
     """The optional addons, one step each, WoWSims Exporter among them: the
     same list as /start and the docs (tests/test_addon_lists.py)."""
-    from wowstats import account
+    from wow_forever_coach import account
 
     b = browser(pw, engine)
     for width, scheme in ((390, "light"), (390, "dark"), (1920, "light"), (1920, "dark")):

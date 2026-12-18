@@ -1,5 +1,5 @@
 """Writes data/item-effects.json: what an item's proc or on-use effect is
-worth, for the gear score (wowstats.gear).
+worth, for the gear score (wow_forever_coach.gear).
 
 Three kinds of number, each with its source:
 
@@ -23,10 +23,10 @@ Three kinds of number, each with its source:
    are used.
 2. **Facts from Forever's client tables** (wago.tools CSV at the build of
    data/game-items.json, plus the client's hotfix cache, `--dbcache`) for
-   effects priced with arithmetic, at read time (wowstats.itemeffects):
+   effects priced with arithmetic, at read time (wow_forever_coach.itemeffects):
    an on-use stat buff (stat x duration / cooldown), mana on use (mana /
    cooldown as mana per 5 seconds; a cost cut on every spell for a while,
-   what the casts in it save: wowstats.manacut), absorbs and heals on use, and procs on
+   what the casts in it save: wow_forever_coach.manacut), absorbs and heals on use, and procs on
    being struck (chance, internal cooldown, what lands). A when-struck
    proc's chance is WoWSims' `db.json` entry when it has one, else the
    client's SpellAuraOptions.ProcChance (101 is a placeholder, not a chance).
@@ -134,7 +134,7 @@ PROC_AURAS = {42, 43}
 TAKEN_MASK = 0x8 | 0x20 | 0x80 | 0x200
 PLACEHOLDER_CHANCE = 101
 # Aura -> what an on-use or proc buff gives, as data/foreverdb-weights.json's
-# stat keys; percent lines as ratings (wowstats.gear.tables.PCT_RATING).
+# stat keys; percent lines as ratings (wow_forever_coach.gear.tables.PCT_RATING).
 PRIMARY = {0: "str", 1: "agi", 2: "sta", 3: "int", 4: "spi"}
 PCT = {49: ("dodgeRating", 12), 47: ("parryRating", 15), 51: ("blockRating", 5), 52: ("critRating", 14),
        290: ("critRating", 14), 71: ("critRating", 14), 54: ("hitRating", 10), 55: ("hitRating", 10)}
@@ -271,7 +271,7 @@ def facts(tb: Tables, eff: dict, wsdb: dict) -> dict | None:
                 mana += -v
                 how = "cost cut"
                 # what each spell loses, on which schools, and how many spells (SpellAuraOptions.ProcCharges;
-                # 0: every spell cast for the duration, priced by wowstats.manacut)
+                # 0: every spell cast for the duration, priced by wow_forever_coach.manacut)
                 cut = {"cut": -v, "schools": m,
                        "aura_charges": i((tb.aura_options.get(sid) or {}).get("ProcCharges"))}
         mana += sum(f(e["EffectBasePointsF"]) for e in rows if i(e["Effect"]) == ENERGIZE
@@ -405,8 +405,8 @@ def probe_run(checkout: Path, effect_ids: list[str], work: Path) -> dict:
 
 def simulate(checkout: Path, items: dict, effect_ids: list[str], work: Path, probe: dict) -> tuple[dict, dict]:
     """-> spec outputs by spec, the spread run's spec outputs."""
-    from wowstats.gear import refdata as gearrefdata
-    from wowstats.gear import weights as gearweights
+    from wow_forever_coach.gear import refdata as gearrefdata
+    from wow_forever_coach.gear import weights as gearweights
 
     ref = gearrefdata.reference()
     jobs = []
@@ -599,7 +599,7 @@ def build_doc(items: dict, tb: Tables, wsdb: dict, probe: dict, main: dict, spre
         "about": "What an item's proc or on-use effect is worth, at level 60. measured: WoWSims Forever's DPS "
                  "with the item minus with an effectless twin, over the spec's DPS per point of `stat` "
                  "(specs[spec].stat), per hand. facts: client-table facts the score prices with arithmetic "
-                 "(wowstats.itemeffects). tools/item_effects/export.py; credits in THIRD_PARTY.md.",
+                 "(wow_forever_coach.itemeffects). tools/item_effects/export.py; credits in THIRD_PARTY.md.",
         "source": {
             "simulator": {"repo": "wowsims/forever", "commit": pin(), "licence": "MIT"},
             "client": {"build": build, "tables": list(CLIENT_TABLES), "hotfix_cache": True,

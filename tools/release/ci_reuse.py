@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Whether ci.yml already ran in full, and green, on the commit a release
-starts from (release.yml's `reuse` job, #751).
+starts from (release.yml's `reuse` job).
 
 A release used to call ci.yml in full on the commit main's own push run was
 testing at the same moment. Now it reuses a run of ci.yml on that commit

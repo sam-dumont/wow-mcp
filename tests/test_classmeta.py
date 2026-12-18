@@ -1,4 +1,4 @@
-"""The state of the meta (wowstats.classmeta): the paragraph, the full
+"""The state of the meta (wow_forever_coach.classmeta): the paragraph, the full
 description and the adherence score, for any class, spec and level, from the
 knowledge base's words and the character's own data only.
 
@@ -12,11 +12,11 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import classguide as cg
-from wowstats import classmeta as cm
-from wowstats import kbcheck, redact
-from wowstats.kb import api
-from wowstats.kb import schema as kbschema
+from wow_forever_coach import classguide as cg
+from wow_forever_coach import classmeta as cm
+from wow_forever_coach import kbcheck, redact
+from wow_forever_coach.kb import api
+from wow_forever_coach.kb import schema as kbschema
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 ALLOW = kbschema.load_allow()
@@ -56,7 +56,7 @@ def lane(monkeypatch):
 
 
 def tal_of(cls, ranks: dict[str, int]) -> dict:
-    """A talents answer as wowstats.talents gives it: one section, the ranks."""
+    """A talents answer as wow_forever_coach.talents gives it: one section, the ranks."""
     return {"available": True, "spec": None,
             "sections": [{"name": "x", "nodes": [{"name": n, "rank": r} for n, r in ranks.items()]}]}
 
@@ -201,7 +201,7 @@ def test_the_score_is_the_weighted_parts(lane):
 
 
 def test_enchant_actions_check_rank_and_learned_recipes(monkeypatch):
-    from wowstats import views
+    from wow_forever_coach import views
 
     recs = [{"slot": "Back", "enchant": "Greater Defense", "spell_id": 13746},
             {"slot": "Chest", "enchant": "Inferior Stamina", "spell_id": 7420}]
@@ -289,8 +289,8 @@ SHIPPED_LANE = "research/class-meta.json"
 
 
 def shipped() -> dict:
-    """The lane as the guides read it: its statements the groups of its rows (wowstats.kbrows)."""
-    from wowstats.kb import statements as kbstatements
+    """The lane as the guides read it: its statements the groups of its rows (wow_forever_coach.kbrows)."""
+    from wow_forever_coach.kb import statements as kbstatements
 
     return kbstatements.with_statements(api.document(SHIPPED_LANE))
 
@@ -328,7 +328,7 @@ def test_a_newer_weekly_summary_of_higher_authority_takes_over(monkeypatch):
 
 
 def test_a_newer_one_line_guide_summary_never_replaces_the_curated_paragraph(monkeypatch):
-    """#875: a weekly guide row of one sentence, newer and even rated higher,
+    """A weekly guide row of one sentence, newer and even rated higher,
     took the place of Shadow's curated three sentences on the page."""
     cur = _curated("MAGE", "Frost")
     one = {**SRC, "id": "w:10", "class": "Mage", "aspect": "summary", "spec": "Frost", "date": "2026-11-26",
@@ -360,7 +360,7 @@ def test_the_talents_gap_action_is_the_coverage_fix_or_none(lane):
     sentence a levelling character can't follow (WoWSims Exporter saves only
     at the level cap); nothing to do, no action (the page shows the gap
     without a move)."""
-    from wowstats import coverage
+    from wow_forever_coach import coverage
 
     def gap(cov):
         a = cm.adherence(char_of("Mage", 30, None), None, cov=cov)

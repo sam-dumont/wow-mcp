@@ -1,6 +1,6 @@
 # Join a friend's server
 
-**For:** players a friend invited to their wow-stats server.
+**For:** players a friend invited to their wow-forever-coach server.
 
 Your page tells you what to do with your next hour: the upgrade worth chasing, the dungeon
 worth the trip, your pace against Polestar's route. Setup takes about 5 minutes on the computer
@@ -70,7 +70,7 @@ irm https://wow.example.org/install/<your code> | iex
 <details>
 <summary>What it installs</summary>
 
-Only under your user folder and WoW's AddOns folder: `%LOCALAPPDATA%\wow-stats` and a scheduled task "wow-stats" (every 5 minutes, as you, no admin). Log: `%LOCALAPPDATA%\wow-stats\wow-stats.log`. Polestar Recorder (the official release, checked; a newer one you have stays) in `_forever_\Interface\AddOns`.
+Only under your user folder and WoW's AddOns folder: `%LOCALAPPDATA%\wow-forever-coach` and a scheduled task "wow-forever-coach" (every 5 minutes, as you, no admin). Log: `%LOCALAPPDATA%\wow-forever-coach\wow-forever-coach.log`. Polestar Recorder (the official release, checked; a newer one you have stays) in `_forever_\Interface\AddOns`.
 
 </details>
 
@@ -89,7 +89,7 @@ curl --proto '=https' --proto-redir '=https' -fsSL https://wow.example.org/insta
 <details>
 <summary>What it installs</summary>
 
-Only under your user folder and WoW's AddOns folder: `~/.local/share/wow-stats`, `~/.config/wow-stats/config.toml` and a launchd agent local.wow-stats (every 5 minutes). Log: `~/Library/Logs/wow-stats.log`. Polestar Recorder (the official release, checked; a newer one you have stays) in `_forever_/Interface/AddOns`.
+Only under your user folder and WoW's AddOns folder: `~/.local/share/wow-forever-coach`, `~/.config/wow-forever-coach/config.toml` and a launchd agent local.wow-forever-coach (every 5 minutes). Log: `~/Library/Logs/wow-forever-coach.log`. Polestar Recorder (the official release, checked; a newer one you have stays) in `_forever_/Interface/AddOns`.
 
 </details>
 
@@ -98,7 +98,7 @@ Only under your user folder and WoW's AddOns folder: `~/.local/share/wow-stats`,
 <details>
 <summary>Check it worked</summary>
 
-**It worked when:** The output ends with "wow-stats is installed.", and the list above it says "WoW Forever folder:" with your `_forever_` folder.
+**It worked when:** The output ends with "wow-forever-coach is installed.", and the list above it says "WoW Forever folder:" with your `_forever_` folder.
 
 **If not:** "WoW folder not found" or the wrong folder: see "WoW folder not found" under troubleshooting. "This install code expired or was used already": get a new command and run it.
 
@@ -134,12 +134,12 @@ Open https://wow.example.org: your characters are in the list at the top.
 
 ### 6. Connect your AI
 
-Add wow-stats to your own Claude, ChatGPT or other assistant: it plans your next session from your stats. wow-stats never sees the conversation.
+Add wow-forever-coach to your own Claude, ChatGPT or other assistant: it plans your next session from your stats. wow-forever-coach never sees the conversation.
 
 <details>
 <summary>Check it worked</summary>
 
-**It worked when:** Ask "With wow-stats, what's my character doing?": the answer names your character.
+**It worked when:** Ask "With wow-forever-coach, what's my character doing?": the answer names your character.
 
 **If not:** "Client Not Registered" or a disconnected connector: see "Client Not Registered" in Claude under troubleshooting.
 
@@ -209,7 +209,7 @@ Your archive (WoWArchive in your home folder) stays: delete it yourself if you d
 **Windows (PowerShell).**
 
 ```powershell
-schtasks /Delete /TN wow-stats /F; Remove-Item -Recurse -Force "$env:LOCALAPPDATA\wow-stats", "$env:APPDATA\wow-stats"
+schtasks /Delete /TN wow-forever-coach /F; Remove-Item -Recurse -Force "$env:LOCALAPPDATA\wow-forever-coach", "$env:APPDATA\wow-forever-coach"
 ```
 
 </div>
@@ -219,7 +219,7 @@ schtasks /Delete /TN wow-stats /F; Remove-Item -Recurse -Force "$env:LOCALAPPDAT
 **Mac (Terminal).**
 
 ```sh
-launchctl bootout gui/$(id -u)/local.wow-stats; rm -f ~/Library/LaunchAgents/local.wow-stats.plist; rm -rf ~/.local/share/wow-stats ~/.config/wow-stats
+launchctl bootout gui/$(id -u)/local.wow-forever-coach; rm -f ~/Library/LaunchAgents/local.wow-forever-coach.plist; rm -rf ~/.local/share/wow-forever-coach ~/.config/wow-forever-coach
 ```
 
 </div>

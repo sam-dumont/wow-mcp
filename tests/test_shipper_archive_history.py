@@ -22,7 +22,7 @@ import os
 import pytest
 
 from tests.test_foreverdb_armory import CHAR, NEW, OLD, T0, lua
-from wowstats.analysis import state as history
+from wow_forever_coach.analysis import state as history
 
 DAY = 86400.0
 NOW = T0 + 30 * DAY

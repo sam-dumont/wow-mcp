@@ -16,7 +16,42 @@ ROOT = Path(__file__).resolve().parent.parent
 # WoW folder outside a temp directory, never the real install of the machine
 # running the tests (2026-11-20).
 os.environ["NO_REAL_WOW"] = "1"
-# No build worker processes (wowstats.workers) unless a test asks: a spawned
+
+
+def _fake_home() -> Path:
+    """HOME is a temp folder from here on, for this process and every
+    subprocess, before any shipper or app module reads it: a module or
+    session fixture runs before the per-test HOME patch below, and a run of
+    shipper.main() there renamed the machine's own ~/.config/wow-stats
+    (2026-12-18), its LOG default wrote the machine's log. The machine's
+    caches and tools that tests use (uv, Playwright's browsers, Docker's
+    plugins) keep their place, and
+    WOW_TESTS_REAL_HOME names the real one for the opt-in real_home tests."""
+    import atexit
+    import shutil
+    import tempfile
+
+    real = Path.home()
+    os.environ.setdefault("WOW_TESTS_REAL_HOME", str(real))
+    if os.name != "nt":
+        cache = Path(os.environ.get("XDG_CACHE_HOME") or real / ".cache")
+        data = Path(os.environ.get("XDG_DATA_HOME") or real / ".local" / "share")
+        os.environ.setdefault("DOCKER_CONFIG", str(real / ".docker"))  # the compose plugin (ci_only tests)
+        os.environ.setdefault("UV_CACHE_DIR", str(cache / "uv"))
+        os.environ.setdefault("UV_PYTHON_INSTALL_DIR", str(data / "uv" / "python"))
+        os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(
+            real / "Library" / "Caches" / "ms-playwright" if sys.platform == "darwin" else cache / "ms-playwright"))
+    home = Path(tempfile.mkdtemp(prefix="wfc-test-home-")).resolve()
+    atexit.register(shutil.rmtree, home, ignore_errors=True)
+    os.environ["HOME"] = str(home)
+    for k, sub in (("XDG_CONFIG_HOME", ".config"), ("XDG_DATA_HOME", ".local/share"),
+                   ("XDG_STATE_HOME", ".local/state"), ("XDG_CACHE_HOME", ".cache")):
+        os.environ[k] = str(home / sub)
+    return home
+
+
+FAKE_HOME = _fake_home()
+# No build worker processes (wow_forever_coach.workers) unless a test asks: a spawned
 # worker doesn't see a test's monkeypatches. tests/test_workers.py runs them.
 os.environ.setdefault("WOW_BUILD_WORKERS", "0")
 
@@ -74,15 +109,15 @@ def derived():
     return D.load
 
 
-# What the SQLite event store couldn't answer (wowstats.eventstore.Unanswerable),
+# What the SQLite event store couldn't answer (wow_forever_coach.eventstore.Unanswerable),
 # even where the app caught it: that store has no VictoriaLogs to fall back on,
-# so every query the app issues must fit wowstats.logsql's subset.
+# so every query the app issues must fit wow_forever_coach.logsql's subset.
 UNANSWERED: list[str] = []
 
 
 @pytest.fixture(scope="session", autouse=True)
 def _record_unanswered():
-    from wowstats import eventstore
+    from wow_forever_coach import eventstore
 
     orig = eventstore.SQLiteEvents.query
 
@@ -115,7 +150,7 @@ def whole_builds():
     swaps, waits, kept sets: the public view's build) build it whole, a
     module's shared App too (set for the session, before any module
     fixture); a test marked `lazy` gets the server's set."""
-    from wowstats import prebuilt
+    from wow_forever_coach import prebuilt
 
     prebuilt.LAZY = False
     yield
@@ -129,7 +164,7 @@ def no_wake_timer_from_another_test():
     watches WAKE saw it set with nothing new (tests/test_bus.py, main's CI
     on 2026-12-14). Cancelled when its test ends."""
     yield
-    from wowstats import prebuilt
+    from wow_forever_coach import prebuilt
 
     with prebuilt._soon_lock:
         if prebuilt._soon is not None:
@@ -140,7 +175,7 @@ def no_wake_timer_from_another_test():
 @pytest.fixture(autouse=True)
 def lazy_when_marked(request, monkeypatch):
     if request.node.get_closest_marker("lazy"):
-        from wowstats import prebuilt
+        from wow_forever_coach import prebuilt
 
         monkeypatch.setattr(prebuilt, "LAZY", True)
     yield
@@ -148,9 +183,9 @@ def lazy_when_marked(request, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def no_price_list_from_another_test():
-    """The whole-house price lists kept for a minute (wowstats.ahshared.cached):
+    """The whole-house price lists kept for a minute (wow_forever_coach.ahshared.cached):
     a fake store's port comes back in a later test with other rows."""
-    from wowstats import ahshared
+    from wow_forever_coach import ahshared
 
     ahshared._CACHE.clear()
     yield
@@ -172,8 +207,8 @@ def shipper_never_reads_the_machines_client(request, monkeypatch, tmp_path_facto
     HOME is a temp dir for the shipper, and CLIENT starts and ends empty."""
     mod = sys.modules.get("wow_stats_shipper")
     if mod is not None:
-        if not request.node.get_closest_marker("real_home"):  # the opt-in real-data test reads it
-            monkeypatch.setattr(mod, "HOME", tmp_path_factory.mktemp("home"))
+        monkeypatch.setattr(mod, "HOME", Path(os.environ["WOW_TESTS_REAL_HOME"])  # the opt-in real-data test
+                            if request.node.get_closest_marker("real_home") else tmp_path_factory.mktemp("home"))
         mod.CLIENT.clear()
     yield
     if mod is not None:
@@ -188,7 +223,7 @@ def no_item_tables_in_any_fixture():
     tests/test_degraded_price.py) loaded the item catalog from wago.tools
     and left it on for the rest of the worker, and prep.build reads the
     catalog the process holds (item_values). On CI the arrival test's module
-    fixture then had 57 item values and its tests none (#410, #423)."""
+    fixture then had 57 item values and its tests none."""
     mp = pytest.MonkeyPatch()
     mp.setenv("WOW_ITEMS", "off")
     yield
@@ -198,7 +233,7 @@ def no_item_tables_in_any_fixture():
 @pytest.fixture(autouse=True)
 def no_item_tables(monkeypatch):
     """The loot history's item table comes from wago.tools: never in tests."""
-    from wowstats import clienticons, itemcard, items, talents
+    from wow_forever_coach import clienticons, itemcard, items, talents
 
     monkeypatch.setenv("WOW_ITEMS", "off")
     # The catalogs too: each test starts without one.
@@ -278,7 +313,7 @@ def shipper():
 
 class Running:
     def __init__(self, app):
-        from wowstats import ui
+        from wow_forever_coach import ui
 
         app.port = 0
         self.srv = ui.serve(app)
@@ -297,7 +332,7 @@ class Running:
         try:
             # Generous: a route works for real here (the planner's first
             # gather, references read cold), and CI runs 4 workers on 4 slow
-            # cores; 10 s timed out once there (#11). A hung server still fails.
+            # cores; 10 s timed out once there. A hung server still fails.
             with opener.open(req, timeout=60) as r:
                 return r.status, dict(r.headers), r.read()
         except urllib.error.HTTPError as e:
@@ -353,7 +388,7 @@ def _shards(paths: set[str], n: int) -> dict[str, int]:
     file in the table, every one weighed the fast files' median and the
     split went by count: browser (2/3) got the local kit and the next
     heaviest files, 672 to 1,113 s against 427 to 776 s for the others,
-    and ran past its 20 minutes on #703). RUN_ALONE's files start their
+    and ran past its 20 minutes on). RUN_ALONE's files start their
     part's load.
 
     A part of the fast pool is its RUNNER_WORKERS workers, each file on one
@@ -361,7 +396,7 @@ def _shards(paths: set[str], n: int) -> dict[str, int]:
     least. Each part's sum balanced alone, on a table a week old, put the
     three heaviest files (455, 302 and 295 s) in part 4: 10 minutes on a
     fast runner against 6 to 8 for the others, and past the 20-minute limit
-    on a runner 1.7 times slower (#929). Replayed on main's times, a fresh
+    on a runner 1.7 times slower. Replayed on main's times, a fresh
     table with sums gives 7.4 to 8.3 minutes a part; per worker, 7.5 to 7.6,
     the heaviest file's own time."""
     import json
@@ -406,7 +441,7 @@ def pytest_collection_modifyitems(config, items):
     files, so a module's fixtures are built in one job only, split by their
     measured time (_shards). The parts used to be the hash of the path: on
     2026-11-24 part 2 got 1,568 tests and 17 minutes, part 1 995 and 5, and a
-    slower runner cancelled part 2 at its 20 minutes (#235)."""
+    slower runner cancelled part 2 at its 20 minutes."""
     for item in items:
         name = Path(str(item.fspath)).name
         if "browser" in name:
@@ -460,7 +495,7 @@ def pytest_make_collect_report(collector):
 # on a line of its own, flushed, before its fixtures start. A runner's log
 # shows whole lines only: -q's dots and -v's "name PASSED" end theirs after
 # the test, so a step that hit its limit named nothing (browser (2/3),
-# 2026-12-07 and again on #703).
+# 2026-12-07 and again on).
 START_LINES = os.environ.get("WOW_TEST_START_LINES") == "1"
 
 
@@ -480,14 +515,14 @@ HEALTHZ_TIMEOUT = 30
 
 def answers_at(base: str, stage: str) -> bool:
     """A server's /healthz says its page serves `stage` whole
-    (wowstats.prebuilt.STAGES: "first tab", "default choices", "whole"): a
+    (wow_forever_coach.prebuilt.STAGES: "first tab", "default choices", "whole"): a
     test waits for the answers it reads, never for the whole set. One
     poll, answered at once by a live server (HEALTHZ_TIMEOUT bounds a hung
     one); the caller loops, bounded by its test's --timeout or its own
     limit."""
     import json
 
-    from wowstats.prebuilt import STAGES
+    from wow_forever_coach.prebuilt import STAGES
 
     with urllib.request.urlopen(base.rstrip("/") + "/healthz", timeout=HEALTHZ_TIMEOUT) as r:  # noqa: S310 - the test's own server
         got = json.loads(r.read()).get("answers_stage")
@@ -497,12 +532,12 @@ def answers_at(base: str, stage: str) -> bool:
 def build_whole(app, stage: str = "whole"):
     """Builds `app`'s page set as the builder does (its own thread, named
     as prebuilt.start names it) and returns the check's reason once
-    `stage` is served (wowstats.prebuilt.STAGES). Fails at once, naming
+    `stage` is served (wow_forever_coach.prebuilt.STAGES). Fails at once, naming
     the stage and what /healthz said last, when the build reports an error
     or its thread dies first; no bound in seconds: a build that goes on is
     waited for, as the job's timeout-minutes allows."""
-    from wowstats import prebuilt
-    from wowstats.prebuilt import STAGES
+    from wow_forever_coach import prebuilt
+    from wow_forever_coach.prebuilt import STAGES
 
     out: dict = {}
 

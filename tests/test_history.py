@@ -4,8 +4,8 @@ optional."""
 
 from datetime import UTC, datetime, timedelta
 
-from wowstats import logsql, stores
-from wowstats.stores import HISTORY_START, Store
+from wow_forever_coach import logsql, stores
+from wow_forever_coach.stores import HISTORY_START, Store
 
 # Ten years of events, one a day.
 NOW = datetime.now(UTC)
@@ -41,7 +41,7 @@ def test_one_store_reads_from_the_start():
 
 
 def test_mcp_store_has_no_window_either():
-    from wowstats.mcp.store import Store as McpStore
+    from wow_forever_coach.mcp.store import Store as McpStore
 
     st = McpStore.from_env({"VL_URL": "http://vl.invalid", "HISTORY_DAYS": "30"})
     assert st.window()[0] == HISTORY_START

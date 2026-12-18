@@ -42,13 +42,13 @@ def public_pages() -> dict[str, str]:
 
 PAGES = public_pages()
 # "Polestar 0.4.2.2", "Polestar v0.4.2.2", a clone line's `--branch v0.4.2.2 .../polestar`. Not "since Polestar
-# v0.5.0": the release a feature came in never moves (#893 took v0.5.0.1 and docs/contract.md's Lite Mode line,
+# v0.5.0": the release a feature came in never moves (a PR took v0.5.0.1 and docs/contract.md's Lite Mode line,
 # "since Polestar v0.5.0", turned the suite red).
 POLESTAR = re.compile(r"(?<!\bsince )\bPolestar\s+v?(\d+(?:\.\d+){2,3})\b|--branch\s+v?(\d+(?:\.\d+){2,3})\s+\S*fitzforge/polestar")
 # A route to 60 in hours: the totals sit between 60 and 150 h, nothing else the pages say does.
 ROUTE_HOURS = re.compile(r"\b(?:[6-9]\d|1[0-4]\d)(?:\.\d)?\s?(?:h|hours)\b")
 # A released image by its version, which every release moves.
-IMAGE = re.compile(r"\bwow-mcp(?:-render)?:\d")
+IMAGE = re.compile(r"\bwow-forever-coach-mcp(?:-render)?:\d")
 
 
 @pytest.mark.parametrize("name", list(PAGES))
@@ -91,7 +91,7 @@ def test_seed_event_count_not_typed(tmp_path):
 
 
 # A friend's data waits FRIENDS_PURGE_DAYS after they leave the list
-# (wowstats.tenancy.PURGE_DAYS): "7 days later (`FRIENDS_PURGE_DAYS`)",
+# (wow_forever_coach.tenancy.PURGE_DAYS): "7 days later (`FRIENDS_PURGE_DAYS`)",
 # "`FRIENDS_PURGE_DAYS` (7 days)", "`FRIENDS_PURGE_DAYS` (7)". The self-host
 # page said "deletes their data on the spot" for a week after the purge
 # delay came in (2026-11-23).
@@ -102,7 +102,7 @@ ON_THE_SPOT = re.compile(r"(?:deletes?|deleted|goes|removes?)\s+(?:their|the)\s+
 
 @pytest.mark.parametrize("name", list(PAGES))
 def test_the_purge_delay_is_the_codes(name):
-    from wowstats import tenancy
+    from wow_forever_coach import tenancy
 
     days = [m[1] or m[2] for m in PURGE.finditer(PAGES[name])]
     assert all(d == str(tenancy.PURGE_DAYS) for d in days), \

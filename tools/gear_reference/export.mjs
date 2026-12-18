@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Polestar's gear data, exported for wow-stats' gear advice (wowstats/gear):
+// Polestar's gear data, exported for wow-forever-coach' gear advice (wow_forever_coach/gear):
 // every equippable item's stats, where leveling gear comes from, and the class
 // rules (who wears what), written to data/gear-reference.json. The stat
 // weights are ForeverDB.net's (tools/foreverdb_weights/), never Polestar's.

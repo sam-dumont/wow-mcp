@@ -37,8 +37,8 @@ for _p in (ROOT, HERE):
 import probes as P  # noqa: E402
 
 from tests import degraded as D  # noqa: E402
-from wowstats import __version__  # noqa: E402
-from wowstats.stores import parse_t  # noqa: E402
+from wow_forever_coach import __version__  # noqa: E402
+from wow_forever_coach.stores import parse_t  # noqa: E402
 
 
 def server_env(vl_url: str, state_dir: str) -> dict:

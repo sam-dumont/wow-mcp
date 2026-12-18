@@ -1,5 +1,5 @@
 """A Polestar bump that changes no data marks no finding "to revalidate"; one that changes a byte of any file it
-regenerates does (wowstats.analysis.manifest reference_data, owner 2026-12-01: Polestar 0.4.4 to 0.4.4.1 marked
+regenerates does (wow_forever_coach.analysis.manifest reference_data, owner 2026-12-01: Polestar 0.4.4 to 0.4.4.1 marked
 every kept finding for its version strings)."""
 
 from __future__ import annotations
@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from wowstats.analysis import manifest as M
-from wowstats.analysis import statefiles
+from wow_forever_coach.analysis import manifest as M
+from wow_forever_coach.analysis import statefiles
 
 ROOT = Path(__file__).resolve().parents[1]
 KINDS = ["gear", "kb_polestar", "route"]
@@ -115,7 +115,7 @@ def test_the_known_digests_are_the_files_at_those_releases():
 
 
 def _state(judged_tag: str, why: list[str]) -> tuple[dict, dict]:
-    from wowstats.analysis import prep
+    from wow_forever_coach.analysis import prep
 
     judged = {**_build(judged_tag, None), "id": "old"}
     last = {**_build("v0.4.4.2", M.KNOWN["v0.4.4.1"]), "id": "new"}

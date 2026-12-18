@@ -1,23 +1,23 @@
 # Quick start
 
-**For:** anyone trying wow-stats before hosting it.
+**For:** anyone trying wow-forever-coach before hosting it.
 
 Ten minutes, no game install, no Battle.net account. You end up asking an AI how long Nibbet,
-a made-up Gnome priest, spent in Blackfathom Deeps. A friend already hosts wow-stats?
+a made-up Gnome priest, spent in Blackfathom Deeps. A friend already hosts wow-forever-coach?
 [Join their server](players/getting-started.md).
 
 ## 1. Start the demo
 
 Start [Docker](https://docs.docker.com/get-docker/) and extract the
-[release v{{app_version}} kit](https://github.com/sam-dumont/wow-mcp/archive/refs/tags/v{{app_version}}.zip).
+[release v{{app_version}} kit](https://github.com/sam-dumont/wow-forever-coach-mcp/archive/refs/tags/v{{app_version}}.zip).
 In its folder, on Mac, Linux or Git Bash:
 
 ```sh
 cd deploy/compose
 files=compose.yaml
 if [ -f compose.demo.yaml ]; then files=compose.yaml,compose.demo.yaml; fi
-printf '%s\n' COMPOSE_PROJECT_NAME=wow-stats-demo COMPOSE_PATH_SEPARATOR=, "COMPOSE_FILE=$files" \
-  INGEST_PASSWORD=demo-password-only 'WOW_STATS_IMAGE={{release_image}}' > .env.demo
+printf '%s\n' COMPOSE_PROJECT_NAME=wow-forever-coach-demo COMPOSE_PATH_SEPARATOR=, "COMPOSE_FILE=$files" \
+  INGEST_PASSWORD=demo-password-only 'WOW_FOREVER_COACH_IMAGE={{release_image}}' > .env.demo
 docker compose --env-file .env.demo pull ui
 docker compose --env-file .env.demo up -d --no-build --wait ui
 docker compose --env-file .env.demo run --rm demo
@@ -30,11 +30,11 @@ docker compose --env-file .env.demo run --rm demo
 cd deploy/compose
 $files = if (Test-Path compose.demo.yaml) { 'compose.yaml,compose.demo.yaml' } else { 'compose.yaml' }
 @(
-  'COMPOSE_PROJECT_NAME=wow-stats-demo'
+  'COMPOSE_PROJECT_NAME=wow-forever-coach-demo'
   'COMPOSE_PATH_SEPARATOR=,'
   "COMPOSE_FILE=$files"
   'INGEST_PASSWORD=demo-password-only'
-  'WOW_STATS_IMAGE={{release_image}}'
+  'WOW_FOREVER_COACH_IMAGE={{release_image}}'
 ) | Set-Content -Encoding ascii .env.demo
 docker compose --env-file .env.demo pull ui
 docker compose --env-file .env.demo up -d --no-build --wait ui
@@ -64,10 +64,10 @@ After a minute, <http://127.0.0.1:8081/> is the public site; the printed link op
 With [Claude Code](https://docs.anthropic.com/en/docs/claude-code), still in `deploy/compose`:
 
 ```sh
-claude mcp add wow-stats -- docker compose --env-file "$PWD/.env.demo" -f "$PWD/compose.yaml" exec -T ui wow-stats mcp-stdio
+claude mcp add wow-forever-coach -- docker compose --env-file "$PWD/.env.demo" -f "$PWD/compose.yaml" exec -T ui wow-forever-coach mcp-stdio
 ```
 
-Ask: "With wow-stats, which level took Nibbet-Gearholt longest, and how long was Nibbet's
+Ask: "With wow-forever-coach, which level took Nibbet-Gearholt longest, and how long was Nibbet's
 Blackfathom Deeps run?" It calls `levels` and `dungeons`: level 32, about 9 hours, and 83
 minutes in Blackfathom Deeps. The tools computed those; the model wrote the sentence. Other
 clients: [Connect your AI](ai/connect.md). Every tool: [Tools and prompts](reference/mcp-tools.md).
@@ -76,7 +76,7 @@ Clean up:
 
 ```sh
 docker compose --env-file .env.demo --profile demo down -v
-claude mcp remove wow-stats
+claude mcp remove wow-forever-coach
 ```
 
 ## 3. Your own character

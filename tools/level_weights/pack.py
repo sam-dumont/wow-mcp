@@ -12,7 +12,7 @@ from urllib.parse import urljoin
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from tools.level_weights.cap import PRIORITIES, SCHOOLS  # noqa: E402
-from wowstats import __version__, gearexport, source_tag_url  # noqa: E402
+from wow_forever_coach import __version__, gearexport, source_tag_url  # noqa: E402
 
 DATA = ROOT / "data"
 SCHEMA = 1
@@ -26,7 +26,7 @@ def pack():
     data = read("level-weights.json")
     judgments = read("level-weights-judgments.json")
     base = source_tag_url().replace("/tree/", "/blob/") + "/"
-    sources = {"level": base + "tools/level_weights/export.py", "levelling": base + "wowstats/leveleasy.py",
+    sources = {"level": base + "tools/level_weights/export.py", "levelling": base + "wow_forever_coach/leveleasy.py",
                "healing": base + "data/level-weights-heal60.json", "tank": base + "data/level-weights-tank60.json",
                "sim60": base + "data/level-weights-sim60.json", "cap": base + "tools/level_weights/cap.py",
                "priorities": "https://foreverbattlegrounds.com/gearing/"}
@@ -64,7 +64,7 @@ def pack():
                     stats[stat]["recipe"] = recipe
             label = f"{name} {lo}-{hi}" if lo != hi else f"{name} 60 {mode.upper()}"
             pawn = gearexport.pawn_string(cls, key, mode, hi)
-            pawn = pawn.replace(f'"{gearexport.profile_name(mode)}"', f'"wow-stats {label}"', 1)
+            pawn = pawn.replace(f'"{gearexport.profile_name(mode)}"', f'"wow-forever-coach {label}"', 1)
             profiles.append({"from": lo, "to": hi, "mode": mode, "stats": stats, "pawn": pawn})
         specs[name] = profiles
         imports[name] = flb
@@ -130,8 +130,8 @@ def write(target, doc):
              "imports.txt": "\n".join(imports), "METHOD.md": method, "README.txt": schema,
              "LICENSE": (ROOT / "LICENSE").read_text(), "THIRD_PARTY.md": (ROOT / "THIRD_PARTY.md").read_text()}
     recipe = ["data/level-weights.json", "data/level-weights-sim60.json", "data/level-weights-heal60.json",
-              "data/level-weights-tank60.json", "data/level-weights-judgments.json", "wowstats/leveleasy.py",
-              "wowstats/levelspecs.py", "tools/level_weights/export.py", "tools/level_weights/cap.py",
+              "data/level-weights-tank60.json", "data/level-weights-judgments.json", "wow_forever_coach/leveleasy.py",
+              "wow_forever_coach/levelspecs.py", "tools/level_weights/export.py", "tools/level_weights/cap.py",
               "tools/level_weights/heal60.py", "tools/level_weights/tank60.py"]
     files.update({"recipe/" + name: (ROOT / name).read_text() for name in recipe})
     effects = read("item-effects.json")["specs"]

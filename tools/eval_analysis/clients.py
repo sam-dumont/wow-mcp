@@ -13,8 +13,8 @@ server (server.py over stdio) and does what a player's AI does: the
            EVAL_OPENAI_MODEL, and EVAL_OPENAI_KEY_FILE when the endpoint
            wants a key (a file, never the environment). The loop is this
            file's; the request shape is the server runner's adapter
-           (wowstats.analysis.providers.OpenAI).
-  server   the server's own runner (wowstats.mcp.auto.Runner, what a
+           (wow_forever_coach.analysis.providers.OpenAI).
+  server   the server's own runner (wow_forever_coach.mcp.auto.Runner, what a
            self-hosted server runs on its timer), unchanged, in a process of
            its own over the scenario's events (server_run.py): the code path
            a deployment's "by the server" analysis takes, with
@@ -51,7 +51,7 @@ from urllib.parse import urlsplit
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 
-from wowstats.mcp import auto  # noqa: E402
+from wow_forever_coach.mcp import auto  # noqa: E402
 
 # The server runner's own list: the analysis tools. The others read the
 # stores, which a scenario doesn't have.
@@ -111,7 +111,7 @@ class Result:
 
 
 def prompt(char: str, goals: str) -> str:
-    from wowstats.mcp import prompts
+    from wow_forever_coach.mcp import prompts
 
     return prompts.analyse_text(char, goals) + "\n\n" + UNATTENDED
 
@@ -132,7 +132,7 @@ class ClaudeCode:
         self.model, self.binary = model, binary
 
     def command(self, job: Job, mcp_config: Path) -> list[str]:
-        from wowstats.mcp import tools as T
+        from wow_forever_coach.mcp import tools as T
 
         # Denied tools leave the model's tool list: it sees the analysis tools only.
         others = [t.name for t in (*T.TOOLS, T.MARKET) if t.name not in ALLOWED]
@@ -244,7 +244,7 @@ class OpenAICompat:
         from fastmcp import Client
         from fastmcp.client.transports import StdioTransport
 
-        from wowstats.analysis import providers
+        from wow_forever_coach.analysis import providers
 
         res = Result(self.name, model=self.model)
         t0 = time.time()

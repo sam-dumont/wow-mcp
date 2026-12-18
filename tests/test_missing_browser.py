@@ -5,7 +5,7 @@ after a section redraws; none when the data is there.
 
 The live full view on the poisoned store (tests/test_public_view.py): its
 rows are all Polestar Recorder records and its setup report names no addon,
-so wowstats.missing finds Polestar, Altoholic and
+so wow_forever_coach.missing finds Polestar, Altoholic and
 Auctionator missing, end to end. Same browsers as tests/test_browser.py
 (the `browser` group)."""
 
@@ -16,8 +16,8 @@ sync_api = pytest.importorskip("playwright.sync_api")
 from tests.conftest import Running  # noqa: E402
 from tests.test_browser import Catalog, wait_count  # noqa: E402
 from tests.test_public_view import CHAR, PoisonStore  # noqa: E402
-from wowstats import itemcard, ui  # noqa: E402
-from wowstats.plan import facts  # noqa: E402
+from wow_forever_coach import itemcard, ui  # noqa: E402
+from wow_forever_coach.plan import facts  # noqa: E402
 
 
 @pytest.fixture(scope="module")

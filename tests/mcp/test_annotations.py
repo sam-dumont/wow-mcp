@@ -14,10 +14,10 @@ from pathlib import Path
 import pytest
 
 from tests.mcp import fakes
-from wowstats.analysis import drive, prep, semantic
-from wowstats.mcp import server, tools
-from wowstats.mcp.store import Store
-from wowstats.plan import planner
+from wow_forever_coach.analysis import drive, prep, semantic
+from wow_forever_coach.mcp import server, tools
+from wow_forever_coach.mcp.store import Store
+from wow_forever_coach.plan import planner
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 CHAR = fakes.CHAR
@@ -102,7 +102,7 @@ def lab(tmp_path, monkeypatch, derived):
 
 def test_analyse_first_in_a_cold_process_writes_nothing(lab):
     """The first compile of the semantic views in a process: analyse used to
-    store them in the state folder (semantic._view_sql, #448), a write from
+    store them in the state folder (semantic._view_sql), a write from
     a tool annotated read-only. The builder stores them; a request reads."""
     ctx, state = lab
     state.mkdir(parents=True, exist_ok=True)

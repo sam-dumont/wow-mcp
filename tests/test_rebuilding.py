@@ -1,5 +1,5 @@
 """While a person's page set is being built and the one in hand can't be
-served (wowstats.prebuilt.Prebuilt.rebuilding): the set in hand, each
+served (wow_forever_coach.prebuilt.Prebuilt.rebuilding): the set in hand, each
 answer marked `refreshing` (2026-12-08: a backfill held the owner's page on
 a 503 for whole builds); with no set holding the answer (a first build, a
 release, a first upload's character) or the hidden names changed, a 503
@@ -18,8 +18,8 @@ import pytest
 from tests.conftest import build_whole
 from tests.test_prebuilt import CHAR, CountingStore
 from tests.test_stored_answers import app_on
-from wowstats import answertable, eventstore, prebuilt
-from wowstats.stores import SourceError
+from wow_forever_coach import answertable, eventstore, prebuilt
+from wow_forever_coach.stores import SourceError
 
 # A module fixture here builds a whole set (31.5 s on CI's runner for the
 # one-character demo, 1 Dec 2026): pytest-timeout's func_only keeps that
@@ -120,7 +120,7 @@ def test_what_is_per_request_answers_as_before(tmp_path, monkeypatch, run_app, b
 
 
 def test_a_first_upload_s_character_waits_for_its_set_then_has_its_page(tmp_path, monkeypatch, run_app, built):
-    """#240's case: a character the set in hand lacks gets the placeholder,
+    """An earlier change's case: a character the set in hand lacks gets the placeholder,
     never 404 "no events" while its first upload is being built."""
     app, store = built(tmp_path, monkeypatch)
     srv = run_app(app)
@@ -327,14 +327,14 @@ def test_a_gear_choice_serves_the_set_in_hand_until_the_answers_it_changes_are_i
     status, _, body = srv.get(f"/api/overview?name={CHAR}")
     assert status == 200 and json.loads(body)["refreshing"] is True
     # The rest waits exactly when its recorded inputs read the toggle file
-    # (#689): /api/char reads it through the gear inputs in some builds.
+    #: /api/char reads it through the gear inputs in some builds.
     status, _, body = srv.get(f"/api/char?name={CHAR}")
     assert status == 200
     if not any(t.endswith("/gear-modes.json") for t in app.prebuilt.deps.get(f"char:{CHAR}") or {}):
         assert "refreshing" not in json.loads(body)
     assert store.reads == []
     # The gear page under the new toggle: no set has it (the build makes the
-    # saved choice only, #752), so it is worked out off the request at once,
+    # saved choice only), so it is worked out off the request at once,
     # "Working this view out" meanwhile, never the whole rebuild's wait.
     status, _, body = srv.get(f"/api/gear?name={CHAR}")
     assert status == 503 and json.loads(body)["line"] == "Working this view out."
@@ -380,8 +380,8 @@ def test_health_says_when_the_page_s_set_is_ready(tmp_path, monkeypatch, built):
 
 
 def public_app(tmp_path, monkeypatch, hide):
-    from wowstats import ui
-    from wowstats.plan import facts
+    from wow_forever_coach import ui
+    from wow_forever_coach.plan import facts
 
     monkeypatch.setattr(facts, "store_for", lambda _env, like=None: like)
     store = CountingStore()
@@ -475,7 +475,7 @@ def test_no_answer_is_served_from_a_build_older_than_its_inputs(kind, tmp_path, 
 
 
 def test_a_choice_made_during_a_build_is_not_served_after_it(tmp_path, monkeypatch, run_app, built):
-    """Review of #474, probe 1: the PvP toggle after the build made the
+    """A review, probe 1: the PvP toggle after the build made the
     Overview: that Overview is not served once the build ends."""
     app, store = built(tmp_path, monkeypatch)
     srv = run_app(app)
@@ -499,7 +499,7 @@ def test_a_choice_made_during_a_build_is_not_served_after_it(tmp_path, monkeypat
 
 
 def test_a_second_upload_during_a_build_never_starves_the_page(tmp_path, monkeypatch, run_app, built):
-    """Review of #474, probe 2 (#239): after /ingest said 200 to an upload,
+    """A review, probe 2: after /ingest said 200 to an upload,
     no answer from a build that started before it is served as current. A
     backfill sends while every build runs: the overtaken build still goes
     in (marked refreshing) and the next starts at once, or the page would
@@ -537,7 +537,7 @@ def test_a_second_upload_during_a_build_never_starves_the_page(tmp_path, monkeyp
 
 
 def test_unhiding_a_character_on_the_public_view_rebuilds_its_page(tmp_path, monkeypatch, run_app):
-    """Review of #474, probe 3: the hidden names are among what the set was
+    """A review, probe 3: the hidden names are among what the set was
     built from; un-hiding is the placeholder, then the character's page."""
     hide = {"on": frozenset({CHAR})}
     app, _ = public_app(tmp_path, monkeypatch, hide)
@@ -645,7 +645,7 @@ def test_a_page_reads_one_generation_all_through_any_rebuild(trigger, tmp_path, 
 
 
 def test_a_daily_rebuild_serves_the_old_set_whole_until_the_swap(tmp_path, monkeypatch, run_app, built):
-    """Review of #474 (re-review): during a daily rebuild the character's
+    """A review (re-review): during a daily rebuild the character's
     page was the new build's while Dungeons was the old set's."""
     app, _ = built(tmp_path, monkeypatch)
     srv = run_app(app)

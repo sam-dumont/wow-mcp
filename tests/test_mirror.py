@@ -13,13 +13,13 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from tests.test_prebuilt import CHAR, CountingStore
-from wowstats import bus, eventstore, prebuilt, ui
+from wow_forever_coach import bus, eventstore, prebuilt, ui
 
 
 @pytest.fixture
 def pair(tmp_path, monkeypatch):
     """(builder App, reader App): one env and store, the reader's set a Mirror."""
-    from wowstats.plan import facts
+    from wow_forever_coach.plan import facts
 
     monkeypatch.setattr(facts, "store_for", lambda _env, like=None: like)
     monkeypatch.setattr(prebuilt, "released", lambda: True)

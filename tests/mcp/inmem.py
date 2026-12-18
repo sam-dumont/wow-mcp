@@ -7,7 +7,7 @@ import asyncio
 
 from fastmcp import Client
 
-from wowstats.mcp import server, tools
+from wow_forever_coach.mcp import server, tools
 
 
 def build(ctx: tools.Ctx):

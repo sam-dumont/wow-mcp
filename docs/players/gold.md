@@ -1,6 +1,6 @@
 # Gold rates
 
-**For:** players with a wow-stats page saving for riding.
+**For:** players with a wow-forever-coach page saving for riding.
 
 The plan in **Session** shows your gold, your gold per hour, and how much play each riding tier
 still needs at that rate.

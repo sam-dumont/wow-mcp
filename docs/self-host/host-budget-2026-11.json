@@ -7,7 +7,6 @@
   "swap_bytes": 0,
   "runs": {
     "default": {
-      "job_url": "https://github.com/sam-dumont/wow-mcp/actions/runs/45994347943/job/140489861886",
       "harness_commit": "7262c238bebc53ea2fbebc14734fcf10df173b07",
       "root_filesystem_bytes": 15523123200,
       "ram_gib": 2,
@@ -38,7 +37,6 @@
       "checked_bundles": []
     },
     "minimal": {
-      "job_url": "https://github.com/sam-dumont/wow-mcp/actions/runs/45993666691/job/140487558874",
       "harness_commit": "54e41efb932fadbaa63b1a213f2f36ceaf7311b4",
       "root_filesystem_bytes": 15523123200,
       "ram_gib": 2,
@@ -70,7 +68,6 @@
       "checked_bundles": []
     },
     "default-recovery": {
-      "job_url": "https://github.com/sam-dumont/wow-mcp/actions/runs/45997232907/job/140499569083",
       "harness_commit": "9c8b53a07fbd294b6d53d58a922f25e16358fba8",
       "root_filesystem_bytes": 15523123200,
       "ram_gib": 2,
@@ -103,7 +100,6 @@
       "checked_bundles": []
     },
     "minimal-recovery": {
-      "job_url": "https://github.com/sam-dumont/wow-mcp/actions/runs/45997232907/job/140499569452",
       "harness_commit": "9c8b53a07fbd294b6d53d58a922f25e16358fba8",
       "root_filesystem_bytes": 15523123200,
       "ram_gib": 2,
@@ -159,7 +155,7 @@
   "concurrent_sqlite_4gib": {
     "app_commit": "f31d046a0d1057e08f5ea04349b045d7c7b153f0",
     "harness_commit": "449bddf052dff4c0588b13a419c1c76d6047815b",
-    "image": "ghcr.io/sam-dumont/wow-mcp:0.13.1@sha256:5b1b455a0a4bf066dc4b1100081e67152ebc86cb72ed513b576f2d3d05f67d2e",
+    "image": "0.13.1@sha256:5b1b455a0a4bf066dc4b1100081e67152ebc86cb72ed513b576f2d3d05f67d2e",
     "vcpus": 2,
     "ram_gib": 4,
     "virtual_disk_gib": 16,
@@ -179,7 +175,6 @@
     },
     "runs": [
       {
-        "job_url": "https://github.com/sam-dumont/wow-mcp/actions/runs/46051039090/job/140682109134",
         "host": {
           "samples": 2174,
           "memtotal_kib": 4009844,
@@ -229,7 +224,6 @@
         ]
       },
       {
-        "job_url": "https://github.com/sam-dumont/wow-mcp/actions/runs/46051039090/job/140682109532",
         "host": {
           "samples": 1964,
           "memtotal_kib": 4008828,

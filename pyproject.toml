@@ -1,5 +1,5 @@
 [project]
-name = "wow-stats"
+name = "wow-forever-coach-mcp"
 version = "0.16.28"
 description = "A WoW Forever leveling log: the shipper's events in a web page, with a public view for friends"
 license = "GPL-3.0-only"
@@ -8,18 +8,18 @@ readme = "README.md"
 requires-python = ">=3.11"
 # Runtime: the standard library, plus the semantic layer. The page's numbers
 # have one computation path (owner, 2026-11-22: "use the semantic model all
-# the time", wowstats/analysis/pages.py), so DuckDB (it runs the metrics'
-# SQL on a locked-down in-memory copy of the prep: wowstats/analysis/duck.py)
+# the time", wow_forever_coach/analysis/pages.py), so DuckDB (it runs the metrics'
+# SQL on a locked-down in-memory copy of the prep: wow_forever_coach/analysis/duck.py)
 # and the Boring Semantic Layer (MIT, on ibis and sqlglot: it compiles the
-# metric catalogue, wowstats/analysis/semantic.yaml, to DuckDB SQL; only
+# metric catalogue, wow_forever_coach/analysis/semantic.yaml, to DuckDB SQL; only
 # compiled, no ibis backend, so no pandas:
 # docs/reference/semantic-layer.md) are core. PyArrow (Apache-2.0) loads the
 # prep's tables into DuckDB in one call per part: the copy's 7.5 M cells took
-# 2.4 s as list parameters and 0.35-0.8 s as an Arrow table (#752), for 28 MB
+# 2.4 s as list parameters and 0.35-0.8 s as an Arrow table, for 28 MB
 # more resident on import. The shipper is a standalone
 # script on the standard library (shipper/wow_stats.py) and never installs
 # this package; the renderer image leaves the two out (Dockerfile). Other
-# additions are extras: `wow-stats publish` seals the full-content site with
+# additions are extras: `wow-forever-coach publish` seals the full-content site with
 # AES-256-GCM, which the standard library doesn't have (pyca/cryptography,
 # well known; no hand-made crypto), and the MCP endpoint runs on FastMCP
 # (`mcp`).
@@ -30,27 +30,27 @@ dependencies = [
 ]
 
 [project.urls]
-# wowstats.SOURCE_URL says the same (tests/test_license.py).
-Source = "https://github.com/sam-dumont/wow-mcp"
+# wow_forever_coach.SOURCE_URL says the same (tests/test_license.py).
+Source = "https://github.com/sam-dumont/wow-forever-coach-mcp"
 
 [project.optional-dependencies]
 publish = ["cryptography>=46"]
-# The MCP endpoint (wowstats.mcp.server): FastMCP's OAuth proxy and its HTTP
+# The MCP endpoint (wow_forever_coach.mcp.server): FastMCP's OAuth proxy and its HTTP
 # transport.
 # Without it the full view runs without /mcp. FASTMCP_CHECK_FOR_UPDATES=off is
 # set by the server itself: no call home. DuckDB and the semantic layer the
 # analysis' queries run on (play_sql, the judge, query_metric) are core.
 # fastmcp-tasks: the MCP Tasks extension (io.modelcontextprotocol/tasks,
 # SEP-2663) for the analysis tools whose first call builds the character's
-# workspace (wowstats/mcp/tasks.py). Same release line as fastmcp: it pins
+# workspace (wow_forever_coach/mcp/tasks.py). Same release line as fastmcp: it pins
 # fastmcp-slim to its own version.
 mcp = ["fastmcp==4.2.0", "fastmcp-tasks==4.2.0", "cryptography>=46"]
-# `wow-stats render` (wowstats.renderer): a past level's picture, drawn by the
+# `wow-forever-coach render` (wow_forever_coach.renderer): a past level's picture, drawn by the
 # 3D view's own viewer in a headless Chromium. Its own image target
 # (Dockerfile `renderer`), never in the main image. Pinned like the browser
 # group: each Playwright release wants its own Chromium build.
 render = ["playwright==1.65.3"]
-# The server's own play analysis (wowstats.mcp.auto): the full view
+# The server's own play analysis (wow_forever_coach.mcp.auto): the full view
 # plays the MCP client itself, through the provider the host configures
 # (ANALYSIS_PROVIDER). One extra per provider; only the configured one is
 # imported. Without it, or without credentials, the feature is off.
@@ -59,7 +59,7 @@ analysis = ["anthropic==2.17.0"]
 # analysis-openai: OpenAI's official SDK, for any OpenAI-compatible Chat
 # Completions endpoint (OpenAI, OpenRouter, Ollama, vLLM, LM Studio...).
 analysis-openai = ["openai==3.65.0"]
-# kb_search's vector half (wowstats/analysis/embed.py): bge-small-en-v1.5's
+# kb_search's vector half (wow_forever_coach/analysis/embed.py): bge-small-en-v1.5's
 # ONNX export on ONNX Runtime (CPU) and its Hugging Face tokenizer. ONNX
 # Runtime 1.32 has wheels for CPython 3.11 to 3.14 only, hence the marker:
 # on 3.15 the extra installs nothing that can't load and kb_search is BM25,
@@ -68,7 +68,9 @@ embeddings = ["numpy>=2.3", "onnxruntime==1.32.0; python_version < '3.15'",
               "tokenizers==0.23.3; python_version < '3.15'"]
 
 [project.scripts]
-wow-stats = "wowstats.cli:main"
+wow-forever-coach = "wow_forever_coach.cli:main"
+# 0.16's command name, kept for one version: a deployment that names it in its command keeps working.
+wow-stats = "wow_forever_coach.cli:main"
 
 [dependency-groups]
 dev = [
@@ -99,88 +101,88 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["wowstats"]
+packages = ["wow_forever_coach"]
 # The knowledge base and kb_search's vectors: one SQLite file, not in git, built from the pin in data/kb.lock
-# (`python -m wowstats.kb materialize`, wowstats/kb) and read only through wowstats/kb/api.py. An artifact, so
+# (`python -m wow_forever_coach.kb materialize`, wow_forever_coach/kb) and read only through wow_forever_coach/kb/api.py. An artifact, so
 # a checkout without it still installs (the image's build materializes it first: release.yml, ci.yml).
-artifacts = ["wowstats/kb/kb.sqlite"]
+artifacts = ["wow_forever_coach/kb/kb.sqlite"]
 
 [tool.hatch.build.targets.wheel.force-include]
-"web" = "wowstats/web"
-# Polestar's route times (GPL-3.0, docs/route-reference.md), read by wowstats/route.py.
-"data/route-reference.json" = "wowstats/data/route-reference.json"
-# Polestar's gear data (GPL-3.0, with MIT parts: docs/gear-reference.md), read by wowstats/gear.
-"data/gear-reference.json" = "wowstats/data/gear-reference.json"
-# The stat weights per spec and mode, from ForeverDB.net (credited: docs/gear-reference.md), read by wowstats/gear.
-"data/foreverdb-weights.json" = "wowstats/data/foreverdb-weights.json"
+"web" = "wow_forever_coach/web"
+# Polestar's route times (GPL-3.0, docs/route-reference.md), read by wow_forever_coach/route.py.
+"data/route-reference.json" = "wow_forever_coach/data/route-reference.json"
+# Polestar's gear data (GPL-3.0, with MIT parts: docs/gear-reference.md), read by wow_forever_coach/gear.
+"data/gear-reference.json" = "wow_forever_coach/data/gear-reference.json"
+# The stat weights per spec and mode, from ForeverDB.net (credited: docs/gear-reference.md), read by wow_forever_coach/gear.
+"data/foreverdb-weights.json" = "wow_forever_coach/data/foreverdb-weights.json"
 # Every weapon and armour piece from Forever's client tables (game data, used as facts: docs/gear-reference.md),
-# read by wowstats/gear.
-"data/game-items.json" = "wowstats/data/game-items.json"
-# Set bonuses from the same client tables (tools/game_items/sets.py), read by wowstats/gear.
-"data/item-sets.json" = "wowstats/data/item-sets.json"
-"data/client-hotfixes.json" = "wowstats/data/client-hotfixes.json"
+# read by wow_forever_coach/gear.
+"data/game-items.json" = "wow_forever_coach/data/game-items.json"
+# Set bonuses from the same client tables (tools/game_items/sets.py), read by wow_forever_coach/gear.
+"data/item-sets.json" = "wow_forever_coach/data/item-sets.json"
+"data/client-hotfixes.json" = "wow_forever_coach/data/client-hotfixes.json"
 # What each proc or on-use effect is worth (WoWSims Forever, MIT, and client tables as facts:
-# tools/item_effects/export.py), read by wowstats/itemeffects.py.
-"data/item-effects.json" = "wowstats/data/item-effects.json"
+# tools/item_effects/export.py), read by wow_forever_coach/itemeffects.py.
+"data/item-effects.json" = "wow_forever_coach/data/item-effects.json"
 # Levelling stat weights per spec and level bracket from our own model (client tables, wowsims/sod MIT, cMaNGOS
-# classic-db GPL-3.0 as facts: tools/level_weights/export.py, docs/level-weights.md), read by wowstats/levelweights.py.
-"data/level-weights.json" = "wowstats/data/level-weights.json"
+# classic-db GPL-3.0 as facts: tools/level_weights/export.py, docs/level-weights.md), read by wow_forever_coach/levelweights.py.
+"data/level-weights.json" = "wow_forever_coach/data/level-weights.json"
 # Where gear comes from, ForeverDB.net's addon data (GPL-3.0 with an attribution term), with its LICENSE, NOTICE and
-# COPYING: docs/gear-reference.md; read by wowstats/gear.
-"data/foreverdb" = "wowstats/data/foreverdb"
+# COPYING: docs/gear-reference.md; read by wow_forever_coach/gear.
+"data/foreverdb" = "wow_forever_coach/data/foreverdb"
 # Polestar's Codex drop rows (GPL-3.0) for the items ForeverDB.net saw drop from a boss
-# (tools/codex_drops/export.py), read by wowstats/gear to check ForeverDB's boss and rate.
-"data/codex-drops.json" = "wowstats/data/codex-drops.json"
-# The analysis' knowledge base (wowstats/analysis): Polestar's game data and notes (GPL-3.0), and short
-# notes written from open sources, each with its source; read by wowstats/analysis/kb.py.
-"data/kb-reference.json.gz" = "wowstats/data/kb-reference.json.gz"
+# (tools/codex_drops/export.py), read by wow_forever_coach/gear to check ForeverDB's boss and rate.
+"data/codex-drops.json" = "wow_forever_coach/data/codex-drops.json"
+# The analysis' knowledge base (wow_forever_coach/analysis): Polestar's game data and notes (GPL-3.0), and short
+# notes written from open sources, each with its source; read by wow_forever_coach/analysis/kb.py.
+"data/kb-reference.json.gz" = "wow_forever_coach/data/kb-reference.json.gz"
 # Forever's quest names and instances (forever-db GPL-3.0, client tables as facts: docs/forever-reference.md),
-# read by wowstats/forever.py.
-"data/forever-reference.json" = "wowstats/data/forever-reference.json"
+# read by wow_forever_coach/forever.py.
+"data/forever-reference.json" = "wow_forever_coach/data/forever-reference.json"
 # Where each quest is picked up, handed in and worked (forever-db GPL-3.0 and Polestar's guides:
-# tools/quest_places/export.py), read by wowstats/questplaces.py.
-"data/quest-places.json.gz" = "wowstats/data/quest-places.json.gz"
+# tools/quest_places/export.py), read by wow_forever_coach/questplaces.py.
+"data/quest-places.json.gz" = "wow_forever_coach/data/quest-places.json.gz"
 # Who trains each profession rank and riding, where, and the price the guides give (Polestar GPL-3.0:
-# tools/trainers/export.py), read by wowstats/trainers.py.
-"data/trainers-reference.json" = "wowstats/data/trainers-reference.json"
-"data/craft-reference.json" = "wowstats/data/craft-reference.json"
+# tools/trainers/export.py), read by wow_forever_coach/trainers.py.
+"data/trainers-reference.json" = "wow_forever_coach/data/trainers-reference.json"
+"data/craft-reference.json" = "wow_forever_coach/data/craft-reference.json"
 # The flight paths and the patterns' vendors (client tables as facts; Polestar Codex GPL-3.0:
-# tools/travel_reference/export.py), read by wowstats/travel.py.
-"data/travel-reference.json" = "wowstats/data/travel-reference.json"
-"data/farm-reference.json" = "wowstats/data/farm-reference.json"
+# tools/travel_reference/export.py), read by wow_forever_coach/travel.py.
+"data/travel-reference.json" = "wow_forever_coach/data/travel-reference.json"
+"data/farm-reference.json" = "wow_forever_coach/data/farm-reference.json"
 # The class trainers, what they teach per level and Forever's talent names (Polestar GPL-3.0, client tables:
-# tools/class_reference/export.py), read by wowstats/classguide.py.
-"data/class-reference.json" = "wowstats/data/class-reference.json"
-"data/spell-cooldowns.json" = "wowstats/data/spell-cooldowns.json"
-# Spell mana costs and cost auras from the client (tools/class_reference/costs.py), read by wowstats/manacut.py.
-"data/spell-costs.json" = "wowstats/data/spell-costs.json"
-"data/class-prices-forever.json" = "wowstats/data/class-prices-forever.json"
+# tools/class_reference/export.py), read by wow_forever_coach/classguide.py.
+"data/class-reference.json" = "wow_forever_coach/data/class-reference.json"
+"data/spell-cooldowns.json" = "wow_forever_coach/data/spell-cooldowns.json"
+# Spell mana costs and cost auras from the client (tools/class_reference/costs.py), read by wow_forever_coach/manacut.py.
+"data/spell-costs.json" = "wow_forever_coach/data/spell-costs.json"
+"data/class-prices-forever.json" = "wow_forever_coach/data/class-prices-forever.json"
 # WoWDBDefs' definitions of the client tables the 3D view reads, trimmed to Forever's builds (CC BY-SA 4.0,
-# THIRD_PARTY.md: tools/model3d_dbd.py), read by wowstats/db2.py.
-"data/dbd" = "wowstats/data/dbd"
+# THIRD_PARTY.md: tools/model3d_dbd.py), read by wow_forever_coach/db2.py.
+"data/dbd" = "wow_forever_coach/data/dbd"
 # Who a dungeon run kills, for the kill-XP estimate (tools/dungeon_xp/export.py, THIRD_PARTY.md): cMaNGOS
 # classic-db (GPL-3.0) and EG Link (CC BY 4.0) in kill-xp.json; advocaite/TrinityCore's forever branch in
 # forever-spawns/ under its own GPL-2.0-only licence, a separate file the program reads. Read by
-# wowstats/plan/dungeonxp.py.
-"data/dungeons" = "wowstats/data/dungeons"
+# wow_forever_coach/plan/dungeonxp.py.
+"data/dungeons" = "wow_forever_coach/data/dungeons"
 # WoWSims Exporter's talent order per class (MIT, THIRD_PARTY.md: tools/wowsims_talents.py), read by
-# wowstats/wowsims.py to read the addon's saved talent string.
-"data/wowsims-talents.json" = "wowstats/data/wowsims-talents.json"
+# wow_forever_coach/wowsims.py to read the addon's saved talent string.
+"data/wowsims-talents.json" = "wow_forever_coach/data/wowsims-talents.json"
 # The geosets each Battle.net look choice shows, for the options Forever's tables lack (client tables as facts,
-# THIRD_PARTY.md: tools/battlenet_look/export.py), read by wowstats/character3d.py.
-"data/battlenet-look.json" = "wowstats/data/battlenet-look.json"
-# Several people (wowstats.account): the welcome manual (also the videos' captions) and the shipper the
+# THIRD_PARTY.md: tools/battlenet_look/export.py), read by wow_forever_coach/character3d.py.
+"data/battlenet-look.json" = "wow_forever_coach/data/battlenet-look.json"
+# Several people (wow_forever_coach.account): the welcome manual (also the videos' captions) and the shipper the
 # one-line installer carries.
-"docs/videos/steps.json" = "wowstats/data/start-steps.json"
-"docs/videos/media" = "wowstats/data/start-media"
-# The whole shipper/ folder, so a file added to wowstats.account.SHIPPER_FILES can't miss the wheel (0.13.4 did:
+"docs/videos/steps.json" = "wow_forever_coach/data/start-steps.json"
+"docs/videos/media" = "wow_forever_coach/data/start-media"
+# The whole shipper/ folder, so a file added to wow_forever_coach.account.SHIPPER_FILES can't miss the wheel (0.13.4 did:
 # foreverdb_send.py was served but not shipped, and the update endpoint 500'd). tests/test_docker_context.py
 # keeps the folder and SHIPPER_FILES equal. Its update-signature.json (tools/release/shipper_sign.py) rides along.
-"shipper" = "wowstats/data/shipper"
+"shipper" = "wow_forever_coach/data/shipper"
 # The MIT notices that come with the gear data travel with it.
-"THIRD_PARTY.md" = "wowstats/data/THIRD_PARTY.md"
-# The program's own license, which the one-line installers put next to the shipper (wowstats.account).
-"LICENSE" = "wowstats/data/LICENSE"
+"THIRD_PARTY.md" = "wow_forever_coach/data/THIRD_PARTY.md"
+# The program's own license, which the one-line installers put next to the shipper (wow_forever_coach.account).
+"LICENSE" = "wow_forever_coach/data/LICENSE"
 
 [tool.ruff]
 line-length = 120

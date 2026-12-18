@@ -15,9 +15,9 @@ from functools import cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-# Appended, never first: an installed wowstats wins over the checkout's. In
+# Appended, never first: an installed wow_forever_coach wins over the checkout's. In
 # the staging pods the checkout is a /work tarball whose KB would have to be
-# built from git (#825); the image's package carries its own KB file.
+# built from git; the image's package carries its own KB file.
 for p in (ROOT, ROOT / "tools" / "fixtures"):
     if str(p) not in sys.path:
         sys.path.append(str(p))
@@ -50,8 +50,8 @@ def roster(end_day: str | None) -> tuple[list[dict], tuple[str, ...]]:
     (the longest history)."""
     import importlib
 
-    # The installed wowstats, bound before generate puts the checkout first on sys.path.
-    importlib.import_module("wowstats")
+    # The installed wow_forever_coach, bound before generate puts the checkout first on sys.path.
+    importlib.import_module("wow_forever_coach")
     import generate
 
     rows = generate.demo_roster(end_day)
@@ -79,7 +79,7 @@ def first_names(i: int, n: int = 9) -> set[str]:
     return {HEADS[k % len(HEADS)] + TAILS[(k // len(HEADS)) % len(TAILS)] for k in range((i - 1) * n, i * n)}
 
 
-# A long history (#825): the Recorder and fight rows again, each copy 90 days
+# A long history: the Recorder and fight rows again, each copy 90 days
 # older with its own source_id, as rebuild_perf.seed makes its fixture. The
 # longest roster main (Nibbet, 48,929 events) with 15 histories is 703,150.
 HISTORY_FEEDS = ("wow-fight", "wow-recorder")

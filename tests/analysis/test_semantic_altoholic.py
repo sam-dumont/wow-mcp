@@ -2,7 +2,7 @@
 (owner, 2026-11-22): each metric with and without the altoholic rows, the
 Recorder's estimate where one exists, and the caveat naming Altoholic as
 what gives more. Adding them moves no existing definition, so a kept
-finding that reads none of them keeps its hash (#157)."""
+finding that reads none of them keeps its hash."""
 
 from __future__ import annotations
 
@@ -13,8 +13,8 @@ import warnings
 import pytest
 
 from tests.analysis.test_prep_altoholic import CHAR, NOW, polestar, rec, shipped
-from wowstats.analysis import definitions, prep, semantic
-from wowstats.analysis.readable import TABLES
+from wow_forever_coach.analysis import definitions, prep, semantic
+from wow_forever_coach.analysis.readable import TABLES
 
 warnings.filterwarnings("ignore", module="boring_semantic_layer")
 

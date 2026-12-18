@@ -237,7 +237,7 @@ def offline_gap(rows: list[dict], inj: dict) -> list[dict]:
 
 
 def wear(rows: list[dict], inj: dict) -> list[dict]:
-    from wowstats.gear import refdata as gearrefdata
+    from wow_forever_coach.gear import refdata as gearrefdata
 
     ref = gearrefdata.reference()
     slot, item = int(inj["slot"]), int(inj["item"])
@@ -271,9 +271,9 @@ INJECT = {"death_spike": death_spike, "recorder_off": recorder_off, "offline_gap
 
 
 def analysis_rows(rows: list[dict], char: str = CHAR) -> list[dict]:
-    """What wowstats.analysis.prep.query returns for these events: the
+    """What wow_forever_coach.analysis.prep.query returns for these events: the
     character's own, without other players, prices and combat log lines."""
-    from wowstats.analysis import prep
+    from wow_forever_coach.analysis import prep
 
     want = prep.norm(char)
     return [dict(r) for r in rows if prep.norm(str(r.get("char") or "")) == want and r.get("feed") not in SKIP_FEEDS]
@@ -281,9 +281,9 @@ def analysis_rows(rows: list[dict], char: str = CHAR) -> list[dict]:
 
 def prep_db(rows: list[dict], env: dict | None = None, char: str = CHAR):
     """The prep database the server would build (SQLite), for facts()."""
-    from wowstats import route
-    from wowstats.analysis import kb, prep
-    from wowstats.analysis.runner import advice_for
+    from wow_forever_coach import route
+    from wow_forever_coach.analysis import kb, prep
+    from wow_forever_coach.analysis.runner import advice_for
 
     env = {"KB_GAME_TABLES": "off", **(env or {})}
     got = analysis_rows(rows, char)
@@ -349,7 +349,7 @@ def facts(sc: dict, rows: list[dict] | None = None) -> dict:
     out["sessions"] = db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0]
     out["longest_gap_days"] = round((db.execute("SELECT MAX(gap_before_s) FROM sessions").fetchone()[0] or 0) / 86400,
                                     1)
-    from wowstats.analysis import drive, lanes, semantic
+    from wow_forever_coach.analysis import drive, lanes, semantic
 
     layer, ro = semantic.local(db)
     out["lane_facts"] = lanes.facts_of(lanes.pack(db, layer, ro))  # what the lanes hand the client

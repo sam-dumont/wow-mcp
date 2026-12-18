@@ -1,6 +1,6 @@
 """One trainer price chain, every surface (parked finding 117, 30 Nov).
 
-The chain (wowstats.spending): measured, the game's price (the character's
+The chain (wow_forever_coach.spending): measured, the game's price (the character's
 own trainer window), Forever's list price at the share its windows asked,
 estimated (Classic's table times what its measured visits paid of
 Classic's), Classic's price as an upper bound. It used to be written three
@@ -25,9 +25,9 @@ from __future__ import annotations
 import pytest
 
 from tests.analysis.test_semantic_stage2 import CHAR, Asked, iso, rec
-from wowstats import classguide, spending
-from wowstats.mcp import classtools, reads
-from wowstats.mcp import tools as T
+from wow_forever_coach import classguide, spending
+from wow_forever_coach.mcp import classtools, reads
+from wow_forever_coach.mcp import tools as T
 
 TRAINER = 912  # an Alliance warrior trainer (data/class-reference.json)
 CLEAVE, DUAL_WIELD, REND, RETALIATION, SLAM, PARRY = 845, 674, 6547, 20230, 1240193, 3127

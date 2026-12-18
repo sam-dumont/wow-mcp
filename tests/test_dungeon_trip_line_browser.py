@@ -3,7 +3,7 @@ desktop width) on the demo character: the Session tab's dungeon move and the
 Dungeons panel say the same one line, the trip's time bold, then its XP,
 its pace against questing and its parts (owner, 2026-11-23: "~1h55 trip for
 ~58k XP + 4 quest upgrades, at least one of 9 drop upgrades drops: 88% a run, 2.1× your
-questing (20 min pickups · 1h15 inside · 15 min hand-ins)"; since #467 written
+questing (20 min pickups · 1h15 inside · 15 min hand-ins)"; since an earlier change written
 as the page writes durations: "20m pickups · 1h 15m inside").
 
 Needs the `browser` group."""

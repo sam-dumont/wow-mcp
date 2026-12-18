@@ -1,6 +1,6 @@
 # Talent changes
 
-**For:** players with a wow-stats page.
+**For:** players with a wow-forever-coach page.
 
 Talent changes sit under your talent tree on the Character tab. Each row is one change: the day,
 the points per tree before and after, the talents gained and dropped, and when (to the second,

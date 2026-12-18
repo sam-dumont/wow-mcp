@@ -175,7 +175,7 @@ def extract_foreverdb_groups(acct: Path, chars: dict[str, dict], state: dict, ou
 # Sent as wow-gold: kind `move` (GOLD_KEYS["move"]) and kind `auction`
 # (GOLD_KEYS["auction"]). Never the house's realm, the journal's notes,
 # sessions or anything else. An older server stores the feed as it came
-# (wowstats/otherplayers.py screens unknown feeds through unchanged).
+# (wow_forever_coach/otherplayers.py screens unknown feeds through unchanged).
 GOLD_KEYS = {
     "move": frozenset({"source", "delta_copper", "before_copper", "after_copper", "where", "source_known", "level"}),
     "auction": frozenset({"source", "outcome", "item_id", "item_name", "qty", "price_copper", "deposit_copper",
@@ -296,7 +296,7 @@ def extract_foreverdb_gold(acct: Path, chars: dict[str, dict], state: dict, out:
 
     A shipper whose state predates GOLD_READER reads both ledgers once
     more from their oldest row (no flag needed): the ids are the rows', so
-    the server keeps each row once (wowstats.analysis.prep _gold_ledger)."""
+    the server keeps each row once (wow_forever_coach.analysis.prep _gold_ledger)."""
     if state.get("gold_reader", 0) < GOLD_READER:
         state.pop("fdbh_gold", None)
         state.pop("fdb_auctions", None)

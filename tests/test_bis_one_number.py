@@ -4,7 +4,7 @@ doll's badge shows for that slot, on the Overview, its dungeon moves and the
 Dungeons panel alike.
 
 rc.6 on a live character said "12% → 18% on your chest" in a dungeon card
-while the doll said 39%: the planner (wowstats.plan.facts.gather) scored the
+while the doll said 39%: the planner (wow_forever_coach.plan.facts.gather) scored the
 gear at the level of the newest Recorder event that has a `level` field,
 and a kill's `level` is the creature's (a guard seen at 55 put the advice at
 level 55, with BiS from far above the character). It also scored without
@@ -20,10 +20,10 @@ import time
 import pytest
 
 from tests import degraded as D
-from wowstats import ui
-from wowstats.gear import sheets as gearsheets
-from wowstats.plan import planner
-from wowstats.stores import parse_t
+from wow_forever_coach import ui
+from wow_forever_coach.gear import sheets as gearsheets
+from wow_forever_coach.plan import planner
+from wow_forever_coach.stores import parse_t
 
 
 def _talents() -> dict:
@@ -125,7 +125,7 @@ def test_every_item_line_starts_from_the_dolls_badge(app):
 def test_newest_sheet_takes_the_players_level_only():
     """A kill's `level` is the creature's, an accept's or turn-in's the
     quest's: only a ding, a session record or Polestar's sheet say the
-    character's own (wowstats.stores.PLAYER_LEVEL_KINDS)."""
+    character's own (wow_forever_coach.stores.PLAYER_LEVEL_KINDS)."""
     rows = [
         {"_time": "2026-11-20T10:00:00Z", "feed": "wow-gear", "char": D.CHAR, "class": "PRIEST",
          "items": "[]"},
@@ -145,7 +145,7 @@ def app_ah(tmp_path_factory):
     """The demo with a fresh auction house scan listing Highlander's Cloth
     Girdle (20099), on sale only: a better belt than any the character can
     get otherwise, so the doll's waist reads a lower share of BiS."""
-    from wowstats import ahsource
+    from wow_forever_coach import ahsource
 
     mp = pytest.MonkeyPatch()
     mp.setenv("WOW_ITEMS", "off")
@@ -171,7 +171,7 @@ def app_ah(tmp_path_factory):
 
 
 def test_an_auction_house_bis_moves_every_line_with_the_doll(app_ah):
-    """The doll counts what is on sale (wowstats.ahsource); the Dungeons
+    """The doll counts what is on sale (wow_forever_coach.ahsource); the Dungeons
     panel once scored from the stored events alone, so its waist read 60%
     where the doll said 57%. Now both come from Views.gear_inputs."""
     doll = _doll(app_ah)

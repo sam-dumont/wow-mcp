@@ -1,4 +1,4 @@
-"""The quests tool (wowstats.mcp.questtools) on the bundled quest places and
+"""The quests tool (wow_forever_coach.mcp.questtools) on the bundled quest places and
 the fake stores (tests/mcp/fakes.py). The character's inputs for `near` and
 `open` are a stand-in: the fakes record no position."""
 
@@ -7,10 +7,10 @@ import json
 import pytest
 
 from tests.mcp import fakes
-from wowstats import forever
-from wowstats import questplaces as QP
-from wowstats.mcp import questtools, tools, wowhead
-from wowstats.mcp.store import Store
+from wow_forever_coach import forever
+from wow_forever_coach import questplaces as QP
+from wow_forever_coach.mcp import questtools, tools, wowhead
+from wow_forever_coach.mcp.store import Store
 
 
 @pytest.fixture(scope="module")
@@ -110,7 +110,7 @@ def test_one_quest_is_small():
 
 
 def test_several_zones_in_one_call_zone_by_zone_and_pages(ctx):
-    """#716: Westfall and Redridge in one call, the first zone's quests first, each zone counted, pages disjoint.
+    """Westfall and Redridge in one call, the first zone's quests first, each zone counted, pages disjoint.
     A quest in both counts once, under the zone asked first."""
     one = tools.call(ctx, "quests", {"zone": "Westfall", "limit": 1})["total"]
     two = tools.call(ctx, "quests", {"zone": "Redridge", "limit": 1})["total"]

@@ -1,7 +1,7 @@
 """Every refresh run starts by reconciling what earlier runs left open
 (tools/kb/reconcile.py), whatever its mode: a stale PR is rebased or made
 again with its own kinds, and an issue whose condition holds on main closes.
-2026-11-25: #249 sat CONFLICTING until a person rebased it, and #212 and #171
+2026-11-25: a PR sat CONFLICTING until a person rebased it, and
 stayed open a day after their PRs merged: only the same mode's next run
 looked again, and only the run that opened a PR could make it again."""
 
@@ -109,7 +109,7 @@ def _git(cwd, *args):
 
 def test_a_dirty_watch_pr_waits_for_the_next_watch_run_and_nothing_here_makes_it_again():
     """Making the watch's change again runs Polestar's code: never in a job
-    that holds the App's key (2026-12-01, the review of #464). reconcile takes
+    that holds the App's key (2026-12-01, a review). reconcile takes
     no mode and runs before every mode's work; the watch's build job rebuilds
     the PR from main."""
     yaml = pytest.importorskip("yaml")
@@ -126,7 +126,7 @@ def test_a_dirty_watch_pr_waits_for_the_next_watch_run_and_nothing_here_makes_it
 
 
 def test_open_prs_are_rebased_or_replaced_by_their_modes_next_run_never_left_to_a_person():
-    """2026-11-30 to 12-05: "PR #488 is labelled kb-refused: a person merges or closes it" kept every run red."""
+    """2026-11-30 to 12-05: "a PR is labelled kb-refused: a person merges or closes it" kept every run red."""
     failed = {"checks": [{"name": "test", "status": "completed", "conclusion": "failure"}]}
     gh = GH(prs=[pr(1, "kb-watch"), pr(2, "kb-review"), pr(3, "kb-sweep", "kb-refused"), pr(4, "kb-review--8")],
             views={1: {"mergeStateStatus": "BEHIND", "autoMergeRequest": {"m": 1}},
@@ -156,8 +156,8 @@ def test_reconcile_is_never_red_for_what_an_earlier_run_left(state, monkeypatch,
 
 
 def test_a_refused_or_red_watch_pr_is_rebuilt_by_the_next_watch_run_not_left_to_a_person():
-    """2026-11-30: #430 (kb-refused) waited all day for a person after main
-    had fixed the tests that refused it (#444)."""
+    """2026-11-30: a PR (kb-refused) waited all day for a person after main
+    had fixed the tests that refused it."""
     failed = {"checks": [{"name": "test", "status": "completed", "conclusion": "failure"}]}
     for p, views in ((pr(430, "kb-watch", "kb-watch", "kb-refused"), {}), (pr(455, "kb-watch"), {455: failed})):
         got = reconcile.triage(GH(prs=[p], views=views), REQUIRED)
@@ -184,7 +184,7 @@ def test_issues_close_when_main_matches_with_a_one_line_why(state):
     now = watch.known(state)
     q = questie(state)["name"]
     now["addons"][q] = later(questie(state)["known"])
-    addons = change_issue(212, state, "addons", now)  # #212: an addon release, its PR merged since
+    addons = change_issue(212, state, "addons", now)  # an addon release, its PR merged since
     ps = watch.known(state)
     ps["polestar"]["release"] = "v9.9.9"
     polestar = change_issue(300, state, "polestar", ps)  # main doesn't know it yet: stays

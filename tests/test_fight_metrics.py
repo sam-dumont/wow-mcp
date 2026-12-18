@@ -19,9 +19,9 @@ import pytest
 
 from tests import testchar as tc
 from tests.test_shipper_fights import BEAR, ME, PET, STRANGER, VERSION, WOLF1, WOLF2, adv
-from wowstats import ingest, route
-from wowstats.analysis import duck, prep, semantic
-from wowstats.analysis.readable import TABLES
+from wow_forever_coach import ingest, route
+from wow_forever_coach.analysis import duck, prep, semantic
+from wow_forever_coach.analysis.readable import TABLES
 
 warnings.filterwarnings("ignore", module="boring_semantic_layer")
 CHAR = "Testchar-Demo"
@@ -63,7 +63,7 @@ def fights(tmp_path_factory):
     wow = tmp_path_factory.mktemp("wow")
     (wow / "Logs").mkdir()
     (wow / "Logs" / "WoWCombatLog.txt").write_text("".join(x + "\n" for x in lines(S5 + 100)))
-    shipper.WOW, shipper.LOG = wow, wow / "wow-stats.log"
+    shipper.WOW, shipper.LOG = wow, wow / "wow-forever-coach.log"
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         shipper.extract_combatlogs({CHAR}, None, {}, shipper.Out(dry=True))

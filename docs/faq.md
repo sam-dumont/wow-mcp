@@ -2,7 +2,7 @@
 
 **For:** anyone with a quick question.
 
-## About wow-stats
+## About wow-forever-coach
 
 ### Is it allowed? Does it touch the game?
 
@@ -98,11 +98,11 @@ more. [Connect your AI](ai/connect.md).
 ### Does the server run an AI on my data?
 
 Only if the host turned it on, after {{analysis_hours}} hours of play since the last analysis.
-Run it from your own assistant first and the timer resets. wow-stats never sees your chats.
+Run it from your own assistant first and the timer resets. wow-forever-coach never sees your chats.
 
 ### "Client Not Registered" in Claude
 
-Remove the wow-stats connector, add it again with the same address, connect.
+Remove the wow-forever-coach connector, add it again with the same address, connect.
 [When it doesn't work](ai/connect.md#when-it-doesnt-work).
 
 ## Running a server

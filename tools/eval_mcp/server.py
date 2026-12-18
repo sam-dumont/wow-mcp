@@ -1,4 +1,4 @@
-"""The MCP check's server: `wow-stats mcp-stdio` on the demo's store, with
+"""The MCP check's server: `wow-forever-coach mcp-stdio` on the demo's store, with
 every clock at the demo's "now" (tests/degraded.py now(), ticking from
 there), so the answers don't slide with the wall clock.
 
@@ -30,7 +30,7 @@ def main(argv: list[str]) -> int:
     os.environ.update({str(k): str(v) for k, v in settings.items()})
     import time_machine
 
-    from wowstats.mcp import stdio
+    from wow_forever_coach.mcp import stdio
 
     with time_machine.travel(datetime.fromisoformat(os.environ.pop("EVAL_NOW")), tick=True):
         return stdio(os.environ)

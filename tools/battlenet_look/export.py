@@ -5,7 +5,7 @@ Battle.net reports a character's look in the current game's ids (a gnome's
 "Beard" 84 and "Mustache" 783, say), while Forever's client merged some of
 them into one option of its own ("Facial Hair" 9486, each choice a beard and
 a mustache). Neither the player's install nor its hotfix cache has the
-current game's rows, so wowstats.character3d reads this table: a choice id
+current game's rows, so wow_forever_coach.character3d reads this table: a choice id
 to the (geoset type, geoset id) pairs it shows, and draws the Forever choice
 showing the same geosets.
 
@@ -37,9 +37,9 @@ OUT = Path(__file__).resolve().parents[2] / "data" / "battlenet-look.json"
 
 def table(name: str, build: str) -> list[dict]:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from wowstats.upstream import Upstream, fetch_patiently  # noqa: PLC0415 - the repository's, on the path above
+    from wow_forever_coach.upstream import Upstream, fetch_patiently  # noqa: PLC0415 - the repository's, on the path above
 
-    try:  # a 5xx or a timeout is tried again within the job's budget (wowstats.upstream.fetch_patiently)
+    try:  # a 5xx or a timeout is tried again within the job's budget (wow_forever_coach.upstream.fetch_patiently)
         body = fetch_patiently(WAGO.format(table=name, build=build), timeout=120)
     except Upstream as e:
         raise SystemExit(f"wago.tools {name} {build}: {e}") from None

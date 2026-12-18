@@ -22,7 +22,7 @@ SHIPPER = Path(__file__).resolve().parents[1] / "shipper" / "wow_stats.py"
 @pytest.fixture
 def logs(shipper, tmp_path, monkeypatch):
     monkeypatch.setattr(shipper, "WOW", tmp_path)
-    monkeypatch.setattr(shipper, "LOG", tmp_path / "wow-stats.log")
+    monkeypatch.setattr(shipper, "LOG", tmp_path / "wow-forever-coach.log")
     (tmp_path / "Logs").mkdir()
     return tmp_path / "Logs"
 

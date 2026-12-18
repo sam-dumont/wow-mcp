@@ -1,4 +1,4 @@
-"""The builds in their own processes (wowstats.buildproc): which builder
+"""The builds in their own processes (wow_forever_coach.buildproc): which builder
 makes whose set, which build goes first (prebuilt.Memory's lanes), the
 calls `ui` sends a builder, and the server run as `ui` plus a builder on
 the demo's data."""
@@ -19,9 +19,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from wowstats import buildproc, prebuilt
-from wowstats.mcp.tools import AnswerBuildingError
-from wowstats.prebuilt import BACKLOG, FIRST, FRESH
+from wow_forever_coach import buildproc, prebuilt
+from wow_forever_coach.mcp.tools import AnswerBuildingError
+from wow_forever_coach.prebuilt import BACKLOG, FIRST, FRESH
 
 
 def test_the_builders_are_the_cpus_less_one(monkeypatch):
@@ -166,13 +166,13 @@ def test_a_call_comes_back_with_its_answer_or_its_error():
 
 
 def test_the_server_serves_while_its_builder_builds():
-    """`wow-stats ui` with one builder process on the demo's events: the
+    """`wow-forever-coach ui` with one builder process on the demo's events: the
     builder makes the set, `ui` serves it from the set's file, and /healthz
     answers within the readiness probe's second throughout. SQLITE_TMPDIR
     is read-only, as the image's /data is with no volume mounted there
     (its smoke test): the run's folder goes to the temp folder (TMPDIR)."""
     from tests import degraded
-    from wowstats import eventstore
+    from wow_forever_coach import eventstore
 
     tmp = tempfile.mkdtemp(prefix="wowsplit", dir="/tmp")
     ro = Path(tmp, "read-only")
@@ -185,7 +185,7 @@ def test_the_server_serves_while_its_builder_builds():
            "ANALYSIS_STATE_DIR": f"{tmp}/state", "WOW_ITEMS": "off", "SQLITE_TMPDIR": str(ro), "TMPDIR": tmp,
            "WOW_BUILDERS": "1"}
     with open(f"{tmp}/server.log", "w") as log:
-        p = subprocess.Popen([sys.executable, "-m", "wowstats", "ui"], env=env, stdout=log, stderr=subprocess.STDOUT)
+        p = subprocess.Popen([sys.executable, "-m", "wow_forever_coach", "ui"], env=env, stdout=log, stderr=subprocess.STDOUT)
     url = f"http://127.0.0.1:{port}"
     try:
         took, health = [], None

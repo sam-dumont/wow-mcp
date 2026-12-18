@@ -1,4 +1,4 @@
-"""The Community corner (tools/kb/community.py, wowstats.news.community):
+"""The Community corner (tools/kb/community.py, wow_forever_coach.news.community):
 what players are saying on the official forums and r/wowforever, kept as
 titles, links, counts and our own one line, never as facts.
 
@@ -15,9 +15,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from wowstats import classmeta as cm
-from wowstats import news
-from wowstats.kb import api
+from wow_forever_coach import classmeta as cm
+from wow_forever_coach import news
+from wow_forever_coach.kb import api
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools" / "kb"))
@@ -246,7 +246,7 @@ def test_community_goes_stale_and_caps_at_five(monkeypatch, no_digest):
 
 
 def test_the_mcp_news_tool_filters_community(monkeypatch, no_digest):
-    from wowstats.mcp import classtools
+    from wow_forever_coach.mcp import classtools
 
     stored(monkeypatch, [COMMUNITY_WEEK])
     monkeypatch.setattr(news, "_today", lambda today=None: TODAY)

@@ -18,8 +18,8 @@ import warnings
 import pytest
 
 from tests import degraded as D
-from wowstats import route
-from wowstats.analysis import prep, runner, semantic
+from wow_forever_coach import route
+from wow_forever_coach.analysis import prep, runner, semantic
 
 warnings.filterwarnings("ignore", module="boring_semantic_layer")
 
@@ -63,7 +63,7 @@ def one(rows: list[dict]) -> dict:
 
 
 def test_the_new_metrics_are_listed_with_their_contract():
-    from wowstats.mcp import analysistools
+    from wow_forever_coach.mcp import analysistools
 
     got = {m["name"]: m for m in analysistools.t_list_metrics(None, {"names": sorted(NEW)})["metrics"]}
     for name in NEW:
@@ -133,7 +133,7 @@ def test_xp_per_active_hour_is_the_bar_over_active_time(demo):
 def test_dungeon_trips_against_questing_by_level(demo):
     """Whole trips' XP an hour (each at its start level) over questing's at
     that level. Worked by hand from the trips, the XP records and the
-    timeline. Reviews of #460 on the real archive: /played less whole trips
+    timeline. A review on the real archive: /played less whole trips
     went to -0.39 and 53; then a per-level slice gave 4.07 at a level that
     got a trip's hand-ins but 13 minutes of its time. A trip keeps its
     hand-ins with its own time; questing is read per level; under 10 minutes

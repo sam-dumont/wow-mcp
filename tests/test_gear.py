@@ -1,4 +1,4 @@
-"""Gear advice (wowstats.gear) on the bundled data: the items from the
+"""Gear advice (wow_forever_coach.gear) on the bundled data: the items from the
 game's own tables (data/game-items.json), where they come from from
 Polestar's gear data and forever-db, scored with ForeverDB.net's weights
 (data/foreverdb-weights.json).
@@ -16,16 +16,16 @@ from dataclasses import replace
 
 import pytest
 
-from wowstats.gear import advice as gearadvice
-from wowstats.gear import bis as gearbis
-from wowstats.gear import dungeons as geardungeons
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import sheets as gearsheets
-from wowstats.gear import sources as gearsources
-from wowstats.gear import tables as geartables
-from wowstats.gear import weapons as gearweapons
-from wowstats.gear import weights as gearweights
-from wowstats.gear import worn as gearworn
+from wow_forever_coach.gear import advice as gearadvice
+from wow_forever_coach.gear import bis as gearbis
+from wow_forever_coach.gear import dungeons as geardungeons
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import sheets as gearsheets
+from wow_forever_coach.gear import sources as gearsources
+from wow_forever_coach.gear import tables as geartables
+from wow_forever_coach.gear import weapons as gearweapons
+from wow_forever_coach.gear import weights as gearweights
+from wow_forever_coach.gear import worn as gearworn
 
 WORN = {2: 281321, 3: 5820, 5: 270261, 6: 3344, 7: 270036, 8: 4313, 9: 273808, 10: 270029, 11: 1116,
         12: 281304, 13: 273298, 15: 7356, 16: 1317, 18: 7001}
@@ -270,7 +270,7 @@ def test_gain_in_points_and_share(ref):
     for u in a["upgrades"]:
         assert u["gain_share_pct"] == pytest.approx(u["gain"] / a["gear_score"] * 100, abs=0.06)
     # Within the same share of BiS, ordered by points (the gain, less for an
-    # item built for someone else: wowstats.gearfit), not by percent over a
+    # item built for someone else: wow_forever_coach.gearfit), not by percent over a
     # weak item.
     now = [u for u in a["upgrades"] if u["now"] and not u["vs_unknown"]]
     for k in {gearbis.bis_order(u) for u in now}:
@@ -350,8 +350,8 @@ def test_a_fixed_stat_uncommon_is_not_a_suffix_base(ref):
 
 
 def test_worn_bonus_resolves_from_the_game_tables_cache(ref, tmp_path, monkeypatch):
-    from wowstats import itemsuffix, upstream
-    from wowstats.views import build_gear
+    from wow_forever_coach import itemsuffix, upstream
+    from wow_forever_coach.views import build_gear
 
     # Forever 1.60.1.71139, ItemBonus list 12746. Elder's Cloak uses Good_2 at ilvl 30 (6 points).
     tables = {"ItemBonus": "ParentItemBonusListID,Type,Value_0,Value_1\n12746,2,5,7266\n12746,2,6,4106\n"
@@ -444,7 +444,7 @@ def test_store_reads_battlenet_equipment():
     """stores.character_equipment from the exporter's gauges, then
     worn_stats: the slot types to inventory slots, the stats to the item
     table's keys (armor and the rest the scoring doesn't take dropped)."""
-    from wowstats.stores import Store
+    from wow_forever_coach.stores import Store
 
     class Fake(Store):
         def profile_query(self, q):
@@ -564,7 +564,7 @@ def test_long_shot_says_its_own_reason(src, why):
 def test_left_out_names_the_better_item_and_its_rule(ref):
     """The slot whose pick isn't the absolute best says which rule left the
     better one out; the badges' words come with the answer."""
-    # Level 35: the levelling weights (wowstats.levelweights) rank a PvP reward first in a slot there.
+    # Level 35: the levelling weights (wow_forever_coach.levelweights) rank a PvP reward first in a slot there.
     a = gearadvice.advise(ref, sheet(), level=35)
     assert a["badges"]["title"] == gearbis.reach_words(False)["title"]
     for s in a["slots"]:

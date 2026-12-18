@@ -1,4 +1,4 @@
-"""Dungeons run in wings (wowstats.plan.wings, data/dungeons/wings.json):
+"""Dungeons run in wings (wow_forever_coach.plan.wings, data/dungeons/wings.json):
 each quest in the wings its objectives are in, on the real data; one line
 per wing in the panel with its own range, quests, drops, keys and verdict;
 a run counted for the wing its kills stayed in."""
@@ -9,8 +9,8 @@ import copy
 
 import pytest
 
-from wowstats.plan import dungeonview as D
-from wowstats.plan import wings as W
+from wow_forever_coach.plan import dungeonview as D
+from wow_forever_coach.plan import wings as W
 
 
 @pytest.fixture(scope="module")
@@ -188,8 +188,8 @@ def test_a_quest_any_wing_finishes_stays_on_each(priest):
 
 @pytest.mark.parametrize("complete", [False, True])
 def test_orb_of_lorica_is_a_handin_and_never_an_armory_drop(priest, complete, monkeypatch, tmp_path):
-    from wowstats import redact
-    from wowstats.mcp import plantools, tools
+    from wow_forever_coach import redact
+    from wow_forever_coach.mcp import plantools, tools
 
     inp = copy.deepcopy(priest)
     inp.update(level=40, trips=[], open_quests=[{"quest_id": 1053, "complete": complete}])

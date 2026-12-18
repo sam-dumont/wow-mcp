@@ -32,13 +32,13 @@ level 46 priest rank 2g 60s, now 1g 70s), nothing else.
 Retaken once for the dungeon runs' parties (2026-12-01: each groupmate's facts from the best
 row that has it, so a combat log row no longer blanks ForeverDB_Helper's): each party row
 gains `guildmate` and `source`, the roster note says where the facts come from; no number moved.
-Retaken once for the dashboard redesign (#467, 2026-12-01): fields added (the character's
+Retaken once for the dashboard redesign (2026-12-01): fields added (the character's
 `time_use`, `on_track.per_level[].ratio/verdict/tone`, the slow-steps claim's `over_s`, the
 death claims' `last_level` and `past`), and the server's durations written one way, the
-page's (wowstats.durations: rounded half up where insights.dur floored, "2h" for "2h 00m"):
+page's (wow_forever_coach.durations: rounded half up where insights.dur floored, "2h" for "2h 00m"):
 33 texts moved by a minute, no number changed; and time use's "Not recorded" only for a hole
 (coverage.a_gap): the demo's 1 s of rounding per level moved to the rest.
-Retaken once for the leveling pace (owner, 2026-12-07, "We count fly", #606): the header's
+Retaken once for the leveling pace (owner, 2026-12-07, "We count fly"): the header's
 xp_per_hour is XP per hour of leveling, flights in (44,631 to 48,172), eta_s follows it
 (6,307 to 5,844), `pace_level` is added (the Pace tile), and the on_track ETA claim says
 "of leveling at your leveling pace"; nothing else moved.
@@ -51,7 +51,7 @@ with every gear or data change: 45 commits rewrote the snapshot from
 2026-11-20 to 11-25, 17 of them for those parts alone, and its gzip conflicted
 on every PR. They have their own tests (tests/test_gear*.py, tests/slices).
 The character's `meta` (the class meta paragraph) is the KB's text, not the layer's:
-it moved with every KB review (#875) and has its own tests (tests/test_classmeta.py).
+it moved with every KB review and has its own tests (tests/test_classmeta.py).
 It is plain JSON, one key per line, so git merges two changes to it.
 Retaken once for the gold ledger on the page (2026-12-09, the owner: "there's no gold ledger"): the demo's player
 sends ForeverDB_Helper's ledger and sells cloth on the auction house every third town visit, so the purse, the
@@ -75,8 +75,8 @@ from pathlib import Path
 import pytest
 
 from tools.fixtures.generate import build_demo
-from wowstats import eventcache, insights, logsql, stores, ui
-from wowstats.stores import parse_t
+from wow_forever_coach import eventcache, insights, logsql, stores, ui
+from wow_forever_coach.stores import parse_t
 
 ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = ROOT / "tests" / "data" / "layer-pages-demo.json"
@@ -97,7 +97,7 @@ def seed_rows(_tmp: Path) -> list[dict]:
 
 
 class SeedVL:
-    """VictoriaLogs over the seed's rows: wowstats.logsql answers each query."""
+    """VictoriaLogs over the seed's rows: wow_forever_coach.logsql answers each query."""
 
     def __init__(self, rows: list[dict]):
         self.rows = sorted(rows, key=lambda r: parse_t(r.get("_time")))
@@ -162,7 +162,7 @@ def diff(a, b, path="") -> list[str]:
 
 
 def test_the_pages_say_the_same_numbers_from_the_layer(seed_vl, monkeypatch):
-    from wowstats.analysis import pages
+    from wow_forever_coach.analysis import pages
 
     built = []
     compute = pages._compute
@@ -221,7 +221,7 @@ def test_snapshot_attributes_ding_events_and_keeps_elapsed_zone_time():
 
 def test_the_pages_take_the_layers_numbers(seed_vl, monkeypatch):
     """Not a copy that happens to agree: a number changed in the layer shows on the page."""
-    from wowstats.analysis import pages
+    from wow_forever_coach.analysis import pages
 
     compute = pages._compute
     base: dict[int, int] = {}
@@ -247,13 +247,13 @@ def test_the_pages_take_the_layers_numbers(seed_vl, monkeypatch):
 
 def test_the_kept_numbers_never_cross_people(tmp_path, monkeypatch):
     """Two people with a character of the same name: the numbers are kept per
-    character AND per rows, so one never gets the other's (wowstats.tenancy)."""
-    from wowstats.analysis import pages
+    character AND per rows, so one never gets the other's (wow_forever_coach.tenancy)."""
+    from wow_forever_coach.analysis import pages
 
     monkeypatch.setattr(pages, "_memo", type(pages._memo)())
     rows = [r for r in seed_rows(tmp_path) if r.get("char") == CHAR
             and (r["feed"] in ("wow-level", "wow-dungeon") or r.get("kind") in ("level", "session", "zone", "death"))]
-    from wowstats.analysis import copies
+    from wow_forever_coach.analysis import copies
 
     mine_cp = copies.build(rows, CHAR, ("store-a", CHAR))
     mine = pages.numbers(CHAR, mine_cp)

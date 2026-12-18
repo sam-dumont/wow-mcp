@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import itemdata
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import weights as gearweights
+from wow_forever_coach import itemdata
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import weights as gearweights
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("game_items_export", ROOT / "tools" / "game_items" / "export.py")
@@ -179,7 +179,7 @@ def test_weapon_damage_as_the_game_shows_it(items, iid, dmg, speed):
 
 
 def test_caster_damage_rule():
-    from wowstats import itemfacts
+    from wow_forever_coach import itemfacts
 
     assert itemfacts.caster_damage(0x100, 17) == itemfacts.CASTER_DAMAGE_TWO_HAND
     assert itemfacts.caster_damage(0x100 | 0x200, 21) == pytest.approx(2 / 3)

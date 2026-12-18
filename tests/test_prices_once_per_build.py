@@ -1,6 +1,6 @@
 """One build of the page's answers reads the auction scans once and works
 out each character's gear inputs once, for every gear variant, and keeps
-neither once it ends (wowstats.views.Views.build_scope; memory profile of
+neither once it ends (wow_forever_coach.views.Views.build_scope; memory profile of
 2026-12-05: the scans were read 26 times a build, held 723 MiB at idle as
 dicts, and gear_inputs ran again for each of the 50 gear variants).
 Made-up characters and prices only."""
@@ -13,9 +13,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from wowstats import ahshared, eventstore
-from wowstats.stores import Store
-from wowstats.views import Settings, Views
+from wow_forever_coach import ahshared, eventstore
+from wow_forever_coach.stores import Store
+from wow_forever_coach.views import Settings, Views
 
 DAY = (datetime.now(UTC) - timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
 T = DAY.isoformat().replace("+00:00", "Z")
@@ -54,7 +54,7 @@ def counting(monkeypatch, module, name):
 def test_a_build_reads_the_scans_once_for_every_answer_and_variant(views, monkeypatch):
     reads = counting(monkeypatch, ahshared, "price_rows")
     now = [1000.0]
-    monkeypatch.setattr("wowstats.views.time.monotonic", lambda: now[0])
+    monkeypatch.setattr("wow_forever_coach.views.time.monotonic", lambda: now[0])
     with views.build_scope():
         first = views.price_rows()
         for _ in range(50):  # every gear variant and the price list, minutes apart
@@ -85,7 +85,7 @@ def test_gear_inputs_are_worked_out_once_per_character_and_build(views, monkeypa
         views.gear_inputs("Bram-Normal")
     assert worked == [CHAR, "Bram-Normal"]
     assert all(g is got[0] for g in got)
-    # A request after the build (the MCP's `gear` with a spec, #615) starts
+    # A request after the build (the MCP's `gear` with a spec) starts
     # from the build's, until an upload moves the events.
     assert views.gear_inputs(CHAR) is got[0]
     assert worked == [CHAR, "Bram-Normal"]
@@ -96,7 +96,7 @@ def test_gear_inputs_are_worked_out_once_per_character_and_build(views, monkeypa
 
 def test_a_gear_read_after_a_build_reads_the_saved_weights_and_toggle_now(monkeypatch):
     """The build's inputs, with the PvP toggle and weights saved since."""
-    import wowstats.views as V
+    import wow_forever_coach.views as V
 
     monkeypatch.setattr(Views, "_gear_inputs", lambda self, c: {"available": True, "sheet": {}, "pvp": False})
     v = Views(store=object())
@@ -148,7 +148,7 @@ def test_a_row_reads_like_the_dict_it_replaces():
 def test_every_whole_house_reader_shares_one_read_per_window_in_a_build(views, monkeypatch):
     """The price list, the plan's prices, the analysis' and the MCP's `prices`
     read the same scans: inside a build each window is read once, and each
-    reader gets what its own narrower read gave (#752)."""
+    reader gets what its own narrower read gave."""
     loc, store = "", views.store
     start30 = datetime.now(UTC) - timedelta(days=30)
     plan_cols = ("price_copper", "item_name", "item_id", "t")

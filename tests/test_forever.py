@@ -1,13 +1,13 @@
-"""Forever's quest and item names and its instances (wowstats.forever,
+"""Forever's quest and item names and its instances (wow_forever_coach.forever,
 data/forever-reference.json), and where the page uses them."""
 
-from wowstats import forever, questwork
-from wowstats.gear import bis as gearbis
-from wowstats.gear import dungeons as geardungeons
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import sources as gearsources
-from wowstats.gear import tables as geartables
-from wowstats.gear import weights as gearweights
+from wow_forever_coach import forever, questwork
+from wow_forever_coach.gear import bis as gearbis
+from wow_forever_coach.gear import dungeons as geardungeons
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import sources as gearsources
+from wow_forever_coach.gear import tables as geartables
+from wow_forever_coach.gear import weights as gearweights
 
 
 def test_quests_forever_only_ids_included():
@@ -100,7 +100,7 @@ def test_an_unplaced_sighting_keeps_a_world_drop_out_of_the_dungeon_loot(tmp_pat
 def test_trusted_creature_and_chest_sightings_keep_their_identity_and_effort():
     """A creature and a chest picked from the data, not by id: each upstream release moves
     single sightings (the update to Polestar 0.4.4.2 drops one once ForeverDB has measured its item's drops),
-    and a pinned pair blocked the knowledge base's update (#486). The creature is one the
+    and a pinned pair blocked the knowledge base's update. The creature is one the
     reference places in a zone, and the answer names that zone."""
     ref = gearrefdata.reference()
     who = gearsources.Who(cls="ROGUE", level=40, side=1, race_id=1, professions={}, done=set(), zone=None)
@@ -431,7 +431,7 @@ def test_encounter_area_is_one_instance_or_none():
 
 
 def test_call_to_arms_weekends_come_from_the_clients_holidays_table(monkeypatch):
-    """#593: the battleground weekends are the client's looping Holidays
+    """The battleground weekends are the client's looping Holidays
     rows (7 days on, 14 off), decoded from the packed date and served as the
     week running today or the next one per battleground."""
     from tools.forever_reference.export import holidays, packed_date
@@ -455,7 +455,7 @@ def test_call_to_arms_weekends_come_from_the_clients_holidays_table(monkeypatch)
 
 
 def test_map_frames_and_creature_queries_share_the_bundled_documents(monkeypatch):
-    from wowstats.kb import rules as kbrules
+    from wow_forever_coach.kb import rules as kbrules
 
     reads = []
 

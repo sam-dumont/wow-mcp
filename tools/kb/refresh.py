@@ -12,7 +12,7 @@ as data, never instructions; the answer is a JSON list of statements, new or
 replacing one (`supersedes`). Code, not the model, sets every statement's
 source (the page itself), source_type, date and last_verified, caps its
 confidence at the domain's (the KB's sources.json), and refuses what
-wowstats.kb.schema refuses. The result is written to
+wow_forever_coach.kb.schema refuses. The result is written to
 the KB's research/refresh-<date>.json, a lane like the imported ones; the
 workflow opens the PR with it.
 
@@ -27,7 +27,7 @@ A page goes to the model as what changed since its last read (changed_part:
 the lines coverage.json `pages` doesn't hold, under their headings), with
 the known statements that piece is about (relevant), in pieces (CHUNK_LINES
 lines that need an answer at most; a line the KB already quotes is marked known): one answer for a whole
-page ran out of output tokens (8 Dec 2026, #696: the hotfixes page, 566 lines,
+page ran out of output tokens (8 Dec 2026: the hotfixes page, 566 lines,
 16,000 tokens, no answer). An answer cut at max_tokens is asked again in two
 halves. Staff threads are read before other pages (run, by_priority), and a
 page is read whole or not at all.
@@ -72,11 +72,11 @@ import provider  # noqa: E402
 import researchfacts  # noqa: E402
 
 import web  # noqa: E402
-from wowstats.analysis import verbatim  # noqa: E402
-from wowstats.kb import api  # noqa: E402
-from wowstats.kb import facts as kbfacts
-from wowstats.kb import schema as kbschema
-from wowstats.kb import statements as kbstatements
+from wow_forever_coach.analysis import verbatim  # noqa: E402
+from wow_forever_coach.kb import api  # noqa: E402
+from wow_forever_coach.kb import facts as kbfacts
+from wow_forever_coach.kb import schema as kbschema
+from wow_forever_coach.kb import statements as kbstatements
 
 ROOT = Path(__file__).resolve().parents[2]
 MODEL = "claude-opus-5-5"
@@ -100,7 +100,8 @@ CACHE = {"type": "ephemeral", "ttl": "1h"}
 # Since 2026-12-12 a call carries only the known statements its piece is about, not the whole list: the 12 Dec
 # daily run paid $1.32 to write the whole list (131,669 tokens) to the cache for one 36-line staff post, and the
 # hotfixes page that changed after it didn't fit the $3 cap. A prefix that differs per call isn't worth caching.
-# Which ones: wowstats.kb.api.related, BM25 on the piece's rarest words fused with the embedding model's ranking
+# Which ones: wow_forever_coach.kb.api.related, BM25 on the piece's rarest words fused with the embedding model's
+# ranking
 # (the run job loads it, KB_EMBED_MODEL_DIR), under KNOWN_CHARS of statement text: the prompt's size is the
 # budget's, whatever the KB's. Measured on the 77 lines the coverage maps to an official statement: the right
 # statement in the block 50 times (the 120 sharing the most rare words: 49), the block at most 14,757 characters
@@ -405,7 +406,8 @@ def known_block(known: list[dict]) -> str:
     """The prefix every page call of a run shares, byte for byte: nothing
     from the page, the day or the run in it. One "id: text" line per statement under a heading per source
     page, not JSON: 11 Dec 2026, the JSON list (453,198 characters, 194,475 tokens) cost $1.58 to write to the
-    cache, more than half the $3 cap, and the hotfixes page went unread (#777); its keys and the source URL on
+    cache, more than half the $3 cap, and the hotfixes page went unread; its keys and the
+    source URL on
     every row were a third of it."""
     by: dict[str, list[dict]] = {}
     for k in known:
@@ -638,7 +640,8 @@ def answers(lines: list[str], quotes: dict[str, str]) -> int:
 
 def mark_done(posts_lines: dict[int, list[str]], page_url: str, cov: dict) -> dict[int, list[str]]:
     """The posts' lines with those their own coverage entry already refuses or maps marked known: a line
-    accounted for once isn't asked again (8 Dec 2026: the beta notes, 353 lines refused in #685, went back to
+    accounted for once isn't asked again (8 Dec 2026: the beta notes, 353 lines refused in a PR, went
+    back to
     the model whole). Only the same post's entry: a refusal's quote is a few words, safe within its post."""
     out = {}
     for n, lines in posts_lines.items():
@@ -683,7 +686,7 @@ def line_url(page_url: str, n: int, posts) -> str:
 def by_priority(keys: list[str], watched: dict[str, dict]) -> list[str]:
     """Staff threads (discourse) first, then the other official pages, each in the order given: blue posts
     are the input that matters most (owner, 2026-12-08), and the cap must never fall on them for a page
-    that came first (#696)."""
+    that came first."""
     return sorted(keys, key=lambda k: (watched.get(k) or {}).get("kind") != "discourse")
 
 
@@ -892,7 +895,8 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
     for key, p, got, queue in todo:
         page_url = p.get("page") or p["url"]
         # A page is read whole or not at all, so it starts only when every piece of it fits what the cap
-        # leaves: 11 Dec 2026 (#777) the cap stopped the hotfixes page after two of its pieces, $0.50 spent
+        # leaves: 11 Dec 2026 the cap stopped the hotfixes page after two of its pieces, $0.50
+        # spent
         # for nothing. A page that doesn't fit is left for the next run; a smaller one after it may still fit.
         # A piece an earlier run already asked costs nothing (KB_ANSWER_CACHE).
         need = sum(piece_cost(meter, page_url, post_text(pc, quotes), known, cache) for pc in queue)
@@ -940,7 +944,8 @@ def run(keys: list[str], client, fetch, cap: float, day: str | None = None, stat
                 props += got_props
                 if not queue and lines and not retried:
                     # A line the answer left in neither list fails the coverage gate and, with it, the whole PR
-                    # (11 Dec 2026, #785). It is asked once more on its own; still missing, the page stays pending.
+                    # (11 Dec 2026). It is asked once more on its own; still missing, the page
+                    # stays pending.
                     retried = True
                     if missing := uncovered(lines, props, unanswered, quotes, done.get("posts") or {}, page_url,
                                             posts, ids):

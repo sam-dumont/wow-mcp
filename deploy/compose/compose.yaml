@@ -1,4 +1,4 @@
-# wow-stats, standalone: everything on one machine (the one you play on, or a
+# wow-forever-coach, standalone: everything on one machine (the one you play on, or a
 # small server at home). docker compose up -d --build, then point the shipper at
 # http://127.0.0.1:8080/ingest. docs/install.md has the three steps.
 #
@@ -12,7 +12,7 @@
 #                    the shipper's events on POST /ingest
 #   publish          the static sites for friends, rebuilt after each play
 #                    session: the public view, and the full content sealed
-#                    under a key (/zogzog/#<key>: `wow-stats zogzog-key link`)
+#                    under a key (/zogzog/#<key>: `wow-forever-coach zogzog-key link`)
 #   site             serves them on 127.0.0.1:8081: files only, no backend
 #   ui-public        optional (profile "public"): the old dynamic public view
 #   victoriametrics  optional (profile "exporter"): Battle.net API data, 23 days
@@ -20,13 +20,16 @@
 #   demo             one-off (profile "demo"): loads the demo roster
 #
 # Third-party images are pinned by digest; bump them on purpose.
+# The project keeps its 0.16 name: the volumes are named after it
+# (wow-stats_vl-data...), so a new name would start an empty store.
 name: wow-stats
 
-x-wow-stats: &wow-stats
-  # A released image: WOW_STATS_IMAGE in .env, then docker compose pull
+x-wow-forever-coach: &wow-forever-coach
+  # WOW_STATS_IMAGE: 0.16's name, read for one more version.
+  # A released image: WOW_FOREVER_COACH_IMAGE in .env, then docker compose pull
   # (docs/install.md). Empty: built from this tree (docker compose up -d
   # --build; docs/development.md, "Build the image yourself").
-  image: ${WOW_STATS_IMAGE:-wow-stats:local}
+  image: ${WOW_FOREVER_COACH_IMAGE:-${WOW_STATS_IMAGE:-wow-forever-coach:local}}
   build:
     context: ../..
   user: "10001:10001"
@@ -64,7 +67,7 @@ services:
     # or use the "Query the events" box at the bottom of the full view.
 
   ui:
-    <<: *wow-stats
+    <<: *wow-forever-coach
     command: ["ui"]
     # The page and MCP share this limit, including DuckDB's query processes.
     # UI_MEM_LIMIT in .env (docs/install.md, "Memory").
@@ -134,7 +137,7 @@ services:
       - "${MCP_PUBLISH:-127.0.0.1:8090}:8090"
 
   publish:
-    <<: *wow-stats
+    <<: *wow-forever-coach
     command: ["publish", "--loop"]
     depends_on: [victorialogs]
     environment:
@@ -177,7 +180,7 @@ services:
       - ui-state:/ui-state:ro
 
   site:
-    <<: *wow-stats
+    <<: *wow-forever-coach
     command: ["static"]
     depends_on: [publish]
     environment:
@@ -191,7 +194,7 @@ services:
       - "${SITE_PUBLISH:-127.0.0.1:8081}:8080"
 
   ui-public:
-    <<: *wow-stats
+    <<: *wow-forever-coach
     profiles: [public]
     command: ["ui"]
     depends_on: [victorialogs]
@@ -220,7 +223,7 @@ services:
   # sends theirs. The generator isn't in the image: it reads this copy of the
   # repository, mounted read-only. `docker compose run --rm demo`, then gone.
   demo:
-    <<: *wow-stats
+    <<: *wow-forever-coach
     profiles: [demo]
     restart: "no"
     depends_on: [ui]
@@ -247,7 +250,7 @@ services:
     restart: unless-stopped
 
   exporter:
-    <<: *wow-stats
+    <<: *wow-forever-coach
     profiles: [exporter]
     command: ["exporter"]
     depends_on: [victoriametrics]

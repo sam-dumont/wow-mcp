@@ -23,7 +23,7 @@ from tests.test_shipper_update import (  # noqa: F401 - fixtures
     signer,
     with_version,
 )
-from wowstats import account, admin
+from wow_forever_coach import account, admin
 
 # RFC 8032, section 7.1: TEST 1, 2 and 3 (secret key, public key, message, signature).
 VECTORS = [

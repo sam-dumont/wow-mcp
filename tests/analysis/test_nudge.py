@@ -2,7 +2,7 @@
 play before the server's own refresh, the player is asked to run the
 analysis from their own assistant, which costs the host nothing. The maths
 on the server's own timer (Service.timers), the MCP's once-in-a-while
-cadence (wowstats.mcp.reminder) and the full view's /api/nudge."""
+cadence (wow_forever_coach.mcp.reminder) and the full view's /api/nudge."""
 
 from __future__ import annotations
 
@@ -14,9 +14,9 @@ import pytest
 
 from tests.analysis import test_auto as A
 from tests.analysis.test_auto import CHAR, FakeAnthropic, H, Script
-from wowstats import ui
-from wowstats.analysis import statefiles
-from wowstats.mcp import auto, reminder
+from wow_forever_coach import ui
+from wow_forever_coach.analysis import statefiles
+from wow_forever_coach.mcp import auto, reminder
 
 lab, rows = A.lab, A.rows  # the server analysis tests' fixtures
 LAB = {"ANALYSIS_STALE_PLAYED_HOURS": "15", "OPERATOR_NAME": "Sam"}  # a deployment's values, plus the name
@@ -211,7 +211,7 @@ def test_the_notice_rides_on_a_real_mcp_answer(lab, monkeypatch):
     """Through FastMCP (in memory): the first answer carries `notice`, the next ones don't."""
     pytest.importorskip("fastmcp")
     from tests.mcp import inmem
-    from wowstats.mcp import tools
+    from wow_forever_coach.mcp import tools
 
     e = lab.env("a", **LAB)
     monkeypatch.setattr(auto, "service", lambda: svc(e, 12 * H))

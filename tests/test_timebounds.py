@@ -1,4 +1,4 @@
-"""wowstats.timebounds at its edges: equal timestamps, midnight, both DST
+"""wow_forever_coach.timebounds at its edges: equal timestamps, midnight, both DST
 changes in Europe/Brussels, an empty history (docs/guarantees.md, "Time
 rules")."""
 
@@ -8,8 +8,8 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from wowstats import stores
-from wowstats import timebounds as tb
+from wow_forever_coach import stores
+from wow_forever_coach import timebounds as tb
 
 BXL = tb.zone("Europe/Brussels")[1]
 SPRING, AUTUMN = date(2026, 3, 29), date(2026, 10, 25)
@@ -69,8 +69,8 @@ def test_weeks_are_iso_weeks_in_local_time():
 
 
 def test_the_nightly_recheck_counts_local_days(monkeypatch):
-    from wowstats.analysis import prep
-    from wowstats.analysis.schedule import due
+    from wow_forever_coach.analysis import prep
+    from wow_forever_coach.analysis.schedule import due
 
     monkeypatch.setattr(prep.base, "TZ", BXL)
     env = {"ANALYSIS_HOUR": "4"}

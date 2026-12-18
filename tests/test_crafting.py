@@ -1,4 +1,4 @@
-"""What a craft takes, priced (wowstats.crafting), on the committed craft
+"""What a craft takes, priced (wow_forever_coach.crafting), on the committed craft
 data (data/craft-reference.json): Polestar's Tailoring guide and Forever's
 client tables. Real ids: Filigreed Shadow Circlet (253981, recipe 1257416,
 Pattern 253982), its cousin the Filigreed Silky Circlet's pattern (253978),
@@ -6,11 +6,11 @@ Shadoweave Pants (10002, recipe 12052), Stylish Red Shirt (3866)."""
 
 import pytest
 
-from wowstats import craftdata, crafting, favor
-from wowstats.gear import dungeons as geardungeons
-from wowstats.gear import sources as gearsources
-from wowstats.gear import tables as geartables
-from wowstats.money import price_text
+from wow_forever_coach import craftdata, crafting, favor
+from wow_forever_coach.gear import dungeons as geardungeons
+from wow_forever_coach.gear import sources as gearsources
+from wow_forever_coach.gear import tables as geartables
+from wow_forever_coach.money import price_text
 
 TAILORING = 197
 CIRCLET = {"profession": "Tailoring", "skill": 125, "spell_id": 1257416}
@@ -143,7 +143,7 @@ def test_the_gear_advice_carries_the_plan_and_its_effort():
 
 
 def test_dated_export_and_recorder_cap_survive_a_zero_and_an_unlearn():
-    from wowstats import profcaps
+    from wow_forever_coach import profcaps
 
     before = {"skill_id": TAILORING, "name": "Tailoring", "rank": 143,
               "max_rank": 225, "max_rank_at": "2026-11-25T12:00:00Z", "cap": 0}
@@ -166,7 +166,7 @@ def test_dated_export_and_recorder_cap_survive_a_zero_and_an_unlearn():
 @pytest.mark.parametrize("source", ["game", "recorder"])
 @pytest.mark.parametrize("later_cap", [0, 150, 225])
 def test_a_later_rank_two_points_behind_does_not_repeat_expert_training(source, later_cap):
-    from wowstats import profcaps
+    from wow_forever_coach import profcaps
 
     p = {"skill_id": TAILORING, "name": "Tailoring"}
     rows = [{"skill_id": TAILORING, "_time": 1, "rank": 143, "max_rank": 225}]
@@ -182,7 +182,7 @@ def test_a_later_rank_two_points_behind_does_not_repeat_expert_training(source, 
 
 
 def test_a_new_apprentice_grows_towards_expert_again():
-    from wowstats import insights, profcaps
+    from wow_forever_coach import insights, profcaps
 
     p = {"skill_id": TAILORING, "rank": 143, "cap": 225, "cap_at": 1}
     rows = [{"_time": 2, "skill_id": TAILORING, "rank": 5, "max_rank": 75},
@@ -198,7 +198,7 @@ def test_a_new_apprentice_grows_towards_expert_again():
 
 
 def test_dated_id_only_bank_preserves_counted_bags_and_marks_unknown_shortage():
-    from wowstats.mcp.proftools import _inventory
+    from wow_forever_coach.mcp.proftools import _inventory
 
     held = {"bags": [2324, 2321], "bank": [2592], "counts": {"bags": {2324: 34, 2321: 27}, "bank": None},
             "at": {"bank": "2026-11-22T12:00:00Z"}}
@@ -307,7 +307,7 @@ def test_a_crafted_item_ForeverDB_stops_listing_stays_live_by_its_client_recipe(
     # KB watch 2026-12-08: ForeverDB.net dropped Green Linen Bracers (4308, spell 3841) from
     # its item list; the client still makes it and ForeverDB still sees its trainer in Forever.
     from tools.fixtures import generate
-    from wowstats import itemdata
+    from wow_forever_coach import itemdata
 
     data = itemdata.sources_data()
     dropped = {**data, "items": {k: v for k, v in data["items"].items() if k != "4308"}}
@@ -389,7 +389,7 @@ def test_a_recipe_only_a_specialisation_learns_names_it():
     """Hesta crafted Enchanted Battlehammer: its plans need Master Hammersmith
     (client ItemSparse RequiredAbility), so the specialisation is known, not
     "the data can't tell" (demo validation 2026-12-07)."""
-    from wowstats import forever, state
+    from wow_forever_coach import forever, state
 
     plans = forever.data()["spec_plans"]["plans"]
     patterns = craftdata.reference()["patterns"]
@@ -422,7 +422,7 @@ TEXTILES_CRATE = 248684  # the empty crate: an item of its own on the house (or 
 
 
 def test_offers_with_no_price_still_serve_favor_in_gold_and_the_way_from_zero():
-    """#653, #654 as the demo has them: a house that prices a crate's materials but none of the offers' results,
+    """A PR as the demo has them: a house that prices a crate's materials but none of the offers' results,
     no standing recorded, no recipe list. The offers are served with what has no price named, Favor's gold
     price stays, and both the offer block and the pattern's plan give the climb from 0 reputation."""
     w = who(ranks={TAILORING: 200}, caps={TAILORING: 225}, known={}, reps=None, held={"bags": {}, "bank": {}},
@@ -449,7 +449,7 @@ def test_offers_with_no_price_still_serve_favor_in_gold_and_the_way_from_zero():
 
 
 def test_a_favor_pattern_takes_its_standing_from_its_price_tier_beside_yours():
-    """#622: no source gives a pattern's standing; its Favor price does (60: Friendly), labelled as derived."""
+    """No source gives a pattern's standing; its Favor price does (60: Friendly), labelled as derived."""
     w = who(ranks={TAILORING: 200}, caps={TAILORING: 225}, reps={ACA: (4, 1200)},
             held={"bags": {2318: 20}, "bank": {}}, ids={2318})
     p = crafting.plan({"profession": "Tailoring", "spell_id": BAG}, None, w)
@@ -504,7 +504,7 @@ def test_a_camp_standing_foreverdb_gives_is_checked_against_yours():
 
 
 def test_the_reputation_a_hand_in_gave_is_measured_from_your_own_readings():
-    """#622: no source gives the camps' reputation per writ or crate, so it is the character's own: a
+    """No source gives the camps' reputation per writ or crate, so it is the character's own: a
     reading before and after exactly one hand-in. A hand-in with no reading before it, two hand-ins between
     two readings, or a reading long after, measure nothing."""
     def rep(t, pts, gained=None):
@@ -567,7 +567,7 @@ def test_the_offer_to_buy_first_says_its_sale_materials_favor_in_gold_and_net():
 
 
 def test_a_learn_step_with_trainers_is_a_trainer_recipe_even_when_it_names_an_item():
-    """#665: Polestar's Enchanting step 27 learns Enchant Boots - Minor Stamina
+    """Polestar's Enchanting step 27 learns Enchant Boots - Minor Stamina
     (7863) from six trainers and also names the formula item (6376): taught
     by a trainer, priced as one, never "a formula you do not hold"."""
     w = who(ranks={333: 1}, caps={333: 300}, known={333: set()})

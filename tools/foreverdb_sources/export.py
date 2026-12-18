@@ -1,7 +1,7 @@
 """Writes data/foreverdb/item-sources.json: where each piece of gear comes
 from, as ForeverDB.net's addon data says (https://foreverdb.net, GPL-3.0
 with an attribution term: data/foreverdb/LICENSE.txt). The gear advice
-(wowstats.gear) reads it before anything else for where an item comes from.
+(wow_forever_coach.gear) reads it before anything else for where an item comes from.
 
 The source is ForeverDB's own list of its addon's current data files,
 https://foreverdb.net/downloads/addon-manifest.json (no key; its robots.txt
@@ -22,7 +22,7 @@ Only the files read here are downloaded:
   downloaded here so both exports read the same build).
 - Data/Recipes.lua: `recipeInfo`'s trainer cost of a recipe (`tc`, copper)
   and whether it was seen at a Forever trainer (`tf`), for the profession
-  routes' recipe prices (wowstats.crafting; owner, 2026-12-01). A cost seen
+  routes' recipe prices (wow_forever_coach.crafting; owner, 2026-12-01). A cost seen
   at a Forever trainer is labelled s, one that wasn't k (Classic data), as
   the gear sources are.
 - Data/Meta.lua: the data version and build, checked against the manifest.
@@ -65,7 +65,7 @@ sys.path.insert(1, str(Path(__file__).resolve().parents[2]))
 
 import lua  # noqa: E402
 
-from wowstats import project  # noqa: E402
+from wow_forever_coach import project  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = ROOT / "data" / "foreverdb"
@@ -73,7 +73,7 @@ OUT = OUT_DIR / "item-sources.json"
 ZONES = ROOT / "data" / "trainers-reference.json"  # uiMap -> zone name, from the client's tables
 SITE = "https://foreverdb.net"
 MANIFEST = SITE + "/downloads/addon-manifest.json"
-UA = f"wow-mcp foreverdb export (+{project.SOURCE_URL})"
+UA = f"wow-forever-coach-mcp foreverdb export (+{project.SOURCE_URL})"
 READ = ("Data/GearSources.lua", "Data/Loot.lua", "Data/GearFinder.lua", "Data/Recipes.lua", "Data/Meta.lua")
 LICENCE_FILES = ("LICENSE.txt", "NOTICE.txt", "COPYING.txt")
 ADDON_DIR = "ForeverDB/"  # the addon's folder in its zip
@@ -85,10 +85,10 @@ SCHEMA = 1
 LABELS = {"s": "seen in Forever", "c": "clue (unconfirmed)", "f": "Forever client", "k": "Classic data"}
 # A reputation source's standing is the client's ItemSparse RequiredReputationRank, which
 # counts from 0 (0 Hated .. 3 Neutral, 4 Friendly .. 7 Exalted); the game's own standing IDs
-# (GetFactionInfo, wowstats.gear.tables.STANDING_IDS) count from 1. Read as 1-based, every vendor
+# (GetFactionInfo, wow_forever_coach.gear.tables.STANDING_IDS) count from 1. Read as 1-based, every vendor
 # item came out one standing low (Talisman of Arathor at Neutral, Wowhead: Friendly).
 STANDINGS = {3: "Neutral", 4: "Friendly", 5: "Honored", 6: "Revered", 7: "Exalted"}
-# (source kind, field) pairs no reader needs: wowstats.gear zones a quest forever-db lacks by its giver's map
+# (source kind, field) pairs no reader needs: wow_forever_coach.gear zones a quest forever-db lacks by its giver's map
 # only as a last resort (forever.quest_zone). ForeverDB.net's 2026-12-10.98c919b9 build stopped shipping the
 # giver's place in GearSources.lua (a quest source went from 10 fields to 6, its format comments unchanged):
 # the refresh says so and lands the rest (tools/kb/gates.py fdb_emptied), where a needed field gone still

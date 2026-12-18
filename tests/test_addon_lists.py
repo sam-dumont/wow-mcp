@@ -2,7 +2,7 @@
 page draws account.addons(), the printable one from the same list), the
 docs and the installers' preflight show exactly steps.json's addons, each
 with what it unlocks and its one step, and an addon dropped from the list
-(#121) shows nowhere a player reads."""
+ shows nowhere a player reads."""
 
 from __future__ import annotations
 
@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import account
-from wowstats.mcp import helppage
+from wow_forever_coach import account
+from wow_forever_coach.mcp import helppage
 
 ROOT = Path(__file__).resolve().parent.parent
 REMOVED = ("CharacterExport", "Narcissus", "SimBench")
@@ -78,14 +78,14 @@ def test_no_line_asks_for_an_addon_no_longer_suggested():
     """Questie, WoWSims Exporter and Syndicator: in no list, no fix line, no page or
     doc telling a player to add them; the readers stay."""
     from shipper import wow_stats as shipper
-    from wowstats import missing
+    from wow_forever_coach import missing
 
     assert not set(NOT_SUGGESTED) & set(names())
     assert not set(NOT_SUGGESTED) & {a["name"] for a in shipper.ADDONS}
     for k in missing.kinds():
         assert not {"questie", "wowsims", "syndicator"} & set(k["addons"]), k["id"]
     hits = []
-    for pat in [*USER_FACING, "wowstats/*.py", "wowstats/*/*.py", "wowstats/analysis/semantic.yaml",
+    for pat in [*USER_FACING, "wow_forever_coach/*.py", "wow_forever_coach/*/*.py", "wow_forever_coach/analysis/semantic.yaml",
                 "docs/reference/*.md", "shipper/wow_stats.py"]:
         for p in ROOT.glob(pat):
             for i, ln in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):

@@ -16,9 +16,9 @@ from pathlib import Path
 sys.path.insert(0, "tools")
 import gear_addon_check as gac
 
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import weights as gearweights
-from wowstats.gear import worn as gearworn
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import weights as gearweights
+from wow_forever_coach.gear import worn as gearworn
 
 ref = gearrefdata.reference()
 MW = gac.lua_table(gac.ADDON / "Data" / "ModelWeights.lua", "ns.ModelWeights")
@@ -131,7 +131,7 @@ ASSERT = {
 }
 
 
-from wowstats import leveleasy  # noqa: E402
+from wow_forever_coach import leveleasy  # noqa: E402
 
 JUDG = leveleasy.load_judgments()
 SCHOOLS = ("spArcane", "spFire", "spFrost", "spHoly", "spNature", "spShadow")
@@ -156,7 +156,7 @@ def order_asserts(spec):
     if not row:
         return []
     # A rating (crit, hit) is compared per point by the guides, never per budget point: left out, as it
-    # never anchors a judgment (wowstats.leveleasy._anchor).
+    # never anchors a judgment (wow_forever_coach.leveleasy._anchor).
     rk = [t for t in ([s for s in tier if s not in ("crit", "hit")] for tier in row["ranking"]) if t]
 
     def ok(w):

@@ -1,5 +1,5 @@
 """Writes the dungeon kill-XP data: who a run kills, at what level, elite or
-not, so wowstats.plan.dungeonxp can estimate a dungeon the player hasn't run.
+not, so wow_forever_coach.plan.dungeonxp can estimate a dungeon the player hasn't run.
 
 Two outputs, under two licences, never merged (THIRD_PARTY.md):
 
@@ -307,7 +307,7 @@ def forever(rosters: Path) -> tuple[dict, dict]:
 
 # Measured on one character (anonymised: level, party size, kill XP inside
 # and time inside). Kill XP is the XP bar's gain inside minus hand-ins inside
-# (#182), rested bonus taken out through the rested pool's drain; the
+#, rested bonus taken out through the rested pool's drain; the
 # sleeping bag (+3%) is left in, as the player had it.
 REFERENCE = {
     "The Stockade": {"what": "full_clear", "runs": [
@@ -349,7 +349,7 @@ def build(cm_path: Path, rosters: Path) -> tuple[dict, dict]:
         dungeons[name] = e
     main = {
         "about": "Who a dungeon run kills, for the kill-XP estimate of a dungeon not run yet "
-                 "(wowstats/plan/dungeonxp.py). Built by tools/dungeon_xp/export.py; do not edit.",
+                 "(wow_forever_coach/plan/dungeonxp.py). Built by tools/dungeon_xp/export.py; do not edit.",
         "as_of": AS_OF,
         "mob_columns": {"spawns": ["npc_id", "name", "level_min", "level_max", "elite", "boss", "spawns"],
                         "logged_runs": ["npc_id", "name", "level_min", "level_max", "boss", "kills_per_run"]},

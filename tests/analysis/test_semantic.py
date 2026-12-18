@@ -1,5 +1,5 @@
-"""The semantic layer (wowstats.analysis.semantic) and its DuckDB engine
-(wowstats.analysis.duck), on the local demo (dev/seed.py: the docs site's
+"""The semantic layer (wow_forever_coach.analysis.semantic) and its DuckDB engine
+(wow_forever_coach.analysis.duck), on the local demo (dev/seed.py: the docs site's
 made-up character, Nibbet-Gearholt).
 
 The semantic queries must match the recorded level splits. His
@@ -16,11 +16,11 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import route
-from wowstats.analysis import drive, duck, prep, semantic
-from wowstats.analysis.readable import TABLES
-from wowstats.analysis.sql import QueryError
-from wowstats.mcp import tools
+from wow_forever_coach import route
+from wow_forever_coach.analysis import drive, duck, prep, semantic
+from wow_forever_coach.analysis.readable import TABLES
+from wow_forever_coach.analysis.sql import QueryError
+from wow_forever_coach.mcp import tools
 
 ROOT = Path(__file__).resolve().parents[2]
 CHAR = "Nibbet-Gearholt"
@@ -405,7 +405,7 @@ def test_propose_finding_takes_a_query_metric_call(lab, played_splits):
     bare = call(lab[0], "propose_finding", {"char": CHAR, "finding": {**good, "key": "level-30-bare",
                                                                      "constants": []}})
     assert not bare["stored"] and "30 in the title is neither a placeholder" in bare["why"]
-    from wowstats.analysis.statefiles import load_state
+    from wow_forever_coach.analysis.statefiles import load_state
 
     kept = load_state({"ANALYSIS_STATE_DIR": str(Path(__import__("os").environ["ANALYSIS_STATE_DIR"]))},
                       CHAR)["findings"]["level-30-dungeon"]
@@ -417,15 +417,15 @@ def test_propose_finding_takes_a_query_metric_call(lab, played_splits):
     both = call(lab[0], "propose_finding", {"char": CHAR, "finding": {**good, "sql": "SELECT 1 AS played_s"}})
     assert not both["stored"] and "not both" in both["why"]
     # The nightly recheck runs it again on DuckDB; a finding kept before 0.7 stays on SQLite.
-    from wowstats.analysis.keeping import recheck
+    from wow_forever_coach.analysis.keeping import recheck
 
     db = prep.build(lab[0].mine(CHAR), CHAR, route.reference())
     old = {"key": "old", "sql": "SELECT SUM(kind='kill') AS k FROM records", "title_template": "{k}",
            "claim_template": "{k} kills", "holds": "k > 0"}
     kept_all = {"level-30-dungeon": dict(kept), "old": old}
     info = {"confirmed": 0, "faded": 0, "dropped": []}
-    from wowstats.analysis.runner import _duck_runner
-    from wowstats.analysis.sql import ReadOnly
+    from wow_forever_coach.analysis.runner import _duck_runner
+    from wow_forever_coach.analysis.sql import ReadOnly
 
     recheck(kept_all, ReadOnly(db), "2026-11-20T00:00:00+00:00", info, duck=_duck_runner(db))
     assert info["confirmed"] == 2 and info["faded"] == 0, info
@@ -613,13 +613,13 @@ def test_cross_model_expressions_are_arithmetic_on_metrics(expr):
         semantic._cross_terms("x", expr, owner)
 
 
-# ---------------------------------------------------------------- the query process (wowstats.analysis.duckproc)
+# ---------------------------------------------------------------- the query process (wow_forever_coach.analysis.duckproc)
 
 
 def test_the_query_process_answers_like_in_process(demo):
     """play_sql, the judge and the metrics through the child give the same
     rows, cut and refusals as the in-process runner; a slow query stops."""
-    from wowstats.analysis import duckproc
+    from wow_forever_coach.analysis import duckproc
 
     w = duckproc.Worker(demo["db"], TABLES, seconds=0.5)
     try:
@@ -640,7 +640,7 @@ def test_the_query_process_answers_like_in_process(demo):
 
 
 def test_query_snapshot_survives_worker_restart_and_goes_on_close(demo, tmp_path, monkeypatch):
-    from wowstats.analysis import duckproc
+    from wow_forever_coach.analysis import duckproc
 
     monkeypatch.setenv("SQLITE_TMPDIR", str(tmp_path))
     w = duckproc.Worker(demo["db"], TABLES, keep_snapshot=True)
@@ -708,7 +708,7 @@ def test_a_compiled_shape_serves_any_values_and_any_layer_at_its_signature(demo)
 def test_the_query_process_takes_its_parents_views(demo):
     """A Worker given the parent's views per grain (semantic.prepare's
     answer) creates them as they are: the same rows as one that compiles."""
-    from wowstats.analysis import duckproc
+    from wow_forever_coach.analysis import duckproc
 
     views = semantic.prepare(duck.mirror(demo["db"], TABLES, rows=False))
     assert views == semantic.view_sql(demo["con"])
@@ -771,7 +771,7 @@ def test_the_compiled_views_are_kept_on_disk(demo, tmp_path, monkeypatch):
     5.3 s each start, 2026-11-30), under a key of everything the compile
     reads: other column types or other code are compiled again. A request
     alone compiles in memory and writes nothing (2026-12-01)."""
-    from wowstats import prebuilt
+    from wow_forever_coach import prebuilt
 
     monkeypatch.setenv("WOW_STATE_DIR", str(tmp_path))
     compiled = []
@@ -812,7 +812,7 @@ def test_mirrors_share_the_snapshot_schema_and_respect_the_table_selection(monke
 
 @pytest.mark.parametrize(("threads", "query_mib", "bounded"), [(2, 128, True), (1, 160, True), (2, 256, False)])
 def test_small_query_process_bounds_allocator_arenas(monkeypatch, threads, query_mib, bounded):
-    from wowstats.analysis import budget, duckproc
+    from wow_forever_coach.analysis import budget, duckproc
 
     monkeypatch.setattr(budget, "current", lambda: {"threads": threads})
     w = duckproc.Worker(None, TABLES, memory=query_mib * budget.MiB)

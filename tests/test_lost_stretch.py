@@ -12,10 +12,10 @@ from __future__ import annotations
 import pytest
 
 from tests import degraded as D
-from wowstats.analysis import drive
-from wowstats.mcp import tools as T
-from wowstats.mcp.store import Store as MStore
-from wowstats.stores import parse_t
+from wow_forever_coach.analysis import drive
+from wow_forever_coach.mcp import tools as T
+from wow_forever_coach.mcp.store import Store as MStore
+from wow_forever_coach.stores import parse_t
 
 pytestmark = pytest.mark.usefixtures("demo_clock")
 OFF = ("2026-11-16T00:00:00Z", "2026-11-17T12:00:00Z")  # inside level 45 (from the 44 ding to the 46 one)

@@ -16,9 +16,9 @@ from types import SimpleNamespace
 import pytest
 
 from tests import kbtest
-from wowstats import kbcheck
-from wowstats.kb import api
-from wowstats.kb import schema as kbschema
+from wow_forever_coach import kbcheck
+from wow_forever_coach.kb import api
+from wow_forever_coach.kb import schema as kbschema
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools" / "kb"
@@ -267,7 +267,7 @@ def test_a_recorded_answer_makes_a_schema_valid_lane(state):
          "why": ""},
         {"item": 1, "topic": "x", "text": "Points at nothing.", "class": "", "confidence": "low",
          "contradicts": "nope:1", "why": "?"}]},
-        # The copy gets one rewrite (wowstats.analysis.verbatim), checked again.
+        # The copy gets one rewrite (wow_forever_coach.analysis.verbatim), checked again.
         {"texts": [{"n": 0, "text": "Mobs too low for the party's highest level grant no XP to anyone."}]},
         {"statements": [{"item": 1, "topic": "levelling", "text": "Open with the damage over time spell, finish "
                          "with the wand.", "class": "", "confidence": "high", "contradicts": "", "why": "",
@@ -286,7 +286,7 @@ def test_a_recorded_answer_makes_a_schema_valid_lane(state):
     assert by["Trivial dungeon mobs give no experience to the party."]["confidence"] == "high"
     assert "class" not in by["Trivial dungeon mobs give no experience to the party."]
     # A class statement says which part of the class's meta it is about, and
-    # its tree as the game spells it (wowstats.classmeta); none without a class.
+    # its tree as the game spells it (wow_forever_coach.classmeta); none without a class.
     assert (s["aspect"], s["spec"]) == ("shift", "Shadow")
     assert {"aspect", "spec"}.isdisjoint(by["Trivial dungeon mobs give no experience to the party."])
     # A class guide's statements carry its class even when the model leaves it empty.
@@ -394,12 +394,12 @@ def test_a_batch_the_model_stopped_on_is_not_read(state, monkeypatch):
 
 
 def test_the_meta_keeps_the_endgame_section():
-    """The meta's endgame section (data/kb/endgame.json, wowstats.endgame):
+    """The meta's endgame section (data/kb/endgame.json, wow_forever_coach.endgame):
     the model says which entry an item opens or announces; code keeps a day
     only when the item states it, names a new raid only when the item does,
     and sets every source itself. The gear advice counts endgame content only
     when the section opens it."""
-    from wowstats import endgame
+    from wow_forever_coach import endgame
 
     section = endgame.section()
     assert section["molten-core"]["status"] == "not-open"
@@ -526,10 +526,10 @@ def test_a_blue_post_list_that_failed_holds_or_says_so(blue_posts):
 
 
 def test_the_0_15_7_validation_facts():
-    """#667: the shaman question the hotfix answered is narrowed, the twink bracket has its dedicated source,
+    """The shaman question the hotfix answered is narrowed, the twink bracket has its dedicated source,
     class_meta ranks the class's specs from a dated source, and the mail rule is there."""
-    from wowstats import classmeta as _cm
-    from wowstats.kb import rules as kbrules
+    from wow_forever_coach import classmeta as _cm
+    from wow_forever_coach.kb import rules as kbrules
 
     cls = api.document("research/classes.json")
     q = next(x for x in cls["open_questions"] if x["id"] == "classes:shaman:open:1")

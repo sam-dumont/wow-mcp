@@ -1,5 +1,5 @@
 """Golden game files: a made-up client for the 3D view, written from scratch
-in the formats a player's shipper sends (wowstats.assets): client tables
+in the formats a player's shipper sends (wow_forever_coach.assets): client tables
 (WDC5 .db2), models (.m2 with their .skin) and textures (.blp).
 
     uv run python tools/fixtures/golden3d.py <store dir>   # a person's store: tables/, files/
@@ -41,7 +41,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from wowstats import assets, db2  # noqa: E402
+from wow_forever_coach import assets, db2  # noqa: E402
 
 
 def _fixtures():
@@ -401,7 +401,7 @@ ITEMS: dict[int, tuple[str, tuple]] = {
 # The made-up items that glow, as their real ones do (ItemDisplayInfo.ItemVisual).
 GLOWS = {279838, 249454}
 # Item (class, subclass, inventory type) for the made-up test items; the
-# others' come from the repository's item data (wowstats.gear).
+# others' come from the repository's item data (wow_forever_coach.gear).
 TEST_ITEMS = {TEST_HELM: (4, 4, 1), TEST_SHIELD: (4, 6, 14)}
 # Item ids the repository's item data doesn't know: as the game has them.
 KNOWN = {2576: (4, 0, 4), 5976: (4, 0, 19)}
@@ -412,7 +412,7 @@ HIDE_HAIR = rid(700)  # HelmetGeosetVis: a helmet that hides the hair
 
 
 def item_kind_rows(gear_ref=None, items=ITEMS) -> dict[int, tuple[int, int, int]]:
-    from wowstats.gear import refdata as gearrefdata
+    from wow_forever_coach.gear import refdata as gearrefdata
 
     ref = gear_ref or gearrefdata.reference()
     out = {}
@@ -604,7 +604,7 @@ def wdc5(table: str, rows: dict[int, dict]) -> bytes:
     """One table as a WDC5 file in one section: every inline field stored
     as is (no packing), strings in the string block, a non-inline id in the
     id list and a non-inline relation in the relationship map: the subset
-    of the format the game's own files use that wowstats.db2 reads."""
+    of the format the game's own files use that wow_forever_coach.db2 reads."""
     layout, fields = _block(table)
     inline = [f for f in fields if f.inline]
     id_field = next((f for f in fields if f.is_id), None)
@@ -665,7 +665,7 @@ def wdc5(table: str, rows: dict[int, dict]) -> bytes:
 
 
 def write_store(root: Path, golden: dict | None = None) -> dict:
-    """A person's store (wowstats.assets.Store) at `root`: the tables, the
+    """A person's store (wow_forever_coach.assets.Store) at `root`: the tables, the
     build and every file. Returns build()'s answer."""
     g = golden or build()
     root = Path(root)

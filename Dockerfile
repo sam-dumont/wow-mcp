@@ -1,7 +1,7 @@
-# One image, wow-mcp in the registry (docs/install.md),
-# plus the renderer's (target renderer, wow-mcp-render; names in release.yml).
+# One image, wow-forever-coach-mcp in the registry (docs/install.md),
+# plus the renderer's (target renderer, wow-forever-coach-mcp-render; names in release.yml).
 # No model runs in it: the play analysis, plans and coaching run in the
-# user's own MCP client (docs/mcp.md). Four modes: `wow-stats ui` (the default),
+# user's own MCP client (docs/mcp.md). Four modes: `wow-forever-coach ui` (the default),
 # `exporter`, `publish` and `static`. The runtime is the standard library plus cryptography
 # (publish's sealed bundle), the MCP server and DuckDB with its semantic
 # layer (the analysis' queries); uv builds the venv in a first
@@ -9,9 +9,9 @@
 # a read-only root filesystem: bytecode is compiled at build time and the
 # processes write nothing (HOME=/tmp for whatever insists).
 
-# The images' OCI labels. SOURCE_URL is wowstats.SOURCE_URL (GHCR links the
+# The images' OCI labels. SOURCE_URL is wow_forever_coach.SOURCE_URL (GHCR links the
 # package to that repository); release.yml passes all three.
-ARG SOURCE_URL=https://github.com/sam-dumont/wow-mcp
+ARG SOURCE_URL=https://github.com/sam-dumont/wow-forever-coach-mcp
 ARG VERSION=dev
 ARG REVISION=unknown
 
@@ -19,7 +19,7 @@ ARG REVISION=unknown
 # read and bump them (it doesn't follow ARGs).
 FROM ghcr.io/astral-sh/uv:0.13@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f AS uv
 # The main image on Docker Hardened Images' Python since 0.7 (Debian 13,
-# Apache 2.0): glibc, which DuckDB needs (wowstats/analysis/duck.py: its
+# Apache 2.0): glibc, which DuckDB needs (wow_forever_coach/analysis/duck.py: its
 # wheels are manylinux only, none for Alpine's musl since 1.3), and no shell
 # or system package manager in the runtime variant. Debian slim, the first
 # glibc base, carried 53 HIGH/CRITICAL findings, 47 of them with no Debian
@@ -43,7 +43,7 @@ COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_PYTHON=/usr/bin/python3.14
 WORKDIR /app
 COPY pyproject.toml uv.lock README.md LICENSE ./
-COPY wowstats ./wowstats
+COPY wow_forever_coach ./wow_forever_coach
 COPY web ./web
 COPY data/route-reference.json ./data/route-reference.json
 COPY data/gear-reference.json ./data/gear-reference.json
@@ -77,15 +77,15 @@ COPY docs/videos/media ./docs/videos/media
 RUN uv sync --frozen --no-dev --no-editable --extra publish --extra mcp --extra analysis --extra analysis-openai \
       --extra embeddings && chmod -R a+rX,go-w /app/.venv \
     && mkdir -p /empty/data
-# kb_search's model (wowstats/analysis/embed.py): bge-small-en-v1.5's weights and vocabulary at the revision
+# kb_search's model (wow_forever_coach/analysis/embed.py): bge-small-en-v1.5's weights and vocabulary at the revision
 # and SHA-256 that file pins, run on CPU by NumPy; no key, no download at run time.
-RUN /app/.venv/bin/python -m wowstats.analysis.embed fetch /app/models/bge-small-en-v1.5 \
+RUN /app/.venv/bin/python -m wow_forever_coach.analysis.embed fetch /app/models/bge-small-en-v1.5 \
     && chmod -R a+rX,go-w /app/models
 
-# The renderer (`wow-stats render`, wowstats/renderer.py): a past level's
+# The renderer (`wow-forever-coach render`, wow_forever_coach/renderer.py): a past level's
 # picture, drawn by the 3D view's own viewer in a headless Chromium, in a
 # pod that holds no key and no store. Its own target and image
-# (wow-mcp-render), so Chromium and its libraries never
+# (wow-forever-coach-mcp-render), so Chromium and its libraries never
 # reach the main image above. Debian (Playwright's
 # Chromium is a glibc build). Only the headless shell and the libraries it links (no fonts,
 # no X server: the picture has no text). Pinned: the base by digest, Chromium
@@ -98,7 +98,7 @@ COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_PYTHON=/usr/local/bin/python3
 WORKDIR /app
 COPY pyproject.toml uv.lock README.md LICENSE ./
-COPY wowstats ./wowstats
+COPY wow_forever_coach ./wow_forever_coach
 COPY web ./web
 COPY data/route-reference.json ./data/route-reference.json
 COPY data/gear-reference.json ./data/gear-reference.json
@@ -144,13 +144,13 @@ RUN mkdir -p docs/videos/media \
 FROM render-base AS renderer
 ARG DEBIAN_SNAPSHOT=20261115T000000Z
 ARG SOURCE_URL VERSION REVISION
-LABEL org.opencontainers.image.title="wow-mcp-render" \
-      org.opencontainers.image.description="wow-stats renderer: past levels' pictures in a headless Chromium" \
+LABEL org.opencontainers.image.title="wow-forever-coach-mcp-render" \
+      org.opencontainers.image.description="wow-forever-coach renderer: past levels' pictures in a headless Chromium" \
       org.opencontainers.image.version="${VERSION}" org.opencontainers.image.revision="${REVISION}" \
       org.opencontainers.image.licenses="GPL-3.0-only" org.opencontainers.image.source="${SOURCE_URL}"
 COPY --from=render-builder /app/.venv /app/.venv
 # The GPL's text and the third-party notices, beside the program (the wheel
-# carries them too, under wowstats/data/).
+# carries them too, under wow_forever_coach/data/).
 COPY --from=render-builder /app/LICENSE /app/THIRD_PARTY.md /app/
 ENV PATH=/app/.venv/bin:$PATH \
     PLAYWRIGHT_BROWSERS_PATH=/opt/playwright \
@@ -159,7 +159,7 @@ ENV PATH=/app/.venv/bin:$PATH \
     HOME=/tmp \
     BIND=0.0.0.0 \
     PORT=8083 \
-    RENDER_CACHE_DIR=/tmp/wow-stats-render
+    RENDER_CACHE_DIR=/tmp/wow-forever-coach-render
 RUN sed -i -e "s|http://deb.debian.org/debian-security|http://snapshot.debian.org/archive/debian-security/${DEBIAN_SNAPSHOT}|" \
            -e "s|http://deb.debian.org/debian|http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}|" \
            /etc/apt/sources.list.d/debian.sources \
@@ -174,20 +174,20 @@ RUN sed -i -e "s|http://deb.debian.org/debian-security|http://snapshot.debian.or
 USER 10001:10001
 EXPOSE 8083
 # docker ps and compose read this; Kubernetes uses its own probes. The mode
-# picks the port (wowstats/healthcheck.py); exec form, no shell.
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD ["python", "-m", "wowstats.healthcheck"]
-ENTRYPOINT ["wow-stats"]
+# picks the port (wow_forever_coach/healthcheck.py); exec form, no shell.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD ["python", "-m", "wow_forever_coach.healthcheck"]
+ENTRYPOINT ["wow-forever-coach"]
 CMD ["render"]
 
 FROM base AS runtime
 ARG SOURCE_URL VERSION REVISION
-LABEL org.opencontainers.image.title="wow-mcp" \
-      org.opencontainers.image.description="wow-stats: a WoW Forever leveling log, its web page and its MCP server" \
+LABEL org.opencontainers.image.title="wow-forever-coach-mcp" \
+      org.opencontainers.image.description="wow-forever-coach: a WoW Forever leveling log, its web page and its MCP server" \
       org.opencontainers.image.version="${VERSION}" org.opencontainers.image.revision="${REVISION}" \
       org.opencontainers.image.licenses="GPL-3.0-only" org.opencontainers.image.source="${SOURCE_URL}"
 COPY --from=builder /app/.venv /app/.venv
 # The GPL's text and the third-party notices, beside the program (the wheel
-# carries them too, under wowstats/data/).
+# carries them too, under wow_forever_coach/data/).
 COPY --from=builder /app/LICENSE /app/THIRD_PARTY.md /app/
 COPY --from=builder /app/models /app/models
 # /data owned by the runtime user: a fresh named volume mounted there takes
@@ -213,12 +213,12 @@ USER 10001:10001
 # Checked on the runtime base itself, as the runtime user, in exec form (the
 # base has no shell): fail the build, not the first nightly run. The Python
 # minor, SQLite's FTS5 for the knowledge base, the IANA zones for
-# WOW_TIMEZONE, DuckDB, the MCP server's imports, kb_search's model and the KB file (wowstats/kb/kb.sqlite).
-RUN ["python", "-c", "import sys, sqlite3, zoneinfo, duckdb, wowstats.mcp.server; from wowstats.analysis import embed; assert embed.encoder() is not None; from wowstats.kb import api; assert api.exists('balance.json') and api.vectors() is not None, 'no KB file'; assert sys.version_info[:2] == (3, 14), sys.version; sqlite3.connect(':memory:').execute('CREATE VIRTUAL TABLE t USING fts5(a)'); zoneinfo.ZoneInfo('Europe/Brussels')"]
+# WOW_TIMEZONE, DuckDB, the MCP server's imports, kb_search's model and the KB file (wow_forever_coach/kb/kb.sqlite).
+RUN ["python", "-c", "import sys, sqlite3, zoneinfo, duckdb, wow_forever_coach.mcp.server; from wow_forever_coach.analysis import embed; assert embed.encoder() is not None; from wow_forever_coach.kb import api; assert api.exists('balance.json') and api.vectors() is not None, 'no KB file'; assert sys.version_info[:2] == (3, 14), sys.version; sqlite3.connect(':memory:').execute('CREATE VIRTUAL TABLE t USING fts5(a)'); zoneinfo.ZoneInfo('Europe/Brussels')"]
 # 8090: the MCP endpoint (FastMCP), only when MCP_PUBLIC_URL is set.
 EXPOSE 8080 8090 9464
 # docker ps and compose read this; Kubernetes uses its own probes. The mode
-# picks the port (wowstats/healthcheck.py); exec form, no shell.
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD ["python", "-m", "wowstats.healthcheck"]
-ENTRYPOINT ["wow-stats"]
+# picks the port (wow_forever_coach/healthcheck.py); exec form, no shell.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD ["python", "-m", "wow_forever_coach.healthcheck"]
+ENTRYPOINT ["wow-forever-coach"]
 CMD ["ui"]

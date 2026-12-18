@@ -1,8 +1,8 @@
 """The auction house in the analysis data (prep 14): ah_prices, the price
-list's own read of the Auctionator scans (wowstats.ahshared.price_rows), and
+list's own read of the Auctionator scans (wow_forever_coach.ahshared.price_rows), and
 ah_upgrades, the gear advice's upgrades with their price. On the docs site's
 demo character (tests/degraded.py, made-up play; real scans of Forever's
-market, #656): its scans price five of its upgrades. "Which upgrades are cheapest on the Auction House" went
+market): its scans price five of its upgrades. "Which upgrades are cheapest on the Auction House" went
 unanswered before (lab run on 0.9.0, 2026-11-24)."""
 
 from __future__ import annotations
@@ -14,10 +14,10 @@ import pytest
 
 from tests import degraded as D
 from tests.analysis.test_analysis import env_for
-from wowstats import ahsource, route
-from wowstats.analysis import drive, lanes, manifest, prep, readable, runner, semantic
-from wowstats.mcp import auto
-from wowstats.plan.facts import store_for
+from wow_forever_coach import ahsource, route
+from wow_forever_coach.analysis import drive, lanes, manifest, prep, readable, runner, semantic
+from wow_forever_coach.mcp import auto
+from wow_forever_coach.plan.facts import store_for
 
 warnings.filterwarnings("ignore", module="boring_semantic_layer")
 
@@ -42,7 +42,7 @@ def demo(tmp_path_factory):
 
 
 def test_the_prices_are_the_price_lists_read(demo):
-    # The demo lists a Horde house too (#656): the Alliance character reads its own.
+    # The demo lists a Horde house too: the Alliance character reads its own.
     scans = [r for r in demo["rows"] if r["feed"] == "wow-prices" and r["faction"] == "Alliance"]
     days = {(r["item_key"], r["scan_day"]) for r in scans}
     assert len(demo["prices"]) == len(days) > 0
@@ -182,9 +182,9 @@ def test_a_weapon_listings_gain_is_only_what_the_purchase_adds_with_equipment_al
 def test_the_lane_pack_reads_the_copy_with_advice_and_prices_swapped_in(demo, monkeypatch):
     """lanes.build reads the character's analysis copy with the gear advice and the prices swapped in
     (copies.Copy.priced), not a second prep build and DuckDB mirror of the same events: the same pack as a
-    build of its own, and the copy's own rows back after (#752)."""
+    build of its own, and the copy's own rows back after."""
     on_sale = demo["db"].execute("SELECT COUNT(*) FROM ah_upgrades").fetchone()[0]
-    from wowstats.analysis import copies
+    from wow_forever_coach.analysis import copies
 
     mine = _mine(demo["rows"])
     with D.clock():

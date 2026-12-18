@@ -1,11 +1,11 @@
-"""Metrics.every reads a long history in one query (#825): it read 500 rows a
+"""Metrics.every reads a long history in one query: it read 500 rows a
 page, each page the whole grouped query again, 70 pages of the same fights
 twice per rebuild on the 703,150-event history."""
 
 from __future__ import annotations
 
 from tests.test_fight_detail import CHAR, rec
-from wowstats.analysis import copies, semantic
+from wow_forever_coach.analysis import copies, semantic
 
 N = 1_234  # past MAX_LIMIT twice
 

@@ -16,7 +16,7 @@ import json
 from pathlib import Path
 
 from tests import test_character3d as tc3
-from wowstats import assets, character3d
+from wow_forever_coach import assets, character3d
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = "1.60.1.70959"

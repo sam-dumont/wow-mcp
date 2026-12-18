@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import publish, upstream
+from wow_forever_coach import publish, upstream
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "fixtures"))

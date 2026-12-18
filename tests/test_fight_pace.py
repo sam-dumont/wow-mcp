@@ -12,14 +12,14 @@ import pytest
 from tests.test_fight_context import STATE, cols, matched_fight
 from tests.test_fight_detail import ALLY, CHAR, ME, WOLF, WOLF2, at, creature, died, fight, rec
 from tests.test_fight_reader_context import PRIEST, blk, cast, g, hit, one
-from wowstats import fightmix
-from wowstats.analysis import playstyle, prep
+from wow_forever_coach import fightmix
+from wow_forever_coach.analysis import playstyle, prep
 
 
 @pytest.fixture
 def logs(shipper, tmp_path, monkeypatch):
     monkeypatch.setattr(shipper, "WOW", tmp_path)
-    monkeypatch.setattr(shipper, "LOG", tmp_path / "wow-stats.log")
+    monkeypatch.setattr(shipper, "LOG", tmp_path / "wow-forever-coach.log")
     monkeypatch.setattr(shipper, "ARCHIVE", tmp_path / "archive")
     (tmp_path / "Logs").mkdir()
     return tmp_path / "Logs"

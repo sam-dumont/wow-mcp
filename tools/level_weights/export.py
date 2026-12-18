@@ -1,5 +1,5 @@
 """Writes data/level-weights.json: levelling stat weights per spec and level
-bracket (wowstats/leveleasy.py; method, rules and judgments in
+bracket (wow_forever_coach/leveleasy.py; method, rules and judgments in
 docs/level-weights.md).
 
 Its inputs, stored in the file so `--check` recomputes every bracket
@@ -43,7 +43,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from wowstats import leveleasy as le  # noqa: E402
+from wow_forever_coach import leveleasy as le  # noqa: E402
 
 OUT = ROOT / "data" / "level-weights.json"
 CLASSREF = ROOT / "data" / "class-reference.json"
@@ -132,7 +132,7 @@ SPIRIT_TAP = {"spec": "PRIEST/shadow", "talent_spell": 15270, "aura_spell": 1527
 WAND = {"PRIEST", "MAGE", "WARLOCK"}
 # A physical spec's damage at L against 60, for what 1% crit or hit is worth: the median DPS of the
 # uncommon weapons of its kind a character can use from L-5 to L (data/game-items.json; available level
-# as wowstats.gear.weights.available_level). Two-handers, one-handers (dual wield), or ranged (hunters).
+# as wow_forever_coach.gear.weights.available_level). Two-handers, one-handers (dual wield), or ranged (hunters).
 WEAPON_KIND = {"WARRIOR/fury": {13, 21, 22}, "ROGUE": {13, 21, 22}, "HUNTER": {15, 26}}
 TWO_HAND = {17}
 WEAPON_WINDOW = 5
@@ -285,7 +285,7 @@ def hit_talents(wago: Path, eff: dict, ref: dict) -> dict:
 
 def _path_for(spec: str) -> dict | None:
     """The class's consensus levelling path when it is this spec's (the KB has one path a class)."""
-    from wowstats.kb import api
+    from wow_forever_coach.kb import api
 
     cls, tail = spec.split("/")
     path = ((api.document(HIT_PATHS) or {}).get("paths") or {}).get(cls)
@@ -447,7 +447,7 @@ def spec_inputs(spec: str, client: dict, sim: dict, shared: dict) -> dict:
 
 
 def _weapons(kind: set) -> list:
-    from wowstats.gear import weights as gearweights
+    from wow_forever_coach.gear import weights as gearweights
 
     items = json.loads((ROOT / "data" / "game-items.json").read_text(encoding="utf-8"))["items"]
     return [(gearweights.available_level(v), v["stats"]["dps"]) for v in items.values()
@@ -468,7 +468,7 @@ ARMOR_TYPE_FROM = 40
 
 def kit(cls: str) -> dict:
     """{L: {"armor", "sta", "int"}}: the mean uncommon item of each slot (KIT_SLOTS) the class wears at L."""
-    from wowstats.gear import weights as gearweights
+    from wow_forever_coach.gear import weights as gearweights
 
     items = [v for v in json.loads((ROOT / "data" / "game-items.json").read_text(encoding="utf-8"))["items"].values()
              if v.get("class") == 4 and v.get("quality") == 2]
@@ -582,7 +582,7 @@ def base_attack(sod: Path) -> dict:
 
 
 def _build(spec: str) -> str:
-    from wowstats import levelspecs
+    from wow_forever_coach import levelspecs
 
     return levelspecs.DECLARED[spec].get("build", spec)
 
@@ -611,7 +611,7 @@ def compute(inp: dict, shared: dict, judgments: dict) -> dict:
 
 
 def build(wago: Path, sod: Path, client_build: str = CLIENT_BUILD) -> dict:
-    from wowstats import levelspecs
+    from wow_forever_coach import levelspecs
 
     sim = json.loads(le.SIM60.read_text(encoding="utf-8"))["specs"]
     client = client_inputs(wago)
@@ -646,7 +646,7 @@ def build(wago: Path, sod: Path, client_build: str = CLIENT_BUILD) -> dict:
         "about": "Levelling stat weights per spec and level bracket: WoWSims Forever's level-60 weights carried "
                  "down by the game's tables, sourced rules for mana, hit and the pools (a kill of the client's "
                  "expected creature), declared judgments for armour, the wand and hunter melee "
-                 "(wowstats/leveleasy.py; docs/level-weights.md). Built by "
+                 "(wow_forever_coach/leveleasy.py; docs/level-weights.md). Built by "
                  "tools/level_weights/export.py; do not edit. A spec with status 'modelled' scores gear below 60; "
                  "healing brackets use trained direct heals.",
         "rules": RULES, "rule_sources": SOURCES,
@@ -715,7 +715,7 @@ def ruleset_check(stored: dict | None, ruleset: dict) -> list[str]:
     if stored != ruleset:
         bad.append("The ruleset in data/level-weights-judgments.json changed since the tables were built: "
                    "build them again (tools/level_weights/export.py --wago DIR --sod DIR).")
-    from wowstats.kb import api
+    from wow_forever_coach.kb import api
 
     kb = dict((api.document("rules.json") or {}).get("rules") or {})
     kb.update((api.document("research/game-rules.json") or {}).get("rules") or {})
@@ -730,10 +730,10 @@ def ruleset_check(stored: dict | None, ruleset: dict) -> list[str]:
             bad.append(f"The knowledge base's {link['rule']} says {link['key']} is {theirs}; the weights' ruleset "
                        f"({name}) has {ours}: update the ruleset from {rule.get('source_url') or 'its source'} "
                        f"and build the tables again.")
-    # The rules in force (data/kb/balance.json, wowstats.balance): a balance change that names a ruleset
+    # The rules in force (data/kb/balance.json, wow_forever_coach.balance): a balance change that names a ruleset
     # value (D-369: the values live in one block with source and date, and a check fails on a disagreement).
     if isinstance(doc := api.document("balance.json"), dict):
-        from wowstats import balance
+        from wow_forever_coach import balance
 
         bad += balance.ruleset_disagreements(ruleset, doc.get("records") or [])
     return bad

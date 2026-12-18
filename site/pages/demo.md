@@ -48,7 +48,7 @@ The dates move: every build shifts the play so the last session is the day befor
 
 ## Get this for your character
 
-- A friend runs wow-stats for you: [Join a friend's server](../../docs/players/getting-started.md), about 5 minutes.
+- A friend runs wow-forever-coach for you: [Join a friend's server](../../docs/players/getting-started.md), about 5 minutes.
 - Your AI on the same data: [Connect your AI](../../docs/ai/connect.md).
 - Run it yourself: [Host it](../../docs/install.md).
 

@@ -1,12 +1,12 @@
-"""Admission by the container's live headroom (wowstats.analysis.budget):
+"""Admission by the container's live headroom (wow_forever_coach.analysis.budget):
 fake cgroup files only, never real memory pressure."""
 
 from __future__ import annotations
 
 import pytest
 
-from wowstats.analysis import budget, drive, duckproc
-from wowstats.analysis.sql import QueryError
+from wow_forever_coach.analysis import budget, drive, duckproc
+from wow_forever_coach.analysis.sql import QueryError
 
 MiB = 1 << 20
 

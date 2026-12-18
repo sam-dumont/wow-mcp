@@ -1,4 +1,4 @@
-"""wow-stats publish and wow-stats static: the public bundle holds no full
+"""wow-forever-coach publish and wow-forever-coach static: the public bundle holds no full
 data, the full-content bundle holds only ciphertext, and the static server
 answers files and nothing else."""
 
@@ -29,8 +29,8 @@ from tests.test_public_view import (
     SECRETS,
     PoisonStore,
 )
-from wowstats import bar, dataversions, publish, static, ui
-from wowstats.redact import ZOGZOG_MOVE_KINDS
+from wow_forever_coach import bar, dataversions, publish, static, ui
+from wow_forever_coach.redact import ZOGZOG_MOVE_KINDS
 
 pytest.importorskip("cryptography")
 from cryptography.exceptions import InvalidTag  # noqa: E402
@@ -44,7 +44,7 @@ def own_planner_inputs(monkeypatch):
     other, the publishes below `site` found its poisoned store's gather in
     that cache, and on their own (a pytest-xdist worker that ran no `site`
     test first) they built a real store and asked vl.invalid."""
-    from wowstats.plan import facts, planner
+    from wow_forever_coach.plan import facts, planner
 
     monkeypatch.setattr(planner, "_CACHE", {})
     monkeypatch.setattr(facts, "store_for", lambda env, like=None: like)
@@ -60,7 +60,7 @@ def _publish(tmp_path, monkeypatch, name="site", **more):
     monkeypatch.setattr(ui, "Store", _poisoned)
     # The Dungeons panel reads the planner's inputs from a store of its own
     # (no vm-wow): here, the same poisoned one.
-    from wowstats.plan import facts
+    from wow_forever_coach.plan import facts
 
     monkeypatch.setattr(facts, "store_for", lambda env, like=None: like)
     env = {"VL_URL": "http://vl.invalid", "VM_URL": "http://vm.invalid", "MODEL3D": "off",
@@ -80,8 +80,8 @@ def site(tmp_path, monkeypatch):
 
 
 def _once(tmp_path_factory, **more):
-    from wowstats import clienticons, itemcard, items, talents
-    from wowstats.plan import planner
+    from wow_forever_coach import clienticons, itemcard, items, talents
+    from wow_forever_coach.plan import planner
 
     with pytest.MonkeyPatch.context() as mp:
         # What the per-test fixtures set, which run after a module's: no item
@@ -251,7 +251,7 @@ def test_zogzog_has_no_other_players_and_no_location_now(built):
 
 
 def test_current_guide_and_last_session_stay_on_the_owner_overview():
-    from wowstats import redact
+    from wow_forever_coach import redact
 
     owner = {"current_route": {"guide": "test", "guide_title": "Test guide", "anchor_step": 7,
                                "anchor_title": "Turn in the quest"},
@@ -263,7 +263,7 @@ def test_current_guide_and_last_session_stay_on_the_owner_overview():
 def test_zogzog_bundle_holds_only_its_allowlist(built):
     """Every key of every decrypted file is in redact.ZOGZOG's shape for it:
     nothing reaches the bundle around the allow-list."""
-    from wowstats import redact
+    from wow_forever_coach import redact
 
     _, _, key, cur = built
     for path, body in opened(key, files(cur / "zogzog")).items():
@@ -312,7 +312,7 @@ def test_new_source_revision_republishes_without_a_new_character_event(site, mon
 
 
 def test_late_level_refreshes_both_published_timelines(tmp_path):
-    from wowstats import eventstore
+    from wow_forever_coach import eventstore
 
     where = f"sqlite:{tmp_path / 'events'}"
     name = "Hero-Test"
@@ -335,7 +335,7 @@ def test_late_level_refreshes_both_published_timelines(tmp_path):
     import subprocess
     import sys
 
-    subprocess.run([sys.executable, "-c", "import json,sys; from wowstats import eventstore; "
+    subprocess.run([sys.executable, "-c", "import json,sys; from wow_forever_coach import eventstore; "
                     "eventstore.get(sys.argv[1]).append(0,[json.load(sys.stdin)])", where],
                    input=json.dumps(ding(16, 11)), text=True, check=True)
     assert publish.publish(env)["why"] == "new events" and levels() == ([11, 12], [11, 12])
@@ -343,7 +343,7 @@ def test_late_level_refreshes_both_published_timelines(tmp_path):
 
 
 def test_settings_only_edit_rebuilds_sealed_gear(site, tmp_path):
-    from wowstats import gearmode
+    from wow_forever_coach import gearmode
 
     env, _, key, cur = site
     owner = {"ANALYSIS_STATE_DIR": str(tmp_path / "analysis")}
@@ -476,12 +476,12 @@ ALLOWED = {
 PAGE_FILES = re.compile(r"^(index\.html|app\.(js|css)|base\.css|theme\.js|favicon\.svg|items\.js|stats\.js|fonts/[\w-]+\.woff2|model3d/[^/]+|"
                         r"model3d/file/\d{1,10}|help/(index\.html|help\.(js|css)|content\.enc|media/[^/]+\.enc))$")
 # Icons the publisher copied for the page: items' and talents'
-# (wowstats.talents.icon_path), from the game client (wowstats.clienticons):
+# (wow_forever_coach.talents.icon_path), from the game client (wow_forever_coach.clienticons):
 # PNGs named by the game's icon file (the hosted demo's are JPEGs).
 ICON_FILES = re.compile(r"^data/icon/(small|medium|large)/[a-z0-9_-]+\.png$")
-# The armory's render of a character (wowstats.armory): Battle.net's image.
+# The armory's render of a character (wow_forever_coach.armory): Battle.net's image.
 RENDER_FILE = re.compile(r"^data/render/[^/]+\.(png|jpg)$")
-# A past level's picture (wowstats.pictures): drawn by the renderer, WebP.
+# A past level's picture (wow_forever_coach.pictures): drawn by the renderer, WebP.
 PICTURE_FILE = re.compile(r"^data/picture/[^/]+/\d{1,2}\.webp$")
 
 
@@ -953,7 +953,7 @@ def look_world(tmp_path, monkeypatch, fill=True):
 
 def test_same_build_artwork_arrival_rebuilds_an_unchanged_site(tmp_path, monkeypatch):
     from tests import model3d_world as w
-    from wowstats import assets
+    from wow_forever_coach import assets
 
     env = look_world(tmp_path, monkeypatch)
     store = assets.Store(Path(env["MODEL3D_ASSETS_DIR"]))
@@ -1091,15 +1091,15 @@ class FakeCatalog:
 def client_icons_from_catalog(monkeypatch):
     """The person's icons (ui.App.icon: what their shipper sent) as the fake
     catalog says them."""
-    from wowstats import itemcard
+    from wow_forever_coach import itemcard
 
     monkeypatch.setattr(ui.App, "icon", lambda self, name, size: itemcard.shared().icon(name, size))
 
 
 @pytest.fixture
 def site_items(tmp_path, monkeypatch):
-    from wowstats import itemcard
-    from wowstats.plan import facts
+    from wow_forever_coach import itemcard
+    from wow_forever_coach.plan import facts
 
     monkeypatch.setattr(itemcard, "shared", lambda: FakeCatalog())
     client_icons_from_catalog(monkeypatch)
@@ -1124,7 +1124,7 @@ def site_items(tmp_path, monkeypatch):
 
 
 def named_ids(answers: dict) -> set[int]:
-    from wowstats import itemcard
+    from wow_forever_coach import itemcard
 
     ids = set()
     for path, body in answers.items():
@@ -1182,7 +1182,7 @@ def publish_with(tmp_path, monkeypatch, armory_answer):
     Store.character_armory over HTTP."""
     from datetime import datetime
 
-    from wowstats import stores
+    from wow_forever_coach import stores
 
     def series(q):
         r, il = armory_answer.get("render"), armory_answer.get("item_level")
@@ -1215,7 +1215,7 @@ def publish_with(tmp_path, monkeypatch, armory_answer):
     monkeypatch.setattr(ui, "Store", store)
     # The Dungeons panel reads the planner's inputs from a store of its own:
     # here, the same faked one (as the site fixture does).
-    from wowstats.plan import facts
+    from wow_forever_coach.plan import facts
 
     monkeypatch.setattr(facts, "store_for", lambda env, like=None: like)
     env = {"VL_URL": "http://vl.invalid", "VM_URL": "http://vm.invalid", "MODEL3D": "off",
@@ -1286,7 +1286,7 @@ def test_a_sealed_page_names_nobody_in_clear(tmp_path, monkeypatch, public_on):
     from tests.test_public_view import CHAR
 
     monkeypatch.setattr(ui, "Store", lambda *a, **k: PoisonStore())
-    from wowstats.plan import facts
+    from wow_forever_coach.plan import facts
 
     monkeypatch.setattr(facts, "store_for", lambda env, like=None: like)
     env = {"VL_URL": "http://vl.invalid", "VM_URL": "http://vm.invalid", "MODEL3D": "off",
@@ -1410,7 +1410,7 @@ class GappyCatalog(FakeCatalog):
 
 
 def publish_items(tmp_path, monkeypatch, catalog, store_cls=None, MODEL3D="off", MODEL3D_ASSETS_DIR="", **options):
-    from wowstats import itemcard
+    from wow_forever_coach import itemcard
 
     monkeypatch.setattr(itemcard, "shared", lambda: catalog)
 
@@ -1434,7 +1434,7 @@ def test_an_icon_not_sent_yet_is_left_out_and_said(tmp_path, monkeypatch, capsys
     """A person's icon their shipper hasn't sent yet: the publish goes on,
     says which, and the page draws its own mark (web/items.js) until the
     next publish has it. 0.2.3 published empty frames and said nothing."""
-    from wowstats import itemcard
+    from wow_forever_coach import itemcard
 
     monkeypatch.setattr(itemcard, "shared", lambda: GappyCatalog())
     client_icons_from_catalog(monkeypatch)
@@ -1496,7 +1496,7 @@ def test_quests_shipped_without_a_name_are_named_from_forever_db(tmp_path, monke
 
 
 def test_a_view_that_skips_the_quest_lookup_fails_the_publish(tmp_path, monkeypatch):
-    from wowstats import forever
+    from wow_forever_coach import forever
 
     monkeypatch.setattr(forever, "name_quests", lambda rows, titles=None: rows)
     with pytest.raises(publish.PublishError, match="631"):
@@ -1518,12 +1518,12 @@ def test_zogzog_has_the_dungeons_panel(built):
 def test_a_stored_crafted_name_is_skipped_never_written(tmp_path, monkeypatch, capsys, bad):
     """Events stored before /ingest checked names: the publisher skips the
     character, says so, and writes nothing outside the bundle."""
-    from wowstats import views
+    from wow_forever_coach import views
 
     real = views.Views.chars
     monkeypatch.setattr(views.Views, "chars", lambda self: [*real(self), {"char": bad, "events": 1}])
     monkeypatch.setattr(ui, "Store", lambda *a, **k: PoisonStore())
-    from wowstats.plan import facts
+    from wow_forever_coach.plan import facts
 
     monkeypatch.setattr(facts, "store_for", lambda env, like=None: like)
     site_dir = tmp_path / "users" / "sam"
@@ -1562,7 +1562,7 @@ def test_a_person_without_characters_gets_the_empty_page(tmp_path, public_on):
     first character arrived (samwow, 2026-11-19). Now the empty page, public
     page on or off, naming nobody; an unknown slug still gets a 404; the
     build that brings the first character replaces it with the real page."""
-    from wowstats import eventstore
+    from wow_forever_coach import eventstore
 
     site_dir = tmp_path / "site"
     where = f"sqlite:{tmp_path / 'events'}"
@@ -1635,7 +1635,7 @@ def client_store(root, names=("inv_client_a", "inv_misc_questionmark")):
 def test_hosted_demo_takes_every_icon_from_the_client_store_and_never_fetches(tmp_path, monkeypatch):
     """The demo build shows icons extracted from the game client and asks no
     outside site for one."""
-    from wowstats import upstream
+    from wow_forever_coach import upstream
 
     def no_network(*args, **kwargs):
         pytest.fail(f"the demo build contacted an outside site: {args}")
@@ -1654,7 +1654,7 @@ def test_hosted_demo_takes_every_icon_from_the_client_store_and_never_fetches(tm
 
 
 def test_hosted_demo_fails_loudly_for_an_icon_the_client_store_lacks(tmp_path, monkeypatch):
-    from wowstats import upstream
+    from wow_forever_coach import upstream
 
     monkeypatch.setattr(upstream, "fetch", lambda *a, **k: pytest.fail("fetched an icon"))
     art = client_store(tmp_path / "art", names=("inv_misc_questionmark",))
@@ -1664,9 +1664,9 @@ def test_hosted_demo_fails_loudly_for_an_icon_the_client_store_lacks(tmp_path, m
 
 
 def test_zogzog_keeps_the_pace_cards_per_level_ratio_and_the_moves_figure():
-    """Review of #467: the friends' Pace card was an empty frame (per_level
+    """Review of: the friends' Pace card was an empty frame (per_level
     lost ratio, verdict, tone) and the plate's moves lost their figure."""
-    from wowstats import redact
+    from wow_forever_coach import redact
 
     row = {"level": 30, "seconds": 3600, "route_s": 3000, "ratio": 1.2, "verdict": "behind the route", "tone": "mid"}
     ov = redact.zogzog("overview", {"on_track": {"per_level": [{**row, "zone": "secret"}]},
@@ -1681,7 +1681,7 @@ def test_public_build_carries_item_level_whenever_equipment_is_saved(tmp_path, m
     shipper that read none: Polestar 0.5.0.2 chunked the file it read them
     from). The expected figures are the item tables' own, never pinned."""
     from tests import test_public_view as pv
-    from wowstats.gear import refdata as gearrefdata
+    from wow_forever_coach.gear import refdata as gearrefdata
 
     worn = [{"slot": 3, "slot_name": "Shoulder", "item_id": 5820, "name": "Faerie Mantle", "quality": 2},
             {"slot": 13, "slot_name": "Trinket", "item_id": 17759, "name": "Mark of Resolution", "quality": 2},

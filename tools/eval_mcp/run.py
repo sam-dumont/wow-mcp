@@ -29,7 +29,7 @@ on stdout and in eval-mcp-out/<batch>/summary.md (ignored by git; the data
 is synthetic), plus each question's transcript. A question answered through
 play_sql alone is flagged: the answer has no typed path.
 
-`--skills` measures the server's skills (wowstats/mcp/skills): each question
+`--skills` measures the server's skills (wow_forever_coach/mcp/skills): each question
 runs twice on the same tools, the wow server plus Claude Code's Skill,
 WebSearch and WebFetch (web tools offered but never allowed: a call is
 recorded and refused), once with no skill and once with the server's skills.
@@ -283,7 +283,7 @@ def coverage_matrix(questions: list[dict], tool_names: list[str], uncovered: dic
 
 
 def tool_names() -> list[str]:
-    from wowstats.mcp import tools
+    from wow_forever_coach.mcp import tools
 
     return [t.name for t in tools.TOOLS + (tools.MARKET,)]
 

@@ -1,11 +1,11 @@
-"""The keyed names of sealed /zogzog/ files (wowstats.publish.sealed_name),
+"""The keyed names of sealed /zogzog/ files (wow_forever_coach.publish.sealed_name),
 back to their paths, for tests that open a whole bundle. conftest records
 every name the publisher computes in this process; a bundle a subprocess
 built is mapped with `paths_for`."""
 
 from __future__ import annotations
 
-from wowstats import publish
+from wow_forever_coach import publish
 
 NAMES: dict[str, str] = {}  # keyed name (data/<hmac>.enc) -> path (data/char/<Name>.json)
 

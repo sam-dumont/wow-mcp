@@ -5,7 +5,7 @@ A snapshot says what was true when a source looked: the gear sheet
 Questie's completed quests (wow-quests), Polestar's logout sheet
 (wow-character) and Battle.net's read (the exporter's parts in vm-wow).
 Snapshots come again (a resend, `--replay`, a run after a lost
-state.json), arrive in any order, can be approximate (`at_basis`, #75) or
+state.json), arrive in any order, can be approximate (`at_basis`) or
 partial. For each source, through the code the page, the MCP and the
 planner read it with:
 
@@ -33,14 +33,14 @@ from datetime import UTC, datetime
 
 import pytest
 
-from wowstats import logsql, quests, stores
-from wowstats.gear import sheets as gearsheets
-from wowstats.stores import Store
+from wow_forever_coach import logsql, quests, stores
+from wow_forever_coach.gear import sheets as gearsheets
+from wow_forever_coach.stores import Store
 
 CHAR = "Hero-Alpha"
 CF = f'char:="{CHAR}"'
 T1, T2, T3 = 1794900000, 1794990000, 1795080000  # 2026-11-17..19
-REWARD, REWARD_QUEST = 2041, 166  # an item only that quest gives (wowstats.quests.reward_quest)
+REWARD, REWARD_QUEST = 2041, 166  # an item only that quest gives (wow_forever_coach.quests.reward_quest)
 
 
 def iso(t: float) -> str:
@@ -306,7 +306,7 @@ def test_bnet_c_either_order(monkeypatch):
 
 
 def test_bnet_e_never_read_is_unknown(monkeypatch):
-    from wowstats import coverage
+    from wow_forever_coach import coverage
 
     monkeypatch.setattr(stores.time, "time", lambda: T3)
     assert _bnet([]).bnet_state(CHAR) is None

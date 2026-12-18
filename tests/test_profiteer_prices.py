@@ -15,9 +15,9 @@ import json
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
-from wowstats import ahshared, ahsource, eventstore
-from wowstats.mcp import tools
-from wowstats.stores import Store
+from wow_forever_coach import ahshared, ahsource, eventstore
+from wow_forever_coach.mcp import tools
+from wow_forever_coach.stores import Store
 
 CHAR = "Hero-Test"
 # Yesterday at local noon: inside the readers' window and FRESH_DAYS, whatever the hour of the run.
@@ -139,7 +139,7 @@ def test_the_professions_market_read_prices_all_three_sources(shipper, tmp_path)
     ahsource.market) on a store holding Auctionator, ForeverDB and Profiteer scans, Blackwater beside: priced,
     latest scan wins, the house's own. 17 Dec: this read failed in production and the answer said the market
     couldn't be read, every mat unpriced."""
-    from wowstats.mcp import proftools
+    from wow_forever_coach.mcp import proftools
 
     acct = account(tmp_path, profiteer({101: (3000, 4, SCAN)}, {101: (2000, 2, SCAN + 60)}))
     (acct / "SavedVariables" / "ForeverDB.lua").write_text(foreverdb({101: 2500, 102: 1500}), encoding="utf-8")
@@ -156,7 +156,7 @@ def test_the_professions_market_read_prices_all_three_sources(shipper, tmp_path)
     assert (latest[101]["price_copper"], latest[101]["source"]) == (3000, "profiteer")
     assert (latest[102]["price_copper"], latest[102]["source"]) == (1500, "foreverdb")
     assert (latest[103]["price_copper"], latest[103]["source"]) == (700, "auctionator")
-    from wowstats import crafting
+    from wow_forever_coach import crafting
 
     who = crafting.crafter_of({"faction": "Alliance", "professions": []}, None, mk)
     ah = proftools._ah_state({"market": mk}, who)
@@ -170,7 +170,7 @@ def test_the_latest_scan_is_read_without_a_group_per_scan(shipper, tmp_path):
     """18 Dec: the house's 90 days grouped by item, day, house, source and scan ran the store out of its
     query memory. One group per item, day, house and source, with its latest scan's row (row_max), gives
     the same rows the per-scan groups gave: the same price, source, time and scan for every item."""
-    from wowstats.stores import merge_rows
+    from wow_forever_coach.stores import merge_rows
 
     state: dict = {}
     evs = []

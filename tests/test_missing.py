@@ -1,4 +1,4 @@
-"""The "Missing:" lines (wowstats.missing): what a character's pages can't
+"""The "Missing:" lines (wow_forever_coach.missing): what a character's pages can't
 show because a source is missing, and the one fix, from steps.json's list
 and what arrived. Synthetic stores: a function answering its two queries.
 The browser side (web/app.js markMissing) is in tests/test_missing_browser.py."""
@@ -10,9 +10,9 @@ import json
 import pytest
 
 from tests.mcp import fakes
-from wowstats import missing
-from wowstats.mcp import reads, tools
-from wowstats.mcp.store import Store
+from wow_forever_coach import missing
+from wow_forever_coach.mcp import reads, tools
+from wow_forever_coach.mcp.store import Store
 
 HERO, ALT = "Hero-Realm", "Alt-Realm"
 EVERYTHING = ["wow-level", "wow-dungeon", "wow-recorder", "wow-bags", "wow-gear:items", "wow-character", "wow-prices"]
@@ -213,7 +213,7 @@ def test_the_start_page_splits_a_kind_by_fix():
 def _ticks(arrived_rows: list[dict]) -> dict[str, bool]:
     """The start page's addon ticks (account.Status) on a store whose
     events are `arrived_rows` (ARRIVED_Q's answer)."""
-    from wowstats import account
+    from wow_forever_coach import account
 
     class Views:
         stream = '{component="wow"}'
@@ -284,7 +284,7 @@ def test_mcp_answers_stand_when_the_store_cant_say(ctx):
 
 def test_first_name_rows_of_an_older_shipper_are_no_character_of_their_own():
     """A shipper up to 0.13.5 filed the combat log's rows (wow-combatlog, wow-player) under the first name
-    alone (#393). The store keeps them; the account's list read them as one more character, without a realm,
+    alone. The store keeps them; the account's list read them as one more character, without a realm,
     missing everything else. They are the one character of that first name."""
     q = store({HERO: [*EVERYTHING, "wow-combatlog"], "Hero": ["wow-combatlog", "wow-player"],
                "Other-Realm": ["wow-level", "wow-recorder"]},

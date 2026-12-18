@@ -17,17 +17,17 @@ from __future__ import annotations
 import pytest
 
 from tests import degraded as D
-from wowstats import redact, ui
-from wowstats.analysis import runner, statefiles
-from wowstats.settings import settings_from_env
-from wowstats.stores import IncompleteRead
+from wow_forever_coach import redact, ui
+from wow_forever_coach.analysis import runner, statefiles
+from wow_forever_coach.settings import settings_from_env
+from wow_forever_coach.stores import IncompleteRead
 
 pytestmark = pytest.mark.usefixtures("demo_clock")
 
 
 def _app(rows, tmp_path):
     """The full view; the public and /zogzog/ answers are its answers through
-    their tier's shape (wowstats.redact), as the publisher builds them."""
+    their tier's shape (wow_forever_coach.redact), as the publisher builds them."""
     vl = D.VL(rows)
     return vl, ui.App({"VIEW": "full", "AUTH": "none", "BIND": "127.0.0.1", "VL_URL": vl.url, "MODEL3D": "off",
                        "DEFAULT_CHAR": D.CHAR, "HOME": str(tmp_path), "WOW_ITEMS": "off"})

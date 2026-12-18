@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 
-from wowstats import journal
-from wowstats.stores import SESSION_GAP_S, split_sessions
+from wow_forever_coach import journal
+from wow_forever_coach.stores import SESSION_GAP_S, split_sessions
 
 
 def t(s: str) -> float:

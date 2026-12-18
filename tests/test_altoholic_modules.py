@@ -14,7 +14,7 @@ import json
 import shutil
 from pathlib import Path
 
-from wowstats import ingest, otherplayers
+from wow_forever_coach import ingest, otherplayers
 
 DATA = Path(__file__).parent / "data" / "altoholic-modules"
 ROSTER = {"Testpriest-Fixture": {}, "Testhunter-Fixture": {}}

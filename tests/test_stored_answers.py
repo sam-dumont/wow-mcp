@@ -1,4 +1,4 @@
-"""The page's answer set kept on disk (wowstats.prebuilt: save, load): a
+"""The page's answer set kept on disk (wow_forever_coach.prebuilt: save, load): a
 restart serves the last set without working anything out and builds it again
 in the background, and a set built under another release, settings, view or
 account is never served."""
@@ -15,7 +15,7 @@ import time_machine
 
 from tests.test_prebuilt import CHAR, CountingStore, before_a_rested_step, body_of, page_open, without_clock
 from tests.test_tenancy import FRIEND, OWNER, env, friend_ready, server, vl  # noqa: F401
-from wowstats import answertable, prebuilt, tenancy, ui
+from wow_forever_coach import answertable, prebuilt, tenancy, ui
 
 
 @pytest.fixture(autouse=True)
@@ -25,11 +25,11 @@ def released(monkeypatch):
 
 
 def app_on(tmp_path, monkeypatch, store=None):
-    from wowstats.plan import facts
+    from wow_forever_coach.plan import facts
 
     monkeypatch.setattr(facts, "store_for", lambda _env, like=None: like)
     # No game tables from wago.tools: with them on, an answer built without them records their cache
-    # (<tmp>/wow-stats-model3d/kb-game.json.gz, shared by every test and worker) as an input, and another
+    # (<tmp>/wow-forever-coach-model3d/kb-game.json.gz, shared by every test and worker) as an input, and another
     # test writing it made a whole kept set read as changed (test_rebuilding, 17 Dec 2026).
     e = {"VIEW": "full", "BIND": "127.0.0.1", "MODEL3D": "off", "ANALYSIS_STATE_DIR": str(tmp_path / "state"),
          "KB_GAME_TABLES": "off"}
@@ -70,11 +70,11 @@ def test_a_restart_serves_the_set_from_disk_without_rebuilding(tmp_path, monkeyp
 
 
 def test_each_build_leaves_the_characters_copies_open_the_default_last(tmp_path, monkeypatch):
-    """#609: a read the set doesn't serve (an MCP call with arguments) found
+    """A read the set doesn't serve (an MCP call with arguments) found
     the build's copies evicted past the cap and built its own, 15 to 68 s.
     Each build ends by opening them: the default character and the newest,
     as many as the cap keeps, the default last (the last one evicted)."""
-    from wowstats.analysis import copies
+    from wow_forever_coach.analysis import copies
 
     app, _ = app_on(tmp_path, monkeypatch)
     warm = app.warm
@@ -247,8 +247,8 @@ def test_a_choice_saved_while_the_process_was_down_is_built_at_the_first_check(t
     a gear mode or a plan written by another process (the stdio MCP) or by
     hand before a restart makes the first check build everything again;
     meanwhile the answers it shapes (prebuilt.CHOICE) aren't served."""
-    from wowstats import gearmode
-    from wowstats.plan import store as plans
+    from wow_forever_coach import gearmode
+    from wow_forever_coach.plan import store as plans
 
     first, _ = app_on(tmp_path, monkeypatch)
     first.prebuilt.check()
@@ -267,10 +267,10 @@ def test_a_choice_saved_while_the_process_was_down_is_built_at_the_first_check(t
 
 
 def test_a_plan_rebuilds_its_own_characters_answers_only(tmp_path, monkeypatch):
-    """#652: a plan saved for one character leaves every other character's
+    """A plan saved for one character leaves every other character's
     answers served from the set in hand, and the build it starts works out
     only the answers that character's plans shape (prebuilt.CHOICE)."""
-    from wowstats.plan import store as plans
+    from wow_forever_coach.plan import store as plans
 
     app, _ = app_on(tmp_path, monkeypatch)
     app.prebuilt.check(now=1000.0)
@@ -293,7 +293,7 @@ def test_a_plan_rebuilds_its_own_characters_answers_only(tmp_path, monkeypatch):
     save("Someone-Else")
     assert app.prebuilt.get(f"overview:{CHAR}") is not None  # another character's plan: still served
     assert app.prebuilt.why_not(f"plan:{CHAR}") is None
-    assert app.prebuilt.check(now=1001.0) is None  # #689: no answer read that character's plans
+    assert app.prebuilt.check(now=1001.0) is None  # no answer read that character's plans
     assert computed == []  # nothing of this character's to work out
     app.prebuilt.changed("plan:")  # the page's /api/plan after its write: wakes the builder only
     save(CHAR)
@@ -351,7 +351,7 @@ def test_a_name_the_store_lacks_costs_one_read_per_data_mark(tmp_path, monkeypat
     moved, and within MISS_S, it is answered from memory. A character
     uploaded after the set was built is found at once: the upload moves the
     generation, new data the mark."""
-    from wowstats import eventstore
+    from wow_forever_coach import eventstore
 
     app, store = app_on(tmp_path, monkeypatch)
     app.prebuilt.check()
@@ -398,7 +398,7 @@ def test_a_moving_window_dropping_a_row_builds_the_set_again(tmp_path, monkeypat
     import time
     from datetime import UTC, datetime
 
-    from wowstats import ahsource, timebounds
+    from wow_forever_coach import ahsource, timebounds
 
     now = time.time()
     rows = [{"_time": datetime.fromtimestamp(now - d * 86400, UTC).isoformat(), "level": lv, "money_copper": m}
@@ -413,7 +413,7 @@ def test_a_moving_window_dropping_a_row_builds_the_set_again(tmp_path, monkeypat
 
 
 def test_a_build_past_the_copies_cap_builds_each_character_s_copy_once(tmp_path, monkeypatch):
-    """#615: the build walked every character once per pass (first tab, the
+    """The build walked every character once per pass (first tab, the
     other tabs, the choices), so past the copies' cap each pass found the
     first ones' copies evicted: 28 built for the demo's 8 characters, 4 kept.
     Now groups of the cap go through every pass, one group after the other:
@@ -421,7 +421,7 @@ def test_a_build_past_the_copies_cap_builds_each_character_s_copy_once(tmp_path,
     per character."""
     from collections import OrderedDict
 
-    from wowstats.analysis import copies
+    from wow_forever_coach.analysis import copies
 
     app, _ = app_on(tmp_path, monkeypatch)
     roster = ["Newest-Gearholt", CHAR, "Older-Gearholt", "Oldest-Gearholt", "Last-Gearholt"]

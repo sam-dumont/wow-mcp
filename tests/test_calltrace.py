@@ -1,8 +1,8 @@
-"""Where an MCP call's time went (wowstats.calltrace, #823)."""
+"""Where an MCP call's time went (wow_forever_coach.calltrace)."""
 
 import threading
 
-from wowstats import calltrace
+from wow_forever_coach import calltrace
 
 
 def test_a_trace_counts_waits_stages_and_hits_and_nothing_outside_one():

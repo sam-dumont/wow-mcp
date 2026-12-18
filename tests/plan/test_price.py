@@ -1,4 +1,4 @@
-"""price_options (wowstats.plan.price) on the docs demo character
+"""price_options (wow_forever_coach.plan.price) on the docs demo character
 (tests/degraded.py, scenario full): the default is the estimator's route,
 every number has a basis, a part it can't price says so and stops nothing
 else, a dungeon's legs add up to the whole trip, the player's words change
@@ -13,11 +13,11 @@ import math
 import pytest
 
 from tests import degraded as D
-from wowstats.mcp import tools as T
-from wowstats.mcp.store import Store as MStore
-from wowstats.plan import estimate as E
-from wowstats.plan import planner
-from wowstats.plan import price as P
+from wow_forever_coach.mcp import tools as T
+from wow_forever_coach.mcp.store import Store as MStore
+from wow_forever_coach.plan import estimate as E
+from wow_forever_coach.plan import planner
+from wow_forever_coach.plan import price as P
 
 pytestmark = pytest.mark.usefixtures("demo_clock")
 
@@ -43,7 +43,7 @@ def demo(tmp_path_factory):
 
 
 def sent(out: dict) -> int:
-    """The size the client reads: the server's own JSON (wowstats.mcp.server)."""
+    """The size the client reads: the server's own JSON (wow_forever_coach.mcp.server)."""
     return len(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
 
 

@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import assets, character3d, classguide, ingest, mounts, riding, talents, wowsims
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import sources as gearsources
-from wowstats.gear import tables as geartables
-from wowstats.gear import weights as gearweights
+from wow_forever_coach import assets, character3d, classguide, ingest, mounts, riding, talents, wowsims
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import sources as gearsources
+from wow_forever_coach.gear import tables as geartables
+from wow_forever_coach.gear import weights as gearweights
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "fixtures"))
 
@@ -137,13 +137,13 @@ def test_eight_played_histories_complement_the_priest():
 
 
 def test_some_alts_fly_so_the_pace_counts_a_flight():
-    """#669: a few leveling zone changes are flights (client nodes and paths), landed, and the pace's split
+    """A few leveling zone changes are flights (client nodes and paths), landed, and the pace's split
     shows them: the demo's "pace counts flights" is a number, not only a sentence."""
     from roster_history import FLIGHTS
 
     from tests.analysis.test_leveling_pace import facts, pages
-    from wowstats import route, travel
-    from wowstats.analysis import prep, runner
+    from wow_forever_coach import route, travel
+    from wow_forever_coach.analysis import prep, runner
 
     rows = roster.sessions(NOW)
     paths = {(a, b) for a, b, _c in travel.reference()["taxi_paths"]}

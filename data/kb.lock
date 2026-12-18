@@ -1,5 +1,5 @@
 {
-  "about": "The knowledge base's pin (wowstats/kb/publish.py, docs/kb.md \"Where the KB lives\"): the base file and its content hash. `python -m wowstats.kb materialize` builds data/kb.sqlite from it and data/kb-changes/*.jsonl. The weekly fold (compact) moves it to the newest published file.",
+  "about": "The knowledge base's pin (wow_forever_coach/kb/publish.py, docs/kb.md \"Where the KB lives\"): the base file and its content hash. `python -m wow_forever_coach.kb materialize` builds data/kb.sqlite from it and data/kb-changes/*.jsonl. The weekly fold (compact) moves it to the newest published file.",
   "base": {
     "oci": "ghcr.io/sam-dumont/wow-mcp-kb",
     "tag": "content-597d0dee9b276f48",

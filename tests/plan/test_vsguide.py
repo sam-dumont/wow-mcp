@@ -1,5 +1,5 @@
 """Our dungeon advice against Polestar's dungeons for the level
-(wowstats.plan.vsguide), on synthetic cases and the synthetic priest
+(wow_forever_coach.plan.vsguide), on synthetic cases and the synthetic priest
 (Testpriest, Gnome priest 32; plan-inputs.json.gz, tests/derived.py).
 
 The case behind it (owner, 2026-11-19): at 32 the advice said Scarlet
@@ -12,11 +12,11 @@ import copy
 
 import pytest
 
-from wowstats import insights
-from wowstats.mcp import plantools, tools
-from wowstats.plan import dungeonview as D
-from wowstats.plan import estimate as E
-from wowstats.plan import vsguide as V
+from wow_forever_coach import insights
+from wow_forever_coach.mcp import plantools, tools
+from wow_forever_coach.plan import dungeonview as D
+from wow_forever_coach.plan import estimate as E
+from wow_forever_coach.plan import vsguide as V
 
 RFK = {"name": "Razorfen Kraul", "instance": "dungeon", "levels": [29, 38], "ideal": {"from": 31.1}}
 SM = {"name": "Scarlet Monastery", "instance": "dungeon", "levels": [30, 38], "ideal": {"from": 35.1}}
@@ -220,8 +220,8 @@ def test_the_overview_move_puts_polestars_list_first():
                                               ("Horde", {"A Vengeful Fate", "Going, Going, Guano!"},
                                                {"The Crone of the Kraul", "Mortality Wanes"})])
 def test_razorfen_kraul_has_each_sides_quests(side, mine, theirs):
-    from wowstats.analysis import kb
-    from wowstats.plan import facts
+    from wow_forever_coach.analysis import kb
+    from wow_forever_coach.plan import facts
 
     rfk = facts.dungeon_quests(kb.build({"KB_GAME_TABLES": "off"}), side, {})["491"]
     names = {q["name"] for q in rfk["quests"]}
@@ -230,7 +230,7 @@ def test_razorfen_kraul_has_each_sides_quests(side, mine, theirs):
 
 
 def test_a_repeatable_hand_in_is_one_quest():
-    from wowstats.plan import facts
+    from wow_forever_coach.plan import facts
 
     def row(qid, name, xp):
         return {"quest_id": qid, "name": name, "side": "Both", "xp": xp}

@@ -5,7 +5,7 @@ of four one-position uploads. Prices time the planner starting from an
 already-read auction house (5,000 items x 30 days). Run each case in a fresh
 process per revision. Dungeons adds 14 older copies of the Recorder and
 fight history and times the cold panel under the normal DuckDB budget.
-Compare the output hashes as well as the wall times. Answers (#821) builds
+Compare the output hashes as well as the wall times. Answers builds
 the dashboard with the MCP's answers too, then makes one write of each
 kind (a position, a fight, a gear change, a late position, a delete, a
 write whose rows aren't known) and says, per answer, whether the build
@@ -41,11 +41,11 @@ import time_machine
 from tests import degraded
 from tools.answer_review.stack import peak_rss_mb
 from tools.loadtest import sampler
-from wowstats import ahshared, eventstore, ingest, ui
-from wowstats.analysis import copies
-from wowstats.logsql import fmt_time
-from wowstats.plan import facts
-from wowstats.stores import parse_t
+from wow_forever_coach import ahshared, eventstore, ingest, ui
+from wow_forever_coach.analysis import copies
+from wow_forever_coach.logsql import fmt_time
+from wow_forever_coach.plan import facts
+from wow_forever_coach.stores import parse_t
 
 
 def report(label: str, elapsed: float, answer: dict) -> None:
@@ -176,8 +176,8 @@ def moved_inputs(pb, key: str) -> list[str]:
 
 def work_done() -> dict:
     """The process's walks and mirrors so far: the copy builds that started
-    from the last one (#765) next to all of them."""
-    from wowstats.analysis import duck, prep
+    from the last one next to all of them."""
+    from wow_forever_coach.analysis import duck, prep
 
     return {"copy_builds": copies.STATS["builds"], "walks_taken": prep.STATS.get("walk_taken"),
             "walks_kept": prep.STATS.get("walk_kept"), "mirrors": duck.STATS["mirrors"],
@@ -222,7 +222,7 @@ def build_report(app, label: str, before: dict | None, why: dict | None = None,
 
 def account_fixture(i: int) -> tuple[list[dict], str, datetime]:
     """Load-test account i (tools/loadtest/accounts.py): its main and one alt
-    of the demo roster, renamed, as #825's typical accounts are. Returns the
+    of the demo roster, renamed, as an earlier change's typical accounts are. Returns the
     rows, the main's name and "now", an hour after the newest row."""
     from tools.loadtest import accounts
 
@@ -234,7 +234,7 @@ def account_fixture(i: int) -> tuple[list[dict], str, datetime]:
 
 def answers_case(histories: int, kinds: list[str], profile: tuple[str, ...] = (),
                  account: int | None = None) -> None:
-    from wowstats.analysis import copies
+    from wow_forever_coach.analysis import copies
 
     if account is None:
         rows, char, now = degraded.rows_for("full"), degraded.CHAR, degraded.now()
@@ -288,7 +288,7 @@ def answers_case(histories: int, kinds: list[str], profile: tuple[str, ...] = ()
         lazy_parity(tmp, loc, char, full)
         # What a serving process reads when the builds run in their own (prebuilt.Mirror): the set's
         # file, written answer by answer through the uploads above, against the same reference.
-        from wowstats import answertable
+        from wow_forever_coach import answertable
 
         served = answertable.Table(app.prebuilt.table().path).document() or {}
         kept = {k: digest(v) for k, v in (served.get("answers") or {}).items()}
@@ -414,7 +414,7 @@ def first_ask(histories: int, account: int | None, kinds: list[str], tools_: tup
         keys = [f"mcp:[null,\"\"]:{t}:{char}" for t in tools_]
 
         if lines:  # each table's comparison in the mirror (duck._same_rows), for the line profile
-            from wowstats.analysis import duck
+            from wow_forever_coach.analysis import duck
 
             real_same, took = duck._same_rows, {}
 
@@ -524,7 +524,7 @@ def house_prices(accounts: int, chars: int, items: int, profile: bool) -> None:
     """The MCP's stored `prices` answers of `accounts` accounts in a row,
     each a fresh read of the same house (a build's price_rows), `chars`
     characters each plus the account's answer (char "")."""
-    from wowstats.mcp import reads, tools
+    from wow_forever_coach.mcp import reads, tools
 
     raw = house_rows(items)
     print(f"house: {len({r['item_key'] for r in raw if r['faction'] == 'Alliance'})} items, {len(raw)} item-days",
@@ -572,7 +572,8 @@ if __name__ == "__main__":
     parser.add_argument("--histories", type=int, help="Recorder histories (uploads defaults to 1, dungeons to 15)")
     parser.add_argument("--account", type=int,
                         help="answers: seed load-test account N (its main and one alt of the demo roster, as "
-                             "#825's typical accounts) instead of the demo character; 5 is the median main")
+                             "the 2026-12 capacity sessions' typical accounts) instead of the demo character; 5 is the "
+                             "median main")
     parser.add_argument("--tools", default="character_summary",
                         help="first_ask: the MCP answers asked after each write, comma-separated")
     parser.add_argument("--lines", action="store_true", help="first_ask: line-level wall time of each first request")

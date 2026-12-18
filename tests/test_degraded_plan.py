@@ -12,9 +12,9 @@ import re
 import pytest
 
 from tests import degraded as D
-from wowstats.mcp import tools as T
-from wowstats.mcp.store import Store as MStore
-from wowstats.plan import planner, write
+from wow_forever_coach.mcp import tools as T
+from wow_forever_coach.mcp.store import Store as MStore
+from wow_forever_coach.plan import planner, write
 
 # The demo days are fixed: read them on the demo's clock, not the wall clock.
 pytestmark = pytest.mark.usefixtures("demo_clock")
@@ -81,7 +81,7 @@ def test_the_friend_gets_a_plan_by_level(served):
     four = planner.plan(served["recorder-off"]["env"], D.CHAR, 4)["estimate"]
     dings = [c for c in four["checkpoints"] if c.get("ding")]
     assert dings and all(float(c["level"]).is_integer() for c in dings)
-    assert re.search(r"- Level \d+ at about \+\dh(?: \d\dm)?\b", write.fallback(four))  # the page's format (wowstats.durations)
+    assert re.search(r"- Level \d+ at about \+\dh(?: \d\dm)?\b", write.fallback(four))  # the page's format (wow_forever_coach.durations)
     # The gold line: a rate from the splits, the riding goal with an ETA.
     gr = e["mount"]["gold_rate"]
     assert gr["estimated"] and gr["copper_per_hour"] and "no gold rate" not in md
@@ -162,7 +162,7 @@ def test_hours_a_day_plan_day_by_day_and_one_session_stays_one(served):
     (coach.horizon) at the range's low end, said back; a single session keeps its one-session answer."""
     from datetime import date
 
-    from wowstats.options.formula import val
+    from wow_forever_coach.options.formula import val
 
     one, one_b, one_s = _plan_call(served, {"hours": 2})
     assert "horizon" not in (one.get("coach") or {})
@@ -193,8 +193,8 @@ def test_hours_a_day_with_no_raid_end_where_the_cap_lands():
     import math
     from datetime import date, timedelta
 
-    from wowstats.mcp.plantools import goal_end
-    from wowstats.options.formula import recompute
+    from wow_forever_coach.mcp.plantools import goal_end
+    from wow_forever_coach.options.formula import recompute
 
     today, pace, hpd = date(2026, 12, 6), {"hours_to_cap": 20.5}, 6.0
     end, why = goal_end({"goals": [{"id": "cap"}]}, pace, today, hpd)

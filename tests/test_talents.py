@@ -1,4 +1,4 @@
-"""Talents and Legacy points (wowstats.talents), on a slice of Forever's own
+"""Talents and Legacy points (wow_forever_coach.talents), on a slice of Forever's own
 tables (tests/data: the Mage trait tree and one Legacy tree of build
 1.60.1.70959, as wago.tools serves them)."""
 
@@ -11,7 +11,7 @@ import pytest
 
 from tests.test_public_view import CHAR, SECRET_PLAYER, SECRETS, PoisonStore
 from tests.test_publish import TALENT_KEYS
-from wowstats import redact, talents, ui
+from wow_forever_coach import redact, talents, ui
 
 TABLES = json.loads((Path(__file__).parent / "data" / "wowf-talents-1.60.1.70959.json").read_text())
 # A Mage's talents as spell ID and rank: Improved Frostbolt 5/5, Arctic
@@ -182,9 +182,9 @@ def loaded(cat, monkeypatch):
     c = talents.Catalog("http://wago.invalid", "wowf", None)
     c.data, c.checked = cat, time.time()
     monkeypatch.setattr(talents, "_shared", c)
-    from wowstats import ui
+    from wow_forever_coach import ui
 
-    # The person's icons, as their shipper sent them (wowstats.clienticons).
+    # The person's icons, as their shipper sent them (wow_forever_coach.clienticons).
     monkeypatch.setattr(ui.App, "icon", lambda self, name, size: b"\x89PNG\r\n\x1a\n " + name.encode())
     return c
 
@@ -215,8 +215,8 @@ def test_card_tiers_carry_the_talents_and_nothing_more(loaded, tier):
 
 def test_public_bundle_has_talents_and_their_icons(loaded, tmp_path, monkeypatch):
     from tests.test_publish import assert_public_allowlist, files, test_zogzog_bundle_holds_only_its_allowlist
-    from wowstats import publish
-    from wowstats.plan import facts
+    from wow_forever_coach import publish
+    from wow_forever_coach.plan import facts
 
     monkeypatch.setattr(ui, "Store", lambda *a, **k: TalentStore())
     # The Dungeons panel reads through its own Store (facts.store_for): the
@@ -382,8 +382,8 @@ def test_weights_setting_overrides_the_pick(loaded):
 
 
 def test_no_sanity_line_when_the_plan_holds(loaded):
-    from wowstats.gear import refdata as gearrefdata
-    from wowstats.gear import weapons as gearweapons
+    from wow_forever_coach.gear import refdata as gearrefdata
+    from wow_forever_coach.gear import weapons as gearweapons
 
     ref = gearrefdata.reference()
     pts = {"Discipline": 16, "Holy": 0, "Shadow": 7}
@@ -399,9 +399,9 @@ def test_no_sanity_line_when_the_plan_holds(loaded):
 def test_capstone_level_comes_from_the_kb(loaded, monkeypatch):
     """talents.points sets the check: first point at 10 and a 31-point
     capstone mean level 40; another rule moves it; no rule, no check."""
-    from wowstats.gear import refdata as gearrefdata
-    from wowstats.gear import weapons as gearweapons
-    from wowstats.kb import rules as kbrules
+    from wow_forever_coach.gear import refdata as gearrefdata
+    from wow_forever_coach.gear import weapons as gearweapons
+    from wow_forever_coach.kb import rules as kbrules
 
     ref = gearrefdata.reference()
     pts = {"Discipline": 16, "Holy": 0, "Shadow": 7}
@@ -485,8 +485,8 @@ def test_mcp_reads_the_current_talents_from_battlenet(loaded):
     kept. On a multi-user install the person's "Battle.net data to my AI"
     switch decides, as for `market`."""
     from tests.mcp import fakes
-    from wowstats.mcp import classtools, tools
-    from wowstats.mcp.store import Store
+    from wow_forever_coach.mcp import classtools, tools
+    from wow_forever_coach.mcp.store import Store
 
     fake = fakes.FakeStores(metrics=_bnet_metrics(PRIEST_BNET))
     try:
@@ -519,9 +519,9 @@ def test_mcp_reads_the_current_talents_from_an_addon_without_battlenet(loaded):
     build, in the client's trees, with who read it, when, and its standing:
     never "no talents known" while a source has them."""
     from tests.mcp import fakes
-    from wowstats import classguide
-    from wowstats.mcp import classtools, tools
-    from wowstats.mcp.store import Store
+    from wow_forever_coach import classguide
+    from wow_forever_coach.mcp import classtools, tools
+    from wow_forever_coach.mcp.store import Store
 
     reads = [{**FDB_BUILD, "_time": fakes._t(d, 20), "source_id": f"foreverdb:talents:x:{d}"} for d in (15, 16)]
     fake = fakes.FakeStores(raw=[*fakes.RAW, *reads])
@@ -563,8 +563,8 @@ def test_the_gear_advice_and_the_card_read_an_addons_build_without_battlenet(loa
     Without the capture: the levelling default, and what would bring the
     talents."""
     from tests.mcp import fakes
-    from wowstats.mcp import tools
-    from wowstats.mcp.store import Store
+    from wow_forever_coach.mcp import tools
+    from wow_forever_coach.mcp.store import Store
 
     sheet = {**{k: v for k, v in fakes.GEAR[0].items() if k != "spec"}, "feed": "wow-gear"}
     reads = [{**FDB_BUILD, "talents": "5--", "_time": fakes._t(d, 20), "source_id": f"foreverdb:talents:x:{d}"}
@@ -596,8 +596,8 @@ def test_mcp_says_no_talents_only_when_no_source_has_the_build(loaded):
     Recorder's learned talent spells alone are not a build, so they give
     none either."""
     from tests.mcp import fakes
-    from wowstats.mcp import classtools, tools
-    from wowstats.mcp.store import Store
+    from wow_forever_coach.mcp import classtools, tools
+    from wow_forever_coach.mcp.store import Store
 
     learned = {"_time": fakes._t(16, 20), "feed": "wow-recorder", "kind": "learn", "spell_id": 15473,
                "name": "Shadowform", "source_id": "rec:9:9:9"}
@@ -641,7 +641,7 @@ def test_a_talents_numbers_follow_its_rank_curve(cat):
 
 def test_balance_71139_replays_the_hotfix_for_existing_characters(tmp_path):
     """An existing client's pre-hotfix catalog can be read without another Wago download."""
-    from wowstats import classguide, talent_hotfixes
+    from wow_forever_coach import classguide, talent_hotfixes
 
     # Only the identities the old format saved. The purchase in Improved Wrath rank 3
     # uses its Classic rank-specific spell ID, whereas a new reading uses the trait spell.
@@ -684,8 +684,8 @@ def test_balance_71139_replays_the_hotfix_for_existing_characters(tmp_path):
 def test_cached_kb_search_uses_the_current_balance_names_and_ranks(tmp_path):
     import gzip
 
-    from wowstats import talent_hotfixes
-    from wowstats.analysis.kb import GameTables
+    from wow_forever_coach import talent_hotfixes
+    from wow_forever_coach.analysis.kb import GameTables
 
     old = [{"id": "talent:784", "kind": "talent", "title": "Improved Starfire", "body": "5 ranks"},
            {"id": "spell:16896", "kind": "spell", "title": "Moonfury", "body": "5 ranks"},
@@ -709,7 +709,7 @@ def test_a_price_players_measured_otherwise_is_unverified():
     """Dire Bear Form: Method's 1g is the only source (no client table or
     ForeverDB price for class training), and players measured another price at
     the trainer, so it keeps Method's price said as unverified, not firm."""
-    from wowstats import classguide
+    from wow_forever_coach import classguide
 
     spells = {s["id"]: s for v in classguide.reference()["classes"]["DRUID"]["spells"].values() for s in v}
     bear = spells[9634]

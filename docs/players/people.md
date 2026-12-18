@@ -1,6 +1,6 @@
 # People you keep running into
 
-**For:** players with a wow-stats page.
+**For:** players with a wow-forever-coach page.
 
 **People** is one of the records in the Leveling tab. Only you see it: your zogzog link and
 public page leave it out.

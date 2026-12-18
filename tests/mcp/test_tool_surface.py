@@ -11,10 +11,10 @@ import pytest
 
 from tests.mcp import fakes, inmem
 from tests.mcp.test_annotations import lab  # noqa: F401 - the fixture
-from wowstats.analysis import semantic
-from wowstats.durations import dur
-from wowstats.mcp import analysistools, auto, geartools, server, tools, wowhead
-from wowstats.mcp.store import Store
+from wow_forever_coach.analysis import semantic
+from wow_forever_coach.durations import dur
+from wow_forever_coach.mcp import analysistools, auto, geartools, server, tools, wowhead
+from wow_forever_coach.mcp.store import Store
 
 CHAR = fakes.CHAR
 # The index is read whole only if it fits where it goes: the server's own
@@ -67,7 +67,7 @@ def test_options_and_groups_answer_what_the_old_tools_did(lab):  # noqa: F811
 
 
 def test_upgrades_and_how_to_get_each_is_one_call(lab):  # noqa: F811
-    """#709: every slot with its standing, BiS and ways, bounded; a slot asked gets all its ways. #712: dungeons
+    """Every slot with its standing, BiS and ways, bounded; a slot asked gets all its ways.: dungeons
     ranked by the gear they hold for the character, one asked by name with all its loot."""
     ctx, _ = lab
     plain = tools.call(ctx, "gear", {"char": CHAR})
@@ -154,7 +154,7 @@ def plantools_keys(g: dict) -> set[str]:
 
 def test_options_score_in_the_mode_asked(lab, monkeypatch):  # noqa: F811
     """A requested endgame mode reaches the planner but uses levelling weights below 60."""
-    from wowstats.plan import planner
+    from wow_forever_coach.plan import planner
 
     ctx, _ = lab
     original, seen = planner.inputs, []
@@ -219,7 +219,7 @@ def test_list_metrics_refuses_an_unknown_name(args):
 
 @pytest.fixture()
 def fake_ctx():
-    # What arrived per character (wowstats.missing.ARRIVED_Q): both fixture characters.
+    # What arrived per character (wow_forever_coach.missing.ARRIVED_Q): both fixture characters.
     arrived = [{"char": c, "feed": "wow-level", "n": 3, "last": "2026-11-17T21:40:00Z"} for c in (CHAR, fakes.ALT)]
     fake = fakes.FakeStores(logs=[("feed:* | stats by (char, feed", arrived)] + fakes.PREP + fakes.LOGS)
     yield tools.Ctx(store=Store(vl_url=fake.url, vm_url=fake.url))
@@ -309,7 +309,7 @@ def test_the_footnotes_cut_never_moves_with_the_coverage():
 def test_an_options_badge_is_on_its_slots_own_standing():
     """The eval of 2026-12-09: one gear answer said the main hand stood at 54% of BiS and, in its options, "70% ->
     100%": the options read the plan's advice, the slot the gear answer's, at two moments of a rebuild."""
-    from wowstats.mcp import plantools
+    from wow_forever_coach.mcp import plantools
 
     opt = {"item": "Staff of Fixtures", "item_id": 1, "bis_pct": 100, "bis_pct_worn": 70, "delta_pct": 30,
            "bis_tier": "bis", "bis_tier_worn": None, "line": "70% → 100% on your weapons"}

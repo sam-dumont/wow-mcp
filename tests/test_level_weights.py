@@ -1,4 +1,4 @@
-"""Levelling stat weights (wowstats.leveleasy, wowstats.levelweights,
+"""Levelling stat weights (wow_forever_coach.leveleasy, wow_forever_coach.levelweights,
 tools/level_weights/export.py, data/level-weights-judgments.json): the
 stored file follows from its stored inputs and judgments (--check), the
 rules and the judgment rule, and the gear scorer's Leveling mode reading
@@ -14,10 +14,10 @@ from pathlib import Path
 import pytest
 
 from tests import kbtest
-from wowstats import leveleasy, levelspecs, levelweights
-from wowstats.gear import refdata as gearrefdata
-from wowstats.gear import tables as geartables
-from wowstats.gear import weights as gearweights
+from wow_forever_coach import leveleasy, levelspecs, levelweights
+from wow_forever_coach.gear import refdata as gearrefdata
+from wow_forever_coach.gear import tables as geartables
+from wow_forever_coach.gear import weights as gearweights
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("level_weights_export", ROOT / "tools" / "level_weights" / "export.py")
@@ -302,7 +302,7 @@ def test_every_mode_reads_the_model_for_a_covered_level(mode):
 def test_all_profiles_score_independently_of_foreverdb(doc):
     from dataclasses import replace
 
-    from wowstats import gearexport
+    from wow_forever_coach import gearexport
     ref = replace(gearrefdata.reference(), weights={})
     for name in doc["specs"]:
         cls, spec = name.split("/")
@@ -339,13 +339,13 @@ def test_at_sixty_the_default_is_pve_and_pvp_is_a_separate_choice():
 
 
 def test_the_installed_package_reads_its_own_copy(tmp_path):
-    """The wheel force-includes the file at wowstats/data/, the first place
+    """The wheel force-includes the file at wow_forever_coach/data/, the first place
     the module looks (the item effects' lesson: a path the wheel doesn't
     put the file at reads nothing once installed)."""
     inc = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["hatch"]["build"]["targets"]["wheel"][
         "force-include"]
-    assert inc["data/level-weights.json"] == "wowstats/data/level-weights.json"
-    pkg = tmp_path / "wowstats"
+    assert inc["data/level-weights.json"] == "wow_forever_coach/data/level-weights.json"
+    pkg = tmp_path / "wow_forever_coach"
     assert levelweights.files(pkg)[0] == pkg / "data" / "level-weights.json"
     assert levelweights.FILES[1] == ROOT / "data" / "level-weights.json"
 
@@ -415,10 +415,10 @@ def test_check_says_when_the_knowledge_base_disagrees(doc, tmp_path):
 
 
 def test_the_history_replay_ranks_a_pair_as_the_page_does():
-    """The worn-gear replay (wowstats.history.Scorer) reads the page's weights
+    """The worn-gear replay (wow_forever_coach.history.Scorer) reads the page's weights
     at each level: the same scores for Staff of Lore and Staff of the Shade
     at 45, so the same order."""
-    from wowstats import history
+    from wow_forever_coach import history
 
     ref = gearrefdata.reference()
     sc = history.Scorer(ref, "PRIEST", "shadow")
@@ -435,7 +435,7 @@ def test_only_measured_or_judged_stats_are_priced(cls, key):
     assert w["haste"] == levelweights.for_level(cls, key, 35)["weights"]["haste"]
 
 def test_the_active_reference_and_status_identify_the_model():
-    from wowstats import dataversions
+    from wow_forever_coach import dataversions
 
     assert "specs" not in gearrefdata.reference().weights
     status = dataversions.build(ROOT / "data")

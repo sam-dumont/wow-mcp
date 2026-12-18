@@ -1,5 +1,5 @@
 {
- "about": "Who a dungeon run kills, for the kill-XP estimate of a dungeon not run yet (wowstats/plan/dungeonxp.py). Built by tools/dungeon_xp/export.py; do not edit.",
+ "about": "Who a dungeon run kills, for the kill-XP estimate of a dungeon not run yet (wow_forever_coach/plan/dungeonxp.py). Built by tools/dungeon_xp/export.py; do not edit.",
  "as_of": "2026-11-23",
  "mob_columns": {
   "spawns": [

@@ -1,4 +1,4 @@
-You grade two answers to the same questions from a World of Warcraft Forever player (Forever is Blizzard's 2026 Classic-era realm type with its own changes; it is not plain Classic). The player is {WHO}, a made-up demo character. Today is {CLOCK}. One answer came from an AI with the wow-stats MCP (its tool calls and results are listed), the other from an AI with only the character's raw events and the web.
+You grade two answers to the same questions from a World of Warcraft Forever player (Forever is Blizzard's 2026 Classic-era realm type with its own changes; it is not plain Classic). The player is {WHO}, a made-up demo character. Today is {CLOCK}. One answer came from an AI with the wow-forever-coach MCP (its tool calls and results are listed), the other from an AI with only the character's raw events and the web.
 
 Read first:
 1. The sheet: {OUT}/sheets/{SHORT}.md (per question: what a good answer covers, both answers, the MCP side's calls with their result files under {OUT}/stack/results/, and the rubric).

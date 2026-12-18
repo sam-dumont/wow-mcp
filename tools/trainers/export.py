@@ -19,7 +19,7 @@ spawns, GPL-2.0, used as facts); nothing here comes from a website.
   Uldaman, with no spawn in the data) is left out: the server then takes the
   knowledge base's rule (prof.artisan_trainers.crafting) and resolves the place
   it names through the client's areas: the instance, its levels and its way in
-  (wowstats.trainers.where).
+  (wow_forever_coach.trainers.where).
 - Riding: the addon's riding reminder (addon/Polestar/QoL/Riding.lua): the
   trainer of each race and the base cost of each tier.
 - Zone names: the guides' own names table (`["zone:1429"] = "Elwynn

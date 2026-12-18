@@ -1,4 +1,4 @@
-"""The class guide (wowstats.classguide): every class has a sourced guide and
+"""The class guide (wow_forever_coach.classguide): every class has a sourced guide and
 a talent path that Forever's current trees allow, and the character page's
 block works for any race, side, class and level, saying nothing about where
 the character is."""
@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from wowstats import classguide as cg
-from wowstats import spending
-from wowstats.kb import schema as kbschema
+from wow_forever_coach import classguide as cg
+from wow_forever_coach import spending
+from wow_forever_coach.kb import schema as kbschema
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 ALLOW = kbschema.load_allow()
@@ -47,7 +47,7 @@ def test_the_reference_has_every_class():
 
 
 def test_ranks_are_the_clients():
-    """#666: Forever renumbered some ranks; the client's Spell NameSubtext
+    """Forever renumbered some ranks; the client's Spell NameSubtext
     says Ferocious Bite 22827 is Rank 3 (22568 Rank 2), not Classic's 2."""
     rows = {r["id"]: r for lv in cg.reference()["classes"]["DRUID"]["spells"].values() for r in lv}
     assert (rows[22568]["rank"], rows[22827]["rank"]) == (2, 3)

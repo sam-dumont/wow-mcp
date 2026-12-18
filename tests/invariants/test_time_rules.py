@@ -26,8 +26,8 @@ import pytest
 
 from tests import degraded as D
 from tests.invariants import histories as H
-from wowstats import ui
-from wowstats.analysis import prep
+from wow_forever_coach import ui
+from wow_forever_coach.analysis import prep
 
 CHAR = "Testclock-Fixture"
 BXL = ZoneInfo("Europe/Brussels")
@@ -69,8 +69,8 @@ class Recorder:
 
 def three_ways(rows: list[dict], tmp_path, tz: str = "Europe/Brussels") -> dict:
     """The sessions as the page, the MCP and the analysis split them."""
-    from wowstats.mcp import tools as T
-    from wowstats.mcp.store import Store as MStore
+    from wow_forever_coach.mcp import tools as T
+    from wow_forever_coach.mcp.store import Store as MStore
 
     vl = D.VL(rows)
     try:
@@ -189,8 +189,8 @@ def test_a_long_offline_gap_counts_as_offline(tmp_path, brussels):
 def _session_contents(rows: list[dict], tmp_path) -> dict:
     """Each session's deaths, dungeons and grouped players, as the page's
     journal and the MCP's `sessions` count them."""
-    from wowstats.mcp import tools as T
-    from wowstats.mcp.store import Store as MStore
+    from wow_forever_coach.mcp import tools as T
+    from wow_forever_coach.mcp.store import Store as MStore
 
     vl = D.VL(rows)
     try:
@@ -210,7 +210,7 @@ def _session_contents(rows: list[dict], tmp_path) -> dict:
 @pytest.mark.parametrize("ms", [0, 500], ids=["on-the-second", "mid-second"])
 def test_a_sessions_last_record_is_in_the_session(tmp_path, ms):
     """A session is the closed span [first record, last record]
-    (wowstats.timebounds.in_span): a death, a dungeon entry and a grouped
+    (wow_forever_coach.timebounds.in_span): a death, a dungeon entry and a grouped
     player on the last record's own time are in it, on the page and in the
     MCP alike, to the millisecond."""
     r = Recorder()

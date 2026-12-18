@@ -16,7 +16,7 @@ surfaces, never one module's internals:
   it comes from;
 - the plan, the moves, the raid prep and the class effects keep every key
   of the committed snapshot (tests/slices/golden.py): a knowledge-base or
-  data change that drops one fails here, as #189 dropped every level 60's
+  data change that drops one fails here, as a PR dropped every level 60's
   Onyxia attunement and only the release's browser suite saw it;
 - `not_possible_yet` never names something a registered MCP tool computes.
 
@@ -32,9 +32,9 @@ import re
 import pytest
 
 from tests import degraded as D
-from wowstats import missing as M
-from wowstats.durations import dur
-from wowstats.mcp import tools as T
+from wow_forever_coach import missing as M
+from wow_forever_coach.durations import dur
+from wow_forever_coach.mcp import tools as T
 
 from . import characters as C
 from . import golden
@@ -46,7 +46,7 @@ pytestmark = [pytest.mark.slice, pytest.mark.usefixtures("demo_clock")]
 # Each character goes through one event store, and the two stores share the
 # five: the contracts below compare the page with the MCP over the same
 # store, so a second store repeats every one of them without a new answer
-# (both read with wowstats.logsql; their own differences are
+# (both read with wow_forever_coach.logsql; their own differences are
 # tests/test_logsql.py's and the logsql CI job's). The whole demo goes
 # through the stand-in (nibbet); SQLite takes its last days without the
 # bags, a level 60 and the bare one.
@@ -163,7 +163,7 @@ def test_each_mode_reads_the_same_on_the_gear_page_and_in_the_mcp(served, mode):
         assert mcp["mode_bank"] and mcp["mode"] != page["mode"]["label"], served.name
         return
     assert mcp["mode"] == page["mode"]["label"], served.name
-    assert page["source"]["url"] == mcp["source"]["url"] == "https://github.com/sam-dumont/wow-mcp/blob/main/docs/level-weights.md"
+    assert page["source"]["url"] == mcp["source"]["url"] == "https://github.com/sam-dumont/wow-forever-coach-mcp/blob/main/docs/level-weights.md"
     mine = {s["slot_name"]: ((s.get("best") or {}).get("item_id"), (s.get("standing") or {}).get("label"))
             for s in page.get("slots") or []}
     theirs = {s["slot"]: ((s.get("best_now") or {}).get("item_id"), s.get("worn_standing"))
@@ -173,7 +173,7 @@ def test_each_mode_reads_the_same_on_the_gear_page_and_in_the_mcp(served, mode):
 
 def test_the_mode_picked_on_the_page_is_kept_for_the_mcp(served):
     """The gear page's mode picker writes the mode on the server
-    (wowstats.gearmode): the page and the MCP's `gear` read it without a
+    (wow_forever_coach.gearmode): the page and the MCP's `gear` read it without a
     `mode`, the MCP's `mode` overrides it for one call, Leveling clears it."""
     import urllib.error
     import urllib.request
@@ -212,7 +212,7 @@ def test_the_mode_picked_on_the_page_is_kept_for_the_mcp(served):
 
 
 def test_the_pvp_toggle_reaches_the_page_and_the_mcp(served):
-    """The gear page's PvP rewards toggle (wowstats.gearmode), off by
+    """The gear page's PvP rewards toggle (wow_forever_coach.gearmode), off by
     default: kept on the server, read by the page and the MCP's `gear`, which
     `pvp` overrides for one call; the PvP mode counts them whatever it says."""
     import urllib.request
@@ -324,7 +324,7 @@ def test_no_move_prep_or_effect_of_the_snapshot_went_away(served):
 
 
 def test_the_snapshot_holds_raid_prep_for_the_level_60():
-    # What #189 took away: the Onyxia attunement for every level 60.
+    # What a PR took away: the Onyxia attunement for every level 60.
     prep = golden.stored()["gorvak"]["prep"]
     assert "raids-open-2026-12|quest Dragonkin Menace" in prep, prep
 

@@ -1,7 +1,7 @@
-"""The options layer, its joins and the plan over days (wowstats.options,
+"""The options layer, its joins and the plan over days (wow_forever_coach.options,
 docs/design/coaching.md step 3b). A fixture character on a fixture travel
 reference; the cooldown recipe is read from the bundled craft data, never
-named or pinned (#547). Seconds, no store."""
+named or pinned. Seconds, no store."""
 
 from __future__ import annotations
 
@@ -10,9 +10,9 @@ from datetime import date, timedelta
 
 import pytest
 
-from wowstats import craftdata, crafting, options, travel
-from wowstats.options import formula, horizon
-from wowstats.plan import vsguide
+from wow_forever_coach import craftdata, crafting, options, travel
+from wow_forever_coach.options import formula, horizon
+from wow_forever_coach.plan import vsguide
 
 TODAY = date(2026, 12, 6)
 HOME, PORT, GLADE, SNOW = 1, 2, 9, 52
@@ -179,8 +179,8 @@ def test_formulas_are_arithmetic_only():
 
 
 def test_a_kb_range_says_its_own_label(monkeypatch):
-    """#578: a KB range a client table backs isn't called official."""
-    from wowstats.kb import rules as kbrules
+    """A KB range a client table backs isn't called official."""
+    from wow_forever_coach.kb import rules as kbrules
 
     rule = {"label": "official", "labels": {"Old Ruins": "client data", "New Keep": "official"}}
     monkeypatch.setattr(kbrules, "static_rule", lambda name: rule if name == vsguide.KB_RANGES else None)

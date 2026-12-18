@@ -1,16 +1,16 @@
 // Draws one character with our viewer (m3d/, M3D.draw), from the recipe
-// the server worked out (wowstats/model3d.py, wowstats/character3d.py).
+// the server worked out (wow_forever_coach/model3d.py, wow_forever_coach/character3d.py).
 //
 // Runs in /model3d/view, a sandboxed frame of the page (`sandbox=
 // "allow-scripts"`, no allow-same-origin): its origin is opaque, so it
 // can't reach the page around it, its cookies, the /zogzog/ key or /api/*
-// (wowstats/model3d.py VIEW_POLICY). The frame has no network at all
+// (wow_forever_coach/model3d.py VIEW_POLICY). The frame has no network at all
 // (connect-src 'none'): every file comes from the page around it
 // (web/model3d/model3d.js) over postMessage, which fetches only
 // model3d/file/<id>. Its answer comes the same way, already opened in
 // /zogzog/.
 //
-// The renderer (wowstats/renderer.py, ?render=1) loads this page on its own
+// The renderer (wow_forever_coach/renderer.py, ?render=1) loads this page on its own
 // in a headless browser that holds nothing: there it reads its files and
 // its answer itself (connect-src 'self'), and says when it's done in
 // <html data-state>.
@@ -56,7 +56,7 @@
     });
   }
 
-  // The answer to draw (wowstats.model3d.Model3D.character).
+  // The answer to draw (wow_forever_coach.model3d.Model3D.character).
   function answer() {
     if (RENDER) {
       // The renderer's page server holds one drawing per name.

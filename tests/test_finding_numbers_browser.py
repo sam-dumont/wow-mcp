@@ -3,7 +3,7 @@
 types a number nothing binds is held (its marker in the player's words, the
 reasons on hover, its action waiting), a finding rechecked says when it was, and the section says how the nightly recheck
 works (external review, 2026-11-22). The state goes through the real
-wowstats.analysis.served.answer, migration included.
+wow_forever_coach.analysis.served.answer, migration included.
 
 Needs the `browser` group."""
 
@@ -18,9 +18,9 @@ sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests import degraded as D  # noqa: E402
 from tests.test_browser import show  # noqa: E402
-from wowstats import ui  # noqa: E402
-from wowstats.analysis import served, statefiles, verify  # noqa: E402
-from wowstats.plan import planner  # noqa: E402
+from wow_forever_coach import ui  # noqa: E402
+from wow_forever_coach.analysis import served, statefiles, verify  # noqa: E402
+from wow_forever_coach.plan import planner  # noqa: E402
 
 
 def _state() -> dict:

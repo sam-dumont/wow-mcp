@@ -1,8 +1,8 @@
-"""The world and character state block (wowstats.state, docs/design/coaching.md
+"""The world and character state block (wow_forever_coach.state, docs/design/coaching.md
 step 2): computed from the character's data and the knowledge base, every
 item with its source and date, on every advice answer and in the analysis
 brief, never cut. KB facts here are fixtures or read from the data, never
-pinned (#547)."""
+pinned."""
 
 from __future__ import annotations
 
@@ -13,12 +13,12 @@ import pytest
 
 from tests import degraded as D
 from tests.mcp import fakes
-from wowstats import news, route, state
-from wowstats.analysis import prep, semantic
-from wowstats.kb import rules as kbrules
-from wowstats.mcp import tools
-from wowstats.mcp.store import Store
-from wowstats.plan import facts
+from wow_forever_coach import news, route, state
+from wow_forever_coach.analysis import prep, semantic
+from wow_forever_coach.kb import rules as kbrules
+from wow_forever_coach.mcp import tools
+from wow_forever_coach.mcp.store import Store
+from wow_forever_coach.plan import facts
 
 
 @pytest.fixture(scope="module")
@@ -76,11 +76,11 @@ def test_the_calendar_holds_every_dated_event_and_every_dated_kb_fact(monkeypatc
 
 
 def test_the_calendar_and_the_pvp_answer_carry_the_call_to_arms_weeks(monkeypatch):
-    """#593: each battleground's holiday week, from the client's Holidays
+    """Each battleground's holiday week, from the client's Holidays
     table: one running today on today's row with its start and end, the next
     ones on their start day; the PvP guidance lists the same weeks."""
-    from wowstats import forever, pvpguide
-    from wowstats.kb import facts as kbfacts
+    from wow_forever_coach import forever, pvpguide
+    from wow_forever_coach.kb import facts as kbfacts
 
     weeks = [{"battleground": "Warsong Gulch", "start": "2026-12-01", "end": "2026-12-08", "holiday": 1842},
              {"battleground": "Darkspear Islands", "start": "2026-12-08", "end": "2026-12-15", "holiday": 1840}]
@@ -102,7 +102,7 @@ def test_the_calendar_and_the_pvp_answer_carry_the_call_to_arms_weeks(monkeypatc
 def test_a_lanes_share_of_the_calendar_leaves_the_battleground_weeks_out():
     """The lanes' questions don't turn on the Call to Arms weeks: a lane's
     share drops them (and a day left empty); the whole block keeps them."""
-    from wowstats.analysis import drive
+    from wow_forever_coach.analysis import drive
 
     cal = [{"date": "2026-12-07", "in_days": 0, "events": [{"what": "CtA", "src": "client Holidays 1842"}]},
            {"date": "2026-12-09", "in_days": 2, "events": [{"what": "Raids open", "src": "x"},
@@ -210,7 +210,7 @@ def test_the_shared_copy_computes_it_once(monkeypatch):
 def test_a_pattern_taught_cooldown_recipe_has_its_learn_skill(monkeypatch):
     """The skill comes from the pattern item that teaches it (the client's
     RequiredSkillRank), read from the bundled data, not pinned."""
-    from wowstats import craftdata
+    from wow_forever_coach import craftdata
 
     ref = craftdata.reference()
     spell, (item, skill) = next((int(sp), (p, ref["patterns"][str(p)][1])) for sp, r in ref["recipes"].items()
@@ -230,7 +230,7 @@ def test_a_pattern_taught_cooldown_recipe_has_its_learn_skill(monkeypatch):
 def test_flight_paths_known_carry_their_client_names(demo):
     """Each known node by its client name (data/travel-reference.json); the measured times stay with the
     routes that use them, out of a block every advice answer carries uncut."""
-    from wowstats import travel
+    from wow_forever_coach import travel
 
     block, sem, _today = demo
     fp = block["unlocks"]["flight_paths"]

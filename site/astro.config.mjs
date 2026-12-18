@@ -21,7 +21,7 @@ export default defineConfig({
   vite: { define: { __WOW_VERSION__: JSON.stringify(version) } },
   integrations: [
     starlight({
-      title: "wow-stats",
+      title: "wow-forever-coach",
       description: "A levelling log for World of Warcraft: Forever, from the files your game and addons already write.",
       favicon: "/favicon.svg",
       social: [{ icon: "github", label: "GitHub", href: REPO_URL }],

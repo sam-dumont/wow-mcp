@@ -14,10 +14,10 @@ import warnings
 
 import pytest
 
-from wowstats.analysis import duck, prep, semantic
-from wowstats.analysis.readable import TABLES
-from wowstats.analysis.sql import QueryError
-from wowstats.mcp import tools
+from wow_forever_coach.analysis import duck, prep, semantic
+from wow_forever_coach.analysis.readable import TABLES
+from wow_forever_coach.analysis.sql import QueryError
+from wow_forever_coach.mcp import tools
 
 warnings.filterwarnings("ignore", module="boring_semantic_layer")
 
@@ -160,7 +160,7 @@ def test_a_metric_without_its_guard_is_refused(drop, why):
 
 
 def test_list_metrics_shows_the_five_fields():
-    from wowstats.mcp import analysistools
+    from wow_forever_coach.mcp import analysistools
 
     got = analysistools.t_list_metrics(None, {"names": ["vs_route", "gold_delta_copper", "played_s"]})
     by = {m["name"]: m for m in got["metrics"]}

@@ -1,6 +1,6 @@
 // Package zzeffects measures what an item's effect is worth to one spec in WoWSims Forever.
 //
-// This file is wow-mcp's (GPL-3.0), not WoWSims'. tools/item_effects/export.py copies it into a
+// This file is wow-forever-coach-mcp's (GPL-3.0), not WoWSims'. tools/item_effects/export.py copies it into a
 // pinned WoWSims Forever checkout (MIT) as sim/zzeffects/, with one small test file per class
 // package that hands it that package's own test-suite setup (gear set, talents, rotation,
 // consumables, race, buffs). Nothing in the simulator is changed.

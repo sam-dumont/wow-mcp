@@ -15,11 +15,11 @@ import check_live_quickstart as live  # noqa: E402
 import docs_values  # noqa: E402
 
 DIGEST = "8de69a493690ad70ca1f08d31d83e7be4c9d77951cdced27b09d7ae7075683eb"
-IMAGE = f"ghcr.io/sam-dumont/wow-mcp:0.11.0@sha256:{DIGEST}"
+IMAGE = f"ghcr.io/sam-dumont/wow-forever-coach-mcp:0.11.0@sha256:{DIGEST}"
 BLOCK = ('<div class="copy"><button data-code="cd deploy/compose &amp;&amp; printf &#x27;%s\\n&#x27; '
-         "INGEST_PASSWORD=demo \\  &#x27;WOW_STATS_IMAGE={img}&#x27; > .env\"></button></div>"
-         "<span>'</span><span>WOW_STATS_IMAGE={img}</span><span>'</span>")
-INLINE = "<p>Set <code>WOW_STATS_IMAGE={img}</code> too: the latest release.</p>"
+         "INGEST_PASSWORD=demo \\  &#x27;WOW_FOREVER_COACH_IMAGE={img}&#x27; > .env\"></button></div>"
+         "<span>'</span><span>WOW_FOREVER_COACH_IMAGE={img}</span><span>'</span>")
+INLINE = "<p>Set <code>WOW_FOREVER_COACH_IMAGE={img}</code> too: the latest release.</p>"
 
 
 def test_the_released_image_passes():
@@ -35,7 +35,7 @@ def test_both_demo_guides_hand_out_the_pinned_image():
 
 
 def test_the_placeholder_fails():
-    page = BLOCK.format(img="ghcr.io/sam-dumont/wow-mcp:0.11.0@sha256:&lt;digest from the release notes&gt;")
+    page = BLOCK.format(img="ghcr.io/sam-dumont/wow-forever-coach-mcp:0.11.0@sha256:&lt;digest from the release notes&gt;")
     assert live.problems(page, IMAGE), "the 0.11.0 page passed"
 
 
@@ -47,7 +47,7 @@ def test_another_digest_or_version_fails():
 
 
 def test_a_page_without_the_command_fails():
-    assert live.problems("<p>Quick start</p>", IMAGE) == ["no WOW_STATS_IMAGE= on the page"]
+    assert live.problems("<p>Quick start</p>", IMAGE) == ["no WOW_FOREVER_COACH_IMAGE= on the page"]
 
 
 NOTES = f"""### Images
@@ -55,7 +55,7 @@ NOTES = f"""### Images
 Pin by digest:
 
 - `{IMAGE}`
-- `ghcr.io/sam-dumont/wow-mcp-render:0.11.0@sha256:{"3" * 64}`
+- `ghcr.io/sam-dumont/wow-forever-coach-mcp-render:0.11.0@sha256:{"3" * 64}`
 """
 
 

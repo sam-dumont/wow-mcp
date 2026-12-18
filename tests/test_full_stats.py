@@ -11,7 +11,7 @@ import pytest
 
 from tests.test_public_view import fake_extras, make  # noqa: F401 - fake_extras is a fixture
 from tests.test_tenancy import OWNER, as_user, env, friend_ready, server, vl  # noqa: F401 - fixtures
-from wowstats import ui
+from wow_forever_coach import ui
 
 DOMAIN = "wow.m.example"
 TAGS = re.compile(rb'<script src="([^"]+)" data-path="([^"]*)" defer></script>\n'

@@ -1,6 +1,6 @@
 """Writes data/game-items.json: every weapon and armour piece as World of
 Warcraft: Forever's own client tables describe it, for the gear advice
-(wowstats.gear: the score, who can wear it, from what level).
+(wow_forever_coach.gear: the score, who can wear it, from what level).
 
 The client keeps an item in two places, and this reads both:
 
@@ -58,12 +58,12 @@ ladder items equal):
   healing" of twice the item's stat budget (RandPropPoints, first column),
   0x400 a healing weapon's "healing by up to H and damage by up to D", D
   1.25 times that budget and H 3.76 times it, both rounded down
-  (wowstats.itemfacts.caster_power, shared with the hotfix facts). Measured
+  (wow_forever_coach.itemfacts.caster_power, shared with the hotfix facts). Measured
   on the item lists that show it (Wowhead Forever tooltips, the Forever
   Leveling BiS addon's list, 2026-12-01): 134 of 134 spell power weapons
   and 41 of 41 healing weapons exact. A caster weapon (Flags_4 0x100) keeps
   2/3 of the ItemDamage table's damage one-handed, 0.7436 two-handed
-  (wowstats.itemfacts.caster_damage). Each such entry names the
+  (wow_forever_coach.itemfacts.caster_damage). Each such entry names the
   added stats in `spell_power`, so a test can take them off again.
 
 Set bonuses are in their own file, from the same client tables and hotfix
@@ -143,7 +143,7 @@ ALL_MAGIC = 126
 ERA_TABLES = ("ItemSparse", "Item", "ItemEffect", "SpellEffect", "SpellCastingRequirements", "SpellAuraRestrictions",
               "Spell")
 # Weapons and armour the gear advice can score: wearable slots, no shirts,
-# tabards, bags, ammo or quivers (wowstats.gear SLOTS_OF).
+# tabards, bags, ammo or quivers (wow_forever_coach.gear SLOTS_OF).
 GEAR_INV = {1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 20, 21, 22, 23, 25, 26, 28}
 # ForeverDB's stat ids -> the gear advice's stat keys (tests/test_gear_foreverdb.py NAMES).
 STAT_KEYS = {3: "agi", 4: "str", 5: "int", 6: "spi", 7: "sta", 12: "defense", 13: "dodgeRating",
@@ -152,7 +152,7 @@ STAT_KEYS = {3: "agi", 4: "str", 5: "int", 6: "spi", 7: "sta", 12: "defense", 13
              48: "blockValue", 84: "spHoly", 85: "spFire", 86: "spNature", 87: "spFrost", 88: "spShadow",
              83: "wpndmg", 89: "spArcane"}
 DMGHEAL, BONUS_ARMOR = 45, 50
-# The budget column of an inventory type (wowstats.itemfacts.SLOT_GROUP).
+# The budget column of an inventory type (wow_forever_coach.itemfacts.SLOT_GROUP).
 SLOT_GROUP = {1: 0, 4: 0, 5: 0, 7: 0, 17: 0, 20: 0, 3: 1, 6: 1, 8: 1, 10: 1, 12: 1, 2: 2, 9: 2, 11: 2, 14: 2, 16: 2,
               23: 2, 13: 3, 21: 3, 22: 3, 15: 4, 25: 4, 26: 4, 28: 4}
 CASTER_WEAPON = 0x200  # ItemSparse Flags_1
@@ -200,7 +200,7 @@ def half_up(x: float) -> int:
 
 
 def wago(table: str, build: str) -> list[dict]:
-    from wowstats.upstream import WAGO_URL, fetch_patiently, table_url
+    from wow_forever_coach.upstream import WAGO_URL, fetch_patiently, table_url
 
     body = fetch_patiently(table_url(WAGO_URL, table, build), timeout=180)
     if not body:
@@ -374,9 +374,9 @@ class Client:
         speed = i(r["ItemDelay"])
         if not row or not speed:
             return None
-        from wowstats.itemfacts import caster_damage
+        from wow_forever_coach.itemfacts import caster_damage
 
-        # A caster weapon keeps less of it (wowstats.itemfacts.caster_damage).
+        # A caster weapon keeps less of it (wow_forever_coach.itemfacts.caster_damage).
         avg = f(row[f"Quality_{q}"]) * speed / 1000 * (caster_damage(i(r.get("Flags_4")), inv) if cut else 1.0)
         var = f(r["DmgVariance"])
         return math.floor(avg * (1 - var / 2)), math.floor(avg * (1 + var / 2) + 0.5)
@@ -428,8 +428,8 @@ class Client:
 
     def caster_power(self, r: dict) -> dict[str, int]:
         """The spell power Forever gives a caster weapon from its flags
-        (wowstats.itemfacts.caster_power, the hotfix facts' rule too)."""
-        from wowstats.itemfacts import caster_power
+        (wow_forever_coach.itemfacts.caster_power, the hotfix facts' rule too)."""
+        from wow_forever_coach.itemfacts import caster_power
 
         p = self.budget.get(str(i(r["ItemLevel"])))
         if not p:
@@ -717,7 +717,7 @@ def era_item(r: dict, effects: dict, equip: list[str], ranged: set[str], cond: d
 
 def gates(r: dict) -> dict:
     """Who may buy or wear an item (ItemSparse): `rep` [MinFactionID, MinReputation], a reputation (0 for
-    Warsong Gulch's, each side's own: wowstats.gear.refdata.client_gates) at a standing (0 Hated .. 7 Exalted);
+    Warsong Gulch's, each side's own: wow_forever_coach.gear.refdata.client_gates) at a standing (0 Hated .. 7 Exalted);
     `pvp_rank`, RequiredPVPRank 5 .. 18 as rank 1 .. 14."""
     out: dict = {}
     if i(r.get("MinReputation")) > 0:
@@ -729,7 +729,7 @@ def gates(r: dict) -> dict:
 
 # ItemSparse Bonding: who may trade the item once it is had. A bind-on-equip
 # drop (Bow of Searing Arrows) also sells on the auction house; a
-# bind-on-pickup one never does (wowstats.gear.sources.tradeable).
+# bind-on-pickup one never does (wow_forever_coach.gear.sources.tradeable).
 BONDING = {1: "pickup", 2: "equip", 3: "use", 4: "quest"}
 
 
@@ -989,7 +989,7 @@ def main(argv: list[str]) -> int:
             print(b, file=sys.stderr)
         print(f"{a.out}: {'ok' if not bad else f'{len(bad)} problems'}")
         return 1 if bad else 0
-    from wowstats.upstream import PRODUCT, WAGO_URL, build_of, builds_url, fetch
+    from wow_forever_coach.upstream import PRODUCT, WAGO_URL, build_of, builds_url, fetch
 
     if not a.dbcache:
         ap.error("--dbcache is required to build the item reference")

@@ -26,7 +26,7 @@ KIT = Path(__file__).resolve().parent
 REPO = KIT.parents[1]
 EXAM = KIT / "coach_exam.yaml"
 POINTS = ("S", "P", "J", "C", "K")
-# The stack answers these while its page builds (wowstats/prebuilt.py); a client retries, so the runner does.
+# The stack answers these while its page builds (wow_forever_coach/prebuilt.py); a client retries, so the runner does.
 BUILDING = ("Building the page for the first time", "Rebuilding the page")
 
 

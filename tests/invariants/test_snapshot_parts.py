@@ -73,7 +73,7 @@ def history(n_partial: int) -> list[dict]:
 
 
 def cov_iso(t: float) -> str:
-    """Coverage's own time format (wowstats.coverage)."""
+    """Coverage's own time format (wow_forever_coach.coverage)."""
     return datetime.fromtimestamp(t, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 

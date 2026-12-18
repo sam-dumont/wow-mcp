@@ -14,8 +14,8 @@ import pytest
 
 from tests import degraded as D
 from tests.analysis.test_lanes import demo  # noqa: F401 - the fixture
-from wowstats.analysis import drive, routing, statefiles, synthesis, verify
-from wowstats.mcp import tools
+from wow_forever_coach.analysis import drive, routing, statefiles, synthesis, verify
+from wow_forever_coach.mcp import tools
 
 
 @pytest.mark.parametrize(("goal", "first", "plan"), [

@@ -44,7 +44,7 @@ with Take("wizard") as t:
     t.mark("waiting")
     page.wait_for_selector('body[data-state="ok"]', timeout=300_000)
     # The character's name follows once the page's answers are rebuilt
-    # (wowstats.prebuilt checks for new data every minute). The video cuts
+    # (wow_forever_coach.prebuilt checks for new data every minute). The video cuts
     # from "waiting" to "data", so the wait never shows.
     page.wait_for_selector('.hero[data-in="ok"] [data-fill="last"]:has-text("for ")', timeout=300_000)
     t.scroll_to("main")

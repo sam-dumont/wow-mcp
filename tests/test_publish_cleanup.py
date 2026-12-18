@@ -11,7 +11,7 @@ from contextlib import redirect_stdout
 import pytest
 
 from tests.test_publish import FakeCatalog, publish_items, site  # noqa: F401 - the fixture
-from wowstats import publish
+from wow_forever_coach import publish
 
 pytest.importorskip("cryptography")
 

@@ -10,9 +10,9 @@ from datetime import date, timedelta
 import pytest
 
 from tests.mcp import fakes
-from wowstats.mcp import tools
-from wowstats.mcp.store import Store
-from wowstats.options import formula
+from wow_forever_coach.mcp import tools
+from wow_forever_coach.mcp.store import Store
+from wow_forever_coach.options import formula
 
 
 @pytest.fixture(scope="module")

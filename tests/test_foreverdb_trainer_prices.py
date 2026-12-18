@@ -16,7 +16,7 @@ import io
 import json
 import os
 
-from wowstats import ingest
+from wow_forever_coach import ingest
 
 CHAR, ALT, OTHER = "Testpriest-Fixture", "Testmage-Fixture", "Testrogue-Fixture"
 LUA = """ForeverDB_DB = {

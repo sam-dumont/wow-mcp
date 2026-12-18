@@ -1,7 +1,7 @@
 {
   "version": 2,
   "about": "The install steps: one source for /start (wizard and manual, personal: the command carries your code) and /help/ (generic: points to /start for the command). Ids are stable: the video slots and both pages key on them. Placeholders in text: {base} is the full view's address, {code} the single-use install code (on /help/, render the command as a pointer to /start). audience: start = /start only (needs a login), both = /start and /help/. Every step has check (how to know it worked) and if_not (what to do when it didn't); every troubleshooting entry ends in fix. addons: links verified in a browser on 2026-11-18 (source: curseforge or github); note is shown under the addon when set. steps.install.update: the code-free update commands (same placeholders). media: a clip's file name in docs/videos/media; name.mp4 stands for name-dark.mp4 and name-light.mp4 when those exist (the page picks the one for its theme). update_media and uninstall.media: the clips of those two sections. guide: /help/ only, the manual around the steps: what (its first line and the onboarding clip), quick (the 3 steps on its first screen, one action each), tabs (one line per tab of your page), status (checking the program sends, folded under Everything else) and page (each tab in detail, folded); a page section has id, title, body, and may have caption, points ([label, text]), os (like a step's) and media.",
-  "title": "Getting started with wow-stats",
+  "title": "Getting started with wow-forever-coach",
   "intro": "Six steps, about 5 minutes. After that you just play: your page updates within 5 minutes of a /reload or logout.",
   "steps": [
     {
@@ -56,17 +56,17 @@
           "label": "Windows (PowerShell)",
           "how": "Windows key, type PowerShell, Enter. Paste with a right click, press Enter.",
           "command": "irm {base}/install/{code} | iex",
-          "installs": "Only under your user folder and WoW's AddOns folder: %LOCALAPPDATA%\\wow-stats and a scheduled task \"wow-stats\" (every 5 minutes, as you, no admin). Log: %LOCALAPPDATA%\\wow-stats\\wow-stats.log. Polestar Recorder (the official release, checked; a newer one you have stays) in _forever_\\Interface\\AddOns."
+          "installs": "Only under your user folder and WoW's AddOns folder: %LOCALAPPDATA%\\wow-forever-coach and a scheduled task \"wow-forever-coach\" (every 5 minutes, as you, no admin). Log: %LOCALAPPDATA%\\wow-forever-coach\\wow-forever-coach.log. Polestar Recorder (the official release, checked; a newer one you have stays) in _forever_\\Interface\\AddOns."
         },
         "mac": {
           "label": "Mac (Terminal)",
           "how": "Cmd+Space, type Terminal, Enter. Paste with Cmd+V, press Enter.",
           "command": "curl --proto '=https' --proto-redir '=https' -fsSL {base}/install/{code} | bash",
-          "installs": "Only under your user folder and WoW's AddOns folder: ~/.local/share/wow-stats, ~/.config/wow-stats/config.toml and a launchd agent local.wow-stats (every 5 minutes). Log: ~/Library/Logs/wow-stats.log. Polestar Recorder (the official release, checked; a newer one you have stays) in _forever_/Interface/AddOns."
+          "installs": "Only under your user folder and WoW's AddOns folder: ~/.local/share/wow-forever-coach, ~/.config/wow-forever-coach/config.toml and a launchd agent local.wow-forever-coach (every 5 minutes). Log: ~/Library/Logs/wow-forever-coach.log. Polestar Recorder (the official release, checked; a newer one you have stays) in _forever_/Interface/AddOns."
         }
       },
       "code_note": "It works once, within 15 minutes. Used or expired: click \"Get my install command\" again.",
-      "check": "The output ends with \"wow-stats is installed.\", and the list above it says \"WoW Forever folder:\" with your _forever_ folder.",
+      "check": "The output ends with \"wow-forever-coach is installed.\", and the list above it says \"WoW Forever folder:\" with your _forever_ folder.",
       "if_not": "\"WoW folder not found\" or the wrong folder: see \"WoW folder not found\" under troubleshooting. \"This install code expired or was used already\": get a new command and run it.",
       "media": "install-mac.mp4",
       "clip": "install-mac",
@@ -123,9 +123,9 @@
       "audience": "both",
       "icon": "chat",
       "title": "Connect your AI",
-      "caption": "Add wow-stats as a connector once.",
+      "caption": "Add wow-forever-coach as a connector once.",
       "body": [
-        "Add wow-stats to your own Claude, ChatGPT or other assistant: it plans your next session from your stats. wow-stats never sees the conversation."
+        "Add wow-forever-coach to your own Claude, ChatGPT or other assistant: it plans your next session from your stats. wow-forever-coach never sees the conversation."
       ],
       "os": {
         "claude": {
@@ -139,7 +139,7 @@
           "command": "claude mcp add --transport http wow {base}/mcp"
         }
       },
-      "check": "Ask \"With wow-stats, what's my character doing?\": the answer names your character.",
+      "check": "Ask \"With wow-forever-coach, what's my character doing?\": the answer names your character.",
       "if_not": "\"Client Not Registered\" or a disconnected connector: see \"Client Not Registered\" in Claude under troubleshooting.",
       "media": null,
       "clip": "browser#ai"
@@ -150,7 +150,7 @@
       "id": "no-data",
       "title": "My page is still empty after 10 minutes",
       "body": "WoW saves the addons' files only on /reload or logout, and the program that sends your data runs every 5 minutes.",
-      "fix": "Type /psrec on in WoW (the Recorder starts off unless the Polestar Client installed it), then /reload and wait 5 minutes. Still nothing: read the last lines of the log (Mac ~/Library/Logs/wow-stats.log, Windows %LOCALAPPDATA%\\wow-stats\\wow-stats.log). \"HTTP 401\": the password is stale, run a new install command from your start page. \"unreachable\": check your connection; nothing is lost, it all goes once you are back online.",
+      "fix": "Type /psrec on in WoW (the Recorder starts off unless the Polestar Client installed it), then /reload and wait 5 minutes. Still nothing: read the last lines of the log (Mac ~/Library/Logs/wow-forever-coach.log, Windows %LOCALAPPDATA%\\wow-forever-coach\\wow-forever-coach.log). \"HTTP 401\": the password is stale, run a new install command from your start page. \"unreachable\": check your connection; nothing is lost, it all goes once you are back online.",
       "part": "install"
     },
     {
@@ -164,7 +164,7 @@
       "id": "no-folder",
       "title": "\"WoW folder not found\" (or the wrong folder)",
       "body": "The installer looks for a _forever_ folder with WTF/ in it where Battle.net puts WoW: C:\\Program Files (x86)\\World of Warcraft\\_forever_ on Windows (or the World of Warcraft folder Battle.net registered, on any drive), /Applications/World of Warcraft/_forever_ on a Mac. WTF/ only exists after one login.",
-      "fix": "Log in to WoW Forever once, quit, then run a new install command. Not sure where WoW is: in the Battle.net app, pick World of Warcraft, click the cog next to Play, then Show in Explorer (Show in Finder on a Mac); the _forever_ folder is in the World of Warcraft folder. WoW installed somewhere else: on a Mac, put `WOW_STATS_WOW_DIR=\"/path/to/_forever_\"` before `bash` at the end of your command (`... | WOW_STATS_WOW_DIR=\"/path/to/_forever_\" bash`); on Windows, first run `$env:WOW_STATS_WOW_DIR = 'D:\\Games\\World of Warcraft\\_forever_'` in the same PowerShell window, then the command.",
+      "fix": "Log in to WoW Forever once, quit, then run a new install command. Not sure where WoW is: in the Battle.net app, pick World of Warcraft, click the cog next to Play, then Show in Explorer (Show in Finder on a Mac); the _forever_ folder is in the World of Warcraft folder. WoW installed somewhere else: on a Mac, put `WOW_FOREVER_COACH_WOW_DIR=\"/path/to/_forever_\"` before `bash` at the end of your command (`... | WOW_FOREVER_COACH_WOW_DIR=\"/path/to/_forever_\" bash`); on Windows, first run `$env:WOW_FOREVER_COACH_WOW_DIR = 'D:\\Games\\World of Warcraft\\_forever_'` in the same PowerShell window, then the command.",
       "part": "install"
     },
     {
@@ -178,7 +178,7 @@
       "id": "client-not-registered",
       "title": "\"Client Not Registered\" in Claude",
       "body": "Claude kept a login from before the server changed.",
-      "fix": "Remove the wow-stats connector in Claude, add it again with the same address, and connect once more.",
+      "fix": "Remove the wow-forever-coach connector in Claude, add it again with the same address, and connect once more.",
       "part": "mcp"
     },
     {
@@ -186,13 +186,13 @@
       "part": "install",
       "title": "Nothing arrives since a reboot",
       "body": "On Windows the task starts when you log in to Windows, not at boot. On a Mac the agent loads when you log in to macOS.",
-      "fix": "Log in and wait 5 minutes. Still nothing: Windows, Task Scheduler, task wow-stats shows its last run and result; Mac, `launchctl print gui/$(id -u)/local.wow-stats` says whether it's loaded. Either way, a new install command from your start page replaces the job and keeps your archive."
+      "fix": "Log in and wait 5 minutes. Still nothing: Windows, Task Scheduler, task wow-forever-coach shows its last run and result; Mac, `launchctl print gui/$(id -u)/local.wow-forever-coach` says whether it's loaded. Either way, a new install command from your start page replaces the job and keeps your archive."
     },
     {
       "id": "login-loop",
       "part": "mcp",
       "title": "The AI login keeps coming back",
-      "body": "A login request is good for a few minutes and once. A login tab left open, or a second login started in another tab, sends you round again. A sign-in page that keeps returning means you're signed in there with an account that has no wow-stats access.",
+      "body": "A login request is good for a few minutes and once. A login tab left open, or a second login started in another tab, sends you round again. A sign-in page that keeps returning means you're signed in there with an account that has no wow-forever-coach access.",
       "fix": "Close every login tab, start the connection again from the client and sign in straight away. Sign-in page loop: sign out there (or use a private window) and sign in with the account your page uses."
     },
     {
@@ -200,7 +200,7 @@
       "part": "mcp",
       "title": "My AI doesn't see the tools",
       "body": "Added is not enabled: most clients connect a server but leave it off for a chat, or wait for you to log in.",
-      "fix": "claude.ai: turn the connector on for the chat (the tools menu under the message box). Claude Code: `/mcp` must show wow as connected, not \"needs authentication\". ChatGPT: developer mode on and the connector picked for the chat. VS Code: start the server from mcp.json and use agent mode. Then name it: \"use wow-stats to plan my next 2 hours\"."
+      "fix": "claude.ai: turn the connector on for the chat (the tools menu under the message box). Claude Code: `/mcp` must show wow as connected, not \"needs authentication\". ChatGPT: developer mode on and the connector picked for the chat. VS Code: start the server from mcp.json and use agent mode. Then name it: \"use wow-forever-coach to plan my next 2 hours\"."
     },
     {
       "id": "relogin-after-update",
@@ -274,7 +274,7 @@
       "never": "Never read: your friends list, the calendar, your guild, its bank and its members' gear, your mail (senders, subjects, bodies) and your auctions' bidders.",
       "settings": [
         "Altoholic sends your average item level to your guild at each login (on by default). To stop it: in Altoholic's options, DataStore_Inventory, untick \"Broadcast my average item level to guild at logon\".",
-        "Altoholic reads the body of every mail when you open the mailbox, which marks them all read (on by default). To stop it: in Altoholic's options, DataStore_Mails, untick \"Scan mail body (marks it as read)\". wow-stats reads none of your mail either way."
+        "Altoholic reads the body of every mail when you open the mailbox, which marks them all read (on by default). To stop it: in Altoholic's options, DataStore_Mails, untick \"Scan mail body (marks it as read)\". wow-forever-coach reads none of your mail either way."
       ]
     },
     {
@@ -358,11 +358,11 @@
     "os": {
       "windows": {
         "label": "Windows (PowerShell)",
-        "command": "schtasks /Delete /TN wow-stats /F; Remove-Item -Recurse -Force \"$env:LOCALAPPDATA\\wow-stats\", \"$env:APPDATA\\wow-stats\""
+        "command": "schtasks /Delete /TN wow-forever-coach /F; Remove-Item -Recurse -Force \"$env:LOCALAPPDATA\\wow-forever-coach\", \"$env:APPDATA\\wow-forever-coach\""
       },
       "mac": {
         "label": "Mac (Terminal)",
-        "command": "launchctl bootout gui/$(id -u)/local.wow-stats; rm -f ~/Library/LaunchAgents/local.wow-stats.plist; rm -rf ~/.local/share/wow-stats ~/.config/wow-stats"
+        "command": "launchctl bootout gui/$(id -u)/local.wow-forever-coach; rm -f ~/Library/LaunchAgents/local.wow-forever-coach.plist; rm -rf ~/.local/share/wow-forever-coach ~/.config/wow-forever-coach"
       }
     },
     "media": "uninstall-mac.mp4"
@@ -420,12 +420,12 @@
         "mac": {
           "label": "Mac (Terminal)",
           "how": "The log, then a run now. The third line says whether the background job is loaded (\"state = running\" or \"not running\" between runs are both fine).",
-          "command": "tail -n 20 ~/Library/Logs/wow-stats.log\nlaunchctl kickstart gui/$(id -u)/local.wow-stats\nlaunchctl print gui/$(id -u)/local.wow-stats | grep -E 'state|last exit'"
+          "command": "tail -n 20 ~/Library/Logs/wow-forever-coach.log\nlaunchctl kickstart gui/$(id -u)/local.wow-forever-coach\nlaunchctl print gui/$(id -u)/local.wow-forever-coach | grep -E 'state|last exit'"
         },
         "windows": {
           "label": "Windows (PowerShell)",
           "how": "The log, then a run now. The third line shows the task's last and next run.",
-          "command": "Get-Content \"$env:LOCALAPPDATA\\wow-stats\\wow-stats.log\" -Tail 20\nStart-ScheduledTask -TaskName wow-stats\nGet-ScheduledTask -TaskName wow-stats | Get-ScheduledTaskInfo"
+          "command": "Get-Content \"$env:LOCALAPPDATA\\wow-forever-coach\\wow-forever-coach.log\" -Tail 20\nStart-ScheduledTask -TaskName wow-forever-coach\nGet-ScheduledTask -TaskName wow-forever-coach | Get-ScheduledTaskInfo"
         }
       },
       "media": "status-mac.mp4"

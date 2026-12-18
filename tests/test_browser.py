@@ -1,7 +1,7 @@
 """The static sites in a real browser (Chromium, Playwright): what Plausible
 gets, the item icons and the tooltip on a phone.
 
-A bundle published from the fixture data, served by `wowstats.static` (the
+A bundle published from the fixture data, served by `wow_forever_coach.static` (the
 pod's own server) as http://wow.localhost: a secure context like the real
 HTTPS site (/zogzog/ needs WebCrypto), and not the bare `localhost`
 Plausible's script refuses to count. Plausible's script is the server's
@@ -26,16 +26,16 @@ import pytest
 sync_api = pytest.importorskip("playwright.sync_api")
 
 from tests.test_public_view import PoisonStore  # noqa: E402
-from wowstats import armory, dataversions, itemcard, publish, static, stores, ui  # noqa: E402
+from wow_forever_coach import armory, dataversions, itemcard, publish, static, stores, ui  # noqa: E402
 
 FIXTURES = Path(__file__).parent / "fixtures"
 JPEG = (FIXTURES / "icon.jpg").read_bytes() if (FIXTURES / "icon.jpg").is_file() else None
 
 
 def client_icon() -> bytes:
-    """An icon as the server makes it from a client BLP (wowstats.clienticons): a real PNG."""
+    """An icon as the server makes it from a client BLP (wow_forever_coach.clienticons): a real PNG."""
     from tests.test_clienticons import blp_raw
-    from wowstats import clienticons
+    from wow_forever_coach import clienticons
 
     return clienticons.pngs(blp_raw(64, 64, (180, 120, 40, 255)))["large"]
 
@@ -52,7 +52,7 @@ def png(w=6, h=12) -> bytes:
             + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
 
 
-# The paperdoll's still (wowstats.armory: our renderer's picture of the 3D
+# The paperdoll's still (wow_forever_coach.armory: our renderer's picture of the 3D
 # model) is framed on its own opaque box: a 1600x1200 transparent canvas
 # with the character a 308x456 box in its lower middle, as Battle.net's
 # renders were and as a still can be.
@@ -88,7 +88,7 @@ NO_ICON = 5820  # the client tables have no icon for it: the game's question mar
 
 class Catalog:
     """Every item gets a full card and a real (tiny) JPEG icon, but one.
-    The fields wowstats.clienticons reads (the real catalog's): no icon files,
+    The fields wow_forever_coach.clienticons reads (the real catalog's): no icon files,
     so the person's icons come only from what a test gives ui.App.icon."""
 
     build = "test"
@@ -326,7 +326,7 @@ def test_published_source_versions_on_mobile(served, browser, bundle):
     details = pg.locator("#foot-sources details")
     details.locator("summary").click()
     versions = dataversions.status()
-    assert f"wow-stats {versions['version']}" in details.inner_text()
+    assert f"wow-forever-coach {versions['version']}" in details.inner_text()
     assert "Publisher version" in details.inner_text()
     for value in (versions["data_versions"]["foreverdb"]["data_version"], versions["data_versions"]["checked"]):
         assert value in details.inner_text()
