@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import time
 
 from wowstats import pricehistory, ui
@@ -88,9 +89,11 @@ def test_a_house_sized_history_stays_compact_and_answers_in_milliseconds():
     assert built < 30, built
 
 
-def test_the_full_page_serves_an_items_history_from_the_store(run_app):
+def test_the_full_page_serves_an_items_history_from_the_store(run_app, monkeypatch):
     app = ui.App({"VIEW": "full", "BIND": "127.0.0.1", "MODEL3D": "off"})
     app.price_history.refresh(Scans({"2026-12-01": [("2592", "Wool Cloth", 40, 90, 200)]}), "")
+    # Read after a build (prebuilt), never by a request.
+    monkeypatch.setattr(pricehistory.Store, "refresh", lambda *a: (_ for _ in ()).throw(AssertionError("read")))
     r = run_app(app)
     status, _, body = r.get("/api/price-history?item=2592")
     got = json.loads(body)
@@ -123,3 +126,64 @@ def test_a_search_finds_an_item_past_the_price_lists_first_3000():
         ("Mooncloth", 558000, -1000, "2026-12-02")]
     assert [p["lo"] for p in hit[0]["series"]] == [559000, 558000]
     assert len(st.search("aaa item")) == pricehistory.SEARCH_MAX == 60
+
+
+class Shared:
+    """The shared space: wow-prices day rows by house {(ruleset, faction): {day: [(item_key, lo)]}}."""
+
+    def __init__(self, houses: dict):
+        self.houses = houses
+        self.day_reads: list[tuple] = []
+        self.go = threading.Event()
+
+    def vl_direct(self, query, keys=(), ops=None, limit=0, start=None, end=None):
+        days = sorted({d for by in self.houses.values() for d in by})
+        if "max(_time) as t, count() as n" in query:
+            return [{"t": days[-1], "n": sum(len(v) for by in self.houses.values() for v in by.values())}]
+        if "stats by (scan_day)" in query:
+            return [{"scan_day": d, "n": 1} for d in days]
+        self.go.wait(5)  # until every store refreshing has joined
+        day = re.search(r'scan_day:="?([\d-]+)', query).group(1)
+        house = re.search(r'ruleset:="([^"]+)" faction:="([^"]+)"', query).groups()
+        self.day_reads.append((house, day))
+        time.sleep(0.01)
+        return [{"item_key": k, "scan_day": day, "ruleset": house[0], "faction": house[1], "price_from": "auctionator",
+                 "lo": lo, "hi": lo * 2, "av": 3, "name": f"Item {k}", "item_id": k, "t": f"{day}T12:00:00Z"}
+                for k, lo in self.houses[house].get(day, [])]
+
+
+def test_stores_refreshing_at_once_read_each_house_day_once_and_log_their_phases(monkeypatch):
+    """18 Dec: the full page's four people's stores refreshed after the same check, and three each read the
+    whole house history (66, 74 and 97 s, from one start). A house's day rows are read once for all of them."""
+    from wowstats import ahshared
+
+    shared = Shared({("Normal", "Alliance"): {"2026-12-01": [("2592", 40)], "2026-12-02": [("2592", 35)]},
+                     ("Normal", "Neutral"): {"2026-12-02": [("4306", 120)]}})
+    monkeypatch.setattr(ahshared, "store", lambda loc: shared)
+    monkeypatch.setattr(ahshared, "homes", lambda own: {("Normal", "Alliance")})
+    joined, real_join = [], pricehistory.HOUSE_DAYS.join
+
+    def join(who, keys):
+        real_join(who, keys)
+        joined.append(who)
+        if len(joined) == 2:
+            shared.go.set()
+
+    monkeypatch.setattr(pricehistory.HOUSE_DAYS, "join", join)
+    stores = [pricehistory.Store(), pricehistory.Store()]
+    runs = [threading.Thread(target=st.refresh, args=(Scans({}), "shared")) for st in stores]
+    for t in runs:
+        t.start()
+    for t in runs:
+        t.join(10)
+    # Two houses (the side's and the ruleset's neutral one) a day, two days: four reads, not eight.
+    assert sorted(shared.day_reads) == sorted(set(shared.day_reads)) and len(shared.day_reads) == 4
+    for st in stores:
+        assert [p["lo"] for p in st.history("2592")["houses"][0]["series"]] == [40, 35]
+        assert st.history("4306")["houses"][0]["faction"] == "Neutral"
+    phases = [st.size()["phases"] for st in stores]
+    assert sum(p["shared"] for p in phases) == 4 and all(p["house_days"] == 4 for p in phases)
+    text = pricehistory.phases_text(stores[0].size())
+    assert re.fullmatch(r" \(2 days: list [\d.]+ s, own read [\d.]+ s, house read [\d.]+ s \(\d of 4 house-days "
+                        r"from another store's read\), rows [\d.]+ s, merge [\d.]+ s\)", text), text
+    assert not pricehistory.HOUSE_DAYS._rows  # nothing kept once the refreshes are done

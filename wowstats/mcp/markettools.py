@@ -203,24 +203,37 @@ _HOUSE_LOCK = threading.Lock()
 
 
 def _house_items(house: dict, rows: list, cols: tuple[str, ...] | None = None) -> _HouseItems:
-    """_price_items of one house's rows (as_columns(rows, cols) with `cols`), kept until they change."""
+    """_price_items of one house's rows (read as as_columns(rows, cols) gives them, with `cols`), kept until
+    they change."""
     digest = ahshared.fingerprint(rows)
     key = (tuple(sorted((str(k), str(v)) for k, v in (house or {}).items())), cols)
     with _HOUSE_LOCK:
         hit = _HOUSE_ITEMS.get(key)
     if hit is not None and hit.digest == digest:
         return hit
-    out = _HouseItems(digest, _price_items(ahshared.as_columns(rows, cols) if cols else rows))
+    # The rows read under their own names (cols: as as_columns names them), not copied renamed first:
+    # a 55,000-item house's summary took 2.9 s, 2.1 s without (rebuild_perf house_prices, 18 Dec).
+    out = _HouseItems(digest, _price_items(rows, names=ahshared.price_names(cols) if cols else None))
     with _HOUSE_LOCK:
         _HOUSE_ITEMS[key] = out
     return out
 
 
-def _price_items(rows: list, history: bool = False) -> list[dict]:
-    """One answer row per item over its day rows; `history`: every scan day too (`days`)."""
+_SCAN_FIELDS = ("item_key", "item_id", "item_name", "price_copper", "price_high_copper", "scan_day")
+
+
+def _price_items(rows: list, history: bool = False, names: dict | None = None) -> list[dict]:
+    """One answer row per item over its day rows; `history`: every scan day too (`days`). `names`: the
+    rows' field for each of the summary's (ahshared.price_names), when they carry another aggregate's."""
     days = _price_days(rows) if history else {}
     out = []
-    scans = [{**r, "_time": r.get("t")} for r in rows]
+    if names is None:
+        scans = [{**r, "_time": r.get("t")} for r in rows]
+    else:
+        # Only what storemodels.prices reads, under its names: one small dict a row.
+        src = [names.get(f, f) for f in _SCAN_FIELDS]
+        t = names.get("t", "t")
+        scans = [{**dict(zip(_SCAN_FIELDS, map(r.get, src), strict=True)), "_time": r.get(t)} for r in rows]
     # Who scanned each item's latest day (ahshared.latest_rows: one source per item, house and day).
     newest: dict = {}
     for r in rows:
