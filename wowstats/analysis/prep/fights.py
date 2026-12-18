@@ -239,7 +239,7 @@ def _fights(db, rows, reuse: tuple | None = None) -> list:
     all of them. Returns this build's keys: per fight in time order, its
     payload's digest, time, level and login span."""
     rows = superseded(rows)
-    fights = sorted((r for r in rows if _flt(r.get("duration_s")) is not None), key=event_seconds)
+    fights = own_fights(rows, kept=True)
     keys, late = _fight_keys(db, fights)
     kept = _kept_prefix(keys, reuse[0]) if reuse else 0
     if kept:
@@ -257,6 +257,14 @@ def _fights(db, rows, reuse: tuple | None = None) -> list:
     _kill_records(db, out.creatures, kept)
     _insert_fights(db, out)
     return keys
+
+
+def own_fights(rows: list[dict], kept: bool = False) -> list[dict]:
+    """The fight rows the fights table holds, by start: the ones a newer
+    reader's fight doesn't hold (superseded; `kept`: `rows` are past it
+    already) that carry a duration."""
+    return sorted((r for r in (rows if kept else superseded(rows)) if _flt(r.get("duration_s")) is not None),
+                  key=event_seconds)
 
 
 def _fight_keys(db, fights: list[dict]) -> tuple[list, set[float]]:

@@ -98,15 +98,14 @@ from wowstats.mcp.reads import (
     BNET_OFF,
     NO_ADDON_BUILD,
     _cached,
-    _coverage_metrics,
     _snapshot,
     _store_key,
     _views,
     bnet_vm_url,
     bnet_worn,
     combatlog_read,
-    combatlog_rows,
     copy_of,
+    coverage_facts,
     known_char,
     layer_ask,
     level_rows,
@@ -796,23 +795,17 @@ def strip_invisible(name: str, out):
 
 def splits_missing(ctx: Ctx, char: str) -> list[dict]:
     """The finished levels without a Polestar split (wowstats.coverage.
-    polestar_gaps), from the layer: the prep has a row for every level from
-    the lowest known to the one in play, split_levels 0 where none came."""
-
-    def read() -> list[dict]:
-        m = _coverage_metrics(ctx, char)
-        if m is None:
-            return []
-        # A level timed from the game's /played (played_from altoholic or
-        # recorder) has a time and no split: split_levels counts it, so the
-        # owner's lost level-32 split read complete (ledger A12c). A split
-        # that arrived, whole or partial, carries its kill count.
-        lv = m.ask(metrics=["split_levels", "split_kills"], group_by=["level"], where=[
-            {"dimension": "level", "op": "is not null"}], order_by=["level"])
-        return coverage.polestar_gaps([r["level"] for r in lv if r["split_kills"] is not None],
-                                      max((r["level"] for r in lv), default=None))
-
-    return _cached(ctx, (*_store_key(ctx), "splits", char), read)
+    polestar_gaps), from coverage_facts' levels: the prep has a row for every
+    level from the lowest known to the one in play. A level timed from the
+    game's /played (played_from altoholic or recorder) has a time and no
+    split: its kills are the split's, so the owner's lost level-32 split
+    doesn't read complete (ledger A12c)."""
+    facts = coverage_facts(ctx, char)
+    if not facts:
+        return []
+    lv = facts["levels"]
+    return coverage.polestar_gaps([n for n, _d, _m, kills in lv if kills is not None],
+                                  max((n for n, *_ in lv), default=None))
 
 
 BNET_AI_OFF = "Switch on Battle.net data to my AI in Settings."
@@ -952,7 +945,8 @@ def coverage_for(ctx: Ctx, char: str) -> dict | None:
         coverage.with_parts(cov, coverage.read_parts(one_row(ctx.store), cf(char)))
         if ctx.store.vm_url and not bnet_vm_url(ctx):
             cov["battlenet"] = coverage.entry("unavailable", fix=BNET_AI_OFF)
-        cov["combatlog"] = coverage.combatlog(*combatlog_rows(_coverage_metrics(ctx, char)), *combatlog_read(ctx, char),
+        facts = coverage_facts(ctx, char) or {"fights": [], "kills": []}
+        cov["combatlog"] = coverage.combatlog(facts["fights"], facts["kills"], *combatlog_read(ctx, char),
                                               setup=setup_combatlog(ctx, char))
         return cov
 
