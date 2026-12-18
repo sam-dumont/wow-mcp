@@ -280,9 +280,9 @@ CASES = [
     (EDGE_CHAR, "* | sort by (zone, _time) | fields zone, _time", True),
     (EDGE_CHAR, "* | sort by (name) | fields name", True),
     (EDGE_CHAR, "* | stats by (kind) min(name) as lo, max(name) as hi, row_max(name, tag) as r", False),
-    # The price read's shape (ahshared.last_scan_agg): the row field listed again, _time among the fields.
-    (DEMO, "* | stats by (kind) min(level) as lo, max(_time) as t, row_max(level, level, zone, _time) as last",
-     False),
+    # The price read's shape (ahshared.last_scan_agg): the row field listed again. Most kinds have no
+    # level at all (an empty object), and the level rows' highest has no zone (left out of the object).
+    (DEMO, "* | stats by (kind) min(level) as lo, max(_time) as t, row_max(level, level, zone) as last", False),
 ]
 
 # The stream filter (LOGS_FILTER `{component="wow"}`): the cache never sees

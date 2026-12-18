@@ -610,7 +610,8 @@ class _Func:
         # row_max / row_min: the listed fields of the row with the highest (lowest) first field
         cand = [r for r in rows if r.get(a[0]) not in (None, "")]
         if not cand:
-            return None
+            # A group none of whose rows has the field: VictoriaLogs answers an empty object.
+            return "{}" if rows and n == "row_max" else None
         r = (max if n == "row_max" else min)(cand, key=_value_key(a[0], cand))
         want = a[1:]
         return _json({f: str(r[f]) for f in want if r.get(f) not in (None, "")})
@@ -709,7 +710,7 @@ class Stats:
                 if fn.name == "count":
                     v = str(g[1])
                 elif fn.name == "row_max":
-                    v = g[i][5]
+                    v = g[i][5] or "{}"  # as run: a group none of whose rows has the field
                 else:
                     v = None if fn.name == "min" and g[i][3] else g[i][0]
                 if v not in (None, ""):
