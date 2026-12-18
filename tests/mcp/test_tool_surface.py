@@ -292,6 +292,20 @@ def test_a_long_answer_is_cut_in_its_entries_and_a_page_pages():
     assert size(got) <= 40_000 and got["next_offset"] == len(got["rows"]) < 300
 
 
+def test_the_footnotes_cut_never_moves_with_the_coverage():
+    """18 Dec 2026: footnotes past a third of the cap were cut with the coverage in their share, so a shorter
+    coverage (an unreadable ForeverDB) kept more coming rules in character_summary."""
+    rules = {"rules_in_force": {"coming": [{"effect": "z" * 400} for _ in range(40)]}, "state": {"pace": "p"}}
+
+    def cut(coverage: dict) -> dict:
+        got = tools.fit_body({"char": CHAR, "body": "b", **rules, "coverage": coverage}, 40_000)
+        assert size(got) <= 40_000
+        return {k: v for k, v in got.items() if k != "coverage"}
+
+    short, long = cut({"recorder": "complete"}), cut({f"source{i}": "x" * 100 for i in range(20)})
+    assert short == long and len(short["rules_in_force"]["coming"]) < 40
+
+
 def test_an_options_badge_is_on_its_slots_own_standing():
     """The eval of 2026-12-09: one gear answer said the main hand stood at 54% of BiS and, in its options, "70% ->
     100%": the options read the plan's advice, the slot the gear answer's, at two moments of a rebuild."""

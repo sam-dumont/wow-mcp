@@ -80,7 +80,12 @@ def test_eight_played_histories_complement_the_priest():
             assert any(int(r.get("xp_reward") or 0) > 0 for r in mine if r.get("kind") == "kill")
         else:
             assert 0 < int(character["xp"]) < int(character["xp_max"])
-            assert (1 in worn) == (c.level >= 20) and (3 in worn) == (c.level >= 20)
+            # Head and shoulders from 20; one upstream retired with no stand-in the demo's client tables draw
+            # stays empty (generate.worn_live: Robust Helm 15129 on the shaman, 18 Dec 2026).
+            designed = {ref.item(iid)["inv"] for iid in c.equipment}  # head and shoulders: inventory type = slot
+            kept = {it["slot"] for it in roster.worn(c)}
+            assert (1 in designed) == (3 in designed) == (c.level >= 20)
+            assert {s for s in (1, 3) if s in worn} == {s for s in (1, 3) if s in designed and s in kept}
         for slot, item in worn.items():
             info = ref.item(item["item_id"])
             usable, why, minimum = gearweights.usability(ref, info, c.cls, c.level, who)

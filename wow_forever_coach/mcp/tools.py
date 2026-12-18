@@ -751,9 +751,15 @@ def fit_body(out: dict, cap: int, inner_first: bool = True) -> dict:
     if isinstance(notes.get("coverage"), dict) and _size(notes["coverage"]) > COVERAGE_CHARS:
         notes["coverage"] = fit(notes["coverage"], COVERAGE_CHARS)
         notes["coverage"].pop("trimmed", None)
-    if _size(notes) > cap // 3:
-        notes = fit(notes, cap // 3)
-        notes.pop("trimmed", None)
+    # The other footnotes' cut leaves the coverage its fixed share too, whatever its size: on 18 Dec 2026 a
+    # longer state put them past a third, and character_summary kept four more coming rules with an unreadable
+    # ForeverDB (a shorter coverage) than with the required addons alone.
+    others = {k: v for k, v in notes.items() if k != "coverage"}
+    room = cap // 3 - (_size({"coverage": ""}) + COVERAGE_CHARS if "coverage" in notes else 0)
+    if _size(others) > room:
+        others = fit(others, room)
+        others.pop("trimmed", None)
+        notes = {**others, **({"coverage": notes["coverage"]} if "coverage" in notes else {})}
     # The coverage takes its fixed share, whatever its size: the body's cut never moves with what the sources
     # said (12 Dec 2026: an unreadable ForeverDB's shorter coverage let the professions answer keep one more
     # trainer rank than with the required addons alone).
