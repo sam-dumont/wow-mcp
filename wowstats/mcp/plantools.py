@@ -33,9 +33,15 @@ from wowstats.plan import estimate as E
 from wowstats.plan import price, store, write
 from wowstats.stores import opt_num
 
+from . import coachtools as CO
+from . import common as C
+from . import geartools as GT
+from . import markettools as MT
+from . import reads as R
 from . import tools as T
+from .store import SourceError
 
-CHAR = T.CHAR
+CHAR = C.CHAR
 CONTEXT = {"type": "string", "enum": ["levelling", "max-level-pve", "pvp"],
            "description": "What the session is for. Default: levelling until the route's last level, then "
                           "max-level PvE. Levelling is planned along the route; pvp plans a battleground "
@@ -45,18 +51,18 @@ CITE = ("Game rules and facts here come from the knowledge base with their sourc
         "fallback, and say 'unknown' where there is none.")
 
 
-def _env(ctx: T.Ctx) -> dict:
+def _env(ctx: C.Ctx) -> dict:
     return ctx.environ()
 
 
-def _inputs(ctx: T.Ctx, args: dict) -> dict:
-    char = T.resolve_char(ctx, args).replace(" ", "-")
+def _inputs(ctx: C.Ctx, args: dict) -> dict:
+    char = R.resolve_char(ctx, args).replace(" ", "-")
     # The weights' mode (gear's `mode`); Leveling is the cache's plain entry.
     mode = gearmod.mode_key(args["mode"]) if args.get("mode") else None
     # PvP rewards: gear's `pvp` when asked, else the saved toggle (plan.inputs).
-    pvp = T.truthy(args["pvp"]) if args.get("pvp") is not None else None
-    worn = T.bnet_worn(ctx, char) if T.bnet_vm_url(ctx) else None
-    views = T._views(ctx)
+    pvp = C.truthy(args["pvp"]) if args.get("pvp") is not None else None
+    worn = R.bnet_worn(ctx, char) if R.bnet_vm_url(ctx) else None
+    views = R._views(ctx)
     return plan.inputs(_env(ctx), char, store=ctx.store, battlenet=worn,
                        gear_inputs=lambda: views.gear_inputs(char), gear_key=views.inputs_key(char), mode=mode,
                        pvp=pvp)
@@ -68,7 +74,7 @@ def _no_data(char: str, why: str) -> dict:
 
 def answers(fn):
     """No events for the character is an answer ("nothing yet"), not an error."""
-    def wrapped(ctx: T.Ctx, args: dict, **kw) -> dict:
+    def wrapped(ctx: C.Ctx, args: dict, **kw) -> dict:
         try:
             return fn(ctx, args, **kw)
         except LookupError as e:
@@ -89,8 +95,8 @@ PLAN_NOTE = (
     "steps; unlock says what lifts it. ")
 
 
-def t_plan_session(ctx: T.Ctx, args: dict) -> dict:
-    char = T.resolve_char(ctx, args).replace(" ", "-")
+def t_plan_session(ctx: C.Ctx, args: dict) -> dict:
+    char = R.resolve_char(ctx, args).replace(" ", "-")
     if str(args.get("context") or "").strip().lower() == "pvp":
         return pvp_session(ctx, char)
 
@@ -112,9 +118,9 @@ def t_plan_session(ctx: T.Ctx, args: dict) -> dict:
     # Hours a day with no date: day by day to the goal (coach: the raid, else the day the cap lands).
     to_goal = stated is not None and days is None and not until
     if days is not None and (not isinstance(days, int) or isinstance(days, bool) or days < 1):
-        raise T.ToolError("days is a whole number from 1")
+        raise C.ToolError("days is a whole number from 1")
     if stated is not None and not 0 < stated <= 24:
-        raise T.ToolError("hours_per_day is a number above 0, at most 24")
+        raise C.ToolError("hours_per_day is a number above 0, at most 24")
     if until:
         from wowstats.analysis import kbfacts
         from wowstats.options import horizon
@@ -122,7 +128,7 @@ def t_plan_session(ctx: T.Ctx, args: dict) -> dict:
         try:
             horizon.end_date(kbfacts.today(), None, str(until))
         except ValueError as e:
-            raise T.ToolError(f"until: {e} (a date YYYY-MM-DD from today on)") from None
+            raise C.ToolError(f"until: {e} (a date YYYY-MM-DD from today on)") from None
     hours = opt_num(args.get("hours"))
     if hours is None and (days or until or to_goal) and stated:
         hours = max(0.5, min(8.0, stated))  # day 1 keeps the route's detail, for the hours of one day
@@ -160,9 +166,9 @@ def t_plan_session(ctx: T.Ctx, args: dict) -> dict:
             "blocks": [{"id": b["id"], "keys": sorted(k for k in e["facts"] if k.startswith(b["id"] + "."))}
                        for b in e.get("blocks") or []],
             "constraints": e.get("constraints"), "coming_up": _near_events(ctx, char),
-            **({"favor_plan": fp} if (fp := T.favor_plan(ctx, char)) else {}),
+            **({"favor_plan": fp} if (fp := CO.favor_plan(ctx, char)) else {}),
             "note": PLAN_NOTE + (COACH_NOTE if kept.get("coach") else "") + CITE
-                    + (T.FAVOR_PLAN_NOTE if fp else "")
+                    + (CO.FAVOR_PLAN_NOTE if fp else "")
                     + " coming_up: Forever events within 4 weeks that concern the character (news tool), with "
                       "their announced day; mention one when it changes what the session should do."}
 
@@ -179,7 +185,7 @@ COACH_NOTE = (
     "the player, name the join and the runner-up with its price. ")
 
 
-def coach(ctx: T.Ctx, char: str, inp: dict, days: int | None, until: str | None,
+def coach(ctx: C.Ctx, char: str, inp: dict, days: int | None, until: str | None,
           stated: float | None, stated_src: str | None = None, to_goal: bool = False) -> dict | None:
     """The options and joins (computed once per data change, the market scan and the day: kept with the
     character's shared copy) and, with a date, days or hours a day (to_goal), the plan over the days. None
@@ -204,11 +210,11 @@ def coach(ctx: T.Ctx, char: str, inp: dict, days: int | None, until: str | None,
     def make() -> dict:
         p = E.pace(inp)
         dl = E.dungeons(inp, p, E.mounts(inp, p))
-        m = T.metrics(ctx, char)
+        m = R.metrics(ctx, char)
         return options.build(options.Inputs(block, today, who, dl, _rep(m.ask) if m else {},
                                             home=(inp.get("bind"), inp.get("zone")), level=inp.get("level")))
 
-    cp = T.copy_of(ctx, char)
+    cp = R.copy_of(ctx, char)
     built = cp.kept(("options", today.isoformat(), scan, held, inp.get("level")), make) if cp else make()
     if days is None and not until and not to_goal:
         return built
@@ -309,7 +315,7 @@ PVP_NOTE = ("A battleground session, from the knowledge base's sourced PvP rules
             "`before_60` is what to get ready. ")
 
 
-def pvp_session(ctx: T.Ctx, char: str) -> dict:
+def pvp_session(ctx: C.Ctx, char: str) -> dict:
     """plan_session with context pvp: a battleground session for the
     character's level (wowstats.pvpguide), its rank goal (the KB's rank
     rules), the balance changes in force in PvP (wowstats.balance) and the
@@ -330,7 +336,7 @@ def pvp_session(ctx: T.Ctx, char: str) -> dict:
            "world_pvp": guide.get("world_pvp"), "ruleset": guide.get("ruleset")}
     # The rank: the character's own (the gear sheet's standings), the next one, its rank points and reward.
     try:
-        rank = (T._views(ctx).gear_inputs(char).get("sheet") or {}).get("pvp_rank")
+        rank = (R._views(ctx).gear_inputs(char).get("sheet") or {}).get("pvp_rank")
     except Exception:  # noqa: BLE001 - an unknown rank is said so; the plan stands without it
         rank = None
     rp, rewards = static_rule("rank.cumulative_rp_thresholds"), static_rule("rank.rewards")
@@ -354,7 +360,7 @@ def pvp_session(ctx: T.Ctx, char: str) -> dict:
                  for x in g.get("slots") or [] if isinstance(x.get("best_now"), dict)]
         out["gear_targets"] = {"mode": (g.get("mode") or {}).get("label") if isinstance(g.get("mode"), dict)
                                else g.get("mode"), "slots": picks}
-    except T.ToolError as e:
+    except C.ToolError as e:
         out["gear_targets"] = {"why": str(e)}
     if level < 60:
         later = (guide.get("battlegrounds") or {}).get("next")
@@ -368,7 +374,7 @@ def pvp_session(ctx: T.Ctx, char: str) -> dict:
     return out
 
 
-def _near_events(ctx: T.Ctx, char: str) -> list[dict]:
+def _near_events(ctx: C.Ctx, char: str) -> list[dict]:
     """The events within news.NEAR_DAYS that concern the character, sourced:
     so a plan can make room for an attunement before a raid opens."""
     from .classtools import _who
@@ -383,8 +389,8 @@ def _near_events(ctx: T.Ctx, char: str) -> list[dict]:
             and r["in_days"] <= news.NEAR_DAYS]
 
 
-def t_check_plan(ctx: T.Ctx, args: dict) -> dict:
-    char = T.resolve_char(ctx, args).replace(" ", "-")
+def t_check_plan(ctx: C.Ctx, args: dict) -> dict:
+    char = R.resolve_char(ctx, args).replace(" ", "-")
     p = store.latest(_env(ctx), char)
     if not p or not p.get("facts"):
         return _no_data(char, "no plan to check against: call plan_session first")
@@ -399,7 +405,7 @@ def t_check_plan(ctx: T.Ctx, args: dict) -> dict:
     names = {t.name for t in T.TOOLS}
     unknown = sorted({str(o.get("tool")) for o in other if isinstance(o, dict) and o.get("tool") not in names})
     if unknown:
-        raise T.ToolError(f"other: no tool named {', '.join(unknown)}; name the tool whose answer holds the number")
+        raise C.ToolError(f"other: no tool named {', '.join(unknown)}; name the tool whose answer holds the number")
     year = datetime.fromtimestamp(p["made_t"], UTC).year
     # The model's own `derived` numbers are recomputed by the wrapper (wowstats.mcp.derived); here, the
     # plan's stored ones (the coach's formulas).
@@ -416,7 +422,7 @@ def t_check_plan(ctx: T.Ctx, args: dict) -> dict:
 
 
 @answers
-def t_how_did_my_plan_go(ctx: T.Ctx, args: dict) -> dict:
+def t_how_did_my_plan_go(ctx: C.Ctx, args: dict) -> dict:
     inp = _inputs(ctx, args)
     forecasts = store.dungeon_review(_env(ctx), inp)
     revs = inp.get("plan_reviews") or []
@@ -440,7 +446,7 @@ def t_how_did_my_plan_go(ctx: T.Ctx, args: dict) -> dict:
 
 
 @answers
-def t_next_step(ctx: T.Ctx, args: dict) -> dict:
+def t_next_step(ctx: C.Ctx, args: dict) -> dict:
     inp = _inputs(ctx, args)
     e = E.estimate(inp, 0.75, "")
     if not e.get("supported"):
@@ -458,18 +464,18 @@ def t_next_step(ctx: T.Ctx, args: dict) -> dict:
 
 
 @answers
-def t_price_options(ctx: T.Ctx, args: dict) -> dict:
+def t_price_options(ctx: C.Ctx, args: dict) -> dict:
     """wowstats.plan.price on the character's inputs; nothing is stored."""
     hours = opt_num(args.get("hours"))
     if hours is None:
-        raise T.ToolError("hours is required: a number from 0.5 to 8")
+        raise C.ToolError("hours is required: a number from 0.5 to 8")
     options = args.get("options")
     if options is not None and not isinstance(options, list):
-        raise T.ToolError("options is a list of {label, parts}")
+        raise C.ToolError("options is a list of {label, parts}")
     if options and len(options) > price.MAX_OPTIONS:
-        raise T.ToolError(f"at most {price.MAX_OPTIONS} options")
+        raise C.ToolError(f"at most {price.MAX_OPTIONS} options")
     if any(isinstance(o, dict) and len(o.get("parts") or []) > price.MAX_PARTS for o in options or []):
-        raise T.ToolError(f"at most {price.MAX_PARTS} parts an option")
+        raise C.ToolError(f"at most {price.MAX_PARTS} parts an option")
     inp = _inputs(ctx, args)
     cov = T.coverage_for(ctx, inp["who"]["char"])
     out = price.price(inp, hours, options or None, args.get("wish"), cov)
@@ -592,7 +598,7 @@ def _bound_options(out: dict, cap: int) -> dict:
 
 
 @answers
-def t_gear_options(ctx: T.Ctx, args: dict, plain: dict | None = None) -> dict:
+def t_gear_options(ctx: C.Ctx, args: dict, plain: dict | None = None) -> dict:
     """Per slot every way to an upgrade, joined with `plain`, the gear
     answer without options (its standing, BiS and best items per slot, what
     is on sale): one call answers "my upgrades and how to get each"."""
@@ -603,16 +609,16 @@ def t_gear_options(ctx: T.Ctx, args: dict, plain: dict | None = None) -> dict:
     p = E.pace(inp)
     m = E.mounts(inp, p)
     dl = E.dungeons(inp, p, m)
-    zone = T.current_zone(ctx, T.resolve_char(ctx, args))
+    zone = R.current_zone(ctx, R.resolve_char(ctx, args))
     requested = mode
     mode = gearmod.mode_at_level(requested, inp["level"])
-    mode_from = T._gear_mode_from(requested, mode, mode_from)
+    mode_from = GT._gear_mode_from(requested, mode, mode_from)
     slot, item = (str(args.get(k) or "").strip().lower() for k in ("slot", "item"))
     # The Favor gear plan, kept for the day in the character's copy (prep once, serve static).
-    favor = T.favor_plan(ctx, inp["who"]["char"])
+    favor = CO.favor_plan(ctx, inp["who"]["char"])
     slots = _join_slots(E.gear_options(inp, p, dl, m, zone=zone), plain, slot, item, favor)
     if "limit" in args:
-        slots = slots[:T.limit_arg(args, len(slots), 40)]
+        slots = slots[:C.limit_arg(args, len(slots), 40)]
     # Every slot whole, its ways cut to the answer's own share (tools.KB_CHARS, the knowledge-base tools' too):
     # the footnotes every answer gets (rules_in_force, state, coverage) took 17,000 more on the lab fixture, and
     # the server's own runner cuts a tool result at 40,000 (mcp.auto.RESULT_CHARS). Every way of that
@@ -667,10 +673,10 @@ DUNGEON_SORTS = ("rank", "gear")
 
 
 @answers
-def t_dungeon_options(ctx: T.Ctx, args: dict) -> dict:
+def t_dungeon_options(ctx: C.Ctx, args: dict) -> dict:
     sort = str(args.get("sort") or "rank").strip().lower()
     if sort not in DUNGEON_SORTS:
-        raise T.ToolError(f"sort is one of {', '.join(DUNGEON_SORTS)}")
+        raise C.ToolError(f"sort is one of {', '.join(DUNGEON_SORTS)}")
     asked = str(args.get("dungeon") or "").strip().lower()
     inp = _inputs(ctx, args)
     p = E.pace(inp)
@@ -752,7 +758,7 @@ def t_dungeon_options(ctx: T.Ctx, args: dict) -> dict:
 
 
 @answers
-def t_mount_goal(ctx: T.Ctx, args: dict) -> dict:
+def t_mount_goal(ctx: C.Ctx, args: dict) -> dict:
     inp = _inputs(ctx, args)
     p = E.pace(inp)
     m = E.mounts(inp, p)
@@ -802,7 +808,7 @@ def t_mount_goal(ctx: T.Ctx, args: dict) -> dict:
                     "copper_now is gold at once, not per hour. " + CITE}
 
 
-def _holdings(ctx: T.Ctx, inp: dict) -> dict | None:
+def _holdings(ctx: C.Ctx, inp: dict) -> dict | None:
     """The bags and bank valued (wowstats.holdings), the advice's held upgrades kept apart; None when nothing
     is read or the read fails (the goal still answers)."""
     if ctx.store is None:
@@ -810,14 +816,14 @@ def _holdings(ctx: T.Ctx, inp: dict) -> dict | None:
     ups = [u["item_id"] for u in inp.get("upgrades") or []
            if any(s.get("kind") in ("bags", "bank") for s in u.get("sources") or [])]
     try:
-        return T.held_valued(ctx, inp["who"]["char"], ups)
-    except (T.SourceError, T.ToolError):
+        return MT.held_valued(ctx, inp["who"]["char"], ups)
+    except (SourceError, C.ToolError):
         return None
 
 
-def t_whats_new(ctx: T.Ctx, args: dict) -> dict:
+def t_whats_new(ctx: C.Ctx, args: dict) -> dict:
     days = int(args.get("days") or 7)
-    char = T.resolve_char(ctx, args).replace(" ", "-")
+    char = R.resolve_char(ctx, args).replace(" ", "-")
     s = analysis.load_state({k: v for k, v in ctx.environ().items() if k.startswith("ANALYSIS_")}, char)
     if not s:
         return {"answer": None, "why": "no play analysis yet for this character (the analyse tool runs one)"}
@@ -852,30 +858,30 @@ def t_whats_new(ctx: T.Ctx, args: dict) -> dict:
             # Held lines (on findings to revalidate) apart: analysis.standing.
             "nudges": (lines := analysis.standing(s, route))["nudges"], "on_hold": lines["on_hold"],
             **({"current_route": routeadvice.current(route)} if route else {}),
-            "updated": s.get("updated"), "age": T.analysis_age(ctx, char),
+            "updated": s.get("updated"), "age": R.analysis_age(ctx, char),
             "note": "Each night every kept finding's SQL runs again on the latest data and its numbers are recomputed, "
                     "except one marked to revalidate: the next analysis judges it again, or retires it."}
 
 
-def t_kb_search(ctx: T.Ctx, args: dict) -> dict:
+def t_kb_search(ctx: C.Ctx, args: dict) -> dict:
     q = str(args.get("query") or "").strip()
     if not q:
-        raise T.ToolError("query is required")
+        raise C.ToolError("query is required")
     k = kb.shared(_env(ctx))
-    offset = T.offset_arg(args)
-    page = k.search_page(q, args.get("kind") or None, T.limit_arg(args, 8, 25), args.get("scope") or None, offset,
+    offset = C.offset_arg(args)
+    page = k.search_page(q, args.get("kind") or None, C.limit_arg(args, 8, 25), args.get("scope") or None, offset,
                          full=bool(args.get("full")))
     if args.get("char"):  # an analysis lane: counted in its coverage
         from wowstats.analysis import drive
 
         drive.note_kb(_env(ctx), str(args["char"]).replace(" ", "-"))
-    return {"query": q, **page, **T.page_info(offset, len(page["results"]), page["total"]),
+    return {"query": q, **page, **C.page_info(offset, len(page["results"]), page["total"]),
             "note": "Each result carries its source (url, source_type, date, confidence, scope: forever or "
                     "classic_fallback). Cite it; a Classic fallback is said to be one. Say a fact's `label` (how "
                     "its sources back it) and, for a dated one, `now` with its day. kb_rule gives a static rule."}
 
 
-def t_kb_rule(ctx: T.Ctx, args: dict) -> dict:
+def t_kb_rule(ctx: C.Ctx, args: dict) -> dict:
     k = kb.shared(_env(ctx))
     name = str(args.get("name") or "").strip()
     r = k.rule(name) if name else None
@@ -888,30 +894,30 @@ def t_kb_rule(ctx: T.Ctx, args: dict) -> dict:
     return {"name": name, "rule": r}
 
 
-def t_rules_in_force(ctx: T.Ctx, args: dict) -> dict:
+def t_rules_in_force(ctx: C.Ctx, args: dict) -> dict:
     """Every balance change in force (wowstats.balance), or those for a
     character, a class, spec, level, mode or mechanic: the full records,
     with old and new values and sources. Advice answers carry the short
     form (`rules_in_force`)."""
     mode = str(args.get("mode") or "").strip().lower()
     if mode and mode not in balance.MODES:
-        raise T.ToolError("mode is pve or pvp (without it: both)")
+        raise C.ToolError("mode is pve or pvp (without it: both)")
     mechanic = str(args.get("mechanic") or "").strip() or None
     if mechanic and mechanic not in balance.MECHANICS:
-        raise T.ToolError(f"mechanic is one of {', '.join(balance.MECHANICS)}")
+        raise C.ToolError(f"mechanic is one of {', '.join(balance.MECHANICS)}")
     cls, spec, level, char, build = args.get("class"), args.get("spec"), args.get("level"), None, None
     if cls and not balance.who(cls)["class"]:
-        raise T.ToolError(f"unknown class {cls!r}")
+        raise C.ToolError(f"unknown class {cls!r}")
     if args.get("char") or ctx.default_char:
         # The character's own class (asked by name, or by a class that is its own) brings its build: the
         # changes naming its talents and spells come first, `yours` (flintstep.talents dropped Stormstrike's).
         # A class asked that isn't the character's lists that class's changes, as before.
-        who_char = T.resolve_char(ctx, args)
+        who_char = R.resolve_char(ctx, args)
         from wowstats.stores import SourceError as ViewsSourceError
 
         try:
             w = T.rules_who(ctx, who_char)
-        except (T.SourceError, ViewsSourceError):  # with a class asked, the list goes out without the build
+        except (SourceError, ViewsSourceError):  # with a class asked, the list goes out without the build
             if not cls:
                 raise
             w = {}
@@ -927,7 +933,7 @@ def t_rules_in_force(ctx: T.Ctx, args: dict) -> dict:
                    "first; each is in force from its date (`when`). `live`: Blizzard gave a window of days."}
 
 
-def t_kb_topics(ctx: T.Ctx, args: dict) -> dict:
+def t_kb_topics(ctx: C.Ctx, args: dict) -> dict:
     """The research catalogue by lane: what each covers, as of when, and its
     open questions; with `lane`, that lane's documents, contradictions and
     open questions in full."""
@@ -951,7 +957,7 @@ def t_kb_topics(ctx: T.Ctx, args: dict) -> dict:
                                                       "confidence": r[7], "scope": r[8], "last_verified": r[9]}
                                                      if kind == "kb-contradiction" else {})}
                          for r in rows if r[1] == kind]
-    lim = T.limit_arg(args, 15, 50)  # a slice: kb_search finds the rest
+    lim = C.limit_arg(args, 15, 50)  # a slice: kb_search finds the rest
     con, opn = pick("kb-contradiction"), pick("kb-open-question")
     return {"lane": lane, **lanes[lane], "contradictions": con[:lim], "open_questions": opn[:lim],
             "truncated": len(con) > lim or len(opn) > lim,
@@ -962,7 +968,7 @@ def _iso(t) -> str | None:
     return datetime.fromtimestamp(t, UTC).isoformat(timespec="minutes") if t else None
 
 
-S = T.schema
+S = C.schema
 # One part of an option (wowstats.plan.price). `do` is free text: a part the
 # server can't price comes back with cant_price, never an error.
 PART = {"type": "object", "properties": {
@@ -976,8 +982,8 @@ PART = {"type": "object", "properties": {
                        "assumed)."},
     "what": {"type": "string", "maxLength": 80, "description": "other: what it is."}},
     "required": ["do"]}
-PLAN_TOOLS: tuple[T.Tool, ...] = (
-    T.Tool("plan_session", "Plan my next hours",
+PLAN_TOOLS: tuple[C.Tool, ...] = (
+    C.Tool("plan_session", "Plan my next hours",
            "A plan for the next N hours (default 3) to choose from: the route's blocks, checkpoints, end level, XP "
            "and gold, town stop, skips and mount (facts), and `options`: the route and up to 2 runners-up priced "
            "like price_options (value, basis, cant_price). By level without Recorder events. Constraints in "
@@ -986,7 +992,7 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
            "days or until, a day-by-day plan to the date; with hours a day alone, to the raid or the day the cap "
            "lands. The words count too: '6-7 h/day' is hours a day (a range at its low end), '5 days' or a date "
            "a horizon. Kept for how_did_my_plan_go.",
-           S({"char": CHAR, "alt": T.ALT, "hours": {"type": "number", "minimum": 0.5, "maximum": 8,
+           S({"char": CHAR, "alt": C.ALT, "hours": {"type": "number", "minimum": 0.5, "maximum": 8,
                                  "description": "How long the first session is, in hours (the route's detail)."},
               "days": {"type": "integer", "minimum": 1,
                        "description": "Plan this many days, day by day (coach.horizon)."},
@@ -999,7 +1005,7 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
                               "description": "Limits in plain words: 'no dungeons', 'only 2h', 'level tailoring', "
                                              "'6-7 h/day', 'the next 5 days'."},
               "context": CONTEXT}), t_plan_session, writes="replaces", footnotes=True),
-    T.Tool("check_plan", "Check a plan write-up",
+    C.Tool("check_plan", "Check a plan write-up",
            "Checks a write-up of the latest plan: lists every number in the text that none of the plan's facts, "
            "priced options or coach holds, and every sentence that breaks the player's own constraints from "
            "plan_session (an activity ruled out, more time than given). A number another tool gave goes in "
@@ -1012,12 +1018,12 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
                             "value": {"type": "string", "maxLength": 40},
                             "tool": {"type": "string", "maxLength": 40, "description": "The tool that gave it."}}}}},
              ("text",)), t_check_plan),
-    T.Tool("how_did_my_plan_go", "Plan vs actual",
+    C.Tool("how_did_my_plan_go", "Plan vs actual",
            "The latest plan against what happened: each checkpoint's planned and actual online time, the end "
            "level, and the calibration it feeds into the next plans. Dungeon forecast errors compare whole trips "
            "by modeled or personal-run basis. xp_order counts observed pairs that kept or reversed their predicted "
            "XP/hour order.", S({"char": CHAR}), t_how_did_my_plan_go),
-    T.Tool("price_options", "Price options for tonight",
+    C.Tool("price_options", "Price options for tonight",
            "Prices up to 4 options for the next N hours: each a list of parts (route, dungeon by legs, other) "
            "run in order. Per part and option: seconds, XP and level, each {v, t, b} with b a key of `bases`; "
            "fits, left_s, the route's XP over the same seconds (vs_default), and cant_price. No options: the "
@@ -1031,22 +1037,22 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
               "wish": {"type": "string", "maxLength": 300,
                        "description": "The player's words for tonight, echoed back unread."}}, ("hours",)),
            t_price_options),
-    T.Tool("next_step", "Next 45 minutes",
+    C.Tool("next_step", "Next 45 minutes",
            "The first 45 minutes of a plan: the block(s), why, a town stop if it falls there, the two quests "
            "most worth dropping.", S({"char": CHAR}), t_next_step),
-    T.Tool("mount_goal", "Mount progress",
+    C.Tool("mount_goal", "Mount progress",
            "Each riding tier from the knowledge base: gold needed, gold now, net gold per hour over recent "
            "sessions and all-time (`rates`, each with spent, income and the unexplained part), three ETAs in "
            "played hours (recent, all-time, income alone) and in levels, `purse_fell`, whether the "
            "character is behind, priced gold options, and `holdings`: what the bags and bank would sell for now "
            "(auction house or vendor prices, top items). For 'what can I sell for my mount'.",
            S({"char": CHAR}), t_mount_goal),
-    T.Tool("whats_new", "New this week",
+    C.Tool("whats_new", "New this week",
            "The play analysis' findings new in the last days, those that held again on newer play, those "
            "dropped, and the nudges. `age`: how old the analysis is, as in play_analysis.",
            S({"char": CHAR, "days": {"type": "integer", "minimum": 1, "maximum": 30,
                                          "description": "How many days back."}}), t_whats_new),
-    T.Tool("kb_search", "Search the knowledge base",
+    C.Tool("kb_search", "Search the knowledge base",
            "Full-text search of the knowledge base (Forever client tables, Polestar's data and guides, the "
            "research catalogue, static rules). Every result has its source: url, source_type, date, confidence "
            "and scope (forever or classic_fallback); a sourced statement or rule also its `label` from its "
@@ -1063,11 +1069,11 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
               "full": {"type": "boolean",
                        "description": "Each result also carries its document's text (`body`, as kb_get serves "
                                       "it): a rule check is one call, no kb_get after."},
-              "limit": T.lim(8, 25), "offset": T.OFFSET,
+              "limit": C.lim(8, 25), "offset": C.OFFSET,
               "char": {**CHAR, "description": "During an analysis run: the character, so the call counts in its "
                                               "coverage."}},
              ("query",)), t_kb_search, writes="counts"),
-    T.Tool("kb_rule", "A static game rule",
+    C.Tool("kb_rule", "A static game rule",
            "One static rule the code uses (e.g. riding.apprentice, rested.accrual), with its value as of today "
            "(a dated rule says its next change: 'raids open 9 Dec 2026, in 3 days'), its `label` from its sources "
            "together, `agree`, `sources` with their quotes, `disagree` and `outranked`, and last_verified; "
@@ -1078,7 +1084,7 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
            S({"name": {"type": "string", "maxLength": 80,
                        "description": "The rule's name, e.g. riding.apprentice. Unknown: the answer lists the "
                                       "nearest names."}}), t_kb_rule),
-    T.Tool("rules_in_force", "Balance changes in force",
+    C.Tool("rules_in_force", "Balance changes in force",
            "Every balance change Blizzard published for Forever (patch notes, hotfixes): date, who it affects "
            "(classes, specs, levels, PvE or PvP), the mechanic, old and new value, the effect and its source. "
            "Changes announced for a later day come apart as `coming`, with their day in words. For the character "
@@ -1094,11 +1100,11 @@ PLAN_TOOLS: tuple[T.Tool, ...] = (
               "mechanic": {"type": "string", "maxLength": 20,
                            "description": "One mechanic: health, healing, mana, damage, honor..."}}),
            t_rules_in_force, footnotes=False),
-    T.Tool("kb_topics", "What the knowledge base covers",
+    C.Tool("kb_topics", "What the knowledge base covers",
            "The research catalogue by lane (game rules, dungeons, levelling, economy and professions, PvP, raids): "
            "statements, rules, contradictions and open questions, each lane as of the day it was checked. With a "
            "lane: its documents, its contradictions with their sources, its open questions.",
            S({"lane": {"type": "string", "maxLength": 40,
                        "description": "A research lane's name (without it: the list of lanes), e.g. dungeons."},
-              "limit": T.lim(15, 50)}), t_kb_topics),
+              "limit": C.lim(15, 50)}), t_kb_topics),
 )

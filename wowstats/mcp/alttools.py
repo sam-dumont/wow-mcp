@@ -9,23 +9,23 @@ from __future__ import annotations
 from wowstats import alt as A
 from wowstats import crafting, farm, options, profcaps
 from wowstats import gear as G
+from wowstats.mcp.geartools import _gear_item
 from wowstats.mcp.proftools import _mats_out, _route_out, _target, _trainers
-from wowstats.mcp.tools import _gear_item
 from wowstats.options import horizon
 from wowstats.plan import dungeonview as D
 from wowstats.plan import vsguide as V
 from wowstats.stores import opt_num
 
-from . import tools as T
+from . import common as C
 
 TOOLS = frozenset({"character_summary", "professions", "plan_session", "gear"})
 
 
-def answer(ctx: T.Ctx, name: str, args: dict) -> dict:
+def answer(ctx: C.Ctx, name: str, args: dict) -> dict:
     try:
         a = A.parse(args.get("alt"))
     except A.AltError as e:
-        raise T.ToolError(str(e)) from None
+        raise C.ToolError(str(e)) from None
     block = A.state(a)
     out = {"character_summary": summary, "professions": professions, "plan_session": plan,
            "gear": gear}[name](a, block, args)
@@ -55,10 +55,10 @@ def summary(a: A.Alt, block: dict, args: dict) -> dict:
 def professions(a: A.Alt, block: dict, args: dict) -> dict:
     want = args.get("profession")
     if want and A.skill_line(want) is None:
-        raise T.ToolError("profession is one of " + ", ".join(sorted(A.skill_names().values())))
+        raise C.ToolError("profession is one of " + ", ".join(sorted(A.skill_names().values())))
     names = [A.skill_names()[A.skill_line(want)]] if want else [p for p, _ in a.professions]
     if not names:
-        raise T.ToolError("name a profession: `profession`, or alt.professions")
+        raise C.ToolError("name a profession: `profession`, or alt.professions")
     ranks = dict(a.professions)
     reach = max((t["cap"] for t in profcaps.tiers() if t.get("need_level") is None or a.level >= t["need_level"]),
                 default=None)
@@ -69,9 +69,9 @@ def professions(a: A.Alt, block: dict, args: dict) -> dict:
         row: dict = {"profession": name, "skill": rank, **({} if rank is not None else {
             "skill_from": "not said: counted from 1, just trained"}), "can_train_to": reach,
             "trainer_ranks": _trainers(line, a.faction)}
-        if T.truthy(args.get("farm")) or args.get("zone"):
+        if C.truthy(args.get("farm")) or args.get("zone"):
             out.append({"profession": name, "farm": farm.spots(line, a.level, args.get("zone") or None,
-                                                              T.offset_arg(args), T.limit_arg(args, 3, 25),
+                                                              C.offset_arg(args), C.limit_arg(args, 3, 25),
                                                               a.faction)})
             continue
         if line not in crafting.NAMES:
@@ -105,7 +105,7 @@ def plan(a: A.Alt, block: dict, args: dict) -> dict:
     from datetime import date
 
     if str(args.get("context") or "").strip().lower() in ("pvp", "max-level-pve") and a.level < 60:
-        raise T.ToolError("for an alt below 60 the plan is levelling: leave context out")
+        raise C.ToolError("for an alt below 60 the plan is levelling: leave context out")
     today = date.fromisoformat(block["as_of"])
     p = block.get("pace") or {}
     hours = opt_num(args.get("hours")) or 3.0
@@ -119,7 +119,7 @@ def plan(a: A.Alt, block: dict, args: dict) -> dict:
         try:
             end = horizon.end_date(today, days, str(until) if until else None)
         except ValueError as e:
-            raise T.ToolError(f"until: {e} (a date YYYY-MM-DD from today on)") from None
+            raise C.ToolError(f"until: {e} (a date YYYY-MM-DD from today on)") from None
         hpd = opt_num(args.get("hours_per_day"))
         if not hpd:
             coach["horizon"] = {"why": "no hours a day: nothing is recorded for this character; say how many hours "
@@ -141,9 +141,9 @@ def gear(a: A.Alt, block: dict, args: dict) -> dict:
     sheet = G.sheet({"class": a.cls, "race": a.race, "faction": a.faction}, {})
     try:
         adv = G.advise(G.reference(), sheet, level=a.level, spec=args.get("spec") or None,
-                       limit=T.limit_arg(args, 10, 40), mode=args.get("mode") or None, pvp=T.truthy(args.get("pvp")))
+                       limit=C.limit_arg(args, 10, 40), mode=args.get("mode") or None, pvp=C.truthy(args.get("pvp")))
     except G.GearError as e:
-        raise T.ToolError(str(e)) from None
+        raise C.ToolError(str(e)) from None
     sp = adv["spec"]
     return {"level": adv["level"], "class": adv["class"], "spec": sp["label"], "spec_from": sp.get("why"),
             "mode": adv["mode"]["label"],

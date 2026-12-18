@@ -764,13 +764,13 @@ def test_with_the_switch_off_the_tool_reads_no_battlenet_build(cat, monkeypatch)
     off, not that there is no build. On: the builds, marked not keepable."""
     from types import SimpleNamespace
 
-    from wowstats.mcp import classtools
+    from wowstats.mcp import classtools, reads
     from wowstats.mcp import tools as T
 
     store = Counted(readings=BNET)
     v = FightViews([], FIGHTS, store=store)
-    monkeypatch.setattr(T, "resolve_char", lambda ctx, args: "Testpriest-Fixture")
-    monkeypatch.setattr(T, "_views", lambda ctx: v)
+    monkeypatch.setattr(reads, "resolve_char", lambda ctx, args: "Testpriest-Fixture")
+    monkeypatch.setattr(reads, "_views", lambda ctx: v)
     monkeypatch.setattr(classtools, "_who", lambda ctx, char: {"class": "PRIEST"})
     off = classtools.t_talent_changes(SimpleNamespace(bnet=False, store=SimpleNamespace(vm_url="http://vm.invalid")), {})
     assert store.asked == 0 and off["fight_builds"]["builds"] == []

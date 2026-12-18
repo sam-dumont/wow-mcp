@@ -5,7 +5,7 @@ import pytest
 
 from tests.mcp import fakes
 from wowstats import ahsource, crafting
-from wowstats.mcp import tools
+from wowstats.mcp import geartools, tools
 from wowstats.mcp.store import Store
 
 
@@ -80,7 +80,7 @@ def test_resale_at_226_values_owned_bolts_and_compares_actual_bag_variants(ctx, 
     g = {"early": None, "sheet": sheet, "held": {"counts": {"bags": {4339: 3}, "bank": {}}},
          "market": {"scan": {"day": "2026-12-05", "faction": "Alliance", "ruleset": "PvE"},
                     "latest": prices, "items": prices}}
-    monkeypatch.setattr(tools, "_gear_inputs", lambda *args: g)
+    monkeypatch.setattr(geartools, "_gear_inputs", lambda *args: g)
 
     def call(item):
         out = tools.call(ctx, "professions", {"char": fakes.CHAR, "profession": "Tailoring", "target": 240,
@@ -194,7 +194,7 @@ def test_a_gathering_profession_is_answered_not_refused(ctx, monkeypatch, asked)
                              {"name": "Skinning", "rank": 100, "max_rank": 150}], "faction": "Alliance"}
     g = {"early": None, "sheet": sheet, "held": None,
          "market": {"scan": {"day": "2026-12-05"}, "latest": prices, "items": prices}}
-    monkeypatch.setattr(tools, "_gear_inputs", lambda *args: g)
+    monkeypatch.setattr(geartools, "_gear_inputs", lambda *args: g)
     (p,) = tools.call(ctx, "professions", {"char": fakes.CHAR, "profession": asked})["professions"]
     assert p["profession"] == asked and p["gathering"] and p["trainer_ranks"] and p["where"]
     if asked == "Herbalism":
@@ -253,7 +253,7 @@ def test_several_items_craft_or_buy_in_one_call(ctx, monkeypatch):
              "recipes": [{"profession": "Tailoring", "known": [8802]}], "faction": "Alliance"}
     g = {"early": None, "sheet": sheet, "level": 30, "held": {"counts": {"bags": {4305: 7}, "bank": {}}},
          "market": None}
-    monkeypatch.setattr(tools, "_gear_inputs", lambda *args: g)
+    monkeypatch.setattr(geartools, "_gear_inputs", lambda *args: g)
     out = tools.call(ctx, "professions", {"char": fakes.CHAR,
                                           "items": ["Crimson Silk Robe", 4318, "Copper Chain Belt", "silk"]})
     robe, gloves, belt, silk = out["items"]
@@ -288,7 +288,7 @@ def test_the_artisan_enchanting_trainer_inside_uldaman_is_said_first_and_plainly
              "faction": "Alliance"}
     g = {"early": None, "sheet": sheet, "level": 38, "zone": "Stormwind City", "held": None, "market": None,
          "log": set(), "done": set(), "weights": None}
-    monkeypatch.setattr(tools, "_gear_inputs", lambda *args: g)
+    monkeypatch.setattr(geartools, "_gear_inputs", lambda *args: g)
     (p,) = tools.call(ctx, "professions", {"char": fakes.CHAR, "profession": "Enchanting"})["professions"]
     tn = p["train_next"]
     assert (tn["rank"], tn["trainer"]["name"], tn["hard"]) == (4, "Annora", True)

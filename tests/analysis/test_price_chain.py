@@ -26,7 +26,7 @@ import pytest
 
 from tests.analysis.test_semantic_stage2 import CHAR, Asked, iso, rec
 from wowstats import classguide, spending
-from wowstats.mcp import classtools
+from wowstats.mcp import classtools, reads
 from wowstats.mcp import tools as T
 
 TRAINER = 912  # an Alliance warrior trainer (data/class-reference.json)
@@ -69,7 +69,7 @@ def test_another_characters_window_never_prices_this_one(a):
 
 def test_every_surface_gives_a_rank_the_same_price(a, monkeypatch):
     m = T.Metrics(a.layer, a.ro)
-    monkeypatch.setattr(T, "metrics", lambda ctx, char: m)
+    monkeypatch.setattr(reads, "metrics", lambda ctx, char: m)
     sem = {r[0]: (r[1], r[2], r[3]) for r in every(a, "SELECT spell_id, cost_copper, cost_from, status "
                                                                "FROM sem_class_spells")}
     prepared = {r[0]: (r[1], r[2]) for r in every(a, "SELECT spell_id, copper, basis_kind FROM class_rank_prices")}

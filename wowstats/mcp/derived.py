@@ -27,7 +27,8 @@ from dataclasses import replace
 
 from wowstats.plan import store
 
-from . import tools as T
+from . import common as C
+from . import reads as R
 
 SELF = "check_plan"
 # Unit conversions an operand may use without a source: minutes and seconds
@@ -164,12 +165,12 @@ def check(derived: list, held: set[float]) -> tuple[list[dict], list[str]]:
     return rows, problems
 
 
-def held_numbers(ctx: T.Ctx, args: dict) -> set[float]:
+def held_numbers(ctx: C.Ctx, args: dict) -> set[float]:
     """The numbers the latest plan's facts and priced options hold, and the
     ones declared in `other`."""
     from . import plantools
 
-    char = T.resolve_char(ctx, args).replace(" ", "-")
+    char = R.resolve_char(ctx, args).replace(" ", "-")
     p = store.latest(plantools._env(ctx), char) or {}
     values = [*(p.get("facts") or {}).values(), *(p.get("option_facts") or {}).values()]
     values += [o.get("value") for o in args.get("other") or [] if isinstance(o, dict)]
@@ -179,7 +180,7 @@ def held_numbers(ctx: T.Ctx, args: dict) -> set[float]:
 def wrap(fn):
     """check_plan with `derived`: recompute each, let the ones that hold
     (and their constants) through the text check, report them apart."""
-    def t_check_plan(ctx: T.Ctx, args: dict) -> dict:
+    def t_check_plan(ctx: C.Ctx, args: dict) -> dict:
         derived = args.get("derived") if isinstance(args.get("derived"), list) else []
         if not derived:
             return fn(ctx, args)

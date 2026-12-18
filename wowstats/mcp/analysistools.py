@@ -26,30 +26,32 @@ from wowstats import kbrows
 from wowstats.analysis import drive, kb, routing, semantic
 from wowstats.analysis.lanes import LANE_IDS
 
+from . import common as C
+from . import reads as R
 from . import tools as T
 
-CHAR = T.CHAR
+CHAR = C.CHAR
 
 
-def _env(ctx: T.Ctx) -> dict:
+def _env(ctx: C.Ctx) -> dict:
     return ctx.environ()
 
 
-def _char(ctx: T.Ctx, args: dict) -> str:
-    return T.resolve_char(ctx, args).replace(" ", "-")
+def _char(ctx: C.Ctx, args: dict) -> str:
+    return R.resolve_char(ctx, args).replace(" ", "-")
 
 
-def _run_char(ctx: T.Ctx, args: dict) -> str:
+def _run_char(ctx: C.Ctx, args: dict) -> str:
     """The tools that read or change a run name its character every time:
     falling back to the default one sent a run about one character's
     questions to another's database (first Sonnet run, 2026-11-18)."""
     if not str(args.get("char") or "").strip():
-        raise T.ToolError("char is required: the character this run is about, as analysis_brief and "
+        raise C.ToolError("char is required: the character this run is about, as analysis_brief and "
                           "analysis_progress name it")
     return _char(ctx, args)
 
 
-def _query_char(ctx: T.Ctx, args: dict) -> str:
+def _query_char(ctx: C.Ctx, args: dict) -> str:
     """query_metric's and play_sql's character: a call inside a run (`run` or `lane` named, or the server's lane
     runner) names it (_run_char); an ad-hoc question defaults it like every other tool (resolve_char). The
     refusal outside a run cost the 9 Dec eval three failed calls."""
@@ -58,7 +60,7 @@ def _query_char(ctx: T.Ctx, args: dict) -> str:
     return _char(ctx, args)
 
 
-def t_analyse(ctx: T.Ctx, args: dict) -> dict:
+def t_analyse(ctx: C.Ctx, args: dict) -> dict:
     from . import prompts
 
     char = _char(ctx, args)
@@ -68,7 +70,7 @@ def t_analyse(ctx: T.Ctx, args: dict) -> dict:
             **({"routing": rt} if rt else {}), "progress": drive.progress(_env(ctx), char, ctx.store)}
 
 
-def t_analysis_brief(ctx: T.Ctx, args: dict) -> dict:
+def t_analysis_brief(ctx: C.Ctx, args: dict) -> dict:
     try:
         with drive.lane_scope(args.get("lane")):
             return drive.brief(_env(ctx), _char(ctx, args), str(args.get("section") or "") or None,
@@ -76,7 +78,7 @@ def t_analysis_brief(ctx: T.Ctx, args: dict) -> dict:
                                bool(args.get("restart")), ctx.store, run_id=_run_id(args),
                                lanes=args.get("lanes"))
     except ValueError as e:
-        raise T.ToolError(str(e)) from None
+        raise C.ToolError(str(e)) from None
 
 
 def bounded_brief(out: dict, args: dict) -> dict:
@@ -135,10 +137,10 @@ def bounded_brief(out: dict, args: dict) -> dict:
     return result
 
 
-def t_play_sql(ctx: T.Ctx, args: dict) -> dict:
+def t_play_sql(ctx: C.Ctx, args: dict) -> dict:
     q = str(args.get("query") or "")
     if not q.strip():
-        raise T.ToolError("query is required")
+        raise C.ToolError("query is required")
     char, page = _query_char(ctx, args), int(args.get("page") or 1)
     with drive.lane_scope(args.get("lane")):
         out = drive.sql(_env(ctx), char, q, page, int(args.get("page_size") or 40), ctx.store, run_id=_run_id(args))
@@ -186,7 +188,7 @@ def _line(text: str | None) -> str:
     return t if len(t) <= LINE_CHARS else t[:LINE_CHARS - 1].rsplit(" ", 1)[0] + "…"
 
 
-def t_list_metrics(ctx: T.Ctx, args: dict) -> dict:
+def t_list_metrics(ctx: C.Ctx, args: dict) -> dict:
     """The semantic layer's catalogue: an index without a filter, full
     definitions for the metrics and views a filter picks."""
     cat = semantic.catalogue()
@@ -194,7 +196,7 @@ def t_list_metrics(ctx: T.Ctx, args: dict) -> dict:
     views = semantic.views()
     names = args.get("names")
     if names is not None and (not isinstance(names, list) or not all(isinstance(n, str) for n in names)):
-        raise T.ToolError("names is a list of metric or view names, e.g. [\"played_s\", \"per_level\"]")
+        raise C.ToolError("names is a list of metric or view names, e.g. [\"played_s\", \"per_level\"]")
     model = str(args.get("model") or "").strip()
     search = str(args.get("search") or "").strip().lower()
     if not (names or model or search):
@@ -221,12 +223,12 @@ def t_list_metrics(ctx: T.Ctx, args: dict) -> dict:
                        "input schema; a filtered call here also gives their grammar."}
     known_models = {m["model"] for m in cat["metrics"]} | {m["model"] for m in store}
     if model and model not in known_models:
-        raise T.ToolError(f"unknown model {model!r}: list_metrics without arguments lists the models")
+        raise C.ToolError(f"unknown model {model!r}: list_metrics without arguments lists the models")
     if names:
         known = {m["name"] for m in cat["metrics"]} | {m["name"] for m in store} | set(views)
         bad = [n for n in names if n not in known]
         if bad:
-            raise T.ToolError(f"unknown metric or view {', '.join(map(repr, bad))}: list_metrics without "
+            raise C.ToolError(f"unknown metric or view {', '.join(map(repr, bad))}: list_metrics without "
                               "arguments lists them")
 
     def keep(m: dict) -> bool:
@@ -256,7 +258,7 @@ def t_list_metrics(ctx: T.Ctx, args: dict) -> dict:
             "how": METRIC_HOW}
 
 
-def t_query_metric(ctx: T.Ctx, args: dict) -> dict:
+def t_query_metric(ctx: C.Ctx, args: dict) -> dict:
     q = {k: _obj(args[k]) if k in ("where",) else args[k] for k in
          ("metrics", "group_by", "where", "grain", "since", "until", "order_by", "limit") if k in args}
     with drive.lane_scope(args.get("lane")):
@@ -264,7 +266,7 @@ def t_query_metric(ctx: T.Ctx, args: dict) -> dict:
     if out.get("refused") == "lane":
         return {"error": out["error"]}
     if "error" in out:  # an unknown metric, a bad filter: the call failed, so it says so (isError)
-        raise T.ToolError(out["error"])
+        raise C.ToolError(out["error"])
     if not args.get("show_sql"):  # the SQL on request: 2 KB a call nobody reads in a lane (propose_finding re-runs it)
         out = {k: v for k, v in out.items() if k not in ("sql", "params")}
     return {**out, "coverage": T.coverage_for(ctx, out["char"])}
@@ -280,10 +282,10 @@ def _obj(v):
     return v
 
 
-def t_propose_finding(ctx: T.Ctx, args: dict) -> dict:
+def t_propose_finding(ctx: C.Ctx, args: dict) -> dict:
     f = _obj(args.get("finding"))
     if not isinstance(f, dict):
-        raise T.ToolError("finding must be an object (analysis_brief's finding_shape)")
+        raise C.ToolError("finding must be an object (analysis_brief's finding_shape)")
     if args.get("sql"):
         f = {**f, "sql": args["sql"]}
     if args.get("metric_query"):
@@ -292,7 +294,7 @@ def t_propose_finding(ctx: T.Ctx, args: dict) -> dict:
         return drive.propose(_env(ctx), _run_char(ctx, args), f, ctx.store, _run_id(args))
 
 
-def t_analysis_submit(ctx: T.Ctx, args: dict) -> dict:
+def t_analysis_submit(ctx: C.Ctx, args: dict) -> dict:
     with drive.lane_scope(args.get("lane")):
         return drive.submit(_env(ctx), _run_char(ctx, args), str(args.get("pass") or ""), _obj(args.get("answer")),
                             ctx.store, _run_id(args), str(args.get("missing") or "").strip() or None)
@@ -302,11 +304,11 @@ def _run_id(args: dict) -> str | None:
     return str(args.get("run") or "").strip() or None
 
 
-def t_analysis_progress(ctx: T.Ctx, args: dict) -> dict:
+def t_analysis_progress(ctx: C.Ctx, args: dict) -> dict:
     return drive.progress(_env(ctx), _char(ctx, args), ctx.store)
 
 
-def t_dashboard_refresh(ctx: T.Ctx, args: dict) -> dict:
+def t_dashboard_refresh(ctx: C.Ctx, args: dict) -> dict:
     """Refresh the caller's dashboard on the client: the caller's own model
     runs the analysis (`analyse`'s procedure, the same tools), so it costs
     the server nothing. It used to queue a run of the server's model, and the
@@ -335,7 +337,7 @@ def t_dashboard_refresh(ctx: T.Ctx, args: dict) -> dict:
             **out, "server_automatic_refresh": server}
 
 
-def warm(ctx: T.Ctx, args: dict) -> bool:
+def warm(ctx: C.Ctx, args: dict) -> bool:
     """The call's character already has its workspace open (no build ahead):
     the MCP answers it inline rather than as a task (wowstats.mcp.tasks)."""
     c = str(args.get("char") or "").strip().replace(" ", "-")
@@ -347,16 +349,16 @@ def _ids(args: dict, cap: int) -> list[str]:
     if isinstance(args.get("id"), str) and args["id"].strip():  # kb_get's single id: what clients send (#668)
         ids = [args["id"].strip(), *(ids if isinstance(ids, list) else [])]
     if not isinstance(ids, list) or not ids:
-        raise T.ToolError("ids is a list of kind:id strings, e.g. [\"npc:1234\", \"quest:56\"]")
+        raise C.ToolError("ids is a list of kind:id strings, e.g. [\"npc:1234\", \"quest:56\"]")
     return [str(i) for i in ids][:cap]
 
 
-def _note_kb(ctx: T.Ctx, args: dict) -> None:
+def _note_kb(ctx: C.Ctx, args: dict) -> None:
     if str(args.get("char") or "").strip():
         drive.note_kb(_env(ctx), _char(ctx, args))
 
 
-def t_kb_get(ctx: T.Ctx, args: dict) -> dict:
+def t_kb_get(ctx: C.Ctx, args: dict) -> dict:
     if args.get("subject"):  # a subject's research rows, whole, with their quotes (the brief's kb_facts index)
         _note_kb(ctx, args)
         return kbrows.subject_page(str(args["subject"]), int(args.get("page") or 1))
@@ -365,7 +367,7 @@ def t_kb_get(ctx: T.Ctx, args: dict) -> dict:
     return {"documents": kb.shared(_env(ctx)).get(ids)}
 
 
-def t_kb_lookup(ctx: T.Ctx, args: dict) -> dict:
+def t_kb_lookup(ctx: C.Ctx, args: dict) -> dict:
     ids = _ids(args, 100)
     _note_kb(ctx, args)
     k = kb.shared(_env(ctx))
@@ -392,7 +394,7 @@ def _guard(fn):
                 # publishes; answering "none" let a client conclude there
                 # was no run (CI: the evaluation's first_pass, whenever the
                 # build was still going).
-                raise T.AnswerBuildingError(str(e), e.retry) from None
+                raise C.AnswerBuildingError(str(e), e.retry) from None
             return {"answer": None, "why": str(e)}
         except LookupError as e:
             return {"answer": None, "why": str(e)}
@@ -400,7 +402,7 @@ def _guard(fn):
     return wrapped
 
 
-S = T.schema
+S = C.schema
 GOALS = {"type": "string", "maxLength": 600,
          "description": "The player's own words for what they want from the game; kept for the next runs."}
 # Lanes at once, one subagent each: every call of a subagent names its lane.
@@ -432,15 +434,15 @@ LANES = {"type": "array", "items": {"type": "string", "enum": list(LANE_IDS)}, "
          "description": "Run only these lanes (a focused run, e.g. [\"deaths\", \"pulls\"] for \"why do I "
                         "die\"): `routing` in analyse's and the start's answer names them for the goals. A new "
                         "run; with a run open on other lanes, add restart."}
-ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
-    T.Tool("analyse", "Analyse my play",
+ANALYSIS_TOOLS: tuple[C.Tool, ...] = (
+    C.Tool("analyse", "Analyse my play",
            "Start the play analysis of a character, or go on with the open run: you (the model) run it lane by "
            "lane with the tools below, the server judges every finding. Returns the procedure, where the run "
            "stands, and with goals (\"why do I die\", \"gold for dual spec\") the lanes that answer them "
            "(`routing`). The same as the `analyse` prompt, for clients without prompts; dashboard_refresh returns it "
            "for the character whose analysis is most out of date.",
            S({"char": CHAR, "goals": GOALS}), _guard(t_analyse)),
-    T.Tool("analysis_brief", "Analysis brief",
+    C.Tool("analysis_brief", "Analysis brief",
            "The play analysis' brief: start (the rules, the ten lanes in order, and the lane to do now: its "
            "question, the time at stake and the facts the server measured, each with an id to cite), lane (that "
            "lane again), synthesis (every lane distilled, after the last), schema (the tables play_sql reads, "
@@ -455,7 +457,7 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
               "restart": {"type": "boolean", "description": "Drop the open run and start a new one."},
               "lanes": LANES}),
            _guard(t_analysis_brief), writes="replaces", task=True),
-    T.Tool("play_sql", "Query the play database",
+    C.Tool("play_sql", "Query the play database",
            "One read-only DuckDB SELECT on the character's analysis database. Governed views first: per_level, "
            "per_session, per_zone, per_dungeon, per_trip, per_guide, per_quest, per_slot (list_metrics `views`), "
            "named metrics one row per key; the next guide step: route_position; raw tables (analysis_brief "
@@ -469,7 +471,7 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
                             "description": "Rows per page (default 40)."}, "lane": LANE, "run": RUN},
              ("char", "query")),
            _guard(t_play_sql), writes="counts", task=True),
-    T.Tool("list_metrics", "Metric catalogue",
+    C.Tool("list_metrics", "Metric catalogue",
            "The semantic layer's catalogue. Without arguments: an index (each model in one line with its "
            "metrics' names; the views per grain play_sql reads; dimensions, grains). With names, model or search: full "
            "definitions (kind, unit, caveats, dimensions) and the views' columns. Time at a level: played_s "
@@ -480,7 +482,7 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
               "search": {"type": "string", "maxLength": 80,
                          "description": "Words in a metric's name or description, e.g. death."}}),
            _guard(t_list_metrics)),
-    T.Tool("query_metric", "Query a metric",
+    C.Tool("query_metric", "Query a metric",
            "Named metrics (list_metrics) grouped by dimensions, filtered, cut by a time grain: the server "
            "compiles the question from the declared model and runs it read-only on the character's data. "
            "Returns the rows and each metric's definition and caveats; with show_sql, the SQL and its "
@@ -505,7 +507,7 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
               "show_sql": {"type": "boolean", "description": "Also return the compiled SQL and its parameters."},
               "lane": LANE, "run": RUN}, ("char", "metrics")),
            _guard(t_query_metric), writes="counts", task=True),
-    T.Tool("propose_finding", "Propose a finding",
+    C.Tool("propose_finding", "Propose a finding",
            "Hand one finding to the judge: its evidence is a lane's fact (`fact`: its id; the server fills the "
            "numbers and adds the row's caveat), a query_metric call or one SQL. The judge re-runs it, checks the "
            "values, the action and the KB ids, then stores it or says why not. Every measured number is a "
@@ -524,7 +526,7 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
               "lane": LANE, "run": RUN},
              ("char", "finding")),
            _guard(t_propose_finding), writes="replaces", task=True),
-    T.Tool("analysis_submit", "Hand in a lane or the synthesis",
+    C.Tool("analysis_submit", "Hand in a lane or the synthesis",
            "Hand in a lane ({lane, read, findings}: the answer brings the next lane, after the last one the "
            "synthesis) or the synthesis ({keep, drop, findings, nudges, patterns, clashes, driver}; drop: each "
            "finding left out, with why). The server checks it and answers with what comes next.",
@@ -533,20 +535,20 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
               "answer": {"type": "object", "description": "The answer, in the shape analysis_brief gives."},
               "lane": SUBMIT_LANE, "run": RUN, "missing": MISSING},
              ("char", "pass", "answer")), _guard(t_analysis_submit), writes="replaces"),
-    T.Tool("analysis_progress", "Analysis progress",
+    C.Tool("analysis_progress", "Analysis progress",
            "Where the analysis run stands (lanes done and open, failed lanes with why, queries, findings "
            "proposed, verified, refused with why), the next step, the last run and nightly recheck. `resumes`: "
            "what going on keeps when the run sat an hour or was another driver's. While the server runs it, "
            "driving calls answer refused: second_driver, with who and where.",
            S({"char": CHAR}), _guard(t_analysis_progress)),
-    T.Tool("dashboard_refresh", "Refresh my dashboard",
+    C.Tool("dashboard_refresh", "Refresh my dashboard",
            "Refresh your dashboard (How you play) on the client: you, the calling model, run the analysis; it "
            "costs the server nothing and starts nothing there. Returns `analyse`'s procedure for the character "
            "most out of date (or `char`), `do`, and `then` for the others; the accepted synthesis refreshes the "
            "dashboard and resets its timer. Also: the server's automatic refreshes, the install's "
            "budget and yours.",
            S({"char": CHAR, "goals": GOALS}), _guard(t_dashboard_refresh)),
-    T.Tool("kb_get", "Knowledge base documents",
+    C.Tool("kb_get", "Knowledge base documents",
            "Full knowledge base documents by id (kind:id, e.g. npc:1234, quest:56, note:xp-sources), up to 10, each "
            "with its source. Or `subject` (a typed id from the analysis brief's kb_facts index, e.g. dungeon:1583, "
            "game:riding): that subject's open research facts and notes, each with its quote and source, paged.",
@@ -556,7 +558,7 @@ ANALYSIS_TOOLS: tuple[T.Tool, ...] = (
               "subject": {"type": "string", "description": "A research subject id, e.g. dungeon:1583, class:MAGE."},
               "page": {"type": "integer", "minimum": 1, "description": "The subject's page (default 1)."}}, ()),
            _guard(t_kb_get), writes="counts"),
-    T.Tool("kb_lookup", "Names for ids",
+    C.Tool("kb_lookup", "Names for ids",
            "Names for up to 100 ids at once (kind:id: spell, item, quest, npc, zone...); null when the knowledge "
            "base doesn't have it.",
            S({"char": CHAR, "ids": {"type": "array", "items": {"type": "string"}, "maxItems": 100,

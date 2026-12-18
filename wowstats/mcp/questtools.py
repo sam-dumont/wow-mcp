@@ -14,7 +14,8 @@ from __future__ import annotations
 from wowstats import forever
 from wowstats import questplaces as QP
 
-from . import tools as T
+from . import common as C
+from . import reads as R
 
 MAX = 20
 
@@ -23,30 +24,30 @@ NOTE = ("Coordinates are the zone map's x, y in percent (the game's map, /way in
         "guides send the player to. An item objective lists its top sources with the drop chance in percent.")
 
 
-def _char_inputs(ctx: T.Ctx, args: dict) -> dict:
+def _char_inputs(ctx: C.Ctx, args: dict) -> dict:
     from .plantools import _inputs
 
     try:
         return _inputs(ctx, args)
     except LookupError as e:
-        raise T.ToolError(f"no data for the character yet ({e}): search by quest, zone or level instead") from None
+        raise C.ToolError(f"no data for the character yet ({e}): search by quest, zone or level instead") from None
 
 
-def t_quests(ctx: T.Ctx, args: dict) -> dict:
+def t_quests(ctx: C.Ctx, args: dict) -> dict:
     if not QP.available():
         return {"available": False, "why": "data/quest-places.json.gz isn't in this install",
                 "instead": "kb_lookup quest:<id> has the quest's text without coordinates"}
-    near, open_ = T.truthy(args.get("near")), T.truthy(args.get("open"))
+    near, open_ = C.truthy(args.get("near")), C.truthy(args.get("open"))
     text = (args.get("quest") or "").strip()
     zs = args.get("zones")
     if zs is not None and (not isinstance(zs, list) or not all(isinstance(z, str) for z in zs)):
-        raise T.ToolError("zones is a list of zone names, e.g. [\"Westfall\", \"Redridge\"]")
+        raise C.ToolError("zones is a list of zone names, e.g. [\"Westfall\", \"Redridge\"]")
     # One zone or several (#716): each a part of a zone name, in the order asked.
     zones = list(dict.fromkeys(n for z in [args.get("zone") or "", *(zs or [])] if (n := z.strip().lower())))
     lo, hi = args.get("from_level"), args.get("to_level")
     if not (text or zones or near or open_ or lo is not None or hi is not None):
         open_ = True  # nothing asked: the character's quest log
-    limit, offset = T.limit_arg(args, MAX, MAX), T.offset_arg(args)
+    limit, offset = C.limit_arg(args, MAX, MAX), C.offset_arg(args)
     quests = QP.data()["quests"]
 
     inp = _char_inputs(ctx, args) if (near or open_ or args.get("char")) else None
@@ -81,7 +82,7 @@ def t_quests(ctx: T.Ctx, args: dict) -> dict:
     if near:
         here = QP.world(pos["map_id"], pos["x"], pos["y"]) if pos else None
         if here is None:
-            raise T.ToolError("the character's last position isn't on a zone map we know (or none is recorded yet): "
+            raise C.ToolError("the character's last position isn't on a zone map we know (or none is recorded yet): "
                               "search by zone instead")
         # Quests it can take or is on: not done, and at its level (the game's min_level).
         keep = []
@@ -119,8 +120,8 @@ def t_quests(ctx: T.Ctx, args: dict) -> dict:
             if missing and not r["done"] and i not in log:
                 r["requires_not_done"] = {"quest_ids": missing}
         rows.append(r)
-    who = {"char": (inp.get("who") or {}).get("char") or T.resolve_char(ctx, args)} if inp is not None else {}
-    out: dict = {**who, **T.page_info(offset, len(rows), len(ids)), "quests": rows}
+    who = {"char": (inp.get("who") or {}).get("char") or R.resolve_char(ctx, args)} if inp is not None else {}
+    out: dict = {**who, **C.page_info(offset, len(rows), len(ids)), "quests": rows}
     if len(zones) > 1:
         # Every zone asked with its count (filters above applied), none left out: 0 is "none there".
         out["by_zone"] = {z: sum(1 for i in ids if hit[i] == z) for z in zones}
@@ -136,8 +137,8 @@ def t_quests(ctx: T.Ctx, args: dict) -> dict:
     return out
 
 
-QUEST_TOOLS: tuple[T.Tool, ...] = (
-    T.Tool("quests", "Quest places",
+QUEST_TOOLS: tuple[C.Tool, ...] = (
+    C.Tool("quests", "Quest places",
            "Where a quest is picked up, handed in and done, with map coordinates: giver and turn-in (npc, object or "
            "item), each objective's target with its spawn points or an item's top drop sources and chance, level, "
            "min level, side, XP and the prerequisite quests. Search by `quest` (name part or id), `zone` or `zones` "
@@ -145,7 +146,7 @@ QUEST_TOOLS: tuple[T.Tool, ...] = (
            "(nearest to the character's last position, in yards: what it can take now, or the work of a quest in "
            "its log), `open` (the character's quest log, also what no filter gives), and a level range. Up to 20 "
            "quests a page.",
-           T.schema({"char": T.CHAR,
+           C.schema({"char": C.CHAR,
                      "quest": {"type": "string", "description": "Part of a quest name, or a quest id."},
                      "zone": {"type": "string", "description": "Part of a zone name, e.g. Westfall."},
                      "zones": {"type": "array", "items": {"type": "string"},
@@ -159,6 +160,6 @@ QUEST_TOOLS: tuple[T.Tool, ...] = (
                                     "description": "Lowest quest level."},
                      "to_level": {"type": "integer", "minimum": 1, "maximum": 80,
                                   "description": "Highest quest level."},
-                     "limit": T.lim(MAX, MAX), "offset": T.OFFSET}),
+                     "limit": C.lim(MAX, MAX), "offset": C.OFFSET}),
            t_quests),
 )

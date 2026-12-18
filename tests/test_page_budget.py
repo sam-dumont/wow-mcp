@@ -30,6 +30,7 @@ from tests import degraded as D
 from tests.conftest import build_whole
 from wowstats import eventcache, eventstore, prebuilt, stores, ui
 from wowstats.analysis import copies, semantic
+from wowstats.mcp import reads
 from wowstats.mcp import tools as T
 from wowstats.mcp.store import Store as MStore
 
@@ -323,8 +324,8 @@ def test_a_costly_tool_answer_reads_no_events_again(demo, built, name, monkeypat
     from wowstats import plan
 
     monkeypatch.setattr(plan, "_CACHE", {})
-    monkeypatch.setattr(T, "_VIEWS", {})
-    monkeypatch.setattr(T, "_MISSING", {})
+    monkeypatch.setattr(reads, "_VIEWS", {})
+    monkeypatch.setattr(reads, "_MISSING", {})
     monkeypatch.setattr(eventcache, "FRESH_S", math.inf)
     monkeypatch.setattr(eventcache, "EventCache", functools.partial(eventcache.EventCache, fresh_s=math.inf))
     for cache in list(eventcache._SHARED.values()):  # the caches the module's set already made

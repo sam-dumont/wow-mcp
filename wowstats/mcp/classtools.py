@@ -10,32 +10,35 @@ from wowstats.stores import opt_num
 
 from .. import fightmix
 from ..stores import SNAPSHOT_SORT, newest, pick_sheet, sheet_rows
+from . import common as C
+from . import reads as R
 from . import tools as T
+from .store import parse_t
 
-CHAR = T.CHAR
+CHAR = C.CHAR
 
 
-def _who(ctx: T.Ctx, char: str) -> dict:
+def _who(ctx: C.Ctx, char: str) -> dict:
     """The character's class, race, side and level, and its talents now
     (T.current_talents: Battle.net's, else the newest whole build an addon
     read, with `source`, `at` and `status`; None when no source has the
     build)."""
     st = ctx.store
-    snap = sheet_rows(T.one_row(st), T.cf(char))
-    last = st.logs(f"{T.rec(char)} kind:in(xp, level) | fields _time, level | sort by (_time desc) | limit 1",
+    snap = sheet_rows(C.one_row(st), C.cf(char))
+    last = st.logs(f"{C.rec(char)} kind:in(xp, level) | fields _time, level | sort by (_time desc) | limit 1",
                    limit=1)
-    sheet = st.logs(f'feed:="wow-gear" {T.cf(char)} | fields _time, at_basis, source_id, class, race, faction '
+    sheet = st.logs(f'feed:="wow-gear" {C.cf(char)} | fields _time, at_basis, source_id, class, race, faction '
                     f"| {SNAPSHOT_SORT} | limit 1", limit=1)
     s, r, g = pick_sheet(snap), (last or [{}])[0], newest(sheet)
-    who = {**T.who(ctx, char), **{k: g[k] for k in ("class", "race", "faction") if g.get(k)},
+    who = {**R.who(ctx, char), **{k: g[k] for k in ("class", "race", "faction") if g.get(k)},
            **{k: s[k] for k in ("class", "race", "faction") if s.get(k)}}
-    newer = r if T.parse_t(r.get("_time")) >= T.parse_t(s.get("_time")) else s
+    newer = r if parse_t(r.get("_time")) >= parse_t(s.get("_time")) else s
     who["level"] = opt_num(newer.get("level")) or opt_num(s.get("level")) or opt_num(r.get("level"))
-    who["talents"], _ = T.current_talents(ctx, char, who.get("class"))
+    who["talents"], _ = R.current_talents(ctx, char, who.get("class"))
     return who
 
 
-def _spellbook(ctx: T.Ctx, char: str) -> dict | None:
+def _spellbook(ctx: C.Ctx, char: str) -> dict | None:
     """What the character knows of its class trainer's ranks, by spell (the
     semantic layer's class_spells: learned, missing, talent or unknown, the
     basis, and `sources`: each source that showed a rank known, in the
@@ -43,7 +46,7 @@ def _spellbook(ctx: T.Ctx, char: str) -> dict | None:
     player's casts in the combat log). None when no rank is known learned
     or missing (no source has one): every rank is unknown, and the guide
     says so."""
-    m = T.metrics(ctx, char)
+    m = R.metrics(ctx, char)
     if m is None:
         return None
     rows = m.ask(metrics=["spells_trainable_now"],
@@ -55,12 +58,12 @@ def _spellbook(ctx: T.Ctx, char: str) -> dict | None:
             "sources": [s for s in ("altoholic", "learn", "combatlog") if any(r["spell_source"] == s for r in rows)]}
 
 
-def _prices(ctx: T.Ctx, char: str) -> dict | None:
+def _prices(ctx: C.Ctx, char: str) -> dict | None:
     """What each rank of the class costs this character now, {spell:
     (copper, basis_kind, None)}: the prepared class_rank_prices through the
     semantic layer's class_spells (wowstats.spending.rank_prices, the chain
     gold_spend uses). None without the prepared data."""
-    m = T.metrics(ctx, char)
+    m = R.metrics(ctx, char)
     if m is None:
         return None
     rows = m.ask(metrics=["spells_trainable_now"], group_by=["spell_id", "training_rank_copper", "training_cost_from"])
@@ -81,15 +84,15 @@ PATH_KEEP = ("class", "level", "race", "faction", "spec", "talent_path_source", 
              "reference_guides", "talents_from", "respec", "talents", "contradictions", "kb", "note")
 
 
-def t_class_guide(ctx: T.Ctx, args: dict) -> dict:
+def t_class_guide(ctx: C.Ctx, args: dict) -> dict:
     cls = str(args.get("class") or "").strip()
     who: dict = {}
     char = None
     if not cls or args.get("char") or ctx.default_char:
         try:
-            char = T.resolve_char(ctx, args)
+            char = R.resolve_char(ctx, args)
             who = _who(ctx, char)
-        except T.ToolError:
+        except C.ToolError:
             if not cls:
                 raise
     asked = cls or who.get("class")
@@ -102,14 +105,14 @@ def t_class_guide(ctx: T.Ctx, args: dict) -> dict:
     level = opt_num(args.get("level")) or who.get("level") or 1
     to_level = opt_num(args.get("to_level"))
     if to_level is not None and int(to_level) < int(level):
-        raise T.ToolError(f"to_level ({int(to_level)}) is below the level asked ({int(level)})")
+        raise C.ToolError(f"to_level ({int(to_level)}) is below the level asked ({int(level)})")
     own = bool(who.get("class")) and int(level) == int(who.get("level") or 0)
     try:
         g = classguide.guide(asked, int(level), who.get("race"), who.get("faction"), who.get("talents"),
                              _spellbook(ctx, char) if own else None, _prices(ctx, char) if own else None,
                              to_level=int(to_level) if to_level is not None else None)
     except ValueError as e:
-        raise T.ToolError(str(e)) from None
+        raise C.ToolError(str(e)) from None
     if to_level is not None:
         # The talent path over a range (#715): the path and what says why, not the brackets' advice (one a
         # level, as class_guide without to_level gives it), so the whole path stays under the cap.
@@ -175,7 +178,7 @@ META_HOW = ("score: 0-100, the weighted mean of the parts measured (talents 40, 
             "get ready for an event within 4 weeks that concerns the character (advice, not part of the score).")
 
 
-def t_class_meta(ctx: T.Ctx, args: dict) -> dict:
+def t_class_meta(ctx: C.Ctx, args: dict) -> dict:
     """The state of the meta for a class and spec (wowstats.classmeta), and,
     for the character, how close it is to it."""
     cls = str(args.get("class") or "").strip()
@@ -183,12 +186,12 @@ def t_class_meta(ctx: T.Ctx, args: dict) -> dict:
     char = None
     if not cls or args.get("char") or ctx.default_char:
         try:
-            char = T.resolve_char(ctx, args)
-        except T.ToolError:
+            char = R.resolve_char(ctx, args)
+        except C.ToolError:
             if not cls:
                 raise
     if char:
-        v = T._views(ctx)
+        v = R._views(ctx)
         v.own_aliases(char)  # the character's aliases (Name-Realm and Name Realm are one)
         data = v.char(char)
         hd = dict(data.get("header") or {})
@@ -209,16 +212,16 @@ def t_class_meta(ctx: T.Ctx, args: dict) -> dict:
                 data = {**data, "spec": {**(data.get("spec") or {}), "name": spec}}
             a = v.meta(char, data, cite=True, cov=T.coverage_for(ctx, char))
             if not a.get("available"):
-                raise T.ToolError(a.get("why") or "no meta for this class yet")
+                raise C.ToolError(a.get("why") or "no meta for this class yet")
             return {**a, "how": META_HOW}
     if not cls:
-        raise T.ToolError("the character's class isn't known yet: name one with `class`")
+        raise C.ToolError("the character's class isn't known yet: name one with `class`")
     if not classguide.token(cls):
-        raise T.ToolError(f"unknown class {cls!r}: one of {', '.join(x.title() for x in classguide.CLASSES)}")
+        raise C.ToolError(f"unknown class {cls!r}: one of {', '.join(x.title() for x in classguide.CLASSES)}")
     level = opt_num(args.get("level"))
     d = classmeta.describe(cls, spec, int(level) if level else None, cite=True)
     if not d:
-        raise T.ToolError(f"the knowledge base has no meta for {cls} yet")
+        raise C.ToolError(f"the knowledge base has no meta for {cls} yet")
     return {"char": None, "meta": d, "adherence": None,
             "how": "Another class than the character's: the meta only, no adherence. " + META_HOW}
 
@@ -236,30 +239,30 @@ NEWS_HOW = ("Each item is one line in our own words from the weekly knowledge-ba
             "points) and the change's mechanic; rules_in_force has each change with its own `do`.")
 
 
-def t_news(ctx: T.Ctx, args: dict) -> dict:
+def t_news(ctx: C.Ctx, args: dict) -> dict:
     """What's up on Forever this week (or since a day), for the character
     or a class/level/role."""
     since = str(args.get("since") or "").strip() or None
     if since and not news.DAY.match(since):
-        raise T.ToolError("since is YYYY-MM-DD")
+        raise C.ToolError("since is YYYY-MM-DD")
     week = str(args.get("week") or "").strip() or None
     if week and not news.DAY.match(week):
-        raise T.ToolError("week is YYYY-MM-DD")
+        raise C.ToolError("week is YYYY-MM-DD")
     cls = str(args.get("class") or "").strip() or None
     if cls and not classguide.token(cls):
-        raise T.ToolError(f"unknown class {cls!r}: one of {', '.join(x.title() for x in classguide.CLASSES)}")
+        raise C.ToolError(f"unknown class {cls!r}: one of {', '.join(x.title() for x in classguide.CLASSES)}")
     level = opt_num(args.get("level"))
     role = args.get("role") or None
     category = str(args.get("category") or "").strip().lower() or None
     if category and category not in (*news.CATEGORIES, "community"):
-        raise T.ToolError(f"unknown category {category!r}: one of {', '.join((*news.CATEGORIES, 'community'))}")
+        raise C.ToolError(f"unknown category {category!r}: one of {', '.join((*news.CATEGORIES, 'community'))}")
     chars = []
     char = None
     who = None
     if not (level or role) and (args.get("char") or ctx.default_char):
         try:
-            char = T.resolve_char(ctx, args)
-        except T.ToolError:
+            char = R.resolve_char(ctx, args)
+        except C.ToolError:
             char = None
         if char:
             who = _who(ctx, char)
@@ -339,7 +342,7 @@ TALENT_HOW = ("Every source of the talent history, none hidden (sources): what e
               "in the conversation, with the build's source and dates.")
 
 
-def t_talent_changes(ctx: T.Ctx, args: dict) -> dict:
+def t_talent_changes(ctx: C.Ctx, args: dict) -> dict:
     """How the talents changed (wowstats.views.talent_history), for the
     caller's own account: the state history's sources (WoWSims Exporter's
     saves, the Recorder's learned talent spells, Altoholic's spellbook) and
@@ -347,10 +350,10 @@ def t_talent_changes(ctx: T.Ctx, args: dict) -> dict:
     never kept. The same answer as the character page, and the build in
     force at each fight (Views.fight_builds), Battle.net's among them only
     behind that switch."""
-    char = T.resolve_char(ctx, args)
-    views = T._views(ctx)
+    char = R.resolve_char(ctx, args)
+    views = R._views(ctx)
     who = _who(ctx, char)
-    h = views.talent_history(char, who.get("class"), live=bool(T.bnet_vm_url(ctx)))
+    h = views.talent_history(char, who.get("class"), live=bool(R.bnet_vm_url(ctx)))
     fights = {**views.fight_builds(char, h), "keepable": False}
     changes = h["changes"]
     # Each build beside class_meta's target at its level (#718), the changes and fight builds copied, never the
@@ -358,8 +361,8 @@ def t_talent_changes(ctx: T.Ctx, args: dict) -> dict:
     if meta := _vs_meta(who, changes, fights.get("builds") or []):
         changes, fights["builds"] = meta.pop("changes"), meta.pop("builds")
     srcs = h["sources"]
-    if not T.bnet_vm_url(ctx) and ctx.store.vm_url:
-        srcs = [*srcs, {"source": "battlenet", "name": "Battle.net", "status": "unavailable", "why": T.BNET_OFF,
+    if not R.bnet_vm_url(ctx) and ctx.store.vm_url:
+        srcs = [*srcs, {"source": "battlenet", "name": "Battle.net", "status": "unavailable", "why": R.BNET_OFF,
                         "last_read": None}]
     # Whether Battle.net's builds were among the ones tried, said with the fights: off is not "no build".
     bn = next((x for x in srcs if x["source"] == "battlenet"), None)
@@ -449,13 +452,13 @@ def _vs_meta(who: dict, changes: list[dict], builds: list[dict]) -> dict | None:
 
 
 CLASS_TOOLS = (
-    T.Tool("class_guide", "Class guide",
+    C.Tool("class_guide", "Class guide",
            "How to level the character's class at its level on Forever: spec, talent picks (reference: guide "
            "consensus), trainer spells to buy now and next, priced, and where, stats, solo "
            "play, dungeon role, class quests, mistakes, the respec moment. Each statement sourced (date, "
            "confidence, scope); contradictions listed. `class` and `level` ask about another; `to_level`: the "
            "talent path from the level to it instead, one pick a point (talent_path).",
-           T.schema({"char": CHAR,
+           C.schema({"char": CHAR,
                      "class": {"type": "string", "description": "A class to ask about instead of the character's, "
                                                                 "e.g. mage."},
                      "level": {"type": "integer", "minimum": 1, "maximum": 60,
@@ -464,31 +467,31 @@ CLASS_TOOLS = (
                                   "description": "A target level: the talent path from the level to it in one "
                                                  "answer, e.g. 60."}}),
            t_class_guide),
-    T.Tool("class_meta", "State of the meta",
+    C.Tool("class_meta", "State of the meta",
            "How close am I to the meta? The Forever meta for the character's class and spec (specs, build, "
            "stats, gear, enchants, consumables, professions, recent changes; sourced and dated) and a 0-100 "
            "score with its parts and the top gaps, each with where to fix it. `class` asks about another "
            "class, without the score.",
-           T.schema({"char": CHAR,
+           C.schema({"char": CHAR,
                      "class": {"type": "string", "description": "A class to ask about instead of the character's."},
                      "spec": {"type": "string", "description": "A spec (talent tree) to ask about, e.g. Fury. "
                                                                "Default: the character's, else the levelling one."},
                      "level": {"type": "integer", "minimum": 1, "maximum": 60,
                                "description": "Another class's level to ask about."}}),
            t_class_meta),
-    T.Tool("talent_changes", "Talent changes",
+    C.Tool("talent_changes", "Talent changes",
            "How the character's talents changed, from every source: ForeverDB's captures, the Recorder's "
            "learned talent spells (to the second), Altoholic, WoWSims Exporter, Battle.net's last 3 weeks. Each "
            "change: source, how exact, window, points per tree, talents gained or dropped. Each source: current, "
            "outpaced, behind, no_events or unavailable. fight_builds: the build at each fight, "
            "never kept.",
-           T.schema({"char": CHAR}), t_talent_changes),
-    T.Tool("news", "This week on Forever",
+           C.schema({"char": CHAR}), t_talent_changes),
+    C.Tool("news", "This week on Forever",
            "New on Forever: this week's news digest (patches, hotfixes, class changes, openings, phases, "
            "known issues), or everything since a day, what concerns the character first; what is coming, with "
            "its announced day or 'announced, no date'; and what players say (community: opinions). "
            "Sourced, dated. `class`, `level`, `role` filter instead; `category` keeps one.",
-           T.schema({"char": CHAR,
+           C.schema({"char": CHAR,
                      "since": {"type": "string", "pattern": r"^\d{4}-\d{2}-\d{2}$",
                                "description": "Everything said since this day (YYYY-MM-DD) instead of one week."},
                      "week": {"type": "string", "pattern": r"^\d{4}-\d{2}-\d{2}$",
