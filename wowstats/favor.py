@@ -20,6 +20,7 @@ from functools import cache
 
 from wowstats import forever, kbcache
 from wowstats.kb import api
+from wowstats.kb import rules as kbrules
 from wowstats.money import price_text
 
 STANDINGS = ("Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted")
@@ -50,9 +51,8 @@ def _cite(r: dict) -> dict:
 @cache
 def _widths() -> dict[int, int]:
     """Points in each standing from Neutral up, by reaction (the KB rule the rules file names)."""
-    from wowstats.analysis import kb
-
-    v = (kb.static_rule(_rule("standing_widths").get("kb_rule") or "reputation.thresholds") or {}).get("value") or {}
+    name = _rule("standing_widths").get("kb_rule") or "reputation.thresholds"
+    v = (kbrules.static_rule(name) or {}).get("value") or {}
     out = {REACTION[n.capitalize()]: int(v[n]) for n in ("neutral", "friendly", "honored", "revered")
            if isinstance(v.get(n), int | float)}
     return out

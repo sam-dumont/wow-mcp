@@ -53,7 +53,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from wowstats import forever
-from wowstats.analysis import kbschema
+from wowstats.kb import schema as kbschema
 
 from . import classguide, kbcache
 from .kb import api
@@ -100,7 +100,7 @@ _SYSTEM_WORDS = (("world_buffs", re.compile(r"\b(?:buffs?|Darkmoon|Tribute)\b"))
                  ("dungeon_mobs", re.compile(r"\bdungeons?\b", re.I)))
 # The subjects that are a class's own kit (the others are the world's: game:, dungeon:, battleground:).
 KIT = ("talent:", "spell:", "class:")
-QUOTE_WORDS = 15  # the licence rule's longest quote (wowstats.analysis.kbschema.QUOTE_WORDS)
+QUOTE_WORDS = 15  # the licence rule's longest quote (wowstats.kb.schema.QUOTE_WORDS)
 
 _lock = threading.Lock()
 _cache: dict = {}

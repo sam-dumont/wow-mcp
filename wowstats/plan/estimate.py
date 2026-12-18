@@ -1331,9 +1331,9 @@ def ah_towns() -> tuple[str, ...]:
     Booty Bay, Everlook). Any other town has none, whatever its vendors: the
     plan sent the player to sell in Powderfuse Port, which has the Black
     Market only (analyst A/B, 2026-11-29)."""
-    from wowstats.analysis.kb import static_rule
+    from wowstats.kb import rules as kbrules
 
-    neutral = ((static_rule(AH_RULE) or {}).get("value") or {}).get("neutral_locations") or []
+    neutral = ((kbrules.static_rule(AH_RULE) or {}).get("value") or {}).get("neutral_locations") or []
     return (*CITIES, *(str(n) for n in neutral))
 
 

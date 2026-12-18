@@ -37,6 +37,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from wowstats import favor, forever, kbcache, profcaps, trainers, travel
+from wowstats.kb import rules as kbrules
 from wowstats.money import price_text
 from wowstats.stores import parse_t
 
@@ -646,10 +647,8 @@ def describe_professions(gear: dict, books: list, skills: dict, side: str | None
     on the guide, the next rank and where to train it, said first when the only trainer is hard to reach
     (trainers.train_next, the professions tool's own: Annora inside Uldaman, a hostile town, another
     continent)."""
-    from wowstats import insights
-
     who = who_from({**gear, "recipes": books}, None, None)
-    tiers = insights.next_tiers()
+    tiers = profcaps.next_tiers()
     for prof in gear["professions"]:
         line, rank, cap = prof.get("skill_id"), prof.get("rank"), prof.get("max_rank")
         if seen := skills.get(line):
@@ -867,9 +866,7 @@ def quest_rank(line: int, side: str | None = None) -> dict | None:
     """A rank a quest teaches instead of a trainer (Artisan Cooking: Clamlette Surprise, from Dirge Quikcleave in
     Gadgetzan at skill 225 and level 35), from the knowledge base's rule, the character's side's giver:
     {rank, max, from, quest, npc, needs_level, rule, label, source_url}; None for a profession it doesn't name."""
-    from wowstats.analysis import kb
-
-    r = kb.static_rule(ARTISAN_QUESTS) or {}
+    r = kbrules.static_rule(ARTISAN_QUESTS) or {}
     row = next((x for x in r.get("value") or [] if isinstance(x, dict) and x.get("profession") == NAMES.get(line)),
                None)
     if not row:
@@ -1137,11 +1134,9 @@ def farm_source(item_name: str | None) -> dict | None:
     """Where a material drops, from the knowledge base's rule (cloth by the level and kind of the creatures
     that drop it): {from, rule, label, source_url}; None for a material the rule doesn't name. The price
     says what it costs; this says where to farm it instead."""
-    from wowstats.analysis import kb
-
     if not item_name:
         return None
-    r = kb.static_rule(FARM_RULE) or {}
+    r = kbrules.static_rule(FARM_RULE) or {}
     row = next((x for x in r.get("value") or [] if isinstance(x, dict) and x.get("cloth") == item_name), None)
     if not row:
         return None

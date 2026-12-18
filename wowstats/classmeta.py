@@ -32,9 +32,10 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 from wowstats import news
-from wowstats.analysis import kb, kbschema
-from wowstats.analysis.kbfacts import AUTHORITY
 from wowstats.insights import item_ref, source_ref
+from wowstats.kb import rules as kbrules
+from wowstats.kb import schema as kbschema
+from wowstats.kb.facts import AUTHORITY
 
 from . import classguide, kbcache, kbrows
 from .kb import api
@@ -331,7 +332,7 @@ def dps_ranking(cls: str) -> dict | None:
     simulator on the client's data, dated): each spec's place of all ranked,
     its DPS and share of the top spec, and the top spec, with the source
     (#667: class_meta served prose only)."""
-    r = kb.static_rule(DPS_RANKING) or {}
+    r = kbrules.static_rule(DPS_RANKING) or {}
     rows = [x for x in r.get("value") or [] if isinstance(x, dict)]
     mine = [x for x in rows if x.get("class") == cls]
     if not mine:

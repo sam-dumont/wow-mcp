@@ -83,8 +83,8 @@ import researchfacts  # noqa: E402
 
 import web  # noqa: E402
 from wowstats import kbrows, news  # noqa: E402
-from wowstats.analysis import kbschema  # noqa: E402
 from wowstats.kb import api  # noqa: E402
+from wowstats.kb import schema as kbschema  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 STATE = "watch.json"  # the watchers' state; `verified` is the re-verification's

@@ -117,112 +117,150 @@ def _source(ref: Reference, s: dict, who: Who, info: dict, item_id: int | None =
     pvp = is_pvp(s)
     if pvp and not (who.pvp or who.pvp_mode):
         return None
-    tag = {"pvp": True, **({"by_playing": True} if who.pvp_mode else {})} if pvp else {}
     if s["kind"] == "quest":
-        q = (ref.data.get("quests") or {}).get(str(s["quest"]))
-        if not q:
-            return None
-        if who.side and q.get("side") in (1, 2) and q["side"] != who.side:
-            return None
-        if q.get("race") and who.race_id and not (q["race"] >> (who.race_id - 1)) & 1:
-            return None
-        bit = ((ref.gear.get("CLASSES") or {}).get(who.cls) or {}).get("bit")
-        if q.get("class") and bit and not (q["class"] // bit) % 2:
-            return None
-        if s["quest"] in who.done:
-            return None
-        fq = forever.quest(s["quest"]) or {}
-        # What the quest really takes (wowstats.questwork): where the route
-        # does it, its chain, its foe, its dungeon; its effort is that work's.
-        dungeon = (forever.area(forever.quest_dungeon(s["quest"])) or {}).get("name") if q.get("dungeon") else None
-        work = questwork.facts(s["quest"], who.pos or questwork.Position(level=who.level, done=who.done),
-                               level=q.get("level") or fq.get("level"),
-                               dungeon=dungeon or ("a dungeon" if q.get("dungeon") else None))
-        work_effort = work.pop("effort")
-        return {"kind": "quest", "quest_id": s["quest"], "name": q.get("name") or fq.get("name"),
-                "zone": q.get("zone_name") or forever.quest_zone(s["quest"]), "part": fq.get("part"),
-                "level": q.get("level"), "req_level": q.get("req"), "dungeon": bool(q.get("dungeon")),
-                "choices": len(q.get("choices") or []), "work": work,
-                "work_says": questwork.says(work, who.level), "work_effort": work_effort, **_basis(s)}
+        return _quest_source(ref, s, who)
     if s["kind"] == "drop":
-        summon = (forever.data().get("summons") or {}).get(str(s.get("npc")))
-        if summon and not who.bags.issuperset(summon["items"]):
-            return None
-        # Whether the zone is a dungeon or a raid, and its level range as the
-        # game's Group Finder gives it (data/forever-reference.json): Forever's
-        # own instances (City of Dalaran) included.
-        a = forever.area(s.get("zone")) or {}
-        out = {"kind": "drop", "boss": s.get("npc_name") if s.get("npc") or s.get("via") else None,
-               "npc_id": s.get("npc") or None, "zone": s.get("zone_name") or a.get("name"),
-               "chance_pct": s.get("pct"), "dungeon": a.get("instance") == "dungeon", **_basis(s)}
-        if s.get("world"):  # a random world drop: no creature, maybe a level range
-            out.update(world=True, levels_drop=[s["level_min"], s["level_max"]] if s.get("level_max") else None)
-        elif s.get("npc") and not a.get("instance"):
-            # A creature in the open world: its name, levels and rank from
-            # forever-db (questwork.creature); ForeverDB.net names a creature
-            # it has no name for "NPC 268423", which is no name.
-            foe = questwork.creature(s["npc"])
-            if not out["boss"] or re.fullmatch(r"NPC \d+", str(out["boss"])):
-                out["boss"] = foe.get("name")
-            out["zone"] = out["zone"] or foe.get("zone")
-            if foe.get("name"):
-                out["foe"] = {k: foe[k] for k in ("levels", "rank", "elite") if k in foe}
-            # No zone and no level in the data: it spawns nowhere yet
-            # (forever-db 2026.11.2 names Zalfan Moonshadow, places it nowhere).
-            out["unplaced"] = not (out["zone"] or foe.get("level"))
-        if summon:
-            out["basis"] = ", ".join(filter(None, (out.get("basis"), summon["note"])))
-        if s.get("rare"):
-            out["rare"] = True
-        if a.get("instance"):
-            out["instance"] = a["instance"]
-            if a.get("levels"):
-                out["levels"] = a["levels"]
-            if a.get("ideal"):  # when players go: Polestar's "For your level" starts there (wowstats.plan.vsguide)
-                out["ideal"] = a["ideal"]
-            # A dungeon run in wings: the wing the boss stands in, with its
-            # own range (wowstats.plan.wings), so the Overview's move names
-            # the Dungeons panel's line.
-            w = _wing_area(a, s.get("npc"))
-            if w:
-                out.update(zone=w["name"], levels=w["levels"], **({"ideal": w["ideal"]} if "ideal" in w else {}))
-        return out
+        return _drop_source(s, who)
     if s["kind"] == "craft":
-        prof = s.get("profession")
-        rank = who.professions.get(str(prof).lower()) if prof else None
-        known = recipe_known(who, prof, s.get("spell"))
-        name = (ref.data.get("names") or {}).get(str(item_id)) or forever.item_name(item_id) if item_id else None
-        pattern = pattern_in_bags(who, name) if known is not True else None
-        # "Make it now" needs the recipe as well as the skill: a pattern in
-        # the bags is learnt first, an unknown one is a find, and with no
-        # recipe list (no DataStore_Crafts) it is never claimed.
-        return {"kind": "craft", "profession": prof, "skill": None, "spell_id": s.get("spell"),
-                "your_rank": rank, "skill_ok": True if rank is not None and known else None,
-                "known": known, "pattern_item_id": pattern,
-                "can_make": rank is not None and known is True, **_basis(s)}
+        return _craft_source(ref, s, who, item_id)
     # ForeverDB's other kinds: a vendor, a reputation's quartermaster, a PvP
     # rank's, a container. The other side's are left out.
     if s.get("side") and who.side and _SIDE.get(s["side"]) not in (None, who.side):
         return None
-    if s["kind"] == "vendor":
-        return {"kind": "vendor", "npc_id": s.get("npc"), "name": s.get("npc_name"), "zone": s.get("zone_name"),
-                "map": s.get("map"), "x": s.get("x"), "y": s.get("y"), "price_copper": s.get("price") or None,
-                **({"reputation_id": s["reputation"]} if s.get("reputation") else {}), **_basis(s), **tag}
-    if s["kind"] == "reputation":
-        return {"kind": "reputation", "faction_id": s.get("faction"), "name": s.get("faction_name"),
-                "standing": s.get("standing"), **rep_check(who, s.get("faction"), s.get("standing")), **_basis(s),
-                **tag}
-    if s["kind"] == "pvp":
-        rank = s.get("rank")
-        have = who.pvp_rank
-        return {"kind": "pvp", "rank": rank, "your_rank": have,
-                "met": None if have is None or rank is None else have >= rank, **_basis(s), **tag}
-    if s["kind"] == "container":
-        return {"kind": "container", "name": s.get("name"), "container_item_id": s.get("item"),
-                **({"object_id": s["object_id"]} if s.get("object_id") else {}),
-                **({"zone": (forever.area(s["zone"]) or {}).get("name")} if s.get("zone") else {}),
-                "object": bool(s.get("object")), "chance_pct": s.get("pct"), **_basis(s)}
-    return None
+    line = _OTHER_SOURCES.get(s["kind"])
+    if line is None:
+        return None
+    return line(s, who, {"pvp": True, **({"by_playing": True} if who.pvp_mode else {})} if pvp else {})
+
+
+def _quest_open(ref: Reference, s: dict, who: Who, q: dict) -> bool:
+    """Whether the character can take the quest: its side, race and class, and not handed in yet."""
+    if who.side and q.get("side") in (1, 2) and q["side"] != who.side:
+        return False
+    if q.get("race") and who.race_id and not (q["race"] >> (who.race_id - 1)) & 1:
+        return False
+    bit = ((ref.gear.get("CLASSES") or {}).get(who.cls) or {}).get("bit")
+    if q.get("class") and bit and not (q["class"] // bit) % 2:
+        return False
+    return s["quest"] not in who.done
+
+
+def _quest_source(ref: Reference, s: dict, who: Who) -> dict | None:
+    q = (ref.data.get("quests") or {}).get(str(s["quest"]))
+    if not q or not _quest_open(ref, s, who, q):
+        return None
+    fq = forever.quest(s["quest"]) or {}
+    # What the quest really takes (wowstats.questwork): where the route
+    # does it, its chain, its foe, its dungeon; its effort is that work's.
+    dungeon = (forever.area(forever.quest_dungeon(s["quest"])) or {}).get("name") if q.get("dungeon") else None
+    work = questwork.facts(s["quest"], who.pos or questwork.Position(level=who.level, done=who.done),
+                           level=q.get("level") or fq.get("level"),
+                           dungeon=dungeon or ("a dungeon" if q.get("dungeon") else None))
+    work_effort = work.pop("effort")
+    return {"kind": "quest", "quest_id": s["quest"], "name": q.get("name") or fq.get("name"),
+            "zone": q.get("zone_name") or forever.quest_zone(s["quest"]), "part": fq.get("part"),
+            "level": q.get("level"), "req_level": q.get("req"), "dungeon": bool(q.get("dungeon")),
+            "choices": len(q.get("choices") or []), "work": work,
+            "work_says": questwork.says(work, who.level), "work_effort": work_effort, **_basis(s)}
+
+
+def _drop_source(s: dict, who: Who) -> dict | None:
+    summon = (forever.data().get("summons") or {}).get(str(s.get("npc")))
+    if summon and not who.bags.issuperset(summon["items"]):
+        return None
+    # Whether the zone is a dungeon or a raid, and its level range as the
+    # game's Group Finder gives it (data/forever-reference.json): Forever's
+    # own instances (City of Dalaran) included.
+    a = forever.area(s.get("zone")) or {}
+    out = {"kind": "drop", "boss": s.get("npc_name") if s.get("npc") or s.get("via") else None,
+           "npc_id": s.get("npc") or None, "zone": s.get("zone_name") or a.get("name"),
+           "chance_pct": s.get("pct"), "dungeon": a.get("instance") == "dungeon", **_basis(s)}
+    if s.get("world"):  # a random world drop: no creature, maybe a level range
+        out.update(world=True, levels_drop=[s["level_min"], s["level_max"]] if s.get("level_max") else None)
+    elif s.get("npc") and not a.get("instance"):
+        _open_world_foe(out, s["npc"])
+    if summon:
+        out["basis"] = ", ".join(filter(None, (out.get("basis"), summon["note"])))
+    if s.get("rare"):
+        out["rare"] = True
+    if a.get("instance"):
+        _instance_drop(out, a, s.get("npc"))
+    return out
+
+
+def _open_world_foe(out: dict, npc: int) -> None:
+    """A creature in the open world: its name, levels and rank from forever-db (questwork.creature);
+    ForeverDB.net names a creature it has no name for "NPC 268423", which is no name."""
+    foe = questwork.creature(npc)
+    if not out["boss"] or re.fullmatch(r"NPC \d+", str(out["boss"])):
+        out["boss"] = foe.get("name")
+    out["zone"] = out["zone"] or foe.get("zone")
+    if foe.get("name"):
+        out["foe"] = {k: foe[k] for k in ("levels", "rank", "elite") if k in foe}
+    # No zone and no level in the data: it spawns nowhere yet
+    # (forever-db 2026.11.2 names Zalfan Moonshadow, places it nowhere).
+    out["unplaced"] = not (out["zone"] or foe.get("level"))
+
+
+def _instance_drop(out: dict, a: dict, npc) -> None:
+    """A dungeon or raid drop: the instance, its levels and when players go."""
+    out["instance"] = a["instance"]
+    if a.get("levels"):
+        out["levels"] = a["levels"]
+    if a.get("ideal"):  # when players go: Polestar's "For your level" starts there (wowstats.plan.vsguide)
+        out["ideal"] = a["ideal"]
+    # A dungeon run in wings: the wing the boss stands in, with its
+    # own range (wowstats.plan.wings), so the Overview's move names
+    # the Dungeons panel's line.
+    w = _wing_area(a, npc)
+    if w:
+        out.update(zone=w["name"], levels=w["levels"], **({"ideal": w["ideal"]} if "ideal" in w else {}))
+
+
+def _craft_source(ref: Reference, s: dict, who: Who, item_id: int | None) -> dict:
+    prof = s.get("profession")
+    rank = who.professions.get(str(prof).lower()) if prof else None
+    known = recipe_known(who, prof, s.get("spell"))
+    name = (ref.data.get("names") or {}).get(str(item_id)) or forever.item_name(item_id) if item_id else None
+    pattern = pattern_in_bags(who, name) if known is not True else None
+    # "Make it now" needs the recipe as well as the skill: a pattern in
+    # the bags is learnt first, an unknown one is a find, and with no
+    # recipe list (no DataStore_Crafts) it is never claimed.
+    return {"kind": "craft", "profession": prof, "skill": None, "spell_id": s.get("spell"),
+            "your_rank": rank, "skill_ok": True if rank is not None and known else None,
+            "known": known, "pattern_item_id": pattern,
+            "can_make": rank is not None and known is True, **_basis(s)}
+
+
+def _vendor_source(s: dict, who: Who, tag: dict) -> dict:
+    return {"kind": "vendor", "npc_id": s.get("npc"), "name": s.get("npc_name"), "zone": s.get("zone_name"),
+            "map": s.get("map"), "x": s.get("x"), "y": s.get("y"), "price_copper": s.get("price") or None,
+            **({"reputation_id": s["reputation"]} if s.get("reputation") else {}), **_basis(s), **tag}
+
+
+def _reputation_source(s: dict, who: Who, tag: dict) -> dict:
+    return {"kind": "reputation", "faction_id": s.get("faction"), "name": s.get("faction_name"),
+            "standing": s.get("standing"), **rep_check(who, s.get("faction"), s.get("standing")), **_basis(s),
+            **tag}
+
+
+def _pvp_source(s: dict, who: Who, tag: dict) -> dict:
+    rank = s.get("rank")
+    have = who.pvp_rank
+    return {"kind": "pvp", "rank": rank, "your_rank": have,
+            "met": None if have is None or rank is None else have >= rank, **_basis(s), **tag}
+
+
+def _container_source(s: dict, who: Who, tag: dict) -> dict:
+    return {"kind": "container", "name": s.get("name"), "container_item_id": s.get("item"),
+            **({"object_id": s["object_id"]} if s.get("object_id") else {}),
+            **({"zone": (forever.area(s["zone"]) or {}).get("name")} if s.get("zone") else {}),
+            "object": bool(s.get("object")), "chance_pct": s.get("pct"), **_basis(s)}
+
+
+# ForeverDB's kinds past quests, drops and crafts, each its line (a PvP reward's carries the PvP tag).
+_OTHER_SOURCES = {"vendor": _vendor_source, "reputation": _reputation_source, "pvp": _pvp_source,
+                  "container": _container_source}
 
 
 # One build's _source answers (source_memo): the page builds ~26 gear

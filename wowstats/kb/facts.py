@@ -45,7 +45,7 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 
-from . import kbschema
+from . import schema as kbschema
 
 AUTHORITY = ("client", "official", "datamined", "guide", "press", "community", "commercial")
 PLURAL = {"client": "client tables", "official": "official pages", "datamined": "datamined sources",

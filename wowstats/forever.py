@@ -350,9 +350,9 @@ def game_lookups(docs=None, meta=None) -> _GameLookups:
     with _lock:
         if _game_lookups is None:
             if docs is None:
-                from wowstats.analysis.kb import packaged
+                from wowstats.kb import rules as kbrules
 
-                docs, meta = packaged()
+                docs, meta = kbrules.packaged()
             items = {d["id"]: d["body"] for d in docs if d.get("kind") == "item"}
             starters, names, ranks = {}, {}, {}
             for d in docs:

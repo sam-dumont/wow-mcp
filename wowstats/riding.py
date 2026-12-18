@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import json
 
-from wowstats.analysis import kb
+from wowstats.kb import rules as kbrules
 
 from .stores import num, opt_num, parse_t
 
@@ -102,7 +102,7 @@ def class_route(skill: int, who: dict, done=(), log=()) -> dict | None:
     cls, side = (who.get("class") or "").upper(), who.get("faction")
     if cls not in ("PALADIN", "WARLOCK") or side not in ("Alliance", "Horde"):
         return None
-    rule = kb.static_rule("riding.class_quests") or {}
+    rule = kbrules.static_rule("riding.class_quests") or {}
     for row in (rule.get("value") or {}).get("routes", []):
         if row["cls"] != cls or row["skill"] != skill or row.get("faction", side) != side:
             continue

@@ -380,7 +380,7 @@ def probe_of(rows: list[dict]) -> tuple:
 
 @functools.cache
 def map_sizes() -> dict:
-    """The KB's map frames (kb.packaged's ui_map), as the analysis builds with."""
+    """The KB's map frames (kbrules.packaged's ui_map), as the analysis builds with."""
     return forever.game_lookups().map_sizes
 
 

@@ -160,7 +160,7 @@ def test_every_file_a_model_mode_writes_is_on_the_list(tmp_path):
     the list the job may merge alone", while that mode writes it. Each writer of the official, review, refresh
     and sweep modes is run into an empty KB here, and every document it writes must be one a run's changes file
     may name (tools/kb/allowed.py kb_document)."""
-    from wowstats.analysis import kbschema
+    from wowstats.kb import schema as kbschema
 
     lifecycle, community, sweep = load("lifecycle"), load("community"), load("sweep")
     tree = lifecycle.load()

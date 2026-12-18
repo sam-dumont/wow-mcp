@@ -15,9 +15,10 @@ import pytest
 
 from tests import kbtest
 from tests.mcp import fakes
-from wowstats import balance, pvpguide
-from wowstats.analysis import kb, kbschema
+from wowstats import balance, kbcheck, pvpguide
 from wowstats.kb import api
+from wowstats.kb import rules as kbrules
+from wowstats.kb import schema as kbschema
 from wowstats.mcp import tools
 from wowstats.mcp.store import Store
 
@@ -66,7 +67,7 @@ def effects(block):
 
 def test_the_shipped_records_pass_the_schema_and_agree_with_the_weights():
     doc = api.document("balance.json")
-    assert kbschema.check_file(doc, ALLOW) == []
+    assert kbcheck.check_file(doc, ALLOW) == []
     assert len(balance.records()) == len(doc["records"])  # none refused at load
     judgments = json.loads((ROOT / "data" / "level-weights-judgments.json").read_text(encoding="utf-8"))
     assert balance.ruleset_disagreements(judgments["ruleset"], doc["records"]) == []
@@ -378,12 +379,12 @@ def test_battleground_levels_come_from_the_client_table():
 def test_a_normal_ruleset_character_gets_battleground_guidance():
     from wowstats import forever
 
-    gates = {**kb.static_rule("bg.entry_levels")["value"], **{k: v[0] for k, v in forever.battlegrounds().items()}}
-    world = kb.static_rule("world_pvp.by_ruleset")["value"]
+    gates = {**kbrules.static_rule("bg.entry_levels")["value"], **{k: v[0] for k, v in forever.battlegrounds().items()}}
+    world = kbrules.static_rule("world_pvp.by_ruleset")["value"]
     g = pvpguide.guidance("Name-CAMWOW EU5 Realm 3 PvE", 60)
     assert g["ruleset"] == "Normal"
     assert set(g["battlegrounds"]["open_now"]) == {k for k, v in gates.items() if isinstance(v, int)}
-    assert g["battlegrounds"]["source"] == kb.static_rule("bg.queue_pool")["source_url"]
+    assert g["battlegrounds"]["source"] == kbrules.static_rule("bg.queue_pool")["source_url"]
     assert g["progression"]["honor_from"] and g["progression"]["rank_points_from"]
     assert "pvp" in g["gear"]
     assert world["Normal"] in g["world_pvp"]["here"]
@@ -416,7 +417,7 @@ def test_a_pvp_session_is_planned_not_refused(records):
         said = effects(out["rules_in_force"])
         assert "Effect of pvp-change." in said and "Effect of pve-change." not in said
         assert out["gear_targets"]["slots"] and out["before_60"]
-        assert out["rank"]["next"]["rank_points"] == kb.static_rule("rank.cumulative_rp_thresholds")["value"][
+        assert out["rank"]["next"]["rank_points"] == kbrules.static_rule("rank.cumulative_rp_thresholds")["value"][
             str(out["rank"]["next"]["rank"])]
     finally:
         fake.close()
@@ -632,7 +633,7 @@ def test_a_row_closes_only_by_a_newer_rows_supersedes_and_moves_to_the_history()
     assert [r["new"] for r in doc["records"]] == ["12 health"] and closed == [f"balance:2026-12-01:{'refresh-2026-12-02-stamina'}"]
     assert doc["records"][0]["supersedes"] == closed[0]
     assert hist["records"][0]["valid_until"] == "2026-12-09" and hist["records"][0]["id"] == closed[0]
-    assert kbschema.check_file(doc, ALLOW) == [] and kbschema.check_file(hist, ALLOW) == []
+    assert kbcheck.check_file(doc, ALLOW) == [] and kbcheck.check_file(hist, ALLOW) == []
 
 
 def test_the_history_never_reaches_an_answer(records):
@@ -657,12 +658,12 @@ def test_the_validator_refuses_what_a_fact_row_cannot_be():
     assert "words" in errs(quote=" ".join(["word"] * 16))
     # The file: one open row per (subject, attribute, applies_to), no closed row among the open ones.
     a, b = rec("a", ["PRIEST"], mechanic="damage", new="+10%"), rec("b", ["PRIEST"], mechanic="damage", new="+20%")
-    assert any("second open row" in e for e in kbschema.check_file({"records": [a, b]}, ALLOW))
-    assert any("history" in e for e in kbschema.check_file({"records": [{**a, "valid_until": "2026-12-09"}]}, ALLOW))
-    assert any("without valid_until" in e for e in kbschema.check_file({"closed": True, "records": [a]}, ALLOW))
+    assert any("second open row" in e for e in kbcheck.check_file({"records": [a, b]}, ALLOW))
+    assert any("history" in e for e in kbcheck.check_file({"records": [{**a, "valid_until": "2026-12-09"}]}, ALLOW))
+    assert any("without valid_until" in e for e in kbcheck.check_file({"closed": True, "records": [a]}, ALLOW))
     # Two behaviour lines on one subject are both in force (an `effect` row keys on its line).
     c, d = rec("c", ["PRIEST"], effect="One fix."), rec("d", ["PRIEST"], effect="Another fix.")
-    assert kbschema.check_file({"records": [c, d]}, ALLOW) == []
+    assert kbcheck.check_file({"records": [c, d]}, ALLOW) == []
 
 
 def test_the_brief_reads_the_spec_and_talents_the_data_has():

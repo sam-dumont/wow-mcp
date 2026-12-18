@@ -48,7 +48,7 @@ import time
 from datetime import date
 
 from wowstats import missing, riding, timebounds
-from wowstats.analysis import kb
+from wowstats.kb import rules as kbrules
 from wowstats.stores import num, parse_t
 
 FRESH_DAYS = 1
@@ -289,7 +289,7 @@ def mount_left(money: int | None, skills: list[dict], book: list[dict] | None = 
               key=lambda r: int(num(r.get("rank"))), default=None)
     rank = riding.state({"rank": rec.get("rank"), "t": rec.get("_time")} if rec else None, book, learned)["rank"]
     for name in ("riding.apprentice", "riding.journeyman"):
-        rule = kb.static_rule(name)
+        rule = kbrules.static_rule(name)
         if not rule:
             return None
         v = rule["value"]
@@ -297,7 +297,7 @@ def mount_left(money: int | None, skills: list[dict], book: list[dict] | None = 
             continue
         need = v["training_copper"]
         if not v.get("comes_with_mount"):
-            vendor = (kb.static_rule("riding.vendor_mounts") or {}).get("value") or {}
+            vendor = (kbrules.static_rule("riding.vendor_mounts") or {}).get("value") or {}
             need += vendor.get(str(v["level"])) or 0
         quest = riding.class_route(v["skill"], who or {}, done, log)
         if quest and quest["fulfilled"]:

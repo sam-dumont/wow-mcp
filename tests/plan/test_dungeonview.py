@@ -13,6 +13,7 @@ import pytest
 
 from wowstats import gear
 from wowstats.analysis import kb
+from wowstats.kb import rules as kbrules
 from wowstats.plan import dungeonview as V
 from wowstats.plan import facts, vsguide
 
@@ -236,7 +237,7 @@ def test_forevers_new_dungeons_come_from_the_client(priest):
     opening at its bottom, and levels to when players go."""
     names = by_name(V.build(priest))
     d = names["The Drowned City"]
-    lo, hi = kb.static_rule("dungeon.forever_new")["value"]["The Drowned City"]["levels"]
+    lo, hi = kbrules.static_rule("dungeon.forever_new")["value"]["The Drowned City"]["levels"]
     # No source gives its door's level: no opens_at, never the range's bottom (#663).
     assert (d["min"], d["max"], d["state"], d["opens_at"], d["area_id"]) == (lo, hi, "soon", None, 16550)
     assert d["entrance"]["zone"] == "Stranglethorn Vale" and (d["entrance"]["x"], d["entrance"]["y"]) == (21.6, 27.7)
@@ -261,7 +262,7 @@ def test_a_dungeon_the_client_lacks_comes_from_the_kb():
 
 
 def test_no_kb_rule_the_client_still_lists_them(priest, monkeypatch):
-    monkeypatch.setattr(kb, "static_rule", lambda n: None)
+    monkeypatch.setattr(kbrules, "static_rule", lambda n: None)
     assert V.kb_areas() == {} and "The Drowned City" in by_name(V.build(priest))
 
 
@@ -568,7 +569,7 @@ def test_a_curated_range_is_the_dungeons_range():
     inside that range (a Codex exception, an in-game floor, still holds)."""
     from wowstats.plan import vsguide
 
-    curated = kb.static_rule("dungeon.forever_new")["value"]
+    curated = kbrules.static_rule("dungeon.forever_new")["value"]
     known = {V.key(a["name"]): a for a in V.areas().values()}
     checked = 0
     for name, row in curated.items():

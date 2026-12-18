@@ -24,9 +24,9 @@ import refresh  # noqa: E402
 import researchfacts  # noqa: E402
 
 from tests import kbtest  # noqa: E402
-from wowstats import kbrows  # noqa: E402
-from wowstats.analysis import kbschema  # noqa: E402
+from wowstats import kbcheck, kbrows  # noqa: E402
 from wowstats.kb import api  # noqa: E402
+from wowstats.kb import schema as kbschema  # noqa: E402
 
 ALLOW = kbschema.load_allow()
 TODAY = date(2026, 11, 20)
@@ -120,8 +120,8 @@ def test_a_weekly_pass_folds_into_its_lanes_and_its_file_goes():
                                                                 None)
     [gone] = t["research_history"]["facts"]
     assert (gone["new"], gone["valid_until"]) == ("15", "2026-11-19") and r["research_closed"] == [gone["id"]]
-    assert kbschema.check_file(t["lanes"]["dungeons"], ALLOW) == []
-    assert kbschema.check_file(t["research_history"], ALLOW) == []
+    assert kbcheck.check_file(t["lanes"]["dungeons"], ALLOW) == []
+    assert kbcheck.check_file(t["research_history"], ALLOW) == []
 
 
 def test_one_open_row_per_key_and_a_row_closes_only_through_supersedes():
@@ -148,7 +148,7 @@ def test_one_open_row_per_key_and_a_row_closes_only_through_supersedes():
     r = lifecycle.run(t, TODAY)
     assert [x["id"] for x in d["facts"]] == ["dungeons:hand:1"] and r["research_closed"] == [row["id"]]
     assert t["research_history"]["facts"][0]["valid_until"] == "2026-11-20"
-    assert kbschema.check_file(d, ALLOW) == []
+    assert kbcheck.check_file(d, ALLOW) == []
 
 
 def test_a_fact_whose_subject_doesnt_resolve_stays_a_note():
@@ -160,7 +160,7 @@ def test_a_fact_whose_subject_doesnt_resolve_stays_a_note():
     d = t["lanes"]["dungeons"]
     assert d["facts"] == [] and len(d["notes"]) == 2
     assert "doesn't resolve" in d["notes"][1]["from_fact"]["reasons"][0]
-    assert kbschema.check_file(d, ALLOW) == []
+    assert kbcheck.check_file(d, ALLOW) == []
 
 
 def test_a_value_outside_the_vocabulary_leaves_the_fact_a_note_with_why():
@@ -348,7 +348,7 @@ def test_the_shipped_kb_is_what_the_weekly_job_makes_of_it(tmp_path):
 def test_news_json_is_sourced_like_a_lane():
     doc = api.document("news.json")
     assert doc["digests"] and len(doc["digests"]) <= lifecycle.DIGEST_WEEKS
-    assert kbschema.check_file(doc, ALLOW) == []
+    assert kbcheck.check_file(doc, ALLOW) == []
 
 
 def test_the_meta_pass_keeps_an_expiry_only_when_it_is_a_real_day():
@@ -426,7 +426,7 @@ def test_the_endgame_section_folds_in_and_reopens_by_date():
     never overrides a newer one; a new raid gets an entry matched by its
     name; the shipped section is schema-valid and reads back the same in the job's format."""
     shipped = api.document("endgame.json")
-    assert kbschema.check_file(shipped, ALLOW) == []
+    assert kbcheck.check_file(shipped, ALLOW) == []
     assert json.loads(lifecycle.dumps(shipped)) == shipped
     t = tree()
     t["endgame"] = copy.deepcopy(shipped)
@@ -448,7 +448,7 @@ def test_the_endgame_section_folds_in_and_reopens_by_date():
     assert e["molten-core"]["match"] == shipped["entries"]["molten-core"]["match"]  # never the model's
     assert e["onyxias-lair"]["opens"] == "2026-12-09"  # an older item than the entry's
     assert e["the-sunken-vault"]["match"] == {"places": ["The Sunken Vault"]}
-    assert kbschema.check_file(t["endgame"], ALLOW) == []
+    assert kbcheck.check_file(t["endgame"], ALLOW) == []
     assert len(r["endgame"]) == 2
 
 

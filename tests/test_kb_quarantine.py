@@ -22,9 +22,9 @@ import quarantine  # noqa: E402
 import watch  # noqa: E402
 
 from tests import kbtest  # noqa: E402
-from wowstats import kbrows  # noqa: E402
-from wowstats.analysis import kbschema  # noqa: E402
+from wowstats import kbcheck, kbrows  # noqa: E402
 from wowstats.kb import api  # noqa: E402
+from wowstats.kb import schema as kbschema  # noqa: E402
 
 # What forever-db 2026.12.1 removed (its corrections/quests.json: `remove`), and the rows #758 named.
 GONE = {"quest:7848", "quest:9008", "quest:8999", "quest:8905"}
@@ -82,7 +82,7 @@ def test_the_quests_forever_db_dropped_hold_their_rows_and_the_lanes_pass(tmp_pa
         allow = kbschema.load_allow()
         after = lanes()
         for name, doc in after.items():
-            assert kbschema.check_file(doc, allow) == [], name
+            assert kbcheck.check_file(doc, allow) == [], name
         held = api.document("quarantine.json")["rows"]
         assert {e["id"] for e in held} >= NAMED and all(e["since"] == "2026-12-10" and e["group"] for e in held)
         # Moved whole: the lane's rows minus the held ones, the held ones byte for byte.

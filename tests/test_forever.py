@@ -449,7 +449,7 @@ def test_call_to_arms_weekends_come_from_the_clients_holidays_table(monkeypatch)
 
 
 def test_map_frames_and_creature_queries_share_the_bundled_documents(monkeypatch):
-    from wowstats.analysis import kb
+    from wowstats.kb import rules as kbrules
 
     reads = []
 
@@ -458,7 +458,7 @@ def test_map_frames_and_creature_queries_share_the_bundled_documents(monkeypatch
         return [{"kind": "npc", "id": "npc:7", "title": "Seven", "body": "Level 50, elite."}], {"ui_map": {2: (3, 5)}}
 
     monkeypatch.setattr(forever, "_game_lookups", None)
-    monkeypatch.setattr(kb, "packaged", packaged)
+    monkeypatch.setattr(kbrules, "packaged", packaged)
     assert forever.game_lookups().map_sizes == {2: (3, 5)}
     assert forever.npc_name(7) == "Seven" and forever.npc_rank(7) == ("50", "elite")
     assert forever.item_starters(42) == [] and forever.npc_id("Seven") == 7

@@ -15,6 +15,7 @@ import pytest
 
 from wowstats import route
 from wowstats.analysis import kb, prep
+from wowstats.kb import rules as kbrules
 from wowstats.plan import estimate as E
 from wowstats.plan import facts, store, write
 
@@ -310,7 +311,7 @@ def test_rules_need_a_full_source():
         "a.good": good, "b.no_url": {**good, "source_url": ""}, "c.bad_scope": {**good, "scope": "retail"},
         "d.off_list": {**good, "source_url": "https://example.org/a"}, "e.unverified": {**good, "last_verified": ""},
         "f.too_sure": {**good, "source_url": "https://conquestcapped.com/x", "confidence": "high"}}}
-    rules, bad = kb.load_rules([("rules.json", doc)])
+    rules, bad = kbrules.load_rules([("rules.json", doc)])
     assert list(rules) == ["a.good"] and len(bad) == 5
     k = kb.build({"KB_GAME_TABLES": "off"})
     assert k.rule("riding.apprentice")["value"]["level"] == 40

@@ -33,6 +33,7 @@ from pathlib import Path
 from wowstats import answerdeps, classguide, riding, timebounds
 from wowstats.analysis import duck, prep
 from wowstats.fightmix import CHANGE_MIN_KILLS
+from wowstats.kb import rules as kbrules
 
 from .sql import QueryError
 
@@ -490,9 +491,7 @@ def _lit(v) -> str:
 
 def _kb_rule(name: str) -> dict | None:
     try:
-        from . import kb
-
-        rules, _ = kb.load_rules(kb.rules_paths())
+        rules, _ = kbrules.load_rules(kbrules.rules_paths())
     except Exception:  # noqa: BLE001 - no readable KB: the views say unknown
         return None
     return rules.get(name)

@@ -35,8 +35,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import web  # noqa: E402
-from wowstats.analysis import kbschema  # noqa: E402
 from wowstats.kb import api  # noqa: E402
+from wowstats.kb import schema as kbschema  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 NAME = "sweep.json"  # the KB document (wowstats.kb.api)

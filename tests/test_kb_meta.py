@@ -16,8 +16,9 @@ from types import SimpleNamespace
 import pytest
 
 from tests import kbtest
-from wowstats.analysis import kbschema
+from wowstats import kbcheck
 from wowstats.kb import api
+from wowstats.kb import schema as kbschema
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools" / "kb"
@@ -277,7 +278,7 @@ def test_a_recorded_answer_makes_a_schema_valid_lane(state):
     # The CLI persists the staff flag checked during collection for offline validation.
     verified = copy.deepcopy(ALLOW)
     kbschema.add_staff_posts(verified, [batch_news[1]["url"]])
-    assert kbschema.check_file(doc, verified) == []
+    assert kbcheck.check_file(doc, verified) == []
     by = {s["text"]: s for s in doc["statements"]}
     s = by["Shadowform gives 5% more shadow damage since the hotfix."]
     assert (s["class"], s["confidence"], s["source_type"], s["source_url"], s["date"], s["last_verified"]) == (
@@ -528,7 +529,7 @@ def test_the_0_15_7_validation_facts():
     """#667: the shaman question the hotfix answered is narrowed, the twink bracket has its dedicated source,
     class_meta ranks the class's specs from a dated source, and the mail rule is there."""
     from wowstats import classmeta as _cm
-    from wowstats.analysis import kb as _kb
+    from wowstats.kb import rules as kbrules
 
     cls = api.document("research/classes.json")
     q = next(x for x in cls["open_questions"] if x["id"] == "classes:shaman:open:1")
@@ -538,4 +539,4 @@ def test_the_0_15_7_validation_facts():
     assert twink["source_url"].startswith("https://forevertwinking.com/") and twink["applies_to"]["levels"] == [10, 19]
     dr = _cm.describe("WARRIOR", "Arms", 53)["dps_ranking"]
     assert [(s["spec"], s["dps"]) for s in dr["specs"]] == [("Fury", 449.0), ("Arms", 391.6)] and dr["as_of"]
-    assert _kb.static_rule("game.mail_factions")["value"] == {"cross_faction_mail": False}
+    assert kbrules.static_rule("game.mail_factions")["value"] == {"cross_faction_mail": False}

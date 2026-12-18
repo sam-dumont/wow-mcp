@@ -1,5 +1,6 @@
 """Links to Wowhead's WoW Forever database."""
 
+from wowstats.kb import rules as kbrules
 
 WOWHEAD_BASE = "https://www.wowhead.com/forever"
 KINDS = frozenset({"item", "quest", "npc", "spell", "zone", "object"})
@@ -33,9 +34,7 @@ def _key(name: str) -> str:
 
 
 def _guides() -> dict[str, str | dict[str, str]]:
-    from wowstats.analysis import kb
-
-    value = (kb.static_rule("dungeon.wowhead_guides") or {}).get("value") or {}
+    value = (kbrules.static_rule("dungeon.wowhead_guides") or {}).get("value") or {}
     return {_key(k): v for k, v in value.items()}
 
 

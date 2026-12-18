@@ -63,9 +63,9 @@ LFG_WAIT_S = LFG_WAIT_MIN * 60
 
 
 def kill_rule() -> dict | None:
-    from wowstats.analysis.kb import static_rule
+    from wowstats.kb import rules as kbrules
 
-    r = static_rule("xp.kill_formula")
+    r = kbrules.static_rule("xp.kill_formula")
     return (r or {}).get("value") or None
 
 
@@ -135,9 +135,9 @@ def rule_name(name: str) -> str:
 def clear_s(name: str) -> float | None:
     """A full clear's time from the KB's dungeon.<name> rule: the median of
     recorded clears when it gives one, else the middle of its range."""
-    from wowstats.analysis.kb import static_rule
+    from wowstats.kb import rules as kbrules
 
-    c = (static_rule(rule_name(name)) or {}).get("clear_min")
+    c = (kbrules.static_rule(rule_name(name)) or {}).get("clear_min")
     if isinstance(c, dict):
         m = c.get("foreverdb_median")
         if isinstance(m, int | float):

@@ -13,15 +13,16 @@ pending changes in data/kb-changes/). `use(path)` points this process elsewhere 
 Read side:
 - document(name) / names(prefix): a whole document as the files held it (`research/levelling.json`,
   `balance.json`, `riding.md`...), for the code that reads a document by name;
-- search(query, ...) / get(ids): kb_search's hybrid ranking (SQLite FTS5 BM25 fused with the stored vectors,
-  wowstats.analysis.kb) and kb_get;
 - by_subject(subjects, as_of, budget_chars): the open fact, note and balance rows on those subjects, newest
   first, under a budget;
 - history(subject): the closed rows of a subject;
-- rules_in_force(cls, spec, level, ...): the balance rows in force for a character (wowstats.balance.block);
 - related(text, candidates, budget_chars): retrieval for a model prompt: the candidates closest to a text
   (BM25 on its rarest words, fused with vectors when the model is loaded), under a budget. A prompt never
   carries the whole KB.
+
+Above this module, never imported by it: the static rules (wowstats.kb.rules), kb_search's index
+(wowstats.analysis.kb) and the guides. Each registers its cache with wowstats.kbcache, which a write or a change
+of file drops.
 
 Write side (the bot and the build tools; a read-only file refuses them): put_document, delete_document,
 upsert_row, close_row, delete_row, put_vectors, changeset(base).
@@ -38,6 +39,8 @@ import sqlite3
 import threading
 from collections.abc import Iterator
 from pathlib import Path
+
+from wowstats import kbcache
 
 from . import store
 
@@ -112,10 +115,9 @@ def _reset() -> None:
 
 
 def _changed() -> None:
-    """Drops what the readers built from the KB (the search index, the guides' caches): the next read rebuilds."""
-    from wowstats.analysis import kb as kbindex  # noqa: PLC0415 - kb imports this module
-
-    kbindex.reset_shared()
+    """Drops what the readers built from the KB (the rules, the search index, the guides' caches): the next read
+    rebuilds."""
+    kbcache.clear()
 
 
 def _conn(write: bool = False) -> sqlite3.Connection | None:
@@ -344,26 +346,6 @@ def changeset(base: Path | str) -> list[dict]:
 
 # --- retrieval ----------------------------------------------------------------------------------------------------
 
-def search(query: str, kind: str | None = None, k: int = 8, scope: str | None = None, offset: int = 0,
-           full: bool = False) -> dict:
-    """kb_search: {results, total, matched_terms} (wowstats.analysis.kb.KB.search_page)."""
-    from wowstats.analysis import kb as kbindex  # noqa: PLC0415
-
-    return kbindex.shared().search_page(query, kind, k, scope, offset, full)
-
-
-def get(ids: list[str]) -> list[dict]:
-    """kb_get: the documents (or research groups) by id, cut like kb_get's."""
-    from wowstats.analysis import kb as kbindex  # noqa: PLC0415
-
-    return kbindex.shared().get([str(i) for i in ids])
-
-
-def rules_in_force(cls: str | None = None, spec: str | None = None, level: int | None = None, **kw) -> dict:
-    """The balance rows in force for a character and those coming (wowstats.balance.block)."""
-    from wowstats import balance  # noqa: PLC0415
-
-    return balance.block(cls, spec, level, **kw)
 
 
 _WORD = re.compile(r"[a-z0-9][a-z0-9']+")

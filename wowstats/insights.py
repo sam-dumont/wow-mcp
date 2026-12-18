@@ -22,6 +22,7 @@ from datetime import UTC, datetime, timedelta
 
 from wowstats import storemodels
 from wowstats.durations import dur
+from wowstats.kb import rules as kbrules
 from wowstats.money import price_text
 from wowstats.plan import dungeonview, vsguide
 
@@ -843,15 +844,6 @@ def _trainer_text(ts: list[dict]) -> str:
     return f"{one['name']}, {one['zone']['name']}{at}{more}"
 
 
-def next_tiers() -> dict[int, tuple[int, str, int | None, int]]:
-    """{cap: (rank, name, level, skill)} of the rank each cap leads to, from
-    the KB's profession.tiers; {} when the KB has no such rule (no move)."""
-    r = kb.static_rule("profession.tiers")
-    ts = sorted((r or {}).get("value") or [], key=lambda t: t["cap"])
-    return {a["cap"]: (b["rank"], b["name"], b.get("need_level"), b.get("need_skill") or 0)
-            for a, b in zip(ts, ts[1:], strict=False)}
-
-
 def profession_claims(level: int | None, gear_profs: list[dict], skills: dict[int, dict],
                       header: dict | None = None, *, nearby: bool = False) -> list[dict]:
     """A profession near its cap, or trainable in the owner's current zone
@@ -867,7 +859,7 @@ def profession_claims(level: int | None, gear_profs: list[dict], skills: dict[in
     faction = header.get("faction")
     zone = header.get("zone") if nearby and trainers.side(faction) else None
     profs = {int(p["skill_id"]): p for p in gear_profs or [] if p.get("skill_id")}
-    tiers = next_tiers()
+    tiers = profcaps.next_tiers()
     for sid, p in profs.items():
         rec = (skills or {}).get(sid)
         rank, cap, src = profcaps.cap_of(opt_num(p.get("rank")), rec, p)
@@ -943,7 +935,7 @@ def riding_claims(level: int | None, header: dict | None, skills: dict[int, dict
             break
         if quest["fulfilled"]:
             continue
-        rule = kb.static_rule(name)
+        rule = kbrules.static_rule(name)
         if not rule or level < rule["value"]["level"] - RIDING_AHEAD:
             return []
         tier = rule["value"]
@@ -958,7 +950,7 @@ def riding_claims(level: int | None, header: dict | None, skills: dict[int, dict
     if rank:
         return []
     r = trainers.riding(hd.get("race"), hd.get("faction"))
-    rule = kb.static_rule("riding.apprentice")
+    rule = kbrules.static_rule("riding.apprentice")
     if not r or not rule:
         return []
     tier = {"level": rule["value"]["level"], "price_copper": rule["value"]["training_copper"]}

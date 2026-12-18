@@ -122,7 +122,7 @@ def t_plan_session(ctx: C.Ctx, args: dict) -> dict:
     if stated is not None and not 0 < stated <= 24:
         raise C.ToolError("hours_per_day is a number above 0, at most 24")
     if until:
-        from wowstats.analysis import kbfacts
+        from wowstats.kb import facts as kbfacts
         from wowstats.options import horizon
 
         try:
@@ -320,7 +320,7 @@ def pvp_session(ctx: C.Ctx, char: str) -> dict:
     character's level (wowstats.pvpguide), its rank goal (the KB's rank
     rules), the balance changes in force in PvP (wowstats.balance) and the
     gear tool's PvP targets (mode pvp at 60, PvP rewards counted below)."""
-    from wowstats.analysis.kb import static_rule
+    from wowstats.kb import rules as kbrules
 
     from .classtools import _who
 
@@ -339,14 +339,14 @@ def pvp_session(ctx: C.Ctx, char: str) -> dict:
         rank = (R._views(ctx).gear_inputs(char).get("sheet") or {}).get("pvp_rank")
     except Exception:  # noqa: BLE001 - an unknown rank is said so; the plan stands without it
         rank = None
-    rp, rewards = static_rule("rank.cumulative_rp_thresholds"), static_rule("rank.rewards")
+    rp, rewards = kbrules.static_rule("rank.cumulative_rp_thresholds"), kbrules.static_rule("rank.rewards")
     nxt = (int(rank) if isinstance(rank, int | float) else 0) + 1
     out["rank"] = {"now": rank if isinstance(rank, int | float) else "unknown",
                    **({"next": {"rank": nxt, "rank_points": (rp.get("value") or {}).get(str(nxt)),
                                 "unlocks": ((rewards or {}).get("value") or {}).get(str(nxt)),
                                 "source": rp.get("source_url"), "confidence": rp.get("confidence")}}
                       if rp and nxt <= 14 else {})}
-    cap = static_rule("honor.cap")
+    cap = kbrules.static_rule("honor.cap")
     if cap:
         out["honor"] = {"cap": cap.get("value"), "source": cap.get("source_url"), "date": cap.get("date")}
     block = balance.block(who.get("class"), tal.get("spec"), level, ("pvp",), build=balance.build_of(tal))

@@ -45,9 +45,9 @@ import re
 import urllib.parse
 
 from wowstats import classguide, dungeonquests, forever, gear, ownobs, route
-from wowstats.analysis import kb
 from wowstats.classguide import CAPITALS
 from wowstats.gear import BADGE, badge_of, gain_words
+from wowstats.kb import rules as kbrules
 from wowstats.links import WOWHEAD_BASE, dungeon_guides, dungeon_url, wowhead_url
 
 from . import dungeongain as G
@@ -117,10 +117,10 @@ def kb_rows() -> dict[str, dict]:
     in kb_areas' shape, listed by the client or not: a dungeon the client
     lists (The Drowned City since build 1.60.1.70888) still takes the KB's
     way in when Polestar has none (Blackmaw Hold), and what to bring."""
-    rule = kb.static_rule("dungeon.forever_new")
+    rule = kbrules.static_rule("dungeon.forever_new")
     if not rule:
         return {}
-    ways = (kb.static_rule("dungeon.forever_new_entrances") or {}).get("value") or {}
+    ways = (kbrules.static_rule("dungeon.forever_new_entrances") or {}).get("value") or {}
     cite = {k: rule.get(k) for k in ("name", "source_url", "source_type", "date", "confidence", "last_verified")}
     return {key(name): {"name": name, "instance": "dungeon", "levels": list(d["levels"]), "levels_from": "kb",
                         "map": None,

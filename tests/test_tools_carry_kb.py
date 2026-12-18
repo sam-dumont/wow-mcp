@@ -6,7 +6,9 @@ test plants its own fact and checks it reaches the tool's answer."""
 from __future__ import annotations
 
 from wowstats import classmeta, crafting, forever, gear, trainers
-from wowstats.analysis import kb, kbfacts, kbschema
+from wowstats.kb import facts as kbfacts
+from wowstats.kb import rules as kbrules
+from wowstats.kb import schema as kbschema
 from wowstats.mcp import proftools
 from wowstats.plan import dungeonxp, facts
 
@@ -69,8 +71,8 @@ def test_versions_that_agree_are_counted_not_listed_as_conflicts():
 def test_static_rule_resolves_its_lanes(monkeypatch):
     rules = {"fee": rec("https://guide-a.example/b", "50 gold", value=50, lane="levelling"),
              "fee@rules": rec("https://official.example/a", "10 gold", value=10, lane="rules", name="fee@rules")}
-    monkeypatch.setattr(kb, "_RULES", {"rules": rules, "allow": ALLOW})
-    out = kb.static_rule("fee")
+    monkeypatch.setattr(kbrules, "_RULES", {"rules": rules, "allow": ALLOW})
+    out = kbrules.static_rule("fee")
     assert out["value"] == 10 and [o["says"] for o in out["outranked"]] == [50]
 
 
@@ -117,7 +119,7 @@ def test_a_bind_on_pickup_pattern_says_the_client_fact_not_unverified():
 def test_a_cloth_material_carries_where_it_drops(monkeypatch):
     rule = {"value": [{"cloth": "Fixture Felt", "mob_type": "demon", "mob_level": [11, 12]}],
             "label": "single guide", "scope": "forever", "source_url": "https://guide-a.example/c"}
-    monkeypatch.setattr(kb, "static_rule", lambda n: rule if n == crafting.FARM_RULE else None)
+    monkeypatch.setattr(kbrules, "static_rule", lambda n: rule if n == crafting.FARM_RULE else None)
     row = {"item_id": 1, "name": "Fixture Felt", "need": 2, "bags": 0, "bank": 0, "buy": 2, "buy_up_to": 2,
            "unit_copper": 5, "cost_copper": 10, "price_from": "vendor"}
     (out,) = proftools._mats_out([row])
@@ -131,7 +133,7 @@ def test_an_artisan_trainer_missing_from_the_table_comes_from_the_kb(monkeypatch
     monkeypatch.setattr(trainers, "rank", lambda line, n: None if (line, n) == (333, 4) else real(line, n))
     rule = {"value": {"Enchanting": {"both": "Fixture Trainer, Fixture Place"}}, "label": "2 guides agree",
             "source_url": "https://guide-a.example/t"}
-    monkeypatch.setattr(kb, "static_rule", lambda n: rule if n == proftools.ARTISAN_RULE else None)
+    monkeypatch.setattr(kbrules, "static_rule", lambda n: rule if n == proftools.ARTISAN_RULE else None)
     artisan = next(r for r in proftools._trainers(333, "Alliance") if r["rank"] == 4)
     assert [(t["name"], t["zone"]) for t in artisan["trainers"]] == [("Fixture Trainer", "Fixture Place")]
     assert artisan["from_kb"]["label"] == "2 guides agree" and artisan["cap"] == 300

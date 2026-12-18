@@ -56,14 +56,13 @@ from pathlib import Path
 from wowstats import crafting, forever, kbcache, kbrows, talent_hotfixes, upstream
 from wowstats.analysis import embed
 from wowstats.kb import api
+from wowstats.kb import facts as kbfacts
+from wowstats.kb import rules as kbrules
+from wowstats.kb import schema as kbschema
 from wowstats.money import price_text
 from wowstats.upstream import Upstream, build_of, builds_url, table_url
 from wowstats.upstream import write_file as _write
 
-from . import kbfacts, kbschema
-
-_HERE = Path(__file__).resolve()
-DATA_DIRS = (_HERE.parents[1] / "data", _HERE.parents[2] / "data")
 DAY = 86400
 GAME_TABLES = ("SpellName", "Spell", "AreaTable", "Talent", "ChrClasses", "GroupFinderActivity", "Item",
                "ItemSparse", "SpellEffect", "SkillLine", "SkillLineAbility")
@@ -86,14 +85,6 @@ GET_CAP = 4000  # a document's body as get and search_page(full=True) serve it (
 
 def _tier(kind: str) -> int:
     return 0 if kind in STATEMENT_KINDS else 1 if kind == "kb-open-question" else 2
-
-
-def data_file(name: str) -> Path | None:
-    for d in DATA_DIRS:
-        p = d / name
-        if p.exists():
-            return p
-    return None
 
 
 def parse_md(text: str, name: str) -> dict:
@@ -337,7 +328,7 @@ class KB:
         # be reclaimed while the character's history occupies memory.
         self.db = sqlite3.connect("" if len(docs) >= 10_000 else ":memory:", check_same_thread=False)
         # `fact`: a sourced record's corroboration and dated periods
-        # (wowstats.analysis.kbfacts), as JSON; served with each hit, the
+        # (wowstats.kb.facts), as JSON; served with each hit, the
         # periods evaluated on the day of the request.
         self.db.execute("CREATE TABLE docs (id TEXT PRIMARY KEY, kind TEXT, title TEXT, body TEXT, source TEXT, "
                         "date TEXT, label TEXT, url TEXT, source_type TEXT, confidence TEXT, scope TEXT, "
@@ -551,12 +542,12 @@ class KB:
         resolved by source authority (kbfacts.resolve): the winner, the
         lower versions under `outranked` with their quote, a dispute at the
         same authority under `conflicts`."""
-        rules = self.meta.get("rules") or {}
-        r = rules.get(name)
+        known = self.meta.get("rules") or {}
+        r = known.get(name)
         if r is None:
             return None
-        allow = _allow()
-        others = [v for k, v in sorted(rules.items()) if k.startswith(name + "@")]
+        allow = kbrules.allowed()
+        others = [v for k, v in sorted(known.items()) if k.startswith(name + "@")]
         return kbfacts.resolve([r, *others], allow) if others else kbfacts.serve(r, allow)
 
     def rules(self) -> dict:
@@ -589,16 +580,6 @@ class KB:
 
     def names(self, kind: str) -> set[str]:
         return {r[0] for r in self.db.execute("SELECT title FROM docs WHERE kind = ?", (kind,)) if r[0]}
-
-
-def packaged() -> tuple[list[dict], dict]:
-    p = data_file("kb-reference.json.gz")
-    if p is None:
-        return [], {}
-    d = json.loads(gzip.decompress(p.read_bytes()))
-    meta = {"polestar": d.get("polestar"), "forever_db": d.get("forever_db"),
-            "ui_map": {int(k): tuple(v) for k, v in (d.get("ui_map") or {}).items()}}
-    return d.get("docs") or [], meta
 
 
 def with_craft_docs(items: list[dict]) -> list[dict]:
@@ -653,51 +634,12 @@ def notes() -> list[dict]:
     return [parse_md(api.document(n), Path(n).stem) for n in api.names() if n.endswith(".md") and "/" not in n]
 
 
-def lanes() -> list[tuple[str, dict]]:
-    """[(document name, document)] of the research lanes (research/*.json), in name order."""
-    out = []
-    for n in api.names("research/"):
-        if n.endswith(".json") and n.count("/") == 1:
-            d = api.document(n)
-            if isinstance(d, dict):
-                out.append((n, d))
-    return out
-
-
-RULE_FIELDS = ("source_url", "source_type", "date", "confidence", "scope", "last_verified")
-SCOPES = ("forever", "classic_fallback")
-
-
-def load_rules(paths: list, allow: dict | None = None) -> tuple[dict, list[str]]:
-    """Rules documents in order (later ones win; each a document name, or a (name, document) pair): {name: rule};
-    a rule that fails
-    the schema (wowstats.analysis.kbschema: a source field missing, an
-    unknown scope or confidence, a domain off data/kb/sources.json) is left
-    out, and said so."""
-    allow = kbschema.load_allow() if allow is None else allow
-    out, bad = {}, []
-    for p in paths:
-        name_of, d = (p, api.document(p)) if isinstance(p, str) else p
-        fname = Path(name_of).name
-        if not isinstance(d, dict):
-            bad.append(f"{fname}: not in the KB")
-            continue
-        strict = name_of.startswith("research/")
-        for name, r in (d.get("rules") or {}).items():
-            errs = kbschema.check(r, allow, strict_type=strict) if isinstance(r, dict) else ["not an object"]
-            if errs:
-                bad.append(f"{fname}: {name}: {'; '.join(errs)}")
-                continue
-            out[name] = {**r, "name": name, "file": fname}
-    return out, bad
-
-
 def research_records(allow: dict | None = None) -> tuple[list[dict], list[str]]:
     """The research lanes' fact rows and notes (row_docs), contradictions and open questions
     (data/kb/research/*.json, tools/kb/import_lane.py) as KB documents, each
     with its sources and last_verified; a record that fails the schema is
     left out, and said so."""
-    files = [(Path(n), d) for n, d in lanes()]
+    files = [(Path(n), d) for n, d in kbrules.lanes()]
     if not files:
         return [], []
     allow = kbschema.load_allow() if allow is None else allow
@@ -843,10 +785,10 @@ def build_doc(lane: str, key: str, cls: str | None, r: dict, fact: dict) -> dict
             "lane": lane, "fact": fact}
 
 
-def rule_docs_of(rules: dict, allow: dict | None = None) -> list[dict]:
-    allow = _allow() if allow is None else allow
+def rule_docs_of(loaded: dict, allow: dict | None = None) -> list[dict]:
+    allow = kbrules.allowed() if allow is None else allow
     out = []
-    for n, r in sorted(rules.items()):
+    for n, r in sorted(loaded.items()):
         fact = fact_of(r, allow)
         body = (f"{r.get('statement') or ''} Value: {json.dumps(r.get('value'), ensure_ascii=False)}."
                 if not r.get("dated") else dated_body(r, "", "value"))
@@ -893,16 +835,6 @@ def served_fact(row: dict, fact: str | None) -> dict:
     return row
 
 
-_ALLOW_LOCK = threading.Lock()  # its own: build() runs under _SHARED_LOCK and reads it too
-
-
-def _allow() -> dict:
-    with _ALLOW_LOCK:
-        if "allow" not in _RULES:
-            _RULES["allow"] = kbschema.load_allow()
-        return _RULES["allow"]
-
-
 STATEMENT_URL = re.compile(r"https?://[^\s)>\]]+")
 
 
@@ -936,16 +868,11 @@ def research_docs() -> list[dict]:
     return out
 
 
-def rules_paths() -> list[str]:
-    """The documents that hold rules, in load order: rules.json, then the research lanes."""
-    return [n for n in ["rules.json"] + [n for n, _ in lanes()] if api.exists(n)]
-
-
 def research_summary() -> dict:
     """Per research lane: its title, last_verified and counts (the MCP's
     kb_topics and the analysis brief list them)."""
     out = {}
-    for n, f in lanes():
+    for n, f in kbrules.lanes():
         p = Path(n)
         with contextlib.suppress(OSError, ValueError):
             # A lane's research documents, by id. Statements folded in from
@@ -995,69 +922,16 @@ def provenance(d: dict) -> dict:
     return {"url": "", "source_type": "none", "confidence": "", "scope": "", "last_verified": ""}
 
 
-_RULES: dict = {}
 _SHARED_LOCK = threading.Lock()
-# Its own: build() runs under _SHARED_LOCK and its research rows' dungeon subjects read a static rule
-# (dungeonview.kb_rows); one lock for both waited on itself.
-_STATIC_LOCK = threading.Lock()
-
-
-def static_rules() -> dict:
-    """Every sourced rule by name (rules.json and the research rules), loaded
-    once per process: the raw records, before their dated periods and
-    corroboration (static_rule serves one of them)."""
-    with _STATIC_LOCK:
-        if "rules" not in _RULES:
-            _RULES["rules"] = load_rules(rules_paths())[0]
-        return _RULES["rules"]
-
-
-def static_rule(name: str) -> dict | None:
-    """One sourced rule without building the index (the Overview, the
-    Dungeons panel and the gear advice read a few rules on every request):
-    rules.json and the research rules, loaded once per process, other
-    lanes' versions resolved by authority (kbfacts.resolve). None: unknown."""
-    rules = static_rules()
-    r = rules.get(name)
-    if r is None:
-        return None
-    # Its other lanes, worked out once per name: the rules are loaded once
-    # per process, and a page build asks a few of them 400,000 times (the
-    # gear advice, per item); sorting every rule per ask was a fifth of the
-    # nine-character build (#474).
-    # Its corroboration likewise, once per name; the dated periods are
-    # evaluated on every ask (the day moves, the server keeps running).
-    lanes = _RULES.setdefault("lanes", {})
-    if name not in lanes:
-        allow = _allow()
-        others = [{**v, **kbfacts.corroborate(v, allow)} for k, v in sorted(rules.items()) if k.startswith(name + "@")]
-        whole = {**r, **kbfacts.corroborate(r, allow)}
-        dated = bool(r.get("dated")) or any(v.get("dated") for v in others)
-        # Versions from other lanes: resolved by authority (kbfacts.resolve),
-        # once here when nothing in them is dated.
-        lanes[name] = ((kbfacts.resolve([whole, *others], allow) if others and not dated else whole), others,
-                       dated)
-    whole, others, dated = lanes[name]
-    if not dated:
-        return whole
-    if others:
-        return kbfacts.resolve([whole, *others], _allow())
-    return kbfacts.in_force(whole)
-
-
 _SHARED: dict = {}
 
 
+@kbcache.register
 def reset_shared() -> None:
-    """The KB changed (wowstats.kb.api's write side, or another file in use): every cache built from it goes."""
+    """The KB changed (wowstats.kb.api's write side, or another file in use): the shared index goes, with every
+    other cache built from the KB (wowstats.kbcache)."""
     with _SHARED_LOCK:
         _SHARED.clear()
-    with _STATIC_LOCK:
-        _RULES.pop("rules", None)
-        _RULES.pop("lanes", None)
-    with _ALLOW_LOCK:
-        _RULES.pop("allow", None)
-    kbcache.clear()
 
 
 def game_cache(env: dict | None = None) -> Path | None:
@@ -1092,14 +966,14 @@ def shared(env: dict | None = None) -> KB:
 
 def build(env: dict | None = None, game: GameTables | None = None) -> KB:
     env = dict(os.environ if env is None else env)
-    docs, meta = packaged()
+    docs, meta = kbrules.packaged()
     forever.game_lookups(docs, meta)
-    rules, bad = load_rules(rules_paths())
+    loaded, bad = kbrules.load_rules(kbrules.rules_paths())
     research, refused = research_records()
-    meta["rules"], meta["rules_refused"] = rules, bad + refused
+    meta["rules"], meta["rules_refused"] = loaded, bad + refused
     meta["research"] = research_summary()
     meta["groups"] = research_groups()
-    docs = with_craft_docs(docs) + notes() + rule_docs_of(rules, _allow()) + research_docs() + research
+    docs = with_craft_docs(docs) + notes() + rule_docs_of(loaded, kbrules.allowed()) + research_docs() + research
     if game is None:
         from wowstats.upstream import PRODUCT, WAGO_URL, allow
 

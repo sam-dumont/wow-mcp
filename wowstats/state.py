@@ -42,7 +42,9 @@ import time
 from datetime import UTC, date, datetime, timedelta
 
 from wowstats import classguide, crafting, forever, news, profcaps, travel
-from wowstats.analysis import kb, kbfacts, pages, prep
+from wowstats.analysis import pages, prep
+from wowstats.kb import facts as kbfacts
+from wowstats.kb import rules as kbrules
 from wowstats.plan import estimate, facts
 
 HOW = ("The character's world and state today, computed from the data and the knowledge base (src and on say "
@@ -112,7 +114,7 @@ def calendar(today: date, reset_day: int | None = None) -> list[dict]:
         add(today.isoformat() if running else w["start"],
             {"what": f"Call to Arms: {w['battleground']}", **({"start": w["start"]} if running else {}),
              "end": w["end"], "src": f"{CTA_SRC} {w['holiday']}"})
-    rules = kb.static_rules()
+    rules = kbrules.static_rules()
     for name, r in sorted(rules.items()):
         if not r.get("dated") or "@" in name:
             continue
@@ -219,7 +221,7 @@ def _faction_ids() -> dict[str, int]:
 def _gates() -> list[dict]:
     """Every KB rule that names a standing (a value holding faction and
     standing), with its source."""
-    rules = kb.static_rules()
+    rules = kbrules.static_rules()
 
     def walk(v, path):
         if isinstance(v, dict):
@@ -262,7 +264,7 @@ def reputations(ask, data_on: str | None) -> dict:
                          "points": r["rep_standing_now"],
                          **({"to_next": r["rep_to_next_points"]} if r.get("rep_to_next_points") else {})}
                         for f, r in now.items()), key=lambda s: -(s["points"] or 0))
-    widths = ((kb.static_rule("reputation.thresholds") or {}).get("value") or {})
+    widths = ((kbrules.static_rule("reputation.thresholds") or {}).get("value") or {})
     ids = _faction_ids()
     gates = []
     for g in _gates():
@@ -316,7 +318,7 @@ def unlocks(ask, data_on: str | None, today: date) -> dict:
     att = ask(metrics=["attunement_steps", "attunement_steps_done", "attunement_next_quest",
                        "attunement_next_min_level"], group_by=["attunement"])
     riding = _one(ask, metrics=["riding_rank"])
-    dual = kb.static_rule("talents.dual_spec") or kb.static_rule("econ.dual_spec")
+    dual = kbrules.static_rule("talents.dual_spec") or kbrules.static_rule("econ.dual_spec")
     out = {"flight_paths": _part("flight_paths", flight_paths, ask, data_on),
            "attunements": [{"chain": a["attunement"], "done": a["attunement_steps_done"],
                             "steps": a["attunement_steps"],

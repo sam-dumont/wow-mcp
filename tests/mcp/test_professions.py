@@ -182,9 +182,9 @@ def test_a_gathering_profession_is_answered_not_refused(ctx, monkeypatch, asked)
     # The demo validation: professions with Herbalism errored "profession is one of ...". The nodes the skill
     # gathers come from the knowledge base's rule (read here, never pinned), priced at the house.
     from wowstats import gathering
-    from wowstats.analysis import kb
+    from wowstats.kb import rules as kbrules
 
-    rule = kb.static_rule(gathering.NODE_RULES[gathering.HERBALISM])
+    rule = kbrules.static_rule(gathering.NODE_RULES[gathering.HERBALISM])
     nodes = sorted(rule["value"].items(), key=lambda kv: kv[1])
     rank = nodes[len(nodes) // 2][1]  # a mid-table skill: something now, something next
     herb = next(n for n, need in nodes if need <= rank and gathering.colour(rank, need, rule["colour_offsets"])

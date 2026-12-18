@@ -35,7 +35,7 @@ import os
 import sqlite3
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 import wowstats.analysis.prep.base as B
@@ -805,13 +805,33 @@ WALK_TABLES = ("records", "positions", "loot_items", "xp", "timeline", "spans", 
 _WALK_FILES = itertools.count()
 
 
-def _walk_state(state: tuple) -> tuple:
-    """The walk's state (_first: st, open_spans, ride_began, air_end,
-    last_pos, bar, bar_lv, paid, xp_prev, the activity's), its mutable parts
-    copied: one kept for later builds is never the one a walk changes."""
-    st, spans, began, air, last_pos, bar, bar_lv, paid, xp_prev, act = state
-    return (dict(st), dict(spans), began, air, dict(last_pos) if last_pos is not None else None, bar, bar_lv,
-            list(paid), dict(xp_prev), act)
+@dataclass
+class _WalkState:
+    """What _first's walk carries from one Recorder record to the next, and what a kept piece
+    (_WalkPiece) hands the next build: the place and flags the timeline writes (`st`), the spans still
+    open, the ride's first interval, when the flight in the air ends, the last position, the previous
+    XP reading and its level, the XP paid since it, the XP that filled the level before (xp_split), and
+    activity.minutes_span's own state."""
+
+    st: dict = field(default_factory=lambda: {
+        "zone": None, "subzone": None, "map_id": None, "guide": None, "step": None, "afk": 0, "combat": 0,
+        "dead": 0, "taxi": 0, "ride": 0, "mounted": 0, "speed": None, "pos_t": None, "group_size": None,
+        "in_raid": None, "swimming": 0, "ghost": 0, "indoors": 0, "ride_route": None})
+    open_spans: dict = field(default_factory=dict)  # kind -> (t0, detail, session)
+    ride_began: int = 0  # 1 until the ride's first interval is written
+    air_end: float = math.inf  # when the flight in the air ends (flights)
+    last_pos: dict | None = None
+    bar: tuple[int, int] | None = None  # the previous xp record's (xp, xp_max): xp_gained
+    bar_lv: int | None = None  # the level that reading was at
+    paid: list = field(default_factory=list)  # (rec_id, level, xp_reward) of the records since that reading
+    xp_prev: dict = field(default_factory=dict)  # rec_id -> the part of its XP that filled the level before
+    afk_flight: tuple = (False, 0.0)  # activity.minutes_span's state
+
+    def copy(self) -> _WalkState:
+        """Its mutable parts copied: one kept for later builds is never the one a walk changes."""
+        return _WalkState(dict(self.st), dict(self.open_spans), self.ride_began, self.air_end,
+                          dict(self.last_pos) if self.last_pos is not None else None, self.bar, self.bar_lv,
+                          list(self.paid), dict(self.xp_prev), self.afk_flight)
 
 
 def _marks_upto(mark_t: list[float], t: float) -> int:
@@ -840,7 +860,7 @@ class _WalkPiece:
     marks: list
     runs: list
     route: object
-    state: tuple
+    state: _WalkState
     origin: str | None = None  # the database of the build that kept it, or took it last (WalkStage.known)
 
     def fits(self, rec, times, sess_of, frames, zone_maps, marks, mark_t, runs, route) -> bool:
@@ -925,7 +945,7 @@ class WalkStage:
             out.close()
         last = times[n - 1]
         self.piece = _WalkPiece(path, n, rec[:n], dict(frames), set(zone_maps), marks[:_marks_upto(mark_t, last)],
-                                [x for x in runs if x[0] <= last], route, _walk_state(state), self.path)
+                                [x for x in runs if x[0] <= last], route, state.copy(), self.path)
         STATS["walk_kept"] += 1
 
     def watch(self, db) -> None:
@@ -973,8 +993,20 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None, walk
     copy of the same events share (_first_held). (db, rows, rec).
     `walk_stage` (WalkStage): the walk's finished sessions from the
     character's previous build, and where this build's database goes."""
-    # The cache normally delivers chronological rows. Parse each clock once,
-    # and decode chunk/index identifiers only where two event times tie.
+    rec, times, other_feeds = _feeds(rows, _in_order(rows))
+    db = _first_db(rows, walk_stage)
+    w = _Walk.of(db, rec, times, other_feeds, map_sizes)
+    _walk(w, route, walk_stage)
+    _walk_finish(w)
+    _record_tables(db, rows, rec, other_feeds, route)
+    _fight_tables(db, rows, fight_stage)
+    return db, rows, rec
+
+
+def _in_order(rows: list[dict]) -> list[float]:
+    """Sorts rows in place, by event time and, where two times tie, by record_order; each row's clock.
+    The cache normally delivers chronological rows: each clock is parsed once, and the chunk and index
+    identifiers are decoded only where two event times tie."""
     clocks = [event_seconds(r) for r in rows]
     if any(b < a for a, b in itertools.pairwise(clocks)):
         order = sorted(range(len(rows)), key=clocks.__getitem__)
@@ -987,10 +1019,14 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None, walk
             if end - first > 1:
                 rows[first:end] = sorted(rows[first:end], key=record_order)
             first = end
-    rec, times = [], []
-    # The character, gear and addon readers below consume neither Recorder
-    # nor fight events. On a long history those two feeds dominate the input.
-    other_feeds = []
+    return clocks
+
+
+def _feeds(rows: list[dict], clocks: list[float]) -> tuple[list, list, list]:
+    """(the Recorder's records, their clocks, every other feed's but the fights'). The character, gear and
+    addon readers consume neither Recorder nor fight events; on a long history those two feeds dominate the
+    input."""
+    rec, times, other_feeds = [], [], []
     for r, t in zip(rows, clocks, strict=True):
         feed = r.get("feed")
         if feed == "wow-recorder":
@@ -998,48 +1034,35 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None, walk
             times.append(t)
         elif feed != "wow-fight":
             other_feeds.append(r)
-    del clocks
-    # SQLite removes its unnamed temporary database on close. A long history
-    # can evict its pages while the next analytical copy is built.
+    return rec, times, other_feeds
+
+
+def _first_db(rows: list[dict], walk_stage) -> sqlite3.Connection:
+    """The build's database, with its schema. SQLite removes its unnamed temporary database on close; a
+    long history can evict its pages while the next analytical copy is built."""
     db = walk_stage.connect() if walk_stage is not None else sqlite3.connect(
         "" if len(rows) >= DISK_HISTORY_ROWS else ":memory:", check_same_thread=False)
     db.execute("PRAGMA foreign_keys=OFF")
     _schema(db)
+    return db
 
-    weekdays = tuple(calendar.day_abbr)
-    frames = _Frames(map_sizes)
-    zone_maps = set()  # the maps the Recorder wrote as a zone's (type 3 and up; a continent's is 2)
-    for r in rec:
-        if r.get("kind") == "map":
-            frames.add(r)
-            if (_int(r.get("map_type")) or 0) >= 3 and _int(r.get("map_id")) is not None:
-                zone_maps.add(_int(r.get("map_id")))
 
-    # Levels over time: dings, the level the session records carry, and
-    # Polestar's splits (a required source): a split for level L ends with
-    # the ding to L + 1, so a record before the Recorder's first mark of its
-    # own still reads the level it was at. The Recorder's ding wins for a
-    # level both have (to the second).
+def _level_marks(rec: list[dict], other_feeds: list[dict]) -> list[tuple]:
+    """Levels over time, (t, level, kind) in time order: dings, the level the session records carry, and
+    Polestar's splits (a required source): a split for level L ends with the ding to L + 1, so a record
+    before the Recorder's first mark of its own still reads the level it was at. The Recorder's ding wins
+    for a level both have (to the second)."""
     marks = [(event_seconds(r), lv, r.get("kind")) for r in rec if r.get("kind") in ("level", "session")
              and (lv := _int(r.get("level")))]
     dinged = {lv for _t, lv, k in marks if k == "level"}
     marks += [(event_seconds(r), lv + 1, "level") for r in other_feeds if r.get("feed") == "wow-level"
               and (lv := _int(r.get("level"))) is not None and lv + 1 not in dinged]
     marks.sort()
-    mark_t = [m[0] for m in marks]
+    return marks
 
-    def level_at(t: float):
-        # The level written at or before t: a ding at t already holds at t.
-        i = tb.at_or_before(mark_t, t)
-        if i >= 0:
-            return marks[i][1]
-        if not marks:
-            return None
-        # Before the first mark: a ding to N means the character was N - 1
-        # until then (records that start mid-level, with no session record).
-        return marks[0][1] - 1 if marks[0][2] == "level" else marks[0][1]
 
-    # Sessions: split at silences over OFFLINE_S.
+def _sessions_of(times: list[float]) -> list[int]:
+    """Each record's session: split at silences over OFFLINE_S."""
     sess_of: list[int] = []
     sid, prev = 0, None
     for t in times:
@@ -1047,31 +1070,23 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None, walk
             sid += 1
         sess_of.append(sid)
         prev = t
+    return sess_of
 
-    # A zone record's time: to the next zone record of its session, else the
-    # session's last record (stores.zone_time, the pages' rule), never the
-    # shipper's duration_s, which depended on how the chunks arrived.
+
+def _session_spans(times: list[float], sess_of: list[int]) -> list[tuple]:
+    """Each session's (first, last) record time."""
     bounds: dict[int, list[float]] = {}
     for t, s_id in zip(times, sess_of, strict=True):
         if s_id in bounds:
             bounds[s_id][1] = t
         else:
             bounds[s_id] = [t, t]
-    # The flights go in too: the time in the air is cut out, and a zone a
-    # flight only crossed, or the game's text flickering, is no visit. Every
-    # record goes in (whole): a flight whose landing was lost ends where the
-    # walk below ends it, stores.taxi_time's one rule.
-    sess_spans = [tuple(b) for b in bounds.values()]
-    visits, flight_rows = prepared_travel(rec, sess_spans)
-    zone_of = {(z.get("source_id"), z.get("_time")): z for z in visits}
-    zone_secs = {k: z["secs"] for k, z in zone_of.items()}
-    # A taxi record's time: from its land record (stores.taxi_time, the
-    # page's flights), never the shipper's duration_s, which it set only when
-    # the land record came in the same run. And where its flight ends.
-    flights = {(f.get("source_id"), f.get("_time")): f for f in flight_rows}
-    taxi_secs = {k: f["secs"] for k, f in flights.items()}
+    return [tuple(b) for b in bounds.values()]
 
-    # Dungeon runs (Polestar's instanceRuns).
+
+def _dungeon_runs(other_feeds: list[dict]) -> list[tuple]:
+    """Polestar's instanceRuns, (t0, t1, name, dungeon_id, level, seconds, xp) by start: their table is
+    written after the walk, so a walk piece holds the walk's alone."""
     runs = []
     for r in other_feeds:
         if r.get("feed") == "wow-dungeon":
@@ -1081,294 +1096,418 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None, walk
             t1 = left if left and left > t0 else (t0 + secs if secs else None)
             runs.append((t0, t1, r.get("name"), _int(r.get("dungeon_id")), _int(r.get("level")), secs,
                          _int(r.get("xp"))))
-    runs.sort(key=lambda x: x[0])  # their table is written after the walk: a walk piece holds the walk's alone
+    runs.sort(key=lambda x: x[0])
+    return runs
 
-    # Timeline intervals arrive in time order. Once a run ends it cannot
-    # cover a later interval. For overlapping runs the earliest still wins.
-    valid_runs = iter(run for run in runs if run[1])
-    run = next(valid_runs, None)
 
-    def instance_at(t: float):
-        nonlocal run
-        while run is not None and run[1] <= t:
-            run = next(valid_runs, None)
-        return run[2] if run is not None and run[0] <= t else None
+class _RunCursor:
+    """The dungeon run a time falls in, asked in time order: once a run ends it cannot cover a later
+    interval; for overlapping runs the earliest still wins."""
 
-    # Walk the records once: state, tables.
-    st = {"zone": None, "subzone": None, "map_id": None, "guide": None, "step": None, "afk": 0, "combat": 0,
-          "dead": 0, "taxi": 0, "ride": 0, "mounted": 0, "speed": None, "pos_t": None, "group_size": None,
-          "in_raid": None, "swimming": 0, "ghost": 0, "indoors": 0, "ride_route": None}
-    open_spans: dict[str, tuple[float, str | None]] = {}
-    ride_began = 0  # 1 until the ride's first interval is written
-    air_end = math.inf  # when the flight in the air ends (flights)
-    last_pos: dict | None = None
-    bar: tuple[int, int] | None = None  # the previous xp record's (xp, xp_max): xp_gained
-    bar_lv: int | None = None  # the level that reading was at
-    paid: list[tuple[int, int | None, int]] = []  # (rec_id, level, xp_reward) of the records since that reading
-    xp_prev: dict[int, int] = {}  # rec_id -> the part of its XP that filled the level before (xp_split)
-    afk_flight = (False, 0.0)  # activity.minutes_span's state
-    # The finished sessions (all but the last: a session ends at a silence)
-    # the previous build walked come back as its rows and its state at the
-    # end of them (WalkStage), and the walk starts after them. `last_start`: where
-    # the last session begins, kept for the next build.
+    def __init__(self, runs: list[tuple]):
+        self._left = iter(run for run in runs if run[1])
+        self._run = next(self._left, None)
+
+    def at(self, t: float):
+        while self._run is not None and self._run[1] <= t:
+            self._run = next(self._left, None)
+        return self._run[2] if self._run is not None and self._run[0] <= t else None
+
+
+@dataclass
+class _Walk:
+    """_first's walk over the Recorder's records: what it reads (the records, their clocks and sessions,
+    the map frames, the level marks, the zone and flight times, the dungeon runs), the state it carries
+    from record to record (`state`), and the rows it buffers for SQLite. Each step below takes it."""
+
+    db: sqlite3.Connection
+    rec: list
+    times: list
+    sess_of: list
+    frames: _Frames
+    zone_maps: set  # the maps the Recorder wrote as a zone's (type 3 and up; a continent's is 2)
+    marks: list
+    mark_t: list
+    zone_of: dict
+    zone_secs: dict
+    flights: dict
+    taxi_secs: dict
+    runs: list
+    run_at: _RunCursor
+    weekdays: tuple
+    state: _WalkState = field(default_factory=_WalkState)
+    rides: dict = field(default_factory=dict)
+    ride_ends: set = field(default_factory=set)
+    act_from: int = 0  # the first record activity has no rows for yet
+    rec_rows: list = field(default_factory=list)
+    pos_rows: list = field(default_factory=list)
+    loot_rows: list = field(default_factory=list)
+    xp_rows: list = field(default_factory=list)
+    tl_rows: list = field(default_factory=list)
+    span_rows: list = field(default_factory=list)
+
+    @classmethod
+    def of(cls, db, rec: list[dict], times: list[float], other_feeds: list[dict], map_sizes) -> _Walk:
+        frames = _Frames(map_sizes)
+        zone_maps = set()
+        for r in rec:
+            if r.get("kind") == "map":
+                frames.add(r)
+                if (_int(r.get("map_type")) or 0) >= 3 and _int(r.get("map_id")) is not None:
+                    zone_maps.add(_int(r.get("map_id")))
+        marks = _level_marks(rec, other_feeds)
+        sess_of = _sessions_of(times)
+        # A zone record's time: to the next zone record of its session, else the
+        # session's last record (stores.zone_time, the pages' rule), never the
+        # shipper's duration_s, which depended on how the chunks arrived.
+        # The flights go in too: the time in the air is cut out, and a zone a
+        # flight only crossed, or the game's text flickering, is no visit. Every
+        # record goes in (whole): a flight whose landing was lost ends where the
+        # walk ends it, stores.taxi_time's one rule.
+        visits, flight_rows = prepared_travel(rec, _session_spans(times, sess_of))
+        zone_of = {(z.get("source_id"), z.get("_time")): z for z in visits}
+        # A taxi record's time: from its land record (stores.taxi_time, the
+        # page's flights), never the shipper's duration_s, which it set only when
+        # the land record came in the same run. And where its flight ends.
+        flights = {(f.get("source_id"), f.get("_time")): f for f in flight_rows}
+        runs = _dungeon_runs(other_feeds)
+        return cls(db, rec, times, sess_of, frames, zone_maps, marks, [m[0] for m in marks], zone_of,
+                   {k: z["secs"] for k, z in zone_of.items()}, flights, {k: f["secs"] for k, f in flights.items()},
+                   runs, _RunCursor(runs), tuple(calendar.day_abbr))
+
+    def level_at(self, t: float):
+        """The level written at or before t: a ding at t already holds at t."""
+        i = tb.at_or_before(self.mark_t, t)
+        if i >= 0:
+            return self.marks[i][1]
+        if not self.marks:
+            return None
+        # Before the first mark: a ding to N means the character was N - 1
+        # until then (records that start mid-level, with no session record).
+        return self.marks[0][1] - 1 if self.marks[0][2] == "level" else self.marks[0][1]
+
+    def flight_end(self, r: dict):
+        return (self.flights.get((r.get("source_id"), r.get("_time"))) or {}).get("end")
+
+    def add_activity(self, stop: int) -> None:
+        """What each recorded minute up to rec[stop] was spent on (activity): the leveling pace's clock."""
+        got, self.state.afk_flight = activity.minutes_span(self.rec, self.level_at, self.sess_of, self.flight_end,
+                                                           self.times, self.act_from, stop, self.state.afk_flight)
+        self.db.executemany("INSERT INTO activity VALUES (?,?,?,?,?,?,?)",
+                            [(t0, s_, lv_, c, activity.BUCKET_S, _local(t0).isoformat(timespec="seconds"),
+                              _local(t0).hour) for t0, s_, lv_, c in got])
+        self.act_from = stop
+
+    def flush(self) -> None:
+        """The buffered rows into SQLite, each table's in insertion order (rec_id and the session state
+        follow the whole walk; only the tuples waiting for SQLite are buffered)."""
+        for sql, pending in (
+                ("INSERT INTO records VALUES (" + ",".join("?" * 30) + ",NULL,?,NULL,NULL,NULL)", self.rec_rows),
+                ("INSERT INTO positions VALUES (" + ",".join("?" * 13) + ")", self.pos_rows),
+                ("INSERT INTO loot_items VALUES (?,?,?,?,?)", self.loot_rows),
+                ("INSERT INTO xp VALUES (?,?,?,?,?,?,?,?,?,?)", self.xp_rows),
+                ("INSERT INTO timeline (session_id,t0,t1,dur_s,time_local,hour_local,level,zone,subzone,map_id,"
+                 "guide,step,instance,afk,combat,dead,taxi,ride,mounted,speed,since_pos_s,opened_by,group_size,"
+                 "in_raid,swimming,ghost,indoors,ride_route,ride_began) VALUES (" + ",".join("?" * 29) + ")",
+                 self.tl_rows),
+                ("INSERT INTO spans VALUES (?,?,?,?,?,?)", self.span_rows)):
+            self.db.executemany(sql, pending)
+            pending.clear()
+
+    def close_span(self, kind: str, t: float) -> None:
+        o = self.state.open_spans.pop(kind, None)
+        if o:
+            self.span_rows.append((kind, o[0], t, t - o[0], o[2], o[1]))
+
+    def open_span(self, kind: str, t: float, detail, sid_: int) -> None:
+        if kind not in self.state.open_spans:
+            self.state.open_spans[kind] = (t, detail, sid_)
+
+
+def _walk(w: _Walk, route, walk_stage) -> None:
+    """Walks the records once: the state, and the records, positions, loot, XP, timeline and spans tables.
+    The finished sessions (all but the last: a session ends at a silence) the previous build walked come
+    back as its rows and its state at the end of them (WalkStage), and the walk starts after them."""
+    rec, sess_of = w.rec, w.sess_of
+    # Where the last session begins, kept for the next build.
     last_start = bisect.bisect_left(sess_of, sess_of[-1]) if rec else 0
-    piece = walk_stage.take(db, rec, times, sess_of, frames.size, zone_maps, marks, mark_t, runs,
+    piece = walk_stage.take(w.db, rec, w.times, sess_of, w.frames.size, w.zone_maps, w.marks, w.mark_t, w.runs,
                             route) if walk_stage is not None else None
     if walk_stage is not None:
-        walk_stage.watch(db)
+        walk_stage.watch(w.db)
     start = 0
     if piece is not None:
         start = piece.n
-        (st, open_spans, ride_began, air_end, last_pos, bar, bar_lv, paid, xp_prev,
-         afk_flight) = _walk_state(piece.state)
+        w.state = piece.state.copy()
     # A ride begins and ends in one session (_rides): the finished ones' are in the rows taken.
-    rides, ride_ends = _rides(rec[start:], sess_of[start:], getattr(route, "trips", None) or {})
+    w.rides, w.ride_ends = _rides(rec[start:], sess_of[start:], getattr(route, "trips", None) or {})
     if start:
-        rides, ride_ends = {i + start: v for i, v in rides.items()}, {i + start for i in ride_ends}
-    rec_rows, pos_rows, loot_rows, xp_rows, tl_rows, span_rows = [], [], [], [], [], []
-    act_from = start  # the first record activity has no rows for yet
-
-    def flight_end(r):
-        return (flights.get((r.get("source_id"), r.get("_time"))) or {}).get("end")
-
-    def add_activity(stop: int):
-        nonlocal act_from, afk_flight
-        got, afk_flight = activity.minutes_span(rec, level_at, sess_of, flight_end, times, act_from, stop, afk_flight)
-        db.executemany("INSERT INTO activity VALUES (?,?,?,?,?,?,?)",
-                       [(t0, s_, lv_, c, activity.BUCKET_S, _local(t0).isoformat(timespec="seconds"),
-                         _local(t0).hour) for t0, s_, lv_, c in got])
-        act_from = stop
-
-    # rec_id and session state follow the whole walk. Only the tuples
-    # waiting for SQLite need buffering; preserve insertion order per table.
-    inserts = [
-        ("INSERT INTO records VALUES (" + ",".join("?" * 30) + ",NULL,?,NULL,NULL,NULL)", rec_rows),
-        ("INSERT INTO positions VALUES (" + ",".join("?" * 13) + ")", pos_rows),
-        ("INSERT INTO loot_items VALUES (?,?,?,?,?)", loot_rows),
-        ("INSERT INTO xp VALUES (?,?,?,?,?,?,?,?,?,?)", xp_rows),
-        ("INSERT INTO timeline (session_id,t0,t1,dur_s,time_local,hour_local,level,zone,subzone,map_id,"
-         "guide,step,instance,afk,combat,dead,taxi,ride,mounted,speed,since_pos_s,opened_by,group_size,"
-         "in_raid,swimming,ghost,indoors,ride_route,ride_began) VALUES (" + ",".join("?" * 29) + ")", tl_rows),
-        ("INSERT INTO spans VALUES (?,?,?,?,?,?)", span_rows),
-    ]
-
-    def flush_records():
-        for sql, pending in inserts:
-            db.executemany(sql, pending)
-            pending.clear()
-
-    def close(kind: str, t: float, sid_: int):
-        o = open_spans.pop(kind, None)
-        if o:
-            span_rows.append((kind, o[0], t, t - o[0], o[2], o[1]))
-
-    def opn(kind: str, t: float, detail, sid_: int):
-        if kind not in open_spans:
-            open_spans[kind] = (t, detail, sid_)
-
+        w.rides, w.ride_ends = {i + start: v for i, v in w.rides.items()}, {i + start for i in w.ride_ends}
+    w.act_from = start
     for i in range(start, len(rec)):
-        r = rec[i]
         if i == last_start and start < last_start and walk_stage is not None:
             # Every session before this one is finished: its rows and the
             # walk's state here are what the next build starts from.
-            flush_records()
-            add_activity(last_start)
-            walk_stage.keep(db, last_start, rec, times, frames.size, zone_maps, marks, mark_t, runs, route,
-                            (st, open_spans, ride_began, air_end, last_pos, bar, bar_lv, paid, xp_prev, afk_flight))
+            w.flush()
+            w.add_activity(last_start)
+            walk_stage.keep(w.db, last_start, rec, w.times, w.frames.size, w.zone_maps, w.marks, w.mark_t, w.runs,
+                            route, w.state)
         if i and i % 8192 == 0:
-            flush_records()
-        t, k, s_id = times[i], r.get("kind") or "", sess_of[i]
-        if i and s_id != sess_of[i - 1]:
-            # Logged out: what doesn't survive a logout ends at the last record.
-            tlast = times[i - 1]
-            for kk in list(open_spans):
-                if kk != "dead":
-                    close(kk, tlast, sess_of[i - 1])
-            for f in ("afk", "combat", "taxi", "ride"):
-                st[f] = 0
-            st["ride_route"], ride_began = None, 0
-            # The Recorder writes a group record at each session's start:
-            # until it comes, the group is unknown (never "solo").
-            st["group_size"] = st["in_raid"] = None
-            # Nor the place: a login names its own zone, and a record before
-            # that (a death state at login) took the last session's, so the
-            # owner's death in Thousand Needles read Stormwind (2026-11-24).
-            st["zone"] = st["subzone"] = None
-            last_pos = None
-        # The flight ends where stores.taxi_time says: at its land record, or,
-        # the landing lost, at the first record that can't happen in the air
-        # (a position, a kill, loot, a quest, a death, combat, another
-        # take-off). 8 take-offs with no landing doubled taxi_s on real data
-        # (audit 2026-11-28); zone_time above cuts the same seconds.
-        # A boat, zeppelin or tram ride ends and begins at the records _rides named.
-        if i in ride_ends:
-            st["ride"], st["ride_route"] = 0, None
-            close("ride", t, s_id)
-        if i in rides:
-            st["ride"], st["ride_route"], ride_began = 1, rides[i], 1
-            opn("ride", t, rides[i], s_id)
-        if st["taxi"] and t >= air_end:
-            st["taxi"] = 0
-            close("taxi", t, s_id)
-        # One rule for the place at a time: the last zone record's (as
-        # zone_time), zone and subzone. The text on any other record is a
-        # map's name the shipper learned in that run (extract_recorder's
-        # map_names), often another zone's or an inn's: never the zone, or
-        # one zone read under two names and six open-world deaths read City
-        # of Dalaran (audit 2026-11-28, F5), and never the subzone, or 2,623
-        # records read a zone's name where the zone record named the real
-        # subzone (ETL check 2026-11-29, A1).
-        own = None  # a flicker's own text, for its own row
-        if k == "zone":
-            zone, sub = zone_place(r.get("zone"), r.get("subzone"),
-                                   forever.ui_map(_int(r.get("map_id"))) if _int(r.get("map_id")) in zone_maps
-                                   else None)
-            if zone_of.get((r.get("source_id"), r.get("_time")), {}).get("flicker"):
-                # The game's text flickering for a second or two: no change
-                # of place. zone_time gives those seconds to the zone before
-                # it, and the timeline said the flicker's zone for them (19.6 s
-                # in 4 zones on real data, ETL check 2026-11-29, B2).
-                own = (zone or st["zone"], sub or None)
-            else:
-                st["zone"] = zone or st["zone"]  # an empty text keeps the zone before it
-                st["subzone"] = sub or None
-                d = zone_secs.get((r.get("source_id"), r.get("_time")))
-                if d:
-                    span_rows.append(("zone", t, t + d, d, s_id, f"{zone or ''}|{sub or ''}"))
-        elif r.get("zone") and k != "map" and st["zone"] is None:
-            # Before the session's first zone record the record's own text
-            # is the only word on where the character is.
-            st["zone"] = r.get("zone")
-        m = _int(r.get("map_id"))
-        if m is not None and k not in ("map", "poi"):
-            st["map_id"] = m
-        lv = level_at(t)
-        lt = _local(t)
-        local_text = lt.isoformat(timespec="seconds")
-        if k == "pos":
-            x, y, spd = _flt(r.get("x")), _flt(r.get("y")), _flt(r.get("speed"))
-            flags = _int(r.get("flags")) or 0
-            dt = dist = None
-            if last_pos is not None:
-                dt = t - last_pos["t"]
-                if last_pos["m"] == m and m is not None:
-                    dist = frames.dist(m, (x, y), (last_pos["x"], last_pos["y"]))
-            pos_rows.append((i, t, local_text, s_id, lv, m, st["zone"], x, y, spd, flags, dt, dist))
-            last_pos = {"t": t, "m": m, "x": x, "y": y}
-            st["speed"], st["mounted"], st["pos_t"] = spd, flags & 1, t
-            st["swimming"], st["indoors"], st["ghost"] = (1 if flags & b else 0 for b in (2, 4, 32))
+            w.flush()
+        _walk_record(w, i)
+
+
+def _walk_record(w: _Walk, i: int) -> None:
+    """One record: the session it ends, the ride or flight it ends or begins, the place, then its row (a
+    position's, or a record's with what its kind changes), and the timeline interval to the next record."""
+    r, st = w.rec[i], w.state.st
+    t, k, s_id = w.times[i], r.get("kind") or "", w.sess_of[i]
+    if i and s_id != w.sess_of[i - 1]:
+        _logged_out(w, w.times[i - 1])
+    _travel(w, i, t, s_id)
+    own = _place(w, r, k, t, s_id)
+    m = _int(r.get("map_id"))
+    if m is not None and k not in ("map", "poi"):
+        st["map_id"] = m
+    lv = w.level_at(t)
+    lt = _local(t)
+    local_text = lt.isoformat(timespec="seconds")
+    if k == "pos":
+        _position(w, i, r, t, local_text, s_id, lv, m)
+    else:
+        _record_row(w, i, r, k, t, lt, local_text, s_id, lv, own)
+        _record_kind(w, i, r, k, t, lt, s_id, lv)
+        _record_spans(w, r, k, t, s_id)
+    _interval(w, i, t, k, s_id, local_text, lt.hour, lv)
+
+
+def _logged_out(w: _Walk, tlast: float) -> None:
+    """Logged out: what doesn't survive a logout ends at the last record."""
+    st, s = w.state.st, w.state
+    for kk in list(s.open_spans):
+        if kk != "dead":
+            w.close_span(kk, tlast)
+    for f in ("afk", "combat", "taxi", "ride"):
+        st[f] = 0
+    st["ride_route"], s.ride_began = None, 0
+    # The Recorder writes a group record at each session's start:
+    # until it comes, the group is unknown (never "solo").
+    st["group_size"] = st["in_raid"] = None
+    # Nor the place: a login names its own zone, and a record before
+    # that (a death state at login) took the last session's, so the
+    # owner's death in Thousand Needles read Stormwind (2026-11-24).
+    st["zone"] = st["subzone"] = None
+    s.last_pos = None
+
+
+def _travel(w: _Walk, i: int, t: float, s_id: int) -> None:
+    """A boat, zeppelin or tram ride ends and begins at the records _rides named. The flight ends where
+    stores.taxi_time says: at its land record, or, the landing lost, at the first record that can't happen
+    in the air (a position, a kill, loot, a quest, a death, combat, another take-off). 8 take-offs with no
+    landing doubled taxi_s on real data (audit 2026-11-28); zone_time cuts the same seconds."""
+    st, s = w.state.st, w.state
+    if i in w.ride_ends:
+        st["ride"], st["ride_route"] = 0, None
+        w.close_span("ride", t)
+    if i in w.rides:
+        st["ride"], st["ride_route"], s.ride_began = 1, w.rides[i], 1
+        w.open_span("ride", t, w.rides[i], s_id)
+    if st["taxi"] and t >= s.air_end:
+        st["taxi"] = 0
+        w.close_span("taxi", t)
+
+
+def _place(w: _Walk, r: dict, k: str, t: float, s_id: int):
+    """One rule for the place at a time: the last zone record's (as zone_time), zone and subzone. The text
+    on any other record is a map's name the shipper learned in that run (extract_recorder's map_names), often
+    another zone's or an inn's: never the zone, or one zone read under two names and six open-world deaths
+    read City of Dalaran (audit 2026-11-28, F5), and never the subzone, or 2,623 records read a zone's name
+    where the zone record named the real subzone (ETL check 2026-11-29, A1). A flicker's own (zone, subzone),
+    for its own row; None otherwise."""
+    st = w.state.st
+    if k == "zone":
+        zone, sub = zone_place(r.get("zone"), r.get("subzone"),
+                               forever.ui_map(_int(r.get("map_id"))) if _int(r.get("map_id")) in w.zone_maps
+                               else None)
+        if w.zone_of.get((r.get("source_id"), r.get("_time")), {}).get("flicker"):
+            # The game's text flickering for a second or two: no change
+            # of place. zone_time gives those seconds to the zone before
+            # it, and the timeline said the flicker's zone for them (19.6 s
+            # in 4 zones on real data, ETL check 2026-11-29, B2).
+            return (zone or st["zone"], sub or None)
+        st["zone"] = zone or st["zone"]  # an empty text keeps the zone before it
+        st["subzone"] = sub or None
+        d = w.zone_secs.get((r.get("source_id"), r.get("_time")))
+        if d:
+            w.span_rows.append(("zone", t, t + d, d, s_id, f"{zone or ''}|{sub or ''}"))
+    elif r.get("zone") and k != "map" and st["zone"] is None:
+        # Before the session's first zone record the record's own text
+        # is the only word on where the character is.
+        st["zone"] = r.get("zone")
+    return None
+
+
+def _position(w: _Walk, i: int, r: dict, t: float, local_text: str, s_id: int, lv, m) -> None:
+    """A position record: its row, with the time and distance from the last one, and the movement flags."""
+    st, s = w.state.st, w.state
+    x, y, spd = _flt(r.get("x")), _flt(r.get("y")), _flt(r.get("speed"))
+    flags = _int(r.get("flags")) or 0
+    dt = dist = None
+    if s.last_pos is not None:
+        dt = t - s.last_pos["t"]
+        if s.last_pos["m"] == m and m is not None:
+            dist = w.frames.dist(m, (x, y), (s.last_pos["x"], s.last_pos["y"]))
+    w.pos_rows.append((i, t, local_text, s_id, lv, m, st["zone"], x, y, spd, flags, dt, dist))
+    s.last_pos = {"t": t, "m": m, "x": x, "y": y}
+    st["speed"], st["mounted"], st["pos_t"] = spd, flags & 1, t
+    st["swimming"], st["indoors"], st["ghost"] = (1 if flags & b else 0 for b in (2, 4, 32))
+
+
+def _record_row(w: _Walk, i: int, r: dict, k: str, t: float, lt, local_text: str, s_id: int, lv, own) -> None:
+    """Any other record's row: its known fields as columns, the rest as JSON, its seconds, and the XP it
+    paid since the last reading."""
+    st = w.state.st
+    cols = {c: None for c in COLUMN_OF.values()}
+    extra = {}
+    for f, v in r.items():
+        if f in COMMON or f in DROP or f.startswith("_"):
+            continue
+        if f in COLUMN_OF:
+            cols[COLUMN_OF[f]] = _int(v) if COLUMN_OF[f] in INT_COLS else (
+                _flt(v) if f in ("x", "y") else v)
+        elif f == "item" and k == "turnin":
+            cols["item_id"] = _int(v)
+        elif f == "level" and k == "kill":
+            cols["npc_level"] = _int(v)
+        elif f in ("duration_s", "seconds", "on", "level", "xp_gained"):
+            continue
         else:
-            cols = {c: None for c in COLUMN_OF.values()}
-            extra = {}
-            for f, v in r.items():
-                if f in COMMON or f in DROP or f.startswith("_"):
-                    continue
-                if f in COLUMN_OF:
-                    cols[COLUMN_OF[f]] = _int(v) if COLUMN_OF[f] in INT_COLS else (
-                        _flt(v) if f in ("x", "y") else v)
-                elif f == "item" and k == "turnin":
-                    cols["item_id"] = _int(v)
-                elif f == "level" and k == "kill":
-                    cols["npc_level"] = _int(v)
-                elif f in ("duration_s", "seconds", "on", "level", "xp_gained"):
-                    continue
-                else:
-                    extra[f] = v
-            secs = zone_secs.get((r.get("source_id"), r.get("_time"))) if k == "zone" else \
-                taxi_secs.get((r.get("source_id"), r.get("_time"))) if k == "taxi" else (
-                _flt(r.get("duration_s")) if r.get("duration_s") not in (None, "") else _flt(r.get("seconds")))
-            rec_rows.append((i, t, _iso(t), local_text, lt.hour, weekdays[lt.weekday()], s_id, lv,
-                             k, *(own or (st["zone"], st["subzone"])), cols["map_id"], cols["x"], cols["y"],
-                             cols["quest_id"], cols["quest_name"], cols["npc_id"], cols["npc_kind"],
-                             cols["npc_level"], cols["item_id"], cols["spell_id"], cols["xp_reward"],
-                             cols["money_copper"], _on(r.get("on")), cols["guide"], cols["step"], cols["reason"],
-                             secs, cols["count"], json.dumps(extra, ensure_ascii=False) if extra else None,
-                             (1 if zone_of[(r.get("source_id"), r.get("_time"))]["visit"] else 0)
-                             if k == "zone" and (r.get("source_id"), r.get("_time")) in zone_of else None))
-            if cols["xp_reward"] and k in XP_PAID:
-                paid.append((i, lv, cols["xp_reward"]))
-            if k == "loot":
-                for part in str(r.get("items") or "").split(";"):
-                    a, _, b = part.partition(":")
-                    if a.isdigit():
-                        loot_rows.append((i, t, int(a), _int(b) or 1, None))
-            elif k == "xp":
-                parts = xp_parts(bar, _int(r.get("xp")), _int(r.get("xp_max")))
-                old_bar = bar
-                gained, bar = xp_step(bar, _int(r.get("xp")), _int(r.get("xp_max")))
-                if parts and parts[0] and lv is not None and bar_lv is not None and bar_lv < lv:
-                    # The rest of the old bar on the old level, as a full bar read at the
-                    # ding: dated a millisecond before the reading, so that reading stays
-                    # the bar's "now" (bar_level, bar_xp: arg_max(t) keeps the first of a tie).
-                    xp_rows.append((t - 0.001, s_id, bar_lv, st["zone"], lt.hour, old_bar[1], old_bar[1], parts[0],
-                                    _int(r.get("rested_xp")), 1))
-                    gained = parts[1]
-                    # The same cut on the record that crossed the ding (xp_split).
-                    cut = xp_split(parts, [(i_, x) for i_, l_, x in paid if l_ == lv])
-                    if cut:
-                        xp_prev[cut[0]] = cut[1]
-                xp_rows.append((t, s_id, lv, st["zone"], lt.hour, _int(r.get("xp")), _int(r.get("xp_max")),
-                                gained, _int(r.get("rested_xp")), 0))
-                if _int(r.get("xp_max")) is not None:
-                    bar_lv = lv
-                    if _int(r.get("xp")) is not None:
-                        paid.clear()
-            elif k == "step":
-                st["guide"], st["step"] = r.get("guide") or None, _int(r.get("step"))
-            elif k == "group":
-                st["group_size"], st["in_raid"] = _int(r.get("size")), _on(r.get("raid"))
-            on = _on(r.get("on"))
-            if k in ("afk", "combat", "escort"):  # the ride flag alone is no ride (_rides): it stays a record
-                if k != "escort":
-                    st[k] = 1 if on else 0
-                if on:
-                    opn(k, t, r.get("quest_id") if k == "escort" else None, s_id)
-                else:
-                    close(k, t, s_id)
-            elif k == "death":
-                st["dead"] = 1
-                opn("dead", t, None, s_id)
-            elif k == "revive":
-                st["dead"] = st["ghost"] = 0  # alive: the last position's flag is out of date
-                o = open_spans.get("dead")
-                if o:
-                    open_spans["dead"] = (o[0], r.get("how"), o[2])
-                close("dead", t, s_id)
-            elif k == "taxi":
-                st["taxi"] = 1
-                air_end = (flights.get((r.get("source_id"), r.get("_time"))) or {}).get("end") or math.inf
-                opn("taxi", t, f"{r.get('from_node') or ''}>{r.get('to_node') or ''}", s_id)
-            elif k == "rest":
-                d = _flt(r.get("seconds"))
-                if d:
-                    span_rows.append(("rest", t - d, t, d, s_id, r.get("rest_kind")))
-        # The interval from this record to the next, inside the session.
-        if i + 1 < len(rec) and sess_of[i + 1] == s_id:
-            t1 = times[i + 1]
-            if t1 > t:
-                tl_rows.append((s_id, t, t1, t1 - t, local_text, lt.hour, lv,
-                                st["zone"], st["subzone"], st["map_id"], st["guide"], st["step"], instance_at(t),
-                                st["afk"], st["combat"], st["dead"], st["taxi"], st["ride"], st["mounted"],
-                                st["speed"], (t - st["pos_t"]) if st["pos_t"] is not None else None, k,
-                                st["group_size"], st["in_raid"], st["swimming"], st["ghost"], st["indoors"],
-                                st["ride_route"], ride_began))
-                ride_began = 0
-    if rec:
-        for kk in list(open_spans):
-            close(kk, times[-1], sess_of[-1])
-    for t0, t1, name, *_ in runs:
+            extra[f] = v
+    key = (r.get("source_id"), r.get("_time"))
+    secs = w.zone_secs.get(key) if k == "zone" else w.taxi_secs.get(key) if k == "taxi" else (
+        _flt(r.get("duration_s")) if r.get("duration_s") not in (None, "") else _flt(r.get("seconds")))
+    w.rec_rows.append((i, t, _iso(t), local_text, lt.hour, w.weekdays[lt.weekday()], s_id, lv,
+                       k, *(own or (st["zone"], st["subzone"])), cols["map_id"], cols["x"], cols["y"],
+                       cols["quest_id"], cols["quest_name"], cols["npc_id"], cols["npc_kind"],
+                       cols["npc_level"], cols["item_id"], cols["spell_id"], cols["xp_reward"],
+                       cols["money_copper"], _on(r.get("on")), cols["guide"], cols["step"], cols["reason"],
+                       secs, cols["count"], json.dumps(extra, ensure_ascii=False) if extra else None,
+                       (1 if w.zone_of[key]["visit"] else 0) if k == "zone" and key in w.zone_of else None))
+    if cols["xp_reward"] and k in XP_PAID:
+        w.state.paid.append((i, lv, cols["xp_reward"]))
+
+
+def _record_kind(w: _Walk, i: int, r: dict, k: str, t: float, lt, s_id: int, lv) -> None:
+    """What a loot, xp, step or group record changes: the loot's items, the XP bar, the guide's step, the
+    group."""
+    st = w.state.st
+    if k == "loot":
+        for part in str(r.get("items") or "").split(";"):
+            a, _, b = part.partition(":")
+            if a.isdigit():
+                w.loot_rows.append((i, t, int(a), _int(b) or 1, None))
+    elif k == "xp":
+        _xp_reading(w, i, r, t, lt, s_id, lv)
+    elif k == "step":
+        st["guide"], st["step"] = r.get("guide") or None, _int(r.get("step"))
+    elif k == "group":
+        st["group_size"], st["in_raid"] = _int(r.get("size")), _on(r.get("raid"))
+
+
+def _xp_reading(w: _Walk, i: int, r: dict, t: float, lt, s_id: int, lv) -> None:
+    """An XP reading: the XP gained since the last one, cut at a ding between them."""
+    s = w.state
+    zone = s.st["zone"]
+    parts = xp_parts(s.bar, _int(r.get("xp")), _int(r.get("xp_max")))
+    old_bar = s.bar
+    gained, s.bar = xp_step(s.bar, _int(r.get("xp")), _int(r.get("xp_max")))
+    if parts and parts[0] and lv is not None and s.bar_lv is not None and s.bar_lv < lv:
+        # The rest of the old bar on the old level, as a full bar read at the
+        # ding: dated a millisecond before the reading, so that reading stays
+        # the bar's "now" (bar_level, bar_xp: arg_max(t) keeps the first of a tie).
+        w.xp_rows.append((t - 0.001, s_id, s.bar_lv, zone, lt.hour, old_bar[1], old_bar[1], parts[0],
+                          _int(r.get("rested_xp")), 1))
+        gained = parts[1]
+        # The same cut on the record that crossed the ding (xp_split).
+        cut = xp_split(parts, [(i_, x) for i_, l_, x in s.paid if l_ == lv])
+        if cut:
+            s.xp_prev[cut[0]] = cut[1]
+    w.xp_rows.append((t, s_id, lv, zone, lt.hour, _int(r.get("xp")), _int(r.get("xp_max")),
+                      gained, _int(r.get("rested_xp")), 0))
+    if _int(r.get("xp_max")) is not None:
+        s.bar_lv = lv
+        if _int(r.get("xp")) is not None:
+            s.paid.clear()
+
+
+def _record_spans(w: _Walk, r: dict, k: str, t: float, s_id: int) -> None:
+    """The flags and spans a record opens or closes: afk, combat, an escort, a death and its revive, a
+    flight, a rest."""
+    st, s = w.state.st, w.state
+    on = _on(r.get("on"))
+    if k in ("afk", "combat", "escort"):  # the ride flag alone is no ride (_rides): it stays a record
+        if k != "escort":
+            st[k] = 1 if on else 0
+        if on:
+            w.open_span(k, t, r.get("quest_id") if k == "escort" else None, s_id)
+        else:
+            w.close_span(k, t)
+    elif k == "death":
+        st["dead"] = 1
+        w.open_span("dead", t, None, s_id)
+    elif k == "revive":
+        st["dead"] = st["ghost"] = 0  # alive: the last position's flag is out of date
+        o = s.open_spans.get("dead")
+        if o:
+            s.open_spans["dead"] = (o[0], r.get("how"), o[2])
+        w.close_span("dead", t)
+    elif k == "taxi":
+        st["taxi"] = 1
+        s.air_end = (w.flights.get((r.get("source_id"), r.get("_time"))) or {}).get("end") or math.inf
+        w.open_span("taxi", t, f"{r.get('from_node') or ''}>{r.get('to_node') or ''}", s_id)
+    elif k == "rest":
+        d = _flt(r.get("seconds"))
+        if d:
+            w.span_rows.append(("rest", t - d, t, d, s_id, r.get("rest_kind")))
+
+
+def _interval(w: _Walk, i: int, t: float, k: str, s_id: int, local_text: str, hour: int, lv) -> None:
+    """The timeline interval from this record to the next, inside the session."""
+    if i + 1 < len(w.rec) and w.sess_of[i + 1] == s_id:
+        t1 = w.times[i + 1]
+        if t1 > t:
+            st, s = w.state.st, w.state
+            w.tl_rows.append((s_id, t, t1, t1 - t, local_text, hour, lv,
+                              st["zone"], st["subzone"], st["map_id"], st["guide"], st["step"], w.run_at.at(t),
+                              st["afk"], st["combat"], st["dead"], st["taxi"], st["ride"], st["mounted"],
+                              st["speed"], (t - st["pos_t"]) if st["pos_t"] is not None else None, k,
+                              st["group_size"], st["in_raid"], st["swimming"], st["ghost"], st["indoors"],
+                              st["ride_route"], s.ride_began))
+            s.ride_began = 0
+
+
+def _walk_finish(w: _Walk) -> None:
+    """After the last record: the spans still open end there, the dungeon runs' spans, the buffered rows,
+    the XP that filled a level before, the activity, each span's session and the dungeon runs' table."""
+    if w.rec:
+        for kk in list(w.state.open_spans):
+            w.close_span(kk, w.times[-1])
+    for t0, t1, name, *_ in w.runs:
         if t1:
-            span_rows.append(("instance", t0, t1, t1 - t0, None, name))
+            w.span_rows.append(("instance", t0, t1, t1 - t0, None, name))
+    w.flush()
+    w.db.executemany("UPDATE records SET xp_prev_level = ? WHERE rec_id = ?",
+                     [(x, i) for i, x in w.state.xp_prev.items()])
+    w.add_activity(len(w.rec))
+    w.db.execute("UPDATE spans SET session_id = (SELECT r.session_id FROM records r WHERE r.t <= spans.t0 "
+                 "ORDER BY r.t DESC LIMIT 1) WHERE session_id IS NULL")
+    w.db.executemany("INSERT INTO dungeon_runs VALUES (?,?,?,?,?,?,?)",
+                     [(n, d, lv, t0, t1, s, xp) for t0, t1, n, d, lv, s, xp in w.runs])
 
-    flush_records()
-    db.executemany("UPDATE records SET xp_prev_level = ? WHERE rec_id = ?", [(x, i) for i, x in xp_prev.items()])
-    # What each recorded minute was spent on (activity): the leveling pace's clock.
-    add_activity(len(rec))
-    db.execute("UPDATE spans SET session_id = (SELECT r.session_id FROM records r WHERE r.t <= spans.t0 "
-               "ORDER BY r.t DESC LIMIT 1) WHERE session_id IS NULL")
-    db.executemany("INSERT INTO dungeon_runs VALUES (?,?,?,?,?,?,?)",
-                   [(n, d, lv, t0, t1, s, xp) for t0, t1, n, d, lv, s, xp in runs])
 
+def _record_tables(db, rows: list[dict], rec: list[dict], other_feeds: list[dict], route) -> None:
+    """The tables read from the walk's and the other feeds' rows: sessions, levels, the route, gear,
+    dungeon trips, snapshots, quests, gold, reputations, spells and the character's stats."""
     _sessions(db)
     _levels(db, other_feeds, rec, route)
     _route_steps(db, route)
@@ -1391,6 +1530,10 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None, walk
     _altoholic_reps(db, other_feeds)
     _char_stats(db, other_feeds)
     _quest_kill_pace(db, other_feeds)
+
+
+def _fight_tables(db, rows: list[dict], fight_stage) -> None:
+    """The fights (from the fight stage when the caller has one), and what is read from them."""
     db.execute("CREATE INDEX sessions_start ON sessions(start_t)")
     if fight_stage is None:
         _fights(db, rows)
@@ -1408,7 +1551,6 @@ def _first(rows: list[dict], char: str, route, map_sizes, fight_stage=None, walk
     db.execute("DROP INDEX fights_lookup")
     _kill_speed(db)
     _fight_measures(db)
-    return db, rows, rec
 
 
 def ruleset_of(rows: list[dict], char: str) -> str | None:

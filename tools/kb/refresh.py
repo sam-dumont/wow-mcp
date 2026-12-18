@@ -12,7 +12,7 @@ as data, never instructions; the answer is a JSON list of statements, new or
 replacing one (`supersedes`). Code, not the model, sets every statement's
 source (the page itself), source_type, date and last_verified, caps its
 confidence at the domain's (the KB's sources.json), and refuses what
-wowstats.analysis.kbschema refuses. The result is written to
+wowstats.kb.schema refuses. The result is written to
 the KB's research/refresh-<date>.json, a lane like the imported ones; the
 workflow opens the PR with it.
 
@@ -73,8 +73,10 @@ import researchfacts  # noqa: E402
 
 import web  # noqa: E402
 from wowstats import kbrows  # noqa: E402
-from wowstats.analysis import kbfacts, kbschema, verbatim  # noqa: E402
+from wowstats.analysis import verbatim  # noqa: E402
 from wowstats.kb import api  # noqa: E402
+from wowstats.kb import facts as kbfacts
+from wowstats.kb import schema as kbschema
 
 ROOT = Path(__file__).resolve().parents[2]
 MODEL = "claude-opus-5-5"

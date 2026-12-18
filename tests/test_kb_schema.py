@@ -1,4 +1,4 @@
-"""The knowledge base's files against their schema (wowstats.analysis.kbschema):
+"""The knowledge base's files against their schema (wowstats.kb.schema):
 every rule, statement and contradiction sourced, scoped, dated and checked,
 citing only allow-listed domains, never surer than its sources; the code's
 own rules don't share a name with a research lane's (the lane's would win
@@ -10,9 +10,10 @@ from datetime import UTC, datetime
 
 import pytest
 
-from wowstats import kbrows
-from wowstats.analysis import kb, kbschema
+from wowstats import kbcheck, kbrows
+from wowstats.analysis import kb
 from wowstats.kb import api
+from wowstats.kb import schema as kbschema
 
 # The research lanes, by name (research/<lane>.json in the KB, one level).
 RESEARCH = sorted(n.removeprefix("research/").removesuffix(".json") for n in api.names("research/")
@@ -36,7 +37,7 @@ def test_allow_list_is_well_formed(allow):
 
 def test_rules_json_is_fully_sourced(allow):
     doc = api.document("rules.json")
-    assert kbschema.check_file(doc, allow, strict_type=False) == []
+    assert kbcheck.check_file(doc, allow, strict_type=False) == []
 
 
 @pytest.mark.parametrize("name", RESEARCH)
@@ -45,7 +46,7 @@ def test_research_lane_is_fully_sourced(name, allow):
     assert doc["schema"] == 3 and doc["lane"] == name and doc["last_verified"]
     assert doc["facts"] or doc["notes"], "a lane with no row was converted wrong"
     assert "statements" not in doc, "a research lane holds fact rows and notes since 2026-12-07"
-    assert kbschema.check_file(doc, allow) == []
+    assert kbcheck.check_file(doc, allow) == []
     ids = [r["id"] for k in ("facts", "notes", "contradictions") for r in doc[k]]
     assert len(ids) == len(set(ids))
 
@@ -213,12 +214,12 @@ def test_a_class_guide_record_keeps_its_class_topic_and_levels(allow):
            "source_url": "https://worldofwarcraft.blizzard.com/en-us/news/24315281", "source_type": "official",
            "date": "2026-11-10", "confidence": "high", "scope": "forever", "last_verified": "2026-11-22"}
     doc = {"lane": "classes", "statements": [rec], "contradictions": []}
-    assert kbschema.check_file(doc, allow) == []
+    assert kbcheck.check_file(doc, allow) == []
     flat = {k: v for k, v in rec.items() if k not in ("class", "doc", "levels", "title")} | {"topic": "shaman"}
-    errs = kbschema.check_file({**doc, "statements": [flat]}, allow)
+    errs = kbcheck.check_file({**doc, "statements": [flat]}, allow)
     assert any("class" in e for e in errs) and any("topic" in e for e in errs) and any("levels" in e for e in errs)
     # Another lane keeps its free topics.
-    assert kbschema.check_file({**doc, "lane": "game-rules", "statements": [flat]}, allow) == []
+    assert kbcheck.check_file({**doc, "lane": "game-rules", "statements": [flat]}, allow) == []
 
 
 # A statement's source_type comes from its source_url (owner, 2026-11-23):

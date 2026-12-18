@@ -7,7 +7,8 @@ import sys
 from datetime import date, timedelta
 from pathlib import Path
 
-from wowstats.analysis import kbfacts, kbschema
+from wowstats.kb import facts as kbfacts
+from wowstats.kb import schema as kbschema
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "kb"))
 

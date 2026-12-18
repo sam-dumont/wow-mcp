@@ -9,7 +9,7 @@ Compares the working tree with `--base` (a git ref: the main the job
 started from) and checks:
 
 - schema: every research file, rules.json, news.json and endgame.json against
-  wowstats.analysis.kbschema;
+  wowstats.kb.schema;
 - licence: every text that is new (no record of the base has it) is checked
   against the text the model pass read for its source (KB_SOURCES, written
   by tools/kb/web.remember): 12 words in a row, or a fifth of its 8-word
@@ -19,7 +19,7 @@ started from) and checks:
 - multi-source: a new or changed list item or build has two sources, or
   `single_source` at low confidence, or an official page;
 - labels: a new or changed statement states its fact from its sources
-  (wowstats.analysis.kbfacts): every source carries the page's own words
+  (wowstats.kb.facts): every source carries the page's own words
   (`quote`; one new to the KB found on the page read in this run) or, for a client table,
   `query` and `result`; one resting on an official or client page quotes
   it, so the "official" label is backed; no stored `label`, and a stored
@@ -91,7 +91,10 @@ import coverage  # noqa: E402, I001
 import sweep  # noqa: E402, I001
 import web  # noqa: E402
 
-from wowstats.analysis import kbfacts, kbschema, verbatim  # noqa: E402
+from wowstats.analysis import verbatim  # noqa: E402
+from wowstats.kb import facts as kbfacts
+from wowstats.kb import schema as kbschema
+from wowstats import kbcheck
 from wowstats.kb import api  # noqa: E402
 from wowstats.text import invisible  # noqa: E402
 
@@ -183,7 +186,7 @@ def schema_gate(files: dict[str, dict], allow: dict) -> list[str]:
     for name, doc in sorted(files.items()):
         if name == "quarantine.json":  # quarantine_gate
             continue
-        out += [f"schema: `{name}`: {e}" for e in kbschema.check_file(doc, allow, strict_type=name != "rules.json")]
+        out += [f"schema: `{name}`: {e}" for e in kbcheck.check_file(doc, allow, strict_type=name != "rules.json")]
     return out
 
 
@@ -423,7 +426,7 @@ def schema_of(doc: dict, key: str, r: dict, allow: dict, strict_type: bool = Tru
         mini = {"entries": {str(r.get("key") or r.get("id") or "?"): r}}
     else:  # a class's path: wowstats.classguide.check_path, in the suite
         return []
-    return kbschema.check_file(mini, allow, strict_type)
+    return kbcheck.check_file(mini, allow, strict_type)
 
 
 def record_problems(base: dict[str, dict], head: dict[str, dict], sources: dict[str, str],

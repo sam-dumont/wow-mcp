@@ -14,7 +14,8 @@ import pytest
 from tests import degraded as D
 from tests.mcp import fakes
 from wowstats import news, route, state
-from wowstats.analysis import kb, prep, semantic
+from wowstats.analysis import prep, semantic
+from wowstats.kb import rules as kbrules
 from wowstats.mcp import tools
 from wowstats.mcp.store import Store
 from wowstats.plan import facts
@@ -63,7 +64,7 @@ def test_the_calendar_holds_every_dated_event_and_every_dated_kb_fact(monkeypatc
         {"name": "Some update", "starts": None, "when": "announced, no date", "source_url": "https://example.org/b"}])
     rule = {"name": "raids_open", "source_url": "https://example.org/a", "date": "2026-11-04",
             "dated": [{"until": ahead, "value": False}, {"from": ahead, "value": True, "event": "raids open"}]}
-    monkeypatch.setattr(kb, "static_rules", lambda: {"raids_open": rule})
+    monkeypatch.setattr(kbrules, "static_rules", lambda: {"raids_open": rule})
     got = state.calendar(today, reset_day=2)  # Tuesday
     days = {d["date"]: d for d in got}
     assert [e["what"] for e in days[ahead]["events"]][0] == "Raids open"
@@ -79,13 +80,13 @@ def test_the_calendar_and_the_pvp_answer_carry_the_call_to_arms_weeks(monkeypatc
     table: one running today on today's row with its start and end, the next
     ones on their start day; the PvP guidance lists the same weeks."""
     from wowstats import forever, pvpguide
-    from wowstats.analysis import kbfacts
+    from wowstats.kb import facts as kbfacts
 
     weeks = [{"battleground": "Warsong Gulch", "start": "2026-12-01", "end": "2026-12-08", "holiday": 1842},
              {"battleground": "Darkspear Islands", "start": "2026-12-08", "end": "2026-12-15", "holiday": 1840}]
     monkeypatch.setattr(forever, "call_to_arms", lambda today: weeks)
     monkeypatch.setattr(news, "events", lambda day=None: [])
-    monkeypatch.setattr(kb, "static_rules", lambda: {})
+    monkeypatch.setattr(kbrules, "static_rules", lambda: {})
     days = {d["date"]: d for d in state.calendar(date(2026, 12, 7))}
     now = days["2026-12-07"]["events"][0]
     assert (now["what"], now["start"], now["end"]) == ("Call to Arms: Warsong Gulch", "2026-12-01", "2026-12-08")

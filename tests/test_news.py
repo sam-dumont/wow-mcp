@@ -18,8 +18,8 @@ import pytest
 
 from wowstats import classguide as cg
 from wowstats import classmeta as cm
-from wowstats import news
-from wowstats.analysis import kbschema
+from wowstats import kbcheck, news
+from wowstats.kb import schema as kbschema
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools" / "kb"))
@@ -152,7 +152,7 @@ def test_a_weeks_feed_makes_a_dated_cited_digest(monkeypatch):
     doc = out["doc"]
     d = doc["digest"]
     assert d["week"] == "2026-11-23" and d["from"] == "2026-11-18" and len(d["items"]) == 3
-    assert kbschema.check_file(doc, ALLOW) == []
+    assert kbcheck.check_file(doc, ALLOW) == []
     by = {i["title"]: i for i in d["items"]}
     ony = by["Onyxia opens"]
     assert (ony["source_url"], ony["date"], ony["confidence"]) == ("https://www.wowhead.com/news=201/x",

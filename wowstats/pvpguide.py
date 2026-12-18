@@ -45,9 +45,9 @@ def _cite(r: dict) -> dict:
 def guidance(char: str | None, level: int | float | None) -> dict | None:
     """What PvP is open to this character now, with sources; None when the
     knowledge base has no battleground rule (an install without data/kb)."""
-    from wowstats.analysis.kb import static_rule
+    from wowstats.kb import rules as kbrules
 
-    pool, gates = static_rule("bg.queue_pool"), static_rule("bg.entry_levels")
+    pool, gates = kbrules.static_rule("bg.queue_pool"), kbrules.static_rule("bg.entry_levels")
     if not pool:
         return None
     rs = ruleset(char)
@@ -75,7 +75,7 @@ def guidance(char: str | None, level: int | float | None) -> dict | None:
             if client else _cite(gates))
     # Call to Arms: the battleground whose holiday week gives more Honor, from
     # the client's Holidays table (forever.call_to_arms), running or next.
-    from wowstats.analysis.kbfacts import today
+    from wowstats.kb.facts import today
 
     weeks = forever.call_to_arms(today())
     if weeks:
@@ -83,7 +83,7 @@ def guidance(char: str | None, level: int | float | None) -> dict | None:
         bgs["call_to_arms_source"] = {"source": "the client's Holidays table", "build": forever.client_build(),
                                       "label": "client data"}
     out["battlegrounds"] = bgs
-    honor, rank = static_rule("honor.sources"), static_rule("rank_points.sources")
+    honor, rank = kbrules.static_rule("honor.sources"), kbrules.static_rule("rank_points.sources")
     prog = {}
     if honor:
         prog["honor_from"] = [WORDS.get(x, x) for x in honor.get("value") or []]
@@ -96,7 +96,7 @@ def guidance(char: str | None, level: int | float | None) -> dict | None:
         out["progression"] = prog
     out["gear"] = ("`gear` with mode pvp scores for PvP at 60; below 60, `gear` with pvp true counts rank and "
                    "battleground reputation rewards as sources. Both on any ruleset.")
-    world = static_rule("world_pvp.by_ruleset")
+    world = kbrules.static_rule("world_pvp.by_ruleset")
     if world:
         said = (world.get("value") or {}).get(rs or "")
         out["world_pvp"] = {"here": {"opt-in": "opt-in on this ruleset",

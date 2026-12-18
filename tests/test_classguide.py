@@ -12,7 +12,7 @@ import pytest
 
 from wowstats import classguide as cg
 from wowstats import spending
-from wowstats.analysis import kbschema
+from wowstats.kb import schema as kbschema
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 ALLOW = kbschema.load_allow()

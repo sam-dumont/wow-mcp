@@ -286,11 +286,11 @@ def test_riding_names_the_race_trainer_and_the_gold_to_go():
 
 
 def _rules(monkeypatch, **over):
-    """kb.static_rule with some rules replaced (None: the KB doesn't know it)."""
-    from wowstats.analysis import kb
+    """kbrules.static_rule with some rules replaced (None: the KB doesn't know it)."""
+    from wowstats.kb import rules as kbrules
 
-    real = kb.static_rule
-    monkeypatch.setattr(kb, "static_rule", lambda n: over[n.replace(".", "_")] if n.replace(".", "_") in over
+    real = kbrules.static_rule
+    monkeypatch.setattr(kbrules, "static_rule", lambda n: over[n.replace(".", "_")] if n.replace(".", "_") in over
                         else real(n))
 
 
@@ -513,9 +513,9 @@ def test_one_item_one_move():
 
 
 def _riding_cost():
-    from wowstats.analysis import kb
+    from wowstats.kb import rules as kbrules
 
-    v = kb.static_rule("riding.apprentice")["value"]
+    v = kbrules.static_rule("riding.apprentice")["value"]
     return v["level"], v["training_copper"]
 
 

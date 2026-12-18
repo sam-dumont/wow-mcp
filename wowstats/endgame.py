@@ -35,7 +35,7 @@ import threading
 from collections import defaultdict
 
 from wowstats import forever, kbcache
-from wowstats.analysis import kbfacts
+from wowstats.kb import facts as kbfacts
 
 KINDS = ("raid", "dungeon", "chain", "world-boss", "event")
 STATUSES = ("open", "announced", "not-open")
@@ -74,7 +74,7 @@ def is_open(entry: dict, today: str) -> bool:
 
 def describe(entry: dict, today: str = "") -> str:
     """"Molten Core (raid, not open)", "Onyxia's Lair (raid, opens 9 Dec 2026, in 3 days)": the day in
-    words, counted from `today` (the server's day when not given; wowstats.analysis.kbfacts)."""
+    words, counted from `today` (the server's day when not given; wowstats.kb.facts)."""
     from datetime import date
 
     st = entry.get("status")

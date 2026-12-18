@@ -44,7 +44,7 @@ from pathlib import Path
 
 from wowstats import gear, route
 from wowstats.analysis import definitions, prep, semantic
-from wowstats.analysis.kb import data_file
+from wowstats.kb import rules as kbrules
 
 
 def _digest(obj) -> str:
@@ -128,7 +128,7 @@ def reference_data() -> dict:
     """{"polestar": one content digest of every file a Polestar release regenerates}, the files read where
     the server reads them; {} when one is missing."""
     chosen = route.reference_file()
-    where = {n: data_file(n) for n in POLESTAR_FILES}
+    where = {n: kbrules.data_file(n) for n in POLESTAR_FILES}
     where["route-reference.json"] = chosen[0] if chosen else None
     where["gear-reference.json"] = next((p for p in gear.reference_files() if p.is_file()), None)
     d = polestar_digest({n: _digest_of(p, n) for n, p in where.items()})

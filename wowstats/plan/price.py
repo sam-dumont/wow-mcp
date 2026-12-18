@@ -334,9 +334,9 @@ def _inside_basis(c: Ctx, g: dict, name: str) -> str:
 
 
 def _cite(rule: str) -> dict:
-    from wowstats.analysis.kb import static_rule
+    from wowstats.kb import rules as kbrules
 
-    r = static_rule(rule) or {}
+    r = kbrules.static_rule(rule) or {}
     return {"source": r.get("source_type"), "date": r.get("last_verified") or r.get("date"),
             "confidence": r.get("confidence")}
 

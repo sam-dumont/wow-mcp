@@ -44,7 +44,7 @@ from functools import cache, lru_cache
 from pathlib import Path
 
 from wowstats import forever
-from wowstats.analysis import kbschema
+from wowstats.kb import schema as kbschema
 
 from . import balance, classguide, kbcache
 from .kb import api

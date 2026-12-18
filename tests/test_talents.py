@@ -399,15 +399,15 @@ def test_capstone_level_comes_from_the_kb(loaded, monkeypatch):
     """talents.points sets the check: first point at 10 and a 31-point
     capstone mean level 40; another rule moves it; no rule, no check."""
     from wowstats import gear
-    from wowstats.analysis import kb
+    from wowstats.kb import rules as kbrules
 
     ref = gear.reference()
     pts = {"Discipline": 16, "Holy": 0, "Shadow": 7}
     assert gear.capstone_rule() == (40, 31)
-    monkeypatch.setattr(kb, "static_rule", lambda n: {"value": {"first_level": 5, "capstone_points": 31}})
+    monkeypatch.setattr(kbrules, "static_rule", lambda n: {"value": {"first_level": 5, "capstone_points": 31}})
     assert gear.capstone_rule() == (35, 31)
     assert "at 35 = full respec" in gear.capstone_check(ref, "PRIEST", "shadow", 32, pts, "Shadowform")
-    monkeypatch.setattr(kb, "static_rule", lambda n: None)
+    monkeypatch.setattr(kbrules, "static_rule", lambda n: None)
     assert gear.capstone_check(ref, "PRIEST", "shadow", 32, pts, "Shadowform") is None
 
 
