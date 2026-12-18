@@ -27,7 +27,8 @@ from datetime import date
 
 from wowstats import balance, classguide, profcaps, route, trainers, travel
 from wowstats import state as S
-from wowstats.analysis import kb, kbfacts
+from wowstats.kb import facts as kbfacts
+from wowstats.kb import rules as kbrules
 from wowstats.options.formula import num
 
 UNKNOWN = {
@@ -285,7 +286,7 @@ def state(alt: Alt, today: date | None = None) -> dict:
     """The state block of wowstats.state for a character with no data."""
     today = today or kbfacts.today()
     st = S._part("start", start, alt)
-    dual = kb.static_rule("talents.dual_spec") or kb.static_rule("econ.dual_spec")
+    dual = kbrules.static_rule("talents.dual_spec") or kbrules.static_rule("econ.dual_spec")
     unlocks: dict = {"start": st, "riding": trainers.riding(alt.race, alt.faction) or "unknown: no riding trainer "
                      "for the race in data/trainers-reference.json", "attunements": [],
                      "attunements_unknown": "none read: a chain's steps done aren't known",

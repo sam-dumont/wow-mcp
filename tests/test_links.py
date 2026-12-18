@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from wowstats import forever, insights, links
-from wowstats.analysis import kb
+from wowstats.kb import rules as kbrules
 from wowstats.mcp import wowhead
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -75,7 +75,7 @@ URL = re.compile(r"https://[^\s\"'`<>)\\]+")
 
 
 def guide_map() -> dict:
-    return kb.static_rule("dungeon.wowhead_guides")["value"]
+    return kbrules.static_rule("dungeon.wowhead_guides")["value"]
 
 
 def guide_urls() -> list[str]:
@@ -91,10 +91,10 @@ def test_every_guide_is_a_checked_forever_dungeon_guide():
 
 
 def test_the_guide_map_is_dated_and_names_real_dungeons():
-    r = kb.static_rule("dungeon.wowhead_guides")
+    r = kbrules.static_rule("dungeon.wowhead_guides")
     assert r["last_verified"] == "2026-11-19" and r["scope"] == "forever"
     game = {a["name"] for a in (forever.data() or {}).get("areas", {}).values() if a.get("instance") == "dungeon"}
-    new = set(kb.static_rule("dungeon.forever_new")["value"])
+    new = set(kbrules.static_rule("dungeon.forever_new")["value"])
     assert set(guide_map()) <= game | new
     assert not set(NO_GUIDE) & set(guide_map())
 

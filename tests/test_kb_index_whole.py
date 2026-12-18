@@ -10,7 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from wowstats.analysis import kb, kbschema
+from wowstats.analysis import kb
+from wowstats.kb import rules as kbrules
+from wowstats.kb import schema as kbschema
 
 
 @pytest.fixture(scope="module")
@@ -19,7 +21,7 @@ def index():
 
 
 def lane_files():
-    return [(Path(n), d) for n, d in kb.lanes()]
+    return [(Path(n), d) for n, d in kbrules.lanes()]
 
 
 def test_every_record_collection_in_the_research_files_is_indexed():

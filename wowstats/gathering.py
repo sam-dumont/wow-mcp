@@ -15,7 +15,7 @@ not in our data, and the answer says that too.
 from __future__ import annotations
 
 from wowstats import crafting, forever
-from wowstats.analysis import kb
+from wowstats.kb import rules as kbrules
 
 HERBALISM, MINING, FISHING, SKINNING = 182, 186, 356, 393
 NAMES = {HERBALISM: "Herbalism", MINING: "Mining", FISHING: "Fishing", SKINNING: "Skinning"}
@@ -104,7 +104,7 @@ def answer(line: int, rank: int | None, cap: int | None, who=None) -> dict:
         out["why"] = "the character doesn't have it on its sheet (or the sheet is older than the training)"
     r = rank or 0
     if line in NODE_RULES:
-        rule = kb.static_rule(NODE_RULES[line]) or {}
+        rule = kbrules.static_rule(NODE_RULES[line]) or {}
         nodes, offs = rule.get("value") or {}, rule.get("colour_offsets") or {}
         rows = []
         for node, need in sorted(nodes.items(), key=lambda kv: (kv[1], kv[0])):
@@ -120,7 +120,7 @@ def answer(line: int, rank: int | None, cap: int | None, who=None) -> dict:
         if not nodes:
             out["nodes"]["why"] = f"the knowledge base's {NODE_RULES[line]} isn't loaded"
     elif line == SKINNING:
-        rule = kb.static_rule(SKIN_RULE) or {}
+        rule = kbrules.static_rule(SKIN_RULE) or {}
         top = max((lv for lv in range(1, 64) if skin_skill(lv) <= r), default=None)
         nxt = next((lv for lv in range(1, 64) if skin_skill(lv) > r), None)
         out["creatures"] = {"skins_up_to_level": top, "formula": rule.get("formula"),
@@ -129,7 +129,7 @@ def answer(line: int, rank: int | None, cap: int | None, who=None) -> dict:
     else:
         out["why_no_rule"] = (f"The knowledge base has no gathering rule for {NAMES[line]} on Forever: what it "
                               "catches at a skill is not in our data.")
-    scarce = kb.static_rule(SCARCE_RULE) or {}
+    scarce = kbrules.static_rule(SCARCE_RULE) or {}
     extra = (scarce.get("value") or {}).get(NAMES[line]) or []
     if extra:
         out["scarce"] = {"materials": [{**{k: x[k] for k in ("name", "tier", "nodes") if x.get(k)},

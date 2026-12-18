@@ -16,7 +16,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from wowstats.analysis import kbschema
+from wowstats import kbcheck
+from wowstats.kb import schema as kbschema
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools" / "kb"
@@ -298,7 +299,7 @@ def test_a_recorded_patch_makes_a_schema_valid_lane(state):
                       day="2026-11-20")
     doc = out["doc"]
     allow = kbschema.load_allow()
-    assert kbschema.check_file(doc, allow) == []
+    assert kbcheck.check_file(doc, allow) == []
     # A pointer to nothing the KB holds loses the pointer, never the statement: its quote is on the page (on
     # 16 Dec eight hotfix lines were refused for the pointer alone and reached the KB under no form).
     assert [s["text"] for s in doc["statements"]] == [a["text"] for a in answer["statements"]]
@@ -309,7 +310,7 @@ def test_a_recorded_patch_makes_a_schema_valid_lane(state):
         state["official"][0]["page"] if "page" in state["official"][0] else state["official"][0]["url"],
         "official", "2026-11-20", "forever")
     assert doc["statements"][1]["supersedes"] == sup and out["refused"] == 0
-    # Each carries the page's own words it rests on, checked against the page (wowstats.analysis.kbfacts).
+    # Each carries the page's own words it rests on, checked against the page (wowstats.kb.facts).
     assert s["sources"] == [{"url": s["source_url"], "date": "2026-11-20", "quote": answer["statements"][0]["quote"]}]
     assert s["agree"] == 1
     assert out["spent_usd"] == pytest.approx((20_000 * 4 + 1_000 * 20) / 1e6)

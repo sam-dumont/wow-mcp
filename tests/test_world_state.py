@@ -79,7 +79,7 @@ def test_the_calendar_and_the_pvp_answer_carry_the_call_to_arms_weeks(monkeypatc
     table: one running today on today's row with its start and end, the next
     ones on their start day; the PvP guidance lists the same weeks."""
     from wowstats import forever, pvpguide
-    from wowstats.analysis import kbfacts
+    from wowstats.kb import facts as kbfacts
 
     weeks = [{"battleground": "Warsong Gulch", "start": "2026-12-01", "end": "2026-12-08", "holiday": 1842},
              {"battleground": "Darkspear Islands", "start": "2026-12-08", "end": "2026-12-15", "holiday": 1840}]

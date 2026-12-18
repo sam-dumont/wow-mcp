@@ -7,13 +7,13 @@ from __future__ import annotations
 from wowstats import (
     forever,
 )
-from wowstats.analysis import kb
 from wowstats.gear.refdata import Reference
 from wowstats.gear.rows import _r
 from wowstats.gear.sources import effort_penalty
 from wowstats.gear.tables import EASY, HELD, MAIN, OFF, SLOT_NAMES, SOON_LEVELS
 from wowstats.gear.weights import class_token, resolve_spec, score_with, spec_key, specs_of
 from wowstats.gear.worn import Worn
+from wowstats.kb import rules as kbrules
 
 # --- weapons -----------------------------------------------------------------
 
@@ -360,7 +360,7 @@ def capstone_rule() -> tuple[int, int] | None:
     talents.points: one point a level from first_level, so capstone_points
     by first_level + capstone_points - 1 (31 by 40 on Forever). None when
     the KB has no such rule: no check."""
-    v = (kb.static_rule("talents.points") or {}).get("value") or {}
+    v = (kbrules.static_rule("talents.points") or {}).get("value") or {}
     if not v.get("first_level") or not v.get("capstone_points"):
         return None
     return v["first_level"] + v["capstone_points"] - 1, v["capstone_points"]

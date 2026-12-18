@@ -298,7 +298,7 @@ STAFF_REGISTRY = "forum-staff.json"
 
 
 def _staff_entries(registry: dict) -> set[tuple[str, str, int]]:
-    from wowstats.analysis.kbschema import FORUMS
+    from wowstats.kb.schema import FORUMS
 
     if not isinstance(registry, dict) or set(registry) - FORUMS:
         raise ValueError("unexpected forum")

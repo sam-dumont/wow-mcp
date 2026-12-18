@@ -78,7 +78,8 @@ import refresh  # noqa: E402
 
 import web  # noqa: E402
 from wowstats import upstream  # noqa: E402
-from wowstats.analysis import kbfacts, kbschema  # noqa: E402
+from wowstats.kb import facts as kbfacts  # noqa: E402
+from wowstats.kb import schema as kbschema
 
 ROOT = Path(__file__).resolve().parents[2]
 RETRY_DAYS = lifecycle.STALE_DAYS

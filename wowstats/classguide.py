@@ -6,7 +6,7 @@ Two inputs, both in data/:
 - `kb/research/classes.json`, the knowledge base's `classes` lane: sourced
   statements per class and topic (spec, talents, stats, spells, solo,
   dungeon, quests, mistakes, respec, habit), each with its `levels`, its
-  source, type, date, confidence and scope (wowstats.analysis.kbschema), the
+  source, type, date, confidence and scope (wowstats.kb.schema), the
   contradictions between sources, and one talent path per class (`paths`:
   a pick per level from 10 to 60, checked against Forever's current trees by
   tests/test_classguide.py);

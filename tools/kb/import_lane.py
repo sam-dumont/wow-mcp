@@ -40,7 +40,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from wowstats.analysis import kbfacts, kbschema  # noqa: E402
+from wowstats import kbcheck  # noqa: E402
+from wowstats.kb import facts as kbfacts  # noqa: E402
+from wowstats.kb import schema as kbschema  # noqa: E402
 
 URL = re.compile(r"https://[^\s)>\]|\"'`,;]+")
 MDLINK = re.compile(r"\[([^\]]*)\]\((https://[^)\s]+)\)")
@@ -451,7 +453,7 @@ def main(argv: list[str] | None = None) -> int:
 
     bad = 0
     for name, doc in out.items():
-        errs = kbschema.check_file(doc, allow)
+        errs = kbcheck.check_file(doc, allow)
         for e in errs:
             print(f"{name}: {e}", file=sys.stderr)
         bad += len(errs)

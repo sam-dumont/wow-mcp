@@ -12,7 +12,7 @@ import pytest
 from wowstats import forever
 from wowstats import gear as gearmod
 from wowstats import rates as R
-from wowstats.analysis import kb
+from wowstats.kb import rules as kbrules
 from wowstats.mcp import plantools, tools
 from wowstats.plan import dungeongain as G
 from wowstats.plan import dungeonview as V
@@ -48,7 +48,7 @@ def est(**kw):
 
 
 def test_the_kill_formula_is_a_sourced_rule():
-    r = kb.static_rule("xp.kill_formula")
+    r = kbrules.static_rule("xp.kill_formula")
     assert r and r["scope"] == "classic_fallback" and r["source_url"].startswith("https://warcraft.wiki.gg/")
     # The wiki's worked examples (character level 20, grey at 13).
     assert G.grey(20, RULE) == 13

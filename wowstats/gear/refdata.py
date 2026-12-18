@@ -22,6 +22,7 @@ from wowstats import (
     questwork,
 )
 from wowstats.gear.tables import CREDIT, LABEL_ORDER, PVP_RULE, STANDING_NAMES
+from wowstats.kb import rules as kbrules
 from wowstats.rates import drop_rate
 
 _HERE = Path(__file__).resolve().parent  # wowstats/gear: its parent is wowstats/, then the checkout
@@ -636,7 +637,5 @@ def _rule_value(name: str) -> dict:
     """A knowledge-base rule's value, read once per process (every source of
     every item asks)."""
     if name not in _RULE_VALUES:
-        from wowstats.analysis import kb
-
-        _RULE_VALUES[name] = ((kb.static_rule(name) or {}).get("value")) or {}
+        _RULE_VALUES[name] = ((kbrules.static_rule(name) or {}).get("value")) or {}
     return _RULE_VALUES[name]

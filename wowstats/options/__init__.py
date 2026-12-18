@@ -34,6 +34,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from wowstats import crafting, favor, profcaps, travel
+from wowstats.kb import rules as kbrules
 from wowstats.state import STANDINGS, _points_to
 
 from .formula import num, val
@@ -445,9 +446,7 @@ def reputations(inp: Inputs, recipe_opts: list[dict]) -> list[dict]:
         pts = g.get("points_to_go")
         have = standings.get(faction.lower())
         if pts is None and have and isinstance(have.get("points"), int):
-            from wowstats.analysis import kb
-
-            widths = (kb.static_rule("reputation.thresholds") or {}).get("value") or {}
+            widths = (kbrules.static_rule("reputation.thresholds") or {}).get("value") or {}
             pts = _points_to(have["points"], None, STANDINGS.get(standing.lower(), 0), widths)
         rate = inp.rep.get(faction.lower()) or {}
         if pts is not None:

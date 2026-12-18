@@ -16,8 +16,9 @@ from types import SimpleNamespace
 import pytest
 
 from tests import kbtest
-from wowstats.analysis import kbschema
+from wowstats import kbcheck
 from wowstats.kb import api
+from wowstats.kb import schema as kbschema
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools" / "kb"
@@ -277,7 +278,7 @@ def test_a_recorded_answer_makes_a_schema_valid_lane(state):
     # The CLI persists the staff flag checked during collection for offline validation.
     verified = copy.deepcopy(ALLOW)
     kbschema.add_staff_posts(verified, [batch_news[1]["url"]])
-    assert kbschema.check_file(doc, verified) == []
+    assert kbcheck.check_file(doc, verified) == []
     by = {s["text"]: s for s in doc["statements"]}
     s = by["Shadowform gives 5% more shadow damage since the hotfix."]
     assert (s["class"], s["confidence"], s["source_type"], s["source_url"], s["date"], s["last_verified"]) == (

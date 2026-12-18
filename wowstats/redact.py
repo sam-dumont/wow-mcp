@@ -72,7 +72,7 @@ class PresentFields(dict):
 # A numeric texture-type -> FileDataID map. An item row can introduce a
 # new texture type without opening the recipe to arbitrary labels or text.
 TEXTURE_FILES = object()
-# A KB source: a URL, or a source object ({url, quote, ...}, wowstats.analysis.kbfacts) cut to its URL,
+# A KB source: a URL, or a source object ({url, quote, ...}, wowstats.kb.facts) cut to its URL,
 # so a public page links the source as before and carries no quote.
 SOURCE_URL = object()
 

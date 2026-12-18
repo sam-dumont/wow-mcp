@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 
 from wowstats import kbrows
-from wowstats.analysis import kbschema
+from wowstats.kb import schema as kbschema
 
 ALLOW = kbschema.load_allow()
 SRC = {"source_url": "https://worldofwarcraft.blizzard.com/news/24301514", "source_type": "official",

@@ -10,8 +10,10 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-from wowstats.analysis import kbschema, verbatim
+from wowstats import kbcheck
+from wowstats.analysis import verbatim
 from wowstats.kb import api
+from wowstats.kb import schema as kbschema
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "kb"))
@@ -121,7 +123,7 @@ def test_the_refresh_pass_rewrites_a_copy_once_then_drops_it():
     out = refresh.run([state["official"][0]["key"]], client, Fetch(page), cap=3.0, day="2026-11-20")
     doc = out["doc"]
     assert [s["text"] for s in doc["statements"]] == ["A grey mob for the party's top level gives no XP to anyone."]
-    assert kbschema.check_file(doc, kbschema.load_allow()) == []
+    assert kbcheck.check_file(doc, kbschema.load_allow()) == []
     assert len(client.requests) == 2 and client.requests[1]["system"] == refresh.REWORD_SYSTEM
     # The dropped copy is an open question with its link and reason, never its words.
     [q] = doc["open_questions"]

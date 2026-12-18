@@ -14,9 +14,9 @@ import pytest
 
 from wowstats import classguide as cg
 from wowstats import classmeta as cm
-from wowstats import redact
-from wowstats.analysis import kbschema
+from wowstats import kbcheck, redact
 from wowstats.kb import api
+from wowstats.kb import schema as kbschema
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 ALLOW = kbschema.load_allow()
@@ -297,7 +297,7 @@ def shipped() -> dict:
 
 def test_the_shipped_lane_is_sourced():
     d = shipped()
-    assert kbschema.check_file(d, ALLOW) == []
+    assert kbcheck.check_file(d, ALLOW) == []
 
 
 @pytest.mark.parametrize("cls", cg.CLASSES)

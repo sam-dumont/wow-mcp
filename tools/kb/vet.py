@@ -47,7 +47,7 @@ import gates  # noqa: E402
 import lifecycle  # noqa: E402
 import web  # noqa: E402
 
-from wowstats.analysis import kbschema  # noqa: E402
+from wowstats.kb import schema as kbschema  # noqa: E402
 from wowstats.kb import api  # noqa: E402
 
 ROUNDS = 10  # a drop can only uncover a record that leans on it; never more rounds than that

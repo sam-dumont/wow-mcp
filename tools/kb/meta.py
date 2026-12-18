@@ -41,7 +41,7 @@ source (the item), type, date, last_verified and caps its confidence
 (the source's and its domain's), refuses a text that copies the item
 (wowstats.analysis.verbatim: 12 words in a row, or over a fifth of its
 8-word phrases; the model gets one go at restating it, then it is dropped),
-and refuses what wowstats.analysis.kbschema refuses. The lane
+and refuses what wowstats.kb.schema refuses. The lane
 is the KB's research/meta-<date>.json, folded into the KB's lanes by
 tools/kb/lifecycle.py in the same run; `known` moves only past what the model
 read, so items a spent budget left unread come back next week.
@@ -78,7 +78,9 @@ import refresh  # noqa: E402, I001 (both tools/kb, beside this file)
 import watch  # noqa: E402
 import web  # noqa: E402
 from wowstats import classmeta, endgame, kbrows  # noqa: E402
-from wowstats.analysis import kbfacts, kbschema, verbatim  # noqa: E402
+from wowstats.analysis import verbatim  # noqa: E402
+from wowstats.kb import facts as kbfacts
+from wowstats.kb import schema as kbschema
 from wowstats.kb import api  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]

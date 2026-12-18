@@ -1361,9 +1361,9 @@ def _partner(w: dict) -> dict:
 def instance_limit() -> dict | None:
     """Resets and re-entries per hour for each dungeon, from the KB's
     instance.entries_per_hour, with its source; None: unknown, never assumed."""
-    from wowstats.analysis.kb import static_rule
+    from wowstats.kb import rules as kbrules
 
-    r = static_rule("instance.entries_per_hour")
+    r = kbrules.static_rule("instance.entries_per_hour")
     n = ((r or {}).get("value") or {}).get("per_hour")
     return {**r["value"], "per_hour": int(n), "source": cite(r)} if n else None
 

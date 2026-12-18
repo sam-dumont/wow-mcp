@@ -12,6 +12,7 @@ import urllib.parse
 from pathlib import Path
 
 from wowstats import profcaps
+from wowstats.kb import rules as kbrules
 
 from . import forever
 from .links import WOWHEAD_BASE, wowhead_url
@@ -70,14 +71,12 @@ def rank(skill_id: int, rank_no: int) -> dict | None:
 def rank_price(skill_id: int, rank_no: int | None, row: dict | None) -> int | None:
     """Base copper from the Forever guide, then the primary-profession rule,
     then the guide's Classic estimate. Secondary skills have their own prices."""
-    from .analysis import kb
-
     row = row or {}
     price = row.get("price_copper")
     if price and "Classic" not in str(row.get("price_scope") or ""):
         return price
     if skill_id in PRIMARY:
-        costs = (kb.static_rule("profession.training_cost") or {}).get("value") or {}
+        costs = (kbrules.static_rule("profession.training_cost") or {}).get("value") or {}
         if str(rank_no) in costs:
             return int(costs[str(rank_no)])
     return price
@@ -266,9 +265,8 @@ def artisan_from_kb(line: int, side: str | None) -> dict | None:
     """The Artisan trainers the KB's rule names for a crafting profession, the character's side first:
     {trainers: [{name, where}], rule, label, source_url}; None when the rule doesn't name one."""
     from wowstats import crafting
-    from wowstats.analysis import kb
 
-    r = kb.static_rule(ARTISAN_RULE) or {}
+    r = kbrules.static_rule(ARTISAN_RULE) or {}
     per = (r.get("value") or {}).get(crafting.NAMES[line])
     if not isinstance(per, dict):
         return None

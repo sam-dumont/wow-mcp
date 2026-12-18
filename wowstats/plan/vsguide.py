@@ -53,7 +53,7 @@ from __future__ import annotations
 
 import math
 
-from wowstats.analysis import kb
+from wowstats.kb import rules as kbrules
 
 SHOWN = 3  # dungeons named in the line (the page's rule: the best plus two)
 SLOWER = 0.9  # a whole trip under this share of his questing pace loses to questing (dungeonview.judge, trip_order)
@@ -93,15 +93,15 @@ def door(area: dict) -> int | None:
     gives one (ForeverDB's "Enter from level N", the KB's DOOR_LEVELS by
     instance Map id; a wing has its dungeon's), else None: never the Group
     Finder's minimum."""
-    v = ((kb.static_rule(DOOR_LEVELS) or {}).get("value") or {}).get(str(area.get("map") or ""))
+    v = ((kbrules.static_rule(DOOR_LEVELS) or {}).get("value") or {}).get(str(area.get("map") or ""))
     return int(v["enter_from"]) if isinstance(v, dict) and isinstance(v.get("enter_from"), int) else None
 
 
 def kb_range_label(name: str | None) -> dict:
-    """Where a KB range comes from, from its own sources (wowstats.analysis.kbfacts): the label for that
+    """Where a KB range comes from, from its own sources (wowstats.kb.facts): the label for that
     dungeon when a source covers only some of them (the client's Group Finder for three, the announcement
     for six), else the record's. {from, label}: `from` official only when the label says so (#578)."""
-    r = kb.static_rule(KB_RANGES) or {}
+    r = kbrules.static_rule(KB_RANGES) or {}
     label = (r.get("labels") or {}).get(name or "") or r.get("label")
     if not label:
         return {}

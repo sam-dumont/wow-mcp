@@ -6,7 +6,10 @@ test plants its own fact and checks it reaches the tool's answer."""
 from __future__ import annotations
 
 from wowstats import classmeta, crafting, forever, gear, trainers
-from wowstats.analysis import kb, kbfacts, kbschema
+from wowstats.analysis import kb
+from wowstats.kb import facts as kbfacts
+from wowstats.kb import rules as kbrules
+from wowstats.kb import schema as kbschema
 from wowstats.mcp import proftools
 from wowstats.plan import dungeonxp, facts
 
@@ -70,7 +73,7 @@ def test_static_rule_resolves_its_lanes(monkeypatch):
     rules = {"fee": rec("https://guide-a.example/b", "50 gold", value=50, lane="levelling"),
              "fee@rules": rec("https://official.example/a", "10 gold", value=10, lane="rules", name="fee@rules")}
     monkeypatch.setattr(kb, "_RULES", {"rules": rules, "allow": ALLOW})
-    out = kb.static_rule("fee")
+    out = kbrules.static_rule("fee")
     assert out["value"] == 10 and [o["says"] for o in out["outranked"]] == [50]
 
 

@@ -22,7 +22,8 @@ import pytest
 from tests import degraded as D
 from tests.analysis.test_prep_slice import CHAR, Rec
 from wowstats import analysis, route
-from wowstats.analysis import TABLES, definitions, kb, prep, semantic
+from wowstats.analysis import TABLES, definitions, prep, semantic
+from wowstats.kb import rules as kbrules
 
 warnings.filterwarnings("ignore", module="boring_semantic_layer")
 
@@ -242,7 +243,7 @@ def test_class_spells_partition_the_trainer_list(demo):
 def test_riding_gap_against_the_newest_money(demo):
     db = demo["db"]
     money = q1(db, "SELECT money_copper FROM snapshots WHERE money_copper IS NOT NULL ORDER BY t DESC LIMIT 1")
-    rules, _ = kb.load_rules(kb.rules_paths())
+    rules, _ = kbrules.load_rules(kbrules.rules_paths())
     rows = {r["tier"]: r for r in demo["ask"](metrics=["riding_cost_copper", "riding_gold_gap_copper"],
                                               group_by=["tier"])}
     for tier in ("riding.apprentice", "riding.journeyman"):

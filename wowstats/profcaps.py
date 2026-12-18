@@ -29,6 +29,8 @@ unlearn: the two addons may have last seen different skill-ups.
 
 from __future__ import annotations
 
+from wowstats.kb import rules as kbrules
+
 from .stores import num, opt_num, parse_t
 
 # A reset has no event of its own. Accept a fresh Apprentice reading in its
@@ -38,11 +40,18 @@ RELEARN_MAX_RANK = 10
 
 def tiers() -> list[dict]:
     """The KB's profession.tiers, lowest cap first; [] when the KB has none."""
-    from .analysis import kb
-
-    r = kb.static_rule("profession.tiers")
+    r = kbrules.static_rule("profession.tiers")
     return sorted((t for t in (r or {}).get("value") or [] if isinstance(t, dict) and t.get("cap")),
                   key=lambda t: t["cap"])
+
+
+def next_tiers() -> dict[int, tuple[int, str, int | None, int]]:
+    """{cap: (rank, name, level, skill)} of the rank each cap leads to, from
+    the KB's profession.tiers; {} when the KB has no such rule (no move)."""
+    r = kbrules.static_rule("profession.tiers")
+    ts = sorted((r or {}).get("value") or [], key=lambda t: t["cap"])
+    return {a["cap"]: (b["rank"], b["name"], b.get("need_level"), b.get("need_skill") or 0)
+            for a, b in zip(ts, ts[1:], strict=False)}
 
 
 def infer(rank: int | None) -> int | None:

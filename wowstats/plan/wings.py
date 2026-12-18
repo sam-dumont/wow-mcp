@@ -80,7 +80,7 @@ def key(name: str) -> str | None:
 def split(aid: str, area: dict) -> list[tuple[str, dict]]:
     """The panel's areas for one dungeon: (id, area) per wing for a split
     dungeon ("796:Library"), else the dungeon itself."""
-    from wowstats.analysis.kb import static_rule
+    from wowstats.kb import rules as kbrules
 
     d = dungeon(area.get("name") or "")
     if not d:
@@ -88,7 +88,7 @@ def split(aid: str, area: dict) -> list[tuple[str, dict]]:
     lo, hi = area["levels"]
     out = []
     for w, v in d["wings"].items():
-        rng = ((static_rule(v["rule"]) or {}).get("range") if v.get("rule") else None) or [lo, hi]
+        rng = ((kbrules.static_rule(v["rule"]) or {}).get("range") if v.get("rule") else None) or [lo, hi]
         wlo, whi = int(rng[0]), int(rng[1])
         ideal = area.get("ideal")
         wing = {**area, "name": v["name"], "levels": [wlo, whi], "wing": w, "dungeon": area["name"],
@@ -96,7 +96,7 @@ def split(aid: str, area: dict) -> list[tuple[str, dict]]:
         # The Group Finder's minimum is the dungeon's, not the wing's: the
         # wing's range stands in (wowstats.plan.vsguide.can_enter).
         wing.pop("can_enter", None)
-        if v.get("rule") and (static_rule(v["rule"]) or {}).get("range"):
+        if v.get("rule") and (kbrules.static_rule(v["rule"]) or {}).get("range"):
             wing["levels_from"] = "guide"
         if isinstance(ideal, dict) and isinstance(ideal.get("from"), int | float):
             wing["ideal"] = {**ideal, "from": max(float(wlo), min(float(ideal["from"]), float(whi)))}
@@ -108,11 +108,11 @@ def key_rule(area: dict) -> str | None:
     """What a wing's way in needs, from its knowledge base rule: the key's
     words ("The Scarlet Key"), "" for none, None when unknown (a dungeon run
     whole, a wing with no rule: every key of the dungeon stays)."""
-    from wowstats.analysis.kb import static_rule
+    from wowstats.kb import rules as kbrules
 
     hit = wing_of(area.get("name") or "") if area.get("wing") else None
     rule = hit[0]["wings"][hit[1]].get("rule") if hit else None
-    r = static_rule(rule) if rule else None
+    r = kbrules.static_rule(rule) if rule else None
     if r is None:
         return None
     return r.get("key") or ""

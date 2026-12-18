@@ -17,8 +17,8 @@ from pathlib import Path
 import pytest
 
 from tests import kbtest
-from wowstats.analysis import kbschema
 from wowstats.kb import api
+from wowstats.kb import schema as kbschema
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools" / "kb"

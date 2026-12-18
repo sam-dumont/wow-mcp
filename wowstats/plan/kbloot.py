@@ -33,7 +33,7 @@ from wowstats.kb import api
 from wowstats.links import wowhead_url
 
 log = logging.getLogger(__name__)
-# Found through kb.data_file: the checkout's data/ or the installed package's
+# Found through kbrules.data_file: the checkout's data/ or the installed package's
 # wowstats/data/ (the image has no checkout; a parents[2] path here once gave
 # an empty drops list there, silently).
 LANE = "research/dungeons.json"
