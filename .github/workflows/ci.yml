@@ -512,9 +512,16 @@ jobs:
             -p "127.0.0.1:0:8080" wow-stats:ci ui
           docker run -d --name ui-full --read-only --tmpfs /tmp -v "$s:/run/s:ro" -e VIEW=full -e AUTH=proxy \
             -e PROXY_SECRET_FILE=/run/s/proxy.secret -p "127.0.0.1:0:8080" wow-stats:ci ui
-          sleep 2
           for view in public full; do
             port=$(docker port "ui-$view" 8080 | head -1 | cut -d: -f2)
+            # Docker's port forward takes the connection before the app
+            # listens and resets it: wait until the app answers, stop at
+            # once if its container has exited.
+            for _ in $(seq 1 60); do
+              curl -fsS "http://127.0.0.1:$port/healthz" >/dev/null 2>&1 && break
+              test "$(docker inspect -f '{{.State.Running}}' "ui-$view")" = true
+              sleep 1
+            done
             curl -fsS "http://127.0.0.1:$port/healthz"
             # No `id` in the image (no coreutils): the process's own uid, from Python.
             test "$(docker exec "ui-$view" python -c 'import os; print(os.getuid())')" = 10001
