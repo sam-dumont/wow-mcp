@@ -164,3 +164,51 @@ def test_the_professions_market_read_prices_all_three_sources(shipper, tmp_path)
     # A store failure is said with its cause, not swallowed.
     down = proftools._ah_state({"market": None, "market_error": "StoreOutOfMemory"}, who)
     assert down["state"] == "unavailable" and down["cause"] == "StoreOutOfMemory"
+
+
+def test_the_latest_scan_is_read_without_a_group_per_scan(shipper, tmp_path):
+    """18 Dec: the house's 90 days grouped by item, day, house, source and scan ran the store out of its
+    query memory. One group per item, day, house and source, with its latest scan's row (row_max), gives
+    the same rows the per-scan groups gave: the same price, source, time and scan for every item."""
+    from wow_forever_coach.stores import merge_rows
+
+    state: dict = {}
+    evs = []
+    for k, (a, n) in enumerate([(3000, 2000), (2500, 2600), (2800, 1900)]):  # three uploads, three scans
+        acct = account(tmp_path, profiteer({101: (a, 4 + k, SCAN + 600 * k), 104: (a + 1, 1, SCAN + 600 * k)},
+                                           {101: (n, 2, SCAN + 60 + 600 * k)}))
+        evs += read(shipper, acct, state)
+    (acct / "SavedVariables" / "ForeverDB.lua").write_text(foreverdb({101: 900, 102: 1500}), encoding="utf-8")
+    evs += [*read(shipper, acct, {}, "extract_foreverdb_auctions"), auctionator(101, 1000), auctionator(103, 700),
+            {**auctionator(103, 650), "rev": 2}]
+    assert len([e for e in evs if e.get("house_from") == "profiteer"]) == 9
+    _, own = prices(tmp_path, evs, [101])
+    queries = []
+    direct = own.vl_direct
+    own.vl_direct = lambda q, *a, **kw: queries.append(q) or direct(q, *a, **kw)
+    new = [dict(r) for r in ahshared.scans(own, "", ahshared.PRICE_AGG, ahshared.PRICE_OPS)]
+    assert all("scan_at" not in q.partition("|")[2].partition(")")[0] for q in queries)
+    # The per-scan read it replaces: a group per scan, the latest picked after.
+    keys = ("item_key", "scan_day", "realm", "faction", "house_from", "scan_at")
+    old = direct(f'{own.stream} feed:="{ahshared.FEED}" | stats by ({", ".join(keys)}) {ahshared.PRICE_AGG}',
+                 keys, ahshared.PRICE_OPS)
+    for r in old:
+        r["ruleset"] = ahsource.ruleset_key(r.pop("realm", None))
+    want = [dict(r) for r in ahshared.latest_rows(ahshared.unmixed(old), ahshared.BY)]
+    by = lambda rows: sorted(rows, key=lambda r: (r["item_key"], r["faction"]))  # noqa: E731
+    assert by(new) == by(want)
+    got = {(r["item_key"], r["faction"]): (int(r["lo"]), r["source"]) for r in new}
+    assert got[("101", "Alliance")] == (2800, "profiteer") and got[("101", "Neutral")] == (1900, "profiteer")
+    assert got[("103", "Alliance")] == (650, "auctionator") and got[("102", "Alliance")] == (1500, "foreverdb")
+    # The store's groups: one per scan before (13 here), one per source now (7).
+    last, outs = ahshared.last_scan_agg(ahshared.PRICE_AGG)
+    group = ("item_key", "scan_day", "realm", "faction", "house_from")
+    q = f'{own.stream} feed:="{ahshared.FEED}" | stats by ({", ".join(group)}) {ahshared.PRICE_AGG}{last}'
+    ops = {**ahshared.PRICE_OPS, ahshared.LAST: ahshared.LAST_OP}
+    whole = direct(q, group, ops)
+    assert (len(old), len(whole)) == (13, 7)
+    # Read in two halves of its range (the store's safety net), the halves' latest rows merge to the same.
+    mid = datetime.fromtimestamp(SCAN + 900, UTC)
+    split = merge_rows(direct(q, (), None, end=mid) + direct(q, (), None, start=mid + timedelta(microseconds=1)),
+                       group, ops)
+    assert by(ahshared.at_last_scan(split, outs)) == by(ahshared.at_last_scan(whole, outs))

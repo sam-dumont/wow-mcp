@@ -24,10 +24,9 @@ def test_every_saved_outfit_is_wearable_and_its_sources_are_open(c):
     ref = gearrefdata.reference()
     index = roster.CHARACTERS.index(c) + 1
     start = roster_history.ZONES[c.cls][0][0]
-    slots = {row["slot"] for row in roster.starter_gear(c)}
-    assert {5, 7, 8, 16} <= slots
-    if start >= 20:
-        assert len(slots) >= 8
+    # The starter outfit only fills slots the first sheet leaves bare: a piece the demo's client
+    # tables don't draw is left off it (generate.liveness), and the first sheet is checked whole below.
+    assert {5, 7, 8, 16} <= {row["slot"] for row in roster.starter_gear(c)}
     side = tripcost.SIDE_BIT[c.faction]
     bits = side, tripcost.race_bit(c.race, c.faction), tripcost.CLASS_BIT[c.cls]
     rep, first, level = {}, True, start
@@ -123,13 +122,14 @@ def retired(monkeypatch):
         generate.worn_live.cache_clear()
 
     yield retire
-    generate._today.cache_clear()
-    generate.worn_live.cache_clear()
+    generate.use_client_items(None)
 
 
 def test_a_retired_item_is_worn_as_a_live_stand_in_of_the_same_kind(retired):
     shaman = next(c for c in roster.CHARACTERS if c.cls == "SHAMAN")
     retired(15129)
+    # A client store that also draws Ringed Helm (the pinned one doesn't: see the next test).
+    generate.use_client_items(generate.client_items() | {3392})
     head = next(it for it in roster.worn(shaman) if it["slot"] == 1)
     ref = gearrefdata.reference()
     was, now = ref.item(15129), ref.item(head["item_id"])
@@ -141,6 +141,30 @@ def test_a_retired_item_is_worn_as_a_live_stand_in_of_the_same_kind(retired):
     generate.worn_live.cache_clear()
     assert next(it for it in roster.worn(shaman) if it["slot"] == 1)["item_id"] == head["item_id"]
     generate.in_forever([e for s in roster_history.story(shaman, roster.CHARACTERS.index(shaman) + 1) for e in s])
+
+
+def test_the_stand_in_is_one_the_demo_client_tables_draw(retired):
+    """KB watch 2026-12-18: Robust Helm (15129) retired, the picker took Ringed Helm (3392), which ForeverDB
+    has seen in Forever, and the demo's 3D answer refused it: not in Forever's item tables. One test of
+    live (generate.liveness) now gives the picker and the checks the same answer."""
+    from wow_forever_coach import itemdata
+
+    shaman = next(c for c in roster.CHARACTERS if c.cls == "SHAMAN")
+    retired(15129)
+    seen = itemdata.sources_data()["items"]["3392"]["sources"]
+    assert any(s["label"] in generate.LIVE_LABELS for s in seen) and 3392 not in generate.client_items()
+    is_live = generate.liveness()
+    assert not is_live(3392, shaman.name)
+    # A test slice's character has no 3D store: what it wears isn't limited to the store's items.
+    assert is_live(3392, "Tilly-Gearholt")
+    assert 3392 not in {it["item_id"] for it in roster.worn(shaman)}
+    with pytest.raises(ValueError, match="nothing live"):
+        generate.in_forever([{"feed": "wow-gear", "char": shaman.name, "items": [{"slot": 1, "item_id": 3392}]}])
+    # Where it doesn't show (a ring), the client tables don't matter.
+    ring = next(int(i) for i, it in itemdata.game_items()["items"].items()
+                if it["inv"] == 11 and int(i) not in generate.client_items() and any(
+                    s.get("label") == "s" for s in (itemdata.sources_data()["items"].get(i) or {}).get("sources", [])))
+    assert is_live(ring, shaman.name)
 
 
 def test_a_retired_item_with_no_stand_in_leaves_its_slot_empty(retired, monkeypatch, capsys):

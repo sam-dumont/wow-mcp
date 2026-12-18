@@ -123,7 +123,7 @@ def live_outfit(c: Character, item_ids: tuple[int, ...]) -> tuple[int, ...]:
     for iid in item_ids:
         keep = ref.item(iid)["inv"] in LOOK_SLOTS or ((c.race, c.cls) == ("Troll", "MAGE")
                                                      and iid in TROLL_MAGE_LOADOUT)
-        live = iid if keep else worn_live(iid, c.cls, c.faction, frozenset(item_ids) | frozenset(out))
+        live = iid if keep else worn_live(iid, c.cls, c.faction, frozenset(item_ids) | frozenset(out), c.name)
         if live is not None:
             out.append(live)
     return tuple(out)
