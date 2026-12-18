@@ -109,14 +109,14 @@ artifacts = ["wowstats/kb/kb.sqlite"]
 "web" = "wowstats/web"
 # Polestar's route times (GPL-3.0, docs/route-reference.md), read by wowstats/route.py.
 "data/route-reference.json" = "wowstats/data/route-reference.json"
-# Polestar's gear data (GPL-3.0, with MIT parts: docs/gear-reference.md), read by wowstats/gear.py.
+# Polestar's gear data (GPL-3.0, with MIT parts: docs/gear-reference.md), read by wowstats/gear.
 "data/gear-reference.json" = "wowstats/data/gear-reference.json"
-# The stat weights per spec and mode, from ForeverDB.net (credited: docs/gear-reference.md), read by wowstats/gear.py.
+# The stat weights per spec and mode, from ForeverDB.net (credited: docs/gear-reference.md), read by wowstats/gear.
 "data/foreverdb-weights.json" = "wowstats/data/foreverdb-weights.json"
 # Every weapon and armour piece from Forever's client tables (game data, used as facts: docs/gear-reference.md),
-# read by wowstats/gear.py.
+# read by wowstats/gear.
 "data/game-items.json" = "wowstats/data/game-items.json"
-# Set bonuses from the same client tables (tools/game_items/sets.py), read by wowstats/gear.py.
+# Set bonuses from the same client tables (tools/game_items/sets.py), read by wowstats/gear.
 "data/item-sets.json" = "wowstats/data/item-sets.json"
 "data/client-hotfixes.json" = "wowstats/data/client-hotfixes.json"
 # What each proc or on-use effect is worth (WoWSims Forever, MIT, and client tables as facts:
@@ -126,10 +126,10 @@ artifacts = ["wowstats/kb/kb.sqlite"]
 # classic-db GPL-3.0 as facts: tools/level_weights/export.py, docs/level-weights.md), read by wowstats/levelweights.py.
 "data/level-weights.json" = "wowstats/data/level-weights.json"
 # Where gear comes from, ForeverDB.net's addon data (GPL-3.0 with an attribution term), with its LICENSE, NOTICE and
-# COPYING: docs/gear-reference.md; read by wowstats/gear.py.
+# COPYING: docs/gear-reference.md; read by wowstats/gear.
 "data/foreverdb" = "wowstats/data/foreverdb"
 # Polestar's Codex drop rows (GPL-3.0) for the items ForeverDB.net saw drop from a boss
-# (tools/codex_drops/export.py), read by wowstats/gear.py to check ForeverDB's boss and rate.
+# (tools/codex_drops/export.py), read by wowstats/gear to check ForeverDB's boss and rate.
 "data/codex-drops.json" = "wowstats/data/codex-drops.json"
 # The analysis' knowledge base (wowstats/analysis/__init__.py): Polestar's game data and notes (GPL-3.0), and short
 # notes written from open sources, each with its source; read by wowstats/analysis/kb.py.

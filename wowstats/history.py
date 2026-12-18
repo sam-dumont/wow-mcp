@@ -42,7 +42,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from wowstats import classguide, forever, insights
+from wowstats import classguide, forever, gearsets, insights
 from wowstats import gear as gm
 from wowstats.stores import parse_t
 
@@ -188,7 +188,7 @@ def replay(ref: gm.Reference, scorer: Scorer, acqs: list[Acq], dings: list[tuple
         info = ref.item(a.item_id)
         lvl = level_at(t)
         slots = gm.SLOTS_OF.get(info["inv"]) or ()
-        sets = gm.gearsets.EquippedSets(ref.data.get("set_definitions", {}), ref.data.get("set_membership", {}),
+        sets = gearsets.EquippedSets(ref.data.get("set_definitions", {}), ref.data.get("set_membership", {}),
                                        worn, scorer.weights(lvl) or {})
 
         def gain(slot):

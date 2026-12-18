@@ -53,7 +53,7 @@ from wowstats.upstream import write_file as _write
 DAY = 86400
 CLASS_CURRENCY = "3820"
 LEGACY_CURRENCY = "4225"
-# TalentTab.ClassMask -> the class token the shipper and gear.py use.
+# TalentTab.ClassMask -> the class token the shipper and wowstats.gear use.
 CLASS_BITS = {1: "WARRIOR", 2: "PALADIN", 4: "HUNTER", 8: "ROGUE", 16: "PRIEST", 64: "SHAMAN", 128: "MAGE",
               256: "WARLOCK", 1024: "DRUID"}
 ICON = upstream.ICON_NAME

@@ -306,17 +306,21 @@ def test_a_crafted_item_ForeverDB_stops_listing_stays_live_by_its_client_recipe(
     # its item list; the client still makes it and ForeverDB still sees its trainer in Forever.
     from tools.fixtures import generate
     from wowstats import gear
+    from wowstats.gear import refdata
 
     data = gear.sources_data()
     dropped = {**data, "items": {k: v for k, v in data["items"].items() if k != "4308"}}
-    monkeypatch.setattr(gear, "sources_data", lambda: dropped)
+    # The reference reads it in refdata; crafting reads it as gear.sources_data.
+    for mod in (gear, refdata):
+        monkeypatch.setattr(mod, "sources_data", lambda: dropped)
     row = {"feed": "wow-gear", "items": [{"item_id": 4308, "name": "Green Linen Bracers", "slot": 9}]}
     assert crafting.gear_sources()["4308"][0] == {"kind": "craft", "profession": "Tailoring", "spell": 3841,
                                                   "skill": None, "via": "client-recipe"}
     generate.in_forever([row])
     # The recipe alone, with no way to learn it, is not a source.
     untaught = {**dropped, "trainer_costs": {k: v for k, v in data["trainer_costs"].items() if k != "3841"}}
-    monkeypatch.setattr(gear, "sources_data", lambda: untaught)
+    for mod in (gear, refdata):
+        monkeypatch.setattr(mod, "sources_data", lambda: untaught)
     with pytest.raises(ValueError, match="Green Linen Bracers"):
         generate.in_forever([row])
 

@@ -34,7 +34,7 @@ on:
       - tests/test_local_demo_complete_browser.py
       - web/**
       - web/model3d/**
-      - wowstats/gear.py
+      - wowstats/gear/**
       - wowstats/ui.py
       - wowstats/views.py
       - wowstats/publish.py

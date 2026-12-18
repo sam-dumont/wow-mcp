@@ -143,8 +143,11 @@ def test_the_demo_stays_live_when_ForeverDB_drops_the_crafts_it_dropped_on_2026_
     the watch refused the data; his chest is now a craft with a learn route
     of its own (crafting.gear_sources)."""
     from wowstats import gear
+    from wowstats.gear import refdata
 
     data = gear.sources_data()
     dropped = {k: v for k, v in data["items"].items() if k not in ("4244", "6264", "6787")}
-    monkeypatch.setattr(gear, "sources_data", lambda: {**data, "items": dropped})
+    # The reference reads it in refdata; crafting reads it as gear.sources_data.
+    for mod in (gear, refdata):
+        monkeypatch.setattr(mod, "sources_data", lambda: {**data, "items": dropped})
     generate.in_forever(generate.build_demo(END))

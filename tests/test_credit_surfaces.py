@@ -67,7 +67,7 @@ def test_the_scan_sees_a_bare_score():
 
 
 def test_every_foreverdb_source_on_the_page_links_it():
-    """ForeverDB's item sources (wowstats/gear.py, via "foreverdb") show how
+    """ForeverDB's item sources (wowstats/gear, via "foreverdb") show how
     sure they are and the link, wherever a source shows: basisEl, in every
     branch of sourceEl and in sourceLine."""
     src = APP.read_text(encoding="utf-8")
