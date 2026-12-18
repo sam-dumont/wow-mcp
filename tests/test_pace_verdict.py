@@ -12,8 +12,7 @@ from __future__ import annotations
 import json
 
 from tests import degraded as D
-from wowstats import insights, ui
-from wowstats.mcp import route
+from wowstats import insights, route, ui
 from wowstats.mcp import tools as T
 from wowstats.mcp.store import Store as MStore
 
@@ -21,7 +20,7 @@ SAID = "slower than Polestar's route"
 
 
 def slower_rows() -> list[dict]:
-    """The demo, its last 5 finished levels 1.4× the route's time for them (wowstats.mcp.route's level
+    """The demo, its last 5 finished levels 1.4× the route's time for them (wowstats.route's level
     time, the layer's planned_s): the owner's shape whatever route the demo was built from."""
     rows = D.rows_for("full")
     who = next(r for r in rows if r["feed"] == "wow-character" and r.get("class"))

@@ -62,6 +62,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from functools import partial
 
+from wowstats import calltrace
+
 from . import answerdeps, logsql
 from .eventstore import generation_of
 from .stores import HISTORY_START, IncompleteRead, hour_pages, in_write_order, iso, lq, num, parse_t
@@ -325,8 +327,6 @@ class EventCache:
             self._entries.move_to_end(char)
             while len(self._entries) > self.max_chars:
                 self._entries.popitem(last=False)
-        from wowstats import calltrace
-
         with calltrace.held(e.lock, "event_refresh_lock"):  # single-flight: the others wait for this read
             # Read before the refresh: a write landing during it moves the
             # generation again, and the next read asks once more.

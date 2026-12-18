@@ -32,6 +32,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from wowstats.filelock import lock_fd
+
 from . import store
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -68,7 +70,7 @@ def _meta(db, key: str) -> str | None:
 
 
 class _held:
-    """An exclusive lock on a file next to what it guards, across processes (wowstats.tenancy's flock or its
+    """An exclusive lock on a file next to what it guards, across processes (wowstats.filelock: flock or its
     Windows twin): the server and the seeder of a fresh checkout both build the KB on first read, and two
     `git fetch` in one repository fail on its shallow.lock (local-demo-check, 2026-12-12)."""
 
@@ -76,17 +78,13 @@ class _held:
         self.p = p
 
     def __enter__(self):
-        from wowstats.tenancy import _lock_fd  # noqa: PLC0415
-
         self.p.parent.mkdir(parents=True, exist_ok=True)
         self.fd = os.open(self.p, os.O_RDWR | os.O_CREAT, 0o644)
-        _lock_fd(self.fd, True)
+        lock_fd(self.fd, True)
         return self
 
     def __exit__(self, *a):
-        from wowstats.tenancy import _lock_fd  # noqa: PLC0415
-
-        _lock_fd(self.fd, False)
+        lock_fd(self.fd, False)
         os.close(self.fd)
 
 

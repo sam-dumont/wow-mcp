@@ -38,6 +38,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from wowstats import bearer, character3d, renderer
+from wowstats.stores import tenant_of
 
 MAX_AGE_S = 25 * 86400
 RETRY_S = 900
@@ -59,8 +60,6 @@ def scope(env: dict) -> str:
     (wowstats.stores.tenant_of), never the account itself. Each person's
     files come from their own upload, checked for their kind, not for being
     the game's (wowstats.assets)."""
-    from wowstats.stores import tenant_of
-
     return hashlib.sha256(f"wow-stats render scope {tenant_of(env)}".encode()).hexdigest()[:32]
 
 

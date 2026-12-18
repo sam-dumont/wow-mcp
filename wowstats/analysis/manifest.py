@@ -42,6 +42,10 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
+from wowstats import gear, route
+from wowstats.analysis import definitions, prep, semantic
+from wowstats.analysis.kb import data_file
+
 
 def _digest(obj) -> str:
     return hashlib.sha256(json.dumps(obj, sort_keys=True, default=str, separators=(",", ":")).encode()).hexdigest()
@@ -49,8 +53,6 @@ def _digest(obj) -> str:
 
 @functools.cache
 def _semantic_hash(path: str, mtime_ns: int) -> str:
-    from . import semantic
-
     try:  # as loaded: comments and spacing don't count
         model = semantic._file()
     except ImportError:  # no Boring Semantic Layer: no metric queries either, the file's bytes stand in
@@ -59,8 +61,6 @@ def _semantic_hash(path: str, mtime_ns: int) -> str:
 
 
 def semantic_hash() -> str:
-    from . import semantic
-
     p = semantic.MODEL_FILE
     return _semantic_hash(str(p), p.stat().st_mtime_ns)
 
@@ -127,11 +127,6 @@ def _digest_of(p: Path | None, name: str = "") -> str | None:
 def reference_data() -> dict:
     """{"polestar": one content digest of every file a Polestar release regenerates}, the files read where
     the server reads them; {} when one is missing."""
-    from wowstats import gear
-    from wowstats.mcp import route
-
-    from .kb import data_file
-
     chosen = route.reference_file()
     where = {n: data_file(n) for n in POLESTAR_FILES}
     where["route-reference.json"] = chosen[0] if chosen else None
@@ -177,7 +172,7 @@ def reference_versions(knowledge=None, route_ref=None) -> dict:
 
 def build(db, rows: list, knowledge=None, route_ref=None, now: datetime | None = None,
           scoring: dict | None = None) -> dict:
-    from . import data_mark, prep
+    from . import data_mark
 
     now = now or datetime.now(UTC)
     newest = (db.execute("SELECT value FROM meta WHERE key='last_record'").fetchone() or [None])[0]
@@ -205,8 +200,6 @@ def serving(last: dict | None) -> dict | None:
     upgrade it isn't the one the server serves (2026-11-30: chips said
     "prep version 17 -> 25" under a status line saying the server serves
     30). None without a whole last manifest: nothing to compare with."""
-    from . import prep
-
     if not last or "reference" not in last:
         return None
     return {**last, "prep_version": prep.PREP_VERSION, "semantic_hash": semantic_hash()}
@@ -229,8 +222,6 @@ FOREVERDB_SCORING = ("item_sources", "set_bonuses", "weights")  # weights is the
 def reads_scoring(finding: dict | None) -> bool:
     """Whether a finding's query reads what the gear scoring fills, through
     whatever relation. Without the finding (or its SQL), assume it does."""
-    from . import semantic
-
     sql = str((finding or {}).get("sql") or "")
     return not sql.strip() or bool(semantic.reads(semantic.relations_in(sql)) & set(SCORED_TABLES))
 
@@ -246,8 +237,6 @@ def changed(judged: dict | None, now: dict, finding: dict | None = None) -> list
     none: a WEIGHTS change says nothing new about online time; the
     semantic model only through the definitions it reads (its
     `semantic_reads`, wowstats.analysis.definitions), else the whole file."""
-    from . import definitions
-
     if not judged:
         return ["judged before builds kept a manifest"]
     out = []

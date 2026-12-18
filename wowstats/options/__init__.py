@@ -33,7 +33,7 @@ import math
 from dataclasses import dataclass, field
 from datetime import date
 
-from wowstats import crafting, favor, travel
+from wowstats import crafting, favor, profcaps, travel
 from wowstats.state import STANDINGS, _points_to
 
 from .formula import num, val
@@ -210,8 +210,6 @@ def goals(inp: Inputs) -> list[dict]:
 def _reach(p: dict, level: int | None) -> dict | None:
     """The highest cap the character can train to at its level (the KB's
     profession.tiers), with the rank to train when it is above today's cap."""
-    from wowstats import profcaps
-
     cap = p.get("cap")
     if cap is None:
         return None

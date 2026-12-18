@@ -104,7 +104,6 @@
  "tests/route/test_route_reference.py": 3,
  "tests/slices/test_slices.py": 168,
  "tests/test_3dcases.py": 1,
- "tests/test_ab.py": 60,
  "tests/test_addon_lists.py": 1,
  "tests/test_admin.py": 2,
  "tests/test_advice_browser.py": 79,

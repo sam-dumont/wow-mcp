@@ -20,8 +20,10 @@ from collections import defaultdict
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
+from wowstats import storemodels
 from wowstats.durations import dur
 from wowstats.money import price_text
+from wowstats.plan import dungeonview, vsguide
 
 from . import forever, logsql, profcaps, riding, trainers
 from . import gear as gearmod
@@ -177,8 +179,6 @@ def blocker(s: dict, level: int | None) -> str | None:
 def in_reach(advice: dict | None, level: int | None, *, dungeon_panel: dict | None = None) -> list[tuple[dict, dict]]:
     """Upgrades the character could wear now, with the first source it can
     reach at its level, best first (the gear advice's order)."""
-    from .plan import dungeonview
-
     allowed = None if dungeon_panel is None else {dungeonview.key(b["name"]) for b in dungeon_panel.get("dungeons", [])
                                                   if b["fits_now"] and b["value"] == "high"}
 
@@ -438,8 +438,6 @@ def dungeon_runs(q: Q, cf: str) -> list[dict]:
     players = _sorted(q(f'feed:="wow-player" {cf} player:* context:in(grouped, dungeon) '
                         f"_time:[{iso(lo - timedelta(hours=6))}, {iso(hi)}] "
                         f"| fields _time, player, context, level, class, race, role, guildmate, source, source_id"))
-    from wowstats import storemodels
-
     return storemodels.run_groups(runs, rows, players)
 
 
@@ -450,8 +448,6 @@ def with_parties(panel: dict, runs: list[dict]) -> dict:
     only: the friends' and public tiers list no `party` (wowstats.redact)."""
     if not runs:
         return panel
-    from wowstats import storemodels
-
     spans = [(parse_t(r["t"]), r) for r in runs if r.get("party")]
     for d in panel.get("dungeons") or []:
         for h in d.get("history") or []:
@@ -1099,8 +1095,6 @@ def dungeon_claims(level: int | None, reach: list[tuple[dict, dict]], panel: dic
     a later level, up to REACH_LEVELS later, comes after, saying from which
     level. Gear alone never puts a dungeon ahead of Polestar's (owner,
     2026-11-19: Scarlet Monastery's Library at 32, Polestar's from 36)."""
-    from .plan import vsguide
-
     by: dict[str, list] = defaultdict(list)
     lv_of: dict[str, list] = {}
     start_of: dict[str, int] = {}

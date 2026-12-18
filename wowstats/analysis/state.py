@@ -54,7 +54,8 @@ import json
 from array import array
 from pathlib import Path
 
-from wowstats import forever, wowsims
+from wowstats import forever, talents, wowsims
+from wowstats import talents as talentsmod
 from wowstats.analysis import prep
 from wowstats.money import price_text
 
@@ -268,8 +269,6 @@ def _talents(r: dict, source: str = "wowsims") -> list:
     that can't be read with them is skipped, never guessed. ForeverDB's
     talent capture holds the same digits in the same order (shipper
     extract_foreverdb_armory): `source` foreverdb."""
-    from wowstats import talents
-
     token = talents.class_token(r.get("class")) or ""
     trees, defs = wowsims.table().get(token), _talent_defs(token)
     text = r.get("talents")
@@ -682,8 +681,6 @@ def _one(db, sp: list[dict], ctx: _Context) -> None:
 
 def _talent_spells(db) -> set[str]:
     """The class's talent spells (data/class-reference.json), as state keys."""
-    from wowstats import talents as talentsmod
-
     row = db.execute("SELECT value FROM meta WHERE key = 'class'").fetchone()
     token = talentsmod.class_token(row[0] if row else None) or ""
     return {str(spell) for _name, _tree, spell, _ in _talent_defs(token).values() if spell}
@@ -777,8 +774,6 @@ def _spec_now(db) -> None:
     or against it now. Talent spells are the class's talents with a spell of
     their own (data/class-reference.json): the Recorder's learn records date
     them to the second, and a fight's auras show the ones that are up."""
-    from wowstats import talents as talentsmod
-
     row = db.execute("SELECT value FROM meta WHERE key = 'class'").fetchone()
     token = talentsmod.class_token(row[0] if row else None) or ""
     of = {spell: (name, tree) for name, tree, spell, _ in _talent_defs(token).values() if spell}

@@ -10,8 +10,8 @@ from __future__ import annotations
 import pytest
 
 from tests import degraded as D
+from wowstats import route
 from wowstats.analysis import prep
-from wowstats.mcp import route
 
 pytestmark = pytest.mark.usefixtures("demo_clock")
 

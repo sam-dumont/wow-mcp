@@ -65,6 +65,7 @@ from mcp.types import TextContent, ToolAnnotations  # noqa: E402
 from pydantic import PrivateAttr  # noqa: E402
 
 from wowstats import __version__, calltrace, priority  # noqa: E402
+from wowstats.analysis import drive
 
 from . import consent, prompts, reminder, skilltools, tasks, tools  # noqa: E402
 
@@ -436,8 +437,6 @@ class WowTool(Tool):
         queued = time.monotonic()
 
         def go():
-            from wowstats.analysis import drive
-
             calltrace.add("wait:thread", time.monotonic() - queued)  # a worker thread free to run it
             drive.CALLER.set(caller)  # the run's "run opened" line names it (wowstats.analysis.drive)
             with priority.interactive():  # ahead of the background builds

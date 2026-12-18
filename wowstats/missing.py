@@ -28,10 +28,12 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from pathlib import Path
 
 from wowstats import names
 from wowstats.stores import opt_num, parse_t
 
+_HERE = Path(__file__).resolve().parent
 Query = Callable[[str], list[dict]]
 SETUP_FEED = "wow-setup"
 
@@ -90,18 +92,20 @@ SETUP_Q = (f'feed:="{SETUP_FEED}" | fields _time, addons, recorder_on, polestar_
            'shipper | sort by (_time desc) | limit 1')
 
 
-def _steps() -> dict:
-    from wowstats import account
-
-    return account.steps()
+def steps() -> dict:
+    """The manual (start-steps.json): the packaged copy, else the repo's (a checkout)."""
+    for p in (_HERE / "data" / "start-steps.json", _HERE.parent / "docs" / "videos" / "steps.json"):
+        if p.is_file():
+            return json.loads(p.read_text(encoding="utf-8"))
+    raise FileNotFoundError("start-steps.json")
 
 
 def kinds() -> list[dict]:
-    return list(_steps().get("data") or [])
+    return list(steps().get("data") or [])
 
 
 def addons() -> dict[str, dict]:
-    return {a["id"]: a for a in _steps().get("addons") or []}
+    return {a["id"]: a for a in steps().get("addons") or []}
 
 
 def norm(c: str) -> str:

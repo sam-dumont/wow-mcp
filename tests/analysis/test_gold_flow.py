@@ -22,7 +22,7 @@ import pytest
 
 from tests.analysis.test_semantic_stage2 import CHAR, Asked, iso, rec
 from wowstats import spending
-from wowstats.mcp import playstyle
+from wowstats.analysis import playstyle
 from wowstats.mcp import tools as T
 from wowstats.money import price_text
 

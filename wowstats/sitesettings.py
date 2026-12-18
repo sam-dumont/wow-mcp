@@ -19,6 +19,8 @@ import threading
 import time
 from dataclasses import dataclass, field
 
+from wowstats import guard
+
 REFRESH_S = 30.0
 
 
@@ -46,8 +48,6 @@ OFF = PageSettings(public=False)
 def fetch_users(env: dict, timeout: float = 15) -> list[dict]:
     """The people with a site, from the full view's share port (USERS_URL):
     wowstats.tenancy.Tenancy.users_json. No hashes or keys come over it."""
-    from wowstats import guard
-
     with guard.share_open(env["USERS_URL"], env, timeout=timeout) as r:
         data = json.loads(r.read(4_000_000))
     users = data.get("users") if isinstance(data, dict) else None

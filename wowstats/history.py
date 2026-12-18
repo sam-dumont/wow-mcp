@@ -42,7 +42,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from wowstats import classguide, forever
+from wowstats import classguide, forever, insights
 from wowstats import gear as gm
 from wowstats.stores import parse_t
 
@@ -163,8 +163,6 @@ class Scorer:
 def wearable_from(ref: gm.Reference, cls: str, info: dict, since: datetime, dings: list,
                   who: gm.Who | None = None, *, owned: bool = True) -> datetime | None:
     """First time at or after the evidence when the item can occupy a slot."""
-    from wowstats import insights
-
     usable, _, need = gm.usability(ref, info, cls, classguide.MAX_LEVEL, who, owned=owned)
     if not usable:
         return None
@@ -179,8 +177,6 @@ def wearable_from(ref: gm.Reference, cls: str, info: dict, since: datetime, ding
 def replay(ref: gm.Reference, scorer: Scorer, acqs: list[Acq], dings: list[tuple[datetime, int]],
            start: datetime, who: gm.Who, sheets: list[dict]) -> Replay:
     """The gear the records point to, slot by slot."""
-    from wowstats import insights
-
     rp = Replay(start)
     worn: dict[int, int] = {}
     first_acquired: dict[int, datetime] = {}

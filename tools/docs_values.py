@@ -58,7 +58,7 @@ def values(root: Path = ROOT) -> dict[str, str]:
         by_class[r["class"]].append(r["total_s"])
     means = {c: statistics.mean(v) for c, v in by_class.items()}
     fastest, slowest = min(means, key=means.get), max(means, key=means.get)
-    auto = (root / "wowstats" / "analysis" / "auto.py").read_text()
+    auto = (root / "wowstats" / "mcp" / "auto.py").read_text()
     tenancy = (root / "wowstats" / "tenancy.py").read_text()
     return {
         # A preview's stand-in; a published build replaces it (release_image) or fails.

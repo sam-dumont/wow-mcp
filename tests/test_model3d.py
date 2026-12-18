@@ -333,13 +333,13 @@ def test_the_publisher_reads_each_persons_files_through_the_share_port(several, 
     import urllib.error
     import urllib.request
 
-    from wowstats import analysis, publish
+    from wowstats import publish, shareport
 
     t = several.t
     mira = t.registry.get(FRIEND)
     w.fill(t.user_dir(mira) / "assets")
     e = {"ANALYSIS_SHARE_PORT": "0", "ANALYSIS_SHARE_TOKEN_FILE": str(tmp_path / "share-token")}
-    srv = analysis.share_server(e, t)
+    srv = shareport.share_server(e, t)
     try:
         base = f"http://127.0.0.1:{srv.server_address[1]}"
         pe = publish.user_env({**e, "USERS_URL": base + "/users.json", "FRIENDS_VL_URL": "http://vl.invalid"},

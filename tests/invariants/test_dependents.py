@@ -41,7 +41,8 @@ def _readers(env, monkeypatch, knowledge, rows) -> dict:
     """What each reader shows as advice: the page and the MCP's
     play_analysis (answer, full), /zogzog/ (answer zogzog, and the share
     port's shape), the MCP's whats_new, the plan's facts."""
-    from wowstats.mcp import plantools, route, tools
+    from wowstats import route
+    from wowstats.mcp import plantools, tools
     from wowstats.plan import facts
 
     for k, v in env.items():

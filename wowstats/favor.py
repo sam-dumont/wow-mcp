@@ -18,7 +18,8 @@ import math
 import re
 from functools import cache
 
-from wowstats import kbcache
+from wowstats import forever, kbcache
+from wowstats.kb import api
 from wowstats.money import price_text
 
 STANDINGS = ("Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted")
@@ -31,8 +32,6 @@ TIER_SOURCE_NAME = "derived from the Merchant's Favor price tier"
 @cache
 def rules() -> dict:
     """The rules document's `rules` ({} without one: every rule then unknown)."""
-    from wowstats.kb import api
-
     doc = api.document("professions/" + RULES[0])
     return (doc.get("rules") or {}) if isinstance(doc, dict) else {}
 
@@ -405,8 +404,6 @@ def writ_quest_ids() -> set[int]:
 
 
 def _forever() -> dict:
-    from wowstats import forever
-
     return forever.data() or {}
 
 

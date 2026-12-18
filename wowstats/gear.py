@@ -68,8 +68,12 @@ from wowstats import (
     questwork,
     stores,
 )
+from wowstats import items as itemnames
+from wowstats.analysis import kb
+from wowstats.links import wowhead_url
 from wowstats.money import price_text
 from wowstats.rates import drop_rate
+from wowstats.stores import PLAYER_LEVEL_KINDS, parse_t
 
 _HERE = Path(__file__).resolve()
 # An installed wheel carries it as wowstats/data/; a checkout has it at the root.
@@ -1352,8 +1356,6 @@ def battlenet_items(worn: dict) -> list[dict]:
     slot, id, name, quality and item level, as build_gear gives the
     shipper's. vm-wow keeps 23 days and the store reads the last 2, so
     nothing older than Blizzard's 30 days ever shows."""
-    from wowstats import items as itemnames
-
     ref = reference()
     out = []
     for slot, r in sorted((worn or {}).items()):
@@ -2302,8 +2304,6 @@ def foreverdb_gear_row(r: dict) -> dict:
     """ForeverDB's armory snapshot as a wow-gear row with items only (the
     shape build_gear and advise read): names and quality from the item
     tables, the item level ForeverDB saved."""
-    from wowstats import items as itemnames
-
     ref = reference()
     items = []
     for x in _jlist(r.get("items")):
@@ -2573,8 +2573,6 @@ def newest_bags(rows: list[dict]) -> dict | None:
     has no counts (a shipper before them) or the list itself is unknown.
     `t` is the newest event's time, `at` each part's own ({bags, bank}:
     _time): a bank from an older event keeps that event's time (review 6)."""
-    from wowstats.stores import parse_t
-
     mine = [r for r in rows if r.get("feed") == "wow-bags"]
     r = stores.newest_with(mine, BAGS_PARTS)
     if not r:
@@ -4000,8 +3998,6 @@ def pvp_words(s: dict) -> str:
 def source_link(s: dict) -> str | None:
     """The Wowhead page of a source: the quest, the boss or vendor, the craft's
     spell, the container."""
-    from wowstats.links import wowhead_url
-
     container = ("object", s["object_id"]) if s.get("object_id") else ("item", s.get("container_item_id"))
     kind, i = {"quest": ("quest", s.get("quest_id")), "drop": ("npc", s.get("npc_id")),
                "vendor": ("npc", s.get("npc_id")), "craft": ("spell", s.get("spell_id")),
@@ -4470,8 +4466,6 @@ def capstone_rule() -> tuple[int, int] | None:
     talents.points: one point a level from first_level, so capstone_points
     by first_level + capstone_points - 1 (31 by 40 on Forever). None when
     the KB has no such rule: no check."""
-    from wowstats.analysis import kb
-
     v = (kb.static_rule("talents.points") or {}).get("value") or {}
     if not v.get("first_level") or not v.get("capstone_points"):
         return None
@@ -4785,8 +4779,6 @@ def standing_rows(q, cf: str) -> list[dict]:
 def newest_sheet(rows: list[dict], battlenet=None) -> tuple[dict, int, str | None, set] | None:
     """(sheet, level, zone, quests done: wowstats.quests) from one character's stored
     events (wowstats.analysis.prep.query), or None without a sheet or a level."""
-    from wowstats.stores import PLAYER_LEVEL_KINDS
-
     def newest(pred):
         return stores.newest([r for r in rows if pred(r)]) or None
 
@@ -4817,3 +4809,10 @@ def instance_loot_rows(rows: list[dict], weights: str | None = None, bis: dict |
         return {}
     sh, level, _, _ = got
     return instance_loot(reference(), sh, level=level, weights=weights, bis=bis, mode=mode, held=newest_bags(rows))
+
+
+def gear_args(gi: dict) -> dict:
+    """advise()'s keyword arguments from Views.gear_inputs (the sheet apart)."""
+    return ({k: gi[k] for k in ("level", "zone", "done", "weights", "held", "market")}
+            | {"pvp": bool(gi.get("pvp")), "log": gi.get("log"), "route": gi.get("route"),
+               "fights": gi.get("fights"), "writ_turnins": gi.get("writ_turnins")})

@@ -63,7 +63,7 @@ class Position:
 
 def _route():
     try:
-        from wowstats.mcp import route
+        from wowstats import route
     except ImportError:  # pragma: no cover - the MCP extra isn't installed
         return None
     ref = route.reference()

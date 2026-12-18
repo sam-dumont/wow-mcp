@@ -18,9 +18,11 @@ from __future__ import annotations
 import threading
 import time
 
-from wowstats import answerdeps, eventcache
+from wowstats import answerdeps, calltrace, eventcache
 from wowstats.durations import dur
 from wowstats.money import price_text
+from wowstats.settings import parse_weights
+from wowstats.stores import tenant_of
 
 from . import estimate as est_mod
 from . import facts
@@ -67,9 +69,6 @@ def _event_inputs(env, char, store, battlenet, gear_inputs, mode, pvp, gear_key)
     # A saved plan changes its reviews immediately. The store events and gear
     # used to build the input tables depend on their own generations and settings.
     from wowstats.eventstore import events_location, generation, generation_of
-    from wowstats.stores import tenant_of
-    from wowstats.views import parse_weights
-
     bn = tuple(sorted(set(battlenet or ())))
     scoring = tuple(sorted(parse_weights(env.get("WEIGHTS") or "").items()))
     # `mode`: the weights' mode the gear is scored in (gear.mode_key; None:
@@ -104,8 +103,6 @@ def _event_inputs(env, char, store, battlenet, gear_inputs, mode, pvp, gear_key)
     # The events' write generation (wowstats.eventstore): inputs gathered
     # before an upload this process took are out of date however young.
     gen = generation_of(store) if store is not None else generation(events_location(env), tenant_of(env))
-    from wowstats import calltrace
-
     with calltrace.held(lock, "plan_inputs_lock"):
         with _LOCK:
             hit = _CACHE.get(key)

@@ -15,7 +15,6 @@ import json
 import logging
 import threading
 import time
-from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from wowstats import (
@@ -25,12 +24,17 @@ from wowstats import (
     classguide,
     classmeta,
     coverage,
+    crafting,
     eventcache,
+    favor,
     forever,
     gearmode,
+    history,
     insights,
+    itemcard,
     itemeffects,
     journal,
+    killspeed,
     leveltime,
     missing,
     names,
@@ -39,13 +43,18 @@ from wowstats import (
     quests,
     riding,
     storemodels,
+    talentgen,
     talents,
     timebounds,
+    workers,
+    wowsims,
 )
 from wowstats import gear as gearmod
-from wowstats.analysis import pages, prep
-from wowstats.eventstore import generation_of
+from wowstats import items as itemsmod
+from wowstats.analysis import copies, pages, prep, state
+from wowstats.eventstore import Unanswerable, generation_of
 from wowstats.plan import facts as planfacts
+from wowstats.settings import Settings
 from wowstats.stores import (
     FLIGHT_RECORDS,
     HISTORY_START,
@@ -76,56 +85,6 @@ from wowstats.stores import (
 GROUPED = {"grouped", "dungeon"}
 
 _log = logging.getLogger(__name__)
-
-
-@dataclass
-class Settings:
-    """What the UI server was started with (wowstats.ui reads the environment)."""
-
-    view: str = "full"  # "full" or "public"
-    default_char: str = ""
-    price_days: int = 90
-    weights: dict = field(default_factory=dict)  # WEIGHTS: character -> spec the gear is scored for
-    ah_shared: str = ""  # AH_SHARED_STORE: the install's shared auction scans (wowstats.ahshared)
-    # Where the person's per-character choices are kept (ANALYSIS_STATE_DIR,
-    # WOW_STATE_DIR: wowstats.gearmode), for the PvP rewards toggle every
-    # gear answer reads (gear_inputs).
-    state: dict = field(default_factory=dict)
-    extra: dict = field(default_factory=dict)
-
-
-class ConfigError(SystemExit):
-    """A setting the server can't start with (wowstats.ui stops on it)."""
-
-
-def parse_weights(raw: str) -> dict[str, str]:
-    """WEIGHTS=Testpriest-Fixture:shadow,Other-Name:holy -> {character: spec}:
-    the spec each character's gear is scored for, over what its add-ons say
-    (owner, 2026-11-18: the weights are the player's choice, the talents are
-    shown as they are)."""
-    out = {}
-    for pair in (p.strip() for p in raw.split(",")):
-        if not pair:
-            continue
-        char, sep, spec = pair.partition(":")
-        if not sep or not char.strip() or not spec.strip():
-            raise ConfigError(f"WEIGHTS: {pair!r} is not Character-Name:spec")
-        out[char.strip().replace(" ", "-")] = spec.strip().lower()
-    return out
-
-
-def settings_from_env(env: dict, view: str = "full") -> Settings:
-    """The one place Settings are read from the environment: the page
-    (wowstats.ui) and the MCP (wowstats.mcp.tools._views) both call it, so
-    both score the gear for the same WEIGHTS. Review-3: the MCP built a bare
-    Settings, its `weights` stayed empty, and its gear_options scored the
-    add-on's spec while the page scored the configured one."""
-    return Settings(view=view, default_char=env.get("DEFAULT_CHAR", ""),
-                    price_days=int(env.get("PRICE_DAYS", str(ahshared.PRICE_DAYS))),
-                    weights=parse_weights(env.get("WEIGHTS", "")),
-                    ah_shared=ahshared.location(env),
-                    state={k: env[k] for k in ("ANALYSIS_STATE_DIR", "WOW_STATE_DIR", gearmode.PUBLISHED)
-                           if env.get(k)})
 
 
 def norm_char(c: str) -> str:
@@ -278,8 +237,6 @@ def addon_talents(ask, cls) -> dict | None:
     of it. None when no addon read a whole build: the Recorder's learned
     spells alone are not one, and nothing is guessed from them
     (talent_spells_seen lists them)."""
-    from wowstats import classguide, wowsims
-
     tok = classguide.token(cls)
     ref = ((classguide.reference().get("classes") or {}).get(tok) or {}).get("talents") or {}
     if not tok or not ref:
@@ -332,8 +289,6 @@ def talent_spells_seen(ask, cls) -> list[dict]:
     spells, and the combat log the ones the player cast in a fight
     (Shadowform, Inner Focus), never points per tree: this is what they
     can say, and no build."""
-    from wowstats import classguide
-
     ref = ((classguide.reference().get("classes") or {}).get(classguide.token(cls)) or {}).get("talents") or {}
     of = {str(t["spell"]): (name, t.get("tree")) for name, t in ref.items() if t.get("spell")}
     rows = ask(metrics=["state_value"], group_by=["state_key", "state_source"],
@@ -588,8 +543,6 @@ class Views:
         first name an older shipper wrote), from the characters' list: an
         answer reading through them (char_filter) depends on them, not on
         every character's count (answerdeps.note_value, #752)."""
-        from wowstats import answerdeps
-
         gen = answerdeps.value_mark(self.store)
         with answerdeps.apart():
             self.chars()
@@ -866,8 +819,6 @@ class Views:
         events: the player's own client data, kept like any other event),
         oldest first, as talents.history() reads them; one per change, an
         unreadable string left out (wowstats.wowsims)."""
-        from wowstats import wowsims
-
         rows = self.q(f'feed:="wow-talents" {self.char_filter(char)} | fields _time, talents, level, class '
                       f"| sort by (_time) | limit 5000")
         cat = talents.shared().get()
@@ -939,9 +890,6 @@ class Views:
 
         {"char", "available", "why", "sources": [...], "changes": [...] newest
         first, "builds", "days", "since", "not_recorded", "addon"}."""
-        from wowstats import classguide, missing, storemodels, wowsims
-        from wowstats.analysis import state
-
         days = getattr(self.store, "TALENT_HISTORY_DAYS", 21)
         tok = classguide.token(cls)
         ref = ((classguide.reference().get("classes") or {}).get(tok) or {}).get("talents") or {}
@@ -1153,8 +1101,6 @@ class Views:
         fights, kills, active_s, damage, dps, s_per_kill, mix, like_for_like}), "unknown": [{why,
         means, fights, kills}], "sources": the build sources in the order
         tried}."""
-        from wowstats import killspeed, storemodels, talentgen
-
         run, size = killspeed.history_reader(self.layer_copy(char))
         rows = killspeed.history_rows(run, "fight_t", page_size=size,
                                       metrics=["damage", "fight_s", "fight_active_s", "fight_kills"],
@@ -1196,8 +1142,6 @@ class Views:
         basis said, and the one line to do a rule has evidence for. `history`:
         talent_history's answer, for the build in force at each fight
         (fight_builds); None leaves the builds out."""
-        from wowstats import killspeed
-
         cp = self.layer_copy(char)
         builds = None
         if history is not None and cp is not None:
@@ -1294,9 +1238,6 @@ class Views:
     def writ_turnins(self, char: str) -> dict[int, float]:
         """Craftsman's Writ quest id -> the Recorder's last hand-in (unix s): since 2026-12-08 a writ handed in
         is gone for good, one done before may be available again (wowstats.favor.writs_done)."""
-        from wowstats import favor
-        from wowstats.stores import parse_t
-
         ids = sorted(favor.writ_quest_ids())
         if not ids:
             return {}
@@ -1339,7 +1280,7 @@ class Views:
         16 of them different). A reuse records the first one's reads again
         (eventcache.computed)."""
         def work():
-            return gearmod.advise(gearmod.reference(), gi["sheet"], spec=spec, mode=mode, **gear_args(gi))
+            return gearmod.advise(gearmod.reference(), gi["sheet"], spec=spec, mode=mode, **gearmod.gear_args(gi))
 
         hold = self._hold()
         if hold is None:
@@ -1518,7 +1459,7 @@ class Views:
     @staticmethod
     def route_ref():
         try:
-            from wowstats.mcp import route
+            from wowstats import route
         except ImportError:
             return None
         return route.reference()
@@ -1559,8 +1500,6 @@ class Views:
     def layer_copy(self, char: str):
         """The character's analytical copy (wowstats.analysis.copies), the
         one the MCP's tools and the planner read too; None: no events."""
-        from wowstats.analysis import copies
-
         # The view's own store: the same key as the MCP's (copies.key_of reads
         # the stores' addresses and tenant, not the object).
         return copies.of(self.store, char)
@@ -1723,9 +1662,6 @@ class Views:
         return self._minute(self._recon, char, lambda: self._reconstruct(char, data, gh))
 
     def _reconstruct(self, char: str, data: dict, gh: list[dict]):
-        from wowstats import history
-        from wowstats import items as itemsmod
-
         base = insights.rec(self.char_filter(char))
         turnins, loots, crafts, lvls = self.pool.map(lambda q: dedupe(self.q(f"{base} {q}")), (
             history.Q_TURNIN, history.Q_LOOT, history.Q_CRAFT, "kind:=level | fields _time, level"))
@@ -1760,8 +1696,6 @@ class Views:
         processes (wowstats.workers) at once, inside a build: the build
         thread reads each when its snapshot comes, and works out meanwhile
         what isn't gear advice. Nothing without workers or outside a build."""
-        from wowstats import answerdeps, workers
-
         hold = self._hold()
         if hold is None or workers.size() < 1:
             return
@@ -1785,8 +1719,6 @@ class Views:
     def _bis_at(self, char: str, level: int, g: dict, data: dict) -> dict | None:
         """The gear advice of that time: the sheet then, at that level. The
         worker's, when the build sent it there (prefetch_bis)."""
-        from wowstats import answerdeps, workers
-
         hold = self._hold()
         ok, got = workers.taken((hold or {}).get("bis", {}).pop((char, level), None))
         if ok:
@@ -1805,8 +1737,6 @@ class Views:
         Green and better items are the notable ones; the rest are summed per
         item. No creature names, no positions: item, quality, when, where,
         at what level."""
-        from wowstats import items as itemsmod
-
         cf = self.char_filter(char)
         rows = dedupe(self.q(f'{insights.rec(cf)} kind:=loot items:* | fields _time, items, item_names, zone, '
                              "source_id"))
@@ -1968,8 +1898,6 @@ class Views:
         q = query.strip()
         if not q or len(q) > 2000:
             raise ValueError("a LogsQL query of at most 2000 characters")
-        from wowstats.eventstore import Unanswerable
-
         try:
             return self.store.vl_raw(self.store.vl_url, f"{self.stream} {q} | limit {int(limit)}",
                                      HISTORY_START, datetime.now(UTC), limit)
@@ -1987,13 +1915,6 @@ def build_levels(rows: list[dict]) -> list[dict]:
     return [{"level": lvl, "seconds": None, "xp": None, "quests": None, "kills": None,
              "partial": truthy(r.get("partial")), "at": r.get("_time"), "xp_per_hour": None}
             for lvl, r in sorted(pick_splits(rows).items())]
-
-
-def gear_args(gi: dict) -> dict:
-    """advise()'s keyword arguments from Views.gear_inputs (the sheet apart)."""
-    return ({k: gi[k] for k in ("level", "zone", "done", "weights", "held", "market")}
-            | {"pvp": bool(gi.get("pvp")), "log": gi.get("log"), "route": gi.get("route"),
-               "fights": gi.get("fights"), "writ_turnins": gi.get("writ_turnins")})
 
 
 def with_rested_estimate(header: dict, panel: dict | None) -> dict:
@@ -2200,8 +2121,6 @@ def build_gear(row: dict) -> dict | None:
              for p in jlist(row.get("professions")) if isinstance(p, dict)]
     wanted = [clean(w, ("item_id", "item_level", "req_level", "level"), ("slot_name", "name"))
               for w in jlist(row.get("wanted")) if isinstance(w, dict)]
-    from wowstats import crafting
-
     known = crafting.who_from({"recipes": jlist(row.get("recipes"))}, None, None).known.get(333)
     ammo = opt_num(row.get("ammo_item_id"))
     return {"at": row.get("_time"), "items": sorted(items, key=lambda i: i["slot"] or 0),
@@ -2313,8 +2232,6 @@ def armory_item_level(items: list[dict]) -> float | None:
     by = {i.get("slot"): i for i in items or [] if i.get("item_id")}
     if not by:
         return None
-    from wowstats import itemcard
-
     main = by.get(16)
     if main and 17 not in by and (itemcard.shared().card(main["item_id"]) or {}).get("s") == "Two-Hand":
         by[17] = main

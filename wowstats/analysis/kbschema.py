@@ -45,6 +45,8 @@ import json
 import re
 import urllib.parse
 
+from wowstats.kb import api
+
 FIELDS = ("source_url", "source_type", "date", "confidence", "scope", "last_verified")
 SCOPES = ("forever", "classic_fallback")
 CONFIDENCE = ("low", "medium", "high")
@@ -58,8 +60,6 @@ LIST_ASPECTS = ("enchants", "consumables", "stats")
 def load_allow(sources: dict | None = None, staff: dict | None = None) -> dict:
     """{domain: {type, max_confidence}} from the KB's sources.json (or the `sources` document given, with
     its `staff` posts), each forum's Blizzard posts (forum-staff.json) under `staff_posts`."""
-    from wowstats.kb import api
-
     if sources is None:
         sources = api.document("sources.json")
         staff = api.document("forum-staff.json") if staff is None else staff
@@ -100,8 +100,6 @@ def add_staff_posts(allow: dict, urls) -> None:
 
 def save_staff_posts(urls) -> None:
     """The Blizzard posts among `urls` added to the KB's forum-staff.json."""
-    from wowstats.kb import api
-
     allow = load_allow()
     add_staff_posts(allow, urls)
     entries = {h: allow[h]["staff_posts"] for h in FORUMS if allow.get(h, {}).get("staff_posts")}

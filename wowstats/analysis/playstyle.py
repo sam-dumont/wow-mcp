@@ -49,7 +49,8 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 
-from wowstats import fightmix
+from wowstats import fightmix, spending, talents, trainers
+from wowstats.analysis import state
 from wowstats.durations import dur
 from wowstats.money import price_text
 
@@ -81,8 +82,6 @@ def _lines() -> dict[int, str]:
     Fishing too): the lines Polestar's profession guides train, as
     data/trainers-reference.json keeps them. Riding, the weapon skills, the
     languages and Forever's sub-lines of a profession are not in it."""
-    from wowstats import trainers
-
     return {int(k): str(v.get("name")) for k, v in (trainers.data().get("professions") or {}).items()
             if v.get("name")}
 
@@ -227,8 +226,6 @@ def _gold(m) -> dict:
     records price as spent, the income that makes, the income the records
     show and the part no record explains, all-time and over the recent
     sessions (wowstats.spending.flow): the trend is the two side by side."""
-    from wowstats import spending
-
     names = [*spending.FLOW, "gold_moves", "gold_first_t", "gold_last_t", "spend_copper", "spend_records",
              "spend_unpriced", "spend_basis", "spend_table_copper"]
     f = spending.flow(m.ask)
@@ -419,8 +416,6 @@ SPEED_HOW = ("like_for_like compares a period with the one before on the same mi
 
 
 def _speed_side(fights: list[dict]) -> dict:
-    from wowstats import fightmix
-
     kills = sum(f["kills"] or 0 for f in fights)
     hit = [f for f in fights if f["damage"] is not None]
     active = sum(f["active_s"] or 0 for f in hit)
@@ -431,9 +426,6 @@ def _speed_side(fights: list[dict]) -> dict:
 
 def _fight_changes(m, levels):
     """Resolve repeated observations, then compare each distinct pair of fight samples once."""
-    from wowstats import talents
-    from wowstats.analysis import state
-
     metrics = ["change_kills_before"]
     labels = m.every("change_id", metrics=metrics, group_by=["change_id", "change_kind", "change_what",
                                                             "change_text", "change_key", "change_new"])
@@ -506,8 +498,6 @@ def _kill_speed(m) -> dict:
     the level before or the change's before, the like-for-like index
     (wowstats.fightmix.like_for_like, at read time)."""
     import json
-
-    from wowstats import fightmix
 
     names = ["fight_s", "fight_active_s", "fight_kills", "damage"]
     rows = m.every("fight_t", metrics=names, group_by=["fight_t", "level", "fight_context"])
@@ -597,7 +587,7 @@ def kill_speed_brief(k: dict) -> dict:
 
 
 def profile(m, recorded: bool, full_speed: bool = False) -> dict:
-    """`m`: the character's Metrics (wowstats.mcp.tools); `recorded`: a
+    """`m`: the character's Metrics (wowstats.analysis.semantic); `recorded`: a
     Recorder record exists (else its death count is unknown, never 0);
     `full_speed`: kill_speed whole, not the brief (kill_speed_brief)."""
     t = _one(m, "online_s", "solo_s", "grouped_s", "group_unknown_s", "group_share", "dungeon_s", "dungeon_share")

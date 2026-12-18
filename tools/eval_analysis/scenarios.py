@@ -281,8 +281,8 @@ def analysis_rows(rows: list[dict], char: str = CHAR) -> list[dict]:
 
 def prep_db(rows: list[dict], env: dict | None = None, char: str = CHAR):
     """The prep database the server would build (SQLite), for facts()."""
+    from wowstats import route
     from wowstats.analysis import advice_for, kb, prep
-    from wowstats.mcp import route
 
     env = {"KB_GAME_TABLES": "off", **(env or {})}
     got = analysis_rows(rows, char)

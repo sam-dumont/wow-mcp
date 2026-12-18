@@ -33,10 +33,24 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
-from wowstats import forever, gear, profcaps
+from wowstats import (
+    ahsource,
+    classguide,
+    coverage,
+    dungeonquests,
+    eventcache,
+    fightmix,
+    forever,
+    gear,
+    itemcard,
+    itemsuffix,
+    profcaps,
+    spending,
+)
 from wowstats import quests as questsmod
 from wowstats import timebounds as tb
 from wowstats.analysis import activity
+from wowstats.analysis.duck import plain
 from wowstats.stores import (
     SESSION_GAP_S,
     VL_PAGE,
@@ -1254,8 +1268,6 @@ def query(store, stream: str, char: str) -> list[dict]:
 
 def source_events(store, stream: str, char: str) -> list[dict]:
     """The same analysis input, borrowing the cache's immutable row dictionaries."""
-    from wowstats import eventcache
-
     with eventcache.borrow_raw_rows():
         return query(store, stream, char)
 
@@ -1513,7 +1525,7 @@ def build(rows: list[dict], char: str, route=None, map_sizes: dict | None = None
           now: datetime | None = None, advice: dict | None = None, cards=None,
           prices: list[dict] | None = None, fight_stage: FightStage | None = None, *,
           snapshot=None, offer_first: bool = False, offer_s: float = 0, walk_stage=None) -> sqlite3.Connection:
-    """The database for one character. `route` is wowstats.mcp.route's
+    """The database for one character. `route` is wowstats.route's
     Reference (or None); `map_sizes` {uiMapID: (width_yd, height_yd)} from
     the KB when the records lack a map's frame; `advice` the gear advice
     with every upgrade (wowstats.gear.advise_rows): its `upgrades_all` for
@@ -2695,8 +2707,6 @@ def _level_calendar(db, rows) -> None:
     evaluation, offline_gap). The window is the previous ding to this one
     (timebounds: half-open), or to the last record for the level in play;
     the silences are the gaps between the sessions table's spans."""
-    from wowstats import coverage
-
     spans = db.execute("SELECT start_t, end_t FROM sessions ORDER BY start_t").fetchall()
     last = db.execute("SELECT MAX(t) FROM records").fetchone()[0]
     lv_rows = db.execute("SELECT level, ding_t, played_s, partial, in_play FROM levels ORDER BY level").fetchall()
@@ -2963,8 +2973,6 @@ def _quests(db, done: dict[int, dict] | None = None) -> None:
     handed in while the Recorder was off: it closes as `done (inferred)`,
     with the reason, when that evidence was first seen after the accept."""
     done = done or {}
-    from wowstats import forever
-
     db.executemany("INSERT INTO quests_done VALUES (?,?,?,?,?,?)",
                    [(q, (forever.quest(q) or {}).get("name"), e["from"], e["why"], e["t"],
                      _iso(e["t"], TZ) if e["t"] is not None else None) for q, e in sorted(done.items())])
@@ -3061,8 +3069,6 @@ def _trainer_prices(db, rows, cls: str | None) -> None:
     class's trainers since its previous save (or before the first). A save
     that changed with no such visit is another character's of the class
     (its reputation discount, not this one's), and is left out."""
-    from wowstats import classguide
-
     mine = {int(t["npc"]) for t in ((classguide.reference().get("classes") or {}).get(str(cls or "").upper())
                                     or {}).get("trainers") or [] if t.get("npc")}
     visits = [t for t, npc in db.execute("SELECT t, npc_id FROM records WHERE kind = 'trainer' ORDER BY t")
@@ -3097,8 +3103,6 @@ def _trainer_prices(db, rows, cls: str | None) -> None:
 
 def _gold_spend(db, cls: str | None) -> None:
     """gold_spend: what the records show of the money spent (wowstats.spending)."""
-    from wowstats import spending
-
     shown: dict[int, list] = {}
     for t, day, spell, copper, source in db.execute(
             "SELECT t, SUBSTR(time_local, 1, 10), spell_id, copper, source FROM trainer_prices ORDER BY t"):
@@ -4091,8 +4095,6 @@ def _fight_context(db) -> None:
     nobody knows; the creatures' level against the character's; the
     creatures someone else had hurt before the player's first line on them;
     the player's auras on self and on the creatures; matched."""
-    from wowstats import fightmix
-
     party = {t for (t,) in db.execute("SELECT DISTINCT fight_t FROM fight_players "
                                       "WHERE affiliation IN ('party', 'raid')")}
     crs: dict[float, list] = {}
@@ -4164,8 +4166,6 @@ def _fight_pace(db) -> None:
     (ready_stop, with the stop's seconds: it ended ready and stopped; travel
     or a choice, not a claim that it should have pulled)."""
     from statistics import median
-
-    from wowstats import fightmix
 
     pure: dict = {}
     for t, sid, casts, dmg in db.execute("SELECT fight_t, spell_id, casts, damage FROM fight_spells "
@@ -4239,8 +4239,6 @@ def _fight_pace(db) -> None:
 
 def _long_cooldown(casts: list, full: bool) -> tuple:
     """long_cooldown, long_cooldowns, long_cooldown_why of a fight (fightmix.long_cooldowns)."""
-    from wowstats import fightmix
-
     if not full:
         return None, None, "older reader: no spell rows"
     flag, names, why = fightmix.long_cooldowns(casts)
@@ -4361,8 +4359,6 @@ def _kill_speed(db) -> None:
     (fightmix.tally): over its fights, else over its paid kills as the
     Recorder sees them (the creature's level and rank from the kill record,
     grouped from the group record in force; no pull size, no health)."""
-    from wowstats import fightmix
-
     cols = ["session_id", "level", "creatures", "elites", "ranks_unknown", "level_gap", "grouped", "hp_start_pct",
             "pet_present"]
     by: dict[tuple, list[dict]] = {}
@@ -4550,8 +4546,6 @@ def _held_catalog():
     """The item catalog this process already loaded (the pages and the plan
     load it), or None: prep never fetches it, so a build stays offline and
     its tests too."""
-    from wowstats import itemcard
-
     cat = itemcard._shared
     if cat is None or not cat.on or not cat.cards:
         return None
@@ -4572,8 +4566,6 @@ def catalog_mark() -> str | None:
     had loaded the catalog. Now that copy is built again the first time it
     is read with the catalog there, and again on a new game build."""
     cat = _held_catalog()
-    from wowstats import itemsuffix
-
     parts = [f"{cat.build}:{len(cat.cards)}"] if cat is not None else []
     if build := itemsuffix.mark(os.environ):
         parts.append(f"suffixes-{build}")
@@ -4628,8 +4620,6 @@ def _ah(db, prices: list[dict], faction: str | None, ruleset: str | None, now: d
     rule), what a gold of it buys in score and the easiest other way to get
     it. Prices only: the rows come grouped by item, house and day, and say
     nothing of who scanned (wowstats.ahshared)."""
-    from wowstats import ahsource
-
     t_now = (now or datetime.now(UTC)).timestamp()
     ok = {None, "", "Neutral", faction} if faction else None
     mine = [r for r in prices if r.get("scan_day") and r.get("lo") not in (None, "", "NaN")
@@ -4736,8 +4726,6 @@ def advice_db(advice: dict, char: str, cls: str | None, upgrades: list[dict],
 
 def _scrub(v):
     """A DuckDB value back as SQLite takes it (a Decimal, a bool)."""
-    from .duck import plain
-
     return plain(v)
 
 
@@ -4809,8 +4797,6 @@ def _dungeon_trips(db, rows) -> None:
     records carry the trip (`trip_quest_id`) so a zone's quest XP can leave
     it out."""
     online = _online_in(db)
-    from wowstats import dungeonquests
-
     runs = db.execute("SELECT name, dungeon_id, level, start_t, COALESCE(left_t, start_t + COALESCE(seconds, 0)), "
                       "xp FROM dungeon_runs ORDER BY start_t").fetchall()
     _dungeon_quest_marks(db)
@@ -4961,8 +4947,6 @@ def _dungeon_trips(db, rows) -> None:
 def _dungeon_quest_marks(db) -> None:
     """records.dungeon_quest: the dungeon (instance map) a quest record's
     quest belongs to (wowstats.dungeonquests), NULL for any other."""
-    from wowstats import dungeonquests
-
     ids = [r[0] for r in db.execute("SELECT DISTINCT quest_id FROM records WHERE quest_id IS NOT NULL")]
     marks = [(q, ms[0]) for q in ids for ms in [dungeonquests.dungeons_of(q)] if ms]
     if not marks:

@@ -7,13 +7,10 @@ as data/route-reference.json (GPL-3.0, like Polestar: docs/route-reference.md
 says how they are made and how far to trust them). ROUTE_REFERENCE_FILE
 points at another file; `off` turns the comparison off.
 
-Two file shapes are read:
-
-- the bundled export (`schema: 1`): per side and level the seconds spent in
-  the level, per race and class the seconds at each ding, per guide its
-  seconds and each step's (steps numbered from 1, as the addon's `step`);
-- a hand-made file, as before the export existed:
-  {"guides": {"<guide>": {"minutes": 42, ...}}, "levels": {"12": 2400}}.
+The file is the export's shape (`schema: 1`): per side and level the
+seconds spent in the level, per race and class the seconds at each ding, per
+guide its seconds and each step's (steps numbered from 1, as the addon's
+`step`). Any other shape reads as unavailable.
 
 Guide ids are Polestar's (`forever/alliance/05-duskwood`), the `guide` the
 recorder writes on each step and the keys of the addon's `guideEnds`.
@@ -31,7 +28,7 @@ from wowstats.durations import dur
 
 _HERE = Path(__file__).resolve()
 # An installed wheel carries it as wowstats/data/; a checkout has it at the root.
-BUNDLED = (_HERE.parents[1] / "data" / "route-reference.json", _HERE.parents[2] / "data" / "route-reference.json")
+BUNDLED = (_HERE.parent / "data" / "route-reference.json", _HERE.parents[1] / "data" / "route-reference.json")
 NOTE = ("Polestar's planner on its guides, uncalibrated, with straight-line walks: a model of a quick player, "
         "not anyone's /played. Real players take longer; compare the shape (which levels are slow) more than the "
         "totals.")
@@ -58,7 +55,6 @@ class Reference:
     levels: dict = field(default_factory=dict)   # side -> level -> row
     guides: dict = field(default_factory=dict)   # id -> row
     routes: list = field(default_factory=list)   # [{faction, race, class, dings: [[level, s]]}]
-    legacy_levels: dict = field(default_factory=dict)  # hand-made file: level -> seconds
     # Where quest givers stand and dungeons open (tools/route_reference/export.mjs `places`).
     places: dict = field(default_factory=dict)
     # A dungeon trip's quests and travel (export.mjs `trips`, wowstats.plan.tripcost).
@@ -91,11 +87,7 @@ class Reference:
         if not g:
             return None
         row = g[1]
-        if isinstance(row.get("seconds"), (int, float)):
-            return int(row["seconds"])
-        if isinstance(row.get("minutes"), (int, float)):
-            return int(row["minutes"] * 60)
-        return None
+        return int(row["seconds"]) if isinstance(row.get("seconds"), (int, float)) else None
 
     def title(self, guide: str | None) -> str | None:
         """The guide's own title; exact ids only (the lookup and profession
@@ -138,9 +130,6 @@ class Reference:
         used, so every race of a class gets the same plan."""
         level = int(level)
         side, cls = norm_side(side), norm_class(cls)
-        if self.legacy_levels:
-            s = self.legacy_levels.get(str(level))
-            return {"level": level, "expected_s": s, "expected": dur(s), "basis": "your route file"} if s else None
         sides = [side] if side else list(SIDES)
         rows = [(s, (self.levels.get(s) or {}).get(str(level))) for s in sides]
         rows = [(s, r) for s, r in rows if r]
@@ -164,7 +153,7 @@ class Reference:
         """Every class's route from level 1 to the last level the route
         times, fastest first: {CLASS: {expected_s, expected, levels}}, each
         level as level() gives it for the class (so a total is the sum of
-        that class's own table). {} for a hand-made file: it has no class."""
+        that class's own table)."""
         side = norm_side(side)
         rows = [(self.levels.get(s) or {}) for s in ([side] if side else SIDES)]
         classes = sorted({c for r in rows for lv in r.values() for c in lv.get("by_class") or {}})
@@ -211,25 +200,22 @@ class Reference:
                 out["guide"] = info
         if lvl is None and not args.get("guide"):
             side, cls = norm_side(who.get("faction")), norm_class(who.get("class"))
-            if self.legacy_levels:
-                out["levels"] = self.legacy_levels
-            else:
-                # The class's own table when a class is known (level()'s definition, the one a
-                # `level` lookup answers with), never the side's median under the class's name.
-                own = False
-                for s in [side] if side else SIDES:
-                    table = {}
-                    for lv, r in (self.levels.get(s) or {}).items():
-                        mine = (r.get("by_class") or {}).get(cls) if cls else None
-                        own = own or mine is not None
-                        table[lv] = {"expected": dur(r["seconds"] if mine is None else self.level(
-                            int(lv), s, cls)["expected_s"]), "guide": r.get("guide")}
-                    out.setdefault("levels", {})[s] = table
-                out["levels_basis"] = (f"{cls.title()}, median over the side's starting races" if own
-                                       else "median over races and classes")
-                out["class_totals"] = {s: self.class_totals(s) for s in ([side] if side else SIDES)}
-                out["class_totals_basis"] = ("each class's levels summed, level 1 to the last level the route "
-                                             "times, per side, fastest first")
+            # The class's own table when a class is known (level()'s definition, the one a
+            # `level` lookup answers with), never the side's median under the class's name.
+            own = False
+            for s in [side] if side else SIDES:
+                table = {}
+                for lv, r in (self.levels.get(s) or {}).items():
+                    mine = (r.get("by_class") or {}).get(cls) if cls else None
+                    own = own or mine is not None
+                    table[lv] = {"expected": dur(r["seconds"] if mine is None else self.level(
+                        int(lv), s, cls)["expected_s"]), "guide": r.get("guide")}
+                out.setdefault("levels", {})[s] = table
+            out["levels_basis"] = (f"{cls.title()}, median over the side's starting races" if own
+                                   else "median over races and classes")
+            out["class_totals"] = {s: self.class_totals(s) for s in ([side] if side else SIDES)}
+            out["class_totals_basis"] = ("each class's levels summed, level 1 to the last level the route "
+                                         "times, per side, fastest first")
             gl = [(k, v) for k, v in self.guides.items() if not side or v.get("faction") in (None, side)]
             out["guides"] = {k: {"expected": dur(self.guide_seconds(k)), "levels": v.get("levels")}
                              for k, v in gl[:80]}
@@ -242,19 +228,16 @@ def _load(path: Path) -> Reference:
         data = json.load(f)
     if not isinstance(data, dict):
         raise ValueError("not an object")
-    if data.get("schema") == 1:
-        return Reference(True, source=str(data.get("source", ""))[:200], polestar=data.get("polestar") or {},
-                         bias=data.get("bias"), levels=data.get("levels") or {},
-                         guides={str(k): v for k, v in (data.get("guides") or {}).items() if isinstance(v, dict)},
-                         routes=[r for r in data.get("routes") or [] if isinstance(r, dict)],
-                         places=data.get("places") if isinstance(data.get("places"), dict) else {},
-                         trips=data.get("trips") if isinstance(data.get("trips"), dict) else {},
-                         turnins=data.get("turnins") if isinstance(data.get("turnins"), dict) else {},
-                         side_guides=data.get("side_guides") if isinstance(data.get("side_guides"), dict) else {})
-    return Reference(True, source=str(data.get("source", ""))[:200],
+    if data.get("schema") != 1:
+        raise ValueError("not the route export (schema 1)")
+    return Reference(True, source=str(data.get("source", ""))[:200], polestar=data.get("polestar") or {},
+                     bias=data.get("bias"), levels=data.get("levels") or {},
                      guides={str(k): v for k, v in (data.get("guides") or {}).items() if isinstance(v, dict)},
-                     legacy_levels={str(k): int(v) for k, v in (data.get("levels") or {}).items()
-                                    if isinstance(v, (int, float))})
+                     routes=[r for r in data.get("routes") or [] if isinstance(r, dict)],
+                     places=data.get("places") if isinstance(data.get("places"), dict) else {},
+                     trips=data.get("trips") if isinstance(data.get("trips"), dict) else {},
+                     turnins=data.get("turnins") if isinstance(data.get("turnins"), dict) else {},
+                     side_guides=data.get("side_guides") if isinstance(data.get("side_guides"), dict) else {})
 
 
 _lock = threading.Lock()

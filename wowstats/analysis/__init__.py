@@ -79,7 +79,11 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
-from wowstats import __version__
+from wowstats import __version__, answerdeps, dataversions, route
+from wowstats import timebounds as tb
+from wowstats.eventstore import events_location
+from wowstats.filelock import lock_fd
+from wowstats.stores import SourceError, env_account
 
 STATE_FILE = "analysis.json"
 MIN_WEIGHT = 0.25
@@ -198,7 +202,7 @@ def char_dir(env: dict, char: str) -> Path | None:
 
 
 # Who writes a character's analysis files (analysis.json, drive.json): a
-# server run's token while it runs (wowstats.analysis.auto), None for anyone
+# server run's token while it runs (wowstats.mcp.auto), None for anyone
 # else (the player's own MCP session, the nightly recheck). A server run that
 # doesn't finish puts the files back only when nobody else wrote them since it
 # started: the external review of 0.7.0-rc.5 found the rollback overwrote the
@@ -220,22 +224,20 @@ _FOLDER_LOCKS: dict[str, list] = {}  # character folder -> [RLock, depth, fd]
 def folder_lock(folder: Path):
     """The character folder, locked against every thread and process that
     writes it. Re-entrant in one process: the flock is taken once."""
-    from wowstats.tenancy import _lock_fd
-
     with _WATCH_LOCK:
         held = _FOLDER_LOCKS.setdefault(str(folder), [threading.RLock(), 0, None])
     with held[0]:
         if held[1] == 0:
             folder.mkdir(parents=True, exist_ok=True)
             held[2] = os.open(folder / LOCK_FILE, os.O_RDWR | os.O_CREAT, 0o600)
-            _lock_fd(held[2], True)
+            lock_fd(held[2], True)
         held[1] += 1
         try:
             yield
         finally:
             held[1] -= 1
             if held[1] == 0:
-                _lock_fd(held[2], False)
+                lock_fd(held[2], False)
                 os.close(held[2])
                 held[2] = None
 
@@ -326,8 +328,6 @@ def state_unreadable(env: dict, char: str) -> bool:
     """The character has a state file that can't be read as one (damaged,
     cut short, not ours to open). load_state gives {} for it, as for no
     file at all: whoever says "no analysis" from that asks here first."""
-    from wowstats import answerdeps
-
     d = char_dir(env, char)
     if d is not None:
         answerdeps.note_path(d / STATE_FILE)  # whether it is there decides the answer: an input
@@ -569,9 +569,9 @@ def other_players(store, stream: str, char: str) -> set[str]:
 
 def weights_for(env: dict, char: str) -> str | None:
     """The spec the player chose to score this character's gear for
-    (WEIGHTS: Name-Realm:spec,...), read by views.settings_from_env, the
+    (WEIGHTS: Name-Realm:spec,...), read by settings.settings_from_env, the
     one reader the page and the MCP use."""
-    from wowstats.views import settings_from_env
+    from wowstats.settings import settings_from_env
 
     return settings_from_env(env).weights.get(char)
 
@@ -613,8 +613,6 @@ def prices_for(store, env: dict, char: str | None = None) -> list[dict]:
 
 def scoring_for(advice: dict | None) -> dict:
     """Record the rules used for the very candidates written to this build."""
-    from wowstats import dataversions
-
     if not advice:
         return {"spec": None}
     versions = dataversions.versions()
@@ -997,8 +995,7 @@ def finish(env: dict, char: str, state: dict, kept: dict, nudges: list, patterns
 
 
 def store_of(env: dict):
-    from wowstats.eventstore import events_location
-    from wowstats.stores import Store, env_account
+    from wowstats.stores import Store
 
     return Store(events_location(env), env.get("VL_ARCHIVE_URL", ""), "",
                  env.get("LOGS_FILTER", "feed:wow-*"), int(env.get("VL_ARCHIVE_AFTER_DAYS", "89")),
@@ -1045,8 +1042,6 @@ def run(env: dict | None = None, char: str | None = None, rows: list[dict] | Non
     finding, screen and rank, save. No model. `rows`, `players` and
     `knowledge` are for tests and local runs; the defaults read the stores
     and the KB."""
-    from wowstats.mcp import route
-
     from . import kb, manifest, prep
     from .sql import ReadOnly
 
@@ -1103,8 +1098,6 @@ def run_all(env: dict | None = None, failed: list[str] | None = None) -> list[st
     A character whose store read fails (stores.SourceError, IncompleteRead
     included) keeps its last answer, is named in `failed`, and the others
     are still rechecked: one person's store never holds up the rest."""
-    from wowstats.stores import SourceError
-
     env = dict(os.environ if env is None else env)
     chars = characters(env)
     dc = (env.get("DEFAULT_CHAR") or "").strip().replace(" ", "-")
@@ -1219,7 +1212,7 @@ RUN_KEYS = ("at", "kind", "by", "via", "driver", "passes", "coverage", "lanes", 
 
 def explored(runs: list[dict]) -> dict | None:
     """The last run that explored: a client's run or the server's own
-    (wowstats.analysis.auto). Runs kept before `kind` existed carry none: one
+    (wowstats.mcp.auto). Runs kept before `kind` existed carry none: one
     that found something new and isn't a recheck is a client run."""
     return next((r for r in reversed(runs or []) if r.get("kind") in ("client", "server")
                  or (r.get("new") is not None and r.get("kind") not in ("recheck",))), None)
@@ -1392,8 +1385,6 @@ SCHEDULE_FILE = "recheck.json"
 def due(env: dict, last_at: str | None, now: datetime | None = None) -> bool:
     """Nightly: once a local day, from ANALYSIS_HOUR on (local time, WOW_TIMEZONE);
     never run before: at once."""
-    from wowstats import timebounds as tb
-
     from .prep import TZ
 
     now = tb.local(now or datetime.now(UTC), TZ)
@@ -1511,133 +1502,6 @@ def shared(env: dict) -> dict:
         if a.get("available"):
             chars[a["char"]] = a
     return {"available": bool(chars), "chars": chars}
-
-
-def share_server(env: dict, tenancy=None):
-    """ANALYSIS_SHARE_PORT: a second listener for the publisher and the
-    exporter next to the full view: GET /analysis.json with the /zogzog/
-    shape (screened lines and time per level) for the publisher. Never
-    routed from outside.
-
-    Every request carries `Authorization: Bearer <token>` from
-    ANALYSIS_SHARE_TOKEN_FILE (made on first start when missing: 0600, in
-    the state dir by default), whatever the network: a network policy is
-    one deployment's luck, and on a flat Docker network or a published port
-    the sealed tier's lines and the users list were anyone's (pre-publication
-    review M3). It binds to ANALYSIS_SHARE_BIND, BIND by default.
-
-    The lines are per character ({available, chars: {...}}, shared()).
-    With several people (wowstats.tenancy) it also answers
-    /analysis.json?slug=<slug> (that person's lines), /users.json (who has a
-    site and what is on: no hashes, no keys) for the publisher,
-    /profile-characters (every person's characters, "<account_id>\t<name>"
-    per line) for the exporter, /hosts.json (each site's host) for the host's DNS automation, and
-    /assets/<slug>/{build,table/<Name>,file/<id>} (that person's 3D files, wowstats.assets.RemoteStore)
-    and /items/<slug>/facts (that person's item facts, wowstats.itemfacts.RemoteFacts)
-    for the publisher; the publisher POSTs its pass to /publisher.json (the owner's overview)."""
-    port = (env.get("ANALYSIS_SHARE_PORT") or "").strip()
-    if not port or (state_dir(env) is None and tenancy is None):
-        return None
-    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-    from urllib.parse import parse_qs, urlsplit
-
-    from wowstats import guard
-
-    token = guard.share_token(env)
-
-    def analysis_of(slug: str) -> dict:
-        if tenancy is None or not slug:
-            return shared(env) if state_dir(env) else {"available": False, "chars": {}}
-        u = tenancy.registry.by_slug(slug)
-        if u is None or not u.active:
-            return {"available": False, "chars": {}}
-        return shared(tenancy.env_for(u))
-
-    class H(BaseHTTPRequestHandler):
-        timeout = 30  # a slow client holds one thread, not one forever
-
-        def do_GET(self):  # noqa: N802
-            if not guard.bearer_ok(self.headers, token):
-                self.send_response(401)
-                self.send_header("WWW-Authenticate", 'Bearer realm="wow-stats share"')
-                self.send_header("Content-Length", "0")
-                self.end_headers()
-                return
-            u = urlsplit(self.path)
-            qs = parse_qs(u.query)
-            m = re.fullmatch(r"/assets/([a-z0-9]{2,20})/(.{1,60})", u.path) if tenancy is not None else None
-            if m:
-                from wowstats import assets
-
-                person = tenancy.registry.by_slug(m.group(1))
-                if person is None or not person.active:
-                    return self.reply(404, b"")
-                return assets.share_route(self, Path(tenancy.env_for(person)["MODEL3D_ASSETS_DIR"]), m.group(2))
-            m = re.fullmatch(r"/items/([a-z0-9]{2,20})/facts", u.path) if tenancy is not None else None
-            if m:
-                from wowstats import itemfacts
-
-                person = tenancy.registry.by_slug(m.group(1))
-                if person is None or not person.active:
-                    return self.reply(404, b"")
-                return itemfacts.share_route(self, itemfacts.default_dir(tenancy.env_for(person)))
-            if u.path == "/analysis.json":
-                body, ctype = json.dumps(analysis_of(qs.get("slug", [""])[0])).encode(), "application/json"
-            elif tenancy is not None and u.path == "/users.json":
-                body, ctype = json.dumps(tenancy.users_json()).encode(), "application/json"
-            elif tenancy is not None and u.path == "/hosts.json":
-                body, ctype = json.dumps({"hosts": tenancy.host_list()}).encode(), "application/json"
-            elif tenancy is not None and u.path == "/profile-characters":
-                body = "".join(f"{a}\t{c}\n" for a, c in tenancy.profile_characters()).encode()
-                ctype = "text/plain"
-            else:
-                self.send_error(404)
-                return
-            self.send_response(200)
-            self.send_header("Content-Type", ctype)
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            self.wfile.write(body)
-
-        def reply(self, code: int, body: bytes, ctype: str = "application/octet-stream") -> None:
-            self.send_response(code)
-            self.send_header("Content-Type", ctype)
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            self.wfile.write(body)
-
-        def do_POST(self):  # noqa: N802
-            """POST /publisher.json: the publisher's report of its last pass
-            (wowstats.admin.take_report), for the owner's overview."""
-            if not guard.bearer_ok(self.headers, token):
-                self.send_response(401)
-                self.send_header("Content-Length", "0")
-                self.end_headers()
-                return
-            if tenancy is None or urlsplit(self.path).path != "/publisher.json":
-                self.send_error(404)
-                return
-            from wowstats import admin
-
-            try:
-                n = int(self.headers.get("Content-Length") or "-1")
-            except ValueError:
-                n = -1
-            ok = 0 <= n <= admin.REPORT_MAX_BYTES and admin.take_report(tenancy, self.rfile.read(n))
-            self.send_response(204 if ok else 400)
-            self.send_header("Content-Length", "0")
-            self.end_headers()
-
-        def log_message(self, *a):
-            pass
-
-    bind = (env.get("ANALYSIS_SHARE_BIND") or env.get("BIND") or "127.0.0.1").strip()
-    srv = ThreadingHTTPServer((bind, int(port)), H)
-    srv.daemon_threads = True
-    threading.Thread(target=srv.serve_forever, name="analysis-share", daemon=True).start()
-    return srv
 
 
 def main(argv: list[str]) -> int:

@@ -31,6 +31,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from wowstats.upstream import same_origin
+
 MAX_BYTES = 5 << 20
 EXT = "webp"
 # encodeURIComponent's safe characters, as the publisher writes paths.
@@ -64,7 +66,7 @@ def rel(char: str) -> str:
 def _read(url: str, timeout: int = 10, host: str = "") -> bytes | None:
     """The body at `url` on the static site; a redirect is followed only on
     that same site (2026-11-20 server review, info 4)."""
-    from wowstats.upstream import same_origin, urlopen
+    from wowstats.upstream import urlopen
 
     headers = {"User-Agent": "wow-stats"}
     if host:

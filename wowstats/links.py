@@ -1,5 +1,6 @@
 """Links to Wowhead's WoW Forever database."""
 
+
 WOWHEAD_BASE = "https://www.wowhead.com/forever"
 KINDS = frozenset({"item", "quest", "npc", "spell", "zone", "object"})
 

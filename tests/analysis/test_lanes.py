@@ -20,8 +20,8 @@ import pytest
 
 from tests import degraded as D
 from wowstats import analysis
-from wowstats.analysis import auto, drive, lanes, passes, prep
-from wowstats.mcp import prompts, tools
+from wowstats.analysis import drive, lanes, passes, prep
+from wowstats.mcp import auto, prompts, tools
 
 ROOT = Path(__file__).resolve().parents[2]
 # Bytes of one lane's brief, as JSON: the text one lane sends a model. Owner's
@@ -394,7 +394,7 @@ def test_every_degraded_scenario_computes_every_lane(scenario):
 
 
 def prep_reference():
-    from wowstats.mcp import route
+    from wowstats import route
 
     return route.reference()
 

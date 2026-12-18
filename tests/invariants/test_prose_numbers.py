@@ -26,8 +26,8 @@ from tests.analysis import test_drive as TD
 from tests.analysis.test_analysis import XP_BY_LEVEL
 from tests.mcp import inmem
 from wowstats import analysis
-from wowstats.analysis import auto, drive, load_state, prep, providers, verify
-from wowstats.mcp import tools
+from wowstats.analysis import drive, load_state, prep, providers, verify
+from wowstats.mcp import auto, tools
 
 CHAR = TD.CHAR
 env = TD.env  # the fixture: the test events, a state folder, no store
@@ -416,7 +416,7 @@ def test_the_schedule_covers_every_active_person(monkeypatch):
 
 
 def test_the_server_analysis_keeps_rendered_placeholders_and_refuses_typed_numbers(lab, monkeypatch):
-    """The server's own run (wowstats.analysis.auto) on a scripted model that
+    """The server's own run (wowstats.mcp.auto) on a scripted model that
     writes placeholders, cells and a declared constant, and one typed
     number: the first are kept as the query renders them, the last refused."""
     findings = [

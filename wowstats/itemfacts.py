@@ -51,6 +51,8 @@ import threading
 import time
 from pathlib import Path
 
+from wowstats import db2, guard
+
 BUILD = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,7}$")
 MAX_BODY = 2 * 1024 * 1024       # one POST of facts or of the need list
 MAX_NEED = 50_000                # ids in one need list (the real cache: ~6,500)
@@ -198,8 +200,6 @@ def _write(path: Path, data: bytes) -> None:
 def budget_rows(data: bytes, build: str) -> dict[str, list[int]]:
     """The RandPropPoints table -> {item level: [Good x5, Superior x5, Epic x5]};
     Refused when it isn't one or its numbers are out of range."""
-    from wowstats import db2
-
     if data[:4] not in TABLE_MAGIC:
         raise Refused(415, "not a client table (WDC3 to WDC5)")
     try:
@@ -223,8 +223,6 @@ def budget_rows(data: bytes, build: str) -> dict[str, list[int]]:
 def damage_rows(data: bytes, name: str, build: str) -> dict[str, list[float]]:
     """An ItemDamage table -> {item level: [damage per second of weapon
     speed, by quality 0-6]}; Refused when it isn't one or a number is out of range."""
-    from wowstats import db2
-
     if data[:4] not in TABLE_MAGIC:
         raise Refused(415, "not a client table (WDC3 to WDC5)")
     try:
@@ -485,8 +483,6 @@ class RemoteFacts:
             return self._got[1]
         import urllib.error
 
-        from wowstats import guard
-
         f = Facts()
         try:
             with guard.share_open(self.url + "facts", self.env, timeout=60) as r:
@@ -501,7 +497,7 @@ class RemoteFacts:
 
 
 def share_route(h, root: Path) -> None:
-    """The share port's side of RemoteFacts (wowstats.analysis.share_server)."""
+    """The share port's side of RemoteFacts (wowstats.shareport.share_server)."""
     blob = Store(root).blob()
     return h.reply(200, blob, "application/json") if blob is not None else h.reply(404, b"")
 

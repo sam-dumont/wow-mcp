@@ -22,7 +22,7 @@ from __future__ import annotations
 import pytest
 
 from tests.analysis.test_semantic_stage2 import Asked, creature, fight, fights, rec, recorder
-from wowstats.mcp import playstyle
+from wowstats.analysis import playstyle
 from wowstats.mcp import tools as T
 
 

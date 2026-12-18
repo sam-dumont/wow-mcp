@@ -222,7 +222,7 @@ def test_owner_overview_uses_the_planner_anchor_and_the_last_recorded_session(
     import json
 
     from wowstats import eventstore, ui
-    from wowstats.mcp import route as mroute
+    from wowstats import route as mroute
 
     name = "Hero-Test"
     guide = "forever/alliance/40-50/01b-riverglades"

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+from wowstats.coverage import attach
 from wowstats.stores import SESSION_GAP_S, num, opt_num, parse_t, split_sessions, write_order, zone_time
 
 GAP_S = SESSION_GAP_S
@@ -226,8 +227,6 @@ def mark_gaps(sessions: list[dict], gaps: list[dict], spans: list[tuple[float, f
     that much play in that level the Recorder didn't see, so the counts of
     the sessions in it are a floor. The estimated logouts need none: they
     say so already."""
-    from wowstats.coverage import attach
-
     by_start = {_iso(spans[i][0]): g for i, g in attach(gaps, spans).items()}
     for s in sessions:
         g = None if s.get("estimated") else by_start.get(s["start"])

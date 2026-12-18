@@ -45,7 +45,8 @@ def dashboards(tmp_path_factory, demo_clock):
                  {"feed": "wow-recorder", "kind": "rep", "_time": when, "char": D.CHAR,
                   "faction_id": "2799", "reaction": "6", "standing": "9000"}])
     route = tmp / "route.json"
-    route.write_text(json.dumps({"source": "Test route", "levels": {"22": 600, "23": 900}}))
+    times = {lv: {"seconds": s, "min_s": s, "max_s": s} for lv, s in (("22", 600), ("23", 900))}
+    route.write_text(json.dumps({"schema": 1, "source": "Test route", "levels": {"Alliance": times, "Horde": times}}))
     with ExitStack() as stack:
         mp = stack.enter_context(pytest.MonkeyPatch.context())
         mp.setenv("ROUTE_REFERENCE_FILE", str(route))

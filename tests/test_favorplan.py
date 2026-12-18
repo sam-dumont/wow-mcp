@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from wowstats import crafting, favor, favorplan, gear, views, writs
+from wowstats import crafting, favor, favorplan, gear, writs
 
 TAILORING, ENCHANTING = 197, 333
 # Real Alliance offers: Netherpearl Shoulders (60 Favor, skill 195), Netherpearl Cuffs (60, 205), Black Sandals
@@ -181,7 +181,7 @@ def test_gear_and_professions_count_the_same_writs():
     on_dec_8 = 1796688000
     gi = {"level": 53, "zone": None, "done": {98247, first_writ}, "weights": None, "held": None, "market": None,
           "writ_turnins": {first_writ: on_dec_8}}
-    assert views.gear_args(gi)["writ_turnins"] == {first_writ: on_dec_8}
+    assert gear.gear_args(gi)["writ_turnins"] == {first_writ: on_dec_8}
     seen = {}
 
     def keep(ups, who):
@@ -190,7 +190,7 @@ def test_gear_and_professions_count_the_same_writs():
     with pytest.MonkeyPatch.context() as m:
         m.setattr(favorplan, "plan", keep)
         gear.advise(gear.reference(), {"class": "PRIEST", "race": "Human", "faction": "Alliance"}, spec="holy",
-                    **views.gear_args(gi))
+                    **gear.gear_args(gi))
     prof = crafting.crafter_of({}, None, None, done=gi["done"], writ_turnins=gi["writ_turnins"], level=53)
     for who_ in (seen["who"], prof):
         assert favor.writ_chain(who_)[1]["status"].startswith("1 of 3 writs done since 2026-12-08")

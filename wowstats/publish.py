@@ -38,7 +38,7 @@ static server's upload port instead of sharing a volume: wowstats.static;
 every address the name resolves to gets it, so with a headless Service each
 pod does), PLAUSIBLE_DOMAIN (off when empty), PLAUSIBLE_SCRIPT and
 PLAUSIBLE_API (see analytics()), ANALYSIS_SHARE_URL (the full view's
-/zogzog/ analysis lines, wowstats.analysis.share_server; empty: none),
+/zogzog/ analysis lines, wowstats.shareport.share_server; empty: none),
 HELP_KEY_FILE and HELP_MCP_URL (the MCP help page, /help/#<key>, sealed under
 its own key: wowstats.mcp.helppage; unset or no such file: no help page),
 RENDER_URL, RENDER_BUDGET_S and RENDER_TIMEOUT_S (each past level's picture,
@@ -71,21 +71,28 @@ from wowstats import (
     armory,
     bar,
     character3d,
+    coverage,
     dataversions,
     forever,
     gearmode,
+    guard,
     itemcard,
     itemsuffix,
+    memreport,
     names,
     notice,
     pictures,
+    plan,
     redact,
     talents,
+    tenancy,
     ui,
 )
 from wowstats import assets as m3d_assets
 from wowstats import model3d as m3d
+from wowstats.analysis import budget, verify
 from wowstats.sitesettings import PageSettings, fetch_users
+from wowstats.tenancy import SLUG_RE
 
 MAX_AGE_S = 86400
 KEEP = 2  # builds kept besides current, for a request in flight during the swap
@@ -307,8 +314,6 @@ def fetch_analysis(env: dict) -> dict | None:
     url = (env.get("ANALYSIS_SHARE_URL") or "").strip()
     if not url:
         return {"available": False}
-    from wowstats.analysis import verify
-
     try:
         from wowstats import guard
 
@@ -536,8 +541,6 @@ def static_coverage(full_app: ui.App, tier: str, name: str) -> dict:
     what they read); the public site a state per source and nothing else
     (wowstats.coverage.public). Read from the full view: the public App has
     no Battle.net store."""
-    from wowstats import coverage
-
     cov = full_app.coverage(name)
     return cov if tier == "zogzog" else coverage.public(cov)
 
@@ -1058,8 +1061,6 @@ def link(env: dict | None = None) -> int:
 def user_env(env: dict, u: dict) -> dict:
     """One person's settings for a publish run: their tenant and store, their
     own folder, their analysis lines."""
-    from wowstats.tenancy import SLUG_RE
-
     slug = str(u.get("slug") or "")
     if not SLUG_RE.match(slug):
         raise PublishError(f"bad slug {slug!r}")
@@ -1098,8 +1099,6 @@ def user_env(env: dict, u: dict) -> dict:
 def user_key(env: dict, u: dict) -> bytes:
     """A person's /zogzog/ key from the registry's line (tenancy.person_key:
     the same one the full view puts in their link)."""
-    from wowstats import tenancy
-
     key = tenancy.person_key(env, int(u["account_id"]), int(u.get("zogzog_gen") or 0), u.get("store") == "owner")
     if key is None:
         raise PublishError("ZOGZOG_MASTER_KEY_FILE is unset or unreadable")
@@ -1147,8 +1146,6 @@ def publish_all(env: dict | None = None, force: bool = False) -> list[dict]:
 
 def drop_sites(env: dict, out: Path, keep: set[str]) -> None:
     """Every site not in `keep`, from PUBLISH_DIR and every static pod."""
-    from wowstats import tenancy
-
     if not out.is_dir():
         return unpush_others(env, keep)
     for d in out.iterdir():
@@ -1245,8 +1242,6 @@ def send_report(env: dict, res: list[dict], started: float) -> None:
     url = report_url(env)
     if not url:
         return
-    from wowstats import guard
-
     render = (env.get("RENDER_URL") or "").strip().rstrip("/")
     push_url = (env.get("PUBLISH_PUSH_URL") or "").strip().rstrip("/")
     upload = None
@@ -1298,17 +1293,12 @@ def after_pass() -> None:
     App outlives a publish(), so no answer set is listed."""
     import math
 
-    from wowstats import memreport, plan
-    from wowstats.analysis import budget
-
     plan.prune(math.inf)  # every entry: the next pass is PUBLISH_INTERVAL away
     budget.trim()
     memreport.after_build(lambda: [])
 
 
 def main(argv: list[str]) -> int:
-    from wowstats.analysis import budget
-
     # Two malloc arenas, before any thread (#540): the builds' thread pools
     # (Views.pool) each got their own, and kept what was freed in them.
     budget.cap_arenas(2)

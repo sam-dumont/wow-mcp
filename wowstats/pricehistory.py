@@ -19,7 +19,7 @@ import time
 from array import array
 from datetime import date
 
-from wowstats import ahshared
+from wowstats import ahshared, forever
 
 KEY = re.compile(r"(?:g:)?\d+(?::[\w-]+)*")
 NONE = -1  # an absent highest price or count in the arrays
@@ -30,8 +30,6 @@ SEARCH_MAX = 60
 def catalog_name(key: str, item_id: int | None = None) -> str | None:
     """The item's name from forever-db's catalog (wowstats.forever.item_name), for a scan row that carries
     none (Auctionator saves ids; the name comes with the item's first sight in the bags)."""
-    from wowstats import forever
-
     if item_id is None:
         m = re.match(r"(?:g:)?(\d+)", str(key or ""))
         item_id = int(m.group(1)) if m else None

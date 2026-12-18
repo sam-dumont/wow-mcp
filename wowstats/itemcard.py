@@ -49,7 +49,9 @@ import threading
 import time
 from pathlib import Path
 
-from wowstats import upstream
+from wowstats import forever, gear, upstream
+from wowstats.upstream import Upstream, build_of, builds_url, table_url
+from wowstats.upstream import write_file as _write
 
 DAY = 86400
 SIZES = ("large", "medium")
@@ -338,7 +340,7 @@ class Catalog:
     def _download(self) -> tuple | None:
         """(build, cards, enchants, icon files, subclasses), or None when
         wago.tools didn't give them (keep what we have; try again tomorrow)."""
-        from wowstats.upstream import Upstream, build_of, builds_url, fetch
+        from wowstats.upstream import fetch
 
         try:
             build = build_of(fetch(builds_url(self.wago, self.product)))
@@ -350,8 +352,6 @@ class Catalog:
 
     def _keep(self, got: tuple | None) -> None:
         """Under the lock: the downloaded tables in, and on disk."""
-        from wowstats.upstream import write_file as _write
-
         if got is not None:
             self.build, self.cards, self.enchants, self.icon_files, self.subclasses = got
         self.checked = time.time()
@@ -366,9 +366,6 @@ class Catalog:
                                              separators=(",", ":"), ensure_ascii=False).encode())
 
     def _refresh(self, build: str, fetch, Upstream) -> tuple:  # noqa: N803 - the exception class passed in
-        from wowstats import gear
-        from wowstats.upstream import table_url
-
         def table(name: str) -> bytes:
             body = fetch(table_url(self.wago, name, build), timeout=180)
             if not body:
@@ -400,8 +397,6 @@ class Catalog:
             polestar = gear.reference().data.get("items") or {}
         except Exception:  # noqa: BLE001 - no stats rather than no cards
             polestar = {}
-        from wowstats import forever
-
         # Names, best first: Forever's ItemSparse (in build_cards), forever-db,
         # then the Era client's for the base items neither names.
         names = {**self._era_names({str(r["ID"]) for r in item_rows}, fetch, Upstream),
@@ -412,8 +407,6 @@ class Catalog:
     def _era_names(self, ids: set[str], fetch, Upstream) -> dict[str, str]:  # noqa: N803
         """The Classic Era client's item names for `ids` ({} when wago.tools
         has no Era build or table: the items stay unnamed, nothing fails)."""
-        from wowstats.upstream import build_of, builds_url, table_url
-
         try:
             era = build_of(fetch(builds_url(self.wago, ERA_PRODUCT)))
             body = fetch(table_url(self.wago, "ItemSparse", era), timeout=180)

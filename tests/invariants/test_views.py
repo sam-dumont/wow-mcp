@@ -20,10 +20,10 @@ import pytest
 from tests import degraded as D
 from tests import testchar
 from tests.invariants import histories as H
-from wowstats import analysis
+from wowstats import analysis, route
 from wowstats.analysis import TABLES, drive, duck, prep, semantic
 from wowstats.analysis.sql import QueryError
-from wowstats.mcp import route, tools
+from wowstats.mcp import tools
 from wowstats.plan import facts
 
 ROOT = Path(__file__).resolve().parents[2]

@@ -60,7 +60,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from wowstats import assets, bearer, character3d, httpserve
+from wowstats import assets, bearer, character3d, httpserve, ui
 from wowstats import model3d as m3d
 
 # The picture: a 3:4 portrait, drawn at twice its CSS size (a phone's stage
@@ -332,8 +332,6 @@ class Renderer:
         except OSError:
             cache = None
         self.files = Files(cache, int(env.get("RENDER_CACHE_MB", "256")) * 1024 * 1024)
-        from wowstats import ui
-
         self.pages = Pages(self.files, ui.static_dir() / "model3d")
         self.timeout = float(env.get("RENDER_TIMEOUT_S", "90"))
         self.worker = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="chromium")

@@ -25,6 +25,9 @@ import operator
 import re
 from datetime import date
 
+from wowstats.analysis import lanes, routing
+from wowstats.analysis.verify import fmt
+
 PLAN_TASK = """\
 `plan_items` holds the numbers a dated plan is made of, computed by the server: each item's value, its unit and \
 where it comes from (`from`) or how it is derived from other items (`formula`). When the goals ask past one \
@@ -102,8 +105,6 @@ def _days(a: str, b: str) -> int:
 def items(pack: dict) -> list[dict]:
     """The plan's items from a fact pack (lanes.pack): its state block and
     its facts. An item whose input is unknown is left out, never guessed."""
-    from . import lanes
-
     st = pack.get("state") or {}
     facts = lanes.facts_of(pack)
     it = _Items()
@@ -214,8 +215,6 @@ def _price(key: str, name: str, it: _Items) -> None:
 def section(goals: str | None) -> dict:
     """The synthesis' plan part: the task, its answer shape and whether the
     goals ask for it (routing). The items go beside it (`plan_items`)."""
-    from . import routing
-
     r = routing.route(goals)
     return {"task": PLAN_TASK, "wanted": r["plan"], **({"why": r["plan_why"]} if r["plan"] else {}),
             "answer_shape": PRESCRIPTION}
@@ -228,8 +227,6 @@ DIGIT = re.compile(r"\d")
 
 
 def _say(v, unit: str) -> str:
-    from .verify import fmt
-
     if unit == "copper":
         return fmt(v, "gold")
     if unit == "seconds":

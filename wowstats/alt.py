@@ -25,6 +25,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date
 
+from wowstats import balance, classguide, profcaps, route, trainers, travel
+from wowstats import state as S
+from wowstats.analysis import kb, kbfacts
+from wowstats.options.formula import num
+
 UNKNOWN = {
     "pace_own": "the player's own pace on this character: no play recorded (Polestar's route pace stands in)",
     "hours_per_day": "how long the player plays it: say it (hours_per_day), nothing recorded",
@@ -94,8 +99,6 @@ def _key(s) -> str:
 
 def races() -> dict[str, set[str]]:
     """Playable race -> its sides, from Polestar's routes (every race a route starts with)."""
-    from wowstats.mcp import route
-
     out: dict[str, set[str]] = {}
     for r in route.reference().routes:
         out.setdefault(r["race"], set()).add(r["faction"])
@@ -104,8 +107,6 @@ def races() -> dict[str, set[str]]:
 
 def skill_names() -> dict[int, str]:
     """Every profession the trainer data knows, crafting and gathering: skill line -> name."""
-    from wowstats import trainers
-
     return {int(k): v["name"] for k, v in (trainers.data().get("professions") or {}).items() if v.get("name")}
 
 
@@ -119,9 +120,6 @@ RACE_WORDS = {"undead": "Scourge", "forsaken": "Scourge", "nightelf": "NightElf"
 
 def parse(spec) -> Alt:
     """The alt from the tools' `alt` argument: {class, race, faction?, level, professions?, realm_type?, name?}."""
-    from wowstats import classguide
-    from wowstats.mcp import route
-
     if not isinstance(spec, dict):
         raise AltError("alt is an object: {class, race, faction, level, professions, realm_type}")
     ref = route.reference()
@@ -171,9 +169,6 @@ def pace(alt: Alt, cap: int | None = None) -> dict:
     """Hours to the cap on Polestar's route for the side and class: the
     class's median over the side's starting races per level (route.level,
     the pages' own definition), and the race's own route."""
-    from wowstats import classguide
-    from wowstats.mcp import route
-
     cap = cap or classguide.MAX_LEVEL
     ref = route.reference()
     out: dict = {"level": alt.level, "src": "polestar route planner (data/route-reference.json)",
@@ -207,8 +202,6 @@ def levels_by_day(p: dict, start: date, days: int, hours_per_day: float) -> list
     """The level reached at the end of each day at Polestar's route hours per level and the hours a day."""
     from datetime import timedelta
 
-    from wowstats.options.formula import num
-
     table = [(int(lv), h) for lv, h in sorted((p.get("levels_h") or {}).items(), key=lambda kv: int(kv[0]))]
     out, i, left, done = [], 0, table[0][1] if table else 0.0, 0.0
     for d in range(days):
@@ -236,9 +229,6 @@ def levels_by_day(p: dict, start: date, days: int, hours_per_day: float) -> list
 
 def start(alt: Alt) -> dict:
     """The race's first guide and the flight path the client names after its zone."""
-    from wowstats import travel
-    from wowstats.mcp import route
-
     r = next((x for x in route.reference().routes if x.get("race") == alt.race and x.get("faction") == alt.faction),
              None)
     if not r:
@@ -262,8 +252,6 @@ def start(alt: Alt) -> dict:
 
 
 def professions(alt: Alt, st: dict) -> dict:
-    from wowstats import profcaps, trainers
-
     near = {str(st.get("zone") or "").lower(),
             str((st.get("flight_path") or {}).get("zone") or "").lower() if isinstance(st.get("flight_path"), dict)
             else ""} - {""}
@@ -295,10 +283,6 @@ def professions(alt: Alt, st: dict) -> dict:
 
 def state(alt: Alt, today: date | None = None) -> dict:
     """The state block of wowstats.state for a character with no data."""
-    from wowstats import state as S
-    from wowstats import trainers
-    from wowstats.analysis import kb, kbfacts
-
     today = today or kbfacts.today()
     st = S._part("start", start, alt)
     dual = kb.static_rule("talents.dual_spec") or kb.static_rule("econ.dual_spec")
@@ -323,6 +307,4 @@ def state(alt: Alt, today: date | None = None) -> dict:
 
 def rules(alt: Alt) -> dict | None:
     """The answer's `rules_in_force` for the class at the level: PvE and PvP (PvP shows on every realm)."""
-    from wowstats import balance
-
     return balance.block(alt.cls, None, alt.level, ("pve", "pvp"))

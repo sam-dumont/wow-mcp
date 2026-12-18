@@ -24,6 +24,7 @@ import statistics
 import tempfile
 from pathlib import Path
 
+from wowstats import answerdeps
 from wowstats.analysis import folder_lock
 
 from . import forecast
@@ -43,8 +44,6 @@ def load(env: dict) -> dict:
     """The kept plans. Its "plans" records, per character, what an answer
     being prepared read of it (wowstats.answerdeps.Plans): a plan for one
     character makes only the answers that read that character's stale."""
-    from wowstats import answerdeps
-
     p = path(env)
     if p is None:
         return {"schema": SCHEMA, "plans": {}}
@@ -57,8 +56,6 @@ def load(env: dict) -> dict:
 
 
 def _save(env: dict, s: dict) -> None:
-    from wowstats import answerdeps
-
     p = path(env)
     if p is None:
         return

@@ -512,7 +512,7 @@ def test_arcane_refreshment_in_the_checklist_and_trip(priest, cls, eligible):
     ("Horde", {4568, 5885}, 4568, 7481),
 ])
 def test_trip_directions_use_this_sides_stop(side, own, nearest, pre):
-    from wowstats.mcp import route
+    from wowstats import route
     from wowstats.plan import tripcost
 
     trips = route.reference().trips

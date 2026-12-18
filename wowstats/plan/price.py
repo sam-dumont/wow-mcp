@@ -32,8 +32,9 @@ from __future__ import annotations
 
 import difflib
 
-from wowstats import classguide
+from wowstats import classguide, route
 from wowstats.durations import dur
+from wowstats.plan.dungeonview import gain_named, known_areas
 
 from . import dungeongain as G
 from . import estimate as E
@@ -130,8 +131,6 @@ class Ctx:
     def dungeon(self, name: str) -> tuple[dict | None, dict | None]:
         """(the list's entry or None, the gain): the list's own gain when it
         has the dungeon, the same estimate by name otherwise."""
-        from .dungeonview import gain_named
-
         k = E.dkey(name)
         d = next((d for d in self.dl() if E.dkey(d["name"]) == k), None)
         if d is not None and d.get("gain"):
@@ -139,8 +138,6 @@ class Ctx:
         return d, gain_named(self.inp, name, *E.recent_pace(self.inp, self.p))
 
     def known_dungeons(self) -> list[str]:
-        from .dungeonview import known_areas
-
         return sorted({a["name"] for a in known_areas().values()} | {d["name"] for d in self.dl()})
 
 
@@ -209,8 +206,6 @@ def _route_bases(c: Ctx) -> tuple[str, str]:
 
 
 def _route_source() -> str | None:
-    from wowstats.mcp import route
-
     ref = route.reference()
     v = (getattr(ref, "polestar", None) or {}).get("version") if ref.available else None
     return f"Polestar {v} route reference" if v else "Polestar's route reference"

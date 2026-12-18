@@ -256,7 +256,7 @@ def test_an_mcp_read_is_worked_out_once_then_served(person, monkeypatch):
 
 
 def test_the_serving_process_asks_the_builder_and_serves_from_the_file(person, tmp_path, monkeypatch):
-    from wowstats import buildproc, bus
+    from wowstats import bus
 
     env, _, _ = person
     monkeypatch.setattr(prebuilt, "released", lambda: True)
@@ -273,7 +273,7 @@ def test_the_serving_process_asks_the_builder_and_serves_from_the_file(person, t
                 asked.append((op, method, args))
                 return getattr(builder, method)(*args)
 
-        monkeypatch.setattr(buildproc, "builder", lambda account=0: Builder())
+        monkeypatch.setattr(prebuilt, "builder", lambda account=0: Builder())
         got = reader.page().loot(D.CHAR)
         assert got["char"] == D.CHAR
         assert ("app", "lazy_answer", [f"loot:{D.CHAR}", "loot", [D.CHAR]]) in asked

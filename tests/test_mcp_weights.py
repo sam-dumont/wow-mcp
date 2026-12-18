@@ -15,7 +15,7 @@ import pytest
 from tests import degraded as D
 from wowstats import gear as gearmod
 from wowstats import plan as planmod
-from wowstats import ui, views
+from wowstats import settings, ui
 from wowstats.mcp import tools as T
 from wowstats.mcp.store import Store as MStore
 
@@ -96,9 +96,9 @@ def test_page_and_mcp_score_the_weights_spec(setup, first):
 
 def test_one_settings_builder():
     """The page and the MCP read their Settings from one function."""
-    s = views.settings_from_env({"WEIGHTS": f"{D.CHAR}:holy", "DEFAULT_CHAR": D.CHAR, "PRICE_DAYS": "30"})
+    s = settings.settings_from_env({"WEIGHTS": f"{D.CHAR}:holy", "DEFAULT_CHAR": D.CHAR, "PRICE_DAYS": "30"})
     assert s.weights == {D.CHAR: "holy"} and s.view == "full" and s.price_days == 30
-    assert ui.parse_weights is views.parse_weights
+    assert ui.parse_weights is settings.parse_weights
 
 
 def test_planner_cache_keys_on_the_spec(setup):

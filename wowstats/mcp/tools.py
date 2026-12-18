@@ -20,11 +20,50 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 
+from wowstats import (
+    ahshared,
+    analysis,
+    answerdeps,
+    balance,
+    calltrace,
+    classguide,
+    coverage,
+    crafting,
+    dataversions,
+    eventcache,
+    eventstore,
+    favor,
+    favorplan,
+    gearexport,
+    holdings,
+    insights,
+    itemfacts,
+    journal,
+    missing,
+    names,
+    pvpguide,
+    quests,
+    state,
+    stores,
+    talents,
+    views,
+)
+from wowstats import settings as settings_mod
+from wowstats.analysis import copies, drive, pages, playstyle, prep, routeadvice, semantic
+from wowstats.analysis.drive import lane_rules
+from wowstats.analysis.semantic import Metrics
+from wowstats.coverage import attach
 from wowstats.durations import dur
+from wowstats.eventcache import norm_char
+from wowstats.gear import gear_args
 from wowstats.money import price_text
+from wowstats.plan import dungeonview
+from wowstats.plan.facts import card_lookup, upgrade_facts, upgrade_key
+from wowstats.stores import SourceError as ViewsSourceError
 from wowstats.stores import opt_num
+from wowstats.views import talent_spells_seen
 
-from .. import ahsource, forever, gearfit, storemodels
+from .. import ahsource, forever, gearfit, route, storemodels
 from .. import alt as alt_mod
 from .. import gear as gearmod
 from ..crafting import AH_RATES
@@ -41,7 +80,6 @@ from ..stores import (
 from ..stores import public_error as stores_public_error
 from ..text import invisible
 from ..timebounds import in_span
-from . import route
 from .store import SourceError, Store, iso, lq, parse_t, parse_when
 
 GROUPED = {"grouped", "dungeon"}
@@ -190,8 +228,6 @@ def resolve_char(ctx: Ctx, args: dict) -> str:
         return known_char(ctx, c)
     if ctx.default_char:
         return ctx.default_char
-    from wowstats import names
-
     rows = names.fold_chars(ctx.store.logs("char:* | stats by (char) max(_time) as last_seen"))
     if not rows:
         if ctx.who:
@@ -208,10 +244,6 @@ def known_char(ctx: Ctx, c: str) -> str:
     answer "Nothing arrived yet", as if the character existed and hadn't
     played (2026-11-23). A store that doesn't answer, or holds no character
     at all, lets it through: the tool's own read says so."""
-    from wowstats import answerdeps, missing
-    from wowstats.eventcache import norm_char
-    from wowstats.stores import SourceError as ViewsSourceError
-
     want = missing.norm(c)
     if ctx.default_char and missing.norm(ctx.default_char) == want:
         return c
@@ -271,58 +303,9 @@ def one_row(st: Store):
 # (wowstats.analysis.copies).
 
 
-# The rows one read of Metrics.every takes before it goes on from the last
-# key: semantic.rows' bound for the app's own readers.
-EVERY_ROWS = 100_000
-
-
-class Metrics:
-    """One character's semantic layer over a DuckDB copy of its prep: the
-    character's shared copy (`copy`), or a (layer, ro) pair of a test's own."""
-
-    def __init__(self, layer, ro, copy=None):
-        self.layer, self.ro, self.copy = layer, ro, copy
-
-    def _run(self, q: dict, max_rows: int | None = None) -> dict:
-        from wowstats.analysis import semantic
-
-        rows = () if max_rows is None else (max_rows,)
-        if self.copy is not None:
-            return self.copy.run(q, *rows)
-        return semantic.run(self.layer, self.ro, q, *rows)
-
-    def ask(self, **q) -> list[dict]:
-        """One query_metric question's rows as dicts. Never cut unless it
-        asks for a limit: a question that could have more rows than one
-        answer pages with every()."""
-        from wowstats.analysis import semantic
-
-        got = self._run({"limit": semantic.MAX_LIMIT, **q})
-        if got["more"] and "limit" not in q:  # a limit asked for cuts on purpose
-            raise RuntimeError(f"more than {semantic.MAX_LIMIT} rows for {q.get('group_by')}: page with every()")
-        return [dict(zip(got["columns"], r, strict=True)) for r in got["rows"]]
-
-    def every(self, key: str, **q) -> list[dict]:
-        """Every row of a question grouped by the numeric dimension `key`, in
-        its order. One read: a reader of the app's own lifts query_metric's
-        page limit (semantic.run's max_rows). It read MAX_LIMIT rows a page,
-        and each page ran the whole grouped query again: 70 pages of the
-        same 35,000 fights, twice, on the 703,150-event history, 7 of a
-        rebuild's 52 s (#825). Past EVERY_ROWS it goes on from the last key."""
-        out: list[dict] = []
-        where = list(q.pop("where", None) or [])
-        while True:
-            after = [{"dimension": key, "op": ">", "value": out[-1][key]}] if out else []
-            got = self._run({**q, "where": where + after, "order_by": [key], "limit": EVERY_ROWS}, EVERY_ROWS)
-            out += [dict(zip(got["columns"], r, strict=True)) for r in got["rows"]]
-            if not got["more"]:
-                return out
-
-
 def copy_of(ctx: Ctx, char: str):
     """The character's shared copy (wowstats.analysis.copies), None when it
     has no events: the same one the pages and the planner read."""
-    from wowstats.analysis import copies
     from wowstats.plan.facts import store_for
 
     return copies.of(store_for(ctx.environ(), ctx.store), char)
@@ -433,8 +416,6 @@ def current_zone(ctx: Ctx, char: str) -> str | None:
 
 
 def t_data_status(ctx: Ctx, args: dict) -> dict:
-    from wowstats import dataversions
-
     return dataversions.status()
 
 
@@ -446,8 +427,6 @@ def _every_character(ctx: Ctx) -> dict:
     """chars: all: one row a character, newest seen first, from each one's
     own summary, so "how are my alts doing" is one call (#714). The play
     profile, talents and PvP stay in the one-character answer."""
-    from wowstats import names
-
     seen = names.fold_chars(ctx.store.logs("char:* | stats by (char) max(_time) as last_seen"))
     order = sorted({c["char"]: c.get("last_seen") or "" for c in seen if c.get("char")}.items(),
                    key=lambda kv: kv[1], reverse=True)
@@ -460,11 +439,6 @@ def _every_character(ctx: Ctx) -> dict:
 
 
 def t_character_summary(ctx: Ctx, args: dict, brief: bool = False) -> dict:
-    from wowstats import dataversions, pvpguide
-    from wowstats.analysis import pages
-
-    from . import playstyle
-
     if args.get("chars") is not None:
         if args["chars"] != "all":
             raise ToolError("chars takes 'all'; for one character use char")
@@ -553,7 +527,7 @@ def t_character_summary(ctx: Ctx, args: dict, brief: bool = False) -> dict:
         "counts": pages.climb(m.ask) if m else None,
         # Without any Recorder record the deaths are unknown, never 0.
         "deaths": n_deaths if recorded else None,
-        # How the player plays, in one read (wowstats.mcp.playstyle): what
+        # How the player plays, in one read (wowstats.analysis.playstyle): what
         # each answer rebuilt in tens of calls (analyst A/B, 2026-11-29).
         "play": playstyle.profile(m, recorded, args.get("kill_speed") == "full") if m else None,
         # Where the play analysis stands and how to refresh it, on every
@@ -719,8 +693,6 @@ EARLY_NOTE = ("Entries with `estimated` are logouts without the Recorder: the ti
 
 
 def _early_sessions(st, char: str, start, end, until: float | None) -> list[dict]:
-    from wowstats import journal
-
     snaps = dedupe(st.logs(f'feed:="wow-character" {cf(char)} -kind:=played | fields _time, money_copper, '
                            f"level, xp, source_id", start, end))
     if until is not None and not any(parse_t(r.get("_time")).timestamp() < until for r in snaps):
@@ -820,8 +792,6 @@ def t_sessions(ctx: Ctx, args: dict) -> dict:
     met = storemodels.fold_names(st.logs(f'feed:="wow-player" {cf(char)} {storemodels.MET} '
                                         f"| fields _time, player, context", lo, hi))
     out = []
-    from wowstats.coverage import attach
-
     # Play the Recorder missed, on the newest session of its level (the
     # whole history's sessions: `sessions` is cut to the range and limit).
     spans, gaps = recorder_gaps(ctx, char)
@@ -896,8 +866,6 @@ def recent_pace(sessions: list[dict], n: int = RECENT_PACE_N) -> dict | None:
 def local_range(start: datetime | None, end: datetime | None) -> dict:
     """A tool's UTC range as the layer's since/until (local time, the
     `time` dimension's clock)."""
-    from wowstats.analysis import prep
-
     return {k: v.astimezone(prep.TZ).replace(tzinfo=None).isoformat(timespec="seconds")
             for k, v in (("since", start), ("until", end)) if v is not None}
 
@@ -984,8 +952,6 @@ def t_guide_steps(ctx: Ctx, args: dict) -> dict:
     steps_done, steps_skipped, steps_jumped, step_picks; the time on a step
     from the timeline, step_active_s, the planner's own), on the
     character's shared semantic copy."""
-    from ..analysis import prep
-
     char = resolve_char(ctx, args)
     start, end = time_range(args, None)
     limit = limit_arg(args, 12, 100)
@@ -1065,15 +1031,11 @@ def layer_ask(ctx: Ctx, char: str):
     """query_metric's compiler and runner on the character's copy, as the
     pages ask it (wowstats.analysis.pages.asker): the deaths, the levels and
     the dungeon runs, one definition with the pages and query_metric."""
-    from wowstats.analysis import pages
-
     return pages.asker(char, copy_of(ctx, char))
 
 
 def local_when(t: datetime | None) -> str | None:
     """A tool's since/until (UTC) as query_metric's: the player's local time."""
-    from wowstats.analysis import prep
-
     return t.astimezone(prep.TZ).strftime("%Y-%m-%dT%H:%M:%S") if t else None
 
 
@@ -1093,8 +1055,6 @@ def death_details(ask, rows: list[dict]) -> dict:
 def death_line(r: dict, at: dict, logged: dict) -> dict:
     """One recent death decoded: when, where, the level, and from the combat log the killer (name and
     level), how many creatures hit the character and the pack's kind. Not the Recorder's raw record."""
-    from wowstats import insights
-
     key = round(parse_t(r.get("_time")).timestamp(), 3)
     out = {"t": r.get("_time"), "zone": r.get("zone"), "level": opt_num(at.get(key), 2)}
     d = logged.get(key)
@@ -1116,8 +1076,6 @@ def death_line(r: dict, at: dict, logged: dict) -> dict:
 
 
 def t_deaths(ctx: Ctx, args: dict) -> dict:
-    from wowstats.analysis import pages
-
     char = resolve_char(ctx, args)
     start, end = time_range(args, None)
     limit = limit_arg(args, 15)
@@ -1134,8 +1092,6 @@ def t_deaths(ctx: Ctx, args: dict) -> dict:
     rows.sort(key=lambda r: parse_t(r.get("_time")), reverse=True)
     ask = layer_ask(ctx, char)
     n = pages.deaths(ask, local_when(start), local_when(end))
-    from wowstats import insights
-
     at = insights.death_levels(ask)  # each death's level as by_level counts it
     # Most deaths first, then the zone of the newest death (as the page lists them).
     newest: dict[str, int] = {}
@@ -1285,8 +1241,6 @@ def _players(ctx: Ctx, char: str, args: dict) -> dict:
 
 def _price_house(ctx: Ctx, args: dict, own, rows: list) -> tuple[str | None, dict, list]:
     """The character and the one house `rows` are narrowed to (wowstats.ahshared)."""
-    from wowstats import ahshared
-
     char = None
     if "ruleset" in args or "faction" in args:
         faction = str(args.get("faction") or "").title()
@@ -1348,8 +1302,6 @@ def _price_matches(matches: set[str], index: list, house: dict, read) -> tuple[l
     matching key is kept, even if an old shipper omitted the name. Second:
     the same items' rows at the ruleset's neutral house (Blackwater) when
     the house is a faction's, from the same read."""
-    from wowstats import ahshared
-
     item_keys = {str(row.get("item_key")) for row in index if _price_key(row) in matches and row.get("item_key")}
     if not item_keys:
         return [], []
@@ -1458,8 +1410,6 @@ _HOUSE_LOCK = threading.Lock()
 
 def _house_items(house: dict, rows: list, cols: tuple[str, ...] | None = None) -> _HouseItems:
     """_price_items of one house's rows (as_columns(rows, cols) with `cols`), kept until they change."""
-    from wowstats import ahshared
-
     digest = ahshared.fingerprint(rows)
     key = (tuple(sorted((str(k), str(v)) for k, v in (house or {}).items())), cols)
     with _HOUSE_LOCK:
@@ -1681,9 +1631,6 @@ def gear_facts(advice: dict, char: str, items: list[dict], cp=None) -> tuple[dic
     fit and who it's built for, per upgrade (item_id, slot_id) its gain,
     share of the gear and the two BiS percents. `items`: every upgrade the answer
     shows."""
-    from wowstats.analysis import copies, prep, semantic
-    from wowstats.plan.facts import upgrade_facts, upgrade_key
-
     ups = list({upgrade_key(u): u for u in items if u and u.get("item_id")}.values())
     with contextlib.ExitStack() as stack:
         if cp is None:  # no events: a copy of the advice alone, for this answer
@@ -1849,8 +1796,6 @@ def _pick_out(p: dict | None) -> dict | None:
 def _gear_export(a: dict, char: str, fmt: str, setup: str | None, mode_from: str) -> dict:
     """gear with `export`: the scored spec and mode's weights as one string
     for Forever Leveling BiS (wowstats.gearexport), and where to paste it."""
-    from wowstats import gearexport
-
     try:
         e = gearexport.export(a["class"], a["spec"]["key"], a["mode"]["key"], fmt, setup, level=a.get("level"))
     except gearexport.ExportError as err:
@@ -1958,8 +1903,6 @@ _HELD: dict[tuple, tuple] = {}
 
 def held_valued(ctx: Ctx, char: str, upgrades=(), held: dict | None = None) -> dict | None:
     """held_value once per upload (_HELD), else _held_valued."""
-    from wowstats import eventstore
-
     gen = eventstore.generation_of(ctx.store)
     key = (ctx.store.vl_url, ctx.store.account_id, char, tuple(sorted(upgrades)))
     stamp = (gen, datetime.now(UTC).date())
@@ -1978,9 +1921,6 @@ def _held_valued(ctx: Ctx, char: str, upgrades=(), held: dict | None = None) -> 
     material) and the price rows of the held items alone at the character's house. Not gear_inputs (talents,
     fights, the whole market): on a real account that was 59 s of a cold inventory and 5.6 s of a warm one,
     the market's latest prices over 250k scan rows for 74 items (2026-12-07)."""
-    from wowstats import ahshared, ahsource, crafting, holdings
-    from wowstats.plan.facts import card_lookup
-
     read = one_row(ctx.store)
     held = held if held is not None else gearmod.newest_bags(gearmod.held_rows(read, cf(char)))
     if not held:
@@ -2088,8 +2028,6 @@ def t_gear(ctx: Ctx, args: dict) -> dict:
     g = _gear_inputs(ctx, char)
     if g["early"]:
         return g["early"]
-    from wowstats.views import gear_args
-
     worn_from = g["worn_from"]
     try:
         # The page's call on the page's inputs (Views.gear): the player's
@@ -2302,8 +2240,6 @@ def bnet_worn(ctx: Ctx, char: str) -> list[int]:
     """The item ids Battle.net says the character wears now, read live for
     the planner's quest answer (wowstats.quests.with_battlenet), or [] when
     this person's Battle.net data may not reach the model (bnet_vm_url)."""
-    from wowstats import quests
-
     return quests.worn_ids(gearmod.armory_worn(_views(ctx).store, char)) if bnet_vm_url(ctx) else []
 
 
@@ -2312,13 +2248,11 @@ def _views(ctx: Ctx):
     sanity_check and people share their rules with the Overview page
     (wowstats.insights), so the coach and the page never disagree. Its
     Battle.net reads are the profile series only (bnet_vm_url): no market."""
-    from wowstats import stores, views
-
     s = ctx.store
     bnet = bnet_vm_url(ctx)
     # The page's own Settings (WEIGHTS above all): the MCP's gear answers
     # score the same spec as the page's (review-3).
-    settings = views.settings_from_env(ctx.environ(), "full")
+    settings = settings_mod.settings_from_env(ctx.environ(), "full")
     key = (s.vl_url, s.vl_archive_url, s.logs_filter, s.hot_days, s.account_id, bnet,
            tuple(sorted(settings.weights.items())), settings.default_char, settings.price_days, settings.ah_shared,
            tuple(sorted(settings.state.items())))
@@ -2358,9 +2292,6 @@ def current_talents(ctx: Ctx, char: str, cls) -> tuple[dict | None, str | None]:
       and the combat log's casts hold talent spells, never points per
       tree, so no build is made of them: the why lists the talent spells
       they show known (views.talent_spells_seen)."""
-    from wowstats import talents
-    from wowstats.views import talent_spells_seen
-
     on, v, m = bool(bnet_vm_url(ctx)), _views(ctx), metrics(ctx, char)
     tal, _ = v.talents_now(char, cls, v.bnet_talents(char) if on else None,
                            ask=m.ask if m is not None else (lambda **_: []))
@@ -2379,9 +2310,6 @@ def _overview(ctx: Ctx, args: dict) -> tuple[str, dict]:
     Dungeons panel), 20 to 30 s each on a real account's first call (#752).
     Kept like the missing list (_cached: a minute, never past an upload or a
     moved input), with the events it read replayed (as_of)."""
-    from wowstats import eventcache
-    from wowstats.plan import dungeonview
-
     from .plantools import _inputs
 
     char = resolve_char(ctx, args)
@@ -2416,7 +2344,6 @@ def _favor_buy(ctx: Ctx, char: str) -> dict | None:
     per build, not per call); {"missing": why} without a sheet."""
     from datetime import date
 
-    from wowstats import favor
     from wowstats.mcp import proftools
 
     def make() -> dict | None:
@@ -2434,9 +2361,6 @@ def favor_plan(ctx: Ctx, char: str) -> dict | None:
     for gear and the ways to their Favor and standing, kept in the character's copy for the day (read once per
     build, not per call). None without a sheet or without a Favor pattern that makes an upgrade now."""
     from datetime import date
-
-    from wowstats import favorplan
-    from wowstats.views import gear_args
 
     def make() -> dict | None:
         g = _gear_inputs(ctx, char)
@@ -2484,8 +2408,6 @@ def t_sanity_check(ctx: Ctx, args: dict) -> dict:
     the Recorder's death record, with the combat log's standing beside it
     from coverage and the fights stored (never a fixed sentence: the log is
     optional, and a character with fights has one)."""
-    from wowstats import coverage, insights
-
     char, ov = _overview(ctx, args)
     sc = ov["sanity_check"]
     fields = ("t", "zone", "level", "killer", "attackers", "fight_s", "level_gap", "fight")
@@ -2524,11 +2446,7 @@ def schema(props: dict, required: tuple = ()) -> dict:
 def t_play_analysis(ctx: Ctx, args: dict) -> dict:
     """The play analysis' kept findings (wowstats.analysis), each with the
     SQL that showed it, re-run on the latest data every night."""
-    from wowstats import analysis
-
     char = resolve_char(ctx, args).replace(" ", "-")
-    from wowstats.analysis import routeadvice
-
     a = analysis.answer({k: v for k, v in ctx.environ().items() if k.startswith("ANALYSIS_")}, char, "full",
                         route_for=lambda state: routeadvice.live(ctx.store, char, state),
                         professions=professions_now(ctx, char))
@@ -2613,8 +2531,6 @@ def professions_now(ctx: Ctx, char: str) -> dict | None:
     """profession -> (rank, cap) on the newest sheet (the layer's profession_rank and profession_max_rank, as the
     analysis' gold.professions fact reads them); None when it can't be read: a kept finding is then served as
     it was."""
-    from wowstats import eventcache
-
     try:
         # Its own read set: a recheck of the findings' facts isn't the data they were built from (as_of).
         with eventcache.reading():
@@ -2627,22 +2543,21 @@ def professions_now(ctx: Ctx, char: str) -> dict | None:
 
 
 def analysis_age(ctx: Ctx, char: str) -> dict | None:
-    """How old the kept analysis is (wowstats.analysis.auto, Service.age),
+    """How old the kept analysis is (wowstats.mcp.auto, Service.age),
     for every answer that returns its findings or nudges."""
-    from wowstats.analysis import auto
+    from wowstats.mcp import auto
 
     return auto.service().age(ctx.environ(), char, ctx.store)
 
 
 def analysis_status(ctx: Ctx, char: str) -> dict:
-    """Where the character's analysis stands (wowstats.analysis.auto,
+    """Where the character's analysis stands (wowstats.mcp.auto,
     Service.freshness): current, getting old, out of date, made on older
     analysis data or never run, with the facts and the ways to refresh it.
     On every answer of play_analysis and character_summary, and the page's
     line (owner, 2026-11-30). A read that failed is said in it (state
     `unknown`, or `unknown_why`): never None, never the answer's error."""
-    from wowstats import eventcache
-    from wowstats.analysis import auto
+    from wowstats.mcp import auto
 
     # Its own read of the play since: not the data the answer's `as_of`
     # speaks for (a kept analysis says the data it was built on).
@@ -3097,8 +3012,6 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
     extra = sorted(set(args) - allowed)
     if extra:
         raise ToolError(f"unknown argument(s): {', '.join(extra)}; {name} takes: {', '.join(sorted(allowed))}")
-    from wowstats import calltrace
-
     if ctx.prepared and name in STORED and args.keys() <= {"char"}:
         saved = ctx.prepared(ctx, name, args)
         if saved is not None:
@@ -3114,10 +3027,6 @@ def call(ctx: Ctx, name: str, args: dict | None, registry: tuple[Tool, ...] = TO
         if name not in alttools.TOOLS:
             raise ToolError(f"alt works with {', '.join(sorted(alttools.TOOLS))}")
         return strip_invisible(name, alttools.answer(ctx, name, args))
-    from wowstats import eventcache, itemfacts
-    from wowstats.analysis import copies, drive
-    from wowstats.stores import SourceError as ViewsSourceError
-
     try:
         # The person's item facts for what the planner reads deep down
         # (wowstats.plan.kbloot): theirs, like everything else here. The
@@ -3247,7 +3156,7 @@ UNCAPPED = frozenset({"analysis_brief"})
 
 
 # Any other tool's answer, its footnotes included: the cut the server's own analysis runner makes on a tool
-# result (wowstats.analysis.auto.RESULT_CHARS), under Claude Code's 50,000 characters past which a result goes to
+# result (wowstats.mcp.auto.RESULT_CHARS), under Claude Code's 50,000 characters past which a result goes to
 # a file (code.claude.com/docs/en/mcp, "MCP output limits and warnings"). The gear answer's own part is bounded at
 # 30,000 (tests/mcp/test_tool_surface.py), list_metrics' index at the same 40,000.
 ANSWER_CHARS = 40_000
@@ -3285,15 +3194,13 @@ def fit_body(out: dict, cap: int, inner_first: bool = True) -> dict:
 def short_rules(block: dict) -> dict:
     """The rules in force as an answer other than character_summary carries them: each change's effect by day
     (drive.lane_rules), the old and new values and the sources left to the rules_in_force tool."""
-    from wowstats.analysis.drive import lane_rules
-
     return {**(lane_rules(block) or {}), "how": RULES_SHORT_HOW}
 
 
 def strip_invisible(name: str, out):
     """Every answer leaves without invisible characters (wowstats.text.invisible):
     the one place every tool's result passes, for the MCP and for the
-    server's own analysis run (wowstats.analysis.auto) alike. A removal is
+    server's own analysis run (wowstats.mcp.auto) alike. A removal is
     logged with its count: someone wrote hidden text into the data."""
     out, n = invisible.clean_tree(out)
     if n:
@@ -3316,8 +3223,6 @@ def _cached(ctx: Ctx, key: tuple, fn, ttl: float = 60):
     Recorder's gaps), and not past an upload to ctx.store
     (wowstats.eventstore's write generation): a character ingested for the
     first time was "unknown character" here for a minute (testing #239)."""
-    from wowstats import answerdeps
-
     gen = generation_of(ctx.store)
     hit = _MISSING.get(key)
     if hit is None or time.time() - hit[0] > ttl or hit[2] != gen or not answerdeps.holds(hit[3]):
@@ -3340,8 +3245,6 @@ def _snapshot(ctx: Ctx, char: str | None = None) -> dict:
     """missing.snapshot of the account (every character's rows). `char`:
     the answer uses that character's part alone (snap_part), and depends on
     it, not on every upload (answerdeps.note_value, #752)."""
-    from wowstats import answerdeps, missing
-
     if char is None:
         return _cached(ctx, _store_key(ctx), lambda: missing.snapshot(ctx.store.logs))
     gen = answerdeps.value_mark(ctx.store)
@@ -3355,8 +3258,6 @@ def snap_part(snap: dict, char: str) -> dict:
     """What a character's missing list and coverage read of the snapshot:
     its own signals and times, the account's, the setup report, the names
     on record. "" for the account's: all of it."""
-    from wowstats import missing
-
     if not char:
         return snap
     who = missing.norm(char)
@@ -3372,8 +3273,6 @@ def other_characters(ctx: Ctx, char: str, note: bool = True) -> list[str]:
     """The account's other characters by name (character_summary's
     other_characters): the answer depends on the names, not on every
     character's newest row (#752)."""
-    from wowstats import answerdeps, names
-
     gen = answerdeps.value_mark(ctx.store)
     with answerdeps.apart():
         chars = names.fold_chars(ctx.store.logs("char:* | stats by (char) max(_time) as last_seen"))
@@ -3387,8 +3286,6 @@ def _coverage_metrics(ctx: Ctx, char: str) -> Metrics | None:
     # Live SQL and metric calls already pinned a workspace. The coverage
     # footer reads only events (sessions, levels, fights and kills).
     from wowstats import answerdeps, eventcache
-    from wowstats.analysis import drive
-
     workspace = drive.held_workspace(ctx.environ(), char, ctx.store)
     if workspace is None:
         return metrics(ctx, char)
@@ -3449,7 +3346,6 @@ def combatlog_read(ctx: Ctx, char: str) -> tuple[tuple[int, str | None], dict | 
       None when there is none.
     Rows under the character's first name alone are its own
     (names.first_name_aliases); a row with no character counts for none."""
-    from wowstats import names
     from wowstats.stores import num
 
     first = char.replace(" ", "-").split("-")[0]
@@ -3495,8 +3391,6 @@ def splits_missing(ctx: Ctx, char: str) -> list[dict]:
         # that arrived, whole or partial, carries its kill count.
         lv = m.ask(metrics=["split_levels", "split_kills"], group_by=["level"], where=[
             {"dimension": "level", "op": "is not null"}], order_by=["level"])
-        from wowstats import coverage
-
         return coverage.polestar_gaps([r["level"] for r in lv if r["split_kills"] is not None],
                                       max((r["level"] for r in lv), default=None))
 
@@ -3556,8 +3450,6 @@ def rules_who(ctx: Ctx, char: str, out: dict | None = None) -> dict:
            "level": out.get("level") if isinstance(out.get("level"), int | float) else None}
     if got["class"] and got["level"] is not None:
         return got
-    from wowstats import balance, eventcache
-
     from .classtools import _who
 
     # Kept as long as the event cache keeps its rows: the page's build reads it first, and a cache
@@ -3573,9 +3465,6 @@ def rules_for(ctx: Ctx, char: str, out: dict, modes: tuple[str, ...]) -> dict | 
     """The `rules_in_force` block of an advice answer (wowstats.balance.block),
     None when no change applies or the character can't be read: the answer
     matters more than its footnote."""
-    from wowstats import balance
-    from wowstats.stores import SourceError as ViewsSourceError
-
     unread = None
     try:
         w = rules_who(ctx, char, out)
@@ -3602,9 +3491,6 @@ def rules_unnamed(ctx: Ctx, args: dict, modes: tuple[str, ...]) -> dict | None:
     """`rules_in_force` for an advice answer that names no character: the
     class the call asked for (with its level), else the character the call
     resolves to (its `char`, or the default one). None when neither is known."""
-    from wowstats import balance, classguide
-    from wowstats.stores import SourceError as ViewsSourceError
-
     try:
         char = resolve_char(ctx, args)
     except (ToolError, SourceError, ViewsSourceError):
@@ -3632,9 +3518,6 @@ def state_for(ctx: Ctx, char: str) -> dict | None:
     """The `state` block of an advice answer (wowstats.state), from the
     character's shared copy: None when it has no events or can't be read
     (the answer matters more than its footnote; the log keeps the bug)."""
-    from wowstats import state
-    from wowstats.stores import SourceError as ViewsSourceError
-
     try:
         cp = copy_of(ctx, char)
         return None if cp is None else state.of_copy(cp)
@@ -3649,8 +3532,6 @@ def coverage_for(ctx: Ctx, char: str) -> dict | None:
     """What a one-character answer stood on (wowstats.coverage), so the
     assistant can tell a 0 from a source that was off. Every source
     "unknown" when the store doesn't answer."""
-    from wowstats import coverage
-    from wowstats.stores import SourceError as ViewsSourceError
     def build() -> dict:
         cov = coverage.build(_snapshot(ctx, char), char, recorder_gaps(ctx, char)[1],
                              coverage.bnet_of(_views(ctx).store, char), splits_missing(ctx, char))
@@ -3674,8 +3555,6 @@ def footer_keys(ctx: Ctx, tool: Tool, args: dict, out: dict) -> dict:
     """Which footnotes a bare answer (call, bare=True) takes: `missing` for
     a character ("char") or the account (""), `coverage` for the character
     it names. What the account's names are is not the answer's input."""
-    from wowstats import answerdeps
-
     keys: dict = {}
     if "missing" not in out:
         if "char" in tool.input_schema["properties"] and (tool.name != "prices" or out.get("char")):
@@ -3754,9 +3633,6 @@ def _unshared(v):
 
 def missing_list(ctx: Ctx, char: str) -> list[dict] | None:
     """missing_for's list for a character (char) or the account ("")."""
-    from wowstats import missing
-    from wowstats.stores import SourceError as ViewsSourceError
-
     try:
         snap = _snapshot(ctx, char)
         gap = missing.for_char(snap, char) if char else missing.for_account(snap)["missing"]
@@ -3775,9 +3651,6 @@ def missing_for(ctx: Ctx, tool: Tool, args: dict, out: dict) -> list[dict] | Non
     one character gets that character's; the others the account's (each
     with the characters it concerns). None when the store doesn't answer:
     the answer itself stands."""
-    from wowstats import missing
-    from wowstats.stores import SourceError as ViewsSourceError
-
     try:
         snap = _snapshot(ctx)
         if "char" in tool.input_schema["properties"] and (tool.name != "prices" or out.get("char")):

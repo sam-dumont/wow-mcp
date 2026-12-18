@@ -16,7 +16,7 @@ items, the hearthstone, what nobody buys).
 
 from __future__ import annotations
 
-from wowstats import crafting, forever
+from wowstats import crafting, forever, writs
 from wowstats import gear as gearmod
 from wowstats.money import price_text
 
@@ -75,8 +75,6 @@ def _keep(who: crafting.Who) -> dict[int, str]:
     2026-12-08) and a tool a recipe of one of the character's professions needs on it (craft-reference
     `tools`, the client's SpellTotems: a Runed Truesilver Rod is what Enchanting's crafts need, never a reagent)
     and a recipe item of one of its professions not learned yet that still gives skill."""
-    from wowstats import writs
-
     out: dict[int, str] = {}
     done = who.quests_done or set()
     for q, w in writs.table().items():

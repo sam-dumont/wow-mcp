@@ -33,6 +33,11 @@ from __future__ import annotations
 
 import json
 
+from wowstats import balance, classguide, eventcache, fightmix, gear, kbrows, route, state
+from wowstats.analysis import copies, current_level, kb, playstyle, prep, semantic
+from wowstats.analysis.sql import QueryError
+from wowstats.plan import facts, wings
+
 ROWS = 10  # rows a fact shows; its query has the rest
 
 LANES = (
@@ -105,14 +110,10 @@ class _Ask:
         return set(getattr(self.ro, "last_read", ()) or ())
 
     def __init__(self, layer, ro):
-        from wowstats.analysis import semantic
-
         self.layer, self.ro = layer, ro
         self.unit = {m["name"]: m.get("unit") for m in semantic.catalogue()["metrics"]}
 
     def __call__(self, **q) -> list[dict]:
-        from wowstats.analysis import semantic
-
         got = semantic.run(self.layer, self.ro, {"limit": semantic.MAX_LIMIT, **q})
         return [dict(zip(got["columns"], r, strict=True)) for r in got["rows"]]
 
@@ -132,9 +133,6 @@ class _Ask:
 
 
 def _kill_speed(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
-    from wowstats import fightmix
-    from wowstats.mcp import playstyle
-
     k = playstyle._kill_speed(ctx["metrics"])
     reads = ask.read()
     facts = []
@@ -223,8 +221,6 @@ def _kill_speed(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
 
 
 def _pulls(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
-    from wowstats.mcp import playstyle
-
     facts = []
     gap = ask.fact("pulls.downtime", "the time between pulls against the time in them (Recorder combat spans)", {
         "metrics": ["pulls", "pull_gap_s_median", "pull_s_median", "pull_down_share", "pull_gap_s"]},
@@ -283,8 +279,6 @@ GEAR_ROWS = 6
 def _odds(chance_pct, kills) -> dict:
     """A drop's chance in the words a player plans with: about how many runs
     on average (1 / p), and the chance of none after that many."""
-    from wowstats import gear
-
     runs = gear.runs_for(chance_pct) if chance_pct else None
     none = round(100 * (1 - chance_pct / 100) ** runs, 1) if runs and chance_pct < 100 else None
     return {"drop_chance_pct": chance_pct, "drop_kills_seen": kills, "runs_on_average": runs,
@@ -292,8 +286,6 @@ def _odds(chance_pct, kills) -> dict:
 
 
 def _gear(ask: _Ask, ctx: dict) -> tuple[list[dict], float | None, str]:
-    from wowstats.plan import wings
-
     from . import drive
 
     spec, worn, _ = drive.gear_fit(ask.layer, ask.ro)
@@ -506,16 +498,12 @@ def pack(db, layer=None, ro=None, level: int | None = None) -> dict:
     """Every lane's facts for the character, once: {lanes: [...] in order}.
     Each lane: id, title, question, facts, stake_s and stake (what it
     counts) or stake_unknown (why), or error (why its facts failed)."""
-    from wowstats.mcp.tools import Metrics
-
-    from . import current_level, semantic
-
     if layer is None:
         layer, ro = semantic.local(db)
     if level is None:
         level = current_level(db, layer, ro)
     ask = _Ask(layer, ro)
-    ctx = {"metrics": Metrics(layer, ro), "level": level, "window": {}}
+    ctx = {"metrics": semantic.Metrics(layer, ro), "level": level, "window": {}}
     lanes = []
     for lid, title, question in LANES:
         lane = {"id": lid, "title": title, "question": question}
@@ -560,9 +548,6 @@ def pack(db, layer=None, ro=None, level: int | None = None) -> dict:
 
 
 def world_state(db, layer, ro) -> dict:
-    from wowstats import state
-    from wowstats.plan import facts
-
     try:
         head = facts.header(db)
     except Exception:  # noqa: BLE001 - a workspace without its meta table: the block without who it is for
@@ -573,9 +558,6 @@ def world_state(db, layer, ro) -> dict:
 def rules_in_force(db, level: int | None, layer=None, ro=None) -> dict | None:
     """The balance changes in force that are the character's own (wowstats.balance.block): its class, the spec
     and talents the prepared data reads now (talent_build), the spells its trainer has taught by its level."""
-    from wowstats import balance
-    from wowstats.plan import facts
-
     try:
         cls = facts.header(db).get("class")  # the build's own header, as the layer's class column reads it
     except Exception:  # noqa: BLE001 - a workspace without its meta table: no class, the changes for everyone
@@ -587,11 +569,6 @@ def rules_in_force(db, level: int | None, layer=None, ro=None) -> dict | None:
 def kb_facts(db, level: int | None, layer=None, ro=None) -> dict | None:
     """The research facts that are the character's own (wowstats.kbrows.block): its class and spec, the spells
     and talents it has, the dungeons and raids in its level range, its professions, and the game rules in force."""
-    from wowstats import kbrows
-    from wowstats.plan import facts
-
-    from . import semantic
-
     try:
         cls = facts.header(db).get("class")
     except Exception:  # noqa: BLE001 - a workspace without its meta table: no class, the rows for everyone
@@ -614,10 +591,6 @@ def talent_build(layer, ro, cls) -> tuple[str | None, dict | None]:
     class, 0 where it has none; a talent two sources read differently counts at its higher rank. The spec only
     when the sources agree. (None, None) when no source read a build: the rules then keep every talent's
     change of the class."""
-    from wowstats import balance, classguide
-
-    from . import semantic
-
     token = balance.who(cls)["class"] if cls else None
     if not token:
         return None, None
@@ -656,11 +629,9 @@ def build(env: dict, char: str, store=None) -> dict:
     stores without vm-wow (plan.facts.store_for). {"pack", "hash"}. The page
     builder calls it once per data change (wowstats.ui.App.facts); a run and
     the server's runner read what it stored."""
-    from wowstats import eventcache
-    from wowstats.mcp import route
     from wowstats.plan.facts import store_for
 
-    from . import advice_for, copies, kb, prep, prices_for, semantic
+    from . import advice_for, prices_for
 
     st = store_for(env, store)
     c = prep.norm(char)
@@ -812,8 +783,6 @@ class Runner:
         self.last_read: set[str] = set()
 
     def fact(self, sql: str) -> dict:
-        from .sql import QueryError
-
         ids = (sql or "").removeprefix(PREFIX).split("+")
         for fid in ids:
             f = self.facts.get(fid)

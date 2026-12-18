@@ -11,6 +11,8 @@ import threading
 import urllib.parse
 from pathlib import Path
 
+from wowstats import profcaps
+
 from . import forever
 from .links import WOWHEAD_BASE, wowhead_url
 
@@ -196,7 +198,7 @@ def ranks_with_trainers(line: int, faction: str | None, level: int | None = None
                         here: str | None = None) -> list[dict]:
     """Each rank with who teaches it, where they stand and how hard they are to reach (trainers.where): the
     character's side's trainers, the easy ones first and its own continent first."""
-    from wowstats import crafting, profcaps
+    from wowstats import crafting
 
     # What a rank asks before a trainer teaches it (the KB's profession.tiers:
     # Journeyman at skill 50 and level 10), so a rank isn't read as "at the

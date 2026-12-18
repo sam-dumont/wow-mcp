@@ -95,7 +95,7 @@ def test_compose_settings_are_documented_and_attributed():
 # ---------------------------------------------------------------- HTTP endpoints
 
 ROUTE_FILES = ["wowstats/ui.py", "wowstats/account.py", "wowstats/static.py", "wowstats/renderer.py",
-               "wowstats/exporter.py", "wowstats/analysis/__init__.py", "wowstats/model3d.py"]
+               "wowstats/exporter.py", "wowstats/shareport.py", "wowstats/model3d.py"]
 PATH_NAMES = {"path", "clean", "p", "self.path", "u.path"}
 INTERNAL = {"/.", "/data/model3d/"}  # file checks inside a handler, not routes
 

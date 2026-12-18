@@ -13,8 +13,8 @@ from pathlib import Path
 import pytest
 
 from wowstats import alt as A
-from wowstats import farm
-from wowstats.mcp import route, tools
+from wowstats import farm, route
+from wowstats.mcp import tools
 from wowstats.mcp.store import Store
 
 ROOT = Path(__file__).resolve().parents[2]

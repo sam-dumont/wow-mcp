@@ -15,8 +15,7 @@ import pytest
 from tests.analysis import test_auto as A
 from tests.analysis.test_auto import CHAR, FakeAnthropic, H, Script
 from wowstats import analysis, ui
-from wowstats.analysis import auto
-from wowstats.mcp import reminder
+from wowstats.mcp import auto, reminder
 
 lab, rows = A.lab, A.rows  # the server analysis tests' fixtures
 LAB = {"ANALYSIS_STALE_PLAYED_HOURS": "15", "OPERATOR_NAME": "Sam"}  # a deployment's values, plus the name

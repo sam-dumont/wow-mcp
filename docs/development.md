@@ -145,24 +145,12 @@ ruleset; `tests/test_workflow_guard.py` reads it. A fork runs `ci.yml` as is, wi
 | `dry_run` | on (default): plan, notes, tests and builds, nothing published |
 | `kb` | set by `kb-release.yml` only |
 
-A minor release: dry run, then `rc` with `bump=minor`, deploy and run the A/B check, more `rc`s with
+A minor release: dry run, then `rc` with `bump=minor`, deploy, more `rc`s with
 `bump=auto` if fixes land, then `stable` with `bump=auto`. The run tests, opens and merges the
 `Release X.Y.Z` PR, signs the shipper, builds and signs both images, tags and publishes. Notes come from each
 PR's "## Release note" and "## Upgrading" sections. An interrupted run: press again with `bump=auto`.
 
 A merged knowledge base refresh releases a patch by itself, unless a candidate series is open.
-
-A/B check before a stable release (`tools/ab/ab.py`):
-
-```sh
-uv run python tools/ab/ab.py record --vl <url> --vm <url> --image ghcr.io/<owner>/wow-mcp@sha256:<digest> \
-  --env DEFAULT_CHAR=<char> --state <copy of ANALYSIS_STATE_DIR>
-uv run python tools/ab/ab.py replay <recording> --image <same> --label baseline
-uv run python tools/ab/ab.py replay <recording> --ref <rc commit> --label rc
-uv run python tools/ab/ab.py diff baseline rc
-```
-
-Recordings hold Battle.net data: `replay` refuses one past 30 days and `purge` deletes it.
 
 ## The CI mirror
 

@@ -33,8 +33,9 @@ from datetime import UTC, datetime
 from html import escape
 from pathlib import Path
 
-from wowstats import __version__
+from wowstats import __version__, eventstore
 from wowstats import tenancy as T
+from wowstats.mcp import auto
 
 CACHE_S = 30
 STALE_UPLOAD_S = 3 * 86400
@@ -125,8 +126,6 @@ def checks(env: dict, report: dict | None) -> list[dict]:
     green or red, with the time it took. Not set: not shown."""
     def base(k: str) -> str:
         return (env.get(k) or "").strip().rstrip("/")
-
-    from wowstats import eventstore
 
     out = []
     events = eventstore.events_location(env)
@@ -297,12 +296,10 @@ def person(t: T.Tenancy, u: T.User, listed: dict | None, sites: dict, now: float
 
 def analysis_row(t: T.Tenancy, u: T.User, row: dict) -> dict | None:
     """The person's timers for the server's own analysis
-    (wowstats.analysis.auto): each character's play since its last refresh
+    (wowstats.mcp.auto): each character's play since its last refresh
     (all its play when it has none) against the threshold, the latest
     refresh and who did it, and how the server's last try ended. None when
     the feature is off."""
-    from wowstats.analysis import auto
-
     svc = auto.service()
     if not svc.cfg.on:
         return None
@@ -360,8 +357,6 @@ def last_try_line(lt: dict | None) -> str:
 
 def analysis_tile(env: dict) -> dict | None:
     """The month's use of the server's own analysis, or None when it's off."""
-    from wowstats.analysis import auto
-
     svc = auto.service()
     return auto.budget(env, svc.spend) if svc.cfg.on else None
 

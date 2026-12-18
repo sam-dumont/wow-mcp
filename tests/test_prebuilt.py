@@ -380,12 +380,12 @@ def test_the_share_port_serves_no_page_answer(server, env, tmp_path):  # noqa: F
     import urllib.error
     import urllib.request
 
-    from wowstats import analysis, guard
+    from wowstats import guard, shareport
 
     for a in ui.prebuilt_apps(server.app, server.t):
         a.prebuilt.check()
     e = {**env, "ANALYSIS_SHARE_PORT": "0", "ANALYSIS_SHARE_TOKEN_FILE": str(tmp_path / "share-token")}
-    srv = analysis.share_server(e, server.t)
+    srv = shareport.share_server(e, server.t)
     try:
         base = f"http://127.0.0.1:{srv.server_address[1]}"
         token = guard.share_token(e)

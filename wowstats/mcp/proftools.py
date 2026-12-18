@@ -15,9 +15,11 @@ from __future__ import annotations
 import time
 
 from wowstats import (
+    ahshared,
     ahsource,
     craftbuffs,
     crafting,
+    farm,
     favor,
     favorplan,
     forever,
@@ -28,9 +30,10 @@ from wowstats import (
     travel,
 )
 from wowstats import gear as gearmod
+from wowstats.analysis.semantic import MAX_IN
+from wowstats.gear import gear_args
 from wowstats.money import price_text
 from wowstats.plan.facts import card_lookup
-from wowstats.views import gear_args
 
 from . import tools as T
 
@@ -173,7 +176,7 @@ MAX_SKILL = 300
 
 
 def _advice(g: dict, craft_until: int | None) -> dict | None:
-    """The gear advice on the page's inputs (Views.gear_inputs, views.gear_args), every upgrade, once per answer
+    """The gear advice on the page's inputs (Views.gear_inputs, gear.gear_args), every upgrade, once per answer
     and window: each profession's crafted gear and the Favor gear plan read the same one."""
     kept = g.setdefault("_advice", {})
     if craft_until not in kept:
@@ -218,8 +221,6 @@ def _blackwater(ctx: T.Ctx, g: dict, who: crafting.Who, picks: list[dict]) -> No
     """Each pick's sale at Blackwater (the neutral house) beside the faction house's: its latest scan there
     and the profit a craft after Blackwater's cut and deposit. Nothing when the character's ruleset is unknown
     or no scan of the item exists there."""
-    from wowstats import ahshared
-
     ruleset = ((g.get("market") or {}).get("scan") or {}).get("ruleset")
     if not picks or not ruleset:
         return
@@ -421,8 +422,6 @@ def who_for(ctx: T.Ctx, char: str) -> tuple[dict, crafting.Who | None, dict | No
 
 def _chunks(ids: list[int]) -> list[list[int]]:
     """`in` filters of the layer's size (wowstats.analysis.semantic.MAX_IN values a filter)."""
-    from wowstats.analysis.semantic import MAX_IN
-
     return [ids[i:i + MAX_IN] for i in range(0, len(ids), MAX_IN)]
 
 
@@ -430,8 +429,6 @@ def _own_loot(ctx: T.Ctx, char: str, lines) -> list[dict]:
     """The character's own loot of the lines' reagents, through the semantic layer (wowstats.farm.own_rows): per
     creature and zone, the loot windows that held each item and the kills of that creature. A source of its own
     beside the bundled ones; empty when the character's layer can't be read, and the answer stands on the rest."""
-    from wowstats import farm
-
     want = sorted({int(i) for i, r in (farm.reference().get("reagents") or {}).items()
                    if set(r.get("lines") or ()) & set(lines)})
     m = T.metrics(ctx, char) if want else None

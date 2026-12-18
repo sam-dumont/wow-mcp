@@ -43,6 +43,9 @@ from datetime import UTC, date, datetime
 from functools import cache, lru_cache
 from pathlib import Path
 
+from wowstats import forever
+from wowstats.analysis import kbschema
+
 from . import balance, classguide, kbcache
 from .kb import api
 
@@ -142,8 +145,6 @@ def statements(doc: dict, today: date | None = None) -> list[dict]:
     for r in notes + list(doc.get("facts") or []):
         if isinstance(r, dict) and r.get("statement"):
             rows.setdefault(r["statement"], []).append(r)
-    from wowstats.analysis import kbschema
-
     day = today or datetime.now(UTC).date()
     out = []
     for sid, got in rows.items():
@@ -197,8 +198,6 @@ def _data(name: str) -> dict:
 @lru_cache(maxsize=1)
 def _names() -> dict[str, str]:
     """{typed id: name} for every subject kind PR 1's balance.subject_info doesn't cover."""
-    from . import forever
-
     out: dict[str, str] = {}
     fr = forever.data() or {}
     for aid, a in (fr.get("areas") or {}).items():
@@ -299,8 +298,6 @@ def _applies_problems(a) -> list[str]:
 def fact_problems(r: dict, allow: dict) -> list[str]:
     """Why a fact row is refused ([] when it is fine): the KB's provenance schema, a subject (and `also`) that
     resolves, an attribute and unit of the vocabulary, a quote of 15 words at most, real days."""
-    from wowstats.analysis import kbschema
-
     errs = kbschema.check(r, allow)
     if not r.get("id") or not str(r.get("effect") or "").strip():
         errs.append("no id or effect")
@@ -330,8 +327,6 @@ def fact_problems(r: dict, allow: dict) -> list[str]:
 def note_problems(n: dict, allow: dict) -> list[str]:
     """Why a note is refused: the provenance schema, a subject that resolves, an aspect of the vocabulary, a
     text, and its quotes (when a fact became a note) 15 words at most."""
-    from wowstats.analysis import kbschema
-
     errs = kbschema.check(n, allow)
     if not n.get("id") or not str(n.get("text") or "").strip():
         errs.append("no id or text")

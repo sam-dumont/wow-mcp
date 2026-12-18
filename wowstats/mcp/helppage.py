@@ -43,7 +43,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from wowstats import bar
+from wowstats import account, bar
+from wowstats.publish import seal
 
 from . import tools
 
@@ -296,8 +297,6 @@ def media_files(st: dict) -> dict[str, Path]:
 def _media(s: dict | str | None, have: dict) -> str:
     """A clip's slot: helppage.js decrypts the take for the page's theme
     (data-dark / data-light) or the only one (data-media)."""
-    from wowstats import account
-
     name = s.get("media") if isinstance(s, dict) else s
     files = account.media_variants(name, lambda n: n in have) if name else {}
     if not files:
@@ -622,8 +621,6 @@ def build(bundle, key: bytes, mcp_url: str) -> None:
     """Writes the help page into a static bundle (wowstats.publish.Bundle,
     unsealed: the shell is public, the content and clips sealed here under
     its own key)."""
-    from wowstats.publish import seal
-
     st = load_steps()
     media = media_files(st)
     bundle.put(f"{DIR}/index.html", SHELL.encode())

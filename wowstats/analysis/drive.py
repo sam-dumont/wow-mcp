@@ -25,7 +25,7 @@ analysis next to it (analysis.json). Game data only: the prep database,
 never vm-wow.
 
 One driver per run. A character has one run file, whoever drives: a
-player's MCP client or the server's own runner (wowstats.analysis.auto),
+player's MCP client or the server's own runner (wowstats.mcp.auto),
 which plays the same tools. The run's record names its driver (`driver`:
 kind, via, since, last call), and the other kind is refused while the run
 is held (SecondDriver, `holder`): the server's for as long as its runner
@@ -47,10 +47,45 @@ import threading
 import time
 from datetime import UTC, datetime
 
+from wowstats import calltrace, eventcache, gear, prebuilt, route
+from wowstats.analysis import (
+    SCHEMA,
+    STATE_FILE,
+    awaits_analysis,
+    char_dir,
+    current_level,
+    definitions,
+    feasible,
+    finish,
+    kb,
+    keep,
+    lanes,
+    manifest,
+    names_mark,
+    prep,
+    routing,
+    score,
+    scoring_for,
+    semantic,
+    state_dir,
+    synthesis,
+    tables_of,
+    verify,
+    writing,
+)
+from wowstats.analysis.duck import ReadOnlyDuck
+from wowstats.analysis.duckproc import Worker
+from wowstats.analysis.lanes import LANE_IDS, PREFIX
+from wowstats.analysis.lineage import units
+from wowstats.analysis.sql import QueryError, as_text_cut
+from wowstats.links import wowhead_url
+from wowstats.money import price_text
+from wowstats.stores import SourceError, tenant_of
+
 from . import budget, passes
 
 # Who drives the analysis: a player's MCP client unless the server's own
-# runner (wowstats.analysis.auto) set it for its run. Kept on the run's
+# runner (wowstats.mcp.auto) set it for its run. Kept on the run's
 # record as `kind` ("client" or "server") and `driver`.
 DRIVER: contextvars.ContextVar[dict | None] = contextvars.ContextVar("analysis_driver", default=None)
 CLIENT_KINDS = ("client", "server")
@@ -58,7 +93,7 @@ CLIENT_KINDS = ("client", "server")
 # "run opened" line: a run's mcp_call lines join to it. None off the MCP.
 CALLER: contextvars.ContextVar[str | None] = contextvars.ContextVar("analysis_caller", default=None)
 # The lane a call belongs to, when lanes run at once: the server's runner
-# (wowstats.analysis.auto: one conversation per lane, each in its own thread)
+# (wowstats.mcp.auto: one conversation per lane, each in its own thread)
 # or a client that names the lane on its calls (`lane`, lane_scope: one
 # subagent per lane). Unset: the first open lane, as a client hands them in
 # in order.
@@ -155,11 +190,9 @@ class Workspace:
     """One character's prep database (in memory, read-only for drivers)."""
 
     def __init__(self, env: dict, char: str, store=None):
-        from wowstats.mcp import route
         from wowstats.plan.facts import store_for
-        from wowstats.stores import SourceError
 
-        from . import TABLES, advice_for, kb, manifest, prep, prices_for, scoring_for, tables_of
+        from . import TABLES, advice_for, prices_for
 
         st = store_for(env, store)
         self.store = st
@@ -171,8 +204,6 @@ class Workspace:
             self.mark = mark(st, self.char)
         except SourceError:
             self.mark = None
-        from wowstats import eventcache
-
         with eventcache.reading() as seen, eventcache.marking() as marks:
             rows = prep.source_events(st, st.stream, self.char)
         if not rows:
@@ -199,9 +230,7 @@ class Workspace:
         # so a query that builds a huge value takes down only that child; this
         # process keeps the empty tables to check and compile queries.
         from . import semantic
-        from .duck import ReadOnlyDuck, mirror, mirror_schema
-        from .duckproc import Worker
-
+        from .duck import mirror, mirror_schema
         schema = mirror_schema(self.db, TABLES)
         self.duck = mirror(self.db, rows=False, schema=schema)
         self.worker = Worker(self.db, TABLES, views=semantic.prepare(self.duck),
@@ -222,7 +251,6 @@ class Workspace:
         self._text: dict[str, str] = {}
 
     def text(self, name: str) -> str:
-
         if name not in self._text:
             self._text[name] = {"schema": self._schema}[name]()
         return self._text[name]
@@ -231,15 +259,11 @@ class Workspace:
         """The governed views per grain first, then the prep's tables as the
         fallback for what no view has (owner, 2026-11-22: "use the semantic
         model all the time")."""
-        from . import prep, semantic
-
         return (semantic.views_text() + "\n\n# Raw tables (fallback: read a view above when it has the "
                 "column)\n\n" + prep.schema_text(self.db))
 
     def layer(self):
         """The semantic layer compiled against this copy (once, on first use)."""
-        from . import semantic
-
         with self._layer_lock:
             if self._layer is None:
                 self._layer = semantic.Layer(self.duck)
@@ -262,10 +286,6 @@ def _outdated(w: Workspace) -> bool:
     """The character's events changed since `w` was built: the page already
     shows them (it reads the same cache), so the analysis must too. Or the
     item catalog its item_values were read from did (prep.catalog_mark)."""
-    from wowstats.stores import SourceError
-
-    from . import prep
-
     if prep.catalog_mark() != w.catalog:
         return True
     if w.mark is None:
@@ -281,8 +301,6 @@ def _ws_key(env: dict, char: str, store=None) -> tuple:
     come from. A workspace is one store's snapshot, and its freshness is read
     from that store (_outdated): a call on another store (another URL, archive
     or stream) never answers from it."""
-    from wowstats.stores import tenant_of
-
     where = tuple(getattr(store, k, None) for k in ("vl_url", "vl_archive_url", "logs_filter"))
     return (tenant_of(env, store), where, char.lower())
 
@@ -328,8 +346,6 @@ def workspace(env: dict, char: str, store=None) -> Workspace:
         with _LOCK:
             return hold(current) if _WS.get(key) is current else None
 
-    from wowstats import calltrace
-
     w = cached()
     calltrace.count("workspace_hit" if w is not None else "workspace_miss")
     if w is None:
@@ -357,8 +373,6 @@ def workspace(env: dict, char: str, store=None) -> Workspace:
                     _close(old, "replaced")
     sweep(keep=key)
     _start_sweeper()
-    from wowstats import eventcache
-
     eventcache.note(w.char, w.as_of)
     return w
 
@@ -434,8 +448,6 @@ def sweep(now: float | None = None, keep=None, more: int = 0) -> int:
         closing = [(_WS.pop(k), "idle" if k in idled else "cap") for k in gone]
     for w, why in closing:  # outside the lock: a query running on it finishes first
         _close(w, why)
-    from . import prep
-
     prep.drop_left(now)
     return len(closing)
 
@@ -474,8 +486,6 @@ def _now() -> str:
 
 
 def _run_path(env: dict, char: str):
-    from . import char_dir
-
     d = char_dir(env, char)
     return (d / RUN_FILE) if d else None
 
@@ -509,8 +519,6 @@ def _old_passes(run: dict) -> bool:
 
 
 def _save_run(env: dict, char: str, run: dict) -> None:
-    from . import writing
-
     p = _run_path(env, char)
     if p is None:
         raise LookupError("the analysis is off here (ANALYSIS_STATE_DIR unset)")
@@ -593,8 +601,6 @@ def holder(env: dict, char: str) -> dict | None:
     """Who drives the character's run now: {by: "server" or "client", via,
     since, at: where it is, last: a client's last call}. None: nobody (no
     open run, or one whose client hasn't called for ACTIVE_S)."""
-    from . import prep
-
     c = prep.norm(char)
     return _holder(env, c, _load_run(env, c))  # no lock: a read, and a query may hold it for seconds
 
@@ -623,8 +629,6 @@ def _gate(env: dict, char: str) -> None:
     """Before a driving call does any work (a workspace to build, a finding
     to judge): SecondDriver when the run is the other kind's. No lock:
     `current` checks again under it before any write."""
-    from . import prep
-
     c = prep.norm(char)
     _only_driver(env, c, _load_run(env, c))
 
@@ -635,8 +639,6 @@ def serving(env: dict, char: str, via: str = "auto"):
     here to its end, whatever the file says, and every client call that
     drives it is refused meanwhile. SecondDriver, before anything is spent,
     when a client holds the run (or another server run does)."""
-    from . import prep
-
     c = prep.norm(char)
     p = _run_path(env, c)
     with _LOCK:
@@ -736,8 +738,6 @@ def _new_run(goals: str, only: list[str] | None = None) -> dict:
 def only_lanes(lanes) -> list[str] | None:
     """The lanes a focused run holds, as asked (`lanes` on analysis_brief):
     known ids, each once, in the order given. ValueError on an unknown id."""
-    from .lanes import LANE_IDS
-
     if not lanes:
         return None
     asked = [str(x).strip() for x in (lanes if isinstance(lanes, list | tuple) else [lanes])]
@@ -756,14 +756,12 @@ def _goals(env: dict, char: str, given: str | None) -> str:
 
 def goals_now(env: dict, char: str) -> str:
     """The goals a run started now would have: the character's last ones."""
-    from . import prep
-
     return _goals(env, prep.norm(char), None)
 
 
 def _keep_goals(env: dict, char: str, goals: str) -> None:
     """The player's words stay with the character for the next runs."""
-    from . import SCHEMA, load_state, save_state
+    from . import load_state, save_state
 
     state = load_state(env, char)
     if state.get("goals") != goals:
@@ -894,8 +892,6 @@ def stored_pack(env: dict, char: str) -> dict | None:
     page's answers ({"pack", "hash"}: wowstats.ui.App.facts, prebuilt.facts),
     None when no builder makes this person's set (`wow-stats mcp-stdio`, a
     script). FactsPending while it isn't servable: never worked out here."""
-    from wowstats import prebuilt
-
     try:
         got = prebuilt.facts(env, char)
     except prebuilt.Rebuilding as e:
@@ -919,8 +915,6 @@ def _with_lanes(env: dict, w: Workspace, run: dict) -> bool:
     (lanes.pack, the same build). A lane whose facts failed is handed in
     already, with its error: one line in the synthesis, and the run goes on.
     True when the run changed."""
-    from . import lanes
-
     if run.get("pack") is not None:
         return False
     t0 = time.monotonic()
@@ -929,8 +923,6 @@ def _with_lanes(env: dict, w: Workspace, run: dict) -> bool:
     if got is None:
         p = lanes.pack(w.db, w.layer(), w.metrics)
         got = {"pack": p, "hash": lanes.digest(p)}
-    from . import routing
-
     run["pack"], run["pack_hash"] = got["pack"], got["hash"]
     # The lanes the goals name first (routing); a focused run holds only the lanes it was opened on.
     picked = routing.order(run["pack"]["lanes"], run.get("goals"))
@@ -1100,8 +1092,6 @@ def lane_rules(rules: dict | None, lid: str | None = None) -> dict | None:
 def lane_data(run: dict, lid: str, rules: bool = True) -> dict:
     """A lane's part of the fact pack: its question, the time at stake, its
     facts. Everything here is the pack's (its hash covers it)."""
-    from . import lanes
-
     ln = _pack_lane(run, lid)
     order = [x["id"] for x in run["lanes"]]
     stake = ({"stake": {"seconds": ln["stake_s"], "of": ln["stake"],
@@ -1182,8 +1172,6 @@ def aggregate(run: dict, data: dict | None = None) -> dict:
     """The synthesis' part: what the lanes handed in (aggregate_data, or
     `data` in its place: auto.judge_key's stand-in), the goals, the task and
     the answer's shape."""
-    from . import synthesis
-
     # The plan section: its task and shape, and the computed numbers a dated prescription is made of
     # (synthesis.items, `plan_items`), which are the pack's: a stand-in (`data`) has none.
     items = {"plan_items": synthesis.items(run.get("pack") or {})} if data is None else {}
@@ -1196,8 +1184,6 @@ def aggregate_data(run: dict) -> dict:
     """Every lane distilled for the synthesis: its question, the time at
     stake, the driver's read and the findings the judge kept from it
     (rendered), or the lane's error; never a lane's transcript."""
-    from . import names_mark
-
     out = []
     for x in run["lanes"]:
         ln = _pack_lane(run, x["id"])
@@ -1272,8 +1258,6 @@ def run_files(env: dict, char: str) -> list:
     """The character's files a run writes: its kept analysis and the run's
     state, and the single file of 0.3.x that the first save removes. The
     server's runner puts them back when its run doesn't finish."""
-    from . import STATE_FILE, char_dir, state_dir
-
     d = char_dir(env, char)
     return [d / STATE_FILE, d / RUN_FILE, state_dir(env) / STATE_FILE] if d else []
 
@@ -1365,8 +1349,6 @@ def brief(env: dict, char: str, section: str | None = "start", page: int = 1, go
           restart: bool = False, store=None, *, run_id: str | None = None, lanes=None) -> dict:
     """The brief's `section`. `lanes`: a focused run on those lanes only
     (a new run; the open one covering others asks for restart)."""
-    from . import routing
-
     lid = LANE.get()
     if lid and str(section or "lane").strip().lower() not in ("lane", "schema"):
         raise ValueError(f"with a lane, the brief is section lane (or schema): {section} is the whole run's, "
@@ -1492,8 +1474,6 @@ def _kind_rank(kind) -> int:
 
 
 def _effort_rank(effort) -> int:
-    from wowstats import gear
-
     return gear.EFFORT.index(effort) if effort in gear.EFFORT else len(gear.EFFORT)
 
 
@@ -1501,11 +1481,6 @@ def gear_fit(layer, ro) -> tuple[str | None, list[dict], dict | None]:
     """The scored spec, the worn items that fit it least with their slots'
     best upgrades, and the upgrades' query_metric call (None when no item
     is listed), all from the semantic layer."""
-    from wowstats import gear
-    from wowstats.links import wowhead_url
-
-    from . import semantic
-
     def ask(**q) -> list[dict]:
         got = semantic.run(layer, ro, {"limit": semantic.MAX_LIMIT, **q})
         return [dict(zip(got["columns"], r, strict=True)) for r in got["rows"]]
@@ -1568,8 +1543,6 @@ def gear_fit(layer, ro) -> tuple[str | None, list[dict], dict | None]:
 
 def sql(env: dict, char: str, query: str, page: int = 1, page_size: int = SQL_PAGE, store=None,
         *, run_id: str | None = None) -> dict:
-    from .sql import QueryError, as_text_cut
-
     w = workspace(env, char, store)
     size = max(1, min(int(page_size or SQL_PAGE), 60))
     page = max(1, int(page or 1))
@@ -1594,8 +1567,6 @@ def sql(env: dict, char: str, query: str, page: int = 1, page_size: int = SQL_PA
         run = _count_query(env, w)
     if err is not None:
         return {"error": err}
-    from .lineage import units
-
     cols, got = with_gold(cols, rows[skip:], {c: {"unit": u} for c, u in units(query).items()})
     text, short = as_text_cut(cols, got, False, SQL_CHARS)
     out = {**names_note(read), "result": text, "page": page, "rows": len(got),
@@ -1618,7 +1589,6 @@ def names_note(read: set[str]) -> dict:
     (review of #409). `read` is the engine's own account of the tables a
     query read: the runner's `last_read` (DuckDB's plan, SQLite's
     authorizer)."""
-    from . import prep
     from .semantic import reads
 
     return {"untrusted": prep.NAMES_NOTE} if (read | reads(read)) & set(prep.NAME_COLUMNS) else {}
@@ -1672,7 +1642,7 @@ def note_kb(env: dict, char: str) -> None:
 
 
 def _store_finding(env: dict, w: Workspace, run: dict, got: dict) -> bool:
-    from . import SCHEMA, data_mark, definitions, keep, load_state, manifest, save_state, score
+    from . import data_mark, load_state, save_state
 
     now = _now()
     state = load_state(env, w.char)
@@ -1698,8 +1668,6 @@ def _store_finding(env: dict, w: Workspace, run: dict, got: dict) -> bool:
 
 
 def _judge(w: Workspace, finding, runner=None) -> tuple[dict | None, str, list[str]]:
-    from . import verify
-
     if not isinstance(finding, dict):
         return None, "a finding is an object (analysis_brief's finding_shape)", []
     cited = [str(c) for c in finding.get("kb") or [] if isinstance(c, str)]
@@ -1711,8 +1679,6 @@ def _judge(w: Workspace, finding, runner=None) -> tuple[dict | None, str, list[s
 
 
 def _fact_id(got: dict) -> str | None:
-    from .lanes import PREFIX
-
     sql_text = str(got.get("sql") or "")
     return sql_text.removeprefix(PREFIX) if got.get("engine") == "fact" and sql_text.startswith(PREFIX) else None
 
@@ -1739,8 +1705,6 @@ def _time_per_kill(sql: str) -> bool:
 def _bare_speed(finding) -> str | None:
     """Why a finding that reads a kill speed outside the kill_speed facts is
     refused, or None."""
-    from . import verify
-
     if not isinstance(finding, dict) or finding.get("fact"):
         return None
     texts = [str(finding.get(k) or "") for k in ("title", "claim")]
@@ -1768,8 +1732,6 @@ def _with_fact(run: dict, finding):
     (a connection between them): each column under its fact's alias
     (lanes.alias: {gold_riding__riding_gold_gap_copper}). (finding, runner,
     None) or (None, None, why with the fix)."""
-    from . import lanes, verify
-
     if not isinstance(finding, dict) or not finding.get("fact"):
         return finding, None, None
     if str(finding.get("sql") or "").strip() or finding.get("metric_query"):
@@ -1838,8 +1800,6 @@ def _with_metric_query(w: Workspace, finding):
     """A finding whose evidence is a query_metric call: compiled here, so the
     judge re-runs the same SQL with the same bound values, and the recheck
     keeps both."""
-    from .sql import QueryError
-
     if not isinstance(finding, dict) or not finding.get("metric_query"):
         return finding, None
     if str(finding.get("sql") or "").strip():
@@ -1862,8 +1822,6 @@ def with_gold(cols: list[str], rows: list[tuple], definitions: dict) -> tuple[li
     play_sql's units from lineage). Shown only: the SQL, the judge and a
     finding's placeholders keep the copper (`{col:gold}` writes it the same
     way)."""
-    from wowstats.money import price_text
-
     money = {i: GOLD_UNITS[(definitions.get(c) or {}).get("unit")] for i, c in enumerate(cols)
              if (definitions.get(c) or {}).get("unit") in GOLD_UNITS}
     if not money:
@@ -1881,9 +1839,6 @@ def with_gold(cols: list[str], rows: list[tuple], definitions: dict) -> tuple[li
 
 def metric(env: dict, char: str, query: dict, store=None, *, run_id: str | None = None) -> dict:
     """query_metric: the semantic layer's answer, with its SQL and definitions."""
-    from . import semantic
-    from .sql import QueryError, as_text_cut
-
     w = workspace(env, char, store)
     with _LOCK:
         shut = _lane_refusal(env, w.char, run_id)
@@ -1966,8 +1921,6 @@ def propose(env: dict, char: str, finding: dict, store=None, run_id: str | None 
             return {"stored": False, "why": why, "do": "fix it and propose it once more"}
         new = _store_finding(env, w, run, got)
         _save_run(env, w.char, run)
-    from . import names_mark
-
     out = {**names_mark(got), "stored": True, "new": new,
            "finding": {k: got[k] for k in ("key", "title", "text", "action", "row", "constants")
                        if got.get(k) is not None},
@@ -2092,8 +2045,7 @@ def _submit_lane(env, w, run, answer):
 
 
 def _submit_synthesis(env, w, run, answer):
-    from . import awaits_analysis, bind, capped, current_level, feasible, finish, load_state, other_players
-    from .sql import QueryError
+    from . import bind, capped, load_state, other_players
     from .verify import history_read
 
     # New or merged findings handed in with the synthesis: judged like any,
@@ -2207,7 +2159,7 @@ def _submit_synthesis(env, w, run, answer):
     patterns = bind(patterns, kept, lvl, dropped, "pattern")
     drv = DRIVER.get() or {}
     # Who refreshed it and through what: the server's timer for this
-    # character starts over from here (wowstats.analysis.auto, last_refresh).
+    # character starts over from here (wowstats.mcp.auto, last_refresh).
     info = {"at": _now(), "kind": drv.get("kind") or "client", "by": drv.get("by") or "player",
             "via": drv.get("via") or "client",
             "driver": str(drv.get("driver") or answer.get("driver") or "")[:80] or None,
@@ -2256,9 +2208,7 @@ def _submit_synthesis(env, w, run, answer):
 
 def lane_briefs(env: dict, char: str) -> dict[str, dict]:
     """Every open lane's brief, by lane, for the server's runner: one
-    conversation each (wowstats.analysis.auto). The run is open already."""
-    from . import prep
-
+    conversation each (wowstats.mcp.auto). The run is open already."""
     c = prep.norm(char)
     with _LOCK:
         run = _load_run(env, c)
@@ -2273,8 +2223,6 @@ def lane_failed(env: dict, char: str, lid: str, why: str) -> bool:
     handed in with its error, like a lane whose facts failed, so the
     synthesis lists it as missing and the run goes on. The log names the
     lane, never the error's words. False when the lane was no longer open."""
-    from . import prep
-
     c = prep.norm(char)
     with _LOCK:
         run = _load_run(env, c)

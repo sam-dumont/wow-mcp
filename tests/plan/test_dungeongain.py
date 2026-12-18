@@ -507,7 +507,7 @@ def test_each_fixture_trip_is_replayed_at_its_start(priest):
 # (done) at 300, the entrance at 1,000. Talking to an NPC: 6 s.
 
 def line_world():
-    from wowstats.mcp import route
+    from wowstats import route
 
     rules = {**copy.deepcopy(route.reference().trips["rules"]), "run_speed": 1, "walk_detour": 1,
              "detour": {"0": 1.0}, "talk_s": 6}
@@ -600,7 +600,7 @@ def test_gnomeregan_route_preserves_unknown_handin_xp_without_panel_rows():
 def test_zero_xp_on_current_and_legacy_routes(monkeypatch, version, expected):
     from types import SimpleNamespace
 
-    from wowstats.mcp import route
+    from wowstats import route
 
     trips = {"quests": {"2951": {"level": 30, "xp": 0}}}
     if version is not None:

@@ -25,6 +25,8 @@ import operator
 import re
 from dataclasses import replace
 
+from wowstats.plan import store
+
 from . import tools as T
 
 SELF = "check_plan"
@@ -165,8 +167,6 @@ def check(derived: list, held: set[float]) -> tuple[list[dict], list[str]]:
 def held_numbers(ctx: T.Ctx, args: dict) -> set[float]:
     """The numbers the latest plan's facts and priced options hold, and the
     ones declared in `other`."""
-    from wowstats.plan import store
-
     from . import plantools
 
     char = T.resolve_char(ctx, args).replace(" ", "-")

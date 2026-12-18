@@ -11,9 +11,9 @@ import pytest
 
 from tests.mcp import fakes, inmem
 from tests.mcp.test_annotations import lab  # noqa: F401 - the fixture
-from wowstats.analysis import auto, semantic
+from wowstats.analysis import semantic
 from wowstats.durations import dur
-from wowstats.mcp import analysistools, server, tools, wowhead
+from wowstats.mcp import analysistools, auto, server, tools, wowhead
 from wowstats.mcp.store import Store
 
 CHAR = fakes.CHAR

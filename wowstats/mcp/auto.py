@@ -104,7 +104,25 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlparse
 
-from . import providers
+from wowstats import coverage, missing
+from wowstats.analysis import (
+    drive,
+    explored,
+    folder_lock,
+    guard,
+    last_refresh,
+    made_on,
+    prep,
+    providers,
+    sql,
+    state_dir,
+    state_unreadable,
+    writing,
+)
+from wowstats.mcp import context
+from wowstats.mcp import tools as T
+from wowstats.mcp.analysistools import CLIENT_ONLY
+from wowstats.stores import SESSION_BUCKETS, SourceError, opt_num, parse_t, split_sessions
 
 # The tools a run may call: the analysis flow's own (wowstats.mcp.analysistools)
 # and kb_search, which the flow's prompt names. Nothing else is listed or callable:
@@ -648,8 +666,6 @@ def mine(env: dict, spend: Spend | None = None) -> dict:
 
 
 def person_dir(env: dict) -> Path | None:
-    from . import state_dir
-
     return state_dir(env)
 
 
@@ -664,8 +680,6 @@ def played_since(env: dict, char: str, since: float | None, store=None) -> float
     record): its Recorder records cut into sessions the app's way
     (stores.split_sessions, a silence over SESSION_GAP_S ends one), the part
     of each after `since`."""
-    from wowstats.stores import SESSION_BUCKETS, split_sessions
-
     st = store or _store(env)
     start = datetime.fromtimestamp(since, UTC) if since else None
     rows = st.logs(f'feed:="wow-recorder" {_cf(char)} {SESSION_BUCKETS}', start)
@@ -682,9 +696,6 @@ def unseen_play(st, char: str, since: float) -> str:
     is off now, or a level finished since has play the Recorder missed (the
     gaps wowstats.coverage finds: Polestar's split, the game's own played
     time, against the Recorder's sessions)."""
-    from wowstats import coverage, missing
-    from wowstats.stores import SESSION_BUCKETS, split_sessions
-
     rep = missing.setup(st.logs)
     at = _epoch(str(rep.get("at") or "").replace("Z", "+00:00")) if rep else None
     if rep and rep.get("recorder_on") is False and (at or 0) >= since:
@@ -703,8 +714,6 @@ def unseen_play(st, char: str, since: float) -> str:
 def levels_at(st, char: str, since: float) -> tuple[int | None, int | None]:
     """(the character's level at `since`, its level now), from the
     Recorder's session and ding records; None where none is on record."""
-    from wowstats.stores import opt_num, parse_t
-
     rows = st.logs(f'feed:="wow-recorder" {_cf(char)} kind:in(session, level) level:* '
                    '| stats by (level) min(_time) as first')
     got = sorted((n, parse_t(r.get("first")).timestamp()) for r in rows if (n := opt_num(r.get("level"))) is not None)
@@ -739,8 +748,6 @@ OWNER_MARK = "WOW_CALLER_IS_OWNER"
 def held(env: dict, char: str) -> dict | None:
     """Who drives the character's analysis run right now (drive.holder),
     None when nobody does or it can't be read: a footnote, never an error."""
-    from . import drive
-
     with contextlib.suppress(Exception):
         return drive.holder(env, char)
     return None
@@ -749,8 +756,6 @@ def held(env: dict, char: str) -> dict | None:
 def assistant_runs(env: dict, char: str | None) -> str:
     """Why the server's own run of this character waits: the player's own
     assistant drives its run (one driver per run). "" when it doesn't."""
-    from . import drive
-
     h = held(env, char) if char else None
     return drive.held_said(char, h) if h and h["by"] == "client" else ""
 
@@ -764,10 +769,9 @@ def read_error(e: BaseException, what: str) -> str:
     """Why a read behind the status failed, as the status says it: the
     store's public error (the store didn't answer, or no answer rather than
     a partial one), else that the server failed."""
-    from wowstats.mcp.store import SourceError as McpSourceError
-    from wowstats.stores import SourceError, public_error
+    from wowstats.stores import public_error
 
-    if isinstance(e, (SourceError, McpSourceError)):
+    if isinstance(e, SourceError):
         return public_error(e, what)
     log(msg="analysis status: a read failed", what=what, error=f"{type(e).__name__}: {e}")
     return "the server failed reading it"
@@ -864,8 +868,6 @@ def call_key(name: str, args: dict, known: set | None = None) -> str:
     call with arguments the schema doesn't know is refused by the tool
     (tools.call); it is compared as that refusal whatever their values, so
     changing one doesn't make it a new call."""
-    from . import sql
-
     unknown = known is not None and bool(set(args) - known)
     if known is not None:
         args = {k: v for k, v in args.items() if k in known}
@@ -922,8 +924,6 @@ class Runner:
     once can't cross it together."""
 
     def __init__(self, cfg: Config, client, spend: Spend, ctx, char: str, via: str = "auto"):
-        from wowstats.mcp import tools as T
-
         self.cfg, self.spend, self.ctx, self.char, self.T, self.client = cfg, spend, ctx, char, T, client
         self.via = via  # "auto": the timer ("page" on runs a button started until 2026-11-30)
         self.tenant = tenant_key(ctx.environ())
@@ -1095,8 +1095,6 @@ class Runner:
         """The run, as this character's only driver from its first call to
         its end (drive.serving). A client that holds the run refuses it
         before a call is made: nothing spent, the reason in `why`."""
-        from . import drive
-
         try:
             with drive.serving(self.ctx.environ(), self.char, self.via):
                 return self._run()  # its tools answer a refusal in words (analysistools._guard), never raise it
@@ -1104,8 +1102,6 @@ class Runner:
             return self.result("stopped", str(e))
 
     def _run(self) -> dict:
-        from . import drive, folder_lock, guard
-
         self._driver = {"kind": "server", "driver": f"{self.cfg.provider}:{self.cfg.label}", "by": "server",
                         "via": self.via}
         token = drive.DRIVER.set(self._driver)
@@ -1152,7 +1148,7 @@ class Runner:
         open lane at once, each in its own conversation, then the synthesis
         on what they handed in. Done is the protocol's: the synthesis
         accepted."""
-        from . import drive, explored, load_state, prep
+        from wowstats.analysis import load_state
 
         pending = facts_pending(self.ctx.environ(), self.char)
         if pending is not None:
@@ -1199,8 +1195,6 @@ class Runner:
         order = list(briefs)
 
         def one(lid: str) -> dict:
-            from . import drive
-
             drive.LANE.set(lid)  # this thread's context only (copied per lane below)
             conv, status, why = None, "done", ""
             try:
@@ -1229,8 +1223,6 @@ class Runner:
     def snapshot(self) -> dict:
         """The character's analysis and run state before this run, as bytes
         (None: no file), so a run that doesn't finish leaves them as they were."""
-        from . import drive
-
         out = {}
         with contextlib.suppress(Exception):
             for p in drive.run_files(self.ctx.environ(), self.char):
@@ -1247,8 +1239,6 @@ class Runner:
         meanwhile, in this process or another, keeps what it wrote, and the
         run's partial findings stay with it. A write like any other: the
         folder's revision moves."""
-        from . import writing
-
         with writing(folder) if folder is not None else contextlib.nullcontext():
             for p, data in kept.items():
                 try:
@@ -1271,8 +1261,6 @@ def facts_pending(env: dict, char: str):
     """Why the character's facts can't be read now (drive.FactsPending: the
     page builder is making them, or their build failed), or None: the
     stored pack is in, or no builder makes it."""
-    from . import drive
-
     try:
         drive.stored_pack(env, char)
     except drive.FactsPending as e:
@@ -1285,9 +1273,6 @@ def tool_defs() -> list[dict]:
     without the arguments only a client's subagents use (`lane`, `run`,
     `missing`: analysistools.CLIENT_ONLY), since each of these
     conversations is one lane already (drive.LANE)."""
-    from wowstats.mcp import tools as T
-    from wowstats.mcp.analysistools import CLIENT_ONLY
-
     def server_side(schema: dict) -> dict:
         props = schema.get("properties") or {}
         if not set(props) & set(CLIENT_ONLY):
@@ -1327,8 +1312,6 @@ def judge_key(cfg: Config, char: str, shared: dict, pack: str) -> str:
     listed by hand."""
     import hashlib
 
-    from . import drive
-
     lane = drive.lane_brief(None, None, data={"lane": pack, "title": pack})
     synthesis = drive.aggregate({"goals": shared.get("goals")}, data={"lanes": pack})
     text = json.dumps({"provider": cfg.provider,
@@ -1350,7 +1333,7 @@ def unchanged(env: dict, char: str, cfg: Config) -> str:
     builder stored has the hash the last finished analysis judged, judged
     the same way (judge_key). Read, never worked out: without a builder,
     the run checks the same after opening (Runner.drive)."""
-    from . import drive, explored, load_state
+    from wowstats.analysis import load_state
 
     try:
         got = drive.stored_pack(env, char)
@@ -1445,7 +1428,7 @@ class Service:
         ANALYSIS_STALE_PLAYED_HOURS. The one definition of "the analysis is
         out of date": the server's refresh, dashboard_refresh, the nudge
         (timers) and the page's and the MCP's mark (age) read it."""
-        from . import last_refresh, load_state
+        from wowstats.analysis import load_state
 
         lr = last_refresh(load_state(env, char))
         played = self.played(env, char, _epoch(lr.get("at")) if lr else None, store)
@@ -1463,7 +1446,7 @@ class Service:
         `unknown_why`, when the play since can't be counted: the store
         didn't answer, or the Recorder missed play since (unseen_play) and
         what it saw is under the threshold. None: no analysis on record."""
-        from . import last_refresh, load_state
+        from wowstats.analysis import load_state
 
         lr = last_refresh(load_state(env, char))
         if not lr:
@@ -1471,15 +1454,14 @@ class Service:
         since = _epoch(lr.get("at")) or 0.0
         out = {"made_at": lr.get("at"), "by": lr.get("by"), "refresh_after_s": round(self.cfg.stale_s),
                "refresh_after": hours(self.cfg.stale_s), "ask": ASK.format(char=char)}
-        from wowstats.mcp.store import SourceError as McpSourceError
-        from wowstats.stores import SourceError, public_error
+        from wowstats.stores import public_error
 
         try:
             st = store or _store(env)
             t = self.timer_of(env, char, st)
             why = "" if t["due"] else unseen_play(st, char, since)
             then, now = levels_at(st, char, since)
-        except (SourceError, McpSourceError) as e:
+        except SourceError as e:
             return {**out, "out_of_date": None, "played_since_s": None,
                     "unknown_why": public_error(e, "the play since")}
         except Exception:  # noqa: BLE001 - a mark on the page, never an error
@@ -1583,7 +1565,7 @@ class Service:
 
     def _standing(self, env: dict, char: str, store=None) -> dict:
         """freshness' state and the facts behind it."""
-        from . import last_refresh, load_state, made_on, prep, state_unreadable
+        from wowstats.analysis import load_state
 
         if state_unreadable(env, char):
             return {"state": "unknown", "char": char, "unknown_why": "its kept file is damaged"}
@@ -1673,13 +1655,12 @@ class Service:
             out["off"] = self.cfg.why_off()
         elif not self.cfg.auto:
             out["off"] = "ANALYSIS_AUTO is off: the server never refreshes on its own"
-        from wowstats.mcp.store import SourceError as McpSourceError
-        from wowstats.stores import SourceError, public_error
+        from wowstats.stores import public_error
 
         try:
             out["timer"] = self.timer(env, ctx.store)
         # A footnote the client's own run doesn't need, but said (invariants, property 7).
-        except (SourceError, McpSourceError) as e:
+        except SourceError as e:
             out["timer"] = None
             out["timer_unread"] = public_error(e, "the automatic refresh timers")
         except Exception:  # noqa: BLE001 - a footnote: the client's own run doesn't need it
@@ -1735,8 +1716,6 @@ class Service:
         due and whose run their own assistant isn't driving, once the last
         try didn't stop recently, MAX_CHARS at most. One run each, the caps
         checked before each."""
-        from wowstats.mcp import context
-
         ctx = replace(ctx if ctx is not None else context(env), bnet=False)
         try:
             timers = self.timers(env, ctx.store)

@@ -37,6 +37,8 @@ import sqlite3
 import threading
 from pathlib import Path
 
+from wowstats import eventstore
+
 ENV = "WOW_RUN_DIR"
 FILE = "bus.sqlite"
 WATCH_S = 0.5  # a builder's look at the wakes: an upload shows in the time a check takes, plus this
@@ -140,8 +142,6 @@ def attach(folder: str | os.PathLike) -> Bus:
     """This process' bus, on the run's folder: the events' generations come
     from it from here on (wowstats.eventstore.share)."""
     global _BUS
-    from wowstats import eventstore
-
     with _BUS_LOCK:
         if _BUS is None or _BUS.path != Path(folder) / FILE:
             _BUS = Bus(folder)
@@ -152,8 +152,6 @@ def attach(folder: str | os.PathLike) -> Bus:
 def detach() -> None:
     """Back to this process' own generations (tests)."""
     global _BUS
-    from wowstats import eventstore
-
     with _BUS_LOCK:
         eventstore.share(None)
         if _BUS is not None:

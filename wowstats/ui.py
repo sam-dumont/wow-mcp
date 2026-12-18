@@ -61,33 +61,52 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from wowstats import (
+    account,
+    ahshared,
     answerdeps,
+    armory,
     bar,
     buildproc,
+    coverage,
     dataversions,
+    eventcache,
     eventstore,
     frozen,
+    gear,
     gearmode,
     guard,
     httpserve,
+    ingest,
     insights,
     itemcard,
     itemfacts,
+    itemsuffix,
+    missing,
     model3d,
+    news,
+    plan,
     prebuilt,
     pricehistory,
+    quests,
     redact,
+    shareport,
+    upstream,
 )
 from wowstats import gear as gearmod
+from wowstats import plan as planner
+from wowstats import tenancy as T
+from wowstats.analysis import copies, drive, lanes
 from wowstats.eventstore import generation_of
-from wowstats.stores import SourceError, Store, env_account, iso, parse_t, public_error
-from wowstats.views import (  # noqa: F401 - parse_weights: ui.parse_weights
+from wowstats.mcp import auto, tools
+from wowstats.plan import dungeonview
+from wowstats.settings import (  # noqa: F401 - parse_weights: ui.parse_weights
     ConfigError,
-    Views,
-    no_level,
     parse_weights,
     settings_from_env,
 )
+from wowstats.stores import SourceError, Store, env_account, iso, parse_t, public_error
+from wowstats.upstream import cached_icon
+from wowstats.views import Views, no_level
 
 # media-src: the manual's clips, from /start/media/ and, on the help page, as
 # blob: URLs of the clips it decrypts (wowstats.mcp.helppage).
@@ -168,8 +187,6 @@ def _basic(user: str, pw: str) -> bytes:
 
 def plan_status(char: str, store, env: dict | None = None, battlenet: list[int] | None = None,
                 gear_inputs=None, *, archive=False, gear_key: tuple | None = None) -> dict:
-    from wowstats import plan
-
     return plan.status(dict(os.environ if env is None else env), char or None, store, battlenet=battlenet,
                        gear_inputs=gear_inputs, archive=archive, gear_key=gear_key)
 
@@ -179,8 +196,6 @@ def with_as_of(name: str, fn) -> dict:
     snapshot it was built from (wowstats.eventcache), the same field the MCP
     answers carry, so the page and the AI can tell they read the same data.
     Left out when no event was read. The public shape drops it (redact)."""
-    from wowstats import eventcache
-
     out, seen = eventcache.computed(fn)
     at = eventcache.as_of(seen, name)
     return {**out, "as_of": at} if at and isinstance(out, dict) else out
@@ -449,8 +464,6 @@ class App:
         # bundles hold the publisher's still of the 3D model (wowstats.armory).
         # Empty: no picture, the page shows the 3D toggle.
         self.render_from = env.get("RENDER_FROM", "").strip()
-        from wowstats import armory
-
         armory.forget_blizzard_cache(env)  # 0.7.0-rc.4 and older: Blizzard's renders, never shown again
         # With several people: () -> (the person's site host, their /zogzog/
         # key), set by wowstats.tenancy and read at each request (a new link
@@ -507,9 +520,6 @@ class App:
             if len(ingest_pw) < 12:
                 raise ConfigError("INGEST_PASSWORD (or _FILE) needs 12+ characters.")
             self.ingest_expected = _basic(env.get("INGEST_USER", "wow"), ingest_pw)
-        from wowstats import ingest
-        from wowstats.analysis import copies, drive
-
         try:  # a wrong number stops the start, not the first upload or analysis call
             # One gate for the process: with several people every upload
             # comes through this (the root) App's handler.
@@ -729,8 +739,6 @@ class App:
         """An item or talent icon: the hosted demo's store's (client JPEGs,
         tools/fixtures/demo_icons.py), else the PNG made from the person's
         own client file (wowstats.clienticons). None until it's here."""
-        from wowstats.upstream import cached_icon
-
         store = self.assets.store if self.assets is not None else None
         root = getattr(store, "icon_root", lambda: None)()
         if root is not None:
@@ -802,14 +810,12 @@ class App:
         return feats if full else redact.public("config", feats)
 
     def nudge(self, name: str) -> dict | None:
-        """The full view's "refresh it yourself" card (wowstats.analysis.auto,
+        """The full view's "refresh it yourself" card (wowstats.mcp.auto,
         Service.nudge): the character's play since its last analysis, near
         the server's own refresh. None without a state folder, or when the
         timer can't be read (the card is a nudge, never an error)."""
         if not self.analysis_env.get("ANALYSIS_STATE_DIR"):
             return None
-        from wowstats.analysis import auto
-
         hit = self._nudges.get(name)
         if hit is not None and time.time() - hit[0] < 60:  # one store read a minute per character
             return hit[1]
@@ -823,18 +829,14 @@ class App:
         return n
 
     def analysis_age(self, name: str) -> dict | None:
-        """How old the character's analysis is (wowstats.analysis.auto,
+        """How old the character's analysis is (wowstats.mcp.auto,
         Service.age): the full view's out-of-date mark."""
-        from wowstats.analysis import auto
-
         return auto.service().age(self.env, name)
 
     def analysis_status(self, name: str) -> dict:
         """Where the character's analysis stands and the ways to refresh it
         (auto.Service.freshness): the full view's line and its button, the
         MCP's `analysis_status`. A read that failed is said in it."""
-        from wowstats.analysis import auto
-
         return auto.service().freshness(self.env, name)
 
     def public_off(self) -> bool:
@@ -871,17 +873,12 @@ class App:
         return [c.get("level") for c in rows if c.get("char") != name]
 
     def _missing_snapshot(self) -> dict:
-        from wowstats import missing
-
         return missing.snapshot(lambda q: self.views.vl(f"{self.views.stream} {q}"))
 
     def value_now(self, name: str, arg: str, memo: dict):
         """A value an answer read (answerdeps.note_value), as the store says
         it now: the builder's check after a write (prebuilt._moved). Each
         account-wide read once per check (`memo`)."""
-        from wowstats import missing
-        from wowstats.mcp import tools
-
         def once(key, fn):
             if key not in memo:
                 memo[key] = fn()
@@ -939,8 +936,6 @@ class App:
     def render(self, name: str) -> bytes | None:
         """The picture of a known character (/render/<char>.webp): the
         publisher's still of its 3D model, from the static site."""
-        from wowstats import armory
-
         if not self.render_from or not self.known(name):
             return None
         host, key = self.render_site() if self.render_site else ("", None)
@@ -969,9 +964,6 @@ class App:
     def missing(self, name: str) -> list[dict]:
         """What name's pages can't show yet and the fix (wowstats.missing);
         full view only: the static sites leave it out (no tier lists it)."""
-        from wowstats import missing
-        from wowstats.mcp import tools
-
         gen = answerdeps.value_mark(self.store)
         with answerdeps.apart():  # every character's rows: the answer depends on its own part (snap_part)
             snap = self.cached("missing", self._missing_snapshot)
@@ -982,9 +974,6 @@ class App:
         """What name's answers stood on (wowstats.coverage): the missing
         list's snapshot with its times, the journal's Recorder gaps and the
         Battle.net read; full view only, like `missing`."""
-        from wowstats import coverage
-        from wowstats.mcp import tools
-
         try:
             gen = answerdeps.value_mark(self.store)
             with answerdeps.apart():  # every character's rows: the answer depends on its own part (snap_part)
@@ -1100,8 +1089,6 @@ class App:
         self._full_only()
         if not self.analysis_env.get("ANALYSIS_STATE_DIR"):
             raise FullOnly
-        from wowstats.analysis import lanes
-
         key = prebuilt.facts_key(name)
         # A build after a kept analysis, a plan or an upload starts with the
         # set in hand's facts while what they read holds (prebuilt's carry).
@@ -1125,8 +1112,6 @@ class App:
     def bnet_worn(self, name: str) -> list[int]:
         """What Battle.net says the character wears now (item ids), read live
         for the planner's quest answer (wowstats.quests.with_battlenet)."""
-        from wowstats import gear, quests
-
         return quests.worn_ids(gear.armory_worn(self.store, name))
 
     def dungeons(self, name: str) -> dict:
@@ -1135,9 +1120,6 @@ class App:
         self._full_only()
 
         def build() -> dict:
-            from wowstats import plan
-            from wowstats.plan import dungeonview
-
             try:
                 # Scored from the doll's own inputs: one BiS share per slot.
                 inp = plan.inputs(self.env, name, self.store, battlenet=self.bnet_worn(name),
@@ -1220,8 +1202,6 @@ class App:
         3.7 s per character on the demo, 17 s on a real account's.
         The default character and the newest, as many as stay open
         (copies.cap), the default made last: the last one evicted."""
-        from wowstats.analysis import copies
-
         names = [c.get("char") for c in self.chars()["chars"]]
         names = [n for n in names if isinstance(n, str) and self.valid_char(n) and self.known(n)]
         first = self.settings.default_char
@@ -1236,8 +1216,6 @@ class App:
         level and role; the others by level), and what is coming. Full view
         only; the earlier weeks with `week`."""
         self._full_only()
-        from wowstats import news
-
         def build() -> dict:
             mine = []
             if name:
@@ -1284,8 +1262,6 @@ class App:
             return None
         if not isinstance(self.mcp_context(), tools.Ctx):
             return None
-        from wowstats import missing
-
         got = (self.mcp_answer("professions", missing.norm(name)) or {}).get("answer") or {}
         out = []
         for p in got.get("professions") or []:
@@ -1392,9 +1368,6 @@ class App:
         return *events, fp, facts, datetime.now(UTC).date().isoformat()
 
     def read_mcp(self, ctx, tool: str, args: dict) -> dict | None:
-        from wowstats import missing
-        from wowstats.mcp import tools
-
         if not self.prebuilt.watched:
             return None
         shelf = prebuilt.Shelf(self.prebuilt)
@@ -1471,8 +1444,6 @@ class App:
     def mcp_answer(self, tool: str, char: str):
         from dataclasses import replace
 
-        from wowstats.mcp import tools
-
         ctx = replace(self.mcp_context(), prepared=None)
 
         prefix = tools.stored_prefix(ctx)
@@ -1501,8 +1472,6 @@ class App:
 
     def mcp_roster(self) -> dict:
         """The stored MCP reads' roster (mcp_requests), as page_answers makes it."""
-        from wowstats.mcp import tools
-
         rows = self.cached("chars", lambda: {"chars": self.views.chars()})["chars"]
         names = [c.get("char") for c in rows]
         names = [n for n in names if isinstance(n, str) and self.valid_char(n) and n not in self.hidden()]
@@ -1517,9 +1486,6 @@ class App:
         return self.prebuilt.work_out(key, (method, tuple(args)), None)
 
     def mcp_requests(self, names):
-        from wowstats import missing
-        from wowstats.mcp import tools
-
         ctx = self.mcp_context()
         default = missing.norm(ctx.default_char or (names[0] if names else ""))
         snapshot = tools._snapshot(ctx)
@@ -1929,8 +1895,6 @@ def make_handler(root: App, tenancy=None):
             self._held_route()
 
         def _held_route(self):
-            from wowstats.analysis import copies
-
             with copies.holding():  # the copies a request reads stay open until it answers
                 self._route()
 
@@ -2307,8 +2271,6 @@ def make_handler(root: App, tenancy=None):
             """A login the app doesn't take: no data, a short page saying why."""
             if path.startswith("/api/"):
                 return self.json(status, {"error": why})
-            from wowstats import account
-
             return self.send(status, account.refused_page(why), "text/html; charset=utf-8", "no-store")
 
         def _ingest_user(self):
@@ -2336,8 +2298,6 @@ def make_handler(root: App, tenancy=None):
             u = self._ingest_user()
             if u is None:
                 return None
-            from wowstats import ingest
-
             n = ingest.length(self.headers)
             if not tenancy.ingest_budget.allows(u.slug, n):  # review L7: one person can't fill the store
                 return self.json(429, {"error": "today's upload budget is used up; the rest goes tomorrow"})
@@ -2371,8 +2331,6 @@ def make_handler(root: App, tenancy=None):
             runs once the store has taken the n lines, before the 200: a
             refused write leaves no upload, budget or first event behind
             (review 2026-11-21, D)."""
-            from wowstats import ingest
-
             with root.uploads.slot() as ok:
                 if not ok:  # the shipper keeps the file and sends it on its next run (wowstats.ingest)
                     ingest.drain(self.rfile, min(ingest.length(self.headers), INGEST_MAX_BYTES))
@@ -2385,8 +2343,6 @@ def make_handler(root: App, tenancy=None):
         def _ingest_one(self, vl_url: str, account_id: int, stored=None, share=None):
             """One upload, its slot held: read whole (INGEST_MAX_BYTES at most),
             screened, stored."""
-            from wowstats import ingest
-
             body = self.read_body(INGEST_MAX_BYTES)
             declared = self.headers.get("Content-Length") or ""
             if body is None and declared.isdigit() and int(declared) <= INGEST_MAX_BYTES:
@@ -2443,8 +2399,6 @@ def tenancy_of(env: dict, app: App):
     if app.view != "full" or app.auth_mode != "proxy":
         raise ConfigError("WOW_STATE_DIR (several people) needs VIEW=full and AUTH=proxy: the login proxy says who "
                           "is asking.")
-    from wowstats import tenancy as T
-
     if app.mcp is not None and (env.get("MCP_AUTH") or "oauth").strip().lower() == "none":
         raise ConfigError("WOW_STATE_DIR (several people) with MCP_AUTH=none: the MCP couldn't tell who is asking. "
                           "Use MCP_AUTH=oauth.")
@@ -2474,9 +2428,6 @@ def build_hooks(env: dict, app: App, tenancy=None):
     each builder: wowstats.buildproc): the memory line and the server's own
     analysis after each rebuild (prebuilt.ON_BUILD). Returns the builder's
     chore, run before each pass (one builder runs it)."""
-    from wowstats import ahshared, itemsuffix
-    from wowstats import plan as planner
-
     def chore():
         # The plan's inputs past their two minutes: nobody reads them again.
         planner.prune()
@@ -2491,11 +2442,11 @@ def build_hooks(env: dict, app: App, tenancy=None):
 
     prebuilt.ON_BUILD.append(lambda a: memreport.after_build(lambda: prebuilt_apps(app, tenancy)))
     if app.view == "full":
-        from wowstats.analysis import auto
+        from wowstats.mcp import auto
 
         # The server's own analysis (a model the host configured): each
         # person's rebuild checks their played-time timer, the run goes on
-        # in the background (wowstats.analysis.auto).
+        # in the background (wowstats.mcp.auto).
         cfg = auto.service().cfg
         if cfg.on and cfg.auto:
             prebuilt.ON_BUILD.append(
@@ -2504,8 +2455,6 @@ def build_hooks(env: dict, app: App, tenancy=None):
 
 
 def main() -> int:
-    from wowstats import upstream
-
     # wago.tools' tables are fetched beside the requests, never in one (upstream.fetch_later): here and in
     # every process this one starts.
     os.environ[upstream.LATER_ENV] = "1"
@@ -2558,7 +2507,7 @@ def main() -> int:
         # only and a friend's findings went unchecked (external review).
         if analysis.start_schedule(lambda: recheck_targets(app, tenancy)) is not None:
             print("analysis: nightly recheck on, for every person, one at a time", flush=True)
-        from wowstats.analysis import auto
+        from wowstats.mcp import auto
 
         # The server's own analysis after a rebuild: build_hooks, where the builds run.
         cfg = auto.service().cfg
@@ -2568,7 +2517,7 @@ def main() -> int:
                   + (f", budget ${cfg.budget:g} a month" if cfg.priced else ", cost unknown (no prices)")
                   + (f", {cfg.tokens_cap:,} tokens a month" if cfg.tokens_cap else ""), flush=True)
         try:
-            share = analysis.share_server(env, tenancy)
+            share = shareport.share_server(env, tenancy)
         except guard.GuardError as e:
             print(e.code, file=sys.stderr)
             return 2

@@ -39,6 +39,10 @@ import sys
 import threading
 import time
 
+from wowstats import eventcache
+from wowstats.analysis import budget
+from wowstats.analysis.duckproc import _rss
+
 # The objects one estimate reads, at most about this many per level of the
 # structure: the sample is spread over the containers it meets (`deep_size`).
 # Measured on a synthetic 60,000-row history of 43 MiB (2026-12-05): within
@@ -171,8 +175,6 @@ def deep_size(root, sample: int = SAMPLE) -> int:
 def process() -> dict:
     """Resident, anonymous and file-backed bytes, threads (Linux); resident
     alone elsewhere (duckproc's reading)."""
-    from wowstats.analysis.duckproc import _rss
-
     out: dict = {"resident": _rss() or None, "anonymous": None, "file": None, "threads": threading.active_count()}
     try:
         with open("/proc/self/status") as f:
@@ -211,8 +213,6 @@ def _events() -> list[dict]:
     """Per event cache (one per person): characters, rows, bytes. The rows
     are sized through `rows`: `hours` holds the same row objects, so only
     its lists count there."""
-    from wowstats import eventcache
-
     out = []
     for cache in list(eventcache._SHARED.values()):
         chars = rows = size = 0
@@ -282,8 +282,6 @@ def _spread(name: str, fn) -> dict:
 
 def build(apps=()) -> dict:
     """The report: numbers and counts only."""
-    from wowstats.analysis import budget
-
     t0 = time.monotonic()
     out = {"process": _part(process), "container": _part(budget.container), "allocator": _part(allocator),
            "caches": {"events": _part(_events), "answers": _part(_answers, list(apps)),

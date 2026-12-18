@@ -7,7 +7,8 @@ from datetime import UTC, datetime
 from unittest import mock
 
 from tests.mcp import fakes
-from wowstats.mcp import route, tools
+from wowstats import route
+from wowstats.mcp import tools
 from wowstats.mcp.store import Store, parse_when
 
 
@@ -185,9 +186,9 @@ class ToolsTest(unittest.TestCase):
 
     def test_route_reference_from_a_players_file(self):
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
-            json.dump({"source": "forge judge", "guides": {"Barrens 12-15": {"minutes": 20, "start_level": 12,
-                                                                             "end_level": 15}},
-                       "levels": {"12": 2400}}, f)
+            json.dump({"schema": 1, "source": "forge judge",
+                       "guides": {"Barrens 12-15": {"seconds": 1200, "start_level": 12, "end_level": 15}},
+                       "levels": {"Alliance": {"12": {"seconds": 2400, "min_s": 2000, "max_s": 2800}}}}, f)
         try:
             with mock.patch.dict(os.environ, {"ROUTE_REFERENCE_FILE": f.name}):
                 out = self.call("route_reference", level=12, guide="barrens")
@@ -195,7 +196,7 @@ class ToolsTest(unittest.TestCase):
         finally:
             os.unlink(f.name)
         self.assertEqual(out["level"]["expected_s"], 2400)
-        self.assertEqual(out["guide"]["minutes"], 20)
+        self.assertEqual(out["guide"]["seconds"], 1200)
         self.assertEqual(steps["guides"][0]["expected"], "20m")
         self.assertEqual(steps["guides"][0]["vs_expected"], "275%")  # the timeline's time on its steps
         route._cached = None

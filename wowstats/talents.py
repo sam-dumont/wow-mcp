@@ -47,6 +47,8 @@ import time
 from pathlib import Path
 
 from wowstats import talent_hotfixes, upstream
+from wowstats.upstream import Upstream, build_of, builds_url, table_url
+from wowstats.upstream import write_file as _write
 
 DAY = 86400
 CLASS_CURRENCY = "3820"
@@ -547,7 +549,7 @@ class Catalog:
             self._keep(got)
 
     def _download(self) -> tuple[str, dict] | None:
-        from wowstats.upstream import Upstream, build_of, builds_url, fetch
+        from wowstats.upstream import fetch
 
         try:
             build = build_of(fetch(builds_url(self.wago, self.product)))
@@ -559,8 +561,6 @@ class Catalog:
 
     def _keep(self, got: tuple[str, dict] | None) -> None:
         """Under the lock: the downloaded catalog in, and on disk."""
-        from wowstats.upstream import write_file as _write
-
         if got is not None:
             self.build, self.data = got
         self.checked = time.time()
@@ -570,8 +570,6 @@ class Catalog:
                                               "catalog": self.data}, separators=(",", ":")).encode())
 
     def _fetch(self, build: str, fetch, Upstream) -> dict:  # noqa: N803 - the exception class
-        from wowstats.upstream import table_url
-
         def table(name: str) -> bytes:
             body = fetch(table_url(self.wago, name, build), timeout=120)
             if not body:

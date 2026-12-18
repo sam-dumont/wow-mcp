@@ -84,7 +84,7 @@ What the servers download, and the bundled reference data.
 | `MODEL3D_ASSETS_MB` | ui | MiB | `512` | `1024` | The most disk one person's 3D files may take; past it an upload gets a 507 and the shipper stops sending. |
 | `MODEL3D_CACHE_DIR` | ui, publish | path | a folder under the temp dir | `/data/model3d-cache` | Where downloaded game tables and icons are kept, and the 3D answers. Put it on a volume so a restart doesn't download them again. |
 | `MODEL3D_MODELS` | ui, publish | `hd` or `sd` | `hd` | `sd` | The models the 3D view opens on: `hd` the updated ones, `sd` the original (Classic) ones. A visitor's own pick in the view wins. With several people, each one's Settings choice replaces it. |
-| `ROUTE_REFERENCE_FILE` | ui, publish | path or `off` | the bundled Polestar route times | `off` | Another route times file, or `off` to compare levels with your own past levels only. |
+| `ROUTE_REFERENCE_FILE` | ui, publish | path or `off` | the bundled Polestar route times | `off` | Another route times file in the export's shape (`schema: 1`, docs/route-reference.md), or `off` to compare levels with your own past levels only. |
 | `WOW_ITEMS` | ui, publish, compose | `on` or `off` | `on` | `off` | Item names, icons and tooltip cards from Forever's tables on wago.tools. `off` with `MODEL3D=off` is the small preset: no downloads at all. |
 | `WOW_TALENTS` | ui, publish | `on` or `off` | `on` (`off` when `WOW_ITEMS=off`) | `off` | Talent names and icons from Forever's tables. |
 

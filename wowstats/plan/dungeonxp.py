@@ -44,6 +44,8 @@ import json
 import re
 from pathlib import Path
 
+from wowstats.plan import wings
+
 from . import dungeongain as G
 
 FACTOR = 0.6          # Forever's dungeon kill XP: 60% of Classic since 2026-11-08/09 (0.4 before)
@@ -82,8 +84,6 @@ def entry(name: str) -> tuple[str, dict] | None:
 def _wing(name: str, e: dict) -> str | None:
     """The kill model's wing a wing's name means ("Scarlet Monastery: Library"
     -> "Library"), None for the dungeon's own name."""
-    from . import wings
-
     hit = wings.wing_of(name)
     return hit[1] if hit and hit[1] in (e.get("wings") or {}) else None
 

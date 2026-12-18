@@ -14,7 +14,7 @@ server (server.py over stdio) and does what a player's AI does: the
            wants a key (a file, never the environment). The loop is this
            file's; the request shape is the server runner's adapter
            (wowstats.analysis.providers.OpenAI).
-  server   the server's own runner (wowstats.analysis.auto.Runner, what a
+  server   the server's own runner (wowstats.mcp.auto.Runner, what a
            self-hosted server runs on its timer), unchanged, in a process of
            its own over the scenario's events (server_run.py): the code path
            a deployment's "by the server" analysis takes, with
@@ -51,7 +51,7 @@ from urllib.parse import urlsplit
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 
-from wowstats.analysis import auto  # noqa: E402
+from wowstats.mcp import auto  # noqa: E402
 
 # The server runner's own list: the analysis tools. The others read the
 # stores, which a scenario doesn't have.

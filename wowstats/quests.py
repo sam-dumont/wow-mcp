@@ -55,6 +55,7 @@ import json
 from collections.abc import Iterable
 
 from wowstats import forever
+from wowstats.stores import parse_t
 
 # In order of trust: a quest some source names keeps the first one.
 SOURCES = ("turnin", "flagged", "questie", "altoholic", "reward", "battlenet", "inferred")
@@ -106,8 +107,6 @@ def in_log(rows: Iterable[dict], done: Iterable[int] = ()) -> set[int]:
 
 def _repeats() -> set[int]:
     """The quests that repeat: Forever's Craftsman's Writs (forever-reference `writs`)."""
-    from wowstats import forever
-
     return {int(q) for q in ((forever.data() or {}).get("writs") or {})}
 
 
@@ -218,8 +217,6 @@ def _found(rows: Iterable[dict], held: Iterable[int] | None,
     the latest (docs/contract.md, "Times"). An upper bound still settles
     "seen after the accept" the safe way: a time before the accept proves
     it, one after leaves it as unknown as no time at all (settles_open)."""
-    from wowstats.stores import parse_t
-
     ev: dict[str, dict[int, dict]] = {s: {} for s in SOURCES if s != "inferred"}
 
     def add(src: str, q: int, why: str, t: float | None, by: bool = False) -> None:

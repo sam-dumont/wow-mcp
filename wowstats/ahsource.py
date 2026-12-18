@@ -48,6 +48,7 @@ import time
 from datetime import date
 
 from wowstats import missing, riding, timebounds
+from wowstats.analysis import kb
 from wowstats.stores import num, parse_t
 
 FRESH_DAYS = 1
@@ -284,8 +285,6 @@ def mount_left(money: int | None, skills: list[dict], book: list[dict] | None = 
     training doesn't come with one), its price and what is still missing.
     Known: the highest riding rank any read saw (wowstats.riding.state:
     Altoholic's spellbook, the Recorder's learn and skill records)."""
-    from wowstats.analysis import kb
-
     rec = max((r for r in skills or [] if str(r.get("skill_id")) == str(RIDING_SKILL)),
               key=lambda r: int(num(r.get("rank"))), default=None)
     rank = riding.state({"rank": rec.get("rank"), "t": rec.get("_time")} if rec else None, book, learned)["rank"]

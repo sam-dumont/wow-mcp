@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from wowstats import route
 from wowstats.analysis import kb, prep
-from wowstats.mcp import route
 from wowstats.plan import estimate as E
 from wowstats.plan import facts, store, write
 

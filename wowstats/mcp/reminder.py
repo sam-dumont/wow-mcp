@@ -1,6 +1,6 @@
 """The nudge, once in a while, on the MCP's tool answers: when a character's
 play since its last analysis nears the server's own refresh (which the host
-pays for: wowstats.analysis.auto, Service.nudge), an answer gets a short
+pays for: wowstats.mcp.auto, Service.nudge), an answer gets a short
 `notice` for the assistant to relay, with the one action that costs the host
 nothing (the assistant runs the analysis itself).
 
@@ -16,7 +16,7 @@ from __future__ import annotations
 import threading
 import time
 
-from wowstats.analysis import auto
+from wowstats.mcp import auto
 
 EVERY_CALLS = 20
 EVERY_S = 3600.0

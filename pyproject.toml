@@ -50,7 +50,7 @@ mcp = ["fastmcp==4.2.0", "fastmcp-tasks==4.2.0", "cryptography>=46"]
 # (Dockerfile `renderer`), never in the main image. Pinned like the browser
 # group: each Playwright release wants its own Chromium build.
 render = ["playwright==1.65.3"]
-# The server's own play analysis (wowstats.analysis.auto): the full view
+# The server's own play analysis (wowstats.mcp.auto): the full view
 # plays the MCP client itself, through the provider the host configures
 # (ANALYSIS_PROVIDER). One extra per provider; only the configured one is
 # imported. Without it, or without credentials, the feature is off.
@@ -107,7 +107,7 @@ artifacts = ["wowstats/kb/kb.sqlite"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "web" = "wowstats/web"
-# Polestar's route times (GPL-3.0, docs/route-reference.md), read by wowstats/mcp/route.py.
+# Polestar's route times (GPL-3.0, docs/route-reference.md), read by wowstats/route.py.
 "data/route-reference.json" = "wowstats/data/route-reference.json"
 # Polestar's gear data (GPL-3.0, with MIT parts: docs/gear-reference.md), read by wowstats/gear.py.
 "data/gear-reference.json" = "wowstats/data/gear-reference.json"

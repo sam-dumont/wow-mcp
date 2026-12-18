@@ -14,9 +14,9 @@ import pytest
 
 from tests import degraded as D
 from tests.analysis.test_analysis import env_for
-from wowstats import ahsource, analysis
-from wowstats.analysis import auto, drive, lanes, manifest, prep, semantic
-from wowstats.mcp import route
+from wowstats import ahsource, analysis, route
+from wowstats.analysis import drive, lanes, manifest, prep, semantic
+from wowstats.mcp import auto
 from wowstats.plan.facts import store_for
 
 warnings.filterwarnings("ignore", module="boring_semantic_layer")

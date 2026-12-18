@@ -29,7 +29,7 @@ import urllib.request
 import pytest
 
 from tests.test_tenancy import FRIEND, OWNER, TenantVL
-from wowstats import analysis, guard, publish, tenancy, ui
+from wowstats import guard, publish, shareport, tenancy, ui
 from wowstats.ui import ConfigError
 
 SECRET = "s" * 40
@@ -201,7 +201,7 @@ def test_the_public_url_and_allowed_hosts_are_answered(run_app):
 def share(tmp_path):
     state = tmp_path / "analysis"
     env = {"ANALYSIS_SHARE_PORT": "0", "ANALYSIS_STATE_DIR": str(state), "BIND": "127.0.0.1"}
-    srv = analysis.share_server(env)
+    srv = shareport.share_server(env)
     yield env, f"http://127.0.0.1:{srv.server_address[1]}"
     srv.shutdown()
     srv.server_close()
@@ -268,7 +268,7 @@ def test_a_configured_token_file_is_used_and_made_if_missing(tmp_path):
     f = tmp_path / "secrets" / "share"
     env = {"ANALYSIS_SHARE_PORT": "0", "ANALYSIS_STATE_DIR": str(tmp_path / "a"), "BIND": "127.0.0.1",
            "ANALYSIS_SHARE_TOKEN_FILE": str(f)}
-    srv = analysis.share_server(env)
+    srv = shareport.share_server(env)
     try:
         assert f.exists() and not (tmp_path / "a" / "share-token").exists()
         with guard.share_open(f"http://127.0.0.1:{srv.server_address[1]}/analysis.json", env) as r:

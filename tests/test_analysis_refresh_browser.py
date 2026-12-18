@@ -1,7 +1,7 @@
 """The full view's "How you play" says where the analysis stands in every
 state, and gives the words to paste in your own assistant with a copy
 control, in a real browser (Chromium and WebKit, 390 and 1280 px, day and
-night): the status the MCP carries too (wowstats.analysis.auto,
+night): the status the MCP carries too (wowstats.mcp.auto,
 Service.freshness). Owner, 2026-11-30: no Refresh button on the page (it
 went with its endpoint); the server's own timer still runs, and the line
 says when.
@@ -23,7 +23,8 @@ from tests import degraded as D  # noqa: E402
 from tests.test_browser import settled  # noqa: E402
 from wowstats import analysis, ui  # noqa: E402
 from wowstats import plan as planmod  # noqa: E402
-from wowstats.analysis import auto, prep  # noqa: E402
+from wowstats.analysis import prep  # noqa: E402
+from wowstats.mcp import auto  # noqa: E402
 
 FINDING = {"key": "f1", "title": "Stop levelling in Ashenvale", "text": "Ashenvale's quests are grey for you.",
            "action": {"do": "Move to Stranglethorn", "where": "Stranglethorn Vale", "next_step": "Take the boat"},
